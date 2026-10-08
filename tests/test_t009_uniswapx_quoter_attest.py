@@ -4,18 +4,26 @@ Covers:
   - Byte mismatch / byte flip calculations
   - Empty bytecode / no data handling
   - Malformed CBOR length parsing
-  - Source change & missing dependencies discovery
-  - Compiler error handling under missing dependencies
+  - Source manifest reading and complete dependency resolution (0 missing)
+  - Missing dependency mechanical discovery on incomplete source sets
   - Link references & immutable references accounting
   - Worker census re-evaluation & degeneracy triggers (n < 5, zero denominator)
-  - Optimizer config changes in bounded matrix
+  - Removal of cross-task strict parser endorsement
+  - Optimizer config variations (8 configs with varying runs and viaIR toggles)
   - End-to-end attestation execution with actual probe and supplied sources
+  - Zero deletion policy: retained fixtures under tempfile without cleanup
 """
 
 import hashlib
 import json
 import os
 import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 import tempfile
 import pytest
 
@@ -118,20 +126,42 @@ def test_byte_diff_length_mismatch_and_empty():
     assert empty_diff["total_mismatches"] == 5
 
 
-def test_read_supplied_sources_and_missing_dependencies():
-    """Verify source scanning discovers imported files and flags missing dependencies."""
+def test_read_supplied_sources_complete_manifest():
+    """Verify source scanning resolves all 6 supplied dependencies with 0 missing."""
     sources, meta, missing_deps = read_supplied_sources(
         DEFAULT_QUOTER_SOURCES_DIR,
         DEFAULT_SOURCES_DIR,
     )
-    assert "lens/OrderQuoter.sol" in sources
-    assert "interfaces/IReactorCallback.sol" in sources
-    assert "interfaces/IReactor.sol" in sources
-    assert "base/ReactorStructs.sol" in sources
+    assert "src/lens/OrderQuoter.sol" in sources
+    assert "src/interfaces/IReactorCallback.sol" in sources
+    assert "src/interfaces/IReactor.sol" in sources
+    assert "src/interfaces/IValidationCallback.sol" in sources
+    assert "src/base/ReactorStructs.sol" in sources
+    assert "solmate/src/tokens/ERC20.sol" in sources
 
-    # OrderQuoter imports ReactorStructs which imports IValidationCallback and ERC20
-    assert "interfaces/IValidationCallback.sol" in missing_deps
-    assert "solmate/src/tokens/ERC20.sol" in missing_deps
+    # All imports resolved
+    assert len(missing_deps) == 0
+    assert missing_deps == []
+    assert len(sources) == 6
+
+
+def test_read_supplied_sources_missing_dep_detection():
+    """Verify mechanical discovery flags missing dependencies when an import is absent."""
+    # Create temp source directory with OrderQuoter only
+    temp_dir = tempfile.mkdtemp()
+    quoter_file = os.path.join(temp_dir, "OrderQuoter.sol")
+    with open(os.path.join(DEFAULT_QUOTER_SOURCES_DIR, "OrderQuoter.sol"), "r", encoding="utf-8") as f:
+        content = f.read()
+    with open(quoter_file, "w", encoding="utf-8") as f:
+        f.write(content)
+
+    # Empty dummy directory for secondary sources
+    dummy_empty_dir = tempfile.mkdtemp()
+
+    sources, meta, missing_deps = read_supplied_sources(temp_dir, dummy_empty_dir)
+    # OrderQuoter imports ../interfaces/IReactorCallback.sol, ../interfaces/IReactor.sol, ../base/ReactorStructs.sol
+    assert len(missing_deps) > 0
+    assert any("IReactor" in m for m in missing_deps)
 
 
 def test_local_compiler_probe():
@@ -143,15 +173,17 @@ def test_local_compiler_probe():
 
 
 def test_worker_census_reevaluation_and_degeneracy():
-    """Verify worker census re-evaluation and degeneration handling."""
-    # Existing census file should evaluate valid
+    """Verify worker census re-evaluation, arithmetic consistency, and rejection of strict parser endorsement."""
+    # Existing census file should evaluate valid in arithmetic but without strict parser endorsement
     res = reevaluate_worker_census(DEFAULT_WORKER_CENSUS_PATH)
     assert res["is_degenerate"] is False
     assert res["total_orders"] == 67
     assert res["successful_encodings"] == 67
     assert res["failed_encodings"] == 0
     assert res["success_rate"] == 1.0
-    assert res["worker_verdict_verified"] is True
+    assert res["arithmetic_consistent"] is True
+    assert res["strict_identity_endorsed"] is False
+    assert "rejected" in res["parser_rejection_note"].lower()
 
     # Degeneracy test: n = 0
     temp_dir = tempfile.mkdtemp()
@@ -162,6 +194,7 @@ def test_worker_census_reevaluation_and_degeneracy():
     zero_res = reevaluate_worker_census(zero_file)
     assert zero_res["is_degenerate"] is True
     assert zero_res["status"] == "DEGENERATE_ZERO_SAMPLE"
+    assert zero_res["strict_identity_endorsed"] is False
 
     # Degeneracy test: small sample n = 3 (< min_sample 5)
     small_file = os.path.join(temp_dir, "small_census.json")
@@ -171,26 +204,13 @@ def test_worker_census_reevaluation_and_degeneracy():
     small_res = reevaluate_worker_census(small_file)
     assert small_res["is_degenerate"] is True
     assert small_res["status"] == "DEGENERATE_SMALL_SAMPLE"
+    assert small_res["strict_identity_endorsed"] is False
 
 
-def test_supplied_only_matrix_compiler_errors():
-    """Verify that compiling without injected stubs yields compiler errors due to missing dependencies."""
-    sources, _, _ = read_supplied_sources(DEFAULT_QUOTER_SOURCES_DIR, DEFAULT_SOURCES_DIR)
-    deployed_mock = b"\x00" * 3709
-
-    matrix = run_solc_matrix(DEFAULT_SOLC_PATH, sources, deployed_mock, deployed_mock)
-    assert len(matrix) == 8
-    for cfg in matrix:
-        assert cfg["compilation_success"] is False
-        assert cfg["binary_empty"] is True
-        assert cfg["compiler_errors_count"] >= 1
-
-
-def test_injected_fixtures_link_and_immutable_accounting():
-    """Verify that injected fixtures produce binaries without unresolved link references."""
-    sources, _, _ = read_supplied_sources(DEFAULT_QUOTER_SOURCES_DIR, DEFAULT_SOURCES_DIR)
-    from tools.chain_census.t009_uniswapx_quoter_attest import STUB_FIXTURES
-    sources.update(STUB_FIXTURES)
+def test_actual_matrix_compilation_success_all_8_configs():
+    """Verify that compiling actual official source files succeeds across all 8 matrix configurations."""
+    sources, _, missing_deps = read_supplied_sources(DEFAULT_QUOTER_SOURCES_DIR, DEFAULT_SOURCES_DIR)
+    assert len(missing_deps) == 0
 
     deployed_mock = b"\x00" * 3709
     matrix = run_solc_matrix(DEFAULT_SOLC_PATH, sources, deployed_mock, deployed_mock)
@@ -198,13 +218,28 @@ def test_injected_fixtures_link_and_immutable_accounting():
     for cfg in matrix:
         assert cfg["compilation_success"] is True
         assert cfg["binary_empty"] is False
+        assert cfg["compiler_errors_count"] == 0
         assert cfg["has_link_references"] is False
         assert cfg["has_immutable_references"] is False
-        assert cfg["compiled_raw_length"] > 2000
+        assert cfg["compiled_raw_length"] > 2500
+
+
+def test_optimizer_config_variations():
+    """Verify byte lengths vary across optimizer runs and viaIR toggles."""
+    sources, _, _ = read_supplied_sources(DEFAULT_QUOTER_SOURCES_DIR, DEFAULT_SOURCES_DIR)
+    deployed_mock = b"\x00" * 3709
+    matrix = run_solc_matrix(DEFAULT_SOLC_PATH, sources, deployed_mock, deployed_mock)
+
+    results_by_id = {c["cfg_id"]: c for c in matrix}
+
+    # Non-optimized bytecode is significantly larger than optimized
+    assert results_by_id["cfg1_noopt_ir0"]["compiled_raw_length"] > results_by_id["cfg2_opt200_ir0"]["compiled_raw_length"]
+    # viaIR changes byte sequence and length
+    assert results_by_id["cfg2_opt200_ir0"]["compiled_raw_length"] != results_by_id["cfg6_opt200_ir1"]["compiled_raw_length"]
 
 
 def test_end_to_end_attestation_and_artifact_generation():
-    """Verify full end-to-end attestation execution and artifact writing."""
+    """Verify full end-to-end attestation execution and artifact writing without file deletion."""
     out_temp = tempfile.mkdtemp()
     res = execute_attestation(out_dir=out_temp)
 
@@ -213,10 +248,12 @@ def test_end_to_end_attestation_and_artifact_generation():
     assert os.path.exists(res["missing_path"])
 
     verdict = res["full_report"]["attestation_verdict"]
-    assert verdict["verdict_code"] == "MISMATCH_COMPILER_AND_DEPENDENCIES"
+    assert verdict["verdict_code"] == "COMPILER_VERSION_AND_BYTECODE_MISMATCH"
     assert verdict["chain_compiler_version"] == "0.8.30"
     assert verdict["local_compiler_version"] == "0.8.26"
     assert verdict["compiler_version_patch_delta"] == -4
-    assert verdict["missing_dependencies_count"] == 2
-    assert verdict["supplied_compilation_successes"] == 0
-    assert verdict["fixture_compilation_successes"] == 8
+    assert verdict["missing_dependencies_count"] == 0
+    assert verdict["actual_compilation_successes"] == 8
+    assert verdict["actual_exact_raw_matches"] == 0
+    assert verdict["actual_exact_stripped_matches"] == 0
+    assert verdict["compiled_raw_lengths_range"] == "[2870, 5179]"
