@@ -311,6 +311,8 @@ class FinalEVAggregator:
         run_root: Optional[Path] = None,
         sampling_gaps_path: Optional[Path] = None,
         simulation_path: Optional[Path] = None,
+        runtime_interface_path: Optional[Path] = None,
+        owner_source_path: Optional[Path] = None,
     ):
         self.eval_path = eval_path
         self.api_poll_path = api_poll_path
@@ -326,6 +328,8 @@ class FinalEVAggregator:
         self.run_root = run_root
         self.sampling_gaps_path = sampling_gaps_path
         self.simulation_path = simulation_path
+        self.runtime_interface_path = runtime_interface_path
+        self.owner_source_path = owner_source_path
         self.eth_usd_rate = eth_usd_rate
 
         self.footers: List[CanonicalBlockFooter] = []
@@ -349,6 +353,7 @@ class FinalEVAggregator:
         self.simulation_records: Dict[Tuple[str, int], Dict[str, Any]] = {}
         self.source_manifest: Optional[Dict[str, Any]] = None
         self.execution_record: Optional[Dict[str, Any]] = None
+        self.runtime_interface: Optional[Dict[str, Any]] = None
         self.derived_run_id: Optional[str] = None
         self.derived_source_id: Optional[str] = None
         self.owner_terminal_status = "UNKNOWN"
@@ -359,7 +364,7 @@ class FinalEVAggregator:
                        self.fill_events_path, self.fx_rates_path, self.stdout_log_path,
                        self.summary_path, self.owner_status_path, self.source_manifest_path,
                        self.execution_record_path, self.collector_source_path, self.sampling_gaps_path,
-                       self.simulation_path)
+                       self.simulation_path, self.runtime_interface_path, self.owner_source_path)
         start_stats = {}
         for path in input_paths:
             if path and path.exists():
@@ -451,6 +456,11 @@ class FinalEVAggregator:
                 self.execution_record = json.loads(self.execution_record_path.read_text(encoding="utf-8"))
             except Exception as err:
                 self.invalid_input_rows.append({"source": "execution_record", "error": str(err)})
+        if self.runtime_interface_path and self.runtime_interface_path.exists():
+            try:
+                self.runtime_interface = json.loads(self.runtime_interface_path.read_text(encoding="utf-8"))
+            except Exception as err:
+                self.invalid_input_rows.append({"source": "runtime_interface", "error": str(err)})
 
         # 2. Evaluations
         if self.eval_path and self.eval_path.exists():
@@ -555,7 +565,7 @@ class FinalEVAggregator:
                      self.fill_events_path, self.fx_rates_path, self.stdout_log_path,
                      self.summary_path, self.owner_status_path, self.source_manifest_path,
                      self.execution_record_path, self.collector_source_path, self.sampling_gaps_path,
-                     self.simulation_path):
+                     self.simulation_path, self.runtime_interface_path, self.owner_source_path):
             if path and path.exists():
                 st = path.stat()
                 self._input_stat[str(path)] = (st.st_size, st.st_mtime_ns)
@@ -570,9 +580,15 @@ class FinalEVAggregator:
         owner = self.owner_terminal_evidence or {}
         manifest = self.source_manifest or {}
         execution = self.execution_record or {}
+        if "collector_source_sha256" in manifest:
+            self._establish_packetresume_binding()
+            return
         if not (self.source_manifest_path and self.execution_record_path and
                 self.collector_source_path and self.run_root and
                 self.run_root.is_dir()):
+            if self.source_manifest_path and self.collector_source_path and self.owner_source_path \
+                    and self.runtime_interface_path and self.run_root and self.run_root.is_dir():
+                self._establish_packetresume_binding()
             return
         try:
             collector_sha = manifest.get("collector_sha256")
@@ -644,6 +660,111 @@ class FinalEVAggregator:
             self.derived_source_id = collector_sha
             self.owner_terminal_status = str(owner.get("status", "UNKNOWN"))
         except (OSError, ValueError, TypeError, IndexError):
+            return
+
+    def _establish_packetresume_binding(self) -> None:
+        """Bind packetresume contract (collector 094c / owner 5daa) to actual owner argv."""
+        manifest = self.source_manifest or {}
+        interface = self.runtime_interface or {}
+        owner = self.owner_terminal_evidence or {}
+        try:
+            collector_sha = manifest.get("collector_source_sha256")
+            owner_sha = manifest.get("owner_source_sha256")
+            files = manifest.get("files")
+            if not isinstance(files, dict):
+                return
+            if not isinstance(collector_sha, str) or sha256_path(self.collector_source_path) != collector_sha:
+                return
+            if not isinstance(owner_sha, str) or sha256_path(self.owner_source_path) != owner_sha:
+                return
+            if files.get("tools/chain_census/t009_shadowfiller.py") != collector_sha:
+                return
+            if files.get("tools/chain_census/t009_nodeactivate_owner.py") != owner_sha:
+                return
+            if files.get("runtime_interface.json") != sha256_path(self.runtime_interface_path):
+                return
+            if (interface.get("task") != "T009_NODEACTIVATE_LUNA"
+                    or interface.get("mode") != "READ_ONLY_UNISWAPX_SHADOWFILL"
+                    or interface.get("collector_valid_target_seconds") != 11100
+                    or interface.get("run_root") != "/data/census_work/<unique-run-id>/run"):
+                return
+            execution = self.execution_record or {}
+            if not (self.execution_record_path and self.execution_record_path.exists()):
+                return
+            if (execution.get("collector_source_sha256") != collector_sha
+                    or execution.get("owner_source_sha256") != owner_sha
+                    or execution.get("source_manifest_sha256") != sha256_path(self.source_manifest_path)
+                    or execution.get("runtime_interface_sha256") != sha256_path(self.runtime_interface_path)
+                    or execution.get("accepted_commit") != manifest.get("commit")):
+                return
+            collector_argv = owner.get("collector_argv")
+            gate_argv = owner.get("gate_argv")
+            if not isinstance(collector_argv, list) or not isinstance(gate_argv, list):
+                return
+            out_index = collector_argv.index("--out-dir")
+            duration_index = collector_argv.index("--duration")
+            work_index = gate_argv.index("--work-dir")
+            out_root = Path(collector_argv[out_index + 1])
+            collector_duration = validate_strict_integer(collector_argv[duration_index + 1], "collector_duration")
+            remote_run = Path(gate_argv[work_index + 1])
+            remote_stage = remote_run.parent
+            script_index = next(i for i, v in enumerate(collector_argv)
+                                if isinstance(v, str) and v.endswith("/t009_shadowfiller.py"))
+            script_path = Path(collector_argv[script_index])
+            if (out_root.parent != remote_run or out_root.name != "collector"
+                    or collector_duration != interface.get("collector_valid_target_seconds")
+                    or owner.get("collector_target_valid_seconds") != collector_duration
+                    or script_path != remote_stage / "package/tools/chain_census/t009_shadowfiller.py"):
+                return
+            if str(remote_stage).count("/") < 3 or not str(remote_stage).startswith("/data/census_work/"):
+                return
+            run_placeholder = interface.get("run_root", "").replace(
+                "<unique-run-id>", remote_stage.name)
+            stage_placeholder = interface.get("stage_root", "").replace(
+                "<unique-run-id>", remote_stage.name)
+            if str(remote_run) != run_placeholder or str(remote_stage) != stage_placeholder:
+                return
+            if (execution.get("run_root") != str(remote_run)
+                    or execution.get("stage_root") != str(remote_stage)
+                    or execution.get("local_run_root") != str(self.run_root.resolve())):
+                return
+            local_expected = {
+                "runtime_evidence.jsonl": self.block_footers_path,
+                "evaluations.jsonl": self.eval_path,
+                "api_poll_evidence.jsonl": self.api_poll_path,
+                "sampling_gaps.jsonl": self.sampling_gaps_path,
+            }
+            for basename, path in local_expected.items():
+                if path is None or not path.exists() or path.name != basename \
+                        or path.resolve().parent != self.run_root.resolve():
+                    return
+            if self.sampling_gaps_path.stat().st_size != 0:
+                return
+            frozen_evidence = execution.get("evidence")
+            if not isinstance(frozen_evidence, dict):
+                return
+            expected_paths = dict(local_expected)
+            expected_paths["owner_state.json"] = self.owner_status_path
+            if set(frozen_evidence) != set(expected_paths):
+                return
+            for basename, path in expected_paths.items():
+                frozen = frozen_evidence.get(basename)
+                if (path is None or not isinstance(frozen, dict)
+                        or frozen.get("sha256") != sha256_path(path)
+                        or frozen.get("bytes") != path.stat().st_size):
+                    return
+            owner_started = validate_strict_float_epoch(owner.get("collector_started_epoch"), "collector_started_epoch", allow_none=True)
+            owner_pid = validate_strict_integer(owner.get("collector_pid"), "collector_pid", allow_none=True)
+            if owner_started is None or owner_pid is None or owner_pid <= 0:
+                return
+            commit = manifest.get("commit")
+            if not isinstance(commit, str) or not commit:
+                return
+            material = f"{remote_run}\n{owner_pid}\n{owner_started:.9f}\n{collector_sha}\n{commit}\n{sha256_path(self.execution_record_path)}"
+            self.derived_run_id = "derived:" + hashlib.sha256(material.encode()).hexdigest()
+            self.derived_source_id = collector_sha
+            self.owner_terminal_status = str(owner.get("status", "UNKNOWN"))
+        except (OSError, ValueError, TypeError, IndexError, StopIteration):
             return
 
     def _check_mutating_file(self) -> bool:
@@ -874,6 +995,7 @@ class FinalEVAggregator:
             actual_v6_binding and terminal.get("status") == "STOPPED"
             and terminal.get("exit_reason") == "COLLECTOR_EXIT_0"
             and collector_exit == 0
+            and (self.runtime_interface_path is None or terminal.get("gate_supervisor_exit_code") == 0)
             and owner_finished is not None and collector_started is not None
             and owner_finished >= collector_started and owner_finished >= end_ep
             and self.owner_status_path is not None and self.owner_status_path.exists()
@@ -885,7 +1007,10 @@ class FinalEVAggregator:
             all_inputs_present = bool(
                 self.run_root and self.run_root.is_dir() and self.block_footers_path and self.eval_path
                 and self.api_poll_path and self.sampling_gaps_path and self.source_manifest_path
-                and self.execution_record_path and self.collector_source_path and self.owner_status_path
+                and self.collector_source_path and self.owner_status_path
+                and self.execution_record_path and self.execution_record_path.exists()
+                and self.runtime_interface_path and self.runtime_interface_path.exists()
+                and self.owner_source_path and self.owner_source_path.exists()
             )
             if self.sampling_gaps_path and self.sampling_gaps_path.exists():
                 all_inputs_present = all_inputs_present and self.sampling_gaps_path.stat().st_size == 0
@@ -943,7 +1068,8 @@ class FinalEVAggregator:
 
         res = WindowAuditResult(
             run_id=list(run_ids)[0] if len(run_ids) == 1 else "mixed_runs",
-            source=("t009_v6_manifest_owner_bound_runtime_evidence" if actual_v6_binding else "canonical_footers"),
+            source=("t009_packetresume_manifest_owner_runtime_interface" if actual_v6_binding and self.runtime_interface_path else
+                    "t009_v6_manifest_owner_bound_runtime_evidence" if actual_v6_binding else "canonical_footers"),
             start_footer_epoch=start_ep,
             end_footer_epoch=end_ep,
             window_duration_seconds=duration,
@@ -981,7 +1107,8 @@ class FinalEVAggregator:
                                       is_native: bool) -> Tuple[Optional[int], str, bool]:
         """Validate offline callback simulation; its result is never a cash/Fill claim."""
         unknown = (None, "SIMULATED_NET_UNKNOWN", False)
-        if not isinstance(record, dict) or not self.derived_run_id or not self.derived_source_id:
+        if (not isinstance(record, dict) or not self.derived_run_id or not self.derived_source_id
+                or self.owner_terminal_status != "STOPPED" or self._check_mutating_file()):
             return unknown
         if not is_native or quote_out <= 0 or not isinstance(route_used, str) or not route_used:
             return unknown
@@ -1857,6 +1984,8 @@ def main() -> int:
     parser.add_argument("--source-manifest-file", type=Path, help="Deployed collector source_manifest.json")
     parser.add_argument("--execution-record-file", type=Path, help="Owner capture/runtime execution record")
     parser.add_argument("--collector-source-file", type=Path, help="Exact deployed t009_shadowfiller.py source")
+    parser.add_argument("--runtime-interface-file", type=Path, help="Packetresume runtime_interface.json contract")
+    parser.add_argument("--owner-source-file", type=Path, help="Exact deployed t009_nodeactivate_owner.py source")
     parser.add_argument("--run-root", type=Path, help="Frozen local copy of the collector run directory")
     parser.add_argument("--sampling-gaps-file", type=Path, help="Collector sampling_gaps.jsonl")
     parser.add_argument("--simulation-file", type=Path, help="READONLY_CALLBACK_SIMULATION evidence JSONL")
@@ -1880,6 +2009,8 @@ def main() -> int:
         run_root=args.run_root,
         sampling_gaps_path=args.sampling_gaps_file,
         simulation_path=args.simulation_file,
+        runtime_interface_path=args.runtime_interface_file,
+        owner_source_path=args.owner_source_file,
     )
 
     aggregator.load_inputs()

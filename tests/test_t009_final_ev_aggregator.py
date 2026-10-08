@@ -23,6 +23,7 @@ Strictly validates all first-principles disciplines and counter-examples:
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 from pathlib import Path
 import pytest
@@ -802,11 +803,165 @@ def test_readonly_callback_simulation_requires_full_bound_call_and_fee_math(tmp_
     }
     args = (proof, {}, order_hash, 10, block_hash, "route-1", 200000, 100000, True)
     net, status, proven = agg._validate_readonly_simulation(*args)
+    assert (net, status, proven) == (None, "SIMULATED_NET_UNKNOWN", False)
+    agg.owner_terminal_status = "STOPPED"
+    net, status, proven = agg._validate_readonly_simulation(*args)
     assert (net, status, proven) == (98800, "SIMULATED_NET_POSITIVE", True)
 
     proof["block_hash"] = _h("b")
     net, status, proven = agg._validate_readonly_simulation(*args)
     assert (net, status, proven) == (None, "SIMULATED_NET_UNKNOWN", False)
+
+
+def _packetresume_test_only_fixture(tmp_path: Path, *, owner_finished_epoch: float = 11810.0,
+                                    wrong_run: bool = False, missing_head_hash: bool = False,
+                                    tamper_before_load: bool = False):
+    """TEST_ONLY bounded 3-hour shape using the packetresume real schema and exact source hashes."""
+    package = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/packetresume_attempt1/package")
+    local_run = tmp_path / "TEST_ONLY" / "run" / "collector"
+    local_run.mkdir(parents=True)
+    remote_stage = Path("/data/census_work/TEST_ONLY_RUN")
+    remote_root = remote_stage / "run"
+    remote_out = remote_root / "collector"
+    collector_script = remote_stage / "package/tools/chain_census/t009_shadowfiller.py"
+    owner = {
+        "fixture_class": "TEST_ONLY_SYNTHETIC_EPOCHS_AND_BLOCKS",
+        "status": "STOPPED", "exit_reason": "COLLECTOR_EXIT_0",
+        "owner_finished_epoch": owner_finished_epoch,
+        "collector_started_epoch": 900.0, "collector_pid": 1234,
+        "collector_exit_code": 0, "gate_supervisor_exit_code": 0,
+        "collector_target_valid_seconds": 11100,
+        "collector_argv": ["python3", "-u", str(collector_script), "run",
+            "--out-dir", str(remote_root / "wrong" / "collector" if wrong_run else remote_out),
+            "--duration", "11100"],
+        "gate_argv": ["python3", str(remote_stage / "package/tools/chain_census/nodeonly_supervisor.py"),
+            "--work-dir", str(remote_root)],
+    }
+    owner_path = tmp_path / "owner_state.json"
+    owner_path.write_text(json.dumps(owner) + "\n")
+    runtime_records = []
+    for i, epoch in enumerate((1000.0, 6400.0, 11800.0)):
+        block = 9000 + i
+        block_hash = _h(str(i + 1))
+        head = {"type": "head", "number": block, "hash": block_hash,
+                "timestamp": int(epoch), "received_epoch": epoch - 0.5}
+        if missing_head_hash and i == 1:
+            head.pop("hash")
+        footer = {"type": "block_footer", "block_number": block, "block_hash": block_hash,
+                  "block_timestamp": int(epoch), "received_epoch": epoch - 0.5,
+                  "evaluation_node_epoch": epoch - 0.4, "consumer_lag_s": 0.5,
+                  "complete": True, "status": "COMPLETE", "evaluation_count": 0,
+                  "epoch": epoch}
+        runtime_records.extend((head, footer))
+    runtime_path = local_run / "runtime_evidence.jsonl"
+    runtime_path.write_text("".join(json.dumps(record) + "\n" for record in runtime_records))
+    eval_path = local_run / "evaluations.jsonl"; eval_path.write_text("")
+    api_path = local_run / "api_poll_evidence.jsonl"; api_path.write_text("")
+    gaps_path = local_run / "sampling_gaps.jsonl"; gaps_path.write_text("")
+    manifest_path = package / "source_manifest.json"
+    interface_path = package / "runtime_interface.json"
+    collector_source = package / "tools/chain_census/t009_shadowfiller.py"
+    owner_source = package / "tools/chain_census/t009_nodeactivate_owner.py"
+    bound_paths = {
+        "runtime_evidence.jsonl": runtime_path,
+        "evaluations.jsonl": eval_path,
+        "api_poll_evidence.jsonl": api_path,
+        "sampling_gaps.jsonl": gaps_path,
+        "owner_state.json": owner_path,
+    }
+    evidence = {}
+    for basename, path in bound_paths.items():
+        digest = hashlib.sha256()
+        size = 0
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk); size += len(chunk)
+        evidence[basename] = {"sha256": digest.hexdigest(), "bytes": size}
+    manifest = json.loads(manifest_path.read_text())
+    digest = hashlib.sha256()
+    with manifest_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    manifest_sha = digest.hexdigest()
+    execution_record = {
+        "fixture_class": "TEST_ONLY_SYNTHETIC_EPOCHS_AND_BLOCKS",
+        "run_root": str(remote_root), "stage_root": str(remote_stage),
+        "local_run_root": str(local_run.resolve()),
+        "collector_source_sha256": manifest["collector_source_sha256"],
+        "owner_source_sha256": manifest["owner_source_sha256"],
+        "source_manifest_sha256": manifest_sha,
+        "runtime_interface_sha256": aggregator_module.sha256_path(interface_path),
+        "accepted_commit": manifest["commit"], "evidence": evidence,
+    }
+    execution_path = tmp_path / "execution_record.json"
+    execution_path.write_text(json.dumps(execution_record) + "\n")
+    if tamper_before_load:
+        with runtime_path.open("a", encoding="utf-8") as f:
+            f.write(" ")
+    agg = FinalEVAggregator(
+        eval_path=eval_path, api_poll_path=api_path, block_footers_path=runtime_path,
+        owner_status_path=owner_path,
+        source_manifest_path=manifest_path,
+        execution_record_path=execution_path,
+        collector_source_path=collector_source,
+        runtime_interface_path=interface_path,
+        owner_source_path=owner_source,
+        run_root=local_run, sampling_gaps_path=gaps_path,
+    )
+    return agg, runtime_path
+
+
+def test_packetresume_test_only_stopped_three_hour_classifies_duration_and_parent_hash_separately(tmp_path: Path):
+    agg, _ = _packetresume_test_only_fixture(tmp_path)
+    agg.load_inputs()
+    result = agg.verify_window_and_provenance()
+    assert result.is_3h_duration_satisfied is True
+    assert result.window_duration_seconds == 10800.0
+    assert result.head_footer_binding_proven is True
+    assert result.parent_hash_chain_valid is False
+    assert result.parent_hash_chain_status == "UNAVAILABLE_PARENT_HASH_ABSENT"
+    assert result.owner_terminal_status == "STOPPED"
+    assert result.owner_terminal_bound is True
+    assert result.is_window_qualified is True
+    assert result.window_verdict == "PARENT_HASH_UNAVAILABLE_HEADER_FOOTER_SEQUENCE_VERIFIED"
+
+
+def test_packetresume_test_only_missing_hash_or_wrong_run_path_rejected(tmp_path: Path):
+    missing, _ = _packetresume_test_only_fixture(tmp_path / "missing", missing_head_hash=True)
+    missing.load_inputs(); missing_result = missing.verify_window_and_provenance()
+    assert missing_result.is_3h_duration_satisfied is True
+    assert missing_result.head_footer_binding_proven is False
+    assert missing_result.is_window_qualified is False
+    assert missing_result.invalid_input_count > 0
+
+    mismatch, _ = _packetresume_test_only_fixture(tmp_path / "mismatch", wrong_run=True)
+    mismatch.load_inputs(); mismatch_result = mismatch.verify_window_and_provenance()
+    assert mismatch_result.is_3h_duration_satisfied is True
+    assert mismatch_result.source_run_bound is False
+    assert mismatch_result.is_window_qualified is False
+
+
+def test_packetresume_test_only_late_owner_and_post_capture_raw_mutation_rejected(tmp_path: Path):
+    late, _ = _packetresume_test_only_fixture(tmp_path / "late", owner_finished_epoch=11799.0)
+    late.load_inputs(); late_result = late.verify_window_and_provenance()
+    assert late_result.is_3h_duration_satisfied is True
+    assert late_result.owner_terminal_bound is False
+    assert late_result.is_window_qualified is False
+
+    changed, runtime_path = _packetresume_test_only_fixture(tmp_path / "changed")
+    changed.load_inputs()
+    with runtime_path.open("a", encoding="utf-8") as f:
+        f.write(" ")
+    changed_result = changed.verify_window_and_provenance()
+    assert changed_result.is_3h_duration_satisfied is True
+    assert changed_result.active_mutating_detected is True
+    assert changed_result.is_window_qualified is False
+
+    prechanged, _ = _packetresume_test_only_fixture(tmp_path / "prechanged", tamper_before_load=True)
+    prechanged.load_inputs(); prechanged_result = prechanged.verify_window_and_provenance()
+    assert prechanged_result.is_3h_duration_satisfied is True
+    assert prechanged_result.source_run_bound is False
+    assert prechanged_result.is_window_qualified is False
 
 
 def test_eval_spans_3h_without_footers_rejected(tmp_path: Path):
