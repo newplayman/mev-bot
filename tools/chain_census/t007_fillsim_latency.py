@@ -35,6 +35,8 @@ ARB_SKIPPED_TOPIC0 = "0xdabaccfdb5df33669c16964896b9676ba15a3c2c032512c612941248
 KNOWN_EXECUTOR = "0x742a5a4734c8fd002c7d0a4a6c868873cb34718d"
 
 MIN_SAMPLE_SIZE_NON_DEGENERATE = 5
+DIAGNOSTIC_ARBITRARY_LATENCY_THRESHOLD_MS = 100.0
+FROZEN_HARD_LATENESS_LIMIT_MS = 3000.0
 
 
 def compute_sha256(data: bytes) -> str:
@@ -75,19 +77,41 @@ def parse_strict_finite(v: Any, allow_negative: bool = False) -> Optional[float]
 
 
 def parse_strict_int_ns(v: Any) -> Optional[int]:
-    """Parse strict non-boolean non-negative integer for monotonic nanoseconds."""
+    """
+    Parse strict non-boolean non-negative integer for monotonic nanoseconds.
+    Strictly rejects float, bool, None, and strings that are not pure decimal integers.
+    """
     if isinstance(v, bool) or v is None:
         return None
-    if not isinstance(v, int):
-        try:
-            val = int(v)
-        except (ValueError, TypeError, OverflowError):
-            return None
-    else:
-        val = v
-    if val < 0:
+    if isinstance(v, float):
         return None
-    return val
+    if isinstance(v, int):
+        return v if v >= 0 else None
+    if isinstance(v, str):
+        s = v.strip()
+        if s.isdigit():
+            val = int(s)
+            return val if val >= 0 else None
+    return None
+
+
+def parse_strict_int_block(v: Any) -> Optional[int]:
+    """
+    Parse strict non-boolean non-negative integer for block numbers.
+    Strictly rejects float, bool, None, and strings that are not pure decimal integers.
+    """
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, float):
+        return None
+    if isinstance(v, int):
+        return v if v >= 0 else None
+    if isinstance(v, str):
+        s = v.strip()
+        if s.isdigit():
+            val = int(s)
+            return val if val >= 0 else None
+    return None
 
 
 def compute_field_distribution(values: List[float]) -> Dict[str, Any]:
@@ -148,7 +172,7 @@ def compute_field_distribution(values: List[float]) -> Dict[str, Any]:
 def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
     """
     Decode ArbExecuted event with 6-word ABI layout (2 indexed topics + 4 data words).
-    Notice: Typed 6-word Executed ABI may decode under declaration, NOT contract attestation.
+    Notice: Typed 6-word Executed ABI decodes under declaration, NOT contract attestation.
     Returns decoded dictionary with explicit declaration metadata.
     """
     topics = raw_event.get("topics") or []
@@ -168,6 +192,15 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
             "attestation_status": "DECLARATION_BASED_DECODE_NOT_CONTRACT_ATTESTED",
         }
 
+    t1 = str(topics[1]).lower().removeprefix("0x")
+    t2 = str(topics[2]).lower().removeprefix("0x")
+    if len(t1) != 64 or len(t2) != 64 or t1[:24] != "0" * 24 or t2[:24] != "0" * 24:
+        return {
+            "decoded": False,
+            "error": "ADDRESS_PADDING_INVALID",
+            "attestation_status": "DECLARATION_BASED_DECODE_NOT_CONTRACT_ATTESTED",
+        }
+
     clean_data = data_hex.removeprefix("0x")
     if len(clean_data) != 256:  # 4 * 64 hex chars = 4 words
         return {
@@ -177,9 +210,15 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
         }
 
     try:
-        token_quote = "0x" + str(topics[1])[-40:].lower()
-        token_base = "0x" + str(topics[2])[-40:].lower()
+        token_quote = "0x" + t1[24:]
+        token_base = "0x" + t2[24:]
         direction = int(clean_data[0:64], 16)
+        if direction not in (1, 2):
+            return {
+                "decoded": False,
+                "error": "DIRECTION_OUT_OF_RANGE",
+                "attestation_status": "DECLARATION_BASED_DECODE_NOT_CONTRACT_ATTESTED",
+            }
         amount_in = int(clean_data[64:128], 16)
         min_profit = int(clean_data[128:192], 16)
         realized_profit_quote_raw = int(clean_data[192:256], 16)
@@ -205,37 +244,132 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
     }
 
 
+def verify_executed_event_proof(row: Dict[str, Any]) -> bool:
+    """
+    Verify strict proof for ArbExecuted:
+    1. canonicalproof/ok strictly True for eth_call and debug_trace_call.
+    2. eth_call_outcome is not CHAIN_REVERT.
+    3. raw log address matches KNOWN_EXECUTOR (case-insensitive).
+    4. typed topic length is 3, topic[0] matches ARB_EXECUTED_TOPIC0.
+    5. topic[1] and topic[2] are 32-byte hex with 12 zero-bytes padding (24 hex zeros).
+    6. data is exactly 4 words (256 hex chars).
+    7. direction in (1, 2) (strict direction non-zero).
+    """
+    eth_call = row.get("eth_call")
+    trace_call = row.get("debug_trace_call")
+    if not isinstance(eth_call, dict) or eth_call.get("ok") is not True:
+        return False
+    if not isinstance(trace_call, dict) or trace_call.get("ok") is not True:
+        return False
+    if str(row.get("eth_call_outcome") or "").upper() == "CHAIN_REVERT":
+        return False
+
+    events = row.get("events")
+    if not isinstance(events, list):
+        return False
+
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        raw = ev.get("raw")
+        if not isinstance(raw, dict):
+            continue
+        addr = str(raw.get("address") or "").lower()
+        if addr != KNOWN_EXECUTOR.lower():
+            continue
+        topics = raw.get("topics")
+        if not isinstance(topics, list) or len(topics) != 3:
+            continue
+        if str(topics[0]).lower() != ARB_EXECUTED_TOPIC0.lower():
+            continue
+        t1 = str(topics[1]).lower().removeprefix("0x")
+        t2 = str(topics[2]).lower().removeprefix("0x")
+        if len(t1) != 64 or len(t2) != 64:
+            continue
+        if t1[:24] != "0" * 24 or t2[:24] != "0" * 24:
+            continue
+        data = str(raw.get("data") or "").lower().removeprefix("0x")
+        if len(data) != 256:
+            continue
+        try:
+            direction = int(data[0:64], 16)
+        except ValueError:
+            return False
+        if direction not in (1, 2):
+            return False
+        return True
+
+    return False
+
+
+def verify_skipped_event_proof(row: Dict[str, Any]) -> bool:
+    """
+    Verify strict proof for ArbSkipped:
+    1. canonicalproof/ok strictly True for eth_call and debug_trace_call.
+    2. raw log address matches KNOWN_EXECUTOR (case-insensitive).
+    3. typed topic length is 1, topic[0] matches ARB_SKIPPED_TOPIC0.
+    4. data is exactly 2 words (128 hex chars).
+    """
+    eth_call = row.get("eth_call")
+    trace_call = row.get("debug_trace_call")
+    if not isinstance(eth_call, dict) or eth_call.get("ok") is not True:
+        return False
+    if not isinstance(trace_call, dict) or trace_call.get("ok") is not True:
+        return False
+
+    events = row.get("events")
+    if not isinstance(events, list):
+        return False
+
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        raw = ev.get("raw")
+        if not isinstance(raw, dict):
+            continue
+        addr = str(raw.get("address") or "").lower()
+        if addr != KNOWN_EXECUTOR.lower():
+            continue
+        topics = raw.get("topics")
+        if not isinstance(topics, list) or len(topics) != 1:
+            continue
+        if str(topics[0]).lower() != ARB_SKIPPED_TOPIC0.lower():
+            continue
+        data = str(raw.get("data") or "").lower().removeprefix("0x")
+        if len(data) != 128:
+            continue
+        return True
+
+    return False
+
+
 def classify_fillsim_row_outcome(row: Dict[str, Any]) -> str:
     """
     Classify a fillsim result row into canonical category:
-    E (ArbExecuted), S (ArbSkipped), revert (CHAIN_REVERT),
-    missingtargetstate, latebeforeethcall, latebeforetrace,
-    errors, or UNKNOWN.
+    E, S, revert, missingtargetstate, latebeforeethcall, latebeforetrace, errors, or UNKNOWN.
+    Label-only outcomes without strict proof are classified as UNKNOWN.
     """
-    outcome = str(row.get("outcome") or "UNKNOWN").upper()
+    raw_outcome = str(row.get("outcome") or "UNKNOWN")
+    outcome_upper = raw_outcome.upper()
     eth_outcome = str(row.get("eth_call_outcome") or "").upper()
     late_stage = str(row.get("late_stage") or "")
     stop_stage = str(row.get("stop_stage") or "")
 
-    if outcome == "ARBEXECUTED":
-        return "E"
-    if outcome == "ARBSKIPPED":
-        return "S"
-    if outcome == "CHAIN_REVERT" or eth_outcome == "CHAIN_REVERT":
+    if outcome_upper == "CHAIN_REVERT" or eth_outcome == "CHAIN_REVERT":
         return "revert"
-    if outcome in ("UNREACHED_TARGET_AT_STOP", "UNKNOWN_BLOCK_LOOKUP"):
+    if outcome_upper in ("UNREACHED_TARGET_AT_STOP", "UNKNOWN_BLOCK_LOOKUP"):
         return "missingtargetstate"
-    if outcome == "LATE_STATE" and (
+    if outcome_upper == "LATE_STATE" and (
         late_stage == "before_candidate_eth_call"
         or stop_stage == "before_candidate_eth_call"
     ):
         return "latebeforeethcall"
-    if outcome == "LATE_STATE" and (
+    if outcome_upper == "LATE_STATE" and (
         late_stage == "before_debug_trace_call"
         or stop_stage == "before_debug_trace_call"
     ):
         return "latebeforetrace"
-    if outcome in (
+    if outcome_upper in (
         "TRACE_TRANSPORT_ERROR",
         "TRACE_RPC_ERROR",
         "OWNER_LOOKUP_ERROR",
@@ -244,57 +378,68 @@ def classify_fillsim_row_outcome(row: Dict[str, Any]) -> str:
         "NO_RPC_COLLECTOR_STOP",
     ):
         return "errors"
-    if outcome.startswith("UNKNOWN"):
+
+    if outcome_upper == "ARBEXECUTED":
+        if verify_executed_event_proof(row):
+            return "E"
         return "UNKNOWN"
+
+    if outcome_upper == "ARBSKIPPED":
+        if verify_skipped_event_proof(row):
+            return "S"
+        return "UNKNOWN"
+
     return "UNKNOWN"
 
 
 def load_fillsim_rows(
-    path: Path,
+    fillsim_path: Path,
 ) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]], List[Dict[str, Any]]]:
     """
-    Read jsonl lines into (result_rows, run_end_metadata, raw_all_rows).
+    Load fillsim.jsonl records.
+    Returns:
+      (result_rows, run_end_record, all_rows)
     """
-    if not path.is_file():
-        return [], None, []
     result_rows = []
     run_end_record = None
     all_rows = []
-    with path.open("r", encoding="utf-8") as f:
+
+    if not fillsim_path.is_file():
+        return [], None, []
+
+    with fillsim_path.open("r", encoding="utf-8") as f:
         for line in f:
             line_str = line.strip()
             if not line_str:
                 continue
             try:
-                row = json.loads(line_str)
+                rec = json.loads(line_str)
+                all_rows.append(rec)
+                schema = rec.get("schema")
+                if schema == "shadow_fillsim_result_v1":
+                    result_rows.append(rec)
+                elif schema == "shadow_fillsim_run_end_v1":
+                    run_end_record = rec
             except json.JSONDecodeError:
                 continue
-            all_rows.append(row)
-            schema = row.get("schema")
-            if schema == "shadow_fillsim_result_v1":
-                result_rows.append(row)
-            elif schema == "shadow_fillsim_run_end_v1":
-                run_end_record = row
+
     return result_rows, run_end_record, all_rows
 
 
 def verify_counter_conservation(
     result_rows: List[Dict[str, Any]],
-    run_end: Optional[Dict[str, Any]],
-    expected_legacy_built: int = 89,
-    expected_legacy_seen: int = 89,
-    expected_modern_built: int = 19,
+    run_end_record: Optional[Dict[str, Any]],
     expected_modern_seen: int = 20,
+    expected_modern_built: int = 19,
     expected_modern_preplan_unknown_offsets: int = 2,
+    expected_legacy_seen: int = 89,
+    expected_legacy_built: int = 89,
 ) -> Dict[str, Any]:
     """
-    Verify strict counter conservation across candidate, offset, and RPC denominations.
-    Ensures distinct denominations:
-    - candidates
-    - offset evaluations (q+1, q+2)
-    - readOnlyRPC calls
-    - strictly 0 sent transactions
-    - strictly separate q+1 vs q+2 profit (prohibiting q1+q2 summation)
+    Verify counter conservation across candidates, offset rows, and read-only RPCs.
+    Prohibits double-counting simulated rows as sent transactions (sent == 0).
+    Prohibits summing q1 and q2 counterfactual profits.
+    Strictly verifies block numbers and keeps illegal offsets as UNKNOWN.
     """
     by_pipeline: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for r in result_rows:
@@ -303,24 +448,27 @@ def verify_counter_conservation(
 
     checks: Dict[str, Any] = {}
     for pipeline, p_rows in by_pipeline.items():
-        # Count offset rows
-        q1_rows = [
-            r
-            for r in p_rows
-            if r.get("target_block") is not None
-            and r.get("quote_block") is not None
-            and (r["target_block"] - r["quote_block"]) == 1
-        ]
-        q2_rows = [
-            r
-            for r in p_rows
-            if r.get("target_block") is not None
-            and r.get("quote_block") is not None
-            and (r["target_block"] - r["quote_block"]) == 2
-        ]
+        q1_rows = []
+        q2_rows = []
+        unknown_offset_rows = []
+        for r in p_rows:
+            q_b = parse_strict_int_block(r.get("quote_block"))
+            t_b = parse_strict_int_block(r.get("target_block"))
+            if q_b is not None and t_b is not None:
+                diff = t_b - q_b
+                if diff == 1:
+                    q1_rows.append(r)
+                elif diff == 2:
+                    q2_rows.append(r)
+                else:
+                    unknown_offset_rows.append(r)
+            else:
+                unknown_offset_rows.append(r)
+
         total_offsets = len(p_rows)
         q1_count = len(q1_rows)
         q2_count = len(q2_rows)
+        unknown_offset_count = len(unknown_offset_rows)
 
         # RPC count check
         eth_call_count = sum(
@@ -361,6 +509,7 @@ def verify_counter_conservation(
             "total_offset_rows": total_offsets,
             "q1_rows_count": q1_count,
             "q2_rows_count": q2_count,
+            "unknown_offset_rows_count": unknown_offset_count,
             "equal_offset_distribution": q1_count == q2_count,
             "eth_call_rpc_count": eth_call_count,
             "debug_trace_call_rpc_count": trace_call_count,
@@ -376,10 +525,11 @@ def verify_counter_conservation(
 
 def assemble_availability_verdict(
     pipeline: str,
-    offset: int,
+    offset: Union[int, str],
     category_counts: Dict[str, int],
     complete_timing_dist: Dict[str, Any],
-    latency_threshold_ms: float = 100.0,
+    latency_threshold_ms: float = DIAGNOSTIC_ARBITRARY_LATENCY_THRESHOLD_MS,
+    frozen_lateness_limit_ms: float = FROZEN_HARD_LATENESS_LIMIT_MS,
 ) -> Dict[str, Any]:
     """
     Assemble diagnostic availability verdict dynamically from criteria variables.
@@ -395,6 +545,19 @@ def assemble_availability_verdict(
     errors_count = category_counts.get("errors", 0)
     revert_count = category_counts.get("revert", 0)
     missing_count = category_counts.get("missingtargetstate", 0)
+    late_eth_count = category_counts.get("latebeforeethcall", 0)
+    late_trace_count = category_counts.get("latebeforetrace", 0)
+    total_late_count = late_eth_count + late_trace_count
+
+    threshold_notice = {
+        "diagnostic_threshold_ms": latency_threshold_ms,
+        "frozen_lateness_limit_ms": frozen_lateness_limit_ms,
+        "arbitrary_threshold_warning": (
+            f"诊断阈值 {latency_threshold_ms}ms 为离线排查设定的任意诊断阈值，"
+            f"不能证明策略盈利收益或链上可用性（availability）。"
+            f"此阈值不同于系统冻结策略设定的 {frozen_lateness_limit_ms}ms 迟到截断丢弃硬限制。"
+        ),
+    }
 
     # Check degeneracy
     if total_n == 0:
@@ -405,6 +568,7 @@ def assemble_availability_verdict(
             "sample_size": 0,
             "reason": "样本量 n=0，分母为零，无法构成有效统计判决，显式标 DEGENERATE 并排除出总判",
             "negative_acceptable": True,
+            "threshold_specification": threshold_notice,
         }
     if total_n < MIN_SAMPLE_SIZE_NON_DEGENERATE:
         return {
@@ -417,53 +581,75 @@ def assemble_availability_verdict(
                 f"显式标 DEGENERATE 并排除出总判"
             ),
             "negative_acceptable": True,
+            "threshold_specification": threshold_notice,
         }
 
-    p95_val = complete_timing_dist.get("p95")
     timing_n = complete_timing_dist.get("count", 0)
+    p95_val = complete_timing_dist.get("p95")
 
-    # Evaluate criteria
     issues = []
+
+    # 1. Illegal offset check
+    if str(offset) not in ("1", "2"):
+        issues.append(f"偏移槽位为非法或未知 offset={offset}，无法匹配标准 q+1 或 q+2 目标")
+
+    # 2. Timing count strictly covers all rows
+    if timing_n < total_n:
+        diff_timing = total_n - timing_n
+        issues.append(
+            f"有效完成时序样本数={timing_n}小于总行数分母={total_n}（缺失时序差值=+{diff_timing}），时序覆盖不全不得PASS"
+        )
+
+    # 3. Late stages: preplan must not be missing and late stages must not PASS
+    if total_late_count > 0:
+        issues.append(
+            f"存在晚于目标阶段记录数={total_late_count}（其中latebeforetrace={late_trace_count}, "
+            f"latebeforeethcall={late_eth_count}，相比基准0容忍差值=+{total_late_count}），晚于阶段不得PASS"
+        )
+
+    # 4. Unknown / uncanonical / missing proof
     if unknown_count > 0:
         diff_unknown = unknown_count - 0
-        issues.append(f"存在 UNKNOWN 记录数={unknown_count}（相比基准0容忍差值=+{diff_unknown}）")
+        issues.append(f"存在未通过规范验证或未知态记录数={unknown_count}（相比基准0容忍差值=+{diff_unknown}）")
 
+    # 5. Errors
     if errors_count > 0:
         diff_err = errors_count - 0
         issues.append(f"存在错误记录数={errors_count}（相比基准0容忍差值=+{diff_err}）")
 
+    # 6. Missing state
     if missing_count > 0:
         diff_missing = missing_count - 0
-        issues.append(f"存在缺失状态记录数={missing_count}（相比基准0容忍差值=+{diff_missing}）")
+        issues.append(f"存在缺失目标状态记录数={missing_count}（相比基准0容忍差值=+{diff_missing}）")
 
-    timing_issue = False
+    # 7. Latency P95
     if p95_val is not None:
         delta_p95 = round(p95_val - latency_threshold_ms, 4)
         if delta_p95 > 0:
-            timing_issue = True
             issues.append(
-                f"P95完成耗时={p95_val}ms 超过阈值={latency_threshold_ms}ms（超额差值=+{delta_p95}ms）"
+                f"P95完成耗时={p95_val}ms 超过诊断阈值={latency_threshold_ms}ms（超额差值=+{delta_p95}ms）"
             )
     else:
         issues.append("无法评估耗时阈值，原因是无可用完成时间戳字段")
 
     # Final verdict assembly
+    offset_label = f"q+{offset}" if str(offset) in ("1", "2") else f"offset_{offset}"
     if not issues:
-        status = "AVAILABLE_VALIDATED"
+        status = "DIAGNOSTIC_PASS"
         verdict_code = "PASS"
         delta_to_threshold = (
             round(latency_threshold_ms - p95_val, 4) if p95_val is not None else None
         )
         verdict_text = (
-            f"管线 {pipeline} 槽位 q+{offset} 样本量 n={total_n}，执行成功 E={e_count}，"
-            f"条件跳过 S={s_count}，异常=0；P95完成耗时={p95_val}ms 优于阈值={latency_threshold_ms}ms"
-            f"（裕度差值={delta_to_threshold}ms）。判决成立。"
+            f"管线 {pipeline} 槽位 {offset_label} 样本量 n={total_n}，时序覆盖全量={timing_n}，执行成功 E={e_count}，"
+            f"条件跳过 S={s_count}，缺陷异常=0；P95完成耗时={p95_val}ms，诊断阈值={latency_threshold_ms}ms"
+            f"（耗时低于阈值，差值={delta_to_threshold}ms）。诊断判决通过。"
         )
     else:
         status = "NEGATIVE_DEFICIENT"
         verdict_code = "FAIL"
         verdict_text = (
-            f"管线 {pipeline} 槽位 q+{offset} 样本量 n={total_n}，诊断发现缺陷：{'; '.join(issues)}。"
+            f"管线 {pipeline} 槽位 {offset_label} 样本量 n={total_n}，诊断发现缺陷：{'; '.join(issues)}。"
             f"依据第一性原理拼装判据，判定结论为负（负结论为可接受预期结果，不予粉饰）。"
         )
 
@@ -479,10 +665,15 @@ def assemble_availability_verdict(
         "unknown_count": unknown_count,
         "errors_count": errors_count,
         "missing_count": missing_count,
+        "latebeforetrace_count": late_trace_count,
+        "latebeforeethcall_count": late_eth_count,
         "p95_complete_ms": p95_val,
         "threshold_ms": latency_threshold_ms,
         "verdict_text": verdict_text,
         "negative_acceptable": True,
+        "actual_fills_validated": False,
+        "attestation_status": "UNATTESTED_DECLARATION_DIAGNOSTIC",
+        "threshold_specification": threshold_notice,
     }
 
 
@@ -513,24 +704,29 @@ def analyze_fillsim_latency(
         future_status = "FUTURE_BASELINE_SUPPLIED"
         future_note = f"Supplied future baseline SHA256: {future_sha}"
 
-    # Group by pipeline and offset
-    grouped_rows: Dict[Tuple[str, int], List[Dict[str, Any]]] = defaultdict(list)
+    # Group by pipeline and offset (strict int block validation)
+    grouped_rows: Dict[Tuple[str, Union[int, str]], List[Dict[str, Any]]] = defaultdict(list)
+    raw_reported_outcomes_by_group: Dict[Tuple[str, Union[int, str]], Counter] = defaultdict(Counter)
     executed_abi_decodes = []
 
     for r in result_rows:
         pipeline = str(r.get("pipeline") or "unknown")
-        q = r.get("quote_block")
-        t = r.get("target_block")
-        if q is not None and t is not None:
-            offset = t - q
+        q_b = parse_strict_int_block(r.get("quote_block"))
+        t_b = parse_strict_int_block(r.get("target_block"))
+        if q_b is not None and t_b is not None and (t_b - q_b) in (1, 2):
+            offset: Union[int, str] = t_b - q_b
         else:
-            offset = 0
+            offset = "UNKNOWN"
         grouped_rows[(pipeline, offset)].append(r)
+        raw_reported = str(r.get("outcome") or "UNKNOWN")
+        raw_reported_outcomes_by_group[(pipeline, offset)][raw_reported] += 1
 
         # Inspect events for typed 6-word ABI decode
         events = r.get("events")
         if isinstance(events, list):
             for ev in events:
+                if not isinstance(ev, dict):
+                    continue
                 raw_log = ev.get("raw")
                 if isinstance(raw_log, dict):
                     topics = raw_log.get("topics") or []
@@ -552,10 +748,10 @@ def analyze_fillsim_latency(
     pipeline_offset_stats = {}
     verdicts = {}
 
-    for (p, off), p_off_rows in sorted(grouped_rows.items()):
-        key_name = f"{p}_q+{off}"
+    for (p, off), p_off_rows in sorted(grouped_rows.items(), key=lambda x: (x[0][0], str(x[0][1]))):
+        key_name = f"{p}_q+{off}" if str(off) in ("1", "2") else f"{p}_offset_{off}"
 
-        # Category counts
+        # Category counts with strict proof verification
         cat_counts = Counter(classify_fillsim_row_outcome(r) for r in p_off_rows)
         canonical_categories = {
             "E": cat_counts.get("E", 0),
@@ -630,7 +826,10 @@ def analyze_fillsim_latency(
             "pipeline": p,
             "offset": off,
             "total_rows": len(p_off_rows),
-            "outcomes": canonical_categories,
+            "canonical_outcomes": canonical_categories,
+            "raw_reported_outcomes": dict(raw_reported_outcomes_by_group[(p, off)]),
+            "unattested_diagnostic": True,
+            "actual_fills_validated": False,
             "timings": timing_distributions,
         }
 
@@ -646,11 +845,12 @@ def analyze_fillsim_latency(
     diagnostic_correlation_statement = {
         "is_causal_effect": False,
         "is_ev_ceiling": False,
+        "actual_fills_validated": False,
         "statement": (
             "Diagnostic correlations between offset latencies and simulation availability do NOT constitute "
             "a unique causal effect and do NOT define an expected value (EV) ceiling. "
             "Counterfactual fillsim observations measure read-only block-state availability under unsigned RPC, "
-            "not realized PNL or transaction submission guarantees."
+            "not realized PNL or transaction submission guarantees. No actual fills validated."
         ),
     }
 
@@ -673,10 +873,12 @@ def analyze_fillsim_latency(
         "typed_6word_executed_abi_manifest": {
             "total_executed_events_observed": len(executed_abi_decodes),
             "events": executed_abi_decodes,
+            "actual_fills_validated": False,
             "declaration_security_statement": (
                 "Typed 6-word Executed ABI decoded under declaration structure (2 indexed address topics, "
                 "4 32-byte data words: direction, amount_in, min_profit, realized_profit_quote_raw). "
-                "This decode represents parser declaration compliance, not contract bytecode attestation."
+                "This decode represents parser declaration compliance, not contract bytecode attestation. "
+                "No actual fills validated."
             ),
         },
         "diagnostic_correlation_disclaimer": diagnostic_correlation_statement,
