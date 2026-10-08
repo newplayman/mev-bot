@@ -1,8 +1,8 @@
-[BLOCKED] T-003b 全历史覆盖不足，已进入30天有界采集
-结论：91个当前pair的近cutoff 310,000连续块样本检出369条Swap日志；旧factory与更早历史仍未覆盖。
-证据：Tenderly 310窗成功、333 tx；known 5-pair tx的block-end净值mark仅约+0.0001636 USDC，执行净利仍未知。
-下一步：从外置checkpoint继续向30天估计边界反向采集；逐窗raw/ledger IDs已留存，可断点续跑。
-待批：只有需The Graph API key交叉核对时才由用户申请免费key；主来源扫描不依赖它。
+[BLOCKED] T-003b 30天有界采集因公共RPC传输故障暂停；不据此否定路线。
+结论：91个当前pair已覆盖近cutoff连续341,000块、411条Swap日志；全历史与旧factory仍未覆盖。
+证据：已知5-pair交易receipt证明0.087737 USDC实际换得31,793,185,999,432 wei WETH；最终ETH收款归属/净利未知。
+下一步：公共Tenderly恢复后从断点block 52003937重试，继续至约30天边界；逐窗raw与ledger IDs已留存。
+待批：如需The Graph API key交叉核对，由用户自行申请免费key；本轮未注册或付费。
 
 ## 冻结窗口与实际请求
 
@@ -25,7 +25,9 @@ Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe
 
 对11笔交易中3笔抽样请求receipt，均 `status=1`。3笔中2笔 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、called contract `0xffbb7b7a097e4e22fd065bb368d495394d9b9634`；第3笔为另一from和called contract。故receipt子样本 `n=3` 的tx.from与called contract样本top-1份额各为2/3；未查询其余8笔meta，不能外推总体。3笔可见的 L2 execution + L1 fee 小计分别为 `6,669,716,406,419`、`5,257,270,730,075`、`10,053,191,055,035` wei；receipt未提供operatorFee，故完整gas费用及net仍null。receipt raw与ID见外置 `receipt-sample.json`。
 
-随后由 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json` 续扫300个连续1,000块窗口 `[52034938,52334937]`，全部成功；与前述独立十窗相邻且不重叠。此300窗返回358 logs。合并相邻十窗后覆盖 `[52034938,52344937]` 共310,000 blocks，合计369 logs、333 distinct tx、37个pair；22笔tx含多条目标pair日志，共58条日志属于这些多事件tx。10窗摘要为11 logs/11 tx，两个外置checkpoint分别保存逐窗边界与request/attempt ID。主checkpoint的 `next_upper_inclusive=52034937`。
+随后主checkpoint续扫331个连续1,000块窗口 `[52003938,52334937]`，全部成功；与前述独立十窗相邻且不重叠。两段合计覆盖 `[52003938,52344937]` 共341,000 blocks、411 logs、373 distinct tx、38个pair；24笔tx含多条目标pair日志，共62条日志属于这些多事件tx。每窗raw、区间、request/attempt ID和SHA保存在 `recent30d-progress/` 与 `recent30d-checkpoint-10w/`。最后成功窗口为 `[52003938,52004937]`，状态 `next_upper_inclusive=52003937`；待续窗口 `[52002938,52003937]` 未计入成功覆盖。
+
+待续窗口 `[52002938,52003937]` 的Tenderly `eth_chainId` health check因 `URLError` 失败，request IDs `5e027a2418294b909abde6b57b447f18`、`392bd32c4689405096a52e041a2b72a8`、`07327fa788ab4b60859f893a07fc2e60`、`8cb1be14ebc044668b88186f8c710741`、`5de7d4c1f3244f51a26a803b57ae08c1`。最后一次在≥60秒退避后以 `retries=0` 单次恢复，仍在health check阶段失败，没有发出该窗口日志请求；本轮停止请求。该传输错误不能说明窗口为空或公共RPC整体不支持。
 
 跨度能力probe：91地址OR的1,000块known-swap窗口 `[51666408,51667407]` 成功返回6条日志/2笔tx（request `fbeccc376c4c4416b24651da584afe14`）；其中known tx有5个pair事件，另有 block `51667404` 一笔1-pair交易。10,000块probe 返回 JSON-RPC `-32602`（request `e4e68c035273418d8da44d62324d0ddd`），2,000块probe同样 `-32602`；二者均无成功raw。故当前仅将1,000块记为91-address filter的实测有效跨度，不把较大跨度失败解释为整体不可采。
 
@@ -47,9 +49,11 @@ T-003c 对 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 1,000-block 窗
 
 同块查询确认五个tokenOut均为6-decimal ERC-4626 vault，`asset()`均是Base USDC，`convertToAssets(amountOut)`逐项返回与raw amount相同的USDC数量；五个pair的tokenIn均为WETH。因而五腿日志流合计输入 `14,221,695,374,811 wei WETH`，输出 `87,737 raw USDC=0.087737 USDC`。fee-500 Uniswap v3 WETH/USDC pool `0xd0b53d9277642d899df5c87a3966a349a798f224` 在block-end的`slot0` midprice约 `2759.34333 USDC/WETH`；据此输入mark约 `0.03924254027 USDC`、gross block-end mark约 `0.04849445973 USDC`。这不是tx内可执行报价。token结构与转换证据/request IDs见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/knownswap-fivepair-token-mapping-followup.json`、`knownswap-token-metadata.json`、`knownswap-convert-to-assets.json` 与T-005报价artifact。
 
-T003c在同block读取OP L1Block `operatorFeeScalar=0`、`operatorFeeConstant=0`；因此此笔交易的operator fee可证为0。完整交易gas=L2 execution `17,510,844,000,000` wei + L1 fee `4,508,410,930` wei = `17,515,352,410,930` wei；按同一block-end WETH/USDC midprice折算约 `0.04833087085 USDC`。全五腿block-end净值mark约 `+0.00016358888 USDC`，接近盈亏平衡。由于没有目标交易完整receipt raw logs或tx内Dex Swap执行量证据，不能确认 vault 是否实际赎回/卖出、执行价格、净token现金流；也没有交易内调用时的slot0，因此真实整tx gross/net仍unknown，此mark不计入已实现priced PnL分布。费用结论不外推其他高度。token/quote request IDs见对应外置artifact；参数读取见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/operator_fee_params_block_51666924.json`。协议费机制来源：[OP Isthmus L1Block](https://github.com/ethereum-optimism/specs/blob/main/specs/protocol/isthmus/predeploys.md)、[Base derivation spec](https://docs.base.org/base-chain/specs/protocol/consensus/derivation)。
+T003c已取得该交易完整123-log receipt，原始文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/receipt_401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a.json`（base_public request `0fc39198603a4e8485aa7c2a0f96171e`），离线解码在同目录 `receipt_401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a_decoded_cashflow.json`。五个ERC-4626 Withdraw事件分别向pair合约发送6,713/9,085/56,897/8,155/6,887 raw USDC，合计87,737 raw；receipt显示同一交易把87,737 USDC实际送入Uniswap V3池 `0xb4cb800910b228ed3d0834cf79d697127bbb00e5`，Swap事件证明收到31,793,185,999,432 wei WETH。这是已执行的兑换量，不是block-end mark。
 
-竞争者画像按scope分开：known-swap单笔tx样本 `n=1`，批量多pair `1/1`（5个pair事件），样本内tx.from/called contract top-1/3/5为100%，不外推总体；近cutoff 310,000块样本369条logs/333 distinct tx，receipt meta抽样首10窗3笔，2/3来自同一tx.from和called contract。known swap虽有完整五腿mark，但执行价与现金流缺失，故已实现priced tx分母仍为0，median/P90不能计算；该单笔已实现净利证据仍unknown。盈利到成交间隔没有状态性证据，距上次auction的3,156,190秒不等于可盈利持续时间。
+Morpho Blue向执行合约借入14,225,500,610,612 wei WETH并收到同额归还。含DEX输出的WETH入账总额46,018,686,610,044 wei，WETH转出28,451,001,221,224 wei，另有17,567,685,388,820 wei经WETH Withdrawal解包为native ETH，token账面严格平衡。receipt不显示解包ETH最终接收方；本任务不取trace，因此最终受益地址和整笔实际净利润仍unknown。该block operatorFeeScalar和operatorFeeConstant均实测为0；交易级总gas为17,515,352,410,930 wei（L2 execution 17,510,844,000,000 + L1 fee 4,508,410,930）。五腿block-end净值mark约+0.00016358888 USDC仅作参照，不计为已实现净利。费用参数见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/operator_fee_params_block_51666924.json`。协议来源：[OP Isthmus L1Block](https://github.com/ethereum-optimism/specs/blob/main/specs/protocol/isthmus/predeploys.md)、[Base derivation spec](https://docs.base.org/base-chain/specs/protocol/consensus/derivation)。
+
+竞争者画像按scope分开：known-swap单笔tx样本 `n=1`，批量多pair `1/1`（5个pair事件），样本内tx.from/called contract top-1/3/5为100%，不外推总体；近cutoff 341,000块样本411条logs/373 distinct tx，receipt meta抽样首10窗3笔，2/3来自同一tx.from和called contract。known swap现有完整receipt并证明实际DEX兑换量，但最终ETH受益归属不明，整笔已实现净利样本分母仍为0，median/P90不能计算；block-end mark不视为已实现收益。盈利到成交间隔没有状态性证据，距上次auction的3,156,190秒不等于可盈利持续时间。
 
 ## Factory历史与覆盖边界
 
@@ -66,4 +70,4 @@ T003c在同block读取OP L1Block `operatorFeeScalar=0`、`operatorFeeConstant=0`
 5. 失败损失：失败交易与完整交易成本样本不足，unknown。
 6. 为什么比现有执行者更适合：暂无因果/延迟位置优势证据；当前仅观察到至少一笔多pair调用。
 
-The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。当前续扫state为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json`，`next_upper_inclusive=52134937`，从该高度继续向估计首块 `51048938` 反向；每页raw、query边界、request/attempt ID与sha256均落盘，按100-window批次推进并保存断点。30天首块仍按2秒/block估算，精确边界未通过时间戳二分验证；完成后再评估更早历史。不同来源日志分别计数，禁止取并集冒充全量。
+The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。当前续扫state为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json`，`next_upper_inclusive=52003937`，从该高度继续向估计首块 `51048938` 反向；最后成功窗口 `[52003938,52004937]`，待续窗口 `[52002938,52003937]`。每页raw、query边界、request/attempt ID与sha256均落盘。30天首块仍按2秒/block估算，精确边界未通过时间戳二分验证；公共RPC恢复后从待续窗口继续。不同来源日志分别计数，禁止取并集冒充全量。
