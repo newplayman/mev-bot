@@ -1,3 +1,42 @@
+[DONE] R-010 首版（OP WETH/WETH：分层50/801；完整801详情正在继续采集）
+证据：50笔跨区块均匀样本，fee与gas+L1费用50/50核对；TPDA前态价格49/49匹配成交amountIn。
+样本口径：34/50笔tx.from直接WETH净流等于pair同币价差；扣API总fee并按1 ETH≈1 WETH折算的样本中位数0.000459982 WETH、P90 0.003032966 WETH，非完整净利润或USD。
+条件曲线：pair级gross/net保本余量中位数2184/2183秒，P90 13048秒；source历史可用余额、native/internal、受益人归属未知，不能据此认定可达窗口。
+下一步：继续其余751笔交易详情，补全执行者份额与全pair统计；批量跨pair状态仍未知。首样本原始数据与请求ID在外置T-003b/OP-r010，analysis脚本在research/base/analyze_op_r010.py。
+
+## R-010 OP WETH/WETH 首版分层样本
+
+### 方法与官方曲线
+
+OP PoolTogether `TpdaLiquidationPair` 仅取既有 pair `0xe288c8a0cebaca52e68b1414b03fe0625af0698c`，原始完整 Swap 历史有801个唯一交易hash，区块149140506–157940999。按升序block/logIndex后用50个等距索引覆盖全区间抽样；定义和实测明细见外置 `OP-r010/sampling_frame.json`、`sample50_economics.json`、`tx_details_sample50.jsonl`。50笔都只请求Blockscout PRO交易详情一次，详情内token transfers未溢出；不为这50笔机械追加transfer页。每笔request/attempt/provider/UTC及credits用canonical ledger `base_rpc_requests_20261008T1820.jsonl`回连，最后成功额度头字段随并行API活动变化，不把差值按请求次数换算为费用。
+
+官方[TPDA合约源码](https://github.com/GenerationSoftware/pt-v5-tpda-liquidator/blob/3ef1738dc1856e93d2f0eda590eb9df90e085bab/src/TpdaLiquidationPair.sol)给出 `P(t)=max(100,floor(T*L/(t-A)))`；`t=A`时价格是`uint192.max`。成功swap后`lastAuctionAt=block.timestamp`，`lastAuctionPrice=amountIn`。官方[合约参考](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/)亦列出这两个状态字段及 `computeTimeForPrice`。本pair factory记录的 `T=21600s`、初始价格及创建区块来自既有PairCreated原始页/清单。对所有可检验样本，用上个成功event的timestamp与amountIn重建本笔前态，49/49匹配当前event `amountIn`；首个历史成交因无前序swap需factory创建时间锚点，本样本保留不计时间分布。
+
+同币WETH/WETH的协议pair毛保本边界取固定lot `B=amountOut`，首个整数秒`P(t)<=B`是 `A+floor(T*L/(B+1))+1`；假设交易同一经济主体同时承担API记录的实际ETH fee，且按`1 ETH=1 WETH`换算时用`B=amountOut-fee`。费用调整只是一项单位转换假设。source的`maxAmountOut`随vault可清算余额变化，本轮无该历史区块状态，因此不能证明计算时点仍有该lot可成交；余量仅称“条件曲线余量”，不是实盘报价或可达窗口。无合规历史ETH/WETH USD报价依据，本报告不报USD净利润。
+
+### 50笔首样本可核实结果
+
+| 指标 | 结果 |
+|---|---:|
+| 交易详情成功 / transfer未溢出 | 50 / 50 |
+| `fee.value = gasUsed×gasPrice + l1_fee` | 50 / 50 |
+| 前态曲线预测价匹配event `amountIn` | 49 / 49 |
+| tx.from直接WETH净流等于 `amountOut−amountIn` | 34 / 50 |
+| 8个不同tx.from的top1/top3/top5样本份额 | 42% / 76% / 90% |
+| pair级毛保本条件余量中位数 / P90 | 2184秒 / 13048秒（49笔有前态）|
+| 1:1 fee调整条件余量中位数 / P90 | 2183秒 / 13048秒（49笔有前态）|
+| 34笔严格可见sender流子集：扣总fee后WETH-equivalent中位数 / P90 | 0.000459982 / 0.003032966 WETH |
+
+其中34笔子集只纳入token transfer未溢出、非pending、`tx.value=0`、无其它直接ERC-20净流且tx.from直接WETH净流等于pair spread的记录；再减同笔API实际总fee，并假设ETH/WETH 1:1。16笔sender直达WETH流与pair价差不同，谁获得剩余受益或其内部native流向未核，不能并入sender净利润分布。即使对34笔，Blockscout transaction detail未提供完整内部native转账与控制关系；数值是同币直接流量代理，不是已验证的全资产净P&L。中位数/P90只对应这个透明子集，不代表50笔全体，更不外推到801笔。
+
+本pair每个已存event hash唯一，所选交易在这一pair各对应一个Swap；跨pair同一tx是否批量清算未检查，batch share未知。TOP统计只按当前抽样交易的`tx.from`地址计数，不把事件sender / receiver或token收益收款地址称为operator。原始数据不会加入私人URL或key。
+
+### 覆盖、限额与进行中采集
+
+截至2026-10-08 20:40Z，50/801笔交易详情已落盘，已启动另外751笔逐笔详情；R-010这组调用使用共享PRO key与canonical ledger、固定UA及0.1RPS。此速率保持不变：Blockscout公开文档未查到可确认的瞬时RPS上限，且其它agent共享key/额度；余额高于20,000 credits再继续，余额低于阈值或出现连续三次失败即停。报告更新到全量时同时给实际覆盖、request/attempt ID区间、API credit headers；不会将每次请求假设成固定credits。
+
+当前没有用事件`amountOut−amountIn`替代账户流：在50笔里该差额与tx.from直接WETH净流有16笔不一致，受益归属尚未验证。无batch跨pair探查、无内部ETH补查、无USD定价，因此 R-010 本线结论限定为这一个WETH/WETH pair的有限样本观测，不判定全OP PoolTogether是否饱和或有可达套利窗口。
+
 [DONE] T-003b-OP R-008 历史小样本：补完 factory PairCreated 事件页，确认74个唯一pair；两组WETH/OP pair首页各有50笔Swap。
 机会证据：所选近期交易sender收到7,229,896,199 wei WETH；实际fee为1,878,818,235 wei（执行费321,945,780 + L1费1,556,872,455）。
 若将WETH按1:1 ETH计值，该笔可观测sender WETH奖励减fee为5,351,077,964 wei ETH-equivalent；非native ETH收入，不能据此独立定论净利。
