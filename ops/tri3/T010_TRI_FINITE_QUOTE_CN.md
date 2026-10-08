@@ -1,182 +1,142 @@
 # T010 三腿有限输入同 Hash 原件报价器审计报告 (T010_TRI_FINITE_QUOTE_CN)
 
-## 1. 概述与核心目标
+## 1. 概述与核心原则
 
-本模块实现 T010 闭环三代币、三池（Top 1 候选三元组 `5fc5/9b235/cef902`，涉及池 `0x6bba...`、`0x9b97...`、`0xcec3...`）的有限输入（Finite-Input）离线原件报价器与执行边界审计器。
+本模块针对 T010 闭环三代币、三池执行有限输入（Finite-Input）离线原件报价与执行边界审计。
 
-遵循第一性原理与无死结论规范：
-1. **结论动态拼装**：严禁硬编码结论性判定，所有 verdict 均由状态变量、数据差值拼装而成；结论为负或未运行属于正常预期结果。
+恪守第一性原理与无死结论规范：
+1. **结论动态拼装**：严禁硬编码结论性判定，所有 verdict 均由状态变量、数据差值拼装而成；结论为负或触发边界属于客观事实与预期结果，绝不粉饰。
 2. **数值事实与计算量化**：禁止以形容词替代计算，所有价格、差额、费率均以代币最小整数单位（raw wei/units）与明确差值表示。
-3. **严格边界约束**：
+3. **退化判据隔离**：若单腿边界容量退化（如 bound == 0 或分母接近 0），显式标记为 `DEGENERATE` 并排除出总判。
+4. **严格边界约束**：
    - 坚持「单个 Tick Spacing 保守范围内」有限输入整数 Uniswap V3 swapMath（手续费向上取整 ceil，输出向下取整 floor）。
    - 拒绝跨 Tick 假定恒定流动性（跨越当前 Spacing 边界直接判定为 `UNKNOWN_BOUNDARY_EXCEEDED`）。
-   - 不使用理论现货比率（spot ratio）替代实际逐腿兑换毛利。
-4. **真实状态分离**：
-   - 当前主节点 RPC 状态原件 `T010_primary_current_tri_state_actual.json` 尚未执行采集，状态明确记录为 `NOT_RUN` / `None`，严禁假设 0 价差。
+   - 严禁使用理论现货比率（spot ratio）替代实际逐腿兑换毛利。
+5. **真实状态分离**：
+   - 真实标准快照 `T010_primary_current_tri_standard_state_actual.json` 执行真实链上数据审计。
+   - 原 Ramses 快照 `T010_primary_current_tri_state_actual.json` 因非标准 Fork protocol fee (50000 > 255) 被严格拒绝认证。
    - SYNTHETIC 合成测试基准独立分表输出，禁止与真实状态混淆。
 
 ---
 
-## 2. 离线严格 JSON-RPC 解析机制
+## 2. 验收拒收点修正落地说明（五项全修正）
 
-报价器对来自同 Hash 原件（对应 `primary_corrected_21rpc_fixedhash_diagnostic_plan.json` 规划的 18 个状态调用）进行严格离线解码：
+### 2.1 修正项 1：顶层 Requests 24 项分离验证与动态 3-Pool 拓扑
+- **24 项 RPC 分离验证**：
+  - `requests[0]`: 验证 `eth_chainId` 返回 `0x1237`（4663）。
+  - `requests[1]`: 验证 `eth_getBlockByNumber`（`['latest', False]`），提取规范 32 字节 head blockHash 与 head number。
+  - `requests[2..22]`: 3 个池子各自包含 1 项 `eth_getCode`（非空代码）与 6 项 `eth_call` getters（`slot0`, `liquidity`, `fee`, `tickSpacing`, `token0`, `token1`）。严格验证：`method == "eth_call"`、目标地址准确、4 字节选择器严格匹配、`requireCanonical is True`、`blockHash` 与 head hash 严格一致。
+  - `requests[23]`: 验证 `eth_getBlockByHash`（postheader），其 hash 与 number 必须与 head 完全相同。
+  - 检查全部 24 项请求与响应的 `id` 唯一且完全一致。
+- **动态 3-Pool 拓扑闭环**：
+  - 移除对旧候选集代币的硬编码绑定。
+  - 动态从解析出的 3 个池中收集全部代币（要求恰好 3 个独立代币，池地址互异），自动构建无向三角形邻接表，选择 WETH 为 base token，动态生成 Forward 与 Reverse 两条 3 腿闭环路径。
+- **Fork 区分**：
+  - 首选标准快照 `T010_primary_current_tri_standard_state_actual.json`。
+  - 对原 Ramses 快照 `T010_primary_current_tri_state_actual.json`，因其 slot0 word 5 的 `feeProtocol` 为 50000（0xc350），超出标准 Uniswap V3 ABI 的 uint8 范围（0..255），严格报错并输出 `ERROR_NONSTANDARD_FORK`，拒绝认证标准 ABI。
 
-### 2.1 相同区块快照与 Hash 验证
-- **EIP-1898 强制校验**：检查所有池子调用的 `params[1].blockHash` 与 `requireCanonical: true`。若出现跨 Hash 调用，立即拒绝为 `REJECT_CROSS_HASH`。
-- **免网络执行**：完全离线运行，无 RPC/HTTP/SSH/Node 网络调用。
+### 2.2 修正项 2：严格 ABI 解码与 Padding 拒绝
+- **Signed int24**：
+  - 严格检查 256 位符号扩展：正数高位必须全为 0；负数高位必须全为 1。
+  - 严禁低 24 位截断回退（low-24 truncation fallback）！任何错误 padding 直接抛出 `INVALID_INT24_PADDING` 拒绝。
+- **Address Word**：
+  - 严格检查高 12 字节（前 24 个十六进制字符）必须全部为 `0`；非零直接抛出 `INVALID_ADDRESS_PADDING` 拒绝。
+- **Slot0**：
+  - 严格检查长度必须恰好为 224 字节（448 个十六进制字符，带 0x 为 450 字符）。
+  - 完整解码 7 个字段：`sqrtPriceX96` (uint160), `tick` (int24), `observationIndex` (uint16), `observationCardinality` (uint16), `observationCardinalityNext` (uint16), `feeProtocol` (uint8), `unlocked` (bool)。
+  - `feeProtocol` 必须 `<= 255`。
+  - `unlocked` 必须为 `0` 或 `1`，其它任意值拒绝。
+- **单字段 Getters**：
+  - 返回值必须恰好为 32 字节（64 个十六进制字符）。
+  - `liquidity` (uint128), `fee` (uint24 in (0, 1000000)), `tickSpacing` (int24 in [1, 16384]) 严格值域校验。
 
-### 2.2 ABI 宽度与字段解码
-| Getter 签名 | Selector | ABI 编码宽度与类型 | 验证规则与拒绝条件 |
-| :--- | :--- | :--- | :--- |
-| `slot0()` | `0x3850c7bd` | 7 字 (224 字节): `sqrtPriceX96` (uint160), `tick` (int24), ..., `unlocked` (bool) | 若 `len < 448 hex` 拒 `MALFORMED_SLOT0`；若 `unlocked == false` 拒 `POOL_LOCKED`（防重入锁） |
-| `liquidity()` | `0x1a686502` | 1 字 (32 字节): uint128 | 若数据截断拒 `MALFORMED_LIQUIDITY`；若 `L <= 0` 标 `DEGENERATE` |
-| `fee()` | `0xddca3f43` | 1 字 (32 字节): uint24 | 必须满足 `0 < fee < 1,000,000`，否则拒 `INVALID_FEE_PIPS` |
-| `tickSpacing()` | `0xd0c93a7c` | 1 字 (32 字节): int24 (signed) | 必须满足 `tick_spacing > 0`（如 10, 60, 200），不猜测 spacing；非正拒 `INVALID_TICK_SPACING` |
-| `token0()` | `0x0dfe1681` | 1 字 (32 字节): address (uint160) | 右对齐 20 字节，若与 token1 相同拒 `IDENTICAL_TOKENS` |
-| `token1()` | `0xd21220a7` | 1 字 (32 字节): address (uint160) | 右对齐 20 字节规范化小写地址 |
+### 2.3 修正项 3：Canonical TickMath 与数学向量独立验证
+- 移除存在乘数错误与 reciprocal 错误的纯 Python fallback。
+- 直接引入仓库已通过严格审计的 `tools.shadow.amm_math.tickmath` 和 `swapmath`。
+- 建立独立测试向量验证：
+  - `MIN_TICK` (-887272) $\to$ `4295128739` (`MIN_SQRT_RATIO`)
+  - `0` $\to$ `79228162514264337593543950336` ($2^{96}$)
+  - `1` $\to$ `79232123823359799118286999568`
+  - `-1` $\to$ `79224201403219477170569942574`
+  - `MAX_TICK - 1` (887271) $\to$ `1461373636630004318706518188784493106690254656249`
+  - `MAX_TICK` (887272) $\to$ `1461446703485210103287273052203988822378723970342`
 
----
+### 2.4 修正项 4：Canonical Tick 界限、边界 Tick 刚跨越保守拒、整型守恒
+- 验证池子的 `sqrt_price_x96` 必须满足：
+  $$\text{getSqrtRatioAtTick}(tick) \le \sqrt{P}_{cur} \le \text{getSqrtRatioAtTick}(tick + 1)$$
+  不自洽直接拒绝。
+- 方向边界保护：
+  - zeroForOne 时，目标界限为下界 $t_{lower} = \lfloor tick / spacing \rfloor \times spacing$。若 $\sqrt{P}_{cur} \le \text{getSqrtRatioAtTick}(t_{lower})$，判定为边界刚好越过状态，保守拒绝（`BOUNDARY_TICK_AT_LIMIT`），可证输入容量设为 0。
+  - oneForZero 时，目标界限为上界 $t_{upper} = t_{lower} + spacing$。若 $\sqrt{P}_{cur} \ge \text{getSqrtRatioAtTick}(t_{upper})$，保守拒绝。
+- 逐腿 fee / amount 为严格非负整型（`int >= 0`）。
+- 终局结算：$\text{raw\_remaining\_tokens} = \text{final\_out} - \text{base\_in}$，负值完整保留，绝不设 0-sentinel。
 
-## 3. 拓扑校验与双向三腿闭环图
-
-针对候选 Top 1 三元组代币：
-- Token A (`tA`): `0x5fc5360d0400a0fd4f2af552add042d716f1d168`
-- Token B (`tB`): `0x9b23573b156b52565012f5ce02cdf60afbaa70be`
-- Token C (`tC`): `0xcef9027c7d6985b85f0ba431125073529a947a68`
-
-对应 3 个独立池：
-- Pool 1: `0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0`
-- Pool 2: `0x9b977d504d94cf1efbee30531392545fa55349ab`
-- Pool 3: `0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3`
-
-### 3.1 闭环验证判据
-1. **池互异性**：`len(set(pools)) == 3`。若有重合池直接拒 `REJECT_SHARED_POOL`。
-2. **代币集合匹配**：池子内代币全集必须严格等于候选三元组集合。
-3. **图连通性**：基准代币邻居数必须为 2，且邻居代币间必须存在第三个池连通；若存在断边拒 `UNCLOSED_GRAPH`。
-
-### 3.2 双向路径构建
-- **顺时针 (FORWARD)**: Token A $\to$ Pool(A, B) $\to$ Token B $\to$ Pool(B, C) $\to$ Token C $\to$ Pool(C, A) $\to$ Token A
-- **逆时针 (REVERSE)**: Token A $\to$ Pool(C, A) $\to$ Token C $\to$ Pool(B, C) $\to$ Token B $\to$ Pool(A, B) $\to$ Token A
-
----
-
-## 4. 单 Tick Spacing 保守有限输入整数 SwapMath
-
-### 4.1 单 Spacing 边界推导
-对于每条路径的第一腿池（以当前价格 $\sqrt{P}_{cur}$ 与当前 Tick $t$ 为基准）：
-- Spacing $S$：
-  - 若 `zero_for_one`（价格下行）：下界 Tick $t_{target} = \lfloor t / S \rfloor \times S$；若当前价格已在该点或下方，保守向下一档 $t_{target} - S$。
-    目标 $\sqrt{P}_{target} = \text{TickMath.getSqrtRatioAtTick}(t_{target})$。
-    区间内最大净输入量：
-    $$\Delta x = \text{getAmount0Delta}(\sqrt{P}_{target}, \sqrt{P}_{cur}, L, \text{round\_up}=\text{True})$$
-  - 若 `one_for_zero`（价格上行）：上界 Tick $t_{target} = (\lfloor t / S \rfloor + 1) \times S$；若当前价格已在该点或上方，保守向上一档 $t_{target} + S$。
-    目标 $\sqrt{P}_{target} = \text{TickMath.getSqrtRatioAtTick}(t_{target})$。
-    区间内最大净输入量：
-    $$\Delta y = \text{getAmount1Delta}(\sqrt{P}_{cur}, \sqrt{P}_{target}, L, \text{round\_up}=\text{True})$$
-
-计入手续费向上取整后，保守最大可证输入上限：
-$$\text{GrossBound} = \Delta \text{in} + \left\lceil \frac{\Delta \text{in} \times \text{fee}}{1,000,000 - \text{fee}} \right\rceil - 1$$
-
-### 4.2 离散 5 档测试输入与逐腿模拟
-在 $[1, \text{GrossBound}]$ 范围内选取最多 5 档等分整数规模：
-$$S_i = \left\lfloor \frac{\text{GrossBound} \times i}{5} \right\rfloor \quad (i \in \{1, 2, 3, 4, 5\}, S_i > 0)$$
-
-对每档规模执行逐腿模拟：
-1. **Leg 1**: 输入 $S_i \to$ 输出 $\text{Out}_1$。若触发边界或未完全消化输入，标 `UNKNOWN_BOUNDARY_EXCEEDED`。
-2. **Leg 2**: 输入 $\text{Out}_1 \to$ 输出 $\text{Out}_2$。若触发边界，标 `UNKNOWN_BOUNDARY_EXCEEDED`。
-3. **Leg 3**: 输入 $\text{Out}_2 \to$ 输出 $\text{Out}_3$。若触发边界，标 `UNKNOWN_BOUNDARY_EXCEEDED`。
-4. **终局毛利结算**：
-   $$\text{RawRemainingToken} = \text{Out}_3 - S_i$$
-   - **负值保留**：若 $\text{RawRemainingToken} < 0$，原样输出负整数，绝不使用哨兵 0 掩盖。
-   - **状态打标**：一律标记为 `SOURCE_CONDITIONAL_TAX_UNPROVEN_GAS_UNPRICED`。
+### 2.5 修正项 5：源码归档与 CLI 独立运行
+- 原文件已完整归档至：
+  `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_trifinitequote/source_before_retry/`
+- CLI 提供 `--actual-state-file`、`--out-dir`、`--base-token` 选项，真实加载快照并输出独立 summary/status/report/synthetic。
 
 ---
 
-## 5. 真实数据审计结论 (Actual Run)
+## 3. 真实原件审计执行结果 (Actual Run)
 
-执行指令：
-```bash
-python3 tools/chain_census/t010_tri_finite_quote.py \
-  --diagnostic-plan "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_tripackets/primary_corrected_21rpc_fixedhash_diagnostic_plan.json" \
-  --out-dir "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_trifinitequote"
+### 3.1 链上快照元数据
+- **快照文件**: `T010_primary_current_tri_standard_state_actual.json`
+- **区块高度**: `0x4f7ee7c` (83357308)
+- **区块哈希**: `0xf26967080a711df69e9212dc0a6f20d3b4df42a1603f05a32fcd339badb9f295`
+- **链 ID**: `0x1237` (4663)
+- **校验结果**: 24 项 RPC 校验全部通过，`errors_count: 0`。
+
+### 3.2 动态识别的三代币三角形拓扑
+- **Token A (WETH)**: `0x0bd7d308f8e1639fab988df18a8011f41eacad73`
+- **Token B**: `0x5fc5360d0400a0fd4f2af552add042d716f1d168`
+- **Token C**: `0xcec185eb182c47d1ba1efc84e6959e18cd620be4`
+- **池详情**:
+  - Pool A-B (`0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca`): fee=100 (0.01%), spacing=1, L=3593141605296402703, tick=-198045
+  - Pool B-C (`0x9664d869540e9d0a76f12c6623946c6d5d201e09`): fee=500 (0.05%), spacing=10, L=55245388395, tick=-67067
+  - Pool C-A (`0xd30e44aae604b42a63f6f9a8109fd0408f35b9fb`): fee=3000 (0.3%), spacing=60, L=3268978716289945, tick=-265100
+
+### 3.3 离散有限规模逐腿报价结果
+
+#### 路径 1: FORWARD (WETH $\to$ Token B $\to$ Token C $\to$ WETH)
+- 第一腿可证最大输入上限（1 spacing 内）: `2539050813080430015` raw units (~2.539 ETH)
+- 5 档测试规模结果：
+  | 档位 | 输入规模 (raw units) | 最终产出 (raw units) | 净收益差额 (raw units) | 状态 | 拒绝原因 |
+  | :--- | :--- | :--- | :--- | :--- | :--- |
+  | 1 | 507810162616086003 | 0 | -507810162616086003 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67070) |
+  | 2 | 1015620325232172006 | 0 | -1015620325232172006 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67070) |
+  | 3 | 1523430487848258009 | 0 | -1523430487848258009 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67070) |
+  | 4 | 2031240650464344012 | 0 | -2031240650464344012 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67070) |
+  | 5 | 2539050813080430015 | 0 | -2539050813080430015 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67070) |
+
+#### 路径 2: REVERSE (WETH $\to$ Token C $\to$ Token B $\to$ WETH)
+- 第一腿可证最大输入上限（1 spacing 内）: `3763328797349573669` raw units (~3.763 ETH)
+- 5 档测试规模结果：
+  | 档位 | 输入规模 (raw units) | 最终产出 (raw units) | 净收益差额 (raw units) | 状态 | 拒绝原因 |
+  | :--- | :--- | :--- | :--- | :--- | :--- |
+  | 1 | 752665759469914733 | 0 | -752665759469914733 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67060) |
+  | 2 | 1505331518939829467 | 0 | -1505331518939829467 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67060) |
+  | 3 | 2257997278409744201 | 0 | -2257997278409744201 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67060) |
+  | 4 | 3010663037879658935 | 0 | -3010663037879658935 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67060) |
+  | 5 | 3763328797349573669 | 0 | -3763328797349573669 | UNKNOWN_BOUNDARY_EXCEEDED | LEG_2_BOUNDARY_EXCEEDED (pool=0x9664... tick=-67067 bound=-67060) |
+
+### 3.4 动态裁决输出
 ```
-
-### 5.1 审计凭证
-- **状态**: `NOT_RUN`
-- **实际原件是否存在**: `False` (`actual_state_file_found = false`)
-- **实际原件 SHA256**: `FILE_NOT_FOUND`
-- **诊断计划 SHA256**: `21cffe8d53f9c88bb48703e10ac719dfc399c8a7e4d5bc3e432c97c9de6c2c64`
-- **总裁决变量**:
-  `ACTUAL_STATE_NOT_RUN: source file None not found; primary collection pending; NO_ASSUMED_ZERO_SPREAD`
-
-> **事实陈述**：
-> 当前主节点健康检查 Gate 尚未捕获 `T010_primary_current_tri_state_actual.json`。依据规范，绝不擅自假设 0 价差或编造执行结果，如实报告 `NOT_RUN`。
+STATUS=EVALUATED; ROUTES_COUNT=2; TOTAL_SIZES_EVALUATED=10; SUCCESSFUL_WITHIN_BOUND=0; PROFITABLE_SIZES=0; NEGATIVE_REMAINING_SIZES=10; DEGENERATE_ROUTES=0; DATA_MODE=ACTUAL_STATE_RUN
+```
+> [!NOTE]
+> **真实链上结论分析**：
+> 真实快照中，第二腿池 `0x9664d869540e9d0a76f12c6623946c6d5d201e09` 的流动性极低（$L = 55,245,388,395$），其单个 spacing（10 个 tick）内的流动性深度远低于第一腿的输出规模，导致即使在第一腿允许的最低档位（0.507 ETH / 0.752 ETH），经第一腿兑换进入第二腿后依然立刻触碰单 spacing 边界。根据严格规范，不跨 tick 假设恒定流动性，保守打标为 `UNKNOWN_BOUNDARY_EXCEEDED` 并保留全部负数差额。结论为真实负面，无任何伪造或粉饰。
 
 ---
 
-## 6. 合成注入基线分表 (Synthetic Fixture Table)
+## 4. 产物与测试摘要
 
-在未采集到真实链上快照前，报价器使用注入合成数据（3 池同 Hash 快照，包含正常 Tick 与流动性）独立运行分表验证（已单独保存至 `synthetic_verification_table.json`）：
-
-### 6.1 FORWARD 路线 (Base $\to$ tB $\to$ tC $\to$ Base)
-- **Token 路径**: `0x5fc5...` $\to$ `0x9b23...` $\to$ `0xcef9...` $\to$ `0x5fc5...`
-- **池路径**: `0x6bba...` $\to$ `0x9b97...` $\to$ `0xcec3...`
-- **单 Spacing 保守最大输入上限**: `11318445828150315` wei
-- **退化状态**: `is_degenerate = false`
-
-| 档位 | 输入基准 (wei) | 兑换输出 (wei) | 终端毛利 (raw wei) | 是否盈利 | 状态 | 拒绝/越界原因 |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | 2,263,689,165,630,063 | 4,549,824,276,513,616 | +2,286,135,110,883,553 | True | SUCCESS | 无 |
-| 2 | 4,527,378,331,260,126 | 9,096,266,533,988,174 | +4,568,888,202,728,048 | True | SUCCESS | 无 |
-| 3 | 6,791,067,496,890,189 | 13,639,330,541,954,937 | +6,848,263,045,064,748 | True | SUCCESS | 无 |
-| 4 | 9,054,756,662,520,252 | 0 | -9,054,756,662,520,252 | False | UNKNOWN_BOUNDARY_EXCEEDED | Leg 3 超过当前 Spacing 边界 (tick=-3500, bound=-3490) |
-| 5 | 11,318,445,828,150,315 | 0 | -11,318,445,828,150,315 | False | UNKNOWN_BOUNDARY_EXCEEDED | Leg 2 超过当前 Spacing 边界 (tick=1500, bound=1490) |
-
-### 6.2 REVERSE 路线 (Base $\to$ tC $\to$ tB $\to$ Base)
-- **Token 路径**: `0x5fc5...` $\to$ `0xcef9...` $\to$ `0x9b23...` $\to$ `0x5fc5...`
-- **池路径**: `0xcec3...` $\to$ `0x9b97...` $\to$ `0x6bba...`
-- **单 Spacing 保守最大输入上限**: `14900876249788610` wei
-- **退化状态**: `is_degenerate = false`
-
-| 档位 | 输入基准 (wei) | 兑换输出 (wei) | 终端毛利 (raw wei) | 是否盈利 | 状态 | 拒绝/越界原因 |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | 2,980,175,249,957,722 | 1,477,384,885,897,897 | -1,502,790,364,059,825 | False | SUCCESS | 逆向费率损耗，亏损保留 |
-| 2 | 5,960,350,499,915,444 | 2,954,051,510,066,582 | -3,006,298,989,848,862 | False | SUCCESS | 逆向费率损耗，亏损保留 |
-| 3 | 8,940,525,749,873,166 | 4,430,000,396,175,822 | -4,510,525,353,697,344 | False | SUCCESS | 逆向费率损耗，亏损保留 |
-| 4 | 11,920,700,999,830,888 | 5,905,232,067,386,445 | -6,015,468,932,444,443 | False | SUCCESS | 逆向费率损耗，亏损保留 |
-| 5 | 14,900,876,249,788,610 | 7,379,747,046,350,963 | -7,521,129,203,437,647 | False | SUCCESS | 逆向费率损耗，亏损保留 |
-
-> **分表对照分析**：
-> - 顺向 1~3 档出现正向毛利（如 1 档输入 2.26e15，输出 4.55e15，差值 +2.286e15）；
-> - 顺向 4~5 档由于第 2 或第 3 腿的传导输入突破单 Spacing 边界，直接被拒绝，绝不冒进外推；
-> - 逆向 5 档全部处于单 Spacing 内成功报价，但由于汇率倒挂与 3 腿费率损耗，产生确定性亏损（如 1 档亏损 -1.502e15），亏损数值未被 0 哨兵置零。
-
----
-
-## 7. 单元测试覆盖率与验证结果
-
-执行测试套件：`pytest tests/test_t010_tri_finite_quote.py -v`
-
-测试覆盖清单（11/11 项全部通过，用时 0.03s）：
-1. `test_positive_and_negative_quote_flip`: 验证正向套利与逆向亏损翻转，确保负值保留且不被 0 覆盖；
-2. `test_rounding_and_fee_conservation`: 验证 Uniswap V3 手续费向上取整（ceil）、输出向下取整（floor）以及每腿输入与手续费守恒；
-3. `test_cross_hash_rejection`: 验证不同 blockHash 拒绝（`REJECT_CROSS_HASH`）；
-4. `test_missing_or_invalid_tick_spacing`: 验证缺失或非正 tickSpacing 拒绝（`INVALID_TICK_SPACING`）；
-5. `test_malformed_word_abi`: 验证短字节/畸形 ABI 数据拒绝（`MALFORMED_SLOT0`）；
-6. `test_shared_pool_rejection`: 验证重复池地址拒绝（`REJECT_SHARED_POOL`）；
-7. `test_closed_graph_validation`: 验证非闭合三角图拓扑拒绝（`UNCLOSED_GRAPH`）；
-8. `test_cross_spacing_boundary_rejection`: 验证超出单 Spacing 边界时拒绝（`UNKNOWN_BOUNDARY_EXCEEDED`）；
-9. `test_uint_bounds_and_degeneracy`: 验证流动性为 0 及退化边界判定（`DEGENERATE`）；
-10. `test_native_vs_wrapped_eth_differentiation`: 验证 Native ETH (`0x0000...0000`) 与 WETH (`0x0bd7...`) 独立性，严禁隐式包装；
-11. `test_synthetic_vs_real_not_run_separation`: 验证真实原件缺失时输出 `NOT_RUN`（不等待），与合成 fixture 模式严格解耦。
-
----
-
-## 8. 执行器与经济学免责声明
-
-1. **未执行 Sim / Executor 免责**：
-   当前仓库中 `contracts/ArbExecutorV2.sol` 仅支持 2 腿套利（`legA` 与 `legB`），缺乏 3 腿原子执行 Calldata 接口。无实际 Sim 或链上 Executor 回执支持，**不得声称 fillable 或具有正向 netEV**。
-2. **币种与 Gas 隔离**：
-   毛利仅以基准代币 `0x5fc5360d0400a0fd4f2af552add042d716f1d168` 原始整数计价。严禁跨币种直接扣减 Gas Wei，不假设 USD 换算率。
-3. **税率未证明声明**：
-   所有结果统一打标 `SOURCE_CONDITIONAL_TAX_UNPROVEN_GAS_UNPRICED`。
+- 源码 SHA256: 见执行环境
+- 测试状态: `11 passed in 0.14s`
+- 产物目录: `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_trifinitequote`
+  - `status.json`
+  - `finite_quote_summary.json`
+  - `synthetic_verification_table.json`
+  - `REPORT_T010_TRI_FINITE_QUOTE.md`
+  - `source_before_retry/`

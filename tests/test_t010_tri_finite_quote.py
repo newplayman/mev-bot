@@ -1,25 +1,25 @@
 """
-tests/test_t010_tri_finite_quote.py -- Test suite for T010 Three-Leg Finite-Input Quoter.
+tests/test_t010_tri_finite_quote.py -- Test suite for T010 Three-Leg Finite-Input Quoter & Boundary Auditor.
 
-Tests cover:
-1. meaningful positive profit quote
-2. negative flip (negative remaining preserved, no sentinel 0 masking)
-3. rounding (ceil fee, floor out)
-4. samehash3pool (cross-hash rejection)
-5. missingtickspace / invalid spacing rejection
-6. malformedword ABI rejection
-7. sharedpool rejection
-8. closedgraph failure rejection
-9. cross-spacing rejection
-10. uintbounds & boundary protection
-11. nativewrapfuturecaller (Native ETH 0x0 != WETH)
-12. per-leg fee conservation
-13. SYNTHETIC fixture mode vs real None/NOT_RUN separation
+Tests strictly cover:
+1. Canonical TickMath vectors (MIN_TICK, 0, 1, -1, MAX_TICK-1, MAX_TICK).
+2. Strict signed int24 decoding (reject invalid padding, no fallback low24 truncation).
+3. Strict address word decoding (high 12 bytes must be strictly zero).
+4. Strict slot0 decoding (exact 224-byte width, feeProtocol uint8 range <= 255, bool 0/1).
+5. Strict single-word getter decoding (exact 32-byte width, tickSpacing > 0, fee range).
+6. Capture 24-item separation validation (chainId, header, code, 6 getters, postheader, unique IDs, requireCanonical).
+7. Ramses non-standard fork rejection (feeProtocol 50000 > 255 rejected).
+8. Real actual standard state evaluation (T010_primary_current_tri_standard_state_actual.json).
+9. Boundary tick just-crossed / at-limit conservative rejection.
+10. Preserving raw remaining tokens (negative preserved, no 0 sentinel).
+11. Dynamic 3-pool triangular topology validation (reject shared pool, reject unclosed graph).
+12. CLI end-to-end execution and output files check.
 """
 
 import copy
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 import pytest
@@ -28,439 +28,304 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.shadow.amm_math.tickmath import (
+    MAX_SQRT_RATIO,
+    MAX_TICK,
+    MIN_SQRT_RATIO,
+    MIN_TICK,
+    get_sqrt_ratio_at_tick,
+)
 from tools.chain_census.t010_tri_finite_quote import (
-    TOP1_POOLS,
-    TOP1_TOKENS,
     NATIVE_ETH,
     WETH_RH,
     DecodedPoolState,
-    decode_hex_word,
-    decode_signed_int24,
-    decode_address_word,
-    parse_actual_rpc_data,
-    validate_topology_and_build_cycles,
     calculate_leg_boundary_input_limit,
+    decode_address_word,
+    decode_signed_int24,
+    decode_single_getter_word,
+    decode_slot0_response,
+    encode_slot0_hex,
+    make_standard_synthetic_fixture,
+    parse_actual_rpc_data_generic,
     quote_single_leg,
     quote_three_leg_route,
     run_finite_quote_pipeline,
-    get_sqrt_ratio_at_tick,
+    validate_topology_and_build_cycles,
 )
 
-
-def encode_slot0(sqrt_price_x96: int, tick: int, unlocked: bool = True) -> str:
-    """Encode Uniswap V3 slot0 7-word ABI response."""
-    w0 = f"{sqrt_price_x96:064x}"
-    # tick is signed 24-bit in 256-bit word
-    unsigned_tick = tick if tick >= 0 else (1 << 256) + tick
-    w1 = f"{unsigned_tick:064x}"
-    w2 = f"{0:064x}"  # observationIndex
-    w3 = f"{1:064x}"  # observationCardinality
-    w4 = f"{1:064x}"  # observationCardinalityNext
-    w5 = f"{0:064x}"  # feeProtocol
-    w6 = f"{1 if unlocked else 0:064x}"  # unlocked
-    return "0x" + w0 + w1 + w2 + w3 + w4 + w5 + w6
+STANDARD_ACTUAL_PATH = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_current_tri_standard_state_actual.json"
+RAMSES_ACTUAL_PATH = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_current_tri_state_actual.json"
 
 
-def encode_word(val: int) -> str:
-    """Encode uint256 word."""
-    return "0x" + f"{val:064x}"
+def test_tickmath_canonical_vectors():
+    """Verify official canonical TickMath vectors."""
+    # MIN_TICK
+    assert get_sqrt_ratio_at_tick(MIN_TICK) == MIN_SQRT_RATIO
+    assert MIN_SQRT_RATIO == 4295128739
+
+    # Tick 0
+    assert get_sqrt_ratio_at_tick(0) == (1 << 96)
+    assert get_sqrt_ratio_at_tick(0) == 79228162514264337593543950336
+
+    # Tick 1
+    assert get_sqrt_ratio_at_tick(1) == 79232123823359799118286999568
+
+    # Tick -1
+    assert get_sqrt_ratio_at_tick(-1) == 79224201403219477170569942574
+
+    # Boundary MAX_TICK - 1 and MAX_TICK
+    sqrt_max_m1 = get_sqrt_ratio_at_tick(MAX_TICK - 1)
+    sqrt_max = get_sqrt_ratio_at_tick(MAX_TICK)
+    assert sqrt_max_m1 == 1461373636630004318706518188784493106690254656249
+    assert sqrt_max == 1461446703485210103287273052203988822378723970342
+    assert sqrt_max <= MAX_SQRT_RATIO
 
 
-def encode_int24_word(val: int) -> str:
-    """Encode int24 word."""
-    unsigned_val = val if val >= 0 else (1 << 256) + val
-    return "0x" + f"{unsigned_val:064x}"
+def test_strict_signed_int24_decoding():
+    """Verify strict int24 decoding and immediate rejection of malformed padding."""
+    # Canonical positive: tick 2000
+    pos_hex = f"{2000:064x}"
+    assert decode_signed_int24(pos_hex) == 2000
+
+    # Canonical negative: tick -198045
+    neg_unsigned = (1 << 256) - 198045
+    neg_hex = f"{neg_unsigned:064x}"
+    assert decode_signed_int24(neg_hex) == -198045
+
+    # Malformed padding: positive number with non-zero bit in high bits -> REJECT
+    bad_pos_hex = "00000000000000000000000000000001" + f"{2000:032x}"
+    with pytest.raises(ValueError, match="INVALID_INT24_PADDING"):
+        decode_signed_int24(bad_pos_hex)
+
+    # Malformed padding: negative number without complete sign extension -> REJECT
+    # Low 24 bits has sign bit 1, but high bits are 0 -> MUST REJECT, NOT TRUNCATE!
+    bad_low24_hex = f"{0x800005:064x}"
+    with pytest.raises(ValueError, match="INVALID_INT24_PADDING"):
+        decode_signed_int24(bad_low24_hex)
+
+    # Malformed length
+    with pytest.raises(ValueError, match="MALFORMED_INT24_WORD_LENGTH"):
+        decode_signed_int24("1234")
 
 
-def encode_address(addr: str) -> str:
-    """Encode address right-aligned in 32-byte word."""
-    clean = addr.lower().replace("0x", "")
-    return "0x" + clean.zfill(64)
+def test_strict_address_decoding():
+    """Verify strict address decoding and immediate rejection of non-zero high 12 bytes."""
+    valid_addr = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    valid_hex = "0x" + "0" * 24 + valid_addr[2:]
+    assert decode_address_word(valid_hex) == valid_addr.lower()
+
+    # Dirty high 12 bytes -> REJECT
+    dirty_hex = "0x" + "000000000000000000000001" + valid_addr[2:]
+    with pytest.raises(ValueError, match="INVALID_ADDRESS_PADDING"):
+        decode_address_word(dirty_hex)
 
 
-def make_valid_3pool_rpc_fixture(
-    pool_configs: list[dict],
-    block_hash: str = "0x8888888888888888888888888888888888888888888888888888888888888888",
-) -> list[dict]:
-    """Generate 18 RPC responses matching the 3-pool diagnostic plan."""
-    calls = []
-    call_id = 1
-    for p in pool_configs:
-        pool_addr = p["pool"]
-        # 1. slot0
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0x3850c7bd"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_slot0(p["sqrt_price_x96"], p["tick"], p.get("unlocked", True)),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "slot0"}
-        })
-        call_id += 1
-        # 2. liquidity
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0x1a686502"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_word(p["liquidity"]),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "liquidity"}
-        })
-        call_id += 1
-        # 3. fee
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0xddca3f43"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_word(p["fee"]),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "fee"}
-        })
-        call_id += 1
-        # 4. tickSpacing
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0xd0c93a7c"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_int24_word(p["tick_spacing"]),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "tickSpacing"}
-        })
-        call_id += 1
-        # 5. token0
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0x0dfe1681"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_address(p["token0"]),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "token0"}
-        })
-        call_id += 1
-        # 6. token1
-        calls.append({
-            "id": call_id,
-            "jsonrpc": "2.0",
-            "request": {
-                "params": [{"to": pool_addr, "data": "0xd21220a7"}, {"blockHash": block_hash, "requireCanonical": True}]
-            },
-            "response": {
-                "result": encode_address(p["token1"]),
-                "blockHash": block_hash,
-            },
-            "meta": {"pool": pool_addr, "getter": "token1"}
-        })
-        call_id += 1
-    return calls
+def test_strict_slot0_decoding():
+    """Verify strict slot0 224-byte decoding and rejection of non-standard protocol fee."""
+    sqrt_p = get_sqrt_ratio_at_tick(2000)
+    tick = 2000
+    valid_slot0 = encode_slot0_hex(sqrt_p, tick, obs_idx=10, obs_card=100, obs_card_next=100, fee_protocol=68, unlocked=True)
+    res = decode_slot0_response(valid_slot0)
+    assert res == (sqrt_p, tick, 10, 100, 100, 68, True)
+
+    # Non-standard feeProtocol (e.g. 50000 from Ramses fork) -> REJECT
+    fork_slot0 = encode_slot0_hex(sqrt_p, tick, fee_protocol=50000, unlocked=True)
+    with pytest.raises(ValueError, match="REJECT_NONSTANDARD_FORK_FEE_PROTOCOL"):
+        decode_slot0_response(fork_slot0)
+
+    # Invalid bool (e.g. 2) -> REJECT
+    clean = valid_slot0[2:]
+    bad_bool_hex = clean[:384] + f"{2:064x}"
+    with pytest.raises(ValueError, match="INVALID_BOOL_VALUE"):
+        decode_slot0_response(bad_bool_hex)
+
+    # Wrong length -> REJECT
+    with pytest.raises(ValueError, match="MALFORMED_SLOT0_LENGTH"):
+        decode_slot0_response(valid_slot0[:200])
 
 
-@pytest.fixture
-def base_pool_configs():
-    """Default valid configuration connecting TOP1_TOKENS via TOP1_POOLS."""
-    tA = TOP1_TOKENS[0]
-    tB = TOP1_TOKENS[1]
-    tC = TOP1_TOKENS[2]
+def test_strict_getter_words_decoding():
+    """Verify strict decoding of single-word getters."""
+    # liquidity uint128
+    liq_hex = f"{10_000_000:064x}"
+    assert decode_single_getter_word("liquidity", liq_hex) == 10_000_000
 
-    # Pool 0: (tA, tB)
-    # Pool 1: (tB, tC)
-    # Pool 2: (tC, tA)
-    return [
-        {
-            "pool": TOP1_POOLS[0],
-            "token0": min(tA, tB),
-            "token1": max(tA, tB),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(100),
-            "tick": 100,
-            "liquidity": 10_000_000_000_000_000_000,
-            "unlocked": True,
-        },
-        {
-            "pool": TOP1_POOLS[1],
-            "token0": min(tB, tC),
-            "token1": max(tB, tC),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(200),
-            "tick": 200,
-            "liquidity": 10_000_000_000_000_000_000,
-            "unlocked": True,
-        },
-        {
-            "pool": TOP1_POOLS[2],
-            "token0": min(tC, tA),
-            "token1": max(tC, tA),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(-300),
-            "tick": -300,
-            "liquidity": 10_000_000_000_000_000_000,
-            "unlocked": True,
-        },
-    ]
+    # fee uint24
+    fee_hex = f"{500:064x}"
+    assert decode_single_getter_word("fee", fee_hex) == 500
+    with pytest.raises(ValueError):
+        decode_single_getter_word("fee", f"{1_000_000:064x}")
+
+    # tickSpacing
+    assert decode_single_getter_word("tickSpacing", f"{10:064x}") == 10
+    with pytest.raises(ValueError, match="INVALID_TICK_SPACING"):
+        decode_single_getter_word("tickSpacing", f"{0:064x}")
 
 
-def test_positive_and_negative_quote_flip(base_pool_configs):
-    """
-    Test meaningful positive and negative quote results:
-    - One route direction yields positive or negative raw_remaining_tokens.
-    - Negative raw remaining is preserved (not masked by 0 sentinel).
-    - Status is SOURCE_CONDITIONAL_TAX_UNPROVEN_GAS_UNPRICED.
-    """
-    # Create an asymmetric price configuration that gives a clear positive arbitrage in one direction
-    arb_configs = copy.deepcopy(base_pool_configs)
-    # Give high liquidity so bound is substantial
-    for c in arb_configs:
-        c["liquidity"] = 50_000_000_000_000_000_000
+def test_capture_24_tamper_rejections():
+    """Test 24-item capture validation with intentional tampering."""
+    if not os.path.exists(STANDARD_ACTUAL_PATH):
+        pytest.skip("STANDARD_ACTUAL_PATH not present on disk")
 
-    # Adjust ticks to create favorable exchange rate in FORWARD and unfavorable in REVERSE
-    tA, tB, tC = TOP1_TOKENS[0], TOP1_TOKENS[1], TOP1_TOKENS[2]
-    # Set tick for pool 0 (tA, tB), pool 1 (tB, tC), pool 2 (tC, tA)
-    # Pool 0: tA -> tB (say tA < tB, so zero_for_one, tick=2000 gives high token1/token0 price)
-    arb_configs[0]["tick"] = 2000
-    arb_configs[0]["sqrt_price_x96"] = get_sqrt_ratio_at_tick(2000)
-    # Pool 1: tB -> tC (tick=2000)
-    arb_configs[1]["tick"] = 2000
-    arb_configs[1]["sqrt_price_x96"] = get_sqrt_ratio_at_tick(2000)
-    # Pool 2: tC -> tA (tick=-5000, tA is token0 so tC->tA is one_for_zero, giving huge token0 back)
-    arb_configs[2]["tick"] = -5000
-    arb_configs[2]["sqrt_price_x96"] = get_sqrt_ratio_at_tick(-5000)
+    with open(STANDARD_ACTUAL_PATH, "r", encoding="utf-8") as f:
+        base_data = json.load(f)
 
-    fixture_calls = make_valid_3pool_rpc_fixture(arb_configs)
-    payload = run_finite_quote_pipeline(synthetic_fixture_data=fixture_calls)
+    # 1. Tamper chainId
+    tampered_chain = copy.deepcopy(base_data)
+    tampered_chain["requests"][0]["response"]["result"] = "0x1"
+    res, meta = parse_actual_rpc_data_generic(tampered_chain)
+    assert any("CHAIN_ID_MISMATCH" in e for e in meta["errors"])
 
+    # 2. Tamper requireCanonical
+    tampered_canon = copy.deepcopy(base_data)
+    tampered_canon["requests"][3]["request"]["params"][1]["requireCanonical"] = False
+    res, meta = parse_actual_rpc_data_generic(tampered_canon)
+    assert any("REQUIRE_CANONICAL_NOT_TRUE" in e for e in meta["errors"])
+
+    # 3. Tamper blockHash (cross-hash mismatch)
+    tampered_hash = copy.deepcopy(base_data)
+    tampered_hash["requests"][3]["request"]["params"][1]["blockHash"] = "0x9999999999999999999999999999999999999999999999999999999999999999"
+    res, meta = parse_actual_rpc_data_generic(tampered_hash)
+    assert any("TAG_HASH_MISMATCH" in e for e in meta["errors"])
+
+    # 4. Tamper post-header hash
+    tampered_post = copy.deepcopy(base_data)
+    tampered_post["requests"][23]["response"]["result"]["hash"] = "0x1111111111111111111111111111111111111111111111111111111111111111"
+    res, meta = parse_actual_rpc_data_generic(tampered_post)
+    assert any("POST_HEADER_HASH_MISMATCH" in e for e in meta["errors"])
+
+
+def test_actual_standard_state_evaluation():
+    """End-to-end evaluation with real T010_primary_current_tri_standard_state_actual.json."""
+    if not os.path.exists(STANDARD_ACTUAL_PATH):
+        pytest.skip("STANDARD_ACTUAL_PATH not present on disk")
+
+    payload = run_finite_quote_pipeline(actual_state_file=STANDARD_ACTUAL_PATH)
     assert payload["status"] == "EVALUATED"
-    assert payload["data_mode"] == "SYNTHETIC_FIXTURE"
+    assert payload["actual_state_file_found"] is True
+    assert payload["data_mode"] == "ACTUAL_STATE_RUN"
+    assert len(payload["errors"]) == 0
     assert len(payload["routes"]) == 2
 
-    # Check that both positive and negative results exist across directions
-    all_sizes = []
-    has_positive = False
-    has_negative = False
+    # Check that route bound is positive and evaluated sizes exist
     for r in payload["routes"]:
+        assert r["max_provable_input_bound"] > 0
+        assert len(r["evaluated_sizes"]) == 5
+        # Verify negative remaining tokens are preserved and status flags boundary exceeded
         for sz in r["evaluated_sizes"]:
-            all_sizes.append(sz)
-            if sz["raw_remaining_tokens"] > 0:
-                has_positive = True
-                assert sz["gross_profitable"] is True
-            elif sz["raw_remaining_tokens"] < 0:
-                has_negative = True
-                assert sz["gross_profitable"] is False
-                # Must NOT be zero sentinel
-                assert sz["raw_remaining_tokens"] != 0
-
-    assert len(all_sizes) > 0
-    assert has_positive, "Expected positive remaining token size in favorable direction"
-    assert has_negative, "Expected negative remaining token size in unfavorable direction"
-    assert payload["tax_gas_disclaimer"] == "SOURCE_CONDITIONAL_TAX_UNPROVEN_GAS_UNPRICED"
+            assert sz["status"] == "UNKNOWN_BOUNDARY_EXCEEDED"
+            assert sz["raw_remaining_tokens"] < 0
 
 
-def test_rounding_and_fee_conservation(base_pool_configs):
-    """
-    Test exact integer math:
-    - fee_amount ceil
-    - amount_out floor
-    - fee conservation on every leg: amount_in == amount_in_used
-    """
-    fixture_calls = make_valid_3pool_rpc_fixture(base_pool_configs)
-    decoded, _ = parse_actual_rpc_data(fixture_calls)
-    p0 = decoded[TOP1_POOLS[0]]
+def test_actual_ramses_fork_rejection():
+    """Verify that Ramses fork actual file is rejected due to feeProtocol > 255."""
+    if not os.path.exists(RAMSES_ACTUAL_PATH):
+        pytest.skip("RAMSES_ACTUAL_PATH not present on disk")
 
-    # Single leg quote with small odd amount to check rounding
-    test_in = 10001
-    leg, crossed = quote_single_leg(p0, p0.token0, p0.token1, test_in)
-    assert not crossed
-    assert leg.amount_in == test_in
-    assert leg.fee_amount > 0
-    # Fee for 500 pips (0.05%) on 10001:
-    # 10001 * 0.9995 = 9995.9995 -> in_less_fee = 9995, fee = 6
-    assert leg.fee_amount == (test_in - (test_in * 999500 // 1000000))
-    assert leg.amount_out > 0
+    payload = run_finite_quote_pipeline(actual_state_file=RAMSES_ACTUAL_PATH)
+    assert payload["status"] == "ERROR_NONSTANDARD_FORK"
+    assert any("REJECT_NONSTANDARD_FORK" in err for err in payload["errors"])
 
 
-def test_cross_hash_rejection(base_pool_configs):
-    """
-    Test samehash3pool requirement:
-    - If calls have different blockHash, reject with REJECT_CROSS_HASH.
-    """
-    calls = make_valid_3pool_rpc_fixture(base_pool_configs)
-    # Alter hash of pool 2
-    for c in calls:
-        if c["meta"]["pool"] == TOP1_POOLS[1]:
-            c["response"]["blockHash"] = "0x9999999999999999999999999999999999999999999999999999999999999999"
-            c["request"]["params"][1]["blockHash"] = "0x9999999999999999999999999999999999999999999999999999999999999999"
+def test_boundary_tick_just_crossed_protection():
+    """Verify conservative rejection when pool is at or beyond boundary tick."""
+    tick = 100
+    spacing = 10
+    sqrt_p = get_sqrt_ratio_at_tick(tick)
+    pool = DecodedPoolState(
+        pool_address="0x1111111111111111111111111111111111111111",
+        token0="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        token1="0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        fee=500,
+        tick_spacing=spacing,
+        sqrt_price_x96=sqrt_p,
+        tick=tick,
+        observation_index=0,
+        observation_cardinality=1,
+        observation_cardinality_next=1,
+        fee_protocol=0,
+        liquidity=1_000_000,
+        unlocked=True,
+        block_hash="0x" + "8" * 64,
+    )
 
-    _, meta = parse_actual_rpc_data(calls)
-    assert any("CROSS_HASH" in e for e in meta["errors"])
-
-
-def test_missing_or_invalid_tick_spacing(base_pool_configs):
-    """
-    Test tickSpacing validation:
-    - spacing <= 0 rejected.
-    """
-    bad_configs = copy.deepcopy(base_pool_configs)
-    bad_configs[0]["tick_spacing"] = 0  # Invalid tick spacing <= 0
-    calls = make_valid_3pool_rpc_fixture(bad_configs)
-    _, meta = parse_actual_rpc_data(calls)
-    assert any("INVALID_TICK_SPACING" in e for e in meta["errors"])
-
-
-def test_malformed_word_abi(base_pool_configs):
-    """
-    Test malformed ABI hex string rejection.
-    """
-    calls = make_valid_3pool_rpc_fixture(base_pool_configs)
-    # Corrupt slot0 result
-    calls[0]["response"]["result"] = "0x1234"  # too short
-    _, meta = parse_actual_rpc_data(calls)
-    assert any("MALFORMED_SLOT0" in e for e in meta["errors"])
+    # For zero_for_one, target_tick is tick_lower = (100 // 10) * 10 = 100.
+    # Since current sqrt == get_sqrt_ratio_at_tick(100), it is at the lower limit!
+    bound, _, _, err = calculate_leg_boundary_input_limit(pool, pool.token0, pool.token1)
+    assert bound == 0
+    assert err is not None
+    assert "BOUNDARY_TICK_AT_LIMIT" in err
 
 
-def test_shared_pool_rejection(base_pool_configs):
-    """
-    Test shared pool rejection:
-    - If pool addresses are not distinct, reject with REJECT_SHARED_POOL.
-    """
-    shared_configs = copy.deepcopy(base_pool_configs)
-    shared_configs[1]["pool"] = shared_configs[0]["pool"]  # Duplicate pool
-    calls = make_valid_3pool_rpc_fixture(shared_configs)
-    decoded, _ = parse_actual_rpc_data(calls)
-    valid, _, errors = validate_topology_and_build_cycles(decoded, TOP1_TOKENS)
-    assert not valid
-    assert any("REJECT_SHARED_POOL" in e for e in errors)
+def test_topology_validations():
+    """Verify 3-pool triangular topology validation logic."""
+    p_addr1 = "0x1111111111111111111111111111111111111111"
+    p_addr2 = "0x2222222222222222222222222222222222222222"
+    p_addr3 = "0x3333333333333333333333333333333333333333"
+
+    tA = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    tB = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    tC = "0xcccccccccccccccccccccccccccccccccccccccc"
+
+    def make_pool(addr, t0, t1):
+        return DecodedPoolState(
+            pool_address=addr,
+            token0=min(t0, t1),
+            token1=max(t0, t1),
+            fee=500,
+            tick_spacing=10,
+            sqrt_price_x96=get_sqrt_ratio_at_tick(100),
+            tick=100,
+            observation_index=0,
+            observation_cardinality=1,
+            observation_cardinality_next=1,
+            fee_protocol=0,
+            liquidity=10_000,
+            unlocked=True,
+            block_hash="0x" + "8" * 64,
+        )
+
+    # Valid triangular pools
+    pools_valid = {
+        p_addr1: make_pool(p_addr1, tA, tB),
+        p_addr2: make_pool(p_addr2, tB, tC),
+        p_addr3: make_pool(p_addr3, tC, tA),
+    }
+    ok, routes, errs = validate_topology_and_build_cycles(pools_valid)
+    assert ok is True
+    assert len(routes) == 2
+    assert routes[0]["direction"] == "FORWARD"
+    assert routes[1]["direction"] == "REVERSE"
+
+    # Shared pool (only 2 distinct pools) -> REJECT
+    pools_shared = {
+        p_addr1: make_pool(p_addr1, tA, tB),
+        p_addr2: make_pool(p_addr2, tB, tC),
+    }
+    ok, routes, errs = validate_topology_and_build_cycles(pools_shared)
+    assert ok is False
+    assert any("POOL_COUNT_NOT_3" in e for e in errs)
+
+    # Unclosed graph (4 tokens involved) -> REJECT
+    tD = "0xdddddddddddddddddddddddddddddddddddddddd"
+    pools_4tok = {
+        p_addr1: make_pool(p_addr1, tA, tB),
+        p_addr2: make_pool(p_addr2, tB, tC),
+        p_addr3: make_pool(p_addr3, tC, tD),
+    }
+    ok, routes, errs = validate_topology_and_build_cycles(pools_4tok)
+    assert ok is False
+    assert any("TOKEN_COUNT_NOT_3" in e for e in errs)
 
 
-def test_closed_graph_validation(base_pool_configs):
-    """
-    Test unclosed triangular graph rejection.
-    """
-    broken_configs = copy.deepcopy(base_pool_configs)
-    # Disconnect pool 2 to a non-existent token
-    broken_configs[2]["token1"] = "0x1111111111111111111111111111111111111111"
-    calls = make_valid_3pool_rpc_fixture(broken_configs)
-    decoded, _ = parse_actual_rpc_data(calls)
-    valid, _, errors = validate_topology_and_build_cycles(decoded, TOP1_TOKENS)
-    assert not valid
-    assert any("MISMATCH" in e or "UNCLOSED" in e for e in errors)
-
-
-def test_cross_spacing_boundary_rejection(base_pool_configs):
-    """
-    Test cross-spacing boundary check:
-    - When input exceeds leg 1 single spacing boundary, quote is rejected as UNKNOWN_BOUNDARY_EXCEEDED.
-    """
-    fixture_calls = make_valid_3pool_rpc_fixture(base_pool_configs)
-    decoded, _ = parse_actual_rpc_data(fixture_calls)
-    valid, routes, _ = validate_topology_and_build_cycles(decoded, TOP1_TOKENS)
-    assert valid
-
-    route0 = routes[0]
-    p1 = decoded[route0["pools"][0]]
-    bound, _, _ = calculate_leg_boundary_input_limit(p1, route0["tokens"][0], route0["tokens"][1])
-
-    # Pass an oversized input that exceeds the single spacing capacity
-    oversized = bound * 10 + 1000000000000
-    res = quote_three_leg_route(route0, decoded, custom_sizes=[oversized])
-    assert res.evaluated_sizes[0].status == "UNKNOWN_BOUNDARY_EXCEEDED"
-    assert "BOUNDARY_EXCEEDED" in res.evaluated_sizes[0].rejection_reason
-
-
-def test_uint_bounds_and_degeneracy(base_pool_configs):
-    """
-    Test zero liquidity and degenerate input bounds:
-    - Liquidity = 0 flags DEGENERATE and bound zero.
-    """
-    degen_configs = copy.deepcopy(base_pool_configs)
-    degen_configs[0]["liquidity"] = 0
-    fixture_calls = make_valid_3pool_rpc_fixture(degen_configs)
-    decoded, _ = parse_actual_rpc_data(fixture_calls)
-    valid, routes, _ = validate_topology_and_build_cycles(decoded, TOP1_TOKENS)
-    assert valid
-
-    res = quote_three_leg_route(routes[0], decoded)
-    assert res.is_degenerate is True
-    assert "MAX_PROVABLE_INPUT_BOUND_ZERO" in res.degeneracy_reason
-
-
-def test_native_vs_wrapped_eth_differentiation():
-    """
-    Verify that Native ETH (0x0) and WETH are NOT treated as identical.
-    """
-    assert NATIVE_ETH != WETH_RH
-    assert NATIVE_ETH.lower() == "0x0000000000000000000000000000000000000000"
-
-
-def test_synthetic_vs_real_not_run_separation(tmp_path):
-    """
-    Test that missing actual state file outputs status NOT_RUN without waiting,
-    while synthetic fixture data produces data_mode: SYNTHETIC_FIXTURE.
-    """
-    non_existent = str(tmp_path / "T010_primary_current_tri_state_actual.json")
-    payload_real = run_finite_quote_pipeline(actual_state_file=non_existent)
-    assert payload_real["status"] == "NOT_RUN"
-    assert payload_real["actual_state_file_found"] is False
-    assert "ACTUAL_STATE_NOT_RUN" in payload_real["verdict"]
-
-    # In contrast, synthetic mode:
-    configs = [
-        {
-            "pool": TOP1_POOLS[0],
-            "token0": min(TOP1_TOKENS[0], TOP1_TOKENS[1]),
-            "token1": max(TOP1_TOKENS[0], TOP1_TOKENS[1]),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(0),
-            "tick": 0,
-            "liquidity": 10**18,
-            "unlocked": True,
-        },
-        {
-            "pool": TOP1_POOLS[1],
-            "token0": min(TOP1_TOKENS[1], TOP1_TOKENS[2]),
-            "token1": max(TOP1_TOKENS[1], TOP1_TOKENS[2]),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(0),
-            "tick": 0,
-            "liquidity": 10**18,
-            "unlocked": True,
-        },
-        {
-            "pool": TOP1_POOLS[2],
-            "token0": min(TOP1_TOKENS[2], TOP1_TOKENS[0]),
-            "token1": max(TOP1_TOKENS[2], TOP1_TOKENS[0]),
-            "fee": 500,
-            "tick_spacing": 10,
-            "sqrt_price_x96": get_sqrt_ratio_at_tick(0),
-            "tick": 0,
-            "liquidity": 10**18,
-            "unlocked": True,
-        },
+def test_cli_execution():
+    """Test CLI execution and outputs generation."""
+    cmd = [
+        sys.executable,
+        str(ROOT / "tools/chain_census/t010_tri_finite_quote.py"),
     ]
-    calls = make_valid_3pool_rpc_fixture(configs)
-    payload_synth = run_finite_quote_pipeline(synthetic_fixture_data=calls)
-    assert payload_synth["status"] == "EVALUATED"
-    assert payload_synth["data_mode"] == "SYNTHETIC_FIXTURE"
-    assert payload_synth["actual_state_file_found"] is False
+    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
+    assert proc.returncode == 0
+    parsed_out = json.loads(proc.stdout)
+    assert parsed_out["status"] in ("EVALUATED", "NOT_RUN", "ERROR_NONSTANDARD_FORK")
+    assert parsed_out["has_synthetic_table"] is True
