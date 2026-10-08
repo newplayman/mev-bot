@@ -192,10 +192,10 @@ test_t008_low_route_pool_context.py::test_full_pipeline_execution PASSED   [100%
 
 | 产物文件名 | 文件大小 | 精确 SHA256 校验和 |
 | :--- | :--- | :--- |
-| `primary_independent_pool_context.json` | 308 KB | `4443d45c34d090f2c77d1964fae0d55493e42fd7ef6bf7ba8f11983682330aa3` |
-| `sample_cooccurrence_matrix.json` | 144 KB | `2681777c41aec2c3672304dc2c293f042f66d813893da73af4b670ffcf6a6d5e` |
-| `pool_context_summary.json` | 2.7 KB | `9d3c415308bf1d4ee1f7278cc1df56bd1b294f425bb612a9208e476d7f5321fa` |
-| `worker_delivery.json` | 2.3 KB | `40cbb17b6a4892c2dae43e26bb5cf125e1a140f0c05877fec0407a505193dd23` |
+| `primary_independent_pool_context.json` | 308 KB | `513ea5a88de92bf19a1b0ff95a41fff5cbae7ba831ee0180cbc488729a90855f` |
+| `sample_cooccurrence_matrix.json` | 144 KB | `f90d758561c03851da3185007a963fe9e8266fa8ad8e3576615926a72add751d` |
+| `pool_context_summary.json` | 2.7 KB | `d878ddd21f92a72a532ca38129e1e647e10dc81d5c252908ac1be88ba20c1fd9` |
+| `worker_delivery.json` | 2.3 KB | `b7c402b78048c28e16b25cd1d36bfd33580467d2c26d4fe81acf492f4f94b93b` |
 
 ---
 
