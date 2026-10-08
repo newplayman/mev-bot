@@ -157,3 +157,28 @@ pub fn tax_known_zero_json() -> String {
     }})
     .to_string()
 }
+
+/// Tax cache with tokenBase=WETH expired beyond TTL (probed_at = now - expired_age_s).
+pub fn tax_stale_expired_json(expired_age_s: u64) -> String {
+    let now_s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let probed_at_s = now_s.saturating_sub(expired_age_s);
+    json!({"tax_results": {
+        format!("{}|V2_PAIR|{}", WETH, POOL_A): {
+            "status": "OK",
+            "probed_at": probed_at_s,
+            "rule_version": 1,
+            "deficit_bps": 0.0
+        },
+        format!("{}|V2_PAIR|{}", WETH, POOL_B): {
+            "status": "OK",
+            "probed_at": probed_at_s,
+            "rule_version": 1,
+            "deficit_bps": 0.0
+        },
+    }})
+    .to_string()
+}
+
