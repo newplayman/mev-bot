@@ -1,5 +1,5 @@
 [DONE] T-006 两笔曾从open页消失的订单已获 API `filled` 与 Base 成功receipt/官方 Reactor Fill 事件双证据；唯一采样进程仍按授权运行。
-机会证据：BNKR订单311,442.434153… BNKR已结算；WETH→EURC订单2.314164893… WETH换得5,032.434753 EURC，链上金额匹配API。
+机会证据：两笔已核实异资产Fill；另有USDC→A4A2订单仅在decay前约5秒出现在feed，之后空页，终态unknown。
 执行者：Fill事件filler与交易提交者tx.from分开记录；两笔fill均早于各自decayStartBlock一块，exclusiveFiller与Fill.filler相同。
 利润：两单异资产结算，未证明实际兑换闭环净收益；仍未知。单池静态mark/深度只作局部筛查。
 下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；空页/缺失仍不推断取消或成交，暂无待批。
@@ -19,6 +19,8 @@
 ## 首批候选及可达性
 
 首轮截至 `18:27:51Z` 时，开放订单feed的15次轮询返回4个不同orderHash；当时订单均未含 `txHash`、`fillBlock`、`fillTimestamp`，故只标“从open页缺失/终态unknown”。随后仅对BNKR与WETH→EURC两个代表hash做了官方终态GET与receipt抽核，结果见本报告末节；其余订单仍unknown。订单消失本身仍可能来自取消、过期或最新50单页置换。
+
+之后采样出现USDC→`0xA4A2E2ca…`候选，hash `0x91d8d91284…`，首次response observed_at为19:04:26.295839Z；其decayStartBlock 52348462区块时间19:04:31Z（base_public request `e1d3616801aa4992bda05430ce3adba3`），即采样只在decay前约5秒收到open记录。当前head读取到52348680（request `c4029144305641c6a898196cad8b4a46`），但订单后来从单页消失；没有对该hash查终态或receipt，成交/取消/过期/页置换均unknown。此候选不能证明非独占阶段可达或盈利。
 
 | 首次观察UTC | 订单hash（短） | 输入→输出（已知decimals） | decayStartBlock | 观察结果 |
 |---|---|---|---:|---|
