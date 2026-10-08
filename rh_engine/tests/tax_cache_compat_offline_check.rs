@@ -13,10 +13,8 @@ use std::path::Path;
 
 const EXPECTED_INPUT_SHA: &str =
     "817363d0ef468637afdb851c3664a1be7f28b0bcc58aa0d813c660c139c0b538";
-const INPUT_PATH: &str =
+const DEFAULT_INPUT_PATH: &str =
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/node/T026-logs/missing-e-agy40/rh_tax_probe_cache.engine.20261008e.json";
-const OUTPUT_DIR: &str =
-    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/node/T026-cache-compat/output";
 
 // Third round planned evaluation time: 2026-10-09T01:00:00Z (UNIX timestamp = 1791507600)
 const PLAN_TIMESTAMP_S: u64 = 1_791_507_600;
@@ -221,11 +219,14 @@ fn parse_addr_20(hex_str: &str) -> Option<[u8; 20]> {
 
 #[test]
 fn test_offline_tax_cache_compat_evaluation() {
-    let input_path = Path::new(INPUT_PATH);
+    let input_path_buf = std::env::var("T026_COMPAT_INPUT_PATH")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from(DEFAULT_INPUT_PATH));
+    let input_path = input_path_buf.as_path();
     assert!(
         input_path.exists(),
-        "BLOCKED: Input file not found at {}",
-        INPUT_PATH
+        "BLOCKED: Input file not found at {:?}",
+        input_path
     );
 
     // 1. SHA256 Verification before processing
@@ -579,7 +580,7 @@ fn test_offline_tax_cache_compat_evaluation() {
     };
 
     let summary = SummaryReport {
-        input_file_path: INPUT_PATH.to_string(),
+        input_file_path: input_path.to_string_lossy().to_string(),
         input_sha256_verified: true,
         input_sha256: actual_sha.clone(),
         eval_timestamp_utc_s: t_eval,
@@ -614,8 +615,26 @@ fn test_offline_tax_cache_compat_evaluation() {
     };
 
     // 7. Write outputs to target directory
-    let output_dir_path = Path::new(OUTPUT_DIR);
-    std::fs::create_dir_all(output_dir_path).expect("Failed to create output dir");
+    // If T026_COMPAT_OUTPUT_DIR is explicitly provided, use it and retain outputs.
+    // Otherwise, default to creating an exclusive temp dir in TMPDIR and clean it up after test completion.
+    let (output_dir_path, is_temp_dir) = match std::env::var("T026_COMPAT_OUTPUT_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => (std::path::PathBuf::from(dir), false),
+        _ => {
+            let tmp_base = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
+            let unique_name = format!(
+                "tax_cache_compat_run_{}_{}_{}",
+                current_utc_timestamp_seconds(),
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos()
+            );
+            let dir = std::path::PathBuf::from(tmp_base).join(unique_name);
+            (dir, true)
+        }
+    };
+    std::fs::create_dir_all(&output_dir_path).expect("Failed to create output dir");
 
     let per_entry_path = output_dir_path.join("per_entry.json");
     let mut pe_file = File::create(&per_entry_path).expect("Failed to create per_entry.json");
@@ -642,4 +661,9 @@ fn test_offline_tax_cache_compat_evaluation() {
         plan_reject_total, 0,
         "Entries were unexpectedly rejected at plan time 2026-10-09T01:00:00Z"
     );
+
+    if is_temp_dir && output_dir_path.exists() {
+        let _ = std::fs::remove_dir_all(&output_dir_path);
+        println!("Cleaned temporary output dir {:?}", output_dir_path);
+    }
 }
