@@ -1,0 +1,15 @@
+[package]
+name = "feed_state_mirror"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+alloy-primitives = { version = "1.7.3", features = ["std", "serde"] }
+revm = { version = "43.0.3", default-features = false, features = ["std", "portable", "serde"] }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
+tiny-keccak = { version = "2.0", features = ["keccak"] }
+
+[dev-dependencies]
+serde_json = "1.0"

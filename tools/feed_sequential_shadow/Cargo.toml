@@ -1,0 +1,27 @@
+[package]
+name = "feed_sequential_shadow"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "feed_sequential_shadow"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+alloy-primitives = { version = "1.7.3", features = ["std", "serde"] }
+feed_rust_decode_bench = { path = "../feed_rust_decode_bench" }
+feed_state_mirror = { path = "../feed_state_mirror" }
+revm = { version = "43.0.3", default-features = false, features = [
+    "std", "c-kzg", "secp256k1", "portable",
+    "optional_balance_check", "optional_block_gas_limit",
+    "optional_no_base_fee", "optional_priority_fee_check",
+    "optional_fee_charge",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+alloy-consensus = { version = "2.1.1", features = ["k256"] }
+alloy-eips = "2.1.1"
+base64 = "0.22"
