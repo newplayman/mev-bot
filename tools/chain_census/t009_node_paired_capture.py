@@ -442,7 +442,7 @@ class CatalogProvider:
                 spacing = p.get("tickSpacing") or p.get("tick_spacing")
                 hooks = p.get("hooks", "0x0000000000000000000000000000000000000000")
 
-                if not (addr and t0 and t1 and fee is not None and spacing is not None):
+                if not (addr and t0 and t1 and fee is not None):
                     continue
                 # Non-hook V3 pool check: hooks must be empty or 0x0
                 if hooks and hooks != "0x0000000000000000000000000000000000000000":
@@ -454,7 +454,7 @@ class CatalogProvider:
                     "token0": t0,
                     "token1": t1,
                     "fee": int(fee),
-                    "tickSpacing": int(spacing),
+                    "tickSpacing": int(spacing) if spacing is not None else None,
                 })
         except Exception:
             pass
@@ -749,6 +749,7 @@ class PairedCollector:
                 raise RuntimeError(f"POST_HEADER_NUMBER_MISMATCH: expected {head_number}, got {post_head.get('number')}")
 
             # 3. AMM V3 Direct Metadata Matching (Only if nonce is definitively CLEAR and Quoter is SUCCESS)
+            # Primary: source flags below are conditional; main independently redecodes raw ABI/hash/signature.
             if (used is False) and quoter_ok and resolved_output_token:
                 if self.catalog is None or len(self.catalog.pools_by_pair) == 0:
                     capture_meta["amm_status"] = "EMPTY_LOCAL_CATALOG"
@@ -787,13 +788,15 @@ class PairedCollector:
 
                                 res_clean = res_hex[2:]
                                 if field == "slot0":
-                                    if len(res_clean) >= 128:
+                                    if len(res_clean) == 448:
                                         # slot0 tick is int24 at bytes 32..64
                                         actual_slot0_tick = int.from_bytes(
                                             bytes.fromhex(res_clean[64:128])[-3:], "big", signed=True
                                         )
                                 elif field == "tickSpacing":
                                     actual_spacing = int(res_clean, 16)
+                                    if not (len(res_clean) == 64 and 0 < actual_spacing < 16384):
+                                        pool_verified = False
                                 elif field == "token0":
                                     t0_res = "0x" + res_clean[-40:].lower()
                                     if t0_res != pool_meta["token0"]:
@@ -872,6 +875,9 @@ class PairedCollector:
             if any(term in str(e) for term in ["GUARD_STOP", "P4_WINDOW", "ROOT_DISK", "HEALTH"]):
                 self.stopped = True
                 self.stop_reason = f"GUARD_STOP: {e}"
+            elif any(term in str(e) for term in ["NONCE_GETTER_", "RPC_ID_MISMATCH", "POST_HEADER_", "ORDER_RPC_CAP_REACHED"]):
+                self.stopped = True
+                self.stop_reason = f"EVIDENCE_VALIDATION_STOP: {e}"
             elif "RPC_BUDGET_STOP" in str(e):
                 self.stopped = True
                 self.stop_reason = "RPC_BUDGET_STOP"
