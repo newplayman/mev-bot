@@ -4,13 +4,13 @@
 
 **机会证据：** 三个WETH/WETH pair现有窗口捕获129条Swap，三档零费事件gross均为0/129；4笔异币交易详情的sender可见WETH扣reported fee proxy也均低于最小X。不能据此判全74 pair无机会。
 
-**覆盖：** T-003b在2026-10-08T21:51:31Z已完成74/74首屏，当前2个分页cursor仍活跃；71个异币输出的历史WETH价值未知。R-010截至21:52:22Z有414/801交易详情。
+**覆盖：** T-003b冻结窗口已处理74/74地址，窗口分页cursor为0；1190个去重事件/1175笔交易，71个异币输出的历史WETH价值未知。R-010于22:59:18Z完成801/801详情；冻结近30日120条中67条strict sender/fee。
 
 **限制与下一步：** 已证严格样本计入额为0；全OP策略日净利无法识别。仅建议用现成免费只读数据观察 `maxAmountOut(t)` 与TPDA价格共同跨阈，不启动实现或交易。
 
 ## 方法与口径
 
-窗口使用最终冻结值 `2026-09-08T21:13:55Z` 至 `2026-10-08T21:13:55Z`，对应冻结终点 OP block 157947629；全日分母固定为30天。R009本地801条日志区间为 blocks 149140506–157940999；与冻结头相距6630块。补取的Blockscout e288最新页50条与R009最大事件按blockHash/txHash/index精确重叠（request `d057100d7b704181b4543b41088b79a1`），因此该页未显示冻结头到已知最新事件之间的新Swap；source独立完整性仍未核。加上294a 9条与64a 0条的页面捕获，同币诊断共129条。T-003b快照截至21:51:31Z已完成74/74首屏、86页/87次尝试、两条cursor仍活跃（37 empty_page_unproven、34 boundary_reached、2 needs_more_pages、1 r009_overlap_reached；0连续失败）。当前各页解析1099条decoded Swap logs，含跨pair同tx，不代表独立验证过的完整总体。R-010分析输出截至21:52:22Z共414/801详情，其中同币窗口e288 8条有详情、4条满足旧sender/fee定义。120条窗口内事件中8条已有详情，其中4条满足旧定义的严格 `tx.from` 直接WETH净流归属和费用条件；它们并非source cap/两块严格机会。
+窗口使用最终冻结值 `2026-09-08T21:13:55Z` 至 `2026-10-08T21:13:55Z`，对应冻结终点 OP block 157947629；全日分母固定为30天。R009本地801条日志区间为 blocks 149140506–157940999；与冻结头相距6630块。补取的Blockscout e288最新页50条与R009最大事件按blockHash/txHash/index精确重叠（request `d057100d7b704181b4543b41088b79a1`），因此该页未显示冻结头到已知最新事件之间的新Swap；source独立完整性仍未核。加上294a 9条与64a 0条的页面捕获，同币诊断共129条。T-003b coverage汇总截至21:58:36Z处理74/74 pair，88成功raw/89尝试、cursor为0；37空页缺索引头证据、12个最新记录早于窗、23个在窗、2个晚于截止，不能视为逐地址索引完整。coverage汇总去重后1190个Swap事件/1175个tx，其中15个跨pair多事件tx（1.2766%），1190/30=39.67条已观察事件/日但不是完整全池率。R-010于22:59:18Z完成801/801，全部status成功、transfer完整、fee等式匹配；全801 strict 550，proxy中位/P90 0.000459851236671767/0.003021276043937662 WETH。冻结近30日120条中67 strict，proxy中位/P90 0.000005465763711960/0.000025921081081413 WETH，三档均0/67。
 
 阈值 `X` 的固定 lot 数学条件为 TPDA 输入价格 `P(t) <= amountOut - fee - X`。若 `B=amountOut-fee-X >= 100`，采用官方整数秒衰减公式的首个满足时点 `A + floor(T*L/(B+1)) + 1`；其中 `A/L/T` 来自前一笔成功事件状态。费用 ETH 按 1:1 WETH 折算。未取得详情的行不进入净阈值条件计数；本首版没有把 50 条分层样本加权外推。
 
@@ -20,15 +20,17 @@
 
 ## 首版结果
 
-| 目标 X | 同币观测gross ≥X | 异币已查sender WETH−fee proxy ≥X | 当前可证固定lot条件 / 30日 | 已证严格样本 / 30日 | 全OP策略日净利 |
-|---:|---:|---:|---:|---:|---|
-| 0.0001 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
-| 0.0003 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
-| 0.001 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
+| 目标 X | 同币观测gross ≥X | 异币4笔proxy ≥X | R-010全801历史 strict proxy ≥X | R-010近30日67 strict proxy ≥X | 已证固定lot样本/30日 | 已证严格样本/30日 | 全OP日净利 |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 0.0001 WETH | 0/129 | 0/4 | 366/550 | 0/67 | 0/30 | 0/30 | 无法识别 |
+| 0.0003 WETH | 0/129 | 0/4 | 363/550 | 0/67 | 0/30 | 0/30 | 无法识别 |
+| 0.001 WETH | 0/129 | 0/4 | 105/550 | 0/67 | 0/30 | 0/30 | 无法识别 |
 
 上述0只表示当前已观察/已证样本的计入额，不是全OP无机会结论、策略收益保证或亏损下限。四笔异币sender可见proxy依次为0.000025380440341144、0.000004937990936099、0.000000350685987961、0.000000004582501489 WETH，均低于最小X；它们不是全体分布，也没有USD定价。其余71个非WETH输出资产未经历史估值，不能按raw amount与WETH比较。
 
 R-010的fee-adjusted固定lot保本阈时中位2310秒（38.5分钟）、P90 14690秒，是将后续获胜lot及拍卖状态固定后向前反推的条件曲线值，不是实时可见盈利窗口。source余额可能随时间累积或到账；实时只读判断必须同时观察当时 `maxAmountOut(t)` 与TPDA输入价格是否共同跨净阈值，不能拿后来事件的 `amountOut` 倒推实时可抢机会。严格样本仍要求阈值前至少两个实测区块及对应lot的source cap；当前已证计入额为0。策略日净收益下限不可识别，非“0收益保证”。
+
+R-010月度与近期区分、全801严选sender fee proxy细表见REPORT-T007的“R-010全801与冻结近30日费后proxy对账”；详细离线JSON保存在外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/r010_full801_monthly_recent_summary.json`。长历史全801阈值命中数不应换算为最近30日机会频率。
 
 作为成本情景，官方V3 factory支持的常见fee档可选0.05%、0.30%、1.00%（[factory参考](https://docs.uniswap.org/contracts/v3/reference/core/UniswapV3Factory)）作敏感度假设；WETH/WETH至少需经中间资产往返两跳。未核具体池、深度和可用规模，因此这些档位不是实际费用、可执行报价或净利润，也不据此推gas。
 ## 可执行路径与成本限制
@@ -60,6 +62,6 @@ PoolTogether 官方 [UniswapFlashLiquidation 文档](https://dev.pooltogether.co
 
 ## 覆盖缺口与重算条件
 
-T-003b独立工作树冻结窗口snapshot截至2026-10-08T21:51:31Z为74/74首屏；两条cursor仍活跃。T004离线factory manifest包含74个pair，其中3个WETH/WETH，71个WETH tokenIn到非WETH tokenOut；这是部署资产映射，不代表清算事件的实际兑换方向。异币tokenOut的symbol/decimals/历史兑换价值目前未知，不能对raw数量直接做WETH减法。正式重算需报告74地址分页覆盖、失败/游标缺口、冻结终点、唯一事件和hash数；e288最新页与R009末条精确重叠，已补API source尾端观察；没有重复拉801条全史。R-010 801笔交易详情完成后，用全量详情覆盖重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。T004外置资产映射 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json`（SHA-256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`）。
+T-003b独立工作树冻结窗口汇总生成于2026-10-08T21:58:36Z：74/74地址已处理到窗口边界或不完整状态，88份成功raw/89次尝试，窗口分页cursor为0。T004离线factory manifest包含74个pair，其中3个WETH/WETH，71个WETH tokenIn到非WETH tokenOut；这是部署资产映射，不代表清算事件的实际兑换方向。异币tokenOut的symbol/decimals/历史兑换价值目前未知，不能对raw数量直接做WETH减法。去重后1190个Swap事件/1175个tx，其中15个跨pair多事件tx；37个空页缺索引头证据、12个最新记录早于窗口、23个在窗、2个晚于截止，因此API分页跨越窗口起点不等于逐地址索引完整。e288最新页与R009末条精确重叠，已补API source尾端观察；没有重复拉801条全史。R-010全801详情已完成并以全量数据重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。T004外置资产映射 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json`（SHA-256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`）。
 
-产物：`research/base/analyze_op_t007.py`离线快照 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_candidate.json`（2026-10-08T21:52:22Z，414/801详情）。本阶段无新增公共RPC、Alchemy或订单API请求；Blockscout PRO累计7次GET（6个唯一请求、1次意外重复），统一账本见 `shared/base_rpc_requests_20261008T1820.jsonl`。
+产物：T-007全801离线快照 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_full801_r014.json`（SHA-256 `d3bb5d3c05f45f275bacc14070435ff446f936cecc9392824f70c0308fd4f6a7`）；R-010细目 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r010/analysis_full801_r014.json`（SHA-256 `cba0168b4001f7a80e6cd19e82a84b26437915d119e6b50e07f257ff5c2e3f0e`）。R-010 collector完成输出为`completed_additional=751 total_details=801 failures_stop=False`；canonical ledger对应801唯一request IDs、801 begin/801 success、无缺失/失败。PRO增量GET累计7次（6个唯一请求、1次意外重复），账本为 `shared/base_rpc_requests_20261008T1820.jsonl`。
