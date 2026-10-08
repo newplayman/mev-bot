@@ -167,7 +167,12 @@ pub fn quote_leg_v3_v4(
         }
     };
     let liq_u128 = (liq.as_limbs()[0] as u128) | ((liq.as_limbs()[1] as u128) << 64);
-    let res = crate::prepared_ticks::with_arrays(&window.ticks, |sorted_ticks, sorted_liq_nets| rh_fastpath::local_quote::quote_leg_v3_v4_step_loop(
+    let res = crate::prepared_ticks::with_arrays(&window.ticks, |sorted_ticks, sorted_liq_nets| {
+        let observed = if crate::prepared_ticks::observe_args_enabled() {
+            crate::prepared_ticks::observe_leg_begin(crate::prepared_ticks::LegArgs{identity:window.ticks.as_ptr_identity(),price,tick:t,liquidity:liq,fee:fee_pips,spacing:tick_spacing,min:window.min_observed_tick,max:window.max_observed_tick,direction:zero_for_one,amount:amount_in,word_boundary:word_boundary_steps})
+        } else {None};
+        let timer=observed.map(|_|std::time::Instant::now());
+        let result = rh_fastpath::local_quote::quote_leg_v3_v4_step_loop(
         price,
         t,
         liq_u128,
@@ -180,7 +185,10 @@ pub fn quote_leg_v3_v4(
         zero_for_one,
         amount_in,
         word_boundary_steps,
-    ));
+        );
+        if let Some(timer)=timer{crate::prepared_ticks::observe_leg_end(observed,timer.elapsed().as_nanos().min(u64::MAX as u128)as u64);}
+        result
+    });
 
     if res.ok {
         LocalLegResult {

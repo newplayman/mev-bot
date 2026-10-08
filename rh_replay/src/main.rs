@@ -12,11 +12,15 @@ struct Cli {
     t023c_hot_only: bool,
     #[arg(long, default_value_t = false)]
     t023c_tick_sharing: bool,
+    #[arg(long, default_value_t = false)]
+    t023c_observe_leg_args: bool,
 }
 
 fn main() {
     let cli = Cli::parse();
     let config = cli.config;
+    if cli.t023c_observe_leg_args && !cli.t023c_tick_sharing {eprintln!("leg args observer requires tick sharing strong source holds");exit(1);}
+    rh_quote::prepared_ticks::set_observe_args(cli.t023c_observe_leg_args);
     rh_quote::prepared_ticks::set_sharing_enabled(cli.t023c_tick_sharing);
     if cli.t023c_hot_only && config.quote_mode != QuoteMode::BlockFinal {
         eprintln!("--t023c-hot-only requires --quote-mode block-final");
