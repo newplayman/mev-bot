@@ -1,6 +1,6 @@
 //! Opt-in, bounded sender observations. No payload bytes or endpoint URL are retained.
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError, sync_channel};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +75,12 @@ impl SendObservationHandle {
 }
 
 impl SendObserver {
+    /// Inject a synthetic event through the real bounded observation queue in mock-only tests.
+    #[cfg(feature = "test-mock")]
+    pub fn emit_test_observation(&self, event: SendObservation) {
+        self.emit(event);
+    }
+
     pub(crate) fn emit(&self, mut event: SendObservation) {
         if event.monotonic_ns.is_none() && event.clock_error.is_none() {
             match monotonic_ns() {

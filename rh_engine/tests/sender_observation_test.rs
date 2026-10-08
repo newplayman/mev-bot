@@ -148,10 +148,8 @@ fn test_validate_output_path_strict_production_and_escapes() {
         // Create a symlink pointing outside the allowed root
         if symlink(outside_dir.path(), &symlink_parent).is_ok() {
             let target_via_symlink = symlink_parent.join("obs.jsonl");
-            let res = validate_output_path(
-                &target_via_symlink,
-                Some(&[temp_dir.path().to_path_buf()]),
-            );
+            let res =
+                validate_output_path(&target_via_symlink, Some(&[temp_dir.path().to_path_buf()]));
             assert!(
                 res.is_err(),
                 "symlink pointing outside allowed root must be rejected by canonicalize"
@@ -187,7 +185,10 @@ fn test_sanitization_strict_no_secret_leakage_and_anti_reflection() {
     let safe_rec = sanitize_observation(&raw_obs);
 
     // 1. Peer: invalid SocketAddr must be None, never reflecting fake_url or query keys
-    assert_eq!(safe_rec.peer, None, "untrusted url must not be emitted as peer");
+    assert_eq!(
+        safe_rec.peer, None,
+        "untrusted url must not be emitted as peer"
+    );
 
     // 2. tx_hash: "0xdeadbeef" (only 10 chars, not 66) must be None
     assert_eq!(
@@ -210,7 +211,10 @@ fn test_sanitization_strict_no_secret_leakage_and_anti_reflection() {
     );
 
     // 5. Order ID: strictly output as deterministic SHA-256 digest `ord_sha256:<hex16>`
-    let oid = safe_rec.order_id.as_deref().expect("sanitized order_id must exist");
+    let oid = safe_rec
+        .order_id
+        .as_deref()
+        .expect("sanitized order_id must exist");
     assert!(
         oid.starts_with("ord_sha256:"),
         "order_id must be formatted as ord_sha256 digest, got: {}",
@@ -342,6 +346,19 @@ mod mock_tests {
         }
     }
 
+    struct WriteAndFlushFailWriter;
+
+    impl io::Write for WriteAndFlushFailWriter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            let _ = buf;
+            Err(io::Error::other("write failed"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
     #[test]
     fn test_blocking_writer_timeout_returns_incomplete_within_ms_threshold() {
         let block_gate = Arc::new(AtomicBool::new(true)); // Initially blocking
@@ -353,20 +370,23 @@ mod mock_tests {
         };
 
         let (observer, handle) = SendObservationHandle::new(16);
-        let mut runner = ObservationRunner::start_with_writer(
-            handle,
-            writer,
-            ObservationConfig::default(),
-        );
+        let mut runner =
+            ObservationRunner::start_with_writer(handle, writer, ObservationConfig::default());
 
         let (mock_server, mut sender, keys) = setup_mock_sender(observer);
         send_test_order(&mut sender, &mock_server, &keys, 999, "block-test-ord");
 
         // Wait until consumer hits the blocking writer
         let spin_start = Instant::now();
-        while !bytes_written.load(Ordering::Acquire) && spin_start.elapsed() < Duration::from_millis(1000) {
+        while !bytes_written.load(Ordering::Acquire)
+            && spin_start.elapsed() < Duration::from_millis(1000)
+        {
             thread::sleep(Duration::from_millis(5));
         }
+        assert!(
+            bytes_written.load(Ordering::Acquire),
+            "blocked-writer negative case must reach Write::write before stop is tested"
+        );
 
         // Call stop_and_drain with 50ms timeout
         let timeout = Duration::from_millis(50);
@@ -390,9 +410,139 @@ mod mock_tests {
             !summary.is_complete,
             "summary must flag is_complete = false when timeout occurs"
         );
+        assert!(
+            summary.residual_count_unknown,
+            "timeout does not reveal remaining queue length"
+        );
+        assert!(
+            summary.worker_counters_unknown,
+            "detached worker cannot return final counters"
+        );
+        assert!(
+            !summary.producer_quiesced,
+            "sender producer remains outside this consumer stop"
+        );
 
         // Release blocking gate to allow worker to exit cleanly
         block_gate.store(false, Ordering::Release);
+    }
+
+    #[test]
+    fn test_disconnected_consumer_write_and_flush_errors_mark_incomplete() {
+        let (observer, handle) = SendObservationHandle::new(8);
+        let mut runner = ObservationRunner::start_with_writer(
+            handle,
+            WriteAndFlushFailWriter,
+            ObservationConfig::default(),
+        );
+        observer.emit_test_observation(SendObservation {
+            order_id: "write-failure-test".to_string(),
+            tx_hash: String::new(),
+            request_id: 1,
+            connection_slot: None,
+            connection_generation: None,
+            peer: None,
+            payload_len: 0,
+            rpc_response_id: None,
+            response_tx_hash: None,
+            stage: SendStage::RequestStart,
+            monotonic_ns: Some(1),
+            clock_error: None,
+            result: None,
+        });
+        drop(observer); // Close the actual producer side, exercising the consumer's disconnected path.
+
+        let summary = runner.stop_and_drain(Duration::from_millis(500));
+        assert_eq!(summary.total_received, 1);
+        assert_eq!(
+            summary.write_errors, 2,
+            "write and flush failures must both be counted"
+        );
+        assert!(
+            !summary.is_complete,
+            "writer failures must invalidate window completeness"
+        );
+        assert!(
+            summary.producer_quiesced,
+            "disconnected channel proves producer quiescence"
+        );
+    }
+
+    #[test]
+    fn test_repeated_stop_preserves_real_consumer_residual_incompleteness() {
+        let block_gate = Arc::new(AtomicBool::new(true));
+        let bytes_written = Arc::new(AtomicBool::new(false));
+        let writer = ControllableBlockingWriter {
+            block_gate: block_gate.clone(),
+            bytes_written: bytes_written.clone(),
+        };
+        let (observer, handle) = SendObservationHandle::new(8_192);
+        let mut runner =
+            ObservationRunner::start_with_writer(handle, writer, ObservationConfig::default());
+        // Inject through the real bounded queue; only event production is synthetic.
+        // The consumer and stop/drain implementation below are the production code.
+        for i in 0..5_000 {
+            observer.emit_test_observation(SendObservation {
+                order_id: format!("residual-{i}"),
+                tx_hash: String::new(),
+                request_id: i,
+                connection_slot: None,
+                connection_generation: None,
+                peer: None,
+                payload_len: 0,
+                rpc_response_id: None,
+                response_tx_hash: None,
+                stage: SendStage::RequestStart,
+                monotonic_ns: Some(i),
+                clock_error: None,
+                result: None,
+            });
+        }
+        let spin_start = Instant::now();
+        while !bytes_written.load(Ordering::Acquire)
+            && spin_start.elapsed() < Duration::from_secs(2)
+        {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            bytes_written.load(Ordering::Acquire),
+            "consumer must enter blocked write"
+        );
+
+        let release_gate = block_gate.clone();
+        let release_thread = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(20));
+            release_gate.store(false, Ordering::Release);
+        });
+        let first = runner.stop_and_drain(Duration::from_secs(2));
+        release_thread.join().expect("release writer gate");
+        assert!(
+            first.residual_events_observed > 0,
+            "real consumer must observe residual queue entries"
+        );
+        assert!(
+            first.residual_count_unknown,
+            "only one bounded probe is counted; remaining residual count is unknown"
+        );
+        assert!(
+            !first.producer_quiesced,
+            "consumer stop does not quiesce a still-owned producer"
+        );
+        assert!(
+            !first.is_complete,
+            "residual queue must make the closed window incomplete"
+        );
+
+        let second = runner.stop_and_drain(Duration::from_secs(2));
+        assert_eq!(
+            second.residual_events_observed,
+            first.residual_events_observed
+        );
+        assert!(second.residual_count_unknown);
+        assert!(
+            !second.is_complete,
+            "a repeated stop must preserve residual incompleteness"
+        );
     }
 
     #[test]
@@ -406,8 +556,7 @@ mod mock_tests {
         };
 
         let (observer, mut runner) =
-            start_observation_runner(&target_file, config)
-                .expect("start runner");
+            start_observation_runner(&target_file, config).expect("start runner");
 
         let (mock_server, mut sender, keys) = setup_mock_sender(observer);
         send_test_order(&mut sender, &mock_server, &keys, 1, "obs-e2e-order-1");
@@ -423,10 +572,7 @@ mod mock_tests {
             summary.is_complete,
             "summary must be complete for clean run"
         );
-        assert!(
-            !summary.timed_out,
-            "timed_out must be false"
-        );
+        assert!(!summary.timed_out, "timed_out must be false");
 
         // Read back JSONL and verify preserved fields
         let file = File::open(&target_file).expect("open observation file");
@@ -436,7 +582,10 @@ mod mock_tests {
         for line in reader.lines() {
             let line = line.expect("read line");
             let v: serde_json::Value = serde_json::from_str(&line).expect("parse json");
-            let stage = v["stage"].as_str().expect("stage must be string").to_string();
+            let stage = v["stage"]
+                .as_str()
+                .expect("stage must be string")
+                .to_string();
             stages_seen.push(stage);
 
             if let Some(oid) = v.get("order_id").and_then(|o| o.as_str()) {
@@ -482,7 +631,13 @@ mod mock_tests {
 
         // Send 10 orders (generating ~30-50 stage events)
         for i in 1..=10 {
-            send_test_order(&mut sender, &mock_server, &keys, i, &format!("cap-order-{}", i));
+            send_test_order(
+                &mut sender,
+                &mock_server,
+                &keys,
+                i,
+                &format!("cap-order-{}", i),
+            );
         }
 
         let summary = runner.stop_and_drain(Duration::from_millis(1000));
@@ -524,7 +679,13 @@ mod mock_tests {
 
         // Flood 10 orders through sender
         for i in 1..=10 {
-            send_test_order(&mut sender, &mock_server, &keys, i, &format!("flood-order-{}", i));
+            send_test_order(
+                &mut sender,
+                &mock_server,
+                &keys,
+                i,
+                &format!("flood-order-{}", i),
+            );
         }
 
         let dropped = handle.dropped_count();
@@ -546,12 +707,17 @@ mod mock_tests {
         };
 
         let (observer, mut runner) =
-            start_observation_runner(&target_file, config)
-                .expect("start runner");
+            start_observation_runner(&target_file, config).expect("start runner");
 
         let (mock_server, mut sender, keys) = setup_mock_sender(observer);
         for i in 1..=5 {
-            send_test_order(&mut sender, &mock_server, &keys, i, &format!("term-order-{}", i));
+            send_test_order(
+                &mut sender,
+                &mock_server,
+                &keys,
+                i,
+                &format!("term-order-{}", i),
+            );
         }
 
         let start = Instant::now();
@@ -594,14 +760,16 @@ mod mock_tests {
         let keys = LiveKeys::new_test_token();
 
         // 1. Without with_observer (default off)
-        let mut sender_unobserved = Sender::new_test_mock(
-            cfg.clone(),
-            addr,
-            client_tls.clone(),
-            Some(keys.clone()),
-        )
-        .expect("create unobserved sender");
-        send_test_order(&mut sender_unobserved, &mock_server, &keys, 1, "order-unobserved");
+        let mut sender_unobserved =
+            Sender::new_test_mock(cfg.clone(), addr, client_tls.clone(), Some(keys.clone()))
+                .expect("create unobserved sender");
+        send_test_order(
+            &mut sender_unobserved,
+            &mock_server,
+            &keys,
+            1,
+            "order-unobserved",
+        );
         assert!(
             handle.try_recv().is_err(),
             "unobserved sender must emit zero events to the handle"
@@ -611,7 +779,13 @@ mod mock_tests {
         let mut sender_observed = Sender::new_test_mock(cfg, addr, client_tls, Some(keys.clone()))
             .expect("create observed sender")
             .with_observer(observer);
-        send_test_order(&mut sender_observed, &mock_server, &keys, 2, "order-observed");
+        send_test_order(
+            &mut sender_observed,
+            &mock_server,
+            &keys,
+            2,
+            "order-observed",
+        );
         assert!(
             handle.try_recv().is_ok(),
             "observed sender must emit events to the handle"

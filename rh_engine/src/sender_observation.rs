@@ -10,8 +10,8 @@
 //!    spawns no background threads, creates no files, and issues no OS clock syscalls.
 //! 3. Strict privacy / Anti-reflection: Never logs raw transactions, request/response bodies,
 //!    authorization headers, URLs, private keys, or untrusted free-form strings.
-//!    `order_id` is output as a deterministic SHA-256 digest (`ord_sha256:<hex16>`) to preserve
-//!    1-to-1 correlation with internal orders without reflecting raw input tokens.
+//!    `order_id` is output as the first 8 bytes of a SHA-256 digest (`ord_sha256:<hex16>`).
+//!    This is a 64-bit correlation value and can collide; it is not a one-to-one identifier.
 //!    `tx_hash` strictly enforces standard 66-character (0x + 64 hex) representation.
 //!    `peer` strictly requires `SocketAddr` parse; `result` maps to a closed whitelist.
 //! 4. Bounded storage: File creation requires `create_new` (never overwrites), and disk
@@ -19,7 +19,10 @@
 //! 5. Bounded lifecycle: Thread join and queue draining are bounded by a configurable timeout.
 //!    If timeout expires during stop, the thread is detached and flagged `timed_out: true, is_complete: false`,
 //!    ensuring trading shutdown is never blocked.
-//! 6. Fanout limitation notice: Parallel broadcast workers (fanout) currently do not emit
+//! 6. `is_complete` describes only the observation queue at consumer termination. Unless the
+//!    producer channel disconnected, the sender may emit later events that this stopped consumer
+//!    cannot see; this summary does not claim whole-session finality.
+//! 7. Fanout limitation notice: Parallel broadcast workers (fanout) currently do not emit
 //!    per-stage observation events. Observations cover only the primary sequencer connection.
 
 use rh_sender::{SendObservation, SendObservationHandle, SendObserver, SendStage};
@@ -75,6 +78,16 @@ pub struct ObservationSummary {
     pub write_errors: u64,
     pub cap_exceeded: bool,
     pub timed_out: bool,
+    /// True only when the observation channel disconnected before consumer termination.
+    pub producer_quiesced: bool,
+    /// Count of residual events directly observed at termination; timeout makes this unknown.
+    pub residual_events_observed: u64,
+    /// True when residual events may remain but were not fully counted.
+    pub residual_count_unknown: bool,
+    /// True when a detached/panicked worker did not return its final counters.
+    pub worker_counters_unknown: bool,
+    /// Complete means all events in the consumer's closed observation window were written.
+    /// It does not imply producer quiescence unless `producer_quiesced` is true.
     pub is_complete: bool,
 }
 
@@ -84,12 +97,16 @@ impl ObservationSummary {
         if timed_out {
             self.timed_out = true;
         }
-        self.is_complete = !self.timed_out
-            && !self.cap_exceeded
-            && self.cap_dropped == 0
-            && self.write_errors == 0
-            && self.queue_dropped == 0
-            && !has_residual;
+        if self.timed_out
+            || self.cap_exceeded
+            || self.cap_dropped > 0
+            || self.write_errors > 0
+            || self.queue_dropped > 0
+            || has_residual
+            || self.residual_count_unknown
+        {
+            self.is_complete = false;
+        }
     }
 }
 
@@ -202,9 +219,7 @@ impl ObservationRunner {
 
         let worker = thread::Builder::new()
             .name("rh-obs-consumer".to_string())
-            .spawn(move || {
-                run_consumer_loop(worker_handle_clone, writer, worker_stop, config)
-            })
+            .spawn(move || run_consumer_loop(worker_handle_clone, writer, worker_stop, config))
             .expect("spawn observation consumer thread");
 
         Self {
@@ -238,7 +253,7 @@ impl ObservationRunner {
                     Ok(s) => s,
                     Err(_) => {
                         let mut s = ObservationSummary {
-                            write_errors: 1,
+                            worker_counters_unknown: true,
                             ..Default::default()
                         };
                         s.finalize_completeness(false, true);
@@ -251,7 +266,8 @@ impl ObservationRunner {
                 ObservationSummary {
                     timed_out: true,
                     is_complete: false,
-                    write_errors: 1,
+                    residual_count_unknown: true,
+                    worker_counters_unknown: true,
                     ..Default::default()
                 }
             };
@@ -266,13 +282,21 @@ impl ObservationRunner {
             self.last_summary = Some(summary.clone());
             summary
         } else {
-            let mut s = self.last_summary.clone().unwrap_or_else(|| ObservationSummary {
-                queue_dropped: self.handle.dropped_count(),
-                ..Default::default()
-            });
-            s.queue_dropped = self.handle.dropped_count();
-            let timed_out = s.timed_out;
-            s.finalize_completeness(timed_out, false);
+            let mut s = self
+                .last_summary
+                .clone()
+                .unwrap_or_else(|| ObservationSummary {
+                    queue_dropped: self.handle.dropped_count(),
+                    timed_out: true,
+                    residual_count_unknown: true,
+                    worker_counters_unknown: true,
+                    ..Default::default()
+                });
+            let current_drops = self.handle.dropped_count();
+            if current_drops > s.queue_dropped {
+                s.queue_dropped = current_drops;
+                s.is_complete = false;
+            }
             s
         }
     }
@@ -310,8 +334,12 @@ fn run_consumer_loop<W: Write>(
     stop_flag: Arc<AtomicBool>,
     config: ObservationConfig,
 ) -> ObservationSummary {
-    let mut summary = ObservationSummary::default();
+    let mut summary = ObservationSummary {
+        is_complete: true,
+        ..Default::default()
+    };
     let mut drained_after_stop = 0;
+    let mut producer_quiesced = false;
 
     loop {
         let is_stopped = stop_flag.load(Ordering::Acquire);
@@ -375,12 +403,14 @@ fn run_consumer_loop<W: Write>(
                     break;
                 }
                 Err(TryRecvError::Disconnected) => {
-                    summary.queue_dropped = handle.dropped_count();
-                    let _ = writer.flush();
-                    summary.finalize_completeness(false, false);
-                    return summary;
+                    producer_quiesced = true;
+                    break;
                 }
             }
+        }
+
+        if producer_quiesced {
+            break;
         }
 
         if is_stopped {
@@ -397,7 +427,17 @@ fn run_consumer_loop<W: Write>(
     }
     summary.queue_dropped = handle.dropped_count();
 
-    let has_residual = handle.try_recv().is_ok();
+    let mut has_residual = false;
+    match handle.try_recv() {
+        Ok(_) => {
+            has_residual = true;
+            summary.residual_events_observed = 1;
+            summary.residual_count_unknown = true;
+        }
+        Err(TryRecvError::Disconnected) => producer_quiesced = true,
+        Err(TryRecvError::Empty) => {}
+    }
+    summary.producer_quiesced = producer_quiesced;
     summary.finalize_completeness(false, has_residual);
     summary
 }
@@ -437,8 +477,8 @@ pub fn sanitize_observation(obs: &SendObservation) -> SafeObservationRecord {
     }
 }
 
-/// Deterministic 16-hex safe digest of the order ID (`ord_sha256:<hex16>`).
-/// Preserves 1-to-1 offline correlation with internal orders without reflecting raw input strings.
+/// First 8 bytes of SHA-256 for the order ID (`ord_sha256:<hex16>`), a 64-bit
+/// correlation value that can collide; it is not a unique or collision-free identifier.
 fn sanitize_order_id(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -590,5 +630,7 @@ pub fn validate_output_path(
         return Err(ObservationError::DisallowedPath);
     }
 
+    // Canonicalization checks the path at validation time. A process able to change the
+    // allowed parent directory between this check and OpenOptions::open may still race it.
     Ok(())
 }
