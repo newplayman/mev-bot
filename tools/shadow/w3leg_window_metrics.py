@@ -258,13 +258,24 @@ def analyze_records(
                 merged.append((start, end))
         common = sum(end - start for start, end in merged) / 1e9
         # Remove gap time reported by any required stream, clipped to the actual intersection.
-        common_gap_ns = 0
-        for window in stream_windows.values():
-            for rec in by_stream.get(next((sid for sid, w in stream_windows.items() if w is window), ""), []):
+        common_gap_intersections = []
+        for sid in stream_windows:
+            for rec in by_stream.get(sid, []):
                 if _record_type(rec) in GAP_TYPES:
                     t, resume = _mono_ns(rec), rec.get("resume_monotonic_ns")
                     if t is not None and isinstance(resume, int):
-                        common_gap_ns += sum(max(0, min(resume, end) - max(t, start)) for start, end in merged)
+                        common_gap_intersections.extend(
+                            (max(t, start), min(resume, end)) for start, end in merged
+                            if min(resume, end) > max(t, start)
+                        )
+        common_gap_intersections.sort()
+        merged_gaps = []
+        for start, end in common_gap_intersections:
+            if merged_gaps and start <= merged_gaps[-1][1]:
+                merged_gaps[-1] = (merged_gaps[-1][0], max(merged_gaps[-1][1], end))
+            else:
+                merged_gaps.append((start, end))
+        common_gap_ns = sum(end - start for start, end in merged_gaps)
         common = max(0.0, common - common_gap_ns / 1e9)
         summary.common_window_verified = bool(merged)
         summary.common_window_duration_seconds = common if merged else None

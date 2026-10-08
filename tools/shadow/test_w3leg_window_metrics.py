@@ -81,6 +81,20 @@ def test_contract_fill_requires_external_executor_sha_allowlist():
     assert with_root.contract_fill_denominator == 1
 
 
+def test_overlapping_stream_gaps_are_subtracted_once_from_common_window():
+    rows = [
+        control("a", "READY", 1_000_000_000),
+        control("a", "GAP", 2_000_000_000, resume_monotonic_ns=3_000_000_000),
+        control("a", "END", 5_000_000_000),
+        control("b", "READY", 1_000_000_000),
+        control("b", "GAP", 2_000_000_000, resume_monotonic_ns=3_000_000_000),
+        control("b", "END", 5_000_000_000),
+    ]
+    result = analyze_records(rows, required_streams=["a", "b"])
+    assert result.common_window_verified is True
+    assert result.common_window_duration_seconds == 3.0
+
+
 def test_duplicate_terminal_conflict_is_counted_and_epoch_clock_does_not_qualify():
     candidate = producer_candidate()
     conflicting = producer_candidate(candidate_id="second", qb1_mutually_exclusive_status="QB1_UNPROFITABLE")
