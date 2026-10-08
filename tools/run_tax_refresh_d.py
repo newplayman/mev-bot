@@ -17,6 +17,7 @@ import os
 import shutil
 import sys
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -27,7 +28,12 @@ if str(ROOT) not in sys.path:
 from tools import rh_tax_probe_cache as cache_mod
 from tools import run_probe_s5 as s5
 from tools import run_probe_trace_slots as trace_slots
-from tools.node_readonly_rpc_client import NodeReadOnlyRpcClient
+from tools.node_readonly_rpc_client import (
+    BudgetExceeded,
+    NodeReadOnlyRpcClient,
+    PauseMarkerError,
+    TransportFailure,
+)
 
 SOURCE_C_SHA256 = "69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc"
 SOURCE_C_KEY_COUNT = 1524
@@ -142,11 +148,13 @@ class RefreshDGuard(trace_slots.RuntimeGuard):
         output_dir: Path,
         health_fn: Optional[Callable[[], dict[str, Any]]] = None,
         wall_fn: Callable[[], float] = time.time,
+        clock_fn: Callable[[], float] = time.monotonic,
         root_path: Path = Path("/"),
         data_path: Path = Path("/data"),
         disk_usage: Callable[[Path], Any] = shutil.disk_usage,
     ) -> None:
         super().__init__(client, output_dir, health_fn=health_fn or trace_slots.read_health, wall_fn=wall_fn)
+        self.clock_fn = clock_fn
         self.root_path = root_path
         self.data_path = data_path
         self.disk_usage_fn = disk_usage
@@ -156,6 +164,7 @@ class RefreshDGuard(trace_slots.RuntimeGuard):
     def seed_head(self, block: dict[str, Any]) -> None:
         super().seed_head(block)
         self.head_hash = str(block["hash"])
+        self.last_head_check = self.clock_fn()
 
     def _check_head_age(self) -> None:
         if self.head_timestamp is None:
@@ -166,9 +175,23 @@ class RefreshDGuard(trace_slots.RuntimeGuard):
 
     def __call__(self, method: str) -> None:
         disk = check_disk_limits(self.root_path, self.data_path, self.disk_usage_fn)
-        super().__call__(method)
+        measured = trace_slots.check_health(self.client, self.output_dir, self.health_fn)
+        measured["method"] = method
+        self.measurements.append(measured)
         if self.measurements:
             self.measurements[-1]["root_data_disk"] = disk
+        if self.head_timestamp is None or method == "eth_getBlockByNumber":
+            return
+
+        age = self.wall_fn() - self.head_timestamp
+        elapsed = self.clock_fn() - self.last_head_check
+        if age > 2.0 or elapsed >= 1.0 or age >= 1.0:
+            if hasattr(self.client, "_fetch_latest_head_locked"):
+                self.client._fetch_latest_head_locked()
+            else:
+                self.refresh_if_due()
+
+        self._check_head_age()
 
     def refresh_if_due(self) -> None:
         if self.head_timestamp is None:
@@ -177,9 +200,9 @@ class RefreshDGuard(trace_slots.RuntimeGuard):
                 raise RuntimeError("HEAD_INITIAL_READ_FAILED")
             self.seed_head(latest["result"])
             return
-        elapsed = time.monotonic() - self.last_head_check
+        elapsed = self.clock_fn() - self.last_head_check
         age = self.wall_fn() - self.head_timestamp
-        if elapsed >= 2.0 or age > 2.0:
+        if elapsed >= 1.0 or age >= 1.0:
             latest = self.client.call_raw("eth_getBlockByNumber", ["latest", False])
             if not latest.get("ok") or not isinstance(latest.get("result"), dict):
                 raise RuntimeError("HEAD_REFRESH_FAILED")
@@ -192,13 +215,86 @@ class RefreshDClient(NodeReadOnlyRpcClient):
     """Pinned read-only client that refreshes latest-head age before non-head calls."""
 
     def __init__(self, *args: Any, output_dir: Path, **kwargs: Any) -> None:
-        self.guard = RefreshDGuard(self, output_dir)
+        clock_fn = kwargs.get("clock_fn", time.monotonic)
+        wall_fn = kwargs.pop("wall_fn", time.time)
+        self.guard = RefreshDGuard(self, output_dir, clock_fn=clock_fn, wall_fn=wall_fn)
         kwargs["pre_send_check"] = self.guard
         super().__init__(*args, **kwargs)
+        self._in_head_refresh = False
+
+    def _fetch_latest_head_locked(self) -> dict[str, Any]:
+        """Fetch latest block when _send_lock is already held without deadlock or recursion."""
+        if self._in_head_refresh:
+            return {}
+        self._in_head_refresh = True
+        try:
+            self._check_interrupted()
+            if self._marker_present():
+                raise PauseMarkerError("P4_WINDOW appeared during head refresh")
+            if self.cap is not None and self.attempts_count >= self.cap:
+                raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
+            if self.transport_failures:
+                raise TransportFailure("RPC_FAILURE_STOP: no further requests after a transport failure")
+
+            self._wait_rate()
+            if self.cap is not None and self.attempts_count >= self.cap:
+                raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
+
+            self.attempts_count += 1
+            self.req_counter += 1
+            self.last_call_monotonic = self._clock()
+            self.lane_cu_consumed += 20  # CU_ESTIMATES["eth_getBlockByNumber"]
+
+            payload = json.dumps({
+                "jsonrpc": "2.0",
+                "id": self.req_counter,
+                "method": "eth_getBlockByNumber",
+                "params": ["latest", False],
+            }).encode("utf-8")
+            request = urllib.request.Request(
+                self.rpc_url,
+                data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": "NodeReadOnlyRpcClient/1.0"},
+            )
+            transport_failed = False
+            error_data = None
+            result_data = None
+            try:
+                with self._opener.open(request, timeout=self.timeout) as response:
+                    raw_bytes = response.read()
+                    try:
+                        parsed = json.loads(raw_bytes.decode("utf-8"))
+                        result_data, error_data = parsed.get("result"), parsed.get("error")
+                    except Exception as exc:
+                        transport_failed = True
+                        error_data = f"JSON decode error: {type(exc).__name__}"
+            except urllib.error.HTTPError as exc:
+                transport_failed = True
+                error_data = f"HTTP {exc.code}: {exc.reason}"
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                transport_failed = True
+                error_data = f"Transport error: {type(exc).__name__}: {exc}"
+
+            if transport_failed:
+                self.transport_failures += 1
+                raise TransportFailure(f"RPC transport failure on eth_getBlockByNumber: {error_data}")
+            if error_data is not None:
+                raise RuntimeError(f"HEAD_REFRESH_RPC_ERROR:{error_data}")
+            if not isinstance(result_data, dict):
+                raise RuntimeError("HEAD_REFRESH_FAILED")
+
+            self.guard.seed_head(result_data)
+            self._wait_rate()
+            return {"ok": True, "result": result_data}
+        finally:
+            self._in_head_refresh = False
 
     def call_raw(self, method: str, params: list, timeout: Optional[float] = None) -> dict[str, Any]:
-        if method != "eth_getBlockByNumber" and self.guard.head_timestamp is not None:
-            self.guard.refresh_if_due()
+        if method != "eth_getBlockByNumber" and self.guard.head_timestamp is not None and not self._in_head_refresh:
+            age = self.guard.wall_fn() - self.guard.head_timestamp
+            elapsed = self.guard.clock_fn() - self.guard.last_head_check
+            if age >= 1.0 or elapsed >= 1.0:
+                self.guard.refresh_if_due()
         result = super().call_raw(method, params, timeout)
         if method == "eth_getBlockByNumber" and len(params) >= 1 and params[0] == "latest":
             if not result.get("ok") or not isinstance(result.get("result"), dict):

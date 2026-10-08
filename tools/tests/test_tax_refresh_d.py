@@ -1,10 +1,12 @@
 import copy
 import datetime as dt
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from tools import node_readonly_rpc_client as nr
 from tools import run_tax_refresh_d as refresh
 
 
@@ -111,6 +113,209 @@ class RefreshDTests(unittest.TestCase):
         self.assertEqual(merged["tax_results"]["eligible"]["status"], "OK")
         self.assertEqual(summary["status"], "COMPLETE")
 
+    def test_guard_locked_refresh_advances_head_when_crossing_threshold(self):
+        """Simulate head age crossing 2s after rate wait; locked refresh fetches new tip and passes."""
+        import io
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            current_wall = [1000.0]
+            current_mono = [100.0]
+
+            def advance_time(d):
+                delta = max(d, 0.001)
+                current_wall[0] += delta
+                current_mono[0] += delta
+
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                rate_limit=10.0,
+                clock_fn=lambda: current_mono[0],
+                wall_fn=lambda: current_wall[0],
+                sleep_fn=advance_time,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+
+            # Seed head with block at t=1000 (age = 0.0s)
+            client.guard.seed_head({
+                "hash": "0x" + "a" * 64,
+                "timestamp": hex(1000),
+            })
+
+            # Time advances so head age reaches 2.05s (> 2.0s)
+            advance_time(2.05)
+
+            def mock_open(req, timeout=None):
+                body = json.loads(req.data.decode("utf-8"))
+                method = body["method"]
+                if method == "eth_getBlockByNumber":
+                    # Latest block produced at current integer second
+                    latest_block = {
+                        "hash": "0x" + "b" * 64,
+                        "timestamp": hex(int(current_wall[0])),
+                    }
+                    resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": latest_block}
+                elif method == "eth_call":
+                    resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": "0x01"}
+                else:
+                    resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": "0x"}
+                raw = json.dumps(resp_data).encode("utf-8")
+                m = io.BytesIO(raw)
+                m.status = 200
+                m.__enter__ = lambda *a: m
+                m.__exit__ = lambda *a: None
+                return m
+
+            client._opener.open = mock_open
+
+            # Make an eth_call: age > 2.0 triggers refresh to current tip, then succeeds
+            res = client.call_raw("eth_call", [{"to": "0x" + "1" * 40, "data": "0x"}, "latest"])
+            self.assertTrue(res.get("ok"))
+            self.assertEqual(res.get("result"), "0x01")
+            self.assertEqual(client.guard.head_hash, "0x" + "b" * 64)
+            # Both eth_getBlockByNumber and eth_call consumed attempts
+            self.assertGreaterEqual(client.attempts_count, 2)
+
+    def test_guard_rejects_when_node_actually_stale(self):
+        """When node stops producing blocks, refresh gets a stale block (>2s); guard strictly raises."""
+        import io
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            current_wall = [1000.0]
+            current_mono = [100.0]
+
+            def advance_time(d):
+                delta = max(d, 0.001)
+                current_wall[0] += delta
+                current_mono[0] += delta
+
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                rate_limit=10.0,
+                clock_fn=lambda: current_mono[0],
+                wall_fn=lambda: current_wall[0],
+                sleep_fn=advance_time,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+
+            # Seed with block at t=1000 (age = 0.0s)
+            client.guard.seed_head({
+                "hash": "0x" + "a" * 64,
+                "timestamp": hex(1000),
+            })
+
+            # Advance 3 seconds (wall = 1003.0)
+            advance_time(3.0)
+
+            # Node returns latest block that is still stuck at t=1000 (age = 3.0s > 2.0s)
+            stale_block = {
+                "hash": "0x" + "c" * 64,
+                "timestamp": hex(1000),
+            }
+
+            def mock_open(req, timeout=None):
+                body = json.loads(req.data.decode("utf-8"))
+                resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": stale_block}
+                raw = json.dumps(resp_data).encode("utf-8")
+                m = io.BytesIO(raw)
+                m.status = 200
+                m.__enter__ = lambda *a: m
+                m.__exit__ = lambda *a: None
+                return m
+
+            client._opener.open = mock_open
+
+            with self.assertRaisesRegex(RuntimeError, "HEAD_STALE_GT_2S"):
+                client.call_raw("eth_call", [{"to": "0x" + "1" * 40, "data": "0x"}, "latest"])
+
+    def test_guard_rejects_on_p4_and_disk_limits(self):
+        """Guard strictly rejects when P4 marker exists during refresh or disk exceeds 85%."""
+        import time as pytime
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            p4_marker = out_dir / "P4_WINDOW"
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                pause_marker_path=p4_marker,
+                sleep_fn=lambda _d: None,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+            client.guard.seed_head({"hash": "0x" + "a" * 64, "timestamp": hex(int(pytime.time()))})
+
+            # 1. P4 marker present during locked head refresh triggers PauseMarkerError
+            p4_marker.write_text("active")
+            with self.assertRaises(nr.PauseMarkerError):
+                client._fetch_latest_head_locked()
+            p4_marker.unlink()
+
+            # 2. Disk usage > 85% strictly raises DISK_USAGE_GT_85_PERCENT
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=100, free=10)  # 90% used
+            with self.assertRaisesRegex(RuntimeError, "DISK_USAGE_GT_85_PERCENT"):
+                client.guard("eth_call")
+
+    def test_consecutive_20_plus_business_calls(self):
+        """Consecutive 25 business calls advance head smoothly without deadlock, respecting caps."""
+        import io
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            current_time = [1000.0]
+
+            def advance_time(d):
+                current_time[0] += max(d, 0.001)
+
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                rate_limit=10.0,
+                cap=100,
+                clock_fn=lambda: current_time[0],
+                wall_fn=lambda: current_time[0],
+                sleep_fn=advance_time,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+
+            # Seed initial head at t=1000
+            client.guard.seed_head({
+                "hash": "0x" + "0" * 64,
+                "timestamp": hex(int(current_time[0])),
+            })
+
+            def mock_open(req, timeout=None):
+                body = json.loads(req.data.decode("utf-8"))
+                method = body["method"]
+                # Advance time by 0.05s per call
+                current_time[0] += 0.05
+                if method == "eth_getBlockByNumber":
+                    resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": {"hash": f"0x{int(current_time[0]):064x}", "timestamp": hex(int(current_time[0]))}}
+                else:
+                    resp_data = {"jsonrpc": "2.0", "id": body["id"], "result": f"0x{body['id']:08x}"}
+                raw = json.dumps(resp_data).encode("utf-8")
+                m = io.BytesIO(raw)
+                m.status = 200
+                m.__enter__ = lambda *a: m
+                m.__exit__ = lambda *a: None
+                return m
+
+            client._opener.open = mock_open
+
+            # Execute 25 business calls consecutively
+            for i in range(25):
+                res = client.call_raw("eth_call", [{"to": "0x" + "1" * 40, "data": "0x"}, "latest"])
+                self.assertTrue(res.get("ok"))
+                # Verify head age never exceeds 2.0s
+                age = current_time[0] - client.guard.head_timestamp
+                self.assertLessEqual(age, 2.0)
+
+            self.assertGreaterEqual(client.attempts_count, 25)
+            self.assertLessEqual(client.attempts_count, 100)
+
 
 if __name__ == "__main__":
     unittest.main()
+
