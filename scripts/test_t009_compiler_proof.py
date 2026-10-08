@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name('t009_compiler_proof.py')
@@ -22,6 +23,7 @@ def test_dynamic_cbor_lengths_and_metadata_changes_flip_result():
     assert result['logic_bytes_equal'] is True
     assert result['cbor_ipfs_equal'] is False
     assert result['verdict'] == 'LOGIC_BYTES_IDENTICAL_CBOR_METADATA_DIFF'
+    json.dumps(result)
 
 def test_invalid_cbor_is_unknown_and_never_fixed_offset_sliced():
     malformed = b'logic' + b'\xa1\x64ipfs' + b'\x00\x02'

@@ -75,7 +75,8 @@ def extract_auxdata(code: bytes):
     try: decoded=cbor_decode(payload)
     except Exception as exc: result['error']=str(exc); return result
     if not isinstance(decoded,dict): result['error']='CBOR auxdata is not a map'; return result
-    result.update({'parse_status':'parsed','cbor_length_bytes':n+2,'cbor_start_offset':start,'logic_length_bytes':start,'metadata':decoded,'trailer_hex':code[-min(11,n+2):].hex()})
+    json_metadata={k:(v.hex() if isinstance(v,bytes) else v) for k,v in decoded.items()}
+    result.update({'parse_status':'parsed','cbor_length_bytes':n+2,'cbor_start_offset':start,'logic_length_bytes':start,'metadata':json_metadata,'trailer_hex':code[-min(11,n+2):].hex()})
     return result
 
 def analyze(raw: bytes, compiled: bytes, refs=None):
