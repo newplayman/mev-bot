@@ -1,8 +1,9 @@
-[NEED-APPROVAL] R-011 免费The Graph key已攒批；Base公共日志首阶未通，付费不批。
-结论：OP免费Blockscout仍可用；Base四公共端点500块首阶本轮失败，最近30天未补齐。
-待批：用户自行申请免费The Graph API key，以THEGRAPH_API_KEY提供；用于官方Base子图部署/索引头及交叉计数。
-局限：官方代码有目标factory/router映射，线上发布、ABI兼容与完整覆盖尚未证；获key不保证解决净利/余额窗口。
-下一步：不自行注册、不发新源查询；OP801详情与既有Morpho/UniswapX有界采样继续。
+[DONE] R-012 当夜无新增待批；T-007 OP最高优先，原Base Graph key项延后。
+结论：OP使用已授权免费Blockscout；Base按一级裁决仅交饱和迹象/证据不足判定，停止深挖。
+待批：无当夜阻塞项；原R-011 The Graph免费key保留为延后选项，不要求现在注册。
+局限：helper OP部署/路由/gas仍未证，不自行部署/付费/发交易；按原边界做只读研究。
+下一步：OP74pair30天覆盖及T007门槛测算、原有界sampler继续，01Z前更新首版。
+
 
 
 Blockscout 地址级分页的节省取决于实际日志数与页长，目前未知，不能承诺固定倍数。The Graph 免费 key 仅用于 PoolTogether 交叉计数，不作唯一完整性来源。两者均不自行注册。新任务新增越权/注册事项追加于此，早上集中交一级。
@@ -11,7 +12,7 @@ Blockscout 地址级分页的节省取决于实际日志数与页长，目前未
 
 OP 更正已经由 R-007 确认，不再列为待批；复测与公共池样本已经派发。
 
-## [NEED-APPROVAL] The Graph 免费 API key（R-011）
+## [DEFERRED] The Graph 免费 API key（R-011；R-012转OP优先）
 
 - 请求：用户自行在[官方 Subgraph Studio](https://thegraph.com/studio/)创建免费API key，并以环境变量 `THEGRAPH_API_KEY` 提供；不要把key写进URL日志/报告，不由研究代理注册。
 - 免费额度：官方文档称Free Plan每月100,000 queries；超额进入付费档，当前任务不授权付费。

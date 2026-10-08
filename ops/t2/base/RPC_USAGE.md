@@ -16,3 +16,4 @@
 
 2026-10-08 R010历史cap两单点：OP public4+Alchemy4 begin（含health/header；公共实际失败后单状态兜底）；Base public4+Alchemy0 begin，base_public成功。同块raw/header已核，无history sweep；不把RPC CU当实际账单或PRO credits。Base单独成功receipt亦经公共池，详情/失败保留外盘。
 2026-10-08T21:08Z R011：15公共pool begin含health/head/失败，实际eth_getLogs3次（500块+单pair+topic）429/403/503；第四端点chainId URLError无logs；Alchemy0。索引T-003b/recent30d-r011/span_probe_index.json，未启动扫描，不把失败当空日志。
+2026-10-08T21:29Z T007异币候选补证：4实际PRO GET全成功=2 distinct tx detail+1误重复detail+1必要token-transfers页，unique样本2；无公共RPC/Alchemy。意外重复由尚在运行exec未wait所致，已记录IDs且不再重发；shared credits_remaining91260，仅共享余额不归因单任务。

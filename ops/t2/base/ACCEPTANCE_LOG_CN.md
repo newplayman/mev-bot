@@ -132,3 +132,4 @@
 - R012/T007 ecf6e412+ae065774官方路径/BASE判定已核合并；root实际读取固定版本helper源码，flashLiquidate83–109/callback113–130与OP部署表匹配；网页行号误用已纠正，无新增RPC。BASE仅饱和迹象/停止深挖，总体证据不足。
 - T007 de81defa/878ca1fc/8868eae4实际code diff、原始interim首尾事件与三档summary已核合并；root抽跑首整数秒阈值/冻结窗口边界2项，2 passed。已读真实captured_utc=21:17:22输出298details/120recent/8recent detail/4strict；120实际毛差三档零费诊断均0，不把旧跨长历史中位数当30日规模。未闭合helper成本、two-block/cap，不称日收益保证。
 - T007 coverage程序首次PRO成功后factory_index=null在raw写盘前TypeError，记本任务luna执行失败1次；canonical request472e6b919aa54300a03d4f0754d39e5a/attemptcd616afcae214ad0889b7928f10bd1ab保留lost-response。单次显式recovery先验证写盘后扩，不删除旧证据、不升级模型。两次freeze旧请求也计预算，最终窗口固定21:13:55，未将被覆盖旧raw当完整。
+- T007 afb3aca0离线74 token清单输出SHA a3eca944…9d6c6已实际核并合并：3同币/71异币，不误作兑换方向；487f210b/1e9d9183两候选原始detail/11条transfer页及to/decoded method实际核，gas+L1费数字与summary匹配；helper custom6参/未verified，不当官方7参gas证据。四实际PRO含误重复1，unique样本2，所有保留且不外推日利。801安全暂停无PID映射，按fallback保持共享.1RPS，不碰其他进程。
