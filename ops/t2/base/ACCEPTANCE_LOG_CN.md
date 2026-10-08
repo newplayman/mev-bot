@@ -141,4 +141,4 @@
 - R014 41da32a3/fdfe4d1f/be22772c实际doc/diff/clean与3raw SHA已核合并；二级抽跑receipt fee/null guard与V3 exactinput asset/fee/WETH编码两项PASS；canonical reason两请求匹配public_historical_depth_unverified/all_public_failed。原calldata未留，review仅重建不当sent-byte证明。read offline输出rank9三点median52039714745/net41363344155与代表点混用，root只纠正两表格格，不重跑网络；所有21低X结论不变。
 - R014 35aa04e0实际full801/month SHA匹配已合并：801/801详情与fee等式、全史strict550/近期67，旧sample50保留。末PRO success22:56:49.874551Z，自然终端completed_additional=751,total_details=801,failures_stop=False，801 begin/success完整回连由三级实际命令核。二级读8月/9月/10月n和raw中位，不把严格子集筛选变化当无偏总体。REPORT-R014首5行与路线停止/全市场未知边界已核。
 
-2026-10-08T23:26Z R015：59a36f78/55fbaaf0/5dedd476/676493e9已核报告、代码关键diff与raw SHA合并。独立health复算12位置/4块PASS，git diff --check PASS。OP旧进程必须实际切换新版守卫，待核；阶段完成不等于全任务完成。
+2026-10-08T23:22Z R015：59a36f78/55fbaaf0/5dedd476/676493e9已核报告、代码关键diff与raw SHA合并。独立health复算12位置/4块PASS，git diff --check PASS。OP旧进程已页界退出，修正版PID70163实际state含attempt_count=68已核；阶段完成不等于全任务完成。
