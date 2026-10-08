@@ -459,10 +459,10 @@ fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Valu
     serde_json::json!({"pool":pool.to_hex(),"state":state,"window":window})
 }
 
-/// Owned, bounded pair input. No mutable owner, RPC or submission channel is shared.
+/// Owned input for one complete cold exporter token group. No mutable owner, RPC or submission channel is shared.
 pub struct BackgroundPairSnapshot {
     fence: crate::background_scan::WorkerFence,
-    pair: (PoolId, PoolId),
+    pairs: Vec<(PoolId, PoolId)>,
     anchor: DecodedLog,
     states: Vec<(PoolId, PoolState)>,
     windows: Vec<(String, LocalWindow)>,
@@ -479,12 +479,17 @@ pub struct BackgroundPairSnapshot {
 }
 pub struct BackgroundPairResult {
     pub fence: crate::background_scan::WorkerFence,
-    pub pair: (PoolId, PoolId),
+    pub pairs: Vec<(PoolId, PoolId)>,
     pub source_ready_ns: u64,
     dependency_bytes: Vec<u8>,
-    signal: Option<ReplaySignal>,
+    signals: Vec<ReplaySignal>,
+    suppressed: Vec<Local2DedupTicket>,
     captured_real_ns: u64,
     audit_charge: u64,
+}
+
+impl BackgroundPairResult {
+    pub fn signals(&self) -> &[ReplaySignal] { &self.signals }
 }
 
 impl BackgroundPairSnapshot {
@@ -502,12 +507,31 @@ impl BackgroundPairSnapshot {
         p.clock.quote_clock.ns.store(self.now_ns,std::sync::atomic::Ordering::Relaxed);
         p.live_mode=true; p.rpc_mode=true; // Refresh requests can only queue, never RPC.
         p.set_winner_dedup_on_sent(true);
-        let signal=match p.try_signal_candidate(&self.pair.0,&self.pair.1,&self.anchor) {
-            Some(SignalOutcome::Candidate(cand)) => Some(p.build_candidate_order(*cand,self.anchor.block,self.anchor.log_index)),
-            Some(SignalOutcome::Evaluated(sig)) => Some(sig), None=>None,
-        };
-        BackgroundPairResult {fence:self.fence,pair:self.pair,source_ready_ns:self.now_ns,
-            dependency_bytes:self.dependency_bytes,signal,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count}
+        let mut outcomes=Vec::new(); let mut candidates=Vec::new();
+        for (a,b) in &self.pairs {
+            if let Some(outcome)=p.try_signal_candidate(a,b,&self.anchor) {
+                if matches!(outcome,SignalOutcome::Candidate(_)){candidates.push(outcomes.len());}
+                outcomes.push(outcome);
+            }
+        }
+        let winner=if cfg.orders_per_log==OrdersPerLog::Best1 {
+            candidates.iter().copied().reduce(|best,next|match (&outcomes[next],&outcomes[best]) {
+                (SignalOutcome::Candidate(a),SignalOutcome::Candidate(b)) if a.is_preferred(b)=>next,_=>best,
+            })
+        }else{None};
+        let mut signals=Vec::new();let mut suppressed=Vec::new();
+        for (index,outcome) in outcomes.into_iter().enumerate() {
+            match outcome {
+                SignalOutcome::Evaluated(sig)=>signals.push(sig),
+                SignalOutcome::Candidate(cand) if cfg.orders_per_log==OrdersPerLog::Best1 && Some(index)!=winner=> {
+                    suppressed.push(Local2DedupTicket{dk:cand.dk.clone(),fingerprint:cand.fp.clone(),block:cand.sig.block_number});
+                    signals.push(p.build_suppressed_candidate_signal(*cand));
+                }
+                SignalOutcome::Candidate(cand)=>signals.push(p.build_candidate_order(*cand,self.anchor.block,self.anchor.log_index)),
+            }
+        }
+        BackgroundPairResult {fence:self.fence,pairs:self.pairs,source_ready_ns:self.now_ns,
+            dependency_bytes:self.dependency_bytes,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count}
     }
 }
 
@@ -613,7 +637,7 @@ pub struct Pipeline<'w> {
     block_final_runtime_enabled: bool,
     split_scan_enabled: bool,
     background_cursor: usize,
-    background_pairs: Vec<(PoolId,PoolId)>,
+    background_groups: Vec<Vec<PoolId>>,
     background_revoked: bool,
     last_hot_candidate_frame: Option<(u64,u64,[u8;32])>,
     liquidity_event_ledger: VecDeque<DecodedLog>,
@@ -890,7 +914,7 @@ impl<'w> Pipeline<'w> {
             block_final_runtime_enabled: false,
             split_scan_enabled: false,
             background_cursor: 0,
-            background_pairs: Vec::new(),
+            background_groups: Vec::new(),
             background_revoked: true,
             last_hot_candidate_frame: None,
             liquidity_event_ledger: VecDeque::new(),
@@ -928,13 +952,11 @@ impl<'w> Pipeline<'w> {
     /// enabling this alone intentionally does not claim complete cold-pair coverage.
     pub fn set_split_scan_enabled(&mut self, enabled: bool) {
         self.split_scan_enabled = enabled;
-        if enabled && self.background_pairs.is_empty() {
-            let mut pairs=std::collections::BTreeSet::new();
-            for pools in self.wl.pair_to_pools.values() {
-                let mut pools=pools.clone(); pools.sort(); pools.dedup();
-                for i in 0..pools.len() {for j in i+1..pools.len(){pairs.insert((pools[i],pools[j]));}}
-            }
-            self.background_pairs=pairs.into_iter().collect();
+        if enabled && self.background_groups.is_empty() {
+            let groups:std::collections::BTreeSet<_>=self.wl.pair_to_pools.values().map(|pools|{
+                let mut pools=pools.clone();pools.sort();pools.dedup();pools
+            }).filter(|pools|pools.len()>1).collect();
+            self.background_groups=groups.into_iter().collect();
         }
     }
 
@@ -974,15 +996,22 @@ impl<'w> Pipeline<'w> {
         (tax,persistence,fees)
     }
 
-    fn background_dependency_bytes(&self, pair:(PoolId,PoolId)) -> Vec<u8> {
+    fn background_group_resources(&self,pairs:&[(PoolId,PoolId)]) -> (TaxCache,PairPersistenceTable,V2FeeTable) {
+        let mut tax=TaxCache::default();let mut persistence=PairPersistenceTable::default();let mut fees=V2FeeTable::default();
+        for pair in pairs {let (t,p,f)=self.background_resources(*pair);tax.tax_results.extend(t.tax_results);persistence.entries.extend(p.entries);fees.factories.extend(f.factories);}
+        (tax,persistence,fees)
+    }
+
+    fn background_dependency_bytes(&self, pairs:&[(PoolId,PoolId)]) -> Vec<u8> {
         // Conservative exact dependencies, including window coverage, fee and quote clocks.
         // Mutable global inputs are not represented by a hash or an incomplete version key.
-        let (tax,persistence,fees)=self.background_resources(pair);
+        let (tax,persistence,fees)=self.background_group_resources(pairs);
         let tax:std::collections::BTreeMap<_,_>=tax.tax_results.into_iter().collect();
         let persistence:std::collections::BTreeMap<_,_>=persistence.entries.into_iter().map(|(k,v)|(k,format!("{v:?}"))).collect();
         let fees:std::collections::BTreeMap<_,_>=fees.factories.into_iter().map(|(k,v)|(hex::encode(k),format!("{v:?}"))).collect();
         serde_json::to_vec(&serde_json::json!({
-            "a":pool_final_quote_input(self,pair.0),"b":pool_final_quote_input(self,pair.1),
+            "pools":pairs.iter().flat_map(|(a,b)|[*a,*b]).collect::<std::collections::BTreeSet<_>>()
+                .into_iter().map(|pid|pool_final_quote_input(self,pid)).collect::<Vec<_>>(),
             "market":format!("{:?}",self.market),"tax":tax,
             "persistence":persistence,"fees":fees,
             "flash":format!("{:?}",self.flashloan_caps),"ns":self.now_ns,"wall":self.now_wall,
@@ -990,29 +1019,35 @@ impl<'w> Pipeline<'w> {
         })).expect("finite pipeline snapshot")
     }
 
-    /// Rotate one cold pair per call. Capture is bounded by that pair's two windows and
-    /// must be included in hot latency measurements; no all-store deep clone is taken.
+    /// Rotate one complete cold exporter token group per call. Capture contains only
+    /// that group's ready states/windows and exact resources. Group size and capture
+    /// cost must be measured as part of hot latency; no all-store deep clone is taken.
     pub fn prepare_background_pair(&mut self, anchor:&DecodedLog, hot:&BlockEvaluation)
         -> Option<BackgroundPairSnapshot> {
-        if !self.split_scan_enabled || self.background_revoked || self.cfg.orders_per_log==OrdersPerLog::Best1 { return None; }
+        if !self.split_scan_enabled || self.background_revoked { return None; }
         let (epoch,block,hash,_,_)=self.last_verified_batch?;
-        if block!=hot.block || hash!=hot.block_hash || anchor.block!=block {return None;}
+        if block!=hot.block || hash!=hot.block_hash || anchor.block!=block{return None;}
         if hot.candidate_count>0 { self.last_hot_candidate_frame=Some((epoch,block,hash)); }
-        if self.background_pairs.is_empty(){return None;}
-        for _ in 0..self.background_pairs.len() {
-            let pair=self.background_pairs[self.background_cursor%self.background_pairs.len()]; self.background_cursor=self.background_cursor.wrapping_add(1);
-            if !self.store.states.contains_key(&pair.0)||!self.store.states.contains_key(&pair.1){continue;}
-            if hot.evaluated_pairs.contains(&pair){continue;}
-            if self.pair_window_coverage_error(block,&pair.0,&pair.1).is_some(){continue;}
-            let states=[pair.0,pair.1].into_iter().map(|pid|(pid,self.store.states[&pid].clone())).collect();
-            let windows=[pair.0,pair.1].into_iter().filter_map(|pid|self.lss.windows.get(&pid_key(&pid)).map(|win|(pid_key(&pid),win.clone()))).collect();
-            let (tax,persistence,fees)=self.background_resources(pair);
+        if self.background_groups.is_empty(){return None;}
+        for _ in 0..self.background_groups.len() {
+            let group=&self.background_groups[self.background_cursor%self.background_groups.len()];
+            self.background_cursor=self.background_cursor.wrapping_add(1);
+            let pools:Vec<_>=group.iter().copied().filter(|pid|self.store.states.contains_key(pid)).collect();
+            let mut pairs=Vec::new();
+            for i in 0..pools.len(){for j in i+1..pools.len(){pairs.push((pools[i],pools[j]));}}
+            if pairs.is_empty() || pairs.iter().any(|pair|hot.evaluated_pairs.contains(pair)){continue;}
+            // An incomplete member invalidates this complete group; never silently select Best1
+            // from a proof-incomplete subset of the same exporter token group.
+            if pairs.iter().any(|(a,b)|self.pair_window_coverage_error(block,a,b).is_some()){continue;}
+            let states=pools.iter().map(|pid|(*pid,self.store.states[pid].clone())).collect();
+            let windows=pools.iter().filter_map(|pid|self.lss.windows.get(&pid_key(pid)).map(|win|(pid_key(pid),win.clone()))).collect();
+            let (tax,persistence,fees)=self.background_group_resources(&pairs);
+            let dependency_bytes=self.background_dependency_bytes(&pairs);
             return Some(BackgroundPairSnapshot {
-                fence:crate::background_scan::WorkerFence{epoch,block,block_hash:hash},pair,anchor:anchor.clone(),
+                fence:crate::background_scan::WorkerFence{epoch,block,block_hash:hash},pairs,anchor:anchor.clone(),
                 states,windows,market:self.market.clone(),tax,persistence,
                 fees,flash:self.flashloan_caps.clone(),now_ns:self.now_ns,now_wall:self.now_wall,
-                feed_head:self.current_feed_head(),dependency_bytes:self.background_dependency_bytes(pair),
-                captured_real_ns:rh_hotpath::clock::mono_ns(),
+                feed_head:self.current_feed_head(),dependency_bytes,captured_real_ns:rh_hotpath::clock::mono_ns(),
             });
         }
         None
@@ -1020,28 +1055,42 @@ impl<'w> Pipeline<'w> {
 
     /// Sole owner admission; the worker never signs, sends or mutates shared dedup.
     /// Current-frame-only is intentionally conservative: old-block results are dropped.
-    pub fn admit_background_pair(&mut self, result:BackgroundPairResult) -> Result<Option<ReplaySignal>, &'static str> {
+    pub fn admit_background_pair(&mut self, result:BackgroundPairResult) -> Result<Vec<ReplaySignal>, &'static str> {
         if !self.split_scan_enabled || self.background_revoked{return Err("background source revoked");}
-        if self.cfg.orders_per_log==OrdersPerLog::Best1{return Err("background Best1 requires grouped evaluation");}
         let Some((epoch,block,hash,_,_))=self.last_verified_batch else{return Err("no canonical frame");};
         if !result.fence.matches(&crate::background_scan::WorkerFence{epoch,block,block_hash:hash}){return Err("stale background frame");}
         if rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns)>50_000_000{return Err("background result TTL exceeded");}
         if self.last_hot_candidate_frame==Some((epoch,block,hash)){return Err("hot candidate has priority");}
         if self.gate_in_flight_reader.as_ref().is_some_and(|gate|gate()){return Err("background Gate in flight");}
-        if result.dependency_bytes!=self.background_dependency_bytes(result.pair){return Err("background dependency changed");}
-        if self.pair_window_coverage_error(block,&result.pair.0,&result.pair.1).is_some(){return Err("background coverage invalid");}
-        let Some(mut signal)=result.signal else{return Ok(None);};
+        if result.dependency_bytes!=self.background_dependency_bytes(&result.pairs){return Err("background dependency changed");}
+        let age=rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns);
+        let receipt_ns=self.now_ns.saturating_add(age);
+        if self.current_feed_head().unwrap_or(block).saturating_sub(block)>self.cfg.max_quote_lag_blocks{return Err("background quote lag stale");}
+        for pid in result.pairs.iter().flat_map(|(a,b)|[*a,*b]).collect::<std::collections::BTreeSet<_>>() {
+            if self.is_v3_onchain_fee_pool(&pid) {
+                let fresh=self.lss.windows.get(&pid_key(&pid)).is_some_and(|w|w.window.initialized
+                    && w.window.onchain_fee_pips.is_some()
+                    && w.window.fee_last_confirmed_monotonic_ns.is_some_and(|stamp|
+                        (receipt_ns as i128-stamp as i128)<= (V3_ONCHAIN_FEE_MAX_AGE_S*1e9) as i128));
+                if !fresh{return Err("background fee freshness expired");}
+            }
+        }
+        if result.pairs.iter().any(|(a,b)|self.pair_window_coverage_error(block,a,b).is_some()){return Err("background coverage invalid");}
+        let mut signals=result.signals;
         let bucket=self.now_wall as i64;
         let owner_count=if self.audit_bucket_sec==bucket{self.audit_bucket_count}else{0};
         if owner_count.saturating_add(result.audit_charge)>LOCAL_AUDIT_MAX_PER_SEC{return Err("background owner audit budget exhausted");}
-        if let Some(ticket)=signal.local2_dedup_ticket.as_ref() {
+        for ticket in signals.iter().filter_map(|signal|signal.local2_dedup_ticket.as_ref()).chain(result.suppressed.iter()) {
             if self.local2_dedup_blocks(&ticket.dk,&ticket.fingerprint){return Err("background dedup unchanged");}
+        }
+        for signal in &mut signals {
             if !self.dedup_winner_on_sent {
-                self.record_local2_order_sent(ticket.clone()); signal.local2_dedup_ticket=None;
+                if let Some(ticket)=signal.local2_dedup_ticket.take(){self.record_local2_order_sent(ticket);}
             }
         }
+        for ticket in result.suppressed {self.record_local2_order_sent(ticket);}
         self.audit_bucket_sec=bucket; self.audit_bucket_count=owner_count.saturating_add(result.audit_charge);
-        Ok(Some(signal))
+        Ok(signals)
     }
 
     // ------------------------------------------------------------------ clock
@@ -3606,6 +3655,58 @@ mod block_final_tests {
     }
 
     #[test]
+    fn background_complete_cold_group_best1_matches_old_plan_and_commits_suppressed_owner_tickets() {
+        let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        let a="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let b="0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        let c="0xcccccccccccccccccccccccccccccccccccccccc";
+        for address in [a,b,c] {
+            raw["pools"][address]["token0"]=weth.into(); raw["pools"][address]["token1"]=usdg.into();
+            raw["pools"][address]["factory"]=factory.into(); raw["pools"][address]["usd_volume"]=500000.0.into();
+            raw["pools"][address]["fee_bps"]=30.0.into(); raw["pools"][address]["fee_ok"]=true.into();
+            raw["pools"][address]["is_v3"]=false.into(); raw["pools"][address]["venue"]="uniswap_v2".into();
+        }
+        raw["pools"][c]=raw["pools"][a].clone();
+        raw["pools"][c]["pool"]=c.into();
+        raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
+        raw["pair_index"][0]["pools"].as_array_mut().unwrap().push(serde_json::json!(c));
+        let outside="0xdddddddddddddddddddddddddddddddddddddddd";
+        raw["pools"][outside]=raw["pools"][a].clone();raw["pools"][outside]["pool"]=outside.into();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax=TaxCache::default();
+        for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0})); }
+        let cfg=Config{orders_per_log:crate::config::OrdersPerLog::Best1,..Config::default()};
+        let make=|| {
+            let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
+            p.enable_block_final_runtime(99);p.set_split_scan_enabled(true);p.set_winner_dedup_on_sent(true);
+            for (address,index,reserve) in [(0xaa,1,30_000_000_000),(0xbb,2,30_500_000_000),(0xcc,3,30_000_000_000)] {
+                let mut log=sync_wide(address,index,10_000_000_000_000_000_000,reserve);log.block=99;p.apply_log_state(&log);
+            }
+            p
+        };
+        let anchor=sync_wide(0xdd,4,10_000_000_000_000_000_000,30_000_000_000);
+        let mut old=make();old.set_split_scan_enabled(false);old.worker_market_dirty=true;
+        let old_result=old.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()],100,2000)).unwrap();
+        let old_order=old_result.signals.iter().find_map(|s|s.order.as_ref()).unwrap();
+        assert!(old_result.suppressed_best1>0,"must be genuine competing candidates");
+        let mut owner=make();let hot=owner.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()],100,2000)).unwrap();
+        assert!(hot.signals.is_empty());
+        let snapshot=owner.prepare_background_pair(&anchor,&hot).unwrap();assert_eq!(snapshot.pairs.len(),3);
+        let computed=snapshot.evaluate(&cfg,&wl);
+        assert_eq!(computed.signals.iter().filter(|s|s.order.is_some()).count(),1);
+        assert_eq!(computed.suppressed.len(),old_result.suppressed_best1);
+        assert_eq!(serde_json::to_vec(old_order).unwrap(),serde_json::to_vec(computed.signals.iter().find_map(|s|s.order.as_ref()).unwrap()).unwrap());
+        let suppressed=computed.suppressed.clone();let accepted=owner.admit_background_pair(computed).unwrap();
+        for ticket in suppressed {assert!(owner.local2_dedup_blocks(&ticket.dk,&ticket.fingerprint),"suppressed uses central owner map");}
+        let winner=accepted.iter().find(|s|s.order.is_some()).unwrap().local2_dedup_ticket.as_ref().unwrap();
+        assert!(!owner.local2_dedup_blocks(&winner.dk,&winner.fingerprint),"winner only commits on exact Sent");
+        owner.record_local2_order_sent(winner.clone());assert!(owner.local2_dedup_blocks(&winner.dk,&winner.fingerprint));
+    }
+
+    #[test]
     fn background_pair_owned_plan_admission_rechecks_fence_gate_dependencies_and_bprime() {
         let cfg=Config::default();
         let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
@@ -3655,13 +3756,13 @@ mod block_final_tests {
             assert!(start.elapsed()<std::time::Duration::from_secs(2),"actual detached worker must finish");
             std::thread::sleep(std::time::Duration::from_millis(1));
         };
-        let order=computed.signal.as_ref().and_then(|s|s.order.as_ref()).expect("nonzero production cold plan");
+        let order=computed.signals.iter().find_map(|s|s.order.as_ref()).expect("nonzero production cold plan");
         let bytes=serde_json::to_vec(order).unwrap();
         let reference=p.try_signal(&PoolId::Address([0xaa;20]),&PoolId::Address([0xbb;20]),&anchor).unwrap();
         assert_eq!(bytes,serde_json::to_vec(reference.order.as_ref().unwrap()).unwrap());
         assert_eq!(p.admit_background_pair(computed).err(),Some("background dedup unchanged"),"same authoritative owner map, not worker-private map");
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
-        let sig=p.admit_background_pair(computed).unwrap().unwrap(); assert!(sig.order.is_some());
+        let sig=p.admit_background_pair(computed).unwrap().into_iter().find(|s|s.order.is_some()).unwrap(); assert!(sig.order.is_some());
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
         p.market.base_fee_wei=Some(999999);
         assert_eq!(p.admit_background_pair(computed).err(),Some("background dependency changed"));
@@ -3680,7 +3781,7 @@ mod block_final_tests {
         }
         let started=std::time::Instant::now();let snapshot=capture(&mut p);let capture_us=started.elapsed().as_micros();
         assert!(snapshot.tax.tax_results.len()<=4);assert!(snapshot.persistence.entries.len()<=1);assert!(snapshot.fees.factories.len()<=2);
-        let computed=snapshot.evaluate(&cfg,&wl);let started=std::time::Instant::now();assert!(p.admit_background_pair(computed).unwrap().unwrap().order.is_some());
+        let computed=snapshot.evaluate(&cfg,&wl);let started=std::time::Instant::now();assert!(p.admit_background_pair(computed).unwrap().into_iter().find(|s|s.order.is_some()).unwrap().order.is_some());
         eprintln!("LARGE_UNRELATED_TABLES tax_entries=100000 payload_bytes=51200000 persistence_entries=100000 capture_us={capture_us} admit_us={}",started.elapsed().as_micros());
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);p.revoke_background_frame();
         assert_eq!(p.admit_background_pair(computed).err(),Some("background source revoked"));
