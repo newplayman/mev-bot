@@ -1,7 +1,16 @@
-use feed_parent_prefetch::{ingest, plan_for_requests, RpcPlan, RpcResponse};
-use feed_state_mirror::{BlockAnchor, PrefetchRequest};
+use feed_parent_prefetch::{
+    ingest, plan_for_refresh, plan_for_requests, ReadSetRefreshPlan, RpcPlan, RpcResponse,
+};
+use feed_state_mirror::{
+    BlockAnchor, CanonicalMirror, CanonicalRefreshSession, MirrorDb, MirrorDbError, MirrorSnapshot,
+    MissingField, PrefetchDone, PrefetchRequest,
+};
+use revm::database_interface::Database;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+pub mod auto_driver;
+pub mod rpc_adapter;
 
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_RUNTIME_SECS: u64 = 30 * 60;
@@ -100,6 +109,142 @@ impl PrefetchBridge {
         }
         let output = evaluate_simulation_input(&input);
         Ok(Some((output, input)))
+    }
+}
+
+/// Connects per-block simulation dependencies to the confirmed parent mirror.
+/// It merges only read requests; predicted values and overlays never enter the
+/// confirmed database. Refresh installation requires producer-validated RPC
+/// responses for the next consecutive anchor and separate pool-log evidence.
+#[derive(Clone, Debug)]
+pub struct CanonicalReadSetBridge {
+    canonical: CanonicalMirror,
+}
+
+impl CanonicalReadSetBridge {
+    pub fn new(anchor: BlockAnchor) -> Self {
+        Self {
+            canonical: CanonicalMirror::new(MirrorDb::new(anchor)),
+        }
+    }
+
+    pub fn from_snapshot(snapshot: MirrorSnapshot) -> Result<Self, String> {
+        let db = MirrorDb::from_snapshot(snapshot).map_err(|e| e.to_string())?;
+        Ok(Self {
+            canonical: CanonicalMirror::new(db),
+        })
+    }
+
+    pub fn anchor(&self) -> Result<BlockAnchor, String> {
+        self.canonical
+            .confirmed()
+            .map(|db| db.anchor())
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn merge_simulation_requests(
+        &mut self,
+        requests: &[PrefetchRequest],
+    ) -> Result<usize, String> {
+        let anchor = self.anchor()?;
+        let mut branch = self
+            .canonical
+            .prediction_branch()
+            .map_err(|e| e.to_string())?;
+        for request in requests {
+            if request.anchor_number != anchor.number
+                || request.anchor_hash != anchor.hash
+                || request.epoch != anchor.epoch
+            {
+                return Err("simulation read request does not match confirmed anchor".into());
+            }
+            let db = branch.db_mut();
+            let observed = match &request.field {
+                MissingField::Account => db.basic(request.address).map(|_| ()),
+                MissingField::Code(hash) => db.code_by_hash(*hash).map(|_| ()),
+                MissingField::Storage(slot) => db.storage(request.address, *slot).map(|_| ()),
+                MissingField::BlockHash(number) => db.block_hash(*number).map(|_| ()),
+                MissingField::Pool(_) => continue,
+            };
+            match observed {
+                Ok(()) => {}
+                Err(MirrorDbError::Missing(missing)) if missing == *request => {}
+                Err(error) => {
+                    return Err(format!(
+                        "could not merge simulation read request {request:?}: {error}"
+                    ))
+                }
+            }
+        }
+        self.canonical
+            .merge_prediction_read_set(&branch)
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn begin_refresh(
+        &mut self,
+        next_anchor: BlockAnchor,
+        observed_parent_hash: alloy_primitives::B256,
+    ) -> Result<(CanonicalRefreshSession, ReadSetRefreshPlan), String> {
+        let session = self
+            .canonical
+            .begin_advance(next_anchor, observed_parent_hash)
+            .map_err(|e| e.to_string())?;
+        let plan = plan_for_refresh(&session).map_err(|e| e.to_string())?;
+        Ok((session, plan))
+    }
+
+    pub fn install_refresh(
+        &mut self,
+        session: CanonicalRefreshSession,
+        plan: &ReadSetRefreshPlan,
+        responses: &[RpcResponse],
+        pool_log_refreshes: Vec<PrefetchDone>,
+    ) -> Result<(), String> {
+        if plan.anchor != session.next_anchor()
+            || plan.rpc_plan.anchor != session.next_anchor()
+            || plan.complete_mirror
+        {
+            return Err("refresh plan anchor/completeness metadata is invalid".into());
+        }
+        let expected_pool = session
+            .required_requests()
+            .iter()
+            .filter(|request| matches!(request.field, MissingField::Pool(_)))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let planned_pool = plan
+            .pool_log_requests
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        if expected_pool != planned_pool {
+            return Err("pool-log refresh requests differ from canonical session".into());
+        }
+        let expected_rpc = session
+            .required_requests()
+            .iter()
+            .filter(|request| !matches!(request.field, MissingField::Pool(_)))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let planned_rpc = plan
+            .rpc_plan
+            .requests
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        if expected_rpc != planned_rpc {
+            return Err("RPC refresh requests differ from canonical session read-set".into());
+        }
+        let dones = ingest(&plan.rpc_plan, &plan.rpc_plan.requests, responses)
+            .map_err(|e| e.to_string())?;
+        let mut session = session;
+        for done in dones.into_iter().chain(pool_log_refreshes) {
+            session.apply_refresh(done).map_err(|e| e.to_string())?;
+        }
+        self.canonical
+            .install_refreshed(session)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -283,6 +428,9 @@ pub fn evaluate_simulation_input(input: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rpc_adapter::{execute_plan, ReadOnlyRpcTransport};
+    use alloy_primitives::{Address, B256, KECCAK256_EMPTY};
+    use std::time::Instant;
 
     #[test]
     fn rpc_allowlist_rejects_mutating_and_trace_methods() {
@@ -396,5 +544,78 @@ mod tests {
         assert_eq!(state.trigger_log_count, 0);
         assert_eq!(state.cache_miss_count, 0);
         assert_eq!(state.summary()["qualified_prediction_count"], 0);
+    }
+
+    struct RefreshRpc {
+        next_hash: B256,
+        parent_hash: B256,
+    }
+    impl ReadOnlyRpcTransport for RefreshRpc {
+        fn call(
+            &mut self,
+            method: &str,
+            params: &[Value],
+            _deadline: Instant,
+        ) -> Result<Value, String> {
+            match method {
+                "eth_getBlockByNumber" => {
+                    let number = u64::from_str_radix(
+                        params[0].as_str().unwrap().trim_start_matches("0x"),
+                        16,
+                    )
+                    .unwrap();
+                    Ok(
+                        json!({"number":format!("0x{number:x}"),"hash":format!("{:#x}",self.next_hash),"parentHash":format!("{:#x}",self.parent_hash)}),
+                    )
+                }
+                "eth_getProof" => Ok(
+                    json!({"address":params[0],"balance":"0x1","nonce":"0x1","codeHash":format!("{:#x}",KECCAK256_EMPTY),"accountProof":["0xc0"]}),
+                ),
+                other => Err(format!("unexpected RPC method {other}")),
+            }
+        }
+    }
+
+    #[test]
+    fn readset_is_merged_then_refreshed_through_producer_before_install() {
+        let old = BlockAnchor {
+            number: 100,
+            hash: B256::repeat_byte(0xaa),
+            epoch: 4,
+        };
+        let next = BlockAnchor {
+            number: 101,
+            hash: B256::repeat_byte(0xbb),
+            epoch: 4,
+        };
+        let who = Address::repeat_byte(0x11);
+        let request = PrefetchRequest {
+            anchor_number: old.number,
+            anchor_hash: old.hash,
+            epoch: old.epoch,
+            address: who,
+            field: MissingField::Account,
+        };
+        let mut bridge = CanonicalReadSetBridge::new(old);
+        assert_eq!(bridge.merge_simulation_requests(&[request]).unwrap(), 1);
+        let (session, plan) = bridge.begin_refresh(next, old.hash).unwrap();
+        assert_eq!(plan.rpc_plan.requests.len(), 1);
+        assert!(plan.pool_log_requests.is_empty());
+        let mut fake = RefreshRpc {
+            next_hash: next.hash,
+            parent_hash: old.hash,
+        };
+        let executed = execute_plan(
+            next,
+            &plan.rpc_plan.requests,
+            &plan.rpc_plan,
+            &mut fake,
+            &mut || Ok(()),
+        )
+        .unwrap();
+        bridge
+            .install_refresh(session, &plan, &executed.responses, vec![])
+            .unwrap();
+        assert_eq!(bridge.anchor().unwrap(), next);
     }
 }

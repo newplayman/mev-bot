@@ -1188,6 +1188,7 @@ version = "0.1.0"
 dependencies = [
  "alloy-primitives",
  "feed_state_mirror",
+ "revm",
  "serde",
  "serde_json",
  "thiserror",

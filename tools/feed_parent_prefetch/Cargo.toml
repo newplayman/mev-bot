@@ -10,3 +10,6 @@ feed_state_mirror = { path = "../feed_state_mirror" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
+
+[dev-dependencies]
+revm = { version = "43.0.3", default-features = false, features = ["std", "portable", "serde"] }

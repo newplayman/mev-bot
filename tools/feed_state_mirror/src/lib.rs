@@ -250,6 +250,12 @@ impl MirrorDb {
     pub fn pool_state_or_request(&mut self, key: &PoolKey) -> Result<&PoolState, MirrorDbError> {
         self.ensure_integrity()?;
         if self.pools.contains_key(key) {
+            let address = match key {
+                PoolKey::V2(address) | PoolKey::V3(address) => *address,
+                PoolKey::V4 { manager, .. } => *manager,
+            };
+            let request = self.request(address, MissingField::Pool(key.clone()));
+            self.read_set.insert(request);
             return Ok(&self.pools.get(key).expect("checked above").0);
         }
         let address = match key {
@@ -395,9 +401,9 @@ impl MirrorDb {
         Ok(())
     }
 
-    /// Reanchor clears all state on any anchor change. This conservative policy
-    /// prevents parent changes and reorgs from retaining stale cache entries,
-    /// but requires refetching; it is not a continuous diff-based hot mirror.
+    /// Reanchor clears all state on any anchor change. Callers that need
+    /// continuity should use [`CanonicalMirror::begin_advance`] so the parent
+    /// link and read-set refresh are explicit.
     pub fn reanchor(&mut self, anchor: BlockAnchor) {
         if anchor != self.anchor {
             *self = Self::new(anchor);
@@ -419,6 +425,232 @@ impl MirrorDb {
         self.read_set.insert(request.clone());
         self.requests.insert(request.clone());
         MirrorDbError::Missing(request)
+    }
+}
+
+/// A read-set refresh at a newly observed canonical parent. The new DB starts
+/// empty; old values are never copied across anchors. `complete()` means only
+/// that every previously observed read has a refreshed value. It is not a
+/// claim that the EVM address space, Nitro system state, or unobserved slots
+/// are complete, and must not be used as an execution qualification by itself.
+#[derive(Clone, Debug)]
+pub struct CanonicalRefreshSession {
+    previous_anchor: BlockAnchor,
+    next_anchor: BlockAnchor,
+    required: BTreeSet<PrefetchRequest>,
+    refreshed: BTreeSet<PrefetchRequest>,
+    db: MirrorDb,
+}
+
+impl CanonicalRefreshSession {
+    pub fn previous_anchor(&self) -> BlockAnchor {
+        self.previous_anchor
+    }
+    pub fn next_anchor(&self) -> BlockAnchor {
+        self.next_anchor
+    }
+    pub fn required_requests(&self) -> &BTreeSet<PrefetchRequest> {
+        &self.required
+    }
+    pub fn refreshed_requests(&self) -> &BTreeSet<PrefetchRequest> {
+        &self.refreshed
+    }
+    pub fn missing_requests(&self) -> BTreeSet<PrefetchRequest> {
+        self.required.difference(&self.refreshed).cloned().collect()
+    }
+    pub fn complete(&self) -> bool {
+        self.required == self.refreshed
+    }
+    /// Deliberately remains false: this API refreshes only the prior EVM
+    /// read-set and has no evidence that all system-contract state is known.
+    pub fn system_state_known(&self) -> bool {
+        false
+    }
+    pub fn execution_ready(&self) -> bool {
+        false
+    }
+    pub fn apply_refresh(&mut self, done: PrefetchDone) -> Result<(), MirrorDbError> {
+        if !self.required.contains(&done.request) {
+            return Err(MirrorDbError::Integrity(
+                "refresh response was not requested by the prior read-set".into(),
+            ));
+        }
+        if self.refreshed.contains(&done.request) {
+            return Err(MirrorDbError::Integrity(
+                "duplicate read-set refresh response".into(),
+            ));
+        }
+        let refreshed_request = done.request.clone();
+        self.db.apply_prefetch(done)?;
+        self.refreshed.insert(refreshed_request.clone());
+        // Preserve the dependency set across repeated canonical advances even
+        // if a consumer does not re-read a field in every block.
+        self.db.read_set.insert(refreshed_request);
+        Ok(())
+    }
+    /// Exposes the newly anchored partial DB for diagnostics/replay orchestration.
+    /// Callers must still gate execution on all other environment/system-state
+    /// requirements; this is not a qualified mirror.
+    pub fn refreshed_db(&self) -> &MirrorDb {
+        &self.db
+    }
+    pub fn into_refreshed_db(self) -> Result<MirrorDb, MirrorDbError> {
+        if !self.complete() {
+            return Err(MirrorDbError::Integrity(format!(
+                "read-set refresh incomplete: {}/{} fields",
+                self.refreshed.len(),
+                self.required.len()
+            )));
+        }
+        Ok(self.db)
+    }
+}
+
+/// Owns the confirmed parent-state mirror. Prediction branches are clones and
+/// cannot mutate this state; a canonical transition is accepted only for an
+/// exact consecutive parent link in the same epoch.
+#[derive(Clone, Debug)]
+pub struct CanonicalMirror {
+    confirmed: MirrorDb,
+    invalid_reason: Option<String>,
+}
+
+impl CanonicalMirror {
+    pub fn new(confirmed: MirrorDb) -> Self {
+        Self {
+            confirmed,
+            invalid_reason: None,
+        }
+    }
+    pub fn confirmed(&self) -> Result<&MirrorDb, MirrorDbError> {
+        self.ensure_valid()?;
+        Ok(&self.confirmed)
+    }
+    pub fn invalid_reason(&self) -> Option<&str> {
+        self.invalid_reason.as_deref()
+    }
+    pub fn prediction_branch(&self) -> Result<PredictionBranch, MirrorDbError> {
+        self.ensure_valid()?;
+        Ok(PredictionBranch {
+            parent_anchor: self.confirmed.anchor(),
+            db: self.confirmed.clone(),
+        })
+    }
+    pub fn begin_advance(
+        &mut self,
+        next_anchor: BlockAnchor,
+        observed_parent_hash: B256,
+    ) -> Result<CanonicalRefreshSession, MirrorDbError> {
+        self.ensure_valid()?;
+        let previous = self.confirmed.anchor();
+        if next_anchor.number != previous.number.saturating_add(1) {
+            return self.invalidate(MirrorDbError::Integrity(format!(
+                "canonical advance must be consecutive: previous={}, next={}",
+                previous.number, next_anchor.number
+            )));
+        }
+        if observed_parent_hash != previous.hash {
+            return self.invalidate(MirrorDbError::Integrity(
+                "canonical parent hash mismatch; invalidate mirror on reorg".into(),
+            ));
+        }
+        if next_anchor.epoch != previous.epoch {
+            return self.invalidate(MirrorDbError::Integrity(
+                "canonical epoch changed; invalidate mirror".into(),
+            ));
+        }
+        let required = self
+            .confirmed
+            .read_set()
+            .iter()
+            .map(|r| PrefetchRequest {
+                anchor_number: next_anchor.number,
+                anchor_hash: next_anchor.hash,
+                epoch: next_anchor.epoch,
+                address: r.address,
+                field: r.field.clone(),
+            })
+            .collect();
+        Ok(CanonicalRefreshSession {
+            previous_anchor: previous,
+            next_anchor,
+            required,
+            refreshed: BTreeSet::new(),
+            db: MirrorDb::new(next_anchor),
+        })
+    }
+    /// Replaces confirmed state only after every prior read has been refreshed.
+    /// System-state support remains a separate required qualification gate.
+    pub fn install_refreshed(
+        &mut self,
+        session: CanonicalRefreshSession,
+    ) -> Result<(), MirrorDbError> {
+        self.ensure_valid()?;
+        if session.previous_anchor != self.confirmed.anchor() {
+            return self.invalidate(MirrorDbError::Integrity(
+                "refresh session parent is no longer the confirmed anchor".into(),
+            ));
+        }
+        self.confirmed = session.into_refreshed_db()?;
+        Ok(())
+    }
+    /// Merge only the read dependencies observed by a prediction branch.
+    /// Predicted values and EVM writes are never copied into confirmed state.
+    pub fn merge_prediction_read_set(
+        &mut self,
+        branch: &PredictionBranch,
+    ) -> Result<usize, MirrorDbError> {
+        self.ensure_valid()?;
+        let anchor = self.confirmed.anchor();
+        if branch.parent_anchor != anchor || branch.db.anchor() != anchor {
+            return Err(MirrorDbError::Integrity(
+                "prediction branch is not rooted at the confirmed anchor".into(),
+            ));
+        }
+        let mut added = 0;
+        for request in branch.db.read_set() {
+            if request.anchor_number != anchor.number
+                || request.anchor_hash != anchor.hash
+                || request.epoch != anchor.epoch
+            {
+                return Err(MirrorDbError::Integrity(
+                    "prediction read-set contains a different anchor".into(),
+                ));
+            }
+            added += usize::from(self.confirmed.read_set.insert(request.clone()));
+        }
+        Ok(added)
+    }
+    fn ensure_valid(&self) -> Result<(), MirrorDbError> {
+        match &self.invalid_reason {
+            Some(reason) => Err(MirrorDbError::Integrity(format!(
+                "canonical mirror invalidated: {reason}"
+            ))),
+            None => Ok(()),
+        }
+    }
+    fn invalidate<T>(&mut self, error: MirrorDbError) -> Result<T, MirrorDbError> {
+        let reason = error.to_string();
+        self.invalid_reason = Some(reason);
+        Err(error)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PredictionBranch {
+    parent_anchor: BlockAnchor,
+    db: MirrorDb,
+}
+
+impl PredictionBranch {
+    pub fn parent_anchor(&self) -> BlockAnchor {
+        self.parent_anchor
+    }
+    pub fn db(&self) -> &MirrorDb {
+        &self.db
+    }
+    pub fn db_mut(&mut self) -> &mut MirrorDb {
+        &mut self.db
     }
 }
 
@@ -779,6 +1011,242 @@ mod tests {
         .unwrap();
         assert_eq!(db.pool_state(&key).unwrap(), Some(&state));
         assert_eq!(db.pool_state_provenance(&key), Some(ParentState::at(a)));
+    }
+
+    #[test]
+    fn canonical_refresh_requires_exact_continuity_and_refetches_read_set() {
+        let a = anchor(70, 71);
+        let who = Address::repeat_byte(72);
+        let slot = U256::from(3);
+        let mut db = MirrorDb::new(a);
+        db.apply_prefetch(done(
+            a,
+            who,
+            MissingField::Account,
+            PrefetchValue::AccountPresent {
+                balance: U256::from(9),
+                nonce: 2,
+                code_hash: KECCAK_EMPTY,
+                code: None,
+            },
+        ))
+        .unwrap();
+        db.apply_prefetch(done(
+            a,
+            who,
+            MissingField::Storage(slot),
+            PrefetchValue::Storage {
+                value: U256::from(4),
+            },
+        ))
+        .unwrap();
+        assert_eq!(db.storage(who, slot).unwrap(), U256::from(4));
+        db.basic(who).unwrap();
+
+        let mut canonical = CanonicalMirror::new(db);
+        let mut branch = canonical.prediction_branch().unwrap();
+        let mut changes = AddressMap::default();
+        let mut changed = Account::default();
+        changed.mark_touch();
+        changed.info.balance = U256::from(1000);
+        changes.insert(who, changed);
+        branch.db_mut().commit(changes);
+        let mut confirmed_probe = canonical.confirmed().unwrap().clone();
+        assert_eq!(
+            confirmed_probe.basic(who).unwrap().unwrap().balance,
+            U256::from(9)
+        );
+
+        let next = anchor(71, 73);
+        let mut refresh = canonical.begin_advance(next, a.hash).unwrap();
+        assert_eq!(refresh.required_requests().len(), 2);
+        assert!(!refresh.complete());
+        assert!(!refresh.system_state_known());
+        let required = refresh.required_requests().clone();
+        let account_request = required
+            .iter()
+            .find(|r| r.field == MissingField::Account)
+            .unwrap()
+            .clone();
+        refresh
+            .apply_refresh(PrefetchDone {
+                request: account_request,
+                value: PrefetchValue::AccountPresent {
+                    balance: U256::from(10),
+                    nonce: 2,
+                    code_hash: KECCAK_EMPTY,
+                    code: None,
+                },
+                provenance: ParentState::at(next),
+            })
+            .unwrap();
+        assert!(!refresh.complete());
+        assert!(refresh.into_refreshed_db().is_err());
+
+        let mut refresh = canonical.begin_advance(next, a.hash).unwrap();
+        for request in refresh.required_requests().clone() {
+            let value = match request.field {
+                MissingField::Account => PrefetchValue::AccountPresent {
+                    balance: U256::from(10),
+                    nonce: 2,
+                    code_hash: KECCAK_EMPTY,
+                    code: None,
+                },
+                MissingField::Storage(_) => PrefetchValue::Storage {
+                    value: U256::from(5),
+                },
+                other => panic!("unexpected refresh field: {other:?}"),
+            };
+            refresh
+                .apply_refresh(PrefetchDone {
+                    request,
+                    value,
+                    provenance: ParentState::at(next),
+                })
+                .unwrap();
+        }
+        assert!(refresh.complete());
+        let mut refreshed = refresh.into_refreshed_db().unwrap();
+        assert_eq!(refreshed.anchor(), next);
+        assert_eq!(
+            refreshed.basic(who).unwrap().unwrap().balance,
+            U256::from(10)
+        );
+        assert_eq!(refreshed.storage(who, slot).unwrap(), U256::from(5));
+        assert_eq!(refreshed.read_set().len(), 2);
+        let mut next_canonical = CanonicalMirror::new(refreshed);
+        let next2 = anchor(72, 74);
+        let refresh2 = next_canonical.begin_advance(next2, next.hash).unwrap();
+        assert_eq!(refresh2.required_requests().len(), 2);
+        assert!(!refresh2.system_state_known());
+
+        let mut installed = CanonicalMirror::new(canonical.confirmed().unwrap().clone());
+        let mut install_session = installed.begin_advance(next, a.hash).unwrap();
+        for request in install_session.required_requests().clone() {
+            let value = match request.field {
+                MissingField::Account => PrefetchValue::AccountPresent {
+                    balance: U256::from(10),
+                    nonce: 2,
+                    code_hash: KECCAK_EMPTY,
+                    code: None,
+                },
+                MissingField::Storage(_) => PrefetchValue::Storage {
+                    value: U256::from(5),
+                },
+                other => panic!("unexpected refresh field: {other:?}"),
+            };
+            install_session
+                .apply_refresh(PrefetchDone {
+                    request,
+                    value,
+                    provenance: ParentState::at(next),
+                })
+                .unwrap();
+        }
+        installed.install_refreshed(install_session).unwrap();
+        assert_eq!(installed.confirmed().unwrap().anchor(), next);
+        let next2_session = installed.begin_advance(next2, next.hash).unwrap();
+        assert_eq!(next2_session.required_requests().len(), 2);
+
+        assert!(canonical.begin_advance(anchor(72, 74), next.hash).is_err());
+        assert!(canonical.invalid_reason().is_some());
+        assert!(canonical.prediction_branch().is_err());
+        assert!(canonical.confirmed().is_err());
+        assert!(canonical
+            .begin_advance(next, B256::repeat_byte(99))
+            .is_err());
+        assert!(canonical
+            .begin_advance(BlockAnchor { epoch: 2, ..next }, a.hash,)
+            .is_err());
+    }
+
+    #[test]
+    fn pool_log_refresh_cannot_fill_evm_readset() {
+        let a = anchor(80, 81);
+        let who = Address::repeat_byte(82);
+        let mut db = MirrorDb::new(a);
+        db.apply_prefetch(done(
+            a,
+            who,
+            MissingField::Account,
+            PrefetchValue::AccountAbsent,
+        ))
+        .unwrap();
+        db.basic(who).unwrap();
+        let mut canonical = CanonicalMirror::new(db);
+        let next = anchor(81, 83);
+        let mut refresh = canonical.begin_advance(next, a.hash).unwrap();
+        let request = refresh.required_requests().iter().next().unwrap().clone();
+        let mut entry = PrefetchDone {
+            request,
+            value: PrefetchValue::AccountAbsent,
+            provenance: ParentState::at(next),
+        };
+        entry.provenance.source = EvidenceSource::BlockEndLogs;
+        assert!(refresh.apply_refresh(entry).is_err());
+        assert!(!refresh.complete());
+    }
+
+    #[test]
+    fn prefetched_but_unread_fields_are_not_added_to_refresh_readset() {
+        let a = anchor(90, 91);
+        let who = Address::repeat_byte(92);
+        let mut db = MirrorDb::new(a);
+        db.apply_prefetch(done(
+            a,
+            who,
+            MissingField::Account,
+            PrefetchValue::AccountAbsent,
+        ))
+        .unwrap();
+        assert!(db.read_set().is_empty());
+        let mut canonical = CanonicalMirror::new(db);
+        let next = anchor(91, 93);
+        let session = canonical.begin_advance(next, a.hash).unwrap();
+        assert!(session.required_requests().is_empty());
+        assert!(session.complete());
+        assert!(!session.system_state_known());
+    }
+
+    #[test]
+    fn branch_readset_can_merge_without_promoting_predicted_values() {
+        let a = anchor(100, 101);
+        let who = Address::repeat_byte(102);
+        let mut baseline = MirrorDb::new(a);
+        baseline
+            .apply_prefetch(done(
+                a,
+                who,
+                MissingField::Account,
+                PrefetchValue::AccountPresent {
+                    balance: U256::from(1),
+                    nonce: 0,
+                    code_hash: KECCAK_EMPTY,
+                    code: None,
+                },
+            ))
+            .unwrap();
+        baseline.basic(who).unwrap();
+        let mut canonical = CanonicalMirror::new(baseline);
+        let mut branch = canonical.prediction_branch().unwrap();
+        let missing_slot = U256::from(777);
+        assert!(matches!(
+            branch.db_mut().storage(who, missing_slot),
+            Err(MirrorDbError::Missing(_))
+        ));
+        let before = canonical.confirmed().unwrap().read_set().len();
+        assert_eq!(canonical.merge_prediction_read_set(&branch).unwrap(), 1);
+        assert_eq!(canonical.confirmed().unwrap().read_set().len(), before + 1);
+        let mut confirmed_probe = canonical.confirmed().unwrap().clone();
+        assert!(matches!(
+            confirmed_probe.storage(who, missing_slot),
+            Err(MirrorDbError::Missing(_))
+        ));
+        let next = anchor(101, 103);
+        let session = canonical.begin_advance(next, a.hash).unwrap();
+        assert!(session.required_requests().iter().any(|request| {
+            request.field == MissingField::Storage(missing_slot) && request.anchor_hash == next.hash
+        }));
     }
 
     #[test]

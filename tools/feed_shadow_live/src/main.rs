@@ -1,3 +1,4 @@
+use feed_shadow_live::auto_driver::{AutoFeedDriver, SequenceHeightMap};
 use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES, MAX_RUNTIME_SECS};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -318,6 +319,7 @@ fn process_events(
     p4_path: &str,
     same_host_candidate: bool,
     launch_probe: bool,
+    sequence_mapping: Option<SequenceHeightMap>,
     backlog: Arc<AtomicBool>,
     queued_bytes: Arc<AtomicUsize>,
 ) -> Result<(), String> {
@@ -325,11 +327,12 @@ fn process_events(
     let mut state = ObservationState::new(false);
     let mut prefetch = PrefetchBridge::default();
     let mut collector_start: Option<Value> = None;
+    let mut auto_feed = AutoFeedDriver::new(sequence_mapping);
     let mut probe: Option<Child> = None;
     let mut end_seen = false;
     let mut input_closed = false;
     let mut next_disk_check = Instant::now();
-    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":MAX_RUNTIME_SECS,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"STAGING_NO_INPUT_ASSEMBLER_OR_RPC_TRANSPORT"})).map_err(|e| e.to_string())?;
+    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":MAX_RUNTIME_SECS,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","sequence_mapping_configured":auto_feed.mapping_configured()})).map_err(|e| e.to_string())?;
     if p4_present(p4_path) {
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_AT_START","path":p4_path,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
         if let Some(mut c) = child {
@@ -438,6 +441,20 @@ fn process_events(
                     end_seen = true;
                 }
                 emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"observed","received_mono_ns":receive,"clock_domain":"host_monotonic","collector":event})).map_err(|e| e.to_string())?;
+                if kind == "head" {
+                    match auto_feed.observe_head(&event) {
+                        Ok(Some(join)) => emit(&join).map_err(|e| e.to_string())?,
+                        Ok(None) => {}
+                        Err(reason) => emit(&json!({"schema":"feed_shadow_live.auto_input.v1","kind":"head_context_error","reason":reason,"received_mono_ns":receive})).map_err(|e| e.to_string())?,
+                    }
+                }
+                if kind == "feed" {
+                    if state.channels_ready {
+                        emit(&auto_feed.on_feed(&event, receive)).map_err(|e| e.to_string())?;
+                    } else {
+                        emit(&json!({"schema":"feed_shadow_live.auto_input.v1","kind":"automatic_input_status","status":"BLOCKED_CHANNELS_NOT_READY","qualified":false,"prediction_counted":false,"net_counted":false,"input_emitted_at_feed_arrival":true,"feed_received_mono_ns":receive,"feed_source_mono_ns":event.get("mono_ns"),"simulation_input":null})).map_err(|e| e.to_string())?;
+                    }
+                }
                 if kind == "channels_ready" && launch_probe && probe.is_none() {
                     let ready = make_probe_ready_event(
                         collector_start.as_ref().unwrap_or(&Value::Null),
@@ -629,8 +646,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find_map(|x| x.strip_prefix("--inputs-dir="))
         .unwrap_or("/home/ubuntu/rhlive/inputs");
+    let sequence_mapping = match args
+        .iter()
+        .find_map(|x| x.strip_prefix("--sequence-height-evidence-json="))
+    {
+        Some(path) => {
+            let bytes = std::fs::read(path)?;
+            if bytes.len() > 1024 * 1024 {
+                emit(
+                    &json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"SEQUENCE_HEIGHT_EVIDENCE_FILE_OVER_1MIB"}),
+                )?;
+                return Ok(());
+            }
+            match SequenceHeightMap::from_json(&bytes) {
+                Ok(map) => Some(map),
+                Err(reason) => {
+                    emit(
+                        &json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"SEQUENCE_HEIGHT_EVIDENCE_INVALID","detail":reason}),
+                    )?;
+                    return Ok(());
+                }
+            }
+        }
+        None => None,
+    };
     if args.iter().any(|x| x == "--help" || x == "-h") {
-        println!("feed_shadow_live [--launch-collector] [--p4-window-path=PATH] [--inputs-dir=PATH]\nDefault reads a JSONL fake/outer-collector stream on stdin. Launch mode starts the vendored base observer with its T006-only exemption removed and sample-target=0; it opens one official-feed and one 8548 observer connection.");
+        println!("feed_shadow_live [--launch-collector] [--p4-window-path=PATH] [--inputs-dir=PATH] [--sequence-height-evidence-json=PATH]\nDefault reads a JSONL fake/outer-collector stream on stdin. Launch mode starts the vendored base observer with its T006-only exemption removed and sample-target=0; it opens one official-feed and one 8548 observer connection. Sequence mapping is blocked unless explicit adjacent hash-linked evidence is supplied.");
         return Ok(());
     }
     if p4_present(p4_path) {
@@ -714,6 +755,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         p4_path,
         launch && cfg!(target_os = "linux"),
         launch,
+        sequence_mapping,
         backlog,
         queued_bytes,
     )

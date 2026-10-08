@@ -14,6 +14,15 @@ StartBlock selector 为 `0x6bf6a42d`。官方 ABI 声明为 `startBlock(uint256 
 
 默认 `arbos_system.mode=fail_closed`。显式 step 需匹配 feed 序号、父 hash、块号、chain type、RLP Data 与环境 chain ID；target 必须是由 geth 规则导出的 `0xa4b05`。header-generated step 需要绑定 header 与实现摘要，但摘要由调用方提供，当前没有实现白名单，所以 `source_verified=false`。非空 caller state patch 一律拒绝。
 
+### Partial transition plan 接口
+
+`arbos_system.transition_binding` 可选输入 `{nitro_version:"v3.9.6", internal_tx_source_sha256:"0x…", arbos_version:<u64|null>, old_l1_block_number:<u64|null>}`。SHA 必须与固定官方 `internal_tx.go` 归档摘要 `d6f9c274…5941c32` 完全匹配；这只表示输入 source-lock 命中审阅过的 Nitro v3.9.6 文件，绝不证明线上节点版本。`arbos_version` 与父态 L1 number 仍由调用方提供，故输出 `node_version_bound=false`。
+
+当 binding 存在时，逐步输出 `transition_plan`，包括 `effective_time_passed`、版本校正后的 `effective_l1_block_number`、`eip2935_parent_hash_intent`、`record_new_l1_block_intent`、有序例程清单、机器可读 `required_reads[{domain,field,anchor,locator_known,purpose}]`、`potential_writes` 与 `blockers`。只对源码中可直接读取的分支做派生：ArbOS<3 使用 L2 block number 作为 timePassed；<8 的 L1 block number 加一；>=40 标记 EIP-2935 parent-hash意图；比较 effective L1 number 与输入 old value 以判断 RecordNewL1Block 条件。缺版本/父态数字时条件保持 null/UNKNOWN。
+
+计划不应用任何storage写。retryable queue、pricing state、升级schedule的定位标 `locator_known=false`；不会猜槽位。即使有计划，`applied=false`、`qualified=false`、`node_version_bound=false`，并列出缺少的完整transition/read-set blockers。ArbOS<40也不代表安全：retryable、pricing、升级逻辑同样未实现。只有将来对目标节点版本与全部父态依赖进行锚定并完成实现/差分后，才可另行评估资格闸门。
+
+
 Canonical `startBlock` 通常由 Nitro 从 canonical header 和 L1 context 生成/前置，不能假定 feed 一定携带它。后验 debug trace 或状态 patch 不能证明该状态在 feed 时可用。完整 transition 本批仍 **BLOCKED / UNSUPPORTED**：参考 Nitro v3.9.6 的 startBlock 还可能更新 EIP-2935 history storage、记录 L1 block、两次处理 retryable（可能影响退款/余额）、更新 pricing model 并检查 ArbOS 升级。当前没有在本工具中实现或验证这些状态依赖；不得以普通EVM诊断结果作资格预测。
 
 显式 `diagnostic_continue` 只允许继续普通 EVM 前缀诊断，输出必须保持 `qualified=false` 且标污染，overlay/pool prediction 不可作为实际状态。声明 `execution_family="arbitrum_nitro"` 但未提供系统 step 时状态为 `ARBOS_MISSING`。目标链 ID 不从默认值推断；父级报告的 feed host `feed.mainnet.chain.robinhood.com` 与五个样本 full blocks 中 `chainId=4663` 是该批来源证据，不推出其他 Arbitrum 网络配置。

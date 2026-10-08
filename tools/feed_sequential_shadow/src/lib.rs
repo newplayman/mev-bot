@@ -735,6 +735,7 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
                 .block
                 .parent_timestamp
                 .and_then(|t| input.block.timestamp.checked_sub(t)),
+            input.arbos_system.transition_binding.as_ref(),
             step.feed_ordinal,
         ) {
             Ok(decoded_step) => out.arbos_system_steps.push(decoded_step),
@@ -1431,6 +1432,32 @@ mod tests {
             .unwrap()
             .iter()
             .all(|row| row["predicted_state"].is_null()));
+    }
+
+    #[test]
+    fn input_binding_emits_consumable_plan_without_qualifying() {
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["arbos_system"]["transition_binding"] = json!({
+            "nitro_version":"v3.9.6",
+            "internal_tx_source_sha256":format!("0x{}",arbos::NITRO_INTERNAL_TX_SHA256),
+            "arbos_version":40,
+            "old_l1_block_number":1
+        });
+        let out = parse_and_run_line(&input.to_string());
+        let plan = &out["arbos_system_steps"][0]["transition_plan"];
+        assert_eq!(plan["model"], "nitro_v3.9.6_startBlock_partial");
+        assert_eq!(plan["block_number"], out["block_number"]);
+        assert_eq!(plan["eip2935_parent_hash_intent"], true);
+        assert_eq!(plan["applied"], false);
+        assert_eq!(plan["qualified"], false);
+        assert_eq!(plan["node_version_bound"], false);
+        assert!(plan["required_reads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["domain"] == "retryables" && r["locator_known"] == false));
+        assert!(plan["blockers"].as_array().unwrap().len() >= 4);
+        assert_eq!(out["qualification"]["qualified"], false);
     }
 
     #[test]

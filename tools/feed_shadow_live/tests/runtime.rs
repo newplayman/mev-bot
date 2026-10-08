@@ -57,3 +57,20 @@ fn fake_transport_keeps_log_denominator_separate_from_predictions() {
     assert!(output.contains("\"actual_net_count\":null"));
     assert!(output.contains("\"actual_hitrate\":null"));
 }
+
+#[test]
+fn feed_arrival_emits_mapping_blocker_without_waiting_for_future_head() {
+    let input = concat!(
+        "{\"kind\":\"channels_ready\",\"mono_ns\":1}\n",
+        "{\"kind\":\"feed\",\"seq\":13,\"mono_ns\":777,\"raw\":\"{\\\"messages\\\":[{\\\"sequenceNumber\\\":13,\\\"message\\\":{\\\"message\\\":{\\\"header\\\":{\\\"kind\\\":3,\\\"timestamp\\\":1791430855,\\\"blockNumber\\\":26145054},\\\"l2Msg\\\":\\\"Aw==\\\"}}}]}\"}\n",
+        "{\"kind\":\"head\",\"block_number\":103,\"block_hash\":\"0x0000000000000000000000000000000000000000000000000000000000000004\",\"raw\":\"{\\\"params\\\":{\\\"result\\\":{\\\"number\\\":\\\"0x67\\\",\\\"hash\\\":\\\"0x0000000000000000000000000000000000000000000000000000000000000004\\\",\\\"parentHash\\\":\\\"0x0000000000000000000000000000000000000000000000000000000000000003\\\",\\\"timestamp\\\":\\\"0x11\\\"}}}\"}\n",
+        "{\"kind\":\"end\",\"status\":\"COMPLETED\"}\n",
+    );
+    let output = run_with(input, "/dev/null/not-a-directory");
+    let feed_status = output.find("BLOCKED_SEQUENCE_HEIGHT_MAP_UNKNOWN").unwrap();
+    let future_head = output.find("\"block_number\":103").unwrap();
+    assert!(feed_status < future_head);
+    assert!(output.contains("\"input_emitted_at_feed_arrival\":true"));
+    assert!(output.contains("\"simulation_input\":null"));
+    assert!(output.contains("\"qualified\":false"));
+}

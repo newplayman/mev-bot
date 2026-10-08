@@ -1345,9 +1345,11 @@ dependencies = [
 name = "feed_shadow_live"
 version = "0.1.0"
 dependencies = [
+ "alloy-primitives",
  "feed_parent_prefetch",
  "feed_sequential_shadow",
  "feed_state_mirror",
+ "revm",
  "serde",
  "serde_json",
 ]

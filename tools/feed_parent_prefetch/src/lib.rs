@@ -3,8 +3,8 @@
 //! and record local timing around the RPC phase.
 use alloy_primitives::{keccak256, Address, B256, KECCAK256_EMPTY, U256};
 use feed_state_mirror::{
-    BlockAnchor, EvidencePhase, EvidenceSource, MissingField, ParentState, PrefetchDone,
-    PrefetchRequest, PrefetchValue,
+    BlockAnchor, CanonicalRefreshSession, EvidencePhase, EvidenceSource, MissingField, ParentState,
+    PrefetchDone, PrefetchRequest, PrefetchValue,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -19,6 +19,18 @@ pub struct RpcPlan {
     pub requests: Vec<PrefetchRequest>,
     pub calls: Vec<RpcCall>,
     pub coverage: CoverageStatement,
+}
+
+/// Refresh work split by evidence source. EVM account/code/storage/blockhash
+/// requests become an RPC plan; decoded pool fields remain explicit requests
+/// for the log-based collector and are never folded into an EVM completeness
+/// claim.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ReadSetRefreshPlan {
+    pub anchor: BlockAnchor,
+    pub rpc_plan: RpcPlan,
+    pub pool_log_requests: Vec<PrefetchRequest>,
+    pub complete_mirror: bool,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CoverageStatement {
@@ -193,6 +205,23 @@ pub fn plan_for_requests(
         );
     }
     Ok(RpcPlan{schema_version:1,anchor,requests:reqs.clone(),calls,coverage:CoverageStatement{complete_mirror:false,requested_field_count:reqs.len(),applied_field_kinds:applied.into_iter().collect(),account_existence:"all-zero account response is ambiguous; no AccountAbsent emitted".into(),proof_validation:"eth_getProof payloads are not locally trie-verified; RPC/trust-domain assurance only".into(),timing:"caller records timing; this library fabricates no elapsed time".into()}})
+}
+
+pub fn plan_for_refresh(
+    session: &CanonicalRefreshSession,
+) -> Result<ReadSetRefreshPlan, PrefetchError> {
+    let (pool_log_requests, rpc_requests): (Vec<_>, Vec<_>) = session
+        .required_requests()
+        .iter()
+        .cloned()
+        .partition(|request| matches!(request.field, MissingField::Pool(_)));
+    let anchor = session.next_anchor();
+    Ok(ReadSetRefreshPlan {
+        anchor,
+        rpc_plan: plan_for_requests(anchor, &rpc_requests)?,
+        pool_log_requests,
+        complete_mirror: false,
+    })
 }
 
 fn result_map<'a>(
@@ -548,6 +577,7 @@ pub fn response_from_rpc(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use feed_state_mirror::{CanonicalMirror, EvidenceSource, PoolKey, PoolState};
     fn anchor() -> BlockAnchor {
         BlockAnchor {
             number: 100,
@@ -786,5 +816,69 @@ mod tests {
             ),
             Err(PrefetchError::UnsupportedField(_))
         ));
+    }
+
+    #[test]
+    fn refresh_plan_separates_pool_log_evidence_from_evm_rpc() {
+        let a = anchor();
+        let who = addr();
+        let key = PoolKey::V3(who);
+        let mut db = feed_state_mirror::MirrorDb::new(a);
+        let account = PrefetchDone {
+            request: req(MissingField::Account),
+            value: PrefetchValue::AccountPresent {
+                balance: U256::from(1),
+                nonce: 0,
+                code_hash: KECCAK256_EMPTY,
+                code: None,
+            },
+            provenance: ParentState::at(a),
+        };
+        use revm::database_interface::Database;
+        db.apply_prefetch(account).unwrap();
+        db.basic(who).unwrap();
+        db.apply_prefetch(PrefetchDone {
+            request: PrefetchRequest {
+                anchor_number: a.number,
+                anchor_hash: a.hash,
+                epoch: a.epoch,
+                address: who,
+                field: MissingField::Pool(key.clone()),
+            },
+            value: PrefetchValue::PoolState {
+                key: key.clone(),
+                state: PoolState::V3 {
+                    sqrt_price_x96: U256::from(2),
+                    liquidity: U256::from(3),
+                    tick: 4,
+                },
+            },
+            provenance: ParentState {
+                source: EvidenceSource::BlockEndLogs,
+                ..ParentState::at(a)
+            },
+        })
+        .unwrap();
+        db.pool_state_or_request(&key).unwrap();
+        let mut canonical = CanonicalMirror::new(db);
+        let next = BlockAnchor {
+            number: a.number + 1,
+            hash: B256::repeat_byte(0xbb),
+            epoch: a.epoch,
+        };
+        let session = canonical.begin_advance(next, a.hash).unwrap();
+        let plan = plan_for_refresh(&session).unwrap();
+        assert!(!plan.complete_mirror);
+        assert_eq!(plan.rpc_plan.requests.len(), 1);
+        assert_eq!(plan.pool_log_requests.len(), 1);
+        assert!(matches!(
+            plan.pool_log_requests[0].field,
+            MissingField::Pool(_)
+        ));
+        assert!(plan
+            .rpc_plan
+            .calls
+            .iter()
+            .any(|c| c.role == CallRole::StateRequest));
     }
 }

@@ -8,17 +8,21 @@ Linux launch 模式收到带 `feed.mainnet.chain.robinhood.com` 的 `start` 和 
 
 默认模式从 stdin 读取 fake/外层 collector JSONL，便于离线验证。输出 stdout 为 `feed_shadow_live.event.v1` JSONL，每个 `observed` envelope 保留完整 `collector` 原始事件及 Rust 收到时的 `received_mono_ns`。输出可由外层 SSH-stdin 启动器转发到 Mac gzip；本 crate 自己不连接 SSH，也不写输出文件。
 
+B3 增加了feed到达时的 `automatic_input_status`：当场解析原始feed frame、`sequenceNumber` 和 L1 IncomingMessage header，保留feed源 `mono_ns` 与Rust接收 `mono_ns`。不会等待当前块 `newHeads` 再装配输入。sequence→L2-height映射缺省为UNKNOWN；可选 `--sequence-height-evidence-json=PATH` 提供至少3组连续、offset相同、hash父链相接的样本。未提供映射时立即输出 `BLOCKED_SEQUENCE_HEIGHT_MAP_UNKNOWN`。映射可用时也只引用feed到达前缓存且父链相接的parent header；后续当前块 `newHeads` 仅产生 `posthoc_head_join`，不回填、不计预测/NET。feed L1 header里的L1 blockNumber/timestamp/baseFeeL1不是L2 EVM header/environment。当前Fork、L2 header、L1上下文、完整feed前缀与canonical ArbOS步骤缺失时只输出带 `null` 未知字段的 `simulation_input_candidate`，`simulation_input`保持null，runner不会把候选传给revm。
+
 P4 路径存在时启动前和运行中都停止；另检查根盘使用率超过 85%、30 分钟上限、feed seq 到 8548 head 超过 1 秒、单行超过 16 MiB、队列超过128行或32MiB、pipe EOF/连接异常。输入pipe背压超过1秒会终止runner自己的collector子进程；异常后不重连，记录终止原因。channel 未 ready 或未收到正常 `end` 的 EOF 会标记 `early_pipe_close=true`。runtime 检查每 200 ms，根盘检查每 2 秒。
 
 汇总按 8548 白名单日志回调计数，不把 feed heartbeat 当交易或触发；probe 记录不增加这些计数；实际 NET/hitrate 固定为 null。只有当 Python `start.clock_implementation` 精确报告 `clock_gettime(CLOCK_MONOTONIC)` 后，Rust 才记录同机首条日志时间，并计算 `diagnostic_ordering_count`（块级整块模拟完成早于该块首条白名单日志的数量），这不是逐池/逐交易 NET。外部 JSON 的 `qualified=true` 不会生成预测；当前库 ArbOS qualification false，`qualified_prediction_count`固定0。分母小于 10 时 `decision_status=DEGENERATE`。负结果保留，不写入预设正结论。
 
-离线协议支持 `simulation_input`、`rpc_plan` 与 `rpc_response_batch`：缺项时调用 `feed_parent_prefetch::plan_for_requests` 输出 parent-hash-bound 请求计划；外部执行器可回传带原 `call_id`/params/anchor 的响应，由 `ingest` 验证后生成 `PrefetchDone` 并把父态条目追加到该 block 的隔离输入，再从父态重跑。allowlist 是 6 个明确只读方法：四个观测读取方法，加 `eth_getCode` 和 `eth_getProof`。预测路径仍无 RPC socket client；单独的 ArbOS 探针只在上述 observer handshake 后访问 loopback 8547。
+离线协议支持显式 `simulation_input`、`rpc_plan` 与 `rpc_response_batch`：缺项时调用 `feed_parent_prefetch::plan_for_requests` 输出 parent-hash-bound计划；原始 `call_id`/params/anchor响应经 `ingest` 验证后生成 `PrefetchDone`，追加到本块隔离输入，再从父态重跑。新增 `rpc_adapter::execute_plan` 可执行严格匹配producer计划的只读调用；每请求前后由guard检查P4/磁盘/监督器健康，单请求绝对deadline≤2秒、整批≤30秒、单响应≤8MiB、批次≤32MiB。唯一网络client固定未认证 `127.0.0.1:8547`，校验HTTP status、Content-Length、JSON-RPC版本/id/result-error互斥；失败即停止，不重试。调用需由上层显式创建client并调用，本轮runner没有loopback prefetch开关，也没有启动client。allowlist为四个观测读取方法以及 `eth_getCode` / `eth_getProof`；无交易发送、trace或eth_call。
+
+`CanonicalReadSetBridge` 是镜像/producer的consumer接口：它把模拟输出字段请求作为真实 `MirrorDb` 读取并合并到 `CanonicalMirror` 的预测read-set；连续新父锚时用 `plan_for_refresh` 分开RPC和pool-log请求，通过 `ingest`验证RPC、由调用方提供独立pool-log值后完成 `CanonicalRefreshSession` 并安装。它不合并预测值或overlay，且 `complete_mirror`仍为false。该接口和fake transport有本地闭环测试，但自动feed候选目前因上下文缺失不能产生EVM read-set；接口尚未接入runner的自动feed循环。
 
 ## 未闭合能力与 readiness
 
-本版本**不是完整 realtime predictor，也不宣称 pool-hit ready**。runner 可以接收 `simulation_input` 并调用 `feed_sequential_shadow`，也能为其缺项生成计划、接收外部响应并从父态整块重跑；但尚未从官方 feed + 8548 head + 同父 hash 镜像自动组装 `simulation_input`。launch 模式的 collector 子进程 stdout 是唯一观察器消息源，当前没有可接入的双向 control pipe 来注入 simulation input / RPC responses；probe 只提供短时 tx0 调查证据，不给预测路径补状态。ArbOS canonical 系统步骤、L1 上下文、anchor/reorg 协调仍闭合不足；无真实资格结果时不能计入 NET prediction。`coverage.complete_mirror=false` 是 producer 固定事实，不得升格为完整父态。queue 上限为 128条且合计32MiB，单行最大16MiB；超预算立即停，持续背压超过1秒也停。Linux单调clock读取失败panic并终止进程。
+本版本**不是完整 realtime predictor，也不宣称 pool-hit ready**。B3在feed到达时自动生成输入状态/部分候选，但**尚未自动产生可执行的 `feed_sequential_shadow::BlockInput`、调用revm或前向预测**；height映射、准确L2 header/fork、L1 context、完整prefix与ArbOS canonical transition缺失。当前块 `newHeads` 属后验信息，绝不补入feed-arrival输入。runner仍可接收调用方显式提供的 `simulation_input`；只读parent-RPC适配与canonical read-set刷新是可单测的显式API，不由feed循环触发。`coverage.complete_mirror=false`不得升格为完整父态。无真实资格结果时NET/hitrate为null；probe只提供短时tx0调查证据，不给预测路径补状态。queue上限128行/32MiB、单行16MiB；超预算立即停，持续背压超过1秒也停。Linux单调clock读取失败panic并终止进程。
 
-运行前条件：P4_WINDOW 已由一级确认关闭；父级 review 过 Linux cross-build 与 memfd SSH-stdin launcher；可用外置 Linux Rust 1.93 sysroot；节点启动由父级 nice19 执行；feed inputs 的 whitelist/watchlist 文件存在且来源经审；根盘低于 85%。当前 P4_WINDOW 存在时禁止执行 `--launch-collector`。本任务没有连接网络、节点或启动 collector，实际实时样本数 n=0。
+运行前条件：P4_WINDOW 已由一级确认关闭；父级 review 过 Linux cross-build 与 memfd SSH-stdin launcher；可用外置 Linux Rust 1.93 sysroot；节点启动由父级 nice19 执行；feed inputs 的 whitelist/watchlist 文件存在且来源经审；根盘低于 85%。当前 P4_WINDOW 存在时禁止执行 `--launch-collector`。本批仅使用fake transport和stdin fixture，没有访问loopback RPC、真实网络、节点或启动collector，实际实时样本数 n=0。
 
 父级未来审阅后的本机启动形式（不是本轮执行命令）：
 
@@ -26,7 +30,7 @@ P4 路径存在时启动前和运行中都停止；另检查根盘使用率超�
 feed_shadow_live --launch-collector
 ```
 
-外层启动器必须将编译后的 Linux ELF 通过 stdin 写入 `memfd_create` 并执行 `/proc/self/fd/N`，不得落节点文件；将 stdout 原样压缩回 Mac。本 crate 不带任何密钥、交易发送接口、`debug_trace*`、`eth_call` 或地址发现路径；虽然白名单含 `eth_getCode` / `eth_getProof`，本版本并无可发送 8547 请求的 RPC client。
+外层启动器必须将编译后的 Linux ELF 通过 stdin 写入 `memfd_create` 并执行 `/proc/self/fd/N`，不得落节点文件；将 stdout 原样压缩回 Mac。未来若调用loopback prefetch API，须由父级在P4/root/head-health监督器内显式配置并调用；本批未调用。
 
 ## 验证
 
@@ -34,7 +38,7 @@ feed_shadow_live --launch-collector
 CARGO_NET_OFFLINE=true cargo test --offline --manifest-path tools/feed_shadow_live/Cargo.toml --jobs 2
 ```
 
-测试覆盖 RPC 方法拒绝、时钟不可比时NET/hitrate为null、同机排序仅作diagnostic、注入布尔不能生成prediction、cache miss不转prediction、P4启动拒绝、未ready pipe EOF、head lag >1秒停止、队列背压>1秒停止、白名单logs分母独立于prediction、真实顺序模拟fixture能生成父锚请求计划、fake probe handshake/错误退出隔离、真实probe对错误feed_host在RPC前拒绝。测试没有连接真实feed/RPC。
+测试覆盖RPC method拒绝、请求前后健康guard/失败停止、request和全批deadline、HTTP status/Content-Length/chunked/JSON-RPC反例、fake父锚计划执行、canonical read-set merge→producer refresh ingest→install、feed到达即输出missing-map blocker/未来head不回填/mapping样本hash链校验，以及原有时钟/资格/P4/pipe/feed-log/probe路径。测试没有连接真实feed/RPC。
 
 ## 本地构建与启动包
 

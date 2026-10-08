@@ -10,3 +10,5 @@ feed_parent_prefetch = { path = "../feed_parent_prefetch" }
 feed_state_mirror = { path = "../feed_state_mirror" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+alloy-primitives = { version = "1.7.3", features = ["std", "serde"] }
+revm = { version = "43.0.3", default-features = false, features = ["std", "portable", "serde"] }

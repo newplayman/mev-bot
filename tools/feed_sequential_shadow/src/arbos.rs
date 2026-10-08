@@ -11,6 +11,9 @@ pub const INTERNAL_CHAIN_TYPE: u8 = 0x6a;
 pub const START_BLOCK_SELECTOR: [u8; 4] = [0x6b, 0xf6, 0xa4, 0x2d];
 pub const START_BLOCK_TARGET: &str = "0x00000000000000000000000000000000000a4b05";
 pub const ARBOS_SENDER: &str = START_BLOCK_TARGET;
+pub const NITRO_V3_9_6: &str = "v3.9.6";
+pub const NITRO_INTERNAL_TX_SHA256: &str =
+    "d6f9c2741a798704b6b5735567581b44b9300c6e4cb405bfd1d1f44fd5941c32";
 
 fn unsupported_start_block_dependencies() -> Vec<String> {
     vec![
@@ -42,6 +45,52 @@ pub struct Input {
     pub mode: Mode,
     #[serde(default)]
     pub steps: Vec<StepInput>,
+    /// Explicit partial model binding. Caller claims are checked against a local source allowlist,
+    /// but do not bind the actual node implementation or ArbOS state.
+    #[serde(default)]
+    pub transition_binding: Option<TransitionBinding>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransitionBinding {
+    pub nitro_version: String,
+    pub internal_tx_source_sha256: B256,
+    #[serde(default)]
+    pub arbos_version: Option<u64>,
+    #[serde(default)]
+    pub old_l1_block_number: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct ReadSetRequest {
+    pub domain: String,
+    pub field: String,
+    pub anchor: String,
+    pub locator_known: bool,
+    pub purpose: String,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct TransitionPlan {
+    pub model: String,
+    pub block_number: u64,
+    pub parent_hash: B256,
+    pub source_lock_matches_allowlist: bool,
+    pub node_version_bound: bool,
+    pub arbos_version: Option<u64>,
+    pub effective_time_passed: Option<u64>,
+    pub effective_l1_block_number: Option<u64>,
+    pub eip2935_parent_hash_intent: Option<bool>,
+    pub record_new_l1_block_intent: Option<bool>,
+    pub ordered_calls: Vec<String>,
+    pub required_reads: Vec<ReadSetRequest>,
+    pub potential_writes: Vec<String>,
+    pub blockers: Vec<String>,
+    pub unsupported_dependencies: Vec<String>,
+    pub applied: bool,
+    pub qualified: bool,
+    pub status: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -105,6 +154,7 @@ pub struct StepOutput {
     pub source_verified: bool,
     pub status: String,
     pub unsupported_dependencies: Vec<String>,
+    pub transition_plan: Option<TransitionPlan>,
 }
 
 pub fn collect_items(
@@ -257,6 +307,154 @@ fn validate_start_block_values(
     Ok(())
 }
 
+fn plan_start_block(
+    data: &[u8],
+    binding: Option<&TransitionBinding>,
+    block_number: u64,
+    parent_hash: B256,
+) -> Result<Option<TransitionPlan>, String> {
+    let Some(binding) = binding else {
+        return Ok(None);
+    };
+    if binding.nitro_version != NITRO_V3_9_6 {
+        return Err(format!(
+            "unsupported Nitro source version {}; expected {}",
+            binding.nitro_version, NITRO_V3_9_6
+        ));
+    }
+    let expected_digest =
+        B256::from_slice(&alloy_primitives::hex::decode(NITRO_INTERNAL_TX_SHA256).unwrap());
+    if binding.internal_tx_source_sha256 != expected_digest {
+        return Err("internal_tx source digest does not match pinned Nitro v3.9.6 artifact".into());
+    }
+    let version = binding.arbos_version;
+    let raw_l1 = read_u64(data, 1)?;
+    let raw_l2 = read_u64(data, 2)?;
+    let raw_time = read_u64(data, 3)?;
+    let effective_time = version.map(|v| if v < 3 { raw_l2 } else { raw_time });
+    let effective_l1 = match version {
+        Some(v) if v < 8 => Some(
+            raw_l1
+                .checked_add(1)
+                .ok_or("legacy ArbOS l1BlockNumber adjustment overflow")?,
+        ),
+        Some(_) => Some(raw_l1),
+        None => None,
+    };
+    let eip2935 = version.map(|v| v >= 40);
+    let record_new_l1 = match (effective_l1, binding.old_l1_block_number) {
+        (Some(new), Some(old)) => Some(new > old),
+        _ => None,
+    };
+    let ordered_calls = vec![
+        "ProcessParentBlockHash when ArbOSVersion>=40".into(),
+        "RecordNewL1Block when effectiveL1BlockNumber>oldL1BlockNumber".into(),
+        "TryToReapOneRetryable(currentTime) call 1".into(),
+        "TryToReapOneRetryable(currentTime) call 2".into(),
+        "UpdatePricingModel(effectiveTimePassed)".into(),
+        "UpgradeArbosVersionIfNecessary(currentTime, StateDB, ChainConfig)".into(),
+    ];
+    let mut blockers = Vec::new();
+    if version.is_none() || binding.old_l1_block_number.is_none() {
+        blockers.push("ArbOS version and/or pre-step L1 block number are not chain-anchored; branch decisions remain UNKNOWN".into());
+    }
+    blockers.extend([
+        "Node Nitro and ArbOS version are not proven by this local input".into(),
+        "ArbOS storage key/layout bindings for retryables, pricing, and upgrade state are unknown".into(),
+        "No forward-time read set or complete state transition is implemented for the required routines".into(),
+        "No posthoc trace or receipt may substitute for canonical parent state".into(),
+    ]);
+    let mut potential_writes = vec![
+        "retryable state and possible ticket redemption/refund/account balance".into(),
+        "L2 pricing state".into(),
+        "ArbOS version/upgrade state".into(),
+    ];
+    if eip2935 == Some(true) {
+        potential_writes.push("EIP-2935 history storage at parent-block-derived slot".into());
+    }
+    if record_new_l1 == Some(true) {
+        potential_writes.push("ArbOS L1 block hash storage at effectiveL1BlockNumber-1".into());
+    }
+    let required_reads = vec![
+        ReadSetRequest {
+            domain: "arbos_global".into(),
+            field: "arbos_version".into(),
+            anchor: "parent_state".into(),
+            locator_known: false,
+            purpose: "select version-specific startBlock branch".into(),
+        },
+        ReadSetRequest {
+            domain: "arbos_blockhashes".into(),
+            field: "l1_block_number".into(),
+            anchor: "parent_state".into(),
+            locator_known: false,
+            purpose: "decide whether RecordNewL1Block runs".into(),
+        },
+        ReadSetRequest {
+            domain: "evm_context".into(),
+            field: "parent_block_hash".into(),
+            anchor: "canonical_parent_header".into(),
+            locator_known: true,
+            purpose: "EIP-2935 and L1 block-hash record input".into(),
+        },
+        ReadSetRequest {
+            domain: "retryables".into(),
+            field: "expiry_queue_and_ticket_accounts".into(),
+            anchor: "parent_state".into(),
+            locator_known: false,
+            purpose: "two ordered TryToReapOneRetryable calls".into(),
+        },
+        ReadSetRequest {
+            domain: "l2_pricing".into(),
+            field: "pricing_parameters_and_accumulators".into(),
+            anchor: "parent_state".into(),
+            locator_known: false,
+            purpose: "UpdatePricingModel(timePassed)".into(),
+        },
+        ReadSetRequest {
+            domain: "chain_config".into(),
+            field: "upgrade_schedule".into(),
+            anchor: "canonical_execution_config".into(),
+            locator_known: false,
+            purpose: "UpgradeArbosVersionIfNecessary".into(),
+        },
+    ];
+    Ok(Some(TransitionPlan {
+        model: "nitro_v3.9.6_startBlock_partial".into(),
+        block_number,
+        parent_hash,
+        source_lock_matches_allowlist: true,
+        node_version_bound: false,
+        arbos_version: version,
+        effective_time_passed: effective_time,
+        effective_l1_block_number: effective_l1,
+        eip2935_parent_hash_intent: eip2935,
+        record_new_l1_block_intent: record_new_l1,
+        ordered_calls,
+        required_reads,
+        potential_writes,
+        blockers,
+        unsupported_dependencies: vec![
+            "Retryable expiration/reaping order and any redemption/refund/account balance effects are not simulated".into(),
+            "Pricing model arithmetic/state and version upgrade logic are not simulated".into(),
+        ],
+        applied: false,
+        qualified: false,
+        status: if version.is_some() && binding.old_l1_block_number.is_some() { "PARTIAL_PLAN_ONLY" } else { "UNKNOWN_VERSION_OR_PRESTATE" }.into(),
+    }))
+}
+
+fn read_u64(data: &[u8], n: usize) -> Result<u64, String> {
+    if data.len() < 4 + (n + 1) * 32 {
+        return Err("startBlock ABI data truncated while planning".into());
+    }
+    let b = &data[4 + n * 32..4 + (n + 1) * 32];
+    if b[..24].iter().any(|x| *x != 0) {
+        return Err(format!("startBlock argument {n} exceeds uint64"));
+    }
+    Ok(u64::from_be_bytes(b[24..].try_into().unwrap()))
+}
+
 pub fn validate_step(
     step: &StepInput,
     raw_item: Option<&[u8]>,
@@ -268,6 +466,7 @@ pub fn validate_step(
     expected_l1_base_fee: U256,
     expected_l1_block_number: u64,
     expected_time_passed: Option<u64>,
+    transition_binding: Option<&TransitionBinding>,
     ordinal: Option<usize>,
 ) -> Result<StepOutput, String> {
     if step.parent_hash != expected_parent {
@@ -328,6 +527,8 @@ pub fn validate_step(
         if step.target.to_string().to_lowercase() != START_BLOCK_TARGET {
             return Err("derived ArbitrumInternalTx.to() must be ArbOS address 0xa4b05".into());
         }
+        let transition_plan =
+            plan_start_block(&data, transition_binding, expected_block, expected_parent)?;
         if chain_id != U256::from(expected_chain_id) {
             return Err(format!("ArbitrumInternalTx chainId {chain_id} does not match environment chainId {expected_chain_id}"));
         }
@@ -343,6 +544,7 @@ pub fn validate_step(
             source_verified: false,
             status: "TYPED_RLP_IDENTITY_AND_ABI_DECODED_DIAGNOSTIC_ONLY".into(),
             unsupported_dependencies: unsupported_start_block_dependencies(),
+            transition_plan,
         })
     } else {
         if step.feed_ordinal.is_some() {
@@ -374,9 +576,15 @@ pub fn validate_step(
             expected_block,
             expected_time_passed,
         )?;
+        let transition_plan = plan_start_block(
+            &calldata,
+            transition_binding,
+            expected_block,
+            expected_parent,
+        )?;
         let mut dependencies = unsupported_start_block_dependencies();
         dependencies.push("header-derived step provenance is caller-supplied, not verified by an ArbOS implementation".into());
-        Ok(StepOutput {feed_ordinal:None,origin:step.origin.clone(),chain_type:"0x6a".into(),target:format!("{:#x}",step.target),selector:"0x6bf6a42d".into(),argument_words:words,order:"canonical system step before signed feed prefix (caller input; not independently verified)".into(),state_patch_applied:false,source_verified:false,status:"HEADER_STEP_INPUT_DECODED_DIAGNOSTIC_ONLY".into(),unsupported_dependencies:dependencies})
+        Ok(StepOutput {feed_ordinal:None,origin:step.origin.clone(),chain_type:"0x6a".into(),target:format!("{:#x}",step.target),selector:"0x6bf6a42d".into(),argument_words:words,order:"canonical system step before signed feed prefix (caller input; not independently verified)".into(),state_patch_applied:false,source_verified:false,status:"HEADER_STEP_INPUT_DECODED_DIAGNOSTIC_ONLY".into(),unsupported_dependencies:dependencies,transition_plan})
     }
 }
 
@@ -417,6 +625,97 @@ mod posthoc_codec_tests {
         }
         out.extend(payload);
         out
+    }
+
+    fn locked_binding(version: Option<u64>, old_l1: Option<u64>) -> TransitionBinding {
+        TransitionBinding {
+            nitro_version: NITRO_V3_9_6.into(),
+            internal_tx_source_sha256: B256::from_slice(
+                &alloy_primitives::hex::decode(NITRO_INTERNAL_TX_SHA256).unwrap(),
+            ),
+            arbos_version: version,
+            old_l1_block_number: old_l1,
+        }
+    }
+
+    #[test]
+    fn versioned_startblock_plan_exposes_branches_but_never_applies() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../fixtures/arbos_typed_internal_posthoc.json"
+        ))
+        .unwrap();
+        let data =
+            alloy_primitives::hex::decode(v["data"].as_str().unwrap().strip_prefix("0x").unwrap())
+                .unwrap();
+        let old = v["l1_block_number"].as_u64().unwrap();
+        let legacy = plan_start_block(
+            &data,
+            Some(&locked_binding(Some(2), Some(old))),
+            v["block_number"].as_u64().unwrap(),
+            B256::ZERO,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            legacy.effective_time_passed,
+            Some(v["l2_block_number"].as_u64().unwrap())
+        );
+        assert_eq!(legacy.effective_l1_block_number, Some(old + 1));
+        assert_eq!(legacy.eip2935_parent_hash_intent, Some(false));
+        assert_eq!(legacy.record_new_l1_block_intent, Some(true));
+        assert!(!legacy.applied && !legacy.qualified && !legacy.node_version_bound);
+        let modern = plan_start_block(
+            &data,
+            Some(&locked_binding(Some(40), Some(old))),
+            v["block_number"].as_u64().unwrap(),
+            B256::ZERO,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(modern.effective_time_passed, Some(0));
+        assert_eq!(modern.effective_l1_block_number, Some(old));
+        assert_eq!(modern.eip2935_parent_hash_intent, Some(true));
+        assert_eq!(modern.record_new_l1_block_intent, Some(false));
+        assert!(modern
+            .required_reads
+            .iter()
+            .any(|r| r.domain == "retryables" && !r.locator_known));
+        assert!(modern
+            .blockers
+            .iter()
+            .any(|b| b.contains("storage key/layout")));
+    }
+
+    #[test]
+    fn missing_version_or_old_l1_remains_unknown_and_wrong_source_lock_rejects() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../fixtures/arbos_typed_internal_posthoc.json"
+        ))
+        .unwrap();
+        let data =
+            alloy_primitives::hex::decode(v["data"].as_str().unwrap().strip_prefix("0x").unwrap())
+                .unwrap();
+        let unknown = plan_start_block(
+            &data,
+            Some(&locked_binding(None, None)),
+            v["block_number"].as_u64().unwrap(),
+            B256::ZERO,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(unknown.status, "UNKNOWN_VERSION_OR_PRESTATE");
+        assert_eq!(unknown.effective_l1_block_number, None);
+        assert_eq!(unknown.record_new_l1_block_intent, None);
+        let mut wrong = locked_binding(Some(40), Some(1));
+        wrong.internal_tx_source_sha256 = B256::ZERO;
+        assert!(plan_start_block(
+            &data,
+            Some(&wrong),
+            v["block_number"].as_u64().unwrap(),
+            B256::ZERO
+        )
+        .unwrap_err()
+        .contains("digest"));
     }
 
     #[test]
