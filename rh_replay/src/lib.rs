@@ -1,3 +1,4 @@
+pub mod fp_profile;
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub mod background_scan;
 pub mod block_batch;

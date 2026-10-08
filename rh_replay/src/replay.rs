@@ -1381,6 +1381,7 @@ pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<
     let mut stats = CheckDecisionsStats { startup_mono_ns: Some(startup_mono_ns), startup_clock_approximate: approximate, ..Default::default() };
     let mut block_count = 0u64;
     let mut eval_durations_ns = Vec::<u128>::new();
+    let fp_profile=std::cell::RefCell::new(std::io::BufWriter::new(std::fs::File::create(config.out.join("fp_stage_profile.jsonl")).map_err(|e|e.to_string())?));
 
     let flush_block = |pending: &mut Vec<BufferedLog>, old_signals: &mut Vec<OldBlockSignal>,
                        block: u64, block_hash: [u8;32], last_completed_ns: &mut u64,
@@ -1402,8 +1403,10 @@ pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<
         let batch = buffer.seal_offline(OfflineCorpusSeal { epoch: 1, input_fingerprint: input_sha.into(), completed_ns, completed_wall })
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
         let eval_started = std::time::Instant::now();
-        let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
+        let (evaluation, fp_stats)=crate::fp_profile::measure(||pl.evaluate_verified_batch(batch));
+        let ev = evaluation.map_err(|e| format!("block {block} evaluate: {e}"))?;
         eval_durations_ns.push(eval_started.elapsed().as_nanos());
+        if let Some(stats)=fp_stats {writeln!(&mut *fp_profile.borrow_mut(), "{}", serde_json::json!({"block":block,"paired":stats,"evaluated_pairs":ev.evaluated_pairs.len()})).map_err(|e|e.to_string())?;}
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};

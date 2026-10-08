@@ -385,6 +385,7 @@ struct BatchPairFingerprintCache {
 
 impl BatchPairFingerprintCache {
     fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
+        let _stage=crate::fp_profile::Scope::new(0);
         let mut pool_fingerprints = HashMap::new();
         let mut pool_text = HashMap::new();
         let mut bytes = Vec::new();
@@ -403,6 +404,7 @@ impl BatchPairFingerprintCache {
     }
 
     fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let _stage=crate::fp_profile::Scope::new(1);
         let (first, second) = if self.pool_text[a].0 <= self.pool_text[b].0 { (a,b) } else { (b,a) };
         let first_id = self.pool_text[first].0.as_bytes();
         let second_id = self.pool_text[second].0.as_bytes();
@@ -417,6 +419,7 @@ impl BatchPairFingerprintCache {
         format!("bfp4:{}", hex::encode(crate::window::keccak256(&bytes[..used])))
     }
     fn trace_pair(&self, a: &PoolId, b: &PoolId) -> (String, String) {
+        let _stage=crate::fp_profile::Scope::new(2);
         (self.pool_text[a].1.clone(), self.pool_text[b].1.clone())
     }
 }
