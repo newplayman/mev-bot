@@ -50,3 +50,11 @@ def test_metadata_field_change_changes_pointer_audit():
     assert equal['differing_pointer_count'] == 0
     assert changed['differing_pointer_count'] == 1
     assert changed['differences'][0]['pointer'] == '/settings/optimizer/runs'
+
+def test_unsupported_solidity_auxdata_map_is_unknown():
+    digest = b'\x12\x20' + b'x'*32
+    payload = b'\xa3\x64ipfs\x58\x22' + digest + b'\x64solc\x43\x00\x08\x10' + b'\x65other\x01'
+    code = b'logic' + payload + len(payload).to_bytes(2, 'big')
+    parsed = proof.extract_auxdata(code)
+    assert parsed['parse_status'] == 'Unknown'
+    assert parsed['error'] == 'unsupported Solidity auxdata map shape'
