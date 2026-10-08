@@ -263,7 +263,7 @@ def decode_arb_skipped_log(
     t0 = str(topics[0]).lower()
     topic_match_log = (t0 == ARB_SKIPPED_TOPIC0_LOG.lower())
     topic_match_spec = (t0 == ARB_SKIPPED_TOPIC0_SPEC.lower())
-    if not (topic_match_log or topic_match_spec):
+    if not topic_match_log:  # Primary: prompt typo is not an alternate ABI.
         return {"ok": False, "error": f"Topic0 mismatch: {t0}"}
 
     raw_data = str(log.get("data", "0x")).lower()

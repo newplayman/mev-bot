@@ -3,7 +3,7 @@
 
 Verifies:
 1. Strict 9c ABI parsing and dirty padding / alignment rejection.
-2. ArbSkipped and ArbExecuted event log decoding (including topic0 compatibility).
+2. ArbSkipped and ArbExecuted event log decoding (rejecting incorrect prompt topic0).
 3. Exact same target block & hash clustering on real fillsim evidence.
 4. Independent verification of the concrete case: Seq 2 vs Seq 3 @ Target 82970171.
 5. Exact count of the 9 E->S candidates and filtering to the 1 same-route & amount case.
@@ -102,7 +102,7 @@ def test_decode_calldata_unaligned_body():
 
 
 def test_decode_arb_skipped_log_both_topics():
-    """Verify ArbSkipped decoder accepts both observed log topic and spec topic."""
+    """Verify only actual declared ArbSkipped topic is accepted."""
     data = "0" * 62 + "01" + "0" * 60 + "1234"
     log_real = {
         "address": KNOWN_EXECUTOR,
@@ -121,10 +121,7 @@ def test_decode_arb_skipped_log_both_topics():
         "data": "0x" + data,
     }
     res_spec = decode_arb_skipped_log(log_spec, KNOWN_EXECUTOR)
-    assert res_spec["ok"]
-    assert res_spec["guard_index"] == 1
-    assert res_spec["observed_int"] == 0x1234
-    assert res_spec["topic0_standard"] == "SPEC_STANDARD"
+    assert not res_spec["ok"]
 
 
 def test_decode_arb_executed_log():
