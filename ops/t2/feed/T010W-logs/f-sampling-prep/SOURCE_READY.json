@@ -1,0 +1,34 @@
+{
+  "status": "SOURCE_READY",
+  "stage": "T010W-F",
+  "task": "前向采样执行准备与标准 V2 闭合枚举（离线审查与前向准备）",
+  "timestamp_utc": "2026-10-09T02:45:00Z",
+  "branch": "r20/feed-w3leg-sampling-prep",
+  "base_commit_sha": "ba67274c25c9917ce913fbccd209547f9881645b",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-sampling-prep",
+  "source_checksums": {
+    "tools/shadow/w3leg_sampling_prep.py": "052272909fba1602419987e21cdb015c79610456990adf91dd029defffc40f08",
+    "tests/test_w3leg_sampling_prep.py": "47e1677371fe1d6a5a70f9662a9e4f7fe7ffee2c0c241a99b85cbc0a8c90e8f9"
+  },
+  "input_manifest_references": {
+    "formal_input_manifest": "ops/t2/p4/T002-logs/FORMAL_INPUT_MANIFEST_T002_FINAL.json",
+    "formal_input_manifest_sha256": "dd6e6bee80017ce2bb275eae0c6d94dc790c1044e6110d5d5b55bf02e04a070a",
+    "assembled_watchlist_sha256": "83d328569691e28a01cb691333fb8534e8fcb17a939bf344cd2850e8e8125ea3",
+    "assembled_tax_cache_sha256": "25333701736ef8971982a43317df0fd3522330f3b2592562452be4aa405b007f",
+    "assembled_pool_whitelist_sha256": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
+    "assembled_pair_persistence_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+    "assembled_plan_config_sha256": "bde4fd80e964a9c048f02768b24af46d63fb7a036fdea0dadeda9df09551f6ba"
+  },
+  "compliance_verifications": {
+    "immutable_sha_verification_passed": true,
+    "pure_offline_mock_dev": true,
+    "no_live_node_ssh_or_rpc_executed": true,
+    "forbidden_signing_or_wallets_absent": true,
+    "zero_tax_fabrication_forbidden": true,
+    "zero_default_fee_fabrication_forbidden": true,
+    "contract_execution_rate_status": "UNKNOWN",
+    "rejection_diagnostics_preserved": true,
+    "external_tmpdir_enforced": true,
+    "sample_retention_policy_all": true
+  }
+}

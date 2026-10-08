@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-sampling-prep
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 5 items
+
+tests/test_w3leg_sampling_prep.py::test_input_sha_verifications_match_manifest PASSED [ 20%]
+tests/test_w3leg_sampling_prep.py::test_standard_v2_provenance_strict_fail_closed PASSED [ 40%]
+tests/test_w3leg_sampling_prep.py::test_cycle_enumeration_real_degeneracy_reporting PASSED [ 60%]
+tests/test_w3leg_sampling_prep.py::test_statements_dynamic_assembly_and_no_unsupported_adjectives PASSED [ 80%]
+tests/test_w3leg_sampling_prep.py::test_forward_sampling_prep_spec_guardrails PASSED [100%]
+
+============================== 5 passed in 0.22s ===============================

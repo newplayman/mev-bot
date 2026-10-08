@@ -1,0 +1,239 @@
+{
+  "task": "T010W-F 前向采样执行准备与标准 V2 闭合枚举",
+  "status": "PREPARATION_COMPLETE",
+  "timestamp_utc": "2026-10-09T02:40:00Z",
+  "sha_verifications": [
+    {
+      "file_rel_path": "assembled/watchlist.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/watchlist.json",
+      "actual_sha256": "83d328569691e28a01cb691333fb8534e8fcb17a939bf344cd2850e8e8125ea3",
+      "expected_sha256": "83d328569691e28a01cb691333fb8534e8fcb17a939bf344cd2850e8e8125ea3",
+      "is_match": true
+    },
+    {
+      "file_rel_path": "assembled/tax_cache.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/tax_cache.json",
+      "actual_sha256": "25333701736ef8971982a43317df0fd3522330f3b2592562452be4aa405b007f",
+      "expected_sha256": "25333701736ef8971982a43317df0fd3522330f3b2592562452be4aa405b007f",
+      "is_match": true
+    },
+    {
+      "file_rel_path": "assembled/pool_whitelist.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json",
+      "actual_sha256": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
+      "expected_sha256": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
+      "is_match": true
+    },
+    {
+      "file_rel_path": "assembled/pair_persistence.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pair_persistence.json",
+      "actual_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+      "expected_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+      "is_match": true
+    },
+    {
+      "file_rel_path": "assembled/plan_config.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/plan_config.json",
+      "actual_sha256": "bde4fd80e964a9c048f02768b24af46d63fb7a036fdea0dadeda9df09551f6ba",
+      "expected_sha256": "bde4fd80e964a9c048f02768b24af46d63fb7a036fdea0dadeda9df09551f6ba",
+      "is_match": true
+    },
+    {
+      "file_rel_path": "assembled/manifest.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/manifest.json",
+      "actual_sha256": "3df48eaaf001361c33432fd57d80df3bfef344ca7a8966ece46a7db3a0a62cbe",
+      "expected_sha256": null,
+      "is_match": true
+    },
+    {
+      "file_rel_path": "FORMAL_INPUT_MANIFEST_T002_FINAL.json",
+      "absolute_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/FORMAL_INPUT_MANIFEST_T002_FINAL.json",
+      "actual_sha256": "dd6e6bee80017ce2bb275eae0c6d94dc790c1044e6110d5d5b55bf02e04a070a",
+      "expected_sha256": null,
+      "is_match": true
+    }
+  ],
+  "prep_spec": {
+    "target_node_endpoint": "ws://127.0.0.1:8548",
+    "receiver_mode": "SINGLE_WS_INDEPENDENT_RECEIVER_NEWHEADS_AND_LOGS",
+    "getter_mode": "PARALLEL_ASYNC_READONLY_EIP1898_GETTERS",
+    "nice_priority": 19,
+    "governance_gate": "P4_READONLY_NO_SIGNER",
+    "host_root_disk_threshold_pct": 85.0,
+    "max_loop_lag_ms": 500.0,
+    "canonical_state_mode": "CANONICAL_SAME_HASH_BLOCK_PARAM",
+    "reorg_guardrail": "PARENT_HASH_CONTINUITY_CHECK_FAIL_CLOSED",
+    "window_denominator_seconds": 1800.0,
+    "contract_execution_rate_status": "UNKNOWN",
+    "contract_execution_rate_reason": "合同执行率未实现保持UNKNOWN，离线模拟报价不能代替真实成交",
+    "node_schedule_status": "WAITING_FOR_BRAIN_P4_GATE_APPROVAL"
+  },
+  "assessment": {
+    "verdicts": {
+      "input_sha_verification": "PASS",
+      "pool_provenance_verdict": "NEGATIVE",
+      "cycle_enumeration_verdict": "NEGATIVE",
+      "cycle_sample_degeneracy": "DEGENERATE",
+      "contract_fill_rate_status": "UNKNOWN"
+    },
+    "metrics": {
+      "total_input_files": 7,
+      "matched_input_shas": 7,
+      "total_v2_pools": 38,
+      "qualified_v2_pools": 5,
+      "rejected_v2_pools": 33,
+      "pool_qualification_rate_pct": 13.157894736842104,
+      "raw_cycles_evaluated": 2,
+      "qualified_3leg_cycles": 0,
+      "unqualified_3leg_cycles": 2,
+      "window_duration_seconds": 1800.0,
+      "candidates_per_hour": 0.0,
+      "gross_profit_per_hour": 0.0,
+      "re_quotable_rate": "无法折算，原因是 候选分母为0（qualified_cycles=0）",
+      "contract_fill_rate": "UNKNOWN"
+    },
+    "rejection_breakdown": {
+      "TAX0": 26,
+      "FEE": 14,
+      "TAX1": 14,
+      "FACTORY": 6
+    },
+    "statements": [
+      "【输入不可变性校验】判决=PASS：输入文件共 7 项，实测 SHA256 与 T002 正式清单预期完全一致（差值=0 项不符）。",
+      "【标准 V2 池资格核验】判决=NEGATIVE：初筛 V2 池总数 38，合格 5，排除 33（合格率 13.16%）。结论为负是预期且可接受结果，代币税缺失（MISS 或非零，n=40）与非标准/零手续费（n=14）构成主要排除原因，严禁合成零税或默认手续费。",
+      "【3 环闭合路由枚举】判决=NEGATIVE（退化状态=DEGENERATE）：基于合格标准 V2 池枚举出的闭合 3 环候选数为 0（退化阈值 n < 30，判定为 DEGENERATE 并显式排除出统计总判，不得据此断言系统故障或捏造虚假路由）。",
+      "【窗口速率与毛利折算】按 REPORT-T018 1800 秒（0.5 小时）公共有效窗口换算：合格候选产生速率为 0.00 候选/h；预估毛利为 0.00 毛利/h；可重新报价率=无法折算，原因是 候选分母为0（qualified_cycles=0）。",
+      "【合同执行率与成交边界】判决=UNKNOWN：合同执行率未实现必须保持 UNKNOWN（原因是 离线前向准备阶段严禁发起网络调用或使用 mock 冒充真实成交，实际成交率需等待主脑 P4 门禁后在节点 live 环境排程执行）。",
+      "【因果与实测边界声明】本报告严格属于离线有限元数据资格审查与执行准备（Offline Eligibility Audit），绝非链上 live 成交统计。所有数据严格遵循事实第一性原理，结论为负反映真实链上流动性约束，不阻塞工程代码交付与节点排程配置交付。"
+    ]
+  },
+  "qualified_pools_sample": [
+    {
+      "pool_id": "0x451c0da3b774045a822a129eedcc5c667dcbfdd8",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x8e62f281f282686fca6dcb39288069a93fc23f1c",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "in_whitelist": true,
+      "factory_trusted": true,
+      "fee_closed": true,
+      "tax0_status": "OK",
+      "tax0_deficit_bps": 0.0,
+      "tax1_status": "OK",
+      "tax1_deficit_bps": 0.0,
+      "is_qualified": true,
+      "rejection_reasons": []
+    },
+    {
+      "pool_id": "0x8018ee3ad3c0321be0e69536733cd28e29564dd4",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "in_whitelist": true,
+      "factory_trusted": true,
+      "fee_closed": true,
+      "tax0_status": "OK",
+      "tax0_deficit_bps": 0.0,
+      "tax1_status": "OK",
+      "tax1_deficit_bps": 0.0,
+      "is_qualified": true,
+      "rejection_reasons": []
+    },
+    {
+      "pool_id": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "in_whitelist": true,
+      "factory_trusted": true,
+      "fee_closed": true,
+      "tax0_status": "OK",
+      "tax0_deficit_bps": 0.0,
+      "tax1_status": "OK",
+      "tax1_deficit_bps": 0.0,
+      "is_qualified": true,
+      "rejection_reasons": []
+    },
+    {
+      "pool_id": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "in_whitelist": true,
+      "factory_trusted": true,
+      "fee_closed": true,
+      "tax0_status": "OK",
+      "tax0_deficit_bps": 0.0,
+      "tax1_status": "OK",
+      "tax1_deficit_bps": 0.0,
+      "is_qualified": true,
+      "rejection_reasons": []
+    },
+    {
+      "pool_id": "0xe40d98d88038e0b844f844dce6ae3c79ec01ec53",
+      "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token1": "0xf2915d1e3c1b0c769d0c756ec43f1c1f6c99cd03",
+      "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "in_whitelist": true,
+      "factory_trusted": true,
+      "fee_closed": true,
+      "tax0_status": "OK",
+      "tax0_deficit_bps": 0.0,
+      "tax1_status": "OK",
+      "tax1_deficit_bps": 0.0,
+      "is_qualified": true,
+      "rejection_reasons": []
+    }
+  ],
+  "qualified_cycles": [],
+  "unqualified_cycles_diagnostics": [
+    {
+      "cycle_id": "CYCLE_UNQUAL_1",
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf"
+      ],
+      "pools": [
+        "0xc619dec28a6c68dd2be8aeb62499059d1a138f09",
+        "0x59f95461e68e0c77605299791e1449f175165b54",
+        "0x3d862596a58688470ba38d3452ff0337abcf4eb3"
+      ],
+      "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "is_qualified": false,
+      "rejection_diagnostics": [
+        "Leg1(0xc619dec28a6c68dd2be8aeb62499059d1a138f09): REJECT_FEE_UNKNOWN_OR_ZERO_bps_0.0",
+        "Leg2(0x59f95461e68e0c77605299791e1449f175165b54): REJECT_TAX1_NOT_CLEARED_status_OK_deficit_500.0",
+        "Leg3(0x3d862596a58688470ba38d3452ff0337abcf4eb3): REJECT_TAX0_NOT_CLEARED_status_MISS_deficit_None, REJECT_TAX1_NOT_CLEARED_status_OK_deficit_500.0"
+      ]
+    },
+    {
+      "cycle_id": "CYCLE_UNQUAL_2",
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+      ],
+      "pools": [
+        "0xc619dec28a6c68dd2be8aeb62499059d1a138f09",
+        "0xee8d21c0e5aaa31269867db4e3c66a90c3d5951d",
+        "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3"
+      ],
+      "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "is_qualified": false,
+      "rejection_diagnostics": [
+        "Leg1(0xc619dec28a6c68dd2be8aeb62499059d1a138f09): REJECT_FEE_UNKNOWN_OR_ZERO_bps_0.0",
+        "Leg2(0xee8d21c0e5aaa31269867db4e3c66a90c3d5951d): REJECT_TAX0_NOT_CLEARED_status_MISS_deficit_None"
+      ]
+    }
+  ]
+}

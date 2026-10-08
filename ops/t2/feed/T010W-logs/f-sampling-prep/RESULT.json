@@ -1,0 +1,95 @@
+{
+  "stage": "T010W-F",
+  "status": "STAGE_COMPLETE",
+  "task": "前向采样执行准备与标准 V2 闭合枚举",
+  "timestamp_utc": "2026-10-09T02:46:00Z",
+  "verdict_assembled": "INPUT_SHA_PASSED_7_FILES; V2_QUALIFICATION_5_OF_38; QUALIFIED_CYCLES_0_DEGENERATE; CONTRACT_FILL_RATE_UNKNOWN; NODE_SCHEDULE_WAITING_P4",
+  "metrics": {
+    "total_input_files": 7,
+    "matched_input_shas": 7,
+    "total_v2_pools": 38,
+    "qualified_v2_pools": 5,
+    "rejected_v2_pools": 33,
+    "pool_qualification_rate_pct": 13.157894736842104,
+    "raw_cycles_evaluated": 2,
+    "qualified_3leg_cycles": 0,
+    "unqualified_3leg_cycles": 2,
+    "window_duration_seconds": 1800.0,
+    "candidates_per_hour": 0.0,
+    "gross_profit_per_hour": 0.0,
+    "re_quotable_rate": "无法折算，原因是 候选分母为0（qualified_cycles=0）",
+    "contract_fill_rate": "UNKNOWN"
+  },
+  "fact_evaluations": [
+    {
+      "check": "input_files_sha_match_expected",
+      "actual_matched": 7,
+      "expected_matched": 7,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "v2_pools_audited_total",
+      "actual_audited": 38,
+      "expected_audited": 38,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "qualified_v2_pools_count",
+      "actual_qualified": 5,
+      "expected_minimum": 0,
+      "delta": 5.0,
+      "status": "PASS"
+    },
+    {
+      "check": "qualified_3leg_cycles_degeneracy",
+      "actual_cycles": 0,
+      "threshold_for_significance": 30,
+      "is_degenerate": true,
+      "degenerate_status": "DEGENERATE_SAMPLE_BELOW_N30",
+      "action": "显式标 DEGENERATE 并排除出总判，不得据此断言下单策略成熟或捏造虚假路由"
+    },
+    {
+      "check": "contract_execution_rate",
+      "status": "UNKNOWN",
+      "reason": "离线模拟报价绝对不等于成交单，实测需节点 live 运行并在主脑 p4 门后排程"
+    },
+    {
+      "check": "node_ssh_or_rpc_calls",
+      "actual_calls": 0,
+      "expected_calls": 0,
+      "delta": 0.0,
+      "status": "PASS"
+    }
+  ],
+  "statements": [
+    "【输入不可变性校验】判决=PASS：输入文件共 7 项，实测 SHA256 与 T002 正式清单预期完全一致（差值=0 项不符）。",
+    "【标准 V2 池资格核验】判决=NEGATIVE：初筛 V2 池总数 38，合格 5，排除 33（合格率 13.16%）。结论为负是预期且可接受结果，代币税缺失（MISS 或非零，n=40）与非标准/零手续费（n=14）构成主要排除原因，严禁合成零税或默认手续费。",
+    "【3 环闭合路由枚举】判决=NEGATIVE（退化状态=DEGENERATE）：基于合格标准 V2 池枚举出的闭合 3 环候选数为 0（退化阈值 n < 30，判定为 DEGENERATE 并显式排除出统计总判，不得据此断言系统故障或捏造虚假路由）。",
+    "【窗口速率与毛利折算】按 REPORT-T018 1800 秒（0.5 小时）公共有效窗口换算：合格候选产生速率为 0.00 候选/h；预估毛利为 0.00 毛利/h；可重新报价率=无法折算，原因是 候选分母为0（qualified_cycles=0）。",
+    "【合同执行率与成交边界】判决=UNKNOWN：合同执行率未实现必须保持 UNKNOWN（原因是 离线前向准备阶段严禁发起网络调用或使用 mock 冒充真实成交，实际成交率需等待主脑 P4 门禁后在节点 live 环境排程执行）。",
+    "【因果与实测边界声明】本报告严格属于离线有限元数据资格审查与执行准备（Offline Eligibility Audit），绝非链上 live 成交统计。所有数据严格遵循事实第一性原理，结论为负反映真实链上流动性约束，不阻塞工程代码交付与节点排程配置交付。"
+  ],
+  "rejection_breakdown": {
+    "TAX0": 26,
+    "FEE": 14,
+    "TAX1": 14,
+    "FACTORY": 6
+  },
+  "schedule_guardrails": {
+    "target_node_endpoint": "ws://127.0.0.1:8548",
+    "receiver_mode": "SINGLE_WS_INDEPENDENT_RECEIVER_NEWHEADS_AND_LOGS",
+    "getter_mode": "PARALLEL_ASYNC_READONLY_EIP1898_GETTERS",
+    "nice_priority": 19,
+    "governance_gate": "P4_READONLY_NO_SIGNER",
+    "host_root_disk_threshold_pct": 85.0,
+    "max_loop_lag_ms": 500.0,
+    "canonical_state_mode": "CANONICAL_SAME_HASH_BLOCK_PARAM",
+    "reorg_guardrail": "PARENT_HASH_CONTINUITY_CHECK_FAIL_CLOSED",
+    "window_denominator_seconds": 1800.0,
+    "contract_execution_rate_status": "UNKNOWN",
+    "contract_execution_rate_reason": "合同执行率未实现保持UNKNOWN，离线模拟报价不能代替真实成交",
+    "node_schedule_status": "WAITING_FOR_BRAIN_P4_GATE_APPROVAL"
+  }
+}

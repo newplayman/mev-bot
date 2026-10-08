@@ -1,0 +1,29 @@
+{
+  "status": "SOURCE_SAFE_FOR_TESTS",
+  "stage": "T010W-F",
+  "task": "前向采样执行准备与标准 V2 闭合枚举",
+  "timestamp_utc": "2026-10-09T02:44:00Z",
+  "branch": "r20/feed-w3leg-sampling-prep",
+  "base_commit": "ba67274c25c9917ce913fbccd209547f9881645b",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-sampling-prep",
+  "source_checksums": {
+    "tools/shadow/w3leg_sampling_prep.py": "052272909fba1602419987e21cdb015c79610456990adf91dd029defffc40f08",
+    "tests/test_w3leg_sampling_prep.py": "47e1677371fe1d6a5a70f9662a9e4f7fe7ffee2c0c241a99b85cbc0a8c90e8f9"
+  },
+  "safety_disciplines": {
+    "rm_and_deletion_forbidden": true,
+    "temporary_directory_fixture_forbidden": true,
+    "pytest_tmp_retention_all_enforced": true,
+    "external_tmpdir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/tmp",
+    "external_sample_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/tmp/f-sampling-prep-samples",
+    "no_live_node_or_rpc_executed": true,
+    "no_private_keys_or_signing": true,
+    "pure_offline_mock_dev": true,
+    "zero_tax_fabrication_forbidden": true,
+    "zero_denominator_degeneracy_reporting_enforced": true
+  },
+  "parent_allow_status": {
+    "waiting_for_parent_allow_tests_md": true,
+    "file_present": false
+  }
+}
