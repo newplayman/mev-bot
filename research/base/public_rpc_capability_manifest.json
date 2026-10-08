@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-10-08T18:21:48+00:00",
+  "generated_utc": "2026-10-08T18:26:08+00:00",
   "probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json",
   "chains": {
     "base": {
@@ -155,14 +155,15 @@
         "rps_limit": 0.5,
         "head_block_reference": "0x96a029b",
         "code_presence_probe": "official PoolTogether OP factory eth_getCode returned 4369 bytes",
-        "evidence_state": "measured_low_rate_sample; one 1000-block eth_getLogs returned successfully with zero logs; eth_call factory enumeration and pair getters succeeded; no archive/trace claim",
+        "evidence_state": "measured_low_rate_sample; one 1000-block eth_getLogs succeeded with 3-address OR; 74-address OR returned HTTPError_403; eth_call factory enumeration/pair getters succeeded; no archive/trace claim",
         "logs_probe": "PoolTogether OP factory PairCreated and three latest pairs Swap topic sampled over [157941428,157942427]; both queries returned zero logs",
         "factory_total_pairs": 74,
         "factory_pair_indexes_sampled": [
           71,
           72,
           73
-        ]
+        ],
+        "address_filter_evidence": "One 3-address OR filter eth_getLogs request succeeded at 1000 blocks (0 logs); one 74-address OR filter at 1000 blocks returned HTTPError_403 (request 349d8a74be924ee2bb6cf3e449d8a96c). Maximum accepted address count remains unknown."
       },
       "op_publicnode_ws": {
         "capabilities": [],
