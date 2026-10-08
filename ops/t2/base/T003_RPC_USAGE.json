@@ -3,8 +3,8 @@
   "status": "first_round_evidence_limited",
   "provider_alias": "env-file:RPC_BASE_ALCHEMY_HTTP",
   "chain_id": 8453,
-  "calls_total": 225,
-  "calls_by_method": {
+  "durable_counter_calls": 225,
+  "durable_counter_calls_by_method": {
     "eth_chainId": 9,
     "eth_blockNumber": 5,
     "eth_getLogs": 13,
@@ -15,8 +15,24 @@
     "eth_getTransactionReceipt": 5,
     "eth_getCode": 29
   },
+  "separate_rpcpool_ledger_calls": 9,
+  "separate_rpcpool_ledger_method_counts": {
+    "eth_chainId": 1,
+    "eth_blockNumber": 1,
+    "eth_getLogs": 7
+  },
+  "separate_probe_ledger_calls": 8,
+  "separate_probe_ledger_details": {
+    "range_probe": 2,
+    "span_probe": 3,
+    "inventory_probe": 3
+  },
+  "unique_rpc_requests_exact": "unknown",
+  "registered_calls_lower_bound": 225,
+  "registered_calls_upper_bound": 242,
+  "deduplication_note": "No seed provenance or per-request ID proves whether separate RpcPool ledgers were included in the durable counter. Do not add these ledgers as an exact total or claim 225 is fully deduplicated.",
   "call_budget_first_round": 5000,
-  "calls_remaining_first_round": 4775,
+  "calls_remaining_if_durable_counter_only": 4775,
   "budget_bytes": 5368709120,
   "data_bytes": 35041,
   "data_file_count": 16,
@@ -24,7 +40,7 @@
   "formal_full_history_scan_started": false,
   "historical_logs_scanned_as_complete_range": false,
   "data_directory": "/Volumes/My Passport/Local-Migrations/base-research-data/T-003",
-  "usage_state_source": "rpc_usage_state.json (cumulative durable counter; do not add it again to probe ledgers)",
-  "scope_note": "Includes T-003 direct RPC probes, pair inventory, selected pair window, block/code checks, transaction enrichment, and receipt fee check. Selected-window evidence only; not full-history census. OP was not queried because configured OP alias returned Base chainId 8453 in prior verification and public endpoint was unavailable.",
-  "rpc_calls_are_requests_not_cu": "Alchemy CU billing is not measured in this ledger."
+  "usage_state_source": "rpc_usage_state.json (durable counter; separate ledgers retained individually)",
+  "scope_note": "Includes selected Base factory probes, inventory, swap window, block/code checks, transaction enrichment and fee check. OP was not scanned.",
+  "cu_note": "Durable request counter is not an Alchemy CU ledger; CU is not precisely measured here."
 }

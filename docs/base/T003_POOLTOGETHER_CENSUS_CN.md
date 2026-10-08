@@ -20,7 +20,7 @@ PairCreated ABI 有冲突：官方 factory 文档/浏览器 ABI 的 `targetAucti
 
 ## 覆盖、预算与可行性
 
-精确首轮调用累计 225 次（方法明细及字节数见外置 `T003_RPC_USAGE.json`；范围见 `coverage_manifest.json`）。真实样本不是连续区间覆盖，故覆盖比例未知。基于已观测的当前 factory 代码区块 14506825 至 pair 清单 head 52343327，包含 37,836,503 个区块。按实测单次 `eth_getLogs` 只接受至多 10 块的当前能力，一个事件 filter 需要 3,783,651 个请求，0.5 RPS 约 87.58 天；按官方 Alchemy 文档 Base 每次 `eth_getLogs` 60 CU 假设约 227,019,060 CU。多个事件地址/filter 会继续增加。该计算是容量估算，不声称网络上限永久不变。
+durable `rpc_usage_state.json` 记录 225 次调用；T-002 RpcPool 的独立 ledger 记录 9 次，三个 probe ledger 合记 8 次。缺少 seed 来源和逐请求 ID，无法证明这些是否已计入 durable counter，因此精确去重总数未知；已登记计数界为 225–242，不把 225 声称为全来源去重总数。外置 `T003_RPC_USAGE.json` 区分 durable method counts 与 ledger totals，范围见 `coverage_manifest.json`。真实样本不是连续区间覆盖，故覆盖比例未知。基于已观测的当前 factory 代码区块 14506825 至 pair 清单 head 52343327，包含 37,836,503 个区块。按实测单次 `eth_getLogs` 只接受至多 10 块的当前能力，一个事件 filter 需要 3,783,651 个请求，0.5 RPS 约 87.58 天；按官方 Alchemy 文档 Base 每次 `eth_getLogs` 60 CU 假设约 227,019,060 CU。多个事件地址/filter 会继续增加。该计算是容量估算，不声称网络上限永久不变。
 
 Alchemy Base 实测十块成功、十一块失败；T-002 记录更广跨度探测也观察到十块成功、十一块及更大范围失败。公共 Base/OP 端点不可用。配置为 OP 的环境别名曾返回 chainId 8453 而非 OP chainId 10，因此没有用它采 OP；本轮不列 OP 覆盖。官方 free tier 文档列 `eth_getLogs` 60 CU 及 Base range 10：[Alchemy eth_getLogs](https://www.alchemy.com/docs/chains/ethereum/ethereum-api-endpoints/eth-get-logs)。若可用额度充足，30 天 Base 单 filter 粗估 129,600 请求、7.776M CU、0.5 RPS 下约 72 小时，理论上可能落在 30M CU 月档内；须先确认共享账户余额并确认不同 filter 的请求数。
 
