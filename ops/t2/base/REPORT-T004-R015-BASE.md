@@ -83,3 +83,23 @@ poll_ranges 52346526 52353758
 git diff --check: passed
 AST_OK research/base/scan_morpho_r015_base.py
 ```
+
+## Canonical shared-RPC 窗口用量快照
+
+只读冻结 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl` 中 `2026-10-08T23:06:00Z` 至 `2026-10-08T23:30:53Z`（含 cutoff）记录；该窗口包含多条并行研究线，**是全共享窗口，不是本 BASE 子任务独占统计**。按 `outcome=begin` 的唯一 request ID 计数，并关联同 request/attempt 的结果：共 384 begins、384 个唯一 request IDs、384 个唯一 attempt IDs；356 success、27 error、1 个在冻结点尚无终态。下表每项记作 `method:begin(ok/error/pending)`；每行的 begin、request ID 与 attempt ID 数相同。
+
+| Provider | Begin | Success / error / pending | Method 计数 `begin(ok/error/pending)` |
+|---|---:|---:|---|
+| alchemy_base | 4 | 4 / 0 / 0 | `eth_blockNumber:1(1/0/0)`; `eth_chainId:2(2/0/0)`; `eth_getCode:1(1/0/0)` |
+| alchemy_op | 4 | 4 / 0 / 0 | `eth_blockNumber:1(1/0/0)`; `eth_chainId:2(2/0/0)`; `eth_getLogs:1(1/0/0)` |
+| base_developer_access | 37 | 28 / 9 / 0 | `eth_blockNumber:7(6/1/0)`; `eth_call:15(8/7/0)`; `eth_chainId:14(14/0/0)`; `eth_getBlockByNumber:1(0/1/0)` |
+| base_public | 83 | 79 / 4 / 0 | `eth_blockNumber:12(12/0/0)`; `eth_call:16(13/3/0)`; `eth_chainId:22(22/0/0)`; `eth_getBlockByNumber:31(31/0/0)`; `eth_getLogs:1(0/1/0)`; `eth_getTransactionReceipt:1(1/0/0)` |
+| base_publicnode | 40 | 33 / 7 / 0 | `eth_blockNumber:8(8/0/0)`; `eth_chainId:12(12/0/0)`; `eth_getBlockByNumber:3(2/1/0)`; `eth_getLogs:16(10/6/0)`; `eth_getTransactionByHash:1(1/0/0)` |
+| base_tenderly | 89 | 84 / 5 / 0 | `eth_blockNumber:6(6/0/0)`; `eth_call:63(59/4/0)`; `eth_chainId:13(12/1/0)`; `eth_getBlockByNumber:7(7/0/0)` |
+| blockscout_pro | 117 | 116 / 0 / 1 | `blockscout_pro_address_logs:117(116/0/1)` |
+| op_public | 1 | 0 / 1 / 0 | `eth_chainId:1(0/1/0)` |
+| op_publicnode | 9 | 8 / 1 / 0 | `eth_blockNumber:3(3/0/0)`; `eth_chainId:4(4/0/0)`; `eth_getBlockByNumber:1(1/0/0)`; `eth_getLogs:1(0/1/0)` |
+
+Alchemy 在此共享窗口有 8 begins。ledger 中带明示 fallback reason 的 6 条为：`no_public_endpoint_configured` 4 次（Base/OP 的 chainId、blockNumber），`all_public_failed` 1 次（OP `eth_getLogs`），`public_historical_depth_unverified` 1 次（Base 历史 `eth_getCode`）。对应 request IDs 依次为 `358eb0f0973044009cd28ef4a982f3cc`、`800ac560d6714c558fdd70e79384504c`、`91ea4268a4f442478116669ca0e7c68a`、`ba07982895ef44c6b87699c6b3f9aaf0`、`6f0aee10a1c24fa197a73f109aec2ab7`、`3750db0696e04cbc959558c907bf9e36`。另有 Base 与 OP 各 1 次初始 `eth_chainId` begin 没有 reason 字段（`ee34e6931bb944bd820c6d2c04f7bd4a`、`9e3a48b138d44432a0a8ac22970c309a`），保留为“reason 未记录/初始化校验”，不推断成兜底。所有 Alchemy 请求结果均成功；这组数据包含其他任务请求，不能全部归因于本报告。
+
+Blockscout PRO 最新已测余额来自冻结窗口内 `2026-10-08T23:30:52.209132Z` 成功事件，request ID `53fd494f228e4630919ed99eb4c0ac04`：`credits_remaining=76,580`、`credit_limit=100,000`。响应未直接返回 `credits_used`；按额度减余额推导为 23,420（23.42%），外部账户基线/其他客户端消耗未知。RpcPool 的 80% 守卫阈值为余额 `<=20,000`（等价额度使用量 `>=80,000`）；该冻结值尚未触发阈值。Blockscout 本身按 0.1 RPS 运行；PRO 窗口共有 117 个 begin，不能把 request 数直接换算为 credit 数。
