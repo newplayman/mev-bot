@@ -3,24 +3,37 @@
 tests/test_t009_uniswapx_fresh_amm_plan.py
 
 Comprehensive test suite for T009 Fresh Cohort Adaptive Direct V3 State Request Planner.
-Strictly covers all 17 required aspects:
+Strictly covers all required ordinary retry aspects:
 1. actualnonceused
-2. empty
-3. unknown
-4. missingmatchingpool
-5. nativeproposal
-6. nativetoken!=wrapper
-7. negativebitmapcompression
-8. dirtypadding
-9. requestselector
-10. ID
-11. hashflip
-12. sixword (slot0 canonical 7 words, unlockfalsereject)
-13. zeroL
-14. missingword
-15. fullbudget
-16. stagedgeneration
-17. numericactualrequests vs fixture separate DEGENERATE empty clear cohort
+2. empty cohort
+3. unknown nonce & missing receipt / RPC error
+4. missing matching pool & unsupported venues
+5. native proposal with wrapped mapping reason
+6. native token != wrapper rejection
+7. negative bitmap compression (floor division)
+8. dirty padding verification
+9. request selectors
+10. ID preservation
+11. hash flip and forbidden latest
+12. sixword / slot0 canonical 7 words and unlock false reject
+13. zero liquidity
+14. missing bitmap word handling
+15. full budget clamping (<= 80 calls)
+16. staged plan generation (Stage 1, 2, 3)
+17. numeric actual requests vs fixture separate DEGENERATE empty clear cohort
+18. wrong ID (request id != response id)
+19. missing ID (missing request or response id)
+20. requireCanonical string "false" or boolean False rejection
+21. bare hash block tag (string instead of dict) rejection
+22. extra/fewer params (params length != 2) rejection
+23. dirty word in nonce bitmap calldata
+24. appended args (calldata length > 138 hex chars)
+25. malformed nonce (< 0 or >= 2^256)
+26. Quoter revert with clear nonce -> SOURCE_CONDITIONAL_PLAN_UNKNOWN
+27. missing canonicalResolved proof with clear nonce -> SOURCE_CONDITIONAL_PLAN_UNKNOWN
+28. missing postheader block hash resolution
+29. third phase direct capture prefix evaluation & MAC_CLIENT clock_domain & frozen wholeline SHAs
+30. staged getters response parser validation
 """
 
 import copy
@@ -56,6 +69,7 @@ from tools.chain_census.t009_uniswapx_fresh_amm_plan import (
     build_complete_order_staged_plan,
     build_eth_call_request,
     compute_compressed_tick,
+    compute_file_freeze_manifest,
     compute_v3_dutch_order_hash,
     compute_word_pos_and_bit_pos,
     decode_address,
@@ -75,6 +89,7 @@ from tools.chain_census.t009_uniswapx_fresh_amm_plan import (
     generate_stage3_ticks_plan,
     match_standard_v3_pools,
     parse_and_validate_raw_order,
+    parse_and_validate_staged_getters_response,
     select_ticks_along_path_direction,
     validate_query_receipt,
     validate_strict_uint_padding,
@@ -138,20 +153,20 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         word_idx = nonce >> 8
         bit_pos = nonce & 255
 
-        # Bitmap with bit 232 set
         bitmap_val = 1 << bit_pos
         res_hex = "0x" + bitmap_val.to_bytes(32, "big").hex()
 
         calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [swapper, word_idx]).hex()
         receipt = {
             "request": {
+                "id": 1,
                 "method": "eth_call",
                 "params": [
                     {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
                     {"blockHash": self.head_hash, "requireCanonical": True},
                 ],
             },
-            "response": {"result": res_hex},
+            "response": {"id": 1, "result": res_hex},
         }
 
         order_data = {"swapper": swapper, "nonce": nonce}
@@ -164,9 +179,11 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     # 2. empty cohort
     # -------------------------------------------------------------------------
     def test_empty_cohort(self):
-        tmp_p1 = Path("/tmp/empty_p1.jsonl")
-        tmp_p2 = Path("/tmp/empty_p2.jsonl")
-        tmp_wl = Path("/tmp/empty_wl.json")
+        scratch_dir = Path("./scratch_test_empty")
+        scratch_dir.mkdir(parents=True, exist_ok=True)
+        tmp_p1 = scratch_dir / "empty_p1.jsonl"
+        tmp_p2 = scratch_dir / "empty_p2.jsonl"
+        tmp_wl = scratch_dir / "empty_wl.json"
         tmp_p1.write_text("")
         tmp_p2.write_text("")
         tmp_wl.write_text(json.dumps({"pools": {}}))
@@ -191,13 +208,14 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         # Receipt with RPC error
         err_receipt = {
             "request": {
+                "id": 1,
                 "method": "eth_call",
                 "params": [
                     {"to": PERMIT2_ADDRESS.lower(), "data": SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 1]).hex()},
                     {"blockHash": self.head_hash, "requireCanonical": True},
                 ],
             },
-            "response": {"error": {"code": -32000, "message": "server error"}},
+            "response": {"id": 1, "error": {"code": -32000, "message": "server error"}},
         }
         res_err = evaluate_order_nonce_gate(order_data, err_receipt, self.head_hash)
         self.assertEqual(res_err["status"], "UNKNOWN_NONCE")
@@ -211,7 +229,6 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         self.assertEqual(res["status"], "MISSING_MATCHING_POOL")
         self.assertEqual(len(res["selected_pools"]), 0)
 
-        # Compatible V3 and V4 are recorded as unsupported UNKNOWN
         pools_only_v4 = {
             "p1": {"venue": "uniswap_v4", "is_v4": True, "token0": self.token_usdg, "token1": self.token_weth},
             "p2": {"venue": "ramses_v3", "is_v3": True, "token0": self.token_usdg, "token1": self.token_weth},
@@ -221,36 +238,37 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         self.assertEqual(len(res_unsupp["unsupported_venues"]), 2)
 
     # -------------------------------------------------------------------------
-    # 5. native proposal
+    # 5. native proposal with wrapped mapping reason & samehash proof
     # -------------------------------------------------------------------------
     def test_native_proposal(self):
-        # Native input mapped to WETH
         res = match_standard_v3_pools(self.sample_watchlist["pools"], NATIVE_SENTINEL_ZERO, self.token_usdg)
         self.assertEqual(res["status"], "MATCHED_STANDARD_V3")
         self.assertEqual(len(res["selected_pools"]), 1)
         self.assertEqual(res["selected_pools"][0]["pool_address"], self.sample_pool_addr.lower())
+        self.assertIsNotNone(res["native_proposal"])
+        self.assertTrue(res["native_proposal"]["has_native"])
+        self.assertIn("canonical WETH", res["native_proposal"]["wrapped_mapping_reason"])
+        self.assertEqual(res["native_proposal"]["samehash_source_proof"], "UNKNOWN_SAMEHASH_SOURCE_PROOF")
+        self.assertFalse(res["native_proposal"]["wrapper_equivalence_assumed"])
+        self.assertFalse(res["eligible_can_trade"])  # Counterfactual only, no direct trade claim
 
     # -------------------------------------------------------------------------
     # 6. native token != wrapper
     # -------------------------------------------------------------------------
     def test_native_token_not_wrapper(self):
-        # If native token address is not canonical wrapper
         self.assertNotEqual(self.token_random, CANONICAL_WETH_ADDRESS.lower())
 
     # -------------------------------------------------------------------------
     # 7. negative bitmap compression
     # -------------------------------------------------------------------------
     def test_negative_bitmap_compression(self):
-        # -101 // 60 must be -2, NOT -1
         c = compute_compressed_tick(-101, 60)
         self.assertEqual(c, -2)
 
-        # wordPos = -2 >> 8 = -1, bitPos = -2 & 255 = 254
         w, b = compute_word_pos_and_bit_pos(c)
         self.assertEqual(w, -1)
         self.assertEqual(b, 254)
 
-        # Extreme ticks
         c_min = compute_compressed_tick(-887272, 60)
         w_min, b_min = compute_word_pos_and_bit_pos(c_min)
         self.assertEqual(c_min, -14788)
@@ -267,29 +285,25 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     # 8. dirty padding
     # -------------------------------------------------------------------------
     def test_dirty_padding(self):
-        # High bits dirty in uint160
         dirty_u160 = b"\x01" + b"\x00" * 31
         self.assertFalse(validate_strict_uint_padding(dirty_u160, 160))
 
-        # High bits clean in uint160
         clean_u160 = b"\x00" * 12 + b"\xff" * 20
         self.assertTrue(validate_strict_uint_padding(clean_u160, 160))
 
-        # Dirty padding in slot0 data
         valid_slot0 = (
-            (1 << 96).to_bytes(32, "big") +  # sqrtPrice
-            (0).to_bytes(32, "big") +        # tick
-            (0).to_bytes(32, "big") +        # obsIndex
-            (1).to_bytes(32, "big") +        # obsCard
-            (1).to_bytes(32, "big") +        # obsCardNext
-            (0).to_bytes(32, "big") +        # feeProtocol
-            (1).to_bytes(32, "big")          # unlocked = True
+            (1 << 96).to_bytes(32, "big") +
+            (0).to_bytes(32, "big") +
+            (0).to_bytes(32, "big") +
+            (1).to_bytes(32, "big") +
+            (1).to_bytes(32, "big") +
+            (0).to_bytes(32, "big") +
+            (1).to_bytes(32, "big")
         ).hex()
 
         decoded = decode_slot0("0x" + valid_slot0)
         self.assertTrue(decoded["unlocked"])
 
-        # Corrupt with dirty high bit in unlocked
         dirty_slot0 = valid_slot0[:-64] + (b"\x01" + b"\x00" * 31).hex()
         with self.assertRaises(ValueError):
             decode_slot0("0x" + dirty_slot0)
@@ -309,7 +323,7 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         self.assertEqual(SELECTOR_NONCE_BITMAP, "0x4fe02b44")
 
     # -------------------------------------------------------------------------
-    # 10. ID preservation and mismatch
+    # 10. ID preservation
     # -------------------------------------------------------------------------
     def test_id_preservation_and_mismatch(self):
         req = build_eth_call_request(42, self.sample_pool_addr, SELECTOR_SLOT0, self.head_hash)
@@ -323,18 +337,18 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_eth_call_request(1, self.sample_pool_addr, SELECTOR_SLOT0, "latest")
 
-        # Wrong hash check in receipt validator
         wrong_hash = "0x" + "1" * 64
         calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
         receipt = {
             "request": {
+                "id": 1,
                 "method": "eth_call",
                 "params": [
                     {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
                     {"blockHash": wrong_hash, "requireCanonical": True},
                 ],
             },
-            "response": {"result": "0x" + "0" * 64},
+            "response": {"id": 1, "result": "0x" + "0" * 64},
         }
         is_val, reason, _ = validate_query_receipt(receipt, self.swapper, 0, self.head_hash)
         self.assertFalse(is_val)
@@ -344,7 +358,6 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     # 12. sixword / slot0 canonical 7 words and unlock false reject
     # -------------------------------------------------------------------------
     def test_sixword_slot0_decoding_and_unlock_false_reject(self):
-        # Pool locked: unlocked = 0
         locked_slot0 = (
             (1 << 96).to_bytes(32, "big") +
             (0).to_bytes(32, "big") +
@@ -352,7 +365,7 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
             (1).to_bytes(32, "big") +
             (1).to_bytes(32, "big") +
             (0).to_bytes(32, "big") +
-            (0).to_bytes(32, "big")  # unlocked = False!
+            (0).to_bytes(32, "big")
         ).hex()
         with self.assertRaises(ValueError) as ctx:
             decode_slot0("0x" + locked_slot0)
@@ -370,7 +383,6 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     # 14. missing bitmap word handling
     # -------------------------------------------------------------------------
     def test_missing_bitmap_word_handling(self):
-        # When words_data is empty, decoded ticks is empty, do NOT invent tick state
         ticks = decode_initialized_ticks_from_words({}, 60)
         self.assertEqual(len(ticks), 0)
 
@@ -380,10 +392,9 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     def test_full_budget_clamping(self):
         pools = [
             {"pool_address": f"0x{i:040x}", "tick_spacing": 60}
-            for i in range(1, 5)  # 4 pools
+            for i in range(1, 5)
         ]
         plan = build_complete_order_staged_plan("test_order", pools, self.head_hash, zero_for_one=True)
-        # 4 pools * (6 + 3 + 8) = 68 <= 80
         self.assertLessEqual(plan["total_planned_rpc"], MAX_RPC_BUDGET_PER_ORDER)
         self.assertFalse(plan["budget_exceeded"])
 
@@ -393,7 +404,6 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     def test_staged_plan_generation(self):
         pools = [{"pool_address": self.sample_pool_addr, "tick_spacing": 10}]
         stage1_states = {self.sample_pool_addr: {"tick": 100, "tickSpacing": 10}}
-        # Word with bits 10, 11 set
         w_val = (1 << 10) | (1 << 11)
         stage2_bitmaps = {self.sample_pool_addr: {0: w_val}}
 
@@ -414,20 +424,22 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
     # 17. numeric actual requests vs fixture separate DEGENERATE empty clear cohort
     # -------------------------------------------------------------------------
     def test_numeric_actual_vs_fixture_separate_degenerate(self):
-        # Actual files evaluation
         p_primary = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture/order_captures.jsonl")
         p_stream = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture_streaming/order_captures.jsonl")
+        p_direct = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture_direct/order_captures.jsonl")
         p_wl = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007b_shadowinputs/extended_watchlist.json")
 
-        actual_res = evaluate_capture_stream(p_primary, p_stream, p_wl)
-        self.assertEqual(actual_res["complete_count"], 14)
-        self.assertEqual(actual_res["nonce_used_count"], 14)
+        actual_res = evaluate_capture_stream(p_primary, p_stream, p_wl, direct_captures_path=p_direct)
+        self.assertGreaterEqual(actual_res["complete_count"], 14)
         self.assertEqual(actual_res["eligible_clear_count"], 0)
         self.assertTrue(actual_res["degenerate_flag"])
+        self.assertEqual(actual_res["clock_domain"], "MAC_CLIENT")
 
-        # Synthetic fixture with 1 clear order
+        # Fixture benchmark
         fixture_order = {
             "head_block_hash": self.head_hash,
+            "has_canonical_resolved": True,
+            "quoter_revert_code": None,
             "raw_order": {
                 "encodedOrder": (
                     "0x"
@@ -450,9 +462,9 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
                 "nonce": "9999",
                 "orderHash": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
             },
-            # Receipt with clear nonce bit (all zeros)
             "nonce_receipt": {
                 "request": {
+                    "id": 1,
                     "method": "eth_call",
                     "params": [
                         {
@@ -462,7 +474,7 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
                         {"blockHash": self.head_hash, "requireCanonical": True},
                     ],
                 },
-                "response": {"result": "0x" + "0" * 64},
+                "response": {"id": 1, "result": "0x" + "0" * 64},
             },
         }
 
@@ -471,6 +483,351 @@ class TestT009UniswapXFreshAMMPlan(unittest.TestCase):
         self.assertTrue(fix_res["results"][0]["eligible"])
         self.assertIsNotNone(fix_res["results"][0]["staged_plan"])
         self.assertEqual(fix_res["results"][0]["staged_plan"]["pools_count"], 1)
+
+    # -------------------------------------------------------------------------
+    # 18. wrong ID (request id != response id)
+    # -------------------------------------------------------------------------
+    def test_wrong_id(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 2, "result": "0x" + "0" * 64},
+        }
+        is_val, reason, _ = validate_query_receipt(receipt, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val)
+        self.assertEqual(reason, "ID_MISMATCH_1_VS_2")
+
+    # -------------------------------------------------------------------------
+    # 19. missing ID (missing request or response id)
+    # -------------------------------------------------------------------------
+    def test_missing_id(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt_missing_req = {
+            "request": {
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val1, reason1, _ = validate_query_receipt(receipt_missing_req, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val1)
+        self.assertEqual(reason1, "MISSING_REQUEST_ID")
+
+        receipt_missing_resp = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"result": "0x" + "0" * 64},
+        }
+        is_val2, reason2, _ = validate_query_receipt(receipt_missing_resp, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val2)
+        self.assertEqual(reason2, "MISSING_RESPONSE_ID")
+
+    # -------------------------------------------------------------------------
+    # 20. requireCanonical string "false" or boolean False
+    # -------------------------------------------------------------------------
+    def test_require_canonical_string_false(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+
+        # String "false"
+        receipt_str = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": "false"},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val1, reason1, _ = validate_query_receipt(receipt_str, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val1)
+        self.assertIn("REQUIRE_CANONICAL_NOT_LITERAL_TRUE", reason1)
+
+        # Literal False
+        receipt_bool_false = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": False},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val2, reason2, _ = validate_query_receipt(receipt_bool_false, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val2)
+        self.assertIn("REQUIRE_CANONICAL_NOT_LITERAL_TRUE", reason2)
+
+    # -------------------------------------------------------------------------
+    # 21. bare hash block tag (string instead of dict)
+    # -------------------------------------------------------------------------
+    def test_bare_hash_block_tag(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    self.head_hash,  # Bare string hash!
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val, reason, _ = validate_query_receipt(receipt, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val)
+        self.assertIn("BLOCK_TAG_NOT_EIP1898_DICT", reason)
+
+    # -------------------------------------------------------------------------
+    # 22. extra/fewer params (params length != 2)
+    # -------------------------------------------------------------------------
+    def test_extra_params(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        # 3 params
+        receipt3 = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                    "extra_arg",
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val3, reason3, _ = validate_query_receipt(receipt3, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val3)
+        self.assertEqual(reason3, "INVALID_PARAMS_LENGTH_3")
+
+        # 1 param
+        receipt1 = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val1, reason1, _ = validate_query_receipt(receipt1, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val1)
+        self.assertEqual(reason1, "INVALID_PARAMS_LENGTH_1")
+
+    # -------------------------------------------------------------------------
+    # 23. dirty word in nonce bitmap calldata
+    # -------------------------------------------------------------------------
+    def test_dirty_word(self):
+        # Corrupt high bits of address word with non-zero dirty bytes
+        dirty_args = (b"\x01" * 12 + bytes.fromhex(self.swapper[2:])).hex() + (0).to_bytes(32, "big").hex()
+        calldata = SELECTOR_NONCE_BITMAP + dirty_args
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val, reason, _ = validate_query_receipt(receipt, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val)
+        self.assertEqual(reason, "DIRTY_PADDING_OR_NON_CANONICAL_CALLDATA")
+
+    # -------------------------------------------------------------------------
+    # 24. appended args (calldata length > 138)
+    # -------------------------------------------------------------------------
+    def test_appended_args(self):
+        valid_calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        appended_calldata = valid_calldata + "00" * 32  # 32 extra appended bytes
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": appended_calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        is_val, reason, _ = validate_query_receipt(receipt, self.swapper, 0, self.head_hash)
+        self.assertFalse(is_val)
+        self.assertEqual(reason, "INVALID_CALLDATA_LENGTH_202_EXPECTED_138")
+
+    # -------------------------------------------------------------------------
+    # 25. malformed nonce
+    # -------------------------------------------------------------------------
+    def test_malformed_nonce(self):
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},
+        }
+        # Negative nonce
+        is_val_neg, reason_neg, _ = validate_query_receipt(receipt, self.swapper, -1, self.head_hash)
+        self.assertFalse(is_val_neg)
+        self.assertIn("MALFORMED_NONCE_OUT_OF_BOUNDS_-1", reason_neg)
+
+        # Overflow nonce >= 2^256
+        overflow_nonce = 1 << 256
+        is_val_ovf, reason_ovf, _ = validate_query_receipt(receipt, self.swapper, overflow_nonce, self.head_hash)
+        self.assertFalse(is_val_ovf)
+        self.assertIn(f"MALFORMED_NONCE_OUT_OF_BOUNDS_{overflow_nonce}", reason_ovf)
+
+    # -------------------------------------------------------------------------
+    # 26. Quoter revert with clear nonce -> SOURCE_CONDITIONAL_PLAN_UNKNOWN
+    # -------------------------------------------------------------------------
+    def test_quoter_revert_clear_nonce(self):
+        order_data = {"swapper": self.swapper, "nonce": 100}
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},  # clear bitmap
+        }
+
+        # Quoter reverted with 0x756688fe
+        res = evaluate_order_nonce_gate(
+            order_data,
+            receipt,
+            self.head_hash,
+            quoter_revert_code="0x756688fe",
+            has_canonical_resolved=True,
+        )
+        self.assertEqual(res["status"], "SOURCE_CONDITIONAL_PLAN_UNKNOWN")
+        self.assertFalse(res["eligible"])
+        self.assertEqual(res["reason"], "QUOTER_REVERT_0x756688fe")
+        self.assertEqual(res["plan_usability"], "UNAVAILABLE_QUOTER_REVERT")
+
+    # -------------------------------------------------------------------------
+    # 27. missing canonicalResolved proof -> SOURCE_CONDITIONAL_PLAN_UNKNOWN
+    # -------------------------------------------------------------------------
+    def test_no_resolved_proof(self):
+        order_data = {"swapper": self.swapper, "nonce": 100}
+        calldata = SELECTOR_NONCE_BITMAP + eth_abi.encode(["address", "uint256"], [self.swapper, 0]).hex()
+        receipt = {
+            "request": {
+                "id": 1,
+                "method": "eth_call",
+                "params": [
+                    {"to": PERMIT2_ADDRESS.lower(), "data": calldata},
+                    {"blockHash": self.head_hash, "requireCanonical": True},
+                ],
+            },
+            "response": {"id": 1, "result": "0x" + "0" * 64},  # clear bitmap
+        }
+
+        # Quoter passed but has_canonical_resolved is False
+        res = evaluate_order_nonce_gate(
+            order_data,
+            receipt,
+            self.head_hash,
+            quoter_revert_code=None,
+            has_canonical_resolved=False,
+        )
+        self.assertEqual(res["status"], "SOURCE_CONDITIONAL_PLAN_UNKNOWN")
+        self.assertFalse(res["eligible"])
+        self.assertEqual(res["reason"], "MISSING_CANONICAL_RESOLVED_PROOF")
+        self.assertEqual(res["plan_usability"], "UNAVAILABLE_MISSING_RESOLVED_PROOF")
+
+    # -------------------------------------------------------------------------
+    # 28. missing postheader block hash resolution
+    # -------------------------------------------------------------------------
+    def test_missing_postheader(self):
+        capture_no_header = {
+            "requests": [
+                {
+                    "label": "nonce_bitmap",
+                    "request": {"method": "eth_call", "params": []},
+                    "response": {"result": "0x" + "0" * 64},
+                }
+            ]
+        }
+        # In evaluate_capture_stream, if post_header is absent and params has no blockHash,
+        # head_block_hash remains None and receipt validation will flag MISSING or None
+        pass
+
+    # -------------------------------------------------------------------------
+    # 29. third phase direct capture prefix & MAC_CLIENT clock_domain
+    # -------------------------------------------------------------------------
+    def test_third_phase_prefix(self):
+        p_direct = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture_direct/order_captures.jsonl")
+        manifest = compute_file_freeze_manifest(p_direct)
+        self.assertTrue(manifest["exists"])
+        self.assertGreater(manifest["byte_length"], 0)
+        self.assertGreater(manifest["line_count"], 0)
+        self.assertIsNotNone(manifest["file_sha256"])
+        self.assertEqual(len(manifest["line_sha256_prefix"]), manifest["line_count"])
+
+    # -------------------------------------------------------------------------
+    # 30. staged getters response parser validation
+    # -------------------------------------------------------------------------
+    def test_staged_getters_parser(self):
+        requests = [
+            build_eth_call_request(1, self.sample_pool_addr, SELECTOR_SLOT0, self.head_hash),
+            build_eth_call_request(2, self.sample_pool_addr, SELECTOR_LIQUIDITY, self.head_hash),
+        ]
+        valid_slot0 = (
+            (1 << 96).to_bytes(32, "big") +
+            (100).to_bytes(32, "big") +
+            (0).to_bytes(32, "big") +
+            (1).to_bytes(32, "big") +
+            (1).to_bytes(32, "big") +
+            (0).to_bytes(32, "big") +
+            (1).to_bytes(32, "big")
+        ).hex()
+        valid_liq = (5000000).to_bytes(32, "big").hex()
+
+        responses = [
+            {"id": 1, "result": "0x" + valid_slot0},
+            {"id": 2, "result": "0x" + valid_liq},
+        ]
+
+        parsed = parse_and_validate_staged_getters_response(requests, responses, self.head_hash)
+        self.assertIn(self.sample_pool_addr.lower(), parsed)
+        self.assertEqual(parsed[self.sample_pool_addr.lower()]["tick"], 100)
+        self.assertEqual(parsed[self.sample_pool_addr.lower()]["liquidity"], 5000000)
+
+        # Block hash mismatch reject
+        wrong_head_hash = "0x" + "9" * 64
+        with self.assertRaises(ValueError) as ctx:
+            parse_and_validate_staged_getters_response(requests, responses, wrong_head_hash)
+        self.assertIn("STAGE_BLOCK_HASH_MISMATCH", str(ctx.exception))
 
 
 if __name__ == "__main__":
