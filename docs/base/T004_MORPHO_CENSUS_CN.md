@@ -2,7 +2,7 @@
 
 ## 结论
 
-当前只能给出**证据不足**：可复核到一笔成功交易中的 3 个 `Liquidate` 事件，均属于同一 market、同一 caller。它证明小样本中存在可原子执行的市场清算，却不能证明扣除兑换成本和费用后为正；本样本不外推到全市场、日收入或竞争者集中度。
+当前只能给出**证据不足**：可复核到一笔成功交易中的 3 个 `Liquidate` 事件，属于同一 market、同一 caller。离线复核显示 caller USDC 净变化为 0、WETH token 净变化为 0；Deposit/Withdrawal 的包装/解包净额对应 `−0.315864516508456037 ETH`，另有外层交易 gas，并向 `0x52aa…e4e497` 转出 899.182993 USDC。收款方用途、同块可达估值及完整 native value 流未证实，因此净利未知；不外推到全市场、日收入或竞争者集中度。
 
 ## 合约与事件定义
 
@@ -34,13 +34,15 @@ event Liquidate(
 | `0x55e` | `0xdf977f65caaabe7da1fb760ef5c5f19c121c81bd` | 9.952457 | 0.004314716384027518 | 0 |
 | **合计** | 3 个 | **3,207.976138** | **1.390763091206640352** | **0** |
 
-金额按 Base USDC 常见 6 位与 WETH 18 位小数换算；本轮没有单独调用两 token 的 `decimals()`，原始值及完整 Transfer 日志保存在外置数据目录。此处市场类型只根据实际 Transfer token 地址辨认：WETH `0x4200000000000000000000000000000000000006`、USDC `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`。逐笔 `Liquidate` 的 USDC 偿还额都与 `caller → Morpho` 的 USDC Transfer 相等；WETH seized 额都与 `Morpho → caller` 的 WETH Transfer 相等，事件字段获真实 Transfer 支持。
+表内 USDC/WETH 数量按常见 6/18 decimals 约定显示；本轮没有单独调用两 token 的 `decimals()`，原始值及完整 Transfer 日志保存在外置数据目录。代币只按 Transfer 的合约地址辨认：WETH `0x4200000000000000000000000000000000000006`、USDC `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`。逐笔 `Liquidate` 的 USDC 偿还额都与 `caller → Morpho` 的 USDC Transfer 相等；WETH seized 额都与 `Morpho → caller` 的 WETH Transfer 相等。
 
 同一成功回执有 40 条日志，`gasUsed=1,489,489`、`effectiveGasPrice=22,436,555 wei`，gas 成本 `33,419,001,870,395 wei`，L1 data fee `322,334,561,761 wei`，合计链费 `33,741,336,432,156 wei = 0.000033741336432156 ETH`。换成美元仍需同块 ETH/USD 价格。
 
-将 3 次清算的名义 repayment 与 seized WETH 直接相除，税前、未计滑点的盈亏平衡点约为 **2,306.63 USDC/WETH**。这只是机会阈值，不是利润估值：没有同块可达兑换报价和滑点曲线；也没有把成功回执全部 token 流闭合为执行合约净变化。特别是回执含一笔 Morpho `FlashLoan`：4,111.266280 USDC 给同一 caller；当前可见的 `Transfer` 中没有相同数额的 caller→Morpho 返还，因此需要完整资金流证据（例如 trace 或可对账的完整余额变化）才能判定净额。该回执显示有多合约交换路径，但不能据此确认套利净利。
+回执中的 route 有两个同一池地址 `0x72ab388e2e2f6facef59e3c3fa2c4e29011c2d38` 的 V3 `Swap` 事件，topic0 与本仓库配置签名 `Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)` 一致：第一笔池收 1.775419388202084512 WETH、付 4,272.710206 USDC；第二笔池收 165.551075 USDC、付 0.068791780486988123 WETH。相邻真实 Transfer 与两笔事件 amounts 完全匹配。这是该交易实际兑换量，不是本研究者可达的实时报价。执行合约另向 `0x52aa899454998be5b000ad077a46bbe360f4e497` 转出 899.182993 USDC；收款方的角色与交易外关系未确认，不能把它命名为费用、利润或套利收益。
 
-交易 gas fee 为 0.000033741336432156 ETH，折算美元未定价。本样本中 3 个 `Liquidate` 不是 3 笔独立成交，不能拿来计算可靠的执行者份额、单笔规模分布或长尾市场延迟。
+逐地址、逐币核算显示 caller 的 USDC 流入与流出都为 raw `8,383,976,486`，净值为 0：流入由 Morpho FlashLoan `4,111,266,280` 与第一笔 swap `4,272,710,206` 构成；流出由 Morpho liquidation repayment `3,207,976,138`、等额 flash loan 归还 `4,111,266,280`、转给 `0x52aa…e4e497` 的 `899,182,993`、交给 route 的 `165,551,075` 构成。WETH Transfer 收入 `1,459,554,871,693,628,475 wei`（清算所得 `1,390,763,091,206,640,352` 加 route 返回 `68,791,780,486,988,123`），支出 `1,775,419,388,202,084,512 wei`。WETH `Deposit` 为 caller 包装 `384,656,296,995,444,160 wei` 原生 ETH，精确补齐第一笔 swap 输入超过清算所得的部分；`Withdrawal` 解包 route 返回的 `68,791,780,486,988,123 wei`。因此 caller WETH token 净变化为 0，Deposit/Withdrawal 所表示的 native ETH 净变化为 `−315,864,516,508,456,037 wei`。这是可复核的执行现金流，但不是完整交易 PnL：没有证明 `0x52aa…` 与 caller 或最终收款人的关系，也没有取得同块外部可达估值/完整 native value 变化；gas `0.000033741336432156 ETH` 由外层交易 EOA 支付。额外 ETH 资本需求已由 Deposit 事件证实。
+
+Morpho `FlashLoan` 为 4,111,266,280 raw USDC，回执 logIndex `0x566` 的 caller→Morpho USDC Transfer 完全等额归还。Morpho `AccrueInterest` 与同块 IRM `BorrowRateUpdate` 指向同一个 market：旧 borrow rate `1,548,610,355`，应计利息 `1,717,736` raw、fee shares 为 0，更新后的 rate `1,512,068,680`。核心合约在回执中只有这一个 market ID 的 FlashLoan、AccrueInterest 与三条 Liquidate 事件，未见第二个 market 的核心事件。Transfer/Swap/Deposit/Withdrawal 的逐地址有符号 delta 见外置 `meta/receipt_address_deltas.json`。样本中 3 个 `Liquidate` 不是 3 笔独立交易，不能用来推断可靠的执行者份额、规模分布或长尾市场延迟。
 
 ## 覆盖范围与数据质量
 
@@ -55,7 +57,7 @@ event Liquidate(
 
 - `raw/recent_1000_logs.json`：三条原始 `Liquidate` RPC 日志。
 - `raw/receipt_214dee8ea2a7a8da16a8a3ad841f60619e1710a1c515fbbde2ad8d35baddccd1.json`：成功交易 receipt，含完整 Transfer 日志。
-- `meta/recent_1000_meta.json`、`meta/recent_10000_meta.json`、`meta/receipt_meta.json`、`meta/receipt_transfer_analysis.json`、`meta/head_meta.json`：查询参数、路由、返回 ID、分析和路径偏差记录。
+- `meta/recent_1000_meta.json`、`meta/recent_10000_meta.json`、`meta/receipt_meta.json`、`meta/receipt_transfer_analysis.json`、`meta/receipt_address_deltas.json`、`meta/head_meta.json`：查询参数、路由、返回 ID、原始回执派生的 signed deltas 和路径偏差记录。
 - `checkpoint/`：为后续续查保留位置；本轮没有完整历史游标可恢复。
 
 本轮顶层 RpcPool 操作 6 次：1 次 head、2 次 logs（第二次在首个 1,000 块失败停止）、3 次 receipt 请求（样本 3 条事件共用同一 tx，重复收据调用已经如实保留）。可回溯的请求 ID 为 head `17bdad9bf0ea4380b992601a94153f22`、成功日志 `1513126faa674d578564f8dabe4334eb`、receipt `f76f407a37c2458dbfaa7330adbd976a` / `a8e2c20aa5b24a27849c28e8eda1c446` / `cb3ebeb842df4504bcddd531818c9734`。失败日志操作的错误没有返回 request ID。首个可确认运行时间下界为 `2026-10-08T18:11:46Z`，最后一次 receipt metadata 时间为 `2026-10-08T18:13:21Z`；精确首请求时刻因 ledger 参数偏差不能复原。
