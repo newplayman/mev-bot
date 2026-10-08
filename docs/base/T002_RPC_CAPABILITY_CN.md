@@ -57,7 +57,7 @@ R-007 已解除 OP 暂停。`RpcPool.from_env` 不再硬禁用 optimism；OP cha
 
 OP `mainnet.optimism.io` 的本轮 `eth_chainId` 调用失败（RpcCallError，原事件文件已损坏，未保留 ID/底层安全错误码），因此不将其分类为端点永久不可用。PublicNode HTTP 经 RpcPool 实测：`eth_chainId=0xa`，`eth_blockNumber=0x96a01ec`，对官方 PoolTogether OP factory `0x80f86691632d9863e6bcaa472e5c34574f77c7d1` 的 `eth_getCode` 返回 4,369 bytes。对应 request_id：`acd9d7fadf634d6d87e461028964335b`（chainId）、`a6fca26859aa4df58612edfc6ff1af61`（head）、`311ed90df90041179b5b2e997e8a6f52`（factory code）。OP Alchemy fallback chainId也实测为 `0xa`，request_id `7bc140f8f46c49ca9ff1b72717dd82a1`；其事件未进入新段账本，故此项只按 return_meta 记录。Factory 地址来自 [PoolTogether 官方 Optimism deployments](https://dev.pooltogether.com/protocol/deployments/optimism/)。
 
-当前 OP 公共能力只确认 PublicNode HTTP 的 chainId、head、getCode；日志跨度、archive、debug/trace 均未验证，manifest 不标记支持。PublicNode WS 官方页面列出端点，但尚未探测。该池新段 ledger 实际包含 6 个 begin：3 次返回给调用方的请求以及 RpcPool 自动 chainId/head 健康复测；成功操作方法为 eth_chainId、eth_blockNumber、eth_getCode。后续 PoolTogether pair/log 小样本仍待采集，不据此推导活跃机会或扣费后利润。
+R-007后续小样本将 OP PublicNode HTTP 的可用能力扩展为实测 `eth_getLogs`（单次1000块跨度成功）和 `eth_call`（factory `totalPairs()`/`allPairs()`及 pair getter）；manifest仅记录已测上限1000块，archive/debug/trace仍未知，WS仍未探测。UTC 18:20–18:22 的近端窗口 `[157941428,157942427]`：factory PairCreated 0条，抽取pair 71–73的Swapped事件亦0条。`totalPairs()`=74；抽样三pair `maxAmountOut()`分别为2422940247492372、0、0 raw units；第一个pair的tokenIn与tokenOut均为WETH，先作疑点，不视作机会。Ledger在该窗口共25个PublicNode begin，包含9个自动chainId/head检查；Alchemy与OP交易数为0。无swap日志，也无receipt/净利润证据。
 ## 官方来源
 
 - [Alchemy Free 与其他套餐的官方定价](https://www.alchemy.com/pricing)

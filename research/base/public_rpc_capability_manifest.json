@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-10-08T18:15:10+00:00",
+  "generated_utc": "2026-10-08T18:21:48+00:00",
   "probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json",
   "chains": {
     "base": {
@@ -137,15 +137,32 @@
       },
       "op_publicnode": {
         "chain_id": "0xa",
-        "capabilities": ["eth_chainId", "eth_blockNumber", "eth_getCode"],
-        "tested_log_spans": [],
-        "successful_log_spans": [],
-        "max_supported_tested_log_span": null,
+        "capabilities": [
+          "eth_chainId",
+          "eth_blockNumber",
+          "eth_getCode",
+          "eth_getLogs",
+          "eth_call"
+        ],
+        "tested_log_spans": [
+          1000
+        ],
+        "successful_log_spans": [
+          1000
+        ],
+        "max_supported_tested_log_span": 1000,
         "archive": false,
         "rps_limit": 0.5,
-        "head_block_reference": "0x96a01ec",
+        "head_block_reference": "0x96a029b",
         "code_presence_probe": "official PoolTogether OP factory eth_getCode returned 4369 bytes",
-        "evidence_state": "measured_low_rate_sample"
+        "evidence_state": "measured_low_rate_sample; one 1000-block eth_getLogs returned successfully with zero logs; eth_call factory enumeration and pair getters succeeded; no archive/trace claim",
+        "logs_probe": "PoolTogether OP factory PairCreated and three latest pairs Swap topic sampled over [157941428,157942427]; both queries returned zero logs",
+        "factory_total_pairs": 74,
+        "factory_pair_indexes_sampled": [
+          71,
+          72,
+          73
+        ]
       },
       "op_publicnode_ws": {
         "capabilities": [],
