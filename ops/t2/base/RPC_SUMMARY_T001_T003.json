@@ -1,6 +1,6 @@
 {
   "title": "T1-T3 Alchemy RPC request and CU estimate summary",
-  "date_utc": "2026-10-09",
+  "date_utc": "2026-10-08",
   "official_cu_source": "https://www.alchemy.com/docs/reference/compute-unit-costs",
   "official_cu_method_costs": {
     "eth_chainId": 0,
@@ -15,12 +15,14 @@
     "eth_getTransactionByHash": 20,
     "eth_getTransactionReceipt": 20
   },
-  "billing_note": "CU are recomputed estimates from published method costs, not provider-metered usage. Alchemy account existing usage outside these task ledgers remains unknown. Public endpoints have no confirmed CU and are excluded from Alchemy CU totals.",
+  "billing_note": "CU are recomputed estimates from published method costs, not provider-metered usage. Alchemy account existing usage outside these task ledgers remains unknown. Public endpoints have no confirmed CU and are excluded from Alchemy CU totals. T-002另有span=11单独复核：保存的输出含明确span结果及head值，确认eth_getLogs请求1次；因原始方法轨迹/完整命令未留存，独立eth_blockNumber是否再次调用无法确证，按0–1次区间计。",
   "scope_and_deduplication": {
     "t001": "Uses T001_RPC_USAGE method breakdown; T001_RPC_EVIDENCE is supporting evidence for the same requests and is not added again.",
     "t002": "Uses durable T002_RPC_USAGE calls_by_method/month_calls_by_method; no duplication with capability probe outputs.",
     "t2_secondary_acceptance": "Separate 2-request secondary verification ledger included once; its old 1000-CU guard estimate is discarded and recalculated from methods.",
-    "t003": "Uses final T003_RPC_USAGE cumulative 225-request method counts. Verified identical to external rpc_usage_state.json; legacy t003_rpc_client_ledger.json is only a 9-call subset and is excluded."
+    "t003": "Uses final T003_RPC_USAGE at HEAD 5f20170046da1e817fcf9dadc0ecd6283e6309f8. Durable counter records 225 calls; separate RpcPool ledger records 9 and range/span/inventory probe ledgers record 8. Seed provenance/request IDs do not establish whether these 17 overlap the 225, so T-003 unique count is unknown within 225–242; none are presumed duplicate or added as an exact count.",
+    "t002_supplemental_recheck": "Separate T-002 span=11 console output reports one failed eth_getLogs and head 0x31eb1f1. The getLogs request is confirmed; a separately issued eth_blockNumber request is plausible from the head field but the original method-level trace is absent. Count it as 0–1 additional call, 0–10 CU; never merge into the 15+1 calls already in T002_RPC_USAGE.",
+    "t003_cu": "CU range is method-priced from final durable method counts (5,396 CU) through durable plus all 17 separately registered calls (additional 656 CU). This is a deduplication-bound estimate, not provider metering."
   },
   "tasks": [
     {
@@ -70,8 +72,13 @@
     {
       "task": "T-003",
       "provider_scope": "Alchemy configured Base/OP aliases only",
-      "request_count": 225,
-      "calls_by_method": {
+      "unpriced_methods": [],
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T003/ops/t2/base/T003_RPC_USAGE.json",
+      "durable_counter_calls": 225,
+      "registered_calls_min": 225,
+      "registered_calls_max": 242,
+      "unique_request_count": "unknown_within_registered_range",
+      "calls_by_method_durable_counter": {
         "eth_blockNumber": 5,
         "eth_call": 101,
         "eth_chainId": 9,
@@ -82,21 +89,94 @@
         "eth_getTransactionReceipt": 5,
         "web3_sha3": 8
       },
-      "estimated_cu_recomputed_official_prices": 5396,
-      "unpriced_methods": [],
-      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T003/ops/t2/base/T003_RPC_USAGE.json"
+      "durable_counter_cu_recomputed_official_prices": 5396,
+      "separate_rpcpool_ledger": {
+        "calls": 9,
+        "calls_by_method": {
+          "eth_chainId": 1,
+          "eth_blockNumber": 1,
+          "eth_getLogs": 7
+        },
+        "cu_recomputed_official_prices": 430
+      },
+      "separate_probe_ledgers": {
+        "range_probe": {
+          "calls": 2,
+          "calls_by_method": {
+            "eth_chainId": 1,
+            "eth_getLogs": 1
+          },
+          "cu_recomputed_official_prices": 60
+        },
+        "span_probe": {
+          "calls": 3,
+          "calls_by_method": {
+            "eth_chainId": 1,
+            "eth_getLogs": 2
+          },
+          "cu_recomputed_official_prices": 120
+        },
+        "inventory_probe": {
+          "calls": 3,
+          "calls_by_method": {
+            "eth_chainId": 1,
+            "web3_sha3": 1,
+            "eth_call": 1
+          },
+          "cu_recomputed_official_prices": 46
+        },
+        "total_calls": 8,
+        "total_cu_recomputed_official_prices": 226
+      },
+      "separate_ledgers_total_calls": 17,
+      "separate_ledgers_total_cu_recomputed_official_prices": 656,
+      "unique_method_estimated_cu_min_if_all_separate_calls_overlap_durable": 5396,
+      "unique_method_estimated_cu_max_if_none_overlap": 6052,
+      "unique_method_estimated_cu_state": "bounded_estimate; identity/dedup unknown",
+      "source_sha": "5f20170046da1e817fcf9dadc0ecd6283e6309f8"
     }
   ],
   "totals": {
-    "alchemy_requests_exact": 280,
-    "alchemy_method_estimated_cu_exact": 6532,
+    "alchemy_requests_min": 281,
+    "alchemy_requests_max": 299,
+    "alchemy_method_estimated_cu_min": 6592,
+    "alchemy_method_estimated_cu_max": 7258,
+    "t003_registered_calls_min": 225,
+    "t003_registered_calls_max": 242,
+    "t003_unique_request_count": "unknown_within_range",
     "public_requests_known_exact_excluding_t001_uncertain_batch": 3,
     "t001_public_diagnostic_attempted_calls_min": 8,
     "t001_public_diagnostic_attempted_calls_max": 10,
-    "all_rpc_requests_estimated_min": 291,
-    "all_rpc_requests_estimated_max": 293,
+    "all_rpc_requests_estimated_min": 292,
+    "all_rpc_requests_estimated_max": 312,
     "alchemy_external_account_baseline": "unknown",
     "alchemy_account_remaining_quota": "unknown"
   },
-  "summary_cn": "T-001、T-002、T-003及二级验收台账合计记录 Alchemy 请求 280 次，按官方方法 CU 价格重算为 6532 CU；T-001 公共诊断另保留 8–10 次不确定区间，连同已确认公共端点请求后总 RPC 请求数估计为 291–293 次。T-003 以最终累计 225 次方法计数为准，未把 client 子台账或 probe 子集重复相加；二级验收按方法重新计价，不沿用旧 guard。账户既有用量未知，因此真实账户用量与剩余额度仍未知。"
+  "summary_cn": "按最终 T-003 台账（HEAD 5f20170046da1e817fcf9dadc0ecd6283e6309f8），其 durable counter 为 225 次，另有 RpcPool 9 次及 range/span/inventory probes 8 次；是否重叠无 seed/request-ID 证据，故 T-003 去重后请求数只能列 225–242 区间，不将独立 ledger当然视为已包含或全新请求。按官方方法 CU 表，T-003 durable 方法计数估算 5,396 CU，17 次独立 ledger 全部新增时再增加 656 CU，故其方法成本估算区间为 5,396–6,052 CU。连同 T-001、T-002、二级验收与 T-002 span=11复核，Alchemy 请求估计 281–299 次、CU估算 6,592–7,258；T-001公共诊断继续保留8–10次区间，全部RPC请求估计292–312次。Alchemy账户外部既有用量及真实余额未知。",
+  "supplemental_observed_requests": {
+    "task": "T-002 standalone span=11 confirmation",
+    "evidence": "ops/t2/base/REPORT-T002.md records output {span:11, ok:false, http_status:400, rpc_code:null, error_type:HTTPError, head:0x31eb1f1}; no raw method trace or full invocation command retained.",
+    "confirmed_calls_by_method": {
+      "eth_getLogs": 1
+    },
+    "uncertain_calls_by_method": {
+      "eth_blockNumber": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    "request_count_min": 1,
+    "request_count_max": 2,
+    "estimated_cu_min": 60,
+    "estimated_cu_max": 70,
+    "classification": "confirmed log request plus 0-1 uncertain head request; not included in T002_RPC_USAGE client ledger"
+  },
+  "t003_final_usage_source": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T003/ops/t2/base/T003_RPC_USAGE.json",
+    "head": "5f20170046da1e817fcf9dadc0ecd6283e6309f8",
+    "durable_calls": 225,
+    "rpcpool_ledger_calls": 9,
+    "range_span_inventory_probe_calls": 8,
+    "deduplicated_calls": "unknown; registered range 225–242"
+  }
 }
