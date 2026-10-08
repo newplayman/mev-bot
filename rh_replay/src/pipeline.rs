@@ -3633,6 +3633,58 @@ mod block_final_tests {
     }
 
     #[test]
+    fn review_background_admits_plan_after_owner_audit_budget_exhausted() {
+        let cfg=Config::default();
+        let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            raw["pools"][address]["token0"]=weth.into();
+            raw["pools"][address]["token1"]=usdg.into();
+            raw["pools"][address]["factory"]=factory.into();
+            raw["pools"][address]["usd_volume"]=500000.0.into();
+            raw["pools"][address]["fee_bps"]=30.0.into();
+            raw["pools"][address]["fee_ok"]=true.into();
+        }
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"]=false.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"]="uniswap_v2".into();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"]="uniswap_v2".into();
+        raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
+        let extra="0xcccccccccccccccccccccccccccccccccccccccc";
+        raw["pools"][extra]=raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"].clone();
+        raw["pools"][extra]["pool"]=extra.into();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax=TaxCache::default();
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+        }
+        let make=|| {
+            let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
+            p.enable_block_final_runtime(99); p.set_split_scan_enabled(true);
+            p.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
+            p.apply_log_state(&sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000));
+            p
+        };
+        let anchor=sync_wide(0xcc,3,10_000_000_000_000_000_000,30_000_000_000);
+        let capture=|p:&mut Pipeline| {
+            let hot=p.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()],100,2000)).unwrap();
+            assert!(hot.evaluated_pairs.is_empty());
+            p.prepare_background_pair(&anchor,&hot).expect("real cold pair snapshot")
+        };
+        let mut p=make(); let snapshot=capture(&mut p);
+        let computed=snapshot.evaluate(&cfg,&wl);
+        assert!(computed.signal.as_ref().unwrap().order.is_some());
+        p.audit_bucket_sec=p.now_mono() as i64;
+        p.audit_bucket_count=LOCAL_AUDIT_MAX_PER_SEC;
+        let baseline=p.try_signal(&PoolId::Address([0xaa;20]),&PoolId::Address([0xbb;20]),&anchor).unwrap();
+        assert_eq!(baseline.gate_outcome,"SKIPPED_BUDGET_OR_RATE_LIMIT");
+        assert!(baseline.order.is_none());
+        let admitted=p.admit_background_pair(computed).unwrap().unwrap();
+        assert!(admitted.order.is_some(),"reproduces owner budget bypass, not a valid acceptance condition");
+    }
+
+    #[test]
     fn split_scan_hot_uses_canonical_liquidity_identity_not_worker_dirty() {
         let cfg=Config::default(); let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
