@@ -193,3 +193,8 @@
 **外部输出产物**:
 - `.../T008_offline_baselinecapital/t008_baseline_capital_exposure_summary.json`
 - `.../T008_offline_baselinecapital/t008_baseline_capital_exposure_joined.jsonl`
+
+
+## 二级独立验收限定 2026-10-08T07:08:01.334359+00:00
+
+52实际计划量原始calldata与publicorder逐笔核同：39WETH/13USDG；WETH6金额档raw合13.274192466763051930WETH，USDG2档合1150USDG。按各订单声明ETHUSD价、USDG1声明quote约定，重复假设输入总额35374.9999999999987769714712707973140USD，前三seq2/3/4共约30000USD占84.8056537%，不是同时所需bankroll。各52币址/输入整数/USD同主核，显示Decimal28位与主65位误差<1e-23USD。q1条件毛利top1seq2 335.8397285920134651175686657672875USD占56.130461%；q2top1seq18 10.2381132076253377215264059794USD占13.995280%。全部分slot独立末态模拟非jointcash，不认证金额越大越赚、瞬时窗口因果、未来净/h或金融风险。工具25%/80%/50%阈值系自定描述标签无预注册策略认证，判词EXTREME/SEVERE一律不采。4/8金额档n<5明确退化；没有证明joint/sequence严格不可能，只是当前未測。
