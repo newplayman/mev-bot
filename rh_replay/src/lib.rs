@@ -1,5 +1,6 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub mod background_scan;
+pub mod acceptance_stages;
 pub mod block_batch;
 pub mod clock;
 pub mod compare;
