@@ -465,6 +465,50 @@ pub fn local_prescreen_estimate(
     tax_probe_cache: Option<&CachedTaxStatus>,
     base_fee_wei: Option<u64>,
     median_gas_used: Option<u64>,
+    min_net_profit_usd: f64,
+    prune_directions: bool,
+    unsupported_v3_variants: Option<&UnsupportedV3Variants>,
+    word_boundary_steps: bool,
+    clock: &dyn Clock,
+) -> LocalPrescreenResult {
+    let win_cheap = local_windows.get(&signal.pool_cheap.to_hex().to_lowercase());
+    let win_expensive = local_windows.get(&signal.pool_expensive.to_hex().to_lowercase());
+    local_prescreen_estimate_borrowed(
+        signal,
+        pool_meta_cheap,
+        pool_meta_expensive,
+        pool_states,
+        win_cheap,
+        win_expensive,
+        eth_price_usd,
+        flashloan_caps,
+        v2_fee_table,
+        tax_probe_cache,
+        base_fee_wei,
+        median_gas_used,
+        min_net_profit_usd,
+        prune_directions,
+        unsupported_v3_variants,
+        word_boundary_steps,
+        clock,
+    )
+}
+
+/// Pure-local two-direction arbitrage estimation using borrowed tick windows directly.
+#[allow(clippy::too_many_arguments)]
+pub fn local_prescreen_estimate_borrowed(
+    signal: &MispriceSignal,
+    pool_meta_cheap: &PoolQuoteMeta,
+    pool_meta_expensive: &PoolQuoteMeta,
+    pool_states: &HashMap<PoolId, PoolState>,
+    win_cheap: Option<&LocalTickWindow>,
+    win_expensive: Option<&LocalTickWindow>,
+    eth_price_usd: Option<f64>,
+    flashloan_caps: Option<&FlashloanCaps>,
+    v2_fee_table: Option<&V2FeeTable>,
+    tax_probe_cache: Option<&CachedTaxStatus>,
+    base_fee_wei: Option<u64>,
+    median_gas_used: Option<u64>,
     _min_net_profit_usd: f64,
     prune_directions: bool,
     unsupported_v3_variants: Option<&UnsupportedV3Variants>,
@@ -551,12 +595,12 @@ pub fn local_prescreen_estimate(
     let is_v4_e = pool_meta_expensive.is_v4;
 
     let win_c = if is_v3_c || is_v4_c {
-        local_windows.get(&signal.pool_cheap.to_hex().to_lowercase())
+        win_cheap
     } else {
         None
     };
     let win_e = if is_v3_e || is_v4_e {
-        local_windows.get(&signal.pool_expensive.to_hex().to_lowercase())
+        win_expensive
     } else {
         None
     };
@@ -769,7 +813,7 @@ pub fn local_prescreen_estimate(
 
     let mut two_leg = |amount_in: U256, dir_idx: u8| -> QuoteResult {
         let mut info = Some(GridLegInfo::default());
-        let (q, _) = local_quote_two_leg(
+        let (q, _) = crate::two_leg::local_quote_two_leg_borrowed(
             tok_quote,
             tok_base,
             amount_in,
@@ -777,7 +821,8 @@ pub fn local_prescreen_estimate(
             pool_meta_expensive,
             state_cheap,
             state_expensive,
-            local_windows,
+            win_c,
+            win_e,
             v2_fee_table,
             decimals,
             dir_idx,

@@ -235,6 +235,33 @@ pub fn quote_one_leg(
     out_ticks_crossed: &mut Option<usize>,
     word_boundary_steps: bool,
 ) -> LocalLegResult {
+    let pool_key = pool_meta.pool.to_hex().to_lowercase();
+    let window = local_windows.get(&pool_key);
+    quote_one_leg_borrowed(
+        pool_meta,
+        state,
+        window,
+        token_in,
+        amount_in,
+        v2_fee_table,
+        out_fee_pips,
+        out_ticks_crossed,
+        word_boundary_steps,
+    )
+}
+
+/// Quotes one leg using an optionally borrowed tick window reference directly.
+pub fn quote_one_leg_borrowed(
+    pool_meta: &PoolQuoteMeta,
+    state: &PoolState,
+    window: Option<&LocalTickWindow>,
+    token_in: [u8; 20],
+    amount_in: U256,
+    v2_fee_table: Option<&V2FeeTable>,
+    out_fee_pips: &mut Option<u32>,
+    out_ticks_crossed: &mut Option<usize>,
+    word_boundary_steps: bool,
+) -> LocalLegResult {
     let is_v3 = pool_meta.is_v3;
     let is_v4 = pool_meta.is_v4;
     let token_in = norm_token(token_in);
@@ -256,8 +283,7 @@ pub fn quote_one_leg(
         return quote_leg_v2(reserve_in, reserve_out, amount_in, &fee);
     }
 
-    let pool_key = pool_meta.pool.to_hex().to_lowercase();
-    let window = match local_windows.get(&pool_key) {
+    let window = match window {
         Some(w) => w,
         None => {
             return LocalLegResult {

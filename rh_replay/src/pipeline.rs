@@ -3293,13 +3293,8 @@ impl<'w> Pipeline<'w> {
             .tax_cache
             .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon);
 
-        let mut quote_windows = HashMap::new();
-        if let Some(we) = self.lss.windows.get(&cheap_canon) {
-            quote_windows.insert(cheap_canon.clone(), we.to_quote_window());
-        }
-        if let Some(we) = self.lss.windows.get(&exp_canon) {
-            quote_windows.insert(exp_canon.clone(), we.to_quote_window());
-        }
+        let win_c = self.lss.windows.get(&cheap_canon).map(|w| w.quote_window());
+        let win_e = self.lss.windows.get(&exp_canon).map(|w| w.quote_window());
         let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
         let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
 
@@ -3307,12 +3302,13 @@ impl<'w> Pipeline<'w> {
         // best1 winner/suppressed candidate construction below.
         let gate_in_flight_at_estimate = self.gate_in_flight_reader.as_ref()
             .is_some_and(|reader| reader());
-        let res = rh_quote::prescreen::local_prescreen_estimate(
+        let res = rh_quote::prescreen::local_prescreen_estimate_borrowed(
             &sig,
             &q_meta_c,
             &q_meta_e,
             &self.store.states,
-            &quote_windows,
+            win_c,
+            win_e,
             self.market.eth_price_usd,
             Some(&self.flashloan_caps),
             Some(&self.v2_fee_table),

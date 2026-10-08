@@ -136,6 +136,45 @@ pub fn local_quote_two_leg(
     word_boundary_steps: bool,
     clock: &dyn Clock,
 ) -> (QuoteResult, f64) {
+    let win_cheap = local_windows.get(&pool_meta_cheap.pool.to_hex().to_lowercase());
+    let win_expensive = local_windows.get(&pool_meta_expensive.pool.to_hex().to_lowercase());
+    local_quote_two_leg_borrowed(
+        tok_quote,
+        tok_base,
+        amount_in,
+        pool_meta_cheap,
+        pool_meta_expensive,
+        state_cheap,
+        state_expensive,
+        win_cheap,
+        win_expensive,
+        v2_fee_table,
+        tok_quote_decimals,
+        direction,
+        out_leg_info,
+        word_boundary_steps,
+        clock,
+    )
+}
+
+/// Quotes two legs of an arbitrage path using borrowed tick windows directly.
+pub fn local_quote_two_leg_borrowed(
+    tok_quote: [u8; 20],
+    tok_base: [u8; 20],
+    amount_in: U256,
+    pool_meta_cheap: &PoolQuoteMeta,
+    pool_meta_expensive: &PoolQuoteMeta,
+    state_cheap: &PoolState,
+    state_expensive: &PoolState,
+    win_cheap: Option<&LocalTickWindow>,
+    win_expensive: Option<&LocalTickWindow>,
+    v2_fee_table: Option<&V2FeeTable>,
+    tok_quote_decimals: u8,
+    direction: u8,
+    out_leg_info: &mut Option<GridLegInfo>,
+    word_boundary_steps: bool,
+    clock: &dyn Clock,
+) -> (QuoteResult, f64) {
     let t0 = clock.perf_counter_ns();
 
     let fail = |reason: String, t0: u64| -> (QuoteResult, f64) {
@@ -160,19 +199,23 @@ pub fn local_quote_two_leg(
         );
     }
 
-    let (meta1, state1, meta2, state2) = if direction == 1 {
+    let (meta1, state1, win1, meta2, state2, win2) = if direction == 1 {
         (
             pool_meta_cheap,
             state_cheap,
+            win_cheap,
             pool_meta_expensive,
             state_expensive,
+            win_expensive,
         )
     } else if direction == 2 {
         (
             pool_meta_expensive,
             state_expensive,
+            win_expensive,
             pool_meta_cheap,
             state_cheap,
+            win_cheap,
         )
     } else {
         return fail(format!("INVALID_DIRECTION:{direction}"), t0);
@@ -180,10 +223,10 @@ pub fn local_quote_two_leg(
 
     let mut fee1 = None;
     let mut ticks1 = None;
-    let leg1 = quote_one_leg(
+    let leg1 = crate::leg_quote::quote_one_leg_borrowed(
         meta1,
         state1,
-        local_windows,
+        win1,
         tok_quote,
         amount_in,
         v2_fee_table,
@@ -197,10 +240,10 @@ pub fn local_quote_two_leg(
 
     let mut fee2 = None;
     let mut ticks2 = None;
-    let leg2 = quote_one_leg(
+    let leg2 = crate::leg_quote::quote_one_leg_borrowed(
         meta2,
         state2,
-        local_windows,
+        win2,
         tok_base,
         leg1.amount_out,
         v2_fee_table,

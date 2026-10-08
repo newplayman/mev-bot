@@ -303,3 +303,163 @@ fn test_two_leg_v2_to_v3_ok() {
     assert!(res.leg2_out > U256::ZERO);
     assert!(elapsed >= 0.0);
 }
+
+#[test]
+fn test_local_prescreen_estimate_borrowed_equivalence() {
+    use rh_core::{MispriceSignal, Venue, WETH_ADDR};
+    use rh_quote::types::USDC_ADDR_BYTES;
+
+    let tok_usdc = USDC_ADDR_BYTES;
+    let tok_weth = WETH_ADDR;
+
+    let pool_cheap = [0x11; 20];
+    let pool_expensive = [0x22; 20];
+
+    let mut meta_cheap = PoolQuoteMeta::new(
+        PoolId::Address(pool_cheap),
+        tok_usdc,
+        tok_weth,
+        Some(3000),
+        true,
+        false,
+    );
+    meta_cheap.tick_spacing = Some(60);
+
+    let mut meta_expensive = PoolQuoteMeta::new(
+        PoolId::Address(pool_expensive),
+        tok_usdc,
+        tok_weth,
+        Some(500),
+        true,
+        false,
+    );
+    meta_expensive.tick_spacing = Some(10);
+
+    let tick_c = -80_000i32;
+    let tick_e = -80_000i32;
+    let sp_c = get_sqrt_ratio_at_tick(tick_c).unwrap();
+    let sp_e = get_sqrt_ratio_at_tick(tick_e).unwrap();
+    let liq = U256::from(10u64).pow(U256::from(20));
+
+    let state_cheap = make_pool_state(
+        PoolId::Address(pool_cheap),
+        Venue::V3,
+        (tok_usdc, tok_weth),
+        None,
+        None,
+        Some(sp_c),
+        Some(tick_c),
+        Some(liq),
+    );
+    let state_expensive = make_pool_state(
+        PoolId::Address(pool_expensive),
+        Venue::V3,
+        (tok_usdc, tok_weth),
+        None,
+        None,
+        Some(sp_e),
+        Some(tick_e),
+        Some(liq),
+    );
+
+    let mut states = HashMap::new();
+    states.insert(PoolId::Address(pool_cheap), state_cheap);
+    states.insert(PoolId::Address(pool_expensive), state_expensive);
+
+    let mut win_c = LocalTickWindow {
+        initialized: true,
+        init_reason: "OK".to_string(),
+        tick_spacing: 60,
+        fee_pips: 3000,
+        min_observed_tick: tick_c - 1000,
+        max_observed_tick: tick_c + 1000,
+        ..Default::default()
+    };
+    let win_e = LocalTickWindow {
+        initialized: true,
+        init_reason: "OK".to_string(),
+        tick_spacing: 10,
+        fee_pips: 500,
+        min_observed_tick: tick_e - 1000,
+        max_observed_tick: tick_e + 1000,
+        ..Default::default()
+    };
+
+    let signal = MispriceSignal {
+        pair: (tok_usdc, tok_weth),
+        pool_cheap: PoolId::Address(pool_cheap),
+        pool_expensive: PoolId::Address(pool_expensive),
+        price_cheap: 2000.0,
+        price_expensive: 2050.0,
+        gap_bps: 250.0,
+        hurdle_bps: 50.0,
+        excess_bps: 200.0,
+        fee_cheap_bps: 30.0,
+        fee_expensive_bps: 30.0,
+        usd_volume_cheap: 100000.0,
+        usd_volume_expensive: 100000.0,
+        block_number: 100,
+        detected_local_monotonic_ns: 1000,
+        warmup: false,
+    };
+
+    let clock = MockClock::new(100, 200);
+
+    // Case 1: Both windows present and initialized (ticked case)
+    let mut map = HashMap::new();
+    map.insert(format_address(&pool_cheap).to_lowercase(), win_c.clone());
+    map.insert(format_address(&pool_expensive).to_lowercase(), win_e.clone());
+
+    let res_owned = local_prescreen_estimate(
+        &signal, &meta_cheap, &meta_expensive, &states, &map,
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+    let res_borrowed = local_prescreen_estimate_borrowed(
+        &signal, &meta_cheap, &meta_expensive, &states, Some(&win_c), Some(&win_e),
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+
+    assert_eq!(res_owned.ok, res_borrowed.ok);
+    assert_eq!(res_owned.reason, res_borrowed.reason);
+    assert_eq!(res_owned.best_dir, res_borrowed.best_dir);
+    assert_eq!(res_owned.best_size, res_borrowed.best_size);
+    assert_eq!(res_owned.best_gross, res_borrowed.best_gross);
+    assert_eq!(res_owned.grid_evals.len(), res_borrowed.grid_evals.len());
+
+    // Case 2: Unavailable / missing window boundary
+    let res_missing_owned = local_prescreen_estimate(
+        &signal, &meta_cheap, &meta_expensive, &states, &HashMap::new(),
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+    let res_missing_borrowed = local_prescreen_estimate_borrowed(
+        &signal, &meta_cheap, &meta_expensive, &states, None, None,
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+    assert_eq!(res_missing_owned.ok, res_missing_borrowed.ok);
+    assert_eq!(res_missing_owned.reason, res_missing_borrowed.reason);
+    assert_eq!(res_missing_borrowed.reason, "LOCAL_STATE_NOT_INITIALIZED:cheap:NO_LOCAL_TICK_WINDOW");
+
+    // Case 3: Window uninitialized boundary
+    win_c.initialized = false;
+    win_c.init_reason = "CORRUPT_TICKS".to_string();
+    let mut map_uninit = HashMap::new();
+    map_uninit.insert(format_address(&pool_cheap).to_lowercase(), win_c.clone());
+    map_uninit.insert(format_address(&pool_expensive).to_lowercase(), win_e.clone());
+    let res_uninit_owned = local_prescreen_estimate(
+        &signal, &meta_cheap, &meta_expensive, &states, &map_uninit,
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+    let res_uninit_borrowed = local_prescreen_estimate_borrowed(
+        &signal, &meta_cheap, &meta_expensive, &states, Some(&win_c), Some(&win_e),
+        Some(3000.0), None, None, None, Some(10_000_000_000), Some(200_000),
+        10.0, true, None, false, &clock,
+    );
+    assert_eq!(res_uninit_owned.ok, res_uninit_borrowed.ok);
+    assert_eq!(res_uninit_owned.reason, res_uninit_borrowed.reason);
+    assert_eq!(res_uninit_borrowed.reason, "LOCAL_STATE_NOT_INITIALIZED:cheap:CORRUPT_TICKS");
+}
