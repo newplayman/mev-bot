@@ -1069,7 +1069,7 @@ class NitroWSShadowCollector:
                 "response_bytes": len(response_text.encode("utf-8")),
                 "formal_candidate_qualified": False, "qualification": "UNKNOWN",
             }
-            if method in ("eth_call", "eth_getBlockByNumber"):
+            if method in ("eth_call", "eth_getBlockByNumber", "eth_getCode"):
                 response_record["response_raw"] = result
             self.emit_jsonl(response_record)
             return result

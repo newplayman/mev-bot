@@ -454,7 +454,10 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws(monkey
         assert {e["case_id"] for e in closed_cases if e["phase"] == "qb"} == case_ids_by_phase["qb"]
         assert {e["case_id"] for e in closed_cases if e["phase"] == "qb_plus_1"} == case_ids_by_phase["qb"]
         assert all(e["request_id"] is not None and e["case_id"] for e in rpc_rows)
-        assert all("response_raw" not in e for e in rpc_rows if e["method"] == "eth_getCode")
+        code_rows = [e for e in rpc_rows if e["method"] == "eth_getCode"]
+        assert len(code_rows) == 24
+        assert all(e["response_raw"] == "0x" + runtime_hex for e in code_rows)
+        assert all(hashlib.sha256(bytes.fromhex(e["response_raw"][2:])).hexdigest() == mock_code_sha for e in code_rows)
         assert all(e["response_sha256"] and e["response_bytes"] for e in rpc_rows if e["method"] == "eth_getCode")
         assert all(isinstance(e["response_raw"], dict) for e in rpc_rows if e["method"] == "eth_getBlockByNumber")
         assert all(e["clock_identity"]["source"] == "node_monotonic" for e in rpc_rows)
