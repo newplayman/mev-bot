@@ -75,23 +75,61 @@ def build_window_cases(block_number: int, block_hash: str, *, segment_id: str,
 class TouchWindowTracker:
     """Bounded, deterministic bookkeeping for one in-flight touched block."""
     max_inflight: int = 1
+    pending_capacity: int = 64
+    max_pending_age_ms: float = 250.0
     seen_keys: Set[str] = field(default_factory=set)
     active: Optional[Dict[str, Any]] = None
     drop_events: List[Dict[str, Any]] = field(default_factory=list)
     drop_counts: Dict[str, int] = field(default_factory=lambda: {
         "unmatched_pool": 0, "removed_log": 0, "duplicate_touch": 0,
         "busy": 0, "invalid_identity": 0, "late_case": 0,
+        "overflow": 0, "expiry": 0, "mismatch": 0,
+        "removed": 0, "duplicate": 0, "hash_mismatch": 0,
     })
+    pending_logs: Dict[int, Dict[str, Any]] = field(default_factory=dict)
 
-    def _drop(self, reason: str, log: Dict[str, Any]) -> None:
-        self.drop_counts[reason] += 1
-        self.drop_events.append({
-            "reason": reason,
+    def _drop(self, reason: str, log: Dict[str, Any], extra: Optional[Dict[str, Any]] = None) -> None:
+        canonical_reason = reason
+        if reason in ("removed", "removed_log"):
+            canonical_reason = "removed"
+        elif reason in ("duplicate", "duplicate_touch"):
+            canonical_reason = "duplicate"
+        elif reason in ("mismatch", "hash_mismatch"):
+            canonical_reason = "mismatch"
+
+        self.drop_counts[canonical_reason] = self.drop_counts.get(canonical_reason, 0) + 1
+        if canonical_reason == "removed":
+            self.drop_counts["removed_log"] = self.drop_counts.get("removed_log", 0) + 1
+        elif canonical_reason == "duplicate":
+            self.drop_counts["duplicate_touch"] = self.drop_counts.get("duplicate_touch", 0) + 1
+        elif canonical_reason == "mismatch":
+            self.drop_counts["hash_mismatch"] = self.drop_counts.get("hash_mismatch", 0) + 1
+            self.drop_counts["invalid_identity"] = self.drop_counts.get("invalid_identity", 0) + 1
+
+        event = {
+            "reason": canonical_reason,
             "address": log.get("address"),
-            "block_number": log.get("block_number"),
-            "block_hash": log.get("block_hash"),
+            "block_number": log.get("block_number", log.get("blockNumber")),
+            "block_hash": log.get("block_hash", log.get("blockHash")),
             "mono_ns": log.get("mono_ns"),
-        })
+        }
+        if extra:
+            event.update(extra)
+        self.drop_events.append(event)
+
+    def _prune_expired_pending(self, now_mono_ns: int) -> None:
+        if now_mono_ns <= 0:
+            return
+        max_age_ns = int(self.max_pending_age_ms * 1_000_000)
+        expired_blocks = [
+            b for b, entry in self.pending_logs.items()
+            if (now_mono_ns - entry["log_receive_mono_ns"]) > max_age_ns
+        ]
+        for b in expired_blocks:
+            entry = self.pending_logs.pop(b)
+            self._drop("expiry", entry["raw_log"], {
+                "age_ms": (now_mono_ns - entry["log_receive_mono_ns"]) / 1_000_000.0
+            })
 
     def on_touch(self, log: Dict[str, Any], canonical_heads: Dict[int, str], segment_id: str) -> Optional[Dict[str, Any]]:
         address = str(log.get("address", "")).lower()
@@ -99,35 +137,120 @@ class TouchWindowTracker:
             self._drop("unmatched_pool", log)
             return None
         if log.get("removed") is True:
-            self._drop("removed_log", log)
+            self._drop("removed", log)
             return None
         try:
-            block = int(str(log["block_number"]), 16)
-            block_hash = str(log["block_hash"]).lower()
+            raw_b = log.get("block_number", log.get("blockNumber"))
+            if isinstance(raw_b, str) and raw_b.startswith("0x"):
+                block = int(raw_b, 16)
+            else:
+                block = int(raw_b)
+            raw_hash = log.get("block_hash", log.get("blockHash", ""))
+            block_hash = str(raw_hash).lower()
             int(block_hash, 16)
-            if len(block_hash) != 66 or canonical_heads.get(block) != block_hash:
-                raise ValueError("log block does not match the observed canonical head")
+            if len(block_hash) != 66:
+                raise ValueError("block_hash must be 32-byte hex")
         except (KeyError, TypeError, ValueError):
             self._drop("invalid_identity", log)
             return None
+
+        now_mono_ns = int(log.get("mono_ns", 0))
+        if now_mono_ns > 0:
+            self._prune_expired_pending(now_mono_ns)
+
         key = f"{block}:{block_hash}"
         if key in self.seen_keys:
-            self._drop("duplicate_touch", log)
+            self._drop("duplicate", log)
             return None
-        self.seen_keys.add(key)
-        if self.active is not None:
-            self._drop("busy", log)
+
+        # 1. 既有逻辑：若 matching head 先到
+        if block in canonical_heads:
+            if canonical_heads[block] != block_hash:
+                self._drop("mismatch", log, {"canonical_head_hash": canonical_heads[block]})
+                return None
+            if self.active is not None:
+                self._drop("busy", log)
+                return None
+            self.seen_keys.add(key)
+            self.active = {
+                "block_number": block,
+                "block_hash": block_hash,
+                "segment_id": segment_id,
+                "touch_mono_ns": now_mono_ns,
+                "log_receive_mono_ns": now_mono_ns,
+                "laterhead_mono_ns": None,
+                "address": address,
+                "tx_hash": str(log.get("tx_hash", log.get("transactionHash", ""))),
+                "log_index": int(log.get("log_index", log.get("logIndex", 0))),
+                "next_head_terminal": None,
+                "cases": [],
+                "late": False,
+            }
+            return build_window_cases(block, block_hash, segment_id=segment_id)
+
+        # 2. head 暂未到：放入有限 pending 缓存
+        if block in self.pending_logs:
+            self._drop("duplicate", log)
             return None
-        self.active = {
+
+        if len(self.pending_logs) >= self.pending_capacity:
+            self._drop("overflow", log, {"pending_count": len(self.pending_logs)})
+            return None
+
+        self.pending_logs[block] = {
+            "address": address,
             "block_number": block,
             "block_hash": block_hash,
+            "log_receive_mono_ns": now_mono_ns,
+            "tx_hash": str(log.get("tx_hash", log.get("transactionHash", ""))),
+            "log_index": int(log.get("log_index", log.get("logIndex", 0))),
+            "raw_log": log,
             "segment_id": segment_id,
-            "touch_mono_ns": int(log.get("mono_ns", 0)),
+        }
+        return None
+
+    def match_pending_head(self, number: int, block_hash: str, mono_ns: int,
+                           segment_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Dispatch a single queued job when its matching canonical head arrives on the same WS."""
+        if mono_ns > 0:
+            self._prune_expired_pending(mono_ns)
+
+        if number not in self.pending_logs:
+            return None
+
+        entry = self.pending_logs.pop(number)
+        seg_id = segment_id or entry.get("segment_id", "")
+        clean_block_hash = block_hash.lower()
+
+        if entry["block_hash"] != clean_block_hash:
+            self._drop("mismatch", entry["raw_log"], {"head_hash": clean_block_hash})
+            return None
+
+        key = f"{number}:{clean_block_hash}"
+        if key in self.seen_keys:
+            self._drop("duplicate", entry["raw_log"])
+            return None
+
+        if self.active is not None:
+            self._drop("busy", entry["raw_log"])
+            return None
+
+        self.seen_keys.add(key)
+        self.active = {
+            "block_number": number,
+            "block_hash": clean_block_hash,
+            "segment_id": seg_id,
+            "touch_mono_ns": entry["log_receive_mono_ns"],
+            "log_receive_mono_ns": entry["log_receive_mono_ns"],
+            "laterhead_mono_ns": mono_ns,
+            "address": entry["address"],
+            "tx_hash": entry["tx_hash"],
+            "log_index": entry["log_index"],
             "next_head_terminal": None,
             "cases": [],
             "late": False,
         }
-        return build_window_cases(block, block_hash, segment_id=segment_id)
+        return build_window_cases(number, clean_block_hash, segment_id=seg_id)
 
     def on_head(self, number: int, block_hash: str, parent_hash: str, mono_ns: int) -> bool:
         if self.active is None:
