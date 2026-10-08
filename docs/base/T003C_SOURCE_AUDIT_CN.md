@@ -8,9 +8,9 @@
 
 ## 规范化与完整性
 
-每条日志的比较字段固定为 `blockHash`、`transactionHash`、`logIndex`、`topics`、`data`。哈希、topic 和 data 统一小写；`logIndex` 转整数语义的最短十六进制形式；按 `(blockHash, transactionHash, logIndex)` 排序并以 SHA-256 对 compact canonical JSON 计算摘要。地址和 block number 是请求过滤条件/定位字段，不替代上述内容哈希。
+每条日志的比较字段固定为 `transactionHash`、`logIndex`、`blockHash`、`address`、`topics`、`data`。哈希、地址、topic 和 data 统一小写；`logIndex` 转整数语义的最短十六进制形式；按 `(blockHash, transactionHash, logIndex)` 排序并以 SHA-256 对 compact canonical JSON 计算摘要。缺少 blockHash 时 fail closed，要求来源补证或把该窗口标为不可判定，不得制造值。两份快照必须冻结同一 address/topic/cutoff，且各自 index head 不低于 cutoff。
 
-每个来源的快照必须带来源别名、请求起止区块、服务端 cutoff/head、页数、分页完成标记和 T-005 ledger request IDs。任一来源分页失败、返回错误 envelope、页数缺失、cutoff 低于 `to_block`、范围不同或没有 request ID，结果即为不可对账；空 list 只有在明确完整且区间覆盖到 cutoff 时才可解释为零条。分页时记录每页参数/响应摘要与原始响应，避免只保留汇总条数。
+每个来源的快照必须带来源别名、冻结的 address/topic、请求起止区块、服务端 cutoff/index head、页数、分页完成标记和 T-005 ledger request IDs。两来源 cutoff 必须相等。任一来源分页失败、返回错误 envelope、页数缺失、cutoff 低于 `to_block`、index head 低于 cutoff、过滤器/范围不同或没有 request ID，结果即为不可对账；空 list 只有在明确完整且区间覆盖到 cutoff 时才可解释为零条。分页时记录每页参数/响应摘要与原始响应，避免只保留汇总条数。
 
 状态只有 `MATCH`、`MISMATCH` 或未生成结果（输入不完整时抛出错误）。MISMATCH 输出双方独立条数、hash 和逐条差异，不产出 union。发现差异后按来源分别检查分页、索引延迟、地址/topic 参数、canonical block hash 与返回窗口；必要时等待 cutoff 后重查同一窗口，不能以多数票/并集补成“全量”。
 

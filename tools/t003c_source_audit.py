@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-CANONICAL_FIELDS = ("blockHash", "transactionHash", "logIndex", "topics", "data")
+CANONICAL_FIELDS = ("blockHash", "transactionHash", "logIndex", "address", "topics", "data")
 
 
 class AuditError(ValueError):
@@ -33,6 +33,9 @@ class SourceSnapshot:
     queried_to: int
     page_count: int
     request_ids: list[str]
+    filter_address: str = ""
+    filter_topics: tuple[str, ...] = ()
+    index_head: int = -1
     notes: str = ""
 
     def validate(self, from_block: int, to_block: int) -> None:
@@ -42,6 +45,8 @@ class SourceSnapshot:
             raise AuditError(f"{self.source}: queried range differs from requested range")
         if self.cutoff_block < to_block:
             raise AuditError(f"{self.source}: cutoff is before requested range end")
+        if self.index_head < self.cutoff_block:
+            raise AuditError(f"{self.source}: index head is before frozen cutoff")
         if self.page_count <= 0:
             raise AuditError(f"{self.source}: missing pagination evidence")
         if not self.request_ids:
@@ -56,7 +61,7 @@ def canonical_log(log: dict[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key in CANONICAL_FIELDS:
         value = log[key]
-        if key in ("blockHash", "transactionHash", "data"):
+        if key in ("blockHash", "transactionHash", "data", "address"):
             if not isinstance(value, str) or not value.startswith("0x"):
                 raise AuditError(f"invalid {key}")
             value = value.lower()
@@ -92,6 +97,16 @@ def compare_snapshots(left: SourceSnapshot, right: SourceSnapshot,
                       *, from_block: int, to_block: int) -> dict[str, Any]:
     left.validate(from_block, to_block)
     right.validate(from_block, to_block)
+    if left.cutoff_block != right.cutoff_block:
+        raise AuditError("sources do not share the same frozen cutoff")
+    if not left.filter_address or not right.filter_address:
+        raise AuditError("source snapshot missing frozen address filter")
+    if left.filter_address.lower() != right.filter_address.lower():
+        raise AuditError("source address filters differ")
+    if not left.filter_topics or not right.filter_topics:
+        raise AuditError("source snapshot missing frozen topic filter")
+    if tuple(x.lower() for x in left.filter_topics) != tuple(x.lower() for x in right.filter_topics):
+        raise AuditError("source topic filters differ")
     a, b = canonical_records(left.logs), canonical_records(right.logs)
     a_ids = {(r["blockHash"], r["transactionHash"], r["logIndex"]): r for r in a}
     b_ids = {(r["blockHash"], r["transactionHash"], r["logIndex"]): r for r in b}
@@ -106,6 +121,9 @@ def compare_snapshots(left: SourceSnapshot, right: SourceSnapshot,
         "from_block": from_block, "to_block": to_block,
         "sources": [left.source, right.source],
         "cutoff_blocks": {left.source: left.cutoff_block, right.source: right.cutoff_block},
+        "index_heads": {left.source: left.index_head, right.source: right.index_head},
+        "filter": {"address": left.filter_address.lower(),
+                   "topics": [x.lower() for x in left.filter_topics]},
         "pages": {left.source: left.page_count, right.source: right.page_count},
         "request_ids": {left.source: left.request_ids, right.source: right.request_ids},
         "counts": {left.source: len(a), right.source: len(b)},
@@ -134,5 +152,8 @@ def snapshot_from_json(data: dict[str, Any]) -> SourceSnapshot:
         source=data["source"], logs=data["logs"], complete=data["complete"],
         cutoff_block=int(data["cutoff_block"]), queried_from=int(data["queried_from"]),
         queried_to=int(data["queried_to"]), page_count=int(data["page_count"]),
-        request_ids=list(data["request_ids"]), notes=str(data.get("notes", "")),
+        request_ids=list(data["request_ids"]),
+        filter_address=str(data["filter_address"]),
+        filter_topics=tuple(data["filter_topics"]), index_head=int(data["index_head"]),
+        notes=str(data.get("notes", "")),
     )

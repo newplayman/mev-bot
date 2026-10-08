@@ -6,12 +6,17 @@ from tools.t003c_source_audit import AuditError, SourceSnapshot, compare_snapsho
 def log(index=0, data="0xaabb"):
     return {"blockHash": "0x" + "ab" * 32,
             "transactionHash": "0x" + "cd" * 32,
-            "logIndex": hex(index), "topics": ["0x" + "ef" * 32], "data": data}
+            "logIndex": hex(index), "address": "0x" + "12" * 20,
+            "topics": ["0x" + "ef" * 32], "data": data}
 
 
-def snapshot(source, logs, *, complete=True, cutoff=51666928, page_count=1, request_ids=None):
+def snapshot(source, logs, *, complete=True, cutoff=51666928, page_count=1,
+             request_ids=None, index_head=None, filter_address="0x" + "12" * 20,
+             filter_topics=("0x" + "ef" * 32,)):
     return SourceSnapshot(source, logs, complete, cutoff, 51666919, 51666928,
-                          page_count, [source + "-req-1"] if request_ids is None else request_ids)
+                          page_count, [source + "-req-1"] if request_ids is None else request_ids,
+                          filter_address, filter_topics,
+                          cutoff if index_head is None else index_head)
 
 
 class SourceAuditTests(unittest.TestCase):
@@ -57,6 +62,34 @@ class SourceAuditTests(unittest.TestCase):
             compare_snapshots(snapshot("blockscout", [log(), log()]),
                               snapshot("public_rpc", [log()]), from_block=51666919,
                               to_block=51666928)
+
+    def test_same_window_requires_same_frozen_cutoff_filter_and_index_coverage(self):
+        with self.assertRaisesRegex(AuditError, "same frozen cutoff"):
+            compare_snapshots(snapshot("blockscout", [], cutoff=51666929),
+                              snapshot("public_rpc", []), from_block=51666919,
+                              to_block=51666928)
+        with self.assertRaisesRegex(AuditError, "topic filters differ"):
+            compare_snapshots(snapshot("blockscout", []),
+                              snapshot("public_rpc", [], filter_topics=("0x" + "ee" * 32,)),
+                              from_block=51666919, to_block=51666928)
+        with self.assertRaisesRegex(AuditError, "index head"):
+            compare_snapshots(snapshot("blockscout", [], index_head=51666927),
+                              snapshot("public_rpc", []), from_block=51666919,
+                              to_block=51666928)
+
+    def test_address_is_in_payload_and_missing_block_hash_fails_closed(self):
+        changed = log()
+        changed["address"] = "0x" + "34" * 20
+        result = compare_snapshots(snapshot("blockscout", [log()]),
+                                   snapshot("public_rpc", [changed]),
+                                   from_block=51666919, to_block=51666928)
+        self.assertEqual(result["status"], "MISMATCH")
+        missing = log()
+        del missing["blockHash"]
+        with self.assertRaisesRegex(AuditError, "blockHash"):
+            compare_snapshots(snapshot("blockscout", [missing]),
+                              snapshot("public_rpc", [log()]),
+                              from_block=51666919, to_block=51666928)
 
     def test_log_index_is_canonicalized(self):
         a, b = log(15), log(15)
