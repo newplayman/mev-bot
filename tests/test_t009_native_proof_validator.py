@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from tools.chain_census.t009_native_proof_validator import (
     CanonicalProofEvidenceInput,
     EIP1967_IMPL_SLOT,
@@ -5,6 +7,7 @@ from tools.chain_census.t009_native_proof_validator import (
     EXPECTED_PROXY_ADDRESS,
     SELECTORS,
     T009NativeProofValidator,
+    is_current_wrapper_identity_proof,
 )
 
 
@@ -97,6 +100,13 @@ def test_absent_identity_and_raw_rpc_records_stays_unknown():
     assert report.typed_verdict == "PROOF_UNKNOWN_GAPS_PENDING"
     assert not report.wrapper_identity_valid
     assert report.proxy_code_length_chars == 0
+
+
+def test_reconstructed_report_cannot_claim_validator_authority():
+    report = validate()
+    forged = replace(report, wrapper_identity_valid=True)
+    assert forged.wrapper_identity_valid
+    assert not is_current_wrapper_identity_proof(forged, report.block_hash_evaluated)
 
 
 def test_test_only_marker_is_not_proof_even_when_all_fields_are_present():

@@ -1,5 +1,4 @@
 """TEST_ONLY plumbing checks; these constructed reports are never live proof."""
-from dataclasses import replace
 
 from tools.chain_census.t009_native_proof_validator import (
     CanonicalProofEvidenceInput,
@@ -22,8 +21,9 @@ BLOCK = "0x" + "ab" * 32
 
 
 def identity_report_fixture(block_hash=BLOCK):
-    base = T009NativeProofValidator.validate_proof(CanonicalProofEvidenceInput())
-    return replace(base, wrapper_identity_valid=True, block_hash_evaluated=block_hash)
+    return T009NativeProofValidator.validate_proof(
+        CanonicalProofEvidenceInput(canonical_block_hash=block_hash)
+    )
 
 
 def native_order():
@@ -49,15 +49,16 @@ def test_legacy_boolean_and_wrong_block_typed_report_do_not_route_native():
     assert _native_route_output_token(order, BLOCK, True, None) is None
 
 
-def test_typed_current_identity_and_explicit_gross_mode_map_only_to_wrapped_token():
+def test_missing_identity_report_does_not_map_even_when_gross_mode_is_enabled():
     order = native_order()
     proof = identity_report_fixture()
     assert isinstance(proof, ProofValidationReport)
+    assert not proof.wrapper_identity_valid
     assert _native_route_output_token(order, BLOCK, False, proof) is None
-    assert _native_route_output_token(order, BLOCK, True, proof) == WETH_ADDR
+    assert _native_route_output_token(order, BLOCK, True, proof) is None
 
 
-def test_preload_uses_same_typed_current_gate_as_quote_route():
+def test_preload_uses_same_fail_closed_gate_as_quote_route():
     class Catalog:
         def __init__(self):
             self.pairs = []
@@ -72,14 +73,14 @@ def test_preload_uses_same_typed_current_gate_as_quote_route():
     runtime = ShadowFillerRuntime.__new__(ShadowFillerRuntime)
     runtime.catalog = Catalog()
     order = native_order()
-    runtime._state_for_orders([order], BLOCK, native_wrapper_proof=None, allow_wrapped_route_gross_only=True)
-    assert runtime.catalog.pairs == []
     runtime._state_for_orders([order], BLOCK, native_wrapper_proof=identity_report_fixture(), allow_wrapped_route_gross_only=True)
-    assert runtime.catalog.pairs == [(order.input_token, WETH_ADDR)]
+    assert runtime.catalog.pairs == []
 
 
-def test_gross_route_keeps_callback_net_unknown_and_quote_missing_reason_clear():
+def test_wrapped_route_quote_keeps_net_unknown_without_gas_or_callback_evidence():
     order = native_order()
+    order.output_token = WETH_ADDR
+    order.base_output = (WETH_ADDR, 1000, (0, [1000]), "0x1111111111111111111111111111111111111111", 1, 0)
     queue = ActivePendingOrdersQueue()
     queue.add_order(order)
     pool = PoolState(
@@ -100,8 +101,6 @@ def test_gross_route_keeps_callback_net_unknown_and_quote_missing_reason_clear()
         base_fee=1_000_000_000,
         evaluation_node_epoch=1010.0,
         pools_catalog={pool.pool_address: pool},
-        allow_wrapped_route_gross_only=True,
-        native_wrapper_proof=identity_report_fixture(),
     )
     assert len(records) == 1
     record = records[0]
@@ -112,4 +111,4 @@ def test_gross_route_keeps_callback_net_unknown_and_quote_missing_reason_clear()
     assert record.gas_status == "GAS_UNMEASURED"
     assert record.net_profit_raw is None
     assert not record.can_claim_net_positive
-    assert record.typed_failure_reason == "WRAPPED_ROUTE_GROSS_ONLY_NET_UNPROVEN"
+    assert record.typed_failure_reason is None

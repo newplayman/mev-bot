@@ -99,7 +99,7 @@ class CanonicalProofEvidenceInput:
     is_test_monkeypatch: bool = False
 
 
-@dataclass
+@dataclass(frozen=True)
 class ProofValidationReport:
     chain_id_evaluated: int
     chain_id_valid: bool
@@ -128,7 +128,7 @@ class ProofValidationReport:
     typed_verdict: str
     assembled_verdict_narrative: str
     verdict_metrics: Dict[str, Any] = field(default_factory=dict)
-    _validation_authority: Any = field(default=None, repr=False, compare=False)
+    _validation_authority: Any = field(default=None, repr=False, compare=False, init=False)
 
 
 def is_current_wrapper_identity_proof(report: Any, block_hash: str) -> bool:
@@ -336,7 +336,7 @@ class T009NativeProofValidator:
             f"solvency={solvency}(delta_wei={delta})", f"source_equivalence={src_status}",
             f"degeneracy={degeneracy}[{','.join(degeneracy_reasons)}]", f"reasons=[{';'.join(dict.fromkeys(reasons))}]",
         ])
-        return ProofValidationReport(
+        report = ProofValidationReport(
             chain_id_evaluated=evidence.chain_id, chain_id_valid=chain_valid and chain_rpc_valid,
             chain_id_diff=chain_diff, single_canonical_block_adherence=valid_block_hash and evidence_complete and head_valid,
             block_hash_evaluated=evidence.canonical_block_hash, no_test_monkeypatch_adherence=not test_flag,
@@ -353,5 +353,6 @@ class T009NativeProofValidator:
                              "degeneracy_reasons": degeneracy_reasons, "proxy_codehash": proxy_hash,
                              "impl_codehash": impl_hash, "rpc_record_count": len(records), "evidence_complete": evidence_complete,
                              "identity_records_complete": identity_records_complete},
-            _validation_authority=_VALIDATION_AUTHORITY,
         )
+        object.__setattr__(report, "_validation_authority", _VALIDATION_AUTHORITY)
+        return report
