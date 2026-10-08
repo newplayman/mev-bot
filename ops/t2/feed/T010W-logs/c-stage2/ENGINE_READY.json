@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "engine_name": "rh-w3leg-shadow",
+  "consumer": "t2-feed-B",
+  "status": "ENGINE_READY",
+  "binary": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "size_bytes": 2853616,
+    "sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "compiled_with": "rustc 1.85 / cargo release target-w3leg-c"
+  },
+  "interface_specification": {
+    "required_flags": [
+      "--watchlist <path>: Exported JSON watchlist containing immutable pool metadata (token0, token1, fee, tick_spacing, hooks, factory)",
+      "--out <dir>: Output directory for three_leg_records.jsonl and summary.json"
+    ],
+    "input_modes": {
+      "mode_a_corpus": "--corpus <path>: Recorded corpus (.jsonl or .jsonl.gz). Reads block logs, identifies touched pools, evaluates 3-leg cycles per block.",
+      "mode_b_direct_touched": "--touched <addresses>: Comma-separated touched pool addresses/IDs (e.g. 0xaa..,0xbb..). Generates topology candidates and evaluates.",
+      "mode_c_touched_file": "--touched-file <path>: File containing touched pool addresses (JSON list or one per line)."
+    },
+    "optional_flags": [
+      "--tax-cache <path>: JSON cache of token tax deficit and rule version",
+      "--pair-persistence <path>: JSON persistence table",
+      "--tape <path>: RPC tape (.jsonl / .jsonl.gz) providing immutable block-final states",
+      "--budget <int>: Per-block candidate budget cap (default: 64)",
+      "--amount-in <uint>: Amount in raw units for exact quote (default: 1000000000000000000)",
+      "--base-token <hex>: Preferred base token address to rotate canonical entry to",
+      "--max-blocks <int>: Maximum number of blocks to process"
+    ],
+    "state_handling": "Decoupled topology from state cache. If pool state is missing or uninitialized, candidate topology routes are fully preserved, evaluated with qualification_status='STATE_UNAVAILABLE', reject_reason='STATE_UNAVAILABLE', and microsecond-accurate eval timings recorded. Output is NEVER fixture-hardcoded."
+  },
+  "sample_executions": [
+    {
+      "mode": "corpus_replay",
+      "command": "/Volumes/My\\ Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow --watchlist rh_replay/tests/fixtures/w3leg_test_watchlist.json --corpus rh_replay/tests/fixtures/w3leg_test_corpus.jsonl --tax-cache rh_replay/tests/fixtures/w3leg_test_tax_cache.json --out ops/t2/feed/T010W-logs/c-stage2/sample_run_corpus",
+      "exit_code": 0,
+      "stdout": "3-leg shadow replay finished successfully.\nProcessed blocks: 2\nTouched pools: 4\nEnumerated cycles: 4\nQualified: 0 | Unprofitable: 0 | Rejected: 4 | State Unavailable: 0\nLatency: P50 = 17 us, P99 = 41 us, min = 4 us, max = 41 us (samples: 4)\n",
+      "summary_path": "ops/t2/feed/T010W-logs/c-stage2/sample_run_corpus/summary.json"
+    },
+    {
+      "mode": "direct_touched_no_state",
+      "command": "/Volumes/My\\ Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow --watchlist rh_replay/tests/fixtures/w3leg_test_watchlist.json --touched 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --out ops/t2/feed/T010W-logs/c-stage2/sample_run_direct_touched",
+      "exit_code": 0,
+      "stdout": "3-leg shadow replay finished successfully.\nProcessed blocks: 1\nTouched pools: 1\nEnumerated cycles: 2\nQualified: 0 | Unprofitable: 0 | Rejected: 0 | State Unavailable: 2\nLatency: P50 = 0 us, P99 = 0 us, min = 0 us, max = 0 us (samples: 2)\n",
+      "summary_path": "ops/t2/feed/T010W-logs/c-stage2/sample_run_direct_touched/summary.json"
+    }
+  ]
+}

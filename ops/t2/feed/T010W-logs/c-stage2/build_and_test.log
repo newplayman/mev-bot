@@ -1,0 +1,17 @@
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-c/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-c/rh_replay)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.51s
+     Running tests/three_leg_meaning_tests.rs (/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/debug/deps/three_leg_meaning_tests-017cc177dea881bc)
+
+running 8 tests
+test test_rejection_rules ... ok
+test test_two_leg_default_behavior_regression ... ok
+test test_rotation_dedup_and_reverse_retention ... ok
+test test_exact_v2_three_leg_quote ... ok
+test test_fail_closed_hook_and_tax ... ok
+test test_exact_mixed_v2_v3_v4_three_leg_quote ... ok
+test test_oracle_confrontation_small_graph ... ok
+test test_state_unavailable_handling ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

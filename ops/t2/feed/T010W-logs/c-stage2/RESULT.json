@@ -1,0 +1,65 @@
+{
+  "task": "T010W-C2",
+  "branch": "r20/feed-w3leg-engine",
+  "status": "PASS",
+  "build_and_test": {
+    "test_suite": "tests/three_leg_meaning_tests.rs",
+    "passed": 8,
+    "failed": 0,
+    "ignored": 0,
+    "exit_code": 0,
+    "tests": [
+      {"name": "test_rejection_rules", "status": "ok"},
+      {"name": "test_two_leg_default_behavior_regression", "status": "ok"},
+      {"name": "test_rotation_dedup_and_reverse_retention", "status": "ok"},
+      {"name": "test_exact_v2_three_leg_quote", "status": "ok"},
+      {"name": "test_fail_closed_hook_and_tax", "status": "ok"},
+      {"name": "test_exact_mixed_v2_v3_v4_three_leg_quote", "status": "ok"},
+      {"name": "test_oracle_confrontation_small_graph", "status": "ok"},
+      {"name": "test_state_unavailable_handling", "status": "ok"}
+    ],
+    "rh_quote_suite": {
+      "leg_vectors": "ok (1 test, 0.90s)",
+      "prescreen_vectors": "ok (1 test, 0.36s)",
+      "two_leg_vectors": "ok (1 test, 0.28s)",
+      "unit_tests": "ok (9 tests, 0.00s)"
+    },
+    "rh_replay_suite": {
+      "lib_tests": "68 passed, 0 failed, 2 ignored (finished in 120.19s)",
+      "best1_subset_test": "2 passed",
+      "float_roundtrip": "1 passed",
+      "no_fixture_constants": "2 passed",
+      "replay_tests": "1 passed",
+      "window_vectors": "4 passed"
+    }
+  },
+  "binary_artifact": {
+    "binary_name": "rh-w3leg-shadow",
+    "binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "size_bytes": 2853616
+  },
+  "verifications": {
+    "bounded_canonical_touched_enumeration": {
+      "verified": true,
+      "rule": "At least 1 pool in touched set; distinct 3 pools and distinct 3 tokens; canonical same-direction rotation merged, opposite direction retained"
+    },
+    "sequential_three_hop_exact_quote": {
+      "verified": true,
+      "rule": "Exact chaining via quote_one_leg: hop0.amount_out == hop1.amount_in, hop1.amount_out == hop2.amount_in"
+    },
+    "fail_closed_boundaries": {
+      "untrusted_v4_hooks": "failclosed (LEG_V4_HOOKS_NONZERO_UNTRUSTED)",
+      "tax_deficit_or_unknown": "failclosed (LEG_TAX_NOT_KNOWN_OR_NONZERO)",
+      "missing_tick_window": "failclosed (LEG_NO_LOCAL_TICK_WINDOW)",
+      "unresolved_dynamic_fee": "failclosed (V4_DYNAMIC_FEE_UNRESOLVED / ONCHAIN_FEE_READ_FAILED)",
+      "unsupported_v2_fee_factory": "failclosed (LEG0_UNSUPPORTED_V2_FEE_UNKNOWN)",
+      "missing_pool_state": "failclosed (STATE_UNAVAILABLE, preserves route and timing)",
+      "gas_estimation": "strictly UNKNOWN_THREE_LEG_GAS, never emits fake 2-leg ArbPlan"
+    },
+    "two_leg_default_regression": {
+      "verified": true,
+      "rule": "Pipeline.cfg.enable_three_leg default is false; BlockEvaluation.three_leg_eval is None by default; 2-leg candidate_count, signals, and traces are identical"
+    }
+  }
+}

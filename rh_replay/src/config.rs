@@ -101,6 +101,12 @@ pub struct Config {
 
     #[arg(long, help = "Path to best1-mode decisions.jsonl for best1 subset check")]
     pub check_subset_best1: Option<PathBuf>,
+
+    #[arg(long, default_value_t = false, help = "Enable shadow 3-leg cycle evaluation")]
+    pub enable_three_leg: bool,
+
+    #[arg(long, default_value_t = 64, help = "Maximum 3-leg candidates budget per block")]
+    pub max_three_leg_budget: usize,
 }
 
 /// Opt-in mode selector shared by replay frontends. The default preserves the historic path.
@@ -165,6 +171,8 @@ impl Default for Config {
             orders_per_log: OrdersPerLog::All,
             check_subset_all: None,
             check_subset_best1: None,
+            enable_three_leg: false,
+            max_three_leg_budget: 64,
         }
     }
 }

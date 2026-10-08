@@ -15,6 +15,10 @@ path = "src/lib.rs"
 name = "rh-replay"
 path = "src/main.rs"
 
+[[bin]]
+name = "rh-w3leg-shadow"
+path = "src/bin/w3leg_shadow.rs"
+
 [dependencies]
 rh_core = { path = "../rh_core" }
 rh_quote = { path = "../rh_quote" }

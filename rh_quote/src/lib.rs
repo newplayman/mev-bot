@@ -3,6 +3,7 @@
 
 pub mod leg_quote;
 pub mod prescreen;
+pub mod three_leg;
 pub mod tick_window;
 pub mod two_leg;
 pub mod types;
@@ -18,6 +19,7 @@ pub use prescreen::{
     partial_grid_reason, prescreen_decide, prescreen_drop_bucket, prescreen_margin_usd,
     quote_units_to_usd_signed, quote_units_to_usd_unsigned, NetProfitResult,
 };
+pub use three_leg::{quote_three_leg_exact, ThreeLegHopQuote, ThreeLegQuoteResult};
 pub use tick_window::{clamp_tick_window, LocalTickWindow};
 pub use two_leg::{
     leg_fee_fraction, local_quote_two_leg, mid_out_per_in, promising_directions,

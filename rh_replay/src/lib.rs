@@ -11,5 +11,6 @@ pub mod replay;
 pub mod report;
 pub mod rpc;
 pub mod subset_checker;
+pub mod three_leg;
 pub mod types;
 pub mod window;

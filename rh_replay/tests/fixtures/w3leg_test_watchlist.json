@@ -1,0 +1,83 @@
+{
+  "_meta": {
+    "total_pools": 3,
+    "total_pairs": 3
+  },
+  "v3_onchain_fee_venues": [],
+  "pools": {
+    "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "pool": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "token0": "0x0000000000000000000000000000000000000001",
+      "token1": "0x0000000000000000000000000000000000000002",
+      "fee": null,
+      "is_v3": false,
+      "is_v4": false,
+      "tick_spacing": null,
+      "hooks": null,
+      "usd_volume": 50000.0,
+      "factory": null,
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "venue": "uniswap_v2"
+    },
+    "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "pool": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "token0": "0x0000000000000000000000000000000000000002",
+      "token1": "0x0000000000000000000000000000000000000003",
+      "fee": null,
+      "is_v3": false,
+      "is_v4": false,
+      "tick_spacing": null,
+      "hooks": null,
+      "usd_volume": 60000.0,
+      "factory": null,
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "venue": "uniswap_v2"
+    },
+    "0xcccccccccccccccccccccccccccccccccccccccc": {
+      "pool": "0xcccccccccccccccccccccccccccccccccccccccc",
+      "token0": "0x0000000000000000000000000000000000000001",
+      "token1": "0x0000000000000000000000000000000000000003",
+      "fee": null,
+      "is_v3": false,
+      "is_v4": false,
+      "tick_spacing": null,
+      "hooks": null,
+      "usd_volume": 70000.0,
+      "factory": null,
+      "fee_bps": 30.0,
+      "fee_ok": true,
+      "venue": "uniswap_v2"
+    }
+  },
+  "pair_index": [
+    {
+      "pair": [
+        "0x0000000000000000000000000000000000000001",
+        "0x0000000000000000000000000000000000000002"
+      ],
+      "pools": [
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    {
+      "pair": [
+        "0x0000000000000000000000000000000000000002",
+        "0x0000000000000000000000000000000000000003"
+      ],
+      "pools": [
+        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    },
+    {
+      "pair": [
+        "0x0000000000000000000000000000000000000001",
+        "0x0000000000000000000000000000000000000003"
+      ],
+      "pools": [
+        "0xcccccccccccccccccccccccccccccccccccccccc"
+      ]
+    }
+  ]
+}

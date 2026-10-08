@@ -357,6 +357,7 @@ pub struct BlockEvaluation {
     pub candidate_count: usize,
     pub suppressed_best1: usize,
     pub pair_traces: Vec<PairEvaluationTrace>,
+    pub three_leg_eval: Option<crate::three_leg::ThreeLegBatchEvaluation>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
@@ -2486,6 +2487,7 @@ impl<'w> Pipeline<'w> {
             completed_ns: batch.completed_ns(), applied_logs: 0, touched_pools: Vec::new(),
             evaluated_pairs: Vec::new(), signals: Vec::new(), candidate_count: 0, suppressed_best1: 0,
             pair_traces: Vec::new(),
+            three_leg_eval: None,
         };
         self.batch_touched_pools = Some(HashSet::new());
         self.batch_market_changed = false;
@@ -2656,6 +2658,15 @@ impl<'w> Pipeline<'w> {
                 }
             }
         }
+        if self.cfg.enable_three_leg {
+            let tri_eval = self.evaluate_touched_three_leg(
+                &touched,
+                self.cfg.max_three_leg_budget,
+                ruint::aliases::U256::from(10u128.pow(18)),
+                None,
+            );
+            result.three_leg_eval = Some(tri_eval);
+        }
         if self.split_scan_enabled && result.candidate_count>0 {
             self.last_hot_candidate_frame=Some((batch.epoch(),batch.block(),batch.block_hash()));
         }
@@ -2748,6 +2759,123 @@ impl<'w> Pipeline<'w> {
             }
         }
         result.into_iter().collect()
+    }
+
+    /// Bounded touched-pool 3-leg closure enumeration and exact shadow quoting.
+    pub fn evaluate_touched_three_leg(
+        &self,
+        touched: &HashSet<PoolId>,
+        budget: usize,
+        amount_in: ruint::aliases::U256,
+        preferred_base_token: Option<[u8; 20]>,
+    ) -> crate::three_leg::ThreeLegBatchEvaluation {
+        let start = std::time::Instant::now();
+        let token_graph = crate::three_leg::ThreeLegTokenGraph::build(&self.wl.pool_meta);
+        let enum_res = token_graph.enumerate_touched_cycles(touched, budget);
+
+        let mut evaluated = Vec::with_capacity(enum_res.candidates.len());
+        let mut qualified = 0;
+        let mut state_unavailable = 0;
+
+        for cand in &enum_res.candidates {
+            let eval_start = std::time::Instant::now();
+            let mut route = cand.clone();
+            if let Some(base) = preferred_base_token {
+                route = route.rotate_to_base_token(base);
+            }
+
+            let p0 = &self.wl.pool_meta[&route.pools[0]];
+            let p1 = &self.wl.pool_meta[&route.pools[1]];
+            let p2 = &self.wl.pool_meta[&route.pools[2]];
+
+            let s0_opt = self.store.states.get(&route.pools[0]);
+            let s1_opt = self.store.states.get(&route.pools[1]);
+            let s2_opt = self.store.states.get(&route.pools[2]);
+
+            if s0_opt.is_none() || s1_opt.is_none() || s2_opt.is_none() {
+                let eval_micros = eval_start.elapsed().as_micros() as u64;
+                state_unavailable += 1;
+                evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                    route,
+                    quote: rh_quote::ThreeLegQuoteResult {
+                        ok: false,
+                        reject_reason: Some("STATE_UNAVAILABLE".to_string()),
+                        amount_in,
+                        gas_status: "UNKNOWN_THREE_LEG_GAS".to_string(),
+                        ..Default::default()
+                    },
+                    eval_micros,
+                });
+                continue;
+            }
+
+            let s0 = s0_opt.unwrap();
+            let s1 = s1_opt.unwrap();
+            let s2 = s2_opt.unwrap();
+
+            let qm0 = crate::replay::to_quote_meta(route.pools[0], p0);
+            let qm1 = crate::replay::to_quote_meta(route.pools[1], p1);
+            let qm2 = crate::replay::to_quote_meta(route.pools[2], p2);
+
+            let mut quote_windows = HashMap::new();
+            for pid in &route.pools {
+                let key = pid_key(pid);
+                if let Some(w) = self.lss.windows.get(&key) {
+                    quote_windows.insert(key, w.to_quote_window());
+                }
+            }
+
+            let tax_check = |tok: [u8; 20], meta: &rh_quote::types::PoolQuoteMeta| -> bool {
+                let v4_pm = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
+                let (kind, addr, rule) = if meta.is_v4 {
+                    ("V4_POOLMANAGER", v4_pm.to_string(), 1u64)
+                } else if meta.is_v3 {
+                    ("V3_POOL", meta.pool.to_hex().to_lowercase(), 1u64)
+                } else {
+                    ("V2_PAIR", meta.pool.to_hex().to_lowercase(), 1u64)
+                };
+                let key = format!("{}|{}|{}", crate::types::format_address(&tok).to_lowercase(), kind, addr);
+                if let Some(ent) = self.tax_cache.tax_results.get(&key) {
+                    if let Some(rv) = ent.get("rule_version").and_then(|v: &serde_json::Value| v.as_u64()) {
+                        if rv == rule {
+                            return ent.get("deficit_bps").and_then(|v: &serde_json::Value| v.as_f64()) == Some(0.0);
+                        }
+                    }
+                }
+                false
+            };
+
+            let quote_res = rh_quote::quote_three_leg_exact(
+                [&qm0, &qm1, &qm2],
+                route.tokens,
+                [s0, s1, s2],
+                &quote_windows,
+                None,
+                amount_in,
+                false,
+                tax_check,
+            );
+
+            if quote_res.ok && !quote_res.gross_profit.is_neg && quote_res.gross_profit.mag > ruint::aliases::U256::ZERO {
+                qualified += 1;
+            }
+
+            let eval_micros = eval_start.elapsed().as_micros() as u64;
+            evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                route,
+                quote: quote_res,
+                eval_micros,
+            });
+        }
+
+        let total_eval_micros = start.elapsed().as_micros() as u64;
+        crate::three_leg::ThreeLegBatchEvaluation {
+            enumeration: enum_res,
+            evaluated_candidates: evaluated,
+            qualified_count: qualified,
+            state_unavailable_count: state_unavailable,
+            total_eval_micros,
+        }
     }
 
     // ---------------------------------------------------------- market refs
@@ -4420,7 +4548,7 @@ mod block_final_tests {
             }
         }
         let anchor=sync(0xaa,1,2000);
-        let hot=BlockEvaluation{block:100,block_hash:[9;32],scope:crate::block_batch::CompletionScope::OfflineCorpusSubset{input_fingerprint:"load-benchmark".into()},completed_ns:2000,applied_logs:0,touched_pools:vec![],evaluated_pairs:vec![],signals:vec![],candidate_count:0,suppressed_best1:0,pair_traces:vec![]};
+        let hot=BlockEvaluation{block:100,block_hash:[9;32],scope:crate::block_batch::CompletionScope::OfflineCorpusSubset{input_fingerprint:"load-benchmark".into()},completed_ns:2000,applied_logs:0,touched_pools:vec![],evaluated_pairs:vec![],signals:vec![],candidate_count:0,suppressed_best1:0,pair_traces:vec![],three_leg_eval:None};
         let mut rows=Vec::new();
         for trial in 0..8 {
             let whole_started=std::time::Instant::now();let started=std::time::Instant::now();let snapshot=p.prepare_background_pair(&anchor,&hot).unwrap();let capture_us=started.elapsed().as_micros();
