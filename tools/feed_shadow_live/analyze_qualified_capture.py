@@ -21,6 +21,9 @@ from typing import Any, Iterator
 MAX_LINE_BYTES = 16 * 1024 * 1024
 MAX_DECOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MIN_READY_WINDOW_NS = 1_800 * 1_000_000_000
+T009_RETRY_TAG = "T009_FINALGUARD_SINGLE_RETRY_20261008"
+T009_RETRY_MINIMUM_SECONDS = 1_500
+T009_STOP_BEFORE_UTC = "2026-10-08T14:19:00Z"
 BLOCK_OUTPUT_SCHEMA = "feed_sequential_shadow.output.v1"
 
 TOPIC_TO_POOL_TYPE = {
@@ -278,8 +281,14 @@ def _parse_predicted_log(log: Any, tx_hash: str, block_number: int, ordinal: int
 
 
 class QualifiedCaptureAnalyzer:
-    def __init__(self, *, allow_legacy_t008: bool = False) -> None:
+    def __init__(self, *, allow_legacy_t008: bool = False, capture_start_mono_ns: int | None = None) -> None:
         self.allow_legacy_t008 = allow_legacy_t008
+        self.capture_start_arg_ns = _mono(capture_start_mono_ns)
+        self.capture_plan: dict[str, Any] | None = None
+        self.retry_authorization_valid = False
+        self.capture_metadata_errors: list[str] = []
+        if capture_start_mono_ns is not None and self.capture_start_arg_ns is None:
+            self.capture_metadata_errors.append("capture_start_cli_must_be_nonnegative_integer")
         self.ready_ns: int | None = None
         self.end_ns: int | None = None
         self.end_status: str | None = None
@@ -298,6 +307,10 @@ class QualifiedCaptureAnalyzer:
         self.actual_logs: list[dict[str, Any]] = []
         self.duplicate_actuals = 0
         self.errors: list[dict[str, Any]] = []
+        self.discarded_blocks: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        self.mismatch_intervals: list[dict[str, Any]] = []
+        self.open_mismatches: dict[int, dict[str, Any]] = {}
+        self.mismatch_events_valid = True
         self.rows = 0
 
     def consume(self, line_no: int, doc: dict[str, Any]) -> None:
@@ -398,6 +411,41 @@ class QualifiedCaptureAnalyzer:
                     self.whitelist_complete = False
         elif kind == "channels_ready":
             self.ready_ns = _mono(record.get("mono_ns"))
+        elif kind == "capture_plan":
+            self.capture_plan = dict(record)
+            if record.get("retry_authorization_tag") == T009_RETRY_TAG and record.get("minimum_valid_duration_s") == T009_RETRY_MINIMUM_SECONDS:
+                self.retry_authorization_valid = True
+            else:
+                self.capture_metadata_errors.append("capture_plan_missing_this_round_retry_authorization")
+        elif kind == "block_discarded":
+            number = _optional_int(record.get("number"))
+            if number is None:
+                self.capture_metadata_errors.append("block_discarded_missing_block_number")
+            else:
+                self.discarded_blocks[number].append({
+                    "feed_seq": _optional_int(record.get("feed_seq")),
+                    "hash": record.get("hash"),
+                    "mono_ns": _mono(record.get("mono_ns")),
+                    "reason": record.get("reason"),
+                })
+        elif kind == "mismatch_started":
+            started = _mono(record.get("started_mono_ns"))
+            if started is None or started in self.open_mismatches:
+                self.mismatch_events_valid = False
+                self.capture_metadata_errors.append("invalid_or_duplicate_mismatch_started")
+            else:
+                self.open_mismatches[started] = {"start_ns": started, "end_ns": None, "reason": record.get("reason")}
+        elif kind == "mismatch_recovered":
+            started = _mono(record.get("started_mono_ns"))
+            recovered = _mono(record.get("recovered_mono_ns"))
+            interval = self.open_mismatches.pop(started, None) if started is not None else None
+            if interval is None or recovered is None or recovered < started:
+                self.mismatch_events_valid = False
+                self.capture_metadata_errors.append("mismatch_recovered_without_valid_start")
+            else:
+                interval["end_ns"] = recovered
+                interval["duration_ns"] = recovered - started
+                self.mismatch_intervals.append(interval)
         elif kind == "end":
             self.end_ns = _mono(record.get("mono_ns"))
             self.end_status = record.get("status") if isinstance(record.get("status"), str) else None
@@ -416,11 +464,39 @@ class QualifiedCaptureAnalyzer:
                 self.errors.append({"line": line_no, "error": f"{type(exc).__name__}: {exc}"})
 
     def result(self, *, gzip_eof_validated: bool, source_sha256: str, source_size_bytes: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        window_ns = self.end_ns - self.ready_ns if self.ready_ns is not None and self.end_ns is not None else None
+        explicit_start_matches = self.capture_start_arg_ns is not None and self.ready_ns == self.capture_start_arg_ns
+        planned_end_ns = _mono(self.capture_plan.get("target_end_mono_ns")) if self.capture_plan else None
+        plan_start_ns = _mono(self.capture_plan.get("channels_ready_mono_ns")) if self.capture_plan else None
+        if self.retry_authorization_valid and (plan_start_ns != self.ready_ns or planned_end_ns is None or self.capture_plan.get("stop_before_utc") != T009_STOP_BEFORE_UTC):
+            self.capture_metadata_errors.append("capture_plan_window_fields_missing_or_inconsistent")
+        retry_window_enabled = self.retry_authorization_valid and explicit_start_matches and plan_start_ns == self.ready_ns and planned_end_ns is not None and self.capture_plan.get("stop_before_utc") == T009_STOP_BEFORE_UTC
+        if self.capture_start_arg_ns is not None and not explicit_start_matches:
+            self.capture_metadata_errors.append("capture_start_cli_does_not_match_channels_ready")
+        if retry_window_enabled:
+            planned_end_ns = planned_end_ns or self.end_ns
+            raw_window_ns = planned_end_ns - self.capture_start_arg_ns if planned_end_ns is not None else None
+            clip_start = self.capture_start_arg_ns
+        else:
+            raw_window_ns = self.end_ns - self.ready_ns if self.ready_ns is not None and self.end_ns is not None else None
+            clip_start = self.ready_ns
+            planned_end_ns = self.end_ns
+        clipped_intervals: list[dict[str, Any]] = []
+        if clip_start is not None and planned_end_ns is not None and planned_end_ns >= clip_start:
+            intervals = list(self.mismatch_intervals)
+            intervals.extend({**v, "end_ns": planned_end_ns, "open_at_capture_end": True} for v in self.open_mismatches.values())
+            for interval in intervals:
+                left = max(clip_start, interval["start_ns"])
+                right = min(planned_end_ns, interval["end_ns"] if interval["end_ns"] is not None else planned_end_ns)
+                if right > left:
+                    clipped_intervals.append({"start_mono_ns": left, "end_mono_ns": right, "duration_ns": right-left, "reason": interval.get("reason"), "open_at_capture_end": interval.get("open_at_capture_end", False)})
+        badspan_ns = sum(x["duration_ns"] for x in clipped_intervals)
+        effective_window_ns = max(0, raw_window_ns - badspan_ns) if raw_window_ns is not None else None
+        minimum_ns = (T009_RETRY_MINIMUM_SECONDS if retry_window_enabled else MIN_READY_WINDOW_NS / 1e9) * 1_000_000_000
         completed = (
             gzip_eof_validated and self.end_status == "COMPLETED" and self.summary_clean
             and self.successful_exit and self.ready_ns is not None and self.end_ns is not None
-            and window_ns is not None and window_ns >= MIN_READY_WINDOW_NS
+            and effective_window_ns is not None and effective_window_ns >= minimum_ns
+            and self.mismatch_events_valid and (not self.capture_metadata_errors)
         )
         # Deduplicate real node log callbacks by canonical log identity. Conflicting
         # copies are retained as an error, never selected for favorable matching.
@@ -456,7 +532,12 @@ class QualifiedCaptureAnalyzer:
 
         capture_actual = [r for r in all_capture_actual if in_ready_window(r)]
 
-        qualified_blocks = set(self.predictions) if completed and self.clock_verified else set()
+        mismatch_affected_blocks = {
+            number for number, prediction in self.predictions.items()
+            if any(interval["start_mono_ns"] <= prediction["feed_received_mono_ns"] < interval["end_mono_ns"] for interval in clipped_intervals)
+        }
+        excluded_prediction_blocks = set(self.discarded_blocks) | mismatch_affected_blocks
+        qualified_blocks = (set(self.predictions) - excluded_prediction_blocks) if completed and self.clock_verified else set()
         # Conditional exact hit rate uses every actual pool log in blocks whose
         # entire prefix qualified. Unqualified blocks remain coverage-only.
         actual_in_scope = [r for r in capture_actual if r["block_number"] in qualified_blocks]
@@ -653,8 +734,19 @@ class QualifiedCaptureAnalyzer:
                 "gzip_eof_validated": gzip_eof_validated,
                 "channels_ready_mono_ns": self.ready_ns,
                 "capture_end_mono_ns": self.end_ns,
-                "ready_to_end_seconds": window_ns / 1e9 if window_ns is not None else None,
-                "minimum_seconds": MIN_READY_WINDOW_NS / 1e9,
+                "capture_start_cli_mono_ns": self.capture_start_arg_ns,
+                "retry_authorization_tag": self.capture_plan.get("retry_authorization_tag") if self.capture_plan else None,
+                "retry_authorization_valid": retry_window_enabled,
+                "planned_end_mono_ns": planned_end_ns,
+                "raw_window_seconds": raw_window_ns / 1e9 if raw_window_ns is not None else None,
+                "effective_window_seconds": effective_window_ns / 1e9 if effective_window_ns is not None else None,
+                "mismatch_badspan_seconds": badspan_ns / 1e9,
+                "mismatch_intervals": clipped_intervals,
+                "minimum_seconds": minimum_ns / 1e9,
+                "window_metadata_errors": sorted(set(self.capture_metadata_errors)),
+                "mismatch_events_valid": self.mismatch_events_valid,
+                "discarded_blocks": {str(number): rows for number, rows in sorted(self.discarded_blocks.items())},
+                "mismatch_affected_prediction_blocks": sorted(mismatch_affected_blocks),
                 "end_status": self.end_status,
                 "clean_summary": self.summary_clean,
                 "successful_collector_exit": self.successful_exit,
@@ -790,12 +882,12 @@ def _read_gzip(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
         raise CaptureError(f"gzip did not validate to EOF: {type(exc).__name__}: {exc}") from exc
 
 
-def analyze(path: Path, out_dir: Path, *, allow_legacy_t008: bool = False) -> dict[str, Any]:
+def analyze(path: Path, out_dir: Path, *, allow_legacy_t008: bool = False, capture_start_mono_ns: int | None = None) -> dict[str, Any]:
     if path.suffix != ".gz":
         raise CaptureError("only completed gzip captures are accepted")
     before_size = path.stat().st_size
     before_sha = _sha256(path)
-    analyzer = QualifiedCaptureAnalyzer(allow_legacy_t008=allow_legacy_t008)
+    analyzer = QualifiedCaptureAnalyzer(allow_legacy_t008=allow_legacy_t008, capture_start_mono_ns=capture_start_mono_ns)
     for line_no, row in _read_gzip(path):
         analyzer.consume(line_no, row)
     after_sha = _sha256(path)
@@ -824,10 +916,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--capture-start-mono-ns", type=int, help="Explicit CLOCK_MONOTONIC capture start; required with this round's T009 authorization metadata to use its 1500 s minimum")
     parser.add_argument("--allow-legacy-t008", action="store_true", help="Allow legacy T008 records lacking explicit mode field")
     args = parser.parse_args(argv)
     try:
-        analyze(args.input, args.out_dir, allow_legacy_t008=args.allow_legacy_t008)
+        analyze(args.input, args.out_dir, allow_legacy_t008=args.allow_legacy_t008, capture_start_mono_ns=args.capture_start_mono_ns)
     except (CaptureError, OSError, ValueError) as exc:
         print(json.dumps({"status": "INPUT_REJECTED", "reason": str(exc)}), file=sys.stderr)
         return 2

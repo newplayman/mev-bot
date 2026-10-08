@@ -2,6 +2,7 @@ import unittest
 
 from tools.feed_shadow_live.analyze_qualified_capture import (
     QualifiedCaptureAnalyzer,
+    T009_RETRY_TAG,
 )
 
 
@@ -103,6 +104,109 @@ def causal_candidate(number=88, feed_mono=100):
 
 
 class QualifiedCaptureAnalyzerTests(unittest.TestCase):
+    def retry_lifecycle(self, analyzer, *, ready=10_000_000_000, duration_s=1500, tag=T009_RETRY_TAG, minimum=1500):
+        end = ready + duration_s * 1_000_000_000
+        analyzer.consume(1, observed({"kind": "start", "clock_implementation": "clock_gettime(CLOCK_MONOTONIC)"}))
+        analyzer.consume(2, observed({"kind": "capture_plan", "retry_authorization_tag": tag,
+                                     "minimum_valid_duration_s": minimum,
+                                     "channels_ready_mono_ns": ready,
+                                     "target_end_mono_ns": end,
+                                     "stop_before_utc": "2026-10-08T14:19:00Z"}))
+        analyzer.consume(3, observed({"kind": "channels_ready", "mono_ns": ready}))
+        analyzer.consume(4, observed({"kind": "end", "mono_ns": end, "status": "COMPLETED"}))
+        analyzer.consume(5, {"kind": "summary", "input_closed": True, "result": {"early_pipe_close": False}})
+        analyzer.consume(6, {"kind": "collector_exit", "successful": True})
+
+    def test_this_round_explicit_start_allows_exact_1500_second_window_only(self):
+        ready = 10_000_000_000
+        analyzer = QualifiedCaptureAnalyzer(capture_start_mono_ns=ready)
+        self.retry_lifecycle(analyzer, ready=ready)
+        analyzer.consume(7, qualified_prediction())
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="a" * 64, source_size_bytes=1)
+        self.assertEqual(result["status"], "COMPLETE")
+        req = result["capture_requirements"]
+        self.assertEqual(req["minimum_seconds"], 1500)
+        self.assertEqual(req["raw_window_seconds"], 1500)
+        self.assertEqual(req["effective_window_seconds"], 1500)
+        self.assertEqual(req["retry_authorization_tag"], T009_RETRY_TAG)
+
+        legacy = QualifiedCaptureAnalyzer()
+        self.retry_lifecycle(legacy, ready=ready)
+        old_result, _ = legacy.result(gzip_eof_validated=True, source_sha256="b" * 64, source_size_bytes=1)
+        self.assertEqual(old_result["status"], "INELIGIBLE_CAPTURE")
+        self.assertEqual(old_result["capture_requirements"]["minimum_seconds"], 1800)
+
+    def test_mismatch_intervals_are_clipped_and_reduce_effective_eligibility(self):
+        ready = 100_000_000_000
+        analyzer = QualifiedCaptureAnalyzer(capture_start_mono_ns=ready)
+        self.retry_lifecycle(analyzer, ready=ready, duration_s=1600)
+        # Starts before capture and recovers 101 seconds after readiness: only
+        # the 101 seconds inside the planned window are deducted.
+        analyzer.consume(7, observed({"kind": "mismatch_started", "started_mono_ns": ready - 50_000_000_000, "reason": "HEAD_MISMATCH"}))
+        analyzer.consume(8, observed({"kind": "mismatch_recovered", "started_mono_ns": ready - 50_000_000_000,
+                                     "recovered_mono_ns": ready + 101_000_000_000, "duration_ns": 151_000_000_000,
+                                     "reason": "HEAD_MISMATCH"}))
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="c" * 64, source_size_bytes=1)
+        req = result["capture_requirements"]
+        self.assertEqual(req["raw_window_seconds"], 1600)
+        self.assertEqual(req["mismatch_badspan_seconds"], 101)
+        self.assertEqual(req["effective_window_seconds"], 1499)
+        self.assertEqual(req["mismatch_intervals"][0]["start_mono_ns"], ready)
+        self.assertEqual(result["status"], "INELIGIBLE_CAPTURE")
+
+    def test_unrecovered_mismatch_is_deducted_through_planned_end(self):
+        ready = 30_000_000_000
+        analyzer = QualifiedCaptureAnalyzer(capture_start_mono_ns=ready)
+        self.retry_lifecycle(analyzer, ready=ready, duration_s=1600)
+        analyzer.consume(7, observed({"kind": "mismatch_started", "started_mono_ns": ready + 1400_000_000_000, "reason": "HEAD_SILENCE_OVER_2S"}))
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="d" * 64, source_size_bytes=1)
+        req = result["capture_requirements"]
+        self.assertEqual(req["mismatch_badspan_seconds"], 200)
+        self.assertEqual(req["effective_window_seconds"], 1400)
+        self.assertTrue(req["mismatch_intervals"][0]["open_at_capture_end"])
+        self.assertEqual(result["status"], "INELIGIBLE_CAPTURE")
+
+    def test_predictions_inside_recovered_mismatch_are_excluded_from_net(self):
+        ready = 35_000_000_000
+        analyzer = QualifiedCaptureAnalyzer(capture_start_mono_ns=ready)
+        self.retry_lifecycle(analyzer, ready=ready, duration_s=1501)
+        pred = qualified_prediction(done=ready + 1_100_000_000)
+        pred["feed_received_mono_ns"] = ready + 1_000_000_000
+        analyzer.consume(7, pred)
+        analyzer.consume(8, actual_log(1, mono=ready + 1_200_000_000))
+        started = ready + 900_000_000
+        analyzer.consume(9, observed({"kind": "mismatch_started", "started_mono_ns": started, "reason": "HEAD_MISMATCH"}))
+        analyzer.consume(10, observed({"kind": "mismatch_recovered", "started_mono_ns": started,
+                                      "recovered_mono_ns": ready + 1_900_000_000,
+                                      "duration_ns": 1_000_000_000, "reason": "HEAD_MISMATCH"}))
+        result, joins = analyzer.result(gzip_eof_validated=True, source_sha256="f" * 64, source_size_bytes=1)
+        self.assertEqual(result["status"], "COMPLETE")
+        self.assertEqual(result["qualified_prediction_blocks"], 0)
+        self.assertEqual(result["capture_coverage"]["actual_log_denominator"], 1)
+        self.assertEqual(result["capture_requirements"]["mismatch_affected_prediction_blocks"], [88])
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_done"]["status"], "UNKNOWN")
+        self.assertEqual(joins, [])
+
+    def test_late_block_discard_removes_prediction_and_net_but_keeps_actual_coverage(self):
+        ready = 40_000_000_000
+        analyzer = QualifiedCaptureAnalyzer(capture_start_mono_ns=ready)
+        self.retry_lifecycle(analyzer, ready=ready, duration_s=1500)
+        pred = qualified_prediction(done=ready + 20)
+        pred["feed_received_mono_ns"] = ready + 10
+        analyzer.consume(7, pred)
+        analyzer.consume(8, actual_log(1, mono=ready + 30))
+        # Discard arrives after prediction and actual log; final qualification
+        # must still remove the whole affected block from prediction and NET.
+        analyzer.consume(9, observed({"kind": "block_discarded", "feed_seq": 99, "number": 88,
+                                    "hash": BLOCK, "mono_ns": ready + 40,
+                                    "reason": "FEED_HEAD_PENDING_OVER_2S"}))
+        result, joins = analyzer.result(gzip_eof_validated=True, source_sha256="e" * 64, source_size_bytes=1)
+        self.assertEqual(result["qualified_prediction_blocks"], 0)
+        self.assertEqual(result["capture_coverage"]["actual_log_denominator"], 1)
+        self.assertEqual(result["capture_coverage"]["unqualified_or_uncovered_actual_logs"], 1)
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_done"]["status"], "UNKNOWN")
+        self.assertEqual(joins, [])
+
     def test_complete_block_uses_full_actual_denominator_and_keeps_negative_net(self):
         analyzer = QualifiedCaptureAnalyzer()
         lifecycle(analyzer)
