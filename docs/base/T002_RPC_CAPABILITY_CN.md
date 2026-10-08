@@ -47,9 +47,17 @@ T-002 原始 mock 覆盖安全 env 解析、读方法白名单、计数和台账
 
 PublicNode WebSocket 成功返回 `eth_chainId` 与 `eth_blockNumber`；Flashblocks WS 握手/首帧尝试失败，错误类为 `ConnectionClosedError`。Blockscout REST 请求在 TLS 连接阶段得到 `URLError_SSLEOFError`，没有 HTTP 状态或响应体，属于当前客户端传输证据不足，不能据此判定服务不可用。头块交错轮询的小样本观察到多个相同高度首次可见时刻，最大观察间隔约 17 秒；这些时间差受轮询间隔约束，仅作采样观察，不是排序保证或稳定传播优势。
 
-统一请求账本位于 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`，快照同目录 `base_rpc_requests.json`。每个 attempt 的 `begin` 事件是唯一计数来源；outcome 使用相同 request/attempt ID，不重复累计。URL、key 和异常 message 不写入。此次有界探测按 endpoint 定向，未验证 Alchemy 兜底比例，不能声称其低于 10%；免费额度与 CU 基线未知。
+原统一请求账本曾位于 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`，但该文件已被误写成 provider snapshot；原样备份保存于 T-005 数据目录，不能当作可读事件流或恢复完整历史。R-007 新段改用 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json` 作为 snapshot path，由 RpcPool派生同名 `.jsonl` event path。每个 attempt 的 `begin` 是唯一计数来源；outcome 使用相同 request/attempt ID，不重复累计。URL、key 和异常 message 不写入。旧 cutoff 的 669 begin 是已知历史基线，不代表当前完整总数；R-007新段和损坏区间分别记账，不虚构补齐。
 
 Blockscout 只读接口为 `RpcPool.get_json` / `get_blockscout_logs` / `get_address_logs`，固定官方 host/path allowlist，不接受调用方任意 URL；Etherscan 兼容 API 只放行 `module=logs&action=getLogs`。v2 的 `next_page_params` 原样保留供下游分页。REST/JSON-RPC/WS 请求共用 ledger 与跨进程 provider 限速。新直连检查 `python3 research/base/rpc_direct_lint.py` 覆盖 `research/base` 与 `tools/t003*.py`；当前会阻止含 4 处旧直连的 `tools/t003_pooltogether_census.py`，该 legacy 文件未运行。
+
+## R-007 OP 公共 RPC 首轮验证（2026-10-08 UTC）
+
+R-007 已解除 OP 暂停。`RpcPool.from_env` 不再硬禁用 optimism；OP chainId=10 守卫仍在。OP 官方公开 HTTP 候选为 `https://mainnet.optimism.io`，依据 Optimism 官方 [Reliability and Hardening](https://optimism.io/blog/reliability-and-hardening) 与 OP Stack 规格示例；另启用 PublicNode 官方 [OP Gateway](https://optimism.publicnode.com/) 所列的免 key RPC 与 WS 地址。Tenderly 仍未启用；Blockscout 只作既有只读 REST 候选。
+
+OP `mainnet.optimism.io` 的本轮 `eth_chainId` 调用失败（RpcCallError，原事件文件已损坏，未保留 ID/底层安全错误码），因此不将其分类为端点永久不可用。PublicNode HTTP 经 RpcPool 实测：`eth_chainId=0xa`，`eth_blockNumber=0x96a01ec`，对官方 PoolTogether OP factory `0x80f86691632d9863e6bcaa472e5c34574f77c7d1` 的 `eth_getCode` 返回 4,369 bytes。对应 request_id：`acd9d7fadf634d6d87e461028964335b`（chainId）、`a6fca26859aa4df58612edfc6ff1af61`（head）、`311ed90df90041179b5b2e997e8a6f52`（factory code）。OP Alchemy fallback chainId也实测为 `0xa`，request_id `7bc140f8f46c49ca9ff1b72717dd82a1`；其事件未进入新段账本，故此项只按 return_meta 记录。Factory 地址来自 [PoolTogether 官方 Optimism deployments](https://dev.pooltogether.com/protocol/deployments/optimism/)。
+
+当前 OP 公共能力只确认 PublicNode HTTP 的 chainId、head、getCode；日志跨度、archive、debug/trace 均未验证，manifest 不标记支持。PublicNode WS 官方页面列出端点，但尚未探测。该池新段 ledger 实际包含 6 个 begin：3 次返回给调用方的请求以及 RpcPool 自动 chainId/head 健康复测；成功操作方法为 eth_chainId、eth_blockNumber、eth_getCode。后续 PoolTogether pair/log 小样本仍待采集，不据此推导活跃机会或扣费后利润。
 ## 官方来源
 
 - [Alchemy Free 与其他套餐的官方定价](https://www.alchemy.com/pricing)

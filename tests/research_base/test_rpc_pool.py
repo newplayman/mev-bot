@@ -417,6 +417,19 @@ class RpcPoolTests(unittest.TestCase):
         self.assertEqual(pool.endpoints[0].quota_state, "unknown")
         pool.close()
 
+    def test_from_env_does_not_disable_op_public_or_alchemy(self):
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            with patch("research.base.rpc_pool.read_env_file",return_value={"RPC_OP_ALCHEMY_HTTP":"https://redacted"}):
+                pool=RpcPool.from_env(env_path=Path(tmp)/"unused.env",ledger_path=ledger,start_rps=.5)
+            enabled={e.alias:e for e in pool.endpoints if e.chain=="optimism"}
+            self.assertIn("op_public",enabled)
+            self.assertIn("op_publicnode",enabled)
+            self.assertIn("alchemy_op",enabled)
+            self.assertTrue(all(e.disabled_reason is None for e in enabled.values()))
+            self.assertTrue(all(e.expected_chain_id==10 for e in enabled.values()))
+            pool.close()
+
     def test_chain_mismatch_fails_closed_and_rotates_to_expected_chain(self):
         seen = []
         def fake(url, req, timeout):

@@ -16,11 +16,11 @@
     "optimism": {
       "chain_id": 10,
       "endpoints": [
-        {"alias":"op_public","url":"https://mainnet.optimism.io","transport":"http","enabled":true,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed public endpoint; current user's explicit instruction suspends all OP network probes until config correction."},
-        {"alias":"op_publicnode","url":"https://optimism-rpc.publicnode.com","transport":"http","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed candidate; disabled pending first-party proof of no-key access and acceptable automated-use terms."},
-        {"alias":"op_publicnode_ws","url":"wss://optimism-rpc.publicnode.com","transport":"ws","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"OP probe suspended pending user config correction."},
+        {"alias":"op_public","url":"https://mainnet.optimism.io","transport":"http","enabled":true,"source":"https://optimism.io/blog/reliability-and-hardening; https://specs.optimism.io/protocol/isthmus/derivation.html","notes":"OP-operated public RPC endpoint; official docs and spec use this URL. No key embedded; method availability determined by low-rate pool probes."},
+        {"alias":"op_publicnode","url":"https://optimism-rpc.publicnode.com","transport":"http","enabled":true,"source":"https://optimism.publicnode.com/","notes":"Official PublicNode OP gateway lists free RPC endpoint; archive access is separately gated. Current low-rate method probes determine availability."},
+        {"alias":"op_publicnode_ws","url":"wss://optimism-rpc.publicnode.com","transport":"ws","enabled":true,"source":"https://optimism.publicnode.com/","notes":"Official PublicNode OP gateway lists WS RPC endpoint. Capability remains unmeasured until a read-only frame probe."},
         {"alias":"op_tenderly","url":"https://optimism.gateway.tenderly.co","transport":"http","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed candidate; disabled pending terms/no-key verification."},
-        {"alias":"op_blockscout","url":"https://optimism.blockscout.com/api/v2","transport":"rest","enabled":true,"source":"https://docs.blockscout.com/devs/apis","notes":"Read-only REST API; OP probing suspended until user corrects configured chain URL."}
+        {"alias":"op_blockscout","url":"https://optimism.blockscout.com/api/v2","transport":"rest","enabled":true,"source":"https://docs.blockscout.com/devs/apis","notes":"Read-only REST API; endpoint inclusion does not imply endpoint availability or full-history coverage."}
       ]
     }
   }
