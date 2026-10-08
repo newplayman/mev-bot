@@ -96,6 +96,7 @@ def main() -> None:
     strata = json.loads((raw / "stratified_probe_raw_v3.json").read_text())
     alt = json.loads((raw / "alternate_routes_raw.json").read_text())
     multi = json.loads((raw / "unknown_multihop_raw.json").read_text())
+    receipts = json.loads((raw / "receipt_quote_probe_raw.json").read_text())
 
     # Reconstruct and verify one saved QuoterV2 request: result/request ID stay
     # linked via the saved rank/stratum/fee label; block comes from its sample.
@@ -116,6 +117,94 @@ def main() -> None:
     assert all(r["best_tested_quote_WETH_raw"] is None
                and all(not p["route_present"] for p in r["velodrome_paths"])
                for r in multi["results"])
+
+    # Reconcile saved rank4/7/8 receipts. These are observed ERC20 cashflows,
+    # not a claim that the source contract is a DEX pool or the whole PnL.
+    transfer_topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+    pair_topic = "0x6abc2d6699315cdd965afdaa01e9bfd32b512397f6ed431a17b64af87b2c3555"
+    v2_swap_topic = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
+    v3_swap_topic = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+    slipstream_swap_topic = "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+    weth = WETH.lower()
+    receipt_details = []
+    for row in receipts["receipts"]:
+        if row["rank"] not in (4, 7, 8):
+            continue
+        receipt = row["receipt"]
+        sender = receipt["from"].lower()
+        executor = receipt.get("to", "").lower()
+        asset_underlying = next(x["underlying"].lower() for x in alt["results"]
+                                if x["rank"] == row["rank"])
+        total_fee = fee_wei(receipt)
+        deltas: dict[str, int] = {}
+        weth_flow = []
+        pair_log = None
+        known_swap_logs = {"v2": 0, "v3": 0, "slipstream": 0}
+        for log in receipt["logs"]:
+            topics = log.get("topics", [])
+            if not topics:
+                continue
+            topic0 = topics[0].lower()
+            if topic0 == transfer_topic:
+                token = log["address"].lower()
+                source = "0x" + topics[1][-40:]
+                dest = "0x" + topics[2][-40:]
+                amount = int(log["data"], 16)
+                if source.lower() == sender:
+                    deltas[token] = deltas.get(token, 0) - amount
+                if dest.lower() == sender:
+                    deltas[token] = deltas.get(token, 0) + amount
+                if token == weth and (source.lower() == executor or dest.lower() == executor):
+                    weth_flow.append({"from": source, "to": dest, "amount": amount})
+            elif topic0 == pair_topic:
+                pair_log = log
+            elif topic0 == v2_swap_topic:
+                known_swap_logs["v2"] += 1
+            elif topic0 == v3_swap_topic:
+                known_swap_logs["v3"] += 1
+            elif topic0 == slipstream_swap_topic:
+                known_swap_logs["slipstream"] += 1
+        if pair_log is None:
+            raise AssertionError(f"rank {row['rank']} missing pair settlement event")
+        pair_amounts = decode(["uint256", "uint256", "uint256", "bytes"],
+                             bytes.fromhex(pair_log["data"][2:]))
+        direct_weth_delta = deltas.get(weth, 0)
+        receipt_details.append({
+            "rank": row["rank"], "sender": sender,
+            "fee_total_wei": total_fee,
+            "sender_direct_erc20_deltas_wei": {k: str(v) for k, v in deltas.items() if v},
+            "sender_weth_delta_minus_fee_wei": str(direct_weth_delta - total_fee),
+            "pair_address": pair_log["address"],
+            "pair_amountOut_raw": str(pair_amounts[0]),
+            "pair_amountInMax_raw": str(pair_amounts[1]),
+            "pair_amountIn_raw": str(pair_amounts[2]),
+            "underlying_address": asset_underlying,
+            "weth_from_underlying_to_executor_wei": str(sum(
+                int(f["amount"]) for f in weth_flow
+                if f["from"].lower() == asset_underlying and f["to"].lower() == executor)),
+            "weth_executor_transfer_flows": [f for f in weth_flow],
+            "standard_swap_event_counts": known_swap_logs,
+            "conversion_pool_address": None,
+            "conversion_pool_address_reason": "raw receipt has no recognized V2/V3/Slipstream Swap event; source transfer address is not independently identified as a pool",
+        })
+    expected_receipt_crosschecks = {
+        4: (35282436425, 1041847780567, 99394530320125,
+            "0xa67e22fcd27f36ad699504e37d278dc4c6c89433", 97786873279839),
+        7: (19818563168, 184637268381, 376949297248,
+            "0x1ecef235f5354dbdf53e32912921ed086cda49e2", 71791339713),
+        8: (20011312223, 130380040186, 4791406081646,
+            "0x70c62c00497b0bf26f773712f84892a49c3a07c8", 4566941376559),
+    }
+    for row in receipt_details:
+        expected = expected_receipt_crosschecks[row["rank"]]
+        observed = (row["fee_total_wei"],
+                    int(row["sender_weth_delta_minus_fee_wei"]),
+                    int(row["weth_from_underlying_to_executor_wei"]),
+                    row["pair_address"].lower(),
+                    int(row["pair_amountIn_raw"]))
+        assert observed == expected
+        assert set(row["sender_direct_erc20_deltas_wei"]) <= {weth}
+        assert row["standard_swap_event_counts"] == {"v2": 0, "v3": 0, "slipstream": 0}
 
     # ABI encode/decode round trips for Velodrome's static Route tuple-array and
     # the two V3 router execution tuple shapes. These are local checks only.
@@ -172,6 +261,7 @@ def main() -> None:
             "velo_getAmountsOut": "0x" + selector("getAmountsOut(uint256,(address,address,bool,address)[])").hex()},
         "fee_check_wei": fee_wei(s["receipt"]),
         "unknown_routes_null_preserved": True,
+        "receipt_crosscheck_rank4_7_8": receipt_details,
         "n3_pair_summary": summary,
     }, indent=2))
 

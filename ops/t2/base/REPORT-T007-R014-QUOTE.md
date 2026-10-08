@@ -31,15 +31,27 @@
 | 1 | 36,322,728,574,340 | 25,514,003,621 | 36,297,214,570,719 |
 | 2 | 3,791,070,960,035 | 28,400,281,673 | 3,762,670,678,362 |
 | 3 | 579,294,379,355 | 110,550,438,496 | 468,743,940,859 |
-| 4 | unknown | unknown | unknown |
+| 4 | unknown | 35,282,436,425 | unknown |
 | 5 | 2,813,874,971,118 | 14,977,200,750 | 2,798,897,770,368 |
 | 6 | 1,615,393,431,754 | 239,535,845,691 | 1,375,857,586,063 |
-| 7 | unknown | unknown | unknown |
-| 8 | unknown | unknown | unknown |
+| 7 | unknown | 19,818,563,168 | unknown |
+| 8 | unknown | 20,011,312,223 | unknown |
 | 9 | 38,420,807,860 | 7,310,764,582 | 31,110,043,278 |
 | 10 | 493,861,766,329 | 143,264,746,012 | 350,597,020,317 |
 
-三组未估值资产为 rank 4/7/8。其 share `asset()` 指向的底层合约在代表区块调用 `asset()` 均以 EVM revert（RPC error code 3）结束，不能确认它们是可继续赎回的 ERC4626 wrapper。随后只检查了每个 underlying→USDC/DAI→WETH 的 8 条指定 V3/Velodrome 两跳组合，24 次调用均无成功报价。该有限路由集合没有证明不存在其他池、多跳路线或非标准兑换，三组价值均保留 unknown。
+三组报价未定价资产为 rank 4/7/8。其 receipt 费用已知，表中列出；未知的是同区块报价毛差及 quote-minus-fee，不能再把费用列成 unknown。其 share `asset()` 指向的底层合约在代表区块调用 `asset()` 均以 EVM revert（RPC error code 3）结束，不能确认它们是可继续赎回的 ERC4626 wrapper。随后只检查了每个 underlying→USDC/DAI→WETH 的 8 条指定 V3/Velodrome 两跳组合，24 次调用均无成功报价。该有限路由集合没有证明不存在其他池、多跳路线或非标准兑换，三组价值均保留 unknown。
+
+这三笔已保存 receipt 可确认实际清算 pair 事件和 WETH 现金流：
+
+| Rank | liquidation pair 地址 | pair tokenOut raw | pair WETH amountIn raw | 底层地址向执行合约转入 WETH raw | tx.from WETH delta−全额 L2+L1 fee raw |
+|---:|---|---:|---:|---:|---:|
+| 4 | `0xa67e22fcd27f36ad699504e37d278dc4c6c89433` | 20,445,509,452,210,503 | 97,786,873,279,839 | `0xdb1fe6da83698885104da02a6e0b3b65c0b0de80`: 99,394,530,320,125 | 1,041,847,780,567 |
+| 7 | `0x1ecef235f5354dbdf53e32912921ed086cda49e2` | 168,914,571,568 | 71,791,339,713 | `0x6da98bde0068d10ddd11b468b197ea97d96f96bc`: 376,949,297,248 | 184,637,268,381 |
+| 8 | `0x70c62c00497b0bf26f773712f84892a49c3a07c8` | 12,653,498,332,067 | 4,566,941,376,559 | `0x6ed6df1c23c51cb7cc67a348cc8d9e6108ea3bfe`: 4,791,406,081,646 | 130,380,040,186 |
+
+以上 pair 地址与 tokenOut/amountIn 来自交易内 `SwappedExactAmountOut` 事件，表示实际目标 pair 结算；底层合约给执行合约的 WETH Transfer 是真实流量。原始 receipt 中标准 Uniswap V2、Uniswap V3 和 Slipstream `Swap` topic 计数均为 0，因此不能把底层合约称为兑换池，也无法确认内部 WETH 来源路径或外部 pool address；Slipstream 非 V2 的判断同样没有这三笔 receipt 的证据。receipt ERC20 Transfer 中 tx.from 没有其他直接 token delta。以上只表示 sender 的 WETH 现金流，不是完整多资产 PnL。
+
+Top10 十个代表点的 WETH 直接收款/执行端余额变化减已知链费均低于 `0.0001 WETH`：rank1 `25,380,440,341,144`（既有 executor Transfer 对账）、rank2 `2,374,990,573,050`、rank3 `468,743,940,859`、rank4 `1,041,847,780,567`、rank5 `1,879,302,410,982`、rank6 `1,389,960,477,214`、rank7 `184,637,268,381`、rank8 `130,380,040,186`、rank9 `18,370,239,255`（rank2–9 为 receipt.from 的 WETH Transfer delta 扣 gas+L1）、rank10 `350,685,987,961`（既有 detail/transfer 汇总）。这是十个点的 WETH cashflow 交叉核对，receipt fee 分摊、其他资产的完整归属及全路线可执行 PnL 仍未证明；不能将十个点外推总体。
 
 费后代理不是最终净利润：receipt fee 是整笔 tx 费用，可能包含多个操作；同区块尾状态报价与实际成交路径也可能不同。Rank 1 已有 Transfer 核算显示 executor 实际 WETH delta 扣全额 L2+L1 fee 后约 `+25,380,440,341,144 wei`，而相同区块所测标准 V3 路径报价净代理约 `+36,297,214,570,719 wei`，差异说明该报价不能替代真实 cashflow。Rank 1 实际 swap 所用池 getter 返回 fee=344，非标准 V3 常见 tier；其他行仍是报价代理。
 
@@ -70,6 +82,6 @@
 
 离线复核脚本见 [`tools/t007_r014_review.py`](../../../tools/t007_r014_review.py)。它不联网，按事件输入重建调用 calldata，并关联 raw 的 label/request ID/block 与返回值。该轮 RPC logger 没保存原始 calldata，故脚本明确标识为“重建”，不声称是逐字节捕获的 sent payload。R1 起点样本重建 QuoterV2 `quoteExactInput(bytes,uint256)`：selector `0xcdca1753`，path=`tokenIn(20 bytes)||fee(3 bytes)||WETH(20 bytes)`，ABI 参数为动态 path 与 `previewRedeem` raw 输入；raw request `04a74dc8d5894fc6810b828bd08ad303` 的 block 为 156653413，返回解码为 `5105889552273437` WETH raw，与保存的 fee500结果一致。脚本也编码/本地 round-trip 检查 QuoterV2 `quoteExactInputSingle((address,address,uint256,uint24,uint160))`、SwapRouter `exactInput((bytes,address,uint256,uint256,uint256))` / `exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))`，以及 Velodrome `getAmountsOut(uint256,(address,address,bool,address)[])`；后两种 V3 execution ABI 仅作 selector/编码核对，本轮没有执行它们。
 
-费用复算为 `gasUsed × effectiveGasPrice + l1Fee`，任一字段缺失即返回 `null`，L1 只计一次。脚本对 rank1-start receipt 独立复算为 `718422548848 wei`，与 raw 一致；还核验了 Velo Route tuple 编码、分层表中位数与 unknown 路径保留为 null。实际命令：`python3 tools/t007_r014_review.py`；输出保存在外盘 `T-007/OP-r014/offline_review_output.json`。`python3 -m py_compile tools/t007_r014_review.py` 与 `git diff --check` 均通过。
+费用复算为 `gasUsed × effectiveGasPrice + l1Fee`，任一字段缺失即返回 `null`，L1 只计一次。脚本对 rank1-start receipt 独立复算为 `718422548848 wei`，与 raw 一致；还核验了 Velo Route tuple 编码、分层表中位数与 unknown 路径保留为 null，并抽核 rank4/7/8 的 pair 事件、underlying 地址 WETH 流、sender WETH delta/receipt fee 和 V2/V3/Slipstream 标准 Swap topic 计数。实际命令：`python3 tools/t007_r014_review.py`；输出保存在外盘 `T-007/OP-r014/offline_review_output.json`。`python3 -m py_compile tools/t007_r014_review.py` 与 `git diff --check` 均通过。
 
 若把 466 笔作为总体中位数判定门槛，最低的已知路线取数底线约为 466 次 `previewRedeem` + 466 次 exact-block quote（至少 932 个历史 `eth_call`；不含 receipt/health，也未证明这是可信的全路线毛差上界）。按公共池 0.5 RPS 上限串行折算，调用间隔下限约 31 分钟；若每笔都复查 4 个 V3 tier 与 2 个 Velodrome 路径，加 preview 则约 3,262 calls、109 分钟下限。即便完成该有限清单，它只覆盖被测路线，不是任意 route 的上界；非标准池/赎回能力仍会破坏“可信毛差上界”前提。因此在没有可审计的路线全集/兑换上界前，不建议把简单扩大 quote 样本当作 466 笔证明，本阶段停在固定路径候选子集结论，总体中位数仍 unknown。
