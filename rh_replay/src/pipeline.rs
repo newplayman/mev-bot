@@ -2111,6 +2111,11 @@ impl<'w> Pipeline<'w> {
         }
         // Membership only: preserve both the original pair traversal and blocked trace order.
         let blocked_membership: HashSet<_> = blocked_pairs.iter().map(|(pair, _)| *pair).collect();
+        #[cfg(test)]
+        let pairs = if self.reference_membership_scan {
+            pairs.into_iter().filter(|(a,b)| !blocked_pairs.iter().any(|((x,y),_)| x==a && y==b)).collect()
+        } else { pairs.into_iter().filter(|pair| !blocked_membership.contains(pair)).collect::<Vec<_>>() };
+        #[cfg(not(test))]
         let pairs: Vec<_> = pairs.into_iter().filter(|pair| !blocked_membership.contains(pair)).collect();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
         // while evaluation time is separately the verified completion time.
@@ -2128,6 +2133,8 @@ impl<'w> Pipeline<'w> {
                             result.signals.push(signal);
                         }
                         Some(SignalOutcome::Candidate(candidate)) => {
+                            #[cfg(test)]
+                            self.record_candidate_probe(&candidate);
                             let signal = self.build_candidate_order(*candidate, anchor.block, anchor.log_index);
                             result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Candidate,
                                 final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: None });
@@ -2144,17 +2151,7 @@ impl<'w> Pipeline<'w> {
                     let pair = Self::trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
                         #[cfg(test)]
-                        if let SignalOutcome::Candidate(c) = &outcome {
-                            // Complete semantic candidate inputs, before Best1 selection. Real Instant
-                            // instrumentation is not part of the existing deterministic replay schema.
-                            self.candidate_probe.push(serde_json::json!({
-                                "sig":c.sig,"res_debug":format!("{:?}",c.res),"quote":c.quote,"cached_tax_debug":format!("{:?}",c.cached_tax),
-                                "eff_hurdle":c.eff_hurdle,"eff_excess":c.eff_excess,
-                                "snap_c":c.snap_c,"snap_e":c.snap_e,"st_c_block":c.st_c_block,"st_e_block":c.st_e_block,
-                                "fee_bps_cheap_int":c.fee_bps_cheap_int,"fee_bps_expensive_int":c.fee_bps_expensive_int,
-                                "warmup":c.warmup,"dk":c.dk,"fp":c.fp,"gate_in_flight_at_estimate":c.gate_in_flight_at_estimate
-                            }));
-                        }
+                        if let SignalOutcome::Candidate(c) = &outcome { self.record_candidate_probe(c); }
                         if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
                         let initial = match &outcome { SignalOutcome::Candidate(_) => PairEvaluationOutcome::Candidate,
                             SignalOutcome::Evaluated(_) => PairEvaluationOutcome::EvaluatedSignal };
@@ -2247,6 +2244,19 @@ impl<'w> Pipeline<'w> {
             .map(|decoded| decoded.pool)
             .or_else(|| LocalStateStore::decode_v4_modify_liquidity_log(&topics, &data).map(|decoded| decoded.pool_id))
             .map(|key| crate::window::canonical_pool_key(&key))
+    }
+
+    #[cfg(test)]
+    fn record_candidate_probe(&mut self, c: &OrderCandidateInputs) {
+        // Complete semantic candidate inputs, before Best1 selection. Real Instant
+        // instrumentation is not part of the existing deterministic replay schema.
+        self.candidate_probe.push(serde_json::json!({
+            "sig":c.sig,"res_debug":format!("{:?}",c.res),"quote":c.quote,"cached_tax_debug":format!("{:?}",c.cached_tax),
+            "eff_hurdle":c.eff_hurdle,"eff_excess":c.eff_excess,
+            "snap_c":c.snap_c,"snap_e":c.snap_e,"st_c_block":c.st_c_block,"st_e_block":c.st_e_block,
+            "fee_bps_cheap_int":c.fee_bps_cheap_int,"fee_bps_expensive_int":c.fee_bps_expensive_int,
+            "warmup":c.warmup,"dk":c.dk,"fp":c.fp,"gate_in_flight_at_estimate":c.gate_in_flight_at_estimate
+        }));
     }
 
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
@@ -3229,6 +3239,23 @@ mod block_final_tests {
         assert!(p.batch_touched_pools.as_ref().unwrap().contains(&c));
     }
     #[test]
+    fn block_final_blocked_membership_preserves_order_and_orientation() {
+        let a=PoolId::Address([1;20]); let b=PoolId::Address([2;20]); let c=PoolId::Address([3;20]);
+        let input=vec![(b,a),(a,b),(b,c),(c,b),(a,b),(a,c)];
+        for mask in 0..64 {
+            let mut blocked: Vec<_>=input.iter().enumerate().filter(|(i,_)| mask & (1<<i) !=0)
+                .map(|(_,pair)| (*pair,"coverage unavailable")).collect();
+            if let Some(first)=blocked.first().copied() { blocked.push((first.0,"different reason")); }
+            let original_traces=blocked.clone();
+            let membership: HashSet<_>=blocked.iter().map(|(pair,_)| *pair).collect();
+            let old: Vec<_>=input.iter().copied().filter(|(a,b)| !blocked.iter().any(|((x,y),_)| x==a && y==b)).collect();
+            let new: Vec<_>=input.iter().copied().filter(|pair| !membership.contains(pair)).collect();
+            assert_eq!(old,new,"mask={mask}");
+            assert_eq!(blocked,original_traces,"membership construction leaves reason/trace Vec unchanged");
+        }
+    }
+
+    #[test]
     fn block_final_reverse_membership_matches_scan_for_all_touched_and_ready_subsets() {
         let cfg = Config::default();
         let mut wl = watchlist();
@@ -3549,12 +3576,13 @@ mod block_final_tests {
         let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
         let mut tax=TaxCache::default();
         for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0})); }
-        let cfg=Config{orders_per_log:crate::config::OrdersPerLog::Best1,..Config::default()};
+        for mode in [OrdersPerLog::All, OrdersPerLog::Best1] {
+        let cfg=Config{orders_per_log:mode,..Config::default()};
         let mut old=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
         old.reference_membership_scan=true;
         old.enable_block_final_runtime(99); old.set_winner_dedup_on_sent(true);
         old.set_gate_in_flight_reader(Arc::new(|| false));
-        let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
+        let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99); p.set_winner_dedup_on_sent(true);
         p.set_gate_in_flight_reader(Arc::new(|| false));
         let result=p.evaluate_verified_batch(batch(vec![
@@ -3575,16 +3603,17 @@ mod block_final_tests {
         assert_eq!(current_bytes,reference_bytes,"complete ordered semantic candidates, all traces and signals");
         if let Ok(dir)=std::env::var("T023_CANDIDATE_PROOF_DIR") {
             let dir=std::path::Path::new(&dir);
-            std::fs::write(dir.join("positive-candidate-current.json"),&current_bytes).unwrap();
-            std::fs::write(dir.join("positive-candidate-reference.json"),&reference_bytes).unwrap();
+            std::fs::write(dir.join(format!("positive-candidate-{mode:?}-current.json")),&current_bytes).unwrap();
+            std::fs::write(dir.join(format!("positive-candidate-{mode:?}-reference.json")),&reference_bytes).unwrap();
         }
         assert_eq!(result.evaluated_pairs.len(),3,"all unique pairs in the shared token bucket are evaluated");
         assert!(result.candidate_count>=2,"fixture must create competing real candidates: {:#?}",result.pair_traces);
-        assert_eq!(result.suppressed_best1,result.candidate_count-1);
-        assert_eq!(result.signals.iter().filter(|s|s.order.is_some()).count(),1);
+        assert_eq!(result.suppressed_best1,if mode==OrdersPerLog::Best1 {result.candidate_count-1} else {0});
+        assert_eq!(result.signals.iter().filter(|s|s.order.is_some()).count(),if mode==OrdersPerLog::Best1 {1} else {result.candidate_count});
         assert_eq!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").count(),result.suppressed_best1);
-        assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),1,"only the real winner carries a deferred exact ticket");
+        assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),if mode==OrdersPerLog::Best1 {1} else {result.candidate_count},"only built orders carry deferred exact tickets");
         assert!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").all(|s|s.local2_dedup_ticket.is_none()));
+        }
     }
 }
 #[cfg(test)]
