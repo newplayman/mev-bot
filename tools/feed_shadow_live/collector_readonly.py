@@ -43,6 +43,7 @@ import struct
 import sys
 import threading
 import time
+from datetime import datetime, timezone
 import urllib.error
 import urllib.request
 import zlib
@@ -1086,18 +1087,39 @@ class FeedStage0Collector:
 
         if not self.shutdown_event.is_set():
             # Qualified duration begins NOW
-            self.channels_ready.set()
+            stop_before = os.environ.get("FEED_SHADOW_STOP_BEFORE_UTC", "").strip()
+            retry_tag = os.environ.get("FEED_SHADOW_RETRY_AUTHORIZATION_TAG", "").strip() or None
+            planned_duration = self.duration_target
+            if stop_before:
+                try:
+                    stop_dt = datetime.fromisoformat(stop_before.replace("Z", "+00:00"))
+                    if stop_dt.tzinfo is None:
+                        raise ValueError("timezone required")
+                    planned_duration = stop_dt.timestamp() - time.time()
+                except (ValueError, OverflowError):
+                    self.emit({"kind":"error","channel":"capture_plan","error":"invalid FEED_SHADOW_STOP_BEFORE_UTC","mono_ns":time.monotonic_ns()})
+                    self.shutdown_event.set()
+                    planned_duration = 0
+            if stop_before and planned_duration < 1500:
+                self.emit({"kind":"error","channel":"capture_plan","error":"remaining window below 1500s minimum","remaining_s":planned_duration,"mono_ns":time.monotonic_ns()})
+                self.shutdown_event.set()
+            if not self.shutdown_event.is_set():
+                self.duration_target = planned_duration
+                self.channels_ready.set()
             self.start_mono = time.monotonic()
             self.start_wall = time.time_ns()
             self.target_end_mono = self.start_mono + self.duration_target
-
-            self.emit({
-                "kind": "channels_ready",
-                "mono_ns": time.monotonic_ns(),
-                "wall_ns": self.start_wall,
-                "duration_s": self.duration_target,
-                "target_end_mono_s": self.target_end_mono,
-            })
+            if not self.shutdown_event.is_set():
+                ready_ns = time.monotonic_ns()
+                self.emit({"kind":"capture_plan","retry_authorization_tag":retry_tag,"minimum_valid_duration_s":1500 if stop_before else None,"stop_before_utc":stop_before or None,"duration_s":self.duration_target,"channels_ready_mono_ns":ready_ns,"target_end_mono_ns":int(self.target_end_mono*1e9)})
+                self.emit({
+                    "kind": "channels_ready",
+                    "mono_ns": ready_ns,
+                    "wall_ns": self.start_wall,
+                    "duration_s": self.duration_target,
+                    "target_end_mono_s": self.target_end_mono,
+                    "target_end_mono_ns": int(self.target_end_mono * 1e9),
+                })
 
             # Main capture loop
             last_progress = time.monotonic()

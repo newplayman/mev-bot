@@ -43,26 +43,34 @@ with os.fdopen(os.dup(fd),'wb') as f:f.write(data)
 emit('PREFLIGHT_OK',root_used_pct=pct,nice=os.getpriority(os.PRIO_PROCESS,0),elf_sha256=expected,nitro_observation='OBSERVED_PID_SELECTED' if nitro_pid else 'UNKNOWN_NOT_UNIQUE',nitro_match_count=len(nitro))
 child_env=os.environ.copy()
 child_env['FEED_SHADOW_OBSERVE_NITRO_PID']=str(nitro_pid) if nitro_pid else ''
+stop_before=header.get('stop_before_utc')
+if stop_before:
+ child_env['FEED_SHADOW_STOP_BEFORE_UTC']=stop_before
+ child_env['FEED_SHADOW_RETRY_AUTHORIZATION_TAG']='T009_FINALGUARD_SINGLE_RETRY_20261008'
 os.execve('/proc/self/fd/'+str(fd),['feed_shadow_live','--launch-collector'],child_env)
 '''
 
-def packet(binary):
+def packet(binary, stop_before_utc=None):
  data=Path(binary).read_bytes()
  if data[:4]!=b'\x7fELF' or data[4]!=2 or struct.unpack_from('<H',data,18)[0]!=62:
   raise ValueError('require ELF64 x86_64 Linux binary')
  if len(data)>67108864:raise ValueError('ELF >64MiB')
  meta={'length':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+ if stop_before_utc:
+  parsed=datetime.fromisoformat(stop_before_utc.replace('Z','+00:00'))
+  if parsed.tzinfo is None:raise ValueError('stop-before-utc must include timezone')
+  meta['stop_before_utc']=parsed.astimezone(timezone.utc).isoformat().replace('+00:00','Z')
  return meta,(json.dumps(meta)+'\n').encode()+data
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('--binary',required=True);p.add_argument('--out-dir',required=True);p.add_argument('--execute-after-notice',action='store_true');a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--binary',required=True);p.add_argument('--out-dir',required=True);p.add_argument('--stop-before-utc');p.add_argument('--execute-after-notice',action='store_true');a=p.parse_args()
  out=Path(a.out_dir).resolve()
  if not str(out).startswith('/Volumes/My Passport/'):
   p.error('output must be external disk')
- meta,body=packet(a.binary)
+ meta,body=packet(a.binary,a.stop_before_utc)
  argv=['ssh','-i',str(Path.home()/'.ssh/aws-rh.pem'),'-o','BatchMode=yes','-o','ConnectTimeout=8','ubuntu@18.191.158.48','python3 -u -c '+shlex.quote(NODE_STUB)]
  if not a.execute_after_notice:
-  print(json.dumps({'mode':'PREPARED_NOT_EXECUTED','binary':meta,'node_writes':'memfd only, no disk writes','guard':'P4+root85+nice19+30min collector','command':argv},ensure_ascii=False));return
+  print(json.dumps({'mode':'PREPARED_NOT_EXECUTED','binary':meta,'retry_authorization_tag':'T009_FINALGUARD_SINGLE_RETRY_20261008' if a.stop_before_utc else None,'minimum_valid_duration_s':1500 if a.stop_before_utc else None,'node_writes':'memfd only, no disk writes','guard':'P4+root85+nice19+collector duration','command':argv},ensure_ascii=False));return
  out.mkdir(parents=True,exist_ok=True);stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ');raw=out/(stamp+'.jsonl.gz');err=out/(stamp+'.stderr.log');summary=out/(stamp+'.launcher.json')
  started=datetime.now(timezone.utc).isoformat()
  with raw.open('xb') as file,err.open('xb') as e:
