@@ -495,6 +495,14 @@ def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str
         raise Reject("SOURCE_MANIFEST_CHANGED_DURING_PREFLIGHT")
     source_paths_with_markers = [manifest_path, acceptance_path, upstream_acceptance_path] + source_paths
     source_before = snapshot(source_paths_with_markers)
+    expected_preflight_sha = {
+        str(manifest_path): acceptance["source_manifest_sha256"],
+        str(acceptance_path): parent_acceptance_sha256,
+        str(upstream_acceptance_path): UPSTREAM_ACCEPTANCE_SHA,
+    }
+    expected_preflight_sha.update({str(source_root / rel): digest for rel, digest in manifest["files"].items()})
+    if any(source_before[path][3] != digest for path, digest in expected_preflight_sha.items()):
+        raise Reject("ACCEPTED_SOURCE_CHANGED_AFTER_PREFLIGHT")
     assert_stable(source_paths_with_markers, source_before)
 
     # Only after the whole-file marker SHA and complete source closure pass, inspect raw inputs.

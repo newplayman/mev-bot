@@ -142,6 +142,18 @@ def test_bad_parent_sha_is_rejected_before_raw_inventory(monkeypatch, tmp_path):
     assert (run / "SOURCE_ACCEPTANCE.json").is_file()
 
 
+def test_marker_mutation_after_verification_fails_closed(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    verify = ev.verify_parent_acceptance
+    def verify_then_mutate(*args):
+        result = verify(*args)
+        with acceptance.open("a", encoding="utf-8") as f: f.write(" ")
+        return result
+    monkeypatch.setattr(ev, "verify_parent_acceptance", verify_then_mutate)
+    with pytest.raises(ev.Reject, match="ACCEPTED_SOURCE_CHANGED_AFTER_PREFLIGHT"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
 def test_footer_hash_must_match_same_height_head(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
