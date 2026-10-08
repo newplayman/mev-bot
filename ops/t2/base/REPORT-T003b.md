@@ -4,7 +4,7 @@
 
 实现位于 `research/base/blockscout_census.py`，不包含网络传输、不直连或独立计数；等待由 T-005 RpcPool adapter 注入页读取函数。官方文档确认兼容 getLogs 每次最多 1,000 条，v2 地址日志响应含 `next_page_params`。具体 URL、cursor 与错误语义仍需由通过验收的 adapter 实测并写入运行 spec。
 
-T005 执行器已告知计划提供 `get_blockscout_logs(chain, address, params)`，v2 `next_page_params` 原样透传，attempt 共用 request ID/attempt ID；接口尚未就绪或验收，故不调用。框架验证输出：`python3 -m unittest discover -s tests -p 'test_blockscout_census.py' -v`，3 项通过：`test_dispute_is_reported_without_unioning_sources`、`test_repeated_cursor_stops_as_incomplete`、`test_v2_cursor_pages_keep_request_ids_and_prove_exhaustion`；`python3 -m py_compile research/base/blockscout_census.py` 与 `git diff --check` 通过。
+T005 执行器已告知计划提供 `get_blockscout_logs(chain, address, params)`，v2 `next_page_params` 原样透传，attempt 共用 request ID/attempt ID；接口尚未就绪或验收，故不调用。根据 root 抽读已修复：hex/decimal `logIndex` 规范化、事件 payload/hash 冲突检查、cutoff 窗口过滤（越界结果保留于 raw 页但排除统计）、完整过滤器 fingerprint，以及只有索引头证据达到 cutoff 才能标记完成。v2 缺 blockHash 时不合成，按 malformed/coverage 缺口处理。最新框架验证：`python3 -m unittest discover -s tests -p 'test_blockscout_census.py' -v`，5 项通过，包括 `test_v2_cursor_pages_keep_request_ids_and_prove_exhaustion`、`test_payload_conflict_for_same_identity_is_a_dispute`；其他 3 项覆盖来源计数争议、游标循环、未验证索引头/超 cutoff。`python3 -m py_compile research/base/blockscout_census.py` 与 `git diff --check` 通过。
 
 旧 factory 尚未确认。当前官方 Base 页面列出 factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`，但其当前部署信息不足以排除历史 factory；后续必须核 Blockscout 创建记录和官方历史部署材料。当前 pair 种子来源为外置 `base-research-data/T-003/base_current_factory_pairs.jsonl`，需运行时复核 91 行与地址完整性。
 

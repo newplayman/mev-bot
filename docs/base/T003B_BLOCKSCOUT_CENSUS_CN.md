@@ -20,9 +20,9 @@
 
 ## 分页完成证明
 
-核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。每个页面保存来源 alias、pool request ID、输入/输出游标、条数、首尾事件键和页摘要；事件按 `(txHash, logIndex, blockHash)` 去重。相同键字段内容冲突则停采，不静默覆盖。完成标志只在游标自然耗尽后置位；页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
+核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。每个页面保存来源 alias、pool request ID、输入/输出游标、条数、首尾事件键和页摘要；事件按规范化 `(txHash, integer(logIndex), blockHash)` 去重（hex/decimal index 等价）。同一键的 address/topics/data/block 内容冲突则记 dispute，不静默覆盖。raw 页保留 provider 原数据；cutoff 之后或 pair 创建块之前的日志排除统计。完成标志要求 cursor 自然耗尽、Blockscout 已索引 head 的证据不低于冻结 cutoff，且窗口内每条日志具有 block number；没有索引头证据就只能列覆盖不足。页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
 
-扫描冻结一个 cutoff block。报告须保存 cutoff block number/hash、pair 创建块、扫描 spec/hash、每个来源的 raw page 与 cursor、断点以及 provider 当前 head。任何超过 cutoff 的页面结果都要隔离并触发审查，不能混入冻结窗口。兼容端点按 address+topic+block range 窗口读取，v2 按地址逆序游标翻页；二者同一 pair/窗口逐条比事件键和哈希。存在差异时列 dispute 并保留双方结果，不能取并集宣称完整。
+扫描冻结一个 cutoff block。报告须保存 cutoff block number/hash、pair 创建块、扫描 spec/hash、每个来源的 raw page 与 cursor、断点以及 Blockscout 的索引头证据。任何超过 cutoff 的页面结果保留在 raw 页并排除统计。兼容端点按 address+topic+block range 窗口读取，v2 按地址逆序游标翻页；二者须提交相同过滤器 fingerprint，并逐条比较规范化事件键及 address/topics/data/block payload。不同就列 dispute 并保留双方结果，不能取并集宣称完整。Blockscout API v2 若缺 blockHash，不能由本地合成；该来源须经统一客户端以交易 receipt 原始日志补全并带来源关联，或把对账判为证据不足。
 
 在事件抓取前先用同一 pool 核验 Blockscout chain/head、pair list 与 factory `PairCreated` 原始日志；对当前 factory 与官方历史部署地址及浏览器创建记录做审查。索引服务的头块滞后和最后已索引块必须进入 coverage manifest。Graph 免费档只可交叉核计数；若需要 The Graph API key，报告 `[NEED-APPROVAL]`，由用户自行申请，不注册、不付费。
 
