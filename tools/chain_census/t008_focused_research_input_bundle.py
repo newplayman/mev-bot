@@ -87,18 +87,19 @@ def load_seed_pools(seed_static_path: str) -> List[Dict[str, Any]]:
     return rows
 
 
-def derive_candidate_routes(
+def select_candidate_routes_from_upstream_summary(
     episode_summary_path: str,
-    endstates_path: str,
-    basis_path: str,
+    endstates_path: Optional[str] = None,
+    basis_path: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
-    独立推导对手套利后的双池候选路由:
+    准确基于上游 episode summary (t008_residual_episode_summary.json) 执行确定性候选路由筛选:
+    (upstream-summary selection, 不作未实现的 raw recomputation 虚假陈述; primary 独立复核 33 条路线)
     判定准则:
-      - 独立正采样区块数 >= 2 (distinct positive sampled blocks >= 2)
-      - 历史观察到的交易发起人地址 <= 5 (historical distinct observed from <= 5)
+      - 独立正采样区块数 >= 2 (positive_sample_blocks_count >= 2)
+      - 历史观察到的交易发起人地址 <= 5 (distinct_observed_from_count <= 5)
     统计与退化判定:
-      - 历史样本数 n < 5 标为 DEGENERATE
+      - 历史样本数 n < 5 (historical_txs_count < 5) 显式标为 DEGENERATE
     """
     if not os.path.exists(episode_summary_path):
         raise FileNotFoundError(f"Missing episode summary path: {episode_summary_path}")
@@ -157,6 +158,7 @@ def derive_candidate_routes(
     non_degenerate_count = total_candidates - degenerate_count
 
     stats = {
+        "selection_method": "accurate_upstream_summary_selection",
         "total_derived_candidates": total_candidates,
         "degenerate_candidates_count": degenerate_count,
         "non_degenerate_candidates_count": non_degenerate_count,
@@ -165,6 +167,10 @@ def derive_candidate_routes(
     }
 
     return candidates, stats
+
+
+# 兼容既有接口别名
+derive_candidate_routes = select_candidate_routes_from_upstream_summary
 
 
 def select_top_subset(
@@ -201,10 +207,14 @@ def build_focused_watchlist(
     """
     生成专门的离线 focused_watchlist.json:
     - 严格从现有 baseline / extended watchlist 复制 byte-equivalent metadata VALUES。
-    - 检查 baseline 和 extended 之间是否存在同一池的元数据冲突。
-      若冲突，严禁 First-Win，抛出 UNRESOLVED_METADATA_CONFLICT 异常并显式终止。
+    - v3_onchain_fee_venues 必须严格从 baseline watchlist 复制，若缺失直接拒绝 (fail/reject)，绝不使用任何默认 fallback。
+    - 检查目标候选池在 baseline 和 extended 之间是否存在元数据冲突:
+      * 针对目标候选池 individually 检查: 若同一目标池在两个词典中冲突，严禁 First-Win，单独排除该池并报告为 UNRESOLVED_METADATA_CONFLICT;
+      * 不会对无关池的差异发生 global crash。
     - 严禁伪造/合成 fee, tick_spacing, hooks, factory 等字段。
     - 缺失覆盖的候选池单独列出在 missing_coverage_pools 中，绝不声称 resolved。
+    - pair_index 严格遵循 Rust loader (rh_replay/src/types.rs ExportedWatchlist) 格式:
+      Vec<ExportedPairItem>，即 JSON 列表 [ {"pair": [token0, token1], "pools": [pool_a, ...]} ]。
     """
     if not os.path.exists(baseline_watchlist_path):
         raise FileNotFoundError(f"Missing baseline watchlist: {baseline_watchlist_path}")
@@ -216,19 +226,15 @@ def build_focused_watchlist(
     with open(extended_watchlist_path, "r", encoding="utf-8") as f:
         ext_data = json.load(f)
 
+    # 1. 严格复制 v3_onchain_fee_venues，若缺失立即 fail/reject，严禁发明 fallback default list
+    if "v3_onchain_fee_venues" not in base_data:
+        raise ValueError("Missing required source field 'v3_onchain_fee_venues' in baseline watchlist; invented fallback default list is forbidden.")
+    if not isinstance(base_data["v3_onchain_fee_venues"], list):
+        raise ValueError("Field 'v3_onchain_fee_venues' in baseline watchlist must be a JSON list.")
+    v3_venues = list(base_data["v3_onchain_fee_venues"])
+
     base_pools: Dict[str, Dict[str, Any]] = {k.lower(): v for k, v in base_data.get("pools", {}).items()}
     ext_pools: Dict[str, Dict[str, Any]] = {k.lower(): v for k, v in ext_data.get("pools", {}).items()}
-
-    # 1. 跨词典一致性核验与冲突阻断
-    common_pools = set(base_pools.keys()).intersection(set(ext_pools.keys()))
-    conflicts = []
-    for p in common_pools:
-        if base_pools[p] != ext_pools[p]:
-            conflicts.append((p, base_pools[p], ext_pools[p]))
-
-    if conflicts:
-        conflict_msg = f"UNRESOLVED_METADATA_CONFLICT: {len(conflicts)} pools have conflicting metadata between baseline and extended watchlists. First-win is forbidden."
-        raise ValueError(conflict_msg)
 
     # 2. 搜集所有目标池 (8个seed池 + 33个候选路线涉及的双池)
     target_pool_set: Set[str] = set()
@@ -239,42 +245,52 @@ def build_focused_watchlist(
         for p in c["pool_pair"]:
             target_pool_set.add(canonicalize_address(p))
 
-    # 3. 提取元数据与识别缺失池
+    # 3. 提取元数据、识别冲突池与识别缺失池
     focused_pools: Dict[str, Dict[str, Any]] = {}
     missing_pools: List[str] = []
+    conflict_pools: Dict[str, Dict[str, Any]] = {}
 
     for p in sorted(list(target_pool_set)):
-        # 优先在 baseline 查找，若无则在 extended 查找
-        if p in base_pools:
+        in_base = p in base_pools
+        in_ext = p in ext_pools
+
+        if in_base and in_ext:
+            if base_pools[p] == ext_pools[p]:
+                focused_pools[p] = dict(base_pools[p])
+            else:
+                # 目标池在 baseline 与 extended 间冲突: 单独排除，严禁 first-win，报告为 UNRESOLVED
+                conflict_pools[p] = {
+                    "baseline_metadata": base_pools[p],
+                    "extended_metadata": ext_pools[p],
+                    "conflict_reason": "Conflicting metadata between baseline and extended watchlists; first-win forbidden",
+                }
+                missing_pools.append(p)
+        elif in_base:
             focused_pools[p] = dict(base_pools[p])
-        elif p in ext_pools:
+        elif in_ext:
             focused_pools[p] = dict(ext_pools[p])
         else:
             missing_pools.append(p)
 
-    # 4. 构建符合 Rust loader 的 pair_index
-    # 根据已解析池的 (token0, token1) 归类
-    pair_index: Dict[str, List[str]] = defaultdict(list)
+    # 4. 构建符合 Rust loader (ExportedPairItem) 的 pair_index 列表
+    # 类型定义: Vec<ExportedPairItem> = List[{"pair": (String, String), "pools": Vec<String>}]
+    pair_to_pools: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
     for p, meta in focused_pools.items():
         t0 = canonicalize_address(meta.get("token0", ""))
         t1 = canonicalize_address(meta.get("token1", ""))
         if t0 and t1:
-            sorted_t = sorted([t0, t1])
-            pair_key = f"{sorted_t[0]}:{sorted_t[1]}"
-            pair_index[pair_key].append(p)
+            sorted_pair = tuple(sorted([t0, t1]))
+            pair_to_pools[sorted_pair].add(p)
+
+    # 排序以确保确定性
+    pair_index: List[Dict[str, Any]] = []
+    for (t0, t1), p_set in sorted(pair_to_pools.items(), key=lambda x: (x[0][0], x[0][1])):
+        pair_index.append({
+            "pair": [t0, t1],
+            "pools": sorted(list(p_set)),
+        })
 
     # 5. 组装符合实际 Rust loader 规范的 focused_watchlist 结构
-    # 继承 baseline 的 v3_onchain_fee_venues 配置，严禁伪造
-    v3_venues = base_data.get("v3_onchain_fee_venues", [
-        "uniswap_v3",
-        "other_v3_factory_0xea561e05",
-        "other_v3_factory_0x58f497d3",
-        "other_v3_factory_0xe7fef2bc",
-        "other_v3_factory_0xaa5865dc",
-        "other_v3_factory_0x5481864d",
-        "ramses_v3",
-    ])
-
     focused_watchlist_obj = {
         "_meta": {
             "watchlist_mode": "arb-pairs",
@@ -283,19 +299,22 @@ def build_focused_watchlist(
             "total_pools": len(focused_pools),
             "total_pairs": len(pair_index),
             "missing_coverage_pools_count": len(missing_pools),
+            "target_conflict_pools_count": len(conflict_pools),
             "synthetic_metadata_prohibited": True,
         },
-        "pair_index": {k: sorted(v) for k, v in sorted(pair_index.items())},
+        "pair_index": pair_index,
         "pools": {k: focused_pools[k] for k in sorted(focused_pools.keys())},
         "v3_onchain_fee_venues": v3_venues,
     }
 
-    # 缺失池详细报告
+    # 缺失池与冲突详细报告
     missing_report = {
         "missing_pools_count": len(missing_pools),
-        "missing_pools": missing_pools,
-        "resolution_verdict": "UNRESOLVED_MISSING_METADATA",
-        "policy": "DO_NOT_SYNTHESIZE_OR_GUESS_ATTRIBUTES",
+        "missing_pools": sorted(missing_pools),
+        "target_conflict_pools_count": len(conflict_pools),
+        "target_conflict_pools": conflict_pools,
+        "resolution_verdict": "UNRESOLVED_MISSING_OR_CONFLICT_METADATA",
+        "policy": "DO_NOT_SYNTHESIZE_OR_GUESS_ATTRIBUTES_FIRST_WIN_FORBIDDEN",
     }
 
     return focused_watchlist_obj, missing_report, missing_pools

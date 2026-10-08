@@ -11,13 +11,16 @@
 
 1. **确定性候选人群公理 (Selected Population vs Blind Merge)**:
    - 本研究输入包为前瞻性聚焦研究专属物化，绝非旧 736 个扩展白名单池的盲目混入；
-   - 目标群体严格界定为：8 个历史 T018 仿真盈利种子池，叠加对手套利后出现 $\ge 2$ 个独立正采样区块且历史观察交易发起人地址 $\le 5$ 的双池候选路由（实测独立推导正好为 33 条候选路由）；
+   - 目标群体严格界定为：8 个历史 T018 仿真盈利种子池，叠加对手套利后出现 $\ge 2$ 个独立正采样区块且历史观察交易发起人地址 $\le 5$ 的双池候选路由；
+   - 路由筛选基于上游经 Primary 验收的 `t008_residual_episode_summary.json` 执行精确上游汇总筛选（upstream-summary selection，绝不声称未实现的 raw recomputation）；实测准确筛选出 33 条候选路由；
    - 候选对标识必须采用全量规范化 `candidatepair ID`（例如 `pair_{token0}_{token1}__pools_{pool0}_{pool1}`），严禁使用缩写代币符号或截断哈希。
 
-2. **字节等价复制与零合成公理 (Byte-Equivalent Value Copy & Zero-Synthesis)**:
+2. **字节等价复制、零合成与 Rust Loader 兼容公理 (Byte-Equivalent Value Copy & Rust Loader Compatibility)**:
    - 离线 `focused_watchlist.json` 必须严格从既有 `baseline_watchlist.json` 与 `extended_watchlist.json` 复制元数据 values；
+   - `pair_index` 结构必须严格符合实际 Rust loader 规范（`rh_replay/src/types.rs:207,214`）：`Vec<ExportedPairItem>`，即 JSON 列表 `[{"pair": [token0, token1], "pools": [pool0, ...]}]`，严禁序列化为字典；
+   - `v3_onchain_fee_venues` 必须直接从 baseline 复制实际列表，缺失源字段立即 fail/reject 报错，严禁发明任何默认 fallback 列表；
    - 严禁伪造或合成 `fee`、`decimals`、`tick_spacing`、`hooks`、`factory` 或原生代币包装别名（wrapper aliases）；
-   - 若同一池在 baseline 与 extended 两份词典中存在属性差异，**严禁 First-Win**，必须显式抛出 `UNRESOLVED_METADATA_CONFLICT` 错误并阻断生成。
+   - 若目标候选池在 baseline 与 extended 两份词典中存在属性差异，**严禁 First-Win**，单独排除冲突池并显式上报为 `UNRESOLVED_METADATA_CONFLICT`，不引发无关池的全局崩溃。
 
 3. **缺失覆盖显式隔离公理 (Explicit Unknown Missing Coverage)**:
    - 候选池若在基准与扩展 watchlist 中均无元数据，必须单独在 `unresolved_missing_pools` 中列出；
@@ -122,11 +125,11 @@
 
 | 产物文件名 | 文件大小 (bytes) | SHA256 校验和 | 内容描述 |
 |---|---|---|---|
-| `target_registry.json` | 64,877 | `d33dfbac0d056dde0b330830d0163bcb75893f3334c9d7d36da97608ce8dcc5f` | 包含 8 种子池、33 候选路由、Top 10 子集、退化标志与缺失覆盖报告 |
-| `focused_watchlist.json` | 43,866 | `1c11e81a231709ec21b87f316d044d8d85fa9fd2a1e7d73f1cbfa8b0b2158269` | 符合 Rust loader 规范的 57 池 byte-equivalent 离线观察清单 |
+| `target_registry.json` | 64,984 | `63a20b856a71ed80a90ef85357f11caafed98e01015a9136f1867d8e1943cbc1` | 包含 8 种子池、33 候选路由、Top 10 子集、退化标志与缺失覆盖报告 |
+| `focused_watchlist.json` | 45,650 | `e1fc8f6819c2c21718956dcd7cc6b7aadfd9559fef75a3a35c2bfa6aa22d0608` | 符合 Rust loader 规范的 57 池 byte-equivalent 离线观察清单 (Vec<ExportedPairItem>) |
 | `focused_whitelist.json` | 244,178 | `8ecb7ad92cddf93202dbdca8f65534764907871fb94221e9b4e88221e617e06d` | 白名单合法性快照副本 (snapshot-only) |
 | `group_sources.json` | 3,155 | `b60739690f65e7a5b8456c5f4e3cd941e53526a01ec4eb604fb74318e8c56056` | 数据源凭证哈希、纳入排除原因与离线预注册说明 |
-| `worker_delivery.json` | 1,575 | - | 工件元数据清单 (作者为 worker，绝无伪造 primary approval) |
+| `worker_delivery.json` | 1,575 | `a071dc1f7a6cf343edbeb81c37ad29310f6f8452bbc8ead1fe9e9160d3ece141` | 工件元数据清单 (作者为 worker，绝无伪造 primary approval) |
 
 ---
 
@@ -134,11 +137,21 @@
 
 执行测试命令:
 ```bash
-python3 -m pytest test_t008_focused_research_input_bundle.py -v
+pytest test_t008_focused_research_input_bundle.py -v
 ```
-测试结果: **11 passed in 0.23s** (100% 通过)。
+测试结果: **13 passed in 0.31s** (100% 通过)。
 
-验收裁决:
-- 所有数值经过独立推导与守恒审计，与底层 `T007_endstates.jsonl` 及 `T005_basis.jsonl` 凭证完全闭合；
-- 元数据提取未发生任何字段合成或伪造；
-- 冲突阻断与小样本退化机制完备生效。
+测试覆盖要点:
+1. `test_input_sha256_binding`: 输入凭证严格 SHA 绑定 (7 个源文件)；
+2. `test_seed_pools_frozen_count`: 8 个旧 T018 仿真盈利种子池冻结核验；
+3. `test_candidate_routes_derived_counts`: 上游汇总精确筛选出 33 条候选路由，22 条标记 DEGENERATE (n<5)，11 条 NON_DEGENERATE；
+4. `test_top10_subset_selection`: 仅凭历史显式观测字段稳定单调降序选取 Top 10，严禁 future EV；
+5. `test_metadata_raw_value_copy_and_schema`: 逐字段 byte-equivalent 复制，无合成属性；
+6. `test_focused_watchlist_pair_index_json_list_schema`: pair_index 严格遵循 Rust loader `Vec<ExportedPairItem>` 规范，两 token 按 canonical 排序；
+7. `test_missing_venue_field_rejects_without_default`: baseline 缺失 v3 交易场所配置时严格抛错拒绝，绝无预设 fallback 默认列表；
+8. `test_metadata_missing_pools_explicit`: 4 个缺失池显式隔离上报，绝不臆造；
+9. `test_target_metadata_conflict_handled_individually`: 目标池冲突时单独排除并上报 UNRESOLVED，拒绝 first-win，无关池冲突不引发全局崩溃；
+10. `test_no_synthetic_metadata_or_zero_defaults`: 无凭证字段严格保持 UNKNOWN，严禁补零；
+11. `test_offline_preregistration_note`: 严格预注册离线单组执行 $\ge 60$ min 与 P4 恢复授权门禁；
+12. `test_deterministic_bundle_generation`: 相同输入完全确定性复现，生成相同哈希；
+13. `test_frozen_actual_counts`: 全量冻结计数 (8 种子, 33 候选, 10 Top10, 22 退化, 57 解析, 4 缺失) 严格对账。
