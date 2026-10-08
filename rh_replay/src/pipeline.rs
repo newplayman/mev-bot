@@ -476,6 +476,8 @@ pub struct BackgroundPairSnapshot {
     feed_head: Option<u64>,
     dependency_bytes: Vec<u8>,
     captured_real_ns: u64,
+    dedup_entries: HashMap<(String,String,u64),String>,
+    audit_bucket: (i64,u64),
 }
 pub struct BackgroundPairResult {
     pub fence: crate::background_scan::WorkerFence,
@@ -507,6 +509,9 @@ impl BackgroundPairSnapshot {
         p.clock.quote_clock.ns.store(self.now_ns,std::sync::atomic::Ordering::Relaxed);
         p.live_mode=true; p.rpc_mode=true; // Refresh requests can only queue, never RPC.
         p.set_winner_dedup_on_sent(true);
+        p.local2_last_quoted=self.dedup_entries;
+        p.audit_bucket_sec=self.audit_bucket.0;p.audit_bucket_count=self.audit_bucket.1;
+        let initial_count=if p.audit_bucket_sec==p.now_mono() as i64{p.audit_bucket_count}else{0};
         let mut outcomes=Vec::new(); let mut candidates=Vec::new();
         for (a,b) in &self.pairs {
             if let Some(outcome)=p.try_signal_candidate(a,b,&self.anchor) {
@@ -531,7 +536,7 @@ impl BackgroundPairSnapshot {
             }
         }
         BackgroundPairResult {fence:self.fence,pairs:self.pairs,source_ready_ns:self.now_ns,
-            dependency_bytes:self.dependency_bytes,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count}
+            dependency_bytes:self.dependency_bytes,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count.saturating_sub(initial_count)}
     }
 }
 
@@ -1002,6 +1007,23 @@ impl<'w> Pipeline<'w> {
         (tax,persistence,fees)
     }
 
+    fn background_group_dedup(&self,pairs:&[(PoolId,PoolId)]) -> HashMap<(String,String,u64),String> {
+        pairs.iter().filter_map(|(a,b)|{
+            // judge_pair stamps max state block, which may predate the canonical anchor
+            // for an untouched cold pair. Use the production dedup identity exactly.
+            let block=self.store.states.get(a)?.block_number.max(self.store.states.get(b)?.block_number);
+            let (a,b)=(pid_key(a),pid_key(b));let key=if a<=b{(a,b,block)}else{(b,a,block)};
+            self.local2_last_quoted.get(&key).map(|value|(key,value.clone()))
+        }).collect()
+    }
+
+    fn charge_local_audit_budget(&mut self,charge:u64) -> bool {
+        let bucket=self.now_mono() as i64;
+        if self.audit_bucket_sec!=bucket{self.audit_bucket_sec=bucket;self.audit_bucket_count=0;}
+        if self.audit_bucket_count.saturating_add(charge)>LOCAL_AUDIT_MAX_PER_SEC{return false;}
+        self.audit_bucket_count+=charge; true
+    }
+
     fn background_dependency_bytes(&self, pairs:&[(PoolId,PoolId)]) -> Vec<u8> {
         // Conservative exact dependencies, including window coverage, fee and quote clocks.
         // Mutable global inputs are not represented by a hash or an incomplete version key.
@@ -1015,7 +1037,8 @@ impl<'w> Pipeline<'w> {
             "market":format!("{:?}",self.market),"tax":tax,
             "persistence":persistence,"fees":fees,
             "flash":format!("{:?}",self.flashloan_caps),"ns":self.now_ns,"wall":self.now_wall,
-            "feed_head":self.current_feed_head()
+            "feed_head":self.current_feed_head(),
+            "dedup":self.background_group_dedup(pairs).into_iter().collect::<std::collections::BTreeMap<_,_>>().into_iter().collect::<Vec<_>>()
         })).expect("finite pipeline snapshot")
     }
 
@@ -1043,11 +1066,13 @@ impl<'w> Pipeline<'w> {
             let windows=pools.iter().filter_map(|pid|self.lss.windows.get(&pid_key(pid)).map(|win|(pid_key(pid),win.clone()))).collect();
             let (tax,persistence,fees)=self.background_group_resources(&pairs);
             let dependency_bytes=self.background_dependency_bytes(&pairs);
+            let dedup_entries=self.background_group_dedup(&pairs);
             return Some(BackgroundPairSnapshot {
                 fence:crate::background_scan::WorkerFence{epoch,block,block_hash:hash},pairs,anchor:anchor.clone(),
                 states,windows,market:self.market.clone(),tax,persistence,
                 fees,flash:self.flashloan_caps.clone(),now_ns:self.now_ns,now_wall:self.now_wall,
                 feed_head:self.current_feed_head(),dependency_bytes,captured_real_ns:rh_hotpath::clock::mono_ns(),
+                dedup_entries,audit_bucket:(self.audit_bucket_sec,self.audit_bucket_count),
             });
         }
         None
@@ -1059,12 +1084,13 @@ impl<'w> Pipeline<'w> {
         if !self.split_scan_enabled || self.background_revoked{return Err("background source revoked");}
         let Some((epoch,block,hash,_,_))=self.last_verified_batch else{return Err("no canonical frame");};
         if !result.fence.matches(&crate::background_scan::WorkerFence{epoch,block,block_hash:hash}){return Err("stale background frame");}
+        if self.live_mode && (rh_hotpath::node::node_source_invalid() || rh_hotpath::node::latest_node_head()>block){return Err("background source/head advanced");}
         if rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns)>50_000_000{return Err("background result TTL exceeded");}
         if self.last_hot_candidate_frame==Some((epoch,block,hash)){return Err("hot candidate has priority");}
         if self.gate_in_flight_reader.as_ref().is_some_and(|gate|gate()){return Err("background Gate in flight");}
         if result.dependency_bytes!=self.background_dependency_bytes(&result.pairs){return Err("background dependency changed");}
         let age=rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns);
-        let receipt_ns=self.now_ns.saturating_add(age);
+        let receipt_ns=if self.live_mode{rh_hotpath::clock::mono_ns()}else{self.now_ns.saturating_add(age)};
         if self.current_feed_head().unwrap_or(block).saturating_sub(block)>self.cfg.max_quote_lag_blocks{return Err("background quote lag stale");}
         for pid in result.pairs.iter().flat_map(|(a,b)|[*a,*b]).collect::<std::collections::BTreeSet<_>>() {
             if self.is_v3_onchain_fee_pool(&pid) {
@@ -1077,9 +1103,7 @@ impl<'w> Pipeline<'w> {
         }
         if result.pairs.iter().any(|(a,b)|self.pair_window_coverage_error(block,a,b).is_some()){return Err("background coverage invalid");}
         let mut signals=result.signals;
-        let bucket=self.now_wall as i64;
-        let owner_count=if self.audit_bucket_sec==bucket{self.audit_bucket_count}else{0};
-        if owner_count.saturating_add(result.audit_charge)>LOCAL_AUDIT_MAX_PER_SEC{return Err("background owner audit budget exhausted");}
+        if !self.charge_local_audit_budget(result.audit_charge){return Err("background owner audit budget exhausted");}
         for ticket in signals.iter().filter_map(|signal|signal.local2_dedup_ticket.as_ref()).chain(result.suppressed.iter()) {
             if self.local2_dedup_blocks(&ticket.dk,&ticket.fingerprint){return Err("background dedup unchanged");}
         }
@@ -1089,7 +1113,6 @@ impl<'w> Pipeline<'w> {
             }
         }
         for ticket in result.suppressed {self.record_local2_order_sent(ticket);}
-        self.audit_bucket_sec=bucket; self.audit_bucket_count=owner_count.saturating_add(result.audit_charge);
         Ok(signals)
     }
 
@@ -2896,24 +2919,12 @@ impl<'w> Pipeline<'w> {
             return Some(SignalOutcome::Evaluated(rs));
         }
         // per-second rate limit (audit clock = monotonic seconds)
-        let now_s = self.now_mono() as i64;
-        if now_s != self.audit_bucket_sec {
-            self.audit_bucket_sec = now_s;
-            self.audit_bucket_count = 0;
-        }
-        if self.audit_bucket_count >= LOCAL_AUDIT_MAX_PER_SEC {
-            *self
-                .scheduler_stats
-                .no_estimate_by_reason
-                .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
-                .or_insert(0) += 1;
+        if !self.charge_local_audit_budget(1) {
             let mut rs =
                 ReplaySignal::new(sig, "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
             return Some(SignalOutcome::Evaluated(rs));
         }
-        self.audit_bucket_count += 1;
-
         // dedup on unchanged state
         let st_c = self.store.states.get(&sig.pool_cheap).cloned();
         let st_e = self.store.states.get(&sig.pool_expensive).cloned();
@@ -3701,6 +3712,13 @@ mod block_final_tests {
         assert_eq!(serde_json::to_vec(old_order).unwrap(),serde_json::to_vec(computed.signals.iter().find_map(|s|s.order.as_ref()).unwrap()).unwrap());
         let suppressed=computed.suppressed.clone();let accepted=owner.admit_background_pair(computed).unwrap();
         for ticket in suppressed {assert!(owner.local2_dedup_blocks(&ticket.dk,&ticket.fingerprint),"suppressed uses central owner map");}
+        // Refused/Error leaves winner uncommitted; a fresh task snapshots central dedup and
+        // excludes already-suppressed competitors without suppressing the retryable winner.
+        let retry_snapshot=owner.prepare_background_pair(&anchor,&hot).unwrap();
+        let retry=retry_snapshot.evaluate(&cfg,&wl);
+        assert_eq!(retry.signals.iter().filter(|s|s.order.is_some()).count(),1);
+        let retried=owner.admit_background_pair(retry).unwrap();
+        assert!(retried.iter().any(|s|s.order.is_some()));
         let winner=accepted.iter().find(|s|s.order.is_some()).unwrap().local2_dedup_ticket.as_ref().unwrap();
         assert!(!owner.local2_dedup_blocks(&winner.dk,&winner.fingerprint),"winner only commits on exact Sent");
         owner.record_local2_order_sent(winner.clone());assert!(owner.local2_dedup_blocks(&winner.dk,&winner.fingerprint));
@@ -3760,7 +3778,7 @@ mod block_final_tests {
         let bytes=serde_json::to_vec(order).unwrap();
         let reference=p.try_signal(&PoolId::Address([0xaa;20]),&PoolId::Address([0xbb;20]),&anchor).unwrap();
         assert_eq!(bytes,serde_json::to_vec(reference.order.as_ref().unwrap()).unwrap());
-        assert_eq!(p.admit_background_pair(computed).err(),Some("background dedup unchanged"),"same authoritative owner map, not worker-private map");
+        assert_eq!(p.admit_background_pair(computed).err(),Some("background dependency changed"),"same authoritative owner map, not worker-private map");
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
         let sig=p.admit_background_pair(computed).unwrap().into_iter().find(|s|s.order.is_some()).unwrap(); assert!(sig.order.is_some());
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
@@ -3772,7 +3790,7 @@ mod block_final_tests {
         let mut p=make();let snapshot=capture(&mut p);let mut computed=snapshot.evaluate(&cfg,&wl);computed.fence.block_hash=[7;32];
         assert_eq!(p.admit_background_pair(computed).err(),Some("stale background frame"));
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
-        p.audit_bucket_sec=p.now_wall as i64; p.audit_bucket_count=LOCAL_AUDIT_MAX_PER_SEC;
+        p.audit_bucket_sec=p.now_mono() as i64; p.audit_bucket_count=LOCAL_AUDIT_MAX_PER_SEC;
         assert_eq!(p.admit_background_pair(computed).err(),Some("background owner audit budget exhausted"));
         let mut p=make();
         for i in 0..100_000 {
@@ -3785,6 +3803,72 @@ mod block_final_tests {
         eprintln!("LARGE_UNRELATED_TABLES tax_entries=100000 payload_bytes=51200000 persistence_entries=100000 capture_us={capture_us} admit_us={}",started.elapsed().as_micros());
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);p.revoke_background_frame();
         assert_eq!(p.admit_background_pair(computed).err(),Some("background source revoked"));
+    }
+
+    #[test]
+    fn shared_audit_budget_uses_mono_seconds_across_wall_clock_jumps() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.clock.now_ns=30_500_000_000;p.clock.now_wall=1_800_000_000.0;
+        p.audit_bucket_sec=30;p.audit_bucket_count=LOCAL_AUDIT_MAX_PER_SEC;
+        assert!(!p.charge_local_audit_budget(1));
+        p.clock.now_wall+=1000.0;assert!(!p.charge_local_audit_budget(1),"wall forward cannot reset mono budget");
+        p.clock.now_wall-=2000.0;assert!(!p.charge_local_audit_budget(1),"wall backward cannot reset mono budget");
+        p.clock.now_ns=31_000_000_000;assert!(p.charge_local_audit_budget(1));
+        assert_eq!((p.audit_bucket_sec,p.audit_bucket_count),(31,1));
+        assert!(p.charge_local_audit_budget(LOCAL_AUDIT_MAX_PER_SEC-1));
+        assert!(!p.charge_local_audit_budget(1));
+    }
+
+    #[test]
+    fn review_background_rejects_plan_after_owner_mono_audit_budget_exhausted() {
+        let cfg=Config::default();
+        let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            raw["pools"][address]["token0"]=weth.into();
+            raw["pools"][address]["token1"]=usdg.into();
+            raw["pools"][address]["factory"]=factory.into();
+            raw["pools"][address]["usd_volume"]=500000.0.into();
+            raw["pools"][address]["fee_bps"]=30.0.into();
+            raw["pools"][address]["fee_ok"]=true.into();
+        }
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"]=false.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"]="uniswap_v2".into();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"]="uniswap_v2".into();
+        raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
+        let extra="0xcccccccccccccccccccccccccccccccccccccccc";
+        raw["pools"][extra]=raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"].clone();
+        raw["pools"][extra]["pool"]=extra.into();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax=TaxCache::default();
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+        }
+        let make=|| {
+            let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
+            p.enable_block_final_runtime(99); p.set_split_scan_enabled(true);
+            p.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
+            p.apply_log_state(&sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000));
+            p
+        };
+        let anchor=sync_wide(0xcc,3,10_000_000_000_000_000_000,30_000_000_000);
+        let capture=|p:&mut Pipeline| {
+            let hot=p.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()],100,2000)).unwrap();
+            assert!(hot.evaluated_pairs.is_empty());
+            p.prepare_background_pair(&anchor,&hot).expect("real cold pair snapshot")
+        };
+        let mut p=make(); let snapshot=capture(&mut p);
+        let computed=snapshot.evaluate(&cfg,&wl);
+        assert!(computed.signals.iter().any(|signal|signal.order.is_some()));
+        p.audit_bucket_sec=p.now_mono() as i64;
+        p.audit_bucket_count=LOCAL_AUDIT_MAX_PER_SEC;
+        let baseline=p.try_signal(&PoolId::Address([0xaa;20]),&PoolId::Address([0xbb;20]),&anchor).unwrap();
+        assert_eq!(baseline.gate_outcome,"SKIPPED_BUDGET_OR_RATE_LIMIT");
+        assert!(baseline.order.is_none());
+        assert_eq!(p.admit_background_pair(computed).err(),Some("background owner audit budget exhausted"));
     }
 
     #[test]
