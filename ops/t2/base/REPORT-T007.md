@@ -1,10 +1,9 @@
-[DONE] T-007 首版离线反事实分析（覆盖更新）
-结论：冻结30日窗口的3个WETH/WETH pair现有捕获共129条事件，三档阈值的零费毛差计数均为0；e288仍缺冻结头前6630区块尾段。
-机会证据：129条含e288 120、pair294a 9、pair64a 0；后两者页面已越过窗口起点，但独立完整性未核。71个异币pair仍不可按raw量估值。
-下一步：继续有限只读影子验证；R-010详情采集与T-003b 74-pair分页仍在进行，当前离线快照为53/74 pair首屏完成、21待首屏。
-待批：无；同币诊断不代表全74机会或净利。PRO详情/transfer实际请求另见下文记录；未发公共RPC/Alchemy。
-
-验证命令与输出（首版历史快照，采集随后继续）：
+[DONE] T-007 OP TPDA 反事实首版（冻结窗口观测更新）
+结论：现有证据不足以支持 X=0.0001/0.0003/0.001 WETH 的正式影子策略或收入预估；只建议有限只读核验价格与maxAmountOut是否共同跨阈。
+观察：3个同币pair捕获129条、零费gross达三档均0；4笔异币详细样本扣tx.from已报fee后均低于0.0001 WETH，不能代表全71个异币pair。
+覆盖：74/74 pair首屏、e288最新页与R009已知末条精确重叠；2个pair游标仍活跃，71个异币未估值。
+下一步：等R-010详情收尾及T-003b分页checkpoint后一次离线重算；费用/可执行库存与策略日净利仍不可识别，无待批。
+首版验证命令与输出（2026-10-08T21:17Z历史快照；当前数据见下方更新）：
 
 ```text
 $ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. pytest -q tests/research_base/test_analyze_op_t007.py
@@ -20,7 +19,42 @@ all_captured_R010_details=298/801; recent_detail_count=8; recent_strict_sender_f
 each target (0.0001/0.0003/0.001 WETH): observed event gross>=X=0/120; strict sender+fee rows=4; static_condition_count=0; X*count/30=WETH/day scenario=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
 ```
 
-证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；同币三pair零费毛差摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`；cross-asset详情摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/candidate_summary.json`。截至离线同币摘要时间2026-10-08T21:34:15Z，R-010详情已捕获364/801；e288窗口数据120条但冻结头前6630区块缺口。另截至T-003b状态2026-10-08T21:38:11Z，首屏已完成53/74（29 empty_page_unproven、22 boundary_reached、2 needs_more_pages、21 pending_first_page；0 consecutive failures）。pair294a窗口9条、pair64a窗口0条，两者首页最旧条目均早于窗口起点；可记为“API源窗口已跨越起点”，但独立完整性未核。总129条仅为现有捕获诊断；其余71个异币输出尚未定价。T004 factory清单74 pair中3 WETH/WETH、71 WETH→非WETH；异币raw输出不可直接换算。两笔异币候选成功详情的 `tx.from` 直接WETH净流扣API reported gas+L1 fee后分别为0.000000350686及0.000000004583 WETH，均远低于最小X；它们是样本观察，不外推日利或策略收益。第一次详情API标记overflow，已用一次 `token-transfers` endpoint补全11条、cursor耗尽；第二笔7条inline完整。四次PRO GET全成功，包含同一第二hash的一次意外重复详情（如实列 ledger ID，唯一样本仍为2笔），没有继续调用。手续费只作tx.from direct WETH−reported fee proxy，内部native/operator成本未核。严格数要求阈值前至少两个实测区块及对应lot source cap；当前普遍证据缺失。继续有限只读影子验证，当前不支持实现/放行策略；helper实际手续费、换路、滑点与OP部署/成功receipt未确认。
+最新离线统计命令与实得摘要（仅使用已落盘日志/详情，无网络）：
+
+```text
+$ T007_OUTPUT=/Volumes/My\ Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_candidate.json PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 research/base/analyze_op_t007.py
+captured_utc=2026-10-08T21:52:22.405811+00:00
+observed_pair_logs_total=801; recent_pair_log_events=120; latest_available_pair_event_block=157940999
+recent_detail_count=8; total_detail_count_currently_captured=414
+all three X: actual event gross >= X=0; conditional_static_event_count=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
+```
+
+证据快照（外置）：`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`、`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/scan_state.json`、`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/top-input-details/summary.json`；R-010离线候选 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_candidate.json`。冻结期内3个WETH/WETH pair有e288 120、294a 9、64a 0条已观察Swap，共129；三档gross诊断为0/129。e288的Blockscout最新页50条与R009日志按blockHash/txHash/index精确重叠（request `d057100d7b704181b4543b41088b79a1`），所以页面未显示冻结头之后的新事件；窗口尾最后交易到冻结头相隔6630块不等于API未查空白，但独立source完整性未核。其余71个pair为WETH→非WETH输出，原始数量不可与WETH直接比较。T003b冻结快照`2026-10-08T21:51:31Z`完成74/74首屏、86页/87次尝试（含一次丢响应后恢复），0连败；37 empty_page_unproven、34 boundary_reached、2 needs_more_pages、1 r009_overlap_reached，两个分页游标仍活跃。当前可见页解析出1099条decoded Swap log，页面数据可能跨pair同交易，且仍有cursor；不是独立验证过的全历史总体。R-010离线输出`2026-10-08T21:52:22Z`为414/801详情捕获、冻结e288的120条中8条有详情，4条满足旧定义严格sender/fee行；同币固定lot条件、三档gross达标及已证严格计入均为0。
+
+## 统一阈值表与判断
+
+| 目标 X | 同币观测gross ≥X | 异币已查sender WETH−fee proxy ≥X | 当前可证固定lot条件 / 30日 | 已证严格样本 / 30日 | 全OP策略日净利 |
+|---:|---:|---:|---:|---:|---|
+| 0.0001 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
+| 0.0003 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
+| 0.001 WETH | 0/129 | 0/4 | 0/30 | 0/30 | 无法识别 |
+
+上述0只表示当前已观察/已证样本的计入额，不是全OP无机会结论、策略收益保证或亏损下限。四笔异币sender可见proxy依次为0.000025380440341144、0.000004937990936099、0.000000350685987961、0.000000004582501489 WETH，均低于最小X；它们不是全体分布，也没有USD定价。其余71个非WETH输出资产未经历史估值，不能按raw amount与WETH比较。
+
+R-010的fee-adjusted固定lot保本阈时中位2310秒（38.5分钟）、P90 14690秒，是将后续获胜lot及拍卖状态固定后向前反推的条件曲线值，不是实时可见盈利窗口。source余额可能随时间累积或到账；实时只读判断必须同时观察当时 `maxAmountOut(t)` 与TPDA输入价格是否共同跨净阈值，不能拿后来事件的 `amountOut` 倒推实时可抢机会。严格样本仍要求阈值前至少两个实测区块及对应lot的source cap；当前已证计入额为0。
+
+作为成本情景，V3每跳0.05%、0.30%、1.00%手续费可作敏感度假设；WETH/WETH至少需经中间资产往返两跳。未核具体池、深度和可用规模，因此这些档位不是实际费用、可执行报价或净利润，也不据此推gas。
+
+### 最大WETH输入额两笔详情核验
+
+选择方式：从当前冻结窗口已抓取的74-pair页面按Swap `amountIn`（WETH）降序，排除已缓存hash，取前两个distinct候选。此排名受仍活跃的两个cursor限制，不称全窗口全量极值。
+
+| tx hash / block / amountIn | direct tx.from WETH净流 | API fee（含L1） | 后费proxy | 完整性/归属 |
+|---|---:|---:|---:|---|
+| `0xed5ddaea…cc7bde5c` / 157945098 / 0.007727389057151951 WETH | 25,405,954,344,765 wei | 25,514,003,621 wei | 0.000025380440341144 WETH | verified ShareFlashLiquidatorV2 custom flashLiquidate；tx.from=receiver、11 transfer页完整 |
+| `0xde43b364…f862eeb03` / 157913304 / 0.007293371175071949 WETH | 5,074,615,624,361 wei | 136,624,688,262 wei | 0.000004937990936099 WETH | tx.to未verified、method未解码；inline 10 transfer完整 |
+
+新raw外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/top-input-details/`，摘要 `summary.json`。新请求均由RpcPool走统一ledger：ed5d detail request/attempt=`4585448aa37e4c7abb5683be4504068a` / `eef0eaf83e5e4b259cb46d43554eb448`，必要transfer=`a3a74d988fd746b99a2229b460620f3e` / `af118e2ab1c445d9a9d71037fcd13316`；de43 detail=`acb3768cca5b466fb9bd4e72f6949799` / `ff551eb067084510a6e6ed9f4739b17d`。合并前已记PRO累计7次（含一次意外重复），本次新增3次。两笔后费sender proxy都低于最小X，且不证明官方flash helper路径、可执行机会或USD净利。
 
 两笔候选方法结果：
 
