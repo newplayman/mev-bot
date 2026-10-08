@@ -390,6 +390,9 @@ impl CanonicalBatchWorker {
                             .as_nanos()
                             .min(u64::MAX as u128)
                             as u64;
+                        let effective_trigger_source=if request.trigger_source=="ws-head-prefetch" && head_proof.is_none(){
+                            "ws-head-prefetch-watermark".to_owned()
+                        }else{request.trigger_source.clone()};
                         let effective_trigger_ns=if request.trigger_source=="ws-head-prefetch" {
                             head_proof.as_ref().map_or(request.trigger_ns,|proof|proof.recv_ns)
                         }else{request.trigger_ns};
@@ -417,7 +420,7 @@ impl CanonicalBatchWorker {
                                 let result = CanonicalBatchResult {
                                     verified: sealed,
                                     trigger_ns: effective_trigger_ns,
-                                    trigger_source: request.trigger_source.clone(),
+                                    trigger_source: effective_trigger_source,
                                     fetch_started_ns,
                                     result_ready_ns: rh_hotpath::clock::mono_ns(),
                                     last_ws_recv_ns,
@@ -1486,8 +1489,52 @@ mod tests {
         // Latest proof merely sets the contiguous through watermark; each block still has
         // its own proof/hash and complete eth_getLogs + post-fetch header validation.
         assert_eq!(first.trigger_ns,101);assert_eq!(second.trigger_ns,102);
+        worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).unwrap();
+        assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![9,9]),1).is_err());
+        assert!(worker.observe_ws_log(&ws_event(10,[99;32],0,vec![1,2]),1).is_err());
         assert!(worker.try_result().is_err(),"no synthetic empty extra block");
     }
+    struct SharedMockRpc(Arc<Mutex<MockRpc>>);
+    impl RpcClient for SharedMockRpc {
+        fn call_raw(&mut self,method:&str,params:&[Value])->Result<(Option<String>,Option<String>),rh_replay::rpc::RpcError>{
+            self.0.lock().unwrap().call_raw(method,params)
+        }
+        fn set_call_deadline(&mut self,deadline:Option<Instant>){self.0.lock().unwrap().set_call_deadline(deadline);}
+    }
+    fn shared_prefetch_worker(cache:Arc<CanonicalHeadProofCache>,replies:Vec<String>)->(CanonicalBatchWorker,Arc<Mutex<MockRpc>>) {
+        let rpc=Arc::new(Mutex::new(mock(replies)));
+        let worker=CanonicalBatchWorker::spawn(Box::new(SharedMockRpc(Arc::clone(&rpc))),WorkerConfig{
+            addresses:vec![],epoch:1,anchor_block:9,expected_anchor_hash:[9;32],timeout:Duration::from_secs(2),
+            stop:Arc::new(AtomicBool::new(false)),head_proofs:cache});
+        (worker,rpc)
+    }
+    #[test]
+    fn canonical_prefetch_missing_height_keeps_full_rpc_proof_and_watermark_provenance() {
+        let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
+        cache.insert(CanonicalHeadProof{number:11,hash:[13;32],parent_hash:[12;32],recv_ns:102}).unwrap();
+        let (worker,rpc)=shared_prefetch_worker(cache,vec![hdr(9,9,8),hdr(10,12,9),"[]".into(),hdr(10,12,9),"[]".into(),hdr(11,13,12)]);
+        worker.enable_validated_head_prefetch().unwrap();
+        let first=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().unwrap();
+        let second=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().unwrap();
+        assert_eq!((first.verified.block(),second.verified.block()),(10,11));
+        assert_eq!(first.header_proof_source,"rpc");assert_eq!(first.header_proof_recv_ns,None);
+        assert_eq!(first.trigger_source,"ws-head-prefetch-watermark");assert_eq!(first.trigger_ns,102);
+        let rpc=rpc.lock().unwrap();assert_eq!(rpc.methods,vec!["eth_getBlockByNumber","eth_getBlockByNumber","eth_getLogs","eth_getBlockByNumber","eth_getLogs","eth_getBlockByNumber"]);
+        assert_eq!(rpc.params[1][0],"0xa");assert_eq!(rpc.params[3][0],"0xa");assert_eq!(rpc.params[5][0],"0xb");
+    }
+    #[test]
+    fn canonical_prefetch_nine_blocks_backpressure_stays_bounded_and_never_skips() {
+        let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
+        let mut replies=vec![hdr(9,9,8)];
+        for block in 10..=18 {cache.insert(CanonicalHeadProof{number:block,hash:[block as u8;32],parent_hash:[block as u8-1;32],recv_ns:block}).unwrap();replies.push("[]".into());replies.push(hdr(block,block as u8,block as u8-1));}
+        let (worker,rpc)=shared_prefetch_worker(cache,replies);worker.enable_validated_head_prefetch().unwrap();
+        let deadline=Instant::now()+Duration::from_secs(2);
+        while rpc.lock().unwrap().methods.len()<19 {assert!(Instant::now()<deadline);thread::yield_now();}
+        assert_eq!(worker.results.len(),MAX_PENDING_BLOCKS);
+        for block in 10..=18 {assert_eq!(worker.results.recv_timeout(Duration::from_secs(2)).unwrap().unwrap().verified.block(),block);}
+        assert!(worker.try_result().is_err());assert_eq!(rpc.lock().unwrap().methods.len(),19);
+    }
+
     #[test]
     fn canonical_prefetch_parent_conflict_fails_closed_without_verified_result() {
         let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
