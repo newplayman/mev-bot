@@ -86,3 +86,8 @@ T-003 / T-004 的历史日志拉取改走"公共池中支持大跨度的端点 +
 - 变量 `BLOCKSCOUT_PRO_API_KEY`（已写入 `~/.config/mev-research/base_rpc.env`）。接口：`https://api.blockscout.com/<chainId>/api/v2/...?apikey=$KEY`，Base=8453，OP=10。额度 100,000 credits/日（用户 18:10Z 截图：约 5 小时后重置）。
 - 纳入 rpc_pool 作为**历史地址级日志/交易的主来源**（`/addresses/<addr>/logs` 分页），T-003b、T-004 立即改用；公共池做抽样对账，Alchemy 兜底。
 - 限速与台账照旧，日用量到 80% 降速。
+
+## R-009（一级 2026-10-09）：Blockscout 实测覆盖
+- 路由已修（OpenClash 代理 `blockscout.com`），Mac 可连 `api.blockscout.com`。
+- 免费 PRO key：**OP(10) 可用 200；Base(8453) 返回 402**（"Featured chain 8453 requires Builder/Business/Pro"，付费，不批）。
+- 因此：OP 历史日志走 Blockscout PRO；Base 历史走公共 RPC 池里支持大跨度 `eth_getLogs` 的端点，Blockscout 不用于 Base。不要为 Base 申请付费套餐。
