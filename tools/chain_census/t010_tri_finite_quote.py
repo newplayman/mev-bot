@@ -108,8 +108,8 @@ class LegQuoteDetail:
 class RouteQuoteSizeResult:
     size_index: int
     input_base_amount: int
-    output_base_amount: int
-    raw_remaining_tokens: int
+    output_base_amount: Optional[int]
+    raw_remaining_tokens: Optional[int]
     gross_profitable: bool
     status: str
     rejection_reason: Optional[str]
@@ -121,7 +121,7 @@ class RouteQuoteSummary:
     direction: str
     token_path: List[str]
     pool_path: List[str]
-    max_provable_input_bound: int
+    first_leg_input_bound: int
     evaluated_sizes: List[RouteQuoteSizeResult] = field(default_factory=list)
     verdict: str = "PENDING"
     rejection_reason: Optional[str] = None
@@ -938,7 +938,7 @@ def quote_three_leg_route(
         direction=direction,
         token_path=tokens,
         pool_path=pools,
-        max_provable_input_bound=leg1_bound,
+        first_leg_input_bound=leg1_bound,
     )
 
     if b_err is not None or leg1_bound <= 0:
@@ -988,8 +988,8 @@ def quote_three_leg_route(
 
             curr_in = leg_detail.amount_out
 
-        final_out = curr_in if not crossed_any else 0
-        raw_remaining = final_out - in_size if not crossed_any else -(in_size)
+        final_out = curr_in if not crossed_any else None
+        raw_remaining = final_out - in_size if not crossed_any else None
         gross_prof = (raw_remaining > 0) if not crossed_any else False
         status_str = "SUCCESS" if not crossed_any else "UNKNOWN_BOUNDARY_EXCEEDED"
 
@@ -1009,7 +1009,7 @@ def quote_three_leg_route(
 
     success_count = sum(1 for s in size_results if s.status == "SUCCESS")
     prof_count = sum(1 for s in size_results if s.gross_profitable)
-    neg_count = sum(1 for s in size_results if s.raw_remaining_tokens < 0)
+    neg_count = sum(1 for s in size_results if s.raw_remaining_tokens is not None and s.raw_remaining_tokens < 0)
 
     summary.verdict = (
         f"DIRECTION={direction}; EVALUATED={len(size_results)}; "
@@ -1131,7 +1131,7 @@ def run_finite_quote_pipeline(
         for s in route_summaries
     )
     total_negative = sum(
-        sum(1 for sz in s.evaluated_sizes if sz.raw_remaining_tokens < 0)
+        sum(1 for sz in s.evaluated_sizes if sz.raw_remaining_tokens is not None and sz.raw_remaining_tokens < 0)
         for s in route_summaries
     )
     degenerate_count = sum(1 for s in route_summaries if s.is_degenerate)
@@ -1329,7 +1329,7 @@ def write_outputs(payload: Dict[str, Any], out_dir: str, synthetic_payload: Opti
             lines.append(f"#### Route Direction: {r['direction']}")
             lines.append(f"- **Token Path**: `{' -> '.join(r['token_path'])}`")
             lines.append(f"- **Pool Path**: `{' -> '.join(r['pool_path'])}`")
-            lines.append(f"- **Max Provable Input Bound**: `{r['max_provable_input_bound']}`")
+            lines.append(f"- **First Leg Input Bound (not a whole-route bound)**: `{r['first_leg_input_bound']}`")
             lines.append(f"- **Is Degenerate**: `{r['is_degenerate']}`")
             if r["is_degenerate"]:
                 lines.append(f"- **Degeneracy Reason**: `{r['degeneracy_reason']}`")
@@ -1356,7 +1356,7 @@ def write_outputs(payload: Dict[str, Any], out_dir: str, synthetic_payload: Opti
             lines.append(f"### Synthetic Route: {r['direction']}")
             lines.append(f"- **Token Path**: `{' -> '.join(r['token_path'])}`")
             lines.append(f"- **Pool Path**: `{' -> '.join(r['pool_path'])}`")
-            lines.append(f"- **Max Provable Input Bound**: `{r['max_provable_input_bound']}`")
+            lines.append(f"- **First Leg Input Bound (not a whole-route bound)**: `{r['first_leg_input_bound']}`")
             lines.append(f"- **Is Degenerate**: `{r['is_degenerate']}`")
             lines.append("")
             lines.append("| Size Idx | Input Base | Output Base | Raw Remaining | Profitable | Status | Rejection Reason |")

@@ -209,12 +209,13 @@ def test_actual_standard_state_evaluation():
 
     # Check that route bound is positive and evaluated sizes exist
     for r in payload["routes"]:
-        assert r["max_provable_input_bound"] > 0
+        assert r["first_leg_input_bound"] > 0
         assert len(r["evaluated_sizes"]) == 5
         # Verify negative remaining tokens are preserved and status flags boundary exceeded
         for sz in r["evaluated_sizes"]:
             assert sz["status"] == "UNKNOWN_BOUNDARY_EXCEEDED"
-            assert sz["raw_remaining_tokens"] < 0
+            assert sz["raw_remaining_tokens"] is None
+            assert sz["output_base_amount"] is None
 
 
 def test_actual_ramses_fork_rejection():
