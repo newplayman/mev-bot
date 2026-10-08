@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-10-08T17:00:38.837092+00:00",
+  "generated_utc": "2026-10-08T17:12:00+00:00",
   "probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json",
   "chains": {
     "base": {
@@ -20,14 +20,16 @@
         "successful_log_spans": [],
         "max_supported_tested_log_span": null,
         "archive": true,
-        "archive_probe_block_tag": "0x31d30a4",
+        "archive_probe_block_tag": "0x3145fec",
         "trace_methods": {
           "debug_traceTransaction": "RPC failed (HTTPError_401); endpoint URLs redacted",
           "trace_transaction": "RPC failed (HTTPError_401); endpoint URLs redacted"
         },
         "rps_limit": 0.5,
         "evidence_state": "measured_low_rate_sample",
-        "archive_max_depth_blocks": 100000
+        "archive_max_depth_blocks": 678013,
+        "archive_reference_head": 52344937,
+        "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth."
       },
       "base_publicnode": {
         "chain_id": "0x2105",
@@ -75,14 +77,16 @@
         "successful_log_spans": [],
         "max_supported_tested_log_span": null,
         "archive": true,
-        "archive_probe_block_tag": "0x31d30c7",
+        "archive_probe_block_tag": "0x3145fec",
         "trace_methods": {
           "debug_traceTransaction": "RPC failed (HTTPError_403); endpoint URLs redacted",
           "trace_transaction": "RPC failed (HTTPError_403); endpoint URLs redacted"
         },
         "rps_limit": 0.5,
         "evidence_state": "measured_low_rate_sample",
-        "archive_max_depth_blocks": 100000
+        "archive_max_depth_blocks": 678013,
+        "archive_reference_head": 52344937,
+        "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth."
       },
       "base_tenderly": {
         "chain_id": "0x2105",
@@ -107,15 +111,18 @@
         ],
         "max_supported_tested_log_span": 1000,
         "archive": true,
-        "archive_probe_block_tag": "0x31d30ed",
+        "archive_probe_block_tag": "0x3145fec",
         "trace_methods": {
           "debug_traceTransaction": "RPC failed (HTTPError_429); endpoint URLs redacted",
           "trace_transaction": "RPC failed (HTTPError_429); endpoint URLs redacted"
         },
         "rps_limit": 0.5,
         "evidence_state": "measured_low_rate_sample",
-        "archive_max_depth_blocks": 100000
+        "archive_max_depth_blocks": 678013,
+        "archive_reference_head": 52344937,
+        "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth."
       }
     }
-  }
+  },
+  "archive_probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/archive_target_probe_20261008T1712Z.json"
 }

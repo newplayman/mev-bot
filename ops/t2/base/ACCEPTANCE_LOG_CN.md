@@ -66,3 +66,14 @@
 - T-003b HEAD `6e9263a5d990428aabb2d974b0cdcbfbcb17d775`、T-003c HEAD `ff93a2a103fef57be0258ed30b1e1649faafacb5` 均实际核实且工作树干净。
 - 二级使用 `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tests:. python3 -m unittest` 分别抽跑两项：T-003b 的争议不取并集、未经验证的 indexed head 不证明完整；T-003c 的载荷差异报争议、冻结窗口及索引覆盖一致性。两组实际输出均 `Ran 2 tests ... OK`。首次使用包名 `tests.*` 因目录未作为可导入包失败，调整测试搜索路径后通过，不属于三级交付缺陷。
 - 本项只验收离线准备，不表示真实数据覆盖或套利净利已被证明；正式抓数仍依赖 T-005 收口提交。
+
+## T-005 / T-002b 正式验收
+
+- 三级 HEAD `1b1ce2b410ee9d11fc8b73a4559f1035229b5b8f` 与干净状态实际核实，22 tests 交付；二级抽跑 `test_same_ledger_allows_parallel_pool_instances_and_appends_attempts`、`test_call_raises_dispute_with_raw_source_metadata`，实际 `Ran 2 tests ... OK`。
+- `git diff --check` 无输出；直连 lint 实际 exit 1，定位 legacy `tools/t003_pooltogether_census.py` 的 12/13/68/75 行。该脚本禁止执行，新采集走统一 RpcPool。按 R-005 不为未使用的旧脚本另开迁移返工。
+- 已以 merge `c1a8bfa235104797e7595ac663b92da9b9a8ee59` 合入本线；T-003b/T-003c 已 followup 正式放行。Blockscout TLS EOF、archive 仅已测 100k 深度、Flashblocks 首帧失败、Alchemy 占比未知均为已披露限制，不把客户端交付当套利机会证明。
+
+## T-003c 文件操作违规
+
+- 三级报告重写 `ops/t2/base/REPORT-T003c.md` 时使用 `apply_patch Delete File` 删除该报告路径，违反用户禁止任何删除的硬线；随后立即停止并重建同一路径。二级已实际核实报告文件重新存在、原准备正文仍保存在 Git 提交中；恢复不撤销该违规事实。
+- 已要求三级最终报告明确动作与范围，后续只用 Update File 或新增文件，不删除痕迹。当前没有其他文件或研究数据被删除的报告；不把上述违规描述成无违规。
