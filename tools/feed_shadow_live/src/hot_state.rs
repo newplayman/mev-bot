@@ -1,27 +1,19 @@
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+pub use crate::automatic_prefetch::RuntimeChainConfigBytes;
 use alloy_primitives::{keccak256, Address, Bytes, B256, U256};
 use feed_state_mirror::{
     BlockAnchor, EvidencePhase, EvidenceSource, MirrorSnapshot, MissingField, ParentState,
     PrefetchDone, PrefetchRequest, PrefetchValue,
 };
-pub use crate::automatic_prefetch::RuntimeChainConfigBytes;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Empty code hash: keccak256("")
 pub const KECCAK256_EMPTY: B256 = B256::new([
-    0xc5, 0xd2, 0x46, 0x01, 0x86, 0xf7, 0x23, 0x3c,
-    0x92, 0x7e, 0x7d, 0xb2, 0xdc, 0xc7, 0x03, 0xc0,
-    0xe5, 0x00, 0xb6, 0x53, 0xca, 0x82, 0x27, 0x3b,
-    0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70,
+    0xc5, 0xd2, 0x46, 0x01, 0x86, 0xf7, 0x23, 0x3c, 0x92, 0x7e, 0x7d, 0xb2, 0xdc, 0xc7, 0x03, 0xc0,
+    0xe5, 0x00, 0xb6, 0x53, 0xca, 0x82, 0x27, 0x3b, 0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70,
 ]);
 
 /// Arbitrum Nitro 链配置/运行时敏感核心系统地址
-pub const ARBOS_STATE_ADDRESS: Address =
-    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x64]);
-pub const ARB_WASM_ADDRESS: Address =
-    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x70]);
-pub const ARB_WASM_CACHE_ADDRESS: Address =
-    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71]);
 
 /// 共享接口合同：常驻热态父帧（字段名与类型严格保持）
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -81,7 +73,13 @@ impl HotStateCache {
             ));
         }
 
-        for (idx, (s_entry, done)) in frame.snapshot.entries.iter().zip(frame.dones.iter()).enumerate() {
+        for (idx, (s_entry, done)) in frame
+            .snapshot
+            .entries
+            .iter()
+            .zip(frame.dones.iter())
+            .enumerate()
+        {
             if s_entry.request != done.request {
                 return Err(format!(
                     "entry[{}] request mismatch between snapshot and dones: {:?} vs {:?}",
@@ -257,16 +255,31 @@ pub struct SystemSlotRefresh {
 }
 
 /// 解析 JSON（兼容 root probe 工具与 debug_traceBlockByHash 格式）
-pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<BlockDiffEvidence, String> {
+pub fn parse_diff_evidence_from_probe_json(
+    val: &serde_json::Value,
+) -> Result<BlockDiffEvidence, String> {
     let head_obj = val.get("head").ok_or("missing head in diff probe json")?;
-    let number_str = head_obj.get("number").and_then(|v| v.as_str()).ok_or("missing head.number")?;
+    let number_str = head_obj
+        .get("number")
+        .and_then(|v| v.as_str())
+        .ok_or("missing head.number")?;
     let number = parse_u64_hex_or_dec(number_str)?;
 
-    let hash_str = head_obj.get("hash").and_then(|v| v.as_str()).ok_or("missing head.hash")?;
-    let hash: B256 = hash_str.parse().map_err(|e| format!("invalid head.hash: {}", e))?;
+    let hash_str = head_obj
+        .get("hash")
+        .and_then(|v| v.as_str())
+        .ok_or("missing head.hash")?;
+    let hash: B256 = hash_str
+        .parse()
+        .map_err(|e| format!("invalid head.hash: {}", e))?;
 
-    let parent_hash_str = head_obj.get("parentHash").and_then(|v| v.as_str()).ok_or("missing head.parentHash")?;
-    let parent_hash: B256 = parent_hash_str.parse().map_err(|e| format!("invalid head.parentHash: {}", e))?;
+    let parent_hash_str = head_obj
+        .get("parentHash")
+        .and_then(|v| v.as_str())
+        .ok_or("missing head.parentHash")?;
+    let parent_hash: B256 = parent_hash_str
+        .parse()
+        .map_err(|e| format!("invalid head.parentHash: {}", e))?;
 
     let timestamp = head_obj
         .get("timestamp")
@@ -286,19 +299,26 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
         .and_then(|v| v.as_array())
         .ok_or("missing trace.result array")?;
 
-    // 解析 canonical_tx_hashes（如果 probe json 显式提供，或从 trace.result 中逐项提取）
+    // Canonical identity must come from the separately fetched block transaction list.
     let mut canonical_tx_hashes = Vec::with_capacity(trace_result_arr.len());
     if let Some(explicit_hashes) = val.get("canonical_tx_hashes").and_then(|v| v.as_array()) {
         for h_val in explicit_hashes {
-            let h_str = h_val.as_str().ok_or("canonical_tx_hashes element is not string")?;
-            let h: B256 = h_str.parse().map_err(|e| format!("invalid tx hash in canonical_tx_hashes: {}", e))?;
+            let h_str = h_val
+                .as_str()
+                .ok_or("canonical_tx_hashes element is not string")?;
+            let h: B256 = h_str
+                .parse()
+                .map_err(|e| format!("invalid tx hash in canonical_tx_hashes: {}", e))?;
             canonical_tx_hashes.push(h);
         }
     }
 
     let mut traces = Vec::with_capacity(trace_result_arr.len());
     for item in trace_result_arr {
-        let item_error = item.get("error").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let item_error = item
+            .get("error")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
 
         let tx_hash = item
             .get("txHash")
@@ -306,13 +326,6 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
             .map(|s| s.parse::<B256>())
             .transpose()
             .map_err(|e| format!("invalid txHash: {}", e))?;
-
-        if canonical_tx_hashes.len() < trace_result_arr.len() && canonical_tx_hashes.is_empty() {
-            // 若未显式提供 canonical_tx_hashes，则从 items 中收集
-            if let Some(h) = tx_hash {
-                canonical_tx_hashes.push(h);
-            }
-        }
 
         let res_obj = item.get("result");
         let mut post_diffs = BTreeMap::new();
@@ -350,13 +363,14 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
         });
     }
 
-    // 若未显式提供且在上述循环未集齐，按顺序补充
-    if canonical_tx_hashes.is_empty() {
-        for t in &traces {
-            if let Some(h) = t.tx_hash {
-                canonical_tx_hashes.push(h);
-            }
-        }
+    if val
+        .get("canonical_tx_hashes")
+        .and_then(|v| v.as_array())
+        .is_none()
+    {
+        return Err(
+            "missing independent canonical_tx_hashes from canonical block transaction list".into(),
+        );
     }
 
     Ok(BlockDiffEvidence {
@@ -376,9 +390,12 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
 fn parse_u64_hex_or_dec(s: &str) -> Result<u64, String> {
     let trimmed = s.trim();
     if let Some(stripped) = trimmed.strip_prefix("0x") {
-        u64::from_str_radix(stripped, 16).map_err(|e| format!("failed to parse hex u64 {}: {}", s, e))
+        u64::from_str_radix(stripped, 16)
+            .map_err(|e| format!("failed to parse hex u64 {}: {}", s, e))
     } else {
-        trimmed.parse::<u64>().map_err(|e| format!("failed to parse dec u64 {}: {}", s, e))
+        trimmed
+            .parse::<u64>()
+            .map_err(|e| format!("failed to parse dec u64 {}: {}", s, e))
     }
 }
 
@@ -398,14 +415,20 @@ fn parse_account_diff(val: &serde_json::Value) -> Result<AccountDiff, String> {
     }
     if let Some(code_val) = val.get("code").and_then(|v| v.as_str()) {
         let code_bytes = if let Some(stripped) = code_val.strip_prefix("0x") {
-            alloy_primitives::hex::decode(stripped).map_err(|e| format!("failed to decode hex code: {}", e))?
+            alloy_primitives::hex::decode(stripped)
+                .map_err(|e| format!("failed to decode hex code: {}", e))?
         } else {
-            alloy_primitives::hex::decode(code_val).map_err(|e| format!("failed to decode hex code: {}", e))?
+            alloy_primitives::hex::decode(code_val)
+                .map_err(|e| format!("failed to decode hex code: {}", e))?
         };
         diff.code = Some(Bytes::from(code_bytes));
     }
     if let Some(code_hash_val) = val.get("codeHash").and_then(|v| v.as_str()) {
-        diff.code_hash = Some(code_hash_val.parse::<B256>().map_err(|e| format!("invalid codeHash: {}", e))?);
+        diff.code_hash = Some(
+            code_hash_val
+                .parse::<B256>()
+                .map_err(|e| format!("invalid codeHash: {}", e))?,
+        );
     }
     if let Some(storage_map) = val.get("storage").and_then(|v| v.as_object()) {
         for (k_str, v_val) in storage_map {
@@ -421,9 +444,11 @@ fn parse_account_diff(val: &serde_json::Value) -> Result<AccountDiff, String> {
 fn parse_u256_hex_or_dec(s: &str) -> Result<U256, String> {
     let trimmed = s.trim();
     if let Some(stripped) = trimmed.strip_prefix("0x") {
-        U256::from_str_radix(stripped, 16).map_err(|e| format!("failed to parse hex U256 {}: {}", s, e))
+        U256::from_str_radix(stripped, 16)
+            .map_err(|e| format!("failed to parse hex U256 {}: {}", s, e))
     } else {
-        U256::from_str_radix(trimmed, 10).map_err(|e| format!("failed to parse dec U256 {}: {}", s, e))
+        U256::from_str_radix(trimmed, 10)
+            .map_err(|e| format!("failed to parse dec U256 {}: {}", s, e))
     }
 }
 
@@ -504,16 +529,22 @@ pub fn apply_canonical_diff(
     let mut seen_hashes = BTreeSet::new();
     for (i, hash) in diff.canonical_tx_hashes.iter().enumerate() {
         if !seen_hashes.insert(*hash) {
-            return Err(format!("duplicate canonical tx hash detected at index {}: {}", i, hash));
+            return Err(format!(
+                "duplicate canonical tx hash detected at index {}: {}",
+                i, hash
+            ));
         }
     }
 
     // 逐笔交易对齐 canonical block 交易哈希与顺序，并核对 error
     for (i, trace) in diff.traces.iter().enumerate() {
         let expected_hash = diff.canonical_tx_hashes[i];
-        let actual_hash = trace
-            .tx_hash
-            .ok_or_else(|| format!("trace at index {} is missing tx_hash; cannot align with canonical block", i))?;
+        let actual_hash = trace.tx_hash.ok_or_else(|| {
+            format!(
+                "trace at index {} is missing tx_hash; cannot align with canonical block",
+                i
+            )
+        })?;
 
         if actual_hash != expected_hash {
             return Err(format!(
@@ -535,15 +566,17 @@ pub fn apply_canonical_diff(
 
     for done in &parent_frame.dones {
         let addr = done.request.address;
-        let entry = accounts_state.entry(addr).or_insert_with(|| EvolvingAccount {
-            is_present: false,
-            was_deleted: false,
-            balance: U256::ZERO,
-            nonce: 0,
-            code_hash: KECCAK256_EMPTY,
-            code: None,
-            storage: BTreeMap::new(),
-        });
+        let entry = accounts_state
+            .entry(addr)
+            .or_insert_with(|| EvolvingAccount {
+                is_present: false,
+                was_deleted: false,
+                balance: U256::ZERO,
+                nonce: 0,
+                code_hash: KECCAK256_EMPTY,
+                code: None,
+                storage: BTreeMap::new(),
+            });
 
         match &done.value {
             PrefetchValue::AccountPresent {
@@ -555,15 +588,18 @@ pub fn apply_canonical_diff(
                 entry.is_present = true;
                 entry.balance = *balance;
                 entry.nonce = *nonce;
-                entry.code_hash = if *code_hash == B256::ZERO {
-                    if let Some(c) = code {
-                        keccak256(c)
-                    } else {
-                        KECCAK256_EMPTY
+                if let Some(c) = code {
+                    let computed = keccak256(c);
+                    if computed != *code_hash {
+                        return Err(format!("parent frame has contradictory code/code_hash for {addr}: {computed} != {code_hash}"));
                     }
-                } else {
-                    *code_hash
-                };
+                }
+                if *code_hash == B256::ZERO {
+                    return Err(format!(
+                        "parent frame has unknown zero code_hash for present account {addr}"
+                    ));
+                }
+                entry.code_hash = *code_hash;
                 entry.code = code.clone();
             }
             PrefetchValue::AccountAbsent => {
@@ -590,15 +626,17 @@ pub fn apply_canonical_diff(
                 let explicitly_deleted = trace.post.get(addr).map(|d| d.deleted).unwrap_or(false);
 
                 if !is_in_post || explicitly_deleted {
-                    let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
-                        is_present: false,
-                        was_deleted: false,
-                        balance: U256::ZERO,
-                        nonce: 0,
-                        code_hash: KECCAK256_EMPTY,
-                        code: None,
-                        storage: BTreeMap::new(),
-                    });
+                    let acc = accounts_state
+                        .entry(*addr)
+                        .or_insert_with(|| EvolvingAccount {
+                            is_present: false,
+                            was_deleted: false,
+                            balance: U256::ZERO,
+                            nonce: 0,
+                            code_hash: KECCAK256_EMPTY,
+                            code: None,
+                            storage: BTreeMap::new(),
+                        });
                     acc.is_present = false;
                     acc.was_deleted = true;
                     acc.balance = U256::ZERO;
@@ -614,15 +652,17 @@ pub fn apply_canonical_diff(
         // (B) 账户修改与新创建处理
         for (addr, post_diff) in &trace.post {
             if post_diff.deleted {
-                let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
-                    is_present: false,
-                    was_deleted: false,
-                    balance: U256::ZERO,
-                    nonce: 0,
-                    code_hash: KECCAK256_EMPTY,
-                    code: None,
-                    storage: BTreeMap::new(),
-                });
+                let acc = accounts_state
+                    .entry(*addr)
+                    .or_insert_with(|| EvolvingAccount {
+                        is_present: false,
+                        was_deleted: false,
+                        balance: U256::ZERO,
+                        nonce: 0,
+                        code_hash: KECCAK256_EMPTY,
+                        code: None,
+                        storage: BTreeMap::new(),
+                    });
                 acc.is_present = false;
                 acc.was_deleted = true;
                 acc.balance = U256::ZERO;
@@ -633,17 +673,54 @@ pub fn apply_canonical_diff(
                 continue;
             }
 
-            let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
-                is_present: false,
-                was_deleted: false,
-                balance: U256::ZERO,
-                nonce: 0,
-                code_hash: KECCAK256_EMPTY,
-                code: None,
-                storage: BTreeMap::new(),
-            });
+            let acc = accounts_state
+                .entry(*addr)
+                .or_insert_with(|| EvolvingAccount {
+                    is_present: false,
+                    was_deleted: false,
+                    balance: U256::ZERO,
+                    nonce: 0,
+                    code_hash: KECCAK256_EMPTY,
+                    code: None,
+                    storage: BTreeMap::new(),
+                });
 
             if !acc.is_present {
+                let account_was_tracked = parent_frame.dones.iter().any(|d| {
+                    d.request.address == *addr && d.request.field == MissingField::Account
+                });
+                if !account_was_tracked {
+                    // Storage-only reads can still be updated exactly; do not synthesize
+                    // account balance/nonce/code from a partial tracer diff.
+                    for (slot, value) in &post_diff.storage {
+                        acc.storage.insert(*slot, *value);
+                    }
+                    if let Some(pre_map) = &trace.pre {
+                        if let Some(pre_diff) = pre_map.get(addr) {
+                            for slot in pre_diff.storage.keys() {
+                                if !post_diff.storage.contains_key(slot) {
+                                    acc.storage.insert(*slot, U256::ZERO);
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if post_diff.balance.is_none() || post_diff.nonce.is_none() {
+                    return Err(format!(
+                        "creation of tracked account {addr} lacks complete balance/nonce evidence"
+                    ));
+                }
+                if let (Some(code), Some(code_hash)) = (&post_diff.code, post_diff.code_hash) {
+                    if keccak256(code) != code_hash {
+                        return Err(format!("trace has contradictory code/code_hash for {addr}"));
+                    }
+                }
+                if post_diff.code.is_none() && post_diff.code_hash.is_none() {
+                    return Err(format!(
+                        "creation of tracked account {addr} lacks code or code_hash evidence"
+                    ));
+                }
                 // 原来不存在（Absent）或者刚刚被删除，现在被新建或重新创建
                 acc.is_present = true;
                 acc.balance = post_diff.balance.unwrap_or(U256::ZERO);
@@ -651,18 +728,15 @@ pub fn apply_canonical_diff(
                 acc.code = post_diff.code.as_ref().map(|c| c.to_vec());
                 acc.code_hash = if let Some(ch) = post_diff.code_hash {
                     if ch == B256::ZERO {
-                        if let Some(c) = &acc.code {
-                            keccak256(c)
-                        } else {
-                            KECCAK256_EMPTY
-                        }
-                    } else {
-                        ch
+                        return Err(format!(
+                            "trace has unknown zero code_hash for created account {addr}"
+                        ));
                     }
+                    ch
                 } else if let Some(c) = &acc.code {
                     keccak256(c)
                 } else {
-                    KECCAK256_EMPTY
+                    return Err(format!("created account {addr} has no code hash evidence"));
                 };
                 // 新建账户之前的旧 storage 已经被清空
             } else {
@@ -773,7 +847,9 @@ pub fn apply_canonical_diff(
         for (addr, slot, val) in &sys.storage_slots {
             let mut found = false;
             for done in new_dones.iter_mut() {
-                if done.request.address == *addr && done.request.field == MissingField::Storage(*slot) {
+                if done.request.address == *addr
+                    && done.request.field == MissingField::Storage(*slot)
+                {
                     done.value = PrefetchValue::Storage { value: *val };
                     found = true;
                     break;
@@ -801,7 +877,8 @@ pub fn apply_canonical_diff(
         }
 
         for (addr, bal, nonce, code) in &sys.accounts {
-            let code_hash = if let Some(c) = code {
+            let mut refreshed_code = code.clone();
+            let mut code_hash = if let Some(c) = code {
                 if c.is_empty() {
                     KECCAK256_EMPTY
                 } else {
@@ -814,17 +891,44 @@ pub fn apply_canonical_diff(
             let mut found = false;
             for done in new_dones.iter_mut() {
                 if done.request.address == *addr && done.request.field == MissingField::Account {
+                    if code.is_none() {
+                        if let PrefetchValue::AccountPresent {
+                            code_hash: old_hash,
+                            code: old_code,
+                            ..
+                        } = &done.value
+                        {
+                            code_hash = *old_hash;
+                            refreshed_code = old_code.clone();
+                            if let Some(old) = old_code {
+                                if keccak256(old) != code_hash {
+                                    return Err(format!(
+                                        "existing account {addr} has contradictory code/code_hash"
+                                    ));
+                                }
+                            }
+                        } else {
+                            return Err(format!(
+                                "account refresh for absent account {addr} lacks code evidence"
+                            ));
+                        }
+                    }
                     done.value = PrefetchValue::AccountPresent {
                         balance: *bal,
                         nonce: *nonce,
                         code_hash,
-                        code: code.clone(),
+                        code: refreshed_code.clone(),
                     };
                     found = true;
                     break;
                 }
             }
             if !found {
+                if code.is_none() {
+                    return Err(format!(
+                        "new account refresh for {addr} lacks code evidence"
+                    ));
+                }
                 new_dones.push(PrefetchDone {
                     request: PrefetchRequest {
                         anchor_number: next_anchor.number,
@@ -837,7 +941,7 @@ pub fn apply_canonical_diff(
                         balance: *bal,
                         nonce: *nonce,
                         code_hash,
-                        code: code.clone(),
+                        code: refreshed_code,
                     },
                     provenance: ParentState {
                         anchor_number: next_anchor.number,
@@ -891,23 +995,49 @@ fn verify_and_inherit_chain_config(
     diff: &BlockDiffEvidence,
     next_anchor: BlockAnchor,
 ) -> Result<crate::automatic_prefetch::RuntimeChainConfigBytes, String> {
-    let sensitive_addrs = [ARBOS_STATE_ADDRESS, ARB_WASM_ADDRESS, ARB_WASM_CACHE_ADDRESS];
+    let length_req = crate::chain_config_plan::length_request(parent_frame.anchor);
+    let length_done = parent_frame
+        .dones
+        .iter()
+        .find(|d| d.request == length_req)
+        .ok_or("cannot prove ChainConfig unchanged: tracked length_request missing")?;
+    let blob_requests = crate::chain_config_plan::data_requests(parent_frame.anchor, length_done)?;
+    let owner = length_req.address;
+    let length_slot = match length_req.field {
+        MissingField::Storage(s) => s,
+        _ => unreachable!(),
+    };
+    let slots: BTreeSet<U256> = std::iter::once(length_slot)
+        .chain(blob_requests.into_iter().filter_map(|r| match r.field {
+            MissingField::Storage(s) => Some(s),
+            _ => None,
+        }))
+        .collect();
+    for slot in &slots {
+        if !parent_frame
+            .dones
+            .iter()
+            .any(|d| d.request.address == owner && d.request.field == MissingField::Storage(*slot))
+        {
+            return Err(format!(
+                "cannot prove ChainConfig unchanged: tracked blob slot {slot} missing"
+            ));
+        }
+    }
 
     for trace in &diff.traces {
-        for target in &sensitive_addrs {
-            if trace.post.contains_key(target) {
-                return Err(format!(
-                    "chain config sensitive contract state ({:?}) modified in block diff but no RPC refresh provided; cannot inherit runtime_chain_config",
-                    target
-                ));
-            }
-            if let Some(pre) = &trace.pre {
-                if pre.contains_key(target) {
-                    return Err(format!(
-                        "chain config sensitive contract state ({:?}) touched in block diff prestate but no RPC refresh provided; cannot inherit runtime_chain_config",
-                        target
-                    ));
-                }
+        let post = trace.post.get(&owner);
+        let pre = trace.pre.as_ref().and_then(|m| m.get(&owner));
+        if post.map(|d| d.deleted).unwrap_or(false) {
+            return Err(
+                "ChainConfig owner deleted without same-anchor runtime config refresh".into(),
+            );
+        }
+        for slot in &slots {
+            if post.map(|d| d.storage.contains_key(slot)).unwrap_or(false)
+                || pre.map(|d| d.storage.contains_key(slot)).unwrap_or(false)
+            {
+                return Err(format!("ChainConfig blob slot {slot} modified in full block diff; same-anchor runtime config refresh required"));
             }
         }
     }
@@ -951,7 +1081,7 @@ mod tests {
         let addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
         let slot = U256::from(100);
 
-        let dones = vec![
+        let mut dones = vec![
             PrefetchDone {
                 request: PrefetchRequest {
                     anchor_number: anchor.number,
@@ -994,6 +1124,39 @@ mod tests {
                 },
             },
         ];
+
+        // Include the exact pinned ChainConfig length and blob slots required
+        // to prove byte-for-byte inheritance across a canonical diff.
+        let length_request = crate::chain_config_plan::length_request(anchor);
+        let length_done = PrefetchDone {
+            request: length_request.clone(),
+            value: PrefetchValue::Storage {
+                value: U256::from(624),
+            },
+            provenance: ParentState {
+                anchor_number: anchor.number,
+                anchor_hash: anchor.hash,
+                epoch: anchor.epoch,
+                phase: EvidencePhase::BlockEnd,
+                source: EvidenceSource::RpcParentState,
+            },
+        };
+        let config_requests =
+            crate::chain_config_plan::data_requests(anchor, &length_done).unwrap();
+        dones.push(length_done);
+        for request in config_requests {
+            dones.push(PrefetchDone {
+                request,
+                value: PrefetchValue::Storage { value: U256::ZERO },
+                provenance: ParentState {
+                    anchor_number: anchor.number,
+                    anchor_hash: anchor.hash,
+                    epoch: anchor.epoch,
+                    phase: EvidencePhase::BlockEnd,
+                    source: EvidenceSource::RpcParentState,
+                },
+            });
+        }
 
         let snapshot = MirrorSnapshot {
             schema_version: 1,
@@ -1150,7 +1313,9 @@ mod tests {
 
         let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
         assert!(res.is_err());
-        assert!(res.unwrap_err().contains("trace tx_hash mismatch at index 0"));
+        assert!(res
+            .unwrap_err()
+            .contains("trace tx_hash mismatch at index 0"));
     }
 
     #[test]
@@ -1235,21 +1400,27 @@ mod tests {
         pre_storage.insert(target_slot, U256::from(8888)); // pre 中旧值非零
 
         let mut pre_accounts = BTreeMap::new();
-        pre_accounts.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(1000)),
-            nonce: Some(5),
-            storage: pre_storage,
-            ..Default::default()
-        });
+        pre_accounts.insert(
+            target_addr,
+            AccountDiff {
+                balance: Some(U256::from(1000)),
+                nonce: Some(5),
+                storage: pre_storage,
+                ..Default::default()
+            },
+        );
 
         // post 中 storage 省略了 target_slot（新值为 0）
         let mut post_accounts = BTreeMap::new();
-        post_accounts.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(2000)),
-            nonce: Some(6),
-            storage: BTreeMap::new(), // post 中无此 key！
-            ..Default::default()
-        });
+        post_accounts.insert(
+            target_addr,
+            AccountDiff {
+                balance: Some(U256::from(2000)),
+                nonce: Some(6),
+                storage: BTreeMap::new(), // post 中无此 key！
+                ..Default::default()
+            },
+        );
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
@@ -1273,12 +1444,19 @@ mod tests {
         let slot_done = new_frame
             .dones
             .iter()
-            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .find(|d| {
+                d.request.address == target_addr
+                    && d.request.field == MissingField::Storage(target_slot)
+            })
             .unwrap();
 
         match &slot_done.value {
             PrefetchValue::Storage { value } => {
-                assert_eq!(*value, U256::ZERO, "pinned tracer zero storage clear must yield U256::ZERO!");
+                assert_eq!(
+                    *value,
+                    U256::ZERO,
+                    "pinned tracer zero storage clear must yield U256::ZERO!"
+                );
             }
             _ => panic!("expected storage value"),
         }
@@ -1296,11 +1474,14 @@ mod tests {
         let tx_hash = B256::from([1u8; 32]);
 
         let mut pre_accounts = BTreeMap::new();
-        pre_accounts.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(1000)),
-            nonce: Some(5),
-            ..Default::default()
-        });
+        pre_accounts.insert(
+            target_addr,
+            AccountDiff {
+                balance: Some(U256::from(1000)),
+                nonce: Some(5),
+                ..Default::default()
+            },
+        );
 
         // post 中该账户完全不存在（被 SELFDESTRUCT 剔除）
         let post_accounts = BTreeMap::new();
@@ -1335,9 +1516,15 @@ mod tests {
         let slot_done = new_frame
             .dones
             .iter()
-            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .find(|d| {
+                d.request.address == target_addr
+                    && d.request.field == MissingField::Storage(target_slot)
+            })
             .unwrap();
-        assert_eq!(slot_done.value, PrefetchValue::Storage { value: U256::ZERO });
+        assert_eq!(
+            slot_done.value,
+            PrefetchValue::Storage { value: U256::ZERO }
+        );
     }
 
     #[test]
@@ -1354,22 +1541,28 @@ mod tests {
 
         // tx 0: 删除
         let mut pre_tx0 = BTreeMap::new();
-        pre_tx0.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(1000)),
-            ..Default::default()
-        });
+        pre_tx0.insert(
+            target_addr,
+            AccountDiff {
+                balance: Some(U256::from(1000)),
+                ..Default::default()
+            },
+        );
         let post_tx0 = BTreeMap::new();
 
         // tx 1: 重建，新余额 777，新 nonce 1，未写 target_slot
         let mut post_tx1 = BTreeMap::new();
-        post_tx1.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(777)),
-            nonce: Some(1),
-            code: Some(Bytes::from(vec![0x60, 0x00])),
-            storage: BTreeMap::new(),
-            deleted: false,
-            ..Default::default()
-        });
+        post_tx1.insert(
+            target_addr,
+            AccountDiff {
+                balance: Some(U256::from(777)),
+                nonce: Some(1),
+                code: Some(Bytes::from(vec![0x60, 0x00])),
+                storage: BTreeMap::new(),
+                deleted: false,
+                ..Default::default()
+            },
+        );
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
@@ -1405,7 +1598,12 @@ mod tests {
             .unwrap();
 
         match &acc_done.value {
-            PrefetchValue::AccountPresent { balance, nonce, code_hash, .. } => {
+            PrefetchValue::AccountPresent {
+                balance,
+                nonce,
+                code_hash,
+                ..
+            } => {
                 assert_eq!(*balance, U256::from(777));
                 assert_eq!(*nonce, 1);
                 assert_ne!(*code_hash, B256::ZERO, "code_hash must not be B256::ZERO");
@@ -1417,9 +1615,15 @@ mod tests {
         let slot_done = new_frame
             .dones
             .iter()
-            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .find(|d| {
+                d.request.address == target_addr
+                    && d.request.field == MissingField::Storage(target_slot)
+            })
             .unwrap();
-        assert_eq!(slot_done.value, PrefetchValue::Storage { value: U256::ZERO });
+        assert_eq!(
+            slot_done.value,
+            PrefetchValue::Storage { value: U256::ZERO }
+        );
     }
 
     #[test]
@@ -1465,12 +1669,22 @@ mod tests {
         let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
         let tx_hash = B256::from([1u8; 32]);
 
-        // 修改了敏感系统合约 ARBOS_STATE_ADDRESS
+        // 修改实际 ChainConfig byte slot at the pinned subspace-7 owner.
+        let config_slot = match crate::chain_config_plan::length_request(parent_anchor).field {
+            MissingField::Storage(slot) => slot,
+            _ => unreachable!(),
+        };
         let mut post = BTreeMap::new();
-        post.insert(ARBOS_STATE_ADDRESS, AccountDiff {
-            balance: Some(U256::from(1)),
-            ..Default::default()
-        });
+        let owner = crate::chain_config_plan::length_request(parent_anchor).address;
+        let mut storage = BTreeMap::new();
+        storage.insert(config_slot, U256::from(1));
+        post.insert(
+            owner,
+            AccountDiff {
+                storage,
+                ..Default::default()
+            },
+        );
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
@@ -1493,7 +1707,96 @@ mod tests {
         // 未提供同锚 runtime_chain_config 刷新
         let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
         assert!(res.is_err());
-        assert!(res.unwrap_err().contains("chain config sensitive contract state"));
+        assert!(res.unwrap_err().contains("ChainConfig blob slot"));
+    }
+
+    #[test]
+    fn test_unchanged_known_nonempty_code_and_hash_survive_empty_diff() {
+        let anchor = make_test_anchor(100, 1);
+        let mut parent = make_test_frame(anchor, 1_000_000, 1);
+        let code = vec![0x60, 0x01, 0x00];
+        let code_hash = keccak256(&code);
+        for done in &mut parent.dones {
+            if done.request.field == MissingField::Account {
+                done.value = PrefetchValue::AccountPresent {
+                    balance: U256::from(1000),
+                    nonce: 5,
+                    code_hash,
+                    code: Some(code.clone()),
+                };
+            }
+        }
+        parent.snapshot.entries = parent.dones.clone();
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: anchor.hash,
+                timestamp: 0,
+            },
+            tx_count: 0,
+            canonical_tx_hashes: vec![],
+            traces: vec![],
+            is_pool_logs_only: false,
+        };
+        let next = apply_canonical_diff(&parent, &diff, None, 2_000_000).unwrap();
+        let account = next
+            .dones
+            .iter()
+            .find(|d| d.request.field == MissingField::Account)
+            .unwrap();
+        assert!(
+            matches!(&account.value, PrefetchValue::AccountPresent { code_hash: got_hash, code: Some(got_code), .. } if *got_hash == code_hash && *got_code == code)
+        );
+    }
+
+    #[test]
+    fn test_refresh_without_code_preserves_known_code_identity() {
+        let anchor = make_test_anchor(100, 1);
+        let mut parent = make_test_frame(anchor, 1_000_000, 1);
+        let code = vec![0x60, 0x01, 0x00];
+        let code_hash = keccak256(&code);
+        let account_done = parent
+            .dones
+            .iter_mut()
+            .find(|d| d.request.field == MissingField::Account)
+            .unwrap();
+        let address = account_done.request.address;
+        account_done.value = PrefetchValue::AccountPresent {
+            balance: U256::from(1000),
+            nonce: 5,
+            code_hash,
+            code: Some(code.clone()),
+        };
+        parent.snapshot.entries = parent.dones.clone();
+        let next_anchor = make_test_anchor(101, 2);
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: next_anchor.hash,
+                parent_hash: anchor.hash,
+                timestamp: 0,
+            },
+            tx_count: 0,
+            canonical_tx_hashes: vec![],
+            traces: vec![],
+            is_pool_logs_only: false,
+        };
+        let refresh = SystemSlotRefresh {
+            target_anchor: next_anchor,
+            storage_slots: vec![],
+            accounts: vec![(address, U256::from(1001), 6, None)],
+            runtime_chain_config: None,
+        };
+        let next = apply_canonical_diff(&parent, &diff, Some(&refresh), 2_000_000).unwrap();
+        let account = next
+            .dones
+            .iter()
+            .find(|d| d.request.field == MissingField::Account)
+            .unwrap();
+        assert!(
+            matches!(&account.value, PrefetchValue::AccountPresent { code_hash: got_hash, code: Some(got_code), .. } if *got_hash == code_hash && *got_code == code)
+        );
     }
 
     #[test]
@@ -1507,10 +1810,13 @@ mod tests {
         let mut post_map = BTreeMap::new();
         let mut storage = BTreeMap::new();
         storage.insert(U256::from(999), U256::from(42));
-        post_map.insert(other_addr, AccountDiff {
-            storage,
-            ..Default::default()
-        });
+        post_map.insert(
+            other_addr,
+            AccountDiff {
+                storage,
+                ..Default::default()
+            },
+        );
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
@@ -1536,7 +1842,10 @@ mod tests {
             d.request.address == parent_frame.dones[0].request.address
                 && d.request.field == MissingField::Storage(U256::from(555))
         });
-        assert!(fake_read.is_none(), "untracked slot must remain missing; no fake zeroes allowed");
+        assert!(
+            fake_read.is_none(),
+            "untracked slot must remain missing; no fake zeroes allowed"
+        );
     }
 
     #[test]
@@ -1559,7 +1868,9 @@ mod tests {
 
         let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
         assert!(res.is_err());
-        assert!(res.unwrap_err().contains("pool logs only cannot close whole-account read set"));
+        assert!(res
+            .unwrap_err()
+            .contains("pool logs only cannot close whole-account read set"));
     }
 
     #[test]
@@ -1597,6 +1908,7 @@ mod tests {
                 "timestamp": "0x6ac78b65"
             },
             "tx_count": 1,
+            "canonical_tx_hashes": ["0xb8826916967b7e014a7d4d1f7dbe79da2fc740f991d17ef902ccd592f8f5cdb4"],
             "trace": {
                 "result": [
                     {
@@ -1620,6 +1932,14 @@ mod tests {
         assert_eq!(evidence.tx_count, 1);
         assert_eq!(evidence.canonical_tx_hashes.len(), 1);
         assert_eq!(evidence.traces.len(), 1);
+        let mut trace_only = val.clone();
+        trace_only
+            .as_object_mut()
+            .unwrap()
+            .remove("canonical_tx_hashes");
+        assert!(parse_diff_evidence_from_probe_json(&trace_only)
+            .unwrap_err()
+            .contains("missing independent canonical_tx_hashes"));
         let addr = Address::from_str("0x0000f90827f1c53a10cb7a02335b175320002935").unwrap();
         let diff = evidence.traces[0].post.get(&addr).unwrap();
         assert_eq!(diff.storage.len(), 1);
