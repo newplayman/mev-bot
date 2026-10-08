@@ -3873,6 +3873,60 @@ mod block_final_tests {
     }
 
     #[test]
+    #[ignore = "explicit independent real-watchlist/synthetic-window load benchmark"]
+    fn review_real_max_group_capture_admit_drop_load() {
+        let root=std::path::PathBuf::from(std::env::var("T023C_REVIEW_INPUTS").expect("external input root"));
+        let wl=crate::loader::load_watchlist(&root.join("live_watchlist.json")).unwrap();
+        let group=wl.pair_to_pools.values().max_by_key(|pools|pools.len()).unwrap().clone();
+        assert_eq!(group.len(),65,"real run5 largest exported group");
+        let cfg=Config::default();
+        let tax=TaxCache::load_from_file(root.join("rh_tax_probe_cache.engine.20261006a.json")).unwrap();
+        let persistence=PairPersistenceTable::load_from_file(root.join("pair_persistence_all3_f7976d5.json")).unwrap();
+        // Seed a complete state shape from a real production state updater, then mark
+        // every group identity synthetic. No historical quote or fill claim is made.
+        let fixture_wl=watchlist();
+        let mut seed=Pipeline::new(&cfg,&fixture_wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        seed.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
+        let state=seed.store.states.values().next().unwrap().clone();
+        let mut p=Pipeline::new(&cfg,&wl,None,tax,persistence,Some(3000.0));
+        p.enable_block_final_runtime(99);p.set_split_scan_enabled(true);
+        p.background_groups=vec![{let mut g=group.clone();g.sort();g.dedup();g}];
+        p.last_verified_batch=Some((1,100,[9;32],2000,102.0));p.background_revoked=false;
+        p.now_ns=2000;p.now_wall=102.0;p.clock.now_ns=2000;p.clock.now_wall=102.0;p.feed_head=Some(100);
+        let mut rich_pools=0;
+        let tick_count:usize=std::env::var("T023C_REVIEW_TICKS").unwrap_or_else(|_|"0".into()).parse().unwrap();
+        for pid in &group {
+            let mut st=state.clone();st.pool=*pid;st.block_number=99;
+            let meta=&wl.pool_meta[pid];st.pair=(rh_core::normalize_token_addr(meta.token0),rh_core::normalize_token_addr(meta.token1));
+            p.store.states.insert(*pid,st);
+            if meta.is_v3 || meta.is_v4 {
+                rich_pools+=1;
+                let mut window=LocalTickWindow{initialized:true,pinned_block:Some(99),onchain_fee_pips:Some(3000),fee_last_confirmed_monotonic_ns:Some(2000),..Default::default()};
+                for i in 0..tick_count {window.ticks.insert(i as i32-((tick_count/2)as i32),i as i128+1);}
+                let mut local=LocalWindow::new(window);local.coverage_valid=true;local.covered_through_block=Some(100);
+                p.lss.windows.insert(pid_key(pid),local);
+            }
+        }
+        let anchor=sync(0xaa,1,2000);
+        let hot=BlockEvaluation{block:100,block_hash:[9;32],scope:crate::block_batch::CompletionScope::OfflineCorpusSubset{input_fingerprint:"load-benchmark".into()},completed_ns:2000,applied_logs:0,touched_pools:vec![],evaluated_pairs:vec![],signals:vec![],candidate_count:0,suppressed_best1:0,pair_traces:vec![]};
+        let mut rows=Vec::new();
+        for trial in 0..8 {
+            let started=std::time::Instant::now();let snapshot=p.prepare_background_pair(&anchor,&hot).unwrap();let capture_us=started.elapsed().as_micros();
+            assert_eq!(snapshot.pairs.len(),2080);
+            let dependency_bytes=snapshot.dependency_bytes.len();
+            // Empty result isolates owner fence cost from the arbitrage solver. It is not
+            // an execution/coverage test and never becomes an order.
+            let result=BackgroundPairResult{fence:snapshot.fence,pairs:snapshot.pairs.clone(),source_ready_ns:2000,dependency_bytes:snapshot.dependency_bytes.clone(),signals:vec![],suppressed:vec![],captured_real_ns:rh_hotpath::clock::mono_ns(),audit_charge:0};
+            let drop_start=std::time::Instant::now();drop(snapshot);let drop_us=drop_start.elapsed().as_micros();
+            let admit_start=std::time::Instant::now();let status=p.admit_background_pair(result);let admit_us=admit_start.elapsed().as_micros();
+            rows.push(serde_json::json!({"trial":trial,"capture_us":capture_us,"drop_us":drop_us,"admit_us":admit_us,"status":format!("{:?}",status.as_ref().map(|v|v.len())),"dependency_bytes":dependency_bytes}));
+        }
+        p.set_gate_in_flight_reader(Arc::new(||true));
+        let started=std::time::Instant::now();let under_gate=p.prepare_background_pair(&anchor,&hot);let in_flight_capture_us=started.elapsed().as_micros();
+        eprintln!("REAL_GROUP_SYNTHETIC_LOAD {}",serde_json::json!({"pool_count":group.len(),"pairs":2080,"rich_pools":rich_pools,"ticks_per_rich_pool":tick_count,"rows":rows,"hot_inflight_capture_some":under_gate.is_some(),"hot_inflight_capture_us":in_flight_capture_us,"scope":"real run5 group metadata/tax/persistence; synthetic state/window load; no historical opportunity inference"}));
+    }
+
+    #[test]
     fn split_scan_hot_uses_canonical_liquidity_identity_not_worker_dirty() {
         let cfg=Config::default(); let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
