@@ -179,8 +179,17 @@ def analyze() -> dict:
                    and m['tx_value_native_raw'] == 0
                    and not m['sender_direct_other_erc20_deltas_raw']]
     sender_fee_margin = [m['sender_direct_WETH_net_raw'] - m['reported_fee_raw_ETH'] for m in same_sender]
+    nonzero_fee = [m for m in same_sender if m['reported_fee_raw_ETH'] > 0]
+    reward_fee_ratios = [m['sender_direct_WETH_net_raw'] / m['reported_fee_raw_ETH'] for m in nonzero_fee]
+    net_fee_ratios = [(m['sender_direct_WETH_net_raw'] - m['reported_fee_raw_ETH']) / m['reported_fee_raw_ETH'] for m in nonzero_fee]
+    def ratio_distribution(values):
+        if not values:
+            return {'n': 0, 'median': None, 'p90': None}
+        sorted_values = sorted(values)
+        q90 = statistics.quantiles(sorted_values, n=100, method='inclusive')[89] if len(values) > 1 else values[0]
+        return {'n': len(values), 'median': round(statistics.median(values), 6), 'p90': round(q90, 6)}
     gross_delays = [m['gross_pair_BE_delay_seconds_conditional'] for m in metrics if m['gross_pair_BE_delay_seconds_conditional'] is not None]
-    net_delays = [m['fee_adjusted_BE_delay_seconds_conditional'] for m in metrics if m['fee_adjusted_BE_delay_seconds_conditional'] is not None]
+    net_delays = [m['fee_adjusted_BE_delay_seconds_conditional'] for m in same_sender if m['fee_adjusted_BE_delay_seconds_conditional'] is not None]
     latest_credit_event = max((event for event in ledger.values() if event.get('credits_remaining') is not None), key=lambda event: event.get('utc', ''), default={})
     summary = {
         'population_logs': len(logs), 'transaction_details_saved': total,
@@ -199,6 +208,9 @@ def analyze() -> dict:
             'p90_raw': quantile(sender_fee_margin, 90),
             'positive_count': sum(x > 0 for x in sender_fee_margin),
             'negative_count': sum(x < 0 for x in sender_fee_margin),
+            'zero_fee_count': sum(m['reported_fee_raw_ETH'] == 0 for m in same_sender),
+            'gross_sender_WETH_reward_to_API_fee_ratio': ratio_distribution(reward_fee_ratios),
+            'net_sender_proxy_to_API_fee_ratio': ratio_distribution(net_fee_ratios),
             'qualification': 'Only tx.from direct WETH delta rows equal to Pair amountOut-amountIn, with no non-WETH ERC-20 delta, no tx.value, non-pending detail and no transfer overflow; ETH fees converted 1:1 to WETH. Internal native flows, operator-beneficiary control, and USD valuation remain unverified.'
         },
         'pair_level_gross_BE_delay_seconds_conditional': {'n': len(gross_delays), 'median': int(statistics.median(gross_delays)) if gross_delays else None, 'p90': quantile(gross_delays, 90)},

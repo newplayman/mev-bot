@@ -1,7 +1,7 @@
 [DONE] R-010 首版（OP WETH/WETH：分层50/801；完整801详情正在继续采集）
 证据：50笔跨区块均匀样本，fee与gas+L1费用50/50核对；TPDA前态价格49/49匹配成交amountIn。
-样本口径：34/50笔tx.from直接WETH净流等于pair同币价差；扣API总fee并按1 ETH≈1 WETH折算的样本中位数0.000459982 WETH、P90 0.003032966 WETH，非完整净利润或USD。
-条件曲线：pair级gross/net保本余量中位数2184/2183秒，P90 13048秒；source历史可用余额、native/internal、受益人归属未知，不能据此认定可达窗口。
+样本口径：34/50笔tx.from直接WETH净流等于pair同币价差；扣API总fee后的WETH-equivalent中位数0.000459982、P90 0.003032966 WETH。该子集毛奖励/API费倍数中位数2690.981x、P90 2,617,309.420x；不是完整净利润或USD。
+条件曲线：pair级gross保本余量中位数2184秒/P90 13048秒；仅33笔严格sender匹配行可计算fee调整条件余量（中位2310秒/P90 14690秒）。source余额等历史条件未全核，不能据此认定可达窗口。
 下一步：继续其余751笔交易详情，补全执行者份额与全pair统计；批量跨pair状态仍未知。首样本原始数据与请求ID在外置T-003b/OP-r010，analysis脚本在research/base/analyze_op_r010.py。
 
 ## R-010 OP WETH/WETH 首版分层样本
@@ -12,7 +12,7 @@ OP PoolTogether `TpdaLiquidationPair` 仅取既有 pair `0xe288c8a0cebaca52e68b1
 
 官方[TPDA合约源码](https://github.com/GenerationSoftware/pt-v5-tpda-liquidator/blob/3ef1738dc1856e93d2f0eda590eb9df90e085bab/src/TpdaLiquidationPair.sol)给出 `P(t)=max(100,floor(T*L/(t-A)))`；`t=A`时价格是`uint192.max`。成功swap后`lastAuctionAt=block.timestamp`，`lastAuctionPrice=amountIn`。官方[合约参考](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/)亦列出这两个状态字段及 `computeTimeForPrice`。本pair factory记录的 `T=21600s`、初始价格及创建区块来自既有PairCreated原始页/清单。对所有可检验样本，用上个成功event的timestamp与amountIn重建本笔前态，49/49匹配当前event `amountIn`；首个历史成交因无前序swap需factory创建时间锚点，本样本保留不计时间分布。
 
-同币WETH/WETH的协议pair毛保本边界取固定lot `B=amountOut`，首个整数秒`P(t)<=B`是 `A+floor(T*L/(B+1))+1`；假设交易同一经济主体同时承担API记录的实际ETH fee，且按`1 ETH=1 WETH`换算时用`B=amountOut-fee`。费用调整只是一项单位转换假设。source的`maxAmountOut`随vault可清算余额变化，本轮无该历史区块状态，因此不能证明计算时点仍有该lot可成交；余量仅称“条件曲线余量”，不是实盘报价或可达窗口。无合规历史ETH/WETH USD报价依据，本报告不报USD净利润。
+同币WETH/WETH的协议pair毛保本边界取固定lot `B=amountOut`，首个整数秒`P(t)<=B`是 `A+floor(T*L/(B+1))+1`；假设交易同一经济主体同时承担API记录的实际ETH fee，且按`1 ETH=1 WETH`换算时用`B=amountOut-fee`。费用调整只是一项单位转换假设。source的`maxAmountOut`随vault可清算余额变化。本pair仅有一条样本在成交前两块具有已存历史`eth_call`证据：block157239017 `maxAmountOut=4268565101411964` raw WETH，超过block157239019的lot `4268367487820323` raw WETH 197613591641 wei；其余样本历史余额没有读取。因此全分布余量仍称“条件曲线余量”，不是全样本实盘报价或已证明可达窗口。无合规历史ETH/WETH USD报价依据，本报告不报USD净利润。
 
 ### 50笔首样本可核实结果
 
@@ -24,10 +24,14 @@ OP PoolTogether `TpdaLiquidationPair` 仅取既有 pair `0xe288c8a0cebaca52e68b1
 | tx.from直接WETH净流等于 `amountOut−amountIn` | 34 / 50 |
 | 8个不同tx.from的top1/top3/top5样本份额 | 42% / 76% / 90% |
 | pair级毛保本条件余量中位数 / P90 | 2184秒 / 13048秒（49笔有前态）|
-| 1:1 fee调整条件余量中位数 / P90 | 2183秒 / 13048秒（49笔有前态）|
+| 严格sender匹配样本中1:1 fee调整条件余量中位数 / P90 | 2310秒 / 14690秒（33笔有前态）|
+| 严格sender子集：WETH毛奖励 / API报告总费倍率中位数 / P90 | 2690.981 / 2,617,309.420 倍；0笔fee=0 |
+| 严格sender子集：扣fee后净代理 / fee倍率中位数 / P90 | 2689.981 / 2,617,308.420 倍 |
 | 34笔严格可见sender流子集：扣总fee后WETH-equivalent中位数 / P90 | 0.000459982 / 0.003032966 WETH |
 
-其中34笔子集只纳入token transfer未溢出、非pending、`tx.value=0`、无其它直接ERC-20净流且tx.from直接WETH净流等于pair spread的记录；再减同笔API实际总fee，并假设ETH/WETH 1:1。16笔sender直达WETH流与pair价差不同，谁获得剩余受益或其内部native流向未核，不能并入sender净利润分布。即使对34笔，Blockscout transaction detail未提供完整内部native转账与控制关系；数值是同币直接流量代理，不是已验证的全资产净P&L。中位数/P90只对应这个透明子集，不代表50笔全体，更不外推到801笔。
+其中34笔子集只纳入token transfer未溢出、非pending、`tx.value=0`、无其它直接ERC-20净流且tx.from直接WETH净流等于pair spread的记录；再减同笔API实际总fee，并假设ETH/WETH 1:1。毛奖励/fee、净代理/fee倍率都仅在该非零实际fee子集计算。16笔sender直达WETH流与pair价差不同，谁获得剩余受益或其内部native流向未核，不能并入sender净利润分布。该毛奖励/fee倍数说明在该严格子样本里观察到的同币毛奖励远高于交易API总费，并非“净利约等于gas”的证据。即使对34笔，Blockscout transaction detail未提供完整内部native转账与控制关系；数值是同币直接流量代理，不是已验证的全资产净P&L。中位数/P90只对应这个透明子集，不代表50笔全体，更不外推到801笔。
+
+唯一pre-fill库存点：与等距50笔样本相交的交易 `0x1a2b47f4a4122930a8af0939a4fa1b59b15777f2721c818880777bb90d97e960` 在block157239019。T004既有证据通过OP archive `eth_call maxAmountOut()` 在block157239017得到 4268565101411964 raw WETH；该笔固定lot为4268367487820323 raw WETH，提前两块 source cap 高197613591641 wei。调用证据 request `94a12af6c2894f99950d3eb160e9608a` / attempt `8117929ade7d48749d2bb952c33b74a6`，原始摘要在外置 `T-003b/source-availability-r010/probe_summary.json`。这是单笔、单block的已有检查，不属于本轮PRO请求；不得外推其它800笔或据此当成净利润证明。
 
 本pair每个已存event hash唯一，所选交易在这一pair各对应一个Swap；跨pair同一tx是否批量清算未检查，batch share未知。TOP统计只按当前抽样交易的`tx.from`地址计数，不把事件sender / receiver或token收益收款地址称为operator。原始数据不会加入私人URL或key。
 
