@@ -31,7 +31,7 @@ def _watch(fee=30.0, factory=FACTORY):
         'fee_ok':True,'is_v3':False,'is_v4':False}}}
 
 def _policy():
-    document={'schema':'w3leg-v2-source-policy/1','policy_version':'fixture-policy/1',
+    document={'schema':'w3leg-v2-source-policy/1','evidence_mode':'FIXTURE','policy_version':'fixture-policy/1',
         'factories':{FACTORY:{'chain_id':4663,'protocol':'V2','standard_factory':True,
             'abi':'uniswap-v2-pair-v1'}},
         'pools':{POOL:{'chain_id':4663,'factory':FACTORY,'fee_bps':30.0,
@@ -50,12 +50,20 @@ def _audit(cache=None, watch=None, factory_policy=None, fee_policy=None):
     fp,ep=_policy()
     return engine.audit_pool_records(watch or _watch(),cache or _fixture(),now=NOW,
         pool_whitelist={POOL},factory_policy=fp if factory_policy is None else factory_policy,
-        fee_policy=ep if fee_policy is None else fee_policy)[0]
+        fee_policy=ep if fee_policy is None else fee_policy,fixture_context=True)[0]
 
 def test_fixture_positive_requires_both_source_bound_policies():
     row=_audit()
     assert row.is_qualified
     assert row.factory_trusted and row.fee_closed
+
+def test_fixture_policy_cannot_qualify_without_fixture_context():
+    fp,ep=_policy()
+    engine=W3LegSamplingPrepEngine(DEFAULT_INPUT_DIR,now_provider=lambda:NOW)
+    row=engine.audit_pool_records(_watch(),_fixture(),now=NOW,pool_whitelist={POOL},
+        factory_policy=fp,fee_policy=ep,fixture_context=False)[0]
+    assert not row.is_qualified
+    assert not row.factory_trusted and not row.fee_closed
 
 def test_tax_timestamp_fresh_expired_missing_malformed_future_nan_fail_closed():
     cases=[

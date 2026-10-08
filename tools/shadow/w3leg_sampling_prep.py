@@ -50,7 +50,7 @@ def finite_fee(value: Any) -> bool:
 def has_sha256(value: Any) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdefABCDEF" for c in value)
 
-def load_verified_policy(wrapper: Any) -> Optional[dict]:
+def load_verified_policy(wrapper: Any, *, fixture_context: bool = False, trusted_sha256s: Optional[Set[str]] = None) -> Optional[dict]:
     """Read policy evidence bytes and bind declarations to their actual SHA256."""
     if not isinstance(wrapper, dict):
         return None
@@ -70,6 +70,13 @@ def load_verified_policy(wrapper: Any) -> Optional[dict]:
     if not isinstance(document, dict) or document.get("schema") != "w3leg-v2-source-policy/1":
         return None
     if wrapper.get("policy_version") != document.get("policy_version"):
+        return None
+    mode = document.get("evidence_mode")
+    if mode == "FIXTURE":
+        return document if fixture_context else None
+    if mode != "INDEPENDENTLY_VERIFIED":
+        return None
+    if digest not in (trusted_sha256s or set()):
         return None
     return document
 
@@ -171,7 +178,9 @@ class W3LegSamplingPrepEngine:
 
     def audit_pool_records(self, watchlist: dict, tax_cache: dict, *, now: float,
                            pool_whitelist: Optional[Set[str]] = None,
-                           factory_policy: Optional[dict] = None, fee_policy: Optional[dict] = None) -> List[PoolAudit]:
+                           factory_policy: Optional[dict] = None, fee_policy: Optional[dict] = None,
+                           fixture_context: bool = False,
+                           trusted_policy_sha256s: Optional[Set[str]] = None) -> List[PoolAudit]:
         """Audit source records. Policy entries require explicit source-bound evidence."""
         pools = watchlist.get("pools", {})
         whitelist = pool_whitelist or set()
@@ -191,14 +200,16 @@ class W3LegSamplingPrepEngine:
             in_whitelist = pool.lower() in whitelist
             if not in_whitelist:
                 reasons.append("REJECT_NOT_IN_POOL_WHITELIST")
-            factory_doc = load_verified_policy(factories)
+            factory_doc = load_verified_policy(factories, fixture_context=fixture_context,
+                trusted_sha256s=trusted_policy_sha256s)
             fproof = factory_doc.get("factories", {}).get(factory) if factory_doc and factory else None
             factory_trusted = bool(isinstance(fproof, dict) and fproof.get("chain_id") == 4663
                 and fproof.get("protocol") == "V2" and fproof.get("standard_factory") is True
                 and fproof.get("abi") == "uniswap-v2-pair-v1")
             if not factory_trusted:
                 reasons.append("REJECT_FACTORY_SOURCE_UNPROVEN")
-            fee_doc = load_verified_policy(fees)
+            fee_doc = load_verified_policy(fees, fixture_context=fixture_context,
+                trusted_sha256s=trusted_policy_sha256s)
             fee_proof = fee_doc.get("pools", {}).get(pool) if fee_doc else None
             fee_closed = bool(isinstance(fee_proof, dict) and fee_proof.get("chain_id") == 4663
                 and fee_proof.get("factory") == factory and fee_proof.get("fee_model") == "constant-product-v2"
