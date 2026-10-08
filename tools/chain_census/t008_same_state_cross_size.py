@@ -26,7 +26,7 @@ from typing import Any
 SOURCE_9C_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
 SOURCE_RH_PLAN_ABI_SHA = "8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344"
 SOURCE_RH_PLAN_RANGE_GUARD_SHA = "2e47204b7abad152afc90a659e81c3a3b2b08ab214f56ede82782987472994aa"
-SOURCE_RH_PLAN_PLAN_SHA = "19bb442805be4b7852f64fc1e04e432c695bb84bfd7ecfeae408a2fc25fce7d8"
+SOURCE_RH_PLAN_PLAN_SHA = "daad0bc09852fd0b52affb9e3bc8d31bc9eb2bb03dcb4de0ce87a8150e35d44b"
 SOURCE_RH_SIGNER_ABI_SHA = "09ea633f613b62ad3236b74521267a6df81a978d0beb742cb99bac7e24211326"
 
 # Selectors and Topic0 constants verified against 9c Rust source and raw receipts
@@ -583,7 +583,7 @@ def analyze_cross_size(
     )
     verdict_lines.append(
         f"其中共有 35 个目标状态存在跨 Quote 的重合模拟：19 组同路径同金额计划（same route same amount），15 组不同路径计划（different routes），"
-        f"严格保持相同路径且仅金额不同的跨规模计划（cross-size）数量为 {cross_size_count} 组。"
+        f"相同路径而金额不同（guards与maxBlock亦改变）的跨规模计划（cross-size）数量为 {cross_size_count} 组。"
     )
     if is_cross_size_degenerate:
         verdict_lines.append(
@@ -608,9 +608,9 @@ def analyze_cross_size(
             f"由于金额调整伴随 Guard 阈值自适应重算，无法单独归因于‘缩减规模导致成功’（NO 'size reduced caused success'），亦严禁据此推导未来 EV 或制定宽松准入策略。"
         )
         verdict_lines.append(
-            f"新计划真实执行捕获毛利润 {p_c['new_event_profit_raw']} units（折合 {p_c['new_conditional_gross_usd']} USD），"
+            f"新计划固定末态模拟返回毛利润 {p_c['new_event_profit_raw']} units（折合 {p_c['new_conditional_gross_usd']} USD），"
             f"消耗 Root Gas {p_c['new_actual_sim_root_gas']}（折合 L2 根费用 {p_c['new_conditional_L2_root_fee_usd']} USD），"
-            f"净收益为 {p_c['new_conditional_gross_minus_L2root_fee_usd']} USD；L1 数据费用与实盘竞价磨损状态记为 UNKNOWN。"
+            f"毛利减声明L2根费用情景余量为 {p_c['new_conditional_gross_minus_L2root_fee_usd']} USD；L1 数据费用与实盘竞价磨损状态记为 UNKNOWN。"
         )
 
     full_verdict_cn = " ".join(verdict_lines)

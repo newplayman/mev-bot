@@ -12,7 +12,7 @@
 - **9c Commit SHA**: `9c6884f0f1c923ffa84c197da8913b9856125939`
 - **`rh_plan/src/abi.rs` SHA**: `8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344`
 - **`rh_plan/src/range_guard.rs` SHA**: `2e47204b7abad152afc90a659e81c3a3b2b08ab214f56ede82782987472994aa`
-- **`rh_plan/src/plan.rs` SHA**: `19bb442805be4b7852f64fc1e04e432c695bb84bfd7ecfeae408a2fc25fce7d8`
+- **`rh_plan/src/plan.rs` SHA**: `daad0bc09852fd0b52affb9e3bc8d31bc9eb2bb03dcb4de0ce87a8150e35d44b`
 - **`rh_signer/src/abi.rs` SHA**: `09ea633f613b62ad3236b74521267a6df81a978d0beb742cb99bac7e24211326`
 - **执行器选择器**: `0x38c73b70` (`executeArbGuarded`)
 - **真实事件 Topic0**:
@@ -98,7 +98,7 @@
   - Native ETH: `0.000082178494098674` ETH
   - 毛利润 USD: `0.2118815499454111630082241185000` USD
 - **Gas 消耗与 L2 根费用**:
-  - 旧计划模拟消耗 Gas: `54350` (`0xd44e`)，折合 L2 费用 `0.004344063898217315983125` USD
+  - 旧计划模拟消耗 Gas: `54350` (`0xd44e`)，折合 L2 费用 `0.0043440638982369260368750` USD
   - 新计划真实执行消耗 Gas: `464191` (`0x7153f`)，折合 L2 费用 `0.0371016626492455737623375` USD
 - **扣除 L2 根费用后净利润**:
   - `0.1747798872961655892458866185000` USD
@@ -156,4 +156,7 @@
 
 ## 7. 动态组装裁决文本 (Dynamic Assembled Verdict)
 
-> 在观察到的 104 次模拟（对应 52 个候选计划）中，存在 69 个严格唯一的 (target_block, target_block_hash) 目标状态。 其中共有 35 个目标状态存在跨 Quote 的重合模拟：19 组同路径同金额计划（same route same amount），15 组不同路径计划（different routes），严格保持相同路径且仅金额不同的跨规模计划（cross-size）数量为 1 组。 【DEGENERATE】同状态跨规模对比样本量 n=1 < 5，样本退化，不可外推为通用统计规律，必须严格排除出总判。 唯一同状态跨规模案例位于 Target Block 82970216（Hash 0xe4223af01a0ee852092fde58d3f48df3093c07c94189f802d02f2aca649c3355）：旧计划 Seq 31（输入金额 38785110888534816 units）被跳过 ArbSkipped；新计划 Seq 32（输入金额 9696277722133704 units，规模缩减为原来的 0.25）成功执行 ArbExecuted。 因果关系审定：在金额缩减的同时，新计划基于新鲜 Quote 区块使 Guard 1 下界由 6376605204774047541203190068761 调整至 6358014671424091533141241319292（下移 18590533349956008061948749469），使实际观测值 6364474599670517000000000000000 从越界状态（低于旧下界 12130605103530541203190068761）落入新有效区间（高于新下界 6459928246425466858758680708 且低于新上界 156711310202643680439434423456）。由于金额调整伴随 Guard 阈值自适应重算，无法单独归因于‘缩减规模导致成功’（NO 'size reduced caused success'），亦严禁据此推导未来 EV 或制定宽松准入策略。 新计划真实执行捕获毛利润 82178494098674 units（折合 0.2118815499454111630082241185000 USD），消耗 Root Gas 464191（折合 L2 根费用 0.0371016626492455737623375 USD），净收益为 0.1747798872961655892458866185000 USD；L1 数据费用与实盘竞价磨损状态记为 UNKNOWN。
+> 在观察到的 104 次模拟（对应 52 个候选计划）中，存在 69 个严格唯一的 (target_block, target_block_hash) 目标状态。 其中共有 35 个目标状态存在跨 Quote 的重合模拟：19 组同路径同金额计划（same route same amount），15 组不同路径计划（different routes），相同路径而金额不同（guards与maxBlock亦改变）的跨规模计划（cross-size）数量为 1 组。 【DEGENERATE】同状态跨规模对比样本量 n=1 < 5，样本退化，不可外推为通用统计规律，必须严格排除出总判。 唯一同状态跨规模案例位于 Target Block 82970216（Hash 0xe4223af01a0ee852092fde58d3f48df3093c07c94189f802d02f2aca649c3355）：旧计划 Seq 31（输入金额 38785110888534816 units）被跳过 ArbSkipped；新计划 Seq 32（输入金额 9696277722133704 units，规模缩减为原来的 0.25）成功执行 ArbExecuted。 因果关系审定：在金额缩减的同时，新计划基于新鲜 Quote 区块使 Guard 1 下界由 6376605204774047541203190068761 调整至 6358014671424091533141241319292（下移 18590533349956008061948749469），使实际观测值 6364474599670517000000000000000 从越界状态（低于旧下界 12130605103530541203190068761）落入新有效区间（高于新下界 6459928246425466858758680708 且低于新上界 156711310202643680439434423456）。由于金额调整伴随 Guard 阈值自适应重算，无法单独归因于‘缩减规模导致成功’（NO 'size reduced caused success'），亦严禁据此推导未来 EV 或制定宽松准入策略。 新计划固定末态模拟返回毛利润 82178494098674 units（折合 0.2118815499454111630082241185000 USD），消耗 Root Gas 464191（折合 L2 根费用 0.0371016626492455737623375 USD），毛利减声明L2根费用情景余量为 0.1747798872961655892458866185000 USD；L1 数据费用与实盘竞价磨损状态记为 UNKNOWN。
+
+
+二级限定验收：独立raw built/calldata匹配52计划/104fillsim；trace用UTF8calldataSHA+targethash+from/to+gas/value六字段唯一join，104/104 roothex==typedint≤gas，canonicaltrue；独立分组69state/35double，19same-route-sameamount/15diffroutes/1crossamount，与worker逐项同。独立4源SHA确认，workerplan.rs旧19bb…错误，改实际daad…（仅常量与文档）。seq31/32 minProfit、deadline不变，amount1/4且guards/maxBlock同时变，不能归因amount。此前已独核rawS emitter/topic与rawE amount/floor，费用小数差<1e-20USD。script泛用zip少row守恒/targetgasvalue验证、decodederror未隔离、main events不给expectedemitter、价格与gasprice写死为此实际case、配置缺decimals默认18；future输入不可用其认证。worker actualquoteUSD本例与rawpublic确同，主接受仅冻结n1案例，不放宽guard、不认证新getterobserved，不当真实到账或未来净EV。主canonicaltrace是记录声明，不新独立链头证明。
