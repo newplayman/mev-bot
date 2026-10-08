@@ -8,7 +8,7 @@ DATA = Path(os.environ.get("BASE_RESEARCH_DATA", "/Volumes/My Passport/Local-Mig
 DATA.mkdir(parents=True, exist_ok=True)
 out = {"started_utc":datetime.now(timezone.utc).isoformat(), "scope":"Base only; no OP requests",
        "user_agent":"Mozilla/5.0 base-research/0.1", "probes":[]}
-pool=RpcPool.from_env(ledger_path=Path("/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.json"),start_rps=.5)
+pool=RpcPool.from_env(ledger_path=Path("/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json"),start_rps=.5)
 eps=[e for e in pool.endpoints if e.chain=="base" and e.alias in
      {"base_public","base_publicnode","base_developer_access","base_tenderly"}]
 # Capability probing explicitly opts into unknown methods; production routes stay conservative.
