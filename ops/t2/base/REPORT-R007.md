@@ -1,8 +1,8 @@
-[DONE] R-007 OP 公共池已验证 chainId=10、单次1000块日志查询和factory只读枚举；74地址OR过滤单窗返回HTTP403。
-证据：factory `totalPairs()`=74，全部pair索引经RpcPool获取；未发后9窗，未使用Alchemy。
-机会结论：首个三pair小样本及factory近端日志为0成交；现没有OP swap/receipt或净利润证据。
-下一步：停止大OR历史探测，少量view核同币pair当前折价；74地址OR限制未知，不以本次403推断通用跨度能力。
-用量：18:20:28–18:21:48Z 25 begin；18:23:26–18:26:08Z 新增80 begin；第二窗中75次为74 pair factory只读枚举及totalPairs。
+[DONE] OP WETH/WETH pair `0xe288…698c` 当前报价已用官方 `computeExactAmountIn` 核验；输入明显高于输出，未见同币折价毛利。
+同币报价：最大输出 2,467,008,078,428,315 raw，所需输入 27,401,961,613,131,667 raw；out−in = −24,934,953,534,703,352 raw。
+结论仅为协议毛报价，非净利润；callback资金、执行gas、执行风险及池状态持久性仍未知。
+证据经OP PublicNode RpcPool采集，固定UA/0.5 RPS；7个当前状态目标调用成功，无Alchemy/交易/签名。
+Artifact：外置 `op_weth_pair_pricing_sample_latest.json`；源码依据为 PoolTogether 官方 pair ABI。
 
 ## 端点与验证
 
@@ -45,3 +45,13 @@
 - 使用PublicNode/RpcPool取得factory `totalPairs()`=74及全部74个 `allPairs(index)` 地址；head为 `0x96a0341`。
 - 对74地址数组及官方 `SwappedExactAmountOut` topic作1000-block近端窗口 `[157941594,157942593]` 查询，HTTP 403；ledger request_id `349d8a74be924ee2bb6cf3e449d8a96c`、attempt_id `b45a1558e1ed4576a3901d4f3b8f962b`。只发出首个窗口，余9窗未发。此前3地址OR的1000窗口成功，因此此错误仅说明本次大地址过滤被拒，最大可接受地址数/原因仍未知，不能说公共源普遍不支持logs。
 - 全部74个地址及各 `allPairs` attempt IDs已保留在外置 `op_all74_swap_10windows.json`；该请求错误元信息已按canonical ledger补入checkpoint artifact。没有Alchemy调用或OP交易。
+
+## OP WETH/WETH 当前拍卖报价（2026-10-08 UTC）
+
+Pair为 `0xe288c8a0cebaca52e68b1414b03fe0625af0698c`，前序读取的 `tokenIn`/`tokenOut` 均是 OP WETH。PoolTogether 官方 [TpdaLiquidationPair ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/) 文档定义 `maxAmountOut()` 和 `computeExactAmountIn(uint256)`，其中后者返回给定输出所需精确输入；`lastAuctionAt`、`lastAuctionPrice`、`targetAuctionPeriod`也是官方公开状态变量。
+
+本次对 pair 做了7个目标只读调用（latest block header、maxOut、精确输入、maxOut复读及3个拍卖状态字段），均经RpcPool/OP PublicNode，request IDs：header `8b16a2b9fabf4ceab23262ec5ecee1a1`；maxOut `db143263da99412fa2398758679ede4e`；精确输入 `57ef1190a0814bc39975e0957242251d`；maxOut复读 `98595e4c2ff74dcd976388581ca4fdf5`；lastAuctionAt `f70a1113d3074811a5b813de24057d8d`；lastAuctionPrice `fd9b5d9bba1441b195ad630e8e1cbb16`；targetAuctionPeriod `7ce8c688ed4947e5b10872c8fc4cd58d`。读取标签为 `latest`，各字段在约19秒内获取，并非严格同一区块快照；取样 block `157942679` 的时间戳为 `1791484135`。`lastAuctionAt`距该时间3360秒、period为21600秒。
+
+maxOut = `2467008078428315` raw units；公式读数 `computeExactAmountIn(maxOut)` = `27401961613131667` raw units；同币差额 `out − in = -24934953534703352` raw units，要求输入约为输出的11.11倍。重读maxOut为 `2467403305611597` raw units。当前结果不支持同币折价毛利。它不回答callback融资与偿还是否可行、gas成本、池是否长期有效，也不是净利润估计。
+
+第一次尝试将eth_call固定到刚读到的区块高度时，被RpcPool本地archive深度守卫拒绝（`No eligible endpoint`）；该调用未发至网络。后续改用官方ABI认可的latest状态读取，不重复74地址OR/403请求。完整原始返回及所有 request/attempt IDs见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/OP/op_weth_pair_pricing_sample_latest.json`。
