@@ -67,4 +67,4 @@ Morpho `FlashLoan` 为 4,111,266,280 raw USDC，回执 logIndex `0x566` 的 call
 
 ## 下一步
 
-已启动近期公共池被动取样（进程 PID `86637`）：每 5 分钟取一次 head 加最近 1,000 块 `Liquidate` logs，目标 20 笔独立 tx，最多 60 轮、截止 2026-10-09T01:00Z、连续 3 次失败停止；不每轮取 receipt。首轮 head=52347525，窗口 52346526–52347525，0 条新日志，累计独立 tx 仍为 1。仅使用 RpcPool 公共 RPC，不使用未提供的 Blockscout API key；如样本达到目标，再择少量交易核验回调路径、滑点和完整单笔 gas。短样本不外推日收益。
+R-008 到达后，近期公共 RPC 轮询已在一级指示下停止并保留首轮 raw/meta/checkpoint；PID `86637` 运行至 `2026-10-08T18:36:36Z` 后以 SIGTERM 退出（状态记录的退出码 143）。首轮 head=52347525，窗口 52346526–52347525，0 条新日志，累计独立 tx 仍为 1，失败 0。后续历史样本转到用户已配置的免费 Blockscout PRO 地址日志接口，待 T-005 将环境变量 `BLOCKSCOUT_PRO_API_KEY` 接入统一 RpcPool adapter 后执行；首 checkpoint 最多 10 页，调用≤500、数据≤100MB，以实际 adapter/台账计量为准，不把请求数等同 credit 数。目标 20–50 独立清算交易；达到目标、预算门槛、deadline 或来源连续失败条件即停止，再择少数样本核价；短样本不外推日收益。
