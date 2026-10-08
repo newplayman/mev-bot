@@ -26,6 +26,7 @@ enum PrefetchEngine {
         bg_worker: BackgroundCanonicalWorker,
         #[allow(dead_code)]
         cache: Arc<RwLock<HotStateCache>>,
+        bootstrap_started: Arc<AtomicBool>,
     },
     Cold(AutomaticPrefetchWorker),
 }
@@ -45,6 +46,33 @@ impl PrefetchEngine {
         match self {
             Self::Hot { worker, .. } => worker.try_result(),
             Self::Cold(c) => c.try_result(),
+        }
+    }
+
+    fn seed_from_feed(&self, job: &AutomaticPrefetchJob) {
+        if let Self::Hot {
+            bg_worker,
+            cache,
+            bootstrap_started,
+            ..
+        } = self
+        {
+            let empty = cache.try_read().map(|g| g.is_empty()).unwrap_or(false);
+            if empty
+                && bootstrap_started
+                    .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            {
+                if bg_worker
+                    .submit_command(BackgroundCommand::BootstrapSeed {
+                        job: job.clone(),
+                        in_flight: bootstrap_started.clone(),
+                    })
+                    .is_err()
+                {
+                    bootstrap_started.store(false, Ordering::SeqCst);
+                }
+            }
         }
     }
 
@@ -871,15 +899,8 @@ fn process_events(
         } else {
             let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
             let (missing_tx, missing_rx) = mpsc::sync_channel::<MissingReadsetRequest>(16);
-            let hot_worker = HotPredictionWorker::spawn(
-                cache.clone(),
-                "Nitro/v3.2.1-feed-hot-t009".to_string(),
-                42161,
-                Some(missing_tx),
-            );
             let bg_guard_active = rpc_guard_active.clone();
             let bg_p4_path = p4_path.to_string();
-            let transport = feed_shadow_live::hot_runtime::Background8548Rpc::default();
             let bg_worker = BackgroundCanonicalWorker::spawn(
                 cache.clone(),
                 Arc::new(move || {
@@ -895,8 +916,15 @@ fn process_events(
                         None => Err("ROOT_USAGE_UNAVAILABLE".into()),
                     }
                 }),
-                transport,
+                feed_shadow_live::rpc_adapter::Loopback8547Rpc::default(),
             );
+            let observed_identity = bg_worker.observed_identity();
+            let hot_worker = HotPredictionWorker::spawn_with_observed_identity(
+                cache.clone(),
+                observed_identity,
+                Some(missing_tx),
+            );
+            let bootstrap_started = Arc::new(AtomicBool::new(false));
             let missing_commands = bg_worker.command_sender();
             thread::Builder::new()
                 .name("missing-readset-bridge".into())
@@ -914,6 +942,7 @@ fn process_events(
                 worker: hot_worker,
                 bg_worker,
                 cache,
+                bootstrap_started,
             })
         }
     } else {
@@ -940,7 +969,9 @@ fn process_events(
         let now = mono_ns(started);
         if let Some(worker) = automatic_prefetch.as_ref() {
             match worker.try_result() {
-                Ok(result) => {
+                Ok(mut result) => {
+                    let _ =
+                        feed_shadow_live::hot_runtime::mark_prediction_result_received(&mut result);
                     state.record_automatic_worker_result(&result);
                     emit(&result).map_err(|e| e.to_string())?;
                 }
@@ -1244,6 +1275,7 @@ fn process_events(
                                             raw_event: event.clone(),
                                             causal_candidate: candidate.clone(),
                                         };
+                                        worker.seed_from_feed(&job);
                                         match worker.try_submit(job) {
                                             Ok(()) => emit(&json!({"schema":"feed_shadow_live.automatic_prefetch.v1","kind":"automatic_prefetch_queued","sequence_number":sequence_number,"feed_received_mono_ns":receive,"anchor_number":number,"anchor_hash":format!("{:#x}",hash),"l1_incoming_block_number":l1_number,"worker_count":1,"queue_capacity":feed_shadow_live::automatic_prefetch::AUTOMATIC_PREFETCH_QUEUE_CAPACITY,"same_anchor":true,"simulation_started":false})).map_err(|e| e.to_string())?,
                                             Err(reason) => {

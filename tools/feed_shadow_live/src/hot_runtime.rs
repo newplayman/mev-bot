@@ -25,6 +25,7 @@ use feed_state_mirror::{BlockAnchor, PrefetchRequest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::{
+    atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, SyncSender, TrySendError},
     Arc, RwLock,
 };
@@ -33,7 +34,7 @@ use std::time::{Duration, Instant};
 
 pub const HOT_PREFETCH_QUEUE_CAPACITY: usize = 16;
 pub const BACKGROUND_DIFF_QUEUE_CAPACITY: usize = 8;
-pub const MAX_CANONICAL_GAP_CATCHUP: u64 = 8;
+pub const MAX_CANONICAL_GAP_CATCHUP: u64 = 128;
 
 /// Diagnostic or operational execution mode
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +78,7 @@ pub enum BackgroundCommand {
     MissingReadset(MissingReadsetRequest),
     BootstrapSeed {
         job: AutomaticPrefetchJob,
+        in_flight: Arc<AtomicBool>,
     },
     Shutdown,
 }
@@ -95,29 +97,55 @@ impl HotPredictionWorker {
         chain_id: u64,
         missing_tx: Option<SyncSender<MissingReadsetRequest>>,
     ) -> Self {
+        let identity = Arc::new(RwLock::new(Some(ObservedNodeIdentity {
+            client_version,
+            chain_id,
+            proof_mono_ns: 0,
+        })));
+        Self::spawn_with_observed_identity(cache, identity, missing_tx)
+    }
+
+    pub fn spawn_with_observed_identity(
+        cache: Arc<RwLock<HotStateCache>>,
+        identity: Arc<RwLock<Option<ObservedNodeIdentity>>>,
+        missing_tx: Option<SyncSender<MissingReadsetRequest>>,
+    ) -> Self {
         let (tx_job, rx_job) =
             mpsc::sync_channel::<AutomaticPrefetchJob>(HOT_PREFETCH_QUEUE_CAPACITY);
         let (tx_res, rx_res) =
             mpsc::sync_channel::<AutomaticPrefetchResult>(HOT_PREFETCH_QUEUE_CAPACITY * 2);
-
         let handle = thread::Builder::new()
             .name("hot-prediction-worker".into())
             .spawn(move || {
                 while let Ok(job) = rx_job.recv() {
-                    let result = execute_hot_prediction(
-                        &job,
-                        &cache,
-                        &client_version,
-                        chain_id,
-                        missing_tx.as_ref(),
-                    );
+                    let identity = identity.try_read().ok().and_then(|g| g.clone());
+                    let mut result = if let Some(identity) = identity {
+                        execute_hot_prediction(
+                            &job,
+                            &cache,
+                            &identity.client_version,
+                            identity.chain_id,
+                            missing_tx.as_ref(),
+                        )
+                    } else {
+                        make_hot_miss_result(
+                            &job,
+                            "RUNTIME_IDENTITY_NOT_READY",
+                            4663,
+                            vec![
+                                "runtime identity has not been observed by background bootstrap"
+                                    .into(),
+                            ],
+                            "RUNTIME_IDENTITY_NOT_READY",
+                        )
+                    };
+                    let _ = mark_prediction_transport_ready(&mut result);
                     if tx_res.send(result).is_err() {
                         break;
                     }
                 }
             })
             .expect("spawn hot prediction worker thread");
-
         Self {
             tx: tx_job,
             rx_result: rx_res,
@@ -372,6 +400,33 @@ pub fn execute_hot_prediction(
     }
 }
 
+/// Stamp after evidence compression, immediately before the worker publishes the result.
+pub fn mark_prediction_transport_ready(result: &mut AutomaticPrefetchResult) -> Option<u64> {
+    if result.execution_mode.as_deref() != Some("HOT") {
+        return None;
+    }
+    let ready_ns = raw_monotonic_ns()?;
+    result
+        .result
+        .as_mut()?
+        .as_object_mut()?
+        .insert("prediction_transport_ready_mono_ns".into(), json!(ready_ns));
+    Some(ready_ns)
+}
+
+/// Stamp the caller-visible result dequeue time immediately before event emission.
+pub fn mark_prediction_result_received(result: &mut AutomaticPrefetchResult) -> Option<u64> {
+    if result.execution_mode.as_deref() != Some("HOT") {
+        return None;
+    }
+    let received_ns = raw_monotonic_ns()?;
+    result.result.as_mut()?.as_object_mut()?.insert(
+        "prediction_result_received_mono_ns".into(),
+        json!(received_ns),
+    );
+    Some(received_ns)
+}
+
 pub fn make_hot_miss_result(
     job: &AutomaticPrefetchJob,
     client_version: &str,
@@ -410,88 +465,11 @@ pub fn make_hot_miss_result(
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct Background8548Rpc {
-    pub endpoint: String,
-    pub next_id: u64,
-}
-
-impl Default for Background8548Rpc {
-    fn default() -> Self {
-        Self {
-            endpoint: "127.0.0.1:8548".to_string(),
-            next_id: 1,
-        }
-    }
-}
-
-impl ReadOnlyRpcTransport for Background8548Rpc {
-    fn call(&mut self, method: &str, params: &[Value], deadline: Instant) -> Result<Value, String> {
-        let body = serde_json::to_vec(&json!({
-            "jsonrpc": "2.0",
-            "id": self.next_id,
-            "method": method,
-            "params": params,
-        }))
-        .map_err(|e| e.to_string())?;
-        self.next_id = self.next_id.saturating_add(1);
-
-        let addr: std::net::SocketAddr = self
-            .endpoint
-            .parse()
-            .map_err(|e| format!("parse addr: {e}"))?;
-        let remaining = deadline
-            .saturating_duration_since(Instant::now())
-            .min(Duration::from_secs(2));
-        if remaining.is_zero() {
-            return Err("RPC absolute deadline expired before connect".into());
-        }
-
-        let mut stream = std::net::TcpStream::connect_timeout(&addr, remaining)
-            .map_err(|e| format!("loopback 8548 RPC connect failed: {e}"))?;
-        stream
-            .set_read_timeout(Some(remaining))
-            .map_err(|e| e.to_string())?;
-        stream
-            .set_write_timeout(Some(remaining))
-            .map_err(|e| e.to_string())?;
-
-        use std::io::Write;
-        write!(
-            stream,
-            "POST / HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-            self.endpoint,
-            body.len()
-        )
-        .and_then(|_| stream.write_all(&body))
-        .map_err(|e| format!("RPC request write failed: {e}"))?;
-
-        use std::io::Read;
-        let mut resp_bytes = Vec::new();
-        stream
-            .read_to_end(&mut resp_bytes)
-            .map_err(|e| format!("RPC response read failed: {e}"))?;
-
-        let header_end = resp_bytes
-            .windows(4)
-            .position(|w| w == b"\r\n\r\n")
-            .ok_or_else(|| "RPC response missing header separator".to_string())?;
-        let json_bytes = &resp_bytes[header_end + 4..];
-
-        let val: Value =
-            serde_json::from_slice(json_bytes).map_err(|e| format!("decode RPC JSON: {e}"))?;
-        if let Some(err) = val.get("error") {
-            return Err(format!("RPC returned error: {err}"));
-        }
-        val.get("result")
-            .cloned()
-            .ok_or_else(|| "missing result field in RPC response".to_string())
-    }
-}
-
 /// Single background worker for canonical updates, newHeads tracing, and bounded refresh
 pub struct BackgroundCanonicalWorker {
     cmd_tx: SyncSender<BackgroundCommand>,
+    stop: Arc<AtomicBool>,
+    observed_identity: Arc<RwLock<Option<ObservedNodeIdentity>>>,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -499,7 +477,7 @@ impl BackgroundCanonicalWorker {
     pub fn spawn<F>(
         cache: Arc<RwLock<HotStateCache>>,
         guard: Arc<F>,
-        transport: Background8548Rpc,
+        transport: crate::rpc_adapter::Loopback8547Rpc,
     ) -> Self
     where
         F: Fn() -> Result<(), String> + Send + Sync + 'static,
@@ -525,6 +503,10 @@ impl BackgroundCanonicalWorker {
         let (cmd_tx, cmd_rx) =
             mpsc::sync_channel::<BackgroundCommand>(BACKGROUND_DIFF_QUEUE_CAPACITY);
 
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = stop.clone();
+        let observed_identity = Arc::new(RwLock::new(None));
+        let worker_observed_identity = observed_identity.clone();
         let handle = thread::Builder::new()
             .name("background-canonical-worker".into())
             .spawn(move || {
@@ -533,14 +515,23 @@ impl BackgroundCanonicalWorker {
                 let mut identity_attempts = 0_u8;
                 let guard_dyn: Arc<dyn Fn() -> Result<(), String> + Send + Sync> = guard.clone();
 
-                while let Ok(cmd) = cmd_rx.recv() {
+                loop {
+                    if worker_stop.load(Ordering::Acquire) {
+                        break;
+                    }
+                    let cmd = match cmd_rx.recv_timeout(Duration::from_millis(25)) {
+                        Ok(cmd) => cmd,
+                        Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    };
                     match cmd {
                         BackgroundCommand::Shutdown => break,
-                        BackgroundCommand::BootstrapSeed { job } => {
+                        BackgroundCommand::BootstrapSeed { job, in_flight } => {
                             if guard().is_err() {
+                                in_flight.store(false, Ordering::SeqCst);
                                 continue;
                             }
-                            let _ = bootstrap_from_cold_seed(
+                            if bootstrap_from_cold_seed(
                                 job,
                                 &cache,
                                 &mut transport,
@@ -549,7 +540,16 @@ impl BackgroundCanonicalWorker {
                                 &mut identity_cache,
                                 &mut identity_attempts,
                                 &mut generation,
-                            );
+                            )
+                            .is_ok()
+                            {
+                                if let Some(Ok(identity)) = identity_cache.as_ref() {
+                                    *worker_observed_identity.write().unwrap() =
+                                        Some(identity.clone());
+                                }
+                            } else {
+                                in_flight.store(false, Ordering::SeqCst);
+                            }
                         }
                         BackgroundCommand::ApplyRawDiffProbe {
                             diff_json,
@@ -618,8 +618,14 @@ impl BackgroundCanonicalWorker {
 
         Self {
             cmd_tx,
+            stop,
+            observed_identity,
             handle: Some(handle),
         }
+    }
+
+    pub fn observed_identity(&self) -> Arc<RwLock<Option<ObservedNodeIdentity>>> {
+        self.observed_identity.clone()
     }
 
     pub fn command_sender(&self) -> SyncSender<BackgroundCommand> {
@@ -635,7 +641,9 @@ impl BackgroundCanonicalWorker {
     }
 
     pub fn shutdown(mut self) {
-        let _ = self.cmd_tx.try_send(BackgroundCommand::Shutdown);
+        // The stop flag is independent of queue capacity; a full command queue
+        // cannot strand the worker in recv() and make join wait forever.
+        self.stop.store(true, Ordering::Release);
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
@@ -713,35 +721,10 @@ fn process_background_head_diff<T: ReadOnlyRpcTransport>(
         guard.is_empty()
     };
 
-    // 1. If cache is empty, bootstrap from cold seed asynchronously (anchored at parent)
+    // Seed only from a real feed job submitted by the collector; never fabricate
+    // a parent anchor or L1 context from a newHeads notification.
     if cache_empty {
-        let parent_anchor = BlockAnchor {
-            number: number.saturating_sub(1),
-            hash: parent_hash,
-            epoch: 0,
-        };
-        let seed_job = AutomaticPrefetchJob {
-            sequence_number: 0,
-            feed_received_mono_ns: received_mono_ns,
-            anchor: parent_anchor,
-            l1_incoming_block_number: 0,
-            raw_event: Value::Null,
-            causal_candidate: Value::Null,
-        };
-        if bootstrap_from_cold_seed(
-            seed_job,
-            cache,
-            transport,
-            p4_path,
-            live_guard,
-            identity_cache,
-            identity_attempts,
-            generation,
-        )
-        .is_err()
-        {
-            return;
-        }
+        return;
     }
 
     let parent_frame = {
@@ -755,25 +738,54 @@ fn process_background_head_diff<T: ReadOnlyRpcTransport>(
 
     // 2. Continuity verification & bounded gap catchup
     if parent_hash != parent.anchor.hash || number != parent.anchor.number + 1 {
-        // If head is lagging or gap exists, attempt bounded catchup if within 8 blocks
         let gap = number.saturating_sub(parent.anchor.number);
         if gap > 1 && gap <= MAX_CANONICAL_GAP_CATCHUP {
-            // Re-seed directly to parent to catch up without looping forever
-            let parent_anchor = BlockAnchor {
-                number: number.saturating_sub(1),
-                hash: parent_hash,
-                epoch: 0,
+            let next_number = parent.anchor.number + 1;
+            if live_guard().is_err() {
+                return;
+            }
+            let deadline = Instant::now() + Duration::from_secs(2);
+            let block = match transport.call(
+                "eth_getBlockByNumber",
+                &[json!(format!("0x{next_number:x}")), json!(false)],
+                deadline,
+            ) {
+                Ok(v) => v,
+                Err(_) => return,
             };
-            let seed_job = AutomaticPrefetchJob {
-                sequence_number: 0,
-                feed_received_mono_ns: received_mono_ns,
-                anchor: parent_anchor,
-                l1_incoming_block_number: 0,
-                raw_event: Value::Null,
-                causal_candidate: Value::Null,
+            if live_guard().is_err() {
+                return;
+            }
+            let Some(next_hash) = block
+                .get("hash")
+                .and_then(Value::as_str)
+                .and_then(|s| s.parse::<B256>().ok())
+            else {
+                return;
             };
-            if bootstrap_from_cold_seed(
-                seed_job,
+            let Some(next_parent) = block
+                .get("parentHash")
+                .and_then(Value::as_str)
+                .and_then(|s| s.parse::<B256>().ok())
+            else {
+                return;
+            };
+            let Some(next_timestamp) = block
+                .get("timestamp")
+                .and_then(Value::as_str)
+                .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+            else {
+                return;
+            };
+            if next_parent != parent.anchor.hash {
+                return;
+            }
+            process_background_head_diff(
+                next_number,
+                next_hash,
+                next_parent,
+                next_timestamp,
+                received_mono_ns,
                 cache,
                 transport,
                 p4_path,
@@ -781,14 +793,23 @@ fn process_background_head_diff<T: ReadOnlyRpcTransport>(
                 identity_cache,
                 identity_attempts,
                 generation,
-            )
-            .is_err()
-            {
-                return;
-            }
-        } else {
-            return;
+            );
+            process_background_head_diff(
+                number,
+                hash,
+                parent_hash,
+                timestamp,
+                received_mono_ns,
+                cache,
+                transport,
+                p4_path,
+                live_guard,
+                identity_cache,
+                identity_attempts,
+                generation,
+            );
         }
+        return;
     }
 
     let parent_frame_ready = {
@@ -1134,6 +1155,72 @@ mod tests {
     }
 
     #[test]
+    fn test_background_shutdown_exits_when_command_queue_is_full() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let gate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+        let worker_gate = gate.clone();
+        let (started_tx, started_rx) = mpsc::sync_channel(1);
+        let guard = Arc::new(move || {
+            let _ = started_tx.try_send(());
+            let (lock, cv) = &*worker_gate;
+            let mut released = lock.lock().unwrap();
+            while !*released {
+                released = cv.wait(released).unwrap();
+            }
+            Err("test shutdown guard release".to_string())
+        });
+        let worker = BackgroundCanonicalWorker::spawn_with_transport(
+            cache,
+            guard,
+            crate::rpc_adapter::Loopback8547Rpc::default(),
+            "/missing-p4-marker".into(),
+        );
+        let frame_anchor = make_test_anchor(100, 1);
+        let seed = AutomaticPrefetchJob {
+            sequence_number: 1,
+            feed_received_mono_ns: 2_000_000,
+            anchor: frame_anchor,
+            l1_incoming_block_number: 100,
+            raw_event: json!({}),
+            causal_candidate: json!({}),
+        };
+        worker
+            .submit_command(BackgroundCommand::BootstrapSeed {
+                job: seed,
+                in_flight: Arc::new(AtomicBool::new(true)),
+            })
+            .unwrap();
+        started_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        let mut observed_full = false;
+        for _ in 0..BACKGROUND_DIFF_QUEUE_CAPACITY + 2 {
+            let cmd = BackgroundCommand::ApplyRawDiffProbe {
+                diff_json: json!({}),
+                received_mono_ns: 3_000_000,
+            };
+            if worker.submit_command(cmd).is_err() {
+                observed_full = true;
+                break;
+            }
+        }
+        assert!(
+            observed_full,
+            "test must exercise a genuinely full background queue"
+        );
+        let (shutdown_tx, shutdown_rx) = mpsc::sync_channel(1);
+        thread::spawn(move || {
+            worker.shutdown();
+            let _ = shutdown_tx.send(());
+        });
+        thread::sleep(Duration::from_millis(25));
+        let (lock, cv) = &*gate;
+        *lock.lock().unwrap() = true;
+        cv.notify_all();
+        shutdown_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("full-queue shutdown must be bounded");
+    }
+
+    #[test]
     fn test_hot_miss_zero_rpc_and_try_read_lock_busy() {
         let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
         let anchor = make_test_anchor(100, 1);
@@ -1284,6 +1371,188 @@ mod tests {
             "fixture has no real FULL_PREFIX signed feed/canonical context"
         );
         assert_eq!(res.status, "HOT_MISS_BLOCK_INPUT_BUILD_FAILED");
+    }
+
+    fn rebase_fixture_monotonic_times(value: &mut Value, original_feed_ns: u64, new_feed_ns: u64) {
+        match value {
+            Value::Object(map) => {
+                for (key, child) in map.iter_mut() {
+                    if key.ends_with("mono_ns") {
+                        if let Some(old) = child.as_u64() {
+                            let rebased = if old >= original_feed_ns {
+                                new_feed_ns.saturating_add(old - original_feed_ns)
+                            } else {
+                                new_feed_ns.saturating_sub(original_feed_ns - old)
+                            };
+                            *child = json!(rebased);
+                            continue;
+                        }
+                    }
+                    rebase_fixture_monotonic_times(child, original_feed_ns, new_feed_ns);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    rebase_fixture_monotonic_times(child, original_feed_ns, new_feed_ns);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn t009_exact_parent_fixture_qualifies_hot_and_matches_whitelist_log_without_rpc() {
+        let mut fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/t009-hot-happy.json")).unwrap();
+        let original_feed_ns = fixture["job"]["feed_received_mono_ns"].as_u64().unwrap();
+        let synthetic_feed_ns = raw_monotonic_ns().unwrap();
+        rebase_fixture_monotonic_times(&mut fixture, original_feed_ns, synthetic_feed_ns);
+
+        let job: AutomaticPrefetchJob = serde_json::from_value(fixture["job"].clone()).unwrap();
+        let frame_json = &fixture["frame"];
+        let frame_anchor: BlockAnchor =
+            serde_json::from_value(frame_json["anchor"].clone()).unwrap();
+        let snapshot: MirrorSnapshot =
+            serde_json::from_value(frame_json["snapshot"].clone()).unwrap();
+        let dones: Vec<PrefetchDone> = serde_json::from_value(frame_json["dones"].clone()).unwrap();
+        let cfg = &frame_json["runtime_chain_config"];
+        let config_fields = cfg
+            .get("config_fields")
+            .filter(|v| !v.is_null())
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .unwrap();
+        let runtime_chain_config = crate::automatic_prefetch::RuntimeChainConfigBytes {
+            schema: "feed_shadow_live.runtime_chain_config_bytes.v1",
+            anchor: frame_anchor,
+            byte_length: cfg["byte_length"].as_u64().unwrap() as usize,
+            sha256: cfg["sha256"].as_str().unwrap().to_string(),
+            hex_bytes: cfg["hex_bytes"].as_str().unwrap().to_string(),
+            canonical_recheck: cfg["canonical_recheck"].as_bool().unwrap(),
+            mpt_verified: cfg["mpt_verified"].as_bool().unwrap(),
+            semantic_equal_official: cfg["semantic_equal_official"].as_bool().unwrap(),
+            config_fields,
+            semantic_decode: cfg["semantic_decode"].as_str().unwrap().to_string(),
+        };
+        let frame = HotParentFrame {
+            anchor: frame_anchor,
+            snapshot,
+            runtime_chain_config,
+            dones,
+            ready_mono_ns: frame_json["ready_mono_ns"].as_u64().unwrap(),
+            generation: frame_json["generation"].as_u64().unwrap(),
+        };
+        assert_eq!(frame.anchor, job.anchor);
+        assert!(frame.ready_mono_ns <= job.feed_received_mono_ns);
+        assert_eq!(fixture["observed_chain_id"].as_u64(), Some(4663));
+        assert_eq!(
+            fixture["observed_client_version"].as_str(),
+            Some(feed_sequential_shadow::arbos::TARGET_NITRO_CLIENT_VERSION)
+        );
+        assert_eq!(frame.snapshot.entries.len(), 100);
+        assert_eq!(frame.dones.len(), 100);
+
+        let expected_hashes = fixture["expected_tx_hashes"].as_array().unwrap();
+        let expected_log = &fixture["expected_actual_whitelist_logs"][0];
+        let expected_address = expected_log["address"]
+            .as_str()
+            .unwrap()
+            .to_ascii_lowercase();
+        let expected_topics = expected_log["topics"].as_array().unwrap();
+        let expected_data = expected_log["data"].as_str().unwrap().to_ascii_lowercase();
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        cache.write().unwrap().publish(frame).unwrap();
+
+        let identity = Arc::new(RwLock::new(Some(ObservedNodeIdentity {
+            client_version: fixture["observed_client_version"]
+                .as_str()
+                .unwrap()
+                .to_string(),
+            chain_id: fixture["observed_chain_id"].as_u64().unwrap(),
+            proof_mono_ns: job.feed_received_mono_ns,
+        })));
+        let worker =
+            HotPredictionWorker::spawn_with_observed_identity(cache.clone(), identity, None);
+        worker.try_submit(job).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let result = loop {
+            match worker.try_result() {
+                Ok(result) => break result,
+                Err(mpsc::TryRecvError::Disconnected) => panic!("hot worker disconnected"),
+                Err(mpsc::TryRecvError::Empty) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(1))
+                }
+                Err(mpsc::TryRecvError::Empty) => panic!("hot worker result deadline exceeded"),
+            }
+        };
+        let _ = worker.shutdown_and_drain();
+        assert!(
+            result.qualified,
+            "HOT fixture failed qualification: {result:?}"
+        );
+        assert!(result.prediction_counted);
+        assert_eq!(result.status, "QUALIFIED_BLOCK_PREDICTION");
+        assert_eq!(result.execution_mode.as_deref(), Some("HOT"));
+        assert_eq!(result.hot_path_rpc_calls, Some(0));
+        assert_eq!(
+            result.net_counted, false,
+            "historical fixture is never NET-counted"
+        );
+        assert_eq!(result.block_output_attempts, 1);
+        let gates = &result.result.as_ref().unwrap()["qualification"]["gates"];
+        for gate in [
+            "parent_anchor",
+            "prefix_complete",
+            "environment_complete",
+            "chain_id_matches",
+            "l1_context_complete",
+            "arbos_semantics_supported",
+        ] {
+            assert_eq!(gates[gate].as_bool(), Some(true), "gate {gate}");
+        }
+        let tx_results = result.result.as_ref().unwrap()["tx_results"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let output_hashes = tx_results
+            .iter()
+            .map(|tx| tx["tx_hash"].clone())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            output_hashes,
+            expected_hashes.iter().cloned().collect::<Vec<_>>()
+        );
+        assert!(result.result.as_ref().unwrap()["prediction_transport_ready_mono_ns"].is_u64());
+        let mut received_result = result.clone();
+        let received_ns = mark_prediction_result_received(&mut received_result).unwrap();
+        let done_ns = received_result.prediction_done_mono_ns.unwrap();
+        let ready_ns = received_result.result.as_ref().unwrap()
+            ["prediction_transport_ready_mono_ns"]
+            .as_u64()
+            .unwrap();
+        assert!(
+            done_ns <= ready_ns && ready_ns <= received_ns,
+            "done={done_ns}, ready={ready_ns}, received={received_ns}"
+        );
+        let matched = tx_results
+            .iter()
+            .flat_map(|tx| tx["logs"].as_array().into_iter().flatten())
+            .any(|log| {
+                log["address"]
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case(&expected_address))
+                    && log["data"]
+                        .as_str()
+                        .is_some_and(|s| s.eq_ignore_ascii_case(expected_data.as_str()))
+                    && log["topics"]
+                        .as_array()
+                        .is_some_and(|topics| topics == expected_topics)
+            });
+        assert!(
+            matched,
+            "predicted transaction logs do not contain expected RPC whitelist log"
+        );
     }
 
     #[test]
