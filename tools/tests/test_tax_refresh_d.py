@@ -1,0 +1,116 @@
+import copy
+import datetime as dt
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools import run_tax_refresh_d as refresh
+
+
+UTC = dt.timezone.utc
+
+
+class RefreshDTests(unittest.TestCase):
+    def test_window_starts_after_12z_and_caps_at_13z(self):
+        with self.assertRaisesRegex(ValueError, "START_BEFORE_12Z"):
+            refresh.validate_run_window(dt.datetime(2026, 10, 8, 11, 59, tzinfo=UTC))
+        start = dt.datetime(2026, 10, 8, 12, 30, tzinfo=UTC)
+        self.assertEqual(refresh.validate_run_window(start), dt.datetime(2026, 10, 8, 13, 0, tzinfo=UTC))
+        with self.assertRaisesRegex(ValueError, "TASK_DEADLINE_REACHED"):
+            refresh.validate_run_window(dt.datetime(2026, 10, 8, 13, 0, tzinfo=UTC))
+
+    def test_dry_run_validates_inputs_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            absent_out = root / "never-created"
+            with mock.patch.object(refresh, "load_source_c", return_value={"slots": {}, "tax_results": {"k": {}}}), \
+                 mock.patch.object(refresh, "load_failed_input", return_value={}), \
+                 mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256), \
+                 mock.patch.object(refresh.s5, "build_candidates", return_value=[{}, {}]):
+                code, report = refresh.run_refresh_d(
+                    root / "source.json", root / "failed.json", root / "bytecode", absent_out,
+                    dry_run=True,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 12, 5, tzinfo=UTC),
+                )
+            self.assertEqual(code, 0)
+            self.assertEqual(report["rpc_attempts"], 0)
+            self.assertEqual(report["output_files_written"], 0)
+            self.assertEqual(report["candidate_count"], 2)
+            self.assertFalse(absent_out.exists())
+
+    def test_source_hash_is_pinned(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "cache.json"
+            source.write_text('{"slots":{},"tax_results":{}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "SOURCE_C_SHA256_MISMATCH"):
+                refresh.load_source_c(source)
+
+    def test_trace_selection_and_merge_preserve_failed_records(self):
+        keys = {"old", "other"}
+        eligible = refresh.choose_trace_keys(["old", "outside", "other"], keys, {"old": {"x": 1}, "other": "bad"})
+        self.assertEqual(eligible, {"old": {"x": 1}})
+        start = dt.datetime(2026, 10, 8, 12, 1, tzinfo=UTC)
+        original = {"slots": {"token": {"slot": 3}}, "tax_results": {"old": {"status": "OK", "probed_at_utc": "2026-10-07T00:00:00Z"}}}
+        trace = copy.deepcopy(original)
+        trace["tax_results"]["old"] = {"status": "OK", "probed_at_utc": "2026-10-08T12:02:00Z", "tax": 2}
+        merged, origins = refresh.merge_trace_cache(original, trace, {"old"}, start)
+        self.assertEqual(origins["old"], "TRACE_ACTUAL_FRESH")
+        self.assertEqual(merged["tax_results"]["old"]["tax"], 2)
+        self.assertEqual(original["tax_results"]["old"]["probed_at_utc"], "2026-10-07T00:00:00Z")
+
+    def test_final_verdict_rejects_stale_non_ok_missing_and_extra(self):
+        start = dt.datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
+        fresh = {"status": "OK", "probed_at_utc": "2026-10-08T12:00:01Z"}
+        result = refresh.evaluate_final_verdict(
+            ["a", "b", "c"],
+            {"tax_results": {"a": fresh, "b": {"status": "ERROR", "probed_at_utc": "2026-10-07T00:00:00Z"}, "extra": fresh}},
+            start,
+        )
+        self.assertFalse(result["full_valid"])
+        self.assertEqual(result["missing_keys_count"], 1)
+        self.assertEqual(result["unapproved_new_keys_count"], 1)
+        self.assertEqual(result["status_non_ok_count"], 2)
+        self.assertEqual(result["stale_keys_count"], 2)
+
+    def test_zero_denominators_are_explicitly_degenerate(self):
+        result = refresh.evaluate_final_verdict([], {"tax_results": {}}, dt.datetime.now(UTC))
+        self.assertEqual(result["verdict_status"], "DEGENERATE")
+        self.assertTrue(result["negative_outcome_acceptable"])
+
+    def test_disk_guard_enforces_85_percent(self):
+        class Usage:
+            total = 100
+            free = 14
+
+        with self.assertRaisesRegex(RuntimeError, "DISK_USAGE_GT_85_PERCENT:root"):
+            refresh.check_disk_limits(Path("/"), Path("/data"), lambda _path: Usage())
+
+    def test_trace_round_uses_a_copy_without_only_eligible_keys(self):
+        cache = {"slots": {"t": {"slot": 1}}, "tax_results": {"eligible": {"status": "OLD"}, "keep": {"status": "OK"}}}
+        before = copy.deepcopy(cache["slots"])
+        seen = {}
+
+        def fake_round(client, work, failed, bytecode, block_ref, health_fn, output_dir, stop_after=500):
+            seen["keys"] = set(work["tax_results"])
+            seen["failed"] = set(failed)
+            seen["stop_after"] = stop_after
+            work["tax_results"]["eligible"] = {"status": "OK", "probed_at_utc": "2026-10-08T12:10:00Z"}
+            return {"status": "COMPLETE", "stop_reason": None, "evidence": []}
+
+        with mock.patch.object(refresh.trace_slots, "run_round", side_effect=fake_round):
+            summary, merged, origins, work = refresh.run_trace_supplement(
+                cache, {"eligible": {"key": "eligible"}}, object(), mock.Mock(), "0x00", {}, Path("/tmp"),
+                dt.datetime(2026, 10, 8, 12, 0, tzinfo=UTC),
+            )
+        self.assertEqual(seen["keys"], {"keep"})
+        self.assertEqual(seen["failed"], {"eligible"})
+        self.assertEqual(seen["stop_after"], refresh.RPC_CAP)
+        self.assertEqual(cache["slots"], before)
+        self.assertEqual(origins["eligible"], "TRACE_ACTUAL_FRESH")
+        self.assertEqual(merged["tax_results"]["eligible"]["status"], "OK")
+        self.assertEqual(summary["status"], "COMPLETE")
+
+
+if __name__ == "__main__":
+    unittest.main()
