@@ -153,6 +153,38 @@ def run_segment_collection(
     hb_fp = ExclusiveFileOpener.open_exclusive_writer(heartbeat_file)
 
     adapter_code_bytes = adapter_script_path.read_bytes()
+    v2_projection_file = Path(__file__).resolve().parent.parent.parent / "config" / "v2_38_pools_projection.json"
+    if v2_projection_file.exists():
+        v2_38_pools = json.loads(v2_projection_file.read_text())
+    else:
+        v2_38_pools = []
+
+    bootstrap_code = f"""import sys, os, json, hashlib
+
+whitelist_path = {json.dumps(remote_whitelist_path)}
+expected_sha = "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
+with open(whitelist_path, "rb") as f:
+    raw_bytes = f.read()
+actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+if actual_sha != expected_sha:
+    sys.stderr.write(f"SECURITY_VIOLATION: WHITELIST_SHA_MISMATCH: got {{actual_sha}}\\n")
+    sys.exit(86)
+
+v2_pools = {json.dumps(v2_38_pools)}
+sys.argv = [
+    "w3leg_node_adapter.py",
+    "--mode", "live_ws",
+    "--ws-url", "ws://127.0.0.1:8548",
+    "--pool-whitelist-file", whitelist_path,
+    "--max-duration-s", "1800",
+    "--stream-stdout"
+]
+
+adapter_src = {repr(adapter_code_bytes.decode('utf-8'))}
+code_obj = compile(adapter_src, "w3leg_node_adapter.py", "exec")
+mod_ns = {{"__name__": "__main__", "__file__": "w3leg_node_adapter.py", "PROJECTED_V2_38_POOLS": v2_pools}}
+exec(code_obj, mod_ns)
+"""
     ssh_argv = [
         "ssh",
         "-i", ssh_key,
@@ -160,12 +192,7 @@ def run_segment_collection(
         "-o", "ConnectTimeout=10",
         "-o", "StrictHostKeyChecking=accept-new",
         ssh_host,
-        f"nice -n 19 {remote_python} -u - "
-        f"--mode live_ws "
-        f"--ws-url ws://127.0.0.1:8548 "
-        f"--pool-whitelist-file {remote_whitelist_path} "
-        f"--max-duration-s 1800 "
-        f"--stream-stdout"
+        f"nice -n 19 {remote_python} -u -"
     ]
 
     if mock_mode:
@@ -180,7 +207,7 @@ def run_segment_collection(
     )
 
     if not mock_mode:
-        proc.stdin.write(adapter_code_bytes)
+        proc.stdin.write(bootstrap_code.encode("utf-8"))
         proc.stdin.flush()
         proc.stdin.close()
 

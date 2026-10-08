@@ -1253,6 +1253,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     )
     parser.add_argument("--pool-whitelist-file", type=Path, default=None,
                         help="live 必填：T002 assembled pool_whitelist.json，SHA256 必须匹配批准值")
+    parser.add_argument("--pool-subset-file", type=Path, default=None,
+                        help="可选：在验证完完整白名单SHA后，将订阅地址严格投影为该子集JSON文件")
     parser.add_argument("--pool-whitelist-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--session-id", default=None, help=argparse.SUPPRESS)
     parser.add_argument(
@@ -1315,6 +1317,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             except (OSError, SecurityDisciplineViolation) as exc:
                 sys.stderr.write(f"SECURITY_VIOLATION: {exc}\n")
                 return 86
+        if args.pool_subset_file is not None and whitelist is not None:
+            try:
+                subset_raw = json.loads(args.pool_subset_file.read_text())
+                subset_set = {a.lower() for a in subset_raw}
+                if not all(a in set(whitelist) for a in subset_set):
+                    sys.stderr.write("SECURITY_VIOLATION: POOL_SUBSET_NOT_IN_APPROVED_WHITELIST\n")
+                    return 86
+                whitelist = [a for a in whitelist if a in subset_set]
+            except Exception as e:
+                sys.stderr.write(f"SECURITY_VIOLATION: POOL_SUBSET_FILE_ERROR: {e}\n")
+                return 86
+        if globals().get("PROJECTED_V2_38_POOLS") and whitelist is not None:
+            proj = globals()["PROJECTED_V2_38_POOLS"]
+            subset_set = {a.lower() for a in proj}
+            whitelist = [a for a in whitelist if a in subset_set]
     elif args.pool_whitelist:
         whitelist = [a.strip() for a in args.pool_whitelist.split(",") if a.strip()]
 
