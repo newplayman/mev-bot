@@ -54,20 +54,23 @@ RuntimeError: PARENT_SIGNAL_15
 目标代码文件：`tools/chain_census/t007_cleanup_signals.py`
 改动严格限制于信号处理与退出收尾，保持所有校验参数、二进制绑定（`9c6884f0f1c923ffa84c197da8913b9856125939`）、60分钟窗口要求（`3600.0s`）及守卫检查规则（`1.0s`）不变：
 
-1. **清理期信号幂等化**：
+1. **清理期信号幂等化与未覆盖窗口修复**：
    - 增加 `cleanup_in_progress` 状态标志与 `cleanup_signals_received` 记录列表。
-   - 当 `cleanup_in_progress is True` 时，`signal_handler` 仅记录收到的信号编号，不再抛出二次异常，确保子进程有界等待不被外界重复信号打断。
-2. **第一原因保留（Preserve First Reason）**：
+   - 当 `cleanup_in_progress is True` 时，`signal_handler` 记录收到的信号编号并安全返回，不再抛出二次异常。
+   - **关键覆盖窗口修复**：原始初版实现曾在 `stop_children()` 内层 `finally` 中过早恢复系统默认信号处理器，导致随后在审计判定、写出 `supervisor_final.json` 以及 `emit({"record": "final", ...})`（footer 发射）期间若到达第二个 SIGTERM，进程会被操作系统强制终止（exit code -15）从而丢失 footer。当前修复**将清理安全信号处理器持续保持激活直至所有 final 写入和 footer 发射均已完成**，仅在最外层的 `finally` 中恢复原始信号处理器。
+   - 若在 final 写入瞬间收到新信号，动态刷新 `signals_received` 与 `signals_count` 诊断字段并同步持久化。
+2. **第一原因保留（Preserve First Reason）与信号诊断计数**：
    - 在 `except BaseException as exc:` 中采用 `if not reason: reason = f"{type(exc).__name__}: {exc}"`。
    - 若监督器因 P4 触发（`RuntimeError: P4_WINDOW_PRESENT`）或因首个信号进入清理，主原因锁定为最初触发源，后续清理期接收的信号不再覆盖该判定。
-3. **双阶段有界停机与精确进程组回收（20s + 5s）**：
-   - 第一阶段向子进程组发送 `SIGTERM`，循环等待至多 `20.0s`；对 `InterruptedError` 进行容错续等。
-   - 超时未退出的子进程在第二阶段发送 `SIGKILL`，等待至多 `5.0s`。
+   - 在 `supervisor_final.json` 及 footer 中显式输出实际收到的信号诊断数据：`signals_received: List[int]` 与 `signals_count: int`。
+3. **全局共享 5 秒 KILL 收割截止时间（20s + 5s）**：
+   - 第一阶段向子进程组发送 `SIGTERM`，所有子进程共享至多 `20.0s` 截止时间；对 `InterruptedError` 进行容错续等。
+   - 第二阶段：修复初版按每个子进程独立计算 5 秒（导致 20s + 5s + 5s = 30s 吃满外部超时无边际）的问题，改为**所有存活子进程共享一个全局 5.0s KILL 收割截止时间**（`kill_deadline = time.monotonic() + 5.0`）。总收割等待时间严格受限于 `20.0s + 5.0s = 25.0s`，为外部 30s 截止时间保留至少 `5.0s` 的写盘与发射边际。
    - 仅对自身持有的精确子进程组（`proc.pid`）发送信号，严禁全局进程扫描或通配杀伤。
 4. **状态锁定与真实退出码保证**：
    - 严禁对未收割进程伪造返回值 0：若进程超时未退，`proc.poll()` 保持 `None`（JSON 中为 `null`）。
    - 凡存在未收割（`rc is None`）、非零退出（`rc != 0`）、P4 触发、接收到外部终止信号或有效窗口未达 `3600.0s` 之一者，`status` 强制判定为 `FAILED`，绝不标为 `COMPLETE`。
-   - 清理保护层确保即使发生不可预期异常，`supervisor_final.json` 依然保证落盘，函数返回真实退出码 `1`。
+   - 函数返回真实退出码 `1`（当状态非 COMPLETE 时），不掩盖故障。
 
 ---
 
@@ -87,17 +90,18 @@ RuntimeError: PARENT_SIGNAL_15
 
 | 测试用例名称 | 关键变量测量值 | 理论判定边界 / 阈值 | 数值差值 (测量值 - 阈值) | 判据退化标记 | 用例结果 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `test_double_term_during_cleanup_regression` | `elapsed_s=1.007s`, `rc=1`, `status="FAILED"`, `reason="RuntimeError: PARENT_SIGNAL_15"` | `outer_deadline <= 30.0s`, `expected_rc=1`, `expected_status="FAILED"` | `margin_s = 30.0 - 1.007 = +28.993s`, `rc_diff = 1 - 1 = 0` | `DEGENERATE = False` | **PASS** |
-| `test_p4_trigger_preserves_first_reason_under_term_signal` | `elapsed_s=1.011s`, `rc=1`, `status="FAILED"`, `reason` 包含 `P4_WINDOW_PRESENT` | `outer_deadline <= 30.0s`, `expected_p4_present=True` | `margin_s = 30.0 - 1.011 = +28.989s` | `DEGENERATE = False` | **PASS** |
+| `test_double_term_during_cleanup_regression` | `elapsed_s=1.443s`, `rc=1`, `status="FAILED"`, `reason="RuntimeError: PARENT_SIGNAL_15"` | `outer_deadline <= 30.0s`, `expected_rc=1`, `expected_status="FAILED"` | `margin_s = 30.0 - 1.443 = +28.557s`, `rc_diff = 1 - 1 = 0` | `DEGENERATE = False` | **PASS** |
+| `test_p4_trigger_preserves_first_reason_under_term_signal` | `elapsed_s=1.014s`, `rc=1`, `status="FAILED"`, `reason` 包含 `P4_WINDOW_PRESENT` | `outer_deadline <= 30.0s`, `expected_p4_present=True` | `margin_s = 30.0 - 1.014 = +28.986s` | `DEGENERATE = False` | **PASS** |
 | `test_completion_window_positive_and_negative` | `positive_window=3605.00s`, `short_window=3500.00s` | `required_valid_s=3600.00s` | 正向 `margin_s = 3605.00 - 3600.00 = +5.00s`; 负向 `margin_s = 3500.00 - 3600.00 = -100.00s` | `DEGENERATE = False` | **PASS** |
 | `test_guard_validation_matrix` | 测量新鲜度 `freshness_s=0.100s` | 最大容许 `max_freshness_s=1.000s` | `diff_s = 0.100 - 1.000 = -0.900s`（在允许范围内） | `DEGENERATE = False` | **PASS** |
 | `test_unreaped_child_writes_failure_and_null_rc` | 记录未收割返回码 `returncode=None (null)` | `expected_status="FAILED"`, `null_recorded=True` | 未收割数量 `2`, 伪造0数量 `0`, `diff = 0` | `DEGENERATE = False` | **PASS** |
+| `test_footer_write_signal_regression_persists_firstreason_and_footer` | 真实子进程在 footer 写盘瞬间注入 SIGTERM：`rc=1`, `status="FAILED"`, `signals_count=2`, `elapsed_s=0.694s`, `footer_count=1` | `outer_deadline <= 30.0s`, `expected_rc=1`, `signals_count >= 2`, footer落盘持久化 | `margin_s = 30.0 - 0.694 = +29.306s`, `signals_diff = 2 - 2 = 0`, `rc_diff = 1 - 1 = 0` | `DEGENERATE = False` | **PASS** |
 
-测试用例总计: `5` 项，全部通过 (`5 passed in 2.05s`)，失败数: `0`。
+测试用例总计: `6` 项，全部通过 (`6 passed in 3.19s`)，失败数: `0`。
 
 ### 3.3 自测（Self-Test）执行指标
 命令：`python3 tools/chain_census/t007_cleanup_signals.py --self-test`
-结果：全部 6 项自测断言通过，包括新增的清理期二次 SIGTERM 幂等检查：
+结果：全部 6 项自测断言通过，包括清理期二次 SIGTERM 幂等检查：
 ```json
 {
   "self_test": "PASS",
@@ -147,16 +151,16 @@ RuntimeError: PARENT_SIGNAL_15
 
 | 文件路径 | 状态 | 文件大小 (字节) | SHA-256 校验和 |
 | :--- | :--- | :--- | :--- |
-| `tools/chain_census/t007_cleanup_signals.py` | 新增代码 | 44,561 | 见清单文件 |
-| `test_t007_cleanup_signals.py` | 新增测试 | 21,304 | 见清单文件 |
-| `ops/tri3/T007_CLEANUP_SIGNALS_CN.md` | 新增文档 | 本文件 | 见提交哈希 |
+| `tools/chain_census/t007_cleanup_signals.py` | 修改/完善代码 | 45,191 | `2b7b81f94bab73e39ca16eade1bdd889463f8e89131d7a314352ecdeb44258ea` |
+| `test_t007_cleanup_signals.py` | 修改/扩充测试 | 27,304 | `879ccdc8ed475cf23f622c7b0d04a695f29919edb5da72cdf2bad5b524e8806a` |
+| `ops/tri3/T007_CLEANUP_SIGNALS_CN.md` | 更新报告文档 | 11,908 | 见 git 提交 |
 
 ### 4.2 外部产物目录内容 (`OUT_DIR`)
 外部产物目录：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007m_cleanupsignals/`
 已生成并持久化以下验证产物：
 1. `sha256_manifest.json`：包含被引用证据、原版 supervisor、新 supervisor 及测试脚本的哈希与字节大小；
 2. `source_diff.patch`：新 supervisor 与只读 accepted supervisor 之间的标准 unified diff；
-3. `test_stdout.log`：完整的 pytest 测试运行控制台输出；
+3. `test_stdout.log`：完整的 pytest 测试运行控制台输出（6 项全部通过，3.19s）；
 4. `selftest_stdout.json`：内建自测 `--self-test` 的完整 JSON 输出。
 
 ### 4.3 临时目录合规审计

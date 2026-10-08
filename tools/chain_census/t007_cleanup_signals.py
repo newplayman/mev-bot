@@ -787,14 +787,14 @@ def run_supervisor(
                     os.killpg(proc.pid, signal.SIGTERM)
                 except (ProcessLookupError, PermissionError):
                     pass
-        deadline = time.monotonic() + 20.0
+        term_deadline = time.monotonic() + 20.0
         for label, proc in children.items():
             while proc.poll() is None:
-                rem = deadline - time.monotonic()
+                rem = term_deadline - time.monotonic()
                 if rem <= 0:
                     break
                 try:
-                    proc.wait(timeout=max(0.1, rem))
+                    proc.wait(timeout=max(0.05, rem))
                 except subprocess.TimeoutExpired:
                     break
                 except InterruptedError:
@@ -802,18 +802,21 @@ def run_supervisor(
                 except Exception:
                     break
 
-            if proc.poll() is None:
+        unreaped = [proc for proc in children.values() if proc.poll() is None]
+        if unreaped:
+            for proc in unreaped:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):
                     pass
-                kill_deadline = time.monotonic() + 5.0
+            kill_deadline = time.monotonic() + 5.0
+            for proc in unreaped:
                 while proc.poll() is None:
                     kill_rem = kill_deadline - time.monotonic()
                     if kill_rem <= 0:
                         break
                     try:
-                        proc.wait(timeout=max(0.1, kill_rem))
+                        proc.wait(timeout=max(0.05, kill_rem))
                     except subprocess.TimeoutExpired:
                         break
                     except InterruptedError:
@@ -1002,63 +1005,71 @@ def run_supervisor(
     finally:
         cleanup_in_progress = True
         try:
-            stop_children()
-        except BaseException as clean_err:
-            if not reason:
-                reason = f"CLEANUP_EXCEPTION_{type(clean_err).__name__}: {clean_err}"
-            else:
-                reason = f"{reason} | CLEANUP_EXCEPTION_{type(clean_err).__name__}: {clean_err}"
+            try:
+                stop_children()
+            except BaseException as clean_err:
+                if not reason:
+                    reason = f"CLEANUP_EXCEPTION_{type(clean_err).__name__}: {clean_err}"
+                else:
+                    reason = f"{reason} | CLEANUP_EXCEPTION_{type(clean_err).__name__}: {clean_err}"
+            final_returncodes = {label: proc.poll() for label, proc in children.items()}
+
+            # Audit completion / failure conditions:
+            if any(rc is None or rc != 0 for rc in final_returncodes.values()):
+                status = "FAILED"
+                unreaped = [lbl for lbl, rc in final_returncodes.items() if rc is None]
+                if unreaped and not reason:
+                    reason = f"UNREAPED_CHILDREN_NULL_RC_{unreaped}"
+                elif status == "COMPLETE" or not reason:
+                    reason = f"FINAL_CHILD_EXIT_RECHECK_FAILED: returncodes={final_returncodes}"
+
+            if cleanup_signals_received and status == "COMPLETE":
+                status = "FAILED"
+                if not reason:
+                    reason = f"SIGNALS_RECEIVED_DURING_RUN_{cleanup_signals_received}"
+
+            if status == "COMPLETE" and (
+                startup_ready_ts is None
+                or "block-final" not in last_alive
+                or (last_alive["block-final"] - startup_ready_ts) < engine_required_valid_s
+            ):
+                status = "FAILED"
+                if not reason:
+                    reason = "ENGINE_VALID_WINDOW_TOO_SHORT"
+
+            result = {
+                "status": status,
+                "reason": reason,
+                "elapsed_s": time.monotonic() - started,
+                "stream_adapters": {
+                    "block-final": "MEASURED_PHYSICAL",
+                    "legacy": "ADAPTER_EMPTY_NOT_MEASURED",
+                },
+                "ready_elapsed_s": {k: v - started for k, v in ready.items()},
+                "ended_elapsed_s": {k: v - started for k, v in ended.items()},
+                "exit_observed_elapsed_s": {k: v - started for k, v in ended.items()},
+                "last_alive_elapsed_s": {k: v - started for k, v in last_alive.items()},
+                "engine_valid_lower_bound_s": None
+                if startup_ready_ts is None or "block-final" not in last_alive
+                else last_alive["block-final"] - startup_ready_ts,
+                "children": {label: {"pid": proc.pid, "returncode": proc.poll()} for label, proc in children.items()},
+                "signals_received": list(cleanup_signals_received),
+                "signals_count": len(cleanup_signals_received),
+            }
+
+            (out_dir / "supervisor_final.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+            if len(cleanup_signals_received) != result["signals_count"]:
+                result["signals_received"] = list(cleanup_signals_received)
+                result["signals_count"] = len(cleanup_signals_received)
+                (out_dir / "supervisor_final.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+            emit({"record": "final", **result})
         finally:
             try:
                 signal.signal(signal.SIGTERM, orig_term)
                 signal.signal(signal.SIGINT, orig_int)
             except Exception:
                 pass
-        final_returncodes = {label: proc.poll() for label, proc in children.items()}
 
-    # Audit completion / failure conditions:
-    if any(rc is None or rc != 0 for rc in final_returncodes.values()):
-        status = "FAILED"
-        unreaped = [lbl for lbl, rc in final_returncodes.items() if rc is None]
-        if unreaped and not reason:
-            reason = f"UNREAPED_CHILDREN_NULL_RC_{unreaped}"
-        elif status == "COMPLETE" or not reason:
-            reason = f"FINAL_CHILD_EXIT_RECHECK_FAILED: returncodes={final_returncodes}"
-
-    if cleanup_signals_received and status == "COMPLETE":
-        status = "FAILED"
-        if not reason:
-            reason = f"SIGNALS_RECEIVED_DURING_RUN_{cleanup_signals_received}"
-
-    if status == "COMPLETE" and (
-        startup_ready_ts is None
-        or "block-final" not in last_alive
-        or (last_alive["block-final"] - startup_ready_ts) < engine_required_valid_s
-    ):
-        status = "FAILED"
-        if not reason:
-            reason = "ENGINE_VALID_WINDOW_TOO_SHORT"
-
-    result = {
-        "status": status,
-        "reason": reason,
-        "elapsed_s": time.monotonic() - started,
-        "stream_adapters": {
-            "block-final": "MEASURED_PHYSICAL",
-            "legacy": "ADAPTER_EMPTY_NOT_MEASURED",
-        },
-        "ready_elapsed_s": {k: v - started for k, v in ready.items()},
-        "ended_elapsed_s": {k: v - started for k, v in ended.items()},
-        "exit_observed_elapsed_s": {k: v - started for k, v in ended.items()},
-        "last_alive_elapsed_s": {k: v - started for k, v in last_alive.items()},
-        "engine_valid_lower_bound_s": None
-        if startup_ready_ts is None or "block-final" not in last_alive
-        else last_alive["block-final"] - startup_ready_ts,
-        "children": {label: {"pid": proc.pid, "returncode": proc.poll()} for label, proc in children.items()},
-    }
-
-    (out_dir / "supervisor_final.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    emit({"record": "final", **result})
     return 0 if status == "COMPLETE" else 1
 
 

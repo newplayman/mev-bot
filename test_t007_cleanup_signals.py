@@ -59,6 +59,7 @@ def _create_retained_fixture_dir(prefix: str) -> pathlib.Path:
 
 def _start_guard_refresher(guard_file: pathlib.Path, stop_event: threading.Event) -> threading.Thread:
     def _refresh() -> None:
+        tmp_target = guard_file.parent / f".tmp_{guard_file.name}_{os.getpid()}"
         while not stop_event.is_set():
             now = time.time()
             guard_data = {
@@ -87,7 +88,8 @@ def _start_guard_refresher(guard_file: pathlib.Path, stop_event: threading.Event
                     "reason": "log_ok",
                 },
             }
-            guard_file.write_text(json.dumps(guard_data), encoding="utf-8")
+            tmp_target.write_text(json.dumps(guard_data), encoding="utf-8")
+            os.replace(tmp_target, guard_file)
             time.sleep(0.1)
 
     t = threading.Thread(target=_refresh, daemon=True)
@@ -256,9 +258,12 @@ def test_double_term_during_cleanup_regression() -> None:
         sup_jsonl = out_dir / "supervisor.jsonl"
         deadline_start = time.monotonic() + 10.0
         while time.monotonic() < deadline_start:
+            if parent_proc.poll() is not None:
+                stdout_bytes, stderr_bytes = parent_proc.communicate()
+                pytest.fail(f"supervisor_exited_early_rc_{parent_proc.returncode} stderr={stderr_bytes.decode('utf-8', errors='replace')}")
             if sup_jsonl.exists():
                 content = sup_jsonl.read_text(encoding="utf-8", errors="replace")
-                if '"label": "block-final"' in content and '"record": "ready"' in content:
+                if '"record": "ready"' in content:
                     launched = True
                     break
             time.sleep(0.05)
@@ -351,6 +356,9 @@ def test_p4_trigger_preserves_first_reason_under_term_signal() -> None:
         sup_jsonl = out_dir / "supervisor.jsonl"
         deadline_start = time.monotonic() + 10.0
         while time.monotonic() < deadline_start:
+            if parent_proc.poll() is not None:
+                stdout_bytes, stderr_bytes = parent_proc.communicate()
+                pytest.fail(f"supervisor_exited_early_rc_{parent_proc.returncode} stderr={stderr_bytes.decode('utf-8', errors='replace')}")
             if sup_jsonl.exists():
                 content = sup_jsonl.read_text(encoding="utf-8", errors="replace")
                 if '"record": "ready"' in content:
@@ -551,4 +559,133 @@ def test_unreaped_child_writes_failure_and_null_rc() -> None:
 
     eval_msg = f"verdict=PASS, status={status}, reason={reason}, null_rc_recorded=True, degenerate=False"
     print(eval_msg)
+
+
+def test_footer_write_signal_regression_persists_firstreason_and_footer() -> None:
+    """Deterministic regression test: injects SIGTERM at supervisor_final write / footer emit.
+    Proves that cleanup handler remains active, does not crash on signal, and ensures
+    firstreason, actual returncode (1), and footer record in supervisor.jsonl persist.
+    """
+    work_dir = _create_retained_fixture_dir("t007_footer_signal_")
+    cfg_path, out_dir, fillsim_script, _p4, guard_file = _setup_dummy_workspace(work_dir, child_term_delay_s=0.2)
+
+    stop_guard = threading.Event()
+    _guard_thread = _start_guard_refresher(guard_file, stop_guard)
+
+    # Spawns supervisor process hooking Path.write_text to inject SIGTERM right before supervisor_final write
+    runner_code = f"""
+import os, pathlib, signal, sys
+from tools.chain_census.t007_cleanup_signals import run_supervisor
+
+orig_write_text = pathlib.Path.write_text
+injected = False
+
+def hooked_write_text(self, data, *args, **kwargs):
+    global injected
+    if self.name == "supervisor_final.json" and not injected:
+        injected = True
+        os.kill(os.getpid(), signal.SIGTERM)
+        import time as _t
+        _t.sleep(0.01)
+    return orig_write_text(self, data, *args, **kwargs)
+
+pathlib.Path.write_text = hooked_write_text
+
+cfg_path = pathlib.Path({repr(str(cfg_path))})
+out_dir = pathlib.Path({repr(str(out_dir))})
+fillsim_path = pathlib.Path({repr(str(fillsim_script))})
+
+rc = run_supervisor(
+    cfg_path,
+    out_dir,
+    fillsim_path,
+    max_duration_s=60.0,
+    engine_required_valid_s=3600.0,
+    startup_timeout_s=10.0,
+    guard_loop_sleep_s=0.05,
+    enforce_real_paths=False,
+)
+sys.exit(rc)
+"""
+    start_mono = time.monotonic()
+    parent_proc = subprocess.Popen(
+        [sys.executable, "-c", runner_code],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    )
+    parent_pid = parent_proc.pid
+
+    try:
+        # Wait for ready marker in supervisor.jsonl
+        launched = False
+        sup_jsonl = out_dir / "supervisor.jsonl"
+        deadline_start = time.monotonic() + 10.0
+        while time.monotonic() < deadline_start:
+            if parent_proc.poll() is not None:
+                stdout_bytes, stderr_bytes = parent_proc.communicate()
+                pytest.fail(f"supervisor_exited_early_rc_{parent_proc.returncode} stderr={stderr_bytes.decode('utf-8', errors='replace')}")
+            if sup_jsonl.exists():
+                content = sup_jsonl.read_text(encoding="utf-8", errors="replace")
+                if '"record": "ready"' in content:
+                    launched = True
+                    break
+            time.sleep(0.05)
+        assert launched, f"supervisor_failed_to_launch elapsed={time.monotonic() - start_mono:.3f}s"
+
+        # Send initial SIGTERM to trigger supervisor shutdown
+        os.kill(parent_pid, signal.SIGTERM)
+
+        # Communicate with parent_proc within 30s deadline
+        outer_deadline_s = 30.0
+        stdout_bytes, stderr_bytes = parent_proc.communicate(timeout=outer_deadline_s)
+        elapsed_total_s = time.monotonic() - start_mono
+        rc = parent_proc.returncode
+        stdout_str = stdout_bytes.decode("utf-8", errors="replace")
+        stderr_str = stderr_bytes.decode("utf-8", errors="replace")
+
+        # Assertions
+        assert rc == 1, f"expected_rc_1 got={rc} stderr={stderr_str}"
+        assert elapsed_total_s <= outer_deadline_s, f"elapsed_exceeded {elapsed_total_s:.3f} > {outer_deadline_s}"
+
+        final_path = out_dir / "supervisor_final.json"
+        assert final_path.exists(), f"missing_supervisor_final path={final_path}"
+        final_data = json.loads(final_path.read_text(encoding="utf-8"))
+
+        status = final_data.get("status")
+        reason = final_data.get("reason", "")
+        assert status == "FAILED", f"expected_status_failed got={status}"
+        assert "PARENT_SIGNAL_15" in reason, f"first_reason_not_preserved got_reason={reason}"
+
+        signals_count = final_data.get("signals_count", 0)
+        assert signals_count >= 2, f"expected_signals_count_at_least_2 got={signals_count}"
+
+        # Ensure footer persisted in supervisor.jsonl
+        jsonl_lines = [line.strip() for line in sup_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+        footer_records = [json.loads(line) for line in jsonl_lines if '"record": "final"' in line]
+        assert len(footer_records) == 1, f"footer_record_count_mismatch count={len(footer_records)}"
+        assert footer_records[0]["status"] == "FAILED"
+        assert footer_records[0]["reason"] == reason
+
+        # Check all children retired
+        children_meta = final_data.get("children", {})
+        for label, proc_info in children_meta.items():
+            child_rc = proc_info.get("returncode")
+            child_pid = proc_info.get("pid")
+            assert child_rc is not None, f"child_{label}_unreaped_rc_none pid={child_pid}"
+            try:
+                os.kill(child_pid, 0)
+                alive = True
+            except ProcessLookupError:
+                alive = False
+            assert not alive, f"child_still_alive pid={child_pid}"
+
+        eval_msg = (
+            f"verdict=PASS, rc={rc}, status={status}, signals_count={signals_count}, "
+            f"footer_persisted=True, firstreason_persisted=True, elapsed_s={elapsed_total_s:.3f}, degenerate=False"
+        )
+        print(eval_msg)
+    finally:
+        stop_guard.set()
+
 
