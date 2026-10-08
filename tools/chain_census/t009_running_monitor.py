@@ -317,9 +317,10 @@ class T009RunningMonitor:
     def fetch_log_tail(self, relative_path: str="node_log_flags.log", lines: int=100, max_bytes: int=MAX_RETURN) -> dict[str,Any]:
         if relative_path!="node_log_flags.log" or lines!=100 or not 1<=max_bytes<=MAX_RETURN: raise ValueError("log bounds not permitted")
         path=f"{self.remote_run_dir}/{relative_path}"
-        cmd=f"tail -n 100 {shlex.quote(path)} | head -c {max_bytes}"
+        cmd=f"if test -f {shlex.quote(path)}; then tail -n 100 {shlex.quote(path)} 2>/dev/null | head -c {max_bytes}; else exit 44; fi"
         rc,out,err=self.run_ssh(cmd,timeout_s=15)
-        return {"status":"OK" if rc==0 and len(out)<=max_bytes else "READ_ERROR","bytes":len(out),"value":out.decode("utf-8",errors="replace") if rc==0 and len(out)<=max_bytes else None}
+        status="OK" if rc==0 and len(out)<=max_bytes else ("MISSING" if rc==44 else "READ_ERROR")
+        return {"status":status,"exit_code":rc,"bytes":len(out),"stderr_bytes":len(err),"value":out.decode("utf-8",errors="replace") if status=="OK" else None}
 
     def run_node_streaming_summary(self) -> dict[str,Any]:
         # Acceptance is rechecked immediately before every helper execution.

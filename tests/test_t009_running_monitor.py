@@ -130,6 +130,36 @@ def test_remote_helper_rejects_overreturn_and_bad_json(tmp_path, payload, expect
     assert result["status"] == expected
 
 
+def test_state_and_log_reads_are_bounded_and_missing_is_typed(tmp_path):
+    seen = []
+    def fake(argv, **kwargs):
+        seen.append(argv[-1])
+        if "tail -n 100" in argv[-1]:
+            return subprocess.CompletedProcess(argv, 44, b"", b"")
+        if "head -c 32768" in argv[-1]:
+            return subprocess.CompletedProcess(argv, 0, b'{"status":"RUNNING"}', b"")
+        return subprocess.CompletedProcess(argv, 44, b"", b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    state = monitor.fetch_small_state_file("owner_state.json")
+    log = monitor.fetch_log_tail()
+    assert state["status"] == "OK" and state["bytes"] <= 32768
+    assert log["status"] == "MISSING"
+    assert "tail -n 100" in seen[1] and "head -c 32768" in seen[1]
+    with pytest.raises(ValueError):
+        monitor.fetch_small_state_file("../runtime_evidence.jsonl")
+
+
+def test_ssh_command_log_never_stores_full_raw_output(tmp_path):
+    def fake(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, b"X" * 100000, b"Y" * 50000)
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    result = monitor.fetch_small_state_file("owner_state.json")
+    log = monitor.commands_stdout_log.read_bytes()
+    assert result["status"] == "OVER_RETURN_LIMIT"
+    assert len(log) < 5000
+    assert b"X" * 2048 not in log
+
+
 def test_loop_runs_60_second_cycles_until_own_deadline(tmp_path):
     monitor, _ = make_monitor(tmp_path, cycle_seconds=60, max_runtime_seconds=120)
     clock = {"t": 0.0}
