@@ -1,9 +1,174 @@
 use crate::mock_server::MockTlsServer;
 use crate::types::{LiveKeys, Mode, SignedRawTx};
+use crate::{SendObservationHandle, SendStage};
 use crate::{Sender, SenderConfig};
 use rh_ctl::gate::CheckOrder;
 use rh_ctl::test_helpers::TestGateEnv;
 use std::time::Duration;
+
+#[test]
+fn observation_is_opt_in_correlated_and_write_returns_before_delayed_http_response() {
+    let mock_server = MockTlsServer::start();
+    mock_server.set_response_delay(Duration::from_millis(350));
+    let gate_env = TestGateEnv::new(0);
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: "localhost".into(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: false,
+    };
+    let keys = LiveKeys::new_test_token();
+    let (observer, handle) = SendObservationHandle::new(32);
+    let mut sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        Some(keys.clone()),
+    )
+    .expect("test sender creation failed")
+    .with_observer(observer);
+    let raw = vec![0x02, 0xf8, 0x64, 0x01, 0x02];
+    let tx = SignedRawTx {
+        order_id: "obs-order-1".into(),
+        tx_hash: format!("0x{:0>64x}", 77),
+        nonce: 1,
+        raw_bytes: raw.clone(),
+        timestamp_max: None,
+    };
+    mock_server.register_tx(&raw, &tx.tx_hash);
+    let order = CheckOrder {
+        order_id: tx.order_id.clone(),
+        quote_block: 1,
+        head_block: 1,
+        now_unix: 1.0,
+        nonce: tx.nonce,
+        worst_case_wei: 1,
+    };
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
+    let outcome = sender
+        .send_raw(&tx, Some(&keys), &permit, true)
+        .expect("mock send");
+    assert_eq!(
+        outcome.bytes_written,
+        sender.last_built_request_bytes().len()
+    );
+    let mut events = Vec::new();
+    while let Ok(event) = handle.try_recv() {
+        events.push(event);
+    }
+    let write_ns = events
+        .iter()
+        .find(|e| e.stage == SendStage::WriteComplete)
+        .expect("write-complete event")
+        .monotonic_ns
+        .unwrap();
+    assert!(
+        !events
+            .iter()
+            .any(|e| e.stage == SendStage::HttpResponseComplete),
+        "delayed response must not complete before send_raw returns"
+    );
+    std::thread::sleep(Duration::from_millis(420));
+    while let Ok(event) = handle.try_recv() {
+        events.push(event);
+    }
+    let response = events
+        .iter()
+        .find(|e| e.stage == SendStage::HttpResponseComplete)
+        .expect("HTTP response event");
+    assert!(write_ns < response.monotonic_ns.unwrap());
+    for event in &events {
+        assert_eq!(event.order_id, tx.order_id);
+        assert_eq!(event.tx_hash, tx.tx_hash);
+        assert_eq!(event.request_id, events[0].request_id);
+        assert_eq!(event.payload_len, outcome.bytes_written);
+        assert!(
+            event
+                .peer
+                .as_deref()
+                .is_none_or(|peer| peer.starts_with("127.0.0.1:"))
+        );
+    }
+    let accepted = events
+        .iter()
+        .find(|e| e.stage == SendStage::RpcAccepted)
+        .expect("RPC acceptance event");
+    assert_eq!(accepted.rpc_response_id, Some(1));
+    assert_eq!(
+        accepted.response_tx_hash.as_deref(),
+        Some(tx.tx_hash.as_str())
+    );
+    assert_eq!(handle.dropped_count(), 0);
+}
+
+#[test]
+fn observation_queue_full_drops_without_waiting_and_default_none_keeps_request_bytes() {
+    let (observer, handle) = SendObservationHandle::new(1);
+    let sample = crate::SendObservation {
+        order_id: "o".into(),
+        tx_hash: "h".into(),
+        request_id: 1,
+        connection_slot: None,
+        connection_generation: None,
+        peer: None,
+        payload_len: 3,
+        rpc_response_id: None,
+        response_tx_hash: None,
+        stage: SendStage::RequestStart,
+        monotonic_ns: None,
+        clock_error: None,
+        result: None,
+    };
+    observer.emit(sample.clone());
+    observer.emit(sample);
+    assert_eq!(handle.dropped_count(), 1);
+
+    let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(0);
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: "localhost".into(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: false,
+    };
+    let keys = LiveKeys::new_test_token();
+    let mut sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        Some(keys.clone()),
+    )
+    .expect("test sender");
+    let raw = vec![0x02, 0xf8, 0x64, 0x01, 0x03];
+    let tx = SignedRawTx {
+        order_id: "none-order".into(),
+        tx_hash: format!("0x{:0>64x}", 78),
+        nonce: 2,
+        raw_bytes: raw.clone(),
+        timestamp_max: None,
+    };
+    mock_server.register_tx(&raw, &tx.tx_hash);
+    let order = CheckOrder {
+        order_id: tx.order_id.clone(),
+        quote_block: 1,
+        head_block: 1,
+        now_unix: 1.0,
+        nonce: tx.nonce,
+        worst_case_wei: 1,
+    };
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
+    sender
+        .send_raw(&tx, Some(&keys), &permit, true)
+        .expect("mock send");
+    let expected = sender.last_built_request_bytes();
+    for _ in 0..100 {
+        if !mock_server.received_requests().is_empty() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(mock_server.received_requests()[0], expected);
+}
 
 #[test]
 fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
@@ -154,7 +319,7 @@ fn test_conditional_request_bytes() {
         order_id: tx.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-            now_unix: 1.0,
+        now_unix: 1.0,
         nonce: tx.nonce,
         worst_case_wei: 1000,
     };
@@ -170,7 +335,10 @@ fn test_conditional_request_bytes() {
     let built_bytes = sender.last_built_request_bytes();
     let built_str = String::from_utf8_lossy(&built_bytes);
 
-    let expected_cond_method = format!("\"method\":\"{}_{}Conditional\"", "eth", "sendRawTransaction");
+    let expected_cond_method = format!(
+        "\"method\":\"{}_{}Conditional\"",
+        "eth", "sendRawTransaction"
+    );
     assert!(built_str.contains(&expected_cond_method));
     assert!(built_str.contains(r#"{"timestampMax":1730000000}"#));
     assert!(built_str.contains("0x02aabb"));
@@ -202,7 +370,9 @@ fn test_negative_tls_wrong_certificate_rejected() {
     );
     let err_str = sender_res.err().unwrap().to_string();
     assert!(
-        err_str.contains("certificate not valid for name") || err_str.contains("invalid peer certificate") || err_str.contains("connection failed"),
+        err_str.contains("certificate not valid for name")
+            || err_str.contains("invalid peer certificate")
+            || err_str.contains("connection failed"),
         "Unexpected error: {err_str}"
     );
 }

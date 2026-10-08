@@ -5,6 +5,7 @@ compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
 
 pub mod classify;
 pub(crate) mod connection;
+pub mod observation;
 pub mod sender;
 pub mod tracker;
 pub mod types;
@@ -13,17 +14,18 @@ pub mod types;
 pub mod mock_server;
 
 pub use classify::{
-    classify_chain_id_response, classify_keep_alive_response, classify_receipt, classify_response,
-    ARB_SKIPPED_TOPIC0, EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM,
+    ARB_SKIPPED_TOPIC0, EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM, classify_chain_id_response,
+    classify_keep_alive_response, classify_receipt, classify_response,
 };
-pub use sender::{
-    build_production_tls_config, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT,
-};
+pub use observation::{SendObservation, SendObservationHandle, SendObserver, SendStage};
 #[cfg(any(test, feature = "test-mock"))]
 pub use sender::refuse_mode_host_accepted_in_test_build;
+pub use sender::{
+    ALLOWED_HOST, ALLOWED_PORT, Sender, SenderConfig, SenderConfigError,
+    build_production_tls_config,
+};
 pub use tracker::{
-    ReceiptCallback, ReceiptTracker, DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL,
-    RECEIPT_TIMEOUT,
+    DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL, RECEIPT_TIMEOUT, ReceiptCallback, ReceiptTracker,
 };
 pub use types::{
     ConnectionSnapshot, HaltedLatch, KeepAliveClassification, KeepAliveStatsReport, LiveKeyError,
@@ -33,4 +35,3 @@ pub use types::{
 
 #[cfg(test)]
 mod tests;
-

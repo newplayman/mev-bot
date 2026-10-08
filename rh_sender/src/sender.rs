@@ -1,14 +1,13 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
-use crate::connection::{PreWarmedConnection, PREALLOC_BUFFER_SIZE};
-use crate::types::{
-    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
-};
+use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
+use crate::observation::{SendObservation, SendObserver, SendStage};
+use crate::types::{HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx};
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender as MpscSender};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{Receiver, Sender as MpscSender, channel};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -16,7 +15,6 @@ use std::time::{Duration, Instant};
 pub const ALLOWED_HOST: &str = "sequencer.mainnet.chain.robinhood.com";
 /// The only allowed sequencer port in production.
 pub const ALLOWED_PORT: u16 = 443;
-
 
 /// Error creating Sender instance.
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone)]
@@ -29,7 +27,9 @@ pub enum SenderConfigError {
     ResolutionFailed(String),
     #[error("connection failed: {0}")]
     ConnectionFailed(String),
-    #[error("critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build")]
+    #[error(
+        "critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build"
+    )]
     TestBypassesCompiled,
     #[error("TLS configuration error: {0}")]
     TlsConfigError(String),
@@ -61,6 +61,10 @@ pub struct InFlightTx {
     pub order_id: String,
     pub tx_hash: String,
     pub connection_idx: usize,
+    pub request_id: u64,
+    pub connection_generation: u64,
+    pub peer: Option<String>,
+    pub payload_len: usize,
 }
 
 /// Low-latency transaction sender.
@@ -81,6 +85,7 @@ pub struct Sender {
     shutdown: Arc<AtomicBool>,
     reconnect_counter: Arc<AtomicU64>,
     keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
+    observer: Arc<OnceLock<Arc<SendObserver>>>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
@@ -140,10 +145,11 @@ pub fn refuse_mode_host_accepted_in_test_build(host: &str) -> bool {
 pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let client_config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()?
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let client_config =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     Ok(Arc::new(client_config))
 }
 
@@ -158,7 +164,10 @@ impl Sender {
     /// or loopback target in Refuse mode for drill and test verification.
     /// TEST-NET ranges and unspecified addresses are only accepted under
     /// cfg(any(test, feature = "test-mock")).
-    pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
+    pub fn new(
+        config: SenderConfig,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
         #[cfg(any(feature = "live", feature = "test-mock", test))]
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
@@ -171,7 +180,8 @@ impl Sender {
         // Test/test-mock: also accept TEST-NET (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24)
         // and unspecified (0.0.0.0, ::).
         #[cfg(any(test, feature = "test-mock"))]
-        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
+        let is_refuse_safe_target =
+            config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
         #[cfg(not(any(test, feature = "test-mock")))]
         let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_only(&config.host);
 
@@ -186,7 +196,9 @@ impl Sender {
             .to_socket_addrs()
             .map_err(|e| SenderConfigError::ResolutionFailed(e.to_string()))?
             .next()
-            .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
+            .ok_or_else(|| {
+                SenderConfigError::ResolutionFailed("no socket addresses found".to_string())
+            })?;
 
         let tls_config = build_production_tls_config()
             .map_err(|e| SenderConfigError::TlsConfigError(e.to_string()))?;
@@ -228,9 +240,9 @@ impl Sender {
         live_keys: Option<LiveKeys>,
     ) -> Result<Self, SenderConfigError> {
         // Pre-warm 2 keep-alive TLS connections
-        let conn0 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 0)
+        let conn0 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 0, 0)
             .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
-        let conn1 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 1)
+        let conn1 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 1, 0)
             .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
 
         let connections = [
@@ -246,6 +258,7 @@ impl Sender {
         let no_healthy_counter = Arc::new(AtomicU64::new(0));
         let reconnect_counter = Arc::new(AtomicU64::new(0));
         let keep_alive_stats = Arc::new(crate::types::KeepAliveStatsTracker::new());
+        let observer = Arc::new(OnceLock::<Arc<SendObserver>>::new());
 
         let mut worker_threads = Vec::new();
 
@@ -254,10 +267,11 @@ impl Sender {
             let connections = connections.clone();
             let halted = halted.clone();
             let shutdown = shutdown.clone();
+            let observer = observer.clone();
             let handle = thread::Builder::new()
                 .name("rh-sender-reader".to_string())
                 .spawn(move || {
-                    run_reader_loop(in_flight_rx, connections, halted, shutdown);
+                    run_reader_loop(in_flight_rx, connections, halted, shutdown, observer);
                 })
                 .expect("failed to spawn reader thread");
             worker_threads.push(handle);
@@ -301,12 +315,21 @@ impl Sender {
             shutdown,
             reconnect_counter,
             keep_alive_stats,
+            observer,
             _worker_threads: worker_threads,
         })
     }
 
     pub fn mode(&self) -> Mode {
         self.mode
+    }
+
+    /// Enable bounded, nonblocking send observations. Default sender construction leaves this disabled.
+    /// The first observer attached wins; later calls retain the original observer so the sender and
+    /// its already-running reader thread always use the same observation queue.
+    pub fn with_observer(self, observer: Arc<SendObserver>) -> Self {
+        let _ = self.observer.set(observer);
+        self
     }
 
     pub fn is_halted(&self) -> bool {
@@ -400,9 +423,13 @@ impl Sender {
         permit: &Permit<'_>,
         cli_confirmed: bool,
     ) -> Result<SendOutcome, SendError> {
+        let request_started = self.observation_timestamp();
         // 1. Check halted latch
         if self.halted.is_halted() {
-            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            let reason = self
+                .halted
+                .reason()
+                .unwrap_or_else(|| "previous failure".to_string());
             return Err(SendError::Halted(format!("sender is halted: {}", reason)));
         }
 
@@ -472,6 +499,19 @@ impl Sender {
         );
 
         self.write_buf.extend_from_slice(http_request.as_bytes());
+        let payload_len = self.write_buf.len();
+        self.emit_observation(
+            &tx.order_id,
+            &tx.tx_hash,
+            req_id,
+            None,
+            None,
+            None,
+            payload_len,
+            SendStage::RequestStart,
+            request_started,
+            None,
+        );
         *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
 
         // 4. Safety mode checks
@@ -488,11 +528,15 @@ impl Sender {
         // 5. Live mode keys & permit checks
         let effective_keys = live_keys.or(self.live_keys.as_ref());
         if effective_keys.is_none() {
-            return Err(SendError::Refused("missing LiveKeys token in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing LiveKeys token in live mode".to_string(),
+            ));
         }
 
         if !cli_confirmed {
-            return Err(SendError::Refused("missing CLI confirmation flag in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing CLI confirmation flag in live mode".to_string(),
+            ));
         }
 
         // 6. Select a healthy pre-warmed connection without inline reconnect
@@ -537,9 +581,10 @@ impl Sender {
 
         self.active_conn_idx = (conn_idx + 1) % 2;
 
-        let mut conn_guard = conn_arc.lock().map_err(|_| {
-            SendError::Transport("failed to acquire connection lock".to_string())
-        })?;
+        let mut conn_guard = conn_arc
+            .lock()
+            .map_err(|_| SendError::Transport("failed to acquire connection lock".to_string()))?;
+        let lock_acquired_at = self.observation_timestamp();
 
         let conn = match conn_guard.as_mut() {
             Some(c) if c.is_healthy() => c,
@@ -548,6 +593,21 @@ impl Sender {
                 return Err(SendError::NoHealthyConnection);
             }
         };
+
+        let peer = self.observer.get().map(|_| conn.peer_addr().to_string());
+
+        self.emit_observation(
+            &tx.order_id,
+            &tx.tx_hash,
+            req_id,
+            Some(conn_idx),
+            Some(conn.generation()),
+            peer.clone(),
+            payload_len,
+            SendStage::LockAcquired,
+            lock_acquired_at,
+            None,
+        );
 
         if permit.shutdown_requested() {
             return Err(SendError::Refused(
@@ -558,23 +618,79 @@ impl Sender {
         // 7. Direct write onto the pre-warmed socket (measure write latency)
         // NEVER reconnects inline and NEVER retries a send!
         let write_start = Instant::now();
+        let write_started_at = self.observation_timestamp();
+        self.emit_observation(
+            &tx.order_id,
+            &tx.tx_hash,
+            req_id,
+            Some(conn_idx),
+            Some(conn.generation()),
+            peer.clone(),
+            payload_len,
+            SendStage::WriteStart,
+            write_started_at,
+            None,
+        );
         let bytes_written = match conn.write_http_request(&self.write_buf) {
             Ok(n) => n,
             Err(e) => {
+                let write_error_at = self.observation_timestamp();
+                self.emit_observation(
+                    &tx.order_id,
+                    &tx.tx_hash,
+                    req_id,
+                    Some(conn_idx),
+                    Some(conn.generation()),
+                    peer.clone(),
+                    payload_len,
+                    SendStage::WriteError,
+                    write_error_at,
+                    Some(format!("write_error:{}", e.kind())),
+                );
                 conn.mark_broken();
                 self.halted.trip(&format!("write failure: {}", e));
                 return Err(SendError::Transport(e.to_string()));
             }
         };
+        let write_completed_at = self.observation_timestamp();
         let latency_ns = write_start.elapsed().as_nanos() as u64;
+        self.emit_observation(
+            &tx.order_id,
+            &tx.tx_hash,
+            req_id,
+            Some(conn_idx),
+            Some(conn.generation()),
+            peer.clone(),
+            payload_len,
+            SendStage::WriteComplete,
+            write_completed_at,
+            None,
+        );
 
         // 7. Fire-and-forget: dispatch to reader thread
         let in_flight = InFlightTx {
             order_id: tx.order_id.clone(),
             tx_hash: tx.tx_hash.clone(),
             connection_idx: conn_idx,
+            request_id: req_id,
+            connection_generation: conn.generation(),
+            peer: peer.clone(),
+            payload_len,
         };
+        let dispatched_at = self.observation_timestamp();
         let _ = self.in_flight_tx.send(in_flight);
+        self.emit_observation(
+            &tx.order_id,
+            &tx.tx_hash,
+            req_id,
+            Some(conn_idx),
+            Some(conn.generation()),
+            peer,
+            payload_len,
+            SendStage::Dispatch,
+            dispatched_at,
+            None,
+        );
 
         Ok(SendOutcome {
             order_id: tx.order_id.clone(),
@@ -583,6 +699,51 @@ impl Sender {
             latency_ns,
             connection_idx: conn_idx,
         })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_observation(
+        &self,
+        order_id: &str,
+        tx_hash: &str,
+        request_id: u64,
+        connection_slot: Option<usize>,
+        connection_generation: Option<u64>,
+        peer: Option<String>,
+        payload_len: usize,
+        stage: SendStage,
+        timestamp: Option<Result<u64, String>>,
+        result: Option<String>,
+    ) {
+        let Some(observer) = self.observer.get() else {
+            return;
+        };
+        let (monotonic_ns, clock_error) = match timestamp {
+            Some(Ok(ns)) => (Some(ns), None),
+            Some(Err(e)) => (None, Some(e)),
+            None => (None, None),
+        };
+        observer.emit(SendObservation {
+            order_id: order_id.to_string(),
+            tx_hash: tx_hash.to_string(),
+            request_id,
+            connection_slot,
+            connection_generation,
+            peer,
+            payload_len,
+            rpc_response_id: None,
+            response_tx_hash: None,
+            stage,
+            monotonic_ns,
+            clock_error,
+            result,
+        });
+    }
+
+    fn observation_timestamp(&self) -> Option<Result<u64, String>> {
+        self.observer
+            .get()
+            .map(|_| crate::observation::monotonic_timestamp())
     }
 }
 
@@ -597,10 +758,21 @@ fn run_reader_loop(
     connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     halted: HaltedLatch,
     shutdown: Arc<AtomicBool>,
+    observer: Arc<OnceLock<Arc<SendObserver>>>,
 ) {
     while !shutdown.load(Ordering::Relaxed) {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(item) => {
+                let dequeued_at = observation_timestamp(&observer);
+                emit_reader_observation(
+                    &observer,
+                    &item,
+                    SendStage::ReaderDequeue,
+                    None,
+                    None,
+                    None,
+                    dequeued_at,
+                );
                 let conn_arc = connections[item.connection_idx].clone();
                 let mut conn_guard = match conn_arc.lock() {
                     Ok(c) => c,
@@ -613,14 +785,63 @@ fn run_reader_loop(
                 let conn = match conn_guard.as_mut() {
                     Some(c) => c,
                     None => {
-                        halted.trip(&format!("missing connection: slot {} empty", item.connection_idx));
+                        halted.trip(&format!(
+                            "missing connection: slot {} empty",
+                            item.connection_idx
+                        ));
                         continue;
                     }
                 };
 
                 match conn.read_http_response() {
                     Ok((status, body)) => {
-                        let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
+                        let response_completed_at = observation_timestamp(&observer);
+                        emit_reader_observation(
+                            &observer,
+                            &item,
+                            SendStage::HttpResponseComplete,
+                            None,
+                            None,
+                            None,
+                            response_completed_at,
+                        );
+                        let classification =
+                            crate::classify::classify_response(status, &body, &item.tx_hash);
+                        let classified_at = observation_timestamp(&observer);
+                        if observer.get().is_some() {
+                            let response_value: serde_json::Value =
+                                serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
+                            let response_id =
+                                response_value.get("id").and_then(serde_json::Value::as_u64);
+                            let response_hash = response_value
+                                .get("result")
+                                .and_then(serde_json::Value::as_str)
+                                .filter(|hash| is_tx_hash(hash))
+                                .map(str::to_owned);
+                            let id_matches = response_id == Some(item.request_id);
+                            let accepted = matches!(
+                                classification,
+                                crate::types::ResponseClassification::Ok { .. }
+                            ) && id_matches;
+                            let result = Some(if id_matches {
+                                classification.as_str().to_string()
+                            } else {
+                                format!("{}:response_id_mismatch", classification.as_str())
+                            });
+                            emit_reader_observation(
+                                &observer,
+                                &item,
+                                if accepted {
+                                    SendStage::RpcAccepted
+                                } else {
+                                    SendStage::RpcError
+                                },
+                                result,
+                                response_id,
+                                response_hash,
+                                classified_at,
+                            );
+                        }
                         if classification.should_halt() {
                             let snippet: String = body.chars().take(200).collect();
                             halted.trip(&format!(
@@ -631,6 +852,16 @@ fn run_reader_loop(
                         }
                     }
                     Err(e) => {
+                        let read_error_at = observation_timestamp(&observer);
+                        emit_reader_observation(
+                            &observer,
+                            &item,
+                            SendStage::RpcError,
+                            Some(format!("transport: {}", e.kind())),
+                            None,
+                            None,
+                            read_error_at,
+                        );
                         conn.mark_broken();
                         // Transport read error on in-flight transaction halts sender
                         halted.trip(&format!("read failure: {}", e));
@@ -642,6 +873,50 @@ fn run_reader_loop(
             }
         }
     }
+}
+
+fn emit_reader_observation(
+    observer: &Arc<OnceLock<Arc<SendObserver>>>,
+    item: &InFlightTx,
+    stage: SendStage,
+    result: Option<String>,
+    rpc_response_id: Option<u64>,
+    response_tx_hash: Option<String>,
+    timestamp: Option<Result<u64, String>>,
+) {
+    if let Some(observer) = observer.get() {
+        observer.emit(SendObservation {
+            order_id: item.order_id.clone(),
+            tx_hash: item.tx_hash.clone(),
+            request_id: item.request_id,
+            connection_slot: Some(item.connection_idx),
+            connection_generation: Some(item.connection_generation),
+            peer: item.peer.clone(),
+            payload_len: item.payload_len,
+            rpc_response_id,
+            response_tx_hash,
+            stage,
+            monotonic_ns: timestamp
+                .as_ref()
+                .and_then(|result| result.as_ref().ok().copied()),
+            clock_error: timestamp.and_then(Result::err),
+            result,
+        });
+    }
+}
+
+fn observation_timestamp(
+    observer: &Arc<OnceLock<Arc<SendObserver>>>,
+) -> Option<Result<u64, String>> {
+    observer
+        .get()
+        .map(|_| crate::observation::monotonic_timestamp())
+}
+
+fn is_tx_hash(value: &str) -> bool {
+    value.len() == 66
+        && value.starts_with("0x")
+        && value.as_bytes()[2..].iter().all(u8::is_ascii_hexdigit)
 }
 
 struct MaintenanceParams {
@@ -696,8 +971,13 @@ fn run_maintenance_loop(params: MaintenanceParams) {
 
             if needs_reconnect {
                 // Re-establish OFF the hot path with a fresh TLS handshake
-                if let Ok(new_conn) = PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
-                    && let Ok(mut guard) = conn_arc.lock()
+                if let Ok(new_conn) = PreWarmedConnection::connect(
+                    addr,
+                    &host,
+                    tls_config.clone(),
+                    idx,
+                    reconnect_counter.load(Ordering::Relaxed).saturating_add(1),
+                ) && let Ok(mut guard) = conn_arc.lock()
                 {
                     *guard = Some(new_conn);
                     reconnect_counter.fetch_add(1, Ordering::SeqCst);
@@ -706,7 +986,8 @@ fn run_maintenance_loop(params: MaintenanceParams) {
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
-                && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
+                && now.duration_since(conn.last_activity())
+                    >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
             {
                 keep_alive_stats.record_sent();
                 match conn.send_keep_alive_ping() {
