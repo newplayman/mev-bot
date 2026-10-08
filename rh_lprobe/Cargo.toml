@@ -7,6 +7,10 @@ edition = "2021"
 name = "rh-lprobe"
 path = "src/main.rs"
 
+[[bin]]
+name = "rh-lprobe-ab"
+path = "src/bin/rh_lprobe_ab.rs"
+
 [lib]
 name = "rh_lprobe"
 path = "src/lib.rs"

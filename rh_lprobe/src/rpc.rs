@@ -1,11 +1,13 @@
 use serde::Deserialize;
 use serde_json::json;
+use std::path::Path;
 use std::time::Duration;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct LocalRpcClient {
     url: String,
     client: reqwest::blocking::Client,
+    bearer_token: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -25,15 +27,18 @@ pub enum RpcError {
 #[derive(Debug, Clone, Deserialize)]
 pub struct ReceiptInfo {
     pub block_number: u64,
+    pub block_hash: Option<String>,
     pub transaction_index: u64,
     pub gas_used: u64,
     pub effective_gas_price: u128,
+    pub l1_fee_wei: Option<u128>,
     pub status: u64,
 }
 
 #[derive(Debug, Clone)]
 pub struct BlockSummary {
     pub number: u64,
+    pub hash: Option<String>,
     pub timestamp: u64,
     pub tx_count: u64,
     pub tx_hashes: Vec<String>,
@@ -48,7 +53,34 @@ impl LocalRpcClient {
         Self {
             url: url.to_string(),
             client,
+            bearer_token: None,
         }
+    }
+
+    pub fn new_with_bearer_file(url: &str, path: Option<&Path>) -> Result<Self, RpcError> {
+        let mut client = Self::new(url);
+        if let Some(path) = path {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(path)
+                    .map_err(|_| RpcError::Rpc("read-RPC auth file unavailable".into()))?
+                    .permissions()
+                    .mode();
+                if mode & 0o077 != 0 {
+                    return Err(RpcError::Rpc(
+                        "read-RPC auth file must be 0600 or stricter".into(),
+                    ));
+                }
+            }
+            client.bearer_token = Some(
+                std::fs::read_to_string(path)
+                    .map_err(|_| RpcError::Rpc("read-RPC auth file unavailable".into()))?
+                    .trim()
+                    .to_string(),
+            );
+        }
+        Ok(client)
     }
 
     fn call(&self, method: &str, params: serde_json::Value) -> Result<serde_json::Value, RpcError> {
@@ -59,18 +91,26 @@ impl LocalRpcClient {
             "params": params,
         });
 
-        let resp = self.client.post(&self.url).json(&payload).send()?;
+        let mut request = self.client.post(&self.url).json(&payload);
+        if let Some(token) = &self.bearer_token {
+            request = request.bearer_auth(token);
+        }
+        let resp = request.send()?;
         let body: serde_json::Value = resp.json()?;
         if let Some(err) = body.get("error") {
             return Err(RpcError::Rpc(err.to_string()));
         }
-        body.get("result")
-            .cloned()
-            .ok_or(RpcError::MissingResult)
+        body.get("result").cloned().ok_or(RpcError::MissingResult)
     }
 
     pub fn get_transaction_count(&self, address: &str, tag: &str) -> Result<u64, RpcError> {
         let res = self.call("eth_getTransactionCount", json!([address, tag]))?;
+        let hex_str = res.as_str().ok_or(RpcError::MissingResult)?;
+        parse_hex_u64(hex_str)
+    }
+
+    pub fn get_chain_id(&self) -> Result<u64, RpcError> {
+        let res = self.call("eth_chainId", json!([]))?;
         let hex_str = res.as_str().ok_or(RpcError::MissingResult)?;
         parse_hex_u64(hex_str)
     }
@@ -128,6 +168,11 @@ impl LocalRpcClient {
             .transpose()?
             .unwrap_or(0);
 
+        let block_hash = res
+            .get("blockHash")
+            .and_then(|v| v.as_str())
+            .map(str::to_lowercase);
+
         let transaction_index = res
             .get("transactionIndex")
             .and_then(|v| v.as_str())
@@ -149,6 +194,13 @@ impl LocalRpcClient {
             .transpose()?
             .unwrap_or(0);
 
+        let l1_fee_wei = res
+            .get("l1Fee")
+            .or_else(|| res.get("l1FeeAmount"))
+            .and_then(|v| v.as_str())
+            .map(parse_hex_u128)
+            .transpose()?;
+
         let status = res
             .get("status")
             .and_then(|v| v.as_str())
@@ -158,9 +210,11 @@ impl LocalRpcClient {
 
         Ok(Some(ReceiptInfo {
             block_number,
+            block_hash,
             transaction_index,
             gas_used,
             effective_gas_price,
+            l1_fee_wei,
             status,
         }))
     }
@@ -187,6 +241,11 @@ impl LocalRpcClient {
             .transpose()?
             .unwrap_or(0);
 
+        let hash = res
+            .get("hash")
+            .and_then(|v| v.as_str())
+            .map(str::to_lowercase);
+
         let txs_array = res.get("transactions").and_then(|v| v.as_array());
         let mut tx_hashes = Vec::new();
         if let Some(arr) = txs_array {
@@ -200,6 +259,7 @@ impl LocalRpcClient {
 
         Ok(BlockSummary {
             number,
+            hash,
             timestamp,
             tx_count,
             tx_hashes,
@@ -208,13 +268,19 @@ impl LocalRpcClient {
 }
 
 fn parse_hex_u64(s: &str) -> Result<u64, RpcError> {
-    let clean = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
+    let clean = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
     u64::from_str_radix(clean, 16)
         .map_err(|e| RpcError::Rpc(format!("invalid hex integer {}: {}", s, e)))
 }
 
 fn parse_hex_u128(s: &str) -> Result<u128, RpcError> {
-    let clean = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).unwrap_or(s);
+    let clean = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
     u128::from_str_radix(clean, 16)
         .map_err(|e| RpcError::Rpc(format!("invalid hex integer {}: {}", s, e)))
 }

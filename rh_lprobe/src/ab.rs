@@ -1,0 +1,933 @@
+//! Offline-safe primitives for paired endpoint landing probes.
+//!
+//! A/B observations use different nonces for each endpoint. The only operation
+//! that fans out one identical signed transaction is `broadcast_same_tx`; it
+//! never constructs or signs transactions itself.
+
+use crate::tx::SignedProbeTx;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::PathBuf;
+use std::time::Instant;
+
+pub const AB_HARD_MAX_TRANSACTIONS: usize = 40;
+pub const AB_DEFAULT_TRANSACTIONS: usize = 10;
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Endpoint {
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub bearer_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AbConfig {
+    pub endpoints: Vec<Endpoint>,
+    #[serde(default = "default_count")]
+    pub max_transactions: usize,
+    #[serde(default)]
+    pub schedule_seed: u64,
+    pub max_fee_per_gas_wei: u128,
+    pub gas_limit: u64,
+    pub max_total_gas: u64,
+    pub max_total_fee_wei: u128,
+    pub max_l1_fee_per_tx_wei: u128,
+    pub read_rpc: String,
+    #[serde(default)]
+    pub read_rpc_bearer_file: Option<PathBuf>,
+    pub feed_url: String,
+    pub expected_address: String,
+    pub key_file: PathBuf,
+    pub stop_file: PathBuf,
+    #[serde(default)]
+    pub process_guard_files: Vec<PathBuf>,
+}
+
+fn default_count() -> usize {
+    AB_DEFAULT_TRANSACTIONS
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AbError {
+    #[error("at least two distinct endpoint names and URLs are required")]
+    EndpointSet,
+    #[error("max_transactions must be even and in 2..={AB_HARD_MAX_TRANSACTIONS}")]
+    Count,
+    #[error("gas/fee budget exceeded or overflowed")]
+    Budget,
+    #[error("stop file is present: {0}")]
+    Stopped(String),
+    #[error("endpoint {0} returned an invalid response")]
+    Response(String),
+    #[error("endpoint I/O failed: {0}")]
+    Io(String),
+    #[error("live endpoint broadcast requires the existing explicit lprobe arming contract")]
+    NotArmed,
+}
+
+/// Unforgeable outside this module: obtained only after explicit CLI/env/key/stop gates.
+#[derive(Clone)]
+pub struct SendAuthorization {
+    fingerprint: [u8; 32],
+}
+
+fn config_fingerprint(config: &AbConfig) -> Result<[u8; 32], AbError> {
+    let bytes = serde_json::to_vec(&(
+        &config.endpoints,
+        config.max_transactions,
+        config.schedule_seed,
+        config.max_fee_per_gas_wei,
+        config.max_total_gas,
+        config.max_total_fee_wei,
+        config.max_l1_fee_per_tx_wei,
+        &config.read_rpc,
+        &config.read_rpc_bearer_file,
+        &config.feed_url,
+        &config.expected_address,
+        &config.key_file,
+        &config.stop_file,
+        &config.process_guard_files,
+    ))
+    .map_err(|_| AbError::EndpointSet)?;
+    Ok(crate::tx::keccak256(&bytes))
+}
+
+impl AbConfig {
+    pub fn validate(&self) -> Result<(), AbError> {
+        if self.endpoints.len() < 2
+            || self.endpoints.len() > 8
+            || self.endpoints.iter().any(|e| {
+                let Ok(url) = reqwest::Url::parse(&e.url) else {
+                    return true;
+                };
+                e.name.trim().is_empty()
+                    || url.scheme() != "https"
+                    || url.host_str().is_none()
+                    || !url.username().is_empty()
+                    || url.password().is_some()
+                    || url.query().is_some()
+                    || url.fragment().is_some()
+                    || url.path() != "/"
+            })
+            || self
+                .endpoints
+                .iter()
+                .map(|e| &e.name)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != self.endpoints.len()
+            || self
+                .endpoints
+                .iter()
+                .map(|e| &e.url)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != self.endpoints.len()
+        {
+            return Err(AbError::EndpointSet);
+        }
+        if self.max_transactions < 2
+            || self.max_transactions > AB_HARD_MAX_TRANSACTIONS
+            || !self.max_transactions.is_multiple_of(2)
+        {
+            return Err(AbError::Count);
+        }
+        if self.gas_limit > crate::config::HARD_MAX_GAS_LIMIT
+            || self.max_fee_per_gas_wei > crate::config::COMPILED_MAX_FEE_PER_GAS_WEI
+        {
+            return Err(AbError::Budget);
+        }
+        if self.max_l1_fee_per_tx_wei == 0 {
+            return Err(AbError::Budget);
+        }
+        for value in [&self.read_rpc, &self.feed_url] {
+            let url = reqwest::Url::parse(value).map_err(|_| AbError::EndpointSet)?;
+            if !matches!(url.scheme(), "http" | "https" | "ws" | "wss")
+                || !url.username().is_empty()
+                || url.password().is_some()
+                || url.query().is_some()
+                || url.fragment().is_some()
+                || url.path() != "/"
+            {
+                return Err(AbError::EndpointSet);
+            }
+        }
+        let gas = self
+            .gas_limit
+            .checked_mul(self.max_transactions as u64)
+            .ok_or(AbError::Budget)?;
+        let fee = (self.gas_limit as u128)
+            .checked_mul(self.max_fee_per_gas_wei)
+            .and_then(|x| x.checked_add(self.max_l1_fee_per_tx_wei))
+            .and_then(|x| x.checked_mul(self.max_transactions as u128))
+            .ok_or(AbError::Budget)?;
+        if gas > self.max_total_gas || fee > self.max_total_fee_wei {
+            return Err(AbError::Budget);
+        }
+        Ok(())
+    }
+
+    pub fn check_stop(&self) -> Result<(), AbError> {
+        if self.stop_file.as_os_str().is_empty() {
+            return Err(AbError::Stopped("required stop-file path missing".into()));
+        }
+        if self.stop_file.exists() {
+            return Err(AbError::Stopped(self.stop_file.display().to_string()));
+        }
+        if let Some(path) = self.process_guard_files.iter().find(|p| p.exists()) {
+            return Err(AbError::Stopped(format!(
+                "process guard present: {}",
+                path.display()
+            )));
+        }
+        Ok(())
+    }
+
+    pub fn authorize(
+        &self,
+        live: bool,
+        acknowledge_real_send: bool,
+    ) -> Result<SendAuthorization, AbError> {
+        self.validate()?;
+        self.check_stop()?;
+        verify_no_active_engine_or_bridge()?;
+        let armed = std::env::var("RH_LPROBE_ARMED")
+            .map(|v| v == "1")
+            .unwrap_or(false);
+        if !live || !acknowledge_real_send || !armed || !self.key_file.is_file() {
+            return Err(AbError::NotArmed);
+        }
+        Ok(SendAuthorization {
+            fingerprint: config_fingerprint(self)?,
+        })
+    }
+}
+
+pub fn verify_no_active_engine_or_bridge() -> Result<(), AbError> {
+    #[cfg(test)]
+    {
+        verify_process_identity(0, "rh-lprobe-ab", &[])
+    }
+    #[cfg(all(not(test), target_os = "linux"))]
+    {
+        let entries = fs::read_dir("/proc")
+            .map_err(|_| AbError::Io("cannot enumerate /proc; refusing live mode".into()))?;
+        for entry in entries {
+            let entry = entry
+                .map_err(|_| AbError::Io("cannot enumerate /proc; refusing live mode".into()))?;
+            let Some(pid) = entry.file_name().to_string_lossy().parse::<u32>().ok() else {
+                continue;
+            };
+            if pid == std::process::id() {
+                continue;
+            }
+            let path = entry.path();
+            let cmdline = match fs::read(path.join("cmdline")) {
+                Ok(bytes) => String::from_utf8_lossy(&bytes).replace('\0', " "),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(_) => {
+                    return Err(AbError::Io(
+                        "cannot inspect process table; refusing live mode".into(),
+                    ))
+                }
+            };
+            let basename = fs::read_link(path.join("exe"))
+                .ok()
+                .and_then(|p| {
+                    p.file_name()
+                        .map(|s| s.to_string_lossy().to_ascii_lowercase())
+                })
+                .unwrap_or_default();
+            let argv: Vec<String> = cmdline.split_whitespace().map(str::to_string).collect();
+            verify_process_identity(pid, &basename, &argv)?;
+        }
+        Ok(())
+    }
+    #[cfg(all(not(test), not(target_os = "linux")))]
+    {
+        Err(AbError::Io(
+            "live mode requires Linux /proc process scan".into(),
+        ))
+    }
+}
+
+#[cfg(any(test, target_os = "linux"))]
+fn verify_process_identity(pid: u32, executable: &str, argv: &[String]) -> Result<(), AbError> {
+    let executable = executable.to_ascii_lowercase();
+    let blocked = ["rh-engine", "rh-bridge", "arb-bridge", "hotpath_bridge.py"];
+    let conflicts = blocked.iter().any(|needle| {
+        executable == *needle
+            || argv.iter().any(|arg| {
+                std::path::Path::new(arg)
+                    .file_name()
+                    .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(needle))
+            })
+    });
+    if conflicts {
+        return Err(AbError::Stopped(format!(
+            "active engine/bridge process detected (pid {pid})"
+        )));
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScheduledProbe {
+    pub pair: usize,
+    pub endpoint_index: usize,
+    pub nonce: u64,
+    pub order_in_pair: u8,
+}
+
+/// Produces randomized paired order while allocating a distinct nonce to each
+/// endpoint observation. This schedule is not a same-transaction counterfactual.
+pub fn paired_schedule(
+    endpoint_count: usize,
+    first_nonce: u64,
+    count: usize,
+    seed: u64,
+) -> Result<Vec<ScheduledProbe>, AbError> {
+    if endpoint_count < 2 || count == 0 || count > AB_HARD_MAX_TRANSACTIONS {
+        return Err(AbError::Count);
+    }
+    let mut rng = seed.max(1);
+    let pairs = count.div_ceil(2);
+    let mut out = Vec::with_capacity(count);
+    for pair in 0..pairs {
+        let a = (pair * 2) % endpoint_count;
+        let b = (a + 1) % endpoint_count;
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        let reverse = rng & 1 == 1;
+        for (offset, endpoint_index) in [a, b].into_iter().enumerate() {
+            if out.len() == count {
+                break;
+            }
+            let ordered = if reverse { 1 - offset } else { offset };
+            out.push(ScheduledProbe {
+                pair,
+                endpoint_index,
+                nonce: first_nonce
+                    .checked_add(out.len() as u64)
+                    .ok_or(AbError::Budget)?,
+                order_in_pair: ordered as u8,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EndpointResponse {
+    pub endpoint: String,
+    pub tx_hash: String,
+    pub accepted: bool,
+    pub elapsed_ns: u128,
+    pub send_start_mono_ns: u64,
+    pub response_mono_ns: u64,
+    pub error_kind: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct EndpointClient {
+    endpoint: Endpoint,
+    client: reqwest::blocking::Client,
+}
+
+impl EndpointClient {
+    pub fn new(endpoint: Endpoint) -> Result<Self, AbError> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(5))
+            .pool_max_idle_per_host(1)
+            .build()
+            .map_err(|e| AbError::Io(e.to_string()))?;
+        Ok(Self { endpoint, client })
+    }
+}
+
+/// Timing and placement evidence. A missing feed timestamp is a censored
+/// observation, never a zero-latency sample.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LandingObservation {
+    pub endpoint: String,
+    pub tx_hash: String,
+    pub nonce: u64,
+    pub send_start_mono_ns: u64,
+    pub response_mono_ns: Option<u64>,
+    pub feed_detect_mono_ns: Option<u64>,
+    pub trigger_block: u64,
+    pub receipt_block: Option<u64>,
+    pub receipt_block_hash: Option<String>,
+    pub receipt_qb_delta: Option<i64>,
+    pub transaction_index: Option<u64>,
+    pub block_tx_count: Option<u64>,
+    pub censored: bool,
+    pub keep_alive: bool,
+}
+
+pub fn verify_probe_for_config(tx: &SignedProbeTx, config: &AbConfig) -> Result<(), AbError> {
+    let address = config
+        .expected_address
+        .strip_prefix("0x")
+        .unwrap_or(&config.expected_address);
+    let mut expected = [0u8; 20];
+    hex::decode_to_slice(address, &mut expected)
+        .map_err(|_| AbError::Response("invalid expected address".into()))?;
+    crate::tx::verify_probe_tx_shape(
+        &tx.raw_bytes,
+        &expected,
+        tx.nonce,
+        config.gas_limit,
+        tx.max_fee_per_gas,
+        tx.max_priority_fee_per_gas,
+    )
+    .map_err(|_| AbError::Response("transaction violates fixed probe shape".into()))
+}
+
+pub fn detect_feed_hash(
+    messages: &[crate::feed::FeedBlockMessage],
+    tx_hash: &str,
+) -> Option<(u64, u64)> {
+    messages.iter().find_map(|message| {
+        message
+            .tx_hashes
+            .iter()
+            .any(|hash| hash.eq_ignore_ascii_case(tx_hash))
+            .then_some((message.recv_mono_ns, message.sequence_number))
+    })
+}
+
+/// Broadcasts precisely the same immutable signed bytes to each configured
+/// endpoint concurrently. Caller must have passed all arming/preflight gates.
+pub fn broadcast_same_tx(
+    tx: &SignedProbeTx,
+    endpoints: &[Endpoint],
+    config: &AbConfig,
+    _authorization: &SendAuthorization,
+) -> Result<Vec<EndpointResponse>, AbError> {
+    verify_authorization(config, _authorization)?;
+    if endpoints.len() < 2 {
+        return Err(AbError::EndpointSet);
+    }
+    if endpoints.len() != config.endpoints.len()
+        || endpoints
+            .iter()
+            .zip(&config.endpoints)
+            .any(|(a, b)| a.name != b.name || a.url != b.url || a.bearer_file != b.bearer_file)
+    {
+        return Err(AbError::EndpointSet);
+    }
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    verify_probe_for_config(tx, config)?;
+    config.check_stop()?;
+    let handles: Vec<_> = endpoints
+        .iter()
+        .cloned()
+        .map(|endpoint| {
+            let endpoint = EndpointClient::new(endpoint)?;
+            let raw = tx.raw_hex.clone();
+            let hash = tx.tx_hash.clone();
+            let config = config.clone();
+            Ok(std::thread::spawn(move || {
+                config.check_stop()?;
+                send_one(&endpoint, &raw, &hash)
+            }))
+        })
+        .collect::<Result<_, AbError>>()?;
+    handles
+        .into_iter()
+        .map(|h| {
+            h.join()
+                .map_err(|_| AbError::Io("endpoint worker panicked".into()))?
+        })
+        .collect()
+}
+
+pub fn broadcast_same_tx_clients(
+    tx: &SignedProbeTx,
+    endpoints: &[EndpointClient],
+    config: &AbConfig,
+    auth: &SendAuthorization,
+) -> Result<Vec<EndpointResponse>, AbError> {
+    verify_authorization(config, auth)?;
+    if endpoints.len() < 2
+        || endpoints.len() != config.endpoints.len()
+        || endpoints.iter().zip(&config.endpoints).any(|(a, b)| {
+            a.endpoint.name != b.name
+                || a.endpoint.url != b.url
+                || a.endpoint.bearer_file != b.bearer_file
+        })
+    {
+        return Err(AbError::EndpointSet);
+    }
+    config.check_stop()?;
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    verify_probe_for_config(tx, config)?;
+    let handles: Vec<_> = endpoints
+        .iter()
+        .map(|endpoint| {
+            let endpoint = endpoint.clone();
+            let tx = tx.clone();
+            let config = config.clone();
+            let auth = auth.clone();
+            std::thread::spawn(move || broadcast_endpoint_client(&tx, &endpoint, &config, &auth))
+        })
+        .collect();
+    handles
+        .into_iter()
+        .map(|h| {
+            h.join()
+                .map_err(|_| AbError::Io("endpoint worker panicked".into()))?
+        })
+        .collect()
+}
+
+pub fn broadcast_endpoint(
+    tx: &SignedProbeTx,
+    endpoint: &Endpoint,
+    config: &AbConfig,
+    _authorization: &SendAuthorization,
+) -> Result<EndpointResponse, AbError> {
+    verify_authorization(config, _authorization)?;
+    if !config.endpoints.iter().any(|e| {
+        e.name == endpoint.name && e.url == endpoint.url && e.bearer_file == endpoint.bearer_file
+    }) {
+        return Err(AbError::EndpointSet);
+    }
+    verify_no_active_engine_or_bridge()?;
+    config.check_stop()?;
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    verify_probe_for_config(tx, config)?;
+    let client = EndpointClient::new(endpoint.clone())?;
+    send_one(&client, &tx.raw_hex, &tx.tx_hash)
+}
+
+pub fn broadcast_endpoint_client(
+    tx: &SignedProbeTx,
+    endpoint: &EndpointClient,
+    config: &AbConfig,
+    _authorization: &SendAuthorization,
+) -> Result<EndpointResponse, AbError> {
+    verify_authorization(config, _authorization)?;
+    verify_no_active_engine_or_bridge()?;
+    if !config.endpoints.iter().any(|e| {
+        e.name == endpoint.endpoint.name
+            && e.url == endpoint.endpoint.url
+            && e.bearer_file == endpoint.endpoint.bearer_file
+    }) {
+        return Err(AbError::EndpointSet);
+    }
+    config.check_stop()?;
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    verify_probe_for_config(tx, config)?;
+    send_one(endpoint, &tx.raw_hex, &tx.tx_hash)
+}
+
+fn verify_authorization(config: &AbConfig, auth: &SendAuthorization) -> Result<(), AbError> {
+    if config_fingerprint(config)? != auth.fingerprint {
+        return Err(AbError::NotArmed);
+    }
+    Ok(())
+}
+
+fn send_one(
+    endpoint: &EndpointClient,
+    raw: &str,
+    expected_hash: &str,
+) -> Result<EndpointResponse, AbError> {
+    let start = Instant::now();
+    let send_start_mono_ns = crate::clock::mono_ns();
+    let mut request = endpoint.client.post(&endpoint.endpoint.url).json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":[raw]}));
+    if let Some(path) = &endpoint.endpoint.bearer_file {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(path)
+                .map_err(|_| AbError::Io("auth file is unavailable".into()))?
+                .permissions()
+                .mode();
+            if mode & 0o077 != 0 {
+                return Err(AbError::Io(
+                    "auth file permissions must be 0600 or stricter".into(),
+                ));
+            }
+        }
+        let token = fs::read_to_string(path)
+            .map_err(|e| AbError::Io(format!("cannot read auth file: {e}")))?;
+        request = request.bearer_auth(token.trim());
+    }
+    let result = request
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.json::<serde_json::Value>());
+    let elapsed_ns = start.elapsed().as_nanos();
+    let response_mono_ns = crate::clock::mono_ns();
+    match result {
+        Ok(v) => {
+            let got = v.get("result").and_then(|x| x.as_str()).unwrap_or("");
+            let error = v.get("error");
+            let id_matches = v.get("id").and_then(|id| id.as_u64()) == Some(1);
+            let version_matches =
+                v.get("jsonrpc").and_then(|version| version.as_str()) == Some("2.0");
+            let accepted = id_matches
+                && version_matches
+                && error.is_none()
+                && got.eq_ignore_ascii_case(expected_hash);
+            Ok(EndpointResponse {
+                endpoint: endpoint.endpoint.name.clone(),
+                tx_hash: expected_hash.to_string(),
+                accepted,
+                elapsed_ns,
+                send_start_mono_ns,
+                response_mono_ns,
+                error_kind: if accepted {
+                    None
+                } else {
+                    Some("rpc_error_or_hash_mismatch".into())
+                },
+            })
+        }
+        Err(e) => Ok(EndpointResponse {
+            endpoint: endpoint.endpoint.name.clone(),
+            tx_hash: expected_hash.to_string(),
+            accepted: false,
+            elapsed_ns,
+            send_start_mono_ns,
+            response_mono_ns,
+            error_kind: Some(
+                if e.is_timeout() {
+                    "timeout_censored"
+                } else {
+                    "transport_or_http_error"
+                }
+                .into(),
+            ),
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    #[test]
+    fn paired_schedule_uses_disjoint_nonces_and_contains_both_endpoints() {
+        let plan = paired_schedule(2, 100, 10, 77).unwrap();
+        assert_eq!(plan.len(), 10);
+        assert!(plan
+            .iter()
+            .enumerate()
+            .all(|(i, p)| p.nonce == 100 + i as u64));
+        for pair in plan.chunks_exact(2) {
+            assert_ne!(pair[0].endpoint_index, pair[1].endpoint_index);
+            assert_eq!(pair[0].pair, pair[1].pair);
+        }
+    }
+    #[test]
+    fn endpoint_count_and_budget_are_bounded() {
+        let config = AbConfig {
+            endpoints: vec![
+                Endpoint {
+                    name: "a".into(),
+                    url: "https://a.invalid".into(),
+                    bearer_file: None,
+                },
+                Endpoint {
+                    name: "b".into(),
+                    url: "https://b.invalid".into(),
+                    bearer_file: None,
+                },
+            ],
+            max_transactions: 41,
+            schedule_seed: 1,
+            max_fee_per_gas_wei: 1,
+            gas_limit: 27814,
+            max_total_gas: u64::MAX,
+            max_total_fee_wei: u128::MAX,
+            max_l1_fee_per_tx_wei: 1,
+            read_rpc: "unused".into(),
+            read_rpc_bearer_file: None,
+            feed_url: "unused".into(),
+            expected_address: "unused".into(),
+            key_file: "unused".into(),
+            stop_file: "unused".into(),
+            process_guard_files: vec![],
+        };
+        assert!(matches!(config.validate(), Err(AbError::Count)));
+    }
+
+    fn fixture_config(endpoints: Vec<Endpoint>, dir: &std::path::Path) -> AbConfig {
+        AbConfig {
+            endpoints,
+            max_transactions: 2,
+            schedule_seed: 7,
+            max_fee_per_gas_wei: 25_000_000,
+            gas_limit: 27_814,
+            max_total_gas: 100_000,
+            max_total_fee_wei: u128::MAX,
+            max_l1_fee_per_tx_wei: 1_000_000,
+            read_rpc: "http://127.0.0.1:1".into(),
+            read_rpc_bearer_file: None,
+            feed_url: "ws://127.0.0.1:1".into(),
+            expected_address: "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510".into(),
+            key_file: dir.join("unused-key-reference"),
+            stop_file: dir.join("LIVE_STOP"),
+            process_guard_files: vec![],
+        }
+    }
+
+    fn secure_fixture_dir() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        dir
+    }
+
+    fn mock_rpc_endpoint(
+        listener: TcpListener,
+        expected_hash: String,
+        response_id: u64,
+        tx: mpsc::Sender<String>,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 4096];
+            loop {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&request);
+                if let Some(split) = text.find("\r\n\r\n") {
+                    let header = &text[..split];
+                    let length = header
+                        .lines()
+                        .find_map(|line| {
+                            line.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|s| s.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if request.len() >= split + 4 + length {
+                        break;
+                    }
+                }
+            }
+            let text = String::from_utf8_lossy(&request);
+            let body = text.split_once("\r\n\r\n").unwrap().1.to_string();
+            tx.send(body).unwrap();
+            let response_body =
+                serde_json::json!({"jsonrpc":"2.0","id":response_id,"result":expected_hash})
+                    .to_string();
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", response_body.len(), response_body).unwrap();
+        })
+    }
+
+    #[test]
+    fn same_signed_bytes_are_parallel_fanned_out_and_rpc_id_is_checked() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx = crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 9, 27_814, 25_000_000, 0)
+            .unwrap();
+        let listener_a = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener_b = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tx_a, rx_a) = mpsc::channel();
+        let (tx_b, rx_b) = mpsc::channel();
+        let hash = tx.tx_hash.clone();
+        let server_a = mock_rpc_endpoint(listener_a.try_clone().unwrap(), hash.clone(), 1, tx_a);
+        let server_b = mock_rpc_endpoint(listener_b.try_clone().unwrap(), hash.clone(), 1, tx_b);
+        let endpoints = vec![
+            Endpoint {
+                name: "A".into(),
+                url: format!("http://{}", listener_a.local_addr().unwrap()),
+                bearer_file: None,
+            },
+            Endpoint {
+                name: "B".into(),
+                url: format!("http://{}", listener_b.local_addr().unwrap()),
+                bearer_file: None,
+            },
+        ];
+        let config = fixture_config(endpoints.clone(), dir.path());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let clients = endpoints
+            .into_iter()
+            .map(EndpointClient::new)
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let responses = broadcast_same_tx_clients(&tx, &clients, &config, &auth).unwrap();
+        assert_eq!(responses.len(), 2);
+        assert!(responses.iter().all(|r| r.accepted && r.tx_hash == hash));
+        let body_a: serde_json::Value = serde_json::from_str(&rx_a.recv().unwrap()).unwrap();
+        let body_b: serde_json::Value = serde_json::from_str(&rx_b.recv().unwrap()).unwrap();
+        assert_eq!(body_a["params"][0], tx.raw_hex);
+        assert_eq!(body_a["params"][0], body_b["params"][0]);
+        assert_eq!(body_a["id"], 1);
+        assert_eq!(body_b["id"], 1);
+        server_a.join().unwrap();
+        server_b.join().unwrap();
+    }
+
+    #[test]
+    fn wrong_json_rpc_id_is_not_accepted_and_stop_file_blocks_send() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 10, 27_814, 25_000_000, 0)
+                .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tx_body, rx_body) = mpsc::channel();
+        let server = mock_rpc_endpoint(
+            listener.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            99,
+            tx_body,
+        );
+        let endpoints = vec![
+            Endpoint {
+                name: "A".into(),
+                url: format!("http://{}", listener.local_addr().unwrap()),
+                bearer_file: None,
+            },
+            Endpoint {
+                name: "B".into(),
+                url: "https://b.example".into(),
+                bearer_file: None,
+            },
+        ];
+        let config = fixture_config(endpoints, dir.path());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let client = EndpointClient::new(Endpoint {
+            name: "A".into(),
+            url: format!("http://{}", listener.local_addr().unwrap()),
+            bearer_file: None,
+        })
+        .unwrap();
+        let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
+        assert!(!response.accepted);
+        assert_eq!(
+            response.error_kind.as_deref(),
+            Some("rpc_error_or_hash_mismatch")
+        );
+        let _ = rx_body.recv().unwrap();
+        server.join().unwrap();
+        std::fs::write(&config.stop_file, "stop").unwrap();
+        assert!(matches!(
+            broadcast_endpoint_client(&tx, &client, &config, &auth),
+            Err(AbError::Stopped(_))
+        ));
+    }
+
+    #[test]
+    fn feed_detection_is_hash_specific_and_preserves_arrival_timestamp() {
+        let messages = vec![crate::feed::FeedBlockMessage {
+            sequence_number: 55,
+            recv_mono_ns: 9_876,
+            recv_utc: String::new(),
+            tx_hashes: vec!["0xabc".into()],
+        }];
+        assert_eq!(detect_feed_hash(&messages, "0xABC"), Some((9_876, 55)));
+        assert_eq!(detect_feed_hash(&messages, "0xdef"), None);
+    }
+
+    #[test]
+    fn process_scan_matches_actual_bridge_script_and_engine_names() {
+        assert!(verify_process_identity(
+            91,
+            "python3",
+            &[
+                "python3".into(),
+                "/home/ubuntu/hotpath/bridge_x/src/tools/live/hotpath_bridge.py".into()
+            ]
+        )
+        .is_err());
+        assert!(verify_process_identity(92, "rh-engine", &[]).is_err());
+        assert!(verify_process_identity(93, "rh-lprobe-ab", &[]).is_ok());
+    }
+
+    #[test]
+    fn l1_fee_cap_is_reserved_in_total_budget_and_url_credentials_are_rejected() {
+        let dir = secure_fixture_dir();
+        let endpoints = vec![
+            Endpoint {
+                name: "A".into(),
+                url: "https://a.example/".into(),
+                bearer_file: None,
+            },
+            Endpoint {
+                name: "B".into(),
+                url: "https://b.example/".into(),
+                bearer_file: None,
+            },
+        ];
+        let mut config = fixture_config(endpoints, dir.path());
+        config.max_total_fee_wei = (config.gas_limit as u128)
+            * config.max_fee_per_gas_wei
+            * config.max_transactions as u128;
+        assert!(matches!(config.validate(), Err(AbError::Budget)));
+        config.max_total_fee_wei = u128::MAX;
+        config.endpoints[0].url = "https://user:secret@a.example/".into();
+        assert!(matches!(config.validate(), Err(AbError::EndpointSet)));
+    }
+}

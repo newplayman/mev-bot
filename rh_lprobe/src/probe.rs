@@ -868,9 +868,11 @@ mod tests {
     fn success_receipt(block_number: u64) -> crate::rpc::ReceiptInfo {
         crate::rpc::ReceiptInfo {
             block_number,
+            block_hash: None,
             transaction_index: 0,
             gas_used: 21_000,
             effective_gas_price: 20_000_000,
+            l1_fee_wei: None,
             status: 1,
         }
     }

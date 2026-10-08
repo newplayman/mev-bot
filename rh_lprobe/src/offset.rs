@@ -177,6 +177,7 @@ mod tests {
         fn get_block_summary(&self, block_number: u64) -> Result<BlockSummary, RpcError> {
             Ok(BlockSummary {
                 number: block_number,
+                hash: None,
                 timestamp: 0,
                 tx_count: 0,
                 tx_hashes: Vec::new(),
@@ -230,6 +231,7 @@ mod tests {
         fn get_block_summary(&self, block_number: u64) -> Result<BlockSummary, RpcError> {
             Ok(BlockSummary {
                 number: block_number,
+                hash: None,
                 timestamp: 0,
                 tx_count: 1,
                 tx_hashes: vec![format!("0x{block_number:064x}")],
