@@ -45,6 +45,15 @@ class LegDetail:
     status: str
 
 
+DEFAULT_HYPOTHETICAL_ANCHOR_ASSUMPTION = {
+    "assumed_anchor_rule": "block_number - 1",
+    "assumed_anchor_block_delta": 1,
+    "is_empirical": False,
+    "status": "ASSUMPTION_ONLY_NOT_EMPIRICAL",
+    "reason": "历史离线语料未录制我方引擎前置评估绝对时刻与块触发log，实测delta无法取证标记为UNKNOWN；delta=1仅为理论假设，严禁断言为实测delta1",
+}
+
+
 @dataclass
 class ConfirmedThreeLegTxFact:
     tx_hash: str
@@ -53,7 +62,7 @@ class ConfirmedThreeLegTxFact:
     transaction_index: int
     segment: str
     actual_timestamp: Optional[str]  # "UNKNOWN" due to no raw block header timestamp
-    anchor_block_delta: int  # Evaluated against self anchor (block - anchor)
+    anchor_block_delta: Optional[int]  # UNKNOWN (None) due to no empirical self assessment anchor
     competition_latency_ms: str  # "UNKNOWN"
     invoker_from: str
     invoker_to: str
@@ -297,6 +306,14 @@ def extract_and_classify_three_leg_facts(
         "standard_v3_pure_net_usd": 0.0,
         "standard_uniswap_clean_count": 0,
         "custom_fork_count": 0,
+        "graph_type": "HISTORICAL_KNOWN_POOL_EXPANSION_GRAPH",
+        "graph_name_cn": "历史已知池扩展图 (1359池)",
+        "production_resident_graph_name_cn": "生产驻留白名单图 (Uniswap Clean核)",
+        "production_resident_coverage_count": 0,
+        "production_resident_coverage_pct": 0.0,
+        "census_causal_join_status": "UNKNOWN",
+        "census_causal_join_reason": "历史语料缺乏全链同窗原始日志触发流，因果join无法成立，分母退化 (DEGENERATE)",
+        "hypothetical_anchor_assumption": DEFAULT_HYPOTHETICAL_ANCHOR_ASSUMPTION,
         "by_segment": {},
         "total_confirmed_gross_usd": 0.0,
         "total_gas_usd": 0.0,
@@ -438,6 +455,8 @@ def extract_and_classify_three_leg_facts(
 
             if is_std_clean:
                 stats["standard_uniswap_clean_count"] += 1
+                if wl_supported:
+                    stats["production_resident_coverage_count"] += 1
             elif is_closed is True:
                 stats["custom_fork_count"] += 1
 
@@ -446,9 +465,10 @@ def extract_and_classify_three_leg_facts(
             if gas is not None:
                 stats["total_gas_usd"] += float(gas)
 
-            # Block delta: evaluated strictly against self anchor (anchor = blk - 1 -> delta = 1)
-            # Segment start subtraction is strictly prohibited.
-            anchor_block_delta = 1
+            # Anchor block delta: empirical self assessment is UNKNOWN (None)
+            # because offline corpus lacks pre-evaluation monotonic clocks / external triggers.
+            # Hypothetical anchor = block - 1 is explicitly separated in hypothetical_anchor_assumption.
+            anchor_block_delta = None
 
             nonce_raw = row.get("nonce")
             nonce_val = str(nonce_raw) if nonce_raw is not None else "UNKNOWN_NOT_IN_BASIS"
@@ -495,6 +515,10 @@ def extract_and_classify_three_leg_facts(
             facts.append(fact)
 
     stats["distinct_tx_count"] = len(facts)
+    if stats["whitelist_supported_count"] > 0:
+        stats["production_resident_coverage_pct"] = round(
+            (stats["production_resident_coverage_count"] / stats["whitelist_supported_count"]) * 100.0, 4
+        )
     return facts, stats, pool_meta_all, whitelist_pools_all
 
 
@@ -546,7 +570,7 @@ def export_facts_to_csv(facts: List[ConfirmedThreeLegTxFact], out_csv: Path) -> 
                     "block_number": fact.block_number,
                     "transaction_index": fact.transaction_index,
                     "segment": fact.segment,
-                    "anchor_block_delta": fact.anchor_block_delta,
+                    "anchor_block_delta": fact.anchor_block_delta if fact.anchor_block_delta is not None else "UNKNOWN",
                     "competition_latency_ms": fact.competition_latency_ms,
                     "actual_timestamp": "UNKNOWN",
                     "invoker_from": fact.invoker_from,

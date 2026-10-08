@@ -1,0 +1,237 @@
+{
+  "manifest_version": "2.0.0",
+  "total_corpus_files": 10,
+  "total_corpus_bytes": 67033372,
+  "max_bytes_safety_limit": 21474836480,
+  "safety_limit_triggered": false,
+  "files": [
+    {
+      "id": "p3_final_report",
+      "name": "P3 24H Final Census Report",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/P3_REPORT_24H_CN.md",
+      "exists": true,
+      "size_bytes": 18077,
+      "sha256": "f296288e71548d99f16c12fb1cfa6a8932714aadbf299980fd0211aa55572ae5",
+      "category": "MACRO_REPORT",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5",
+        "seg6"
+      ],
+      "block_range": [
+        81709409,
+        82509728
+      ],
+      "window_hours": 22.643,
+      "typed_state_coverage": "NONE_TEXT_REPORT",
+      "ticks_coverage": "NONE",
+      "pool_whitelist_coverage": "SUMMARY_ONLY"
+    },
+    {
+      "id": "t010_interim",
+      "name": "T-010 Census Interim Decision & Boundaries",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_INTERIM.md",
+      "exists": true,
+      "size_bytes": 2928,
+      "sha256": "b01958ec2d06677579c74ef91ff6ae513e126156ee50faaa3f67ea46b71ddedd",
+      "category": "INTERIM_DECISION",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5",
+        "seg6"
+      ],
+      "block_range": [
+        81709409,
+        82509728
+      ],
+      "window_hours": 22.643,
+      "typed_state_coverage": "BOUNDED_DECISION_BOUNDARIES",
+      "ticks_coverage": "NONE",
+      "pool_whitelist_coverage": "STANDARD_V3_155_TX_SUBSET"
+    },
+    {
+      "id": "basis_final_six_segments",
+      "name": "P3 Six Segments Final Ground Truth Basis",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_seg6_extraction/basis_final_six_segments.jsonl",
+      "exists": true,
+      "size_bytes": 29271343,
+      "sha256": "52964ed7e507003005cb3083af2a944a67519f7f2ec80f864c6011bf20924ed5",
+      "category": "TRANSACTION_GROUND_TRUTH",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5",
+        "seg6"
+      ],
+      "block_range": [
+        81709345,
+        82509728
+      ],
+      "window_hours": 22.643,
+      "typed_state_coverage": "RECEIPT_AND_STATIC_POOL_METADATA_ONLY",
+      "ticks_coverage": "STATIC_SPACING_ONLY_NO_DYNAMIC_TICKS",
+      "pool_whitelist_coverage": "WATCHLIST_TAGGED_PER_TX"
+    },
+    {
+      "id": "t005_basis_five_segments",
+      "name": "P3 Segments 1-5 Basis (Old T005 Denominator)",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl",
+      "exists": true,
+      "size_bytes": 26217406,
+      "sha256": "2d51e3f6ace4e414740d8805e066c64b7adcaa64a94b8ec0af9c03ab38dbd3b1",
+      "category": "TRANSACTION_GROUND_TRUTH_LEGACY_5SEG",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5"
+      ],
+      "block_range": [
+        81709345,
+        82415567
+      ],
+      "window_hours": 19.9998,
+      "typed_state_coverage": "RECEIPT_AND_STATIC_POOL_METADATA_ONLY",
+      "ticks_coverage": "STATIC_SPACING_ONLY_NO_DYNAMIC_TICKS",
+      "pool_whitelist_coverage": "WATCHLIST_TAGGED_PER_TX"
+    },
+    {
+      "id": "t007_endstates",
+      "name": "T-007 Historic Endstates (2-Leg V3 Only)",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_endstates.jsonl",
+      "exists": true,
+      "size_bytes": 7505523,
+      "sha256": "12b9f54369fc1bbb610f9bd6e224130c221a7a3fa4e6821231071cd07452f5b5",
+      "category": "HISTORIC_POOL_ENDSTATES",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5"
+      ],
+      "block_range": [
+        81709345,
+        82415567
+      ],
+      "window_hours": 19.9998,
+      "typed_state_coverage": "TWO_LEG_ENDSTATES_ONLY_NO_THREE_LEG",
+      "ticks_coverage": "V3_SQRT_PRICE_ONLY_NO_FULL_TICKS",
+      "pool_whitelist_coverage": "TWO_LEG_POOLS_ONLY"
+    },
+    {
+      "id": "t010_tri_standard_state_actual",
+      "name": "Single Point Standard Tri-Pool State Actual",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_current_tri_standard_state_actual.json",
+      "exists": true,
+      "size_bytes": 189164,
+      "sha256": "a6781c0b30d27fc7a5f5ffd877f996be4c5d8cc55b49daa5cd5aed2acc5e2980",
+      "category": "SINGLE_POINT_RPC_STATE",
+      "segments_covered": [
+        "point_snapshot_block_83357308"
+      ],
+      "block_range": [
+        83357308,
+        83357308
+      ],
+      "window_hours": 0.0,
+      "typed_state_coverage": "POINT_STATE_3_POOLS_SLOT0_ONLY",
+      "ticks_coverage": "POINT_CURRENT_TICKS_ONLY",
+      "pool_whitelist_coverage": "SPECIFIC_3_POOLS_ONLY"
+    },
+    {
+      "id": "p4_report_t023c",
+      "name": "P4 Window Replay & Candidate Closure Report",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/REPORT-T023c.md",
+      "exists": true,
+      "size_bytes": 29382,
+      "sha256": "181a50d68346c476c4b95d34d5b3ecb3cdf786d5ecced4d214a4bd5ae7b1c472",
+      "category": "ENGINE_CLOSURE_REPORT",
+      "segments_covered": [
+        "600s_live_window"
+      ],
+      "block_range": [
+        83344600,
+        83345200
+      ],
+      "window_hours": 0.1667,
+      "typed_state_coverage": "CLOSURE_REPORT_TEXT",
+      "ticks_coverage": "NONE",
+      "pool_whitelist_coverage": "RESIDENT_POOL_WATCHLIST"
+    },
+    {
+      "id": "p4_report_t018",
+      "name": "P4 Shadow Execution & End-State Report",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/REPORT-T018.md",
+      "exists": true,
+      "size_bytes": 6520,
+      "sha256": "6c44c03ced3b2730d3ed776d3e6fc06cc6161fe47778f9095610a05c6e28e0c3",
+      "category": "SHADOW_EXECUTION_REPORT",
+      "segments_covered": [
+        "65m_shadow_window"
+      ],
+      "block_range": [
+        83330000,
+        83334000
+      ],
+      "window_hours": 1.0833,
+      "typed_state_coverage": "SHADOW_FILL_LOGS",
+      "ticks_coverage": "NONE",
+      "pool_whitelist_coverage": "SHADOW_WATCHLIST"
+    },
+    {
+      "id": "w3leg_1359_watchlist",
+      "name": "Full 1359 Pool Engineering Watchlist",
+      "path": "ops/t2/feed/T010W-logs/b-stage3/w3leg_1359_watchlist.json",
+      "exists": true,
+      "size_bytes": 939413,
+      "sha256": "b0b6eae88526b4c3908c5d6425e722beb43b620135d070b6b8cdab8c49fc6e39",
+      "category": "WATCHLIST_EXPORT",
+      "segments_covered": [
+        "seg1",
+        "seg2",
+        "seg3",
+        "seg4",
+        "seg5",
+        "seg6"
+      ],
+      "block_range": [
+        81709409,
+        82509728
+      ],
+      "window_hours": 22.643,
+      "typed_state_coverage": "STATIC_POOL_METADATA_ONLY",
+      "ticks_coverage": "TICK_SPACING_ONLY_NO_DYNAMIC_TICKS",
+      "pool_whitelist_coverage": "FULL_1359_POOLS"
+    },
+    {
+      "id": "c_engine_binary",
+      "name": "Frozen C-Engine rh-w3leg-shadow Binary",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+      "exists": true,
+      "size_bytes": 2853616,
+      "sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+      "category": "COMPILED_ENGINE_BINARY",
+      "segments_covered": [
+        "frozen_release"
+      ],
+      "block_range": [
+        0,
+        0
+      ],
+      "window_hours": 0.0,
+      "typed_state_coverage": "COMPILED_EXECUTABLE_READ_ONLY",
+      "ticks_coverage": "N_A",
+      "pool_whitelist_coverage": "LOADS_1359_WATCHLIST"
+    }
+  ]
+}

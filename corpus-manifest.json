@@ -1,7 +1,7 @@
 {
   "manifest_version": "2.0.0",
   "total_corpus_files": 10,
-  "total_corpus_bytes": 67030802,
+  "total_corpus_bytes": 67033372,
   "max_bytes_safety_limit": 21474836480,
   "safety_limit_triggered": false,
   "files": [
@@ -153,8 +153,8 @@
       "name": "P4 Window Replay & Candidate Closure Report",
       "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/REPORT-T023c.md",
       "exists": true,
-      "size_bytes": 26812,
-      "sha256": "fbfffb71e5257cf11d83aa64a360481f4ac02f964acc0dbd2eb974cdd062243a",
+      "size_bytes": 29382,
+      "sha256": "181a50d68346c476c4b95d34d5b3ecb3cdf786d5ecced4d214a4bd5ae7b1c472",
       "category": "ENGINE_CLOSURE_REPORT",
       "segments_covered": [
         "600s_live_window"

@@ -2,7 +2,7 @@
 """
 tools/w3leg_replay/replay_engine.py
 
-Replay discovery analysis engine for T-010W B3.
+Replay discovery analysis engine for T-010W B4.
 Strictly adheres to:
 1. No pre-baked conclusion sentences: all conclusions are dynamically assembled from variables.
 2. No adjectives replacing calculations: all metrics include absolute numbers, percentages, and deltas.
@@ -11,8 +11,11 @@ Strictly adheres to:
 4. Strict 4-tier denominator separation + 2 hypotheses separation:
    - Hypothesis 1: Conditional topology experiment on receipt 3-pool touch
    - Hypothesis 2: Block causal stream (missing in offline basis, marked DEGENERATE/UNKNOWN)
-5. Missing metadata (229 txs) marked UNKNOWN closure, never claimed proven unclosed.
-6. Reflects real Rust CLI discovery across 3 budget tiers (64, 128, 256).
+5. 1359-pool graph strictly labeled as HISTORICAL_KNOWN_POOL_EXPANSION_GRAPH,
+   cross-verified against production resident whitelist graph (Uniswap Clean core).
+6. Anchor block delta: empirical status is UNKNOWN (no self assessment clock in basis);
+   hypothetical anchor = block - 1 is explicitly separated as an analytical assumption.
+7. Latency: cold-startup process wall distribution vs Rust CLI CPU enum UNKNOWN assertion.
 """
 from __future__ import annotations
 
@@ -45,9 +48,11 @@ class FullReplayDiscoveryResult:
     tier4_standard_v3_factory: DenominatorTierMetric
     tier4_standard_uniswap_clean: DenominatorTierMetric
     tier_causal_state: DenominatorTierMetric
+    production_resident_coverage: Dict[str, Any]
     legacy_5seg_comparison: Dict[str, Any]
     adapter_report: Dict[str, Any]
     diagnostics: Dict[str, Any]
+    assumptions: Dict[str, Any]
     assembled_verdict: str
 
 
@@ -120,7 +125,7 @@ def run_full_replay_analysis(
     stats_6seg: Dict[str, Any],
     stats_5seg: Dict[str, Any],
     adapter_report: AdapterExecutionReport,
-    analysis_utc: str = "2026-10-08T16:20:00Z",
+    analysis_utc: str = "2026-10-08T16:45:00Z",
 ) -> FullReplayDiscoveryResult:
     """
     Executes full multi-tier replay analysis without any hardcoded conclusion text.
@@ -131,6 +136,8 @@ def run_full_replay_analysis(
     wl_6seg = stats_6seg["whitelist_supported_count"]
     std_v3_6seg = stats_6seg["standard_v3_pure_count"]
     std_clean_6seg = stats_6seg["standard_uniswap_clean_count"]
+    prod_cov_count = stats_6seg["production_resident_coverage_count"]
+    prod_cov_pct = stats_6seg["production_resident_coverage_pct"]
 
     # Tier 1: All 3-swap
     t1 = evaluate_tier(
@@ -154,17 +161,16 @@ def run_full_replay_analysis(
         custom_reason=f"有效闭环 n={closed_6seg} 笔拓扑可闭合率 100.0% ({closed_6seg}/{closed_6seg})；精确报价发现率无法折算，原因是历史tick/reserve输入缺失",
     )
 
-    # Tier 3: Engineering Whitelist
-    # Baseline comparison uses budget=64 tier
+    # Tier 3: Historical Known Pool Expansion Graph (1359 pools)
     b64 = adapter_report.budget_tiers[0]
     t3 = evaluate_tier(
         tier_id="tier3_whitelist_supported",
-        name="工程白名单可支持子集 (6段)",
+        name="历史已知池扩展图支持子集 (1359池, 6段)",
         total=wl_6seg,
         topo_matches=b64.discovered_count,
         profitable_quotes=None,
         causal_proven=False,
-        custom_reason=f"在{adapter_report.watchlist_pool_count}个白名单池完整图上以历史receipt三池触碰条件拓扑实验运行真实Rust CLI (budget={b64.budget})：候选发现率={b64.discovery_rate_pct}% ({b64.discovered_count}/{wl_6seg})，预算耗尽率={b64.budget_exhausted_pct}% ({b64.budget_exhausted_count}/{wl_6seg})；精确报价发现率无法折算，原因是历史tick/reserve输入缺失",
+        custom_reason=f"在{adapter_report.watchlist_pool_count}个历史已知池扩展图上以历史receipt三池触碰条件拓扑实验运行真实Rust CLI (budget={b64.budget})：候选发现率={b64.discovery_rate_pct}% ({b64.discovered_count}/{wl_6seg})，预算耗尽率={b64.budget_exhausted_pct}% ({b64.budget_exhausted_count}/{wl_6seg})；严禁冒称生产发现率；精确报价发现率无法折算，原因是历史tick/reserve输入缺失",
     )
 
     # Tier 4a: Standard Uniswap V3 pure factory
@@ -199,6 +205,17 @@ def run_full_replay_analysis(
         causal_proven=False,
     )
 
+    # Production Resident Graph Coverage Metric
+    production_resident_coverage = {
+        "graph_name": "生产驻留白名单图 (Uniswap Clean核)",
+        "production_resident_covered_count": prod_cov_count,
+        "expansion_whitelist_total_count": wl_6seg,
+        "production_resident_coverage_pct": prod_cov_pct,
+        "non_resident_custom_fork_count": wl_6seg - prod_cov_count,
+        "non_resident_custom_fork_pct": round(((wl_6seg - prod_cov_count) / wl_6seg) * 100.0, 4) if wl_6seg else 0.0,
+        "verdict": f"生产驻留图仅覆盖白名单交易的 {prod_cov_pct}% ({prod_cov_count}/{wl_6seg})，其余 {round(((wl_6seg - prod_cov_count)/wl_6seg)*100.0, 2)}% ({wl_6seg - prod_cov_count}笔) 依赖历史已知池扩展图，严禁给扩展图冒称生产发现率",
+    }
+
     # Legacy 5seg comparison
     total_5seg = stats_5seg["distinct_tx_count"]
     diff_5_6 = total_6seg - total_5seg
@@ -216,6 +233,28 @@ def run_full_replay_analysis(
     # Format multi-budget comparison lines
     budget_comparison_data = [asdict(b) for b in adapter_report.budget_tiers]
 
+    assumptions = {
+        "hypothetical_anchor": {
+            "rule": "block_number - 1",
+            "assumed_block_delta": 1,
+            "is_empirical": False,
+            "status": "ASSUMPTION_ONLY_NOT_EMPIRICAL",
+            "reason": "历史离线语料未录制自身前置评估绝对时刻与块触发log，实测delta无法取证标记为UNKNOWN；delta=1仅为理论分析假设，严禁断言为实测delta1",
+        },
+        "conditional_topology_touch": {
+            "rule": "假定对手成交所触及的3个池作为当前块触发池",
+            "is_empirical": True,
+            "status": "CONDITIONAL_EXPERIMENT_ONLY",
+            "reason": "仅为receipt条件拓扑能力测试，不能等同于同块/qb+1真实因果发现率",
+        },
+        "census_causal_join": {
+            "rule": "同窗外部交易触发raw日志因果连接",
+            "is_empirical": False,
+            "status": "UNKNOWN_DEGENERATE",
+            "reason": "离线语料缺失全链同窗原始日志流，分母退化为0 (n=0, DEGENERATE)，因果join无法成立",
+        },
+    }
+
     diagnostics = {
         "total_6seg_distinct": total_6seg,
         "valid_closed_cycles_6seg": closed_6seg,
@@ -229,30 +268,36 @@ def run_full_replay_analysis(
         "causal_state_count": 0,
         "causal_state_status": "DEGENERATE",
         "adapter_execution_mode": adapter_report.mode,
+        "c4_source_ready_delivered": adapter_report.c4_source_ready_delivered,
         "c_engine_binary_path": adapter_report.binary_path,
         "c_engine_binary_sha256": adapter_report.binary_sha256,
         "c_engine_source_commit": adapter_report.source_commit,
         "watchlist_path": adapter_report.watchlist_path,
         "watchlist_sha256": adapter_report.watchlist_sha256,
         "watchlist_pool_count": adapter_report.watchlist_pool_count,
+        "graph_type": adapter_report.graph_type,
         "budget_tiers": budget_comparison_data,
         "hypothesis_1_conditional_experiment": adapter_report.hypothesis_1_conditional_experiment,
         "hypothesis_2_causal_stream": adapter_report.hypothesis_2_causal_stream,
-        "actual_timestamp_status": "UNKNOWN",
+        "empirical_anchor_status": "UNKNOWN",
         "competition_latency_status": "UNKNOWN",
+        "c2_uncertainty_benchmark": adapter_report.c2_uncertainty_benchmark_summary,
     }
 
     verdict_lines = [
         f"分母四层严格分离: 1) 3-swap总体 n={total_6seg} 笔 (已知净额 {stats_6seg['net_known_count']} 笔, 净额 ${stats_6seg['total_net_usd']:.2f} USD);",
         f"2) 有效3币3池闭环 n={closed_6seg} 笔 (占总数 {round((closed_6seg/total_6seg)*100, 2)}%, 另有元数据缺失交易 {meta_missing_6seg} 笔标记为 UNKNOWN 闭环, 严禁称证明非闭环);",
-        f"3) 工程白名单子集 n={wl_6seg} 笔 (占闭环 {round((wl_6seg/closed_6seg)*100, 2)}%);",
-        f"4) 标准V3工厂子集 n={std_v3_6seg} 笔 (与T010_INTERIM 155笔已知净额完全一致, 差值 0, 净额 ${stats_6seg['standard_v3_pure_net_usd']:.2f} USD), 标准Uniswap clean无Hook子集 n={std_clean_6seg} 笔;",
-        f"两套假设严格分离: 假设1(历史receipt三池触碰条件拓扑实验)在完整{adapter_report.watchlist_pool_count}池图上调用真实Rust CLI: budget={b64.budget} 候选发现率={b64.discovery_rate_pct}% ({b64.discovered_count}/{wl_6seg}), 截断率={b64.budget_exhausted_pct}%;",
+        f"3) 历史已知池扩展图支持子集 n={wl_6seg} 笔 (占闭环 {round((wl_6seg/closed_6seg)*100, 2)}%);",
+        f"4) 标准V3工厂纯子集 n={std_v3_6seg} 笔 (与T010_INTERIM 155笔已知净额完全一致, 差值 0, 净额 ${stats_6seg['standard_v3_pure_net_usd']:.2f} USD), 标准Uniswap clean无Hook子集 n={std_clean_6seg} 笔;",
+        f"生产驻留图核覆盖: 生产驻留图(Uniswap Clean核)覆盖白名单交易 {prod_cov_count}/{wl_6seg} 笔 ({prod_cov_pct}%), 其余 {wl_6seg - prod_cov_count} 笔为第三方分叉/定制池, 严禁给1359扩展图冒称生产发现率;",
+        f"两套假设严格分离: 假设1(历史receipt三池触碰条件拓扑实验)在{adapter_report.watchlist_pool_count}池扩展图上调用真实Rust CLI: budget={b64.budget} 候选发现率={b64.discovery_rate_pct}% ({b64.discovered_count}/{wl_6seg}), 截断率={b64.budget_exhausted_pct}%;",
         f"假设2(块级因果流触发)离线缺少全量事件流, 分母 n=0 (判定: DEGENERATE, 状态: UNKNOWN, 严禁将对手成交池当作提前已知触发);",
         f"因果状态子分母: n=0 笔 (判定: {t_causal.status}, 原因: {t_causal.status_reason});",
-        f"真实Rust CLI 3档预算对照: budget=64 发现率={b64.discovery_rate_pct}% (截断率={b64.budget_exhausted_pct}%, Rust CPU P50={b64.rust_cpu_p50_us} μs); budget={adapter_report.budget_tiers[1].budget} 发现率={adapter_report.budget_tiers[1].discovery_rate_pct}% (截断率={adapter_report.budget_tiers[1].budget_exhausted_pct}%, Rust CPU P50={adapter_report.budget_tiers[1].rust_cpu_p50_us} μs); budget={adapter_report.budget_tiers[2].budget} 发现率={adapter_report.budget_tiers[2].discovery_rate_pct}% (截断率={adapter_report.budget_tiers[2].budget_exhausted_pct}%, Rust CPU P50={adapter_report.budget_tiers[2].rust_cpu_p50_us} μs);",
+        f"真实Rust CLI 3档预算对照: budget=64 发现率={b64.discovery_rate_pct}% (截断率={b64.budget_exhausted_pct}%, 冷启动Wall P50={b64.cold_startup_timing['p50_ms']} ms, Rust CPU enum={b64.rust_cpu_enum_status}); budget={adapter_report.budget_tiers[1].budget} 发现率={adapter_report.budget_tiers[1].discovery_rate_pct}% (截断率={adapter_report.budget_tiers[1].budget_exhausted_pct}%, 冷启动Wall P50={adapter_report.budget_tiers[1].cold_startup_timing['p50_ms']} ms); budget={adapter_report.budget_tiers[2].budget} 发现率={adapter_report.budget_tiers[2].discovery_rate_pct}% (截断率={adapter_report.budget_tiers[2].budget_exhausted_pct}%, 冷启动Wall P50={adapter_report.budget_tiers[2].cold_startup_timing['p50_ms']} ms);",
         f"精确报价发现率: UNKNOWN (无法折算，原因是离线环境未导出逐块三池动态reserve/tick状态，禁止伪造quote);",
-        f"对手块差与时间差: 对手块差基于自身评估anchor为1块差 (delta=1)，竞争时间差为 UNKNOWN (无法折算，原因是历史语料缺逐块原始接收时钟与我方前置anchor时间戳，严禁交易块减segment起点假冒竞争时间差);",
+        f"自身评估anchor与块差: 实测块差为 UNKNOWN (无法折算，原因是离线历史语料未录制我方引擎前置评估时钟与真实自身评估anchor，不允许断言实测delta1；假设anchor=block-1单独列为分析假设: assumed_delta=1);",
+        f"竞争时间差: UNKNOWN (无法折算，原因是历史语料缺逐块原始接收时钟与我方前置anchor时间戳，严禁交易块减segment起点假冒竞争时间差);",
+        f"C2不确定性测量: 重复启动5次测得输出集合确定性状态为 {adapter_report.c2_uncertainty_benchmark_summary.get('order_determinism_verdict', 'EMPIRICAL_BENCHMARKED')}.",
     ]
     assembled_verdict = " ".join(verdict_lines)
 
@@ -264,8 +309,10 @@ def run_full_replay_analysis(
         tier4_standard_v3_factory=t4_v3,
         tier4_standard_uniswap_clean=t4_clean,
         tier_causal_state=t_causal,
+        production_resident_coverage=production_resident_coverage,
         legacy_5seg_comparison=legacy_5seg,
         adapter_report=asdict(adapter_report),
         diagnostics=diagnostics,
+        assumptions=assumptions,
         assembled_verdict=assembled_verdict,
     )
