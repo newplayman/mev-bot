@@ -1,0 +1,31 @@
+{
+  "ab": {
+    "endpoints": [
+      {
+        "name": "SEQUENCER",
+        "url": "https://sequencer.mainnet.chain.robinhood.com/"
+      }
+    ],
+    "max_transactions": 30,
+    "schedule_seed": 20261008,
+    "max_fee_per_gas_wei": 50000000,
+    "gas_limit": 50000,
+    "max_total_gas": 1500000,
+    "max_total_fee_wei": 3000000000000000,
+    "max_l1_fee_per_tx_wei": 100000000000,
+    "read_rpc": "http://127.0.0.1:8547/",
+    "read_rpc_bearer_file": null,
+    "feed_url": "wss://feed.mainnet.chain.robinhood.com/",
+    "expected_address": "0x25Fdb76Eb2208a6f03231eF3FC8076cAbd316726",
+    "key_file": "/home/ubuntu/rhlive/secrets/signer.key",
+    "stop_file": "/home/ubuntu/rhlive/run/LIVE_STOP",
+    "process_guard_files": [
+      "/home/ubuntu/rhlive/run/ACTIVE_PIDS",
+      "/home/ubuntu/rhlive/run/BRIDGE_ACTIVE_PIDS",
+      "/home/ubuntu/rhlive/run/OTHER_ACCOUNT_SENDER_ACTIVE",
+      "/data/census_work/P4_WINDOW"
+    ]
+  },
+  "baseline_path": "calldata-baseline.json",
+  "intent_manifest": null
+}

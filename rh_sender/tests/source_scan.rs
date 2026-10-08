@@ -82,6 +82,7 @@ fn test_broadcast_method_string_appears_in_exactly_one_function_in_src() {
     let expected_functions = [
         "src/sender.rs::send_raw".to_string(),
         "src/sender.rs::send_probe_raw".to_string(),
+        "src/sender.rs::send_compare_raw".to_string(),
     ];
     for f in &distinct_functions {
         assert!(
@@ -120,4 +121,3 @@ fn test_rh_sender_probe_bin_contains_no_sending_or_signing_primitives() {
         );
     }
 }
-

@@ -11,6 +11,10 @@ path = "src/main.rs"
 name = "rh-lprobe-ab"
 path = "src/bin/rh_lprobe_ab.rs"
 
+[[bin]]
+name = "rh-lprobe-compare"
+path = "src/bin/rh_lprobe_compare.rs"
+
 [lib]
 name = "rh_lprobe"
 path = "src/lib.rs"
@@ -31,6 +35,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["blocking"
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
 rustls-pki-types = "1.15.1"
 thiserror = "2.0"
+sha2 = "0.10"
 ctrlc = "3.4"
 
 rh_sender = { path = "../rh_sender", features = ["lprobe"] }

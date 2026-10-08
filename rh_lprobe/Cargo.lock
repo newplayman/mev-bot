@@ -1335,6 +1335,7 @@ dependencies = [
  "rustls-pki-types",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.21",
  "tiny-keccak",
@@ -1368,6 +1369,7 @@ name = "rh_sender"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "libc",
  "reqwest",
  "rh_ctl",
  "rustls",

@@ -33,7 +33,9 @@ pub enum TxBuildError {
     GasEstimateZero,
     #[error("gas estimate arithmetic overflow")]
     GasEstimateOverflow,
-    #[error("gas estimate {estimate} with 20% margin requires {gas_limit}, above hard cap {HARD_MAX_GAS_LIMIT}")]
+    #[error(
+        "gas estimate {estimate} with 20% margin requires {gas_limit}, above hard cap {HARD_MAX_GAS_LIMIT}"
+    )]
     GasLimitExceedsHardCap { estimate: u64, gas_limit: u64 },
     #[error("gas_limit {0} exceeds hard cap {HARD_MAX_GAS_LIMIT}")]
     GasLimitExceedsCap(u64),
@@ -67,6 +69,39 @@ pub fn build_and_sign_probe_tx(
     )
 }
 
+/// Builds a self-transfer carrying only the frozen comparison payload. This opt-in path pins
+/// the payload digest and retains the same recipient, value, chain, gas, and fee checks.
+pub fn build_and_sign_baseline_tx(
+    key: &RedactedKey,
+    expected_address: &[u8; 20],
+    nonce: u64,
+    gas_limit: u64,
+    max_fee_per_gas: u128,
+    tip_wei: u128,
+    data: &[u8],
+) -> Result<SignedProbeTx, TxBuildError> {
+    use sha2::Digest;
+    if data.len() != crate::compare::BASELINE_DATA_BYTES
+        || hex::encode(sha2::Sha256::digest(data)) != crate::compare::BASELINE_DATA_SHA256
+    {
+        return Err(TxBuildError::ShapeVerificationFailed(
+            "baseline payload mismatch".into(),
+        ));
+    }
+    build_and_sign_data_tx(
+        key,
+        expected_address,
+        nonce,
+        gas_limit,
+        max_fee_per_gas,
+        tip_wei,
+        data,
+        |raw, address, n, gas, fee, tip| {
+            verify_baseline_tx_shape(raw, address, n, gas, fee, tip, data)
+        },
+    )
+}
+
 fn build_and_sign_probe_tx_with_verifier<V>(
     key: &RedactedKey,
     expected_address: &[u8; 20],
@@ -74,6 +109,32 @@ fn build_and_sign_probe_tx_with_verifier<V>(
     gas_limit: u64,
     max_fee_per_gas: u128,
     tip_wei: u128,
+    verify: V,
+) -> Result<SignedProbeTx, TxBuildError>
+where
+    V: FnOnce(&[u8], &[u8; 20], u64, u64, u128, u128) -> Result<(), TxBuildError>,
+{
+    build_and_sign_data_tx(
+        key,
+        expected_address,
+        nonce,
+        gas_limit,
+        max_fee_per_gas,
+        tip_wei,
+        &[],
+        verify,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_and_sign_data_tx<V>(
+    key: &RedactedKey,
+    expected_address: &[u8; 20],
+    nonce: u64,
+    gas_limit: u64,
+    max_fee_per_gas: u128,
+    tip_wei: u128,
+    data: &[u8],
     verify: V,
 ) -> Result<SignedProbeTx, TxBuildError>
 where
@@ -94,8 +155,6 @@ where
     let chain_id = FIXED_CHAIN_ID;
     let to = *expected_address;
     let value = 0u128;
-    let data = &[][..];
-
     // 3. Encode unsigned payload: [0x02] + rlp([chain_id, nonce, tip, max_fee, gas_limit, to, value, data, []])
     let unsigned_bytes = rh_signer::rlp::encode_eip1559_unsigned_payload(
         chain_id,
@@ -256,6 +315,54 @@ pub fn verify_probe_tx_shape(
     expected_max_fee: u128,
     expected_tip: u128,
 ) -> Result<(), TxBuildError> {
+    verify_tx_shape_with_data(
+        raw_bytes,
+        expected_address,
+        expected_nonce,
+        expected_gas_limit,
+        expected_max_fee,
+        expected_tip,
+        &[],
+    )
+}
+
+pub fn verify_baseline_tx_shape(
+    raw_bytes: &[u8],
+    expected_address: &[u8; 20],
+    expected_nonce: u64,
+    expected_gas_limit: u64,
+    expected_max_fee: u128,
+    expected_tip: u128,
+    expected_data: &[u8],
+) -> Result<(), TxBuildError> {
+    use sha2::Digest;
+    if expected_data.len() != crate::compare::BASELINE_DATA_BYTES
+        || hex::encode(sha2::Sha256::digest(expected_data)) != crate::compare::BASELINE_DATA_SHA256
+    {
+        return Err(TxBuildError::ShapeVerificationFailed(
+            "baseline payload mismatch".into(),
+        ));
+    }
+    verify_tx_shape_with_data(
+        raw_bytes,
+        expected_address,
+        expected_nonce,
+        expected_gas_limit,
+        expected_max_fee,
+        expected_tip,
+        expected_data,
+    )
+}
+
+fn verify_tx_shape_with_data(
+    raw_bytes: &[u8],
+    expected_address: &[u8; 20],
+    expected_nonce: u64,
+    expected_gas_limit: u64,
+    expected_max_fee: u128,
+    expected_tip: u128,
+    expected_data: &[u8],
+) -> Result<(), TxBuildError> {
     if expected_gas_limit > HARD_MAX_GAS_LIMIT {
         return Err(TxBuildError::GasLimitExceedsCap(expected_gas_limit));
     }
@@ -344,9 +451,9 @@ pub fn verify_probe_tx_shape(
             value
         )));
     }
-    if !data.is_empty() {
+    if data != expected_data {
         return Err(TxBuildError::ShapeVerificationFailed(
-            "data must be empty".into(),
+            "data payload mismatch".into(),
         ));
     }
     if !access_list.is_empty() {
@@ -374,7 +481,7 @@ pub fn verify_probe_tx_shape(
         expected_gas_limit,
         expected_address,
         0,
-        &[],
+        expected_data,
     );
     let sighash = keccak256(&unsigned_bytes);
 
@@ -568,5 +675,75 @@ mod tests {
             gas_limit_from_estimate(0),
             Err(TxBuildError::GasEstimateZero)
         ));
+    }
+
+    #[test]
+    fn frozen_payload_shape_rejects_field_and_fixture_mutations() {
+        let (_dir, key, addr) = create_test_key_file();
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/T028-calldata-baseline.json");
+        let data = crate::compare::load_baseline(&fixture).unwrap();
+        let tx = build_and_sign_baseline_tx(&key, &addr, 5, 50_000, 20_000_000, 0, &data).unwrap();
+        verify_baseline_tx_shape(&tx.raw_bytes, &addr, 5, 50_000, 20_000_000, 0, &data).unwrap();
+        let mut altered = data.clone();
+        altered[0] ^= 1;
+        assert!(
+            build_and_sign_baseline_tx(&key, &addr, 5, 50_000, 20_000_000, 0, &altered).is_err()
+        );
+        assert!(
+            verify_baseline_tx_shape(&tx.raw_bytes, &addr, 6, 50_000, 20_000_000, 0, &data)
+                .is_err()
+        );
+        assert!(
+            verify_baseline_tx_shape(&tx.raw_bytes, &addr, 5, 49_999, 20_000_000, 0, &data)
+                .is_err()
+        );
+        assert!(
+            verify_baseline_tx_shape(&tx.raw_bytes, &addr, 5, 50_000, 20_000_001, 0, &data)
+                .is_err()
+        );
+        let mut other_address = addr;
+        other_address[19] ^= 1;
+        assert!(
+            verify_baseline_tx_shape(
+                &tx.raw_bytes,
+                &other_address,
+                5,
+                50_000,
+                20_000_000,
+                0,
+                &data
+            )
+            .is_err()
+        );
+
+        let (items, _) = decode_rlp_list(&tx.raw_bytes[1..]).unwrap();
+        let parity = decode_rlp_uint(&items[9]) as u8;
+        let r = pad_to_32(&items[10]);
+        let s = pad_to_32(&items[11]);
+        let mutated_chain = rh_signer::rlp::encode_eip1559_signed_payload(
+            1, 5, 0, 20_000_000, 50_000, &addr, 0, &data, parity, &r, &s,
+        );
+        assert!(
+            verify_baseline_tx_shape(&mutated_chain, &addr, 5, 50_000, 20_000_000, 0, &data)
+                .is_err()
+        );
+        let mutated_value = rh_signer::rlp::encode_eip1559_signed_payload(
+            FIXED_CHAIN_ID,
+            5,
+            0,
+            20_000_000,
+            50_000,
+            &addr,
+            1,
+            &data,
+            parity,
+            &r,
+            &s,
+        );
+        assert!(
+            verify_baseline_tx_shape(&mutated_value, &addr, 5, 50_000, 20_000_000, 0, &data)
+                .is_err()
+        );
     }
 }

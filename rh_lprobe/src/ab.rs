@@ -181,6 +181,61 @@ fn config_fingerprint(config: &AbConfig) -> Result<[u8; 32], AbError> {
 }
 
 impl AbConfig {
+    /// Strict one-endpoint validation for the L/R/Rp comparison binary.
+    pub fn validate_compare(&self) -> Result<(), AbError> {
+        if self.endpoints.len() != 1 || self.endpoints[0].name != "SEQUENCER" {
+            return Err(AbError::EndpointSet);
+        }
+        if self.max_total_fee_wei > 3_000_000_000_000_000
+            || ![
+                "ACTIVE_PIDS",
+                "BRIDGE_ACTIVE_PIDS",
+                "OTHER_ACCOUNT_SENDER_ACTIVE",
+                "P4_WINDOW",
+            ]
+            .iter()
+            .all(|suffix| {
+                self.process_guard_files
+                    .iter()
+                    .any(|path| path.ends_with(suffix))
+            })
+        {
+            return Err(AbError::EndpointSet);
+        }
+        let mut gate_config = self.clone();
+        gate_config.endpoints.push(Endpoint {
+            name: "COMPARE_VALIDATION_ONLY".into(),
+            region: None,
+            url: "https://validation-only.invalid/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        });
+        gate_config.validate()
+    }
+
+    pub fn authorize_compare(
+        &self,
+        live: bool,
+        acknowledge_real_send: bool,
+    ) -> Result<SendAuthorization, AbError> {
+        self.validate_compare()?;
+        self.check_stop()?;
+        verify_no_active_engine_or_bridge()?;
+        let armed = std::env::var("RH_LPROBE_ARMED").as_deref() == Ok("1");
+        if !live || !acknowledge_real_send || !armed || !self.key_file.is_file() {
+            return Err(AbError::NotArmed);
+        }
+        Ok(SendAuthorization {
+            fingerprint: config_fingerprint(self)?,
+        })
+    }
+
     pub fn validate(&self) -> Result<(), AbError> {
         if self.endpoints.len() < 2
             || self.endpoints.len() > 8
@@ -510,7 +565,7 @@ pub fn verify_no_active_engine_or_bridge() -> Result<(), AbError> {
                 Err(_) => {
                     return Err(AbError::Io(
                         "cannot inspect process table; refusing live mode".into(),
-                    ))
+                    ));
                 }
             };
             let basename = fs::read_link(path.join("exe"))
@@ -608,6 +663,7 @@ pub struct EndpointResponse {
     pub elapsed_ns: u128,
     pub send_start_mono_ns: u64,
     pub response_mono_ns: u64,
+    pub send_return_mono_ns: u64,
     pub error_kind: Option<String>,
 }
 
@@ -725,7 +781,7 @@ impl EndpointClient {
                         }
                         .into(),
                     ),
-                }
+                };
             }
         };
         let status = response.status().as_u16();
@@ -1049,6 +1105,33 @@ pub fn verify_probe_for_config(tx: &SignedProbeTx, config: &AbConfig) -> Result<
     .map_err(|_| AbError::Response("transaction violates fixed probe shape".into()))
 }
 
+pub fn verify_compare_for_config(
+    tx: &SignedProbeTx,
+    config: &AbConfig,
+    baseline_data: &[u8],
+) -> Result<(), AbError> {
+    if tx.max_fee_per_gas > config.max_fee_per_gas_wei {
+        return Err(AbError::Budget);
+    }
+    let addr = config
+        .expected_address
+        .strip_prefix("0x")
+        .unwrap_or(&config.expected_address);
+    let mut expected = [0u8; 20];
+    hex::decode_to_slice(addr, &mut expected)
+        .map_err(|_| AbError::Response("invalid expected address".into()))?;
+    crate::tx::verify_baseline_tx_shape(
+        &tx.raw_bytes,
+        &expected,
+        tx.nonce,
+        config.gas_limit,
+        tx.max_fee_per_gas,
+        tx.max_priority_fee_per_gas,
+        baseline_data,
+    )
+    .map_err(|_| AbError::Response("transaction violates frozen comparison shape".into()))
+}
+
 pub fn detect_feed_hash(
     messages: &[crate::feed::FeedBlockMessage],
     tx_hash: &str,
@@ -1208,6 +1291,34 @@ pub fn broadcast_endpoint_client(
     send_one(endpoint, &tx.raw_hex, &tx.tx_hash, config)
 }
 
+/// Comparison-only broadcast adapter for the exact frozen self-transfer calldata fixture.
+pub fn broadcast_compare_endpoint_client(
+    tx: &SignedProbeTx,
+    endpoint: &EndpointClient,
+    config: &AbConfig,
+    authorization: &SendAuthorization,
+    baseline_data: &[u8],
+) -> Result<EndpointResponse, AbError> {
+    verify_authorization(config, authorization)?;
+    verify_no_active_engine_or_bridge()?;
+    if !config.endpoints.iter().any(|e| {
+        e.name == endpoint.endpoint.name
+            && e.url == endpoint.endpoint.url
+            && same_endpoint_auth(e, &endpoint.endpoint)
+    }) {
+        return Err(AbError::EndpointSet);
+    }
+    config.check_stop()?;
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    verify_compare_for_config(tx, config, baseline_data)?;
+    send_one(endpoint, &tx.raw_hex, &tx.tx_hash, config)
+}
+
 fn verify_authorization(config: &AbConfig, auth: &SendAuthorization) -> Result<(), AbError> {
     if config_fingerprint(config)? != auth.fingerprint {
         return Err(AbError::NotArmed);
@@ -1303,6 +1414,7 @@ fn send_one(
                 && version_matches
                 && error.is_none()
                 && got.eq_ignore_ascii_case(expected_hash);
+            let send_return_mono_ns = crate::clock::mono_ns();
             Ok(EndpointResponse {
                 endpoint: endpoint.endpoint.name.clone(),
                 tx_hash: expected_hash.to_string(),
@@ -1310,6 +1422,7 @@ fn send_one(
                 elapsed_ns,
                 send_start_mono_ns,
                 response_mono_ns,
+                send_return_mono_ns,
                 error_kind: if accepted {
                     None
                 } else {
@@ -1324,6 +1437,7 @@ fn send_one(
             elapsed_ns,
             send_start_mono_ns,
             response_mono_ns,
+            send_return_mono_ns: crate::clock::mono_ns(),
             error_kind: Some(
                 if e.is_timeout() {
                     "timeout_censored"
@@ -1364,10 +1478,11 @@ mod tests {
         for seed in 1..=64 {
             let plan = paired_schedule(2, 100, 10, seed).unwrap();
             assert_eq!(plan.len(), 10);
-            assert!(plan
-                .iter()
-                .enumerate()
-                .all(|(i, p)| p.nonce == 100 + i as u64));
+            assert!(
+                plan.iter()
+                    .enumerate()
+                    .all(|(i, p)| p.nonce == 100 + i as u64)
+            );
             for pair in plan.chunks_exact(2) {
                 assert_ne!(pair[0].endpoint_index, pair[1].endpoint_index);
                 assert_eq!(pair[0].pair, pair[1].pair);
@@ -1449,6 +1564,54 @@ mod tests {
             stop_file: dir.join("LIVE_STOP"),
             process_guard_files: vec![],
         }
+    }
+
+    #[test]
+    fn compare_validation_requires_four_original_guards_and_hard_fee_cap() {
+        let dir = secure_fixture_dir();
+        let mut config = fixture_config(
+            vec![Endpoint {
+                name: "SEQUENCER".into(),
+                region: None,
+                url: "https://sequencer.mainnet.chain.robinhood.com/".into(),
+                url_env: None,
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
+            }],
+            dir.path(),
+        );
+        config.max_transactions = 30;
+        config.max_total_gas = 1_500_000;
+        config.max_total_fee_wei = 3_000_000_000_000_000;
+        config.process_guard_files = [
+            "ACTIVE_PIDS",
+            "BRIDGE_ACTIVE_PIDS",
+            "OTHER_ACCOUNT_SENDER_ACTIVE",
+            "P4_WINDOW",
+        ]
+        .iter()
+        .map(|name| dir.path().join(name))
+        .collect();
+        assert!(config.validate_compare().is_ok());
+
+        config.process_guard_files.pop();
+        assert!(matches!(
+            config.validate_compare(),
+            Err(AbError::EndpointSet)
+        ));
+        config
+            .process_guard_files
+            .push(dir.path().join("P4_WINDOW"));
+        config.max_total_fee_wei += 1;
+        assert!(matches!(
+            config.validate_compare(),
+            Err(AbError::EndpointSet)
+        ));
     }
 
     #[test]
@@ -2256,10 +2419,12 @@ mod tests {
             EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
         let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
         assert!(response.accepted);
-        assert!(headers_rx
-            .recv()
-            .unwrap()
-            .contains("authorization: bearer fixture-blockrazor-token"));
+        assert!(
+            headers_rx
+                .recv()
+                .unwrap()
+                .contains("authorization: bearer fixture-blockrazor-token")
+        );
         assert!(!format!("{response:?}").contains("fixture-blockrazor-token"));
         server.join().unwrap();
     }
@@ -2347,10 +2512,12 @@ mod tests {
                 .unwrap()
                 .accepted
         );
-        assert!(headers_rx
-            .recv()
-            .unwrap()
-            .contains("authorization: bearer fixture-token"));
+        assert!(
+            headers_rx
+                .recv()
+                .unwrap()
+                .contains("authorization: bearer fixture-token")
+        );
         server.join().unwrap();
         listener.set_nonblocking(true).unwrap();
 
@@ -2566,15 +2733,17 @@ mod tests {
 
     #[test]
     fn process_scan_matches_actual_bridge_script_and_engine_names() {
-        assert!(verify_process_identity(
-            91,
-            "python3",
-            &[
-                "python3".into(),
-                "/home/ubuntu/hotpath/bridge_x/src/tools/live/hotpath_bridge.py".into()
-            ]
-        )
-        .is_err());
+        assert!(
+            verify_process_identity(
+                91,
+                "python3",
+                &[
+                    "python3".into(),
+                    "/home/ubuntu/hotpath/bridge_x/src/tools/live/hotpath_bridge.py".into()
+                ]
+            )
+            .is_err()
+        );
         assert!(verify_process_identity(92, "rh-engine", &[]).is_err());
         assert!(verify_process_identity(93, "rh-lprobe-ab", &[]).is_ok());
     }
@@ -2714,9 +2883,11 @@ mod tests {
             result.send_probe_error_kind.as_deref(),
             Some("decode_error")
         );
-        assert!(serde_json::to_string(&result)
-            .unwrap()
-            .contains("typed transaction too short"));
+        assert!(
+            serde_json::to_string(&result)
+                .unwrap()
+                .contains("typed transaction too short")
+        );
 
         let (tx, rx) = mpsc::channel();
         let (url, server) = smoke_server_sequence(
@@ -2754,9 +2925,11 @@ mod tests {
         server.join().unwrap();
         assert!(!failed.ok);
         assert!(!format!("{failed:?}").contains("secret-response-body"));
-        assert!(!serde_json::to_string(&failed)
-            .unwrap()
-            .contains("secret-response-body"));
+        assert!(
+            !serde_json::to_string(&failed)
+                .unwrap()
+                .contains("secret-response-body")
+        );
         assert_eq!(failed.error_kind.as_deref(), Some("chain_id_or_rpc"));
 
         let (tx, rx) = mpsc::channel();

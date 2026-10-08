@@ -154,6 +154,12 @@ impl LocalRpcClient {
         Ok(latest)
     }
 
+    pub fn get_balance(&self, address: &str) -> Result<u128, RpcError> {
+        let result = self.call("eth_getBalance", json!([address, "latest"]))?;
+        let value = result.as_str().ok_or(RpcError::MissingResult)?;
+        parse_hex_u128(value)
+    }
+
     /// Fetches the current node base fee via latest block or gas price.
     pub fn get_base_fee(&self) -> Result<u128, RpcError> {
         let block_res = self.call("eth_getBlockByNumber", json!(["latest", false]))?;
@@ -171,15 +177,31 @@ impl LocalRpcClient {
 
     /// Estimates gas for the probe's fixed-shape, zero-value self-transfer.
     pub fn estimate_self_transfer_gas(&self, address: &str) -> Result<u64, RpcError> {
+        self.estimate_self_transfer_gas_with_data(address, &[])
+    }
+
+    pub fn estimate_self_transfer_gas_with_data(
+        &self,
+        address: &str,
+        data: &[u8],
+    ) -> Result<u64, RpcError> {
         let request = json!({
             "from": address,
             "to": address,
             "value": "0x0",
-            "data": "0x",
+            "data": format!("0x{}", hex::encode(data)),
         });
         let result = self.call("eth_estimateGas", json!([request]))?;
         let estimate = result.as_str().ok_or(RpcError::MissingResult)?;
         parse_hex_u64(estimate)
+    }
+
+    pub fn get_code(&self, address: &str) -> Result<String, RpcError> {
+        let result = self.call("eth_getCode", json!([address, "latest"]))?;
+        result
+            .as_str()
+            .map(str::to_owned)
+            .ok_or(RpcError::MissingResult)
     }
 
     /// Fetches transaction receipt. Returns None if pending / unmined.

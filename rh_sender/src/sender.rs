@@ -1,13 +1,11 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
-use crate::connection::{PreWarmedConnection, PREALLOC_BUFFER_SIZE};
-use crate::types::{
-    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
-};
+use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
+use crate::types::{HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx};
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender as MpscSender};
+use std::sync::mpsc::{Receiver, Sender as MpscSender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -16,7 +14,6 @@ use std::time::{Duration, Instant};
 pub const ALLOWED_HOST: &str = "sequencer.mainnet.chain.robinhood.com";
 /// The only allowed sequencer port in production.
 pub const ALLOWED_PORT: u16 = 443;
-
 
 /// Error creating Sender instance.
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone)]
@@ -29,7 +26,9 @@ pub enum SenderConfigError {
     ResolutionFailed(String),
     #[error("connection failed: {0}")]
     ConnectionFailed(String),
-    #[error("critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build")]
+    #[error(
+        "critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build"
+    )]
     TestBypassesCompiled,
     #[error("TLS configuration error: {0}")]
     TlsConfigError(String),
@@ -61,6 +60,38 @@ pub struct InFlightTx {
     pub order_id: String,
     pub tx_hash: String,
     pub connection_idx: usize,
+    #[cfg(feature = "lprobe")]
+    compare_response: Option<MpscSender<CompareResponse>>,
+    #[cfg(feature = "lprobe")]
+    request_id: Option<u64>,
+}
+
+/// Response metadata delivered by the independent FIFO reader for the lprobe comparison adapter.
+#[cfg(feature = "lprobe")]
+#[derive(Debug, Clone)]
+pub struct CompareResponse {
+    pub request_id: u64,
+    pub reader_dequeue_mono_ns: Option<u64>,
+    pub recv_mono_ns: Option<u64>,
+    pub http_status: Option<u16>,
+    pub classification: Option<String>,
+    pub error_class: Option<String>,
+    pub connection_generation: Option<u64>,
+}
+
+/// Result of an lprobe-gated fire-and-forget write. The response receiver is read separately.
+#[cfg(feature = "lprobe")]
+pub struct CompareSendOutcome {
+    pub request_id: u64,
+    pub tx_hash: String,
+    pub bytes_written: usize,
+    pub request_start_mono_ns: u64,
+    pub write_start_mono_ns: u64,
+    pub write_complete_mono_ns: u64,
+    pub reader_enqueue_mono_ns: u64,
+    pub send_return_mono_ns: u64,
+    pub connection_idx: usize,
+    pub response: std::sync::mpsc::Receiver<CompareResponse>,
 }
 
 /// Low-latency transaction sender.
@@ -140,10 +171,11 @@ pub fn refuse_mode_host_accepted_in_test_build(host: &str) -> bool {
 pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let client_config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()?
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let client_config =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     Ok(Arc::new(client_config))
 }
 
@@ -158,7 +190,10 @@ impl Sender {
     /// or loopback target in Refuse mode for drill and test verification.
     /// TEST-NET ranges and unspecified addresses are only accepted under
     /// cfg(any(test, feature = "test-mock")).
-    pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
+    pub fn new(
+        config: SenderConfig,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
             return Err(SenderConfigError::TestBypassesCompiled);
@@ -170,7 +205,8 @@ impl Sender {
         // Test/test-mock: also accept TEST-NET (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24)
         // and unspecified (0.0.0.0, ::).
         #[cfg(any(test, feature = "test-mock"))]
-        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
+        let is_refuse_safe_target =
+            config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
         #[cfg(not(any(test, feature = "test-mock")))]
         let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_only(&config.host);
 
@@ -185,12 +221,30 @@ impl Sender {
             .to_socket_addrs()
             .map_err(|e| SenderConfigError::ResolutionFailed(e.to_string()))?
             .next()
-            .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
+            .ok_or_else(|| {
+                SenderConfigError::ResolutionFailed("no socket addresses found".to_string())
+            })?;
 
         let tls_config = build_production_tls_config()
             .map_err(|e| SenderConfigError::TlsConfigError(e.to_string()))?;
 
         Self::init_with_addr(config, addr, tls_config, live_keys)
+    }
+
+    /// Constructs the comparison-only legacy transport after rh-lprobe has completed its
+    /// arming, account, STOP, process, and endpoint gates. Available only to lprobe builds.
+    #[cfg(feature = "lprobe")]
+    pub fn new_lprobe_compare(config: SenderConfig) -> Result<Self, SenderConfigError> {
+        if config.mode != Mode::Live {
+            return Err(SenderConfigError::DisallowedHost(config.host));
+        }
+        if config.host != ALLOWED_HOST {
+            return Err(SenderConfigError::DisallowedHost(config.host));
+        }
+        if config.port != ALLOWED_PORT {
+            return Err(SenderConfigError::DisallowedPort(config.port));
+        }
+        Self::new(config, None)
     }
 
     /// Test-only constructor allowing mock TLS server endpoints.
@@ -387,7 +441,10 @@ impl Sender {
     ) -> Result<SendOutcome, SendError> {
         // 1. Check halted latch
         if self.halted.is_halted() {
-            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            let reason = self
+                .halted
+                .reason()
+                .unwrap_or_else(|| "previous failure".to_string());
             return Err(SendError::Halted(format!("sender is halted: {}", reason)));
         }
 
@@ -469,11 +526,15 @@ impl Sender {
         // 5. Live mode keys & permit checks
         let effective_keys = live_keys.or(self.live_keys.as_ref());
         if effective_keys.is_none() {
-            return Err(SendError::Refused("missing LiveKeys token in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing LiveKeys token in live mode".to_string(),
+            ));
         }
 
         if !cli_confirmed {
-            return Err(SendError::Refused("missing CLI confirmation flag in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing CLI confirmation flag in live mode".to_string(),
+            ));
         }
 
         // 6. Select a healthy pre-warmed connection without inline reconnect
@@ -518,9 +579,9 @@ impl Sender {
 
         self.active_conn_idx = (conn_idx + 1) % 2;
 
-        let mut conn_guard = conn_arc.lock().map_err(|_| {
-            SendError::Transport("failed to acquire connection lock".to_string())
-        })?;
+        let mut conn_guard = conn_arc
+            .lock()
+            .map_err(|_| SendError::Transport("failed to acquire connection lock".to_string()))?;
 
         let conn = match conn_guard.as_mut() {
             Some(c) if c.is_healthy() => c,
@@ -548,6 +609,10 @@ impl Sender {
             order_id: tx.order_id.clone(),
             tx_hash: tx.tx_hash.clone(),
             connection_idx: conn_idx,
+            #[cfg(feature = "lprobe")]
+            compare_response: None,
+            #[cfg(feature = "lprobe")]
+            request_id: None,
         };
         let _ = self.in_flight_tx.send(in_flight);
 
@@ -557,6 +622,121 @@ impl Sender {
             bytes_written,
             latency_ns,
             connection_idx: conn_idx,
+        })
+    }
+
+    /// lprobe-only adapter using the pinned sender's legacy HTTP/1.1 framing and independent
+    /// FIFO response reader. This returns immediately after the request write and enqueue.
+    #[cfg(feature = "lprobe")]
+    pub fn send_compare_raw(
+        &mut self,
+        raw_tx_bytes: &[u8],
+        tx_hash: &str,
+    ) -> Result<CompareSendOutcome, SendError> {
+        if self.halted.is_halted() {
+            let reason = self
+                .halted
+                .reason()
+                .unwrap_or_else(|| "previous failure".to_string());
+            return Err(SendError::Halted(format!("sender is halted: {}", reason)));
+        }
+        let request_start_mono_ns = monotonic_ns()
+            .ok_or_else(|| SendError::Transport("CLOCK_MONOTONIC unavailable".into()))?;
+        let request_id = self.req_counter.fetch_add(1, Ordering::SeqCst);
+        self.write_buf.clear();
+        let body = format!(
+            r#"{{"jsonrpc":"2.0","id":{},"method":"eth_sendRawTransaction","params":["0x{}"]}}"#,
+            request_id,
+            hex::encode(raw_tx_bytes)
+        );
+        let request = format!(
+            "POST / HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+            self.host,
+            body.len(),
+            body
+        );
+        self.write_buf.extend_from_slice(request.as_bytes());
+        *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
+        if self.mode != Mode::Live {
+            return Err(SendError::Refused(
+                "refuse mode: comparison adapter will not write".into(),
+            ));
+        }
+
+        let mut chosen = None;
+        for offset in 0..2 {
+            let idx = (self.active_conn_idx + offset) % 2;
+            let slot = &self.connections[idx];
+            if let Ok(guard) = slot.try_lock()
+                && let Some(conn) = guard.as_ref()
+                && conn.is_healthy()
+            {
+                chosen = Some((idx, slot.clone()));
+                break;
+            }
+        }
+        let (idx, slot) = match chosen {
+            Some(pair) => pair,
+            None => {
+                for offset in 0..2 {
+                    let candidate = (self.active_conn_idx + offset) % 2;
+                    let slot = &self.connections[candidate];
+                    if let Ok(guard) = slot.lock()
+                        && let Some(conn) = guard.as_ref()
+                        && conn.is_healthy()
+                    {
+                        chosen = Some((candidate, slot.clone()));
+                        break;
+                    }
+                }
+                chosen.ok_or(SendError::NoHealthyConnection)?
+            }
+        };
+        self.active_conn_idx = (idx + 1) % 2;
+        let mut guard = slot
+            .lock()
+            .map_err(|e| SendError::Transport(e.to_string()))?;
+        let conn = guard
+            .as_mut()
+            .filter(|c| c.is_healthy())
+            .ok_or(SendError::NoHealthyConnection)?;
+        let write_start_mono_ns = monotonic_ns()
+            .ok_or_else(|| SendError::Transport("CLOCK_MONOTONIC unavailable".into()))?;
+        let bytes_written = match conn.write_http_request(&self.write_buf) {
+            Ok(n) => n,
+            Err(e) => {
+                conn.mark_broken();
+                self.halted.trip(&format!("write failure: {e}"));
+                return Err(SendError::Transport(e.to_string()));
+            }
+        };
+        let write_complete_mono_ns = monotonic_ns()
+            .ok_or_else(|| SendError::Transport("CLOCK_MONOTONIC unavailable".into()))?;
+        let (response_tx, response) = std::sync::mpsc::channel();
+        let reader_enqueue_mono_ns = monotonic_ns()
+            .ok_or_else(|| SendError::Transport("CLOCK_MONOTONIC unavailable".into()))?;
+        self.in_flight_tx
+            .send(InFlightTx {
+                order_id: format!("compare-{request_id}"),
+                tx_hash: tx_hash.to_owned(),
+                connection_idx: idx,
+                compare_response: Some(response_tx),
+                request_id: Some(request_id),
+            })
+            .map_err(|e| SendError::Transport(e.to_string()))?;
+        let send_return_mono_ns = monotonic_ns()
+            .ok_or_else(|| SendError::Transport("CLOCK_MONOTONIC unavailable".into()))?;
+        Ok(CompareSendOutcome {
+            request_id,
+            tx_hash: tx_hash.to_owned(),
+            bytes_written,
+            request_start_mono_ns,
+            write_start_mono_ns,
+            write_complete_mono_ns,
+            reader_enqueue_mono_ns,
+            send_return_mono_ns,
+            connection_idx: idx,
+            response,
         })
     }
 
@@ -573,7 +753,10 @@ impl Sender {
         tx_hash: &str,
     ) -> Result<ProbeSendOutcome, SendError> {
         if self.halted.is_halted() {
-            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            let reason = self
+                .halted
+                .reason()
+                .unwrap_or_else(|| "previous failure".to_string());
             return Err(SendError::Halted(format!("sender is halted: {}", reason)));
         }
 
@@ -640,9 +823,9 @@ impl Sender {
 
         self.active_conn_idx = (conn_idx + 1) % 2;
 
-        let mut conn_guard = conn_arc.lock().map_err(|_| {
-            SendError::Transport("failed to acquire connection lock".to_string())
-        })?;
+        let mut conn_guard = conn_arc
+            .lock()
+            .map_err(|_| SendError::Transport("failed to acquire connection lock".to_string()))?;
 
         let conn = match conn_guard.as_mut() {
             Some(c) if c.is_healthy() => c,
@@ -721,6 +904,8 @@ fn run_reader_loop(
     while !shutdown.load(Ordering::Relaxed) {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(item) => {
+                #[cfg(feature = "lprobe")]
+                let reader_dequeue_mono_ns = monotonic_ns();
                 let conn_arc = connections[item.connection_idx].clone();
                 let mut conn_guard = match conn_arc.lock() {
                     Ok(c) => c,
@@ -733,14 +918,39 @@ fn run_reader_loop(
                 let conn = match conn_guard.as_mut() {
                     Some(c) => c,
                     None => {
-                        halted.trip(&format!("missing connection: slot {} empty", item.connection_idx));
+                        halted.trip(&format!(
+                            "missing connection: slot {} empty",
+                            item.connection_idx
+                        ));
                         continue;
                     }
                 };
 
                 match conn.read_http_response() {
                     Ok((status, body)) => {
-                        let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
+                        let classification =
+                            crate::classify::classify_response(status, &body, &item.tx_hash);
+                        #[cfg(feature = "lprobe")]
+                        if let (Some(sender), Some(request_id)) =
+                            (&item.compare_response, item.request_id)
+                        {
+                            let (checked_classification, error_class) =
+                                compare_response_classification(
+                                    status,
+                                    &body,
+                                    request_id,
+                                    &item.tx_hash,
+                                );
+                            let _ = sender.send(CompareResponse {
+                                request_id,
+                                reader_dequeue_mono_ns,
+                                recv_mono_ns: monotonic_ns(),
+                                http_status: Some(status),
+                                classification: checked_classification,
+                                error_class,
+                                connection_generation: None,
+                            });
+                        }
                         if classification.should_halt() {
                             let snippet: String = body.chars().take(200).collect();
                             halted.trip(&format!(
@@ -752,6 +962,20 @@ fn run_reader_loop(
                     }
                     Err(e) => {
                         conn.mark_broken();
+                        #[cfg(feature = "lprobe")]
+                        if let (Some(sender), Some(request_id)) =
+                            (&item.compare_response, item.request_id)
+                        {
+                            let _ = sender.send(CompareResponse {
+                                request_id,
+                                reader_dequeue_mono_ns,
+                                recv_mono_ns: monotonic_ns(),
+                                http_status: None,
+                                classification: None,
+                                error_class: Some("transport_read".to_owned()),
+                                connection_generation: None,
+                            });
+                        }
                         // Transport read error on in-flight transaction halts sender
                         halted.trip(&format!("read failure: {}", e));
                     }
@@ -761,6 +985,104 @@ fn run_reader_loop(
                 // Timeout, check shutdown
             }
         }
+    }
+}
+
+#[cfg(feature = "lprobe")]
+fn monotonic_ns() -> Option<u64> {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: clock_gettime writes one valid timespec to the supplied pointer.
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    if rc != 0 {
+        return None;
+    }
+    Some(
+        (ts.tv_sec as u64)
+            .saturating_mul(1_000_000_000)
+            .saturating_add(ts.tv_nsec as u64),
+    )
+}
+
+#[cfg(feature = "lprobe")]
+fn compare_response_classification(
+    status: u16,
+    body: &str,
+    expected_id: u64,
+    expected_hash: &str,
+) -> (Option<String>, Option<String>) {
+    let parsed: serde_json::Value = match serde_json::from_str(body) {
+        Ok(value) => value,
+        Err(_) => return (None, Some("invalid_json".into())),
+    };
+    if status != 200 {
+        return (None, Some("http_status".into()));
+    }
+    if parsed.get("id").and_then(serde_json::Value::as_u64) != Some(expected_id) {
+        return (None, Some("rpc_id_mismatch".into()));
+    }
+    if let Some(error) = parsed.get("error") {
+        return (
+            None,
+            Some(
+                match error.get("code").and_then(serde_json::Value::as_i64) {
+                    Some(-32000) | Some(-32003) => "rpc_rejected",
+                    Some(-32600) | Some(-32601) | Some(-32602) => "rpc_method_or_params",
+                    _ => "rpc_error",
+                }
+                .into(),
+            ),
+        );
+    }
+    match parsed.get("result").and_then(serde_json::Value::as_str) {
+        Some(hash) if hash.eq_ignore_ascii_case(expected_hash) => {
+            (Some("accepted_exact_hash".into()), None)
+        }
+        Some(_) => (None, Some("tx_hash_mismatch".into())),
+        None => (None, Some("missing_result".into())),
+    }
+}
+
+#[cfg(all(test, feature = "lprobe"))]
+mod compare_response_tests {
+    use super::compare_response_classification;
+
+    #[test]
+    fn compare_ack_requires_exact_rpc_id_and_hash_without_exposing_body() {
+        let expected = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let (class, error) = compare_response_classification(
+            200,
+            &format!(r#"{{"jsonrpc":"2.0","id":4,"result":"{expected}"}}"#),
+            4,
+            expected,
+        );
+        assert_eq!(class.as_deref(), Some("accepted_exact_hash"));
+        assert_eq!(error, None);
+
+        let (_, wrong_id) = compare_response_classification(
+            200,
+            &format!(r#"{{"jsonrpc":"2.0","id":5,"result":"{expected}"}}"#),
+            4,
+            expected,
+        );
+        assert_eq!(wrong_id.as_deref(), Some("rpc_id_mismatch"));
+        let (_, wrong_hash) = compare_response_classification(
+            200,
+            r#"{"jsonrpc":"2.0","id":4,"result":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"#,
+            4,
+            expected,
+        );
+        assert_eq!(wrong_hash.as_deref(), Some("tx_hash_mismatch"));
+        let (_, rpc_error) = compare_response_classification(
+            200,
+            r#"{"jsonrpc":"2.0","id":4,"error":{"code":-32000,"message":"secret material must not escape"}}"#,
+            4,
+            expected,
+        );
+        assert_eq!(rpc_error.as_deref(), Some("rpc_rejected"));
+        assert!(!format!("{rpc_error:?}").contains("secret material"));
     }
 }
 
@@ -816,7 +1138,8 @@ fn run_maintenance_loop(params: MaintenanceParams) {
 
             if needs_reconnect {
                 // Re-establish OFF the hot path with a fresh TLS handshake
-                if let Ok(new_conn) = PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
+                if let Ok(new_conn) =
+                    PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
                     && let Ok(mut guard) = conn_arc.lock()
                 {
                     *guard = Some(new_conn);
@@ -826,7 +1149,8 @@ fn run_maintenance_loop(params: MaintenanceParams) {
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
-                && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
+                && now.duration_since(conn.last_activity())
+                    >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
             {
                 keep_alive_stats.record_sent();
                 match conn.send_keep_alive_ping() {
