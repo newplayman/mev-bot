@@ -41,6 +41,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -811,9 +812,109 @@ class RustShadowBinaryInvoker:
     EXPECTED_SHA256 = FROZEN_BINARY_MANIFEST["binary_sha256"]
 
     @classmethod
-    def resolve_and_verify_binary(cls, override_path: Optional[str] = None) -> Tuple[str, str]:
-        """Resolve only the reviewed Darwin/arm64 binary identity; Linux is not ready."""
+    def validate_trusted_binary_manifest(
+        cls,
+        manifest_path: str,
+        trusted_manifest_sha256: str,
+    ) -> Dict[str, Any]:
+        """Verify an externally pinned manifest and its binary bytes without executing it."""
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", trusted_manifest_sha256 or ""):
+            raise SecurityDisciplineViolation("TRUSTED_MANIFEST_SHA256_REQUIRED: expected an externally registered 64-hex SHA256")
+        with open(manifest_path, "rb") as f:
+            raw = f.read()
+        actual_manifest_sha = hashlib.sha256(raw).hexdigest()
+        if actual_manifest_sha.lower() != trusted_manifest_sha256.lower():
+            raise SecurityDisciplineViolation(
+                f"TRUSTED_MANIFEST_SHA256_MISMATCH: expected={trusted_manifest_sha256}, got={actual_manifest_sha}"
+            )
+        try:
+            doc = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise SecurityDisciplineViolation(f"BINARY_MANIFEST_JSON_INVALID: {exc}") from exc
+        if not isinstance(doc, dict) or doc.get("schema") != "rh-w3leg-shadow-binary/v1":
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_SCHEMA_UNSUPPORTED")
+        source = doc.get("source")
+        target = doc.get("target")
+        binary = doc.get("binary")
+        if not isinstance(source, dict) or not isinstance(target, dict) or not isinstance(binary, dict):
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_REQUIRED_OBJECT_MISSING")
+        required_source = ("stage", "repo", "branch", "commit", "source_sha256", "toolchain")
+        if any(not isinstance(source.get(field), str) or not source[field].strip() for field in required_source):
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_SOURCE_IDENTITY_INCOMPLETE")
+        if not re.fullmatch(r"[0-9a-fA-F]{40,64}", source["commit"]):
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_SOURCE_COMMIT_INVALID")
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", source["source_sha256"]):
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_SOURCE_SHA256_INVALID")
+        os_name, arch, fmt = (target.get(k) for k in ("os", "arch", "format"))
+        supported = {("Linux", "x86_64", "ELF"), ("Linux", "aarch64", "ELF"), ("Darwin", "arm64", "Mach-O")}
+        if (os_name, arch, fmt) not in supported:
+            raise SecurityDisciplineViolation(f"BINARY_MANIFEST_TARGET_UNSUPPORTED: os={os_name}, arch={arch}, format={fmt}")
+        bin_ref = binary.get("path")
+        expected_binary_sha = binary.get("sha256")
+        if not isinstance(bin_ref, str) or not bin_ref.strip() or not re.fullmatch(r"[0-9a-fA-F]{64}", str(expected_binary_sha or "")):
+            raise SecurityDisciplineViolation("BINARY_MANIFEST_BINARY_IDENTITY_INCOMPLETE")
+        binary_path = Path(bin_ref)
+        if not binary_path.is_absolute():
+            binary_path = Path(manifest_path).resolve().parent / binary_path
+        binary_path = binary_path.resolve()
+        if not binary_path.is_file():
+            raise FileNotFoundError(f"BINARY_MANIFEST_BINARY_MISSING: {binary_path}")
+        with binary_path.open("rb") as f:
+            binary_bytes = f.read()
+        actual_binary_sha = hashlib.sha256(binary_bytes).hexdigest()
+        if actual_binary_sha.lower() != expected_binary_sha.lower():
+            raise SecurityDisciplineViolation(
+                f"MANIFEST_BINARY_SHA256_MISMATCH: expected={expected_binary_sha}, got={actual_binary_sha}"
+            )
+        if fmt == "ELF":
+            machine_code = {"x86_64": 62, "aarch64": 183}[arch]
+            if len(binary_bytes) < 24 or binary_bytes[:4] != b"\x7fELF" or binary_bytes[4] != 2 or binary_bytes[5] != 1 or binary_bytes[6] != 1 or int.from_bytes(binary_bytes[18:20], "little") != machine_code or int.from_bytes(binary_bytes[20:24], "little") != 1:
+                raise SecurityDisciplineViolation(f"MANIFEST_BINARY_FORMAT_MISMATCH: expected={fmt}/{arch}")
+        elif len(binary_bytes) < 8 or binary_bytes[:4] != b"\xcf\xfa\xed\xfe" or int.from_bytes(binary_bytes[4:8], "little") != 0x0100000C:
+            raise SecurityDisciplineViolation(f"MANIFEST_BINARY_FORMAT_MISMATCH: expected={fmt}/{arch}")
+        return {
+            "manifest_sha256": actual_manifest_sha,
+            "source": dict(source),
+            "target": dict(target),
+            "binary_path": str(binary_path),
+            "binary_sha256": actual_binary_sha,
+            "verification_status": "MANIFEST_AND_BINARY_HASH_FORMAT_VERIFIED_NOT_EXECUTED",
+        }
+
+    @classmethod
+    def resolve_and_verify_binary(
+        cls,
+        override_path: Optional[str] = None,
+        manifest_path: Optional[str] = None,
+        trusted_manifest_sha256: Optional[str] = None,
+    ) -> Tuple[str, str]:
+        """Resolve the pinned Mac default or a binary bound to an externally pre-registered trust-root SHA.
+
+        The external trusted_manifest_sha256 must come from the mainbrain-approved trust root;
+        never derive it from the manifest bytes being validated.
+        """
         frozen = cls.FROZEN_BINARY_MANIFEST
+        if manifest_path is not None or trusted_manifest_sha256 is not None:
+            if not manifest_path or not trusted_manifest_sha256:
+                raise SecurityDisciplineViolation("TRUSTED_MANIFEST_REFERENCE_AND_SHA_REQUIRED")
+            verified = cls.validate_trusted_binary_manifest(manifest_path, trusted_manifest_sha256)
+            target = verified["target"]
+            host_os = platform.system()
+            host_arch = platform.machine().lower()
+            host_arch = {"amd64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}.get(host_arch, host_arch)
+            expected_host_arch = {"aarch64": "arm64"}.get(target["arch"], target["arch"])
+            if host_os != target["os"] or host_arch != expected_host_arch:
+                raise SecurityDisciplineViolation(
+                    f"FROZEN_BINARY_PLATFORM_UNSUPPORTED: manifest={target['os']}-{target['arch']}, host={host_os}-{host_arch}; NOT_READY"
+                )
+            bin_path = override_path or verified["binary_path"]
+            if Path(bin_path).resolve() != Path(verified["binary_path"]).resolve():
+                with open(bin_path, "rb") as f:
+                    override_sha = hashlib.sha256(f.read()).hexdigest()
+                if override_sha != verified["binary_sha256"]:
+                    raise SecurityDisciplineViolation("BINARY_OVERRIDE_NOT_BOUND_TO_TRUSTED_MANIFEST")
+            return bin_path, verified["binary_sha256"]
+
         actual_platform = f"{platform.system()}-{platform.machine().lower()}"
         if actual_platform.lower() != frozen["platform"].lower():
             raise SecurityDisciplineViolation(
@@ -847,20 +948,16 @@ class RustShadowBinaryInvoker:
                     )
                 bin_path = data["release_binary_path"]
             else:
-                # Mac fallback for the already pinned A6 artifact. This does not enable Linux.
                 bin_path = frozen["binary_path"]
 
         if not bin_path or not os.path.exists(bin_path):
             raise FileNotFoundError("FROZEN_BINARY_NOT_FOUND: could not locate rh-w3leg-shadow binary")
-
         with open(bin_path, "rb") as f:
             actual_sha = hashlib.sha256(f.read()).hexdigest()
-
         if actual_sha != frozen["binary_sha256"]:
             raise SecurityDisciplineViolation(
                 f"BINARY_SHA256_MISMATCH: expected {frozen['binary_sha256']}, got {actual_sha} at {bin_path}"
             )
-
         return bin_path, actual_sha
 
     @staticmethod
@@ -1128,6 +1225,8 @@ class RustShadowBinaryInvoker:
         binary_path: Optional[str] = None,
         source_tax_cache: Optional[Dict[str, Any]] = None,
         fixture_context: Optional[FixtureContext] = None,
+        binary_manifest_path: Optional[str] = None,
+        trusted_manifest_sha256: Optional[str] = None,
         omit_tax_token: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
@@ -1187,7 +1286,11 @@ class RustShadowBinaryInvoker:
                 }
 
         # 资格通过或受控 Fixture 模式：准备输入并调用真实 Rust CLI
-        bin_p, bin_sha = cls.resolve_and_verify_binary(binary_path)
+        bin_p, bin_sha = cls.resolve_and_verify_binary(
+            override_path=binary_path,
+            manifest_path=binary_manifest_path,
+            trusted_manifest_sha256=trusted_manifest_sha256,
+        )
         os.makedirs(work_dir, exist_ok=True)
 
         wl_path = os.path.join(work_dir, "watchlist.json")
@@ -1255,6 +1358,8 @@ class RustShadowBinaryInvoker:
         return {
             "binary_path": bin_p,
             "binary_sha256": bin_sha,
+            "binary_manifest_path": binary_manifest_path or cls.FROZEN_BINARY_MANIFEST["manifest_path"],
+            "binary_manifest_sha256": trusted_manifest_sha256 or cls.FROZEN_BINARY_MANIFEST["manifest_sha256"],
             "argv": argv,
             "exit_code": proc.returncode,
             "elapsed_s": elapsed_s,
@@ -1270,6 +1375,7 @@ class RustShadowBinaryInvoker:
                 "source_tax_cache_sha256": src_tax_sha,
                 "source_tax_cache_sha256_kind": "canonical-json",
                 "binary_sha256": bin_sha,
+                "binary_manifest_sha256": trusted_manifest_sha256 or cls.FROZEN_BINARY_MANIFEST["manifest_sha256"],
                 "corpus_sha256": corpus_sha,
                 "watchlist_sha256": wl_sha,
                 "tax_cache_sha256": tax_sha,
@@ -1297,6 +1403,8 @@ class RustShadowBinaryInvoker:
         binary_path: Optional[str] = None,
         source_tax_cache: Optional[Dict[str, Any]] = None,
         fixture_context: Optional[FixtureContext] = None,
+        binary_manifest_path: Optional[str] = None,
+        trusted_manifest_sha256: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Qualification-enforced quote API; fixture labels never skip qualification."""
         return cls._invoke_exact_quote(
@@ -1304,6 +1412,8 @@ class RustShadowBinaryInvoker:
             amount_in_wei=amount_in_wei,
             work_dir=work_dir,
             binary_path=binary_path,
+            binary_manifest_path=binary_manifest_path,
+            trusted_manifest_sha256=trusted_manifest_sha256,
             source_tax_cache=source_tax_cache,
             fixture_context=fixture_context,
         )
@@ -1317,6 +1427,8 @@ class RustShadowBinaryInvoker:
         binary_path: Optional[str] = None,
         source_tax_cache: Optional[Dict[str, Any]] = None,
         fixture_context: Optional[FixtureContext] = None,
+        binary_manifest_path: Optional[str] = None,
+        trusted_manifest_sha256: Optional[str] = None,
     ) -> Dict[str, Any]:
         """向前兼容 A8 的调用签名"""
         return cls.invoke_exact_quote(
@@ -1324,6 +1436,8 @@ class RustShadowBinaryInvoker:
             amount_in_wei=amount_in_wei,
             work_dir=work_dir,
             binary_path=binary_path,
+            binary_manifest_path=binary_manifest_path,
+            trusted_manifest_sha256=trusted_manifest_sha256,
             source_tax_cache=source_tax_cache,
             fixture_context=fixture_context,
         )

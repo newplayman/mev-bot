@@ -12,6 +12,7 @@ tests/test_w3leg_state_reader.py -- T010W-E1 同 Hash 池状态与 Rust 报价�
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -986,3 +987,102 @@ def test_linux_binary_platform_is_not_ready(monkeypatch):
     monkeypatch.setattr(state_reader_module.platform, "machine", lambda: "x86_64")
     with pytest.raises(SecurityDisciplineViolation, match="PLATFORM_UNSUPPORTED.*NOT_READY"):
         RustShadowBinaryInvoker.resolve_and_verify_binary()
+
+
+def _write_synthetic_linux_manifest(sample_dir):
+    binary_path = Path(sample_dir) / "synthetic-elf-header.fixture"
+    elf_header = bytearray(64)
+    elf_header[0:4] = b"\x7fELF"
+    elf_header[4:7] = bytes((2, 1, 1))
+    elf_header[16:18] = (2).to_bytes(2, "little")
+    elf_header[18:20] = (62).to_bytes(2, "little")
+    elf_header[20:24] = (1).to_bytes(4, "little")
+    binary_path.write_bytes(elf_header)
+    manifest = {
+        "schema": "rh-w3leg-shadow-binary/v1",
+        "source": {
+            "stage": "TEST_FIXTURE_ONLY",
+            "repo": "offline-test-fixture",
+            "branch": "fixture",
+            "commit": "1" * 40,
+            "source_sha256": "2" * 64,
+            "toolchain": "fixture-header-only; no compiler was run",
+        },
+        "target": {"os": "Linux", "arch": "x86_64", "format": "ELF"},
+        "binary": {
+            "path": str(binary_path),
+            "sha256": hashlib.sha256(binary_path.read_bytes()).hexdigest(),
+        },
+    }
+    manifest_path = Path(sample_dir) / "synthetic-linux-manifest.json"
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")))
+    trusted_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    return manifest_path, trusted_sha, manifest
+
+
+def test_trusted_linux_manifest_fixture_is_hash_bound_but_never_executed(monkeypatch):
+    sample_dir = _resolve_persistent_sample_dir(prefix="w3leg_manifest_fixture_")
+    manifest_path, trusted_sha, _manifest = _write_synthetic_linux_manifest(sample_dir)
+    verified = RustShadowBinaryInvoker.validate_trusted_binary_manifest(str(manifest_path), trusted_sha)
+    assert verified["target"] == {"os": "Linux", "arch": "x86_64", "format": "ELF"}
+    assert verified["verification_status"] == "MANIFEST_AND_BINARY_HASH_FORMAT_VERIFIED_NOT_EXECUTED"
+
+    calls = []
+    monkeypatch.setattr(state_reader_module.subprocess, "run", lambda *args, **kwargs: calls.append(args))
+    with pytest.raises(SecurityDisciplineViolation, match="PLATFORM_UNSUPPORTED.*NOT_READY"):
+        RustShadowBinaryInvoker.resolve_and_verify_binary(
+            manifest_path=str(manifest_path), trusted_manifest_sha256=trusted_sha
+        )
+    assert calls == []
+    with pytest.raises(SecurityDisciplineViolation, match="TRUSTED_MANIFEST_REFERENCE_AND_SHA_REQUIRED"):
+        RustShadowBinaryInvoker.resolve_and_verify_binary(manifest_path=str(manifest_path))
+    with pytest.raises(SecurityDisciplineViolation, match="TRUSTED_MANIFEST_SHA256_MISMATCH"):
+        RustShadowBinaryInvoker.validate_trusted_binary_manifest(str(manifest_path), "0" * 64)
+
+
+def test_trusted_linux_manifest_rejects_binary_digest_and_format_mismatch():
+    sample_dir = _resolve_persistent_sample_dir(prefix="w3leg_manifest_reject_")
+    manifest_path, _trusted_sha, manifest = _write_synthetic_linux_manifest(sample_dir)
+    manifest["source"]["commit"] = "unverified-source"
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")))
+    trusted_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    with pytest.raises(SecurityDisciplineViolation, match="BINARY_MANIFEST_SOURCE_COMMIT_INVALID"):
+        RustShadowBinaryInvoker.validate_trusted_binary_manifest(str(manifest_path), trusted_sha)
+
+    manifest["source"]["commit"] = "1" * 40
+    manifest["binary"]["sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")))
+    trusted_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    with pytest.raises(SecurityDisciplineViolation, match="MANIFEST_BINARY_SHA256_MISMATCH"):
+        RustShadowBinaryInvoker.validate_trusted_binary_manifest(str(manifest_path), trusted_sha)
+
+    manifest["binary"]["sha256"] = hashlib.sha256(Path(manifest["binary"]["path"]).read_bytes()).hexdigest()
+    manifest["target"]["arch"] = "aarch64"
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")))
+    trusted_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    with pytest.raises(SecurityDisciplineViolation, match="MANIFEST_BINARY_FORMAT_MISMATCH"):
+        RustShadowBinaryInvoker.validate_trusted_binary_manifest(str(manifest_path), trusted_sha)
+
+
+def test_quote_api_forwards_external_manifest_trust_root(monkeypatch):
+    bundle, _cache, _now = _qualification_fixture()
+    calls = []
+
+    def reject_before_execution(cls, override_path=None, manifest_path=None, trusted_manifest_sha256=None):
+        calls.append((override_path, manifest_path, trusted_manifest_sha256))
+        raise SecurityDisciplineViolation("TEST_STOP_BEFORE_EXECUTION")
+
+    monkeypatch.setattr(
+        RustShadowBinaryInvoker,
+        "resolve_and_verify_binary",
+        classmethod(reject_before_execution),
+    )
+    with pytest.raises(SecurityDisciplineViolation, match="TEST_STOP_BEFORE_EXECUTION"):
+        RustShadowBinaryInvoker.run_rust_quote(
+            bundle=bundle,
+            amount_in_wei=1,
+            work_dir="not-created-before-resolver",
+            binary_manifest_path="externally-reviewed/linux-manifest.json",
+            trusted_manifest_sha256="a" * 64,
+        )
+    assert calls == [(None, "externally-reviewed/linux-manifest.json", "a" * 64)]
