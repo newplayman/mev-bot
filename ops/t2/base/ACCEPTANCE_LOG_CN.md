@@ -110,3 +110,6 @@
 - `e6012e75` 固定官方 UniswapX GET 与统一台账 diff 实际核实；二级抽跑对应 mock，`1 passed, 28 deselected`。已合并，T006 放行真实响应验证及有界被动采样，不把官方支持或 mock 当作实际采样成功。
 - T004 首轮 `8218cbc0` 尚未验收合并：其分析 JSON 明确 logIndex1382 为 caller→Morpho 的 USDC4111266280，与所称缺失等额 FlashLoan 归还直接冲突。已退回一次必要离线事实修正；同份 Transfer 表存在额外 WETH 余额使用，要求多资产净变化分析，不据此声称零本金正利润。
 - 台账覆盖已由 T004 确认误传 `.jsonl` 参数导致，坏文件原样备份并保留；新唯一段为 `shared/base_rpc_requests_20261008T1820.jsonl`（调用参数是同名 `.json` 快照路径）。旧669基线、覆盖期间未知增量、新段增量分开披露；不伪造旧行、不把累计低值当当前总量。
+- T004 更正 `1841bcf3` clean/报告/原始Transfer与新address deltas文件已抽核合并：明确FlashLoan等额归还、Deposit/Withdrawal解释额外WETH来源；可见wrap/unwrap净支出0.315864516508456037 ETH，向另一地址转899.182993 USDC，归属/估值未知。首次验收失败1次已纠正，不升级模型。
+- T006 `07a52d1b` clean/SHA/报告/代码实际核实合并；二级抽跑缓存去重与连续三失败停止两项，`2 passed, 2 deselected`。实际ps核PID81174，runs/progress与原始首响应已核；30秒一次、截止01:00Z、800GET/100MB。第5次出现100USDC输入订单，尚无可达正净利结论。
+- OP 样本 `cadc3595` 已核并合并：74pairs、最新3pair单1000块窗口无Swap。首段只保留25begin总数（含健康检查），不为目标/自动请求拆分再开返工。

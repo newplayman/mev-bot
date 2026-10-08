@@ -2,7 +2,7 @@
 证据：factory `totalPairs()`=74，抽样 indices 71–73；factory近端PairCreated与3个pair的Swap日志窗口均为0条。
 机会结论：当前没有近期swap/receipt或扣费后收益证据；不扫描Alchemy历史，也不将WETH自输入输出pair误判为机会。
 下一步：T-003b可据具体请求ID决定后续只读复核；archive、trace、OP WS均未验证。
-用量：18:20:28–18:21:48Z ledger窗口共25次公共begin（15目标调用+10次自动健康/链ID探测）；Alchemy/OP交易均为0。
+用量：18:20:28–18:21:48Z ledger窗口共25次公共begin（含自动健康/链ID探测）；该窗口Alchemy调用与OP交易均为0。
 
 ## 端点与验证
 
