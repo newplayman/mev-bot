@@ -62,6 +62,8 @@ NITRO_NEWHEADS_WS_URL = "ws://127.0.0.1:8548"
 NEWHEADS_MAX_PLANNED_NOTIFICATIONS = 6
 NEWHEADS_QUEUE_MAXSIZE = NEWHEADS_MAX_PLANNED_NOTIFICATIONS
 SAMEHASH_GETTER_MAX_WORKERS = 3
+T010_READONLY_OWNER_NAME = "T010_READONLY_OBSERVER"
+OWNER_ARM_WAIT_MAX_S = 300.0
 _RPC_REQUEST_ID_LOCK = threading.Lock()
 _RPC_REQUEST_ID_COUNTER = itertools.count(time.time_ns() % 2_000_000_000)
 _RPC_HTTP_OPENER_LOCAL = threading.local()
@@ -1160,7 +1162,7 @@ def check_gate_and_p4_guards(
     max_health_age_s: float = 1.0,
 ) -> Dict[str, Any]:
     """
-    检查 T009 协作守卫与严格 Fail-Closed 门禁：
+    检查已批准的只读 gate 与严格 Fail-Closed 门禁：
     1. P4_WINDOW 存在立即停止 (P4_WINDOW_STOP)
     2. 无 gate marker 绑定或 marker 缺少必要字段，严格 0 网络请求 (UNBOUND_GATE_ZERO_NETWORK)
     3. health_path 缺失或文件不存在，严格 0 网络请求 (HEALTH_FILE_MISSING_FAIL_CLOSED，禁止 fail-open)
@@ -2223,10 +2225,7 @@ def run_observer_loop(
         raise ValueError("MAX_SECONDS_MUST_BE_FINITE_POSITIVE")
     if max_blocks is None or int(max_blocks) <= 0:
         raise ValueError("MAX_BLOCKS_MUST_BE_POSITIVE")
-    hard_deadline = datetime(2026, 10, 9, 0, 30, 0, tzinfo=timezone.utc).timestamp()
-    deadline_epoch = min(start_wall + float(max_seconds), hard_deadline)
-    if max_seconds is not None:
-        deadline_epoch = min(deadline_epoch, start_wall + float(max_seconds))
+    deadline_epoch = start_wall + float(max_seconds)
     if deadline_utc is not None:
         dt = datetime.fromisoformat(deadline_utc.replace("Z", "+00:00"))
         if dt.tzinfo is None:
@@ -2783,12 +2782,12 @@ def run_self_audit(
 
 def generate_startup_contract(
     output_dir: Path,
-    gate_file: str = "T009_healthy_gate.json",
+    gate_file: str = "SOURCE_ACCEPTANCE.json",
     p4_file: str = "P4_WINDOW",
     health_file: str = "health.json",
 ) -> Dict[str, Any]:
     """
-    生成准备用于对接 T009 架构的启动合同：
+    生成独立只读 owner 对接已批准 node-only gate/health 的启动合同：
     - node_start: false (当前 Mac 不启动节点)
     - 绑定缺失保持 0 网络
     - 守卫规则：root85 停止，data85 停止，Mac < 40G 告警
@@ -2810,7 +2809,7 @@ def generate_startup_contract(
             "write_health_file": False,
             "extra_gate_spawn": False,
             "max_wall_clock_timeout_s": 25,
-            "deadline_utc_boundary": "2026-10-09T00:30:00Z",
+            "deadline_utc_boundary": "PARENT_SIGNED_ABSOLUTE_UTC; runtime=min(deadline, now+25s)",
         },
         "target_pools": [
             {
@@ -2841,7 +2840,7 @@ def generate_startup_contract(
             "unbound_gate_zero_network": True,
             "fail_closed_on_missing_health": True,
         },
-        "t009_integration": {
+        "bound_nodeonly_services": {
             "gate_file": gate_file,
             "p4_window_file": p4_file,
             "health_file": health_file,
@@ -2859,9 +2858,131 @@ def generate_startup_contract(
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
 
+def run_t010_owner_standby(args, parser, *, identity_provider=None,
+                           allow_loopback_test_port: bool = False) -> Dict[str, Any]:
+    """Wait without network for a fresh parent binding, then run as T010's own research owner."""
+    if not args.run_dir or not Path(args.run_dir).is_absolute():
+        parser.error("--mode owner-run requires an absolute --run-dir")
+    if (not math.isfinite(args.arm_wait_seconds)
+            or not 0.0 < args.arm_wait_seconds <= OWNER_ARM_WAIT_MAX_S):
+        parser.error(f"--arm-wait-seconds must be finite and within (0, {OWNER_ARM_WAIT_MAX_S:g}]")
+    if not math.isfinite(args.max_seconds) or args.max_seconds != 25.0 or args.max_blocks != 6:
+        parser.error("--mode owner-run is fixed to --max-blocks 6 --max-seconds 25")
+    if args.head_source != "nitro-ws" or args.newheads_url != NITRO_NEWHEADS_WS_URL:
+        parser.error("--mode owner-run requires the approved local nitro-ws head source")
+    if args.rpc_url != "http://127.0.0.1:18600":
+        parser.error("--mode owner-run requires the approved read-only RPC gate at 127.0.0.1:18600")
+    if not args.deadline_utc:
+        parser.error("--mode owner-run requires the parent-signed --deadline-utc")
+    if not Path(args.p4_file).is_absolute():
+        parser.error("--p4-file must be absolute")
+
+    run_dir = str(Path(args.run_dir))
+    expected_owner = T010_READONLY_OWNER_NAME
+    marker_path = Path(args.gate_marker_file)
+    health_path = Path(args.health_file)
+    p4_path = Path(args.p4_file)
+    stop_path = Path(args.own_stop_file) if args.own_stop_file else None
+    arm_deadline = time.monotonic() + args.arm_wait_seconds
+
+    def stop(status: str, reason: str) -> Dict[str, Any]:
+        return {"task": "T010_READONLY_OWNER_RUN", "node_start": False,
+                "real_chain_blocks_n": 0, "owner_standby": {"status": status, "reason": reason,
+                "network_requests_before_binding": 0, "run_id": args.expected_run}}
+
+    marker = None
+    while time.monotonic() < arm_deadline:
+        if stop_path is not None and stop_path.exists():
+            return stop("STOP_FILE_PRESENT", "OWN_STOP_FILE_PRESENT_DURING_ARM_WAIT")
+        if marker_path.exists():
+            try:
+                marker = json.loads(marker_path.read_text(encoding="utf-8"))
+            except Exception as exc:
+                return stop("STOP_INVALID_BINDING", f"PARENT_BINDING_PARSE_ERROR: {type(exc).__name__}: {exc}")
+            break
+        time.sleep(min(0.05, max(0.0, arm_deadline - time.monotonic())))
+    if marker is None:
+        return stop("ARM_WAIT_TIMEOUT", "PARENT_SIGNED_LIVE_BINDING_NOT_PRESENT")
+
+    try:
+        if not isinstance(marker, dict) or marker.get("accepted") is not True:
+            raise ResourceGuardError("PARENT_BINDING_NOT_ACCEPTED")
+        if marker.get("sourceSHA") != args.expected_source_sha:
+            raise ResourceGuardError("PARENT_BINDING_SOURCE_SHA_MISMATCH")
+        if marker.get("helperSHA") != args.expected_helper_sha:
+            raise ResourceGuardError("PARENT_BINDING_HELPER_SHA_MISMATCH")
+        if marker.get("run") != args.expected_run:
+            raise ResourceGuardError("PARENT_BINDING_RUN_ID_MISMATCH")
+        if marker.get("max_blocks") != 6 or marker.get("max_seconds") != 25:
+            raise ResourceGuardError("PARENT_BINDING_WINDOW_NOT_MAX6_MAX25")
+        if marker.get("head_source") != "nitro-ws":
+            raise ResourceGuardError("PARENT_BINDING_HEAD_SOURCE_MISMATCH")
+        if marker.get("hard_deadline_utc") != args.deadline_utc:
+            raise ResourceGuardError("PARENT_BINDING_DEADLINE_MISMATCH")
+        deadline_dt = datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00"))
+        if deadline_dt.tzinfo is None or not math.isfinite(deadline_dt.timestamp()):
+            raise ResourceGuardError("PARENT_BINDING_DEADLINE_INVALID")
+        remaining = deadline_dt.timestamp() - time.time()
+        if remaining <= 0.0:
+            raise ResourceGuardError("PARENT_BINDING_DEADLINE_NOT_FUTURE")
+        owner = marker.get("owner")
+        if not isinstance(owner, dict) or owner.get("name") != expected_owner:
+            raise ResourceGuardError("PARENT_BINDING_OWNER_ROLE_MISMATCH")
+        if owner.get("run_dir") != run_dir:
+            raise ResourceGuardError("PARENT_BINDING_OWNER_RUN_DIR_MISMATCH")
+        if args.expected_run not in run_dir:
+            raise ResourceGuardError("OWNER_RUN_ID_NOT_BOUND_TO_RUN_DIR")
+        actual_owner = (identity_provider or linux_proc_identity)(os.getpid())
+        _identity_matches(owner, actual_owner, "t010_readonly_owner")
+        if run_dir not in " ".join(actual_owner.get("argv", [])):
+            raise ResourceGuardError("OWNER_RUN_DIR_NOT_BOUND_TO_LIVE_ARGV")
+        gate = marker.get("gate")
+        if not isinstance(gate, dict) or args.expected_run not in " ".join(gate.get("argv", [])):
+            raise ResourceGuardError("GATE_RUN_ID_NOT_BOUND_TO_LIVE_ARGV")
+        guard = check_gate_and_p4_guards(
+            gate_path=marker_path, health_path=health_path, p4_path=p4_path,
+            expected_source_sha=args.expected_source_sha, expected_owner=expected_owner,
+            expected_helper_sha=args.expected_helper_sha, expected_run=args.expected_run,
+            identity_provider=identity_provider,
+        )
+        if not guard.get("network_allowed"):
+            raise ResourceGuardError(f"PARENT_BINDING_GUARD_STOP: {guard.get('reason')}")
+        resource = check_disk_and_resource_guards(strict_node_root85=True)
+        deadline_epoch = min(deadline_dt.timestamp(), time.time() + 25.0)
+    except Exception as exc:
+        return stop("STOP_INVALID_BINDING", f"{type(exc).__name__}: {exc}")
+
+    out_dir = Path(args.out_dir) if args.out_dir else Path(run_dir) / "out"
+    if not out_dir.is_absolute() or Path(run_dir) not in out_dir.parents:
+        return stop("STOP_INVALID_BINDING", "OUTPUT_DIR_MUST_BE_NEW_RUN_SUBDIR")
+    head_provider = NitroNewHeadsStream(
+        url=args.newheads_url, deadline_epoch=deadline_epoch,
+        gate_path=marker_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=args.expected_source_sha, expected_owner=expected_owner,
+        expected_helper_sha=args.expected_helper_sha, expected_run=args.expected_run,
+        identity_provider=identity_provider, max_notifications=6,
+    )
+    result = run_observer_loop(
+        rpc_url=args.rpc_url, max_blocks=6, max_seconds=min(25.0, deadline_epoch - time.time()),
+        deadline_utc=args.deadline_utc, gate_marker_file=marker_path, health_file=health_path,
+        p4_file=p4_path, expected_owner=expected_owner,
+        expected_source_sha=args.expected_source_sha, expected_helper_sha=args.expected_helper_sha,
+        expected_run=args.expected_run, identity_provider=identity_provider,
+        own_stop_path=stop_path, out_dir=out_dir, head_provider=head_provider,
+    )
+    result["owner_standby"] = {
+        "status": "RUNTIME_FINISHED", "owner_role": expected_owner,
+        "owner_pid": os.getpid(), "run_dir": run_dir,
+        "binding_source_sha": marker.get("sourceSHA"),
+        "resource_preflight": resource,
+        "network_requests_before_binding": 0,
+    }
+    return result
+
 def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loopback_test_port: bool = False):
     parser = argparse.ArgumentParser(description="T010 Three-Pool Read-Only Observer")
-    parser.add_argument("--mode", choices=["run", "audit"], default="run", help="Execution mode: run loop or audit")
+    parser.add_argument("--mode", choices=["run", "owner-run", "audit"], default="run",
+                        help="Execution mode: bound run, self-bound standby owner, or offline audit")
     parser.add_argument("--audit", action="store_true", help="Shortcut for --mode audit")
     parser.add_argument("--rpc-url", default="http://127.0.0.1:18600", help="RPC URL (default: http://127.0.0.1:18600)")
     parser.add_argument("--head-source", choices=["http-poll", "nitro-ws"], default="http-poll",
@@ -2870,12 +2991,17 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                         help="nitro-ws only; restricted to ws://127.0.0.1:8548")
     parser.add_argument("--max-blocks", type=int, default=3, help="Max blocks to sample in run mode")
     parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds (1..25)")
-    parser.add_argument("--deadline-utc", default=None, help="Deadline in ISO UTC (e.g. 2026-10-09T00:30:00Z)")
+    parser.add_argument("--deadline-utc", default=None, help="Parent-signed absolute STOP deadline in ISO UTC")
     parser.add_argument("--gate-marker-file", required=True, help="Path to reviewed gate identity marker")
-    parser.add_argument("--health-file", required=True, help="Path to fresh T009 health.json file")
+    parser.add_argument("--health-file", required=True, help="Path to fresh approved node-only health JSON")
     parser.add_argument("--p4-file", required=True, help="Absolute path to P4_WINDOW marker")
-    parser.add_argument("--expected-owner", required=True, help="Expected owner argv token or identity name")
-    parser.add_argument("--expected-run", required=True, help="Expected exact T009 run ID")
+    parser.add_argument("--expected-owner", default=None,
+                        help="Expected owner argv token or identity name (run mode)")
+    parser.add_argument("--expected-run", required=True, help="Expected unique research run ID")
+    parser.add_argument("--run-dir", default=None,
+                        help="Absolute unique run directory; required for owner-run identity binding")
+    parser.add_argument("--arm-wait-seconds", type=float, default=60.0,
+                        help="owner-run no-network wait for parent binding, bounded to 1..300 seconds")
     parser.add_argument("--expected-source-sha", required=True, help="Expected SHA256 of this exact source file")
     parser.add_argument("--expected-helper-sha", required=True, help="Expected SHA256 of reviewed helper")
     parser.add_argument("--own-stop-file", default=None, help="Optional file whose presence stops this process before any next RPC")
@@ -2885,9 +3011,22 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
 
     mode = "audit" if args.audit else args.mode
 
+    if mode == "owner-run":
+        res = run_t010_owner_standby(args, parser, identity_provider=identity_provider,
+                                     allow_loopback_test_port=allow_loopback_test_port)
+        print(json.dumps(res, indent=2))
+        if args.out_dir and res.get("owner_standby", {}).get("status") == "RUNTIME_FINISHED":
+            out_p = Path(args.out_dir)
+            out_p.mkdir(parents=True, exist_ok=True)
+            (out_p / "RESULT.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+        return 0 if (res.get("owner_standby", {}).get("status") == "RUNTIME_FINISHED"
+                     and not res.get("loop_metrics", {}).get("is_stopped_by_guard")) else 2
+
     if mode == "audit":
         res = run_self_audit(args.artifact_base)
     else:
+        if not args.expected_owner:
+            parser.error("--expected-owner is required in --mode run")
         if not math.isfinite(args.max_seconds) or not 0 < args.max_seconds <= 25:
             parser.error("--max-seconds must be finite and within (0, 25]")
         if args.max_blocks <= 0:
@@ -2901,6 +3040,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                     raise ValueError("deadline must be future and timezone-aware")
             except (ValueError, OverflowError) as exc:
                 parser.error(f"invalid --deadline-utc: {exc}")
+        elif args.head_source == "nitro-ws":
+            parser.error("--deadline-utc is required when --head-source nitro-ws")
         gate_marker = Path(args.gate_marker_file) if args.gate_marker_file else None
         health = Path(args.health_file) if args.health_file else None
         p4 = Path(args.p4_file) if args.p4_file else None
@@ -2910,13 +3051,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
         if args.head_source == "nitro-ws":
             if args.newheads_url != NITRO_NEWHEADS_WS_URL:
                 parser.error(f"--newheads-url must equal {NITRO_NEWHEADS_WS_URL}; external hosts are forbidden")
-            provider_deadline = min(
-                time.time() + args.max_seconds,
-                datetime(2026, 10, 9, 0, 30, 0, tzinfo=timezone.utc).timestamp(),
-            )
-            if args.deadline_utc:
-                provider_deadline = min(provider_deadline,
-                                        datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00")).timestamp())
+            provider_deadline = min(time.time() + args.max_seconds,
+                                    datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00")).timestamp())
             head_provider = NitroNewHeadsStream(
                 url=args.newheads_url,
                 deadline_epoch=provider_deadline,

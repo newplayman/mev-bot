@@ -1497,6 +1497,151 @@ def test_http_only_opener_has_no_proxy_or_https_handler():
     assert not any(isinstance(h, observer_module.urllib.request.HTTPSHandler) for h in handlers)
 
 
+def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None):
+    run_id = "T010_independent_research_run_001"
+    run_dir = tmp_path / run_id
+    marker_path = tmp_path / "SOURCE_ACCEPTANCE.json"
+    health_path = tmp_path / "health.json"
+    p4_path = tmp_path / "P4_WINDOW"
+    owner_argv = ["/usr/bin/python3", "/opt/t010/tools/chain_census/t010_tri_observer.py",
+                  "--mode", "owner-run", "--run-dir", str(run_dir),
+                  "--gate-marker-file", str(marker_path), "--health-file", str(health_path),
+                  "--p4-file", str(p4_path), "--expected-run", run_id]
+    owner_pid = os.getpid()
+    gate_identity = {
+        "pid": owner_pid + 1000, "start_ticks": 67890, "boot_id": "boot-t010-test",
+        "argv": ["/usr/bin/python3", "nodeonly_rpc_gate.py", "--listen", "127.0.0.1:18600",
+                 "--pause-file", str(p4_path), "--health-file", str(health_path),
+                 "--stats", str(run_dir / "gate_stats.jsonl")],
+        "exe": "/usr/bin/python3", "cwd": str(tmp_path), "alive": True,
+    }
+    owner_identity = {
+        "pid": owner_pid, "start_ticks": 67891, "boot_id": "boot-t010-test",
+        "argv": owner_argv, "exe": "/usr/bin/python3", "cwd": str(tmp_path), "alive": True,
+        "run_dir": str(run_dir), "name": owner_name or observer_module.T010_READONLY_OWNER_NAME,
+    }
+    deadline = deadline or datetime_from_epoch(time.time() + 20.0)
+    source_path = Path(observer_module.__file__).resolve()
+    marker = {
+        "accepted": True,
+        "sourceSHA": compute_sha256(source_path),
+        "helperSHA": compute_helper_bundle_sha(),
+        "run": run_id,
+        "head_source": "nitro-ws", "max_blocks": 6, "max_seconds": 25,
+        "hard_deadline_utc": deadline,
+        "gate": gate_identity, "owner": owner_identity,
+    }
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    health_path.write_text(json.dumps({
+        "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+        "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+        "p4_pause_detected": False,
+        "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+    }), encoding="utf-8")
+    identities = {gate_identity["pid"]: gate_identity, owner_identity["pid"]: owner_identity}
+    return marker_path, health_path, p4_path, run_id, run_dir, deadline, lambda pid: identities[pid]
+
+
+def datetime_from_epoch(epoch):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline):
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    return ["--mode", "owner-run", "--rpc-url", "http://127.0.0.1:18600",
+            "--head-source", "nitro-ws", "--newheads-url", "ws://127.0.0.1:8548",
+            "--max-blocks", "6", "--max-seconds", "25", "--deadline-utc", deadline,
+            "--gate-marker-file", str(marker_path), "--health-file", str(health_path),
+            "--p4-file", str(p4_path), "--expected-run", run_id, "--run-dir", str(run_dir),
+            "--arm-wait-seconds", "1", "--expected-source-sha", marker["sourceSHA"],
+            "--expected-helper-sha", marker["helperSHA"], "--out-dir", str(run_dir / "out")]
+
+
+def test_t010_independent_owner_waits_for_exact_live_binding_before_run(
+    monkeypatch, tmp_path, capsys
+):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path, deadline=datetime_from_epoch(time.time() + 200.0)))
+    captured = {}
+
+    def no_network_run(**kwargs):
+        captured.update(kwargs)
+        return {"task": "TEST_ONLY_NO_NETWORK", "loop_metrics": {
+            "exit_reason": "MAX_BLOCKS_REACHED: 6 >= 6", "is_stopped_by_guard": False,
+            "blocks_sampled_count": 6}}
+
+    monkeypatch.setattr(observer_module, "run_observer_loop", no_network_run)
+    exit_code = observer_module.main(_t010_owner_run_cli(
+        marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output["owner_standby"]["owner_role"] == "T010_READONLY_OBSERVER"
+    assert output["owner_standby"]["network_requests_before_binding"] == 0
+    assert "collector_pid" not in json.loads(marker_path.read_text())["owner"]
+    assert captured["expected_owner"] == "T010_READONLY_OBSERVER"
+    assert captured["expected_run"] == run_id and captured["max_blocks"] == 6
+    assert captured["head_provider"].deadline_epoch <= time.time() + 25.0
+    assert captured["rpc_url"] == "http://127.0.0.1:18600"
+
+
+def test_t010_independent_owner_rejects_old_t009_identity_before_run(monkeypatch, tmp_path, capsys):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path, owner_name="T009_nodeactivate_owner"))
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("must not start run"))
+    exit_code = observer_module.main(_t010_owner_run_cli(
+        marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert output["owner_standby"]["status"] == "STOP_INVALID_BINDING"
+    assert "PARENT_BINDING_OWNER_ROLE_MISMATCH" in output["owner_standby"]["reason"]
+
+
+@pytest.mark.parametrize("stop_case", ["p4", "stale_health", "root85"])
+def test_t010_independent_owner_preflight_guards_fail_closed(monkeypatch, tmp_path, capsys, stop_case):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path))
+    if stop_case == "p4":
+        p4_path.write_text("TEST_ONLY P4", encoding="utf-8")
+    elif stop_case == "stale_health":
+        health_path.write_text(json.dumps({
+            "timestamp_wall": time.time() - 2.0, "timestamp_monotonic": time.monotonic() - 2.0,
+            "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+            "p4_pause_detected": False,
+            "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+        }), encoding="utf-8")
+    else:
+        def root85_stop(**_kwargs):
+            raise ResourceGuardError("ROOT85_STOP: TEST_ONLY preflight failure")
+        monkeypatch.setattr(observer_module, "check_disk_and_resource_guards", root85_stop)
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("guard must stop before run"))
+    exit_code = observer_module.main(_t010_owner_run_cli(
+        marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert output["owner_standby"]["status"] == "STOP_INVALID_BINDING"
+    expected = {"p4": "P4_WINDOW_STOP", "stale_health": "HEALTH_STOP", "root85": "ROOT85_STOP"}[stop_case]
+    assert expected in output["owner_standby"]["reason"]
+
+
+def test_t010_independent_owner_arm_timeout_has_zero_network(monkeypatch, loopback_rpc_server, tmp_path, capsys):
+    marker_path = tmp_path / "not-yet-accepted.json"
+    p4_path = tmp_path / "P4_WINDOW"
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("must not start run"))
+    argv = ["--mode", "owner-run", "--run-dir", str(tmp_path / "T010_timeout_run"),
+            "--expected-run", "T010_timeout_run", "--gate-marker-file", str(marker_path),
+            "--health-file", str(tmp_path / "health.json"), "--p4-file", str(p4_path),
+            "--arm-wait-seconds", "0.02", "--max-blocks", "6", "--max-seconds", "25",
+            "--head-source", "nitro-ws", "--deadline-utc", datetime_from_epoch(time.time() + 20),
+            "--expected-source-sha", "0" * 64, "--expected-helper-sha", "0" * 64]
+    exit_code = observer_module.main(argv)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert output["owner_standby"]["status"] == "ARM_WAIT_TIMEOUT"
+    assert output["owner_standby"]["network_requests_before_binding"] == 0
+    assert loopback_rpc_server.server.request_count == 0
+
+
 def test_thread_http_opener_is_reused_without_sharing_between_threads():
     original = getattr(observer_module._RPC_HTTP_OPENER_LOCAL, "opener", None)
     if hasattr(observer_module._RPC_HTTP_OPENER_LOCAL, "opener"):
