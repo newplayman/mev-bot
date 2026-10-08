@@ -1,0 +1,58 @@
+{
+  "run_id": "T009_restartwindow_20261008T201530Z",
+  "run_dir": "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+  "owner_pid": 633219,
+  "collector_pid": 633257,
+  "gate_pid": 633222,
+  "target_pids": [
+    633219,
+    633222,
+    633238,
+    633239,
+    633253,
+    633257
+  ],
+  "terminal_owner": {
+    "status": "STOPPED",
+    "exit_reason": "COLLECTOR_EXIT_0",
+    "finished_epoch": 1791491198.082249
+  },
+  "terminal_gate": {
+    "reason": "INTERRUPT_SIGNAL_15",
+    "finished_epoch": 1791491198.0489964
+  },
+  "source_evidence": {
+    "startapproved_runtime_state_sha256": "e01b1068f658f81022e8c1db444446b1ad1d9c4a9d3a1d2d8370513e8c2fca5e",
+    "run_package_bundle_sha256": "00c32d625d8355f1e2301654656927f459f358b75f96e86489c8161836e55b8d",
+    "collector_sha256": "094c058f4b1d6049e84c486bbd38c8693fa10e19abf19db8ee58f841423802ca",
+    "collector_path": "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/t009_shadowfiller.py",
+    "gate_supervisor_sha256": "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac",
+    "gate_supervisor_path": "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/nodeonly_supervisor.py",
+    "owner_sha256": "5daa744335a17a6381e77b9fc44873cb5c6ea02820e6344ce2778992fd3ccbe0",
+    "owner_path": "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/t009_nodeactivate_owner.py",
+    "original_monitor_sha256": "1338ef4fc476b5a76156b63313c8c2e68ae2354c4f12b7e35c2dc64a8dbbd37f",
+    "original_monitor_helper_sha256": "edd341a8c9442b418c454c06b7ba794d20622b49af0d959e824095484b69446c",
+    "witness_bundle_sha256": "92e6861ecb1655beefd823e58be8b46262aad1912862f3676a2a1fbc8dcd2a25",
+    "witness_source_sha256": "15c140e92b1d54b09868829b0059983821eacf640de2825b050a53beeb128664",
+    "witness_pid": 651346,
+    "witness_stop_reason": "COLLECTOR_PROCESS_NOT_ALIVE:633257:PID_NOT_RUNNING:633257",
+    "witness_capture_count": 110,
+    "witness_unique_orders": 1,
+    "witness_out_dir": "/data/census_work/T009_inputcapture_20261008T202500Z/out",
+    "witness_source_path": "/data/census_work/T009_inputcapture_20261008T202500Z/src/tools/chain_census/t009_input_capture.py"
+  },
+  "frozen_paths": {
+    "runtime_evidence": "/data/census_work/T009_restartwindow_20261008T201530Z/run/collector/runtime_evidence.jsonl",
+    "evaluations": "/data/census_work/T009_restartwindow_20261008T201530Z/run/collector/evaluations.jsonl",
+    "api_poll_evidence": "/data/census_work/T009_restartwindow_20261008T201530Z/run/collector/api_poll_evidence.jsonl",
+    "sampling_gaps": "/data/census_work/T009_restartwindow_20261008T201530Z/run/collector/sampling_gaps.jsonl",
+    "owner_state": "/data/census_work/T009_restartwindow_20261008T201530Z/run/owner_state.json",
+    "gate_final": "/data/census_work/T009_restartwindow_20261008T201530Z/run/gate_final.json",
+    "gate_readiness": "/data/census_work/T009_restartwindow_20261008T201530Z/run/gate_readiness.json",
+    "health": "/data/census_work/T009_restartwindow_20261008T201530Z/run/health.json",
+    "node_log_flags": "/data/census_work/T009_restartwindow_20261008T201530Z/run/node_log_flags.log",
+    "witness_state": "/data/census_work/T009_inputcapture_20261008T202500Z/out/witness_state.json",
+    "capture_index": "/data/census_work/T009_inputcapture_20261008T202500Z/out/capture_index.jsonl",
+    "witness_bodies_dir": "/data/census_work/T009_inputcapture_20261008T202500Z/out/bodies"
+  }
+}
