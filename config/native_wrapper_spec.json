@@ -1,0 +1,79 @@
+{
+  "spec_version": "1.0.0",
+  "task": "T009_NATIVE_WRAPPER_PROOF",
+  "chain_definition": {
+    "chain_id": 4663,
+    "hex_chain_id": "0x1237",
+    "chain_name": "Robinhood Mainnet",
+    "architecture": "Arbitrum Orbit L2 on Ethereum",
+    "forbidden_aliases": ["Base", "Base8453", "Base_Mainnet"]
+  },
+  "core_contracts": {
+    "v3_dutch_order_reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+    "order_quoter": "0x00000000a3db63df9078cbf3df88b4cadd5a7f58",
+    "permit2": "0x000000000022d473030f116ddee9f6b43ac78ba3"
+  },
+  "canonical_wrapper": {
+    "proxy_address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "implementation_address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+    "eip1967_slot": "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "proxy_bytecode_chars": 4406,
+    "impl_bytecode_chars": 13924,
+    "token_name": "Wrapped Ether",
+    "token_symbol": "WETH",
+    "decimals": 18,
+    "source_contract_name": "aeWETH",
+    "source_file_name": "impl_aeWETH.sol",
+    "source_sha256": "b26087e549d2020917195e46ed1ec4e879905bb9b4eab0b7e64855a130e2dfce"
+  },
+  "primary_sources": [
+    {
+      "source_name": "UniswapX Official Repository Robinhood Playbook",
+      "url": "https://raw.githubusercontent.com/Uniswap/UniswapX/main/playbook/chains/robinhood.md",
+      "retrieved_at_iso": "2026-10-09T03:08:53+08:00",
+      "fact_established": "WRAPPED_NATIVE_CURRENCY[4663] is WETH 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73, confirmed live on-chain with symbol() == WETH; Native gas token is ETH."
+    },
+    {
+      "source_name": "Robinhood Official Chain Documentation",
+      "url": "https://docs.chain.robinhood.com/resources/contract-addresses",
+      "fact_established": "Canonical WETH address is 0x0bd7d308f8e1639fab988df18a8011f41eacad73 on Chain 4663."
+    },
+    {
+      "source_name": "Sourcify Verification Repository (Chain 4663 Proxy)",
+      "url": "https://sourcify.dev/server/v2/contract/4663/0x0bd7d308f8e1639fab988df18a8011f41eacad73?fields=all",
+      "captured_sha256": "9591aff863e9c0e0768f29755d2786d93eb7a2fdeac62a4d117bbd04f7af32c4",
+      "fact_established": "Proxy bytecode byte-for-byte matched on-chain bytecode."
+    },
+    {
+      "source_name": "Sourcify Verification Repository (Chain 4663 Implementation)",
+      "url": "https://sourcify.dev/server/v2/contract/4663/0xc6b81b429797e0f555440b70cd99e032d7ae947e?fields=all",
+      "captured_sha256": "9ec65a0c34ada6e375e8a3e31aac2c6d01735ab1d3607899b011e9365f092058",
+      "fact_established": "aeWETH implementation bytecode byte-for-byte matched on-chain bytecode."
+    }
+  ],
+  "production_safety_gate": {
+    "default_production_action": "REJECT",
+    "typed_rejection_reason": "NATIVE_WRAPPER_MISSING_PROOF",
+    "require_operational_proof_closure": true,
+    "operational_closure_status": "GAPPED",
+    "allow_test_monkeypatch_in_production": false
+  },
+  "critical_operational_gaps": {
+    "gap_1_internal_call_trace": {
+      "status": "UNKNOWN",
+      "detail": "No debug_traceTransaction / call-tracer captured for competitor native-order fills. Cannot prove competitor invoked aeWETH.withdrawTo vs pre-funded inventory."
+    },
+    "gap_2_exactcall_gas_cost": {
+      "status": "GAS_UNMEASURED",
+      "detail": "Callback unwrap gas overhead via aeWETH.withdrawTo(reactor, amount) not measured via exactcall debug_traceCall on-chain; proven_gas_cost_wei is None."
+    },
+    "gap_3_proxy_upgradeability": {
+      "status": "UNKNOWN",
+      "detail": "EIP-1967 proxy is upgradeable; ProxyAdmin ownership, multisig delays, and governance events lack continuous read-only telemetry."
+    },
+    "gap_4_settlement_unit_distinction": {
+      "status": "UNKNOWN",
+      "detail": "AMM pools quote in WETH (ERC20); user output is Native ETH (wei). Gross spread positivity does not certify net profit positive."
+    }
+  }
+}

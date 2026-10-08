@@ -348,7 +348,8 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
         meta, ev = orig_resolve(self, raw_order, head)
         meta.deadline = int(time.time()) + 7200
         if meta.output_token == NATIVE_TOKEN_ZERO:
-            # Verified wrapper proof evidence on Robinhood Base chain
+            # Test monkeypatch fixture for unit replay only (Robinhood Chain chainId 4663, not Base 8453).
+            # Production runtime strictly defaults to rejecting unproven native output (NATIVE_WRAPPER_MISSING_PROOF).
             meta.has_native_wrapper_proof = True
             meta.wrapped_output_token = WETH_ADDR
         return meta, ev
