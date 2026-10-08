@@ -626,6 +626,22 @@ class RpcPool:
         return self._rest(url, "uniswapx_base_orders", "base", "uniswapx_orders",
                           timeout, return_meta=return_meta)
 
+    def get_uniswapx_order_terminal(self, order_hash: str, *,
+                                    timeout: float = 20.0,
+                                    return_meta: bool = True) -> Any:
+        """Read one known UniswapX order's filled state from the fixed public Base API."""
+        if not isinstance(order_hash, str) or not re.fullmatch(r"0x[a-fA-F0-9]{64}", order_hash):
+            raise ValueError("invalid UniswapX order hash")
+        params = {
+            "orderHash": order_hash,
+            "orderStatus": "filled",
+            "chainId": "8453",
+            "limit": "1",
+        }
+        url = "https://api.uniswap.org/v2/orders?" + urllib.parse.urlencode(params)
+        return self._rest(url, "uniswapx_base_terminal", "base", "uniswapx_order_terminal",
+                          timeout, return_meta=return_meta, rate_limit=0.1)
+
     def get_blockscout_logs(self, chain: str, address: str, params: dict[str, Any],
                             *, api: str = "v2", timeout: float = 20.0,
                             return_meta: bool = False) -> Any:
@@ -642,11 +658,13 @@ class RpcPool:
 
     def _rest(self, url: str, alias: str, chain: str, method: str, timeout: float,
               *, return_meta: bool = False, auth_token: str | None = None,
-              track_blockscout_credits: bool = False) -> dict[str, Any]:
+              track_blockscout_credits: bool = False,
+              rate_limit: float = 0.5) -> dict[str, Any]:
         ep = next((e for e in self.endpoints if e.alias == alias), None)
         if ep is None:
             ep = Endpoint(alias, chain, url, transport_kind="rest",monthly_cu_limit=None,
-                          rps=0.1 if track_blockscout_credits else 0.5,normal_rps=0.5,
+                          rps=0.1 if track_blockscout_credits else rate_limit,
+                          normal_rps=0.1 if track_blockscout_credits else rate_limit,
                           budget_group="blockscout_pro_account" if track_blockscout_credits else None)
             self.endpoints.append(ep)
         with ep.lock:

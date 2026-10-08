@@ -143,6 +143,41 @@ class RpcPoolTests(unittest.TestCase):
             with self.assertRaises(TypeError):
                 pool.get_uniswapx_orders(url="https://example.invalid")
 
+    def test_uniswapx_terminal_lookup_is_fixed_hash_only_and_rate_limited(self):
+        from urllib.request import Request
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): return False
+            def read(self): return b'{"orders":[]}'
+        captured=[]
+        def fake_open(request, timeout):
+            captured.append((request,timeout))
+            return Response()
+        order_hash="0x"+"ab"*32
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            with self.assertRaisesRegex(ValueError,"invalid UniswapX order hash"):
+                pool.get_uniswapx_order_terminal("not-a-hash")
+            self.assertEqual(captured,[])
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                meta=pool.get_uniswapx_order_terminal(order_hash,return_meta=True)
+            self.assertEqual(meta["body"],{"orders":[]})
+            self.assertEqual(meta["provider"],"uniswapx_base_terminal")
+            self.assertTrue(meta["request_id"] and meta["attempt_id"])
+            self.assertEqual(len(captured),1)
+            req=captured[0][0]
+            self.assertIsInstance(req,Request)
+            self.assertEqual(req.full_url,"https://api.uniswap.org/v2/orders?orderHash="+order_hash+
+                             "&orderStatus=filled&chainId=8453&limit=1")
+            self.assertEqual(req.get_header("User-agent"),"Mozilla/5.0 base-research/0.1")
+            ep=next(e for e in pool.endpoints if e.alias=="uniswapx_base_terminal")
+            self.assertLessEqual(ep.rps,0.1)
+            events=[json.loads(line) for line in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual([e["outcome"] for e in events],["begin","success"])
+            self.assertEqual(events[0]["request_id"],meta["request_id"])
+            self.assertEqual(events[0]["attempt_id"],meta["attempt_id"])
+
     def test_blockscout_pro_key_auth_cursor_paging_and_metadata_are_safe(self):
         from email.message import Message
         from urllib.request import Request
