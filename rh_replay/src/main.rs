@@ -10,13 +10,16 @@ struct Cli {
     /// Offline acceptance only: restrict evaluation to recorded-log pool closure.
     #[arg(long, default_value_t = false)]
     t023c_hot_only: bool,
+    /// Keep complete orders, summary and performance while discarding large diagnostic traces.
+    #[arg(long, default_value_t = false)]
+    t023c_compact_artifacts: bool,
 }
 
 fn main() {
     let cli = Cli::parse();
     let config = cli.config;
-    if cli.t023c_hot_only && config.quote_mode != QuoteMode::BlockFinal {
-        eprintln!("--t023c-hot-only requires --quote-mode block-final");
+    if (cli.t023c_hot_only || cli.t023c_compact_artifacts) && config.quote_mode != QuoteMode::BlockFinal {
+        eprintln!("T023c acceptance switches require --quote-mode block-final");
         exit(1);
     }
 
@@ -37,8 +40,8 @@ fn main() {
         }
     }
 
-    let result = if cli.t023c_hot_only {
-        rh_replay::replay::run_block_final_offline_split(&config, true).map(|s| s.to_compare_stats())
+    let result = if cli.t023c_hot_only || cli.t023c_compact_artifacts {
+        rh_replay::replay::run_block_final_offline_acceptance(&config, cli.t023c_hot_only, cli.t023c_compact_artifacts).map(|s| s.to_compare_stats())
     } else {
         run_replay(&config)
     };
