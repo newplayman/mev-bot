@@ -14,3 +14,4 @@
 | t2-base | 2026-10-08T17:45Z（本轮收口） | [DONE] R-001落实/T-005；[BLOCKED] 完整普查与净利 | 已合并341,000块/411logs/373tx/38pair与真实5-vault兑换；本轮网络停止，等INBOX | Tenderly传输失败/Base公共429/developer健康503/Blockscout TLS；OP更正、免费Blockscout key待用户；合规偏差已留痕 |
 | t2-base | 2026-10-08T17:55:59Z | [DONE] R-002复核，T-002/T-002b已合并，无重复派发 | 固定UA的HTTP/REST/WS与既有补测证据已核实；无新增API请求 | OP按R-001等待更正；Blockscout/Flashblocks补测有失败证据，实际可达性仍不足 |
 | t2-base | 2026-10-08T18:03:06Z | [DONE] R-003落实，T-005公共优先小修已验收合并 | 普通方法清单缺项仍先公共，失败才Alchemy；8定向mock及二级2抽测通过；补记原reason | 修复无网络；OP等更正；既有免费源故障与完整净利证据不足不变，等INBOX |
+| t2-base | 2026-10-08T18:05:30Z | [DONE] R-004复核，首轮关闭与先T-005后T-003b已落实 | 统一RpcPool/台账、luna-medium；旧区间原样保留，无返工/升级/新网络 | T-003b完整历史与净利仍BLOCKED；断点52003937、免费源恢复/用户免费key与OP更正待决 |

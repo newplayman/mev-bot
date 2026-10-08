@@ -98,3 +98,8 @@
 - 用户本轮重申R-003；二级发现未探测普通读方法被能力清单过滤会直接兜底，派原luna-medium T-005做必要小修，无网络探测，无新数据源或工具扩展。
 - SHA `15ea0fb0dec836dcdd40ea5da6a99a35afd6dcca` 实际核实clean与diff；8项定向mock交付。二级抽跑普通读公共成功不调用Alchemy、公共失败后才兜底两项，实际 `Ran 2 tests ... OK`；diff检查无输出，已合并。
 - 显式历史状态的方法集合扩展但仍受已测archive深度/单点守卫；日志跨度与trace能力仍严格。原cutoff内Alchemy reason只读补记12条原标记、4条缺字段，不追溯推断、不返工旧台账。
+
+## R-004再次复核
+
+- 本轮实际读取INBOX R-004、首轮关闭报告、任务表和后续CLI；确认不返工旧225–242区间、不计旧luna失败、不升级模型，未重新计算旧台账。
+- `git merge-base --is-ancestor` 对T-005修正15ea0fb0、T-003b交付2ea52ecf均exit0。正式数据放行在首次T-005验收合并后，所有后续API走统一RpcPool。当前完整普查BLOCKED与裁决落实DONE分别报告，本次无新网络或重复测试。
