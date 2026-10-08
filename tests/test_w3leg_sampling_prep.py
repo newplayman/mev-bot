@@ -119,3 +119,49 @@ def test_full_offline_result_keeps_unobserved_rates_unknown_and_samples_unique()
     evidence=root/'result.json'
     evidence.write_text(json.dumps(result,indent=2),encoding='utf-8')
     assert evidence.stat().st_size>0
+
+
+def test_independently_verified_policy_qualifies_with_trusted_sha_and_rejects_without():
+    document = {
+        'schema': 'w3leg-v2-source-policy/1',
+        'evidence_mode': 'INDEPENDENTLY_VERIFIED',
+        'policy_version': 'verified-policy/1',
+        'factories': {FACTORY: {'chain_id': 4663, 'protocol': 'V2', 'standard_factory': True, 'abi': 'uniswap-v2-pair-v1'}},
+        'pools': {POOL: {'chain_id': 4663, 'factory': FACTORY, 'fee_bps': 30.0, 'fee_model': 'constant-product-v2'}},
+    }
+    root = Path(tempfile.mkdtemp(prefix='policy-verified-', dir=os.environ['TMPDIR']))
+    source = root / 'source-policy.json'
+    source.write_text(json.dumps(document, sort_keys=True, separators=(',', ':')), encoding='utf-8')
+    import hashlib
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    wrapper = {
+        'source_path': str(source),
+        'source_sha256': digest,
+        'manifest_sha256': digest,
+        'policy_version': document['policy_version'],
+    }
+    engine = W3LegSamplingPrepEngine(
+        DEFAULT_INPUT_DIR,
+        now_provider=lambda: NOW,
+        factory_policy=wrapper,
+        fee_policy=wrapper,
+        trusted_policy_sha256s={digest},
+    )
+    # With trusted digest:
+    row_trusted = engine.audit_pool_records(
+        _watch(), _fixture(), now=NOW, pool_whitelist={POOL},
+        factory_policy=wrapper, fee_policy=wrapper, fixture_context=False,
+        trusted_policy_sha256s={digest},
+    )[0]
+    assert row_trusted.is_qualified
+    assert row_trusted.factory_trusted and row_trusted.fee_closed
+
+    # Without trusted digest (untrusted):
+    row_untrusted = engine.audit_pool_records(
+        _watch(), _fixture(), now=NOW, pool_whitelist={POOL},
+        factory_policy=wrapper, fee_policy=wrapper, fixture_context=False,
+        trusted_policy_sha256s=set(),
+    )[0]
+    assert not row_untrusted.is_qualified
+    assert not row_untrusted.factory_trusted and not row_untrusted.fee_closed
+

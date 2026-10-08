@@ -111,7 +111,8 @@ class Cycle:
 
 class W3LegSamplingPrepEngine:
     def __init__(self, input_base_dir: str | Path, *, tax_ttl_seconds: float = TAX_RESULT_TTL_SECONDS,
-                 now_provider=None, factory_policy: Optional[dict] = None, fee_policy: Optional[dict] = None):
+                 now_provider=None, factory_policy: Optional[dict] = None, fee_policy: Optional[dict] = None,
+                 trusted_policy_sha256s: Optional[Set[str]] = None):
         self.input_base_dir = Path(input_base_dir)
         self.assembled_dir = self.input_base_dir / "assembled"
         self.formal_manifest_file = self.input_base_dir / "FORMAL_INPUT_MANIFEST_T002_FINAL.json"
@@ -119,6 +120,7 @@ class W3LegSamplingPrepEngine:
         self.now_provider = now_provider or (lambda: datetime.now(timezone.utc).timestamp())
         self.factory_policy = factory_policy or {}
         self.fee_policy = fee_policy or {}
+        self.trusted_policy_sha256s = set(trusted_policy_sha256s or ())
         self.sha_verifications: List[dict] = []
         self.expected_sha_matches = 0
         self.expected_sha_count = 0
@@ -237,7 +239,8 @@ class W3LegSamplingPrepEngine:
     def audit_v2_pools(self, *, now: Optional[float] = None) -> None:
         timestamp = float(self.now_provider() if now is None else now)
         self.audited_pools = self.audit_pool_records(self.watchlist_data, self.tax_cache_data, now=timestamp,
-            pool_whitelist=self.pool_whitelist_set, factory_policy=self.factory_policy, fee_policy=self.fee_policy)
+            pool_whitelist=self.pool_whitelist_set, factory_policy=self.factory_policy, fee_policy=self.fee_policy,
+            trusted_policy_sha256s=self.trusted_policy_sha256s)
         if not self.all_input_shas_matched:
             for p in self.audited_pools:
                 p.rejection_reasons.append("REJECT_INPUT_SHA_UNVERIFIED")
@@ -335,18 +338,47 @@ class W3LegSamplingPrepEngine:
             "graph_cycles_diagnostic_only":[asdict(c) for c in self.unqualified_cycles]}
 
 
+def make_policy_wrapper(path_str: str) -> dict:
+    raw = Path(path_str).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    doc = json.loads(raw)
+    return {
+        "source_path": path_str,
+        "source_sha256": digest,
+        "manifest_sha256": digest,
+        "policy_version": doc.get("policy_version", POLICY_VERSION),
+    }
+
+
 def main() -> int:
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--input-dir",default=DEFAULT_INPUT_DIR)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input-dir", default=DEFAULT_INPUT_DIR)
     parser.add_argument("--output-json")
-    args=parser.parse_args()
-    result=W3LegSamplingPrepEngine(args.input_dir).run_full_preparation()
+    parser.add_argument("--factory-policy")
+    parser.add_argument("--fee-policy")
+    parser.add_argument("--trusted-policy-sha256", action="append", default=[])
+    args = parser.parse_args()
+
+    factory_policy = make_policy_wrapper(args.factory_policy) if args.factory_policy else None
+    fee_policy = make_policy_wrapper(args.fee_policy) if args.fee_policy else None
+    trusted_shas = set(args.trusted_policy_sha256) if args.trusted_policy_sha256 else None
+
+    engine = W3LegSamplingPrepEngine(
+        args.input_dir,
+        factory_policy=factory_policy,
+        fee_policy=fee_policy,
+        trusted_policy_sha256s=trusted_shas,
+    )
+    result = engine.run_full_preparation()
     if args.output_json:
-        path=Path(args.output_json); path.parent.mkdir(parents=True,exist_ok=True)
-        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-        with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(result,f,indent=2,ensure_ascii=False)
+        path = Path(args.output_json)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
         print(f"output={path}")
-    else: print(json.dumps(result["assessment"],indent=2,ensure_ascii=False))
+    else:
+        print(json.dumps(result["assessment"], indent=2, ensure_ascii=False))
     return 0
 
 if __name__=="__main__": raise SystemExit(main())
