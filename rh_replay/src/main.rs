@@ -3,8 +3,22 @@ use rh_replay::config::{Config, QuoteMode};
 use rh_replay::replay::run_replay;
 use std::process::exit;
 
+#[derive(Parser, Debug)]
+struct Cli {
+    #[command(flatten)]
+    config: Config,
+    /// Offline acceptance only: restrict evaluation to recorded-log pool closure.
+    #[arg(long, default_value_t = false)]
+    t023c_hot_only: bool,
+}
+
 fn main() {
-    let config = Config::parse();
+    let cli = Cli::parse();
+    let config = cli.config;
+    if cli.t023c_hot_only && config.quote_mode != QuoteMode::BlockFinal {
+        eprintln!("--t023c-hot-only requires --quote-mode block-final");
+        exit(1);
+    }
 
     if let (Some(all_path), Some(b1_path)) = (&config.check_subset_all, &config.check_subset_best1) {
         match rh_replay::subset_checker::check_best1_subset_decisions_files(all_path, b1_path) {
@@ -23,7 +37,12 @@ fn main() {
         }
     }
 
-    match run_replay(&config) {
+    let result = if cli.t023c_hot_only {
+        rh_replay::replay::run_block_final_offline_split(&config, true).map(|s| s.to_compare_stats())
+    } else {
+        run_replay(&config)
+    };
+    match result {
         Ok(stats) => {
             if config.quote_mode == QuoteMode::BlockFinal {
                 println!("Offline block-final replay completed; see summary.json and raw_diff.jsonl in --out.");
