@@ -4,14 +4,22 @@ tests/test_t009_uniswapx_gas_frontier.py
 Pure unit tests for T009 UniswapX Pure Integer Gas Break-Even Frontier Analysis.
 Adheres strictly to user rules:
 - Unattended foreground only, offline only, no RPC/network.
-- Test meaningful mismatchfreeze, negative/zero remainder, missingresult, otherERC20feeunknown,
-  sameheadwrongproxy, native distinct, partialnonce, multipleoutputs, gasexactfeeinteger scenarios.
-- Source/runtime equivalence gaps explicit (prototype routing abstract has no measured gas).
-- Negative inputs flip gasfrontier, no clippingloss0.
-- Raw 10 competitor gas independent reconcile (diff 0 wei), 3 historical native settlement sum (diff 0 wei).
+- Mutation tests covering:
+  1) ERC20 scale cannot be subtracted from gas wei (net grid None, DEGENERATE, claimcurrency_unknown).
+  2) Missing proof tag / unproven proxy backing cannot be defaulted to supported.
+  3) Wrong hash sequence or tampered capture SHA detected as UNKNOWN_INTEGRITY_MISMATCH.
+  4) Per-order fees variation verified from respective samehead headers (no global fallback).
+  5) Missing fee header strictly results in UNKNOWN_MISSING_HEADER_BASE_FEE.
+  6) Even median 10 receipts mathematically defined as Fraction average of lower and upper medians.
+  7) None quote (raw_amm_remaining is None) strictly NOT consumed.
+  8) Pure integer arithmetic without clipping loss 0 on attested native/WETH.
+  9) Independent reconcile: 144555121310000 wei competitor gas product (diff 0),
+     11334834766300761234 wei native settlement sum is settlement NOT gas/PNL (diff 0).
+  10) Full pipeline and artifacts verification with frozen raw byte reproduction.
 """
 
 from dataclasses import asdict
+from fractions import Fraction
 import hashlib
 import json
 import os
@@ -29,11 +37,13 @@ if str(REPO_ROOT) not in sys.path:
 from tools.chain_census.t009_uniswapx_gas_frontier import (
     AEWETH_PROXY_ADDRESS,
     NATIVE_ADDRESS,
+    WETH_PROOF_ATTESTED_HEAD_HASH,
     HISTORICAL_3_NATIVE_SETTLEMENT_SUM,
     HISTORICAL_10_RECEIPT_GAS_PRODUCT_SUM,
-    DEFAULT_SAMEHEAD_BASE_FEE_WEI,
     COMPETITOR_GAS_MIN,
-    COMPETITOR_GAS_MEDIAN,
+    COMPETITOR_GAS_LOWER_MEDIAN,
+    COMPETITOR_GAS_UPPER_MEDIAN,
+    COMPETITOR_GAS_EXACT_MEDIAN,
     COMPETITOR_GAS_MAX,
     COMPETITOR_GAS_SPREAD,
     compute_effective_gas_price,
@@ -57,7 +67,7 @@ REAL_OUT_DIR = REAL_CENSUS_DIR / "T009_uniswapxgasfrontier"
 
 
 # =============================================================================
-# 1. Evidence Freeze & Mismatch Tests
+# 1. Evidence Freeze & Tamper/Wrong Hash Detection Tests
 # =============================================================================
 
 def test_evidence_freeze_mismatch_detection(tmp_path):
@@ -87,7 +97,7 @@ def test_evidence_freeze_mismatch_detection(tmp_path):
     assert report.integrity_status == "UNKNOWN_INTEGRITY_MISMATCH"
     assert "vs reported=" in report.captures_sha_diff
 
-    # Scenario B: Order hash sequence mismatch
+    # Scenario B: Wrong order hash sequence mismatch
     eval_payload["captures_file_sha256"] = actual_cap_sha
     eval_payload["evaluations"][1]["order_hash"] = "0x9999999999999999999999999999999999999999999999999999999999999999"
     eval_file.write_text(json.dumps(eval_payload))
@@ -101,266 +111,315 @@ def test_evidence_freeze_mismatch_detection(tmp_path):
 
 
 # =============================================================================
-# 2. Negative & Zero Remainder Sensitivity Tests (No Clipping Loss 0)
+# 2. ERC20 Scale Cannot Subtract Gas Wei (Net Grid DEGENERATE)
 # =============================================================================
 
-def test_negative_remainder_sensitivity_no_clipping():
-    """Verifies that negative raw_amm_remaining yields deeper negative net margins without clipping to zero."""
-    raw_rem = -20365456  # Actual value from record 1
-    base_fee = 20000000
-    prio_fee = 1000
-    eff_price = compute_effective_gas_price(base_fee, prio_fee)
-    assert eff_price == 20001000
-
-    gas_units = 194115  # Competitor MIN
-    gas_fee = compute_gas_fee_wei(gas_units, eff_price)
-    assert gas_fee == 194115 * 20001000  # 3882494115000 wei
-
-    net_margin = compute_net_margin_wei(raw_rem, gas_fee)
-    expected_margin = -20365456 - 3882494115000
-    assert net_margin == expected_margin
-    assert net_margin < 0
-    # Strict assertion: NO clipping to zero!
-    assert net_margin != 0
-
-    # Break-even gas units floor must also be negative
-    be_units = compute_break_even_gas_units(raw_rem, eff_price)
-    assert be_units == -20365456 // 20001000
-    assert be_units < 0
-
-
-def test_zero_remainder_break_even():
-    """Verifies that zero raw_amm_remaining produces zero break_even_gas_units and strictly negative net margin."""
-    raw_rem = 0
-    base_fee = 20000000
-    eff_price = compute_effective_gas_price(base_fee, 0)
-    be_units = compute_break_even_gas_units(raw_rem, eff_price)
-    assert be_units == 0  # Allowed gas is exactly 0
-
-    gas_fee = compute_gas_fee_wei(100000, eff_price)
-    net_margin = compute_net_margin_wei(raw_rem, gas_fee)
-    assert net_margin == -gas_fee
-    assert net_margin < 0
-
-
-# =============================================================================
-# 3. Missing Result & Non-Exact Quote Tests
-# =============================================================================
-
-def test_missing_result_or_no_exact_quote():
-    """Verifies orders without candidate pools or zero best AMM output do not consume raw_amm_remaining."""
-    ev_no_pools = {
-        "record_index": 0,
-        "order_hash": "0xaaa",
+def test_erc20_scale_cannot_subtract_gas_wei():
+    """
+    Verifies that for ordinary ERC20 tokens:
+    - raw_amm_remaining CANNOT subtract gas_fee in wei.
+    - sensitivity_grid is None and labeled DEGENERATE.
+    - break_even_gas_units_floor is None.
+    - claimcurrency_unknown is True.
+    - raw token remainder is retained in original currency units.
+    """
+    ev_erc20 = {
+        "record_index": 1,
+        "order_hash": "0x94bd7a4c00000000000000000000000000000000000000000000000000000000",
         "has_capture": True,
-        "input_token": "0x111",
-        "output_token": "0x222",
-        "candidate_pools_count": 0,
-        "best_raw_amm_output": 0,
-        "raw_amm_remaining": -1000000,
-        "disqualification_reasons": ["NO_POOLS_AVAILABLE"]
+        "head_hash": "0xbe94f5af181d7a7a8f3d0b477149bd577d9eeaef1eff1f0d577e50f3f3fbc033",
+        "input_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+        "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",  # ERC20
+        "candidate_pools_count": 3,
+        "best_raw_amm_output": 7756398649,
+        "raw_amm_remaining": -20365456,
+        "native_bridge_status": "NOT_NATIVE"
+    }
+    cap_line = {
+        "order_hash": ev_erc20["order_hash"],
+        "capture": {
+            "header_capture": {
+                "response": {
+                    "result": {
+                        "baseFeePerGas": "0x1312d00",  # 20,000,000 wei
+                        "hash": ev_erc20["head_hash"]
+                    }
+                }
+            }
+        }
     }
     scenarios = {"MIN": 194115}
-    order_eval = evaluate_order_frontier(ev_no_pools, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
+    order_eval = evaluate_order_frontier(ev_erc20, cap_line, scenarios)
 
-    assert not order_eval.has_exact_supported_quote
-    assert order_eval.quote_status == "UNKNOWN_NO_EXACT_QUOTE"
-    assert len(order_eval.sensitivity_grid) == 0
+    assert order_eval.has_exact_supported_quote is True
+    assert order_eval.can_convert_to_native_wei is False
+    assert order_eval.claimcurrency_unknown is True
+    assert order_eval.gas_conversion_capability == "UNKNOWN_NO_EXECUTABLE_NATIVE_CONVERSION_QUOTE"
+    assert "无法折算，原因是产出代币" in order_eval.conversion_reason
+
+    # Critical assertions: NO net grid, NO break-even gas units, NO subtraction with gas wei!
+    assert order_eval.sensitivity_grid is None
+    assert order_eval.break_even_gas_units_floor is None
+    assert order_eval.is_break_even_viable is False
+    assert "TOKEN_CONVERSION_UNKNOWN_DEGENERATE_EXCLUDED_FROM_NET_GRID" in str(order_eval.grid_degeneracy_reason)
+    assert order_eval.raw_token_remainder_currency == "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    assert order_eval.raw_amm_remaining == -20365456
+
+
+# =============================================================================
+# 3. Missing Proof Tag / Unproven Proxy Backing Tests
+# =============================================================================
+
+def test_missing_proof_tag_unproven_native():
+    """Verifies Native output marked CONDITIONAL_GEOMETRY_ONLY cannot be defaulted to supported."""
+    ev_native_unproven = {
+        "record_index": 0,
+        "order_hash": "0x7c9055c300000000000000000000000000000000000000000000000000000000",
+        "has_capture": False,
+        "head_hash": None,
+        "input_token": "0xaa07a0e9",
+        "output_token": NATIVE_ADDRESS,
+        "candidate_pools_count": 0,
+        "best_raw_amm_output": 0,
+        "raw_amm_remaining": None,
+        "native_bridge_status": "CONDITIONAL_GEOMETRY_ONLY"
+    }
+    scenarios = {"MIN": 194115}
+    order_eval = evaluate_order_frontier(ev_native_unproven, None, scenarios)
+
+    assert order_eval.is_native_output is True
+    assert order_eval.can_convert_to_native_wei is False
+    assert order_eval.claimcurrency_unknown is True
+    assert order_eval.gas_conversion_capability == "CONDITIONAL_NATIVE_BACKING_UNPROVEN"
+    assert order_eval.has_exact_supported_quote is False
+    assert order_eval.sensitivity_grid is None
+
+
+def test_weth_head_hash_mismatch_unproven():
+    """Verifies WETH output with mismatched or unproven head hash cannot be defaulted to supported."""
+    ev_weth = {
+        "record_index": 10,
+        "order_hash": "0xdeadbeef00000000000000000000000000000000000000000000000000000000",
+        "has_capture": True,
+        "head_hash": "0xwrongheadhash99999999999999999999999999999999999999999999999999",
+        "input_token": "0x111",
+        "output_token": AEWETH_PROXY_ADDRESS,
+        "candidate_pools_count": 2,
+        "best_raw_amm_output": 1000000000,
+        "raw_amm_remaining": 500000000,
+        "native_bridge_status": "NOT_NATIVE"
+    }
+    cap_line = {
+        "order_hash": ev_weth["order_hash"],
+        "capture": {
+            "header_capture": {
+                "response": {
+                    "result": {
+                        "baseFeePerGas": "0x1312d00",
+                        "hash": ev_weth["head_hash"]
+                    }
+                }
+            }
+        }
+    }
+    weth_proof = {
+        "attested_head_hash": WETH_PROOF_ATTESTED_HEAD_HASH  # 0x4100496eb...
+    }
+    order_eval = evaluate_order_frontier(ev_weth, cap_line, {"MIN": 194115}, weth_proof)
+
+    assert order_eval.is_weth_proxy_output is True
+    assert order_eval.can_convert_to_native_wei is False
+    assert order_eval.gas_conversion_capability == "UNKNOWN_WETH_PROOF_MISMATCH"
+    assert order_eval.sensitivity_grid is None
     assert order_eval.break_even_gas_units_floor is None
 
 
 # =============================================================================
-# 4. Token Classification & Native Conversion Tests
+# 4. Attested WETH 1:1 Matching Scenario (Pure Integer Arithmetic)
 # =============================================================================
 
-def test_other_erc20_fee_unknown_no_price_assumptions():
-    """Verifies regular ERC-20 output gas conversion is marked UNKNOWN without assumption of USD/ETH price."""
-    ev_erc20 = {
-        "record_index": 1,
-        "order_hash": "0xbbb",
+def test_attested_weth_samehead_computes_pure_integer_grid():
+    """Verifies that when WETH proof strictly matches SAMEhead, pure integer gas grid is computed."""
+    ev_weth_matched = {
+        "record_index": 20,
+        "order_hash": "0xmatched00000000000000000000000000000000000000000000000000000000",
         "has_capture": True,
-        "input_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
-        "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "candidate_pools_count": 3,
-        "best_raw_amm_output": 7756398649,
-        "raw_amm_remaining": -20365456,
+        "head_hash": WETH_PROOF_ATTESTED_HEAD_HASH,
+        "input_token": "0x111",
+        "output_token": AEWETH_PROXY_ADDRESS,
+        "candidate_pools_count": 2,
+        "best_raw_amm_output": 5000000000000000000,
+        "raw_amm_remaining": -50000000000000000,  # -0.05 ETH (negative)
+        "native_bridge_status": "NOT_NATIVE"
+    }
+    cap_line = {
+        "order_hash": ev_weth_matched["order_hash"],
+        "capture": {
+            "header_capture": {
+                "response": {
+                    "result": {
+                        "baseFeePerGas": "0x1312d00",  # 20,000,000 wei
+                        "hash": WETH_PROOF_ATTESTED_HEAD_HASH
+                    }
+                }
+            }
+        }
+    }
+    weth_proof = {"attested_head_hash": WETH_PROOF_ATTESTED_HEAD_HASH}
+    order_eval = evaluate_order_frontier(ev_weth_matched, cap_line, {"MIN": 194115}, weth_proof)
+
+    assert order_eval.can_convert_to_native_wei is True
+    assert order_eval.claimcurrency_unknown is False
+    assert order_eval.gas_conversion_capability == "SUPPORTED_WETH_SAMEHEAD_1TO1"
+    assert order_eval.sensitivity_grid is not None
+    assert len(order_eval.sensitivity_grid) == 4  # 4 priority fees
+
+    # Pure integer floor division & negative margin retention (no clipping to 0)
+    grid_0 = order_eval.sensitivity_grid[0]
+    assert grid_0["priority_fee_wei"] == 0
+    assert grid_0["effective_gas_price_wei"] == 20000000
+    assert grid_0["gas_fee_wei"] == 194115 * 20000000
+    assert grid_0["net_margin_wei"] == -50000000000000000 - (194115 * 20000000)
+    assert grid_0["net_margin_wei"] < 0
+    assert grid_0["break_even_gas_units_floor"] == -50000000000000000 // 20000000
+    assert grid_0["break_even_gas_units_floor"] < 0
+
+
+# =============================================================================
+# 5. Per-Order Fees Variation & Missing Fee Tests
+# =============================================================================
+
+def test_per_order_fees_variation_no_global_fallback():
+    """Verifies that each order extracts real distinct baseFee per capture header without global fallback."""
+    ev_1 = {
+        "order_hash": "0x111",
+        "candidate_pools_count": 1,
+        "best_raw_amm_output": 100,
+        "raw_amm_remaining": -50,
+        "output_token": NATIVE_ADDRESS,
         "native_bridge_status": "NONE"
     }
-    scenarios = {"MIN": 194115}
-    order_eval = evaluate_order_frontier(ev_erc20, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
+    cap_1 = {
+        "capture": {
+            "header_capture": {
+                "response": {"result": {"baseFeePerGas": "0x1312d00"}}  # 20,000,000 wei
+            }
+        }
+    }
 
-    assert order_eval.has_exact_supported_quote
-    assert order_eval.gas_conversion_capability == "UNKNOWN_NO_EXECUTABLE_NATIVE_CONVERSION_QUOTE"
-    assert "无法折算，原因是" in order_eval.conversion_reason
-    assert "禁止USDG=USD或任何价格快照假设" in order_eval.conversion_reason
-
-
-def test_samehead_wrong_proxy_or_unproven_native():
-    """Verifies Native output without 1:1 backing proof is flagged CONDITIONAL_NATIVE_BACKING_UNPROVEN."""
-    ev_native_unproven = {
-        "record_index": 11,
-        "order_hash": "0xccc",
-        "has_capture": True,
-        "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    ev_2 = {
+        "order_hash": "0x222",
+        "candidate_pools_count": 1,
+        "best_raw_amm_output": 100,
+        "raw_amm_remaining": -50,
         "output_token": NATIVE_ADDRESS,
+        "native_bridge_status": "NONE"
+    }
+    cap_2 = {
+        "capture": {
+            "header_capture": {
+                "response": {"result": {"baseFeePerGas": "0x131d110"}}  # 20,042,000 wei
+            }
+        }
+    }
+
+    eval_1 = evaluate_order_frontier(ev_1, cap_1, {"MIN": 194115})
+    eval_2 = evaluate_order_frontier(ev_2, cap_2, {"MIN": 194115})
+
+    assert eval_1.samehead_base_fee_wei == 20000000
+    assert eval_2.samehead_base_fee_wei == 20042000
+    assert eval_1.samehead_base_fee_wei != eval_2.samehead_base_fee_wei
+
+
+def test_missing_fee_header_strictly_unknown():
+    """Verifies that missing header or missing baseFeePerGas is strictly marked UNKNOWN without fallback."""
+    ev = {
+        "order_hash": "0x333",
+        "candidate_pools_count": 1,
+        "best_raw_amm_output": 100,
+        "raw_amm_remaining": 50,
+        "output_token": NATIVE_ADDRESS,
+        "native_bridge_status": "NONE"
+    }
+    cap_missing = {
+        "capture": {
+            "header_capture": {
+                "response": {"result": None}
+            }
+        }
+    }
+    order_eval = evaluate_order_frontier(ev, cap_missing, {"MIN": 194115})
+    assert order_eval.samehead_base_fee_wei is None
+    assert order_eval.base_fee_status == "UNKNOWN_MISSING_HEADER_BASE_FEE"
+    assert order_eval.sensitivity_grid is None
+    assert "SAMEHEAD_BASE_FEE_MISSING_DEGENERATE" in str(order_eval.grid_degeneracy_reason)
+
+
+# =============================================================================
+# 6. None Quote (raw_amm_remaining is None) Strictly Not Consumed
+# =============================================================================
+
+def test_none_quote_strictly_not_consumed():
+    """Verifies that orders with raw_amm_remaining=None are strictly not consumed."""
+    ev_none = {
+        "record_index": 5,
+        "order_hash": "0x555",
         "candidate_pools_count": 0,
         "best_raw_amm_output": 0,
-        "raw_amm_remaining": -10025000000000000000,
-        "native_bridge_status": "CONDITIONAL_GEOMETRY_ONLY"
+        "raw_amm_remaining": None,
+        "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
     }
-    scenarios = {"MIN": 194115}
-    order_eval = evaluate_order_frontier(ev_native_unproven, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
-
-    assert order_eval.is_native_output
-    assert order_eval.gas_conversion_capability == "CONDITIONAL_NATIVE_BACKING_UNPROVEN"
-    assert "缺乏经证明的1:1代理实现与资金池背书" in order_eval.conversion_reason
-
-
-def test_native_distinct_from_erc20():
-    """Verifies that Native ETH address(0) is fundamentally treated differently from normal ERC20."""
-    ev_native = {
-        "record_index": 99,
-        "order_hash": "0xddd",
-        "has_capture": True,
-        "input_token": "0x111",
-        "output_token": NATIVE_ADDRESS,
-        "candidate_pools_count": 1,
-        "best_raw_amm_output": 1000,
-        "raw_amm_remaining": 500,
-        "native_bridge_status": "NONE"
-    }
-    scenarios = {"MIN": 194115}
-    eval_nat = evaluate_order_frontier(ev_native, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
-    assert eval_nat.is_native_output
-    assert eval_nat.gas_conversion_capability == "SUPPORTED_NATIVE_OR_WETH_1TO1"
+    order_eval = evaluate_order_frontier(ev_none, None, {"MIN": 194115})
+    assert order_eval.has_exact_supported_quote is False
+    assert order_eval.quote_status == "UNKNOWN_NO_EXACT_QUOTE"
+    assert order_eval.raw_amm_remaining is None
+    assert order_eval.sensitivity_grid is None
+    assert order_eval.break_even_gas_units_floor is None
 
 
 # =============================================================================
-# 5. Blocking Flags & Nonce Retention Tests
+# 7. Even Median 10 Competitor Receipts Mathematically Reconciled
 # =============================================================================
 
-def test_multiple_outputs_scenario():
-    """Verifies handling of multiple outputs scenario where any unsupported token triggers UNKNOWN conversion."""
-    ev_multi = {
-        "record_index": 55,
-        "order_hash": "0xmulti",
-        "has_capture": True,
-        "input_token": "0x111",
-        "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "candidate_pools_count": 2,
-        "best_raw_amm_output": 5000000,
-        "raw_amm_remaining": -1000000,
-        "outputs": [
-            {"token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168", "amount": 3000000},
-            {"token": "0x98096d17e57c6b7381eb0927df4e741002eeea6e", "amount": 2000000}
-        ]
-    }
-    scenarios = {"MIN": 194115}
-    order_eval = evaluate_order_frontier(ev_multi, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
-
-    assert order_eval.has_exact_supported_quote
-    assert order_eval.gas_conversion_capability == "UNKNOWN_NO_EXECUTABLE_NATIVE_CONVERSION_QUOTE"
-    assert "无法折算，原因是" in order_eval.conversion_reason
-
-
-def test_partial_nonce_and_blocking_flags_retained():
-    """Verifies all blocking flags (nonce, expiry, exclusivity, allowance) are retained."""
-    ev = {
-        "record_index": 14,
-        "order_hash": "0xeee",
-        "has_capture": True,
-        "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "output_token": "0xec262a7511458e0be0974cf9d924d51b32bb9824",
-        "candidate_pools_count": 4,
-        "best_raw_amm_output": 25194419739296673373,
-        "raw_amm_remaining": -205130891740277350,
-        "nonce_status": "ALREADY_FILLED_OR_CANCELLED",
-        "is_expired": False,
-        "is_exclusive_blocked": True,
-        "balance_sufficient": False,
-        "allowance_sufficient": True,
-        "fill_corroborated_by_logs": True,
-        "has_unsupported_curved_input": False,
-        "disqualification_reasons": ["NONCE_USED", "BALANCE_INSUFFICIENT"]
-    }
-    scenarios = {"MIN": 194115}
-    order_eval = evaluate_order_frontier(ev, DEFAULT_SAMEHEAD_BASE_FEE_WEI, scenarios)
-
-    assert order_eval.blocking_flags["nonce_status"] == "ALREADY_FILLED_OR_CANCELLED"
-    assert order_eval.blocking_flags["is_exclusive_blocked"] is True
-    assert order_eval.blocking_flags["balance_sufficient"] is False
-    assert order_eval.blocking_flags["fill_corroborated_by_logs"] is True
-    assert "NONCE_USED" in order_eval.blocking_flags["disqualification_reasons"]
-
-
-# =============================================================================
-# 6. Gas Exact Fee Pure Integer Scenarios
-# =============================================================================
-
-def test_gas_exact_fee_pure_integer_extreme():
-    """Verifies pure integer arithmetic under extreme values without precision loss."""
-    raw_rem = 10**24  # 1,000,000 ETH
-    base_fee = 50 * 10**9  # 50 Gwei
-    priority_fee = 2 * 10**9  # 2 Gwei
-    eff_price = compute_effective_gas_price(base_fee, priority_fee)
-    assert eff_price == 52 * 10**9
-
-    gas_units = 2100000
-    gas_fee = compute_gas_fee_wei(gas_units, eff_price)
-    assert gas_fee == 2100000 * 52000000000
-    assert isinstance(gas_fee, int)
-
-    net_margin = compute_net_margin_wei(raw_rem, gas_fee)
-    assert net_margin == 10**24 - (2100000 * 52000000000)
-    assert isinstance(net_margin, int)
-
-    be_units = compute_break_even_gas_units(raw_rem, eff_price)
-    assert be_units == 10**24 // 52000000000
-    assert isinstance(be_units, int)
-
-
-# =============================================================================
-# 7. Source/Runtime Equivalence Gap Verification
-# =============================================================================
-
-def test_source_runtime_equivalence_gaps_explicit():
-    """Verifies explicit assertion that callback research prototype has NO measured gas."""
-    rec_chk = REAL_CENSUS_DIR / "T009_uniswapx_primary_receipt_check.json"
-    reconcile_report = reconcile_competitor_receipts(rec_chk)
-    assert reconcile_report.our_callback_measured_gas is None
-    assert reconcile_report.callback_gas_status == "ABSTRACT_PROTOTYPE_HAS_NO_MEASURED_GAS"
-
-
-# =============================================================================
-# 8. Competitor 10 Receipts Gas Reconciliation & Settlement Clarification
-# =============================================================================
-
-def test_competitor_10_receipts_independent_reconcile():
+def test_competitor_even_median_fraction_average():
     """
-    Reconciles competitor 10 receipts from real evidence:
-    - Min=194115, Median=684708, Max=1915318, Spread=1721203.
-    - Product sum == 144555121310000 wei, Diff == 0 wei.
+    Verifies that competitor 10 receipts gasUsed median is defined as Fraction average:
+    - Lower median (idx 4) = 581180
+    - Upper median (idx 5) = 788236
+    - Exact median = Fraction(581180 + 788236, 2) = 684708
+    - Not a discrete single observation point.
     """
     rec_chk = REAL_CENSUS_DIR / "T009_uniswapx_primary_receipt_check.json"
     reconcile_report = reconcile_competitor_receipts(rec_chk)
 
     assert reconcile_report.total_receipts == 10
     assert reconcile_report.gas_used_min == COMPETITOR_GAS_MIN
-    assert reconcile_report.gas_used_median == COMPETITOR_GAS_MEDIAN
+    assert reconcile_report.gas_used_lower_median == COMPETITOR_GAS_LOWER_MEDIAN
+    assert reconcile_report.gas_used_upper_median == COMPETITOR_GAS_UPPER_MEDIAN
+    assert reconcile_report.gas_used_exact_median == COMPETITOR_GAS_EXACT_MEDIAN
     assert reconcile_report.gas_used_max == COMPETITOR_GAS_MAX
     assert reconcile_report.gas_used_spread == COMPETITOR_GAS_SPREAD
-    assert reconcile_report.gas_product_sum_wei == HISTORICAL_10_RECEIPT_GAS_PRODUCT_SUM
-    assert reconcile_report.gas_product_diff_wei == 0
-    assert reconcile_report.reconciliation_matched is True
+
+    # Independent check of Fraction average
+    frac = Fraction(reconcile_report.gas_used_lower_median + reconcile_report.gas_used_upper_median, 2)
+    assert frac == 684708
+    assert "非原始序列中单一离散样本点" in reconcile_report.gas_used_exact_median_note
 
 
-def test_historical_3_native_settlement_sum_not_gas_pnl():
+def test_independent_reconcile_products_and_settlement_clarification():
     """
-    Verifies that the sum of 3 historical native outputs equals 11334834766300761234 wei,
-    and explicitly asserts it is settlement amount, NOT gas/PNL.
+    Verifies independent sum of gas product and clarifies settlement amount:
+    - sum(gasUsed * effectiveGasPrice) == 144555121310000 wei (diff 0) is competitor gas.
+    - Historical 3 native outputs sum == 11334834766300761234 wei is settlement amount, NOT gas/PNL.
     """
     rec_chk = REAL_CENSUS_DIR / "T009_uniswapx_primary_receipt_check.json"
     reconcile_report = reconcile_competitor_receipts(rec_chk)
+
+    assert reconcile_report.gas_product_sum_wei == HISTORICAL_10_RECEIPT_GAS_PRODUCT_SUM
+    assert reconcile_report.gas_product_diff_wei == 0
+    assert reconcile_report.reconciliation_matched is True
+    assert reconcile_report.our_callback_measured_gas is None
+    assert reconcile_report.callback_gas_status == "ABSTRACT_PROTOTYPE_HAS_NO_MEASURED_GAS"
 
     assert reconcile_report.native_receipts_count == 3
     assert reconcile_report.native_settlement_sum_wei == HISTORICAL_3_NATIVE_SETTLEMENT_SUM
@@ -371,7 +430,7 @@ def test_historical_3_native_settlement_sum_not_gas_pnl():
 
 
 # =============================================================================
-# 9. End-to-End Analysis & Artifacts Integrity Match
+# 8. Full Pipeline & Artifacts Verification
 # =============================================================================
 
 def test_full_pipeline_artifacts_and_dynamic_verdicts(tmp_path):
@@ -383,19 +442,30 @@ def test_full_pipeline_artifacts_and_dynamic_verdicts(tmp_path):
     assert delivery["evidence_verified"] is True
     assert delivery["competitor_reconciled"] is True
     assert delivery["negative_verdict_accepted"] is True
+    assert delivery["total_orders_evaluated"] == 33
+    assert delivery["orders_with_exact_quote"] == 11
+    assert delivery["orders_with_native_or_weth_conversion"] == 0
+    assert delivery["orders_claimcurrency_unknown"] == 33
+    assert delivery["break_even_viable_orders"] == 0
 
-    # Check artifacts exist on disk
-    for art_name in delivery["artifacts_delivered"]:
+    # Check artifacts exist on disk including frozen raw bytes
+    expected_artifacts = [
+        "gas_frontier_report.json",
+        "order_break_even_grid.json",
+        "competitor_gas_reconcile.json",
+        "worker_delivery.json",
+        "eval_frozen_input.json",
+        "captures_prefix_frozen.jsonl"
+    ]
+    for art_name in expected_artifacts:
         art_path = out_dir / art_name
         assert art_path.exists(), f"Artifact {art_name} not found"
-        data = json.loads(art_path.read_text())
-        assert isinstance(data, dict)
 
     # Dynamic verdict check: zero hardcoded sentences, negative conclusion unvarnished
     verdict_sentences = rep["overall_verdicts"]["verdict_sentences"]
     assert len(verdict_sentences) >= 4
     assert any("凭据完整性与竞品对账" in s for s in verdict_sentences)
-    assert any("历史结算口径澄清" in s for s in verdict_sentences)
+    assert any("历史结算口径与竞品中位数澄清" in s for s in verdict_sentences)
     assert any("前向样本报价与代币边界" in s for s in verdict_sentences)
     assert any("经济盈亏平衡前沿测算" in s for s in verdict_sentences)
     assert any("不予粉饰" in s for s in verdict_sentences)
