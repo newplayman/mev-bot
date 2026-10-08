@@ -13,6 +13,8 @@ pub mod auto_driver;
 pub mod automatic_input;
 pub mod automatic_prefetch;
 pub mod chain_config_plan;
+pub mod hot_runtime;
+pub mod hot_state;
 pub mod rpc_adapter;
 pub mod system_parent_plan;
 
@@ -372,10 +374,28 @@ impl ObservationState {
         if result.schema != "feed_shadow_live.automatic_prefetch.v1" {
             return;
         }
+
+        // If this is a background frame event, do not count as a feed prediction attempt
+        if result.execution_mode.as_deref() == Some("BACKGROUND")
+            || result
+                .detail
+                .as_deref()
+                .unwrap_or("")
+                .starts_with("BACKGROUND")
+        {
+            return;
+        }
+
         self.automatic_attempt_count = self.automatic_attempt_count.saturating_add(1);
         self.automatic_block_output_attempt_count = self
             .automatic_block_output_attempt_count
             .saturating_add(u64::from(result.block_output_attempts));
+
+        if result.status.starts_with("HOT_MISS") {
+            self.cache_miss_count = self.cache_miss_count.saturating_add(1);
+            self.automatic_skipped_count = self.automatic_skipped_count.saturating_add(1);
+            return;
+        }
 
         let Some(output) = result.result.as_ref() else {
             self.automatic_skipped_count = self.automatic_skipped_count.saturating_add(1);
@@ -454,6 +474,8 @@ impl ObservationState {
             "qualified_prediction_count": self.automatic_qualified_prediction_count,
             "diagnostic_qualified_prediction_count": 0,
             "automatic_qualified_prediction_count": self.automatic_qualified_prediction_count,
+            "hot_qualified_prediction_count": self.automatic_qualified_prediction_count,
+            "hot_miss_count": self.cache_miss_count,
             "automatic_attempt_count": self.automatic_attempt_count,
             "automatic_block_output_attempt_count": self.automatic_block_output_attempt_count,
             "automatic_unqualified_result_count": self.automatic_unqualified_result_count,
@@ -600,6 +622,8 @@ mod tests {
             complete_mirror: false,
             execution_ready: true,
             detail: None,
+            execution_mode: Some("HOT".into()),
+            hot_path_rpc_calls: Some(0),
         };
         state.record_automatic_worker_result(&result);
         assert_eq!(state.summary()["automatic_qualified_prediction_count"], 1);

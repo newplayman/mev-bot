@@ -1,5 +1,9 @@
 use feed_shadow_live::auto_driver::{AutoFeedDriver, SequenceHeightMap};
 use feed_shadow_live::automatic_prefetch::{AutomaticPrefetchJob, AutomaticPrefetchWorker};
+use feed_shadow_live::hot_runtime::{
+    BackgroundCanonicalWorker, BackgroundCommand, HotPredictionWorker, MissingReadsetRequest,
+};
+use feed_shadow_live::hot_state::HotStateCache;
 use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES};
 use serde::Serialize;
 #[path = "causal_input.rs"]
@@ -11,10 +15,72 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
-    Arc,
+    Arc, RwLock,
 };
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+enum PrefetchEngine {
+    Hot {
+        worker: HotPredictionWorker,
+        bg_worker: BackgroundCanonicalWorker,
+        #[allow(dead_code)]
+        cache: Arc<RwLock<HotStateCache>>,
+    },
+    Cold(AutomaticPrefetchWorker),
+}
+
+impl PrefetchEngine {
+    fn try_submit(&self, job: AutomaticPrefetchJob) -> Result<(), String> {
+        match self {
+            Self::Hot { worker, .. } => worker.try_submit(job).map_err(str::to_string),
+            Self::Cold(c) => c.try_submit(job),
+        }
+    }
+
+    fn try_result(
+        &self,
+    ) -> Result<feed_shadow_live::automatic_prefetch::AutomaticPrefetchResult, mpsc::TryRecvError>
+    {
+        match self {
+            Self::Hot { worker, .. } => worker.try_result(),
+            Self::Cold(c) => c.try_result(),
+        }
+    }
+
+    fn on_head(
+        &self,
+        number: u64,
+        hash: alloy_primitives::B256,
+        parent_hash: alloy_primitives::B256,
+        timestamp: u64,
+        received_mono_ns: u64,
+    ) {
+        if let Self::Hot { bg_worker, .. } = self {
+            let _ = bg_worker.submit_command(BackgroundCommand::NewHeadDiff {
+                number,
+                hash,
+                parent_hash,
+                timestamp,
+                received_mono_ns,
+            });
+        }
+    }
+
+    fn shutdown_and_drain(
+        self,
+    ) -> Vec<feed_shadow_live::automatic_prefetch::AutomaticPrefetchResult> {
+        match self {
+            Self::Hot {
+                worker, bg_worker, ..
+            } => {
+                bg_worker.shutdown();
+                worker.shutdown_and_drain()
+            }
+            Self::Cold(mut c) => c.shutdown_and_drain(),
+        }
+    }
+}
 
 const P4_DEFAULT: &str = "/data/census_work/P4_WINDOW";
 const PIPE_BACKLOG_LIMIT: Duration = Duration::from_secs(1);
@@ -767,6 +833,7 @@ fn process_events(
     sequence_mapping: Option<SequenceHeightMap>,
     backlog: Arc<AtomicBool>,
     queued_bytes: Arc<AtomicUsize>,
+    cold_diagnostic: bool,
 ) -> Result<(), String> {
     let started = Instant::now();
     let mut state = ObservationState::new(false);
@@ -783,23 +850,72 @@ fn process_events(
     let rpc_guard_active = Arc::new(AtomicBool::new(false));
     let worker_guard_active = rpc_guard_active.clone();
     let worker_p4_path = p4_path.to_string();
-    let mut automatic_prefetch = if launch_probe {
-        Some(AutomaticPrefetchWorker::spawn(
-            worker_p4_path.clone(),
-            Arc::new(move || {
-                if !worker_guard_active.load(Ordering::SeqCst) {
-                    return Err("observer health gate is not active".into());
-                }
-                if p4_present(&worker_p4_path) {
-                    return Err("P4_WINDOW_PRESENT".into());
-                }
-                match root_usage_pct() {
-                    Some(used) if used <= 85 => Ok(()),
-                    Some(used) => Err(format!("ROOT_DISK_OVER_85_PERCENT:{used}")),
-                    None => Err("ROOT_USAGE_UNAVAILABLE".into()),
-                }
-            }),
-        ))
+    let mut automatic_prefetch: Option<PrefetchEngine> = if launch_probe {
+        if cold_diagnostic {
+            Some(PrefetchEngine::Cold(AutomaticPrefetchWorker::spawn(
+                worker_p4_path.clone(),
+                Arc::new(move || {
+                    if !worker_guard_active.load(Ordering::SeqCst) {
+                        return Err("observer health gate is not active".into());
+                    }
+                    if p4_present(&worker_p4_path) {
+                        return Err("P4_WINDOW_PRESENT".into());
+                    }
+                    match root_usage_pct() {
+                        Some(used) if used <= 85 => Ok(()),
+                        Some(used) => Err(format!("ROOT_DISK_OVER_85_PERCENT:{used}")),
+                        None => Err("ROOT_USAGE_UNAVAILABLE".into()),
+                    }
+                }),
+            )))
+        } else {
+            let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+            let (missing_tx, missing_rx) = mpsc::sync_channel::<MissingReadsetRequest>(16);
+            let hot_worker = HotPredictionWorker::spawn(
+                cache.clone(),
+                "Nitro/v3.2.1-feed-hot-t009".to_string(),
+                42161,
+                Some(missing_tx),
+            );
+            let bg_guard_active = rpc_guard_active.clone();
+            let bg_p4_path = p4_path.to_string();
+            let transport = feed_shadow_live::hot_runtime::Background8548Rpc::default();
+            let bg_worker = BackgroundCanonicalWorker::spawn(
+                cache.clone(),
+                Arc::new(move || {
+                    if !bg_guard_active.load(Ordering::SeqCst) {
+                        return Err("bg health gate is not active".into());
+                    }
+                    if p4_present(&bg_p4_path) {
+                        return Err("P4_WINDOW_PRESENT".into());
+                    }
+                    match root_usage_pct() {
+                        Some(used) if used <= 85 => Ok(()),
+                        Some(used) => Err(format!("ROOT_DISK_OVER_85_PERCENT:{used}")),
+                        None => Err("ROOT_USAGE_UNAVAILABLE".into()),
+                    }
+                }),
+                transport,
+            );
+            let missing_commands = bg_worker.command_sender();
+            thread::Builder::new()
+                .name("missing-readset-bridge".into())
+                .spawn(move || {
+                    while let Ok(req) = missing_rx.recv() {
+                        if missing_commands
+                            .try_send(BackgroundCommand::MissingReadset(req))
+                            .is_err()
+                        { /* bounded queue: drop and count as a miss */
+                        }
+                    }
+                })
+                .expect("spawn bounded missing-readset bridge");
+            Some(PrefetchEngine::Hot {
+                worker: hot_worker,
+                bg_worker,
+                cache,
+            })
+        }
     } else {
         None
     };
@@ -811,7 +927,7 @@ fn process_events(
     } else {
         Some(0)
     };
-    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","automatic_sampler":"successor_probe_only","legacy_arbos_probe_spawned":false,"collector_rpc_sample_target":0,"sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
+    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":if cold_diagnostic { "AUTO_FEED_INPUT_DIAGNOSTIC_ONLY" } else { "HOT_STATE_RESIDENT_T009" },"automatic_sampler":"successor_probe_only","legacy_arbos_probe_spawned":false,"collector_rpc_sample_target":0,"sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
     if p4_present(p4_path) {
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_AT_START","path":p4_path,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
         if let Some(mut c) = child {
@@ -1019,6 +1135,32 @@ fn process_events(
                         Ok(Some(join)) => emit(&join).map_err(|e| e.to_string())?,
                         Ok(None) => {}
                         Err(reason) => emit(&json!({"schema":"feed_shadow_live.auto_input.v1","kind":"head_context_error","reason":reason,"received_mono_ns":receive})).map_err(|e| e.to_string())?,
+                    }
+                    if let Some(engine) = automatic_prefetch.as_ref() {
+                        if let Ok(raw) = parse_embedded_json(&event, "raw") {
+                            let header = raw
+                                .pointer("/params/result")
+                                .or_else(|| raw.pointer("/result"));
+                            let number = event
+                                .get("block_number")
+                                .and_then(Value::as_u64)
+                                .or_else(|| parse_quantity(header.and_then(|h| h.get("number"))));
+                            let hash = header
+                                .and_then(|h| h.get("hash"))
+                                .and_then(Value::as_str)
+                                .and_then(|s| s.parse::<alloy_primitives::B256>().ok());
+                            let parent_hash = header
+                                .and_then(|h| h.get("parentHash"))
+                                .and_then(Value::as_str)
+                                .and_then(|s| s.parse::<alloy_primitives::B256>().ok());
+                            let timestamp = header
+                                .and_then(|h| h.get("timestamp"))
+                                .and_then(|v| parse_quantity(Some(v)))
+                                .unwrap_or(0);
+                            if let (Some(num), Some(h), Some(ph)) = (number, hash, parent_hash) {
+                                engine.on_head(num, h, ph, timestamp, receive);
+                            }
+                        }
                     }
                     if let Some(control) = probe_control.as_mut() {
                         let next_sequence = probe_health_sequence.saturating_add(1);
@@ -1302,7 +1444,7 @@ fn process_events(
         let status = p.wait().map_err(|e| e.to_string())?;
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"successor_probe","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
     }
-    if let Some(mut worker) = automatic_prefetch.take() {
+    if let Some(worker) = automatic_prefetch.take() {
         for result in worker.shutdown_and_drain() {
             state.record_automatic_worker_result(&result);
             let value = serde_json::to_value(result).map_err(|e| e.to_string())?;
@@ -1431,6 +1573,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
         None
     };
+    let cold_diagnostic = args.iter().any(|x| x == "--cold-diagnostic");
     // Launch mode is only a same-host candidate; the collector's reported clock implementation must match.
     process_events(
         rx,
@@ -1442,6 +1585,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sequence_mapping,
         backlog,
         queued_bytes,
+        cold_diagnostic,
     )
     .map_err(io::Error::other)?;
     Ok(())
