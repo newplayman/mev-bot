@@ -143,6 +143,71 @@ class RpcPoolTests(unittest.TestCase):
             with self.assertRaises(TypeError):
                 pool.get_uniswapx_orders(url="https://example.invalid")
 
+    def test_blockscout_pro_key_auth_cursor_paging_and_metadata_are_safe(self):
+        from email.message import Message
+        from urllib.request import Request
+        secret="proapi_mockcredentialvalue"
+        body={"items":[{"index":1}],"next_page_params":{"block_number":123,"index":7,
+              "items_count":50,"apikey":secret}}
+        class Response:
+            def __init__(self):
+                self.headers=Message(); self.headers["x-credits-remaining"]="90000"; self.headers["x-credits-used"]="20"
+            def __enter__(self): return self
+            def __exit__(self,*_): return False
+            def read(self): return json.dumps(body).encode()
+        captured=[]
+        with RetainedTempDir() as tmp:
+            root=Path(tmp); env=root/"rpc.env"; env.write_text(f"BLOCKSCOUT_PRO_API_KEY={secret}\n")
+            ledger=root/"usage.json"
+            self.assertTrue(read_env_file(env).get("BLOCKSCOUT_PRO_API_KEY"))
+            pool=RpcPool.from_env(env_path=env,ledger_path=ledger)
+            pool.sleep=lambda _:None
+            with patch("urllib.request.urlopen",side_effect=lambda req,timeout:captured.append(req) or Response()):
+                first=pool.get_blockscout_logs("base","0x"+"11"*20,{},api="v2",return_meta=True)
+                second=pool.get_blockscout_logs("base","0x"+"11"*20,first["body"]["next_page_params"],api="v2",return_meta=True)
+            self.assertEqual(first["body"]["next_page_params"],{"block_number":123,"index":7,"items_count":50})
+            self.assertEqual(first["credits_remaining"],90000)
+            self.assertTrue(first["request_id"] and first["attempt_id"])
+            self.assertEqual(second["provider"],"blockscout_pro")
+            self.assertEqual(len(captured),2)
+            req=captured[0]
+            self.assertIsInstance(req,Request)
+            self.assertTrue(req.full_url.startswith("https://api.blockscout.com/8453/api/v2/addresses/"))
+            self.assertTrue(req.get_header("Authorization").startswith("Bearer proapi_"))
+            self.assertFalse(secret in req.full_url)
+            page_req=captured[1].full_url
+            self.assertIn("block_number=123",page_req); self.assertIn("index=7",page_req); self.assertIn("items_count=50",page_req)
+            self.assertFalse("apikey" in page_req.lower())
+            event_text=ledger.with_suffix(".jsonl").read_text()
+            self.assertFalse(secret in event_text)
+            self.assertFalse("apikey" in event_text.lower())
+            pool.close()
+
+    def test_blockscout_pro_credit_remaining_at_80_percent_slows_shared_rate(self):
+        from email.message import Message
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self,*_): return False
+            def read(self): return b'{"items":[],"next_page_params":null}'
+            @property
+            def headers(self):
+                h=Message(); h["x-credits-remaining"]="20000"; return h
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            pool._blockscout_pro_api_key="proapi_mockcredentialvalue"
+            with patch("urllib.request.urlopen",return_value=Response()):
+                meta=pool.get_blockscout_pro_address_logs("optimism","0x"+"22"*20,return_meta=True)
+                self.assertEqual(meta["credits_remaining"],20000)
+                self.assertEqual(meta["credit_state"],"measured")
+                pool.get_blockscout_pro_address_logs("optimism","0x"+"22"*20)
+            ep=next(e for e in pool.endpoints if e.alias=="blockscout_pro")
+            self.assertLessEqual(ep.rps,0.1)
+            state=json.loads(ledger.with_name("provider_rate_state.json").read_text())
+            self.assertEqual(state["credits:blockscout_pro"]["remaining"],20000)
+            self.assertEqual(state["credits:blockscout_pro"]["state"],"measured")
+            pool.close()
+
     def test_public_endpoint_is_preferred_and_capability_routes_by_log_span(self):
         seen=[]
         public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10,capabilities={"eth_getLogs"})
