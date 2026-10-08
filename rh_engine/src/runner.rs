@@ -1483,6 +1483,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     #[cfg(not(feature = "live"))]
     let live_keys = None;
 
+    if let Some(ref s) = sender {
+        s.set_response_observer(diag_writer.clone());
+    }
+
     // 13. Submitter setup
     let mut submitter = match signer {
         Some(sg) => Submitter::new(
@@ -2792,6 +2796,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         "orders_with_feed_stamp": m.orders_with_feed_stamp,
         "feed_events": feed_events,
         "diag_dropped": diag_writer.dropped_count(),
+        "sender_http_observation_dropped": diag_writer.sender_http_dropped_count(),
         "diag_delivered": ds.delivered,
         "diag_rotations": ds.rotations,
         "diag_archived_segments": ds.archived_segments,

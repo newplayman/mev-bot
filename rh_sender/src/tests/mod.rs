@@ -5,3 +5,6 @@ mod maintenance;
 #[cfg(feature = "test-mock")]
 mod mock_tls;
 mod safety;
+
+#[cfg(feature = "test-mock")]
+mod response_observation;

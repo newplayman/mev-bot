@@ -4,6 +4,7 @@
 compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
 
 pub mod classify;
+pub mod observation;
 pub(crate) mod connection;
 pub mod sender;
 pub mod tracker;

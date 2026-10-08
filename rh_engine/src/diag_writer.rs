@@ -578,11 +578,17 @@ struct SharedCounters {
     archived_bytes: AtomicU64,
     archive_pending: AtomicU64,
     archive_failed: AtomicU64,
+    sender_http_dropped: AtomicU64,
 }
 
 /// Asynchronous diagnostic writer receiving records through a bounded MPMC ring.
+enum DiagEvent {
+    Engine(EngineDiagRecord),
+    Sender(rh_sender::observation::HttpResponseObservation),
+}
+
 pub struct AuxDiagWriter {
-    ring: Arc<ArrayQueue<EngineDiagRecord>>,
+    ring: Arc<ArrayQueue<DiagEvent>>,
     dropped: Arc<AtomicU64>,
     counters: Arc<SharedCounters>,
     stop_signal: Arc<AtomicBool>,
@@ -614,7 +620,7 @@ impl AuxDiagWriter {
         }
         let placement = decide_placement(&cfg.diag_dir, &cfg.journal_dir, cfg.max_mbps, cfg.dev_fn);
 
-        let ring = Arc::new(ArrayQueue::<EngineDiagRecord>::new(cfg.ring_capacity.max(2)));
+        let ring = Arc::new(ArrayQueue::<DiagEvent>::new(cfg.ring_capacity.max(2)));
         let dropped = Arc::new(AtomicU64::new(0));
         let counters = Arc::new(SharedCounters::default());
         let stop_signal = Arc::new(AtomicBool::new(false));
@@ -657,7 +663,7 @@ impl AuxDiagWriter {
     /// dropped and counted.
     #[inline]
     pub fn emit(&self, record: EngineDiagRecord) {
-        if self.ring.push(record).is_err() {
+        if self.ring.push(DiagEvent::Engine(record)).is_err() {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -665,6 +671,10 @@ impl AuxDiagWriter {
     #[inline]
     pub fn dropped_count(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
+    }
+
+    pub fn sender_http_dropped_count(&self) -> u64 {
+        self.counters.sender_http_dropped.load(Ordering::Relaxed)
     }
 
     pub fn stats(&self) -> DiagStats {
@@ -782,7 +792,7 @@ struct WriterState {
     rotate_secs: u64,
     limited: bool,
     limiter: Limiter,
-    ring: Arc<ArrayQueue<EngineDiagRecord>>,
+    ring: Arc<ArrayQueue<DiagEvent>>,
     stop: Arc<AtomicBool>,
     counters: Arc<SharedCounters>,
     hot_writes: Arc<AtomicU64>,
@@ -793,7 +803,7 @@ impl WriterState {
     fn open(
         cfg: &DiagWriterConfig,
         limited: bool,
-        ring: Arc<ArrayQueue<EngineDiagRecord>>,
+        ring: Arc<ArrayQueue<DiagEvent>>,
         stop: Arc<AtomicBool>,
         counters: Arc<SharedCounters>,
         hot_writes: Arc<AtomicU64>,
@@ -962,7 +972,10 @@ impl WriterState {
     fn drain_ring(&mut self, buf: &mut Vec<u8>, lines: &mut u64) -> bool {
         let mut any = false;
         while let Some(rec) = self.ring.pop() {
-            format_diag_line(&rec, buf);
+            match rec {
+                DiagEvent::Engine(rec) => format_diag_line(&rec, buf),
+                DiagEvent::Sender(rec) => format_sender_line(&rec, buf),
+            }
             *lines += 1;
             any = true;
             if buf.len() >= BATCH_BYTES {
@@ -1437,5 +1450,71 @@ mod tests {
             let val: serde_json::Value = serde_json::from_str(&String::from_utf8(buf).unwrap()).unwrap();
             assert_eq!(val["plan_reject_code"], code.as_str());
         }
+    }
+}
+
+impl rh_sender::observation::ResponseObserver for AuxDiagWriter {
+    fn try_emit(&self, observation: rh_sender::observation::HttpResponseObservation) {
+        if self.ring.push(DiagEvent::Sender(observation)).is_err() {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+            self.counters.sender_http_dropped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+fn format_sender_line(rec: &rh_sender::observation::HttpResponseObservation, out: &mut Vec<u8>) {
+    let obj=serde_json::json!({
+        "tag":"sender_http_response", "clock_domain":rec.clock_domain,
+        "order_id":String::from_utf8_lossy(&rec.order_id[..rec.order_id_len as usize]),
+        "order_id_truncated":rec.order_id_truncated,
+        "tx_hash":rec.expected_hash.map(|h|format!("0x{}",hex::encode(h))),
+        "result_hash":rec.result_hash.map(|h|format!("0x{}",hex::encode(h))),
+        "request_id":rec.request_id,"response_id":rec.response_id,
+        "connection_slot":rec.connection_slot,"sent_epoch":rec.sent_epoch,"read_epoch":rec.read_epoch,
+        "reader_dispatch_ns":(rec.reader_dispatch_ns!=0).then_some(rec.reader_dispatch_ns),"reader_lock_acquired_ns":(rec.reader_lock_acquired_ns!=0).then_some(rec.reader_lock_acquired_ns),
+        "reader_lock_released_ns":(rec.reader_lock_released_ns!=0).then_some(rec.reader_lock_released_ns),"observation_done_ns":(rec.observation_done_ns!=0).then_some(rec.observation_done_ns),
+        "first_plaintext_seen_ns":(rec.first_plaintext_seen_ns!=0).then_some(rec.first_plaintext_seen_ns),
+        "headers_complete_seen_ns":(rec.headers_complete_seen_ns!=0).then_some(rec.headers_complete_seen_ns),
+        "response_complete_seen_ns":(rec.response_complete_seen_ns!=0).then_some(rec.response_complete_seen_ns),
+        "classified_ns":(rec.classified_ns!=0).then_some(rec.classified_ns),
+        "http_status":rec.http_status,"rpc_error_code":rec.rpc_error_code,
+        "buffered_at_start":rec.buffered_at_start,"association":rec.association,"classification":rec.classification,
+        "remote_acceptance":"UNKNOWN"
+    });
+    if serde_json::to_writer(&mut *out,&obj).is_ok() { out.push(b'\n'); }
+}
+
+#[cfg(test)]
+mod sender_observation_tests {
+    use super::*;
+    use rh_sender::observation::{HttpResponseObservation, ResponseObserver};
+    fn sample() -> HttpResponseObservation {
+        let mut order_id=[0;64];order_id[..3].copy_from_slice(b"ord");
+        HttpResponseObservation {
+            order_id,order_id_len:3,order_id_truncated:false,expected_hash:Some([1;32]),result_hash:Some([1;32]),
+            request_id:5,response_id:Some(5),connection_slot:0,sent_epoch:9,read_epoch:9,
+            reader_dispatch_ns:10,reader_lock_acquired_ns:11,reader_lock_released_ns:16,observation_done_ns:17,first_plaintext_seen_ns:12,headers_complete_seen_ns:13,response_complete_seen_ns:14,classified_ns:15,
+            http_status:Some(200),rpc_error_code:None,buffered_at_start:false,association:"MATCHED_RESULT",classification:"ok",clock_domain:"CLOCK_MONOTONIC",
+        }
+    }
+    #[test]
+    fn sender_observation_serialization_sanitized_and_queue_drop_counted() {
+        let mut out=Vec::new();format_sender_line(&sample(),&mut out);
+        let v:serde_json::Value=serde_json::from_slice(&out).unwrap();
+        assert_eq!(v["tag"],"sender_http_response");assert_eq!(v["order_id"],"ord");
+        assert_eq!(v["remote_acceptance"],"UNKNOWN");assert_eq!(v["request_id"],5);
+        assert!(v.get("body").is_none());assert!(v.get("message").is_none());assert!(v.get("raw_tx").is_none());
+        let mut zero=sample();zero.response_complete_seen_ns=0;zero.reader_dispatch_ns=0;zero.reader_lock_acquired_ns=0;zero.reader_lock_released_ns=0;zero.observation_done_ns=0;out.clear();format_sender_line(&zero,&mut out);
+        let v:serde_json::Value=serde_json::from_slice(&out).unwrap();assert!(v["response_complete_seen_ns"].is_null());
+        for k in ["reader_dispatch_ns","reader_lock_acquired_ns","reader_lock_released_ns","observation_done_ns"] { assert!(v[k].is_null()); }
+        // No consumer: deterministic full queue, no filesystem activity or scheduling assumptions.
+        let w=AuxDiagWriter {
+            ring:Arc::new(ArrayQueue::new(2)),dropped:Arc::new(AtomicU64::new(0)),counters:Arc::new(SharedCounters::default()),
+            stop_signal:Arc::new(AtomicBool::new(false)),writer_handle:None,
+            placement:decide_placement(Path::new("/"),Path::new("/"),2,real_dev_id),hot_thread_file_writes:Arc::new(AtomicU64::new(0)),
+        };
+        for _ in 0..10002 { w.try_emit(sample()); }
+        assert_eq!(w.ring.len(),2);assert_eq!(w.dropped_count(),10000);assert_eq!(w.sender_http_dropped_count(),10000);
+        assert_eq!(w.hot_thread_file_writes.load(Ordering::Relaxed),0);
+        println!("EngineDiagRecord_bytes={} HttpResponseObservation_bytes={} DiagEvent_bytes={} overflow_drops={}",std::mem::size_of::<EngineDiagRecord>(),std::mem::size_of::<HttpResponseObservation>(),std::mem::size_of::<DiagEvent>(),w.sender_http_dropped_count());
     }
 }

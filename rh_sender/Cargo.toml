@@ -11,6 +11,7 @@ perf = []
 
 [dependencies]
 rh_ctl = { path = "../rh_ctl" }
+libc = "0.2"
 hex = "0.4.3"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json"] }
 rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }

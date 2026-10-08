@@ -8,7 +8,8 @@ use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender as MpscSender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+use crate::observation::{HttpResponseObservation, ResponseObserver, mono_ns};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -61,6 +62,8 @@ pub struct InFlightTx {
     pub order_id: String,
     pub tx_hash: String,
     pub connection_idx: usize,
+    pub request_id: u64,
+    pub connection_epoch: u64,
 }
 
 /// Low-latency transaction sender.
@@ -82,6 +85,7 @@ pub struct Sender {
     reconnect_counter: Arc<AtomicU64>,
     keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
     _worker_threads: Vec<JoinHandle<()>>,
+    response_observer: Arc<OnceLock<Arc<dyn ResponseObserver>>>,
 }
 
 /// Returns true for loopback addresses (127.0.0.0/8, ::1) and the "localhost" hostname.
@@ -248,16 +252,18 @@ impl Sender {
         let keep_alive_stats = Arc::new(crate::types::KeepAliveStatsTracker::new());
 
         let mut worker_threads = Vec::new();
+        let response_observer = Arc::new(OnceLock::new());
 
         // Background reader thread
         {
+            let response_observer = response_observer.clone();
             let connections = connections.clone();
             let halted = halted.clone();
             let shutdown = shutdown.clone();
             let handle = thread::Builder::new()
                 .name("rh-sender-reader".to_string())
                 .spawn(move || {
-                    run_reader_loop(in_flight_rx, connections, halted, shutdown);
+                    run_reader_loop(in_flight_rx, connections, halted, shutdown, response_observer);
                 })
                 .expect("failed to spawn reader thread");
             worker_threads.push(handle);
@@ -302,7 +308,13 @@ impl Sender {
             reconnect_counter,
             keep_alive_stats,
             _worker_threads: worker_threads,
+            response_observer,
         })
+    }
+
+    /// Cold-path registration; no observer code runs on send_raw.
+    pub fn set_response_observer(&self, observer: Arc<dyn ResponseObserver>) -> bool {
+        self.response_observer.set(observer).is_ok()
     }
 
     pub fn mode(&self) -> Mode {
@@ -573,6 +585,8 @@ impl Sender {
             order_id: tx.order_id.clone(),
             tx_hash: tx.tx_hash.clone(),
             connection_idx: conn_idx,
+            request_id: req_id,
+            connection_epoch: conn.epoch,
         };
         let _ = self.in_flight_tx.send(in_flight);
 
@@ -597,10 +611,12 @@ fn run_reader_loop(
     connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     halted: HaltedLatch,
     shutdown: Arc<AtomicBool>,
+    observer: Arc<OnceLock<Arc<dyn ResponseObserver>>>,
 ) {
     while !shutdown.load(Ordering::Relaxed) {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(item) => {
+                let dispatch_ns = mono_ns();
                 let conn_arc = connections[item.connection_idx].clone();
                 let mut conn_guard = match conn_arc.lock() {
                     Ok(c) => c,
@@ -618,9 +634,19 @@ fn run_reader_loop(
                     }
                 };
 
-                match conn.read_http_response() {
+                let lock_ns = mono_ns();
+                let read_epoch = conn.epoch;
+                let classification_name;
+                let classification_ns;
+                let observed_response = if observer.get().is_some() {
+                    conn.read_http_response_observed()
+                } else {
+                    conn.read_http_response()
+                };
+                let response = match observed_response {
                     Ok((status, body)) => {
                         let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
+                        let classified_ns = mono_ns();
                         if classification.should_halt() {
                             let snippet: String = body.chars().take(200).collect();
                             halted.trip(&format!(
@@ -629,12 +655,40 @@ fn run_reader_loop(
                                 snippet
                             ));
                         }
+                        classification_name = classification.as_str();
+                        classification_ns = classified_ns;
+                        Some((status, body))
                     }
                     Err(e) => {
                         conn.mark_broken();
+                        classification_ns = 0;
+                        classification_name = match e.kind() {
+                            std::io::ErrorKind::TimedOut => "READ_TIMEOUT_UNKNOWN",
+                            std::io::ErrorKind::UnexpectedEof => "READ_EOF_UNKNOWN",
+                            _ => "READ_ERROR_UNKNOWN",
+                        };
                         // Transport read error on in-flight transaction halts sender
                         halted.trip(&format!("read failure: {}", e));
+                        None
                     }
+                };
+                let read_observation = conn.read_observation;
+                drop(conn_guard);
+                let lock_released_ns = mono_ns();
+                if let Some(sink) = observer.get() {
+                    let mut observation = HttpResponseObservation::new(&item, dispatch_ns, lock_ns, read_epoch);
+                    observation.classification = classification_name;
+                    observation.classified_ns = classification_ns;
+                    observation.reader_lock_released_ns = lock_released_ns;
+                    observation.first_plaintext_seen_ns = read_observation.first_plaintext_seen_ns;
+                    observation.headers_complete_seen_ns = read_observation.headers_complete_seen_ns;
+                    observation.response_complete_seen_ns = read_observation.response_complete_seen_ns;
+                    observation.buffered_at_start = read_observation.buffered_at_start;
+                    if let Some((status, body)) = response {
+                        observation.response(status, &body, read_observation);
+                    }
+                    observation.observation_done_ns = mono_ns();
+                    sink.try_emit(observation);
                 }
             }
             Err(_) => {

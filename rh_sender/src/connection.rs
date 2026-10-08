@@ -42,6 +42,8 @@ pub(crate) struct PreWarmedConnection {
     peer_addr: SocketAddr,
     local_addr: Option<SocketAddr>,
     handshake_time_ms: f64,
+    pub(crate) epoch: u64,
+    pub(crate) read_observation: crate::observation::ReadObservation,
 }
 
 impl PreWarmedConnection {
@@ -78,6 +80,8 @@ impl PreWarmedConnection {
             peer_addr,
             local_addr,
             handshake_time_ms: 0.0,
+            epoch: crate::observation::next_epoch(),
+            read_observation: Default::default(),
         };
 
         let handshake_start = Instant::now();
@@ -167,6 +171,15 @@ impl PreWarmedConnection {
 
     /// Reads an HTTP/1.1 response, parsing headers and Content-Length.
     pub(crate) fn read_http_response(&mut self) -> Result<(u16, String), std::io::Error> {
+        self.read_http_response_inner(false)
+    }
+
+    pub(crate) fn read_http_response_observed(&mut self) -> Result<(u16, String), std::io::Error> {
+        self.read_http_response_inner(true)
+    }
+
+    fn read_http_response_inner(&mut self, observe: bool) -> Result<(u16, String), std::io::Error> {
+        self.read_observation = crate::observation::ReadObservation { buffered_at_start: !self.read_buf.is_empty(), ..Default::default() };
         let read_start = Instant::now();
         let timeout = Duration::from_secs(5);
         let mut temp_chunk = [0u8; 4096];
@@ -179,6 +192,9 @@ impl PreWarmedConnection {
                 while let Ok(n) = reader.read(&mut temp_chunk) {
                     if n == 0 {
                         break;
+                    }
+                    if observe && self.read_observation.first_plaintext_seen_ns == 0 && !self.read_observation.buffered_at_start {
+                        self.read_observation.first_plaintext_seen_ns = crate::observation::mono_ns();
                     }
                     self.read_buf.extend_from_slice(&temp_chunk[..n]);
                 }
@@ -197,6 +213,10 @@ impl PreWarmedConnection {
                     }
                 };
 
+                if observe && self.read_observation.headers_complete_seen_ns == 0 {
+                    self.read_observation.headers_complete_seen_ns = crate::observation::mono_ns();
+                    self.read_observation.supported_framing = observation_supports_framing(header_part);
+                }
                 let (status, content_len) = match parse_http_headers(header_part) {
                     Ok(res) => res,
                     Err(e) => {
@@ -207,6 +227,9 @@ impl PreWarmedConnection {
                 let total_needed = pos + content_len;
 
                 if self.read_buf.len() >= total_needed {
+                    if observe && self.read_observation.supported_framing {
+                        self.read_observation.response_complete_seen_ns = crate::observation::mono_ns();
+                    }
                     let body_str = String::from_utf8_lossy(&self.read_buf[pos..total_needed]).to_string();
                     self.read_buf.drain(..total_needed);
                     self.last_activity = Instant::now();
@@ -332,4 +355,34 @@ fn parse_http_headers(headers: &str) -> Result<(u16, usize), std::io::Error> {
     }
 
     Ok((status_code, content_length))
+}
+
+// Conservative observation gate, deliberately NOT a replacement HTTP parser.
+fn observation_supports_framing(headers: &str) -> bool {
+    if headers.len() > 16 * 1024 { return false; }
+    let mut lengths=0;
+    let mut valid=true;
+    for line in headers.split("\r\n").skip(1) {
+        if let Some((k,v))=line.split_once(':') {
+            if k.trim().eq_ignore_ascii_case("transfer-encoding") { return false; }
+            if k.trim().eq_ignore_ascii_case("content-length") {
+                lengths+=1;
+                valid &= v.trim().parse::<usize>().is_ok();
+            }
+        }
+    }
+    lengths==1 && valid && headers.split_whitespace().nth(1).and_then(|s|s.parse::<u16>().ok()).is_some_and(|s|s>=200)
+}
+
+#[cfg(test)]
+mod observation_tests {
+    use super::*;
+    #[test]
+    fn unsupported_http_framing_is_unknown_without_changing_parser() {
+        for h in ["HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\n", "HTTP/1.1 100 Continue\r\nContent-Length: 0\r\n\r\n"] {
+            assert!(!observation_supports_framing(h));
+            assert!(parse_http_headers(h).is_ok());
+        }
+        assert!(observation_supports_framing("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"));
+    }
 }

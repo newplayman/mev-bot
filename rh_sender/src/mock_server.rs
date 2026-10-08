@@ -17,6 +17,9 @@ use std::time::Duration;
 #[derive(Clone)]
 pub enum MockServerResponse {
     EchoHash,
+    DelayedJson(std::time::Duration, String),
+    TruncatedJson(String),
+    FragmentedJson(String),
     FixedJson(String),
     HttpStatus(u16, String),
 }
@@ -302,7 +305,8 @@ fn handle_client(
                     let mode = shared.response_mode.lock().unwrap().clone();
                     match mode {
                         MockServerResponse::HttpStatus(status, body) => (status, body),
-                        MockServerResponse::FixedJson(body) => (200, body),
+                        MockServerResponse::FixedJson(body) | MockServerResponse::TruncatedJson(body) | MockServerResponse::FragmentedJson(body) => (200, body),
+                        MockServerResponse::DelayedJson(delay, body) => { std::thread::sleep(delay); (200, body) },
                         MockServerResponse::EchoHash => {
                             let body_bytes = &req_bytes[pos..total_len];
                             let body_json: Value = serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
@@ -358,6 +362,17 @@ fn handle_client(
                     resp_body
                 );
 
+                let mode = shared.response_mode.lock().unwrap().clone();
+                if matches!(mode, MockServerResponse::FragmentedJson(_)) {
+                    for chunk in resp_str.as_bytes().chunks(3) {
+                        if tls.writer().write_all(chunk).is_err() { return; }
+                        while tls.wants_write() { if tls.write_tls(&mut stream).is_err() { return; } }
+                        let _ = stream.flush();
+                        std::thread::sleep(std::time::Duration::from_micros(100));
+                    }
+                    continue;
+                }
+                let resp_str = if matches!(mode, MockServerResponse::TruncatedJson(_)) { &resp_str[..resp_str.len().saturating_sub(20)] } else { &resp_str };
                 {
                     let mut writer = tls.writer();
                     if writer.write_all(resp_str.as_bytes()).is_err() {
@@ -372,6 +387,7 @@ fn handle_client(
                 }
                 let _ = stream.flush();
                 last_activity = std::time::Instant::now();
+                if matches!(mode, MockServerResponse::TruncatedJson(_)) { return; }
                 continue;
             }
         }
