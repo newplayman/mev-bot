@@ -2540,6 +2540,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             match pl.admit_background_pair(result.value) {
                                 Err(reason)=>reason.to_string(),
                                 Ok(signals)=>{
+                                    let expected_calls=signals.iter().filter(|signal|signal.order.is_some()).count();
                                     for signal in signals {
                                         if let Some(order)=signal.order {
                                             if !rx.is_empty() || rh_hotpath::node::node_source_invalid()
@@ -2558,7 +2559,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             dispatched+=1;
                                         }
                                     }
-                                    "admitted".to_string()
+                                    if dispatched<expected_calls{"dispatch_preempted".to_string()}
+                                    else if expected_calls==0{"evaluated_no_order".to_string()}
+                                    else{"shadow_order_path_invoked".to_string()}
                                 }
                             }
                         };
