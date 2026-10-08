@@ -32,7 +32,9 @@ READ_METHODS = frozenset({
     "trace_transaction", "trace_block", "trace_filter",
 })
 USER_AGENT = "Mozilla/5.0 base-research/0.1"
-ENV_ALLOWLIST = frozenset({"RPC_BASE_ALCHEMY_HTTP", "RPC_OP_ALCHEMY_HTTP"})
+ENV_ALLOWLIST = frozenset({"RPC_BASE_ALCHEMY_HTTP", "RPC_OP_ALCHEMY_HTTP", "BLOCKSCOUT_PRO_API_KEY"})
+BLOCKSCOUT_PRO_DAILY_CREDITS = 100_000
+BLOCKSCOUT_PRO_CURSOR_KEYS = frozenset({"block_number", "index", "items_count"})
 CU_ESTIMATES = {
     "web3_clientVersion": 20, "web3_sha3": 20, "net_version": 0,
     "eth_chainId": 0, "eth_blockNumber": 10, "eth_getBlockByHash": 20,
@@ -134,6 +136,7 @@ class RpcPool:
         self._state = self._load_state()
         self.transport = transport or self._http
         self.sleep = sleep
+        self._blockscout_pro_api_key: str | None = None
         self._next: Counter = Counter()
         self._cursor_lock = threading.Lock()
         self._wrr_current: Counter = Counter()
@@ -297,7 +300,11 @@ class RpcPool:
                             archive_probe_block=(int(measured["archive_probe_block_tag"], 16)
                                 if isinstance(measured.get("archive_probe_block_tag"), str) and measured["archive_probe_block_tag"].startswith("0x")
                                 else measured.get("archive_verified_block"))))
-        return cls(eps, ledger_path=ledger_path, start_rps=start_rps)
+        pool=cls(eps, ledger_path=ledger_path, start_rps=start_rps)
+        key=values.get("BLOCKSCOUT_PRO_API_KEY")
+        if key and re.fullmatch(r"[A-Za-z0-9_-]{8,256}",key):
+            pool._blockscout_pro_api_key=key
+        return pool
 
     @staticmethod
     def _http(url: str, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
@@ -319,6 +326,14 @@ class RpcPool:
             fcntl.flock(lockfile.fileno(),fcntl.LOCK_EX)
             try: state=json.loads(path.read_text())
             except (OSError,ValueError): state={}
+            if ep.alias == "blockscout_pro":
+                credit=state.get("credits:blockscout_pro")
+                today=self._now_utc().strftime("%Y-%m-%d")
+                if isinstance(credit,dict) and credit.get("utc_day")==today:
+                    if credit.get("state")!="measured" or int(credit.get("remaining",0)) <= int(credit.get("limit",BLOCKSCOUT_PRO_DAILY_CREDITS)*0.2):
+                        ep.rps=min(ep.rps,0.1)
+                    elif ep.normal_rps is not None:
+                        ep.rps=ep.normal_rps
             now=time.time(); interval=1/max(ep.rps,.001)
             allowed=max(now,float(state.get(ep.alias,0)),float(state.get("cooldown:"+ep.alias,0)))
             state[ep.alias]=allowed+interval
@@ -545,12 +560,36 @@ class RpcPool:
         """Read one Blockscout v2 address-logs page; pagination remains caller-owned."""
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", address):
             raise ValueError("invalid address")
+        if self._blockscout_pro_api_key:
+            return self.get_blockscout_pro_address_logs(chain,address,page=page,timeout=timeout,return_meta=return_meta)
         host = {"base": "https://base.blockscout.com", "optimism": "https://optimism.blockscout.com"}.get(chain)
         if not host:
             raise ValueError("unsupported chain")
         qs = urllib.parse.urlencode(page or {}, doseq=True)
         url = f"{host}/api/v2/addresses/{address}/logs" + (f"?{qs}" if qs else "")
         return self._rest(url, "blockscout_" + chain, chain, "address_logs", timeout,return_meta=return_meta)
+
+    def get_blockscout_pro_address_logs(self, chain: str, address: str, *,
+                                        page: dict[str, Any] | None = None,
+                                        timeout: float = 20.0,
+                                        return_meta: bool = False) -> dict[str, Any]:
+        """Read one allowlisted Blockscout PRO address-logs page with the shared credit/rate ledger."""
+        if not self._blockscout_pro_api_key:
+            raise RpcCallError("Blockscout PRO API key is not configured")
+        chain_ids={"base":8453,"optimism":10}
+        if chain not in chain_ids or not re.fullmatch(r"0x[0-9a-fA-F]{40}",address):
+            raise ValueError("unsupported Blockscout PRO chain or address")
+        cursor=page or {}
+        if not isinstance(cursor,dict) or set(cursor)-BLOCKSCOUT_PRO_CURSOR_KEYS:
+            raise ValueError("unsupported Blockscout PRO cursor parameters")
+        if any(not ((type(v) is int and v>=0) or (isinstance(v,str) and re.fullmatch(r"\d+",v)))
+               for v in cursor.values()):
+            raise ValueError("unsupported Blockscout PRO cursor value")
+        qs=urllib.parse.urlencode(cursor)
+        url=f"https://api.blockscout.com/{chain_ids[chain]}/api/v2/addresses/{address}/logs"+(f"?{qs}" if qs else "")
+        return self._rest(url,"blockscout_pro",chain,"blockscout_pro_address_logs",timeout,
+                          return_meta=return_meta,auth_token=self._blockscout_pro_api_key,
+                          track_blockscout_credits=True)
 
     http_get = get_address_logs
 
@@ -567,6 +606,9 @@ class RpcPool:
             raise ValueError("GET path is outside Blockscout allowlist")
         if path=="/api" and (not params or params.get("module")!="logs" or params.get("action")!="getLogs"):
             raise ValueError("legacy Blockscout API is restricted to logs.getLogs")
+        pro_match=re.fullmatch(r"/api/v2/addresses/(0x[0-9a-fA-F]{40})/logs",path)
+        if pro_match and self._blockscout_pro_api_key:
+            return self.get_blockscout_pro_address_logs(chain,pro_match.group(1),page=params,timeout=timeout,return_meta=return_meta)
         qs = urllib.parse.urlencode(params or {}, doseq=True)
         url = roots[chain] + path + ("?" + qs if qs else "")
         return self._rest(url, "blockscout_" + chain, chain, "blockscout_get", timeout,return_meta=return_meta)
@@ -599,22 +641,43 @@ class RpcPool:
         raise ValueError("unsupported Blockscout API")
 
     def _rest(self, url: str, alias: str, chain: str, method: str, timeout: float,
-              *, return_meta: bool = False) -> dict[str, Any]:
+              *, return_meta: bool = False, auth_token: str | None = None,
+              track_blockscout_credits: bool = False) -> dict[str, Any]:
         ep = next((e for e in self.endpoints if e.alias == alias), None)
         if ep is None:
-            ep = Endpoint(alias, chain, url, transport_kind="rest",monthly_cu_limit=None)
+            ep = Endpoint(alias, chain, url, transport_kind="rest",monthly_cu_limit=None,
+                          rps=0.5,normal_rps=0.5,
+                          budget_group="blockscout_pro_account" if track_blockscout_credits else None)
             self.endpoints.append(ep)
         with ep.lock:
+            ep.chain=chain
             self._reserve_rate(ep)
             reqid, attemptid = self._ledger_event(ep, method, "begin")
             self._record_call(ep, method)
-            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
+            if auth_token:
+                headers["Authorization"]="Bearer "+auth_token
+            request = urllib.request.Request(url, headers=headers)
             try:
                 with urllib.request.urlopen(request, timeout=timeout) as resp:
                     body = json.loads(resp.read())
-                self._ledger_event(ep, method, "success", request_id=reqid, attempt_id=attemptid)
+                    credits_remaining=self._safe_credit_header(resp.headers,"x-credits-remaining") if track_blockscout_credits else None
+                    credits_used=self._safe_credit_header(resp.headers,"x-credits-used") if track_blockscout_credits else None
+                if track_blockscout_credits:
+                    self._store_blockscout_credit_state(credits_remaining)
+                    if isinstance(body,dict) and isinstance(body.get("next_page_params"),dict):
+                        body["next_page_params"]={k:v for k,v in body["next_page_params"].items()
+                            if k in BLOCKSCOUT_PRO_CURSOR_KEYS and not re.search(r"key|token|secret",k,re.I)
+                            and ((type(v) is int and v>=0) or (isinstance(v,str) and re.fullmatch(r"\d+",v)))}
+                details={}
+                if track_blockscout_credits:
+                    details={"credits_remaining":credits_remaining,"credits_used":credits_used,
+                             "credit_limit":BLOCKSCOUT_PRO_DAILY_CREDITS,
+                             "credit_state":"measured" if credits_remaining is not None else "unknown"}
+                self._ledger_event(ep, method, "success", request_id=reqid, attempt_id=attemptid,details=details)
                 self._write_ledger()
-                return {"body":body,"provider":alias,"request_id":reqid,"attempt_id":attemptid} if return_meta else body
+                return ({"body":body,"provider":alias,"request_id":reqid,"attempt_id":attemptid,**details}
+                        if return_meta else body)
             except Exception as exc:
                 if isinstance(exc,urllib.error.HTTPError): status=f"HTTPError_{exc.code}"
                 elif isinstance(exc,urllib.error.URLError): status=f"URLError_{type(exc.reason).__name__}"
@@ -624,6 +687,27 @@ class RpcPool:
                 self._ledger_event(ep, method, "error", status, reqid, attemptid)
                 self._write_ledger()
                 raise RpcCallError(f"REST failed ({status})") from None
+
+    @staticmethod
+    def _safe_credit_header(headers: Any, name: str) -> int | None:
+        try:
+            value=headers.get(name)
+            return int(value) if value is not None and re.fullmatch(r"\d+",str(value).strip()) else None
+        except (AttributeError,TypeError,ValueError):
+            return None
+
+    def _store_blockscout_credit_state(self, remaining: int | None) -> None:
+        if not self.ledger_path: return
+        path=self.ledger_path.with_name("provider_rate_state.json"); lock=path.with_suffix(".lock")
+        today=self._now_utc().strftime("%Y-%m-%d")
+        with lock.open("a+") as lockfile:
+            fcntl.flock(lockfile.fileno(),fcntl.LOCK_EX)
+            try: state=json.loads(path.read_text())
+            except (OSError,ValueError): state={}
+            state["credits:blockscout_pro"]={"remaining":remaining,"limit":BLOCKSCOUT_PRO_DAILY_CREDITS,
+                "utc_day":today,"state":"measured" if remaining is not None else "unknown"}
+            path.write_text(json.dumps(state))
+            fcntl.flock(lockfile.fileno(),fcntl.LOCK_UN)
 
     @staticmethod
     def log_fingerprint(logs: list[dict[str, Any]]) -> str:
@@ -810,7 +894,7 @@ class RpcPool:
 
     def _ledger_event(self, ep: Endpoint, method: str, outcome: str, reason: str | None = None,
                       request_id: str | None = None, attempt_id: str | None = None,
-                      latency_ms: float | None = None) -> tuple[str, str]:
+                      latency_ms: float | None = None, details: dict[str,Any] | None = None) -> tuple[str, str]:
         """Append request/attempt events under a short interprocess lock."""
         if not self.ledger_path:
             rid=request_id or str(time.time_ns())
@@ -824,6 +908,10 @@ class RpcPool:
             row["reason"] = reason[:160]
         if latency_ms is not None:
             row["latency_ms"] = round(latency_ms, 3)
+        if details:
+            allowed={"credits_remaining","credits_used","credit_limit","credit_state"}
+            for key,value in details.items():
+                if key in allowed and (value is None or isinstance(value,(int,float,str))): row[key]=value
         path = self.ledger_path.with_suffix(".jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as stream:
