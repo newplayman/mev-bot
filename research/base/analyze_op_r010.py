@@ -9,7 +9,9 @@ LOG_DIR = ROOT / 'OP-r009'
 DATA_DIR = ROOT / 'OP-r010'
 LEDGER = Path('/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl')
 WETH = '0x4200000000000000000000000000000000000006'
-PERIOD = 21600  # Factory PairCreated targetAuctionPeriod, official manifest.
+PERIOD = 21600
+MIN_PRICE = 100
+UINT192_MAX = (1 << 192) - 1  # Factory PairCreated targetAuctionPeriod, official manifest.
 
 def timestamp(value: str) -> int:
     return int(datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp())
@@ -19,7 +21,16 @@ def quantile(values: list[int], p: int) -> int | None:
         return None
     if len(values) == 1:
         return values[0]
-    return int(statistics.quantiles(sorted(values), n=100, method='inclusive')[p])
+    if not 1 <= p <= 99:
+        raise ValueError('p must be between 1 and 99')
+    return int(statistics.quantiles(sorted(values), n=100, method='inclusive')[p - 1])
+
+def tpda_quote(last_at: int, last_price: int, period: int, now: int) -> int:
+    if now < last_at:
+        raise ValueError('now precedes last auction')
+    if now == last_at:
+        return UINT192_MAX
+    return max(MIN_PRICE, (period * last_price) // (now - last_at))
 
 def load_logs() -> list[dict]:
     rows = {}
@@ -127,7 +138,7 @@ def analyze() -> dict:
             anchor = timestamp(previous['timestamp'])
             now = timestamp(log['timestamp'])
             previous_gap = now - anchor
-            predicted = (PERIOD * previous['amountIn']) // previous_gap if previous_gap > 0 else None
+            predicted = tpda_quote(anchor, previous['amountIn'], PERIOD, now)
             if log['amountOut'] >= 100:
                 be = anchor + (PERIOD * previous['amountIn']) // (log['amountOut'] + 1) + 1
                 gross_be_delay = now - be
@@ -146,6 +157,7 @@ def analyze() -> dict:
             'sender_WETH_net_matches_pair_spread': sender_weth == gross,
             'sender_direct_other_erc20_deltas_raw': {k: v for k, v in deltas.items() if k != WETH and v},
             'tx_value_native_raw': native_value, 'reported_fee_raw_ETH': fee,
+            'is_pending_update': body.get('is_pending_update'),
             'fee_matches_gas_plus_l1': fee == gas * gas_price + l1_fee,
             'gas_used': gas, 'gas_price': gas_price, 'l1_fee_raw_ETH': l1_fee,
             'token_transfers_overflow': body.get('token_transfers_overflow'),
@@ -161,7 +173,11 @@ def analyze() -> dict:
         senders[tx_from] = senders.get(tx_from, 0) + 1
     total = len(metrics)
     ordered_senders = sorted(senders.items(), key=lambda item: (-item[1], item[0]))
-    same_sender = [m for m in metrics if m['sender_WETH_net_matches_pair_spread']]
+    same_sender = [m for m in metrics if m['sender_WETH_net_matches_pair_spread']
+                   and m['token_transfers_overflow'] is False
+                   and m['is_pending_update'] is False
+                   and m['tx_value_native_raw'] == 0
+                   and not m['sender_direct_other_erc20_deltas_raw']]
     sender_fee_margin = [m['sender_direct_WETH_net_raw'] - m['reported_fee_raw_ETH'] for m in same_sender]
     gross_delays = [m['gross_pair_BE_delay_seconds_conditional'] for m in metrics if m['gross_pair_BE_delay_seconds_conditional'] is not None]
     net_delays = [m['fee_adjusted_BE_delay_seconds_conditional'] for m in metrics if m['fee_adjusted_BE_delay_seconds_conditional'] is not None]
@@ -178,12 +194,12 @@ def analyze() -> dict:
         'tx_from_sender_unique': len(senders),
         'tx_from_top_shares': [{'address': a, 'count': c, 'share': c / total if total else None} for a, c in ordered_senders[:5]],
         'sender_visible_weth_minus_fee_proxy': {
-            'n_equal_to_pair_spread': len(sender_fee_margin),
+            'n_equal_to_pair_spread_no_other_direct_costs_no_overflow': len(sender_fee_margin),
             'median_raw': int(statistics.median(sender_fee_margin)) if sender_fee_margin else None,
             'p90_raw': quantile(sender_fee_margin, 90),
             'positive_count': sum(x > 0 for x in sender_fee_margin),
             'negative_count': sum(x < 0 for x in sender_fee_margin),
-            'qualification': 'Only tx.from direct WETH delta rows equal to Pair amountOut-amountIn; ETH fees converted 1:1 to WETH. Native/internal flows, operator-beneficiary control, and USD valuation remain unverified.'
+            'qualification': 'Only tx.from direct WETH delta rows equal to Pair amountOut-amountIn, with no non-WETH ERC-20 delta, no tx.value, non-pending detail and no transfer overflow; ETH fees converted 1:1 to WETH. Internal native flows, operator-beneficiary control, and USD valuation remain unverified.'
         },
         'pair_level_gross_BE_delay_seconds_conditional': {'n': len(gross_delays), 'median': int(statistics.median(gross_delays)) if gross_delays else None, 'p90': quantile(gross_delays, 90)},
         'pair_level_fee_adjusted_BE_delay_seconds_conditional': {'n': len(net_delays), 'median': int(statistics.median(net_delays)) if net_delays else None, 'p90': quantile(net_delays, 90)},

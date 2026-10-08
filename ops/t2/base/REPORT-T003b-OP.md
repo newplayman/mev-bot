@@ -1,7 +1,7 @@
 [DONE] R-010 首版（OP WETH/WETH：分层50/801；完整801详情正在继续采集）
 证据：50笔跨区块均匀样本，fee与gas+L1费用50/50核对；TPDA前态价格49/49匹配成交amountIn。
-样本口径：34/50笔tx.from直接WETH净流等于pair同币价差；扣API总fee并按1 ETH≈1 WETH折算的样本中位数0.000459982 WETH、P90 0.003069410 WETH，非完整净利润或USD。
-条件曲线：pair级gross/net保本余量中位数2184/2183秒，P90 14362秒；source历史可用余额、native/internal、受益人归属未知，不能据此认定可达窗口。
+样本口径：34/50笔tx.from直接WETH净流等于pair同币价差；扣API总fee并按1 ETH≈1 WETH折算的样本中位数0.000459982 WETH、P90 0.003032966 WETH，非完整净利润或USD。
+条件曲线：pair级gross/net保本余量中位数2184/2183秒，P90 13048秒；source历史可用余额、native/internal、受益人归属未知，不能据此认定可达窗口。
 下一步：继续其余751笔交易详情，补全执行者份额与全pair统计；批量跨pair状态仍未知。首样本原始数据与请求ID在外置T-003b/OP-r010，analysis脚本在research/base/analyze_op_r010.py。
 
 ## R-010 OP WETH/WETH 首版分层样本
@@ -23,11 +23,11 @@ OP PoolTogether `TpdaLiquidationPair` 仅取既有 pair `0xe288c8a0cebaca52e68b1
 | 前态曲线预测价匹配event `amountIn` | 49 / 49 |
 | tx.from直接WETH净流等于 `amountOut−amountIn` | 34 / 50 |
 | 8个不同tx.from的top1/top3/top5样本份额 | 42% / 76% / 90% |
-| pair级毛保本条件余量中位数 / P90 | 2184秒 / 14362秒（49笔有前态）|
-| 1:1 fee调整条件余量中位数 / P90 | 2183秒 / 14362秒（49笔有前态）|
-| 34笔sender流与pair spread吻合子集：扣总fee后WETH-equivalent中位数 / P90 | 0.000459982 / 0.003069410 WETH |
+| pair级毛保本条件余量中位数 / P90 | 2184秒 / 13048秒（49笔有前态）|
+| 1:1 fee调整条件余量中位数 / P90 | 2183秒 / 13048秒（49笔有前态）|
+| 34笔严格可见sender流子集：扣总fee后WETH-equivalent中位数 / P90 | 0.000459982 / 0.003032966 WETH |
 
-其中34笔子集只统计交易详情可见的tx.from直接ERC-20 WETH净变化，再减同笔API实际总fee，并假设ETH/WETH 1:1；16笔sender直达WETH流与pair价差不同，谁获得剩余受益或其内部native流向未核，不能并入sender净利润分布。即使对34笔，Blockscout transaction detail未提供完整内部native转账与控制关系；数值是同币直接流量代理，不是已验证的全资产净P&L。中位数/P90只对应这个透明子集，不代表50笔全体，更不外推到801笔。
+其中34笔子集只纳入token transfer未溢出、非pending、`tx.value=0`、无其它直接ERC-20净流且tx.from直接WETH净流等于pair spread的记录；再减同笔API实际总fee，并假设ETH/WETH 1:1。16笔sender直达WETH流与pair价差不同，谁获得剩余受益或其内部native流向未核，不能并入sender净利润分布。即使对34笔，Blockscout transaction detail未提供完整内部native转账与控制关系；数值是同币直接流量代理，不是已验证的全资产净P&L。中位数/P90只对应这个透明子集，不代表50笔全体，更不外推到801笔。
 
 本pair每个已存event hash唯一，所选交易在这一pair各对应一个Swap；跨pair同一tx是否批量清算未检查，batch share未知。TOP统计只按当前抽样交易的`tx.from`地址计数，不把事件sender / receiver或token收益收款地址称为operator。原始数据不会加入私人URL或key。
 
