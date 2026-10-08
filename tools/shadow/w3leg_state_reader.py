@@ -41,6 +41,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+# 确保仓储根目录在 sys.path 中
+REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
 
 class SecurityDisciplineViolation(RuntimeError):
     """安全纪律违反异常（如调用非法RPC方法、代理泄露、非同Hash混用等）"""

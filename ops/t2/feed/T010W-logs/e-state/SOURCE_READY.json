@@ -5,7 +5,8 @@
   "timestamp_utc": "2026-10-08T17:55:00Z",
   "branch": "r20/feed-w3leg-state",
   "base_commit_sha": "c42b05d211df25f17abb66645d81a13e1eb3e589",
-  "actual_commit_sha": "ddfdf0d8e6c24faef2c10a02245a75e31369b282",
+  "actual_commit_sha": "cbd0b457c35d81a742db35988e22aeb6374b1e91",
+  "final_commit_sha": "cbd0b457c35d81a742db35988e22aeb6374b1e91",
   "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-state",
   "source_checksums": {
     "tools/shadow/w3leg_state_reader.py": "0a37c61af987d90d474a62601febd2f2939edd78547fe8c9c666ff09797cdc4e",

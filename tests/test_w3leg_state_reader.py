@@ -15,7 +15,12 @@ import asyncio
 import os
 import shutil
 import tempfile
+import sys
+from pathlib import Path
 import pytest
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 from tools.shadow.w3leg_state_reader import (
     AbiDecodeError,

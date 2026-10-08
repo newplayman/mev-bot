@@ -1,0 +1,40 @@
+{
+  "status": "SOURCE_READY",
+  "stage": "T010W-A8",
+  "task": "状态模块集成与真实影子接线（纯Mac/mock，不启动节点）",
+  "timestamp_utc": "2026-10-08T18:13:30Z",
+  "branch": "r20/feed-w3leg-int",
+  "base_commit_sha": "361568964b4c73041935cbb53c48fbeee90351b8",
+  "e1_cherry_pick_sha": "5b9358844ba0a9f5c49ddfe272db152c1e860955",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int",
+  "source_checksums": {
+    "tools/shadow/w3leg_forward_shadow.py": "df4911803fbff0848264e5a2265d86a3e6db750c4c8f5e0c703113f7b17a5238",
+    "tools/shadow/w3leg_state_reader.py": "8e37286e4a68c1597c31ed67895d537a9a1759825dece327661dedb72f4d6c84",
+    "tests/test_w3leg_forward_shadow.py": "8d819321e8151a799949a820e32117de5783ee73082d4775222576c9ccc7f261",
+    "tests/test_w3leg_state_reader.py": "6fda5a9d904d581040ad29e846485fb69b5f4c23c4b69e0d190002e0c74879c4"
+  },
+  "c5_release_binary_reference": {
+    "path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+    "source_commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+    "status": "FROZEN_VERIFIED_UNMODIFIED"
+  },
+  "dependency_declaration": {
+    "d2_origin_59fb72d5": "REJECTED_PARENT_ADMISSION_FAIL",
+    "d3_luna_status": "PENDING_RUNTIME_FIX_SOURCE_READY",
+    "declared_dependency": "DEPENDS_D3",
+    "mock_vs_live_readiness": "REAL_MAC_MOCK_ONLY_NO_LIVE_READINESS_CLAIMED"
+  },
+  "compliance_verifications": {
+    "pure_mac_mock_dev": true,
+    "no_live_node_ssh_or_rpc_executed": true,
+    "forbidden_signing_or_wallets_absent": true,
+    "readonly_rpc_dispatcher_awaiter_enforced": true,
+    "eip1898_canonical_hash_enforced": true,
+    "tax_and_fee_fail_closed_enforced": true,
+    "rust_exact_quote_zero_fabrication": true,
+    "qb1_simulated_fill_rate_status": "NOT_RUN",
+    "sendable_default_false": true,
+    "three_leg_default_off": true
+  }
+}

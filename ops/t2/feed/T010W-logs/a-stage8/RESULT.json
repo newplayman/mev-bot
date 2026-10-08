@@ -1,0 +1,89 @@
+{
+  "stage": "T010W-A8",
+  "status": "STAGE_COMPLETE",
+  "task": "状态模块集成与真实影子接线（纯Mac/mock，不启动节点）",
+  "timestamp_utc": "2026-10-08T18:13:00Z",
+  "verdict_assembled": "CODE_INTEGRATION_PASSED_29_TESTS; RUST_EXACT_QUOTE_VERIFIED; STREAM_CONTRACT_ESTABLISHED; LIVE_EXECUTION_NOT_RUN; DEPENDS_D3_CONFIRMED",
+  "metrics": {
+    "total_affected_tests": 29,
+    "passed_tests": 29,
+    "failed_tests": 0,
+    "tests_pass_rate_pct": 100.0,
+    "stream_sample_count": 5,
+    "stream_gross_positive_count": 1,
+    "stream_unprofitable_count": 2,
+    "stream_state_unavailable_count": 1,
+    "stream_reorg_intercepted_count": 1,
+    "stream_chain_broken_count": 1,
+    "stream_sendable_true_count": 0,
+    "stream_sendable_false_count": 5,
+    "stream_default_off_true_count": 5,
+    "production_signing_or_wallets_present_count": 0,
+    "node_disk_bytes_written": 0
+  },
+  "fact_evaluations": [
+    {
+      "check": "affected_tests_all_pass",
+      "actual": 29,
+      "expected": 29,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "sendable_always_false",
+      "actual_sendable_true": 0,
+      "expected_sendable_true": 0,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "three_leg_default_off_always_true",
+      "actual_default_off_true": 5,
+      "expected_default_off_true": 5,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "node_disk_write_zero_bytes",
+      "actual_bytes": 0,
+      "expected_bytes": 0,
+      "delta": 0.0,
+      "status": "PASS"
+    },
+    {
+      "check": "live_fill_rate_evaluation",
+      "status": "NOT_RUN",
+      "reason": "Live node execution scheduled by brain; offline mock cannot fabricate live fill rate"
+    },
+    {
+      "check": "sample_stream_sample_degeneracy",
+      "sample_size": 5,
+      "threshold_for_statistical_significance": 30,
+      "is_degenerate": true,
+      "degenerate_status": "DEGENERATE_SAMPLE_BELOW_N30",
+      "action": "Excluded from overall market statistical distribution decision; retained purely as contract fixture"
+    }
+  ],
+  "dependencies": {
+    "d2_status": "REJECTED_PARENT_ADMISSION_FAIL",
+    "d3_luna_status": "PENDING_RUNTIME_FIX_SOURCE_READY",
+    "dependency_tag": "DEPENDS_D3",
+    "unimplemented_paths": [
+      "Real node live WebSocket connection (currently fake transport only)",
+      "Remote node host guardrail live probing (P4 window / nice / pid audit depends on D3)",
+      "Live order submission and live gas estimation (strictly forbidden and default off)"
+    ]
+  },
+  "compliance_verifications": {
+    "pure_mac_mock_dev": true,
+    "no_live_node_ssh_or_rpc_executed": true,
+    "forbidden_signing_or_wallets_absent": true,
+    "readonly_rpc_dispatcher_awaiter_enforced": true,
+    "eip1898_canonical_hash_enforced": true,
+    "tax_and_fee_fail_closed_enforced": true,
+    "rust_exact_quote_zero_fabrication": true,
+    "qb1_simulated_fill_rate_status": "NOT_RUN",
+    "sendable_default_false": true,
+    "three_leg_default_off": true
+  }
+}

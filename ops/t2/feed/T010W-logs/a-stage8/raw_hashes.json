@@ -1,0 +1,34 @@
+{
+  "stage": "T010W-A8",
+  "timestamp_utc": "2026-10-08T18:12:30Z",
+  "raw_commands": [
+    {
+      "command": "pytest -o cache_dir=/tmp/pytest_cache tests/test_w3leg_state_reader.py tests/test_w3leg_forward_shadow.py tests/test_w3leg_gate_verdict.py tests/test_w3leg_node_adapter.py -v",
+      "exit_code": 0,
+      "passed_tests": 29,
+      "failed_tests": 0,
+      "stdout_log": "ops/t2/feed/T010W-logs/a-stage8/test_run.stdout.log"
+    },
+    {
+      "command": "python3 tools/shadow/w3leg_forward_shadow.py --generate-stream-sample ops/t2/feed/T010W-logs/a-stage8/stream_sample.jsonl",
+      "exit_code": 0,
+      "generated_records": 5
+    }
+  ],
+  "frozen_release_binary": {
+    "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+    "source_commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c"
+  },
+  "source_hashes": {
+    "tools/shadow/w3leg_forward_shadow.py": "df4911803fbff0848264e5a2265d86a3e6db750c4c8f5e0c703113f7b17a5238",
+    "tools/shadow/w3leg_state_reader.py": "8e37286e4a68c1597c31ed67895d537a9a1759825dece327661dedb72f4d6c84",
+    "tests/test_w3leg_forward_shadow.py": "8d819321e8151a799949a820e32117de5783ee73082d4775222576c9ccc7f261",
+    "tests/test_w3leg_state_reader.py": "6fda5a9d904d581040ad29e846485fb69b5f4c23c4b69e0d190002e0c74879c4"
+  },
+  "sample_stream_artifact": {
+    "path": "ops/t2/feed/T010W-logs/a-stage8/stream_sample.jsonl",
+    "sha256": "06e059cd3ba117469d7f9ea09b929ec38f5f86dc863f1508092c2f9a17d15868",
+    "lines_count": 5
+  }
+}

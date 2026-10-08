@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: /tmp/pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 29 items
+
+tests/test_w3leg_state_reader.py::test_v2_reserves_abi_decode_and_range PASSED [  3%]
+tests/test_w3leg_state_reader.py::test_eip1898_block_param_validation PASSED [  6%]
+tests/test_w3leg_state_reader.py::test_rpc_method_security_discipline PASSED [ 10%]
+tests/test_w3leg_state_reader.py::test_awaiter_timeout PASSED            [ 13%]
+tests/test_w3leg_state_reader.py::test_three_pool_same_hash_bundle_success PASSED [ 17%]
+tests/test_w3leg_state_reader.py::test_fail_closed_on_unknown_tax_and_fee PASSED [ 20%]
+tests/test_w3leg_state_reader.py::test_v3_unsupported_tick_state PASSED  [ 24%]
+tests/test_w3leg_state_reader.py::test_qb_to_qb1_state_qualifier PASSED  [ 27%]
+tests/test_w3leg_state_reader.py::test_rust_shadow_binary_exact_quotes PASSED [ 31%]
+tests/test_w3leg_state_reader.py::test_degenerate_verdict_reporting PASSED [ 34%]
+tests/test_w3leg_forward_shadow.py::test_single_ws_dual_subscription_and_event_demux PASSED [ 37%]
+tests/test_w3leg_forward_shadow.py::test_out_of_order_reply_and_receiver_no_deadlock PASSED [ 41%]
+tests/test_w3leg_forward_shadow.py::test_eip1898_same_hash_three_pool_bundle PASSED [ 44%]
+tests/test_w3leg_forward_shadow.py::test_unknown_fee_and_tax_fail_closed PASSED [ 48%]
+tests/test_w3leg_forward_shadow.py::test_unsupported_v3_v4_pools_rejected PASSED [ 51%]
+tests/test_w3leg_forward_shadow.py::test_real_rust_quote_gross_positive PASSED [ 55%]
+tests/test_w3leg_forward_shadow.py::test_real_rust_quote_gross_negative PASSED [ 58%]
+tests/test_w3leg_forward_shadow.py::test_real_rust_quote_rejected_missing_state PASSED [ 62%]
+tests/test_w3leg_forward_shadow.py::test_qb1_continuity_and_reorg_detection PASSED [ 65%]
+tests/test_w3leg_forward_shadow.py::test_qb1_block_gap_break_detection PASSED [ 68%]
+tests/test_w3leg_forward_shadow.py::test_production_safety_defaultoff_and_sendable_false PASSED [ 72%]
+tests/test_w3leg_forward_shadow.py::test_degenerate_criterion_reporting PASSED [ 75%]
+tests/test_w3leg_gate_verdict.py::test_gate_verdict_filters_ineligible_records PASSED [ 79%]
+tests/test_w3leg_gate_verdict.py::test_zero_denominator_degeneracy PASSED [ 82%]
+tests/test_w3leg_gate_verdict.py::test_sufficient_sample_verdict PASSED  [ 86%]
+tests/test_w3leg_node_adapter.py::test_host_guardrail_disk_and_p4 PASSED [ 89%]
+tests/test_w3leg_node_adapter.py::test_poolgetter_budget_limits PASSED   [ 93%]
+tests/test_w3leg_node_adapter.py::test_dynamic_tick_range_model PASSED   [ 96%]
+tests/test_w3leg_node_adapter.py::test_three_pool_consistency_gate_and_reorg PASSED [100%]
+
+============================== 29 passed in 4.29s ==============================
