@@ -1,8 +1,8 @@
-[BLOCKED] 全市场普查仍未达标：现有 3 条 Liquidate 同属 1 笔 tx，不能推断集中度或长尾；已恢复有界近端采样，当前 PID 1193 存活。
-机会证据：同 tx WETH/USDC 净兑换均价约 2,406.594 USDC/WETH，抵押相对偿还代理毛差 139.025 USDC，扣整笔链费后约 138.944 USDC；净利归属仍 unknown。
-机制：官方 liquidate 顺序允许先收到抵押、再 callback 换 loanToken 偿还，存在零本金闭合候选；两笔小额仓位代理毛差仅 2.224 / 0.431 USDC，非独立交易证据。
-数据源：R-008 Blockscout PRO 仅探测 1 次后 `URLError_SSLEOFError`、credits unknown，已依指示停止；回到已批准 `base_publicnode` 5 分钟/1,000 块近端采样，PID 1193 第 2 轮成功读取 head=`52347909` 与窗口 `52346910–52347909`，0 条新日志。
-下一步：近端采样累计≤60轮/20独立tx/500请求/100MB，最晚01:00Z停止；暂无待批。
+[BLOCKED] T-004 Base历史覆盖未达普查，按R013用户指示停止补采；样本不足，不能据此判定无利润。
+PID 1193 于 2026-10-08T22:02:50.853280Z 以 SIGINT 停止，最后完整保存轮次41（22:01:04Z），窗口52352759–52353758。
+累计覆盖独立tx（含seed）1、新清算0、连续失败0；本采样82个RPC request ID均与共享ledger匹配（41 head+41 logs），没有新raw日志（0字节）。
+既有T-004 raw目录32,452字节、T-004数据目录641,420字节；`ps -p 1193` 已无进程输出，final checkpoint已更新保留停止信息。
+种子交易同tx兑换代理毛差约139.025 USDC，但最终净利、可执行报价和归属仍unknown；此停采不构成机会证伪。
 
 预算/留痕：首个采样 UTC=`2026-10-08T18:33:15.090217Z`；启动时共享 ledger 观察到 5 个 `base_publicnode` begin request IDs，按既有基线再保守扣64；最近离线复核 ledger 观察到10个 begin IDs（包括同 endpoint 的其他任务），故当前保守余量426。每轮预留10个、单轮请求包络4个，累计轮次从1续至2。首成功窗口 IDs=`16a87ce764504d868ef21a1a4460d351`, `7cfb583b125f417aa5b23ae7370f518d`。本进程启动至首成功轮未写入新 Liquidate raw（返回0条）；累计 T-004 数据目录62,066 bytes / 100 MiB。poll/run/checkpoint 保存在外置 `meta/morpho_recent_polls.jsonl`、`meta/morpho_recent_runs.jsonl`、`checkpoint/morpho_recent_checkpoint.json`。两项离线 guard 验证实际输出：`guard1 PASS ... near_limit_remaining=10; round_stopped=True`；`guard2 PASS ... serialized_batch_bytes=377; would_exceed=True; write_allowed=False`。净利仍 unknown：收款归属与执行前报价不明；139.025 USDC 仅同 tx 交易均价代理毛差。
 
