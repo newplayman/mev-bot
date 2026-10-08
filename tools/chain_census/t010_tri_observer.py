@@ -2962,7 +2962,13 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         return stop("STOP_INVALID_BINDING", f"{type(exc).__name__}: {exc}")
 
     out_dir = Path(args.out_dir) if args.out_dir else Path(run_dir) / "out"
-    if not out_dir.is_absolute() or Path(run_dir) not in out_dir.parents:
+    if not out_dir.is_absolute():
+        return stop("STOP_INVALID_BINDING", "OUTPUT_DIR_MUST_BE_NEW_RUN_SUBDIR")
+    try:
+        output_relative = out_dir.resolve().relative_to(Path(run_dir).resolve())
+    except ValueError:
+        return stop("STOP_INVALID_BINDING", "OUTPUT_DIR_MUST_BE_NEW_RUN_SUBDIR")
+    if not output_relative.parts:
         return stop("STOP_INVALID_BINDING", "OUTPUT_DIR_MUST_BE_NEW_RUN_SUBDIR")
     head_provider = NitroNewHeadsStream(
         url=args.newheads_url, deadline_epoch=deadline_epoch,
