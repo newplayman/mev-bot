@@ -92,3 +92,9 @@
 - 最后两 provider probe 原计划最多 4 attempts，实际 7（public chainId×2/head×1/logs×1；developer chainId×2/head×1）。自动周期健康请求超出计划 3 次，已全部计账，没有隐藏；本项如实披露，不以计划数字代替实际调用量。本轮网络调用已结束。
 - 日快照没有提取已有 `reason` 字段不等于原台账缺少该字段；二级仅修正报告中的错误陈述，不再开汇总返工。Blockscout 免费 PRO key 若需启用，由用户申请，审批前未注册或调用。
 - 最后纯离线补充按 R-005 收口，不继续扩展ABI调查。三级报告闪贷本金等额归还、可见解包额减链费52,332,977,890 wei；二级从已取得完整receipt实际打印Morpho地址日志作抽核。事件 amountIn 与PrizePool实际Transfer差额保留unknown，费用/现金流使用真实Transfer，不修改raw或伪造闭合。报告中的执行合约名称澄清，不将其混为91个pair。
+
+## R-003再次指令与公共优先必要修正
+
+- 用户本轮重申R-003；二级发现未探测普通读方法被能力清单过滤会直接兜底，派原luna-medium T-005做必要小修，无网络探测，无新数据源或工具扩展。
+- SHA `15ea0fb0dec836dcdd40ea5da6a99a35afd6dcca` 实际核实clean与diff；8项定向mock交付。二级抽跑普通读公共成功不调用Alchemy、公共失败后才兜底两项，实际 `Ran 2 tests ... OK`；diff检查无输出，已合并。
+- 显式历史状态的方法集合扩展但仍受已测archive深度/单点守卫；日志跨度与trace能力仍严格。原cutoff内Alchemy reason只读补记12条原标记、4条缺字段，不追溯推断、不返工旧台账。
