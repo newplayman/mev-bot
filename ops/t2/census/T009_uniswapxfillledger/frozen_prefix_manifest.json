@@ -22,9 +22,9 @@
     },
     "orders_poll": {
       "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_observer/orders_poll.jsonl",
-      "bytes": 2220023,
-      "sha256": "201b9b16bc5e274af618347cc5368d7a5001a06f230e7bef4bcbd2a8e544267f",
-      "lines": 2464
+      "bytes": 2269144,
+      "sha256": "522458e342676f977892b69757e3a691d86039e3366817b42ac87ccdc7227124",
+      "lines": 2548
     },
     "raw_slices": {
       "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_fill_observer/raw_slices.jsonl",
@@ -34,9 +34,9 @@
     }
   },
   "initial_sample_orders": 1,
-  "pollstream_unique_orders": 26,
-  "combined_unique_api_orders": 27,
-  "elapsed_seconds": 2584.136502981186,
+  "pollstream_unique_orders": 27,
+  "combined_unique_api_orders": 28,
+  "elapsed_seconds": 2672.9887220859528,
   "completion_ge_2h": false,
   "raw_slices_present": true,
   "raw_slices_note": "Loaded from file: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_fill_observer/raw_slices.jsonl",

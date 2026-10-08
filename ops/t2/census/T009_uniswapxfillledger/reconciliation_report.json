@@ -22,9 +22,9 @@
       },
       "orders_poll": {
         "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_observer/orders_poll.jsonl",
-        "bytes": 2220023,
-        "sha256": "201b9b16bc5e274af618347cc5368d7a5001a06f230e7bef4bcbd2a8e544267f",
-        "lines": 2464
+        "bytes": 2269144,
+        "sha256": "522458e342676f977892b69757e3a691d86039e3366817b42ac87ccdc7227124",
+        "lines": 2548
       },
       "raw_slices": {
         "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_fill_observer/raw_slices.jsonl",
@@ -52,15 +52,15 @@
   "raw_slices_present": true,
   "raw_slices_missing_note": "Loaded from file: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_fill_observer/raw_slices.jsonl",
   "initial_sample_orders_count": 1,
-  "pollstream_polls_total": 2464,
-  "pollstream_http_200": 2464,
+  "pollstream_polls_total": 2548,
+  "pollstream_http_200": 2548,
   "pollstream_http_errors": 0,
   "pollstream_max_gap_s": 3.3638908863067627,
   "pollstream_gap_exceeded_count": 0,
   "pollstream_cache_cap_50_hits": 0,
-  "pollstream_unique_orders": 26,
-  "combined_unique_api_orders": 27,
-  "api_elapsed_seconds": 2584.136502981186,
+  "pollstream_unique_orders": 27,
+  "combined_unique_api_orders": 28,
+  "api_elapsed_seconds": 2672.9887220859528,
   "api_ge_2h": false,
   "total_raw_logs": 20,
   "valid_fills_decoded": 20,
@@ -78,11 +78,11 @@
   "max_slice_block": 83199386,
   "slice_gap_count": 0,
   "missing_segments": [],
-  "pop_a_total": 27,
+  "pop_a_total": 28,
   "pop_a_matched_fills": 18,
   "pop_a_mismatch_swapper_nonce_count": 0,
   "pop_a_unfilled_active": 0,
-  "pop_a_disappeared_not_filled": 9,
+  "pop_a_disappeared_not_filled": 10,
   "pop_a_timing_before_or_at_start": 16,
   "pop_a_timing_after_start": 2,
   "pop_a_timing_unknown": 0,
@@ -683,6 +683,28 @@
       "matched_nonce": null,
       "swapper_matches": null,
       "nonce_matches": null
+    },
+    {
+      "order_hash": "0x7c9055c3df680e84ce74e6d5d7caf65bc143b34f56cd5fcd1f3e6445396887c7",
+      "swapper": "0x27f490c4a3e0d101259900008ca0607cf8d096eb",
+      "created_at": 1791452108,
+      "deadline": "UNKNOWN",
+      "first_seen_epoch": 1791452108.391951,
+      "last_seen_epoch": 1791452111.402504,
+      "seen_poll_count": 4,
+      "decay_start_block": 83212635,
+      "exclusive_filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+      "source_origin": "POLL_STREAM",
+      "timing_classification": "N/A",
+      "filler_matches_api_exclusive": "N/A",
+      "encoded_proof_state": "N/A",
+      "reconciliation_category": "DISAPPEARED_NOT_FILLED",
+      "matched_fill_block": null,
+      "matched_fill_tx": null,
+      "matched_filler": null,
+      "matched_nonce": null,
+      "swapper_matches": null,
+      "nonce_matches": null
     }
   ],
   "pop_b_total": 2,
@@ -716,17 +738,17 @@
   "slice_continuity_degenerate": false,
   "dynamic_verdicts": {
     "duration_criterion": {
-      "elapsed_seconds": 2584.136502981186,
+      "elapsed_seconds": 2672.9887220859528,
       "required_seconds": 7200.0,
-      "difference_seconds": -4615.863497018814,
+      "difference_seconds": -4527.011277914047,
       "verdict_met": false,
-      "verdict_prose": "2小时连续采集要求: 未达标 (实测 2584.1s, 要求 7200.0s, 差值 -4615.9s)"
+      "verdict_prose": "2小时连续采集要求: 未达标 (实测 2673.0s, 要求 7200.0s, 差值 -4527.0s)"
     },
     "api_cache_cap_criterion": {
       "cache_cap_hits": 0,
-      "total_polls": 2464,
+      "total_polls": 2548,
       "cache_capped": false,
-      "verdict_prose": "API缓存50截断: 未发生截断 (命上限轮数 0/2464)"
+      "verdict_prose": "API缓存50截断: 未发生截断 (命上限轮数 0/2548)"
     },
     "reactor_runtime_proof": {
       "proven": true,
@@ -736,8 +758,8 @@
       "verdict_prose": "Robinhood链4663 Reactor部署状态: 存在且已验证 (代码长度 17206 字节, 地址 0x000000007a1c8e570011eedf86a2a35593013cba)"
     },
     "disappeared_not_filled_rule": {
-      "disappeared_count": 9,
-      "verdict_prose": "API消失订单判定: 共有 9 笔订单从API缓存消失但链上无Fill，严格遵循第一性原则，不可推断为已成交"
+      "disappeared_count": 10,
+      "verdict_prose": "API消失订单判定: 共有 10 笔订单从API缓存消失但链上无Fill，严格遵循第一性原则，不可推断为已成交"
     },
     "population_b_unobserved_fills": {
       "missing_api_fills_count": 2,
@@ -758,7 +780,7 @@
     "overall_summary": {
       "negative_verdict_acceptable": true,
       "production_closure_certified": false,
-      "verdict_prose": "综合核准裁决: 判定结果为未达完全生产闭环 (此为正常客观事实，不予粉饰)。实测采集时长 2584.1s (要求 7200.0s, 差值 -4615.9s, 达标: False)；切片覆盖 99 组 (连续: True)；API cosigner字段未做ABI编码层校验且softoverrideBps可能允许第三方填单，离线样本对账完成，但不授予完全生产闭环认证"
+      "verdict_prose": "综合核准裁决: 判定结果为未达完全生产闭环 (此为正常客观事实，不予粉饰)。实测采集时长 2673.0s (要求 7200.0s, 差值 -4527.0s, 达标: False)；切片覆盖 99 组 (连续: True)；API cosigner字段未做ABI编码层校验且softoverrideBps可能允许第三方填单，离线样本对账完成，但不授予完全生产闭环认证"
     }
   }
 }
