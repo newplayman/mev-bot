@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import json
 import signal
+import shutil
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -14,20 +17,68 @@ closure = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(closure)
 
+PACKAGE_FILES = [
+    "tests/test_t010_tri_observer.py", "tests/test_t010_run_closure.py",
+    "tools/__init__.py", "tools/chain_census/__init__.py",
+    "tools/chain_census/t010_tri_observer.py", "tools/chain_census/t010_run_closure.py",
+    "tools/chain_census/requirements-t010-newheads.txt", "tools/shadow/__init__.py",
+    "tools/shadow/amm_math/__init__.py", "tools/shadow/amm_math/swapmath.py",
+    "tools/shadow/amm_math/tickmath.py", "tools/shadow/amm_math/v2_math.py",
+    "tools/shadow/fastpath.py", "tools/v2_quote_adapter.py",
+    "tools/chain_census/nodeonly_components/nodeonly_health_watch.py",
+    "tools/chain_census/nodeonly_components/nodeonly_rpc_gate.py",
+    "tools/chain_census/nodeonly_components/nodeonly_log_summary.py",
+    "tools/chain_census/nodeonly_components/nodeonly_supervisor.py",
+    "tools/chain_census/nodeonly_components/nodeonly_stop.py",
+]
+
+
+def make_manifest(tmp_path):
+    root = tmp_path / "package"
+    entries = []
+    for rel in PACKAGE_FILES:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(MODULE_PATH.parents[2] / rel, target)
+        entries.append({"path": rel, "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
+    component_hashes = {Path(e["path"]).name: e["sha256"] for e in entries
+                        if "/nodeonly_components/" in e["path"]}
+    manifest = {"format": "T010_OWNER_GATE_EXECUTABLE_PACKAGE_V1", "file_count": len(entries),
+                "source_commit": "test-parent-reviewed", "source_sha256": closure.SOURCE_SHA,
+                "helper_bundle_sha256": closure.HELPER_SHA,
+                "launcher_sha256": closure.sha256_file(MODULE_PATH),
+                "component_hashes": component_hashes, "files": entries}
+    path = root / "manifest.json"
+    path.write_text(json.dumps(manifest))
+    return root, path, hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def acceptance_marker(tmp_path, *, log_source=None):
+    _, manifest_path, manifest_sha = make_manifest(tmp_path)
+    marker_path = tmp_path / "source.json"
+    marker = {
+        "accepted": True, "sourceSHA": closure.SOURCE_SHA, "helperSHA": closure.HELPER_SHA,
+        "launcherSHA": closure.sha256_file(MODULE_PATH), "componentSHAs": closure.component_hashes(),
+        "manifestSHA": manifest_sha, "source_commit": "test-parent-reviewed",
+        "run": "run-test", "run_dir": "/data/census_work/T010_runtimebinding_actual_run-test",
+        "log_source": log_source or {"type": "docker-container", "value": "nitro"},
+        "accepted_at_utc": "2099-01-01T00:00:00Z", "hard_deadline_utc": "2099-01-01T00:25:00Z",
+    }
+    marker_path.write_text(json.dumps(marker))
+    return marker_path, manifest_path
+
 
 def test_expired_parent_source_marker_is_rejected(tmp_path):
-    marker = tmp_path / "source.json"
-    marker.write_text(json.dumps({
-        "accepted": True,
-        "sourceSHA": closure.SOURCE_SHA,
-        "helperSHA": closure.HELPER_SHA,
-        "launcherSHA": closure.sha256_file(MODULE_PATH),
-        "componentSHAs": closure.component_hashes(),
-        "accepted_at_utc": "2026-10-08T00:00:00Z",
-        "hard_deadline_utc": "2026-10-08T00:00:25Z",
-    }))
+    marker, manifest = acceptance_marker(tmp_path)
+    payload = json.loads(marker.read_text())
+    payload["accepted_at_utc"] = "2026-10-08T00:00:00Z"
+    payload["hard_deadline_utc"] = "2026-10-08T00:00:25Z"
+    marker.write_text(json.dumps(payload))
     with pytest.raises(closure.ClosureError, match="SOURCE_ACCEPTANCE_DEADLINE_EXPIRED"):
-        closure.validate_source_acceptance(marker)
+        closure.validate_source_acceptance(marker, expected_run="run-test",
+                                           expected_run_dir=Path(payload["run_dir"]),
+                                           log_source={"type": "docker-container", "value": "nitro"},
+                                           manifest_path=manifest)
 
 
 def test_old_listener_preflight_stops_before_any_child_start():
@@ -58,11 +109,11 @@ def test_owner_exit_stops_exact_remaining_children_only():
     assert sent == [(1002, signal.SIGTERM)]
 
 
-def test_command_contract_uses_t010_role_and_only_local_services(tmp_path):
+def test_command_contract_uses_t010_role_and_only_local_services():
     run_dir = Path("/data/census_work/T010_runtimebinding_actual_20261009T010000Z")
     commands = closure.build_commands(run_id="20261009T010000Z", run_dir=run_dir,
                                       deadline_utc="2026-10-09T01:00:00Z",
-                                      authorized_reader_file=Path("/data/census_work/reader.sock"),
+                                      log_source={"type": "docker-container", "value": "nitro"},
                                       arm_wait_seconds=120)
     joined = " ".join(commands["owner"])
     assert "T009_nodeactivate_owner" not in joined
@@ -71,3 +122,54 @@ def test_command_contract_uses_t010_role_and_only_local_services(tmp_path):
     assert "ws://127.0.0.1:8548" in joined
     assert "--max-blocks 6" in joined and "--max-seconds 25" in joined
     assert "collector_pid" not in joined and "COLLECTOR_RUNNING" not in joined
+    assert "--docker-container nitro" in " ".join(commands["log"])
+    assert "--authorized-reader-file" not in " ".join(commands["log"])
+
+
+def test_source_marker_binds_run_dir_log_source_and_full_manifest(tmp_path):
+    marker, manifest = acceptance_marker(tmp_path)
+    expected = Path("/data/census_work/T010_runtimebinding_actual_run-test")
+    closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
+                                       log_source={"type": "docker-container", "value": "nitro"},
+                                       manifest_path=manifest)
+    with pytest.raises(closure.ClosureError, match="SOURCE_ACCEPTANCE_RUN_BINDING_MISMATCH"):
+        closure.validate_source_acceptance(marker, expected_run="other", expected_run_dir=expected,
+                                           log_source={"type": "docker-container", "value": "nitro"},
+                                           manifest_path=manifest)
+    with pytest.raises(closure.ClosureError, match="SOURCE_ACCEPTANCE_LOG_SOURCE_MISMATCH"):
+        closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
+                                           log_source={"type": "authorized-reader-file", "value": "/tmp/reader"},
+                                           manifest_path=manifest)
+
+
+def test_docker_inspect_is_read_only_and_checks_name_running_image():
+    calls = []
+    def good(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(returncode=0, stdout="/nitro\ttrue\tarb-nitro:tag\n")
+    verified = closure.inspect_docker_log_source("nitro", expected_image="arb-nitro:tag", run=good)
+    assert verified["image"] == "arb-nitro:tag"
+    assert calls[0][0][:2] == ["docker", "inspect"]
+    assert "start" not in calls[0][0] and "stop" not in calls[0][0]
+
+    def stopped(argv, **kwargs):
+        return SimpleNamespace(returncode=0, stdout="/nitro\tfalse\tarb-nitro:tag\n")
+    with pytest.raises(closure.ClosureError, match="DOCKER_CONTAINER_NOT_RUNNING"):
+        closure.inspect_docker_log_source("nitro", run=stopped)
+
+
+def test_cli_requires_exactly_one_explicit_log_source():
+    base = ["run", "--source-acceptance", "/tmp/marker.json", "--run-id", "run-test",
+            "--run-dir", "/data/census_work/T010_runtimebinding_actual_run-test"]
+    with pytest.raises(SystemExit):
+        closure.main(base)
+    with pytest.raises(SystemExit):
+        closure.main(base + ["--docker-container", "nitro", "--authorized-reader-file", "/tmp/reader"])
+
+
+def test_full_package_manifest_rejects_changed_transitive_file(tmp_path):
+    _, manifest, _ = make_manifest(tmp_path)
+    changed = manifest.parent / "tools/shadow/amm_math/swapmath.py"
+    changed.write_text(changed.read_text() + "\n# tampered\n")
+    with pytest.raises(closure.ClosureError, match="PACKAGE_FILE_SHA_MISMATCH"):
+        closure.verify_package_manifest(manifest)

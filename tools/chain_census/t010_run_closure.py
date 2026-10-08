@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import socket
@@ -37,6 +38,7 @@ RUN_ROOT = Path("/data/census_work")
 P4_PATH = Path("/data/census_work/P4_WINDOW")
 GATE_URL = "http://127.0.0.1:18600"
 WS_URL = "ws://127.0.0.1:8548"
+PACKAGE_FILE_COUNT = 19
 
 
 class ClosureError(RuntimeError):
@@ -64,7 +66,48 @@ def component_hashes() -> Dict[str, str]:
     return actual
 
 
-def validate_source_acceptance(path: Path) -> Dict[str, Any]:
+def package_manifest_path() -> Path:
+    return Path(__file__).resolve().parents[2] / "manifest.json"
+
+
+def verify_package_manifest(path: Path) -> Dict[str, Any]:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ClosureError(f"PACKAGE_MANIFEST_UNREADABLE:{type(exc).__name__}") from exc
+    files = manifest.get("files")
+    if manifest.get("format") != "T010_OWNER_GATE_EXECUTABLE_PACKAGE_V1":
+        raise ClosureError("PACKAGE_MANIFEST_FORMAT_MISMATCH")
+    if manifest.get("file_count") != PACKAGE_FILE_COUNT or not isinstance(files, list) or len(files) != PACKAGE_FILE_COUNT:
+        raise ClosureError("PACKAGE_MANIFEST_FILE_COUNT_MISMATCH")
+    root = path.parent.resolve()
+    seen = set()
+    for entry in files:
+        rel = entry.get("path")
+        expected = entry.get("sha256")
+        if not isinstance(rel, str) or rel in seen or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            raise ClosureError("PACKAGE_MANIFEST_INVALID_PATH")
+        seen.add(rel)
+        candidate = (root / rel).resolve(strict=False)
+        if root not in candidate.parents or not candidate.is_file():
+            raise ClosureError(f"PACKAGE_FILE_MISSING_OR_ESCAPES_ROOT:{rel}")
+        if sha256_file(candidate) != expected:
+            raise ClosureError(f"PACKAGE_FILE_SHA_MISMATCH:{rel}")
+    if manifest.get("source_sha256") != SOURCE_SHA:
+        raise ClosureError("PACKAGE_OWNER_SOURCE_SHA_MISMATCH")
+    if manifest.get("helper_bundle_sha256") != HELPER_SHA:
+        raise ClosureError("PACKAGE_HELPER_BUNDLE_SHA_MISMATCH")
+    if manifest.get("launcher_sha256") != sha256_file(Path(__file__)):
+        raise ClosureError("PACKAGE_LAUNCHER_SHA_MISMATCH")
+    if manifest.get("component_hashes") != component_hashes():
+        raise ClosureError("PACKAGE_COMPONENT_HASHES_MISMATCH")
+    return manifest
+
+
+def validate_source_acceptance(
+    path: Path, *, expected_run: str, expected_run_dir: Path,
+    log_source: Dict[str, str], manifest_path: Optional[Path] = None,
+) -> Dict[str, Any]:
     try:
         marker = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -73,10 +116,32 @@ def validate_source_acceptance(path: Path) -> Dict[str, Any]:
         raise ClosureError("SOURCE_ACCEPTANCE_NOT_ACCEPTED")
     if marker.get("sourceSHA") != SOURCE_SHA or marker.get("helperSHA") != HELPER_SHA:
         raise ClosureError("SOURCE_ACCEPTANCE_SHA_MISMATCH")
+    if sha256_file(OWNER_SOURCE) != SOURCE_SHA:
+        raise ClosureError("OWNER_SOURCE_FILE_SHA_MISMATCH")
     if marker.get("launcherSHA") != sha256_file(Path(__file__)):
         raise ClosureError("SOURCE_ACCEPTANCE_LAUNCHER_SHA_MISMATCH")
     if marker.get("componentSHAs") != component_hashes():
         raise ClosureError("SOURCE_ACCEPTANCE_COMPONENT_SHA_MISMATCH")
+    if marker.get("run") != expected_run or marker.get("run_dir") != str(expected_run_dir.resolve(strict=False)):
+        raise ClosureError("SOURCE_ACCEPTANCE_RUN_BINDING_MISMATCH")
+    approved_log_source = marker.get("log_source")
+    if not isinstance(approved_log_source, dict) or any(
+        k not in {"type", "value", "expected_image"} for k in approved_log_source
+    ):
+        raise ClosureError("SOURCE_ACCEPTANCE_LOG_SOURCE_INVALID")
+    if {k: approved_log_source.get(k) for k in ("type", "value")} != log_source:
+        raise ClosureError("SOURCE_ACCEPTANCE_LOG_SOURCE_MISMATCH")
+    if "expected_image" in approved_log_source and not isinstance(approved_log_source["expected_image"], str):
+        raise ClosureError("SOURCE_ACCEPTANCE_EXPECTED_IMAGE_INVALID")
+    if "expected_image" in approved_log_source and not approved_log_source["expected_image"].strip():
+        raise ClosureError("SOURCE_ACCEPTANCE_EXPECTED_IMAGE_INVALID")
+    actual_manifest_path = manifest_path or package_manifest_path()
+    manifest = verify_package_manifest(actual_manifest_path)
+    manifest_sha = sha256_file(actual_manifest_path)
+    if marker.get("manifestSHA") != manifest_sha:
+        raise ClosureError("SOURCE_ACCEPTANCE_MANIFEST_SHA_MISMATCH")
+    if manifest.get("source_commit") != marker.get("source_commit"):
+        raise ClosureError("SOURCE_ACCEPTANCE_COMMIT_MISMATCH")
     accepted_at = marker.get("accepted_at_utc")
     deadline = marker.get("hard_deadline_utc")
     if not isinstance(accepted_at, str) or not isinstance(deadline, str):
@@ -107,13 +172,23 @@ def validate_run_dir(run_id: str, run_dir: Path) -> Path:
 
 
 def build_commands(
-    *, run_id: str, run_dir: Path, deadline_utc: str, authorized_reader_file: Path,
+    *, run_id: str, run_dir: Path, deadline_utc: str, log_source: Dict[str, str],
     arm_wait_seconds: float,
 ) -> Dict[str, List[str]]:
     if not math.isfinite(arm_wait_seconds) or not 1 <= arm_wait_seconds <= 300:
         raise ClosureError("ARM_WAIT_OUT_OF_RANGE")
-    if not authorized_reader_file.is_absolute():
-        raise ClosureError("LOG_READER_PATH_MUST_BE_ABSOLUTE")
+    if log_source.get("type") == "docker-container":
+        container_name = log_source.get("value", "")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", container_name):
+            raise ClosureError("INVALID_DOCKER_CONTAINER_NAME")
+        log_args = ["--docker-container", container_name]
+    elif log_source.get("type") == "authorized-reader-file":
+        reader_file = Path(log_source.get("value", ""))
+        if not reader_file.is_absolute():
+            raise ClosureError("LOG_READER_PATH_MUST_BE_ABSOLUTE")
+        log_args = ["--authorized-reader-file", str(reader_file)]
+    else:
+        raise ClosureError("LOG_SOURCE_TYPE_REQUIRED")
     py = sys.executable
     health = run_dir / "health.json"
     logs = run_dir / "node_log_flags.json"
@@ -121,7 +196,7 @@ def build_commands(
     common = ["--pause-file", str(P4_PATH), "--disk-check-path", "/"]
     return {
         "log": [py, str(COMPONENTS / "nodeonly_log_summary.py"), str(logs),
-                str(int(arm_wait_seconds + 30)), "--authorized-reader-file", str(authorized_reader_file),
+                str(int(arm_wait_seconds + 30)), *log_args,
                 "--p4-path", str(P4_PATH), "--disk-check-path", "/"],
         "health": [py, str(COMPONENTS / "nodeonly_health_watch.py"), "--node-ws", WS_URL,
                    "--out-file", str(health), "--node-log-file", str(logs),
@@ -243,6 +318,35 @@ def validate_preflight(*, p4_present: bool, port_free: bool, resources: Dict[str
         raise ClosureError("ROOT_OR_DATA_USAGE_OVER_85_PERCENT")
 
 
+def inspect_docker_log_source(
+    container_name: str, *, expected_image: Optional[str] = None,
+    run: Callable[..., Any] = subprocess.run,
+) -> Dict[str, str]:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", container_name):
+        raise ClosureError("INVALID_DOCKER_CONTAINER_NAME")
+    try:
+        proc = run(["docker", "inspect", "--format", "{{.Name}}\t{{.State.Running}}\t{{.Config.Image}}", container_name],
+                   capture_output=True, text=True, timeout=5, check=False)
+    except Exception as exc:
+        raise ClosureError(f"DOCKER_INSPECT_FAILED:{type(exc).__name__}") from exc
+    if getattr(proc, "returncode", 1) != 0:
+        raise ClosureError("DOCKER_INSPECT_NONZERO")
+    fields = (getattr(proc, "stdout", "") or "").strip().split("\t")
+    if len(fields) != 3:
+        raise ClosureError("DOCKER_INSPECT_OUTPUT_MALFORMED")
+    actual_name, running, image = fields
+    if actual_name != f"/{container_name}":
+        raise ClosureError("DOCKER_INSPECT_NAME_MISMATCH")
+    if running.lower() != "true":
+        raise ClosureError("DOCKER_CONTAINER_NOT_RUNNING")
+    if not image:
+        raise ClosureError("DOCKER_CONTAINER_IMAGE_MISSING")
+    if expected_image is not None and image != expected_image:
+        raise ClosureError("DOCKER_CONTAINER_IMAGE_MISMATCH")
+    return {"container_name": actual_name, "running": running.lower(), "image": image,
+            "verification": "READ_ONLY_DOCKER_INSPECT"}
+
+
 def _wait_health(path: Path, deadline: float, p4_path: Path = P4_PATH) -> None:
     while time.monotonic() < deadline:
         if p4_path.exists():
@@ -272,17 +376,34 @@ def run_closure(args: argparse.Namespace) -> int:
     if not Path("/proc/sys/kernel/random/boot_id").exists():
         raise ClosureError("RUN_REQUIRES_LINUX_PROC_IDENTITY")
     os.nice(19)
-    source_marker = validate_source_acceptance(Path(args.source_acceptance))
     run_dir = validate_run_dir(args.run_id, Path(args.run_dir))
+    log_source = ({"type": "docker-container", "value": args.docker_container}
+                  if args.docker_container else
+                  {"type": "authorized-reader-file", "value": args.authorized_reader_file})
+    source_marker = validate_source_acceptance(Path(args.source_acceptance), expected_run=args.run_id,
+                                               expected_run_dir=run_dir, log_source=log_source)
+    approved_source = source_marker["log_source"]
+    docker_info = None
+    if log_source["type"] == "docker-container":
+        docker_info = inspect_docker_log_source(log_source["value"],
+                                                expected_image=approved_source.get("expected_image"))
+    else:
+        reader_path = Path(log_source["value"])
+        if not reader_path.is_absolute() or not reader_path.is_file():
+            raise ClosureError("AUTHORIZED_LOG_READER_FILE_MISSING")
     resources = _resource_snapshot()
     validate_preflight(p4_present=P4_PATH.exists(), port_free=_port_free(), resources=resources)
     component_hashes()
     commands = build_commands(run_id=args.run_id, run_dir=run_dir, deadline_utc=source_marker["hard_deadline_utc"],
-                              authorized_reader_file=Path(args.authorized_reader_file),
+                              log_source=log_source,
                               arm_wait_seconds=args.arm_wait_seconds)
     run_dir.mkdir(parents=False, exist_ok=False)
     run_dir.chmod(0o700)
     (run_dir / "logs").mkdir(mode=0o700)
+    (run_dir / "log_source_preflight.json").write_text(json.dumps({"source": log_source,
+                                                                   "docker_inspect": docker_info},
+                                                                  sort_keys=True, indent=2) + "\n",
+                                                          encoding="utf-8")
     identities: Dict[str, Dict[str, Any]] = {}
     children: Dict[str, subprocess.Popen] = {}
 
@@ -359,15 +480,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     run.add_argument("--source-acceptance", required=True)
     run.add_argument("--run-id", required=True)
     run.add_argument("--run-dir", required=True)
-    run.add_argument("--authorized-reader-file", required=True)
+    run_source = run.add_mutually_exclusive_group(required=True)
+    run_source.add_argument("--docker-container")
+    run_source.add_argument("--authorized-reader-file")
     run.add_argument("--arm-wait-seconds", type=float, default=120.0)
     stop = sub.add_parser("stop", help="SIGTERM only live exact children recorded for this run")
     stop.add_argument("--run-dir", required=True)
     plan = sub.add_parser("plan", help="offline print of exact role and component source contract")
     plan.add_argument("--run-id", required=True)
     plan.add_argument("--run-dir", required=True)
+    plan.add_argument("--source-acceptance", required=True)
     plan.add_argument("--deadline-utc", required=True)
-    plan.add_argument("--authorized-reader-file", required=True)
+    plan_source = plan.add_mutually_exclusive_group(required=True)
+    plan_source.add_argument("--docker-container")
+    plan_source.add_argument("--authorized-reader-file")
     plan.add_argument("--arm-wait-seconds", type=float, default=120.0)
     args = parser.parse_args(argv)
     try:
@@ -377,10 +503,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(json.dumps(stop_run(Path(args.run_dir).resolve()), sort_keys=True))
             return 0
         run_dir = validate_run_dir(args.run_id, Path(args.run_dir))
+        log_source = ({"type": "docker-container", "value": args.docker_container}
+                      if args.docker_container else
+                      {"type": "authorized-reader-file", "value": args.authorized_reader_file})
+        source_marker = validate_source_acceptance(Path(args.source_acceptance), expected_run=args.run_id,
+                                                   expected_run_dir=run_dir, log_source=log_source)
+        docker_info = None
         cmds = build_commands(run_id=args.run_id, run_dir=run_dir, deadline_utc=args.deadline_utc,
-                              authorized_reader_file=Path(args.authorized_reader_file),
+                              log_source=log_source,
                               arm_wait_seconds=args.arm_wait_seconds)
-        payload = {"commands": cmds, "component_sha256": component_hashes(), "accepted": False,
+        payload = {"commands": cmds, "component_sha256": component_hashes(), "log_source": log_source,
+                   "docker_inspect": docker_info, "accepted": False,
                    "runtime_started": False, "node_requests": 0,
                    "owner_role": "T010_READONLY_OBSERVER", "max_blocks": 6, "max_seconds": 25,
                    "health_fresh_s": 1.0, "consumer_max_s": 2.0,
