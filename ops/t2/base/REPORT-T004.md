@@ -1,8 +1,8 @@
 [BLOCKED] T-004 普查覆盖仍不足：3 条 Liquidate 全在 1 笔 tx，不能回答全市场集中度/长尾分布。
 机会证据：同 tx WETH/USDC 净兑换均价约 2,406.594 USDC/WETH，抵押相对偿还代理毛差 139.025 USDC，扣整笔链费后约 138.944 USDC；净利归属仍 unknown。
 机制：官方 liquidate 顺序允许先收到抵押、再 callback 换 loanToken 偿还，存在零本金闭合候选；两笔小额仓位代理毛差仅 2.224 / 0.431 USDC，非独立交易证据。
-下一步：R-008 已把历史地址日志源切换为 Blockscout PRO；当前等待 T-005 把环境变量 `BLOCKSCOUT_PRO_API_KEY` 接入统一 RpcPool 适配器后，按≤10页首 checkpoint、≤500公共请求、≤100MB取20–50笔独立 Liquidate tx。
-待批：无需新增付费或注册；Blockscout credits/请求不等同关系未知，不按“1请求=1 credit”估算。当前净利因0x52aa收款归属和交易前报价未知而不能确认。
+数据源：R-008 Blockscout PRO adapter 已验收；按一级许可发出 1 次 Morpho 地址页请求，遇 `URLError_SSLEOFError`，credits header unknown，立即停止本阶段、未分页。
+待批：无需新增付费或注册；是否转向其它已批准来源待一级裁定。净利仍 unknown：收款归属与执行前报价不明；139.025 USDC 仅同 tx 交易均价代理毛差。
 
 本轮窗口仅覆盖区块 52345896–52346895，`base_publicnode` 成功返回 3 条、同一笔交易的 `Liquidate`；扩窗的下一段 1,000 块请求遇 HTTP 403 后停止。成功 receipt 的 3 次重复查询均按发生次数保留，gas+L1 fee 合计 0.000033741336432156 ETH。离线重读全部 15 条 ERC20 Transfer 后，确认 4,111.266280 USDC Morpho FlashLoan 在 logIndex `0x566` 由 caller 等额归还；此前报告称缺少返还 Transfer 是错误，现已更正。USDC caller 流入/流出各 8,383,976,486 raw，净值0；两笔 Swap、WETH Deposit/Withdrawal 与逐地址 signed delta 已在外置 `meta/receipt_address_deltas.json` 核算。另有899,182,993 raw USDC转至0x52aa，执行合约 native ETH 通过wrap/unwrap净流出315,864,516,508,456,037 wei；这是可见现金流，不足以确定最终利润。
 
@@ -21,3 +21,5 @@
 同块池 `slot0` 边界交叉核验值：前块约 2,408.990、样本块约 2,407.180 USDC/WETH。二者受区块内其他交易/样本 tx 影响，均非样本 tx 前的独立报价。decimals、池及市场参数原始结果和 IDs 保存在外置 `meta/same_block_balance_and_decimals.json`、`meta/same_block_pool_quote_retry.json`、`meta/market_and_preblock_quote.json`；首次区块错误也已补 request/attempt ID 于 `meta/same_block_pool_quote.json`。
 
 R-008 到达后按一级指示停止仅由本任务启动的 PID `86637`（原 PID 运行至 `2026-10-08T18:36:36Z`；SIGTERM 退出码 143）。首轮 `base_publicnode` head=`52347525`，成功查询 `52346526–52347525`，返回 0 条新 Liquidate；累计独立 tx（含原样本）仍为 1，失败 0。停止原因是数据源优先级调整，不是用户停止；raw/poll/run/checkpoint 全保留，没有删除或自动重启。后续改用 RpcPool Blockscout adapter，额度与真实 credit 计量按 T-005 接口/台账记录；达到≤10页首 checkpoint或20–50独立 tx及其他预算门槛即停，不把API请求数当credit数。
+
+历史地址页单次探测：一级验收并合入 adapter 后，按签名 `get_blockscout_pro_address_logs('base', MORPHO, page=None, return_meta=True)` 经 RpcPool 发出 1 次请求，request=`febe4e4144fd4d0e86c7d6fecb3168af`，attempt=`7b7c907e3a0441a68722840ba2650b9e`；结果 `URLError_SSLEOFError`，无 body、无 credits header。外置 `meta/blockscout_probe_01.json` 保留失败与 `credits_state=unknown`，没有 raw body。依一级指示对该来源立即停本阶段，不重试、不分页、不换 UA 或认证路径；历史样本目标未达。
