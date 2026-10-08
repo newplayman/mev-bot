@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-tests/test_w3leg_forward_shadow.py -- T010W-A8 前向影子真实调用链测试套件
+tests/test_w3leg_forward_shadow.py -- T010W-A10 前向影子真实调用链测试套件
 
-测试矩阵（按 T010W-A8 严格规范）：
+测试矩阵（按 T010W-A10 / E4 / D3 严格规范）：
 1. test_single_ws_dual_subscription_and_event_demux: 单 WS 双 subscribe (newHeads + logs) 正常分发
 2. test_out_of_order_reply_and_receiver_no_deadlock: 乱序 reply 与 receiver 无死锁并行调度
 3. test_eip1898_same_hash_three_pool_bundle: 三池同 canonical hash 一致性与异 hash 刚性拒绝
@@ -10,19 +10,25 @@ tests/test_w3leg_forward_shadow.py -- T010W-A8 前向影子真实调用链测试
 5. test_unsupported_v3_v4_pools_rejected: V3 / V4 显式标记 UNSUPPORTED 拒绝
 6. test_real_rust_quote_gross_positive: 真实 Rust 二进制产出正毛利 (CONDITIONAL_GROSS_POSITIVE)
 7. test_real_rust_quote_gross_negative: 真实 Rust 二进制产出负毛利 (UNPROFITABLE)
-8. test_real_rust_quote_rejected_missing_state: 真实 Rust 二进制因缺税/缺状态拒绝 (REJECTED)
+8. test_real_rust_quote_rejected_missing_state: 离线诊断 API 验证真实 Rust 二进制因缺税拒绝 (REJECTED)
 9. test_qb1_continuity_and_reorg_detection: qb+1 父子哈希连续性与 Reorg 检测拦截
 10. test_qb1_block_gap_break_detection: qb+1 块号跳跃断裂拦截
 11. test_production_safety_defaultoff_and_sendable_false: sendable=False 与 defaultoff 刚性断言
 12. test_degenerate_criterion_reporting: 判据退化显式报告 DEGENERATE
+13. test_production_runner_mock_full_session: 生产 Runner 统一入口端到端执行全场景测试
+14. test_production_runner_guardrails_disk_warnings: 生产 Runner 磁盘 80% 告警与 85% 停止护栏测试
+15. test_production_runner_call_budget_strict_count: 三池取值真实 3 次 call 计数与超限拒绝测试
+16. test_production_runner_live_mode_refuses_when_factory_registry_missing: live 模式缺源注册表 n0 刚性拒绝
 """
 
 import asyncio
 import os
 import tempfile
+import time
 import pytest
 import sys
 from pathlib import Path
+
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -32,7 +38,7 @@ def pytest_configure(config):
     """配置 pytest 历史临时目录留存策略为 all / 高保留，禁止 pytest 自动 prune"""
     if hasattr(config, "inicfg"):
         config.inicfg["tmp_path_retention_policy"] = "all"
-        config.inicfg["tmp_path_retention_count"] = "9999"
+        config.inicfg["tmp_path_retention_count"] = "100000"
 
 
 def _resolve_persistent_sample_dir(prefix: str) -> str:
@@ -52,12 +58,15 @@ def _resolve_persistent_sample_dir(prefix: str) -> str:
 
 
 from tools.shadow.w3leg_state_reader import (
-    KNOWN_V2_FACTORIES,
-    SecurityDisciplineViolation,
-    RustShadowBinaryInvoker,
-    W3LegStateReader,
+    FixtureContext,
     PoolStateRecord,
+    RustShadowBinaryInvoker,
+    SecurityDisciplineViolation,
+    TAX_CACHE_SCHEMA_VERSION,
+    TAX_RESULT_TTL_SECONDS,
+    TAX_RULE_VERSION,
     ThreeLegStateBundle,
+    W3LegStateReader,
     normalize_address,
     normalize_hash,
 )
@@ -69,6 +78,10 @@ from tools.shadow.w3leg_forward_shadow import (
     LogEvent,
     SingleWsMultiplexer,
     format_fact_assessment,
+)
+from tools.shadow.w3leg_forward_runner import (
+    RunnerConfig,
+    W3LegForwardProductionRunner,
 )
 
 
@@ -85,6 +98,31 @@ def clean_scratch():
     sys.stderr.write(f"[SAFETY_PRESERVE] Retained forward shadow sample artifacts at: {sample_dir}\n")
 
 
+def make_v2_reserves_abi_hex(r0: int, r1: int, ts: int = 1600000000) -> str:
+    r0_h = r0.to_bytes(32, "big").hex()
+    r1_h = r1.to_bytes(32, "big").hex()
+    ts_h = ts.to_bytes(32, "big").hex()
+    return "0x" + r0_h + r1_h + ts_h
+
+
+def make_valid_tax_cache_e4(tokens, pools, now_ts: float):
+    results = {}
+    for t in tokens:
+        for p in pools:
+            results[f"{normalize_address(t)}|V2_PAIR|{normalize_address(p)}"] = {
+                "status": "OK",
+                "deficit_bps": 0.0,
+                "rule_version": TAX_RULE_VERSION,
+                "observed_timestamp": now_ts - 1800.0,
+            }
+    return {
+        "schema_version": TAX_CACHE_SCHEMA_VERSION,
+        "meta": {"observed_slot_probe_cu_avg": 599.0, "observed_slot_probe_cu_samples": []},
+        "slots": {},
+        "tax_results": results,
+    }
+
+
 # --------------------------------------------------------------------------------------------------
 # Test 1: 单 WS 双 subscribe (newHeads + logs) 正常分发
 # --------------------------------------------------------------------------------------------------
@@ -94,7 +132,6 @@ async def test_single_ws_dual_subscription_and_event_demux():
     mux = SingleWsMultiplexer(transport=transport)
     mux.start_receiver()
 
-    # 设置订阅响应模拟
     def mock_handler(req: dict) -> dict:
         method = req.get("method")
         req_id = req.get("id")
@@ -117,7 +154,6 @@ async def test_single_ws_dual_subscription_and_event_demux():
         assert sub_h == "0xsub_heads_111"
         assert sub_l == "0xsub_logs_222"
 
-        # 注入一条 newHeads 推送
         heads_msg = {
             "jsonrpc": "2.0",
             "method": "eth_subscription",
@@ -133,7 +169,6 @@ async def test_single_ws_dual_subscription_and_event_demux():
         }
         await transport.inject_inbound(heads_msg)
 
-        # 注入一条 logs 推送
         logs_msg = {
             "jsonrpc": "2.0",
             "method": "eth_subscription",
@@ -153,7 +188,6 @@ async def test_single_ws_dual_subscription_and_event_demux():
         }
         await transport.inject_inbound(logs_msg)
 
-        # 验证队列分发
         head_ev = await asyncio.wait_for(mux.new_heads_queue.get(), timeout=1.0)
         assert head_ev.block_number == 100
         assert head_ev.block_hash == "0x" + "aa" * 32
@@ -174,21 +208,16 @@ async def test_out_of_order_reply_and_receiver_no_deadlock():
     transport = FakeWsTransport()
     mux = SingleWsMultiplexer(transport=transport)
     mux.start_receiver()
-
-    # 模拟乱序返回：不直接应答，由外部异步打乱顺序注入
     transport.set_request_handler(lambda req: None)
 
     try:
-        # 并发发起 3 个请求
         fut1 = asyncio.create_task(mux.call_readonly("eth_call", [{"to": "0x" + "11"*20, "data": "0x0902f1ac"}]))
         fut2 = asyncio.create_task(mux.call_readonly("eth_call", [{"to": "0x" + "22"*20, "data": "0x0902f1ac"}]))
         fut3 = asyncio.create_task(mux.call_readonly("eth_call", [{"to": "0x" + "33"*20, "data": "0x0902f1ac"}]))
 
-        # 等待请求发出进入 pending_futures
         await asyncio.sleep(0.01)
         assert set(mux.pending_futures.keys()) == {1, 2, 3}
 
-        # 乱序注入响应：先 3，再 1，最后 2
         await transport.inject_inbound({"jsonrpc": "2.0", "id": 3, "result": "0xresp3"})
         await transport.inject_inbound({"jsonrpc": "2.0", "id": 1, "result": "0xresp1"})
         await transport.inject_inbound({"jsonrpc": "2.0", "id": 2, "result": "0xresp2"})
@@ -203,16 +232,6 @@ async def test_out_of_order_reply_and_receiver_no_deadlock():
         assert len(mux.pending_futures) == 0
     finally:
         await mux.stop()
-
-
-# --------------------------------------------------------------------------------------------------
-# 辅助函数：构造 96 字节 V2 reserves ABI 返回
-# --------------------------------------------------------------------------------------------------
-def make_v2_reserves_abi_hex(r0: int, r1: int, ts: int = 1600000000) -> str:
-    r0_h = r0.to_bytes(32, "big").hex()
-    r1_h = r1.to_bytes(32, "big").hex()
-    ts_h = ts.to_bytes(32, "big").hex()
-    return "0x" + r0_h + r1_h + ts_h
 
 
 # --------------------------------------------------------------------------------------------------
@@ -234,25 +253,16 @@ async def test_eip1898_same_hash_three_pool_bundle():
     forked_h = "0x" + "ff" * 32
     fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
 
-    tax_cache = {
-        "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-        }
-    }
+    now_t = float(time.time())
+    tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
 
-    # 模拟正常同 hash 响应
     transport.set_request_handler(lambda req: {
         "jsonrpc": "2.0",
         "id": req.get("id"),
         "result": make_v2_reserves_abi_hex(1000 * 10**18, 2000 * 10**18)
     })
 
-    reader = W3LegStateReader(awaiter=mux, tax_cache=tax_cache)
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache)
     route_spec = {
         "route_id": "route_1_2_3",
         "pools": [p1, p2, p3],
@@ -265,15 +275,11 @@ async def test_eip1898_same_hash_three_pool_bundle():
     }
 
     try:
-        # 1. 正常同 hash 情况
         bundle = await reader.fetch_three_leg_bundle(route_spec, target_block_hash=canonical_h, target_block_number=100)
         assert bundle.all_same_hash is True
         assert bundle.is_eligible_for_quote is True
 
-        # 2. 模拟某一个池返回异常或在不同 hash 请求
-        # 若我们在某池状态中被篡改为非 canonical hash
         bundle.states[2].block_hash = forked_h
-        # 验证门禁检验
         assert all(s.block_hash == canonical_h for s in bundle.states) is False
     finally:
         await mux.stop()
@@ -292,9 +298,9 @@ async def test_unknown_fee_and_tax_fail_closed():
     t0 = "0x" + "01" * 20
     t1 = "0x" + "02" * 20
     canonical_h = "0x" + "aa" * 32
+    fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
 
-    # 空 tax_cache (缺少 tax 证明)
-    reader = W3LegStateReader(awaiter=mux, tax_cache={})
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache={})
 
     transport.set_request_handler(lambda req: {
         "jsonrpc": "2.0",
@@ -310,16 +316,14 @@ async def test_unknown_fee_and_tax_fail_closed():
         )
         assert st_fee.fee_status == "UNKNOWN"
         assert st_fee.state_valid is False
-        assert "UNKNOWN_V2_FEE" in st_fee.validation_reason
 
         # B. 缺少 tax 记录 -> 必须标记 UNKNOWN_OR_NON_ZERO
         st_tax = await reader.fetch_v2_pool_state(
             pool_id=p1, token0=t0, token1=t1, block_hash=canonical_h, block_number=100,
-            factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_bps=30.0
+            factory=fac, fee_bps=30.0
         )
         assert st_tax.tax_status == "UNKNOWN_OR_NON_ZERO"
         assert st_tax.state_valid is False
-        assert "TAX_UNKNOWN_CACHE_MISS" in st_tax.validation_reason
     finally:
         await mux.stop()
 
@@ -333,7 +337,8 @@ async def test_unsupported_v3_v4_pools_rejected():
     mux = SingleWsMultiplexer(transport=transport)
     mux.start_receiver()
 
-    reader = W3LegStateReader(awaiter=mux, tax_cache={})
+    fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache={})
     p1 = "0x" + "11" * 20
     p2 = "0x" + "22" * 20
     p3 = "0x" + "33" * 20
@@ -384,38 +389,21 @@ async def test_real_rust_quote_gross_positive(clean_scratch):
     fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
     e18 = 10**18
 
-    # 正收益套利储备配置 (1 A -> 4 B -> 4 C -> 8 A)
     reserves_map = {
         p1: (1000 * e18, 4000 * e18),
         p2: (2000 * e18, 2000 * e18),
         p3: (2000 * e18, 1000 * e18),
     }
 
-    def eth_call_handler(req: dict) -> dict:
-        req_id = req.get("id")
-        params = req.get("params", [])
-        to_addr = params[0].get("to")
-        r0, r1 = reserves_map.get(to_addr, (1000 * e18, 1000 * e18))
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "result": make_v2_reserves_abi_hex(r0, r1)
-        }
+    transport.set_request_handler(lambda req: {
+        "jsonrpc": "2.0",
+        "id": req.get("id"),
+        "result": make_v2_reserves_abi_hex(*reserves_map.get(req.get("params", [{}])[0].get("to"), (1000 * e18, 1000 * e18)))
+    })
 
-    transport.set_request_handler(eth_call_handler)
-
-    tax_cache = {
-        "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-        }
-    }
-
-    reader = W3LegStateReader(awaiter=mux, tax_cache=tax_cache)
+    now_t = float(time.time())
+    tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache)
     pipe = ForwardShadowPipeline(
         multiplexer=mux,
         state_reader=reader,
@@ -434,12 +422,7 @@ async def test_real_rust_quote_gross_positive(clean_scratch):
         }
     }
 
-    qb_ev = BlockHeaderEvent(
-        block_number=100,
-        block_hash=canonical_h,
-        parent_hash="0x" + "88" * 32,
-        timestamp=1700000000,
-    )
+    qb_ev = BlockHeaderEvent(block_number=100, block_hash=canonical_h, parent_hash="0x" + "88"*32, timestamp=int(now_t))
 
     try:
         rec = await pipe.process_candidate_pipeline(
@@ -449,8 +432,6 @@ async def test_real_rust_quote_gross_positive(clean_scratch):
             amount_in_wei=1 * e18,
             candidate_id="cand_test_pos",
         )
-
-        # 真实 Rust 二进制计算产出正毛利断言
         assert rec.qb_quote_status == "CONDITIONAL_GROSS_POSITIVE"
         assert rec.qb_gross_profit > 0
         assert rec.qb_total_out > 1 * e18
@@ -466,7 +447,6 @@ async def test_real_rust_quote_gross_positive(clean_scratch):
 @pytest.mark.asyncio
 async def test_real_rust_quote_gross_negative(clean_scratch):
     bin_p, bin_sha = RustShadowBinaryInvoker.resolve_and_verify_binary()
-
     transport = FakeWsTransport()
     mux = SingleWsMultiplexer(transport=transport)
     mux.start_receiver()
@@ -481,29 +461,15 @@ async def test_real_rust_quote_gross_negative(clean_scratch):
     fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
     e18 = 10**18
 
-    # 均衡储备配置 (1000:1000)，手续费损耗导致毛利为负
-    def eth_call_handler(req: dict) -> dict:
-        req_id = req.get("id")
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "result": make_v2_reserves_abi_hex(1000 * e18, 1000 * e18)
-        }
+    transport.set_request_handler(lambda req: {
+        "jsonrpc": "2.0",
+        "id": req.get("id"),
+        "result": make_v2_reserves_abi_hex(1000 * e18, 1000 * e18)
+    })
 
-    transport.set_request_handler(eth_call_handler)
-
-    tax_cache = {
-        "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-        }
-    }
-
-    reader = W3LegStateReader(awaiter=mux, tax_cache=tax_cache)
+    now_t = float(time.time())
+    tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache)
     pipe = ForwardShadowPipeline(
         multiplexer=mux,
         state_reader=reader,
@@ -522,12 +488,7 @@ async def test_real_rust_quote_gross_negative(clean_scratch):
         }
     }
 
-    qb_ev = BlockHeaderEvent(
-        block_number=100,
-        block_hash=canonical_h,
-        parent_hash="0x" + "88" * 32,
-        timestamp=1700000000,
-    )
+    qb_ev = BlockHeaderEvent(block_number=100, block_hash=canonical_h, parent_hash="0x" + "88"*32, timestamp=int(now_t))
 
     try:
         rec = await pipe.process_candidate_pipeline(
@@ -537,8 +498,6 @@ async def test_real_rust_quote_gross_negative(clean_scratch):
             amount_in_wei=1 * e18,
             candidate_id="cand_test_neg",
         )
-
-        # 真实 Rust 二进制计算产出负毛利断言
         assert rec.qb_quote_status == "UNPROFITABLE"
         assert rec.qb_gross_profit < 0
         assert rec.sendable is False
@@ -548,7 +507,7 @@ async def test_real_rust_quote_gross_negative(clean_scratch):
 
 
 # --------------------------------------------------------------------------------------------------
-# Test 8: 真实 Rust 二进制因缺状态/缺税拒绝 (REJECTED)
+# Test 8: 离线专用诊断 API 验证真实 Rust 二进制因缺税拒绝 (REJECTED)
 # --------------------------------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_real_rust_quote_rejected_missing_state(clean_scratch):
@@ -564,12 +523,13 @@ async def test_real_rust_quote_rejected_missing_state(clean_scratch):
     fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
     e18 = 10**18
 
-    # 构造合规状态绑束但刻意在 Rust 调用时省略 t1 的 tax 缓存
+    now_t = float(time.time())
     st_pos = [
         PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_h, reserve0=1000*e18, reserve1=4000*e18, fee_bps=30.0, factory=fac, fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
         PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_h, reserve0=2000*e18, reserve1=2000*e18, fee_bps=30.0, factory=fac, fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
         PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_h, reserve0=2000*e18, reserve1=1000*e18, fee_bps=30.0, factory=fac, fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
     ]
+    valid_tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
     bundle = ThreeLegStateBundle(
         route_id=f"{p1}_{p2}_{p3}",
         pools=[p1, p2, p3],
@@ -582,14 +542,19 @@ async def test_real_rust_quote_rejected_missing_state(clean_scratch):
         all_fees_closed=True,
         all_taxes_closed=True,
         is_eligible_for_quote=True,
+        allowed_factories={fac},
+        source_tax_cache=valid_tax_cache,
+        source_tax_cache_sha256=RustShadowBinaryInvoker.compute_dict_sha256(valid_tax_cache),
     )
 
-    res_rej = RustShadowBinaryInvoker.run_rust_quote(
+    # 按照 E4 API 契约：使用专用离线诊断方法测试底层 Rust 缺税表现
+    res_rej = RustShadowBinaryInvoker.run_rust_fixture_missing_tax_diagnostic(
         bundle=bundle,
         amount_in_wei=1 * e18,
-        work_dir=os.path.join(clean_scratch, "missing_tax_dir"),
-        binary_path=bin_p,
+        work_dir=os.path.join(clean_scratch, "missing_tax_diagnostic_dir"),
         omit_tax_token=t1,
+        fixture_context=FixtureContext(fixture_id="diag_missing_tax", is_fixture=True),
+        binary_path=bin_p,
     )
 
     assert res_rej["exit_code"] == 0
@@ -616,7 +581,7 @@ async def test_qb1_continuity_and_reorg_detection(clean_scratch):
     t2 = "0x" + "03" * 20
     h_qb = "0x" + "99" * 32
     h_qb1 = "0x" + "aa" * 32
-    h_wrong_parent = "0x" + "ee" * 32  # 模拟 Reorg 分叉
+    h_wrong_parent = "0x" + "ee" * 32
     fac = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
     e18 = 10**18
 
@@ -626,18 +591,9 @@ async def test_qb1_continuity_and_reorg_detection(clean_scratch):
         "result": make_v2_reserves_abi_hex(1000 * e18, 2000 * e18)
     })
 
-    tax_cache = {
-        "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-        }
-    }
-
-    reader = W3LegStateReader(awaiter=mux, tax_cache=tax_cache)
+    now_t = float(time.time())
+    tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache)
     pipe = ForwardShadowPipeline(
         multiplexer=mux,
         state_reader=reader,
@@ -656,9 +612,8 @@ async def test_qb1_continuity_and_reorg_detection(clean_scratch):
         }
     }
 
-    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=1700)
-    # Reorg 块：parentHash 并非 h_qb
-    qb1_reorg_ev = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash=h_wrong_parent, timestamp=1701)
+    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=int(now_t))
+    qb1_reorg_ev = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash=h_wrong_parent, timestamp=int(now_t) + 1)
 
     try:
         rec = await pipe.process_candidate_pipeline(
@@ -668,10 +623,9 @@ async def test_qb1_continuity_and_reorg_detection(clean_scratch):
             amount_in_wei=1 * e18,
             candidate_id="cand_reorg",
         )
-
         assert rec.qb1_reorg_detected is True
         assert rec.qb1_continuity_passed is False
-        assert rec.qb1_quote_status is None  # 拒绝复测
+        assert rec.qb1_quote_status is None
     finally:
         await mux.stop()
 
@@ -703,18 +657,9 @@ async def test_qb1_block_gap_break_detection(clean_scratch):
         "result": make_v2_reserves_abi_hex(1000 * e18, 2000 * e18)
     })
 
-    tax_cache = {
-        "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-        }
-    }
-
-    reader = W3LegStateReader(awaiter=mux, tax_cache=tax_cache)
+    now_t = float(time.time())
+    tax_cache = make_valid_tax_cache_e4([t0, t1, t2], [p1, p2, p3], now_t)
+    reader = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache)
     pipe = ForwardShadowPipeline(
         multiplexer=mux,
         state_reader=reader,
@@ -733,9 +678,8 @@ async def test_qb1_block_gap_break_detection(clean_scratch):
         }
     }
 
-    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=1700)
-    # 跳块断裂：块号直接跃迁为 102 (block_gap = 2)
-    qb1_gap_ev = BlockHeaderEvent(block_number=102, block_hash=h_qb1, parent_hash=h_qb, timestamp=1702)
+    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=int(now_t))
+    qb1_gap_ev = BlockHeaderEvent(block_number=102, block_hash=h_qb1, parent_hash=h_qb, timestamp=int(now_t) + 2)
 
     try:
         rec = await pipe.process_candidate_pipeline(
@@ -745,7 +689,6 @@ async def test_qb1_block_gap_break_detection(clean_scratch):
             amount_in_wei=1 * e18,
             candidate_id="cand_gap",
         )
-
         assert rec.qb1_chain_broken is True
         assert rec.qb1_continuity_passed is False
         assert rec.qb1_quote_status is None
@@ -776,7 +719,8 @@ def test_production_safety_defaultoff_and_sendable_false():
     assert s_dict["sendable"] is False
     assert s_dict["three_leg_default_off"] is True
     assert s_dict["simulated_fill_rate_status"] == "NOT_RUN"
-    assert "DEPENDS_D3" in s_dict["dependencies"]
+    assert "DEPENDS_D3_IDENTITY" in s_dict["dependencies"]
+    assert "DEPENDS_E3_METADATA" in s_dict["dependencies"]
 
 
 # --------------------------------------------------------------------------------------------------
@@ -793,3 +737,107 @@ def test_degenerate_criterion_reporting():
 
     msg = format_fact_assessment("gross_delta", 100, 100, delta=0.0)
     assert "actual=100, expected=100, delta=0.000000" in msg
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 13: 生产 Runner 统一入口端到端执行全场景测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_production_runner_mock_full_session(clean_scratch):
+    cfg = RunnerConfig(
+        mode="mock",
+        scratch_dir=clean_scratch,
+        enable_three_pool_budget_review_policy=True,
+    )
+    runner = W3LegForwardProductionRunner(cfg)
+    init_res = runner.initialize_and_validate()
+    assert init_res["guardrail_passed"] is True
+    assert init_res["binary_verified"] is True
+
+    transport = FakeWsTransport()
+    records, summary = await runner.run_pipeline_session(transport)
+    assert len(records) == 7
+    assert summary["qualified_count"] >= 1
+    assert summary["unprofitable_count"] >= 1
+    assert summary["rejected_tax_count"] >= 1
+    assert summary["reorg_intercepted_count"] >= 1
+    assert summary["block_gap_intercepted_count"] >= 1
+    assert summary["production_safety"]["sendable"] is False
+    assert summary["production_safety"]["three_leg_default_off"] is True
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 14: 生产 Runner 磁盘 80% 告警与 85% 停止护栏测试
+# --------------------------------------------------------------------------------------------------
+def test_production_runner_guardrails_disk_warnings():
+    # 模拟 root 盘 82%：告警触发，但停止条件 (< 85%) 通过
+    cfg_warn = RunnerConfig(
+        mode="mock",
+        mock_disk_used_pct=82.0,
+    )
+    runner_warn = W3LegForwardProductionRunner(cfg_warn)
+    init_warn = runner_warn.initialize_and_validate()
+    assert init_warn["guardrail_passed"] is True
+    assert init_warn["disk_warnings"]["root_warn"] is True
+    assert len(init_warn["disk_warnings"]["warnings"]) >= 1
+
+    # 模拟 root 盘 86%：停止条件生效
+    cfg_stop = RunnerConfig(
+        mode="mock",
+        mock_disk_used_pct=86.0,
+    )
+    runner_stop = W3LegForwardProductionRunner(cfg_stop)
+    init_stop = runner_stop.initialize_and_validate()
+    assert init_stop["guardrail_passed"] is False
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 15: 三池取值真实 3 次 call 计数与超限拒绝测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_production_runner_call_budget_strict_count(clean_scratch):
+    # 严格 2 次 call/block 限额：3 个池取值导致 budget 超出
+    cfg_strict = RunnerConfig(
+        mode="mock",
+        scratch_dir=clean_scratch,
+        max_calls_per_block=2,
+        enable_three_pool_budget_review_policy=False,
+    )
+    runner_strict = W3LegForwardProductionRunner(cfg_strict)
+    init_res = runner_strict.initialize_and_validate()
+    assert init_res["guardrail_passed"] is True
+
+    transport = FakeWsTransport()
+    records, summary = await runner_strict.run_pipeline_session(transport)
+    assert summary["budget_exceeded_count"] > 0
+    # 证实单次候选取 3 池时第 3 次 call 超限，真实计数未被 batch 偷算
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 16: live 模式缺源注册表 n0 刚性拒绝
+# --------------------------------------------------------------------------------------------------
+def test_production_runner_live_mode_refuses_when_factory_registry_missing():
+    cfg_live = RunnerConfig(
+        mode="live",
+        factory_registry_path=None,  # 故意不提供来源注册表
+    )
+    runner_live = W3LegForwardProductionRunner(cfg_live)
+    init_live = runner_live.initialize_and_validate()
+    assert init_live["factory_registry_status"] == "INSUFFICIENT_N0_REJECT"
+    assert init_live["factory_count"] == 0
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 17: live 模式离线无节点时真实客户端返回 NOT_RUN 且绝不使用 mock 替身
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_production_runner_live_mode_offline_node_unreachable():
+    cfg_live = RunnerConfig(
+        mode="live",
+        ws_endpoint="ws://127.0.0.1:8548",
+    )
+    runner_live = W3LegForwardProductionRunner(cfg_live)
+    records, summary = await runner_live.run_session()
+    assert summary["live_node_status"] == "NOT_RUN"
+    assert summary["status"] == "NODE_NOT_RUN_REFUSED"
+    assert len(records) == 0

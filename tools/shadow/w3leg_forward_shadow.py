@@ -41,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
@@ -53,15 +54,18 @@ if REPO_ROOT not in sys.path:
 from tools.shadow.w3leg_state_reader import (
     ALLOWLIST_READONLY_METHODS,
     FORBIDDEN_WRITE_METHODS,
-    KNOWN_V2_FACTORIES,
     SecurityDisciplineViolation,
     AbiDecodeError,
     AsyncRpcAwaiter,
     DecodedV2Reserves,
+    FixtureContext,
     PoolStateRecord,
     ThreeLegStateBundle,
     StateQualifierQB1,
     RustShadowBinaryInvoker,
+    TAX_CACHE_SCHEMA_VERSION,
+    TAX_RESULT_TTL_SECONDS,
+    TAX_RULE_VERSION,
     W3LegStateReader,
     decode_v2_reserves_abi,
     normalize_address,
@@ -72,6 +76,9 @@ from tools.shadow.w3leg_state_reader import (
 # 允许的 WebSocket 只读方法集 (包含 RPC 只读与只读订阅)
 ALLOWLIST_WS_METHODS = ALLOWLIST_READONLY_METHODS | frozenset({"eth_subscribe", "eth_unsubscribe"})
 
+# 默认外置 scratch 目录，绝不使用系统 /tmp
+DEFAULT_SCRATCH_DIR = os.environ.get("TMPDIR", os.path.join(REPO_ROOT, "jobs2", "w3leg_scratch"))
+
 
 @dataclass
 class BlockHeaderEvent:
@@ -81,6 +88,7 @@ class BlockHeaderEvent:
     parent_hash: str
     timestamp: int
     raw_event: Dict[str, Any] = field(default_factory=dict)
+    received_at_ns: int = field(default_factory=time.time_ns)
 
 
 @dataclass
@@ -95,6 +103,7 @@ class LogEvent:
     transaction_hash: str
     removed: bool
     raw_event: Dict[str, Any] = field(default_factory=dict)
+    received_at_ns: int = field(default_factory=time.time_ns)
 
 
 class FakeWsTransport:
@@ -343,9 +352,18 @@ class ForwardCandidateShadowRecord:
     simulated_fill_rate_status: str = "NOT_RUN"
     sendable: bool = False            # 绝对安全纪律：永远为 False
     three_leg_default_off: bool = True # 绝对安全纪律：永远为 True
-    dependencies: List[str] = field(default_factory=lambda: ["DEPENDS_D3"])
+    dependencies: List[str] = field(default_factory=lambda: ["DEPENDS_E3_METADATA", "DEPENDS_D3_IDENTITY"])
     timing_info: Dict[str, Any] = field(default_factory=dict)
     rejection_reason: Optional[str] = None
+    event_receipt_timestamp_ns: Optional[int] = None
+    quote_completed_timestamp_ns: Optional[int] = None
+    canonical_fail_count: int = 0
+    drop_count: int = 0
+    unsupported_count: int = 0
+    window_denominator: int = 0
+    qb1_mutually_exclusive_status: Optional[str] = None
+    is_degenerate: bool = False
+    degenerate_reason: Optional[str] = None
 
     def to_stream_dict(self) -> Dict[str, Any]:
         return {
@@ -370,6 +388,15 @@ class ForwardCandidateShadowRecord:
             "dependencies": self.dependencies,
             "timing_info": self.timing_info,
             "rejection_reason": self.rejection_reason,
+            "event_receipt_timestamp_ns": self.event_receipt_timestamp_ns,
+            "quote_completed_timestamp_ns": self.quote_completed_timestamp_ns,
+            "canonical_fail_count": self.canonical_fail_count,
+            "drop_count": self.drop_count,
+            "unsupported_count": self.unsupported_count,
+            "window_denominator": self.window_denominator,
+            "qb1_mutually_exclusive_status": self.qb1_mutually_exclusive_status,
+            "is_degenerate": self.is_degenerate,
+            "degenerate_reason": self.degenerate_reason,
         }
 
 
@@ -382,7 +409,7 @@ class ForwardShadowPipeline:
         multiplexer: SingleWsMultiplexer,
         state_reader: W3LegStateReader,
         frozen_binary_path: Optional[str] = None,
-        scratch_dir: str = "/tmp/forward_shadow_scratch",
+        scratch_dir: str = DEFAULT_SCRATCH_DIR,
     ):
         self.multiplexer = multiplexer
         self.state_reader = state_reader
@@ -397,29 +424,31 @@ class ForwardShadowPipeline:
         amount_in_wei: int,
         run_id: str,
     ) -> Tuple[ThreeLegStateBundle, Optional[Dict[str, Any]], Optional[str]]:
-        """执行 q_b 状态拉取与真实 Rust exact quote"""
-        t0 = time.time_ns()
+        """执行 q_b 状态拉取与真实 Rust exact quote（异步解耦）"""
+        t0 = time.monotonic_ns()
         bundle = await self.state_reader.fetch_three_leg_bundle(
             route_spec=route_spec,
             target_block_hash=block_ev.block_hash,
             target_block_number=block_ev.block_number,
         )
-        t_state = time.time_ns()
+        t_state = time.monotonic_ns()
 
         if not bundle.is_eligible_for_quote:
             return bundle, None, bundle.disqualification_reason
 
         work_dir = os.path.join(self.scratch_dir, f"{run_id}_qb_{block_ev.block_number}")
-        quote_res = RustShadowBinaryInvoker.run_rust_quote(
+        quote_res = await asyncio.to_thread(
+            RustShadowBinaryInvoker.run_rust_quote,
             bundle=bundle,
             amount_in_wei=amount_in_wei,
             work_dir=work_dir,
             binary_path=self.frozen_binary_path,
         )
-        t_quote = time.time_ns()
+        t_quote = time.monotonic_ns()
         quote_res["timing"] = {
-            "t_state_ns": t_state - t0,
-            "t_quote_ns": t_quote - t_state,
+            "t_state_monotonic_ns": t_state - t0,
+            "t_quote_monotonic_ns": t_quote - t_state,
+            "wall_utc": datetime.now(timezone.utc).isoformat(),
         }
         return bundle, quote_res, None
 
@@ -459,7 +488,8 @@ class ForwardShadowPipeline:
         qb1_quote_res = None
         if bundle_qb1.is_eligible_for_quote:
             work_dir = os.path.join(self.scratch_dir, f"{run_id}_qb1_{next_block_ev.block_number}")
-            qb1_quote_res = RustShadowBinaryInvoker.run_rust_quote(
+            qb1_quote_res = await asyncio.to_thread(
+                RustShadowBinaryInvoker.run_rust_quote,
                 bundle=bundle_qb1,
                 amount_in_wei=amount_in_wei,
                 work_dir=work_dir,
@@ -479,7 +509,8 @@ class ForwardShadowPipeline:
         """
         端到端驱动前向影子调用链，输出符合契约的记录
         """
-        t_start = time.time_ns()
+        t_start = time.monotonic_ns()
+        wall_start_utc = datetime.now(timezone.utc).isoformat()
         route_id = route_spec.get("route_id", "_".join(route_spec.get("pools", [])))
 
         # 1. q_b 评测
@@ -490,18 +521,23 @@ class ForwardShadowPipeline:
             run_id=candidate_id,
         )
 
-        qb_quote_status = "STATE_UNAVAILABLE"
-        qb_gross_profit = 0
-        qb_total_out = 0
-        rejection_reason = disq_reason
-
-        if qb_quote and qb_quote.get("records"):
+        if disq_reason:
+            qb_quote_status = "REJECTED"
+            qb_gross_profit = 0
+            qb_total_out = 0
+            rejection_reason = disq_reason
+        elif qb_quote and qb_quote.get("records"):
             # 获取正向记录 (is_reverse=False)
             fwd_rec = next((r for r in qb_quote["records"] if r.get("is_reverse") is False), qb_quote["records"][0])
             qb_quote_status = fwd_rec.get("qualification_status", "UNKNOWN")
             qb_gross_profit = int(fwd_rec.get("gross_profit", 0))
             qb_total_out = int(fwd_rec.get("total_out", 0))
             rejection_reason = fwd_rec.get("reject_reason") or disq_reason
+        else:
+            qb_quote_status = "STATE_UNAVAILABLE"
+            qb_gross_profit = 0
+            qb_total_out = 0
+            rejection_reason = disq_reason
 
         # 2. q_{b+1} 评测
         qb1_continuity_passed = False
@@ -527,7 +563,37 @@ class ForwardShadowPipeline:
                 qb1_quote_status = fwd_qb1.get("qualification_status")
                 qb1_gross = int(fwd_qb1.get("gross_profit", 0))
 
-        t_end = time.time_ns()
+        t_end = time.monotonic_ns()
+        wall_end_utc = datetime.now(timezone.utc).isoformat()
+
+        # 终态计数与指标计算
+        canonical_fail_cnt = 1 if (bundle_qb is None or not bundle_qb.is_eligible_for_quote and "HASH" in str(disq_reason)) else 0
+        drop_cnt = 1 if (qb1_reorg or qb1_broken) else 0
+        unsupported_cnt = 1 if ("UNSUPPORTED" in str(disq_reason) or "TAX" in str(rejection_reason) or qb_quote_status == "REJECTED") else 0
+        window_denom = 1 if (bundle_qb is not None and bundle_qb.is_eligible_for_quote and qb_quote_status in ("CONDITIONAL_GROSS_POSITIVE", "UNPROFITABLE")) else 0
+
+        # 互斥 qb+1 盈利口径判定
+        if qb_quote_status == "REJECTED":
+            qb1_status = "QB_DISQUALIFIED_TAX_OR_FEE"
+        elif qb_quote_status == "STATE_UNAVAILABLE":
+            qb1_status = "QB_STATE_UNAVAILABLE"
+        elif qb1_reorg:
+            qb1_status = "QB1_REORG_DROPPED"
+        elif qb1_broken:
+            qb1_status = "QB1_BLOCK_GAP_DROPPED"
+        elif qb1_quote_status == "CONDITIONAL_GROSS_POSITIVE" and (qb1_gross or 0) > 0:
+            qb1_status = "QB1_PROFITABLE"
+        elif qb1_quote_status == "UNPROFITABLE" or (qb1_quote_status is not None and (qb1_gross or 0) <= 0):
+            qb1_status = "QB1_UNPROFITABLE"
+        elif qb1_quote_status == "REJECTED":
+            qb1_status = "QB1_DISQUALIFIED_TAX"
+        elif qb_quote_status == "UNPROFITABLE":
+            qb1_status = "QB_UNPROFITABLE"
+        else:
+            qb1_status = "QB1_STATE_UNAVAILABLE"
+
+        is_degen = window_denom == 0
+        degen_reason = "DEGENERATE: outside valid common window or window_denominator=0" if is_degen else None
 
         rec = ForwardCandidateShadowRecord(
             candidate_id=candidate_id,
@@ -548,9 +614,24 @@ class ForwardShadowPipeline:
             simulated_fill_rate_status="NOT_RUN",
             sendable=False,
             three_leg_default_off=True,
-            dependencies=["DEPENDS_D3"],
-            timing_info={"duration_us": (t_end - t_start) // 1000},
+            dependencies=["DEPENDS_E3_METADATA", "DEPENDS_D3_IDENTITY"],
+            timing_info={
+                "duration_us": (t_end - t_start) // 1000,
+                "duration_monotonic_ns": t_end - t_start,
+                "wall_utc": wall_end_utc,
+                "event_receipt_timestamp_ns": qb_event.received_at_ns,
+                "quote_completed_timestamp_ns": t_end,
+            },
             rejection_reason=rejection_reason,
+            event_receipt_timestamp_ns=qb_event.received_at_ns,
+            quote_completed_timestamp_ns=t_end,
+            canonical_fail_count=canonical_fail_cnt,
+            drop_count=drop_cnt,
+            unsupported_count=unsupported_cnt,
+            window_denominator=window_denom,
+            qb1_mutually_exclusive_status=qb1_status,
+            is_degenerate=is_degen,
+            degenerate_reason=degen_reason,
         )
         return rec
 
@@ -564,11 +645,11 @@ def format_fact_assessment(key: str, val: Any, expected: Any, delta: Optional[fl
 
 async def run_sample_session(
     out_stream_path: str,
-    scratch_dir: str = "/tmp/w3leg_forward_scratch",
+    scratch_dir: str = DEFAULT_SCRATCH_DIR,
 ) -> List[ForwardCandidateShadowRecord]:
     """
     运行离线 Fake 传输层驱动的标准前向影子会话，生成真实流式样本证据
-    覆盖：正毛利、负毛利、缺税拒绝、三池不同 Hash、Reorg、跳块断裂等
+    覆盖：正毛利、负毛利、缺税拒绝、三池不同 Hash、未知 Factory、未知 Fee、Reorg、跳块断裂等
     """
     bin_p, _ = RustShadowBinaryInvoker.resolve_and_verify_binary()
     transport = FakeWsTransport()
@@ -609,18 +690,22 @@ async def run_sample_session(
 
     transport.set_request_handler(reserves_handler)
 
+    now_ts = float(time.time())
     tax_cache_ok = {
+        "schema_version": TAX_CACHE_SCHEMA_VERSION,
+        "meta": {"observed_slot_probe_cu_avg": 599.0, "observed_slot_probe_cu_samples": []},
+        "slots": {},
         "tax_results": {
-            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
-            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0},
+            f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
+            f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
+            f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
+            f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
+            f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
+            f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
         }
     }
 
-    reader_ok = W3LegStateReader(awaiter=mux, tax_cache=tax_cache_ok)
+    reader_ok = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache_ok)
     pipeline_ok = ForwardShadowPipeline(
         multiplexer=mux,
         state_reader=reader_ok,
@@ -639,10 +724,10 @@ async def run_sample_session(
         }
     }
 
-    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=1700)
-    qb1_ev_ok = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash=h_qb, timestamp=1701)
-    qb1_ev_reorg = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash="0x" + "77"*32, timestamp=1701)
-    qb1_ev_gap = BlockHeaderEvent(block_number=102, block_hash=h_qb1, parent_hash=h_qb, timestamp=1702)
+    qb_ev = BlockHeaderEvent(block_number=100, block_hash=h_qb, parent_hash="0x" + "88"*32, timestamp=int(now_ts))
+    qb1_ev_ok = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash=h_qb, timestamp=int(now_ts) + 1)
+    qb1_ev_reorg = BlockHeaderEvent(block_number=101, block_hash=h_qb1, parent_hash="0x" + "77"*32, timestamp=int(now_ts) + 1)
+    qb1_ev_gap = BlockHeaderEvent(block_number=102, block_hash=h_qb1, parent_hash=h_qb, timestamp=int(now_ts) + 2)
 
     records: List[ForwardCandidateShadowRecord] = []
 
@@ -670,14 +755,17 @@ async def run_sample_session(
         )
         records.append(rec2)
 
-        # 3. 缺税拒绝候选 (REJECTED by missing tax in Rust)
+        # 3. 缺税拒绝候选 (REJECTED by missing tax in Rust / E4 hard gate)
         tax_cache_missing = {
+            "schema_version": TAX_CACHE_SCHEMA_VERSION,
+            "meta": {"observed_slot_probe_cu_avg": 599.0, "observed_slot_probe_cu_samples": []},
+            "slots": {},
             "tax_results": {
-                f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0},
+                f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 3600.0},
                 # 缺失 t1 的 tax 证明
             }
         }
-        reader_missing = W3LegStateReader(awaiter=mux, tax_cache=tax_cache_missing)
+        reader_missing = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache_missing)
         pipeline_missing = ForwardShadowPipeline(
             multiplexer=mux,
             state_reader=reader_missing,
@@ -693,25 +781,95 @@ async def run_sample_session(
         )
         records.append(rec3)
 
-        # 4. Reorg 检测拦截候选
-        rec4 = await pipeline_ok.process_candidate_pipeline(
+        # 4. 过期税拒绝候选 (REJECTED by stale tax TTL > 86400s)
+        tax_cache_stale = {
+            "schema_version": TAX_CACHE_SCHEMA_VERSION,
+            "meta": {"observed_slot_probe_cu_avg": 599.0, "observed_slot_probe_cu_samples": []},
+            "slots": {},
+            "tax_results": {
+                f"{t0}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+                f"{t1}|V2_PAIR|{p1}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+                f"{t1}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+                f"{t2}|V2_PAIR|{p2}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+                f"{t0}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+                f"{t2}|V2_PAIR|{p3}": {"status": "OK", "deficit_bps": 0.0, "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts - 90000.0},
+            }
+        }
+        reader_stale = W3LegStateReader(awaiter=mux, known_factories={fac}, tax_cache=tax_cache_stale)
+        pipeline_stale = ForwardShadowPipeline(
+            multiplexer=mux,
+            state_reader=reader_stale,
+            frozen_binary_path=bin_p,
+            scratch_dir=scratch_dir,
+        )
+        rec4 = await pipeline_stale.process_candidate_pipeline(
+            route_spec=route_spec,
+            qb_event=qb_ev,
+            qb1_event=qb1_ev_ok,
+            amount_in_wei=1 * e18,
+            candidate_id="sample_cand_4_stale_tax_rejected",
+        )
+        records.append(rec4)
+
+        # 5. 未知 Factory 拒绝候选 (REJECTED by unknown factory gate)
+        route_spec_unknown_fac = {
+            "route_id": "route_unknown_factory",
+            "pools": [p1, p2, p3],
+            "tokens": [t0, t1, t2],
+            "pool_metas": {
+                p1: {"pool_type": "V2", "factory": "0x" + "fe"*20, "fee_bps": 30.0},
+                p2: {"pool_type": "V2", "factory": fac, "fee_bps": 30.0},
+                p3: {"pool_type": "V2", "factory": fac, "fee_bps": 30.0},
+            }
+        }
+        rec5 = await pipeline_ok.process_candidate_pipeline(
+            route_spec=route_spec_unknown_fac,
+            qb_event=qb_ev,
+            qb1_event=qb1_ev_ok,
+            amount_in_wei=1 * e18,
+            candidate_id="sample_cand_5_unknown_factory_rejected",
+        )
+        records.append(rec5)
+
+        # 6. 未知 Fee 拒绝候选 (REJECTED by missing/unknown fee gate)
+        route_spec_unknown_fee = {
+            "route_id": "route_unknown_fee",
+            "pools": [p1, p2, p3],
+            "tokens": [t0, t1, t2],
+            "pool_metas": {
+                p1: {"pool_type": "V2", "factory": fac},  # 缺 fee_bps
+                p2: {"pool_type": "V2", "factory": fac, "fee_bps": 30.0},
+                p3: {"pool_type": "V2", "factory": fac, "fee_bps": 30.0},
+            }
+        }
+        rec6 = await pipeline_ok.process_candidate_pipeline(
+            route_spec=route_spec_unknown_fee,
+            qb_event=qb_ev,
+            qb1_event=qb1_ev_ok,
+            amount_in_wei=1 * e18,
+            candidate_id="sample_cand_6_unknown_fee_rejected",
+        )
+        records.append(rec6)
+
+        # 7. Reorg 检测拦截候选
+        rec7 = await pipeline_ok.process_candidate_pipeline(
             route_spec=route_spec,
             qb_event=qb_ev,
             qb1_event=qb1_ev_reorg,
             amount_in_wei=1 * e18,
-            candidate_id="sample_cand_4_reorg_intercepted",
+            candidate_id="sample_cand_7_reorg_intercepted",
         )
-        records.append(rec4)
+        records.append(rec7)
 
-        # 5. 跳块断裂拦截候选
-        rec5 = await pipeline_ok.process_candidate_pipeline(
+        # 8. 跳块断裂拦截候选
+        rec8 = await pipeline_ok.process_candidate_pipeline(
             route_spec=route_spec,
             qb_event=qb_ev,
             qb1_event=qb1_ev_gap,
             amount_in_wei=1 * e18,
-            candidate_id="sample_cand_5_block_gap_broken",
+            candidate_id="sample_cand_8_block_gap_broken",
         )
-        records.append(rec5)
+        records.append(rec8)
 
     finally:
         await mux.stop()
@@ -725,10 +883,10 @@ async def run_sample_session(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="T010W-A8 Forward Shadow Calling Chain")
+    parser = argparse.ArgumentParser(description="T010W-A8/A9 Forward Shadow Calling Chain")
     parser.add_argument("--check-binary", action="store_true", help="Check and verify frozen binary sha256")
     parser.add_argument("--generate-stream-sample", type=str, help="Generate stream sample jsonl")
-    parser.add_argument("--scratch-dir", type=str, default="/tmp/w3leg_forward_scratch", help="Scratch directory")
+    parser.add_argument("--scratch-dir", type=str, default=DEFAULT_SCRATCH_DIR, help="Scratch directory")
     args = parser.parse_args()
 
     print("[W3LegForwardShadow] Initializing forward shadow calling chain...")

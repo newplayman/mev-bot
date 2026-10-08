@@ -1,0 +1,3 @@
+[2026-10-09T01:53:27Z] Collector startup: endpoint=ws://127.0.0.1:8548, mode=FIXTURE, duration_limit=1800.0s, block_limit=100
+[2026-10-09T01:53:27Z] Multiplex subscriptions dispatched: req_newHeads=1, req_logs=2
+[2026-10-09T01:53:27Z] Closeout finalized: reason=TRANSPORT_EOF_REACHED, frames=12, sha=5e60c8e8f9be937e...

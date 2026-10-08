@@ -12,22 +12,184 @@ tools/shadow/w3leg_node_adapter.py -- T010W-A4 只读前向 Node-Shadow 数据�
 """
 from __future__ import annotations
 
+import argparse
+import asyncio
+import hashlib
+import json
 import math
 import os
 import shutil
+import sys
 import time
+import urllib.parse
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+
+class SecurityDisciplineViolation(RuntimeError):
+    """安全纪律违反异常（如非法端点、代理、非只读RPC等）"""
+    pass
+
+
+# 严格只读 RPC 方法允许列表
+ALLOWLIST_READONLY_RPC_METHODS = frozenset({
+    "eth_subscribe",
+    "eth_unsubscribe",
+    "eth_getLogs",
+    "eth_getBlockByHash",
+    "eth_blockNumber",
+    "eth_call",
+})
+
+# 允许的订阅主题（仅限 logs 和 newHeads）
+ALLOWLIST_SUBSCRIBE_TOPICS = frozenset({"logs", "newHeads"})
+
+# 严禁的代理环境变量
+FORBIDDEN_PROXY_ENV_VARS = (
+    "http_proxy", "HTTP_PROXY",
+    "https_proxy", "HTTPS_PROXY",
+    "all_proxy", "ALL_PROXY",
+)
+
+
+def validate_nitro_ws_endpoint(url_str: str) -> str:
+    """
+    地址验证用真实 URI parser 精确 host 127.0.0.1/localhost、port 8548，
+    禁 userinfo/重定向外部/代理环境/自动换IP。
+    """
+    for ev in FORBIDDEN_PROXY_ENV_VARS:
+        val = os.environ.get(ev)
+        if val and val.strip():
+            raise SecurityDisciplineViolation(
+                f"PROXY_ENVIRONMENT_FORBIDDEN: Environment variable {ev}={val!r} is set. "
+                f"Proxy environments are strictly prohibited."
+            )
+
+    parsed = urllib.parse.urlsplit(url_str)
+    if parsed.scheme not in ("ws", "wss"):
+        raise SecurityDisciplineViolation(
+            f"INVALID_SCHEME: Only ws/wss schemes allowed, got {parsed.scheme!r}"
+        )
+    if parsed.username or parsed.password:
+        raise SecurityDisciplineViolation(
+            "USERINFO_FORBIDDEN: URI contains userinfo, which is strictly prohibited."
+        )
+    if parsed.path or parsed.query or parsed.fragment:
+        raise SecurityDisciplineViolation("ENDPOINT_PATH_QUERY_FRAGMENT_FORBIDDEN: only the local Nitro endpoint root is permitted")
+
+    hostname = (parsed.hostname or "").lower()
+    if hostname not in ("127.0.0.1", "localhost"):
+        raise SecurityDisciplineViolation(
+            f"HOST_NOT_ALLOWED: Host {hostname!r} is forbidden. Only 127.0.0.1 and localhost permitted."
+        )
+
+    try:
+        port = parsed.port
+    except ValueError as ve:
+        raise SecurityDisciplineViolation(f"PORT_NOT_ALLOWED: Invalid port value: {ve}")
+
+    if port != 8548:
+        raise SecurityDisciplineViolation(
+            f"PORT_NOT_ALLOWED: Port {port!r} is forbidden. Only port 8548 permitted."
+        )
+
+    return url_str
+
+
+def guard_shadow_rpc_method(method: str, params: Optional[list] = None) -> None:
+    """方法 allowlist 严格过滤"""
+    if method not in ALLOWLIST_READONLY_RPC_METHODS:
+        raise SecurityDisciplineViolation(
+            f"METHOD_NOT_ALLOWED: Method {method!r} is not in readonly allowlist. Refused."
+        )
+    if method == "eth_subscribe":
+        topic = params[0] if (params and len(params) > 0) else None
+        if topic not in ALLOWLIST_SUBSCRIBE_TOPICS:
+            raise SecurityDisciplineViolation(
+                f"SUBSCRIBE_TOPIC_NOT_ALLOWED: Subscription topic {topic!r} forbidden. Only logs/newHeads permitted."
+            )
+
+
+
+APPROVED_POOL_WHITELIST_SHA256 = "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
+
+
+def load_formal_pool_whitelist(path: Path) -> Tuple[List[str], List[str], str]:
+    """Load the pinned T002 input, separating 20-byte addresses from 32-byte pool IDs."""
+    return parse_formal_pool_whitelist_bytes(path.read_bytes())
+
+
+def parse_formal_pool_whitelist_bytes(raw: bytes) -> Tuple[List[str], List[str], str]:
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != APPROVED_POOL_WHITELIST_SHA256:
+        raise SecurityDisciplineViolation(
+            f"POOL_WHITELIST_SHA256_MISMATCH: got {digest}; expected {APPROVED_POOL_WHITELIST_SHA256}"
+        )
+    try:
+        values = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SecurityDisciplineViolation(f"POOL_WHITELIST_INVALID_JSON: {exc}") from exc
+    if not isinstance(values, list) or not values:
+        raise SecurityDisciplineViolation("POOL_WHITELIST_MUST_BE_NONEMPTY_JSON_ARRAY")
+    addresses: List[str] = []
+    pool_ids: List[str] = []
+    unsupported: List[str] = []
+    for value in values:
+        if not isinstance(value, str) or not value.startswith("0x"):
+            unsupported.append(str(value))
+        elif len(value) == 42:
+            try:
+                int(value[2:], 16)
+            except ValueError:
+                unsupported.append(value)
+            else:
+                addresses.append(value.lower())
+        elif len(value) == 66:
+            try:
+                int(value[2:], 16)
+            except ValueError:
+                unsupported.append(value)
+            else:
+                pool_ids.append(value.lower())
+        else:
+            unsupported.append(value)
+    if not addresses:
+        raise SecurityDisciplineViolation("POOL_WHITELIST_HAS_NO_SUPPORTED_20_BYTE_ADDRESSES")
+    if unsupported:
+        raise SecurityDisciplineViolation(f"POOL_WHITELIST_HAS_MALFORMED_ENTRIES: count={len(unsupported)}")
+    return addresses, pool_ids, digest
 
 
 @dataclass
 class HostGuardrail:
     """系统级与主机安全护栏检测器"""
     disk_threshold_pct: float = 85.0
+    root_disk_warn_pct: float = 80.0
+    data_disk_warn_pct: float = 85.0
     require_nice_level: int = 19
     mock_disk_used_pct: Optional[float] = None
+    mock_data_disk_used_pct: Optional[float] = None
     mock_nice_level: Optional[int] = None
-    p4_window_active: bool = False
+    p4_window_file: Path = field(default_factory=lambda: Path("/data/census_work/P4_WINDOW"))
+    data_mount_path: Path = field(default_factory=lambda: Path("/data"))
+    mock_p4_checker: Optional[Callable[[], bool]] = None
+    p4_window_active: Optional[bool] = None
+
+    def check_p4_window(self) -> Tuple[bool, str]:
+        """检查节点 P4 窗口文件是否存在。若处于 P4 窗口则立即拦截挂起"""
+        if self.mock_p4_checker is not None:
+            active = bool(self.mock_p4_checker())
+        elif self.p4_window_active is not None:
+            active = bool(self.p4_window_active)
+        else:
+            try:
+                active = self.p4_window_file.exists()
+            except Exception as e:
+                return False, f"P4_CHECK_FAILED: {e}"
+        if active:
+            return False, f"P4_WINDOW_ACTIVE: Node-shadow suspended during main P4 high-load window (marker: {self.p4_window_file})"
+        return True, "P4_WINDOW_INACTIVE"
 
     def check_root_disk(self) -> Tuple[bool, float, str]:
         """检查根盘空间使用率。若 >= 85% 立即拦截"""
@@ -43,6 +205,41 @@ class HostGuardrail:
         msg = f"root disk usage {pct:.2f}% (threshold {self.disk_threshold_pct:.2f}%)"
         return passed, pct, msg
 
+    def check_disk_warnings(self) -> Dict[str, Any]:
+        """检查根盘 >80% 与数据盘 >85% 告警（PROTOCOL 纪律：告警不替代停止条件）"""
+        warnings = []
+        root_pct = self.mock_disk_used_pct
+        if root_pct is None:
+            try:
+                u = shutil.disk_usage("/")
+                root_pct = (u.used / u.total) * 100.0
+            except Exception:
+                root_pct = 0.0
+        if root_pct >= self.root_disk_warn_pct:
+            warnings.append(f"ROOT_DISK_WARNING: usage {root_pct:.2f}% >= {self.root_disk_warn_pct:.2f}%")
+
+        data_pct = self.mock_data_disk_used_pct
+        if data_pct is None:
+            try:
+                if self.data_mount_path.exists():
+                    du = shutil.disk_usage(str(self.data_mount_path))
+                    data_pct = (du.used / du.total) * 100.0
+                else:
+                    data_pct = None
+            except Exception:
+                data_pct = None
+        if data_pct is not None and data_pct >= self.data_disk_warn_pct:
+            warnings.append(f"DATA_DISK_WARNING: usage {data_pct:.2f}% >= {self.data_disk_warn_pct:.2f}%")
+
+        return {
+            "root_disk_usage_pct": root_pct,
+            "root_warn": root_pct >= self.root_disk_warn_pct,
+            "data_disk_usage_pct": data_pct,
+            "data_warn": (data_pct is not None and data_pct >= self.data_disk_warn_pct),
+            "warnings": warnings,
+            "has_warnings": len(warnings) > 0,
+        }
+
     def check_nice_level(self) -> Tuple[bool, int, str]:
         """检查进程 nice 级别是否已设为最低优先级 (19)"""
         if self.mock_nice_level is not None:
@@ -52,17 +249,23 @@ class HostGuardrail:
                 cur_nice = os.getpriority(os.PRIO_PROCESS, 0)
             except Exception:
                 cur_nice = 0
-        # 在开发/测试环境下若不是 19，可根据配置报告警告或在调度中执行
         passed = cur_nice >= self.require_nice_level
         msg = f"process nice level is {cur_nice} (required >= {self.require_nice_level})"
         return passed, cur_nice, msg
 
     def check_all(self) -> Tuple[bool, str]:
-        if self.p4_window_active:
-            return False, "P4_WINDOW_ACTIVE: Node-shadow suspended during main P4 high-load window"
+        # 1. P4 高负荷窗口检测
+        p4_ok, p4_msg = self.check_p4_window()
+        if not p4_ok:
+            return False, p4_msg
+        # 2. 根盘空间检测 (< 85%)
         disk_ok, pct, disk_msg = self.check_root_disk()
         if not disk_ok:
             return False, f"DISK_CAPACITY_EXCEEDED: {disk_msg}"
+        # 3. 进程 nice 优先级检测 (>= 19)
+        nice_ok, cur_nice, nice_msg = self.check_nice_level()
+        if not nice_ok:
+            return False, f"NICE_LEVEL_INSUFFICIENT: {nice_msg}"
         return True, "GUARDRAILS_PASSED"
 
 
@@ -415,3 +618,759 @@ class CandidatePhaseTimingRecord:
                 "simulated_fill_result": self.simulated_fill_result,
             } if self.simulated_fill_result is not None else None,
         }
+
+
+class PoolGetterDecoder:
+    """
+    链上只读 Getter 真实解码器
+    覆盖 Uniswap V2 getReserves, Uniswap V3 slot0/liquidity/fee
+    若 ABI 不匹配或数据畸形，显式报错并标记 UNKNOWN，绝不捏造数据。
+    """
+    SEL_GET_RESERVES = "0x0902f1ac"
+    SEL_SLOT0 = "0x3850c7bd"
+    SEL_LIQUIDITY = "0x1a6842f4"
+    SEL_FEE = "0xddca3f43"
+
+    @staticmethod
+    def decode_v2_reserves(hex_data: str) -> Tuple[int, int, int]:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 192:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 192 hex chars for reserves, got {len(clean)}")
+        r0 = int(clean[0:64], 16)
+        r1 = int(clean[64:128], 16)
+        ts = int(clean[128:192], 16)
+        return r0, r1, ts
+
+    @staticmethod
+    def decode_v3_slot0(hex_data: str) -> Dict[str, Any]:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for slot0, got {len(clean)}")
+        if len(clean) >= 128:
+            sqrt_price_x96 = int(clean[0:64], 16)
+            raw_tick = int(clean[64:128], 16)
+            if raw_tick >= (1 << 255):
+                tick = raw_tick - (1 << 256)
+            elif raw_tick >= (1 << 23):
+                tick = raw_tick - (1 << 24)
+            else:
+                tick = raw_tick
+        else:
+            val = int(clean[0:64], 16)
+            sqrt_price_x96 = val & ((1 << 160) - 1)
+            raw_tick = (val >> 160) & 0xFFFFFF
+            if raw_tick >= (1 << 23):
+                tick = raw_tick - (1 << 24)
+            else:
+                tick = raw_tick
+        return {"sqrt_price_x96": sqrt_price_x96, "tick": tick}
+
+    @staticmethod
+    def decode_v3_liquidity(hex_data: str) -> int:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for liquidity, got {len(clean)}")
+        return int(clean[0:64], 16)
+
+    @staticmethod
+    def decode_v3_fee(hex_data: str) -> int:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for fee, got {len(clean)}")
+        return int(clean[0:64], 16)
+
+
+@dataclass
+class HeadLagGuardrail:
+    """头部延迟时钟护栏与连续性监控"""
+    max_head_lag_s: float = 60.0
+    continuous_mismatch_threshold_s: float = 30.0
+    mock_now_s: Optional[float] = None
+    continuous_mismatch_start_s: Optional[float] = None
+
+    def check_head_lag(
+        self,
+        block_timestamp_s: float,
+        current_time_s: Optional[float] = None,
+    ) -> Tuple[bool, float, bool, str]:
+        """
+        检查单块头部延迟与连续失配护栏
+        返回: (block_lag_ok, lag_s, terminate_session, msg)
+        - block_lag_ok: 单块 lag 是否在容忍范围内 (<= max_head_lag_s)。若超限则应丢弃该块
+        - lag_s: 当前区块延迟秒数
+        - terminate_session: 连续失配持续时长是否达到或超过阈值 (>= 30.0s)，若达到必须退出整个会话
+        - msg: 护栏判定描述信息
+        """
+        now_s = current_time_s if current_time_s is not None else (self.mock_now_s if self.mock_now_s is not None else time.time())
+        lag = now_s - block_timestamp_s
+        block_lag_ok = lag <= self.max_head_lag_s
+
+        if not block_lag_ok:
+            if self.continuous_mismatch_start_s is None:
+                self.continuous_mismatch_start_s = now_s
+            mismatch_duration = now_s - self.continuous_mismatch_start_s
+            terminate_session = mismatch_duration >= self.continuous_mismatch_threshold_s
+            msg = (
+                f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s); "
+                f"continuous mismatch duration {mismatch_duration:.2f}s (threshold {self.continuous_mismatch_threshold_s:.2f}s)"
+            )
+            return False, lag, terminate_session, msg
+        else:
+            self.continuous_mismatch_start_s = None
+            msg = f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s)"
+            return True, lag, False, msg
+
+
+@dataclass
+class CloseoutSummary:
+    """退场关闭审计证据总结"""
+    reason: str
+    exit_code: int
+    total_frames_received: int
+    newheads_received: int
+    logs_received: int
+    eth_calls_sent: int
+    eth_calls_succeeded: int
+    eth_calls_failed: int
+    disconnect_count: int
+    budget_exceeded_blocks: int
+    head_lag_violations: int
+    blocks_processed: int
+    start_time_ns: int
+    end_time_ns: int
+    duration_s: float
+    data_sha256: str
+    is_mock_fixture: bool = False
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "reason": self.reason,
+            "exit_code": self.exit_code,
+            "total_frames_received": self.total_frames_received,
+            "newheads_received": self.newheads_received,
+            "logs_received": self.logs_received,
+            "eth_calls_sent": self.eth_calls_sent,
+            "eth_calls_succeeded": self.eth_calls_succeeded,
+            "eth_calls_failed": self.eth_calls_failed,
+            "disconnect_count": self.disconnect_count,
+            "budget_exceeded_blocks": self.budget_exceeded_blocks,
+            "head_lag_violations": self.head_lag_violations,
+            "blocks_processed": self.blocks_processed,
+            "timing": {
+                "start_time_ns": self.start_time_ns,
+                "end_time_ns": self.end_time_ns,
+                "duration_s": self.duration_s,
+            },
+            "evidence": {
+                "data_sha256": self.data_sha256,
+                "source_attribute": "FIXTURE" if self.is_mock_fixture else "LIVE_WS_8548",
+            },
+        }
+
+
+class FakeWsTransport:
+    """离线测试专用的 Fake WebSocket 传输通道，严禁变真实"""
+    def __init__(self, scripted_messages: Optional[List[Dict[str, Any]]] = None):
+        self.scripted_messages = scripted_messages or []
+        self.sent_messages: List[Dict[str, Any]] = []
+        self.closed = False
+        self._msg_index = 0
+
+    async def send(self, msg_str: str) -> None:
+        payload = json.loads(msg_str)
+        self.sent_messages.append(payload)
+
+    async def recv(self) -> str:
+        if self._msg_index >= len(self.scripted_messages):
+            self.closed = True
+            raise EOFError("Fake WS script finished")
+        item = self.scripted_messages[self._msg_index]
+        self._msg_index += 1
+        await asyncio.sleep(0.001)
+        return json.dumps(item)
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class NitroWSShadowCollector:
+    """
+    Nitro 8548 单 WebSocket 多路复用实时采集器与门禁引擎
+    功能：
+    - 单连接同时订阅 newHeads 和 logs
+    - 在相同连接上按需执行只读 RPC（如 slot0 / reserves 批量读取）
+    - 顺序请求 ID / 订阅 ID 跟踪、断线统计与最终 Closeout 凭据
+    - 节点 0 磁盘写：仅向 stdout 输出 JSONL，stderr 打印脱敏计数
+    """
+    def __init__(
+        self,
+        ws_url: str = "ws://127.0.0.1:8548",
+        guardrail: Optional[HostGuardrail] = None,
+        lag_guard: Optional[HeadLagGuardrail] = None,
+        budget: Optional[PoolGetterBudget] = None,
+        gate: Optional[ThreePoolConsistencyGate] = None,
+        is_mock_fixture: bool = False,
+        stream_to_stdout: bool = True,
+        transport: Optional[Any] = None,
+        pool_address_whitelist: Optional[List[str]] = None,
+        pool_ids: Optional[List[str]] = None,
+        whitelist_sha256: Optional[str] = None,
+    ):
+        self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
+        self.guardrail = guardrail or HostGuardrail()
+        self.lag_guard = lag_guard or HeadLagGuardrail()
+        self.budget = budget or PoolGetterBudget()
+        self.gate = gate or ThreePoolConsistencyGate(guardrail=self.guardrail, budget=self.budget)
+        self.is_mock_fixture = is_mock_fixture
+        self.stream_to_stdout = stream_to_stdout
+        self.transport = transport
+
+        # 订阅地址白名单 (绝不全链订阅)
+        raw_wl = list(pool_address_whitelist or [])
+        if not raw_wl and is_mock_fixture:
+            raw_wl = ["0x" + "1" * 40, "0x" + "2" * 40, "0x" + "3" * 40]
+        if not raw_wl:
+            raise SecurityDisciplineViolation("FORMAL_POOL_WHITELIST_REQUIRED: no default pool addresses are permitted")
+        for addr in raw_wl:
+            if not (isinstance(addr, str) and addr.startswith("0x") and len(addr) == 42):
+                raise SecurityDisciplineViolation(f"INVALID_WHITELIST_ADDRESS: {addr!r}")
+        self.pool_address_whitelist = raw_wl
+        self.pool_ids = list(pool_ids or [])
+        self.whitelist_sha256 = whitelist_sha256
+
+        # 序列与状态计数
+        self.request_id_seq: int = 1
+        self.frames_received_total: int = 0
+        self.newheads_received: int = 0
+        self.logs_received: int = 0
+        self.eth_calls_sent: int = 0
+        self.eth_calls_succeeded: int = 0
+        self.eth_calls_failed: int = 0
+        self.disconnect_count: int = 0
+        self.budget_exceeded_blocks: int = 0
+        self.head_lag_violations: int = 0
+        self.blocks_processed: int = 0
+
+        # 订阅映射与乱序 ID 追踪
+        self.sub_id_to_topic: Dict[str, str] = {}
+        self.topic_to_sub_id: Dict[str, str] = {}
+        self.pending_subscriptions: Dict[int, str] = {}
+        self.pending_rpc: Dict[int, asyncio.Future] = {}
+
+        # 数据流哈希累加器（保证证据链完整）
+        self.hasher = hashlib.sha256()
+        self.start_time_ns: int = 0
+        self.end_time_ns: int = 0
+        self.closeout_summary: Optional[CloseoutSummary] = None
+
+    def emit_jsonl(self, record: Dict[str, Any]) -> None:
+        """输出单行 JSONL 到 stdout 并累加 SHA256，绝不写节点磁盘"""
+        line = json.dumps(record, sort_keys=True)
+        self.hasher.update(line.encode("utf-8"))
+        if self.stream_to_stdout:
+            sys.stdout.write(line + "\n")
+            sys.stdout.flush()
+
+    def log_stderr(self, msg: str) -> None:
+        """脱敏状态与计数输出到 stderr"""
+        sys.stderr.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ')}] {msg}\n")
+        sys.stderr.flush()
+
+    async def _send_rpc(self, ws: Any, method: str, params: list) -> int:
+        guard_shadow_rpc_method(method, params)
+        req_id = self.request_id_seq
+        self.request_id_seq += 1
+        payload = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": method,
+            "params": params,
+        }
+        fut = asyncio.get_running_loop().create_future()
+        self.pending_rpc[req_id] = fut
+        await ws.send(json.dumps(payload))
+        return req_id
+
+    async def subscribe_new_heads(self, ws: Any) -> int:
+        req_id = await self._send_rpc(ws, "eth_subscribe", ["newHeads"])
+        self.pending_subscriptions[req_id] = "newHeads"
+        return req_id
+
+    async def subscribe_logs(self, ws: Any, addresses: Optional[List[str]] = None) -> int:
+        target_addrs = addresses if addresses is not None else self.pool_address_whitelist
+        if not target_addrs:
+            raise SecurityDisciplineViolation(
+                "SUBSCRIBE_LOGS_REQUIRES_WHITELIST_ADDRESSES: Empty addresses forbidden. Full-chain logs subscription is strictly disallowed."
+            )
+        for addr in target_addrs:
+            if not (isinstance(addr, str) and addr.startswith("0x") and len(addr) == 42):
+                raise SecurityDisciplineViolation(f"INVALID_WHITELIST_ADDRESS: {addr!r}")
+        req_id = await self._send_rpc(ws, "eth_subscribe", ["logs", {"address": target_addrs}])
+        self.pending_subscriptions[req_id] = "logs"
+        return req_id
+
+    async def call_readonly_eth_call(self, ws: Any, to_addr: str, calldata: str, block_ref: str = "latest") -> str:
+        """在相同 WS 连接上发起只读 eth_call"""
+        self.eth_calls_sent += 1
+        req_id = await self._send_rpc(ws, "eth_call", [{"to": to_addr, "data": calldata}, block_ref])
+        try:
+            res = await asyncio.wait_for(self.pending_rpc[req_id], timeout=0.2)
+            self.eth_calls_succeeded += 1
+            return str(res)
+        except Exception as e:
+            self.eth_calls_failed += 1
+            raise e
+        finally:
+            self.pending_rpc.pop(req_id, None)
+
+    async def run_collector_loop(
+        self,
+        max_duration_s: float = 1800.0,
+        max_blocks: Optional[int] = None,
+    ) -> CloseoutSummary:
+        self.start_time_ns = time.time_ns()
+        closeout_reason = "NORMAL_COMPLETION"
+        exit_code = 0
+
+        self.log_stderr(
+            f"Collector startup: endpoint={self.ws_url}, mode={'FIXTURE' if self.is_mock_fixture else 'LIVE'}, "
+            f"duration_limit={max_duration_s}s, block_limit={max_blocks}, "
+            f"whitelist_sha256={self.whitelist_sha256 or 'FIXTURE_ONLY'}, "
+            f"address_count={len(self.pool_address_whitelist)}, pool_id_count={len(self.pool_ids)}, pool_id_support=UNSUPPORTED"
+        )
+
+        # 0. 启动前护栏检测
+        guard_ok, guard_msg = self.guardrail.check_all()
+        if not guard_ok:
+            closeout_reason = f"STARTUP_GUARDRAIL_FAILED: {guard_msg}"
+            exit_code = 85
+            self.end_time_ns = time.time_ns()
+            self._finalize_closeout(closeout_reason, exit_code)
+            return self.closeout_summary  # type: ignore
+
+        deadline = time.time() + max_duration_s
+
+        try:
+            if self.is_mock_fixture:
+                if self.transport is None:
+                    raise SecurityDisciplineViolation(
+                        "FIXTURE_MODE_REQUIRES_EXPLICIT_TRANSPORT: is_mock_fixture=True requires explicit mock transport. "
+                        "Implicit fallback to real socket connection is strictly prohibited."
+                    )
+                ws = self.transport
+                await self._drive_ws_session(ws, deadline, max_blocks)
+            else:
+                validate_nitro_ws_endpoint(self.ws_url)
+                import websockets  # 惰性载入
+                async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
+                    await self._drive_ws_session(ws, deadline, max_blocks)
+        except EOFError:
+            self.disconnect_count += 1
+            closeout_reason = "TRANSPORT_EOF_REACHED"
+        except asyncio.CancelledError:
+            closeout_reason = "CANCELLED"
+            exit_code = 130
+            raise
+        except asyncio.TimeoutError:
+            closeout_reason = "SESSION_DURATION_BUDGET_EXPIRED"
+        except SecurityDisciplineViolation as sdv:
+            closeout_reason = f"SECURITY_VIOLATION: {sdv}"
+            exit_code = 86
+        except Exception as ex:
+            closeout_reason = f"ABNORMAL_EXIT: {type(ex).__name__}: {ex}"
+            exit_code = 1
+        finally:
+            self.end_time_ns = time.time_ns()
+            self._finalize_closeout(closeout_reason, exit_code)
+
+        return self.closeout_summary  # type: ignore
+
+    async def _drive_ws_session(self, ws: Any, deadline: float, max_blocks: Optional[int]) -> None:
+        # 发起双订阅 (严格白名单)
+        sub_nh_id = await self.subscribe_new_heads(ws)
+        sub_logs_id = await self.subscribe_logs(ws, addresses=self.pool_address_whitelist)
+        self.log_stderr(f"Multiplex subscriptions dispatched: req_newHeads={sub_nh_id}, req_logs={sub_logs_id}")
+
+        last_head_wall_s = time.time()
+        while time.time() < deadline and (max_blocks is None or self.blocks_processed < max_blocks):
+            # 持续主机护栏检测 (含 P4 标记文件与系统负荷)
+            g_ok, g_msg = self.guardrail.check_all()
+            if not g_ok:
+                raise SecurityDisciplineViolation(f"GUARDRAIL_TRIPPED: {g_msg}")
+
+            # 轮询切片: 最长 1.0s 超时唤醒以保证即便无数据推送也能周期性检查 P4 窗口
+            wait_slice = max(0.01, min(1.0, deadline - time.time()))
+            try:
+                raw_frame = await asyncio.wait_for(ws.recv(), timeout=wait_slice)
+            except asyncio.TimeoutError:
+                lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(
+                    block_timestamp_s=last_head_wall_s, current_time_s=time.time()
+                )
+                if should_terminate:
+                    self.head_lag_violations += 1
+                    raise SecurityDisciplineViolation(
+                        f"HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION: no message for {lag_val:.3f}s; {lag_msg}"
+                    )
+                if not lag_ok:
+                    self.head_lag_violations += 1
+                continue
+            except EOFError:
+                raise
+
+            self.frames_received_total += 1
+            frame = json.loads(raw_frame)
+            now_wall_ns = time.time_ns()
+            now_mono_ns = time.monotonic_ns()
+
+            # 1. 处理 RPC 响应 (支持任意乱序 ID 匹配)
+            if "id" in frame and frame["id"] in self.pending_rpc:
+                req_id = frame["id"]
+                fut = self.pending_rpc.get(req_id)
+                if fut and not fut.done():
+                    if "error" in frame:
+                        fut.set_exception(RuntimeError(f"RPC_ERROR: {frame['error']}"))
+                    else:
+                        res = frame.get("result")
+                        fut.set_result(res)
+                        if req_id in self.pending_subscriptions:
+                            topic_name = self.pending_subscriptions.pop(req_id)
+                            self.sub_id_to_topic[str(res)] = topic_name
+                            self.topic_to_sub_id[topic_name] = str(res)
+                continue
+
+            # 2. 处理订阅推送
+            if frame.get("method") == "eth_subscription":
+                params = frame.get("params", {})
+                sub_id = str(params.get("subscription", ""))
+                result = params.get("result", {})
+                topic = self.sub_id_to_topic.get(sub_id, "unknown")
+
+                if topic == "newHeads" or (not self.sub_id_to_topic and "number" in result):
+                    self.newheads_received += 1
+                    b_num = int(result.get("number", "0x0"), 16) if isinstance(result.get("number"), str) else int(result.get("number", 0))
+                    b_hash = str(result.get("hash", ""))
+                    p_hash = str(result.get("parentHash", ""))
+                    ts = int(result.get("timestamp", "0x0"), 16) if isinstance(result.get("timestamp"), str) else int(result.get("timestamp", 0))
+
+                    # 头部延迟护栏检查 (丢弃单块超限，连续失配 >= 30s 终止退出)
+                    if ts > 0:
+                        lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(float(ts))
+                        if should_terminate:
+                            self.head_lag_violations += 1
+                            self.log_stderr(f"CRITICAL_TERMINATION: [HEAD_LAG_CONTINUOUS_MISMATCH] Block {b_num} {lag_msg}")
+                            raise SecurityDisciplineViolation(f"HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION: {lag_msg}")
+                        if not lag_ok:
+                            self.head_lag_violations += 1
+                            self.log_stderr(f"DROPPED_BLOCK: [HEAD_LAG_VIOLATION] Block {b_num} {lag_msg}. Dropping block from canonical ingestion.")
+                            continue
+                    last_head_wall_s = time.time()
+
+                    self.blocks_processed += 1
+                    self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
+                    cur_now_s = self.lag_guard.mock_now_s if self.lag_guard.mock_now_s is not None else time.time()
+                    self.emit_jsonl({
+                        "type": "CANONICAL_HEAD",
+                        "block_number": b_num,
+                        "block_hash": b_hash,
+                        "parent_hash": p_hash,
+                        "timestamp_s": ts,
+                        "head_lag_s": float(f"{(cur_now_s - ts):.3f}"),
+                        "wall_ns": now_wall_ns,
+                        "mono_ns": now_mono_ns,
+                        "seq": self.frames_received_total,
+                    })
+                elif topic == "logs" or (not self.sub_id_to_topic and "address" in result):
+                    self.logs_received += 1
+                    l_idx = int(result.get("logIndex", "0x0"), 16) if isinstance(result.get("logIndex"), str) else int(result.get("logIndex", 0))
+                    b_hash = str(result.get("blockHash", ""))
+                    tx_hash = str(result.get("transactionHash", ""))
+                    removed = bool(result.get("removed", False))
+                    self.emit_jsonl({
+                        "type": "FILTERED_LOG",
+                        "address": result.get("address"),
+                        "topics": result.get("topics", []),
+                        "data": result.get("data"),
+                        "block_number": result.get("blockNumber"),
+                        "block_hash": b_hash,
+                        "tx_hash": tx_hash,
+                        "log_index": l_idx,
+                        "removed": removed,
+                        "wall_ns": now_wall_ns,
+                        "mono_ns": now_mono_ns,
+                        "seq": self.frames_received_total,
+                    })
+
+    def _finalize_closeout(self, reason: str, exit_code: int) -> None:
+        duration_s = (self.end_time_ns - self.start_time_ns) / 1_000_000_000.0 if self.start_time_ns > 0 else 0.0
+        final_sha = self.hasher.hexdigest()
+        self.closeout_summary = CloseoutSummary(
+            reason=reason,
+            exit_code=exit_code,
+            total_frames_received=self.frames_received_total,
+            newheads_received=self.newheads_received,
+            logs_received=self.logs_received,
+            eth_calls_sent=self.eth_calls_sent,
+            eth_calls_succeeded=self.eth_calls_succeeded,
+            eth_calls_failed=self.eth_calls_failed,
+            disconnect_count=self.disconnect_count,
+            budget_exceeded_blocks=self.budget_exceeded_blocks,
+            head_lag_violations=self.head_lag_violations,
+            blocks_processed=self.blocks_processed,
+            start_time_ns=self.start_time_ns,
+            end_time_ns=self.end_time_ns,
+            duration_s=duration_s,
+            data_sha256=final_sha,
+            is_mock_fixture=self.is_mock_fixture,
+        )
+        # 向 stdout 输出最终 EOF 凭据
+        self.emit_jsonl({
+            "type": "CLOSEOUT_EOF",
+            "summary": self.closeout_summary.to_dict(),
+            "clock_ns": self.end_time_ns,
+        })
+        self.log_stderr(f"Closeout finalized: reason={reason}, frames={self.frames_received_total}, sha={final_sha[:16]}...")
+
+
+def build_rust_batch_touched_record(
+    block_number: int,
+    block_hash: str,
+    touched_pools: List[str],
+    amount_in: str = "1000000000000000000",
+    batch_idx: int = 0,
+) -> Dict[str, Any]:
+    """生成符合 rh-w3leg-shadow --batch-touched-jsonl 契约的批次项"""
+    return {
+        "id": f"{block_hash}_{batch_idx}",
+        "block": block_number,
+        "block_hash": block_hash,
+        "touched": touched_pools,
+        "amount_in": amount_in,
+    }
+
+
+def get_default_fake_fixture_messages() -> List[Dict[str, Any]]:
+    """生成离线确定性 mock 测试脚本流"""
+    msgs: List[Dict[str, Any]] = [
+        {"jsonrpc": "2.0", "id": 1, "result": "0xsub_heads_fixture"},
+        {"jsonrpc": "2.0", "id": 2, "result": "0xsub_logs_fixture"},
+    ]
+    cur_t = 1700000000
+    for b in range(1000, 1005):
+        cur_t += 12
+        msgs.append({
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads_fixture",
+                "result": {
+                    "number": hex(b),
+                    "hash": f"0x{b}00000000000000000000000000000000000000000000000000000000000001",
+                    "parentHash": f"0x{b-1}00000000000000000000000000000000000000000000000000000000000001",
+                    "timestamp": hex(cur_t),
+                },
+            },
+        })
+        msgs.append({
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_logs_fixture",
+                "result": {
+                    "address": f"0xpool_{b}",
+                    "topics": ["0xd78ad952246c06fe56d51a700447183fc3f3002904f21d8a0db4133474c1482f"],
+                    "data": "0x00",
+                    "blockNumber": hex(b),
+                },
+            },
+        })
+    return msgs
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="T010W-D2 只读 8548 WS 采集入口与真实 CLI (纯 Mac 开发 / Mock 验收)"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["live_ws", "fixture", "pipe_helper"],
+        default="live_ws",
+        help="运行模式: live_ws (实际WS循环), fixture (本地模拟), pipe_helper (管道过滤助手)",
+    )
+    parser.add_argument(
+        "--ws-url",
+        default="ws://127.0.0.1:8548",
+        help="Nitro 8548 WS URL (仅限 127.0.0.1/localhost:8548)",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Mac 端输出外置盘目录 (可选)",
+    )
+    parser.add_argument(
+        "--max-duration-s",
+        type=float,
+        default=1800.0,
+        help="单次运行最大秒数 (默认 1800s)",
+    )
+    parser.add_argument(
+        "--max-blocks",
+        type=int,
+        default=None,
+        help="可选处理区块上限；live 默认不限，fixture 另设小上限",
+    )
+    parser.add_argument(
+        "--fake-transport",
+        action="store_true",
+        help="使用内部 fixture transport 进行离线确定性验收",
+    )
+    parser.add_argument(
+        "--mock-disk-pct",
+        type=float,
+        default=None,
+        help="用于离线验证的模拟磁盘使用率百分比 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--mock-nice",
+        type=int,
+        default=None,
+        help="用于离线验证的模拟 nice 级别 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--mock-p4-window",
+        action="store_true",
+        help="用于离线验证的模拟 P4 窗口高负荷标志 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--pool-whitelist",
+        type=str,
+        default=None,
+        help="仅供 fixture 的逗号分隔地址白名单",
+    )
+    parser.add_argument("--pool-whitelist-file", type=Path, default=None,
+                        help="live 必填：T002 assembled pool_whitelist.json，SHA256 必须匹配批准值")
+    parser.add_argument("--pool-whitelist-stdin", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--session-id", default=None, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--stream-stdout",
+        action="store_true",
+        default=True,
+        help="是否向 stdout 输出 JSONL 流",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+
+    is_fixture = args.mode == "fixture"
+    mock_values = (args.mock_disk_pct is not None or args.mock_nice is not None or args.mock_p4_window or args.fake_transport)
+    if not is_fixture and mock_values:
+        sys.stderr.write("SECURITY_VIOLATION: MOCK_GUARDS_FORBIDDEN_IN_LIVE_MODE\n")
+        return 86
+    if not is_fixture and args.pool_whitelist is not None:
+        sys.stderr.write("SECURITY_VIOLATION: INLINE_MOCK_WHITELIST_FORBIDDEN_IN_LIVE_MODE\n")
+        return 86
+    if is_fixture and args.max_blocks is None:
+        args.max_blocks = 5
+    if not is_fixture and args.max_duration_s < 1800:
+        sys.stderr.write("SECURITY_VIOLATION: LIVE_DURATION_MUST_BE_AT_LEAST_1800_SECONDS\n")
+        return 86
+    if not is_fixture and args.max_blocks is not None:
+        sys.stderr.write("SECURITY_VIOLATION: LIVE_BLOCK_CAP_FORBIDDEN_USE_DURATION_LIMIT\n")
+        return 86
+
+    # 1. 严格安全检查
+    if not args.fake_transport and args.mode == "live_ws":
+        try:
+            validate_nitro_ws_endpoint(args.ws_url)
+        except SecurityDisciplineViolation as e:
+            sys.stderr.write(f"SECURITY_VIOLATION: {e}\n")
+            return 86
+
+    # 2. Bind live collection to the exact formal T002 input; only 20-byte addresses enter eth_subscribe.
+    whitelist: Optional[List[str]] = None
+    pool_ids: List[str] = []
+    whitelist_sha256: Optional[str] = None
+    if not is_fixture:
+        if args.pool_whitelist_stdin:
+            try:
+                raw_input = os.environ.pop("W3LEG_POOL_WHITELIST_JSON", "").encode("utf-8")
+                if not raw_input:
+                    raise SecurityDisciplineViolation("FORMAL_POOL_WHITELIST_STDIN_EMPTY")
+                whitelist, pool_ids, whitelist_sha256 = parse_formal_pool_whitelist_bytes(raw_input)
+            except SecurityDisciplineViolation as exc:
+                sys.stderr.write(f"SECURITY_VIOLATION: {exc}\n")
+                return 86
+        elif args.pool_whitelist_file is None:
+            sys.stderr.write("SECURITY_VIOLATION: FORMAL_POOL_WHITELIST_FILE_REQUIRED\n")
+            return 86
+        else:
+            try:
+                whitelist, pool_ids, whitelist_sha256 = load_formal_pool_whitelist(args.pool_whitelist_file)
+            except (OSError, SecurityDisciplineViolation) as exc:
+                sys.stderr.write(f"SECURITY_VIOLATION: {exc}\n")
+                return 86
+    elif args.pool_whitelist:
+        whitelist = [a.strip() for a in args.pool_whitelist.split(",") if a.strip()]
+
+    # 3. 初始化收集器
+    guard = HostGuardrail(
+        mock_disk_used_pct=args.mock_disk_pct,
+        mock_nice_level=args.mock_nice,
+        p4_window_active=True if args.mock_p4_window else None,
+    )
+    lag_guard = HeadLagGuardrail()
+    if args.fake_transport or args.mode == "fixture":
+        lag_guard.mock_now_s = 1700000000 + 12 * 6  # 保证 mock 时钟匹配
+
+    budget = PoolGetterBudget()
+
+    transport = None
+    if args.fake_transport or args.mode == "fixture":
+        transport = FakeWsTransport(scripted_messages=get_default_fake_fixture_messages())
+
+    collector = NitroWSShadowCollector(
+        ws_url=args.ws_url,
+        guardrail=guard,
+        lag_guard=lag_guard,
+        budget=budget,
+        is_mock_fixture=is_fixture,
+        stream_to_stdout=args.stream_stdout,
+        transport=transport if is_fixture else None,
+        pool_address_whitelist=whitelist,
+        pool_ids=pool_ids,
+        whitelist_sha256=whitelist_sha256,
+    )
+
+    collector.emit_jsonl({
+        "type": "INPUT_BINDING",
+        "whitelist_sha256": whitelist_sha256 or "FIXTURE_ONLY",
+        "address_count": len(collector.pool_address_whitelist),
+        "transport_address_subset": collector.pool_address_whitelist,
+        "state_quote_supported_count": 0,
+        "state_quote_support": "NONE_TRANSPORT_ONLY",
+        "pool_id_count": len(pool_ids),
+        "unsupported_pool_ids_sha256": hashlib.sha256("\n".join(pool_ids).encode("ascii")).hexdigest(),
+        "pool_id_support": "UNSUPPORTED",
+        "unresolved_manager_or_type": "SKIPPED_UNSUPPORTED",
+    })
+
+    # 4. 运行异步采集主循环
+    summary = asyncio.run(
+        collector.run_collector_loop(
+            max_duration_s=args.max_duration_s,
+            max_blocks=args.max_blocks,
+        )
+    )
+
+    if args.out_dir is not None:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        summary_file = args.out_dir / "CLOSEOUT_SUMMARY.json"
+        summary_file.write_text(json.dumps(summary.to_dict(), indent=2), encoding="utf-8")
+
+    return summary.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

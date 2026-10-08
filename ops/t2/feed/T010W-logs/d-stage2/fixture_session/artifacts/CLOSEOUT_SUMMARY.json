@@ -1,0 +1,23 @@
+{
+  "reason": "TRANSPORT_EOF_REACHED",
+  "exit_code": 0,
+  "total_frames_received": 12,
+  "newheads_received": 5,
+  "logs_received": 5,
+  "eth_calls_sent": 0,
+  "eth_calls_succeeded": 0,
+  "eth_calls_failed": 0,
+  "disconnect_count": 0,
+  "budget_exceeded_blocks": 0,
+  "head_lag_violations": 0,
+  "blocks_processed": 5,
+  "timing": {
+    "start_time_ns": 1791482007231867000,
+    "end_time_ns": 1791482007246607000,
+    "duration_s": 0.01474
+  },
+  "evidence": {
+    "data_sha256": "5e60c8e8f9be937ee890dbebb1e6a4f87318fac855f143e51f2a77ad8947961c",
+    "source_attribute": "FIXTURE"
+  }
+}

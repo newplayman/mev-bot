@@ -1,0 +1,13 @@
+{
+  "session_dir": "ops/t2/feed/T010W-logs/d-stage2/fixture_session",
+  "total_stream_lines": 11,
+  "byte_count": 3855,
+  "stream_sha256": "eebdce4d55f00c51d975aa9ca15fbb8e19869ce5be978dd38d0fe40cb5ab474a",
+  "closeout_timestamp_ns": 1791482007000000000,
+  "counts": {
+    "canonical_heads": 5,
+    "filtered_logs": 5,
+    "closeout_eofs": 1
+  },
+  "eof_marker": {"clock_ns": 1791482007246607000, "summary": {"blocks_processed": 5, "budget_exceeded_blocks": 0, "disconnect_count": 0, "eth_calls_failed": 0, "eth_calls_sent": 0, "eth_calls_succeeded": 0, "evidence": {"data_sha256": "5e60c8e8f9be937ee890dbebb1e6a4f87318fac855f143e51f2a77ad8947961c", "source_attribute": "FIXTURE"}, "exit_code": 0, "head_lag_violations": 0, "logs_received": 5, "newheads_received": 5, "reason": "TRANSPORT_EOF_REACHED", "timing": {"duration_s": 0.01474, "end_time_ns": 1791482007246607000, "start_time_ns": 1791482007231867000}, "total_frames_received": 12}, "type": "CLOSEOUT_EOF"}
+}

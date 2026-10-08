@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-node-prep
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 24 items
+
+tests/test_w3leg_node_adapter.py::test_host_guardrail_disk_and_p4 PASSED [  4%]
+tests/test_w3leg_node_adapter.py::test_poolgetter_budget_limits PASSED   [  8%]
+tests/test_w3leg_node_adapter.py::test_dynamic_tick_range_model PASSED   [ 12%]
+tests/test_w3leg_node_adapter.py::test_three_pool_consistency_gate_and_reorg PASSED [ 16%]
+tests/test_w3leg_gate_verdict.py::test_gate_verdict_filters_ineligible_records PASSED [ 20%]
+tests/test_w3leg_gate_verdict.py::test_zero_denominator_degeneracy PASSED [ 25%]
+tests/test_w3leg_gate_verdict.py::test_sufficient_sample_verdict PASSED  [ 29%]
+tests/test_w3leg_node_prep.py::test_nitro_ws_endpoint_validation PASSED  [ 33%]
+tests/test_w3leg_node_prep.py::test_shadow_rpc_method_allowlist PASSED   [ 37%]
+tests/test_w3leg_node_prep.py::test_pool_getter_decoder_v2_v3 PASSED     [ 41%]
+tests/test_w3leg_node_prep.py::test_nitro_ws_single_connection_multiplex_and_closeout PASSED [ 45%]
+tests/test_w3leg_node_prep.py::test_guardrails_active_branches PASSED    [ 50%]
+tests/test_w3leg_node_prep.py::test_rust_batch_touched_record_contract PASSED [ 54%]
+tests/test_w3leg_node_prep.py::test_anti_whitewashing_fixture_source_attribution PASSED [ 58%]
+tests/test_w3leg_node_prep.py::test_nitro_ws_single_connection_out_of_order_sub_ids PASSED [ 62%]
+tests/test_w3leg_node_prep.py::test_logs_subscription_address_whitelist_enforced PASSED [ 66%]
+tests/test_w3leg_node_prep.py::test_fake_mode_rejects_missing_transport PASSED [ 70%]
+tests/test_w3leg_node_prep.py::test_guardrail_nice_level_check_all_fails PASSED [ 75%]
+tests/test_w3leg_node_prep.py::test_p4_window_appears_during_active_session PASSED [ 79%]
+tests/test_w3leg_node_prep.py::test_head_lag_drops_single_block_but_continues PASSED [ 83%]
+tests/test_w3leg_node_prep.py::test_head_lag_continuous_mismatch_terminates_session PASSED [ 87%]
+tests/test_w3leg_node_prep.py::test_ws_endpoint_rejects_85480_and_bad_port PASSED [ 91%]
+tests/test_w3leg_node_prep.py::test_stop_script_identity_and_pid_audit_preserved PASSED [ 95%]
+tests/test_w3leg_node_prep.py::test_start_script_no_node_disk_write_contract PASSED [100%]
+
+============================== 24 passed in 0.13s ==============================
