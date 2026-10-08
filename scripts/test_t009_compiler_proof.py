@@ -1,0 +1,47 @@
+import importlib.util
+from pathlib import Path
+
+MODULE_PATH = Path(__file__).with_name('t009_compiler_proof.py')
+spec = importlib.util.spec_from_file_location('t009_compiler_proof', MODULE_PATH)
+proof = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(proof)
+
+def cbor_runtime(logic: bytes, digest: bytes, extra: bytes = b'') -> bytes:
+    # CBOR map: {"ipfs": byte-string(34), "extra": byte-string(variable length)}
+    assert len(digest) == 34
+    payload = b'\xa2\x64ipfs\x58\x22' + digest + b'\x65extra\x58' + bytes([len(extra)]) + extra
+    return logic + payload + len(payload).to_bytes(2, 'big')
+
+def test_dynamic_cbor_lengths_and_metadata_changes_flip_result():
+    a = cbor_runtime(b'logic', b'\x12\x20' + b'a'*32, b'x')
+    b = cbor_runtime(b'logic', b'\x12\x20' + b'b'*32, b'longer')
+    result = proof.analyze(a, b)
+    assert result['raw_cbor']['cbor_length_bytes'] != result['compiled_cbor']['cbor_length_bytes']
+    assert result['raw_cbor']['logic_length_bytes'] == 5
+    assert result['compiled_cbor']['logic_length_bytes'] == 5
+    assert result['logic_bytes_equal'] is True
+    assert result['cbor_ipfs_equal'] is False
+    assert result['verdict'] == 'LOGIC_BYTES_IDENTICAL_CBOR_METADATA_DIFF'
+
+def test_invalid_cbor_is_unknown_and_never_fixed_offset_sliced():
+    malformed = b'logic' + b'\xa1\x64ipfs' + b'\x00\x02'
+    parsed = proof.extract_auxdata(malformed)
+    assert parsed['parse_status'] == 'Unknown'
+    assert parsed['logic_length_bytes'] is None
+    result = proof.analyze(malformed, b'logic other')
+    assert result['cbor_parseable_both'] is False
+    assert result['logic_bytes_equal'] is None
+    assert result['verdict'] == 'BYTECODE_DIFF'
+
+def test_empty_denominator_is_degenerate_and_excluded():
+    result = proof.analyze(b'', b'abc')
+    assert result['degenerate'] is True
+    assert result['verdict'] == 'DEGENERATE'
+    assert result['compared_bytes'] == 0
+
+def test_metadata_field_change_changes_pointer_audit():
+    equal = proof.diff_metadata({'settings': {'optimizer': {'runs': 200}}}, {'settings': {'optimizer': {'runs': 200}}})
+    changed = proof.diff_metadata({'settings': {'optimizer': {'runs': 200}}}, {'settings': {'optimizer': {'runs': 201}}})
+    assert equal['differing_pointer_count'] == 0
+    assert changed['differing_pointer_count'] == 1
+    assert changed['differences'][0]['pointer'] == '/settings/optimizer/runs'
