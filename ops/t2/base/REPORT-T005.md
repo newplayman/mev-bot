@@ -1,12 +1,12 @@
 [DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
 结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
-机会证据：PublicNode/Tenderly 本轮 1/10/100/1000-block logs 成功；Base mainnet 429、developer-access 503；三个端点约 100k 历史 eth_call 成功。
+机会证据：PublicNode/Tenderly 的 1/10/100/1000-block logs 成功；mainnet、developer-access、Tenderly 在 knownswap 目标高度 51666924（参考 head 52344937，深度 678013）均返回 WETH decimals `0x12`。
 限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；本快照 Alchemy 占比 2.29%，账户基线仍 unknown；不把小样本外推为持续可用性。
 下一步：root 已验收并合并客户端；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
 
 ## 实现
 - `research/base/rpc_pool.py` 提供公共优先 JSON-RPC、chain ID 与头滞后守卫、能力/深度路由、加权轮询、熔断恢复、周期复测、Alchemy 兜底原因、logs 自动跨源抽样对账与争议异常；日志争议不会被普通重试吞掉。
-- 公共 endpoint 与能力配置分别由 `research/base/public_rpc_endpoints.json`、`research/base/public_rpc_capability_manifest.json` 驱动。未测能力不作为通用支持；归档历史上限仅记录本轮成功验证的 100,000 blocks。
+- 公共 endpoint 与能力配置分别由 `research/base/public_rpc_endpoints.json`、`research/base/public_rpc_capability_manifest.json` 驱动。未测能力不作为通用支持；归档历史上限仅记录本轮成功验证的 678,013 blocks；后续定向实测作为同一个目标高度证据记录，不外推到更远区间。
 - Blockscout `get_json` / `get_blockscout_logs` / `get_address_logs` 限定官方 host/path；Etherscan `module=logs&action=getLogs` 与 v2 全量 `next_page_params` 原样透传。返回 metadata 关联 provider/request_id/attempt_id。
 - RPC/REST/WS 共用外置账本；每 attempt 的 `begin` 唯一计数，outcome 共用 ID 不重复累计。账本 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`（336 行、168 begin attempts）；快照 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.json`。探测文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json`。探测计数含健康/周期调用：provider begin 数 base_public 50、base_publicnode 50、base_developer_access 29、base_tenderly 29、Blockscout 4、PublicNode WS 2、Flashblocks WS 4。
 - OP 没有任何网络请求。所有实际请求使用固定 UA `Mozilla/5.0 base-research/0.1`，没有更换 IP/代理/身份。Alchemy 占比目标无法由定向端点探测验证，不能声称低于 10%。
@@ -24,3 +24,7 @@
 
 ## 日用量快照（2026-10-08T17:08:26Z 截止）
 本段仅读 canonical shared JSONL 一次，按 `outcome=begin` 每 attempt 计数；账本读取时为 88,298 bytes、350 行，其中 175 begin attempts。快照文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/rpc_usage_summary.json`；T-003b/c 仍可能追加，所以此快照只对应冻结截止时间。公共 RPC 160 (91.43%)、Alchemy 4 (2.29%)、REST 5 (2.86%)、WS 6 (3.43%)，OP 0。Alchemy 兜底原因字段记录 `all_public_failed` 3 次；其余一次 chainId 校验 attempt 没有兜底原因字段。Alchemy methods 为 eth_blockNumber 1、eth_chainId 2、eth_getBlockByNumber 1；公开方法 CU 表估算 30 CU (占公开 30M CU 额度 0.0001%)，真实账户起始用量与账户占比仍 unknown。所有 provider method-weighted CU 是 4,752，包含公共端点，不能当作 Alchemy 账单。REST 的 `address_logs` / `blockscout_get` 与 WS 的 `websocket_first_frame` 无可直接套用的 JSON-RPC CU，标 unknown。未合并旧 `T-005/rpc_usage.json/jsonl`，也未改写此前日行。
+
+
+## 同块 archive 能力窄核验（2026-10-08T17:11:59Z）
+`knownswap` 目标块 51666924，参考 head 52344937，差值 678,013 blocks。RpcPool 经三家公共 HTTP provider 各发一个 WETH `decimals()` `eth_call`，全部返回 `0x12`。request/attempt IDs：mainnet `f4990cfe24ae4fd4ab48fa598a0229ab` / `b037c84e55884b8cb18cb9313bcf18c3`；developer-access `8ecf0132eba9411eadf2a0e4bcd6534f` / `dacadde0cec342038bf2ce3942eebf38`；Tenderly `e78bef782a33477d914f96d0f7bd256d` / `6d13c1bdd0af425184f96d0f7bd256d`。外置原始记录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/archive_target_probe_20261008T1712Z.json`，统一账本仍为 `shared/base_rpc_requests.jsonl`。临时 probe 深度边界为 678,013，仅测试进程内设置；本次成功后 manifest 持久记该实测深度和 reference head，不宣称更深历史能力。此前一次本地 route eligibility 拒绝因缺少 `last_head`，ledger 无新增 begin、未触网；记录在 `archive_target_probe.json`。无 Alchemy/OP 请求。
