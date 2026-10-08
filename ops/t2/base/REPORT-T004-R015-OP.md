@@ -1,8 +1,8 @@
-[DONE] R015 OP Morpho 地址日志分页进行中；截至page 47仍未命中Liquidate topic。
-样本：复用旧4页并新增47页，已取2,550返回行；精确去重/冲突数以外置scan_state为准，Liquidate命中0。
-覆盖：目前连续页已到2026-10-03附近，仍未覆盖30日下界2026-09-08T23:08:17Z；Blockscout indexed head未证，不宣称全量。
+[DONE] R015 OP Morpho 地址日志分页进行中；截至page 103仍未命中Liquidate topic。
+样本：复用旧4页并新增103页，5,350返回行/5,339唯一log key/11重复/0 payload冲突；Liquidate命中0。
+覆盖：已连续覆盖2026-09-29T13:39:01Z至2026-10-08T22:59:45Z，30日下界为2026-09-08T23:08:17Z；indexed head未证，不宣称全量。
 交叉核验：一个普通事件Alchemy单条日志与Blockscout canonical payload相同；公共OP RPC对该单块请求403，故没有公共第二份日志响应。
-预算与守卫：PRO attempt≤600（含失败）、raw≤300MiB、共享0.1 RPS、3连失败及2026-10-09T06:00Z硬停止；当前分页进程继续，代码修正版供安全断点续跑。
+预算与守卫：已记PRO attempt=104（含本轮新请求前持久化的计数）、raw 12.3MB/300MiB、共享0.1 RPS、3连失败及2026-10-09T06:00Z硬停止；修正版PID 70163、exec session 5384继续运行。
 
 ## 窗口与接口
 
@@ -14,7 +14,7 @@
 
 head冻结由 `RpcPool.call_with_meta('optimism','eth_blockNumber',[])` 与固定高度 `eth_getBlockByNumber` 完成，ID分别为 `f2342d68983a4272b2fda2c3ea3f84c4`、`d0e209ce662e4cb39cf67d61efbb5596`。新 PRO 页全部通过 `RpcPool.get_blockscout_pro_address_logs('optimism', MORPHO, page=cursor, return_meta=True)`，默认共享snapshot ledger为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json`；新原页、meta、freeze、checkpoint与每页request/attempt ID均保存在 `T-004/OP-r015/{raw,meta}` 外置目录。首页request `2381fee6f4ca4cd685a194f522f295db`，余下9页ID列在外置 `checkpoint_10.json`。首页50条中topic命中0；旧4页topic命中0；新增10页topic命中均0。合并复核为700条返回行、689唯一log key、11重复、冲突0、Liquidate 0。窗口内唯一日志覆盖区块 `157857707–157950804`（UTC `2026-10-06T19:16:31Z–2026-10-08T22:59:45Z`），离30日下界仍缺约28天；这只是早期分页checkpoint，不是无清算结论。
 
-当前cursor及断点保存在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/scan_state.json`；首个冻结checkpoint在 `checkpoint_10.json`。collector `research/base/scan_morpho_op_r015.py` 已更新为按请求前持久化PRO attempt（失败计入600）、06:00Z硬停止、异常仅保存error_type与可用request/attempt ID、按raw文件字节求和并在写入前执行300MiB检查。当前已运行进程加载的是旧代码，继续到页级安全边界；之后如需resume使用修正版。当前状态随分页更新。`python3 -m py_compile research/base/scan_morpho_op_r015.py` 与 `git diff --check` 通过。实际捕获至今无Liquidate事件，因此没有market/borrower/liquidator/amount/gas/净利样本；这不证明近期无清算。
+当前cursor及断点保存在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/scan_state.json`；首个冻结checkpoint在 `checkpoint_10.json`。collector `research/base/scan_morpho_op_r015.py` 已更新为按请求前持久化PRO attempt（失败计入600）、06:00Z硬停止、异常仅保存error_type与可用request/attempt ID、按raw文件字节求和并在写入前执行300MiB检查。旧PID 67581在page64安全写盘后由SIGINT停止；修正版PID 70163从保存游标续跑，无重复页。`python3 -m py_compile research/base/scan_morpho_op_r015.py` 与 `git diff --check` 通过。实际捕获至今无Liquidate事件，因此没有market/borrower/liquidator/amount/gas/净利样本；这不证明近期无清算。
 
 单事件公共抽核实际记录在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/meta/public_single_log_crosscheck.json`：OP publicnode `eth_getLogs` 返回403（request `b4f88a6ea90845dbb5bd14aa7461ed75`），随后RpcPool对Alchemy仅一次 `eth_getLogs` 获得一条候选日志（request `6f0aee10a1c24fa197a73f109aec2ab7`），canonical payload匹配。该普通事件不属于Liquidate topic；单条核验不改变主来源分页覆盖限制。
 
