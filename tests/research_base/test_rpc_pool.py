@@ -267,19 +267,24 @@ class RpcPoolTests(unittest.TestCase):
             with patch("urllib.request.urlopen",side_effect=fake_open):
                 detail=pool.get_blockscout_pro_transaction("optimism",tx_hash,resource="transaction")
                 logs=pool.get_blockscout_pro_transaction("optimism",tx_hash,resource="logs")
+                internal=pool.get_blockscout_pro_transaction("optimism",tx_hash,resource="internal-transactions",
+                    page={"block_number":123,"index":7,"items_count":50,"transaction_index":2})
             self.assertEqual(detail["body"]["hash"],tx_hash)
             self.assertEqual(logs["body"]["next_page_params"],None)
+            self.assertEqual(internal["body"]["next_page_params"],None)
             self.assertEqual([r.full_url for r in calls],[
                 f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}",
-                f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}/logs"])
+                f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}/logs",
+                f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}/internal-transactions?block_number=123&index=7&items_count=50&transaction_index=2"])
             self.assertTrue(all(r.get_header("Authorization")=="Bearer "+secret for r in calls))
             self.assertTrue(all(secret not in r.full_url for r in calls))
             self.assertTrue(all(r.get_header("User-agent")=="Mozilla/5.0 base-research/0.1" for r in calls))
-            self.assertTrue(all(x["provider"]=="blockscout_pro" and x["request_id"] and x["attempt_id"] for x in (detail,logs)))
+            self.assertTrue(all(x["provider"]=="blockscout_pro" and x["request_id"] and x["attempt_id"] for x in (detail,logs,internal)))
             events=[json.loads(s) for s in ledger.with_suffix(".jsonl").read_text().splitlines()]
             self.assertEqual([(e["method"],e["outcome"]) for e in events], [
                 ("blockscout_pro_tx_transaction","begin"),("blockscout_pro_tx_transaction","success"),
-                ("blockscout_pro_tx_logs","begin"),("blockscout_pro_tx_logs","success")])
+                ("blockscout_pro_tx_logs","begin"),("blockscout_pro_tx_logs","success"),
+                ("blockscout_pro_tx_internal_transactions","begin"),("blockscout_pro_tx_internal_transactions","success")])
             self.assertNotIn(secret,ledger.with_suffix(".jsonl").read_text())
             pool.close()
 
@@ -291,6 +296,8 @@ class RpcPoolTests(unittest.TestCase):
                 pool.get_blockscout_pro_transaction("optimism","0x123",resource="transaction")
             with self.assertRaises(ValueError):
                 pool.get_blockscout_pro_transaction("optimism","0x"+"ab"*32,resource="raw-trace")
+            with self.assertRaises(ValueError):
+                pool.get_blockscout_pro_transaction("optimism","0x"+"ab"*32,resource="internal-transactions",page={"apikey":"not-allowed"})
             self.assertEqual(pool.endpoints,[])
             pool.close()
 

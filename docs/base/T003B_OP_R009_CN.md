@@ -39,3 +39,12 @@ OP 主网官方部署页列出 PoolTogether TpdaLiquidationPairFactory 地址 `0
 在后续R-007获准的只读检查中，OP公共RPC对两次receipt请求的HTTP 403由Blockscout PRO补证了其中第一笔：`0xde00ae7d54892e97e29f03216257b41977a43cfee19377e815aacde7007993fa`。外置响应目录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r007-receipt/` 包含transaction、logs、token-transfers和internal-transactions四份完整响应与各自请求元数据。四次PRO请求ID为 `72bb578b82f54a279c5209c47dff91c5`、`37470eaa6a6a4333bfa9b0c9e723f222`、`379d09e25b184ea3bb7843e468046bd6`、`2b06be1a11b74a6d9dc13842eec23e9f`。
 
 该笔成功交易的sender收到851780831273 wei WETH，Blockscout记录执行gas费21032254945 wei及L1 data fee 90287797127 wei，总费111320052072 wei。若按WETH可1:1赎回ETH计值，fee-adjusted结果为740460779201 wei ETH-equivalent；它不是native ETH收款，且仅代表这一笔。详情、转账闭环、空internal-transactions页、credit剩余以及client ledger ID见 `ops/t2/base/REPORT-T003b-OP.md` 本线R-007小节。
+
+
+## R-008 OP factory 与活跃 WETH/OP 增量
+
+由原factory地址日志页的下一cursor补24条后，factory address logs累计74条PairCreated、74个唯一pair地址；每条topic0符合PairCreated签名，data中的`targetAuctionPeriod`按官方ABI为`uint64`解码有效，最终cursor为空。factory分页汇总、完整地址列表和request metadata见外置 `T-003b/OP-r008-history/factory_paircreated_coverage.json`。
+
+从其中抽取WETH/OP两个pair `0x7819d285f096ec6f9598463efbd8297615ead0a3`、`0xbb15bce7e4a076d2606838dcee60de84f06b0611`，各只取一页，分别有50条SwappedExactAmountOut日志；两页均有next cursor，所以只能证明抽样窗口内近期活跃。对第一个pair的最新事件只核验一笔交易：`0x1edb0d055efc4ce2beafd83262de81c95573c4fa47112c6d7424edada19bdb49`。transaction status为ok，tx.from收到7,229,896,199 wei WETH；actual total fee为1,878,818,235 wei，其中执行fee 321,945,780 wei、L1 fee 1,556,872,455 wei。按1:1 WETH/ETH计值差额是5,351,077,964 wei ETH-equivalent，但不是native ETH收款或已证明全项净利。
+
+Blockscout internal-transactions首页返回50项且均`value=0`，但还有cursor。唯一一次继续页请求遇到canonical-ledger记录的`HTTPError_500`，未重试，故native内部流仍不完整、净ETH保持unknown。本轮7 PRO地址日志/交易查询请求ID、原文路径、cursor、失败记录及两项安全分页测试均见 `ops/t2/base/REPORT-T003b-OP.md` 的R-008节。

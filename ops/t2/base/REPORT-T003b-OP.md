@@ -1,3 +1,44 @@
+[DONE] T-003b-OP R-008 历史小样本：补完 factory PairCreated 事件页，确认74个唯一pair；两组WETH/OP pair首页各有50笔Swap。
+机会证据：所选近期交易sender收到7,229,896,199 wei WETH；实际fee为1,878,818,235 wei（执行费321,945,780 + L1费1,556,872,455）。
+若将WETH按1:1 ETH计值，该笔可观测sender WETH奖励减fee为5,351,077,964 wei ETH-equivalent；非native ETH收入，不能据此独立定论净利。
+限制：internal-transactions首页50项均value=0，但仍有cursor；下一页返回HTTP 500，故native内部流未完整，净ETH仍unknown。Pair历史仅查每地址首页。
+下一步：保留此sender/费用候选，不重试cursor失败；后续需另有成功trace/receipts闭环。7次PRO请求、0公共RPC、0Alchemy；最后一个成功响应credits_remaining 99,060。
+
+## R-008 OP factory / WETH-OP 增量样本
+
+使用同一授权 Blockscout PRO OP(10)来源，所有请求由RpcPool固定 host/resource/hash allowlist发出，并写 canonical ledger。官方 Blockscout OpenAPI 的地址级 `/api/v2/addresses/{address_hash}/logs` 与交易 `/api/v2/transactions/{transaction_hash}`、`/logs`、`/token-transfers`、`/internal-transactions` 是本轮读取范围。无Base PRO、无Alchemy、无新增公共JSON-RPC请求。
+
+### Factory PairCreated coverage
+
+续取原 factory 页 `factory_address_logs_page1.json` 给出的 cursor `{index:50, block_number:120450343, items_count:50}`。第二页 request `a6da26b7661e43db9333ff21087870c4` / attempt `c26110cbd6f04842bccb46ba310ceb40` 成功返回24 logs，`next_page_params=null`，header `credits_remaining=99210`。page1的50条与page2的24条合计74条；离线检查确认 topic0均为 `0x57c71cbcfa37f75c7ca5e8ceac93556a3d5f068376e5257a50127214ea2ed966`（PairCreated），topic1对应74个唯一pair地址。按官方factory事件ABI解码每条data的 `uint64 targetAuctionPeriod` 字段，74条均落在uint64范围内。没有声明此事件之外存在更多历史页；当前factory地址日志该cursor已经自然结束。逐pair明细与页meta保存在外置 `OP-r008-history/factory_paircreated_coverage.json`。
+
+### 两组 WETH/OP pair 首页
+
+从factory事件里选取tokenIn WETH `0x4200000000000000000000000000000000000006`、tokenOut OP `0x4200000000000000000000000000000000000042` 的两个pair，各仅取最新日志首页：
+
+| pair / 创建区块 | 首页请求ID | logs | 当前页区块范围 | cursor |
+|---|---|---:|---|---|
+| `0x7819d285f096ec6f9598463efbd8297615ead0a3` / 138841694 | `8b5838e114994a2ea246d8cca5ddb25e` | 50 Swap | 139098238–157142018 | 有 |
+| `0xbb15bce7e4a076d2606838dcee60de84f06b0611` / 118934069 | `ae635e6bc352428ead51f0d78562ada1` | 50 Swap | 120529793–154127539 | 有 |
+
+这两页都返回活跃 SwappedExactAmountOut 事件，但每个pair均仍有分页cursor，因此只是近端抽样，不是完整历史或全74pair画像。按root要求只对第一个pair最新事件关联的一笔交易 `0x1edb0d055efc4ce2beafd83262de81c95573c4fa47112c6d7424edada19bdb49` 做链上浏览器数据核验。
+
+### 单笔实际资产与费用
+
+Blockscout transaction返回status `ok`、block `157142018`、sender `0x723d2F5cbA5444cC222Ae069e8Cc8544dDC1899d`、top-level `value=0`、gasUsed `561860`、gasPrice `573 wei`。其实际fee `1878818235 wei` 恰等于执行费 `gasUsed × gasPrice = 321945780 wei` 加L1 data fee `1556872455 wei`。接口给出 `l1_gas_used=3400`、`l1_gas_price=49283327 wei`。
+
+Pair日志里的event sender/receiver为执行合约 `0x37425969a191B9bc3baC9e3eD294c71Fe6eAb470`，与tx.from不是同一个身份。该事件记录 `amountOut=240347368564328`、`amountIn=649988116`；这是不同代币的raw数量，不相减作为利润。Token transfers页有6笔转账，其中sender直接获得 `7229896199 wei WETH`；该笔没有sender向外的token transfer记录。WETH从中间合约 `0x443055D94D119c46B6d74CD68a04C933F17B6A78` 向执行合约转入 `11440877965 wei`，再分出 `649988116`、`3560993650`、`7229896199 wei`，三项和精确等于转入量。OP token另有 `240347368564328 wei` 先转入执行合约、同量转出至另一合约。这里只报告可观察的账户与transfer数据，不推断中间合约业务角色。
+
+如按WETH可1:1赎回ETH估值，sender直接取得的WETH减交易实际总fee后留下 `5351077964 wei` ETH-equivalent。该值仍是基于WETH/ETH平价的单笔sender资产增量估算，不是native ETH转账，也不是扣除所有可能内部流后已闭环的最终利润。
+
+### Native trace缺口与本轮请求
+
+`/internal-transactions`首页request `196de71b9b6143e39bf3db2d32124e0a` / attempt `d8a7835f7ec24cff90993d29aa230ef8`返回50 items、page1全部value=0，但next cursor为 `{index:50, block_number:157142018, items_count:50}`。只对这个官方cursor作了一次继续请求，request `8a20b53c34584e26abb7f00edfdd88d7` / attempt `9785593542e04b3383e6016efadca7c0`，canonical ledger安全reason `HTTPError_500`；没有重试。故后续internal calls与可能的native流未核完，净ETH/native reward保持unknown。
+
+本轮7个PRO请求IDs：factory `a6da26b7661e43db9333ff21087870c4`；两个pair logs `8b5838e114994a2ea246d8cca5ddb25e`、`ae635e6bc352428ead51f0d78562ada1`；样本交易详情 `709e186acd034519b368178514803e3`、token transfers `f0db153fd6ed42bc9c087418af91e5d8`、internal page1 `196de71b9b6143e39bf3db2d32124e0a`、internal page2失败 `8a20b53c34584e26abb7f00edfdd88d7`。尝试ID、开始/结果UTC、响应原文及summary保存外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r008-history/`；canonical ledger位于 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。最后一个成功credits_remaining header为99060，页2失败未返credit header；账号共享与其他agent可能并发，余额差不归因到每次请求。
+
+客户端分页仅增加被安全白名单约束的cursor参数支持；本轮抽跑 `test_blockscout_pro_transaction_resources_are_fixed_and_ledgered` 与 `test_blockscout_pro_transaction_rejects_unlisted_inputs`：2 passed，32 deselected。官方接口定义见[Blockscout v2 OpenAPI](https://github.com/blockscout/blockscout-api-v2-swagger/blob/main/swagger.yaml)。
+
 [DONE] T-003b-OP R-007 收据闭环小样本：Blockscout PRO 补回一笔此前公共 RPC 403 的交易详情、7条日志、3笔WETH转账及费用字段。
 机会证据：tx.from `0x97ce…5c1b` 收到 `851780831273` wei WETH；执行费 `21032254945` wei + L1 data fee `90287797127` wei = API报告费用 `111320052072` wei。
 若将可赎回WETH按1:1 ETH计值，本交易 sender 的WETH奖励减掉交易总费为 `740460779201` wei（约 `0.000000740460779201` ETH-equivalent）；非native ETH直接收入。
