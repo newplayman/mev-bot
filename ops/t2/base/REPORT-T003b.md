@@ -1,17 +1,43 @@
-[BLOCKED] T-003b 等待 T-005 统一 Blockscout adapter
+[BLOCKED] T-003b 全历史覆盖不足，继续有界采集
+结论：当前新采样仅覆盖首个pair的1,000块空窗口；对91-pair总体仍证据不足。
+证据：Tenderly成功返回0条；PublicNode 91-address查询403；Blockscout v2/getLogs两次TLS EOF，IDs见统一ledger。
+下一步：复核T003c同窗双源known-swap证据，再扩大能成功的公共logs窗口并更新覆盖/竞争画像。
+待批：只有需The Graph API key交叉核对时才由用户申请免费key；主来源扫描不依赖它。
 
-已完成无网络的数据管道框架和官方来源核对；尚未采集历史日志。R004 要求 T-005 公共池 + Blockscout 先验收。本地只读观察到 T005 草稿 `get_address_logs(chain,address,page=...)` 能触达 v2 地址日志，但暂未提供兼容 `module=logs&action=getLogs`，而其游标参数接口尚不能表达完整 `next_page_params`。已将接口需求发给 root。
+## 冻结窗口与实际请求
 
-实现位于 `research/base/blockscout_census.py`，不包含网络传输、不直连或独立计数；等待由 T-005 RpcPool adapter 注入页读取函数。官方文档确认兼容 getLogs 每次最多 1,000 条，v2 地址日志响应含 `next_page_params`。具体 URL、cursor 与错误语义仍需由通过验收的 adapter 实测并写入运行 spec。
+Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`。高度由 `base_public` 的 `eth_blockNumber` request `ea42c8e8195442a79925fa59119bfe82` 取得；hash 由 `alchemy_base` 兜底 `eth_getBlockByNumber` request `aa57d88b1ac84972b31169fe8aa2bfbb` 取得，ledger 明记 `reason=all_public_failed`。Tenderly head `52345018` request `8a58a944938e4d278e7200283f84ba71`，高于 cutoff。
 
-T005 执行器已给出 `get_blockscout_logs(chain, address, params, api='v2'|'etherscan', return_meta=True)` 接口，v2 `next_page_params` 原样透传并返回 pool request/attempt ID；但 T-005 尚未验收，root 明确要求现在只做 adapter/mock，不发真实请求。按抽读意见已规范 hex/decimal `logIndex`、检查同键事件 payload 冲突、过滤 cutoff 窗口并保留 raw 越界页、要求相同 query fingerprint；完成证明还需 cutoff block 和 Blockscout indexed head 的请求 ID、来源、高度/哈希字段匹配，不能只靠传入数值。v2 缺 blockHash 时不合成，按 coverage 缺口处理。加入离线解码、交易聚类和 priced-only 分位数汇总。验证命令 `python3 -m unittest discover -s tests -p 'test_blockscout_census.py' -v` 的 9 项通过；重点 `test_v2_adapter_preserves_full_cursor_and_pool_request_metadata`、`test_etherscan_adapter_pages_capped_results`、`test_payload_conflict_for_same_identity_is_a_dispute`、`test_unverified_indexed_head_cannot_prove_completion_and_post_cutoff_is_excluded`。`python3 -m py_compile research/base/blockscout_census.py`、`git diff --check`、`python3 research/base/blockscout_census.py --preflight` 均通过。preflight 实际输出确认 91 pairs，5 GiB 上限、初始 3,000 次预算可续跑；请求估算仍 unknown，网络请求计数为 0。
+正式请求均由合并后的 T005 `RpcPool.from_env` 发出，实际 request/attempt 事件唯一台账为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`。本轮证据如下：
 
-旧 factory 尚未确认。当前官方 Base 页面列出 factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`，但其当前部署信息不足以排除历史 factory；后续必须核 Blockscout 创建记录和官方历史部署材料。当前 pair 种子来源为外置 `base-research-data/T-003/base_current_factory_pairs.jsonl`，需运行时复核 91 行与地址完整性。
+| 请求 | 地址/范围 | 结果 |
+|---|---|---|
+| `0fddad985675427a9405b13eaa21d297` | pair `0xeba6aa26ea2c51874a467cc310181617b3a4a266`，v2 地址页首游标 | `URLError_SSLEOFError`；attempt `b45ab75de73a4b38a44dde41702d9cf3` |
+| `67aefe5d311e434b98ad93d240bed457` | 同 pair，`module=logs&action=getLogs`，`52343938–52344937` | `URLError_SSLEOFError`；attempt `0bd6b4d5e6874272943cd7a8ff2a5185` |
+| `f0a5390fd63d4be886b7668a0174743d` | PublicNode，91个pair地址 OR-filter，`52343938–52344937` | HTTP 403；attempt `6316e6d9cfbc4daeb0f57c9fdc9c8421` |
+| `61331138ba2c4d8db16610616926040f` | Tenderly，单 pair `0xeba6…a266`，`52343938–52344937` | 成功，0条；attempt `e322ae48ff404a619414519141ca4492` |
 
-当前没有冻结 cutoff、API request ID、扫描日志、coverage 结果、竞争者统计或 PnL 数值；不得将任何数字解释成全历史结果。网络请求预算计数为“尚未开始”，最终用量仅读取 RpcPool ledger。待数据阶段启动时需保存 raw pages/cursors/checkpoints、source-specific coverage/dispute、spec hash、cutoff hash，并在外置 `base-research-data/T-003b/` 控制总量小于 5 GB。
+单 pair × 1,000 blocks 的成功空结果已落盘：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/cutoff-52344937/coverage.json`、`raw_pages.jsonl`。另有新增失败请求记录 `additional_attempts.jsonl`。该局部窗口已完整回答“此pair在这1,000块内没有匹配事件”，不能推广到其他pair或历史总体。目录当前仅约 7 KB，远低于 5 GB任务上限。
 
-`[NEED-APPROVAL]` 如需 The Graph 交叉核对而公共免费端点必须使用 API key，由用户自行申请免费 key；此项不阻塞 Blockscout 主来源扫描。
+## 已知历史成交与竞争者画像（来自首轮原始样本，待第二来源复核）
 
-官方网页来源：Blockscout Logs module RPC endpoints（https://docs.blockscout.com/devs/apis/rpc/logs）；Blockscout API v2 OpenAPI（https://github.com/blockscout/blockscout-api-v2-swagger/blob/main/swagger.yaml）；PoolTogether Base deployments（https://dev.pooltogether.com/protocol/deployments/base/）；factory reference（https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/）；官方 subgraph 配置（https://github.com/GenerationSoftware/pt-v5-subgraph/blob/main/subgraph.base.yaml）。
+T-003已保存的局部样本是 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9`，window `51666919–51666928`，swap位于 block `51666924`，tx `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a`。首轮原始样本记录该笔 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，交易中包含5个当前factory pair swap事件。L2费用 0.017510844 native、L1 fee 0.00000000450841093 native，operator fee未知，因此总gas成本/net PnL仍null；同块DEX/USD价格缺失，记录为unpriced。原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`。
 
-在 T-005 adapter 验收前保持暂停正式抓取；通过通知到达后继续，不把该接口等待作为 T-003b 最终空交付。
+这是一笔交易、5个pair事件，不能据此估算全体tx.from/调用合约Top1/3/5份额或批量交易总体占比。当前T-003b新增样本为1个pair的空窗，故总体成交分母与priced分母都未建立；median/P90为证据不足。盈利到成交间隔也未知；首轮距上次auction的3,156,190秒不等于可盈利持续时间。
+
+## Factory历史与覆盖边界
+
+当前官方Base部署页列factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`；当前factory已有91-pair清单，code首次区块首轮记录为 `14506825`。官方部署材料没有排除旧版 Tpda factory；Blockscout创建记录请求尚未成功，故旧factory仍unknown。全factory PairCreated 与91个pair的部署到cutoff连续扫描未完成。
+
+PublicNode/Tenderly的 `eth_getLogs` 已实测1000-block区间可用，当前试样落在截止附近。仅从factory首码区块到cutoff约37.8m blocks；按1000块步长，仅factory日志过滤就约37,837个窗口请求，尚未计入pair swap filters、分页、重试和来源对账；这是规模估算，不能当作永久任务上限。下一步先用R005所要求的known-swap窗口和T003c双源证据验证低成本竞争画像，然后依据实测事件密度和ledger request速度续采；3,000次为初始pilot checkpoint，不作为不可继续的硬上限。
+
+## 六问当前回答
+
+1. 为什么有利润：总体证据不足。已有交易证明有人执行了多pair批量清算；未证明扣完整gas、兑换和USD定价后盈利。
+2. 何时能看到：链上日志只有成交后的证据；无mempool/订单流/可盈利连续状态证据。
+3. 哪个位置还能成交：同一tx的5个pair表明存在批处理执行，但样本过少且无交易前可见性证据。
+4. 需要多少资金：首轮该样本使用receiver/callback路径；不能外推所有pair都可零本金闭合。
+5. 失败损失：失败交易与完整交易成本样本不足，unknown。
+6. 为什么比现有执行者更适合：暂无因果/延迟位置优势证据；当前仅观察到至少一笔多pair调用。
+
+The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。下一交付需补：T003c同窗跨源结果、更多可核真实清算、交易meta、明确的sample分母与逐source覆盖；任何不同源日志均保持分列争议，禁止取并集冒充全量。

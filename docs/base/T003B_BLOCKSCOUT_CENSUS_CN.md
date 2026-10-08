@@ -1,6 +1,6 @@
 # T-003b Base Blockscout 全历史清算普查
 
-**状态：数据阶段等待 T-005 统一请求池接口验收。** 本文先固定来源、覆盖口径和实现约束。没有开始 Blockscout API/RPC 抓取；正式请求必须经 T-005 `RpcPool`，request IDs 与调用量取自其统一 ledger。
+**状态：T-005 已验收，T-003b 有界数据阶段进行中。** 本文固定来源与覆盖口径；正式请求只经 T-005 `RpcPool`，request IDs 与调用量取自其统一 ledger。当前 cutoff 为 Base block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`。
 
 ## 来源与已知边界
 
@@ -48,8 +48,9 @@
 - [x] 官方 API 与部署来源研究完成。
 - [x] mock 分页/解码/竞争者画像核心已写，支持 pool request/attempt ID 留痕、cutoff/head 完成证明、重复 cursor 停止、来源 payload dispute、priced 子集分位数与 sample 分母。
 - [x] `--preflight` CLI 验证外置 91-pair 输入和 5 GB 预算；不会访问网络。
-- [ ] T-005 pool adapter 覆盖 `module=logs&action=getLogs` 与完整 v2 `next_page_params` 并通过；通过前不发正式 API/RPC 请求。
-- [ ] 冻结 cutoff 并核实 factory/旧版本部署历史。
-- [ ] 91 pair 全历史扫描、二来源争议清单与六问结论。
+- [x] T-005 pool adapter 覆盖 `module=logs&action=getLogs` 与完整 v2 `next_page_params` 并验收；接口所有调用共用统一 ledger。
+- [x] 冻结 cutoff 与 block hash；实测记录见外置 `base-research-data/T-003b/cutoff-52344937/`。
+- [ ] 核实 factory/旧版本部署历史；Blockscout TLS 两种 API 形式均遇 EOF，仍保持 unknown。
+- [ ] 91 pair 全历史扫描、二来源争议清单与六问结论；当前新数据只覆盖单 pair × 1,000 blocks。
 
 审计来源（网页核对日期 2026-10-09）：Blockscout 官方文档的兼容 getLogs 页面标注最多 1,000 条；其官方 OpenAPI 给地址日志响应的 `next_page_params` 示例；PoolTogether 当前部署页明确列当前 factory，并记录已弃用组件。旧 factory 是否存在尚未由这些当前部署材料排除。
