@@ -27,7 +27,7 @@ OP 主网官方部署页列出 PoolTogether TpdaLiquidationPairFactory 地址 `0
 
 三笔 `eth_getTransactionByHash` 公共 RPC 请求 IDs：`34506eb79dea4ac39895665825d58691`、`9942ec55a6024be08a3697c6b2c87611`、`3b9595ddedd64326bb8e6fc0972e1e83`；三笔均返回交易元数据。
 
-随后两笔 `eth_getTransactionReceipt` 查询失败（外置结果记录为 `RpcCallError`）；一次 OP 公共节点查询样本对应的 request IDs 为 `ec1852126b5244619ab583f2c8e52b58`、`c4773eeef7d94c8da238b0e3837f51d9`。失败结果没有 receipt body，所以无法核验 WETH `Transfer`、receipt gas/费用或 L1 data fee。该错误样本文件也没有完整保留 request/attempt metadata，且本次只读 canonical ledger 的相关结果中未找到这两个 ID；因此失败原因不可从统一账本独立复核。没有继续重试、切到 Alchemy 或扩展 receipt 请求。
+随后两笔 `eth_getTransactionReceipt` 查询失败（外置结果记录为 `RpcCallError`）；一次 OP 公共节点查询样本对应的 request IDs 为 `ec1852126b5244619ab583f2c8e52b58`、`c4773eeef7d94c8da238b0e3837f51d9`。失败结果没有 receipt body，所以无法核验 WETH `Transfer`、receipt gas/费用或 L1 data fee。对 `rpc_pool.py` 路由检查确认 `eth_getTransactionReceipt` 不属于 `HISTORICAL_STATE_METHODS`，不受历史 archive 深度守卫；canonical ledger 明确记录这两次请求已发往 `op_publicnode`，均以 `HTTPError_403` 结束（begin/error 成对记录），不是本地守卫拒绝。池内端点当时 chain ID 校验已在此前交易查询成功。首次调用脚本命令来源未能从仓库或外置结果确认。没有继续重试、切到 Alchemy 或扩展 receipt 请求。
 
 ## 结论与缺口
 
