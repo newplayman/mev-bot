@@ -1,8 +1,8 @@
 [DONE] T-007 首版离线反事实分析
 结论：OP WETH/WETH pair冻结30日窗口已有120条事件，但本地日志尾至block 157940999、冻结头157947629；120条均未见三档目标的实际毛差。
-机会证据：现有298/801笔详情中，窗口内覆盖8条、严格sender/fee完整4条；三档静态条件与已证严格计入额均为0。
-下一步：有限只读影子验证；接入全部74pair分页，其中3个同币可先计算，71个异币的事件计数和估值缺口并列。
-待批：无；本轮没有链上/PRO 请求。
+机会证据：21:17快照298/801笔详情中窗口覆盖8条、严格sender/fee完整4条；三档静态条件均0；另两笔异币代理差也低于X。
+下一步：有限只读影子验证；接入全部74pair分页，3同币先计算，71异币事件与估值缺口并列；不把局部0当全OP零收益。
+资源：实际4次PRO GET含1误重复，唯一异币样本2；无新增待批。801采集未能安全暂停，继续共享0.1RPS。
 
 验证命令与输出：
 
@@ -20,4 +20,16 @@ all_captured_R010_details=298/801; recent_detail_count=8; recent_strict_sender_f
 each target (0.0001/0.0003/0.001 WETH): observed event gross>=X=0/120; strict sender+fee rows=4; static_condition_count=0; X*count/30=WETH/day scenario=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
 ```
 
-证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；原始事件和交易详情位于 T-003b/OP-r009、OP-r010。分析显式纳入当时已抓取的298条详情，剩余503条尚未完成；日志尾段未覆盖冻结头，因此120条是部分窗口下界，除以30只作固定分母观察。T004离线factory清单记载74个pair中3个WETH/WETH、71个WETH→非WETH；异币输出资产未定价，不能直接做raw差。零费实际事件毛差诊断只用于辨别样本是否连毛差都不足，非利润上界。原R-010均匀50样本跨越2026年3月至10月，其净proxy中位数不代表最近30日；窗口内120条已知毛差均低于最小目标。条件计数乘X/30只是假设每个独立事件可重复获得X的情景，不模拟前一成交对价格/库存的改变。严格数要求阈值前至少两个实测区块及对应lot source cap；当前证据缺失，因此计入额0而不是策略收益保证。继续有限只读影子验证，当前不支持实现/放行策略。PoolTogether官方helper需V3换路并支付gas，WETH/WETH至少需中间资产双跳，手续费、滑点与OP helper部署/成功receipt未确认。
+证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；cross-asset详情摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/candidate_summary.json`，原始详情/transfer raw同目录 `selected-tx-detail/`。离线分析生成时已抓取298/801详情（剩余503尚未完成）；日志尾段未覆盖冻结头，因此120条是部分窗口下界。T004 factory清单74 pair中3 WETH/WETH、71 WETH→非WETH；异币raw输出不可直接换算。两笔异币候选成功详情的 `tx.from` 直接WETH净流扣API reported gas+L1 fee后分别为0.000000350686及0.000000004583 WETH，均远低于最小X；它们是样本观察，不外推日利或策略收益。第一次详情API标记overflow，已用一次 `token-transfers` endpoint补全11条、cursor耗尽；第二笔7条inline完整。四次PRO GET全成功，包含同一第二hash的一次意外重复详情（如实列 ledger ID，唯一样本仍为2笔），没有继续调用。手续费只作tx.from direct WETH−reported fee proxy，内部native/operator成本未核。严格数要求阈值前至少两个实测区块及对应lot source cap；当前普遍证据缺失。继续有限只读影子验证，当前不支持实现/放行策略；helper实际手续费、换路、滑点与OP部署/成功receipt未确认。
+
+两笔候选方法结果：
+
+```text
+PRO GETs (canonical ledger, provider=blockscout_pro; all success):
+6211 detail request=8ea58fae37ed43c38a6dc5967257ba31 attempt=a85fbef566b44c90b3550271a5bef96c; fee=143264746012; gas*price+L1=143264746012; tx.from WETH delta=493950733973; after-reported-fee=350685987961 wei.
+6211 transfer request=f389c915e1b342ddb561c2884641e8c2 attempt=558ee99b6fbc429c86256fc7a2217fad; 11 items; next_page_params=null; credits_remaining=91260.
+322a detail request=9169ea681e2d495b92896a3c44ebb8db attempt=2434d9d87c9a4c3fa2cb4ee266fbdaa4; fee=2025183077; gas*price+L1=2025183077; tx.from WETH delta=6607684566; after-reported-fee=4582501489 wei.
+322a accidental duplicate detail request=0021646e3fe14123bbbdac0458eccac3 attempt=8477c85c2249477fb69ce363897759f5; same hash, excluded as a distinct sample, credits_remaining=91420.
+```
+
+第二笔有7条 inline transfers、`token_transfers_overflow=false`；两笔均 `status=ok`、`is_pending_update=false`、`tx.value=0`、费用等式匹配且 `tx.from` 无其它直接 ERC-20净变化。高活跃候选完整transfer数据来自独立资源页，API展示的przOP/WELL token symbol与decimals仅用于识别，不做跨资产定价。意外重复发生在前一个exec仍运行但没有stdout后再次调用；已计入总资源，后续严格先poll/wait、不再对该hash查询。
