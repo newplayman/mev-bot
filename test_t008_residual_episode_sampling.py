@@ -2,21 +2,24 @@
 """
 Unit and integration tests for T008 Residual Episode Sampling Census Tool.
 Verifies all core axioms, edge cases, and safety constraints:
-- Non-consecutive chain block gaps & run breaks
-- False or incomplete coverage rejection
-- Same-block contradiction conflict rejection (cannot firstwin)
-- Same-block identical state deduplication (single independent sample)
-- Inverted token orientation rejection (ordered tokens mismatch)
+- Same-ratio different sqrt prices contradiction detection (state fingerprint conflict)
+- Raw positive records and duplicate reduction conservation
+- Basis duplicate contradiction strict full-group invalidation
+- Coverage strict typed booleans, boundary, and segment validation
+- Missing gap flag and unknown chain intervals in positive sample runs
+- Empty cohort NULL amount (no fabricated 0) and zero denominator handling
 - Small n route degeneracy (n < 5 flagged DEGENERATE)
+- Inverted token orientation rejection (ordered tokens mismatch)
 - Strict numeric parsing (no bool, float, non-digit, overflow)
-- Intervening unknown / nonpositive samples break positive runs
-- Dynamic verdict assembly flips when data changes
+- Real data pipeline execution, conservation, and dynamic verdict assembly
 """
 
+from decimal import Decimal
 from fractions import Fraction
 import os
 from pathlib import Path
 import tempfile
+from typing import Any, Dict, List, Optional
 import unittest
 
 from tools.chain_census.t008_residual_episode_sampling import (
@@ -27,9 +30,11 @@ from tools.chain_census.t008_residual_episode_sampling import (
     classify_route_degeneracy,
     compute_pure_amm_spot_margin,
     decompose_positive_runs,
+    make_state_fingerprint,
     parse_strict_fee,
     parse_strict_uint160,
     run_residual_episode_pipeline,
+    validate_coverage,
     validate_ordered_tokens,
 )
 
@@ -69,17 +74,12 @@ class TestStrictNumericParsing(unittest.TestCase):
 
 class TestGeometryMargin(unittest.TestCase):
     def test_pure_amm_spot_margin_math(self):
-        # Equal price, fee 3000 ppm each (0.3% fee)
-        # fee factor = (0.997) * (0.997) = 0.994009
-        # margin = 0.994009 - 1 = -0.005991 < 0
         sq = 79228162514264337593543950336
         m = compute_pure_amm_spot_margin(sq, 3000, sq, 3000)
         self.assertIsNotNone(m)
         self.assertLess(m, 0)
         self.assertEqual(m, Fraction(994009, 1000000) - 1)
 
-        # Unequal price overcoming fee: sq_b = 2 * sq_a -> price ratio = 4
-        # fee factor = 0.994009 -> ratio = 4 * 0.994009 = 3.976036 -> margin > 0
         m_pos = compute_pure_amm_spot_margin(sq, 3000, sq * 2, 3000)
         self.assertIsNotNone(m_pos)
         self.assertGreater(m_pos, 0)
@@ -119,11 +119,12 @@ class TestOrderedTokensValidation(unittest.TestCase):
         self.assertIsNone(ord_pair)
 
 
-class TestSameBlockAudit(unittest.TestCase):
+class TestSameBlockAuditAndStateFingerprint(unittest.TestCase):
     def test_same_block_agreement_collapses(self):
+        fp = make_state_fingerprint("0xpoolA", 1000, 3000, "0xpoolB", 2000, 3000)
         records = [
-            {"status": "POSITIVE", "margin": Fraction(1, 100), "tx_hash": "0x1"},
-            {"status": "POSITIVE", "margin": Fraction(1, 100), "tx_hash": "0x2"},
+            {"status": "POSITIVE", "margin": Fraction(1, 100), "fingerprint": fp, "tx_hash": "0x1"},
+            {"status": "POSITIVE", "margin": Fraction(1, 100), "fingerprint": fp, "tx_hash": "0x2"},
         ]
         status, margin, is_conflict, reason = audit_same_block_records(records)
         self.assertEqual(status, "POSITIVE")
@@ -132,30 +133,62 @@ class TestSameBlockAudit(unittest.TestCase):
         self.assertIsNone(reason)
 
     def test_same_block_contradiction_cannot_firstwin(self):
+        fp = make_state_fingerprint("0xpoolA", 1000, 3000, "0xpoolB", 2000, 3000)
         records = [
-            {"status": "POSITIVE", "margin": Fraction(1, 100), "tx_hash": "0x1"},
-            {"status": "NONPOSITIVE", "margin": Fraction(-1, 100), "tx_hash": "0x2"},
+            {"status": "POSITIVE", "margin": Fraction(1, 100), "fingerprint": fp, "tx_hash": "0x1"},
+            {"status": "NONPOSITIVE", "margin": Fraction(-1, 100), "fingerprint": fp, "tx_hash": "0x2"},
         ]
         status, margin, is_conflict, reason = audit_same_block_records(records)
         self.assertEqual(status, "UNKNOWN")
         self.assertIsNone(margin)
         self.assertTrue(is_conflict)
-        self.assertIn("CONTRADICTORY_SAME_BLOCK_STATES", reason)
+        self.assertIn("CONTRADICTORY_SAME_BLOCK_FACTS", reason)
 
     def test_same_block_margin_contradiction(self):
+        fp1 = make_state_fingerprint("0xpoolA", 1000, 3000, "0xpoolB", 2000, 3000)
+        fp2 = make_state_fingerprint("0xpoolA", 1000, 3000, "0xpoolB", 2500, 3000)
         records = [
-            {"status": "POSITIVE", "margin": Fraction(1, 100), "tx_hash": "0x1"},
-            {"status": "POSITIVE", "margin": Fraction(2, 100), "tx_hash": "0x2"},
+            {"status": "POSITIVE", "margin": Fraction(1, 100), "fingerprint": fp1, "tx_hash": "0x1"},
+            {"status": "POSITIVE", "margin": Fraction(2, 100), "fingerprint": fp2, "tx_hash": "0x2"},
         ]
         status, margin, is_conflict, reason = audit_same_block_records(records)
         self.assertEqual(status, "UNKNOWN")
         self.assertIsNone(margin)
         self.assertTrue(is_conflict)
 
+    def test_same_ratio_different_sqrt_contradiction_counterexample(self):
+        """
+        Counterexample: prices shift by the exact same ratio so margin is identical,
+        but actual underlying sqrt prices differ. Must detect conflict and reject collapse!
+        """
+        sq_a1 = 10000000000000000000000000000
+        sq_b1 = 20000000000000000000000000000
+        # Double both prices: ratio sq_b^2 / sq_a^2 is still exactly 4!
+        sq_a2 = 20000000000000000000000000000
+        sq_b2 = 40000000000000000000000000000
 
-class TestPositiveRunsDecomposition(unittest.TestCase):
+        m1 = compute_pure_amm_spot_margin(sq_a1, 3000, sq_b1, 3000)
+        m2 = compute_pure_amm_spot_margin(sq_a2, 3000, sq_b2, 3000)
+        self.assertEqual(m1, m2)  # Identical margin!
+
+        fp1 = make_state_fingerprint("0xpoolA", sq_a1, 3000, "0xpoolB", sq_b1, 3000)
+        fp2 = make_state_fingerprint("0xpoolA", sq_a2, 3000, "0xpoolB", sq_b2, 3000)
+        self.assertNotEqual(fp1, fp2)  # State facts differ!
+
+        records = [
+            {"status": "POSITIVE", "margin": m1, "fingerprint": fp1, "tx_hash": "0x1"},
+            {"status": "POSITIVE", "margin": m2, "fingerprint": fp2, "tx_hash": "0x2"},
+        ]
+        status, margin, is_conflict, reason = audit_same_block_records(records)
+        # Cannot firstwin and cannot collapse identical margins if underlying facts differ!
+        self.assertEqual(status, "UNKNOWN")
+        self.assertIsNone(margin)
+        self.assertTrue(is_conflict)
+        self.assertIn("state_fingerprints=2_distinct", reason)
+
+
+class TestPositiveRunsDecompositionAndGaps(unittest.TestCase):
     def test_intervening_nonpos_breaks_run(self):
-        # Blocks: 100 (POS), 101 (POS), 102 (NONPOS), 103 (POS)
         seq = [
             (100, "POSITIVE", Fraction(1, 100)),
             (101, "POSITIVE", Fraction(1, 100)),
@@ -164,18 +197,18 @@ class TestPositiveRunsDecomposition(unittest.TestCase):
         ]
         runs = decompose_positive_runs(seq)
         self.assertEqual(len(runs), 2)
-        # Run 1: blocks 100, 101 -> length 2, span 1
         self.assertEqual(runs[0]["sample_blocks"], [100, 101])
         self.assertEqual(runs[0]["run_length_samples"], 2)
         self.assertEqual(runs[0]["block_span"], 1)
         self.assertTrue(runs[0]["is_consecutive_chain_blocks"])
-        # Run 2: block 103 -> length 1, span 0
+        self.assertFalse(runs[0]["missing_gap_flag"])
+        self.assertTrue(runs[0]["continuous_window_certified"])
+        self.assertEqual(len(runs[0]["unknown_chain_intervals"]), 0)
+
         self.assertEqual(runs[1]["sample_blocks"], [103])
         self.assertEqual(runs[1]["run_length_samples"], 1)
-        self.assertEqual(runs[1]["block_span"], 0)
 
     def test_intervening_unknown_sample_breaks_run(self):
-        # Intervening unknown block breaks the run
         seq = [
             (100, "POSITIVE", Fraction(1, 100)),
             (105, "UNKNOWN", None),
@@ -186,7 +219,7 @@ class TestPositiveRunsDecomposition(unittest.TestCase):
         self.assertEqual(runs[0]["sample_blocks"], [100])
         self.assertEqual(runs[1]["sample_blocks"], [110])
 
-    def test_nonconsecutive_chain_blocks_gap(self):
+    def test_nonconsecutive_chain_blocks_gap_annotates_missing_intervals(self):
         # Two positive samples with gap > 1
         seq = [
             (100, "POSITIVE", Fraction(1, 100)),
@@ -198,6 +231,125 @@ class TestPositiveRunsDecomposition(unittest.TestCase):
         self.assertEqual(runs[0]["block_span"], 5)
         self.assertEqual(runs[0]["internal_gaps"], [5])
         self.assertFalse(runs[0]["is_consecutive_chain_blocks"])
+        self.assertTrue(runs[0]["has_missing_chain_gaps"])
+        self.assertTrue(runs[0]["missing_gap_flag"])
+        self.assertFalse(runs[0]["continuous_window_certified"])
+        self.assertEqual(len(runs[0]["unknown_chain_intervals"]), 1)
+        unk_int = runs[0]["unknown_chain_intervals"][0]
+        self.assertEqual(unk_int["from_block"], 100)
+        self.assertEqual(unk_int["to_block"], 105)
+        self.assertEqual(unk_int["gap_blocks"], 5)
+        self.assertEqual(unk_int["missing_unobserved_blocks"], 4)
+        self.assertEqual(unk_int["status"], "UNKNOWN_CHAIN_INTERVAL")
+
+
+class TestCoverageStrictValidation(unittest.TestCase):
+    def test_typed_boolean_coverage_rejections(self):
+        valid_segs = {1, 2, 3}
+        # Valid baseline row
+        valid_row = {
+            "segment": 1,
+            "arbitrage_block": 100,
+            "coverage": {
+                "manifest_complete": True,
+                "boundary_complete": True,
+                "from_block": 90,
+                "to_block": 110,
+            },
+        }
+        self.assertTrue(validate_coverage(valid_row, valid_segs, True))
+
+        # Rejects int 1 instead of typed bool True
+        row_int_bool = dict(valid_row, coverage=dict(valid_row["coverage"], manifest_complete=1))
+        self.assertFalse(validate_coverage(row_int_bool, valid_segs, True))
+
+        # Rejects string 'true'
+        row_str_bool = dict(valid_row, coverage=dict(valid_row["coverage"], boundary_complete="true"))
+        self.assertFalse(validate_coverage(row_str_bool, valid_segs, True))
+
+        # Rejects if arbitrage_block > to_block
+        row_out_to = dict(valid_row, coverage=dict(valid_row["coverage"], to_block=99))
+        self.assertFalse(validate_coverage(row_out_to, valid_segs, True))
+
+        # Rejects if arbitrage_block - 1 < from_block (from_block does not cover necessary prev block)
+        row_out_prev = dict(valid_row, coverage=dict(valid_row["coverage"], from_block=100))
+        self.assertFalse(validate_coverage(row_out_prev, valid_segs, True))
+
+        # Rejects invalid segment not in provenance
+        row_bad_seg = dict(valid_row, segment=99)
+        self.assertFalse(validate_coverage(row_bad_seg, valid_segs, True))
+
+        # Rejects unverified provenance
+        self.assertFalse(validate_coverage(valid_row, valid_segs, False))
+
+
+class TestConservationAndCohortSummary(unittest.TestCase):
+    def test_raw_positive_conservation_and_deduplication(self):
+        # Construct route with:
+        # 3 raw records: 2 POSITIVE (in same block), 1 NONPOSITIVE
+        # collapsed: 1 POSITIVE block, 1 NONPOSITIVE block
+        # pos_dedup_red = 2 - 1 = 1
+        route1 = {
+            "route_id": {"ordered_tokens": ["0xa", "0xb"], "unordered_pool_pair": ["0xp1", "0xp2"]},
+            "raw_all_records_count": 3,
+            "raw_positive_records_count": 2,
+            "raw_nonpositive_records_count": 1,
+            "raw_unknown_records_count": 0,
+            "collapsed_sample_blocks_count": 2,
+            "positive_sample_blocks_count": 1,
+            "nonpositive_sample_blocks_count": 1,
+            "unknown_sample_blocks_count": 0,
+            "positive_duplicate_reduction": 1,
+            "total_duplicate_reduction": 1,
+            "positive_cluster_block_span": 0,
+            "is_route_degenerate": False,
+            "historical_captured_net_usd_known_subtotal": "10.50",
+            "historical_captured_net_usd_unknown_count": 0,
+        }
+
+        # Route 2 with 2 POSITIVE across 2 different blocks
+        route2 = {
+            "route_id": {"ordered_tokens": ["0xc", "0xd"], "unordered_pool_pair": ["0xp3", "0xp4"]},
+            "raw_all_records_count": 2,
+            "raw_positive_records_count": 2,
+            "raw_nonpositive_records_count": 0,
+            "raw_unknown_records_count": 0,
+            "collapsed_sample_blocks_count": 2,
+            "positive_sample_blocks_count": 2,
+            "nonpositive_sample_blocks_count": 0,
+            "unknown_sample_blocks_count": 0,
+            "positive_duplicate_reduction": 0,
+            "total_duplicate_reduction": 0,
+            "positive_cluster_block_span": 5,
+            "is_route_degenerate": True,
+            "historical_captured_net_usd_known_subtotal": "5.25",
+            "historical_captured_net_usd_unknown_count": 1,
+        }
+
+        summary = _summarize_cohort([route1, route2], "test_cohort")
+        # Strict conservation checks:
+        self.assertEqual(summary["total_raw_positive_records"], 4)
+        self.assertEqual(summary["total_positive_sample_blocks_dedup"], 3)
+        self.assertEqual(summary["positive_duplicate_reduction"], 1)
+        self.assertEqual(
+            summary["positive_duplicate_reduction"],
+            summary["total_raw_positive_records"] - summary["total_positive_sample_blocks_dedup"],
+        )
+        self.assertEqual(summary["total_raw_all_records"], 5)
+        self.assertEqual(summary["total_collapsed_sample_blocks"], 4)
+        self.assertEqual(summary["total_duplicate_reduction"], 1)
+
+        # Decimal currency subtotal & unknown count
+        self.assertEqual(summary["historical_captured_net_usd_known_subtotal"], "15.75")
+        self.assertEqual(summary["historical_captured_net_usd_unknown_count"], 1)
+
+    def test_empty_cohort_summary_null_amount(self):
+        summary = _summarize_cohort([], "empty_cohort")
+        self.assertEqual(summary["route_count"], 0)
+        self.assertIsNone(summary["degenerate_percentage"])
+        self.assertIsNone(summary["historical_captured_net_usd_known_subtotal"])
+        self.assertEqual(summary["historical_captured_net_usd_unknown_count"], 0)
+        self.assertEqual(summary["status"], "EMPTY_COHORT_DEGENERATE_ZERO_DENOMINATOR")
 
 
 class TestDegeneracyAndVerdicts(unittest.TestCase):
@@ -210,13 +362,7 @@ class TestDegeneracyAndVerdicts(unittest.TestCase):
         self.assertFalse(is_deg)
         self.assertIsNone(reason)
 
-    def test_empty_cohort_summary_handles_zero_denominator(self):
-        c = _summarize_cohort([], "test_empty")
-        self.assertEqual(c["route_count"], 0)
-        self.assertEqual(c["status"], "EMPTY_COHORT_DEGENERATE_ZERO_DENOMINATOR")
-
     def test_verdict_flips_with_data(self):
-        # Case A: 100% degenerate in cohort <= 2 -> Negative finding accepted
         cohorts_degen = {
             "cohort_lowfrom_le_1": {"route_count": 0},
             "cohort_lowfrom_le_2": {"route_count": 5, "degenerate_routes_count": 5, "degenerate_percentage": 100.0},
@@ -238,7 +384,6 @@ class TestDegeneracyAndVerdicts(unittest.TestCase):
         self.assertIn("负向结论接受 (NEGATIVE_FINDINGS_ACCEPTED)", v_degen)
         self.assertIn("退化率 100.0%", v_degen)
 
-        # Case B: 0% degenerate -> Flips to positive candidate finding
         cohorts_clean = {
             "cohort_lowfrom_le_1": {"route_count": 0},
             "cohort_lowfrom_le_2": {"route_count": 5, "degenerate_routes_count": 0, "degenerate_percentage": 0.0},
@@ -272,7 +417,6 @@ class TestRealDataPipelineIntegration(unittest.TestCase):
         if not (self.basis.exists() and self.endstates.exists() and self.provenance.exists()):
             self.skipTest("Readonly census artifacts not mounted")
 
-        # Retain external tmpdir per rules (no cleanup)
         tmpdir = tempfile.mkdtemp(prefix="t008_test_")
         summary = run_residual_episode_pipeline(
             basis_path=self.basis,
@@ -301,17 +445,36 @@ class TestRealDataPipelineIntegration(unittest.TestCase):
         c1 = summary["cohort_statistics"]["cohort_lowfrom_le_1"]
         c2 = summary["cohort_statistics"]["cohort_lowfrom_le_2"]
         c5 = summary["cohort_statistics"]["cohort_lowfrom_le_5"]
+        all_multi = summary["cohort_statistics"]["cohort_all_multi_pos"]
 
         self.assertEqual(c1["route_count"], 0)
         self.assertEqual(c1["status"], "EMPTY_COHORT_DEGENERATE_ZERO_DENOMINATOR")
+        self.assertIsNone(c1["degenerate_percentage"])
+        self.assertIsNone(c1["historical_captured_net_usd_known_subtotal"])
 
         self.assertEqual(c2["route_count"], 11)
         self.assertEqual(c2["degenerate_routes_count"], 11)
         self.assertEqual(c2["degenerate_percentage"], 100.0)
         self.assertEqual(c2["status"], "ALL_DEGENERATE")
+        self.assertEqual(c2["total_raw_all_records"], 24)
+        self.assertEqual(c2["total_raw_positive_records"], 22)
+        self.assertEqual(c2["total_positive_sample_blocks_dedup"], 22)
+        self.assertEqual(c2["positive_duplicate_reduction"], 0)
+        self.assertEqual(c2["historical_captured_net_usd_known_subtotal"], "1.6932733383135949119")
 
         self.assertEqual(c5["route_count"], 33)
         self.assertEqual(c5["degenerate_routes_count"], 22)
+        self.assertEqual(c5["total_raw_all_records"], 133)
+        self.assertEqual(c5["total_raw_positive_records"], 86)
+        self.assertEqual(c5["total_positive_sample_blocks_dedup"], 86)
+        self.assertEqual(c5["positive_duplicate_reduction"], 0)
+
+        # All multi-positive cohort conservation: raw positive MUST be <= total 698
+        self.assertEqual(all_multi["total_raw_all_records"], 1405)
+        self.assertEqual(all_multi["total_raw_positive_records"], 636)
+        self.assertEqual(all_multi["total_positive_sample_blocks_dedup"], 622)
+        self.assertEqual(all_multi["positive_duplicate_reduction"], 14)
+        self.assertEqual(all_multi["positive_duplicate_reduction"], all_multi["total_raw_positive_records"] - all_multi["total_positive_sample_blocks_dedup"])
 
         # 4. Intra-run gaps
         chain_1 = summary["intra_run_consecutive_chain_block_pairs"]

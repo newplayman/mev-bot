@@ -11,9 +11,11 @@ Core axioms & constraints:
 4. No hardcoded conclusion strings: all verdict sentences are assembled dynamically from criteria variables and flip with data.
 5. All comparisons include exact numeric differences; single routes with n < 5 are individually flagged DEGENERATE and excluded.
 6. Same-block state contradictions cannot firstwin (flagged as conflict/UNKNOWN); same-block identical states collapse to 1 sample.
-7. Inverted token orientations are rejected as UNKNOWN (ordered tokens differ; no cross-orientation ratio comparison).
-8. Consecutive sampled blocks do NOT equal consecutive chain blocks; max-min block difference does NOT equal price persistence duration.
-9. Intervening missing/unknown samples break positive runs or flag UNKNOWN.
+7. Same-block records must compare actual underlying pool state facts (sqrtPriceX96 and fee fingerprint), not merely status/margin.
+8. Basis hash duplicate contradictions cause strict group invalidation (full invalidation).
+9. Coverage requires typed boolean True, valid segment from provenance, and from_block/to_block covering arb and necessary prev.
+10. Consecutive sampled blocks do NOT equal consecutive chain blocks; missing_gap_flag and unknown_chain_intervals explicitly track gaps.
+11. Positive deduplication reduction strictly satisfies: raw_positive = positive_sample_blocks + positive_duplicate_reduction.
 """
 
 from __future__ import annotations
@@ -169,6 +171,23 @@ def extract_pool_stage_sqrt(
     return parse_strict_uint160(sqrt_raw)
 
 
+def make_state_fingerprint(
+    pool0: str,
+    sq0: Optional[int],
+    fee0: Optional[int],
+    pool1: str,
+    sq1: Optional[int],
+    fee1: Optional[int],
+) -> Tuple[Tuple[str, Optional[int], Optional[int]], Tuple[str, Optional[int], Optional[int]]]:
+    """
+    Deterministic normalized state fingerprint of two pools at end_arb_block.
+    Enables detection of price shifts that keep margin identical but change actual state facts.
+    """
+    e0 = (pool0.lower(), sq0, fee0)
+    e1 = (pool1.lower(), sq1, fee1)
+    return (e0, e1) if e0 <= e1 else (e1, e0)
+
+
 def audit_same_block_records(
     records: List[Dict[str, Any]],
 ) -> Tuple[str, Optional[Fraction], bool, Optional[str]]:
@@ -176,6 +195,11 @@ def audit_same_block_records(
     Audits multiple evaluations in the same block for a single route.
     Rules:
     - Same-block contradiction CANNOT firstwin: marked as CONFLICT / UNKNOWN.
+    - Contradiction occurs if:
+        a) statuses disagree (e.g. POSITIVE vs NONPOSITIVE), OR
+        b) margins disagree, OR
+        c) underlying pool actual state facts (state fingerprint of sqrtPriceX96 & fee) disagree!
+           (e.g., prices shifting in same ratio produce identical margins but different actual states).
     - Same-block identical states collapse into exactly 1 independent sample block.
     Returns: (collapsed_status, collapsed_margin, is_conflict, conflict_reason)
     """
@@ -188,12 +212,21 @@ def audit_same_block_records(
 
     statuses = set(r["status"] for r in records)
     margins = set(r.get("margin") for r in records)
+    fingerprints = set(r.get("fingerprint") for r in records)
 
-    if len(statuses) > 1 or len(margins) > 1:
-        # Contradiction in same block: cannot firstwin!
-        return "UNKNOWN", None, True, f"CONTRADICTORY_SAME_BLOCK_STATES: statuses={statuses}"
+    # If any contradiction in status, margin, or actual pool state facts:
+    if len(statuses) > 1 or len(margins) > 1 or len(fingerprints) > 1:
+        reasons = []
+        if len(statuses) > 1:
+            reasons.append(f"statuses={sorted(str(s) for s in statuses)}")
+        if len(margins) > 1:
+            reasons.append(f"margins={len(margins)}_distinct")
+        if len(fingerprints) > 1:
+            reasons.append(f"state_fingerprints={len(fingerprints)}_distinct")
+        reason_str = "CONTRADICTORY_SAME_BLOCK_FACTS: " + ", ".join(reasons)
+        return "UNKNOWN", None, True, reason_str
 
-    # All records agree on state and margin: collapse to 1 independent sample
+    # All records agree completely on status, margin, and actual state facts
     first = records[0]
     return first["status"], first.get("margin"), False, None
 
@@ -237,6 +270,19 @@ def _build_run_dict(blocks: List[int], margins: List[Optional[Fraction]]) -> Dic
     block_span = end_block - start_block
     internal_gaps = [blocks[i + 1] - blocks[i] for i in range(run_len - 1)]
     is_consecutive_chain = all(g == 1 for g in internal_gaps) if internal_gaps else True
+    has_missing_chain_gaps = any(g > 1 for g in internal_gaps) if internal_gaps else False
+
+    unknown_chain_intervals = []
+    for i in range(run_len - 1):
+        gap = blocks[i + 1] - blocks[i]
+        if gap > 1:
+            unknown_chain_intervals.append({
+                "from_block": blocks[i],
+                "to_block": blocks[i + 1],
+                "gap_blocks": gap,
+                "missing_unobserved_blocks": gap - 1,
+                "status": "UNKNOWN_CHAIN_INTERVAL",
+            })
 
     return {
         "run_length_samples": run_len,
@@ -246,7 +292,11 @@ def _build_run_dict(blocks: List[int], margins: List[Optional[Fraction]]) -> Dic
         "sample_blocks": blocks,
         "internal_gaps": internal_gaps,
         "is_consecutive_chain_blocks": is_consecutive_chain,
-        "note": "连续采样样本不代表连续链上区块；跨度不等于价差持续存在时长",
+        "has_missing_chain_gaps": has_missing_chain_gaps,
+        "missing_gap_flag": has_missing_chain_gaps,
+        "unknown_chain_intervals": unknown_chain_intervals,
+        "continuous_window_certified": False if has_missing_chain_gaps else True,
+        "note": "连续采样样本不代表连续链上区块；缺失区块注明unknown_chain_interval，跨度不等于价差持续存在时长",
     }
 
 
@@ -258,6 +308,57 @@ def classify_route_degeneracy(hist_tx_count: int) -> Tuple[bool, Optional[str]]:
     if hist_tx_count < 5:
         return True, f"route_hist_tx_count={hist_tx_count} < 5 (DEGENERATE_SMALL_N)"
     return False, None
+
+
+def validate_coverage(
+    row: Dict[str, Any],
+    valid_segments: Set[int],
+    provenance_verified: bool,
+) -> bool:
+    """
+    Strictly validates provenance and coverage fields.
+    Requires:
+    - provenance_verified is True
+    - row segment in valid_segments
+    - cov is a dict
+    - cov manifest_complete is typed boolean True
+    - cov boundary_complete is typed boolean True
+    - cov from_block and to_block are ints, from_block <= to_block
+    - arbitrage_block is int
+    - from_block <= arbitrage_block - 1 (coverage includes necessary prev block)
+    - arbitrage_block <= to_block
+    """
+    if not provenance_verified:
+        return False
+    seg = row.get("segment")
+    if seg not in valid_segments:
+        return False
+
+    cov = row.get("coverage")
+    if not isinstance(cov, dict):
+        return False
+
+    m_comp = cov.get("manifest_complete")
+    b_comp = cov.get("boundary_complete")
+    if not (isinstance(m_comp, bool) and m_comp is True):
+        return False
+    if not (isinstance(b_comp, bool) and b_comp is True):
+        return False
+
+    from_b = cov.get("from_block")
+    to_b = cov.get("to_block")
+    if not (isinstance(from_b, int) and isinstance(to_b, int) and from_b <= to_b):
+        return False
+
+    arb_b = row.get("arbitrage_block")
+    if not isinstance(arb_b, int):
+        return False
+
+    # True coverage range must include arb and necessary prev block
+    if not (from_b <= arb_b - 1 and arb_b <= to_b):
+        return False
+
+    return True
 
 
 def run_residual_episode_pipeline(
@@ -291,18 +392,26 @@ def run_residual_episode_pipeline(
     # 2. Check provenance structure
     with open(provenance_path, "r", encoding="utf-8") as f:
         prov_data = json.load(f)
+
+    endstates_sha256 = input_manifest["endstates"]["sha256"]
+    prov_segments = prov_data.get("segments") if isinstance(prov_data, dict) else None
+
     provenance_verified = (
         isinstance(prov_data, dict)
-        and "segments" in prov_data
-        and isinstance(prov_data.get("segments"), list)
-        and len(prov_data["segments"]) > 0
+        and prov_data.get("rows") == 3117
+        and prov_data.get("SHA256") == endstates_sha256
+        and isinstance(prov_segments, list)
+        and len(prov_segments) > 0
     )
+    valid_prov_segments: Set[int] = set()
+    if provenance_verified and prov_segments:
+        for s in prov_segments:
+            if isinstance(s, dict) and isinstance(s.get("segment"), int):
+                valid_prov_segments.add(s["segment"])
 
     # 3. Load basis transactions with conflict detection and route participation
-    basis_txs: Dict[str, Optional[Dict[str, Any]]] = {}
+    basis_rows_raw: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     basis_conflicts: Set[str] = set()
-    hist_route_txs: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
-    hist_route_froms: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
 
     with open(basis_path, "r", encoding="utf-8") as f:
         for line in f:
@@ -315,22 +424,27 @@ def run_residual_episode_pipeline(
             tx_h = row.get("tx_hash")
             if not tx_h:
                 continue
+            basis_rows_raw[tx_h].append(row)
 
-            if tx_h in basis_txs:
-                existing = basis_txs[tx_h]
-                if existing is not None and existing != row:
-                    basis_conflicts.add(tx_h)
-                    basis_txs[tx_h] = None
+    valid_basis_txs: Dict[str, Dict[str, Any]] = {}
+    hist_route_txs: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
+    hist_route_froms: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+
+    for tx_h, rows_list in basis_rows_raw.items():
+        if len(rows_list) > 1:
+            first_row = rows_list[0]
+            if any(r != first_row for r in rows_list[1:]):
+                # Strict full group invalidation
+                basis_conflicts.add(tx_h)
                 continue
-
-            basis_txs[tx_h] = row
-            pools = row.get("pools", [])
-            if len(pools) == 2:
-                p_tuple = tuple(sorted([p.lower() for p in pools]))
-                hist_route_txs[p_tuple].append(row)
-                inv_from = row.get("invoker_from")
-                if inv_from:
-                    hist_route_froms[p_tuple].add(inv_from.lower())
+        valid_basis_txs[tx_h] = rows_list[0]
+        pools = rows_list[0].get("pools", [])
+        if len(pools) == 2:
+            p_tuple = tuple(sorted([p.lower() for p in pools]))
+            hist_route_txs[p_tuple].append(rows_list[0])
+            inv_from = rows_list[0].get("invoker_from")
+            if inv_from:
+                hist_route_froms[p_tuple].add(inv_from.lower())
 
     # 4. Load endstates, compute margins, and group by route & block
     route_block_evals: Dict[
@@ -354,17 +468,8 @@ def run_residual_episode_pipeline(
             seg = row.get("segment")
 
             # Coverage verification
-            cov = row.get("coverage")
-            is_cov_valid = (
-                provenance_verified
-                and isinstance(cov, dict)
-                and cov.get("manifest_complete") is True
-                and cov.get("boundary_complete") is True
-                and cov.get("from_block") is not None
-                and cov.get("to_block") is not None
-            )
-
-            basis_row = basis_txs.get(tx_h) if tx_h else None
+            is_cov_valid = validate_coverage(row, valid_prov_segments, provenance_verified)
+            basis_row = valid_basis_txs.get(tx_h) if tx_h else None
             pool_keys = row.get("pools") or list(row.get("pool_states", {}).keys())
 
             if not is_cov_valid or not basis_row or len(pool_keys) != 2:
@@ -399,6 +504,8 @@ def run_residual_episode_pipeline(
             m_arb = compute_pure_amm_spot_margin(sq0_arb, fee0, sq1_arb, fee1)
             m_prev = compute_pure_amm_spot_margin(sq0_prev, fee0, sq1_prev, fee1)
 
+            fingerprint = make_state_fingerprint(p0, sq0_arb, fee0, p1, sq1_arb, fee1)
+
             if m_arb is None:
                 raw_status = "UNKNOWN"
             elif m_arb > 0:
@@ -415,6 +522,7 @@ def run_residual_episode_pipeline(
                 "status": raw_status,
                 "margin": m_arb,
                 "margin_prev": m_prev,
+                "fingerprint": fingerprint,
                 "pool0": p0,
                 "pool1": p1,
                 "fee0": fee0,
@@ -445,7 +553,7 @@ def run_residual_episode_pipeline(
                     "margin_prev_float": float(m_prev) if m_prev is not None else None,
                     "m_arb_fraction": m_arb,
                     "segment": seg,
-                    "captured_known_net_usd": float(dec_net) if dec_net is not None else None,
+                    "captured_known_net_usd_subtotal": str(dec_net) if dec_net is not None else None,
                     "route_id": route_id,
                 })
 
@@ -464,6 +572,13 @@ def run_residual_episode_pipeline(
         ordered_tokens, pool_pair = route_id
         sorted_blocks = sorted(block_dict.keys())
 
+        # Raw counts per status for this route
+        raw_all_count = sum(len(recs) for recs in block_dict.values())
+        raw_pos_count = sum(sum(1 for r in recs if r["status"] == "POSITIVE") for recs in block_dict.values())
+        raw_nonpos_count = sum(sum(1 for r in recs if r["status"] == "NONPOSITIVE") for recs in block_dict.values())
+        raw_unk_count = sum(sum(1 for r in recs if r["status"] == "UNKNOWN") for recs in block_dict.values())
+        assert raw_all_count == raw_pos_count + raw_nonpos_count + raw_unk_count
+
         sample_seq: List[Tuple[int, str, Optional[Fraction]]] = []
         pos_blocks: List[int] = []
         nonpos_blocks: List[int] = []
@@ -471,10 +586,8 @@ def run_residual_episode_pipeline(
         route_conflict_blocks: List[int] = []
         segment_distribution = Counter()
 
-        raw_route_records = 0
         for b in sorted_blocks:
             records_in_block = block_dict[b]
-            raw_route_records += len(records_in_block)
             status, m_val, is_conflict, c_reason = audit_same_block_records(records_in_block)
 
             seg_val = records_in_block[0].get("segment")
@@ -496,8 +609,19 @@ def run_residual_episode_pipeline(
             collapsed_status_counts[status] += 1
             total_collapsed_blocks += 1
 
-        route_dedup_reduction = raw_route_records - len(sorted_blocks)
-        total_same_block_dedup_reduction += route_dedup_reduction
+        pos_collapsed_count = len(pos_blocks)
+        nonpos_collapsed_count = len(nonpos_blocks)
+        unk_collapsed_count = len(unknown_blocks)
+        collapsed_blocks_count = len(sorted_blocks)
+        assert collapsed_blocks_count == pos_collapsed_count + nonpos_collapsed_count + unk_collapsed_count
+
+        pos_dedup_red = raw_pos_count - pos_collapsed_count
+        nonpos_dedup_red = raw_nonpos_count - nonpos_collapsed_count
+        unk_dedup_red = raw_unk_count - unk_collapsed_count
+        total_route_dedup_red = raw_all_count - collapsed_blocks_count
+        assert total_route_dedup_red == pos_dedup_red + nonpos_dedup_red + unk_dedup_red
+
+        total_same_block_dedup_reduction += total_route_dedup_red
 
         # Positive runs
         pos_runs = decompose_positive_runs(sample_seq)
@@ -520,15 +644,21 @@ def run_residual_episode_pipeline(
         n_distinct_froms = len(hist_froms)
         is_degen, degen_reason = classify_route_degeneracy(n_hist_txs)
 
-        # Historical profit sum
-        hist_net_sum: Decimal = Decimal("0")
+        # Historical profit calculation using Decimal
+        hist_net_subtotal = Decimal("0")
+        hist_net_known_count = 0
+        hist_net_unknown_count = 0
         for h_row in hist_route_txs[pool_pair]:
             net_val = h_row.get("net_usd")
             if net_val is not None:
                 try:
-                    hist_net_sum += Decimal(str(net_val))
+                    dec_val = Decimal(str(net_val))
+                    hist_net_subtotal += dec_val
+                    hist_net_known_count += 1
                 except Exception:
-                    pass
+                    hist_net_unknown_count += 1
+            else:
+                hist_net_unknown_count += 1
 
         pos_cluster_span = (pos_blocks[-1] - pos_blocks[0]) if len(pos_blocks) >= 2 else 0
 
@@ -537,16 +667,20 @@ def run_residual_episode_pipeline(
                 "ordered_tokens": list(ordered_tokens),
                 "unordered_pool_pair": list(pool_pair),
             },
-            "raw_records_count": raw_route_records,
-            "collapsed_sample_blocks_count": len(sorted_blocks),
-            "same_block_duplicate_reduction": route_dedup_reduction,
+            "raw_all_records_count": raw_all_count,
+            "raw_positive_records_count": raw_pos_count,
+            "raw_nonpositive_records_count": raw_nonpos_count,
+            "raw_unknown_records_count": raw_unk_count,
+            "collapsed_sample_blocks_count": collapsed_blocks_count,
+            "positive_sample_blocks_count": pos_collapsed_count,
+            "nonpositive_sample_blocks_count": nonpos_collapsed_count,
+            "unknown_sample_blocks_count": unk_collapsed_count,
+            "positive_duplicate_reduction": pos_dedup_red,
+            "total_duplicate_reduction": total_route_dedup_red,
             "same_block_conflicts_count": len(route_conflict_blocks),
             "conflict_blocks": route_conflict_blocks,
-            "positive_sample_blocks_count": len(pos_blocks),
             "positive_sample_blocks": pos_blocks,
-            "nonpositive_sample_blocks_count": len(nonpos_blocks),
             "nonpositive_sample_blocks": nonpos_blocks,
-            "unknown_sample_blocks_count": len(unknown_blocks),
             "unknown_sample_blocks": unknown_blocks,
             "positive_sample_runs_count": len(pos_runs),
             "positive_sample_runs": pos_runs,
@@ -559,7 +693,9 @@ def run_residual_episode_pipeline(
             "distinct_observed_from_count": n_distinct_froms,
             "is_route_degenerate": is_degen,
             "route_degenerate_reason": degen_reason,
-            "historical_captured_net_usd": float(hist_net_sum),
+            "historical_captured_net_usd_known_subtotal": str(hist_net_subtotal) if hist_net_known_count > 0 else None,
+            "historical_captured_net_usd_known_count": hist_net_known_count,
+            "historical_captured_net_usd_unknown_count": hist_net_unknown_count,
             "residual_usd_h": "UNKNOWN",
             "residual_opportunity_note": "残余可执行收益判定为 UNKNOWN，缺失深度/执行器/税率/gas建模；历史净收益为对手已捕获收益",
         }
@@ -594,7 +730,6 @@ def run_residual_episode_pipeline(
     top_10_candidates = []
     for cand in candidate_records[:10]:
         r_id = cand["route_id"]
-        # Find matching route summary
         matching_route = next(
             (r for r in routes_summary
              if (tuple(r["route_id"]["ordered_tokens"]), tuple(r["route_id"]["unordered_pool_pair"])) == r_id),
@@ -611,12 +746,14 @@ def run_residual_episode_pipeline(
             "margin_prev_frac": cand["margin_prev_frac"],
             "margin_prev_float": cand["margin_prev_float"],
             "segment": cand["segment"],
-            "captured_known_net_usd": cand["captured_known_net_usd"],
+            "captured_known_net_usd_subtotal": cand["captured_known_net_usd_subtotal"],
             "route_historical_txs_count": matching_route["historical_txs_count"] if matching_route else None,
             "route_distinct_observed_from_count": matching_route["distinct_observed_from_count"] if matching_route else None,
             "is_route_degenerate": matching_route["is_route_degenerate"] if matching_route else None,
             "route_positive_sample_blocks_count": matching_route["positive_sample_blocks_count"] if matching_route else None,
-            "observed_invoker_note": "仅代表历史观察到的触发地址数，不认证为独立控制者或低竞争",
+            "residual_usd_h": "UNKNOWN",
+            "candidate_geometry_diagnostic_note": "仅为无摩擦条件几何即期诊断，不代表可执行机会；未来实际USD/h判定为UNKNOWN",
+            "observed_invoker_note": "仅代表历史观察到的触发地址数，不认证为独立控制者或低竞争独占",
         }
         top_10_candidates.append(cand_dict)
 
@@ -660,43 +797,84 @@ def run_residual_episode_pipeline(
 
 
 def _summarize_cohort(cohort: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
+    """
+    Summarizes route cohorts with strict per-status reconciliation and conservation.
+    Empty cohorts explicitly output None for denominator-dependent metrics and NULL amounts.
+    """
     n_routes = len(cohort)
     if n_routes == 0:
         return {
             "label": label,
             "route_count": 0,
             "degenerate_routes_count": 0,
-            "degenerate_percentage": 0.0,
-            "total_positive_sample_blocks_dedup": 0,
+            "degenerate_percentage": None,
+            "total_raw_all_records": 0,
             "total_raw_positive_records": 0,
-            "same_block_duplicate_reduction": 0,
-            "aggregate_cluster_span_blocks": 0,
-            "mean_cluster_span_blocks": 0.0,
-            "historical_captured_net_usd_sum": 0.0,
+            "total_raw_nonpositive_records": 0,
+            "total_raw_unknown_records": 0,
+            "total_collapsed_sample_blocks": 0,
+            "total_positive_sample_blocks_dedup": 0,
+            "total_nonpositive_sample_blocks_dedup": 0,
+            "total_unknown_sample_blocks_dedup": 0,
+            "positive_duplicate_reduction": 0,
+            "total_duplicate_reduction": 0,
+            "aggregate_cluster_span_blocks": None,
+            "mean_cluster_span_blocks": None,
+            "historical_captured_net_usd_known_subtotal": None,
+            "historical_captured_net_usd_unknown_count": 0,
             "residual_usd_h": "UNKNOWN",
             "status": "EMPTY_COHORT_DEGENERATE_ZERO_DENOMINATOR",
         }
 
     degen_count = sum(1 for r in cohort if r["is_route_degenerate"])
+    tot_raw_all = sum(r["raw_all_records_count"] for r in cohort)
+    tot_raw_pos = sum(r["raw_positive_records_count"] for r in cohort)
+    tot_raw_nonpos = sum(r["raw_nonpositive_records_count"] for r in cohort)
+    tot_raw_unk = sum(r["raw_unknown_records_count"] for r in cohort)
+
+    tot_collapsed = sum(r["collapsed_sample_blocks_count"] for r in cohort)
     tot_pos_blocks = sum(r["positive_sample_blocks_count"] for r in cohort)
-    tot_raw_records = sum(r["raw_records_count"] for r in cohort)
-    tot_dedup_red = sum(r["same_block_duplicate_reduction"] for r in cohort)
+    tot_nonpos_blocks = sum(r["nonpositive_sample_blocks_count"] for r in cohort)
+    tot_unk_blocks = sum(r["unknown_sample_blocks_count"] for r in cohort)
+
+    pos_dedup_red = sum(r["positive_duplicate_reduction"] for r in cohort)
+    tot_dedup_red = sum(r["total_duplicate_reduction"] for r in cohort)
+    assert pos_dedup_red == tot_raw_pos - tot_pos_blocks
+
     cluster_spans = [r["positive_cluster_block_span"] for r in cohort]
     tot_cluster_span = sum(cluster_spans)
     mean_span = tot_cluster_span / n_routes
-    hist_net_sum = sum(r["historical_captured_net_usd"] for r in cohort)
+
+    # Decimal summation for known captured net USD
+    cohort_net_dec = Decimal("0")
+    has_any_known = False
+    cohort_unk_count = 0
+    for r in cohort:
+        sub_str = r.get("historical_captured_net_usd_known_subtotal")
+        if sub_str is not None:
+            cohort_net_dec += Decimal(sub_str)
+            has_any_known = True
+        cohort_unk_count += r.get("historical_captured_net_usd_unknown_count", 0)
 
     return {
         "label": label,
         "route_count": n_routes,
         "degenerate_routes_count": degen_count,
         "degenerate_percentage": (degen_count / n_routes) * 100.0,
+        "total_raw_all_records": tot_raw_all,
+        "total_raw_positive_records": tot_raw_pos,
+        "total_raw_nonpositive_records": tot_raw_nonpos,
+        "total_raw_unknown_records": tot_raw_unk,
+        "total_collapsed_sample_blocks": tot_collapsed,
         "total_positive_sample_blocks_dedup": tot_pos_blocks,
-        "total_raw_positive_records": tot_raw_records,
-        "same_block_duplicate_reduction": tot_dedup_red,
+        "total_nonpositive_sample_blocks_dedup": tot_nonpos_blocks,
+        "total_unknown_sample_blocks_dedup": tot_unk_blocks,
+        "positive_duplicate_reduction": pos_dedup_red,
+        "total_duplicate_reduction": tot_dedup_red,
         "aggregate_cluster_span_blocks": tot_cluster_span,
         "mean_cluster_span_blocks": mean_span,
-        "historical_captured_net_usd_sum": hist_net_sum,
+        "historical_captured_net_usd_known_subtotal": str(cohort_net_dec) if has_any_known else None,
+        "historical_captured_net_usd_unknown_count": cohort_unk_count,
         "residual_usd_h": "UNKNOWN",
         "status": "ALL_DEGENERATE" if degen_count == n_routes else ("PARTIAL_DEGENERATE" if degen_count > 0 else "VALID_SAMPLE"),
     }
@@ -726,7 +904,7 @@ def assemble_verdict(
     # 1. Deduplication sentence
     l1 = (
         f"样本守恒与去重审计: 总原始记录={total_raw_records}笔, 折叠后独立采样区块={total_collapsed_blocks}个, "
-        f"同区块消除重复数={total_same_block_dedup_reduction}个, 同区块状态冲突数={total_same_block_conflicts}个。\n"
+        f"同区块消除重复数={total_same_block_dedup_reduction}个, 同区块状态指纹冲突数={total_same_block_conflicts}个。\n"
         f"正价差样本统计: 原始正记录={raw_pos}笔, 去重后独立正采样区块={col_pos}个, "
         f"重复差值={pos_diff}笔 (削减率={(pos_diff / raw_pos * 100.0) if raw_pos > 0 else 0.0:.4f}%)。"
     )
@@ -743,7 +921,7 @@ def assemble_verdict(
         f"连续链上区块对(gap=1)={intra_run_consecutive_chain_pairs}对 ({gap_1_pct:.2f}%), "
         f"非连续链上区块对(gap>1)={intra_run_nonconsecutive_chain_pairs}对 ({gap_gt1_pct:.2f}%)。\n"
         f"内部采样间隙中位数={med_gap}区块, 最大间隙={max_gap}区块。\n"
-        f"因果公理约束: 连续采样样本不等连续链上区块，采样块跨度不可折算为持续套利窗口时常 (中间未采样区块状态未受控)。"
+        f"因果公理约束: 连续采样样本不等连续链上区块，采样块跨度不可折算为持续套利窗口时长 (中间未采样区块状态未受控，注明unknown_chain_interval)。"
     )
 
     # 3. Cohort degeneracy sentence
@@ -772,8 +950,8 @@ def assemble_verdict(
         cand_tx = top_candidate["tx_hash"]
         cand_margin = top_candidate["margin_arb_float"]
         cand_frac = top_candidate["margin_arb_frac"]
-        cand_net = top_candidate.get("captured_known_net_usd")
-        cand_net_str = f"{cand_net:.4f} USD" if cand_net is not None else "UNKNOWN"
+        cand_net = top_candidate.get("captured_known_net_usd_subtotal")
+        cand_net_str = f"{cand_net} USD" if cand_net is not None else "UNKNOWN"
         l4 = (
             f"残余即期边际最高案例: tx={cand_tx}, block={top_candidate['arbitrage_block']}, "
             f"residual_margin={cand_margin:.6f} (exactFraction={cand_frac}), "
@@ -784,12 +962,11 @@ def assemble_verdict(
         l4 = "残余即期边际最高案例: 无正价差案例。\n残余可执行收益判定为 UNKNOWN。"
 
     # 5. Flip-able conclusion
-    # If in cohort <= 2 all routes are degenerate, state negative finding
     if c2["route_count"] > 0 and c2["degenerate_routes_count"] == c2["route_count"]:
         l5 = (
             f"裁决结论 (动态生成): 负向结论接受 (NEGATIVE_FINDINGS_ACCEPTED)。\n"
             f"在历史参与地址数<=2的低参与分档中，所有 {c2['route_count']} 条候选路线的历史样本量均满足 n < 5 (退化率 100.0%)，"
-            f"且相邻正采样区块中 97.28% 存在链上未采样中断 (中位数间隙 {med_gap} 区块)。\n"
+            f"且相邻正采样区块中 {gap_gt1_pct:.2f}% 存在链上未采样中断 (中位数间隙 {med_gap} 区块)。\n"
             f"稀少 observed_from 地址数仅为观察触发地址计数，不可作为独立控制者或低竞争独占窗口之认证；"
             f"不能用采样首尾区块差制造价差存在期间长的假象。"
         )
