@@ -30,7 +30,7 @@ def get_sha256(filepath: Path) -> str:
 
 def main():
     repo_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009lagrepair")
-    delivery_dir = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/lagrepair_attempt1")
+    delivery_dir = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/safemulti_attempt2")
     delivery_dir.mkdir(parents=True, exist_ok=True)
     pkg_dir = delivery_dir / "package"
     pkg_dir.mkdir(parents=True, exist_ok=True)
@@ -99,10 +99,13 @@ def main():
     source_manifest["files"]["source_manifest.json"] = manifest_files["source_manifest.json"]
     manifest_json_path.write_text(json.dumps(source_manifest, indent=2, sort_keys=True), encoding="utf-8")
 
-    # 4. Create Bundle archive
+    # 4. Create Bundle archive (Zero-deletion policy: strictly never unlink existing bundles)
     bundle_tar = delivery_dir / "t009_lagrepair_bundle.tar.gz"
     if bundle_tar.exists():
-        bundle_tar.unlink()
+        timestamp_suffix = int(time.time())
+        bundle_tar = delivery_dir / f"t009_lagrepair_bundle_{timestamp_suffix}.tar.gz"
+        if bundle_tar.exists():
+            raise FileExistsError(f"DESTINATION_BUNDLE_ALREADY_EXISTS_REFUSE_OVERWRITE: {bundle_tar}")
     with tarfile.open(bundle_tar, "w:gz") as tar:
         for p in sorted(pkg_dir.rglob("*")):
             if p.is_file():
@@ -162,7 +165,7 @@ def main():
     # 6. Write delivery.json
     delivery_data = {
         "task": "T009_SHADOWFILL_LAGREPAIR",
-        "attempt": "lagrepair_attempt1",
+        "attempt": "safemulti_attempt2",
         "timestamp_epoch": time.time(),
         "git": {
             "base_commit": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
@@ -225,7 +228,7 @@ def main():
     (delivery_dir / "delivery.json").write_text(json.dumps(delivery_data, indent=2, sort_keys=True), encoding="utf-8")
 
     # 7. Write REPORT.md
-    report_content = f"""[DONE] T009_shadowfill lagrepair_attempt1
+    report_content = f"""[DONE] T009_shadowfill safemulti_attempt2
 
 ## 一、 执行综述与三原则判定
 根据用户指令与规范要求，本轮修复基于第一性原理与真实物理度量完成延迟积压根因分析、高吞吐机制重构、10Hz 持续压测验证与交付物打包。

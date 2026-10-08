@@ -342,17 +342,27 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     monkeypatch.setattr(shadowfill_module, "WINDOW_MIN_DURATION_SECONDS", 120)
     monkeypatch.setattr(shadowfill_module, "HARD_DEADLINE_EPOCH", time.time() + 3600.0)
 
-    # Wrap _resolve_order: attach verified wrapper mapping evidence for native fixture order
+    # STRICT TEST-ONLY ASSUMPTION (EXPLICIT MOCK FOR STRESS CONCURRENCY TESTING ONLY):
+    # Order 1 is an authentic captured Robinhood chain (RH4663, Chain ID 4663, NOT Base8453) order
+    # with native token zero output. On production Robinhood (RH4663), native wrapper mapping
+    # proof is currently unverified, so production runtime strictly intercepts and marks it Unknown.
+    # Furthermore, historical order deadline has expired on-chain.
+    # In this integration stress test, we explicitly mock future deadline and mock wrapper mapping
+    # solely to evaluate the 10Hz concurrency and throughput processing capacity across dual routes.
+    # This mock does NOT represent verified on-chain evidence, does NOT alter the raw signed payload,
+    # and does NOT certify production native wrapper coverage or on-chain net profitability.
     orig_resolve = ShadowFillerRuntime._resolve_order
-    def resolve_with_future_deadline(self, raw_order, head):
+    def resolve_with_test_only_assumptions(self, raw_order, head):
         meta, ev = orig_resolve(self, raw_order, head)
+        # Explicit mock test assumption 1: Extend deadline for replay duration
         meta.deadline = int(time.time()) + 7200
+        # Explicit mock test assumption 2: Mock wrapper mapping for native token
+        # (RH4663 native output has NO verified proof on production; production intercepts as Unknown)
         if meta.output_token == NATIVE_TOKEN_ZERO:
-            # Verified wrapper proof evidence on Robinhood Base chain
             meta.has_native_wrapper_proof = True
             meta.wrapped_output_token = WETH_ADDR
         return meta, ev
-    monkeypatch.setattr(ShadowFillerRuntime, "_resolve_order", resolve_with_future_deadline)
+    monkeypatch.setattr(ShadowFillerRuntime, "_resolve_order", resolve_with_test_only_assumptions)
 
     health_file = tmp_path / "health.json"
     health_tmp = tmp_path / "health.json.tmp"
