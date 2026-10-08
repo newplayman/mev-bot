@@ -26,6 +26,7 @@ use url::Url;
 const MAX_ENDPOINTS: usize = 8;
 const MAX_RESPONSE_BYTES: usize = 64 * 1024;
 const OBSERVATION_CAPACITY: usize = 128;
+const BLOCKRAZOR_MIN_START_INTERVAL_MS: u64 = 5_000;
 static RUSTLS_PROVIDER_READY: OnceLock<bool> = OnceLock::new();
 
 /// Public endpoint configuration. `api_key_file` is a path reference; key
@@ -46,7 +47,28 @@ pub struct BroadcastEndpointConfig {
     pub auth_header_env: Option<String>,
     #[serde(default)]
     pub auth_value_env: Option<String>,
+    #[serde(default)]
+    pub provider: BroadcastProvider,
+    #[serde(default)]
+    pub provider_region: Option<BroadcastRegion>,
+    #[serde(default)]
+    pub min_start_interval_ms: Option<u64>,
     pub timeout_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BroadcastProvider {
+    #[default]
+    Generic,
+    Blockrazor,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BroadcastRegion {
+    Global,
+    Ohio,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -69,6 +91,9 @@ impl std::fmt::Debug for BroadcastEndpointConfig {
             .field("api_key_header", &self.api_key_header)
             .field("auth_header_env", &self.auth_header_env)
             .field("auth_value_env", &self.auth_value_env)
+            .field("provider", &self.provider)
+            .field("provider_region", &self.provider_region)
+            .field("min_start_interval_ms", &self.min_start_interval_ms)
             .field("timeout_ms", &self.timeout_ms)
             .finish()
     }
@@ -107,13 +132,34 @@ impl BroadcastConfig {
         if !(2..=MAX_ENDPOINTS).contains(&self.endpoints.len()) {
             return Err(BroadcastConfigError::EndpointCount);
         }
+        if self
+            .endpoints
+            .iter()
+            .filter(|endpoint| endpoint.provider == BroadcastProvider::Blockrazor)
+            .count()
+            > 1
+        {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
         for endpoint in &self.endpoints {
             if endpoint.url_env.is_some() != endpoint.url.is_empty() {
                 return Err(BroadcastConfigError::InvalidEndpoint);
             }
             let env_auth = endpoint.auth_header_env.is_some() || endpoint.auth_value_env.is_some();
-            if endpoint.auth_header_env.is_some() != endpoint.auth_value_env.is_some()
-                || (env_auth && endpoint.api_key_file.is_some())
+            let invalid_auth_refs = match endpoint.provider {
+                BroadcastProvider::Generic => {
+                    endpoint.auth_header_env.is_some() != endpoint.auth_value_env.is_some()
+                }
+                BroadcastProvider::Blockrazor => {
+                    (endpoint.auth_header_env.is_some() && endpoint.auth_value_env.is_none())
+                        || (endpoint.auth_value_env.is_none() && endpoint.api_key_file.is_none())
+                }
+            };
+            if invalid_auth_refs || (env_auth && endpoint.api_key_file.is_some()) {
+                return Err(BroadcastConfigError::InvalidConfig);
+            }
+            if endpoint.provider_region.is_some()
+                && endpoint.provider != BroadcastProvider::Blockrazor
             {
                 return Err(BroadcastConfigError::InvalidConfig);
             }
@@ -132,6 +178,14 @@ impl BroadcastConfig {
             }
             if !(25..=5_000).contains(&endpoint.timeout_ms) {
                 return Err(BroadcastConfigError::TimeoutRange);
+            }
+            if endpoint.min_start_interval_ms == Some(0)
+                || (endpoint.provider == BroadcastProvider::Blockrazor
+                    && endpoint
+                        .min_start_interval_ms
+                        .is_some_and(|interval| interval < BLOCKRAZOR_MIN_START_INTERVAL_MS))
+            {
+                return Err(BroadcastConfigError::RateLimitInterval);
             }
         }
         Ok(())
@@ -183,11 +237,18 @@ impl BroadcastConfig {
         }
         let mut endpoints = Vec::with_capacity(self.endpoints.len());
         for (endpoint_idx, endpoint) in self.endpoints.into_iter().enumerate() {
-            let url = Url::parse(&resolve_url_with(&endpoint, env_lookup)?)
+            let mut url = Url::parse(&resolve_url_with(&endpoint, env_lookup)?)
                 .map_err(|_| BroadcastConfigError::InvalidEndpoint)?;
+            apply_provider_region(
+                &mut url,
+                endpoint.provider,
+                endpoint.provider_region,
+                test_roots.is_some(),
+            )?;
             let safe_url = url.to_string();
             let timeout = Duration::from_millis(endpoint.timeout_ms);
             let (auth_header, auth) = auth_for_endpoint_with(&endpoint, env_lookup)?;
+            let min_start_interval = effective_start_interval(&endpoint);
             let mut client_builder = ClientBuilder::new()
                 .timeout(timeout)
                 .redirect(Policy::none());
@@ -204,6 +265,7 @@ impl BroadcastConfig {
                 timeout,
                 auth,
                 auth_header,
+                min_start_interval,
                 client,
             });
         }
@@ -240,6 +302,8 @@ pub enum BroadcastConfigError {
     InvalidEndpoint,
     #[error("endpoint timeout must be between 25 and 5000 milliseconds")]
     TimeoutRange,
+    #[error("blockrazor endpoint start interval must be at least 5000 milliseconds")]
+    RateLimitInterval,
     #[error("could not read an endpoint API key file")]
     ApiKeyFile,
     #[error("endpoint API key file is empty or invalid")]
@@ -259,22 +323,37 @@ fn auth_for_endpoint_with(
     endpoint: &BroadcastEndpointConfig,
     env_lookup: &impl Fn(&str) -> Option<String>,
 ) -> Result<(HeaderName, Option<HeaderValue>), BroadcastConfigError> {
-    if let (Some(header_env), Some(value_env)) = (
-        endpoint.auth_header_env.as_deref(),
-        endpoint.auth_value_env.as_deref(),
-    ) {
+    if endpoint.auth_value_env.is_some() || endpoint.auth_header_env.is_some() {
+        let value_env = endpoint
+            .auth_value_env
+            .as_deref()
+            .ok_or(BroadcastConfigError::InvalidConfig)?;
         let value = env_lookup(value_env).ok_or(BroadcastConfigError::ApiKeyFile)?;
         if value.trim().is_empty() {
+            if endpoint.provider == BroadcastProvider::Blockrazor {
+                return Err(BroadcastConfigError::ApiKeyValue);
+            }
             return Ok((AUTHORIZATION, None));
         }
-        let header = env_lookup(header_env).ok_or(BroadcastConfigError::ApiKeyFile)?;
-        let header = HeaderName::from_bytes(header.trim().as_bytes())
-            .map_err(|_| BroadcastConfigError::ApiKeyValue)?;
+        let header = if endpoint.provider == BroadcastProvider::Blockrazor {
+            AUTHORIZATION
+        } else {
+            let header_env = endpoint
+                .auth_header_env
+                .as_deref()
+                .ok_or(BroadcastConfigError::InvalidConfig)?;
+            let header = env_lookup(header_env).ok_or(BroadcastConfigError::ApiKeyFile)?;
+            HeaderName::from_bytes(header.trim().as_bytes())
+                .map_err(|_| BroadcastConfigError::ApiKeyValue)?
+        };
         if !matches!(header.as_str(), "authorization" | "x-api-key") {
             return Err(BroadcastConfigError::ApiKeyValue);
         }
-        let value =
-            HeaderValue::from_str(value.trim()).map_err(|_| BroadcastConfigError::ApiKeyValue)?;
+        let value = if header == AUTHORIZATION {
+            normalize_authorization_value(&value)?
+        } else {
+            HeaderValue::from_str(value.trim()).map_err(|_| BroadcastConfigError::ApiKeyValue)?
+        };
         if value.is_empty() {
             return Err(BroadcastConfigError::ApiKeyValue);
         }
@@ -286,19 +365,51 @@ fn auth_for_endpoint_with(
         if key.is_empty() || key.len() > 4096 || key.contains(['\r', '\n']) {
             return Err(BroadcastConfigError::ApiKeyValue);
         }
-        let (name, value) = match endpoint.api_key_header {
-            ApiKeyHeader::AuthorizationBearer => (AUTHORIZATION, format!("Bearer {key}")),
-            ApiKeyHeader::XApiKey => (HeaderName::from_static("x-api-key"), key.to_string()),
+        let (name, value) = if endpoint.provider == BroadcastProvider::Blockrazor {
+            (AUTHORIZATION, authorization_value(key)?)
+        } else {
+            match endpoint.api_key_header {
+                ApiKeyHeader::AuthorizationBearer => (AUTHORIZATION, authorization_value(key)?),
+                ApiKeyHeader::XApiKey => (HeaderName::from_static("x-api-key"), key.to_string()),
+            }
         };
         let value = HeaderValue::from_str(&value).map_err(|_| BroadcastConfigError::ApiKeyValue)?;
         Ok((name, Some(value)))
     } else {
+        if endpoint.provider == BroadcastProvider::Blockrazor {
+            return Err(BroadcastConfigError::ApiKeyFile);
+        }
         let name = match endpoint.api_key_header {
             ApiKeyHeader::AuthorizationBearer => AUTHORIZATION,
             ApiKeyHeader::XApiKey => HeaderName::from_static("x-api-key"),
         };
         Ok((name, None))
     }
+}
+
+fn authorization_value(raw: &str) -> Result<String, BroadcastConfigError> {
+    let token = raw.trim();
+    if token.is_empty() {
+        return Err(BroadcastConfigError::ApiKeyValue);
+    }
+    if token.eq_ignore_ascii_case("Bearer") {
+        return Err(BroadcastConfigError::ApiKeyValue);
+    }
+    if let Some((scheme, remainder)) = token.split_once(char::is_whitespace)
+        && scheme.eq_ignore_ascii_case("Bearer")
+    {
+        let remainder = remainder.trim();
+        if remainder.is_empty() {
+            return Err(BroadcastConfigError::ApiKeyValue);
+        }
+        return Ok(format!("Bearer {remainder}"));
+    }
+    Ok(format!("Bearer {token}"))
+}
+
+fn normalize_authorization_value(raw: &str) -> Result<HeaderValue, BroadcastConfigError> {
+    let value = authorization_value(raw)?;
+    HeaderValue::from_str(&value).map_err(|_| BroadcastConfigError::ApiKeyValue)
 }
 
 #[cfg(unix)]
@@ -360,6 +471,52 @@ fn validate_env_name(name: &str) -> Result<(), BroadcastConfigError> {
     Ok(())
 }
 
+fn apply_provider_region(
+    url: &mut Url,
+    provider: BroadcastProvider,
+    region: Option<BroadcastRegion>,
+    allow_test_host: bool,
+) -> Result<(), BroadcastConfigError> {
+    if allow_test_host {
+        return Ok(());
+    }
+    let host = url
+        .host_str()
+        .ok_or(BroadcastConfigError::InvalidEndpoint)?;
+    let is_blockrazor_host = matches!(
+        host,
+        "robinhood.blockrazor.io" | "us.robinhood.blockrazor.io"
+    );
+    if url.scheme() != "https" || url.port().is_some_and(|port| port != 443) {
+        return Err(BroadcastConfigError::InvalidEndpoint);
+    }
+    match provider {
+        BroadcastProvider::Generic if !is_blockrazor_host && region.is_none() => Ok(()),
+        BroadcastProvider::Blockrazor if is_blockrazor_host => {
+            if let Some(region) = region {
+                let region_host = match region {
+                    BroadcastRegion::Global => "robinhood.blockrazor.io",
+                    BroadcastRegion::Ohio => "us.robinhood.blockrazor.io",
+                };
+                url.set_host(Some(region_host))
+                    .map_err(|_| BroadcastConfigError::InvalidEndpoint)?;
+            }
+            Ok(())
+        }
+        _ => Err(BroadcastConfigError::InvalidEndpoint),
+    }
+}
+
+fn effective_start_interval(endpoint: &BroadcastEndpointConfig) -> Option<Duration> {
+    endpoint
+        .min_start_interval_ms
+        .map(Duration::from_millis)
+        .or_else(|| {
+            (endpoint.provider == BroadcastProvider::Blockrazor)
+                .then(|| Duration::from_millis(BLOCKRAZOR_MIN_START_INTERVAL_MS))
+        })
+}
+
 fn resolve_url_with(
     endpoint: &BroadcastEndpointConfig,
     env_lookup: &impl Fn(&str) -> Option<String>,
@@ -384,6 +541,7 @@ pub enum EndpointResultKind {
     ConnectFailure,
     Timeout,
     CancelledBeforeStart,
+    RateLimited,
     QueueFull,
 }
 
@@ -402,6 +560,7 @@ struct RuntimeEndpoint {
     timeout: Duration,
     auth: Option<HeaderValue>,
     auth_header: HeaderName,
+    min_start_interval: Option<Duration>,
     client: Client,
 }
 
@@ -418,6 +577,7 @@ impl std::fmt::Debug for RuntimeEndpoint {
             .field("timeout", &self.timeout)
             .field("authenticated", &self.auth.is_some())
             .field("auth_header", &self.auth_header.as_str())
+            .field("min_start_interval", &self.min_start_interval)
             .finish()
     }
 }
@@ -676,6 +836,7 @@ fn endpoint_worker(
     log_dropped: Arc<AtomicU64>,
     shutdown: Arc<AtomicBool>,
 ) {
+    let mut last_started: Option<Instant> = None;
     while !shutdown.load(Ordering::Acquire) {
         let request = match requests.recv() {
             Ok(request) => request,
@@ -696,7 +857,13 @@ fn endpoint_worker(
         let result = if !can_start {
             EndpointResultKind::CancelledBeforeStart
         } else {
-            send_one(&endpoint, &request.body, &request.tx_hash, request.rpc_id)
+            send_one(
+                &endpoint,
+                &request.body,
+                &request.tx_hash,
+                request.rpc_id,
+                &mut last_started,
+            )
         };
         let latency_ns = start.elapsed().as_nanos().min(u64::MAX as u128) as u64;
         let accepted = matches!(
@@ -727,11 +894,27 @@ fn endpoint_worker(
     }
 }
 
+fn admit_endpoint_start(
+    min_interval: Option<Duration>,
+    last_started: &mut Option<Instant>,
+    now: Instant,
+) -> bool {
+    let Some(min_interval) = min_interval else {
+        return true;
+    };
+    if last_started.is_some_and(|last| now.saturating_duration_since(last) < min_interval) {
+        return false;
+    }
+    *last_started = Some(now);
+    true
+}
+
 fn send_one(
     endpoint: &RuntimeEndpoint,
     body: &str,
     expected_hash: &str,
     expected_rpc_id: u64,
+    last_started: &mut Option<Instant>,
 ) -> EndpointResultKind {
     let mut request = endpoint
         .client
@@ -740,6 +923,11 @@ fn send_one(
         .body(body.to_string());
     if let Some(auth) = &endpoint.auth {
         request = request.header(endpoint.auth_header.clone(), auth.clone());
+    }
+    // Admit as close as possible to reqwest's actual send boundary. A blocked
+    // endpoint is skipped immediately; other endpoint workers remain free.
+    if !admit_endpoint_start(endpoint.min_start_interval, last_started, Instant::now()) {
+        return EndpointResultKind::RateLimited;
     }
     let mut response = match request.send() {
         Ok(response) => response,
@@ -832,6 +1020,9 @@ mod tests {
             api_key_header: ApiKeyHeader::default(),
             auth_header_env: None,
             auth_value_env: None,
+            provider: BroadcastProvider::Generic,
+            provider_region: None,
+            min_start_interval_ms: None,
             timeout_ms: 200,
         }
     }
@@ -875,6 +1066,9 @@ mod tests {
                     api_key_header: ApiKeyHeader::default(),
                     auth_header_env: Some("T016_EIRA_AUTH_HEADER".to_string()),
                     auth_value_env: Some("T016_EIRA_AUTH_VALUE".to_string()),
+                    provider: BroadcastProvider::Generic,
+                    provider_region: None,
+                    min_start_interval_ms: None,
                     timeout_ms: 300,
                 },
                 endpoint("https://rpc-two.invalid/"),
@@ -972,6 +1166,283 @@ mod tests {
         assert!(!is_exact_already_known("nonce too low"));
         assert!(!is_exact_already_known("-32006"));
     }
+
+    #[test]
+    fn authorization_bearer_is_normalized_without_double_prefix() {
+        assert_eq!(
+            authorization_value(" raw-token ").unwrap(),
+            "Bearer raw-token"
+        );
+        assert_eq!(
+            authorization_value("Bearer raw-token").unwrap(),
+            "Bearer raw-token"
+        );
+        assert_eq!(
+            authorization_value("bearer raw-token").unwrap(),
+            "Bearer raw-token"
+        );
+        assert_eq!(
+            authorization_value("Bearer   raw-token").unwrap(),
+            "Bearer raw-token"
+        );
+        assert_eq!(
+            authorization_value("Bearer   "),
+            Err(BroadcastConfigError::ApiKeyValue)
+        );
+        assert_eq!(
+            authorization_value("x-api-key-value").unwrap(),
+            "Bearer x-api-key-value"
+        );
+        assert_eq!(
+            normalize_authorization_value("raw-token")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "Bearer raw-token"
+        );
+
+        let mut blockrazor = endpoint("https://us.robinhood.blockrazor.io/");
+        blockrazor.provider = BroadcastProvider::Blockrazor;
+        blockrazor.auth_value_env = Some("T016_BR_VALUE".to_string());
+        blockrazor.auth_header_env = Some("T016_BR_HEADER".to_string());
+        blockrazor.auth_value_env = Some("T016_BR_VALUE".to_string());
+        let env = std::collections::HashMap::from([
+            ("T016_BR_HEADER", "X-Api-Key".to_string()),
+            ("T016_BR_VALUE", "Bearer already-prefixed".to_string()),
+        ]);
+        let (header, value) = auth_for_endpoint_with(&blockrazor, &|name| env.get(name).cloned())
+            .expect("Blockrazor contract overrides a legacy custom header");
+        assert_eq!(header, AUTHORIZATION);
+        assert_eq!(value.unwrap().to_str().unwrap(), "Bearer already-prefixed");
+
+        let mut missing_auth = endpoint("https://us.robinhood.blockrazor.io/");
+        missing_auth.provider = BroadcastProvider::Blockrazor;
+        let missing_auth_config = BroadcastConfig {
+            endpoints: vec![missing_auth.clone(), endpoint("https://rpc-two.invalid/")],
+        };
+        assert_eq!(
+            missing_auth_config.validate(),
+            Err(BroadcastConfigError::InvalidConfig)
+        );
+        assert_eq!(
+            auth_for_endpoint_with(&missing_auth, &|_| None),
+            Err(BroadcastConfigError::ApiKeyFile)
+        );
+        missing_auth.auth_value_env = Some("T016_BR_VALUE".to_string());
+        assert_eq!(
+            auth_for_endpoint_with(&missing_auth, &|_| Some("  \t".to_string())),
+            Err(BroadcastConfigError::ApiKeyValue)
+        );
+        assert_eq!(
+            auth_for_endpoint_with(&missing_auth, &|_| Some("Bearer   ".to_string())),
+            Err(BroadcastConfigError::ApiKeyValue)
+        );
+    }
+
+    #[test]
+    fn blockrazor_region_is_derived_in_memory_from_a_validated_environment_url() {
+        let config = BroadcastConfig {
+            endpoints: vec![
+                BroadcastEndpointConfig {
+                    url: String::new(),
+                    url_env: Some("T016_BR_URL".to_string()),
+                    api_key_file: None,
+                    api_key_header: ApiKeyHeader::XApiKey,
+                    auth_header_env: Some("T016_BR_OLD_HEADER".to_string()),
+                    auth_value_env: Some("T016_BR_VALUE".to_string()),
+                    provider: BroadcastProvider::Blockrazor,
+                    provider_region: Some(BroadcastRegion::Ohio),
+                    min_start_interval_ms: None,
+                    timeout_ms: 500,
+                },
+                endpoint("https://rpc-two.invalid/"),
+            ],
+        };
+        let env = std::collections::HashMap::from([
+            (
+                "T016_BR_URL",
+                "https://robinhood.blockrazor.io/path/private?key=toy-only".to_string(),
+            ),
+            ("T016_BR_OLD_HEADER", "X-Api-Key".to_string()),
+            ("T016_BR_VALUE", "raw-toy-token".to_string()),
+        ]);
+        let prepared = config
+            .prepare_with_lookup(None, &|name| env.get(name).cloned())
+            .expect("official source host should be region-routable");
+        let runtime_endpoint = &prepared.endpoints[0];
+        let url = Url::parse(&runtime_endpoint.url).unwrap();
+        assert_eq!(url.host_str(), Some("us.robinhood.blockrazor.io"));
+        assert_eq!(url.path(), "/path/private");
+        assert_eq!(url.query(), Some("key=toy-only"));
+        assert_eq!(runtime_endpoint.auth_header, AUTHORIZATION);
+        assert_eq!(
+            runtime_endpoint.auth.as_ref().unwrap().to_str().unwrap(),
+            "Bearer raw-toy-token"
+        );
+        assert_eq!(
+            runtime_endpoint.min_start_interval,
+            Some(Duration::from_millis(BLOCKRAZOR_MIN_START_INTERVAL_MS))
+        );
+
+        let invalid = BroadcastConfig {
+            endpoints: vec![
+                BroadcastEndpointConfig {
+                    url: String::new(),
+                    url_env: Some("T016_BR_URL".to_string()),
+                    api_key_file: None,
+                    api_key_header: ApiKeyHeader::default(),
+                    auth_header_env: None,
+                    auth_value_env: Some("T016_BR_VALUE".to_string()),
+                    provider: BroadcastProvider::Blockrazor,
+                    provider_region: Some(BroadcastRegion::Ohio),
+                    min_start_interval_ms: None,
+                    timeout_ms: 500,
+                },
+                endpoint("https://rpc-two.invalid/"),
+            ],
+        };
+        let invalid_env = std::collections::HashMap::from([
+            (
+                "T016_BR_URL",
+                "https://attacker.example/path?key=toy-only".to_string(),
+            ),
+            ("T016_BR_VALUE", "toy-token".to_string()),
+        ]);
+        assert!(matches!(
+            invalid.prepare_with_lookup(None, &|name| invalid_env.get(name).cloned()),
+            Err(BroadcastConfigError::InvalidEndpoint)
+        ));
+    }
+
+    #[test]
+    fn blockrazor_alias_defaults_to_five_seconds_and_rejects_short_intervals() {
+        let mut blockrazor = endpoint("https://us.robinhood.blockrazor.io/");
+        blockrazor.provider = BroadcastProvider::Blockrazor;
+        blockrazor.auth_value_env = Some("T016_BR_VALUE".to_string());
+        assert!(effective_start_interval(&blockrazor).unwrap() >= Duration::from_secs(5));
+        assert!(
+            apply_provider_region(
+                &mut Url::parse("https://us.robinhood.blockrazor.io/").unwrap(),
+                blockrazor.provider,
+                None,
+                false
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            apply_provider_region(
+                &mut Url::parse("https://us.robinhood.blockrazor.io/").unwrap(),
+                BroadcastProvider::Generic,
+                None,
+                false
+            ),
+            Err(BroadcastConfigError::InvalidEndpoint)
+        );
+        assert_eq!(
+            apply_provider_region(
+                &mut Url::parse("https://rpc.example.net/").unwrap(),
+                BroadcastProvider::Blockrazor,
+                None,
+                false
+            ),
+            Err(BroadcastConfigError::InvalidEndpoint)
+        );
+
+        let mut global_url =
+            Url::parse("https://robinhood.blockrazor.io/v1/opaque-path?auth=opaque-query").unwrap();
+        apply_provider_region(
+            &mut global_url,
+            BroadcastProvider::Blockrazor,
+            Some(BroadcastRegion::Ohio),
+            false,
+        )
+        .unwrap();
+        assert_eq!(global_url.host_str(), Some("us.robinhood.blockrazor.io"));
+        assert_eq!(global_url.path(), "/v1/opaque-path");
+        assert_eq!(global_url.query(), Some("auth=opaque-query"));
+
+        assert_eq!(
+            apply_provider_region(
+                &mut Url::parse("http://robinhood.blockrazor.io/").unwrap(),
+                BroadcastProvider::Blockrazor,
+                Some(BroadcastRegion::Ohio),
+                false
+            ),
+            Err(BroadcastConfigError::InvalidEndpoint)
+        );
+        assert_eq!(
+            apply_provider_region(
+                &mut Url::parse("https://robinhood.blockrazor.io:8443/").unwrap(),
+                BroadcastProvider::Blockrazor,
+                Some(BroadcastRegion::Ohio),
+                false
+            ),
+            Err(BroadcastConfigError::InvalidEndpoint)
+        );
+        let mut generic = endpoint("https://rpc.example.net/");
+        generic.provider_region = Some(BroadcastRegion::Ohio);
+        assert_eq!(
+            BroadcastConfig {
+                endpoints: vec![generic, endpoint("https://rpc-two.invalid/")],
+            }
+            .validate(),
+            Err(BroadcastConfigError::InvalidConfig)
+        );
+
+        blockrazor.min_start_interval_ms = Some(4_999);
+        let config = BroadcastConfig {
+            endpoints: vec![blockrazor, endpoint("https://rpc-two.invalid/")],
+        };
+        assert_eq!(
+            config.validate(),
+            Err(BroadcastConfigError::RateLimitInterval)
+        );
+
+        let mut blockrazor_one = endpoint("https://robinhood.blockrazor.io/");
+        blockrazor_one.provider = BroadcastProvider::Blockrazor;
+        blockrazor_one.auth_value_env = Some("T016_BR_VALUE".to_string());
+        let blockrazor_two = blockrazor_one.clone();
+        assert_eq!(
+            BroadcastConfig {
+                endpoints: vec![blockrazor_one, blockrazor_two],
+            }
+            .validate(),
+            Err(BroadcastConfigError::InvalidConfig)
+        );
+    }
+
+    #[test]
+    fn rate_start_gate_skips_without_reserving_and_admits_at_exact_boundary() {
+        let interval = effective_start_interval(&BroadcastEndpointConfig {
+            provider: BroadcastProvider::Blockrazor,
+            ..endpoint("https://us.robinhood.blockrazor.io/")
+        })
+        .unwrap();
+        let start = Instant::now();
+        let mut last_started = None;
+        assert!(admit_endpoint_start(
+            Some(interval),
+            &mut last_started,
+            start
+        ));
+        assert!(!admit_endpoint_start(
+            Some(interval),
+            &mut last_started,
+            start + interval - Duration::from_nanos(1)
+        ));
+        assert_eq!(
+            last_started,
+            Some(start),
+            "a skipped send must not reserve a slot"
+        );
+        assert!(admit_endpoint_start(
+            Some(interval),
+            &mut last_started,
+            start + interval
+        ));
+        assert_eq!(last_started, Some(start + interval));
+        assert!(admit_endpoint_start(None, &mut last_started, start));
+    }
 }
 
 #[cfg(all(feature = "test-mock", test))]
@@ -991,6 +1462,9 @@ mod mock_tests {
             api_key_header: ApiKeyHeader::default(),
             auth_header_env: None,
             auth_value_env: None,
+            provider: BroadcastProvider::Generic,
+            provider_region: None,
+            min_start_interval_ms: None,
             timeout_ms,
         }
     }
@@ -1025,6 +1499,80 @@ mod mock_tests {
         assert!(
             server.request_count() >= count,
             "mock endpoint did not receive all requests"
+        );
+    }
+
+    fn await_observation(
+        broadcaster: &ParallelBroadcaster,
+        request_id: u64,
+        endpoint_index: usize,
+        expected: EndpointResultKind,
+    ) {
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while !broadcaster.observations().iter().any(|item| {
+            item.request_id == request_id
+                && item.endpoint_index == endpoint_index
+                && item.result == expected
+        }) && Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(broadcaster.observations().iter().any(|item| {
+            item.request_id == request_id
+                && item.endpoint_index == endpoint_index
+                && item.result == expected
+        }));
+    }
+
+    #[test]
+    fn blockrazor_rate_limit_skips_only_that_endpoint_without_delaying_other_rpc() {
+        let blockrazor = MockTlsServer::start();
+        let sequencer = MockTlsServer::start();
+        blockrazor.register_wildcard_tx_hash(TX_HASH);
+        sequencer.register_wildcard_tx_hash(TX_HASH);
+        let mut config = config(
+            vec![endpoint_url(&blockrazor), endpoint_url(&sequencer)],
+            1_000,
+        );
+        config.endpoints[0].min_start_interval_ms = Some(BLOCKRAZOR_MIN_START_INTERVAL_MS);
+        let roots = vec![
+            blockrazor.certificate_der_for_test(),
+            sequencer.certificate_der_for_test(),
+        ];
+        let broadcaster = ParallelBroadcaster::new_test_mock(config, roots)
+            .expect("test-mock endpoints may use loopback hostnames");
+        let first = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"{}","params":["0xdeadbeef"]}}"#,
+            concat!("eth_send", "RawTransaction")
+        );
+        broadcaster
+            .broadcast(first, TX_HASH, 1)
+            .expect("first broadcast is accepted");
+        await_requests(&blockrazor, 1);
+        await_requests(&sequencer, 1);
+        await_observation(&broadcaster, 1, 0, EndpointResultKind::AcceptedHash);
+        await_observation(&broadcaster, 1, 1, EndpointResultKind::AcceptedHash);
+
+        let second = format!(
+            r#"{{"jsonrpc":"2.0","id":2,"method":"{}","params":["0xdeadbeef"]}}"#,
+            concat!("eth_send", "RawTransaction")
+        );
+        let start = Instant::now();
+        broadcaster
+            .broadcast(second, TX_HASH, 2)
+            .expect("sequencer acceptance succeeds while Blockrazor is skipped");
+        assert!(start.elapsed() < Duration::from_secs(1));
+        await_observation(&broadcaster, 2, 0, EndpointResultKind::RateLimited);
+        await_observation(&broadcaster, 2, 1, EndpointResultKind::AcceptedHash);
+        assert_eq!(
+            blockrazor.request_count(),
+            1,
+            "busy Blockrazor was not sent"
+        );
+        assert_eq!(
+            sequencer.request_count(),
+            2,
+            "other endpoint was not delayed/skipped"
         );
     }
 
@@ -1273,6 +1821,9 @@ mod mock_tests {
                     api_key_header: ApiKeyHeader::XApiKey,
                     auth_header_env: None,
                     auth_value_env: None,
+                    provider: BroadcastProvider::Generic,
+                    provider_region: None,
+                    min_start_interval_ms: None,
                     timeout_ms: 500,
                 },
                 endpoint(endpoint_url(&unkeyed), 500),
@@ -1329,6 +1880,9 @@ mod mock_tests {
             api_key_header: ApiKeyHeader::XApiKey,
             auth_header_env: None,
             auth_value_env: None,
+            provider: BroadcastProvider::Generic,
+            provider_region: None,
+            min_start_interval_ms: None,
             timeout_ms: 200,
         };
         assert_eq!(
