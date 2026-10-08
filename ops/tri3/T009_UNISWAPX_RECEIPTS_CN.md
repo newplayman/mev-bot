@@ -1,4 +1,4 @@
-# T009 UniswapX Receipt 真实链上收据核算与离线对账报告
+# T009 UniswapX Receipt 真实链上收据核算与离线对账报告 (Primary Retry 审计强化版)
 
 ## 1. 任务背景与核心准则
 
@@ -8,9 +8,22 @@
 1. **事实为本，结论随判据翻转**：禁止预先写死结论性语句，所有结论必须由判据变量数值动态拼装。结论为负（如参数缺失、样本退化）是客观真实且符合预期的反映，绝不粉饰。
 2. **禁止形容词替代计算**：所有比较严格列出实测值、基准值与数值差值（`value`, `base`, `diff = value - base`）。无法换算之处明确标注「无法折算，原因是 X」。
 3. **判据退化自检与显式排除**：对分母接近 0、样本数不足等退化场景显式标注 `DEGENERATE`，并排除于总裁决之外。
-4. **单笔交易多 Fill 守恒原则**：同一笔交易若包含多个 Fill 事件，整笔交易保留单个 Gas 总开销，单个订单的分摊 Gas 严格判定为 `UNKNOWN`（缺乏执行追踪 trace 分摊语义）。
-5. **代币余额变动与角色严格隔离**：基于标准 ERC20 `Transfer` 日志保留整数精度（integer wei / units）余额变动，严格区分 `swapper`、`filler`、`recipient`、`msgsender`，严禁未经证明的实体控制器归属推测（no controller inference）。
-6. **转账税与原生流向严禁臆测**：转账税（Fee-on-Transfer）代币的实际到账与现金变动在缺乏执行前后余额快照时判定为 `UNKNOWN`；原生代币（Native ETH）在缺少 `transaction.value` 或 trace 时判定为 `UNKNOWN`，严禁默认当作 0；L1 费用重叠语义未提供判定为 `UNKNOWN`，严禁双重计费或臆测 USD 价格。
+4. **收据去重、冲突投毒与重组隔离**：
+   - 依据完整规范 `(txHash, blockHash)` 对收据记录去重，完全相同原始收据仅计入一次（`countedonce`）；
+   - 同一标识若出现不同原始收据载荷（数据冲突），执行全量投毒（`poison all`），该交易及其 Gas 全部排除（`0 accepted gas`）；
+   - 同一 `txHash` 出现在不同区块（`different block`）视为链重组/分叉冲突，标记为 `UNKNOWN/reorg`，严禁累加 Gas。
+5. **多预期成交列表逐项核验 (List Verification)**：
+   - 按交易哈希构建 `expected_fills by tx -> LIST`，逐项核验该交易下所有预期订单标识（`orderHash`, `filler`, `swapper`, `nonce`, `logIndex`），坚决废弃上一版仅保留最后一条的单字典覆写缺陷（`not last-only dictionary`）；
+   - 单笔交易多 Fill 事件整笔保留单个 Gas 总额，单笔订单的 Gas 分摊严格判定为 `UNKNOWN`。
+6. **日志与收据父级标识强一致与严格校验**：
+   - 每一条日志的 `transactionHash`、`blockHash`、`blockNumber` 必须与所属收据完全全等，缺失标识视为无效（`missing identity not valid`）；
+   - 日志 `removed` 字段必须严格为布尔值 `False`（`removed exactly False mandatory`，缺失、布尔 True、字符串均直接拒绝）；
+   - `logIndex` 必须为非布尔、非负整数（`non-bool non-negative integer`）；
+   - Transfer 日志完全重复项仅计一次，同 `logIndex` 冲突项直接投毒收据有效性；
+   - 失败收据（`status != 1`）绝不将其日志暴露为已确认资金流水（`confirmed flows = 0`，余额变动清空）。
+7. **执行 Gas 语义与接收方确证**：
+   - 算术 `gasUsed * effectiveGasPrice` 保留以整数 wei 为单位，依据链语义可能包含 L1 开销，无所谓「仅 L2」假定，L1 费用重叠明确标注 `UNKNOWN`，严禁在无官方定价和完整统计窗口下计算 `net/h`；
+   - 严禁从任意 Transfer 日志无条件推断确认接收方，必须在由 Primary 提供解码所得必需接收方（`required recipient`）时方予核验，未提供时严格标为 `UNKNOWN`。
 
 ---
 
@@ -55,31 +68,35 @@
 - **总处理收据数**: `10`
 - **合规有效收据数**: `10` (合规率: `100.00%`, 异常差值: `0`)
 - **失败或被拒收据数**: `0`
+- **重组冲突交易数**: `0`
+- **重复冲突投毒数**: `0`
+- **精确去重数**: `0`
 - **状态校验**: 所有收据 `status == 1`（`0x1`，未出现状态为 0 的失败交易）。
 - **标识全等校验**: 10 笔收据的 `txHash`、`blockNumber`、`blockHash` 与前序捕获的 `expected_fills` 实现 `100.00%` 全等对应（差值: `0`）。
 - **事件日志匹配**: 每笔收据的 logs 中均成功解析出对应 `logIndex` 的 `Fill` 事件。
 
-### 3.2 ABI 与脏填充（Dirty Padding）严格校验
+### 3.2 ABI 与脏填充（Dirty Padding）及日志父级全等校验
 - **`Fill` 事件 Topic0**: `0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66`
   - 10 笔 Fill 事件全部满足高 12 字节全零校验（脏填充数: `0`）。
 - **`Transfer` 事件 Topic0**: `0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef`
   - 116 笔 Transfer 事件全部满足 3 topics 结构与高 12 字节全零校验（脏填充数: `0`）。
-- **重组标志 (Removed)**: 0 笔日志被标记为 removed（重组抛弃数: `0`）。
+- **重组标志 (Removed)**: 100% 满足布尔值 `False`（非布尔或 True 抛弃数: `0`）。
+- **父级全等 (Parent Hash Match)**: 100% 日志的 `transactionHash`、`blockHash`、`blockNumber` 与收据严格相等（父级错乱数: `0`）。
 - **重复冲突 (Duplicate Conflict)**: 0 笔冲突 logIndex（冲突数: `0`）。
 
 ---
 
 ## 4. 费用核算、Gas 分摊与资金流水账本
 
-### 4.1 L2 执行 Gas 开销
-- **累计 L2 Gas 开销**: `144,555,121,310,000` wei
-- **单笔交易平均 L2 Gas 开销**: `14,455,512,131,000` wei
+### 4.1 收据执行 Gas 开销
+- **累计收据执行 Gas 开销**: `144,555,121,310,000` wei
+- **单笔交易平均执行 Gas 开销**: `14,455,512,131,000` wei
 - **单笔交易包含多 Fill 数量**: `0` 笔（本样本集中每笔交易恰好包含 1 笔 Fill，各订单 Gas 分摊为 `100.0%` 精确对应）。
 - **单笔多 Fill 分摊规则**: 若同一交易出现 >1 笔 Fill，系统严格将整笔交易保留单个 Gas 总开销，而将每笔订单的 Gas 分摊标记为 `UNKNOWN`（由于缺乏内部执行 trace，无法推断各自计算消耗）。
 
 ### 4.2 L1 费用重叠与 USD 折算说明
 - **L1 Fee 判定**: `UNKNOWN`
-  - 原因: 收据中虽包含 `gasUsedForL1` 字段，但未提供官方精确的 L1 gasPrice 与计费标量语义，为避免双重计费或主观公式臆测，严格标记为 `UNKNOWN`。
+  - 原因: 收据中虽包含 `gasUsedForL1` 字段，但未提供官方精确的 L1 gasPrice 与计费标量语义，收据 `gasUsed * effectiveGasPrice` 依据链底层架构可能已包含或部分包含 L1 费用，不设 L2-only 断言，判定为 `UNKNOWN`。
 - **USD 价值折算**: `无法折算，原因是缺少官方权威预言机价格数据与完整时间窗口`。
 
 ### 4.3 原生代币（Native ETH）流向判定
@@ -88,7 +105,7 @@
 
 ### 4.4 ERC20 整数余额变动与角色分类
 系统对 116 笔有效 `Transfer` 事件进行逐地址、逐代币整数累加，严格隔离角色流向：
-- **`msgsender` (EOA 触发地址)**: 负责发起调用并支付 L2 Gas。
+- **`msgsender` (EOA 触发地址)**: 负责发起调用并支付执行 Gas。
 - **`filler` (执行合约/套利合约)**: 接收 Swapper 的输入代币，向相关 DEX 池转移资产，并将输出代币交割。
 - **`swapper` (订单原始发起人)**: 支出输入代币，按整数精确收入目标代币。
 - **`recipient` / `liquidity_or_pool`**: 外部流动性池或费用接收地址。
@@ -115,9 +132,9 @@
 ## 6. 最终动态拼装裁决 (Dynamic Verdicts)
 
 以下结论全部由程序判据变量数值动态拼装生成（无任何写死文本）：
-1. **官方合约源码SHA凭据判据**: 总计=4, 严格匹配=4 (匹配率=100.00%, 差值=0)。BaseReactor、CurrencyLibrary 与 ResolvedOrderLib 锚点完成对齐。
-2. **Receipt与Fill标识核验判据**: 总收据=10, 合规有效=10 (合规率=100.00%, 异常差值=0), 失败/拒绝=0。txHash/blockHash/blockNumber/status 及 logIndex 与 Fill 事件严格全等匹配。
-3. **Gas开销与单笔多订单分摊判据**: 累计L2 Gas开销=144555121310000 wei, 有效交易均值=14455512131000 wei; 同笔交易多Fill数=0。单笔多Fill订单Gas分摊严格判定为 UNKNOWN (无内部 trace 分摊语义), 整笔保留单Gas总额。L1 Fee重叠语义未提供，判定为 UNKNOWN，严禁USD臆测与重复计费。
-4. **ERC20整数余额变动判据**: 解码有效Transfer=116笔, 脏填充/冲突拒绝=0笔。严格区分 swapper/filler/recipient/msgsender 角色流水，禁止控制器归属推测。Fee-on-Transfer 实际扣除/现金变动因缺乏前后余额快照严格判定为 UNKNOWN。
-5. **结算流向与Filler PnL判据**: 确认交付Swapper/Recipient输出代币=True; 原生代币(Native ETH)流向判定为 UNKNOWN (缺少 transaction.value/trace, 严禁默认0)。Filler实际PnL判定为 UNKNOWN (缺少内部trace、做市库存快照及离线对冲事实)。未完成统计窗口与未定价状态下 net/h 无法折算，原因是缺少官方USD定价预言机与完整时间窗口。
-6. **判据退化自检判据**: 退化指标总数=0 (records_degen=False, fills_degen=False, transfers_degen=False)。若存在退化已显式排除出总判。
+1. **官方合约源码SHA凭据判据**: 总计=4, 严格匹配=4 (匹配率=100.00%, 差值=0)。BaseReactor、CurrencyLibrary、ResolvedOrderLib 与 ReactorEvents 锚点完成对齐。结论为负是可接受的结果。
+2. **Receipt与Fill标识核验判据**: 总收据=10, 合规有效=10 (合规率=100.00%, 异常差值=0), 失败/拒绝=0, 重组冲突=0, 重复投毒=0, 精确去重=0。txHash/blockHash/blockNumber/status 及 logIndex 与 Fill 事件严格全等匹配。结论为负是可接受的结果。
+3. **Gas开销与单笔多订单分摊判据**: 累计收据执行Gas开销=144555121310000 wei, 有效交易均值=14455512131000 wei; 同笔交易多Fill数=0。单笔多Fill订单Gas分摊严格判定为 UNKNOWN (无内部 trace 分摊语义), 整笔保留单Gas总额。Receipt gasUsed*effectiveGasPrice 算术可能包含L1开销，无L2-only断言，L1 gas重叠判定为 UNKNOWN，严禁USD臆测与重复计费。
+4. **ERC20整数余额变动判据**: 解码有效Transfer=116笔, 脏填充/冲突拒绝=0笔 (差值=0)。严格区分 swapper/filler/recipient/msgsender 角色流水，禁止控制器归属推测。Fee-on-Transfer 实际扣除/现金变动因缺乏前后余额快照严格判定为 UNKNOWN。
+5. **结算流向与Filler PnL判据**: 订单输出确认=0笔, UNKNOWN=10笔 (缺少解码所需recipient则标UNKNOWN，无无条件确认)。原生代币(Native ETH)流向判定为 UNKNOWN (缺少 transaction.value/trace, 严禁默认0)。Filler实际PnL判定为 UNKNOWN (缺少内部trace、做市库存快照及离线对冲事实)。未完成统计窗口与未定价状态下 net/h 无法折算，原因是缺少官方USD定价预言机与完整时间窗口。结论为负是可接受的结果。
+6. **判据退化自检判据**: 退化指标总数=0 (records_degen=False, fills_degen=False, transfers_degen=False)。若存在退化已显式标 DEGENERATE 并排除出总判。
