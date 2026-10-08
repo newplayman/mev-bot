@@ -53,7 +53,9 @@ from tools.shadow.w3leg_state_reader import (
     DecodedV2Reserves,
     FakeRpcTransport,
     FixtureContext,
-    KNOWN_V2_FACTORIES,
+    TAX_CACHE_SCHEMA_VERSION,
+    TAX_RESULT_TTL_SECONDS,
+    TAX_RULE_VERSION,
     PoolStateRecord,
     RustShadowBinaryInvoker,
     SecurityDisciplineViolation,
@@ -68,6 +70,11 @@ from tools.shadow.w3leg_state_reader import (
     UINT112_MAX,
     V2_GET_RESERVES_SELECTOR,
 )
+
+# Explicit offline fixture configuration. This set is not a chain registry and cannot
+# qualify production metadata; live callers must inject their own sourced allowlist.
+OFFLINE_TEST_FACTORY = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+OFFLINE_TEST_FACTORIES = {OFFLINE_TEST_FACTORY}
 
 
 def encode_reserves_abi(r0: int, r1: int, ts: int) -> str:
@@ -216,17 +223,18 @@ async def test_three_pool_same_hash_bundle_success():
 
     now_ts = time.time()
     tax_cache = {
+        "schema_version": TAX_CACHE_SCHEMA_VERSION,
         "tax_results": {
-            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
         }
     }
 
-    reader = W3LegStateReader(awaiter=awaiter, tax_cache=tax_cache)
+    reader = W3LegStateReader(awaiter=awaiter, tax_cache=tax_cache, known_factories={factory})
     route_spec = {
         "route_id": f"{p1}_{p2}_{p3}",
         "pools": [p1, p2, p3],
@@ -265,7 +273,7 @@ async def test_fail_closed_on_unknown_tax_and_fee():
     awaiter = AsyncRpcAwaiter(transport=transport)
 
     # 1. 空 tax_cache -> 税未知 -> 拒绝
-    reader_no_tax = W3LegStateReader(awaiter=awaiter, tax_cache={})
+    reader_no_tax = W3LegStateReader(awaiter=awaiter, tax_cache={}, known_factories=OFFLINE_TEST_FACTORIES)
     route_spec = {
         "pools": [p1, p2, p3],
         "tokens": [t0, t1, t2],
@@ -282,16 +290,17 @@ async def test_fail_closed_on_unknown_tax_and_fee():
     # 2. 未知 factory 且缺少有效 fee_bps -> 手续费未闭合 -> 拒绝
     now_ts = time.time()
     valid_tax = {
+        "schema_version": TAX_CACHE_SCHEMA_VERSION,
         "tax_results": {
-            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
-            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": now_ts},
         }
     }
-    reader_unknown_fee = W3LegStateReader(awaiter=awaiter, tax_cache=valid_tax)
+    reader_unknown_fee = W3LegStateReader(awaiter=awaiter, tax_cache=valid_tax, known_factories=OFFLINE_TEST_FACTORIES)
     route_unknown_fee = {
         "pools": [p1, p2, p3],
         "tokens": [t0, t1, t2],
@@ -456,6 +465,7 @@ def test_rust_shadow_binary_exact_quotes():
             is_eligible_for_quote=True,
             source_tax_cache=test_tax_cache,
             source_tax_cache_sha256=test_tax_sha,
+            allowed_factories=set(OFFLINE_TEST_FACTORIES),
         )
         res_pos = RustShadowBinaryInvoker.run_rust_quote(
             bundle=bundle_pos,
@@ -494,6 +504,7 @@ def test_rust_shadow_binary_exact_quotes():
             is_eligible_for_quote=True,
             source_tax_cache=test_tax_cache,
             source_tax_cache_sha256=test_tax_sha,
+            allowed_factories=set(OFFLINE_TEST_FACTORIES),
         )
         res_neg = RustShadowBinaryInvoker.run_rust_quote(
             bundle=bundle_neg,
@@ -510,7 +521,7 @@ def test_rust_shadow_binary_exact_quotes():
 
         # --- 场景 C: 缺状态 / 缺税由底层 Rust 二进制拒绝 ---
         # 故意省略 t1 的 tax 缓存，显式标记受控 fixture 测底层
-        res_rej = RustShadowBinaryInvoker.run_rust_quote(
+        res_rej = RustShadowBinaryInvoker.run_rust_fixture_missing_tax_diagnostic(
             bundle=bundle_pos,
             amount_in_wei=1 * e18,
             work_dir=os.path.join(tmp_dir, "scenario_rej"),
@@ -607,21 +618,22 @@ def test_quote_rejected_on_expired_or_future_tax():
     canonical_hash = "0x" + "99" * 32
     e18 = 10**18
 
-    # 过期时间戳 (1000 秒前，TTL 为 300 秒)
+    # 过期时间戳超过共享的 24 小时策略
     st_stale = [
         PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
         PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
         PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
     ]
-    stale_ts = time.time() - 1000.0
+    stale_ts = time.time() - (TAX_RESULT_TTL_SECONDS + 1.0)
     stale_tax_cache = {
+        "schema_version": TAX_CACHE_SCHEMA_VERSION,
         "tax_results": {
-            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
-            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
-            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
-            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
-            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
-            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": TAX_RULE_VERSION, "observed_timestamp": stale_ts},
         }
     }
     bundle_stale = ThreeLegStateBundle(
@@ -637,6 +649,8 @@ def test_quote_rejected_on_expired_or_future_tax():
         all_taxes_closed=True,
         is_eligible_for_quote=True,
         source_tax_cache=stale_tax_cache,
+        source_tax_cache_sha256=RustShadowBinaryInvoker.compute_dict_sha256(stale_tax_cache),
+        allowed_factories=set(OFFLINE_TEST_FACTORIES),
     )
 
     tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_stale_tax_")
@@ -647,6 +661,127 @@ def test_quote_rejected_on_expired_or_future_tax():
     )
     assert res["qualification_status"] == "REJECTED"
     assert "TAX_STALE_EXPIRED" in res["disqualification_reason"]
+
+
+def _qualification_fixture(observed_timestamp=None):
+    pools = ["0x" + f"{i:02x}" * 20 for i in (0x11, 0x22, 0x33)]
+    tokens = ["0x" + f"{i:02x}" * 20 for i in (0x01, 0x02, 0x03)]
+    factory = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+    now_ts = time.time()
+    observed = now_ts if observed_timestamp is None else observed_timestamp
+    records = {}
+    for index, (token0, token1) in enumerate(((tokens[0], tokens[1]), (tokens[1], tokens[2]), (tokens[0], tokens[2]))):
+        for token in (token0, token1):
+            records[f"{token}|V2_PAIR|{pools[index]}"] = {
+                "status": "OK",
+                "deficit_bps": 0.0,
+                "rule_version": TAX_RULE_VERSION,
+                "observed_timestamp": observed,
+                "source_marker": "controlled_offline_fixture",
+            }
+    cache = {"schema_version": TAX_CACHE_SCHEMA_VERSION, "tax_results": records}
+    states = [
+        PoolStateRecord(
+            pool_id=pools[i], pool_type="V2", token0=(tokens[0], tokens[1], tokens[0])[i],
+            token1=(tokens[1], tokens[2], tokens[2])[i], block_number=100,
+            block_hash="0x" + "99" * 32, reserve0=10**18, reserve1=10**18,
+            fee_bps=30.0, factory=factory, fee_status="CLOSED",
+            tax_status="ZERO_TAX_VERIFIED", state_valid=True,
+        ) for i in range(3)
+    ]
+    bundle = ThreeLegStateBundle(
+        route_id="controlled_qualification_fixture", pools=pools, tokens=tokens,
+        canonical_block_hash="0x" + "99" * 32, block_number=100, states=states,
+        all_same_hash=True, all_supported=True, all_fees_closed=True,
+        all_taxes_closed=True, is_eligible_for_quote=True,
+        source_tax_cache=cache,
+        source_tax_cache_sha256=RustShadowBinaryInvoker.compute_dict_sha256(cache),
+        allowed_factories={factory},
+    )
+    return bundle, cache, now_ts
+
+
+@pytest.mark.parametrize("bad_value,reason", [
+    (lambda n: n + 1.0, "TAX_FUTURE_TIMESTAMP_INVALID"),
+    (lambda n: float("nan"), "TAX_TIMESTAMP_INVALID"),
+    (lambda n: float("inf"), "TAX_TIMESTAMP_INVALID"),
+    (lambda n: True, "TAX_TIMESTAMP_INVALID"),
+    (lambda n: "2026-10-09T12:00:00", "TAX_TIMESTAMP_INVALID"),
+])
+def test_hard_eligibility_rejects_invalid_tax_timestamps_and_fixture_cannot_bypass(bad_value, reason):
+    bundle, cache, now_ts = _qualification_fixture()
+    key = next(iter(cache["tax_results"]))
+    cache["tax_results"][key]["observed_timestamp"] = bad_value(now_ts)
+    bundle.source_tax_cache_sha256 = RustShadowBinaryInvoker.compute_dict_sha256(cache)
+    eligible, reasons = RustShadowBinaryInvoker.check_hard_eligibility(bundle, now=now_ts)
+    assert eligible is False
+    assert any(reason in item for item in reasons)
+    entry_result = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle,
+        amount_in_wei=1,
+        work_dir="unused_invalid_policy_fixture",
+        fixture_context=FixtureContext(fixture_id="invalid_policy_gate", is_fixture=True),
+    )
+    assert entry_result["qualification_status"] == "REJECTED"
+    assert entry_result["exit_code"] is None
+
+    # A fixture label cannot bypass the qualification gate at the quote entry.
+    res = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle, amount_in_wei=1, work_dir="unused_invalid_tax_fixture",
+        fixture_context=FixtureContext(fixture_id="invalid_tax_gate", is_fixture=True),
+    )
+    assert res["qualification_status"] == "REJECTED"
+    assert res["exit_code"] is None
+
+
+@pytest.mark.parametrize("mutation,reason", [
+    ("schema_missing", "TAX_SCHEMA_VERSION_MISMATCH"),
+    ("schema_wrong", "TAX_SCHEMA_VERSION_MISMATCH"),
+    ("rule_missing", "TAX_RULE_VERSION_MISMATCH"),
+    ("rule_wrong", "TAX_RULE_VERSION_MISMATCH"),
+    ("source_missing", "SOURCE_TAX_CACHE_MISSING_OR_EMPTY"),
+    ("digest_missing", "SOURCE_TAX_CACHE_CANONICAL_SHA256_MISSING"),
+    ("digest_wrong", "SOURCE_TAX_CACHE_CANONICAL_SHA256_MISMATCH"),
+    ("empty_factories", "FACTORY_ALLOWLIST_MISSING_OR_EMPTY"),
+])
+def test_hard_eligibility_requires_source_schema_rule_digest_and_factory_policy(mutation, reason):
+    bundle, cache, now_ts = _qualification_fixture()
+    key = next(iter(cache["tax_results"]))
+    if mutation == "schema_missing":
+        cache.pop("schema_version")
+    elif mutation == "schema_wrong":
+        cache["schema_version"] = "unrecognized"
+    elif mutation == "rule_missing":
+        cache["tax_results"][key].pop("rule_version")
+    elif mutation == "rule_wrong":
+        cache["tax_results"][key]["rule_version"] = TAX_RULE_VERSION + 1
+    elif mutation == "source_missing":
+        bundle.source_tax_cache = None
+    elif mutation == "digest_missing":
+        bundle.source_tax_cache_sha256 = None
+    elif mutation == "digest_wrong":
+        bundle.source_tax_cache_sha256 = "0" * 64
+    elif mutation == "empty_factories":
+        bundle.allowed_factories = set()
+    if mutation not in {"source_missing", "digest_missing", "digest_wrong", "empty_factories"}:
+        bundle.source_tax_cache_sha256 = RustShadowBinaryInvoker.compute_dict_sha256(cache)
+    eligible, reasons = RustShadowBinaryInvoker.check_hard_eligibility(bundle, now=now_ts)
+    assert eligible is False
+    assert any(reason in item for item in reasons)
+
+
+def test_shared_tax_ttl_accepts_fresh_then_rejects_expired():
+    observed = 1_700_000_000.0
+    bundle, _cache, _ = _qualification_fixture(observed_timestamp=observed)
+    fresh, fresh_reasons = RustShadowBinaryInvoker.check_hard_eligibility(
+        bundle, now=observed + TAX_RESULT_TTL_SECONDS
+    )
+    expired, expired_reasons = RustShadowBinaryInvoker.check_hard_eligibility(
+        bundle, now=observed + TAX_RESULT_TTL_SECONDS + 0.001
+    )
+    assert fresh is True, fresh_reasons
+    assert expired is False
+    assert any("TAX_STALE_EXPIRED" in item for item in expired_reasons)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -790,7 +925,7 @@ def test_builders_reject_synthetic_fabrication():
         is_eligible_for_quote=True,
         source_tax_cache={},  # 空源缓存
     )
-    with pytest.raises(ValueError, match="TAX_EVIDENCE_MISSING"):
+    with pytest.raises(ValueError, match="SOURCE_TAX_CACHE_MISSING_OR_EMPTY|TAX_EVIDENCE_MISSING"):
         RustShadowBinaryInvoker.create_tax_cache_from_bundle(bundle_empty_tax, os.path.join(tmp_dir, "tax.json"))
 
 
@@ -811,7 +946,9 @@ def test_real_metadata_structure_adaptation():
     assert len(v2_pool_entries) == 1
     v2_entry = v2_pool_entries[0]
 
-    # 验证 factory 为已知白名单 V2 factory
-    fac = v2_entry["factory"].lower()
-    assert fac in KNOWN_V2_FACTORIES
-    assert fac == "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+    # 只核实元数据字段可解析；该样本本身不构成链上 factory 准入策略。
+    fac = normalize_address(v2_entry["factory"])
+    reader_without_policy = W3LegStateReader(awaiter=AsyncRpcAwaiter(FakeRpcTransport()))
+    fee_ok, fee_reason = reader_without_policy.verify_fee_closure("V2", fac, 30.0)
+    assert fee_ok is False
+    assert "UNKNOWN_FACTORY_UNSUPPORTED" in fee_reason

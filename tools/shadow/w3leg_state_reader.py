@@ -38,6 +38,7 @@ import asyncio
 import datetime
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -77,15 +78,17 @@ FORBIDDEN_WRITE_METHODS = frozenset({
     "debug_traceBlockByHash",
 })
 
-# 默认已知合规 V2 Factory 列表（30bps 标准 UniswapV2 / SushiSwap 等有限合规白名单）
-KNOWN_V2_FACTORIES = frozenset({
-    "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f".lower(),
-    "0xc802a440559cee8a66e2023403d34be9084a720e".lower(),
-    "0xa95da9b9fcef09a07f99444fe9304457d6ecdcca".lower(),
-    "0x002ec9782d70f4e79396c58964d4691ca648fb49".lower(),
-    "0x02a84c1b3bbd7401a5f7fa98a384ebc70bb5749e".lower(),
-    "0x3f9010f882f532e680a79875ab3e0e525e5e13fb".lower(),
-})
+# Qualification policy is bound to the repository's tax-cache contract. The schema and
+# TTL are imported from the production cache implementation; rule version 1 is the
+# currently supported strategy rule and is checked against every source entry.
+try:
+    from tools import rh_tax_probe_cache as _tax_cache_policy
+except ImportError:  # pragma: no cover - direct script execution fallback
+    import rh_tax_probe_cache as _tax_cache_policy
+
+TAX_CACHE_SCHEMA_VERSION = _tax_cache_policy.CACHE_SCHEMA_VERSION
+TAX_RULE_VERSION = 1
+TAX_RESULT_TTL_SECONDS = _tax_cache_policy.DEFAULT_TAX_RESULT_TTL_SECONDS
 
 UINT112_MAX = (1 << 112) - 1
 V2_GET_RESERVES_SELECTOR = "0x0902f1ac"
@@ -270,6 +273,82 @@ class ThreeLegStateBundle:
     source_tax_cache: Optional[Dict[str, Any]] = None
     source_tax_cache_sha256: Optional[str] = None
     tax_verifications: Dict[str, Any] = field(default_factory=dict)
+    allowed_factories: Optional[Set[str]] = None
+
+
+def _utc_now_timestamp() -> float:
+    return datetime.datetime.now(datetime.timezone.utc).timestamp()
+
+
+def _parse_tax_timestamp(value: Any) -> float:
+    """Parse only finite numeric epochs or timezone-aware ISO-8601 timestamps."""
+    if isinstance(value, bool):
+        raise ValueError("boolean timestamp is invalid")
+    if isinstance(value, (int, float)):
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError("timestamp must be finite")
+        return result
+    if not isinstance(value, str):
+        raise ValueError("timestamp must be numeric epoch or timezone-aware ISO-8601")
+    dt = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        raise ValueError("timestamp must include timezone")
+    result = dt.timestamp()
+    if not math.isfinite(result):
+        raise ValueError("timestamp must be finite")
+    return result
+
+
+def _tax_entry_timestamp(entry: Dict[str, Any]) -> float:
+    value = entry.get("observed_timestamp")
+    if value is not None:
+        return _parse_tax_timestamp(value)
+    value = entry.get("probed_at_utc")
+    if value is None:
+        raise ValueError("timestamp evidence missing")
+    return _parse_tax_timestamp(value)
+
+
+def _validate_tax_evidence(
+    cache: Any,
+    key: str,
+    now: float,
+    ttl_seconds: float = TAX_RESULT_TTL_SECONDS,
+) -> Tuple[bool, str, Dict[str, Any]]:
+    """Single reader/invoker/builder qualification rule for one source tax record."""
+    if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(float(now)):
+        return False, "QUALIFICATION_NOW_INVALID", {}
+    if not isinstance(cache, dict):
+        return False, "TAX_CACHE_INVALID_TYPE", {}
+    if cache.get("schema_version") != TAX_CACHE_SCHEMA_VERSION:
+        return False, f"TAX_SCHEMA_VERSION_MISMATCH: expected={TAX_CACHE_SCHEMA_VERSION}, got={cache.get('schema_version')}", {}
+    records = cache.get("tax_results")
+    if not isinstance(records, dict) or key not in records:
+        return False, f"TAX_CACHE_MISSING_EVIDENCE: {key}", {}
+    raw_entry = records[key]
+    if not isinstance(raw_entry, dict):
+        return False, f"TAX_ENTRY_INVALID_TYPE: {key}", {}
+    entry = dict(raw_entry)
+    if entry.get("rule_version") != TAX_RULE_VERSION or isinstance(entry.get("rule_version"), bool):
+        return False, f"TAX_RULE_VERSION_MISMATCH: {key} expected={TAX_RULE_VERSION}, got={entry.get('rule_version')}", entry
+    if entry.get("status") != "OK":
+        return False, f"TAX_STATUS_NOT_OK: {key} status={entry.get('status')}", entry
+    deficit = entry.get("deficit_bps")
+    if isinstance(deficit, bool) or not isinstance(deficit, (int, float)) or not math.isfinite(float(deficit)) or float(deficit) != 0.0:
+        return False, f"TAX_DEFICIT_INVALID_OR_NONZERO: {key} deficit={deficit}", entry
+    try:
+        observed = _tax_entry_timestamp(entry)
+    except (TypeError, ValueError, OverflowError) as exc:
+        return False, f"TAX_TIMESTAMP_INVALID: {key}: {exc}", entry
+    if observed > now:
+        return False, f"TAX_FUTURE_TIMESTAMP_INVALID: {key} observed={observed} now={now}", entry
+    age = now - observed
+    if age > ttl_seconds:
+        return False, f"TAX_STALE_EXPIRED: {key} age={age:.6f}s ttl={ttl_seconds:.6f}s", entry
+    entry["observed_timestamp"] = observed
+    entry["age_seconds"] = age
+    return True, f"TAX_ZERO_VERIFIED: {key}", entry
 
 
 class AsyncRpcAwaiter:
@@ -372,14 +451,16 @@ class W3LegStateReader:
         awaiter: AsyncRpcAwaiter,
         known_factories: Optional[Set[str]] = None,
         tax_cache: Optional[Dict[str, Any]] = None,
-        max_tax_ttl_s: float = 3600.0,
+        max_tax_ttl_s: Optional[float] = None,
         current_time_fn: Optional[Callable[[], float]] = None,
     ):
         self.awaiter = awaiter
-        self.known_factories = set(known_factories or KNOWN_V2_FACTORIES)
+        self.known_factories = {normalize_address(x) for x in (known_factories or set())}
         self.tax_cache = tax_cache or {}
-        self.max_tax_ttl_s = max_tax_ttl_s
-        self.current_time_fn = current_time_fn or time.time
+        if max_tax_ttl_s is not None and max_tax_ttl_s != TAX_RESULT_TTL_SECONDS:
+            raise ValueError(f"TAX_TTL_POLICY_MISMATCH: configured={max_tax_ttl_s}, policy={TAX_RESULT_TTL_SECONDS}")
+        self.max_tax_ttl_s = TAX_RESULT_TTL_SECONDS
+        self.current_time_fn = current_time_fn or _utc_now_timestamp
         self.source_tax_cache_sha256 = self.compute_cache_sha256(self.tax_cache) if self.tax_cache else None
 
     @staticmethod
@@ -399,7 +480,7 @@ class W3LegStateReader:
         1. 仅限支持的 V2 标准池；fork/V3/V4 明确 UNSUPPORTED；
         2. 必须具备合规的白名单 factory；缺少 factory 或 factory 未在已知白名单立即判定 UNKNOWN 拒绝；
         3. 严禁从数值 fee_bps > 0 自动承认任意 factory 为标准 V2！
-        4. fee_bps 必须由正式元数据提供且合法 (0 < fee_bps < 10000)，或白名单标准 factory 默认规范 (30.0)。
+        4. fee_bps 必须来自正式元数据且为有限合法数值 (0 < fee_bps < 10000)；不依据 factory 推导默认费率。
         """
         if pool_type != "V2":
             return False, f"UNSUPPORTED_POOL_TYPE_FOR_FEE: {pool_type}"
@@ -412,14 +493,14 @@ class W3LegStateReader:
         except Exception as ex:
             return False, f"INVALID_FACTORY_ADDRESS: {factory!r}: {ex}"
 
-        if norm_fac not in self.known_factories:
+        if not self.known_factories or norm_fac not in self.known_factories:
             return False, f"UNKNOWN_FACTORY_UNSUPPORTED: factory={norm_fac} not in whitelist"
 
         # 白名单 Factory 必须匹配显式合规 fee_bps，严禁默认 30bps！未知 fee 必须拒绝！
         if fee_bps is None:
             return False, f"UNKNOWN_FEE_MISSING: pool missing explicit fee_bps for factory={norm_fac}"
 
-        if not (0 < fee_bps < 10000):
+        if isinstance(fee_bps, bool) or not isinstance(fee_bps, (int, float)) or not math.isfinite(float(fee_bps)) or not (0 < fee_bps < 10000):
             return False, f"INVALID_FEE_BPS_RANGE: fee_bps={fee_bps}"
 
         return True, f"FEE_CLOSED_FACTORY_WHITELIST: factory={norm_fac}, fee_bps={fee_bps}"
@@ -441,56 +522,8 @@ class W3LegStateReader:
         p_norm = normalize_address(pool_addr)
         cache_key = f"{t_norm}|V2_PAIR|{p_norm}"
 
-        tax_results = self.tax_cache.get("tax_results", {})
-        if cache_key not in tax_results:
-            return False, f"TAX_UNKNOWN_CACHE_MISS: {cache_key}", {}
-
-        entry = dict(tax_results[cache_key])
-        deficit_bps = entry.get("deficit_bps", 9999.0)
-        status = entry.get("status", "FAIL")
-
-        # 1. 严格保留真实状态与赤字，失败或非零税严禁改写为 OK
-        if status != "OK":
-            return False, f"TAX_STATUS_NOT_OK: {cache_key} status={status}", entry
-
-        if deficit_bps != 0.0:
-            return False, f"TAX_NONZERO_DEFICIT: {cache_key} deficit_bps={deficit_bps}", entry
-
-        # 2. TTL 与时间戳验证：不能凭空造 observed_timestamp 或 age0
         current_ts = now if now is not None else self.current_time_fn()
-        observed_ts = entry.get("observed_timestamp")
-        if observed_ts is None and "probed_at_utc" in entry:
-            try:
-                dt_str = str(entry["probed_at_utc"]).replace("Z", "+00:00")
-                dt = datetime.datetime.fromisoformat(dt_str)
-                observed_ts = dt.timestamp()
-            except Exception:
-                observed_ts = None
-
-        if observed_ts is not None:
-            try:
-                obs_f = float(observed_ts)
-            except (ValueError, TypeError):
-                return False, f"TAX_TIMESTAMP_INVALID_FORMAT: {cache_key} observed_timestamp={observed_ts}", entry
-
-            # 未来时间戳检查（允许至多 60 秒时钟微漂移）
-            if obs_f > current_ts + 60.0:
-                diff = obs_f - current_ts
-                return False, f"TAX_FUTURE_TIMESTAMP_INVALID: {cache_key} observed={obs_f:.2f} > current={current_ts:.2f} (delta={diff:.2f}s)", entry
-
-            # 过期检查
-            age = current_ts - obs_f
-            if age > self.max_tax_ttl_s:
-                return False, f"TAX_STALE_EXPIRED: {cache_key} age={age:.2f}s > max_ttl={self.max_tax_ttl_s:.2f}s", entry
-
-            entry["age_seconds"] = age
-            entry["observed_timestamp"] = obs_f
-        else:
-            # 缺失时间戳证据：不可伪造 age 0，标明缺失并拒绝
-            entry["age_seconds"] = None
-            return False, f"TAX_TIMESTAMP_EVIDENCE_MISSING: {cache_key} missing timestamp evidence", entry
-
-        return True, f"TAX_ZERO_VERIFIED: {cache_key}", entry
+        return _validate_tax_evidence(self.tax_cache, cache_key, current_ts)
 
     async def fetch_v2_pool_state(
         self,
@@ -615,6 +648,7 @@ class W3LegStateReader:
                 disqualification_reason=f"INVALID_POOL_COUNT: expected 3, got {len(pools)}",
                 source_tax_cache=self.tax_cache,
                 source_tax_cache_sha256=self.source_tax_cache_sha256,
+                allowed_factories=set(self.known_factories),
             )
 
         states: List[PoolStateRecord] = []
@@ -694,6 +728,7 @@ class W3LegStateReader:
             source_tax_cache=self.tax_cache,
             source_tax_cache_sha256=self.source_tax_cache_sha256,
             tax_verifications=all_tax_verifications,
+            allowed_factories=set(self.known_factories),
         )
 
 
@@ -816,7 +851,8 @@ class RustShadowBinaryInvoker:
         cls,
         bundle: ThreeLegStateBundle,
         now: Optional[float] = None,
-        max_tax_ttl_s: float = 300.0,
+        max_tax_ttl_s: Optional[float] = None,
+        source_tax_cache: Optional[Dict[str, Any]] = None,
     ) -> Tuple[bool, List[str]]:
         """
         硬性资格门禁核验：
@@ -824,6 +860,8 @@ class RustShadowBinaryInvoker:
         若任一未知或不合规，返回 (False, [reasons])。
         """
         reasons = []
+        if max_tax_ttl_s is not None and max_tax_ttl_s != TAX_RESULT_TTL_SECONDS:
+            reasons.append(f"TAX_TTL_POLICY_MISMATCH: configured={max_tax_ttl_s}, policy={TAX_RESULT_TTL_SECONDS}")
         if len(bundle.pools) != 3 or len(bundle.states) != 3:
             reasons.append(f"INVALID_POOL_COUNT: expected 3, got {len(bundle.states)}")
             return False, reasons
@@ -843,11 +881,17 @@ class RustShadowBinaryInvoker:
             reasons.append("UNSUPPORTED_POOL_ARCHITECTURE_V3_OR_V4_OR_FORK")
 
         # 4. 手续费闭合与 Factory 白名单核验（禁止凭正 fee 任意接受未知 factory）
+        allowed_factories = {normalize_address(x) for x in (bundle.allowed_factories or set())}
+        if not allowed_factories:
+            reasons.append("FACTORY_ALLOWLIST_MISSING_OR_EMPTY")
         for s in bundle.states:
-            if not s.factory or normalize_address(s.factory) not in KNOWN_V2_FACTORIES:
+            if not s.factory or normalize_address(s.factory) not in allowed_factories:
                 reasons.append(f"ILLEGAL_OR_MISSING_FACTORY: pool={s.pool_id}, factory={s.factory}")
-            if s.fee_status != "CLOSED" or s.fee_bps is None or not (0 < s.fee_bps < 10000):
+            fee = s.fee_bps
+            if s.fee_status != "CLOSED" or isinstance(fee, bool) or not isinstance(fee, (int, float)) or not math.isfinite(float(fee)) or not (0 < fee < 10000):
                 reasons.append(f"FEE_NOT_CLOSED: pool={s.pool_id}, fee_bps={s.fee_bps}")
+            if not s.state_valid:
+                reasons.append(f"POOL_STATE_NOT_VALIDATED: pool={s.pool_id}")
 
         # 5. 储备量有效性核验
         for s in bundle.states:
@@ -855,52 +899,25 @@ class RustShadowBinaryInvoker:
                 reasons.append(f"INVALID_RESERVES: pool={s.pool_id}")
 
         # 6. 代币税闭合与真实证据核验
-        current_ts = now if now is not None else time.time()
-        src_cache = bundle.source_tax_cache
-        if src_cache:
-            # 校验 SHA256 绑定
-            if bundle.source_tax_cache_sha256:
-                expected_sha = cls.compute_dict_sha256(src_cache)
-                if bundle.source_tax_cache_sha256 != expected_sha:
-                    reasons.append(f"SOURCE_TAX_CACHE_SHA256_MISMATCH: expected={expected_sha}, got={bundle.source_tax_cache_sha256}")
-
-            src_results = src_cache.get("tax_results", {})
+        current_ts = now if now is not None else _utc_now_timestamp()
+        if isinstance(current_ts, bool) or not isinstance(current_ts, (int, float)) or not math.isfinite(float(current_ts)):
+            reasons.append("QUALIFICATION_NOW_INVALID")
+            current_ts = _utc_now_timestamp()
+        src_cache = source_tax_cache if source_tax_cache is not None else bundle.source_tax_cache
+        if isinstance(src_cache, dict) and src_cache:
+            expected_sha = cls.compute_dict_sha256(src_cache)
+            if not bundle.source_tax_cache_sha256:
+                reasons.append("SOURCE_TAX_CACHE_CANONICAL_SHA256_MISSING")
+            elif bundle.source_tax_cache_sha256 != expected_sha:
+                reasons.append(f"SOURCE_TAX_CACHE_CANONICAL_SHA256_MISMATCH: expected={expected_sha}, got={bundle.source_tax_cache_sha256}")
             for s in bundle.states:
                 for tok in (s.token0, s.token1):
                     k = f"{normalize_address(tok)}|V2_PAIR|{normalize_address(s.pool_id)}"
-                    if k not in src_results:
-                        reasons.append(f"TAX_CACHE_MISSING_EVIDENCE: {k}")
-                    else:
-                        entry = src_results[k]
-                        if entry.get("status") != "OK":
-                            reasons.append(f"TAX_STATUS_NOT_OK: {k} status={entry.get('status')}")
-                        if entry.get("deficit_bps") != 0.0:
-                            reasons.append(f"TAX_NONZERO_DEFICIT: {k} deficit={entry.get('deficit_bps')}")
-
-                        # 时间戳证据核验
-                        ts = entry.get("observed_timestamp")
-                        if ts is None and "probed_at_utc" in entry:
-                            try:
-                                dt = datetime.datetime.fromisoformat(str(entry["probed_at_utc"]).replace("Z", "+00:00"))
-                                ts = dt.timestamp()
-                            except Exception:
-                                ts = None
-                        if ts is None:
-                            reasons.append(f"TAX_TIMESTAMP_EVIDENCE_MISSING: {k}")
-                        else:
-                            try:
-                                ts_f = float(ts)
-                                if ts_f > current_ts + 60.0:
-                                    reasons.append(f"TAX_FUTURE_TIMESTAMP_INVALID: {k} ts={ts_f} > now={current_ts}")
-                                elif current_ts - ts_f > max_tax_ttl_s:
-                                    reasons.append(f"TAX_STALE_EXPIRED: {k} age={current_ts - ts_f:.1f}s > max_ttl={max_tax_ttl_s}")
-                            except Exception:
-                                reasons.append(f"TAX_TIMESTAMP_INVALID_FORMAT: {k}")
+                    valid, tax_reason, _entry = _validate_tax_evidence(src_cache, k, float(current_ts))
+                    if not valid:
+                        reasons.append(tax_reason)
         else:
-            # 没有 source_tax_cache 传入时，检查 state 自身的 tax_status
-            for s in bundle.states:
-                if s.tax_status != "ZERO_TAX_VERIFIED":
-                    reasons.append(f"TAX_NOT_ZERO_VERIFIED: pool={s.pool_id}, tax_status={s.tax_status}")
+            reasons.append("SOURCE_TAX_CACHE_MISSING_OR_EMPTY")
 
         # 7. bundle 自身资格标记
         if not bundle.is_eligible_for_quote:
@@ -973,15 +990,17 @@ class RustShadowBinaryInvoker:
         """
         pools_dict = {}
         for st in bundle.states:
+            allowed_factories = {normalize_address(x) for x in (bundle.allowed_factories or set())}
             if not st.factory:
                 raise ValueError(f"UNKNOWN_FACTORY_MISSING: pool={st.pool_id} factory is missing")
             norm_fac = normalize_address(st.factory)
-            if norm_fac not in KNOWN_V2_FACTORIES:
+            if not allowed_factories or norm_fac not in allowed_factories:
                 raise ValueError(f"UNKNOWN_FACTORY_UNSUPPORTED: pool={st.pool_id} factory={norm_fac} not in whitelist")
-            if st.fee_status != "CLOSED" or st.fee_bps is None or not (0 < st.fee_bps < 10000):
+            fee = st.fee_bps
+            if st.fee_status != "CLOSED" or isinstance(fee, bool) or not isinstance(fee, (int, float)) or not math.isfinite(float(fee)) or not (0 < fee < 10000):
                 raise ValueError(f"UNKNOWN_OR_UNCLOSED_FEE: pool={st.pool_id} fee_status={st.fee_status}, fee_bps={st.fee_bps}")
 
-            pools_dict[st.pool_id] = {
+            pool_entry = {
                 "pool": st.pool_id,
                 "token0": st.token0,
                 "token1": st.token1,
@@ -990,12 +1009,14 @@ class RustShadowBinaryInvoker:
                 "is_v4": False,
                 "tick_spacing": None,
                 "hooks": None,
-                "usd_volume": st.usd_volume if st.usd_volume is not None else 0.0,
                 "factory": norm_fac,
                 "fee_bps": float(st.fee_bps),
                 "fee_ok": True,
                 "venue": "uniswap_v2",
             }
+            if st.usd_volume is not None:
+                pool_entry["usd_volume"] = st.usd_volume
+            pools_dict[st.pool_id] = pool_entry
 
         watchlist = {
             "_meta": {
@@ -1027,8 +1048,16 @@ class RustShadowBinaryInvoker:
         绝不凭空造零税，绝不重写 FAIL 为 OK！
         保留真正输入记录来源 hash、状态/年龄证据和有效期策略，缺失就拒绝。
         """
-        src = source_tax_cache or bundle.source_tax_cache or {}
+        src = source_tax_cache if source_tax_cache is not None else bundle.source_tax_cache
+        if not isinstance(src, dict) or not src:
+            raise ValueError("SOURCE_TAX_CACHE_MISSING_OR_EMPTY")
+        if not bundle.source_tax_cache_sha256:
+            raise ValueError("SOURCE_TAX_CACHE_CANONICAL_SHA256_MISSING")
+        source_sha = cls.compute_dict_sha256(src)
+        if source_sha != bundle.source_tax_cache_sha256:
+            raise ValueError(f"SOURCE_TAX_CACHE_CANONICAL_SHA256_MISMATCH: expected={bundle.source_tax_cache_sha256}, got={source_sha}")
         src_results = src.get("tax_results", {})
+        now_ts = _utc_now_timestamp()
 
         results = {}
         for st in bundle.states:
@@ -1041,28 +1070,20 @@ class RustShadowBinaryInvoker:
                     raise ValueError(f"TAX_EVIDENCE_MISSING: pool={st.pool_id}, token={tok_norm} missing in source tax cache")
                 entry = dict(src_results[k])
                 # 严格保留真实状态与赤字，不可重写
-                if entry.get("status") != "OK" or entry.get("deficit_bps") != 0.0:
-                    raise ValueError(f"TAX_EVIDENCE_INVALID: {k} status={entry.get('status')}, deficit_bps={entry.get('deficit_bps')}")
-
-                # 时间戳证据核验：不能凭空造 age 0
-                ts = entry.get("observed_timestamp")
-                if ts is None and "probed_at_utc" in entry:
-                    try:
-                        dt = datetime.datetime.fromisoformat(str(entry["probed_at_utc"]).replace("Z", "+00:00"))
-                        ts = dt.timestamp()
-                    except Exception:
-                        ts = None
-                if ts is None:
-                    raise ValueError(f"TAX_TIMESTAMP_EVIDENCE_MISSING: {k} missing timestamp evidence, cannot fabricate age 0")
-
+                valid, reason, checked_entry = _validate_tax_evidence(src, k, now_ts)
+                if not valid:
+                    raise ValueError(f"TAX_EVIDENCE_INVALID: {reason}")
                 results[k] = entry
 
-        meta = dict(src.get("meta", {"observed_slot_probe_cu_avg": None, "observed_slot_probe_cu_samples": []}))
-        schema_ver = src.get("schema_version", "ats-tax-probe-cache/1.0")
+        schema_ver = src.get("schema_version")
+        if schema_ver != TAX_CACHE_SCHEMA_VERSION:
+            raise ValueError(f"TAX_SCHEMA_VERSION_MISMATCH: expected={TAX_CACHE_SCHEMA_VERSION}, got={schema_ver}")
+        if not isinstance(src.get("meta"), dict) or not isinstance(src.get("slots"), dict):
+            raise ValueError("TAX_SOURCE_METADATA_MISSING: source meta and slots objects are required")
         tax_doc = {
-            "meta": meta,
+            "meta": src["meta"],
             "schema_version": schema_ver,
-            "slots": dict(src.get("slots", {})),
+            "slots": src["slots"],
             "tax_results": results,
         }
         with open(out_tax_cache_path, "w") as f:
@@ -1070,7 +1091,7 @@ class RustShadowBinaryInvoker:
         return tax_doc
 
     @classmethod
-    def invoke_exact_quote(
+    def _invoke_exact_quote(
         cls,
         bundle: ThreeLegStateBundle,
         amount_in_wei: int,
@@ -1085,18 +1106,17 @@ class RustShadowBinaryInvoker:
         真实入口 (fixture_context is None)：
           强制执行 check_hard_eligibility。任一 fee/tax/state/factory 未知或不匹配时，
           立即返回 REJECTED，绝不生成伪造文件，绝不调用 Rust CLI！
-        测试 Fixture 入口 (fixture_context is not None 且 is_fixture=True)：
-          显式标记 execution_mode="FIXTURE"，仅用于测试受控正/负/缺税用例。
+        Fixture 标签只标明离线执行模式，不改变资格判定；缺税 Rust 诊断只在已合格输入上删去一条输出记录。
         """
         is_fixture = bool(fixture_context and fixture_context.is_fixture)
-        src_cache = source_tax_cache or bundle.source_tax_cache or {}
+        src_cache = source_tax_cache if source_tax_cache is not None else (bundle.source_tax_cache or {})
         src_tax_sha = bundle.source_tax_cache_sha256 or (
             cls.compute_dict_sha256(src_cache) if src_cache else None
         )
 
-        # 硬性门禁核验：真实入口必拒；如果是 fixture 模式且资格不合规（并且未指定 omit_tax_token 测底层 CLI 表现）时亦必拒
-        is_eligible, disq_reasons = cls.check_hard_eligibility(bundle)
-        if not is_eligible and (not is_fixture or omit_tax_token is None):
+        # 硬性门禁核验：任何入口在生成 CLI 文件前都必须通过完整资格验证。
+        is_eligible, disq_reasons = cls.check_hard_eligibility(bundle, source_tax_cache=src_cache)
+        if not is_eligible:
             disq_msg = "; ".join(disq_reasons)
             mode_tag = "FIXTURE_REJECTED" if is_fixture else "LIVE_FAIL_CLOSED"
             return {
@@ -1117,6 +1137,7 @@ class RustShadowBinaryInvoker:
                     "summary": {},
                     "proof": {
                         "source_tax_cache_sha256": src_tax_sha,
+                        "source_tax_cache_sha256_kind": "canonical-json",
                         "binary_sha256": None,
                         "corpus_sha256": None,
                         "watchlist_sha256": None,
@@ -1218,6 +1239,7 @@ class RustShadowBinaryInvoker:
             "summary": summary,
             "proof": {
                 "source_tax_cache_sha256": src_tax_sha,
+                "source_tax_cache_sha256_kind": "canonical-json",
                 "binary_sha256": bin_sha,
                 "corpus_sha256": corpus_sha,
                 "watchlist_sha256": wl_sha,
@@ -1238,13 +1260,32 @@ class RustShadowBinaryInvoker:
         }
 
     @classmethod
+    def invoke_exact_quote(
+        cls,
+        bundle: ThreeLegStateBundle,
+        amount_in_wei: int,
+        work_dir: str,
+        binary_path: Optional[str] = None,
+        source_tax_cache: Optional[Dict[str, Any]] = None,
+        fixture_context: Optional[FixtureContext] = None,
+    ) -> Dict[str, Any]:
+        """Qualification-enforced quote API; fixture labels never skip qualification."""
+        return cls._invoke_exact_quote(
+            bundle=bundle,
+            amount_in_wei=amount_in_wei,
+            work_dir=work_dir,
+            binary_path=binary_path,
+            source_tax_cache=source_tax_cache,
+            fixture_context=fixture_context,
+        )
+
+    @classmethod
     def run_rust_quote(
         cls,
         bundle: ThreeLegStateBundle,
         amount_in_wei: int,
         work_dir: str,
         binary_path: Optional[str] = None,
-        omit_tax_token: Optional[str] = None,
         source_tax_cache: Optional[Dict[str, Any]] = None,
         fixture_context: Optional[FixtureContext] = None,
     ) -> Dict[str, Any]:
@@ -1255,6 +1296,27 @@ class RustShadowBinaryInvoker:
             work_dir=work_dir,
             binary_path=binary_path,
             source_tax_cache=source_tax_cache,
+            fixture_context=fixture_context,
+        )
+
+    @classmethod
+    def run_rust_fixture_missing_tax_diagnostic(
+        cls,
+        bundle: ThreeLegStateBundle,
+        amount_in_wei: int,
+        work_dir: str,
+        omit_tax_token: str,
+        fixture_context: FixtureContext,
+        binary_path: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Offline-only Rust diagnostic for checking how the binary reports a missing tax record."""
+        if not fixture_context.is_fixture:
+            raise ValueError("FIXTURE_CONTEXT_REQUIRED")
+        return cls._invoke_exact_quote(
+            bundle=bundle,
+            amount_in_wei=amount_in_wei,
+            work_dir=work_dir,
+            binary_path=binary_path,
             fixture_context=fixture_context,
             omit_tax_token=omit_tax_token,
         )
