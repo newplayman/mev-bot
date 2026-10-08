@@ -505,6 +505,7 @@ impl EndpointClient {
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .pool_max_idle_per_host(1)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| AbError::Io(e.to_string()))?;
         Ok(Self {
@@ -1084,6 +1085,50 @@ mod tests {
         })
     }
 
+    fn mock_redirect_endpoint(
+        listener: TcpListener,
+        status: u16,
+        location: String,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 4096];
+            loop {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&request);
+                if let Some(split) = text.find("\r\n\r\n") {
+                    let header = &text[..split];
+                    let length = header
+                        .lines()
+                        .find_map(|line| {
+                            line.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|s| s.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if request.len() >= split + 4 + length {
+                        break;
+                    }
+                }
+            }
+            let reason = if status == 307 {
+                "Temporary Redirect"
+            } else {
+                "Permanent Redirect"
+            };
+            write!(
+                stream,
+                "HTTP/1.1 {status} {reason}\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+        })
+    }
+
     #[test]
     fn same_signed_bytes_are_parallel_fanned_out_and_rpc_id_is_checked() {
         let dir = secure_fixture_dir();
@@ -1466,6 +1511,100 @@ mod tests {
             resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()),
             Err(AbError::EndpointSet)
         ));
+    }
+
+    #[test]
+    fn secret_bearing_send_post_never_follows_307_or_308_redirects() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 13, 27_814, 25_000_000, 0)
+                .unwrap();
+
+        for status in [307, 308] {
+            let source = TcpListener::bind("127.0.0.1:0").unwrap();
+            let target = TcpListener::bind("127.0.0.1:0").unwrap();
+            target.set_nonblocking(true).unwrap();
+            let target_url = format!(
+                "http://{}/redirect-target?token=url-secret-fixture",
+                target.local_addr().unwrap()
+            );
+            let server = mock_redirect_endpoint(source.try_clone().unwrap(), status, target_url);
+            let endpoint = Endpoint {
+                name: "EIRA".into(),
+                url: String::new(),
+                url_env: Some("EIRA_URL".into()),
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+                api_key_header_env: Some("EIRA_AUTH_HEADER".into()),
+                api_key_value_env: Some("EIRA_AUTH_VALUE".into()),
+                methods_env: Some("EIRA_METHODS".into()),
+                notes_env: None,
+            };
+            let second = Endpoint {
+                name: "B".into(),
+                url: "https://b.example/".into(),
+                url_env: None,
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
+            };
+            let config = fixture_config(vec![endpoint.clone(), second], dir.path());
+            let auth = SendAuthorization {
+                fingerprint: config_fingerprint(&config).unwrap(),
+            };
+            let mut values = std::collections::HashMap::new();
+            values.insert(
+                "EIRA_URL".to_string(),
+                format!(
+                    "http://{}/send?token=url-secret-fixture",
+                    source.local_addr().unwrap()
+                ),
+            );
+            values.insert("EIRA_AUTH_HEADER".to_string(), "X-Api-Key".to_string());
+            values.insert(
+                "EIRA_AUTH_VALUE".to_string(),
+                "header-secret-fixture".to_string(),
+            );
+            values.insert(
+                "EIRA_METHODS".to_string(),
+                "eth_sendRawTransaction".to_string(),
+            );
+            let client =
+                EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
+            let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
+            assert!(
+                !response.accepted,
+                "HTTP {status} must not count as acceptance"
+            );
+            assert!(!format!("{response:?}").contains("url-secret-fixture"));
+            assert!(!format!("{response:?}").contains("header-secret-fixture"));
+            server.join().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            assert!(
+                target.accept().is_err(),
+                "HTTP {status} must not be followed"
+            );
+        }
     }
 
     #[test]
