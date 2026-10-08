@@ -213,6 +213,132 @@ class QualifiedCaptureAnalyzerTests(unittest.TestCase):
         self.assertEqual(metrics["pool_type_metrics"]["V2"]["false_positive_predictions"], 0)
         self.assertEqual(metrics["pool_type_metrics"]["V4"]["false_positive_predictions"], 0)
 
+    def test_positive_net_and_positive_ratio_calculation(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        # feed at 100ms, done at 120ms, actual at 150ms -> net = +30ms
+        pred = qualified_prediction(done=120_000_000)
+        pred["feed_received_mono_ns"] = 100_000_000
+        analyzer.consume(6, pred)
+        analyzer.consume(7, actual_log(1, mono=150_000_000))
+        result, joins = analyzer.result(gzip_eof_validated=True, source_sha256="a" * 64, source_size_bytes=10)
+        self.assertEqual(result["status"], "COMPLETE")
+        net_stats = result["net_ms_actual_arrival_minus_prediction_done"]
+        self.assertEqual(net_stats["positive_n"], 1)
+        self.assertEqual(net_stats["negative_n"], 0)
+        self.assertEqual(net_stats["positive_ratio"], 1.0)
+        self.assertEqual(joins[0]["net_ms"], 30.0)
+
+    def test_slow_cluster_dual_scoping(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        # Block 88: feed arrival at 100_000_000 ns, prediction done at 110_000_000 ns
+        pred = qualified_prediction(done=110_000_000)
+        pred["feed_received_mono_ns"] = 100_000_000
+        pred["result"]["tx_results"][0]["logs"] = [
+            {"address": POOL, "topics": [TOPIC_V2], "data": "0x" + "01" * 64},
+            {"address": POOL, "topics": [TOPIC_V2], "data": "0x" + "02" * 64},
+        ]
+        analyzer.consume(6, pred)
+        # Log 1: mono = 160_000_000 ns (lead = 60ms < 100ms, net = +50ms)
+        analyzer.consume(7, actual_log(1, data="0x" + "01" * 64, mono=160_000_000))
+        # Log 2: mono = 250_000_000 ns (lead = 150ms >= 100ms, net = +140ms)
+        analyzer.consume(8, actual_log(2, data="0x" + "02" * 64, mono=250_000_000))
+        result, joins = analyzer.result(gzip_eof_validated=True, source_sha256="b" * 64, source_size_bytes=10)
+        self.assertEqual(result["status"], "COMPLETE")
+        sc = result["slow_cluster_analysis"]
+        self.assertEqual(sc["slow_cluster_block_count"], 1)
+        # Scope A: all events in slow cluster (2 events)
+        self.assertEqual(sc["all_events_in_slow_clusters"]["n"], 2)
+        self.assertEqual(sc["all_events_in_slow_clusters"]["positive_n"], 2)
+        self.assertEqual(sc["all_events_in_slow_clusters"]["positive_ratio"], 1.0)
+        # Scope B: >= 100ms events only (1 event)
+        self.assertEqual(sc["ge_100ms_events_only"]["n"], 1)
+        self.assertEqual(sc["ge_100ms_events_only"]["p50_ms"], 140.0)
+        self.assertEqual(sc["ge_100ms_events_only"]["positive_ratio"], 1.0)
+
+    def test_hot_path_rpc_calls_nonzero_rejected(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        pred = qualified_prediction()
+        pred["hot_path_rpc_calls"] = 1
+        analyzer.consume(6, pred)
+        analyzer.consume(7, actual_log(1))
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="c" * 64, source_size_bytes=10)
+        self.assertEqual(result["qualified_prediction_blocks"], 0)
+        self.assertEqual(result["rejected_prediction_records"]["hot_path_rpc_calls_nonzero"], 1)
+
+    def test_cold_or_background_worker_record_rejected(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        pred = qualified_prediction()
+        pred["mode"] = "BACKGROUND"
+        analyzer.consume(6, pred)
+        analyzer.consume(7, actual_log(1))
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="d" * 64, source_size_bytes=10)
+        self.assertEqual(result["qualified_prediction_blocks"], 0)
+        self.assertEqual(result["rejected_prediction_records"]["cold_or_background_worker_record"], 1)
+
+    def test_dual_coverage_denominators_and_missing_state_loss(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        # Ready at 100 ns, end at 1_800_000_000_100 ns
+        lifecycle(analyzer, ready=100)
+        # Qualified block 88
+        analyzer.consume(6, qualified_prediction())
+        # Unqualified block 89 due to missing hot state
+        analyzer.consume(7, {
+            "kind": "simulation_result",
+            "status": "HOT_MISS",
+            "result": {
+                "schema": "feed_sequential_shadow.output.v1",
+                "status": "HOT_MISS_STATE_ABSENT",
+                "block_number": 89,
+                "qualification": {"qualified": False, "reasons": ["hot_miss: missing_account state_not_ready"]},
+            },
+        })
+        # Log before ready gate (mono = 50 < 100)
+        analyzer.consume(8, actual_log(1, mono=50))
+        # Log in qualified block (mono = 110)
+        analyzer.consume(9, actual_log(2, mono=110))
+        # Log in block 89 (missing state block, mono = 120)
+        other = actual_log(3, mono=120)
+        import json
+        raw = json.loads(other["collector"]["raw"])
+        raw["params"]["result"]["blockNumber"] = "0x59"
+        other["collector"]["raw"] = json.dumps(raw)
+        analyzer.consume(10, other)
+
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="e" * 64, source_size_bytes=10)
+        cov = result["capture_coverage"]
+        # Full capture includes log before ready (3 logs total)
+        self.assertEqual(cov["full_capture_actual_log_denominator"], 3)
+        # Ready window excludes log before ready (2 logs total)
+        self.assertEqual(cov["ready_window_actual_log_denominator"], 2)
+        # Missing state block categorized in coverage loss
+        self.assertEqual(cov["actual_logs_by_block_result_class"]["missing_state"], 1)
+
+    def test_empty_false_positive_when_exact_match(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer, whitelist=([POOL], []))
+        analyzer.consume(6, qualified_prediction())
+        analyzer.consume(7, actual_log(1))
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="f" * 64, source_size_bytes=10)
+        pool_metrics = result["qualified_block_conditional"]["pool_type_metrics"]["V2"]
+        self.assertEqual(pool_metrics["exact_payload_matches"], 1)
+        self.assertEqual(pool_metrics["false_positive_predictions"], 0)
+        self.assertEqual(pool_metrics["unpredicted_actuals"], 0)
+        self.assertEqual(pool_metrics["prediction_precision"], 1.0)
+        self.assertEqual(pool_metrics["conditional_exact_hitrate"], 1.0)
+
+    def test_degenerate_and_unknown_handling(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="g" * 64, source_size_bytes=10)
+        # No qualified blocks -> UNKNOWN
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_done"]["status"], "UNKNOWN")
+        self.assertIsNone(result["net_ms_actual_arrival_minus_prediction_done"]["positive_ratio"])
+        self.assertEqual(result["slow_cluster_analysis"]["status"], "UNKNOWN")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -418,6 +418,9 @@ class FeedStage0Collector:
         }
         self.total_bytes_written = 0
         self.head_sequence = 0
+        self.latest_head_lag_s: Optional[float] = None
+        self.latest_head_number: Optional[int] = None
+        self.latest_head_timestamp: Optional[int] = None
         self.last_sample_mono = 0.0
         self.active_sockets: List[socket.socket] = []
         self._sockets_lock = threading.Lock()
@@ -700,7 +703,16 @@ class FeedStage0Collector:
                     if stream == "newHeads":
                         b_num_str = result.get("number")
                         b_hash = result.get("hash")
+                        b_ts_raw = result.get("timestamp")
                         b_num = int(b_num_str, 16) if isinstance(b_num_str, str) else b_num_str
+                        b_ts = int(b_ts_raw, 16) if isinstance(b_ts_raw, str) and b_ts_raw.startswith("0x") else (b_ts_raw if isinstance(b_ts_raw, int) else None)
+                        head_lag_s = None
+                        if b_ts is not None:
+                            now_wall_s = wall_ns // 1_000_000_000
+                            head_lag_s = max(0.0, float(now_wall_s - b_ts))
+                            self.latest_head_lag_s = head_lag_s
+                            self.latest_head_timestamp = b_ts
+                        self.latest_head_number = b_num
 
                         self.emit({
                             "kind": "head",
@@ -709,6 +721,8 @@ class FeedStage0Collector:
                             "block": b_num_str,
                             "block_number": b_num,
                             "block_hash": b_hash,
+                            "head_timestamp": b_ts,
+                            "head_lag_s": head_lag_s,
                             "raw": text,
                         })
                         self.counts["head"] += 1
@@ -864,10 +878,33 @@ class FeedStage0Collector:
 
                 if now_m - last_progress >= 15.0:
                     rss_bytes = 0
+                    c_rss_bytes = 0
+                    cpu_u = 0.0
+                    cpu_s = 0.0
+                    c_cpu_u = 0.0
+                    c_cpu_s = 0.0
                     try:
-                        rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-                        # On Linux ru_maxrss is in KiB; on macOS in Bytes. Normalize approx.
+                        r_self = resource.getrusage(resource.RUSAGE_SELF)
+                        rss_kb = r_self.ru_maxrss
                         rss_bytes = rss_kb * 1024 if sys.platform != "darwin" else rss_kb
+                        cpu_u = r_self.ru_utime
+                        cpu_s = r_self.ru_stime
+                        r_child = resource.getrusage(resource.RUSAGE_CHILDREN)
+                        c_rss_kb = r_child.ru_maxrss
+                        c_rss_bytes = c_rss_kb * 1024 if sys.platform != "darwin" else c_rss_kb
+                        c_cpu_u = r_child.ru_utime
+                        c_cpu_s = r_child.ru_stime
+                    except Exception:
+                        pass
+
+                    proc_resident_bytes = None
+                    try:
+                        if os.path.exists("/proc/self/statm"):
+                            with open("/proc/self/statm", "r") as f:
+                                parts = f.read().split()
+                                if len(parts) >= 2:
+                                    pagesize = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+                                    proc_resident_bytes = int(parts[1]) * pagesize
                     except Exception:
                         pass
 
@@ -879,8 +916,14 @@ class FeedStage0Collector:
                         "counts": dict(self.counts),
                         "bytes_written": self.total_bytes_written,
                         "mem_rss_bytes": rss_bytes,
-                        "cpu_user_s": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
-                        "cpu_system_s": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+                        "children_mem_rss_bytes": c_rss_bytes,
+                        "proc_resident_bytes": proc_resident_bytes,
+                        "cpu_user_s": cpu_u,
+                        "cpu_system_s": cpu_s,
+                        "children_cpu_user_s": c_cpu_u,
+                        "children_cpu_system_s": c_cpu_s,
+                        "head_lag_s": self.latest_head_lag_s,
+                        "latest_head_number": self.latest_head_number,
                         "writer_queue_depth": self.writer_queue.qsize(),
                         "writer_pending_bytes": self.writer_pending_bytes,
                         "writer_byte_limit": self.writer_byte_limit,
@@ -900,6 +943,21 @@ class FeedStage0Collector:
         for reader in (feed_t, node_t, rpc_t, guard_t):
             reader.join(timeout=6.0)
 
+        final_resource = {}
+        try:
+            r_self = resource.getrusage(resource.RUSAGE_SELF)
+            r_child = resource.getrusage(resource.RUSAGE_CHILDREN)
+            final_resource = {
+                "mem_rss_bytes": r_self.ru_maxrss if sys.platform == "darwin" else r_self.ru_maxrss * 1024,
+                "children_mem_rss_bytes": r_child.ru_maxrss if sys.platform == "darwin" else r_child.ru_maxrss * 1024,
+                "cpu_user_s": r_self.ru_utime,
+                "cpu_system_s": r_self.ru_stime,
+                "children_cpu_user_s": r_child.ru_utime,
+                "children_cpu_system_s": r_child.ru_stime,
+            }
+        except Exception:
+            pass
+
         self.emit({
             "kind": "end",
             "status": final_status,
@@ -908,6 +966,7 @@ class FeedStage0Collector:
             "elapsed_s": final_elapsed,
             "counts": dict(self.counts),
             "total_bytes_written": self.total_bytes_written,
+            "resource_metrics": final_resource,
         })
 
         self.shutdown_event.set()

@@ -48,5 +48,29 @@ class StartupSubscriptionTests(unittest.TestCase):
             collector.build_node_subscriptions(meta)
 
 
+    def test_collector_initializes_resource_and_head_lag_metrics(self):
+        import argparse
+        args = argparse.Namespace(
+            duration=10.0,
+            p4_window_path="",
+            sample_target=10,
+            sample_skip_heads=1,
+            max_rps=1.0,
+            feed_host="127.0.0.1",
+            node_ws_url="127.0.0.1:8548",
+            node_http_url="http://127.0.0.1:8547",
+            feed_port=443,
+            feed_path="/",
+            feed_tls=True,
+            inputs_dir="",
+            pool_whitelist_file="",
+            watchlist_file="",
+        )
+        instance = collector.FeedStage0Collector(args)
+        self.assertIsNone(instance.latest_head_lag_s)
+        self.assertIsNone(instance.latest_head_number)
+        self.assertIsNone(instance.latest_head_timestamp)
+
+
 if __name__ == "__main__":
     unittest.main()
