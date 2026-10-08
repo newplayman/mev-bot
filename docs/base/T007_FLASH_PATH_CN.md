@@ -22,7 +22,7 @@ PoolTogether [UniswapFlashLiquidation reference](https://dev.pooltogether.com/pr
 
 协议上限为当时 pair 可兑现的 `amountOut` / `maxAmountOut` 以及 TPDA `amountInMax`，代码没有为该 helper 设统一固定的最小清算规模或批次数限制。真正的有效规模由 source 可用余额、Pair 上限、所选 V3 路径深度及交易 gas 共同限定。Uniswap swap 不要求事先准备 tokenIn，但必须有可成交的反向/循环 token 路径；tokenOut 与 tokenIn 不同的常规 pair 则需要 tokenOut→tokenIn 路径。每跳费用和曲线价格冲击从 `amountOut` 中扣减可换回量，低于 `amountIn` 即失败。
 
-已有 R010 receipt 属于其他执行路径，无法证明调用本官方 helper，也未能把 helper 地址/代码与交易对应；普通 sender 的 L2 gas、L1 data fee 不能外推至含 pair swap、callback、多跳 V3 的 helper 路径。因此这里不报 gas 数值或假设净收益。至少还缺：已验证 OP helper 部署地址/代码、候选 route 每跳状态/流动性、同 helper 的成功或失败 receipt（gasUsed 与 L1 fee）、receiver 和 helper 前后余额/Transfer 归属。未经批准不做额外 RPC 查询。
+已有 R010 receipt 属于其他执行路径，无法证明调用本官方 helper，也未能把 helper 地址/代码与交易对应；普通 sender 的 L2 gas、L1 data fee 不能外推至含 pair swap、callback、多跳 V3 的 helper 路径。因此这里不报 gas 数值或假设净收益。至少还缺：已验证 OP helper 部署地址/代码、候选 route 每跳状态/流动性、同 helper 的成功或失败 receipt（gasUsed 与 L1 fee）、receiver 和 helper 前后余额/Transfer 归属。现有公共池的后续有界只读核验按 T-007 预算安排；新增来源另列待批。
 
 ## 可读证据与复核
 

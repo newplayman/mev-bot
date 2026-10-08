@@ -129,3 +129,6 @@
 - Base fee阶段57f89e80未遵守先3成功才扩10的门槛，记该阶段luna有效验收失败1次；所有10receipt403原样保留，不算净利数据。a63320d5单笔修复公共base_public成功，raw气费/哈希/状态及受益WETH已核；不升级模型，无Alchemy。
 - R011 d38ec06c SHA/分支/clean/diff及实际span_probe_index与四失败元数据已核并合并；canonical ledger四request的方法/provider/reason匹配，首阶失败后未发高阶/91地址/Alchemy历史。近30天边界为2秒块墙钟估计，不称链上精确30天；保留旧341k覆盖，未启动scan。脚本初始语法错误在解释阶段退出，无网络，不属交付验收失败。
 - R011 bd0eac84子图官方资料/待批小补丁已核合并：root实际读取官方Base manifest/schema与Graph查询文档，代码事件映射存在，但发布/索引头/ABI部署兼容未证；不申请key或发Graph查询。NIGHT首段同步待批状态，已修正probe索引完整路径。
+- R012/T007 ecf6e412+ae065774官方路径/BASE判定已核合并；root实际读取固定版本helper源码，flashLiquidate83–109/callback113–130与OP部署表匹配；网页行号误用已纠正，无新增RPC。BASE仅饱和迹象/停止深挖，总体证据不足。
+- T007 de81defa/878ca1fc/8868eae4实际code diff、原始interim首尾事件与三档summary已核合并；root抽跑首整数秒阈值/冻结窗口边界2项，2 passed。已读真实captured_utc=21:17:22输出298details/120recent/8recent detail/4strict；120实际毛差三档零费诊断均0，不把旧跨长历史中位数当30日规模。未闭合helper成本、two-block/cap，不称日收益保证。
+- T007 coverage程序首次PRO成功后factory_index=null在raw写盘前TypeError，记本任务luna执行失败1次；canonical request472e6b919aa54300a03d4f0754d39e5a/attemptcd616afcae214ad0889b7928f10bd1ab保留lost-response。单次显式recovery先验证写盘后扩，不删除旧证据、不升级模型。两次freeze旧请求也计预算，最终窗口固定21:13:55，未将被覆盖旧raw当完整。
