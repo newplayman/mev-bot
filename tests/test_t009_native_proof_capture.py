@@ -241,7 +241,7 @@ def test_health_timestamp_and_closed_flag_fail_closed(mutation, reason):
 
 def _write_dynamic_acceptance(tmp_path, *, monkeypatch, bad_identity=None, include_health=True):
     run_id = "test-run-approved-dynamically"
-    run_dir = tmp_path / run_id
+    run_dir = tmp_path / "run"
     run_dir.mkdir()
     health = json.loads((Path(__file__).parent / "fixtures/t009_health_schema_runtimefollow_attempt1.json").read_text())
     now = health["timestamp_wall"] + 0.5
@@ -290,6 +290,9 @@ def _write_dynamic_acceptance(tmp_path, *, monkeypatch, bad_identity=None, inclu
 
 def test_parent_sidecar_binds_dynamic_run_and_full_proc_identity(tmp_path, monkeypatch):
     manifest, sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch)
+    approval = json.loads(manifest.read_text())
+    assert Path(approval["exact_run_dir"]).name == "run"
+    assert Path(approval["exact_run_dir"]).name != approval["exact_run_id"]
     NodeReadOnlyGate(manifest, sha).check()
 
 

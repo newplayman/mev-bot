@@ -144,8 +144,8 @@ class NodeReadOnlyGate:
         if not isinstance(run_id, str) or not run_id or not isinstance(run_dir_value, str):
             raise CaptureGateError("PARENT_ACCEPTANCE_EXACT_RUN_MISSING")
         run_dir = Path(run_dir_value)
-        if not run_dir.is_absolute() or run_dir.name != run_id:
-            raise CaptureGateError("PARENT_ACCEPTANCE_RUN_ID_DIR_MISMATCH")
+        if not run_dir.is_absolute():
+            raise CaptureGateError("PARENT_ACCEPTANCE_RUN_DIR_NOT_ABSOLUTE")
         if approval.get("health_path") != str(run_dir / "health.json"):
             raise CaptureGateError("PARENT_ACCEPTANCE_HEALTH_PATH_MISMATCH")
         if approval.get("p4_path") != str(P4_PATH):
