@@ -2922,9 +2922,18 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         deadline_dt = datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00"))
         if deadline_dt.tzinfo is None or not math.isfinite(deadline_dt.timestamp()):
             raise ResourceGuardError("PARENT_BINDING_DEADLINE_INVALID")
+        accepted_at_raw = marker.get("accepted_at_utc")
+        if not isinstance(accepted_at_raw, str):
+            raise ResourceGuardError("PARENT_BINDING_ACCEPTED_AT_MISSING")
+        accepted_at_dt = datetime.fromisoformat(accepted_at_raw.replace("Z", "+00:00"))
+        if accepted_at_dt.tzinfo is None or not math.isfinite(accepted_at_dt.timestamp()):
+            raise ResourceGuardError("PARENT_BINDING_ACCEPTED_AT_INVALID")
         remaining = deadline_dt.timestamp() - time.time()
         if remaining <= 0.0:
             raise ResourceGuardError("PARENT_BINDING_DEADLINE_NOT_FUTURE")
+        binding_budget_deadline = accepted_at_dt.timestamp() + 25.0
+        if binding_budget_deadline <= time.time():
+            raise ResourceGuardError("PARENT_BINDING_25S_BUDGET_EXHAUSTED")
         owner = marker.get("owner")
         if not isinstance(owner, dict) or owner.get("name") != expected_owner:
             raise ResourceGuardError("PARENT_BINDING_OWNER_ROLE_MISMATCH")
@@ -2948,7 +2957,7 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         if not guard.get("network_allowed"):
             raise ResourceGuardError(f"PARENT_BINDING_GUARD_STOP: {guard.get('reason')}")
         resource = check_disk_and_resource_guards(strict_node_root85=True)
-        deadline_epoch = min(deadline_dt.timestamp(), time.time() + 25.0)
+        deadline_epoch = min(deadline_dt.timestamp(), binding_budget_deadline)
     except Exception as exc:
         return stop("STOP_INVALID_BINDING", f"{type(exc).__name__}: {exc}")
 

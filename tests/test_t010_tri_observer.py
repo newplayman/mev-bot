@@ -1524,6 +1524,7 @@ def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None):
     source_path = Path(observer_module.__file__).resolve()
     marker = {
         "accepted": True,
+        "accepted_at_utc": datetime_from_epoch(time.time()),
         "sourceSHA": compute_sha256(source_path),
         "helperSHA": compute_helper_bundle_sha(),
         "run": run_id,
@@ -1599,7 +1600,7 @@ def test_t010_independent_owner_rejects_old_t009_identity_before_run(monkeypatch
     assert "PARENT_BINDING_OWNER_ROLE_MISMATCH" in output["owner_standby"]["reason"]
 
 
-@pytest.mark.parametrize("stop_case", ["p4", "stale_health", "root85"])
+@pytest.mark.parametrize("stop_case", ["p4", "stale_health", "root85", "expired_marker_budget"])
 def test_t010_independent_owner_preflight_guards_fail_closed(monkeypatch, tmp_path, capsys, stop_case):
     marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
         _write_t010_owner_run_binding(tmp_path))
@@ -1612,17 +1613,22 @@ def test_t010_independent_owner_preflight_guards_fail_closed(monkeypatch, tmp_pa
             "p4_pause_detected": False,
             "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
         }), encoding="utf-8")
-    else:
+    elif stop_case == "root85":
         def root85_stop(**_kwargs):
             raise ResourceGuardError("ROOT85_STOP: TEST_ONLY preflight failure")
         monkeypatch.setattr(observer_module, "check_disk_and_resource_guards", root85_stop)
+    else:
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
+        marker["accepted_at_utc"] = datetime_from_epoch(time.time() - 26.0)
+        marker_path.write_text(json.dumps(marker), encoding="utf-8")
     monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("guard must stop before run"))
     exit_code = observer_module.main(_t010_owner_run_cli(
         marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
     output = json.loads(capsys.readouterr().out)
     assert exit_code == 2
     assert output["owner_standby"]["status"] == "STOP_INVALID_BINDING"
-    expected = {"p4": "P4_WINDOW_STOP", "stale_health": "HEALTH_STOP", "root85": "ROOT85_STOP"}[stop_case]
+    expected = {"p4": "P4_WINDOW_STOP", "stale_health": "HEALTH_STOP", "root85": "ROOT85_STOP",
+                "expired_marker_budget": "PARENT_BINDING_25S_BUDGET_EXHAUSTED"}[stop_case]
     assert expected in output["owner_standby"]["reason"]
 
 
