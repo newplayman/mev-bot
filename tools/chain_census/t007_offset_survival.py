@@ -100,7 +100,7 @@ def extract_calldata_amount_in(calldata: str) -> Optional[int]:
     """
     Extract amountIn from known calldata selector formats if recognized.
     0x38c73b70: word 7 is amountIn
-    0x5e24f239: word 4 is amountIn
+    0x5e24f239: word 6 is amountIn (one top-level offset + plan field 5)
     Returns None if unknown format or too short.
     """
     if not isinstance(calldata, str) or not calldata.startswith("0x"):
@@ -110,7 +110,7 @@ def extract_calldata_amount_in(calldata: str) -> Optional[int]:
     if selector == "0x38c73b70":
         return decode_abi_word(clean, 7)
     elif selector == "0x5e24f239":
-        return decode_abi_word(clean, 4)
+        return decode_abi_word(clean, 6)
     return None
 
 

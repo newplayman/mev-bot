@@ -535,3 +535,18 @@ def test_primary_padding_uint8_and_rpc_mutations():
     row = copy.deepcopy(source)
     row["quote_block"] = str(row["quote_block"])
     assert m.parse_and_validate_row(row)[0] is None
+
+
+def test_primary_v1_amount_field_matches_declared_plan():
+    import tools.chain_census.t007_offset_survival as m
+    import json
+    rows = (m.DEFAULT_LEGACY_DIAG_PATH).open()
+    for line in rows:
+        row = json.loads(line)
+        co = row.get("candidate_order", {})
+        cd = co.get("arb_executor_v1_calldata")
+        plan = co.get("arb_plan", {})
+        if cd and "amountIn" in plan:
+            assert m.extract_calldata_amount_in(cd) == int(plan["amountIn"])
+            return
+    raise AssertionError("real V1 candidate evidence missing")

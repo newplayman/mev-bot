@@ -174,3 +174,5 @@ $$\text{retained\_fraction} = \frac{\text{profit}_{q+2,\text{raw}}}{\text{profit
    - 尽管执行存活表现良好，block-final 仍遗留 1 个前置未知终止计划（`candidate_seq=17`），必须在消除生命周期预构建丢弃后方可正式解除试验状态。
 
 二级修正：topics必须32字节且地址前12字节零；direction按uint8声明验证而不是0/1布尔；block仅int非bool、两RPC ok仅true。原始T018逐候选同calldata/from/to/gas/value/config身份与7组原生收益另经主独算。所用ABI仍声明而非独立部署字节码认证；未来数据必须另核collector与输入SHA，不从输出标签推出canonical或收益。
+
+二级补正V1 calldata：9c contracts/ArbExecutorV1.sol ArbPlan声明amountIn是plan字段5，动态plan顶层一字偏移后在calldata word6；原word4实际上tokenBase。真实V1候选calldata与declared plan amount独立回归，不影响本次均使用V2 word7的fillsim数值。
