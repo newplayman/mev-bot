@@ -1,0 +1,3 @@
+父在途18:43左右抽源反馈（不是完成验收）。t009_window_ops.py validate_run_binding_spec源码将source_sha256/helper_sha256设为if present，collector_pid也optional，bool PID会被isinstance(int)接受；clean_binding又丢弃所有SHA。原spec要求准确source/helper/run/owner/collector/PIDs绑定，缺源字段不应BINDING_VALID。请在原预算内修必填实际monitor/input_capture/windowops/helper SHA及准确run/PIDs，任何缺失/错型/bool/不匹配拒绝；转给已审monitor marker时保留所有精确SHA，不能放宽e663门。
+
+当前CLI结尾仅print BOUND，controller只有合同生成，没真实monitor60s循环及witness执行/具体可执行操作命令。源包可WAIT_BINDING但需给已审monitor与API旁证组件具体参数化实际入口、在accurate marker前0SSH/0API的执行门，真实futurerun绑定另批；不把CLI仅打印绑定成功当操作闭合。禁止新增未审节点helper/SSH/网络。本批所有真实tests命令须明确外置basetemp保留、勿跑继承其它模块含密钥/签名生成测试。

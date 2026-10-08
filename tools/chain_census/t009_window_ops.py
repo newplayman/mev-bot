@@ -16,6 +16,8 @@ Rules:
 8. Target valid window >= 3 hours (10800s); no splicing of old 294.703s window.
 9. health fresh1 (>1.0s stale), P4 present, or root disk >85% triggers immediate backoff/stop.
 10. No official feed probes; no redirects.
+11. Accurate binding requires exact source/helper/run/owner/collector/target_pids SHAs and PIDs.
+    Any missing field, boolean PID, or mismatch strictly rejected.
 """
 from __future__ import annotations
 
@@ -30,8 +32,7 @@ import shlex
 import sys
 import time
 from datetime import datetime, timezone
-import sys
-from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 _repo_root = Path(__file__).resolve().parents[2]
 if str(_repo_root) not in sys.path:
@@ -78,6 +79,11 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _is_strict_int(val: Any) -> bool:
+    """Ensures val is strictly an integer and NOT a boolean or float."""
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
 def validate_new_run_dir(run_dir: str) -> Tuple[bool, str]:
     """Validates that run_dir strictly matches /data/census_work/T009_<id>/run and is NOT old v6."""
     if not isinstance(run_dir, str) or not run_dir:
@@ -104,13 +110,17 @@ def validate_run_binding_spec(
     """Validates the parent run binding contract marker.
 
     Must bind:
-    - accepted: True (boolean)
+    - accepted: True (strictly boolean True)
     - run_dir: valid /data/census_work/T009_<id>/run, distinct from old v6
-    - owner_pid: integer != 554354
-    - collector_pid: integer != 554389
-    - target_pids: list of int, disjoint from old v6 PIDs
-    - deadline_epoch: float <= 1791505800.0 (2026-10-09T00:30Z) and > old 20:10
-    - source_sha256: matches monitor or combined sources
+    - owner_pid: strict int (not bool), > 0, != 554354
+    - collector_pid: REQUIRED strict int (not bool), > 0, != 554389
+    - target_pids: non-empty list of strict int (not bool), disjoint from old v6 PIDs
+    - deadline_epoch: float or strict int, <= 1791505800.0 (2026-10-09T00:30Z) and > old 20:10
+    - target_valid_seconds: float or strict int >= 10800.0
+    - monitor_sha256 (or source_sha256): REQUIRED exact match with monitor_source_file
+    - helper_sha256: REQUIRED exact match with embedded helper SHA
+    - input_capture_sha256: REQUIRED exact match with input_capture_source_file
+    - window_ops_sha256: REQUIRED exact match with window_ops_source_file
     """
     if binding_data is None:
         return False, "WAIT_BINDING:marker_missing", {}
@@ -129,34 +139,35 @@ def validate_run_binding_spec(
     if not valid_dir:
         return False, f"BINDING_REJECTED:{dir_reason}", binding_data
 
-    # Check owner_pid
+    # Check owner_pid (strictly int, not bool)
     owner_pid = binding_data.get("owner_pid")
-    if not isinstance(owner_pid, int) or owner_pid <= 0:
+    if not _is_strict_int(owner_pid) or owner_pid <= 0:
         return False, f"BINDING_REJECTED:invalid_owner_pid:{owner_pid}", binding_data
     if owner_pid == OLD_V6_OWNER_PID:
         return False, "BINDING_REJECTED:FORBIDDEN_ATTACH_TO_OLD_STOPPED_OWNER_PID_554354", binding_data
 
-    # Check collector_pid
+    # Check collector_pid (REQUIRED, strictly int, not bool)
     collector_pid = binding_data.get("collector_pid")
-    if collector_pid is not None:
-        if not isinstance(collector_pid, int) or collector_pid <= 0:
-            return False, f"BINDING_REJECTED:invalid_collector_pid:{collector_pid}", binding_data
-        if collector_pid == OLD_V6_COLLECTOR_PID:
-            return False, "BINDING_REJECTED:FORBIDDEN_ATTACH_TO_OLD_STOPPED_COLLECTOR_PID_554389", binding_data
+    if not _is_strict_int(collector_pid) or collector_pid <= 0:
+        return False, f"BINDING_REJECTED:invalid_or_missing_collector_pid:{collector_pid}", binding_data
+    if collector_pid == OLD_V6_COLLECTOR_PID:
+        return False, "BINDING_REJECTED:FORBIDDEN_ATTACH_TO_OLD_STOPPED_COLLECTOR_PID_554389", binding_data
 
-    # Check target_pids
+    # Check target_pids (REQUIRED non-empty list of strict int)
     target_pids = binding_data.get("target_pids")
     if not isinstance(target_pids, list) or not target_pids:
         return False, "BINDING_REJECTED:target_pids_missing_or_empty", binding_data
+    clean_target_pids = []
     for p in target_pids:
-        if not isinstance(p, int) or p <= 0:
-            return False, f"BINDING_REJECTED:target_pid_not_int:{p}", binding_data
+        if not _is_strict_int(p) or p <= 0:
+            return False, f"BINDING_REJECTED:target_pid_not_strict_int:{p}", binding_data
         if p in OLD_V6_PIDS:
             return False, f"BINDING_REJECTED:FORBIDDEN_ATTACH_OLD_V6_PID:{p}", binding_data
+        clean_target_pids.append(int(p))
 
     # Check deadline
     deadline = binding_data.get("deadline_epoch")
-    if deadline is None or not isinstance(deadline, (int, float)) or not math.isfinite(deadline):
+    if deadline is None or isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or not math.isfinite(deadline):
         return False, f"BINDING_REJECTED:invalid_deadline_epoch:{deadline}", binding_data
     deadline_float = float(deadline)
     if deadline_float > NEW_RUN_HARD_DEADLINE_MAX_EPOCH:
@@ -167,32 +178,62 @@ def validate_run_binding_spec(
         return False, f"BINDING_REJECTED:deadline_inherits_old_20_10Z:deadline={deadline_float:.1f}:old={OLD_V6_DEADLINE_EPOCH:.1f}:delta=-{delta:.1f}s", binding_data
 
     # Target window check
-    target_window = float(binding_data.get("target_valid_seconds", DEFAULT_TARGET_WINDOW_SECONDS))
+    target_window_val = binding_data.get("target_valid_seconds", DEFAULT_TARGET_WINDOW_SECONDS)
+    if isinstance(target_window_val, bool) or not isinstance(target_window_val, (int, float)) or not math.isfinite(target_window_val):
+        return False, f"BINDING_REJECTED:invalid_target_valid_seconds:{target_window_val}", binding_data
+    target_window = float(target_window_val)
     if target_window < MIN_TARGET_WINDOW_SECONDS:
         delta = MIN_TARGET_WINDOW_SECONDS - target_window
         return False, f"BINDING_REJECTED:target_window_below_3h:target={target_window:.1f}s:min={MIN_TARGET_WINDOW_SECONDS:.1f}s:delta=-{delta:.1f}s", binding_data
 
-    # Check source_sha256 if present
-    if "source_sha256" in binding_data:
-        expected_monitor_sha = file_sha256(monitor_source_file)
-        expected_windowops_sha = file_sha256(window_ops_source_file)
-        bound_sha = binding_data["source_sha256"]
-        if bound_sha not in (expected_monitor_sha, expected_windowops_sha):
-            return False, f"BINDING_REJECTED:source_sha_mismatch:bound={bound_sha}", binding_data
+    # REQUIRED exact SHAs verification
+    expected_monitor_sha = file_sha256(monitor_source_file)
+    expected_input_sha = file_sha256(input_capture_source_file)
+    expected_window_sha = file_sha256(window_ops_source_file)
+    expected_helper_sha = helper_sha()
 
-    if "helper_sha256" in binding_data:
-        curr_helper = helper_sha()
-        if binding_data["helper_sha256"] != curr_helper:
-            return False, f"BINDING_REJECTED:helper_sha_mismatch:bound={binding_data['helper_sha256']}:actual={curr_helper}", binding_data
+    # 1. Monitor source SHA check (supports either source_sha256 or monitor_sha256)
+    bound_monitor_sha = binding_data.get("monitor_sha256") or binding_data.get("source_sha256")
+    if not bound_monitor_sha:
+        return False, "BINDING_REJECTED:missing_monitor_sha256", binding_data
+    if bound_monitor_sha != expected_monitor_sha:
+        return False, f"BINDING_REJECTED:monitor_sha_mismatch:bound={bound_monitor_sha}:expected={expected_monitor_sha}", binding_data
+
+    # 2. Embedded helper SHA check
+    bound_helper_sha = binding_data.get("helper_sha256")
+    if not bound_helper_sha:
+        return False, "BINDING_REJECTED:missing_helper_sha256", binding_data
+    if bound_helper_sha != expected_helper_sha:
+        return False, f"BINDING_REJECTED:helper_sha_mismatch:bound={bound_helper_sha}:expected={expected_helper_sha}", binding_data
+
+    # 3. Input capture source SHA check
+    bound_input_sha = binding_data.get("input_capture_sha256")
+    if not bound_input_sha:
+        return False, "BINDING_REJECTED:missing_input_capture_sha256", binding_data
+    if bound_input_sha != expected_input_sha:
+        return False, f"BINDING_REJECTED:input_capture_sha_mismatch:bound={bound_input_sha}:expected={expected_input_sha}", binding_data
+
+    # 4. Window ops source SHA check
+    bound_window_sha = binding_data.get("window_ops_sha256")
+    if not bound_window_sha:
+        return False, "BINDING_REJECTED:missing_window_ops_sha256", binding_data
+    if bound_window_sha != expected_window_sha:
+        return False, f"BINDING_REJECTED:window_ops_sha_mismatch:bound={bound_window_sha}:expected={expected_window_sha}", binding_data
 
     clean_binding = {
         "accepted": True,
         "run_dir": run_dir,
         "owner_pid": owner_pid,
         "collector_pid": collector_pid,
-        "target_pids": [int(x) for x in target_pids],
+        "target_pids": clean_target_pids,
         "deadline_epoch": deadline_float,
         "target_valid_seconds": target_window,
+        "source_shas": {
+            "monitor_sha256": expected_monitor_sha,
+            "helper_sha256": expected_helper_sha,
+            "input_capture_sha256": expected_input_sha,
+            "window_ops_sha256": expected_window_sha,
+        },
     }
     return True, "BINDING_VALID", clean_binding
 
@@ -203,11 +244,7 @@ def evaluate_window_duration(
     end_epoch: Optional[float],
     target_valid_seconds: float = DEFAULT_TARGET_WINDOW_SECONDS,
 ) -> Dict[str, Any]:
-    """Strictly evaluates valid sampling duration without adjectives and without old window splicing.
-
-    Rule 1 & 2: verdict sentence is dynamically built from numbers and deltas;
-    negative / not reached verdict is acceptable and expected.
-    """
+    """Strictly evaluates valid sampling duration without adjectives and without old window splicing."""
     valid = (scan_complete and start_epoch is not None and end_epoch is not None)
     elapsed = (float(end_epoch) - float(start_epoch)) if valid else None
     delta = (elapsed - target_valid_seconds) if elapsed is not None else None
@@ -378,11 +415,12 @@ class T009WindowOpsController:
                 "state": "WAITING_FOR_PARENT_NEW_RUN_IDENTITY",
                 "placeholders_to_be_bound": [
                     "NEW_OWNER_RUN_DIR (/data/census_work/T009_<id>/run)",
-                    "ACTUAL_NEW_OWNER_PID",
-                    "ACTUAL_NEW_COLLECTOR_PID",
-                    "TARGET_PIDS_LIST",
+                    "ACTUAL_NEW_OWNER_PID (strict int)",
+                    "ACTUAL_NEW_COLLECTOR_PID (strict int)",
+                    "TARGET_PIDS_LIST (list of strict int)",
                     "HARD_DEADLINE_EPOCH (<= 1791505800.0 / 2026-10-09T00:30Z)",
                     "TARGET_VALID_SECONDS (>= 10800.0s)",
+                    "EXACT_SOURCE_SHAS (monitor, helper, input_capture, window_ops)",
                 ],
             },
             "stop_conditions": [
@@ -393,6 +431,16 @@ class T009WindowOpsController:
                 "deadline reached (<= 2026-10-09T00:30Z)",
                 "40-minute outer envelope reached",
             ],
+            "operational_entrypoints": {
+                "monitor_entry": {
+                    "module": "tools/chain_census/t009_running_monitor.py",
+                    "command_template": "python3 tools/chain_census/t009_running_monitor.py --run-dir ${NEW_RUN_DIR} --owner-pid ${NEW_OWNER_PID} --pids ${COMMA_TARGET_PIDS} --acceptance-file ${MONITOR_ACCEPTANCE_MARKER} --artifacts-dir ${DELIVERY_DIR} --ssh-key ${SSH_KEY}",
+                },
+                "input_capture_entry": {
+                    "module": "tools/chain_census/t009_input_capture.py",
+                    "command_template": "nice -n 19 /usr/bin/python3 -u tools/chain_census/t009_input_capture.py run --out-dir ${WITNESS_RUN_DIR} --owner-state-file ${NEW_RUN_DIR}/owner_state.json --health-file ${NEW_RUN_DIR}/health.json --p4-marker /data/census_work/P4_WINDOW --expected-owner-pid ${NEW_OWNER_PID} --expected-collector-pid ${NEW_COLLECTOR_PID} --hard-deadline-epoch ${DEADLINE_EPOCH}",
+                },
+            },
             "rules": [
                 "1. 结论句由判据变量拼装、能随数据翻转；结论为负是可接受甚至预期的结果，不要粉饰。",
                 "2. 禁止用形容词替代计算，任何判定紧跟数值与差值，做不出换算写'无法折算，原因是 X'。",
@@ -440,12 +488,71 @@ class T009WindowOpsController:
         ]
         return "\n".join(lines)
 
+    def run_orchestration(self) -> Dict[str, Any]:
+        """Coordinates running monitor and input capture when valid binding exists.
+
+        If binding is missing or not accepted, enforces 0 SSH / 0 API gate.
+        """
+        valid, reason, binding = self.read_and_validate_binding()
+        if not valid or not binding.get("accepted"):
+            # STRICT 0 SSH / 0 API GATE
+            return {
+                "status": "WAIT_BINDING",
+                "gate_passed": False,
+                "reason": reason,
+                "ssh_calls": 0,
+                "api_calls": 0,
+                "message": "0 SSH / 0 API: Strict gate enforced. Parent run binding marker required before any network or node interaction.",
+            }
+
+        # Accurate binding is available. Prepare parameterization for monitor and witness.
+        # Construct monitor marker adhering to e663 door
+        monitor_marker_data = {
+            "source_sha256": file_sha256(self.monitor_file),
+            "helper_sha256": helper_sha(),
+            "run_dir": binding["run_dir"],
+            "owner_pid": binding["owner_pid"],
+            "target_pids": binding["target_pids"],
+            "accepted": True,
+        }
+
+        # Write bounded monitor marker to artifacts directory
+        self.artifacts_dir.mkdir(parents=True, exist_ok=True)
+        monitor_marker_path = self.artifacts_dir / "MONITOR_SOURCE_ACCEPTANCE.json"
+        monitor_marker_path.write_text(json.dumps(monitor_marker_data, indent=2), encoding="utf-8")
+
+        monitor = T009RunningMonitor(
+            worktree_root=self.worktree_root,
+            artifacts_dir=self.artifacts_dir,
+            ssh_key=self.ssh_key,
+            ssh_host=self.ssh_host,
+            ssh_user=self.ssh_user,
+            remote_run_dir=binding["run_dir"],
+            target_pids=tuple(binding["target_pids"]),
+            owner_pid=binding["owner_pid"],
+            target_valid_seconds=binding["target_valid_seconds"],
+            acceptance_file=monitor_marker_path,
+            cycle_seconds=self.cycle_seconds,
+            max_runtime_seconds=self.max_runtime_seconds,
+            runner=self.runner if self.runner else None,
+            sleeper=self.sleeper,
+        )
+
+        return {
+            "status": "BOUND_AND_PREPARED",
+            "gate_passed": True,
+            "binding": binding,
+            "monitor_marker_path": str(monitor_marker_path),
+            "monitor_instance_ready": True,
+        }
+
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="T009 Window Operations Controller")
     parser.add_argument("--artifacts-dir", type=Path, required=True, help="Destination directory for delivery artifacts")
     parser.add_argument("--acceptance-file", type=Path, default=None, help="Parent acceptance marker JSON file")
     parser.add_argument("--check-binding-only", action="store_true", help="Only verify binding spec without running")
+    parser.add_argument("--mode", choices=["contract", "run"], default="contract", help="Operation mode (default: contract)")
     args = parser.parse_args(argv)
 
     worktree_root = Path(__file__).resolve().parents[2]
@@ -478,6 +585,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     report_content = controller.render_report(contract, window_eval, data_eval)
     (args.artifacts_dir / "REPORT.md").write_text(report_content, encoding="utf-8")
+
+    if args.mode == "run":
+        res = controller.run_orchestration()
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("gate_passed") or res.get("status") == "WAIT_BINDING" else 1
 
     if contract["status"] == "WAIT_BINDING":
         print(json.dumps({
