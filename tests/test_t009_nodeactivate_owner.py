@@ -1,8 +1,10 @@
 import json
 import os
+from argparse import Namespace
 from pathlib import Path
 import subprocess
 import sys
+import pytest
 
 from tools.chain_census import t009_nodeactivate_owner as owner_module
 from tools.chain_census.t009_nodeactivate_owner import fresh_readiness
@@ -17,6 +19,30 @@ def test_startup_budget_reserves_collector_prep_and_stop_time(monkeypatch):
     assert not owner_module.startup_budget_available(latest_start)
     assert owner_module.startup_budget_available(latest_start - 0.001)
     assert owner_module.GATE_SECONDS - owner_module.COLLECTOR_SECONDS - owner_module.PREP_MARGIN_SECONDS == 60
+
+
+def test_owner_rejects_zero_start_budget_and_p4_without_authorization(tmp_path, monkeypatch):
+    package = tmp_path / "package"
+    scripts = package / "tools" / "chain_census"
+    scripts.mkdir(parents=True)
+    (scripts / "nodeonly_supervisor.py").write_text("pass\n")
+    (scripts / "t009_shadowfiller.py").write_text("pass\n")
+    (package / "feed_source_proof.json").write_text("{}\n")
+    run = tmp_path / "run"
+    run.mkdir()
+    args = Namespace(work_dir=str(run), package_root=str(package), deps=str(tmp_path),
+                     p4_marker=str(tmp_path / "P4_WINDOW"), docker_container="nitro", ss_use_sudo=False)
+
+    monkeypatch.setattr(owner_module, "HARD_DEADLINE", 0.0)
+    with pytest.raises(RuntimeError, match="INSUFFICIENT_TIME_TO_HARD_DEADLINE"):
+        owner_module.owner(args)
+    assert not (run / owner_module.AUTH_SENTINEL).exists()
+
+    monkeypatch.setattr(owner_module, "HARD_DEADLINE", 1791505800.0)
+    Path(args.p4_marker).touch()
+    with pytest.raises(RuntimeError, match="P4_WINDOW_EXISTS"):
+        owner_module.owner(args)
+    assert not (run / owner_module.AUTH_SENTINEL).exists()
 
 
 def test_readiness_is_fresh_and_requires_both_health_and_bound_port(tmp_path):
