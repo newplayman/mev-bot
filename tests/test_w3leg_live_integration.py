@@ -37,8 +37,11 @@ def test_live_empty_f3_manifest_refuses_before_connect_and_bypass():
     records, summary = asyncio.run(runner.run_session(transport=transport))
     assert records == []
     assert summary["status"] == "N0_REFUSED_BEFORE_CONNECT"
-    assert summary["refusal_reason"] == "QUALIFIED_ROUTE_RING_EMPTY"
+    assert summary["refusal_reason"] == "LIVE_TRANSPORT_INJECTION_REJECTED"
     assert transport.connected is False
+    records, summary = asyncio.run(runner.run_session())
+    assert records == []
+    assert summary["refusal_reason"] == "QUALIFIED_ROUTE_RING_EMPTY"
     records, summary = asyncio.run(runner.run_pipeline_session(transport, []))
     assert records == []
     assert summary["refusal_reason"] == "LIVE_PIPELINE_BYPASS_REJECTED"
@@ -188,4 +191,8 @@ async def test_live_subscribed_log_routes_same_hash_getters_rust_and_qb1(tmp_pat
     assert summary["call_counts_per_candidate"][0]["qb_quote_completed_before_qb1_head"] is True
     assert summary["rpc_eth_call_requests"] == 6, summary
     assert summary["call_counts_per_candidate"][0]["qb_and_qb1_required"] == 6
+    assert summary["execution_context"] == "OFFLINE_FIXTURE"
+    assert summary["live_node_status"] == "NOT_RUN"
+    assert summary["node_sample"] == "NOT_RUN"
+    assert summary["production_safety"]["live_node_status"] == "NOT_RUN"
     assert record.sendable is False and record.three_leg_default_off is True

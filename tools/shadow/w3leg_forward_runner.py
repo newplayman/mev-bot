@@ -452,6 +452,8 @@ class W3LegForwardProductionRunner:
         if self.config.mode == "live":
             if mock_scenarios is not None:
                 return [], self._live_n0_summary("LIVE_MOCK_SCENARIO_BYPASS_REJECTED")
+            if transport is not None:
+                return [], self._live_n0_summary("LIVE_TRANSPORT_INJECTION_REJECTED")
             if self.live_preflight_report is None:
                 self.initialize_and_validate()
             if self.live_input_error or not self.live_routes:
@@ -461,7 +463,7 @@ class W3LegForwardProductionRunner:
                 return [], self._live_n0_summary(self.live_preflight_report.get("guardrail_message", "LIVE_GUARDRAIL_BLOCKED"))
             if self.live_preflight_report and self.live_preflight_report.get("ws_endpoint_error"):
                 return [], self._live_n0_summary(self.live_preflight_report["ws_endpoint_error"])
-            live_transport = transport if transport is not None else RealNitroWsTransport(self.config.ws_endpoint)
+            live_transport = RealNitroWsTransport(self.config.ws_endpoint)
             try:
                 if hasattr(live_transport, "connect"):
                     await live_transport.connect()
@@ -503,6 +505,8 @@ class W3LegForwardProductionRunner:
     ) -> Tuple[List[ForwardCandidateShadowRecord], Dict[str, Any]]:
         """Consume only subscribed block/log events and process matching frozen routes."""
         mux = SingleWsMultiplexer(transport=transport, timeout_s=0.2, rpc_budget=self.budget)
+        offline_fixture = not isinstance(transport, RealNitroWsTransport)
+        node_status = "NOT_RUN" if offline_fixture else "CONNECTED"
         mux.start_receiver()
         records: List[ForwardCandidateShadowRecord] = []
         session_deadline = time.monotonic() + self.config.live_session_limit_s
@@ -523,7 +527,9 @@ class W3LegForwardProductionRunner:
         health_task = asyncio.create_task(periodic_health_monitor())
         stop_wait = asyncio.create_task(stop_event.wait())
         metrics: Dict[str, Any] = {
-            "mode": "live", "status": "RUNNING", "live_node_status": "CONNECTED",
+            "mode": "live", "status": "RUNNING", "live_node_status": node_status,
+            "execution_context": "OFFLINE_FIXTURE" if offline_fixture else "LIVE_NODE",
+            "node_sample": "NOT_RUN",
             "total_candidates": 0, "qualified_count": 0, "unprofitable_count": 0,
             "rejected_count": 0, "qb1_reorg_count": 0, "qb1_gap_count": 0,
             "rpc_eth_call_requests": 0, "rpc_eth_call_budget_rejects": 0,
@@ -692,7 +698,7 @@ class W3LegForwardProductionRunner:
         metrics["market_net_status"] = "UNKNOWN"
         metrics["block_timestamp_age_max_s"] = self.config.max_block_timestamp_age_s
         metrics["production_safety"] = {"sendable": False, "three_leg_default_off": True,
-            "simulated_fill_rate_status": "NOT_RUN", "live_node_status": "CONNECTED"}
+            "simulated_fill_rate_status": "NOT_RUN", "live_node_status": node_status}
         return records, metrics
 
     async def _run_pipeline_core(
