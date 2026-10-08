@@ -42,9 +42,13 @@
 ```bash
 mkdir -p /data/census_work/<session_dir>
 tar -xzf primary_nodeonly_gate_bundle.tar.gz -C /data/census_work/<session_dir>
+mkdir -p /data/census_work/<session_dir>/vendor
+tar -xzf /data/census_work/<session_dir>/websockets-15.0.1-purepy.tar.gz -C /data/census_work/<session_dir>/vendor
+PYTHONPATH=/data/census_work/<session_dir>/vendor python3 -c "import websockets; assert websockets.__version__ == '15.0.1'; print(websockets.__version__, websockets.__file__)"
 python3 /data/census_work/<session_dir>/tools/chain_census/nodeonly_supervisor.py \\
   --work-dir /data/census_work/<session_dir> \\
   --feed-source-proof /data/census_work/<session_dir>/feed_source_proof.json \\
+  --purepy-deps /data/census_work/<session_dir>/vendor \\
   --docker-container <DISCOVERED_NITRO_CONTAINER> --duration-s 10800 --prep-margin-s 600
 python3 -c "import json; from pathlib import Path; p=Path('/data/census_work/<session_dir>'); print(json.loads(p.joinpath('gate_readiness.json').read_text()))"
 python3 /data/census_work/<session_dir>/tools/chain_census/nodeonly_stop.py \\
@@ -54,4 +58,4 @@ python3 /data/census_work/<session_dir>/tools/chain_census/nodeonly_stop.py \\
 默认磁盘检查路径仍为 `/`；只允许隔离测试通过 `--disk-check-path` 显式更改。P4 标记保持只读，safe stop 只校验并终止该 work-dir 登记的 supervisor PID。
 
 ## 4. 测试与验证
-`tests/test_nodeonly_gate.py` 当前包含 23 项单元与集成测试，包括实际 tar 解包后的 supervisor 子进程启动、fake WS/log/HTTP 环回服务、readiness、`eth_call` 转发和精确 PID safe stop。测试只连接 127.0.0.1，所有 fixture 保留。
+`tests/test_nodeonly_gate.py` 当前包含 23 项单元与集成测试，包括实际 tar 解包后的 supervisor 子进程启动、从 `websockets-15.0.1-purepy.tar.gz` 解出的显式 `--purepy-deps` 路径、fake WS/log/HTTP 环回服务、readiness、`eth_call` 转发、精确 PID safe stop 与本地 P4 停机。测试只连接 127.0.0.1，所有 fixture 保留。
