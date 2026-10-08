@@ -856,6 +856,7 @@ mod tests {
     fn signed_tx(nonce: u64) -> crate::tx::SignedProbeTx {
         crate::tx::SignedProbeTx {
             nonce,
+            gas_limit: 27_814,
             max_fee_per_gas: 20_000_000,
             max_priority_fee_per_gas: 0,
             raw_bytes: vec![0x02, nonce as u8],

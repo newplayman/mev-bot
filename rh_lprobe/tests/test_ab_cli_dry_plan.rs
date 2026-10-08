@@ -80,3 +80,99 @@ fn cli_tls_smoke_rejects_live_flags_before_live_preflight() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("mutually exclusive"));
     assert!(!String::from_utf8_lossy(&result.stdout).contains("transactions_sent"));
 }
+
+#[test]
+fn compare_offline_rehearsal_validates_all_arms_without_key_or_dispatch() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config: serde_json::Value =
+        serde_json::from_str(include_str!("../config.compare.example.json")).unwrap();
+    let key_sentinel = dir.path().join("fake-key-must-not-be-read");
+    config["ab"]["key_file"] = serde_json::json!(key_sentinel);
+    config["ab"]["stop_file"] = serde_json::json!(dir.path().join("LIVE_STOP"));
+    config["ab"]["process_guard_files"] = serde_json::json!([
+        dir.path().join("ACTIVE_PIDS"),
+        dir.path().join("BRIDGE_ACTIVE_PIDS"),
+        dir.path().join("OTHER_ACCOUNT_SENDER_ACTIVE"),
+        dir.path().join("P4_WINDOW")
+    ]);
+    let config_path = dir.path().join("config.json");
+    fs::write(&config_path, serde_json::to_vec(&config).unwrap()).unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/T028-calldata-baseline.json");
+    fs::copy(fixture, dir.path().join("calldata-baseline.json")).unwrap();
+    let output_path = dir.path().join("rehearsal.jsonl");
+
+    let result = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-compare"))
+        .arg("--config")
+        .arg(&config_path)
+        .arg("--rehearse-offline")
+        .arg("--output")
+        .arg(&output_path)
+        .env_remove("RH_LPROBE_ARMED")
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(!key_sentinel.exists());
+    let output = fs::read_to_string(&output_path).unwrap();
+    let summary = output.lines().last().unwrap();
+    assert!(summary.contains("\"mode\":\"REHEARSE_OFFLINE\""));
+    assert!(summary.contains("\"complete\":true"));
+    assert!(summary.contains("\"prepared\":30"));
+    assert!(summary.contains("\"validated\":30"));
+    assert!(summary.contains("\"intents\":30"));
+    assert!(summary.contains("\"send_calls\":0"));
+    assert!(summary.contains("\"R\":10"));
+    assert!(summary.contains("\"Rp\":10"));
+    assert!(summary.contains("\"L\":10"));
+    assert!(!output.contains("raw_transaction"));
+    assert!(!output.contains("private_key"));
+    let intent_path = output_path.with_extension("intent.jsonl");
+    let intents = fs::read_to_string(&intent_path).unwrap();
+    assert_eq!(intents.lines().count(), 30);
+    assert!(intents
+        .lines()
+        .all(|line| line.contains("\"kind\":\"intent\"")));
+
+    let collision = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-compare"))
+        .arg("--config")
+        .arg(&config_path)
+        .arg("--rehearse-offline")
+        .arg("--output")
+        .arg(&output_path)
+        .output()
+        .unwrap();
+    assert!(!collision.status.success());
+
+    let intent_collision_output = dir.path().join("intent-collision.jsonl");
+    fs::write(
+        intent_collision_output.with_extension("intent.jsonl"),
+        b"pre-existing sentinel",
+    )
+    .unwrap();
+    let intent_collision = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-compare"))
+        .arg("--config")
+        .arg(&config_path)
+        .arg("--rehearse-offline")
+        .arg("--output")
+        .arg(&intent_collision_output)
+        .output()
+        .unwrap();
+    assert!(!intent_collision.status.success());
+    assert!(!intent_collision_output.exists());
+
+    let conflicting = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-compare"))
+        .arg("--config")
+        .arg(&config_path)
+        .arg("--rehearse-offline")
+        .arg("--live")
+        .arg("--output")
+        .arg(dir.path().join("must-not-exist.jsonl"))
+        .output()
+        .unwrap();
+    assert!(!conflicting.status.success());
+    assert!(!dir.path().join("must-not-exist.jsonl").exists());
+}

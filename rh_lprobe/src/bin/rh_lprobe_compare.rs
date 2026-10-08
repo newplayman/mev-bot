@@ -1,22 +1,27 @@
 use clap::{Parser, Subcommand};
 use rh_lprobe::ab::{
-    AbConfig, AbError, Endpoint, EndpointClient, broadcast_compare_endpoint_client,
-    broadcast_endpoint_client, verify_no_active_engine_or_bridge,
+    broadcast_compare_endpoint_client, broadcast_compare_probe_endpoint_client,
+    validate_compare_endpoint, verify_no_active_engine_or_bridge, AbConfig, AbError, Endpoint,
+    EndpointClient,
 };
-use rh_lprobe::compare::{CompareConfig, load_baseline, randomized_schedule};
+use rh_lprobe::compare::{
+    load_baseline, prepare_compare_trial, randomized_schedule, validate_prepared_compare_trial,
+    CompareConfig, DispatchCounter,
+};
 use rh_lprobe::config::FIXED_CHAIN_ID;
 use rh_lprobe::feed::{FeedBlockMessage, FeedReceiver};
 use rh_lprobe::offset::calibrate_feed_offset;
 use rh_lprobe::rpc::LocalRpcClient;
-use rh_lprobe::tx::{build_and_sign_baseline_tx, build_and_sign_probe_tx, gas_limit_from_estimate};
+use rh_lprobe::tx::gas_limit_from_estimate;
 use rh_sender::sender::{Sender, SenderConfig};
 use rh_sender::types::Mode;
 use rh_signer::key::load_key_file_with_expected_address;
+use rh_signer::key::RedactedKey;
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 #[derive(Parser)]
@@ -35,6 +40,8 @@ struct Cli {
     i_understand_this_sends_real_transactions: bool,
     #[arg(long)]
     tls_smoke: bool,
+    #[arg(long)]
+    rehearse_offline: bool,
     #[arg(long)]
     output: Option<std::path::PathBuf>,
     /// CLOCK_MONOTONIC deadline shared with the observer, in nanoseconds.
@@ -66,12 +73,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if cli.config.is_some()
             || cli.live
             || cli.tls_smoke
+            || cli.rehearse_offline
             || cli.output.is_some()
             || cli.deadline_mono_ns.is_some()
         {
             return Err("decode accepts only --raw-frames and --output".into());
         }
         return decode_raw_frames(&raw_frames, &output);
+    }
+    if cli.rehearse_offline
+        && (cli.live
+            || cli.tls_smoke
+            || cli.i_understand_this_sends_real_transactions
+            || cli.deadline_mono_ns.is_some())
+    {
+        return Err(
+            "--rehearse-offline cannot be combined with live, TLS, or deadline flags".into(),
+        );
     }
     let config_path = cli.config.as_ref().ok_or("--config is required")?;
     if cli.tls_smoke
@@ -106,6 +124,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         != 1
     {
         return Err("config must include exactly one SEQUENCER endpoint".into());
+    }
+    if cli.rehearse_offline {
+        let output = cli.output.ok_or("offline rehearsal requires --output")?;
+        return run_offline_rehearsal(config.ab, sequencer, baseline, output);
     }
     if cli.tls_smoke {
         config.ab.check_stop()?;
@@ -200,6 +222,198 @@ fn resolve_from(base_file: &std::path::Path, path: &std::path::Path) -> std::pat
     }
 }
 
+fn run_offline_rehearsal(
+    mut config: AbConfig,
+    endpoint: Endpoint,
+    baseline: Vec<u8>,
+    output_path: std::path::PathBuf,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let intent_path = output_path.with_extension("intent.jsonl");
+    if output_path == intent_path || output_path.exists() || intent_path.exists() {
+        return Err("offline output or intent path already exists".into());
+    }
+    let output_file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&output_path)?;
+    let intent_file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&intent_path)?;
+    let mut output = BufWriter::new(output_file);
+    let mut intents = BufWriter::new(intent_file);
+
+    config.validate_compare()?;
+    if config.max_transactions != 30 {
+        return Err("offline rehearsal requires max_transactions=30".into());
+    }
+    config.check_stop()?;
+    verify_rehearsal_processes()?;
+
+    let key = RedactedKey::generate_ephemeral_for_lprobe()
+        .map_err(|_| "OS-generated rehearsal key unavailable")?;
+    let address = key.ethereum_address();
+    config.expected_address = format!("0x{}", hex::encode(address));
+
+    let schedule = randomized_schedule(config.schedule_seed);
+    let dispatch_counter = DispatchCounter::default();
+    let mut prepared_count = 0usize;
+    let mut validated_count = 0usize;
+    let mut intent_count = 0usize;
+    let mut arm_counts = std::collections::BTreeMap::<&str, usize>::new();
+
+    for scheduled in &schedule {
+        config.check_stop()?;
+        verify_rehearsal_processes()?;
+        let selected_gas = match scheduled.arm {
+            "L" | "R" => 27_087,
+            "Rp" => 39_450,
+            _ => return Err("unknown rehearsal arm".into()),
+        };
+        let nonce = (scheduled.trial - 1) as u64;
+        let prepared = match prepare_compare_trial(
+            scheduled,
+            &key,
+            &address,
+            nonce,
+            selected_gas,
+            config.max_fee_per_gas_wei.min(20_000_000),
+            &config,
+            &endpoint,
+            &baseline,
+        ) {
+            Ok(prepared) => prepared,
+            Err(_) => {
+                write_json_line(
+                    &mut output,
+                    &serde_json::json!({"kind":"rehearsal_failure","trial":scheduled.trial,"arm":scheduled.arm,"prepared":prepared_count,"validated":validated_count,"intents":intent_count,"dispatch_calls":dispatch_counter.calls()}),
+                )?;
+                output.flush()?;
+                output.get_ref().sync_data()?;
+                return Err(format!("offline trial {} preparation failed", scheduled.trial).into());
+            }
+        };
+        prepared_count += 1;
+        if validate_prepared_compare_trial(&prepared, &config, &endpoint, &baseline).is_err() {
+            write_json_line(
+                &mut output,
+                &serde_json::json!({"kind":"rehearsal_failure","trial":scheduled.trial,"arm":scheduled.arm,"prepared":prepared_count,"validated":validated_count,"intents":intent_count,"dispatch_calls":dispatch_counter.calls()}),
+            )?;
+            output.flush()?;
+            output.get_ref().sync_data()?;
+            return Err(
+                format!("offline trial {} second validation failed", scheduled.trial).into(),
+            );
+        }
+        validated_count += 1;
+        let arm_count = arm_counts.entry(prepared.arm).or_default();
+        *arm_count += 1;
+        let tx = &prepared.tx;
+        let intent = serde_json::json!({
+            "kind":"intent",
+            "trial":prepared.trial,
+            "arm":prepared.arm,
+            "nonce":tx.nonce,
+            "nonce_source":"synthetic_sequence",
+            "selected_gas":prepared.selected_gas,
+            "tx_gas_metadata":tx.gas_limit,
+            "tx_hash":tx.tx_hash,
+            "raw_bytes_len":tx.raw_bytes.len(),
+            "payload_bytes":if prepared.arm == "Rp" { baseline.len() } else { 0 },
+            "payload_sha256":if prepared.arm == "Rp" { rh_lprobe::compare::BASELINE_DATA_SHA256 } else { "" },
+            "synthetic_fixture":true,
+            "network_checks":"not_performed"
+        });
+        write_durable_intent(&mut intents, &intent)?;
+        intent_count += 1;
+        write_json_line(
+            &mut output,
+            &serde_json::json!({
+                "kind":"validated_trial", "trial":prepared.trial, "arm":prepared.arm,
+                "selected_gas":prepared.selected_gas, "tx_gas_metadata":tx.gas_limit,
+                "tx_hash":tx.tx_hash, "raw_bytes_len":tx.raw_bytes.len(), "synthetic_fixture":true
+            }),
+        )?;
+    }
+
+    let dispatch_calls = dispatch_counter.calls();
+    let complete = prepared_count == 30
+        && validated_count == 30
+        && intent_count == 30
+        && arm_counts.get("L") == Some(&10)
+        && arm_counts.get("R") == Some(&10)
+        && arm_counts.get("Rp") == Some(&10)
+        && dispatch_calls == 0;
+    write_json_line(
+        &mut output,
+        &serde_json::json!({
+            "kind":"rehearsal_summary", "mode":"REHEARSE_OFFLINE", "complete":complete,
+            "prepared":prepared_count, "validated":validated_count, "intents":intent_count,
+            "arm_counts":arm_counts, "send_calls":dispatch_calls,
+            "dispatch_boundary":"compare live dispatch counter",
+            "synthetic_fixture":true, "estimated_gas":{"R":22_572,"Rp":32_875},
+            "selected_gas":{"L":27_087,"R":27_087,"Rp":39_450},
+            "live_authorization":"not_performed", "nonce_balance_network_checks":"not_performed",
+            "feed_tls_rpc_checks":"not_performed", "key_file_access":"not_performed",
+            "baseline_bytes":baseline.len(), "baseline_sha256":rh_lprobe::compare::BASELINE_DATA_SHA256
+        }),
+    )?;
+    output.flush()?;
+    output.get_ref().sync_data()?;
+    if !complete {
+        return Err(
+            "offline rehearsal did not validate all trials with zero dispatch calls".into(),
+        );
+    }
+    Ok(())
+}
+
+fn write_json_line<W: Write>(writer: &mut W, value: &serde_json::Value) -> std::io::Result<()> {
+    serde_json::to_writer(&mut *writer, value).map_err(std::io::Error::other)?;
+    writer.write_all(b"\n")
+}
+
+fn write_durable_intent(
+    writer: &mut BufWriter<fs::File>,
+    intent: &serde_json::Value,
+) -> std::io::Result<()> {
+    write_json_line(writer, intent)?;
+    writer.flush()?;
+    writer.get_ref().sync_data()
+}
+
+fn verify_rehearsal_processes() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "linux")]
+    {
+        verify_no_active_engine_or_bridge()?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let result = std::process::Command::new("/bin/ps")
+            .args(["-axo", "comm="])
+            .env_clear()
+            .output()?;
+        if !result.status.success() {
+            return Err("cannot inspect local process names for offline rehearsal".into());
+        }
+        let output = String::from_utf8(result.stdout)?;
+        for line in output.lines() {
+            let name = line.trim().rsplit('/').next().unwrap_or_default();
+            if ["rh-engine", "rh-bridge", "arb-bridge", "hotpath_bridge.py"]
+                .iter()
+                .any(|blocked| name.eq_ignore_ascii_case(blocked))
+            {
+                return Err("active engine/bridge process detected".into());
+            }
+        }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        return Err("offline rehearsal process scan is unsupported on this platform".into());
+    }
+    Ok(())
+}
+
 #[derive(Serialize)]
 struct Row {
     kind: &'static str,
@@ -254,26 +468,8 @@ fn run_live(
     }
     verify_no_active_engine_or_bridge()?;
     config.check_stop()?;
-    if sequencer.name != "SEQUENCER"
-        || sequencer.url_env.is_some()
-        || !sequencer.url.starts_with("https://")
-        || sequencer.api_key_file.is_some()
-        || sequencer.bearer_file.is_some()
-        || sequencer.api_key_header.is_some()
-        || sequencer.api_key_header_env.is_some()
-        || sequencer.api_key_value_env.is_some()
-    {
-        return Err("comparison requires one literal, unauthenticated HTTPS SEQUENCER URL".into());
-    }
+    validate_compare_endpoint(&config, &sequencer)?;
     let parsed = reqwest::Url::parse(&sequencer.url)?;
-    if parsed.path() != "/"
-        || parsed.query().is_some()
-        || parsed.fragment().is_some()
-        || parsed.host_str() != Some(rh_sender::ALLOWED_HOST)
-        || parsed.port_or_known_default() != Some(rh_sender::ALLOWED_PORT)
-    {
-        return Err("SEQUENCER URL must be the literal allow-listed host at root path".into());
-    }
     let endpoint_client = EndpointClient::new(sequencer.clone())?;
     let tls_smoke = endpoint_client.tls_smoke();
     if !tls_smoke.ok
@@ -385,30 +581,29 @@ fn run_live(
         let stop = stop.clone();
         move || stop.store(true, Ordering::SeqCst)
     })?;
-    std::thread::spawn(move || {
-        loop {
-            match feed.next_messages(&feed_stop) {
-                Ok(messages) => {
-                    for message in messages {
-                        if let Ok(mut latest) = thread_latest.lock() {
-                            *latest = Some(message.clone());
+    std::thread::spawn(move || loop {
+        match feed.next_messages(&feed_stop) {
+            Ok(messages) => {
+                for message in messages {
+                    if let Ok(mut latest) = thread_latest.lock() {
+                        *latest = Some(message.clone());
+                    }
+                    match feed_tx.try_send(message) {
+                        Ok(()) => (),
+                        Err(mpsc::TrySendError::Full(_)) => {
+                            thread_drops.fetch_add(1, Ordering::Relaxed);
                         }
-                        match feed_tx.try_send(message) {
-                            Ok(()) => (),
-                            Err(mpsc::TrySendError::Full(_)) => {
-                                thread_drops.fetch_add(1, Ordering::Relaxed);
-                            }
-                            Err(mpsc::TrySendError::Disconnected(_)) => return,
-                        }
+                        Err(mpsc::TrySendError::Disconnected(_)) => return,
                     }
                 }
-                Err(_) => return,
             }
+            Err(_) => return,
         }
     });
     let mut next_nonce = nonce;
     let mut last_block = 0u64;
     let mut total_fee = 0u128;
+    let dispatch_counter = DispatchCounter::default();
     for (schedule_index, scheduled) in schedule.iter().enumerate() {
         if deadline_expired(deadline_ns) {
             write_censored(
@@ -506,29 +701,22 @@ fn run_live(
             &[]
         };
         let gas_limit = if scheduled.arm == "Rp" { gas_rp } else { gas_r };
-        let tx = if scheduled.arm == "Rp" {
-            build_and_sign_baseline_tx(
-                &key,
-                &address,
-                next_nonce,
-                gas_limit,
-                effective_fee,
-                0,
-                data,
-            )?
-        } else {
-            build_and_sign_probe_tx(&key, &address, next_nonce, gas_limit, effective_fee, 0)?
-        };
-        if scheduled.arm == "Rp" {
-            rh_lprobe::ab::verify_compare_for_config(&tx, &config, &baseline)?;
-        } else {
-            rh_lprobe::ab::verify_probe_for_config(&tx, &config)?;
-        }
+        let prepared = prepare_compare_trial(
+            scheduled,
+            &key,
+            &address,
+            next_nonce,
+            gas_limit,
+            effective_fee,
+            &config,
+            &sequencer,
+            &baseline,
+        )
+        .map_err(|_| "selected comparison transaction failed shared preparation")?;
+        let tx = &prepared.tx;
+        validate_prepared_compare_trial(&prepared, &config, &sequencer, &baseline)?;
         let intent = serde_json::json!({"kind":"intent","trial":scheduled.trial,"arm":scheduled.arm,"nonce":tx.nonce,"tx_hash":tx.tx_hash,"trigger_feed_seq":trigger.sequence_number,"trigger_feed_mono_ns":trigger.recv_mono_ns,"payload_bytes":data.len()});
-        serde_json::to_writer(&mut intents, &intent)?;
-        intents.write_all(b"\n")?;
-        intents.flush()?;
-        intents.get_ref().sync_data()?;
+        write_durable_intent(&mut intents, &intent)?;
         config.check_stop()?;
         verify_no_active_engine_or_bridge()?;
         if std::env::var("RH_LPROBE_ARMED").as_deref() != Ok("1") {
@@ -569,7 +757,10 @@ fn run_live(
         let mut acceptance = false;
         let mut error_class;
         if scheduled.arm == "L" {
-            let sent = match sender.send_compare_raw(&tx.raw_bytes, &tx.tx_hash) {
+            validate_prepared_compare_trial(&prepared, &config, &sequencer, &baseline)?;
+            let sent = match dispatch_counter
+                .invoke(|| sender.send_compare_raw(&tx.raw_bytes, &tx.tx_hash))
+            {
                 Ok(sent) => sent,
                 Err(_) => {
                     write_censored_with_tx(
@@ -629,15 +820,27 @@ fn run_live(
             }
         } else {
             let response = match if scheduled.arm == "Rp" {
-                broadcast_compare_endpoint_client(
-                    &tx,
-                    &endpoint_client,
-                    &config,
-                    &authorization,
-                    &baseline,
-                )
+                dispatch_counter.invoke(|| {
+                    broadcast_compare_endpoint_client(
+                        tx,
+                        &endpoint_client,
+                        &config,
+                        &authorization,
+                        gas_limit,
+                        &baseline,
+                    )
+                })
             } else {
-                broadcast_endpoint_client(&tx, &endpoint_client, &config, &authorization)
+                dispatch_counter.invoke(|| {
+                    broadcast_compare_probe_endpoint_client(
+                        tx,
+                        &endpoint_client,
+                        &config,
+                        &authorization,
+                        gas_limit,
+                        &baseline,
+                    )
+                })
             } {
                 Ok(response) => response,
                 Err(_) => {

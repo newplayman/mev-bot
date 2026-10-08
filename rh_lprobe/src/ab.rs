@@ -1084,9 +1084,18 @@ pub struct LandingObservation {
 }
 
 pub fn verify_probe_for_config(tx: &SignedProbeTx, config: &AbConfig) -> Result<(), AbError> {
+    verify_probe_for_selected_gas(tx, config, config.gas_limit)
+}
+
+pub fn verify_probe_for_selected_gas(
+    tx: &SignedProbeTx,
+    config: &AbConfig,
+    selected_gas: u64,
+) -> Result<(), AbError> {
     if tx.max_fee_per_gas > config.max_fee_per_gas_wei {
         return Err(AbError::Budget);
     }
+    verify_selected_gas_metadata(tx, config, selected_gas)?;
     let address = config
         .expected_address
         .strip_prefix("0x")
@@ -1098,7 +1107,7 @@ pub fn verify_probe_for_config(tx: &SignedProbeTx, config: &AbConfig) -> Result<
         &tx.raw_bytes,
         &expected,
         tx.nonce,
-        config.gas_limit,
+        selected_gas,
         tx.max_fee_per_gas,
         tx.max_priority_fee_per_gas,
     )
@@ -1110,9 +1119,19 @@ pub fn verify_compare_for_config(
     config: &AbConfig,
     baseline_data: &[u8],
 ) -> Result<(), AbError> {
+    verify_compare_for_selected_gas(tx, config, config.gas_limit, baseline_data)
+}
+
+pub fn verify_compare_for_selected_gas(
+    tx: &SignedProbeTx,
+    config: &AbConfig,
+    selected_gas: u64,
+    baseline_data: &[u8],
+) -> Result<(), AbError> {
     if tx.max_fee_per_gas > config.max_fee_per_gas_wei {
         return Err(AbError::Budget);
     }
+    verify_selected_gas_metadata(tx, config, selected_gas)?;
     let addr = config
         .expected_address
         .strip_prefix("0x")
@@ -1124,12 +1143,89 @@ pub fn verify_compare_for_config(
         &tx.raw_bytes,
         &expected,
         tx.nonce,
-        config.gas_limit,
+        selected_gas,
         tx.max_fee_per_gas,
         tx.max_priority_fee_per_gas,
         baseline_data,
     )
     .map_err(|_| AbError::Response("transaction violates frozen comparison shape".into()))
+}
+
+fn verify_selected_gas_metadata(
+    tx: &SignedProbeTx,
+    config: &AbConfig,
+    selected_gas: u64,
+) -> Result<(), AbError> {
+    if selected_gas == 0
+        || selected_gas > config.gas_limit
+        || selected_gas > crate::config::HARD_MAX_GAS_LIMIT
+        || tx.gas_limit != selected_gas
+    {
+        return Err(AbError::Budget);
+    }
+    Ok(())
+}
+
+/// Pure per-arm dispatch validation shared by the live adapters and offline rehearsal.
+/// Authorization, process/STOP checks, and I/O remain separate live-only gates.
+pub fn validate_compare_dispatch(
+    tx: &SignedProbeTx,
+    endpoint: &Endpoint,
+    config: &AbConfig,
+    arm: &str,
+    selected_gas: u64,
+    baseline_data: &[u8],
+) -> Result<(), AbError> {
+    validate_compare_endpoint(config, endpoint)?;
+    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
+    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    if tx.tx_hash_bytes != crate::tx::keccak256(&tx.raw_bytes) {
+        return Err(AbError::Response(
+            "signed transaction hash/bytes mismatch".into(),
+        ));
+    }
+    match arm {
+        "L" | "R" => verify_probe_for_selected_gas(tx, config, selected_gas),
+        "Rp" => verify_compare_for_selected_gas(tx, config, selected_gas, baseline_data),
+        _ => Err(AbError::EndpointSet),
+    }
+}
+
+pub fn validate_compare_endpoint(config: &AbConfig, endpoint: &Endpoint) -> Result<(), AbError> {
+    if !config.endpoints.iter().any(|e| {
+        e.name == endpoint.name && e.url == endpoint.url && same_endpoint_auth(e, endpoint)
+    }) {
+        return Err(AbError::EndpointSet);
+    }
+    if endpoint.name != "SEQUENCER"
+        || endpoint.url_env.is_some()
+        || endpoint.api_key_file.is_some()
+        || endpoint.bearer_file.is_some()
+        || endpoint.api_key_header.is_some()
+        || endpoint.api_key_header_env.is_some()
+        || endpoint.api_key_value_env.is_some()
+        || endpoint.methods_env.is_some()
+        || endpoint.notes_env.is_some()
+    {
+        return Err(AbError::EndpointSet);
+    }
+    let parsed = reqwest::Url::parse(&endpoint.url).map_err(|_| AbError::EndpointSet)?;
+    if parsed.scheme() != "https"
+        || parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.host_str() != Some(rh_sender::ALLOWED_HOST)
+        || parsed.port_or_known_default() != Some(rh_sender::ALLOWED_PORT)
+    {
+        return Err(AbError::EndpointSet);
+    }
+    Ok(())
 }
 
 pub fn detect_feed_hash(
@@ -1297,25 +1393,42 @@ pub fn broadcast_compare_endpoint_client(
     endpoint: &EndpointClient,
     config: &AbConfig,
     authorization: &SendAuthorization,
+    selected_gas: u64,
     baseline_data: &[u8],
 ) -> Result<EndpointResponse, AbError> {
     verify_authorization(config, authorization)?;
     verify_no_active_engine_or_bridge()?;
-    if !config.endpoints.iter().any(|e| {
-        e.name == endpoint.endpoint.name
-            && e.url == endpoint.endpoint.url
-            && same_endpoint_auth(e, &endpoint.endpoint)
-    }) {
-        return Err(AbError::EndpointSet);
-    }
     config.check_stop()?;
-    let calculated = format!("0x{}", hex::encode(crate::tx::keccak256(&tx.raw_bytes)));
-    if calculated != tx.tx_hash || format!("0x{}", hex::encode(&tx.raw_bytes)) != tx.raw_hex {
-        return Err(AbError::Response(
-            "signed transaction hash/bytes mismatch".into(),
-        ));
-    }
-    verify_compare_for_config(tx, config, baseline_data)?;
+    validate_compare_dispatch(
+        tx,
+        &endpoint.endpoint,
+        config,
+        "Rp",
+        selected_gas,
+        baseline_data,
+    )?;
+    send_one(endpoint, &tx.raw_hex, &tx.tx_hash, config)
+}
+
+pub fn broadcast_compare_probe_endpoint_client(
+    tx: &SignedProbeTx,
+    endpoint: &EndpointClient,
+    config: &AbConfig,
+    authorization: &SendAuthorization,
+    selected_gas: u64,
+    baseline_data: &[u8],
+) -> Result<EndpointResponse, AbError> {
+    verify_authorization(config, authorization)?;
+    verify_no_active_engine_or_bridge()?;
+    config.check_stop()?;
+    validate_compare_dispatch(
+        tx,
+        &endpoint.endpoint,
+        config,
+        "R",
+        selected_gas,
+        baseline_data,
+    )?;
     send_one(endpoint, &tx.raw_hex, &tx.tx_hash, config)
 }
 
@@ -1478,11 +1591,10 @@ mod tests {
         for seed in 1..=64 {
             let plan = paired_schedule(2, 100, 10, seed).unwrap();
             assert_eq!(plan.len(), 10);
-            assert!(
-                plan.iter()
-                    .enumerate()
-                    .all(|(i, p)| p.nonce == 100 + i as u64)
-            );
+            assert!(plan
+                .iter()
+                .enumerate()
+                .all(|(i, p)| p.nonce == 100 + i as u64));
             for pair in plan.chunks_exact(2) {
                 assert_ne!(pair[0].endpoint_index, pair[1].endpoint_index);
                 assert_eq!(pair[0].pair, pair[1].pair);
@@ -2419,12 +2531,10 @@ mod tests {
             EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
         let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
         assert!(response.accepted);
-        assert!(
-            headers_rx
-                .recv()
-                .unwrap()
-                .contains("authorization: bearer fixture-blockrazor-token")
-        );
+        assert!(headers_rx
+            .recv()
+            .unwrap()
+            .contains("authorization: bearer fixture-blockrazor-token"));
         assert!(!format!("{response:?}").contains("fixture-blockrazor-token"));
         server.join().unwrap();
     }
@@ -2512,12 +2622,10 @@ mod tests {
                 .unwrap()
                 .accepted
         );
-        assert!(
-            headers_rx
-                .recv()
-                .unwrap()
-                .contains("authorization: bearer fixture-token")
-        );
+        assert!(headers_rx
+            .recv()
+            .unwrap()
+            .contains("authorization: bearer fixture-token"));
         server.join().unwrap();
         listener.set_nonblocking(true).unwrap();
 
@@ -2733,17 +2841,15 @@ mod tests {
 
     #[test]
     fn process_scan_matches_actual_bridge_script_and_engine_names() {
-        assert!(
-            verify_process_identity(
-                91,
-                "python3",
-                &[
-                    "python3".into(),
-                    "/home/ubuntu/hotpath/bridge_x/src/tools/live/hotpath_bridge.py".into()
-                ]
-            )
-            .is_err()
-        );
+        assert!(verify_process_identity(
+            91,
+            "python3",
+            &[
+                "python3".into(),
+                "/home/ubuntu/hotpath/bridge_x/src/tools/live/hotpath_bridge.py".into()
+            ]
+        )
+        .is_err());
         assert!(verify_process_identity(92, "rh-engine", &[]).is_err());
         assert!(verify_process_identity(93, "rh-lprobe-ab", &[]).is_ok());
     }
@@ -2883,11 +2989,9 @@ mod tests {
             result.send_probe_error_kind.as_deref(),
             Some("decode_error")
         );
-        assert!(
-            serde_json::to_string(&result)
-                .unwrap()
-                .contains("typed transaction too short")
-        );
+        assert!(serde_json::to_string(&result)
+            .unwrap()
+            .contains("typed transaction too short"));
 
         let (tx, rx) = mpsc::channel();
         let (url, server) = smoke_server_sequence(
@@ -2925,11 +3029,9 @@ mod tests {
         server.join().unwrap();
         assert!(!failed.ok);
         assert!(!format!("{failed:?}").contains("secret-response-body"));
-        assert!(
-            !serde_json::to_string(&failed)
-                .unwrap()
-                .contains("secret-response-body")
-        );
+        assert!(!serde_json::to_string(&failed)
+            .unwrap()
+            .contains("secret-response-body"));
         assert_eq!(failed.error_kind.as_deref(), Some("chain_id_or_rpc"));
 
         let (tx, rx) = mpsc::channel();

@@ -31,3 +31,11 @@ L 的 `request_start_mono_ns`、`write_start_mono_ns`、`write_complete_mono_ns`
 `0a743b4f` 在本地 Git 对象库可读取；该 revision 的 `rh_sender/src/connection.rs` 与基线文件 SHA256 均为 `ead604a8b7313105b4137e6df208e6ae6902829667c172126c9bd7fc909fe880`。比较 adapter 沿用同一 `PreWarmedConnection::write_http_request/read_http_response`、两连接池、独立 `mpsc` FIFO reader 和 maintenance loop；新增 `send_compare_raw` 复制了 pinned `send_raw` 的 POST body/Header framing、轮转与 write/enqueue 顺序。适配只在 `lprobe` feature 可见；常规 `send_raw`、生产 Permit/LiveKeys 闸门和默认构建未改弱。loopback TLS 测试覆盖 300ms 延迟响应下写方法先返回、JSON-RPC id/hash 响应关联和请求 bytes 与 pinned legacy framing 的逐字比较。
 
 节点只读预估记录中的 R gas estimate 为 22,572、Rp 为 32,875；沿用现有 20% 向上取整规则后分别是 27,087 和 39,450，30 笔按 arm 分配的实际预估 gas 上界合计 936,240。这个估计值和配置采用的 1,500,000 gas hard upper 是不同口径，输出保留二者，不把预算上限称作实测 gas。
+
+## Offline rehearsal（T028b）
+
+`--rehearse-offline --output <new-path>` 用配置和冻结 fixture 在进程内随机生成临时 key，覆盖配置副本中的预期地址，然后对随机交错的 30 笔逐笔签名、验证并写 durable intent。R/L 使用 selected gas 27,087，Rp 使用 39,450；三者都低于配置的 50,000。输出和相邻 `<stem>.intent.jsonl` 都使用独占新建，intent 每笔 flush+sync，不含 key 或 raw signed bytes。
+
+Live 与 rehearsal 共用 `prepare_compare_trial` 和 `validate_prepared_compare_trial`。R/Rp 的 HTTP adapter 在实际 dispatch 前再次调用同一 selected-gas、raw hash/hex、endpoint、签名及交易形状验证；L 在调用 pinned sender 前调用同一 validator。dispatch counter 只在 live 三条实际 dispatch 调用边界增加，rehearsal 汇报读取该 counter 的值。彩排的 `complete` 由 30 笔 prepared/validated/intents、每臂 10 笔以及 `send_calls == 0` 实际计算；任一 trial 阻塞就退出且不写成功 summary。
+
+Rehearsal 不检查实时 RPC、feed、nonce、余额、TLS、live authorization 或账户资金；它不构造网络 client，也不读取配置中的 key/auth 文件和 armed 环境变量。`send_calls: 0` 只表示当前进程未调用任何交易 dispatch 边界，不能作为网络或链上结果。

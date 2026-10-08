@@ -66,8 +66,12 @@ impl RedactedKey {
         }
 
         // If expected address is mixed-case EIP-55 format, ensure checksum matches
-        let has_lower = exp_clean.chars().any(|c| c.is_ascii_lowercase() && c.is_alphabetic());
-        let has_upper = exp_clean.chars().any(|c| c.is_ascii_uppercase() && c.is_alphabetic());
+        let has_lower = exp_clean
+            .chars()
+            .any(|c| c.is_ascii_lowercase() && c.is_alphabetic());
+        let has_upper = exp_clean
+            .chars()
+            .any(|c| c.is_ascii_uppercase() && c.is_alphabetic());
         if has_lower && has_upper {
             let checksummed = crate::abi::to_checksum_address(&derived);
             if expected_address != checksummed {
@@ -105,6 +109,22 @@ impl RedactedKey {
 
 #[cfg(feature = "lprobe")]
 impl RedactedKey {
+    /// Generates an in-memory ephemeral key from the operating system RNG.
+    /// This constructor is limited to lprobe offline rehearsal and never serializes key bytes.
+    pub fn generate_ephemeral_for_lprobe() -> Result<Self, KeyFileError> {
+        for _ in 0..16 {
+            let mut secret = Zeroizing::new([0u8; 32]);
+            getrandom::getrandom(secret.as_mut())
+                .map_err(|_| KeyFileError("OS random source unavailable".into()))?;
+            if let Ok(signing_key) = SigningKey::from_slice(secret.as_ref()) {
+                return Ok(Self { signing_key });
+            }
+        }
+        Err(KeyFileError(
+            "OS random source did not yield a valid scalar".into(),
+        ))
+    }
+
     /// Narrow accessor strictly enabled under the `lprobe` feature for the landing probe tool.
     /// Exposes a temporary borrow of the signing key for signing pure probe transfers.
     /// Real engine and submit builds compile with default features (no `lprobe`).
@@ -187,9 +207,8 @@ pub fn check_key_file_perms(path: &Path) -> Vec<String> {
 }
 
 const SECPK1_N: [u8; 32] = [
-    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36,
-    0x41, 0x41,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfe,
+    0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41, 0x41,
 ];
 
 pub(crate) fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
@@ -214,9 +233,11 @@ pub(crate) fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFi
             .unwrap_or_else(|_| p.to_path_buf())
     };
 
-    let c_path = CString::new(abs_path.to_str().ok_or_else(|| {
-        KeyFileError("invalid path string".into())
-    })?)
+    let c_path = CString::new(
+        abs_path
+            .to_str()
+            .ok_or_else(|| KeyFileError("invalid path string".into()))?,
+    )
     .map_err(|_| KeyFileError("path contains null byte".into()))?;
 
     let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW) };

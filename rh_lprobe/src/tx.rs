@@ -15,6 +15,7 @@ pub fn keccak256(data: &[u8]) -> [u8; 32] {
 #[derive(Debug, Clone)]
 pub struct SignedProbeTx {
     pub nonce: u64,
+    pub gas_limit: u64,
     pub max_fee_per_gas: u128,
     pub max_priority_fee_per_gas: u128,
     pub raw_bytes: Vec<u8>,
@@ -222,6 +223,7 @@ where
 
     Ok(SignedProbeTx {
         nonce,
+        gas_limit,
         max_fee_per_gas,
         max_priority_fee_per_gas: tip_wei,
         raw_bytes,
@@ -704,18 +706,16 @@ mod tests {
         );
         let mut other_address = addr;
         other_address[19] ^= 1;
-        assert!(
-            verify_baseline_tx_shape(
-                &tx.raw_bytes,
-                &other_address,
-                5,
-                50_000,
-                20_000_000,
-                0,
-                &data
-            )
-            .is_err()
-        );
+        assert!(verify_baseline_tx_shape(
+            &tx.raw_bytes,
+            &other_address,
+            5,
+            50_000,
+            20_000_000,
+            0,
+            &data
+        )
+        .is_err());
 
         let (items, _) = decode_rlp_list(&tx.raw_bytes[1..]).unwrap();
         let parity = decode_rlp_uint(&items[9]) as u8;

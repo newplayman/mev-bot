@@ -17,11 +17,12 @@ serde_json = { version = "1.0", features = ["arbitrary_precision"] }
 thiserror = "2.0"
 libc = "0.2"
 sha2 = "0.10"
+getrandom = { version = "0.2", optional = true }
 
 [features]
 default = []
 test-internals = []
-lprobe = []
+lprobe = ["dep:getrandom"]
 
 [dev-dependencies]
 tempfile = "3"
