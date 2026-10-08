@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import sys
-import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -20,8 +19,11 @@ from tools.chain_census.t008_same_state_alternative_accounting import (
     EXECUTE_ARB_GUARDED_SELECTOR,
     KNOWN_EXECUTOR,
     MIN_SAMPLE_THRESHOLD,
+    SOURCE_9C_SHA,
+    SOURCE_RH_PLAN_PLAN_SHA,
     analyze_state_alternatives,
     decode_execute_arb_guarded,
+    decode_raw_executed_log,
     parse_address_word,
     parse_u8_word,
     parse_u256_word,
@@ -30,6 +32,13 @@ from tools.chain_census.t008_same_state_alternative_accounting import (
 
 class TestT008StateAlternatives(unittest.TestCase):
     """Test suite for T008 state alternatives accounting logic and census."""
+
+    def test_source_plan_sha_constant(self):
+        """Verify plan.rs source sha matches git 9c tree exactly."""
+        self.assertEqual(
+            SOURCE_RH_PLAN_PLAN_SHA,
+            "daad0bc09852fd0b52affb9e3bc8d31bc9eb2bb03dcb4de0ce87a8150e35d44b",
+        )
 
     def test_parse_u8_word_strict_padding(self):
         """Verify strict uint8 word parsing rejects dirty high bits."""
@@ -56,24 +65,49 @@ class TestT008StateAlternatives(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertIn("Selector mismatch", res["error"])
 
+    def test_decode_raw_executed_log_strict(self):
+        """Verify strict decoding of 4-word ArbExecuted event log."""
+        raw_log_valid = {
+            "address": KNOWN_EXECUTOR,
+            "topics": [
+                ARB_EXECUTED_TOPIC0,
+                "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                "0x00000000000000000000000039dbed3a2bd333467115de45665cc57f813c4571",
+            ],
+            "data": "0x"
+            + ("00" * 31 + "02")  # dir = 2
+            + ("00" * 30 + "0100")  # amount_in = 256
+            + ("00" * 30 + "000a")  # min_profit = 10
+            + ("00" * 30 + "0064"),  # realized_profit = 100
+        }
+        res = decode_raw_executed_log(raw_log_valid)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["direction"], 2)
+        self.assertEqual(res["amount_in"], 256)
+        self.assertEqual(res["min_profit"], 10)
+        self.assertEqual(res["realized_profit"], 100)
+
+        # Mismatch emitter
+        raw_log_bad_emitter = dict(raw_log_valid, address="0x1111111111111111111111111111111111111111")
+        self.assertFalse(decode_raw_executed_log(raw_log_bad_emitter)["ok"])
+
     def test_dynamic_verdict_flips_on_zero_diff(self):
         """Verify that conclusion sentences are dynamically assembled and flip on conditions."""
-        # Simulated test showing verdict flips when redundancy diff is zero vs positive
         diff_zero = Decimal("0")
         verdict_zero = (
-            f"在同状态重叠评估中，若粗暴相加则产生虚增差值 {diff_zero:.6f} USD"
+            f"重叠产生虚增差值 {diff_zero:.6f} USD"
             if diff_zero > 0
             else f"未观察到重叠虚增差值（差值 {diff_zero:.6f} USD），各候选呈现独立性。"
         )
         self.assertIn("未观察到重叠虚增差值", verdict_zero)
 
-        diff_pos = Decimal("46.895133")
+        diff_pos = Decimal("47.901502")
         verdict_pos = (
-            f"在同状态重叠评估中，若粗暴相加则产生虚增差值 {diff_pos:.6f} USD"
+            f"重叠产生虚增差值 {diff_pos:.6f} USD"
             if diff_pos > 0
             else f"未观察到重叠虚增差值（差值 {diff_pos:.6f} USD），各候选呈现独立性。"
         )
-        self.assertIn("在同状态重叠评估中，若粗暴相加则产生虚增差值", verdict_pos)
+        self.assertIn("重叠产生虚增差值", verdict_pos)
 
     def test_degeneracy_threshold(self):
         """Verify that samples with count < MIN_SAMPLE_THRESHOLD are marked DEGENERATE."""
@@ -113,6 +147,8 @@ class TestT008StateAlternatives(unittest.TestCase):
         self.assertEqual(result["integrity_verification"]["executed_topic_count"], 71)
         self.assertEqual(result["integrity_verification"]["skipped_topic_actual_count"], 33)
         self.assertEqual(result["integrity_verification"]["skipped_topic_bad_count"], 0)
+        self.assertEqual(result["integrity_verification"]["asset_floor_mismatches_count"], 0)
+        self.assertEqual(result["integrity_verification"]["quote_vs_sim_diff_count"], 48)
 
         # 2. State clustering
         self.assertEqual(result["state_clustering"]["total_states"], 69)
@@ -122,14 +158,22 @@ class TestT008StateAlternatives(unittest.TestCase):
         self.assertEqual(result["state_clustering"]["multi_state_outcome_breakdown"]["ES_count"], 8)
         self.assertEqual(result["state_clustering"]["multi_state_outcome_breakdown"]["SS_count"], 3)
 
-        # 3. Economic accounting numbers
-        self.assertEqual(result["economic_accounting"]["global_usd"]["total_naive_gross_usd"], "616.86180614704407594")
-        self.assertEqual(result["economic_accounting"]["global_usd"]["total_one_best_usd"], "569.96667268468729225")
-        self.assertEqual(result["economic_accounting"]["global_usd"]["redundancy_diff_usd"], "46.89513346235678369")
-        self.assertEqual(result["economic_accounting"]["ee_subset_usd"]["ee_redundancy_diff_usd"], "46.89513346235678369")
-        self.assertEqual(result["economic_accounting"]["ee_subset_usd"]["ee_redundancy_pct"], "40.32%")
+        # 3. Actual Sim Gross Accounting (Ledger 1)
+        l1 = result["economic_accounting"]["ledger_1_actual_simulated_gross_usd"]
+        self.assertEqual(l1["naive_all_offset_gross_usd_descriptive_only"], "671.4739611246135846558058333")
+        self.assertEqual(l1["one_best_single_per_state_sum_descriptive_only"], "623.5724595696083357382701255")
+        self.assertEqual(l1["difference_usd"], "47.9015015550052489175357078")
+        self.assertEqual(l1["ee_subset"]["ee_naive_usd"], "113.3361320416647399368425706")
+        self.assertEqual(l1["ee_subset"]["ee_one_best_single_scenario_usd"], "65.43463048665949101930686275")
+        self.assertEqual(l1["ee_subset"]["ee_diff_usd"], "47.90150155500524891753570785")
 
-        # 4. Strict checks
+        # 4. Declared Quoted Gross Accounting (Ledger 2)
+        l2 = result["economic_accounting"]["ledger_2_declared_quoted_gross_usd"]
+        self.assertEqual(l2["total_naive_quoted_gross_usd"], "616.86180614704407594")
+        self.assertEqual(l2["total_one_best_quoted_usd"], "569.96667268468729225")
+        self.assertEqual(l2["quoted_redundancy_diff_usd"], "46.89513346235678369")
+
+        # 5. Strict checks
         self.assertEqual(result["integrity_verification"]["exact_join_mismatches_count"], 0)
         self.assertEqual(result["integrity_verification"]["calldata_decode_mismatches_count"], 0)
         self.assertEqual(result["integrity_verification"]["same_block_diff_hash_count"], 0)

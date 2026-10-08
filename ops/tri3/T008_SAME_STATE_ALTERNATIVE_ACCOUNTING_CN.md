@@ -6,7 +6,7 @@
 > - **模型声明**：Gemini 3.8 Flash (Medium)（模型身份未独立链上存证）。
 > - **结论动态生成声明**：报告中所有定性判定与裁决句子均由判据变量与数值差值直接组装生成，随数据变化具备双向翻转性；结论为负或样本退化属客观事实，不作粉饰。
 > - **数值至上原则**：拒绝使用空洞形容词代替计算，所有比对与差值均列出精确整数及 Decimal 换算差值；不可折算项显式标明「无法折算，原因是 X」。
-> - **样本退化警示**：对分母过小或样本数 $n < 5$ 的档位显式标明 `DEGENERATE` 并排除出宏观总判。
+> - **样本退化警示**：对分母过小或样本数 $n < 5$ 的档位显式标明 `DEGENERATE` 并排除出宏观总判；$n \ge 5$ 仅代表局部窗口数据充分，不代表未来稳定可信。
 
 ---
 
@@ -16,7 +16,7 @@
 - **Commit SHA**: `9c6884f0f1c923ffa84c197da8913b9856125939`
 - **`rh_plan/src/abi.rs` SHA**: `8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344`
 - **`rh_plan/src/range_guard.rs` SHA**: `2e47204b7abad152afc90a659e81c3a3b2b08ab214f56ede82782987472994aa`
-- **`rh_plan/src/plan.rs` SHA**: `19bb442805be4b7852f64fc1e04e432c695bb84bfd7ecfeae408a2fc25fce7d8`
+- **`rh_plan/src/plan.rs` SHA**: `daad0bc09852fd0b52affb9e3bc8d31bc9eb2bb03dcb4de0ce87a8150e35d44b`（主核复验确证，纠正此前旧草案 19bb... 哈希错误）
 - **`rh_signer/src/abi.rs` SHA**: `09ea633f613b62ad3236b74521267a6df81a978d0beb742cb99bac7e24211326`
 - **已知执行器地址 (Known Executor)**: `0x742a5a4734c8fd002c7d0a4a6c868873cb34718d`
 - **执行器选择器**: `0x38c73b70` (`executeArbGuarded((bytes,bytes,address,address,uint8,uint256,uint256,uint256,uint256),(uint8,address,bytes32,uint256,uint256,uint8)[])`)
@@ -37,26 +37,30 @@
 
 ---
 
-## 二、104 笔模拟全集与 TraceGas 严格守恒及规范校验
+## 二、104 笔模拟全集与 TraceGas 严格守恒及零信任校验
 
 ### 2.1 零信任 104 Trace Join 验证
 对 `baseline_p4_stopped` 下的 104 笔 `fillsim.jsonl` 与 104 笔 `tracegas.jsonl` 逐笔进行严格 1-to-1 关联复核：
-1. **UTF-8 Calldata SHA 对齐**: 104/104 笔严格吻合。特别注意：`tracegas` 中的 `call_data_sha256` 存储的是字符串 UTF-8 编码的 SHA256，即 `hashlib.sha256(calldata.encode('utf-8')).hexdigest()`，而非十六进制 raw bytes SHA（两者截然不同）。
+1. **UTF-8 Calldata SHA 对齐**: 104/104 笔严格吻合。`tracegas` 中的 `call_data_sha256` 存储的是字符串 UTF-8 编码的 SHA256，即 `hashlib.sha256(calldata.encode('utf-8')).hexdigest()`，非十六进制 raw bytes SHA（两者截然不同）。
 2. **RPC requireCanonical 约束**: 104/104 笔记录的 `require_canonical` 均为 JSON 原生布尔值 `true`。
 3. **Known Executor 地址对齐**: 104/104 笔记录的 `to` 地址均严格等于 `0x742a5a4734c8fd002c7d0a4a6c868873cb34718d`。
-4. **RPC 状态全量成功**: `eth_call.ok == True` 为 104/104，`debug_trace_call.ok == True` 为 104/104，`rpc_ok == True` 为 104/104，无任何 RPC 失败（rpc_false_count = 0）。
-5. **区块哈希格式完整性**: 目标区块哈希长度均为 66 字符（0x 开头的 32 字节 hex），hash_len_errors = 0。
+4. **RPC 状态全量成功**: `eth_call.ok == True` 为 104/104，`debug_trace_call.ok == True` 为 104/104，`rpc_ok == True` 为 104/104，无任何 RPC 失败（`rpc_false_count = 0`）。
+5. **区块哈希格式完整性**: 目标区块哈希长度均为 66 字符（0x 开头的 32 字节 hex），`hash_len_errors = 0`。
+6. **未发生同区块异哈希**: `diff_hash_blocks = 0`。
+7. **无重复身份冲突**: 同状态、同路径、同金额且同 calldata 的重复冲突笔数为 0。
 
-### 2.2 事件 Topic0 与 9c ABI 严格比对
+### 2.2 事件 Topic0 与 4-word rawExecuted 解码
 - **ArbExecuted Topic0**: `0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1`（出现 71 次）。
+  - **4-word 数据解码**: 严格按 4 个 32-byte word（256 hex chars）解码：
+    - Word 0: `direction` (uint8，高 31 字节严格验证为 0)
+    - Word 1: `amount_in` (uint256)
+    - Word 2: `min_profit` / floor (uint256)
+    - Word 3: `realized_profit` / raw profit (uint256)
+  - **资产/Amount/Floor 一致性**: 解码出的 `token_quote`, `token_base`, `direction`, `amount_in`, `min_profit` 与对应候选计划 100% 吻合（71/71 匹配，0 mismatch）。
+  - **Emitter 校验**: 全部 71 笔 Executed 事件的发射地址均为已知执行器，无未知 emitter（`unknown_emitter_count = 0`）。
 - **ArbSkipped 真实 Topic0**: `0xdabaccfdb5df33669c16964896b9676ba15a3c2c032512c61294124894b835ad`（出现 33 次）。
 - **ArbSkipped 错误草案 Topic0**: `0x8e83344d03e9ffaa22c7f5f9fbc8be5b0728c3ee594cfa5848bbff392659a859`（出现 0 次，严格不匹配拒绝）。
 - **全量结果守恒式**: $71 \text{ (Executed)} + 33 \text{ (Skipped)} = 104 \text{ (总笔数)}$。
-
-### 2.3 Calldata 字段与 Plan 匹配度
-对 52 个独立候选计划解码：
-- 严格验证 4-word padding、uint8 高 31 字节全零清洗、address 高 12 字节全零清洗。
-- 解码后的 `token_quote`, `token_base`, `direction`, `amount_in`, `min_profit` 与 `shadow_candidates.jsonl` 中 `plan_built` 记录的对应字段 100% 吻合（52/52 匹配，0 mismatch）。
 
 ---
 
@@ -89,124 +93,169 @@
 
 ---
 
-## 四、跨候选重叠与替代性审查 (Alternative vs Additive Analysis)
+## 四、经济核算双账分列：模拟执行毛利账 vs 声明报价账
 
-### 4.1 候选发生机制与互斥维度 (sameplan q1/q2 & cross-order overlap)
-每个候选订单在提交时分别在相邻目标区块 $q_1 = \text{quote\_block} + 1$ 与 $q_2 = \text{quote\_block} + 2$ 进行模拟。
-当后续候选订单在下一区块到达时，其 $q_1$ 状态恰与前序订单的 $q_2$ 状态在时间与高度上精确重合于同一个确定性目标区块 `target_block` 与 `target_block_hash`。
+> [!IMPORTANT]
+> **两账分列之核心根因**：
+> 初始初核时使用 `candidate_order.gross_profit_usd`（616.86 USD）作为收益，将信号探测快照下的估值误作为模拟执行收益。
+> 实测表明，在 71 笔 Executed 交易中，多达 **48 笔** 出现了报价原始利润与模拟执行事件利润脱节（`quote != sim profit`，占比 67.61%）。报价基于探测时的链上快照，而 `fillsim` 在目标区块 pre-state 下运行，滑点与深度动态变化导致两者显著不一致。
+> 因此，必须将「实际模拟毛利账（Actual Sim Gross）」与「声明报价账（Declared Quoted Gross）」严格分列，并在选择最优单一候选时严禁混淆排序尺度！
 
-由于以下根本原因，同一状态下的多个机会在经济学上是**替代关系（Alternatives / Mutually Exclusive）**，**绝非可独立相加（Non-additive）**：
-1. **原子状态不可逆改变**: 链上同一目标区块的状态具有排他性。若第一个候选计划被打包执行，池子的储备量、tick 以及价格将立即发生偏转，导致后续候选的成交条件不复存在。
-2. **流动性与资金占用重叠**: 两个候选往往争夺同一交易池的同一滑点空间或套利差价。
-
-### 4.2 35 对重合状态之路径与流动性池重叠度
-- **同路径 (Same Route)**: 20 对（占比 57.14%）
-- **不同路径 (Different Route)**: 15 对（占比 42.86%）
-- **共享池数量分解**:
-  - **完全相同（共享 2 个池）**: 20 对
-  - **部分重叠（共享 1 个池）**: 7 对
-  - **完全独立（共享 0 个池）**: 8 对
-- **计价资产分布**:
-  - 同计价资产: 28 对（22 对 WETH-WETH，6 对 USDG-USDG）
-  - 跨计价资产: 7 对（WETH 与 USDG 混合）
-
-### 4.3 24 个 E/E 状态子集之重叠结构
-在 24 个双模拟执行成功（E/E）的状态中：
-- **完全同路径（共享 2 个池）**: 15 对（62.50%）
-- **部分重叠（共享 1 个池）**: 6 对（25.00%）
-- **完全不同池（共享 0 个池）**: 3 对（12.50%）
-- **计价资产**: 21 对同计价币种，3 对跨计价币种。
-数据表明：在双模拟成功状态中，高达 **87.50% (21/24)** 的样本存在至少一个流动性池的直接竞争重叠！
+### 4.1 代币精度与公开价格定价规范 (无猜疑 18/6)
+从合约配置与代币注册表中显式绑定精度：
+- **WETH (`0x0bd7d308f8e1639fab988df18a8011f41eacad73`)**: 精度 18 位，公开价格使用对应候选订单记录的 `eth_price_usd_used`。
+- **USDG (`0x5fc5360d0400a0fd4f2af552add042d716f1d168`)**: 精度 6 位，公开价格按 1.00 USD/USDG 折算。
 
 ---
 
-## 五、经济计数与去重：Gross Naive Sum vs One-Best-Single-E
+### 4.2 账本一：实际模拟毛利账 (Actual Simulated Gross Ledger)
+此账本以事件解码之 4-word `realized_profit` 换算之 USD 毛利为唯一基准，并在每个目标状态内以此尺度挑选最优候选（One-Best-Single-E Scenario）：
 
-### 5.1 对比场景定义
-1. **Gross Naive Sum (粗暴求和)**: 假设所有模拟成功的候选可以无视状态互斥性，独立且同时全部执行，将同一 state 内所有 E 的声明利润无差别累加。
-2. **One-Best-Single-E Selection (单状态最优选择场景)**: 考虑同一状态下的互斥替代性，在每个 state 内仅挑选预期声明收益最高的**单个**执行候选。
-   > [!IMPORTANT]
-   > 明确限定：One-Best-Single-E 仅作为条件机会集下的**描述性理论上限情景（conditional opportunity-set descriptive upper scenario）**，绝非实盘可直接观察复现的策略，亦不能跨 state 累计作为实际现金收益。
+| 指标项目 | 全局 69 个目标状态汇总 | 24 个 E/E 状态子集 | 统计口径说明 |
+| :--- | :--- | :--- | :--- |
+| **Offset 1 模拟毛利总和** | `598.3199180669836493780745140703625` USD | — | 包含 40 笔 E |
+| **Offset 2 模拟毛利总和** | `73.1540430576299352777313192971250` USD | — | 包含 31 笔 E |
+| **Naive All Offset Sum** | **`671.4739611246135846558058333` USD** | `113.3361320416647399368425706` USD | 假定各候选无视状态互斥时的描述性加总 |
+| **One-Best-Single-E Sum** | **`623.5724595696083357382701255` USD** | `65.43463048665949101930686275` USD | 同一状态仅选取模拟毛利最高的单个候选 |
+| **重叠虚增差值 (Diff)** | **`47.9015015550052489175357078` USD** | **`47.90150155500524891753570785` USD** | 粗暴相加虚构的毛利金额 |
+| **虚增率 (Redundancy %)** | **7.13%** | **42.26%** | $\text{Diff} / \text{Naive Sum}$ |
 
-### 5.2 全局 69 个目标状态经济计数汇总 (USD)
-- **全局 Gross Naive Sum**: `616.86180614704407594` USD
-- **全局 One-Best-Single-E Sum**: `569.96667268468729225` USD
-- **重叠虚增差值 (Redundancy Diff)**: **`46.89513346235678369` USD**
-- **全局虚增比例 (Redundancy %)**: **7.60%**
+> **关键事实确证**：全局产生的 47.901502 USD 虚增差值，**100% 全部来自于 24 个 E/E 重叠状态**！在 E/E 子集内部，虚增比例高达 **42.26%**！
 
-### 5.3 24 个 E/E 状态内部经济计数与虚增率
-虚增差值全部来源于且仅来源于这 24 个 E/E 状态：
-- **E/E 子集 Gross Naive Sum**: `116.30796933637222593` USD
-- **E/E 子集 One-Best-Single-E Sum**: `69.41283587401544224` USD
-- **E/E 子集重叠虚增差值**: **`46.89513346235678369` USD**
-- **E/E 子集虚增比例**: **40.32%**
-> **量化结论**：若在重叠状态下不作替代性去重而直接相加，在 E/E 重合区间将**虚增高达 40.32% 的利润**！
+---
 
-### 5.4 同币 Decimal 原生利润聚合 (区分币种，严禁跨币原生加总)
-不同币种具有不同的原生精度与价格尺度（WETH 为 18 位小数，USDG 为 6 位小数），必须独立以 Decimal 聚合，禁止跨币原生求和：
+### 4.3 账本二：声明报价账 (Declared Quoted Gross Ledger)
+此账本以候选订单中预估的 `candidate_order.gross_profit_usd` 为基准：
 
-#### (1) 声明原生毛利润 (Declared Quote Units)
-| 计价代币 | 小数位 | Gross Naive Sum | One-Best-Single-E Sum | 替代去重差值 (Diff) | 差值百分比 |
+| 指标项目 | 全局 69 个目标状态汇总 | 24 个 E/E 状态子集 | 统计口径说明 |
+| :--- | :--- | :--- | :--- |
+| **Quoted Naive Sum** | `616.86180614704407594` USD | `116.30796933637222593` USD | 原始旧草案统计值 |
+| **Quoted One-Best Sum** | `569.96667268468729225` USD | `69.41283587401544224` USD | 按报价排序挑选的单候选求和 |
+| **Quoted 虚增差值** | `46.89513346235678369` USD | `46.89513346235678369` USD | 报价口径下的虚增差值 |
+| **Quoted 虚增率** | 7.60% | 40.32% | 报价口径下的 EE 虚增率 |
+
+#### 报价与模拟毛利背离反例 (48/71 笔存在偏差，摘选 3 例)
+1. **Candidate Seq 2 (Order `lr-rhengine1791425892-315-05ec04d9f3`)**:
+   - 报价预估毛利: `127.794540` USD (49565254006057806 wei)
+   - 实际模拟毛利: `335.839729` USD (130255811142166789 wei)
+   - 偏差差值: **+208.045189 USD**（模拟时流动性状况优于快照）
+2. **Candidate Seq 3 (Order `lr-rhengine1791425892-195-c9a07a2b5f`)**:
+   - 报价预估毛利: `335.839729` USD (130255811142166789 wei)
+   - 实际模拟毛利: `179.763060` USD (69721301966841115 wei)
+   - 偏差差值: **-156.076669 USD**（模拟时滑点加剧或被竞争侵蚀）
+3. **Candidate Seq 5 (Order `lr-rhengine1791425892-220-c50c592e9e`)**:
+   - 报价预估毛利: `1.712743` USD (664289142075875 wei)
+   - 实际模拟毛利: `2.060603` USD (799207210232557 wei)
+   - 偏差差值: **+0.347860 USD**
+
+---
+
+### 4.4 原生代币 Decimal 聚合账目 (严禁跨币种原生相加)
+由于不同币种精度与经济价值完全不相容，必须分币种以 Decimal 进行原生求和：
+
+| 资产名称 | 合约地址 | 精度 | Naive 原生总和 | One-Best 原生总和 | 虚增差值 (Native Diff) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **WETH** | 18 | `0.236480934601774768` | `0.219711500579115115` | **`0.016769434022659653`** | 7.09% |
-| **USDG** | 6 | `7.140887` | `3.482536` | **`3.658351`** | 51.23% |
+| **WETH** | `0x0bd7d308f8e1639fab988df18a8011f41eacad73` | 18 | `0.258926955047817457` WETH | `0.240346387802875153` WETH | **`0.018580567244942304` WETH** |
+| **USDG** | `0x5fc5360d0400a0fd4f2af552add042d716f1d168` | 6 | `4.341147` USDG | `4.341147` USDG | **`0.000000` USDG** |
 
-#### (2) 模拟合约返回原生毛利润 (Fillsim Event Realized Units)
-| 计价代币 | 小数位 | Gross Naive Sum | One-Best-Single-E Sum | 替代去重差值 (Diff) | 差值百分比 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **WETH** | 18 | `0.257490525473976117` | `0.240459200194893779` | **`0.017031325279082338`** | 6.61% |
-| **USDG** | 6 | `7.583825` | `3.588765` | **`3.995060`** | 52.68% |
+> **折算说明**：USDG 在 6 个涉及状态中全部为单边执行或数值一致，WETH 承担了全部的 0.018580567 WETH (折合约 47.90 USD) 的重叠虚增！
 
 ---
 
-## 六、严格完整性检查与退化判据自检 (Strict Checks & Degeneracy)
+## 五、典型案例抽样：Old q2 / New q1 EE 同 Route 不同 Guards 双账比对
 
-### 6.1 异常项严格筛查清单
-- **有意义缺失记录 (Missing Raw)**: 0 处
-- **同区块异哈希 (Same Block Different Hash)**: 0 处（所有区块高度对应的哈希严格唯一）
-- **同状态重复冲突 (Duplicate Identity Conflict)**: 0 处（同状态下无完全相同路径+金额+calldata 的冗余重复订单）
-- **资产地址错误 (Asset Mismatch)**: 0 处
-- **哈希长度异常 (Hash Length Error)**: 0 处
-- **RPC 失败响应 (RPC False Count)**: 0 处
+主核要求抽取至少 1 组「Old q2 / New q1 EE 同 route 不同 guards」的典型重合案例。在 24 个 EE 状态中，共有 15 对完全同路径（共享 2 个流动性池）。以**目标区块 82970237** 为代表进行深度剖析：
 
-### 6.2 同金额不同 Calldata 统计 (Same Amount Different Calldata)
-在候选集中，部分金额档位存在多个不同的 calldata 实例（由于不同路径、不同 deadline、不同 guard 阈值或不同区块高度）：
-- `amount = 38785110888534816` wei (0.03878 WETH): 15 种不同 calldata
-- `amount = 25000000` wei (25 USDG): 10 种不同 calldata
-- `amount = 9696277722133704` wei (0.00969 WETH): 10 种不同 calldata
-- `amount = 116355332665604448` wei (0.11635 WETH): 8 种不同 calldata
-- `amount = 300000000` wei (300 USDG): 3 种不同 calldata
-- `amount = 3878511088853481472` wei (3.8785 WETH): 3 种不同 calldata
-- `amount = 9691695390481820` wei (0.00969 WETH): 2 种不同 calldata
+### 案例：目标区块 `82970237` (`0xe41a13c5ed62311a6c2718da1b7f736b29554b45995a3eeef1f5ab1a14ef974e`)
+- **交易对路径**:
+  - Pool Cheap: `0x51b6ca77deae9f17c1d89edfb301ae50053c57a5`
+  - Pool Expensive: `0x8018ee3ad3c0321be0e69536733cd28e29564dd4`
+  - 计价资产: WETH
+- **候选 1 (Old q2)**:
+  - 候选编号: Seq 46（探测区块 82970235，Offset 2）
+  - Guards 范围:
+    - Guard 0: `[0x4d9173a9b1890ac037c57fe45c, 0x4f9b3199c75ca2bf5a57c8c3c0]`
+    - Guard 1: `[0x29c8a5f06f5bfecc, 0x2ad3f78ad7d98a1e]`
+    - Guard 2: `[0x43128d41cfb2ed177aa, 0x44bfa8bedee488e54b2]`
+  - 报价预估毛利: `0.15673838` USD
+  - 实际模拟利润: `55687006255870` wei (`0.14357831` USD)
+- **候选 2 (New q1)**:
+  - 候选编号: Seq 47（探测区块 82970236，Offset 1）
+  - Guards 范围（因基于下一区块重新估算，边界发生了微幅调整）:
+    - Guard 0: `[0x4d96a5db7ba0d1842c76a7fff7, 0x4f9dd85895d0bbe43820569d0a]` (下界与上界均略有抬升)
+    - Guard 1: `[0x29c8a5f06f5bfecc, 0x2ad28607485f8019]`
+    - Guard 2: `[0x4314d0066a88d431612, 0x44bfa8bedee488e54b2]`
+  - 报价预估毛利: `0.14357831` USD
+  - 实际模拟利润: `55687006255870` wei (`0.14357831` USD)
 
-### 6.3 样本退化档位报告 (Degeneracy Evaluation: Threshold n < 5)
-为防止小样本统计偏误，对样本量 $n < 5$ 的金额档位显式标记为 `DEGENERATE`，排除出宏观总判：
-- `amount = 9691695390481820`: $n = 2$ (`DEGENERATE`，样本过小)
-- `amount = 300000000`: $n = 3$ (`DEGENERATE`，样本过小)
-- `amount = 3878511088853481472`: $n = 3$ (`DEGENERATE`，样本过小)
-其余 4 个档位样本量 $n \ge 5$，为有效统计档位（VALID）。
+### 双账比对与虚增机制揭示：
+1. **报价账视角**:
+   - 若按报价粗暴相加: $0.156738 + 0.143578 = 0.300317$ USD；
+   - 报价选择最优: $0.156738$ USD；
+   - 虚增差值: $0.143578$ USD。
+2. **实际模拟毛利账视角**:
+   - 两个订单在目标区块 82970237 pre-state 下独立执行时，获得完全相同的实际利润：$55687006255870$ wei ($0.143578$ USD)；
+   - 粗暴相加: $0.143578 \times 2 = 0.287157$ USD；
+   - 模拟最优选择: $0.143578$ USD；
+   - **真实重叠虚增差值**: **$0.143578$ USD**！
+3. **经济学启示**:
+   Old q2 与 New q1 本质上是针对同一笔套利机会在连续两个探测区块发射的两次不同保护区间的备选方案。在目标区块下，它们争夺完全相同的 55687006255870 wei 利润空间。一旦其中一笔率先成交，池子储备变动必然导致第二笔失效。将其两次模拟独立相加是彻头彻尾的虚假记账。
 
 ---
 
-## 七、核算边界与审慎声明 (Accounting Boundaries)
+## 六、经济学属性界定与会计学边界 (Accounting Boundaries)
 
-1. **L1 Gas Fee 未净化**:
-   本次基线模拟产生的 Gas 仅为固定链上状态下的 EVM 模拟执行 Gas（simulated gas under fixedstate only），未包含实际打包回执、L1 链上数据发布费（Blob / Calldata fee）或优先级小费，属于未净化毛利估计。
-2. **时间窗口与未来收益未定 (Unknown Future Profit)**:
-   观测数据集来自有限的局部回放窗口（Partial Window），未完整覆盖标准交易小时（formal hour）。因此，**未来实际可得收益或 hourly profit 判定为 `UNKNOWN`**，严禁人为臆造为 0。
-3. **单状态单选上限属性**:
-   One-Best-Single-E 仅表明同状态下替代集合的最优切片，不能在时间维度上跨状态做确定性现金流加总。
+> [!WARNING]
+> **关于同基底状态备选关系的严谨定义**：
+> 1. **独立模拟不等于可独立相加**:
+>    两个候选均是在**完全相同的基底状态 pre-state 下独立假定自身首先执行**而得出的模拟结果。将两者相加无任何经济学或链上现实支撑，不能计入 cash。
+> 2. **独立模拟不直接等价于经济上绝对互斥**:
+>    判定定义为：**`same-base-state alternatives independently simulated; jointly executability unknown`**（同基底状态下的独立模拟备选方案；联合/顺序可执行性未知）。
+>    若两个候选共享流动性池，必须通过有状态的顺序重模拟（sequential re-simulation）才能证明在第一笔执行后第二笔机会是否依然存在；在当前离线无 RPC 环境下，顺序执行能力统一记为 **`UNKNOWN`**。
+> 3. **资金约束与单选场景属性**:
+>    当前审查未提供实盘钱包资本与库存证明（no wallet capital proofs），无法断定是否有足够资金支持并发或串行发射。
+>    因此，One-Best-Single-E 单选场景仅作为**条件机会集下的描述性上限情景（conditional opportunity-set descriptive upper scenario）**，绝不代表未来可实现收益金额（not future upper realized cash）。
+> 4. **Gas 与 L1 费用边界**:
+>    `fee missing L1 不净化`：本审查记录的 Gas 为固定状态模拟消耗，无实际交易回执与 L1 Rollup 费用，不扣减作真实净收益。
+> 5. **样本退化与未来收益不可知**:
+>    当前仅为有限局部观测窗口（partial window observation），不足以推断未来小时级收益；未来可得收益统一标为 **`UNKNOWN`**。
 
 ---
 
-## 八、交付工件清单 (Deliverables Summary)
+## 七、样本容量退化性审查 (Degeneracy Evaluation)
 
-所有数据与工件已全量写入并固定至 `OUT_DIR`:
-`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_statealternatives`
+按第一性原理，对候选订单按资金规模（`size_in_wei`）分档进行样本充足度检验。阈值设定为 $n \ge 5$：
 
-1. `worker_delivery.json`: 交付元数据、校验状态、总统计与动态判据裁决。
-2. `strict_integrity_check.json`: 104 笔全集零信任校验与异常项筛查明细。
-3. `state_alternatives_accounting.json`: 全量 69 个目标状态、35 对重叠候选、24 个 E/E 状态的去重经济计数与 Decimal 聚合结果。
-4. `ops/tri3/T008_SAME_STATE_ALTERNATIVE_ACCOUNTING_CN.md`: 本报告文档。
+| 资金档位 (wei) | 样本量 $n$ | 状态标记 | 退化原因与处理原则 |
+| :--- | :--- | :--- | :--- |
+| `300000000` (USDG 300) | 3 | **`DEGENERATE`** | 样本过少 ($n=3 < 5$)，分母过小，排除出宏观总判 |
+| `3878511088853481472` (~3.88 WETH) | 3 | **`DEGENERATE`** | 样本过少 ($n=3 < 5$)，排除出宏观总判 |
+| `9691695390481820` (~0.0097 WETH) | 2 | **`DEGENERATE`** | 样本过少 ($n=2 < 5$)，排除出宏观总判 |
+| `38785110888534816` (~0.0388 WETH) | 15 | `VALID` | 局部窗口样本充分，不代表未来长期可信 |
+| `116355332665604448` (~0.116 WETH) | 8 | `VALID` | 局部窗口样本充分，不代表未来长期可信 |
+| `25000000` (USDG 25) | 10 | `VALID` | 局部窗口样本充分，不代表未来长期可信 |
+| `9696277722133704` (~0.0097 WETH) | 10 | `VALID` | 局部窗口样本充分，不代表未来长期可信 |
 
-**写入操作已全部完成并停止写入 (STOP writes)。**
+---
+
+## 八、动态生成的最终核验判据 (Dynamic Verdicts)
+
+以下判定结论句均由分析脚本根据计算变量动态生成，无任何写死文本：
+
+1. **经济去重判定 (Economic Accounting Verdict)**:
+   > 在同基底状态（same-base-state）重叠核算中，rawExecuted 模拟毛利粗暴相加产生虚增差值 47.901502 USD（全局虚增率 7.13%，EE 24组虚增率 42.26%）。判定：同一 pre-state 下的多候选模拟为独立备选关系（same-base-state alternatives independently simulated; jointly executability unknown）。若共享资金池，执行第一笔后的顺序可执行性在无 RPC 下标为 UNKNOWN，绝对不可直接累加作为现金。
+
+2. **严格守恒与完整性判定 (Integrity Verification Verdict)**:
+   > 全量 104 笔模拟与 TraceGas 严格守恒校验通过：零 join mismatch，UTF-8 calldata SHA 匹配 104/104，requireCanonical 均为 true，执行器地址匹配 104/104，4-word rawExecuted 解码与 calldata 资产/amount/floor 完全匹配 71/71，未发现同 block 异 hash，无未知 emitter，重复冲突为 0。
+
+---
+
+## 九、产物交付清单与交付作者标识
+
+- **交付文件 1**: `tools/chain_census/t008_same_state_alternative_accounting.py`
+- **交付文件 2**: `test_t008_same_state_alternative_accounting.py`
+- **交付文件 3**: `ops/tri3/T008_SAME_STATE_ALTERNATIVE_ACCOUNTING_CN.md`
+- **交付文件 4 (OUT_DIR)**: `state_alternatives_accounting.json`
+- **交付文件 5 (OUT_DIR)**: `strict_integrity_check.json`
+- **交付文件 6 (OUT_DIR)**: `worker_delivery.json` (author: `worker`)
+- **历史备份保留**: `state_alternatives_accounting_legacy_quoted_copy.json`（原草案副本保留不删）
