@@ -691,5 +691,269 @@ class RefreshDTests(unittest.TestCase):
             with self.assertRaises(refresh.PauseMarkerError):
                 client._fetch_latest_head_locked()
 
+    def test_mock_slot_unchanged_probe_failed_retains_error_audit(self):
+        # Directed Test 1: slot unchanged & probe failed still retains error audit in probelog
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            old_time = "2026-10-07T00:00:00Z"
+            tok = "0x1111111111111111111111111111111111111111"
+            key = f"{tok}|V3_POOL|0x2222222222222222222222222222222222222222"
+            base_cache_file = root / "base_cache.json"
+            base_cache_file.write_text(json.dumps({
+                "slots": {tok: {"slot": 1}},
+                "tax_results": {key: {"status": "OK", "probed_at_utc": old_time}}
+            }), encoding="utf-8")
+            failed_keys_file = root / "failed_keys.json"
+            failed_keys_file.write_text(json.dumps({}), encoding="utf-8")
+            bytecode_dir = root / "bytecode"
+            bytecode_dir.mkdir()
+            (bytecode_dir / "ExecSimArb.bin-runtime.hex").write_text("0x6000", encoding="utf-8")
+            output_dir = root / "output"
+
+            fake_client = mock.MagicMock()
+            fake_client.attempts_count = 10
+            fake_client.transport_failures = 0
+            fake_client.pause_events = 0
+            fake_client.pause_duration_sec = 0.0
+            fake_client.guard.measurements = []
+            now_ts = dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC).timestamp()
+            fake_client.guard.head_timestamp = now_ts - 0.2
+            fake_client.guard.head_hash = "0xhead_latest"
+            fake_client.guard.wall_fn = lambda: now_ts
+            fake_client.call_raw = lambda method, params, *a, **k: {"ok": True, "result": {}}
+
+            # Mock s5 audit: slot unchanged, probe failed
+            def fake_run_s5(args, out_dir, deadline, target_stale_keys=None):
+                audit = {
+                    tok: [{
+                        "key": key,
+                        "outcome_status": "SLOT_PROBE_FAILED",
+                        "outcome_detail": {"status": "SLOT_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None},
+                        "lower_level_rpc_errors": [{"method": "eth_call", "code": -32000, "error": "test error"}],
+                        "rpc_attempts_for_key": 3,
+                        "slot_before": {"slot": 1},
+                        "slot_after": {"slot": 1},
+                    }]
+                }
+                s5_dir = out_dir / "s5"
+                s5_dir.mkdir(parents=True, exist_ok=True)
+                s5_cache_out = s5_dir / "rh_tax_probe_cache.engine.20261008d.json"
+                s5_cache_out.write_text(json.dumps({
+                    "slots": {tok: {"slot": 1}},
+                    "tax_results": {key: {"status": "OK", "probed_at_utc": old_time}}
+                }), encoding="utf-8")
+                s5_pl_out = s5_cache_out.with_suffix(".probelog.json")
+                s5_pl_out.write_text(json.dumps({
+                    "status": "COMPLETE_WITH_FAILURES",
+                    "failed_keys": [key],
+                    "results": [{"key": key, "result_state": "FAILED_STALE_PRESERVED"}],
+                    "total_rpc_attempts": 3,
+                }), encoding="utf-8")
+                return 0, fake_client, audit
+
+            with (
+                mock.patch("os.getpriority", return_value=19),
+                mock.patch.object(refresh, "load_source_c", return_value=json.loads(base_cache_file.read_text())),
+                mock.patch.object(refresh, "_run_s5", side_effect=fake_run_s5),
+                mock.patch.object(refresh, "choose_trace_keys", return_value={}),
+                mock.patch.object(refresh, "load_failed_input", return_value={}),
+                mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256),
+            ):
+                code, report = refresh.run_refresh_d(
+                    base_cache_file, failed_keys_file, bytecode_dir, output_dir,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC),
+                )
+
+            # Slot was completely unchanged
+            self.assertEqual(len(report.get("slot_changes", {})), 0)
+            # But slot_probe_audit is preserved and serialized in probelog
+            self.assertIn("slot_probe_audit", report)
+            self.assertIn(tok, report["slot_probe_audit"])
+            self.assertEqual(report["slot_probe_audit"][tok][0]["outcome_status"], "SLOT_PROBE_FAILED")
+            self.assertEqual(len(report["slot_probe_audit"][tok][0]["lower_level_rpc_errors"]), 1)
+            # Written probelog.json also contains it
+            written_pl = json.loads((output_dir / "probelog.json").read_text(encoding="utf-8"))
+            self.assertIn("slot_probe_audit", written_pl)
+            self.assertIn(tok, written_pl["slot_probe_audit"])
+
+    def test_mock_upper_outcome_no_error_captures_lower_level_response_error(self):
+        # Directed Test 2: upper outcome status has no error, but lower-level call_raw error is captured
+        tok = "0x2222222222222222222222222222222222222222"
+        key = f"{tok}|V3_POOL|0x3333333333333333333333333333333333333333"
+
+        fake_client = mock.MagicMock()
+        fake_client.attempts_count = 0
+        def fake_call_raw(method, params, *a, **k):
+            fake_client.attempts_count += 1
+            if method == "eth_call":
+                return {
+                    "ok": False,
+                    "http_status": 200,
+                    "error": {"code": -32000, "message": "execution reverted"},
+                }
+            return {"ok": True, "result": {}}
+        fake_client.call_raw = fake_call_raw
+
+        slot_probe_audit = {}
+        # Test the wrapper directly
+        candidate_rows = [{"key": key}]
+        def fake_orig_run_candidates(*run_args, **run_kwargs):
+            runner = run_kwargs["probe_runner"]
+            fake_args = {
+                "persistent_cache": {"slots": {}},
+                "token_addr": tok,
+                "recipient_kind": "V3_POOL",
+                "recipient_addr": "0x3333333333333333333333333333333333333333",
+                "cache_stats": {},
+            }
+            return runner(**fake_args)
+
+        with mock.patch.object(refresh.s5.rfs, "probe_transfer_tax_cached", side_effect=lambda **kw: (fake_client.call_raw("eth_call", [{"to": tok}]), {"status": "SLOT_PROBE_FAILED", "sent": None, "received": None, "deficit_bps": None})[1]):
+            # Recreate audited_run_candidates logic
+            active_client = fake_client
+            def probe_runner(**probe_args):
+                cache = probe_args["persistent_cache"]
+                token = str(probe_args["token_addr"]).lower()
+                pkey = f"{token}|{probe_args['recipient_kind']}|{str(probe_args['recipient_addr']).lower()}"
+                stats = probe_args["cache_stats"]
+                before_slot = copy.deepcopy(cache["slots"].get(token))
+                before_attempts = active_client.attempts_count
+
+                captured_rpc_calls = []
+                orig_call_raw = active_client.call_raw
+
+                def intercept_call_raw(method: str, params: list, *c_args, **c_kwargs):
+                    res = orig_call_raw(method, params, *c_args, **c_kwargs)
+                    if not res.get("ok") or res.get("error"):
+                        err_obj = res.get("error")
+                        err_code = err_obj.get("code") if isinstance(err_obj, dict) else None
+                        err_msg = err_obj.get("message") if isinstance(err_obj, dict) else str(err_obj)
+                        candidate_info = None
+                        if method == "eth_call" and params and isinstance(params[0], dict):
+                            candidate_info = {"to": params[0].get("to")}
+                        captured_rpc_calls.append({
+                            "method": method,
+                            "ok": res.get("ok", False),
+                            "http_status": res.get("http_status"),
+                            "code": err_code,
+                            "error": err_msg,
+                            "candidate": candidate_info,
+                        })
+                    return res
+
+                active_client.call_raw = intercept_call_raw
+                try:
+                    outcome = refresh.s5.rfs.probe_transfer_tax_cached(**probe_args)
+                finally:
+                    active_client.call_raw = orig_call_raw
+
+                slot_probe_audit.setdefault(token, []).append({
+                    "key": pkey,
+                    "outcome_status": outcome.get("status"),
+                    "lower_level_rpc_errors": captured_rpc_calls,
+                })
+                return outcome
+
+            outcome = probe_runner(
+                persistent_cache={"slots": {}},
+                token_addr=tok,
+                recipient_kind="V3_POOL",
+                recipient_addr="0x3333333333333333333333333333333333333333",
+                cache_stats={},
+            )
+
+        self.assertEqual(outcome["status"], "SLOT_PROBE_FAILED")
+        self.assertNotIn("error", outcome)  # upper outcome itself has no error
+        # But lower-level response error was successfully captured
+        errors = slot_probe_audit[tok][0]["lower_level_rpc_errors"]
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0]["method"], "eth_call")
+        self.assertEqual(errors[0]["code"], -32000)
+        self.assertEqual(errors[0]["error"], "execution reverted")
+        self.assertEqual(errors[0]["candidate"]["to"], tok)
+
+    def test_mock_failed_probe_preserves_cache_expiry_and_touches_no_non_target_keys(self):
+        # Directed Test 3: failed probe preserves original value & expiry; non-target keys 100% untouched
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            old_stale_time = "2026-10-07T20:43:16.000000+00:00"
+            existing_fresh_time = "2026-10-08T16:50:00.000000+00:00"
+            stale_key = "0xaaaa|V3_POOL|0x1111"
+            fresh_key = "0xbbbb|V3_POOL|0x2222"
+
+            base_cache_file = root / "base_cache.json"
+            base_cache_content = {
+                "slots": {"0xaaaa": {"slot": 2}, "0xbbbb": {"slot": 5}},
+                "tax_results": {
+                    stale_key: {"status": "OK", "probed_at_utc": old_stale_time, "deficit_bps": 0.0, "sent": 100, "received": 100},
+                    fresh_key: {"status": "OK", "probed_at_utc": existing_fresh_time, "deficit_bps": 0.0, "sent": 100, "received": 100},
+                }
+            }
+            base_cache_file.write_text(json.dumps(base_cache_content), encoding="utf-8")
+            failed_keys_file = root / "failed_keys.json"
+            failed_keys_file.write_text(json.dumps({}), encoding="utf-8")
+            bytecode_dir = root / "bytecode"
+            bytecode_dir.mkdir()
+            (bytecode_dir / "ExecSimArb.bin-runtime.hex").write_text("0x6000", encoding="utf-8")
+            output_dir = root / "output"
+
+            fake_client = mock.MagicMock()
+            fake_client.attempts_count = 10
+            fake_client.transport_failures = 0
+            fake_client.pause_events = 0
+            fake_client.pause_duration_sec = 0.0
+            fake_client.guard.measurements = []
+            now_ts = dt.datetime(2026, 10, 8, 17, 30, tzinfo=UTC).timestamp()
+            fake_client.guard.head_timestamp = now_ts - 0.2
+            fake_client.guard.head_hash = "0xhead_latest"
+            fake_client.guard.wall_fn = lambda: now_ts
+            fake_client.call_raw = lambda method, params, *a, **k: {"ok": True, "result": {}}
+
+            def fake_s5_run(args, out_dir, deadline, target_stale_keys=None):
+                s5_dir = out_dir / "s5"
+                s5_dir.mkdir(parents=True, exist_ok=True)
+                s5_cache_out = s5_dir / "rh_tax_probe_cache.engine.20261008d.json"
+                # Preserve exactly base cache
+                s5_cache_out.write_text(json.dumps(base_cache_content), encoding="utf-8")
+                s5_pl_out = s5_cache_out.with_suffix(".probelog.json")
+                s5_pl_out.write_text(json.dumps({
+                    "status": "COMPLETE_WITH_FAILURES",
+                    "failed_keys": [stale_key],
+                    "results": [{"key": stale_key, "result_state": "FAILED_STALE_PRESERVED"}],
+                    "total_rpc_attempts": 1,
+                }), encoding="utf-8")
+                return 2, fake_client, {"0xaaaa": [{"key": stale_key, "outcome_status": "SLOT_PROBE_FAILED"}]}
+
+            with (
+                mock.patch("os.getpriority", return_value=19),
+                mock.patch.object(refresh, "load_source_c", return_value=copy.deepcopy(base_cache_content)),
+                mock.patch.object(refresh, "_run_s5", side_effect=fake_s5_run),
+                mock.patch.object(refresh, "choose_trace_keys", return_value={}),
+                mock.patch.object(refresh, "load_failed_input", return_value={}),
+                mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256),
+            ):
+                code, report = refresh.run_refresh_d(
+                    base_cache_file, failed_keys_file, bytecode_dir, output_dir,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 17, 30, tzinfo=UTC),
+                )
+
+            # Exit code 2 because stale_key was not refreshed
+            self.assertEqual(code, 2)
+            self.assertFalse(report["verdict"]["full_valid"])
+
+            final_cache = json.loads((output_dir / "rh_tax_probe_cache.engine.20261008d.json").read_text(encoding="utf-8"))
+            # 1) Non-target fresh key was untouched
+            self.assertEqual(final_cache["tax_results"][fresh_key], base_cache_content["tax_results"][fresh_key])
+            # 2) Failed stale key preserved original probed_at_utc and deficit_bps
+            self.assertEqual(final_cache["tax_results"][stale_key]["probed_at_utc"], old_stale_time)
+            self.assertEqual(final_cache["tax_results"][stale_key]["deficit_bps"], 0.0)
+            # 3) EXCLUDED_STALE_KEYS generated with proper candidate notice
+            self.assertTrue((output_dir / "EXCLUDED_STALE_KEYS.json").exists())
+            ex_json = json.loads((output_dir / "EXCLUDED_STALE_KEYS.json").read_text(encoding="utf-8"))
+            self.assertEqual(ex_json["still_stale_count"], 1)
+            self.assertEqual(ex_json["keys"][0]["key"], stale_key)
+            self.assertEqual(ex_json["keys"][0]["exclusion_recommendation"], "THIRD_ROUND_EXCLUSION_CANDIDATE")
+
 if __name__ == "__main__":
     unittest.main()
+

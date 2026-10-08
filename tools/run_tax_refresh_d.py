@@ -704,11 +704,54 @@ def _run_s5(
             before_misses = int(stats.get("slot_cache_misses", 0))
             before_invalidations = int(stats.get("slot_cache_invalidations", 0))
             before_attempts = active_client.attempts_count
-            outcome = s5.rfs.probe_transfer_tax_cached(**probe_args)
+
+            captured_rpc_calls = []
+            orig_call_raw = active_client.call_raw
+
+            def intercept_call_raw(method: str, params: list, *c_args: Any, **c_kwargs: Any) -> dict[str, Any]:
+                try:
+                    res = orig_call_raw(method, params, *c_args, **c_kwargs)
+                    if not res.get("ok") or res.get("error"):
+                        err_obj = res.get("error")
+                        err_code = err_obj.get("code") if isinstance(err_obj, dict) else None
+                        err_msg = err_obj.get("message") if isinstance(err_obj, dict) else str(err_obj)
+                        candidate_info = None
+                        if method == "eth_call" and params and isinstance(params[0], dict):
+                            candidate_info = {
+                                "to": params[0].get("to"),
+                                "has_override": len(params) > 2 and bool(params[2]),
+                            }
+                        captured_rpc_calls.append({
+                            "method": method,
+                            "ok": res.get("ok", False),
+                            "http_status": res.get("http_status"),
+                            "code": err_code,
+                            "error": err_msg,
+                            "candidate": candidate_info,
+                        })
+                    return res
+                except Exception as exc:
+                    captured_rpc_calls.append({
+                        "method": method,
+                        "ok": False,
+                        "http_status": 0,
+                        "code": None,
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "candidate": None,
+                    })
+                    raise
+
+            active_client.call_raw = intercept_call_raw
+            try:
+                outcome = s5.rfs.probe_transfer_tax_cached(**probe_args)
+            finally:
+                active_client.call_raw = orig_call_raw
+
             slot_probe_audit.setdefault(token, []).append({
                 "key": key,
                 "outcome_status": outcome.get("status") if isinstance(outcome, dict) else None,
                 "outcome_detail": copy.deepcopy(outcome) if isinstance(outcome, dict) else str(outcome),
+                "lower_level_rpc_errors": captured_rpc_calls,
                 "rpc_attempts_for_key": active_client.attempts_count - before_attempts,
                 "slot_cache_misses_delta": int(stats.get("slot_cache_misses", 0)) - before_misses,
                 "slot_cache_invalidations_delta": int(stats.get("slot_cache_invalidations", 0)) - before_invalidations,
@@ -1103,6 +1146,7 @@ def run_refresh_d(
     summary["still_stale_keys"] = sorted(still_stale_keys)
     summary["fresh_keys_untouched_count"] = len(non_stale_keys)
     summary["min_expiry_fresh_subset_utc"] = min_expiry_fresh_subset.isoformat() if min_expiry_fresh_subset else None
+    summary["slot_probe_audit"] = copy.deepcopy(slot_probe_audit)
 
     final_cache_path = output_dir / "rh_tax_probe_cache.engine.20261008d.json"
     write_json_exclusive(final_cache_path, final_cache)
