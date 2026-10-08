@@ -1,0 +1,58 @@
+{
+  "stage": "T010W-D1",
+  "branch": "r20/feed-w3leg-node-prep",
+  "base_commit_sha": "5ec67b0dde724e38c231296c1e188de23e0b9f59",
+  "timestamp_utc": "2026-10-08T17:38:00Z",
+  "test_metrics": {
+    "total_tests_run": 14,
+    "tests_passed": 14,
+    "tests_failed": 0,
+    "duration_seconds": 0.10,
+    "exit_code": 0,
+    "log_file": "ops/t2/feed/T010W-logs/d-node-prep/test_run.stdout.log",
+    "test_breakdown": {
+      "test_w3leg_node_adapter.py": {
+        "passed": 4,
+        "failed": 0
+      },
+      "test_w3leg_gate_verdict.py": {
+        "passed": 3,
+        "failed": 0
+      },
+      "test_w3leg_node_prep.py": {
+        "passed": 7,
+        "failed": 0
+      }
+    }
+  },
+  "guardrail_evaluations": {
+    "uri_parser_check": {
+      "rule": "精确 host 127.0.0.1/localhost, port 8548, 禁 userinfo/代理/外部 host",
+      "status": "PASSED_ENFORCED"
+    },
+    "rpc_allowlist_check": {
+      "rule": "只允许 eth_subscribe(logs/newHeads), eth_unsubscribe, eth_getLogs, eth_getBlockByHash, eth_blockNumber, eth_call",
+      "status": "PASSED_ENFORCED"
+    },
+    "disk_guardrail_check": {
+      "rule": "root 盘使用率 >= 85.0% 刚性退出 85",
+      "status": "PASSED_ENFORCED"
+    },
+    "p4_window_guardrail_check": {
+      "rule": "P4 高负荷窗口期间挂起退出 85",
+      "status": "PASSED_ENFORCED"
+    },
+    "zero_disk_write_node_check": {
+      "rule": "Linux 节点 0 磁盘写，只通过 SSH stdin/mem 运行 nice 19，数据流向 Mac 外置盘",
+      "status": "PASSED_ENFORCED"
+    }
+  },
+  "fixture_session_evidence": {
+    "session_dir": "ops/t2/feed/T010W-logs/d-node-prep/fixture_session",
+    "total_stream_lines": 11,
+    "stream_bytes": 2821,
+    "stream_sha256": "940019c058c876e47877ae502778f5c749132bb494f8d82f29153f2407fdba7e",
+    "data_source": "FIXTURE",
+    "is_real_network_fillrate_claimed": false
+  }
+}

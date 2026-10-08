@@ -12,12 +12,97 @@ tools/shadow/w3leg_node_adapter.py -- T010W-A4 只读前向 Node-Shadow 数据�
 """
 from __future__ import annotations
 
+import argparse
+import asyncio
+import hashlib
+import json
 import math
 import os
 import shutil
+import sys
 import time
+import urllib.parse
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+
+class SecurityDisciplineViolation(RuntimeError):
+    """安全纪律违反异常（如非法端点、代理、非只读RPC等）"""
+    pass
+
+
+# 严格只读 RPC 方法允许列表
+ALLOWLIST_READONLY_RPC_METHODS = frozenset({
+    "eth_subscribe",
+    "eth_unsubscribe",
+    "eth_getLogs",
+    "eth_getBlockByHash",
+    "eth_blockNumber",
+    "eth_call",
+})
+
+# 允许的订阅主题（仅限 logs 和 newHeads）
+ALLOWLIST_SUBSCRIBE_TOPICS = frozenset({"logs", "newHeads"})
+
+# 严禁的代理环境变量
+FORBIDDEN_PROXY_ENV_VARS = (
+    "http_proxy", "HTTP_PROXY",
+    "https_proxy", "HTTPS_PROXY",
+    "all_proxy", "ALL_PROXY",
+)
+
+
+def validate_nitro_ws_endpoint(url_str: str) -> str:
+    """
+    地址验证用真实 URI parser 精确 host 127.0.0.1/localhost、port 8548，
+    禁 userinfo/重定向外部/代理环境/自动换IP。
+    """
+    for ev in FORBIDDEN_PROXY_ENV_VARS:
+        val = os.environ.get(ev)
+        if val and val.strip():
+            raise SecurityDisciplineViolation(
+                f"PROXY_ENVIRONMENT_FORBIDDEN: Environment variable {ev}={val!r} is set. "
+                f"Proxy environments are strictly prohibited."
+            )
+
+    parsed = urllib.parse.urlsplit(url_str)
+    if parsed.scheme not in ("ws", "wss"):
+        raise SecurityDisciplineViolation(
+            f"INVALID_SCHEME: Only ws/wss schemes allowed, got {parsed.scheme!r}"
+        )
+    if parsed.username or parsed.password:
+        raise SecurityDisciplineViolation(
+            "USERINFO_FORBIDDEN: URI contains userinfo, which is strictly prohibited."
+        )
+
+    hostname = (parsed.hostname or "").lower()
+    if hostname not in ("127.0.0.1", "localhost"):
+        raise SecurityDisciplineViolation(
+            f"HOST_NOT_ALLOWED: Host {hostname!r} is forbidden. Only 127.0.0.1 and localhost permitted."
+        )
+
+    if parsed.port != 8548:
+        raise SecurityDisciplineViolation(
+            f"PORT_NOT_ALLOWED: Port {parsed.port!r} is forbidden. Only port 8548 permitted."
+        )
+
+    return url_str
+
+
+def guard_shadow_rpc_method(method: str, params: Optional[list] = None) -> None:
+    """方法 allowlist 严格过滤"""
+    if method not in ALLOWLIST_READONLY_RPC_METHODS:
+        raise SecurityDisciplineViolation(
+            f"METHOD_NOT_ALLOWED: Method {method!r} is not in readonly allowlist. Refused."
+        )
+    if method == "eth_subscribe":
+        topic = params[0] if (params and len(params) > 0) else None
+        if topic not in ALLOWLIST_SUBSCRIBE_TOPICS:
+            raise SecurityDisciplineViolation(
+                f"SUBSCRIBE_TOPIC_NOT_ALLOWED: Subscription topic {topic!r} forbidden. Only logs/newHeads permitted."
+            )
+
 
 
 @dataclass
@@ -415,3 +500,589 @@ class CandidatePhaseTimingRecord:
                 "simulated_fill_result": self.simulated_fill_result,
             } if self.simulated_fill_result is not None else None,
         }
+
+
+class PoolGetterDecoder:
+    """
+    链上只读 Getter 真实解码器
+    覆盖 Uniswap V2 getReserves, Uniswap V3 slot0/liquidity/fee
+    若 ABI 不匹配或数据畸形，显式报错并标记 UNKNOWN，绝不捏造数据。
+    """
+    SEL_GET_RESERVES = "0x0902f1ac"
+    SEL_SLOT0 = "0x3850c7bd"
+    SEL_LIQUIDITY = "0x1a6842f4"
+    SEL_FEE = "0xddca3f43"
+
+    @staticmethod
+    def decode_v2_reserves(hex_data: str) -> Tuple[int, int, int]:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 192:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 192 hex chars for reserves, got {len(clean)}")
+        r0 = int(clean[0:64], 16)
+        r1 = int(clean[64:128], 16)
+        ts = int(clean[128:192], 16)
+        return r0, r1, ts
+
+    @staticmethod
+    def decode_v3_slot0(hex_data: str) -> Dict[str, Any]:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for slot0, got {len(clean)}")
+        if len(clean) >= 128:
+            sqrt_price_x96 = int(clean[0:64], 16)
+            raw_tick = int(clean[64:128], 16)
+            if raw_tick >= (1 << 255):
+                tick = raw_tick - (1 << 256)
+            elif raw_tick >= (1 << 23):
+                tick = raw_tick - (1 << 24)
+            else:
+                tick = raw_tick
+        else:
+            val = int(clean[0:64], 16)
+            sqrt_price_x96 = val & ((1 << 160) - 1)
+            raw_tick = (val >> 160) & 0xFFFFFF
+            if raw_tick >= (1 << 23):
+                tick = raw_tick - (1 << 24)
+            else:
+                tick = raw_tick
+        return {"sqrt_price_x96": sqrt_price_x96, "tick": tick}
+
+    @staticmethod
+    def decode_v3_liquidity(hex_data: str) -> int:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for liquidity, got {len(clean)}")
+        return int(clean[0:64], 16)
+
+    @staticmethod
+    def decode_v3_fee(hex_data: str) -> int:
+        clean = hex_data[2:] if hex_data.startswith("0x") else hex_data
+        if len(clean) < 64:
+            raise ValueError(f"HEX_TOO_SHORT: Expected at least 64 hex chars for fee, got {len(clean)}")
+        return int(clean[0:64], 16)
+
+
+@dataclass
+class HeadLagGuardrail:
+    """头部延迟时钟护栏与连续性监控"""
+    max_head_lag_s: float = 60.0
+    mock_now_s: Optional[float] = None
+
+    def check_head_lag(self, block_timestamp_s: float) -> Tuple[bool, float, str]:
+        now_s = self.mock_now_s if self.mock_now_s is not None else time.time()
+        lag = now_s - block_timestamp_s
+        passed = lag <= self.max_head_lag_s
+        msg = f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s)"
+        return passed, lag, msg
+
+
+@dataclass
+class CloseoutSummary:
+    """退场关闭审计证据总结"""
+    reason: str
+    exit_code: int
+    total_frames_received: int
+    newheads_received: int
+    logs_received: int
+    eth_calls_sent: int
+    eth_calls_succeeded: int
+    eth_calls_failed: int
+    disconnect_count: int
+    budget_exceeded_blocks: int
+    head_lag_violations: int
+    blocks_processed: int
+    start_time_ns: int
+    end_time_ns: int
+    duration_s: float
+    data_sha256: str
+    is_mock_fixture: bool = False
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "reason": self.reason,
+            "exit_code": self.exit_code,
+            "total_frames_received": self.total_frames_received,
+            "newheads_received": self.newheads_received,
+            "logs_received": self.logs_received,
+            "eth_calls_sent": self.eth_calls_sent,
+            "eth_calls_succeeded": self.eth_calls_succeeded,
+            "eth_calls_failed": self.eth_calls_failed,
+            "disconnect_count": self.disconnect_count,
+            "budget_exceeded_blocks": self.budget_exceeded_blocks,
+            "head_lag_violations": self.head_lag_violations,
+            "blocks_processed": self.blocks_processed,
+            "timing": {
+                "start_time_ns": self.start_time_ns,
+                "end_time_ns": self.end_time_ns,
+                "duration_s": self.duration_s,
+            },
+            "evidence": {
+                "data_sha256": self.data_sha256,
+                "source_attribute": "FIXTURE" if self.is_mock_fixture else "LIVE_WS_8548",
+            },
+        }
+
+
+class FakeWsTransport:
+    """离线测试专用的 Fake WebSocket 传输通道，严禁变真实"""
+    def __init__(self, scripted_messages: Optional[List[Dict[str, Any]]] = None):
+        self.scripted_messages = scripted_messages or []
+        self.sent_messages: List[Dict[str, Any]] = []
+        self.closed = False
+        self._msg_index = 0
+
+    async def send(self, msg_str: str) -> None:
+        payload = json.loads(msg_str)
+        self.sent_messages.append(payload)
+
+    async def recv(self) -> str:
+        if self._msg_index >= len(self.scripted_messages):
+            self.closed = True
+            raise EOFError("Fake WS script finished")
+        item = self.scripted_messages[self._msg_index]
+        self._msg_index += 1
+        await asyncio.sleep(0.001)
+        return json.dumps(item)
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class NitroWSShadowCollector:
+    """
+    Nitro 8548 单 WebSocket 多路复用实时采集器与门禁引擎
+    功能：
+    - 单连接同时订阅 newHeads 和 logs
+    - 在相同连接上按需执行只读 RPC（如 slot0 / reserves 批量读取）
+    - 顺序请求 ID / 订阅 ID 跟踪、断线统计与最终 Closeout 凭据
+    - 节点 0 磁盘写：仅向 stdout 输出 JSONL，stderr 打印脱敏计数
+    """
+    def __init__(
+        self,
+        ws_url: str = "ws://127.0.0.1:8548",
+        guardrail: Optional[HostGuardrail] = None,
+        lag_guard: Optional[HeadLagGuardrail] = None,
+        budget: Optional[PoolGetterBudget] = None,
+        gate: Optional[ThreePoolConsistencyGate] = None,
+        is_mock_fixture: bool = False,
+        stream_to_stdout: bool = True,
+        transport: Optional[Any] = None,
+    ):
+        self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
+        self.guardrail = guardrail or HostGuardrail()
+        self.lag_guard = lag_guard or HeadLagGuardrail()
+        self.budget = budget or PoolGetterBudget()
+        self.gate = gate or ThreePoolConsistencyGate(guardrail=self.guardrail, budget=self.budget)
+        self.is_mock_fixture = is_mock_fixture
+        self.stream_to_stdout = stream_to_stdout
+        self.transport = transport
+
+        # 序列与状态计数
+        self.request_id_seq: int = 1
+        self.frames_received_total: int = 0
+        self.newheads_received: int = 0
+        self.logs_received: int = 0
+        self.eth_calls_sent: int = 0
+        self.eth_calls_succeeded: int = 0
+        self.eth_calls_failed: int = 0
+        self.disconnect_count: int = 0
+        self.budget_exceeded_blocks: int = 0
+        self.head_lag_violations: int = 0
+        self.blocks_processed: int = 0
+
+        # 订阅映射
+        self.sub_id_to_topic: Dict[str, str] = {}
+        self.topic_to_sub_id: Dict[str, str] = {}
+        self.pending_rpc: Dict[int, asyncio.Future] = {}
+
+        # 数据流哈希累加器（保证证据链完整）
+        self.hasher = hashlib.sha256()
+        self.start_time_ns: int = 0
+        self.end_time_ns: int = 0
+        self.closeout_summary: Optional[CloseoutSummary] = None
+
+    def emit_jsonl(self, record: Dict[str, Any]) -> None:
+        """输出单行 JSONL 到 stdout 并累加 SHA256，绝不写节点磁盘"""
+        line = json.dumps(record, sort_keys=True)
+        self.hasher.update(line.encode("utf-8"))
+        if self.stream_to_stdout:
+            sys.stdout.write(line + "\n")
+            sys.stdout.flush()
+
+    def log_stderr(self, msg: str) -> None:
+        """脱敏状态与计数输出到 stderr"""
+        sys.stderr.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ')}] {msg}\n")
+        sys.stderr.flush()
+
+    async def _send_rpc(self, ws: Any, method: str, params: list) -> int:
+        guard_shadow_rpc_method(method, params)
+        req_id = self.request_id_seq
+        self.request_id_seq += 1
+        payload = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "method": method,
+            "params": params,
+        }
+        fut = asyncio.get_running_loop().create_future()
+        self.pending_rpc[req_id] = fut
+        await ws.send(json.dumps(payload))
+        return req_id
+
+    async def subscribe_new_heads(self, ws: Any) -> int:
+        return await self._send_rpc(ws, "eth_subscribe", ["newHeads"])
+
+    async def subscribe_logs(self, ws: Any, addresses: Optional[List[str]] = None) -> int:
+        params: List[Any] = ["logs"]
+        if addresses:
+            params.append({"address": addresses})
+        else:
+            params.append({})
+        return await self._send_rpc(ws, "eth_subscribe", params)
+
+    async def call_readonly_eth_call(self, ws: Any, to_addr: str, calldata: str, block_ref: str = "latest") -> str:
+        """在相同 WS 连接上发起只读 eth_call"""
+        self.eth_calls_sent += 1
+        req_id = await self._send_rpc(ws, "eth_call", [{"to": to_addr, "data": calldata}, block_ref])
+        try:
+            res = await asyncio.wait_for(self.pending_rpc[req_id], timeout=0.2)
+            self.eth_calls_succeeded += 1
+            return str(res)
+        except Exception as e:
+            self.eth_calls_failed += 1
+            raise e
+        finally:
+            self.pending_rpc.pop(req_id, None)
+
+    async def run_collector_loop(
+        self,
+        max_duration_s: float = 1800.0,
+        max_blocks: int = 50,
+    ) -> CloseoutSummary:
+        self.start_time_ns = time.time_ns()
+        closeout_reason = "NORMAL_COMPLETION"
+        exit_code = 0
+
+        self.log_stderr(
+            f"Collector startup: endpoint={self.ws_url}, mode={'FIXTURE' if self.is_mock_fixture else 'LIVE'}, "
+            f"duration_limit={max_duration_s}s, block_limit={max_blocks}"
+        )
+
+        # 0. 启动前护栏检测
+        guard_ok, guard_msg = self.guardrail.check_all()
+        if not guard_ok:
+            closeout_reason = f"STARTUP_GUARDRAIL_FAILED: {guard_msg}"
+            exit_code = 85
+            self.end_time_ns = time.time_ns()
+            self._finalize_closeout(closeout_reason, exit_code)
+            return self.closeout_summary  # type: ignore
+
+        deadline = time.time() + max_duration_s
+
+        try:
+            if self.is_mock_fixture and self.transport is not None:
+                ws = self.transport
+                await self._drive_ws_session(ws, deadline, max_blocks)
+            else:
+                import websockets  # 惰性载入
+                async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
+                    await self._drive_ws_session(ws, deadline, max_blocks)
+        except EOFError:
+            closeout_reason = "TRANSPORT_EOF_REACHED"
+        except asyncio.TimeoutError:
+            closeout_reason = "SESSION_DURATION_BUDGET_EXPIRED"
+        except SecurityDisciplineViolation as sdv:
+            closeout_reason = f"SECURITY_VIOLATION: {sdv}"
+            exit_code = 86
+        except Exception as ex:
+            closeout_reason = f"ABNORMAL_EXIT: {type(ex).__name__}: {ex}"
+            exit_code = 1
+        finally:
+            self.end_time_ns = time.time_ns()
+            self._finalize_closeout(closeout_reason, exit_code)
+
+        return self.closeout_summary  # type: ignore
+
+    async def _drive_ws_session(self, ws: Any, deadline: float, max_blocks: int) -> None:
+        # 发起双订阅
+        sub_nh_id = await self.subscribe_new_heads(ws)
+        sub_logs_id = await self.subscribe_logs(ws)
+        self.log_stderr(f"Multiplex subscriptions dispatched: req_newHeads={sub_nh_id}, req_logs={sub_logs_id}")
+
+        while time.time() < deadline and self.blocks_processed < max_blocks:
+            # 持续主机护栏检测
+            g_ok, g_msg = self.guardrail.check_all()
+            if not g_ok:
+                raise SecurityDisciplineViolation(f"GUARDRAIL_TRIPPED: {g_msg}")
+
+            try:
+                raw_frame = await asyncio.wait_for(ws.recv(), timeout=deadline - time.time())
+            except EOFError:
+                raise
+            except asyncio.TimeoutError:
+                break
+
+            self.frames_received_total += 1
+            frame = json.loads(raw_frame)
+
+            # 1. 处理 RPC 响应
+            if "id" in frame and frame["id"] in self.pending_rpc:
+                req_id = frame["id"]
+                fut = self.pending_rpc.get(req_id)
+                if fut and not fut.done():
+                    if "error" in frame:
+                        fut.set_exception(RuntimeError(f"RPC_ERROR: {frame['error']}"))
+                    else:
+                        res = frame.get("result")
+                        fut.set_result(res)
+                        # 若为订阅响应，建立 topic 映射
+                        if req_id == 1:
+                            self.sub_id_to_topic[str(res)] = "newHeads"
+                            self.topic_to_sub_id["newHeads"] = str(res)
+                        elif req_id == 2:
+                            self.sub_id_to_topic[str(res)] = "logs"
+                            self.topic_to_sub_id["logs"] = str(res)
+                continue
+
+            # 2. 处理订阅推送
+            if frame.get("method") == "eth_subscription":
+                params = frame.get("params", {})
+                sub_id = params.get("subscription", "")
+                result = params.get("result", {})
+                topic = self.sub_id_to_topic.get(sub_id, "unknown")
+
+                if topic == "newHeads" or (not self.sub_id_to_topic and "number" in result):
+                    self.newheads_received += 1
+                    self.blocks_processed += 1
+                    b_num = int(result.get("number", "0x0"), 16) if isinstance(result.get("number"), str) else int(result.get("number", 0))
+                    b_hash = result.get("hash", "")
+                    p_hash = result.get("parentHash", "")
+                    ts = int(result.get("timestamp", "0x0"), 16) if isinstance(result.get("timestamp"), str) else int(result.get("timestamp", 0))
+
+                    # 头部延迟护栏检查
+                    if ts > 0:
+                        lag_ok, lag_val, lag_msg = self.lag_guard.check_head_lag(float(ts))
+                        if not lag_ok:
+                            self.head_lag_violations += 1
+                            self.log_stderr(f"WARNING: [HEAD_LAG_GUARD] Block {b_num} {lag_msg}")
+
+                    self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
+                    self.emit_jsonl({
+                        "type": "CANONICAL_HEAD",
+                        "block_number": b_num,
+                        "block_hash": b_hash,
+                        "parent_hash": p_hash,
+                        "timestamp_s": ts,
+                        "seq": self.frames_received_total,
+                    })
+                elif topic == "logs" or (not self.sub_id_to_topic and "address" in result):
+                    self.logs_received += 1
+                    self.emit_jsonl({
+                        "type": "FILTERED_LOG",
+                        "address": result.get("address"),
+                        "topics": result.get("topics", []),
+                        "data": result.get("data"),
+                        "block_number": result.get("blockNumber"),
+                        "seq": self.frames_received_total,
+                    })
+
+    def _finalize_closeout(self, reason: str, exit_code: int) -> None:
+        duration_s = (self.end_time_ns - self.start_time_ns) / 1_000_000_000.0 if self.start_time_ns > 0 else 0.0
+        final_sha = self.hasher.hexdigest()
+        self.closeout_summary = CloseoutSummary(
+            reason=reason,
+            exit_code=exit_code,
+            total_frames_received=self.frames_received_total,
+            newheads_received=self.newheads_received,
+            logs_received=self.logs_received,
+            eth_calls_sent=self.eth_calls_sent,
+            eth_calls_succeeded=self.eth_calls_succeeded,
+            eth_calls_failed=self.eth_calls_failed,
+            disconnect_count=self.disconnect_count,
+            budget_exceeded_blocks=self.budget_exceeded_blocks,
+            head_lag_violations=self.head_lag_violations,
+            blocks_processed=self.blocks_processed,
+            start_time_ns=self.start_time_ns,
+            end_time_ns=self.end_time_ns,
+            duration_s=duration_s,
+            data_sha256=final_sha,
+            is_mock_fixture=self.is_mock_fixture,
+        )
+        # 向 stdout 输出最终 EOF 凭据
+        self.emit_jsonl({
+            "type": "CLOSEOUT_EOF",
+            "summary": self.closeout_summary.to_dict(),
+            "clock_ns": self.end_time_ns,
+        })
+        self.log_stderr(f"Closeout finalized: reason={reason}, frames={self.frames_received_total}, sha={final_sha[:16]}...")
+
+
+def build_rust_batch_touched_record(
+    block_number: int,
+    block_hash: str,
+    touched_pools: List[str],
+    amount_in: str = "1000000000000000000",
+    batch_idx: int = 0,
+) -> Dict[str, Any]:
+    """生成符合 rh-w3leg-shadow --batch-touched-jsonl 契约的批次项"""
+    return {
+        "id": f"{block_hash}_{batch_idx}",
+        "block": block_number,
+        "block_hash": block_hash,
+        "touched": touched_pools,
+        "amount_in": amount_in,
+    }
+
+
+def get_default_fake_fixture_messages() -> List[Dict[str, Any]]:
+    """生成离线确定性 mock 测试脚本流"""
+    msgs: List[Dict[str, Any]] = [
+        {"jsonrpc": "2.0", "id": 1, "result": "0xsub_heads_fixture"},
+        {"jsonrpc": "2.0", "id": 2, "result": "0xsub_logs_fixture"},
+    ]
+    cur_t = 1700000000
+    for b in range(1000, 1005):
+        cur_t += 12
+        msgs.append({
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads_fixture",
+                "result": {
+                    "number": hex(b),
+                    "hash": f"0x{b}00000000000000000000000000000000000000000000000000000000000001",
+                    "parentHash": f"0x{b-1}00000000000000000000000000000000000000000000000000000000000001",
+                    "timestamp": hex(cur_t),
+                },
+            },
+        })
+        msgs.append({
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_logs_fixture",
+                "result": {
+                    "address": f"0xpool_{b}",
+                    "topics": ["0xd78ad952246c06fe56d51a700447183fc3f3002904f21d8a0db4133474c1482f"],
+                    "data": "0x00",
+                    "blockNumber": hex(b),
+                },
+            },
+        })
+    return msgs
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="T010W-D1 只读 8548 WS 采集入口与真实 CLI (纯 Mac 开发 / Mock 验收)"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["live_ws", "fixture", "pipe_helper"],
+        default="live_ws",
+        help="运行模式: live_ws (实际WS循环), fixture (本地模拟), pipe_helper (管道过滤助手)",
+    )
+    parser.add_argument(
+        "--ws-url",
+        default="ws://127.0.0.1:8548",
+        help="Nitro 8548 WS URL (仅限 127.0.0.1/localhost:8548)",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Mac 端输出外置盘目录 (可选)",
+    )
+    parser.add_argument(
+        "--max-duration-s",
+        type=float,
+        default=1800.0,
+        help="单次运行最大秒数 (默认 1800s)",
+    )
+    parser.add_argument(
+        "--max-blocks",
+        type=int,
+        default=100,
+        help="单次运行最大处理区块数",
+    )
+    parser.add_argument(
+        "--fake-transport",
+        action="store_true",
+        help="使用内部 fixture transport 进行离线确定性验收",
+    )
+    parser.add_argument(
+        "--mock-disk-pct",
+        type=float,
+        default=None,
+        help="用于离线验证的模拟磁盘使用率百分比 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--mock-nice",
+        type=int,
+        default=None,
+        help="用于离线验证的模拟 nice 级别 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--stream-stdout",
+        action="store_true",
+        default=True,
+        help="是否向 stdout 输出 JSONL 流",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = parse_args(argv)
+
+    # 1. 严格安全检查
+    if not args.fake_transport and args.mode == "live_ws":
+        try:
+            validate_nitro_ws_endpoint(args.ws_url)
+        except SecurityDisciplineViolation as e:
+            sys.stderr.write(f"SECURITY_VIOLATION: {e}\n")
+            return 86
+
+    # 2. 初始化收集器
+    guard = HostGuardrail(
+        mock_disk_used_pct=args.mock_disk_pct,
+        mock_nice_level=args.mock_nice,
+    )
+    lag_guard = HeadLagGuardrail()
+    if args.fake_transport or args.mode == "fixture":
+        lag_guard.mock_now_s = 1700000000 + 12 * 6  # 保证 mock 时钟匹配
+
+    budget = PoolGetterBudget()
+
+    transport = None
+    if args.fake_transport or args.mode == "fixture":
+        transport = FakeWsTransport(scripted_messages=get_default_fake_fixture_messages())
+
+    collector = NitroWSShadowCollector(
+        ws_url=args.ws_url,
+        guardrail=guard,
+        lag_guard=lag_guard,
+        budget=budget,
+        is_mock_fixture=args.fake_transport or (args.mode == "fixture"),
+        stream_to_stdout=args.stream_stdout,
+        transport=transport,
+    )
+
+    # 3. 运行异步采集主循环
+    summary = asyncio.run(
+        collector.run_collector_loop(
+            max_duration_s=args.max_duration_s,
+            max_blocks=args.max_blocks,
+        )
+    )
+
+    if args.out_dir is not None:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        summary_file = args.out_dir / "CLOSEOUT_SUMMARY.json"
+        summary_file.write_text(json.dumps(summary.to_dict(), indent=2), encoding="utf-8")
+
+    return summary.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

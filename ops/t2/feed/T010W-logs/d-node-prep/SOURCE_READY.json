@@ -1,0 +1,26 @@
+{
+  "status": "SOURCE_READY",
+  "stage": "T010W-D1",
+  "task": "实现真实只读8548采集入口（只Mac开发/mock验收，不节点运行）",
+  "timestamp_utc": "2026-10-08T17:38:00Z",
+  "branch": "r20/feed-w3leg-node-prep",
+  "base_commit_sha": "5ec67b0dde724e38c231296c1e188de23e0b9f59",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-node-prep",
+  "source_checksums": {
+    "tools/shadow/w3leg_node_adapter.py": "49a63756b51f06e0234fc950cca7266bd52e16461f79bb357ce7ac35013efa19",
+    "tests/test_w3leg_node_prep.py": "a03ee56aa30b9c20328082b07c082f41cc913fd23cc25f0e187af5af751f0fe2",
+    "ops/t2/feed/T010W-logs/d-node-prep/scripts/start_node_shadow.sh": "53b1601d2a56c51a18e7149585a744c5e71aadea82955446d7df8f35b3278b60",
+    "ops/t2/feed/T010W-logs/d-node-prep/scripts/stop_node_shadow.sh": "a51473df6f7d81e0c44b4f3f2f423d2cb474117246625eb3725bb1a65dce6d76",
+    "ops/t2/feed/T010W-logs/d-node-prep/scripts/closeout_node_shadow.sh": "08f9b6e545c3c64a5a0699cf075aae0120bc7b9d6ed3be63490da5575ce7e0eb",
+    "ops/t2/feed/T010W-logs/d-node-prep/UNSUPPORTED_STATE_PATHS.md": "56966f364713a0785ff10ecfcba9045dbd4fc9bc0b6167812f0a5be7e57c0938"
+  },
+  "compliance_verifications": {
+    "mac_dev_offline_only": true,
+    "no_live_ssh_or_remote_rpc_executed": true,
+    "forbidden_signing_tokens_absent": true,
+    "node_zero_disk_write_enforced": true,
+    "nitro_8548_single_connection_multiplex": true,
+    "rpc_method_strict_allowlist_enforced": true,
+    "data_source_attribute": "FIXTURE"
+  }
+}

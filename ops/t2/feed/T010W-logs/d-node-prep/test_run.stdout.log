@@ -1,0 +1,24 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-node-prep
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 14 items
+
+tests/test_w3leg_node_adapter.py::test_host_guardrail_disk_and_p4 PASSED [  7%]
+tests/test_w3leg_node_adapter.py::test_poolgetter_budget_limits PASSED   [ 14%]
+tests/test_w3leg_node_adapter.py::test_dynamic_tick_range_model PASSED   [ 21%]
+tests/test_w3leg_node_adapter.py::test_three_pool_consistency_gate_and_reorg PASSED [ 28%]
+tests/test_w3leg_gate_verdict.py::test_gate_verdict_filters_ineligible_records PASSED [ 35%]
+tests/test_w3leg_gate_verdict.py::test_zero_denominator_degeneracy PASSED [ 42%]
+tests/test_w3leg_gate_verdict.py::test_sufficient_sample_verdict PASSED  [ 50%]
+tests/test_w3leg_node_prep.py::test_nitro_ws_endpoint_validation PASSED  [ 57%]
+tests/test_w3leg_node_prep.py::test_shadow_rpc_method_allowlist PASSED   [ 64%]
+tests/test_w3leg_node_prep.py::test_pool_getter_decoder_v2_v3 PASSED     [ 71%]
+tests/test_w3leg_node_prep.py::test_nitro_ws_single_connection_multiplex_and_closeout PASSED [ 78%]
+tests/test_w3leg_node_prep.py::test_guardrails_active_branches PASSED    [ 85%]
+tests/test_w3leg_node_prep.py::test_rust_batch_touched_record_contract PASSED [ 92%]
+tests/test_w3leg_node_prep.py::test_anti_whitewashing_fixture_source_attribution PASSED [100%]
+
+============================== 14 passed in 0.10s ==============================
