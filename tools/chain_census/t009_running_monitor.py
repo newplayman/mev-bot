@@ -280,7 +280,7 @@ class T009RunningMonitor:
 
     def run_preflight(self) -> dict[str,Any]:
         steps={}
-        for name,cmd in (("date","date +%s.%N"),("df","df -P /"),("p4","test -f /data/census_work/P4_WINDOW")):
+        for name,cmd in (("df","df -P /"),("p4","test -f /data/census_work/P4_WINDOW")):
             rc,out,err=self.run_ssh(cmd,timeout_s=15)
             status="OK" if rc==0 else ("ABSENT" if name=="p4" and rc==1 else "ERROR")
             steps[name]=self._step(rc,out,err,status)
@@ -295,6 +295,8 @@ class T009RunningMonitor:
             fields=out.decode("utf-8",errors="replace").split()
             ok=rc==0 and len(fields)>=3 and fields[0]==str(pid)
             pids[str(pid)]={"exit_code":rc,"stdout_bytes":len(out),"stderr_bytes":len(err),"running":ok,"status":"RUNNING" if ok else ("STOPPED" if rc==1 and not out else "Unknown"),"stdout":out[:512].decode("utf-8",errors="replace").strip()}
+        rc,out,err=self.run_ssh("date +%s.%N",timeout_s=15)
+        steps["date"]=self._step(rc,out,err,"OK" if rc==0 else "ERROR")
         unknown=(steps["date"]["exit_code"]!=0 or steps["df"]["exit_code"]!=0 or p4_status=="Unknown" or any(x["status"]=="Unknown" for x in pids.values()))
         owner=pids.get(str(self.owner_pid),{}); root_safe=root_pct is not None and root_pct<=85.0
         healthy=(not unknown and p4_status=="ABSENT" and root_safe and owner.get("running") is True)
@@ -363,7 +365,8 @@ class T009RunningMonitor:
 
     def run_monitor_cycle(self) -> dict[str,Any]:
         pf=self.run_preflight()
-        states={name:self.fetch_small_state_file(name) for name in STATE_FILES}
+        state_read_order=("health.json",)+(tuple(name for name in STATE_FILES if name!="health.json"))
+        states={name:self.fetch_small_state_file(name) for name in state_read_order}
         states["node_log_flags.log"]=self.fetch_log_tail()
         owner=(states["owner_state.json"].get("value") if states["owner_state.json"]["status"]=="OK" else None)
         if not isinstance(owner,dict): return {"preflight":pf,"states":states,"stop_reason":"OWNER_STATE_UNKNOWN"}
@@ -372,7 +375,7 @@ class T009RunningMonitor:
         health=hstate.get("value") if hstate.get("status")=="OK" else None
         try:
             health_age=float(pf.get("node_epoch"))-float(health.get("timestamp_wall"))
-            health_fresh=0.0<=health_age<=1.0
+            health_fresh=-0.5<=health_age<=1.0
         except (AttributeError,TypeError,ValueError): health_age=None; health_fresh=False
         health_ok=(isinstance(health,dict) and health.get("healthy") is True and health.get("status")=="HEALTHY_NODE_ONLY" and health.get("p4_pause_detected") is False)
         pf["health"]={"status":health.get("status") if isinstance(health,dict) else "Unknown","healthy":health.get("healthy") if isinstance(health,dict) else None,"age_seconds":health_age,"fresh_within_1s":health_fresh}

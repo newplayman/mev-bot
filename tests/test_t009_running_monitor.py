@@ -177,8 +177,10 @@ def test_loop_runs_60_second_cycles_until_own_deadline(tmp_path):
 
 
 def test_preflight_keeps_each_probe_exit_and_unknown_fails_closed(tmp_path):
+    commands = []
     def fake(argv, **kwargs):
         cmd = argv[-1]
+        commands.append(cmd)
         if cmd == "date +%s.%N": return subprocess.CompletedProcess(argv, 0, b"1791479000.000000000\n", b"")
         if cmd == "df -P /": return subprocess.CompletedProcess(argv, 0, b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 100 60 40 60% /\n", b"")
         if cmd.startswith("test -f"): return subprocess.CompletedProcess(argv, 255, b"", b"ssh unavailable")
@@ -191,6 +193,8 @@ def test_preflight_keeps_each_probe_exit_and_unknown_fails_closed(tmp_path):
     assert pf["healthy_node_gate_pass"] is False
     assert pf["steps"]["p4"]["exit_code"] == 255
     assert len(pf["pids"]) == len(DEFAULT_PIDS)
+    assert commands[-1] == "date +%s.%N"
+    assert sum(cmd.startswith("ps -p ") for cmd in commands) == len(DEFAULT_PIDS)
 
 
 def test_loop_owner_stop_and_clock_limit_without_signals(tmp_path):
