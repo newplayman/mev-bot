@@ -258,3 +258,5 @@ pytest -v test_t007_single_shadow_supervisor.py
 | `ops/tri3/t007_single_shadow_supervisor.py` | `a741ac8a99bfe5dfe70507a0659b2bef293632d5a313546b724670f869469329` |
 | `test_t007_single_shadow_supervisor.py` | `2c094fe95f9be9e82c03aabeae62d5647f1b109db7016ae648676b9330f77a9d` |
 | `ops/tri3/T007_SINGLE_SHADOW_CN.md` | 由当前提交版本固化 |
+
+二级小修：真实观察器round(wait,3)可能给瞬时正gap的等待0.0，允许0..1s并核未达head严格整数且高于node；>1s仍拒绝。freshness参数严格有限非bool且0..1s。

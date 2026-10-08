@@ -125,7 +125,7 @@ def validate_guard(
     - Health Rule:
       * ALIGNED_HEALTHY requires head_gap_blocks <= 0, oldest_unreached_wait_s == 0.0,
         and oldest_unreached_head is None.
-      * TRANSIENT_LAG_HEALTHY requires positive head_gap_blocks > 0, 0 < oldest_unreached_wait_s <= 1.0,
+      * TRANSIENT_LAG_HEALTHY requires positive head_gap_blocks > 0, 0 <= oldest_unreached_wait_s <= 1.0,
         and non-null oldest_unreached_head.
       * Any sustained lag > 1.0s or other status rejected fail-closed.
     """
@@ -139,6 +139,9 @@ def validate_guard(
     else:
         raise RuntimeError(f"GUARD_INVALID_PAYLOAD_TYPE_{type(raw_guard).__name__}")
 
+    # Primary: keep the caller's freshness parameter inside the authorized bound.
+    if type(max_freshness_s) is bool or not isinstance(max_freshness_s, (int, float)) or not math.isfinite(max_freshness_s) or not 0 < max_freshness_s <= 1.0:
+        raise RuntimeError("GUARD_INVALID_FRESHNESS_BOUND")
     # 1. Timestamp validation (finite, numeric, non-bool, freshness <= max_freshness_s)
     raw_ts = guard.get("timestamp_wall")
     if raw_ts is None:
@@ -305,10 +308,10 @@ def validate_guard(
     elif status == "TRANSIENT_LAG_HEALTHY":
         if head_gap <= 0:
             raise RuntimeError(f"GUARD_TRANSIENT_LAG_GAP_NOT_POSITIVE_{head_gap}")
-        if not (0.0 < wait_s <= 1.0):
+        if not (0.0 <= wait_s <= 1.0):
             raise RuntimeError(f"GUARD_TRANSIENT_LAG_WAIT_OUT_OF_BOUNDS_{wait_s}")
-        if oldest_unreached_head is None:
-            raise RuntimeError("GUARD_TRANSIENT_LAG_MISSING_UNREACHED_HEAD")
+        if type(oldest_unreached_head) is not int or oldest_unreached_head <= node_head:
+            raise RuntimeError("GUARD_TRANSIENT_LAG_INVALID_UNREACHED_HEAD")
     else:
         raise RuntimeError(f"GUARD_STATUS_INVALID_OR_DEGENERATE_{status}")
 
@@ -614,7 +617,8 @@ def self_test() -> None:
     transient_guard["status"] = "TRANSIENT_LAG_HEALTHY"
     transient_guard["raw_metrics"]["head_gap_blocks"] = 1
     transient_guard["raw_metrics"]["oldest_unreached_wait_s"] = 0.109
-    transient_guard["raw_metrics"]["oldest_unreached_head"] = 82916431
+    transient_guard["raw_metrics"]["oldest_unreached_head"] = transient_guard["raw_metrics"]["node_head_number"] + 1
+    transient_guard["raw_metrics"]["feed_seq_number"] = transient_guard["raw_metrics"]["node_head_number"] + 1
     res_transient = validate_guard(transient_guard, now, max_freshness_s=1.0)
     assert res_transient["status"] == "TRANSIENT_LAG_HEALTHY"
 

@@ -71,10 +71,10 @@ def _make_valid_t069_guard(now: float, status: str = "ALIGNED_HEALTHY") -> dict:
             "reason": "log_ok",
         },
         "raw_metrics": {
-            "feed_seq_number": 82917955,
+            "feed_seq_number": 82917955 if is_aligned else 82917957,
             "node_head_number": 82917956,
             "head_gap_blocks": -1 if is_aligned else 1,
-            "oldest_unreached_head": None if is_aligned else 82916431,
+            "oldest_unreached_head": None if is_aligned else 82917957,
             "oldest_unreached_wait_s": 0.0 if is_aligned else 0.109,
             "feed_age_s": 0.144,
             "node_age_s": 0.084,
@@ -388,19 +388,17 @@ class TestT007SingleShadowSupervisor(unittest.TestCase):
             validate_guard(bad_gap, now)
         self.assertIn("GUARD_TRANSIENT_LAG_GAP_NOT_POSITIVE", str(ctx.exception))
 
-        # Wait == 0.0 rejects under TRANSIENT_LAG_HEALTHY
+        # The real observer rounds sub-millisecond wait to 0.0.
         zero_wait = json.loads(json.dumps(trans_guard))
         zero_wait["raw_metrics"]["oldest_unreached_wait_s"] = 0.0
-        with self.assertRaises(RuntimeError) as ctx:
-            validate_guard(zero_wait, now)
-        self.assertIn("GUARD_TRANSIENT_LAG_WAIT_OUT_OF_BOUNDS", str(ctx.exception))
+        self.assertEqual(validate_guard(zero_wait, now)["status"], "TRANSIENT_LAG_HEALTHY")
 
         # Missing unreached head rejects under TRANSIENT_LAG_HEALTHY
         no_head = json.loads(json.dumps(trans_guard))
         no_head["raw_metrics"]["oldest_unreached_head"] = None
         with self.assertRaises(RuntimeError) as ctx:
             validate_guard(no_head, now)
-        self.assertIn("GUARD_TRANSIENT_LAG_MISSING_UNREACHED_HEAD", str(ctx.exception))
+        self.assertIn("GUARD_TRANSIENT_LAG_INVALID_UNREACHED_HEAD", str(ctx.exception))
 
     def test_config_validation(self) -> None:
         """Validate supervisor configuration rules: pinned binary and input directory restrictions."""
@@ -588,3 +586,20 @@ class TestT007SingleShadowSupervisor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_primary_rounded_zero_transit_and_freshness_boundary():
+    now=time.time()
+    g=_make_valid_t069_guard(now, "TRANSIENT_LAG_HEALTHY")
+    g['raw_metrics']['oldest_unreached_wait_s']=0.0
+    g['raw_metrics']['oldest_unreached_head']=g['raw_metrics']['node_head_number']+1
+    # Actual observer rounds this duration to three decimals; 0.0004 becomes 0.0.
+    assert validate_guard(g,now)['status']=='TRANSIENT_LAG_HEALTHY'
+    for bad in (True,float('nan'),float('inf'),2,0):
+        try:validate_guard(g,now,max_freshness_s=bad)
+        except RuntimeError:pass
+        else:raise AssertionError('invalid bound accepted')
+    g['raw_metrics']['oldest_unreached_head']=True
+    try:validate_guard(g,now)
+    except RuntimeError:pass
+    else:raise AssertionError('bool unreached head accepted')
