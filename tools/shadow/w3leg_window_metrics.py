@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -66,6 +67,8 @@ class Summary:
     common_window_duration_seconds: float | None = None
     common_window_reason: str = "UNKNOWN"
     common_window_intervals_ns: list[list[int]] = field(default_factory=list)
+    diagnostic_prefix_verified: bool = False
+    diagnostic_prefix_duration_seconds: float | None = None
     common_clock_identity: dict[str, str] | None = None
     stream_windows: dict[str, dict[str, Any]] = field(default_factory=dict)
     reorg_count: int = 0
@@ -218,6 +221,7 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
             segments.append((start, end, "END" if explicit else "LAST_HEARTBEAT"))
     reason = "VERIFIED_READY_TO_END_OR_HEARTBEAT" if segments else "MISSING_READY_OR_END_HEARTBEAT"
     gap_intervals = []
+    unknown_gap_boundaries = []
     unknown_gap = False
     for t, rec in gaps:
         if t is not None:
@@ -228,11 +232,36 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
                 gap_intervals.append((t, t + rec["gap_duration_ns"]))
             else:
                 unknown_gap = True
+                unknown_gap_boundaries.append(t)
+    if unknown_gap_boundaries:
+        first_unknown_gap = min(unknown_gap_boundaries)
+        segments = [(start, min(end, first_unknown_gap), kind) for start, end, kind in segments
+                    if min(end, first_unknown_gap) > start]
     duration = sum(max(0, end - start) for start, end, _ in segments) / 1e9
     gap_ns = 0
     for start, end in gap_intervals:
         gap_ns += sum(max(0, min(end, seg_end) - max(start, seg_start)) for seg_start, seg_end, _ in segments)
     duration = max(0.0, duration - gap_ns / 1e9)
+    heartbeat_points = sorted(t for t, _ in beats if t is not None)
+    prefix_boundary = min(unknown_gap_boundaries) if unknown_gap_boundaries else None
+    heartbeat_prefix = [t for t in heartbeat_points if prefix_boundary is None or t < prefix_boundary]
+    prefix_gap_terminal = True
+    if prefix_boundary is not None:
+        prefix_gap_terminal = not any(
+            (ts := _mono_ns(rec)) is not None and ts > prefix_boundary
+            and _record_type(rec) not in END_TYPES | GAP_TYPES
+            and _record_type(rec) in READY_TYPES | HEARTBEAT_TYPES | HEAD_TYPES | LOG_TYPES
+            for rec in records
+        )
+    heartbeat_prefix_complete = True
+    if prefix_boundary is not None and prefix_gap_terminal:
+        heartbeat_prefix_complete = bool(heartbeat_prefix) and all(
+            right - left <= 2_000_000_000
+            for left, right in zip([min(ready_ns, default=0), *heartbeat_prefix],
+                                   [*heartbeat_prefix, prefix_boundary])
+        )
+    elif prefix_boundary is not None:
+        heartbeat_prefix_complete = False
     if identity_missing:
         reason = "MISSING_CLOCK_IDENTITY"
         duration = None
@@ -245,7 +274,15 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
     return {"ready_ns": min((x[0] for x in segments), default=None),
             "end_ns": max((x[1] for x in segments), default=None), "segments": segments,
             "duration_seconds": duration, "gap_seconds": gap_ns / 1e9, "reason": reason,
-            "gap_events": len(gaps), "heartbeat_count": len(beats), "clock_identity": clock_identity}
+            "gap_events": len(gaps), "heartbeat_count": len(beats), "clock_identity": clock_identity,
+            "unknown_gap_boundaries_ns": sorted(unknown_gap_boundaries),
+            "unknown_gap_terminal": prefix_gap_terminal,
+            "heartbeat_prefix_complete": heartbeat_prefix_complete,
+            "prefix_heartbeat_max_interval_ns": max(
+                (right - left for left, right in zip([min(ready_ns, default=0), *heartbeat_prefix],
+                                                     [*heartbeat_prefix, prefix_boundary or max(heartbeat_prefix, default=0)])),
+                default=None,
+            )}
 
 
 def _diagnostic_case_inside_window(
@@ -260,10 +297,25 @@ def _diagnostic_case_inside_window(
     return any(lo <= start <= end < hi for lo, hi in intervals)
 
 
+def _percentile(values: list[float], percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = (len(ordered) - 1) * percentile
+    lower = math.floor(rank)
+    upper = math.ceil(rank)
+    if lower == upper:
+        return ordered[lower]
+    fraction = rank - lower
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
+
 def _diagnostic_pump_summary(
     rows: list[tuple[str, dict[str, Any]]], *,
     common_window_verified: bool,
     common_window_duration_seconds: float | None,
+    diagnostic_prefix_verified: bool,
+    diagnostic_prefix_duration_seconds: float | None,
     common_window_intervals_ns: list[list[int]],
     common_clock_identity: dict[str, str] | None,
     trusted_helper_runtime_sha256s: set[str],
@@ -340,10 +392,16 @@ def _diagnostic_pump_summary(
     qb1_gross_positive = 0
     qb1_success = 0
     qb_forward_success = 0
+    gross_by_direction_amount: dict[str, list[int]] = {}
+    route_case_by_direction_amount: dict[str, set[tuple[str, int, str]]] = {}
+    best_positive_gross_by_touch: dict[tuple[str, int, str], int] = {}
+    case_rpc_rtt_ms: list[float] = []
+    qb_done_to_terminal_ms: list[float] = []
     event_by_key: dict[tuple[str, int, str, str, str, str], list[dict[str, Any]]] = {}
     rpc_by_case: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    rpc_timing_seen: set[tuple[str, int, str, str, str, str]] = set()
     for rec in rpc_events:
-        if rec.get("method") == "eth_call" and isinstance(rec.get("case_id"), str):
+        if isinstance(rec.get("case_id"), str):
             key = (str(rec.get("segment_id") or ""), rec["case_id"], str(rec.get("phase") or ""))
             rpc_by_case.setdefault(key, []).append(rec)
     rpc_numeric_audit: dict[tuple[str, int, str, str, str, str], dict[str, Any]] = {}
@@ -361,7 +419,26 @@ def _diagnostic_pump_summary(
         case_block = block if phase == "qb" else block - 1 if phase == "qb_plus_1" else block
         case_id = f"{rec.get('segment_id', '')}:{case_block}:{rec.get('route_id', '')}:{amount}"
         rpc_matches = rpc_by_case.get((str(rec.get("segment_id") or ""), case_id, phase), [])
-        audit = {"case_id": case_id, "phase": phase, "raw_eth_call_records": len(rpc_matches),
+        eth_call_matches = [rpc for rpc in rpc_matches if rpc.get("method") == "eth_call"]
+        if (key not in rpc_timing_seen and len(rpc_matches) == 6
+                and _diagnostic_case_inside_window(rec, common_window_intervals_ns, common_clock_identity)):
+            rtts_ns = []
+            for rpc_item in rpc_matches:
+                request_ns = rpc_item.get("request_mono_ns")
+                response_ns = rpc_item.get("response_mono_ns", rpc_item.get("error_mono_ns"))
+                if (_clock_identity(rpc_item) != _clock_identity(rec)
+                        or not isinstance(request_ns, int) or isinstance(request_ns, bool)
+                        or not isinstance(response_ns, int) or isinstance(response_ns, bool)
+                        or response_ns < request_ns
+                        or request_ns < rec.get("started_mono_ns", 0)
+                        or response_ns > rec.get("completed_mono_ns", 0)):
+                    rtts_ns = []
+                    break
+                rtts_ns.append(response_ns - request_ns)
+            if len(rtts_ns) == 6:
+                case_rpc_rtt_ms.append(sum(rtts_ns) / 1_000_000)
+                rpc_timing_seen.add(key)
+        audit = {"case_id": case_id, "phase": phase, "raw_eth_call_records": len(eth_call_matches),
                  "raw_gross_delta_wei": None, "producer_gross_delta_wei": rec.get("gross_delta_wei"),
                  "numeric_match": False, "calldata_amount_match": False, "calldata_route_match": False,
                  "selector_match": False, "gross_matches_balance_delta": False, "rpc_clock_matches": False,
@@ -369,8 +446,8 @@ def _diagnostic_pump_summary(
                  "helper_runtime_trusted": False, "synthetic_input_amount_match": False,
                  "initial_weth_matches_synthetic_amount": False,
                  "response_valid": False}
-        if len(rpc_matches) == 1:
-            rpc = rpc_matches[0]
+        if len(eth_call_matches) == 1:
+            rpc = eth_call_matches[0]
             params = rpc.get("params")
             response = rpc.get("response_raw")
             try:
@@ -438,7 +515,7 @@ def _diagnostic_pump_summary(
                 audit["output_initial_weth_wei"] = words[12]
             except (IndexError, KeyError, TypeError, ValueError) as exc:
                 audit["decode_error"] = str(exc)
-        elif rpc_matches:
+        elif eth_call_matches:
             audit["decode_error"] = "duplicate raw eth_call records for one case phase"
         else:
             audit["decode_error"] = "raw eth_call record missing"
@@ -544,6 +621,8 @@ def _diagnostic_pump_summary(
         closeout_qb_success = 0
         closeout_qb1_success = 0
         closeout_gross_values: list[int] = []
+        closeout_gross_by_key: list[tuple[str, str, int]] = []
+        closeout_qb_terminal_offsets: list[tuple[str, str, float]] = []
         phase_timing_valid = True
         terminal_mono = terminal.get("mono_ns") if isinstance(terminal, dict) else None
         for (route, amount, phase), nested in case_phase_map.items():
@@ -563,6 +642,12 @@ def _diagnostic_pump_summary(
                         and numeric_ok and qb_in_window):
                     closeout_qb_success += 1
                     qb_forward_success += 1
+                if (nested.get("status") == "UNSIGNED_ETH_CALL_OK" and numeric_ok
+                        and terminal_linked and isinstance(qb_time, int)
+                        and isinstance(terminal_mono, int) and qb_in_window):
+                    closeout_qb_terminal_offsets.append(
+                        (route, amount, (terminal_mono - qb_time) / 1_000_000)
+                    )
             elif phase == "qb_plus_1":
                 try:
                     terminal_block = int(terminal["number"])
@@ -592,6 +677,7 @@ def _diagnostic_pump_summary(
                         if measured_delta > 0:
                             qb1_gross_positive += 1
                         closeout_gross_values.append(measured_delta)
+                        closeout_gross_by_key.append((route, amount, measured_delta))
             if phase == "qb":
                 event_key = (segment_id, block, block_hash, route, amount, phase)
                 matches = event_by_key.get(event_key, [])
@@ -610,6 +696,13 @@ def _diagnostic_pump_summary(
             closeout_gross_values = []
         if len(closeout_gross_values) == 4:
             qb1_grosses.extend(closeout_gross_values)
+            touch_identity = (segment_id, block, block_hash)
+            best_positive_gross_by_touch[touch_identity] = max(0, *closeout_gross_values)
+            for route, amount, gross in closeout_gross_by_key:
+                key = f"{route}:{amount}"
+                gross_by_direction_amount.setdefault(key, []).append(gross)
+                route_case_by_direction_amount.setdefault(key, set()).add(touch_identity)
+            qb_done_to_terminal_ms.extend(value for _, _, value in closeout_qb_terminal_offsets)
         closeout_details.append({
             "segment_id": segment_id, "block_number": block, "block_hash": block_hash,
             "cases_expected": expected, "cases_observed": closeout.get("cases_observed"),
@@ -650,11 +743,54 @@ def _diagnostic_pump_summary(
             pass
 
     qb1_gross_sum = sum(qb1_grosses) if qb1_grosses else None
-    rate_valid = (
-        common_window_verified and common_window_duration_seconds is not None
-        and common_window_duration_seconds > 0 and len(qb1_grosses) == 4 * len(closeouts)
-        and len(closeouts) > 0
+    duration_valid = (
+        diagnostic_prefix_verified and diagnostic_prefix_duration_seconds is not None
+        and diagnostic_prefix_duration_seconds > 0
     )
+    route_case_counts: Counter[str] = Counter()
+    for segment_id, block, block_hash, route, amount in route_case_keys:
+        group = f"{route}:{amount}"
+        route_case_counts[group] += 1
+    direction_amount_metrics = {}
+    for key in sorted(set(route_case_counts) | set(gross_by_direction_amount)):
+        grosses = gross_by_direction_amount.get(key, [])
+        positive_count = sum(1 for gross in grosses if gross > 0)
+        attempts = route_case_counts.get(key, 0)
+        direction_amount_metrics[key] = {
+            "unique_route_case_count": attempts,
+            "observed_independent_case_per_hour": attempts * 3600 / diagnostic_prefix_duration_seconds if duration_valid else None,
+            "signed_gross_delta_wei_samples": grosses,
+            "signed_gross_sample_count": len(grosses),
+            "positive_gross_count": positive_count,
+            "positive_gross_count_per_hour": positive_count * 3600 / diagnostic_prefix_duration_seconds if duration_valid else None,
+            "rate_window_basis": "verified_common_window_or_heartbeat_complete_observed_prefix" if duration_valid else "UNKNOWN",
+            "positive_gross_rate_denominator": len(grosses) if grosses else None,
+            "positive_gross_rate": positive_count / len(grosses) if grosses else None,
+            "positive_gross_rate_status": "COMPUTED_DIAGNOSTIC_CASES" if grosses else "DEGENERATE_NO_NUMERIC_GROSS_SAMPLE",
+        }
+    counterfactual_gross_status = (
+        "RAW_COUNTERFACTUAL_SUM_NOT_EXECUTABLE" if qb1_gross_sum is not None else "UNKNOWN"
+    )
+    best_touch_upper_bound = sum(best_positive_gross_by_touch.values()) if best_positive_gross_by_touch else None
+    rpc_latency_summary = {
+        "method": "sum_of_exactly_six_same_clock_rpc_request_to_response_or_error_durations_per_case",
+        "case_sample_count": len(case_rpc_rtt_ms),
+        "p50_ms": _percentile(case_rpc_rtt_ms, 0.50),
+        "p99_ms": _percentile(case_rpc_rtt_ms, 0.99),
+    }
+    qb_timing_summary = {
+        "method": "exact_parent_linked_successful_qb_case_completion_to_same_ws_qb_plus_1_terminal",
+        "case_sample_count": len(qb_done_to_terminal_ms),
+        "positive_remaining_case_count": sum(1 for value in qb_done_to_terminal_ms if value > 0),
+        "positive_remaining_fraction": (
+            sum(1 for value in qb_done_to_terminal_ms if value > 0) / len(qb_done_to_terminal_ms)
+            if qb_done_to_terminal_ms else None
+        ),
+        "remaining_ms_samples": qb_done_to_terminal_ms,
+        "p50_remaining_ms": _percentile(qb_done_to_terminal_ms, 0.50),
+        "p99_remaining_ms": _percentile(qb_done_to_terminal_ms, 0.99),
+        "interpretation": "retrospective end-state log route diagnostic; not a feed-lead or production timing claim",
+    }
     return {
         "schema": "g2-diagnostic-pump-metrics/1",
         "closeout_count": len(closeouts),
@@ -680,15 +816,21 @@ def _diagnostic_pump_summary(
         "qb_forward_helper_success_count": qb_forward_success,
         "qb_plus_1_helper_success_count": qb1_success,
         "qb_plus_1_helper_gross_positive_count": qb1_gross_positive,
-        "qb_plus_1_gross_delta_wei_sum": qb1_gross_sum,
+        "direction_amount_metrics": direction_amount_metrics,
+        "raw_counterfactual_sum_not_executable_wei": qb1_gross_sum,
+        "raw_counterfactual_sum_status": counterfactual_gross_status,
+        "best_positive_gross_per_touch_upper_bound_wei": best_touch_upper_bound,
+        "best_positive_gross_per_touch_upper_bound_status": (
+            "COUNTERFACTUAL_MAX_ZERO_OR_CASE_GROSS_NOT_EXECUTABLE" if best_touch_upper_bound is not None else "UNKNOWN"
+        ),
+        "rpc_case_latency": rpc_latency_summary,
+        "qb_done_to_exact_terminal": qb_timing_summary,
         "common_window_verified": common_window_verified,
         "common_window_duration_seconds": common_window_duration_seconds,
-        "qb_plus_1_gross_delta_wei_per_hour": (
-            qb1_gross_sum * 3600 / common_window_duration_seconds
-            if rate_valid and qb1_gross_sum is not None else None
-        ),
-        "gross_per_hour_status": "COMPUTED_DIAGNOSTIC_HELPER_GROSS" if rate_valid and qb1_gross_sum is not None else "UNKNOWN",
-        "gross_per_hour_reason": None if rate_valid and qb1_gross_sum is not None else "Requires a closed gap-free common interval and complete, reconciled, parent-linked four-by-two diagnostic cases.",
+        "diagnostic_prefix_verified": diagnostic_prefix_verified,
+        "diagnostic_prefix_duration_seconds": diagnostic_prefix_duration_seconds,
+        "gross_per_hour_status": "NO_AGGREGATE_GROSS_PER_HOUR_REPORTED",
+        "gross_per_hour_reason": "Mutually exclusive direction/amount helper cases cannot be summed into executable gross per hour.",
         "formal_candidate_qualified_count": None,
         "production_contract_fill_rate": "UNKNOWN",
         "usd_gross": None,
@@ -756,17 +898,21 @@ def analyze_records(
     stream_ids = required_streams or sorted(by_stream)
     stream_windows = {sid: _stream_window(by_stream.get(sid, []), sid) for sid in stream_ids}
     summary.stream_windows = stream_windows
-    verified = bool(stream_ids) and all(w["segments"] and w["duration_seconds"] is not None for w in stream_windows.values())
+    intervals_available = bool(stream_ids) and all(w["segments"] for w in stream_windows.values())
+    verified = intervals_available and all(w["duration_seconds"] is not None for w in stream_windows.values())
     clock_identities = {
         tuple(sorted(w["clock_identity"].items()))
         for w in stream_windows.values() if w["clock_identity"] is not None
     }
-    if verified and len(clock_identities) != 1:
+    clock_match = intervals_available and len(clock_identities) == 1 and all(
+        w["clock_identity"] is not None for w in stream_windows.values()
+    )
+    if intervals_available and not clock_match:
         verified = False
         summary.common_window_reason = "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS"
-    elif verified:
+    elif clock_match:
         summary.common_clock_identity = dict(next(iter(clock_identities)))
-    if verified:
+    if intervals_available and clock_match:
         intersections = []
         first = list(stream_windows.values())[0]["segments"]
         for base_start, base_end, _ in first:
@@ -824,9 +970,19 @@ def analyze_records(
                 remaining = next_remaining
             effective_intervals.extend(remaining)
         summary.common_window_intervals_ns = [[start, end] for start, end in effective_intervals]
-        summary.common_window_verified = bool(merged)
-        summary.common_window_duration_seconds = common if merged else None
-        summary.common_window_reason = "STREAM_SEGMENT_INTERSECTION_WITH_GAPS_SUBTRACTED" if merged else "EMPTY_STREAM_INTERSECTION"
+        unknown_gap_present = any(w["unknown_gap_boundaries_ns"] for w in stream_windows.values())
+        heartbeat_prefix_complete = all(
+            w["heartbeat_prefix_complete"] for w in stream_windows.values()
+            if w["unknown_gap_boundaries_ns"]
+        )
+        summary.diagnostic_prefix_verified = bool(merged) and heartbeat_prefix_complete
+        summary.diagnostic_prefix_duration_seconds = common if summary.diagnostic_prefix_verified else None
+        summary.common_window_verified = bool(merged) and not unknown_gap_present and verified
+        summary.common_window_duration_seconds = common if summary.common_window_verified else None
+        summary.common_window_reason = (
+            "UNKNOWN_GAP_BOUNDARY" if unknown_gap_present else
+            "STREAM_SEGMENT_INTERSECTION_WITH_GAPS_SUBTRACTED" if merged else "EMPTY_STREAM_INTERSECTION"
+        )
     else:
         if summary.common_window_reason != "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS":
             reasons = {w["reason"] for w in stream_windows.values()}
@@ -840,6 +996,8 @@ def analyze_records(
         rows,
         common_window_verified=summary.common_window_verified,
         common_window_duration_seconds=summary.common_window_duration_seconds,
+        diagnostic_prefix_verified=summary.diagnostic_prefix_verified,
+        diagnostic_prefix_duration_seconds=summary.diagnostic_prefix_duration_seconds,
         common_window_intervals_ns=summary.common_window_intervals_ns,
         common_clock_identity=summary.common_clock_identity,
         trusted_helper_runtime_sha256s=trusted_g2_helper_runtime_sha256s,
@@ -1045,7 +1203,7 @@ def analyze_records(
         f"原始池触碰诊断 n={summary.raw_pool_touch_count}，单调时钟观测跨度={summary.raw_diagnostic_span_seconds if summary.raw_diagnostic_span_seconds is not None else 'UNKNOWN'} 秒，诊断频次/h={summary.raw_pool_touches_per_diagnostic_hour if summary.raw_pool_touches_per_diagnostic_hour is not None else 'UNKNOWN'}；该值不代表正式候选机会率。",
         f"qb+1 数学毛利正数 n={gross_positive}/{math_denom if math_denom else 'DEGENERATE'}；合约成交率={summary.contract_fill_rate}。",
         f"毛利只按 qb+1 单一终态汇总为原生 raw units {json.dumps(gross, sort_keys=True)}；未提供本窗口 token decimals 证明和定价来源，USD={summary.usd_status}。",
-        f"G2 diagnostic pump helper qb+1 gross-positive={summary.diagnostic_pump.get('qb_plus_1_helper_gross_positive_count', 0)}；helper gross/h={summary.diagnostic_pump.get('qb_plus_1_gross_delta_wei_per_hour', 'UNKNOWN')} wei/h；生产成交率={summary.diagnostic_pump.get('production_contract_fill_rate', 'UNKNOWN')}。",
+        f"G2 diagnostic pump 正gross独立case/h={summary.diagnostic_pump.get('direction_amount_metrics', {})}；互斥case总和仅为不可执行反事实；生产成交率={summary.diagnostic_pump.get('production_contract_fill_rate', 'UNKNOWN')}。",
     ]
     return summary
 
@@ -1083,7 +1241,7 @@ def report_markdown(s: Summary) -> str:
              f"- Raw pool touches per observed diagnostic hour: `{s.raw_pool_touches_per_diagnostic_hour}` (diagnostic only; not a candidate opportunity rate)",
              f"- Gross positive qb+1: {s.gross_positive_qb1_count}/{s.qb1_math_rate_denominator}; rate: `{s.qb1_math_profitable_rate}`",
              f"- Contract fill: `{s.contract_fill_rate}` — {s.contract_fill_reason}",
-             f"- G2 diagnostic pump: `{s.diagnostic_pump.get('closeout_count', 0)}` closeouts; parent-linked valid diagnostic case sets: `{s.diagnostic_pump.get('valid_closed_diagnostic_case_set_count', 0)}`; qb+1 helper gross/h: `{s.diagnostic_pump.get('qb_plus_1_gross_delta_wei_per_hour')}` wei/h (helper diagnostic only; production fill remains UNKNOWN)",
+             f"- G2 diagnostic pump: `{s.diagnostic_pump.get('closeout_count', 0)}` closeouts; parent-linked valid diagnostic case sets: `{s.diagnostic_pump.get('valid_closed_diagnostic_case_set_count', 0)}`; independent direction×amount case/h and positive-gross count/h: `{s.diagnostic_pump.get('direction_amount_metrics', {})}`; mutually exclusive gross sum is counterfactual only, not executable gross/h; production fill remains UNKNOWN",
              f"- Gross raw units: `{json.dumps(s.gross_profit_raw_by_token, sort_keys=True)}`; USD: `{s.usd_status}`", "",
              "## Verdict", *[f"- {x}" for x in s.verdict_sentences], "", "## Candidate outcomes"]
     lines.extend([f"- `{json.dumps(row, sort_keys=True)}`" for row in s.candidate_outcomes])

@@ -260,27 +260,33 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
                 response_raw = "0x" + "".join(format(word, "064x") for word in words)
             else:
                 calldata, response_raw = "0x0a3395f5" + format(int(amount), "064x") + format(0, "064x"), {"code": -32000}
-            rows.append(("pump.jsonl", {
-                "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
-                "type": "G2_DIAGNOSTIC_RPC", "case_id": case_event_id, "phase": phase,
-                "method": "eth_call", "params": [{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
-                    {G2_HELPER: {"code": TEST_HELPER_RUNTIME}, G2_WETH: {"stateDiff": {G2_WETH_SLOT51: "0x" + format(int(amount), "064x")}}}],
-                "response_raw": response_raw,
-                "request_mono_ns": start + 100_000_000, "response_mono_ns": done - 100_000_000,
-            }))
+            for rpc_index in range(6):
+                request_ns = start + 100_000_000 + rpc_index * 100_000_000
+                response_ns = request_ns + 50_000_000
+                is_eth_call = rpc_index == 5
+                rows.append(("pump.jsonl", {
+                    "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
+                    "type": "G2_DIAGNOSTIC_RPC", "case_id": case_event_id, "phase": phase,
+                    "method": "eth_call" if is_eth_call else "eth_getBlockByNumber",
+                    "params": ([{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
+                        {G2_HELPER: {"code": TEST_HELPER_RUNTIME}, G2_WETH: {"stateDiff": {G2_WETH_SLOT51: "0x" + format(int(amount), "064x")}}}]
+                        if is_eth_call else ["latest", False]),
+                    "response_raw": response_raw if is_eth_call else {"number": "0x16"},
+                    "request_mono_ns": request_ns, "response_mono_ns": response_ns,
+                }))
             row = {
                 "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
                 "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
                 "block_number": block_number, "block_hash": block_hash, "route_id": route,
                 "amount_in_weth": amount, "phase": phase, "status": status,
                 "gross_delta_wei": gross, "started_mono_ns": start, "completed_mono_ns": done,
-                "rpc_count": 8, "error": error, "formal_candidate_qualified": False,
+                "rpc_count": 6, "error": error, "formal_candidate_qualified": False,
                 "qualification": "UNKNOWN",
             }
             rows.append(("pump.jsonl", row))
             closeout_cases.append({
                 "case_id": case_id, "phase": phase, "status": status,
-                "gross_delta_wei": gross, "completed_mono_ns": done, "rpc_count": 8,
+                "gross_delta_wei": gross, "completed_mono_ns": done, "rpc_count": 6,
                 "late": False, "terminal_observed": True, "error": error,
                 "formal_candidate_qualified": False,
             })
@@ -321,8 +327,24 @@ def test_diagnostic_pump_counts_helper_outcomes_only_after_exact_link_and_closed
     assert pump["qb_forward_helper_success_count"] == 4
     assert pump["qb_plus_1_helper_success_count"] == 4
     assert pump["qb_plus_1_helper_gross_positive_count"] == 2
-    assert pump["qb_plus_1_gross_delta_wei_sum"] == -200
-    assert pump["qb_plus_1_gross_delta_wei_per_hour"] == -72_000
+    assert pump["raw_counterfactual_sum_not_executable_wei"] == -200
+    assert pump["raw_counterfactual_sum_status"] == "RAW_COUNTERFACTUAL_SUM_NOT_EXECUTABLE"
+    assert pump["best_positive_gross_per_touch_upper_bound_wei"] == 300
+    assert pump["best_positive_gross_per_touch_upper_bound_status"] == "COUNTERFACTUAL_MAX_ZERO_OR_CASE_GROSS_NOT_EXECUTABLE"
+    groups = pump["direction_amount_metrics"]
+    assert groups["forward:1000000000000000"]["signed_gross_delta_wei_samples"] == [100]
+    assert groups["forward:1000000000000000"]["observed_independent_case_per_hour"] == 360
+    assert groups["forward:1000000000000000"]["positive_gross_count_per_hour"] == 360
+    assert groups["reverse:1000000000000000"]["signed_gross_delta_wei_samples"] == [-200]
+    assert groups["reverse:1000000000000000"]["positive_gross_rate_status"] == "COMPUTED_DIAGNOSTIC_CASES"
+    assert "qb_plus_1_gross_delta_wei_per_hour" not in pump
+    assert pump["rpc_case_latency"]["case_sample_count"] == 8
+    assert pump["rpc_case_latency"]["p50_ms"] == 300
+    assert pump["rpc_case_latency"]["p99_ms"] == 300
+    assert pump["qb_done_to_exact_terminal"]["remaining_ms_samples"] == [1000] * 4
+    assert pump["qb_done_to_exact_terminal"]["positive_remaining_fraction"] == 1.0
+    assert pump["qb_done_to_exact_terminal"]["p50_remaining_ms"] == 1000
+    assert "not a feed-lead" in pump["qb_done_to_exact_terminal"]["interpretation"]
     assert pump["production_contract_fill_rate"] == "UNKNOWN"
     assert pump["formal_candidate_qualified_count"] is None
 
@@ -350,8 +372,8 @@ def test_diagnostic_pump_retains_qb1_failure_drop_and_abort_without_success_rate
     assert pump["abort_missing_case_count"] == 1
     assert pump["expected_phase_case_count"] == 10
     assert pump["linked_parent_closeout_count"] == 0
-    assert pump["qb_plus_1_gross_delta_wei_per_hour"] is None
-    assert pump["gross_per_hour_status"] == "UNKNOWN"
+    assert pump["raw_counterfactual_sum_not_executable_wei"] is None
+    assert pump["gross_per_hour_status"] == "NO_AGGREGATE_GROSS_PER_HOUR_REPORTED"
     assert pump["production_contract_fill_rate"] == "UNKNOWN"
 
 
@@ -373,8 +395,8 @@ def test_diagnostic_pump_redecodes_raw_eth_call_and_rejects_reported_gross_misma
     assert bad[0]["numeric_match"] is False
     assert bad[0]["gross_matches_balance_delta"] is True
     assert pump["successful_case_numeric_mismatch_count"] == 1
-    assert pump["qb_plus_1_gross_delta_wei_per_hour"] is None
-    assert pump["gross_per_hour_status"] == "UNKNOWN"
+    assert pump["raw_counterfactual_sum_not_executable_wei"] is None
+    assert pump["gross_per_hour_status"] == "NO_AGGREGATE_GROSS_PER_HOUR_REPORTED"
 
 
 def test_terminal_gap_reason_remains_unknown_in_common_window():
@@ -387,3 +409,27 @@ def test_terminal_gap_reason_remains_unknown_in_common_window():
     assert result.common_window_verified is False
     assert result.common_window_duration_seconds is None
     assert result.common_window_reason == "UNKNOWN_GAP_BOUNDARY"
+
+
+def test_terminal_gap_keeps_only_heartbeat_verified_diagnostic_prefix():
+    rows = _diagnostic_pump_rows()
+    rows = [(source, rec) for source, rec in rows if rec.get("type") != "END"]
+    rows.extend(control("seg-pump-1", "HEARTBEAT", t) for t in range(2_000_000_000, 8_000_000_000, 1_000_000_000))
+    rows.extend([
+        control("seg-pump-1", "GAP", 8_000_000_000, gap_reason="TASK_CANCELLED"),
+        control("seg-pump-1", "STREAM_END", 8_100_000_000),
+    ])
+    result = analyze_records(rows, required_streams=["seg-pump-1"],
+                             trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA})
+    pump = result.diagnostic_pump
+    assert result.common_window_verified is False
+    assert result.common_window_duration_seconds is None
+    assert result.common_window_reason == "UNKNOWN_GAP_BOUNDARY"
+    assert result.diagnostic_prefix_verified is True
+    assert result.diagnostic_prefix_duration_seconds == 7.0
+    assert result.stream_windows["seg-pump-1"]["unknown_gap_terminal"] is True
+    assert result.stream_windows["seg-pump-1"]["heartbeat_prefix_complete"] is True
+    assert pump["common_window_verified"] is False
+    assert pump["diagnostic_prefix_duration_seconds"] == 7.0
+    assert pump["direction_amount_metrics"]["forward:1000000000000000"]["observed_independent_case_per_hour"] == 3600 / 7
+    assert pump["raw_counterfactual_sum_status"] == "RAW_COUNTERFACTUAL_SUM_NOT_EXECUTABLE"
