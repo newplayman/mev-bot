@@ -1,0 +1,686 @@
+{
+  "author": "primary",
+  "rows": [
+    {
+      "address": "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3",
+      "chainId": 4663,
+      "runtime_code_exact": true,
+      "code_sha256": "2c73476b55c38abb2234f2a414f2abe90255fc3bd66eb550bc40fc577034c527",
+      "sourcify_json_sha256": "d7feb02a48db2f26da47cef0b16802574edd5ab5764187442d1ccb4277f86330",
+      "slot0_abi": [
+        {
+          "name": "slot0",
+          "type": "function",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "sqrtPriceX96",
+              "type": "uint160",
+              "internalType": "uint160"
+            },
+            {
+              "name": "tick",
+              "type": "int24",
+              "internalType": "int24"
+            },
+            {
+              "name": "observationIndex",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinality",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinalityNext",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "feeProtocol",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "unlocked",
+              "type": "bool",
+              "internalType": "bool"
+            }
+          ],
+          "stateMutability": "view"
+        }
+      ],
+      "compiler": "0.8.30+commit.73712a01",
+      "runtimeMatch_service_reported": "match",
+      "sources": [
+        {
+          "original_name": "contracts/CL/core/RamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/c35d1a6408d5_RamsesV3Pool.sol",
+          "sha256": "8464bbe5172a17903a130645a62e1b67d1e660fe1bb0e07386016661193f6d39"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Tick.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/50b7f6286d1f_Tick.sol",
+          "sha256": "780f53a78813628620a973fc0088be0a16d0ae2843d82d8c324f8832dfac5149"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Oracle.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/777ce91e2d3c_Oracle.sol",
+          "sha256": "be79a017003fa468b3e435971b8e1e2ca7be9ee765d72e4864c0c9a77351236e"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/BitMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/872474f34a4a_BitMath.sol",
+          "sha256": "6b1e2e454ca08c4e4426e919846cbd8b8cec2b2ad918d757b5820d29cbef52cc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FullMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/14bb37f12240_FullMath.sol",
+          "sha256": "a4547e8f54598dab515c286f726170d2b80719a3a66a49c6868b5440568a3e52"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Position.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/a970bf25ab69_Position.sol",
+          "sha256": "99c23d26d94407dbc2928627949ab930e3661e0591228572c7caf9994bbba0b7"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SafeCast.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/4506a76cfb72_SafeCast.sol",
+          "sha256": "1d95311126a26fbc8619a690213f67e89e591949754be15c68e19d23bf360f9f"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SwapMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/5f110ff9ba81_SwapMath.sol",
+          "sha256": "a91c7efbbf2164314dbf0185695e7c080b6cd5ba850926f8cbbdffb21acf942e"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/7ad757871402_TickMath.sol",
+          "sha256": "6b7834956ee88e7c866e2165991abbb923a2cc159d8bb525d2295d162944b048"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickBitmap.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/9bb925e3450e_TickBitmap.sol",
+          "sha256": "50f64d06f429a369206b93cdfcb837115f5ce7c3b3b54aca1e23b633a990f758"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/UnsafeMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/8012bd1f095b_UnsafeMath.sol",
+          "sha256": "4d02353eb503e3111e25bd50104ac9b279f99e88d848e455262a3fbeb55c50e7"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/PoolStorage.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/f6f8b35aaf9b_PoolStorage.sol",
+          "sha256": "c2b05cefa78b9253d955b185dc8e860f5fc504acc0ffcbd3bde294a56babf40a"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint32.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/ca7eaa66dd79_FixedPoint32.sol",
+          "sha256": "a2d223dc554d30502b96cb4d2d7e8b89be2a6a957fe110170097616e09473dfb"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint96.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/ed4a23578571_FixedPoint96.sol",
+          "sha256": "219deb88ffbcdefa482be35051db586378e8523062bee592dd2c5fa7fb47ebd6"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint128.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/206f0e357c7b_FixedPoint128.sol",
+          "sha256": "cfc3aef8851f183492547dccc168bf72398fba2aad4c4d9d4784f542a8ccda34"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SqrtPriceMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/f499669c23fb_SqrtPriceMath.sol",
+          "sha256": "e766b936d0fd15f0b4d6296979b48e51bf5da57d0f169143a53a9a4ed170bd3f"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IERC20Minimal.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/e26c6e80d6e6_IERC20Minimal.sol",
+          "sha256": "f136fcbf5818af65fe5fbc9f6108565007dd935965cdda0e7557079c6b31b0dc"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/184fab378a18_IRamsesV3Pool.sol",
+          "sha256": "d2ecdb7481fb697eb9c0b2891b37a489dcca1412abc12694c1fb69b42bae3843"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TransferHelper.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/16a7c91bd841_TransferHelper.sol",
+          "sha256": "660635f29522bfd13c0855f995ce0c6bf9a691572e9828a86572c24e331336fc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/ProtocolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/d4ddc0c00b3c_ProtocolActions.sol",
+          "sha256": "543fb2868f7ea5c85b17b94eb9878a599231fada16e69dfde36bef8a57a95ac1"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Factory.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/6dd22b37878e_IRamsesV3Factory.sol",
+          "sha256": "88a69770568d305950dca6c18e718e79a8a6a93eb5680d853a97aacb90582a1b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3PoolDeployer.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/420e1c11caa3_IRamsesV3PoolDeployer.sol",
+          "sha256": "bfa73c0d894a59b9aab7ed32062d2a7ea5f463460bd988305ca31c2a8ddcf876"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/42496d6c320d_IRamsesV3PoolState.sol",
+          "sha256": "886afb974b69b870710cdef34533070891a35b5e3be1f3a93b29bee7200684c5"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolErrors.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/5c72ca6d841b_IRamsesV3PoolErrors.sol",
+          "sha256": "ec0b300525adee522112b44dc2e4ae6cb7ad680d07b8263680866502dd1720d2"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolEvents.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/5e5301dfc156_IRamsesV3PoolEvents.sol",
+          "sha256": "2fdbd5925172107159748edf9ed0ae2b975870760b017719d2d66e0301e5562b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/e66a2a491232_IRamsesV3PoolActions.sol",
+          "sha256": "b67066c5df5b7452fabcd7f2b6d6bf9a9820b777b8e2f835294c213d079857e8"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolImmutables.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/2e6f39fd4538_IRamsesV3PoolImmutables.sol",
+          "sha256": "eb3b2f59cb4cb2a1f29c22d436f7fbb8d31eb1d1c44cb9c9ea2fbcde75cea06f"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolDerivedState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/7ea9659a967a_IRamsesV3PoolDerivedState.sol",
+          "sha256": "94c22c8278cb35eb39ae8fa74c7006ca6c2c1513b67b9b19d75583023cf93b5a"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolOwnerActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/a50a6d27651e_IRamsesV3PoolOwnerActions.sol",
+          "sha256": "afda7dd49cf2ab11c458c16109507be236b7626d6dcffdc9775dfbe64db0c117"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3MintCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/872c264bba20_IUniswapV3MintCallback.sol",
+          "sha256": "725d5d0ad35604d9d972a1c0648234720e4dfd258113dcf1cfc31009056bc00c"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3SwapCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/99fd3e70e6c2_IUniswapV3SwapCallback.sol",
+          "sha256": "c60e842c658b83ad279269ded03c243365a52d8aeb9c46f121e55544a91abd19"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/interfaces/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/7ae4b7e0fffa_IERC20.sol",
+          "sha256": "cb42f0b4d269ba8ef2629c176a7f99bf4fb50837c92f45596b54822b26e3df4b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3FlashCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/757cface5791_IUniswapV3FlashCallback.sol",
+          "sha256": "ce48edb1b9d39057901ea9bc3cceb93861e66d128b35b9df72d0ab98b288da6d"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/token/ERC20/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3/f7447476985f_IERC20.sol",
+          "sha256": "30edf7394bab78d48b7db3a059248e1ea7c2c77d2ec0e37a13bb91415aafbe5a"
+        }
+      ],
+      "independent_recompile": "NOT_RUN"
+    },
+    {
+      "address": "0x9b977d504d94cf1efbee30531392545fa55349ab",
+      "chainId": 4663,
+      "runtime_code_exact": true,
+      "code_sha256": "9b70190f854eff994a0b813fb17b14fcd25e5a71fca8129c8438e0423b3b6b6f",
+      "sourcify_json_sha256": "a11e34f1fce556daf1fc7520165a4c45a596296a714f631f1634c55f5347e2e8",
+      "slot0_abi": [
+        {
+          "name": "slot0",
+          "type": "function",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "sqrtPriceX96",
+              "type": "uint160",
+              "internalType": "uint160"
+            },
+            {
+              "name": "tick",
+              "type": "int24",
+              "internalType": "int24"
+            },
+            {
+              "name": "observationIndex",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinality",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinalityNext",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "feeProtocol",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "unlocked",
+              "type": "bool",
+              "internalType": "bool"
+            }
+          ],
+          "stateMutability": "view"
+        }
+      ],
+      "compiler": "0.8.28+commit.7893614a",
+      "runtimeMatch_service_reported": "match",
+      "sources": [
+        {
+          "original_name": "contracts/CL/core/libraries/Tick.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/50b7f6286d1f_Tick.sol",
+          "sha256": "780f53a78813628620a973fc0088be0a16d0ae2843d82d8c324f8832dfac5149"
+        },
+        {
+          "original_name": "contracts/CL/core/RamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/c35d1a6408d5_RamsesV3Pool.sol",
+          "sha256": "8464bbe5172a17903a130645a62e1b67d1e660fe1bb0e07386016661193f6d39"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/184fab378a18_IRamsesV3Pool.sol",
+          "sha256": "d2ecdb7481fb697eb9c0b2891b37a489dcca1412abc12694c1fb69b42bae3843"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SafeCast.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/4506a76cfb72_SafeCast.sol",
+          "sha256": "1d95311126a26fbc8619a690213f67e89e591949754be15c68e19d23bf360f9f"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickBitmap.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/9bb925e3450e_TickBitmap.sol",
+          "sha256": "50f64d06f429a369206b93cdfcb837115f5ce7c3b3b54aca1e23b633a990f758"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Position.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/a970bf25ab69_Position.sol",
+          "sha256": "99c23d26d94407dbc2928627949ab930e3661e0591228572c7caf9994bbba0b7"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Oracle.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/777ce91e2d3c_Oracle.sol",
+          "sha256": "be79a017003fa468b3e435971b8e1e2ca7be9ee765d72e4864c0c9a77351236e"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FullMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/14bb37f12240_FullMath.sol",
+          "sha256": "a4547e8f54598dab515c286f726170d2b80719a3a66a49c6868b5440568a3e52"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint128.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/206f0e357c7b_FixedPoint128.sol",
+          "sha256": "cfc3aef8851f183492547dccc168bf72398fba2aad4c4d9d4784f542a8ccda34"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TransferHelper.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/16a7c91bd841_TransferHelper.sol",
+          "sha256": "660635f29522bfd13c0855f995ce0c6bf9a691572e9828a86572c24e331336fc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/7ad757871402_TickMath.sol",
+          "sha256": "6b7834956ee88e7c866e2165991abbb923a2cc159d8bb525d2295d162944b048"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SqrtPriceMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/f499669c23fb_SqrtPriceMath.sol",
+          "sha256": "e766b936d0fd15f0b4d6296979b48e51bf5da57d0f169143a53a9a4ed170bd3f"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SwapMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/5f110ff9ba81_SwapMath.sol",
+          "sha256": "a91c7efbbf2164314dbf0185695e7c080b6cd5ba850926f8cbbdffb21acf942e"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3PoolDeployer.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/420e1c11caa3_IRamsesV3PoolDeployer.sol",
+          "sha256": "bfa73c0d894a59b9aab7ed32062d2a7ea5f463460bd988305ca31c2a8ddcf876"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Factory.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/6dd22b37878e_IRamsesV3Factory.sol",
+          "sha256": "88a69770568d305950dca6c18e718e79a8a6a93eb5680d853a97aacb90582a1b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IERC20Minimal.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/e26c6e80d6e6_IERC20Minimal.sol",
+          "sha256": "f136fcbf5818af65fe5fbc9f6108565007dd935965cdda0e7557079c6b31b0dc"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3MintCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/872c264bba20_IUniswapV3MintCallback.sol",
+          "sha256": "725d5d0ad35604d9d972a1c0648234720e4dfd258113dcf1cfc31009056bc00c"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3SwapCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/99fd3e70e6c2_IUniswapV3SwapCallback.sol",
+          "sha256": "c60e842c658b83ad279269ded03c243365a52d8aeb9c46f121e55544a91abd19"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3FlashCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/757cface5791_IUniswapV3FlashCallback.sol",
+          "sha256": "ce48edb1b9d39057901ea9bc3cceb93861e66d128b35b9df72d0ab98b288da6d"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/ProtocolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/d4ddc0c00b3c_ProtocolActions.sol",
+          "sha256": "543fb2868f7ea5c85b17b94eb9878a599231fada16e69dfde36bef8a57a95ac1"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/PoolStorage.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/f6f8b35aaf9b_PoolStorage.sol",
+          "sha256": "c2b05cefa78b9253d955b185dc8e860f5fc504acc0ffcbd3bde294a56babf40a"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/interfaces/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/7ae4b7e0fffa_IERC20.sol",
+          "sha256": "cb42f0b4d269ba8ef2629c176a7f99bf4fb50837c92f45596b54822b26e3df4b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolImmutables.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/2e6f39fd4538_IRamsesV3PoolImmutables.sol",
+          "sha256": "eb3b2f59cb4cb2a1f29c22d436f7fbb8d31eb1d1c44cb9c9ea2fbcde75cea06f"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/42496d6c320d_IRamsesV3PoolState.sol",
+          "sha256": "886afb974b69b870710cdef34533070891a35b5e3be1f3a93b29bee7200684c5"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolDerivedState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/7ea9659a967a_IRamsesV3PoolDerivedState.sol",
+          "sha256": "94c22c8278cb35eb39ae8fa74c7006ca6c2c1513b67b9b19d75583023cf93b5a"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/e66a2a491232_IRamsesV3PoolActions.sol",
+          "sha256": "b67066c5df5b7452fabcd7f2b6d6bf9a9820b777b8e2f835294c213d079857e8"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolOwnerActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/a50a6d27651e_IRamsesV3PoolOwnerActions.sol",
+          "sha256": "afda7dd49cf2ab11c458c16109507be236b7626d6dcffdc9775dfbe64db0c117"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolErrors.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/5c72ca6d841b_IRamsesV3PoolErrors.sol",
+          "sha256": "ec0b300525adee522112b44dc2e4ae6cb7ad680d07b8263680866502dd1720d2"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolEvents.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/5e5301dfc156_IRamsesV3PoolEvents.sol",
+          "sha256": "2fdbd5925172107159748edf9ed0ae2b975870760b017719d2d66e0301e5562b"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/BitMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/872474f34a4a_BitMath.sol",
+          "sha256": "6b1e2e454ca08c4e4426e919846cbd8b8cec2b2ad918d757b5820d29cbef52cc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint32.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/ca7eaa66dd79_FixedPoint32.sol",
+          "sha256": "a2d223dc554d30502b96cb4d2d7e8b89be2a6a957fe110170097616e09473dfb"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint96.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/ed4a23578571_FixedPoint96.sol",
+          "sha256": "219deb88ffbcdefa482be35051db586378e8523062bee592dd2c5fa7fb47ebd6"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/UnsafeMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/8012bd1f095b_UnsafeMath.sol",
+          "sha256": "4d02353eb503e3111e25bd50104ac9b279f99e88d848e455262a3fbeb55c50e7"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/token/ERC20/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x9b977d504d94cf1efbee30531392545fa55349ab/f7447476985f_IERC20.sol",
+          "sha256": "30edf7394bab78d48b7db3a059248e1ea7c2c77d2ec0e37a13bb91415aafbe5a"
+        }
+      ],
+      "independent_recompile": "NOT_RUN"
+    },
+    {
+      "address": "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0",
+      "chainId": 4663,
+      "runtime_code_exact": true,
+      "code_sha256": "96e0f322f3e70f337e4deb6111a6fce1b0ed96548a06060d3f1a7a2b0ea3f547",
+      "sourcify_json_sha256": "2b006b7f9db4359d8e61123a526575ba7ea47e00932c41ae3ad018d5a40e9189",
+      "slot0_abi": [
+        {
+          "name": "slot0",
+          "type": "function",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "sqrtPriceX96",
+              "type": "uint160",
+              "internalType": "uint160"
+            },
+            {
+              "name": "tick",
+              "type": "int24",
+              "internalType": "int24"
+            },
+            {
+              "name": "observationIndex",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinality",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "observationCardinalityNext",
+              "type": "uint16",
+              "internalType": "uint16"
+            },
+            {
+              "name": "feeProtocol",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "unlocked",
+              "type": "bool",
+              "internalType": "bool"
+            }
+          ],
+          "stateMutability": "view"
+        }
+      ],
+      "compiler": "0.8.30+commit.73712a01",
+      "runtimeMatch_service_reported": "match",
+      "sources": [
+        {
+          "original_name": "contracts/CL/core/RamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/c35d1a6408d5_RamsesV3Pool.sol",
+          "sha256": "8464bbe5172a17903a130645a62e1b67d1e660fe1bb0e07386016661193f6d39"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Tick.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/50b7f6286d1f_Tick.sol",
+          "sha256": "780f53a78813628620a973fc0088be0a16d0ae2843d82d8c324f8832dfac5149"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Oracle.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/777ce91e2d3c_Oracle.sol",
+          "sha256": "be79a017003fa468b3e435971b8e1e2ca7be9ee765d72e4864c0c9a77351236e"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/BitMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/872474f34a4a_BitMath.sol",
+          "sha256": "6b1e2e454ca08c4e4426e919846cbd8b8cec2b2ad918d757b5820d29cbef52cc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FullMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/14bb37f12240_FullMath.sol",
+          "sha256": "a4547e8f54598dab515c286f726170d2b80719a3a66a49c6868b5440568a3e52"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/Position.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/a970bf25ab69_Position.sol",
+          "sha256": "99c23d26d94407dbc2928627949ab930e3661e0591228572c7caf9994bbba0b7"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SafeCast.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/4506a76cfb72_SafeCast.sol",
+          "sha256": "1d95311126a26fbc8619a690213f67e89e591949754be15c68e19d23bf360f9f"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SwapMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/5f110ff9ba81_SwapMath.sol",
+          "sha256": "a91c7efbbf2164314dbf0185695e7c080b6cd5ba850926f8cbbdffb21acf942e"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/7ad757871402_TickMath.sol",
+          "sha256": "6b7834956ee88e7c866e2165991abbb923a2cc159d8bb525d2295d162944b048"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TickBitmap.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/9bb925e3450e_TickBitmap.sol",
+          "sha256": "50f64d06f429a369206b93cdfcb837115f5ce7c3b3b54aca1e23b633a990f758"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/UnsafeMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/8012bd1f095b_UnsafeMath.sol",
+          "sha256": "4d02353eb503e3111e25bd50104ac9b279f99e88d848e455262a3fbeb55c50e7"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/PoolStorage.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/f6f8b35aaf9b_PoolStorage.sol",
+          "sha256": "c2b05cefa78b9253d955b185dc8e860f5fc504acc0ffcbd3bde294a56babf40a"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint32.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/ca7eaa66dd79_FixedPoint32.sol",
+          "sha256": "a2d223dc554d30502b96cb4d2d7e8b89be2a6a957fe110170097616e09473dfb"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint96.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/ed4a23578571_FixedPoint96.sol",
+          "sha256": "219deb88ffbcdefa482be35051db586378e8523062bee592dd2c5fa7fb47ebd6"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/FixedPoint128.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/206f0e357c7b_FixedPoint128.sol",
+          "sha256": "cfc3aef8851f183492547dccc168bf72398fba2aad4c4d9d4784f542a8ccda34"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/SqrtPriceMath.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/f499669c23fb_SqrtPriceMath.sol",
+          "sha256": "e766b936d0fd15f0b4d6296979b48e51bf5da57d0f169143a53a9a4ed170bd3f"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IERC20Minimal.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/e26c6e80d6e6_IERC20Minimal.sol",
+          "sha256": "f136fcbf5818af65fe5fbc9f6108565007dd935965cdda0e7557079c6b31b0dc"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Pool.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/184fab378a18_IRamsesV3Pool.sol",
+          "sha256": "d2ecdb7481fb697eb9c0b2891b37a489dcca1412abc12694c1fb69b42bae3843"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/TransferHelper.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/16a7c91bd841_TransferHelper.sol",
+          "sha256": "660635f29522bfd13c0855f995ce0c6bf9a691572e9828a86572c24e331336fc"
+        },
+        {
+          "original_name": "contracts/CL/core/libraries/ProtocolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/d4ddc0c00b3c_ProtocolActions.sol",
+          "sha256": "543fb2868f7ea5c85b17b94eb9878a599231fada16e69dfde36bef8a57a95ac1"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3Factory.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/6dd22b37878e_IRamsesV3Factory.sol",
+          "sha256": "88a69770568d305950dca6c18e718e79a8a6a93eb5680d853a97aacb90582a1b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/IRamsesV3PoolDeployer.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/420e1c11caa3_IRamsesV3PoolDeployer.sol",
+          "sha256": "bfa73c0d894a59b9aab7ed32062d2a7ea5f463460bd988305ca31c2a8ddcf876"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/42496d6c320d_IRamsesV3PoolState.sol",
+          "sha256": "886afb974b69b870710cdef34533070891a35b5e3be1f3a93b29bee7200684c5"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolErrors.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/5c72ca6d841b_IRamsesV3PoolErrors.sol",
+          "sha256": "ec0b300525adee522112b44dc2e4ae6cb7ad680d07b8263680866502dd1720d2"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolEvents.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/5e5301dfc156_IRamsesV3PoolEvents.sol",
+          "sha256": "2fdbd5925172107159748edf9ed0ae2b975870760b017719d2d66e0301e5562b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/e66a2a491232_IRamsesV3PoolActions.sol",
+          "sha256": "b67066c5df5b7452fabcd7f2b6d6bf9a9820b777b8e2f835294c213d079857e8"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolImmutables.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/2e6f39fd4538_IRamsesV3PoolImmutables.sol",
+          "sha256": "eb3b2f59cb4cb2a1f29c22d436f7fbb8d31eb1d1c44cb9c9ea2fbcde75cea06f"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolDerivedState.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/7ea9659a967a_IRamsesV3PoolDerivedState.sol",
+          "sha256": "94c22c8278cb35eb39ae8fa74c7006ca6c2c1513b67b9b19d75583023cf93b5a"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/pool/IRamsesV3PoolOwnerActions.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/a50a6d27651e_IRamsesV3PoolOwnerActions.sol",
+          "sha256": "afda7dd49cf2ab11c458c16109507be236b7626d6dcffdc9775dfbe64db0c117"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3MintCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/872c264bba20_IUniswapV3MintCallback.sol",
+          "sha256": "725d5d0ad35604d9d972a1c0648234720e4dfd258113dcf1cfc31009056bc00c"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3SwapCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/99fd3e70e6c2_IUniswapV3SwapCallback.sol",
+          "sha256": "c60e842c658b83ad279269ded03c243365a52d8aeb9c46f121e55544a91abd19"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/interfaces/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/7ae4b7e0fffa_IERC20.sol",
+          "sha256": "cb42f0b4d269ba8ef2629c176a7f99bf4fb50837c92f45596b54822b26e3df4b"
+        },
+        {
+          "original_name": "contracts/CL/core/interfaces/callback/IUniswapV3FlashCallback.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/757cface5791_IUniswapV3FlashCallback.sol",
+          "sha256": "ce48edb1b9d39057901ea9bc3cceb93861e66d128b35b9df72d0ab98b288da6d"
+        },
+        {
+          "original_name": "dependencies/@openzeppelin-contracts-5.1.0/token/ERC20/IERC20.sol",
+          "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_fork_source_lookup_1402Z/0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0/f7447476985f_IERC20.sol",
+          "sha256": "30edf7394bab78d48b7db3a059248e1ea7c2c77d2ec0e37a13bb91415aafbe5a"
+        }
+      ],
+      "independent_recompile": "NOT_RUN"
+    }
+  ]
+}
