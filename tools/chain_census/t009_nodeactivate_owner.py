@@ -19,8 +19,10 @@ from typing import Any
 
 HARD_DEADLINE = 1791505800.0
 COLLECTOR_SECONDS = 11100
-GATE_SECONDS = 12060
-PREP_MARGIN_SECONDS = 600
+# The gate reservation includes the full collector target plus a bounded 180 s
+# allowance for gate-side preparation (120 s) and shutdown/owner observation (60 s).
+GATE_SECONDS = 11280
+PREP_MARGIN_SECONDS = 120
 AUTH_SENTINEL = "T009_SHADOWFILL_START_AUTHORIZED"
 
 
@@ -61,6 +63,11 @@ def fresh_readiness(path: Path, now: float, max_age: float = 1.0) -> dict[str, A
     return None
 
 
+def startup_budget_available(now: float) -> bool:
+    """Require the full gate reservation and explicit prep margin before starting."""
+    return now + GATE_SECONDS + PREP_MARGIN_SECONDS < HARD_DEADLINE
+
+
 def owner(args: argparse.Namespace) -> int:
     root = Path(args.work_dir).resolve()
     package = Path(args.package_root).resolve()
@@ -71,7 +78,7 @@ def owner(args: argparse.Namespace) -> int:
     auth = root / "T009_SHADOWFILL_START_AUTHORIZED"
     if not root.is_dir() or not all(p.is_file() for p in (gate, collector, package / "feed_source_proof.json")):
         raise RuntimeError("PACKAGE_OR_RUN_DIRECTORY_MISSING")
-    if time.time() + GATE_SECONDS + PREP_MARGIN_SECONDS >= HARD_DEADLINE:
+    if not startup_budget_available(time.time()):
         raise RuntimeError("INSUFFICIENT_TIME_TO_HARD_DEADLINE")
     if p4.exists():
         raise RuntimeError("P4_WINDOW_EXISTS")
