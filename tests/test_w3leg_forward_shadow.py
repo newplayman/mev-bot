@@ -80,6 +80,7 @@ from tools.shadow.w3leg_forward_shadow import (
     format_fact_assessment,
 )
 from tools.shadow.w3leg_forward_runner import (
+    RealNitroWsTransport,
     RunnerConfig,
     W3LegForwardProductionRunner,
 )
@@ -831,13 +832,17 @@ def test_production_runner_live_mode_refuses_when_factory_registry_missing():
 # Test 17: live 模式离线无节点时真实客户端返回 NOT_RUN 且绝不使用 mock 替身
 # --------------------------------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_production_runner_live_mode_offline_node_unreachable():
+async def test_production_runner_live_mode_empty_ring_refuses_before_connect(monkeypatch):
     cfg_live = RunnerConfig(
         mode="live",
         ws_endpoint="ws://127.0.0.1:8548",
     )
     runner_live = W3LegForwardProductionRunner(cfg_live)
+    async def forbidden_connect(_self):
+        raise AssertionError("empty qualified ring must refuse before any socket connect")
+    monkeypatch.setattr(RealNitroWsTransport, "connect", forbidden_connect)
     records, summary = await runner_live.run_session()
     assert summary["live_node_status"] == "NOT_RUN"
-    assert summary["status"] == "NODE_NOT_RUN_REFUSED"
+    assert summary["status"] == "N0_REFUSED_BEFORE_CONNECT"
+    assert summary["refusal_reason"] == "QUALIFIED_ROUTE_RING_EMPTY"
     assert len(records) == 0

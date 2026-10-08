@@ -88,7 +88,8 @@ class BlockHeaderEvent:
     parent_hash: str
     timestamp: int
     raw_event: Dict[str, Any] = field(default_factory=dict)
-    received_at_ns: int = field(default_factory=time.time_ns)
+    received_at_ns: int = field(default_factory=time.monotonic_ns)
+    received_at_utc: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
 @dataclass
@@ -103,7 +104,8 @@ class LogEvent:
     transaction_hash: str
     removed: bool
     raw_event: Dict[str, Any] = field(default_factory=dict)
-    received_at_ns: int = field(default_factory=time.time_ns)
+    received_at_ns: int = field(default_factory=time.monotonic_ns)
+    received_at_utc: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class FakeWsTransport:
@@ -153,9 +155,14 @@ class SingleWsMultiplexer:
     - 请求与 receiver 并行运行在独立任务中，无串行死锁；
     - 针对请求 ID 进行 Future 匹配，原生支持乱序返回（Out-of-order Reply）。
     """
-    def __init__(self, transport: Any, timeout_s: float = 2.0):
+    def __init__(self, transport: Any, timeout_s: float = 2.0, rpc_budget: Any = None):
         self.transport = transport
         self.timeout_s = timeout_s
+        self.rpc_budget = rpc_budget
+        self.current_block_number: Optional[int] = None
+        self.eth_call_request_count = 0
+        self.eth_call_budget_reject_count = 0
+        self.eth_call_attempt_count = 0
         self.seq_id: int = 1
         self.pending_futures: Dict[int, asyncio.Future] = {}
         self.sub_new_heads_id: Optional[str] = None
@@ -284,7 +291,31 @@ class SingleWsMultiplexer:
         self.pending_futures[req_id] = fut
 
         raw_json = json.dumps(payload)
+        if method == "eth_call":
+            self.eth_call_attempt_count += 1
+            if self.rpc_budget is not None:
+                if self.current_block_number is None:
+                    self.eth_call_budget_reject_count += 1
+                    self.pending_futures.pop(req_id, None)
+                    fut.cancel()
+                    raise SecurityDisciplineViolation("RPC_BUDGET_BLOCK_CONTEXT_MISSING")
+                while True:
+                    allowed, reason = self.rpc_budget.record_call(
+                        block_number=self.current_block_number, pool_count=1, now_s=time.monotonic()
+                    )
+                    if allowed:
+                        break
+                    if reason.startswith("EXCEEDED_QPS_BUDGET:") and self.rpc_budget.request_timestamps:
+                        wait_s = max(0.0, 1.0 - (time.monotonic() - self.rpc_budget.request_timestamps[0]))
+                        await asyncio.sleep(wait_s)
+                        continue
+                    self.eth_call_budget_reject_count += 1
+                    self.pending_futures.pop(req_id, None)
+                    fut.cancel()
+                    raise SecurityDisciplineViolation(f"RPC_BUDGET_REJECTED: {reason}")
         await self.transport.send(raw_json)
+        if method == "eth_call":
+            self.eth_call_request_count += 1
 
         try:
             result = await asyncio.wait_for(fut, timeout=self.timeout_s)
@@ -410,11 +441,15 @@ class ForwardShadowPipeline:
         state_reader: W3LegStateReader,
         frozen_binary_path: Optional[str] = None,
         scratch_dir: str = DEFAULT_SCRATCH_DIR,
+        binary_manifest_path: Optional[str] = None,
+        trusted_manifest_sha256: Optional[str] = None,
     ):
         self.multiplexer = multiplexer
         self.state_reader = state_reader
         self.frozen_binary_path = frozen_binary_path
         self.scratch_dir = scratch_dir
+        self.binary_manifest_path = binary_manifest_path
+        self.trusted_manifest_sha256 = trusted_manifest_sha256
         os.makedirs(self.scratch_dir, exist_ok=True)
 
     async def execute_qb_evaluation(
@@ -443,6 +478,8 @@ class ForwardShadowPipeline:
             amount_in_wei=amount_in_wei,
             work_dir=work_dir,
             binary_path=self.frozen_binary_path,
+            binary_manifest_path=self.binary_manifest_path,
+            trusted_manifest_sha256=self.trusted_manifest_sha256,
         )
         t_quote = time.monotonic_ns()
         quote_res["timing"] = {
@@ -479,6 +516,8 @@ class ForwardShadowPipeline:
             return continuity_info, None, None
 
         # 2. 在连续合规的新块上拉取三池状态与复测 quote
+        if hasattr(self.multiplexer, "current_block_number"):
+            self.multiplexer.current_block_number = next_block_ev.block_number
         bundle_qb1 = await self.state_reader.fetch_three_leg_bundle(
             route_spec=route_spec,
             target_block_hash=next_block_ev.block_hash,
@@ -494,6 +533,8 @@ class ForwardShadowPipeline:
                 amount_in_wei=amount_in_wei,
                 work_dir=work_dir,
                 binary_path=self.frozen_binary_path,
+                binary_manifest_path=self.binary_manifest_path,
+                trusted_manifest_sha256=self.trusted_manifest_sha256,
             )
 
         return continuity_info, bundle_qb1, qb1_quote_res
@@ -505,12 +546,15 @@ class ForwardShadowPipeline:
         qb1_event: Optional[BlockHeaderEvent],
         amount_in_wei: int,
         candidate_id: str,
+        trigger_log: Optional[LogEvent] = None,
     ) -> ForwardCandidateShadowRecord:
         """
         端到端驱动前向影子调用链，输出符合契约的记录
         """
         t_start = time.monotonic_ns()
         wall_start_utc = datetime.now(timezone.utc).isoformat()
+        if hasattr(self.multiplexer, "current_block_number"):
+            self.multiplexer.current_block_number = qb_event.block_number
         route_id = route_spec.get("route_id", "_".join(route_spec.get("pools", [])))
 
         # 1. q_b 评测
@@ -619,11 +663,16 @@ class ForwardShadowPipeline:
                 "duration_us": (t_end - t_start) // 1000,
                 "duration_monotonic_ns": t_end - t_start,
                 "wall_utc": wall_end_utc,
-                "event_receipt_timestamp_ns": qb_event.received_at_ns,
+                "wall_start_utc": wall_start_utc,
+                "event_receipt_monotonic_ns": trigger_log.received_at_ns if trigger_log else qb_event.received_at_ns,
+                "event_receipt_utc": trigger_log.received_at_utc if trigger_log else qb_event.received_at_utc,
+                "trigger_log_block_hash": trigger_log.block_hash if trigger_log else None,
+                "trigger_log_parent_hash": qb_event.parent_hash if trigger_log else None,
+                "trigger_log_address": trigger_log.address if trigger_log else None,
                 "quote_completed_timestamp_ns": t_end,
             },
             rejection_reason=rejection_reason,
-            event_receipt_timestamp_ns=qb_event.received_at_ns,
+            event_receipt_timestamp_ns=trigger_log.received_at_ns if trigger_log else qb_event.received_at_ns,
             quote_completed_timestamp_ns=t_end,
             canonical_fail_count=canonical_fail_cnt,
             drop_count=drop_cnt,
@@ -634,6 +683,138 @@ class ForwardShadowPipeline:
             degenerate_reason=degen_reason,
         )
         return rec
+
+    async def process_candidate_qb(
+        self,
+        route_spec: Dict[str, Any],
+        qb_event: BlockHeaderEvent,
+        amount_in_wei: int,
+        candidate_id: str,
+        trigger_log: LogEvent,
+    ) -> Tuple[ForwardCandidateShadowRecord, ThreeLegStateBundle]:
+        """Complete q_b state read and Rust quote before the next head is observed."""
+        started = time.monotonic_ns()
+        wall_started = datetime.now(timezone.utc).isoformat()
+        if hasattr(self.multiplexer, "current_block_number"):
+            self.multiplexer.current_block_number = qb_event.block_number
+        bundle, quote, disq_reason = await self.execute_qb_evaluation(
+            route_spec=route_spec, block_ev=qb_event,
+            amount_in_wei=amount_in_wei, run_id=candidate_id,
+        )
+        completed = time.monotonic_ns()
+        if disq_reason:
+            qb_status, gross, total_out = "REJECTED", 0, 0
+            rejection = disq_reason
+        elif quote and quote.get("records"):
+            forward = next((row for row in quote["records"] if row.get("is_reverse") is False), quote["records"][0])
+            qb_status = forward.get("qualification_status", "UNKNOWN")
+            gross = int(forward.get("gross_profit", 0))
+            total_out = int(forward.get("total_out", 0))
+            rejection = forward.get("reject_reason")
+        else:
+            qb_status, gross, total_out = "STATE_UNAVAILABLE", 0, 0
+            rejection = disq_reason
+        eligible = bool(bundle and bundle.is_eligible_for_quote)
+        denominator = int(eligible and qb_status in ("CONDITIONAL_GROSS_POSITIVE", "UNPROFITABLE"))
+        route_id = route_spec.get("route_id", "_".join(route_spec.get("pools", [])))
+        rec = ForwardCandidateShadowRecord(
+            candidate_id=candidate_id, route_id=route_id,
+            pools=route_spec.get("pools", []), tokens=route_spec.get("tokens", []),
+            canonical_block_hash=qb_event.block_hash, block_number=qb_event.block_number,
+            qb_quote_status=qb_status, qb_gross_profit=gross, qb_total_out=total_out,
+            qb_is_eligible=eligible, qb1_continuity_passed=False,
+            qb1_reorg_detected=False, qb1_chain_broken=False,
+            qb1_mutually_exclusive_status="QB1_PENDING_CANONICAL_HEAD",
+            sendable=False, three_leg_default_off=True,
+            timing_info={
+                "wall_start_utc": wall_started,
+                "event_receipt_monotonic_ns": trigger_log.received_at_ns,
+                "event_receipt_utc": trigger_log.received_at_utc,
+                "trigger_log_block_hash": trigger_log.block_hash,
+                "trigger_log_parent_hash": qb_event.parent_hash,
+                "trigger_log_address": trigger_log.address,
+                "candidate_processing_completed_monotonic_ns": completed,
+                "qb_quote_completed_monotonic_ns": completed if quote else None,
+                "qb_duration_monotonic_ns": completed - started if quote else None,
+                "wall_utc": datetime.now(timezone.utc).isoformat(),
+            },
+            rejection_reason=rejection,
+            event_receipt_timestamp_ns=trigger_log.received_at_ns,
+            quote_completed_timestamp_ns=completed if quote else None,
+            canonical_fail_count=int(bundle is None or (not eligible and "HASH" in str(disq_reason))),
+            unsupported_count=int("UNSUPPORTED" in str(disq_reason) or "TAX" in str(rejection) or qb_status == "REJECTED"),
+            window_denominator=denominator,
+            is_degenerate=denominator == 0,
+            degenerate_reason="DEGENERATE: window_denominator=0" if denominator == 0 else None,
+        )
+        return rec, bundle
+
+    async def qualify_candidate_qb1(
+        self,
+        record: ForwardCandidateShadowRecord,
+        route_spec: Dict[str, Any],
+        bundle_qb: ThreeLegStateBundle,
+        next_block_ev: BlockHeaderEvent,
+        amount_in_wei: int,
+    ) -> ForwardCandidateShadowRecord:
+        """Apply the actual next-head continuity gate and re-quote after q_b completion."""
+        if not bundle_qb.is_eligible_for_quote:
+            record.qb1_mutually_exclusive_status = "QB_DISQUALIFIED_TAX_OR_FEE"
+            return record
+        reorg = next_block_ev.parent_hash != bundle_qb.canonical_block_hash
+        gap = next_block_ev.block_number - bundle_qb.block_number
+        broken = gap != 1 or reorg
+        record.qb1_reorg_detected = reorg
+        record.qb1_chain_broken = broken
+        record.qb1_continuity_passed = not broken
+        record.timing_info["next_head_received_monotonic_ns"] = next_block_ev.received_at_ns
+        record.timing_info["next_head_received_utc"] = next_block_ev.received_at_utc
+        record.timing_info["qb_quote_to_next_head_monotonic_ns"] = (
+            next_block_ev.received_at_ns - record.quote_completed_timestamp_ns
+            if record.quote_completed_timestamp_ns is not None else None
+        )
+        record.timing_info["qb_quote_completed_before_next_head"] = (
+            record.quote_completed_timestamp_ns <= next_block_ev.received_at_ns
+            if record.quote_completed_timestamp_ns is not None else None
+        )
+        record.timing_info["next_head_block_hash"] = next_block_ev.block_hash
+        record.timing_info["next_head_parent_hash"] = next_block_ev.parent_hash
+        if broken:
+            record.qb1_mutually_exclusive_status = "QB1_REORG_DROPPED" if reorg else "QB1_BLOCK_GAP_DROPPED"
+            record.drop_count += 1
+            return record
+        if hasattr(self.multiplexer, "current_block_number"):
+            self.multiplexer.current_block_number = next_block_ev.block_number
+        bundle_qb1 = await self.state_reader.fetch_three_leg_bundle(
+            route_spec=route_spec,
+            target_block_hash=next_block_ev.block_hash,
+            target_block_number=next_block_ev.block_number,
+        )
+        if not bundle_qb1.is_eligible_for_quote:
+            record.qb1_mutually_exclusive_status = "QB1_STATE_UNAVAILABLE"
+            record.qb1_quote_status = "REJECTED"
+            record.rejection_reason = record.rejection_reason or bundle_qb1.disqualification_reason
+            return record
+        work_dir = os.path.join(self.scratch_dir, f"{record.candidate_id}_qb1_{next_block_ev.block_number}")
+        result = await asyncio.to_thread(
+            RustShadowBinaryInvoker.run_rust_quote,
+            bundle=bundle_qb1, amount_in_wei=amount_in_wei, work_dir=work_dir,
+            binary_path=self.frozen_binary_path,
+            binary_manifest_path=self.binary_manifest_path,
+            trusted_manifest_sha256=self.trusted_manifest_sha256,
+        )
+        completed = time.monotonic_ns()
+        forward = next((row for row in result.get("records", []) if row.get("is_reverse") is False),
+                       result.get("records", [{}])[0])
+        record.qb1_quote_status = forward.get("qualification_status", "UNKNOWN")
+        record.qb1_gross_profit = int(forward.get("gross_profit", 0))
+        record.qb1_mutually_exclusive_status = (
+            "QB1_PROFITABLE" if record.qb1_quote_status == "CONDITIONAL_GROSS_POSITIVE" and record.qb1_gross_profit > 0
+            else "QB1_UNPROFITABLE"
+        )
+        record.timing_info["qb1_quote_completed_monotonic_ns"] = completed
+        record.timing_info["qb1_quote_duration_after_next_head_monotonic_ns"] = completed - next_block_ev.received_at_ns
+        return record
 
 
 def format_fact_assessment(key: str, val: Any, expected: Any, delta: Optional[float] = None) -> str:
@@ -903,4 +1084,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
