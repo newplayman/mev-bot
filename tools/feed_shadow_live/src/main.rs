@@ -431,6 +431,26 @@ impl FeedHeadHealth {
             .collect()
     }
 
+    fn late_matched_block(&self, head: &Value) -> Option<(u64, Option<u64>, String, u64)> {
+        let hash = head
+            .get("block_hash")
+            .and_then(Value::as_str)?
+            .to_ascii_lowercase();
+        let number = head.get("block_number").and_then(Value::as_u64);
+        let head_mono = head.get("mono_ns").and_then(Value::as_u64)?;
+        self.feeds.values().find_map(|feed| {
+            let feed_hash = feed.hash.as_ref()?;
+            let feed_mono = feed.source_mono_ns?;
+            let age = head_mono.checked_sub(feed_mono)?;
+            (feed_hash == &hash && age > 2_000_000_000).then_some((
+                feed.sequence,
+                number,
+                hash.clone(),
+                age,
+            ))
+        })
+    }
+
     /// Suppress generic head silence only when recent feeds are covered by
     /// exact mapped heads, the canonical head chain extends that covered tip,
     /// and any newer unmatched feed is still within the strict pending window.
@@ -1245,6 +1265,15 @@ fn process_events(
                             }
                             Err(reason) => mapping_health_error = Some(reason),
                         }
+                        if state.same_host_clock {
+                            if let Some((seq, number, hash, age)) =
+                                feed_head_health.late_matched_block(&event)
+                            {
+                                if discarded_sequences.insert(seq) {
+                                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"block_discarded","feed_seq":seq,"number":number,"hash":hash,"mono_ns":receive,"reason":"LATE_HEAD_MATCH_OVER_2S","age_ns":age})).map_err(|e| e.to_string())?;
+                                }
+                            }
+                        }
                     }
                     match auto_feed.observe_head(&event) {
                         Ok(Some(join)) => emit(&join).map_err(|e| e.to_string())?,
@@ -1301,7 +1330,9 @@ fn process_events(
                                 Some("collector CLOCK_MONOTONIC identity not verified".into());
                         }
                         if let Err(reason) = feed_head_health.observe_feed(&event, receive) {
-                            mapping_health_error = Some(reason);
+                            mapping_health_error = Some(reason.clone());
+                            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"block_discarded","feed_seq":event.get("seq"),"number":event.get("number"),"hash":event.get("block_hash"),"mono_ns":receive,"reason":"INVALID_BLOCK_FAIL_CLOSED","detail":reason})).map_err(|e| e.to_string())?;
+                            continue;
                         }
                     }
                     if state.channels_ready {
