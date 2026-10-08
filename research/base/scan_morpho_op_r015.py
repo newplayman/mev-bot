@@ -13,6 +13,7 @@ MAX_TOTAL_NEW_PAGES = 600
 MAX_NEW_PAGES = MAX_TOTAL_NEW_PAGES  # continue from the 10-page checkpoint to cutoff/budget
 MAX_BYTES = 300 * 1024 * 1024
 FAIL_LIMIT = 3
+DEADLINE = datetime(2026, 10, 9, 6, 0, 0, tzinfo=timezone.utc)
 
 def utcnow(): return datetime.now(timezone.utc).isoformat()
 def cursor_key(c): return json.dumps(c,sort_keys=True,separators=(',',':')) if c else None
@@ -48,13 +49,22 @@ def main():
           'source_old_pages':[str(OLD/f'raw/optimism_morpho_logs_page_{n:02d}.json') for n in range(1,5)],
           'head_tail_page_request_id':json.loads((BASE/'meta/page_0001.json').read_text())['request_id']}
         write_json(state_path,state)
+    # Backfill the request-attempt counter from durable page metadata on old checkpoints.
+    if 'attempt_count' not in state:
+        state['attempt_count']=len(list((BASE/'meta').glob('page_*.json')))+len(state.get('failures',[]))
+        write_json(state_path,state)
     start=freeze['window_start_timestamp']; end=freeze['window_end_timestamp']; head=freeze['head']['block_number']
     # Preserve existing initial page and resume only from the old page4 cursor; the old four pages are reused offline.
     pool=RpcPool.from_env(env_path=Path.home()/'.config/mev-research/base_rpc.env',start_rps=0.1)
     try:
-        while state.get('new_pro_pages',0)<MAX_NEW_PAGES and state.get('new_pro_pages',0)<MAX_TOTAL_NEW_PAGES:
-            remaining=(BASE/'raw').stat().st_size if (BASE/'raw').exists() else 0
-            if remaining>=MAX_BYTES: state['stop_reason']='300MB_data_cap'; break
+        while True:
+            if datetime.now(timezone.utc) >= DEADLINE:
+                state['stop_reason']='deadline_2026-10-09T06:00:00Z'; write_json(state_path,state); break
+            if int(state.get('attempt_count',0)) >= MAX_TOTAL_NEW_PAGES:
+                state['stop_reason']='600_total_pro_attempt_budget_reached'; write_json(state_path,state); break
+            remaining=sum(p.stat().st_size for p in (BASE/'raw').glob('page_*.json'))
+            if remaining>=MAX_BYTES:
+                state['stop_reason']='300MB_data_cap'; write_json(state_path,state); break
             credit=json.loads(pool.ledger_path.with_name('provider_rate_state.json').read_text()).get('credits:blockscout_pro',{}) if pool.ledger_path else {}
             if credit.get('state')=='measured' and int(credit.get('remaining',0))<=20_000:
                 state['stop_reason']='80pct_credit_guard_remaining_le_20k'; break
@@ -63,11 +73,17 @@ def main():
             ckey=cursor_key(cursor)
             if ckey in state.get('seen_cursors',[])[:-1]: state['stop_reason']='cursor_cycle'; break
             started=utcnow()
+            # Persist the attempt before making the request; failures count toward the cap.
+            state['attempt_count']=int(state.get('attempt_count',0))+1
+            state['last_attempt_started_utc']=started
+            write_json(state_path,state)
             try:
                 response=pool.get_blockscout_pro_address_logs('optimism',ADDR,page=cursor,return_meta=True)
             except Exception as exc:
                 state['consecutive_failures']=int(state.get('consecutive_failures',0))+1
-                state.setdefault('failures',[]).append({'at_utc':utcnow(),'cursor':cursor,'error_type':type(exc).__name__,'safe_error':str(exc)[:180]})
+                state.setdefault('failures',[]).append({'at_utc':utcnow(),'cursor':cursor,
+                    'error_type':type(exc).__name__,'request_id':getattr(exc,'request_id',None),
+                    'attempt_id':getattr(exc,'attempt_id',None)})
                 state['stop_reason']='three_consecutive_source_failures' if state['consecutive_failures']>=FAIL_LIMIT else 'page_request_failed_checkpoint'
                 write_json(state_path,state)
                 if state['consecutive_failures']>=FAIL_LIMIT: break
@@ -78,7 +94,8 @@ def main():
                  'credits_remaining':response.get('credits_remaining'),'credits_used':response.get('credits_used'),
                  'credit_limit':response.get('credit_limit'),'credit_state':response.get('credit_state')}
             raw_bytes=json.dumps(raw,sort_keys=True,separators=(',',':')).encode()
-            if int(state.get('raw_bytes_new',0))+len(raw_bytes)>MAX_BYTES:
+            actual_raw_bytes=sum(p.stat().st_size for p in (BASE/'raw').glob('page_*.json'))
+            if actual_raw_bytes+len(raw_bytes)>MAX_BYTES:
                 state['stop_reason']='300MB_data_cap_before_write'; write_json(state_path,state); break
             raw_path=BASE/f'raw/page_{index:04d}.json'
             raw_path.write_bytes(raw_bytes) # persist the complete response before parsing/indexing
@@ -111,8 +128,6 @@ def main():
             if frozen_items and not any((event_time(i) is not None and event_time(i)>=start) for i in items):
                 state['stop_reason']='30day_lower_boundary_reached'; write_json(state_path,state); break
             if not new_cursor: state['stop_reason']='pagination_exhausted'; write_json(state_path,state); break
-        else:
-            state['stop_reason']='600_new_page_budget_reached'
         # Rebuild event-key coverage from immutable old pages plus all new raw pages, never union conflicting payloads silently.
         seen={}; duplicate=0; conflict=0; matches=0; eligible_count=0; missing_ts=0; after_head=0
         paths=[OLD/f'raw/optimism_morpho_logs_page_{n:02d}.json' for n in range(1,5)]+sorted((BASE/'raw').glob('page_*.json'))
