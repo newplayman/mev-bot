@@ -1,0 +1,83 @@
+{
+  "stage": "T010W-E1",
+  "task": "同hash池状态与Rust报价接线模块（纯Mac/mock，不节点执行）",
+  "branch": "r20/feed-w3leg-state",
+  "base_commit_sha": "c42b05d211df25f17abb66645d81a13e1eb3e589",
+  "actual_commit_sha": "ddfdf0d8e6c24faef2c10a02245a75e31369b282",
+  "timestamp_utc": "2026-10-08T17:55:00Z",
+  "test_metrics": {
+    "total_tests_run": 10,
+    "tests_passed": 10,
+    "tests_failed": 0,
+    "duration_seconds": 0.19,
+    "exit_code": 0,
+    "log_file": "ops/t2/feed/T010W-logs/e-state/test_run.stdout.log",
+    "test_cases": [
+      "test_v2_reserves_abi_decode_and_range",
+      "test_eip1898_block_param_validation",
+      "test_rpc_method_security_discipline",
+      "test_awaiter_timeout",
+      "test_three_pool_same_hash_bundle_success",
+      "test_fail_closed_on_unknown_tax_and_fee",
+      "test_v3_unsupported_tick_state",
+      "test_qb_to_qb1_state_qualifier",
+      "test_rust_shadow_binary_exact_quotes",
+      "test_degenerate_verdict_reporting"
+    ]
+  },
+  "guardrail_evaluations": {
+    "eip1898_canonical_hash": {
+      "rule": "强制 eth_call 使用 {'blockHash': '0x...', 'requireCanonical': True}，拒绝 latest 及父子块混合",
+      "status": "PASSED_ENFORCED"
+    },
+    "rpc_method_security": {
+      "rule": "只允许 eth_call 只读方法，严禁 eth_sendTransaction/debug/钱包等写方法",
+      "status": "PASSED_ENFORCED"
+    },
+    "abi_uint112_bounds": {
+      "rule": "Uniswap V2 reserves 解码硬性约束 [0, 2^112 - 1]，越界立即报 AbiDecodeError",
+      "status": "PASSED_ENFORCED"
+    },
+    "tax_and_fee_fail_closed": {
+      "rule": "税未知或 fee 未闭合立即拒绝，绝不臆定零税或零手续费",
+      "status": "PASSED_ENFORCED"
+    },
+    "qb1_simulation_status": {
+      "rule": "qb+1 末态仅测试状态资格，模拟成交率依赖真实 live 数据，当前离线显式标 NOT_RUN",
+      "status": "PASSED_NOT_RUN_PRESERVED"
+    }
+  },
+  "rust_binary_verification": {
+    "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+    "source_commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+    "scenarios_tested": {
+      "positive_loop": {
+        "qualification_status": "CONDITIONAL_GROSS_POSITIVE",
+        "gross_profit_wei": "6873501828582289463",
+        "total_out_wei": "7873501828582289463",
+        "amount_in_wei": "1000000000000000000",
+        "gross_profit_delta_wei": "6873501828582289463"
+      },
+      "negative_loop": {
+        "qualification_status": "UNPROFITABLE",
+        "gross_profit_wei": "-876175546533503640",
+        "total_out_wei": "123824453466496360",
+        "amount_in_wei": "1000000000000000000",
+        "gross_profit_delta_wei": "-876175546533503640"
+      },
+      "rejected_missing_tax": {
+        "qualification_status": "REJECTED",
+        "reject_reason": "LEG0_OUT_TAX_TAX_ENTRY_MISSING",
+        "gross_profit_wei": "0"
+      }
+    }
+  },
+  "d2_integration_minimal_api": {
+    "class_AsyncRpcAwaiter": "异步只读 RPC awaiter，无死锁 Future 调度",
+    "class_W3LegStateReader": "拉取三池同 Hash V2 reserves 与税/fee 验证",
+    "class_StateQualifierQB1": "qb -> qb+1 连续性与指纹资格检测 (成交率 NOT_RUN)",
+    "class_RustShadowBinaryInvoker": "同 Hash 绑束到 Watchlist/Tax/Corpus 转换与真实 Rust exact quote 调用"
+  },
+  "verdict_summary": "E1_STATE_READER_AND_RUST_QUOTE_BRIDGE_OFFLINE_VERIFIED; LIVE_STATUS: NOT_RUN; PROD_GATE: RETAIN_OFF_SHADOW_ONLY"
+}

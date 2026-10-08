@@ -1,0 +1,33 @@
+{
+  "status": "SOURCE_READY",
+  "stage": "T010W-E1",
+  "task": "同hash池状态与Rust报价接线模块（纯Mac/mock，不节点执行）",
+  "timestamp_utc": "2026-10-08T17:55:00Z",
+  "branch": "r20/feed-w3leg-state",
+  "base_commit_sha": "c42b05d211df25f17abb66645d81a13e1eb3e589",
+  "actual_commit_sha": "ddfdf0d8e6c24faef2c10a02245a75e31369b282",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-state",
+  "source_checksums": {
+    "tools/shadow/w3leg_state_reader.py": "0a37c61af987d90d474a62601febd2f2939edd78547fe8c9c666ff09797cdc4e",
+    "tests/test_w3leg_state_reader.py": "b573d80c7a6de669380015be061ac76e6f1364e8b2d43aa172f4bf96f2bc451d"
+  },
+  "c5_release_binary_reference": {
+    "path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+    "source_commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+    "final_ready_source": "ops/t2/feed/T010W-logs/a-stage6/FINAL_READY.json",
+    "status": "FROZEN_VERIFIED_UNMODIFIED"
+  },
+  "compliance_verifications": {
+    "pure_mac_mock_dev": true,
+    "no_live_node_ssh_or_rpc_executed": true,
+    "forbidden_signing_or_wallets_absent": true,
+    "readonly_rpc_dispatcher_awaiter_enforced": true,
+    "eip1898_canonical_hash_enforced": true,
+    "tax_and_fee_fail_closed_enforced": true,
+    "rust_exact_quote_zero_fabrication": true,
+    "qb1_simulated_fill_rate_status": "NOT_RUN",
+    "sendable_default_false": true,
+    "three_leg_default_off": true
+  }
+}
