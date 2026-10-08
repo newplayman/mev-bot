@@ -1,0 +1,11 @@
+{
+  "source_commit": "70fa99a6e711f09eedd96a907290c3df0f3bcf7d",
+  "oracle": "T007-live-logs/pricing/pricing_oracle.go using pinned OffchainLabs arbmath behavior",
+  "vectors": [
+    {"name":"legacy_exp_positive","new_backlog":11,"exponent_bips":10000,"new_base_fee_wei":"270830000"},
+    {"name":"legacy_saturating_shrink","new_backlog":0,"exponent_bips":0,"new_base_fee_wei":"100000000"},
+    {"name":"single_exp_positive","new_backlogs":[1],"exponent_bips":10000,"new_base_fee_wei":"270830000"},
+    {"name":"single_cast_and_u256_saturation","new_backlogs":[18446744073709551615],"exponent_bips":9223372036854775807,"new_base_fee_wei":"115792089237316195423570985008687907853269984665640564039457584007913129639935"},
+    {"name":"legacy_u256_saturation","new_backlog":11,"exponent_bips":10000,"new_base_fee_wei":"115792089237316195423570985008687907853269984665640564039457584007913129639935"}
+  ]
+}

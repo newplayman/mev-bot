@@ -1,0 +1,10 @@
+{
+  "source": "artifacts/ops/t2/feed/T007-live-logs/probe-attempt2-complete.jsonl",
+  "evidence_kind": "posthoc_trace_only",
+  "scope_complete": false,
+  "observations": [
+    {"block_number":83166109,"base_fee_before":"0x1322700","base_fee_after":"0x13284c0"},
+    {"block_number":83166110,"base_fee_before":"0x13284c0","base_fee_after":"0x132b3a0"},
+    {"block_number":83166111,"base_fee_before":"0x132b3a0","base_fee_after":"0x1334040"}
+  ]
+}

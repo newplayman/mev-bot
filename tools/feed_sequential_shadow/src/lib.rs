@@ -17,6 +17,9 @@ use serde_json::{json, Value};
 use std::{collections::HashMap, time::Instant};
 
 pub mod arbos;
+pub mod l1_block_history;
+pub mod pricing;
+pub mod pricing_layout;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct BlockInput {
