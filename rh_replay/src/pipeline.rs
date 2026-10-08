@@ -852,13 +852,6 @@ pub struct OrderCandidateInputs {
 }
 
 impl OrderCandidateInputs {
-    /// Offline-only opt-in counters. No production JSON/strategy change; disabled by default.
-    pub fn enable_tick_decimal_cache_diagnostics(&mut self) {
-        self.tick_decimal_cache.get_mut().diagnostic_stats=Some(TickDecimalCacheStats::default());
-    }
-    pub fn tick_decimal_cache_diagnostics(&self) -> Option<TickDecimalCacheStats> {
-        self.tick_decimal_cache.borrow().diagnostic_stats
-    }
     #[inline]
     pub fn expected_net_usd(&self) -> f64 {
         self.res.best_net_usd.unwrap_or(0.0)
@@ -977,6 +970,13 @@ fn mark_local2_dedup(entries: &mut HashMap<(String, String, u64), String>,
 }
 
 impl<'w> Pipeline<'w> {
+    /// Offline-only opt-in counters. No production JSON/strategy change; disabled by default.
+    pub fn enable_tick_decimal_cache_diagnostics(&mut self) {
+        self.tick_decimal_cache.get_mut().diagnostic_stats=Some(TickDecimalCacheStats::default());
+    }
+    pub fn tick_decimal_cache_diagnostics(&self) -> Option<TickDecimalCacheStats> {
+        self.tick_decimal_cache.borrow().diagnostic_stats
+    }
     pub fn new(
         cfg: &'w Config,
         wl: &'w RuntimeWatchlist,
