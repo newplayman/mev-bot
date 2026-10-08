@@ -402,9 +402,9 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
         all_children_rc0 = False
 
     # 计算时间窗口:
-    # 优先使用 engine_valid_lower_bound_s
-    if "engine_valid_lower_bound_s" in sup_final and sup_final.get("engine_valid_lower_bound_s") is not None:
-        valid_seconds = decimal_value(sup_final["engine_valid_lower_bound_s"])
+    # Primary fix: reported duration labels cannot replace raw liveness observations.
+    reported_seconds = decimal_value(sup_final.get("engine_valid_lower_bound_s", sup_final.get("common_valid_seconds")))
+    duration_consistent = True
 
     last_alive_dict = sup_final.get("last_alive_elapsed_s") if isinstance(sup_final.get("last_alive_elapsed_s"), dict) else {}
     ready_dict = sup_final.get("ready_elapsed_s") if isinstance(sup_final.get("ready_elapsed_s"), dict) else {}
@@ -417,16 +417,17 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
         if runner_key in last_alive_dict:
             last_alive_s = decimal_value(last_alive_dict.get(runner_key))
 
-    if valid_seconds is None and last_alive_s is not None and ready_s is not None:
+    if last_alive_s is not None and ready_s is not None and ready_s >= 0 and last_alive_s >= ready_s:
         valid_seconds = last_alive_s - ready_s
-
-    # 兼容 legacy T018 显式给出的 common_valid_seconds
-    if valid_seconds is None and "common_valid_seconds" in sup_final:
-        valid_seconds = decimal_value(sup_final.get("common_valid_seconds"))
+        # Lower-bound labels may round floating arithmetic by less than a microsecond.
+        if reported_seconds is not None:
+            duration_consistent = abs(reported_seconds - valid_seconds) <= Decimal("0.000001")
+    elif reported_seconds is not None:
+        duration_consistent = False
 
     # 绝不能使用 ended - ready 替代 valid_seconds (poll 会虚增时间)!
     # 如果仅有 ended 和 ready，或者 last_alive - ready < 3600，即使 ended - ready >= 3600 也判定为不足
-    alive_ge_3600 = valid_seconds is not None and valid_seconds >= Decimal(3600)
+    alive_ge_3600 = duration_consistent and valid_seconds is not None and valid_seconds >= Decimal(3600)
 
     time_diff_str: str
     if valid_seconds is not None:
@@ -441,6 +442,8 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
         "ended_elapsed_s": money_string(ended_s),
         "last_alive_elapsed_s": money_string(last_alive_s),
         "common_valid_seconds": money_string(valid_seconds),
+        "reported_duration_s": money_string(reported_seconds),
+        "duration_label_consistent": duration_consistent,
         "all_children_exit_0": all_children_rc0 and bool(raw_children),
         "required_children_present": required_children_present,
         "children_exit_codes": children_exit_codes,

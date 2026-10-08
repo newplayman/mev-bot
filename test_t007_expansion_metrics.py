@@ -649,7 +649,8 @@ def test_supervisor_returncode_exit_compatibility_and_rejections():
     data_leg = parse_supervisor_data(sup_leg, "block-final")
     assert data_leg["all_children_exit_0"] is True
     assert data_leg["required_children_present"] is True
-    assert data_leg["alive_ge_3600s"] is True
+    assert data_leg["alive_ge_3600s"] is False
+    assert data_leg["reported_duration_s"] == "3600.5"
 
 
 def test_gasjoin_strict_validations_and_fakegas_rejection():
@@ -717,3 +718,23 @@ def test_gasjoin_strict_validations_and_fakegas_rejection():
     assert is_valid_even_hex("0x1234") is True
     assert is_valid_even_hex(True) is False
 
+
+
+def test_primary_duration_label_cannot_override_raw_liveness():
+    tmp = get_retained_tmpdir("t007_primary_duration_")
+    p = tmp / "supervisor.json"
+    raw = {"engine_valid_lower_bound_s": 3601,
+           "ready_elapsed_s": {"block-final": 10},
+           "last_alive_elapsed_s": {"block-final": 3609},
+           "children": {"block-final": {"returncode": 0}, "fillsim": {"returncode": 0}}}
+    p.write_text(json.dumps(raw))
+    result = parse_supervisor_data(p, "block-final")
+    assert result["common_valid_seconds"] == "3599"
+    assert result["alive_ge_3600s"] is False
+    assert result["duration_label_consistent"] is False
+    raw["last_alive_elapsed_s"]["block-final"] = 3611
+    p.write_text(json.dumps(raw))
+    assert parse_supervisor_data(p, "block-final")["alive_ge_3600s"] is True
+    del raw["last_alive_elapsed_s"]
+    p.write_text(json.dumps(raw))
+    assert parse_supervisor_data(p, "block-final")["alive_ge_3600s"] is False

@@ -161,3 +161,5 @@
 11. `test_supervisor_returncode_exit_compatibility_and_rejections`: 验证 returncode/exit 兼容解析，严格拒绝 bool/float/非0 退出码，拒绝缺失 fillsim，并拦截短 lastalive 与轮询虚增 ended。
 12. `test_gasjoin_strict_validations_and_fakegas_rejection`: 验证伪造 VALID（root raw 与 declared int 不符）拒绝、非规范 canonical/rpc_ok 拒绝、非法地址与哈希格式拒绝。
 
+
+二级修正：有效时长由last_alive-ready重算，标签不能替代原始时序；标签与时序差大于1微秒拒绝认证。旧T018仅报告common_valid_seconds且缺last_alive时只保留reported_duration诊断，完整一小时条件UNKNOWN；不按结束轮询时刻补算。
