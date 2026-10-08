@@ -1264,10 +1264,6 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
 
 /// Explicit offline acceptance interface. Hot-only is incomplete without background scanning.
 pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<CheckDecisionsStats, String> {
-    run_block_final_offline_acceptance(config, hot_only, false)
-}
-
-pub fn run_block_final_offline_acceptance(config: &Config, hot_only: bool, compact_artifacts: bool) -> Result<CheckDecisionsStats, String> {
     use crate::block_batch::{BlockBatchBuffer, BufferedLog, OfflineCorpusSeal};
     use crate::types::parse_b256;
     use std::io::{BufRead, Write};
@@ -1282,9 +1278,7 @@ pub fn run_block_final_offline_acceptance(config: &Config, hot_only: bool, compa
     std::fs::create_dir_all(&config.out).map_err(|e| format!("create output: {e}"))?;
     std::fs::write(config.out.join("t023c_scan_mode.json"), serde_json::to_vec_pretty(&serde_json::json!({
         "hot_only":hot_only,"background_status":"NOT_RUN","scope":"offline_acceptance_only",
-        "canonical_completeness":"UNKNOWN","completion_scope":"corpus_subset_final",
-        "compact_artifacts":compact_artifacts,"complete_orders_retained":true,
-        "trace_artifacts":if compact_artifacts{"NOT_RETAINED"}else{"RETAINED"}
+        "canonical_completeness":"UNKNOWN","completion_scope":"corpus_subset_final"
     })).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     if let Some(oracle_path) = &config.oracle {
         let corpus_sha = hex::encode(Sha256::digest(std::fs::read(&config.corpus)
@@ -1364,16 +1358,15 @@ pub fn run_block_final_offline_acceptance(config: &Config, hot_only: bool, compa
     config_hasher.update(serde_json::to_vec(&tape_manifest_json).map_err(|e|e.to_string())?);
     let config_sha = hex::encode(config_hasher.finalize());
 
-    let trace_path = |name:&str| if compact_artifacts { std::path::PathBuf::from("/dev/null") } else { config.out.join(name) };
-    let mut final_states = std::io::BufWriter::new(std::fs::File::create(trace_path("final_states.jsonl"))
+    let mut final_states = std::io::BufWriter::new(std::fs::File::create(config.out.join("final_states.jsonl"))
         .map_err(|e| format!("create final_states: {e}"))?);
-    let mut final_pairs = std::io::BufWriter::new(std::fs::File::create(trace_path("final_pairs.jsonl"))
+    let mut final_pairs = std::io::BufWriter::new(std::fs::File::create(config.out.join("final_pairs.jsonl"))
         .map_err(|e| format!("create final_pairs: {e}"))?);
-    let mut diagnostics = std::io::BufWriter::new(std::fs::File::create(trace_path("diagnostics.jsonl"))
+    let mut diagnostics = std::io::BufWriter::new(std::fs::File::create(config.out.join("diagnostics.jsonl"))
         .map_err(|e| format!("create diagnostics: {e}"))?);
     let mut orders = std::io::BufWriter::new(std::fs::File::create(config.out.join("orders.jsonl"))
         .map_err(|e| format!("create orders: {e}"))?);
-    let mut raw_diff = std::io::BufWriter::new(std::fs::File::create(trace_path("raw_diff.jsonl"))
+    let mut raw_diff = std::io::BufWriter::new(std::fs::File::create(config.out.join("raw_diff.jsonl"))
         .map_err(|e| format!("create raw_diff: {e}"))?);
 
     let mut corpus_reader = CorpusReader::new(open_reader(&config.corpus)?);
@@ -1410,17 +1403,7 @@ pub fn run_block_final_offline_acceptance(config: &Config, hot_only: bool, compa
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
         let eval_started = std::time::Instant::now();
         let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
-        let acceptance_eval_ns = eval_started.elapsed().as_nanos();
-        eval_durations_ns.push(acceptance_eval_ns);
-        if compact_artifacts {
-            let mut profile = std::fs::OpenOptions::new().create(true).append(true)
-                .open(config.out.join("acceptance_batch_profile.jsonl")).map_err(|e|e.to_string())?;
-            writeln!(profile, "{}", serde_json::json!({"block":block,"block_hash":hex::encode(block_hash),
-                "pipeline_eval_ns":acceptance_eval_ns,"applied_logs":ev.applied_logs,
-                "touched_pools":ev.touched_pools.iter().map(|p|p.to_hex()).collect::<Vec<_>>(),
-                "evaluated_pairs":ev.evaluated_pairs.len(),"signals":ev.signals.len(),
-                "scope":"independent replay profiling; outside-measurement artifact IO"})).map_err(|e|e.to_string())?;
-        }
+        eval_durations_ns.push(eval_started.elapsed().as_nanos());
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};
