@@ -873,6 +873,7 @@ class NitroWSShadowCollector:
         self.health_unhealthy_since_mono_ns: Optional[int] = None
         self.g2_tracker = TouchWindowTracker()
         self.g2_canonical_heads: Dict[int, str] = {}
+        self.g2_canonical_heads_info: Dict[int, Dict[str, Any]] = {}
         self.g2_terminal_event: Optional[asyncio.Event] = None
         self.g2_job_task: Optional[asyncio.Task] = None
         self.g2_last_rpc_mono = 0.0
@@ -1159,6 +1160,7 @@ class NitroWSShadowCollector:
         if started_health_epoch != self.health_epoch or not self.health_healthy:
             status = "INVALIDATED_HEALTH_BOUNDARY"
             error = error or "HEALTH_GUARDRAIL_BOUNDARY_CROSSED_DURING_PHASE"
+        active = self.g2_tracker.active
         completed_mono_ns = time.monotonic_ns()
         row = {
             "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
@@ -1172,6 +1174,8 @@ class NitroWSShadowCollector:
             "initial_weth": initial_weth, "final_weth": final_weth,
             "status": status, "gross_delta_wei": gross_delta,
             "started_mono_ns": started_mono_ns, "completed_mono_ns": completed_mono_ns,
+            "log_receive_mono_ns": active.get("log_receive_mono_ns") if active else None,
+            "laterhead_mono_ns": active.get("laterhead_mono_ns") if active else None,
             "rpc_count": self.g2_rpc_count - rpc_start, "error": error,
             "health_epoch_start": started_health_epoch,
             "health_epoch_end": self.health_epoch,
@@ -1209,6 +1213,7 @@ class NitroWSShadowCollector:
             for case in plan["cases"]:
                 candidate = case["candidate"]
                 now_ns = time.monotonic_ns()
+                active = self.g2_tracker.active
                 row = {
                     "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
                     "segment_id": self.segment_id, "block_number": block_number + 1,
@@ -1219,6 +1224,8 @@ class NitroWSShadowCollector:
                     "amount_in_weth": candidate["amount_in_weth"], "phase": "qb_plus_1",
                     "status": "DROPPED_TERMINAL_NOT_OBSERVED", "gross_delta_wei": None,
                     "started_mono_ns": now_ns, "completed_mono_ns": now_ns, "rpc_count": 0,
+                    "log_receive_mono_ns": active.get("log_receive_mono_ns") if active else None,
+                    "laterhead_mono_ns": active.get("laterhead_mono_ns") if active else None,
                     "error": "SAME_WS_NEXT_HEAD_TERMINAL_TIMEOUT", "formal_candidate_qualified": False,
                     "qualification": "UNKNOWN", "health_valid": False,
                 }
@@ -1532,12 +1539,52 @@ class NitroWSShadowCollector:
                     self.blocks_processed += 1
                     self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
                     self.g2_canonical_heads[b_num] = b_hash.lower()
+                    self.g2_canonical_heads_info[b_num] = {
+                        "number": b_num,
+                        "hash": b_hash.lower(),
+                        "parent_hash": p_hash.lower(),
+                        "mono_ns": now_mono_ns,
+                    }
                     if len(self.g2_canonical_heads) > 16:
-                        self.g2_canonical_heads.pop(min(self.g2_canonical_heads))
-                    if self.g2_diagnostic_compare and self.g2_tracker.on_head(
-                        b_num, b_hash, p_hash, now_mono_ns
-                    ) and self.g2_terminal_event is not None:
-                        self.g2_terminal_event.set()
+                        old_k = min(self.g2_canonical_heads)
+                        self.g2_canonical_heads.pop(old_k, None)
+                        self.g2_canonical_heads_info.pop(old_k, None)
+                    if self.g2_diagnostic_compare:
+                        if self.g2_tracker.on_head(
+                            b_num, b_hash, p_hash, now_mono_ns
+                        ) and self.g2_terminal_event is not None:
+                            self.g2_terminal_event.set()
+                        previous_drop_count = len(self.g2_tracker.drop_events)
+                        pending_plan = self.g2_tracker.match_pending_head(
+                            b_num, b_hash, now_mono_ns, self.segment_id,
+                            health_healthy=self.health_healthy, health_epoch=self.health_epoch,
+                        )
+                        if len(self.g2_tracker.drop_events) > previous_drop_count:
+                            for drop in self.g2_tracker.drop_events[previous_drop_count:]:
+                                self.emit_jsonl({
+                                    "type": "G2_DIAGNOSTIC_DROP",
+                                    "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                                    "segment_id": self.segment_id,
+                                    **drop,
+                                    "formal_candidate_qualified": False,
+                                    "qualification": "UNKNOWN",
+                                })
+                        if pending_plan is not None:
+                            if self.g2_tracker.active is not None:
+                                self.g2_tracker.active["expected_case_ids"] = [
+                                    case["candidate_id"] for case in pending_plan["cases"]
+                                ]
+                            self.g2_terminal_event = asyncio.Event()
+                            next_info = self.g2_canonical_heads_info.get(b_num + 1)
+                            if next_info and next_info.get("parent_hash") == b_hash.lower():
+                                self.g2_tracker.active["next_head_terminal"] = {
+                                    "number": b_num + 1,
+                                    "hash": next_info["hash"],
+                                    "parent_hash": next_info["parent_hash"],
+                                    "mono_ns": next_info["mono_ns"],
+                                }
+                                self.g2_terminal_event.set()
+                            self.g2_job_task = asyncio.create_task(self._run_g2_window(ws, pending_plan))
                     cur_now_s = self.lag_guard.mock_now_s if self.lag_guard.mock_now_s is not None else time.time()
                     self.emit_jsonl({
                         "type": "CANONICAL_HEAD",
@@ -1578,10 +1625,12 @@ class NitroWSShadowCollector:
                             "address": result.get("address"),
                             "block_number": result.get("blockNumber"),
                             "block_hash": b_hash,
+                            "transactionHash": tx_hash,
+                            "logIndex": l_idx,
                             "removed": removed,
                             "mono_ns": now_mono_ns,
                         }, self.g2_canonical_heads, self.segment_id,
-                            health_healthy=self.health_healthy)
+                            health_healthy=self.health_healthy, health_epoch=self.health_epoch)
                         if len(self.g2_tracker.drop_events) > previous_drop_count:
                             for drop in self.g2_tracker.drop_events[previous_drop_count:]:
                                 self.emit_jsonl({
@@ -1598,6 +1647,17 @@ class NitroWSShadowCollector:
                                     case["candidate_id"] for case in g2_plan["cases"]
                                 ]
                             self.g2_terminal_event = asyncio.Event()
+                            raw_b = result.get("blockNumber")
+                            b_val = int(raw_b, 16) if isinstance(raw_b, str) and raw_b.startswith("0x") else int(raw_b)
+                            next_info = self.g2_canonical_heads_info.get(b_val + 1)
+                            if next_info and next_info.get("parent_hash") == b_hash.lower():
+                                self.g2_tracker.active["next_head_terminal"] = {
+                                    "number": b_val + 1,
+                                    "hash": next_info["hash"],
+                                    "parent_hash": next_info["parent_hash"],
+                                    "mono_ns": next_info["mono_ns"],
+                                }
+                                self.g2_terminal_event.set()
                             self.g2_job_task = asyncio.create_task(self._run_g2_window(ws, g2_plan))
 
             # 处理数据 frame 之后检查并输出心跳 (每秒)
@@ -1953,6 +2013,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             "max_inflight_jobs": 1,
             "queue_capacity": 0,
             "overflow_action": "DROP_AND_RECORD_EACH_TOUCH",
+            "pending_log_capacity": collector.g2_tracker.pending_capacity,
+            "pending_log_max_age_ms": collector.g2_tracker.max_pending_age_ms,
+            "log_head_ordering_policy": "BUFFER_TARGET_LOG_UNTIL_SAME_WS_MATCHING_CANONICAL_HEAD",
             "min_rpc_interval_s": collector.g2_min_rpc_interval_s,
             "rpc_timeout_s": collector.g2_rpc_timeout_s,
             "next_head_terminal_timeout_s": collector.g2_terminal_timeout_s,

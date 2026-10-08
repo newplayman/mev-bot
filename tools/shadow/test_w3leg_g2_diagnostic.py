@@ -414,6 +414,11 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws(monkey
         summary = await collector.run_collector_loop(max_duration_s=6.0)
         assert summary.exit_code == 0
         assert any(e.get("type") == "READY" for e in events)
+        diagnostic_config = next(e for e in events if e.get("type") == "G2_DIAGNOSTIC_CONFIG")
+        assert diagnostic_config["pending_log_capacity"] == 64
+        assert diagnostic_config["pending_log_max_age_ms"] == 250.0
+        assert diagnostic_config["max_head_lag_s"] == 2.0
+        assert diagnostic_config["continuous_mismatch_threshold_s"] == 30.0
         closeout = [e for e in events if e.get("type") == "G2_DIAGNOSTIC_CLOSEOUT"]
         assert len(closeout) == 1
         assert closeout[0]["terminal_observed"] is True
