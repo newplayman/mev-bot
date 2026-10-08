@@ -20,3 +20,5 @@
 2026-10-08T21:57Z T007覆盖阶段收口：89 address-log PRO attempts/88 raw页含1lost-response与恢复，单事件public跨源抽核已记录8b9d84faa8b94ebc8c47168604f5af6c；freeze旧新两轮均保留ledger，Alchemy0历史。异币补证额外总7PRO（4unique detail+2必要transfer+1误重复detail），不混为coverage89或唯一样本7；共享credits余额以adapter响应为准，不将请求数换作credits。
 
 R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一request IDs（41 head+41 logs），UniswapX open GET累计429；非全任务总调用量，两数不得覆盖既有总台账。二级仅本地进程/文件验收，未新增链请求。OP原801继续；R014报价阶段独立预算100 begin，含health/失败，公共优先、Alchemy实际兜底理由留统一台账。
+
+2026-10-08T23:04Z R014报价阶段结束：global begin1660→2371，保守增量711/800含并发，并非本任务独占计数；raw约1.43MB。公共池历史深度未证或实际失败后Alchemy兜底，root抽核两canonical reasons，未新增PRO报价请求。原R010801 detail结束：801 unique begin+801 success、0fail/0missing；末PRO success22:56:49.874551Z。此数字为原任务总量不再叠加早前50/751快照；不任意换算credits，所有文件保留，不继续网络取数。

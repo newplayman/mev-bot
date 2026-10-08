@@ -26,3 +26,5 @@
 | Base / R013 | [DONE] 停止全部Base补采及两个被动sampler | luna-medium / t003b_blockscout + t004_morpho | REPORT-R013.md / REPORT-T004.md / REPORT-T006.md | 2026-10-08T22:01Z | 已保存停止checkpoint并复核PID退出；不重启 | 覆盖341k块饱和迹象，总体不足；Graph非必需延后 |
 | T-007 / R014 对账 | 已派发离线对账及月度序列 | luna-medium / t003b_blockscout | wt-base-T007 | 2026-10-08T22:05Z | 30分钟/10MB/零新增网络；01Z前首版 | 历史34严格与近期129同币同口径对比，不外推未知费用 |
 | T-007 / R014 估值 | 已派发前10异币pair历史报价可达性 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-08T22:05Z | 首轮45分钟/100begin/20MB/3全池失败；01Z前结论 | 公共archive优先Alchemy兜底；每pair先1代表样本，不另扫PRO |
+| T-007 / R014 首版 | [DONE] 对账/前10报价/费用/静态门槛收口 | luna-medium / t003b_blockscout + t004_morpho + t005_pool | REPORT-R014.md / ba63d8d8 / be22772c / 35aa04e0 | 2026-10-08T22:05Z | 当前被测三档X路线停止扩展，不启动shadow；Base继续停采 | 全OP/Top10总体unknown；7可估pair21全低X，3无报价资产价值不记0 |
+| R-010原801采集 | [DONE] 自然完成，无重启 | luna-medium / t005_pool | analysis_full801_r014.json / 35aa04e0 | 2026-10-08T20:25Z | 801 unique requests/801success/0fail已收尾；不继续轮询 | 全史550与近期67严格subset分开，旧50抽样保留 |
