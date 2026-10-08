@@ -259,6 +259,128 @@ class RefreshDTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "DISK_USAGE_GT_85_PERCENT"):
                 client.guard("eth_call")
 
+    def test_locked_refresh_rechecks_p4_after_rate_wait(self):
+        """A P4 marker created by the limiter sleep prevents the locked head RPC."""
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            p4_marker = out_dir / "P4_WINDOW"
+            current_mono = [100.0]
+
+            def sleep_and_raise_p4(delay):
+                current_mono[0] += max(delay, 0.001)
+                p4_marker.write_text("active")
+
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                pause_marker_path=p4_marker,
+                rate_limit=10.0,
+                clock_fn=lambda: current_mono[0],
+                sleep_fn=sleep_and_raise_p4,
+                cap=10,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+            client.last_call_monotonic = current_mono[0] - 0.05
+
+            def unexpected_open(_request, timeout=None):
+                raise AssertionError("RPC must not be sent after P4 appears during rate wait")
+
+            client._opener.open = unexpected_open
+            with self.assertRaises(nr.PauseMarkerError):
+                client._fetch_latest_head_locked()
+            self.assertEqual(client.attempts_count, 0)
+
+    def test_locked_refresh_rejects_budget_transport_and_deadline(self):
+        """Internal head RPC uses the shared hard cap, stop-on-transport, and deadline."""
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            for reason, setup, expected, expected_attempts in (
+                ("budget", lambda c: setattr(c, "attempts_count", 1), nr.BudgetExceeded, 1),
+                ("transport", lambda c: setattr(c, "transport_failures", 1), nr.TransportFailure, 0),
+            ):
+                with self.subTest(reason=reason):
+                    client = refresh.RefreshDClient(
+                        rpc_url="http://127.0.0.1:8547", output_dir=out_dir, cap=1,
+                    )
+                    setup(client)
+                    with self.assertRaises(expected):
+                        client._fetch_latest_head_locked()
+                    self.assertEqual(client.attempts_count, expected_attempts)
+
+            current_mono = [100.0]
+
+            def advance_to_deadline(delay):
+                current_mono[0] += max(delay, 0.001)
+
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                rate_limit=10.0,
+                clock_fn=lambda: current_mono[0],
+                sleep_fn=advance_to_deadline,
+                cap=10,
+                deadline_monotonic=100.05,
+            )
+            client.last_call_monotonic = 100.0
+            with self.assertRaisesRegex(nr.ProbeInterrupted, "DEADLINE_REACHED"):
+                client._fetch_latest_head_locked()
+            self.assertEqual(client.attempts_count, 0)
+
+    def test_locked_refresh_rechecks_health_before_rpc(self):
+        """A failed local health check after rate wait blocks the head request."""
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                cap=10,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 1}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+            client._opener.open = mock.Mock(side_effect=AssertionError("RPC must not be sent"))
+            with self.assertRaisesRegex(RuntimeError, "HEALTH_MEMORY_LOW"):
+                client._fetch_latest_head_locked()
+            self.assertEqual(client.attempts_count, 0)
+            client._opener.open.assert_not_called()
+
+    def test_locked_refresh_clips_timeout_to_run_deadline(self):
+        """The inner head RPC cannot outlive the one-hour run deadline."""
+        import io
+        import time as pytime
+        with tempfile.TemporaryDirectory() as temp:
+            out_dir = Path(temp)
+            current_mono = [100.0]
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                output_dir=out_dir,
+                rate_limit=None,
+                clock_fn=lambda: current_mono[0],
+                deadline_monotonic=100.05,
+                cap=10,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+            seen = {}
+
+            def mock_open(request, timeout=None):
+                seen["timeout"] = timeout
+                body = json.loads(request.data.decode("utf-8"))
+                payload = {"jsonrpc": "2.0", "id": body["id"], "result": {
+                    "hash": "0x" + "d" * 64,
+                    "timestamp": hex(int(pytime.time())),
+                }}
+                response = io.BytesIO(json.dumps(payload).encode("utf-8"))
+                response.status = 200
+                response.__enter__ = lambda *a: response
+                response.__exit__ = lambda *a: None
+                return response
+
+            client._opener.open = mock_open
+            result = client._fetch_latest_head_locked()
+            self.assertTrue(result["ok"])
+            self.assertAlmostEqual(seen["timeout"], 0.05, places=6)
+
     def test_consecutive_20_plus_business_calls(self):
         """Consecutive 25 business calls advance head smoothly without deadlock, respecting caps."""
         import io

@@ -237,8 +237,35 @@ class RefreshDClient(NodeReadOnlyRpcClient):
                 raise TransportFailure("RPC_FAILURE_STOP: no further requests after a transport failure")
 
             self._wait_rate()
+            self._check_interrupted()
+            if self._marker_present():
+                raise PauseMarkerError("P4_WINDOW appeared during locked head refresh rate wait")
             if self.cap is not None and self.attempts_count >= self.cap:
                 raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
+            if self.transport_failures:
+                raise TransportFailure("RPC_FAILURE_STOP: no further requests after a transport failure")
+
+            disk = check_disk_limits(self.guard.root_path, self.guard.data_path, self.guard.disk_usage_fn)
+            measured = trace_slots.check_health(self, self.guard.output_dir, self.guard.health_fn)
+            measured["method"] = "eth_getBlockByNumber:locked_head_refresh"
+            measured["root_data_disk"] = disk
+            self.guard.measurements.append(measured)
+
+            # Health sampling can consume time too, so repeat all send gates next
+            # to the counted request. Keep the one-hour run deadline on this path.
+            self._check_interrupted()
+            if self._marker_present():
+                raise PauseMarkerError("P4_WINDOW appeared during locked head refresh health check")
+            if self.cap is not None and self.attempts_count >= self.cap:
+                raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
+            if self.transport_failures:
+                raise TransportFailure("RPC_FAILURE_STOP: no further requests after a transport failure")
+            eff_timeout = self.timeout
+            if self._deadline_monotonic is not None:
+                remaining = self._deadline_monotonic - self._clock()
+                if remaining <= 0:
+                    raise ProbeInterrupted("DEADLINE_REACHED")
+                eff_timeout = min(eff_timeout, remaining)
 
             self.attempts_count += 1
             self.req_counter += 1
@@ -260,7 +287,7 @@ class RefreshDClient(NodeReadOnlyRpcClient):
             error_data = None
             result_data = None
             try:
-                with self._opener.open(request, timeout=self.timeout) as response:
+                with self._opener.open(request, timeout=eff_timeout) as response:
                     raw_bytes = response.read()
                     try:
                         parsed = json.loads(raw_bytes.decode("utf-8"))
