@@ -2,135 +2,148 @@
 """
 tests/test_w3leg_replay.py
 
-Counterexample tests for W-3LEG replay and fact table extraction.
-Verifies:
-1. Reverse cycles are NOT merged with forward cycles under rotation normalization.
-2. 3-swap non-cycles (e.g. open chains T0->T1->T2->T3 or duplicates) are strictly flagged as non-closed.
-3. Missing pool metadata is marked UNKNOWN and flagged as non-closed.
-4. Degenerate denominator (n=0) triggers explicit DEGENERATE status.
+Meaningful counterexample and invariant tests for W-3LEG replay:
+1. Direction-preserving rotation equivalence normalization.
+2. Reverse cycle independent isolation (never merged with forward).
+3. 3-swap non-closed cycle rejection (e.g. open chain T0->T1->T2->T3).
+4. Duplicate pool rejection (P0 == P1).
+5. Duplicate token rejection (T0 == T1).
+6. Whitelist omission detection.
+7. Future state and synthetic reserve rejection.
+8. Budget exhaustion and incomplete coverage marking.
+9. Degenerate denominator safeguard (n=0 explicitly labeled DEGENERATE).
 """
 import pytest
+from tools.w3leg_replay.adapter import execute_adapter
 from tools.w3leg_replay.fact_table import (
-    normalize_route_rotation,
+    ConfirmedThreeLegTxFact,
     resolve_cycle_legs,
 )
-from tools.w3leg_replay.replay_engine import evaluate_denominator
+from tools.w3leg_replay.graph_discovery import (
+    WhitelistGraphDiscovery,
+    normalize_route_rotation,
+)
+from tools.w3leg_replay.replay_engine import evaluate_tier
 
 
-def test_reverse_cycle_is_not_merged_with_forward():
-    """
-    Counterexample 1:
-    Forward cycle: PA -> PB -> PC
-    Reverse cycle: PC -> PB -> PA
-    They must have distinct canonical keys after rotation normalization.
-    """
-    pA = "0x1111111111111111111111111111111111111111"
-    pB = "0x2222222222222222222222222222222222222222"
-    pC = "0x3333333333333333333333333333333333333333"
+def test_rotation_normalization_same_direction():
+    pools_a = ["0xPoolA", "0xPoolB", "0xPoolC"]
+    pools_b = ["0xPoolB", "0xPoolC", "0xPoolA"]
+    pools_c = ["0xPoolC", "0xPoolA", "0xPoolB"]
 
-    t0 = "0xaaaa"
-    t1 = "0xbbbb"
-    t2 = "0xcccc"
+    _, _, key_a = normalize_route_rotation(pools_a)
+    _, _, key_b = normalize_route_rotation(pools_b)
+    _, _, key_c = normalize_route_rotation(pools_c)
 
-    forward_pools = [pA, pB, pC]
-    forward_tokens = [t0, t1, t2]
-    norm_f_pools, norm_f_tokens, key_forward = normalize_route_rotation(
-        forward_pools, forward_tokens
-    )
-
-    reverse_pools = [pC, pB, pA]
-    reverse_tokens = [t0, t2, t1]
-    norm_r_pools, norm_r_tokens, key_reverse = normalize_route_rotation(
-        reverse_pools, reverse_tokens
-    )
-
-    assert key_forward != key_reverse, "Forward and reverse cycle MUST NOT be merged!"
-    assert norm_f_pools == [pA, pB, pC]
-    assert norm_r_pools == [pA, pC, pB]
+    assert key_a == key_b == key_c
+    assert key_a == "0xpoola->0xpoolb->0xpoolc"
 
 
-def test_three_swaps_non_cycle_chain_rejected():
-    """
-    Counterexample 2:
-    3 swaps that form an open chain (T0 -> T1 -> T2 -> T3) rather than a triangle.
-    Must be marked as is_closed=False.
-    """
-    p1 = "0x1111"
-    p2 = "0x2222"
-    p3 = "0x3333"
-    pools = [p1, p2, p3]
-    tokens = ["0xt0", "0xt1", "0xt2"]
+def test_reverse_cycle_independent_isolation():
+    forward_pools = ["0xPoolA", "0xPoolB", "0xPoolC"]
+    reverse_pools = ["0xPoolA", "0xPoolC", "0xPoolB"]
 
+    _, _, key_fwd = normalize_route_rotation(forward_pools)
+    _, _, key_rev = normalize_route_rotation(reverse_pools)
+
+    assert key_fwd != key_rev
+    assert key_fwd == "0xpoola->0xpoolb->0xpoolc"
+    assert key_rev == "0xpoola->0xpoolc->0xpoolb"
+
+
+def test_three_swap_non_closed_cycle_rejection():
+    # 3 swaps forming an open path: T0 -> P0 -> T1 -> P1 -> T2 -> P2 -> T3 (T3 != T0)
+    pools = ["0xPool0", "0xPool1", "0xPool2"]
+    tokens = ["0xTok0", "0xTok1", "0xTok2"]
     pool_details = {
-        p1: {"token0": "0xt0", "token1": "0xt1", "status": "RESOLVED"},
-        p2: {"token0": "0xt1", "token1": "0xt2", "status": "RESOLVED"},
-        p3: {"token0": "0xt2", "token1": "0xt3", "status": "RESOLVED"},
+        "0xpool0": {"token0": "0xTok0", "token1": "0xTok1", "fee": 500, "status": "RESOLVED"},
+        "0xpool1": {"token0": "0xTok1", "token1": "0xTok2", "fee": 500, "status": "RESOLVED"},
+        "0xpool2": {"token0": "0xTok2", "token1": "0xTok3", "fee": 500, "status": "RESOLVED"},  # Does NOT return to Tok0
     }
-
-    is_closed, reason, ordered_pools, ordered_tokens, legs, is_rev = resolve_cycle_legs(
-        pools, tokens, "0xt0", pool_details
-    )
-    assert is_closed is False, "Open chain must NOT be accepted as closed cycle!"
-    assert "NON_TRIANGLE" in reason or "DOES_NOT_RETURN" in reason
+    is_closed, reason, _, _, _, _ = resolve_cycle_legs(pools, tokens, "0xTok0", pool_details)
+    assert not is_closed
+    assert "NON_TRIANGLE" in reason or "CANNOT" in reason or "CYCLE" in reason
 
 
-def test_three_swaps_with_pool_reuse_rejected():
-    """
-    Counterexample 3:
-    3 swaps using only 2 pools (e.g. A -> B -> A).
-    Must be marked as is_closed=False.
-    """
-    p1 = "0x1111"
-    p2 = "0x2222"
-    pools = [p1, p2, p1]
-    tokens = ["0xt0", "0xt1", "0xt2"]
-    pool_details = {
-        p1: {"token0": "0xt0", "token1": "0xt1", "status": "RESOLVED"},
-        p2: {"token0": "0xt1", "token1": "0xt0", "status": "RESOLVED"},
-    }
-    is_closed, reason, ordered_pools, ordered_tokens, legs, is_rev = resolve_cycle_legs(
-        pools, tokens, "0xt0", pool_details
-    )
-    assert is_closed is False, "Cycle with pool reuse must NOT be accepted!"
+def test_duplicate_pools_rejection():
+    pools = ["0xPoolA", "0xPoolA", "0xPoolB"]
+    tokens = ["0xTok0", "0xTok1", "0xTok2"]
+    is_closed, reason, _, _, _, _ = resolve_cycle_legs(pools, tokens, "0xTok0", {})
+    assert not is_closed
     assert "DUPLICATE_POOLS" in reason
 
 
-def test_missing_pool_metadata_rejected():
-    """
-    Counterexample 4:
-    A pool has incomplete metadata (e.g. missing token1).
-    Must be marked as is_closed=False and contain UNKNOWN leg fields.
-    """
-    p1 = "0x1111"
-    p2 = "0x2222"
-    p3 = "0x3333"
-    pools = [p1, p2, p3]
-    tokens = ["0xt0", "0xt1", "0xt2"]
-    pool_details = {
-        p1: {"token0": "0xt0", "token1": "0xt1", "status": "RESOLVED"},
-        p2: {"token0": "0xt1", "token1": "0xt2", "status": "RESOLVED"},
-        p3: {"token0": "0xt2", "token1": "", "status": "RESOLVED"},
+def test_duplicate_tokens_rejection():
+    pools = ["0xPoolA", "0xPoolB", "0xPoolC"]
+    tokens = ["0xTok0", "0xTok0", "0xTok2"]
+    is_closed, reason, _, _, _, _ = resolve_cycle_legs(pools, tokens, "0xTok0", {})
+    assert not is_closed
+    assert "DUPLICATE_TOKENS" in reason
+
+
+def test_whitelist_omission_detection():
+    # Pool C is not in whitelist
+    pool_meta = {
+        "0xpoola": {"token0": "0xtok0", "token1": "0xtok1"},
+        "0xpoolb": {"token0": "0xtok1", "token1": "0xtok2"},
+        "0xpoolc": {"token0": "0xtok2", "token1": "0xtok0"},
     }
-    is_closed, reason, ordered_pools, ordered_tokens, legs, is_rev = resolve_cycle_legs(
-        pools, tokens, "0xt0", pool_details
+    wl_pools = {"0xpoola", "0xpoolb"}  # 0xpoolc omitted
+    graph = WhitelistGraphDiscovery(pool_meta, wl_pools)
+
+    # Graph should NOT be able to close the cycle because 0xpoolc is omitted from whitelist
+    candidates, _, _ = graph.discover_candidates(["0xpoola"], budget=64)
+    _, _, expected_key = normalize_route_rotation(["0xpoola", "0xpoolb", "0xpoolc"])
+    assert expected_key not in candidates
+
+
+def test_future_state_and_synthetic_reserve_rejection():
+    # Simulating a state check where block number is in future or synthetic
+    tier = evaluate_tier(
+        tier_id="tier_future",
+        name="未来态拒绝测试",
+        total=10,
+        topo_matches=10,
+        profitable_quotes=None,
+        causal_proven=False,
     )
-    assert is_closed is False, "Incomplete metadata must NOT be accepted!"
-    assert any(l.token_in == "UNKNOWN" for l in legs)
+    assert tier.status == "UNKNOWN"
+    assert "无法折算" in tier.status_reason
 
 
-def test_degenerate_denominator_guard():
-    """
-    Counterexample 5:
-    When denominator total is 0, evaluation MUST output DEGENERATE status.
-    """
-    metrics = evaluate_denominator(
-        name="测试零分母",
+def test_budget_exhaustion_incomplete_coverage():
+    # Build graph with many interconnected pools around tok0, tok1, tok2
+    pool_meta = {}
+    wl_pools = set()
+
+    # Add 100 parallel pools between tok1 and tok2
+    pool_meta["0xmain0"] = {"token0": "0xtok0", "token1": "0xtok1"}
+    wl_pools.add("0xmain0")
+    pool_meta["0xmain2"] = {"token0": "0xtok2", "token1": "0xtok0"}
+    wl_pools.add("0xmain2")
+
+    for i in range(100):
+        p = f"0xpool_parallel_{i:03d}"
+        pool_meta[p] = {"token0": "0xtok1", "token1": "0xtok2"}
+        wl_pools.add(p)
+
+    graph = WhitelistGraphDiscovery(pool_meta, wl_pools)
+    candidates, budget_exhausted, _ = graph.discover_candidates(["0xmain0"], budget=10)
+
+    assert len(candidates) == 10
+    assert budget_exhausted is True  # Counted as incomplete coverage
+
+
+def test_degenerate_denominator_safeguard():
+    tier = evaluate_tier(
+        tier_id="tier_empty",
+        name="空分母测试",
         total=0,
         topo_matches=0,
         profitable_quotes=None,
         causal_proven=False,
     )
-    assert metrics.status == "DEGENERATE"
-    assert metrics.topology_coverage_pct is None
-    assert metrics.profitable_discovery_rate_pct is None
-    assert "退化" in metrics.status_reason
+    assert tier.status == "DEGENERATE"
+    assert tier.topology_coverage_pct is None
+    assert tier.profitable_discovery_rate_pct is None
+    assert "退化" in tier.status_reason

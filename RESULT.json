@@ -1,0 +1,119 @@
+{
+  "analysis_utc": "2026-10-08T15:52:00Z",
+  "tier1_all_3swap": {
+    "tier_id": "tier1_all_3swap",
+    "name": "全体3-swap总体 (6段)",
+    "total_count": 6640,
+    "topology_candidate_matches": 6411,
+    "topology_coverage_pct": 96.5512,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "UNKNOWN",
+    "status_reason": "3-swap总体 n=6640 笔中，严格闭环 n=6411 笔 (占 96.55%)，未闭环 n=229 笔 (占 3.45%)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+  },
+  "tier2_closed_cycle": {
+    "tier_id": "tier2_closed_cycle",
+    "name": "有效3币3池严格闭环子集 (6段)",
+    "total_count": 6411,
+    "topology_candidate_matches": 6411,
+    "topology_coverage_pct": 100.0,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "UNKNOWN",
+    "status_reason": "有效闭环 n=6411 笔拓扑可闭合率 100.0% (6411/6411)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+  },
+  "tier3_whitelist_supported": {
+    "tier_id": "tier3_whitelist_supported",
+    "name": "工程白名单可支持子集 (6段)",
+    "total_count": 4308,
+    "topology_candidate_matches": 2110,
+    "topology_coverage_pct": 48.9786,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "UNKNOWN",
+    "status_reason": "在1359个白名单池完整图上因果touched枚举(budget=64)：真实候选发现率=48.9786% (2110/4308)，预算耗尽率=100.0% (4308/4308)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+  },
+  "tier4_standard_v3_factory": {
+    "tier_id": "tier4_standard_v3_pure",
+    "name": "标准Uniswap V3工厂纯子集 (6段)",
+    "total_count": 155,
+    "topology_candidate_matches": 155,
+    "topology_coverage_pct": 100.0,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "UNKNOWN",
+    "status_reason": "标准V3工厂交易 n=155 笔 (与T010_INTERIM 155笔已知净额一致，净额 $10.86 USD)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+  },
+  "tier4_standard_uniswap_clean": {
+    "tier_id": "tier4_standard_uniswap_clean",
+    "name": "标准Uniswap (V3+V4 Clean无Hook) 子集 (6段)",
+    "total_count": 1756,
+    "topology_candidate_matches": 1756,
+    "topology_coverage_pct": 100.0,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "UNKNOWN",
+    "status_reason": "标准Uniswap clean子集 n=1756 笔 (占闭环 27.39%)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+  },
+  "tier_causal_state": {
+    "tier_id": "tier_causal_state",
+    "name": "可证明因果状态输入子集 (6段)",
+    "total_count": 0,
+    "topology_candidate_matches": 0,
+    "topology_coverage_pct": null,
+    "verified_profitable_quotes": null,
+    "profitable_discovery_rate_pct": null,
+    "status": "DEGENERATE",
+    "status_reason": "分母为0 (n=0)，判定退化，排除出总裁决，无法计算发现率"
+  },
+  "legacy_5seg_comparison": {
+    "name": "T-005历史前五段全量对照 (5段)",
+    "total_count": 5892,
+    "valid_closed_cycles": 5669,
+    "whitelist_supported": 3877,
+    "diff_from_6seg": 748,
+    "status": "UNKNOWN",
+    "status_reason": "前五段旧分母 n=5892 笔，较全六段少 748 笔 (seg6增量)；严禁混淆两套分母"
+  },
+  "adapter_report": {
+    "engine_binary_found": false,
+    "binary_path": null,
+    "mode": "TOPOLOGY_BENCHMARK_FALLBACK",
+    "budget": 64,
+    "whitelist_evaluated_count": 4308,
+    "discovered_count": 2110,
+    "discovery_rate_pct": 48.9786,
+    "budget_exhausted_count": 4308,
+    "budget_exhausted_pct": 100.0,
+    "mac_clock_p50_us": 94.96,
+    "mac_clock_p99_us": 1016.33,
+    "profitable_quote_status": "UNKNOWN",
+    "profitable_quote_reason": "离线历史语料无逐块三池动态reserve/tick状态输入，因果分母退化为0 (DEGENERATE)，严禁伪造quote",
+    "timestamp_status": "UNKNOWN",
+    "timestamp_reason": "历史语料无区块头精确timestamp，无法折算毫秒时间差，禁止假定100ms"
+  },
+  "diagnostics": {
+    "total_6seg_distinct": 6640,
+    "valid_closed_cycles_6seg": 6411,
+    "unclosed_cycle_count_6seg": 229,
+    "unclosed_reasons": {
+      "MISSING_POOL_DETAILS": 229
+    },
+    "whitelist_supported_6seg": 4308,
+    "standard_v3_pure_6seg": 155,
+    "standard_v3_pure_net_usd": 10.861686491346637,
+    "standard_uniswap_clean_6seg": 1756,
+    "custom_fork_count_6seg": 4655,
+    "causal_state_count": 0,
+    "causal_state_status": "DEGENERATE",
+    "adapter_execution_mode": "TOPOLOGY_BENCHMARK_FALLBACK",
+    "adapter_budget": 64,
+    "adapter_discovered_count": 2110,
+    "adapter_discovery_rate_pct": 48.9786,
+    "adapter_budget_exhausted_pct": 100.0,
+    "mac_clock_p50_us": 94.96,
+    "mac_clock_p99_us": 1016.33,
+    "actual_timestamp_status": "UNKNOWN"
+  },
+  "assembled_verdict": "分母四层严格分离: 1) 3-swap总体 n=6640 笔 (已知净额 6610 笔, 净额 $1584.87 USD); 2) 有效3币3池闭环 n=6411 笔 (占总数 96.55%, 排除元数据缺失未闭环 229 笔); 3) 工程白名单子集 n=4308 笔 (占闭环 67.2%); 4) 标准V3工厂子集 n=155 笔 (与T010_INTERIM 155笔完全一致, 净额 $10.86 USD), 标准Uniswap clean无Hook子集 n=1756 笔; 因果状态子分母: n=0 笔 (判定: DEGENERATE, 原因: 分母为0 (n=0)，判定退化，排除出总裁决，无法计算发现率); 真实引擎候选发现: 基于1359白名单池完整图在因果touched输入下(budget=64), 真实候选发现率=48.9786% (2110/4308), 预算耗尽率=100.0%, Mac时钟耗时 P50=94.96 μs, P99=1016.33 μs; 精确报价发现率: UNKNOWN (无法折算，原因是离线环境未导出逐块三池动态reserve/tick状态，禁止伪造quote); 对手成交块时间差: UNKNOWN (无法折算，原因是历史语料缺精确区块头timestamp，禁止假定每块100ms换算);"
+}

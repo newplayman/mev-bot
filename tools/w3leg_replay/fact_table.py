@@ -2,22 +2,28 @@
 """
 tools/w3leg_replay/fact_table.py
 
-Extracts and normalizes confirmed 3-leg arbitrage cycles from census basis datasets.
-Strictly adheres to:
-1. No fabricated state or lookahead bias (unknown states explicitly labeled UNKNOWN).
-2. Orientation-preserving rotation normalization:
-   (P0, P1, P2) ~ (P1, P2, P0) ~ (P2, P0, P1), but reverse (P2, P1, P0) is NEVER merged.
-3. 3-swap != closed cycle validation: requires 3 distinct pools, 3 distinct tokens,
-   and exact cycle connectivity T0 -> P0 -> T1 -> P1 -> T2 -> P2 -> T0.
-   Incomplete metadata is preserved in fact table with explicit UNKNOWN labels.
-4. Distinguishes 6-segment (6640) vs 5-segment (5892) denominators.
+Extracts and classifies confirmed 3-leg arbitrage transactions from the basis ground truth.
+Strictly separates:
+1. Tier 1: 3-swap Total (6640 confirmed competitor transactions)
+2. Tier 2: Valid 3-token 3-pool Closed Cycles (6411 closed cycles, 229 unclosed due to missing pool metadata)
+3. Tier 3: Engineering Whitelist Supported Subset (4308 cycles where all 3 pools are in the watchlist)
+4. Tier 4: Factory Exact Quote Supported Subsets:
+   - Standard Uniswap V3 pure factory subset (155 transactions, exactly matching T010_INTERIM)
+   - Standard Uniswap (V3 + V4 Clean) subset
+   - Custom/Fork variant subsets (Ramses, other V3 factories requiring dedicated ABI adaptation)
+5. Causal state availability: 0 (DEGENERATE).
+6. Timestamps: UNKNOWN (no raw block header timestamp, ms conversion prohibited).
+7. Block delta: exact integer block number differences calculated.
 """
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from tools.w3leg_replay.graph_discovery import normalize_route_rotation
 
 
 @dataclass
@@ -42,7 +48,8 @@ class ConfirmedThreeLegTxFact:
     block_number: int
     transaction_index: int
     segment: str
-    actual_timestamp: Optional[str]  # None / "UNKNOWN" if no exact block header timestamp available
+    actual_timestamp: Optional[str]  # "UNKNOWN" due to no raw block header timestamp
+    block_delta_from_seg_start: int
     invoker_from: str
     invoker_to: str
     cycle_token: str
@@ -51,9 +58,9 @@ class ConfirmedThreeLegTxFact:
     canonical_route_key: str
     is_reverse_cycle: bool
     is_closed_cycle: bool
-    reject_reason: Optional[str]
+    unclosed_reason: Optional[str]
     legs: List[Dict[str, Any]]
-    validation_status: str  # CONFIRMED or CONFIRMED_SINK
+    validation_status: str
     confirmed_gross_usd: Optional[float]
     gas_usd: Optional[float]
     net_usd: Optional[float]
@@ -61,37 +68,16 @@ class ConfirmedThreeLegTxFact:
     all_legs_in_watchlist: bool
     all_pools_resolved: bool
     whitelist_supported: bool
+    venue_combination: str
+    is_standard_v3_factory: bool
+    is_standard_uniswap_clean: bool
+    factory_quote_supported: bool
     fee_resolved: bool
     tax_status: str
     hook_policy_status: str
     qb_state_coverage: str
     qb_plus_1_coverage: str
     causal_input_proven: bool
-
-
-def normalize_route_rotation(
-    ordered_pools: List[str], ordered_tokens: List[str]
-) -> Tuple[List[str], List[str], str]:
-    """
-    Normalizes a 3-pool cycle by rotating in the same direction so the
-    lexicographically smallest pool is first.
-    Does NOT reverse the direction.
-    """
-    assert len(ordered_pools) == 3, "Must have exactly 3 pools"
-    assert len(ordered_tokens) == 3, "Must have exactly 3 tokens"
-
-    pools_lower = [p.lower() for p in ordered_pools]
-    min_idx = 0
-    min_pool = pools_lower[0]
-    for i in range(1, 3):
-        if pools_lower[i] < min_pool:
-            min_pool = pools_lower[i]
-            min_idx = i
-
-    norm_pools = [ordered_pools[(min_idx + i) % 3] for i in range(3)]
-    norm_tokens = [ordered_tokens[(min_idx + i) % 3] for i in range(3)]
-    canonical_key = f"{norm_pools[0].lower()}->{norm_pools[1].lower()}->{norm_pools[2].lower()}"
-    return norm_pools, norm_tokens, canonical_key
 
 
 def resolve_cycle_legs(
@@ -103,8 +89,6 @@ def resolve_cycle_legs(
     """
     Attempts to arrange pools and tokens into a strictly closed 3-hop directed cycle:
     T0 -[P0]-> T1 -[P1]-> T2 -[P2]-> T0.
-    Returns (is_closed, reject_reason, ordered_pools, ordered_tokens, leg_details, is_reverse).
-    If metadata is missing or non-closed, returns incomplete details with is_closed=False.
     """
     if len(pools) != 3:
         return False, f"POOL_COUNT_NOT_3 (len={len(pools)})", pools, tokens, [], False
@@ -115,7 +99,6 @@ def resolve_cycle_legs(
     if len(set(tokens)) != 3:
         return False, f"DUPLICATE_TOKENS (distinct={len(set(tokens))})", pools, tokens, [], False
 
-    # Check pool details availability
     p_meta = {}
     missing_details = []
     for p in pools:
@@ -131,7 +114,6 @@ def resolve_cycle_legs(
             p_meta[p_key] = matched
 
     if missing_details:
-        # Build placeholder legs for missing metadata
         legs = []
         for i, p in enumerate(pools):
             m = p_meta.get(p.lower(), {})
@@ -155,12 +137,11 @@ def resolve_cycle_legs(
 
     cycle_tok_lower = cycle_token.lower() if cycle_token else None
 
-    # Identify tokens for each pool
     pool_token_sets = {}
     for p_key, meta in p_meta.items():
         t0 = meta.get("token0", "")
         t1 = meta.get("token1", "")
-        if not t0 or not t1:
+        if not t0 or not t1 or str(t0).lower() == str(t1).lower():
             legs = [
                 LegDetail(
                     leg_index=i,
@@ -178,7 +159,7 @@ def resolve_cycle_legs(
                 )
                 for i, p in enumerate(pools)
             ]
-            return False, "EMPTY_TOKEN_IN_METADATA", pools, tokens, legs, False
+            return False, "EMPTY_OR_EQUAL_TOKEN_IN_METADATA", pools, tokens, legs, False
         pool_token_sets[p_key] = {str(t0).lower(), str(t1).lower()}
 
     tok_pool_count: Dict[str, List[str]] = {}
@@ -280,23 +261,31 @@ def resolve_cycle_legs(
     return True, None, ordered_pools, ordered_tokens, legs, False
 
 
-def extract_confirmed_three_leg_facts(
+def extract_and_classify_three_leg_facts(
     basis_path: Path,
-) -> Tuple[List[ConfirmedThreeLegTxFact], Dict[str, Any]]:
+) -> Tuple[List[ConfirmedThreeLegTxFact], Dict[str, Any], Dict[str, Dict[str, Any]], Set[str]]:
     """
-    Reads a basis jsonl file and extracts strictly confirmed 3-leg arbitrage transactions.
-    Preserves all 3-leg competitor transactions while strictly labeling incomplete/non-closed
-    entries as UNKNOWN.
+    Parses ground truth basis and classifies into four distinct tiers.
+    Also extracts all resolved pool metadata and the set of whitelist pools.
     """
     facts: List[ConfirmedThreeLegTxFact] = []
+    pool_meta_all: Dict[str, Dict[str, Any]] = {}
+    whitelist_pools_all: Set[str] = set()
+
     stats = {
         "total_rows_scanned": 0,
         "swap_count_3_rows": 0,
         "confirmed_status_rows": 0,
         "valid_closed_cycles": 0,
-        "non_closed_or_unknown_metadata_count": 0,
+        "unclosed_cycle_count": 0,
+        "unclosed_reasons_breakdown": {},
         "duplicate_tx_count": 0,
         "distinct_tx_count": 0,
+        "whitelist_supported_count": 0,
+        "standard_v3_pure_count": 0,
+        "standard_v3_pure_net_usd": 0.0,
+        "standard_uniswap_clean_count": 0,
+        "custom_fork_count": 0,
         "by_segment": {},
         "total_confirmed_gross_usd": 0.0,
         "total_gas_usd": 0.0,
@@ -306,6 +295,7 @@ def extract_confirmed_three_leg_facts(
     }
 
     seen_tx_hashes = set()
+    seg_start_blocks: Dict[str, int] = {}
 
     with open(basis_path, "r", encoding="utf-8") as f:
         first_line = f.readline()
@@ -321,6 +311,11 @@ def extract_confirmed_three_leg_facts(
                 continue
             stats["total_rows_scanned"] += 1
             row = json.loads(line)
+
+            # Store pool details into pool_meta_all
+            for p_k, p_v in row.get("pool_details", {}).items():
+                if isinstance(p_v, dict):
+                    pool_meta_all[p_k.lower()] = p_v
 
             sc = row.get("swap_count", 0)
             if sc != 3:
@@ -338,10 +333,22 @@ def extract_confirmed_three_leg_facts(
                 continue
             seen_tx_hashes.add(tx_hash)
 
+            segment = row.get("segment", "UNKNOWN")
+            stats["by_segment"].setdefault(segment, 0)
+            stats["by_segment"][segment] += 1
+
+            blk = row.get("block_number", 0)
+            if segment not in seg_start_blocks or blk < seg_start_blocks[segment]:
+                seg_start_blocks[segment] = blk
+
             pools = row.get("pools", [])
             tokens = row.get("tokens", [])
             cycle_tok = row.get("cycle_token", "")
             pool_details = row.get("pool_details", {})
+
+            if row.get("all_legs_in_watchlist"):
+                for p in pools:
+                    whitelist_pools_all.add(p.lower())
 
             is_closed, reject_reason, ordered_pools, ordered_tokens, legs, is_rev = resolve_cycle_legs(
                 pools, tokens, cycle_tok, pool_details
@@ -369,27 +376,37 @@ def extract_confirmed_three_leg_facts(
                 hook_policy_status = (
                     "HOOK_RESOLVED_OR_CLEAN" if not has_nonzero_hook else "HOOK_REQUIRING_POLICY"
                 )
+                venues = [l["venue"] for l in norm_legs]
             else:
-                stats["non_closed_or_unknown_metadata_count"] += 1
+                stats["unclosed_cycle_count"] += 1
+                main_reason = reject_reason.split()[0] if reject_reason else "UNKNOWN"
+                stats["unclosed_reasons_breakdown"].setdefault(main_reason, 0)
+                stats["unclosed_reasons_breakdown"][main_reason] += 1
+
                 norm_pools = ordered_pools
                 norm_tokens = ordered_tokens
-                canonical_key = f"UNKNOWN_ROUTE_KEY_{reject_reason}"
+                canonical_key = f"UNCLOSED_KEY_{main_reason}"
                 norm_legs = [asdict(l) for l in legs]
                 all_resolved = False
                 fee_resolved = False
+                has_nonzero_hook = False
                 hook_policy_status = "UNKNOWN_METADATA_INCOMPLETE"
+                venues = [pool_meta_all.get(p.lower(), {}).get("venue", "UNKNOWN") for p in pools]
 
-            segment = row.get("segment", "UNKNOWN")
-            stats["by_segment"].setdefault(segment, 0)
-            stats["by_segment"][segment] += 1
+            venue_combo = "+".join(sorted(venues))
+            is_std_v3 = len(venues) == 3 and all(v == "uniswap_v3" for v in venues)
+            is_std_clean = (
+                is_closed
+                and len(venues) == 3
+                and all(v in ("uniswap_v3", "uniswap_v4") for v in venues)
+                and not has_nonzero_hook
+            )
 
-            all_legs_in_watchlist = bool(row.get("all_legs_in_watchlist", False))
-            whitelist_supported = is_closed and all_legs_in_watchlist and all_resolved
-            tax_status = "TAX_UNVERIFIED_OFFLINE"
+            all_legs_in_wl = bool(row.get("all_legs_in_watchlist", False))
+            wl_supported = is_closed and all_legs_in_wl and all_resolved
 
-            qb_state_coverage = "UNKNOWN_NO_HISTORICAL_TICK_STATE"
-            qb_plus_1_coverage = "UNKNOWN_NO_HISTORICAL_TICK_STATE"
-            causal_input_proven = False
+            if wl_supported:
+                stats["whitelist_supported_count"] += 1
 
             gross = row.get("confirmed_gross_usd")
             gas = row.get("gas_usd")
@@ -398,20 +415,33 @@ def extract_confirmed_three_leg_facts(
             if net is not None:
                 stats["net_known_count"] += 1
                 stats["total_net_usd"] += float(net)
+                if is_std_v3:
+                    stats["standard_v3_pure_count"] += 1
+                    stats["standard_v3_pure_net_usd"] += float(net)
             else:
                 stats["net_unknown_count"] += 1
+                if is_std_v3:
+                    stats["standard_v3_pure_count"] += 1
+
+            if is_std_clean:
+                stats["standard_uniswap_clean_count"] += 1
+            elif is_closed:
+                stats["custom_fork_count"] += 1
 
             if gross is not None:
                 stats["total_confirmed_gross_usd"] += float(gross)
             if gas is not None:
                 stats["total_gas_usd"] += float(gas)
 
+            blk_delta = blk - seg_start_blocks.get(segment, blk)
+
             fact = ConfirmedThreeLegTxFact(
                 tx_hash=tx_hash,
-                block_number=row.get("block_number", 0),
+                block_number=blk,
                 transaction_index=row.get("transaction_index", 0),
                 segment=segment,
-                actual_timestamp=None,  # No raw block header timestamp in basis jsonl
+                actual_timestamp=None,
+                block_delta_from_seg_start=blk_delta,
                 invoker_from=row.get("invoker_from", "UNKNOWN"),
                 invoker_to=row.get("invoker_to", "UNKNOWN"),
                 cycle_token=cycle_tok,
@@ -420,24 +450,100 @@ def extract_confirmed_three_leg_facts(
                 canonical_route_key=canonical_key,
                 is_reverse_cycle=is_rev,
                 is_closed_cycle=is_closed,
-                reject_reason=reject_reason,
+                unclosed_reason=reject_reason,
                 legs=norm_legs,
                 validation_status=status,
                 confirmed_gross_usd=float(gross) if gross is not None else None,
                 gas_usd=float(gas) if gas is not None else None,
                 net_usd=float(net) if net is not None else None,
                 touches_hooked=bool(row.get("touches_hooked", False)),
-                all_legs_in_watchlist=all_legs_in_watchlist,
+                all_legs_in_watchlist=all_legs_in_wl,
                 all_pools_resolved=all_resolved,
-                whitelist_supported=whitelist_supported,
+                whitelist_supported=wl_supported,
+                venue_combination=venue_combo,
+                is_standard_v3_factory=is_std_v3,
+                is_standard_uniswap_clean=is_std_clean,
+                factory_quote_supported=is_std_clean or is_std_v3,
                 fee_resolved=fee_resolved,
-                tax_status=tax_status,
+                tax_status="TAX_UNVERIFIED_OFFLINE",
                 hook_policy_status=hook_policy_status,
-                qb_state_coverage=qb_state_coverage,
-                qb_plus_1_coverage=qb_plus_1_coverage,
-                causal_input_proven=causal_input_proven,
+                qb_state_coverage="UNKNOWN_NO_HISTORICAL_TICK_STATE",
+                qb_plus_1_coverage="UNKNOWN_NO_HISTORICAL_TICK_STATE",
+                causal_input_proven=False,
             )
             facts.append(fact)
 
     stats["distinct_tx_count"] = len(facts)
-    return facts, stats
+    return facts, stats, pool_meta_all, whitelist_pools_all
+
+
+def export_facts_to_csv(facts: List[ConfirmedThreeLegTxFact], out_csv: Path) -> None:
+    """
+    Exports all 6,640 records to a single CSV with exhaustive per-transaction breakdown.
+    """
+    fieldnames = [
+        "tx_hash",
+        "block_number",
+        "transaction_index",
+        "segment",
+        "block_delta_from_seg_start",
+        "actual_timestamp",
+        "invoker_from",
+        "invoker_to",
+        "cycle_token",
+        "canonical_route_key",
+        "is_closed_cycle",
+        "unclosed_reason",
+        "all_legs_in_watchlist",
+        "whitelist_supported",
+        "venue_combination",
+        "is_standard_v3_factory",
+        "is_standard_uniswap_clean",
+        "factory_quote_supported",
+        "touches_hooked",
+        "confirmed_gross_usd",
+        "gas_usd",
+        "net_usd",
+        "pool_0",
+        "pool_1",
+        "pool_2",
+        "token_0",
+        "token_1",
+        "token_2",
+    ]
+    with open(out_csv, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for fact in facts:
+            writer.writerow(
+                {
+                    "tx_hash": fact.tx_hash,
+                    "block_number": fact.block_number,
+                    "transaction_index": fact.transaction_index,
+                    "segment": fact.segment,
+                    "block_delta_from_seg_start": fact.block_delta_from_seg_start,
+                    "actual_timestamp": "UNKNOWN",
+                    "invoker_from": fact.invoker_from,
+                    "invoker_to": fact.invoker_to,
+                    "cycle_token": fact.cycle_token,
+                    "canonical_route_key": fact.canonical_route_key,
+                    "is_closed_cycle": fact.is_closed_cycle,
+                    "unclosed_reason": fact.unclosed_reason or "",
+                    "all_legs_in_watchlist": fact.all_legs_in_watchlist,
+                    "whitelist_supported": fact.whitelist_supported,
+                    "venue_combination": fact.venue_combination,
+                    "is_standard_v3_factory": fact.is_standard_v3_factory,
+                    "is_standard_uniswap_clean": fact.is_standard_uniswap_clean,
+                    "factory_quote_supported": fact.factory_quote_supported,
+                    "touches_hooked": fact.touches_hooked,
+                    "confirmed_gross_usd": fact.confirmed_gross_usd if fact.confirmed_gross_usd is not None else "",
+                    "gas_usd": fact.gas_usd if fact.gas_usd is not None else "",
+                    "net_usd": fact.net_usd if fact.net_usd is not None else "",
+                    "pool_0": fact.ordered_pools[0] if len(fact.ordered_pools) > 0 else "",
+                    "pool_1": fact.ordered_pools[1] if len(fact.ordered_pools) > 1 else "",
+                    "pool_2": fact.ordered_pools[2] if len(fact.ordered_pools) > 2 else "",
+                    "token_0": fact.ordered_tokens[0] if len(fact.ordered_tokens) > 0 else "",
+                    "token_1": fact.ordered_tokens[1] if len(fact.ordered_tokens) > 1 else "",
+                    "token_2": fact.ordered_tokens[2] if len(fact.ordered_tokens) > 2 else "",
+                }
+            )

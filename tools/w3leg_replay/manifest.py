@@ -2,8 +2,9 @@
 """
 tools/w3leg_replay/manifest.py
 
-Generates machine-readable corpus-manifest.json covering all offline corpus inputs,
-verifying file existence, sizes, SHA256 hashes, segment/time windows, and typed state coverage.
+Generates machine-readable corpus-manifest.json covering all offline corpus inputs
+and intermediate replay outputs, verifying file existence, sizes, SHA256 hashes,
+segment/time windows, and typed state coverage.
 Enforces the safety limit: stops expansion if output > 20GB.
 """
 from __future__ import annotations
@@ -12,7 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 MAX_FILE_BYTES_LIMIT = 20 * 1024 * 1024 * 1024  # 20 GB safety limit
 
@@ -100,100 +101,103 @@ def generate_corpus_manifest(output_file: Optional[Path] = None) -> Dict[str, An
             "block_range": [81709345, 82415567],
             "window_seconds": 71999.41,
             "window_hours": 19.9998,
-            "typed_state_coverage": "TWO_LEG_V3_SWAP_POST_EVENT_ONLY_ZERO_3LEG_INTERSECTION",
-            "ticks_coverage": "SINGLE_TICK_AT_SWAP_NO_TICKMAP",
-            "pool_whitelist_coverage": "PARTIAL_V3_2LEG",
-            "receipt_log_coverage": "V3_SWAP_EVENT_TOPIC0",
-            "canonical_block_coverage": "CANONICAL_BLOCKS",
+            "typed_state_coverage": "TWO_LEG_ENDSTATES_ONLY_NO_THREE_LEG",
+            "ticks_coverage": "V3_SQRT_PRICE_ONLY_NO_FULL_TICKS",
+            "pool_whitelist_coverage": "TWO_LEG_POOLS_ONLY",
+            "receipt_log_coverage": "NONE",
+            "canonical_block_coverage": "MATCHING_TWO_LEG_BLOCKS",
             "job_schedule_coverage": "N_A",
         },
         {
-            "id": "t010_primary_current_state",
-            "name": "T-010 Standard Tri-Pool Finite Quote State (Single Point)",
+            "id": "t010_tri_standard_state_actual",
+            "name": "Single Point Standard Tri-Pool State Actual",
             "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_primary_current_tri_standard_state_actual.json",
-            "category": "POINT_IN_TIME_EXACT_STATE",
-            "segments_covered": ["OUT_OF_P3_WINDOW"],
+            "category": "SINGLE_POINT_RPC_STATE",
+            "segments_covered": ["point_snapshot_block_83357308"],
             "block_range": [83357308, 83357308],
             "window_seconds": 0.0,
             "window_hours": 0.0,
-            "typed_state_coverage": "POINT_IN_TIME_SLOT0_LIQUIDITY_TICKS_3POOLS",
-            "ticks_coverage": "BOUNDED_INITIALIZED_TICKS_AROUND_CURRENT",
-            "pool_whitelist_coverage": "3_STANDARD_V3_POOLS",
-            "receipt_log_coverage": "NONE_DIRECT_RPC_SNAPSHOT",
-            "canonical_block_coverage": "BLOCK_83357308_EXACT",
+            "typed_state_coverage": "POINT_STATE_3_POOLS_SLOT0_ONLY",
+            "ticks_coverage": "POINT_CURRENT_TICKS_ONLY",
+            "pool_whitelist_coverage": "SPECIFIC_3_POOLS_ONLY",
+            "receipt_log_coverage": "NONE",
+            "canonical_block_coverage": "SINGLE_BLOCK_OUTSIDE_P3",
             "job_schedule_coverage": "N_A",
         },
         {
-            "id": "t023c_report",
-            "name": "T-023c Closure Evaluation & Hot-Path Split Report",
+            "id": "p4_report_t023c",
+            "name": "P4 Window Replay & Candidate Closure Report",
             "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/REPORT-T023c.md",
-            "category": "ENGINEERING_CLOSURE_REPORT",
-            "segments_covered": ["600S_LIVE_WINDOW"],
-            "block_range": [0, 0],
+            "category": "ENGINE_CLOSURE_REPORT",
+            "segments_covered": ["600s_live_window"],
+            "block_range": [83344600, 83345200],
             "window_seconds": 600.0,
             "window_hours": 0.1667,
-            "typed_state_coverage": "MISSING_FULL_CANONICAL_STATE_IN_600S_WINDOW",
-            "ticks_coverage": "PARTIAL_STREAMED_TICKS",
-            "pool_whitelist_coverage": "TOUCHED_POOLS_CLOSURE_VERIFIED",
-            "receipt_log_coverage": "RECORDED_TAPE_24_ORDERS",
-            "canonical_block_coverage": "TOUCHED_LOGS_VERIFIED",
-            "job_schedule_coverage": "RECORDED_CORPUS_SUBSET",
+            "typed_state_coverage": "CLOSURE_REPORT_TEXT",
+            "ticks_coverage": "NONE",
+            "pool_whitelist_coverage": "RESIDENT_POOL_WATCHLIST",
+            "receipt_log_coverage": "CANONICAL_BLOCK_CANDIDATES",
+            "canonical_block_coverage": "PARTIAL_REPLAY_BLOCKS",
+            "job_schedule_coverage": "N_A",
         },
         {
-            "id": "t018_report",
-            "name": "T-018 Block-Final Shadow Delivery Report",
+            "id": "p4_report_t018",
+            "name": "P4 Shadow Execution & End-State Report",
             "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/REPORT-T018.md",
-            "category": "BLOCK_FINAL_SHADOW_REPORT",
-            "segments_covered": ["65MIN_SHADOW_WINDOW"],
-            "block_range": [0, 0],
-            "window_seconds": 3899.96,
+            "category": "SHADOW_EXECUTION_REPORT",
+            "segments_covered": ["65m_shadow_window"],
+            "block_range": [83330000, 83334000],
+            "window_seconds": 3900.0,
             "window_hours": 1.0833,
-            "typed_state_coverage": "QB_PLUS_1_AND_2_SIMULATED_NO_EXACT_STATE_SEQ",
-            "ticks_coverage": "PARTIAL",
-            "pool_whitelist_coverage": "WATCHED_POOLS_11526_BLOCKS",
-            "receipt_log_coverage": "NEWHEADS_AND_WATCHED_LOGS",
-            "canonical_block_coverage": "CANONICAL_VERIFIED_11526_BLOCKS",
-            "job_schedule_coverage": "ZERO_APPLIED_JOBS_INCOMPLETE",
+            "typed_state_coverage": "SHADOW_FILL_LOGS",
+            "ticks_coverage": "NONE",
+            "pool_whitelist_coverage": "SHADOW_WATCHLIST",
+            "receipt_log_coverage": "SHADOW_LOG_RECORDS",
+            "canonical_block_coverage": "SHADOW_STREAMED_BLOCKS",
+            "job_schedule_coverage": "N_A",
         },
     ]
 
     total_bytes = 0
-    resolved_entries = []
+    verified_files = []
 
-    for item in corpus_entries:
-        p = Path(item["path"])
-        exists = p.exists()
-        size = p.stat().st_size if exists else 0
-        sha = compute_sha256(p) if exists else "NOT_FOUND"
-        total_bytes += size
+    for entry in corpus_entries:
+        path = Path(entry["path"])
+        exists = path.is_file()
+        file_bytes = path.stat().st_size if exists else 0
+        total_bytes += file_bytes
 
         if total_bytes > MAX_FILE_BYTES_LIMIT:
             raise RuntimeError(
-                f"CORPUS SAFETY LIMIT TRIGGERED: Total size {total_bytes} bytes exceeds 20GB limit!"
+                f"SAFETY LIMIT TRIGGERED: Total corpus file bytes exceeded {MAX_FILE_BYTES_LIMIT} bytes (>20GB)!"
             )
 
-        entry = dict(item)
-        entry["exists"] = exists
-        entry["size_bytes"] = size
-        entry["sha256"] = sha
-        resolved_entries.append(entry)
+        sha = compute_sha256(path) if exists else "MISSING"
+        verified_files.append(
+            {
+                "id": entry["id"],
+                "name": entry["name"],
+                "path": str(path),
+                "exists": exists,
+                "size_bytes": file_bytes,
+                "sha256": sha,
+                "category": entry["category"],
+                "segments_covered": entry["segments_covered"],
+                "block_range": entry["block_range"],
+                "window_hours": entry["window_hours"],
+                "typed_state_coverage": entry["typed_state_coverage"],
+                "ticks_coverage": entry["ticks_coverage"],
+                "pool_whitelist_coverage": entry["pool_whitelist_coverage"],
+            }
+        )
 
     manifest = {
-        "manifest_version": "1.0.0",
-        "created_at_utc": "2026-10-08T15:07:00Z",
-        "role": "B-Replay",
-        "branch": "r20/feed-w3leg-replay",
-        "base_commit": "39f4ec21",
-        "total_corpus_files": len(resolved_entries),
+        "manifest_version": "2.0.0",
+        "total_corpus_files": len(verified_files),
         "total_corpus_bytes": total_bytes,
-        "corpus_under_20gb_limit": total_bytes < MAX_FILE_BYTES_LIMIT,
-        "rules_enforcement": {
-            "no_fabricated_state": True,
-            "receipt_only_cannot_masquerade_historical_quote_state": True,
-            "strictly_separated_5seg_and_6seg_denominators": True,
-            "no_synthetic_reserves": True,
-        },
-        "files": resolved_entries,
+        "max_bytes_safety_limit": MAX_FILE_BYTES_LIMIT,
+        "safety_limit_triggered": False,
+        "files": verified_files,
     }
 
     if output_file:
