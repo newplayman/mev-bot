@@ -452,26 +452,40 @@ struct TickDecimalEntry {
     tuples: Vec<(i32, String)>,
     estimated_heap: usize,
 }
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TickDecimalCacheStats {
+    pub hits: u64,
+    pub misses: u64,
+    pub fallbacks: u64,
+    pub evictions: u64,
+}
 #[derive(Default)]
 struct TickDecimalCache {
     entries: VecDeque<TickDecimalEntry>,
     retained_ticks: usize,
     estimated_heap: usize,
+    diagnostic_stats: Option<TickDecimalCacheStats>,
 }
 impl TickDecimalCache {
     fn prepare(&mut self, ticks: &rh_quote::tick_window::SharedTicks) -> Option<&[(i32,String)]> {
         let identity = ticks.as_ptr_identity();
         if let Some(index) = self.entries.iter().position(|e| e.source.as_ptr_identity() == identity) {
+            if let Some(stats)=&mut self.diagnostic_stats {stats.hits+=1;}
             return Some(&self.entries[index].tuples);
         }
         // Worst-case 40 decimal bytes for i128 plus retained BTree nodes and tuple storage.
         // Bound before allocation; over-budget leaves keep the original streaming path.
+        if let Some(stats)=&mut self.diagnostic_stats {stats.misses+=1;}
         let estimate = ticks.len().checked_mul(128 + std::mem::size_of::<(i32,String)>() + 40)?;
-        if ticks.len() > TICK_DECIMAL_MAX_TICKS || estimate > TICK_DECIMAL_MAX_HEAP { return None; }
+        if ticks.len() > TICK_DECIMAL_MAX_TICKS || estimate > TICK_DECIMAL_MAX_HEAP {
+            if let Some(stats)=&mut self.diagnostic_stats {stats.fallbacks+=1;}
+            return None;
+        }
         while !self.entries.is_empty() && (self.entries.len() >= TICK_DECIMAL_MAX_ENTRIES
             || self.retained_ticks + ticks.len() > TICK_DECIMAL_MAX_TICKS
             || self.estimated_heap + estimate > TICK_DECIMAL_MAX_HEAP) {
             let old = self.entries.pop_front().expect("nonempty bounded cache");
+            if let Some(stats)=&mut self.diagnostic_stats {stats.evictions+=1;}
             self.retained_ticks -= old.source.len();
             self.estimated_heap -= old.estimated_heap;
         }
@@ -838,6 +852,13 @@ pub struct OrderCandidateInputs {
 }
 
 impl OrderCandidateInputs {
+    /// Offline-only opt-in counters. No production JSON/strategy change; disabled by default.
+    pub fn enable_tick_decimal_cache_diagnostics(&mut self) {
+        self.tick_decimal_cache.get_mut().diagnostic_stats=Some(TickDecimalCacheStats::default());
+    }
+    pub fn tick_decimal_cache_diagnostics(&self) -> Option<TickDecimalCacheStats> {
+        self.tick_decimal_cache.borrow().diagnostic_stats
+    }
     #[inline]
     pub fn expected_net_usd(&self) -> f64 {
         self.res.best_net_usd.unwrap_or(0.0)
@@ -3679,6 +3700,33 @@ mod block_final_tests {
     }
 
     #[test]
+    fn tick_decimal_cache_exact_fifo_and_budget_fallback() {
+        use rh_quote::tick_window::SharedTicks;
+        let mut cache=TickDecimalCache::default();
+        let identities:Vec<SharedTicks>=(0..129).map(|_| SharedTicks::default()).collect();
+        for source in identities.iter().take(128) {assert!(cache.prepare(source).is_some());}
+        assert_eq!(cache.entries.len(),128);assert_eq!(cache.retained_ticks,0);
+        assert!(cache.prepare(&identities[128]).is_some());assert_eq!(cache.entries.len(),128);
+        assert!(!cache.entries.iter().any(|e|e.source.as_ptr_identity()==identities[0].as_ptr_identity()));
+        // Replaced/reorg-restored maps, including still-held old allocation, retain exact bytes.
+        for source in &identities {assert_eq!(serde_json::to_vec(cache.prepare(source).unwrap()).unwrap(),b"[]");}
+        let per_tick=128+std::mem::size_of::<(i32,String)>()+40;
+        let largest=TICK_DECIMAL_MAX_HEAP/per_tick;
+        let fits:SharedTicks=(0..largest as i32).map(|i|(i,i128::MIN)).collect();
+        assert!(cache.prepare(&fits).is_some());assert_eq!(cache.estimated_heap,largest*per_tick);
+        let over:SharedTicks=(0..largest as i32+1).map(|i|(i,i128::MAX)).collect();
+        let retained=cache.estimated_heap;assert!(cache.prepare(&over).is_none());assert_eq!(cache.estimated_heap,retained);
+        let total_over:SharedTicks=(0..TICK_DECIMAL_MAX_TICKS as i32+1).map(|i|(i,0)).collect();assert!(cache.prepare(&total_over).is_none());
+    }
+
+    fn original_stream_pool_fingerprint(p:&Pipeline,pool:PoolId)->[u8;32] {
+        let input=pool_final_quote_input_with_ticks(p,pool,false);let ticks=p.lss.windows.get(&pid_key(&pool)).map(|w|&w.window.ticks);
+        let mut bytes=b"rh-pool-quote-input-v3\0".to_vec();
+        serde_json::to_writer(&mut bytes,&PoolQuoteInputView{value:&input,ticks,prepared_ticks:None,depth:0}).unwrap();
+        crate::window::keccak256(&bytes)
+    }
+
+    #[test]
     #[ignore = "explicit cache COW/full-lifecycle microbenchmark, synthetic tick contents"]
     fn tick_decimal_cache_lifecycle_cost() {
         let cfg=Config::default();let wl=watchlist();let pool=PoolId::Address([0xaa;20]);let key=pid_key(&pool);
@@ -3688,8 +3736,9 @@ mod block_final_tests {
                 p.apply_log_state(&sync(0xaa,1,2000));
                 let window=LocalTickWindow{initialized:true,pinned_block:Some(99),ticks:(0..size).map(|i|(i,i as i128)).collect(),..Default::default()};
                 p.lss.windows.insert(key.clone(),LocalWindow::new(window));
+                let started=std::time::Instant::now();let reference=original_stream_pool_fingerprint(&p,pool);let original_stream=started.elapsed().as_nanos();
                 let whole=std::time::Instant::now();
-                let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let miss=started.elapsed().as_nanos();
+                let started=std::time::Instant::now();assert_eq!(reference,BatchPairFingerprintCache::new(&p,&[(pool,pool)]).pool_fingerprints[&pool]);let miss=started.elapsed().as_nanos();
                 let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let hit=started.elapsed().as_nanos();
                 let old=p.lss.windows[&key].window.ticks.as_ptr_identity();
                 let started=std::time::Instant::now();let mut state=p.store.states.get(&pool).cloned();
@@ -3700,9 +3749,35 @@ mod block_final_tests {
                 assert_eq!(first,p.lss.windows[&key].window.ticks.as_ptr_identity());let mutation=started.elapsed().as_nanos();
                 let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let changed=started.elapsed().as_nanos();
                 let started=std::time::Instant::now();p.tick_decimal_cache.replace(TickDecimalCache::default());let last_drop=started.elapsed().as_nanos();
-                println!("TICK_CACHE_LIFECYCLE {{\"ticks\":{size},\"trial\":{trial},\"miss_ns\":{miss},\"hit_ns\":{hit},\"actual_liquidity_double_write_ns\":{mutation},\"changed_ns\":{changed},\"last_drop_ns\":{last_drop},\"whole_ns\":{}}}",whole.elapsed().as_nanos());
+                let started=std::time::Instant::now();drop(p);let owner_drop=started.elapsed().as_nanos();
+                println!("TICK_CACHE_LIFECYCLE {{\"ticks\":{size},\"trial\":{trial},\"original_stream_ns\":{original_stream},\"miss_ns\":{miss},\"hit_ns\":{hit},\"actual_liquidity_double_write_ns\":{mutation},\"changed_ns\":{changed},\"last_drop_ns\":{last_drop},\"owner_final_drop_ns\":{owner_drop},\"whole_ns\":{}}}",whole.elapsed().as_nanos());
             }
         }
+    }
+
+    #[test]
+    #[ignore = "explicit 63-pool cache budget/burst lifecycle microbenchmark, synthetic windows"]
+    fn tick_decimal_cache_budget_burst_lifecycle() {
+        let cfg=Config::default();let wl=watchlist();
+        for size in [1994,10_000] {for changed in [0,1,63] {for trial in 0..4 {
+            let mut old=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+            let mut new=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);new.enable_tick_decimal_cache_diagnostics();
+            let pools:Vec<_>=(1..=63).map(|i|PoolId::Address([i;20])).collect();
+            for pool in &pools {
+                let local=LocalWindow::new(LocalTickWindow{initialized:true,pinned_block:Some(99),ticks:(0..size).map(|i|(i,i as i128)).collect(),..Default::default()});
+                old.lss.windows.insert(pid_key(pool),local.clone());new.lss.windows.insert(pid_key(pool),local);
+            }
+            let pairs:Vec<_>=pools.iter().map(|pool|(*pool,*pool)).collect();
+            let start=std::time::Instant::now();let before:Vec<_>=pools.iter().map(|pool|original_stream_pool_fingerprint(&old,*pool)).collect();
+            for pool in pools.iter().take(changed) {assert!(old.lss.apply_liquidity_delta(&pid_key(pool),-60,60,7,Some(100),Some(0),None,Some(3)));}
+            let after:Vec<_>=pools.iter().map(|pool|original_stream_pool_fingerprint(&old,*pool)).collect();drop(old);let old_whole=start.elapsed().as_nanos();
+            let start=std::time::Instant::now();let cache=BatchPairFingerprintCache::new(&new,&pairs);
+            for (pool,reference) in pools.iter().zip(&before) {assert_eq!(cache.pool_fingerprints[pool],*reference);}drop(cache);
+            let phase=std::time::Instant::now();for pool in pools.iter().take(changed) {assert!(new.lss.apply_liquidity_delta(&pid_key(pool),-60,60,7,Some(100),Some(0),None,Some(3)));}let mutation=phase.elapsed().as_nanos();
+            let cache=BatchPairFingerprintCache::new(&new,&pairs);for (pool,reference) in pools.iter().zip(&after) {assert_eq!(cache.pool_fingerprints[pool],*reference);}drop(cache);
+            let stats=new.tick_decimal_cache_diagnostics().unwrap();let phase=std::time::Instant::now();drop(new);let final_drop=phase.elapsed().as_nanos();let new_whole=start.elapsed().as_nanos();
+            println!("TICK_CACHE_BURST {{\"ticks_per_pool\":{size},\"pools\":63,\"changed_pools\":{changed},\"trial\":{trial},\"original_leaf_hash_lifecycle_ns\":{old_whole},\"cache_hash_lifecycle_ns\":{new_whole},\"actual_liquidity_burst_ns\":{mutation},\"owner_final_drop_ns\":{final_drop},\"hits\":{},\"misses\":{},\"fallbacks\":{},\"evictions\":{}}}",stats.hits,stats.misses,stats.fallbacks,stats.evictions);
+        }}}
     }
 
     #[test]
