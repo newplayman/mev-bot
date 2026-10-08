@@ -1,0 +1,12 @@
+{
+  "task": "T-003",
+  "budget_calls": 5000,
+  "budget_bytes": 5368709120,
+  "providers": {},
+  "calls_total": 0,
+  "bytes_written": 0,
+  "formal_collection_started": false,
+  "note": "Framework/mock validation only; endpoint credentials and URLs are never stored here.",
+  "data_bytes": 35041,
+  "data_file_count": 16
+}

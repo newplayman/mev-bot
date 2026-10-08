@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PoolTogether T-003 census raw and derived record",
+  "type": "object",
+  "properties": {
+    "chain": {"enum": ["base", "optimism"]},
+    "block_number": {"type": ["integer", "null"], "minimum": 0},
+    "block_timestamp": {"type": ["string", "null"], "format": "date-time"},
+    "pair": {"type": ["string", "null"]},
+    "tx_hash": {"type": ["string", "null"]},
+    "tx_from": {"type": ["string", "null"]},
+    "called_contract": {"type": ["string", "null"]},
+    "auction_started_at": {"type": ["string", "null"], "format": "date-time"},
+    "auction_age_seconds": {"type": ["number", "null"]},
+    "amount_in_raw": {"type": ["string", "null"]},
+    "amount_out_raw": {"type": ["string", "null"]},
+    "gross_profit_usd": {"type": ["number", "null"]},
+    "gas_cost_usd": {"type": ["number", "null"]},
+    "net_profit_usd": {"type": ["number", "null"]},
+    "dex_price_source": {"type": ["string", "null"]},
+    "pricing_status": {"enum": ["same_block_priced", "unpriced", "incomplete"]},
+    "unknown_reason": {"type": ["string", "null"]}
+  },
+  "required": ["chain", "block_number", "tx_hash", "tx_from", "pair", "pricing_status"]
+}
