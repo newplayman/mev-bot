@@ -29,9 +29,13 @@ fn u64v(v: Option<&Value>, name: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("{name} invalid uint64"))
 }
 fn u256v(v: Option<&Value>, name: &str) -> Result<U256, String> {
+    let v = v.ok_or_else(|| format!("{name} missing"))?;
+    if let Some(value) = v.as_u64() {
+        return Ok(U256::from(value));
+    }
     let s = v
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("{name} missing"))?;
+        .as_str()
+        .ok_or_else(|| format!("{name} must be a JSON integer or hex string"))?;
     U256::from_str_radix(s.strip_prefix("0x").unwrap_or(s), 16)
         .map_err(|e| format!("{name} invalid uint256: {e}"))
 }
@@ -358,6 +362,26 @@ mod tests {
         assert_eq!(u64v(Some(&json!("0x2a")), "n").unwrap(), 42);
         assert!(u64v(None, "n").is_err());
         assert!(u64v(Some(&json!("0xzz")), "n").is_err());
+    }
+
+    #[test]
+    fn captured_t008_kind3_header_accepts_numeric_base_fee_l1() {
+        // Header fragment copied from feed seq 83262695 in the locally captured
+        // T008 JSONL. The signed L2 payload is intentionally omitted.
+        let event = json!({"raw":include_str!("../fixtures/t008-kind3-header.json")});
+        let raw = raw_frame(&event).unwrap();
+        let header = raw["messages"][0]
+            .pointer("/message/message/header")
+            .expect("captured inner L1IncomingMessage header");
+        assert_eq!(header["kind"], 3);
+        assert_eq!(header["blockNumber"], 26147244u64);
+        assert_eq!(header["baseFeeL1"], 0);
+        assert_eq!(
+            u256v(header.get("baseFeeL1"), "L1 baseFeeL1").unwrap(),
+            U256::ZERO
+        );
+        assert_eq!(u256v(Some(&json!(42)), "numeric").unwrap(), U256::from(42));
+        assert_eq!(u256v(Some(&json!("0x2a")), "hex").unwrap(), U256::from(42));
     }
 
     #[test]
