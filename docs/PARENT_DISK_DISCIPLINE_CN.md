@@ -1,0 +1,1 @@
+用户18:52Z新指令：本线Mac唯一共享 CARGO_TARGET_DIR=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target-census，禁新target-*。本批safemulti仍仅编辑静态审，禁tests/build。后续另获授权节点/data构建在二进制复制结果/记SHA后，仅该次target/和cargo-home/可按用户此次指令删，源/二进制/结果/日志保留；共享registry不复制。其它删除禁令不解除。Mac共享目录>40G、节点根>80%/data>85%告警；root>85停own。本文件是调度反馈，读后交付里回报知悉，父不假设你已收到。

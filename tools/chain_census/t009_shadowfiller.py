@@ -20,6 +20,7 @@ Strict Rules:
 from __future__ import annotations
 
 import argparse
+import collections
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import hashlib
@@ -990,6 +991,7 @@ class OrderMetadata:
     first_seen_block: int = 0
     first_seen_epoch: float = field(default_factory=time.time)
     has_native_wrapper_proof: bool = False
+    wrapped_output_token: Optional[str] = None
 
     def __post_init__(self):
         if hasattr(self, "base_input") and isinstance(self.base_input, tuple) and len(self.base_input) > 1:
@@ -1066,9 +1068,18 @@ class ActivePendingOrdersQueue:
         used_nonces: Optional[Set[Any]] = None,
         fill_events: Optional[Dict[str, Any]] = None,
         invalidated_nonces: Optional[Set[int]] = None,
+        is_offline_replay: bool = True,
+        runtime_clock: Optional[Any] = None,
     ) -> List[BlockEvaluationRecord]:
         records: List[BlockEvaluationRecord] = []
         orders_to_remove: List[str] = []
+
+        def get_completed_timestamp(duration_s: float) -> float:
+            if is_offline_replay:
+                return evaluation_node_epoch + duration_s
+            clock_fn = runtime_clock or time.time
+            return float(clock_fn())
+
 
         for o_hash, order in list(self.orders.items()):
             # 1. Nonce check
@@ -1121,7 +1132,8 @@ class ActivePendingOrdersQueue:
 
             is_blocked = decay_res["is_exclusive_blocked"]
             if is_blocked:
-                calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
+                calc_duration_s = time.perf_counter() - calc_t0
+                calc_duration_ms = calc_duration_s * 1000.0
                 records.append(
                     BlockEvaluationRecord(
                         block_number=block_number,
@@ -1140,7 +1152,7 @@ class ActivePendingOrdersQueue:
                         net_profit_raw=None,
                         can_claim_net_positive=False,
                         quote_calc_duration_ms=calc_duration_ms,
-                        quote_completed_timestamp=evaluation_node_epoch + (calc_duration_ms / 1000.0),
+                        quote_completed_timestamp=get_completed_timestamp(calc_duration_s),
                         on_chain_fill_detected=False,
                         fill_timestamp=None,
                         first_profitable_claimable=False,
@@ -1156,7 +1168,8 @@ class ActivePendingOrdersQueue:
 
             # Native wrapper proof check
             if order.output_token == NATIVE_TOKEN_ZERO and not getattr(order, "has_native_wrapper_proof", False):
-                calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
+                calc_duration_s = time.perf_counter() - calc_t0
+                calc_duration_ms = calc_duration_s * 1000.0
                 records.append(
                     BlockEvaluationRecord(
                         block_number=block_number,
@@ -1175,7 +1188,7 @@ class ActivePendingOrdersQueue:
                         net_profit_raw=None,
                         can_claim_net_positive=False,
                         quote_calc_duration_ms=calc_duration_ms,
-                        quote_completed_timestamp=evaluation_node_epoch + (calc_duration_ms / 1000.0),
+                        quote_completed_timestamp=get_completed_timestamp(calc_duration_s),
                         on_chain_fill_detected=False,
                         fill_timestamp=None,
                         first_profitable_claimable=False,
@@ -1191,7 +1204,8 @@ class ActivePendingOrdersQueue:
                 order.base_input, order.decay_start_block, order.starting_base_fee,
                 block_number, base_fee, int(order.cosigner_data[3]))
             if input_amount is None or input_amount <= 0:
-                calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
+                calc_duration_s = time.perf_counter() - calc_t0
+                calc_duration_ms = calc_duration_s * 1000.0
                 reason = input_status if input_amount is None else "INPUT_AMOUNT_NONPOSITIVE"
                 records.append(BlockEvaluationRecord(
                     order_hash=o_hash, block_number=block_number, block_hash=block_hash,
@@ -1199,8 +1213,9 @@ class ActivePendingOrdersQueue:
                     exclusivity_status=decay_res["exclusivity_status"], required_output_raw=req_out,
                     gas_status="GAS_UNMEASURED", typed_failure_reason=reason,
                     missing_quote_reason=reason, quote_calc_duration_ms=calc_duration_ms,
-                    quote_completed_timestamp=evaluation_node_epoch + calc_duration_ms / 1000.0))
+                    quote_completed_timestamp=get_completed_timestamp(calc_duration_s)))
                 continue
+
             order.input_amount = input_amount
 
             # 5. Routing & Quote Evaluation
@@ -1208,6 +1223,8 @@ class ActivePendingOrdersQueue:
             quote_failures: List[str] = []
             t_in = normalize_address(order.input_token)
             t_out = normalize_address(order.output_token)
+            if t_out == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False):
+                t_out = normalize_address(getattr(order, "wrapped_output_token", None) or WETH_ADDR)
 
             for p in pools_catalog.values():
                 p0 = normalize_address(p.token0)
@@ -1264,9 +1281,7 @@ class ActivePendingOrdersQueue:
 
             calc_duration_s = time.perf_counter() - calc_t0
             calc_duration_ms = calc_duration_s * 1000.0
-            completed_ts = evaluation_node_epoch + calc_duration_s
-            if abs(evaluation_node_epoch - time.time()) < 86400:
-                completed_ts = max(time.time(), completed_ts)
+            completed_ts = get_completed_timestamp(calc_duration_s)
 
             # 7. Fill Timing
             fill_detected = False
@@ -1644,13 +1659,10 @@ class NodeRpcTransport:
             raise RuntimeError(f"RPC_CALL_FAILED:{method}:{type(exc).__name__}:{exc}") from exc
 
     def call_batch(self, calls: List[Tuple[str, List[Any]]], timeout: float = 5.0) -> List[Dict[str, Any]]:
-        """Executes a JSON-RPC 2.0 batch in a single HTTP round-trip with transparent fallback."""
+        """Executes a JSON-RPC 2.0 batch in a single HTTP round-trip with strict failclosed validation."""
         assert_no_forbidden_feed(self.rpc_url)
         if not calls:
             return []
-        if len(calls) == 1:
-            method, params = calls[0]
-            return [self.call(method, params, timeout=timeout)]
 
         batch_payload = []
         id_to_idx: Dict[int, int] = {}
@@ -1667,39 +1679,52 @@ class NodeRpcTransport:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read(20000001)
-            if len(raw) > 20000000:
-                raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
-            parsed = json.loads(raw.decode("utf-8"))
-            if not isinstance(parsed, list):
-                # Fallback to sequential if server returned single dict
-                results = []
-                for method, params in calls:
-                    results.append(self.call(method, params, timeout=timeout))
-                return results
+        except Exception as exc:
+            raise RuntimeError(f"RPC_BATCH_CALL_FAILED:{type(exc).__name__}:{exc}") from exc
 
-            results: List[Optional[Dict[str, Any]]] = [None] * len(calls)
-            for item in parsed:
-                if not isinstance(item, dict):
-                    continue
-                resp_id = item.get("id")
-                if resp_id in id_to_idx:
-                    idx = id_to_idx[resp_id]
-                    if item.get("error"):
-                        raise RuntimeError(f"RPC_ERROR:{item['error']}")
-                    if "result" not in item:
-                        raise RuntimeError("RPC_RESULT_MISSING")
-                    results[idx] = item
-            for idx, res in enumerate(results):
-                if res is None:
-                    method, params = calls[idx]
-                    results[idx] = self.call(method, params, timeout=timeout)
-            return [r for r in results if r is not None]
-        except Exception:
-            # Transparent fallback to sequential calls on batch failure/unsupported mock
-            results = []
-            for method, params in calls:
-                results.append(self.call(method, params, timeout=timeout))
-            return results
+        if len(raw) > 20000000:
+            raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
+
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError(f"RPC_BATCH_INVALID_JSON:{type(exc).__name__}:{exc}") from exc
+
+        if not isinstance(parsed, list):
+            if isinstance(parsed, dict) and parsed.get("error"):
+                raise RuntimeError(f"RPC_BATCH_ROOT_ERROR:{parsed['error']}")
+            raise RuntimeError(f"RPC_BATCH_RESPONSE_NOT_LIST:got={type(parsed).__name__}")
+
+        if len(parsed) != len(calls):
+            raise RuntimeError(f"RPC_BATCH_SIZE_MISMATCH:expected={len(calls)}:actual={len(parsed)}")
+
+        results: List[Optional[Dict[str, Any]]] = [None] * len(calls)
+        seen_ids: Set[int] = set()
+        for item in parsed:
+            if not isinstance(item, dict):
+                raise RuntimeError(f"RPC_BATCH_ITEM_NOT_DICT:got={type(item).__name__}")
+            if "id" not in item:
+                raise RuntimeError("RPC_BATCH_ITEM_MISSING_ID")
+            resp_id = item["id"]
+            if resp_id in seen_ids:
+                raise RuntimeError(f"RPC_BATCH_DUPLICATE_ID:{resp_id}")
+            seen_ids.add(resp_id)
+            if resp_id not in id_to_idx:
+                raise RuntimeError(f"RPC_BATCH_UNKNOWN_ID:{resp_id}")
+            if item.get("error"):
+                raise RuntimeError(f"RPC_BATCH_ITEM_ERROR:id={resp_id}:{item['error']}")
+            if "result" not in item:
+                raise RuntimeError(f"RPC_BATCH_ITEM_MISSING_RESULT:id={resp_id}")
+            idx = id_to_idx[resp_id]
+            results[idx] = item
+
+        for idx, res in enumerate(results):
+            if res is None:
+                expected_id = batch_payload[idx]["id"]
+                raise RuntimeError(f"RPC_BATCH_MISSING_RESPONSE_FOR_ID:{expected_id}:method={calls[idx][0]}")
+
+        return [r for r in results if r is not None]
+
 
     def get_latest_block(self) -> Dict[str, Any]:
         res = self.call("eth_getBlockByNumber", ["latest", False])
@@ -1827,12 +1852,54 @@ class ShadowFillerRuntime:
         self.orders_by_hash: Dict[str, OrderMetadata] = {}
         self.resolved_verified_hashes: Set[str] = set()
         self.request_id_to_hash: Dict[str, str] = {}
-        # Caching layers: immutable contract metadata and blockhash-pinned call cache
+        # Caching layers: immutable contract metadata and bounded blockhash-pinned call cache (<=128 blocks)
+        self._max_cache_blocks = 128
         self._pool_immutable_cache: Dict[str, Dict[str, Any]] = {}
         self._pinned_call_cache: Dict[Tuple[str, str, str], str] = {}
+        self._fill_logs_cache: Dict[Tuple[int, str], List[Any]] = {}
+        self._cache_block_order: collections.deque[str] = collections.deque()
+        self._cache_block_set: Set[str] = set()
+        self._pinned_keys_by_block: Dict[str, Set[Tuple[str, str, str]]] = collections.defaultdict(set)
+        self._fill_logs_keys_by_block: Dict[str, Set[Tuple[int, str]]] = collections.defaultdict(set)
         self._recent_block_hashes: List[str] = []
         self._verified_chain_id: Optional[str] = None
-        self._fill_logs_cache: Dict[Tuple[int, str], List[Any]] = {}
+
+    def _touch_block_cache(self, b_hash: str) -> None:
+        clean = b_hash.lower()
+        if clean not in self._cache_block_set:
+            self._cache_block_set.add(clean)
+            self._cache_block_order.append(clean)
+            while len(self._cache_block_order) > self._max_cache_blocks:
+                evict = self._cache_block_order.popleft()
+                self._cache_block_set.discard(evict)
+                for pk in self._pinned_keys_by_block.pop(evict, set()):
+                    self._pinned_call_cache.pop(pk, None)
+                for lk in self._fill_logs_keys_by_block.pop(evict, set()):
+                    self._fill_logs_cache.pop(lk, None)
+
+    def _store_pinned_call(self, key: Tuple[str, str, str], val: str) -> None:
+        b_hash = key[2].lower()
+        self._touch_block_cache(b_hash)
+        self._pinned_call_cache[key] = val
+        self._pinned_keys_by_block[b_hash].add(key)
+
+    def _store_fill_logs(self, key: Tuple[int, str], val: List[Any]) -> None:
+        b_hash = key[1].lower()
+        self._touch_block_cache(b_hash)
+        self._fill_logs_cache[key] = val
+        self._fill_logs_keys_by_block[b_hash].add(key)
+
+    def get_cache_stats(self) -> Dict[str, Any]:
+        pinned_bytes = sum(len(k[0]) + len(k[1]) + len(k[2]) + len(v) for k, v in self._pinned_call_cache.items())
+        fill_bytes = sum(len(k[1]) + len(json.dumps(v)) for k, v in self._fill_logs_cache.items())
+        return {
+            "pinned_call_entries": len(self._pinned_call_cache),
+            "pinned_call_bytes_approx": pinned_bytes,
+            "fill_logs_entries": len(self._fill_logs_cache),
+            "fill_logs_bytes_approx": fill_bytes,
+            "tracked_blocks_count": len(self._cache_block_order),
+            "max_blocks_limit": self._max_cache_blocks,
+        }
 
     def _pinned_call(self, to: str, data: str, block_hash: str) -> str:
         key = (to.lower(), data.lower(), block_hash.lower())
@@ -1848,8 +1915,9 @@ class ShadowFillerRuntime:
         result = response.get("result")
         if not isinstance(result, str) or not result.startswith("0x") or len(result) <= 2:
             raise RuntimeError(f"PINNED_ETH_CALL_MISSING_RESULT:{to}:{data[:10]}:{result!r}")
-        self._pinned_call_cache[key] = result
+        self._store_pinned_call(key, result)
         return result
+
 
     def _resolve_order(self, raw_order: Dict[str, Any], head: Dict[str, Any]) -> Tuple[OrderMetadata, Dict[str, Any]]:
         order = decode_and_verify_api_order(raw_order)
@@ -2036,30 +2104,34 @@ class ShadowFillerRuntime:
         if not batch_calls:
             return
 
-        try:
-            batch_results = self.rpc.call_batch(batch_calls)
-            for idx, res in enumerate(batch_results):
-                if idx < len(call_keys):
-                    k = call_keys[idx]
-                    res_hex = res.get("result")
-                    if isinstance(res_hex, str) and res_hex.startswith("0x"):
-                        self._pinned_call_cache[k] = res_hex
-                elif fill_log_needed and idx == len(call_keys):
-                    raw_logs = res.get("result")
-                    if isinstance(raw_logs, list):
-                        self._fill_logs_cache[log_key] = raw_logs
-        except Exception:
-            # Preload failure is non-fatal; subsequent exact calls will query on-demand or fail closed
-            pass
+        batch_results = self.rpc.call_batch(batch_calls)
+        for idx, res in enumerate(batch_results):
+            if idx < len(call_keys):
+                k = call_keys[idx]
+                res_hex = res.get("result")
+                if isinstance(res_hex, str) and res_hex.startswith("0x"):
+                    self._store_pinned_call(k, res_hex)
+                else:
+                    raise RuntimeError(f"PRELOAD_INVALID_RESULT:idx={idx}:result={res_hex!r}")
+            elif fill_log_needed and idx == len(call_keys):
+                raw_logs = res.get("result")
+                if isinstance(raw_logs, list):
+                    self._store_fill_logs(log_key, raw_logs)
+                else:
+                    raise RuntimeError(f"PRELOAD_INVALID_LOGS_RESULT:result={raw_logs!r}")
+
 
     def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
         states: Dict[str, PoolState] = {}
         failures: Dict[str, str] = {}
         seen: Set[str] = set()
         for order in orders:
-            direct = self.catalog.find_direct_pools(order.input_token, order.output_token)
+            t_out_candidate = order.output_token
+            if t_out_candidate == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False):
+                t_out_candidate = normalize_address(getattr(order, "wrapped_output_token", None) or WETH_ADDR)
+            direct = self.catalog.find_direct_pools(order.input_token, t_out_candidate)
             candidates = list(direct)
-            for first, second, _mid in self.catalog.find_two_hop_candidates(order.input_token, order.output_token):
+            for first, second, _mid in self.catalog.find_two_hop_candidates(order.input_token, t_out_candidate):
                 candidates.extend([first, second])
             for meta in candidates:
                 addr = meta["address"]
@@ -2069,13 +2141,16 @@ class ShadowFillerRuntime:
                 try:
                     state = self._pool_state(meta, block_hash)
                     states[addr] = state
-                    for order in orders:
-                        if {order.input_token, order.output_token} != {state.token0, state.token1}:
+                    for o in orders:
+                        o_out = o.output_token
+                        if o_out == NATIVE_TOKEN_ZERO and getattr(o, "has_native_wrapper_proof", False):
+                            o_out = normalize_address(getattr(o, "wrapped_output_token", None) or WETH_ADDR)
+                        if {o.input_token, o_out} != {state.token0, state.token1}:
                             continue
                         try:
-                            self._load_boundary_tick_net(state, order.input_token, order.output_token, block_hash)
+                            self._load_boundary_tick_net(state, o.input_token, o_out, block_hash)
                         except Exception as tick_exc:
-                            failures[f"{addr}:tick:{order.input_token}>{order.output_token}"] = \
+                            failures[f"{addr}:tick:{o.input_token}>{o_out}"] = \
                                 f"{type(tick_exc).__name__}:{tick_exc}"
                 except Exception as exc:
                     failures[addr] = f"{type(exc).__name__}:{exc}"
@@ -2090,7 +2165,7 @@ class ShadowFillerRuntime:
                 "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]).get("result")
             if not isinstance(result, list):
                 raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
-            self._fill_logs_cache[log_key] = result
+            self._store_fill_logs(log_key, result)
         fills: Dict[str, Any] = {}
         for item in result:
             if str(item.get("blockHash", "")).lower() != block_hash.lower():
@@ -2272,7 +2347,18 @@ class ShadowFillerRuntime:
                     # Preload all batch dynamic queries (nonceBitmap, pool getters, getLogs) in 1 HTTP round-trip
                     active_candidates = list(self.queue.orders.values())
                     if active_candidates:
-                        self._preload_block_state(active_candidates, b_num, b_hash)
+                        try:
+                            self._preload_block_state(active_candidates, b_num, b_hash)
+                        except Exception as preload_exc:
+                            failure_reason = f"SAMPLING_GAP:PRELOAD_RPC_FAILURE:{type(preload_exc).__name__}:{preload_exc}"
+                            f_gaps.write(json.dumps({"epoch": eval_start_epoch, "block_number": b_num,
+                                "block_hash": b_hash, "reason": failure_reason}, ensure_ascii=False) + "\n")
+                            f_gaps.flush()
+                            f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                                "status": "SAMPLING_GAP", "reason": failure_reason,
+                                "epoch": time.time()}, ensure_ascii=False) + "\n")
+                            f_evidence.flush()
+                            break
                     # Query nonce bitmap each block; used orders exit before quote evaluation.
                     used_nonces: Set[Any] = set()
                     for o in list(self.queue.orders.values()):
@@ -2309,7 +2395,9 @@ class ShadowFillerRuntime:
                     records = self.queue.evaluate_block(block_number=b_num, block_hash=b_hash,
                         block_timestamp=b_ts, base_fee=base_fee, evaluation_node_epoch=now,
                         pools_catalog=pool_states, catalog_provider=self.catalog,
-                        used_nonces=used_nonces, fill_events=f_events)
+                        used_nonces=used_nonces, fill_events=f_events,
+                        is_offline_replay=False)
+
                     for record in records:
                         obj = asdict(record)
                         order_metadata = self.orders_by_hash.get(record.order_hash)

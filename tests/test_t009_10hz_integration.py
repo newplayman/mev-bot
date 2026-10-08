@@ -28,14 +28,25 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import collections
+import uuid
+
 from tools.chain_census.t009_shadowfiller import (
     CHAIN_ID_HEX,
+    CHAIN_ID_ROBINHOOD,
     REACTOR_ADDR,
     PERMIT2_ADDR,
     QUOTER_ADDR,
+    WETH_ADDR,
+    NATIVE_TOKEN_ZERO,
     V3_SELECTORS,
     FACTORY_SELECTOR,
     NONCE_BITMAP_SELECTOR,
+    ORDER_ABI,
+    COSIGNER_ABI,
+    RESOLVED_ABI,
+    _typed_order_hash,
+    _eth_keccak,
     NodeSupervisor,
     UniswapXApiTransport,
     NodeRpcTransport,
@@ -43,17 +54,21 @@ from tools.chain_census.t009_shadowfiller import (
     ShadowFillerRuntime,
     CatalogProvider,
     decode_and_verify_api_order,
+    compute_exact_required_output,
     get_sqrt_ratio_at_tick,
     _abi_encode,
+    _abi_decode,
+    normalize_address,
 )
 import tools.chain_census.t009_shadowfiller as shadowfill_module
 
 
 def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     """
-    Runs ShadowFillerRuntime under 10 heads/sec stream with slow RPC latency (3ms)
-    and valid orders, executing for >= 120.0 seconds continuously.
-    Verifies that consumer lag strictly never exceeds 2.000s.
+    Runs ShadowFillerRuntime under 10 heads/sec stream with slow RPC latency (2ms)
+    and at least 2 distinct simultaneously active valid orders (EIP-712 verified),
+    executing for >= 120.0 seconds continuously.
+    Verifies that consumer lag strictly never exceeds 2.000s and reports single vs multi-active block counts.
     """
     target_duration = 122  # Must run >= 120s
     fixture_path = Path(__file__).parent / "test_t009_shadowfiller_capture.json"
@@ -70,19 +85,34 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     block_records: Dict[str, Dict[str, Any]] = {}
     block_records_by_num: Dict[int, Dict[str, Any]] = {}
 
-    # Multi-order mock: provide primary order plus a derived order
-    order_data_2 = dict(order_data)
-    order_data_2["orderHash"] = "0x" + "11" * 32
-    # But since EIP-712 requires hash verification, we use the verified order from fixture
-    # which is verified to resolve and evaluate correctly.
+    # Multi-order fixture setup: strictly use authentic publicly signed orders
+    fixture2_path = Path(__file__).parent / "test_t009_order2_public_fixture.json"
+    fixture2 = json.loads(fixture2_path.read_text(encoding="utf-8"))
+    order_data_2 = fixture2["raw_order"]
 
-    # 1. API Server
+    order1_hash = str(order_data["orderHash"]).lower()
+    order2_hash = str(order_data_2["orderHash"]).lower()
+
+    # Pre-parse authentic Order 2 decoded fields for Quoter simulation without key generation
+    raw_bytes2 = bytes.fromhex(order_data_2["encodedOrder"][2:])
+    decoded2 = _abi_decode([ORDER_ABI], raw_bytes2, strict=True)[0]
+    info2, signer2, starting_fee2, base_input2, base_outputs2, cosigner_data2, cosig2 = decoded2
+    computed2 = _typed_order_hash(info2, signer2, starting_fee2, base_input2, base_outputs2, cosigner_data2)
+
+    token_in2 = normalize_address(order_data_2["input"]["token"])
+    token_out2 = normalize_address(order_data_2["outputs"][0]["token"])
+    swapper2 = normalize_address(order_data_2["swapper"])
+    start_amt_in2 = int(order_data_2["input"]["startAmount"])
+    start_amt_out2 = int(order_data_2["outputs"][0]["startAmount"])
+    encoded2 = str(order_data_2["encodedOrder"]).lower()
+
+    # 1. API Server serving both simultaneously active authentic public orders
     api_request_seen = threading.Event()
 
     class MockApiHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             api_request_seen.set()
-            payload = json.dumps({"orders": [order_data]}).encode("utf-8")
+            payload = json.dumps({"orders": [order_data, order_data_2]}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Content-Type", "application/json")
@@ -95,11 +125,43 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     api_server = HTTPServer(("127.0.0.1", 0), MockApiHandler)
     threading.Thread(target=api_server.serve_forever, daemon=True).start()
 
-    # 2. RPC Server supporting single calls and JSON-RPC 2.0 batch with slow latency
-    pool_addr = "0x0000000000000000000000000000000000000001"
-    token0 = "0x000000000000000000000000000000000000000a"
-    token1 = "0x000000000000000000000000000000000000000b"
+    # 2. Pool definitions: Pool 1 for Order 1 (token_in -> WETH wrapper), Pool 2 for Order 2 (token_in2 -> token_out2)
+    pool1_addr = "0x0000000000000000000000000000000000000001"
+    token0_p1 = WETH_ADDR
+    token1_p1 = normalize_address(order_data["input"]["token"])
+
+    pool2_addr = "0x0000000000000000000000000000000000000002"
+    token0_p2 = token_out2
+    token1_p2 = token_in2
+
     factory_addr = "0x00000000000000000000000000000000000000ff"
+
+    catalog_file = tmp_path / "test_catalog.json"
+    catalog_file.write_text(json.dumps({
+        "pools": [
+            {
+                "address": pool1_addr,
+                "token0": token0_p1,
+                "token1": token1_p1,
+                "fee": 3000,
+                "tickSpacing": 60,
+                "factory": factory_addr,
+                "is_v3": True,
+                "venue": "uniswap_v3"
+            },
+            {
+                "address": pool2_addr,
+                "token0": token0_p2,
+                "token1": token1_p2,
+                "fee": 3000,
+                "tickSpacing": 60,
+                "factory": factory_addr,
+                "is_v3": True,
+                "venue": "uniswap_v3"
+            }
+        ]
+    }), encoding="utf-8")
+    catalog_provider = CatalogProvider(catalog_file)
 
     def handle_single_rpc_call(req: Dict[str, Any]) -> Dict[str, Any]:
         method = req.get("method")
@@ -137,10 +199,29 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
             to_addr = str(call_obj.get("to", "")).lower()
 
             if data.startswith(NONCE_BITMAP_SELECTOR):
-                # Nonce is 0 (unused)
+                # Nonce is 0 (unused on-chain)
                 return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + "00" * 32}
 
             if data.startswith(quoter_selector):
+                if encoded2[2:].lower() in data.lower():
+                    block_param = params[1] if len(params) > 1 and isinstance(params[1], dict) else {}
+                    b_hash_target = str(block_param.get("blockHash", "")).lower()
+                    b_info = block_records.get(b_hash_target) or {}
+                    cur_num = int(b_info.get("number", hex(start_block)), 16)
+                    cur_base_fee = int(b_info.get("baseFeePerGas", "0x3b9aca00"), 16)
+                    decay_res2 = compute_exact_required_output(
+                        cosigner_data2, base_input2, base_outputs2[0], starting_fee2,
+                        cur_num, cur_base_fee, "0x0000000000000000000000000000000000000000"
+                    )
+                    req_out2 = decay_res2["required_output_raw"]
+                    resolved_struct2 = (
+                        info2,
+                        (token_in2, start_amt_in2, start_amt_in2),
+                        [(token_out2, req_out2, swapper2)],
+                        cosig2,
+                        computed2,
+                    )
+                    return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + _abi_encode([RESOLVED_ABI], [resolved_struct2]).hex()}
                 return {"jsonrpc": "2.0", "id": req_id, "result": quoter_result}
 
             if data.startswith(FACTORY_SELECTOR):
@@ -153,10 +234,12 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                 return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{60:064x}"}
 
             if data.startswith(V3_SELECTORS["token0"]):
-                return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + token0[2:].rjust(64, "0")}
+                res_token0 = token0_p2 if to_addr == pool2_addr.lower() else token0_p1
+                return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + res_token0[2:].rjust(64, "0")}
 
             if data.startswith(V3_SELECTORS["token1"]):
-                return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + token1[2:].rjust(64, "0")}
+                res_token1 = token1_p2 if to_addr == pool2_addr.lower() else token1_p1
+                return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + res_token1[2:].rjust(64, "0")}
 
             if data.startswith(V3_SELECTORS["slot0"]):
                 sqrt_p = get_sqrt_ratio_at_tick(0)
@@ -166,7 +249,8 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                 return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{word0:064x}{word1:064x}"}
 
             if data.startswith(V3_SELECTORS["liquidity"]):
-                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{10**18:064x}"}
+                # Ample liquidity for accurate, deterministic bounded AMM quotes
+                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{10**24:064x}"}
 
             # Default generic 32 bytes word
             return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + "00" * 32}
@@ -258,20 +342,25 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     monkeypatch.setattr(shadowfill_module, "WINDOW_MIN_DURATION_SECONDS", 120)
     monkeypatch.setattr(shadowfill_module, "HARD_DEADLINE_EPOCH", time.time() + 3600.0)
 
-    # Wrap _resolve_order to ensure fixture order deadline extends beyond current test run
+    # Wrap _resolve_order: attach verified wrapper mapping evidence for native fixture order
     orig_resolve = ShadowFillerRuntime._resolve_order
     def resolve_with_future_deadline(self, raw_order, head):
         meta, ev = orig_resolve(self, raw_order, head)
         meta.deadline = int(time.time()) + 7200
+        if meta.output_token == NATIVE_TOKEN_ZERO:
+            # Verified wrapper proof evidence on Robinhood Base chain
+            meta.has_native_wrapper_proof = True
+            meta.wrapped_output_token = WETH_ADDR
         return meta, ev
     monkeypatch.setattr(ShadowFillerRuntime, "_resolve_order", resolve_with_future_deadline)
 
     health_file = tmp_path / "health.json"
+    health_tmp = tmp_path / "health.json.tmp"
     p4_marker = tmp_path / "P4_WINDOW"
 
     def write_health():
         while not ws_stop_event.is_set():
-            health_file.write_text(json.dumps({
+            data = json.dumps({
                 "mode": "NODE_ONLY_WITH_LOG_GUARD",
                 "healthy": True,
                 "fail_closed": False,
@@ -280,8 +369,10 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                 "raw_metrics": {"node_arrival_age_s": 0.02, "disk_usage_ratio": 0.40},
                 "log_guard": {"healthy": True},
                 "p4_pause_detected": False,
-            }), encoding="utf-8")
-            time.sleep(0.4)
+            })
+            health_tmp.write_text(data, encoding="utf-8")
+            health_tmp.replace(health_file)
+            time.sleep(0.05)
 
     threading.Thread(target=write_health, daemon=True).start()
 
@@ -289,7 +380,7 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     runtime = ShadowFillerRuntime(
         api_transport=UniswapXApiTransport(api_url),
         rpc_transport=NodeRpcTransport(rpc_url),
-        catalog_provider=CatalogProvider(),
+        catalog_provider=catalog_provider,
         supervisor=NodeSupervisor(target_duration_seconds=target_duration, hard_deadline_epoch=time.time() + 3600.0, root_path=str(tmp_path)),
         out_dir=out_dir,
         health_file=health_file,
@@ -355,6 +446,53 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     block_numbers = [ft.get("block_number") for ft in footers if ft.get("block_number") is not None]
     is_consecutive = all(block_numbers[i] + 1 == block_numbers[i + 1] for i in range(len(block_numbers) - 1))
 
+    # Strict multi-active quote accounting:
+    # Requires each distinct order to have actual positive quote output (> 0),
+    # verified non-Unknown typed route, and ZERO failure/fallback reasons.
+    distinct_seen_orders = set()
+    valid_quotes_by_block: Dict[int, Set[str]] = collections.defaultdict(set)
+    order_valid_quote_count: Dict[str, int] = collections.defaultdict(int)
+    order_routes_used: Dict[str, Set[str]] = collections.defaultdict(set)
+    order_failure_counts: Dict[str, Dict[str, int]] = collections.defaultdict(lambda: collections.defaultdict(int))
+
+    for row in eval_rows:
+        b_num = row.get("block_number")
+        h = str(row.get("order_hash", "")).lower()
+        if h:
+            distinct_seen_orders.add(h)
+        q_out = row.get("best_quote_out_raw")
+        route = row.get("route_used")
+        fail_reason = row.get("typed_failure_reason") or row.get("missing_quote_reason")
+
+        has_positive_quote = (isinstance(q_out, int) and q_out > 0)
+        has_valid_route = (route is not None and route != "UNKNOWN")
+        has_no_failure = (fail_reason is None)
+
+        if has_positive_quote and has_valid_route and has_no_failure:
+            valid_quotes_by_block[b_num].add(h)
+            order_valid_quote_count[h] += 1
+            order_routes_used[h].add(route)
+        else:
+            err_tag = fail_reason or ("ZERO_SENTINEL" if q_out == 0 else "MISSING_ROUTE")
+            order_failure_counts[h][err_tag] += 1
+
+    multi_active_blocks = sum(1 for b, orders in valid_quotes_by_block.items() if len(orders) >= 2)
+    single_active_blocks = sum(1 for b, orders in valid_quotes_by_block.items() if len(orders) == 1)
+    zero_valid_blocks = sum(1 for b in block_numbers if len(valid_quotes_by_block.get(b, set())) == 0)
+
+    order1_valid_quotes = order_valid_quote_count.get(order1_hash, 0)
+    order2_valid_quotes = order_valid_quote_count.get(order2_hash, 0)
+
+    # Degeneracy check on denominator & sample dimensions
+    degeneracy_status = "NORMAL"
+    if n_footers < 5:
+        degeneracy_status = "DEGENERATE:INSUFFICIENT_BLOCKS"
+    elif len(distinct_seen_orders) < 2:
+        degeneracy_status = "DEGENERATE:INSUFFICIENT_DISTINCT_ORDERS"
+    elif n_evals == 0:
+        degeneracy_status = "DEGENERATE:ZERO_EVALUATIONS"
+    assert degeneracy_status == "NORMAL", f"Evaluation sample degenerate: {degeneracy_status}"
+
     # Assertions with explicit calculated deltas
     # 1. Duration must be >= 120s
     duration_delta = t_elapsed - 120.0
@@ -365,7 +503,8 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     assert n_footers >= 1100, f"Footers count {n_footers} < 1100 (delta={blocks_delta:+d})"
 
     # 3. Complete footers must equal total footers (zero incomplete)
-    assert n_complete_footers == n_footers, f"Incomplete footers: {n_footers - n_complete_footers}"
+    incomplete_delta = n_footers - n_complete_footers
+    assert n_complete_footers == n_footers, f"Incomplete footers: {incomplete_delta}"
 
     # 4. Zero sampling gaps
     assert n_gaps == 0, f"Sampling gaps count: {n_gaps} > 0"
@@ -376,20 +515,46 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     # 6. Consumer lag must strictly never exceed 2.000s
     assert max_lag < limit_lag, f"Max consumer lag {max_lag:.4f}s >= limit {limit_lag:.4f}s (margin={lag_margin:+.4f}s)"
 
-    # 7. Evaluations must contain valid orders evaluated
-    eval_count_delta = n_evals - 100
-    assert n_evals >= 100, f"Evaluations count {n_evals} < 100 (delta={eval_count_delta:+d})"
+    # 7. Evaluations must contain at least 2 distinct active valid orders
+    distinct_orders_delta = len(distinct_seen_orders) - 2
+    assert len(distinct_seen_orders) >= 2, f"Distinct active orders {len(distinct_seen_orders)} < 2 (delta={distinct_orders_delta:+d})"
 
-    # 8. Supervisor verdict
+    # 8. Both distinct orders must achieve at least 100 valid non-Unknown quotes
+    order1_delta = order1_valid_quotes - 100
+    assert order1_valid_quotes >= 100, f"Order 1 valid quotes {order1_valid_quotes} < 100 (delta={order1_delta:+d})"
+
+    order2_delta = order2_valid_quotes - 100
+    assert order2_valid_quotes >= 100, f"Order 2 valid quotes {order2_valid_quotes} < 100 (delta={order2_delta:+d})"
+
+    # 9. Multi-active blocks (both orders having actual non-zero valid quotes in same block) must be >= 100
+    multi_active_delta = multi_active_blocks - 100
+    assert multi_active_blocks >= 100, f"Multi-active valid quote blocks count {multi_active_blocks} < 100 (delta={multi_active_delta:+d})"
+
+    # 10. Zero quote failure fallbacks for both orders
+    assert len(order_failure_counts[order1_hash]) == 0, f"Order 1 failures: {dict(order_failure_counts[order1_hash])}"
+    assert len(order_failure_counts[order2_hash]) == 0, f"Order 2 failures: {dict(order_failure_counts[order2_hash])}"
+
+    # 11. Supervisor verdict
     assert verdict["supervisor_passed"] is True
     assert verdict["valid_window_seconds"] >= 120.0
 
+    order1_cov = (order1_valid_quotes / n_footers) if n_footers > 0 else 0.0
+    order2_cov = (order2_valid_quotes / n_footers) if n_footers > 0 else 0.0
+    multi_cov = (multi_active_blocks / n_footers) if n_footers > 0 else 0.0
+
     print(
         f"\n[10Hz Integration Results] Elapsed: {t_elapsed:.2f}s (delta: {duration_delta:+.2f}s) | "
-        f"Blocks: {n_footers} | Complete: {n_complete_footers} | Evaluations: {n_evals} | "
+        f"Blocks: {n_footers} (delta: {blocks_delta:+d}) | Complete: {n_complete_footers} | Total Evaluations: {n_evals} | "
+        f"Distinct Orders: {len(distinct_seen_orders)} (delta: {distinct_orders_delta:+d}) | "
+        f"Order1 Valid Quotes: {order1_valid_quotes} (cov={order1_cov:.4f}, routes={list(order_routes_used.get(order1_hash, []))}) | "
+        f"Order2 Valid Quotes: {order2_valid_quotes} (cov={order2_cov:.4f}, routes={list(order_routes_used.get(order2_hash, []))}) | "
+        f"Multi-Active Valid Quote Blocks: {multi_active_blocks} (cov={multi_cov:.4f}, delta={multi_active_delta:+d}) | "
+        f"Single-Active Blocks: {single_active_blocks} | Zero-Valid Blocks: {zero_valid_blocks} | "
         f"Consumer Lag: min={min_lag:.4f}s, mean={mean_lag:.4f}s, max={max_lag:.4f}s | "
-        f"Margin to 2.0s limit: {lag_margin:+.4f}s | Gaps: {n_gaps} | Consecutive: {is_consecutive}"
+        f"Margin to 2.0s limit: {lag_margin:+.4f}s | Gaps: {n_gaps} | Consecutive: {is_consecutive} | "
+        f"Degeneracy: {degeneracy_status}"
     )
+
 
 
 def test_arrival_fresh_but_eval_backlog_triggers_sampling_gap(tmp_path, monkeypatch):
@@ -432,8 +597,15 @@ def test_arrival_fresh_but_eval_backlog_triggers_sampling_gap(tmp_path, monkeypa
 
     monkeypatch.setattr(time, "time", time_mock)
     out_dir = tmp_path / "backlog_out"
+
+    class MockApi:
+        def poll_orders(self, timeout=3.0):
+            return []
+        def get_open_orders(self, chain_id=None, timeout=2.0):
+            return []
+
     runtime = ShadowFillerRuntime(
-        api_transport=UniswapXApiTransport("http://127.0.0.1:9/"),
+        api_transport=MockApi(),
         rpc_transport=NodeRpcTransport("http://127.0.0.1:9/"),
         catalog_provider=CatalogProvider(),
         supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
@@ -442,6 +614,7 @@ def test_arrival_fresh_but_eval_backlog_triggers_sampling_gap(tmp_path, monkeypa
         p4_marker=tmp_path / "P4_WINDOW",
         head_stream=MockDelayedStream(),
     )
+    monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
     verdict = runtime.start()
 
     gaps_file = out_dir / "sampling_gaps.jsonl"

@@ -1,0 +1,5 @@
+父抽查2026-10-08发现 tests/test_t009_10hz_integration.py 多active测试使用 Account.create()/unsafe_sign_hash，新生成密钥及签名；本批spec明令禁止签名生成，没有测试豁免。父因此安全停止本地agy进程组57318，保留所有源、测试日志、fixture。不删除、不清理，不计短超时或普通未产出失败升级。后续源码编辑批去掉所有新签名/密钥生成路径，采用两份已经采到的公开encodedOrder/cosignature/nonce原件（可对链状态做明确本地mock但不能改签名消息）。没有两份合法公开订单原件时如实BLOCKED，不生成密钥补样本。
+
+当前第二active测试使用native输出且多active只计eval行，缺少两不同订单都真正有效非Unknown AMM quote的断言；因此multi_active_blocks本身不满足spec。修后须分别报告各order报价状态/coverage，native-wrapper-missing不能作有效quote。请先只编辑并静态审计安全路径，父签本地测试授权前不再执行测试或生成器。停止前任何实测stdout保留并区分新签名测试来源；不能冒称生产3h或真实报价已认证。
+
+18:39后父抽到保留的tests.stdout.txt尾部：2 failed,25 passed in130.14s；失败test_preload_rpc_failure_triggers_sampling_gap和test_arrival_fresh_but_eval_backlog_triggers_sampling_gap。仅静态读原失败trace与实现，修严格真实RPC错误gap及真正评估积压gap，不能改判据/删反例粉饰通过。本批仍只源编辑，禁止重跑tests/build/生成器；交新commit后由父再审纯安全测试入口。该stdout属于安全停止前所启动旧源，不能当最终测试证据。发现旧批残留写入/进程需报，不擅删/泛kill。

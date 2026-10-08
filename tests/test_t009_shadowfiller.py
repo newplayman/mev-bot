@@ -938,3 +938,186 @@ def test_p4_removal_does_not_substitute_for_explicit_start_authorization(tmp_pat
         require_explicit_start_authorization(auth)
     auth.write_text(START_AUTHORIZATION_SENTINEL + "\n", encoding="utf-8")
     require_explicit_start_authorization(auth)
+
+
+def test_strict_batch_rpc_counterexamples(monkeypatch):
+    """
+    Tests strict JSON-RPC 2.0 batch validation counterexamples:
+    non-list response, size mismatch, duplicate/unknown IDs, error payload, missing result.
+    """
+    import urllib.request
+    transport = NodeRpcTransport("http://127.0.0.1:8545")
+
+
+    def mock_urlopen_response(body_bytes):
+        class DummyResp:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self, n): return body_bytes
+        return DummyResp()
+
+    # 1. Non-list response
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(b'{"jsonrpc":"2.0","id":1,"result":"0x1"}'))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_RESPONSE_NOT_LIST"):
+        transport.call_batch([("eth_chainId", []), ("eth_chainId", [])])
+
+    # 2. Size mismatch
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([{"jsonrpc": "2.0", "id": 1, "result": "0x1"}]).encode()
+    ))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_SIZE_MISMATCH:expected=2:actual=1"):
+        transport.call_batch([("eth_chainId", []), ("eth_chainId", [])])
+
+    # 3. Missing ID in item
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([{"jsonrpc": "2.0", "result": "0x1"}]).encode()
+    ))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_ITEM_MISSING_ID"):
+        transport.call_batch([("eth_chainId", [])])
+
+    # 4. Unknown ID
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([{"jsonrpc": "2.0", "id": 99999, "result": "0x1"}]).encode()
+    ))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_UNKNOWN_ID:99999"):
+        transport.call_batch([("eth_chainId", [])])
+
+    # 5. Duplicate ID in response
+    cur_id = transport.req_id
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([
+            {"jsonrpc": "2.0", "id": cur_id, "result": "0x1"},
+            {"jsonrpc": "2.0", "id": cur_id, "result": "0x1"}
+        ]).encode()
+    ))
+    with pytest.raises(RuntimeError, match=f"RPC_BATCH_DUPLICATE_ID:{cur_id}"):
+        transport.call_batch([("eth_chainId", []), ("eth_chainId", [])])
+
+    # 6. Item error payload
+    cur_id = transport.req_id
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([{"jsonrpc": "2.0", "id": cur_id, "error": {"code": -32000, "message": "execution reverted"}}]).encode()
+    ))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_ITEM_ERROR"):
+        transport.call_batch([("eth_chainId", [])])
+
+    # 7. Item missing result
+    cur_id = transport.req_id
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=5.0: mock_urlopen_response(
+        json.dumps([{"jsonrpc": "2.0", "id": cur_id}]).encode()
+    ))
+    with pytest.raises(RuntimeError, match="RPC_BATCH_ITEM_MISSING_RESULT"):
+        transport.call_batch([("eth_chainId", [])])
+
+
+def test_bounded_memory_cache_eviction_and_stats():
+    """
+    Verifies that _pinned_call_cache and _fill_logs_cache are strictly bounded <= 128 blocks.
+    Adding 150 blocks must evict the oldest 22 blocks and maintain finite entries and byte bounds.
+    """
+    runtime = ShadowFillerRuntime(
+        api_transport=UniswapXApiTransport("http://127.0.0.1:8545"),
+        rpc_transport=NodeRpcTransport("http://127.0.0.1:8545"),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, root_path="/tmp"),
+        out_dir=Path("/tmp"),
+        health_file=Path("/tmp/health.json"),
+        p4_marker=Path("/tmp/p4"),
+        head_stream=NodeHeadStream(),
+    )
+
+    for i in range(150):
+        b_hash = f"0x{i:064x}"
+        runtime._store_pinned_call(("0xaddr", "0xdata", b_hash), "0xres")
+        runtime._store_fill_logs((i, b_hash), [{"blockHash": b_hash}])
+
+    stats = runtime.get_cache_stats()
+    assert stats["tracked_blocks_count"] == 128
+    assert stats["pinned_call_entries"] == 128
+    assert stats["fill_logs_entries"] == 128
+    assert stats["pinned_call_bytes_approx"] > 0
+    assert stats["fill_logs_bytes_approx"] > 0
+
+    # Oldest block 0x00..00 must have been evicted
+    oldest_hash = f"0x{0:064x}"
+    assert ("0xaddr", "0xdata", oldest_hash) not in runtime._pinned_call_cache
+    assert (0, oldest_hash) not in runtime._fill_logs_cache
+
+    # Newest block 0x00..95 (149) must be retained
+    newest_hash = f"0x{149:064x}"
+    assert ("0xaddr", "0xdata", newest_hash) in runtime._pinned_call_cache
+    assert (149, newest_hash) in runtime._fill_logs_cache
+
+
+def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
+    """
+    Counterexample: Batch RPC failure in _preload_block_state (e.g. node error or missing state)
+    must fail closed, log SAMPLING_GAP, and stop the runtime without swallowing the exception.
+    """
+    b_hash = "0x" + "bb" * 32
+    now_wall = int(time.time())
+    head = {"number": "0x64", "hash": b_hash, "timestamp": hex(now_wall)}
+
+    class MockHeadStream:
+        def __init__(self): self.sent = False
+        def next_head(self, timeout=1.0):
+            if self.sent: return None
+            self.sent = True
+            return head
+        def close(self): pass
+
+    class FailingRpcTransport(NodeRpcTransport):
+        def call(self, method, params, timeout=5.0):
+            if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": {
+                "number": "0x64", "hash": b_hash, "timestamp": hex(now_wall), "baseFeePerGas": "0x3b9aca00"
+            }}
+            return super().call(method, params, timeout)
+
+        def call_batch(self, calls, timeout=5.0):
+            raise RuntimeError("RPC_BATCH_GATE_ERROR:node connection refused")
+
+    health_file = tmp_path / "health.json"
+    health_file.write_text(json.dumps({
+        "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
+        "timestamp_wall": time.time(), "feed_relative_lag": None,
+        "raw_metrics": {"node_arrival_age_s": 0.02, "disk_usage_ratio": 0.40},
+        "log_guard": {"healthy": True}, "p4_pause_detected": False,
+    }))
+
+    class MockApi:
+        def poll_orders(self, timeout=3.0):
+            return []
+        def get_open_orders(self, chain_id=None, timeout=2.0):
+            return []
+
+    out_dir = tmp_path / "preload_gap_out"
+    runtime = ShadowFillerRuntime(
+        api_transport=MockApi(),
+        rpc_transport=FailingRpcTransport("http://127.0.0.1:8545"),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
+        out_dir=out_dir,
+        health_file=health_file,
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=MockHeadStream(),
+    )
+    monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
+    # Put an active order so preload is triggered
+    order = OrderMetadata(
+        order_hash="0x" + "11" * 32, swapper="0xswapper", nonce=1, deadline=2000,
+        input_token="0xUSDC", input_amount=1000, output_token=WETH_ADDR,
+        starting_base_fee=100, decay_start_block=50, exclusive_filler="0xfiller",
+        override_bps=0, cosigner_data=(50, "0xfiller", 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 0, 0),
+        base_output=(WETH_ADDR, 500, (0, []), "0xswapper", 0, 0),
+    )
+    runtime.queue.add_order(order)
+    verdict = runtime.start()
+
+    gaps_file = out_dir / "sampling_gaps.jsonl"
+    assert gaps_file.exists()
+    gaps = [json.loads(l) for l in gaps_file.read_text().splitlines() if l.strip()]
+    assert len(gaps) == 1
+    assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR" in gaps[0]["reason"]
+

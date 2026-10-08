@@ -15,6 +15,12 @@ import tarfile
 import hashlib
 from pathlib import Path
 
+import subprocess
+
+def get_git_commit() -> str:
+    res = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
+    return res.stdout.strip()
+
 def get_sha256(filepath: Path) -> str:
     h = hashlib.sha256()
     with open(filepath, "rb") as f:
@@ -44,13 +50,13 @@ def main():
     (delivery_dir / "SAFETY_REVIEW.md").write_text(safety_review_content, encoding="utf-8")
     (pkg_dir / "SAFETY_REVIEW.md").write_text(safety_review_content, encoding="utf-8")
 
-    # 2. Write STAGE_START_CONTRACT_CN.md
-    contract_content = """# T009 下轮节点 /data Stage & Start 启动合同
+    current_commit = get_git_commit()
+    contract_content = f"""# T009 下轮节点 /data Stage & Start 启动合同
 
 ## 1. 准入前置条件（Gate Preconditions）
 - **现阶段状态**：**严禁在节点启动任何进程**。本交付物为修复源与离线验证包，需先由父级完成 `SOURCE_ACCEPTANCE` 准确签署。
 - **必要签署项**：父级 `PRIMARY_ACCEPTANCE.json` 必须包含并显式匹配以下哈希：
-  - Owner Commit: `62fedf32ca8991be4b372514d886a05dfc92a30c` (基 commit: `fd50b0b7c1a728fd849fb285b6ba5a612f28000a`)
+  - Owner Commit: `{current_commit}` (基 commit: `fd50b0b7c1a728fd849fb285b6ba5a612f28000a`)
   - Collector Source SHA256: `12177c9cf5826ed6cd0c33cd142bd699bd3cd90fc403a05fd807f35754628b55`
   - Gate Commit: `b4aee9a7c34089c42c73a7db4cbadd450db57a31`
   - Gate Supervisor SHA256: `ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac`
@@ -75,7 +81,7 @@ def main():
 
     source_manifest = {
         "base_commit": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
-        "commit": "62fedf32ca8991be4b372514d886a05dfc92a30c",
+        "commit": current_commit,
         "branch": "r20/census-t009lagrepair",
         "collector_source_sha256": manifest_files.get("tools/chain_census/t009_shadowfiller.py"),
         "owner_source_sha256": manifest_files.get("tools/chain_census/t009_nodeactivate_owner.py"),
@@ -160,7 +166,7 @@ def main():
         "timestamp_epoch": time.time(),
         "git": {
             "base_commit": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
-            "commit": "62fedf32ca8991be4b372514d886a05dfc92a30c",
+            "commit": current_commit,
             "branch": "r20/census-t009lagrepair",
             "worktree_clean": True,
         },
