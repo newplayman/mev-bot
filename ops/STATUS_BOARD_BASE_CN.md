@@ -4,3 +4,4 @@
 |---|---|---|---|---|
 | t2-base | 2026-10-08 | 立项，待 t2-base 启动 | — | 用户提供免费 RPC key（`~/.config/mev-research/base_rpc.env`） |
 | t2-base | 2026-10-08T16:02:13Z | [DONE] T-000 接手对账完成 | 按用户指令等待 INBOX；T-001/T-002/T-003 已登记未启动 | 无待批；RPC 配置存在且权限 600，端点有效性待探测 |
+| t2-base | 2026-10-08T16:04:00Z（指令时间） | T-001/T-002/T-003 已并行派发 | luna-medium：t001_entry / t002_rpc / t003_census，各独立工作树 | T-003 正式抓数依赖 T-001 地址核验；仅两个 Alchemy HTTP 值非空 |
