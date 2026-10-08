@@ -1,0 +1,51 @@
+{
+  "mode": "NODE_ONLY_WITH_LOG_GUARD",
+  "timestamp_wall": 1791478733.480889,
+  "timestamp_monotonic": 200849.060836833,
+  "healthy": true,
+  "fail_closed": false,
+  "status": "HEALTHY_NODE_ONLY",
+  "verdict_reason": "arrival_age_mono=0.102s<=limit=1.000s_diff=-0.898s; log_status=LOG_OK_AGE_0.26S; disk_usage=0.676<=0.850",
+  "feed_relative_lag": null,
+  "raw_metrics": {
+    "node_head_number": 1003,
+    "node_head_hash": "0x0303030303030303030303030303030303030303030303030303030303030303",
+    "node_parent_hash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+    "node_block_timestamp": 1791478733,
+    "node_receive_wall_ts": 1791478733.3791711,
+    "node_receive_mono_ts": 200848.959119791,
+    "node_arrival_age_s": 0.102,
+    "node_freshness_threshold_s": 1.0,
+    "total_headers_received": 3,
+    "invalid_frames_count": 0,
+    "reorg_count": 0,
+    "last_reorg_details": null,
+    "disk_usage_ratio": 0.6759,
+    "disk_avail_ratio": 0.3241
+  },
+  "log_guard": {
+    "configured_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478732_79413/real_ws_log.log",
+    "healthy": true,
+    "reason": "LOG_OK_AGE_0.26S",
+    "data": {
+      "age_s": 0.26,
+      "meta": {
+        "matched_lines": 0,
+        "source_error": false,
+        "observed_epoch": 1791478733.2213619
+      }
+    }
+  },
+  "p4_pause_detected": false,
+  "degeneration": {
+    "is_degenerate": false,
+    "reasons": []
+  },
+  "limitations": [
+    "mode=NODE_ONLY_WITH_LOG_GUARD",
+    "official_feed_direct_connection=STRICTLY_BANNED_BY_PROTOCOL_ORDER_20261008",
+    "feed_relative_lag_measured=FALSE_NONE_UNAVAILABLE_WITHOUT_FEED",
+    "node_freshness_enforced_strictly_under=1.00s",
+    "nitro_log_guard_enforced_with_max_age=30.0s"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "verified_epoch": 1791478746.8920362,
+  "prep_duration_s": 0.469,
+  "active_collection_start_epoch": 1791478746.892017,
+  "gate_port": 51190,
+  "gate_bound": true,
+  "healthy_observed": true,
+  "observer_health_snapshot": "HEALTHY_NODE_ONLY"
+}

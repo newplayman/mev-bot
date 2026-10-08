@@ -2057,6 +2057,22 @@ class ShadowFillerRuntime:
                             f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                        except ValueError as exc:
+                            if str(exc) == "NONCE_ALREADY_USED":
+                                f_evidence.write(json.dumps({"type": "order_rejected", "order_hash": order_hash,
+                                    "api_response_epoch": pending_item["api_response_epoch"],
+                                    "block_number": b_num, "block_hash": b_hash,
+                                    "nonce": raw_order.get("nonce"), "reason": "NONCE_ALREADY_USED",
+                                    "proof": "canonical Permit2 nonceBitmap at this blockHash returned the nonce bit set"},
+                                    ensure_ascii=False) + "\n")
+                                pending_api_orders.pop(order_hash, None)
+                                continue
+                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                                "block_number": b_num, "block_hash": b_hash,
+                                "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
+                            break
                         except Exception as exc:
                             failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,

@@ -1,0 +1,10 @@
+{
+  "mode": "NODE_ONLY_WITH_LOG_GUARD",
+  "timestamp_wall": 1791478729.674025,
+  "timestamp_monotonic": 200847.745402708,
+  "healthy": true,
+  "fail_closed": false,
+  "status": "HEALTHY_NODE_ONLY",
+  "verdict_reason": "e2e_init",
+  "feed_relative_lag": null
+}

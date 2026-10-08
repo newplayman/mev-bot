@@ -709,7 +709,8 @@ def test_real_capture_abi_is_verified_and_tampered_hash_rejected():
         decode_and_verify_api_order(tampered)
 
 
-def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch):
+@pytest.mark.parametrize("nonce_state", ["unused", "used", "historical_missing"])
+def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, nonce_state):
     """Run a real captured encodedOrder through mock API/RPC and a newHeads stub."""
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -720,6 +721,9 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch):
     captured_head = request_rows["header"]["response"]["result"]
     monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", float("inf"))
     nonce_result = request_rows["nonce_bitmap"]["response"]["result"]
+    if nonce_state == "used":
+        used_bit = int(order_data["nonce"]) & 255
+        nonce_result = f"0x{1 << used_bit:064x}"
     quoter_selector = request_rows["official_quoter"]["params"][0]["data"][:10]
     quoter_result = request_rows["official_quoter"]["response"]["result"]
 
@@ -740,7 +744,12 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch):
             elif method == "eth_call" and params[0]["data"].startswith(quoter_selector): result = quoter_result
             elif method == "eth_getLogs": result = []
             else: result = None
-            body = json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}).encode()
+            if nonce_state == "historical_missing" and method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"):
+                response = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32000,
+                    "message": "historical state root unavailable"}}
+            else:
+                response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
+            body = json.dumps(response).encode()
             self.send_response(200); self.end_headers(); self.wfile.write(body)
         def log_message(self, *args): return
 
@@ -774,19 +783,39 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch):
         result = runtime.start()
         rows = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text().splitlines()]
         assert runtime.total_orders_seen == 1
-        assert rows and rows[0]["block_number"] == int(captured_head["number"], 16)
-        assert rows[0]["missing_quote_reason"] == "NATIVE_WRAPPER_MISSING_PROOF"
-        assert rows[0]["gross_spread_raw"] is None  # missing quote is UNKNOWN, not a fake loss
         assert result["supervisor_passed"] is False
-        assert result["valid_window_started_epoch"] is not None
-        assert result["valid_window_seconds"] < result["valid_window_target_seconds"]
         assert (out_dir / "runtime_evidence.jsonl").exists()
-        assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
         evidence_rows = [json.loads(line) for line in (out_dir / "runtime_evidence.jsonl").read_text().splitlines()]
-        assert any(row.get("resolved_status") == "VERIFIED" for row in evidence_rows)
+        if nonce_state == "used":
+            assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
+            rejected = [row for row in evidence_rows if row.get("type") == "order_rejected"]
+            assert len(rejected) == 1 and rejected[0]["reason"] == "NONCE_ALREADY_USED"
+            assert rejected[0]["block_hash"] == captured_head["hash"]
+            assert not rows
+        elif nonce_state == "historical_missing":
+            gaps = [json.loads(line) for line in (out_dir / "sampling_gaps.jsonl").read_text().splitlines()]
+            assert gaps and "NONCE_BITMAP_CALL_FAILED" in gaps[0]["reason"]
+            assert "selector=0x4fe02b44" in gaps[0]["reason"]
+            assert not rows
+        else:
+            assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
+            assert rows and rows[0]["block_number"] == int(captured_head["number"], 16)
+            assert rows[0]["missing_quote_reason"] == "NATIVE_WRAPPER_MISSING_PROOF"
+            assert rows[0]["gross_spread_raw"] is None  # missing quote is UNKNOWN, not a fake loss
+            assert any(row.get("resolved_status") == "VERIFIED" for row in evidence_rows)
+        if nonce_state == "historical_missing":
+            assert result["valid_window_started_epoch"] is None
+            assert result["valid_window_seconds"] == 0
+        else:
+            assert result["valid_window_started_epoch"] is not None
+            assert result["valid_window_seconds"] < result["valid_window_target_seconds"]
         assert evidence_rows[-1]["type"] == "block_footer"
-        assert evidence_rows[-1]["status"] == "COMPLETE"
-        assert evidence_rows[-1]["complete"] is True
+        if nonce_state == "historical_missing":
+            assert evidence_rows[-1]["status"] == "SAMPLING_GAP"
+            assert evidence_rows[-1]["complete"] is False
+        else:
+            assert evidence_rows[-1]["status"] == "COMPLETE"
+            assert evidence_rows[-1]["complete"] is True
     finally:
         api_server.shutdown(); rpc_server.shutdown()
 

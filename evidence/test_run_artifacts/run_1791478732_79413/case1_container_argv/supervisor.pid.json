@@ -1,0 +1,21 @@
+{
+  "supervisor_pid": 79413,
+  "cmd": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/pytest/__main__.py",
+    "-p",
+    "no:cacheprovider",
+    "-o",
+    "tmp_path_retention_count=1000000",
+    "-o",
+    "tmp_path_retention_policy=all",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/nodeactivate_luna/final/package_verify_v5/tests/test_t009_shadowfiller.py",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/nodeactivate_luna/final/package_verify_v5/tests/test_t009_nodeactivate_owner.py",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/nodeactivate_luna/final/package_verify_v5/tests/test_nodeonly_gate.py",
+    "-q"
+  ],
+  "work_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478732_79413/case1_container_argv",
+  "started_epoch": 1791478734.662236,
+  "hard_ceiling_epoch": 1791505800.0,
+  "target_duration_s": 10.0,
+  "prep_margin_s": 10.0
+}
