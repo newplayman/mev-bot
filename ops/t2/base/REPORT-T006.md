@@ -1,6 +1,6 @@
 [DONE] T-006 三笔曾从open页消失的订单已由公开终态、成功receipt与Base Reactor Fill交叉确认；唯一采样进程仍运行。
 机会证据：A4A2订单先后两次仍报open，但链上于第二次响应前约30秒完成；实际fill早于decay起点4秒。
-执行者：三单均记录Fill.filler与tx.from；A4A2 filler与exclusiveFiller不同，具体授权机制未证明。
+执行者：三单均记录Fill.filler与tx.from；A4A2 encodedOrder解出25bps软独占溢价，实际输出恰等于官方规则ceil后的金额。
 利润：异资产结算；A4A2 decimals/估值未知，可见ERC20流闭合，native净流及完整净收益仍未知。
 下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；空页/缺失仍不推断取消或成交，暂无待批。
 
@@ -30,7 +30,7 @@ USDC→`0xA4A2E2ca…`订单hash `0x91d8d91284a2e204e95eeed0f60f508879e694016c57
 | 18:27:20 | `0x1dd3…937e4a` | 85.81 USDC（6）→输出token `0x10c56F…31AC9`（decimals未知），start 139,112.846718… | 52347349 | 输出资产结构与价值未核验，保留unknown。 |
 | 19:04:26 | `0x91d8…5afdbfb` | 556.071448 USDC（6）→`0xA4A2…C6e00`（decimals未知），min 2,453.075799… raw | 52348462 | 19:04:26.295Z与19:04:57.328Z均见open；实际Fill在19:04:27Z、decay前4秒。首响应先于fill约0.704秒，第二响应晚约30.328秒。 |
 
-三笔实际fill分别在decayStart前1、1、2块；BNKR与WETH→EURC的event filler等于exclusiveFiller，A4A2 event filler则不同，且cosignerData无`exclusivityOverrideBps`字段。该地址差异可与soft override或其他实现相容，但不能证明具体机制；三笔都不能作非独占阶段成交证据。来源：[Filling Dutch V3 Auctions](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains)、[Auction Types](https://developers.uniswap.org/docs/liquidity/uniswapx/concepts/auction-types)。
+三笔实际fill分别在decayStart前1、1、2块；BNKR与WETH→EURC的event filler等于exclusiveFiller。A4A2 encodedOrder ABI解出exclusivityOverrideBps=25，官方ExclusivityLib独占期间按25bps向上增加输出；实付recipient output精确等于ceil(encoded output×1.0025)，与soft override规则吻合。三笔均非decay后的普通竞价成交，但A4A2证明非exclusive filler可以通过软独占溢价在独占期填单。来源：[V3DutchOrderLib](https://github.com/Uniswap/UniswapX/blob/main/src/lib/V3DutchOrderLib.sol)、[V3DutchOrderReactor](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/V3DutchOrderReactor.sol)、[ExclusivityLib](https://github.com/Uniswap/UniswapX/blob/main/src/lib/ExclusivityLib.sol)。
 
 首单output token链上 `symbol=BNKR`、decimals=18。同块/同时间执行quote未取；随后以Uniswap官方Base V3 factory发现BNKR/USDC 3000与10000费率池，`slot0` latest midprice分别约 `0.00053643` / `0.00048704 USDC/BNKR`。按min output的静态spot mark价值约 `166.05` / `150.77 USDC`，高于订单100 USDC输入，表面上需要支出更多资产获得输出，未显示正向gross spread（约-66.05至-50.77 USDC，尚未计gas）。这些是后续latest midprice，不是订单起始块/实际成交流动性报价，不能据此作确定亏损或净利结论。池址、token decimals、头块/起始块读取的公共provider request IDs与数值保存在 `meta/chain_checks.jsonl`，统一events位于本任务snapshot派生 `.jsonl`。来源：[Uniswap Base V3 deployments](https://developers.uniswap.org/docs/protocols/v3/deployments/v3-base-deployments)。
 
@@ -38,6 +38,6 @@ TAOLOR、BNKR、EURC与首单input token decimals/symbol均已由base公共池�
 
 ## 有限终态与链上执行证据
 
-三个公开单hash终态GET均返回filled；各1次base_public receipt均status=1且含Base Dutch V3 Reactor Fill事件，匹配orderHash。BNKR与WETH→EURC的Fill.filler分别等于exclusiveFiller，fill均早decayStart一块；A4A2单order的Fill.filler=0x000000004f03fc10674a8d38564ae44f36048669，与exclusiveFiller不同，fillBlock 52348460早decayStartBlock 52348462两块。A4A2首次open响应在真实fill前约0.704秒，第二次响应在fill后约30.328秒仍报open，直接显示feed状态滞后；未证明实际发生于非独占阶段，且override机制未知。
+三个公开单hash终态GET均返回filled；各1次base_public receipt均status=1且含Base Dutch V3 Reactor Fill事件，匹配orderHash。BNKR与WETH→EURC的Fill.filler分别等于exclusiveFiller，fill均早decayStart一块；A4A2 Fill.filler=0x000000004f03fc10674a8d38564ae44f36048669，与exclusiveFiller不同，fillBlock 52348460早decayStartBlock 52348462两块。A4A2首次open响应早于真实fill约0.704秒，第二次响应在fill后约30.328秒仍报open，直接显示feed状态滞后。离线encodedOrder ABI解得override=25bps，receipt recipient实收精确满足官方soft-exclusivity ceil规则。
 
-A4A2订单terminal settled为556071448 raw USDC换2474341623271320463231 raw输出token；receipt转入order recipient的数额吻合。池输出token另有1083987281840454499 raw转给第三地址；WETH/USDC/A4A2可见ERC20路径闭合，输出token decimals与价值、native ETH完整流和operator费未知，净收益unknown。三个终态响应、receipt与matching header原始JSON均外置于T-006/terminal-lookups/；具体IDs与字段见docs/base/T006_UNISWAPX_SAMPLING_CN.md。未增加quote/trace/交易调用。
+A4A2订单terminal settled为556071448 raw USDC换2474341623271320463231 raw输出token；encodedOrder outputOverride为2468171195283112681527，25bps向上取整后的最低实付恰好匹配recipient transfer。池输出token另有1083987281840454499 raw转第三地址，占池输出0.04378993565%，按本笔input/output比例的代理值约0.2435033292 USDC；此金额是第三方转账，不是filler收入。receipt已知L2+L1 fee为2,856,312,837,729 wei（0.000002856312837729 ETH），operator fee和token价值未知，不跨单位相减，真实净收益unknown。全部原始响应与IDs见docs及外置T-006/terminal-lookups/；未增加quote/trace/交易调用。
