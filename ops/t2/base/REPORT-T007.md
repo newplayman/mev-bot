@@ -1,8 +1,8 @@
 [DONE] T-007 OP TPDA 反事实首版（冻结窗口观测更新）
 结论：现有证据不足以支持 X=0.0001/0.0003/0.001 WETH 的正式影子策略或收入预估；只建议有限只读核验价格与maxAmountOut是否共同跨阈。
 观察：3个同币pair捕获129条、零费gross达三档均0；4笔异币详细样本扣tx.from已报fee后均低于0.0001 WETH，不能代表全71个异币pair。
-覆盖：74/74 pair首屏、e288最新页与R009已知末条精确重叠；2个pair游标仍活跃，71个异币未估值。
-下一步：等R-010详情收尾及T-003b分页checkpoint后一次离线重算；费用/可执行库存与策略日净利仍不可识别，无待批。
+覆盖：74/74地址首查及边界分页已收口、当前活跃cursor为0；窗口观测1190个去重Swap事件/1175个tx，仍有37个空页无索引头证据，71个异币未估值。
+下一步：R-010详情收尾后再最终离线重算；T-003b分页阶段已收口，但部分地址的索引完整性未证，费用/可执行库存与策略日净利仍不可识别。
 
 首版验证命令与输出（2026-10-08T21:17Z历史快照；当前数据见下方更新）：
 
@@ -30,7 +30,9 @@ recent_detail_count=8; total_detail_count_currently_captured=414
 all three X: actual event gross >= X=0; conditional_static_event_count=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
 ```
 
-证据快照（外置）：`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`、`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/scan_state.json`、`/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/top-input-details/summary.json`；R-010离线候选 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_candidate.json`。冻结期内3个WETH/WETH pair有e288 120、294a 9、64a 0条已观察Swap，共129；三档gross诊断为0/129。e288的Blockscout最新页50条与R009日志按blockHash/txHash/index精确重叠（request `d057100d7b704181b4543b41088b79a1`），所以页面未显示冻结头之后的新事件；窗口尾最后交易到冻结头相隔6630块不等于API未查空白，但独立source完整性未核。其余71个pair为WETH→非WETH输出，原始数量不可与WETH直接比较。T003b冻结快照`2026-10-08T21:51:31Z`完成74/74首屏、86页/87次尝试（含一次丢响应后恢复），0连败；37 empty_page_unproven、34 boundary_reached、2 needs_more_pages、1 r009_overlap_reached，两个分页游标仍活跃。当前可见页解析出1099条decoded Swap log，页面数据可能跨pair同交易，且仍有cursor；不是独立验证过的全历史总体。R-010离线输出`2026-10-08T21:52:22Z`为414/801详情捕获、冻结e288的120条中8条有详情，4条满足旧定义严格sender/fee行；同币固定lot条件、三档gross达标及已证严格计入均为0。
+证据快照（外置）：coverage `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/coverage_summary_r012.json`（generated `2026-10-08T21:58:36.723920Z`）、同币gross `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`、最大amountIn详情 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/top-input-details/summary.json`、R-010离线候选 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/op_t007_candidate.json`。固定窗口为2026-09-08T21:13:55Z至2026-10-08T21:13:55Z；74/74地址处理到窗口边界/不完整状态，88份成功raw、89次尝试（含lost response/recovery）、0连续失败、当前cursor为0、约12.56MB raw。覆盖汇总在统一事件键去重后为1190个事件、1175个tx，25个pair有观察事件，15个跨pair多事件tx（1.2766%；e288页与旧raw重叠的50个event key已去重）；按UTC日分组见同JSON，1190/30=39.67条已观察Swap/日仅为页面观测值，不是全池发生率。最新可见日志新鲜度为37个空页且无index head证据、12个latest visible log早于窗口、23个在窗内、2个晚于截止；故即使cursor为0，也不能宣称Blockscout逐地址索引头完整。
+
+3个WETH/WETH pair已有捕获e288 120、294a 9、64a 0条，共129；三档实际事件gross诊断为0/129。e288的最新API页50条与R009已知末条按blockHash/txHash/index重叠并去重（request `d057100d7b704181b4543b41088b79a1`）；该pair尾部已做API source交叉检查，但不构成独立索引完整性证明。其余71个pair输出非WETH，未做历史估值。R-010离线候选于`2026-10-08T21:52:22Z`为414/801详情、e288窗口120条中8条详情/4条旧定义strict行；当前capture仍在原限额内继续。
 
 ## 统一阈值表与判断
 
