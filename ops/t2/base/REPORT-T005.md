@@ -1,6 +1,6 @@
 [DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
 结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
-机会证据：PublicNode/Tenderly 的 1/10/100/1000-block logs 成功；mainnet、developer-access、Tenderly 在 knownswap 目标高度 51666924（参考 head 52344937，深度 678013）均返回 WETH decimals `0x12`。
+机会证据：knownswap 高度 51666924 的 WETH decimals=18、output token `przUSDC` decimals=6；其 asset 指向 Base USDC，fee-500 同块池给出约 2759.34 USDC/WETH 的终态中间价。
 限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；本快照 Alchemy 占比 2.29%，账户基线仍 unknown；不把小样本外推为持续可用性。
 下一步：root 已验收并合并客户端；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
 
@@ -28,3 +28,26 @@
 
 ## 同块 archive 能力窄核验（2026-10-08T17:11:59Z）
 `knownswap` 目标块 51666924，参考 head 52344937，差值 678,013 blocks。RpcPool 经三家公共 HTTP provider 各发一个 WETH `decimals()` `eth_call`，全部返回 `0x12`。request/attempt IDs：mainnet `f4990cfe24ae4fd4ab48fa598a0229ab` / `b037c84e55884b8cb18cb9313bcf18c3`；developer-access `8ecf0132eba9411eadf2a0e4bcd6534f` / `dacadde0cec342038bf2ce3942eebf38`；Tenderly `e78bef782a33477d914f96d0f7bd256d` / `6d13c1bdd0af425184f96d0f7bd256d`。外置原始记录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/archive_target_probe_20261008T1712Z.json`，统一账本仍为 `shared/base_rpc_requests.jsonl`。临时 probe 深度边界为 678,013，仅测试进程内设置；本次成功后 manifest 持久记该实测深度和 reference head，不宣称更深历史能力。此前一次本地 route eligibility 拒绝因缺少 `last_head`，ledger 无新增 begin、未触网；记录在 `archive_target_probe.json`。无 Alchemy/OP 请求。
+
+
+## knownswap token 结构与同块定价辅助核验（2026-10-08T17:18:59Z）
+本轮经 `RpcPool` 在 block 51666924 做 11 个 eth_call，加上首次 chainId 校验共 12 begin attempts，全部记录于 canonical `shared/base_rpc_requests.jsonl`；没有 Alchemy/OP 请求。外置完整结果 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/knownswap_token_structure_quote.json` 包含各 request/attempt ID、ABI 原始返回值与解码。
+
+output `0x5e568e9601b049eda5f3e538ff685e5f30284e38` 在该块返回 decimals=6、symbol=`przUSDC`；标准 `asset()` 返回 `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`，即本次作为 underlying 地址读取的 Base USDC 合约；EIP-4626 `convertToAssets(6713)` 返回 6713 raw。以上表明该 token 的接口行为与 ERC-4626 vault 一致，但不是完整标准符合性审计。selector 与 ABI 来自 [EIP-4626](https://eips.ethereum.org/EIPS/eip-4626)，没有从币名推定价格。
+
+按 [Uniswap 官方 v3 deployment 表](https://docs.uniswap.org/contracts/v3/reference/deployments) 的 Base factory `0x33128a8fc17869897dce68ed026d694621f6fdfd`，用官方 [factory 接口](https://github.com/Uniswap/v3-core/blob/main/contracts/interfaces/IUniswapV3Factory.sol) `getPool` 查询 fee 500、3000、10000，均返回非零池：500=`0xd0b53d9277642d899df5c87a3966a349a798f224`，3000=`0x6c561b446416e1a00e8e93e221854d6ea4171372`，10000=`0x0b1c2dcbbfa744ebd3fc17ff1a96a1e1eb4b2d69`。本次只对 fee-500 池进一步读取 `slot0` 与 `liquidity`：tick=-197093，sqrtPriceX96=4161811962261732103497469，liquidity=1544792102350520871。按 WETH token0、USDC token1 和各自 decimals 归一化，得到约 2759.34333 USDC/WETH 的同块终态中间价。
+
+原样本 WETH input=8,794,849,885 wei，output shares=6713 raw，经 `convertToAssets` 对应 0.006713 underlying USDC；该 input 按 fee-500 终态 midprice 约值 0.0000242680 USDC，事件 output/input 的比值约 276.62 倍。这个差异是排查线索，不能直接视为套利收益：slot0 是区块终态而非该笔交易执行前报价，未测真实执行路径/滑点，且没有同块美元锚；完整交易费用也未按本机会独立归因。因此 `net_profit_usd=null`，未假定 USDC 恒为 1 USD。
+
+## Tenderly logs 官方限制与授权内历史数据源核验（2026-10-08；仅查官方文档，无 API 请求）
+Tenderly Node RPC 官方文档明确 keyless public endpoint 按 caller IP 跟踪；Base `eth_getLogs` 每请求最多返回 3,000 条匹配结果，超过会返回 `-32602`，并给出 `Query returned more than 3000 results.`；Base 每 IP 每日响应数据上限 1 GB。该文档没有写 Base `eth_getLogs` 的最大 block span，也没有给该公有 endpoint 的 RPS 数字。因此 `-32602` 本身不能证明跨度上限：若 2000/10000-block 请求的原始 error message 是上面精确文本，应归为结果数限制；若原始 message 不可得，错误细因保持未知。官方文档来源：[Tenderly Node RPC public endpoint limits](https://docs.tenderly.co/node-rpc/overview)（keyless limits 章节）、[Tenderly Base production node announcement](https://tenderly.co/blog/changelog/tenderly-now-supports-base-mainnet-goerli-testnet/)。
+
+以 R-001 采用的 37,836,503-block 历史区间粗估，1000-block 窗口的理论下界为 37,837 次请求；按本线 0.5 RPS 客户端速率约 21.0 小时。该估算假设每窗均可用且结果未触发 3,000 条限制，不含重切、失败/退避和 1 GB/day 响应数据上限；实际耗时可能显著更长。基于 event topic 与 91 个 address OR 的响应密度，官方文档没有能替代实测的结果分布数字。
+
+R-001 授权的地址级替代源仍只有 Base Blockscout；官方 API quick reference 列出 `/addresses/{address_hash}/logs` 与 `module=logs&action=getLogs`，但当前官方文档把 API 入口引到带 key 的 PRO API。Blockscout rate-limit 文档写明免费 PRO 档需要从 dev portal 获取 key（5 RPS、100K credits/day），并说明 public per-chain explorer host 可能因 bot protection 对脚本返回 403，建议程序化访问使用 PRO API。故目前没有官方保证的、无需注册且适合完整程序化地址日志下载的 Blockscout 路径；T-005 实际 REST TLS EOF 也没有证明当前端点可用。来源：[Blockscout API overview](https://docs.blockscout.com/devs/apis)、[API quick reference](https://docs.blockscout.com/endpoint-overview)、[API rate limits](https://docs.blockscout.com/rate-limits)。
+
+R-001 列出的 PoolTogether 官方 subgraph 只获准用于计数交叉核验；需要 The Graph key 时需用户申请免费档，不能在当前权限内改作唯一来源。dRPC / Infura / Envio HyperSync 等需要注册的免费 key 也必须先列明省调用量并请求审批；本轮没有注册、调用或添加数据源。Tenderly 是现有公共 RPC 池中的 keyless `eth_getLogs` 入口，不是另一个地址级索引 API；Blockscout 以外当前无已授权的 keyless address-index source。
+
+## 单次 Tenderly 10k 查询及精确归档高度路由
+- 2026-10-09 UTC 单次显式 `eth_getLogs`：沿用 T-003b 91 个 pair 地址与 Swap topic，区间 51662408–51672407（10,000 blocks），固定 UA、0.5 RPS，经 RpcPool `base_tenderly`，无 Alchemy 重试。返回安全错误分类 `code32602_reason_unknown`；request_id `f432d059693848859a5417f6bc488d3d`，attempt_id `3c23ac95dafd41c7aefb2241d51d69e7`，耗时 15.208 秒。不能从该次错误推断跨度限制或 3,000 条限制；10k 能力仍未知，未写入能力清单。
+- 修正精确归档高度复用：RpcPool 读取 manifest `archive_probe_block_tag`（或 `archive_verified_block`），该高度可作为单点证据路由，不受后续 head 增长或新进程缺少 head 状态影响；其他历史块仍受实测深度上限约束。回归测试 `test_archive_exact_verified_block_survives_head_growth_but_not_older` 与 `test_historical_route_respects_measured_depth_ceiling` 均通过。

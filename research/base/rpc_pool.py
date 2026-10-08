@@ -97,6 +97,7 @@ class Endpoint:
     max_log_span: int | None = None
     archive: bool = False
     archive_max_depth_blocks: int = 0
+    archive_probe_block: int | None = None
     ewma_latency_ms: float = 0.0
     successes: int = 0
     last_health_check: float = 0.0
@@ -287,7 +288,10 @@ class RpcPool:
                             capabilities=set(measured.get("capabilities",["eth_chainId","eth_blockNumber","eth_getCode"])),
                             max_log_span=measured.get("max_supported_tested_log_span"),
                             archive=bool(measured.get("archive",False)),
-                            archive_max_depth_blocks=int(measured.get("archive_max_depth_blocks",0))))
+                            archive_max_depth_blocks=int(measured.get("archive_max_depth_blocks",0)),
+                            archive_probe_block=(int(measured["archive_probe_block_tag"], 16)
+                                if isinstance(measured.get("archive_probe_block_tag"), str) and measured["archive_probe_block_tag"].startswith("0x")
+                                else measured.get("archive_verified_block"))))
                         if chain=="optimism": eps[-1].disabled_reason="op_probe_suspended_pending_user_config_correction"
         return cls(eps, ledger_path=ledger_path, start_rps=start_rps)
 
@@ -368,6 +372,7 @@ class RpcPool:
                 pass
         historical = False
         historical_depth = 0
+        blocknum = None
         if method == "eth_call" and params and isinstance(params[-1], str) and params[-1].startswith("0x"):
             try:
                 blocknum = int(params[-1], 16)
@@ -384,12 +389,12 @@ class RpcPool:
                     (method in e.capabilities if e.capabilities is not None else True) and
                     (requested_span is None or (e.max_log_span is not None and requested_span<=e.max_log_span) or
                      (requested_span == 1 and e.max_log_span is None)) and
-                    (not historical or (e.archive and historical_depth<=e.archive_max_depth_blocks))]
+                    (not historical or (e.archive and (blocknum==e.archive_probe_block or historical_depth<=e.archive_max_depth_blocks)))]
         eligible = [e for e in all_chain if
                     (method in e.capabilities if e.capabilities is not None else True) and
                     (requested_span is None or (e.max_log_span is not None and requested_span <= e.max_log_span) or
                      (requested_span == 1 and e.max_log_span is None)) and
-                    (not historical or (e.archive and historical_depth<=e.archive_max_depth_blocks))]
+                    (not historical or (e.archive and (blocknum==e.archive_probe_block or historical_depth<=e.archive_max_depth_blocks)))]
         fallback_reason = "all_public_failed"
         if method == "eth_getLogs" and requested_span and public_all and not method_public:
             fallback_reason = "public_method_depth_unsupported"

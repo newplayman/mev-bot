@@ -208,6 +208,19 @@ class RpcPoolTests(unittest.TestCase):
         self.assertEqual(seen,[])
         pool.close()
 
+    def test_archive_exact_verified_block_survives_head_growth_but_not_older(self):
+        seen=[]
+        ep=Endpoint("archive","base","url",archive=True,archive_max_depth_blocks=100_000,
+                    archive_probe_block=51_666_924)
+        ep.last_head=52_500_000
+        pool=RpcPool([ep],transport=lambda _u,_req,_t:seen.append(1) or {"result":"0x12"},sleep=lambda _:None)
+        exact=pool.call("base","eth_call",[{},"0x3145fec"],retries=0)
+        self.assertEqual(exact,"0x12")
+        with self.assertRaises(RpcCallError):
+            pool.call("base","eth_call",[{},"0x3145feb"],retries=0)
+        self.assertEqual(len(seen),1)
+        pool.close()
+
     def test_blockscout_get_logs_path_allowlist_and_meta_preserve_raw_page(self):
         from unittest.mock import patch
         from urllib.request import Request
