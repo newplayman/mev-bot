@@ -1,0 +1,128 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreeLegIntegrationContract",
+  "version": "2.0.0",
+  "description": "Integration contract for Three-Leg (A->B->C->A) engine, offline replay, and shadow simulation adapters.",
+  "metadata": {
+    "git_base": "39f4ec21bab404af5c1d7ce4f164229f2a235252",
+    "contract_base": "3b680a29b76da75ee220a7ee78ab8a81decad0a0",
+    "contract_source": "contracts/ArbExecutorV2.sol",
+    "contract_status": {
+      "multi_hop_supported": false,
+      "reason": "ArbExecutorV2 lines 201-220, 443-480, and 364-389 hardcode two legs and two pools. Bytes length signifies protocol kind (V2/V3/V4), not multi-hop hops."
+    },
+    "feature_flag": {
+      "enable_three_leg": false,
+      "default": false,
+      "zero_send_enforced": true
+    }
+  },
+  "definitions": {
+    "Hop": {
+      "type": "object",
+      "required": ["leg_index", "pool", "pool_kind", "token_in", "token_out", "amount_in", "amount_out", "fee_pips", "ticks_crossed"],
+      "properties": {
+        "leg_index": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "pool": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40,64}$" },
+        "pool_kind": { "type": "string", "enum": ["V2", "V3", "V4"] },
+        "token_in": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+        "token_out": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+        "amount_in": { "type": "string" },
+        "amount_out": { "type": "string" },
+        "fee_pips": { "type": "integer" },
+        "ticks_crossed": { "type": "integer" }
+      }
+    },
+    "RouteIdentity": {
+      "type": "object",
+      "required": ["route_id", "canonical_key", "pools", "tokens", "zero_for_one", "direction", "quote_token"],
+      "properties": {
+        "route_id": { "type": "string", "description": "Specific ordered route ID formatted as pool0_pool1_pool2" },
+        "canonical_key": { "type": "string", "description": "Min-rotation canonical key for clockwise deduplication" },
+        "pools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "tokens": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "zero_for_one": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "direction": { "type": "string", "enum": ["CLOCKWISE", "COUNTER_CLOCKWISE"] },
+        "quote_token": { "type": "string", "description": "Entry borrow asset, must match tokens[0]" }
+      }
+    },
+    "FencesResult": {
+      "type": "object",
+      "required": ["tax_fence_passed", "fee_fence_passed", "quoter_fork_passed", "all_passed", "reject_reason"],
+      "properties": {
+        "tax_fence_passed": { "type": "boolean", "description": "All 3 tokens in tax_cache with status KNOWN and 0 deficit bps" },
+        "fee_fence_passed": { "type": "boolean", "description": "No unresolved V4 dynamic fee, fee bps < 10000" },
+        "quoter_fork_passed": { "type": "boolean", "description": "Fail-closed if fork ABI or tick state not fully supported (e.g. Ramses uint24 feeProtocol)" },
+        "all_passed": { "type": "boolean" },
+        "reject_reason": { "type": ["string", "null"] }
+      }
+    },
+    "OfflineEvaluationRecord": {
+      "type": "object",
+      "required": [
+        "block",
+        "block_hash",
+        "route",
+        "anchor_state",
+        "fences",
+        "amount_in",
+        "hops",
+        "gross_profit",
+        "gas_cost_status",
+        "net_profit_status",
+        "eval_duration_us"
+      ],
+      "properties": {
+        "block": { "type": "integer" },
+        "block_hash": { "type": "string" },
+        "route": { "$ref": "#/definitions/RouteIdentity" },
+        "anchor_state": { "type": "string", "enum": ["BLOCK_FINAL", "FEED_PENDING"] },
+        "fences": { "$ref": "#/definitions/FencesResult" },
+        "amount_in": { "type": "string" },
+        "hops": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Hop" },
+          "minItems": 0,
+          "maxItems": 3
+        },
+        "gross_profit": { "type": "string" },
+        "gas_cost_status": {
+          "type": "string",
+          "enum": ["UNKNOWN_THREE_LEG_GAS", "BENCHMARKED_GAS"],
+          "description": "Must be UNKNOWN_THREE_LEG_GAS until nitro on-chain empirical measurements exist"
+        },
+        "net_profit_status": {
+          "type": "string",
+          "enum": ["UNKNOWN_CANNOT_PRODUCE", "COMPUTED"],
+          "description": "Must be UNKNOWN_CANNOT_PRODUCE whenever gas_cost_status is UNKNOWN_THREE_LEG_GAS"
+        },
+        "eval_duration_us": { "type": "integer" }
+      }
+    }
+  },
+  "runtime_budget": {
+    "max_candidates_per_block": 64,
+    "truncation_policy": "Explicitly report truncated=true and total enumerated count when exceeding 64"
+  },
+  "node_requirements": {
+    "source": "nitro8548_local_only",
+    "endpoint": "ws://127.0.0.1:8548",
+    "methods": ["eth_subscribe(newHeads)", "eth_subscribe(logs)"],
+    "prohibited": ["Direct connection to feed.mainnet.chain.robinhood.com", "External IP/IPv6 bypass", "Unscheduled shadow launch without mainbrain scheduling"]
+  }
+}

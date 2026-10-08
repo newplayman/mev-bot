@@ -1,0 +1,104 @@
+{
+  "task_id": "T010W-A2",
+  "timestamp_utc": "2026-10-08T16:05:00Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-a",
+  "branch": "r20/feed-w3leg-design",
+  "git_head_sha": "c6220ddcd43749eacec318e6e1fe8991a9fa84f9",
+  "contract_audit": {
+    "file": "contracts/ArbExecutorV2.sol",
+    "base_commit": "3b680a29b76da75ee220a7ee78ab8a81decad0a0",
+    "commit_exists": true,
+    "struct_ArbPlan": {
+      "start_line": 201,
+      "leg_fields": [
+        "bytes legA;",
+        "bytes legB;"
+      ],
+      "token_fields": [
+        "address tokenQuote;",
+        "address tokenBase;"
+      ],
+      "leg_fields_count": 2,
+      "token_fields_count": 2,
+      "has_leg_c": false
+    },
+    "onMorphoFlashLoan": {
+      "start_line": 443,
+      "execute_leg_calls_count": 2,
+      "execute_leg_calls": [
+        "uint256 out1 = _executeLeg(firstLeg, plan.tokenQuote, plan.tokenBase, assets);",
+        "uint256 out2 = _executeLeg(secondLeg, plan.tokenBase, plan.tokenQuote, out1);"
+      ]
+    },
+    "executeArbGuarded": {
+      "start_line": 352,
+      "target_pools_checked": 2,
+      "target_extractions": [
+        "(address poolA, bytes32 poolIdA, bool isV4A) = _extractLegTarget(plan.legA);",
+        "(address poolB, bytes32 poolIdB, bool isV4B) = _extractLegTarget(plan.legB);"
+      ]
+    },
+    "multi_hop_supported": false,
+    "verdict": "VERDICT_NEGATIVE: ArbExecutorV2 does NOT support multi-hop (actual legs=2, shortfall=1; actual exec calls=2, shortfall=1)",
+    "bytes_length_interpretation": "bytes length differentiates protocol types (V2=96, V3=20/32, V4>=160), not multi-hop hops"
+  },
+  "engine_c_audit": {
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-c",
+    "branch": "r20/feed-w3leg-engine",
+    "head_sha": "39f4ec21bab404af5c1d7ce4f164229f2a235252",
+    "uncommitted_files_count": 12,
+    "uncommitted_files": [
+      "M rh_quote/src/lib.rs",
+      " M rh_replay/Cargo.toml",
+      " M rh_replay/src/config.rs",
+      " M rh_replay/src/lib.rs",
+      " M rh_replay/src/pipeline.rs",
+      "?? rh_quote/src/three_leg.rs",
+      "?? rh_replay/src/bin/",
+      "?? rh_replay/src/three_leg.rs",
+      "?? rh_replay/tests/fixtures/w3leg_test_corpus.jsonl",
+      "?? rh_replay/tests/fixtures/w3leg_test_tax_cache.json",
+      "?? rh_replay/tests/fixtures/w3leg_test_watchlist.json",
+      "?? rh_replay/tests/three_leg_meaning_tests.rs"
+    ],
+    "is_committed": false,
+    "verdict": "VERDICT_UNFINISHED: C working tree has 12 uncommitted/untracked files (HEAD=39f4ec21bab404af5c1d7ce4f164229f2a235252)."
+  },
+  "stage1_audit": {
+    "a_log_exists": true,
+    "connection_failed": true,
+    "failure_count": 1,
+    "reason": "Remote end closed connection",
+    "action": "Continued as stage2 on same agy level without fabrication"
+  },
+  "census_and_quoter_boundary": {
+    "standard_v3_factory": "0x1F98431c8aD98523631AE4a59f267346ea31F984",
+    "standard_v3_stats": {
+      "std_v3_known_count": 155,
+      "std_v3_pool_combos": 55,
+      "std_v3_net_usd": 10.86168649135,
+      "ramses_boundary": "公布源码onchainbytecode与实际code对应；slot0第6字段uint24，实际50000；标准uint8拒。独立重编译NOT_RUN"
+    },
+    "ramses_fork_boundary": {
+      "slot0_difference": "slot0 6th field is uint24 feeProtocol (value 50000 onchain) vs standard uint8",
+      "quoter_policy": "FAIL_CLOSED (reject if fork ABI/state cannot be accurately covered)"
+    }
+  },
+  "offline_adapter_contract": {
+    "specification_file": "docs/THREE_LEG_ENGINE_DESIGN_CN.md",
+    "schema_file": "docs/integration-contract.json",
+    "gas_cost_policy": "UNKNOWN_THREE_LEG_GAS (cannot produce Net Profit without on-chain empirical measurements)",
+    "budget_limit": 64,
+    "truncation_reporting": "EXPLICIT_TRUNCATED_FLAG",
+    "node_shadow_source": "nitro8548_local_only",
+    "feed_direct_connection": "PROHIBITED"
+  },
+  "degenerate_evaluations": [
+    {
+      "metric": "std_v3_known_count",
+      "n": 155,
+      "status": "VALID",
+      "reason": "Sample size >= 5"
+    }
+  ]
+}
