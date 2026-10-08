@@ -6,16 +6,78 @@
 
 use crate::tx::SignedProbeTx;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 pub const AB_HARD_MAX_TRANSACTIONS: usize = 40;
 pub const AB_DEFAULT_TRANSACTIONS: usize = 10;
+pub const BLOCKRAZOR_MIN_SEND_INTERVAL: Duration = Duration::from_secs(5);
+const BLOCKRAZOR_PACING_MARGIN: Duration = Duration::from_millis(20);
+
+type EndpointPacer = Mutex<Option<Instant>>;
+type EndpointPacerRegistry = Mutex<HashMap<String, Arc<EndpointPacer>>>;
+
+static BLOCKRAZOR_PACERS: OnceLock<EndpointPacerRegistry> = OnceLock::new();
+
+fn with_endpoint_send_slot<T>(
+    pacing_key: Option<&str>,
+    before_send: impl FnOnce() -> Result<(), AbError>,
+    send: impl FnOnce() -> T,
+) -> Result<T, AbError> {
+    let Some(key) = pacing_key else {
+        before_send()?;
+        return Ok(send());
+    };
+    let pacers = BLOCKRAZOR_PACERS.get_or_init(|| Mutex::new(HashMap::new()));
+    let pacer = {
+        let mut all = pacers
+            .lock()
+            .map_err(|_| AbError::Io("endpoint pacing registry unavailable".into()))?;
+        all.entry(key.to_string())
+            .or_insert_with(|| Arc::new(Mutex::new(None)))
+            .clone()
+    };
+    let mut last = pacer
+        .lock()
+        .map_err(|_| AbError::Io("endpoint pacing state unavailable".into()))?;
+    if let Some(previous) = *last {
+        let due = previous + BLOCKRAZOR_MIN_SEND_INTERVAL + BLOCKRAZOR_PACING_MARGIN;
+        let now = Instant::now();
+        if now < due {
+            std::thread::sleep(due - now);
+        }
+    }
+    before_send()?;
+    *last = Some(Instant::now());
+    // Keep the endpoint lock through the request, making concurrent ordinary/fanout paths
+    // share the same send-start schedule for this host:port.
+    Ok(send())
+}
+
+fn bearer_token(value: &str) -> &str {
+    if value
+        .get(..7)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("Bearer "))
+    {
+        value[7..].trim_start()
+    } else {
+        value
+    }
+}
+
+fn is_blockrazor_name(name: &str) -> bool {
+    name == "BLOCKRAZOR"
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Endpoint {
     pub name: String,
+    /// Optional documented Blockrazor regional host override; secret path/query stay in memory.
+    #[serde(default)]
+    pub region: Option<String>,
     /// Literal public JSON-RPC URL. Secret-bearing URLs must use `url_env`.
     #[serde(default)]
     pub url: String,
@@ -25,7 +87,7 @@ pub struct Endpoint {
     /// Existing bearer-token form. Kept for compatibility with early drafts.
     #[serde(default)]
     pub bearer_file: Option<PathBuf>,
-    /// Whitelisted custom auth header: `Authorization` or `X-Api-Key`.
+    /// Authorization header. Tokens are sent as Bearer credentials.
     #[serde(default)]
     pub api_key_header: Option<String>,
     /// Secret value is read from this file only when sending in live mode.
@@ -122,6 +184,7 @@ impl AbConfig {
         if self.endpoints.len() < 2
             || self.endpoints.len() > 8
             || self.endpoints.iter().any(|e| {
+                let is_blockrazor = is_blockrazor_name(&e.name);
                 let literal_url_invalid = if e.url_env.is_some() {
                     !e.url.is_empty()
                 } else {
@@ -130,13 +193,17 @@ impl AbConfig {
                 let env_auth_present =
                     e.api_key_header_env.is_some() || e.api_key_value_env.is_some();
                 e.name.trim().is_empty()
+                    || e.region.as_deref().is_some_and(|region| {
+                        !is_blockrazor || !region.eq_ignore_ascii_case("ohio")
+                    })
+                    || (e.region.is_some() && e.url_env.is_none())
                     || literal_url_invalid
                     || e.url_env
                         .as_deref()
                         .is_some_and(|name| !valid_env_name(name))
                     || (e.url_env.is_some() && !matches!(e.name.as_str(), "EIRA" | "BLOCKRAZOR"))
                     || (e.url_env.is_some()
-                        && e.name == "BLOCKRAZOR"
+                        && is_blockrazor
                         && (e.methods_env.is_none() || e.notes_env.is_none()))
                     || e.methods_env
                         .as_deref()
@@ -153,9 +220,17 @@ impl AbConfig {
                         .as_deref()
                         .is_some_and(|name| !valid_env_name(name))
                     || (env_auth_present && (e.api_key_file.is_some() || e.bearer_file.is_some()))
+                    || (is_blockrazor
+                        && !env_auth_present
+                        && e.api_key_file.is_none()
+                        && e.bearer_file.is_none())
                     || (e.bearer_file.is_some() && e.api_key_file.is_some())
                     || (e.api_key_file.is_some() && e.api_key_header.is_none())
                     || (e.api_key_header.is_some() && e.api_key_file.is_none())
+                    || (is_blockrazor
+                        && e.api_key_header
+                            .as_deref()
+                            .is_some_and(|h| !h.eq_ignore_ascii_case("authorization")))
                     || e.api_key_header.as_deref().is_some_and(|h| {
                         !h.eq_ignore_ascii_case("authorization")
                             && !h.eq_ignore_ascii_case("x-api-key")
@@ -259,7 +334,12 @@ fn endpoint_identity(endpoint: &Endpoint) -> String {
     endpoint
         .url_env
         .as_ref()
-        .map(|name| format!("env:{name}"))
+        .map(|name| {
+            format!(
+                "env:{name}:region:{}",
+                endpoint.region.as_deref().unwrap_or("default")
+            )
+        })
         .unwrap_or_else(|| format!("literal:{}", endpoint.url))
 }
 
@@ -295,7 +375,32 @@ fn resolve_endpoint_with(
     let url = if let Some(name) = &endpoint.url_env {
         let value = get_env(name)
             .ok_or_else(|| AbError::Io("endpoint environment is unavailable".into()))?;
-        let parsed = reqwest::Url::parse(&value).map_err(|_| AbError::EndpointSet)?;
+        let mut parsed = reqwest::Url::parse(&value).map_err(|_| AbError::EndpointSet)?;
+        let has_ohio_override = endpoint
+            .region
+            .as_deref()
+            .is_some_and(|region| region.eq_ignore_ascii_case("ohio"));
+        if (parsed.scheme() != "https" && (!cfg!(test) || has_ohio_override))
+            || parsed.host_str().is_none()
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+            || parsed.fragment().is_some()
+        {
+            return Err(AbError::EndpointSet);
+        }
+        if has_ohio_override {
+            if !is_blockrazor_name(&endpoint.name)
+                || !matches!(
+                    parsed.host_str(),
+                    Some("robinhood.blockrazor.io" | "us.robinhood.blockrazor.io")
+                )
+                || parsed.port().is_some_and(|port| port != 443)
+                || parsed.set_host(Some("us.robinhood.blockrazor.io")).is_err()
+            {
+                return Err(AbError::EndpointSet);
+            }
+            parsed.set_port(None).map_err(|_| AbError::EndpointSet)?;
+        }
         if (parsed.scheme() != "https" && !cfg!(test))
             || parsed.host_str().is_none()
             || !parsed.username().is_empty()
@@ -315,14 +420,14 @@ fn resolve_endpoint_with(
             if !supports_send {
                 return Err(AbError::EndpointSet);
             }
-        } else if endpoint.name != "EIRA" {
+        } else if endpoint.name != "EIRA" && !is_blockrazor_name(&endpoint.name) {
             return Err(AbError::EndpointSet);
         }
         if let Some(notes_name) = endpoint.notes_env.as_deref() {
             get_env(notes_name)
                 .ok_or_else(|| AbError::Io("endpoint notes environment is unavailable".into()))?;
         }
-        value
+        parsed.to_string()
     } else {
         endpoint.url.clone()
     };
@@ -330,19 +435,38 @@ fn resolve_endpoint_with(
     let (auth_header, auth_value) = if let (Some(header_name), Some(value_name)) =
         (&endpoint.api_key_header_env, &endpoint.api_key_value_env)
     {
-        let header = get_env(header_name)
-            .ok_or_else(|| AbError::Io("endpoint auth environment is unavailable".into()))?;
         let value = get_env(value_name)
             .ok_or_else(|| AbError::Io("endpoint auth environment is unavailable".into()))?;
-        if value.is_empty() {
+        let token = bearer_token(&value);
+        if is_blockrazor_name(&endpoint.name) {
+            // The BLOCKRAZOR API contract fixes authentication to Bearer Authorization;
+            // its configured header value is deliberately ignored.
+            let _ = header_name;
+            if token.is_empty() {
+                return Err(AbError::Io("BLOCKRAZOR bearer token is unavailable".into()));
+            } else {
+                (Some("authorization".to_string()), Some(token.to_string()))
+            }
+        } else if token.is_empty() {
             (None, None)
-        } else if header.eq_ignore_ascii_case("authorization") {
-            (Some("authorization".to_string()), Some(value))
-        } else if header.eq_ignore_ascii_case("x-api-key") {
-            (Some("x-api-key".to_string()), Some(value))
         } else {
-            return Err(AbError::EndpointSet);
+            let header = get_env(header_name)
+                .ok_or_else(|| AbError::Io("endpoint auth environment is unavailable".into()))?;
+            if header.eq_ignore_ascii_case("authorization") {
+                (Some("authorization".to_string()), Some(token.to_string()))
+            } else if header.eq_ignore_ascii_case("x-api-key") {
+                (Some("x-api-key".to_string()), Some(value))
+            } else {
+                return Err(AbError::EndpointSet);
+            }
         }
+    } else if is_blockrazor_name(&endpoint.name)
+        && endpoint.api_key_file.is_none()
+        && endpoint.bearer_file.is_none()
+    {
+        return Err(AbError::Io(
+            "BLOCKRAZOR bearer token reference is missing".into(),
+        ));
     } else {
         (None, None)
     };
@@ -485,6 +609,7 @@ pub struct EndpointClient {
     request_url: String,
     auth_header: Option<String>,
     auth_value: Option<String>,
+    pacing_key: Option<String>,
     client: reqwest::blocking::Client,
 }
 
@@ -508,11 +633,19 @@ impl EndpointClient {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| AbError::Io(e.to_string()))?;
+        let pacing_key = is_blockrazor_name(&endpoint.name).then(|| {
+            format!(
+                "{}:{}",
+                parsed.host_str().unwrap_or_default(),
+                parsed.port_or_known_default().unwrap_or(443)
+            )
+        });
         Ok(Self {
             endpoint,
             request_url: resolved.url,
             auth_header: resolved.auth_header,
             auth_value: resolved.auth_value,
+            pacing_key,
             client,
         })
     }
@@ -611,7 +744,7 @@ pub fn broadcast_same_tx(
             let config = config.clone();
             Ok(std::thread::spawn(move || {
                 config.check_stop()?;
-                send_one(&endpoint, &raw, &hash)
+                send_one(&endpoint, &raw, &hash, &config)
             }))
         })
         .collect::<Result<_, AbError>>()?;
@@ -690,7 +823,7 @@ pub fn broadcast_endpoint(
     }
     verify_probe_for_config(tx, config)?;
     let client = EndpointClient::new(endpoint.clone())?;
-    send_one(&client, &tx.raw_hex, &tx.tx_hash)
+    send_one(&client, &tx.raw_hex, &tx.tx_hash, config)
 }
 
 pub fn broadcast_endpoint_client(
@@ -716,7 +849,7 @@ pub fn broadcast_endpoint_client(
         ));
     }
     verify_probe_for_config(tx, config)?;
-    send_one(endpoint, &tx.raw_hex, &tx.tx_hash)
+    send_one(endpoint, &tx.raw_hex, &tx.tx_hash, config)
 }
 
 fn verify_authorization(config: &AbConfig, auth: &SendAuthorization) -> Result<(), AbError> {
@@ -730,13 +863,12 @@ fn send_one(
     endpoint: &EndpointClient,
     raw: &str,
     expected_hash: &str,
+    config: &AbConfig,
 ) -> Result<EndpointResponse, AbError> {
-    let start = Instant::now();
-    let send_start_mono_ns = crate::clock::mono_ns();
     let mut request = endpoint.client.post(&endpoint.request_url).json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":[raw]}));
     if let (Some(header), Some(value)) = (&endpoint.auth_header, &endpoint.auth_value) {
         if header == "authorization" {
-            request = request.bearer_auth(value);
+            request = request.bearer_auth(bearer_token(value));
         } else if header == "x-api-key" {
             request = request.header("X-Api-Key", value);
         } else {
@@ -765,13 +897,16 @@ fn send_one(
             let token = fs::read_to_string(path)
                 .map_err(|_| AbError::Io("auth file is unavailable".into()))?;
             let token = token.trim();
+            if is_blockrazor_name(&endpoint.endpoint.name) && bearer_token(token).is_empty() {
+                return Err(AbError::Io("BLOCKRAZOR bearer token is unavailable".into()));
+            }
             let header = endpoint
                 .endpoint
                 .api_key_header
                 .as_deref()
                 .unwrap_or("Authorization");
             if header.eq_ignore_ascii_case("authorization") {
-                request = request.bearer_auth(token);
+                request = request.bearer_auth(bearer_token(token));
             } else if header.eq_ignore_ascii_case("x-api-key") {
                 request = request.header("X-Api-Key", token);
             } else {
@@ -779,12 +914,28 @@ fn send_one(
             }
         }
     }
-    let result = request
-        .send()
-        .and_then(|r| r.error_for_status())
-        .and_then(|r| r.json::<serde_json::Value>());
-    let elapsed_ns = start.elapsed().as_nanos();
-    let response_mono_ns = crate::clock::mono_ns();
+    let (elapsed_ns, send_start_mono_ns, response_mono_ns, result) = with_endpoint_send_slot(
+        endpoint.pacing_key.as_deref(),
+        || {
+            config.check_stop()?;
+            verify_no_active_engine_or_bridge()?;
+            config.check_stop()
+        },
+        move || {
+            let start = Instant::now();
+            let send_start_mono_ns = crate::clock::mono_ns();
+            let result = request
+                .send()
+                .and_then(|r| r.error_for_status())
+                .and_then(|r| r.json::<serde_json::Value>());
+            (
+                start.elapsed().as_nanos(),
+                send_start_mono_ns,
+                crate::clock::mono_ns(),
+                result,
+            )
+        },
+    )?;
     match result {
         Ok(v) => {
             let got = v.get("result").and_then(|x| x.as_str()).unwrap_or("");
@@ -832,6 +983,7 @@ fn send_one(
 fn same_endpoint_auth(a: &Endpoint, b: &Endpoint) -> bool {
     a.name == b.name
         && a.url == b.url
+        && a.region == b.region
         && a.bearer_file == b.bearer_file
         && a.api_key_header.as_deref().map(str::to_ascii_lowercase)
             == b.api_key_header.as_deref().map(str::to_ascii_lowercase)
@@ -879,6 +1031,7 @@ mod tests {
         let config = AbConfig {
             endpoints: vec![
                 Endpoint {
+                    region: None,
                     name: "a".into(),
                     url: "https://a.invalid".into(),
                     bearer_file: None,
@@ -891,6 +1044,7 @@ mod tests {
                     notes_env: None,
                 },
                 Endpoint {
+                    region: None,
                     name: "b".into(),
                     url: "https://b.invalid".into(),
                     bearer_file: None,
@@ -963,6 +1117,7 @@ mod tests {
             .unwrap();
         let mut config = fixture_config(
             vec![Endpoint {
+                region: None,
                 name: "A".into(),
                 url: "http://127.0.0.1:1".into(),
                 bearer_file: None,
@@ -1158,6 +1313,7 @@ mod tests {
         let server_b = mock_rpc_endpoint(listener_b.try_clone().unwrap(), hash.clone(), 1, tx_b);
         let endpoints = vec![
             Endpoint {
+                region: None,
                 name: "A".into(),
                 url: format!("http://{}", listener_a.local_addr().unwrap()),
                 bearer_file: None,
@@ -1170,6 +1326,7 @@ mod tests {
                 notes_env: None,
             },
             Endpoint {
+                region: None,
                 name: "B".into(),
                 url: format!("http://{}", listener_b.local_addr().unwrap()),
                 bearer_file: None,
@@ -1235,6 +1392,7 @@ mod tests {
         );
         let endpoints = vec![
             Endpoint {
+                region: None,
                 name: "A".into(),
                 url: format!("http://{}", listener.local_addr().unwrap()),
                 bearer_file: None,
@@ -1247,6 +1405,7 @@ mod tests {
                 notes_env: None,
             },
             Endpoint {
+                region: None,
                 name: "B".into(),
                 url: "https://b.example".into(),
                 bearer_file: None,
@@ -1264,6 +1423,7 @@ mod tests {
             fingerprint: config_fingerprint(&config).unwrap(),
         };
         let client = EndpointClient::new(Endpoint {
+            region: None,
             name: "A".into(),
             url: format!("http://{}", listener.local_addr().unwrap()),
             bearer_file: None,
@@ -1292,7 +1452,7 @@ mod tests {
     }
 
     #[test]
-    fn x_api_key_file_is_sent_as_header_and_never_in_response_debug() {
+    fn bearer_auth_file_is_sent_as_authorization_and_prefix_is_not_duplicated() {
         let dir = secure_fixture_dir();
         let key_path = dir.path().join("fixture.key");
         std::fs::write(
@@ -1301,7 +1461,7 @@ mod tests {
         )
         .unwrap();
         let auth_path = dir.path().join("api-key.txt");
-        let secret = "fixture-only-secret-value";
+        let secret = "Bearer fixture-only-secret-value";
         std::fs::write(&auth_path, secret).unwrap();
         let bearer_path = dir.path().join("bearer-token.txt");
         let bearer_secret = "fixture-only-bearer-token";
@@ -1335,10 +1495,11 @@ mod tests {
             bearer_headers_tx,
         );
         let endpoint = Endpoint {
+            region: None,
             name: "A".into(),
             url: format!("http://{}", listener.local_addr().unwrap()),
             bearer_file: None,
-            api_key_header: Some("X-Api-Key".into()),
+            api_key_header: Some("Authorization".into()),
             api_key_file: Some(auth_path),
             url_env: None,
             api_key_header_env: None,
@@ -1347,6 +1508,7 @@ mod tests {
             notes_env: None,
         };
         let bearer_endpoint = Endpoint {
+            region: None,
             name: "B".into(),
             url: format!("http://{}", listener_b.local_addr().unwrap()),
             bearer_file: None,
@@ -1366,7 +1528,7 @@ mod tests {
         let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
         assert!(response.accepted);
         let request_headers = headers_rx.recv().unwrap();
-        assert!(request_headers.contains(&format!("x-api-key: {secret}")));
+        assert!(request_headers.contains("authorization: bearer fixture-only-secret-value"));
         assert!(!format!("{response:?}").contains(secret));
         let bearer_client = EndpointClient::new(bearer_endpoint).unwrap();
         let bearer_response =
@@ -1419,7 +1581,10 @@ mod tests {
             ),
         );
         values.insert("EIRA_AUTH_HEADER".to_string(), "X-Api-Key".to_string());
-        values.insert("EIRA_AUTH_VALUE".to_string(), auth_secret.to_string());
+        values.insert(
+            "EIRA_AUTH_VALUE".to_string(),
+            format!("Bearer {auth_secret}"),
+        );
         values.insert(
             "EIRA_METHODS".to_string(),
             "eth_chainId,eth_sendRawTransaction".to_string(),
@@ -1429,6 +1594,7 @@ mod tests {
             "JSON-RPC endpoint confirmed by operator".to_string(),
         );
         let endpoint = Endpoint {
+            region: None,
             name: "EIRA".into(),
             url: String::new(),
             url_env: Some("EIRA_URL".into()),
@@ -1441,6 +1607,7 @@ mod tests {
             notes_env: Some("EIRA_NOTES".into()),
         };
         let second = Endpoint {
+            region: None,
             name: "B".into(),
             url: "https://b.example/".into(),
             url_env: None,
@@ -1463,7 +1630,7 @@ mod tests {
         assert!(response.accepted);
         let headers = headers_rx.recv().unwrap();
         assert!(headers.contains(&format!("/rpc/{url_secret}?apikey={url_secret}")));
-        assert!(headers.contains(&format!("x-api-key: {auth_secret}")));
+        assert!(headers.contains(&format!("x-api-key: bearer {auth_secret}")));
         assert!(!format!("{config:?}").contains(url_secret));
         assert!(!format!("{config:?}").contains(auth_secret));
         assert!(!format!("{response:?}").contains(url_secret));
@@ -1472,8 +1639,9 @@ mod tests {
     }
 
     #[test]
-    fn env_backed_endpoint_requires_send_method_and_omits_empty_auth_value() {
+    fn env_backed_endpoint_requires_send_method_and_nonempty_bearer_auth() {
         let endpoint = Endpoint {
+            region: Some("ohio".into()),
             name: "BLOCKRAZOR".into(),
             url: String::new(),
             url_env: Some("BLOCKRAZOR_URL".into()),
@@ -1488,7 +1656,7 @@ mod tests {
         let mut values = std::collections::HashMap::new();
         values.insert(
             "BLOCKRAZOR_URL".to_string(),
-            "https://rpc.example/rpc?token=hidden".to_string(),
+            "https://robinhood.blockrazor.io/rpc?token=hidden".to_string(),
         );
         values.insert(
             "BLOCKRAZOR_AUTH_HEADER".to_string(),
@@ -1500,9 +1668,88 @@ mod tests {
             "eth_sendRawTransaction".to_string(),
         );
         values.insert("BLOCKRAZOR_NOTES".to_string(), "operator note".to_string());
+        let mut endpoint = endpoint;
+        endpoint.region = Some("ohio".into());
+        values.insert(
+            "BLOCKRAZOR_AUTH_VALUE".to_string(),
+            "Bearer fixture-token".to_string(),
+        );
         let resolved = resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()).unwrap();
-        assert_eq!(resolved.auth_header, None);
-        assert_eq!(resolved.auth_value, None);
+        let parsed = reqwest::Url::parse(&resolved.url).unwrap();
+        assert_eq!(parsed.host_str(), Some("us.robinhood.blockrazor.io"));
+        assert_eq!(parsed.path(), "/rpc");
+        assert_eq!(parsed.query(), Some("token=hidden"));
+        assert_eq!(resolved.auth_header.as_deref(), Some("authorization"));
+        assert_eq!(resolved.auth_value.as_deref(), Some("fixture-token"));
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            "http://robinhood.blockrazor.io/rpc?token=hidden".to_string(),
+        );
+        assert!(matches!(
+            resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()),
+            Err(AbError::EndpointSet)
+        ));
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            "https://attacker.example/rpc?token=hidden".to_string(),
+        );
+        assert!(matches!(
+            resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()),
+            Err(AbError::EndpointSet)
+        ));
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            "https://robinhood.blockrazor.io/rpc?token=hidden".to_string(),
+        );
+        values.insert("BLOCKRAZOR_AUTH_VALUE".to_string(), String::new());
+        let resolved_empty = resolve_endpoint_with(&endpoint, |name| values.get(name).cloned());
+        assert!(matches!(resolved_empty, Err(AbError::Io(_))));
+        values.insert(
+            "BLOCKRAZOR_AUTH_HEADER".to_string(),
+            "custom-header-from-env".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_VALUE".to_string(),
+            "Bearer fixture-token".to_string(),
+        );
+        let resolved_header =
+            resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()).unwrap();
+        assert_eq!(
+            resolved_header.auth_header.as_deref(),
+            Some("authorization")
+        );
+        assert_eq!(resolved_header.auth_value.as_deref(), Some("fixture-token"));
+        let other = Endpoint {
+            region: None,
+            name: "OTHER".into(),
+            url: "https://other.example/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let config = fixture_config(
+            vec![endpoint.clone(), other.clone()],
+            std::path::Path::new("/tmp"),
+        );
+        assert!(config.validate().is_ok());
+        let mut no_auth = endpoint.clone();
+        no_auth.api_key_header_env = None;
+        no_auth.api_key_value_env = None;
+        assert!(matches!(
+            fixture_config(vec![no_auth, other.clone()], std::path::Path::new("/tmp")).validate(),
+            Err(AbError::EndpointSet)
+        ));
+        let mut invalid_region = endpoint.clone();
+        invalid_region.name = "EIRA".into();
+        assert!(matches!(
+            fixture_config(vec![invalid_region, other], std::path::Path::new("/tmp")).validate(),
+            Err(AbError::EndpointSet)
+        ));
         values.insert(
             "BLOCKRAZOR_METHODS".to_string(),
             "eth_call,eth_chainId".to_string(),
@@ -1511,6 +1758,226 @@ mod tests {
             resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()),
             Err(AbError::EndpointSet)
         ));
+    }
+
+    #[test]
+    fn blockrazor_send_pacing_is_five_seconds_and_other_endpoints_are_unpaced() {
+        let ordinary_start = Instant::now();
+        with_endpoint_send_slot(None, || Ok(()), Instant::now).unwrap();
+        with_endpoint_send_slot(None, || Ok(()), Instant::now).unwrap();
+        assert!(ordinary_start.elapsed() < Duration::from_secs(1));
+
+        // This shared send hook is used by both ordinary one-endpoint sends and fanout workers.
+        let first_start = Instant::now();
+        with_endpoint_send_slot(Some("fixture.blockrazor:443"), || Ok(()), Instant::now).unwrap();
+        let second_call = Instant::now();
+        with_endpoint_send_slot(Some("fixture.blockrazor:443"), || Ok(()), Instant::now).unwrap();
+        assert!(second_call.duration_since(first_start) < Duration::from_secs(1));
+        assert!(second_call.elapsed() >= BLOCKRAZOR_MIN_SEND_INTERVAL);
+    }
+
+    #[test]
+    fn blockrazor_send_only_mock_uses_bearer_authorization_even_if_header_env_is_custom() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 27, 27_814, 25_000_000, 0)
+                .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (headers_tx, headers_rx) = mpsc::channel();
+        let server = mock_rpc_auth_endpoint(
+            listener.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            headers_tx,
+        );
+        let endpoint = Endpoint {
+            region: None,
+            name: "BLOCKRAZOR".into(),
+            url: String::new(),
+            url_env: Some("BLOCKRAZOR_URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("BLOCKRAZOR_AUTH_HEADER".into()),
+            api_key_value_env: Some("BLOCKRAZOR_AUTH_VALUE".into()),
+            methods_env: Some("BLOCKRAZOR_METHODS".into()),
+            notes_env: Some("BLOCKRAZOR_NOTES".into()),
+        };
+        let other = Endpoint {
+            region: None,
+            name: "OTHER".into(),
+            url: "https://other.example/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let config = fixture_config(vec![endpoint.clone(), other], dir.path());
+        assert!(config.validate().is_ok());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let mut values = std::collections::HashMap::new();
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            format!(
+                "http://{}/send?fixture=not-secret",
+                listener.local_addr().unwrap()
+            ),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_HEADER".to_string(),
+            "ignored-custom-header".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_VALUE".to_string(),
+            "Bearer fixture-blockrazor-token".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_METHODS".to_string(),
+            "eth_sendRawTransaction".to_string(),
+        );
+        values.insert("BLOCKRAZOR_NOTES".to_string(), "fixture note".to_string());
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
+        let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
+        assert!(response.accepted);
+        assert!(headers_rx
+            .recv()
+            .unwrap()
+            .contains("authorization: bearer fixture-blockrazor-token"));
+        assert!(!format!("{response:?}").contains("fixture-blockrazor-token"));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn stop_created_during_blockrazor_wait_prevents_second_http_request() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 28, 27_814, 25_000_000, 0)
+                .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (headers_tx, headers_rx) = mpsc::channel();
+        let server = mock_rpc_auth_endpoint(
+            listener.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            headers_tx,
+        );
+        let endpoint = Endpoint {
+            region: None,
+            name: "BLOCKRAZOR".into(),
+            url: String::new(),
+            url_env: Some("BLOCKRAZOR_URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("BLOCKRAZOR_AUTH_HEADER".into()),
+            api_key_value_env: Some("BLOCKRAZOR_AUTH_VALUE".into()),
+            methods_env: Some("BLOCKRAZOR_METHODS".into()),
+            notes_env: Some("BLOCKRAZOR_NOTES".into()),
+        };
+        let other = Endpoint {
+            region: None,
+            name: "OTHER".into(),
+            url: "https://other.example/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let config = fixture_config(vec![endpoint.clone(), other], dir.path());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let mut values = std::collections::HashMap::new();
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            format!("http://{}/send", listener.local_addr().unwrap()),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_HEADER".to_string(),
+            "custom-header-from-fixture".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_VALUE".to_string(),
+            "fixture-token".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_METHODS".to_string(),
+            "eth_sendRawTransaction".to_string(),
+        );
+        values.insert("BLOCKRAZOR_NOTES".to_string(), "fixture note".to_string());
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
+        assert!(
+            broadcast_endpoint_client(&tx, &client, &config, &auth)
+                .unwrap()
+                .accepted
+        );
+        assert!(headers_rx
+            .recv()
+            .unwrap()
+            .contains("authorization: bearer fixture-token"));
+        server.join().unwrap();
+        listener.set_nonblocking(true).unwrap();
+
+        let worker_client = client.clone();
+        let worker_config = config.clone();
+        let worker_auth = auth.clone();
+        let worker_tx = tx.clone();
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            entered_tx.send(()).unwrap();
+            broadcast_endpoint_client(&worker_tx, &worker_client, &worker_config, &worker_auth)
+        });
+        entered_rx.recv().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        std::fs::write(&config.stop_file, "stop during endpoint pacing").unwrap();
+        let wait_started = Instant::now();
+        let result = worker.join().unwrap();
+        assert!(wait_started.elapsed() >= Duration::from_secs(4));
+        assert!(matches!(result, Err(AbError::Stopped(_))));
+        assert!(
+            listener.accept().is_err(),
+            "no second TCP request may be made"
+        );
     }
 
     #[test]
@@ -1545,6 +2012,7 @@ mod tests {
             );
             let server = mock_redirect_endpoint(source.try_clone().unwrap(), status, target_url);
             let endpoint = Endpoint {
+                region: None,
                 name: "EIRA".into(),
                 url: String::new(),
                 url_env: Some("EIRA_URL".into()),
@@ -1557,6 +2025,7 @@ mod tests {
                 notes_env: None,
             };
             let second = Endpoint {
+                region: None,
                 name: "B".into(),
                 url: "https://b.example/".into(),
                 url_env: None,
@@ -1612,6 +2081,7 @@ mod tests {
         let dir = secure_fixture_dir();
         let endpoints = vec![
             Endpoint {
+                region: None,
                 name: "A".into(),
                 url: "https://a.example/".into(),
                 bearer_file: None,
@@ -1624,6 +2094,7 @@ mod tests {
                 notes_env: None,
             },
             Endpoint {
+                region: None,
                 name: "B".into(),
                 url: "https://b.example/".into(),
                 bearer_file: None,
@@ -1646,6 +2117,7 @@ mod tests {
         let config = fixture_config(
             vec![
                 Endpoint {
+                    region: None,
                     name: "A".into(),
                     url: "https://a.example/".into(),
                     bearer_file: None,
@@ -1658,6 +2130,7 @@ mod tests {
                     notes_env: None,
                 },
                 Endpoint {
+                    region: None,
                     name: "B".into(),
                     url: "https://b.example/".into(),
                     bearer_file: None,
@@ -1715,6 +2188,7 @@ mod tests {
         let dir = secure_fixture_dir();
         let endpoints = vec![
             Endpoint {
+                region: None,
                 name: "A".into(),
                 url: "https://a.example/".into(),
                 bearer_file: None,
@@ -1727,6 +2201,7 @@ mod tests {
                 notes_env: None,
             },
             Endpoint {
+                region: None,
                 name: "B".into(),
                 url: "https://b.example/".into(),
                 bearer_file: None,
