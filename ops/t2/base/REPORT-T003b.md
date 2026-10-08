@@ -27,7 +27,7 @@ T-003c 对 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 1,000-block 窗
 
 已知交易 `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a` 的首轮样本记录 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，同一交易包含5个当前factory pair swap事件。L2费用 0.017510844 native、L1 fee 0.00000000450841093 native，operator fee未知，因此总gas成本/net PnL仍null；同块DEX/USD价格缺失，记录为unpriced。原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`。
 
-这是一笔交易、5个pair事件，不能据此估算全体tx.from/调用合约Top1/3/5份额或批量交易总体占比。当前T-003b新增样本为1个pair的空窗，故总体成交分母与priced分母都未建立；median/P90为证据不足。盈利到成交间隔也未知；首轮距上次auction的3,156,190秒不等于可盈利持续时间。
+竞争者画像的可核 scope 目前仅为这1笔交易：成功清算交易分母 `n=1`；其中多pair批量交易 `1/1`（5个pair事件），按观察到的交易计数，executor `tx.from` 与 called contract 的样本 top-1/top-3/top-5 份额均为 `100%`（各自只有1个观察实体），不能外推总体。交易级费用字段仅见 L2 execution 17,510,844,000,000 wei 与 L1 fee 4,508,410,930 wei；operator fee 缺失，未知费用保持 null，不把整笔gas重复摊给5个pair。当前 priced 分母 `n=0`，净利 median/P90 无法计算，unpriced 事件计数为1笔；盈利到成交间隔也未知，距上次auction的3,156,190秒不等于可盈利持续时间。T-003b 新增近 cutoff pair 窗口为0条，不改变上述已知成交样本分母。
 
 ## Factory历史与覆盖边界
 
