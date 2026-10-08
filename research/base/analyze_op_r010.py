@@ -87,7 +87,7 @@ def load_ledger() -> dict[str, dict]:
                     events[row['attempt_id']] = row
     return events
 
-def analyze() -> dict:
+def analyze(include_partial: bool = False) -> dict:
     logs = load_logs()
     details = load_details()
     ledger = load_ledger()
@@ -101,7 +101,7 @@ def analyze() -> dict:
     except (OSError, ValueError, KeyError):
         pass
     full_population = len(logs) > 0 and all(row['tx_hash'] in details for row in logs)
-    if not full_population and sample_hashes:
+    if not include_partial and not full_population and sample_hashes:
         details = {h: row for h, row in details.items() if h in sample_hashes}
     metrics = []
     senders = {}
@@ -177,6 +177,8 @@ def analyze() -> dict:
                    and m['token_transfers_overflow'] is False
                    and m['is_pending_update'] is False
                    and m['tx_value_native_raw'] == 0
+                   and m['status'] == 'ok'
+                   and m['fee_matches_gas_plus_l1']
                    and not m['sender_direct_other_erc20_deltas_raw']]
     sender_fee_margin = [m['sender_direct_WETH_net_raw'] - m['reported_fee_raw_ETH'] for m in same_sender]
     nonzero_fee = [m for m in same_sender if m['reported_fee_raw_ETH'] > 0]
