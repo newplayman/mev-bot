@@ -26,6 +26,7 @@ import json
 import math
 from pathlib import Path
 import pytest
+import tools.chain_census.t009_final_ev_aggregator as aggregator_module
 
 from tools.chain_census.t009_final_ev_aggregator import (
     CanonicalBlockFooter,
@@ -38,6 +39,70 @@ from tools.chain_census.t009_final_ev_aggregator import (
     validate_strict_float_epoch,
     validate_strict_integer,
 )
+
+
+def _h(byte: str) -> str:
+    return "0x" + byte * 64
+
+
+def _attach_quote_proof(row: dict, quote_id: str = "q-1") -> None:
+    row.setdefault("run_id", "run-test")
+    row.setdefault("source_id", "source-test")
+    row.setdefault("quote_completion_epoch", 1002.0)
+    row.setdefault("block_hash", _h("a"))
+    row["quote_status"] = "VALID_QUOTE"
+    row["quote_evidence"] = {
+        "quote_id": quote_id,
+        "order_hash": row["order_hash"],
+        "source_id": row["source_id"],
+        "run_id": row["run_id"],
+        "completed_epoch": row["quote_completion_epoch"],
+        "block_hash": row["block_hash"],
+        "amount_out_raw": row["best_quote_out_raw"],
+    }
+
+
+def _gas_proof(row: dict, gas_cost: int) -> dict:
+    gas_used = 1
+    gas_price = gas_cost // gas_used
+    return {
+        "chain_id": 4663,
+        "evidence_kind": "OUR_CALLBACK_RECEIPT",
+        "run_id": row["run_id"],
+        "source_id": row["source_id"],
+        "callback_address": "0x" + "1" * 40,
+        "callback_event_topic0": _h("2"),
+        "receipt": {
+            "transactionHash": _h("3"),
+            "blockHash": _h("4"),
+            "blockNumber": 83477700,
+            "status": 1,
+            "gasUsed": gas_used,
+            "effectiveGasPrice": gas_price,
+            "logs": [{"address": "0x" + "1" * 40, "topics": [_h("2"), row["order_hash"]]}],
+        },
+    }
+
+
+def _fill_proof(oh: str, run_id: str = "run-test", source_id: str = "source-test",
+                epoch: float = 1005.0, block: int = 83477700) -> dict:
+    fill_address = "0x" + "8" * 40
+    fill_topic = _h("9")
+    return {
+        "order_hash": oh,
+        "run_id": run_id,
+        "source_id": source_id,
+        "fill_contract_address": fill_address,
+        "fill_event_topic0": fill_topic,
+        "receipt_completion_epoch": epoch,
+        "receipt": {
+            "transactionHash": _h("5"),
+            "blockHash": _h("6"),
+            "blockNumber": block,
+            "status": 1,
+            "logs": [{"address": fill_address, "logIndex": 0, "topics": [fill_topic, oh]}],
+        },
+    }
 
 
 # ==============================================================================
@@ -170,7 +235,7 @@ def test_native_same_unit_direct_integer_subtraction(tmp_path: Path):
     assert v_row.is_native_output is True
     assert v_row.scalar_residual_raw == 5000000000000000
     assert v_row.is_gross_positive is True
-    assert "+5000000000000000 (+5.00%)" in v_row.scalar_residual_pct_str
+    assert "5000000000000000 raw units" in v_row.scalar_residual_pct_str
     assert v_row.currency_match_status == "SAME_CURRENCY_NATIVE_WEI_DIRECT_INTEGER_SUBTRACTION"
     # Gas unmeasured keeps net profit status Unknown, not net claimable
     assert v_row.net_profit_status == "UNKNOWN_GAS_UNMEASURED_NOT_UNVIABLE"
@@ -228,6 +293,9 @@ def test_intermediate_row_flip_detection(tmp_path: Path):
             "best_quote_out_raw": 900,  # Positive: +50
         },
     ]
+    for i, row in enumerate(rows):
+        _attach_quote_proof(row, f"q-{i}")
+        row["callback_gas_evidence"] = _gas_proof(row, 500)
     eval_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
 
     aggregator = FinalEVAggregator(eval_path=eval_file)
@@ -254,12 +322,7 @@ def test_quote_later_than_fill_rejected(tmp_path: Path):
     oh = "0xlatefill00000000000000000000000000000000000000000000000000000006"
 
     # Fill occurred at epoch 1000.0, block 83477600
-    fill_row = {
-        "order_hash": oh,
-        "fill_epoch": 1000.0,
-        "fill_block": 83477600,
-        "fill_tx_hash": "0xtxfill001",
-    }
+    fill_row = _fill_proof(oh, epoch=1000.0, block=83477600)
     fill_file.write_text(json.dumps(fill_row) + "\n")
 
     # Evaluation finished quote computation at epoch 1001.0 (LATER than fill!)
@@ -275,6 +338,7 @@ def test_quote_later_than_fill_rejected(tmp_path: Path):
         "gas_status": "PROVEN_GAS_MEASURED",
         "proven_gas_cost_wei": 50000,
     }
+    _attach_quote_proof(eval_row)
     eval_file.write_text(json.dumps(eval_row) + "\n")
 
     aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
@@ -287,30 +351,30 @@ def test_quote_later_than_fill_rejected(tmp_path: Path):
     assert v_row.can_claim_net_positive is False
 
 
-def test_quote_preceded_fill_accepted(tmp_path: Path):
-    """Verify that quote completion epoch earlier than Fill epoch is causally valid."""
+def test_quote_preceded_fill_rejected_when_currency_mismatch_without_fx_proof(tmp_path: Path):
+    """Verify that ERC20 gross profit without FX rate stays UNKNOWN and CANNOT claim net positive."""
     eval_file = tmp_path / "evaluations.jsonl"
     fill_file = tmp_path / "fill_events.jsonl"
-    oh = "0xearlyfill0000000000000000000000000000000000000000000000000000007"
+    oh = "0xerc20mismatch000000000000000000000000000000000000000000000000007"
 
-    fill_row = {
-        "order_hash": oh,
-        "fill_epoch": 1005.0,
-        "fill_block": 83477700,
-    }
+    fill_row = _fill_proof(oh)
     fill_file.write_text(json.dumps(fill_row) + "\n")
 
     eval_row = {
         "order_hash": oh,
         "block_number": 83477699,
-        "quote_completion_epoch": 1002.0,  # 3 seconds before fill!
+        "quote_completion_epoch": 1002.0,
         "input_token": "0x1111111111111111111111111111111111111111",
-        "output_token": "0x2222222222222222222222222222222222222222",
+        "output_token": "0x2222222222222222222222222222222222222222",  # ERC20 output token
         "required_output_raw": 1000,
-        "best_quote_out_raw": 1200,
+        "best_quote_out_raw": 1200,  # +200 token units gross residual
         "gas_status": "PROVEN_GAS_MEASURED",
-        "proven_gas_cost_wei": 50000,
+        "proven_gas_cost_wei": 50000,  # 50000 wei gas cost
+        "callback_gas_proven": True,
+        # NO token_eth_rate_wei! Missing currency FX proof!
     }
+    _attach_quote_proof(eval_row)
+    eval_row["callback_gas_evidence"] = _gas_proof(eval_row, 50000)
     eval_file.write_text(json.dumps(eval_row) + "\n")
 
     aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
@@ -319,31 +383,489 @@ def test_quote_preceded_fill_accepted(tmp_path: Path):
 
     v_row = aggregator.validated_rows[0]
     assert v_row.timing_causality_status == "QUOTE_PRECEDED_FILL_CAUSALLY_VALID"
+    # Currency mismatch without FX proof MUST be UNKNOWN and can_claim MUST be False
+    assert v_row.net_profit_status == "NET_UNKNOWN_CURRENCY_MISMATCH_NO_FX_PROOF"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_quote_preceded_fill_rejected_when_gas_exceeds_gross_same_currency(tmp_path: Path):
+    """Verify that same currency Native ETH residual <= proven gas cost results in net negative (CANNOT claim)."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xgasexceeds0000000000000000000000000000000000000000000000000000008"
+
+    fill_row = _fill_proof(oh)
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    eval_row = {
+        "order_hash": oh,
+        "block_number": 83477699,
+        "quote_completion_epoch": 1002.0,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x0000000000000000000000000000000000000000",  # Native ETH (wei)
+        "required_output_raw": 100000,
+        "best_quote_out_raw": 150000,  # Gross residual +50000 wei
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 70000,  # Gas 70000 wei > Gross 50000 wei!
+        "callback_gas_proven": True,
+    }
+    _attach_quote_proof(eval_row)
+    eval_row["callback_gas_evidence"] = _gas_proof(eval_row, 70000)
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.timing_causality_status == "QUOTE_PRECEDED_FILL_CAUSALLY_VALID"
+    assert v_row.net_residual_raw == -20000  # 50000 - 70000 = -20000
+    assert v_row.net_profit_status == "NET_NEGATIVE_GAS_EXCEEDS_GROSS"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_quote_preceded_fill_accepted_when_native_gas_strictly_deducted(tmp_path: Path):
+    """Verify that same currency Native ETH net positive after proven gas deduction CAN claim."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xprovennetclaim000000000000000000000000000000000000000000000000009"
+
+    fill_row = _fill_proof(oh)
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    eval_row = {
+        "order_hash": oh,
+        "block_number": 83477699,
+        "quote_completion_epoch": 1002.0,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x0000000000000000000000000000000000000000",  # Native ETH (wei)
+        "required_output_raw": 100000,
+        "best_quote_out_raw": 200000,  # Gross residual +100000 wei
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 40000,  # Gas 40000 wei
+        "callback_gas_proven": True,
+    }
+    _attach_quote_proof(eval_row)
+    eval_row["callback_gas_evidence"] = _gas_proof(eval_row, 40000)
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.timing_causality_status == "QUOTE_PRECEDED_FILL_CAUSALLY_VALID"
+    assert v_row.net_residual_raw == 60000  # 100000 - 40000 = +60000 wei
+    assert v_row.net_profit_status == "NET_POSITIVE_PROVEN"
     assert v_row.can_claim_net_positive is True
+
+
+def test_typed_failure_positive_quote_treated_as_unknown(tmp_path: Path):
+    """Verify that typed failure with positive quote is rejected as VALID_QUOTE and stays Unknown."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xtypedfail00000000000000000000000000000000000000000000000000000010"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477800,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 1500,  # Positive amount, BUT failed!
+        "typed_failure_reason": "SIMULATION_REVERTED_ON_CHAIN",
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.quote_status == "TYPED_FAILURE_UNKNOWN"
+    assert v_row.scalar_residual_raw is None
+    assert v_row.is_gross_positive is False
+    assert v_row.can_claim_net_positive is False
+
+
+def test_arbitrary_gas_string_prohibited_as_measured(tmp_path: Path):
+    """Verify that arbitrary strings purporting to be measured gas are downgraded to GAS_UNMEASURED."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xarbitrarygas0000000000000000000000000000000000000000000000000011"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477850,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x0000000000000000000000000000000000000000",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 1200,
+        "gas_status": "ESTIMATED_PROVEN_GAS",  # Non-standard arbitrary string!
+        "proven_gas_cost_wei": 30000,
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.gas_status == "GAS_UNMEASURED"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_positive_scalar_without_quote_identity_or_real_gas_stays_unknown(tmp_path: Path):
+    eval_file = tmp_path / "evaluations.jsonl"
+    row = {
+        "order_hash": "0xunknownquote00000000000000000000000000000000000000000000000001",
+        "block_number": 99,
+        "block_hash": _h("a"),
+        "input_token": "0x" + "1" * 40,
+        "output_token": "0x" + "2" * 40,
+        "required_output_raw": 100,
+        "best_quote_out_raw": 300,
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 1,
+        "callback_gas_proven": True,
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+    agg = FinalEVAggregator(eval_path=eval_file)
+    agg.load_inputs()
+    agg.audit_all_evaluations_strictly()
+    result = agg.validated_rows[0]
+    assert result.quote_status == "QUOTE_IDENTITY_UNPROVEN"
+    assert result.scalar_residual_raw == 200
+    assert result.gas_status == "GAS_UNMEASURED"
+    assert result.net_profit_status.startswith("UNKNOWN_")
+    assert result.can_claim_net_positive is False
+
+
+def test_foreign_chain_weth_address_cannot_substitute_rh_native_oracle(tmp_path: Path):
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xforeignweth0000000000000000000000000000000000000000000000000002"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477699,
+        "input_token": "0x" + "1" * 40,
+        "output_token": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+        "required_output_raw": 100,
+        "best_quote_out_raw": 300,
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 10,
+    }
+    _attach_quote_proof(row)
+    row["callback_gas_evidence"] = _gas_proof(row, 10)
+    fill_file.write_text(json.dumps(_fill_proof(oh)) + "\n")
+    eval_file.write_text(json.dumps(row) + "\n")
+    agg = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    agg.load_inputs()
+    agg.audit_all_evaluations_strictly()
+    result = agg.validated_rows[0]
+    assert result.is_native_output is False
+    assert result.net_profit_status == "NET_UNKNOWN_CURRENCY_MISMATCH_NO_FX_PROOF"
+    assert result.can_claim_net_positive is False
+
+
+def test_fill_missing_proof_rejected(tmp_path: Path):
+    """Verify that fill record missing tx hash or block cannot certify fill causality."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xincompletefill00000000000000000000000000000000000000000000000012"
+
+    # Fill record missing fill_tx_hash!
+    fill_row = {
+        "order_hash": oh,
+        "fill_epoch": 1005.0,
+        # fill_tx_hash MISSING!
+    }
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    eval_row = {
+        "order_hash": oh,
+        "block_number": 83477890,
+        "quote_completion_epoch": 1002.0,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x0000000000000000000000000000000000000000",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 2000,
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 500,
+        "callback_gas_proven": True,
+    }
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.actual_fill_proven is False
+    assert v_row.timing_causality_status == "FILL_PROOF_INCOMPLETE_UNPROVEN"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_mutually_exclusive_scenarios_deduplicated_per_order(tmp_path: Path):
+    """Verify that multiple evaluations of the same order keep only maximum net yield without double counting."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xmultiplescenario000000000000000000000000000000000000000000000013"
+
+    fill_row = _fill_proof(oh, epoch=2000.0, block=83478000)
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    rows = [
+        {
+            "order_hash": oh,
+            "block_number": 83477900,
+            "quote_completion_epoch": 1000.0,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x0000000000000000000000000000000000000000",
+            "required_output_raw": 10000,
+            "best_quote_out_raw": 12000,  # Gross +2000, Gas 500 => Net +1500
+            "gas_status": "PROVEN_GAS_MEASURED",
+            "proven_gas_cost_wei": 500,
+            "callback_gas_proven": True,
+        },
+        {
+            "order_hash": oh,
+            "block_number": 83477901,
+            "quote_completion_epoch": 1001.0,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x0000000000000000000000000000000000000000",
+            "required_output_raw": 10000,
+            "best_quote_out_raw": 13000,  # Gross +3000, Gas 500 => Net +2500 (Higher!)
+            "gas_status": "PROVEN_GAS_MEASURED",
+            "proven_gas_cost_wei": 500,
+            "callback_gas_proven": True,
+        },
+    ]
+    for i, row in enumerate(rows):
+        _attach_quote_proof(row, f"q-multi-{i}")
+        row["gas_status"] = "PROVEN_GAS_MEASURED"
+        row["callback_gas_evidence"] = _gas_proof(row, 500)
+    eval_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+
+    assert len(aggregator.order_summaries) == 1
+    o_sum = aggregator.order_summaries[oh]
+    assert o_sum.best_gross_residual_raw == 3000
+    assert o_sum.best_net_residual_raw == 2500  # Kept max net, no double counting
+    assert o_sum.is_net_claimable is True
 
 
 # ==============================================================================
 # 4. Window & Provenance Verification
 # ==============================================================================
 
+def test_canonical_footer_run_requires_bound_owner_terminal_and_all_streams(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(aggregator_module, "MIN_WINDOW_DURATION_SECONDS", 2.0)
+    footer_path = tmp_path / "footers.jsonl"
+    eval_path = tmp_path / "evaluations.jsonl"
+    api_path = tmp_path / "api.jsonl"
+    fill_path = tmp_path / "fills.jsonl"
+    summary_path = tmp_path / "summary.json"
+    owner_path = tmp_path / "owner.json"
+    f1_hash, f2_hash = _h("1"), _h("2")
+    common = {"type": "block_footer", "run_id": "run-canonical", "source_id": "source-canonical",
+              "consumer_lag_s": 0.2, "complete": True, "status": "COMPLETE", "evaluation_count": 1}
+    footers = [
+        {**common, "block_number": 1, "block_hash": f1_hash, "parent_hash": _h("0"),
+         "block_timestamp": 1000, "epoch": 1000.0},
+        {**common, "block_number": 2, "block_hash": f2_hash, "parent_hash": f1_hash,
+         "block_timestamp": 1003, "epoch": 1003.0},
+    ]
+    footer_path.write_text("\n".join(json.dumps(f) for f in footers) + "\n")
+    evals = [
+        {"run_id": "run-canonical", "source_id": "source-canonical", "block_number": 1, "block_hash": f1_hash},
+        {"run_id": "run-canonical", "source_id": "source-canonical", "block_number": 2, "block_hash": f2_hash},
+    ]
+    eval_path.write_text("\n".join(json.dumps(e) for e in evals) + "\n")
+    api_path.write_text(json.dumps({"metadata": {"order_summaries": []}}) + "\n")
+    fill_path.write_text("")
+    summary_path.write_text(json.dumps({"run_id": "run-canonical", "source_id": "source-canonical", "terminal_status": "complete"}))
+    owner_path.write_text(json.dumps({"status": "EXITED", "exit_code": 0, "pid": 4321,
+        "run_id": "run-canonical", "source_id": "source-canonical",
+        "evidence_path": str(summary_path), "evidence_sha256": __import__("hashlib").sha256(summary_path.read_bytes()).hexdigest()}))
+
+    agg = FinalEVAggregator(eval_path=eval_path, api_poll_path=api_path,
+        block_footers_path=footer_path, fill_events_path=fill_path,
+        summary_path=summary_path, owner_status_path=owner_path)
+    agg.load_inputs()
+    verdict = agg.verify_window_and_provenance()
+    assert verdict.is_window_qualified is True
+    assert verdict.is_3h_duration_satisfied is True
+    assert verdict.window_duration_seconds == 3.0
+    assert verdict.footer_completeness_proven is True
+    assert verdict.source_run_bound is True
+    assert verdict.evaluation_binding_proven is True
+    assert verdict.owner_terminal_bound is True
+    assert verdict.files_stable is True
+    assert verdict.required_streams_present is True
+
+    owner_path.write_text(json.dumps({"status": "EXITED", "exit_code": 0, "pid": 4321,
+        "run_id": "run-canonical", "source_id": "source-canonical",
+        "evidence_path": str(footer_path), "evidence_sha256": __import__("hashlib").sha256(footer_path.read_bytes()).hexdigest()}))
+    rebound = FinalEVAggregator(eval_path=eval_path, api_poll_path=api_path,
+        block_footers_path=footer_path, fill_events_path=fill_path,
+        summary_path=summary_path, owner_status_path=owner_path)
+    rebound.load_inputs()
+    rebound_verdict = rebound.verify_window_and_provenance()
+    assert rebound_verdict.is_window_qualified is False
+    assert rebound_verdict.is_3h_duration_satisfied is True
+
+
+def test_eval_spans_3h_without_footers_rejected(tmp_path: Path):
+    """Verify that eval timestamps spanning >= 3h without canonical footers CANNOT certify 3h window."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    rows = [
+        {
+            "order_hash": "0xevalspan000000000000000000000000000000000000000000000000000001",
+            "block_number": 83470000,
+            "evaluation_node_epoch": 1000.0,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 1000,
+            "best_quote_out_raw": 900,
+        },
+        {
+            "order_hash": "0xevalspan000000000000000000000000000000000000000000000000000002",
+            "block_number": 83478000,
+            "evaluation_node_epoch": 13000.0,  # 12000s span (> 10800s = 3h!)
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 1000,
+            "best_quote_out_raw": 900,
+        },
+    ]
+    eval_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    # NO footers file provided!
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    res = aggregator.verify_window_and_provenance()
+
+    assert res.window_duration_seconds == 12000.0
+    # MUST be UNKNOWN / rejected, never qualified!
+    assert res.is_3h_duration_satisfied is False
+    assert res.is_window_qualified is False
+    assert res.window_verdict == "WINDOW_UNKNOWN_NO_CANONICAL_FOOTERS_EVAL_SPANS_UNPROVEN"
+    # missing count must reflect gap between block 83470000 and 83478000, not hardcoded 0
+    assert res.missing_gap_blocks_count > 0
+    assert res.block_continuity_rate < 0.01
+
+
+def test_footer_with_gaps_or_hash_breaks_rejected(tmp_path: Path):
+    """Verify that footers with gaps, hash breaks, or default/legacy run IDs are rejected."""
+    footers_file = tmp_path / "footers.jsonl"
+    # Scenario A: Gaps (missing 5 blocks)
+    f1 = {
+        "type": "block_footer",
+        "block_number": 83470000,
+        "block_hash": _h("1"),
+        "parent_hash": _h("0"),
+        "block_timestamp": 1000,
+        "epoch": 1000.0,
+        "run_id": "test_run_1",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
+    }
+    f2 = {
+        "type": "block_footer",
+        "block_number": 83470005,  # Gap: blocks 83470001..83470004 missing!
+        "block_hash": _h("2"),
+        "parent_hash": _h("1"),
+        "block_timestamp": 12000,
+        "epoch": 12000.0,  # 11000s duration (>= 10800s)
+        "run_id": "test_run_1",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
+    }
+    footers_file.write_text("\n".join(json.dumps(f) for f in [f1, f2]) + "\n")
+
+    aggregator = FinalEVAggregator(block_footers_path=footers_file)
+    aggregator.load_inputs()
+    res = aggregator.verify_window_and_provenance()
+
+    assert res.missing_gap_blocks_count == 4
+    assert res.is_window_qualified is False
+    assert "WINDOW_INCOMPLETE_GAPS_DETECTED" in res.window_verdict
+
+    # Scenario B: Default run ID unqualified
+    f1_default = {
+        "type": "block_footer",
+        "block_number": 83470000,
+        "block_hash": _h("1"),
+        "parent_hash": _h("0"),
+        "block_timestamp": 1000,
+        "epoch": 1000.0,
+        "run_id": "default_run",  # Unqualified!
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
+    }
+    f2_default = {
+        "type": "block_footer",
+        "block_number": 83470001,
+        "block_hash": _h("2"),
+        "parent_hash": _h("1"),
+        "block_timestamp": 12000,
+        "epoch": 12000.0,
+        "run_id": "default_run",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
+    }
+    footers_file.write_text("\n".join(json.dumps(f) for f in [f1_default, f2_default]) + "\n")
+
+    aggregator2 = FinalEVAggregator(block_footers_path=footers_file)
+    aggregator2.load_inputs()
+    res2 = aggregator2.verify_window_and_provenance()
+    assert res2.is_window_qualified is False
+    assert res2.window_verdict == "DEFAULT_OR_LEGACY_RUN_UNQUALIFIED"
+
+
 def test_exit_zero_only_insufficient_for_3h(tmp_path: Path):
     """Verify that exit code 0 on a 294.7-second run cannot certify 3-hour window."""
     footers_file = tmp_path / "footers.jsonl"
     f1 = {
+        "type": "block_footer",
         "block_number": 83477000,
-        "block_hash": "0xblk1",
-        "parent_hash": "0xblk0",
+        "block_hash": _h("1"),
+        "parent_hash": _h("0"),
         "block_timestamp": 1791479000,
-        "processing_epoch": 1791479009.37,
+        "epoch": 1791479009.37,
         "run_id": "run_attempt_short",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
     }
     f2 = {
+        "type": "block_footer",
         "block_number": 83477500,
-        "block_hash": "0xblk500",
-        "parent_hash": "0xblk499",
+        "block_hash": _h("2"),
+        "parent_hash": _h("1"),
         "block_timestamp": 1791479294,
-        "processing_epoch": 1791479304.07,  # 294.7 seconds later
+        "epoch": 1791479304.07,  # 294.7 seconds later
         "run_id": "run_attempt_short",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
         "collector_exit_code": 0,  # Exit code 0!
     }
     footers_file.write_text("\n".join(json.dumps(f) for f in [f1, f2]) + "\n")
@@ -362,20 +884,32 @@ def test_mixed_run_provenance_prohibited(tmp_path: Path):
     """Verify that mixing different run_ids triggers MIXED_RUN_PROVENANCE_PROHIBITED."""
     footers_file = tmp_path / "footers.jsonl"
     f1 = {
+        "type": "block_footer",
         "block_number": 83477000,
-        "block_hash": "0xblk1",
-        "parent_hash": "0xblk0",
+        "block_hash": _h("1"),
+        "parent_hash": _h("0"),
         "block_timestamp": 1791470000,
-        "processing_epoch": 1791470000.0,
+        "epoch": 1791470000.0,
         "run_id": "run_A",
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
     }
     f2 = {
+        "type": "block_footer",
         "block_number": 83488000,
-        "block_hash": "0xblk8000",
-        "parent_hash": "0xblk7999",
+        "block_hash": _h("2"),
+        "parent_hash": _h("1"),
         "block_timestamp": 1791482000,
-        "processing_epoch": 1791482000.0,  # 12000s duration (>= 10800s)
+        "epoch": 1791482000.0,  # 12000s duration (>= 10800s)
         "run_id": "run_B",  # Different run_id!
+        "source_id": "source-test",
+        "consumer_lag_s": 0.1,
+        "complete": True,
+        "status": "COMPLETE",
+        "evaluation_count": 0,
     }
     footers_file.write_text("\n".join(json.dumps(f) for f in [f1, f2]) + "\n")
 
@@ -485,6 +1019,8 @@ def test_exact_replay_of_legacy_53_records():
     assert len(neg_rows) == 35
     assert len(unmeasured_gas_rows) == 53
     assert summary.net_claimable_orders_count == 0
+    assert summary.net_unviable_orders_count == 0
+    assert summary.net_unknown_orders_count == 2
 
     # Duration check (294.7 seconds, < 10800s)
     assert w_res.is_3h_duration_satisfied is False
