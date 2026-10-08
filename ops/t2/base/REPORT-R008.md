@@ -1,8 +1,8 @@
-[BLOCKED] R008 Blockscout PRO 地址日志适配器已提交并通过关键mock；首次Base真实请求在TLS阶段SSLEOF，未取到页面或cursor。
-真实attempt：Base地址 `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9`，request_id `7bea25f4c0dc490eaecdebf01b90348d`，attempt_id `1b944fa8086a4cba873dae3b2c7c3438`，ledger error `URLError_SSLEOFError`。
-凭据只由配置解析并通过Authorization Bearer发送，未写URL、ledger或artifact；本次失败不是HTTP认证状态，未改用query key重试。
-验证：`test_blockscout_pro_key_auth_cursor_paging_and_metadata_are_safe`、`test_blockscout_pro_credit_remaining_at_80_percent_slows_shared_rate`，实跑 `2 passed, 29 deselected`。
-额度：用户提供的免费额度为100,000 credits/day；真实response未返回余额头，当前余额、单次logs扣费与外部账户基线均unknown；未知时共享速率保守降至0.1 RPS。
+[DONE] R008 免费Blockscout PRO key已纳入RpcPool并实际启用；按R009仅OP免费覆盖，Base402不付费。
+证据：OP单pair已分页取801tx，另4GET补回一笔详情/资金流/费用；最新观测credits_remaining=99240（共享余额）。
+来源：OP历史日志/交易优先PRO，RPC公共池抽核、Alchemy最后兜底；Base T003b/T004继续公共池，不把key到位当Base可用。
+下一步：luna-medium t005_pool补OP factory/pair覆盖；t004_morpho保留Base采样，先核官方OP部署是否存在。
+待批：暂无；100000 credits/日、80%降速，密钥仅配置引用/请求头，不记录或打印。
 
 ## 实现与接口
 
@@ -22,3 +22,5 @@
 - [Blockscout官方MCP仓库配置说明](https://github.com/blockscout/mcp-server/blob/main/.env.example)引用`x-credits-remaining`作为额度余额响应头；[官方PRO API Postman教程](https://www.blog.blockscout.com/blockscout-pro-api-postman/)概述免费档100K credits/day及endpoint依资源收费。当前未取得成功response header或官方logs endpoint单次价格，故本轮扣费保持unknown。
 
 一次Base页面请求经RpcPool新统一账本发出，User-Agent固定。begin后在TLS阶段以`URLError_SSLEOFError`失败；没有HTTP status、response header或response body。key与`proapi_`标记均未出现在artifact/ledger。下一步由root决定是否在同一官方入口等待网络恢复后重新放行；本线没有对key/query形式尝试第二种认证，也没有继续采集请求。
+
+后续覆盖状态以首段为准：下文TLS首探是当时故障快照，R009已由一级修复网络并证明OP免费200/Base402；不再以历史TLS失败阻塞OP或重新请求key。四笔最新transaction资源原始响应及实际ledger ID见REPORT-T003b-OP。
