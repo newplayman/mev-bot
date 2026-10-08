@@ -1,8 +1,8 @@
-[BLOCKED] T-003b 全历史主源 Blockscout PRO Base/OP 页请求均TLS失败；已停止新增采集。
-结论：91个当前factory pair已完成近cutoff连续341,000块（约7.9天估算）样本：411 logs/373 tx；未覆盖全历史/旧factory。
-执行者证据：日志含24/373（6.4%）多pair交易、62/411事件；近端receipt n=3，2/3来自同一from与调用合约，均仅样本画像。
-净利：三笔receipt可见L2 gas与L1 fee分项，operator fee未核，完整费用与新样本净利USD未知；既有五pair交易最终受益人未知，薄block-end mark非实利。
-下一步/待批：保留PRO与receipt断点；待官方PRO TLS可达后由一级决定恢复，无key/付费待批。
+[BLOCKED] R-010 Base公共RPC跨度probe未取得10k日志响应；未证明跨度上限，Base全历史与TPDA净利余量仍证据不足。
+覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
+竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
+TPDA：20个高频pair的period覆盖393/411条事件；373条有前驱事件的曲线复算全部匹配。净利/保本余量仍未知，5-pair block-end mark不是已实现利润。
+下一步：保留失败probe与checkpoint；不重试403/429、不用Alchemy扫历史，等待新的公共端点能力证据。
 
 ## R-008之后的低成本执行者画像（离线+有限receipt）
 
@@ -87,3 +87,16 @@ Morpho Blue向执行合约借入14,225,500,610,612 wei WETH并收到同额归还
 6. 为什么比现有执行者更适合：暂无因果/延迟位置优势证据；当前仅观察到至少一笔多pair调用。
 
 The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。当前续扫state为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json`，`next_upper_inclusive=52003937`，从该高度继续向估计首块 `51048938` 反向；最后成功窗口 `[52003938,52004937]`，待续窗口 `[52002938,52003937]`。每页raw、query边界、request/attempt ID与sha256均落盘。30天首块仍按2秒/block估算，精确边界未通过时间戳二分验证；公共RPC恢复后从待续窗口继续。不同来源日志分别计数，禁止取并集冒充全量。
+
+
+## R-010 Base历史跨度probe与TPDA结论（2026-10-08/09）
+
+在冻结cutoff `52344937`（hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`）下，经RpcPool做4个有界10,000块能力尝试。`base_public` 的91地址OR+Swap topic窗口 `[51993938,52003937]` 返回HTTP429（request `7e68c476c33942db914e56801e28bcef` / attempt `83e2ce10caf2460b9df57d7c693e7b65`）；`base_developer_access` 的同过滤器在 `eth_blockNumber` health 503（`ef00fce00bca4fd8a9f0722801629c68` / `221af03dfa34420fbf3d71eba817aca0`），没有发送日志调用。为隔离span与地址列表规模，`base_publicnode` 对已知pair `0xf5ff…48d9` + canonical Swap topic、含known event的 `[51656925,51666924]` 返回403（`8d641609478a4830a30edc56af4e1f4d` / `4604e8cb711a4445a5570c1d6e29e624`）；`base_tenderly` 在health `eth_chainId` URLError（`33c8045b4f0a4c1c9fac9ff354976082` / `f6dd688cf79e4a1488deecfb390201f9`），未发送日志调用。收到403/429后未重试、未换身份；未用Alchemy。没有一个10k `eth_getLogs` 请求成功，因此不推断span上限，100k层未尝试；失败没有改写任何endpoint能力manifest。原响应错误meta与逐项request IDs汇总在外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/base-public-span-r010/probe_index.json`，每个probe原始meta也在同目录；统一events ledger为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。
+
+截至本checkpoint，真实完整连续覆盖仍为 `[52003938,52344937]` 共341,000 blocks、411 logs/373 tx；待续断点 `next_upper_inclusive=52003937`。这不是Base全历史，亦未覆盖factory创建日志/旧版本。当前公开证据仍是24/373 tx（6.43%）涉及多个pair地址、62/411 logs属于这些多pair tx；仅有选择性receipt样本，不能据此声称总体执行者top1/3/5或总体饱和。
+
+离线将两组Base成功窗口341页合并后按 (blockHash,transactionHash,int(logIndex)) 去重，411条事件分布在38个pair上、无重复键，全部带 blockTimestamp。其中20个pair有至少两次样本内成功事件，373/411条（90.75%）可从同pair前一条样本内成功事件恢复成交前 (lastAuctionAt,lastAuctionPrice)；每pair第一条更早state仍未知。按事件数最高选20个pair读取官方pair ABI immutable getter targetAuctionPeriod()（selector 0x653180b2），全部经 base_publicnode latest eth_call 成功，正uint64均有效，period为21600秒13个、43200秒2个、86400秒5个；被查询pair覆盖393/411条事件（95.62%）。全程20个getter请求，统一台账另外记录2个chainId和1个blockNumber health begin，无失败、无Alchemy。逐pair返回、request/attempt IDs及raw结果见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_period_getters_r010.json。这些pair来自当前factory已枚举allPairs清单；按官方Pair合约公开ABI读取latest immutable period，历史应用以pair地址对应的当前factory部署实例没有代理/替换为前提。
+
+用上述20个T、完整样本事件中的block timestamp和每pair前一条成功事件的 (A,L=previous amountIn)，按官方整数公式逐条预测当前事件 amountIn：373/373匹配，0 mismatch、0 decode error；每pair首条共38条因样本前驱未知不参与复算。零重复键和逐笔结果索引见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_curve_reconstruction_r010.json，结果摘要SHA256 33e4e467190689eebb05c19736a2df317a58f32515dea0ba6e2adc0135b25cba。此结果验证价格曲线状态复原，不是利润或成交前可执行性。仍有18个单事件pair未读period，但这些pair没有样本内第二笔状态转移可复算。Factory唯一已有的Base PairCreated原文属于pair 0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9，其period=21600、initial price=3761789010211696、创建block=18474762，且不在341k范围；对上述multi-event pair的完整历史初态并未取得。
+
+所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
