@@ -107,14 +107,15 @@ def original_start_utc() -> str:
 
 
 def prior_round_count() -> int:
-    path = DATA / "meta/morpho_recent_polls.jsonl"
+    paths = [DATA / "meta/morpho_recent_polls.jsonl", DATA / "gaps/morpho_recent_gaps.jsonl"]
     rounds = []
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                row = json.loads(line)
-                if isinstance(row.get("round"), int):
-                    rounds.append(row["round"])
+    for path in paths:
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    if isinstance(row.get("round"), int):
+                        rounds.append(row["round"])
     return max(rounds, default=0)
 
 
