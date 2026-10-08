@@ -75,6 +75,13 @@ def extract_auxdata(code: bytes):
     try: decoded=cbor_decode(payload)
     except Exception as exc: result['error']=str(exc); return result
     if not isinstance(decoded,dict): result['error']='CBOR auxdata is not a map'; return result
+    allowed={'ipfs','bzzr0','bzzr1','solc','experimental'}
+    if set(decoded)-allowed or not isinstance(decoded.get('solc'),bytes) or len(decoded['solc'])!=3:
+        result['error']='unsupported Solidity auxdata map shape'; return result
+    if not any(isinstance(decoded.get(k),bytes) and len(decoded[k])==34 for k in ('ipfs','bzzr0','bzzr1')):
+        result['error']='unsupported or missing Solidity metadata hash'; return result
+    if 'experimental' in decoded and not isinstance(decoded['experimental'],bool):
+        result['error']='unsupported experimental flag type'; return result
     json_metadata={k:(v.hex() if isinstance(v,bytes) else v) for k,v in decoded.items()}
     result.update({'parse_status':'parsed','cbor_length_bytes':n+2,'cbor_start_offset':start,'logic_length_bytes':start,'metadata':json_metadata,'trailer_hex':code[-min(11,n+2):].hex()})
     return result

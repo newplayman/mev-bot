@@ -7,15 +7,18 @@ spec = importlib.util.spec_from_file_location('t009_compiler_proof', MODULE_PATH
 proof = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proof)
 
-def cbor_runtime(logic: bytes, digest: bytes, extra: bytes = b'') -> bytes:
-    # CBOR map: {"ipfs": byte-string(34), "extra": byte-string(variable length)}
+def cbor_runtime(logic: bytes, digest: bytes, experimental: bool = False) -> bytes:
+    # Valid Solidity auxdata map: ipfs multihash + solc version, optionally experimental flag.
     assert len(digest) == 34
-    payload = b'\xa2\x64ipfs\x58\x22' + digest + b'\x65extra\x58' + bytes([len(extra)]) + extra
+    count = 3 if experimental else 2
+    payload = bytes([0xa0 + count]) + b'\x64ipfs\x58\x22' + digest + b'\x64solc\x43\x00\x08\x10'
+    if experimental:
+        payload += b'\x6cexperimental' + b'\xf5'
     return logic + payload + len(payload).to_bytes(2, 'big')
 
 def test_dynamic_cbor_lengths_and_metadata_changes_flip_result():
-    a = cbor_runtime(b'logic', b'\x12\x20' + b'a'*32, b'x')
-    b = cbor_runtime(b'logic', b'\x12\x20' + b'b'*32, b'longer')
+    a = cbor_runtime(b'logic', b'\x12\x20' + b'a'*32)
+    b = cbor_runtime(b'logic', b'\x12\x20' + b'b'*32, experimental=True)
     result = proof.analyze(a, b)
     assert result['raw_cbor']['cbor_length_bytes'] != result['compiled_cbor']['cbor_length_bytes']
     assert result['raw_cbor']['logic_length_bytes'] == 5
