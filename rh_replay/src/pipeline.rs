@@ -385,26 +385,38 @@ struct BatchPairFingerprintCache {
 
 impl BatchPairFingerprintCache {
     fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
+        let _s_build = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::FingerprintBuild);
         let mut pool_fingerprints = HashMap::new();
         let mut pool_text = HashMap::new();
         let mut bytes = Vec::new();
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
-                let input = pool_final_quote_input_with_ticks(pipeline, pool, false);
+                let input = {
+                    let _s_inp = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::FpInputValue);
+                    pool_final_quote_input_with_ticks(pipeline, pool, false)
+                };
                 bytes.clear();
                 bytes.extend_from_slice(b"rh-pool-quote-input-v3\0");
                 let ticks = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| &local.window.ticks);
-                serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, depth: 0 })
-                    .expect("quote-input snapshot uses JSON-safe explicit fields");
+                {
+                    let _s_json = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::FpJsonStream);
+                    serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, depth: 0 })
+                        .expect("quote-input snapshot uses JSON-safe explicit fields");
+                }
                 pool_text.insert(pool, (pool.to_hex(), format!("{pool:?}")));
-                pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
+                let k_res = {
+                    let _s_kec = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::FpKeccak);
+                    crate::window::keccak256(&bytes)
+                };
+                pool_fingerprints.insert(pool, k_res);
             }
         }
         Self { pool_fingerprints, pool_text }
     }
 
     fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let _s_fp = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::PairFingerprint);
         let (first, second) = if self.pool_text[a].0 <= self.pool_text[b].0 { (a,b) } else { (b,a) };
         let first_id = self.pool_text[first].0.as_bytes();
         let second_id = self.pool_text[second].0.as_bytes();
@@ -419,9 +431,35 @@ impl BatchPairFingerprintCache {
         format!("bfp4:{}", hex::encode(crate::window::keccak256(&bytes[..used])))
     }
     fn trace_pair(&self, a: &PoolId, b: &PoolId) -> (String, String) {
+        let _s_tr = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::PairTrace);
         (self.pool_text[a].1.clone(), self.pool_text[b].1.clone())
     }
 }
+
+pub(crate) fn resolve_pool_venue(wl: &crate::types::RuntimeWatchlist, pid: &PoolId) -> String {
+    if let Some(prop) = wl.pool_props.get(pid) {
+        if let Some(v) = prop.venue.as_deref() {
+            if !v.is_empty() {
+                return v.to_string();
+            }
+        }
+    }
+    if let Some(meta) = wl.pool_meta.get(pid) {
+        if meta.is_v4 {
+            if meta.hooks.is_some() {
+                return "uniswap_v4_hooked".to_string();
+            } else {
+                return "uniswap_v4".to_string();
+            }
+        } else if meta.is_v3 {
+            return "uniswap_v3".to_string();
+        } else {
+            return "uniswap_v2".to_string();
+        }
+    }
+    "unknown".to_string()
+}
+
 
 /// Build a lossless JSON snapshot of final state/window quote inputs and proof gates. It excludes
 /// pure scheduling metadata such as refresh jitter/bootstrap counts, retaining refresh provenance
@@ -1713,6 +1751,7 @@ impl<'w> Pipeline<'w> {
     }
 
     pub fn apply_recorded_jobs(&mut self, jobs: &[AppliedJob]) {
+        let _s_rec = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::RecordedJobReplay);
         if jobs.is_empty() {
             return;
         }
@@ -1782,6 +1821,7 @@ impl<'w> Pipeline<'w> {
 
     /// Python `pump_bootstrap_results`.
     pub fn pump_bootstrap_results(&mut self) {
+        let _s_pump = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::WorkerPump);
         if self.scheduled_apply_mode {
             let jobs = std::mem::take(&mut self.pending_apply_jobs);
             self.apply_recorded_jobs(&jobs);
@@ -1848,6 +1888,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn install_result(&mut self, r: BootstrapResult) {
+        let _s_inst = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::WorkerInstall);
         let key = r.key.clone();
         self.in_flight.remove(&key);
         let old_initialized = self.lss.windows.get(&key).map(|w| w.window.initialized);
@@ -2201,6 +2242,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn apply_log_state_at(&mut self, dl: &DecodedLog, application_clock: Option<(u64, f64)>) -> LogOutcome {
+        let _s_apply = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::ApplyLogState);
         let blk = dl.block;
         let idx = dl.log_index;
         if let Some((ns, wall)) = application_clock {
@@ -2586,11 +2628,16 @@ impl<'w> Pipeline<'w> {
         match self.cfg.orders_per_log {
             OrdersPerLog::All => {
                 for (a, b) in pairs {
+                    let _pair_scope = self.make_pair_scope(&a, &b);
                     let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     match self.try_signal_candidate(&a, &b, &anchor) {
-                        None => result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
-                            final_state_fingerprint: fp, gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) }),
+                        None => {
+                            _pair_scope.record_outcome("None");
+                            result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
+                                final_state_fingerprint: fp, gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) });
+                        }
                         Some(SignalOutcome::Evaluated(signal)) => {
+                            _pair_scope.record_outcome(&format!("Evaluated:{}", signal.gate_outcome));
                             result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::EvaluatedSignal,
                                 final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: Some(signal.gate_outcome.clone()) });
                             if signal.order.is_some() { result.candidate_count += 1; }
@@ -2600,6 +2647,7 @@ impl<'w> Pipeline<'w> {
                             #[cfg(test)]
                             self.record_candidate_probe(&candidate);
                             let signal = self.build_candidate_order(*candidate, anchor.block, anchor.log_index);
+                            _pair_scope.record_outcome(&format!("Candidate:{}", signal.gate_outcome));
                             result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::Candidate,
                                 final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: None });
                             if signal.order.is_some() { result.candidate_count += 1; }
@@ -2611,12 +2659,18 @@ impl<'w> Pipeline<'w> {
             OrdersPerLog::Best1 => {
                 let mut outcomes = Vec::new(); let mut candidates = Vec::new(); let mut trace_for_outcome = Vec::new();
                 for (a, b) in pairs {
+                    let _pair_scope = self.make_pair_scope(&a, &b);
                     let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     let pair = fingerprint_cache.trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
                         #[cfg(test)]
                         if let SignalOutcome::Candidate(c)=&outcome {self.record_candidate_probe(c);}
-                        if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
+                        if matches!(outcome, SignalOutcome::Candidate(_)) {
+                            _pair_scope.record_outcome("CandidatePotential");
+                            candidates.push(outcomes.len());
+                        } else {
+                            _pair_scope.record_outcome("EvaluatedSignal");
+                        }
                         let initial = match &outcome { SignalOutcome::Candidate(_) => PairEvaluationOutcome::Candidate,
                             SignalOutcome::Evaluated(_) => PairEvaluationOutcome::EvaluatedSignal };
                         result.pair_traces.push(PairEvaluationTrace { pair, outcome: initial, final_state_fingerprint: fp,
@@ -2624,6 +2678,7 @@ impl<'w> Pipeline<'w> {
                         trace_for_outcome.push(result.pair_traces.len()-1);
                         outcomes.push(outcome);
                     } else {
+                        _pair_scope.record_outcome("None");
                         result.pair_traces.push(PairEvaluationTrace { pair, outcome: PairEvaluationOutcome::Unknown, final_state_fingerprint: fp,
                             gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) });
                     }
@@ -2663,6 +2718,26 @@ impl<'w> Pipeline<'w> {
         Ok(result)
     }
 
+    fn make_pair_scope(&self, a: &PoolId, b: &PoolId) -> crate::pool_profiler::PairScope {
+        if !crate::pool_profiler::is_enabled() {
+            return crate::pool_profiler::PairScope::empty();
+        }
+        let v_a = resolve_pool_venue(self.wl, a);
+        let v_b = resolve_pool_venue(self.wl, b);
+        let (v_cheap, v_exp) = if v_a <= v_b { (v_a, v_b) } else { (v_b, v_a) };
+        let pair_venue = format!("{v_cheap}:{v_exp}");
+        let ticks_a = self.lss.windows.get(&pid_key(a)).map(|w| w.window.ticks.len()).unwrap_or(0);
+        let ticks_b = self.lss.windows.get(&pid_key(b)).map(|w| w.window.ticks.len()).unwrap_or(0);
+        let key = (a.to_hex(), b.to_hex());
+        crate::pool_profiler::PairScope::new(
+            key,
+            pair_venue,
+            v_cheap,
+            v_exp,
+            ticks_a,
+            ticks_b,
+        )
+    }
 
     fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
         if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
@@ -2727,6 +2802,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
+        let _s_closure = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::PairClosure);
         // Follow the exported pair index by membership: metadata token normalization/sorting
         // need not equal the exporter's pair-key convention (notably native ETH aliases).
         // Public wl may be replaced by a caller. Keep legacy semantics on that safe API
@@ -2740,12 +2816,27 @@ impl<'w> Pipeline<'w> {
                 .map(|(pair, _)| *pair).collect()
         } else { token_pairs };
         let mut result = std::collections::BTreeSet::new();
-        for pair in token_pairs {
-            if let Some(pools) = self.wl.pair_to_pools.get(&pair) {
+        let mut closure_pools_set = HashSet::new();
+        let mut ready_groups = 0usize;
+        for pair in &token_pairs {
+            if let Some(pools) = self.wl.pair_to_pools.get(pair) {
                 let mut ready: Vec<_> = pools.iter().copied().filter(|pid| self.store.states.contains_key(pid)).collect();
                 ready.sort(); ready.dedup();
+                if ready.len() >= 2 { ready_groups += 1; }
+                for p in &ready { closure_pools_set.insert(*p); }
                 for i in 0..ready.len() { for j in i+1..ready.len() { result.insert((ready[i], ready[j])); } }
             }
+        }
+        if let Some((epoch, block, hash, _, _)) = self.last_verified_batch {
+            crate::pool_profiler::record_batch_metadata(
+                block,
+                hash,
+                epoch,
+                touched.len(),
+                closure_pools_set.len(),
+                token_pairs.len(),
+                ready_groups,
+            );
         }
         result.into_iter().collect()
     }
@@ -2965,6 +3056,7 @@ impl<'w> Pipeline<'w> {
         pool_b: &PoolId,
         dl: &DecodedLog,
     ) -> Option<SignalOutcome> {
+        let _s_cand = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::Candidate);
         let wl = self.wl;
         let blk = dl.block;
         let _idx = dl.log_index;
@@ -3293,13 +3385,17 @@ impl<'w> Pipeline<'w> {
             .tax_cache
             .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon);
 
-        let mut quote_windows = HashMap::new();
-        if let Some(we) = self.lss.windows.get(&cheap_canon) {
-            quote_windows.insert(cheap_canon.clone(), we.to_quote_window());
-        }
-        if let Some(we) = self.lss.windows.get(&exp_canon) {
-            quote_windows.insert(exp_canon.clone(), we.to_quote_window());
-        }
+        let quote_windows = {
+            let _s_prep = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::WindowPrep);
+            let mut quote_windows = HashMap::new();
+            if let Some(we) = self.lss.windows.get(&cheap_canon) {
+                quote_windows.insert(cheap_canon.clone(), we.to_quote_window());
+            }
+            if let Some(we) = self.lss.windows.get(&exp_canon) {
+                quote_windows.insert(exp_canon.clone(), we.to_quote_window());
+            }
+            quote_windows
+        };
         let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
         let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
 
@@ -3307,24 +3403,27 @@ impl<'w> Pipeline<'w> {
         // best1 winner/suppressed candidate construction below.
         let gate_in_flight_at_estimate = self.gate_in_flight_reader.as_ref()
             .is_some_and(|reader| reader());
-        let res = rh_quote::prescreen::local_prescreen_estimate(
-            &sig,
-            &q_meta_c,
-            &q_meta_e,
-            &self.store.states,
-            &quote_windows,
-            self.market.eth_price_usd,
-            Some(&self.flashloan_caps),
-            Some(&self.v2_fee_table),
-            Some(&cached_tax),
-            self.market.base_fee_wei,
-            Some(MEDIAN_GAS_USED),
-            self.cfg.min_net_profit_usd,
-            LOCAL_PRESCREEN_PRUNE_DIRECTIONS,
-            None,
-            LOCAL2_WORD_BOUNDARY_STEPS,
-            &self.clock,
-        );
+        let res = {
+            let _s_quote = crate::pool_profiler::StageScope::new(crate::pool_profiler::Stage::QuoteEstimate);
+            rh_quote::prescreen::local_prescreen_estimate(
+                &sig,
+                &q_meta_c,
+                &q_meta_e,
+                &self.store.states,
+                &quote_windows,
+                self.market.eth_price_usd,
+                Some(&self.flashloan_caps),
+                Some(&self.v2_fee_table),
+                Some(&cached_tax),
+                self.market.base_fee_wei,
+                Some(MEDIAN_GAS_USED),
+                self.cfg.min_net_profit_usd,
+                LOCAL_PRESCREEN_PRUNE_DIRECTIONS,
+                None,
+                LOCAL2_WORD_BOUNDARY_STEPS,
+                &self.clock,
+            )
+        };
 
         // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
         let t_after_prescreen = rh_hotpath::clock::mono_ns();

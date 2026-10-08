@@ -10,10 +10,14 @@ struct Cli {
     /// Offline acceptance only: restrict evaluation to recorded-log pool closure.
     #[arg(long, default_value_t = false)]
     t023c_hot_only: bool,
+    /// Offline acceptance only: granular per-pair and venue evaluation profiling.
+    #[arg(long, default_value_t = false)]
+    t023c_pool_profile: bool,
 }
 
 fn main() {
     let cli = Cli::parse();
+    rh_replay::pool_profiler::set_enabled(cli.t023c_pool_profile);
     let config = cli.config;
     if cli.t023c_hot_only && config.quote_mode != QuoteMode::BlockFinal {
         eprintln!("--t023c-hot-only requires --quote-mode block-final");
