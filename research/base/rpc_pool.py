@@ -35,6 +35,7 @@ USER_AGENT = "Mozilla/5.0 base-research/0.1"
 ENV_ALLOWLIST = frozenset({"RPC_BASE_ALCHEMY_HTTP", "RPC_OP_ALCHEMY_HTTP", "BLOCKSCOUT_PRO_API_KEY"})
 BLOCKSCOUT_PRO_DAILY_CREDITS = 100_000
 BLOCKSCOUT_PRO_CURSOR_KEYS = frozenset({"block_number", "index", "items_count"})
+BLOCKSCOUT_PRO_TX_CURSOR_KEYS = BLOCKSCOUT_PRO_CURSOR_KEYS | frozenset({"transaction_index"})
 CU_ESTIMATES = {
     "web3_clientVersion": 20, "web3_sha3": 20, "net_version": 0,
     "eth_chainId": 0, "eth_blockNumber": 10, "eth_getBlockByHash": 20,
@@ -593,6 +594,7 @@ class RpcPool:
 
     def get_blockscout_pro_transaction(self, chain: str, tx_hash: str, *,
                                        resource: str = "transaction",
+                                       page: dict[str, Any] | None = None,
                                        timeout: float = 20.0,
                                        return_meta: bool = True) -> dict[str, Any]:
         """Read a fixed Blockscout PRO transaction resource for a known hash."""
@@ -609,8 +611,17 @@ class RpcPool:
             raise ValueError("unsupported Blockscout PRO chain or transaction hash")
         if resource not in paths:
             raise ValueError("unsupported Blockscout PRO transaction resource")
+        cursor = page or {}
+        if resource not in {"logs", "token-transfers", "internal-transactions"} and cursor:
+            raise ValueError("pagination is not supported for this Blockscout PRO resource")
+        if (not isinstance(cursor, dict) or set(cursor) - BLOCKSCOUT_PRO_TX_CURSOR_KEYS or
+            any(not ((type(v) is int and v >= 0) or (isinstance(v, str) and re.fullmatch(r"\d+", v)))
+                for v in cursor.values())):
+            raise ValueError("unsupported Blockscout PRO transaction cursor")
         url = (f"https://api.blockscout.com/{chain_ids[chain]}/api/v2/transactions/"
                f"{tx_hash}{paths[resource]}")
+        if cursor:
+            url += "?" + urllib.parse.urlencode(cursor)
         method = "blockscout_pro_tx_" + resource.replace("-", "_")
         return self._rest(url, "blockscout_pro", chain, method, timeout,
                           return_meta=return_meta, auth_token=self._blockscout_pro_api_key,
