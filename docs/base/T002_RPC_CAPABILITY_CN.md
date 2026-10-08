@@ -1,0 +1,53 @@
+# T-002 免费 RPC 能力探测
+
+探测日期：2026-10-09。所有链调用只读，Alchemy 按每端点 0.5 RPS 起步。私有 WebSocket 变量不在本任务读取范围；本轮仅使用用户确认的 Base / OP Alchemy HTTP 变量和两个公共 HTTP 端点。API key 与含 key 的 URL 不写入本文或探测结果。
+
+## 实测结果
+
+| 别名 | 链校验 / HTTP | `eth_getCode` | `eth_getLogs` | 历史 `eth_call` | Debug / Trace | 限速样本 |
+|---|---|---|---|---|---|---|
+| `alchemy_base` | chain ID 8453，head 可读 | WETH 非空 | WETH 地址过滤；跨度 1 块成功、46 条；跨度 10 块成功、583 条；跨度 11 块单独复核为 HTTP 400（详细错误原因未保留）；跨度 100、1000 块返回 HTTPError，未保留状态码 | 距 head 100,000 块读取 WETH `decimals()` 成功 | 对 head 内一笔 tx 的 `debug_traceTransaction` 与 `trace_transaction` 均 HTTPError | 3 次连续 head 请求均成功，耗时 8.348 秒，样本约 0.359 RPS |
+| `alchemy_op` | 配置变量名指向 OP，但实际 chain ID 为 8453；按 expected chain ID 10 fail closed | 未探测 | 未探测 | 未探测 | 未探测 | 未探测 |
+| `base_public` | 本轮 chain ID 请求 HTTPError，端点不可用 | 未探测 | 未探测 | 未探测 | 未探测 | 未探测 |
+| `op_public` | 本轮连接为 URLError，端点不可用 | 未探测 | 未探测 | 未探测 | 未探测 | 未探测 |
+
+原始范围、响应数量、调用计数与错误类别保存在外置盘 `base-research-data/T-002/T002_CAPABILITY_PROBE.json`；独立用量账本在 `base-research-data/T-002/T002_RPC_USAGE.json`。链头在测试期间继续推进，因此 46 与 583 是不同查询的返回条数样本。没有找到结果条数上限，也没有把 583 条误写成上限。观察到的跨度证据是 10 块成功、11 块返回 HTTP 400；由于 11 块的响应正文没有保留，不能从这个码独立确认失败原因。官方文档明确写明 Free 的 Base/OP `eth_getLogs` 范围为 10 blocks。后续 T-003 应按不超过 10 块分段，并对单段实际返回做核验；这项建议同时受官方文档与样本支持。
+
+距 head 100,000 块的历史 `eth_call` 成功证明该点可回溯，不代表完整历史范围已被逐段验证。Alchemy 文档列出 Free 套餐支持 Full Archive Data，但本轮没有做全历史扫描。Debug/Trace 失败与免费档文档列出的 Free 不含 Debug API、Trace API 一致；实测只尝试了一笔交易，未运行区块级或筛选式 trace。
+
+RPS 数字只是 3 次调用的低频样本，不表示稳定吞吐上限或服务 SLA。Alchemy Base 在该样本中约 0.359 RPS；每端点客户端默认速率 0.5 RPS。未做压力或持续负载测试。修正后的独立台账按官方已知方法成本与 1000 CU trace 保守记账值重算为 2,406 CU；账户此前使用量仍未知，台账只给本任务累计的下界估值。
+
+## 公共 Flashblocks WebSocket
+
+Base 官方 `base/base` 仓库 `.env.mainnet` 将 `RETH_FB_WEBSOCKET_URL=wss://mainnet.flashblocks.base.org/ws` 列为可选 Flashblocks 配置；官方 `base/flashblocks-websocket-proxy` 仓库说明该代理向下游节点广播 Flashblocks。依据此来源，本轮尝试对 `mainnet.flashblocks.base.org:443/ws` 做一次 WebSocket 握手，open timeout 5 秒、最大帧 4096 bytes，未发送 JSON-RPC 请求。连接在握手阶段报 `ConnectionClosedError`，未收到首帧，未拿到 HTTP 状态码。
+
+官方代理仓库描述的是 Flashblocks 原始 WebSocket 广播流；它没有把该流说明为 JSON-RPC `eth_subscribe` 服务，也没有在这些来源中承诺公开服务免费额度。本轮因握手失败，未发送 `eth_subscribe`。能确认官方配置中的目标地址，但公开服务的当前可用性、是否免费以及订阅协议仍为**证据不足**。握手记录写入外置探测 JSON。
+
+## 免费额度与 CU 估算
+
+Alchemy 官方定价页当前列出 Free 每月 30M CU，并显示 25 RPS；官方 pricing-plans 文档列出 30M CU，并将 Base Throughput 写为 300 CU/s；Alchemy 2026-08-20 更新的 CU 说明则列 500 CUP/s。官方页面吞吐口径存在差异。本任务从 0.5 RPS 起步且只报告本次样本，不据此推导服务商硬上限。
+
+官方 CU 表确认 `eth_blockNumber` 10 CU、`eth_chainId` 0 CU、`eth_getBlockByNumber` / `eth_getCode` 20 CU、`eth_call` 26 CU、`eth_getLogs` 60 CU。Trace API 在 Free 档不开放，故客户端对 trace 与 CU 表未知方法使用 1000 CU 的保守本地记账值；这是预算保护估值，不宣称为 Alchemy 对该方法的官方价格。失败请求也先按本地估值计数。
+
+30M CU 是账号级公布额度，Base / OP 两个端点在同一台账中共用 `alchemy_account` 预算组。账户在本任务开始前已用 CU，以及其他独立任务同时产生的用量，都无法由本任务的 RPC 台账确认，所以账户基线记为 `unknown`；比例只表示本任务可见累计估值占公布月额度的下界，不代表账户真实使用比例或剩余额度。台账按 UTC 日/月累计，重启恢复；同一台账路径由进程排他锁保护。达到已知配置额度的本地估值 80% 后自动降至 0.1 RPS 并记录告警。日额度未由官方来源确认为独立固定值，默认留空；调用者可通过 `Endpoint.daily_cu_limit` 配置。
+
+Alchemy 免费 `eth_getLogs` 文档写明 Base / OP 单次跨度 10 blocks，响应上限 150 MB；本轮跨度实测与该跨度限制相符。官方免费档全历史能力不代表无限跨度查询，也不代表一次响应条数固定上限。
+
+## 客户端接口
+
+`research/base/rpc_pool.py` 的 `RpcPool.from_env(ledger_path=...)` 只解析 `RPC_BASE_ALCHEMY_HTTP` 与 `RPC_OP_ALCHEMY_HTTP`；空变量跳过，不运行 shell。默认还纳入公共 Base / OP HTTP 端点。每个 endpoint 首次使用时先校验 chain ID：Base 必须为 8453，OP 必须为 10；不匹配会禁用端点并 fail closed。方法白名单拒绝所有未允许的调用（包括广播、签名与写方法）；按 endpoint 轮转、速率限制和失败退避，按方法计数。调用方必须指定独立台账路径；同一路径同时运行的第二个进程会被拒绝。
+
+Mock 测试不依赖网络，覆盖安全 env 解析、读方法白名单、计数和台账、失败调用记账、重启恢复、共享额度与 80% 降速、同路径并发互斥、链 ID 错配 fail closed。
+
+## 官方来源
+
+- [Alchemy Free 与其他套餐的官方定价](https://www.alchemy.com/pricing)
+- [Alchemy 官方套餐额度说明](https://www.alchemy.com/docs/reference/pricing-plans)
+- [Alchemy 官方 CU 说明（2026-08-20 更新）](https://support.alchemy.com/articles/8414803342-what-are-compute-units-cus-and-throughput-compute-units-cups)
+- [Alchemy 官方 CU 方法价格表](https://www.alchemy.com/docs/reference/compute-unit-costs)
+- [Alchemy `eth_getLogs` 范围与响应限制](https://www.alchemy.com/docs/chains/ethereum/ethereum-api-endpoints/eth-get-logs)
+- [Base 官方公共 RPC 状态与变更](https://status.base.org/)
+- [Base 官方交易排序与 Flashblocks 说明](https://docs.base.org/specifications/transactions/transaction-ordering)
+- [Base 官方 `eth_getTransactionCount` 文档及 preconf HTTP 示例](https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionCount)
+- [Base 官方 mainnet 环境配置中的 Flashblocks WebSocket 地址](https://github.com/base/base/blob/main/.env.mainnet)
+- [Base 官方 Flashblocks WebSocket proxy 说明](https://github.com/base/flashblocks-websocket-proxy)
