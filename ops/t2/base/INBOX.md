@@ -77,3 +77,7 @@ T-003 / T-004 的历史日志拉取改走"公共池中支持大跨度的端点 +
 4. **T-006 UniswapX Base 非独占订单被动采样**（自提授权，适合整夜挂着）：按官方公开订单接口 ≤1 RPS 采样，落盘订单、独占期、衰减曲线、最终成交者与成交时点；记录采样缺口。只读，不报价、不填单。
 5. OP 相关一律等用户修正 `RPC_OP_ALCHEMY_HTTP`；公共池若有 chainId=10 端点可先用。
 早上一级要看的：每条 REPORT 首段（≤5 行，R-005 格式）+ `NIGHT_APPROVALS_CN.md`。
+
+## R-007（一级 2026-10-09）：OP 解除阻塞
+- 用户已把 `RPC_OP_ALCHEMY_HTTP` 改为 OP 地址。另更正：按 R-003，OP 本就应走公共 RPC 池（chainId=10 端点），**Alchemy 只是兜底，不应因兜底未就绪而阻塞 OP**。此前所有"OP 等用户更正"一律作废。
+- 立即：rpc_pool 复测 OP 兜底 `eth_chainId==0xa`；OP 公共池纳入 T-003b（PoolTogether OP factory）与后续任务，与 Base 并行。
