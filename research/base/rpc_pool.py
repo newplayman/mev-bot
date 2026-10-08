@@ -118,6 +118,8 @@ class RpcPool:
                  transport: Callable[[str, dict[str, Any], float], dict[str, Any]] | None = None,
                  start_rps: float = 0.5, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], datetime] | None = None):
+        if ledger_path is not None and ledger_path.suffix.lower() == ".jsonl":
+            raise ValueError("ledger_path must name the JSON snapshot; RpcPool derives the .jsonl event path")
         self.endpoints = endpoints
         for ep in endpoints:
             ep.rps = min(ep.rps, start_rps)
@@ -264,7 +266,7 @@ class RpcPool:
         env_path = env_path or Path.home() / ".config/mev-research/base_rpc.env"
         values = read_env_file(env_path)
         if ledger_path is None:
-            ledger_path = Path("/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.json")
+            ledger_path = Path("/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json")
         # The supplied user direction limits this task to these two named keys.
         definitions = [("alchemy_base", "base", values.get("RPC_BASE_ALCHEMY_HTTP")),
                        ("alchemy_op", "optimism", values.get("RPC_OP_ALCHEMY_HTTP"))]
@@ -274,7 +276,6 @@ class RpcPool:
                for alias, chain, url in definitions if url]
         for ep in eps:
             ep.expected_chain_id = 8453 if ep.chain == "base" else 10
-            if ep.chain == "optimism": ep.disabled_reason="op_probe_suspended_pending_user_config_correction"
         if public_endpoints:
             manifest_path=Path(__file__).with_name("public_rpc_endpoints.json")
             cap_path=Path(__file__).with_name("public_rpc_capability_manifest.json")
@@ -296,7 +297,6 @@ class RpcPool:
                             archive_probe_block=(int(measured["archive_probe_block_tag"], 16)
                                 if isinstance(measured.get("archive_probe_block_tag"), str) and measured["archive_probe_block_tag"].startswith("0x")
                                 else measured.get("archive_verified_block"))))
-                        if chain=="optimism": eps[-1].disabled_reason="op_probe_suspended_pending_user_config_correction"
         return cls(eps, ledger_path=ledger_path, start_rps=start_rps)
 
     @staticmethod

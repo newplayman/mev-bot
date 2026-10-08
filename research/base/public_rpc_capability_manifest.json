@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-10-08T17:12:00+00:00",
+  "generated_utc": "2026-10-08T18:15:10+00:00",
   "probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json",
   "chains": {
     "base": {
@@ -121,6 +121,35 @@
         "archive_max_depth_blocks": 678013,
         "archive_reference_head": 52344937,
         "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth."
+      }
+    },
+    "optimism": {
+      "op_public": {
+        "expected_chain_id": "0xa",
+        "observed_chain_id": null,
+        "capabilities": [],
+        "tested_log_spans": [],
+        "successful_log_spans": [],
+        "max_supported_tested_log_span": null,
+        "archive": false,
+        "rps_limit": 0.5,
+        "evidence_state": "chain_id_probe_failed; no method support inferred"
+      },
+      "op_publicnode": {
+        "chain_id": "0xa",
+        "capabilities": ["eth_chainId", "eth_blockNumber", "eth_getCode"],
+        "tested_log_spans": [],
+        "successful_log_spans": [],
+        "max_supported_tested_log_span": null,
+        "archive": false,
+        "rps_limit": 0.5,
+        "head_block_reference": "0x96a01ec",
+        "code_presence_probe": "official PoolTogether OP factory eth_getCode returned 4369 bytes",
+        "evidence_state": "measured_low_rate_sample"
+      },
+      "op_publicnode_ws": {
+        "capabilities": [],
+        "evidence_state": "official_public_candidate_not_probed"
       }
     }
   },
