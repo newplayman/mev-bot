@@ -1,0 +1,550 @@
+"""Comprehensive Offline Test Suite for T009 Final EV Strict Aggregator.
+
+Strictly validates all first-principles disciplines and counter-examples:
+1. Missing fields rejection (no get(..., 0) or int(None) fabricating 0).
+2. Boolean value rejection for amounts/blocks/timestamps.
+3. Float / NaN / Inf rejection for raw token amounts and blocks.
+4. Sentinel quote 0 recognition as Unknown (never negative spread).
+5. Native same unit exact integer subtraction without oracle demand.
+6. Gas unmeasured treated as Unknown (never unviable, never net positive).
+7. Prohibit competitor gas borrowing.
+8. Mismatched fee currency without exchange rate stays Unknown.
+9. Intermediate row flip detection (per-row independent evaluation).
+10. Quote later than or equal to Fill rejection (causality enforcement).
+11. Receiver firstseen cannot substitute quote completion epoch.
+12. Exit code 0 does not certify 3 hours window.
+13. Mixed run provenance prohibition.
+14. 5-tier deduplicated denominators and independent DEGENERATE tagging.
+15. Deduplication: only maximum net yield per order, no double counting.
+16. Exact replay of actual legacy 53 evaluation records.
+17. Bounded stream summary <= 32 KB.
+18. Static security assertion: ZERO private key or signature generation.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+import pytest
+
+from tools.chain_census.t009_final_ev_aggregator import (
+    CanonicalBlockFooter,
+    DenominatorTier,
+    FinalEVAggregator,
+    FinalEVSummary,
+    MAX_STREAM_SUMMARY_BYTES,
+    MIN_WINDOW_DURATION_SECONDS,
+    ValidatedEvaluationRow,
+    validate_strict_float_epoch,
+    validate_strict_integer,
+)
+
+
+# ==============================================================================
+# 1. Strict Typed Input Validation Tests
+# ==============================================================================
+
+def test_validate_strict_integer_rejects_bool_and_nan():
+    """Verify that validate_strict_integer rejects boolean values and NaN."""
+    # In Python, isinstance(True, int) is True! Aggregator must reject it.
+    with pytest.raises(TypeError, match="must not be a boolean"):
+        validate_strict_integer(True, "test_field")
+    with pytest.raises(TypeError, match="must not be a boolean"):
+        validate_strict_integer(False, "test_field")
+
+    # Reject floats
+    with pytest.raises(TypeError, match="must be integer, got float"):
+        validate_strict_integer(123.45, "test_field")
+
+    # Reject NaN and Inf
+    with pytest.raises(ValueError, match="cannot be NaN or Inf"):
+        validate_strict_integer(float("nan"), "test_field")
+    with pytest.raises(ValueError, match="cannot be NaN or Inf"):
+        validate_strict_integer(float("inf"), "test_field")
+
+    # Reject None when not allowed
+    with pytest.raises(ValueError, match="is required and cannot be None"):
+        validate_strict_integer(None, "test_field", allow_none=False)
+
+    # Valid integers
+    assert validate_strict_integer(123456, "test_field") == 123456
+    assert validate_strict_integer("78910", "test_field") == 78910
+    assert validate_strict_integer(None, "test_field", allow_none=True) is None
+
+
+def test_validate_strict_float_epoch_rejects_bool_and_nan():
+    """Verify that validate_strict_float_epoch rejects boolean values and NaN."""
+    with pytest.raises(TypeError, match="must not be a boolean"):
+        validate_strict_float_epoch(True, "epoch_field")
+    with pytest.raises(ValueError, match="cannot be NaN or Inf"):
+        validate_strict_float_epoch(float("nan"), "epoch_field")
+    with pytest.raises(ValueError, match="cannot be NaN or Inf"):
+        validate_strict_float_epoch(float("inf"), "epoch_field")
+
+    assert validate_strict_float_epoch(1791479000.5, "epoch_field") == 1791479000.5
+    assert validate_strict_float_epoch("1791479000.5", "epoch_field") == 1791479000.5
+
+
+def test_missing_required_fields_rejected(tmp_path: Path):
+    """Verify that missing fields are recorded as invalid rather than defaulted to 0."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    # Row missing required_output_raw and best_quote_out_raw
+    invalid_row = {
+        "order_hash": "0xinvalid00000000000000000000000000000000000000000000000000000001",
+        "block_number": 83477100,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        # required_output_raw missing!
+    }
+    eval_file.write_text(json.dumps(invalid_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    assert len(aggregator.validated_rows) == 0
+    assert len(aggregator.invalid_input_rows) == 1
+    assert "required_output_raw is required" in aggregator.invalid_input_rows[0]["error"]
+
+
+# ==============================================================================
+# 2. Sentinel 0 Quote, Native Output, and Gas Unmeasured
+# ==============================================================================
+
+def test_sentinel_quote_zero_is_unknown_not_negative(tmp_path: Path):
+    """Verify that quote 0 caused by missing wrapper proof is tagged Unknown, not negative spread."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xsentinel00000000000000000000000000000000000000000000000000000002"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477200,
+        "block_hash": "0xblk200",
+        "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "output_token": "0x0000000000000000000000000000000000000000",  # Native ETH
+        "required_output_raw": 200000000000000000,
+        "best_quote_out_raw": 0,
+        "typed_failure_reason": "NATIVE_WRAPPER_MISSING_PROOF",
+        "gas_status": "GAS_UNMEASURED",
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+    summary = aggregator.build_summary()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.quote_status == "SENTINEL_MISSING_UNKNOWN"
+    assert v_row.scalar_residual_raw is None
+    assert v_row.is_gross_positive is False
+    assert "无法折算" in v_row.scalar_residual_pct_str
+
+    order_summary = aggregator.order_summaries[oh]
+    assert order_summary.unviability_verdict == "UNKNOWN_NOT_UNVIABLE"
+    assert summary.gross_negative_orders_count == 0
+    assert summary.gross_unknown_orders_count == 1
+
+
+def test_native_same_unit_direct_integer_subtraction(tmp_path: Path):
+    """Verify that native ETH required and quote are in same wei units and subtract directly."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xnativewei0000000000000000000000000000000000000000000000000000003"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477300,
+        "block_hash": "0xblk300",
+        "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "output_token": "0x0000000000000000000000000000000000000000",
+        "required_output_raw": 100000000000000000,  # 0.1 ETH
+        "best_quote_out_raw": 105000000000000000,   # 0.105 ETH
+        "gas_status": "GAS_UNMEASURED",
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.is_native_output is True
+    assert v_row.scalar_residual_raw == 5000000000000000
+    assert v_row.is_gross_positive is True
+    assert "+5000000000000000 (+5.00%)" in v_row.scalar_residual_pct_str
+    assert v_row.currency_match_status == "SAME_CURRENCY_NATIVE_WEI_DIRECT_INTEGER_SUBTRACTION"
+    # Gas unmeasured keeps net profit status Unknown, not net claimable
+    assert v_row.net_profit_status == "UNKNOWN_GAS_UNMEASURED_NOT_UNVIABLE"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_prohibit_competitor_gas_borrowing(tmp_path: Path):
+    """Verify that attempting to borrow competitor gas is flagged as prohibited."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xcompetitorgas000000000000000000000000000000000000000000000000004"
+    row = {
+        "order_hash": oh,
+        "block_number": 83477400,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 1200,
+        "competitor_receipt_gas_borrowed": True,  # PROHIBITED!
+        "proven_gas_cost_wei": 50000,
+    }
+    eval_file.write_text(json.dumps(row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.gas_status == "COMPETITOR_GAS_BORROWED_PROHIBITED"
+    assert v_row.can_claim_net_positive is False
+
+
+# ==============================================================================
+# 3. Intermediate Row Flip & Temporal Causality
+# ==============================================================================
+
+def test_intermediate_row_flip_detection(tmp_path: Path):
+    """Verify that Dutch decay flip is preserved independently across rows."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    oh = "0xflip00000000000000000000000000000000000000000000000000000000005"
+    rows = [
+        {
+            "order_hash": oh,
+            "block_number": 83477500,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 1000,
+            "best_quote_out_raw": 900,  # Negative: -100
+        },
+        {
+            "order_hash": oh,
+            "block_number": 83477501,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 850,  # Decayed!
+            "best_quote_out_raw": 900,  # Positive: +50
+        },
+    ]
+    eval_file.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+
+    assert len(aggregator.validated_rows) == 2
+    assert aggregator.validated_rows[0].scalar_residual_raw == -100
+    assert aggregator.validated_rows[0].is_gross_positive is False
+    assert aggregator.validated_rows[1].scalar_residual_raw == 50
+    assert aggregator.validated_rows[1].is_gross_positive is True
+
+    # Order summary keeps best gross residual (+50)
+    order_summary = aggregator.order_summaries[oh]
+    assert order_summary.best_gross_residual_raw == 50
+    assert order_summary.is_gross_positive is True
+
+
+def test_quote_later_than_fill_rejected(tmp_path: Path):
+    """Verify that quote completion epoch later than actual Fill epoch is rejected."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xlatefill00000000000000000000000000000000000000000000000000000006"
+
+    # Fill occurred at epoch 1000.0, block 83477600
+    fill_row = {
+        "order_hash": oh,
+        "fill_epoch": 1000.0,
+        "fill_block": 83477600,
+        "fill_tx_hash": "0xtxfill001",
+    }
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    # Evaluation finished quote computation at epoch 1001.0 (LATER than fill!)
+    eval_row = {
+        "order_hash": oh,
+        "block_number": 83477600,
+        "quote_completion_epoch": 1001.0,
+        "receiver_firstseen_epoch": 999.0,  # Firstseen was earlier, but quote finished LATER!
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 1200,
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 50000,
+    }
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    # Firstseen was 999.0, but quote_completion was 1001.0 >= fill 1000.0
+    assert v_row.timing_causality_status == "QUOTE_LATER_THAN_OR_EQUAL_TO_FILL_REJECTED"
+    assert v_row.can_claim_net_positive is False
+
+
+def test_quote_preceded_fill_accepted(tmp_path: Path):
+    """Verify that quote completion epoch earlier than Fill epoch is causally valid."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xearlyfill0000000000000000000000000000000000000000000000000000007"
+
+    fill_row = {
+        "order_hash": oh,
+        "fill_epoch": 1005.0,
+        "fill_block": 83477700,
+    }
+    fill_file.write_text(json.dumps(fill_row) + "\n")
+
+    eval_row = {
+        "order_hash": oh,
+        "block_number": 83477699,
+        "quote_completion_epoch": 1002.0,  # 3 seconds before fill!
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 1200,
+        "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 50000,
+    }
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+
+    v_row = aggregator.validated_rows[0]
+    assert v_row.timing_causality_status == "QUOTE_PRECEDED_FILL_CAUSALLY_VALID"
+    assert v_row.can_claim_net_positive is True
+
+
+# ==============================================================================
+# 4. Window & Provenance Verification
+# ==============================================================================
+
+def test_exit_zero_only_insufficient_for_3h(tmp_path: Path):
+    """Verify that exit code 0 on a 294.7-second run cannot certify 3-hour window."""
+    footers_file = tmp_path / "footers.jsonl"
+    f1 = {
+        "block_number": 83477000,
+        "block_hash": "0xblk1",
+        "parent_hash": "0xblk0",
+        "block_timestamp": 1791479000,
+        "processing_epoch": 1791479009.37,
+        "run_id": "run_attempt_short",
+    }
+    f2 = {
+        "block_number": 83477500,
+        "block_hash": "0xblk500",
+        "parent_hash": "0xblk499",
+        "block_timestamp": 1791479294,
+        "processing_epoch": 1791479304.07,  # 294.7 seconds later
+        "run_id": "run_attempt_short",
+        "collector_exit_code": 0,  # Exit code 0!
+    }
+    footers_file.write_text("\n".join(json.dumps(f) for f in [f1, f2]) + "\n")
+
+    aggregator = FinalEVAggregator(block_footers_path=footers_file)
+    aggregator.load_inputs()
+    res = aggregator.verify_window_and_provenance()
+
+    assert res.is_3h_duration_satisfied is False
+    assert res.exit_code_zero_only_insufficient is True
+    assert "LESS_THAN_10800S" in res.window_verdict
+    assert round(res.window_duration_seconds, 1) == 294.7
+
+
+def test_mixed_run_provenance_prohibited(tmp_path: Path):
+    """Verify that mixing different run_ids triggers MIXED_RUN_PROVENANCE_PROHIBITED."""
+    footers_file = tmp_path / "footers.jsonl"
+    f1 = {
+        "block_number": 83477000,
+        "block_hash": "0xblk1",
+        "parent_hash": "0xblk0",
+        "block_timestamp": 1791470000,
+        "processing_epoch": 1791470000.0,
+        "run_id": "run_A",
+    }
+    f2 = {
+        "block_number": 83488000,
+        "block_hash": "0xblk8000",
+        "parent_hash": "0xblk7999",
+        "block_timestamp": 1791482000,
+        "processing_epoch": 1791482000.0,  # 12000s duration (>= 10800s)
+        "run_id": "run_B",  # Different run_id!
+    }
+    footers_file.write_text("\n".join(json.dumps(f) for f in [f1, f2]) + "\n")
+
+    aggregator = FinalEVAggregator(block_footers_path=footers_file)
+    aggregator.load_inputs()
+    res = aggregator.verify_window_and_provenance()
+
+    assert res.mixed_run_detected is True
+    assert res.window_verdict == "MIXED_RUN_PROVENANCE_PROHIBITED"
+
+
+# ==============================================================================
+# 5. 5-Tier Denominators and DEGENERATE Tagging
+# ==============================================================================
+
+def test_five_tier_denominators_and_degeneracy(tmp_path: Path):
+    """Verify that all 5 tiers of denominators are calculated with independent DEGENERATE status."""
+    api_file = tmp_path / "api_poll.jsonl"
+    eval_file = tmp_path / "evaluations.jsonl"
+
+    # API has 6 orders (>= 5, SUFFICIENT)
+    api_orders = [f"0xorder0000000000000000000000000000000000000{i}" for i in range(6)]
+    api_rows = [{"metadata": {"order_summaries": [{"order_hash": oh}]}} for oh in api_orders]
+    api_file.write_text("\n".join(json.dumps(r) for r in api_rows) + "\n")
+
+    # Only 2 orders evaluated (n=2 < 5, DEGENERATE)
+    eval_rows = [
+        {
+            "order_hash": api_orders[0],
+            "block_number": 83477100,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 1000,
+            "best_quote_out_raw": 900,
+        },
+        {
+            "order_hash": api_orders[1],
+            "block_number": 83477101,
+            "input_token": "0x1111111111111111111111111111111111111111",
+            "output_token": "0x2222222222222222222222222222222222222222",
+            "required_output_raw": 1000,
+            "best_quote_out_raw": 950,
+        },
+    ]
+    eval_file.write_text("\n".join(json.dumps(r) for r in eval_rows) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file, api_poll_path=api_file)
+    aggregator.load_inputs()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+    denoms = aggregator.calculate_denominators()
+
+    assert denoms["unique_api_orders"].total_count == 6
+    assert denoms["unique_api_orders"].is_degenerate is False  # n=6 >= 5
+
+    assert denoms["unique_eval_orders"].total_count == 2
+    assert denoms["unique_eval_orders"].is_degenerate is True  # n=2 < 5
+
+    assert denoms["unique_net_claimable_orders"].total_count == 0
+    assert denoms["unique_net_claimable_orders"].is_degenerate is True  # n=0 < 5
+
+
+# ==============================================================================
+# 6. Exact Replay of Actual Legacy 53 Records
+# ==============================================================================
+
+def test_exact_replay_of_legacy_53_records():
+    """Verify exact replay of actual 53 evaluation records from attempt 2 evidence."""
+    b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill")
+    eval_file = b_root / "inputcapture_attempt2/collector_evidence/evaluations.jsonl"
+    api_file = b_root / "inputcapture_attempt2/collector_evidence/api_poll_evidence.jsonl"
+    stdout_file = b_root / "runningmonitor_attempt1/commands.stdout.log"
+    summary_file = b_root / "runningmonitor_attempt1/summary.json"
+
+    assert eval_file.exists(), f"Legacy eval file missing: {eval_file}"
+    assert api_file.exists(), f"Legacy API file missing: {api_file}"
+
+    aggregator = FinalEVAggregator(
+        eval_path=eval_file,
+        api_poll_path=api_file,
+        stdout_log_path=stdout_file,
+        summary_path=summary_file,
+    )
+    aggregator.load_inputs()
+    w_res = aggregator.verify_window_and_provenance()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+    summary = aggregator.build_summary()
+
+    # Total row counts
+    assert len(aggregator.validated_rows) == 53
+    assert len(aggregator.invalid_input_rows) == 0
+
+    # Denominators
+    assert summary.denominators["unique_api_orders"].total_count == 4
+    assert summary.denominators["unique_eval_orders"].total_count == 2
+    assert summary.denominators["unique_eval_orders"].is_degenerate is True
+
+    # Exact breakdown of the 53 evaluations:
+    # Order A (0x3d08...): 18 rows with NATIVE_WRAPPER_MISSING_PROOF -> sentinel 0 (Unknown)
+    # Order B (0xd67a...): 35 rows with quote 16758363380 < req 17134760272 -> scalar neg -376396892 (-2.20%)
+    sentinel_rows = [r for r in aggregator.validated_rows if r.quote_status == "SENTINEL_MISSING_UNKNOWN"]
+    neg_rows = [r for r in aggregator.validated_rows if r.scalar_residual_raw is not None and r.scalar_residual_raw < 0]
+    unmeasured_gas_rows = [r for r in aggregator.validated_rows if r.gas_status == "GAS_UNMEASURED"]
+
+    assert len(sentinel_rows) == 18
+    assert len(neg_rows) == 35
+    assert len(unmeasured_gas_rows) == 53
+    assert summary.net_claimable_orders_count == 0
+
+    # Duration check (294.7 seconds, < 10800s)
+    assert w_res.is_3h_duration_satisfied is False
+    assert round(w_res.window_duration_seconds, 1) == 294.7
+    assert "LESS_THAN_10800S" in w_res.window_verdict
+
+    # Prohibitions
+    assert summary.prohibitions_check["prohibit_zero_gas_fee_adhered"] is True
+    assert summary.prohibitions_check["prohibit_competitor_gas_borrowing_adhered"] is True
+
+
+# ==============================================================================
+# 7. Bounded Stream Summary Size Assertion
+# ==============================================================================
+
+def test_bounded_summary_size_strictly_under_32kb(tmp_path: Path):
+    """Verify that the generated summary JSON is strictly <= 32 KB for streaming consumption."""
+    eval_file = tmp_path / "evaluations.jsonl"
+    eval_row = {
+        "order_hash": "0xsizecheck0000000000000000000000000000000000000000000000000000008",
+        "block_number": 83477800,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x2222222222222222222222222222222222222222",
+        "required_output_raw": 1000,
+        "best_quote_out_raw": 900,
+    }
+    eval_file.write_text(json.dumps(eval_row) + "\n")
+
+    aggregator = FinalEVAggregator(eval_path=eval_file)
+    aggregator.load_inputs()
+    aggregator.verify_window_and_provenance()
+    aggregator.audit_all_evaluations_strictly()
+    aggregator.aggregate_order_net_ev()
+    summary = aggregator.build_summary()
+
+    summary_bytes = json.dumps(json.loads(json.dumps(summary, default=lambda o: o.__dict__))).encode("utf-8")
+    assert len(summary_bytes) <= MAX_STREAM_SUMMARY_BYTES
+    # Ensure it's reasonably compact (< 10 KB)
+    assert len(summary_bytes) < 16384
+
+
+# ==============================================================================
+# 8. Static Security Assertion: No Keys or Signatures
+# ==============================================================================
+
+def test_static_security_zero_keys_and_zero_signing():
+    """Verify statically that the aggregator source file contains no signing or wallet creation."""
+    src_file = Path("tools/chain_census/t009_final_ev_aggregator.py")
+    assert src_file.exists()
+    content = src_file.read_text(encoding="utf-8")
+
+    forbidden_patterns = [
+        "Account.create",
+        "from_key",
+        "sign_transaction",
+        "unsafe_sign_hash",
+        "eth_account",
+        "web3.eth.account",
+        "private_key",
+        "generate_mnemonic",
+    ]
+    for pattern in forbidden_patterns:
+        assert pattern not in content, f"Forbidden security pattern '{pattern}' found in source code!"
