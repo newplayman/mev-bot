@@ -10,6 +10,15 @@ def log(tx, index="0x0", block="0xblock"):
             "blockNumber": "0x10", "address": "0xabc", "topics": ["0xtopic"], "data": "0x"}
 
 
+def head_evidence(height):
+    return {"provider": "blockscout_base", "request_id": "head-req", "height": height}
+
+
+def cutoff_evidence(height):
+    return {"provider": "blockscout_base", "request_id": "cutoff-req", "height": height,
+            "hash": "0x" + "c" * 64}
+
+
 class CensusPaginationTests(unittest.TestCase):
     def test_v2_adapter_preserves_full_cursor_and_pool_request_metadata(self):
         class Pool:
@@ -56,6 +65,7 @@ class CensusPaginationTests(unittest.TestCase):
         ])
         proof = scan_cursor_pages(source="blockscout_v2", address="0xabc", start_block=16,
                                   cutoff_block=16, indexed_head=16, cutoff_block_hash="0x" + "c" * 64,
+                                  indexed_head_evidence=head_evidence(16), cutoff_evidence=cutoff_evidence(16),
                                   query_fingerprint="pair/topic",
                                   fetch_page=lambda _a, _c: next(responses))
         self.assertTrue(proof.complete)
@@ -65,10 +75,12 @@ class CensusPaginationTests(unittest.TestCase):
 
     def test_dispute_is_reported_without_unioning_sources(self):
         a = scan_cursor_pages(source="a", address="0xabc", start_block=1, cutoff_block=16,
-            indexed_head=16, cutoff_block_hash="0x" + "c" * 64, query_fingerprint="same",
+            indexed_head=16, cutoff_block_hash="0x" + "c" * 64,
+            indexed_head_evidence=head_evidence(16), cutoff_evidence=cutoff_evidence(16), query_fingerprint="same",
             fetch_page=lambda *_: Page([log("0xa", block="0x01")], None, "a1", "a"))
         b = scan_cursor_pages(source="b", address="0xabc", start_block=1, cutoff_block=16,
-            indexed_head=16, cutoff_block_hash="0x" + "c" * 64, query_fingerprint="same",
+            indexed_head=16, cutoff_block_hash="0x" + "c" * 64,
+            indexed_head_evidence=head_evidence(16), cutoff_evidence=cutoff_evidence(16), query_fingerprint="same",
             fetch_page=lambda *_: Page([log("0xb", index=0, block="0x01")], None, "b1", "b"))
         result = compare_sources(a, b)
         self.assertEqual(result["status"], "dispute")
@@ -79,6 +91,7 @@ class CensusPaginationTests(unittest.TestCase):
         calls = iter([Page([log("0xa")], cursor, "r1", "v2"), Page([log("0xb")], cursor, "r2", "v2")])
         proof = scan_cursor_pages(source="v2", address="0xabc", start_block=1, cutoff_block=20,
                                   indexed_head=20, cutoff_block_hash="0x" + "c" * 64,
+                                  indexed_head_evidence=head_evidence(20), cutoff_evidence=cutoff_evidence(20),
                                   query_fingerprint="pair/topic",
                                   fetch_page=lambda *_: next(calls))
         self.assertFalse(proof.complete)
@@ -86,10 +99,12 @@ class CensusPaginationTests(unittest.TestCase):
 
     def test_payload_conflict_for_same_identity_is_a_dispute(self):
         a = scan_cursor_pages(source="a", address="0xabc", start_block=1, cutoff_block=20,
-            indexed_head=20, cutoff_block_hash="0x" + "c" * 64, query_fingerprint="same",
+            indexed_head=20, cutoff_block_hash="0x" + "c" * 64,
+            indexed_head_evidence=head_evidence(20), cutoff_evidence=cutoff_evidence(20), query_fingerprint="same",
             fetch_page=lambda *_: Page([log("0xtx", index="0x1", block="0xb")], None, "a", "a"))
         b = scan_cursor_pages(source="b", address="0xabc", start_block=1, cutoff_block=20,
-            indexed_head=20, cutoff_block_hash="0x" + "c" * 64, query_fingerprint="same",
+            indexed_head=20, cutoff_block_hash="0x" + "c" * 64,
+            indexed_head_evidence=head_evidence(20), cutoff_evidence=cutoff_evidence(20), query_fingerprint="same",
             fetch_page=lambda *_: Page([log("0xtx", index=1, block="0xb") | {"data": "0x01"}], None, "b", "b"))
         result = compare_sources(a, b)
         self.assertEqual(result["status"], "dispute")

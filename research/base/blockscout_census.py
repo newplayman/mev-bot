@@ -93,6 +93,8 @@ class ScanProof:
     cutoff_block: int | None
     indexed_head: int | None = None
     cutoff_block_hash: str | None = None
+    indexed_head_evidence: dict[str, Any] | None = None
+    cutoff_evidence: dict[str, Any] | None = None
     query_fingerprint: str | None = None
     topic0: str | None = None
     pages: list[dict[str, Any]] = field(default_factory=list)
@@ -169,6 +171,8 @@ def scan_cursor_pages(*, source: str, address: str, start_block: int | None,
                       fetch_page: Callable[[str, dict[str, Any] | None], Page],
                       indexed_head: int | None = None,
                       cutoff_block_hash: str | None = None,
+                      indexed_head_evidence: dict[str, Any] | None = None,
+                      cutoff_evidence: dict[str, Any] | None = None,
                       query_fingerprint: str | None = None,
                       topic0: str | None = None,
                       initial_cursor: dict[str, Any] | None = None,
@@ -176,6 +180,8 @@ def scan_cursor_pages(*, source: str, address: str, start_block: int | None,
     """Consume v2 cursor pages; fetch_page must delegate to RpcPool and return its request id."""
     proof = ScanProof(source, address.lower(), start_block, cutoff_block,
                       indexed_head=indexed_head, cutoff_block_hash=cutoff_block_hash,
+                      indexed_head_evidence=indexed_head_evidence,
+                      cutoff_evidence=cutoff_evidence,
                       query_fingerprint=query_fingerprint,
                       topic0=topic0.lower() if topic0 else None)
     cursor = initial_cursor
@@ -201,8 +207,17 @@ def scan_cursor_pages(*, source: str, address: str, start_block: int | None,
                                  "status": "empty_page_with_cursor"})
             return proof
         if page.next_cursor is None:
+            indexed_evidence_ok = (isinstance(indexed_head_evidence, dict) and
+                                   indexed_head_evidence.get("height") == indexed_head and
+                                   indexed_head_evidence.get("request_id") and
+                                   indexed_head_evidence.get("provider"))
+            cutoff_evidence_ok = (isinstance(cutoff_evidence, dict) and
+                                  cutoff_evidence.get("height") == cutoff_block and
+                                  str(cutoff_evidence.get("hash", "")).lower() == str(cutoff_block_hash or "").lower() and
+                                  cutoff_evidence.get("request_id") and cutoff_evidence.get("provider"))
             if (indexed_head is None or cutoff_block is None or indexed_head < cutoff_block or
-                    not cutoff_block_hash or not re.fullmatch(r"0x[0-9a-fA-F]{64}", cutoff_block_hash)):
+                    not cutoff_block_hash or not re.fullmatch(r"0x[0-9a-fA-F]{64}", cutoff_block_hash) or
+                    not indexed_evidence_ok or not cutoff_evidence_ok):
                 proof.stop_reason = "indexed_head_below_cutoff_or_unverified"
             else:
                 proof.complete = True
@@ -339,6 +354,8 @@ def write_scan_proof(root: Path, run_id: str, proof: ScanProof,
                 "start_block": proof.start_block, "cutoff_block": proof.cutoff_block,
                 "indexed_head": proof.indexed_head, "query_fingerprint": proof.query_fingerprint,
                 "cutoff_block_hash": proof.cutoff_block_hash,
+                "indexed_head_evidence": proof.indexed_head_evidence,
+                "cutoff_evidence": proof.cutoff_evidence,
                 "complete": proof.complete, "stop_reason": proof.stop_reason,
                 "page_count": len(proof.pages), "unique_log_count": len(proof.unique_logs),
                 "duplicate_count": proof.duplicate_count, "out_of_scope_count": proof.out_of_scope_count,

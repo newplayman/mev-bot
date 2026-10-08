@@ -20,7 +20,7 @@
 
 ## 分页完成证明
 
-核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。延迟执行的 v2 与 Etherscan 兼容 adapter 调用 T005 `get_blockscout_logs(..., return_meta=True)`；每个页面保存 provider alias、统一 ledger 的 request ID / attempt ID、输入/输出游标、条数、首尾事件键和页摘要。事件按规范化 `(txHash, integer(logIndex), blockHash)` 去重（hex/decimal index 等价）。同一键的 address/topics/data/block 内容冲突则记 dispute，不静默覆盖。raw 页保留 provider 原数据；cutoff 之后或 pair 创建块之前、以及非目标 topic 的日志排除统计。完成标志要求 cursor 自然耗尽、Blockscout 已索引 head 的证据不低于冻结 cutoff、cutoff block hash 已核实，且窗口内每条日志具有 block number；没有上述证据就只能列覆盖不足。页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
+核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。延迟执行的 v2 与 Etherscan 兼容 adapter 调用 T005 `get_blockscout_logs(..., return_meta=True)`；每个页面保存 provider alias、统一 ledger 的 request ID / attempt ID、输入/输出游标、条数、首尾事件键和页摘要。事件按规范化 `(txHash, integer(logIndex), blockHash)` 去重（hex/decimal index 等价）。同一键的 address/topics/data/block 内容冲突则记 dispute，不静默覆盖。raw 页保留 provider 原数据；cutoff 之后或 pair 创建块之前、以及非目标 topic 的日志排除统计。完成标志要求 cursor 自然耗尽、带 ledger request ID 的 Blockscout indexed-head 观测不低于冻结 cutoff、cutoff block hash 有对应高度/来源/request ID 证明，且窗口内每条日志具有 block number；没有上述证据就只能列覆盖不足。页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
 
 扫描冻结一个 cutoff block。报告须保存 cutoff block number/hash、pair 创建块、扫描 spec/hash、每个来源的 raw page 与 cursor、断点以及 Blockscout 的索引头证据。任何超过 cutoff 的页面结果保留在 raw 页并排除统计。兼容端点按 address+topic+block range 窗口读取，v2 按地址逆序游标翻页；二者须提交相同过滤器 fingerprint，并逐条比较规范化事件键及 address/topics/data/block payload。不同就列 dispute 并保留双方结果，不能取并集宣称完整。Blockscout API v2 若缺 blockHash，不能由本地合成；该来源须经统一客户端以交易 receipt 原始日志补全并带来源关联，或把对账判为证据不足。
 
