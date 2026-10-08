@@ -1,8 +1,8 @@
-[BLOCKED] T-004-R015-BASE：Base 30 日历史 `Liquidate` 覆盖被公共端点 403/429 阻断，保留已验证部分样本。
-已按官方 Morpho Blue Base 部署地址查询；精确 30 日区间为 51059867–52355867（2026-09-08T23:11:21Z 至 2026-10-08T23:11:21Z）。
-已有连续成功日志覆盖 52345896–52355777，共 9,882 块；只观察到 3 条日志、1 笔交易、3 个 borrower、1 个 market。
-历史窗口起点的三次 PublicNode logs 请求返回 HTTP 403，`base_public` 对同窗返回 HTTP 429；按三次连续失败规则停止，未用 Alchemy 或 Blockscout PRO 替代。
-结论仅为覆盖受限；不能据此估算 30 日清算分布或净利润，后续以可用历史源/端点恢复后续扫为准。
+[BLOCKED] T-004-R015-BASE：30 日历史段仍被 403/429 阻断；近端扩展新增 1 条 Liquidate 事件。
+精确 30 日窗口为 51059867–52355867；此前历史段触发三次连续 PublicNode 403 后停止，未重试该旧区间。
+已有覆盖并集扩至 52345896–52356189（连续 10,294 块），现累计 4 条唯一日志、2 笔交易、4 个 borrower、2 个 market。
+近端扩展在冻结头 52356189 到达后结束：1 次 412 块 logs 查询成功，0 失败；没有动用 Alchemy 或 Blockscout PRO。
+部分样本不能代表完整 30 日分布或净利润；T-004 主分析线可先核对新交易，完整扫描仍需可用历史来源。
 
 ## 地址与过滤条件
 
@@ -36,6 +36,14 @@
 - `.../T-004/BASE-r015/meta/span_probe.json`：近头跨度探测 raw 路径、span、结果数与 request/attempt IDs。
 - `.../T-004/BASE-r015/meta/segments.jsonl` 与 `checkpoint/base_30d_scan.json`：失败历史段及停止 checkpoint。
 - `.../T-004/BASE-r015/meta/coverage_union.json`：已有成功覆盖并集与事件去重统计。
+
+## 近端扩展增量（2026-10-08 23:22Z）
+
+从已覆盖并集末端 52355777 的后一块开始，没有重复任何旧段。`base_publicnode` 健康检查通过并冻结 head 52356189（chain ID 已由 RpcPool 校验）；截至冻结 head 只有 412 块可查，因此本轮仅发 1 次 logs 请求，而不是为了达到 12 段去查未来块。区间 52355778–52356189 返回 1 条日志；raw 先写入 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/BASE-r015/raw/extension/liquidate_52355778_52356189.json`，大小 961 字节，SHA-256 `6d0d4f265ed0cbd40019b50ca521c6ebc707b812ee766225f5bc963804ab8d49`。request/attempt IDs 为 `3828a3a9b5cc475e9490735afbd96ee4` / `fc8a9e784fc34d149e4aa814b41a7784`。canonical ledger 在 23:22Z 记有 3 个 begin：chain ID、head、logs 各一次；无 Alchemy。
+
+新增事件索引（按 `(blockHash, transactionHash, logIndex)` 去重）为：交易 `0xcc5953dfdd0ba1e8f6bfa7fa5fd62cce7ff5f8ac5fb8309ac3a6eba2046b9bbe`，块 52356126，UTC `2026-10-08T23:19:59Z`，txIndex 19、logIndex 129；market ID `0x9197544ad59609e7b6c00b441b2f1fd7e0bf11fc6ea234642b6434949cf14df6`；caller/liquidator `0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182`；borrower `0x17f5c446dc942bfa92209147bec80b644bf1f132`。事件 ABI 五个 uint256 依序解为 repaidAssets=1490001321513096、repaidShares=1490000000000000000000、seizedAssets=1903890577488954、badDebtAssets=0、badDebtShares=0；以上均为 raw units，未据此推定币值或净利。该交易已另行通知 T-004 主分析线。
+
+新增外置数据：`.../T-004/BASE-r015/meta/forward_extension_run.json`（完整窗口、请求元信息与停止原因）、`.../T-004/BASE-r015/meta/coverage_union_forward_extension.json`（更新后连续范围和去重数）、`.../T-004/BASE-r015/meta/event_index_seed_plus_forward.json`（seed 与新增事件的四条去重索引）。本轮停止原因为 `frozen_head_reached_after_one_partial_5000-block segment`；最大 12 段、30 begin、10 MiB 预算均未耗尽。
 
 ## 代码与验证
 
