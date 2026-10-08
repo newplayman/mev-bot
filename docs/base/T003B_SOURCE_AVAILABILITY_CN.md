@@ -1,6 +1,6 @@
 # TPDA WETH/WETH source 可用量：历史可达性核验
 
-结论：目标 pair `0xe288c8a0cebaca52e68b1414b03fe0625af0698c` 的 source 是 VaultBooster `0xB233C584CfB92b8C2065e111af2A162ca9042Fd9`。已存的 801 条 `SwappedExactAmountOut` 可重建 TPDA 价格状态，却不足以重建历史 `maxAmountOut(t)`：VaultBooster 的结果还受可累积 boost、WETH 实际余额、owner 提现，以及（配置时）Vault 的 TWAB 影响。故此前固定 `amountOut` 推导出的中位净 break-even 2183 秒，只是“该 lot 在更早时点仍可用且估值不变”条件下的价格阈值；不是历史可成交性证据。
+结论：目标 pair `0xe288c8a0cebaca52e68b1414b03fe0625af0698c` 的 source 是 VaultBooster `0xB233C584CfB92b8C2065e111af2A162ca9042Fd9`。针对 50 笔分层样本中的一笔，已在成交前两块用 OP archive `eth_call maxAmountOut()` 读到实际 source cap `4,268,565,101,411,964` raw WETH，高于该笔 lot `4,268,367,487,820,323`；该时点 TPDA 价为 `4,260,485,699,400,198`，因此这个特定历史时点有条件毛可达证据。单点不能证明全样本，之前中位净 break-even 2183 秒仍不能外推为整段可执行窗口；手续费仍用后续实际 receipt 作代理，历史净利润与USD均未证。
 
 ## 官方实现与 source 映射
 
@@ -40,3 +40,11 @@
 - 检查固定 B 是否满足 `B<=maxAmountOut(t)`；随后另用 TPDA 价格公式检查 gross/net break-even。手续费、链上 gas/L1 fee、回调资金流仍需独立计入，cap 可达并不等于净利润。
 
 如果 multiplier 为零且有完整 boost 配置/事件和准确余额锚点，source replay 可简化为 `min(W(t), V + r·(t-A))`（保持定点/整数精度）；之后仍需应用 pair 的 `floor((1e18-S)·sourceBalance/1e18)` smoothing。缺余额流或 configuration history 时仍不能由 Swap logs 单独恢复。对当前样本，以上缺项未被已有 raw 覆盖，因此历史可达性应标记 unknown，而不是将 2183 秒中位数宣称为实际可执行窗口。
+
+## OP-R010 单点历史 cap 探测
+
+在 50 笔均匀时间样本中，选了 2026-09-22 的交易 `0x1a2b47f4a4122930a8af0939a4fa1b59b15777f2721c818880777bb90d97e960`（fill block `157239019`）。样本显示 tx.from 的直接 WETH 净变化恰等于 pair `amountOut-amountIn`，无其他直接 ERC-20 变化、无 native value、transfer overflow=false；fill receipt 实际 fee 为 `47,608,095,505` raw ETH。仅对此单笔，在 fill 前两块 `157239017`（Alchemy OP 同 provider header timestamp `2026-09-22T11:33:31Z`）经 RpcPool archive `eth_call` 调官方 Solidity `maxAmountOut()` selector `0x7ed9038b`，实际返回 `4,268,565,101,411,964` raw WETH。目标 lot 是 `4,268,367,487,820,323`，cap 多 `197,613,591,641` raw WETH。
+
+前一条成功 pair Swap 在 block `157228219`、`2026-09-22T05:33:35Z`，amountIn=`4,259,696,720,566,976`。按官方价格公式在 header 时间戳（elapsed `21,596s`）计算，TPDA 输入价=`4,260,485,699,400,198` raw WETH；同一 lot 的条件毛差=`7,881,788,420,125` raw WETH。若仅把四秒后的成交 receipt fee 原样作为早时点 fee proxy 且假设 ETH=WETH，则代理余量=`7,834,180,324,620` raw WETH。这个结果证明该特定 block 的真实 `maxAmountOut` 足以覆盖该 lot，且公式价低于其 output；它不是当时真实执行/报价或手续费报价。无 USD 估值、无同一时刻gas估计，不能称净利润已证。
+
+公网探测先经 OP PublicNode archive cap call 得 HTTPError_403（request `35b4320a47d3410892cf5229ed8a733f`）；OP 官方 public endpoint 的 chainId call 得 URLError（request `fe8e5eb6a38b4c0dae51f95e40ca9235`），未对其发 cap call。之后只用一个 Alchemy OP archive `eth_call` 兜底成功（request `94a12af6c2894f99950d3eb160e9608a`），并对同一 provider、同一块读 header（request `7140d10225244b2f8cf561420511752f`）。包含 provider chainId 健康检查，本任务 public 请求共4次，Alchemy共4次（两个 chainId 校验、一个 `eth_call`、一个 header），没有 history logs sweep。每个 RPC 均由统一 RpcPool 发出；仅进程内给指定 endpoint 临时设定了精确 archive probe block 和 header 方法能力，未修改全局 endpoint manifest/capabilities。完整 raw/meta、尝试 IDs 和派生计算保存在外置 `T-003b/source-availability-r010/`，索引文件 `probe_summary.json`。
