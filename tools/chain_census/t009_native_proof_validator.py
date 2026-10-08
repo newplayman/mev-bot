@@ -6,6 +6,8 @@ saved ``eth_getCode`` originals in
 ``ops/t2/census/T009_uniswapx_weth_sources/primary_proxy_implementation_capture.json``
 (capture SHA256: 2b140ed3cd150652fa186b1c6a0a1703d6081374c4a828354880b515c668e9ef). Lengths are diagnostic
 only. The helper never performs RPC and does not treat test fixtures as proof.
+PyCryptodome is the fast path; a local pure-Python Ethereum Keccak-f[1600]
+implementation is used only when that backend is unavailable.
 """
 
 import re
@@ -14,8 +16,16 @@ from typing import Any, Dict, List, Optional, Tuple
 
 try:
     from Crypto.Hash import keccak as _keccak
-except ImportError:  # fail closed rather than substitute NIST SHA3 for Keccak
+except ImportError:  # use local Ethereum-Keccak implementation, never NIST SHA3
     _keccak = None
+
+try:
+    from tools.chain_census.keccak256_fallback import keccak256 as _python_keccak256
+except ImportError:  # direct package-relative import
+    try:
+        from .keccak256_fallback import keccak256 as _python_keccak256
+    except ImportError:
+        _python_keccak256 = None
 
 EXPECTED_CHAIN_ID = 4663
 EXPECTED_PROXY_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
@@ -49,11 +59,24 @@ def _valid_hash(value: Any) -> bool:
 
 
 def _keccak_hex(code: Any) -> Optional[str]:
-    if _keccak is None or not isinstance(code, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})*", code):
+    if not isinstance(code, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})*", code):
         return None
-    digest = _keccak.new(digest_bits=256)
-    digest.update(bytes.fromhex(code[2:]))
-    return "0x" + digest.hexdigest()
+    raw = bytes.fromhex(code[2:])
+    if _keccak is not None:
+        digest = _keccak.new(digest_bits=256)
+        digest.update(raw)
+        return "0x" + digest.hexdigest()
+    if _python_keccak256 is not None:
+        return "0x" + _python_keccak256(raw).hex()
+    return None
+
+
+def keccak_backend_name() -> str:
+    if _keccak is not None:
+        return "pycryptodome_crypto_hash_keccak"
+    if _python_keccak256 is not None:
+        return "python_keccak_f1600_fallback"
+    return "unavailable"
 
 
 def _decode_abi_string(value: Any) -> Optional[str]:
@@ -260,9 +283,11 @@ class T009NativeProofValidator:
         proxy_valid = proxy_hash == EXPECTED_PROXY_CODEHASH
         impl_code_valid = impl_hash == EXPECTED_IMPL_CODEHASH
         if not proxy_valid:
-            reasons.append(f"PROXY_CODEHASH_UNKNOWN_OR_MISMATCH(actual={proxy_hash})")
+            cause = "BACKEND_UNAVAILABLE" if proxy_hash is None and keccak_backend_name() == "unavailable" else "UNKNOWN_OR_MISMATCH"
+            reasons.append(f"PROXY_CODEHASH_{cause}(actual={proxy_hash},backend={keccak_backend_name()})")
         if not impl_code_valid:
-            reasons.append(f"IMPL_CODEHASH_UNKNOWN_OR_MISMATCH(actual={impl_hash})")
+            cause = "BACKEND_UNAVAILABLE" if impl_hash is None and keccak_backend_name() == "unavailable" else "UNKNOWN_OR_MISMATCH"
+            reasons.append(f"IMPL_CODEHASH_{cause}(actual={impl_hash},backend={keccak_backend_name()})")
 
         impl_extracted = None
         if isinstance(slot_value, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", slot_value):

@@ -75,10 +75,22 @@ def test_reader_classifies_missing_keccak_backend_without_claiming_hash_mismatch
     rows = _fixture_records()
     path, digest, size = _write_capture(tmp_path, rows)
     monkeypatch.setattr(validator, "_keccak", None)
+    monkeypatch.setattr(validator, "_python_keccak256", None)
     summary = reader.summarize_capture(path, digest, size)
     code_rows = [r for r in summary["records"] if r["method"] == "eth_getCode"]
     assert all(row["code_identity"]["cause"] == "KECCAK_BACKEND_UNAVAILABLE" for row in code_rows)
     assert all(row["code_identity"]["actual_keccak256"] is None for row in code_rows)
+
+
+def test_reader_uses_python_keccak_fallback_when_crypto_backend_is_missing(tmp_path, monkeypatch):
+    rows = _fixture_records()
+    path, digest, size = _write_capture(tmp_path, rows)
+    monkeypatch.setattr(validator, "_keccak", None)
+    summary = reader.summarize_capture(path, digest, size)
+    code_rows = [r for r in summary["records"] if r["method"] == "eth_getCode"]
+    assert summary["keccak_backend"] == "python_keccak_f1600_fallback"
+    assert all(row["code_identity"]["keccak_backend"] == "python_keccak_f1600_fallback" for row in code_rows)
+    assert all(row["code_identity"]["actual_keccak256"] is not None for row in code_rows)
 
 
 @pytest.mark.parametrize("mutation", ["id", "cross_hash", "wrong_code_address", "test_only"])

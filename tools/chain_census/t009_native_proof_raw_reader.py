@@ -2,8 +2,8 @@
 """Sanitize and type-check one already-saved T009 raw JSONL capture offline.
 
 This reader never opens a network connection and never prints raw RPC results.
-It verifies the exact path, size, and SHA256 from an unaccepted binding manifest
-before and after reading. Code bytes are represented only by byte length,
+It requires a parent-accepted binding manifest, then verifies the exact path,
+size, and SHA256 before and after reading. Code bytes are represented only by byte length,
 SHA256, and (when available) Ethereum Keccak-256.
 """
 
@@ -223,6 +223,7 @@ def summarize_capture(raw_path: Path, expected_sha256: str, expected_size: int) 
             else:
                 expected_address, expected_hash = None, None
             actual_keccak = validator._keccak_hex(result)
+            backend_name = validator.keccak_backend_name()
             if expected_address is None:
                 binding_error = "RPC_GETCODE_ADDRESS_NOT_PRE_REGISTERED"
             else:
@@ -235,7 +236,7 @@ def summarize_capture(raw_path: Path, expected_sha256: str, expected_size: int) 
                 cause = "CODE_RESULT_MISSING_OR_NON_STRING"
             elif code_bytes is None:
                 cause = "CODE_RESULT_NON_HEX_OR_ODD_LENGTH"
-            elif validator._keccak is None:
+            elif backend_name == "unavailable":
                 cause = "KECCAK_BACKEND_UNAVAILABLE"
             else:
                 cause = "CODEHASH_COMPUTED_MATCH" if actual_keccak == expected_hash else "CODEHASH_COMPUTED_MISMATCH"
@@ -246,7 +247,8 @@ def summarize_capture(raw_path: Path, expected_sha256: str, expected_size: int) 
                 "code_hex_valid": code_bytes is not None,
                 "code_bytes_length": len(code_bytes) if code_bytes is not None else None,
                 "code_bytes_sha256": hashlib.sha256(code_bytes).hexdigest() if code_bytes is not None else None,
-                "keccak_backend_available": validator._keccak is not None,
+                "keccak_backend": backend_name,
+                "keccak_backend_available": backend_name != "unavailable",
                 "actual_keccak256": actual_keccak,
                 "expected_address_match": queried_address == expected_address,
                 "cause": cause,
@@ -293,7 +295,8 @@ def summarize_capture(raw_path: Path, expected_sha256: str, expected_size: int) 
         "selected_block_number": selected_number,
         "validator_typed_verdict": report.typed_verdict,
         "validator_reasons": report.verdict_metrics.get("rejection_reasons", []),
-        "keccak_backend_available": validator._keccak is not None,
+        "keccak_backend": validator.keccak_backend_name(),
+        "keccak_backend_available": validator.keccak_backend_name() != "unavailable",
         "eip1967_slot_address": slot_address,
         "pre_registered_implementation_address": validator.EXPECTED_IMPL_ADDRESS,
         "slot_matches_pre_registered_address": slot_address == validator.EXPECTED_IMPL_ADDRESS,
