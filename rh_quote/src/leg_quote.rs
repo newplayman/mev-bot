@@ -167,10 +167,7 @@ pub fn quote_leg_v3_v4(
         }
     };
     let liq_u128 = (liq.as_limbs()[0] as u128) | ((liq.as_limbs()[1] as u128) << 64);
-    let sorted_ticks: Vec<i32> = window.ticks.keys().copied().collect();
-    let sorted_liq_nets: Vec<i128> = window.ticks.values().copied().collect();
-
-    let res = rh_fastpath::local_quote::quote_leg_v3_v4_step_loop(
+    let res = crate::prepared_ticks::with_arrays(&window.ticks, |sorted_ticks, sorted_liq_nets| rh_fastpath::local_quote::quote_leg_v3_v4_step_loop(
         price,
         t,
         liq_u128,
@@ -178,12 +175,12 @@ pub fn quote_leg_v3_v4(
         tick_spacing,
         window.min_observed_tick,
         window.max_observed_tick,
-        &sorted_ticks,
-        &sorted_liq_nets,
+        sorted_ticks,
+        sorted_liq_nets,
         zero_for_one,
         amount_in,
         word_boundary_steps,
-    );
+    ));
 
     if res.ok {
         LocalLegResult {

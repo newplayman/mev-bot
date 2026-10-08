@@ -10,11 +10,14 @@ struct Cli {
     /// Offline acceptance only: restrict evaluation to recorded-log pool closure.
     #[arg(long, default_value_t = false)]
     t023c_hot_only: bool,
+    #[arg(long, default_value_t = false)]
+    t023c_tick_sharing: bool,
 }
 
 fn main() {
     let cli = Cli::parse();
     let config = cli.config;
+    rh_quote::prepared_ticks::set_sharing_enabled(cli.t023c_tick_sharing);
     if cli.t023c_hot_only && config.quote_mode != QuoteMode::BlockFinal {
         eprintln!("--t023c-hot-only requires --quote-mode block-final");
         exit(1);

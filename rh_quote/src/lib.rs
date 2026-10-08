@@ -2,6 +2,7 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 pub mod leg_quote;
+pub mod prepared_ticks;
 pub mod prescreen;
 pub mod tick_window;
 pub mod two_leg;
