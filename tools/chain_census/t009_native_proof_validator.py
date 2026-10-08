@@ -1,56 +1,90 @@
 #!/usr/bin/env python3
-"""
-tools/chain_census/t009_native_proof_validator.py
+"""Fail-closed validator for block-pinned Robinhood WETH proof evidence.
 
-T009 最小独立 Typed Proof Validator & Read-Only Helper (Chain 4663)
-严格第一性原理与黄金法则规范：
-1. 仅限 Robinhood Chain ID 4663，禁止别名 Base (8453) 或其它链；
-2. 绑定单规范 canonical_block_hash，禁止使用 "latest" 混块回退；
-3. 严格核验代理 (0x0bd7...ad73) 与实现 (0xc6b8...947e) 字节码、EIP-1967 slot、decimals (18) 及 source 身份；
-4. 余额储备支持 balance >= totalSupply（允许 forcedETH 盈余），不把 delta == 0 作通用必要条件；
-5. 历史旧块证据绝不冒充当前块证明，无当前块链上证据严格裁决为 UNKNOWN；
-6. 严禁测试猴补 (Monkeypatch True) 作为真链 Proof；
-7. 所有结论句必须由判据变量动态组装，严禁写死结论，差值与退化显式打印。
+The expected runtime identities below are Ethereum Keccak-256 hashes of the
+saved ``eth_getCode`` originals in
+``ops/t2/census/T009_uniswapx_weth_sources/primary_proxy_implementation_capture.json``
+(capture SHA256: 2b140ed3cd150652fa186b1c6a0a1703d6081374c4a828354880b515c668e9ef). Lengths are diagnostic
+only. The helper never performs RPC and does not treat test fixtures as proof.
 """
 
 import re
 from dataclasses import dataclass, field
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from Crypto.Hash import keccak as _keccak
+except ImportError:  # fail closed rather than substitute NIST SHA3 for Keccak
+    _keccak = None
 
 EXPECTED_CHAIN_ID = 4663
-EXPECTED_PROXY_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
-EXPECTED_IMPL_ADDRESS = "0xc6b81b429797e0f555440b70cd99e032d7ae947e".lower()
-EIP1967_IMPL_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc".lower()
+EXPECTED_PROXY_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+EXPECTED_IMPL_ADDRESS = "0xc6b81b429797e0f555440b70cd99e032d7ae947e"
+EIP1967_IMPL_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
+EXPECTED_PROXY_CODEHASH = "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+EXPECTED_IMPL_CODEHASH = "0xbe1295f37be34ffe03ad779bda0ef278907e1856b51a3be2f35ee541d75d4650"
 EXPECTED_PROXY_BYTECODE_CHARS = 4406
 EXPECTED_IMPL_BYTECODE_CHARS = 13924
 EXPECTED_DECIMALS = 18
 EXPECTED_SYMBOL = "WETH"
 EXPECTED_NAME = "Wrapped Ether"
-EXPECTED_SOURCE_NAME = "aeWETH"
+_VALIDATION_AUTHORITY = object()
+SELECTORS = {
+    "name": "0x06fdde03",
+    "symbol": "0x95d89b41",
+    "decimals": "0x313ce567",
+    "totalSupply": "0x18160ddd",
+}
 
 
-def normalize_addr(addr: Optional[str]) -> Optional[str]:
-    if not addr:
+def normalize_addr(value: Optional[str]) -> Optional[str]:
+    if not isinstance(value, str) or not value.strip():
         return None
-    addr_clean = addr.strip().lower()
-    if addr_clean.startswith("0x"):
-        return addr_clean
-    return "0x" + addr_clean
+    value = value.strip().lower()
+    return value if value.startswith("0x") else "0x" + value
 
 
-def is_valid_hex_hash(val: Optional[str]) -> bool:
-    if not val or not isinstance(val, str):
-        return False
-    val = val.strip().lower()
-    return bool(re.match(r"^0x[0-9a-f]{64}$", val))
+def _valid_hash(value: Any) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch(r"0x[0-9a-fA-F]{64}", value))
+
+
+def _keccak_hex(code: Any) -> Optional[str]:
+    if _keccak is None or not isinstance(code, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})*", code):
+        return None
+    digest = _keccak.new(digest_bits=256)
+    digest.update(bytes.fromhex(code[2:]))
+    return "0x" + digest.hexdigest()
+
+
+def _decode_abi_string(value: Any) -> Optional[str]:
+    if not isinstance(value, str) or not re.fullmatch(r"0x[0-9a-fA-F]{128,}", value):
+        return None
+    try:
+        raw = bytes.fromhex(value[2:])
+        offset = int.from_bytes(raw[:32], "big")
+        if offset + 32 > len(raw):
+            return None
+        size = int.from_bytes(raw[offset:offset + 32], "big")
+        if offset + 32 + size > len(raw):
+            return None
+        return raw[offset + 32:offset + 32 + size].decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
 
 
 @dataclass
 class CanonicalProofEvidenceInput:
-    """输入证据：必须绑定单 canonical blockhash"""
-    chain_id: int
-    canonical_block_hash: str
+    """Evidence is a set of paired raw JSON-RPC request/response records.
+
+    Record schema: method, address (optional), params, block_hash (the EIP-1898
+    hash used by the request), result, request_id, response_id, test_only.
+    Convenience fields retained for compatibility are deliberately ignored as
+    proof unless their exact values are present in these records.
+    """
+    chain_id: int = EXPECTED_CHAIN_ID
+    canonical_block_hash: str = ""
     canonical_block_number: Optional[int] = None
+    raw_rpc_records: List[Dict[str, Any]] = field(default_factory=list)
     proxy_address: str = EXPECTED_PROXY_ADDRESS
     raw_proxy_code: Optional[str] = None
     raw_impl_code: Optional[str] = None
@@ -67,7 +101,6 @@ class CanonicalProofEvidenceInput:
 
 @dataclass
 class ProofValidationReport:
-    """验证结果报告：所有结论由判据变量计算推演"""
     chain_id_evaluated: int
     chain_id_valid: bool
     chain_id_diff: int
@@ -83,6 +116,7 @@ class ProofValidationReport:
     impl_code_length_chars: int
     impl_code_valid: bool
     token_identity_valid: bool
+    wrapper_identity_valid: bool
     decimals_evaluated: Optional[int]
     decimals_valid: bool
     solvency_status: str
@@ -94,171 +128,230 @@ class ProofValidationReport:
     typed_verdict: str
     assembled_verdict_narrative: str
     verdict_metrics: Dict[str, Any] = field(default_factory=dict)
+    _validation_authority: Any = field(default=None, repr=False, compare=False)
+
+
+def is_current_wrapper_identity_proof(report: Any, block_hash: str) -> bool:
+    """Check a report produced by this validator for the exact queried hash."""
+    return bool(
+        isinstance(report, ProofValidationReport)
+        and report._validation_authority is _VALIDATION_AUTHORITY
+        and report.wrapper_identity_valid is True
+        and report.block_hash_evaluated.lower() == str(block_hash).lower()
+    )
+
+
+def _record_index(records: List[Dict[str, Any]], method: str, address: Optional[str], selector: Optional[str], block_hash: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    matches = []
+    for record in records:
+        if not isinstance(record, dict) or record.get("method") != method:
+            continue
+        if normalize_addr(record.get("address")) != normalize_addr(address):
+            continue
+        params = record.get("params")
+        if not isinstance(params, list):
+            continue
+        if selector is not None:
+            if len(params) < 2 or not isinstance(params[0], dict) or str(params[0].get("data", "")).lower() != selector:
+                continue
+        matches.append(record)
+    if len(matches) != 1:
+        return None, f"RPC_RECORD_COUNT_{method}_{normalize_addr(address)}_{selector or ''}={len(matches)}"
+    record = matches[0]
+    request = record.get("request")
+    response = record.get("response")
+    if not isinstance(request, dict) or not isinstance(response, dict):
+        return None, "RAW_RPC_REQUEST_RESPONSE_PAIR_MISSING"
+    if request.get("jsonrpc") != "2.0" or response.get("jsonrpc") != "2.0":
+        return None, "RAW_RPC_JSONRPC_VERSION_INVALID"
+    if request.get("method") != method or request.get("params") != record.get("params"):
+        return None, "RAW_RPC_REQUEST_BINDING_MISMATCH"
+    if request.get("id") is None or request.get("id") != response.get("id"):
+        return None, "RPC_REQUEST_RESPONSE_ID_MISMATCH"
+    if "result" not in response or "error" in response or response.get("result") != record.get("result"):
+        return None, "RAW_RPC_RESPONSE_RESULT_BINDING_MISMATCH"
+    params = record["params"]
+    if method in ("eth_getCode", "eth_getBalance", "eth_getStorageAt", "eth_call"):
+        tag_idx = 2 if method == "eth_getStorageAt" else 1
+        if len(params) <= tag_idx or not isinstance(params[tag_idx], dict):
+            return None, f"RPC_EIP1898_TAG_MISSING_{method}"
+        tag = params[tag_idx]
+        if tag != {"blockHash": block_hash, "requireCanonical": True}:
+            return None, f"RPC_EIP1898_TAG_MISMATCH_{method}"
+        if record.get("block_hash", "").lower() != block_hash:
+            return None, f"RPC_RECORD_BLOCK_HASH_MISMATCH_{method}"
+    if method == "eth_getCode" and (len(params) != 2 or normalize_addr(params[0]) != normalize_addr(address)):
+        return None, "RPC_GETCODE_PARAMS_MISMATCH"
+    if method == "eth_getBalance" and (len(params) != 2 or normalize_addr(params[0]) != normalize_addr(address)):
+        return None, "RPC_GETBALANCE_PARAMS_MISMATCH"
+    if method == "eth_getStorageAt" and (len(params) != 3 or normalize_addr(params[0]) != normalize_addr(address) or str(params[1]).lower() != EIP1967_IMPL_SLOT):
+        return None, "RPC_STORAGE_PARAMS_MISMATCH"
+    if method == "eth_call" and (len(params) != 2 or normalize_addr(params[0].get("to")) != normalize_addr(address)):
+        return None, "RPC_ETH_CALL_PARAMS_MISMATCH"
+    return record, None
 
 
 class T009NativeProofValidator:
-    """
-    最小独立只读验证器
-    当前离线运行，仅作规范审定与门禁判定，不发起未经授权的网络或交易。
-    """
+    """Offline proof checker; absence or malformed evidence always yields Unknown."""
 
     @staticmethod
     def validate_proof(evidence: CanonicalProofEvidenceInput) -> ProofValidationReport:
-        # 1. 链 ID 核验（禁止 Base 8453 混淆）
-        c_diff = evidence.chain_id - EXPECTED_CHAIN_ID
-        c_valid = (c_diff == 0)
+        chain_diff = int(evidence.chain_id) - EXPECTED_CHAIN_ID
+        chain_valid = chain_diff == 0
+        block_hash = evidence.canonical_block_hash.lower()
+        valid_block_hash = _valid_hash(block_hash)
+        records = evidence.raw_rpc_records if isinstance(evidence.raw_rpc_records, list) else []
+        reasons: List[str] = []
+        test_flag = bool(evidence.is_test_monkeypatch) or any(isinstance(r, dict) and r.get("test_only") is True for r in records)
 
-        # 2. 单 canonical blockhash 规范性核验（禁止 "latest" / "pending" 混块回退）
-        is_canonical_hash = is_valid_hex_hash(evidence.canonical_block_hash)
-        b_adherence = (
-            is_canonical_hash
-            and evidence.canonical_block_hash.lower() not in ["latest", "pending", "earliest", "0x0"]
-        )
+        def get(method: str, address: Optional[str], selector: Optional[str] = None) -> Optional[Dict[str, Any]]:
+            if not valid_block_hash:
+                reasons.append("CANONICAL_BLOCK_HASH_INVALID")
+                return None
+            record, error = _record_index(records, method, address, selector, block_hash)
+            if error:
+                reasons.append(error)
+                return None
+            return record
 
-        # 3. 拒绝测试打桩布尔值注入 (No Monkeypatch Proof)
-        no_monkeypatch = not bool(evidence.is_test_monkeypatch)
+        chain_records = [r for r in records if isinstance(r, dict) and r.get("method") == "eth_chainId"]
+        chain_rpc_valid = (len(chain_records) == 1 and chain_records[0].get("params") == []
+                           and chain_records[0].get("result") == hex(EXPECTED_CHAIN_ID)
+                           and isinstance(chain_records[0].get("request"), dict)
+                           and isinstance(chain_records[0].get("response"), dict)
+                           and chain_records[0]["request"].get("jsonrpc") == "2.0"
+                           and chain_records[0]["request"].get("method") == "eth_chainId"
+                           and chain_records[0]["request"].get("params") == []
+                           and chain_records[0]["request"].get("id") == chain_records[0]["response"].get("id")
+                           and chain_records[0]["response"].get("result") == chain_records[0].get("result"))
+        if not chain_rpc_valid:
+            reasons.append("CHAIN_ID_RAW_RPC_UNBOUND_OR_INVALID")
 
-        # 4. 代理地址核验
-        norm_proxy = normalize_addr(evidence.proxy_address)
-        proxy_valid = (norm_proxy == EXPECTED_PROXY_ADDRESS)
+        head_records = [r for r in records if isinstance(r, dict) and r.get("method") == "eth_getBlockByNumber"]
+        head_valid = (len(head_records) == 1 and head_records[0].get("params") == ["latest", False]
+                      and isinstance(head_records[0].get("result"), dict)
+                      and str(head_records[0]["result"].get("hash", "")).lower() == block_hash
+                      and isinstance(head_records[0].get("request"), dict)
+                      and isinstance(head_records[0].get("response"), dict)
+                      and head_records[0]["request"].get("jsonrpc") == "2.0"
+                      and head_records[0]["request"].get("method") == "eth_getBlockByNumber"
+                      and head_records[0]["request"].get("params") == ["latest", False]
+                      and head_records[0]["request"].get("id") == head_records[0]["response"].get("id")
+                      and head_records[0]["response"].get("result") == head_records[0].get("result"))
+        if not head_valid:
+            reasons.append("CURRENT_HEAD_RAW_RPC_UNBOUND_OR_MISMATCH")
 
-        # 5. 代理字节码长度核验
-        proxy_code_len = len(evidence.raw_proxy_code) if evidence.raw_proxy_code else 0
-        proxy_code_diff = proxy_code_len - EXPECTED_PROXY_BYTECODE_CHARS
-        proxy_code_valid = (proxy_code_diff == 0) if evidence.raw_proxy_code else False
+        proxy_rec = get("eth_getCode", EXPECTED_PROXY_ADDRESS)
+        impl_rec = get("eth_getCode", EXPECTED_IMPL_ADDRESS)
+        slot_rec = get("eth_getStorageAt", EXPECTED_PROXY_ADDRESS)
+        balance_rec = get("eth_getBalance", EXPECTED_PROXY_ADDRESS)
+        name_rec = get("eth_call", EXPECTED_PROXY_ADDRESS, SELECTORS["name"])
+        symbol_rec = get("eth_call", EXPECTED_PROXY_ADDRESS, SELECTORS["symbol"])
+        decimals_rec = get("eth_call", EXPECTED_PROXY_ADDRESS, SELECTORS["decimals"])
+        supply_rec = get("eth_call", EXPECTED_PROXY_ADDRESS, SELECTORS["totalSupply"])
 
-        # 6. EIP-1967 slot 提取与实现地址核验
-        impl_extracted: Optional[str] = None
-        impl_valid = False
-        if evidence.raw_eip1967_slot_value:
-            slot_clean = evidence.raw_eip1967_slot_value.strip().lower()
-            if slot_clean.startswith("0x"):
-                slot_clean = slot_clean[2:]
-            if len(slot_clean) >= 40:
-                addr_hex = "0x" + slot_clean[-40:]
-                impl_extracted = addr_hex.lower()
-                impl_valid = (impl_extracted == EXPECTED_IMPL_ADDRESS)
-
-        # 7. 实现字节码长度核验
-        impl_code_len = len(evidence.raw_impl_code) if evidence.raw_impl_code else 0
-        impl_code_diff = impl_code_len - EXPECTED_IMPL_BYTECODE_CHARS
-        impl_code_valid = (impl_code_diff == 0) if evidence.raw_impl_code else False
-
-        # 8. 代币身份与精度严格核验
-        sym_match = (evidence.raw_token_symbol == EXPECTED_SYMBOL)
-        name_match = (evidence.raw_token_name == EXPECTED_NAME)
-        dec_eval = evidence.raw_token_decimals
-        dec_valid = (dec_eval == EXPECTED_DECIMALS)
-        token_identity_valid = (sym_match and name_match and dec_valid)
-
-        # 9. 储备与偿付能力核验：支持 balance >= supply (允许 forcedETH)，不以 delta == 0 作通用必要条件
-        bal = evidence.raw_native_balance_wei
-        sup = evidence.raw_total_supply_wei
-        bal_minus_sup: Optional[int] = None
-        if bal is not None and sup is not None:
-            bal_minus_sup = bal - sup
-            if bal_minus_sup == 0:
-                solvency_status = "SOLVENT_EXACT_EQUAL"
-            elif bal_minus_sup > 0:
-                solvency_status = "SOLVENT_FORCED_ETH_SURPLUS"
-            else:
-                solvency_status = "INSOLVENT_DEFICIT"
-        else:
-            solvency_status = "SOLVENCY_UNKNOWN_DATA_MISSING"
-
-        # 10. 源码重编译等价性（当前保留 UNKNOWN，不粉饰）
-        src_status = evidence.source_compilation_runtime_equivalence or "UNKNOWN"
-
-        # 11. 退化判据判定
-        is_degenerate = False
-        degeneracy_reasons: List[str] = []
-        if not evidence.raw_proxy_code or proxy_code_len == 0:
-            is_degenerate = True
-            degeneracy_reasons.append("PROXY_CODE_EMPTY")
-        if not evidence.raw_impl_code or impl_code_len == 0:
-            is_degenerate = True
-            degeneracy_reasons.append("IMPL_CODE_EMPTY")
-        if bal is None or sup is None:
-            is_degenerate = True
-            degeneracy_reasons.append("SOLVENCY_DATA_MISSING")
-
-        sample_degeneracy = "DEGENERATE" if is_degenerate else "SAMPLE_COMPLETE"
-
-        # 12. 最终判定变量拼装 (严禁硬编码结论句)
-        rejection_reasons: List[str] = []
-        if not c_valid:
-            rejection_reasons.append(f"CHAIN_ID_MISMATCH(actual={evidence.chain_id},expected={EXPECTED_CHAIN_ID},diff={c_diff})")
-        if not b_adherence:
-            rejection_reasons.append(f"NON_CANONICAL_BLOCK_HASH(val={evidence.canonical_block_hash})")
-        if not no_monkeypatch:
-            rejection_reasons.append("TEST_MONKEYPATCH_PROHIBITED_IN_PROOF")
+        proxy_code = proxy_rec.get("result") if proxy_rec else None
+        impl_code = impl_rec.get("result") if impl_rec else None
+        slot_value = slot_rec.get("result") if slot_rec else None
+        proxy_len = len(proxy_code) if isinstance(proxy_code, str) else 0
+        impl_len = len(impl_code) if isinstance(impl_code, str) else 0
+        proxy_hash = _keccak_hex(proxy_code)
+        impl_hash = _keccak_hex(impl_code)
+        proxy_valid = proxy_hash == EXPECTED_PROXY_CODEHASH
+        impl_code_valid = impl_hash == EXPECTED_IMPL_CODEHASH
         if not proxy_valid:
-            rejection_reasons.append(f"PROXY_ADDRESS_MISMATCH(actual={norm_proxy},expected={EXPECTED_PROXY_ADDRESS})")
-        if not proxy_code_valid:
-            rejection_reasons.append(f"PROXY_CODE_INVALID(actual_len={proxy_code_len},expected_len={EXPECTED_PROXY_BYTECODE_CHARS},diff={proxy_code_diff})")
-        if not impl_valid:
-            rejection_reasons.append(f"IMPL_ADDRESS_MISMATCH(actual={impl_extracted},expected={EXPECTED_IMPL_ADDRESS})")
+            reasons.append(f"PROXY_CODEHASH_UNKNOWN_OR_MISMATCH(actual={proxy_hash})")
         if not impl_code_valid:
-            rejection_reasons.append(f"IMPL_CODE_INVALID(actual_len={impl_code_len},expected_len={EXPECTED_IMPL_BYTECODE_CHARS},diff={impl_code_diff})")
-        if not token_identity_valid:
-            rejection_reasons.append(f"TOKEN_IDENTITY_MISMATCH(sym={evidence.raw_token_symbol},name={evidence.raw_token_name},dec={dec_eval})")
-        if solvency_status == "INSOLVENT_DEFICIT":
-            rejection_reasons.append(f"INSOLVENT_DEFICIT(balance={bal},supply={sup},delta={bal_minus_sup})")
-        elif solvency_status == "SOLVENCY_UNKNOWN_DATA_MISSING":
-            rejection_reasons.append("SOLVENCY_DATA_MISSING_FOR_CANONICAL_BLOCK")
+            reasons.append(f"IMPL_CODEHASH_UNKNOWN_OR_MISMATCH(actual={impl_hash})")
 
-        if len(rejection_reasons) == 0 and not is_degenerate:
-            typed_verdict = "PROOF_VERIFIED_CANONICAL"
-        elif any("CHAIN_ID_MISMATCH" in r or "IMPL_ADDRESS_MISMATCH" in r or "TEST_MONKEYPATCH" in r or "INSOLVENT_DEFICIT" in r for r in rejection_reasons):
-            typed_verdict = "PROOF_REJECTED_FATAL"
+        impl_extracted = None
+        if isinstance(slot_value, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", slot_value):
+            impl_extracted = "0x" + slot_value[-40:].lower()
+        impl_addr_valid = impl_extracted == EXPECTED_IMPL_ADDRESS and impl_code_valid
+        if not impl_addr_valid:
+            reasons.append(f"IMPL_SLOT_IDENTITY_UNKNOWN_OR_MISMATCH(actual={impl_extracted})")
+
+        name = _decode_abi_string(name_rec.get("result")) if name_rec else None
+        symbol = _decode_abi_string(symbol_rec.get("result")) if symbol_rec else None
+        try:
+            decimals = int(decimals_rec["result"], 16) if decimals_rec and isinstance(decimals_rec.get("result"), str) else None
+        except ValueError:
+            decimals = None
+        try:
+            balance = int(balance_rec["result"], 16) if balance_rec and isinstance(balance_rec.get("result"), str) else None
+            supply = int(supply_rec["result"], 16) if supply_rec and isinstance(supply_rec.get("result"), str) else None
+        except ValueError:
+            balance, supply = None, None
+        token_valid = name == EXPECTED_NAME and symbol == EXPECTED_SYMBOL and decimals == EXPECTED_DECIMALS
+        if not token_valid:
+            reasons.append(f"TOKEN_IDENTITY_UNKNOWN_OR_MISMATCH(name={name},symbol={symbol},decimals={decimals})")
+        delta = balance - supply if balance is not None and supply is not None else None
+        solvency = ("SOLVENT_EXACT_EQUAL" if delta == 0 else "SOLVENT_FORCED_ETH_SURPLUS" if delta is not None and delta > 0 else "INSOLVENT_DEFICIT" if delta is not None else "SOLVENCY_UNKNOWN_DATA_MISSING")
+        if delta is None:
+            reasons.append("SOLVENCY_RAW_RPC_UNKNOWN")
+        elif delta < 0:
+            reasons.append(f"INSOLVENT_DEFICIT(balance={balance},supply={supply},delta={delta})")
+
+        proxy_address_valid = normalize_addr(evidence.proxy_address) == EXPECTED_PROXY_ADDRESS
+        if not proxy_address_valid:
+            reasons.append("PROXY_ADDRESS_MISMATCH")
+        if not chain_valid or not chain_rpc_valid:
+            reasons.append(f"CHAIN_ID_INVALID(actual={evidence.chain_id},diff={chain_diff})")
+        if test_flag:
+            reasons.append("TEST_ONLY_OR_MONKEYPATCH_EVIDENCE_REJECTED")
+
+        identity_records = [proxy_rec, impl_rec, slot_rec, name_rec, symbol_rec, decimals_rec]
+        identity_records_complete = all(record is not None for record in identity_records)
+        required_records = identity_records + [balance_rec, supply_rec]
+        evidence_complete = all(record is not None for record in required_records) and chain_rpc_valid
+        if not valid_block_hash:
+            reasons.append("CANONICAL_BLOCK_HASH_INVALID")
+        wrapper_identity_valid = (proxy_valid and impl_addr_valid and token_valid and proxy_address_valid
+                                  and chain_valid and chain_rpc_valid and head_valid and identity_records_complete
+                                  and valid_block_hash and not test_flag)
+        complete_identity = wrapper_identity_valid
+        if evidence_complete and complete_identity and delta is not None and delta >= 0 and not test_flag and valid_block_hash:
+            verdict = "PROOF_VERIFIED_CANONICAL"
+        elif delta is not None and delta < 0 or not chain_valid or test_flag:
+            verdict = "PROOF_REJECTED_FATAL"
         else:
-            typed_verdict = "PROOF_UNKNOWN_GAPS_PENDING"
+            verdict = "PROOF_UNKNOWN_GAPS_PENDING"
 
-        # 动态组装结论文本
-        narrative_parts = [
-            f"verdict={typed_verdict}",
-            f"chain_id={evidence.chain_id}(diff={c_diff})",
-            f"canonical_hash={evidence.canonical_block_hash}",
-            f"monkeypatch_free={no_monkeypatch}",
-            f"proxy_match={proxy_valid}(code_len={proxy_code_len},diff={proxy_code_diff})",
-            f"impl_match={impl_valid}(code_len={impl_code_len},diff={impl_code_diff})",
-            f"identity_match={token_identity_valid}",
-            f"solvency={solvency_status}(delta_wei={bal_minus_sup if bal_minus_sup is not None else 'None'})",
-            f"src_equiv={src_status}",
-            f"degeneracy={sample_degeneracy}",
-            f"unresolved_gaps=[{'; '.join(rejection_reasons) if rejection_reasons else 'NONE'}]"
-        ]
-        assembled_narrative = "; ".join(narrative_parts)
-
+        src_status = evidence.source_compilation_runtime_equivalence or "UNKNOWN"
+        degeneracy_reasons = []
+        if not proxy_valid:
+            degeneracy_reasons.append("PROXY_CODE_IDENTITY_MISSING")
+        if not impl_code_valid:
+            degeneracy_reasons.append("IMPL_CODE_IDENTITY_MISSING")
+        if delta is None:
+            degeneracy_reasons.append("SOLVENCY_DATA_MISSING")
+        degeneracy = "DEGENERATE" if degeneracy_reasons else "SAMPLE_COMPLETE"
+        narrative = "; ".join([
+            f"verdict={verdict}", f"chain_id={evidence.chain_id}(diff={chain_diff},raw_bound={chain_rpc_valid})",
+            f"block_hash={block_hash}(valid={valid_block_hash},rpc_records={len(records)})",
+            f"proxy_codehash_match={proxy_valid}(actual={proxy_hash},expected={EXPECTED_PROXY_CODEHASH})",
+            f"impl_codehash_match={impl_code_valid}(actual={impl_hash},expected={EXPECTED_IMPL_CODEHASH})",
+            f"impl_slot_match={impl_addr_valid}(actual={impl_extracted})", f"token_identity={token_valid}",
+            f"wrapper_identity_current={wrapper_identity_valid}",
+            f"solvency={solvency}(delta_wei={delta})", f"source_equivalence={src_status}",
+            f"degeneracy={degeneracy}[{','.join(degeneracy_reasons)}]", f"reasons=[{';'.join(dict.fromkeys(reasons))}]",
+        ])
         return ProofValidationReport(
-            chain_id_evaluated=evidence.chain_id,
-            chain_id_valid=c_valid,
-            chain_id_diff=c_diff,
-            single_canonical_block_adherence=b_adherence,
-            block_hash_evaluated=evidence.canonical_block_hash,
-            no_test_monkeypatch_adherence=no_monkeypatch,
-            proxy_address_evaluated=evidence.proxy_address,
-            proxy_address_valid=proxy_valid,
-            proxy_code_length_chars=proxy_code_len,
-            proxy_code_valid=proxy_code_valid,
-            impl_address_extracted=impl_extracted,
-            impl_address_valid=impl_valid,
-            impl_code_length_chars=impl_code_len,
-            impl_code_valid=impl_code_valid,
-            token_identity_valid=token_identity_valid,
-            decimals_evaluated=dec_eval,
-            decimals_valid=dec_valid,
-            solvency_status=solvency_status,
-            native_balance_wei=bal,
-            total_supply_wei=sup,
-            balance_minus_supply_wei=bal_minus_sup,
-            source_compilation_status=src_status,
-            sample_degeneracy_status=sample_degeneracy,
-            typed_verdict=typed_verdict,
-            assembled_verdict_narrative=assembled_narrative,
-            verdict_metrics={
-                "rejection_reasons_count": len(rejection_reasons),
-                "rejection_reasons": rejection_reasons,
-                "degeneracy_reasons": degeneracy_reasons,
-            }
+            chain_id_evaluated=evidence.chain_id, chain_id_valid=chain_valid and chain_rpc_valid,
+            chain_id_diff=chain_diff, single_canonical_block_adherence=valid_block_hash and evidence_complete and head_valid,
+            block_hash_evaluated=evidence.canonical_block_hash, no_test_monkeypatch_adherence=not test_flag,
+            proxy_address_evaluated=evidence.proxy_address, proxy_address_valid=proxy_address_valid,
+            proxy_code_length_chars=proxy_len, proxy_code_valid=proxy_valid, impl_address_extracted=impl_extracted,
+            impl_address_valid=impl_addr_valid, impl_code_length_chars=impl_len, impl_code_valid=impl_code_valid,
+            token_identity_valid=token_valid, wrapper_identity_valid=wrapper_identity_valid,
+            decimals_evaluated=decimals, decimals_valid=decimals == EXPECTED_DECIMALS,
+            solvency_status=solvency, native_balance_wei=balance, total_supply_wei=supply,
+            balance_minus_supply_wei=delta, source_compilation_status=src_status,
+            sample_degeneracy_status=degeneracy, typed_verdict=verdict,
+            assembled_verdict_narrative=narrative,
+            verdict_metrics={"rejection_reasons_count": len(set(reasons)), "rejection_reasons": list(dict.fromkeys(reasons)),
+                             "degeneracy_reasons": degeneracy_reasons, "proxy_codehash": proxy_hash,
+                             "impl_codehash": impl_hash, "rpc_record_count": len(records), "evidence_complete": evidence_complete,
+                             "identity_records_complete": identity_records_complete},
+            _validation_authority=_VALIDATION_AUTHORITY,
         )

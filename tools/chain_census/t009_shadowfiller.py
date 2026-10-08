@@ -48,6 +48,12 @@ try:
 except ImportError:  # pragma: no cover - exercised by runtime dependency failure
     _abi_decode = _abi_encode = _EthAccount = _eth_keccak = None
 
+try:
+    from tools.chain_census.t009_native_proof_validator import ProofValidationReport, is_current_wrapper_identity_proof
+except ImportError:  # direct script invocation puts tools/chain_census first on sys.path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from tools.chain_census.t009_native_proof_validator import ProofValidationReport, is_current_wrapper_identity_proof
+
 ORDER_INFO_ABI = "(address,address,uint256,uint256,address,bytes)"
 CURVE_ABI = "(uint256,int256[])"
 INPUT_ABI = f"(address,uint256,{CURVE_ABI},uint256,uint256)"
@@ -990,8 +996,10 @@ class OrderMetadata:
     fill_tx_hash: Optional[str] = None
     first_seen_block: int = 0
     first_seen_epoch: float = field(default_factory=time.time)
+    # Deprecated boolean retained only for reading old snapshots; never grants route proof.
     has_native_wrapper_proof: bool = False
     wrapped_output_token: Optional[str] = None
+    native_wrapper_proof: Optional[Any] = None
 
     def __post_init__(self):
         if hasattr(self, "base_input") and isinstance(self.base_input, tuple) and len(self.base_input) > 1:
@@ -1030,6 +1038,23 @@ class BlockEvaluationRecord:
     missing_quote_reason: Optional[str] = None
     would_discover_first: bool = False
     is_late_evaluation: bool = False
+
+
+def _current_native_wrapper_identity(proof: Any, block_hash: str) -> bool:
+    """Accept only validator-produced typed identity tied to this exact block hash."""
+    return bool(
+        isinstance(proof, ProofValidationReport)
+        and is_current_wrapper_identity_proof(proof, block_hash)
+    )
+
+
+def _native_route_output_token(order: OrderMetadata, block_hash: str, allow_wrapped_route_gross_only: bool,
+                               proof: Any = None) -> Optional[str]:
+    if normalize_address(order.output_token) != NATIVE_TOKEN_ZERO:
+        return normalize_address(order.output_token)
+    if allow_wrapped_route_gross_only and _current_native_wrapper_identity(proof, block_hash):
+        return normalize_address(order.wrapped_output_token or WETH_ADDR)
+    return None
 
 
 
@@ -1071,6 +1096,7 @@ class ActivePendingOrdersQueue:
         is_offline_replay: bool = True,
         runtime_clock: Optional[Any] = None,
         allow_wrapped_route_gross_only: bool = False,
+        native_wrapper_proof: Optional[Any] = None,
     ) -> List[BlockEvaluationRecord]:
         records: List[BlockEvaluationRecord] = []
         orders_to_remove: List[str] = []
@@ -1169,10 +1195,10 @@ class ActivePendingOrdersQueue:
 
             # Native wrapper proof check & layered routing decoupling
             is_native_output = (order.output_token == NATIVE_TOKEN_ZERO)
-            has_native_proof = getattr(order, "has_native_wrapper_proof", False)
-            is_gross_only_candidate = is_native_output and (not has_native_proof) and allow_wrapped_route_gross_only
+            has_native_proof = _current_native_wrapper_identity(native_wrapper_proof, block_hash)
+            is_gross_only_candidate = is_native_output and allow_wrapped_route_gross_only and has_native_proof
 
-            if is_native_output and (not has_native_proof) and (not allow_wrapped_route_gross_only):
+            if is_native_output and not is_gross_only_candidate:
                 calc_duration_s = time.perf_counter() - calc_t0
                 calc_duration_ms = calc_duration_s * 1000.0
                 records.append(
@@ -1227,9 +1253,9 @@ class ActivePendingOrdersQueue:
             best_quote: Optional[QuoteResult] = None
             quote_failures: List[str] = []
             t_in = normalize_address(order.input_token)
-            t_out = normalize_address(order.output_token)
-            if t_out == NATIVE_TOKEN_ZERO and (has_native_proof or is_gross_only_candidate):
-                t_out = normalize_address(getattr(order, "wrapped_output_token", None) or WETH_ADDR)
+            t_out = _native_route_output_token(order, block_hash, allow_wrapped_route_gross_only, native_wrapper_proof)
+            if t_out is None:
+                t_out = NATIVE_TOKEN_ZERO
 
             for p in pools_catalog.values():
                 p0 = normalize_address(p.token0)
@@ -1265,8 +1291,7 @@ class ActivePendingOrdersQueue:
             gas_status = "GAS_UNMEASURED"
             net_profit: Optional[int] = None
             can_claim_net = False
-            output_currency_is_wei = (t_out == WETH_ADDR) or (
-                t_out == NATIVE_TOKEN_ZERO and (has_native_proof or is_gross_only_candidate))
+            output_currency_is_wei = t_out == WETH_ADDR
             break_even_gas = (gross_spread // effective_gas_price) if (
                 is_gross_positive and output_currency_is_wei and effective_gas_price is not None and effective_gas_price > 0
             ) else None
@@ -1860,6 +1885,8 @@ class ShadowFillerRuntime:
         health_file: Path,
         p4_marker: Path,
         head_stream: Optional[NodeHeadStream] = None,
+        allow_wrapped_route_gross_only: bool = False,
+        native_wrapper_proof_provider: Optional[Callable[[str], Any]] = None,
     ):
         self.api = api_transport
         self.rpc = rpc_transport
@@ -1869,6 +1896,8 @@ class ShadowFillerRuntime:
         self.health_file = health_file
         self.p4_marker = p4_marker
         self.head_stream = head_stream or NodeHeadStream()
+        self.allow_wrapped_route_gross_only = bool(allow_wrapped_route_gross_only)
+        self.native_wrapper_proof_provider = native_wrapper_proof_provider
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
@@ -2146,14 +2175,17 @@ class ShadowFillerRuntime:
                     raise RuntimeError(f"PRELOAD_INVALID_LOGS_RESULT:result={raw_logs!r}")
 
 
-    def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
+    def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str,
+                          native_wrapper_proof: Optional[Any] = None,
+                          allow_wrapped_route_gross_only: bool = False) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
         states: Dict[str, PoolState] = {}
         failures: Dict[str, str] = {}
         seen: Set[str] = set()
         for order in orders:
-            t_out_candidate = order.output_token
-            if t_out_candidate == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False):
-                t_out_candidate = normalize_address(getattr(order, "wrapped_output_token", None) or WETH_ADDR)
+            t_out_candidate = _native_route_output_token(
+                order, block_hash, allow_wrapped_route_gross_only, native_wrapper_proof)
+            if t_out_candidate is None:
+                continue
             direct = self.catalog.find_direct_pools(order.input_token, t_out_candidate)
             candidates = list(direct)
             for first, second, _mid in self.catalog.find_two_hop_candidates(order.input_token, t_out_candidate):
@@ -2167,9 +2199,10 @@ class ShadowFillerRuntime:
                     state = self._pool_state(meta, block_hash)
                     states[addr] = state
                     for o in orders:
-                        o_out = o.output_token
-                        if o_out == NATIVE_TOKEN_ZERO and getattr(o, "has_native_wrapper_proof", False):
-                            o_out = normalize_address(getattr(o, "wrapped_output_token", None) or WETH_ADDR)
+                        o_out = _native_route_output_token(
+                            o, block_hash, allow_wrapped_route_gross_only, native_wrapper_proof)
+                        if o_out is None:
+                            continue
                         if {o.input_token, o_out} != {state.token0, state.token1}:
                             continue
                         try:
@@ -2400,7 +2433,11 @@ class ShadowFillerRuntime:
                             f_evidence.write(json.dumps({"type": "resolved_verified", "order_hash": o.order_hash,
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
                     active = [o for o in self.queue.orders.values() if (normalize_address(o.swapper), o.nonce) not in used_nonces]
-                    pool_states, pool_failures = self._state_for_orders(active, b_hash)
+                    native_wrapper_proof = (self.native_wrapper_proof_provider(b_hash)
+                                            if self.native_wrapper_proof_provider is not None else None)
+                    pool_states, pool_failures = self._state_for_orders(
+                        active, b_hash, native_wrapper_proof=native_wrapper_proof,
+                        allow_wrapped_route_gross_only=self.allow_wrapped_route_gross_only)
                     hard_rpc_failures = {key: value for key, value in pool_failures.items()
                         if any(marker in value for marker in (
                             "RPC_CALL_FAILED", "RPC_ERROR", "RPC_RESULT_MISSING", "RPC_ID_MISMATCH",
@@ -2421,7 +2458,9 @@ class ShadowFillerRuntime:
                         block_timestamp=b_ts, base_fee=base_fee, evaluation_node_epoch=now,
                         pools_catalog=pool_states, catalog_provider=self.catalog,
                         used_nonces=used_nonces, fill_events=f_events,
-                        is_offline_replay=False)
+                        is_offline_replay=False,
+                        allow_wrapped_route_gross_only=self.allow_wrapped_route_gross_only,
+                        native_wrapper_proof=native_wrapper_proof)
 
                     for record in records:
                         obj = asdict(record)
