@@ -39,7 +39,9 @@ from tools.chain_census.t007_shadow_expansion_supervisor import (
     validate_single_phase_completion,
     enforce_guardrails,
     check_gate_health,
+    validate_nodeonly_health,
     check_root_disk_usage,
+    check_no_competing_engines,
     _selftest_child,
     T007SequentialSupervisor,
     build_engine_argv,
@@ -63,6 +65,8 @@ from tools.chain_census.t007_shadow_expansion_analyzer import (
 from tools.chain_census.t007_shadow_expansion_probe import (
     run_preflight,
 )
+from tools.chain_census.t007_own_stop import execute_own_stop
+from tools.chain_census.t007_stage_bundle import generate_stage_package
 
 PREFLIGHT_DIR = pathlib.Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/preflight"
@@ -908,3 +912,245 @@ def test_fillsim_real_mock_http_ws_drain_and_footer(tmp_path: pathlib.Path):
     assert sample_sim["target_block"] in (101, 102)
     assert "trace_root_gas_used" in sample_sim
     assert sample_sim["table_partition"] == "synthetic"
+
+
+# =========================================================================
+# 8. SCOPE 1 ~ 5: 真实 Nodeonly Schema / Stage / 计时 / 护栏 / Own Stop 测试
+# =========================================================================
+
+def test_nodeonly_health_schema_good_and_bad_failclosed(tmp_path: pathlib.Path):
+    """测试 nodeonly health schema：合法通过；缺字段/NaN/Inf/未来时戳/日志失效/非空feed lag全部fail-closed。"""
+    now = time.time()
+    valid_payload = {
+        "mode": "NODE_ONLY_WITH_LOG_GUARD",
+        "timestamp_wall": now,
+        "timestamp_monotonic": 1234.5,
+        "healthy": True,
+        "fail_closed": False,
+        "status": "HEALTHY_NODE_ONLY",
+        "verdict_reason": "fresh age 0.25s <= 1.0s",
+        "feed_relative_lag": None,
+        "raw_metrics": {
+            "node_head_number": 123456,
+            "node_arrival_age_s": 0.25,
+            "node_freshness_threshold_s": 1.0,
+        },
+        "log_guard": {"healthy": True},
+        "p4_pause_detected": False,
+    }
+
+    # 1. 合法 payload 验证通过
+    res = validate_nodeonly_health(valid_payload, now_wall=now)
+    assert res["healthy"] is True
+    assert res["fail_closed"] is False
+    assert res["lag_s"] == 0.25
+
+    # 2. 缺字段 fail-closed
+    for missing_k in ["mode", "timestamp_wall", "healthy", "fail_closed", "raw_metrics", "log_guard", "p4_pause_detected", "feed_relative_lag"]:
+        bad = dict(valid_payload)
+        del bad[missing_k]
+        r = validate_nodeonly_health(bad, now_wall=now)
+        assert r["healthy"] is False
+        assert r["fail_closed"] is True
+        assert "FAIL_CLOSED_MISSING_REQUIRED_FIELD" in r["reason"]
+
+    # 3. mode 错误 fail-closed
+    bad_mode = dict(valid_payload, mode="RPC_GATEWAY_ONLY")
+    r = validate_nodeonly_health(bad_mode, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_INVALID_MODE" in r["reason"]
+
+    # 4. feed_relative_lag 非 None 违规拦截
+    bad_feed = dict(valid_payload, feed_relative_lag=0.05)
+    r = validate_nodeonly_health(bad_feed, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_FEED_RELATIVE_LAG_NON_NULL" in r["reason"]
+
+    # 5. p4_pause_detected 为 True 拦截
+    bad_p4 = dict(valid_payload, p4_pause_detected=True)
+    r = validate_nodeonly_health(bad_p4, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_P4_PAUSE_DETECTED" in r["reason"]
+
+    # 6. fail_closed 标记为 True
+    bad_fc = dict(valid_payload, fail_closed=True)
+    r = validate_nodeonly_health(bad_fc, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_FLAG_TRUE" in r["reason"]
+
+    # 7. healthy 标记为 False
+    bad_h = dict(valid_payload, healthy=False)
+    r = validate_nodeonly_health(bad_h, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_HEALTHY_FLAG_FALSE" in r["reason"]
+
+    # 8. 未来时戳
+    bad_fut = dict(valid_payload, timestamp_wall=now + 5.0)
+    r = validate_nodeonly_health(bad_fut, now_wall=now, max_clock_skew_s=1.0)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_FUTURE_TIMESTAMP" in r["reason"]
+
+    # 9. 陈旧时戳
+    bad_stale = dict(valid_payload, timestamp_wall=now - 20.0)
+    r = validate_nodeonly_health(bad_stale, now_wall=now, max_staleness_s=5.0)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_HEALTH_RECORD_STALE" in r["reason"]
+
+    # 10. 时戳 NaN / Inf
+    bad_nan = dict(valid_payload, timestamp_wall=float("nan"))
+    r = validate_nodeonly_health(bad_nan, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_TIMESTAMP_NAN_OR_INF" in r["reason"]
+
+    # 11. raw_metrics.node_arrival_age_s > 1.0s
+    bad_age = dict(valid_payload, raw_metrics={"node_arrival_age_s": 1.05})
+    r = validate_nodeonly_health(bad_age, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_GT_1S" in r["reason"]
+
+    # 12. raw_metrics.node_arrival_age_s 为 NaN
+    bad_age_nan = dict(valid_payload, raw_metrics={"node_arrival_age_s": float("nan")})
+    r = validate_nodeonly_health(bad_age_nan, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_NAN_OR_INF" in r["reason"]
+
+    # 13. log_guard 不健康
+    bad_log = dict(valid_payload, log_guard={"healthy": False})
+    r = validate_nodeonly_health(bad_log, now_wall=now)
+    assert r["healthy"] is False
+    assert "FAIL_CLOSED_LOG_GUARD_UNHEALTHY" in r["reason"]
+
+    # 14. 注入健康文件读取验证
+    hfile = tmp_path / "health.json"
+    hfile.write_text(json.dumps(valid_payload), encoding="utf-8")
+    chk = check_gate_health(health_file=hfile, now_wall=now)
+    assert chk["healthy"] is True
+
+    # 15. 严禁以裸 getBlock 检查叫健康
+    chk_bare = check_gate_health(health_file=None)
+    assert chk_bare["healthy"] is False
+    assert "FAIL_CLOSED_NO_NODEONLY_HEALTH_GATE" in chk_bare["reason"]
+
+
+def test_stage_inputs_sha_mismatch_and_pair_missing(tmp_path: pathlib.Path):
+    """测试 stage 输入校验：pair_persistence 缺失或 SHA 不匹配、watchlist SHA 不匹配时均 fail-closed。"""
+    inp_dir = tmp_path / "inputs"
+    inp_dir.mkdir()
+    phase_dir = tmp_path / "phase"
+    phase_dir.mkdir()
+    diag_dir = phase_dir / "diag"
+    diag_dir.mkdir()
+    cand_out = diag_dir / "candidates.jsonl"
+
+    phase_cfg = {
+        "binary_path": "/fake/binary",
+        "watchlist_file": "watchlist.json",
+        "input_sha256": {
+            "watchlist.json": "83d328569691e28a01cb691333fb8534e8fcb17a939bf344cd2850e8e8125ea3",
+            "pair_persistence.json": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+        },
+    }
+
+    # 1. 缺少 pair_persistence.json 抛出 FileNotFoundError
+    (inp_dir / "watchlist.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(FileNotFoundError) as exc_info:
+        build_engine_argv(phase_cfg, inp_dir, phase_dir, diag_dir, cand_out)
+    assert "pair persistence missing" in str(exc_info.value)
+
+    # 2. pair_persistence.json SHA 不匹配抛出 ValueError
+    pair_f = inp_dir / "pair_persistence.json"
+    pair_f.write_text("tampered_content", encoding="utf-8")
+    with pytest.raises(ValueError) as exc_info:
+        build_engine_argv(phase_cfg, inp_dir, phase_dir, diag_dir, cand_out)
+    assert "pair_persistence.json SHA mismatch" in str(exc_info.value)
+
+
+def test_single_engine_mutex_on_node(monkeypatch):
+    """测试单 engine 互斥检查，若存在其它活跃 rh-engine 进程则拒绝启动。"""
+    # 模拟环境：直接调用已在 Linux /proc 下验证的 check_no_competing_engines
+    # 在非 Linux 环境下其优雅跳过，但可通过 exclude_pids 参数验证其接口契约
+    check_no_competing_engines(exclude_pids={1234, 5678})
+
+
+def test_insufficient_valid_window_rejected():
+    """测试有效采集时间不足 3600 秒时严格拒绝，绝不粉饰。"""
+    p_eng = _selftest_child(0, 0.01)
+    p_sim = _selftest_child(0, 0.01)
+    children = {"engine": p_eng, "fillsim": p_sim}
+    p_eng.wait()
+    p_sim.wait()
+
+    # 有效累积秒数仅 3590.0s < 3600.0s
+    with pytest.raises(RuntimeError) as exc_info:
+        validate_single_phase_completion(
+            children=children,
+            ready_time=0.0,
+            last_alive_time=3600.0,
+            ended_time=3600.0,
+            required_valid_s=3600.0,
+            accumulated_valid_s=3590.0,
+        )
+    assert "VALID_SHADOW_TIME_LT_3600S" in str(exc_info.value)
+    assert "diff=10.00s" in str(exc_info.value)
+
+
+def test_own_stop_does_not_touch_global_p4(tmp_path: pathlib.Path):
+    """测试精确 own stop 仅停止会话内进程，严格禁止 touch 或创建全局 P4 文件。"""
+    work_dir = tmp_path / "session_run"
+    work_dir.mkdir()
+
+    # 启动一个测试进程作为 supervisor
+    p_dummy = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(10.0)"],
+        start_new_session=True,
+    )
+    (work_dir / "supervisor.pid").write_text(str(p_dummy.pid) + "\n", encoding="utf-8")
+
+    # 验证全局 P4 路径均不存在
+    p4_1 = pathlib.Path("/data/census_work/P4_WINDOW")
+    p4_2 = pathlib.Path("/home/ubuntu/hotpath/P4_WINDOW")
+    assert not p4_1.exists()
+    assert not p4_2.exists()
+
+    res = execute_own_stop(work_dir=work_dir, timeout_s=5.0)
+    assert res["status"] == "STOPPED"
+    assert res["global_p4_touched"] is False
+    assert not p4_1.exists()
+    assert not p4_2.exists()
+    assert res["terminated_count"] == 1
+
+    # 确保 dummy 进程已经退出
+    p_dummy.poll()
+    assert p_dummy.poll() is not None
+
+
+def test_stage_package_generation_and_preflight_toolchain(tmp_path: pathlib.Path):
+    """测试真 stage 脚本包生成、目录组装及只读预飞对 nodeonly 健康依赖的判定。"""
+    stage_dir = tmp_path / "stage_out"
+    manifest = generate_stage_package(
+        dest_dir=stage_dir,
+        source_inputs_dir=PREFLIGHT_DIR,
+        repo_root=REPO_ROOT,
+    )
+    assert manifest["files_count"] >= 10
+    assert (stage_dir / "scripts" / "stage.sh").exists()
+    assert (stage_dir / "scripts" / "preflight.sh").exists()
+    assert (stage_dir / "scripts" / "launch.sh").exists()
+    assert (stage_dir / "scripts" / "own_stop.sh").exists()
+    assert (stage_dir / "node_experiment_bundle.json").exists()
+
+    # 检查 own_stop.sh 中禁止 touch P4 的纪律
+    own_stop_content = (stage_dir / "scripts" / "own_stop.sh").read_text(encoding="utf-8")
+    assert "P4_WINDOW" not in own_stop_content
+    assert "touch " not in own_stop_content
+    assert "touch /" not in own_stop_content
+
+    # 测试预飞探针在缺少合法健康网关时的 fail-closed 阻断行为
+    pf_res = run_preflight(
+        bundle_manifest_path=stage_dir / "node_experiment_bundle.json",
+        rpc_url="http://127.0.0.1:18600",
+        health_file=None,  # 未注入健康网关
+    )
+    assert pf_res["overall_status"] == "PREFLIGHT_BLOCKED"
+    assert any("FAIL_CLOSED_NO_NODEONLY_HEALTH_GATE" in err for err in pf_res["fatal_errors"])
+

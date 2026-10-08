@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import pathlib
 import shutil
@@ -167,55 +168,248 @@ def check_root_disk_usage(mount_point: str = "/") -> float:
         return 0.0
 
 
-def check_gate_health(rpc_url: str = "http://127.0.0.1:18600", timeout_s: float = 2.0) -> dict[str, Any]:
-    """检查 18600 研究网关健康度与最新区块延迟。"""
+def validate_nodeonly_health(
+    payload: dict[str, Any],
+    now_wall: float | None = None,
+    max_clock_skew_s: float = 1.0,
+    max_staleness_s: float = 5.0,
+) -> dict[str, Any]:
+    """严格校验 nodeonly health.json 是否满足健康护栏，全部异常均 fail-closed。"""
+    required_keys = [
+        "mode", "timestamp_wall", "healthy", "fail_closed",
+        "raw_metrics", "log_guard", "p4_pause_detected", "feed_relative_lag",
+    ]
+    for key in required_keys:
+        if key not in payload:
+            return {
+                "healthy": False,
+                "fail_closed": True,
+                "reason": f"FAIL_CLOSED_MISSING_REQUIRED_FIELD: key={key!r}",
+                "lag_s": None,
+            }
+
+    if payload["mode"] != "NODE_ONLY_WITH_LOG_GUARD":
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_INVALID_MODE: mode={payload['mode']!r} != 'NODE_ONLY_WITH_LOG_GUARD'",
+            "lag_s": None,
+        }
+
+    if payload["feed_relative_lag"] is not None:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_FEED_RELATIVE_LAG_NON_NULL: feed_relative_lag={payload['feed_relative_lag']!r} != None",
+            "lag_s": None,
+        }
+
+    p4_detected = payload["p4_pause_detected"]
+    if not isinstance(p4_detected, bool):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_INVALID_P4_PAUSE_DETECTED_TYPE",
+            "lag_s": None,
+        }
+    if p4_detected:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_P4_PAUSE_DETECTED",
+            "lag_s": None,
+            "p4_pause_detected": True,
+        }
+
+    if not isinstance(payload["fail_closed"], bool) or payload["fail_closed"]:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_FLAG_TRUE",
+            "lag_s": None,
+        }
+
+    if not isinstance(payload["healthy"], bool) or not payload["healthy"]:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_HEALTHY_FLAG_FALSE",
+            "lag_s": None,
+        }
+
+    ts = payload["timestamp_wall"]
+    if isinstance(ts, bool) or not isinstance(ts, (int, float)):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_INVALID_TIMESTAMP_TYPE",
+            "lag_s": None,
+        }
+    if math.isnan(ts) or math.isinf(ts):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_TIMESTAMP_NAN_OR_INF",
+            "lag_s": None,
+        }
+
+    wall_now = time.time() if now_wall is None else now_wall
+    if ts > wall_now + max_clock_skew_s:
+        skew = ts - wall_now
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_FUTURE_TIMESTAMP: skew={skew:.3f}s > {max_clock_skew_s:.3f}s",
+            "lag_s": None,
+        }
+    if wall_now - ts > max_staleness_s:
+        stale = wall_now - ts
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_HEALTH_RECORD_STALE: stale={stale:.3f}s > {max_staleness_s:.3f}s",
+            "lag_s": None,
+        }
+
+    raw = payload["raw_metrics"]
+    if not isinstance(raw, dict):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_RAW_METRICS_NOT_DICT",
+            "lag_s": None,
+        }
+    if "node_arrival_age_s" not in raw:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_MISSING_NODE_ARRIVAL_AGE",
+            "lag_s": None,
+        }
+
+    age = raw["node_arrival_age_s"]
+    if age is None or isinstance(age, bool) or not isinstance(age, (int, float)):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_INVALID_NODE_ARRIVAL_AGE_TYPE",
+            "lag_s": None,
+        }
+    if math.isnan(age) or math.isinf(age):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_NODE_ARRIVAL_AGE_NAN_OR_INF",
+            "lag_s": None,
+        }
+    if age < -1.0:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_NEGATIVE_ARRIVAL_AGE: age={age:.3f}s < -1.0s",
+            "lag_s": None,
+        }
+    if age > 1.0:
+        diff_gt = age - 1.0
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": f"FAIL_CLOSED_NODE_ARRIVAL_AGE_GT_1S: age={age:.3f}s > 1.0s (diff={diff_gt:.3f}s)",
+            "lag_s": float(age),
+        }
+
+    for k, v in raw.items():
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            return {
+                "healthy": False,
+                "fail_closed": True,
+                "reason": f"FAIL_CLOSED_RAW_METRICS_{k}_NAN_OR_INF",
+                "lag_s": None,
+            }
+
+    log_guard = payload["log_guard"]
+    if not isinstance(log_guard, dict):
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_LOG_GUARD_NOT_DICT",
+            "lag_s": None,
+        }
+    if log_guard.get("healthy") is not True:
+        return {
+            "healthy": False,
+            "fail_closed": True,
+            "reason": "FAIL_CLOSED_LOG_GUARD_UNHEALTHY",
+            "lag_s": float(age),
+        }
+
+    return {
+        "healthy": True,
+        "fail_closed": False,
+        "reason": f"NODEONLY_HEALTHY: age={float(age):.3f}s <= 1.0s",
+        "lag_s": float(age),
+        "timestamp_wall": float(ts),
+        "p4_pause_detected": False,
+        "raw_metrics": raw,
+        "payload": payload,
+    }
+
+
+def check_gate_health(
+    rpc_url: str = "http://127.0.0.1:18600",
+    health_file: pathlib.Path | str | None = None,
+    now_wall: float | None = None,
+    timeout_s: float = 2.0,
+) -> dict[str, Any]:
+    """检查 nodeonly health 状态。禁止把裸 getBlock 检查叫健康。"""
     parsed = urllib.parse.urlparse(rpc_url)
     if parsed.port == 8547:
         raise RuntimeError("BARE_PORT_8547_REFUSED: 严禁裸连生产 8547 端口，必须使用 18600 只读研究网关")
 
-    req_body = json.dumps({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "eth_getBlockByNumber",
-        "params": ["latest", False],
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        rpc_url,
-        data=req_body,
-        headers={"Content-Type": "application/json"},
-    )
-    wall_start = time.time()
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            data = json.load(resp)
-        result = data.get("result")
-        if not result or "timestamp" not in result or "number" not in result:
-            return {"healthy": False, "reason": "UNKNOWN_BLOCK_PAYLOAD", "lag_s": None}
-        block_time = int(result["timestamp"], 16)
-        lag_s = wall_start - block_time
-        head_num = int(result["number"], 16)
-        is_fresh = (-1.0 <= lag_s <= 1.0)
-        return {
-            "healthy": is_fresh,
-            "head_number": head_num,
-            "lag_s": lag_s,
-            "reason": "HEALTHY" if is_fresh else ("LAG_GT_1S" if lag_s > 1.0 else "FUTURE_TIMESTAMP"),
-        }
-    except Exception as exc:
-        return {"healthy": False, "reason": f"UNKNOWN_GATE_HEALTH_{type(exc).__name__}", "lag_s": None}
+    # 若提供了可注入的健康路径，读取并严格校验 schema
+    if health_file is not None:
+        hf = pathlib.Path(health_file)
+        if not hf.is_file():
+            return {
+                "healthy": False,
+                "fail_closed": True,
+                "reason": f"FAIL_CLOSED_HEALTH_FILE_NOT_FOUND: file={hf}",
+                "lag_s": None,
+            }
+        try:
+            content = hf.read_text(encoding="utf-8")
+            payload = json.loads(content)
+        except Exception as exc:
+            return {
+                "healthy": False,
+                "fail_closed": True,
+                "reason": f"FAIL_CLOSED_HEALTH_FILE_PARSE_ERROR: err={type(exc).__name__}",
+                "lag_s": None,
+            }
+        return validate_nodeonly_health(payload, now_wall=now_wall)
+
+    # 严禁将裸 getBlock 调用当做健康依据
+    return {
+        "healthy": False,
+        "fail_closed": True,
+        "reason": "FAIL_CLOSED_NO_NODEONLY_HEALTH_GATE: 严禁将裸getBlock调用当做健康依赖，必须注入nodeonly health schema",
+        "lag_s": None,
+    }
 
 
 def enforce_guardrails(
     rpc_url: str = "http://127.0.0.1:18600",
+    health_file: pathlib.Path | str | None = None,
     max_disk_pct: float = 85.0,
     check_p4: bool = True,
     check_pause: bool = True,
     check_disk: bool = True,
     check_gate: bool = True,
+    now_wall: float | None = None,
 ) -> dict[str, Any]:
     """执行全部护栏检查。任何违反立即抛出 RuntimeError。"""
     if check_p4 and P4_WINDOW_PATH.exists():
-        raise RuntimeError("P4_WINDOW_PRESENT")
+        raise RuntimeError("P4_WINDOW_PRESENT: 全局 P4 信号激活，只读拦截")
 
     if check_pause and RPC_PAUSE_PATH.exists():
         raise RuntimeError("RPC_PAUSE_PRESENT")
@@ -223,15 +417,19 @@ def enforce_guardrails(
     if check_disk:
         disk_pct = check_root_disk_usage("/")
         if disk_pct > max_disk_pct:
-            raise RuntimeError(f"ROOT_DISK_USAGE_GT_85: {disk_pct:.2f}%")
+            raise RuntimeError(f"ROOT_DISK_USAGE_GT_85: {disk_pct:.2f}% > {max_disk_pct:.2f}%")
     else:
         disk_pct = None
 
     gate_info = None
     if check_gate:
-        gate_info = check_gate_health(rpc_url=rpc_url)
-        if not gate_info["healthy"]:
-            raise RuntimeError(f"GATE_UNHEALTHY: {gate_info['reason']} (lag={gate_info.get('lag_s')})")
+        gate_info = check_gate_health(rpc_url=rpc_url, health_file=health_file, now_wall=now_wall)
+        if not gate_info.get("healthy"):
+            reason = gate_info.get("reason", "UNKNOWN_UNHEALTHY")
+            lag = gate_info.get("lag_s")
+            raise RuntimeError(f"GATE_UNHEALTHY: {reason} (lag={lag})")
+        if gate_info.get("p4_pause_detected"):
+            raise RuntimeError("P4_WINDOW_PRESENT: 网关报告 p4_pause_detected")
 
     return {
         "p4_window": False,
@@ -270,8 +468,9 @@ def validate_single_phase_completion(
     last_alive_time: float,
     ended_time: float,
     required_valid_s: float = 3600.0,
+    accumulated_valid_s: float | None = None,
 ) -> dict[str, Any]:
-    """严格审计单组运行完成度与有效时长。"""
+    """严格审计单组运行完成度与有效时长。禁止用形容词替代计算。"""
     returncodes = {label: proc.poll() for label, proc in children.items()}
     still_running = [label for label, rc in returncodes.items() if rc is None]
     if still_running:
@@ -281,9 +480,10 @@ def validate_single_phase_completion(
         if rc != 0:
             raise RuntimeError(f"{label}_NONZERO_EXIT_{rc}")
 
-    valid_seconds = last_alive_time - ready_time
+    valid_seconds = accumulated_valid_s if accumulated_valid_s is not None else (last_alive_time - ready_time)
     if valid_seconds < required_valid_s:
-        raise RuntimeError(f"VALID_SHADOW_TIME_LT_3600S: actual={valid_seconds:.2f}s, required={required_valid_s:.2f}s")
+        diff_s = required_valid_s - valid_seconds
+        raise RuntimeError(f"VALID_SHADOW_TIME_LT_3600S: actual={valid_seconds:.2f}s < required={required_valid_s:.2f}s (diff={diff_s:.2f}s)")
 
     return {
         "valid": True,
@@ -387,6 +587,7 @@ class T007SequentialSupervisor:
         config_path: pathlib.Path,
         work_dir: pathlib.Path,
         fillsim_script: pathlib.Path | None = None,
+        health_file: pathlib.Path | None = None,
     ):
         self.config_path = config_path
         self.cfg = json.loads(config_path.read_text(encoding="utf-8"))
@@ -398,6 +599,7 @@ class T007SequentialSupervisor:
         self.children: dict[str, subprocess.Popen[Any]] = {}
         self.logs: list[Any] = []
         self.fillsim_script = fillsim_script or (pathlib.Path(__file__).resolve().parent / "t007_shadow_expansion_fillsim.py")
+        self.health_file = health_file or (pathlib.Path(self.cfg["health_file"]) if "health_file" in self.cfg else None)
 
     def emit_event(self, record: dict[str, Any]) -> None:
         payload = {"wall": time.time(), "phase": self.current_phase_name, **record}
@@ -464,8 +666,9 @@ class T007SequentialSupervisor:
         phase_name: str,
         phase_cfg: dict[str, Any],
         is_mock_test: bool = False,
+        health_file: pathlib.Path | None = None,
     ) -> dict[str, Any]:
-        """运行单组影子（同一时刻最多 1 个 engine）。"""
+        """运行单组影子（同一时刻最多 1 个 engine，采集计时从健康 readiness + 真实 ingest 起算）。"""
         self.current_phase_name = phase_name
         phase_dir = self.work_dir / phase_name
         phase_dir.mkdir(parents=True, exist_ok=True)
@@ -473,15 +676,20 @@ class T007SequentialSupervisor:
 
         self.emit_event({"record": "phase_start", "phase": phase_name, "config": phase_cfg})
         started_mono = time.monotonic()
-        ready_time: float | None = None
+        ingest_ready_mono: float | None = None
+        accumulated_valid_s: float = 0.0
+        last_sample_mono = started_mono
         last_alive_time: float | None = None
         ended_time: float | None = None
         next_health = time.monotonic() + 15.0
         next_progress = time.monotonic() + 30.0
+        current_gap_start: float | None = None
+        health_loss_gaps: list[dict[str, Any]] = []
 
         required_valid_s = float(phase_cfg.get("required_valid_seconds", 3600.0))
         max_wall_s = float(phase_cfg.get("max_wall_seconds", 4800.0))
         rpc_url = phase_cfg.get("rpc_url", "http://127.0.0.1:18600")
+        health_file_to_use = health_file or self.health_file or (pathlib.Path(phase_cfg["health_file"]) if "health_file" in phase_cfg else None)
 
         # 校验哈希 (Fail-Closed)
         self.verify_inputs_and_binary(phase_cfg, is_mock_test=is_mock_test)
@@ -533,8 +741,13 @@ class T007SequentialSupervisor:
             engine_cmd = phase_cfg["mock_engine_cmd"]
 
         try:
-            # 预飞护栏检查
-            enforce_guardrails(rpc_url=rpc_url, check_gate=not is_mock_test, check_disk=not is_mock_test)
+            # 预飞护栏检查 (必须通过 nodeonly health 检查)
+            enforce_guardrails(
+                rpc_url=rpc_url,
+                health_file=health_file_to_use,
+                check_gate=not is_mock_test or health_file_to_use is not None,
+                check_disk=not is_mock_test,
+            )
 
             # 先启动 fillsim
             f_sim = fillsim_log.open("a", encoding="utf-8")
@@ -552,22 +765,72 @@ class T007SequentialSupervisor:
 
             while True:
                 now_mono = time.monotonic()
-                if now_mono - started_mono > max_wall_s:
-                    raise RuntimeError(f"HARD_DEADLINE_EXCEEDED_{max_wall_s}S")
+                tick_delta = now_mono - last_sample_mono
+                last_sample_mono = now_mono
 
-                # 定期护栏
+                # 硬截止检查
+                if now_mono - started_mono > max_wall_s:
+                    diff_dl = required_valid_s - accumulated_valid_s
+                    raise RuntimeError(f"HARD_DEADLINE_EXCEEDED_{max_wall_s}S: accumulated={accumulated_valid_s:.2f}s < required={required_valid_s:.2f}s (diff={diff_dl:.2f}s)")
+
+                # 全局 P4 信号检查 (只读，检测到全停且不恢复)
+                if P4_WINDOW_PATH.exists():
+                    self.emit_event({"record": "p4_window_detected", "time": now_mono})
+                    raise RuntimeError("P4_WINDOW_PRESENT: 全局 P4 信号激活，立即全停且不恢复")
+
+                # 定期健康护栏与退避检测
+                gate_healthy = True
+                gate_err = None
                 if now_mono >= next_health:
-                    if not is_mock_test:
-                        guard_res = enforce_guardrails(rpc_url=rpc_url)
-                        self.emit_event({"record": "health", "guard": guard_res})
+                    if not is_mock_test or health_file_to_use is not None:
+                        try:
+                            guard_res = enforce_guardrails(
+                                rpc_url=rpc_url,
+                                health_file=health_file_to_use,
+                                check_p4=True,
+                                check_disk=not is_mock_test,
+                                check_gate=True,
+                            )
+                            self.emit_event({"record": "health", "guard": guard_res})
+                            gate_healthy = True
+                        except RuntimeError as exc:
+                            if "P4_WINDOW" in str(exc) or "BARE_PORT" in str(exc) or "ROOT_DISK" in str(exc):
+                                raise
+                            gate_healthy = False
+                            gate_err = str(exc)
                     next_health = now_mono + 15.0
 
-                # 观察 engine 就绪
-                if ready_time is None and engine_log.exists():
-                    log_text = engine_log.read_text(encoding="utf-8", errors="replace")
-                    if "[block-final] startup_ready" in log_text or "node_ingest" in log_text:
-                        ready_time = now_mono
-                        self.emit_event({"record": "engine_ready", "ready_elapsed_s": now_mono - started_mono})
+                # 观察 engine 就绪与真实 ingest (双重 readiness)
+                if ingest_ready_mono is None:
+                    if engine_log.exists():
+                        log_text = engine_log.read_text(encoding="utf-8", errors="replace")
+                        if "[block-final] startup_ready" in log_text or "node_ingest" in log_text:
+                            ingest_ready_mono = now_mono
+                            self.emit_event({"record": "engine_ingest_ready", "ready_elapsed_s": now_mono - started_mono})
+                    if candidates_out.exists() and candidates_out.stat().st_size > 0:
+                        if ingest_ready_mono is None:
+                            ingest_ready_mono = now_mono
+                            self.emit_event({"record": "engine_candidates_ingest_ready", "ready_elapsed_s": now_mono - started_mono})
+
+                # 有效时间累积逻辑 (健康 readiness + 真实 engine ingest 起算，健康损失退避记录缺口)
+                if ingest_ready_mono is not None:
+                    if gate_healthy:
+                        if current_gap_start is not None:
+                            gap_dur = now_mono - current_gap_start
+                            health_loss_gaps.append({
+                                "gap_start_mono": current_gap_start,
+                                "gap_end_mono": now_mono,
+                                "gap_duration_s": gap_dur,
+                                "reason": "HEALTH_RESTORED",
+                            })
+                            self.emit_event({"record": "health_restored", "gap_duration_s": gap_dur})
+                            current_gap_start = None
+                        accumulated_valid_s += tick_delta
+                    else:
+                        # health loss 退避，暂停有效秒累加，记录缺口
+                        if current_gap_start is None:
+                            current_gap_start = now_mono
+                            self.emit_event({"record": "health_loss_backoff", "reason": gate_err, "time": now_mono})
 
                 # 轮询子进程
                 all_exited = True
@@ -582,16 +845,17 @@ class T007SequentialSupervisor:
                         if rc != 0:
                             raise RuntimeError(f"{label}_NONZERO_EXIT_{rc}")
 
-                # 若 engine 已正常退出且达标，通知 fillsim 停止
-                if ready_time is not None and last_alive_time is not None:
-                    valid_so_far = last_alive_time - ready_time
-                    if valid_so_far >= required_valid_s and not stop_marker.exists():
-                        stop_marker.write_text("STOP\n", encoding="utf-8")
+                # 若有效时长达标，通知 fillsim 停止收尾
+                if ingest_ready_mono is not None and accumulated_valid_s >= required_valid_s and not stop_marker.exists():
+                    stop_marker.write_text("STOP\n", encoding="utf-8")
+                    self.emit_event({"record": "target_duration_reached", "accumulated_valid_s": accumulated_valid_s})
 
                 if now_mono >= next_progress:
                     self.emit_event({
                         "record": "progress",
-                        "valid_s": None if ready_time is None or last_alive_time is None else last_alive_time - ready_time,
+                        "valid_s": accumulated_valid_s,
+                        "ingest_ready": ingest_ready_mono is not None,
+                        "health_loss_gaps_count": len(health_loss_gaps),
                         "children": {l: p.poll() for l, p in self.children.items()},
                     })
                     next_progress = now_mono + 30.0
@@ -600,28 +864,34 @@ class T007SequentialSupervisor:
                     break
                 time.sleep(1.0)
 
-            if ready_time is None:
+            if ingest_ready_mono is None:
                 raise RuntimeError("ENGINE_NEVER_REACHED_READY")
             if last_alive_time is None or ended_time is None:
                 raise RuntimeError("PHASE_EXIT_EVENT_MISSING")
 
             completion = validate_single_phase_completion(
                 self.children,
-                ready_time,
+                ingest_ready_mono,
                 last_alive_time,
                 ended_time,
                 required_valid_s=required_valid_s,
+                accumulated_valid_s=accumulated_valid_s,
             )
             return {
                 "phase": phase_name,
                 "status": "COMPLETE",
                 "valid_seconds": completion["valid_seconds"],
+                "health_loss_gaps": health_loss_gaps,
                 "returncodes": completion["returncodes"],
             }
         finally:
             self.stop_current_children(stop_marker)
 
-    def run_all_phases_sequential(self, is_mock_test: bool = False) -> dict[str, Any]:
+    def run_all_phases_sequential(
+        self,
+        is_mock_test: bool = False,
+        health_file: pathlib.Path | None = None,
+    ) -> dict[str, Any]:
         """按序运行 Phase A 与 Phase B，保证同时最多 1 个 engine。"""
         total_start = time.monotonic()
         results: dict[str, Any] = {}
@@ -634,7 +904,12 @@ class T007SequentialSupervisor:
                     raise RuntimeError("EXPERIMENT_TOTAL_HARD_DEADLINE_10800S_EXCEEDED")
 
                 phase_cfg = self.cfg["phase_configs"][phase_name]
-                phase_res = self.run_single_phase(phase_name, phase_cfg, is_mock_test=is_mock_test)
+                phase_res = self.run_single_phase(
+                    phase_name,
+                    phase_cfg,
+                    is_mock_test=is_mock_test,
+                    health_file=health_file,
+                )
                 results[phase_name] = phase_res
 
                 # 阶段间歇确保清理完成
@@ -665,6 +940,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=pathlib.Path, help="实验配置 JSON 路径")
     parser.add_argument("--work-dir", type=pathlib.Path, default=pathlib.Path("/data/census_work/t007_run"), help="工作目录")
     parser.add_argument("--fillsim-script", type=pathlib.Path, default=None, help="fillsim 采集器脚本路径")
+    parser.add_argument("--health-file", type=pathlib.Path, default=None, help="注入的 nodeonly health.json 路径")
     parser.add_argument("--self-test", action="store_true", help="运行离线自检")
     args = parser.parse_args(argv)
 
@@ -679,9 +955,10 @@ def main(argv: list[str] | None = None) -> int:
         config_path=args.config,
         work_dir=args.work_dir,
         fillsim_script=args.fillsim_script,
+        health_file=args.health_file,
     )
     try:
-        supervisor.run_all_phases_sequential()
+        supervisor.run_all_phases_sequential(health_file=args.health_file)
         return 0
     except Exception as exc:
         print(f"SUPERVISOR_FAILED: {exc}", file=sys.stderr)

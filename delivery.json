@@ -1,86 +1,93 @@
 {
-  "delivery_id": "T007_SHADOW_EXPANSION_INTEGRATION_ATTEMPT2_20261008",
-  "task": "T-007 Shadow Expansion Integration Toolchain",
-  "attempt": 2,
-  "previous_attempt": {
-    "commit": "6a77702311378ed2f90939d738984005d8e91a91",
-    "status": "RETAINED_FAILURE_NOT_MASKED",
-    "failure_reason": "fillsim main 仅 print 后 return 0 未实际采集；supervisor 脚本名与命令未显式传 18600"
-  },
-  "branch": "r20/census-t007-shadowintegration",
-  "commit_sha": "3789ffe85a0712497c726ed936a9f0ba7f056488",
-  "timestamp_utc": "2026-10-08T15:20:00Z",
-  "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。",
+  "task": "T007_SHADOW_EXPANSION_STAGE_PREPARE",
+  "status": "PREPARED_NOT_RUN",
+  "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。当前任务仅完成 Stage 闭包准备与本地测试验证，不假称真实 60min 或实测收益。",
+  "execution_mode": "FOREGROUND_UNATTENDED_MAC_LOCAL",
+  "branch": "r20/census-t007-stage-prepare",
+  "base_commit": "21afb419beeaf5f6982fcad163107fe66340ac60",
+  "commit_sha": "ced34a7f2cd0b81c994023c4e01fa22a0c7972dd",
+  "timestamp_utc": "2026-10-08T16:07:00Z",
   "test_execution": {
-    "test_command": "pytest -v -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/",
-    "total_tests": 17,
-    "passed": 17,
+    "test_command": "pytest -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/test_t007_shadow_expansion.py -v",
+    "total_tests": 28,
+    "passed": 28,
     "failed": 0,
     "exit_code": 0,
-    "duration_seconds": 12.39
-  },
-  "source_templates_provenance": {
-    "shadow_candidate_fillsim.py": {
-      "path": "B/ops/t2/p4/T018-logs/shadow_candidate_fillsim.py",
-      "sha256": "0fe077198e1fa9125dc88dd080395c0bcef6ba1453deba7652df10a54cd962f8",
-      "relationship": "Minimal fork & adapter: 完整继承真实 simulate_one、newHeads WS、qb+1/2 调度、尾部排空与 footer 审计，接入 netmetrics 抽取 root gasUsed"
-    },
-    "node_dual_shadow_supervisor_next.py": {
-      "path": "B/ops/t2/p4/T018-logs/node_dual_shadow_supervisor_next.py",
-      "sha256": "ab655a8d2779a46365979f175176210ab628cd40c161fb9ef0529e18a8b80b0a",
-      "relationship": "演进为 Sequential 串行调度器：Phase A -> Phase B 顺序执行，单 engine 互斥，Fail-Closed 哈希校验，节点目录重定位"
-    },
-    "analyze_shadow_fillsim.py": {
-      "path": "B/ops/t2/p4/T018-logs/analyze_shadow_fillsim.py",
-      "sha256": "f09fb4918d3b739091efa2e548512922a9bb1f81c057543e007e16994981ab0b",
-      "relationship": "演进支持动态结论拼装、netmetrics root gas 真实扣减、未满 3600s 标定 NOT_RUN"
-    }
+    "duration_seconds": 15.82,
+    "stdout_file": "docs/pytest.stdout.txt"
   },
   "node_targets": {
+    "stage_path": "/data/census_work/t007_shadow_expansion/stageprepare",
     "binary_path": "/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow",
     "binary_sha256": "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab",
-    "node_inputs_source": "/home/ubuntu/hotpath/t018_inputs_601901e86935",
-    "node_work_dir": "/data/census_work/t007_shadow_expansion",
-    "verified_no_mac_paths": true
+    "original_pair_persistence_path": "/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json",
+    "pair_persistence_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+    "node_inputs_source": "/home/ubuntu/hotpath/t018_inputs_601901e86935"
   },
-  "input_algebra_verified": {
-    "pool_whitelist_total": 3674,
-    "watchlist_baseline_total": 3023,
-    "intersection": 2938,
-    "complement_total": 736,
-    "prior_baseline_retained": 85,
-    "metadata_resolved": 78,
-    "metadata_unresolved_uncovered": 658,
-    "tax_clear_pools": 35,
-    "tax_missing_key_pools": 43,
-    "no_count_guessing": true
+  "frozen_t018_engine_scalars": {
+    "mode": "shadow",
+    "quote_mode": "block-final",
+    "node_ws": "ws://127.0.0.1:8548",
+    "rpc_url": "http://127.0.0.1:18600",
+    "max_head_age_ms": "300",
+    "head_stale_halt_ms": "600000",
+    "nonce_ahead_grace_ns": "500000000",
+    "poller_stale_bound_ns": "2000000000",
+    "poller_continuous_stale_halt_ns": "10000000000",
+    "min_block_margin": "15",
+    "min_deadline_margin_s": "1.5",
+    "eth_usd_start": "2577.5",
+    "eth_price_usd": "2577.5",
+    "max_quote_lag_blocks": "100",
+    "duration_s": "3900",
+    "shadow_owner_address": "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
   },
-  "guardrails_verified": {
-    "bare_8547_refused": true,
-    "port_18600_readonly_only": true,
-    "p4_window_hard_stop": true,
-    "rpc_pause_hard_stop": true,
-    "root_disk_gt_85_stop": true,
-    "gate_lag_gt_1s_stop": true,
-    "single_engine_mutex_on_node": true,
-    "per_phase_valid_duration_ge_3600s": true,
-    "per_phase_hard_deadline_4800s": true,
-    "experiment_total_deadline_10800s": true,
-    "no_keys_no_signatures_no_tx_send": true
+  "health_gate_dependency": {
+    "status": "AWAITING_INDEPENDENT_NODEONLY_GATE_ACCEPTANCE",
+    "schema_mode": "NODE_ONLY_WITH_LOG_GUARD",
+    "injectable_path_argument": "--health-file",
+    "bare_getblock_rejected": true,
+    "fail_closed_rules": [
+      "missing_required_field",
+      "mode_mismatch",
+      "feed_relative_lag_non_null",
+      "p4_pause_detected_true",
+      "fail_closed_true",
+      "healthy_false",
+      "timestamp_wall_nan_or_inf",
+      "timestamp_wall_future_skew_gt_1s",
+      "timestamp_wall_stale_gt_5s",
+      "node_arrival_age_s_gt_1s",
+      "node_arrival_age_s_nan_or_inf",
+      "log_guard_unhealthy"
+    ]
   },
-  "delivered_artifacts": {
-    "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
-    "tools/chain_census/t007_shadow_expansion_supervisor.py": "7c91779d204a6dbdcc8310d4390041593260366399d9f5d45e70086fa50bdf43",
-    "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
-    "tools/chain_census/t007_shadow_expansion_inputs.py": "ce945492f76631aa59369eca8ade1f6b6c4e99da82df9f433ef676839e377fec",
-    "tools/chain_census/t007_shadow_expansion_probe.py": "510125d868818392a24190ff8d32fad27295c0dce8090bdb5265b56f8b87caf6",
-    "tools/chain_census/t007_netmetrics_collector_adapter.py": "2598ec012d726aad5df4e3b009fbd706bc751f59da8a6023229cd2f014c6b935",
-    "tools/chain_census/t007_netmetrics_reducer.py": "329c061e5babefaf3266d55818e5807a38c51761dc2c67afa2921a675a458fce",
-    "tools/chain_census/t007_netmetrics_observability.py": "ebb9800dda0f4cbc5a7f33097fbd9deb1f98e8577928bccd80c8277d79df2fd4",
-    "tools/chain_census/t007_netmetrics_cli.py": "da030dab2378183f1c77c462f48cff3d7c7ecd13d073c133b2622970a3e681e3",
-    "tests/test_t007_shadow_expansion.py": "416692e023ad7db5d307048a6385f10429c20a9e881e62f57e7043cb5d8a2f6e",
-    "docs/SAFETY_REVIEW.md": "297310b826bb691ee3bb4041938cf7507556efe16544787970ef74876359fd92",
-    "docs/STAGE_AND_LAUNCH.md": "fc7fc3a549dd34358e886cc7b6b5bca224aa2116f2d658d85d6f93ce4f87f90d",
-    "external_package": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/integration_attempt2/"
+  "discipline_and_safety": {
+    "no_codeagent_on_node": true,
+    "no_git_on_node": true,
+    "no_build_on_node": true,
+    "no_write_to_hotpath": true,
+    "no_touch_rh": true,
+    "global_p4_readonly": true,
+    "stop_touch_p4_rejected": true,
+    "exact_own_stop_enforced": true,
+    "single_engine_mutex": true,
+    "zero_official_feed_connections": true,
+    "no_wallet_no_signatures_no_tx_send": true
+  },
+  "delivered_bundle": {
+    "bundle_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/stageprepare/bundle",
+    "manifest_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/stageprepare/bundle/package_manifest.json",
+    "stage_script": "scripts/stage.sh",
+    "preflight_script": "scripts/preflight.sh",
+    "launch_script": "scripts/launch.sh",
+    "status_script": "scripts/status.sh",
+    "own_stop_script": "scripts/own_stop.sh",
+    "node_config": "node_experiment_bundle.json"
+  },
+  "documentation": {
+    "safety_review": "docs/SAFETY_REVIEW.md",
+    "spec_node_execution": "docs/SPEC_NODE_EXECUTION.md",
+    "source_sha256": "docs/source_sha256.json"
   }
 }
