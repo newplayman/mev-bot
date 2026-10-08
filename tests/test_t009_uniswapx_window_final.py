@@ -527,3 +527,351 @@ def test_last_poll_boundary():
     row = report["population_a_rows"][0]
     assert row["cutoff_status"] == "UNKNOWN"
     assert row["reconciliation_category"] == "ACTIVE_OPEN_AT_CUTOFF"
+
+
+def test_preset_2h_planned_but_no_final():
+    """
+    Scenario: Observer state file indicates 7200s planned runtime, but observer_final_file
+    is missing. Aggregator MUST NOT certify >=2h purely from state, MUST label is_interim=True,
+    and MUST classify conservation_status as NO_FINAL_FILE or STATE_ALONE_NOT_CERTIFIED.
+    """
+    tmp_dir = tempfile.mkdtemp()
+    state_file = os.path.join(tmp_dir, "sampler_state.json")
+    with open(state_file, "w") as f:
+        json.dump({"pid": 94117, "started_epoch": 1000.0, "deadline_epoch": 8200.0}, f)
+
+    poll_file = os.path.join(tmp_dir, "poll.jsonl")
+    with open(poll_file, "w") as f:
+        f.write(json.dumps({"finished_epoch": 1000.0, "http_status": 200, "raw_response": {"orders": []}}) + "\n")
+
+    meta_file = os.path.join(tmp_dir, "meta.json")
+    with open(meta_file, "w") as f:
+        json.dump({"finished_epoch": 1000.0}, f)
+
+    resp_file = os.path.join(tmp_dir, "resp.json")
+    with open(resp_file, "w") as f:
+        json.dump({"orders": []}, f)
+
+    slice_file = os.path.join(tmp_dir, "slice.jsonl")
+    with open(slice_file, "w") as f:
+        f.write("")
+
+    abi_file = os.path.join(tmp_dir, "abi.json")
+    with open(abi_file, "w") as f:
+        json.dump({"orders": []}, f)
+
+    report = run_window_aggregation(
+        api_poll_file=poll_file,
+        initial_response_file=resp_file,
+        initial_metadata_file=meta_file,
+        raw_slices_file=slice_file,
+        abi_check_file=abi_file,
+        observer_final_file=None,  # No final file!
+        observer_state_file=state_file,
+    )
+    assert report["window_timing"]["is_interim"] is True
+    assert report["observer_verification"]["certified"] is False
+    assert report["observer_verification"]["conservation_status"] == "STATE_ALONE_NOT_CERTIFIED"
+
+
+def test_realcomplete_runtime_vs_shorter_http_span_dual_metric():
+    """
+    Scenario: Real complete observer runtime elapsed 7200.084s (>= 7200s),
+    while first-to-last HTTP 200 finished epoch response span is 7194.8s (< 7200s due to startup/tail delay).
+    Dual metrics must be independently reported:
+    - runtime_wall_seconds: 7200.084s (Certified)
+    - response_span_seconds: 7194.8s
+    Neither is faked or confounded.
+    """
+    tmp_dir = tempfile.mkdtemp()
+    final_file = os.path.join(tmp_dir, "sampler_final.json")
+    with open(final_file, "w") as f:
+        json.dump({
+            "started_epoch": 1000.0,
+            "finished_epoch": 8200.084,
+            "elapsed_s": 7200.084,
+            "stop": "BUDGET_7200S",
+            "counts": {"polls": 2, "http_ok": 2, "http_error": 0},
+        }, f)
+
+    poll_file = os.path.join(tmp_dir, "poll.jsonl")
+    with open(poll_file, "w") as f:
+        # First poll finished at 1002.0, last poll finished at 8196.8 -> span = 7194.8s
+        f.write(json.dumps({"finished_epoch": 1002.0, "http_status": 200, "raw_response": {"orders": []}}) + "\n")
+        f.write(json.dumps({"finished_epoch": 8196.8, "http_status": 200, "raw_response": {"orders": []}}) + "\n")
+
+    meta_file = os.path.join(tmp_dir, "meta.json")
+    with open(meta_file, "w") as f:
+        json.dump({"finished_epoch": 1000.0}, f)
+
+    resp_file = os.path.join(tmp_dir, "resp.json")
+    with open(resp_file, "w") as f:
+        json.dump({"orders": []}, f)
+
+    slice_file = os.path.join(tmp_dir, "slice.jsonl")
+    with open(slice_file, "w") as f:
+        f.write("")
+
+    abi_file = os.path.join(tmp_dir, "abi.json")
+    with open(abi_file, "w") as f:
+        json.dump({"orders": []}, f)
+
+    report = run_window_aggregation(
+        api_poll_file=poll_file,
+        initial_response_file=resp_file,
+        initial_metadata_file=meta_file,
+        raw_slices_file=slice_file,
+        abi_check_file=abi_file,
+        observer_final_file=final_file,
+    )
+    assert report["window_timing"]["runtime_wall_seconds"] == 7200.084
+    assert report["window_timing"]["runtime_ge_2h"] is True
+    assert report["observer_verification"]["certified"] is True
+    assert abs(report["window_timing"]["response_span_seconds"] - 7194.8) < 1e-3
+    assert report["window_timing"]["is_interim"] is False
+
+
+def test_absolute_block_vs_duration_head_decay():
+    """
+    Scenario: decay_start_block is an absolute block height (~83200000), NOT a duration!
+    Aggregator must:
+    1. Store absolute height under decay_start_block_positions.
+    2. Compute observed_head_to_decay_blocks against observed first head block.
+    3. Return 0 if exclusiveFiller is zero address or inputOverride present.
+    4. Return UNKNOWN if head block is missing.
+    5. NEVER estimate block duration via createdAt.
+    """
+    # Case A: with head block 83185000 and decay_start_block 83185500 -> diff 500
+    order_a = ApiOrderRecord(
+        order_hash=SAMPLE_ORDER_HASH_VALID,
+        chain_id=ROBINHOOD_CHAIN_ID,
+        order_type="Dutch_V3",
+        order_status="open",
+        swapper=clean_hex(SAMPLE_SWAPPER_VALID),
+        nonce="1",
+        created_at=1791449328,
+        deadline=None,
+        first_seen_epoch=1000.0,
+        last_seen_epoch=1000.0,
+        seen_poll_count=1,
+        cosigner_decay_start_block=83185500,
+        cosigner_exclusive_filler=clean_hex(SAMPLE_FILLER_VALID),
+        cosigner_input_override=None,
+        cosigner_output_overrides=[],
+        encoded_order="",
+        signature="",
+        disappeared_from_api=False,
+    )
+    rep_a = reconcile_final_window(
+        combined_api_orders={SAMPLE_ORDER_HASH_VALID: order_a},
+        decoded_fills=[],
+        canonical_abi_orders={},
+        api_stats={"api_elapsed_seconds": 7200.0, "api_ge_2h": True, "pollstream_polls_total": 1, "pollstream_cache_cap_50_hits": 0, "combined_unique_api_orders": 1},
+        chain_log_stats={"total_raw": 0, "valid": 0, "header_metadata_mismatches": 0},
+        slice_coverage={"total_slices": 1, "continuous": True, "min_block": 83185000},
+        frozen_manifest={},
+        runtime_probe_meta={},
+        window_timing_meta={"is_interim": False},
+    )
+    assert rep_a["decision_counts"]["decay_start_block_positions"] == [83185500]
+    assert rep_a["decision_counts"]["observed_head_to_decay_blocks"] == [500]
+
+    # Case B: zero address exclusiveFiller -> observed_head_to_decay_blocks == 0
+    order_b = ApiOrderRecord(
+        order_hash="0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+        chain_id=ROBINHOOD_CHAIN_ID,
+        order_type="Dutch_V3",
+        order_status="open",
+        swapper=clean_hex(SAMPLE_SWAPPER_VALID),
+        nonce="2",
+        created_at=1791449328,
+        deadline=None,
+        first_seen_epoch=1000.0,
+        last_seen_epoch=1000.0,
+        seen_poll_count=1,
+        cosigner_decay_start_block=83185500,
+        cosigner_exclusive_filler="0x0000000000000000000000000000000000000000",  # Zero address!
+        cosigner_input_override=None,
+        cosigner_output_overrides=[],
+        encoded_order="",
+        signature="",
+        disappeared_from_api=False,
+    )
+    rep_b = reconcile_final_window(
+        combined_api_orders={"0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65": order_b},
+        decoded_fills=[],
+        canonical_abi_orders={},
+        api_stats={"api_elapsed_seconds": 7200.0, "api_ge_2h": True, "pollstream_polls_total": 1, "pollstream_cache_cap_50_hits": 0, "combined_unique_api_orders": 1},
+        chain_log_stats={"total_raw": 0, "valid": 0, "header_metadata_mismatches": 0},
+        slice_coverage={"total_slices": 1, "continuous": True, "min_block": 83185000},
+        frozen_manifest={},
+        runtime_probe_meta={},
+        window_timing_meta={"is_interim": False},
+    )
+    assert rep_b["decision_counts"]["observed_head_to_decay_blocks"] == [0]
+
+    # Case C: missing head block -> observed_head_to_decay_blocks == "UNKNOWN"
+    rep_c = reconcile_final_window(
+        combined_api_orders={SAMPLE_ORDER_HASH_VALID: order_a},
+        decoded_fills=[],
+        canonical_abi_orders={},
+        api_stats={"api_elapsed_seconds": 7200.0, "api_ge_2h": True, "pollstream_polls_total": 1, "pollstream_cache_cap_50_hits": 0, "combined_unique_api_orders": 1},
+        chain_log_stats={"total_raw": 0, "valid": 0, "header_metadata_mismatches": 0},
+        slice_coverage={"total_slices": 0, "continuous": False, "min_block": None},  # No head block!
+        frozen_manifest={},
+        runtime_probe_meta={},
+        window_timing_meta={"is_interim": False},
+    )
+    assert rep_c["decision_counts"]["observed_head_to_decay_blocks"] == ["UNKNOWN"]
+
+
+def test_missing_initial_epoch_no_hardcode():
+    """
+    Scenario: initial_metadata_file missing or finished_epoch is omitted.
+    Aggregator MUST NOT hardcode official timestamp 1791449363.430625;
+    first_seen_epoch must be None and reported as UNKNOWN.
+    """
+    tmp_dir = tempfile.mkdtemp()
+    meta_file = os.path.join(tmp_dir, "empty_meta.json")
+    with open(meta_file, "w") as f:
+        json.dump({"http_status": 200}, f)  # missing finished_epoch!
+
+    poll_file = os.path.join(tmp_dir, "poll.jsonl")
+    with open(poll_file, "w") as f:
+        f.write("")
+
+    resp_file = os.path.join(tmp_dir, "resp.json")
+    with open(resp_file, "w") as f:
+        json.dump({
+            "orders": [{
+                "orderHash": SAMPLE_ORDER_HASH_VALID,
+                "swapper": SAMPLE_SWAPPER_VALID,
+                "nonce": "1",
+            }]
+        }, f)
+
+    slice_file = os.path.join(tmp_dir, "slice.jsonl")
+    with open(slice_file, "w") as f:
+        f.write("")
+
+    abi_file = os.path.join(tmp_dir, "abi.json")
+    with open(abi_file, "w") as f:
+        json.dump({"orders": []}, f)
+
+    report = run_window_aggregation(
+        api_poll_file=poll_file,
+        initial_response_file=resp_file,
+        initial_metadata_file=meta_file,
+        raw_slices_file=slice_file,
+        abi_check_file=abi_file,
+    )
+    rec = report["population_a_rows"][0]
+    assert rec["first_seen_epoch"] == "UNKNOWN"
+
+
+def test_missing_http_status_not_assumed_ok():
+    """
+    Scenario: Poll record is missing http_status field.
+    It MUST NOT be assumed as 200, but counted as http_error!
+    """
+    poll_records = [
+        {"finished_epoch": 1000.0, "raw_response": {"orders": []}},  # missing http_status
+        {"finished_epoch": 1001.0, "http_status": "200", "raw_response": {"orders": []}},  # string "200", not int
+        {"finished_epoch": 1002.0, "http_status": 200, "raw_response": {"orders": []}},  # valid int 200
+    ]
+    _, _, stats = analyze_api_poll_stream(poll_records)
+    assert stats["pollstream_http_200"] == 1
+    assert stats["pollstream_http_errors"] == 2
+
+
+def test_raw_gap_calculated_from_finished():
+    """
+    Scenario: poll_gap_s must be calculated from adjacent finished_epoch timestamps,
+    not from blindly trusting arbitrary or missing poll_gap_s fields.
+    """
+    poll_records = [
+        {"finished_epoch": 1000.0, "http_status": 200, "raw_response": {"orders": []}},
+        {"finished_epoch": 1007.5, "http_status": 200, "raw_response": {"orders": []}},  # gap 7.5s
+        {"finished_epoch": 1009.0, "http_status": 200, "raw_response": {"orders": []}},  # gap 1.5s
+    ]
+    _, _, stats = analyze_api_poll_stream(poll_records)
+    assert abs(stats["pollstream_max_gap_s"] - 7.5) < 1e-4
+    assert stats["pollstream_gap_exceeded_count"] == 1
+
+
+def test_freeze_inputs_local_copy_and_newlines():
+    """
+    Scenario: When out_dir is provided, inputs must be frozen and copied
+    verbatim into out_dir/frozen_inputs/, preserving exact CRLF/LF newlines,
+    and SHA-256 must match between source and replica.
+    """
+    tmp_src_dir = tempfile.mkdtemp()
+    tmp_out_dir = tempfile.mkdtemp()
+
+    test_src = os.path.join(tmp_src_dir, "test_lines.txt")
+    # Write mixed CRLF and LF newlines
+    raw_bytes = b"line1\r\nline2\nline3\r\n"
+    with open(test_src, "wb") as f:
+        f.write(raw_bytes)
+
+    frozen = run_window_aggregation(
+        api_poll_file=test_src,
+        initial_response_file=test_src,
+        initial_metadata_file=test_src,
+        raw_slices_file=test_src,
+        abi_check_file=test_src,
+        out_dir=tmp_out_dir,
+    )
+    manifest = frozen["frozen_manifest"]
+    for k in ["api_poll_file", "raw_slices_file"]:
+        item = manifest[k]
+        assert item["verified"] is True
+        assert os.path.exists(item["local_copy_path"])
+        with open(item["local_copy_path"], "rb") as rf:
+            assert rf.read() == raw_bytes
+
+
+def test_uncovered_canonical_abi_marked_unknown():
+    """
+    Scenario: Order not present in Canonical ABI check file.
+    Its token amounts must NOT be silently set to 0.
+    Must be marked as ABI_NOT_COVERED_UNKNOWN, with amount summary accounting.
+    """
+    order = ApiOrderRecord(
+        order_hash=SAMPLE_ORDER_HASH_VALID,
+        chain_id=ROBINHOOD_CHAIN_ID,
+        order_type="Dutch_V3",
+        order_status="open",
+        swapper=clean_hex(SAMPLE_SWAPPER_VALID),
+        nonce="1",
+        created_at=None,
+        deadline=None,
+        first_seen_epoch=1000.0,
+        last_seen_epoch=1000.0,
+        seen_poll_count=1,
+        cosigner_decay_start_block=None,
+        cosigner_exclusive_filler=None,
+        cosigner_input_override=None,
+        cosigner_output_overrides=[],
+        encoded_order="",
+        signature="",
+        disappeared_from_api=False,
+    )
+    # Empty canonical_abi_orders:
+    report = reconcile_final_window(
+        combined_api_orders={SAMPLE_ORDER_HASH_VALID: order},
+        decoded_fills=[],
+        canonical_abi_orders={},  # empty!
+        api_stats={"api_elapsed_seconds": 7200.0, "api_ge_2h": True, "pollstream_polls_total": 1, "pollstream_cache_cap_50_hits": 0, "combined_unique_api_orders": 1},
+        chain_log_stats={"total_raw": 0, "valid": 0, "header_metadata_mismatches": 0},
+        slice_coverage={"total_slices": 1, "continuous": True},
+        frozen_manifest={},
+        runtime_probe_meta={},
+        window_timing_meta={"is_interim": False},
+    )
+    assert report["abi_coverage"]["covered_orders"] == 0
+    assert report["abi_coverage"]["uncovered_orders"] == 1
+    assert len(report["token_metrics"]) == 0
+    row = report["population_a_rows"][0]
+    assert row["abi_coverage"] == "ABI_NOT_COVERED_UNKNOWN"
+

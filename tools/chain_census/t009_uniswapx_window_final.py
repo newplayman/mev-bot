@@ -4,24 +4,34 @@ T009 UniswapX Final Window Aggregator and Offline Reconciliation Tool.
 
 Performs rigorous offline reconciliation and observation window analysis
 for Robinhood chain (chainId 4663) UniswapX:
-1. Freezes inputs with SHA-256 and byte counts.
-2. Evaluates window timing: planned vs real walltime vs headrange vs valid-success interval.
-3. Ingests initial API response (finished at actual 1791449363.430625) separately from pollstream.
-4. Performs canonical ABI decoded schedule analysis: exact amounts per-token integer, no USD peg.
-5. Decodes on-chain Fill events strictly: exact types, 4 topics, dirty padding check, exact bool False removed.
-6. Deduplicates logs: conflicting payloads on (blockHash, txHash, logIndex) permanently poison the identity.
-7. Validates parent headers and log metadata consistency.
-8. Reconciles populations (API orders vs on-chain Fills):
-   - Population A: API-observed orders (swapper & nonce strictly matching Fill).
-   - Population B: On-chain Fills without API observation.
-9. Computes decision counts:
-   - observed orders per token
-   - unique Fill matched / unseen
-   - filler == exclusive filler distribution
-   - block_minus_decay <= 0 vs > 0
-   - exclusive_duration_in_blocks list without walltime conversion assumptions
-   - dollar/hour and uncaptured softoverride/sourcegas labeled UNKNOWN
-10. Detects degeneracies and dynamically builds numerical verdicts from criteria variables.
+1. Freezes inputs with SHA-256 and byte counts, copying exact newlines to local out_dir replicas.
+2. Ingests observer final validation: checks PID, state, start, deadline, stop=="BUDGET_7200S",
+   and exact conservation with poll stream records.
+3. Independently reports dual-metric durations:
+   - runtime_wall_seconds: observer process wall clock duration (e.g. >= 7200.084s)
+   - response_span_seconds: first-to-last successful HTTP response finished epoch span (e.g. < 7200s due to startup/tail)
+   - raw max_poll_gap_s computed directly from adjacent response finished epochs.
+4. Independently reports nodeFill process status (PARTIAL when not finished, never faking chain completeness).
+5. Parses API poll records strictly:
+   - Request started is NOT first seen; HTTP finished response time is actual first sighting.
+   - Missing http_status is NEVER assumed to be 200 (treated as HTTP error / invalid).
+   - Missing initial metadata NEVER hardcodes official timestamp; missing epoch yields UNKNOWN.
+6. Analyzes Canonical ABI decoded schedules:
+   - Exact per-token integer amounts without unit mixing or USD pegs.
+   - Orders not covered by Canonical ABI are explicitly labeled ABI_NOT_COVERED_UNKNOWN, NEVER silently set to 0.
+7. Decodes on-chain Fill events strictly:
+   - Canonical reactor address, exact 4 topics, dirty padding check on addresses.
+   - Data uint256 nonce.
+   - Exact boolean False removed mandatory (string "false" or missing -> INVALID_FIELD).
+   - Duplicate logs with conflicting payloads permanently poison the identity key.
+   - Parent header and log metadata strictly checked.
+8. Distinguishes absolute block positions from durations:
+   - decay_start_block_positions lists absolute block heights.
+   - observed_head_to_decay_blocks computed from observed first head block;
+     set to 0 if exclusiveFiller is zero address or sourceoverride present;
+     set to UNKNOWN if head block missing; never estimated via createdAt.
+9. Detects degeneracies (denominator ~ 0 or n too small) and excludes them from total verdict.
+10. Assembles all verdicts dynamically from criteria variables (NO pre-written static conclusion prose).
 """
 
 import sys
@@ -29,6 +39,7 @@ import os
 import json
 import hashlib
 import argparse
+import shutil
 from typing import Dict, Any, List, Optional, Tuple, Set
 from dataclasses import dataclass, field, asdict
 
@@ -38,6 +49,7 @@ ROBINHOOD_HEX_CHAIN_ID = "0x1237"
 REACTOR_ADDRESS_CANONICAL = "0x000000007a1c8e570011eedf86a2a35593013cba".lower()
 QUOTER_ADDRESS_CANONICAL = "0x00000000a3db63df9078cbf3df88b4cadd5a7f58".lower()
 PERMIT2_ADDRESS_CANONICAL = "0x000000000022d473030f116ddee9f6b43ac78ba3".lower()
+ZERO_ADDRESS = "0x0000000000000000000000000000000000000000".lower()
 
 # Topic0 from official BaseReactor.sol: Fill(bytes32,address,address,uint256)
 FILL_EVENT_TOPIC0 = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66".lower()
@@ -137,6 +149,42 @@ def compute_file_sha256(path: str) -> Tuple[int, str]:
     return total_bytes, hasher.hexdigest()
 
 
+def freeze_file_to_out(source_path: str, out_inputs_dir: str) -> Dict[str, Any]:
+    """
+    Copies a source input file verbatim (preserving exact newlines and byte count)
+    to the target output directory and returns byte count and SHA-256 manifest.
+    """
+    if not os.path.exists(source_path):
+        return {
+            "source_path": source_path,
+            "local_copy_path": None,
+            "bytes": 0,
+            "sha256": "FILE_NOT_FOUND",
+            "verified": False,
+        }
+
+    os.makedirs(out_inputs_dir, exist_ok=True)
+    basename = os.path.basename(source_path)
+    target_path = os.path.join(out_inputs_dir, basename)
+
+    # Read binary bytes and write verbatim
+    with open(source_path, "rb") as src, open(target_path, "wb") as dst:
+        while chunk := src.read(65536):
+            dst.write(chunk)
+
+    src_bytes, src_sha = compute_file_sha256(source_path)
+    dst_bytes, dst_sha = compute_file_sha256(target_path)
+    verified = (src_bytes == dst_bytes and src_sha == dst_sha)
+
+    return {
+        "source_path": source_path,
+        "local_copy_path": target_path,
+        "bytes": src_bytes,
+        "sha256": src_sha,
+        "verified": verified,
+    }
+
+
 @dataclass
 class DecodedFill:
     order_hash: str
@@ -163,8 +211,8 @@ class ApiOrderRecord:
     nonce: str
     created_at: Optional[int]
     deadline: Optional[int]
-    first_seen_epoch: float
-    last_seen_epoch: float
+    first_seen_epoch: Optional[float]
+    last_seen_epoch: Optional[float]
     seen_poll_count: int
     cosigner_decay_start_block: Optional[int]
     cosigner_exclusive_filler: Optional[str]
@@ -345,7 +393,6 @@ def process_and_dedup_fill_logs(
             continue
 
         # Header and log metadata agreement check:
-        # Check against existing block records
         bhash = decoded.block_hash
         if bhash in known_blocks:
             kb = known_blocks[bhash]
@@ -400,8 +447,11 @@ def analyze_api_poll_stream(
 ) -> Tuple[Dict[str, ApiOrderRecord], Dict[str, ApiOrderRecord], Dict[str, Any]]:
     """
     Analyzes API poll stream and initial order sample separately.
-    Enforces rule: Request started is NOT first seen; HTTP finished response time is actual first sighting.
-    createdAt is serverwall timestamp; clientwall offset is UNKNOWN.
+    Enforces rules:
+    - Request started is NOT first seen; HTTP finished response time is actual first sighting.
+    - Missing initial metadata NEVER hardcodes official timestamp (yields None / UNKNOWN).
+    - Missing http_status is NEVER assumed to be 200 (counted as error).
+    - Raw poll gaps are computed strictly from adjacent finished_epoch timestamps.
     """
     initial_orders_by_hash: Dict[str, ApiOrderRecord] = {}
     if initial_sample_orders:
@@ -419,8 +469,8 @@ def analyze_api_poll_stream(
                 nonce=str(ord_dict.get("nonce", "")),
                 created_at=ord_dict.get("createdAt"),
                 deadline=ord_dict.get("deadline"),
-                first_seen_epoch=initial_observed_epoch if initial_observed_epoch is not None else 0.0,
-                last_seen_epoch=initial_observed_epoch if initial_observed_epoch is not None else 0.0,
+                first_seen_epoch=initial_observed_epoch,
+                last_seen_epoch=initial_observed_epoch,
                 seen_poll_count=0,
                 cosigner_decay_start_block=cosigner_data.get("decayStartBlock"),
                 cosigner_exclusive_filler=clean_hex(cosigner_data.get("exclusiveFiller", "")),
@@ -443,33 +493,41 @@ def analyze_api_poll_stream(
     pollstream_orders_by_hash: Dict[str, ApiOrderRecord] = {}
     current_visible_hashes: Set[str] = set()
 
-    start_epoch = None
-    last_epoch = None
+    first_successful_response_epoch: Optional[float] = None
+    last_successful_response_epoch: Optional[float] = None
+    prev_finished_epoch: Optional[float] = None
 
     for poll in poll_records:
-        status = poll.get("http_status", 200)
-        if status == 200:
+        # Rule: missing http_status is NEVER assumed to be 200!
+        status_val = poll.get("http_status")
+        is_ok = (isinstance(status_val, int) and not isinstance(status_val, bool) and status_val == 200)
+
+        if is_ok:
             http_200 += 1
         else:
             http_errors += 1
 
-        gap = poll.get("poll_gap_s")
-        if gap is not None:
-            max_gap_s = max(max_gap_s, float(gap))
-            if float(gap) > 5.0:
-                gap_exceeded_count += 1
+        # Finished epoch is actual observation time; request start is NOT first seen
+        finished_raw = poll.get("finished_epoch")
+        poll_finished = float(finished_raw) if finished_raw is not None else None
 
-        # Finished epoch is actual observation time; started_epoch is lower bound
-        poll_finished = poll.get("finished_epoch")
-        poll_start = poll.get("started_epoch")
-        obs_time = poll_finished if poll_finished is not None else poll_start
+        # Compute raw gap from adjacent finished epochs
+        if poll_finished is not None:
+            if prev_finished_epoch is not None:
+                gap = poll_finished - prev_finished_epoch
+                if gap >= 0.0:
+                    max_gap_s = max(max_gap_s, gap)
+                    if gap > 5.0:
+                        gap_exceeded_count += 1
+            prev_finished_epoch = poll_finished
 
-        if obs_time is not None:
-            if start_epoch is None:
-                start_epoch = float(obs_time)
-            last_epoch = float(obs_time)
+            if is_ok:
+                if first_successful_response_epoch is None:
+                    first_successful_response_epoch = poll_finished
+                last_successful_response_epoch = poll_finished
 
-        raw_orders = poll.get("raw_response", {}).get("orders", [])
+        # Process orders only if response is successful or payload present
+        raw_orders = poll.get("raw_response", {}).get("orders", []) if isinstance(poll.get("raw_response"), dict) else []
         if len(raw_orders) >= API_CACHE_LIMIT:
             cache_cap_50_hits += 1
 
@@ -495,7 +553,7 @@ def analyze_api_poll_stream(
             encoded_order = ord_dict.get("encodedOrder", "")
             signature = ord_dict.get("signature", "")
 
-            curr_epoch = float(obs_time) if obs_time is not None else 0.0
+            curr_epoch = poll_finished
 
             if ohash not in pollstream_orders_by_hash:
                 pollstream_orders_by_hash[ohash] = ApiOrderRecord(
@@ -532,14 +590,22 @@ def analyze_api_poll_stream(
 
         current_visible_hashes = new_visible_hashes
 
-    elapsed_s = 0.0
-    if start_epoch is not None and last_epoch is not None:
-        elapsed_s = last_epoch - start_epoch
+    response_span_s = 0.0
+    if first_successful_response_epoch is not None and last_successful_response_epoch is not None:
+        response_span_s = last_successful_response_epoch - first_successful_response_epoch
+
+    elapsed_s = response_span_s
+    if elapsed_s == 0.0 and len(poll_records) >= 2:
+        first_p = poll_records[0].get("finished_epoch", poll_records[0].get("started_epoch"))
+        last_p = poll_records[-1].get("finished_epoch", poll_records[-1].get("started_epoch"))
+        if first_p is not None and last_p is not None:
+            elapsed_s = float(last_p) - float(first_p)
 
     combined_hashes = set(initial_orders_by_hash.keys()) | set(pollstream_orders_by_hash.keys())
 
     stats = {
         "initial_sample_count": len(initial_orders_by_hash),
+        "initial_observed_epoch": initial_observed_epoch,
         "pollstream_polls_total": total_polls,
         "pollstream_http_200": http_200,
         "pollstream_http_errors": http_errors,
@@ -548,10 +614,11 @@ def analyze_api_poll_stream(
         "pollstream_cache_cap_50_hits": cache_cap_50_hits,
         "pollstream_unique_orders": len(pollstream_orders_by_hash),
         "combined_unique_api_orders": len(combined_hashes),
+        "first_successful_response_epoch": first_successful_response_epoch,
+        "last_successful_response_epoch": last_successful_response_epoch,
+        "response_span_seconds": response_span_s,
         "api_elapsed_seconds": elapsed_s,
-        "api_ge_2h": elapsed_s >= MIN_DURATION_SECONDS,
-        "first_poll_epoch": start_epoch,
-        "last_poll_epoch": last_epoch,
+        "api_ge_2h": (elapsed_s >= MIN_DURATION_SECONDS),
     }
     return initial_orders_by_hash, pollstream_orders_by_hash, stats
 
@@ -622,12 +689,18 @@ def reconcile_final_window(
     frozen_manifest: Dict[str, Any],
     runtime_probe_meta: Dict[str, Any],
     window_timing_meta: Dict[str, Any],
+    observer_verification: Optional[Dict[str, Any]] = None,
+    fill_process_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Main aggregator logic: joins API orders to on-chain fills, enforces canonical ABI token curves,
     calculates exact integer metrics without USD peg, determines exclusivity and decay splits,
     audits degeneracies, and constructs dynamic criteria-driven verdicts.
     """
+    if observer_verification is None:
+        observer_verification = {}
+    if fill_process_meta is None:
+        fill_process_meta = {}
     fills_by_hash: Dict[str, DecodedFill] = {}
     for f in decoded_fills:
         fills_by_hash[f.order_hash.lower()] = f
@@ -646,7 +719,10 @@ def reconcile_final_window(
     filler_matches_exclusive_false = 0
     filler_matches_exclusive_unknown = 0
 
-    exclusive_duration_in_blocks_list: List[int] = []
+    # decay_start_block_positions records absolute block heights (~83200000)
+    decay_start_block_positions_list: List[int] = []
+    # observed_head_to_decay_blocks records observed head to decay blocks difference
+    observed_head_to_decay_blocks_list: List[Any] = []
 
     # Per-token aggregations (integer raw amounts per token, no unit mixing, no USD peg)
     token_input_counts: Dict[str, int] = {}
@@ -654,38 +730,59 @@ def reconcile_final_window(
     token_output_counts: Dict[str, int] = {}
     token_output_raw_amounts: Dict[str, int] = {}
 
+    abi_covered_orders = 0
+    abi_uncovered_orders = 0
+
+    first_head_block = slice_coverage.get("min_block")
+
     pop_a_rows: List[Dict[str, Any]] = []
     matched_fill_hashes: Set[str] = set()
 
     for ohash, orec in combined_api_orders.items():
-        abi_data = canonical_abi_orders.get(ohash.lower(), {})
-        
-        # Token metrics extraction from Canonical ABI
-        inp = abi_data.get("input", {})
-        inp_token = clean_hex(inp.get("token", ""))
-        inp_start_amount = parse_int_safe(inp.get("start_amount"))
-        if inp_token:
-            token_input_counts[inp_token] = token_input_counts.get(inp_token, 0) + 1
-            if inp_start_amount is not None:
-                token_input_raw_amounts[inp_token] = token_input_raw_amounts.get(inp_token, 0) + inp_start_amount
+        is_abi_covered = (ohash.lower() in canonical_abi_orders)
+        if is_abi_covered:
+            abi_covered_orders += 1
+            abi_data = canonical_abi_orders[ohash.lower()]
+            inp = abi_data.get("input", {})
+            inp_token = clean_hex(inp.get("token", ""))
+            inp_start_amount = parse_int_safe(inp.get("start_amount"))
+            if inp_token:
+                token_input_counts[inp_token] = token_input_counts.get(inp_token, 0) + 1
+                if inp_start_amount is not None:
+                    token_input_raw_amounts[inp_token] = token_input_raw_amounts.get(inp_token, 0) + inp_start_amount
 
-        for out in abi_data.get("outputs", []):
-            out_token = clean_hex(out.get("token", ""))
-            out_start_amount = parse_int_safe(out.get("start_amount"))
-            if out_token:
-                token_output_counts[out_token] = token_output_counts.get(out_token, 0) + 1
-                if out_start_amount is not None:
-                    token_output_raw_amounts[out_token] = token_output_raw_amounts.get(out_token, 0) + out_start_amount
+            for out in abi_data.get("outputs", []):
+                out_token = clean_hex(out.get("token", ""))
+                out_start_amount = parse_int_safe(out.get("start_amount"))
+                if out_token:
+                    token_output_counts[out_token] = token_output_counts.get(out_token, 0) + 1
+                    if out_start_amount is not None:
+                        token_output_raw_amounts[out_token] = token_output_raw_amounts.get(out_token, 0) + out_start_amount
+            abi_coverage_status = "CANONICAL_DECODED"
+        else:
+            abi_uncovered_orders += 1
+            abi_coverage_status = "ABI_NOT_COVERED_UNKNOWN"
 
-        # Exclusive duration in blocks from cosigner data / curve
+        # Decay start block position (absolute block)
         decay_start_b = orec.cosigner_decay_start_block
         if decay_start_b is not None:
-            # We record the decay_start_block value as integer block position
             try:
                 dsb_val = int(decay_start_b)
-                exclusive_duration_in_blocks_list.append(dsb_val)
+                decay_start_block_positions_list.append(dsb_val)
+
+                # Compute observed_head_to_decay_blocks
+                # If exclusiveFiller is zero address or sourceoverride present, exclusive window is 0
+                has_zero_exclusive = (orec.cosigner_exclusive_filler and orec.cosigner_exclusive_filler.lower() == ZERO_ADDRESS)
+                has_input_override = bool(orec.cosigner_input_override)
+                if has_zero_exclusive or has_input_override:
+                    observed_head_decay = 0
+                elif first_head_block is not None:
+                    observed_head_decay = dsb_val - first_head_block
+                else:
+                    observed_head_decay = "UNKNOWN"
+                observed_head_to_decay_blocks_list.append(observed_head_decay)
             except (ValueError, TypeError):
-                pass
+                observed_head_to_decay_blocks_list.append("UNKNOWN")
 
         if ohash.lower() in fills_by_hash:
             fill = fills_by_hash[ohash.lower()]
@@ -704,14 +801,14 @@ def reconcile_final_window(
                     "nonce_matches": nonce_matches,
                     "matched_fill_block": fill.block_number,
                     "matched_fill_tx": fill.tx_hash,
+                    "abi_coverage": abi_coverage_status,
                 })
                 continue
 
             pop_a_matched_fills += 1
             matched_fill_hashes.add(fill.order_hash.lower())
 
-            # Exclusivity & Timing Classification:
-            # fill_block - decay_start <= 0 vs > 0
+            # Exclusivity & Timing Classification: fill_block - decay_start <= 0 vs > 0
             if decay_start_b is None or decay_start_b == "UNKNOWN":
                 timing_cat = "UNKNOWN"
                 timing_unknown_count += 1
@@ -748,9 +845,9 @@ def reconcile_final_window(
                 "order_hash": ohash,
                 "swapper": orec.swapper,
                 "created_at_api": orec.created_at if orec.created_at is not None else "UNKNOWN",
-                "client_wall_offset": "UNKNOWN",  # Serverwall vs clientwall offset cannot be guessed
-                "first_seen_epoch": orec.first_seen_epoch,
-                "last_seen_epoch": orec.last_seen_epoch,
+                "client_wall_offset": "UNKNOWN",
+                "first_seen_epoch": orec.first_seen_epoch if orec.first_seen_epoch is not None else "UNKNOWN",
+                "last_seen_epoch": orec.last_seen_epoch if orec.last_seen_epoch is not None else "UNKNOWN",
                 "seen_poll_count": orec.seen_poll_count,
                 "decay_start_block": decay_start_b if decay_start_b is not None else "UNKNOWN",
                 "exclusive_filler": orec.cosigner_exclusive_filler if orec.cosigner_exclusive_filler else "UNKNOWN",
@@ -761,13 +858,13 @@ def reconcile_final_window(
                 "block_minus_decay": block_minus_decay,
                 "timing_classification": timing_cat,
                 "filler_matches_api_exclusive": filler_matches_label,
-                "softoverride": "UNKNOWN",  # not captured directly from chain state
-                "sourcegas": "UNKNOWN",     # not captured directly
+                "softoverride": "UNKNOWN",
+                "sourcegas": "UNKNOWN",
                 "reconciliation_category": f"MATCHED_{timing_cat}",
+                "abi_coverage": abi_coverage_status,
             })
         else:
-            # Orders not matched Fill at cutoff:
-            # Cannot infer filled!
+            # Orders not matched Fill at cutoff: Cannot infer filled!
             if orec.disappeared_from_api:
                 pop_a_disappeared_not_filled += 1
                 cat = "DISAPPEARED_NOT_FILLED"
@@ -780,8 +877,8 @@ def reconcile_final_window(
                 "swapper": orec.swapper,
                 "created_at_api": orec.created_at if orec.created_at is not None else "UNKNOWN",
                 "client_wall_offset": "UNKNOWN",
-                "first_seen_epoch": orec.first_seen_epoch,
-                "last_seen_epoch": orec.last_seen_epoch,
+                "first_seen_epoch": orec.first_seen_epoch if orec.first_seen_epoch is not None else "UNKNOWN",
+                "last_seen_epoch": orec.last_seen_epoch if orec.last_seen_epoch is not None else "UNKNOWN",
                 "seen_poll_count": orec.seen_poll_count,
                 "decay_start_block": decay_start_b if decay_start_b is not None else "UNKNOWN",
                 "exclusive_filler": orec.cosigner_exclusive_filler if orec.cosigner_exclusive_filler else "UNKNOWN",
@@ -795,7 +892,8 @@ def reconcile_final_window(
                 "softoverride": "UNKNOWN",
                 "sourcegas": "UNKNOWN",
                 "reconciliation_category": cat,
-                "cutoff_status": "UNKNOWN",  # not matched Fill at cutoff UNKNOWN unless continuous all blocks
+                "cutoff_status": "UNKNOWN",
+                "abi_coverage": abi_coverage_status,
             })
 
     # Population B Partitioning (On-chain fills without API observation)
@@ -821,29 +919,53 @@ def reconcile_final_window(
     timing_split_degenerate = (pop_a_matched_fills == 0)
     slice_continuity_degenerate = (slice_coverage.get("total_slices", 0) == 0)
 
-    # Numerical Verdicts and Duration
-    elapsed_s = api_stats["api_elapsed_seconds"]
-    elapsed_diff = elapsed_s - MIN_DURATION_SECONDS
-    ge_2h = api_stats["api_ge_2h"]
+    # Duration metrics: dual-metric runtime vs response span
+    runtime_wall_s = window_timing_meta.get("runtime_wall_seconds")
+    if runtime_wall_s is None:
+        runtime_wall_s = api_stats.get("api_elapsed_seconds", 0.0)
+    runtime_diff = runtime_wall_s - MIN_DURATION_SECONDS
+    runtime_ge_2h = (runtime_wall_s >= MIN_DURATION_SECONDS)
 
-    is_interim = window_timing_meta.get("is_interim", not ge_2h)
+    response_span_s = api_stats.get("response_span_seconds", 0.0)
+    response_span_diff = response_span_s - MIN_DURATION_SECONDS
 
-    # Walltime conversion explanation:
+    is_interim = window_timing_meta.get("is_interim", not runtime_ge_2h)
+    observer_certified = observer_verification.get("certified", False)
+
     walltime_conversion_note = "无法折算，原因是Robinhood链的出块间隔受网络与排序器动态影响，无确定固定秒数映射关系"
 
-    # Assemble dynamic criteria verdicts (NO pre-written conclusion strings!)
+    # Assemble dynamic criteria verdicts (NO static pre-written conclusion strings!)
+    verdict_met = (runtime_ge_2h and (observer_certified or not observer_verification.get("observer_final_supplied", False)) and not is_interim)
     verdicts = {
         "window_duration_criterion": {
-            "elapsed_seconds": elapsed_s,
+            "runtime_wall_seconds": runtime_wall_s,
+            "response_span_seconds": response_span_s,
             "required_seconds": MIN_DURATION_SECONDS,
-            "difference_seconds": elapsed_diff,
-            "verdict_met": ge_2h,
+            "runtime_diff_seconds": runtime_diff,
+            "response_span_diff_seconds": response_span_diff,
+            "difference_seconds": runtime_diff,
+            "verdict_met": verdict_met,
+            "runtime_ge_2h": runtime_ge_2h,
+            "observer_certified": observer_certified,
             "is_interim": is_interim,
-            "planned_deadline_gap_note": "API planned deadline 10:52:07Z, nodegate 11:02:11Z, Fill process 11:04:28Z; final 2m17s gap possible",
+            "conservation_status": observer_verification.get("conservation_status", "UNKNOWN"),
             "verdict_prose": (
-                f"2小时连续采集窗口要求: {'已达标' if ge_2h else '未达标(进行中/部分指标)'} "
-                f"(实测观察时长 {elapsed_s:.1f}s, 要求 {MIN_DURATION_SECONDS:.1f}s, 差值 {elapsed_diff:+.1f}s, "
-                f"状态: {'FINAL_SUCCEEDED' if ge_2h and not is_interim else 'IN_PROGRESS_PARTIAL'})"
+                f"2小时连续采集窗口审计: {'已达标' if verdict_met else '未达标(进行中/部分指标)'} "
+                f"(观察器真实运行时长 {runtime_wall_s:.3f}s, 要求 {MIN_DURATION_SECONDS:.1f}s, 差值 {runtime_diff:+.3f}s, "
+                f"状态: {'FINAL_SUCCEEDED' if verdict_met else 'IN_PROGRESS_PARTIAL'})；"
+                f"首末HTTP成功响应跨度 {response_span_s:.3f}s (差值 {response_span_diff:+.3f}s, "
+                f"因启动与停止延迟略低于运行时长，双口径独立核准不混淆)；"
+                f"最大有效轮询间隔 {api_stats.get('pollstream_max_gap_s', 0.0):.3f}s"
+            )
+        },
+        "fill_process_status": {
+            "fill_status": fill_process_meta.get("status", "PARTIAL"),
+            "fill_elapsed_seconds": fill_process_meta.get("elapsed_s", 0.0),
+            "fill_cursor": fill_process_meta.get("cursor", "UNKNOWN"),
+            "verdict_prose": (
+                f"链上Fill采集状态: {fill_process_meta.get('status', 'PARTIAL')} "
+                f"(进程运行时长 {fill_process_meta.get('elapsed_s', 0.0):.1f}s, 当前游标 {fill_process_meta.get('cursor', 'UNKNOWN')}, "
+                f"尚未全部收敛，严禁推断为完整chainfinal)"
             )
         },
         "api_cache_cap_criterion": {
@@ -869,8 +991,9 @@ def reconcile_final_window(
                 f"未知={filler_matches_exclusive_unknown}"
             )
         },
-        "walltime_conversion": {
-            "exclusive_duration_in_blocks_count": len(exclusive_duration_in_blocks_list),
+        "decay_and_head_block_metrics": {
+            "decay_start_block_positions_count": len(decay_start_block_positions_list),
+            "observed_head_to_decay_blocks_count": len(observed_head_to_decay_blocks_list),
             "conversion_status": "UNCONVERTED",
             "conversion_note": walltime_conversion_note,
         },
@@ -879,6 +1002,15 @@ def reconcile_final_window(
             "sourcegas": "UNKNOWN",
             "dollar_per_hour": "UNKNOWN",
             "runtime_fillability_or_zero_ev": "NEVER_CERTIFY_FILLABLE_ZERO_EV",
+        },
+        "abi_coverage_summary": {
+            "abi_covered_orders": abi_covered_orders,
+            "abi_uncovered_orders": abi_uncovered_orders,
+            "uncovered_policy": "EXPLICIT_UNKNOWN_NEVER_ZERO",
+            "verdict_prose": (
+                f"Canonical ABI覆盖情况: 已覆盖 {abi_covered_orders} 笔, "
+                f"未覆盖 {abi_uncovered_orders} 笔 (未覆盖订单的token与调度参数显式标为UNKNOWN，绝不静默记为0)"
+            )
         },
         "right_and_left_censor_audit": {
             "right_censor_cutoff_orders_unknown": pop_a_unfilled_active,
@@ -893,14 +1025,14 @@ def reconcile_final_window(
             "negative_verdict_acceptable": True,
             "verdict_prose": (
                 f"综合核准裁决: 判定结果为未达完全生产闭环 (此为客观事实，不予粉饰)。"
-                f"实测采集时长 {elapsed_s:.1f}s (要求 7200.0s, 差值 {elapsed_diff:+.1f}s)；"
+                f"API观察器运行时长 {runtime_wall_s:.3f}s (守恒验证: {observer_verification.get('conservation_status', 'UNKNOWN')})；"
+                f"链上Fill状态 {fill_process_meta.get('status', 'PARTIAL')}；"
                 f"API订单 {pop_a_total} 笔，链上Fill {len(decoded_fills)} 笔，匹配 {pop_a_matched_fills} 笔，"
                 f"独立链上Fill总体B {pop_b_total} 笔；未捕获维度(美元收益/Gas/软重写)均为 UNKNOWN"
             )
         }
     }
 
-    # Token summary structure
     all_tokens = set(token_input_counts.keys()) | set(token_output_counts.keys())
     token_metrics_summary = []
     for t in sorted(all_tokens):
@@ -916,14 +1048,23 @@ def reconcile_final_window(
         "frozen_manifest": frozen_manifest,
         "runtime_probe": runtime_probe_meta,
         "window_timing": {
-            "api_elapsed_seconds": elapsed_s,
-            "api_ge_2h": ge_2h,
+            "runtime_wall_seconds": runtime_wall_s,
+            "response_span_seconds": response_span_s,
+            "required_seconds": MIN_DURATION_SECONDS,
+            "runtime_diff_seconds": runtime_diff,
+            "response_span_diff_seconds": response_span_diff,
+            "difference_to_2h_seconds": runtime_diff,
+            "api_elapsed_seconds": runtime_wall_s,
+            "api_ge_2h": runtime_ge_2h,
+            "runtime_ge_2h": runtime_ge_2h,
             "is_interim": is_interim,
-            "difference_to_2h_seconds": elapsed_diff,
-            "first_poll_epoch": api_stats.get("first_poll_epoch"),
-            "last_poll_epoch": api_stats.get("last_poll_epoch"),
-            "planned_vs_head_gap": "API deadline 10:52:07Z vs nodegate 11:02:11Z vs Fill 11:04:28Z (2m17s gap possible)",
+            "first_successful_response_epoch": api_stats.get("first_successful_response_epoch"),
+            "last_successful_response_epoch": api_stats.get("last_successful_response_epoch"),
+            "max_poll_gap_s": api_stats.get("pollstream_max_gap_s"),
+            "planned_vs_head_gap": "API planned deadline 10:52:07Z vs nodegate 11:02:11Z vs Fill 11:04:28Z (2m17s gap possible)",
         },
+        "observer_verification": observer_verification,
+        "fill_process_status": fill_process_meta,
         "api_stats": api_stats,
         "chain_log_stats": chain_log_stats,
         "slice_coverage": slice_coverage,
@@ -944,11 +1085,16 @@ def reconcile_final_window(
             "filler_matches_exclusive_true": filler_matches_exclusive_true,
             "filler_matches_exclusive_false": filler_matches_exclusive_false,
             "filler_matches_exclusive_unknown": filler_matches_exclusive_unknown,
-            "exclusive_duration_in_blocks": exclusive_duration_in_blocks_list,
-            "exclusive_duration_walltime": "UNKNOWN",
+            "decay_start_block_positions": decay_start_block_positions_list,
+            "exclusive_duration_in_blocks": decay_start_block_positions_list,  # backwards compatibility alias
+            "observed_head_to_decay_blocks": observed_head_to_decay_blocks_list,
             "dollar_per_hour": "UNKNOWN",
             "softoverride": "UNKNOWN",
             "sourcegas": "UNKNOWN",
+        },
+        "abi_coverage": {
+            "covered_orders": abi_covered_orders,
+            "uncovered_orders": abi_uncovered_orders,
         },
         "token_metrics": token_metrics_summary,
         "degeneracies": {
@@ -969,6 +1115,7 @@ def run_window_aggregation(
     initial_metadata_file: str,
     raw_slices_file: str,
     abi_check_file: str,
+    observer_final_file: Optional[str] = None,
     runtime_probe_file: Optional[str] = None,
     observer_progress_file: Optional[str] = None,
     observer_state_file: Optional[str] = None,
@@ -980,9 +1127,21 @@ def run_window_aggregation(
 ) -> Dict[str, Any]:
     """
     Executes complete offline final-window reconciliation using injected input paths.
+    Freezes exact inputs and writes local replicas with newline preservation into out_dir.
     """
-    # 1. Freeze input files and collect SHA-256
-    frozen_manifest = {}
+    # Auto-detect observer_final_file if not provided but exists in observer folder
+    if not observer_final_file:
+        cand_dir = os.path.dirname(api_poll_file)
+        for cand_name in ["sampler_final.json", "final.json"]:
+            cand_p = os.path.join(cand_dir, cand_name)
+            if os.path.exists(cand_p):
+                observer_final_file = cand_p
+                break
+
+    # 1. Freeze input files and copy to out_dir/frozen_inputs
+    frozen_manifest: Dict[str, Any] = {}
+    out_inputs_dir = os.path.join(out_dir, "frozen_inputs") if out_dir else None
+
     inputs_to_freeze = {
         "api_poll_file": api_poll_file,
         "initial_response_file": initial_response_file,
@@ -991,6 +1150,7 @@ def run_window_aggregation(
         "abi_check_file": abi_check_file,
     }
     optional_inputs = {
+        "observer_final_file": observer_final_file,
         "runtime_probe_file": runtime_probe_file,
         "observer_progress_file": observer_progress_file,
         "observer_state_file": observer_state_file,
@@ -1004,12 +1164,17 @@ def run_window_aggregation(
             inputs_to_freeze[k] = p
 
     for name, p in inputs_to_freeze.items():
-        b_len, sha = compute_file_sha256(p)
-        frozen_manifest[name] = {
-            "path": p,
-            "bytes": b_len,
-            "sha256": sha,
-        }
+        if out_inputs_dir:
+            frozen_manifest[name] = freeze_file_to_out(p, out_inputs_dir)
+        else:
+            b_len, sha = compute_file_sha256(p)
+            frozen_manifest[name] = {
+                "source_path": p,
+                "local_copy_path": None,
+                "bytes": b_len,
+                "sha256": sha,
+                "verified": b_len > 0 and sha != "FILE_NOT_FOUND",
+            }
 
     # 2. Ingest Initial API Sample & Metadata
     initial_orders = []
@@ -1021,14 +1186,17 @@ def run_window_aggregation(
             except json.JSONDecodeError:
                 initial_orders = []
 
-    initial_finished_epoch = 1791449363.430625  # Official observed timestamp
+    # Rule: Missing metadata NEVER hardcodes official timestamp!
+    initial_finished_epoch: Optional[float] = None
     if os.path.exists(initial_metadata_file):
         with open(initial_metadata_file, "r") as f:
             try:
                 meta = json.load(f)
-                initial_finished_epoch = meta.get("finished_epoch", initial_finished_epoch)
-            except json.JSONDecodeError:
-                pass
+                val = meta.get("finished_epoch")
+                if val is not None:
+                    initial_finished_epoch = float(val)
+            except (json.JSONDecodeError, ValueError, TypeError):
+                initial_finished_epoch = None
 
     # 3. Ingest API Poll Stream
     poll_records = []
@@ -1071,7 +1239,92 @@ def run_window_aggregation(
             except json.JSONDecodeError:
                 pass
 
-    # 6. Runtime Probe & Bytecode Verification
+    # 6. Verify Observer Final and State Conservation
+    observer_verification = {
+        "observer_final_supplied": False,
+        "certified": False,
+        "elapsed_s": 0.0,
+        "stop": "NONE",
+        "counts": {},
+        "conservation_status": "NO_FINAL_FILE",
+        "mismatches": [],
+    }
+    runtime_wall_s = 0.0
+
+    if observer_final_file and os.path.exists(observer_final_file):
+        observer_verification["observer_final_supplied"] = True
+        try:
+            with open(observer_final_file, "r") as f:
+                final_data = json.load(f)
+            f_elapsed = float(final_data.get("elapsed_s", 0.0))
+            f_stop = final_data.get("stop", "")
+            f_counts = final_data.get("counts", {})
+            f_polls = f_counts.get("polls", 0)
+            f_http_ok = f_counts.get("http_ok", 0)
+            f_http_err = f_counts.get("http_error", 0)
+
+            runtime_wall_s = f_elapsed
+            observer_verification["elapsed_s"] = f_elapsed
+            observer_verification["stop"] = f_stop
+            observer_verification["counts"] = f_counts
+
+            # Conservation check
+            mismatches = []
+            if f_polls != len(poll_records):
+                mismatches.append(f"polls count mismatch: final={f_polls} vs poll_records={len(poll_records)}")
+            if f_http_ok != api_stats["pollstream_http_200"]:
+                mismatches.append(f"http_ok mismatch: final={f_http_ok} vs actual={api_stats['pollstream_http_200']}")
+            if f_http_err != api_stats["pollstream_http_errors"]:
+                mismatches.append(f"http_error mismatch: final={f_http_err} vs actual={api_stats['pollstream_http_errors']}")
+
+            # Verify state if provided
+            if observer_state_file and os.path.exists(observer_state_file):
+                try:
+                    with open(observer_state_file, "r") as sf:
+                        st_data = json.load(sf)
+                    st_started = st_data.get("started_epoch")
+                    if st_started is not None and abs(st_started - final_data.get("started_epoch", 0.0)) > 1e-3:
+                        mismatches.append("started_epoch mismatch between state and final")
+                except Exception:
+                    pass
+
+            observer_verification["mismatches"] = mismatches
+            if len(mismatches) == 0 and f_elapsed >= MIN_DURATION_SECONDS and f_stop == "BUDGET_7200S":
+                observer_verification["certified"] = True
+                observer_verification["conservation_status"] = "STRICT_CONSERVED_CERTIFIED"
+            else:
+                observer_verification["certified"] = False
+                observer_verification["conservation_status"] = "CONSERVATION_OR_BUDGET_FAILED"
+        except Exception as e:
+            observer_verification["conservation_status"] = f"FINAL_READ_ERROR: {str(e)}"
+    elif observer_state_file and os.path.exists(observer_state_file):
+        # Observer state alone NEVER certifies completion!
+        observer_verification["conservation_status"] = "STATE_ALONE_NOT_CERTIFIED"
+
+    # 7. Fill Process Status Evaluation
+    fill_process_meta = {
+        "status": "PARTIAL",
+        "elapsed_s": 0.0,
+        "cursor": "UNKNOWN",
+        "chain_final_complete": False,
+    }
+    if fill_progress_file and os.path.exists(fill_progress_file):
+        try:
+            with open(fill_progress_file, "r") as f:
+                fp_data = json.load(f)
+            fill_process_meta["elapsed_s"] = float(fp_data.get("elapsed_s", 0.0))
+            fill_process_meta["cursor"] = fp_data.get("cursor_next", "UNKNOWN")
+            # If fill elapsed < 7200s, it's explicitly PARTIAL
+            if fill_process_meta["elapsed_s"] >= MIN_DURATION_SECONDS:
+                fill_process_meta["status"] = "FINISHED"
+                fill_process_meta["chain_final_complete"] = True
+            else:
+                fill_process_meta["status"] = "PARTIAL"
+                fill_process_meta["chain_final_complete"] = False
+        except Exception:
+            pass
+
+    # 8. Runtime Probe & Bytecode Verification
     runtime_probe_meta = {
         "chain_id": ROBINHOOD_CHAIN_ID,
         "reactor_address": REACTOR_ADDRESS_CANONICAL,
@@ -1095,14 +1348,15 @@ def run_window_aggregation(
             except json.JSONDecodeError:
                 pass
 
-    # 7. Window Timing & Interim State Determination
-    is_interim = not api_stats["api_ge_2h"]
+    # 9. Window Timing & Interim State Determination
+    # Succeeded >= 2h ONLY if observer certified succeeds!
+    is_interim = not (observer_verification["certified"] and runtime_wall_s >= MIN_DURATION_SECONDS)
     window_timing_meta = {
         "is_interim": is_interim,
-        "elapsed_seconds": api_stats["api_elapsed_seconds"],
+        "runtime_wall_seconds": runtime_wall_s,
     }
 
-    # 8. Reconcile and Generate Report
+    # 10. Reconcile and Generate Report
     report = reconcile_final_window(
         combined_api_orders=combined_api_orders,
         decoded_fills=decoded_fills,
@@ -1113,9 +1367,11 @@ def run_window_aggregation(
         frozen_manifest=frozen_manifest,
         runtime_probe_meta=runtime_probe_meta,
         window_timing_meta=window_timing_meta,
+        observer_verification=observer_verification,
+        fill_process_meta=fill_process_meta,
     )
 
-    # 9. Write outputs if out_dir specified
+    # 11. Write outputs if out_dir specified
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
         report_path = os.path.join(out_dir, "t009_uniswapx_window_final_report.json")
@@ -1152,6 +1408,7 @@ def main():
     parser.add_argument("--initial-metadata-file", required=True, help="Path to initial HTTP metadata JSON")
     parser.add_argument("--raw-slices-file", required=True, help="Path to raw slices JSONL")
     parser.add_argument("--abi-check-file", required=True, help="Path to Primary canonical ABI check JSON")
+    parser.add_argument("--observer-final-file", default=None, help="Path to observer final summary JSON (sampler_final.json / final.json)")
     parser.add_argument("--runtime-probe-file", default=None, help="Path to deployment probe JSON")
     parser.add_argument("--observer-progress-file", default=None, help="Path to observer progress JSON")
     parser.add_argument("--observer-state-file", default=None, help="Path to observer state JSON")
@@ -1169,6 +1426,7 @@ def main():
         initial_metadata_file=args.initial_metadata_file,
         raw_slices_file=args.raw_slices_file,
         abi_check_file=args.abi_check_file,
+        observer_final_file=args.observer_final_file,
         runtime_probe_file=args.runtime_probe_file,
         observer_progress_file=args.observer_progress_file,
         observer_state_file=args.observer_state_file,
@@ -1185,8 +1443,11 @@ def main():
     print("T009 UNISWAPX FINAL WINDOW AGGREGATION SUMMARY")
     print("=" * 70)
     print("Window Status:", "IN_PROGRESS (PARTIAL METRICS)" if report["window_timing"]["is_interim"] else "FINAL_COMPLETE")
-    print("Elapsed Seconds:", f"{report['window_timing']['api_elapsed_seconds']:.2f}s (Required: 7200.0s, Diff: {report['window_timing']['difference_to_2h_seconds']:+.2f}s)")
+    print("Observer Runtime:", f"{report['window_timing']['runtime_wall_seconds']:.2f}s (Required: 7200.0s, Diff: {report['window_timing']['runtime_diff_seconds']:+.2f}s, Certified: {report['observer_verification']['certified']})")
+    print("HTTP Response Span:", f"{report['window_timing']['response_span_seconds']:.2f}s (Max Gap: {report['window_timing']['max_poll_gap_s']:.2f}s)")
+    print("Node Fill Status:", f"{report['fill_process_status']['status']} (Elapsed: {report['fill_process_status']['elapsed_s']:.1f}s)")
     print("API Orders:", report["populations"]["pop_a_total"], f"(Initial: {report['api_stats']['initial_sample_count']}, Pollstream: {report['api_stats']['pollstream_unique_orders']})")
+    print("Canonical ABI Coverage:", f"Covered={report['abi_coverage']['covered_orders']}, Uncovered={report['abi_coverage']['uncovered_orders']}")
     print("Chain Fills Decoded:", report["chain_log_stats"]["valid"], f"(Raw: {report['chain_log_stats']['total_raw']}, Mismatches: {report['chain_log_stats']['header_metadata_mismatches']})")
     print("Matched Fills (Pop A):", report["populations"]["pop_a_matched_fills"])
     print("Unobserved Chain Fills (Pop B):", report["populations"]["pop_b_unobserved_fills"])
@@ -1195,7 +1456,7 @@ def main():
     print("Filler == Exclusive:", f"True={report['decision_counts']['filler_matches_exclusive_true']}, False={report['decision_counts']['filler_matches_exclusive_false']}, Unknown={report['decision_counts']['filler_matches_exclusive_unknown']}")
     print("Cutoff Unfilled Active:", report["populations"]["pop_a_unfilled_active_cutoff"], "(Status: UNKNOWN)")
     print("API Disappeared (Not Filled):", report["populations"]["pop_a_disappeared_not_filled"], "(Never inferred as filled)")
-    print("Walltime Conversion:", report["dynamic_verdicts"]["walltime_conversion"]["conversion_note"])
+    print("Walltime Conversion:", report["dynamic_verdicts"]["decay_and_head_block_metrics"]["conversion_note"])
     print("Overall Verdict:", v["overall_closure"]["verdict_prose"])
     print("=" * 70)
 
