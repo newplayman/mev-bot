@@ -23,10 +23,10 @@
 | 140 | caller → Morpho | 1,490,001,321,513,096 | 与 event repaidAssets 完全相等，偿还发生在抵押品到账之后 |
 | 141 | caller → `0x79cc…dc72` | 413,508,054,196,904 | 去向与受益人身份未知，不把它计为 caller/发起者利润 |
 
-单看 event，`seizedAssets - repaidAssets = 413,889,255,975,858 wei` 是路由成本前的同币毛差；实际 route 返回金额扣偿还后留下 413,508,054,196,904 wei，并有 381,201,778,954 wei 差额消耗。receipt 只证明流量与回执顺序，不证明未知 recipient 归属或其他隐藏现金流，也不证明这项差额属于最终执行者。
+单看 event，`seizedAssets - repaidAssets = 413,889,255,975,858 wei` 是路由成本前的同币毛差；实际 route 返回金额扣偿还后留下 413,508,054,196,904 wei，并有 381,201,778,954 wei WETH 净留在 route 地址（用途/归属未知）。receipt 只证明流量与回执顺序，不证明未知 recipient 归属或其他隐藏现金流，也不证明这项差额属于最终执行者。
 
 此前块的 WETH caller balance 文件记录为 0（`pre_liquidator_WETH_balance_confirmed.json`）。同一 `prebalance_metadata.json` 另记名为 `helper_USDC` 的结果为 259,787,627,206 raw，即按 USDC 6 位小数换算约 259,787.627206 USDC；但该值来自有合成 head 路由状态的历史 guard 暂定读取，且记录没有 holder 地址字段，所以它不是已证明的该交易执行合约余额，更不能据此断言本笔使用或持有了这笔 USDC。这个观察只能说明“原实现零资产库存”没有被现有证据证实，不能反向当作确定的库存事实。receipt 的 `tx.from` 是 `0xac72c49f1e847decfe3715e5e11d062abb75bb7e`，`to` 是 caller 合约 `0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182`；receipt 有非零 `gasUsed`、`effectiveGasPrice` 与 `l1Fee`，gas 仍需由交易发送方承担。receipt 中还出现 4.710580 USDC 的 route 周边转账，不能仅凭它判断既有 helper 库存是否被动用。
 
 ## 结论边界
 
-这笔样本支持的窄结论是：同币 WETH/WETH 清算可以由新得 WETH 覆盖 Morpho 的 WETH 偿还额，无需以 WETH ERC-20 本金预垫；最低数学条件 `seizedAssets >= repaidAssets` 在该笔 event 上成立。它不证明最简路径实际运行过、不证明 0.000413889255975858 WETH 毛差可归执行者、不证明 0.000000381201778954 WETH route 损耗可避免，也不覆盖 native gas、执行器部署/库存、市场健康跨线延迟、oracle 状态异常的复现概率或长期机会频率。实际净利润和日收益均 unknown。
+这笔样本支持的窄结论是：同币 WETH/WETH 清算可以由新得 WETH 覆盖 Morpho 的 WETH 偿还额，无需以 WETH ERC-20 本金预垫；最低数学条件 `seizedAssets >= repaidAssets` 在该笔 event 上成立。它不证明最简路径实际运行过、不证明 0.000413889255975858 WETH 毛差可归执行者、不证明 0.000000381201778954 WETH route 留存可避免，也不覆盖 native gas、执行器部署/库存、市场健康跨线延迟、oracle 状态异常的复现概率或长期机会频率。实际净利润和日收益均 unknown。
