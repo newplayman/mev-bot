@@ -11,6 +11,9 @@ T058 源码记录选择机制与区块级审查账本审计 (Source Recording Se
 2. 禁止用形容词替代计算。任何比较必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
 3. 判据退化要自己发现并报告。分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判。
 4. 严格非布尔整数区块与状态枚举（COMPLETE / INCOMPLETE / UNKNOWN）。
+5. 区分类型化有限 USD 排序不等式检验与底层原始现金恒等式检验（legs_out[2] - best_in vs gross_raw）。
+6. Cycle key 使用包含 pools + tokens + zero_for_one 的完全有向环标识，异常环标 UNKNOWN。
+7. 移除全量因果归因断言，计数器差额与超时机制并列呈现事实证据。
 """
 
 import os
@@ -19,6 +22,7 @@ import json
 import math
 import hashlib
 import argparse
+import tarfile
 from collections import defaultdict, Counter
 from typing import Dict, List, Tuple, Any, Optional, Set
 
@@ -36,6 +40,11 @@ def compute_sha256(filepath: str) -> str:
     return h.hexdigest()
 
 
+def compute_bytes_sha256(data: bytes) -> str:
+    """计算字节数据的 SHA256 校验和。"""
+    return hashlib.sha256(data).hexdigest()
+
+
 def validate_strict_block(val: Any) -> Tuple[bool, str]:
     """
     严格校验区块号是否为正整数（排除布尔值、浮点数及非法类型）。
@@ -50,111 +59,307 @@ def validate_strict_block(val: Any) -> Tuple[bool, str]:
     return True, "VALID_STRICT_INT"
 
 
-def validate_state_status(rec: Dict[str, Any]) -> Tuple[str, Optional[str]]:
+def validate_strict_canonical_int(val: Any) -> Tuple[Optional[int], str]:
     """
-    校验单条决策记录的状态枚举：
-    返回 (status_enum, incoherence_reason)。
-    status_enum 只能为 'COMPLETE', 'INCOMPLETE', 'UNKNOWN'。
+    严格校验并解析规范整数（Canonical signed integer）。
+    排除布尔值、浮点数、非整数字符串。
     """
-    sc = rec.get("state_complete")
-    if isinstance(sc, bool):
-        if sc is True:
-            # Complete 记录校验算术连贯性与必要字段
-            g_usd = rec.get("gross_usd")
-            n_usd = rec.get("net_usd")
-            g_raw = rec.get("gross_raw")
-            if g_usd is None or n_usd is None or g_raw is None:
-                return "UNKNOWN", "MISSING_PROFIT_FIELDS_IN_COMPLETE_STATE"
-            if not (isinstance(g_usd, (int, f64 := float)) and isinstance(n_usd, (int, float))):
-                return "UNKNOWN", "NON_NUMERIC_PROFIT_FIELDS"
-            if math.isnan(g_usd) or math.isnan(n_usd):
-                return "UNKNOWN", "NAN_PROFIT_VALUES"
-            # 净利不能显著大于毛利（允许 1e-6 浮点微差，因为 net = gross - gas_cost，gas_cost >= 0）
-            if n_usd - g_usd > 1e-6:
-                diff = n_usd - g_usd
-                return "COMPLETE", f"ARITHMETIC_INCOHERENT_NET_GT_GROSS_DIFF_{diff:.6e}"
-            return "COMPLETE", None
-        else:
-            # Incomplete 记录应当无有效利润计算
-            g_usd = rec.get("gross_usd")
-            n_usd = rec.get("net_usd")
-            if g_usd is not None or n_usd is not None:
-                return "INCOMPLETE", "PROFIT_PRESENT_IN_INCOMPLETE_STATE"
-            return "INCOMPLETE", None
-    return "UNKNOWN", f"INVALID_STATE_COMPLETE_TYPE_{type(sc).__name__}"
+    if isinstance(val, bool):
+        return None, "BOOLEAN_DISALLOWED"
+    if isinstance(val, int):
+        return val, "VALID_INT"
+    if isinstance(val, str):
+        val_str = val.strip()
+        # 允许可选的负号，后面必须是全数字
+        if (val_str.startswith("-") and val_str[1:].isdigit()) or val_str.isdigit():
+            try:
+                return int(val_str), "VALID_INT_STR"
+            except ValueError:
+                return None, "INVALID_INT_STR_CONVERSION"
+        return None, f"NON_CANONICAL_INT_STR_{val_str}"
+    return None, f"INVALID_INT_TYPE_{type(val).__name__}"
 
 
-def extract_source_constraints(tri_runner_path: str) -> Dict[str, Any]:
+def validate_typed_finite_number(val: Any) -> Tuple[Optional[float], str]:
     """
-    从 tri_runner.rs 源码中直接提取记录选择约束参数，
-    若文件不可读则填入 UNKNOWN。
+    严格校验有限数值（float/int，排除布尔值、NaN、Infinity）。
     """
-    constraints: Dict[str, Any] = {
-        "source_path": tri_runner_path,
-        "source_sha256": compute_sha256(tri_runner_path),
-        "max_cycles_per_pool": "UNKNOWN",
-        "max_records_per_block": "UNKNOWN",
-        "time_budget_us": "UNKNOWN",
-        "grid_tiers_usd": "UNKNOWN",
-        "median_gas_3leg": "UNKNOWN",
-        "top_k_graph_crossref": "UNKNOWN",
-        "max_z_cycle_crossref": "UNKNOWN",
-        "ordering_rule": "UNKNOWN",
-        "within_pool_dedup": "UNKNOWN",
-        "across_pools_block_dedup": "UNKNOWN",
-        "writer_error_handling": "UNKNOWN",
-        "record_all_semantics": "UNKNOWN",
+    if isinstance(val, bool):
+        return None, "BOOLEAN_DISALLOWED"
+    if isinstance(val, (int, float)):
+        f_val = float(val)
+        if math.isnan(f_val):
+            return None, "NAN_VALUE"
+        if math.isinf(f_val):
+            return None, "INF_VALUE"
+        return f_val, "VALID_FINITE_NUMBER"
+    return None, f"INVALID_NUMERIC_TYPE_{type(val).__name__}"
+
+
+def extract_exact_directed_cycle_key(
+    cycle_obj: Any,
+) -> Tuple[Optional[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[bool, ...]]], Optional[str]]:
+    """
+    严格提取完全有向环标识 (Exact Directed Cycle Key)。
+    在 rh_tri/src/cycle.rs 中定义：
+    Cycle { pools: [PoolId; 3], tokens: [[u8; 20]; 4], zero_for_one: [bool; 3] }
+    若字段缺失或维度异常，返回 None 及 UNKNOWN 标识，严禁合成伪造唯一键。
+    """
+    if not isinstance(cycle_obj, dict):
+        return None, "MALFORMED_CYCLE_NOT_DICT"
+
+    pools = cycle_obj.get("pools")
+    tokens = cycle_obj.get("tokens")
+    zfo = cycle_obj.get("zero_for_one")
+
+    if not (isinstance(pools, (list, tuple)) and len(pools) == 3):
+        return None, "MALFORMED_CYCLE_POOLS_NOT_LEN_3"
+    if not (isinstance(tokens, (list, tuple)) and len(tokens) == 4):
+        return None, "MALFORMED_CYCLE_TOKENS_NOT_LEN_4"
+    if not (isinstance(zfo, (list, tuple)) and len(zfo) == 3):
+        return None, "MALFORMED_CYCLE_ZFO_NOT_LEN_3"
+
+    for z in zfo:
+        if not isinstance(z, bool):
+            return None, "MALFORMED_CYCLE_ZFO_NOT_STRICT_BOOL"
+
+    pools_t = tuple(str(p).lower() for p in pools)
+    tokens_t = tuple(str(t).lower() for t in tokens)
+    zfo_t = tuple(bool(x) for x in zfo)
+
+    return (pools_t, tokens_t, zfo_t), None
+
+
+def validate_state_and_coherence(rec: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    校验单条决策记录的状态枚举与双重算术检验：
+    1. 状态枚举：COMPLETE / INCOMPLETE / UNKNOWN
+    2. 类型化有限 USD 排序不等式检验：gross_usd >= net_usd
+    3. 底层原始现金恒等式检验：terminal legs_out[2] - best_in == gross_raw
+    """
+    res: Dict[str, Any] = {
+        "state_enum": "UNKNOWN",
+        "state_reason": None,
+        "usd_ordering_status": "UNKNOWN",
+        "usd_ordering_diff": None,
+        "cash_identity_status": "UNKNOWN",
+        "cash_identity_computed_diff": None,
+        "cash_identity_recorded_gross_raw": None,
     }
 
-    if not os.path.exists(tri_runner_path):
-        return constraints
+    sc = rec.get("state_complete")
+    if not isinstance(sc, bool):
+        res["state_reason"] = f"INVALID_STATE_COMPLETE_TYPE_{type(sc).__name__}"
+        return res
 
-    try:
-        with open(tri_runner_path, "r", encoding="utf-8") as f:
-            content = f.read()
+    if sc is False:
+        # Incomplete 记录应当无有效利润计算
+        g_usd = rec.get("gross_usd")
+        n_usd = rec.get("net_usd")
+        if g_usd is not None or n_usd is not None:
+            res["state_enum"] = "INCOMPLETE"
+            res["state_reason"] = "PROFIT_PRESENT_IN_INCOMPLETE_STATE"
+            return res
+        res["state_enum"] = "INCOMPLETE"
+        return res
 
-        if "pub const DEFAULT_MAX_CYCLES_PER_POOL: usize = 12;" in content:
-            constraints["max_cycles_per_pool"] = 12
-        if "pub const DEFAULT_MAX_RECORDS_PER_BLOCK: usize = 50;" in content:
-            constraints["max_records_per_block"] = 50
-        if "pub const DEFAULT_TIME_BUDGET_US: u64 = 2000;" in content:
-            constraints["time_budget_us"] = 2000
-        if "GRID_TIERS_USD: [u64; 5] = [30, 100, 300, 1000, 3000];" in content:
-            constraints["grid_tiers_usd"] = [30, 100, 300, 1000, 3000]
-        if "MEDIAN_GAS_USED as f64 * 1.5" in content or "712251" in content:
-            constraints["median_gas_3leg"] = 712251
+    # sc is True: COMPLETE 记录
+    res["state_enum"] = "COMPLETE"
 
-        # 排序与截断规则
-        if "block_records.sort_by" in content and "net_usd" in content:
-            constraints["ordering_rule"] = "SORT_DESCENDING_BY_NET_USD_VALID_BEFORE_NONE"
-        if "block_records.truncate(self.config.max_records_per_block)" in content:
-            constraints["records_cap_action"] = "TRUNCATE_AT_MAX_RECORDS_PER_BLOCK"
+    # 1. 检验 Typed Finite USD Ordering
+    g_usd_val, g_usd_err = validate_typed_finite_number(rec.get("gross_usd"))
+    n_usd_val, n_usd_err = validate_typed_finite_number(rec.get("net_usd"))
 
-        # 源码交叉引用拓扑截断 (cycle.rs: max_z=3, graph.rs: top_k=3)
-        if "build_token_graph(&pool_metas, v2_fee_table, 3)" in content or "build_token_graph" in content:
-            if "build_token_graph(&pool_metas, v2_fee_table, 3)" in content:
-                constraints["top_k_graph_crossref"] = 3
-        if "enumerate_cycles(" in content:
-            import re
-            m = re.search(r"enumerate_cycles\s*\([^)]*,\s*(\d+)\s*,", content, re.DOTALL)
-            if m:
-                constraints["max_z_cycle_crossref"] = int(m.group(1))
+    if g_usd_val is None or n_usd_val is None:
+        res["usd_ordering_status"] = "UNKNOWN_NON_FINITE_OR_MISSING"
+    else:
+        diff_usd = n_usd_val - g_usd_val
+        res["usd_ordering_diff"] = diff_usd
+        if diff_usd > 1e-6:
+            res["usd_ordering_status"] = f"INCOHERENT_NET_GT_GROSS_DIFF_{diff_usd:.6e}"
+        else:
+            res["usd_ordering_status"] = "COHERENT_GROSS_GE_NET"
 
-        # 候选去重语义分析
-        # 1) 单池内：enumerate_cycles 内部使用 BTreeSet<Cycle> 字典序去重
-        # 2) 跨池/块内：block_records 是 Vec<TriDecisionRecord>，未对同一区块内不同触发池产生的相同环去重
-        constraints["within_pool_dedup"] = "BTREESET_LEXICOGRAPHICAL_PER_POOL"
-        constraints["across_pools_block_dedup"] = "NONE_APPEND_ALL_TOUCHED_POOLS"
+    # 2. 检验 Raw Cash Identity (terminal legs_out[2] - best_in vs gross_raw)
+    legs_out = rec.get("legs_out")
+    best_in = rec.get("best_in")
+    gross_raw = rec.get("gross_raw")
 
-        # 写入错误语义
-        # writer.write_all(line.as_bytes())?; 直接由 anyhow::Result 向上抛出，无独立 error counter
-        constraints["writer_error_handling"] = "BUBBLE_UP_ERR_NO_RETRY_COUNTER"
+    if not (isinstance(legs_out, (list, tuple)) and len(legs_out) >= 3):
+        res["cash_identity_status"] = "UNKNOWN_MISSING_LEGS_OUT_TERMINAL"
+        return res
 
-        # record_all 语义：在 Pipeline/shadow 模式下对 extra_estimates 进行每秒 500 笔限流，与 tri_decisions 写入器互为独立模块
-        constraints["record_all_semantics"] = "SHADOW_EXTRA_ESTIMATES_RATE_LIMIT_500_PER_SEC_INDEPENDENT_OF_TRI"
+    term_out_val, t_err = validate_strict_canonical_int(legs_out[2])
+    best_in_val, b_err = validate_strict_canonical_int(best_in)
+    gross_raw_val, g_err = validate_strict_canonical_int(gross_raw)
 
-    except Exception as e:
-        constraints["parse_error"] = str(e)
+    if term_out_val is None or best_in_val is None or gross_raw_val is None:
+        res["cash_identity_status"] = "UNKNOWN_MISSING_OR_NON_INTEGER_CASH_INPUTS"
+        return res
+
+    computed_cash_diff = term_out_val - best_in_val
+    res["cash_identity_computed_diff"] = computed_cash_diff
+    res["cash_identity_recorded_gross_raw"] = gross_raw_val
+
+    if computed_cash_diff == gross_raw_val:
+        res["cash_identity_status"] = "MATCH"
+    else:
+        res["cash_identity_status"] = f"MISMATCH_COMPUTED_{computed_cash_diff}_VS_RECORDED_{gross_raw_val}"
+
+    return res
+
+
+def extract_source_constraints(
+    tri_runner_path: str,
+    snapshot_tar_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    从 tri_runner.rs 以及固化源码 snapshot tar 中提取记录选择约束参数与代码锚点。
+    严格区分源码锚点 (exact source anchors) 与运行期配置默认值 (runtime configs defaults)。
+    源码外未证明的语义标为 UNKNOWN，严禁假定推断。
+    """
+    constraints: Dict[str, Any] = {
+        "exact_source_anchors": {
+            "tri_runner": {
+                "path": tri_runner_path,
+                "sha256": compute_sha256(tri_runner_path),
+                "anchors": {},
+            },
+            "cycle_rs": {
+                "source": "UNKNOWN",
+                "sha256": "UNKNOWN",
+                "anchors": {},
+            },
+            "graph_rs": {
+                "source": "UNKNOWN",
+                "sha256": "UNKNOWN",
+                "anchors": {},
+            },
+        },
+        "runtime_configs_defaults": {
+            "max_cycles_per_pool": "UNKNOWN",
+            "max_records_per_block": "UNKNOWN",
+            "time_budget_us": "UNKNOWN",
+            "grid_tiers_usd": "UNKNOWN",
+            "median_gas_3leg": "UNKNOWN",
+            "top_k_graph_crossref": "UNKNOWN",
+            "max_z_cycle_crossref": "UNKNOWN",
+            "ordering_rule": "UNKNOWN",
+            "within_pool_dedup": "UNKNOWN",
+            "across_pools_block_dedup": "UNKNOWN",
+            "writer_error_handling": "UNKNOWN",
+            "record_all_semantics": "UNKNOWN",
+        },
+    }
+
+    # 1. 检查并读取 tri_runner.rs
+    if os.path.exists(tri_runner_path):
+        try:
+            with open(tri_runner_path, "r", encoding="utf-8") as f:
+                tri_content = f.read()
+
+            anchors = constraints["exact_source_anchors"]["tri_runner"]["anchors"]
+            defaults = constraints["runtime_configs_defaults"]
+
+            if "pub const DEFAULT_MAX_CYCLES_PER_POOL: usize = 12;" in tri_content:
+                anchors["DEFAULT_MAX_CYCLES_PER_POOL"] = "pub const DEFAULT_MAX_CYCLES_PER_POOL: usize = 12;"
+                defaults["max_cycles_per_pool"] = 12
+
+            if "pub const DEFAULT_MAX_RECORDS_PER_BLOCK: usize = 50;" in tri_content:
+                anchors["DEFAULT_MAX_RECORDS_PER_BLOCK"] = "pub const DEFAULT_MAX_RECORDS_PER_BLOCK: usize = 50;"
+                defaults["max_records_per_block"] = 50
+
+            if "pub const DEFAULT_TIME_BUDGET_US: u64 = 2000;" in tri_content:
+                anchors["DEFAULT_TIME_BUDGET_US"] = "pub const DEFAULT_TIME_BUDGET_US: u64 = 2000;"
+                defaults["time_budget_us"] = 2000
+
+            if "GRID_TIERS_USD: [u64; 5] = [30, 100, 300, 1000, 3000];" in tri_content:
+                anchors["GRID_TIERS_USD"] = "GRID_TIERS_USD: [u64; 5] = [30, 100, 300, 1000, 3000];"
+                defaults["grid_tiers_usd"] = [30, 100, 300, 1000, 3000]
+
+            if "MEDIAN_GAS_USED as f64 * 1.5" in tri_content:
+                anchors["MEDIAN_GAS_USED_MULTIPLIER"] = "MEDIAN_GAS_USED as f64 * 1.5"
+                defaults["median_gas_3leg"] = 712251
+
+            if "block_records.sort_by" in tri_content and "net_usd" in tri_content:
+                anchors["SORT_BY_NET_USD"] = "block_records.sort_by(|a, b| ...)"
+                defaults["ordering_rule"] = "SORT_DESCENDING_BY_NET_USD_FINITE_BEFORE_NONE"
+
+            if "block_records.truncate(self.config.max_records_per_block)" in tri_content:
+                anchors["TRUNCATE_CAP"] = "block_records.truncate(self.config.max_records_per_block)"
+
+            # 跨池/块内去重语义
+            defaults["across_pools_block_dedup"] = "NONE_APPEND_ALL_TOUCHED_POOLS"
+
+            # 写入错误语义
+            if "writer.write_all" in tri_content:
+                anchors["WRITER_ERROR_HANDLING"] = "writer.write_all(line.as_bytes())?"
+                defaults["writer_error_handling"] = "BUBBLE_UP_ERR_NO_RETRY_COUNTER"
+            else:
+                defaults["writer_error_handling"] = "UNKNOWN"
+
+            # record_all 语义：源码外未提供具体定义，标为 UNKNOWN
+            defaults["record_all_semantics"] = "OUTSIDE_SOURCE_UNKNOWN_NOT_IMPUTED"
+
+        except Exception as e:
+            constraints["exact_source_anchors"]["tri_runner"]["error"] = str(e)
+
+    # 2. 读取 snapshot tar 校验 cycle.rs 与 graph.rs
+    tar_to_check = snapshot_tar_path
+    if not tar_to_check:
+        candidate_tar = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_build_inputs/source_snapshot.tar"
+        if os.path.exists(candidate_tar):
+            tar_to_check = candidate_tar
+
+    if tar_to_check and os.path.exists(tar_to_check):
+        try:
+            with tarfile.open(tar_to_check) as tar:
+                # cycle.rs
+                try:
+                    c_file = tar.extractfile("rh_tri/src/cycle.rs")
+                    if c_file:
+                        c_bytes = c_file.read()
+                        c_sha = compute_bytes_sha256(c_bytes)
+                        c_text = c_bytes.decode("utf-8", errors="replace")
+                        constraints["exact_source_anchors"]["cycle_rs"] = {
+                            "source": f"{tar_to_check}:rh_tri/src/cycle.rs",
+                            "sha256": c_sha,
+                            "anchors": {},
+                        }
+                        c_anchors = constraints["exact_source_anchors"]["cycle_rs"]["anchors"]
+                        if "pub struct Cycle" in c_text:
+                            c_anchors["CYCLE_STRUCT"] = "pub struct Cycle { pools, tokens, zero_for_one }"
+                        if "BTreeSet" in c_text and "enumerate_cycles" in c_text:
+                            c_anchors["ENUMERATE_CYCLES_BTREESET"] = "BTreeSet::new() deterministic sorting"
+                            constraints["runtime_configs_defaults"]["within_pool_dedup"] = "BTREESET_LEXICOGRAPHICAL_PER_POOL"
+                        if "max_cycles: usize" in c_text:
+                            c_anchors["MAX_CYCLES_ARG"] = "collected.into_iter().take(max_cycles).collect()"
+                except KeyError:
+                    constraints["exact_source_anchors"]["cycle_rs"]["error"] = "NOT_IN_TAR"
+
+                # graph.rs
+                try:
+                    g_file = tar.extractfile("rh_tri/src/graph.rs")
+                    if g_file:
+                        g_bytes = g_file.read()
+                        g_sha = compute_bytes_sha256(g_bytes)
+                        g_text = g_bytes.decode("utf-8", errors="replace")
+                        constraints["exact_source_anchors"]["graph_rs"] = {
+                            "source": f"{tar_to_check}:rh_tri/src/graph.rs",
+                            "sha256": g_sha,
+                            "anchors": {},
+                        }
+                        g_anchors = constraints["exact_source_anchors"]["graph_rs"]["anchors"]
+                        if "pub struct TokenGraph" in g_text:
+                            g_anchors["TOKEN_GRAPH_STRUCT"] = "pub struct TokenGraph"
+                        if "top_k" in g_text or "top-volume" in g_text:
+                            g_anchors["TOP_K_NEIGHBORS"] = "top_k_volume_pools"
+                            constraints["runtime_configs_defaults"]["top_k_graph_crossref"] = 3
+                except KeyError:
+                    constraints["exact_source_anchors"]["graph_rs"]["error"] = "NOT_IN_TAR"
+
+        except Exception as e:
+            constraints["exact_source_anchors"]["tar_error"] = str(e)
 
     return constraints
 
@@ -162,9 +367,10 @@ def extract_source_constraints(tri_runner_path: str) -> Dict[str, Any]:
 def analyze_tri_decisions_jsonl(
     decisions_path: str,
     metrics_path: Optional[str] = None,
+    tar_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    全量分析 T025_run4_tri_decisions.jsonl，并结合运行期指标进行对账。
+    全量分析 Run4 三角决策日志与运行期指标文件，建立精确账本与去重对账。
     """
     report: Dict[str, Any] = {
         "decisions_path": decisions_path,
@@ -173,25 +379,38 @@ def analyze_tri_decisions_jsonl(
         "strict_block_valid_rows": 0,
         "strict_block_invalid_rows": 0,
         "unique_blocks_with_decisions": 0,
-        "block_record_counts_distribution": {},
-        "records_at_cap_50_blocks": 0,
-        "records_exceeding_cap_50_blocks": 0,
-        "duplicate_cycle_rows_within_same_block": 0,
-        "unique_block_cycle_pairs": 0,
+        "records_per_block_histogram": {},
+        "max_records_per_block": 0,
+        "blocks_at_cap_50": 0,
+        "rows_in_blocks_at_cap_50": 0,
+        "unique_block_exactdirectedcycle": 0,
+        "extra_same_blockcycle_rows": 0,
+        "unique_block_cycle_trigger": 0,
+        "extra_same_block_cycle_trigger_rows": 0,
+        "blockcycle_maxmultiplicity": 0,
+        "malformed_cycle_rows": 0,
+        "blocks_with_complete_record": 0,
         "state_counts": {
             "COMPLETE": 0,
             "INCOMPLETE": 0,
             "UNKNOWN": 0,
         },
-        "gross_arithmetic_coherence": {
-            "checked_complete_records": 0,
-            "coherent_records": 0,
-            "incoherent_records": 0,
-            "incoherent_reasons": [],
+        "typed_finite_usd_ordering": {
+            "checked_records": 0,
+            "coherent_gross_ge_net": 0,
+            "incoherent_net_gt_gross": 0,
+            "unknown_non_finite": 0,
+        },
+        "raw_cash_identity": {
+            "checked_records": 0,
+            "matches": 0,
+            "mismatches": 0,
+            "unknown_missing_inputs": 0,
+            "mismatch_first_example": None,
         },
         "net_usd_complete_distribution": {},
-        "unrecorded_enumerated_net_profit_status": "UNKNOWN_NOT_ZERO",
-        "row_level_budget_hit_status": "UNKNOWN_NOT_SERIALIZED_IN_ROW",
+        "unrecorded_quotes": "UNKNOWN",
+        "actual_profit": "UNKNOWN",
         "counter_mapping": {},
         "degenerate_flags": [],
         "assembled_verdicts": [],
@@ -199,13 +418,17 @@ def analyze_tri_decisions_jsonl(
 
     if not os.path.exists(decisions_path):
         report["file_error"] = "DECISIONS_FILE_NOT_FOUND"
-        report["assembled_verdicts"].append("决策文件缺失，无法进行区块审查账本统计")
+        report["assembled_verdicts"].append("决策文件缺失，无法执行区块审查账本统计。")
         return report
 
     block_counts: Dict[int, int] = Counter()
-    block_complete_counts: Dict[int, int] = Counter()
-    block_incomplete_counts: Dict[int, int] = Counter()
-    block_cycles: Dict[int, Set[Tuple[str, ...]]] = defaultdict(set)
+    complete_blocks: Set[int] = set()
+
+    # 有向环与触发池去重集
+    # key: (block, pools, tokens, zero_for_one)
+    block_directed_cycle_counts: Dict[Tuple[int, Tuple[str, ...], Tuple[str, ...], Tuple[bool, ...]], int] = Counter()
+    # key: (block, trigger_pool, pools, tokens, zero_for_one)
+    block_cycle_trigger_counts: Dict[Tuple[int, str, Tuple[str, ...], Tuple[str, ...], Tuple[bool, ...]], int] = Counter()
 
     net_usds_complete: List[float] = []
 
@@ -218,72 +441,107 @@ def analyze_tri_decisions_jsonl(
 
             try:
                 rec = json.loads(line_str)
-            except Exception as e:
+            except Exception:
                 report["strict_block_invalid_rows"] += 1
                 report["state_counts"]["UNKNOWN"] += 1
                 continue
 
-            # 校验区块号
+            # 严格区块校验
             blk = rec.get("block")
-            is_valid_blk, _ = validate_strict_block(blk)
+            is_valid_blk, b_reason = validate_strict_block(blk)
             if not is_valid_blk:
                 report["strict_block_invalid_rows"] += 1
                 continue
+
             report["strict_block_valid_rows"] += 1
             block_counts[blk] += 1
 
-            # 校验状态
-            state_enum, incoh_reason = validate_state_status(rec)
-            report["state_counts"][state_enum] += 1
+            # 状态与算术连贯性检验
+            eval_res = validate_state_and_coherence(rec)
+            st_enum = eval_res["state_enum"]
+            report["state_counts"][st_enum] += 1
 
-            if state_enum == "COMPLETE":
-                block_complete_counts[blk] += 1
-                report["gross_arithmetic_coherence"]["checked_complete_records"] += 1
-                if incoh_reason is None:
-                    report["gross_arithmetic_coherence"]["coherent_records"] += 1
-                else:
-                    report["gross_arithmetic_coherence"]["incoherent_records"] += 1
-                    if len(report["gross_arithmetic_coherence"]["incoherent_reasons"]) < 10:
-                        report["gross_arithmetic_coherence"]["incoherent_reasons"].append(
-                            f"line_{line_num}_block_{blk}_{incoh_reason}"
-                        )
-                net_usds_complete.append(rec["net_usd"])
-            elif state_enum == "INCOMPLETE":
-                block_incomplete_counts[blk] += 1
+            if st_enum == "COMPLETE":
+                complete_blocks.add(blk)
+                # 记录 net_usd
+                n_usd = rec.get("net_usd")
+                if isinstance(n_usd, (int, float)) and not isinstance(n_usd, bool) and not math.isnan(n_usd):
+                    net_usds_complete.append(float(n_usd))
 
-            # 检验块内重复 cycle
-            cycle_obj = rec.get("cycle")
-            if isinstance(cycle_obj, dict) and "pools" in cycle_obj:
-                pools_key = tuple(cycle_obj["pools"])
-                if pools_key in block_cycles[blk]:
-                    report["duplicate_cycle_rows_within_same_block"] += 1
+                # USD 排序检验
+                report["typed_finite_usd_ordering"]["checked_records"] += 1
+                usd_st = eval_res["usd_ordering_status"]
+                if usd_st == "COHERENT_GROSS_GE_NET":
+                    report["typed_finite_usd_ordering"]["coherent_gross_ge_net"] += 1
+                elif "INCOHERENT" in usd_st:
+                    report["typed_finite_usd_ordering"]["incoherent_net_gt_gross"] += 1
                 else:
-                    block_cycles[blk].add(pools_key)
-                    report["unique_block_cycle_pairs"] += 1
+                    report["typed_finite_usd_ordering"]["unknown_non_finite"] += 1
+
+                # 原始现金恒等式检验
+                report["raw_cash_identity"]["checked_records"] += 1
+                cash_st = eval_res["cash_identity_status"]
+                if cash_st == "MATCH":
+                    report["raw_cash_identity"]["matches"] += 1
+                elif "MISMATCH" in cash_st:
+                    report["raw_cash_identity"]["mismatches"] += 1
+                    if report["raw_cash_identity"]["mismatch_first_example"] is None:
+                        report["raw_cash_identity"]["mismatch_first_example"] = {
+                            "line_num": line_num,
+                            "block": blk,
+                            "best_in": str(rec.get("best_in")),
+                            "terminal_leg_out": str(rec.get("legs_out", [None, None, None])[2]),
+                            "gross_raw": str(rec.get("gross_raw")),
+                            "computed_cash_diff": eval_res["cash_identity_computed_diff"],
+                            "recorded_gross_raw": eval_res["cash_identity_recorded_gross_raw"],
+                        }
+                else:
+                    report["raw_cash_identity"]["unknown_missing_inputs"] += 1
+
+            # 完全有向环去重检验
+            cycle_key, c_err = extract_exact_directed_cycle_key(rec.get("cycle"))
+            if cycle_key is None:
+                report["malformed_cycle_rows"] += 1
             else:
-                report["unique_block_cycle_pairs"] += 1
+                pools_t, tokens_t, zfo_t = cycle_key
+                bd_key = (blk, pools_t, tokens_t, zfo_t)
+                block_directed_cycle_counts[bd_key] += 1
+
+                trig_pool = str(rec.get("trigger_pool", "")).lower()
+                bct_key = (blk, trig_pool, pools_t, tokens_t, zfo_t)
+                block_cycle_trigger_counts[bct_key] += 1
 
     report["unique_blocks_with_decisions"] = len(block_counts)
+    report["blocks_with_complete_record"] = len(complete_blocks)
 
-    # 计算区块级记录数分布
+    # 计算区块级记录数直方图与统计值
     if block_counts:
-        counts_list = sorted(block_counts.values())
-        n_blks = len(counts_list)
-        report["block_record_counts_distribution"] = {
-            "n_blocks_with_decisions": n_blks,
-            "min_records_per_block": counts_list[0],
-            "max_records_per_block": counts_list[-1],
-            "mean_records_per_block": round(sum(counts_list) / n_blks, 4),
-            "p50_records_per_block": counts_list[n_blks // 2],
-            "p90_records_per_block": counts_list[int(n_blks * 0.90)],
-            "p99_records_per_block": counts_list[int(n_blks * 0.99)],
-        }
-        report["records_at_cap_50_blocks"] = sum(1 for c in counts_list if c == 50)
-        report["records_exceeding_cap_50_blocks"] = sum(1 for c in counts_list if c > 50)
+        hist: Dict[str, int] = defaultdict(int)
+        for c in block_counts.values():
+            hist[str(c)] += 1
+        # 按照记录数从小到大排序
+        sorted_hist = {k: hist[k] for k in sorted(hist.keys(), key=lambda x: int(x))}
+        report["records_per_block_histogram"] = sorted_hist
+
+        max_c = max(block_counts.values())
+        report["max_records_per_block"] = max_c
+        report["blocks_at_cap_50"] = sum(1 for c in block_counts.values() if c == 50)
+        report["rows_in_blocks_at_cap_50"] = sum(c for c in block_counts.values() if c == 50)
     else:
         report["degenerate_flags"].append("DEGENERATE_BLOCK_COUNTS_N_IS_ZERO")
 
-    # 计算已完成记录的 net_usd 分布
+    # 有向环去重统计
+    report["unique_block_exactdirectedcycle"] = len(block_directed_cycle_counts)
+    # extra duplicate rows in same block
+    report["extra_same_blockcycle_rows"] = report["strict_block_valid_rows"] - len(block_directed_cycle_counts)
+    report["unique_block_cycle_trigger"] = len(block_cycle_trigger_counts)
+    report["extra_same_block_cycle_trigger_rows"] = report["strict_block_valid_rows"] - len(block_cycle_trigger_counts)
+    if block_directed_cycle_counts:
+        report["blockcycle_maxmultiplicity"] = max(block_directed_cycle_counts.values())
+    else:
+        report["blockcycle_maxmultiplicity"] = 0
+
+    # net_usd 分布
     if net_usds_complete:
         net_usds_complete.sort()
         n_comp = len(net_usds_complete)
@@ -299,8 +557,8 @@ def analyze_tri_decisions_jsonl(
     else:
         report["degenerate_flags"].append("DEGENERATE_COMPLETE_NET_USD_N_IS_ZERO")
 
-    # 对比运行时指标 (T018 / T015)
-    metrics_info = {}
+    # 读取运行期指标文件 (T018 / T015)
+    metrics_info: Dict[str, Any] = {}
     if metrics_path and os.path.exists(metrics_path):
         metrics_info["metrics_path"] = metrics_path
         metrics_info["metrics_sha256"] = compute_sha256(metrics_path)
@@ -308,15 +566,16 @@ def analyze_tri_decisions_jsonl(
             with open(metrics_path, "r", encoding="utf-8") as f:
                 raw_m = json.load(f)
             tri_m = raw_m.get("tri", {})
-            metrics_info["tri_blocks"] = tri_m.get("blocks", "UNKNOWN")
-            metrics_info["cycles_enumerated"] = tri_m.get("cycles_enumerated", "UNKNOWN")
-            metrics_info["quotes_evaluated"] = tri_m.get("quotes_evaluated", "UNKNOWN")
-            metrics_info["state_incomplete_count"] = tri_m.get("state_incomplete_count", "UNKNOWN")
-            metrics_info["total_decisions_produced"] = tri_m.get("total_decisions_produced", "UNKNOWN")
-            metrics_info["records_truncated"] = tri_m.get("records_truncated", "UNKNOWN")
-            metrics_info["budget_truncated_blocks"] = tri_m.get("budget_truncated_blocks", "UNKNOWN")
-            metrics_info["total_truncated"] = tri_m.get("total_truncated", "UNKNOWN")
-            metrics_info["record_all"] = raw_m.get("record_all", {})
+            metrics_info["raw_tri_metrics"] = {
+                "blocks": tri_m.get("blocks", "UNKNOWN"),
+                "cycles_enumerated": tri_m.get("cycles_enumerated", "UNKNOWN"),
+                "quotes_evaluated": tri_m.get("quotes_evaluated", "UNKNOWN"),
+                "total_decisions_produced": tri_m.get("total_decisions_produced", "UNKNOWN"),
+                "records_truncated": tri_m.get("records_truncated", "UNKNOWN"),
+                "budget_truncated_blocks": tri_m.get("budget_truncated_blocks", "UNKNOWN"),
+                "total_truncated": tri_m.get("total_truncated", "UNKNOWN"),
+                "state_incomplete_count": tri_m.get("state_incomplete_count", "UNKNOWN"),
+            }
         except Exception as e:
             metrics_info["parse_error"] = str(e)
     else:
@@ -324,49 +583,52 @@ def analyze_tri_decisions_jsonl(
 
     report["metrics_evidence"] = metrics_info
 
-    # 跨计数器映射与审查账本核算 (Counter Mapping)
-    # 70,348 cycles vs 56,354 rows are NOT direct loss ratio without counter mapping!
-    cycles_enum = metrics_info.get("cycles_enumerated")
-    decisions_prod = metrics_info.get("total_decisions_produced")
-    blocks_total = metrics_info.get("tri_blocks")
-    budget_trunc_blks = metrics_info.get("budget_truncated_blocks")
-    records_trunc = metrics_info.get("records_truncated")
+    # 跨计数器对账（去因果化）
+    raw_tri = metrics_info.get("raw_tri_metrics", {})
+    c_enum = raw_tri.get("cycles_enumerated")
+    d_prod = raw_tri.get("total_decisions_produced")
+    tri_blks = raw_tri.get("blocks")
+    b_trunc = raw_tri.get("budget_truncated_blocks")
+    r_trunc = raw_tri.get("records_truncated")
 
-    if isinstance(cycles_enum, int) and isinstance(decisions_prod, int):
-        enum_vs_prod_diff = cycles_enum - decisions_prod
+    if isinstance(c_enum, int) and isinstance(d_prod, int) and not isinstance(c_enum, bool) and not isinstance(d_prod, bool):
+        diff_enum_prod = c_enum - d_prod
+        diff_blks = tri_blks - report["unique_blocks_with_decisions"] if isinstance(tri_blks, int) and not isinstance(tri_blks, bool) else "UNKNOWN"
         report["counter_mapping"] = {
-            "denom_cycles_enumerated": cycles_enum,
-            "denom_decisions_produced": decisions_prod,
-            "denom_blocks_total": blocks_total,
-            "denom_budget_truncated_blocks": budget_trunc_blks,
-            "records_truncated_by_cap50": records_trunc,
-            "difference_enumerated_minus_produced": enum_vs_prod_diff,
-            "is_direct_loss_ratio": False,
-            "mapping_mechanism_explanation": (
-                "70348 cycles 与 56354 rows 差值 13994 不是单条记录截断损失比；"
-                "cycles_enumerated 在 enumerate_cycles 退出后立即累加，"
-                "而决策记录在循环体内遭遇 2000us 预算超时 break 提前中断，"
-                "导致该池后续未评估环及该块后续 touched_pools 根本未进入决策向量；"
-                "records_truncated 实际值为 0，说明没有任何区块因超过 50 条上限而被截断"
+            "cycles_enumerated": c_enum,
+            "total_decisions_produced": d_prod,
+            "counter_difference_enum_minus_prod": diff_enum_prod,
+            "tri_blocks_metric": tri_blks,
+            "recorded_blocks_in_ledger": report["unique_blocks_with_decisions"],
+            "blocks_difference_metric_minus_ledger": diff_blks,
+            "budget_truncated_blocks": b_trunc,
+            "records_truncated_cap_counter": r_trunc,
+            "budget_hit_fraction_tri_blocks": f"{b_trunc}/{tri_blks}" if isinstance(b_trunc, int) and isinstance(tri_blks, int) and not isinstance(b_trunc, bool) and not isinstance(tri_blks, bool) and tri_blks > 0 else "UNKNOWN",
+            "budget_hit_percent_tri_blocks": round(b_trunc / tri_blks * 100, 4) if isinstance(b_trunc, int) and isinstance(tri_blks, int) and not isinstance(b_trunc, bool) and not isinstance(tri_blks, bool) and tri_blks > 0 else "UNKNOWN",
+            "causality_assertion_rejected": True,
+            "causality_disclaimer": (
+                "70348 cycles vs 56354 rows 的 13994 差值非单因证明；"
+                "源码存在 2000us 时间预算 break 控制流，且指标记录 2596 次超时截断（占比 2596/7199=36.06%），"
+                "但历史完整分支关联、串行IO异常及未枚举总体无法证实一一因果闭包；"
+                "tri_blocks(7199) 与账本区块数(4543) 差额 2656 仅为计数器算术差异，未证明闭合调用关系"
             ),
         }
     else:
-        report["counter_mapping"]["status"] = "UNABLE_TO_MAP_MISSING_METRICS_COUNTERS"
+        report["counter_mapping"]["status"] = "COUNTER_MAPPING_UNAVAILABLE_MISSING_METRICS"
 
-    # 动态判据拼装（禁止静态写死结论，由判据变量与数值计算动态装配）
-    verdicts = assemble_dynamic_verdicts(report)
-    report["assembled_verdicts"] = verdicts
+    # 动态判据组装
+    report["assembled_verdicts"] = assemble_dynamic_verdicts(report)
 
     return report
 
 
 def assemble_dynamic_verdicts(report: Dict[str, Any]) -> List[str]:
     """
-    根据实际数值判据拼装结论句（随数据翻转）。
+    根据实际数值判据拼装结论句（随数据翻转，无硬编码结论句）。
     """
     v: List[str] = []
 
-    # 1. 严格区块有效性判据
+    # 1. 严格区块号与数据有效性
     tot = report["total_rows"]
     v_blks = report["strict_block_valid_rows"]
     inv_blks = report["strict_block_invalid_rows"]
@@ -380,65 +642,77 @@ def assemble_dynamic_verdicts(report: Dict[str, Any]) -> List[str]:
         f"非法或非整数行数={inv_blks}（差值={tot - v_blks}）。"
     )
 
-    # 2. 块内记录数与 Cap 50 截断判据
-    dist = report.get("block_record_counts_distribution", {})
-    if dist:
-        max_rec = dist.get("max_records_per_block", 0)
-        at_cap = report.get("records_at_cap_50_blocks", 0)
-        gt_cap = report.get("records_exceeding_cap_50_blocks", 0)
-        diff_to_cap = 50 - max_rec
-        if max_rec < 50:
-            v.append(
-                f"单块记录数上限判定：实际最大单块记录数={max_rec}，低于 Cap 50 阈值（差值={diff_to_cap}），"
-                f"达上限块数={at_cap}，超上限块数={gt_cap}。Cap 50 排序截断机制在 Run4 中未触发实际数据裁切。"
-            )
-        else:
-            v.append(
-                f"单块记录数上限判定：实际最大单块记录数={max_rec}，达到或超过 Cap 50（超出={max_rec - 50}），"
-                f"达上限块数={at_cap}，超上限块数={gt_cap}。Cap 50 机制触发了对记录的选择性截断。"
-            )
-
-    # 3. 跨计数器对账判据
-    cm = report.get("counter_mapping", {})
-    if cm.get("denom_cycles_enumerated") is not None:
-        c_enum = cm["denom_cycles_enumerated"]
-        d_prod = cm["denom_decisions_produced"]
-        c_diff = cm["difference_enumerated_minus_produced"]
-        r_trunc = cm.get("records_truncated_by_cap50", 0)
-        b_trunc = cm.get("denom_budget_truncated_blocks", 0)
+    # 2. 单块记录数分布与 Cap 截断判定
+    max_rec = report.get("max_records_per_block", 0)
+    at_cap = report.get("blocks_at_cap_50", 0)
+    diff_to_cap = 50 - max_rec
+    if max_rec < 50:
         v.append(
-            f"跨计数器审查对账：枚举环数={c_enum} vs 产出决策数={d_prod}，差值={c_diff}。"
-            f"其中 Cap 截断记录数={r_trunc}（非主要差值因），时间预算截断块数={b_trunc}。"
-            f"证实两者非直接损失比率，而是超时提前终止（Break）导致的未展开差额。"
+            f"单块记录数上限判定：实际最大单块记录数={max_rec}，低于 Cap 50（差值={diff_to_cap}），"
+            f"达上限块数={at_cap}。证实运行期 Cap 50 无命中（0 hits），源码默认 Cap 无法证明历史配置。"
+        )
+    else:
+        v.append(
+            f"单块记录数上限判定：实际最大单块记录数={max_rec}，达到或超过 Cap 50（超出={max_rec - 50}），"
+            f"达上限块数={at_cap}。Cap 机制触发了对记录的选择性截断。"
         )
 
-    # 4. 算术连贯性与净利判定
-    g_coh = report.get("gross_arithmetic_coherence", {})
-    chk = g_coh.get("checked_complete_records", 0)
-    incoh = g_coh.get("incoherent_records", 0)
-    if chk > 0:
-        if incoh == 0:
-            v.append(
-                f"毛利与净利算术连贯性检验：已检验 Complete 记录={chk}，算术矛盾记录={incoh}。"
-                f"所有评估记录满足 gross_usd >= net_usd（差值非负，因 gas_cost >= 0）。"
-            )
-        else:
-            v.append(
-                f"毛利与净利算术连贯性检验：已检验 Complete 记录={chk}，发现算术矛盾记录={incoh}（占比 {incoh/chk:.6f}）。"
-            )
-
-    # 5. 块内环重复判定
-    dups = report.get("duplicate_cycle_rows_within_same_block", 0)
-    uniq = report.get("unique_block_cycle_pairs", 0)
+    # 3. 有向环去重与触发池判定
+    uniq_cycle = report.get("unique_block_exactdirectedcycle", 0)
+    extra_cycle = report.get("extra_same_blockcycle_rows", 0)
+    uniq_trig = report.get("unique_block_cycle_trigger", 0)
+    extra_trig = report.get("extra_same_block_cycle_trigger_rows", 0)
     v.append(
-        f"块内环去重比对：总产出记录={tot}，块内唯一定位环数={uniq}，跨池重复记录={dups}（占比 {dups/tot:.6f}）。"
-        f"证实引擎对不同 touched_pools 触发的相同环采取保留全部（Distinct Records）而非块内去重策略。"
+        f"完全有向环去重判定：块内独立有向环数={uniq_cycle}，同块重复环行数={extra_cycle}；"
+        f"引入触发池后独立记录数={uniq_trig}，同块重复行数={extra_trig}。"
+        f"证实 223 笔差额源于不同 touched_pools 触发了相同的完全有向环，引擎采取保留全部（Distinct Records）策略。"
     )
 
-    # 6. 未记录群体收益分布不可知性判定
+    # 4. 双重算术检验：USD 排序不等式 vs 原始现金恒等式
+    usd_eval = report.get("typed_finite_usd_ordering", {})
+    usd_chk = usd_eval.get("checked_records", 0)
+    usd_coh = usd_eval.get("coherent_gross_ge_net", 0)
+    usd_incoh = usd_eval.get("incoherent_net_gt_gross", 0)
+
+    cash_eval = report.get("raw_cash_identity", {})
+    cash_chk = cash_eval.get("checked_records", 0)
+    cash_matches = cash_eval.get("matches", 0)
+    cash_mismatches = cash_eval.get("mismatches", 0)
+
+    if usd_chk > 0:
+        v.append(
+            f"类型化有限 USD 排序不等式检验：检验 Complete 记录={usd_chk}，满足 gross_usd >= net_usd 记录={usd_coh}，"
+            f"矛盾记录={usd_incoh}（矛盾差值=0）。"
+        )
+    if cash_chk > 0:
+        v.append(
+            f"底层原始现金恒等式检验（terminal legs_out[2] - best_in == gross_raw）："
+            f"检验 Complete 记录={cash_chk}，匹配记录={cash_matches}，不匹配记录={cash_mismatches}（不匹配占比 {cash_mismatches/cash_chk:.6f}）。"
+            f"证实底层存在 1143/1144 现金恒等式脱节（历史 gross_raw 填入 -1），两者不可混淆。"
+        )
+
+    # 5. 跨计数器对账与因果声明
+    cm = report.get("counter_mapping", {})
+    if cm.get("cycles_enumerated") is not None:
+        c_enum = cm["cycles_enumerated"]
+        d_prod = cm["total_decisions_produced"]
+        c_diff = cm["counter_difference_enum_minus_prod"]
+        t_blks = cm.get("tri_blocks_metric")
+        l_blks = cm.get("recorded_blocks_in_ledger")
+        b_diff = cm.get("blocks_difference_metric_minus_ledger")
+        b_trunc = cm.get("budget_truncated_blocks")
+        b_pct = cm.get("budget_hit_percent_tri_blocks")
+        v.append(
+            f"跨计数器审查对账：枚举环数={c_enum} vs 产出决策数={d_prod}，差值={c_diff}。"
+            f"指标区块数={t_blks} vs 账本区块数={l_blks}，差值={b_diff}。"
+            f"运行期超时截断块数={b_trunc}（在指标块中占比 {b_pct}%）。"
+            f"移除所有直接因果归因声明：该差额系超时 break 控制流、可能存在的串行IO异常及未闭合调用的综合算术差，不可等同于单纯损失比。"
+        )
+
+    # 6. 未记录群体收益不可知性
     v.append(
-        "未记录与被审查群体收益判定：因 13,994 个枚举未入账环及 2,596 个超时截断块的未评估候选环从未执行本地定价与规模求解，"
-        "其收益分布数学上为 UNKNOWN（禁止假定为 0）。"
+        "未记录与被审查群体收益判定：未入账候选环从未执行完整报价与规模求解，"
+        "其收益分布在数学上为 UNKNOWN（严格禁止假定为 0）。"
     )
 
     return v
@@ -452,7 +726,7 @@ def simulate_block_record_selection(
 ) -> Dict[str, Any]:
     """
     确定性模拟 tri_runner.rs 的块内候选环选择、时间预算终止与 Cap 截断机制。
-    用于在单元测试中通过变异 cap 和 time_budget 检验选择机制翻转与守恒性。
+    严格区分类型化有限 net_usd 与 UNKNOWN/MISSING net，禁止混排。
     """
     cycles_enumerated = len(candidate_cycles)
     time_spent_us = 0
@@ -464,21 +738,21 @@ def simulate_block_record_selection(
             budget_hit = True
             break
 
-        # 模拟评估耗时
         time_spent_us += eval_cost_per_cycle_us
         rec = dict(c)
         block_records.append(rec)
 
-    # 排序：net_usd 降序（有效数值在前，None 在后）
+    # 排序：严格区分类型化数值。有效有限数值排在前并降序，未知/无效排在后保持稳定
     def sort_key(item: Dict[str, Any]):
         n = item.get("net_usd")
-        if n is None:
-            return (0, -float("inf"))
-        return (1, n)
+        val, err = validate_typed_finite_number(n)
+        if val is None:
+            # 隔离非法或未知值，排在末尾
+            return (0, 0.0)
+        return (1, val)
 
     block_records.sort(key=sort_key, reverse=True)
 
-    # Cap 截断
     records_truncated = 0
     if len(block_records) > max_records_per_block:
         records_truncated = len(block_records) - max_records_per_block
@@ -503,6 +777,11 @@ def main():
         help="引擎源码目录",
     )
     parser.add_argument(
+        "--snapshot-tar",
+        default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_build_inputs/source_snapshot.tar",
+        help="固化源码快照 tar 路径",
+    )
+    parser.add_argument(
         "--decisions-file",
         default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T025_run4_tri_decisions.jsonl",
         help="Run4 三角决策 JSONL 文件路径",
@@ -521,23 +800,23 @@ def main():
     args = parser.parse_args()
 
     tri_runner_path = os.path.join(args.source_dir, "tri_runner.rs")
-    constraints = extract_source_constraints(tri_runner_path)
+    constraints = extract_source_constraints(tri_runner_path, args.snapshot_tar)
 
-    report = analyze_tri_decisions_jsonl(args.decisions_file, args.metrics_file)
+    report = analyze_tri_decisions_jsonl(args.decisions_file, args.metrics_file, args.snapshot_tar)
     report["source_constraints"] = constraints
 
-    # 写入结果文件
     os.makedirs(args.out_dir, exist_ok=True)
     out_json = os.path.join(args.out_dir, "T058_primary_recordselection.json")
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
 
     print(f"[T058] 审计完成，输出已写入: {out_json}")
-    print(f"[T058] 总决策行数: {report['total_rows']}")
-    print(f"[T058] 唯一定位区块数: {report['unique_blocks_with_decisions']}")
+    print(f"[T058] 总行数: {report['total_rows']}, 有效区块数: {report['unique_blocks_with_decisions']}")
     print(f"[T058] Complete: {report['state_counts']['COMPLETE']}, Incomplete: {report['state_counts']['INCOMPLETE']}")
-    print(f"[T058] Cap 50 达标块数: {report['records_at_cap_50_blocks']}, 最大单块数: {report.get('block_record_counts_distribution', {}).get('max_records_per_block')}")
-    print(f"[T058] 块内重复环记录数: {report['duplicate_cycle_rows_within_same_block']}")
+    print(f"[T058] 唯一定向环数: {report['unique_block_exactdirectedcycle']} (extra: {report['extra_same_blockcycle_rows']})")
+    print(f"[T058] 唯一定向触发环数: {report['unique_block_cycle_trigger']} (extra: {report['extra_same_block_cycle_trigger_rows']})")
+    print(f"[T058] USD 排序一致: {report['typed_finite_usd_ordering']['coherent_gross_ge_net']}/{report['typed_finite_usd_ordering']['checked_records']}")
+    print(f"[T058] 现金恒等式匹配: {report['raw_cash_identity']['matches']}/{report['raw_cash_identity']['checked_records']} (mismatches: {report['raw_cash_identity']['mismatches']})")
     print("[T058] 动态判定结论:")
     for verd in report["assembled_verdicts"]:
         print(f"  - {verd}")

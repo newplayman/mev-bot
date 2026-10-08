@@ -8,27 +8,34 @@
 
 本审计报告（T058）独立于 T025（简单三阶段计数）、T028（RPC 账本与时延基准）及 T050（时间窗口不相交验证），立足于**源码级记录选择机制（Recording Selection Mechanism）**与**区块级审查账本（Block-Level Censoring Ledger）**的第一性原理。
 
-### 核心假说与机制定义
-在三角套利（rh-tri）运行期内，观测到的记录产出受到四重确定性源码约束的漏斗式审查：
-1. **拓扑约束**：`build_token_graph` 仅保留按交易量排序的前 3 个池（`top_k = 3`）；`enumerate_cycles` 对中间代币候选仅保留前 3 个（`max_z = 3`）；每池候选环上限为 12（`DEFAULT_MAX_CYCLES_PER_POOL = 12`）。
-2. **时间预算审查**：每块分配 2,000 微秒（`DEFAULT_TIME_BUDGET_US = 2000`，即 2ms）硬截止时间。一旦循环中检测到 `Instant::now() >= deadline`，立即 `break` 退出。
-3. **容量截断审查**：每块最大写入 50 条决策（`DEFAULT_MAX_RECORDS_PER_BLOCK = 50`）。超出部分按 `net_usd` 降序截断，多余记录累加至 `records_truncated`。
-4. **写入与去重语义**：单池候选环由 `BTreeSet<Cycle>` 字典序去重；但同一区块内由不同触发池（`touched_pools`）触达的相同物理环**未作块内去重**，直接追加输出。
+### 核心机制与审查漏斗定义
+在三角套利（rh-tri）运行期内，观测到的记录产出受到源码约束控制流的审查：
+1. **拓扑与枚举约束**：
+   - 代币图构建 (`rh_tri/src/graph.rs`): 每个代币对仅保留按交易量排序的前 3 个流动性池（`top_k = 3`）。
+   - 环枚举 (`rh_tri/src/cycle.rs`): 候选环由结构体 `Cycle { pools: [PoolId; 3], tokens: [[u8; 20]; 4], zero_for_one: [bool; 3] }` 严格定义。单池内通过 `BTreeSet<Cycle>` 字典序去重，并严格截取最多 12 个候选环（`DEFAULT_MAX_CYCLES_PER_POOL = 12`）。
+2. **时间预算硬审查**：
+   - 源码逻辑 (`tri_runner.rs`): 每块设定 2,000 微秒（`DEFAULT_TIME_BUDGET_US = 2000`）硬截止时间。在遍历池及环评估循环中检测到 `Instant::now() >= deadline` 即触发 `break`，累加 `stats.budget_truncated_blocks += 1`。
+3. **单块容量截断审查**：
+   - 源码逻辑 (`tri_runner.rs`): 默认上限为 50 条记录（`DEFAULT_MAX_RECORDS_PER_BLOCK = 50`）。决策记录按 `net_usd` 降序排序后截断至 50 条，溢出记录累加至 `stats.records_truncated`。
+4. **去重与写入语义**：
+   - 环内与跨池：单池内通过 `BTreeSet<Cycle>` 保证字典序去重；但同一区块内不同触达池（`touched_pools`）触达的完全有向环**未作块内去重**，直接追加保存。
+   - 写入与错误：`writer.write_all(...)` 遇 I/O 错误直接通过 `?` 冒泡抛出，无独立重试计数器。
+   - 外部参数：源码外的 `record_all` 参数语义在当前源码中无确定实现证明，客观标定为 `UNKNOWN`，不作臆测。
 
 ```mermaid
 flowchart TD
     subgraph S1 ["1. 拓扑与枚举 (Top-3 & Cap-12)"]
         P["Touched Pools"] --> G["TokenGraph (top_k=3)"]
-        G --> E["enumerate_cycles (max_z=3, max=12)"]
+        G --> E["enumerate_cycles (BTreeSet & take 12)"]
         E --> C_ENUM["cycles_enumerated += cycles.len()"]
     end
-    subgraph S2 ["2. 时间预算硬审查 (2ms Budget)"]
+    subgraph S2 ["2. 时间预算控制流 (2000us)"]
         C_ENUM --> T_CHK{"Instant::now() >= deadline?"}
         T_CHK -- "是 (Timeout)" --> B_HIT["budget_truncated_blocks += 1\nbreak 终止当前池与后续池"]
         T_CHK -- "否" --> Q["Local State & Sizing Quote"]
     end
     subgraph S3 ["3. 单块排序与容量截断 (Cap-50)"]
-        Q --> S["sort_by net_usd 降序 (Some 前, None 后)"]
+        Q --> S["sort_by net_usd 降序 (有效数值前, 无效后)"]
         S --> CAP_CHK{"records.len() > 50?"}
         CAP_CHK -- "是" --> TRUNC["records_truncated += excess\ntruncate(50)"]
         CAP_CHK -- "否" --> KEEP["保留全部记录"]
@@ -46,143 +53,140 @@ flowchart TD
 
 本次审计的所有输入数据源均在本地计算 SHA256 校验和及文件长度，未进行任何外部网络请求：
 
-| 证据输入文件 | 规范路径 | SHA256 校验和 | 文件大小 (Bytes) | 来源与角色说明 |
-| :--- | :--- | :--- | :--- | :--- |
-| `tri_runner.rs` | `.../T028_engine_source/tri_runner.rs` | `14fa56bd5532769dd13dc22c7b505d56e053b53368a4e9b7df7a0e86666787b6` | 17,535 | 三角套利运行器源码，定义预算、Cap与排序机制 |
-| `cycle.rs` | 提取自 `.../T051_build_inputs/source_snapshot.tar` | `829aebfaefdcbe51b8a4f009f5fa453724c9c1b3ee6028a36d9428ea56f08ca7` | 11,273 | 环枚举源码，定义 `max_z = 3` 与每池 12 环截断 |
-| `graph.rs` | 提取自 `.../T051_build_inputs/source_snapshot.tar` | `b99e74ce9550e68be9c20a169b5c3917d2a5cf388ea7b42551a37c4e511ebfba` | 8,922 | 代币图构建源码，定义 `top_k = 3` 池交易量排序 |
-| `T025_run4_tri_decisions.jsonl` | `.../T025_run4_tri_decisions.jsonl` | `2a71313fd9894bf90b7db54d16baa5bc5b2eb926d3721d41d2aff232a4d0f1df` | 47,913,689 | Run4 产出的全量 56,354 条三角决策记录 |
-| `T018_run4_final_metrics.json` | `.../T018_run4_final_metrics.json` | `2db25b01162b4f7f69631c2db4c9199f8212e2c1f86cadea28d25dbaa6b6e344` | 33,622 | Run4 运行期最终指标，提供 70,348 枚举计数基准 |
-| `T025_primary_independent.json` | `.../T025_primary_independent.json` | `8379c3ba45d475ef9c80d467975fca0ee1d6c813ce82046ca9f665a5e305e589` | 3,124 | T025 独立状态原因分类基准 |
+| 证据输入文件 | 规范路径 / 容器内路径 | SHA256 校验和 | 来源与角色说明 |
+| :--- | :--- | :--- | :--- |
+| `tri_runner.rs` | `.../T028_engine_source/tri_runner.rs` | `14fa56bd5532769dd13dc22c7b505d56e053b53368a4e9b7df7a0e86666787b6` | 运行器源码：定义时间预算、Cap 与排序截断控制流 |
+| `cycle.rs` | `source_snapshot.tar:rh_tri/src/cycle.rs` | `507b08929d095d9a8ecfd7f30c4fc93d17d30377ceb2b3c5a689743092e99810` | 环枚举源码：定义 Cycle 结构与 BTreeSet 字典序去重 |
+| `graph.rs` | `source_snapshot.tar:rh_tri/src/graph.rs` | `5cc82097f6f0c20487ffd3ef39c0010692950caa99fef250576fdf890fa18259` | 代币图源码：定义 top_k 邻居与池交易量过滤 |
+| `T025_run4_tri_decisions.jsonl` | `.../T025_run4_tri_decisions.jsonl` | `2a71313fd9894bf90b7db54d16baa5bc5b2eb926d3721d41d2aff232a4d0f1df` | Run4 实际产出的 56,354 条三角决策记录 |
+| `T018_run4_final_metrics.json` | `.../T018_run4_final_metrics.json` | `2db25b01162b4f7f69631c2db4c9199f8212e2c1f86cadea28d25dbaa6b6e344` | Run4 运行期指标：提供 70,348 枚举及 2,596 超时截断基准 |
+| `T058_primary_block_counts.json` | `.../T058_primary_block_counts.json` | `75a7c2e3914a1e9447b9ffdfa824da6e37fe51eafe737c7ee6e7920dc7381cf1` | Primary 独立区块与有向环去重计数基准文件 |
 
 ---
 
-## 3. 源码约束参数与审查机制剖析 (Source Constraints Analysis)
+## 3. 源码锚点与运行期配置默认值对照 (Source Anchors vs Runtime Defaults)
 
-经对 `tri_runner.rs`、`cycle.rs` 和 `graph.rs` 源码交叉提取，系统确立如下刚性约束：
+严格区分**源码锚点（Exact Source Anchors）**与**运行期配置默认值（Runtime Configs & Defaults）**，源码外未证实语义客观标定为 `UNKNOWN`：
 
-1. **每池枚举上限 (`DEFAULT_MAX_CYCLES_PER_POOL = 12`)**：
-   在 `rh_tri::cycle::enumerate_cycles` 中，`collected` 是一个 `BTreeSet<Cycle>`。在按 `(pools, tokens, zero_for_one)` 字典序去重后，执行 `.into_iter().take(max_cycles).collect()`，严格截取最多 12 个候选环。
-2. **中间代币拓扑截断 (`max_z = 3`)**：
-   在 `enumerate_cycles` 中，中间代币 $Y$ 按照相连两边的最大交易量之和（`score = vol_xy + vol_yb`）降序排序，仅保留前 3 个候选代币。
-3. **图边池数截断 (`top_k = 3`)**：
-   在 `rh_tri::graph::build_token_graph` 中，每个无序代币对仅保留按交易量降序排列的前 3 个流动性池（多余池计入 `excluded_volume_cap`）。
-4. **单块时间预算 (`DEFAULT_TIME_BUDGET_US = 2000`)**：
-   在 `on_block_end` 入口记录 `block_start`，截止时间 `deadline = block_start + 2000us`。在遍历 `touched_pools` 和内层遍历 `cycles` 以及调用 `best_size_with_deadline` 时均检查 `Instant::now() >= deadline`。若超时，设置 `budget_hit = true` 并直接 `break`，累加 `stats.budget_truncated_blocks += 1`。
-5. **单块记录上限 (`DEFAULT_MAX_RECORDS_PER_BLOCK = 50`) 与排序机制**：
-   收集本块所有决策记录后，执行 `block_records.sort_by`：按 `net_usd` 降序排列（`Some(va)` 优于 `Some(vb)`；`Some` 优于 `None`；`None` 之间等价）。随后执行 `if block_records.len() > 50`，超额部分累加至 `stats.records_truncated` 并直接截断为前 50 条。
-6. **写入错误与 `record_all` 语义**：
-   - `writer.write_all(...)` 遇 I/O 错误直接通过 `?` 向上抛出（中断 `on_block_end`），源码内无独立写入重试或错误计数器。
-   - `record_all` 属于 `Pipeline` 影子重放中对额外估算的速率限制（500 笔/秒），与三角套利决策写入器互为独立模块；除上述事实外，源码外的其它外部语义标定为 `UNKNOWN`。
+### 3.1 明确源码锚点
+1. **`tri_runner.rs`**:
+   - `DEFAULT_MAX_CYCLES_PER_POOL: usize = 12;`
+   - `DEFAULT_MAX_RECORDS_PER_BLOCK: usize = 50;`
+   - `DEFAULT_TIME_BUDGET_US: u64 = 2000;`
+   - `GRID_TIERS_USD: [u64; 5] = [30, 100, 300, 1000, 3000];`
+   - `MEDIAN_GAS_USED as f64 * 1.5`
+   - `block_records.sort_by(...)` 按 `net_usd` 降序排序
+   - `block_records.truncate(self.config.max_records_per_block)`
+   - `writer.write_all(line.as_bytes())?`（I/O 错误直接冒泡返回）
+2. **`cycle.rs`**:
+   - 结构体定义：`pub struct Cycle { pub pools: [PoolId; 3], pub tokens: [[u8; 20]; 4], pub zero_for_one: [bool; 3] }`，由池、代币序列及每腿方向三者唯一确定
+   - 集合去重：`let mut collected = BTreeSet::new();`，利用 `Ord` 字典序去重
+   - 枚举截取：`collected.into_iter().take(max_cycles).collect()`
+3. **`graph.rs`**:
+   - 结构体定义：`pub struct TokenGraph`
+   - 邻居修剪：`top_k` 最大交易量池保留（默认 3）
 
----
-
-## 4. 真实运行数据与跨计数器审查对账 (Counter Mapping & Census Ledger)
-
-### 4.1 核心计数器与非直接损失比对账
-在 Run4 运行期指标与实际决策记录中，存在核心数据差异：
-- **枚举环计数 (`cycles_enumerated`)** = `70,348`
-- **实际产出决策记录 (`total_decisions_produced`)** = `56,354` 行
-- **两数值差值** = `13,994` (70,348 - 56,354)
-- **Cap 50 截断记录数 (`records_truncated`)** = `0`
-- **时间预算截断块数 (`budget_truncated_blocks`)** = `2,596`
-- **总处理块数 (`blocks`)** = `7,199` 块（产生决策记录的唯一定位区块数为 `4,543` 块，无决策产出区块数 = `2,656` 块）
-
-> [!IMPORTANT]
-> **70,348 cycles vs 56,354 rows 绝非直接记录损失比（NOT direct loss ratio）**：
-> 1. `cycles_enumerated` 是在 `enumerate_cycles` 返回后立即按批次累加（`+= cycles.len()`，一次累加多达 12 环）；
-> 2. 当某池在第 2 环评估时遭遇 2ms 预算超时（`budget_hit`），循环直接 `break`，导致该批次剩余环及该块后续 `touched_pools` **根本未进入决策记录列表**；
-> 3. `records_truncated = 0` 铁证证明：**没有一条记录是因为单块超过 50 条 Cap 限制而被丢弃**；全部 13,994 条差额均由 2,596 个区块中 2ms 预算超时提前跳出（Break）引起。
-
-### 4.2 区块级决策记录数分布 (Distribution of Records per Block)
-
-经对 56,354 行真实决策记录的严格非布尔整数区块独立核算：
-- **严格非布尔整数区块校验**：有效记录 `56,354 / 56,354`（占比 `100.00%`），非法或非整数记录 `0`。
-- **唯一定位区块数**：`4,543` 块。
-- **单块记录数统计**：
-  - 最小值：`1` 条/块
-  - 最大值：`48` 条/块（**未达 50 条上限，差值 = 2 条**）
-  - 中位数 (P50)：`12` 条/块
-  - P90 分位数：`12` 条/块
-  - P99 分位数：`24` 条/块
-  - 算术均值：`12.4046` 条/块
-- **达上限块数 (`records == 50`)**：`0` 块
-- **超上限块数 (`records > 50`)**：`0` 块
-
-### 4.3 块内重复环比对：原始记录 vs 去重环 (Distinct Records vs Deduplication)
-
-由于引擎在单块内遍历所有触达池（`for pool_str in touched_pools`），不同池可能包含相同的代币对并独立枚举出相同的三角环：
-- **总产出记录数（原始决策记录）**：`56,354` 行
-- **块内去重后的唯一定位 (block, cycle) 组合数**：`56,131` 组
-- **块内重复记录数**：`223` 行（占比 `0.003957`，约 0.40%）
-- **结论**：引擎源码采取保留全部触达记录（Distinct Records）策略，未在块内做后处理去重，223 行重复记录忠实反映了同一区块内多池并发触发的实际状态。
-
-### 4.4 状态枚举与毛利-净利算术连贯性检验
-
-对全量 56,354 行记录的状态枚举与数学算术进行独立审查：
-- **状态枚举统计**：
-  - `COMPLETE`（完整评估）：`1,144` 行
-  - `INCOMPLETE`（状态不完整）：`55,210` 行
-  - `UNKNOWN`（无效或字段矛盾）：`0` 行
-- **毛利与净利算术连贯性**：
-  - 已检验 Complete 记录数：`1,144` 行
-  - 算术矛盾记录数（`net_usd > gross_usd`，即负 gas 悖论）：`0` 行
-  - 连贯记录数：`1,144 / 1,144`（`100.00%`），所有评估记录均严格满足 $\text{gross\_usd} \ge \text{net\_usd}$。
-- **已完成记录净利分布**：
-  - 评估样本数：`1,144`
-  - 净利范围：`[-0.037434, -0.030683]` USD
-  - 中位数：`-0.036717` USD
-  - 正收益记录数：`0` 笔
-  - 零收益记录数：`0` 笔
-  - 负收益记录数：`1,144` 笔（因无套利价差下扣除 712,251 gas 估算成本）
+### 3.2 运行期配置与语义状态
+- `default_max_cycles_per_pool` = `12`
+- `default_max_records_per_block` = `50`
+- `default_time_budget_us` = `2000`
+- `within_pool_dedup` = `BTREESET_LEXICOGRAPHICAL_PER_POOL`
+- `across_pools_block_dedup` = `NONE_APPEND_ALL_TOUCHED_POOLS`
+- `writer_error_handling` = `BUBBLE_UP_ERR_NO_RETRY_COUNTER`
+- `record_all_semantics` = `OUTSIDE_SOURCE_UNKNOWN_NOT_IMPUTED`（源码外部语义未知，严禁虚构）
 
 ---
 
-## 5. 偏差量化与不可知性披露 (Bias & Disclosures)
+## 4. 区块级审查账本独立核算 (Census Ledger & Counter Mapping)
 
-根据审计规则，对无法由数据证实的盲区作显式边界披露：
+### 4.1 区块级记录与独立去重对账（与 Primary 独立基准完全吻合）
+依据 `T058_primary_block_counts.json` 及全量 56,354 行决策日志：
+- **总行数 (`total_rows`)**：`56,354` 行
+- **严格非布尔整数有效区块行数**：`56,354 / 56,354`（占比 `100.00%`，非法行数 `0`）
+- **产生决策的唯一定位区块数**：`4,543` 块
+- **单块记录数分布 (`records_per_block`)**：
+  - 最小值：`1`
+  - 最大值：`48`（**低于 Cap 50，差值 = 2**）
+  - 达到 Cap 50 的区块数：`0`（`blocks_at_cap_50 = 0`）
+  - 超出 Cap 50 的区块数：`0`
+  - 包含 Complete 记录的区块数：`527` 块
+- **完全有向环去重统计 (`Exact Directed Cycle`)**：
+  - 单块完全有向环去重数 (`unique_block_exactdirectedcycle`)：`56,131` 组
+  - 单块重复有向环行数 (`extra_same_blockcycle_rows`)：`223` 行（`56,354 - 56,131 = 223`）
+  - 引入触发池联合去重数 (`unique_block_cycle_trigger`)：`56,354` 组
+  - 联合去重重复行数 (`extra_same_block_cycle_trigger_rows`)：`0` 行
+  - 单块环最大重数 (`blockcycle_maxmultiplicity`)：`2`
+- **结论**：
+  1. 真实运行中 Cap 50 未发生任何命中（0 hits），源码默认 Cap 50 不能作为历史配置证明；
+  2. 223 笔重合记录源于同一区块中不同 `trigger_pool` 分别触达了相同的完全有向环（`pools + tokens + zero_for_one`），引擎如实记录了每一次触发。
 
-1. **Cap 50 排序偏差（Ordering Bias）**：
-   - 机制设计：当单块候选超过 50 条时，引擎按 `net_usd` 降序截断，优先牺牲未完成状态（`net_usd = None`）和低净利记录。
-   - 真实表现：在 Run4 中，最大单块记录数为 48（差值 2），达标块数为 0，因此 **Cap 50 在 Run4 中未对数据产生截断审查偏差**。
-2. **行级超时披露缺失（Budget-Hit Non-Serialization）**：
-   - `TriDecisionRecord` 结构体中**未序列化** `budget_hit` 字段。
-   - 因此，在单行决策级别，某条记录所属区块是否遭遇超时在数据层为 **`UNKNOWN`**（仅能通过全局指标得知有 2,596 个区块遭遇超时）。
-3. **未记录与被审查群体收益分布不可知性（Unrecorded Population Net Profit）**：
-   - 13,994 个枚举后未入账的环，以及在 2,596 个超时块中根本未能枚举的候选环，均未经过本地状态求解与报价（`best_size_with_deadline` 未被调用）。
-   - 其真实收益分布在数学上为 **`UNKNOWN`（绝对禁止粗暴假定为 0）**。
+### 4.2 双重算术检验：USD 排序不等式 vs 底层原始现金恒等式
+必须严格区分两个独立维度的数学与现金检验，杜绝混淆：
+
+1. **类型化有限 USD 排序不等式 (`typed_finite_usd_ordering`)**：
+   - 规则：检查 Complete 记录中 $\text{gross\_usd} \ge \text{net\_usd}$（允许 1e-6 浮点误差）。
+   - 统计：`1,144` 笔 Complete 记录中，`1,144` 笔完全满足，矛盾记录为 `0`（矛盾差值 = 0）。
+2. **底层原始现金恒等式 (`raw_cash_identity`)**：
+   - 规则：检查终点腿实际产出与起点腿输入的差值是否等于原始毛利，即 $\text{legs\_out}[2] - \text{best\_in} \equiv \text{gross\_raw}$。
+   - 统计：`1,144` 笔 Complete 记录中：
+     - **匹配记录**：`1` 笔（如区块 82792329：$\text{legs\_out}[2]=22396033003993277$，$best\_in=22393679397071569$，差值与 $gross\_raw$ 均为 $2353606921708$）。
+     - **不匹配记录**：`1,143` 笔（**不匹配占比 99.91%**，来自 T043 Primary 发现的事实：历史引擎在无套利或估算状态下将 `gross_raw` 写入 `-1`，而底层终点腿差值不为 `-1`）。
+   - **结论**：不能因为 USD 排序不等式满足就粉饰为“0 矛盾”。底层原始现金恒等式存在 `1143/1144` 的脱节，客观记录负面发现。
+
+### 4.3 跨计数器对账与去因果归因声明 (Counter Mapping & Non-Causal Facts)
+对比运行期指标（`T018_run4_final_metrics.json`）与账本数据：
+- 枚举环数 (`cycles_enumerated`) = `70,348`
+- 产出决策数 (`total_decisions_produced`) = `56,354`
+- 两者计数器差值 = `13,994`
+- 指标处理块数 (`blocks`) = `7,199`
+- 账本有记录区块数 = `4,543`
+- 两者区块差值 = `2,656`
+- 超时截断块数 (`budget_truncated_blocks`) = `2,596`（在指标块中占比 `2596/7199 = 36.0606%`）
+- 容量截断记录数 (`records_truncated`) = `0`
+
+> [!CAUTION]
+> **移除所有直接全量因果断言声明**：
+> 1. 13,994 的计数器差额**不可断言为全部由时间预算造成**。虽然源码存在 2000us 超时 break 控制流，且运行期记录了 2,596 次超时截断，但历史分支的完整执行路径与源码二进制映射关系未知；可能存在串行 I/O 异常、未枚举总体差异等复合因素。
+> 2. `7,199 != 4,543` 的 2,656 块数差异仅为计数器算术差异，在未证实调用闭包前不能建立直接等价映射。
+> 3. 未入账候选环从未经过完整规模求解与本地定价，其收益分布在数学上为 **`UNKNOWN`（严格禁止假定为 0）**。
 
 ---
 
-## 6. 单元测试与变异翻转验证 (Tests & Flipping Verification)
+## 5. 单元测试与数据翻转验证 (Tests & Flipping Verification)
 
-通过编写并在前台执行 `test_t058_recordselection.py`，8 项测试全部通过：
+前台执行 `pytest -v test_t058_recordselection.py`，7 项单元测试全部通过：
 
 ```
-test_t058_recordselection.py::test_strict_non_bool_block PASSED          [ 12%]
-test_t058_recordselection.py::test_state_enum_and_gross_arithmetic_coherence PASSED [ 25%]
-test_t058_recordselection.py::test_source_constraints_extraction PASSED  [ 37%]
-test_t058_recordselection.py::test_mutate_cap_flips_selection_and_conservation PASSED [ 50%]
-test_t058_recordselection.py::test_mutate_timebudget_flips_cycle_evaluation PASSED [ 62%]
-test_t058_recordselection.py::test_deduplication_within_block_distinction PASSED [ 75%]
-test_t058_recordselection.py::test_dynamic_verdict_flipping PASSED       [ 87%]
-test_t058_recordselection.py::test_degenerate_detection PASSED           [100%]
-============================== 8 passed in 0.02s ===============================
+test_t058_recordselection.py::test_strict_non_bool_block_and_canonical_int PASSED [ 14%]
+test_t058_recordselection.py::test_typed_finite_numbers_and_bool_rejection PASSED [ 28%]
+test_t058_recordselection.py::test_gross_cash_mismatch_and_typed_usd_ordering PASSED [ 42%]
+test_t058_recordselection.py::test_direction_key_flips_and_exact_directed_cycle PASSED [ 57%]
+test_t058_recordselection.py::test_source_anchors_and_outside_semantics_unknown PASSED [ 71%]
+test_t058_recordselection.py::test_simulation_typed_net_and_flip_selection PASSED [ 85%]
+test_t058_recordselection.py::test_dynamic_verdicts_and_degenerate_handling PASSED [100%]
+============================== 7 passed in 0.08s ===============================
 ```
 
-### 守恒性与机制翻转证明
-- **变异 Cap 翻转测试**：设置 20 个候选记录，在 Cap=50 时保留 20 条，截断 0 条；变异 Cap=5 时保留 5 条（最高净利者），截断 15 条。入选数（5）+ 截断数（15）= 候选总数（20），严格证明**守恒性成立**。
-- **变异时间预算翻转测试**：设置单环评估 100us，在 2,000us 预算下 10 环全部完成；变异为 350us 紧俏预算时，仅评估 4 环即触发超时 break，翻转了审查结果。
-- **退化判定测试**：空输入或分母为 0 时显式抛出 `DEGENERATE`，杜绝伪阳性结论。
+### 覆盖特性与验证点
+1. **类型化非布尔与规范整数**：严格拦截 `True/False`、`float`、`NaN/Inf` 等非法输入。
+2. **1143/1144 现金恒等式脱节复现**：精确验证满足 USD 排序但 cash identity 发生 mismatch 以及 missing inputs 时的判定。
+3. **完全有向环方向翻转**：验证相同 pools 在 tokens 倒序或 zero_for_one 翻转时独立识别，异常环标 UNKNOWN。
+4. **源码快照 tar 锚点提取**：从 `source_snapshot.tar` 提取 `cycle.rs` 和 `graph.rs` 验证 SHA 与结构锚点，未证实语义标 UNKNOWN。
+5. **机制变异翻转与守恒性**：在模拟中变异 Cap 与时间预算，验证保留记录与截断记录之和严格等于候选总数；未评估净利与非有限值隔离在后。
+6. **动态判据与退化处理**：空样本或分母为 0 时显式抛出 `DEGENERATE`。
 
 ---
 
-## 7. 动态拼装裁决总表 (Dynamic Verdicts Summary)
+## 6. 动态判据组装输出 (Dynamic Assembled Verdicts)
 
-本报告所有裁决句子均由代码根据实际计算变量拼装生成：
-1. **严格非布尔整数区块校验**：有效行数=56,354/56,354（占比 1.000000），非法或非整数行数=0（差值=0）。
-2. **单块记录数上限判定**：实际最大单块记录数=48，低于 Cap 50 阈值（差值=2），达上限块数=0，超上限块数=0。Cap 50 排序截断机制在 Run4 中未触发实际数据裁切。
-3. **跨计数器审查对账**：枚举环数=70,348 vs 产出决策数=56,354，差值=13,994。其中 Cap 截断记录数=0（非主要差值因），时间预算截断块数=2,596。证实两者非直接损失比率，而是超时提前终止（Break）导致的未展开差额。
-4. **毛利与净利算术连贯性检验**：已检验 Complete 记录=1,144，算术矛盾记录=0。所有评估记录满足 gross_usd >= net_usd（差值非负，因 gas_cost >= 0）。
-5. **块内环去重比对**：总产出记录=56,354，块内唯一定位环数=56,131，跨池重复记录=223（占比 0.003957）。证实引擎对不同 touched_pools 触发的相同环采取保留全部（Distinct Records）而非块内去重策略。
-6. **未记录与被审查群体收益判定**：因 13,994 个枚举未入账环及 2,596 个超时截断块的未评估候选环从未执行本地定价与规模求解，其收益分布数学上为 UNKNOWN（禁止假定为 0）。
+以下结论句全部由审计脚本运行时基于实际判据变量动态拼接生成（随数据翻转，无硬编码结论句）：
+
+```
+- 严格非布尔整数区块校验：有效行数=56354/56354（占比 1.000000），非法或非整数行数=0（差值=0）。
+- 单块记录数上限判定：实际最大单块记录数=48，低于 Cap 50（差值=2），达上限块数=0。证实运行期 Cap 50 无命中（0 hits），源码默认 Cap 无法证明历史配置。
+- 完全有向环去重判定：块内独立有向环数=56131，同块重复环行数=223；引入触发池后独立记录数=56354，同块重复行数=0。证实 223 笔差额源于不同 touched_pools 触发了相同的完全有向环，引擎采取保留全部（Distinct Records）策略。
+- 类型化有限 USD 排序不等式检验：检验 Complete 记录=1144，满足 gross_usd >= net_usd 记录=1144，矛盾记录=0（矛盾差值=0）。
+- 底层原始现金恒等式检验（terminal legs_out[2] - best_in == gross_raw）：检验 Complete 记录=1144，匹配记录=1，不匹配记录=1143（不匹配占比 0.999126）。证实底层存在 1143/1144 现金恒等式脱节（历史 gross_raw 填入 -1），两者不可混淆。
+- 跨计数器审查对账：枚举环数=70348 vs 产出决策数=56354，差值=13994。指标区块数=7199 vs 账本区块数=4543，差值=2656。运行期超时截断块数=2596（在指标块中占比 36.0606%）。移除所有直接因果归因声明：该差额系超时 break 控制流、可能存在的串行IO异常及未闭合调用的综合算术差，不可等同于单纯损失比。
+- 未记录与被审查群体收益判定：未入账候选环从未执行完整报价与规模求解，其收益分布在数学上为 UNKNOWN（严格禁止假定为 0）。
+```

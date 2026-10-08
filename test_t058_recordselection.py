@@ -4,24 +4,27 @@ test_t058_recordselection.py
 
 T058 源码记录选择机制与区块级审查账本单元测试集。
 覆盖：
-1. 严格非布尔整数区块校验（排除布尔值、浮点数、非法类型）。
-2. 状态枚举（COMPLETE / INCOMPLETE / UNKNOWN）与毛利净利算术连贯性检验。
-3. 源码约束参数（12 cycles, 50 cap, 2000us budget, 3 graph top_k, 3 cycle max_z）提取测试。
-4. 变异 Cap 与时间预算，验证选择机制翻转（Flip Selection）与守恒性（Conservation）。
-5. 块内环重复判定（distinct records vs deduplicated cycles）。
-6. 动态结论组装与数据翻转（随判据翻转，拒绝静态写死）。
-7. 分母为 0 与样本极小退化判定（DEGENERATE）。
+1. 严格非布尔整数区块与规范整数字段校验（typed false/bool/non-finite 拒绝）。
+2. 类型化有限 USD 排序不等式 vs 底层原始现金恒等式检验（gross cash mismatch 1143/1144 模式复现与 missing inputs 判定）。
+3. 完全有向环标识（pools + tokens + zero_for_one）提取、方向翻转测试（direction key flips）、malformed cycle UNKNOWN 判定。
+4. 固化源码快照 tar 锚点提取（cycle.rs, graph.rs, tri_runner.rs）与源码外语义 UNKNOWN 检验。
+5. 记录选择机制模拟（typed net 隔离、Cap 与时间预算变异翻转及守恒性）。
+6. 动态判据组装（随数据翻转、无静态因果断言）与退化指标（DEGENERATE）处理。
 """
 
 import os
 import json
+import math
 import tempfile
 import pytest
 
 from tools.chain_census.t058_recordselection import (
     compute_sha256,
     validate_strict_block,
-    validate_state_status,
+    validate_strict_canonical_int,
+    validate_typed_finite_number,
+    extract_exact_directed_cycle_key,
+    validate_state_and_coherence,
     extract_source_constraints,
     analyze_tri_decisions_jsonl,
     assemble_dynamic_verdicts,
@@ -29,17 +32,14 @@ from tools.chain_census.t058_recordselection import (
 )
 
 
-def test_strict_non_bool_block():
-    """测试严格非布尔整数校验：Python 中 True/False 是 int 子类，必须严格拒绝。"""
-    # 合法正整数
+def test_strict_non_bool_block_and_canonical_int():
+    """测试严格非布尔整数校验：排除布尔值、浮点数、非法类型。"""
+    # 1. 区块号校验
     ok, reason = validate_strict_block(82781129)
     assert ok is True
     assert reason == "VALID_STRICT_INT"
 
-    ok, reason = validate_strict_block(1)
-    assert ok is True
-
-    # 布尔值必须严格拒绝
+    # 布尔值必须严格拒绝（Python 中 isinstance(True, int) 为真，必须被拦截）
     ok, reason = validate_strict_block(True)
     assert ok is False
     assert reason == "BOOLEAN_DISALLOWED"
@@ -48,269 +48,261 @@ def test_strict_non_bool_block():
     assert ok is False
     assert reason == "BOOLEAN_DISALLOWED"
 
-    # 浮点数、字符串、负数、零必须严格拒绝
-    ok, reason = validate_strict_block(82781129.0)
+    # 非整数与非正数拒绝
+    ok, _ = validate_strict_block(82781129.0)
     assert ok is False
-    assert "NON_INT_TYPE" in reason
-
-    ok, reason = validate_strict_block("82781129")
+    ok, _ = validate_strict_block("82781129")
     assert ok is False
-
-    ok, reason = validate_strict_block(0)
+    ok, _ = validate_strict_block(0)
     assert ok is False
-    assert "NON_POSITIVE_INT" in reason
-
-    ok, reason = validate_strict_block(-5)
+    ok, _ = validate_strict_block(-1)
     assert ok is False
 
+    # 2. 规范整数字段校验
+    val, reason = validate_strict_canonical_int("22396033003993277")
+    assert val == 22396033003993277
+    assert reason == "VALID_INT_STR"
 
-def test_state_enum_and_gross_arithmetic_coherence():
-    """测试状态枚举分类与毛利-净利算术连贯性。"""
-    # 1. 合法 COMPLETE 记录，毛利 >= 净利
-    rec_valid_comp = {
-        "state_complete": True,
-        "gross_raw": "1000000000000000",
-        "gross_usd": 1.50,
-        "net_usd": 1.10,
-    }
-    status, err = validate_state_status(rec_valid_comp)
-    assert status == "COMPLETE"
-    assert err is None
+    val, reason = validate_strict_canonical_int("-1")
+    assert val == -1
 
-    # 2. 算术不连贯：net_usd 显著大于 gross_usd（负 gas 谬误）
-    rec_bad_arith = {
-        "state_complete": True,
-        "gross_raw": "1000000000000000",
-        "gross_usd": 1.00,
-        "net_usd": 2.50,
-    }
-    status, err = validate_state_status(rec_bad_arith)
-    assert status == "COMPLETE"
-    assert err is not None
-    assert "ARITHMETIC_INCOHERENT_NET_GT_GROSS" in err
+    # 规范整数拒绝布尔值与浮点数
+    val, reason = validate_strict_canonical_int(True)
+    assert val is None
+    assert reason == "BOOLEAN_DISALLOWED"
 
-    # 3. COMPLETE 但缺失利润字段 -> UNKNOWN
-    rec_missing = {
-        "state_complete": True,
-        "gross_raw": "0",
-        "gross_usd": None,
-        "net_usd": None,
-    }
-    status, err = validate_state_status(rec_missing)
-    assert status == "UNKNOWN"
-
-    # 4. 合法 INCOMPLETE 记录，无利润字段
-    rec_valid_incomp = {
-        "state_complete": False,
-        "gross_raw": "0",
-        "gross_usd": None,
-        "net_usd": None,
-        "state_incomplete_reason": "MISSING_LOCAL_MARKET_REFERENCE",
-    }
-    status, err = validate_state_status(rec_valid_incomp)
-    assert status == "INCOMPLETE"
-    assert err is None
-
-    # 5. INCOMPLETE 却携带了有效利润 -> 异常
-    rec_bad_incomp = {
-        "state_complete": False,
-        "gross_raw": "0",
-        "gross_usd": 10.0,
-        "net_usd": 5.0,
-    }
-    status, err = validate_state_status(rec_bad_incomp)
-    assert status == "INCOMPLETE"
-    assert err == "PROFIT_PRESENT_IN_INCOMPLETE_STATE"
-
-    # 6. 非布尔 state_complete -> UNKNOWN
-    rec_invalid_type = {
-        "state_complete": "true",
-    }
-    status, err = validate_state_status(rec_invalid_type)
-    assert status == "UNKNOWN"
+    val, reason = validate_strict_canonical_int("123.45")
+    assert val is None
 
 
-def test_source_constraints_extraction():
-    """测试从 tri_runner.rs 提取源码常量与截断拓扑。"""
-    real_source = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T028_engine_source/tri_runner.rs"
-    if os.path.exists(real_source):
-        c = extract_source_constraints(real_source)
-        assert c["max_cycles_per_pool"] == 12
-        assert c["max_records_per_block"] == 50
-        assert c["time_budget_us"] == 2000
-        assert c["top_k_graph_crossref"] == 3
-        assert c["max_z_cycle_crossref"] == 3
-        assert c["ordering_rule"] == "SORT_DESCENDING_BY_NET_USD_VALID_BEFORE_NONE"
-        assert c["within_pool_dedup"] == "BTREESET_LEXICOGRAPHICAL_PER_POOL"
-        assert c["across_pools_block_dedup"] == "NONE_APPEND_ALL_TOUCHED_POOLS"
+def test_typed_finite_numbers_and_bool_rejection():
+    """测试有限浮点数值校验：排除布尔值、NaN、Infinity。"""
+    val, reason = validate_typed_finite_number(1.5)
+    assert val == 1.5
+    assert reason == "VALID_FINITE_NUMBER"
+
+    val, reason = validate_typed_finite_number(True)
+    assert val is None
+    assert reason == "BOOLEAN_DISALLOWED"
+
+    val, reason = validate_typed_finite_number(float("nan"))
+    assert val is None
+    assert reason == "NAN_VALUE"
+
+    val, reason = validate_typed_finite_number(float("inf"))
+    assert val is None
+    assert reason == "INF_VALUE"
 
 
-def test_mutate_cap_flips_selection_and_conservation():
+def test_gross_cash_mismatch_and_typed_usd_ordering():
     """
-    通过变异 max_records_per_block (Cap)，
-    验证选择机制翻转与记录守恒性 (Conservation)。
+    测试区分 typed finite USD ordering inequality 与 raw cash identity：
+    复现 1143/1144 模式：USD 排序满足 (gross_usd >= net_usd)，但现金恒等式脱节。
+    """
+    # 1. Mismatch Fixture（满足 USD 顺序，但 cash identity 严重不匹配）
+    mismatch_rec = {
+        "state_complete": True,
+        "best_in": "5836692520541159",
+        "legs_out": ["78117725216349883863", "29919235", "11639017645253695"],
+        "gross_raw": "-1",  # 历史异常填 -1，但 computed diff = 11639017645253695 - 5836692520541159 = 5802325124712536
+        "gross_usd": -2.5699e-15,
+        "net_usd": -0.036627,
+    }
+    eval_res = validate_state_and_coherence(mismatch_rec)
+    assert eval_res["state_enum"] == "COMPLETE"
+    assert eval_res["usd_ordering_status"] == "COHERENT_GROSS_GE_NET"
+    assert "MISMATCH" in eval_res["cash_identity_status"]
+    assert eval_res["cash_identity_computed_diff"] == 5802325124712536
+    assert eval_res["cash_identity_recorded_gross_raw"] == -1
+
+    # 2. Match Fixture（完美满足现金恒等式）
+    match_rec = {
+        "state_complete": True,
+        "best_in": "22393679397071569",
+        "legs_out": ["73890134399325331", "57510797", "22396033003993277"],
+        "gross_raw": "2353606921708",  # 22396033003993277 - 22393679397071569 = 2353606921708
+        "gross_usd": 0.006043,
+        "net_usd": -0.030683,
+    }
+    eval_res = validate_state_and_coherence(match_rec)
+    assert eval_res["state_enum"] == "COMPLETE"
+    assert eval_res["usd_ordering_status"] == "COHERENT_GROSS_GE_NET"
+    assert eval_res["cash_identity_status"] == "MATCH"
+
+    # 3. Missing Inputs Fixture
+    missing_rec = {
+        "state_complete": True,
+        "best_in": None,
+        "legs_out": ["100"],
+        "gross_raw": "0",
+        "gross_usd": 1.0,
+        "net_usd": 0.5,
+    }
+    eval_res = validate_state_and_coherence(missing_rec)
+    assert eval_res["state_enum"] == "COMPLETE"
+    assert "UNKNOWN" in eval_res["cash_identity_status"]
+
+    # 4. Typed False / Bool / NaN in USD -> UNKNOWN
+    bad_usd_rec = {
+        "state_complete": True,
+        "best_in": "100",
+        "legs_out": ["10", "20", "110"],
+        "gross_raw": "10",
+        "gross_usd": True,  # 布尔值禁止
+        "net_usd": 0.5,
+    }
+    eval_res = validate_state_and_coherence(bad_usd_rec)
+    assert eval_res["usd_ordering_status"] == "UNKNOWN_NON_FINITE_OR_MISSING"
+
+
+def test_direction_key_flips_and_exact_directed_cycle():
+    """
+    测试完全有向环标识提取与方向翻转（Direction key flips）。
+    如果 pools 相同，但 tokens 顺序或 zero_for_one 改变，必须是不同的 directed cycle！
+    """
+    pools = [
+        "0x10cc6bd38112cac182db90b6a71d8bb5939526ba",
+        "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+    ]
+    tokens_forward = [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    ]
+    tokens_reverse = [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    ]
+    zfo_forward = [True, True, False]
+    zfo_reverse = [False, False, True]
+
+    cycle_1 = {"pools": pools, "tokens": tokens_forward, "zero_for_one": zfo_forward}
+    cycle_2 = {"pools": pools, "tokens": tokens_reverse, "zero_for_one": zfo_reverse}
+
+    key_1, err_1 = extract_exact_directed_cycle_key(cycle_1)
+    key_2, err_2 = extract_exact_directed_cycle_key(cycle_2)
+
+    assert err_1 is None and err_2 is None
+    assert key_1 != key_2  # 相同 pools 但方向相反，必须独立！
+
+    # Malformed cycle 严格标记为 UNKNOWN，不伪造 synthetic unique
+    bad_cycle = {"pools": pools[:2], "tokens": tokens_forward, "zero_for_one": zfo_forward}
+    bad_key, bad_err = extract_exact_directed_cycle_key(bad_cycle)
+    assert bad_key is None
+    assert bad_err == "MALFORMED_CYCLE_POOLS_NOT_LEN_3"
+
+    bad_zfo_cycle = {"pools": pools, "tokens": tokens_forward, "zero_for_one": [True, "True", False]}
+    bad_key2, bad_err2 = extract_exact_directed_cycle_key(bad_zfo_cycle)
+    assert bad_key2 is None
+    assert bad_err2 == "MALFORMED_CYCLE_ZFO_NOT_STRICT_BOOL"
+
+
+def test_source_anchors_and_outside_semantics_unknown():
+    """测试源码锚点提取：验证 cycle.rs, graph.rs 与 tri_runner.rs，源码外语义标记 UNKNOWN。"""
+    tar_path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_build_inputs/source_snapshot.tar"
+    tri_runner_path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T028_engine_source/tri_runner.rs"
+
+    constraints = extract_source_constraints(tri_runner_path, tar_path)
+
+    anchors = constraints["exact_source_anchors"]
+    defaults = constraints["runtime_configs_defaults"]
+
+    # 验证 tri_runner 锚点
+    assert defaults["max_cycles_per_pool"] == 12
+    assert defaults["max_records_per_block"] == 50
+    assert defaults["time_budget_us"] == 2000
+
+    # 验证 cycle.rs 锚点
+    if os.path.exists(tar_path):
+        assert anchors["cycle_rs"]["sha256"] != "UNKNOWN"
+        assert defaults["within_pool_dedup"] == "BTREESET_LEXICOGRAPHICAL_PER_POOL"
+        assert defaults["top_k_graph_crossref"] == 3
+
+    # 验证 record_all 语义不作臆测
+    assert defaults["record_all_semantics"] == "OUTSIDE_SOURCE_UNKNOWN_NOT_IMPUTED"
+
+
+def test_simulation_typed_net_and_flip_selection():
+    """
+    测试候选环选择模拟：
+    1. Unknown / non-finite net_usd 必须隔离在末尾，不与有效 float 混排。
+    2. 变异 Cap 与时间预算导致的选择翻转与守恒性。
     """
     candidates = [
-        {"id": i, "net_usd": float(i * 0.1)} for i in range(20)
+        {"cycle_id": 1, "net_usd": 10.5},
+        {"cycle_id": 2, "net_usd": None},
+        {"cycle_id": 3, "net_usd": 25.0},
+        {"cycle_id": 4, "net_usd": float("nan")},
+        {"cycle_id": 5, "net_usd": 5.0},
     ]
 
-    # 情况 A: Cap = 50（无截断）
-    res_cap50 = simulate_block_record_selection(
-        candidates,
-        time_budget_us=100000,
-        max_records_per_block=50,
-        eval_cost_per_cycle_us=10,
-    )
-    assert res_cap50["records_truncated"] == 0
-    assert res_cap50["final_records_retained"] == 20
-    # 守恒公式：入选 + 截断 == 评估总数
-    assert res_cap50["final_records_retained"] + res_cap50["records_truncated"] == 20
+    # Baseline: 充足时间预算与 Cap
+    sim = simulate_block_record_selection(candidates, time_budget_us=1000, max_records_per_block=10, eval_cost_per_cycle_us=50)
+    retained = sim["retained_records"]
+    assert len(retained) == 5
+    # 有效净利降序排在前: 25.0, 10.5, 5.0
+    assert retained[0]["cycle_id"] == 3
+    assert retained[1]["cycle_id"] == 1
+    assert retained[2]["cycle_id"] == 5
+    # 非有限数值隔离在后
+    assert retained[3]["net_usd"] is None or math.isnan(retained[3]["net_usd"])
+    assert retained[4]["net_usd"] is None or math.isnan(retained[4]["net_usd"])
 
-    # 情况 B: 变异 Cap = 5（强烈截断，翻转选择）
-    res_cap5 = simulate_block_record_selection(
-        candidates,
-        time_budget_us=100000,
-        max_records_per_block=5,
-        eval_cost_per_cycle_us=10,
-    )
-    assert res_cap5["records_truncated"] == 15
-    assert res_cap5["final_records_retained"] == 5
-    # 守恒公式仍然严格成立
-    assert res_cap5["final_records_retained"] + res_cap5["records_truncated"] == 20
-    # 验证排序机制：保留的是 net_usd 最高的前 5 名 (1.9, 1.8, 1.7, 1.6, 1.5)
-    retained_nets = [round(r["net_usd"], 2) for r in res_cap5["retained_records"]]
-    assert retained_nets == [1.9, 1.8, 1.7, 1.6, 1.5]
+    # 变异 Cap: 截断为 2
+    sim_cap = simulate_block_record_selection(candidates, time_budget_us=1000, max_records_per_block=2, eval_cost_per_cycle_us=50)
+    assert sim_cap["records_truncated"] == 3
+    assert sim_cap["final_records_retained"] == 2
+    # 仅保留 top 2 (25.0, 10.5)
+    assert [r["cycle_id"] for r in sim_cap["retained_records"]] == [3, 1]
+
+    # 变异时间预算: 只能评估 2 笔 (100us / 50us = 2 笔，第三笔超时)
+    sim_budget = simulate_block_record_selection(candidates, time_budget_us=100, max_records_per_block=10, eval_cost_per_cycle_us=50)
+    assert sim_budget["budget_hit"] is True
+    assert sim_budget["final_records_retained"] == 2
 
 
-def test_mutate_timebudget_flips_cycle_evaluation():
-    """
-    通过变异 time_budget_us，
-    验证时间超时对循环中断的翻转（Flip Deadline Abortion）。
-    """
-    candidates = [{"id": i, "net_usd": 1.0} for i in range(10)]
-    eval_cost_us = 100
-
-    # 情况 A: 预算充裕 2000us（全部 10 个评估完毕）
-    res_ample = simulate_block_record_selection(
-        candidates,
-        time_budget_us=2000,
-        max_records_per_block=50,
-        eval_cost_per_cycle_us=eval_cost_us,
-    )
-    assert res_ample["budget_hit"] is False
-    assert res_ample["final_records_retained"] == 10
-
-    # 情况 B: 变异预算为极度紧俏 350us（仅能评估 4 个即超时中断）
-    res_tight = simulate_block_record_selection(
-        candidates,
-        time_budget_us=350,
-        max_records_per_block=50,
-        eval_cost_per_cycle_us=eval_cost_us,
-    )
-    assert res_tight["budget_hit"] is True
-    assert res_tight["final_records_retained"] == 4
-    # 未被评估的 6 个候选直接被审查，从未进入排序或输出向量
-
-
-def test_deduplication_within_block_distinction(tmp_path):
-    """
-    测试同一区块内相同环的多重触发判定：
-    必须同时报告原始记录数与去重后唯一定位环数。
-    """
-    test_jsonl = tmp_path / "test_decisions.jsonl"
-    rows = [
-        # 区块 1000：同一环由不同池两次触发
-        {
-            "block": 1000,
-            "state_complete": False,
-            "cycle": {"pools": ["0x111", "0x222", "0x333"]},
-            "gross_raw": "0",
-            "gross_usd": None,
-            "net_usd": None,
-        },
-        {
-            "block": 1000,
-            "state_complete": False,
-            "cycle": {"pools": ["0x111", "0x222", "0x333"]},
-            "gross_raw": "0",
-            "gross_usd": None,
-            "net_usd": None,
-        },
-        # 区块 1000：另一个不同环
-        {
-            "block": 1000,
-            "state_complete": False,
-            "cycle": {"pools": ["0x111", "0x444", "0x555"]},
-            "gross_raw": "0",
-            "gross_usd": None,
-            "net_usd": None,
-        },
-    ]
-
-    with open(test_jsonl, "w") as f:
-        for r in rows:
-            f.write(json.dumps(r) + "\n")
-
-    res = analyze_tri_decisions_jsonl(str(test_jsonl))
-    assert res["total_rows"] == 3
-    assert res["unique_blocks_with_decisions"] == 1
-    assert res["unique_block_cycle_pairs"] == 2
-    assert res["duplicate_cycle_rows_within_same_block"] == 1
-
-
-def test_dynamic_verdict_flipping():
-    """测试判据结论随数据翻转（随变量拼装，无静态写死句子）。"""
-    # 模拟数据 A: 未达 Cap 50
-    mock_report_below_cap = {
-        "total_rows": 100,
-        "strict_block_valid_rows": 100,
-        "strict_block_invalid_rows": 0,
-        "block_record_counts_distribution": {"max_records_per_block": 30},
-        "records_at_cap_50_blocks": 0,
-        "records_exceeding_cap_50_blocks": 0,
-        "duplicate_cycle_rows_within_same_block": 5,
-        "unique_block_cycle_pairs": 95,
-        "counter_mapping": {
-            "denom_cycles_enumerated": 120,
-            "denom_decisions_produced": 100,
-            "difference_enumerated_minus_produced": 20,
-            "records_truncated_by_cap50": 0,
-            "denom_budget_truncated_blocks": 10,
-        },
-        "gross_arithmetic_coherence": {
-            "checked_complete_records": 10,
-            "incoherent_records": 0,
-        },
-    }
-    verdicts_a = assemble_dynamic_verdicts(mock_report_below_cap)
-    assert any("低于 Cap 50 阈值" in s for s in verdicts_a)
-    assert not any("达到或超过 Cap 50" in s for s in verdicts_a)
-
-    # 模拟数据 B: 达到或超过 Cap 50（数据翻转）
-    mock_report_at_cap = {
-        "total_rows": 100,
-        "strict_block_valid_rows": 100,
-        "strict_block_invalid_rows": 0,
-        "block_record_counts_distribution": {"max_records_per_block": 55},
-        "records_at_cap_50_blocks": 2,
-        "records_exceeding_cap_50_blocks": 3,
-        "duplicate_cycle_rows_within_same_block": 0,
-        "unique_block_cycle_pairs": 100,
-        "counter_mapping": {},
-        "gross_arithmetic_coherence": {},
-    }
-    verdicts_b = assemble_dynamic_verdicts(mock_report_at_cap)
-    assert any("达到或超过 Cap 50" in s for s in verdicts_b)
-    assert not any("低于 Cap 50 阈值" in s for s in verdicts_b)
-
-
-def test_degenerate_detection():
-    """测试退化检测（分母为 0 或 n=0 标定 DEGENERATE 并排除）。"""
+def test_dynamic_verdicts_and_degenerate_handling():
+    """测试判据组装：随数据翻转，无硬编码因果断言，退化样本显式标 DEGENERATE。"""
+    # 1. 退化样本（0 行记录）
     empty_report = {
         "total_rows": 0,
         "strict_block_valid_rows": 0,
         "strict_block_invalid_rows": 0,
+        "degenerate_flags": ["DEGENERATE_BLOCK_COUNTS_N_IS_ZERO"],
     }
-    v = assemble_dynamic_verdicts(empty_report)
-    assert len(v) == 1
-    assert "DEGENERATE" in v[0]
+    verdicts = assemble_dynamic_verdicts(empty_report)
+    assert any("DEGENERATE" in v for v in verdicts)
+
+    # 2. 正常报告数据翻转测试
+    sample_report = {
+        "total_rows": 10,
+        "strict_block_valid_rows": 10,
+        "strict_block_invalid_rows": 0,
+        "max_records_per_block": 55,  # 超过 50
+        "blocks_at_cap_50": 2,
+        "unique_block_exactdirectedcycle": 8,
+        "extra_same_blockcycle_rows": 2,
+        "unique_block_cycle_trigger": 10,
+        "extra_same_block_cycle_trigger_rows": 0,
+        "typed_finite_usd_ordering": {"checked_records": 5, "coherent_gross_ge_net": 5, "incoherent_net_gt_gross": 0},
+        "raw_cash_identity": {"checked_records": 5, "matches": 0, "mismatches": 5},
+        "counter_mapping": {
+            "cycles_enumerated": 100,
+            "total_decisions_produced": 80,
+            "counter_difference_enum_minus_prod": 20,
+            "tri_blocks_metric": 10,
+            "recorded_blocks_in_ledger": 8,
+            "blocks_difference_metric_minus_ledger": 2,
+            "budget_truncated_blocks": 3,
+            "budget_hit_percent_tri_blocks": 30.0,
+        },
+    }
+    v_list = assemble_dynamic_verdicts(sample_report)
+    # 验证结论随 max_records=55 翻转为达到或超过 Cap 50
+    assert any("达到或超过 Cap 50" in s for s in v_list)
+    assert any("不匹配记录=5" in s for s in v_list)
+    assert any("移除所有直接因果归因声明" in s for s in v_list)
