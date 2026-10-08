@@ -37,3 +37,4 @@
 | t2-base | 2026-10-08T21:12Z | R012已读：T007最高优先，三条luna medium并行 | OP74pair30天覆盖/三档X静态反事实/官方flash路径成本；复用既有801与factory | 01Z首版，条件38min不当完整可达窗口；Base不深挖，只收敛饱和度判定 |
 | t2-base | 2026-10-08T21:19Z | R012/T007中间首版已核合并，74pair覆盖继续最高优先 | 同币120近期事件三档X毛阈值均不足；零费诊断0，非全OP判定；2测试PASS；helper gas/route未知 | 建议有限只读影子验证；Base饱和迹象停止深挖，整体证据不足；01Z前继续完善74pair覆盖 |
 | t2-base | 2026-10-08T21:35Z | R012/T007首版含异币2实证与flash兼容限制，74pair覆盖继续 | 两笔direct WETH−已知费proxy 3.51e-7/4.58e-9，均低X；实际ABI custom6参/未verified，不外推官方helper gas | R011 Graph key当夜延后，无新增待批；Base判定已交停止深挖；801与T007共享.1RPS未提速 |
+| t2-base | 2026-10-08T22:01Z | [DONE] R012/T007首版三门槛表已核合并，Base判定已交 | OP74源分页收口/1190event/1175tx；129同币三档gross0，4异币proxy低X；root去重/游标2测试PASS | 全OP日净利与官方helper gas/可达库存未知，当前不支持正式影子；原801及sampler依原bounds继续，无新增待批 |
