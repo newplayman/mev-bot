@@ -29,3 +29,4 @@
 | t2-base | 2026-10-08T20:25Z | [DONE] R008免费PRO用于T003b/T004 OP历史，续采已验收 | factory74pairs；两WETH/OP活跃页；Morpho四页200logs/97tx无Liquidate；2mock PASS | 第二费用正差样本native续页500留缺口，不称全净利；Base402公共池继续，无新增待批 |
 | t2-base | 2026-10-08T20:25Z | R009已读执行，新增R010核心净利/保本余量三条并行 | luna-medium：Base公共大跨度 t003b_blockscout、OP801 t005_pool、TPDA公式 t004_morpho；两个既有sampler不重启 | 01Z首版；Base402不付费，大跨度尚待真实验证，未知不当盈利 |
 | t2-base | 2026-10-08T20:33Z | [BLOCKED] R009 Base大跨度本轮无成功响应，已停重复probe | 四端点10k日志或health失败，100k未测；原341k/411logs/373tx保留；OP801费用采样、Base字段恢复并行 | 不使用BasePRO/付费/Alchemy十块扫；source阻塞不判路线证伪，01Z首版 |
+| t2-base | 2026-10-08T20:38Z | R010已有数据恢复继续：Base373曲线匹配，OP首50详情成功 | Base20immutable getter/23begin；OP50仅分层样本、49curve匹配/34sender与eventdiff一致，全801采集继续 | R009大跨度source缺口不变；净利/可达与固定lot阈值分开，无付费/新增待批 |

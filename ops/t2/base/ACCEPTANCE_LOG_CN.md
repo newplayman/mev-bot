@@ -122,3 +122,4 @@
 - R007 dfafddbe已核fixed host/chain/hash/resource allowlist、共享PRO ledger/credential header diff并合并；二级实际抽跑2项mock，2 passed。实际detail/transfers核WETH标准地址0x4200000000000000000000000000000000000006/18 decimals，sender仅可见收851780831273 raw，API actual fee111320052072；internal 0/cursor null，operator未单列，按1:1的正差不是native直接收款/全体净利。
 - R008 fd6445c9/21e09dcb已核合并；二级固定host/hash/resource/cursor allowlist diff与两mock复跑通过（2 passed）。实际factory summary74unique/uint64、token6条cursor null仅sender收WETH、Morpho page4 50日志/Liquidate0/next cursor仍有已读。新增500只一次不重试，native覆盖不足；Base402覆盖裁决更正首段，有限采样完成不标来源阻塞。
 - R009/R010 Base f8842236实际probe index/报告已读并合并：四provider均未取10k logs（含2个health阶段失败），100k未测，不写成功cap。TPDA官方源码文档4c384589已核合，条件fixed-lot threshold不证明历史source余额可达，不能把单笔3秒换成整体竞争饱和。
+- Base 0c838453实际curve artifact summary与报告已读/合并：373预测匹配、0 mismatch、20pair最新period读取，T按pair13/2/5（早消息12/2/6手数误报已纠）；373匹配中22floor/351非floor。OP分层50 summary已读，49curve/50fee match与34sender-eventdiff一致，反事实fixed-lot延迟不当成真实可达。
