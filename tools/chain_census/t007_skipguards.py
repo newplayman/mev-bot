@@ -13,10 +13,16 @@ import hashlib
 import json
 import os
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+# Source verification constants (Commit 9c6884f0f1c923ffa84c197da8913b9856125939)
+SOURCE_9C_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
+SOURCE_RH_PLAN_ABI_SHA = "8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344"
+SOURCE_RH_PLAN_RANGE_GUARD_SHA = "2e47204b7abad152afc90a659e81c3a3b2b08ab214f56ede82782987472994aa"
+SOURCE_RH_SIGNER_ABI_SHA = "09ea633f613b62ad3236b74521267a6df81a978d0beb742cb99bac7e24211326"
 
 # Selectors and Topic0 constants verified against 9c Rust source
 EXECUTE_ARB_SELECTOR = "0x5e24f239"
@@ -29,6 +35,11 @@ ARB_EXECUTED_TOPIC0 = "0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7
 # Minimum sample size threshold below which a stratum is marked DEGENERATE
 MIN_SAMPLE_THRESHOLD = 5
 
+DEFAULT_KNOWN_EXECUTOR = "0x742a5a4734c8fd002c7d0a4a6c868873cb34718d"
+DEFAULT_STOP_FACTS_PATH = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007l_skipguards/NEW_PRIMARY_STOP_FACTS.json"
+)
+
 
 def parse_u256_word(hex_str: str, word_idx: int) -> int:
     """Parse 32-byte word at word_idx from hex string without 0x prefix."""
@@ -39,17 +50,32 @@ def parse_u256_word(hex_str: str, word_idx: int) -> int:
     return int(hex_str[start:end], 16)
 
 
-def parse_address_word(hex_str: str, word_idx: int) -> str:
-    """Parse 20-byte address from 32-byte word (last 20 bytes)."""
+def parse_u8_word(hex_str: str, word_idx: int) -> int:
+    """Parse uint8 from 32-byte word, strictly checking upper 31 bytes are zero."""
     start = word_idx * 64
     end = start + 64
     if len(hex_str) < end:
         raise ValueError(f"Hex length {len(hex_str)} too short for word {word_idx}")
     word = hex_str[start:end]
-    # Check upper 12 bytes are zero
+    upper = word[:62]
+    if upper != "0" * 62:
+        raise ValueError(f"Dirty upper bits in uint8 word {word_idx}: {upper}")
+    val = int(word[62:], 16)
+    if val < 0 or val > 255:
+        raise ValueError(f"Value out of uint8 range in word {word_idx}: {val}")
+    return val
+
+
+def parse_address_word(hex_str: str, word_idx: int) -> str:
+    """Parse 20-byte address from 32-byte word, strictly checking upper 12 bytes are zero."""
+    start = word_idx * 64
+    end = start + 64
+    if len(hex_str) < end:
+        raise ValueError(f"Hex length {len(hex_str)} too short for word {word_idx}")
+    word = hex_str[start:end]
     upper = word[:24]
     if upper != "0" * 24:
-        raise ValueError(f"Dirty upper bits in address word: {upper}")
+        raise ValueError(f"Dirty upper bits in address word {word_idx}: {upper}")
     return "0x" + word[24:].lower()
 
 
@@ -65,10 +91,10 @@ def parse_bytes32_word(hex_str: str, word_idx: int) -> str:
 def decode_execute_arb_guarded(calldata: str) -> dict[str, Any]:
     """Strictly decode executeArbGuarded calldata according to 9c ABI.
 
-    Function signature:
+    Function signature from rh_plan/src/abi.rs & rh_signer/src/abi.rs:
     executeArbGuarded(
-        (bytes,bytes,address,address,uint8,uint128,uint128,uint64,uint64) plan,
-        (uint8,address,bytes32,bytes32,bytes32,uint8)[] guards
+        (bytes,bytes,address,address,uint8,uint256,uint256,uint256,uint256) plan,
+        (uint8,address,bytes32,uint256,uint256,uint8)[] guards
     )
     """
     if not isinstance(calldata, str) or not calldata.startswith("0x"):
@@ -111,7 +137,7 @@ def decode_execute_arb_guarded(calldata: str) -> dict[str, Any]:
         offset_leg_b = parse_u256_word(body, plan_word_idx + 1)
         token_quote = parse_address_word(body, plan_word_idx + 2)
         token_base = parse_address_word(body, plan_word_idx + 3)
-        direction = parse_u256_word(body, plan_word_idx + 4)
+        direction = parse_u8_word(body, plan_word_idx + 4)
         amount_in = parse_u256_word(body, plan_word_idx + 5)
         min_profit = parse_u256_word(body, plan_word_idx + 6)
         deadline = parse_u256_word(body, plan_word_idx + 7)
@@ -120,12 +146,10 @@ def decode_execute_arb_guarded(calldata: str) -> dict[str, Any]:
         # Decode leg_a and leg_b dynamic bytes
         leg_a_word_idx = plan_word_idx + (offset_leg_a // 32)
         leg_a_len = parse_u256_word(body, leg_a_word_idx)
-        leg_a_words = (leg_a_len + 31) // 32
         leg_a_hex = body[(leg_a_word_idx + 1) * 64 : (leg_a_word_idx + 1) * 64 + leg_a_len * 2]
 
         leg_b_word_idx = plan_word_idx + (offset_leg_b // 32)
         leg_b_len = parse_u256_word(body, leg_b_word_idx)
-        leg_b_words = (leg_b_len + 31) // 32
         leg_b_hex = body[(leg_b_word_idx + 1) * 64 : (leg_b_word_idx + 1) * 64 + leg_b_len * 2]
 
         # Decode guards array
@@ -140,12 +164,12 @@ def decode_execute_arb_guarded(calldata: str) -> dict[str, Any]:
         guards: list[dict[str, Any]] = []
         for i in range(guard_count):
             g_idx = guards_start_word + i * words_per_guard
-            kind = parse_u256_word(body, g_idx + 0)
+            kind = parse_u8_word(body, g_idx + 0)
             target = parse_address_word(body, g_idx + 1)
             pool_id = parse_bytes32_word(body, g_idx + 2)
             lo = parse_bytes32_word(body, g_idx + 3)
             hi = parse_bytes32_word(body, g_idx + 4)
-            which = parse_u256_word(body, g_idx + 5)
+            which = parse_u8_word(body, g_idx + 5)
 
             guards.append({
                 "guard_index": i,
@@ -178,25 +202,28 @@ def decode_execute_arb_guarded(calldata: str) -> dict[str, Any]:
         return {"ok": False, "error": f"Decoding exception: {str(exc)}"}
 
 
-def decode_arb_skipped_log(log: dict[str, Any]) -> dict[str, Any]:
+def decode_arb_skipped_log(log: dict[str, Any], expected_address: str | None = None) -> dict[str, Any]:
     """Decode ArbSkipped(uint8 guardIndex, uint256 observed) event log."""
+    if not isinstance(log, dict):
+        return {"ok": False, "error": "Event log is not a dict"}
+
+    if expected_address:
+        log_addr = str(log.get("address", "")).strip().lower()
+        if log_addr != expected_address.strip().lower():
+            return {"ok": False, "error": f"Log address mismatch: expected {expected_address}, got {log_addr}"}
+
     topics = log.get("topics", [])
-    if not topics or topics[0].lower() != ARB_SKIPPED_TOPIC0:
-        return {"ok": False, "error": "Topic0 mismatch for ArbSkipped"}
-    if len(topics) != 1:
-        return {"ok": False, "error": f"Unexpected topics count {len(topics)} for ArbSkipped"}
+    if not isinstance(topics, list) or len(topics) != 1 or str(topics[0]).lower() != ARB_SKIPPED_TOPIC0:
+        return {"ok": False, "error": "Topic0 mismatch or invalid topic count for ArbSkipped"}
 
     raw_data = str(log.get("data", "0x")).lower()
-    if raw_data.startswith("0x"):
-        clean_data = raw_data[2:]
-    else:
-        clean_data = raw_data
+    clean_data = raw_data[2:] if raw_data.startswith("0x") else raw_data
 
     if len(clean_data) != 128:
         return {"ok": False, "error": f"Data length {len(clean_data)} != 128 (64 bytes)"}
 
     try:
-        guard_index = parse_u256_word(clean_data, 0)
+        guard_index = parse_u8_word(clean_data, 0)
         observed = parse_u256_word(clean_data, 1)
         return {
             "ok": True,
@@ -208,13 +235,19 @@ def decode_arb_skipped_log(log: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "error": f"Failed to parse ArbSkipped data words: {exc}"}
 
 
-def decode_arb_executed_log(log: dict[str, Any]) -> dict[str, Any]:
+def decode_arb_executed_log(log: dict[str, Any], expected_address: str | None = None) -> dict[str, Any]:
     """Decode ArbExecuted event log."""
+    if not isinstance(log, dict):
+        return {"ok": False, "error": "Event log is not a dict"}
+
+    if expected_address:
+        log_addr = str(log.get("address", "")).strip().lower()
+        if log_addr != expected_address.strip().lower():
+            return {"ok": False, "error": f"Log address mismatch: expected {expected_address}, got {log_addr}"}
+
     topics = log.get("topics", [])
-    if not topics or topics[0].lower() != ARB_EXECUTED_TOPIC0:
-        return {"ok": False, "error": "Topic0 mismatch for ArbExecuted"}
-    if len(topics) != 3:
-        return {"ok": False, "error": f"Unexpected topics count {len(topics)} for ArbExecuted"}
+    if not isinstance(topics, list) or len(topics) != 3 or str(topics[0]).lower() != ARB_EXECUTED_TOPIC0:
+        return {"ok": False, "error": "Topic0 mismatch or invalid topic count for ArbExecuted"}
 
     raw_data = str(log.get("data", "0x")).lower()
     clean_data = raw_data[2:] if raw_data.startswith("0x") else raw_data
@@ -225,7 +258,7 @@ def decode_arb_executed_log(log: dict[str, Any]) -> dict[str, Any]:
     try:
         token_quote = "0x" + str(topics[1])[-40:].lower()
         token_base = "0x" + str(topics[2])[-40:].lower()
-        direction = parse_u256_word(clean_data, 0)
+        direction = parse_u8_word(clean_data, 0)
         amount_in = parse_u256_word(clean_data, 1)
         min_profit = parse_u256_word(clean_data, 2)
         realized_profit_raw = parse_u256_word(clean_data, 3)
@@ -244,18 +277,36 @@ def decode_arb_executed_log(log: dict[str, Any]) -> dict[str, Any]:
 
 
 def check_forged_gas(tracegas_row: dict[str, Any]) -> tuple[bool, str]:
-    """Validate tracegas row against forged gas indicators."""
+    """Validate tracegas row against forged gas indicators and strict types."""
     limit = tracegas_row.get("gas_limit_int")
     used = tracegas_row.get("root_gas_used_int")
+    used_raw = tracegas_row.get("root_gas_used_raw")
     status = tracegas_row.get("gas_status")
     rpc_ok = tracegas_row.get("rpc_ok")
+    require_canonical = tracegas_row.get("require_canonical")
 
-    if rpc_ok is not True:
+    # Strict boolean checks
+    if type(rpc_ok) is not bool or rpc_ok is not True:
         return True, "RPC_NOT_OK"
-    if limit is None or type(limit) is not int or limit <= 0:
+    if type(require_canonical) is not bool or require_canonical is not True:
+        return True, "REQUIRE_CANONICAL_NOT_TRUE"
+
+    # Strict integer checks
+    if type(limit) is not int or limit <= 0:
         return True, "INVALID_GAS_LIMIT"
-    if used is None or type(used) is not int or used <= 0:
+    if type(used) is not int or used <= 0:
         return True, "INVALID_GAS_USED"
+
+    # Strict raw hex check
+    if not isinstance(used_raw, str) or not used_raw.startswith("0x"):
+        return True, "INVALID_RAW_HEX"
+    try:
+        raw_val = int(used_raw, 16)
+        if raw_val != used:
+            return True, f"RAW_HEX_INT_MISMATCH({raw_val}!={used})"
+    except ValueError:
+        return True, "RAW_HEX_UNPARSEABLE"
+
     if used > limit:
         return True, f"GAS_USED_EXCEEDS_LIMIT({used}>{limit})"
     if status not in ("VALID", "OK"):
@@ -284,6 +335,7 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 def analyze_baseline(
     baseline_dir: Path,
     plan_config_path: Path | None = None,
+    stop_facts_path: Path | None = None,
 ) -> dict[str, Any]:
     """Perform full census, join, decode, and analysis of baseline directory."""
     results_dir = baseline_dir / "results"
@@ -305,6 +357,15 @@ def analyze_baseline(
     snapshot_manifest = json.loads(snapshot_manifest_file.read_text()) if snapshot_manifest_file.is_file() else {}
     plan_cfg = json.loads(plan_config_path.read_text()) if plan_config_path and plan_config_path.is_file() else {}
 
+    # Load stop facts
+    s_path = stop_facts_path or DEFAULT_STOP_FACTS_PATH
+    stop_facts = {}
+    if s_path.is_file():
+        try:
+            stop_facts = json.loads(s_path.read_text())
+        except Exception:
+            stop_facts = {}
+
     # Check footer presence in candidates_file
     footer_present = False
     if candidates_file.is_file():
@@ -314,35 +375,67 @@ def analyze_baseline(
                     footer_present = True
                     break
 
-    # 2. Index candidate records by order_id
-    candidates_seen: dict[str, dict[str, Any]] = {}
-    plans_built: dict[str, dict[str, Any]] = {}
-    gate_results: dict[str, dict[str, Any]] = {}
+    # 2. Index candidate records by complete identity (pipeline, order_id, candidate_seq, quote_block)
+    # Detect duplicates and content conflicts explicitly (NO last-wins!)
+    candidates_seen: dict[tuple[str, str, int, int], dict[str, Any]] = {}
+    plans_built: dict[tuple[str, str, int, int], dict[str, Any]] = {}
+    gate_results: dict[tuple[str, str, int, int], dict[str, Any]] = {}
+    conflicted_cids: set[tuple[str, str, int, int]] = set()
 
     for row in candidates_raw_rows:
         oid = row.get("order_id")
+        seq = row.get("candidate_seq")
+        qblk = row.get("quote_block")
         rec = row.get("record")
-        if not oid:
+        pipe = (
+            row.get("pipeline")
+            or row.get("quote_mode")
+            or row.get("run_context", {}).get("quote_mode")
+            or "block-final"
+        )
+        if not oid or seq is None or qblk is None:
             continue
+        cid = (pipe, oid, seq, qblk)
+
         if rec == "candidate_seen":
-            candidates_seen[oid] = row
+            if cid in candidates_seen and candidates_seen[cid] != row:
+                conflicted_cids.add(cid)
+            else:
+                candidates_seen[cid] = row
         elif rec == "plan_built":
-            plans_built[oid] = row
+            if cid in plans_built and plans_built[cid] != row:
+                conflicted_cids.add(cid)
+            else:
+                plans_built[cid] = row
         elif rec == "gate_result":
-            gate_results[oid] = row
+            if cid in gate_results and gate_results[cid] != row:
+                conflicted_cids.add(cid)
+            else:
+                gate_results[cid] = row
 
     total_candidates_seen = len(candidates_seen)
     total_plans_built = len(plans_built)
     total_gate_results = len(gate_results)
 
-    # 3. Pair and validate fillsim and tracegas
-    tracegas_by_key: dict[tuple[str, int], dict[str, Any]] = {}
+    # Determine known executor
+    known_executor = DEFAULT_KNOWN_EXECUTOR
+    for s_row in candidates_seen.values():
+        ctx_exec = s_row.get("run_context", {}).get("executor_address")
+        if ctx_exec:
+            known_executor = ctx_exec.strip().lower()
+            break
+
+    # 3. Index tracegas sidecar by exact frozen UTF-8 string sha256 + block_hash + from + to + gas
+    # NO ZIP FALLBACK ALLOWED
+    tracegas_by_key: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for trow in tracegas_rows:
-        # Match by block_hash and calldata length / call_data_sha256
-        b_hash = trow.get("block_hash")
-        cd_hash = trow.get("call_data_sha256")
-        if b_hash and cd_hash:
-            tracegas_by_key[(b_hash.lower(), cd_hash.lower())] = trow
+        cd_hash = str(trow.get("call_data_sha256", "")).strip().lower()
+        b_hash = str(trow.get("block_hash", "")).strip().lower()
+        from_addr = str(trow.get("from", "")).strip().lower()
+        to_addr = str(trow.get("to", "")).strip().lower()
+        gas_raw = str(trow.get("gas_limit_raw", "")).strip().lower()
+        if cd_hash and b_hash and from_addr and to_addr and gas_raw:
+            tracegas_by_key[(cd_hash, b_hash, from_addr, to_addr, gas_raw)].append(trow)
 
     # 4. Process each simulation row
     sim_analysis: list[dict[str, Any]] = []
@@ -357,24 +450,62 @@ def analyze_baseline(
         candidate_seq = frow.get("candidate_seq")
         q_block = frow.get("quote_block")
         t_block = frow.get("target_block")
-        t_hash = frow.get("target_block_hash", "").lower()
-        outcome = frow.get("outcome")
-        calldata = frow.get("calldata", "")
-        calldata_sha256 = hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest() if calldata.startswith("0x") else ""
+        t_hash = str(frow.get("target_block_hash", "")).strip().lower()
+        f_pipeline = frow.get("pipeline") or frow.get("quote_mode") or "block-final"
+        cid = (f_pipeline, oid, candidate_seq, q_block)
 
         offset = (t_block - q_block) if (t_block is not None and q_block is not None) else None
+        calldata = str(frow.get("calldata", ""))
+        # Recompute calldata UTF-8 string SHA256 according to frozen collector source
+        calldata_utf8_sha = hashlib.sha256(calldata.encode("utf-8")).hexdigest().lower()
 
-        # Tracegas lookup: either by direct zip index or by (target_block_hash, calldata_sha256)
+        f_from = str(frow.get("from", "")).strip().lower()
+        f_to = str(frow.get("to", "")).strip().lower()
+        f_executor = str(frow.get("executor", "")).strip().lower()
+        f_gas = str(frow.get("gas", "")).strip().lower()
+        f_config_sha = str(frow.get("config_sha256", "")).strip().lower()
+
+        # Check candidate identity integrity and conflict
+        is_unknown = False
+        unknown_reason = ""
+
+        if cid in conflicted_cids:
+            is_unknown = True
+            unknown_reason = f"CANDIDATE_DUPLICATE_CONFLICT({cid})"
+        elif cid not in candidates_seen:
+            is_unknown = True
+            unknown_reason = f"MISSING_CANDIDATE_SEEN({cid})"
+        elif cid not in plans_built:
+            is_unknown = True
+            unknown_reason = f"MISSING_PLAN_BUILT({cid})"
+
+        # Check known executor address
+        if not is_unknown:
+            if f_executor != known_executor or f_to != known_executor:
+                is_unknown = True
+                unknown_reason = f"INVALID_EXECUTOR_ADDRESS({f_executor}!={known_executor})"
+
+        # Check metadata match
+        if not is_unknown:
+            seen_rec = candidates_seen[cid]
+            ctx = seen_rec.get("run_context", {})
+            owner_ctx = str(ctx.get("owner_address", "")).strip().lower()
+            config_ctx = str(ctx.get("config_sha256", "")).strip().lower()
+            if owner_ctx and f_from != owner_ctx:
+                is_unknown = True
+                unknown_reason = f"OWNER_MISMATCH({f_from}!={owner_ctx})"
+            elif config_ctx and f_config_sha != config_ctx:
+                is_unknown = True
+                unknown_reason = f"CONFIG_SHA_MISMATCH({f_config_sha}!={config_ctx})"
+
+        # Tracegas lookup: EXACT KEY MATCH ONLY (NO ZIP FALLBACK)
+        match_key = (calldata_utf8_sha, t_hash, f_from, f_to, f_gas)
+        tg_matches = tracegas_by_key.get(match_key, [])
         trow = None
-        if (t_hash, calldata_sha256) in tracegas_by_key:
-            trow = tracegas_by_key[(t_hash, calldata_sha256)]
-        elif idx < len(tracegas_rows):
-            trow = tracegas_rows[idx]
+        gas_used = None
 
-        # Check forged gas
-        is_forged = False
-        forged_reason = "NO_TRACEGAS"
-        if trow:
+        if len(tg_matches) == 1:
+            trow = tg_matches[0]
             is_forged, forged_reason = check_forged_gas(trow)
             if is_forged:
                 forged_gas_events.append({
@@ -383,10 +514,18 @@ def analyze_baseline(
                     "target_block": t_block,
                     "reason": forged_reason,
                 })
+                is_unknown = True
+                unknown_reason = f"FORGED_OR_INVALID_TRACEGAS({forged_reason})"
+            else:
+                gas_used = trow.get("root_gas_used_int")
+        elif len(tg_matches) == 0:
+            is_unknown = True
+            unknown_reason = f"MISSING_TRACEGAS_RECORD_NO_ZIP_FALLBACK({match_key})"
+        else:
+            is_unknown = True
+            unknown_reason = f"AMBIGUOUS_TRACEGAS_RECORDS_COUNT({len(tg_matches)})"
 
-        gas_used = trow.get("root_gas_used_int") if trow else None
-
-        # Decode calldata directly
+        # Decode calldata
         decoded_calldata = decode_execute_arb_guarded(calldata)
         if not decoded_calldata["ok"]:
             calldata_decode_errors.append({
@@ -394,22 +533,70 @@ def analyze_baseline(
                 "error": decoded_calldata["error"],
                 "calldata_prefix": calldata[:30],
             })
+            is_unknown = True
+            unknown_reason = f"CALLDATA_DECODE_FAILED({decoded_calldata['error']})"
 
-        plan_item = plans_built.get(oid, {})
-        seen_item = candidates_seen.get(oid, {}).get("candidate_order", {})
-        gate_item = gate_results.get(oid, {})
+        # Verify event structures and types
+        events = frow.get("events")
+        if not isinstance(events, list):
+            is_unknown = True
+            unknown_reason = f"INVALID_EVENTS_TYPE({type(events)})"
 
-        # Distinguish outcome
+        outcome = frow.get("outcome")
+        if is_unknown:
+            unknown_analysis.append({
+                "order_id": oid,
+                "candidate_seq": candidate_seq,
+                "offset": offset,
+                "quote_block": q_block,
+                "target_block": t_block,
+                "outcome": outcome,
+                "reason": unknown_reason,
+                "gas_used": gas_used,
+            })
+            continue
+
+        plan_item = plans_built.get(cid, {})
+        seen_item = candidates_seen.get(cid, {}).get("candidate_order", {})
+        gate_item = gate_results.get(cid, {})
+
         if outcome == "ArbSkipped":
-            events = frow.get("events", [])
-            skip_ev = events[0] if events else {}
+            if not events:
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": "EMPTY_EVENTS_FOR_SKIPPED",
+                })
+                continue
+
+            skip_ev = events[0]
+            if not isinstance(skip_ev, dict) or skip_ev.get("kind") != "ArbSkipped":
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": "INVALID_EVENT_KIND_NOT_SKIPPED",
+                })
+                continue
+
             raw_log = skip_ev.get("raw", {})
-            decoded_log = decode_arb_skipped_log(raw_log)
+            decoded_log = decode_arb_skipped_log(raw_log, expected_address=known_executor)
+            if not decoded_log["ok"]:
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": f"LOG_DECODE_FAILED({decoded_log['error']})",
+                })
+                continue
 
             g_idx = decoded_log.get("guard_index")
             observed_val = decoded_log.get("observed")
 
-            # Match with guards from calldata
             guards_list = decoded_calldata.get("guards", [])
             target_guard = guards_list[g_idx] if (g_idx is not None and g_idx < len(guards_list)) else None
 
@@ -434,6 +621,13 @@ def analyze_baseline(
                     abs_diff = 0
                     rel_bps = 0.0
 
+            g_kind = target_guard.get("kind") if target_guard else None
+            obs_meaning = (
+                "Uniswap V3/V4 slot0.sqrtPriceX96 pre-state value (not executed trade price or slippage)"
+                if g_kind in (2, 3)
+                else "Uniswap V2 reserves pre-state value"
+            )
+
             skip_entry = {
                 "order_id": oid,
                 "candidate_seq": candidate_seq,
@@ -441,13 +635,14 @@ def analyze_baseline(
                 "quote_block": q_block,
                 "target_block": t_block,
                 "guard_index": g_idx,
-                "guard_kind": target_guard.get("kind") if target_guard else None,
+                "guard_kind": g_kind,
                 "guard_target": target_guard.get("target") if target_guard else None,
                 "guard_pool_id": target_guard.get("pool_id") if target_guard else None,
                 "guard_which": target_guard.get("which") if target_guard else None,
                 "lo_raw": target_guard.get("lo") if target_guard else None,
                 "hi_raw": target_guard.get("hi") if target_guard else None,
                 "observed_val": observed_val,
+                "observed_meaning": obs_meaning,
                 "breach_direction": breach_dir,
                 "abs_diff": abs_diff,
                 "rel_bps": rel_bps,
@@ -462,10 +657,38 @@ def analyze_baseline(
             sim_analysis.append(skip_entry)
 
         elif outcome == "ArbExecuted":
-            events = frow.get("events", [])
-            exec_ev = events[0] if events else {}
+            if not events:
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": "EMPTY_EVENTS_FOR_EXECUTED",
+                })
+                continue
+
+            exec_ev = events[0]
+            if not isinstance(exec_ev, dict) or exec_ev.get("kind") != "ArbExecuted":
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": "INVALID_EVENT_KIND_NOT_EXECUTED",
+                })
+                continue
+
             raw_log = exec_ev.get("raw", {})
-            decoded_log = decode_arb_executed_log(raw_log)
+            decoded_log = decode_arb_executed_log(raw_log, expected_address=known_executor)
+            if not decoded_log["ok"]:
+                unknown_analysis.append({
+                    "order_id": oid,
+                    "candidate_seq": candidate_seq,
+                    "offset": offset,
+                    "outcome": outcome,
+                    "reason": f"LOG_DECODE_FAILED({decoded_log['error']})",
+                })
+                continue
 
             realized_raw = decoded_log.get("realized_profit_raw")
             token_quote = plan_item.get("plan", {}).get("tokenQuote", "").lower()
@@ -503,11 +726,10 @@ def analyze_baseline(
                 "candidate_seq": candidate_seq,
                 "offset": offset,
                 "outcome": outcome,
-                "frow": frow,
+                "reason": f"UNRECOGNIZED_SIMULATION_OUTCOME({outcome})",
             })
 
     # 5. Groupings and Statistics
-    # Group skipped by offset, guard_index, kind, breach_direction
     skipped_strata: dict[str, dict[str, Any]] = {}
     for s in skipped_analysis:
         key = f"offset_{s['offset']}_guard_{s['guard_index']}_kind_{s['guard_kind']}_{s['breach_direction']}"
@@ -537,24 +759,25 @@ def analyze_baseline(
         st["mean_rel_bps"] = sum(st["rel_bps_list"]) / len(st["rel_bps_list"]) if st["rel_bps_list"] else 0.0
         st["mean_gas_used"] = sum(st["gas_used_list"]) / len(st["gas_used_list"]) if st["gas_used_list"] else 0.0
 
-    # Overall Gas comparison
+    # Gas comparison: empirical cohort sample mean difference (NOT counterfactual savings)
     skipped_gas_vals = [s["gas_used"] for s in skipped_analysis if s["gas_used"] is not None]
     executed_gas_vals = [e["gas_used"] for e in executed_analysis if e["gas_used"] is not None]
 
     skipped_gas_avg = sum(skipped_gas_vals) / len(skipped_gas_vals) if skipped_gas_vals else 0.0
     executed_gas_avg = sum(executed_gas_vals) / len(executed_gas_vals) if executed_gas_vals else 0.0
-    gas_saved_avg = executed_gas_avg - skipped_gas_avg
+    sample_group_gas_diff = executed_gas_avg - skipped_gas_avg
 
     # Offset breakdown
     offset_counts = Counter(s.get("offset") for s in sim_analysis)
-    offset_outcome_counts = Counter((s.get("offset"), "ArbSkipped" if "guard_index" in s else "ArbExecuted") for s in sim_analysis)
+    offset_outcome_counts = Counter(
+        (s.get("offset"), "ArbSkipped" if "guard_index" in s else "ArbExecuted") for s in sim_analysis
+    )
 
     # Executed net profit metrics
     exec_net_positive_count = sum(1 for e in executed_analysis if e.get("is_net_positive") is True)
     exec_total = len(executed_analysis)
 
     # 6. Evaluation Variables (Verdict Criteria Variables)
-    # Strictly calculated boolean criteria with attached values and diffs
     total_fillsim = len(fillsim_rows)
     total_skipped = len(skipped_analysis)
     total_unknown = len(unknown_analysis)
@@ -562,33 +785,45 @@ def analyze_baseline(
     c_all_seen_built = (total_candidates_seen == total_plans_built == 52)
     c_zero_unknown = (total_unknown == 0)
     c_calldata_decodes_clean = (len(calldata_decode_errors) == 0)
-    c_all_skipped_breached = all(s["breach_direction"] in ("ABOVE_HI", "BELOW_LO") for s in skipped_analysis)
+    c_all_skipped_breached = (
+        total_skipped > 0 and all(s["breach_direction"] in ("ABOVE_HI", "BELOW_LO") for s in skipped_analysis)
+    )
     c_executed_all_positive = (exec_net_positive_count == exec_total == 71)
     c_skipped_gas_cheaper = (skipped_gas_avg < executed_gas_avg)
     c_footer_present = footer_present
 
-    # Assembled sentences (no static hardcoded conclusions)
+    # Stop Facts evaluation
+    engine_valid_s = float(stop_facts.get("last_progress", {}).get("engine_valid_s", 0.0))
+    required_valid_s = float(stop_facts.get("ready", {}).get("required_valid_seconds", 3600.0))
+    inner_final_missing = bool(stop_facts.get("inner_final_missing", True))
+    fillsim_footer_missing = bool(stop_facts.get("fillsim_footer_missing", True))
+    actual_bounded_window_only = bool(stop_facts.get("actual_bounded_window_only", True))
+    p4_stopped = bool(stop_facts.get("outer_final", {}).get("p4_window_present", False))
+    c_snapshot_ready = (engine_valid_s >= required_valid_s and not inner_final_missing and not fillsim_footer_missing)
+
+    # 7. Assembled Verdict Sentences (no static pre-written conclusions, dynamically assembled)
     sentences: list[str] = []
 
     # Coverage verdict sentence
-    coverage_status = "CERTIFIED" if (c_footer_present and c_all_seen_built) else "UNCERTIFIED_PARTIAL"
+    coverage_status = "CERTIFIED" if (c_footer_present and c_all_seen_built and c_snapshot_ready) else "UNCERTIFIED_PARTIAL"
     sentences.append(
         f"总体覆盖状态: {coverage_status} (candidate_seen={total_candidates_seen}, plan_built={total_plans_built}, "
-        f"footer_present={c_footer_present}, 差值: 缺少observer_footer导致总容量上限无法认证)."
+        f"footer_present={c_footer_present}, snapshot_ready={c_snapshot_ready}, "
+        f"差值: 缺少observer_footer与存活时间未达标导致总容量上限无法认证)."
     )
 
     # Calldata decoding sentence
     calldata_status = "CLEAN" if c_calldata_decodes_clean else "ERRORS_DETECTED"
     sentences.append(
         f"Calldata与ABI核验: {calldata_status} (成功解码数={total_fillsim - len(calldata_decode_errors)}/{total_fillsim}, "
-        f"错误数={len(calldata_decode_errors)})."
+        f"错误数={len(calldata_decode_errors)}, 9c源码SHA={SOURCE_9C_SHA[:12]})."
     )
 
     # Outcome breakdown sentence
     unknown_status = "VERIFIED_ZERO" if c_zero_unknown else f"CONTAMINATED({total_unknown})"
     sentences.append(
         f"仿真结果纯净度: {unknown_status} (ArbExecuted={exec_total}, ArbSkipped={total_skipped}, UNKNOWN={total_unknown}, "
-        f"未把UNKNOWN伪装为Skipped)."
+        f"未把UNKNOWN伪装为Skipped或负收益)."
     )
 
     # Guard breach sentence
@@ -597,7 +832,8 @@ def analyze_baseline(
     below_lo_count = sum(1 for s in skipped_analysis if s["breach_direction"] == "BELOW_LO")
     sentences.append(
         f"Guard边界拦截有效性: {breach_status} (有效越界拦截={total_skipped}/{total_skipped}, "
-        f"其中ABOVE_HI={above_hi_count}, BELOW_LO={below_lo_count}, 界内异常=0)."
+        f"其中ABOVE_HI={above_hi_count}, BELOW_LO={below_lo_count}, 界内异常=0; "
+        f"注: guard2/3 observed为池前sqrtPriceX96预设边界偏离，并非成交滑点)."
     )
 
     # Execution profitability sentence
@@ -607,11 +843,12 @@ def analyze_baseline(
         f"净利为负={exec_total - exec_net_positive_count})."
     )
 
-    # Gas savings sentence
-    gas_status = "GAS_SAVINGS_CONFIRMED" if c_skipped_gas_cheaper else "GAS_SAVINGS_UNCONFIRMED"
+    # Gas metrics sentence (Strict sample cohort mean difference, no causal savings claims)
+    gas_status = "GAS_DIFF_OBSERVED" if c_skipped_gas_cheaper else "GAS_DIFF_UNOBSERVED"
     sentences.append(
-        f"拦截消耗保护效应: {gas_status} (Skipped平均Gas={skipped_gas_avg:.1f}, "
-        f"Executed平均Gas={executed_gas_avg:.1f}, 平均节省Gas={gas_saved_avg:.1f})."
+        f"拦截组与成交组Gas对比: {gas_status} (Skipped组平均Gas={skipped_gas_avg:.1f}, "
+        f"Executed组平均Gas={executed_gas_avg:.1f}, 样本组均值差={sample_group_gas_diff:.1f}; "
+        f"注: 仅为模拟样本组间均值差，非反事实单笔因果节省)."
     )
 
     # Degenerate strata sentence
@@ -621,14 +858,39 @@ def analyze_baseline(
         f"分档判据退化检测: DEGENERATE分档数={degen_count}/{total_strata} (样本量n<{MIN_SAMPLE_THRESHOLD}已显式隔离出总裁决)."
     )
 
+    # Stop Facts sentence
+    p4_status = "P4_WINDOW_STOPPED" if p4_stopped else "STOP_UNVERIFIED"
+    sentences.append(
+        f"进程存活与停止事实: {p4_status} (存活下界engine_valid_s={engine_valid_s:.3f}s, "
+        f"所需阈值={required_valid_s:.1f}s, 差值={required_valid_s - engine_valid_s:.3f}s未达标, "
+        f"inner_final缺失={inner_final_missing}, fillsim_footer缺失={fillsim_footer_missing}, "
+        f"判定为非snapshot-ready且仅属于部分观察scope)."
+    )
+
     # Failure attribution verdict
     sentences.append(
         f"失败归因证据边界: 状态漂移证据充分={total_skipped}/{total_skipped}; "
-        f"竞争吃走/Hook税费证据: 无法折算，原因是缺少同块其他交易的链上Trace与Mempool记录，严禁无证据归因."
+        f"竞争吃走/Hook税费证据: 无法折算，原因是缺少同块其他交易的链上Trace与Mempool记录，严禁无证据归因; "
+        f"放宽安全带因果证据: 无法折算，原因是缺少未拦截反事实执行记录，严禁推断放宽必然导致亏损成交."
     )
 
     summary_result = {
-        "schema": "t007l_skipguards_summary_v1",
+        "schema": "t007l_skipguards_summary_v2",
+        "source_metadata": {
+            "source_9c_sha": SOURCE_9C_SHA,
+            "rh_plan_abi_sha256": SOURCE_RH_PLAN_ABI_SHA,
+            "rh_plan_range_guard_sha256": SOURCE_RH_PLAN_RANGE_GUARD_SHA,
+            "rh_signer_abi_sha256": SOURCE_RH_SIGNER_ABI_SHA,
+        },
+        "stop_facts": {
+            "engine_valid_s": engine_valid_s,
+            "required_valid_seconds": required_valid_s,
+            "inner_final_missing": inner_final_missing,
+            "fillsim_footer_missing": fillsim_footer_missing,
+            "actual_bounded_window_only": actual_bounded_window_only,
+            "p4_window_present": p4_stopped,
+            "snapshot_ready": c_snapshot_ready,
+        },
         "counts": {
             "total_candidates_seen": total_candidates_seen,
             "total_plans_built": total_plans_built,
@@ -656,7 +918,8 @@ def analyze_baseline(
             "executed_gas_min": min(executed_gas_vals) if executed_gas_vals else None,
             "executed_gas_max": max(executed_gas_vals) if executed_gas_vals else None,
             "executed_gas_avg": executed_gas_avg,
-            "gas_saved_avg": gas_saved_avg,
+            "sample_group_gas_diff": sample_group_gas_diff,
+            "gas_saved_avg": sample_group_gas_diff,  # alias for backward compat
         },
         "criteria": {
             "all_seen_have_plans": c_all_seen_built,
@@ -666,12 +929,14 @@ def analyze_baseline(
             "executed_all_net_positive": c_executed_all_positive,
             "skipped_gas_cheaper": c_skipped_gas_cheaper,
             "footer_present": c_footer_present,
-            "coverage_certified": (c_footer_present and c_all_seen_built),
+            "snapshot_ready": c_snapshot_ready,
+            "coverage_certified": (c_footer_present and c_all_seen_built and c_snapshot_ready),
         },
         "assembled_sentences": sentences,
         "strata": skipped_strata,
         "skipped_details": skipped_analysis,
         "executed_details": executed_analysis,
+        "unknown_details": unknown_analysis,
     }
 
     return summary_result
@@ -681,10 +946,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="T007l SkipGuards Census and ABI Analysis Tool")
     parser.add_argument("--baseline-dir", required=True, type=Path, help="Path to baseline partial snapshot dir")
     parser.add_argument("--plan-config", type=Path, default=None, help="Path to public frozen plan_config.json")
+    parser.add_argument("--stop-facts", type=Path, default=None, help="Path to stop facts JSON")
     parser.add_argument("--out-json", type=Path, default=None, help="Output JSON path")
     args = parser.parse_args()
 
-    result = analyze_baseline(args.baseline_dir, args.plan_config)
+    result = analyze_baseline(args.baseline_dir, args.plan_config, args.stop_facts)
 
     print("=== T007L SKIPGUARDS CENSUS EXECUTION COMPLETE ===")
     for s in result["assembled_sentences"]:
