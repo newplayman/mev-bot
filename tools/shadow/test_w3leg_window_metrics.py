@@ -241,6 +241,7 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
         for phase in ("qb", "qb_plus_1"):
             block_number = 22 if phase == "qb" else 23
             block_hash = qb_hash if phase == "qb" else qb1_hash
+            rpc_case_id = f"{segment}:{block_number}:{route}:{amount}"
             start = 3_000_000_000 if phase == "qb" else 5_100_000_000
             done = 4_000_000_000 if phase == "qb" else 6_000_000_000
             status = "UNSIGNED_ETH_CALL_OK"
@@ -266,7 +267,7 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
                 is_eth_call = rpc_index == 5
                 rows.append(("pump.jsonl", {
                     "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
-                    "type": "G2_DIAGNOSTIC_RPC", "case_id": case_event_id, "phase": phase,
+                    "type": "G2_DIAGNOSTIC_RPC", "case_id": rpc_case_id, "phase": phase,
                     "method": "eth_call" if is_eth_call else "eth_getBlockByNumber",
                     "params": ([{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
                         {G2_HELPER: {"code": TEST_HELPER_RUNTIME}, G2_WETH: {"stateDiff": {G2_WETH_SLOT51: "0x" + format(int(amount), "064x")}}}]
@@ -319,7 +320,8 @@ def test_diagnostic_pump_counts_helper_outcomes_only_after_exact_link_and_closed
     assert pump["phase_status_counts"]["qb_plus_1"] == {"UNSIGNED_ETH_CALL_OK": 4}
     assert len(pump["raw_eth_call_numeric_audit"]) == 8
     assert all(x["numeric_match"] and x["calldata_amount_match"]
-               and x["calldata_route_match"] and x["gross_matches_balance_delta"]
+               and x["calldata_route_match"] and x["calldata_block_match"]
+               and x["gross_matches_balance_delta"]
                and x["helper_runtime_trusted"] and x["synthetic_input_amount_match"]
                and x["initial_weth_matches_synthetic_amount"]
                for x in pump["raw_eth_call_numeric_audit"])

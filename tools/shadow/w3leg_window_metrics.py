@@ -122,6 +122,19 @@ def _clock_identity(rec: dict[str, Any]) -> dict[str, str] | None:
     return {key: value.strip() for key, value in normalized.items()}
 
 
+def _g2_phase_block(rec: dict[str, Any]) -> int | None:
+    value = rec.get("phase_block_number", rec.get("block_number"))
+    try:
+        return int(value, 16) if isinstance(value, str) else int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _g2_phase_hash(rec: dict[str, Any]) -> str:
+    value = rec.get("phase_block_hash", rec.get("block_hash"))
+    return str(value or "").lower()
+
+
 def _candidate_key(rec: dict[str, Any]) -> tuple[str, str] | None:
     route = rec.get("route_id") or rec.get("route")
     block_hash = rec.get("canonical_block_hash") or rec.get("qb_block_hash")
@@ -326,6 +339,13 @@ def _diagnostic_pump_summary(
     closeouts = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_CLOSEOUT"]
     aborts = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_ABORT"]
     drops = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_DROP"]
+    health_invalidations = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_HEALTH_INVALIDATE"]
+    health_invalid_case_ids = {
+        str(case_id)
+        for rec in health_invalidations
+        for case_id in (rec.get("affected_case_ids") or rec.get("case_ids") or [])
+        if isinstance(case_id, str)
+    }
     phase_status: dict[str, Counter[str]] = {"qb": Counter(), "qb_plus_1": Counter()}
     for rec in case_events:
         phase = rec.get("phase")
@@ -382,6 +402,7 @@ def _diagnostic_pump_summary(
     expected_case_count = 0
     closeout_status = Counter()
     closeout_drop_counts: Counter[str] = Counter()
+    health_invalid_closeout_count = 0
     late_case_count = 0
     touch_keys: set[tuple[str, int, str]] = set()
     route_case_keys: set[tuple[str, int, str, str, str]] = set()
@@ -393,10 +414,11 @@ def _diagnostic_pump_summary(
     qb1_success = 0
     qb_forward_success = 0
     gross_by_direction_amount: dict[str, list[int]] = {}
-    route_case_by_direction_amount: dict[str, set[tuple[str, int, str]]] = {}
     best_positive_gross_by_touch: dict[tuple[str, int, str], int] = {}
     case_rpc_rtt_ms: list[float] = []
     qb_done_to_terminal_ms: list[float] = []
+    gross_sample_keys: set[tuple[str, int, str, str, str]] = set()
+    qb_timing_keys: set[tuple[str, int, str, str, str]] = set()
     event_by_key: dict[tuple[str, int, str, str, str, str], list[dict[str, Any]]] = {}
     rpc_by_case: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     rpc_timing_seen: set[tuple[str, int, str, str, str, str]] = set()
@@ -406,19 +428,35 @@ def _diagnostic_pump_summary(
             rpc_by_case.setdefault(key, []).append(rec)
     rpc_numeric_audit: dict[tuple[str, int, str, str, str, str], dict[str, Any]] = {}
     for rec in case_events:
+        block = _g2_phase_block(rec)
         try:
-            block = int(rec["block_number"])
             amount = str(rec["amount_in_weth"])
         except (KeyError, TypeError, ValueError):
+            amount = ""
+        if block is None or not amount:
             continue
-        block_hash = str(rec.get("block_hash") or "").lower()
+        block_hash = _g2_phase_hash(rec)
         key = (str(rec.get("segment_id") or ""), block, block_hash,
                str(rec.get("route_id") or ""), amount, str(rec.get("phase") or ""))
         event_by_key.setdefault(key, []).append(rec)
         phase = str(rec.get("phase") or "")
-        case_block = block if phase == "qb" else block - 1 if phase == "qb_plus_1" else block
-        case_id = f"{rec.get('segment_id', '')}:{case_block}:{rec.get('route_id', '')}:{amount}"
-        rpc_matches = rpc_by_case.get((str(rec.get("segment_id") or ""), case_id, phase), [])
+        # The runtime tags phase RPCs with the actual phase block: qb uses q_b;
+        # qb+1 uses the exact terminal block. Closeout nested case IDs remain q_b IDs.
+        case_id = str(rec.get("case_id") or f"{rec.get('segment_id', '')}:{block}:{rec.get('route_id', '')}:{amount}")
+        case_ids = {case_id, f"{rec.get('segment_id', '')}:{block}:{rec.get('route_id', '')}:{amount}"}
+        if phase == "qb_plus_1":
+            case_ids.add(f"{rec.get('segment_id', '')}:{block - 1}:{rec.get('route_id', '')}:{amount}")
+        rpc_candidates = [
+            rpc for candidate_id in case_ids
+            for rpc in rpc_by_case.get((str(rec.get("segment_id") or ""), candidate_id, phase), [])
+        ]
+        rpc_seen = set()
+        rpc_matches = []
+        for rpc in rpc_candidates:
+            rpc_key = rpc.get("request_id") or (rpc.get("method"), rpc.get("request_mono_ns"), rpc.get("error_mono_ns"))
+            if rpc_key not in rpc_seen:
+                rpc_seen.add(rpc_key)
+                rpc_matches.append(rpc)
         eth_call_matches = [rpc for rpc in rpc_matches if rpc.get("method") == "eth_call"]
         if (key not in rpc_timing_seen and len(rpc_matches) == 6
                 and _diagnostic_case_inside_window(rec, common_window_intervals_ns, common_clock_identity)):
@@ -441,6 +479,7 @@ def _diagnostic_pump_summary(
         audit = {"case_id": case_id, "phase": phase, "raw_eth_call_records": len(eth_call_matches),
                  "raw_gross_delta_wei": None, "producer_gross_delta_wei": rec.get("gross_delta_wei"),
                  "numeric_match": False, "calldata_amount_match": False, "calldata_route_match": False,
+                 "calldata_block_match": False,
                  "selector_match": False, "gross_matches_balance_delta": False, "rpc_clock_matches": False,
                  "rpc_timing_inside_case": False, "helper_runtime_sha256": None,
                  "helper_runtime_trusted": False, "synthetic_input_amount_match": False,
@@ -458,6 +497,9 @@ def _diagnostic_pump_summary(
                 amount_arg = int(calldata[10:74], 16)
                 reverse_arg = int(calldata[74:138], 16)
                 audit["calldata_amount_match"] = amount_arg == int(rec["amount_in_weth"])
+                block_arg = params[1]
+                block_arg_number = int(block_arg, 16) if isinstance(block_arg, str) else int(block_arg)
+                audit["calldata_block_match"] = block_arg_number == block
                 expected_reverse = {"forward": 0, "reverse": 1}.get(str(rec.get("route_id")))
                 audit["calldata_route_match"] = expected_reverse is not None and reverse_arg == expected_reverse
                 audit["selector_match"] = calldata[:10].lower() == "0x0a3395f5"
@@ -498,7 +540,8 @@ def _diagnostic_pump_summary(
                 )
                 audit["response_valid"] = (
                     audit["selector_match"] and audit["calldata_amount_match"]
-                    and audit["calldata_route_match"] and audit["gross_matches_balance_delta"]
+                    and audit["calldata_route_match"] and audit["calldata_block_match"]
+                    and audit["gross_matches_balance_delta"]
                     and audit["rpc_clock_matches"] and audit["rpc_timing_inside_case"]
                     and audit["helper_runtime_trusted"] and audit["synthetic_input_amount_match"]
                     and audit["initial_weth_matches_synthetic_amount"]
@@ -575,11 +618,14 @@ def _diagnostic_pump_summary(
         canonical_cases = closeout.get("cases") if isinstance(closeout.get("cases"), list) else []
         case_phase_map: dict[tuple[str, str], dict[str, Any]] = {}
         event_reconciled = True
+        closeout_health_valid = closeout.get("health_valid") is not False
         for nested in canonical_cases:
             if not isinstance(nested, dict):
                 event_reconciled = False
                 continue
             case_id = str(nested.get("case_id") or "")
+            if nested.get("health_valid") is False or case_id in health_invalid_case_ids:
+                closeout_health_valid = False
             phase = str(nested.get("phase") or "")
             # Candidate IDs are emitted as segment:block:route:amount; parse from the right.
             parts = case_id.rsplit(":", 3)
@@ -599,6 +645,8 @@ def _diagnostic_pump_summary(
             matches = event_by_key.get(event_key, [])
             if len(matches) != 1:
                 event_reconciled = False
+            elif matches[0].get("health_valid") is False:
+                closeout_health_valid = False
             elif (matches[0].get("status") != nested.get("status")
                   or str(matches[0].get("gross_delta_wei")) != str(nested.get("gross_delta_wei"))
                   or matches[0].get("completed_mono_ns") != nested.get("completed_mono_ns")):
@@ -616,7 +664,10 @@ def _diagnostic_pump_summary(
             and len(canonical_cases) == expected_canonical
             and expected_canonical == 8
             and event_reconciled
+            and closeout_health_valid
         )
+        if not closeout_health_valid:
+            health_invalid_closeout_count += 1
         linked_phase_cases = 0
         closeout_qb_success = 0
         closeout_qb1_success = 0
@@ -635,7 +686,8 @@ def _diagnostic_pump_summary(
                     len(qb_events) == 1
                     and _diagnostic_case_inside_window(qb_events[0], common_window_intervals_ns, common_clock_identity)
                 )
-                if (nested.get("status") == "UNSIGNED_ETH_CALL_OK"
+                if (nested.get("status") == "UNSIGNED_ETH_CALL_OK" and closeout_health_valid
+                        and (not qb_events or qb_events[0].get("health_valid") is not False)
                         and nested.get("late") is not True
                         and terminal_linked and isinstance(qb_time, int)
                         and isinstance(terminal_mono, int) and qb_time < terminal_mono
@@ -643,6 +695,7 @@ def _diagnostic_pump_summary(
                     closeout_qb_success += 1
                     qb_forward_success += 1
                 if (nested.get("status") == "UNSIGNED_ETH_CALL_OK" and numeric_ok
+                        and closeout_health_valid and (not qb_events or qb_events[0].get("health_valid") is not False)
                         and terminal_linked and isinstance(qb_time, int)
                         and isinstance(terminal_mono, int) and qb_in_window):
                     closeout_qb_terminal_offsets.append(
@@ -657,8 +710,8 @@ def _diagnostic_pump_summary(
                 event_key = (segment_id, terminal_block, terminal_hash, route, amount, phase)
                 matches = event_by_key.get(event_key, [])
                 if (terminal_linked and len(matches) == 1
-                        and matches[0].get("block_number") == terminal.get("number")
-                        and str(matches[0].get("block_hash") or "").lower() == str(terminal.get("hash") or "").lower()
+                        and _g2_phase_block(matches[0]) == terminal_block
+                        and _g2_phase_hash(matches[0]) == terminal_hash
                         and isinstance(terminal_mono, int)
                         and isinstance(matches[0].get("started_mono_ns"), int)
                         and matches[0]["started_mono_ns"] >= terminal_mono):
@@ -670,7 +723,9 @@ def _diagnostic_pump_summary(
                     numeric_ok = rpc_numeric_audit.get(event_key, {}).get("numeric_match") is True
                     if not case_in_window:
                         phase_timing_valid = False
-                    if case_event.get("status") == "UNSIGNED_ETH_CALL_OK" and case_in_window and numeric_ok:
+                    if (closeout_health_valid and case_event.get("health_valid") is not False
+                            and case_event.get("status") == "UNSIGNED_ETH_CALL_OK"
+                            and case_in_window and numeric_ok):
                         closeout_qb1_success += 1
                         measured_delta = rpc_numeric_audit[event_key].get("raw_gross_delta_wei")
                         qb1_success += 1
@@ -694,15 +749,25 @@ def _diagnostic_pump_summary(
             valid_closeouts += 1
         else:
             closeout_gross_values = []
-        if len(closeout_gross_values) == 4:
-            qb1_grosses.extend(closeout_gross_values)
+        if terminal_linked and close_touch_in_window and event_reconciled:
             touch_identity = (segment_id, block, block_hash)
-            best_positive_gross_by_touch[touch_identity] = max(0, *closeout_gross_values)
+            unique_touch_grosses = {}
             for route, amount, gross in closeout_gross_by_key:
+                sample_key = (segment_id, block, block_hash, route, amount)
+                if sample_key in gross_sample_keys:
+                    continue
+                gross_sample_keys.add(sample_key)
+                unique_touch_grosses[(route, amount)] = gross
+                qb1_grosses.append(gross)
                 key = f"{route}:{amount}"
                 gross_by_direction_amount.setdefault(key, []).append(gross)
-                route_case_by_direction_amount.setdefault(key, set()).add(touch_identity)
-            qb_done_to_terminal_ms.extend(value for _, _, value in closeout_qb_terminal_offsets)
+            if len(unique_touch_grosses) == 4:
+                best_positive_gross_by_touch[touch_identity] = max(0, *unique_touch_grosses.values())
+            for route, amount, remaining_ms in closeout_qb_terminal_offsets:
+                timing_key = (segment_id, block, block_hash, route, amount)
+                if timing_key not in qb_timing_keys:
+                    qb_timing_keys.add(timing_key)
+                    qb_done_to_terminal_ms.append(remaining_ms)
         closeout_details.append({
             "segment_id": segment_id, "block_number": block, "block_hash": block_hash,
             "cases_expected": expected, "cases_observed": closeout.get("cases_observed"),
@@ -809,6 +874,7 @@ def _diagnostic_pump_summary(
         "closeout_drop_reason_counts": dict(sorted(closeout_drop_counts.items())),
         "late_case_count": late_case_count,
         "closeout_status_counts": dict(sorted(closeout_status.items())),
+        "health_invalid_closeout_count": health_invalid_closeout_count,
         "abort_missing_case_count": len(aborted_rows),
         "abort_missing_cases": aborted_rows,
         "linked_parent_closeout_count": linked_closeouts,
@@ -859,7 +925,8 @@ def analyze_records(
     known_types = (HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES
                    | END_TYPES | GAP_TYPES | {"PRICE_POINT", "G2_DIAGNOSTIC_CASE", "G2_DIAGNOSTIC_RPC",
                                              "G2_DIAGNOSTIC_CLOSEOUT", "G2_DIAGNOSTIC_ABORT",
-                                             "G2_DIAGNOSTIC_DROP"})
+                                             "G2_DIAGNOSTIC_DROP", "G2_DIAGNOSTIC_HEALTH_INVALIDATE",
+                                             "HEALTH_GUARDRAIL_CONFIG", "HEALTH_GUARDRAIL_TRANSITION"})
     summary.unknown_record_count = sum(
         n for name, n in types.items()
         if name not in known_types
