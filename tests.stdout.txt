@@ -1,38 +1,37 @@
 ============================= test session starts ==============================
-platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
-rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009validatedpacket
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009realbackpressure
 plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
 asyncio: mode=Mode.STRICT
-collecting ... collected 27 items
+collecting ... collected 27 items                                                             
 
-tests/test_t009_10hz_integration.py::test_10hz_slow_quote_integration_120s 
-[10Hz Integration Results] Elapsed: 123.63s (delta: +3.63s) | Blocks: 1148 (delta: +48) | Complete: 1148 | Total Evaluations: 2294 | Distinct Orders: 2 (delta: +0) | Order1 Valid Quotes: 1147 (cov=0.9991, routes=['SINGLE_HOP']) | Order2 Valid Quotes: 1147 (cov=0.9991, routes=['SINGLE_HOP']) | Multi-Active Valid Quote Blocks: 1147 (cov=0.9991, delta=+1047) | Single-Active Blocks: 0 | Zero-Valid Blocks: 1 | Consumer Lag: min=0.0010s, mean=0.5004s, max=1.0001s | Margin to 2.0s limit: +0.9999s | Gaps: 0 | Consecutive: True | Degeneracy: NORMAL
-PASSED
-tests/test_t009_10hz_integration.py::test_arrival_fresh_but_eval_backlog_triggers_sampling_gap PASSED
-tests/test_t009_10hz_integration.py::test_arrival_before_fill_but_calc_completion_after_fill_rejects_first_profitable PASSED
-tests/test_t009_shadowfiller.py::test_decay_strict_exclusive_end_boundary PASSED
-tests/test_t009_shadowfiller.py::test_queue_lifecycle_exits PASSED
-tests/test_t009_shadowfiller.py::test_missing_quote_typed_reasons PASSED
-tests/test_t009_shadowfiller.py::test_native_wrapper_isolation PASSED
-tests/test_t009_shadowfiller.py::test_two_hop_token_continuity PASSED
-tests/test_t009_shadowfiller.py::test_cross_boundary_net_data_exhaustion PASSED
-tests/test_t009_shadowfiller.py::test_fill_timing_late_evaluation PASSED
-tests/test_t009_shadowfiller.py::test_supervisor_window_duration_guard PASSED
-tests/test_t009_shadowfiller.py::test_supervisor_health_checks PASSED
-tests/test_t009_shadowfiller.py::test_dynamic_verdict_assembler_degeneracy PASSED
-tests/test_t009_shadowfiller.py::test_replay_dataset_snapshot_execution PASSED
-tests/test_t009_shadowfiller.py::test_official_feed_direct_connection_ban PASSED
-tests/test_t009_shadowfiller.py::test_unmeasured_gas_rejects_net_positive PASSED
-tests/test_t009_shadowfiller.py::test_calculation_completed_after_fill_cannot_claim_first PASSED
-tests/test_t009_shadowfiller.py::test_real_capture_abi_is_verified_and_tampered_hash_rejected PASSED
-tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[unused] PASSED
-tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[used] PASSED
-tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[historical_missing] PASSED
-tests/test_t009_shadowfiller.py::test_fast_loopback_newheads_are_not_blocked_by_slow_api_poll PASSED
-tests/test_t009_shadowfiller.py::test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded PASSED
-tests/test_t009_shadowfiller.py::test_p4_removal_does_not_substitute_for_explicit_start_authorization PASSED
-tests/test_t009_shadowfiller.py::test_strict_batch_rpc_counterexamples PASSED
-tests/test_t009_shadowfiller.py::test_bounded_memory_cache_eviction_and_stats PASSED
-tests/test_t009_shadowfiller.py::test_preload_rpc_failure_triggers_sampling_gap PASSED
+tests/test_t009_10hz_integration.py::test_10hz_slow_quote_integration_120s PASSED [  3%]
+tests/test_t009_10hz_integration.py::test_arrival_fresh_but_eval_backlog_triggers_sampling_gap PASSED [  7%]
+tests/test_t009_10hz_integration.py::test_arrival_before_fill_but_calc_completion_after_fill_rejects_first_profitable PASSED [ 11%]
+tests/test_t009_shadowfiller.py::test_decay_strict_exclusive_end_boundary PASSED [ 14%]
+tests/test_t009_shadowfiller.py::test_queue_lifecycle_exits PASSED       [ 18%]
+tests/test_t009_shadowfiller.py::test_missing_quote_typed_reasons PASSED [ 22%]
+tests/test_t009_shadowfiller.py::test_native_wrapper_isolation PASSED    [ 25%]
+tests/test_t009_shadowfiller.py::test_two_hop_token_continuity PASSED    [ 29%]
+tests/test_t009_shadowfiller.py::test_cross_boundary_net_data_exhaustion PASSED [ 33%]
+tests/test_t009_shadowfiller.py::test_fill_timing_late_evaluation PASSED [ 37%]
+tests/test_t009_shadowfiller.py::test_supervisor_window_duration_guard PASSED [ 40%]
+tests/test_t009_shadowfiller.py::test_supervisor_health_checks PASSED    [ 44%]
+tests/test_t009_shadowfiller.py::test_dynamic_verdict_assembler_degeneracy PASSED [ 48%]
+tests/test_t009_shadowfiller.py::test_replay_dataset_snapshot_execution PASSED [ 51%]
+tests/test_t009_shadowfiller.py::test_official_feed_direct_connection_ban PASSED [ 55%]
+tests/test_t009_shadowfiller.py::test_unmeasured_gas_rejects_net_positive PASSED [ 59%]
+tests/test_t009_shadowfiller.py::test_calculation_completed_after_fill_cannot_claim_first PASSED [ 62%]
+tests/test_t009_shadowfiller.py::test_real_capture_abi_is_verified_and_tampered_hash_rejected PASSED [ 66%]
+tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[unused] PASSED [ 70%]
+tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[used] PASSED [ 74%]
+tests/test_t009_shadowfiller.py::test_local_loopback_collector_runtime_integration[historical_missing] PASSED [ 77%]
+tests/test_t009_shadowfiller.py::test_fast_loopback_newheads_are_not_blocked_by_slow_api_poll PASSED [ 81%]
+tests/test_t009_shadowfiller.py::test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded PASSED [ 85%]
+tests/test_t009_shadowfiller.py::test_p4_removal_does_not_substitute_for_explicit_start_authorization PASSED [ 88%]
+tests/test_t009_shadowfiller.py::test_strict_batch_rpc_counterexamples PASSED [ 92%]
+tests/test_t009_shadowfiller.py::test_bounded_memory_cache_eviction_and_stats PASSED [ 96%]
+tests/test_t009_shadowfiller.py::test_preload_rpc_failure_triggers_sampling_gap PASSED [100%]
 
-======================== 27 passed in 130.84s (0:02:10) ========================
+======================== 27 passed in 129.66s (0:02:09) ========================

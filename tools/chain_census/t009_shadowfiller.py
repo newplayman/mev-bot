@@ -1445,6 +1445,11 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
         if not isinstance(disk_ratio, (int, float)) or not math.isfinite(float(disk_ratio)) or float(disk_ratio) > 0.85:
             raise ValueError("NODE_ROOT_DISK_USAGE_OVER_85_PERCENT_OR_MISSING")
         backlog = 0
+        err_msg = None
+        if not is_healthy:
+            status = data.get("status", "UNKNOWN_STATUS")
+            verdict = data.get("verdict_reason", "")
+            err_msg = f"{status}: {verdict}" if verdict else str(status)
         return HealthStatus(
             is_healthy=is_healthy,
             health_age_seconds=age,
@@ -1452,6 +1457,7 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
             backlog_count=backlog,
             root_free_ratio=free_ratio,
             p4_process_active=False,
+            error_message=err_msg,
         )
     except Exception as e:
         return HealthStatus(False, 999.0, 999.0, 1, free_ratio, False, f"HEALTH_PARSE_ERROR: {type(e).__name__}:{e}")
@@ -2081,6 +2087,15 @@ class ShadowFillerRuntime:
                 if addr in seen_pools:
                     continue
                 seen_pools.add(addr)
+                # Immutable static pool metadata in same batch RTT if not yet cached
+                if addr not in self._pool_immutable_cache:
+                    for sel in (FACTORY_SELECTOR, V3_SELECTORS["fee"], V3_SELECTORS["tickSpacing"],
+                                V3_SELECTORS["token0"], V3_SELECTORS["token1"]):
+                        k_imm = (addr, sel.lower(), block_hash.lower())
+                        if k_imm not in self._pinned_call_cache:
+                            batch_calls.append(("eth_call", [{"to": addr, "data": sel},
+                                                             {"blockHash": block_hash, "requireCanonical": True}]))
+                            call_keys.append(k_imm)
                 # slot0
                 k_slot0 = (addr, V3_SELECTORS["slot0"].lower(), block_hash.lower())
                 if k_slot0 not in self._pinned_call_cache:
