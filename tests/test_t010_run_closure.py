@@ -34,7 +34,7 @@ def test_old_listener_preflight_stops_before_any_child_start():
                                    resources={"root": {"ok": True}, "data": {"ok": True}})
 
 
-def test_owner_exit_stops_only_exact_current_run_children():
+def test_owner_exit_stops_exact_remaining_children_only():
     owner = {"pid": 1001, "start_ticks": 42, "boot_id": "boot-a",
              "argv": ["python", "t010_tri_observer.py", "--mode", "owner-run"],
              "exe": "/usr/bin/python", "cwd": "/data/census_work/T010_runtimebinding_actual_r1"}
@@ -42,14 +42,18 @@ def test_owner_exit_stops_only_exact_current_run_children():
             "argv": ["python", "nodeonly_rpc_gate.py"], "exe": "/usr/bin/python",
             "cwd": "/data/census_work/T010_runtimebinding_actual_r1"}
     identities = {"owner": owner, "gate": gate}
-    actual = {1001: dict(owner), 1002: {**gate, "start_ticks": 999}}
+    actual = {1002: dict(gate)}
+    def read_identity(pid):
+        if pid == 1001:
+            raise FileNotFoundError(pid)
+        return actual[pid]
     sent = []
 
-    result = closure.stop_exact_children(identities, identity_reader=actual.__getitem__,
+    result = closure.stop_exact_children(identities, identity_reader=read_identity,
                                          signal_sender=lambda pid, sig: sent.append((pid, sig)))
 
-    assert result == {"owner": "SIGTERM_SENT_EXACT_IDENTITY", "gate": "IDENTITY_MISMATCH_NO_SIGNAL"}
-    assert sent == [(1001, signal.SIGTERM)]
+    assert result == {"owner": "ALREADY_EXITED", "gate": "SIGTERM_SENT_EXACT_IDENTITY"}
+    assert sent == [(1002, signal.SIGTERM)]
 
 
 def test_command_contract_uses_t010_role_and_only_local_services(tmp_path):
