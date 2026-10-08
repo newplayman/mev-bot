@@ -171,26 +171,11 @@
 
 ---
 
-## 7. 核心科学裁决与总结 (Empirical Scientific Verdicts)
+## 7. 二级限定的描述性结果
 
-所有结论语句均由量化计算结果动态组装：
+12403底稿中968个观察from；其中177地址出现于>20个存储route投影。178个低参与route中164个至少出现过一个这类地址；按底稿交易数排前十的地址出现于123个route，其中28只观察到这些地址、95混有其他地址、55只见其他地址。这里的“只见”限底稿窗口，不能叫独家垄断；全链竞争强度和实际控制者UNKNOWN。
 
-### 7.1 终点量化裁决 (Endpoint Quantitative Verdict)
-> **裁决判定**：
-> `ENDPOINT_QUANTITATIVE_VERDICT`: 路由观察发起者数量极少（$\le 1, \le 2, \le 5$）**绝对不代表在位者弱小或市场竞争薄弱（does NOT certify incumbent weakness or low competition）**。
-> 在 Cohort 5（178 条路由）中，多达 **123 条路由（69.10%）** 被全网 Top 10 跨路由高频套利者深度渗透，且有 **28 条路由（15.73%）** 完全被 Top 10 地址独家垄断。
-> **没有任何任意设定的人工阈值可以将此类路由标记为 `LOW_COMPETITION_CONFIRMED`**；所有链上竞争态势均属于描述性的地址级观察事实。
-
-### 7.2 在位者多样化分类 (Diversification Classification)
-> **分类判定**：
-> `BROADLY_DIVERSIFIED_INCUMBENTS_PREDOMINANT`: 在 178 条路由中，**164 条路由（92.13%）** 的在位者其全局投资组合路由数超过 20 条（最高达 810 条路由与 744 个流动性池）；全网 Top 10 发起者触及了 123 条路由（69.10%）。
-> 因此，这些所谓的“低发起者路由”绝非无人问津的小众盲区，而是全网广泛分布的专业高频套利系统在特定池组合下的常规覆盖表现。
-
-### 7.3 负面发现接受声明 (Negative Findings Acceptance)
-> **客观性声明**：
-> `NEGATIVE_FINDINGS_ACCEPTED`: 观察到的发起者地址数量少，**并非无竞争的有效证据**，因为全网多路由套利巨头正在深度统治这些路由。**结论为负是符合客观物理真实的发现，予以坦率接受，绝不粉饰。**
-
----
+覆盖条数与金额需分开：from≤1档13route中的11条触及前十地址，但这些地址knownnet只1.4839613948925055520USD，其他地址19.8270776759653866USD；from≤5档前十7.54884778648336088732USD、其他79.33910897845291678309USD，另56笔金额未知。不能用123/178覆盖条数推出利润主要被前十占有。低from数量不足以认证无人区，地址跨route多也不认证专业团队、策略机制、当前竞争或未来可得收益。
 
 ## 8. 交付物完整性核验 (Deliverables Integrity)
 
@@ -201,3 +186,5 @@
 3. `T008_diagnostic_cohorts.json`：包含 3 个诊断队列共 178 条路由及其全部在位者的细粒度投资组合与份额数据；
 4. `T008_top20_routes_diversification.json`：包含历史已知净利 Top 20 路由排名表与主导者画像；
 5. `T008_actor_inventory.json`：包含全量 968 个发起地址的完整画像与度量指标。
+
+二级独核：全968行tx数/route投影数/pool数/knownnet/unknown数与rawbasis逐项同，3cohort前十触及/独占观察/混合/其他以及金额分别独算差<1e-20USD；11tests.25s。泛用duplicate冲突仍first条保留未全组失效，from转字符串无严格EVM验证、metadata部分window缺失跳过，future input不认证；本实际冻结raw无duplicate/无missingfrom/窗口5段完整已另核。原文“全网、巨头、深度统治、专业套利系统、独家垄断”超出本样本证据，二级撤掉。小样本、unknown金额及direction/control/receipt独证局限保留。
