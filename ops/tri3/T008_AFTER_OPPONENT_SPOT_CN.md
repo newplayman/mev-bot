@@ -25,24 +25,19 @@
 
 ---
 
-## 2. 输入审计与完整 SHA256 溯源
+## 2. 二级独核的实际输入清单
 
-所有输入均来自只读证据源与静态清单，哈希校验如下：
+五份实际输入SHA和bytes由二级实读，不保留初稿未核的文件大小、行数、额外来源SHA。
 
-| 数据源标识 | 本地绝对路径 | 文件大小 (Bytes) | 记录规模 | SHA256 校验和 |
-| :--- | :--- | :--- | :--- | :--- |
-| `T005_basis` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl` | 23,285,134 | 12,404 行 (1 元数据 + 12,403 交易) | `2d51e3f6ace4e414740d8805e066c64b7adcaa64a94b8ec0af9c03ab38dbd3b1` |
-| `T007_endstates` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_endstates.jsonl` | 7,589,682 | 3,117 行 | `12b9f54369fc1bbb610f9bd6e224130c221a7a3fa4e6821231071cd07452f5b5` |
-| `T007_provenance` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_endstates_provenance.json` | 913 | 5 个分段 | `a9c237f254d6701626efefdf14e9cb3ed0f87004252ed1dac90c906a92431e7f` |
-| `T007_extract_py` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_extract_endstates.py` | 4,227 | 50 行代码 | `6f6f22351dd0fffaff5a4722a245d61a8694cb36b1b3a139fe6d01c472a18f76` |
-| `T007a_summary` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007a_exact/t007_endstate_summary.json` | 3,502 | 4 个时序类 | `2c185f5d5a1dad2af3b7b3bbf7be29e54faa3dee8d592286eff55ed82dd2451e` |
-| `T008_associations`| `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_primary_seed_basis_associations.json` | 6,564 | 8 个种子池 | `29299634de2a06299a9c7461bbcde73a070a2c77166266f01ac82c82022c4d4c` |
-| `T008_inventory` | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_primary_seed_static_inventory.json` | 5,593 | 8 个种子池 | `d4403f7ceb32cca044b75723395807deaab56a7083e058e770f7f922346a633c` |
+| 输入 | bytes | SHA256 |
+|---|---|---|
+| basis | 26217406 | 2d51e3f6ace4e414740d8805e066c64b7adcaa64a94b8ec0af9c03ab38dbd3b1 |
+| endstates | 7505523 | 12b9f54369fc1bbb610f9bd6e224130c221a7a3fa4e6821231071cd07452f5b5 |
+| provenance | 1596 | a9c237f254d6701626efefdf14e9cb3ed0f87004252ed1dac90c906a92431e7f |
+| associations | 5061 | 29299634de2a06299a9c7461bbcde73a070a2c77166266f01ac82c82022c4d4c |
+| inventory | 6774 | d4403f7ceb32cca044b75723395807deaab56a7083e058e770f7f922346a633c |
 
-- **总观察时间窗口**: 来自元数据分段求和 `71999.413248` 秒 (`19.999837` 小时)；无硬编码默认值。
-- **基准分母**: `3117` 笔（严格双腿 Uniswap V3 样本集）。
-
----
+总3117样本与698 END_ARB正几何已由独立Fraction重算；窗口元数据71999.413247900秒。全为声明的历史metadata费用与postSwap carryforward，非canonical完整有限执行状态认证。
 
 ## 3. 数学公式与精确有理数定义
 
@@ -110,10 +105,10 @@ $$\text{Margin} = \max(\text{Ratio}_{A \to B}, \text{Ratio}_{B \to A}) - 1$$
 
 按 `(arbitrage_block, canonical_pair)` 去重后的分布如下：
 
-- **独立区块-交易对唯一次数 (Unique Cohorts)**: `2,728` 个
+- **区块-交易对键的唯一投影数 (Unique Cohorts)**: `2,728` 个
 - **去重后守恒差值**: `0` 个 (2,728 - 2,728 = 0)
 
-| 中性时序类别 | 去重机会数 (Unique Cohorts) | 占比 (%) | 说明 |
+| 中性时序类别 | 首条投影分类数 (Unique Cohorts) | 占比 (%) | 说明 |
 | :--- | :--- | :--- | :--- |
 | `PREV_POS_END_NONPOS` | 939 | 34.4208 | 独立机会在套利后块末变为非正边际 |
 | `BOTH_POSITIVE` | 567 | 20.7845 | 独立机会在套利后块末仍保持正边际 |
@@ -202,3 +197,6 @@ $$\text{Margin} = \max(\text{Ratio}_{A \to B}, \text{Ratio}_{B \to A}) - 1$$
   * 拒绝形容词代替数值，差值严格保留；
   * 负向发现客观呈现，收益边界严格声明；
   * 无 RPC/网络调用，无任何文件删除行为。
+
+
+二级验收边界（2026-10-08T05:10Z）：仅接受冻结真实3117输入的条件几何矩阵和所列原始算式。初稿表中7项文件bytes/部分额外SHA未核且有错误，已替换为二级实际验证的五项输入manifest。泛用解析器仍不足：coverage未检查from/to数值包围target；冲突endstate在后续行发现时不撤销先前计数；有部分segment窗口缺失时仅求已有部分；token字符串合法性、schema深层缺项也未完整检查。这些不在本次已核实际输入中触发，但禁止future input认证。按block/tokenpair首条的2728投影分类不等独立机会，跨poolgroup可能混合，不能给机会数或不确定route单一裁决。金额101.09784572439963571020USD为历史已获known部分，另2笔net未知，不能把未知当0或将5.05493348/h用于残余收益。我方剩余USDh UNKNOWN。表中NORMAL不构成统计可靠性认证，n≥5不认证利润。
