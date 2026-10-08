@@ -1,0 +1,121 @@
+{
+  "generated_utc": "2026-10-08T17:00:38.837092+00:00",
+  "probe_artifact": "/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json",
+  "chains": {
+    "base": {
+      "base_public": {
+        "chain_id": "0x2105",
+        "capabilities": [
+          "eth_blockNumber",
+          "eth_call",
+          "eth_chainId",
+          "eth_getTransactionReceipt"
+        ],
+        "tested_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "successful_log_spans": [],
+        "max_supported_tested_log_span": null,
+        "archive": true,
+        "archive_probe_block_tag": "0x31d30a4",
+        "trace_methods": {
+          "debug_traceTransaction": "RPC failed (HTTPError_401); endpoint URLs redacted",
+          "trace_transaction": "RPC failed (HTTPError_401); endpoint URLs redacted"
+        },
+        "rps_limit": 0.5,
+        "evidence_state": "measured_low_rate_sample",
+        "archive_max_depth_blocks": 100000
+      },
+      "base_publicnode": {
+        "chain_id": "0x2105",
+        "capabilities": [
+          "eth_blockNumber",
+          "eth_chainId",
+          "eth_getLogs"
+        ],
+        "tested_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "successful_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "max_supported_tested_log_span": 1000,
+        "archive": false,
+        "archive_probe_block_tag": "0x31d30ba",
+        "trace_methods": {
+          "debug_traceTransaction": "RPC failed (rpc_error_code_-32601); endpoint URLs redacted",
+          "trace_transaction": "RPC failed (HTTPError_403); endpoint URLs redacted"
+        },
+        "rps_limit": 0.5,
+        "evidence_state": "measured_low_rate_sample",
+        "archive_max_depth_blocks": 0
+      },
+      "base_developer_access": {
+        "chain_id": "0x2105",
+        "capabilities": [
+          "eth_blockNumber",
+          "eth_call",
+          "eth_chainId"
+        ],
+        "tested_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "successful_log_spans": [],
+        "max_supported_tested_log_span": null,
+        "archive": true,
+        "archive_probe_block_tag": "0x31d30c7",
+        "trace_methods": {
+          "debug_traceTransaction": "RPC failed (HTTPError_403); endpoint URLs redacted",
+          "trace_transaction": "RPC failed (HTTPError_403); endpoint URLs redacted"
+        },
+        "rps_limit": 0.5,
+        "evidence_state": "measured_low_rate_sample",
+        "archive_max_depth_blocks": 100000
+      },
+      "base_tenderly": {
+        "chain_id": "0x2105",
+        "capabilities": [
+          "eth_blockNumber",
+          "eth_call",
+          "eth_chainId",
+          "eth_getLogs",
+          "eth_getTransactionReceipt"
+        ],
+        "tested_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "successful_log_spans": [
+          1,
+          10,
+          100,
+          1000
+        ],
+        "max_supported_tested_log_span": 1000,
+        "archive": true,
+        "archive_probe_block_tag": "0x31d30ed",
+        "trace_methods": {
+          "debug_traceTransaction": "RPC failed (HTTPError_429); endpoint URLs redacted",
+          "trace_transaction": "RPC failed (HTTPError_429); endpoint URLs redacted"
+        },
+        "rps_limit": 0.5,
+        "evidence_state": "measured_low_rate_sample",
+        "archive_max_depth_blocks": 100000
+      }
+    }
+  }
+}
