@@ -14,6 +14,7 @@ from typing import Any, Iterable
 CANDIDATE_KEYS = {"candidate_id", "route_id", "qb_quote_status", "qb1_mutually_exclusive_status"}
 HEAD_TYPES = {"CANONICAL_HEAD", "HEAD", "head"}
 LOG_TYPES = {"FILTERED_LOG", "LOG", "log"}
+METADATA_TYPES = {"INPUT_BINDING", "BINDING", "METADATA"}
 READY_TYPES = {"READY", "STREAM_READY", "WINDOW_READY"}
 HEARTBEAT_TYPES = {"HEARTBEAT", "STREAM_HEARTBEAT"}
 END_TYPES = {"END", "CLOSEOUT", "CLOSEOUT_EOF", "STREAM_END"}
@@ -51,6 +52,7 @@ class Summary:
     usd_gross: float | None = None
     usd_status: str = "UNKNOWN"
     raw_diagnostic_span_seconds: float | None = None
+    raw_pool_touches_per_diagnostic_hour: float | None = None
     common_window_verified: bool = False
     common_window_duration_seconds: float | None = None
     common_window_reason: str = "UNKNOWN"
@@ -77,7 +79,7 @@ def _stream_id(rec: dict[str, Any], source: str) -> str:
 
 def _mono_ns(rec: dict[str, Any]) -> int | None:
     """Return monotonic ns only; never mix wall clock, epoch seconds, or other clocks."""
-    candidates = [rec.get("monotonic_ns"), rec.get("received_at_ns"), rec.get("timestamp_monotonic_ns")]
+    candidates = [rec.get("monotonic_ns"), rec.get("mono_ns"), rec.get("received_at_ns"), rec.get("timestamp_monotonic_ns")]
     timing = rec.get("timing_info")
     if isinstance(timing, dict):
         candidates.extend((timing.get("event_receipt_monotonic_ns"), timing.get("next_head_received_monotonic_ns")))
@@ -190,7 +192,7 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
     summary = Summary(generated_utc=now, input_records=len(rows))
     types = Counter(_record_type(rec) for _, rec in rows)
     summary.record_types = dict(sorted(types.items()))
-    summary.unknown_record_count = sum(n for name, n in types.items() if name not in HEAD_TYPES | LOG_TYPES | READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {}))))
+    summary.unknown_record_count = sum(n for name, n in types.items() if name not in HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {}))))
 
     by_stream: dict[str, list[dict[str, Any]]] = {}
     candidates: list[tuple[str, dict[str, Any]]] = []
@@ -263,6 +265,8 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
     # Diagnostic span is usable only as a diagnostic when one stream has observed monotonic data.
     spans = [(max(v) - min(v)) / 1e9 for v in times.values() if len(v) >= 2]
     summary.raw_diagnostic_span_seconds = max(spans) if spans else None
+    if summary.raw_diagnostic_span_seconds and summary.raw_diagnostic_span_seconds > 0:
+        summary.raw_pool_touches_per_diagnostic_hour = summary.raw_pool_touch_count * 3600.0 / summary.raw_diagnostic_span_seconds
 
     # Route + canonical q_b identity dedup. Different final states on a duplicate key are conflicts.
     unique: dict[tuple[str, str], dict[str, Any]] = {}
@@ -402,6 +406,7 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
         f"窗口状态由记录计算为 {summary.status}；公共有效时长={duration if duration is not None else 'UNKNOWN'} 秒，原因={summary.common_window_reason}。",
         f"去重后 route+q_b 候选 n={len(unique)}，重复行={summary.duplicate_rows}，冲突重复={summary.duplicate_conflict_count}；原始池触碰去重数={summary.raw_pool_touch_count}。",
         f"资格候选 n={qualified}，前向合格 n={forward}，迟到或时序未知 n={late_unknown}，未闭合终态 n={terminal_missing}/{len(unique)}。",
+        f"原始池触碰诊断 n={summary.raw_pool_touch_count}，单调时钟观测跨度={summary.raw_diagnostic_span_seconds if summary.raw_diagnostic_span_seconds is not None else 'UNKNOWN'} 秒，诊断频次/h={summary.raw_pool_touches_per_diagnostic_hour if summary.raw_pool_touches_per_diagnostic_hour is not None else 'UNKNOWN'}；该值不代表正式候选机会率。",
         f"qb+1 数学毛利正数 n={gross_positive}/{math_denom if math_denom else 'DEGENERATE'}；合约成交率={summary.contract_fill_rate}。",
         f"毛利只按 qb+1 单一终态汇总为原生 raw units {json.dumps(gross, sort_keys=True)}；未提供本窗口 token decimals 证明和定价来源，USD={summary.usd_status}。",
     ]
@@ -438,6 +443,7 @@ def report_markdown(s: Summary) -> str:
              f"- Verified common window: `{s.common_window_verified}`; duration: `{s.common_window_duration_seconds}` s ({s.common_window_reason})",
              f"- Deduplicated route+q_b: {s.unique_route_qb}; duplicate rows: {s.duplicate_rows}; conflicts: {s.duplicate_conflict_count}",
              f"- Raw touched pools (deduplicated): {s.raw_pool_touch_count}", f"- Qualified: {s.qualified_count}; forward qualified: {s.forward_qualified_count}",
+             f"- Raw pool touches per observed diagnostic hour: `{s.raw_pool_touches_per_diagnostic_hour}` (diagnostic only; not a candidate opportunity rate)",
              f"- Gross positive qb+1: {s.gross_positive_qb1_count}/{s.qb1_math_rate_denominator}; rate: `{s.qb1_math_profitable_rate}`",
              f"- Contract fill: `{s.contract_fill_rate}` — {s.contract_fill_reason}",
              f"- Gross raw units: `{json.dumps(s.gross_profit_raw_by_token, sort_keys=True)}`; USD: `{s.usd_status}`", "",

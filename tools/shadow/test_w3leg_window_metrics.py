@@ -78,15 +78,18 @@ def test_duplicate_terminal_conflict_is_counted_and_epoch_clock_does_not_qualify
 
 def test_controls_are_not_candidates_and_unverified_raw_span_stays_diagnostic_only():
     rows = [
-        ("raw.jsonl", {"type": "CANONICAL_HEAD", "received_at_ns": 10_000_000_000}),
-        ("raw.jsonl", {"type": "FILTERED_LOG", "received_at_ns": 14_000_000_000, "address": "0xPool", "block_hash": "0x1"}),
-        ("raw.jsonl", {"type": "CLOSEOUT_EOF", "received_at_ns": 14_100_000_000}),
-        ("raw.jsonl", {"type": "HEARTBEAT", "received_at_ns": 14_000_000_000}),
+        ("raw.jsonl", {"type": "CANONICAL_HEAD", "mono_ns": 10_000_000_000}),
+        ("raw.jsonl", {"type": "FILTERED_LOG", "mono_ns": 14_000_000_000, "address": "0xPool", "block_hash": "0x1"}),
+        ("raw.jsonl", {"type": "CLOSEOUT_EOF", "mono_ns": 14_100_000_000}),
+        ("raw.jsonl", {"type": "INPUT_BINDING"}),
+        ("raw.jsonl", {"type": "HEARTBEAT", "mono_ns": 14_000_000_000}),
     ]
     result = analyze_records(rows)
     assert result.unique_route_qb == 0
     assert result.raw_pool_touch_count == 1
     assert result.raw_diagnostic_span_seconds == 4.1
+    assert result.raw_pool_touches_per_diagnostic_hour == 1 * 3600 / 4.1
+    assert result.unknown_record_count == 0
     assert result.common_window_verified is False
     assert result.candidate_per_hour is None
     assert result.status == "DEGENERATE"
