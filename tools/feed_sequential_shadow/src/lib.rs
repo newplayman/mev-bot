@@ -2,7 +2,7 @@ use alloy_consensus::{transaction::SignerRecoverable, Transaction, TxEnvelope};
 use alloy_eips::eip2718::Decodable2718;
 use alloy_primitives::{keccak256, Address, TxKind, B256, U256};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use feed_rust_decode_bench::{decode_raw_feed_frame, extract_l2_slices, DecodedTx};
+use feed_rust_decode_bench::{decode_raw_feed_frame, DecodedTx};
 use feed_state_mirror::{
     BlockAnchor, MirrorDb, MirrorDbError, MirrorSnapshot, OverlayDelta, PoolKey, PrefetchRequest,
     PrefetchValue,
@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::HashMap, time::Instant};
 
+pub mod arbos;
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct BlockInput {
     pub schema: String,
@@ -26,6 +28,8 @@ pub struct BlockInput {
     pub expected_tx_hashes: Vec<String>,
     pub raw_feed_frame: Value,
     pub parent_snapshot: MirrorSnapshot,
+    #[serde(default)]
+    pub arbos_system: arbos::Input,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -34,6 +38,8 @@ pub struct HeaderInput {
     pub hash: Option<B256>,
     pub parent_hash: B256,
     pub timestamp: u64,
+    #[serde(default)]
+    pub parent_timestamp: Option<u64>,
     pub gas_limit: u64,
     pub base_fee: Option<u64>,
     pub coinbase: Address,
@@ -48,6 +54,8 @@ pub struct HeaderInput {
 #[derive(Clone, Debug, Deserialize)]
 pub struct EvmEnvironment {
     pub chain_id: u64,
+    #[serde(default)]
+    pub execution_family: String,
     pub spec_id: String,
     pub complete: bool,
 }
@@ -69,6 +77,9 @@ pub struct BlockOutput {
     pub decoded_feed_seq: Option<u64>,
     pub decoded_tx_count: usize,
     pub internal_0x6a_count: usize,
+    pub arbos_system_steps: Vec<arbos::StepOutput>,
+    pub arbos_mode: arbos::Mode,
+    pub arbos_contaminated: bool,
     pub decoder_unsupported_count: usize,
     pub decoded_hashes_match_expected: Option<bool>,
     pub qualification: Qualification,
@@ -190,13 +201,12 @@ fn header_fields_complete(block: &HeaderInput, spec: SpecId) -> bool {
         && (spec < SpecId::OSAKA || block.slot_number.is_some())
 }
 
-fn collect_l2_signed_slices(raw: &Value) -> Result<(Vec<Vec<u8>>, usize, usize), String> {
+fn collect_l2_signed_slices(raw: &Value) -> Result<(Vec<arbos::FeedItem>, usize), String> {
     let messages = raw
         .get("messages")
         .and_then(Value::as_array)
         .ok_or_else(|| "raw_feed_frame.messages missing or not an array".to_string())?;
-    let mut txs = Vec::new();
-    let mut deposit_6a = 0;
+    let mut items = Vec::new();
     let mut unsupported = 0;
     for message in messages {
         let inner = match message.pointer("/message/message") {
@@ -217,12 +227,9 @@ fn collect_l2_signed_slices(raw: &Value) -> Result<(Vec<Vec<u8>>, usize, usize),
         let decoded = STANDARD
             .decode(payload)
             .map_err(|e| format!("invalid L2 base64: {e}"))?;
-        let mut slices = Vec::new();
-        extract_l2_slices(&decoded, 0, &mut slices, &mut deposit_6a, &mut unsupported)
-            .map_err(|e| e.to_string())?;
-        txs.extend(slices.into_iter().map(|slice| slice.to_vec()));
+        arbos::collect_items(&decoded, 0, &mut items, &mut unsupported)?;
     }
-    Ok((txs, deposit_6a, unsupported))
+    Ok((items, unsupported))
 }
 
 fn tx_env_from_raw(raw: &[u8], decoded: &DecodedTx) -> Result<TxEnv, String> {
@@ -488,6 +495,9 @@ fn output_base(
         decoded_feed_seq: decoded.map(|d| d.seq),
         decoded_tx_count: decoded.map(|d| d.signed_txs.len()).unwrap_or(0),
         internal_0x6a_count: decoded.map(|d| d.internal_0x6a_count).unwrap_or(0),
+        arbos_system_steps: Vec::new(),
+        arbos_mode: arbos::Mode::default(),
+        arbos_contaminated: false,
         decoder_unsupported_count: decoded.map(|d| d.unsupported_count).unwrap_or(0),
         decoded_hashes_match_expected: None,
         qualification: Qualification {
@@ -625,17 +635,41 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
         }
     };
     let mut out = output_base(Some(&input.block), Some(&decoded), reasons, gates);
-    let (raw_txs, deposit_count, unsupported_count) =
-        match collect_l2_signed_slices(&input.raw_feed_frame) {
-            Ok(x) => x,
-            Err(e) => {
-                out.status = "FEED_EXTRACTION_REJECTED".into();
-                out.error = Some(e);
-                return out;
-            }
-        };
+    let (feed_items, unsupported_count) = match collect_l2_signed_slices(&input.raw_feed_frame) {
+        Ok(x) => x,
+        Err(e) => {
+            out.status = "FEED_EXTRACTION_REJECTED".into();
+            out.error = Some(e);
+            return out;
+        }
+    };
+    let raw_txs: Vec<Vec<u8>> = feed_items
+        .iter()
+        .filter_map(|item| match item {
+            arbos::FeedItem::Signed(bytes) => Some(bytes.clone()),
+            arbos::FeedItem::InternalSystem(_) => None,
+        })
+        .collect();
+    let system_items: Vec<(usize, &[u8])> = feed_items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| match item {
+            arbos::FeedItem::InternalSystem(bytes) => Some((i, bytes.as_slice())),
+            _ => None,
+        })
+        .collect();
+    let deposit_count = system_items.len();
     out.internal_0x6a_count = deposit_count;
+    out.arbos_mode = input.arbos_system.mode.clone();
     out.decoder_unsupported_count = out.decoder_unsupported_count.max(unsupported_count);
+    if decoded.internal_0x6a_count != deposit_count {
+        out.status = "ARBOS_FEED_DECODE_DISAGREEMENT".into();
+        out.qualification.reasons.push(format!(
+            "feed-sequential parser found {deposit_count} internal 0x6a payloads but public decoder found {}",
+            decoded.internal_0x6a_count
+        ));
+        return out;
+    }
     let hashes = lower_hex_hashes(&decoded);
     let expected: Vec<String> = input
         .expected_tx_hashes
@@ -658,12 +692,94 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
             .push("raw signed transaction count differs from decoded transaction count".into());
         return out;
     }
-    if deposit_count > 0 {
-        out.status = "ARBOS_0X6A_UNSUPPORTED".into();
-        out.pool_rows = collect_pool_rows(&input.parent_snapshot, &[], "not_run");
-        out.attempt_scope_unknown = out.pool_rows.is_empty();
-        out.qualification.reasons.push(format!("block contains {deposit_count} internal 0x6a messages; decoder does not expose canonical placement and ArbOS execution semantics are unsupported"));
+    // Decode/validate every system step and bind feed-derived entries to exact payload bytes.
+    let mut seen_feed_ordinals = std::collections::BTreeSet::new();
+    for step in &input.arbos_system.steps {
+        let matched = match &step.origin {
+            arbos::Origin::FeedInternal0x6a => {
+                let ordinal = match step.feed_ordinal {
+                    Some(v) => v,
+                    None => {
+                        out.status = "ARBOS_SYSTEM_INPUT_REJECTED".into();
+                        out.qualification
+                            .reasons
+                            .push("feed_internal_0x6a step requires feed_ordinal".into());
+                        return out;
+                    }
+                };
+                if !seen_feed_ordinals.insert(ordinal) {
+                    out.status = "ARBOS_SYSTEM_INPUT_REJECTED".into();
+                    out.qualification
+                        .reasons
+                        .push(format!("duplicate feed system step ordinal {ordinal}"));
+                    return out;
+                }
+                system_items
+                    .iter()
+                    .find(|(i, _)| *i == ordinal)
+                    .map(|(_, raw)| *raw)
+            }
+            arbos::Origin::CanonicalHeaderGenerated => None,
+        };
+        match arbos::validate_step(
+            step,
+            matched,
+            input.block.parent_hash,
+            input.block.number,
+            input.block.timestamp,
+            input.block.hash,
+            input.environment.chain_id,
+            input.l1_context.base_fee_l1,
+            input.l1_context.l1_block_number,
+            input
+                .block
+                .parent_timestamp
+                .and_then(|t| input.block.timestamp.checked_sub(t)),
+            step.feed_ordinal,
+        ) {
+            Ok(decoded_step) => out.arbos_system_steps.push(decoded_step),
+            Err(e) => {
+                out.status = "ARBOS_SYSTEM_INPUT_REJECTED".into();
+                out.qualification
+                    .reasons
+                    .push(format!("ArbOS system-step validation failed: {e}"));
+                return out;
+            }
+        }
+    }
+    if input.environment.execution_family == "arbitrum_nitro" && input.arbos_system.steps.is_empty()
+    {
+        out.status = "ARBOS_MISSING".into();
+        out.qualification.reasons.push("Arbitrum Nitro execution requires canonical startBlock system input; full ArbOS transition is not implemented".into());
+        out.qualification.gates.arbos_semantics_supported = Some(false);
         return out;
+    }
+    if seen_feed_ordinals.len() != system_items.len() {
+        out.status = "ARBOS_SYSTEM_STEP_MISSING".into();
+        out.qualification.reasons.push(format!(
+            "{} feed 0x6a payload(s) lack an explicit, byte-matched system-step input",
+            system_items.len() - seen_feed_ordinals.len()
+        ));
+        return out;
+    }
+    if deposit_count > 0 && out.arbos_system_steps.len() < deposit_count {
+        out.status = "ARBOS_SYSTEM_STEP_MISSING".into();
+        out.qualification
+            .reasons
+            .push("internal 0x6a payload did not map to a decoded startBlock step".into());
+        return out;
+    }
+    out.arbos_contaminated = !out.arbos_system_steps.is_empty();
+    if out.arbos_contaminated {
+        out.qualification.reasons.push(
+            "ArbOS system step was decoded but its state transition was not applied; subsequent EVM diagnostic state is contaminated".into(),
+        );
+        if input.arbos_system.mode == arbos::Mode::FailClosed {
+            out.status = "ARBOS_SYSTEM_STEP_FAIL_CLOSED".into();
+            out.pool_rows = collect_pool_rows(&input.parent_snapshot, &[], "not_run");
+            out.attempt_scope_unknown = out.pool_rows.is_empty();
+            return out;
+        }
     }
     if unsupported_count > 0 {
         out.status = "UNSUPPORTED_FEED_MESSAGE".into();
@@ -850,6 +966,14 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
             "PARTIAL_DIAGNOSTIC".into()
         };
     }
+    if out.arbos_contaminated && out.status == "DIAGNOSTIC_EVM_SEQUENTIAL_ONLY" {
+        out.status = "DIAGNOSTIC_ARBOS_CONTAMINATED".into();
+        out.pool_rows = collect_pool_rows(
+            &input.parent_snapshot,
+            &out.tx_results,
+            "arbos_contaminated",
+        );
+    }
     out.block_elapsed_ns = Some(block_start.elapsed().as_nanos());
     let overlay = db.export_overlay();
     out.final_overlay = Some(OverlayOutput {
@@ -865,6 +989,10 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
             })
             .collect(),
     });
+    if out.arbos_contaminated {
+        // The EVM-only overlay is not a valid post-ArbOS state.
+        out.final_overlay = None;
+    }
     out.prefetch_requests.extend(db.requests().iter().cloned());
     out.prefetch_requests.sort();
     out.prefetch_requests.dedup();
@@ -873,7 +1001,7 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
     }
     if out.status == "DIAGNOSTIC_EVM_SEQUENTIAL_ONLY" {
         out.pool_rows = collect_pool_rows(&input.parent_snapshot, &out.tx_results, "simulated");
-    } else {
+    } else if out.status != "DIAGNOSTIC_ARBOS_CONTAMINATED" {
         out.final_overlay = None;
         let simulation_status = if out.tx_results.is_empty() {
             "not_run"
@@ -1041,7 +1169,8 @@ mod tests {
 
     #[test]
     fn internal_0x6a_blocks_are_not_silently_dropped() {
-        let raw = base64::engine::general_purpose::STANDARD.encode([0x6a]);
+        let raw =
+            base64::engine::general_purpose::STANDARD.encode(feed_internal(&start_block_raw()));
         let frame = json!({"messages":[{"sequenceNumber":101,"message":{"message":{"header":{"kind":3},"l2Msg":raw}}}]});
         let anchor = BlockAnchor {
             number: 100,
@@ -1055,6 +1184,7 @@ mod tests {
                 hash: Some(B256::repeat_byte(0x12)),
                 parent_hash: anchor.hash,
                 timestamp: 1_791_000_000,
+                parent_timestamp: Some(1_790_999_998),
                 gas_limit: 30_000_000,
                 base_fee: Some(0),
                 blob_excess_gas: Some(0),
@@ -1067,6 +1197,7 @@ mod tests {
             },
             environment: EvmEnvironment {
                 chain_id: 4663,
+                execution_family: "unknown".into(),
                 spec_id: "CANCUN".into(),
                 complete: true,
             },
@@ -1086,9 +1217,10 @@ mod tests {
                 complete: true,
                 entries: vec![],
             },
+            arbos_system: arbos::Input::default(),
         };
         let out = run_block(input);
-        assert_eq!(out.status, "ARBOS_0X6A_UNSUPPORTED");
+        assert_eq!(out.status, "ARBOS_SYSTEM_STEP_MISSING");
         assert_eq!(out.internal_0x6a_count, 1);
         assert!(out.tx_results.is_empty());
         assert_eq!(
@@ -1099,7 +1231,7 @@ mod tests {
 
     #[test]
     fn multi_message_frame_is_rejected_before_block_execution() {
-        let payload = STANDARD.encode([0x6a]);
+        let payload = STANDARD.encode(feed_internal(&start_block_raw()));
         let message = json!({"sequenceNumber":101,"message":{"message":{"header":{"kind":3},"l2Msg":payload}}});
         let anchor = BlockAnchor {
             number: 100,
@@ -1113,6 +1245,7 @@ mod tests {
                 hash: Some(B256::repeat_byte(0x12)),
                 parent_hash: anchor.hash,
                 timestamp: 1_791_000_000,
+                parent_timestamp: Some(1_790_999_998),
                 gas_limit: 30_000_000,
                 base_fee: Some(0),
                 coinbase: Address::repeat_byte(4),
@@ -1125,6 +1258,7 @@ mod tests {
             },
             environment: EvmEnvironment {
                 chain_id: 4663,
+                execution_family: "unknown".into(),
                 spec_id: "CANCUN".into(),
                 complete: true,
             },
@@ -1144,6 +1278,7 @@ mod tests {
                 complete: true,
                 entries: vec![],
             },
+            arbos_system: arbos::Input::default(),
         };
         input.raw_feed_frame["messages"][1]["sequenceNumber"] = json!(102);
         let out = run_block(input);
@@ -1175,5 +1310,292 @@ mod tests {
             arbos_semantics_supported: Some(false),
         };
         assert!(!gates.arbos_semantics_supported.unwrap());
+    }
+
+    fn rlp_bytes(data: &[u8]) -> Vec<u8> {
+        if data.len() == 1 && data[0] < 0x80 {
+            return data.to_vec();
+        }
+        let mut out = Vec::new();
+        if data.len() < 56 {
+            out.push(0x80 + data.len() as u8);
+        } else {
+            let len = data.len() as u32;
+            let b = len.to_be_bytes();
+            let first = b.iter().position(|x| *x != 0).unwrap();
+            out.push(0xb7 + (4 - first) as u8);
+            out.extend_from_slice(&b[first..]);
+        }
+        out.extend_from_slice(data);
+        out
+    }
+
+    fn start_block_data() -> Vec<u8> {
+        let mut data = arbos::START_BLOCK_SELECTOR.to_vec();
+        for value in [0u64, 1, 82_647_959, 2] {
+            let mut word = [0u8; 32];
+            word[24..].copy_from_slice(&value.to_be_bytes());
+            data.extend_from_slice(&word);
+        }
+        data
+    }
+
+    fn start_block_raw() -> Vec<u8> {
+        // Official typed envelope shape: 0x6a || RLP([chainId, Data]).
+        let chain_id = rlp_bytes(&[0x12, 0x37]);
+        let data = rlp_bytes(&start_block_data());
+        let payload_len = chain_id.len() + data.len();
+        let mut out = vec![0x6a];
+        if payload_len < 56 {
+            out.push(0xc0 + payload_len as u8);
+        } else {
+            let n = payload_len as u32;
+            let b = n.to_be_bytes();
+            let first = b.iter().position(|x| *x != 0).unwrap();
+            out.push(0xf7 + (4 - first) as u8);
+            out.extend_from_slice(&b[first..]);
+        }
+        out.extend_from_slice(&chain_id);
+        out.extend_from_slice(&data);
+        out
+    }
+
+    fn feed_internal(raw_tx: &[u8]) -> Vec<u8> {
+        let mut out = vec![4u8];
+        out.extend_from_slice(raw_tx);
+        out
+    }
+
+    fn wrap_batch(items: &[Vec<u8>]) -> Vec<u8> {
+        let mut out = vec![3u8];
+        for item in items {
+            out.extend_from_slice(&(item.len() as u64).to_be_bytes());
+            out.extend_from_slice(item);
+        }
+        out
+    }
+
+    fn arbos_test_input(mode: arbos::Mode) -> Value {
+        let mut input: Value =
+            serde_json::from_str(include_str!("../fixtures/diagnostic_success.jsonl")).unwrap();
+        let original = STANDARD
+            .decode(
+                input
+                    .pointer("/raw_feed_frame/messages/0/message/message/l2Msg")
+                    .unwrap()
+                    .as_str()
+                    .unwrap(),
+            )
+            .unwrap();
+        let system = feed_internal(&start_block_raw());
+        let wrapped = wrap_batch(&[original, system.clone()]);
+        input["raw_feed_frame"]["messages"][0]["message"]["message"]["l2Msg"] =
+            json!(STANDARD.encode(wrapped));
+        let calldata = format!("0x{}", alloy_primitives::hex::encode(start_block_data()));
+        input["arbos_system"] = json!({
+            "mode":mode,
+            "steps":[{
+                "origin":"feed_internal_0x6a","feed_ordinal":1,
+                "parent_hash":input["block"]["parent_hash"],
+                "block_number":input["block"]["number"],
+                "chain_type":106,"target":arbos::START_BLOCK_TARGET,
+                "calldata":calldata,"canonical_source":null,"state_patch":[]
+            }]
+        });
+        input
+    }
+
+    #[test]
+    fn validated_start_block_can_continue_only_as_contaminated_diagnostic() {
+        let out =
+            parse_and_run_line(&arbos_test_input(arbos::Mode::DiagnosticContinue).to_string());
+        assert_eq!(
+            out["status"], "DIAGNOSTIC_ARBOS_CONTAMINATED",
+            "output={out}"
+        );
+        assert_eq!(out["internal_0x6a_count"], 1);
+        assert_eq!(out["arbos_system_steps"][0]["selector"], "0x6bf6a42d");
+        assert_eq!(
+            out["arbos_system_steps"][0]["argument_words"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(out["arbos_system_steps"][0]["source_verified"], false);
+        assert_eq!(out["qualification"]["qualified"], false);
+        assert_eq!(out["final_overlay"], Value::Null);
+        assert_eq!(out["tx_results"].as_array().unwrap().len(), 1);
+        assert!(out["pool_rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["predicted_state"].is_null()));
+    }
+
+    #[test]
+    fn default_mode_fails_closed_even_when_start_block_identity_decodes() {
+        let out = parse_and_run_line(&arbos_test_input(arbos::Mode::FailClosed).to_string());
+        assert_eq!(out["status"], "ARBOS_SYSTEM_STEP_FAIL_CLOSED");
+        assert_eq!(out["tx_results"].as_array().unwrap().len(), 0);
+        assert_eq!(out["qualification"]["qualified"], false);
+    }
+
+    #[test]
+    fn bad_parent_identity_and_state_patch_are_rejected() {
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["arbos_system"]["steps"][0]["parent_hash"] = json!(format!("0x{}", "ff".repeat(32)));
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+        assert!(out["qualification"]["reasons"]
+            .to_string()
+            .contains("parent_hash"));
+
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["arbos_system"]["steps"][0]["state_patch"] = json!([{"slot":"0x1","value":"0x2"}]);
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+        assert!(out["qualification"]["reasons"]
+            .to_string()
+            .contains("state_patch"));
+    }
+
+    #[test]
+    fn wrong_target_selector_or_feed_ordinal_never_continues() {
+        for (field, value, reason) in [
+            (
+                "target",
+                json!("0x0000000000000000000000000000000000000064"),
+                "target",
+            ),
+            (
+                "calldata",
+                json!(format!("0x{}", "00".repeat(132))),
+                "selector",
+            ),
+            ("feed_ordinal", json!(0), "no matching feed payload"),
+        ] {
+            let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+            input["arbos_system"]["steps"][0][field] = value;
+            let out = parse_and_run_line(&input.to_string());
+            assert_eq!(out["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+            assert!(
+                out["qualification"]["reasons"].to_string().contains(reason),
+                "field={field} out={out}"
+            );
+        }
+    }
+
+    #[test]
+    fn canonical_header_step_is_distinct_and_never_source_verified() {
+        let mut input: Value =
+            serde_json::from_str(include_str!("../fixtures/diagnostic_success.jsonl")).unwrap();
+        input["arbos_system"] = json!({
+            "mode":"diagnostic_continue",
+            "steps":[{
+                "origin":"canonical_header_generated","feed_ordinal":null,
+                "parent_hash":input["block"]["parent_hash"],
+                "block_number":input["block"]["number"],
+                "chain_type":106,"target":arbos::START_BLOCK_TARGET,
+                "calldata":format!("0x{}", alloy_primitives::hex::encode(start_block_data())),
+                "canonical_source":{
+                    "header_number":input["block"]["number"],
+                    "parent_hash":input["block"]["parent_hash"],
+                    "timestamp":input["block"]["timestamp"],
+                    "header_hash":input["block"]["hash"],
+                    "implementation_sha256":format!("0x{}","ab".repeat(32))
+                },
+                "state_patch":[]
+            }]
+        });
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "DIAGNOSTIC_ARBOS_CONTAMINATED");
+        assert_eq!(
+            out["arbos_system_steps"][0]["origin"],
+            "canonical_header_generated"
+        );
+        assert_eq!(out["arbos_system_steps"][0]["source_verified"], false);
+        assert_eq!(out["arbos_system_steps"][0]["feed_ordinal"], Value::Null);
+        assert_eq!(out["qualification"]["qualified"], false);
+
+        input["arbos_system"]["steps"][0]["calldata"] = json!(format!(
+            "0x{}{}",
+            "6bf6a42d",
+            format!(
+                "{}{}{}",
+                "00".repeat(32),
+                format!("{}{}", "01", "00".repeat(31)),
+                "00".repeat(64)
+            )
+        ));
+        let invalid = parse_and_run_line(&input.to_string());
+        assert_eq!(invalid["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+        assert!(invalid["qualification"]["reasons"]
+            .to_string()
+            .contains("uint64"));
+    }
+
+    #[test]
+    fn chain_type_and_unknown_input_fields_are_rejected() {
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["arbos_system"]["steps"][0]["chain_type"] = json!(3);
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+        assert!(out["qualification"]["reasons"]
+            .to_string()
+            .contains("chain_type"));
+
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["arbos_system"]["steps"][0]["skip_system"] = json!(true);
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "INPUT_REJECTED");
+    }
+
+    #[test]
+    fn direct_l2_subtype_6a_is_not_treated_as_chain_envelope() {
+        let mut input: Value =
+            serde_json::from_str(include_str!("../fixtures/diagnostic_success.jsonl")).unwrap();
+        input["raw_feed_frame"]["messages"][0]["message"]["message"]["l2Msg"] =
+            json!(STANDARD.encode([0x6au8]));
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "FEED_EXTRACTION_REJECTED");
+        assert!(out["error"].as_str().unwrap().contains("opaque"));
+    }
+
+    #[test]
+    fn declared_chain_id_must_match_typed_transaction_rlp() {
+        let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
+        input["environment"]["chain_id"] = json!(42161);
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "ARBOS_SYSTEM_INPUT_REJECTED");
+        assert!(out["qualification"]["reasons"]
+            .to_string()
+            .contains("chainId"));
+    }
+
+    #[test]
+    fn arbitrum_family_without_system_step_is_explicitly_missing() {
+        let mut input: Value =
+            serde_json::from_str(include_str!("../fixtures/diagnostic_success.jsonl")).unwrap();
+        input["environment"]["execution_family"] = json!("arbitrum_nitro");
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "ARBOS_MISSING");
+        assert_eq!(
+            out["qualification"]["gates"]["arbos_semantics_supported"],
+            false
+        );
+        assert_eq!(out["qualification"]["qualified"], false);
+    }
+
+    #[test]
+    fn unknown_feed_item_kind_is_not_silently_skipped() {
+        let mut input: Value =
+            serde_json::from_str(include_str!("../fixtures/diagnostic_success.jsonl")).unwrap();
+        input["raw_feed_frame"]["messages"][0]["message"]["message"]["l2Msg"] =
+            json!(STANDARD.encode([0x7fu8]));
+        input["expected_tx_hashes"] = json!([]);
+        let out = parse_and_run_line(&input.to_string());
+        assert_eq!(out["status"], "FEED_EXTRACTION_REJECTED");
+        assert_eq!(out["qualification"]["qualified"], false);
     }
 }

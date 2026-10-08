@@ -1319,6 +1319,7 @@ dependencies = [
  "alloy-consensus",
  "alloy-eips",
  "alloy-primitives",
+ "alloy-rlp",
  "anyhow",
  "base64 0.22.1",
  "feed_rust_decode_bench",

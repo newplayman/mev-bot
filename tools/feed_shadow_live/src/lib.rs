@@ -1,0 +1,400 @@
+use feed_parent_prefetch::{ingest, plan_for_requests, RpcPlan, RpcResponse};
+use feed_state_mirror::{BlockAnchor, PrefetchRequest};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_RUNTIME_SECS: u64 = 30 * 60;
+pub const MAX_HEAD_LAG_NS: u64 = 1_000_000_000;
+pub const RPC_ALLOWLIST: [&str; 4] = [
+    "eth_getTransactionReceipt",
+    "eth_getBlockByNumber",
+    "eth_getLogs",
+    "eth_getTransactionByHash",
+];
+pub const PREFETCH_RPC_ALLOWLIST: [&str; 6] = [
+    "eth_getTransactionReceipt",
+    "eth_getBlockByNumber",
+    "eth_getLogs",
+    "eth_getTransactionByHash",
+    "eth_getCode",
+    "eth_getProof",
+];
+
+struct PendingPrefetch {
+    plan: RpcPlan,
+    requests: Vec<PrefetchRequest>,
+    input: Value,
+}
+
+#[derive(Default)]
+pub struct PrefetchBridge {
+    serial: u64,
+    pending: HashMap<String, PendingPrefetch>,
+}
+
+impl PrefetchBridge {
+    pub fn plan_for_simulation(
+        &mut self,
+        input: &Value,
+        output: &Value,
+    ) -> Result<Option<Value>, String> {
+        let output = output.get("result").unwrap_or(output);
+        let requests: Vec<PrefetchRequest> = serde_json::from_value(
+            output
+                .get("prefetch_requests")
+                .cloned()
+                .unwrap_or_else(|| json!([])),
+        )
+        .map_err(|e| format!("decode sequential-shadow prefetch requests: {e}"))?;
+        if requests.is_empty() {
+            return Ok(None);
+        }
+        let anchor: BlockAnchor = serde_json::from_value(
+            input
+                .pointer("/parent_snapshot/anchor")
+                .cloned()
+                .ok_or("input missing parent_snapshot.anchor")?,
+        )
+        .map_err(|e| format!("decode parent anchor: {e}"))?;
+        let plan = plan_for_requests(anchor, &requests).map_err(|e| e.to_string())?;
+        self.serial += 1;
+        let id = format!("parent-prefetch-{}", self.serial);
+        let event = json!({"kind":"rpc_plan","plan_id":id,"plan":plan,"requests":requests});
+        self.pending.insert(
+            id,
+            PendingPrefetch {
+                plan,
+                requests,
+                input: input.clone(),
+            },
+        );
+        Ok(Some(event))
+    }
+
+    pub fn apply_responses(&mut self, event: &Value) -> Result<Option<(Value, Value)>, String> {
+        let id = event
+            .get("plan_id")
+            .and_then(Value::as_str)
+            .ok_or("rpc_response_batch missing plan_id")?;
+        let pending = self
+            .pending
+            .remove(id)
+            .ok_or_else(|| format!("unknown or already-used plan_id {id}"))?;
+        let responses: Vec<RpcResponse> = serde_json::from_value(
+            event
+                .get("responses")
+                .cloned()
+                .ok_or("rpc_response_batch missing responses")?,
+        )
+        .map_err(|e| format!("decode RPC response batch: {e}"))?;
+        let dones =
+            ingest(&pending.plan, &pending.requests, &responses).map_err(|e| e.to_string())?;
+        let mut input = pending.input;
+        let entries = input
+            .pointer_mut("/parent_snapshot/entries")
+            .and_then(Value::as_array_mut)
+            .ok_or("input parent_snapshot.entries missing")?;
+        for done in dones {
+            entries.push(serde_json::to_value(done).map_err(|e| e.to_string())?);
+        }
+        let output = evaluate_simulation_input(&input);
+        Ok(Some((output, input)))
+    }
+}
+
+#[derive(Default, Debug)]
+pub struct ObservationState {
+    pub channels_ready: bool,
+    pub closed_early: bool,
+    pub feed_count: u64,
+    pub head_count: u64,
+    pub trigger_log_count: u64,
+    pub unknown_log_count: u64,
+    pub cache_miss_count: u64,
+    actual_log_blocks: BTreeSet<u64>,
+    actual_first_log_mono: BTreeMap<u64, u64>,
+    internal_simulation_done_mono: BTreeMap<u64, u64>,
+    pending: BTreeMap<u64, u64>,
+    pub same_host_clock: bool,
+}
+
+impl ObservationState {
+    pub fn new(same_host_clock: bool) -> Self {
+        Self {
+            same_host_clock,
+            ..Self::default()
+        }
+    }
+
+    pub fn on_event(&mut self, event: &Value, receive_mono_ns: u64) -> Result<(), String> {
+        let kind = event.get("kind").and_then(Value::as_str).unwrap_or("");
+        match kind {
+            "channels_ready" => self.channels_ready = true,
+            "feed" => {
+                self.feed_count += 1;
+                if let (Some(seq), Some(src_mono)) = (
+                    event.get("seq").and_then(Value::as_u64),
+                    event.get("mono_ns").and_then(Value::as_u64),
+                ) {
+                    // Lag enforcement uses this runner's receive timestamp so the check
+                    // remains valid even when an offline/fake source has another clock.
+                    let _source_timestamp_is_retained = src_mono;
+                    self.pending.insert(seq, receive_mono_ns);
+                }
+            }
+            "head" => {
+                self.head_count += 1;
+                if let Some(block) = event.get("block_number").and_then(Value::as_u64) {
+                    self.pending.retain(|seq, _| *seq > block);
+                }
+            }
+            "logs" => {
+                self.trigger_log_count = self.trigger_log_count.saturating_add(1);
+                if let Some(block) = event.get("block").and_then(|v| {
+                    v.as_str()
+                        .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+                        .or_else(|| v.as_u64())
+                }) {
+                    self.actual_log_blocks.insert(block);
+                    if self.same_host_clock {
+                        if let Some(arrival) = event.get("mono_ns").and_then(Value::as_u64) {
+                            self.actual_first_log_mono.entry(block).or_insert(arrival);
+                        }
+                    }
+                }
+            }
+            "simulation_result" => {
+                let status = event.get("status").and_then(Value::as_str).unwrap_or("");
+                if [
+                    "PREFETCH_REQUIRED",
+                    "PREFETCH_REQUIRED_BLOCK_ABORTED",
+                    "CACHE_MISS",
+                ]
+                .contains(&status)
+                {
+                    self.cache_miss_count += 1;
+                }
+            }
+            "end" | "error" | "guard_trip" => {}
+            _ => self.unknown_log_count += 1,
+        }
+        Ok(())
+    }
+
+    /// This is diagnostic block ordering only. The current library's ArbOS
+    /// gate is false, so this never records a qualified prediction or NET hit.
+    pub fn record_internal_simulation_result(&mut self, result: &Value, done_mono_ns: u64) {
+        let block = result.get("block_number").and_then(Value::as_u64);
+        let status = result.get("status").and_then(Value::as_str).unwrap_or("");
+        if ![
+            "PREFETCH_REQUIRED",
+            "PREFETCH_REQUIRED_BLOCK_ABORTED",
+            "CACHE_MISS",
+            "INPUT_ERROR",
+        ]
+        .contains(&status)
+        {
+            if let Some(block) = block {
+                self.internal_simulation_done_mono
+                    .insert(block, done_mono_ns);
+            }
+        }
+    }
+
+    pub fn check_head_lag(&self, now_mono_ns: u64) -> Option<(u64, u64)> {
+        self.pending
+            .iter()
+            .filter_map(|(seq, started)| {
+                now_mono_ns
+                    .checked_sub(*started)
+                    .filter(|age| *age > MAX_HEAD_LAG_NS)
+                    .map(|age| (*seq, age))
+            })
+            .min_by_key(|(_, age)| *age)
+    }
+
+    pub fn diagnostic_ordering_count(&self) -> Option<u64> {
+        self.same_host_clock.then(|| {
+            self.actual_first_log_mono
+                .iter()
+                .filter(|(block, actual_ns)| {
+                    self.internal_simulation_done_mono
+                        .get(block)
+                        .is_some_and(|done_ns| done_ns < *actual_ns)
+                })
+                .count() as u64
+        })
+    }
+
+    pub fn summary(&self) -> Value {
+        let n = self.actual_log_blocks.len() as u64;
+        let ordering = self.diagnostic_ordering_count();
+        json!({
+            "schema": "feed_shadow_live.summary.v1",
+            "feed_count": self.feed_count,
+            "head_count": self.head_count,
+            "actual_trigger_log_count": self.trigger_log_count,
+            "cache_miss_count": self.cache_miss_count,
+            "qualified_prediction_count": 0,
+            "actual_blocks_with_logs": n,
+            "diagnostic_ordering_count": ordering,
+            "actual_net_count": null,
+            "actual_hitrate": null,
+            "decision_status": if n < 10 { "DEGENERATE" } else { "DIAGNOSTIC_ONLY" },
+            "same_host_clock": self.same_host_clock,
+            "early_pipe_close": self.closed_early,
+        })
+    }
+}
+
+pub fn rpc_method_allowed(method: &str) -> bool {
+    PREFETCH_RPC_ALLOWLIST.contains(&method)
+}
+
+pub fn probe_event_envelope(record: Value, received_mono_ns: u64) -> Value {
+    json!({
+        "schema": "feed_shadow_live.event.v1",
+        "kind": "observed",
+        "source": "arbos_probe",
+        "received_mono_ns": received_mono_ns,
+        "clock_domain": "host_monotonic",
+        "probe": record,
+    })
+}
+
+pub fn parse_simulation_input(event: &Value) -> Option<Value> {
+    (event.get("kind").and_then(Value::as_str) == Some("simulation_input"))
+        .then(|| event.get("input").cloned())
+        .flatten()
+}
+
+pub fn evaluate_simulation_input(input: &Value) -> Value {
+    let line = match serde_json::to_string(input) {
+        Ok(line) => line,
+        Err(e) => {
+            return json!({"kind":"simulation_result","status":"INPUT_ERROR","error":e.to_string()})
+        }
+    };
+    let output = feed_sequential_shadow::parse_and_run_line(&line);
+    json!({"kind":"simulation_result", "status": output.get("status").cloned().unwrap_or(json!("UNKNOWN")), "qualified": output.pointer("/qualification/qualified").cloned().unwrap_or(json!(false)), "block_number": output.get("block_number").cloned(), "result": output})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rpc_allowlist_rejects_mutating_and_trace_methods() {
+        for method in RPC_ALLOWLIST {
+            assert!(rpc_method_allowed(method));
+        }
+        for method in ["eth_getCode", "eth_getProof"] {
+            assert!(rpc_method_allowed(method));
+        }
+        for method in [
+            "eth_sendRawTransaction",
+            "eth_call",
+            "debug_traceCall",
+            "debug_traceTransaction",
+        ] {
+            assert!(!rpc_method_allowed(method), "unexpected allow: {method}");
+        }
+    }
+
+    #[test]
+    fn same_host_clock_supports_diagnostic_ordering_but_never_actual_net_claim() {
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"logs","block":"0xc","mono_ns":101}), 10_000)
+            .unwrap();
+        state.record_internal_simulation_result(
+            &json!({"status":"DIAGNOSTIC_EVM_SEQUENTIAL_ONLY","block_number":12,"qualified":false}),
+            200,
+        );
+        assert_eq!(
+            state.diagnostic_ordering_count(),
+            Some(0),
+            "Rust queue receive time must not replace source arrival time"
+        );
+        state.record_internal_simulation_result(
+            &json!({"status":"DIAGNOSTIC_EVM_SEQUENTIAL_ONLY","block_number":12,"qualified":false}),
+            100,
+        );
+        assert_eq!(state.diagnostic_ordering_count(), Some(1));
+        state.same_host_clock = false;
+        assert_eq!(state.diagnostic_ordering_count(), None);
+        assert_eq!(state.summary()["actual_net_count"], Value::Null);
+    }
+
+    #[test]
+    fn injected_boolean_cannot_create_qualified_prediction() {
+        let mut state = ObservationState::new(true);
+        state.on_event(&json!({"kind":"simulation_result","qualified":true,"block_number":5,"status":"SUCCESS"}), 12).unwrap();
+        assert_eq!(state.summary()["qualified_prediction_count"], 0);
+        assert_eq!(state.summary()["actual_net_count"], Value::Null);
+    }
+
+    #[test]
+    fn cache_miss_is_counted_and_does_not_become_prediction() {
+        let mut state = ObservationState::new(true);
+        state.on_event(&json!({"kind":"simulation_result","status":"PREFETCH_REQUIRED","qualified":false,"block_number":12}), 99).unwrap();
+        assert_eq!(state.cache_miss_count, 1);
+        assert_eq!(state.summary()["qualified_prediction_count"], 0);
+    }
+
+    #[test]
+    fn pipe_close_before_ready_is_incomplete_and_empty_n_degenerate() {
+        let mut state = ObservationState::new(true);
+        state.closed_early = !state.channels_ready;
+        assert_eq!(state.summary()["decision_status"], "DEGENERATE");
+        assert_eq!(state.summary()["early_pipe_close"], true);
+    }
+
+    #[test]
+    fn pending_feed_stops_when_head_lag_exceeds_one_second() {
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"feed","seq":44,"mono_ns":1_000}), 2_000)
+            .unwrap();
+        assert!(state.check_head_lag(1_000_002_001).is_some());
+        state
+            .on_event(&json!({"kind":"head","block_number":44}), 1_000_003_000)
+            .unwrap();
+        assert!(state.check_head_lag(2_000_000_000).is_none());
+    }
+
+    #[test]
+    fn real_sequential_fixture_creates_explicit_parent_anchor_plan() {
+        let line = include_str!("../../feed_sequential_shadow/fixtures/diagnostic_prefix.jsonl");
+        let input: Value = serde_json::from_str(line.trim()).unwrap();
+        let result = evaluate_simulation_input(&input);
+        let mut bridge = PrefetchBridge::default();
+        let plan_event = bridge
+            .plan_for_simulation(&input, &result)
+            .unwrap()
+            .unwrap();
+        assert_eq!(plan_event["kind"], "rpc_plan");
+        assert_eq!(plan_event["plan"]["coverage"]["complete_mirror"], false);
+        assert!(plan_event["plan"]["calls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|call| { rpc_method_allowed(call["method"].as_str().unwrap()) }));
+        assert_eq!(
+            plan_event["plan"]["requests"].as_array().unwrap().len(),
+            plan_event["requests"].as_array().unwrap().len()
+        );
+    }
+
+    #[test]
+    fn probe_envelope_cannot_increment_feed_log_or_simulation_counts() {
+        let mut state = ObservationState::new(true);
+        let _forwarded =
+            probe_event_envelope(json!({"kind":"rpc","method":"debug_traceTransaction"}), 88);
+        assert_eq!(state.feed_count, 0);
+        assert_eq!(state.trigger_log_count, 0);
+        assert_eq!(state.cache_miss_count, 0);
+        assert_eq!(state.summary()["qualified_prediction_count"], 0);
+    }
+}

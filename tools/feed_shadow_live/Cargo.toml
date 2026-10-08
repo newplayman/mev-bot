@@ -1,0 +1,12 @@
+[package]
+name = "feed_shadow_live"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+feed_sequential_shadow = { path = "../feed_sequential_shadow" }
+feed_parent_prefetch = { path = "../feed_parent_prefetch" }
+feed_state_mirror = { path = "../feed_state_mirror" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
