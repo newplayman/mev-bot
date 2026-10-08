@@ -23,3 +23,4 @@
 | t2-base | 2026-10-08T19:12Z | R006夜间继续，R009 OP免费PRO恢复已派发 | 三条luna-medium：Morpho近端、UniswapX非独占筛查、OP地址历史；两单Fill已验收但首次观察晚12.18/2.03秒 | Base402不付费；暂无新增待批；未证明可达正净利 |
 | t2-base | 2026-10-08T19:26Z | [DONE] OP单pair801tx分页及UniswapX第三Fill验收；夜间采样继续 | OP最终cursor null，3笔执行者样本；A4A2首观察早fill0.704s、后续缓存晚30.328s | OP receipt两次403，不重试；真实净利unknown，无新增待批 |
 | t2-base | 2026-10-08T20:12Z | [DONE] R006阶段交付已合并；夜间采样继续 | PID1193累计19轮/1独立tx，PID81174累计217GET/727114bytes，均0连续失败；三级各自监控至停止边界 | OP801tx、UX5例均pre-decay，未证真实正净利；暂无待批，最晚01Z |
+| t2-base | 2026-10-08T20:13Z | [DONE] R007再次确认：OP解除阻塞、并入T003b与Base并行 | 公共/兜底已验0xa，OP74pairs/单pair801tx；luna-medium t005_pool补费用资产流，另两条Base采样继续 | RPC公共优先、Alchemy最后兜底；不等变量，无新增待批 |

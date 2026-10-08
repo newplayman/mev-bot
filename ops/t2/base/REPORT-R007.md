@@ -1,8 +1,8 @@
-[DONE] OP WETH/WETH pair `0xe288…698c` 当前报价已用官方 `computeExactAmountIn` 核验；输入明显高于输出，未见同币折价毛利。
-同币报价：最大输出 2,467,008,078,428,315 raw，所需输入 27,401,961,613,131,667 raw；out−in = −24,934,953,534,703,352 raw。
-结论仅为协议毛报价，非净利润；callback资金、执行gas、执行风险及池状态持久性仍未知。
-证据经OP PublicNode RpcPool采集，固定UA/0.5 RPS；7个当前状态目标调用成功，无Alchemy/交易/签名。
-Artifact：外置 `op_weth_pair_pricing_sample_latest.json`；源码依据为 PoolTogether 官方 pair ABI。
+[DONE] R-007 OP已解除阻塞并纳入T-003b；RPC公共池优先，Alchemy仅最后兜底。
+证据：公共与Alchemy复测均chainId=0xa；OP factory已枚举74pairs，免费PRO单活跃pair取801tx历史。
+机会：当前WETH同币报价负毛差；历史两receipt公共403，真实净利未知，不能以事件差额代替。
+下一步：luna-medium / t005_pool补OP历史交易费用与资金流，和Base两条有界采样并行，不等待OP变量。
+待批：暂无；R009 Base PRO402不付费，OP免费历史源按统一台账使用。
 
 ## 端点与验证
 
