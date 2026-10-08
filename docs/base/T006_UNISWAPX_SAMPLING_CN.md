@@ -46,3 +46,13 @@ UniswapX 官方 `ReactorEvents.sol` 定义 `Fill(bytes32 indexed orderHash, addr
 - WETH→EURC订单 `0x0e982064830b26ba5dc7424216fe0c69ed8c6b7ef40efb9260d8ff15c649d8b8`：终态请求 `ddf3171c668146cb98c2661371f58d7b`；tx `0x9f32f2caad163fbf23c87844e2bcb80268f8bc69257852dd0abb46fa8c35a129`，公共receipt请求 `0417664f4af74d41ade8e334f3ff7240`，status=1，block 52347268，5 logs，gasUsed 213,728。reactor Fill事件orderHash匹配，filler topic=`0x225a38bc71102999dd13478bfabd7c4d53f2dc17`，swapper=`0xdd584e29db8bdcf76d8129216a66506113dc91d8`；tx.from=`0xd599f9ec369530e48df917a3608aca56fc1f3139`。WETH输入2.314164893271264441与EURC输出5,032.434753均与API settledAmounts吻合。
 
 两笔Base区块头各经 `base_public` 查询一次，header hash与receipt.blockHash一致；链上UTC分别18:22:29和18:24:43，与API fillTimestamp一致。区块头request IDs为 `e678697f50b84775a8930f201ec29929`、`c2881a85530547919c441d67314313b6`。首次feed `observed_at` 分别18:22:41.175834Z和18:24:45.027451Z，约晚于成交12.18秒和2.03秒；采样未记录GET发起时刻，因此该差值不是可成交窗口。两笔fillBlock分别52347201和52347268，均比对应decayStartBlock早一块；Fill事件filler与订单exclusiveFiller相同。故这两笔只证明独占期内成功成交，不证明非独占竞争窗口可达；n=2不能外推所有订单，也纠正了早期“decay后约10秒可见”的可达推断。Fill事件filler与交易提交者from是不同字段，应分别保存。异资产结算本身不能推出净利润；没有同笔完整套利回收闭环及费用归集证据时净收益仍未知。原始终态响应、receipt和header保存在外置 `base-research-data/T-006/terminal-lookups/`，全部RpcPool request IDs见共享snapshot派生events账本。
+
+## 2026-10-08 19:04Z订单离线计数与第三笔Fill更新
+
+截至该checkpoint，从meta/orders.jsonl离线归并得到16个unique orderHash、24条订单观察记录；exclusiveFiller字段16/16非空且非zero（其中包含sentinel地址）。其中三笔已有精确hash终态GET+receipt证实filled，其余13笔terminal unknown。仅三笔终态样本均在decayStartBlock之前成交；这不能解释所有订单，也不能证明非独占阶段机会。
+
+A4A2订单完整首条原始响应为raw/db42df7627da474cfc0acc489eae7b6ec292a14372274d9f945c6a899b006da9.json。cosignerData包含decayStartBlock=52348462、exclusiveFiller=0x28aCF04FB5bcc5704AA4e2D8533a467a1A54461a、inputOverride=0、outputOverrides数组；没有exclusivityOverrideBps。该订单Fill事件filler与exclusiveFiller不同，但交易早decayStart两个block，具体override/许可机制不确定，不作机制结论。
+
+open页poll f76923306e704f4181e2fe4e285aa154于19:04:26.295839Z首次返回该hash；poll d9f061744129475e92ecfb025b754a2e于19:04:57.328195Z重复返回。终态API报fillTimestamp=1791486267，receipt block52348460的matching header确认UTC 19:04:27Z；首响应先于成交约0.704秒，第二响应晚约30.328秒且仍报open。Decays block52348462 header timestamp 19:04:31Z，因此实际成交早decay约4秒，open-feed缓存不是成交时状态。
+
+receipt可见USDC 556071448 raw由swapper转入filler后全额进入池；WETH 226765532729607232 raw在两池间流转；A4A2池输出2475425610553160917730 raw，其中2474341623271320463231 raw给order recipient（等于terminal settled amount），1083987281840454499 raw转往0xfed8…，两笔合计正好等于池输出。该token decimals/价值未核，且缺native ETH完整流及operator费参数，故这些代币转账不能推出利润。该段数据仅支持链上成功执行、交易路径和feed滞后结论。
