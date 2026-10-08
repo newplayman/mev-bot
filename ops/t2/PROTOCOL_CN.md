@@ -39,6 +39,7 @@
 | 派三级、验收、重派 | 新增研究对象超出章程第 2 节 | 动 RH 节点 18.191.158.48、U26D、`mev-bot-artifacts/ops/t2/*`、RH 线 tmux 会话 |
 
 ## 资源
+- **【RPC 路由规则】（用户 2026-10-09 定）**：所有 RPC 访问**先走免费公共 RPC 轮询池**（多家市面可查的公共端点，按链分池轮询），**Alchemy key 只作最后兜底**——仅当池内全部不可用、或某方法/历史深度公共端点都不支持时才用，并在台账里记"兜底原因"。目的：分摊额度、获得更多 RPC 侧信息（各端点延迟、头块滞后、跨度/归档能力差异）。公共端点必须遵守其限速与条款：每端点默认 ≤2 RPS、429/403 即退避；**禁止**换 IP、代理、伪造多身份等绕限手段（UA 只用固定的 `Mozilla/5.0 base-research/0.1`）。公共端点数据要做一致性守卫：校验 chainId、头块滞后超阈值剔除、`eth_getLogs` 结果抽样跨两个端点对账。
 - 免费 RPC key：`~/.config/mev-research/base_rpc.env`（用户维护）。代码 `source`/读环境变量；不得 `cat`/`echo` 该文件，不得把 key 写进日志、报告、URL 打印。
 - 每个服务商要有限速 + 计数；每天在 `RPC_USAGE.md` 记一行（服务商 / 调用数或 CU / 估算占免费额度百分比）。到 80% 降速并写 `[ESCALATE]`。
 - 数据：`/Volumes/My Passport/Local-Migrations/base-research-data/<task-id>/`，全线上限 20 GB；临时文件和缓存放外置盘（TMPDIR、CARGO_TARGET_DIR 已指向 `codex-t2/`）。

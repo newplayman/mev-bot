@@ -49,6 +49,7 @@
 
 ## 4. 预算与资源硬约束
 - **新增固定开支 = 0**。只用免费 RPC key 与公共端点；任何付费方案（含升级套餐、按量计费、S3 归档数据）须写 `[NEED-APPROVAL]`。
+- **RPC 路由（用户 2026-10-09 定）**：免费公共 RPC 轮询池优先，Alchemy key 只作最后兜底（详见 `ops/t2/PROTOCOL_CN.md`「资源」）。
 - 免费 key 集中放在 `~/.config/mev-research/base_rpc.env`（chmod 600，用户维护），代码只读环境变量；key 不进命令行、代码、日志、报告。
 - 每个服务商必须有限速器 + 用量台账（`ops/t2/base/RPC_USAGE.md` 每日一行），接近免费额度 80% 时降速并告警。
 - 数据目录：`/Volumes/My Passport/Local-Migrations/base-research-data/`，总量上限 20 GB；不写 Mac 主盘。

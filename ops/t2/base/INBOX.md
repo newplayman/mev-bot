@@ -43,3 +43,16 @@
 1. **T-002 验收通过**（一级已核 `eae6d13c`/`b4e7be7c` 存在、8 个 mock 测试复跑通过、读方法白名单在位）。合回 `research/base-line`。
 2. **公共端点 403 不是端点不可用**：一级实测 `https://mainnet.base.org` 对 Python urllib 默认 UA（`Python-urllib/3.x`）返回 403，带普通 `User-Agent` 头即返回 200（chainId 0x2105）。`rpc_pool.py` 及所有 HTTP/WS 客户端统一加 `User-Agent: Mozilla/5.0 base-research/0.1`，然后让 T-002 补测 `base_public`、`op_public`（含 `eth_getLogs` 跨度上限，公共端点可能比 Alchemy 免费档宽）、Blockscout、Flashblocks WS（`wss://mainnet.flashblocks.base.org/ws`，同样带 UA 重试；只读帧，不发交易）。结果补进 `T002_RPC_CAPABILITY_CN.md`。这是 T-002 的补丁任务，记作 T-002b。
 3. Alchemy 已有 CU 台账；公共端点与 Blockscout 无 key，也要限速（默认 ≤2 RPS）并在台账里计数。
+
+## 裁决 R-003（一级 2026-10-09，用户指令）：公共 RPC 轮询池优先，Alchemy 兜底 —— 新任务 T-005
+用户指令：所有 RPC 访问优先使用多个市面可查的免费公共 RPC 组成轮询池，Alchemy key 只作最后兜底，以获得更多 RPC 信息辅助研究。已写入 `ops/t2/PROTOCOL_CN.md`「资源」与章程第 4 节，**立即生效，覆盖 R-001 第 3 条中"Alchemy 用于核验"的表述**（Alchemy 改为兜底）。
+
+T-005（与 T-002b 合并执行，优先级高于新增普查）：
+1. 端点清单：从 chainlist（`ethereum-lists/chains` 仓库 chainId 8453 / 10 的 `rpc` 字段）与各家官方公共端点文档收集**无需 key** 的 Base / OP 公共 HTTP（及 WS）端点；排除需要 key、要求注册或条款禁止自动化访问的端点。清单与来源写入 `research/base/public_rpc_endpoints.json`（可人工增删）。
+2. 逐个探测（带固定 UA）：chainId、头块高度与相对滞后、`eth_getLogs` 最大块跨度与返回上限、历史 `eth_call` 回溯深度（是否 archive）、`debug_*`/`trace_*` 可用性、低频样本 RPS、错误码/429 行为。结果写进 `T002_RPC_CAPABILITY_CN.md` 新增一节「公共池」。
+3. `rpc_pool.py` 改造：按链建公共池 → 健康分（成功率、滞后、延迟）加权轮询 → 方法级路由（大跨度 `eth_getLogs` 只发给实测支持的端点；archive 读只发给 archive 端点）→ 全池失败或无端点支持该方法时才落到 Alchemy，并按"兜底原因"计数。周期性健康复测；连续失败端点熔断一段时间后再试。
+4. 一致性守卫：chainId 校验；头块滞后超阈值剔除；`eth_getLogs` 按比例抽样跨两个端点比对条数与哈希，不一致记事件并以多数/Blockscout 复核，不得静默取并集。
+5. 台账：每个公共端点也计数；`RPC_USAGE.md` 每天汇总"公共池调用占比 / Alchemy 兜底次数与原因"。目标 Alchemy 占比 < 10%。
+6. 另附一份**"RPC 侧情报"小结**：各端点对同一新块的可见时间差、滞后分布——这对判断我们在 Base 上的可达延迟有用（只观测，不做任何发送）。
+7. mock 测试覆盖：轮询、熔断恢复、方法级路由、兜底触发与计数、一致性比对不一致处理。
+T-003 / T-004 的历史日志拉取改走"公共池中支持大跨度的端点 + Blockscout"，Alchemy 只兜底。
