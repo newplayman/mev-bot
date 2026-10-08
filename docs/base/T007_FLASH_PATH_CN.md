@@ -26,4 +26,4 @@ PoolTogether [UniswapFlashLiquidation reference](https://dev.pooltogether.com/pr
 
 ## 可读证据与复核
 
-本结论只读 PoolTogether 官方文档、固定版本 Solidity 源码、Uniswap v3-core 官方源码和已有 T-003b R010 本地 receipt/metrics；无新 RPC、API、报价或交易。关键源码检查点：`flashLiquidate` 外层结算源码约行 811–856；callback 约行 860–892；官方 reference ABI/参数表在 `flashLiquidate` 节。部署表无 helper 名称的页面检索结果保存在研究会话输出中。R010 Base fixed-lot 时间阈值另见 [REPORT-R012-BASE.md](../../ops/t2/base/REPORT-R012-BASE.md)。
+本结论只读 PoolTogether 官方文档、固定版本 Solidity 源码、Uniswap v3-core 官方源码和已有 T-003b R010 本地 receipt/metrics；无新 RPC、API、报价或交易。关键源码检查点（GitHub 固定版本源文件的实际 Solidity 行号）：`flashLiquidate` 外层结算约行 83–109；callback 约行 113–130；官方 reference ABI/参数表在 `flashLiquidate` 节。部署表无 helper 名称。R010 Base fixed-lot 时间阈值另见 [REPORT-R012-BASE.md](../../ops/t2/base/REPORT-R012-BASE.md)。
