@@ -1,5 +1,5 @@
 [DONE] R-008 已提供 Blockscout 免费 key；目前无新增待批动作
-结论：Blockscout PRO 历史地址级来源已授权，三级正在接入统一 RpcPool 并验证实际可达性。
+结论：Blockscout PRO已接入；Base/OP三次首探均TLS失败，已保存并停止重复重试，继续公共近端和订单研究。
 证据：用户确认 BLOCKSCOUT_PRO_API_KEY 已写配置；免费额度100,000 credits/日，不能将request次数直接当credit数。
 下一步：PoolTogether/Morpho优先取得独立成交与净利样本；公共RPC做抽核，达到80%降速。
 待批：暂无；不升级、不注册、不调用付费服务。未来越权事项仅在此追加。
