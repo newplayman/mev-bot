@@ -1259,6 +1259,11 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
 /// cannot establish the applied-job schedule, so it emits an explicit incomplete artifact and
 /// never evaluates a fabricated empty schedule.
 pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, String> {
+    run_block_final_offline_split(config, false)
+}
+
+/// Explicit offline acceptance interface. Hot-only is incomplete without background scanning.
+pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<CheckDecisionsStats, String> {
     use crate::block_batch::{BlockBatchBuffer, BufferedLog, OfflineCorpusSeal};
     use crate::types::parse_b256;
     use std::io::{BufRead, Write};
@@ -1271,6 +1276,10 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
         return Err("block-final requires a new non-empty --out directory".to_string());
     }
     std::fs::create_dir_all(&config.out).map_err(|e| format!("create output: {e}"))?;
+    std::fs::write(config.out.join("t023c_scan_mode.json"), serde_json::to_vec_pretty(&serde_json::json!({
+        "hot_only":hot_only,"background_status":"NOT_RUN","scope":"offline_acceptance_only",
+        "canonical_completeness":"UNKNOWN","completion_scope":"corpus_subset_final"
+    })).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     if let Some(oracle_path) = &config.oracle {
         let corpus_sha = hex::encode(Sha256::digest(std::fs::read(&config.corpus)
             .map_err(|e| format!("read corpus for SHA-256: {e}"))?));
@@ -1305,6 +1314,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     let corpus_meta = read_corpus_meta(&config.corpus)?;
     let eth_price_seed = config.eth_price_usd.or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
     let mut pl = Pipeline::new(config, &watchlist, tape_rpc, tax_cache, pair_persistence, eth_price_seed);
+    pl.set_split_scan_enabled(hot_only);
     let first_recv = peek_corpus_first_recv(&config.corpus)?;
     let (startup_mono_ns, approximate) = resolve_startup_mono_ns(
         corpus_meta.as_ref().and_then(|m| m.startup_mono_ns),
@@ -1336,6 +1346,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     if let Some(sha)=&decisions_sha { config_hasher.update(sha.as_bytes()); }
     if let Some(sha)=&oracle_sha { config_hasher.update(sha.as_bytes()); }
     config_hasher.update(format!("clock={:?};quote_mode={:?};max_tape_fallback_rate_bits={:016x};startup_mono_ns={};startup_clock_approximate={};eth_price_seed_bits={:016x};schedule={}",config.clock,config.quote_mode,config.max_tape_fallback_rate.to_bits(),startup_mono_ns,approximate,eth_price_seed.unwrap_or(0.0).to_bits(),schedule_status));
+    if hot_only { config_hasher.update(b"t023c_hot_only=true;background=not_run"); }
     for (tag,path) in [("watchlist",Some(&config.watchlist)),("tax_cache",config.tax_cache.as_ref()),("pair_persistence",config.pair_persistence.as_ref())] {
         config_hasher.update(tag.as_bytes());
         if let Some(path)=path {
