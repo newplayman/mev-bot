@@ -1,0 +1,102 @@
+{
+  "title": "T1-T3 Alchemy RPC request and CU estimate summary",
+  "date_utc": "2026-10-09",
+  "official_cu_source": "https://www.alchemy.com/docs/reference/compute-unit-costs",
+  "official_cu_method_costs": {
+    "eth_chainId": 0,
+    "eth_blockNumber": 10,
+    "eth_getCode": 20,
+    "eth_getLogs": 60,
+    "eth_call": 26,
+    "eth_getBlockByNumber": 20,
+    "debug_traceTransaction": 40,
+    "trace_transaction": 40,
+    "web3_sha3": 20,
+    "eth_getTransactionByHash": 20,
+    "eth_getTransactionReceipt": 20
+  },
+  "billing_note": "CU are recomputed estimates from published method costs, not provider-metered usage. Alchemy account existing usage outside these task ledgers remains unknown. Public endpoints have no confirmed CU and are excluded from Alchemy CU totals.",
+  "scope_and_deduplication": {
+    "t001": "Uses T001_RPC_USAGE method breakdown; T001_RPC_EVIDENCE is supporting evidence for the same requests and is not added again.",
+    "t002": "Uses durable T002_RPC_USAGE calls_by_method/month_calls_by_method; no duplication with capability probe outputs.",
+    "t2_secondary_acceptance": "Separate 2-request secondary verification ledger included once; its old 1000-CU guard estimate is discarded and recalculated from methods.",
+    "t003": "Uses final T003_RPC_USAGE cumulative 225-request method counts. Verified identical to external rpc_usage_state.json; legacy t003_rpc_client_ledger.json is only a 9-call subset and is excluded."
+  },
+  "tasks": [
+    {
+      "task": "T-001",
+      "provider_scope": "Alchemy configured Base/OP aliases only",
+      "request_count": 37,
+      "calls_by_method": {
+        "eth_blockNumber": 11,
+        "eth_chainId": 6,
+        "eth_getCode": 17,
+        "eth_getLogs": 3
+      },
+      "estimated_cu_recomputed_official_prices": 630,
+      "unpriced_methods": [],
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T001/ops/t2/base/T001_RPC_USAGE.json"
+    },
+    {
+      "task": "T-002",
+      "provider_scope": "Alchemy configured Base/OP aliases only",
+      "request_count": 16,
+      "calls_by_method": {
+        "debug_traceTransaction": 1,
+        "eth_blockNumber": 4,
+        "eth_call": 1,
+        "eth_chainId": 2,
+        "eth_getBlockByNumber": 1,
+        "eth_getCode": 1,
+        "eth_getLogs": 5,
+        "trace_transaction": 1
+      },
+      "estimated_cu_recomputed_official_prices": 486,
+      "unpriced_methods": [],
+      "source": "/Volumes/My Passport/Local-Migrations/base-research-data/T-002/T002_RPC_USAGE.json"
+    },
+    {
+      "task": "T-002-secondary-acceptance",
+      "provider_scope": "Alchemy configured Base/OP aliases only",
+      "request_count": 2,
+      "calls_by_method": {
+        "eth_chainId": 1,
+        "eth_getCode": 1
+      },
+      "estimated_cu_recomputed_official_prices": 20,
+      "unpriced_methods": [],
+      "source": "/Volumes/My Passport/Local-Migrations/base-research-data/T-002/T2_ACCEPTANCE_RPC_USAGE.json"
+    },
+    {
+      "task": "T-003",
+      "provider_scope": "Alchemy configured Base/OP aliases only",
+      "request_count": 225,
+      "calls_by_method": {
+        "eth_blockNumber": 5,
+        "eth_call": 101,
+        "eth_chainId": 9,
+        "eth_getBlockByNumber": 53,
+        "eth_getCode": 29,
+        "eth_getLogs": 13,
+        "eth_getTransactionByHash": 2,
+        "eth_getTransactionReceipt": 5,
+        "web3_sha3": 8
+      },
+      "estimated_cu_recomputed_official_prices": 5396,
+      "unpriced_methods": [],
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T003/ops/t2/base/T003_RPC_USAGE.json"
+    }
+  ],
+  "totals": {
+    "alchemy_requests_exact": 280,
+    "alchemy_method_estimated_cu_exact": 6532,
+    "public_requests_known_exact_excluding_t001_uncertain_batch": 3,
+    "t001_public_diagnostic_attempted_calls_min": 8,
+    "t001_public_diagnostic_attempted_calls_max": 10,
+    "all_rpc_requests_estimated_min": 291,
+    "all_rpc_requests_estimated_max": 293,
+    "alchemy_external_account_baseline": "unknown",
+    "alchemy_account_remaining_quota": "unknown"
+  },
+  "summary_cn": "T-001、T-002、T-003及二级验收台账合计记录 Alchemy 请求 280 次，按官方方法 CU 价格重算为 6532 CU；T-001 公共诊断另保留 8–10 次不确定区间，连同已确认公共端点请求后总 RPC 请求数估计为 291–293 次。T-003 以最终累计 225 次方法计数为准，未把 client 子台账或 probe 子集重复相加；二级验收按方法重新计价，不沿用旧 guard。账户既有用量未知，因此真实账户用量与剩余额度仍未知。"
+}
