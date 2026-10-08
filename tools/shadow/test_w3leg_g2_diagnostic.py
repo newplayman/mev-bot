@@ -158,7 +158,7 @@ def test_adapter_uses_supplied_single_ws_and_stops_before_call_on_bad_pool_hash(
         )
         calls = []
 
-        async def fake_rpc(ws, method, params):
+        async def fake_rpc(ws, method, params, case_id, phase):
             calls.append((ws, method, params))
             if method == "eth_getBlockByNumber":
                 return {"hash": pin_hash}
@@ -178,6 +178,46 @@ def test_adapter_uses_supplied_single_ws_and_stops_before_call_on_bad_pool_hash(
         assert [call[1] for call in calls] == ["eth_getBlockByNumber", "eth_getCode"]
         assert observed[0]["type"] == "G2_DIAGNOSTIC_CASE"
         assert observed[0]["formal_candidate_qualified"] is False
+    asyncio.run(scenario())
+
+
+def test_rpc_event_retains_raw_unsigned_call_response_and_request_identity():
+    async def scenario():
+        collector = NitroWSShadowCollector(
+            is_mock_fixture=True, stream_to_stdout=False,
+            pool_address_whitelist=sorted(TARGET_POOLS), segment_id="seg-rpc-raw",
+            g2_diagnostic_compare=True,
+        )
+        events = []
+        collector.emit_jsonl = events.append
+
+        class WS:
+            sent = []
+            async def send(self, raw):
+                self.sent.append(json.loads(raw))
+
+        ws = WS()
+        task = asyncio.create_task(collector._g2_rpc(
+            ws, "eth_call", [{"to": "0x" + "4" * 40, "data": "0x12345678"}, "0x7b", {}],
+            "seg-rpc-raw:123:forward:1000000000000000", "qb",
+        ))
+        await asyncio.sleep(0)
+        request = ws.sent[0]
+        words = [0] * 15
+        words[-1] = 999
+        raw_result = "0x" + "".join(word.to_bytes(32, "big").hex() for word in words)
+        collector.pending_rpc[request["id"]].set_result(raw_result)
+        assert await task == raw_result
+        row = events[0]
+        assert row["type"] == "G2_DIAGNOSTIC_RPC"
+        assert row["request_id"] == request["id"]
+        assert row["case_id"] == "seg-rpc-raw:123:forward:1000000000000000"
+        assert row["phase"] == "qb"
+        assert row["method"] == "eth_call"
+        assert row["response_raw"] == raw_result
+        assert row["response_bytes"] > 0
+        assert row["response_sha256"] == hashlib.sha256(json.dumps(raw_result, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+        assert row["clock_identity"]["source"] == "node_monotonic"
     asyncio.run(scenario())
 
 
@@ -268,4 +308,12 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws():
         assert sum(e["method"] == "eth_getBlockByNumber" for e in ws.sent) == 8
         assert sum(e["method"] == "eth_getCode" for e in ws.sent) == 8
         assert all(e["formal_candidate_qualified"] is False for e in cases)
+        rpc_rows = [e for e in events if e.get("type") == "G2_DIAGNOSTIC_RPC"]
+        assert len(rpc_rows) == 16
+        assert {e["phase"] for e in rpc_rows} == {"qb", "qb_plus_1"}
+        assert all(e["request_id"] is not None and e["case_id"] for e in rpc_rows)
+        assert all("response_raw" not in e for e in rpc_rows if e["method"] == "eth_getCode")
+        assert all(e["response_sha256"] and e["response_bytes"] for e in rpc_rows if e["method"] == "eth_getCode")
+        assert all(isinstance(e["response_raw"], dict) for e in rpc_rows if e["method"] == "eth_getBlockByNumber")
+        assert all(e["clock_identity"]["source"] == "node_monotonic" for e in rpc_rows)
     asyncio.run(scenario())

@@ -36,6 +36,14 @@ class SecurityDisciplineViolation(RuntimeError):
     pass
 
 
+class ReadonlyRpcResponseError(RuntimeError):
+    """An RPC error response with its structured, non-secret payload retained."""
+
+    def __init__(self, error_payload: Any):
+        self.error_payload = error_payload
+        super().__init__(json.dumps(error_payload, sort_keys=True, separators=(",", ":")))
+
+
 # 严格只读 RPC 方法允许列表
 ALLOWLIST_READONLY_RPC_METHODS = frozenset({
     "eth_subscribe",
@@ -846,6 +854,9 @@ class NitroWSShadowCollector:
         self.g2_job_task: Optional[asyncio.Task] = None
         self.g2_last_rpc_mono = 0.0
         self.g2_rpc_count = 0
+        self.g2_min_rpc_interval_s = 0.0
+        self.g2_rpc_timeout_s = 2.0
+        self.g2_terminal_timeout_s = 5.0
         self.clock_identity = {
             "source": "node_monotonic",
             "host_id": self.clock_host_id,
@@ -958,17 +969,58 @@ class NitroWSShadowCollector:
         finally:
             self.pending_rpc.pop(req_id, None)
 
-    async def _g2_rpc(self, ws: Any, method: str, params: list) -> Any:
+    async def _g2_rpc(self, ws: Any, method: str, params: list,
+                      case_id: str, phase: str) -> Any:
         """One read-only diagnostic request over this collector's existing WS."""
         guard_shadow_rpc_method(method, params)
-        delay = 0.2 - (time.monotonic() - self.g2_last_rpc_mono)
+        delay = self.g2_min_rpc_interval_s - (time.monotonic() - self.g2_last_rpc_mono)
         if delay > 0:
             await asyncio.sleep(delay)
+        request_mono_ns = time.monotonic_ns()
         req_id = await self._send_rpc(ws, method, params)
         self.g2_last_rpc_mono = time.monotonic()
         self.g2_rpc_count += 1
         try:
-            return await asyncio.wait_for(self.pending_rpc[req_id], timeout=2.0)
+            result = await asyncio.wait_for(self.pending_rpc[req_id], timeout=self.g2_rpc_timeout_s)
+            response_mono_ns = time.monotonic_ns()
+            response_text = json.dumps(result, sort_keys=True, separators=(",", ":"))
+            response_digest = hashlib.sha256(response_text.encode("utf-8")).hexdigest()
+            response_record: Dict[str, Any] = {
+                "type": "G2_DIAGNOSTIC_RPC", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                "segment_id": self.segment_id, "request_id": req_id, "case_id": case_id,
+                "clock_identity": self.clock_identity,
+                "phase": phase, "method": method, "params": params,
+                "request_mono_ns": request_mono_ns, "response_mono_ns": response_mono_ns,
+                "elapsed_ms": (response_mono_ns - request_mono_ns) / 1_000_000,
+                "response_sha256": response_digest,
+                "response_bytes": len(response_text.encode("utf-8")),
+                "formal_candidate_qualified": False, "qualification": "UNKNOWN",
+            }
+            if method in ("eth_call", "eth_getBlockByNumber"):
+                response_record["response_raw"] = result
+            self.emit_jsonl(response_record)
+            return result
+        except Exception as exc:
+            error_mono_ns = time.monotonic_ns()
+            rpc_error = getattr(exc, "error_payload", None)
+            error_record: Dict[str, Any] = {
+                "type": "G2_DIAGNOSTIC_RPC", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                "segment_id": self.segment_id, "request_id": req_id, "case_id": case_id,
+                "clock_identity": self.clock_identity,
+                "phase": phase, "method": method, "params": params,
+                "request_mono_ns": request_mono_ns, "error_mono_ns": error_mono_ns,
+                "elapsed_ms": (error_mono_ns - request_mono_ns) / 1_000_000,
+                "error": f"{type(exc).__name__}:{exc}", "response_raw": rpc_error,
+                "formal_candidate_qualified": False, "qualification": "UNKNOWN",
+            }
+            if rpc_error is not None:
+                error_bytes = json.dumps(rpc_error, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                error_record["response_sha256"] = hashlib.sha256(error_bytes).hexdigest()
+                error_record["response_bytes"] = len(error_bytes)
+            self.emit_jsonl({
+                **error_record,
+            })
+            raise
         finally:
             self.pending_rpc.pop(req_id, None)
 
@@ -991,7 +1043,9 @@ class NitroWSShadowCollector:
         gross_delta: Optional[str] = None
         try:
             for request in plan["rpc_methods"]:
-                result = await self._g2_rpc(ws, request["method"], request["params"])
+                result = await self._g2_rpc(
+                    ws, request["method"], request["params"], candidate["candidate_id"], phase
+                )
                 if "must_match_hash" in request:
                     if not isinstance(result, dict) or str(result.get("hash", "")).lower() != request["must_match_hash"].lower():
                         raise ValueError("PINNED_BLOCK_HASH_MISMATCH")
@@ -1022,6 +1076,7 @@ class NitroWSShadowCollector:
         row = {
             "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
             "segment_id": self.segment_id, "block_number": head_number,
+            "clock_identity": self.clock_identity,
             "block_hash": head_hash.lower(), "route_id": candidate["route_id"],
             "amount_in_weth": candidate["amount_in_weth"], "phase": phase,
             "status": status, "gross_delta_wei": gross_delta,
@@ -1048,7 +1103,7 @@ class NitroWSShadowCollector:
         terminal = None
         if self.g2_terminal_event is not None:
             try:
-                await asyncio.wait_for(self.g2_terminal_event.wait(), timeout=5.0)
+                await asyncio.wait_for(self.g2_terminal_event.wait(), timeout=self.g2_terminal_timeout_s)
                 if self.g2_tracker.active is not None:
                     terminal = self.g2_tracker.active["next_head_terminal"]
             except asyncio.TimeoutError:
@@ -1275,7 +1330,7 @@ class NitroWSShadowCollector:
                 fut = self.pending_rpc.get(req_id)
                 if fut and not fut.done():
                     if "error" in frame:
-                        fut.set_exception(RuntimeError(f"RPC_ERROR: {frame['error']}"))
+                        fut.set_exception(ReadonlyRpcResponseError(frame["error"]))
                     else:
                         res = frame.get("result")
                         fut.set_result(res)
@@ -1728,6 +1783,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         "pool_id_support": "UNSUPPORTED",
         "unresolved_manager_or_type": "SKIPPED_UNSUPPORTED",
     })
+    if args.g2_diagnostic_compare:
+        collector.emit_jsonl({
+            "type": "G2_DIAGNOSTIC_CONFIG",
+            "mode": "DIAGNOSTIC_COMPARE_ONLY",
+            "segment_id": collector.segment_id,
+            "max_inflight_jobs": 1,
+            "queue_capacity": 0,
+            "overflow_action": "DROP_AND_RECORD_EACH_TOUCH",
+            "min_rpc_interval_s": collector.g2_min_rpc_interval_s,
+            "rpc_timeout_s": collector.g2_rpc_timeout_s,
+            "next_head_terminal_timeout_s": collector.g2_terminal_timeout_s,
+            "formal_candidate_qualified": False,
+            "qualification": "UNKNOWN",
+        })
 
     # 4. 运行异步采集主循环
     async def run_with_sigterm_closeout():
