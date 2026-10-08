@@ -1,0 +1,45 @@
+{
+  "task": "T-007",
+  "status": "DONE",
+  "timestamp_utc": "2026-10-08T14:45:00Z",
+  "branch": "r20/census-t007-shadowprep",
+  "source_tool_shas": {
+    "tools/chain_census/t007_shadow_expansion_inputs.py": "b4d52d6ad1216052bec25abb3a8c6f37ea5fceff953d5ffe9e299e7dd960ec63",
+    "tools/chain_census/t007_shadow_expansion_supervisor.py": "0a16e893ac3300755c7cb0510bf5e95a8b0700c65d98bafeb267a6f9b7b118e2",
+    "tools/chain_census/t007_shadow_expansion_fillsim.py": "7693465e0cb7ade5c0f9aeebd7ee24fdd3a8a9448b31885a7fa3df2c882c48d4",
+    "tools/chain_census/t007_shadow_expansion_analyzer.py": "58f59078f0c90f617f1b224d7deb16ee67f34f338e16519f4d6b16fcade7e8af",
+    "tools/chain_census/t007_shadow_expansion_probe.py": "510125d868818392a24190ff8d32fad27295c0dce8090bdb5265b56f8b87caf6",
+    "tests/test_t007_shadow_expansion.py": "495ac8b48542cc0267cdb5d90085fb43209a216009178f8894e6b7f7def724fa"
+  },
+  "test_execution": {
+    "command": "python3 -m pytest -v -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/test_t007_shadow_expansion.py",
+    "exit_code": 0,
+    "stdout_summary": "7 passed in 0.30s (100% pass rate)",
+    "checks_verified": [
+      "test_inputs_audit_and_difference",
+      "test_supervisor_last_child_nonzero_rejected",
+      "test_supervisor_valid_duration_boundary_3599_and_3600",
+      "test_supervisor_disk_guardrail",
+      "test_fillsim_schema_replay_events",
+      "test_analyzer_dynamic_assembled_verdicts_and_negative_acceptance",
+      "test_preflight_probe_mock"
+    ]
+  },
+  "artifacts": {
+    "bundle_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/bundle_manifest.json",
+    "safety_review": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/SAFETY_REVIEW.md",
+    "package_readme": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/README.md",
+    "preflight_probe": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/preflight_probe.py",
+    "worktree_report": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007shadowprep/T007_SHADOW_EXPANSION_PREP_CN.md"
+  },
+  "minimal_node_execution_steps": [
+    "Step 1 (预飞核验): python3 preflight_probe.py --bundle-manifest bundle_manifest.json --binary-path /home/ubuntu/hotpath/t018_shadow_1ba20f331c22/block-final-binary --rpc-url http://127.0.0.1:18600",
+    "Step 2 (后台断联启动监督器): nohup python3 tools/chain_census/t007_shadow_expansion_supervisor.py --bundle-manifest bundle_manifest.json --work-dir /home/ubuntu/hotpath/t007_shadow_results > launch.log 2>&1 &",
+    "Step 3 (分批 40min 状态轮询): python3 tools/chain_census/t007_shadow_expansion_supervisor.py --work-dir /home/ubuntu/hotpath/t007_shadow_results --status",
+    "Step 4 (双组完成后离线分析): python3 tools/chain_census/t007_shadow_expansion_analyzer.py --phase-a-candidates phase_a/diag/shadow_candidates.jsonl --phase-a-fillsim phase_a/fillsim.jsonl --phase-a-seconds 3900 --phase-b-candidates phase_b/diag/shadow_candidates.jsonl --phase-b-fillsim phase_b/fillsim.jsonl --phase-b-seconds 3900 --plan-config plan_config.json --out-dir final_analysis"
+  ],
+  "pending_matters": [
+    "本三级任务无 SSH/RPC 节点直接访问权限，未在生产节点进行网络操作或盲跑。",
+    "待后续获得授权的三级在节点运行 preflight_probe 确认环境后启动实际 >=3600s 影子实验。"
+  ]
+}
