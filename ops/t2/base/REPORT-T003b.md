@@ -1,7 +1,7 @@
 [BLOCKED] R-010 Base公共RPC跨度probe未取得10k日志响应；未证明跨度上限，Base全历史与TPDA净利余量仍证据不足。
 覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
 竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
-净利/TPDA：新样本完整净利与保本余量未知；已知5-pair样本的block-end mark不是已实现利润。
+TPDA：20个高频pair的period覆盖393/411条事件；373条有前驱事件的曲线复算全部匹配。净利/保本余量仍未知，5-pair block-end mark不是已实现利润。
 下一步：保留失败probe与checkpoint；不重试403/429、不用Alchemy扫历史，等待新的公共端点能力证据。
 
 ## R-008之后的低成本执行者画像（离线+有限receipt）
@@ -95,4 +95,8 @@ The Graph仅可作辅助计数；如确需API key，用户自行申请免费key�
 
 截至本checkpoint，真实完整连续覆盖仍为 `[52003938,52344937]` 共341,000 blocks、411 logs/373 tx；待续断点 `next_upper_inclusive=52003937`。这不是Base全历史，亦未覆盖factory创建日志/旧版本。当前公开证据仍是24/373 tx（6.43%）涉及多个pair地址、62/411 logs属于这些多pair tx；仅有选择性receipt样本，不能据此声称总体执行者top1/3/5或总体饱和。
 
-R-010所需TPDA保本余量需每笔pair的factory `PairCreated` 参数（targetAuctionPeriod/initial price/创建时间）、连续前序成功swap状态和成交block时间戳；成本后阈值还需费用与奖励同币换算。Base样本当前没有相应完整创建参数与全历史前序事件，故新样本净利分布、median/P90与保本秒差均为unknown。T-004已整理官方反比价格公式；其OP单笔复算不可移作Base参数或Base分布。固定lot反推阈值还隐含更早时刻该lot仍可用的条件，不能单凭amountOut crossing证明当时可执行。
+离线将两组Base成功窗口341页合并后按 (blockHash,transactionHash,int(logIndex)) 去重，411条事件分布在38个pair上、无重复键，全部带 blockTimestamp。其中20个pair有至少两次样本内成功事件，373/411条（90.75%）可从同pair前一条样本内成功事件恢复成交前 (lastAuctionAt,lastAuctionPrice)；每pair第一条更早state仍未知。按事件数最高选20个pair读取官方pair ABI immutable getter targetAuctionPeriod()（selector 0x653180b2），全部经 base_publicnode latest eth_call 成功，正uint64均有效，period为21600秒13个、43200秒2个、86400秒5个；被查询pair覆盖393/411条事件（95.62%）。全程20个getter请求，统一台账另外记录2个chainId和1个blockNumber health begin，无失败、无Alchemy。逐pair返回、request/attempt IDs及raw结果见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_period_getters_r010.json。这些pair来自当前factory已枚举allPairs清单；按官方Pair合约公开ABI读取latest immutable period，历史应用以pair地址对应的当前factory部署实例没有代理/替换为前提。
+
+用上述20个T、完整样本事件中的block timestamp和每pair前一条成功事件的 (A,L=previous amountIn)，按官方整数公式逐条预测当前事件 amountIn：373/373匹配，0 mismatch、0 decode error；每pair首条共38条因样本前驱未知不参与复算。零重复键和逐笔结果索引见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_curve_reconstruction_r010.json，结果摘要SHA256 33e4e467190689eebb05c19736a2df317a58f32515dea0ba6e2adc0135b25cba。此结果验证价格曲线状态复原，不是利润或成交前可执行性。仍有18个单事件pair未读period，但这些pair没有样本内第二笔状态转移可复算。Factory唯一已有的Base PairCreated原文属于pair 0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9，其period=21600、initial price=3761789010211696、创建block=18474762，且不在341k范围；对上述multi-event pair的完整历史初态并未取得。
+
+所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
