@@ -1438,14 +1438,14 @@ mod tests {
     fn input_binding_emits_consumable_plan_without_qualifying() {
         let mut input = arbos_test_input(arbos::Mode::DiagnosticContinue);
         input["arbos_system"]["transition_binding"] = json!({
-            "nitro_version":"v3.9.6",
-            "internal_tx_source_sha256":format!("0x{}",arbos::NITRO_INTERNAL_TX_SHA256),
+            "nitro_version":"v3.12.1",
+            "internal_tx_source_sha256":format!("0x{}",arbos::NITRO_V3_12_1_INTERNAL_TX_SHA256),
             "arbos_version":40,
             "old_l1_block_number":1
         });
         let out = parse_and_run_line(&input.to_string());
         let plan = &out["arbos_system_steps"][0]["transition_plan"];
-        assert_eq!(plan["model"], "nitro_v3.9.6_startBlock_partial");
+        assert_eq!(plan["model"], "nitro_v3_12_1_startBlock_partial");
         assert_eq!(plan["block_number"], out["block_number"]);
         assert_eq!(plan["eip2935_parent_hash_intent"], true);
         assert_eq!(plan["applied"], false);

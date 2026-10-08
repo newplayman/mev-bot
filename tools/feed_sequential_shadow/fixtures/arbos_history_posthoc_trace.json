@@ -1,0 +1,32 @@
+{
+  "source": "artifacts/ops/t2/feed/T007-live-logs/probe-attempt2-complete.jsonl",
+  "trace_method": "debug_traceTransaction/prestateTracer diffMode",
+  "readiness_class": "posthoc_trace_only",
+  "scope_complete": false,
+  "observations": [
+    {
+      "block_number": 83166109,
+      "parent_number": 83166108,
+      "parent_hash": "0x33c298a0e809d0ab9910772ba17318421700fe3e58693e3afc008797a9ee24a3",
+      "slot": "0x0000000000000000000000000000000000000000000000000000000000032b2c",
+      "before": "0x5ae6c5b2d1fabccaaaf0d14d1c5b664574285cbc3abf91d3d5add90a886121de",
+      "after": "0x33c298a0e809d0ab9910772ba17318421700fe3e58693e3afc008797a9ee24a3"
+    },
+    {
+      "block_number": 83166110,
+      "parent_number": 83166109,
+      "parent_hash": "0x6a20b0458dba83ad63772cd9110c6cd479fcf780df4ea4c88d60231c962cec42",
+      "slot": "0x0000000000000000000000000000000000000000000000000000000000032b2d",
+      "before": "0x584f6cccb3e6b31cbdf1664a05362e19c801fb10e56ff2c3aa4c1fe4b087d5e1",
+      "after": "0x6a20b0458dba83ad63772cd9110c6cd479fcf780df4ea4c88d60231c962cec42"
+    },
+    {
+      "block_number": 83166111,
+      "parent_number": 83166110,
+      "parent_hash": "0xe02c6e51a081376cbc73052d684b59475b873676ac97580ab808c8a4c5d38d22",
+      "slot": "0x0000000000000000000000000000000000000000000000000000000000032b2e",
+      "before": "0xed2f0b341146b14a912651cba55510dfd928367aab472f9ac5d7734eef350412",
+      "after": "0xe02c6e51a081376cbc73052d684b59475b873676ac97580ab808c8a4c5d38d22"
+    }
+  ]
+}

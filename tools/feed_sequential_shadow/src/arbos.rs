@@ -1,8 +1,8 @@
-//! Strictly identified ArbOS startBlock system-step input and feed extraction.
+//! Strictly identified ArbOS startBlock input, source-bounded partial diagnostics, and feed extraction.
 //!
-//! This module decodes evidence; it does not claim to execute ArbOS storage semantics.
+//! Only the isolated EIP-2935 history write is modeled; this module does not execute a full ArbOS step.
 
-use alloy_primitives::{Address, B256, U256};
+use alloy_primitives::{keccak256, Address, B256, U256};
 use alloy_rlp::{Header, PayloadView};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -11,9 +11,200 @@ pub const INTERNAL_CHAIN_TYPE: u8 = 0x6a;
 pub const START_BLOCK_SELECTOR: [u8; 4] = [0x6b, 0xf6, 0xa4, 0x2d];
 pub const START_BLOCK_TARGET: &str = "0x00000000000000000000000000000000000a4b05";
 pub const ARBOS_SENDER: &str = START_BLOCK_TARGET;
-pub const NITRO_V3_9_6: &str = "v3.9.6";
-pub const NITRO_INTERNAL_TX_SHA256: &str =
-    "d6f9c2741a798704b6b5735567581b44b9300c6e4cb405bfd1d1f44fd5941c32";
+pub const NITRO_V3_12_1: &str = "v3.12.1";
+pub const NITRO_V3_12_1_INTERNAL_TX_SHA256: &str =
+    "c48800495c1d4fa564c10948ea753b66be9ef47baf2c592064eb2ae01b96110a";
+pub const NITRO_V3_12_1_ARBOSSTATE_SHA256: &str =
+    "d784755e8b24c799e374206f613f606f7a184d60df4040885ec2175dfd706faf";
+pub const NITRO_V3_12_1_STORAGE_SHA256: &str =
+    "215365ed7a172c6d5057d4affe8c76f48515452b4e81c96aa80036e1a9865b85";
+pub const NITRO_V3_12_1_L2PRICING_SHA256: &str =
+    "3b59b6f6d5b2ada784819f0cc5b765c8d2cd805d73e0aeb0d571969a97cb1c12";
+pub const GETH_HISTORY_PARAMS_SHA256: &str =
+    "f5ec4a8345962f208613329a38ce4b0c9bcf4d0b94c2ec25954a78c513165f80";
+pub const ARBOS_STATE_ACCOUNT: &str = "0xa4b05fffffffffffffffffffffffffffffffffff";
+pub const HISTORY_STORAGE_ACCOUNT: &str = "0x0000f90827f1c53a10cb7a02335b175320002935";
+pub const HISTORY_STORAGE_RING_SIZE: u64 = 0x5ffd0;
+pub const HISTORY_STORAGE_CODE_HASH: &str =
+    "0xceef1f6ad6c0cb7eb8fb15678abf11da3ce0d3a7c7106aa900c5930e556a43ff";
+pub const TARGET_NITRO_CLIENT_VERSION: &str =
+    "nitro/v3.12.1+70fa99a-20260929T140226Z/linux-amd64/go1.25.12";
+pub const TARGET_ARBOS_VERSION: u64 = 61;
+
+/// Nitro flat storage slot for a key in subspace `id` at numeric offset.
+/// This follows storage.Storage.mapAddress and the one-byte subspace IDs.
+pub fn arbos_storage_slot(subspace_id: u8, offset: u64) -> B256 {
+    let key = B256::from(U256::from(offset));
+    let mapped_prefix = if subspace_id == 0 {
+        keccak256(&key.as_slice()[..31])
+    } else {
+        let child = keccak256([subspace_id]);
+        let mut input = [0u8; 63];
+        input[..32].copy_from_slice(child.as_slice());
+        input[32..].copy_from_slice(&key.as_slice()[..31]);
+        keccak256(input)
+    };
+    let mut slot = [0u8; 32];
+    slot[..31].copy_from_slice(&mapped_prefix.as_slice()[..31]);
+    slot[31] = key.as_slice()[31];
+    B256::from(slot)
+}
+
+/// EIP-2935 Arbitrum history contract stores the previous block hash at
+/// parentNumber modulo 0x5ffd0, as encoded by geth HistoryStorageCodeArbitrum.
+pub fn history_storage_slot(parent_number: u64) -> B256 {
+    B256::from(U256::from(parent_number % HISTORY_STORAGE_RING_SIZE))
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryEvidenceOrigin {
+    CanonicalParentStateRead,
+    PosthocTraceFixture,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryOnlyInput {
+    pub client_version: String,
+    pub nitro_internal_tx_sha256: B256,
+    pub geth_protocol_params_sha256: B256,
+    pub arbos_version: u64,
+    pub block_number: u64,
+    pub block_parent_hash: B256,
+    pub parent_state_anchor_number: u64,
+    pub parent_state_anchor_hash: B256,
+    pub history_storage_owner: Address,
+    pub history_storage_code_hash: B256,
+    pub history_slot: B256,
+    pub history_pre_value: B256,
+    pub evidence_origin: HistoryEvidenceOrigin,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct HistoryOnlyOutput {
+    pub status: String,
+    pub history_component_applied: bool,
+    pub full_arbos_transition_applied: bool,
+    pub canonical_state_committed: bool,
+    pub qualified: bool,
+    pub owner: Address,
+    pub slot: B256,
+    pub before: B256,
+    pub after: B256,
+    pub blockers: Vec<String>,
+}
+
+/// Apply only the source-bounded EIP-2935 history write to a throwaway
+/// diagnostic overlay. This is not the ArbOS startBlock transition and the
+/// returned overlay must never be installed as confirmed/canonical state.
+pub fn apply_history_only_diagnostic(
+    input: &HistoryOnlyInput,
+    parent_storage: &std::collections::HashMap<(Address, B256), B256>,
+) -> Result<
+    (
+        std::collections::HashMap<(Address, B256), B256>,
+        HistoryOnlyOutput,
+    ),
+    String,
+> {
+    if input.evidence_origin != HistoryEvidenceOrigin::CanonicalParentStateRead {
+        return Err("posthoc trace evidence cannot be used as forward parent-state input".into());
+    }
+    if input.client_version != TARGET_NITRO_CLIENT_VERSION
+        || input.nitro_internal_tx_sha256
+            != B256::from_slice(
+                &alloy_primitives::hex::decode(NITRO_V3_12_1_INTERNAL_TX_SHA256).unwrap(),
+            )
+        || input.geth_protocol_params_sha256
+            != B256::from_slice(&alloy_primitives::hex::decode(GETH_HISTORY_PARAMS_SHA256).unwrap())
+        || input.arbos_version != TARGET_ARBOS_VERSION
+    {
+        return Err(
+            "source/runtime context does not match the reviewed Nitro v3.12.1 ArbOS 61 profile"
+                .into(),
+        );
+    }
+    if input.block_number == 0
+        || input.parent_state_anchor_number != input.block_number - 1
+        || input.parent_state_anchor_hash != input.block_parent_hash
+    {
+        return Err("parent-state evidence anchor does not match the current block parent".into());
+    }
+    let owner = Address::from_slice(
+        &alloy_primitives::hex::decode(HISTORY_STORAGE_ACCOUNT.trim_start_matches("0x")).unwrap(),
+    );
+    let expected_code_hash = B256::from_slice(
+        &alloy_primitives::hex::decode(HISTORY_STORAGE_CODE_HASH.trim_start_matches("0x")).unwrap(),
+    );
+    if input.history_storage_owner != owner || input.history_storage_code_hash != expected_code_hash
+    {
+        return Err("history storage owner or deployed bytecode hash does not match the target Arbitrum EIP-2935 contract".into());
+    }
+    let expected_slot = history_storage_slot(input.parent_state_anchor_number);
+    if input.history_slot != expected_slot {
+        return Err("history storage slot does not match parentNumber modulo 0x5ffd0".into());
+    }
+    let key = (owner, expected_slot);
+    let observed = parent_storage
+        .get(&key)
+        .ok_or("parent-state history slot is missing")?;
+    if *observed != input.history_pre_value {
+        return Err(
+            "provided parent-state slot value does not match the anchored parent overlay".into(),
+        );
+    }
+    let mut diagnostic_overlay = parent_storage.clone();
+    diagnostic_overlay.insert(key, input.block_parent_hash);
+    Ok((
+        diagnostic_overlay,
+        HistoryOnlyOutput {
+            status: "PARTIAL_HISTORY_COMPONENT_DIAGNOSTIC_ONLY".into(),
+            history_component_applied: true,
+            full_arbos_transition_applied: false,
+            canonical_state_committed: false,
+            qualified: false,
+            owner,
+            slot: expected_slot,
+            before: *observed,
+            after: input.block_parent_hash,
+            blockers: vec![
+                "RecordNewL1Block branch and L1 blockhash ring are not applied".into(),
+                "two retryable reap calls and possible ticket/refund/account effects are not applied".into(),
+                "L2 pricing transition and dynamic constraint reads are not applied".into(),
+                "ArbOS upgrade schedule/state transition is not applied".into(),
+                "runtime/read evidence is caller-supplied to this isolated diagnostic API; no canonical commit or qualification is possible".into(),
+            ],
+        },
+    ))
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PosthocHistoryObservation {
+    pub block_number: u64,
+    pub parent_number: u64,
+    pub parent_hash: B256,
+    pub slot: B256,
+    pub before: B256,
+    pub after: B256,
+}
+
+/// Validate a posthoc trace observation without using it as a transition input.
+pub fn validate_posthoc_history_observation(obs: &PosthocHistoryObservation) -> Result<(), String> {
+    if obs.block_number == 0 || obs.parent_number + 1 != obs.block_number {
+        return Err("posthoc observation block/parent height mismatch".into());
+    }
+    if obs.slot != history_storage_slot(obs.parent_number) {
+        return Err(
+            "posthoc observation slot does not match the target history ring formula".into(),
+        );
+    }
+    if obs.after != obs.parent_hash {
+        return Err("posthoc history value is not the observed parent hash".into());
+    }
+    Ok(())
+}
 
 fn unsupported_start_block_dependencies() -> Vec<String> {
     vec![
@@ -69,6 +260,13 @@ pub struct ReadSetRequest {
     pub anchor: String,
     pub locator_known: bool,
     pub purpose: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub physical_owner: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub physical_slot: Option<B256>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_refs: Vec<String>,
+    pub completeness: String,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -316,16 +514,21 @@ fn plan_start_block(
     let Some(binding) = binding else {
         return Ok(None);
     };
-    if binding.nitro_version != NITRO_V3_9_6 {
-        return Err(format!(
-            "unsupported Nitro source version {}; expected {}",
-            binding.nitro_version, NITRO_V3_9_6
-        ));
-    }
-    let expected_digest =
-        B256::from_slice(&alloy_primitives::hex::decode(NITRO_INTERNAL_TX_SHA256).unwrap());
+    let (expected_sha, source_refs) = match binding.nitro_version.as_str() {
+        NITRO_V3_12_1 => (
+            NITRO_V3_12_1_INTERNAL_TX_SHA256,
+            vec![
+                "Nitro 70fa99a6e711f09eedd96a907290c3df0f3bcf7d arbos/internal_tx.go".to_string(),
+                "geth 5eee8f546e7602b7deeef7909f291bbebc77e233".to_string(),
+            ],
+        ),
+        _ => return Err(format!("unsupported Nitro source version {}; exact physical read-set mapping currently supports {} only", binding.nitro_version, NITRO_V3_12_1)),
+    };
+    let expected_digest = B256::from_slice(&alloy_primitives::hex::decode(expected_sha).unwrap());
     if binding.internal_tx_source_sha256 != expected_digest {
-        return Err("internal_tx source digest does not match pinned Nitro v3.9.6 artifact".into());
+        return Err(
+            "internal_tx source digest does not match the selected pinned Nitro artifact".into(),
+        );
     }
     let version = binding.arbos_version;
     let raw_l1 = read_u64(data, 1)?;
@@ -375,52 +578,76 @@ fn plan_start_block(
     if record_new_l1 == Some(true) {
         potential_writes.push("ArbOS L1 block hash storage at effectiveL1BlockNumber-1".into());
     }
-    let required_reads = vec![
+    let known = |domain: &str,
+                 field: &str,
+                 anchor: &str,
+                 purpose: &str,
+                 owner: &str,
+                 slot: B256,
+                 refs: Vec<String>| ReadSetRequest {
+        domain: domain.into(),
+        field: field.into(),
+        anchor: anchor.into(),
+        locator_known: true,
+        purpose: purpose.into(),
+        physical_owner: Some(owner.into()),
+        physical_slot: Some(slot),
+        source_refs: refs,
+        completeness: "exact_slot_locator; value must be fetched at parent anchor".into(),
+    };
+    let unknown = |domain: &str, field: &str, anchor: &str, purpose: &str| ReadSetRequest {
+        domain: domain.into(),
+        field: field.into(),
+        anchor: anchor.into(),
+        locator_known: false,
+        purpose: purpose.into(),
+        physical_owner: None,
+        physical_slot: None,
+        source_refs: source_refs.clone(),
+        completeness: "logical dependency known; physical/dynamic read set incomplete".into(),
+    };
+    let l2_slot = |offset| arbos_storage_slot(1, offset);
+    let mut required_reads = vec![
         ReadSetRequest {
             domain: "arbos_global".into(),
             field: "arbos_version".into(),
             anchor: "parent_state".into(),
-            locator_known: false,
             purpose: "select version-specific startBlock branch".into(),
+            locator_known: true,
+            physical_owner: Some(ARBOS_STATE_ACCOUNT.into()),
+            physical_slot: Some(arbos_storage_slot(0, 0)),
+            source_refs: vec!["Nitro v3.12.1 arbos/arbosState/arbosstate.go versionOffset=0".into(), format!("arbosstate SHA256 {NITRO_V3_12_1_ARBOSSTATE_SHA256}"), format!("storage mapping SHA256 {NITRO_V3_12_1_STORAGE_SHA256}")],
+            completeness: "exact_slot_locator; value must be fetched at parent anchor".into(),
         },
-        ReadSetRequest {
-            domain: "arbos_blockhashes".into(),
-            field: "l1_block_number".into(),
-            anchor: "parent_state".into(),
-            locator_known: false,
-            purpose: "decide whether RecordNewL1Block runs".into(),
-        },
+        known("arbos_blockhashes", "l1_block_number", "parent_state", "decide whether RecordNewL1Block runs", ARBOS_STATE_ACCOUNT, arbos_storage_slot(6, 0), vec!["Nitro v3.12.1 arbos/arbosState/arbosstate.go blockhashesSubspace=0x06".into(), format!("storage mapping SHA256 {NITRO_V3_12_1_STORAGE_SHA256}")]),
+        known("l2_pricing", "per_block_gas_limit", "parent_state", "UpdatePricingModel and block pricing configuration dependency", ARBOS_STATE_ACCOUNT, l2_slot(1), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go perBlockGasLimitOffset=1".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
+        known("l2_pricing", "base_fee_wei", "parent_state", "UpdatePricingModel input and observed baseFee state", ARBOS_STATE_ACCOUNT, l2_slot(2), vec!["Nitro v3.12.1 arbos/arbosState/arbosstate.go l2PricingSubspace=0x01".into(), "Nitro v3.12.1 arbos/l2pricing/l2pricing.go baseFeeWeiOffset=2".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}"), format!("storage mapping SHA256 {NITRO_V3_12_1_STORAGE_SHA256}")]),
+        known("l2_pricing", "gas_backlog", "parent_state", "UpdatePricingModel legacy-model dependency", ARBOS_STATE_ACCOUNT, l2_slot(4), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go gasBacklogOffset=4".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
+        known("l2_pricing", "pricing_inertia", "parent_state", "UpdatePricingModel legacy-model dependency", ARBOS_STATE_ACCOUNT, l2_slot(5), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go pricingInertiaOffset=5".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
+        known("l2_pricing", "speed_limit_per_second", "parent_state", "UpdatePricingModel legacy-model dependency", ARBOS_STATE_ACCOUNT, l2_slot(0), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go speedLimitPerSecondOffset=0".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
+        known("l2_pricing", "min_base_fee_wei", "parent_state", "UpdatePricingModel floor dependency", ARBOS_STATE_ACCOUNT, l2_slot(3), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go minBaseFeeWeiOffset=3".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
+        known("l2_pricing", "per_tx_gas_limit", "parent_state", "UpdatePricingModel and block pricing configuration dependency", ARBOS_STATE_ACCOUNT, l2_slot(7), vec!["Nitro v3.12.1 arbos/l2pricing/l2pricing.go perTxGasLimitOffset=7".into(), format!("l2pricing SHA256 {NITRO_V3_12_1_L2PRICING_SHA256}")]),
         ReadSetRequest {
             domain: "evm_context".into(),
             field: "parent_block_hash".into(),
             anchor: "canonical_parent_header".into(),
             locator_known: true,
             purpose: "EIP-2935 and L1 block-hash record input".into(),
+            physical_owner: None,
+            physical_slot: None,
+            source_refs: vec![format!("Nitro internal_tx SHA256 {NITRO_V3_12_1_INTERNAL_TX_SHA256}")],
+            completeness: "header input, not a storage slot".into(),
         },
-        ReadSetRequest {
-            domain: "retryables".into(),
-            field: "expiry_queue_and_ticket_accounts".into(),
-            anchor: "parent_state".into(),
-            locator_known: false,
-            purpose: "two ordered TryToReapOneRetryable calls".into(),
-        },
-        ReadSetRequest {
-            domain: "l2_pricing".into(),
-            field: "pricing_parameters_and_accumulators".into(),
-            anchor: "parent_state".into(),
-            locator_known: false,
-            purpose: "UpdatePricingModel(timePassed)".into(),
-        },
-        ReadSetRequest {
-            domain: "chain_config".into(),
-            field: "upgrade_schedule".into(),
-            anchor: "canonical_execution_config".into(),
-            locator_known: false,
-            purpose: "UpgradeArbosVersionIfNecessary".into(),
-        },
+        unknown("retryables", "expiry_queue_and_ticket_accounts", "parent_state", "two ordered TryToReapOneRetryable calls; queue indexes, expiry candidates, ticket storage, and possible refund accounts are dynamic"),
+        unknown("l2_pricing", "constraints_and_multigas_state", "parent_state", "UpdatePricingModel may traverse version-dependent constraint vectors and update multiple values"),
+        unknown("chain_config", "upgrade_schedule", "canonical_execution_config", "UpgradeArbosVersionIfNecessary"),
     ];
+    if eip2935 == Some(true) {
+        let slot = history_storage_slot(block_number.saturating_sub(1));
+        required_reads.push(known("eip2935_history", "parent_hash_history_ring_slot", "parent_state", "source-located EIP-2935 ring slot touched by ProcessParentBlockHash; observed posthoc only", HISTORY_STORAGE_ACCOUNT, slot, vec!["geth 5eee8f params/protocol_params.go HistoryStorageCodeArbitrum; modulo 0x5ffd0".into(), format!("protocol params SHA256 {GETH_HISTORY_PARAMS_SHA256}")]));
+    }
     Ok(Some(TransitionPlan {
-        model: "nitro_v3.9.6_startBlock_partial".into(),
+        model: format!("nitro_{}_startBlock_partial", binding.nitro_version.replace('.', "_")),
         block_number,
         parent_hash,
         source_lock_matches_allowlist: true,
@@ -629,9 +856,9 @@ mod posthoc_codec_tests {
 
     fn locked_binding(version: Option<u64>, old_l1: Option<u64>) -> TransitionBinding {
         TransitionBinding {
-            nitro_version: NITRO_V3_9_6.into(),
+            nitro_version: NITRO_V3_12_1.into(),
             internal_tx_source_sha256: B256::from_slice(
-                &alloy_primitives::hex::decode(NITRO_INTERNAL_TX_SHA256).unwrap(),
+                &alloy_primitives::hex::decode(NITRO_V3_12_1_INTERNAL_TX_SHA256).unwrap(),
             ),
             arbos_version: version,
             old_l1_block_number: old_l1,
@@ -716,6 +943,174 @@ mod posthoc_codec_tests {
         )
         .unwrap_err()
         .contains("digest"));
+    }
+
+    #[test]
+    fn source_bound_parent_readset_maps_observed_startblock_slots() {
+        assert_eq!(
+            arbos_storage_slot(0, 0).to_string(),
+            "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400"
+        );
+        assert_eq!(
+            arbos_storage_slot(1, 2).to_string(),
+            "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8202"
+        );
+        assert_eq!(
+            arbos_storage_slot(6, 0).to_string(),
+            "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600"
+        );
+        assert_eq!(
+            history_storage_slot(83_166_108).to_string(),
+            B256::from(U256::from(0x32b2c)).to_string()
+        );
+
+        let v: Value = serde_json::from_str(include_str!(
+            "../fixtures/arbos_typed_internal_posthoc.json"
+        ))
+        .unwrap();
+        let data =
+            alloy_primitives::hex::decode(v["data"].as_str().unwrap().strip_prefix("0x").unwrap())
+                .unwrap();
+        let plan = plan_start_block(
+            &data,
+            Some(&locked_binding(Some(61), Some(0x18ef671))),
+            v["block_number"].as_u64().unwrap(),
+            B256::ZERO,
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!plan.applied && !plan.qualified && !plan.node_version_bound);
+        let base_fee = plan
+            .required_reads
+            .iter()
+            .find(|r| r.field == "base_fee_wei")
+            .unwrap();
+        assert_eq!(
+            base_fee.physical_owner.as_deref(),
+            Some(ARBOS_STATE_ACCOUNT)
+        );
+        assert_eq!(base_fee.physical_slot.unwrap(), arbos_storage_slot(1, 2));
+        let history = plan
+            .required_reads
+            .iter()
+            .find(|r| r.field == "parent_hash_history_ring_slot")
+            .unwrap();
+        assert_eq!(
+            history.physical_owner.as_deref(),
+            Some(HISTORY_STORAGE_ACCOUNT)
+        );
+        assert_eq!(
+            history.physical_slot.unwrap(),
+            history_storage_slot(v["block_number"].as_u64().unwrap() - 1)
+        );
+        assert!(plan
+            .required_reads
+            .iter()
+            .any(|r| r.domain == "retryables" && !r.locator_known));
+    }
+
+    fn history_input() -> HistoryOnlyInput {
+        let owner = Address::from_slice(
+            &alloy_primitives::hex::decode(HISTORY_STORAGE_ACCOUNT.trim_start_matches("0x"))
+                .unwrap(),
+        );
+        let parent_hash = B256::from([0x11; 32]);
+        let anchor_number = 831_661_108;
+        HistoryOnlyInput {
+            client_version: TARGET_NITRO_CLIENT_VERSION.into(),
+            nitro_internal_tx_sha256: B256::from_slice(
+                &alloy_primitives::hex::decode(NITRO_V3_12_1_INTERNAL_TX_SHA256).unwrap(),
+            ),
+            geth_protocol_params_sha256: B256::from_slice(
+                &alloy_primitives::hex::decode(GETH_HISTORY_PARAMS_SHA256).unwrap(),
+            ),
+            arbos_version: TARGET_ARBOS_VERSION,
+            block_number: anchor_number + 1,
+            block_parent_hash: parent_hash,
+            parent_state_anchor_number: anchor_number,
+            parent_state_anchor_hash: parent_hash,
+            history_storage_owner: owner,
+            history_storage_code_hash: B256::from_slice(
+                &alloy_primitives::hex::decode(HISTORY_STORAGE_CODE_HASH.trim_start_matches("0x"))
+                    .unwrap(),
+            ),
+            history_slot: history_storage_slot(anchor_number),
+            history_pre_value: B256::from([0x22; 32]),
+            evidence_origin: HistoryEvidenceOrigin::CanonicalParentStateRead,
+        }
+    }
+
+    #[test]
+    fn actual_three_posthoc_history_writes_match_ring_slots_and_parent_hashes() {
+        let v: Value =
+            serde_json::from_str(include_str!("../fixtures/arbos_history_posthoc_trace.json"))
+                .unwrap();
+        assert_eq!(v["scope_complete"], false);
+        assert_eq!(v["readiness_class"], "posthoc_trace_only");
+        for observation in
+            serde_json::from_value::<Vec<PosthocHistoryObservation>>(v["observations"].clone())
+                .unwrap()
+        {
+            validate_posthoc_history_observation(&observation).unwrap();
+            assert_eq!(observation.after, observation.parent_hash);
+        }
+    }
+
+    #[test]
+    fn history_component_writes_only_throwaway_overlay_and_rejects_unanchored_inputs() {
+        let input = history_input();
+        let owner = input.history_storage_owner;
+        let key = (owner, input.history_slot);
+        let mut parent_storage = std::collections::HashMap::new();
+        parent_storage.insert(key, input.history_pre_value);
+        let (overlay, output) = apply_history_only_diagnostic(&input, &parent_storage).unwrap();
+        assert_eq!(overlay.get(&key), Some(&input.block_parent_hash));
+        assert_eq!(parent_storage.get(&key), Some(&input.history_pre_value));
+        assert!(output.history_component_applied);
+        assert!(!output.full_arbos_transition_applied);
+        assert!(!output.canonical_state_committed);
+        assert!(!output.qualified);
+
+        let mut bad = input.clone();
+        bad.parent_state_anchor_hash = B256::ZERO;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("anchor"));
+        let mut bad = input.clone();
+        bad.history_storage_code_hash = B256::ZERO;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("bytecode hash"));
+        let mut bad = input.clone();
+        bad.history_slot = B256::ZERO;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("slot"));
+        let mut bad = input.clone();
+        bad.history_storage_owner = Address::ZERO;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("owner"));
+        let mut bad = input.clone();
+        bad.history_pre_value = B256::ZERO;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("slot value"));
+        let mut bad = input.clone();
+        bad.arbos_version = 60;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("runtime context"));
+        let mut bad = input.clone();
+        bad.evidence_origin = HistoryEvidenceOrigin::PosthocTraceFixture;
+        assert!(apply_history_only_diagnostic(&bad, &parent_storage)
+            .unwrap_err()
+            .contains("posthoc"));
+        assert!(
+            apply_history_only_diagnostic(&input, &std::collections::HashMap::new())
+                .unwrap_err()
+                .contains("missing")
+        );
     }
 
     #[test]
