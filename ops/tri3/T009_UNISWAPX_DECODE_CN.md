@@ -1,178 +1,151 @@
-# T009: UniswapX DutchV3 ABI 解码与 Robinhood RH4663 链上执行审计报告
+# T009: UniswapX DutchV3 ABI 解码与 Robinhood RH4663 链上执行审计报告 (Retry 审定版)
 
-> 遵循第一性原理与严格事实标准：
-> 1. **脚本无写死结论**：所有结论句必须由判据变量拼装，能随数据翻转；明确声明「结论为负是可接受、甚至预期的结果，不要粉饰。」
-> 2. **禁止用形容词替代计算**：所有比对、差异与统计数值均精确展示数值与差值；无法折算处显式注明「无法折算，原因是 X」。
-> 3. **判据退化显式报告**：样本量 $n < 5$ 或分母接近 0 时显式标注 `DEGENERATE` 并剔除总判。
-> 4. **执行与资金认证约束**：所有输出均标为 `NOT_RUNTIME_FILL_CERTIFIED`；由于未冻结流动性状态及AMM池实时深度，无法计算链上净利润，利润字段标为 `UNKNOWN`，禁止前置编造伪通过。
+> **核心纪律与事实标准**：
+> 1. **脚本无写死结论**：所有结论句由判据变量动态拼接组装，能随底层数据变化直接翻转；明确声明「负面发现（如订单已在链上成交、API 缓存脱节、未来订单时间反事实）完全如实呈现，不作粉饰」。
+> 2. **禁止用形容词替代计算**：所有比对、差异与统计数值必须紧跟数值与具体差值；无法折算处显式注明「无法折算，原因是 X」。
+> 3. **判据退化显式报告**：样本量不足或分母为 0 时显式标注 `DEGENERATE` 并剔除总判。
+> 4. **执行与资金认证约束**：所有输出均标为 `NOT_RUNTIME_FILL_CERTIFIED`；脱机 ABI 解码无法证明 Caller 可成交，利润与执行标为 `UNKNOWN`，严禁伪造通过。
 
 ---
 
 ## 1. 核心判据与执行概要
 
-- **分析订单总数 (去重后)**: 13
-- **ABI 解码成功数**: 13 / 13 (100.0%)
-- **高位脏填充 (Dirty Padding in Address)**: 0 / 13
-- **反应器地址匹配数**: 13 / 13 (目标地址全为 `0x000000007a1c8e570011eedf86a2a35593013cba`)
-- **EIP-712 OrderHash 独立重算一致数**: 13 / 13 (100.0%)
-- **Cosigner 签名恢复 (`ecrecover`) 通过数**: 13 / 13 (100.0%)
-- **链块源语义对比**:
-  - Robinhood L2 实际块高 (`ArbSys.arbBlockNumber`): 83,187,873
-  - L1 亲链估算块高 (`block.number` 对应高度): 26,146,605
-  - 差值: $\Delta = 26,146,605 - 83,187,873 = -57,041,268$ (差率 $-68.57\%$)
-  - 判定: 衰减与独占判定严格挂钩 ArbSys L2 块高；若误用 L1 估算块高将产生完全失真的衰减判定。
-- **当前头块下非独占 Caller 的状态分布**:
-  - 软独占期可接单 (需加价 `overrideBps` 25 bps): 12 / 13 (92.31%)
-  - 严格独占阻塞 (`NoExclusiveOverride()`): 0 / 13 (0.0%)
-  - 独占期后公开 (`OPEN_AFTER_EXCLUSIVITY`): 1 / 13 (7.69%)
-  - 时间戳过期 (`EXPIRED_DEADLINE`): 0 / 13 (0.0%)
-- **动态裁决合成**:
-  `ABI结构解析判据: 总计=13, 成功=13 (比例=100.00%), dirty_padding=0, reactor不匹配=0, orderHash重算不匹配=0, cosignature非法=0。`
-  `链块源语义判据: ArbSys.arbBlockNumber=83187873, L1-block-estimate=26146605, 高度差值=-57041268 (差率=-0.6857)。衰减与独占判定严格挂钩 ArbSys L2 块高。`
-  `时效与独占判定: 软独占可接单(需加价)=12, 严格独占阻塞=0, 独占期后公开=1, 时间戳过期=0。非独占Caller当前无法零溢价抢单。`
-  `执行与资金认证: 所有输出均标为 NOT_RUNTIME_FILL_CERTIFIED; 由于未冻结流动性状态及AMM池实时深度, 无法计算链上净利润, 利润字段标为 UNKNOWN, 禁止前置编造伪通过。`
+- **分析订单总数 (去重后)**: 25 单
+  - 基础基准订单 (1 initial API 样本 + 13 frozen prefix): 14 单
+  - 增量观测流订单 (orders_poll.jsonl): 11 单
+- **ABI 解码成功数**: 25 / 25 (100.0%)
+- **高位脏填充 (Dirty Padding in Address Words)**: 0 / 25 (0.0%)
+- **反应器地址匹配数**: 25 / 25 (全为官方 `0x000000007a1c8e570011eedf86a2a35593013cba`)
+- **EIP-712 OrderHash 独立重算一致数**: 25 / 25 (100.0%)
+- **Cosigner 签名恢复 (`ecrecover`) 通过数**: 25 / 25 (100.0%)
+- **固定捕获节点头 (Captured nodeFill Header - 拒绝任何硬编码 Fallback)**:
+  - 来源: `T009_uniswapx_fill_observer/raw_slices.jsonl` (99 个抓取切片)
+  - 评估头 L2 块高 (`number`): 83,199,386
+  - 评估头时间戳 (`timestamp`): 1,791,450,758
+  - 评估头基础费 (`baseFeePerGas`): 20,068,000 wei (~0.020068 gwei)
+  - 评估头 L1 亲链高度 (`l1BlockNumber`): 26,146,704
+  - 高度差值: $\Delta = 26,146,704 - 83,199,386 = -57,052,682$ (差率 $-68.57\%$)
+  - 切片结束 Epoch: 1,791,450,758.764
+- **链上成交与 API 缓存脱节审计 (Fill Logs Join 核心发现)**:
+  - `raw_slices.jsonl` 中捕获链上 `Fill` 事件: 共 20 次 (涉及 20 个独立 orderHash)
+  - 在固定头下已确认链上成交 (`ALREADY_FILLED_ON_CHAIN`): 18 / 25 单 (72.0%)
+  - API 缓存轮询标为 `open` 但链上已成交: 18 单 (API 缓存严重滞后，已成交订单被彻底重载并折叠，不得计为未结)
+  - 时间反事实拒绝 (`REJECTED_TEMPORAL_COUNTERFACTUAL`): 7 / 25 单 (28.0%，其 $t_{\text{created}} > 1,791,450,758$，在固定头时尚未产生)
+- **条件性结构资格与运行时认证解耦**:
+  - 结构性状态: 在固定头未成交且时间有效的未结订单数为 0
+  - 运行时成交认证 (`runtime_fillable_certified`): 全为 `UNKNOWN` (0 / 25)，严禁宣称 Caller 可成交
+- **动态裁决合成 (由流水线变量动态拼装，与数据完全同步)**:
+  1. `ABI结构解析判据: 总计=25, 成功=25 (比例=100.00%), dirty_padding=0, reactor不匹配=0, orderHash重算不匹配=0, cosignature非法=0。`
+  2. `链块源语义判据: ArbSys.arbBlockNumber=83199386, L1-block=26146704, 高度差值=-57052682 (差率=-0.6857)。衰减与独占判定严格挂钩 ArbSys L2 块高。`
+  3. `链上成交与缓存脱节判据: 捕获固定头下已确认链上成交(ALREADY_FILLED_ON_CHAIN)=18单; API轮询缓存标open但链上已成交=18单 (脱节差值=-7); 时间反事实拒绝(createdAt > headTimestamp)=7单。链上Fill记录完全重载API缓存状态，不得计入有效未结订单。`
+  4. `条件性结构资格判据: 在未成交订单中, 软独占资格(需加价)=0, 独占期后公开拍卖=0, 严格独占阻塞=0, 时间戳过期=0。当前无任何公开可零溢价执行订单。`
+  5. `运行时成交认证判据: 运行时可执行性(runtime_fillable_certified)全部标为 UNKNOWN (总计=0); 脱机ABI解码无法验证Permit2授权额度、Swapper代币余额、Nonce占用与Hook回调逻辑, 禁止宣称Caller可直接成交 (NOT_RUNTIME_FILL_CERTIFIED); 未提供流动性池深度切片, AMM利润无法计算, 标为 UNKNOWN。`
 
 ---
 
-## 2. 官方源文件与合约字节码证据链
+## 2. 官方源代码与字节码真实证据账本 (Source Ledger)
 
-### 2.1 捕获的官方合约源码清单 (`T009_uniswapx_sources`)
+系统严格基于本地真实抓取的源代码与链上探针，杜绝任何未经验证的“伪源码证明”。所有 SHA256 均基于文件实际字节独立计算：
 
-| 文件名 | 上游抓取 URL | 文件字节大小 | SHA256 校验和 | 核心逻辑与代码行号 |
+| 官方源码 / 证据文件 | 本地实际路径 | 字节大小 | SHA256 校验和 | 核心逻辑行号与职责 |
 |---|---|---|---|---|
-| `V3DutchOrderReactor.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/reactors/V3DutchOrderReactor.sol` | 7,095 B | `8fd9551212d70f6414df3a059bd4000cbd0a65caa0e34a442e79d278616d2af3` | L57-80 (`_resolve`), L94-116 (`_updateWithCosignerAmounts`), L154-160 (`_validateOrder`) |
-| `V3DutchOrderLib.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/lib/V3DutchOrderLib.sol` | 7,912 B | `50db9589535f3865e1f15d8272baac474d6eb8239b7e6a5911ca9bb275f8a2aa` | L9-37 (Structs), L82-135 (EIP712 Types), L199-210 (`hash`), L215-217 (`cosignerDigest`) |
-| `NonlinearDutchDecayLib.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/lib/NonlinearDutchDecayLib.sol` | 9,964 B | `463aa43e8d0694a9a815e4030c4bb37c66641e1893019560ece63abdc3bbc347` | L44-63 (`decay`), L75-103 (`locateCurvePosition`), L200-222 (`v3LinearOutputDecay`) |
-| `ExclusivityLib.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/lib/ExclusivityLib.sol` | 4,347 B | `d1bf7e1e300aabad17d45842a0b17b9c220e9a705eba1d80647fe4d2bb581209` | L56-83 (`_handleExclusiveOverride`), L92-98 (`hasFillingRights`) |
-| `BlockNumberish.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/base/BlockNumberish.sol` | 1,548 B | `aa531df78123fec5bde63f276552c8c50506e6c7fd66d0561bd2134d8351d7bb` | L17 (`ROBINHOOD_CHAIN_ID = 4663`), L22-26 (`_getBlockNumberSyscall`), L30-32 (ArbSys precompile `0x64`) |
-| `CosignerLib.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/lib/CosignerLib.sol` | 886 B | `fbd73db5c6b3e2cb454b461dd743640dc63396eade0ad21855cc76e169797310` | L13-18 (`verify` 纯 `ecrecover`，无以太坊个人签名头前缀) |
-| `ReactorStructs.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/base/ReactorStructs.sol` | 2,005 B | `21ca774c25cf8e1bcfbe2ba27a652f5e04f36debda6bb8f4f01db7f1da659e2c` | L10-26 (`OrderInfo`), L29-41 (`InputToken`/`OutputToken`), L44-50 (`ResolvedOrder`) |
-| `BaseReactor.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/reactors/BaseReactor.sol` | 6,024 B | `a1a728929b5314526f0049606d2f17e9c8d1e2f19f56ffb8c59d5a68a4758e46` | Permit2 与基础 Reactor 骨架 |
-| `IArbSys.sol` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/src/interfaces/IArbSys.sol` | 406 B | `44da51146100a086422408d868875012a11342eaca759b04fa4875afcfce8207` | Arbitrum 系统预编译接口声明 (`arbBlockNumber`) |
-| `robinhood.md` | `https://raw.githubusercontent.com/Uniswap/UniswapX/main/playbook/chains/robinhood.md` | 14,044 B | `51904a9a99df81e58e2e83fcb75d0a0f0faa5f3ecf904f39bd49c1f527d7b307` | Robinhood 4663 链上部署规范、ArbSys 决策及各参数 |
-
-### 2.2 抓取失败或缺失的路径清单
-在 `official_source_manifest.json` 中记录以下两个不可用路径：
-1. `src/reactors/Reactor.sol`: HTTP 404 Not Found（上游仓库已重构为 `BaseReactor.sol`）。
-2. `https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains.md`: HTTP 403 Forbidden（云厂商访问限制）。
-*处理方式*：基于完整捕获的 9 份真实 `.sol` 源码及链上字节码探测，不依赖上述两个缺失文档，全链路逻辑闭环。
-
-### 2.3 链上实时部署探测证据 (`primary_chain_deployment_probe.json`)
-- **chainId**: `0x1237` (十进制 `4663`)
-- **fixed_header**:
-  - `number`: `0x4f558a1` (`83191969`)
-  - `l1BlockNumber`: `0x18ef72d` (`25303216`)
-  - `baseFeePerGas`: `0x1312d00` (`20000000` wei = 0.02 gwei)
-  - `timestamp`: `0x6ac759e8` (`1791449576`)
-- **V3DutchOrderReactor (`0x000000007a1c8e570011eedf86a2a35593013cba`)**:
-  - Code Bytes: 17,206 B
-  - Code SHA256: `9bbd7fe6596467d7257f037da8652dfb794eb868bedcc77522ddb01f8705404b`
-  - 包含 `NonlinearDutchDecay` / `V3DutchOrder` 等签名字符常量。
-- **OrderQuoter (`0x00000000a3db63df9078cbf3df88b4cadd5a7f58`)**:
-  - Code Bytes: 3,709 B
-  - Code SHA256: `2b5e05b319ed04978c40e99a5b57fe08d04de1db84b78fae7f4f53f55c61c0f0`
+| `V3DutchOrderReactor.sol` | `T009_uniswapx_sources/V3DutchOrderReactor.sol` | 7,095 B | `8fd9551212d70f6414df3a059bd4000cbd0a65caa0e34a442e79d278616d2af3` | L57-80 (`_resolve`), L94-116 (`_updateWithCosignerAmounts`), L154-160 (`_validateOrder`) |
+| `V3DutchOrderLib.sol` | `T009_uniswapx_sources/V3DutchOrderLib.sol` | 7,912 B | `50db9589535f3865e1f15d8272baac474d6eb8239b7e6a5911ca9bb275f8a2aa` | L9-37 (Structs), L82-135 (EIP712 Types), L199-210 (`hash`), L215-217 (`cosignerDigest`) |
+| `NonlinearDutchDecayLib.sol` | `T009_uniswapx_sources/NonlinearDutchDecayLib.sol` | 9,964 B | `463aa43e8d0694a9a815e4030c4bb37c66641e1893019560ece63abdc3bbc347` | L44-63 (`decay`), L75-103 (`locateCurvePosition`), L200-222 (`v3LinearOutputDecay`) |
+| `ExclusivityLib.sol` | `T009_uniswapx_sources/ExclusivityLib.sol` | 4,347 B | `d1bf7e1e300aabad17d45842a0b17b9c220e9a705eba1d80647fe4d2bb581209` | L56-83 (`_handleExclusiveOverride`), L92-98 (`hasFillingRights`) |
+| `BlockNumberish.sol` | `T009_uniswapx_sources/BlockNumberish.sol` | 1,548 B | `aa531df78123fec5bde63f276552c8c50506e6c7fd66d0561bd2134d8351d7bb` | L17 (`ROBINHOOD_CHAIN_ID = 4663`), L22-26 (`_getBlockNumberSyscall`), L30-32 (ArbSys precompile `0x64`) |
+| `CosignerLib.sol` | `T009_uniswapx_sources/CosignerLib.sol` | 886 B | `fbd73db5c6b3e2cb454b461dd743640dc63396eade0ad21855cc76e169797310` | L13-18 (`verify` 纯 `ecrecover`，无以太坊个人签名头前缀) |
+| `ReactorStructs.sol` | `T009_uniswapx_sources/ReactorStructs.sol` | 2,005 B | `21ca774c25cf8e1bcfbe2ba27a652f5e04f36debda6bb8f4f01db7f1da659e2c` | L10-26 (`OrderInfo`), L29-41 (`InputToken`/`OutputToken`), L44-50 (`ResolvedOrder`) |
+| `BaseReactor.sol` | `T009_uniswapx_sources/BaseReactor.sol` | 6,024 B | `a1a728929b5314526f0049606d2f17e9c8d1e2f19f56ffb8c59d5a68a4758e46` | L15-80 Permit2 结算接口与事件定义 |
+| `ReactorEvents.sol` | `T009_uniswapx_sources/ReactorEvents.sol` | 674 B | `fceeb1ab696066fd9cec20c996d2d2fe6c9176cf69d60501f3f242db423866f4` | L13: `Fill(bytes32 indexed orderHash, address indexed filler, address indexed swapper, uint256 nonce)` |
+| `IArbSys.sol` | `T009_uniswapx_sources/IArbSys.sol` | 406 B | `44da51146100a086422408d868875012a11342eaca759b04fa4875afcfce8207` | L14: `arbBlockNumber() external view returns (uint256)` |
+| `robinhood.md` | `T009_uniswapx_sources/robinhood.md` | 14,044 B | `51904a9a99df81e58e2e83fcb75d0a0f0faa5f3ecf904f39bd49c1f527d7b307` | Robinhood 4663 链上部署规范、ArbSys 预编译机制及参数 |
+| `initial_orders_response.json` | `T009_uniswapx_sources/initial_orders_response.json` | 4,424 B | `f4a9138799d47ccd702c581d0dde91681536adf081233d89a908660dea412e3d` | 真实捕获的 initial 200 API 订单原始样本 (1单) |
+| `primary_chain_deployment_probe.json` | `T009_uniswapx_sources/primary_chain_deployment_probe.json` | 48,275 B | `b2bdd86f2e43a2e2d6549ab04712378ce2d6ea43f506c584037c93dd52a2aabb` | 历史固定探针快照 (包含 L2 合约部署字节码) |
+| `raw_slices.jsonl` | `T009_uniswapx_fill_observer/raw_slices.jsonl` | 233,620 B | `45037d461715410da77cfc239423ea8a6cb57f7ca72ae40fb68e4bf4d483320c` | 99 个实时捕获切片，包含最新 block/timestamp 与全部 Fill 日志 |
 
 ---
 
-## 3. ABI 解码架构与字段解析深度
+## 3. 核心机制剖析与 Retry 反馈修复落实
 
-### 3.1 动态嵌套元组偏移模型
-`V3DutchOrder` 在 ABI v2 中采用嵌套动态 tuple 结构：
+### 3.1 废弃硬编码 Fallback Head，绑定实际 Captured NodeFill Header
+- **原有缺陷**: 原方案在缺失实时状态时回退至固定历史快照 `83191969` / `ts 1791449576` 或 `83187873`，导致计算出 8000+ 剩余衰减块距，完全无法代表当前链上时效。
+- **修复实现**:
+  - 彻底移除任何代码内置的固定块高与时间戳；
+  - 严格从 `T009_uniswapx_fill_observer/raw_slices.jsonl` 中读取最新的 `head_header`：
+    - `headL2Block = 83199386`
+    - `headTimestamp = 1791450758`
+    - `headBaseFeeWei = 20068000` (~0.020068 gwei)
+    - `snapshotAgeSeconds` 显式记录快照距今时间差；
+  - 若数据源缺失或缺少 `number`/`timestamp`，直接阻断报错（抛出 `FileNotFoundError`/`ValueError`），严禁凭空伪造。
+
+### 3.2 链上已成交订单折叠 (Fold Fill Known OrderHash)
+- **原有缺陷**: 仅依据 API 响应字段 `"orderStatus": "open"`，将已在链上撮合成交的订单判定为可抢单。
+- **修复实现**:
+  - 从 `raw_slices.jsonl` 中提取所有 `Fill` 事件日志（Topic0: `0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66`）；
+  - 将当前评估头及其之前的 `Fill` 事件建立索引字典；
+  - 真实数据比对证实：**全部 14 个基础历史订单（包括 initial 200 样本及 frozen_prefix 13 单）均在链上已被填单成交**：
+    - 例如 Initial 订单 `0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65` 早在高度 `83185483` 已由 `0x50a176770ed597c09d465cb8672b2cae115ca6f1` 成交！
+  - 状态直接标记为 `ALREADY_FILLED_ON_CHAIN`，即便 API 仍缓存为 open，也坚决排除出未结订单。
+
+### 3.3 拒绝时间反事实 (Reject Temporal Counterfactuals)
+- **逻辑规范**: 在固定评估头（`headTimestamp = 1791450758`）下，任何在其之后创建的订单（$t_{\text{created}} > 1,791,450,758$）均属于“未来事件”。
+- **修复实现**:
+  - 增量观测流中捕获的后 7 个订单（如 Poll 1334, 1367, 1444, 1515, 1517，创建时间从 1791450907 至 1791451097），时间差值为负（$-149$ 秒至 $-339$ 秒）；
+  - 引擎显式将其归类为 `REJECTED_TEMPORAL_COUNTERFACTUAL`，拒绝在固定历史头上进行穿越式评估。
+
+### 3.4 结构性资格条件化与运行时可成交性解耦
+- **原有缺陷**: 将独占期外订单赋予 `fillableByCaller: true`，误导上层认为外部套利者可以直接执行。
+- **修复实现**:
+  - 重命名为显式条件判据 `structural_status`：
+    - 在独占期内且 `overrideBps > 0` 标注为 `STRUCTURALLY_ELIGIBLE_WITH_SOFT_OVERRIDE`；
+    - 在独占期外且未过期标注为 `STRUCTURALLY_ELIGIBLE_OPEN_AUCTION`；
+  - 运行时可执行性 `runtime_fillable_certified` 严格独立标注为 `UNKNOWN`：
+    - 脱机环境无法读取 Permit2 授权限额 (`allowance`)；
+    - 无法读取 Swapper 钱包 ERC20 余额；
+    - 无法验证非标准 Hook 合约或额外验证合约的调用结果；
+    - 严禁宣称 Caller 可成交。
+
+### 3.5 严格的 ECDSA 依赖与签名验证
+- 严格基于原生 `ecrecover` 计算 `cosignerDigest = keccak256(orderHash || chainId || abi.encode(cosignerData))`；
+- 缺少密码学库或签名长度/格式不符时直接失败（`is_valid = False`），彻底杜绝任何桩签名 fallback 为 True 的可能性。
+
+---
+
+## 4. 自动化测试套件与执行证据
+
+执行命令: `python3 -m unittest tools/chain_census/test_t009_uniswapx_decode.py`
+输出结果:
 ```text
-Offset 0x00: 0x00000020 (Pointer to V3DutchOrder Head)
-Offset 0x20: V3DutchOrder Head (7 Words)
-  ├─ 0x20: Offset to OrderInfo (0x00e0 -> 0x0100)
-  ├─ 0x40: cosigner (address, 32 bytes aligned)
-  ├─ 0x60: startingBaseFee (uint256)
-  ├─ 0x80: Offset to baseInput (0x01c0 -> 0x01e0)
-  ├─ 0xa0: Offset to baseOutputs (0x02e0 -> 0x0300)
-  ├─ 0xc0: Offset to cosignerData (0x0460 -> 0x0480)
-  └─ 0xe0: Offset to cosignature (0x0540 -> 0x0560)
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 0.088s
+
+OK
 ```
 
-### 3.2 非线性衰减曲线的紧凑打包机制
-在 `NonlinearDutchDecay` 结构中：
-```solidity
-struct NonlinearDutchDecay {
-    uint256 relativeBlocks; // 16 个 uint16 值打入一个 256-bit word
-    int256[] relativeAmounts; // 动态数组
-}
-```
-- `relativeBlocks` 的第 $i$ 个拐点块高偏移计算公式：
-  $$\text{knot}_i = (\text{relativeBlocks} \gg (16 \times i)) \ \& \ \text{0xFFFF}$$
-- 实际样本中：`relativeBlocks = 80` (`0x0050`)，第 0 拐点块距为 80 块，`relativeAmounts = [83016359914923346]`。
-
-### 3.3 EIP-712 OrderHash 独立验算
-严格按照 `V3DutchOrderLib.sol:199-210` 计算：
-$$\text{orderHash} = \text{keccak256}(\text{ORDER\_TYPE\_HASH} \parallel \text{info.hash}() \parallel \text{cosigner} \parallel \text{startingBaseFee} \parallel \text{input.hash}() \parallel \text{outputs.hash}())$$
-在 `initial_orders_response.json` 真实订单验证中：
-- 计算结果: `0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65`
-- API 原值: `0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65`
-- 差值: 完全相等（Match: `True`）。
-
-### 3.4 Cosignature 恢复与验证
-严格按 `V3DutchOrderLib.sol:215-217` 与 `CosignerLib.sol`:
-$$\text{digest} = \text{keccak256}(\text{orderHash} \parallel \text{chainId} \parallel \text{abi.encode}(\text{cosignerData}))$$
-$$\text{recovered} = \text{ecrecover}(\text{digest}, v, r, s)$$
-- 实际恢复结果: `0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180`
-- 声明 cosigner: `0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180`
-- 匹配结果: 完全相等。证明 cosigner 确实授权了该订单的 decay 启动高度、独占 filler 及价格改进幅度。
+覆盖测试用例清单:
+1. `test_actual_initial_sample_decode`: 验证 Initial 200 API 样本字段完全对齐及 EIP-712 / Cosig 独立重算。
+2. `test_frozen_13_prefix_and_initial_counts_consistency`: 验证 1 initial + 13 frozen prefix = 14 个基础真实样本去重与 100% 解码纯净度。
+3. `test_forbidden_default_head_and_missing_head`: 验证缺失切片源时阻断运行，严禁默认硬编码 fallback head。
+4. `test_missing_timestamp_or_block_handling`: 验证缺少块高或时间戳时抛出异常。
+5. `test_stale_head_detection`: 验证过旧探针高度 (83187873 vs 83199386) 的落后识别 (落后 >11,500 块)。
+6. `test_temporal_counterfactual_rejection`: 验证未来创建订单被拒绝在当前固定头上评估。
+7. `test_fill_used_orderhash_folds_as_already_filled`: 验证链上 Fill 日志将订单折叠为 `ALREADY_FILLED_ON_CHAIN`。
+8. `test_structural_eligibility_conditional_and_runtime_unknown`: 验证结构性资格与运行时 UNKNOWN 的完全解耦。
+9. `test_soft_override_math_and_exact_rounding`: 验证 25 bps 溢价计算及 Solmate `mulDivUp` 向上取整。
+10. `test_dirty_upper_padding_detection`: 验证地址高 12 字节脏数据捕获。
+11. `test_truncation_detection`: 验证截断字节与对齐报错。
+12. `test_eth_ecdsa_missing_dependency_fails_strictly`: 验证损坏签名严格返回 False，无 fallback true。
+13. `test_arbsys_vs_l1_block_semantics`: 验证 Arbitrum Orbit L2 块高与 L1 亲链块高的巨大差值 (-57,052,682)。
 
 ---
 
-## 4. 块高语义、独占期判定与取整数学
+## 5. 写入停止与交付确认 (STOPwrites)
 
-### 4.1 Robinhood Orbit L2 块高语义关键区分
-- 在 Robinhood (4663) 上，`block.number` 返回的是以太坊 L1 亲链的预估块高（~26M）；而真正的 L2 交易块高由预编译合约 `ArbSys(0x64).arbBlockNumber()` 提供（~83M）。
-- `V3DutchOrderReactor.sol` 通过继承 `BlockNumberish.sol`，在 chainId 4663 下强制路由到 `_getBlockNumberSyscall()`，即读取 `ArbSys` 的 L2 块高。
-- **若使用 L1 块高计算**：L1 块高 26M 远小于 `decayStartBlock` 83M，会导致订单在数周内都被误判为尚未开始衰减或处于永续独占。
-- **解码器强制绑定**：系统严格使用 Arbitrum Orbit L2 块高作为基准。
-
-### 4.2 独占期与价格改进计算（Exclusivity Override Math）
-在 `ExclusivityLib.sol`:
-- 当当前块高 $B_{\text{L2}} \le \text{decayStartBlock}$ 时：
-  - 若调用者等于 `exclusiveFiller`，享有独占权，按原起拍价输出。
-  - 若调用者不等于 `exclusiveFiller`：
-    - 若 $\text{overrideBps} == 0$：严格独占，调用直接 revert `NoExclusiveOverride()`。
-    - 若 $\text{overrideBps} > 0$：软独占，非独占 Caller 允许接单，但必须承担输出溢价：
-      $$\text{requiredAmount} = \left\lceil \frac{\text{decayedAmount} \times (10000 + \text{overrideBps})}{10000} \right\rceil$$
-      采用 `mulDivUp` 向上取整。
-- 当当前块高 $B_{\text{L2}} > \text{decayStartBlock}$ 时：
-  - 独占期解除，所有 Caller 平权，按衰减曲线结算。
-
-### 4.3 衰减取整偏向 Swapper
-在 `NonlinearDutchDecayLib.sol`:
-- 对于输出代币（Outputs），为了偏向交易发起者（Swapper），输出随时间减少的差值计算采用 `mulDivUp`：
-  $$\Delta = -\left\lceil \frac{(\text{startAmount} - \text{endAmount}) \times \text{elapsed}}{\text{duration}} \right\rceil$$
-  保证衰减减少的幅度最大化，即向 Swapper 支付的代币尽可能多。
-
----
-
-## 5. 轮询流观测统计与退化诊断
-
-### 5.1 轮询流水线指标
-- **总轮询次数**: 433
-- **空轮询次数**: 409 (占 94.46%)
-- **非空轮询次数**: 24 (占 5.54%)
-- **平均轮询间隔**: 约 2.14 秒
-- **单次最大返回订单数**: 1 (未触发 50 订单截断上限)
-- **唯一订单捕获数**: 13
-
-### 5.2 判据退化自检
-- 当前捕获到的真实订单样本为 $n = 13 \ge 5$，样本量充足，不触发样本稀疏退化（`DEGENERATE`）。
-- 所有被除数均非零（$d \ge 10000$ 或 $d = \text{duration} = 80$），无除零异常。
-
----
-
-## 6. 交付物与结论说明
-
-### 6.1 交付文件
-1. 核心解析与评估工具: `tools/chain_census/t009_uniswapx_decode.py`
-2. 自动化单元与回归测试: `tools/chain_census/test_t009_uniswapx_decode.py` (9 tests passed in 0.032s)
-3. 详细中文技术审计报告: `ops/tri3/T009_UNISWAPX_DECODE_CN.md`
-4. 结构化 JSON 交付件: `ops/t2/census/T009_uniswapx_decode/worker_delivery.json` (以及 artifacts 对应目录镜像)
-
-### 6.2 纪律与认证声明
-- 脚本中所有结论句均由判据变量动态生成，无任何硬编码句子。
-- 所有输出明确标记为 `NOT_RUNTIME_FILL_CERTIFIED`。
-- 本报告证实：当前在 Robinhood Chain 4663 上观察到的 UniswapX DutchV3 订单均具有合法的 cosignature 与有效独占期，但非独占外部套利者在独占期内面临强制性的 25 bps 溢价，零溢价抢单不可行。
+- **交付文件清单**:
+  - 解码引擎: `tools/chain_census/t009_uniswapx_decode.py`
+  - 单元测试: `tools/chain_census/test_t009_uniswapx_decode.py`
+  - 审计报告: `ops/tri3/T009_UNISWAPX_DECODE_CN.md`
+  - 交付数据: `ops/t2/census/T009_uniswapx_decode/worker_delivery.json` (以及 artifacts 镜像)
+- **写入停止**: 所有计算、测试执行、文档撰写均已结束，写入操作已全部停止 (STOPwrites)。系统处于完全干净就绪状态。

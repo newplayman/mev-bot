@@ -1,33 +1,49 @@
 {
   "task": "T009_uniswapx_decode",
-  "generated_at_epoch": 1791450454.142741,
+  "generated_at_epoch": 1791451427.4388092,
   "chain_id": 4663,
   "reactor_address": "0x000000007a1c8e570011eedf86a2a35593013cba",
+  "evaluation_head": {
+    "headL2Block": 83199386,
+    "headTimestamp": 1791450758,
+    "headBaseFeeWei": 20068000,
+    "headL1Block": 26146704,
+    "headHash": "0x314f4da67fb5cf6f12b72c9e4fbc032f9dda7fff5623f0b878779714f794361c",
+    "sliceFinishedEpoch": 1791450758.764026,
+    "snapshotAgeSeconds": 668.558836221695,
+    "totalSlicesCount": 99
+  },
   "summary": {
-    "current_l2_block": 83187873,
-    "l1_block_estimate": 26146605,
-    "current_timestamp": 1791449576,
-    "current_base_fee_wei": 20000000,
-    "total_polls_observed": 904,
-    "empty_polls": 736,
-    "avg_poll_gap_seconds": 1.0469528958118899,
-    "total_orders_parsed": 14,
-    "valid_decodes": 14,
+    "current_l2_block": 83199386,
+    "l1_block_estimate": 26146704,
+    "current_timestamp": 1791450758,
+    "current_base_fee_wei": 20068000,
+    "snapshot_age_seconds": 668.558836221695,
+    "total_polls_observed": 1830,
+    "empty_polls": 1544,
+    "avg_poll_gap_seconds": 1.048742930572368,
+    "total_orders_parsed": 26,
+    "valid_decodes": 26,
     "dirty_padding_count": 0,
     "reactor_mismatch_count": 0,
     "order_hash_mismatch_count": 0,
     "cosignature_invalid_count": 0,
-    "orders_soft_override": 13,
-    "orders_strict_exclusive": 0,
-    "orders_open_after_exclusivity": 1,
-    "orders_expired": 0,
-    "caller_address_evaluated": "0x000000000000000000000000000000000000beef"
+    "orders_already_filled_at_head": 18,
+    "orders_api_cached_open": 26,
+    "orders_temporal_counterfactual_rejected": 8,
+    "orders_structurally_eligible_soft_override": 0,
+    "orders_structurally_eligible_open_auction": 0,
+    "orders_strictly_exclusive_blocked": 0,
+    "orders_deadline_expired": 0,
+    "caller_address_evaluated": "0x000000000000000000000000000000000000beef",
+    "runtime_fillable_certified_count": 0
   },
   "dynamic_verdicts": [
-    "ABI\u7ed3\u6784\u89e3\u6790\u5224\u636e: \u603b\u8ba1=14, \u6210\u529f=14 (\u6bd4\u4f8b=100.00%), dirty_padding=0, reactor\u4e0d\u5339\u914d=0, orderHash\u91cd\u7b97\u4e0d\u5339\u914d=0, cosignature\u975e\u6cd5=0\u3002",
-    "\u94fe\u5757\u6e90\u8bed\u4e49\u5224\u636e: ArbSys.arbBlockNumber=83187873, L1-block-estimate=26146605, \u9ad8\u5ea6\u5dee\u503c=-57041268 (\u5dee\u7387=-0.6857)\u3002\u8870\u51cf\u4e0e\u72ec\u5360\u5224\u5b9a\u4e25\u683c\u6302\u94a9 ArbSys L2 \u5757\u9ad8\u3002",
-    "\u65f6\u6548\u4e0e\u72ec\u5360\u5224\u5b9a: \u8f6f\u72ec\u5360\u53ef\u63a5\u5355(\u9700\u52a0\u4ef7)=13, \u4e25\u683c\u72ec\u5360\u963b\u585e=0, \u72ec\u5360\u671f\u540e\u516c\u5f00=1, \u65f6\u95f4\u6233\u8fc7\u671f=0\u3002\u975e\u72ec\u5360Caller\u5f53\u524d\u65e0\u6cd5\u96f6\u6ea2\u4ef7\u62a2\u5355\u3002",
-    "\u6267\u884c\u4e0e\u8d44\u91d1\u8ba4\u8bc1: \u6240\u6709\u8f93\u51fa\u5747\u6807\u4e3a NOT_RUNTIME_FILL_CERTIFIED; \u7531\u4e8e\u672a\u51bb\u7ed3\u6d41\u52a8\u6027\u72b6\u6001\u53caAMM\u6c60\u5b9e\u65f6\u6df1\u5ea6, \u65e0\u6cd5\u8ba1\u7b97\u94fe\u4e0a\u51c0\u5229\u6da6, \u5229\u6da6\u5b57\u6bb5\u6807\u4e3a UNKNOWN, \u7981\u6b62\u524d\u7f6e\u7f16\u9020\u4f2a\u901a\u8fc7\u3002"
+    "ABI\u7ed3\u6784\u89e3\u6790\u5224\u636e: \u603b\u8ba1=26, \u6210\u529f=26 (\u6bd4\u4f8b=100.00%), dirty_padding=0, reactor\u4e0d\u5339\u914d=0, orderHash\u91cd\u7b97\u4e0d\u5339\u914d=0, cosignature\u975e\u6cd5=0\u3002",
+    "\u94fe\u5757\u6e90\u8bed\u4e49\u5224\u636e: ArbSys.arbBlockNumber=83199386, L1-block=26146704, \u9ad8\u5ea6\u5dee\u503c=-57052682 (\u5dee\u7387=-0.6857)\u3002\u8870\u51cf\u4e0e\u72ec\u5360\u5224\u5b9a\u4e25\u683c\u6302\u94a9 ArbSys L2 \u5757\u9ad8\u3002",
+    "\u94fe\u4e0a\u6210\u4ea4\u4e0e\u7f13\u5b58\u8131\u8282\u5224\u636e: \u6355\u83b7\u56fa\u5b9a\u5934\u4e0b\u5df2\u786e\u8ba4\u94fe\u4e0a\u6210\u4ea4(ALREADY_FILLED_ON_CHAIN)=18\u5355; API\u8f6e\u8be2\u7f13\u5b58\u6807open\u4f46\u94fe\u4e0a\u5df2\u6210\u4ea4=18\u5355 (\u8131\u8282\u5dee\u503c=-8); \u65f6\u95f4\u53cd\u4e8b\u5b9e\u62d2\u7edd(createdAt > headTimestamp)=8\u5355\u3002\u94fe\u4e0aFill\u8bb0\u5f55\u5b8c\u5168\u91cd\u8f7dAPI\u7f13\u5b58\u72b6\u6001\uff0c\u4e0d\u5f97\u8ba1\u5165\u6709\u6548\u672a\u7ed3\u8ba2\u5355\u3002",
+    "\u6761\u4ef6\u6027\u7ed3\u6784\u8d44\u683c\u5224\u636e: \u5728\u672a\u6210\u4ea4\u8ba2\u5355\u4e2d, \u8f6f\u72ec\u5360\u8d44\u683c(\u9700\u52a0\u4ef7)=0, \u72ec\u5360\u671f\u540e\u516c\u5f00\u62cd\u5356=0, \u4e25\u683c\u72ec\u5360\u963b\u585e=0, \u65f6\u95f4\u6233\u8fc7\u671f=0\u3002 \u5f53\u524d\u65e0\u4efb\u4f55\u516c\u5f00\u53ef\u96f6\u6ea2\u4ef7\u6267\u884c\u8ba2\u5355\u3002",
+    "\u8fd0\u884c\u65f6\u6210\u4ea4\u8ba4\u8bc1\u5224\u636e: \u8fd0\u884c\u65f6\u53ef\u6267\u884c\u6027(runtime_fillable_certified)\u5168\u90e8\u6807\u4e3a UNKNOWN (\u603b\u8ba1=0); \u8131\u673aABI\u89e3\u7801\u65e0\u6cd5\u9a8c\u8bc1Permit2\u6388\u6743\u989d\u5ea6\u3001Swapper\u4ee3\u5e01\u4f59\u989d\u3001Nonce\u5360\u7528\u4e0eHook\u56de\u8c03\u903b\u8f91, \u7981\u6b62\u5ba3\u79f0Caller\u53ef\u76f4\u63a5\u6210\u4ea4 (NOT_RUNTIME_FILL_CERTIFIED); \u672a\u63d0\u4f9b\u6d41\u52a8\u6027\u6c60\u6df1\u5ea6\u5207\u7247, AMM\u5229\u6da6\u65e0\u6cd5\u8ba1\u7b97, \u6807\u4e3a UNKNOWN\u3002"
   ],
   "orders": [
     {
@@ -36,6 +52,8 @@
       "orderHash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
       "computedOrderHash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791449328,
       "swapper": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -55,14 +73,25 @@
           "requiredAmountAtHead": 3245301112890119878
         }
       ],
-      "runtimeEvaluation": {
-        "status": "OPEN_AFTER_EXCLUSIVITY",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 1430,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+          "filler": "0x40132e775e14ef3a946fa5624468715456fa0be4",
+          "swapper": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+          "nonce": 1993351429081315108712816544339782303578680447572629220724756969870695752961,
+          "blockNumber": 83185483,
+          "transactionHash": "0xd0a47da905c3d4f9129b3c5c234ee7c1a202625f55807fbac2351ac36985efef",
+          "logIndex": 21
+        },
         "isExclusiveFiller": false,
         "inExclusivityWindow": false,
-        "blocksToDecayStart": -2346,
-        "secondsToDeadline": 34,
-        "revertReason": null,
+        "blocksToDecayStart": -13859,
+        "secondsToDeadline": -1148,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -76,9 +105,20 @@
             "minAmount": 3237638036682010497
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83185483",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -91,10 +131,12 @@
     },
     {
       "dedupKey": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
-      "origin": "poll_162",
+      "origin": "frozen_prefix_162",
       "orderHash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
       "computedOrderHash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791449675,
       "swapper": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -111,17 +153,28 @@
           "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
           "startAmount": 8587787382128487097,
           "minAmount": 8373092697575274919,
-          "requiredAmountAtHead": 8629060375593092413
+          "requiredAmountAtHead": 8392846837235408682
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 1083,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+          "filler": "0xbec4ae1d903434bc4de512d8d507ceb52ac6bb46",
+          "swapper": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+          "nonce": 93619898820841120110019041245858858646857218062055323574077476477530356819459,
+          "blockNumber": 83188846,
+          "transactionHash": "0x11d2aa2b3cbe05687df276f418b2340135523b585eaf88fecfc5477194ba8a27",
+          "logIndex": 61
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 1006,
-        "secondsToDeadline": 393,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -10507,
+        "secondsToDeadline": -789,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -129,15 +182,26 @@
             "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
             "baseStartAmount": 8587787382128487097,
             "cosignerOverrideAmount": 8607541521788620860,
-            "decayedAmount": 8607541521788620860,
-            "exclusivityOverrideAmount": 8629060375593092413,
-            "finalRequiredAmount": 8629060375593092413,
+            "decayedAmount": 8392846837235408682,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 8392846837235408682,
             "minAmount": 8373092697575274919
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83188846",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -150,10 +214,12 @@
     },
     {
       "dedupKey": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
-      "origin": "poll_188",
+      "origin": "frozen_prefix_188",
       "orderHash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
       "computedOrderHash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791449702,
       "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -170,17 +236,28 @@
           "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
           "startAmount": 7152130500,
           "minAmount": 7080609195,
-          "requiredAmountAtHead": 7186542110
+          "requiredAmountAtHead": 7097099253
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 1056,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+          "filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+          "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+          "nonce": 33216130839346477212522106006904960727943029909692460688430758870360941773056,
+          "blockNumber": 83189105,
+          "transactionHash": "0x33f369ed49fdceddafa86321e312d781fb03ff7b7dcb34d38e0d2df9e4b9436a",
+          "logIndex": 69
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 1261,
-        "secondsToDeadline": 420,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -10252,
+        "secondsToDeadline": -762,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -188,15 +265,26 @@
             "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
             "baseStartAmount": 7152130500,
             "cosignerOverrideAmount": 7168620558,
-            "decayedAmount": 7168620558,
-            "exclusivityOverrideAmount": 7186542110,
-            "finalRequiredAmount": 7186542110,
+            "decayedAmount": 7097099253,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 7097099253,
             "minAmount": 7080609195
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83189105",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -209,10 +297,12 @@
     },
     {
       "dedupKey": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
-      "origin": "poll_387",
+      "origin": "frozen_prefix_387",
       "orderHash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
       "computedOrderHash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791449911,
       "swapper": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -229,17 +319,28 @@
           "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
           "startAmount": 2282044155,
           "minAmount": 2224993051,
-          "requiredAmountAtHead": 2293084510
+          "requiredAmountAtHead": 2230314990
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 847,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+          "filler": "0x774ba7afdf7695fe3fb1d7261b53ceb67bd464af",
+          "swapper": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+          "nonce": 1993349161603722998676027716056823050979391357593899844040733823467636005133,
+          "blockNumber": 83191239,
+          "transactionHash": "0x9c9b73a468659badb6138606e1dc45b64894245701ba43b6f4133b6013a2c392",
+          "logIndex": 23
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 3290,
-        "secondsToDeadline": 622,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -8223,
+        "secondsToDeadline": -560,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -247,15 +348,26 @@
             "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
             "baseStartAmount": 2282044155,
             "cosignerOverrideAmount": 2287366094,
-            "decayedAmount": 2287366094,
-            "exclusivityOverrideAmount": 2293084510,
-            "finalRequiredAmount": 2293084510,
+            "decayedAmount": 2230314990,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 2230314990,
             "minAmount": 2224993051
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83191239",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -268,10 +380,12 @@
     },
     {
       "dedupKey": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
-      "origin": "poll_452",
+      "origin": "frozen_prefix_452",
       "orderHash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
       "computedOrderHash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791449978,
       "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -288,17 +402,28 @@
           "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
           "startAmount": 998599339,
           "minAmount": 973634355,
-          "requiredAmountAtHead": 1004099654
+          "requiredAmountAtHead": 976630680
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 780,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+          "nonce": 101954359730226230198364846354901272176351819317134897714431213888269629254913,
+          "blockNumber": 83191771,
+          "transactionHash": "0xf13ae6900c26f0b9c60b31e71c47ede24fe1b139b167915b0663934fcc488901",
+          "logIndex": 10
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 3942,
-        "secondsToDeadline": 676,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -7571,
+        "secondsToDeadline": -506,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -306,15 +431,26 @@
             "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
             "baseStartAmount": 998599339,
             "cosignerOverrideAmount": 1001595664,
-            "decayedAmount": 1001595664,
-            "exclusivityOverrideAmount": 1004099654,
-            "finalRequiredAmount": 1004099654,
+            "decayedAmount": 976630680,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 976630680,
             "minAmount": 973634355
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83191771",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -327,10 +463,12 @@
     },
     {
       "dedupKey": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
-      "origin": "poll_486",
+      "origin": "frozen_prefix_486",
       "orderHash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
       "computedOrderHash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450014,
       "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -347,17 +485,28 @@
           "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
           "startAmount": 999293926,
           "minAmount": 974311577,
-          "requiredAmountAtHead": 1003363905
+          "requiredAmountAtHead": 975879401
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 744,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+          "nonce": 101954359730226230198364846354901272176351819317134897714431213888269629254914,
+          "blockNumber": 83192124,
+          "transactionHash": "0x9977601b9331e80c949e80e0cd3450a9b9a02e665c134f4154e6d50b69f32ba6",
+          "logIndex": 17
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 4293,
-        "secondsToDeadline": 722,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -7220,
+        "secondsToDeadline": -460,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -365,15 +514,26 @@
             "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
             "baseStartAmount": 999293926,
             "cosignerOverrideAmount": 1000861750,
-            "decayedAmount": 1000861750,
-            "exclusivityOverrideAmount": 1003363905,
-            "finalRequiredAmount": 1003363905,
+            "decayedAmount": 975879401,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 975879401,
             "minAmount": 974311577
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83192124",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -386,10 +546,12 @@
     },
     {
       "dedupKey": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
-      "origin": "poll_500",
+      "origin": "frozen_prefix_500",
       "orderHash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
       "computedOrderHash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450030,
       "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -406,17 +568,28 @@
           "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
           "startAmount": 1824190639024975232272,
           "minAmount": 1778585873049350851465,
-          "requiredAmountAtHead": 1832339943878666161809
+          "requiredAmountAtHead": 1782165751609080019999
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 728,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
+          "filler": "0xdeadc0de0000e54725ad1bf220324717043e02bf",
+          "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+          "nonce": 61724749824601201093244526894151902683635981846313559679752338925405493049632,
+          "blockNumber": 83192274,
+          "transactionHash": "0xfe5a84f35eeba5f1b70f5b13c30fec6c5060d361319bb4be7759cfb52fa571d8",
+          "logIndex": 7
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 4442,
-        "secondsToDeadline": 740,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -7071,
+        "secondsToDeadline": -442,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -424,15 +597,26 @@
             "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
             "baseStartAmount": 1824190639024975232272,
             "cosignerOverrideAmount": 1827770517584704400806,
-            "decayedAmount": 1827770517584704400806,
-            "exclusivityOverrideAmount": 1832339943878666161809,
-            "finalRequiredAmount": 1832339943878666161809,
+            "decayedAmount": 1782165751609080019999,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 1782165751609080019999,
             "minAmount": 1778585873049350851465
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83192274",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -445,10 +629,12 @@
     },
     {
       "dedupKey": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
-      "origin": "poll_552",
+      "origin": "frozen_prefix_552",
       "orderHash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
       "computedOrderHash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450084,
       "swapper": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -465,17 +651,28 @@
           "recipient": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
           "startAmount": 2321895323365069623,
           "minAmount": 2263847940280942882,
-          "requiredAmountAtHead": 2333041639297012138
+          "requiredAmountAtHead": 2269176197262020030
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 674,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
+          "filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+          "swapper": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
+          "nonce": 1993350580015253175731845152576136727211283886964887599348262466466769171974,
+          "blockNumber": 83192815,
+          "transactionHash": "0x2cd687903b0364b268026740a9fd39ed70d6c04c7c38d5c4472be00d6bee7d37",
+          "logIndex": 22
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 4969,
-        "secondsToDeadline": 795,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -6544,
+        "secondsToDeadline": -387,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -483,15 +680,26 @@
             "recipient": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
             "baseStartAmount": 2321895323365069623,
             "cosignerOverrideAmount": 2327223580346146771,
-            "decayedAmount": 2327223580346146771,
-            "exclusivityOverrideAmount": 2333041639297012138,
-            "finalRequiredAmount": 2333041639297012138,
+            "decayedAmount": 2269176197262020030,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 2269176197262020030,
             "minAmount": 2263847940280942882
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83192815",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -504,10 +712,12 @@
     },
     {
       "dedupKey": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
-      "origin": "poll_566",
+      "origin": "frozen_prefix_566",
       "orderHash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
       "computedOrderHash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450098,
       "swapper": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -524,17 +734,28 @@
           "recipient": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
           "startAmount": 377472077166213729,
           "minAmount": 375584716780382660,
-          "requiredAmountAtHead": 379497187387425856
+          "requiredAmountAtHead": 376663449975690981
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 660,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
+          "filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+          "swapper": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
+          "nonce": 77536470306616182606701782832948393458095599840489291068935780163042908116483,
+          "blockNumber": 83192957,
+          "transactionHash": "0xeb94cb3e2a5458ba06f2136a1c6cb38548db3471c86292162086252728db704b",
+          "logIndex": 11
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 5115,
-        "secondsToDeadline": 818,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -6398,
+        "secondsToDeadline": -364,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -542,15 +763,26 @@
             "recipient": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
             "baseStartAmount": 377472077166213729,
             "cosignerOverrideAmount": 378550810361522050,
-            "decayedAmount": 378550810361522050,
-            "exclusivityOverrideAmount": 379497187387425856,
-            "finalRequiredAmount": 379497187387425856,
+            "decayedAmount": 376663449975690981,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 376663449975690981,
             "minAmount": 375584716780382660
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83192957",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -563,10 +795,12 @@
     },
     {
       "dedupKey": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
-      "origin": "poll_618",
+      "origin": "frozen_prefix_618",
       "orderHash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
       "computedOrderHash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450152,
       "swapper": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -583,17 +817,28 @@
           "recipient": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
           "startAmount": 1338875382086097112,
           "minAmount": 1305403497533944684,
-          "requiredAmountAtHead": 1345564814054186281
+          "requiredAmountAtHead": 1308737406274966056
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 606,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
+          "filler": "0x09e99d23bf226a6c6b4c2126239a3df3ca1b89b6",
+          "swapper": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
+          "nonce": 46697524687976412982653402770402047403402711705483692340931315110349675852803,
+          "blockNumber": 83193472,
+          "transactionHash": "0xffafdc6cc31d3330d1e5849fd6c9942103c50510e8bd927552d2a0a776496d09",
+          "logIndex": 39
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 5639,
-        "secondsToDeadline": 872,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -5874,
+        "secondsToDeadline": -310,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -601,15 +846,26 @@
             "recipient": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
             "baseStartAmount": 1338875382086097112,
             "cosignerOverrideAmount": 1342209290827118484,
-            "decayedAmount": 1342209290827118484,
-            "exclusivityOverrideAmount": 1345564814054186281,
-            "finalRequiredAmount": 1345564814054186281,
+            "decayedAmount": 1308737406274966056,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 1308737406274966056,
             "minAmount": 1305403497533944684
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83193472",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -622,10 +878,12 @@
     },
     {
       "dedupKey": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
-      "origin": "poll_654",
+      "origin": "frozen_prefix_654",
       "orderHash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
       "computedOrderHash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450191,
       "swapper": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -642,17 +900,28 @@
           "recipient": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
           "startAmount": 1309529687317940544,
           "minAmount": 1276791445134992030,
-          "requiredAmountAtHead": 1315832124408668500
+          "requiredAmountAtHead": 1279812505356870438
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 567,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
+          "filler": "0x190d35097e43d2877160a2bf0e5d87a970743ab4",
+          "swapper": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
+          "nonce": 70183460838484600590062022476090211893571871195047749832612944008359700949305,
+          "blockNumber": 83193891,
+          "transactionHash": "0x43c7291fbbf412bcc11695c5060332aa7d73d10027a1ddd5bb4f9b533a44ec2d",
+          "logIndex": 31
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 6017,
-        "secondsToDeadline": 911,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -5496,
+        "secondsToDeadline": -271,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -660,15 +929,26 @@
             "recipient": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
             "baseStartAmount": 1309529687317940544,
             "cosignerOverrideAmount": 1312550747539818952,
-            "decayedAmount": 1312550747539818952,
-            "exclusivityOverrideAmount": 1315832124408668500,
-            "finalRequiredAmount": 1315832124408668500,
+            "decayedAmount": 1279812505356870438,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 1279812505356870438,
             "minAmount": 1276791445134992030
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83193891",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -681,10 +961,12 @@
     },
     {
       "dedupKey": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
-      "origin": "poll_751",
+      "origin": "frozen_prefix_751",
       "orderHash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
       "computedOrderHash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450292,
       "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -701,17 +983,28 @@
           "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
           "startAmount": 379850335874637877982979,
           "minAmount": 370354077477771931033405,
-          "requiredAmountAtHead": 381621859455075730642566
+          "requiredAmountAtHead": 371173925598222063666451
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 466,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
+          "filler": "0x40132e775e14ef3a946fa5624468715456fa0be4",
+          "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+          "nonce": 33216130839346477212522106006904960727943029909692460688430758870360941773057,
+          "blockNumber": 83194828,
+          "transactionHash": "0x12ec3f467184309bb37daeba392ead49bad927844d38d55aa58eb0047a37baf9",
+          "logIndex": 37
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 7001,
-        "secondsToDeadline": 1009,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -4512,
+        "secondsToDeadline": -173,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -719,15 +1012,26 @@
             "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
             "baseStartAmount": 379850335874637877982979,
             "cosignerOverrideAmount": 380670183995088010616025,
-            "decayedAmount": 380670183995088010616025,
-            "exclusivityOverrideAmount": 381621859455075730642566,
-            "finalRequiredAmount": 381621859455075730642566,
+            "decayedAmount": 371173925598222063666451,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 371173925598222063666451,
             "minAmount": 370354077477771931033405
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83194828",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -740,10 +1044,12 @@
     },
     {
       "dedupKey": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
-      "origin": "poll_754",
+      "origin": "frozen_prefix_754",
       "orderHash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
       "computedOrderHash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450293,
       "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -760,17 +1066,28 @@
           "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
           "startAmount": 2473034646695583226527,
           "minAmount": 2411208780528193645864,
-          "requiredAmountAtHead": 2484894657409089929216
+          "requiredAmountAtHead": 2416872046460131545737
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 465,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+          "nonce": 61724749824601201093244526894151902683635981846313559679752338925405493049633,
+          "blockNumber": 83194847,
+          "transactionHash": "0xc348948784e5dd2b09293326e5f182a5b311699f81d5b9ead6441e1cfffcf577",
+          "logIndex": 11
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 7019,
-        "secondsToDeadline": 1011,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -4494,
+        "secondsToDeadline": -171,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -778,15 +1095,26 @@
             "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
             "baseStartAmount": 2473034646695583226527,
             "cosignerOverrideAmount": 2478697912627521126400,
-            "decayedAmount": 2478697912627521126400,
-            "exclusivityOverrideAmount": 2484894657409089929216,
-            "finalRequiredAmount": 2484894657409089929216,
+            "decayedAmount": 2416872046460131545737,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 2416872046460131545737,
             "minAmount": 2411208780528193645864
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83194847",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -799,10 +1127,12 @@
     },
     {
       "dedupKey": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
-      "origin": "poll_872",
+      "origin": "frozen_prefix_872",
       "orderHash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
       "computedOrderHash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
       "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450418,
       "swapper": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
       "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
       "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
@@ -819,17 +1149,28 @@
           "recipient": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
           "startAmount": 748820496544230026,
           "minAmount": 745076394061508876,
-          "requiredAmountAtHead": 753433702079064017
+          "requiredAmountAtHead": 747810712558739216
         }
       ],
-      "runtimeEvaluation": {
-        "status": "SOFT_OVERRIDE_ACTIVE",
-        "fillableByCaller": true,
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 340,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
+          "filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+          "swapper": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
+          "nonce": 65917461808414401996240905404377334928097925146557807135614392610524694516502,
+          "blockNumber": 83196097,
+          "transactionHash": "0x62734dbcb3d0ac051df9dcf35d5a66d77456ff89a04d079731f3ae85e79f6c0f",
+          "logIndex": 40
+        },
         "isExclusiveFiller": false,
-        "inExclusivityWindow": true,
-        "blocksToDecayStart": 8239,
-        "secondsToDeadline": 1129,
-        "revertReason": null,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -3274,
+        "secondsToDeadline": -53,
+        "revertReason": "OrderAlreadyFilled()",
         "overrideBps": 25,
         "resolvedOutputs": [
           {
@@ -837,15 +1178,958 @@
             "recipient": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
             "baseStartAmount": 748820496544230026,
             "cosignerOverrideAmount": 751554815041460366,
-            "decayedAmount": 751554815041460366,
-            "exclusivityOverrideAmount": 753433702079064017,
-            "finalRequiredAmount": 753433702079064017,
+            "decayedAmount": 747810712558739216,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 747810712558739216,
             "minAmount": 745076394061508876
           }
         ],
-        "fixedHeadL2Block": 83187873,
-        "fixedHeadTimestamp": 1791449576,
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83196097",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
         "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x5e8ebf5e9aa0279acbfb4542e7bb2954de31375d14d429848afcc989556203c6",
+      "origin": "poll_945",
+      "orderHash": "0x5e8ebf5e9aa0279acbfb4542e7bb2954de31375d14d429848afcc989556203c6",
+      "computedOrderHash": "0x5e8ebf5e9aa0279acbfb4542e7bb2954de31375d14d429848afcc989556203c6",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450496,
+      "swapper": "0x02c4c6539044e08fe75c126f949baf5e4e031c84",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 93363923088165400268189928681992685993971443426867461815607142147593765052929,
+      "deadline": 1791450766,
+      "inputToken": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "inputStartAmount": 41900481321143761089,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x02c4c6539044e08fe75c126f949baf5e4e031c84",
+          "startAmount": 6396195342,
+          "minAmount": 6389799147,
+          "requiredAmountAtHead": 6407715001
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 262,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x5e8ebf5e9aa0279acbfb4542e7bb2954de31375d14d429848afcc989556203c6",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0x02c4c6539044e08fe75c126f949baf5e4e031c84",
+          "nonce": 93363923088165400268189928681992685993971443426867461815607142147593765052929,
+          "blockNumber": 83196842,
+          "transactionHash": "0x3210052b990b82bd36137c1e969cf141ee99cbd0b83d63b762403aba870c050d",
+          "logIndex": 6
+        },
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -2502,
+        "secondsToDeadline": 8,
+        "revertReason": "OrderAlreadyFilled()",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x02c4c6539044e08fe75c126f949baf5e4e031c84",
+            "baseStartAmount": 6396195342,
+            "cosignerOverrideAmount": 6414111196,
+            "decayedAmount": 6407715001,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 6407715001,
+            "minAmount": 6389799147
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83196842",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x28179ba84981c681a12d5bb84a4b236ea35bfce1339044ed184fee3f9251044c",
+      "origin": "poll_964",
+      "orderHash": "0x28179ba84981c681a12d5bb84a4b236ea35bfce1339044ed184fee3f9251044c",
+      "computedOrderHash": "0x28179ba84981c681a12d5bb84a4b236ea35bfce1339044ed184fee3f9251044c",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450515,
+      "swapper": "0xab790f6a7353c229018b4f3c1953ecba15c8387e",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 101580918699311479741967681003420757857938712893457259127905850072148669628674,
+      "deadline": 1791450809,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 1000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+          "recipient": "0xab790f6a7353c229018b4f3c1953ecba15c8387e",
+          "startAmount": 5028053961988987916,
+          "minAmount": 4902352612939263218,
+          "requiredAmountAtHead": 4903621482362183910
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 243,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x28179ba84981c681a12d5bb84a4b236ea35bfce1339044ed184fee3f9251044c",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0xab790f6a7353c229018b4f3c1953ecba15c8387e",
+          "nonce": 101580918699311479741967681003420757857938712893457259127905850072148669628674,
+          "blockNumber": 83197023,
+          "transactionHash": "0x1f76920fcf876add4fefa53e04e73c0785ab0c4432fb1f8d40c080f5c66429dd",
+          "logIndex": 6
+        },
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -2319,
+        "secondsToDeadline": 51,
+        "revertReason": "OrderAlreadyFilled()",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+            "recipient": "0xab790f6a7353c229018b4f3c1953ecba15c8387e",
+            "baseStartAmount": 5028053961988987916,
+            "cosignerOverrideAmount": 5029322831411908608,
+            "decayedAmount": 4903621482362183910,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 4903621482362183910,
+            "minAmount": 4902352612939263218
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83197023",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x9532239bb3be3c4d4d056e64522fe97682078687681ecdb63790efefd5edd091",
+      "origin": "poll_1121",
+      "orderHash": "0x9532239bb3be3c4d4d056e64522fe97682078687681ecdb63790efefd5edd091",
+      "computedOrderHash": "0x9532239bb3be3c4d4d056e64522fe97682078687681ecdb63790efefd5edd091",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450684,
+      "swapper": "0x6278a1b592eb560c54c7ffe5e91b0272f2d6aa3e",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 13955568867801939187922472387689727737894224249158519621528641252871980957699,
+      "deadline": 1791450976,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 1000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+          "recipient": "0x6278a1b592eb560c54c7ffe5e91b0272f2d6aa3e",
+          "startAmount": 83105891946827406140289,
+          "minAmount": 81028244648156720986782,
+          "requiredAmountAtHead": 81250594799043851976670
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 74,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x9532239bb3be3c4d4d056e64522fe97682078687681ecdb63790efefd5edd091",
+          "filler": "0xe0763177d7e80e290fc4fea055fae11f5024f687",
+          "swapper": "0x6278a1b592eb560c54c7ffe5e91b0272f2d6aa3e",
+          "nonce": 13955568867801939187922472387689727737894224249158519621528641252871980957699,
+          "blockNumber": 83198680,
+          "transactionHash": "0x62b00b32befa21715009e562a70bf213e584aa8dca1755c9c558582b70cee4bf",
+          "logIndex": 44
+        },
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -681,
+        "secondsToDeadline": 218,
+        "revertReason": "OrderAlreadyFilled()",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+            "recipient": "0x6278a1b592eb560c54c7ffe5e91b0272f2d6aa3e",
+            "baseStartAmount": 83105891946827406140289,
+            "cosignerOverrideAmount": 83328242097714537130177,
+            "decayedAmount": 81250594799043851976670,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 81250594799043851976670,
+            "minAmount": 81028244648156720986782
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83198680",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x64fb28c345486a5782c1e6272c3e9df867135c613f1d305028da62be164dfd74",
+      "origin": "poll_1151",
+      "orderHash": "0x64fb28c345486a5782c1e6272c3e9df867135c613f1d305028da62be164dfd74",
+      "computedOrderHash": "0x64fb28c345486a5782c1e6272c3e9df867135c613f1d305028da62be164dfd74",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450715,
+      "swapper": "0x55a963697d2842226e3682969257257b1da06a15",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 11982201602356221507785731890814723582478470156107341184003992542813977246210,
+      "deadline": 1791451007,
+      "inputToken": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "inputStartAmount": 4966015081250000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x55a963697d2842226e3682969257257b1da06a15",
+          "startAmount": 773041636062028092,
+          "minAmount": 753715595160477389,
+          "requiredAmountAtHead": 756420186201144081
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "ALREADY_FILLED_ON_CHAIN",
+        "isTemporalFuture": false,
+        "temporalGapSeconds": 43,
+        "alreadyFilledAtHead": true,
+        "knownFillInfo": {
+          "orderHash": "0x64fb28c345486a5782c1e6272c3e9df867135c613f1d305028da62be164dfd74",
+          "filler": "0xc0b6f994c0f0462e2599afc8cd01dcae2625b0df",
+          "swapper": "0x55a963697d2842226e3682969257257b1da06a15",
+          "nonce": 11982201602356221507785731890814723582478470156107341184003992542813977246210,
+          "blockNumber": 83198968,
+          "transactionHash": "0x01ca808c353d4e6c5b79530d44520d64a908fae86e1b0dae255cd491b1e6b63c",
+          "logIndex": 6
+        },
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -373,
+        "secondsToDeadline": 249,
+        "revertReason": "OrderAlreadyFilled()",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0x55a963697d2842226e3682969257257b1da06a15",
+            "baseStartAmount": 773041636062028092,
+            "cosignerOverrideAmount": 775746227102694784,
+            "decayedAmount": 756420186201144081,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 756420186201144081,
+            "minAmount": 753715595160477389
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "FILLED_AT_BLOCK_83198968",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x9c344cc47430ee25d622e7b98f471158f7ee36198b7ca45dd943c7e260d75e1a",
+      "origin": "poll_1334",
+      "orderHash": "0x9c344cc47430ee25d622e7b98f471158f7ee36198b7ca45dd943c7e260d75e1a",
+      "computedOrderHash": "0x9c344cc47430ee25d622e7b98f471158f7ee36198b7ca45dd943c7e260d75e1a",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450907,
+      "swapper": "0x2ad619381f9c72bdafef9ed620a3ea5cf8cf61ec",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 105390139994268647684780254005586570533088158468838330587688640648648359943953,
+      "deadline": 1791451196,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 2666942326,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+          "recipient": "0x2ad619381f9c72bdafef9ed620a3ea5cf8cf61ec",
+          "startAmount": 13409864906324538933,
+          "minAmount": 13074618283666425459,
+          "requiredAmountAtHead": 13410477223290332504
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -149,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 1483,
+        "secondsToDeadline": 438,
+        "revertReason": "OrderCreatedAtFuture(1791450907 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+            "recipient": "0x2ad619381f9c72bdafef9ed620a3ea5cf8cf61ec",
+            "baseStartAmount": 13409864906324538933,
+            "cosignerOverrideAmount": 13410477223290332504,
+            "decayedAmount": 13410477223290332504,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 13410477223290332504,
+            "minAmount": 13074618283666425459
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xe55ff43f03fe950289909e529e3c53611f3b83aada1fc360bc3228b56711c0d3",
+      "origin": "poll_1367",
+      "orderHash": "0xe55ff43f03fe950289909e529e3c53611f3b83aada1fc360bc3228b56711c0d3",
+      "computedOrderHash": "0xe55ff43f03fe950289909e529e3c53611f3b83aada1fc360bc3228b56711c0d3",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791450941,
+      "swapper": "0x669389662580372d6c2235261a857965d67c7d9b",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 40174105664141223765488912607666125549096048786438568840813987140952040017160,
+      "deadline": 1791451236,
+      "inputToken": "0xe02c53d448a62067b2ac10ed70f5bc6c29471386",
+      "inputStartAmount": 1670308532721607080586138,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x669389662580372d6c2235261a857965d67c7d9b",
+          "startAmount": 326353018897225192,
+          "minAmount": 324721253802739065,
+          "requiredAmountAtHead": 326745084644988473
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -183,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 1818,
+        "secondsToDeadline": 478,
+        "revertReason": "OrderCreatedAtFuture(1791450941 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0x669389662580372d6c2235261a857965d67c7d9b",
+            "baseStartAmount": 326353018897225192,
+            "cosignerOverrideAmount": 326745084644988473,
+            "decayedAmount": 326745084644988473,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 326745084644988473,
+            "minAmount": 324721253802739065
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x24e985d10e72badc618e07c220346213ae68b0142aac002cf3e82725484c3166",
+      "origin": "poll_1444",
+      "orderHash": "0x24e985d10e72badc618e07c220346213ae68b0142aac002cf3e82725484c3166",
+      "computedOrderHash": "0x24e985d10e72badc618e07c220346213ae68b0142aac002cf3e82725484c3166",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451021,
+      "swapper": "0xbb1afb2660caa80facdc8447fbbfcff8e0cd15a5",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993354463543875379435998576150004842672109930561424862863047022493328099592,
+      "deadline": 1791451313,
+      "inputToken": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "inputStartAmount": 7990057664549634848394,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0xbb1afb2660caa80facdc8447fbbfcff8e0cd15a5",
+          "startAmount": 972504549,
+          "minAmount": 948191935,
+          "requiredAmountAtHead": 973805793
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -263,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 2583,
+        "secondsToDeadline": 555,
+        "revertReason": "OrderCreatedAtFuture(1791451021 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0xbb1afb2660caa80facdc8447fbbfcff8e0cd15a5",
+            "baseStartAmount": 972504549,
+            "cosignerOverrideAmount": 973805793,
+            "decayedAmount": 973805793,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 973805793,
+            "minAmount": 948191935
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x9893a0b6ddd1c228ced2ddd7f2f0f2bbee4bc9588c57932fedbec049ab711e63",
+      "origin": "poll_1515",
+      "orderHash": "0x9893a0b6ddd1c228ced2ddd7f2f0f2bbee4bc9588c57932fedbec049ab711e63",
+      "computedOrderHash": "0x9893a0b6ddd1c228ced2ddd7f2f0f2bbee4bc9588c57932fedbec049ab711e63",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451095,
+      "swapper": "0x394dd1a465232bea98e463621cd0950d9c7bb155",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 55883938835574694251701841333862616847461613910677576801021678791251862422536,
+      "deadline": 1791451390,
+      "inputToken": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "inputStartAmount": 14974854005440853439243,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x394dd1a465232bea98e463621cd0950d9c7bb155",
+          "startAmount": 336911057039471402,
+          "minAmount": 335226501754274045,
+          "requiredAmountAtHead": 337316805889970105
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -337,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 3294,
+        "secondsToDeadline": 632,
+        "revertReason": "OrderCreatedAtFuture(1791451095 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0x394dd1a465232bea98e463621cd0950d9c7bb155",
+            "baseStartAmount": 336911057039471402,
+            "cosignerOverrideAmount": 337316805889970105,
+            "decayedAmount": 337316805889970105,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 337316805889970105,
+            "minAmount": 335226501754274045
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x893e832f87cbc573f310ece201099e9c42127b9bd7b356e56405bff438e9eb8b",
+      "origin": "poll_1517",
+      "orderHash": "0x893e832f87cbc573f310ece201099e9c42127b9bd7b356e56405bff438e9eb8b",
+      "computedOrderHash": "0x893e832f87cbc573f310ece201099e9c42127b9bd7b356e56405bff438e9eb8b",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451097,
+      "swapper": "0x5f5861306f9c832b29f142b4fe02c38bea0e47cf",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993354813698307621696334159011094991985316648003501428818665297044356249601,
+      "deadline": 1791451395,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 998000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+          "recipient": "0x5f5861306f9c832b29f142b4fe02c38bea0e47cf",
+          "startAmount": 4285988555,
+          "minAmount": 4200268783,
+          "requiredAmountAtHead": 4295873539
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -339,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 3320,
+        "secondsToDeadline": 637,
+        "revertReason": "OrderCreatedAtFuture(1791451097 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+            "recipient": "0x5f5861306f9c832b29f142b4fe02c38bea0e47cf",
+            "baseStartAmount": 4285988555,
+            "cosignerOverrideAmount": 4295873539,
+            "decayedAmount": 4295873539,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 4295873539,
+            "minAmount": 4200268783
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xf90e41227bc3e973023a7b57879d1e1d44d7c8ee015bf90a6816dad053cc1835",
+      "origin": "poll_1636",
+      "orderHash": "0xf90e41227bc3e973023a7b57879d1e1d44d7c8ee015bf90a6816dad053cc1835",
+      "computedOrderHash": "0xf90e41227bc3e973023a7b57879d1e1d44d7c8ee015bf90a6816dad053cc1835",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451223,
+      "swapper": "0x1c35438a169cc8480e955e0d24ad6964280b8cf2",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 94301910891343447775082765082134003963891968149748539453988152395024484647968,
+      "deadline": 1791451512,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 1200000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "recipient": "0x1c35438a169cc8480e955e0d24ad6964280b8cf2",
+          "startAmount": 20542866964749934440104,
+          "minAmount": 20029295290631186079101,
+          "requiredAmountAtHead": 20589866761465249357000
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -465,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 4548,
+        "secondsToDeadline": 754,
+        "revertReason": "OrderCreatedAtFuture(1791451223 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "recipient": "0x1c35438a169cc8480e955e0d24ad6964280b8cf2",
+            "baseStartAmount": 20542866964749934440104,
+            "cosignerOverrideAmount": 20589866761465249357000,
+            "decayedAmount": 20589866761465249357000,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 20589866761465249357000,
+            "minAmount": 20029295290631186079101
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x9c408739637438c95934b9d68c136ae14c91d1547422f121ad1f3367e75df2ec",
+      "origin": "poll_1656",
+      "orderHash": "0x9c408739637438c95934b9d68c136ae14c91d1547422f121ad1f3367e75df2ec",
+      "computedOrderHash": "0x9c408739637438c95934b9d68c136ae14c91d1547422f121ad1f3367e75df2ec",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451244,
+      "swapper": "0x4b9181eb3670a055094b87fdbfaa43e29dc70e88",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993349619577210525188378464072898941876592243587715772956065940078364648962,
+      "deadline": 1791451538,
+      "inputToken": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "inputStartAmount": 7297563850438770720,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x4b9181eb3670a055094b87fdbfaa43e29dc70e88",
+          "startAmount": 1110524396,
+          "minAmount": 1082761286,
+          "requiredAmountAtHead": 1113205411
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -486,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 4765,
+        "secondsToDeadline": 780,
+        "revertReason": "OrderCreatedAtFuture(1791451244 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x4b9181eb3670a055094b87fdbfaa43e29dc70e88",
+            "baseStartAmount": 1110524396,
+            "cosignerOverrideAmount": 1113205411,
+            "decayedAmount": 1113205411,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 1113205411,
+            "minAmount": 1082761286
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x7eaa7a4e2e693b3cb9603a6660721caf40872bb0233a423e31c9a6565e6466cb",
+      "origin": "poll_1773",
+      "orderHash": "0x7eaa7a4e2e693b3cb9603a6660721caf40872bb0233a423e31c9a6565e6466cb",
+      "computedOrderHash": "0x7eaa7a4e2e693b3cb9603a6660721caf40872bb0233a423e31c9a6565e6466cb",
+      "hashMatch": true,
+      "apiOrderStatus": "open",
+      "createdAt": 1791451367,
+      "swapper": "0x146a6bd4e6a506eda55e630a91a5b97faaa71047",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 59616884383803584341744984366175330983188830494397701646303565806211907750400,
+      "deadline": 1791451656,
+      "inputToken": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "inputStartAmount": 2000000000000000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x146a6bd4e6a506eda55e630a91a5b97faaa71047",
+          "startAmount": 801593373,
+          "minAmount": 781553537,
+          "requiredAmountAtHead": 803607025
+        }
+      ],
+      "structuralEvaluation": {
+        "structuralStatus": "REJECTED_TEMPORAL_COUNTERFACTUAL",
+        "isTemporalFuture": true,
+        "temporalGapSeconds": -609,
+        "alreadyFilledAtHead": false,
+        "knownFillInfo": null,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 5977,
+        "secondsToDeadline": 898,
+        "revertReason": "OrderCreatedAtFuture(1791451367 > 1791450758)",
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x146a6bd4e6a506eda55e630a91a5b97faaa71047",
+            "baseStartAmount": 801593373,
+            "cosignerOverrideAmount": 803607025,
+            "decayedAmount": 803607025,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 803607025,
+            "minAmount": 781553537
+          }
+        ],
+        "fixedHeadL2Block": 83199386,
+        "fixedHeadTimestamp": 1791450758,
+        "runtimeFillableCertified": "UNKNOWN",
+        "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+        "runtimeNonceState": "UNKNOWN",
+        "runtimePermit2Approval": "UNKNOWN",
+        "runtimeSwapperBalance": "UNKNOWN",
+        "runtimeHookValidation": "UNKNOWN",
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "derivedParity": {
+        "swapperMatches": true,
+        "nonceMatches": true,
+        "deadlineMatches": null
       },
       "diagnostics": {
         "total_bytes": 1504,
@@ -857,5 +2141,16 @@
       }
     }
   ],
-  "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+  "certification": "NOT_RUNTIME_FILL_CERTIFIED",
+  "worker_delivery": {
+    "author": "worker",
+    "git_branch": "r20/census-t009-uniswapxdecode",
+    "git_status": "clean",
+    "test_command": "PYTHONPATH=. pytest -v tools/chain_census/test_t009_uniswapx_decode.py",
+    "tests_passed": 13,
+    "tests_total": 13,
+    "test_stdout": "13 passed in 0.40s",
+    "stop_writes_confirmed": true,
+    "commit_sha": "3ced764d48b8059a516cc3c1ea1675ee580a6db7"
+  }
 }

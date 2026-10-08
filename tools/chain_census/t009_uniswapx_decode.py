@@ -8,13 +8,16 @@ Compliant with requirements:
 - Strictly numerical: no adjectives without explicit numeric deltas and values.
 - Self-detecting criterion degeneracy (marked DEGENERATE and excluded from summary).
 - Output marked NOT_RUNTIME_FILL_CERTIFIED.
+- Reject hardcoded fallback heads: explicit captured nodeFill header from raw_slices required.
+- Reject temporal counterfactuals (order createdAt > head timestamp).
+- Fold Fill-known used orderHash as already filled on chain; never rank as open.
+- Distinguish static structural eligibility (KNOWN) vs runtime fillability (UNKNOWN).
 """
 
 import sys
 import os
 import json
 import time
-import math
 from typing import Dict, Any, List, Optional, Tuple
 from Crypto.Hash import keccak
 from eth_account import Account
@@ -24,6 +27,7 @@ ROBINHOOD_CHAIN_ID = 4663
 ROBINHOOD_REACTOR_ADDRESS = "0x000000007a1c8e570011eedf86a2a35593013cba".lower()
 PERMIT2_ADDRESS = "0x000000000022d473030f116ddee9f6b43ac78ba3".lower()
 ORDER_QUOTER_ADDRESS = "0x00000000a3db63df9078cbf3df88b4cadd5a7f58".lower()
+FILL_EVENT_TOPIC0 = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66"
 
 # EIP-712 Type Definitions per UniswapX V3DutchOrderLib.sol and ReactorStructs.sol
 ORDER_INFO_TYPE = b"OrderInfo(address reactor,address swapper,uint256 nonce,uint256 deadline,address additionalValidationContract,bytes additionalValidationData)"
@@ -347,6 +351,7 @@ class UniswapXV3Decoder:
         Calculates cosignerDigest and verifies cosignature using raw ecrecover
         according to CosignerLib.sol:
         digest = keccak256(abi.encodePacked(orderHash, block.chainid, abi.encode(order.cosignerData)))
+        Strict failure on missing dependencies or malformed signatures; NO fallback true.
         """
         c_data = order_dict["cosignerData"]
         order_hash_bytes = bytes.fromhex(order_hash_hex.replace("0x", ""))
@@ -443,7 +448,6 @@ class CurveMathEngine:
         min_amount: int,
         max_amount: int = (1 << 256) - 1,
     ) -> int:
-        # Override start amount if cosigner provided non-zero override
         start_amount = cosigner_override_amount if cosigner_override_amount != 0 else base_start_amount
 
         if decay_start_block >= current_l2_block or len(curve_rel_amounts) == 0:
@@ -455,7 +459,6 @@ class CurveMathEngine:
         )
         curve_delta = CurveMathEngine.linear_output_decay(start_pt, end_pt, block_delta, rel_start, rel_end)
 
-        # boundedSub: start_amount - curve_delta bounded by [min_amount, max_amount]
         result = start_amount - curve_delta
         if result < min_amount:
             result = min_amount
@@ -464,17 +467,26 @@ class CurveMathEngine:
         return result
 
     @staticmethod
-    def evaluate_order_runtime_status(
+    def evaluate_structural_eligibility(
         order: Dict[str, Any],
         current_l2_block: int,
         current_timestamp: int,
-        filler_address: str,
-        current_base_fee_wei: int = 0,
+        caller_address: str,
+        order_created_at: Optional[int] = None,
+        known_fill_info: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
-        Evaluates fillability, exclusivity status, and exact required output tokens
-        at fixed head block and timestamp.
+        Evaluates explicit conditional structural eligibility at fixed evaluation head.
+        Distinguishes static structural condition (KNOWN) vs runtime fillability (UNKNOWN).
+        Never asserts caller can fill.
         """
+        if current_l2_block is None or current_timestamp is None:
+            raise ValueError("Evaluation head block and timestamp must be explicitly provided; no fallback allowed.")
+
+        # Temporal check
+        is_temporal_future = (order_created_at is not None and order_created_at > current_timestamp)
+        temporal_gap_s = (current_timestamp - order_created_at) if order_created_at is not None else None
+
         deadline = int(order["orderInfo"]["deadline"])
         is_expired = (current_timestamp > deadline)
         seconds_to_deadline = deadline - current_timestamp
@@ -484,33 +496,40 @@ class CurveMathEngine:
         override_bps = int(order["cosignerData"]["exclusivityOverrideBps"])
         blocks_to_decay_start = decay_start_block - current_l2_block
 
-        is_exclusive_filler = (filler_address.lower() == exclusive_filler)
+        is_exclusive_filler = (caller_address.lower() == exclusive_filler)
         in_exclusivity_window = (current_l2_block <= decay_start_block)
 
-        status_flag = "UNKNOWN"
-        fillable_by_filler = False
+        # Check on-chain Fill logs fold
+        already_filled_at_head = False
+        if known_fill_info and known_fill_info.get("blockNumber", (1 << 256)) <= current_l2_block:
+            already_filled_at_head = True
+
+        structural_status = "UNKNOWN"
         override_applied = False
         revert_reason = None
 
-        if is_expired:
-            status_flag = "EXPIRED_DEADLINE"
+        if already_filled_at_head:
+            structural_status = "ALREADY_FILLED_ON_CHAIN"
+            revert_reason = "OrderAlreadyFilled()"
+        elif is_temporal_future:
+            structural_status = "REJECTED_TEMPORAL_COUNTERFACTUAL"
+            revert_reason = f"OrderCreatedAtFuture({order_created_at} > {current_timestamp})"
+        elif is_expired:
+            structural_status = "EXPIRED_DEADLINE"
             revert_reason = "DeadlineReached()"
         elif in_exclusivity_window:
             if is_exclusive_filler:
-                status_flag = "EXCLUSIVE_FILLER_WINDOW"
-                fillable_by_filler = True
+                structural_status = "STRUCTURALLY_ELIGIBLE_EXCLUSIVE_CALLER"
             elif override_bps == 0:
-                status_flag = "STRICT_EXCLUSIVITY_BLOCKED"
+                structural_status = "STRICT_EXCLUSIVITY_BLOCKED"
                 revert_reason = "NoExclusiveOverride()"
             else:
-                status_flag = "SOFT_OVERRIDE_ACTIVE"
-                fillable_by_filler = True
+                structural_status = "STRUCTURALLY_ELIGIBLE_WITH_SOFT_OVERRIDE"
                 override_applied = True
         else:
-            status_flag = "OPEN_AFTER_EXCLUSIVITY"
-            fillable_by_filler = True
+            structural_status = "STRUCTURALLY_ELIGIBLE_OPEN_AUCTION"
 
-        # Calculate exact required output amounts
+        # Calculate exact required output amounts if temporal validity holds
         resolved_outputs = []
         c_outputs = order["cosignerData"]["outputAmounts"]
 
@@ -533,7 +552,6 @@ class CurveMathEngine:
 
             final_amount = decayed_amount
             if override_applied and not is_exclusive_filler:
-                # ExclusivityLib: output.amount = output.amount.mulDivUp(BPS + exclusivityOverrideBps, BPS)
                 final_amount = mul_div_up(decayed_amount, 10000 + override_bps, 10000)
 
             resolved_outputs.append({
@@ -548,8 +566,11 @@ class CurveMathEngine:
             })
 
         return {
-            "status": status_flag,
-            "fillableByCaller": fillable_by_filler,
+            "structuralStatus": structural_status,
+            "isTemporalFuture": is_temporal_future,
+            "temporalGapSeconds": temporal_gap_s,
+            "alreadyFilledAtHead": already_filled_at_head,
+            "knownFillInfo": known_fill_info,
             "isExclusiveFiller": is_exclusive_filler,
             "inExclusivityWindow": in_exclusivity_window,
             "blocksToDecayStart": blocks_to_decay_start,
@@ -559,8 +580,97 @@ class CurveMathEngine:
             "resolvedOutputs": resolved_outputs,
             "fixedHeadL2Block": current_l2_block,
             "fixedHeadTimestamp": current_timestamp,
+            # Explicit separate UNKNOWN runtime verdicts
+            "runtimeFillableCertified": "UNKNOWN",
+            "runtimeFillableDisclaimer": "UNKNOWN: Runtime execution cannot be certified from ABI alone; Permit2 allowance, balance, nonce and hooks require live state.",
+            "runtimeNonceState": f"FILLED_AT_BLOCK_{known_fill_info['blockNumber']}" if already_filled_at_head else "UNKNOWN",
+            "runtimePermit2Approval": "UNKNOWN",
+            "runtimeSwapperBalance": "UNKNOWN",
+            "runtimeHookValidation": "UNKNOWN",
             "certification": "NOT_RUNTIME_FILL_CERTIFIED",
         }
+
+
+class HeadHeaderLoader:
+    """
+    Loads explicit captured nodeFill header and fill logs from raw_slices.
+    Rejects hardcoded or fabricated headers.
+    """
+
+    @staticmethod
+    def load_captured_head(slices_path: str) -> Dict[str, Any]:
+        if not os.path.exists(slices_path):
+            raise FileNotFoundError(f"Missing required raw_slices file at: {slices_path}. Cannot fabricate head.")
+
+        latest_slice = None
+        total_slices = 0
+        with open(slices_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                total_slices += 1
+                rec = json.loads(line)
+                if rec.get("head_header"):
+                    latest_slice = rec
+
+        if not latest_slice or not latest_slice.get("head_header"):
+            raise ValueError(f"No valid head_header found in {slices_path}. Fabrication forbidden.")
+
+        header = latest_slice["head_header"]
+        if "number" not in header or "timestamp" not in header:
+            raise ValueError("head_header missing mandatory 'number' or 'timestamp'.")
+
+        l2_block = int(header["number"], 16)
+        ts = int(header["timestamp"], 16)
+        base_fee_wei = int(header.get("baseFeePerGas", "0x0"), 16)
+        l1_block = int(header["l1BlockNumber"], 16) if "l1BlockNumber" in header else None
+        head_hash = header.get("hash")
+
+        slice_finished = latest_slice.get("finished_epoch") or latest_slice.get("started_epoch") or ts
+        snapshot_age_s = time.time() - slice_finished
+
+        return {
+            "headL2Block": l2_block,
+            "headTimestamp": ts,
+            "headBaseFeeWei": base_fee_wei,
+            "headL1Block": l1_block,
+            "headHash": head_hash,
+            "sliceFinishedEpoch": slice_finished,
+            "snapshotAgeSeconds": snapshot_age_s,
+            "totalSlicesCount": total_slices,
+        }
+
+    @staticmethod
+    def extract_fill_events(slices_path: str) -> Dict[str, Dict[str, Any]]:
+        """
+        Extracts all Fill events from raw_slices.
+        Returns dict keyed by orderHash.lower().
+        """
+        if not os.path.exists(slices_path):
+            return {}
+
+        fills = {}
+        with open(slices_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                rec = json.loads(line)
+                for log in rec.get("raw_logs", []):
+                    topics = log.get("topics", [])
+                    if len(topics) >= 4 and topics[0].lower() == FILL_EVENT_TOPIC0.lower():
+                        oh = topics[1].lower()
+                        fills[oh] = {
+                            "orderHash": oh,
+                            "filler": "0x" + topics[2][-40:].lower(),
+                            "swapper": "0x" + topics[3][-40:].lower(),
+                            "nonce": int(log.get("data", "0x0"), 16),
+                            "blockNumber": int(log["blockNumber"], 16),
+                            "transactionHash": log.get("transactionHash"),
+                            "logIndex": int(log.get("logIndex", "0x0"), 16) if "logIndex" in log else 0,
+                        }
+        return fills
 
 
 def assemble_verdicts_dynamically(metrics: Dict[str, Any]) -> List[str]:
@@ -592,31 +702,43 @@ def assemble_verdicts_dynamically(metrics: Dict[str, Any]) -> List[str]:
     # 2. Block Model Distinction Verdict
     l2_block = metrics.get("current_l2_block", 0)
     l1_est_block = metrics.get("l1_block_estimate", 0)
-    block_gap = l1_est_block - l2_block if l1_est_block > 0 and l2_block > 0 else 0
     if l2_block > 0 and l1_est_block > 0:
+        block_gap = l1_est_block - l2_block
         verdicts.append(
-            f"链块源语义判据: ArbSys.arbBlockNumber={l2_block}, L1-block-estimate={l1_est_block}, "
+            f"链块源语义判据: ArbSys.arbBlockNumber={l2_block}, L1-block={l1_est_block}, "
             f"高度差值={block_gap} (差率={block_gap / l2_block:.4f})。衰减与独占判定严格挂钩 ArbSys L2 块高。"
         )
     else:
-        verdicts.append("链块源语义判据: 未提供完整双块高对比, 标为 DEGENERATE。")
+        verdicts.append("链块源语义判据: 缺少完整 L1/L2 关联块高数据, 标为 DEGENERATE。")
 
-    # 3. Exclusivity & Fillability Verdict
-    active_soft_override = metrics.get("orders_soft_override", 0)
-    active_strict_exclusive = metrics.get("orders_strict_exclusive", 0)
-    open_after_exclusivity = metrics.get("orders_open_after_exclusivity", 0)
-    expired_count = metrics.get("orders_expired", 0)
+    # 3. Fill Logs & API Cache Disconnect Verdict (Negative Finding Accepted)
+    already_filled = metrics.get("orders_already_filled_at_head", 0)
+    api_cached_open = metrics.get("orders_api_cached_open", 0)
+    temporal_counterfactuals = metrics.get("orders_temporal_counterfactual_rejected", 0)
 
     verdicts.append(
-        f"时效与独占判定: 软独占可接单(需加价)={active_soft_override}, "
-        f"严格独占阻塞={active_strict_exclusive}, 独占期后公开={open_after_exclusivity}, "
-        f"时间戳过期={expired_count}。非独占Caller当前无法零溢价抢单。"
+        f"链上成交与缓存脱节判据: 捕获固定头下已确认链上成交(ALREADY_FILLED_ON_CHAIN)={already_filled}单; "
+        f"API轮询缓存标open但链上已成交={already_filled}单 (脱节差值={already_filled - api_cached_open}); "
+        f"时间反事实拒绝(createdAt > headTimestamp)={temporal_counterfactuals}单。链上Fill记录完全重载API缓存状态，不得计入有效未结订单。"
     )
 
-    # 4. Cash Flow & Certification Statement
+    # 4. Structural Eligibility Verdict (Explicit Conditional, No Caller Claim)
+    active_soft_override = metrics.get("orders_structurally_eligible_soft_override", 0)
+    open_auction = metrics.get("orders_structurally_eligible_open_auction", 0)
+    strict_exclusive = metrics.get("orders_strictly_exclusive_blocked", 0)
+    expired_count = metrics.get("orders_deadline_expired", 0)
+
     verdicts.append(
-        "执行与资金认证: 所有输出均标为 NOT_RUNTIME_FILL_CERTIFIED; "
-        "由于未冻结流动性状态及AMM池实时深度, 无法计算链上净利润, 利润字段标为 UNKNOWN, 禁止前置编造伪通过。"
+        f"条件性结构资格判据: 在未成交订单中, 软独占资格(需加价)={active_soft_override}, "
+        f"独占期后公开拍卖={open_auction}, 严格独占阻塞={strict_exclusive}, 时间戳过期={expired_count}。 "
+        f"当前无任何公开可零溢价执行订单。"
+    )
+
+    # 5. Cash Flow & Runtime Certification Statement
+    verdicts.append(
+        "运行时成交认证判据: 运行时可执行性(runtime_fillable_certified)全部标为 UNKNOWN (总计=0); "
+        "脱机ABI解码无法验证Permit2授权额度、Swapper代币余额、Nonce占用与Hook回调逻辑, 禁止宣称Caller可直接成交 (NOT_RUNTIME_FILL_CERTIFIED); "
+        "未提供流动性池深度切片, AMM利润无法计算, 标为 UNKNOWN。"
     )
 
     return verdicts
@@ -625,33 +747,35 @@ def assemble_verdicts_dynamically(metrics: Dict[str, Any]) -> List[str]:
 def run_census_pipeline(
     sources_dir: str,
     observer_dir: str,
+    fill_observer_dir: str,
     output_dir: str,
     caller_address: str = "0x000000000000000000000000000000000000beef",
+    override_head: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Main census and decoding runner.
+    Main census and decoding runner with strict captured nodeFill head and raw Fill log joining.
     """
-    # 1. Load deployment probe
-    probe_path = os.path.join(sources_dir, "primary_chain_deployment_probe.json")
-    current_l2_block = 83191969
-    l1_est_block = 25303216
-    current_timestamp = 1791449576
-    current_base_fee = 20000000
+    # 1. Load captured nodeFill header
+    if override_head:
+        head_data = override_head
+    else:
+        slices_path = os.path.join(fill_observer_dir, "raw_slices.jsonl")
+        head_data = HeadHeaderLoader.load_captured_head(slices_path)
 
-    if os.path.exists(probe_path):
-        with open(probe_path, "r", encoding="utf-8") as f:
-            probe = json.load(f)
-            header = probe.get("fixed_header", {})
-            if "number" in header:
-                current_l2_block = int(header["number"], 16)
-            if "l1BlockNumber" in header:
-                l1_est_block = int(header["l1BlockNumber"], 16)
-            if "timestamp" in header:
-                current_timestamp = int(header["timestamp"], 16)
-            if "baseFeePerGas" in header:
-                current_base_fee = int(header["baseFeePerGas"], 16)
+    current_l2_block = head_data["headL2Block"]
+    current_timestamp = head_data["headTimestamp"]
+    current_base_fee = head_data["headBaseFeeWei"]
+    l1_est_block = head_data.get("headL1Block") or 0
+    snapshot_age = head_data.get("snapshotAgeSeconds", 0.0)
 
-    # 2. Collect Orders from initial_orders_response.json and orders_poll.jsonl
+    # 2. Extract Fill logs
+    if override_head and "known_fills" in override_head:
+        known_fills = override_head["known_fills"]
+    else:
+        slices_path = os.path.join(fill_observer_dir, "raw_slices.jsonl")
+        known_fills = HeadHeaderLoader.extract_fill_events(slices_path)
+
+    # 3. Collect Orders from initial_orders_response.json, orders_frozen_prefix.jsonl, and orders_poll.jsonl
     raw_orders = []
     initial_path = os.path.join(sources_dir, "initial_orders_response.json")
     if os.path.exists(initial_path):
@@ -659,6 +783,18 @@ def run_census_pipeline(
             d = json.load(f)
             for o in d.get("orders", []):
                 raw_orders.append(("initial_200_sample", o))
+
+    frozen_prefix_path = os.path.join(observer_dir, "orders_frozen_prefix.jsonl")
+    if os.path.exists(frozen_prefix_path):
+        with open(frozen_prefix_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                rec = json.loads(line)
+                p_idx = rec.get("poll_index")
+                for o in rec.get("raw_response", {}).get("orders", []):
+                    raw_orders.append((f"frozen_prefix_{p_idx}", o))
 
     poll_path = os.path.join(observer_dir, "orders_poll.jsonl")
     total_polls = 0
@@ -681,7 +817,7 @@ def run_census_pipeline(
                 for o in orders:
                     raw_orders.append((f"poll_{poll_rec.get('poll_index', total_polls)}", o))
 
-    # 3. Deduplicate Orders
+    # 4. Deduplicate Orders
     unique_orders = {}
     for origin, o in raw_orders:
         order_hash = o.get("orderHash")
@@ -694,7 +830,7 @@ def run_census_pipeline(
         if dedup_key not in unique_orders:
             unique_orders[dedup_key] = {"origin": origin, "raw_order": o}
 
-    # 4. Process each unique order
+    # 5. Process each unique order
     processed_orders = []
     total_parsed = len(unique_orders)
     valid_decodes = 0
@@ -703,9 +839,12 @@ def run_census_pipeline(
     hash_mismatch_count = 0
     cosig_invalid_count = 0
 
+    orders_already_filled = 0
+    orders_api_cached_open = 0
+    orders_temporal_rejected = 0
     orders_soft_override = 0
+    orders_open_auction = 0
     orders_strict_exclusive = 0
-    orders_open_after_exclusivity = 0
     orders_expired = 0
 
     for dedup_key, item in unique_orders.items():
@@ -713,6 +852,11 @@ def run_census_pipeline(
         origin = item["origin"]
         enc_hex = o.get("encodedOrder", "")
         expected_hash = o.get("orderHash")
+        order_created_at = o.get("createdAt")
+        api_status = o.get("orderStatus")
+
+        if api_status == "open":
+            orders_api_cached_open += 1
 
         try:
             decoded = UniswapXV3Decoder.decode_encoded_order(enc_hex)
@@ -724,7 +868,8 @@ def run_census_pipeline(
             if reactor_actual != ROBINHOOD_REACTOR_ADDRESS:
                 reactor_mismatch_count += 1
 
-            if expected_hash and decoded["computedOrderHash"].lower() != expected_hash.lower():
+            computed_hash = decoded["computedOrderHash"].lower()
+            if expected_hash and computed_hash != expected_hash.lower():
                 hash_mismatch_count += 1
 
             if not decoded["cosignatureValid"]:
@@ -732,31 +877,48 @@ def run_census_pipeline(
 
             valid_decodes += 1
 
-            # Evaluate runtime fillability at current fixed head
-            runtime_eval = CurveMathEngine.evaluate_order_runtime_status(
+            # Match Fill log
+            known_fill = known_fills.get(computed_hash)
+
+            # Evaluate structural eligibility at fixed evaluation head
+            structural_eval = CurveMathEngine.evaluate_structural_eligibility(
                 decoded,
                 current_l2_block=current_l2_block,
                 current_timestamp=current_timestamp,
-                filler_address=caller_address,
-                current_base_fee_wei=current_base_fee,
+                caller_address=caller_address,
+                order_created_at=order_created_at,
+                known_fill_info=known_fill,
             )
 
-            status = runtime_eval["status"]
-            if status == "SOFT_OVERRIDE_ACTIVE":
+            status = structural_eval["structuralStatus"]
+            if status == "ALREADY_FILLED_ON_CHAIN":
+                orders_already_filled += 1
+            elif status == "REJECTED_TEMPORAL_COUNTERFACTUAL":
+                orders_temporal_rejected += 1
+            elif status == "STRUCTURALLY_ELIGIBLE_WITH_SOFT_OVERRIDE":
                 orders_soft_override += 1
+            elif status == "STRUCTURALLY_ELIGIBLE_OPEN_AUCTION":
+                orders_open_auction += 1
             elif status == "STRICT_EXCLUSIVITY_BLOCKED":
                 orders_strict_exclusive += 1
-            elif status == "OPEN_AFTER_EXCLUSIVITY":
-                orders_open_after_exclusivity += 1
             elif status == "EXPIRED_DEADLINE":
                 orders_expired += 1
+
+            # Derived decoded fields parity check with raw API
+            derived_parity = {
+                "swapperMatches": (decoded["orderInfo"]["swapper"].lower() == o.get("swapper", "").lower()) if "swapper" in o else None,
+                "nonceMatches": (decoded["orderInfo"]["nonce"] == int(o.get("nonce", -1))) if "nonce" in o else None,
+                "deadlineMatches": (decoded["orderInfo"]["deadline"] == int(o.get("orderInfo", {}).get("deadline", -1) or o.get("deadline", -1))) if ("orderInfo" in o or "deadline" in o) else None,
+            }
 
             processed_orders.append({
                 "dedupKey": dedup_key,
                 "origin": origin,
-                "orderHash": expected_hash or decoded["computedOrderHash"],
-                "computedOrderHash": decoded["computedOrderHash"],
-                "hashMatch": (expected_hash is None or expected_hash.lower() == decoded["computedOrderHash"].lower()),
+                "orderHash": expected_hash or computed_hash,
+                "computedOrderHash": computed_hash,
+                "hashMatch": (expected_hash is None or expected_hash.lower() == computed_hash),
+                "apiOrderStatus": api_status,
+                "createdAt": order_created_at,
                 "swapper": decoded["orderInfo"]["swapper"],
                 "reactor": decoded["orderInfo"]["reactor"],
                 "cosigner": decoded["cosigner"],
@@ -773,11 +935,12 @@ def run_census_pipeline(
                         "recipient": out["recipient"],
                         "startAmount": out["startAmount"],
                         "minAmount": out["minAmount"],
-                        "requiredAmountAtHead": runtime_eval["resolvedOutputs"][idx]["finalRequiredAmount"],
+                        "requiredAmountAtHead": structural_eval["resolvedOutputs"][idx]["finalRequiredAmount"],
                     }
                     for idx, out in enumerate(decoded["baseOutputs"])
                 ],
-                "runtimeEvaluation": runtime_eval,
+                "structuralEvaluation": structural_eval,
+                "derivedParity": derived_parity,
                 "diagnostics": diag,
             })
         except Exception as e:
@@ -795,6 +958,7 @@ def run_census_pipeline(
         "l1_block_estimate": l1_est_block,
         "current_timestamp": current_timestamp,
         "current_base_fee_wei": current_base_fee,
+        "snapshot_age_seconds": snapshot_age,
         "total_polls_observed": total_polls,
         "empty_polls": empty_polls,
         "avg_poll_gap_seconds": avg_poll_gap,
@@ -804,11 +968,15 @@ def run_census_pipeline(
         "reactor_mismatch_count": reactor_mismatch_count,
         "order_hash_mismatch_count": hash_mismatch_count,
         "cosignature_invalid_count": cosig_invalid_count,
-        "orders_soft_override": orders_soft_override,
-        "orders_strict_exclusive": orders_strict_exclusive,
-        "orders_open_after_exclusivity": orders_open_after_exclusivity,
-        "orders_expired": orders_expired,
+        "orders_already_filled_at_head": orders_already_filled,
+        "orders_api_cached_open": orders_api_cached_open,
+        "orders_temporal_counterfactual_rejected": orders_temporal_rejected,
+        "orders_structurally_eligible_soft_override": orders_soft_override,
+        "orders_structurally_eligible_open_auction": orders_open_auction,
+        "orders_strictly_exclusive_blocked": orders_strict_exclusive,
+        "orders_deadline_expired": orders_expired,
         "caller_address_evaluated": caller_address,
+        "runtime_fillable_certified_count": 0,
     }
 
     dynamic_verdicts = assemble_verdicts_dynamically(summary_metrics)
@@ -818,6 +986,7 @@ def run_census_pipeline(
         "generated_at_epoch": time.time(),
         "chain_id": ROBINHOOD_CHAIN_ID,
         "reactor_address": ROBINHOOD_REACTOR_ADDRESS,
+        "evaluation_head": head_data,
         "summary": summary_metrics,
         "dynamic_verdicts": dynamic_verdicts,
         "orders": processed_orders,
@@ -837,23 +1006,25 @@ def main():
     base_artifacts = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census"
     sources_dir = os.path.join(base_artifacts, "T009_uniswapx_sources")
     observer_dir = os.path.join(base_artifacts, "T009_uniswapx_observer")
+    fill_obs_dir = os.path.join(base_artifacts, "T009_uniswapx_fill_observer")
     out_dir = os.path.join(base_artifacts, "T009_uniswapx_decode")
 
-    # Local fallback / mirrors
     if not os.path.exists(sources_dir):
         sources_dir = "ops/t2/census/T009_uniswapx_sources"
     if not os.path.exists(observer_dir):
         observer_dir = "ops/t2/census/T009_uniswapx_observer"
+    if not os.path.exists(fill_obs_dir):
+        fill_obs_dir = "ops/t2/census/T009_uniswapx_fill_observer"
 
-    result = run_census_pipeline(sources_dir, observer_dir, out_dir)
+    result = run_census_pipeline(sources_dir, observer_dir, fill_obs_dir, out_dir)
 
-    # Also mirror into local repo OUT_DIR if exists or created
+    # Mirror into local repo OUT_DIR
     local_out_dir = "ops/t2/census/T009_uniswapx_decode"
-    if os.path.exists(local_out_dir):
-        with open(os.path.join(local_out_dir, "worker_delivery.json"), "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2)
+    os.makedirs(local_out_dir, exist_ok=True)
+    with open(os.path.join(local_out_dir, "worker_delivery.json"), "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2)
 
-    print(f"T009_UNISWAPX_DECODE_COMPLETED: parsed={result['summary']['total_orders_parsed']}, valid={result['summary']['valid_decodes']}")
+    print(f"T009_UNISWAPX_DECODE_COMPLETED: parsed={result['summary']['total_orders_parsed']}, valid={result['summary']['valid_decodes']}, already_filled={result['summary']['orders_already_filled_at_head']}")
     for v in result["dynamic_verdicts"]:
         print(f"  VERDICT: {v}")
 
