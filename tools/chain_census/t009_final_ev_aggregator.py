@@ -872,9 +872,10 @@ class FinalEVAggregator:
             owner_finished = collector_started = collector_exit = None
         actual_terminal_ok = (
             actual_v6_binding and terminal.get("status") == "STOPPED"
-            and isinstance(terminal.get("exit_reason"), str) and bool(terminal.get("exit_reason"))
+            and terminal.get("exit_reason") == "COLLECTOR_EXIT_0"
             and collector_exit == 0
-            and owner_finished is not None and collector_started is not None and owner_finished >= collector_started
+            and owner_finished is not None and collector_started is not None
+            and owner_finished >= collector_started and owner_finished >= end_ep
             and self.owner_status_path is not None and self.owner_status_path.exists()
             and not active_mutating
         )
