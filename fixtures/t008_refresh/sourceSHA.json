@@ -1,0 +1,16 @@
+{
+  "schema": "t008_refresh_source_sha_v1",
+  "generated_utc": "2026-10-08T16:15:00Z",
+  "artifacts_shas": {
+    "targets.json": "8245e08b1e69f6a4090b216f27fff635af56a968493e244ed0cc248c7de2c19f",
+    "REPORT_CN.md": "d3b7f6f938d72186c78b4f1bf6c200c86024a055526838ced04225c981107c46",
+    "input_manifest.json": "d957ca2d6899afaa7adc4b6e4fd7941fea7eb2b0762743c4d48aab3d37900a76"
+  },
+  "source_inputs_shas": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/final-fillsim-independent-event-check.json": "decb812f83342cd30116a3c12a2c006003686cf96b23737adb8eb383421a10ee",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_primary_old_seven_routes.json": "67938070b6242d230836a356ca892f9d815128a270eccd7c1188e8942e030206",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json": "ba4048118daad95d409eed3f7bc95f6ad6deab938d5115e2f83500f5d89a559f",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_trialvariants/primary_trial_decision_table.json": "fb521c343f3013783adac2d20b5ce34c277e75a471c8598669c398d907364e4d",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/shadow-results-1ba20f331c22.tar.gz": "d559972fdb669259df687da0e2d31b0546d7d75b2a4865ac4516c2823b64208f"
+  }
+}

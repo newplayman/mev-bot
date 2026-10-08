@@ -1,0 +1,31 @@
+{
+  "schema": "t008_refresh_input_manifest_v1",
+  "manifest_utc": "2026-10-08T16:15:00Z",
+  "sources": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/final-fillsim-independent-event-check.json",
+      "sha256": "decb812f83342cd30116a3c12a2c006003686cf96b23737adb8eb383421a10ee",
+      "purpose": "T018原始独立事件核验源（16条executed_events）"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_primary_old_seven_routes.json",
+      "sha256": "67938070b6242d230836a356ca892f9d815128a270eccd7c1188e8942e030206",
+      "purpose": "T008历史7计划声明与4精确路线对照基线"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json",
+      "sha256": "ba4048118daad95d409eed3f7bc95f6ad6deab938d5115e2f83500f5d89a559f",
+      "purpose": "6个目标配置建议与11个税键快照"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_trialvariants/primary_trial_decision_table.json",
+      "sha256": "fb521c343f3013783adac2d20b5ce34c277e75a471c8598669c398d907364e4d",
+      "purpose": "10组单对试验决策表与历史basis上下文"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/shadow-results-1ba20f331c22.tar.gz",
+      "sha256": "d559972fdb669259df687da0e2d31b0546d7d75b2a4865ac4516c2823b64208f",
+      "purpose": "T018影子归档包（包含frozen candidate plans与calldata）"
+    }
+  ]
+}

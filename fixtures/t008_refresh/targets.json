@@ -1,0 +1,469 @@
+{
+  "schema": "t008_executable_verification_registry_v1",
+  "generation_utc": "2026-10-08T16:15:00Z",
+  "author": "t2-census",
+  "status": "READY_FOR_T007_SHADOW_VERIFICATION",
+  "scope": "Top 5 可执行影子验证路线注册表与锁定参数闭包",
+  "constraints": [
+    "只建议影子运行配置，绝对不发送消息、不部署合约、不修改实盘配置",
+    "q1与q2模拟严格互斥，严禁双计相加",
+    "未知L1/L2 gas与tax开销保持 UNKNOWN，不得置为0",
+    "退化指标(n<5或分母接近0)显式标记 DEGENERATE 并排除出总判"
+  ],
+  "registry": [
+    {
+      "target_id": "TARGET_01_CALIBRATION_USDG_WETH_V4_V3",
+      "role": "baseline_calibration",
+      "historical_category": "T018_ORIGINAL_SEED_ROUTE_A",
+      "provenance": {
+        "source_file": "B/ops/t2/p4/T018-logs/final-fillsim-independent-event-check.json",
+        "record_ids": [
+          "fillsim_line_33",
+          "fillsim_line_35",
+          "fillsim_line_37"
+        ],
+        "candidate_seqs": [
+          4,
+          5,
+          6
+        ],
+        "calldata_sha256": "6945beda012b921b351eb498c0d30f8bf94cabf0aef310445ea698e42d4860e2"
+      },
+      "pools": {
+        "pool_a": {
+          "address_or_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "protocol": "uniswap_v4",
+          "fee_tier_bps": 1,
+          "tick_spacing": 1,
+          "hooks": "0x0000000000000000000000000000000000000000"
+        },
+        "pool_b": {
+          "address_or_id": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "protocol": "uniswap_v3",
+          "fee_tier_bps": 5,
+          "tick_spacing": 10,
+          "hooks": null
+        }
+      },
+      "tokens": {
+        "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "quote_symbol": "USDG",
+        "quote_decimals": 6,
+        "base_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "base_symbol": "WETH",
+        "base_decimals": 18
+      },
+      "direction": 1,
+      "locked_parameters": {
+        "nominal_amount_in_raw": "300000000",
+        "nominal_amount_in_usd": 300.0,
+        "min_profit_raw": "84041",
+        "min_profit_usd": 0.084041,
+        "max_blocks_ahead": 2,
+        "gas_limit": 910000
+      },
+      "input_tiers": [
+        {
+          "tier_name": "conservative_25pct",
+          "amount_in_raw": "75000000",
+          "amount_in_usd": 75.0
+        },
+        {
+          "tier_name": "nominal_100pct",
+          "amount_in_raw": "300000000",
+          "amount_in_usd": 300.0
+        },
+        {
+          "tier_name": "stress_150pct",
+          "amount_in_raw": "450000000",
+          "amount_in_usd": 450.0
+        }
+      ],
+      "historical_metrics": {
+        "observation_frequency_n": 3,
+        "window_denominator_hours": 19.999837,
+        "frequency_per_hour": 0.150001,
+        "q1_simulated_gross_usd_samples": [
+          0.256534,
+          0.233618,
+          0.269876
+        ],
+        "q1_simulated_gross_mean_usd": 0.253343,
+        "currency_price_source": "order_declared_quote_usd_1.0",
+        "l1_gas_cost_usd": "UNKNOWN",
+        "l2_gas_cost_usd": "UNKNOWN",
+        "tax_budget_cost_usd": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_a": 817,
+        "shared_pool_historical_tx_count_pool_b": 319,
+        "shared_pool_historical_from_count_pool_a": 222,
+        "shared_pool_historical_from_count_pool_b": 105
+      },
+      "competitor_cost_provability": {
+        "provable_state": "PROOF_UNAVAILABLE",
+        "reason": "历史20h basis中两池高频独立活跃(817/319笔)，但在T018采样点未出现同交易双池套利；无对手交易成本与真实L1数据，无法证明对手是因为成本过高放弃"
+      },
+      "degeneration_status": {
+        "is_degenerate": false,
+        "sample_n": 3,
+        "degeneration_reason": "单点重复3次但处于同一45块时间段内，跨段n过小，仅作基线校准，不计入全网扩张收益"
+      }
+    },
+    {
+      "target_id": "TARGET_02_CALIBRATION_USDG_83A49B_V4_V3",
+      "role": "baseline_calibration",
+      "historical_category": "T018_ORIGINAL_SEED_ROUTE_C",
+      "provenance": {
+        "source_file": "B/ops/t2/p4/T018-logs/final-fillsim-independent-event-check.json",
+        "record_ids": [
+          "fillsim_line_121",
+          "fillsim_line_123"
+        ],
+        "candidate_seqs": [
+          13,
+          14
+        ],
+        "calldata_sha256": "52784ab8ec604c661c0f9c5cd307a697f8d28c1f64189c16353fb132df9d51ce"
+      },
+      "pools": {
+        "pool_a": {
+          "address_or_id": "0x4e3c581d3043cfc06bfd425011cc3f590f2db319cd9f2103927f5a978194914d",
+          "protocol": "uniswap_v4",
+          "fee_tier_bps": 101,
+          "tick_spacing": 105,
+          "hooks": "0x0000000000000000000000000000000000000000"
+        },
+        "pool_b": {
+          "address_or_id": "0x08c61bce766fd0d83145a71e14c282c592f3ab4b",
+          "protocol": "uniswap_v3",
+          "fee_tier_bps": 30,
+          "tick_spacing": 60,
+          "hooks": null
+        }
+      },
+      "tokens": {
+        "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "quote_symbol": "USDG",
+        "quote_decimals": 6,
+        "base_token": "0x83a49b808f8d5e02cb2931cd2352988f498e5ba3",
+        "base_symbol": "TOKEN_83A49B",
+        "base_decimals": 18
+      },
+      "direction": 2,
+      "locked_parameters": {
+        "nominal_amount_in_raw": "25000000",
+        "nominal_amount_in_usd": 25.0,
+        "min_profit_raw": "84068",
+        "min_profit_usd": 0.084068,
+        "max_blocks_ahead": 2,
+        "gas_limit": 910000
+      },
+      "input_tiers": [
+        {
+          "tier_name": "conservative_25pct",
+          "amount_in_raw": "6250000",
+          "amount_in_usd": 6.25
+        },
+        {
+          "tier_name": "nominal_100pct",
+          "amount_in_raw": "25000000",
+          "amount_in_usd": 25.0
+        },
+        {
+          "tier_name": "stress_150pct",
+          "amount_in_raw": "37500000",
+          "amount_in_usd": 37.5
+        }
+      ],
+      "historical_metrics": {
+        "observation_frequency_n": 2,
+        "window_denominator_hours": 19.999837,
+        "frequency_per_hour": 0.100001,
+        "q1_simulated_gross_usd_samples": [
+          0.973414,
+          0.915481
+        ],
+        "q1_simulated_gross_mean_usd": 0.944447,
+        "currency_price_source": "order_declared_quote_usd_1.0",
+        "l1_gas_cost_usd": "UNKNOWN",
+        "l2_gas_cost_usd": "UNKNOWN",
+        "tax_budget_cost_usd": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_a": 41,
+        "shared_pool_historical_tx_count_pool_b": 41,
+        "shared_pool_historical_from_count_pool_a": 30,
+        "shared_pool_historical_from_count_pool_b": 30
+      },
+      "competitor_cost_provability": {
+        "provable_state": "PROOF_UNAVAILABLE",
+        "reason": "历史有41笔交易来自30个from，非无人区；毛利虽高但样本仅2笔相隔2块，对手是否因gas门槛未出手缺乏链上反例证明"
+      },
+      "degeneration_status": {
+        "is_degenerate": true,
+        "sample_n": 2,
+        "degeneration_reason": "DEGENERATE: 样本量 n=2 过小(<5)，排除出稳定总判，保留为校准高毛利样本"
+      }
+    },
+    {
+      "target_id": "TARGET_03_EXPLORATION_9B2357_V3_V3",
+      "role": "low_observed_competition_exploration",
+      "historical_category": "T008_PROPOSAL_C4",
+      "provenance": {
+        "source_file": "B/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json",
+        "record_ids": [
+          "keys[6]",
+          "keys[7]"
+        ],
+        "candidate_seqs": [],
+        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+      },
+      "pools": {
+        "pool_a": {
+          "address_or_id": "0x1cd650500fa6f07646361f5f508aa6fbf7ddad36",
+          "protocol": "uniswap_v3",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": null
+        },
+        "pool_b": {
+          "address_or_id": "0x9b977d504d94cf1efbee30531392545fa55349ab",
+          "protocol": "uniswap_v3",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": null
+        }
+      },
+      "tokens": {
+        "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "quote_symbol": "USDG",
+        "quote_decimals": 6,
+        "base_token": "0x9b23573b156b52565012f5ce02cdf60afbaa70be",
+        "base_symbol": "TOKEN_9B2357",
+        "base_decimals": 18
+      },
+      "direction": 1,
+      "locked_parameters": {
+        "nominal_amount_in_raw": "25000000",
+        "nominal_amount_in_usd": 25.0,
+        "min_profit_raw": "50000",
+        "min_profit_usd": 0.05,
+        "max_blocks_ahead": 2,
+        "gas_limit": 650000
+      },
+      "input_tiers": [
+        {
+          "tier_name": "conservative_25pct",
+          "amount_in_raw": "6250000",
+          "amount_in_usd": 6.25
+        },
+        {
+          "tier_name": "nominal_100pct",
+          "amount_in_raw": "25000000",
+          "amount_in_usd": 25.0
+        },
+        {
+          "tier_name": "stress_150pct",
+          "amount_in_raw": "37500000",
+          "amount_in_usd": 37.5
+        }
+      ],
+      "historical_metrics": {
+        "observation_frequency_n": "UNKNOWN_STATIC",
+        "window_denominator_hours": 19.999837,
+        "frequency_per_hour": "UNKNOWN",
+        "q1_simulated_gross_usd_samples": [],
+        "q1_simulated_gross_mean_usd": "UNKNOWN",
+        "currency_price_source": "order_declared_quote_usd_1.0",
+        "l1_gas_cost_usd": "UNKNOWN",
+        "l2_gas_cost_usd": "UNKNOWN",
+        "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
+        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+        "shared_pool_historical_from_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_from_count_pool_b": "UNKNOWN"
+      },
+      "competitor_cost_provability": {
+        "provable_state": "PROOF_UNAVAILABLE",
+        "reason": "纯V3双池，税缓存已有冻结快照，无hook障碍；但历史无前向模拟成交记录，净收益与竞争度未知"
+      },
+      "degeneration_status": {
+        "is_degenerate": true,
+        "sample_n": 0,
+        "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项"
+      }
+    },
+    {
+      "target_id": "TARGET_04_EXPLORATION_238E40_V4_V4",
+      "role": "low_observed_competition_exploration",
+      "historical_category": "T008_PROPOSAL_C3",
+      "provenance": {
+        "source_file": "B/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json",
+        "record_ids": [
+          "keys[4]",
+          "keys[5]"
+        ],
+        "candidate_seqs": [],
+        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+      },
+      "pools": {
+        "pool_a": {
+          "address_or_id": "0x0a81a80dc7b3926f62163209e29e45b174fbac816206e51562db44eda94b8ba1",
+          "protocol": "uniswap_v4",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": "0x0000000000000000000000000000000000000000"
+        },
+        "pool_b": {
+          "address_or_id": "0xcf49aac0941bbbdb761aa856c35786d98b25006924ae898474d7f0a7e44ac6d8",
+          "protocol": "uniswap_v4",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": "0x0000000000000000000000000000000000000000"
+        }
+      },
+      "tokens": {
+        "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "quote_symbol": "USDG",
+        "quote_decimals": 6,
+        "base_token": "0x238e40b75ae78a1388a14e517d855893e92e58db",
+        "base_symbol": "TOKEN_238E40",
+        "base_decimals": 18
+      },
+      "direction": 1,
+      "locked_parameters": {
+        "nominal_amount_in_raw": "25000000",
+        "nominal_amount_in_usd": 25.0,
+        "min_profit_raw": "50000",
+        "min_profit_usd": 0.05,
+        "max_blocks_ahead": 2,
+        "gas_limit": 750000
+      },
+      "input_tiers": [
+        {
+          "tier_name": "conservative_25pct",
+          "amount_in_raw": "6250000",
+          "amount_in_usd": 6.25
+        },
+        {
+          "tier_name": "nominal_100pct",
+          "amount_in_raw": "25000000",
+          "amount_in_usd": 25.0
+        },
+        {
+          "tier_name": "stress_150pct",
+          "amount_in_raw": "37500000",
+          "amount_in_usd": 37.5
+        }
+      ],
+      "historical_metrics": {
+        "observation_frequency_n": "UNKNOWN_STATIC",
+        "window_denominator_hours": 19.999837,
+        "frequency_per_hour": "UNKNOWN",
+        "q1_simulated_gross_usd_samples": [],
+        "q1_simulated_gross_mean_usd": "UNKNOWN",
+        "currency_price_source": "order_declared_quote_usd_1.0",
+        "l1_gas_cost_usd": "UNKNOWN",
+        "l2_gas_cost_usd": "UNKNOWN",
+        "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
+        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+        "shared_pool_historical_from_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_from_count_pool_b": "UNKNOWN"
+      },
+      "competitor_cost_provability": {
+        "provable_state": "PROOF_UNAVAILABLE",
+        "reason": "纯V4跨费档双池，税缓存已有快照，非hook池；无前向模拟成交记录，净收益与真实竞争未知"
+      },
+      "degeneration_status": {
+        "is_degenerate": true,
+        "sample_n": 0,
+        "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项"
+      }
+    },
+    {
+      "target_id": "TARGET_05_DIAGNOSTIC_CAND_21_52E65B_E16348",
+      "role": "endpoint_selected_diagnostic",
+      "historical_category": "T008_TRIAL_05_CAND_IDX_21",
+      "provenance": {
+        "source_file": "B/ops/t2/census/T008_offline_trialvariants/primary_trial_decision_table.json",
+        "record_ids": [
+          "rows[4]"
+        ],
+        "candidate_seqs": [],
+        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+      },
+      "pools": {
+        "pool_a": {
+          "address_or_id": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "protocol": "FROM_POOL_METADATA",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": null
+        },
+        "pool_b": {
+          "address_or_id": "0xe163485cabfb8b1c2d9922cc410bfc77a50714fc",
+          "protocol": "FROM_POOL_METADATA",
+          "fee_tier_bps": "FROM_POOL_METADATA",
+          "tick_spacing": "FROM_POOL_METADATA",
+          "hooks": null
+        }
+      },
+      "tokens": {
+        "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "quote_symbol": "USDG",
+        "quote_decimals": 6,
+        "base_token": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "base_symbol": "TOKEN_52E65B",
+        "base_decimals": 18
+      },
+      "direction": 1,
+      "locked_parameters": {
+        "nominal_amount_in_raw": "25000000",
+        "nominal_amount_in_usd": 25.0,
+        "min_profit_raw": "50000",
+        "min_profit_usd": 0.05,
+        "max_blocks_ahead": 2,
+        "gas_limit": 800000
+      },
+      "input_tiers": [
+        {
+          "tier_name": "conservative_25pct",
+          "amount_in_raw": "6250000",
+          "amount_in_usd": 6.25
+        },
+        {
+          "tier_name": "nominal_100pct",
+          "amount_in_raw": "25000000",
+          "amount_in_usd": 25.0
+        },
+        {
+          "tier_name": "stress_150pct",
+          "amount_in_raw": "37500000",
+          "amount_in_usd": 37.5
+        }
+      ],
+      "historical_metrics": {
+        "observation_frequency_n": 14,
+        "window_denominator_hours": 19.999837,
+        "frequency_per_hour": 0.700006,
+        "q1_simulated_gross_usd_samples": [],
+        "q1_simulated_gross_mean_usd": "UNKNOWN",
+        "currency_price_source": "order_declared_quote_usd_1.0",
+        "l1_gas_cost_usd": "UNKNOWN",
+        "l2_gas_cost_usd": "UNKNOWN",
+        "tax_budget_cost_usd": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_a": 2171,
+        "shared_pool_historical_tx_count_pool_b": 2171,
+        "shared_pool_historical_from_count_pool_a": 556,
+        "shared_pool_historical_from_count_pool_b": 556
+      },
+      "competitor_cost_provability": {
+        "provable_state": "PROOF_UNAVAILABLE",
+        "reason": "历史有14次路线命中但共享池极活跃(2171笔/556 from)，虽然路线呈现低from(exact_from=4)，但共享池绝非无人区；不可证明对手因成本放弃"
+      },
+      "degeneration_status": {
+        "is_degenerate": false,
+        "sample_n": 14,
+        "degeneration_reason": "历史n=14非退化端点诊断样本，但共享池高度竞争，需在影子中检验实际命中率"
+      }
+    }
+  ]
+}

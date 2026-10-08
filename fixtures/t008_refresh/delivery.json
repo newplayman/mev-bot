@@ -1,0 +1,16 @@
+{
+  "schema": "t008_refresh_delivery_v1",
+  "delivery_utc": "2026-10-08T16:15:00Z",
+  "author": "t2-census",
+  "status": "DELIVERY_COMPLETE",
+  "conservation_pass": true,
+  "distinct_routes": 4,
+  "target_count": 5,
+  "artifacts": {
+    "targets_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/targets.json",
+    "report_md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/REPORT_CN.md",
+    "input_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/input_manifest.json",
+    "source_sha": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/sourceSHA.json",
+    "delivery_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/delivery.json"
+  }
+}
