@@ -91,3 +91,4 @@
 - T-005 最后恢复 probe HEAD `0a5da3fa54ad7488498fac2d6a684cf646b4c3df` 与 raw/snapshot 实际核实、合并。Base public 日志 HTTP 429；developer-access 健康块号 HTTP 503，日志未发。冻结 17:41:43Z：669 begin、公共 639、Alchemy 16、REST 8、WS 6、OP 0；只记录本快照，不返工旧计数。
 - 最后两 provider probe 原计划最多 4 attempts，实际 7（public chainId×2/head×1/logs×1；developer chainId×2/head×1）。自动周期健康请求超出计划 3 次，已全部计账，没有隐藏；本项如实披露，不以计划数字代替实际调用量。本轮网络调用已结束。
 - 日快照没有提取已有 `reason` 字段不等于原台账缺少该字段；二级仅修正报告中的错误陈述，不再开汇总返工。Blockscout 免费 PRO key 若需启用，由用户申请，审批前未注册或调用。
+- 最后纯离线补充按 R-005 收口，不继续扩展ABI调查。三级报告闪贷本金等额归还、可见解包额减链费52,332,977,890 wei；二级从已取得完整receipt实际打印Morpho地址日志作抽核。事件 amountIn 与PrizePool实际Transfer差额保留unknown，费用/现金流使用真实Transfer，不修改raw或伪造闭合。报告中的执行合约名称澄清，不将其混为91个pair。

@@ -4,6 +4,8 @@
 下一步：公共Tenderly恢复后从断点block 52003937重试，继续至约30天边界；逐窗raw与ledger IDs已留存。
 待批：如需The Graph API key交叉核对，由用户自行申请免费key；本轮未注册或付费。
 
+收口补充：T-003c 仅用既有receipt离线确认闪贷本金等额归还，WETH解包额减完整链费为52,332,977,890 wei；native ETH最终归属仍未知。事件 amountIn 解码合计与实际PrizePool WETH转账有3,805,235,801 wei差异，原因未确证，因此下文block-end mark保留为估值对照，实际成本以receipt Transfer为准，不视为已实现净利。另两公共端点有限续跑复测仍为日志429/健康503，当前无法继续覆盖。
+
 ## 冻结窗口与实际请求
 
 Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`。高度由 `base_public` 的 `eth_blockNumber` request `ea42c8e8195442a79925fa59119bfe82` 取得；hash 由 `alchemy_base` 兜底 `eth_getBlockByNumber` request `aa57d88b1ac84972b31169fe8aa2bfbb` 取得，ledger 明记 `reason=all_public_failed`。Tenderly head `52345018` request `8a58a944938e4d278e7200283f84ba71`，高于 cutoff。截止块时间戳经 pool request `841ef6c987c64880b0d97ae903350ee3` 复核为 `1791479221`（2026-10-08 17:07:01 UTC）。30天秒数折算 `1,296,000` blocks（按2秒/block近似），估计首块边界 `51048938`；实际按时间戳二分得到的精确起始块尚未核验。

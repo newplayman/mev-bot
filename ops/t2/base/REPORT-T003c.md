@@ -20,4 +20,6 @@ Singleton canonical SHA-256：pair 1000-block Tenderly response `33b98b12de4dfca
 
 验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t003c_source_audit.py' -v`，8 tests passed。正式查询均经 T-005 `RpcPool` 与共享 ledger；Blockscout/Open RPC 失败原因已如实保留。未请求 OP、Graph 或其他需 key 的服务。
 
+最终离线补充：receipt 中 Morpho FlashLoan 将14,225,500,610,612 wei WETH发给执行合约 `0x7452…ee42`，并在同一成功交易内等额转回；这支持原子闪贷本金闭合，不是 Borrow/Repay 事件对。可见 WETH 解包额减完整链费为52,332,977,890 wei（0.00000005233297789 ETH），只称“receipt 可见解包额减链费”，不代表最终收款人的已实现净利。五笔事件解码 amountIn 合计比实际发往 PrizePool 的 WETH Transfer 少3,805,235,801 wei，字段顺序及差额成因尚未确证；真实现金流使用实际 Transfer，不将该事件估值差额改称真实成本。decoded 文件的 `pair=0x7452…ee42` 是执行合约标识，不是91个 LiquidationPair 地址之一。本补充纯离线，未增加RPC调用。
+
 合规记录：本轮重写报告时曾误用 `apply_patch` 的 Delete File 操作删除本报告路径，随后在同一路径重建。范围仅 `ops/t2/base/REPORT-T003c.md`；未触及其他路径，未做删除清理。先前已提交版本仍保留在 Git 历史中，便于审计。
