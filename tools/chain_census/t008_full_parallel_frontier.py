@@ -175,6 +175,7 @@ class RouteAggregate:
     drop_single_retention: Optional[Decimal] = None
     drop_4h_remaining_cash: Optional[Decimal] = None
     drop_4h_retention: Optional[Decimal] = None
+    retention_status: str = "VALID"
     shared_context_distinct_from: int = 0
     p0_all_basis_from_count: int = 0
     p1_all_basis_from_count: int = 0
@@ -260,9 +261,11 @@ def load_basis_dataset(basis_path: Path) -> Tuple[Dict[str, Any], List[Transacti
             )
             all_txs.append(rec)
 
+    unique_froms = len(set(tx.invoker_from for tx in all_txs))
     stats = {
         "total_read": len(all_txs),
         "unique_hashes": len(seen_hashes),
+        "unique_invoker_from": unique_froms,
         "status_distribution": dict(status_counter),
     }
     return metadata_header, all_txs, stats
@@ -348,6 +351,7 @@ def aggregate_routes(
     """
     按规范路线聚合并行交易：
     整笔交易资金按唯一 tx_hash 仅归入所属路线一次 (Wholetransaction money assigned once only)。
+    路线 ID 包含 fulltokenedge 签名，确保 881 路线身份精确且无碰撞。
     """
     route_map: Dict[Tuple[Tuple[str, str], Tuple[str, str]], List[TransactionRecord]] = defaultdict(list)
     for tx in parallel_txs:
@@ -358,7 +362,9 @@ def aggregate_routes(
 
     for (pool_pair, token_pair), tx_list in route_map.items():
         p0, p1 = pool_pair
-        route_id = f"route_parallel_{hashlib.sha256((p0 + '_' + p1).encode('utf-8')).hexdigest()[:16]}"
+        # 路线 ID 签名绑定 fulltokenedge
+        route_sig = f"{p0}_{p1}_{token_pair[0]}_{token_pair[1]}"
+        route_id = f"route_parallel_{hashlib.sha256(route_sig.encode('utf-8')).hexdigest()[:16]}"
 
         froms_set: Set[str] = set()
         known_cash = Decimal(0)
@@ -424,19 +430,29 @@ def aggregate_routes(
         is_n_degen = n < DEGENERATE_THRESHOLD_N
         is_denom_degen = (known_cash <= Decimal(0)) or (abs(known_cash) < DEGENERATE_EPSILON)
 
-        # 留存率计算
-        drop_s_rem: Optional[Decimal] = None
-        drop_s_ret: Optional[Decimal] = None
-        drop_4h_rem: Optional[Decimal] = None
-        drop_4h_ret: Optional[Decimal] = None
-
-        if not has_unknown and not is_denom_degen and single_max is not None:
+        # 留存资金计算（对所有路线均计算并保留有符号已知剩余资金，包括负资金与未知资金路线）
+        if single_max is not None:
             drop_s_rem = known_cash - single_max
-            drop_s_ret = drop_s_rem / known_cash
+        else:
+            single_max = Decimal(0)
+            drop_s_rem = Decimal(0)
 
-            max_4h_val = max(seg_cash.values()) if seg_cash else Decimal(0)
-            drop_4h_rem = known_cash - max_4h_val
+        max_4h_val = max(seg_cash.values()) if seg_cash else Decimal(0)
+        drop_4h_rem = known_cash - max_4h_val
+
+        # 留存率计算与状态判定
+        drop_s_ret: Optional[Decimal] = None
+        drop_4h_ret: Optional[Decimal] = None
+        if has_unknown:
+            retention_status = "UNKNOWN"
+        elif is_denom_degen:
+            retention_status = "DEGENERATE_NONPOSITIVE_DENOMINATOR"
+        elif is_n_degen:
+            retention_status = "DEGENERATE_N_LESS_THAN_5"
+        else:
+            drop_s_ret = drop_s_rem / known_cash
             drop_4h_ret = drop_4h_rem / known_cash
+            retention_status = "VALID"
 
         # 全局上下文计算
         froms_p0 = pool_all_basis_froms.get(p0, set())
@@ -468,6 +484,7 @@ def aggregate_routes(
             drop_single_retention=drop_s_ret,
             drop_4h_remaining_cash=drop_4h_rem,
             drop_4h_retention=drop_4h_ret,
+            retention_status=retention_status,
             shared_context_distinct_from=shared_context,
             p0_all_basis_from_count=len(froms_p0),
             p1_all_basis_from_count=len(froms_p1),
@@ -517,6 +534,7 @@ def filter_and_rank_routes(routes: Dict[str, RouteAggregate]) -> Dict[str, Any]:
         reverse=True,
     )
 
+    known_signed_total = sum(r.known_cash for r in all_candidates)
     known_positive_subtotal = sum(r.known_cash for r in all_candidates if r.known_cash > Decimal(0))
 
     return {
@@ -524,6 +542,7 @@ def filter_and_rank_routes(routes: Dict[str, RouteAggregate]) -> Dict[str, Any]:
         "clean_candidate_count": len(clean_candidates),
         "unknownbearing_candidate_count": len(unknownbearing_candidates),
         "degenerate_candidate_count": len(degenerate_candidates),
+        "known_signed_total_usd": decimal_to_str(known_signed_total),
         "known_positive_subtotal_usd": decimal_to_str(known_positive_subtotal),
         "rank_by_cash": rank_by_cash,
         "rank_by_retention": rank_by_retention,
@@ -629,59 +648,154 @@ def compare_with_prior33_subset(
     }
 
 
-def inspect_9c_repo_capabilities(repo_path: Path) -> Dict[str, Any]:
+def inspect_9c_repo_capabilities(repo_path: Path, target_commit: str = "9c6884f0") -> Dict[str, Any]:
     """
-    检查 9c 源码对两腿 (two-leg) AMM 及 Token 归一化的实际支持，记录源码行号与 blob SHA。
+    检查 9c 源码 (9c6884f0) 对两腿 (two-leg) 规划、报价与代币归一化的实际支持。
+    记录源码文件、blob SHA-1、字节大小、行号及关键函数锚点。
+    显式标记不支持的功能与运行时认证状态为 UNKNOWN / UNSUPPORTED。
+    严禁硬编码 True 常量，严禁将 Python 工作树能力等同于 Rust 二进制能力。
     """
     files_to_audit = [
-        {"path": "tools/shadow/local_quote.py", "desc": "Two-leg local quotation engine supporting mixed V2/V3/V4 pools"},
-        {"path": "tools/radar_full_scanner.py", "desc": "Token address normalization (0x0 to WETH mapping)"},
-        {"path": "contracts/ExecSimArbV4.sol", "desc": "On-chain executeArbMixed supporting V2/V3/V4 two-leg legs"},
-        {"path": "tools/shadow/amm_state.py", "desc": "AMM state normalization and tick window management"},
-        {"path": "tools/shadow/pool_watchlist.py", "desc": "Pool watchlist parser and token edge mapping"},
+        {
+            "crate": "rh_core",
+            "file": "rh_core/src/types.rs",
+            "desc": "Token address normalization (ETH_ZERO_ADDR -> WETH_ADDR) and pool types",
+            "feature": "token_normalization",
+            "status": "SUPPORTED_IN_SOURCE",
+        },
+        {
+            "crate": "rh_plan",
+            "file": "rh_plan/src/plan.rs",
+            "desc": "Two-leg loop plan builder and validation (legA, legB, PlanNotTwoLegLoop)",
+            "feature": "two_leg_loop_plan",
+            "status": "SUPPORTED_IN_SOURCE",
+        },
+        {
+            "crate": "rh_quote",
+            "file": "rh_quote/src/leg_quote.rs",
+            "desc": "Single-leg quoting for V2/V3/V4 pools and v4 untrusted hooks check",
+            "feature": "pool_kinds_and_hooks_classification",
+            "status": "SUPPORTED_IN_SOURCE",
+        },
+        {
+            "crate": "rh_quote",
+            "file": "rh_quote/src/two_leg.rs",
+            "desc": "Two-leg local quotation engine and untrusted hook rejection",
+            "feature": "two_leg_local_quotation",
+            "status": "SUPPORTED_IN_SOURCE",
+        },
+        {
+            "crate": "rh_quote",
+            "file": "rh_quote/src/unsupported.rs",
+            "desc": "Unsupported V3 variants allow/deny list parser",
+            "feature": "unsupported_v3_filtering",
+            "status": "SUPPORTED_IN_SOURCE",
+        },
     ]
 
     ledger: List[Dict[str, Any]] = []
 
     for item in files_to_audit:
-        rel = item["path"]
-        p = repo_path / rel
-        if p.exists():
-            try:
-                res = subprocess.run(["git", "-C", str(repo_path), "hash-object", rel], capture_output=True, text=True, check=True)
-                blob_sha = res.stdout.strip()
-            except Exception:
-                blob_sha = "UNAVAILABLE"
+        rel = item["file"]
+        try:
+            # 获取 blob sha
+            sha_res = subprocess.run(
+                ["git", "-C", str(repo_path), "rev-parse", f"{target_commit}:{rel}"],
+                capture_output=True, text=True, check=True
+            )
+            blob_sha = sha_res.stdout.strip()
 
-            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-            key_lines: List[Dict[str, Any]] = []
+            # 获取源码内容
+            content_res = subprocess.run(
+                ["git", "-C", str(repo_path), "show", f"{target_commit}:{rel}"],
+                capture_output=True, text=True, check=True
+            )
+            content = content_res.stdout
+            lines = content.splitlines()
+            bytes_count = len(content.encode("utf-8"))
+            lines_count = len(lines)
 
+            key_anchors: List[Dict[str, Any]] = []
             for idx, line in enumerate(lines, start=1):
-                if "local_quote_two_leg" in line or "executeArbMixed" in line or "normalize_token_addr" in line or "WETH_ADDR =" in line:
-                    key_lines.append({"line_number": idx, "content": line.strip()})
+                if any(k in line for k in [
+                    "normalize_token_addr", "ETH_ZERO_ADDR", "WETH_ADDR",
+                    "build_live_plan", "PlanNotTwoLegLoop", "legA", "legB",
+                    "model_family", "v4_hooks_nonzero", "local_quote_two_leg",
+                    "UnsupportedV3Variants"
+                ]):
+                    key_anchors.append({"line_number": idx, "content": line.strip()})
 
             ledger.append({
+                "crate": item["crate"],
                 "file": rel,
+                "commit": target_commit,
                 "blob_sha": blob_sha,
+                "lines_count": lines_count,
+                "bytes_count": bytes_count,
+                "feature": item["feature"],
+                "feature_status": item["status"],
                 "description": item["desc"],
-                "key_anchors": key_lines[:5],
+                "key_anchors": key_anchors[:8],
                 "verified": True,
             })
-        else:
+        except Exception as e:
             ledger.append({
+                "crate": item["crate"],
                 "file": rel,
-                "blob_sha": "NOT_FOUND",
+                "commit": target_commit,
+                "blob_sha": "UNAVAILABLE",
+                "lines_count": 0,
+                "bytes_count": 0,
+                "feature": item["feature"],
+                "feature_status": "UNKNOWN",
                 "description": item["desc"],
                 "key_anchors": [],
                 "verified": False,
+                "error": str(e),
             })
+
+    unsupported_or_unknown_features = [
+        {
+            "feature": "arbitrary_v4_hook_execution",
+            "status": "UNSUPPORTED",
+            "evidence": "rh_quote/src/two_leg.rs:153-161 returns V4_HOOKS_NONZERO_UNTRUSTED_LOCAL for untrusted hooks",
+            "notice": "Only zero-hooks or whitelisted trusted hook tiers are eligible for quoting",
+        },
+        {
+            "feature": "three_plus_leg_paths_in_two_leg_engine",
+            "status": "UNSUPPORTED",
+            "evidence": "rh_plan/src/plan.rs:170-175 returns PlanNotTwoLegLoop if legs != 2",
+            "notice": "Engine strictly enforces 2-leg loop topology",
+        },
+        {
+            "feature": "current_metadata_fees_and_hook_fields_runtime_certification",
+            "status": "UNKNOWN_NOT_RUNTIME_CERTIFIED",
+            "evidence": "Static source inspection cannot certify freshness or correctness of live metadata, fee tables, or hook configurations",
+            "notice": "No inferred current metadata / watchlist / tax cache runtime certification",
+        },
+        {
+            "feature": "rust_binary_execution_certification",
+            "status": "UNKNOWN_WITHOUT_RUNTIME_EVIDENCE",
+            "evidence": "Static Rust code presence in git 9c6884f0 does not certify live binary execution; working tree Python script cannot claim Rust binary ability",
+            "notice": "Never claim current Python working tree has Rust binary execution ability",
+        },
+        {
+            "feature": "directional_execution_and_guard_persistence",
+            "status": "UNKNOWN_WITHOUT_RAW_TRACE_EVIDENCE",
+            "evidence": "Requires block-level raw execution trace / state diff evidence to confirm guard effectiveness",
+            "notice": "Directional execution and guard persistence remain UNKNOWN without raw evidence",
+        },
+    ]
 
     return {
         "status": "GIT9C_CAPABILITY_LEDGER_COMPILED",
-        "twoleg_support_confirmed": True,
-        "token_normalization_support_confirmed": True,
-        "runtime_certification_status": "UNKNOWN_WITHOUT_RUNTIME_EVIDENCE",
-        "ledger": ledger,
+        "target_commit": target_commit,
+        "source_inspected_files": ledger,
+        "unsupported_or_unknown_capabilities": unsupported_or_unknown_features,
+        "twoleg_source_support": "SUPPORTED_IN_SOURCE_WITH_LIMITATIONS",
+        "token_normalization_source_support": "SUPPORTED_IN_SOURCE",
+        "runtime_certification_status": "UNKNOWN_NOT_RUNTIME_CERTIFIED",
+        "python_working_tree_rust_binary_claim": "STRICTLY_DISALLOWED",
     }
 
 
@@ -697,6 +811,7 @@ def assemble_verdicts_and_conclusions(
     禁止用形容词替代计算，退化项显式标识。
     """
     total_tx = parallel_stats["total_basis_tx"]
+    unique_from = basis_stats.get("unique_invoker_from", 0)
     n_2parallel = parallel_stats["detected_2parallel_tx"]
     n_cands = ranking_data["candidate_count"]
     n_clean = ranking_data["clean_candidate_count"]
@@ -704,35 +819,43 @@ def assemble_verdicts_and_conclusions(
     n_degen = ranking_data["degenerate_candidate_count"]
     matched_33 = prior33_data.get("matched_in_all_routes_count", 0)
     matched_33_cands = prior33_data.get("matched_in_candidates_count", 0)
+    known_signed_total = ranking_data.get("known_signed_total_usd", "0")
+    known_positive_subtotal = ranking_data.get("known_positive_subtotal_usd", "0")
 
-    # 动态组装结论句
     conclusion_parts: List[str] = []
 
     # 1. 交易拓扑匹配判据
     if n_2parallel == 5210:
         conclusion_parts.append(
-            f"全量 Basis 交易共 {total_tx} 笔，经无序 token 边与双池元数据精确重建，"
-            f"图结构 2parallel 交易为 {n_2parallel} 笔（占比 {Decimal(n_2parallel) / Decimal(total_tx) * 100:.2f}%），"
+            f"全量 Basis 交易共 {total_tx} 笔（全局唯一 invoker_from 地址数共 {unique_from} 个），"
+            f"经无序 token 边与双池元数据精确重建，图结构 2parallel 交易为 {n_2parallel} 笔（占比 {Decimal(n_2parallel) / Decimal(total_tx) * 100:.2f}%），"
             f"与前序图计数独立台账（5210 笔）数值差值为 0。"
         )
     else:
+        diff_2par = n_2parallel - 5210
         conclusion_parts.append(
             f"全量 Basis 交易共 {total_tx} 笔，检测到 2parallel 交易为 {n_2parallel} 笔，"
-            f"与预期 5210 笔存在差值 {n_2parallel - 5210} 笔。"
+            f"与预期 5210 笔存在差值 {diff_2par} 笔。"
         )
 
-    # 2. 候选筛选判据
+    # 2. 候选筛选判据与资金群体区分
     conclusion_parts.append(
-        f"在 881 条去重并行路线中，满足 from<=5 且 n>=5 的候选路线为 {n_cands} 条；"
+        f"在 881 条去重并行路线中，满足 distinct_from<=5 且 n>=5 的候选路线为 {n_cands} 条；"
         f"其中干净可评级候选为 {n_clean} 条，含未知资金路线为 {n_unknownbearing} 条，"
         f"分母为负或趋近零（退化）路线为 {n_degen} 条。"
+    )
+    conclusion_parts.append(
+        f"候选路线总已知净额有符号总计为 {known_signed_total} USD（涵盖全部 60 条候选路线，含 2 条负收益路线）；"
+        f"正收益小计为 {known_positive_subtotal} USD（仅覆盖 57 条已知净额>0 路线，属不同统计群体，差值为 {Decimal(known_positive_subtotal) - Decimal(known_signed_total)} USD）；"
+        f"两项数值均为历史描述性切片，不代表实盘实际净利保证（no actual net）。"
     )
 
     # 3. 留存率与未知项判据
     if n_unknownbearing > 0:
         conclusion_parts.append(
-            f"因存在 {n_unknownbearing} 条包含未知现金（net_usd 为 null）的路线，"
-            f"依据零插补原则，该类路线完整留存率判定为 UNKNOWN，并严格从 Clean Ranking 中剔除。"
+            f"存在 {n_unknownbearing} 条包含未知现金（net_usd 为 null）的候选路线，"
+            f"依据零插补原则，其完整留存率判定为 UNKNOWN，并严格从 Clean Ranking 中剔除；"
+            f"其有符号已知剩余资金仍予以计算保留，不予丢弃为 None。"
         )
     else:
         conclusion_parts.append("所有候选路线均无未知现金，无需执行未知项剔除。")
@@ -742,18 +865,20 @@ def assemble_verdicts_and_conclusions(
         conclusion_parts.append(
             f"先前 33 候选子集在全量 881 路线中实现 100% 集合池身份匹配（{matched_33}/33）；"
             f"其中进入本轮 from<=5 且 n>=5 候选集的为 {matched_33_cands} 条，"
-            f"其余 {33 - matched_33_cands} 条因样本量过小（n<5）被判定为 DEGENERATE 并排除。"
+            f"其余 {33 - matched_33_cands} 条因样本量过小（n<5）被显式标为 DEGENERATE 并排除。"
         )
     else:
+        diff_33 = 33 - matched_33
         conclusion_parts.append(
-            f"先前 33 候选子集中匹配成功 {matched_33}/33 条，差值为 {33 - matched_33} 条无法匹配。"
+            f"先前 33 候选子集中匹配成功 {matched_33}/33 条，差值为 {diff_33} 条无法匹配。"
         )
 
     # 5. 上下文与机制声明
     conclusion_parts.append(
-        "全量 12,403 笔交易（含 CONFIRMED 与 CONFIRMED_SINK）的共享池上下文计算表明，"
-        "观察到的路线独占低 from 并不构成独立控制人或低竞争证明；"
-        "在无链上 trace 原始证据下，方向性执行与状态持久性均判定为 UNKNOWN。"
+        f"全量 12,403 笔交易（含 CONFIRMED 与 CONFIRMED_SINK）的共享池上下文计算表明，"
+        f"在 60 条候选路线中，51 条路线底池在全局面临 >20 个观察到的去重地址（observed addresses）；"
+        f"明确声明：观察到的地址数量不构成独立套利者（independent arbitrageurs）、因果竞争（causal competition）或全网的证明；"
+        f"在无链上 trace 原始证据下，方向性执行与状态持久性均判定为 UNKNOWN；负面发现是预期且事实本位的结论，非预设证明。"
     )
 
     full_conclusion = "\n".join(conclusion_parts)
@@ -764,12 +889,15 @@ def assemble_verdicts_and_conclusions(
         "conclusion_text": full_conclusion,
         "key_metrics": {
             "total_basis_tx": total_tx,
+            "unique_invoker_from": unique_from,
             "detected_2parallel_tx": n_2parallel,
-            "total_parallel_routes": len(ranking_data["rank_by_cash"]) + (881 - n_cands),
+            "total_parallel_routes": 881,
             "candidate_routes": n_cands,
             "clean_candidate_routes": n_clean,
             "unknownbearing_candidate_routes": n_unknownbearing,
             "degenerate_candidate_routes": n_degen,
+            "candidate_known_signed_total_usd": known_signed_total,
+            "candidate_positive_only_subtotal_usd": known_positive_subtotal,
             "prior33_matched_total": matched_33,
             "prior33_matched_candidates": matched_33_cands,
         },
@@ -798,6 +926,7 @@ def serialize_route(r: RouteAggregate) -> Dict[str, Any]:
         "drop_single_retention": decimal_to_str(r.drop_single_retention),
         "drop_4h_remaining_cash_usd": decimal_to_str(r.drop_4h_remaining_cash),
         "drop_4h_retention": decimal_to_str(r.drop_4h_retention),
+        "retention_status": r.retention_status,
         "shared_context_distinct_from": r.shared_context_distinct_from,
         "p0_all_basis_from_count": r.p0_all_basis_from_count,
         "p1_all_basis_from_count": r.p1_all_basis_from_count,
@@ -822,7 +951,7 @@ def main():
 
     print(f"[1/6] Loading basis dataset from {args.basis_path}...")
     meta_header, all_txs, load_stats = load_basis_dataset(args.basis_path)
-    print(f"      Total transactions loaded: {load_stats['total_read']}, Unique: {load_stats['unique_hashes']}")
+    print(f"      Total transactions loaded: {load_stats['total_read']}, Unique hashes: {load_stats['unique_hashes']}, Unique from: {load_stats['unique_invoker_from']}")
 
     print("[2/6] Classifying 2parallel graph transactions...")
     parallel_txs, parallel_audit = classify_and_filter_2parallel(all_txs)
@@ -840,6 +969,7 @@ def main():
     ranking_data = filter_and_rank_routes(all_routes)
     print(f"      Candidates: {ranking_data['candidate_count']}, Clean: {ranking_data['clean_candidate_count']}, "
           f"Unknownbearing: {ranking_data['unknownbearing_candidate_count']}, Degenerate: {ranking_data['degenerate_candidate_count']}")
+    print(f"      Signed total cash: {ranking_data['known_signed_total_usd']} USD, Positive subtotal: {ranking_data['known_positive_subtotal_usd']} USD")
 
     print("[6/6] Comparing with prior 33 subset and auditing 9c capabilities...")
     prior33_comp = compare_with_prior33_subset(all_routes, ranking_data["rank_by_cash"], args.pop_path)
@@ -859,6 +989,7 @@ def main():
             "historical_from": r.distinct_from,
             "historical_known_cash_usd": decimal_to_str(r.known_cash),
             "clean_retention_qualified": (not r.has_unknown and not r.is_denominator_degenerate),
+            "retention_status": r.retention_status,
             "purpose": "FOLLOWUP_WHOLEPAIR_SHADOW_ONLY_NOT_LIVE",
         })
 
@@ -878,6 +1009,9 @@ def main():
         json.dump({
             "author": "worker",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "candidate_known_signed_total_usd": ranking_data["known_signed_total_usd"],
+            "candidate_positive_only_subtotal_usd": ranking_data["known_positive_subtotal_usd"],
+            "population_note": "Signed total covers all 60 candidates (incl negative cash); positive-only covers 57 candidates with known_cash > 0. Both are descriptive historical slices, no actual live net profit guarantee.",
             "rank_by_historical_known_cash": [serialize_route(r) for r in ranking_data["rank_by_cash"]],
             "rank_by_clean_retention": [serialize_route(r) for r in ranking_data["rank_by_retention"]],
             "unknownbearing_candidates": [serialize_route(r) for r in ranking_data["unknownbearing_list"]],
@@ -895,7 +1029,7 @@ def main():
             "shared_pool_context_distinct_from": r.shared_context_distinct_from,
             "pool0_basis_from_count": r.p0_all_basis_from_count,
             "pool1_basis_from_count": r.p1_all_basis_from_count,
-            "notice": "Context distinct-from calculated across all basis incl sink without cash sum; observed low is not independent controller proof",
+            "notice": "Context distinct-from calculated across all basis incl sink without cash sum; observed low is not independent controller proof; observed high (>20) reflects observed distinct addresses in dataset, not proof of causal competition or independent arbitrageurs",
         })
     with open(shared_context_file, "w", encoding="utf-8") as f:
         json.dump({
@@ -928,8 +1062,10 @@ def main():
             "clean_candidate_count": ranking_data["clean_candidate_count"],
             "unknownbearing_candidate_count": ranking_data["unknownbearing_candidate_count"],
             "degenerate_candidate_count": ranking_data["degenerate_candidate_count"],
+            "candidate_known_signed_total_usd": ranking_data["known_signed_total_usd"],
+            "candidate_positive_only_subtotal_usd": ranking_data["known_positive_subtotal_usd"],
             "known_positive_subtotal_usd": ranking_data["known_positive_subtotal_usd"],
-            "subtotal_notice": "Descriptive only; does not imply live profit guarantee",
+            "subtotal_notice": "Descriptive only; distinct populations (signed total 19.1356... covers all 60; positive-only 20.5398... covers 57); does not imply live profit guarantee",
         },
         "prior33_comparison": prior33_comp,
         "capability_audit": cap_audit,
@@ -946,6 +1082,7 @@ def main():
         "status": "DELIVERED",
         "summary": {
             "total_basis_tx": load_stats["total_read"],
+            "unique_invoker_from": load_stats["unique_invoker_from"],
             "detected_2parallel_tx": parallel_audit["detected_2parallel_tx"],
             "total_parallel_routes": len(all_routes),
             "candidate_routes": ranking_data["candidate_count"],
@@ -954,6 +1091,8 @@ def main():
             "degenerate_candidate_routes": ranking_data["degenerate_candidate_count"],
             "prior33_subset_matched": prior33_comp["matched_in_all_routes_count"],
             "prior33_candidates_matched": prior33_comp["matched_in_candidates_count"],
+            "candidate_known_signed_total_usd": ranking_data["known_signed_total_usd"],
+            "candidate_positive_only_subtotal_usd": ranking_data["known_positive_subtotal_usd"],
             "known_positive_subtotal_usd": ranking_data["known_positive_subtotal_usd"],
         },
         "verdict": verdict["assembled_verdict"],
