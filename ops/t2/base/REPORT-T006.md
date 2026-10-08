@@ -1,10 +1,12 @@
-[DONE] T-006 四笔订单已由终态/receipt/Fill证据确认；AERO/USDC订单Fill早decay 4秒，PID 81174仍运行。
-机会证据：AERO订单首见open早于Fill约1.274秒，后两次仍open至Fill后60.131秒；open-feed不是链上可执行状态证明。
-执行者：AERO Fill.filler与exclusiveFiller相同；6785047660199515521024 raw AERO换5502039803 raw USDC，Transfer与terminal结算一致。
-利润：USDC输出超过订单最低值32.414408 USDC属于maker结算差，不是filler利润；AERO成本/decimals与完整净收益未知。
-下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；不把open页消失推断为成交，暂无待批。
+[DONE] T-006 五笔订单已由终态/receipt/Fill证据确认；两笔新抽核均早decay成交，PID 81174仍运行。
+机会证据：AERO与cbBTC/WETH订单分别早decay 4秒/2块成交；两者open页在Fill后仍可见60秒/282秒，缓存不证明可达。
+执行者：两笔Fill.filler均等于exclusiveFiller；Transfer与API结算amount raw相符，tx.from单独记录。
+利润：两笔maker收到额均不等同filler利润；token成本/完整回收和operator fee未知，净收益unknown。
+下一步：保持PID 81174至2026-10-09T01:00Z或预算停止；不再逐单追查重复缓存候选，等待新可达或闭环证据。
 
 本次AERO/USDC单hash终态GET request `c4ad2cb9f1774ebba40de59cd7ab6091` 返回filled，tx `0xc6ca54d72561a45dd15d4eaebf26b4c3777624285d8a962b75ee59c703a330e4`。公共receipt request `7733ac564c804579973f0fe11a15d012` 成功、5 logs；matching header request `c766792322634ed0a3d1a2ce2bbb60de` 与receipt block52347904 hash一致，时间18:45:55Z。Decay block52347906的既有header request `278816a884fb4a6ba61f30873c5b1982` 时间18:45:59Z，故Fill早2块/4秒。4条Transfer经ABI解码后与settledAmounts相符；raw文件及decoded projection位于外置 `T-006/terminal-lookups/aero_usdc_*.json`，细节见 `docs/base/T006_UNISWAPX_SAMPLING_CN.md`。无新增报价、trace或其他hash查询。
+
+cbBTC→WETH单hash `0xd6d5ee56815fbec0ea6725aef6c8630f6f2359400f8988f666c022891e70fe7a` 终态GET request `4e203634565f4d18949cdf996a5b7928` 返回filled，tx `0xb7cf607fa27da5421ac0a32d5f094fb55f3db1f83036f75bf56163a182738b6a`、block52350206。receipt request `30a2949f2f5744bba46ac4c20d5d6f4a` status=1/5 logs；Fill.filler `0x225a…2dc17` 等于订单exclusiveFiller。匹配header request `6c9df5a375f443a68267d1de613313ba` hash与receipt相同、UTC 20:02:39Z；成交早decayStartBlock 52350208两块。API结算为1900000 raw cbBTC换630069293967463424 raw WETH；四条ERC-20 Transfer与之相符，超过最低输出的17289914956073554 raw归maker结算、不是已证利润。已知L2+L1费用1156944798659 wei，operator fee及净收益unknown。订单首次在20:02:42.358575Z被采到（成交后3.358575秒），仍于20:07:21.381985Z报open，20:07:52.162466Z首次未见；这再次证明feed缓存滞后，不证明非独占可达。外置raw/decoded投影为 `T-006/terminal-lookups/cbbtc_weth_*.json`。按root指示不再追逐同类重复缓存订单，仅在新可达/闭环证据出现时复核。
 
 
 官方依据：Uniswap Filler FAQ说明 `GET https://api.uniswap.org/v2/orders` 开放订单poll无需key、4 RPS以上429并要求遇429停止/退避；Fillers Overview 将 Base 标为 chainId 8453、Dutch_V3，订单服务缓存且最多返回最近50单；OpenAPI明示 `/orders` 无分页，仅限最新一页。见 `docs/base/T006_UNISWAPX_SAMPLING_CN.md`。
