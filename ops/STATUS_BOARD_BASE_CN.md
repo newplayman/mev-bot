@@ -27,3 +27,4 @@
 | t2-base | 2026-10-08T20:18Z | [DONE] R007 OP并行已落实，历史费用/资金流样本验收 | dfafddbe安全接口+2mock PASS；一笔sender WETH奖励减API报告fee按1:1正差740460779201wei ETH-equivalent | 当前可达/完整native净利未证；公共RPC优先、Alchemy仅兜底，暂无新增待批 |
 | t2-base | 2026-10-08T20:18Z | [DONE] R008 key已实际启用，按R009适用OP免费覆盖 | OP801tx/交易费用资金流已取；三级补其他pair，Base Morphohistory保留公共池，PRO共享余额最近99240 | Base402不付费；80%降速，无新增待批 |
 | t2-base | 2026-10-08T20:25Z | [DONE] R008免费PRO用于T003b/T004 OP历史，续采已验收 | factory74pairs；两WETH/OP活跃页；Morpho四页200logs/97tx无Liquidate；2mock PASS | 第二费用正差样本native续页500留缺口，不称全净利；Base402公共池继续，无新增待批 |
+| t2-base | 2026-10-08T20:25Z | R009已读执行，新增R010核心净利/保本余量三条并行 | luna-medium：Base公共大跨度 t003b_blockscout、OP801 t005_pool、TPDA公式 t004_morpho；两个既有sampler不重启 | 01Z首版；Base402不付费，大跨度尚待真实验证，未知不当盈利 |
