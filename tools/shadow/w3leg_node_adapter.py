@@ -75,6 +75,8 @@ def validate_nitro_ws_endpoint(url_str: str) -> str:
         raise SecurityDisciplineViolation(
             "USERINFO_FORBIDDEN: URI contains userinfo, which is strictly prohibited."
         )
+    if parsed.path or parsed.query or parsed.fragment:
+        raise SecurityDisciplineViolation("ENDPOINT_PATH_QUERY_FRAGMENT_FORBIDDEN: only the local Nitro endpoint root is permitted")
 
     hostname = (parsed.hostname or "").lower()
     if hostname not in ("127.0.0.1", "localhost"):
@@ -110,11 +112,53 @@ def guard_shadow_rpc_method(method: str, params: Optional[list] = None) -> None:
 
 
 
-DEFAULT_POOL_WHITELIST = [
-    "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",  # Uniswap V3 USDC-WETH 0.05%
-    "0xcbcdf9626bc03e24f779434178a73a0b4bad62ed",  # Uniswap V3 WBTC-WETH 0.3%
-    "0x11b815efb8f800c76607a2a52b18d020ad6a8247",  # Uniswap V3 UNI-WETH 0.3%
-]
+APPROVED_POOL_WHITELIST_SHA256 = "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
+
+
+def load_formal_pool_whitelist(path: Path) -> Tuple[List[str], List[str], str]:
+    """Load the pinned T002 input, separating 20-byte addresses from 32-byte pool IDs."""
+    return parse_formal_pool_whitelist_bytes(path.read_bytes())
+
+
+def parse_formal_pool_whitelist_bytes(raw: bytes) -> Tuple[List[str], List[str], str]:
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != APPROVED_POOL_WHITELIST_SHA256:
+        raise SecurityDisciplineViolation(
+            f"POOL_WHITELIST_SHA256_MISMATCH: got {digest}; expected {APPROVED_POOL_WHITELIST_SHA256}"
+        )
+    try:
+        values = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SecurityDisciplineViolation(f"POOL_WHITELIST_INVALID_JSON: {exc}") from exc
+    if not isinstance(values, list) or not values:
+        raise SecurityDisciplineViolation("POOL_WHITELIST_MUST_BE_NONEMPTY_JSON_ARRAY")
+    addresses: List[str] = []
+    pool_ids: List[str] = []
+    unsupported: List[str] = []
+    for value in values:
+        if not isinstance(value, str) or not value.startswith("0x"):
+            unsupported.append(str(value))
+        elif len(value) == 42:
+            try:
+                int(value[2:], 16)
+            except ValueError:
+                unsupported.append(value)
+            else:
+                addresses.append(value.lower())
+        elif len(value) == 66:
+            try:
+                int(value[2:], 16)
+            except ValueError:
+                unsupported.append(value)
+            else:
+                pool_ids.append(value.lower())
+        else:
+            unsupported.append(value)
+    if not addresses:
+        raise SecurityDisciplineViolation("POOL_WHITELIST_HAS_NO_SUPPORTED_20_BYTE_ADDRESSES")
+    if unsupported:
+        raise SecurityDisciplineViolation(f"POOL_WHITELIST_HAS_MALFORMED_ENTRIES: count={len(unsupported)}")
+    return addresses, pool_ids, digest
 
 
 @dataclass
@@ -730,6 +774,8 @@ class NitroWSShadowCollector:
         stream_to_stdout: bool = True,
         transport: Optional[Any] = None,
         pool_address_whitelist: Optional[List[str]] = None,
+        pool_ids: Optional[List[str]] = None,
+        whitelist_sha256: Optional[str] = None,
     ):
         self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
         self.guardrail = guardrail or HostGuardrail()
@@ -741,11 +787,17 @@ class NitroWSShadowCollector:
         self.transport = transport
 
         # 订阅地址白名单 (绝不全链订阅)
-        raw_wl = pool_address_whitelist if pool_address_whitelist is not None else list(DEFAULT_POOL_WHITELIST)
+        raw_wl = list(pool_address_whitelist or [])
+        if not raw_wl and is_mock_fixture:
+            raw_wl = ["0x" + "1" * 40, "0x" + "2" * 40, "0x" + "3" * 40]
+        if not raw_wl:
+            raise SecurityDisciplineViolation("FORMAL_POOL_WHITELIST_REQUIRED: no default pool addresses are permitted")
         for addr in raw_wl:
             if not (isinstance(addr, str) and addr.startswith("0x") and len(addr) == 42):
                 raise SecurityDisciplineViolation(f"INVALID_WHITELIST_ADDRESS: {addr!r}")
         self.pool_address_whitelist = raw_wl
+        self.pool_ids = list(pool_ids or [])
+        self.whitelist_sha256 = whitelist_sha256
 
         # 序列与状态计数
         self.request_id_seq: int = 1
@@ -835,7 +887,7 @@ class NitroWSShadowCollector:
     async def run_collector_loop(
         self,
         max_duration_s: float = 1800.0,
-        max_blocks: int = 50,
+        max_blocks: Optional[int] = None,
     ) -> CloseoutSummary:
         self.start_time_ns = time.time_ns()
         closeout_reason = "NORMAL_COMPLETION"
@@ -843,7 +895,9 @@ class NitroWSShadowCollector:
 
         self.log_stderr(
             f"Collector startup: endpoint={self.ws_url}, mode={'FIXTURE' if self.is_mock_fixture else 'LIVE'}, "
-            f"duration_limit={max_duration_s}s, block_limit={max_blocks}"
+            f"duration_limit={max_duration_s}s, block_limit={max_blocks}, "
+            f"whitelist_sha256={self.whitelist_sha256 or 'FIXTURE_ONLY'}, "
+            f"address_count={len(self.pool_address_whitelist)}, pool_id_count={len(self.pool_ids)}, pool_id_support=UNSUPPORTED"
         )
 
         # 0. 启动前护栏检测
@@ -872,7 +926,12 @@ class NitroWSShadowCollector:
                 async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
                     await self._drive_ws_session(ws, deadline, max_blocks)
         except EOFError:
+            self.disconnect_count += 1
             closeout_reason = "TRANSPORT_EOF_REACHED"
+        except asyncio.CancelledError:
+            closeout_reason = "CANCELLED"
+            exit_code = 130
+            raise
         except asyncio.TimeoutError:
             closeout_reason = "SESSION_DURATION_BUDGET_EXPIRED"
         except SecurityDisciplineViolation as sdv:
@@ -887,13 +946,14 @@ class NitroWSShadowCollector:
 
         return self.closeout_summary  # type: ignore
 
-    async def _drive_ws_session(self, ws: Any, deadline: float, max_blocks: int) -> None:
+    async def _drive_ws_session(self, ws: Any, deadline: float, max_blocks: Optional[int]) -> None:
         # 发起双订阅 (严格白名单)
         sub_nh_id = await self.subscribe_new_heads(ws)
         sub_logs_id = await self.subscribe_logs(ws, addresses=self.pool_address_whitelist)
         self.log_stderr(f"Multiplex subscriptions dispatched: req_newHeads={sub_nh_id}, req_logs={sub_logs_id}")
 
-        while time.time() < deadline and self.blocks_processed < max_blocks:
+        last_head_wall_s = time.time()
+        while time.time() < deadline and (max_blocks is None or self.blocks_processed < max_blocks):
             # 持续主机护栏检测 (含 P4 标记文件与系统负荷)
             g_ok, g_msg = self.guardrail.check_all()
             if not g_ok:
@@ -904,7 +964,16 @@ class NitroWSShadowCollector:
             try:
                 raw_frame = await asyncio.wait_for(ws.recv(), timeout=wait_slice)
             except asyncio.TimeoutError:
-                # 轮询超时，重新进入下一轮护栏 check_all
+                lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(
+                    block_timestamp_s=last_head_wall_s, current_time_s=time.time()
+                )
+                if should_terminate:
+                    self.head_lag_violations += 1
+                    raise SecurityDisciplineViolation(
+                        f"HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION: no message for {lag_val:.3f}s; {lag_msg}"
+                    )
+                if not lag_ok:
+                    self.head_lag_violations += 1
                 continue
             except EOFError:
                 raise
@@ -955,6 +1024,7 @@ class NitroWSShadowCollector:
                             self.head_lag_violations += 1
                             self.log_stderr(f"DROPPED_BLOCK: [HEAD_LAG_VIOLATION] Block {b_num} {lag_msg}. Dropping block from canonical ingestion.")
                             continue
+                    last_head_wall_s = time.time()
 
                     self.blocks_processed += 1
                     self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
@@ -1107,8 +1177,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-blocks",
         type=int,
-        default=100,
-        help="单次运行最大处理区块数",
+        default=None,
+        help="可选处理区块上限；live 默认不限，fixture 另设小上限",
     )
     parser.add_argument(
         "--fake-transport",
@@ -1136,8 +1206,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--pool-whitelist",
         type=str,
         default=None,
-        help="逗号分隔的池地址白名单 (默认使用合规 Uniswap V3 3-pool 白名单)",
+        help="仅供 fixture 的逗号分隔地址白名单",
     )
+    parser.add_argument("--pool-whitelist-file", type=Path, default=None,
+                        help="live 必填：T002 assembled pool_whitelist.json，SHA256 必须匹配批准值")
+    parser.add_argument("--pool-whitelist-stdin", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--session-id", default=None, help=argparse.SUPPRESS)
     parser.add_argument(
         "--stream-stdout",
         action="store_true",
@@ -1150,6 +1224,23 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
 
+    is_fixture = args.mode == "fixture"
+    mock_values = (args.mock_disk_pct is not None or args.mock_nice is not None or args.mock_p4_window or args.fake_transport)
+    if not is_fixture and mock_values:
+        sys.stderr.write("SECURITY_VIOLATION: MOCK_GUARDS_FORBIDDEN_IN_LIVE_MODE\n")
+        return 86
+    if not is_fixture and args.pool_whitelist is not None:
+        sys.stderr.write("SECURITY_VIOLATION: INLINE_MOCK_WHITELIST_FORBIDDEN_IN_LIVE_MODE\n")
+        return 86
+    if is_fixture and args.max_blocks is None:
+        args.max_blocks = 5
+    if not is_fixture and args.max_duration_s < 1800:
+        sys.stderr.write("SECURITY_VIOLATION: LIVE_DURATION_MUST_BE_AT_LEAST_1800_SECONDS\n")
+        return 86
+    if not is_fixture and args.max_blocks is not None:
+        sys.stderr.write("SECURITY_VIOLATION: LIVE_BLOCK_CAP_FORBIDDEN_USE_DURATION_LIMIT\n")
+        return 86
+
     # 1. 严格安全检查
     if not args.fake_transport and args.mode == "live_ws":
         try:
@@ -1158,9 +1249,30 @@ def main(argv: Optional[List[str]] = None) -> int:
             sys.stderr.write(f"SECURITY_VIOLATION: {e}\n")
             return 86
 
-    # 2. 解析白名单池
-    whitelist = None
-    if args.pool_whitelist:
+    # 2. Bind live collection to the exact formal T002 input; only 20-byte addresses enter eth_subscribe.
+    whitelist: Optional[List[str]] = None
+    pool_ids: List[str] = []
+    whitelist_sha256: Optional[str] = None
+    if not is_fixture:
+        if args.pool_whitelist_stdin:
+            try:
+                raw_input = os.environ.pop("W3LEG_POOL_WHITELIST_JSON", "").encode("utf-8")
+                if not raw_input:
+                    raise SecurityDisciplineViolation("FORMAL_POOL_WHITELIST_STDIN_EMPTY")
+                whitelist, pool_ids, whitelist_sha256 = parse_formal_pool_whitelist_bytes(raw_input)
+            except SecurityDisciplineViolation as exc:
+                sys.stderr.write(f"SECURITY_VIOLATION: {exc}\n")
+                return 86
+        elif args.pool_whitelist_file is None:
+            sys.stderr.write("SECURITY_VIOLATION: FORMAL_POOL_WHITELIST_FILE_REQUIRED\n")
+            return 86
+        else:
+            try:
+                whitelist, pool_ids, whitelist_sha256 = load_formal_pool_whitelist(args.pool_whitelist_file)
+            except (OSError, SecurityDisciplineViolation) as exc:
+                sys.stderr.write(f"SECURITY_VIOLATION: {exc}\n")
+                return 86
+    elif args.pool_whitelist:
         whitelist = [a.strip() for a in args.pool_whitelist.split(",") if a.strip()]
 
     # 3. 初始化收集器
@@ -1184,11 +1296,26 @@ def main(argv: Optional[List[str]] = None) -> int:
         guardrail=guard,
         lag_guard=lag_guard,
         budget=budget,
-        is_mock_fixture=args.fake_transport or (args.mode == "fixture"),
+        is_mock_fixture=is_fixture,
         stream_to_stdout=args.stream_stdout,
-        transport=transport,
+        transport=transport if is_fixture else None,
         pool_address_whitelist=whitelist,
+        pool_ids=pool_ids,
+        whitelist_sha256=whitelist_sha256,
     )
+
+    collector.emit_jsonl({
+        "type": "INPUT_BINDING",
+        "whitelist_sha256": whitelist_sha256 or "FIXTURE_ONLY",
+        "address_count": len(collector.pool_address_whitelist),
+        "transport_address_subset": collector.pool_address_whitelist,
+        "state_quote_supported_count": 0,
+        "state_quote_support": "NONE_TRANSPORT_ONLY",
+        "pool_id_count": len(pool_ids),
+        "unsupported_pool_ids_sha256": hashlib.sha256("\n".join(pool_ids).encode("ascii")).hexdigest(),
+        "pool_id_support": "UNSUPPORTED",
+        "unresolved_manager_or_type": "SKIPPED_UNSUPPORTED",
+    })
 
     # 4. 运行异步采集主循环
     summary = asyncio.run(
@@ -1208,4 +1335,3 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -39,6 +39,21 @@ EOF_RECORD=$(tail -n 1 "${STREAM_FILE}")
 HEAD_COUNT=$(grep -c '"type": "CANONICAL_HEAD"' "${STREAM_FILE}" || true)
 LOG_COUNT=$(grep -c '"type": "FILTERED_LOG"' "${STREAM_FILE}" || true)
 EOF_COUNT=$(grep -c '"type": "CLOSEOUT_EOF"' "${STREAM_FILE}" || true)
+PID_PRESENT=false
+IDENTITY_PRESENT=false
+[ -f "${SESSION_DIR}/node_shadow.pid" ] && PID_PRESENT=true
+[ -f "${SESSION_DIR}/node_shadow.identity.json" ] && IDENTITY_PRESENT=true
+if [ "${PID_PRESENT}" = true ] && [ "${IDENTITY_PRESENT}" = true ]; then
+    AUDIT_STATUS="PID_AND_IDENTITY_PRESENT"
+else
+    AUDIT_STATUS="PID_OR_IDENTITY_MISSING"
+fi
+if [ "${EOF_COUNT}" -eq 1 ]; then
+    EOF_STATUS="ONE_CLOSEOUT_EOF_PRESENT"
+else
+    EOF_STATUS="CLOSEOUT_EOF_COUNT_${EOF_COUNT}"
+fi
+NODE_DISK_EVIDENCE="UNOBSERVED_BY_MAC_CLOSEOUT"
 
 cat <<EOF > "${SUMMARY_FILE}"
 {
@@ -47,6 +62,9 @@ cat <<EOF > "${SUMMARY_FILE}"
   "byte_count": ${FILE_BYTES},
   "stream_sha256": "${SHA256_HEX}",
   "closeout_timestamp_ns": ${CLOSE_TIMESTAMP_NS},
+  "node_disk_write_observation": "${NODE_DISK_EVIDENCE}",
+  "pid_identity_audit_status": "${AUDIT_STATUS}",
+  "eof_status": "${EOF_STATUS}",
   "counts": {
     "canonical_heads": ${HEAD_COUNT},
     "filtered_logs": ${LOG_COUNT},
@@ -67,8 +85,9 @@ cat <<EOF > "${REPORT_FILE}"
 - 数据体量 (Bytes): ${FILE_BYTES}
 - SHA256 完整性摘要: \`${SHA256_HEX}\`
 - 退场结算纳秒戳: ${CLOSE_TIMESTAMP_NS}
-- 节点磁盘写入状态: 0 Bytes (纯内存/SSH stdin 管道流向 Mac 外置盘)
-- 审计文件保留状态: PID 与身份文件完整保留，未执行任何 rm/unlink
+- 节点磁盘写入观测: ${NODE_DISK_EVIDENCE} (Mac 端关闭流程无法读取节点文件计数)
+- PID 与身份审计文件检查: ${AUDIT_STATUS}
+- CLOSEOUT_EOF 判据: ${EOF_STATUS}
 
 ### 尾部证据核验
 \`\`\`json

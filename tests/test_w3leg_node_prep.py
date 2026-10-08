@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 import pytest
@@ -22,6 +23,9 @@ from tools.shadow.w3leg_node_adapter import (
     FakeWsTransport,
     build_rust_batch_touched_record,
     ALLOWLIST_READONLY_RPC_METHODS,
+    APPROVED_POOL_WHITELIST_SHA256,
+    load_formal_pool_whitelist,
+    main as node_adapter_main,
 )
 from tools.shadow.w3leg_gate_verdict import evaluate_gate_records
 
@@ -30,7 +34,8 @@ def test_nitro_ws_endpoint_validation():
     # 1. 合法本地 Nitro 8548 WS
     assert validate_nitro_ws_endpoint("ws://127.0.0.1:8548") == "ws://127.0.0.1:8548"
     assert validate_nitro_ws_endpoint("ws://localhost:8548") == "ws://localhost:8548"
-    assert validate_nitro_ws_endpoint("ws://127.0.0.1:8548/ws") == "ws://127.0.0.1:8548/ws"
+    with pytest.raises(SecurityDisciplineViolation, match="ENDPOINT_PATH_QUERY_FRAGMENT_FORBIDDEN"):
+        validate_nitro_ws_endpoint("ws://127.0.0.1:8548/ws")
 
     # 2. 拒绝官方/外部 host
     with pytest.raises(SecurityDisciplineViolation, match="HOST_NOT_ALLOWED"):
@@ -188,6 +193,7 @@ def test_nitro_ws_single_connection_multiplex_and_closeout(capsys):
     assert summary.logs_received == 1
     assert summary.blocks_processed == 1
     assert summary.head_lag_violations == 0
+    assert summary.disconnect_count == 1
     assert summary.is_mock_fixture is True
     assert len(summary.data_sha256) == 64
 
@@ -491,14 +497,18 @@ def test_stop_script_identity_and_pid_audit_preserved(tmp_path):
     pid_file = session_dir / "node_shadow.pid"
     identity_file = session_dir / "node_shadow.identity.json"
 
-    # 使用当前测试进程自己的 PID，但将 identity 设为一个不匹配的特征
+    # 当前同用户进程，但启动时间不同，脚本必须 fail closed。
     import os, subprocess
     my_pid = os.getpid()
+    owner, started, command = _process_identity(my_pid)
     pid_file.write_text(str(my_pid))
     identity_data = {
         "session_id": "test_session_123",
         "pid": my_pid,
-        "user": "non_existent_fake_user_xyz",
+        "user": owner,
+        "process_owner": owner,
+        "process_started": "Thu Jan  1 00:00:00 1970",
+        "process_command": command,
         "command_signature": "totally_different_service",
     }
     identity_file.write_text(json.dumps(identity_data))
@@ -507,7 +517,7 @@ def test_stop_script_identity_and_pid_audit_preserved(tmp_path):
     # 执行 stop_node_shadow.sh，预期因为身份不匹配而拒绝终止并报错退出
     res = subprocess.run([str(stop_script), str(session_dir)], capture_output=True, text=True)
     assert res.returncode in (3, 4)
-    assert "PID_REUSE_DETECTED" in res.stdout or "PID_REUSE_DETECTED" in res.stderr
+    assert "PID_IDENTITY_MISMATCH" in res.stdout or "PID_IDENTITY_MISMATCH" in res.stderr
 
     # 严格验证：绝不 rm/unlink PID 文件与 identity 文件
     assert pid_file.exists()
@@ -517,7 +527,281 @@ def test_stop_script_identity_and_pid_audit_preserved(tmp_path):
 def test_start_script_no_node_disk_write_contract():
     # 验证 start_node_shadow.sh 遵循节点 0 文件写：纯通过 SSH stdin/内存传递代码
     start_script = (ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/start_node_shadow.sh").read_text()
-    assert "python3 -u - --mode live_ws" in start_script
+    assert "python3 -u -c" in start_script
+    assert "--pool-whitelist-stdin" in start_script
+    assert "--max-duration-s 1800" in start_script
+    assert "#--W3LEG-WHITELIST--" in start_script
     assert "eval" not in start_script  # 杜绝 eval
     assert "8548*" not in start_script  # 杜绝通配符 8548*
 
+
+FORMAL_POOL_WHITELIST = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json")
+
+
+def test_formal_whitelist_hash_and_address_poolid_split():
+    addresses, pool_ids, digest = load_formal_pool_whitelist(FORMAL_POOL_WHITELIST)
+    assert digest == APPROVED_POOL_WHITELIST_SHA256
+    assert len(addresses) > 0 and len(pool_ids) > 0
+    assert all(len(a) == 42 for a in addresses)
+    assert all(len(pid) == 66 for pid in pool_ids)
+
+
+def test_formal_poolid_entries_never_enter_logs_subscription():
+    addresses, pool_ids, digest = load_formal_pool_whitelist(FORMAL_POOL_WHITELIST)
+    transport = FakeWsTransport()
+    collector = NitroWSShadowCollector(
+        is_mock_fixture=True, transport=transport,
+        pool_address_whitelist=addresses, pool_ids=pool_ids, whitelist_sha256=digest,
+    )
+    asyncio.run(collector.subscribe_logs(transport, addresses=collector.pool_address_whitelist))
+    filt = transport.sent_messages[0]["params"][1]
+    assert filt["address"] == addresses
+    assert all(len(address) == 42 for address in filt["address"])
+    assert digest == APPROVED_POOL_WHITELIST_SHA256
+
+
+def test_wrong_formal_whitelist_sha_is_rejected_before_any_connection(tmp_path):
+    bad_input = tmp_path / "wrong_chain_whitelist.json"
+    bad_input.write_text(json.dumps(["0x" + "a" * 40]))
+    with pytest.raises(SecurityDisciplineViolation, match="POOL_WHITELIST_SHA256_MISMATCH"):
+        load_formal_pool_whitelist(bad_input)
+
+
+def test_live_cli_requires_formal_input_and_rejects_mock_guards(capsys):
+    assert node_adapter_main(["--mode", "live_ws", "--max-duration-s", "1800"]) == 86
+    assert "FORMAL_POOL_WHITELIST_FILE_REQUIRED" in capsys.readouterr().err
+    assert node_adapter_main(["--mode", "live_ws", "--max-duration-s", "1800", "--pool-whitelist-file", str(FORMAL_POOL_WHITELIST), "--mock-nice", "19"]) == 86
+    assert "MOCK_GUARDS_FORBIDDEN_IN_LIVE_MODE" in capsys.readouterr().err
+    assert node_adapter_main(["--mode", "live_ws", "--max-duration-s", "30"]) == 86
+    assert "LIVE_DURATION_MUST_BE_AT_LEAST_1800_SECONDS" in capsys.readouterr().err
+    assert node_adapter_main(["--mode", "live_ws", "--max-duration-s", "1800", "--max-blocks", "50"]) == 86
+    assert "LIVE_BLOCK_CAP_FORBIDDEN_USE_DURATION_LIMIT" in capsys.readouterr().err
+    assert node_adapter_main(["--mode", "live_ws", "--max-duration-s", "1800", "--fake-transport"]) == 86
+    assert "MOCK_GUARDS_FORBIDDEN_IN_LIVE_MODE" in capsys.readouterr().err
+
+
+def _process_identity(pid):
+    user = subprocess.check_output(["ps", "-p", str(pid), "-o", "user="], text=True).strip()
+    started = subprocess.check_output(["ps", "-p", str(pid), "-o", "lstart="], text=True).strip()
+    command = subprocess.check_output(["ps", "-p", str(pid), "-o", "command="], text=True).strip()
+    return user, started, command
+
+
+def _write_stop_audit(session_dir, pid, identity):
+    session_dir.mkdir(parents=True, exist_ok=True)
+    (session_dir / "node_shadow.pid").write_text(str(pid))
+    (session_dir / "node_shadow.identity.json").write_text(json.dumps(identity))
+
+
+def test_stop_rejects_same_user_same_command_with_different_start_identity(tmp_path):
+    pid = os.getpid()
+    user, started, command = _process_identity(pid)
+    session_dir = tmp_path / "pid_reuse"
+    _write_stop_audit(session_dir, pid, {
+        "pid": pid, "user": user, "process_owner": user,
+        "process_started": "Thu Jan  1 00:00:00 1970", "process_command": command,
+    })
+    stop_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/stop_node_shadow.sh"
+    result = subprocess.run([str(stop_script), str(session_dir)], text=True, capture_output=True)
+    assert result.returncode == 3
+    assert "PID_IDENTITY_MISMATCH" in result.stderr
+    assert _process_identity(pid)[0] == user
+    assert (session_dir / "node_shadow.pid").exists()
+    assert (session_dir / "node_shadow.identity.json").exists()
+
+
+def test_stop_signals_only_matching_mock_session_and_preserves_audit(tmp_path):
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        user, started, command = _process_identity(child.pid)
+        session_dir = tmp_path / "matching_mock"
+        _write_stop_audit(session_dir, child.pid, {
+            "pid": child.pid, "user": user, "process_owner": user,
+            "process_started": started, "process_command": command,
+        })
+        stop_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/stop_node_shadow.sh"
+        result = subprocess.run([str(stop_script), str(session_dir)], text=True, capture_output=True, timeout=15)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "STOPPED_AFTER_SIGTERM" in result.stdout
+        assert child.wait(timeout=3) is not None
+        assert (session_dir / "node_shadow.pid").exists()
+        assert (session_dir / "node_shadow.identity.json").exists()
+        stopped = json.loads((session_dir / "node_shadow.stopped.json").read_text())
+        assert stopped["identity_rechecked_before_each_signal"] is True
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+
+
+def test_stop_records_early_exit_without_signalling_or_deleting(tmp_path):
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.05)"])
+    child.wait(timeout=3)
+    session_dir = tmp_path / "early_exit"
+    _write_stop_audit(session_dir, child.pid, {
+        "pid": child.pid, "session_id": "early_exit", "status": "EARLY_EXIT_OR_IDENTITY_UNAVAILABLE",
+    })
+    stop_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/stop_node_shadow.sh"
+    result = subprocess.run([str(stop_script), str(session_dir)], text=True, capture_output=True)
+    assert result.returncode == 0
+    assert json.loads((session_dir / "node_shadow.stopped.json").read_text())["action"] == "ALREADY_EXITED"
+    assert (session_dir / "node_shadow.pid").exists()
+    assert (session_dir / "node_shadow.identity.json").exists()
+
+
+def test_silent_mock_transport_stops_on_continuous_head_lag(capsys):
+    class SilentTransport:
+        def __init__(self):
+            self.responses = [
+                json.dumps({"jsonrpc": "2.0", "id": 1, "result": "heads"}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "result": "logs"}),
+            ]
+        async def send(self, payload):
+            return None
+        async def recv(self):
+            if self.responses:
+                return self.responses.pop(0)
+            await asyncio.Event().wait()
+        async def close(self):
+            return None
+
+    class FastForwardLagGuard(HeadLagGuardrail):
+        logical_time_s = 1000.0
+        def check_head_lag(self, block_timestamp_s, current_time_s=None):
+            now = self.logical_time_s
+            self.logical_time_s += 15.0
+            return super().check_head_lag(block_timestamp_s=now - 61.0, current_time_s=now)
+
+    collector = NitroWSShadowCollector(
+        guardrail=HostGuardrail(mock_disk_used_pct=1, mock_nice_level=19),
+        lag_guard=FastForwardLagGuard(max_head_lag_s=60, continuous_mismatch_threshold_s=30),
+        is_mock_fixture=True,
+        transport=SilentTransport(),
+    )
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=10, max_blocks=1))
+    capsys.readouterr()
+    assert summary.exit_code == 86
+    assert "HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION" in summary.reason
+    assert "continuous mismatch duration 30.00s" in summary.reason
+
+
+def test_p4_window_appearing_while_socket_is_silent_causes_exit(capsys):
+    state = {"p4_active": False}
+    class P4WhileSilentTransport:
+        def __init__(self):
+            self.responses = [
+                json.dumps({"jsonrpc": "2.0", "id": 1, "result": "heads"}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "result": "logs"}),
+            ]
+        async def send(self, payload):
+            return None
+        async def recv(self):
+            if self.responses:
+                return self.responses.pop(0)
+            state["p4_active"] = True
+            await asyncio.Event().wait()
+        async def close(self):
+            return None
+
+    collector = NitroWSShadowCollector(
+        guardrail=HostGuardrail(mock_disk_used_pct=1, mock_nice_level=19,
+                                mock_p4_checker=lambda: state["p4_active"]),
+        lag_guard=HeadLagGuardrail(max_head_lag_s=1000),
+        is_mock_fixture=True, transport=P4WhileSilentTransport(),
+    )
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=5, max_blocks=1))
+    capsys.readouterr()
+    assert summary.exit_code == 86
+    assert "P4_WINDOW_ACTIVE" in summary.reason
+
+
+def test_cancelled_mock_session_writes_closeout_and_returns_cancel_code(capsys):
+    class WaitingTransport:
+        def __init__(self):
+            self.responses = [
+                json.dumps({"jsonrpc": "2.0", "id": 1, "result": "heads"}),
+                json.dumps({"jsonrpc": "2.0", "id": 2, "result": "logs"}),
+            ]
+        async def send(self, payload):
+            return None
+        async def recv(self):
+            if self.responses:
+                return self.responses.pop(0)
+            await asyncio.Event().wait()
+        async def close(self):
+            return None
+
+    transport = WaitingTransport()
+    collector = NitroWSShadowCollector(
+        guardrail=HostGuardrail(mock_disk_used_pct=1, mock_nice_level=19),
+        lag_guard=HeadLagGuardrail(max_head_lag_s=60),
+        is_mock_fixture=True, transport=transport,
+    )
+
+    async def cancel_after_subscribe():
+        task = asyncio.create_task(collector.run_collector_loop(max_duration_s=5, max_blocks=1))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancel_after_subscribe())
+    capsys.readouterr()
+    assert collector.closeout_summary.reason == "CANCELLED"
+    assert collector.closeout_summary.exit_code == 130
+
+
+def test_startup_mock_ssh_stdin_bundle_and_closeout_flow(tmp_path):
+    stub_dir = tmp_path / "stubbin"
+    run_dir = tmp_path / "sessions"
+    stub_dir.mkdir()
+    capture_file = tmp_path / "stdin.bundle"
+    ssh_stub = stub_dir / "ssh"
+    ssh_stub.write_text(r"""#!/bin/sh
+printf '%s\n' "$*" >> "$MOCK_SSH_CALLS"
+case "$*" in
+  *--mode\ live_ws*) cat > "$MOCK_BUNDLE_CAPTURE"; printf '%s\n' '{"type": "CANONICAL_HEAD", "block_number": 1}'; printf '%s\n' '{"type": "CLOSEOUT_EOF", "summary": {"exit_code": 0}}' ;;
+  *) cat >/dev/null ;;
+esac
+exit 0
+""")
+    ssh_stub.chmod(0o755)
+    env = dict(os.environ)
+    for key in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        env.pop(key, None)
+    env.update({
+        "PATH": f"{stub_dir}:{env.get('PATH', '')}",
+        "MOCK_BUNDLE_CAPTURE": str(capture_file),
+        "MOCK_SSH_CALLS": str(tmp_path / "ssh_calls.txt"),
+        "JOB_RUN_DIR": str(run_dir),
+        "SCHEDULED_BY_BRAIN": "1",
+        "EXECUTE_LIVE_LAUNCH": "1",
+        "NODE_SSH_HOST": "mock-node",
+        "POOL_WHITELIST_FILE": str(FORMAL_POOL_WHITELIST),
+    })
+    start_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/start_node_shadow.sh"
+    started = subprocess.run([str(start_script)], cwd=ROOT, env=env, text=True, capture_output=True, timeout=15)
+    assert started.returncode == 0, started.stdout + started.stderr
+    session_dirs = list(run_dir.glob("session_*"))
+    assert len(session_dirs) == 1
+    session_dir = session_dirs[0]
+    bundle = capture_file.read_bytes()
+    assert b"class NitroWSShadowCollector" in bundle
+    marker = b"\n#--W3LEG-WHITELIST--\n"
+    source, whitelist = bundle.split(marker, 1)
+    assert json.loads(whitelist) == json.loads(FORMAL_POOL_WHITELIST.read_bytes())
+    ssh_calls = (tmp_path / "ssh_calls.txt").read_text()
+    assert "nice -n 19 python3 -u -c" in ssh_calls
+    assert "--pool-whitelist-stdin --max-duration-s 1800" in ssh_calls
+    assert (session_dir / "node_shadow.pid").exists()
+    assert (session_dir / "node_shadow.identity.json").exists()
+    assert (session_dir / "node_shadow.stdin_bundle.pydata").exists()
+    assert not (session_dir / "node_shadow.py").exists()
+
+    closeout_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/closeout_node_shadow.sh"
+    closed = subprocess.run([str(closeout_script), str(session_dir)], text=True, capture_output=True, timeout=10)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    summary = json.loads((session_dir / "CLOSEOUT_SUMMARY.json").read_text())
+    assert summary["counts"]["canonical_heads"] == 1
+    assert summary["counts"]["closeout_eofs"] == 1
+    assert summary["byte_count"] == len((session_dir / "artifacts/node_stream.jsonl").read_bytes())

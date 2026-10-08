@@ -25,14 +25,22 @@ IDENTITY_FILE="${SESSION_DIR}/node_shadow.identity.json"
 LOG_FILE="${SESSION_DIR}/node_shadow.log"
 ARTIFACT_DIR="${SESSION_DIR}/artifacts"
 STREAM_FILE="${ARTIFACT_DIR}/node_stream.jsonl"
+BUNDLE_FILE="${SESSION_DIR}/node_shadow.stdin_bundle.pydata"
+POOL_WHITELIST_FILE="${POOL_WHITELIST_FILE:-}"
 
 echo "=== [T010W-D2] Node-Shadow Preflight Checks ==="
+
+case "${NODE_SSH_HOST}" in ''|-*|*[!A-Za-z0-9._-]*) echo "ERROR: [INVALID_SSH_HOST]"; exit 86;; esac
 
 # 0. 检查是否在主脑授权排程模式下
 if [ "${SCHEDULED_BY_BRAIN:-0}" != "1" ]; then
     echo "ERROR: [UNAUTHORIZED_EXECUTION] SCHEDULED_BY_BRAIN != 1."
     echo "This script is for BRAIN SCHEDULER ONLY and must not be run manually in local dev environment."
     exit 99
+fi
+
+if [ "${NODE_WS_URL}" != "ws://127.0.0.1:8548" ] && [ "${NODE_WS_URL}" != "ws://localhost:8548" ]; then
+    echo "ERROR: [INVALID_WS_ENDPOINT] only the exact local 8548 endpoint is permitted."; exit 86
 fi
 
 # 1. 严格代理环境变量检查 (环境内存在任何代理均直接拒绝)
@@ -74,8 +82,20 @@ echo "Mac session directory initialized: ${SESSION_DIR}"
 # 4. 远程节点健康与 P4 窗口真实预检指令准备 (通过 SSH stdin 在节点内存执行，不落盘)
 REMOTE_PRECHECK_PYTHON="import shutil, os, sys; u=shutil.disk_usage('/'); root_pct=(u.used/u.total)*100.0; p4_exists=os.path.exists('/data/census_work/P4_WINDOW'); sys.stderr.write(f'Node root: {root_pct:.2f}%, P4_WINDOW: {p4_exists}\n'); sys.exit(85 if root_pct >= 85.0 or p4_exists else 0)"
 
-echo "Remote preflight probe definition:"
-echo "ssh -o BatchMode=yes \"${NODE_SSH_HOST}\" \"nice -n 19 python3 -c \\\"${REMOTE_PRECHECK_PYTHON}\\\"\""
+echo "Remote preflight runs through SSH stdin; adapter bytes remain in process memory."
+if [ "${EXECUTE_LIVE_LAUNCH:-0}" = "1" ]; then
+    if [ -z "${POOL_WHITELIST_FILE}" ] || [ ! -f "${POOL_WHITELIST_FILE}" ]; then
+        echo "ERROR: [FORMAL_POOL_WHITELIST_FILE_REQUIRED]"; exit 86
+    fi
+    ACTUAL_WL_SHA="$(shasum -a 256 "${POOL_WHITELIST_FILE}" | awk '{print $1}')"
+    EXPECTED_WL_SHA="73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
+    if [ "${ACTUAL_WL_SHA}" != "${EXPECTED_WL_SHA}" ]; then
+        echo "ERROR: [POOL_WHITELIST_SHA256_MISMATCH] ${ACTUAL_WL_SHA}"; exit 86
+    fi
+    printf '%s\n' "${REMOTE_PRECHECK_PYTHON}" | ssh -o BatchMode=yes "${NODE_SSH_HOST}" "python3 -c 'import sys; exec(sys.stdin.read())'" || {
+        echo "ERROR: [NODE_PREFLIGHT_FAILED]"; exit 85;
+    }
+fi
 
 # 5. 构建直接 argv 启动数组，杜绝字符串拼接执行
 ADAPTER_SCRIPT="tools/shadow/w3leg_node_adapter.py"
@@ -85,7 +105,7 @@ if [ ! -f "${ADAPTER_SCRIPT}" ]; then
 fi
 
 echo "----------------------------------------------------------------------"
-echo "Launch Array Definition: ssh -o BatchMode=yes ${NODE_SSH_HOST} nice -n 19 python3 -u - --mode live_ws --ws-url ${NODE_WS_URL} --stream-stdout < ${ADAPTER_SCRIPT}"
+echo "Launch Array Definition: ssh argv + stdin adapter, nice 19, max-duration 1800s, formal whitelist required"
 echo "----------------------------------------------------------------------"
 
 if [ "${EXECUTE_LIVE_LAUNCH:-0}" != "1" ]; then
@@ -93,34 +113,44 @@ if [ "${EXECUTE_LIVE_LAUNCH:-0}" != "1" ]; then
     exit 0
 fi
 
-# 实际主脑排程启动 (直接管道重定向，无字符串拼接执行)
-ssh -o BatchMode=yes "${NODE_SSH_HOST}" "nice -n 19 python3 -u - --mode live_ws --ws-url '${NODE_WS_URL}' --stream-stdout" \
-    < "${ADAPTER_SCRIPT}" \
+# Bundle adapter source plus the pinned formal input into a Mac-side audit file.
+# SSH receives it on stdin; the node reads bytes in memory and creates no files.
+cat "${ADAPTER_SCRIPT}" > "${BUNDLE_FILE}"
+printf '\n#--W3LEG-WHITELIST--\n' >> "${BUNDLE_FILE}"
+cat "${POOL_WHITELIST_FILE}" >> "${BUNDLE_FILE}"
+REMOTE_BOOTSTRAP='import os,sys; d=sys.stdin.buffer.read(); m=b"\n#--W3LEG-WHITELIST--\n"; s,w=d.split(m,1); os.environ["W3LEG_POOL_WHITELIST_JSON"]=w.decode("utf-8"); exec(compile(s,"<stdin>","exec"),{"__name__":"__main__"})'
+
+# 实际主脑排程启动 (argv + stdin；SSH remote command 只含经白名单验证的固定值)
+ssh -o BatchMode=yes "${NODE_SSH_HOST}" "nice -n 19 python3 -u -c '${REMOTE_BOOTSTRAP}' --mode live_ws --ws-url ${NODE_WS_URL} --pool-whitelist-stdin --max-duration-s 1800 --session-id ${SESSION_ID} --stream-stdout" \
+    < "${BUNDLE_FILE}" \
     > "${STREAM_FILE}" \
     2> "${LOG_FILE}" &
 
 LAUNCHER_PID=$!
-CURRENT_USER="${USER:-$(whoami)}"
+CURRENT_USER="$(ps -p "${LAUNCHER_PID}" -o user= 2>/dev/null | awk '{$1=$1; print}' || true)"
+PROCESS_STARTED="$(ps -p "${LAUNCHER_PID}" -o lstart= 2>/dev/null | sed 's/^ *//;s/ *$//' || true)"
+PROCESS_COMMAND="$(ps -p "${LAUNCHER_PID}" -o command= 2>/dev/null | sed 's/^ *//;s/ *$//' || true)"
 
 # 写入确切 PID
 echo "${LAUNCHER_PID}" > "${PID_FILE}"
 
-# 写入启动身份审计文件 (严禁删除)
-cat <<EOF > "${IDENTITY_FILE}"
-{
-  "session_id": "${SESSION_ID}",
-  "pid": ${LAUNCHER_PID},
-  "user": "${CURRENT_USER}",
-  "created_at_utc": "$(date -u +'%Y-%m-%dT%H:%M:%SZ')",
-  "node_ssh_host": "${NODE_SSH_HOST}",
-  "node_ws_url": "${NODE_WS_URL}",
-  "command_signature": "nice -n 19 python3 -u - --mode live_ws",
-  "session_dir": "${SESSION_DIR}",
-  "stream_file": "${STREAM_FILE}",
-  "log_file": "${LOG_FILE}",
-  "status": "RUNNING"
-}
-EOF
+# Write exact process identity using JSON encoding; retain the record even on early exit.
+python3 - "${IDENTITY_FILE}" "${SESSION_ID}" "${LAUNCHER_PID}" "${CURRENT_USER}" "${PROCESS_STARTED}" "${PROCESS_COMMAND}" "${NODE_SSH_HOST}" "${NODE_WS_URL}" "${SESSION_DIR}" "${STREAM_FILE}" "${LOG_FILE}" <<'PY'
+import json, sys, time
+(path, session_id, pid, owner, started, command, host, url,
+ session_dir, stream_file, log_file) = sys.argv[1:]
+status = "RUNNING" if owner and started and command else "EARLY_EXIT_OR_IDENTITY_UNAVAILABLE"
+with open(path, "w", encoding="utf-8") as f:
+    json.dump({"session_id": session_id, "pid": int(pid), "user": owner,
+               "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "process_owner": owner, "process_started": started,
+               "process_command": command, "node_ssh_host": host,
+               "node_ws_url": url, "command_signature": "exact SSH launcher argv",
+               "session_dir": session_dir, "stream_file": stream_file,
+               "log_file": log_file, "status": status}, f, indent=2)
+    f.write("\n")
+PY
 
 echo "Node-Shadow streaming launcher started with PID: ${LAUNCHER_PID}"
 echo "Identity audit file written: ${IDENTITY_FILE}"
+echo "Stdin bundle retained: ${BUNDLE_FILE}"
