@@ -1,4 +1,5 @@
 import json
+import io
 import tempfile
 import unittest
 from urllib.error import HTTPError
@@ -6,12 +7,20 @@ from pathlib import Path
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from research.base.rpc_pool import Endpoint, RpcCallError, RpcPool, read_env_file
+from research.base.rpc_pool import Endpoint, LogDisputeError, RpcCallError, RpcPool, read_env_file
+
+
+class RetainedTempDir:
+    """External temporary fixture directory retained after each test (no cleanup)."""
+    def __enter__(self):
+        return tempfile.mkdtemp(prefix="base-rpc-test-")
+    def __exit__(self, *_):
+        return False
 
 
 class RpcPoolTests(unittest.TestCase):
     def test_env_parser_does_not_expand_shell_and_skips_empty_values(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with RetainedTempDir() as tmp:
             p = Path(tmp) / "rpc.env"
             p.write_text('RPC_BASE_ALCHEMY_HTTP="https://x/key"\nRPC_OP_ALCHEMY_HTTP=\nexport BAD=thing\n')
             parsed = read_env_file(p)
@@ -22,7 +31,7 @@ class RpcPoolTests(unittest.TestCase):
         def fake(url, req, timeout):
             responses.append(req["method"])
             return {"result": "0x123"}
-        with tempfile.TemporaryDirectory() as tmp:
+        with RetainedTempDir() as tmp:
             ledger = Path(tmp) / "usage.json"
             pool = RpcPool([Endpoint("mock", "base", "https://redacted", rps=100)],
                            transport=fake, ledger_path=ledger, sleep=lambda _: None)
@@ -46,7 +55,7 @@ class RpcPoolTests(unittest.TestCase):
         self.assertNotIn("secret", str(ctx.exception))
         self.assertEqual(ep.failures, 1)
         self.assertGreater(ep.cooldown_until, 0)
-        with tempfile.TemporaryDirectory() as tmp:
+        with RetainedTempDir() as tmp:
             path = Path(tmp) / "usage.json"
             pool = RpcPool([Endpoint("mock", "base", "https://redacted")],
                            transport=lambda *_: (_ for _ in ()).throw(RuntimeError("offline")),
@@ -81,15 +90,161 @@ class RpcPoolTests(unittest.TestCase):
         self.assertLessEqual(eps[1].rps, 0.1)
         pool.close()
 
-    def test_same_ledger_rejects_concurrent_process_use(self):
-        with tempfile.TemporaryDirectory() as tmp:
+    def test_same_ledger_allows_parallel_pool_instances_and_appends_attempts(self):
+        with RetainedTempDir() as tmp:
             path = Path(tmp) / "usage.json"
             first = RpcPool([Endpoint("mock", "base", "url")], ledger_path=path)
-            with self.assertRaisesRegex(RuntimeError, "already in use"):
-                RpcPool([Endpoint("mock", "base", "url")], ledger_path=path)
-            first.close()
             second = RpcPool([Endpoint("mock", "base", "url")], ledger_path=path)
+            first._ledger_event(first.endpoints[0], "eth_blockNumber", "begin")
+            second._ledger_event(second.endpoints[0], "eth_blockNumber", "success")
+            events = [json.loads(x) for x in path.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual(len(events), 2)
+            self.assertEqual(len({x["request_id"] for x in events}), 2)
+            first.close()
             second.close()
+
+    def test_public_endpoint_is_preferred_and_capability_routes_by_log_span(self):
+        seen=[]
+        public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10)
+        alchemy=Endpoint("alchemy_base","base","alchemy",max_log_span=10)
+        pool=RpcPool([alchemy,public],transport=lambda url,req,_t: seen.append((url,req["method"])) or {"result":[]},sleep=lambda _:None)
+        pool.call("base","eth_getLogs",[{"fromBlock":"0x1","toBlock":"0xa"}],retries=0)
+        self.assertEqual(seen[-1][0],"public")
+        pool.close()
+
+    def test_log_fingerprint_covers_sorted_content(self):
+        a={"blockHash":"0xAA","transactionHash":"0xBB","logIndex":"0x1","data":"0x00","topics":["0xCC"]}
+        b={"blockHash":"0xaa","transactionHash":"0xbb","logIndex":"0x1","data":"0x00","topics":["0xcc"]}
+        self.assertEqual(RpcPool.log_fingerprint([a]),RpcPool.log_fingerprint([b]))
+
+    def test_public_pool_exhaustion_uses_alchemy_once_with_reason(self):
+        seen=[]
+        def fake(url,req,_timeout):
+            seen.append(url)
+            if url.startswith("pub"): raise RuntimeError("down")
+            return {"result":"0x10"}
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"shared.json"
+            pool=RpcPool([Endpoint("pub_a","base","pub-a",monthly_cu_limit=None),
+                          Endpoint("pub_b","base","pub-b",monthly_cu_limit=None),
+                          Endpoint("alchemy_base","base","alchemy",monthly_cu_limit=1000)],
+                         transport=fake,ledger_path=ledger,sleep=lambda _:None)
+            self.assertEqual(pool.call("base","eth_blockNumber"),"0x10")
+            self.assertEqual(seen.count("alchemy"),1)
+            events=[json.loads(x) for x in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            begin=[x for x in events if x["outcome"]=="begin" and x["provider"]=="alchemy_base"]
+            self.assertEqual(len(begin),1)
+            self.assertEqual(begin[0]["reason"],"all_public_failed")
+            pool.close()
+
+    def test_public_log_span_unsupported_routes_to_archive_fallback_with_reason(self):
+        seen=[]
+        public=Endpoint("pub","base","pub",monthly_cu_limit=None,max_log_span=1)
+        fallback=Endpoint("alchemy_base","base","alchemy",max_log_span=100,archive=True,
+                          capabilities=set({"eth_getLogs"}))
+        with RetainedTempDir() as tmp:
+            path=Path(tmp)/"ledger.json"
+            pool=RpcPool([public,fallback],transport=lambda url,req,_t:seen.append(url) or {"result":[]},
+                         ledger_path=path,sleep=lambda _:None)
+            pool.call("base","eth_getLogs",[{"fromBlock":"0x1","toBlock":"0xa"}],retries=0)
+            self.assertEqual(seen,["alchemy"])
+            begin=[json.loads(x) for x in path.with_suffix(".jsonl").read_text().splitlines() if json.loads(x)["outcome"]=="begin"]
+            alch=next(x for x in begin if x["provider"]=="alchemy_base")
+            self.assertEqual(alch["reason"],"public_method_depth_unsupported")
+            pool.close()
+
+    def test_circuit_breaker_recovers_after_cooldown(self):
+        ep=Endpoint("mock","base","url",cooldown_until=0)
+        pool=RpcPool([ep],transport=lambda *_:{"result":"ok"},sleep=lambda _:None)
+        ep.failures=2; ep.cooldown_until=0
+        self.assertEqual(pool.call("base","eth_blockNumber",retries=0),"ok")
+        self.assertEqual(ep.failures,0)
+        pool.close()
+
+    def test_cross_provider_log_disagreement_is_reported_without_union(self):
+        def fake(url,req,_timeout):
+            log={"blockHash":"0x1","transactionHash":"0x2","logIndex":"0x0","data":"0x00","topics":[]}
+            return {"result":[log] if url=="one" else []}
+        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None),
+                      Endpoint("two","base","two",monthly_cu_limit=None)],
+                     transport=fake,sleep=lambda _:None)
+        outcome=pool.compare_logs("base",[{"fromBlock":"0x1","toBlock":"0x1"}],sample_rate=1.0)
+        self.assertEqual(outcome["status"],"dispute")
+        self.assertEqual(outcome["counts"],[1,0])
+        pool.close()
+
+    def test_call_raises_dispute_with_raw_source_metadata(self):
+        from unittest.mock import patch
+        def fake(url,req,_timeout):
+            log={"blockHash":"0x1","transactionHash":"0x2","logIndex":"0x0","data":"0x00","topics":[]}
+            return {"result":[log] if url=="one" else []}
+        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None,max_log_span=1),
+                      Endpoint("two","base","two",monthly_cu_limit=None,max_log_span=1)],
+                     transport=fake,sleep=lambda _:None)
+        with patch("random.random",return_value=0.0):
+            with self.assertRaises(LogDisputeError) as ctx:
+                pool.call("base","eth_getLogs",[{"fromBlock":"0x1","toBlock":"0x1"}],retries=0)
+        self.assertEqual(ctx.exception.details["status"],"dispute")
+        self.assertEqual(len(ctx.exception.details["result"]),1)
+        self.assertEqual(ctx.exception.details["provider"],"one")
+        pool.close()
+
+    def test_chain_id_return_meta_uses_verification_attempt_ids(self):
+        ep=Endpoint("base_public","base","public",expected_chain_id=8453)
+        pool=RpcPool([ep],transport=lambda _u,req,_t:{"result":"0x2105"},sleep=lambda _:None)
+        result=pool.call_with_meta("base","eth_chainId")
+        self.assertEqual(result["result"],"0x2105")
+        self.assertEqual(result["provider"],"base_public")
+        self.assertTrue(result["request_id"] and result["attempt_id"])
+        pool.close()
+
+    def test_historical_route_respects_measured_depth_ceiling(self):
+        seen=[]
+        ep=Endpoint("archive","base","url",archive=True,archive_max_depth_blocks=100_000)
+        ep.last_head=200_000
+        pool=RpcPool([ep],transport=lambda *args:seen.append(args) or {"result":"0x"},sleep=lambda _:None)
+        with self.assertRaises(RpcCallError):
+            pool.call("base","eth_call",[{},"0xc350"],retries=0)
+        self.assertEqual(seen,[])
+        pool.close()
+
+    def test_blockscout_get_logs_path_allowlist_and_meta_preserve_raw_page(self):
+        from unittest.mock import patch
+        from urllib.request import Request
+        body={"status":"1","message":"OK","result":[{"blockNumber":"0x10"}]}
+        requests=[]
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self,*_): self.close()
+        def fake_open(req,timeout):
+            requests.append(req)
+            return Response(json.dumps(body).encode())
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"ledger.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            params={"module":"logs","action":"getLogs","address":"0x"+"1"*40,
+                    "fromBlock":"1","toBlock":"2","topic0":"0xabc","page":"3","offset":"100"}
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                result=pool.get_blockscout_logs("base",params["address"],params,api="etherscan",return_meta=True)
+            self.assertEqual(result["body"],body)
+            self.assertEqual(result["provider"],"blockscout_base")
+            self.assertTrue(result["request_id"] and result["attempt_id"])
+            req=requests[0]
+            self.assertTrue(req.full_url.startswith("https://base.blockscout.com/api?"))
+            self.assertEqual(req.get_header("User-agent"),"Mozilla/5.0 base-research/0.1")
+            page={"block_number":123,"index":7,"items_count":50}
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                paged=pool.get_blockscout_logs("base",params["address"],page,api="v2",return_meta=True)
+            self.assertEqual(paged["body"],body)
+            self.assertEqual(paged["provider"],"blockscout_base")
+            self.assertIn("block_number=123&index=7&items_count=50",requests[1].full_url)
+            with self.assertRaises(ValueError): pool.get_json("base","https://evil.invalid/api",{})
+            pool.close()
+
+    def test_direct_transport_bypass_is_rejected_by_lint_rule(self):
+        from research.base.rpc_direct_lint import direct_access_lines
+        self.assertEqual(direct_access_lines("value = 1\nurllib.request.urlopen(url)"),[2])
+        self.assertEqual(direct_access_lines("pool.call('base', 'eth_blockNumber')"),[])
 
     def test_http_status_is_reported_without_url_or_body(self):
         def failed(url, req, timeout):
@@ -103,7 +258,7 @@ class RpcPoolTests(unittest.TestCase):
         pool.close()
 
     def test_utc_day_restart_resets_daily_and_retains_monthly_usage(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with RetainedTempDir() as tmp:
             now = [datetime(2026, 10, 8, 23, 59, 0, tzinfo=timezone.utc)]
             path = Path(tmp) / "usage.json"
             endpoint = Endpoint("mock", "base", "url")
@@ -147,7 +302,7 @@ class RpcPoolTests(unittest.TestCase):
         pool.close()
 
     def test_unpriced_allowlisted_method_is_unknown_and_rate_limited(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with RetainedTempDir() as tmp:
             path = Path(tmp) / "usage.json"
             pool = RpcPool([Endpoint("mock", "base", "url", monthly_cu_limit=1000)],
                            ledger_path=path, transport=lambda *_: {"result": "ok"},
