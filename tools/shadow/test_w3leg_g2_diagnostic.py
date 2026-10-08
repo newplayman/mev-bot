@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from w3leg_g2_candidate_builder import POOL_RUNTIME_SHA256
 from w3leg_g2_diagnostic import AMOUNTS, ROUTES, TARGET_POOLS, TouchWindowTracker, build_window_cases
-from w3leg_node_adapter import HostGuardrail, NitroWSShadowCollector, parse_args
+from w3leg_node_adapter import HostGuardrail, NitroWSShadowCollector, decode_g2_exact_ring_result, parse_args
 from w3leg_segment_collector import SegmentSafetyError, build_g2_module_prelude, run_segment_collection
 
 
@@ -18,6 +18,21 @@ def test_runtime_copy_matches_g1_pinned_hash():
     runtime = (Path(__file__).resolve().parents[2] / "config" / "ExactRingSim.runtime.hex").read_text().strip()
     assert hashlib.sha256(bytes.fromhex(runtime)).hexdigest() == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
     assert len(POOL_RUNTIME_SHA256) == 64
+
+
+def test_g1_raw_four_case_signed_gross_decode_matches_abi_and_result():
+    fixture_path = Path(__file__).resolve().parent / "testdata" / "g2_g1_signed_gross_regression.json"
+    fixture = json.loads(fixture_path.read_text())
+    assert fixture["provenance"]["source_raw_file_sha256"] == "3d7e4ee4d0982a857f77f86039c30f9d2db03a497c083f2e3068e6393481a7e0"
+    assert fixture["provenance"]["source_runtime_decoded_bytes_sha256"] == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
+    assert len(fixture["cases"]) == 4
+    for case in fixture["cases"]:
+        decoded = decode_g2_exact_ring_result(case["raw_result"], int(case["amount_in_weth"]))
+        assert decoded["initial_weth"] == int(case["expected_initial_weth"])
+        assert decoded["final_weth"] == int(case["expected_final_weth"])
+        assert decoded["gross_delta_wei"] == int(case["expected_signed_gross_delta_wei"])
+        assert decoded["gross_delta_wei"] == decoded["final_weth"] - decoded["initial_weth"]
+        assert decoded["gross_delta_wei"] < 0
 
 
 def test_remote_stdin_module_bundle_compiles_and_builds_using_embedded_runtime():

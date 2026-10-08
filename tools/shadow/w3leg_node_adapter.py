@@ -125,6 +125,26 @@ def guard_shadow_rpc_method(method: str, params: Optional[list] = None) -> None:
             )
 
 
+def decode_g2_exact_ring_result(raw_result: str, expected_initial_weth: int) -> Dict[str, int]:
+    """Decode the 15-word G1 ABI and cross-check signed gross against balances."""
+    if not isinstance(raw_result, str) or not raw_result.startswith("0x"):
+        raise ValueError("UNSIGNED_ETH_CALL_RESPONSE_INVALID")
+    try:
+        payload = bytes.fromhex(raw_result[2:])
+    except ValueError as exc:
+        raise ValueError("UNSIGNED_ETH_CALL_RESPONSE_INVALID_HEX") from exc
+    if len(payload) != 15 * 32:
+        raise ValueError(f"UNEXPECTED_HELPER_RETURN_BYTES:{len(payload)}")
+    words = [int.from_bytes(payload[i:i + 32], "big") for i in range(0, len(payload), 32)]
+    initial_weth, final_weth, gross_word = words[-3:]
+    signed_gross = gross_word - (1 << 256) if gross_word >= (1 << 255) else gross_word
+    if initial_weth != expected_initial_weth:
+        raise ValueError(f"INITIAL_WETH_MISMATCH:{initial_weth}:{expected_initial_weth}")
+    if signed_gross != final_weth - initial_weth:
+        raise ValueError(f"ABI_GROSS_DELTA_MISMATCH:{signed_gross}:{final_weth - initial_weth}")
+    return {"initial_weth": initial_weth, "final_weth": final_weth, "gross_delta_wei": signed_gross}
+
+
 
 APPROVED_POOL_WHITELIST_SHA256 = "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
 
@@ -1041,6 +1061,8 @@ class NitroWSShadowCollector:
         status = "RPC_ERROR"
         error = None
         gross_delta: Optional[str] = None
+        initial_weth: Optional[str] = None
+        final_weth: Optional[str] = None
         try:
             for request in plan["rpc_methods"]:
                 result = await self._g2_rpc(
@@ -1064,11 +1086,10 @@ class NitroWSShadowCollector:
                     call_result = result
             if call_result is None:
                 raise ValueError("UNSIGNED_ETH_CALL_RESULT_MISSING")
-            payload = bytes.fromhex(call_result[2:])
-            if len(payload) != 15 * 32:
-                raise ValueError(f"UNEXPECTED_HELPER_RETURN_BYTES:{len(payload)}")
-            words = [int.from_bytes(payload[i:i + 32], "big") for i in range(0, len(payload), 32)]
-            gross_delta = str(words[-1] - int(candidate["amount_in_weth"]))
+            decoded = decode_g2_exact_ring_result(call_result, int(candidate["amount_in_weth"]))
+            initial_weth = str(decoded["initial_weth"])
+            final_weth = str(decoded["final_weth"])
+            gross_delta = str(decoded["gross_delta_wei"])
             status = "UNSIGNED_ETH_CALL_OK"
         except Exception as exc:
             error = f"{type(exc).__name__}:{exc}"
@@ -1079,6 +1100,7 @@ class NitroWSShadowCollector:
             "clock_identity": self.clock_identity,
             "block_hash": head_hash.lower(), "route_id": candidate["route_id"],
             "amount_in_weth": candidate["amount_in_weth"], "phase": phase,
+            "initial_weth": initial_weth, "final_weth": final_weth,
             "status": status, "gross_delta_wei": gross_delta,
             "started_mono_ns": started_mono_ns, "completed_mono_ns": completed_mono_ns,
             "rpc_count": self.g2_rpc_count - rpc_start, "error": error,
