@@ -1,8 +1,8 @@
-[DONE] R015 OP Morpho 地址日志分页进行中；截至page 103仍未命中Liquidate topic。
-样本：复用旧4页并新增103页，5,350返回行/5,339唯一log key/11重复/0 payload冲突；Liquidate命中0。
-覆盖：已连续覆盖2026-09-29T13:39:01Z至2026-10-08T22:59:45Z，30日下界为2026-09-08T23:08:17Z；indexed head未证，不宣称全量。
+[DONE] R015 OP Morpho 地址日志分页进行中；截至page 206仍未命中Liquidate topic。
+样本：复用旧4页并新增206页，10,500返回行/10,489唯一log key/11重复/0 payload冲突；Liquidate命中0。
+覆盖：已连续覆盖2026-09-22T23:52:21Z至2026-10-08T22:59:45Z，30日下界为2026-09-08T23:08:17Z；indexed head未证，不宣称全量。
 交叉核验：一个普通事件Alchemy单条日志与Blockscout canonical payload相同；公共OP RPC对该单块请求403，故没有公共第二份日志响应。
-预算与守卫：已记PRO attempt=104（含本轮新请求前持久化的计数）、raw 12.3MB/300MiB、共享0.1 RPS、3连失败及2026-10-09T06:00Z硬停止；修正版PID 70163、exec session 5384继续运行。
+预算与守卫：已记PRO attempt=207（含失败）、raw 24.3MB/300MiB，credits 约73,900/100,000；共享0.1 RPS、3连失败及2026-10-09T06:00Z硬停止；修正版PID 70163、exec session 5384继续运行。
 
 ## 窗口与接口
 
