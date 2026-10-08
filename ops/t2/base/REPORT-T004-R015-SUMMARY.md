@@ -1,7 +1,7 @@
 [DONE] R015离线汇总：4个Liquidate borrower事件、2笔Base交易；样本仅能描述这2个已观察episode，不代表市场总体。
 规模：按全仓债务计，USDC≈USD条件桶为<$100 n=2、$100–1k n=0、$1k–10k n=1、>$10k n=0；另有WETH债务0.001490001307146883、USD未定价n=1。
 严格PnL：四个事件均unknown；两笔交易跨资产/角色归属不完整，合批gas不得摊给单仓。条件代理仅列交易层，不称实净利。
-延迟：两个episode的观测区块步长均为1，observed median=1 block；这不是精确触发至成交延迟，也不能换算精确秒数或推断块内连续状态。
+延迟：Seed最后健康块至调用相隔1块，新仓已观测不健康块至调用相隔1块；起点不同，真实跨线延迟中位数unknown，未见已证多块拖延。
 决策：样本与路径真实性不足，不启动正式shadow；Morpho同币oracle异常与地址关联均未证。理论抵押品先到可形成零token本金候选，不证明原交易库存为零。
 
 # 样本表与口径
@@ -14,6 +14,14 @@
 | New `0xcc5953…9bbe` / 52356126 | `0x17f5…f132` | 0.001490001307146883 WETH | 0.001490001321513096 WETH | 0.001903890577488954 WETH | USD unknown | unknown |
 
 `*` USDC≈USD仅为名义分桶假设，未独立验证美元报价。新market为WETH/WETH，没有可验证的同块WETH/USD价格，因此不把WETH数量换成美元、不把unknown记为0。借款规模用清算前全仓shares和market accrual折算，不用单次partial `repaidAssets` 替代全仓债务。分桶汇总：<$100 n=2、$100–1k n=0（NA）、$1k–$10k n=1、>$10k n=0（NA）、WETH未定价 n=1。
+
+| 规模桶（名义USDC≈USD） | 仓位数 | 真实跨线延迟中位数 | 严格净利中位数 |
+|---|---:|---|---|
+| <$100 | 2（同一批） | unknown；前一块健康→成交块清算 | unknown |
+| $100–1k | 0 | NA | NA |
+| $1k–10k | 1 | unknown；前一块健康→成交块清算 | unknown |
+| >$10k | 0 | NA | NA |
+| USD未定价WETH仓 | 1 | unknown；N−2健康/N−1不健康/N清算 | unknown |
 
 ## 净利：严格值与条件代理
 
@@ -28,11 +36,11 @@ New WETH/WETH交易的事件毛差为 `0.000413889255975858 WETH`。receipt计�
 - Seed episode：同一交易内3个position在清算块前一块N−1的健康快照均为healthy；成功Liquidate发生于N。最后健康快照至调用的观测区块步长为1。实际首次不健康时点只被夹在区块观察/调用之间，不能认定发生于N或精确到秒。
 - New episode：同一position在N−2区块末为healthy、N−1区块末为unhealthy，Liquidate发生于N；观察到的unhealthy区块至调用为1 block，健康态→不健康态的观测变化位于相邻区块末之间。块内状态可能变化，不能声称连续不健康或把该变化归因于外部市场价格。
 
-若把上述两个episode的**观测块步长**作为描述统计，值为 `[1,1]`，中位数1 block（n=2 episode）。这不是可达策略的真实cross-to-fill latency；没有足够的块内前态或事件级交易因果证据，不能给中位精确秒数。Seed中的3个borrower共享同一episode，不能伪装成3个独立延迟观察。
+两组区块观察的起点不同：Seed从健康观察起算，新仓从已不健康观察起算。真实cross-to-fill延迟中位数和精确秒数均unknown；最近观测episode只有相邻块边界，尚无已证多块拖延。Seed中的3个borrower共享同一合批交易，独立交易分母为2。
 
 ## 抵押品先到机制与shadow边界
 
-Morpho Blue官方 `liquidate` 源码顺序为：先检查清算条件并把抵押品转给caller，再执行callback，最后从caller收还款；见[官方 `Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol)。这使“先取得清算抵押品，再兑换为偿还资产”的callback路径在协议流程上成为候选设计。PoolTogether官方flash helper的 `flashLiquidate` 也通过source `swapExactAmountOut` 先将tokenOut交给helper，再以V3 path换回tokenIn偿还，详见本线已合并的[T007官方路径审阅](../../../docs/base/T007_FLASH_PATH_CN.md)及其引用的[官方接口文档](https://dev.pooltogether.com/protocol/reference/liquidator/uniswapflashliquidation/)和[固定版本官方源码](https://github.com/GenerationSoftware/pt-v5-flash-liquidator/blob/a4c783f12113237b2bd4bcc9e46aafe23ccde1d6/src/UniswapFlashLiquidation.sol)。
+Morpho Blue官方 `liquidate` 源码顺序为：先检查清算条件并把抵押品转给caller，再执行callback，最后从caller收还款；见[官方 `Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol)。这使“先取得清算抵押品，再兑换为偿还资产”的callback路径在协议流程上成为候选设计。
 
 这种机制只说明本金路径可不预持有tokenIn，不等于gas、失败成本或helper运营资金为零。New交易`tx.value=0`且WETH转账顺序显示抵押WETH可覆盖同币偿还；但caller N−1余额raw和helper库存读取来自曾注入合成head的脚本，路由守卫未验证、只能保留为降级观察。receipt也显示helper交易内使用USDC，区块末USDC余额正确换算为`259,787.627206 USDC`（6 decimals）；这些观察不能证明原执行库存zero或相关地址受益归属。helper额外留存`381,201,778,954 wei WETH`是receipt内资产余额差，不是已证明的销毁或费用。
 
@@ -43,6 +51,6 @@ New market的WETH/WETH oracle观察从1.0变为0.9，LLTV 38.5%；CreateMarket/�
 - R015逐仓健康度、Transfer、角色地址、请求路由偏差与raw路径：[`REPORT-T004-R015-DELAY.md`](REPORT-T004-R015-DELAY.md)。
 - New position N−2/N−1健康、事件与receipt原始数据：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/new_liquidation/`；历史路由降级见前述R015逐笔报告，不重复调用。
 - Seed position、完整cashflow与历史健康快照：同报告“Seed市场、仓位和执行归属”与“清算健康度前态和机制”章节及其所列外置raw。
-- 官方健康/清算机制：[Morpho Blue `Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol)；抵押品先到的flash路径见已合并的T007文档及其中官方来源。
+- 官方健康/清算机制：[Morpho Blue `Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol)；同币路径见已合并的`REPORT-T004-R015-PATH.md`。
 
 本汇总只读取本地已保存报告与raw；不发RPC，不新建报价，不重分配shared gas。复核命令和实际输出记录在提交说明前的离线验证中。
