@@ -1288,6 +1288,9 @@ pub fn run_block(input: BlockInput) -> BlockOutput {
             out.status = "STARTBLOCK_MIRROR_APPLY_REJECTED".into();
             out.error = Some(error);
             out.final_overlay = None;
+            out.prefetch_requests.extend(db.requests().iter().cloned());
+            out.prefetch_requests.sort();
+            out.prefetch_requests.dedup();
             return out;
         }
         out.arbos_contaminated = false;
@@ -2261,6 +2264,21 @@ mod tests {
             },
             start_block_overlay: Some(overlay),
         };
+        let mut missing_arbos_account = input.clone();
+        missing_arbos_account
+            .parent_snapshot
+            .entries
+            .retain(|entry| {
+                !(entry.request.address == owner && entry.request.field == MissingField::Account)
+            });
+        let missing_output = run_block(missing_arbos_account);
+        assert_eq!(missing_output.status, "STARTBLOCK_MIRROR_APPLY_REJECTED");
+        assert!(!missing_output.qualification.qualified);
+        assert!(missing_output
+            .prefetch_requests
+            .iter()
+            .any(|request| { request.address == owner && request.field == MissingField::Account }));
+
         let output = run_block(input.clone());
         assert_eq!(
             output.status, "NITRO_REVM_SEQUENTIAL_COMPLETE",
