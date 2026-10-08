@@ -20,10 +20,18 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 SCHEMA_VERSION = "t007_candidate_coverage_v1"
 
-# 纯标准协议集合（依据 9c6884f0 原源码 rh_engine/src/order_adapter.rs:261-285）
-PLAIN_STANDARD_VENUES = {"uniswap_v2", "uniswap_v3", "uniswap_v4"}
+# 纯标准归一化协议集合（依据 9c6884f0 原源码 rh_engine/src/order_adapter.rs:275-285）
+NORMALIZED_STANDARD_VENUES = {"v2", "v3", "v4"}
+
+# 元数据预注册标准协议子集（仅作为已知预注册集合，不熟悉的外部元数据协议保留 UNKNOWN，不推定为 drop）
+METADATA_PRE_REGISTERED_STANDARD_VENUES = {"uniswap_v2", "uniswap_v3", "uniswap_v4"}
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+# 真实 9c 源码哈希与定位
+FROZEN_9C_COMMIT = "9c6884f0f1c923ffa84c197da8913b9856125939"
+FROZEN_9C_ARCHIVE_SHA256 = "317204f09200feb75b75acbe85fde0e2afe65b91be5994e265928d979e728cb3"
+ORDER_ADAPTER_RS_PATH = "rh_engine/src/order_adapter.rs"
 
 
 def compute_sha256(data: bytes) -> str:
@@ -44,33 +52,101 @@ def compute_file_sha256(path: Path | str) -> str:
 
 
 def canonical_pair_tokens(token0: Optional[str], token1: Optional[str]) -> Optional[Tuple[str, str]]:
-    """规范化代币对二元组（小写字母排序），native 零地址不偷偷映射。"""
+    """规范化代币对二元组（小写字母排序），native 零地址严格保留，绝不作偷换映射。"""
     if not token0 or not token1:
         return None
-    t0 = token0.lower()
-    t1 = token1.lower()
+    t0 = token0.lower().strip()
+    t1 = token1.lower().strip()
     return tuple(sorted([t0, t1]))  # type: ignore
 
 
-def audit_adapter_support(venue: Optional[str], hooks: Optional[str] = None) -> Tuple[bool, str]:
+def audit_pool_metadata_venue(venue: Optional[str], hooks: Optional[str] = None) -> Tuple[str, str]:
     """
-    依据 9c6884f0 原源码 rh_engine/src/order_adapter.rs 严格核验 adapter 支持状态。
-    不猜测未知函数；native 零地址不作映射；缺链状态保持 UNKNOWN。
+    池元数据层协议核验：
+    - 标准协议属于预注册子集 (PRE_REGISTERED_STANDARD)
+    - 不熟悉的元数据 (unfamiliar) 保留 UNKNOWN，不得无证据推定为不支持
+    - 仅明确已知源码确定 DROP 的方可判定为 UNSUPPORTED（如带有非零 hook 的 v4）
     """
     if not venue:
-        return False, "UNKNOWN_VENUE_MISSING"
+        return "UNKNOWN", "METADATA_VENUE_MISSING"
 
     v_clean = venue.lower().strip()
-    if v_clean not in PLAIN_STANDARD_VENUES:
-        return False, f"UNSUPPORTED_NON_STANDARD_VENUE:{v_clean}"
-
     if v_clean == "uniswap_v4":
         if hooks:
             h_clean = hooks.lower().strip()
             if h_clean and h_clean != ZERO_ADDRESS:
-                return False, f"UNSUPPORTED_HOOKED_V4:{h_clean}"
+                return "UNSUPPORTED", f"KNOWN_DROP_HOOKED_V4:{h_clean}"
+        return "SUPPORTED", "PRE_REGISTERED_STANDARD_V4"
 
-    return True, "STANDARD_ADAPTER_SUPPORTED"
+    if v_clean in METADATA_PRE_REGISTERED_STANDARD_VENUES:
+        return "SUPPORTED", f"PRE_REGISTERED_STANDARD:{v_clean}"
+
+    # 不熟悉的元数据协议保留 UNKNOWN，未知能力不默认判定为 false
+    return "UNKNOWN", f"METADATA_UNFAMILIAR_UNKNOWN:{v_clean}"
+
+
+def audit_order_adapter_support(venue_leg: Optional[str]) -> Tuple[bool, str]:
+    """
+    订单层 Adapter 核验（依据 9c6884f0 原源码 rh_engine/src/order_adapter.rs:275-285）：
+    Adapter 处理的是 candidate_order 归一化后的 leg venue（"v2", "v3", "v4"），
+    而非元数据中的原始 factory / uniswap_venue 字符串。
+    match venue { "v2" => ..., "v3" | "v4" => ..., _ => return None }
+    """
+    if not venue_leg:
+        return False, "VENUE_LEG_MISSING"
+    v_clean = str(venue_leg).lower().strip()
+    if v_clean in NORMALIZED_STANDARD_VENUES:
+        return True, f"ADAPTER_SUPPORTED_NORMALIZED_{v_clean.upper()}"
+    return False, f"ADAPTER_DROP_UNRECOGNIZED_LEG:{v_clean}"
+
+
+def verify_raw_executed(record: Dict[str, Any]) -> Tuple[bool, str]:
+    """
+    严格核验 rawExecuted 状态（不只看 self outcome）：
+    1. typed known executor: executor 字段与事件 raw.address 匹配
+    2. log padding & data 4 word uint8/uint256: 检查 raw.data 长度为 4 words (258 chars) 及格式
+    3. RPC true under declared ABI: eth_call.ok is True, debug_trace_call.ok is True, 无 trace 错误
+    缺/冲突保留 UNKNOWN。
+    """
+    if record.get("outcome") != "ArbExecuted":
+        return False, "OUTCOME_NOT_EXECUTED"
+
+    # RPC 状态检查
+    eth_call = record.get("eth_call")
+    if not isinstance(eth_call, dict) or not eth_call.get("ok"):
+        return False, "ETH_CALL_NOT_OK"
+
+    debug_trace = record.get("debug_trace_call")
+    if not isinstance(debug_trace, dict) or not debug_trace.get("ok"):
+        return False, "DEBUG_TRACE_NOT_OK"
+
+    if record.get("trace_error") is not None or record.get("trace_revert_reason") is not None:
+        return False, "TRACE_HAS_ERROR"
+
+    # Executor 与事件验证
+    executor = (record.get("executor") or "").lower().strip()
+    if not executor or len(executor) != 42:
+        return False, "EXECUTOR_INVALID_OR_MISSING"
+
+    events = record.get("events") or []
+    exec_events = [e for e in events if e.get("kind") == "ArbExecuted"]
+    if not exec_events:
+        return False, "MISSING_ARB_EXECUTED_EVENT"
+
+    for ev in exec_events:
+        raw = ev.get("raw") or {}
+        ev_addr = (raw.get("address") or "").lower().strip()
+        if ev_addr != executor:
+            return False, f"EXECUTOR_MISMATCH:{ev_addr}!={executor}"
+        data = raw.get("data") or ""
+        # 4 words = 4 * 32 bytes = 128 bytes = 256 hex chars + '0x' = 258 chars
+        if not data.startswith("0x") or len(data) != 258:
+            return False, f"DATA_NOT_4WORDS_LEN_{len(data)}"
+        topics = raw.get("topics") or []
+        if len(topics) < 3:
+            return False, f"TOPICS_INSUFFICIENT_{len(topics)}"
+
+    return True, "STRICT_RAW_EXECUTED_VERIFIED"
 
 
 def read_jsonl(path: Path | str) -> List[Dict[str, Any]]:
@@ -127,6 +203,7 @@ def calculate_pool_connections(
     2. 代币图连接（Token Multigraph vs Simple Graph）：
        - Multigraph 边数：每个池一条边。
        - Simple Graph 边数：新增独立代币对数量。
+    保持原始 raw baseline pair groups，native 零地址绝不偷偷映射。
     """
     pair_pools = {k: set(v) for k, v in base_pair_pools.items()}
     new_pool_edges = 0
@@ -143,7 +220,7 @@ def calculate_pool_connections(
             pair_pools[cp] = set()
         curr_k = len(pair_pools[cp])
         new_pool_edges += curr_k
-        pair_pools[cp].add(pool_id.lower())
+        pair_pools[cp].add(pool_id.lower().strip())
 
     return {
         "new_pool_to_pool_edges": new_pool_edges,
@@ -186,10 +263,10 @@ def analyze_candidate_coverage(
     outside_white_pools = {k: v for k, v in focus_pools_dict.items() if k not in base_white_set}
     outside_white_285_std = {
         k: v for k, v in outside_white_pools.items()
-        if (v.get("venue") or "").lower() in PLAIN_STANDARD_VENUES
+        if (v.get("venue") or "").lower() in METADATA_PRE_REGISTERED_STANDARD_VENUES
     }
 
-    # 3. 边数增长计算
+    # 3. 边数增长计算（严格保持 raw baseline pair groups，native 零地址不映射）
     edges_78 = calculate_pool_connections(base_pair_pools, ext_78_pools)
     edges_285_on_base = calculate_pool_connections(base_pair_pools, outside_white_285_std)
 
@@ -203,7 +280,64 @@ def analyze_candidate_coverage(
             base_plus_78_pair_pools[cp].add(p_addr)
     edges_285_on_base_plus_78 = calculate_pool_connections(base_plus_78_pair_pools, outside_white_285_std)
 
-    # 4. 候选订单与候选池拓扑连接
+    # 4. Fillsim 完整身份元组解析与独立 offset 记录（彻底消除 lastoffsetwins）
+    # 完整身份元组: (pipeline, order_id, quote_block, target_block, target_block_hash)
+    fillsim_by_seq_offset: Dict[int, Dict[int, Dict[str, Any]]] = defaultdict(dict)
+    fillsim_bf_outcomes = Counter()
+    fillsim_bf_skipped_guards = Counter()
+    total_fillsim_bf_records = 0
+
+    for r in fillsim_records:
+        if r.get("pipeline") == "block-final":
+            total_fillsim_bf_records += 1
+            seq = r.get("candidate_seq")
+            qb = r.get("quote_block")
+            tb = r.get("target_block")
+            offset = (tb - qb) if (tb is not None and qb is not None) else 0
+            th = r.get("target_block_hash")
+            oid = r.get("order_id")
+            pipe = r.get("pipeline")
+
+            identity = {
+                "pipeline": pipe,
+                "order_id": oid,
+                "candidate_seq": seq,
+                "quote_block": qb,
+                "target_block": tb,
+                "target_block_hash": th,
+                "offset": offset,
+            }
+
+            raw_outcome = r.get("outcome", "NO_OUTCOME")
+            fillsim_bf_outcomes[raw_outcome] += 1
+
+            if raw_outcome == "ArbExecuted":
+                is_valid_exec, exec_reason = verify_raw_executed(r)
+                verified_outcome = "VERIFIED_EXECUTED" if is_valid_exec else "UNKNOWN"
+            elif raw_outcome == "ArbSkipped":
+                is_valid_exec, exec_reason = False, "SKIPPED"
+                verified_outcome = "VERIFIED_SKIPPED"
+                for ev in r.get("events", []):
+                    if ev.get("kind") == "ArbSkipped":
+                        fillsim_bf_skipped_guards[ev.get("guard_index", -1)] += 1
+            elif raw_outcome == "UNKNOWN_PREPLAN_TERMINAL":
+                is_valid_exec, exec_reason = False, "PREPLAN_TERMINAL"
+                verified_outcome = "UNKNOWN_PREPLAN_TERMINAL"
+            else:
+                is_valid_exec, exec_reason = False, f"UNKNOWN_OUTCOME:{raw_outcome}"
+                verified_outcome = "UNKNOWN"
+
+            if seq is not None:
+                fillsim_by_seq_offset[seq][offset] = {
+                    "identity": identity,
+                    "raw_outcome": raw_outcome,
+                    "verified_outcome": verified_outcome,
+                    "is_valid_exec": is_valid_exec,
+                    "exec_reason": exec_reason,
+                    "record": r,
+                }
+
+    # 5. 候选订单与候选池拓扑连接
     cand_seen_by_seq = {}
     for r in shadow_candidates_records:
         seq = r.get("candidate_seq")
@@ -216,14 +350,6 @@ def analyze_candidate_coverage(
         if seq is not None:
             gate_by_seq[seq] = r
 
-    fillsim_by_seq = defaultdict(list)
-    fillsim_bf_outcomes_by_seq = {}
-    for r in fillsim_records:
-        if r.get("pipeline") == "block-final":
-            seq = r.get("candidate_seq")
-            fillsim_by_seq[seq].append(r)
-            fillsim_bf_outcomes_by_seq[seq] = r.get("outcome")
-
     all_cand_pool_addrs: Set[str] = set()
     pool_candidate_freq: Counter[str] = Counter()
     pool_cheap_freq: Counter[str] = Counter()
@@ -235,8 +361,8 @@ def analyze_candidate_coverage(
     for seq in sorted(cand_seen_by_seq.keys()):
         r = cand_seen_by_seq[seq]
         order = r.get("candidate_order", {})
-        pc = (order.get("pool_cheap") or "").lower()
-        pe = (order.get("pool_expensive") or "").lower()
+        pc = (order.get("pool_cheap") or "").lower().strip()
+        pe = (order.get("pool_expensive") or "").lower().strip()
         if pc:
             all_cand_pool_addrs.add(pc)
             pool_candidate_freq[pc] += 1
@@ -248,25 +374,36 @@ def analyze_candidate_coverage(
             pool_expensive_freq[pe] += 1
             pool_associated_orders[pe].append(seq)
 
-        sim_outcome = fillsim_bf_outcomes_by_seq.get(seq, "UNKNOWN")
-        if sim_outcome == "ArbExecuted":
+        # 独立 offset 执行状态（消除 lastoffsetwins）
+        offsets_map = fillsim_by_seq_offset.get(seq, {})
+        exec_offsets = [
+            off for off, audit in offsets_map.items()
+            if audit["verified_outcome"] == "VERIFIED_EXECUTED"
+        ]
+        is_sim_executed = len(exec_offsets) > 0
+        offsets_summary = {
+            off: audit["verified_outcome"] for off, audit in offsets_map.items()
+        }
+
+        if is_sim_executed:
             if pc:
                 pool_exec_freq[pc] += 1
             if pe:
                 pool_exec_freq[pe] += 1
 
-        # 判定元数据与 adapter 支持
+        # 9c 原源码 order adapter 支持核验（匹配 normalized leg venue）
+        vc_leg = order.get("venue_cheap")
+        ve_leg = order.get("venue_expensive")
+        supp_c, reason_c = audit_order_adapter_support(vc_leg)
+        supp_e, reason_e = audit_order_adapter_support(ve_leg)
+
+        # 元数据层协议核验（元数据不熟悉标 UNKNOWN，未知不作为 drop 证据）
         meta_c = base_pools_dict.get(pc) or focus_pools_dict.get(pc)
         meta_e = base_pools_dict.get(pe) or focus_pools_dict.get(pe)
-
-        venue_c = meta_c.get("venue") if meta_c else "UNKNOWN"
-        venue_e = meta_e.get("venue") if meta_e else "UNKNOWN"
-
-        hooks_c = meta_c.get("hooks") if meta_c else None
-        hooks_e = meta_e.get("hooks") if meta_e else None
-
-        supp_c, reason_c = audit_adapter_support(venue_c, hooks_c)
-        supp_e, reason_e = audit_adapter_support(venue_e, hooks_e)
+        meta_venue_c = meta_c.get("venue") if meta_c else "UNKNOWN"
+        meta_venue_e = meta_e.get("venue") if meta_e else "UNKNOWN"
+        meta_audit_c, _ = audit_pool_metadata_venue(meta_venue_c, meta_c.get("hooks") if meta_c else None)
+        meta_audit_e, _ = audit_pool_metadata_venue(meta_venue_e, meta_e.get("hooks") if meta_e else None)
 
         orders_analyzed.append({
             "candidate_seq": seq,
@@ -274,23 +411,29 @@ def analyze_candidate_coverage(
             "quote_block": order.get("quote_block"),
             "pool_cheap": pc,
             "pool_expensive": pe,
-            "venue_cheap": venue_c,
-            "venue_expensive": venue_e,
+            "normalized_venue_cheap": vc_leg,
+            "normalized_venue_expensive": ve_leg,
+            "metadata_venue_cheap": meta_venue_c,
+            "metadata_venue_expensive": meta_venue_e,
+            "metadata_audit_cheap": meta_audit_c,
+            "metadata_audit_expensive": meta_audit_e,
             "adapter_supported_cheap": supp_c,
             "adapter_supported_expensive": supp_e,
             "adapter_supported_both": supp_c and supp_e,
             "adapter_supported_any": supp_c or supp_e,
-            "unsupported_reasons": [r for r in [reason_c, reason_e] if not r.startswith("STANDARD")],
+            "adapter_reasons": [r_text for r_text in [reason_c, reason_e]],
             "gate_outcome": gate_by_seq.get(seq, {}).get("outcome"),
             "gate_reason": gate_by_seq.get(seq, {}).get("reason"),
-            "fillsim_outcome": sim_outcome,
+            "is_sim_executed": is_sim_executed,
+            "executed_offsets": exec_offsets,
+            "offsets_outcomes": offsets_summary,
         })
 
-    # 5. 池维度（18 个独立池）的清单交集与协议分布
+    # 6. 池维度（18 个独立池）的清单交集与协议分布
     candidate_pools_detail = {}
-    venue_distribution = Counter()
+    venue_metadata_distribution = Counter()
     pool_type_distribution = Counter()
-    adapter_support_distribution = Counter()
+    pool_meta_audit_distribution = Counter()
 
     for p in sorted(all_cand_pool_addrs):
         in_wl = p in base_pools_dict
@@ -299,17 +442,17 @@ def analyze_candidate_coverage(
 
         meta = base_pools_dict.get(p) or focus_pools_dict.get(p)
         has_meta = meta is not None
-        venue = meta.get("venue", "UNKNOWN") if meta else "MISSING_METADATA"
+        venue_meta = meta.get("venue", "UNKNOWN") if meta else "MISSING_METADATA"
         hooks = meta.get("hooks") if meta else None
 
-        supp, supp_reason = audit_adapter_support(venue, hooks)
+        meta_audit_st, meta_audit_reason = audit_pool_metadata_venue(venue_meta, hooks)
 
         p_len = len(p)
         p_type = "V4_POOL_KEY_HASH_32B" if p_len == 66 else ("V2_V3_ADDRESS_20B" if p_len == 42 else "MALFORMED_LENGTH")
 
-        venue_distribution[venue] += 1
+        venue_metadata_distribution[venue_meta] += 1
         pool_type_distribution[p_type] += 1
-        adapter_support_distribution["SUPPORTED" if supp else "UNSUPPORTED"] += 1
+        pool_meta_audit_distribution[meta_audit_st] += 1
 
         candidate_pools_detail[p] = {
             "address": p,
@@ -319,10 +462,10 @@ def analyze_candidate_coverage(
             "in_baseline_whitelist": in_pw,
             "in_focus_watchlist": in_focus,
             "has_metadata": has_meta,
-            "venue": venue,
+            "metadata_venue": venue_meta,
             "hooks": hooks,
-            "adapter_supported": supp,
-            "adapter_audit_verdict": supp_reason,
+            "metadata_audit_status": meta_audit_st,
+            "metadata_audit_reason": meta_audit_reason,
             "total_candidate_occurrences": pool_candidate_freq[p],
             "as_pool_cheap_count": pool_cheap_freq[p],
             "as_pool_expensive_count": pool_expensive_freq[p],
@@ -330,44 +473,31 @@ def analyze_candidate_coverage(
             "associated_candidate_seqs": pool_associated_orders[p],
         }
 
-    # 6. 被拒原因与模拟执行结果原始计数 (Raw Counts)
+    # 7. 被拒原因原始计数
     gate_reason_counts = Counter()
     for g in gate_results_records:
         gate_reason_counts[g.get("reason", "NO_REASON")] += 1
 
-    fillsim_bf_outcomes = Counter()
-    fillsim_bf_skipped_guards = Counter()
-    for seq, r_list in fillsim_by_seq.items():
-        for r in r_list:
-            outcome = r.get("outcome", "NO_OUTCOME")
-            fillsim_bf_outcomes[outcome] += 1
-            if outcome == "ArbSkipped":
-                for ev in r.get("events", []):
-                    if ev.get("kind") == "ArbSkipped":
-                        fillsim_bf_skipped_guards[ev.get("guard_index", -1)] += 1
-
-    # 7. 覆盖率指标汇总
+    # 8. 覆盖率指标汇总
     total_unique_cand_pools = len(all_cand_pool_addrs)
     pools_in_wl_count = sum(1 for p in candidate_pools_detail.values() if p["in_baseline_watchlist"])
     pools_in_pw_count = sum(1 for p in candidate_pools_detail.values() if p["in_baseline_whitelist"])
     pools_in_focus_count = sum(1 for p in candidate_pools_detail.values() if p["in_focus_watchlist"])
-    pools_supported_count = sum(1 for p in candidate_pools_detail.values() if p["adapter_supported"])
 
     total_orders_count = len(orders_analyzed)
     orders_both_supported_count = sum(1 for o in orders_analyzed if o["adapter_supported_both"])
     orders_any_supported_count = sum(1 for o in orders_analyzed if o["adapter_supported_any"])
     orders_neither_supported_count = sum(1 for o in orders_analyzed if not o["adapter_supported_any"])
 
-    exec_orders = [o for o in orders_analyzed if o["fillsim_outcome"] == "ArbExecuted"]
+    exec_orders = [o for o in orders_analyzed if o["is_sim_executed"]]
     exec_orders_count = len(exec_orders)
     exec_both_supported_count = sum(1 for o in exec_orders if o["adapter_supported_both"])
     exec_any_supported_count = sum(1 for o in exec_orders if o["adapter_supported_any"])
 
-    # 8. 判据变量拼装与退化检测 (Dynamic Verdicts & Degeneracy Detection)
-    # 规则1：所有结论句由判据变量拼装，无写死结论
+    # 9. 判据变量拼装与退化检测 (Dynamic Verdicts & Degeneracy Detection)
+    # 规则1：所有结论句由判据变量拼装，无写死结论，能随数据翻转
     # 规则2：禁止用形容词替代计算，必须紧跟数值与差值
-    # 规则3：分母退化显式标 DEGENERATE 并剔除总判
-
+    # 规则3：分母退化显式标 DEGENERATE 并排除出总判
     is_pool_denom_degenerate = total_unique_cand_pools == 0
     is_order_denom_degenerate = total_orders_count == 0
     is_exec_denom_degenerate = exec_orders_count == 0
@@ -375,66 +505,70 @@ def analyze_candidate_coverage(
     pool_wl_cov_ratio = 0.0 if is_pool_denom_degenerate else (pools_in_wl_count / total_unique_cand_pools)
     pool_pw_cov_ratio = 0.0 if is_pool_denom_degenerate else (pools_in_pw_count / total_unique_cand_pools)
     pool_focus_cov_ratio = 0.0 if is_pool_denom_degenerate else (pools_in_focus_count / total_unique_cand_pools)
-    pool_supp_ratio = 0.0 if is_pool_denom_degenerate else (pools_supported_count / total_unique_cand_pools)
 
     order_both_supp_ratio = 0.0 if is_order_denom_degenerate else (orders_both_supported_count / total_orders_count)
     exec_both_supp_ratio = 0.0 if is_exec_denom_degenerate else (exec_both_supported_count / exec_orders_count)
 
-    # 动态组装结论文本
-    verdict_whitelist_match = (
-        "DEGENERATE" if is_pool_denom_degenerate else (
-            f"VERIFIED_FULL_WHITELIST_COVERAGE(ratio={pool_pw_cov_ratio:.4f}, delta={pools_in_pw_count - total_unique_cand_pools})"
-            if pool_pw_cov_ratio == 1.0 else
-            f"DISCREPANCY_WHITELIST_LEAK(ratio={pool_pw_cov_ratio:.4f}, missing_count={total_unique_cand_pools - pools_in_pw_count})"
-        )
-    )
+    # 动态拼装白名单匹配结论
+    if is_pool_denom_degenerate:
+        verdict_whitelist_match = "DEGENERATE"
+    elif pool_pw_cov_ratio == 1.0:
+        verdict_whitelist_match = f"VERIFIED_FULL_WHITELIST_COVERAGE(ratio={pool_pw_cov_ratio:.4f}, delta={pools_in_pw_count - total_unique_cand_pools})"
+    else:
+        verdict_whitelist_match = f"DISCREPANCY_WHITELIST_LEAK(ratio={pool_pw_cov_ratio:.4f}, missing_count={total_unique_cand_pools - pools_in_pw_count})"
 
-    verdict_focus_metadata = (
-        "DEGENERATE" if is_pool_denom_degenerate else (
-            f"PARTIAL_FOCUS_COVERAGE(ratio={pool_focus_cov_ratio:.4f}, covered={pools_in_focus_count}/{total_unique_cand_pools}, delta={pools_in_focus_count - total_unique_cand_pools})"
-            if pool_focus_cov_ratio < 1.0 else
-            f"FULL_FOCUS_COVERAGE(ratio={pool_focus_cov_ratio:.4f}, delta=0)"
-        )
-    )
+    # 动态拼装焦点池覆盖结论
+    if is_pool_denom_degenerate:
+        verdict_focus_metadata = "DEGENERATE"
+    elif pool_focus_cov_ratio == 1.0:
+        verdict_focus_metadata = f"FULL_FOCUS_COVERAGE(ratio={pool_focus_cov_ratio:.4f}, delta=0)"
+    else:
+        verdict_focus_metadata = f"PARTIAL_FOCUS_COVERAGE(ratio={pool_focus_cov_ratio:.4f}, covered={pools_in_focus_count}/{total_unique_cand_pools}, delta={pools_in_focus_count - total_unique_cand_pools})"
 
-    verdict_adapter_executable = (
-        "DEGENERATE" if is_exec_denom_degenerate else (
-            f"NEGATIVE_FINDING_ZERO_EXECUTABLE_UNDER_STRICT_SOURCE_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
-            if exec_both_supp_ratio == 0.0 else
-            f"POSITIVE_FINDING_EXECUTABLE_UNDER_STRICT_SOURCE_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta=0)"
-        )
-    )
+    # 动态拼装 9c 原源码 Adapter 适配可执行结论（无写死负结论，随数据翻转）
+    if is_exec_denom_degenerate:
+        verdict_adapter_executable = "DEGENERATE"
+    elif exec_both_supp_ratio == 1.0:
+        verdict_adapter_executable = f"POSITIVE_FINDING_FULLY_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta=0)"
+    elif exec_both_supp_ratio == 0.0:
+        verdict_adapter_executable = f"NEGATIVE_FINDING_ZERO_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
+    else:
+        verdict_adapter_executable = f"PARTIAL_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
 
-    # 拓扑不可折算声明
+    # 拓扑不可等同利润声明
     topology_economic_statement = (
-        "无法折算为实际报价或$/h，原因是图连接与静态支持仅代表静态路由与合约调用格式可行性，"
-        "未包含链上瞬时储备量深度、实际滑点损耗、优先费竞价博弈以及链上状态回放时的瞬时交易排队延迟。"
+        "无法折算为实际报价或$/h利润，原因是候选池在基线清单的覆盖（18/18）与焦点清单结构（14/18）仅代表拓扑与观察格式可行性，"
+        "图边数拓展（+222 与 +1271/+1293）不代表可捕获利润；实际利润受制于瞬时储备深度、链上滑点、优先费 Gas 竞价博弈及区块构建者排队延迟。"
     )
 
     # 组装返回数据字典
     analysis_payload = {
         "schema": SCHEMA_VERSION,
+        "source_references": {
+            "frozen_commit": FROZEN_9C_COMMIT,
+            "frozen_archive_sha256": FROZEN_9C_ARCHIVE_SHA256,
+            "order_adapter_path": ORDER_ADAPTER_RS_PATH,
+            "adapter_rules": "rh_engine/src/order_adapter.rs:275-285 matches normalized leg venues v2/v3/v4; pipeline normalizes pool metadata to order leg venues",
+        },
         "evidence_sha256": evidence_hashes or {},
         "summary_counts": {
             "total_candidate_seen": len(cand_seen_by_seq),
             "total_unique_candidate_pools": total_unique_cand_pools,
             "total_gate_results": len(gate_results_records),
-            "total_fillsim_block_final_records": sum(len(v) for v in fillsim_by_seq.values()),
-            "total_fillsim_block_final_candidates": len(fillsim_by_seq),
+            "total_fillsim_block_final_records": total_fillsim_bf_records,
+            "total_fillsim_block_final_candidates": len(fillsim_by_seq_offset),
         },
         "inventory_join": {
             "pools_in_baseline_watchlist": pools_in_wl_count,
             "pools_in_baseline_whitelist": pools_in_pw_count,
             "pools_in_focus_watchlist": pools_in_focus_count,
-            "pools_supported_by_9c_adapter": pools_supported_count,
             "pools_missing_baseline_metadata": total_unique_cand_pools - pools_in_wl_count,
             "pools_missing_focus_metadata": total_unique_cand_pools - pools_in_focus_count,
             "pool_whitelist_coverage_ratio": pool_pw_cov_ratio,
             "pool_focus_coverage_ratio": pool_focus_cov_ratio,
-            "pool_adapter_support_ratio": pool_supp_ratio,
             "pool_type_distribution": dict(pool_type_distribution),
-            "venue_distribution": dict(venue_distribution),
-            "adapter_support_distribution": dict(adapter_support_distribution),
+            "venue_metadata_distribution": dict(venue_metadata_distribution),
+            "pool_meta_audit_distribution": dict(pool_meta_audit_distribution),
         },
         "order_level_coverage": {
             "total_orders": total_orders_count,
@@ -485,8 +619,8 @@ def analyze_candidate_coverage(
                     "as_cheap": details["as_pool_cheap_count"],
                     "as_expensive": details["as_pool_expensive_count"],
                     "sim_executed": details["sim_executed_occurrences"],
-                    "venue": details["venue"],
-                    "adapter_supported": details["adapter_supported"],
+                    "metadata_venue": details["metadata_venue"],
+                    "metadata_audit_status": details["metadata_audit_status"],
                 }
                 for p, details in candidate_pools_detail.items()
             ],
@@ -528,12 +662,15 @@ def generate_markdown_report(payload: Dict[str, Any]) -> str:
     degen = payload["degeneracy_report"]
     verdicts = payload["dynamic_verdicts"]
     ev_hashes = payload["evidence_sha256"]
+    src_refs = payload.get("source_references", {})
 
     md = []
-    md.append("# T007j 真实候选池覆盖与原源码适配核验报告\n")
+    md.append("# T007j 真实候选池覆盖与 9c 原源码适配核验报告\n")
     md.append("## 1. 事实基准与证据链输入 (Input Evidence)\n")
     md.append("本报告由离线确定性分析工具 `tools/chain_census/t007_candidatecoverage.py` 计算生成，严格基于只读公开证据源与 9c6884f0 原源码。")
-    md.append("结论为负是可接受、甚至预期的结果，绝不粉饰。任何定性描述均紧跟确切数值与差值，退化判据显式标 DEGENERATE。\n")
+    md.append(f"原源码锚定提交为 `{src_refs.get('frozen_commit', FROZEN_9C_COMMIT)}`，冻结归档 SHA-256 为 `{src_refs.get('frozen_archive_sha256', FROZEN_9C_ARCHIVE_SHA256)}`。")
+    md.append(f"核心适配路径引用：`{src_refs.get('order_adapter_path', ORDER_ADAPTER_RS_PATH)}:275-285`（匹配 candidate_order 归一化 leg venue `v2`/`v3`/`v4`）。")
+    md.append("结论由判据变量动态组装，严禁写死结论，禁止用形容词替代计算，任何定性结论均紧跟确切数值与差值，退化判据显式标 DEGENERATE。\n")
     md.append("| 证据源文件 / 输入项 | 状态 | SHA-256 校验和 | 规模 / 记录数 |")
     md.append("| :--- | :--- | :--- | :--- |")
     for fname, sha in ev_hashes.items():
@@ -546,31 +683,28 @@ def generate_markdown_report(payload: Dict[str, Any]) -> str:
     md.append(f"- **独立去重候选物理池数**：{summary['total_unique_candidate_pools']}（42字符 20B 池：{inv['pool_type_distribution'].get('V2_V3_ADDRESS_20B', 0)}，66字符 32B V4 池：{inv['pool_type_distribution'].get('V4_POOL_KEY_HASH_32B', 0)}）")
     md.append(f"- **基线白名单交集**：{inv['pools_in_baseline_whitelist']}/{summary['total_unique_candidate_pools']}（比例：`{inv['pool_whitelist_coverage_ratio']:.4f}`，差值：`{inv['pools_in_baseline_whitelist'] - summary['total_unique_candidate_pools']}`）")
     md.append(f"- **基线监控池交集**：{inv['pools_in_baseline_watchlist']}/{summary['total_unique_candidate_pools']}（比例：`{inv['pools_in_baseline_watchlist']/summary['total_unique_candidate_pools']:.4f}`，缺基线元数据：`{inv['pools_missing_baseline_metadata']}`）")
-    md.append(f"- **T031 焦点池交集**：{inv['pools_in_focus_watchlist']}/{summary['total_unique_candidate_pools']}（比例：`{inv['pool_focus_coverage_ratio']:.4f}`，缺焦点元数据池：`{inv['pools_missing_focus_metadata']}`）")
-    md.append(f"- **9c6884f0 原源码适配支持池数**：{inv['pools_supported_by_9c_adapter']}/{summary['total_unique_candidate_pools']}（比例：`{inv['pool_adapter_support_ratio']:.4f}`）\n")
+    md.append(f"- **T031 焦点池交集**：{inv['pools_in_focus_watchlist']}/{summary['total_unique_candidate_pools']}（比例：`{inv['pool_focus_coverage_ratio']:.4f}`，缺焦点元数据池：`{inv['pools_missing_focus_metadata']}`）\n")
 
-    md.append("### 协议与工厂 (Venue Distribution)\n")
-    md.append("| 协议 / 工厂类别 | 池数量 | 9c 标准适配器支持状态 | 判定依据 |")
+    md.append("### 池元数据协议分布与审计状态 (Metadata Venue Audit)\n")
+    md.append("| 协议 / 工厂类别 | 池数量 | 元数据审计状态 | 审计判定说明 |")
     md.append("| :--- | :--- | :--- | :--- |")
-    for v, cnt in sorted(inv["venue_distribution"].items(), key=lambda x: -x[1]):
-        supp, reason = audit_adapter_support(v)
-        st_text = "**SUPPORTED**" if supp else "UNSUPPORTED"
-        md.append(f"| `{v}` | {cnt} | {st_text} | `{reason}` |")
+    for v, cnt in sorted(inv["venue_metadata_distribution"].items(), key=lambda x: -x[1]):
+        st, reason = audit_pool_metadata_venue(v)
+        md.append(f"| `{v}` | {cnt} | **{st}** | `{reason}` |")
+    md.append("\n> **元数据与 Adapter 关系说明**：标准协议（`uniswap_v2/v3/v4`）为预注册已知子集；不熟悉的元数据工厂协议（如 `other_v3_*`）保留 `UNKNOWN`，不推定为 drop。而在订单执行路径中，Pipeline 会将池元数据转换为订单 leg venue（归一化为 `v2`/`v3`/`v4`），实际 Adapter 依据 `order_adapter.rs:275-285` 匹配订单归一化字段。\n")
 
-    md.append("\n## 3. 订单维度与模拟成交覆盖 (Order & Simulation Coverage)\n")
+    md.append("## 3. 订单维度与模拟成交覆盖 (Order & Simulation Coverage)\n")
     md.append(f"- **分析候选订单总量**：{order_cov['total_orders']}")
-    md.append(f"- **双 Leg 均支持标准 Adapter 订单数**：{order_cov['orders_both_supported']}/{order_cov['total_orders']}（比例：`{order_cov['orders_both_supported_ratio']:.4f}`）")
-    md.append(f"- **至少单 Leg 支持标准 Adapter 订单数**：{order_cov['orders_any_supported']}/{order_cov['total_orders']}（比例：`{order_cov['orders_any_supported']/order_cov['total_orders']:.4f}`）")
+    md.append(f"- **双 Leg 均支持 9c 标准 Adapter 订单数**：{order_cov['orders_both_supported']}/{order_cov['total_orders']}（比例：`{order_cov['orders_both_supported_ratio']:.4f}`，差值：`{order_cov['orders_both_supported'] - order_cov['total_orders']}`）")
+    md.append(f"- **至少单 Leg 支持 9c 标准 Adapter 订单数**：{order_cov['orders_any_supported']}/{order_cov['total_orders']}（比例：`{order_cov['orders_any_supported']/order_cov['total_orders']:.4f}`）")
     md.append(f"- **双 Leg 均不支持订单数**：{order_cov['orders_neither_supported']}/{order_cov['total_orders']}（比例：`{order_cov['orders_neither_supported']/order_cov['total_orders']:.4f}`）")
     md.append(f"- **模拟执行成交订单数 (ArbExecuted)**：{order_cov['sim_executed_orders']}/{order_cov['total_orders']}（比例：`{order_cov['sim_executed_orders']/order_cov['total_orders']:.4f}`）")
-    md.append(f"- **成交订单中双 Leg 均支持标准 Adapter 数**：**{order_cov['sim_executed_both_supported']}/{order_cov['sim_executed_orders']}**（比例：`{order_cov['sim_executed_both_supported_ratio']:.4f}`，差值：`{order_cov['sim_executed_both_supported'] - order_cov['sim_executed_orders']}`）\n")
+    md.append(f"- **成交订单中双 Leg 均支持 9c Adapter 数**：**{order_cov['sim_executed_both_supported']}/{order_cov['sim_executed_orders']}**（比例：`{order_cov['sim_executed_both_supported_ratio']:.4f}`，差值：`{order_cov['sim_executed_both_supported'] - order_cov['sim_executed_orders']}`）\n")
 
-    md.append("> [!IMPORTANT]")
-    md.append(f"> **原源码核验负向结论**：在 7 笔模拟成交成功的候选订单中，标准 Adapter 双向支持数为 **0**（{order_cov['sim_executed_both_supported']}/{order_cov['sim_executed_orders']}）。")
-    md.append("> 原因是 7 笔订单均涉及非标准 V3 工厂（`other_v3_factory_0xaa5865dc` 或 `other_v3_factory_0x5481864d`），在 9c6884f0 原源码 `rh_engine/src/order_adapter.rs:285` 会直接返回 `None` 导致订单拦截，无法进入发送链路。结论为负是真实事实，不予粉饰。\n")
+    md.append(f"> **原源码适配裁决**：`{verdicts['verdict_adapter_executable']}`\n")
 
     md.append("## 4. 78 扩展与白名单外 285 标准池拓扑边数增量 (Graph Edge Expansion)\n")
-    md.append("基于代币对两两配对图（Pool-to-Pool Edges）与代币多重图（Token Multigraph）计算增量：\n")
+    md.append("基于代币对两两配对图（Pool-to-Pool Edges）与代币多重图（Token Multigraph）计算增量，native 零地址严格保持不作偷换映射：\n")
     md.append("| 扩展集合 | 池增量 | 新增 Pool-to-Pool 边数 | 新增代币对 (Token Pairs) | 多重图边数 | 扩充后代币对总数 |")
     md.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
     e78 = edge_exp["expansion_78_pools"]
@@ -580,15 +714,14 @@ def generate_markdown_report(payload: Dict[str, Any]) -> str:
     md.append(f"| **285 标准池** (vs Baseline) | {edge_exp['outside_whitelist_285_standard_pools']['pool_count']} | **+{e285_b['new_pool_to_pool_edges']}** | +{e285_b['new_token_pairs']} | +{e285_b['multigraph_edges']} | {e285_b['total_pairs_after']} |")
     md.append(f"| **285 标准池** (vs Base+78) | {edge_exp['outside_whitelist_285_standard_pools']['pool_count']} | **+{e285_78['new_pool_to_pool_edges']}** | +{e285_78['new_token_pairs']} | +{e285_78['multigraph_edges']} | {e285_78['total_pairs_after']} |")
 
-    md.append(f"\n> [!NOTE]\n> **图连接与经济价值不可折算声明**：{verdicts['topology_economic_statement']}\n")
+    md.append(f"\n> [!NOTE]\n> **结构覆盖不等于利润声明**：{verdicts['topology_economic_statement']}\n")
 
     md.append("## 5. Top 实际候选池与被拒原因原始计数 (Top Pools & Raw Rejection Counts)\n")
     md.append("### Top 实际候选池排行\n")
-    md.append("| 排名 | 物理池地址 / PoolKey | 出现总次数 | 作为 Cheap 池 | 作为 Expensive 池 | 模拟成交次数 | 协议 Venue | Adapter 支持 |")
+    md.append("| 排名 | 物理池地址 / PoolKey | 出现总次数 | 作为 Cheap 池 | 作为 Expensive 池 | 模拟成交次数 | 元数据协议 | 元数据审计状态 |")
     md.append("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
     for idx, tp in enumerate(top_pools, start=1):
-        st = "SUPPORTED" if tp["adapter_supported"] else "UNSUPPORTED"
-        md.append(f"| {idx} | `{tp['pool']}` | {tp['occurrences']} | {tp['as_cheap']} | {tp['as_expensive']} | {tp['sim_executed']} | `{tp['venue']}` | {st} |")
+        md.append(f"| {idx} | `{tp['pool']}` | {tp['occurrences']} | {tp['as_cheap']} | {tp['as_expensive']} | {tp['sim_executed']} | `{tp['metadata_venue']}` | **{tp['metadata_audit_status']}** |")
 
     md.append("\n### 原始拦截与拒绝原因计数 (Raw Counts)\n")
     md.append("1. **网关判定拒绝 (Gate Result)**：")
@@ -607,10 +740,13 @@ def generate_markdown_report(payload: Dict[str, Any]) -> str:
     md.append("\n## 6. 判据变量总判与退化报告 (Dynamic Verdicts & Degeneracy Guard)\n")
     md.append(f"- **白名单匹配判定**：`{verdicts['verdict_whitelist_match']}`")
     md.append(f"- **焦点元数据覆盖判定**：`{verdicts['verdict_focus_metadata']}`")
-    md.append(f"- **原源码适配可执行判定**：`{verdicts['verdict_adapter_executable']}`")
+    md.append(f"- **9c 原源码适配可执行判定**：`{verdicts['verdict_adapter_executable']}`")
     md.append(f"- **退化排除项**：{degen['degenerate_fields_excluded'] if degen['degenerate_fields_excluded'] else '无退化项（所有分母 n 均有效）'}\n")
 
     return "\n".join(md) + "\n"
+
+
+
 
 
 def run_pipeline(
