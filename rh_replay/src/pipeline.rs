@@ -559,6 +559,7 @@ pub struct Pipeline<'w> {
     worker_dirty_pools: HashSet<PoolId>,
     worker_market_dirty: bool,
     block_final_runtime_enabled: bool,
+    split_scan_enabled: bool,
     liquidity_event_ledger: VecDeque<DecodedLog>,
     liquidity_event_ledger_bytes: usize,
     liquidity_ledger_overflowed: bool,
@@ -831,6 +832,7 @@ impl<'w> Pipeline<'w> {
             worker_dirty_pools: HashSet::new(),
             worker_market_dirty: false,
             block_final_runtime_enabled: false,
+            split_scan_enabled: false,
             liquidity_event_ledger: VecDeque::new(),
             liquidity_event_ledger_bytes: 0,
             liquidity_ledger_overflowed: false,
@@ -860,6 +862,12 @@ impl<'w> Pipeline<'w> {
     pub fn enable_block_final_runtime(&mut self, trusted_start_block: u64) {
         self.block_final_runtime_enabled = true;
         self.liquidity_ledger_start_block = Some(trusted_start_block);
+    }
+
+    /// Opt in to canonical-log-only hot evaluation. Background admission is separate;
+    /// enabling this alone intentionally does not claim complete cold-pair coverage.
+    pub fn set_split_scan_enabled(&mut self, enabled: bool) {
+        self.split_scan_enabled = enabled;
     }
 
     // ------------------------------------------------------------------ clock
@@ -2037,6 +2045,13 @@ impl<'w> Pipeline<'w> {
             }
             return Ok(result);
         };
+        // Capture canonical decoded identities independently of worker completion dirtiness.
+        // FeeAdjustment and liquidity events return early without LogOutcome::Applied but
+        // still touch a real pool. V4 identities are topic-derived PoolIds, not raw addresses.
+        let canonical_touched: HashSet<_> = batch.logs().iter()
+            .map(|entry| Self::log_pool_id(&entry.log))
+            .filter(|pool| self.wl.pool_meta.contains_key(pool))
+            .collect();
         for entry in batch.logs() {
             if self.scheduled_apply_mode { self.pending_apply_jobs = entry.applied_jobs.clone(); }
             // Preserve raw acquisition stamps while using a separate monotonic application
@@ -2054,7 +2069,13 @@ impl<'w> Pipeline<'w> {
         let mut touched = self.batch_touched_pools.take().unwrap();
         touched.extend(std::mem::take(&mut self.worker_dirty_pools));
         if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
-        if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
+        if self.split_scan_enabled && evaluate_candidates {
+            // Worker and global market updates still update the store, but do not create
+            // latency-sensitive work unrelated to the actual canonical log identities.
+            touched = canonical_touched;
+        } else if self.batch_market_changed {
+            touched.extend(self.store.states.keys().copied());
+        }
         self.batch_market_changed = false;
         result.touched_pools = touched.iter().copied().collect();
         result.touched_pools.sort();
@@ -3406,6 +3427,21 @@ mod block_final_tests {
     }
 
     #[test]
+    fn split_scan_hot_uses_canonical_liquidity_identity_not_worker_dirty() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(99); p.set_split_scan_enabled(true);
+        p.apply_log_state(&sync(0xaa,1,2000)); p.apply_log_state(&sync(0xbb,2,2100));
+        p.worker_dirty_pools.insert(PoolId::Address([0xaa;20])); p.worker_market_dirty=true;
+        let out=p.evaluate_verified_batch(canonical_with_logs(vec![liquidity_event(0xbb,100,3,true,1)],100,2000)).unwrap();
+        assert_eq!(out.applied_logs,0,"liquidity branch is not an Applied outcome");
+        assert_eq!(out.touched_pools,vec![PoolId::Address([0xbb;20])]);
+        assert_eq!(out.evaluated_pairs.len(),1,"liquidity still triggers its real pair closure");
+        let empty=p.evaluate_verified_batch(canonical_with_logs(vec![],101,3000)).unwrap();
+        assert!(empty.signals.is_empty()); assert!(empty.evaluated_pairs.is_empty());
+    }
+
+    #[test]
     fn block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path() {
         let cfg=Config::default();
         let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
@@ -3429,16 +3465,26 @@ mod block_final_tests {
         for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
             tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
         }
-        let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
+        let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99);
         // Multiple actual log touches for the same pair in one sealed batch must still produce
         // one All-mode evaluation/order opportunity for that unique pair.
-        let result=p.evaluate_verified_batch(batch(vec![
+        let logs=vec![
             sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000),
             sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000),
             sync_wide(0xaa,3,10_000_000_000_000_000_000,30_000_000_000),
             sync_wide(0xbb,4,10_000_000_000_000_000_000,30_450_000_000),
-        ])).unwrap();
+        ];
+        let mut hot=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
+        hot.enable_block_final_runtime(99);
+        hot.set_split_scan_enabled(true);
+        hot.worker_market_dirty=true;
+        let hot_result=hot.evaluate_verified_batch(canonical_with_logs(logs.clone(),100,2000)).unwrap();
+        let result=p.evaluate_verified_batch(canonical_with_logs(logs,100,2000)).unwrap();
+        let plan_bytes=|r:&BlockEvaluation| r.signals.iter().filter_map(|s|s.order.as_ref()).map(|o|serde_json::to_vec(o).unwrap()).collect::<Vec<_>>();
+        assert_eq!(plan_bytes(&result),plan_bytes(&hot_result));
+        assert!(!plan_bytes(&hot_result).is_empty(),"non-degenerate hot canonical plan proof");
+        assert_eq!(result.evaluated_pairs,hot_result.evaluated_pairs);
         let gas_cost=(MEDIAN_GAS_USED as f64*p.market.base_fee_wei.unwrap_or_default() as f64/1e18)*p.market.eth_price_usd.unwrap_or_default();
         eprintln!("block-final positive fixture: min_profit_usd={} median_gas={} base_fee_wei={:?} eth_usd={:?} derived_gas_cost_usd={} estimate={:?}",
             cfg.min_net_profit_usd,MEDIAN_GAS_USED,p.market.base_fee_wei,p.market.eth_price_usd,gas_cost,result.signals.first().and_then(|s|s.estimate.as_ref()));
