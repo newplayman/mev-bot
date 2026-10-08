@@ -23,6 +23,7 @@ import pytest
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
+import tools.shadow.w3leg_state_reader as state_reader_module
 
 
 def pytest_configure(config):
@@ -952,3 +953,36 @@ def test_real_metadata_structure_adaptation():
     fee_ok, fee_reason = reader_without_policy.verify_fee_closure("V2", fac, 30.0)
     assert fee_ok is False
     assert "UNKNOWN_FACTORY_UNSUPPORTED" in fee_reason
+
+
+def test_binary_identity_explicit_override_is_pinned_and_fake_is_not_executed():
+    with pytest.raises(TypeError):
+        RustShadowBinaryInvoker.FROZEN_BINARY_MANIFEST["binary_sha256"] = "0" * 64
+    frozen_path, frozen_sha = RustShadowBinaryInvoker.resolve_and_verify_binary()
+    explicit_path, explicit_sha = RustShadowBinaryInvoker.resolve_and_verify_binary(frozen_path)
+    assert explicit_path == frozen_path
+    assert explicit_sha == frozen_sha == RustShadowBinaryInvoker.FROZEN_BINARY_MANIFEST["binary_sha256"]
+
+    sample_dir = _resolve_persistent_sample_dir(prefix="w3leg_binary_identity_")
+    fake_path = Path(sample_dir) / "fake-rh-w3leg-shadow"
+    marker_path = Path(sample_dir) / "fake-was-executed.marker"
+    fake_path.write_text(f"#!/bin/sh\nprintf executed > '{marker_path}'\n")
+    fake_path.chmod(0o755)
+    bundle, _cache, _now = _qualification_fixture()
+
+    with pytest.raises(SecurityDisciplineViolation, match="BINARY_SHA256_MISMATCH"):
+        RustShadowBinaryInvoker.run_rust_quote(
+            bundle=bundle,
+            amount_in_wei=1,
+            work_dir=str(Path(sample_dir) / "run"),
+            binary_path=str(fake_path),
+            fixture_context=FixtureContext(fixture_id="binary_identity", is_fixture=True),
+        )
+    assert not marker_path.exists()
+
+
+def test_linux_binary_platform_is_not_ready(monkeypatch):
+    monkeypatch.setattr(state_reader_module.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(state_reader_module.platform, "machine", lambda: "x86_64")
+    with pytest.raises(SecurityDisciplineViolation, match="PLATFORM_UNSUPPORTED.*NOT_READY"):
+        RustShadowBinaryInvoker.resolve_and_verify_binary()

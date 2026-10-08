@@ -40,11 +40,13 @@ import hashlib
 import json
 import math
 import os
+import platform
 import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 
@@ -793,33 +795,60 @@ class RustShadowBinaryInvoker:
     - 真实调用入口具备硬性资格前置门禁，未闭合时 Fail-Closed 直接拒绝，绝不生成伪文件；
     - 显式区分测试 Fixture 模式与常规模式，提供完整 Source/Proof/Context 证据契约。
     """
-    DEFAULT_FINAL_READY_PATH = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int/ops/t2/feed/T010W-logs/a-stage6/FINAL_READY.json"
-    EXPECTED_SHA256 = "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9"
+    DEFAULT_FINAL_READY_PATH = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/a-stage6/FINAL_READY.json"
+    FROZEN_BINARY_MANIFEST = MappingProxyType({
+        "manifest_path": DEFAULT_FINAL_READY_PATH,
+        "manifest_sha256": "90bd99106387de6573bc49b7b0cf64ac0178ab7dc9a33832fdc2f1d597e37b22",
+        "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+        "binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+        "source_identity": MappingProxyType({
+            "stage": "T010W-A6",
+            "branch": "r20/feed-w3leg-int",
+            "commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+        }),
+        "platform": "Darwin-arm64",
+    })
+    EXPECTED_SHA256 = FROZEN_BINARY_MANIFEST["binary_sha256"]
 
     @classmethod
     def resolve_and_verify_binary(cls, override_path: Optional[str] = None) -> Tuple[str, str]:
-        """解析并核验二进制路径及其 SHA256 冻结指纹"""
+        """Resolve only the reviewed Darwin/arm64 binary identity; Linux is not ready."""
+        frozen = cls.FROZEN_BINARY_MANIFEST
+        actual_platform = f"{platform.system()}-{platform.machine().lower()}"
+        if actual_platform.lower() != frozen["platform"].lower():
+            raise SecurityDisciplineViolation(
+                f"FROZEN_BINARY_PLATFORM_UNSUPPORTED: expected={frozen['platform']}, got={actual_platform}; node/Linux manifest is NOT_READY"
+            )
         bin_path = override_path
         if not bin_path:
-            final_ready_paths = [
-                cls.DEFAULT_FINAL_READY_PATH,
-                "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/ops/t2/feed/T010W-logs/a-stage6/FINAL_READY.json",
-                "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
-            ]
-            for p in final_ready_paths:
-                if p.endswith(".json") and os.path.exists(p):
-                    try:
-                        with open(p) as f:
-                            data = json.load(f)
-                            cand = data.get("release_binary_path")
-                            if cand and os.path.exists(cand):
-                                bin_path = cand
-                                break
-                    except Exception:
-                        pass
-                elif os.path.exists(p):
-                    bin_path = p
-                    break
+            manifest_path = frozen["manifest_path"]
+            if os.path.exists(manifest_path):
+                with open(manifest_path, "rb") as f:
+                    manifest_bytes = f.read()
+                actual_manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+                if actual_manifest_sha != frozen["manifest_sha256"]:
+                    raise SecurityDisciplineViolation(
+                        f"FROZEN_MANIFEST_SHA256_MISMATCH: expected={frozen['manifest_sha256']}, got={actual_manifest_sha}"
+                    )
+                data = json.loads(manifest_bytes)
+                source = frozen["source_identity"]
+                expected_fields = {
+                    "status": "FINAL_READY",
+                    "stage": source["stage"],
+                    "source_branch": source["branch"],
+                    "source_git_commit_sha": source["commit"],
+                    "release_binary_path": frozen["binary_path"],
+                    "release_binary_sha256": frozen["binary_sha256"],
+                }
+                mismatches = [key for key, expected in expected_fields.items() if data.get(key) != expected]
+                if mismatches:
+                    raise SecurityDisciplineViolation(
+                        f"FROZEN_MANIFEST_FIELDS_MISMATCH: fields={','.join(mismatches)}"
+                    )
+                bin_path = data["release_binary_path"]
+            else:
+                # Mac fallback for the already pinned A6 artifact. This does not enable Linux.
+                bin_path = frozen["binary_path"]
 
         if not bin_path or not os.path.exists(bin_path):
             raise FileNotFoundError("FROZEN_BINARY_NOT_FOUND: could not locate rh-w3leg-shadow binary")
@@ -827,9 +856,9 @@ class RustShadowBinaryInvoker:
         with open(bin_path, "rb") as f:
             actual_sha = hashlib.sha256(f.read()).hexdigest()
 
-        if actual_sha != cls.EXPECTED_SHA256:
+        if actual_sha != frozen["binary_sha256"]:
             raise SecurityDisciplineViolation(
-                f"BINARY_SHA256_MISMATCH: expected {cls.EXPECTED_SHA256}, got {actual_sha} at {bin_path}"
+                f"BINARY_SHA256_MISMATCH: expected {frozen['binary_sha256']}, got {actual_sha} at {bin_path}"
             )
 
         return bin_path, actual_sha
