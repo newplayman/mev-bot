@@ -412,6 +412,9 @@ impl Submitter {
             "order_id": input.order_id(),
             "quote_block": input.quote_block(),
             "head_block": input.l2_head_block,
+            "epoch": input.canonical_epoch_value(),
+            "block_hash": input.canonical_block_hash_value(),
+            "lane": input.candidate_lane_value(),
             "candidate_order": &input.order,
         }));
 
@@ -498,6 +501,9 @@ impl Submitter {
                     "order_id": input.order_id(),
                     "quote_block": input.quote_block(),
                     "head_block": input.l2_head_block,
+                    "epoch": input.canonical_epoch_value(),
+                    "block_hash": input.canonical_block_hash_value(),
+                    "lane": input.candidate_lane_value(),
                     "code": e.code.to_string(),
                     "detail": e.detail,
                 }));
@@ -513,6 +519,9 @@ impl Submitter {
             "order_id": input.order_id(),
             "quote_block": input.quote_block(),
             "head_block": input.l2_head_block,
+            "epoch": input.canonical_epoch_value(),
+            "block_hash": input.canonical_block_hash_value(),
+            "lane": input.candidate_lane_value(),
             "now_unix": input.now_unix,
             "gas_limit": input.gas_limit,
             "gas_price_wei": input.gas_price_wei.to_string(),
@@ -554,6 +563,9 @@ impl Submitter {
                     "order_id": input.order_id(), "outcome": "refused",
                     "reason": format!("{:?}", refusal.reason),
                     "quote_block": refusal.quote_block, "head_block": refusal.head_block,
+                    "epoch": input.canonical_epoch_value(),
+                    "block_hash": input.canonical_block_hash_value(),
+                    "lane": input.candidate_lane_value(),
                     "gate_reserve_ns": gate_reserve_ns,
                 }));
                 return Err(SubmitError::GateRefused(refusal));
@@ -562,6 +574,10 @@ impl Submitter {
         let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
         self.observe_shadow_candidate(shadow_candidate_id, "gate_result", || serde_json::json!({
             "order_id": input.order_id(), "outcome": "accepted",
+            "quote_block": input.quote_block(), "head_block": input.l2_head_block,
+            "epoch": input.canonical_epoch_value(),
+            "block_hash": input.canonical_block_hash_value(),
+            "lane": input.candidate_lane_value(),
             "gate_reserve_ns": gate_reserve_ns,
         }));
 
@@ -594,6 +610,10 @@ impl Submitter {
             self.observe_shadow_candidate(shadow_candidate_id, "submit_mode_result", || serde_json::json!({
                 "order_id": input.order_id(), "result": "refused_by_mode",
                 "submit_mode": "Shadow", "signing_reached": false,
+                "quote_block": input.quote_block(), "head_block": input.l2_head_block,
+                "epoch": input.canonical_epoch_value(),
+                "block_hash": input.canonical_block_hash_value(),
+                "lane": input.candidate_lane_value(),
                 "journal_written": false, "send_called": false
             }));
             let total_ns = t_total_start.elapsed().as_nanos() as u64;
@@ -954,6 +974,7 @@ fn write_shadow_candidate_observation<F>(
     record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
     record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
     record.insert("record".into(), serde_json::json!(stage));
+    record.insert("stage".into(), serde_json::json!(stage));
     if let Some(fields) = detail.as_object() {
         record.extend(fields.iter().map(|(key, value)| (key.clone(), value.clone())));
     }
@@ -962,12 +983,68 @@ fn write_shadow_candidate_observation<F>(
 
 #[cfg(test)]
 mod shadow_candidate_lazy_tests {
-    use super::write_shadow_candidate_observation;
+    use super::*;
 
     #[test]
     fn disabled_observation_does_not_build_json_detail() {
         write_shadow_candidate_observation(None, None, "plan_built", || {
             panic!("disabled observer must not evaluate candidate serialization")
         });
+    }
+
+    #[test]
+    fn enabled_observation_records_canonical_context_across_stages() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(10);
+        let obs = ShadowCandidateObserver::new(tx);
+        let cand_id = obs.next_candidate_id();
+
+        let epoch_val = serde_json::json!(1u64);
+        let block_hash_val = serde_json::json!("0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
+        let lane_val = serde_json::json!("hot_candidate");
+
+        write_shadow_candidate_observation(Some(&obs), Some(cand_id), "candidate_seen", || serde_json::json!({
+            "order_id": "test_order_1",
+            "quote_block": 83444835u64,
+            "epoch": epoch_val,
+            "block_hash": block_hash_val,
+            "lane": lane_val,
+            "candidate_order": {"id": "test_order_1"}
+        }));
+
+        write_shadow_candidate_observation(Some(&obs), Some(cand_id), "plan_built", || serde_json::json!({
+            "order_id": "test_order_1",
+            "quote_block": 83444835u64,
+            "epoch": epoch_val,
+            "block_hash": block_hash_val,
+            "lane": lane_val,
+            "calldata": "0x5e24f2390000000000000000",
+        }));
+
+        write_shadow_candidate_observation(Some(&obs), Some(cand_id), "gate_result", || serde_json::json!({
+            "order_id": "test_order_1",
+            "outcome": "accepted",
+            "quote_block": 83444835u64,
+            "epoch": epoch_val,
+            "block_hash": block_hash_val,
+            "lane": lane_val,
+        }));
+
+        let msg1 = rx.recv().expect("receive candidate_seen");
+        assert_eq!(msg1["record"], "candidate_seen");
+        assert_eq!(msg1["stage"], "candidate_seen");
+        assert_eq!(msg1["candidate_seq"], cand_id);
+        assert_eq!(msg1["epoch"], 1u64);
+        assert_eq!(msg1["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
+        assert_eq!(msg1["lane"], "hot_candidate");
+
+        let msg2 = rx.recv().expect("receive plan_built");
+        assert_eq!(msg2["candidate_seq"], cand_id);
+        assert_eq!(msg2["epoch"], 1u64);
+        assert_eq!(msg2["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
+
+        let msg3 = rx.recv().expect("receive gate_result");
+        assert_eq!(msg3["candidate_seq"], cand_id);
+        assert_eq!(msg3["epoch"], 1u64);
+        assert_eq!(msg3["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
     }
 }

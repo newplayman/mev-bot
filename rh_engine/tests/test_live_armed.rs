@@ -1140,13 +1140,7 @@ fn test_live_order_refused_when_nonce_poller_missing() {
     .with_nonce_cache(None, true); // is_live_mode = true
 
     let order = json!({"order_id": "ord-test-1"});
-    let stamps = OrderStamps {
-        t_log_recv: 0,
-        detected_at_utc: 1000.0,
-        t_feed_arrival: None,
-        t_pipeline_done: 0,
-        t_order_built: 0,
-    };
+    let stamps = OrderStamps::legacy(0, 0, 0, None, 1000.0);
     let res = order_path.handle_order(&order, &stamps, 100);
     match res {
         OrderResult::Refused { code, detail } => {
@@ -1196,13 +1190,7 @@ fn test_live_order_refused_when_nonce_poller_stale() {
     .with_nonce_cache(Some(nonce_cache), true); // is_live_mode = true
 
     let order = json!({"order_id": "ord-test-stale"});
-    let stamps = OrderStamps {
-        t_log_recv: 0,
-        detected_at_utc: 1000.0,
-        t_feed_arrival: None,
-        t_pipeline_done: 0,
-        t_order_built: 0,
-    };
+    let stamps = OrderStamps::legacy(0, 0, 0, None, 1000.0);
     let res = order_path.handle_order(&order, &stamps, 100);
     match res {
         OrderResult::Refused { code, detail } => {
@@ -1252,13 +1240,7 @@ fn test_live_order_not_refused_by_nonce_poller_when_fresh() {
     .with_nonce_cache(Some(nonce_cache), true); // is_live_mode = true
 
     let order = json!({"order_id": "ord-test-fresh"});
-    let stamps = OrderStamps {
-        t_log_recv: 0,
-        detected_at_utc: 1000.0,
-        t_feed_arrival: None,
-        t_pipeline_done: 0,
-        t_order_built: 0,
-    };
+    let stamps = OrderStamps::legacy(0, 0, 0, None, 1000.0);
     let res = order_path.handle_order(&order, &stamps, 100);
     if let OrderResult::Refused { code, .. } = res {
         assert_ne!(
@@ -1309,13 +1291,7 @@ fn test_non_live_mode_ignores_missing_nonce_poller() {
     .with_nonce_cache(None, false);
 
     let order = json!({"order_id": "ord-test-non-live"});
-    let stamps = OrderStamps {
-        t_log_recv: 0,
-        detected_at_utc: 1000.0,
-        t_feed_arrival: None,
-        t_pipeline_done: 0,
-        t_order_built: 0,
-    };
+    let stamps = OrderStamps::legacy(0, 0, 0, None, 1000.0);
     let res = order_path.handle_order(&order, &stamps, 100);
     if let OrderResult::Refused { code, .. } = res {
         assert_ne!(

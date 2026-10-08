@@ -118,6 +118,9 @@ fn adapt(order: &Value) -> Result<rh_submit::SubmitInput, rh_engine::order_adapt
         head: HEAD,
         gas_price_wei: 20_126_000,
         nonce: 0,
+        canonical_epoch: None,
+        canonical_block_hash: None,
+        lane: None,
     };
     order_to_submit_input(&inp, Some(&wl), &cfg, &plan_cfg(), &plan_cfg_json())
 }

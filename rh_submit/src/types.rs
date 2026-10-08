@@ -71,6 +71,12 @@ pub struct SubmitInput {
     pub max_priority_fee_per_gas: u128,
     pub config: serde_json::Value,
     pub min_profit_floor: Option<u128>,
+    #[serde(default)]
+    pub canonical_epoch: Option<u64>,
+    #[serde(default)]
+    pub canonical_block_hash: Option<String>,
+    #[serde(default)]
+    pub candidate_lane: Option<String>,
 }
 
 impl SubmitInput {
@@ -265,6 +271,31 @@ impl SubmitInput {
                 .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
         });
 
+        let canonical_epoch = val
+            .get("canonical_epoch")
+            .or_else(|| val.get("epoch"))
+            .or_else(|| order.get("canonical_epoch"))
+            .or_else(|| order.get("epoch"))
+            .and_then(|v| parse_u64(v));
+
+        let canonical_block_hash = val
+            .get("canonical_block_hash")
+            .or_else(|| val.get("block_hash"))
+            .or_else(|| val.get("quote_hash"))
+            .or_else(|| order.get("canonical_block_hash"))
+            .or_else(|| order.get("block_hash"))
+            .or_else(|| order.get("quote_hash"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+
+        let candidate_lane = val
+            .get("candidate_lane")
+            .or_else(|| val.get("lane"))
+            .or_else(|| order.get("candidate_lane"))
+            .or_else(|| order.get("lane"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+
         Ok(Self {
             order,
             l2_head_block,
@@ -279,7 +310,34 @@ impl SubmitInput {
             max_priority_fee_per_gas,
             config,
             min_profit_floor,
+            canonical_epoch,
+            canonical_block_hash,
+            candidate_lane,
         })
+    }
+
+    /// Display value for canonical epoch observation. Explicitly outputs "UNKNOWN" if missing.
+    pub fn canonical_epoch_value(&self) -> serde_json::Value {
+        match self.canonical_epoch {
+            Some(epoch) => serde_json::json!(epoch),
+            None => serde_json::json!("UNKNOWN"),
+        }
+    }
+
+    /// Display value for canonical block hash observation. Explicitly outputs "UNKNOWN" if missing.
+    pub fn canonical_block_hash_value(&self) -> serde_json::Value {
+        match &self.canonical_block_hash {
+            Some(hash) => serde_json::json!(hash),
+            None => serde_json::json!("UNKNOWN"),
+        }
+    }
+
+    /// Display value for candidate lane observation. Explicitly outputs "UNKNOWN" if missing.
+    pub fn candidate_lane_value(&self) -> serde_json::Value {
+        match &self.candidate_lane {
+            Some(lane) => serde_json::json!(lane),
+            None => serde_json::json!("UNKNOWN"),
+        }
     }
 
     /// Explicit order identifier. No synthetic fallback: an order without `order_id` / `id` is an error

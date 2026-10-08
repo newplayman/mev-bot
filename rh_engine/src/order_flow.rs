@@ -417,6 +417,30 @@ pub struct OrderStamps {
     pub t_feed_arrival: Option<u64>,
     /// Wall time (unix s) when the triggering log was received.
     pub detected_at_utc: f64,
+    pub canonical_epoch: Option<u64>,
+    pub canonical_block_hash: Option<[u8; 32]>,
+    pub lane: Option<&'static str>,
+}
+
+impl OrderStamps {
+    pub fn legacy(
+        t_log_recv: u64,
+        t_pipeline_done: u64,
+        t_order_built: u64,
+        t_feed_arrival: Option<u64>,
+        detected_at_utc: f64,
+    ) -> Self {
+        Self {
+            t_log_recv,
+            t_pipeline_done,
+            t_order_built,
+            t_feed_arrival,
+            detected_at_utc,
+            canonical_epoch: None,
+            canonical_block_hash: None,
+            lane: None,
+        }
+    }
 }
 
 pub struct OrderPath {
@@ -572,6 +596,9 @@ impl OrderPath {
             head,
             gas_price_wei: gas_price,
             nonce,
+            canonical_epoch: st.canonical_epoch,
+            canonical_block_hash: st.canonical_block_hash.map(|h| rh_core::types::format_b256(&h)),
+            lane: st.lane.map(|l| l.to_string()),
         };
         let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg, &self.plan_cfg_json)
         {
@@ -776,7 +803,7 @@ mod head_prebuild_tests {
         gas.set(1_000_000_000);
         let (aux_tx, _aux_rx) = std::sync::mpsc::channel();
         let mut path = OrderPath::new(gate, submitter, None, Default::default(), Arc::new(LivePlanConfig::default()), json!({}), diag, gas, 2_000, aux_tx, Duration::ZERO);
-        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0 };
+        let stamps = OrderStamps::legacy(1, 1, 1, None, 1_700_000_000.0);
 
         for (id, age_ms, ws_up) in [("down", Some(0), false), ("never", None, true), ("old", Some(301), true)] {
             block_clock.set_head_status(age_ms, ws_up);

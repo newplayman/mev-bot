@@ -153,6 +153,9 @@ pub struct AdapterInput<'a> {
     pub gas_price_wei: u128,
     /// Local nonce.
     pub nonce: u64,
+    pub canonical_epoch: Option<u64>,
+    pub canonical_block_hash: Option<String>,
+    pub lane: Option<String>,
 }
 
 fn looks_like_hex_float(s: &str) -> bool {
@@ -521,6 +524,9 @@ pub fn order_to_submit_input(
         config: plan_cfg_json.clone(),
         // Python: `min_profit_floor=pr.min_profit_raw` (live_runner.py `_submit`).
         min_profit_floor: Some(plan_out.min_profit_raw),
+        canonical_epoch: inp.canonical_epoch,
+        canonical_block_hash: inp.canonical_block_hash.clone(),
+        candidate_lane: inp.lane.clone(),
     })
 }
 
@@ -595,6 +601,9 @@ mod tests {
             head: 80_507_010,
             gas_price_wei: 20_126_000,
             nonce: 3,
+            canonical_epoch: None,
+            canonical_block_hash: None,
+            lane: None,
         }
     }
 

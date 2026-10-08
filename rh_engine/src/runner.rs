@@ -2263,6 +2263,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                                 .unwrap_or(eval_end_ns),
                                             t_feed_arrival: None,
                                             detected_at_utc,
+                                            canonical_epoch: Some(source_epoch),
+                                            canonical_block_hash: Some(hash),
+                                            lane: Some("hot_candidate"),
                                         };
                                         let _result = handle_order_and_commit_sent(
                                             &mut order_path,
@@ -2332,6 +2335,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         #[cfg(all(feature = "test-mock", debug_assertions))]
         if let Some(batch_rx) = &args.test_verified_batch_rx {
             if let Ok(verified) = batch_rx.try_recv() {
+                let test_epoch = verified.epoch();
+                let test_hash = verified.block_hash();
                 let receive_ns = verified
                     .first_observed_ns()
                     .unwrap_or(verified.verification_started_ns());
@@ -2385,6 +2390,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     t_order_built: completed_ns,
                                     t_feed_arrival: None,
                                     detected_at_utc: receive_wall,
+                                    canonical_epoch: Some(test_epoch),
+                                    canonical_block_hash: Some(test_hash),
+                                    lane: Some("test_blocker"),
                                 };
                                 let blocker_result = handle_order_and_commit_sent(
                                     &mut order_path,
@@ -2413,6 +2421,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         t_order_built: signal.order_built_ns.unwrap_or(completed_ns),
                         t_feed_arrival: None,
                         detected_at_utc: receive_wall,
+                        canonical_epoch: Some(test_epoch),
+                        canonical_block_hash: Some(test_hash),
+                        lane: Some("hot_candidate"),
                     };
                     let result = handle_order_and_commit_sent(
                         &mut order_path,
@@ -2505,6 +2516,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_order_built: t,
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
+                canonical_epoch: None,
+                canonical_block_hash: None,
+                lane: Some("inject"),
             };
             // The hidden ticket field is accepted only by the test-mock injection hook. It lets the
             // offline E2E feed a real Pipeline-produced winner through the same result/commit wrapper
@@ -2626,7 +2640,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             let stamps=OrderStamps{t_log_recv:source_ready,
                                                 t_pipeline_done:rh_hotpath::clock::mono_ns(),
                                                 t_order_built:signal.order_built_ns.unwrap_or(admission_started),
-                                                t_feed_arrival:None,detected_at_utc:pl.now_wall};
+                                                t_feed_arrival:None,detected_at_utc:pl.now_wall,
+                                                canonical_epoch:Some(source_epoch),
+                                                canonical_block_hash:Some(source_hash),
+                                                lane:Some("background")};
                                             if let Some(writer)=&blockfinal_timing_writer {
                                                 writer.record(json!({"record":"t023c_background_plan","schema_version":2,"lane":"background",
                                                     "group_id":group_id,"job_id":job_id,"epoch":source_epoch,
@@ -2762,6 +2779,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         t_order_built: s.order_built_ns.unwrap_or(t_pipeline_done),
                                         t_feed_arrival: feed_arrivals.get(&log.tx_hash),
                                         detected_at_utc,
+                                        canonical_epoch: None,
+                                        canonical_block_hash: log.block_hash,
+                                        lane: Some("streamed"),
                                     };
                                     let _ = handle_order_and_commit_sent(
                                         &mut order_path,
