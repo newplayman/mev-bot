@@ -54,6 +54,14 @@ DEFAULT_HYPOTHETICAL_ANCHOR_ASSUMPTION = {
 }
 
 
+def route_in_pool_whitelist(pools: List[str], allowed_pool_ids: Optional[Set[str]]) -> bool:
+    """Return true only when every observed route pool ID occurs in the supplied file-backed allowlist."""
+    if allowed_pool_ids is None or not pools:
+        return False
+    normalized = {pool.lower() for pool in allowed_pool_ids}
+    return all(pool.lower() in normalized for pool in pools)
+
+
 @dataclass
 class ConfirmedThreeLegTxFact:
     tx_hash: str
@@ -282,6 +290,7 @@ def resolve_cycle_legs(
 
 def extract_and_classify_three_leg_facts(
     basis_path: Path,
+    formal_pool_whitelist: Optional[Set[str]] = None,
 ) -> Tuple[List[ConfirmedThreeLegTxFact], Dict[str, Any], Dict[str, Dict[str, Any]], Set[str]]:
     """
     Parses ground truth basis and classifies into four distinct tiers.
@@ -305,12 +314,16 @@ def extract_and_classify_three_leg_facts(
         "standard_v3_pure_count": 0,
         "standard_v3_pure_net_usd": 0.0,
         "standard_uniswap_clean_count": 0,
+        "formal_input_supported_count": 0,
+        "formal_input_expansion_supported_count": 0,
+        "formal_input_clean_supported_count": 0,
         "custom_fork_count": 0,
         "graph_type": "HISTORICAL_KNOWN_POOL_EXPANSION_GRAPH",
         "graph_name_cn": "历史已知池扩展图 (1359池)",
-        "production_resident_graph_name_cn": "生产驻留白名单图 (Uniswap Clean核)",
-        "production_resident_coverage_count": 0,
-        "production_resident_coverage_pct": 0.0,
+        "production_resident_graph_name_cn": "P4正式候选输入池集合中的Uniswap Clean子集（运行时加载状态未知）",
+        "production_resident_coverage_count": None,
+        "production_resident_coverage_pct": None,
+        "formal_input_clean_coverage_pct": None,
         "census_causal_join_status": "UNKNOWN",
         "census_causal_join_reason": "历史语料缺乏全链同窗原始日志触发流，因果join无法成立，分母退化 (DEGENERATE)",
         "hypothetical_anchor_assumption": DEFAULT_HYPOTHETICAL_ANCHOR_ASSUMPTION,
@@ -438,6 +451,12 @@ def extract_and_classify_three_leg_facts(
             if wl_supported:
                 stats["whitelist_supported_count"] += 1
 
+            formal_input_supported = route_in_pool_whitelist(norm_pools, formal_pool_whitelist)
+            if formal_input_supported:
+                stats["formal_input_supported_count"] += 1
+                if wl_supported:
+                    stats["formal_input_expansion_supported_count"] += 1
+
             gross = row.get("confirmed_gross_usd")
             gas = row.get("gas_usd")
             net = row.get("net_usd")
@@ -455,8 +474,8 @@ def extract_and_classify_three_leg_facts(
 
             if is_std_clean:
                 stats["standard_uniswap_clean_count"] += 1
-                if wl_supported:
-                    stats["production_resident_coverage_count"] += 1
+                if formal_input_supported and wl_supported:
+                    stats["formal_input_clean_supported_count"] += 1
             elif is_closed is True:
                 stats["custom_fork_count"] += 1
 
@@ -515,9 +534,9 @@ def extract_and_classify_three_leg_facts(
             facts.append(fact)
 
     stats["distinct_tx_count"] = len(facts)
-    if stats["whitelist_supported_count"] > 0:
-        stats["production_resident_coverage_pct"] = round(
-            (stats["production_resident_coverage_count"] / stats["whitelist_supported_count"]) * 100.0, 4
+    if formal_pool_whitelist is not None and stats["whitelist_supported_count"] > 0:
+        stats["formal_input_clean_coverage_pct"] = round(
+            (stats["formal_input_clean_supported_count"] / stats["whitelist_supported_count"]) * 100.0, 4
         )
     return facts, stats, pool_meta_all, whitelist_pools_all
 

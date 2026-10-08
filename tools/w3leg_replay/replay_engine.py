@@ -136,8 +136,11 @@ def run_full_replay_analysis(
     wl_6seg = stats_6seg["whitelist_supported_count"]
     std_v3_6seg = stats_6seg["standard_v3_pure_count"]
     std_clean_6seg = stats_6seg["standard_uniswap_clean_count"]
-    prod_cov_count = stats_6seg["production_resident_coverage_count"]
-    prod_cov_pct = stats_6seg["production_resident_coverage_pct"]
+    formal_input_count = stats_6seg["formal_input_expansion_supported_count"]
+    formal_clean_count = stats_6seg["formal_input_clean_supported_count"]
+    formal_input_available = bool(stats_6seg.get("formal_input_available"))
+    formal_input_pct = round((formal_input_count / wl_6seg) * 100.0, 4) if formal_input_available and wl_6seg else None
+    formal_clean_pct = round((formal_clean_count / wl_6seg) * 100.0, 4) if formal_input_available and wl_6seg else None
 
     # Tier 1: All 3-swap
     t1 = evaluate_tier(
@@ -207,13 +210,29 @@ def run_full_replay_analysis(
 
     # Production Resident Graph Coverage Metric
     production_resident_coverage = {
-        "graph_name": "生产驻留白名单图 (Uniswap Clean核)",
-        "production_resident_covered_count": prod_cov_count,
+        "graph_name": "P4正式候选输入池集合内的Clean子集（实际运行时加载状态未知）",
+        "production_resident_covered_count": None,
         "expansion_whitelist_total_count": wl_6seg,
-        "production_resident_coverage_pct": prod_cov_pct,
-        "non_resident_custom_fork_count": wl_6seg - prod_cov_count,
-        "non_resident_custom_fork_pct": round(((wl_6seg - prod_cov_count) / wl_6seg) * 100.0, 4) if wl_6seg else 0.0,
-        "verdict": f"生产驻留图仅覆盖白名单交易的 {prod_cov_pct}% ({prod_cov_count}/{wl_6seg})，其余 {round(((wl_6seg - prod_cov_count)/wl_6seg)*100.0, 2)}% ({wl_6seg - prod_cov_count}笔) 依赖历史已知池扩展图，严禁给扩展图冒称生产发现率",
+        "production_resident_coverage_pct": None,
+        "formal_input_clean_supported_count": formal_clean_count if formal_input_available else None,
+        "formal_input_clean_coverage_pct": formal_clean_pct,
+        "formal_input_expansion_supported_count": formal_input_count,
+        "formal_input_expansion_coverage_pct": formal_input_pct,
+        "formal_input_path": stats_6seg.get("formal_input_path"),
+        "formal_input_sha256": stats_6seg.get("formal_input_sha256"),
+        "runtime_loaded_whitelist_status": "UNKNOWN_NOT_PROVEN_LOADED",
+        "non_resident_custom_fork_count": None,
+        "non_resident_custom_fork_pct": None,
+        "formal_input_verdict": (
+            f"正式候选输入文件中包含 {formal_input_count}/{wl_6seg} 条历史扩展图支持交易的全部三池 ID"
+            if formal_input_available and wl_6seg
+            else "无法计算正式输入交集，原因是正式候选池白名单文件缺失或无效"
+        ),
+        "verdict": (
+            f"Clean 且三池 ID 均在正式候选输入文件中的交易为 {formal_clean_count}/{wl_6seg} ({formal_clean_pct}%)；运行时实际加载的白名单未取证"
+            if formal_input_available and wl_6seg
+            else "无法计算覆盖率，原因是正式候选池白名单文件缺失、无效或扩展图支持分母为0"
+        ),
     }
 
     # Legacy 5seg comparison

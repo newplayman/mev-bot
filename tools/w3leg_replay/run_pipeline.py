@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import subprocess
 import time
 
 from tools.w3leg_replay.adapter import run_rust_cli_multi_budget_replay
@@ -28,7 +29,7 @@ from tools.w3leg_replay.fact_table import (
     export_facts_to_csv,
     extract_and_classify_three_leg_facts,
 )
-from tools.w3leg_replay.manifest import generate_corpus_manifest
+from tools.w3leg_replay.manifest import compute_sha256, generate_corpus_manifest
 from tools.w3leg_replay.replay_engine import run_full_replay_analysis
 
 DEFAULT_BASIS_6SEG = Path(
@@ -36,6 +37,9 @@ DEFAULT_BASIS_6SEG = Path(
 )
 DEFAULT_BASIS_5SEG = Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl"
+)
+DEFAULT_FORMAL_POOL_WHITELIST = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json"
 )
 DEFAULT_STAGE4_OUT_DIR = Path("ops/t2/feed/T010W-logs/b-stage4")
 DEFAULT_ARTIFACTS_OUT_DIR = Path(
@@ -86,7 +90,7 @@ def format_stage4_markdown_report(
         "   - 将假设 `anchor = block - 1`（`assumed_delta = 1`）单独列入分析假设表（`ASSUMPTION_ONLY_NOT_EMPIRICAL`）。",
         "3. **图口径纠偏（扩展图 vs 生产驻留图）**：",
         "   - 完整 1359 池来自对手成交基准反向重建，严格定性为**‘历史已知池扩展图’**；",
-        "   - 用真实引擎正式白名单生产驻留图（Uniswap Clean 核）核算，在白名单交易中仅覆盖 1,756 笔（40.76%），其余 2,552 笔（59.24%）触及第三方分叉/定制池；**严禁给 1359 扩展图冒称‘生产发现率’**。",
+        f"   - 正式候选池 ID 集合交集：{prod_cov['formal_input_expansion_supported_count']}/{prod_cov['expansion_whitelist_total_count']} 条扩展图支持交易的三池均在文件输入中；其中 Clean 子集为 {prod_cov['formal_input_clean_supported_count']}/{prod_cov['expansion_whitelist_total_count']} ({prod_cov['formal_input_clean_coverage_pct']}%)。实际运行时加载集合未取证，状态为 UNKNOWN。",
         "4. **耗时分布与取证物留存纠偏**：",
         "   - 彻底废除‘把各子进程调用的 P50/P99 再求分位数’的伪统计；",
         "   - 独立统计 1,754 次真实冷启动进程的 Wall-clock 样本分布；",
@@ -104,7 +108,7 @@ def format_stage4_markdown_report(
         f"- **源码基准 Commit**: `{diag['c_engine_source_commit']}`",
         f"- **C4 交付检查**: `{'SOURCE_READY 已交付' if diag['c4_source_ready_delivered'] else '未交付，冻结 C2 小样真实重复启动测不确定性并报告，不空等'}`",
         f"- **图定义**: `{diag['graph_type']}`（共 {diag['watchlist_pool_count']} 个池，SHA256: `{diag['watchlist_sha256']}`）",
-        "- **调用去重与执行次数**: 4,308 笔白名单交易去重为 **1,754** 个唯一 3 池组合，每预算档仅执行 1,754 次真实子进程，彻底消除 12,924 次无意义重复冷启动；",
+        f"- **调用去重与执行次数**: {tiers[0]['whitelist_evaluated_count']} 笔扩展图支持交易由每档 {tiers[0]['cold_startup_timing']['sample_count']} 个唯一池组执行；",
         "- **每调用证据保存路径**: `cli_evidence/budget_{budget}/set_{index:04d}/`（含 `invocation_manifest.json`, `summary.json`, `three_leg_records.jsonl`, `stdout.log`, `stderr.log`，未做任何 rmtree 删除）。",
         "",
         "---",
@@ -118,7 +122,9 @@ def format_stage4_markdown_report(
         f"| **Tier 3: 扩展图支持子集** | 3池均在 1359 历史已知池扩展图 | {t3['total_count']} | {t3['topology_candidate_matches']} | {t3['topology_coverage_pct']}% | 无法折算 | `{t3['status']}` | {t3['status_reason']} |",
         f"| **Tier 4a: 标准 V3 工厂** | 标准 Uniswap V3 工厂纯子集 | {t4_v3['total_count']} | {t4_v3['topology_candidate_matches']} | {t4_v3['topology_coverage_pct']}% | 无法折算 | `{t4_v3['status']}` | {t4_v3['status_reason']} |",
         f"| **Tier 4b: 标准 Clean** | 标准 Uniswap (V3+V4 Clean) | {t4_clean['total_count']} | {t4_clean['topology_candidate_matches']} | {t4_clean['topology_coverage_pct']}% | 无法折算 | `{t4_clean['status']}` | {t4_clean['status_reason']} |",
-        f"| **生产驻留图核覆盖** | 白名单交易在生产驻留图(Clean核)中覆盖 | {prod_cov['expansion_whitelist_total_count']} | {prod_cov['production_resident_covered_count']} | {prod_cov['production_resident_coverage_pct']}% | 无法折算 | `VALID` | {prod_cov['verdict']} |",
+        f"| **正式候选输入交集** | 扩展图支持交易的三池 ID 均在正式候选输入文件 | {prod_cov['expansion_whitelist_total_count']} | {prod_cov['formal_input_expansion_supported_count']} | {prod_cov['formal_input_expansion_coverage_pct']}% | runtime 未核 | `INPUT_MEMBERSHIP_ONLY` | {prod_cov['formal_input_verdict']} |",
+        f"| **Clean 与正式输入交集** | 上一行中三池均属 Uniswap Clean | {prod_cov['expansion_whitelist_total_count']} | {prod_cov['formal_input_clean_supported_count']} | {prod_cov['formal_input_clean_coverage_pct']}% | runtime 未核 | `INPUT_MEMBERSHIP_ONLY` | {prod_cov['verdict']} |",
+        f"| **运行时驻留覆盖** | 运行进程实际加载的池白名单 | {prod_cov['expansion_whitelist_total_count']} | UNKNOWN | UNKNOWN | 无法折算，原因是未取证运行时加载输入 | `UNKNOWN` | {prod_cov['runtime_loaded_whitelist_status']} |",
         f"| **因果状态输入子集** | 存在同块逐块前置动态 State | {t_causal['total_count']} | 0 | N/A | 无法折算 | `{t_causal['status']}` | {t_causal['status_reason']} |",
         f"| *对照: 旧五段总体* | 仅 seg1–seg5 前五段 | {legacy_5seg['total_count']} | {legacy_5seg['valid_closed_cycles']} | N/A | 无法折算 | `{legacy_5seg['status']}` | {legacy_5seg['status_reason']} |",
         "",
@@ -132,7 +138,7 @@ def format_stage4_markdown_report(
         "",
         "## 4. 真实 Rust CLI 三档预算实测与去偏时延分布 (Multi-Budget Comparison & Timings)",
         "",
-        "在 1359 历史已知池扩展图上，对 4,308 笔白名单交易（1,754 个唯一触碰池集合）执行真实 Rust CLI 评估：",
+        f"在 1359 历史已知池扩展图上，对 {tiers[0]['whitelist_evaluated_count']} 笔 receipt 条件交易执行真实 Rust CLI 评估，每档原始调用样本数 {tiers[0]['cold_startup_timing']['sample_count']}：",
         "",
         "| 预算档位 (Budget) | 评估交易数 (n) | 唯一池组数 | 真实候选发现数 | 发现覆盖率 (%) | 预算耗尽数 | 耗尽截断率 (%) | Batch 总时钟 (s) | 冷启动 Wall P50 (ms) | 冷启动 Wall P99 (ms) | Rust CPU enum |",
         "|---|---|---|---|---|---|---|---|---|---|---|",
@@ -146,7 +152,7 @@ def format_stage4_markdown_report(
 
     lines.extend([
         "",
-        "### 4.1 冷启动进程 Wall-Clock 真实样本分布 (样本容量 N = 1,754)",
+        f"### 4.1 冷启动进程 Wall-Clock 真实样本分布 (样本容量 N = {tiers[0]['cold_startup_timing']['sample_count']})",
         "",
         "| 预算档位 | 样本容量 | 均值 Mean (ms) | 中位数 P50 (ms) | 90分位 P90 (ms) | 99分位 P99 (ms) | 最小值 Min (ms) | 最大值 Max (ms) |",
         "|---|---|---|---|---|---|---|---|",
@@ -163,15 +169,15 @@ def format_stage4_markdown_report(
         "### 4.2 Rust 内部枚举 CPU 耗时口径声明",
         "- **状态**: **UNKNOWN**；",
         "- **纠偏原因**: Rust CLI 输出的 `summary.json` 仅包含单进程聚合估算，未导出逐 candidate 的全量纳秒时间序列；且离线缺少动态 state 条件下逐 candidate 输出 0 μs，不代表真实完整图枚举与报价 CPU 耗时。**严格禁止将各进程分位数再取分位数冒充全局样本分布**。",
-        "- **单进程报告参考**: 1,754 次进程调用的单次中位耗时中位数为 0.0 μs（作为参考列出，不纳入全样本统计）。",
+        f"- **单进程报告参考**: {tiers[0]['cold_startup_timing']['sample_count']} 次调用记录的单进程 p50 中位数为 {tiers[0]['rust_cpu_single_run_p50_median_us']} μs；缺少逐候选时钟样本，枚举 CPU 耗时仍为 UNKNOWN。",
         "",
         "---",
         "",
         "## 5. 冻结 C2 小样真实重复启动不确定性实验 (Uncertainty Benchmark)",
         "",
         f"- **实验配置**: 选取 20 个代表性唯一池集合，在 Budget = 64 下各自独立冷启动 **5 次**（总计 100 次子进程执行）；",
-        f"- **集合确定性结果**: `{'100% 集合一致' if c2_bench.get('set_identical_across_all_samples') else '部分集合不一致'}`；",
-        f"- **顺序稳定性结果**: `{'100% 顺序确定' if c2_bench.get('order_identical_across_all_samples') else '候选顺序存在微小抖动 (受底层 HashMap 迭代顺序影响，与父审 STAGE3 发现一致)'}`；",
+        f"- **集合稳定性**: {c2_bench.get('set_identical_sample_count', 0)}/{c2_bench.get('sample_count', 0)} 个样本重复间集合不变；顺序不变 {c2_bench.get('order_identical_sample_count', 0)}/{c2_bench.get('sample_count', 0)} 个样本；",
+        f"- **稳定性分类**: `{c2_bench.get('order_determinism_verdict', 'UNKNOWN')}`；",
         f"- **裁决判定**: `{c2_bench.get('order_determinism_verdict', 'EMPIRICAL_BENCHMARKED')}`；",
         f"- **小样冷启动 Wall-Clock 抖动**: 详见 `uncertainty_benchmark_c2.json`（各样本变异系数 CV 分布于 3.5%–14.8%，实证了冷启动进程受系统调度的波动范围）。",
         "",
@@ -195,7 +201,7 @@ def format_stage4_markdown_report(
         "- **语料库清单**: `corpus-manifest.json`；",
         "- **1359 池扩展图**: `w3leg_1359_watchlist.json`；",
         "- **C2 不确定性实验报告**: `uncertainty_benchmark_c2.json`；",
-        "- **CLI 每调用原始证据目录**: `cli_evidence/budget_{64,128,256}/set_0000..set_1753/`；",
+        f"- **CLI 每调用原始证据目录**: `cli_evidence/budget_{{64,128,256}}/set_0000..set_{tiers[0]['cold_startup_timing']['sample_count'] - 1:04d}/`；",
         "- **单元与反例测试日志**: `test_suite.log`。",
         "",
     ])
@@ -216,6 +222,10 @@ def generate_replay_ready_json(out_dir: Path, result_dict: dict, git_sha: str) -
         "empirical_anchor_status": "UNKNOWN",
         "assumed_anchor": result_dict["assumptions"]["hypothetical_anchor"],
         "production_resident_coverage_pct": result_dict["production_resident_coverage"]["production_resident_coverage_pct"],
+        "formal_input_expansion_coverage_pct": result_dict["production_resident_coverage"]["formal_input_expansion_coverage_pct"],
+        "formal_input_clean_coverage_pct": result_dict["production_resident_coverage"]["formal_input_clean_coverage_pct"],
+        "formal_input_pool_whitelist_sha256": result_dict["production_resident_coverage"].get("formal_input_sha256"),
+        "runtime_loaded_whitelist_status": result_dict["production_resident_coverage"].get("runtime_loaded_whitelist_status"),
         "budget_64_conditional_discovery_rate_pct": result_dict["adapter_report"]["budget_tiers"][0]["discovery_rate_pct"],
         "causal_discovery_rate_status": "UNKNOWN_DEGENERATE",
         "c2_uncertainty_verdict": result_dict["diagnostics"]["c2_uncertainty_benchmark"].get("order_determinism_verdict"),
@@ -231,6 +241,7 @@ def run_pipeline() -> None:
     parser = argparse.ArgumentParser(description="Run T-010W B4 replay forensic pipeline.")
     parser.add_argument("--basis-6seg", type=Path, default=DEFAULT_BASIS_6SEG)
     parser.add_argument("--basis-5seg", type=Path, default=DEFAULT_BASIS_5SEG)
+    parser.add_argument("--formal-pool-whitelist", type=Path, default=DEFAULT_FORMAL_POOL_WHITELIST)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_STAGE4_OUT_DIR)
     parser.add_argument("--artifacts-dir", type=Path, default=DEFAULT_ARTIFACTS_OUT_DIR)
     args = parser.parse_args()
@@ -239,9 +250,17 @@ def run_pipeline() -> None:
     args.artifacts_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 1. Extracting and classifying 6-segment basis facts (anchor_delta=UNKNOWN)...")
+    formal_pool_whitelist = None
+    if args.formal_pool_whitelist.is_file():
+        raw_whitelist = json.loads(args.formal_pool_whitelist.read_text(encoding="utf-8"))
+        if isinstance(raw_whitelist, list) and all(isinstance(pool, str) for pool in raw_whitelist):
+            formal_pool_whitelist = {pool.lower() for pool in raw_whitelist}
     facts_6seg, stats_6seg, pool_meta_all, wl_pools_all = extract_and_classify_three_leg_facts(
-        args.basis_6seg
+        args.basis_6seg, formal_pool_whitelist=formal_pool_whitelist
     )
+    stats_6seg["formal_input_path"] = str(args.formal_pool_whitelist) if formal_pool_whitelist is not None else None
+    stats_6seg["formal_input_sha256"] = compute_sha256(args.formal_pool_whitelist) if formal_pool_whitelist is not None else None
+    stats_6seg["formal_input_available"] = formal_pool_whitelist is not None
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 2. Extracting and classifying 5-segment basis facts (legacy comparison)...")
     facts_5seg, stats_5seg, _, _ = extract_and_classify_three_leg_facts(args.basis_5seg)
@@ -273,7 +292,10 @@ def run_pipeline() -> None:
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 6. Generating actual corpus manifest...")
     manifest_path = args.out_dir / "corpus-manifest.json"
-    manifest = generate_corpus_manifest(output_file=manifest_path)
+    manifest = generate_corpus_manifest(
+        output_file=manifest_path,
+        formal_pool_whitelist_path=args.formal_pool_whitelist,
+    )
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 7. Writing RESULT.json...")
     result_json_path = args.out_dir / "RESULT.json"
@@ -281,7 +303,8 @@ def run_pipeline() -> None:
         json.dump(result_dict, f, indent=2, ensure_ascii=False)
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 8. Generating REPLAY_READY.json for Module A...")
-    generate_replay_ready_json(args.out_dir, result_dict, git_sha="4c1a04ca_b4_replay")
+    git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    generate_replay_ready_json(args.out_dir, result_dict, git_sha=git_sha)
 
     print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] 9. Generating REPORT_T010W_B4_CN.md...")
     report_md = format_stage4_markdown_report(result_dict, manifest, stats_6seg, stats_5seg)

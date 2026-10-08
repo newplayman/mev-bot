@@ -26,8 +26,29 @@ def compute_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def generate_corpus_manifest(output_file: Optional[Path] = None) -> Dict[str, Any]:
+def generate_corpus_manifest(
+    output_file: Optional[Path] = None,
+    formal_pool_whitelist_path: Path = Path(
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json"
+    ),
+) -> Dict[str, Any]:
     corpus_entries = [
+        {
+            "id": "p4_formal_pool_whitelist_candidate",
+            "name": "P4 formal candidate input pool whitelist",
+            "path": str(formal_pool_whitelist_path),
+            "category": "FORMAL_CANDIDATE_INPUT",
+            "segments_covered": ["source_snapshot_2026-10-07"],
+            "block_range": [0, 0],
+            "window_seconds": 0.0,
+            "window_hours": 0.0,
+            "typed_state_coverage": "POOL_IDS_ONLY",
+            "ticks_coverage": "NONE",
+            "pool_whitelist_coverage": "P4_FORMAL_CANDIDATE_INPUT_IDS",
+            "receipt_log_coverage": "N_A",
+            "canonical_block_coverage": "N_A",
+            "job_schedule_coverage": "N_A",
+        },
         {
             "id": "p3_final_report",
             "name": "P3 24H Final Census Report",

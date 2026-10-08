@@ -31,12 +31,14 @@ from tools.w3leg_replay.adapter import (
     EXPECTED_SOURCE_COMMIT,
     compute_file_sha256,
     resolve_c_engine_binary,
+    classify_output_determinism,
 )
 from tools.w3leg_replay.fact_table import (
     DEFAULT_HYPOTHETICAL_ANCHOR_ASSUMPTION,
     ConfirmedThreeLegTxFact,
     extract_and_classify_three_leg_facts,
     resolve_cycle_legs,
+    route_in_pool_whitelist,
 )
 from tools.w3leg_replay.graph_discovery import normalize_route_rotation
 from tools.w3leg_replay.replay_engine import evaluate_tier
@@ -254,15 +256,23 @@ def test_unbiased_cold_startup_timing_and_unknown_cpu_enum():
 
 
 def test_production_resident_coverage_isolation():
-    result_path = Path("RESULT.json")
-    assert result_path.is_file()
-    data = json.loads(result_path.read_text(encoding="utf-8"))
-    prod = data.get("production_resident_coverage", {})
-    assert "production_resident_covered_count" in prod
-    assert "production_resident_coverage_pct" in prod
-    assert prod["production_resident_covered_count"] > 0
-    assert prod["expansion_whitelist_total_count"] == 4308
-    assert "严禁" in prod["verdict"]
+    allowed = {
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222",
+        "0x3333333333333333333333333333333333333333",
+    }
+    all_pools_allowed = [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222",
+        "0x3333333333333333333333333333333333333333",
+    ]
+    clean_only_does_not_imply_membership = [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222",
+        "0x4444444444444444444444444444444444444444",
+    ]
+    assert route_in_pool_whitelist(all_pools_allowed, allowed)
+    assert not route_in_pool_whitelist(clean_only_does_not_imply_membership, allowed)
 
 
 def test_cli_evidence_retention_completeness():
@@ -286,3 +296,27 @@ def test_c2_sample_uncertainty_benchmark_empirics():
     assert data["total_benchmark_invocations"] == 100
     assert "order_determinism_verdict" in data
 
+
+@pytest.mark.parametrize(
+    ("set_identical", "order_identical", "expected"),
+    [
+        (True, True, "DETERMINISTIC_SET_AND_ORDER"),
+        (True, False, "SET_STABLE_ORDER_VARIABLE"),
+        (False, True, "SET_VARIABLE_ORDER_STABLE"),
+        (False, False, "SET_AND_ORDER_VARIABLE"),
+    ],
+)
+def test_c2_verdict_tracks_set_and_order_flags(set_identical, order_identical, expected):
+    assert classify_output_determinism(set_identical, order_identical) == expected
+
+
+def test_formal_pool_membership_requires_every_real_pool_id():
+    allowed = {
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222",
+        "0x3333333333333333333333333333333333333333",
+    }
+    assert route_in_pool_whitelist(list(allowed), allowed)
+    assert route_in_pool_whitelist([next(iter(allowed)).upper(), *list(allowed)[1:]], allowed)
+    assert not route_in_pool_whitelist([*list(allowed)[:2], "0x4444444444444444444444444444444444444444"], allowed)
+    assert not route_in_pool_whitelist(list(allowed), None)

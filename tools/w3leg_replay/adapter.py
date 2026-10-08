@@ -372,6 +372,15 @@ def calculate_distribution(vals: List[float]) -> Dict[str, Any]:
     }
 
 
+def classify_output_determinism(set_identical: bool, order_identical: bool) -> str:
+    """Classify set and order stability independently from measured flags."""
+    if not set_identical:
+        return "SET_AND_ORDER_VARIABLE" if not order_identical else "SET_VARIABLE_ORDER_STABLE"
+    if not order_identical:
+        return "SET_STABLE_ORDER_VARIABLE"
+    return "DETERMINISTIC_SET_AND_ORDER"
+
+
 def run_c2_sample_uncertainty_benchmark(
     bin_path: Path,
     wl_path: Path,
@@ -395,6 +404,8 @@ def run_c2_sample_uncertainty_benchmark(
     total_runs = 0
     all_set_identical = True
     all_order_identical = True
+    set_identical_sample_count = 0
+    order_identical_sample_count = 0
 
     for s_idx in sample_indices:
         t_file = touched_files[s_idx]
@@ -434,8 +445,12 @@ def run_c2_sample_uncertainty_benchmark(
 
         if not set_identical:
             all_set_identical = False
+        else:
+            set_identical_sample_count += 1
         if not order_identical:
             all_order_identical = False
+        else:
+            order_identical_sample_count += 1
 
         sample_results.append({
             "sample_index": s_idx,
@@ -458,7 +473,11 @@ def run_c2_sample_uncertainty_benchmark(
         "total_benchmark_invocations": total_runs,
         "set_identical_across_all_samples": all_set_identical,
         "order_identical_across_all_samples": all_order_identical,
-        "order_determinism_verdict": "DETERMINISTIC_SET_AND_ORDER" if (all_set_identical and all_order_identical) else "SET_STABLE_ORDER_VARIABLE",
+        "set_identical_sample_count": set_identical_sample_count,
+        "order_identical_sample_count": order_identical_sample_count,
+        "order_determinism_verdict": classify_output_determinism(
+            all_set_identical, all_order_identical
+        ),
         "samples": sample_results,
     }
 
