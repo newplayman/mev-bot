@@ -6,6 +6,25 @@ use ruint::aliases::U256;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Immutable shared tick contents. Every write detaches while a quote frame holds a
+/// clone; read-only snapshots clone in O(1). Serialization remains the original map.
+#[derive(Clone, Default)]
+pub struct SharedTicks(std::sync::Arc<BTreeMap<i32,i128>>);
+impl SharedTicks {
+    /// Immutable allocation identity, used only to verify copy-on-write behavior in tests.
+    pub fn as_ptr_identity(&self)->usize {std::sync::Arc::as_ptr(&self.0) as usize}
+}
+impl From<BTreeMap<i32,i128>> for SharedTicks { fn from(map:BTreeMap<i32,i128>)->Self{Self(std::sync::Arc::new(map))} }
+impl std::ops::Deref for SharedTicks {type Target=BTreeMap<i32,i128>;fn deref(&self)->&Self::Target{&self.0}}
+impl std::ops::DerefMut for SharedTicks {fn deref_mut(&mut self)->&mut Self::Target{std::sync::Arc::make_mut(&mut self.0)}}
+impl std::fmt::Debug for SharedTicks {fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{self.0.fmt(f)}}
+impl PartialEq for SharedTicks {fn eq(&self,other:&Self)->bool{std::sync::Arc::ptr_eq(&self.0,&other.0)||self.0==other.0}}
+impl Eq for SharedTicks {}
+impl Serialize for SharedTicks {fn serialize<S:serde::Serializer>(&self,s:S)->Result<S::Ok,S::Error>{self.0.as_ref().serialize(s)}}
+impl<'de> Deserialize<'de> for SharedTicks {fn deserialize<D:serde::Deserializer<'de>>(d:D)->Result<Self,D::Error>{BTreeMap::deserialize(d).map(Self::from)}}
+impl<'a> IntoIterator for &'a SharedTicks {type Item=(&'a i32,&'a i128);type IntoIter=std::collections::btree_map::Iter<'a,i32,i128>;fn into_iter(self)->Self::IntoIter{self.0.iter()}}
+impl std::iter::FromIterator<(i32,i128)> for SharedTicks {fn from_iter<T:IntoIterator<Item=(i32,i128)>>(iter:T)->Self{BTreeMap::from_iter(iter).into()}}
+
 /// Clamps window bounds to valid [MIN_TICK, MAX_TICK], aligned to tickSpacing.
 pub fn clamp_tick_window(raw_min: i32, raw_max: i32, tick_spacing: i32) -> (i32, i32) {
     let ts = 1.max(tick_spacing);
@@ -18,7 +37,7 @@ pub fn clamp_tick_window(raw_min: i32, raw_max: i32, tick_spacing: i32) -> (i32,
 /// Minimal read-only part of `LocalTickWindow` that local quoting reads.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalTickWindow {
-    pub ticks: BTreeMap<i32, i128>,
+    pub ticks: SharedTicks,
     pub min_observed_tick: i32,
     pub max_observed_tick: i32,
     pub tick_spacing: i32,
@@ -47,7 +66,7 @@ pub struct LocalTickWindow {
 impl Default for LocalTickWindow {
     fn default() -> Self {
         Self {
-            ticks: BTreeMap::new(),
+            ticks: SharedTicks::default(),
             min_observed_tick: 0,
             max_observed_tick: 0,
             tick_spacing: 1,
