@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from w3leg_g2_candidate_builder import POOL_RUNTIME_SHA256
 from w3leg_g2_diagnostic import AMOUNTS, ROUTES, TARGET_POOLS, TouchWindowTracker, build_window_cases
-from w3leg_node_adapter import HostGuardrail, NitroWSShadowCollector, decode_g2_exact_ring_result, parse_args
+from w3leg_node_adapter import HeadLagGuardrail, HostGuardrail, NitroWSShadowCollector, decode_g2_exact_ring_result, parse_args
 from w3leg_segment_collector import SegmentSafetyError, build_g2_module_prelude, run_segment_collection
 
 
@@ -18,6 +18,86 @@ def test_runtime_copy_matches_g1_pinned_hash():
     runtime = (Path(__file__).resolve().parents[2] / "config" / "ExactRingSim.runtime.hex").read_text().strip()
     assert hashlib.sha256(bytes.fromhex(runtime)).hexdigest() == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
     assert len(POOL_RUNTIME_SHA256) == 64
+
+
+def test_head_lag_defaults_continuity_and_invalidates_active_window():
+    args = parse_args([])
+    assert args.max_head_lag_s == 2.0
+    assert args.continuous_mismatch_s == 30.0
+    configured = parse_args(["--max-head-lag-s", "2.0", "--continuous-mismatch-s", "30"])
+    assert configured.max_head_lag_s == 2.0
+    assert configured.continuous_mismatch_s == 30.0
+    guard = HeadLagGuardrail()
+    assert guard.max_head_lag_s == 2.0
+    assert guard.continuous_mismatch_threshold_s == 30.0
+    assert guard.check_head_lag(97.9, current_time_s=100.0)[:3] == (False, pytest.approx(2.1), False)
+    assert guard.check_head_lag(127.899, current_time_s=129.999)[2] is False
+    assert guard.check_head_lag(127.9, current_time_s=130.0)[2] is True
+
+    collector = NitroWSShadowCollector(
+        is_mock_fixture=True, stream_to_stdout=False,
+        pool_address_whitelist=sorted(TARGET_POOLS), segment_id="seg-health-boundary",
+        g2_diagnostic_compare=True,
+    )
+    h = "0x" + "a" * 64
+    plan = collector.g2_tracker.on_touch(
+        {"address": sorted(TARGET_POOLS)[0], "block_number": "0x7b", "block_hash": h, "mono_ns": 1},
+        {123: h}, "seg-health-boundary",
+    )
+    collector.g2_tracker.active["expected_case_ids"] = [c["candidate_id"] for c in plan["cases"]]
+    events = []
+    collector.emit_jsonl = events.append
+    collector._record_health_observation(
+        healthy=False, source="NEW_HEAD", lag_s=2.1, mono_ns=2, block_number=124,
+        block_hash="0x" + "b" * 64,
+    )
+    invalidate = next(e for e in events if e["type"] == "G2_DIAGNOSTIC_HEALTH_INVALIDATE")
+    assert invalidate["invalidated_case_ids"] == collector.g2_tracker.active["expected_case_ids"]
+    assert collector.g2_tracker.active["health_invalidated"] is True
+    assert collector.g2_tracker.on_touch(
+        {"address": sorted(TARGET_POOLS)[1], "block_number": "0x7d", "block_hash": "0x" + "c" * 64, "mono_ns": 3},
+        {125: "0x" + "c" * 64}, "seg-health-boundary", health_healthy=False,
+    ) is None
+    assert collector.g2_tracker.drop_counts["health_unhealthy"] == 1
+
+    async def phase_crossing():
+        h = "0x" + "d" * 64
+        plan = build_window_cases(123, h, segment_id="seg-phase-health")
+        phase_collector = NitroWSShadowCollector(
+            is_mock_fixture=True, stream_to_stdout=False,
+            pool_address_whitelist=sorted(TARGET_POOLS), segment_id="seg-phase-health",
+            g2_diagnostic_compare=True,
+        )
+        phase_collector.g2_tracker.active = {
+            "block_number": 123, "block_hash": h, "cases": [],
+            "next_head_terminal": None,
+            "expected_case_ids": [c["candidate_id"] for c in plan["cases"]],
+        }
+        phase_events = []
+        phase_collector.emit_jsonl = phase_events.append
+
+        class BoundaryWS:
+            async def send(self, raw):
+                request = json.loads(raw)
+                assert request["method"] == "eth_getBlockByNumber"
+                phase_collector.pending_rpc[request["id"]].set_result({"hash": h})
+                phase_collector._record_health_observation(
+                    healthy=False, source="NEW_HEAD", lag_s=2.1, mono_ns=4,
+                    block_number=124, block_hash="0x" + "e" * 64,
+                )
+
+        candidate = dict(plan["cases"][0]["candidate"])
+        candidate["candidate_id"] = plan["cases"][0]["candidate_id"]
+        row = await phase_collector._execute_g2_case(BoundaryWS(), candidate, "qb", 123, h)
+        closed = phase_collector.g2_tracker.close_window(5)
+        closed["health_valid"] = not bool(closed.get("health_invalidated"))
+        assert row["status"] == "INVALIDATED_HEALTH_BOUNDARY"
+        assert row["health_valid"] is False
+        assert closed["health_valid"] is False
+        assert closed["cases"][0]["case_id"] == plan["cases"][0]["candidate_id"]
+        assert not any(e.get("method") == "eth_getCode" for e in phase_events)
+
+    asyncio.run(phase_crossing())
 
 
 def test_g1_raw_four_case_signed_gross_decode_matches_abi_and_result():
@@ -222,7 +302,7 @@ def test_rpc_event_retains_raw_unsigned_call_response_and_request_identity():
         ws = WS()
         task = asyncio.create_task(collector._g2_rpc(
             ws, "eth_call", [{"to": "0x" + "4" * 40, "data": "0x12345678"}, "0x7b", {}],
-            "seg-rpc-raw:123:forward:1000000000000000", "qb",
+            "seg-rpc-raw:123:forward:1000000000000000", "qb", 123, "0x" + "a" * 64,
         ))
         await asyncio.sleep(0)
         request = ws.sent[0]
@@ -236,6 +316,8 @@ def test_rpc_event_retains_raw_unsigned_call_response_and_request_identity():
         assert row["request_id"] == request["id"]
         assert row["case_id"] == "seg-rpc-raw:123:forward:1000000000000000"
         assert row["phase"] == "qb"
+        assert row["phase_block_number"] == 123
+        assert row["phase_block_hash"] == "0x" + "a" * 64
         assert row["method"] == "eth_call"
         assert row["response_raw"] == raw_result
         assert row["response_bytes"] > 0
@@ -244,7 +326,14 @@ def test_rpc_event_retains_raw_unsigned_call_response_and_request_identity():
     asyncio.run(scenario())
 
 
-def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws():
+def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws(monkeypatch):
+    runtime_hex = (Path(__file__).resolve().parents[2] / "config" / "ExactRingSim.runtime.hex").read_text().strip()
+    import w3leg_g2_candidate_builder as candidate_builder
+    import w3leg_node_adapter as node_adapter
+    mock_code_sha = hashlib.sha256(bytes.fromhex(runtime_hex)).hexdigest()
+    monkeypatch.setattr(candidate_builder, "POOL_RUNTIME_SHA256", mock_code_sha)
+    monkeypatch.setattr(node_adapter, "POOL_RUNTIME_SHA256", mock_code_sha)
+
     class DuplexFixtureWS:
         def __init__(self, head_hash, next_hash):
             self.queue = asyncio.Queue()
@@ -265,7 +354,7 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws():
                         "jsonrpc": "2.0", "method": "eth_subscription",
                         "params": {"subscription": "nh-sub", "result": {
                             "number": "0x7b", "hash": self.head_hash,
-                            "parentHash": "0x" + "9" * 64, "timestamp": hex(1700000072),
+                            "parentHash": "0x" + "9" * 64, "timestamp": hex(1700000084),
                         }},
                     })
                     await self.queue.put({
@@ -281,15 +370,24 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws():
                 await self.queue.put({"jsonrpc": "2.0", "id": msg["id"], "result": result})
             elif msg["method"] == "eth_getCode":
                 self.code_count += 1
-                await self.queue.put({"jsonrpc": "2.0", "id": msg["id"], "result": "0x00"})
+                await self.queue.put({"jsonrpc": "2.0", "id": msg["id"], "result": "0x" + runtime_hex})
                 if self.code_count == 4:
                     await self.queue.put({
                         "jsonrpc": "2.0", "method": "eth_subscription",
                         "params": {"subscription": "nh-sub", "result": {
                             "number": "0x7c", "hash": self.next_hash,
                             "parentHash": self.head_hash, "timestamp": hex(1700000084),
-                        }},
-                    })
+                            }},
+                        })
+            elif msg["method"] == "eth_call":
+                calldata = msg["params"][0]["data"]
+                amount = int(calldata[10:74], 16)
+                words = [0] * 15
+                words[12] = amount
+                words[13] = amount - 100
+                words[14] = (1 << 256) - 100
+                raw_result = "0x" + "".join(word.to_bytes(32, "big").hex() for word in words)
+                await self.queue.put({"jsonrpc": "2.0", "id": msg["id"], "result": raw_result})
             else:
                 raise AssertionError(f"unexpected method: {msg['method']}")
 
@@ -321,19 +419,40 @@ def test_live_loop_pumps_diagnostic_rpc_and_qb_plus_1_over_one_fixture_ws():
         assert closeout[0]["terminal_observed"] is True
         assert closeout[0]["cases_expected"] == 8
         assert closeout[0]["cases_observed"] == 8
+        assert closeout[0]["health_valid"] is True
         cases = [e for e in events if e.get("type") == "G2_DIAGNOSTIC_CASE"]
         assert {e["phase"] for e in cases} == {"qb", "qb_plus_1"}
-        assert all(e["status"] == "RPC_ERROR" for e in cases)
-        assert all(e["gross_delta_wei"] is None for e in cases)
-        assert all(e["error"] == "ValueError:POOL_RUNTIME_SHA256_MISMATCH" for e in cases)
-        assert not any(e["method"] == "eth_call" for e in ws.sent)
+        for phase, number, block_hash in (("qb", 123, h), ("qb_plus_1", 124, h1)):
+            phase_cases = [e for e in cases if e["phase"] == phase]
+            assert len({e["case_id"] for e in phase_cases}) == 4
+            assert all(e["phase_block_number"] == number for e in phase_cases)
+            assert all(e["phase_block_hash"] == block_hash for e in phase_cases)
+        case_ids_by_phase = {
+            phase: {e["case_id"] for e in cases if e["phase"] == phase}
+            for phase in ("qb", "qb_plus_1")
+        }
+        assert case_ids_by_phase["qb"] == case_ids_by_phase["qb_plus_1"]
+        assert all(e["status"] == "UNSIGNED_ETH_CALL_OK" for e in cases)
+        assert all(e["gross_delta_wei"] == "-100" for e in cases)
+        assert all(e["error"] is None for e in cases)
         assert sum(e["method"] == "eth_subscribe" for e in ws.sent) == 2
-        assert sum(e["method"] == "eth_getBlockByNumber" for e in ws.sent) == 8
-        assert sum(e["method"] == "eth_getCode" for e in ws.sent) == 8
+        assert sum(e["method"] == "eth_getBlockByNumber" for e in ws.sent) == 16
+        assert sum(e["method"] == "eth_getCode" for e in ws.sent) == 24
+        assert sum(e["method"] == "eth_call" for e in ws.sent) == 8
         assert all(e["formal_candidate_qualified"] is False for e in cases)
         rpc_rows = [e for e in events if e.get("type") == "G2_DIAGNOSTIC_RPC"]
-        assert len(rpc_rows) == 16
+        assert len(rpc_rows) == 48
         assert {e["phase"] for e in rpc_rows} == {"qb", "qb_plus_1"}
+        assert all(e["case_id"] in case_ids_by_phase[e["phase"]] for e in rpc_rows)
+        assert all(e["phase_block_number"] == (123 if e["phase"] == "qb" else 124) for e in rpc_rows)
+        assert all(e["phase_block_hash"] == (h if e["phase"] == "qb" else h1) for e in rpc_rows)
+        eth_call_rows = [e for e in rpc_rows if e["method"] == "eth_call"]
+        assert len(eth_call_rows) == 8
+        assert all(e["params"][1] == ("0x7b" if e["phase"] == "qb" else "0x7c") for e in eth_call_rows)
+        assert all(isinstance(e["response_raw"], str) and e["response_raw"].startswith("0x") for e in eth_call_rows)
+        closed_cases = closeout[0]["cases"]
+        assert {e["case_id"] for e in closed_cases if e["phase"] == "qb"} == case_ids_by_phase["qb"]
+        assert {e["case_id"] for e in closed_cases if e["phase"] == "qb_plus_1"} == case_ids_by_phase["qb"]
         assert all(e["request_id"] is not None and e["case_id"] for e in rpc_rows)
         assert all("response_raw" not in e for e in rpc_rows if e["method"] == "eth_getCode")
         assert all(e["response_sha256"] and e["response_bytes"] for e in rpc_rows if e["method"] == "eth_getCode")

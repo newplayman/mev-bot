@@ -80,7 +80,7 @@ class TouchWindowTracker:
     drop_events: List[Dict[str, Any]] = field(default_factory=list)
     drop_counts: Dict[str, int] = field(default_factory=lambda: {
         "unmatched_pool": 0, "removed_log": 0, "duplicate_touch": 0,
-        "busy": 0, "invalid_identity": 0, "late_case": 0,
+        "busy": 0, "invalid_identity": 0, "late_case": 0, "health_unhealthy": 0,
     })
 
     def _drop(self, reason: str, log: Dict[str, Any]) -> None:
@@ -93,13 +93,17 @@ class TouchWindowTracker:
             "mono_ns": log.get("mono_ns"),
         })
 
-    def on_touch(self, log: Dict[str, Any], canonical_heads: Dict[int, str], segment_id: str) -> Optional[Dict[str, Any]]:
+    def on_touch(self, log: Dict[str, Any], canonical_heads: Dict[int, str], segment_id: str,
+                 *, health_healthy: bool = True) -> Optional[Dict[str, Any]]:
         address = str(log.get("address", "")).lower()
         if address not in TARGET_POOLS:
             self._drop("unmatched_pool", log)
             return None
         if log.get("removed") is True:
             self._drop("removed_log", log)
+            return None
+        if not health_healthy:
+            self._drop("health_unhealthy", log)
             return None
         try:
             block = int(str(log["block_number"]), 16)
@@ -143,7 +147,8 @@ class TouchWindowTracker:
 
     def record_case(self, *, case_id: str, status: str, gross_delta_wei: Optional[str],
                     completed_mono_ns: int, rpc_count: int, error: Optional[str] = None,
-                    phase: str = "qb") -> Dict[str, Any]:
+                    phase: str = "qb", phase_block_number: Optional[int] = None,
+                    phase_block_hash: Optional[str] = None) -> Dict[str, Any]:
         if self.active is None:
             raise RuntimeError("no active diagnostic touch window")
         terminal = self.active["next_head_terminal"]
@@ -151,6 +156,8 @@ class TouchWindowTracker:
         row = {
             "case_id": case_id, "status": status, "gross_delta_wei": gross_delta_wei,
             "phase": phase,
+            "phase_block_number": phase_block_number,
+            "phase_block_hash": phase_block_hash.lower() if phase_block_hash else None,
             "completed_mono_ns": completed_mono_ns, "rpc_count": rpc_count,
             "late": late, "terminal_observed": terminal is not None,
             "error": error, "formal_candidate_qualified": False,

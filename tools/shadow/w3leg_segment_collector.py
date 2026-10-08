@@ -144,7 +144,11 @@ def run_segment_collection(
     control_file: Path = DEFAULT_CONTROL_FILE,
     lock_file: Path = DEFAULT_LOCK_FILE,
     g2_diagnostic_compare: bool = False,
+    max_head_lag_s: float = 2.0,
+    continuous_mismatch_s: float = 30.0,
 ) -> Dict[str, Any]:
+    if not (0 < max_head_lag_s < float("inf") and 0 < continuous_mismatch_s < float("inf")):
+        raise SegmentSafetyError("HEALTH_GUARDRAIL_THRESHOLDS_MUST_BE_POSITIVE_FINITE")
     if g2_diagnostic_compare and max_duration_s < 1850:
         raise SegmentSafetyError("G2_DIAGNOSTIC_REQUIRES_1850S_OUTER_BUDGET")
     # Control is pinned independently of the output root; flock spans a full run.
@@ -160,7 +164,7 @@ def run_segment_collection(
         return _run_segment_collection_locked(
             base_artifact_dir, max_duration_s, ssh_host, ssh_key, remote_python,
             remote_whitelist_path, adapter_script_path, mock_mode, control_file,
-            g2_diagnostic_compare,
+            g2_diagnostic_compare, max_head_lag_s, continuous_mismatch_s,
         )
     finally:
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
@@ -178,6 +182,8 @@ def _run_segment_collection_locked(
     mock_mode: bool,
     control_file: Path,
     g2_diagnostic_compare: bool = False,
+    max_head_lag_s: float = 2.0,
+    continuous_mismatch_s: float = 30.0,
 ) -> Dict[str, Any]:
     if adapter_script_path is None:
         adapter_script_path = Path(__file__).resolve().parent / "w3leg_node_adapter.py"
@@ -221,7 +227,9 @@ def _run_segment_collection_locked(
         f"--mode live_ws --ws-url ws://127.0.0.1:8548 "
         f"--pool-whitelist-file {remote_whitelist_path} "
         f"--segment-id {segment_id} --clock-epoch-id {clock_epoch_id} "
-        f"--max-duration-s {max_duration_s if g2_diagnostic_compare else 1800} --stream-stdout{g2_flag}"
+        f"--max-duration-s {max_duration_s if g2_diagnostic_compare else 1800} "
+        f"--max-head-lag-s {max_head_lag_s} --continuous-mismatch-s {continuous_mismatch_s} "
+        f"--stream-stdout{g2_flag}"
     )
     with ExclusiveFileOpener.open_exclusive_writer(command_log_file) as f_cmd:
         f_cmd.write(f"{cmd_str}\nstart_utc={wall_start_utc}\nmono_start_ns={mono_start_ns}\n")
@@ -241,6 +249,10 @@ def _run_segment_collection_locked(
             "remote_pid": None,
             "duration_s": (time.monotonic_ns() - mono_start_ns) / 1e9,
             "action": f"STOPPED_BEFORE_START: {stop_reason}",
+            "health_guardrail": {
+                "max_head_lag_s": max_head_lag_s,
+                "continuous_mismatch_s": continuous_mismatch_s,
+            },
             "exit_code": 0,
             "frames_received": 0,
             "canonical_heads": 0,
@@ -323,6 +335,8 @@ sys.argv = [
     "--segment-id", {json.dumps(segment_id)},
     "--clock-epoch-id", {json.dumps(clock_epoch_id)},
     "--max-duration-s", {json.dumps(str(max_duration_s if g2_diagnostic_compare else 1800))},
+    "--max-head-lag-s", {json.dumps(str(max_head_lag_s))},
+    "--continuous-mismatch-s", {json.dumps(str(continuous_mismatch_s))},
     "--stream-stdout"
     {', "--g2-diagnostic-compare"' if g2_diagnostic_compare else ''}
 ]
@@ -373,6 +387,10 @@ exec(code_obj, mod_ns)
             "remote_pid": None,
             "duration_s": (time.monotonic_ns() - mono_start_ns) / 1e9,
             "action": f"STOPPED_BEFORE_START: {launch_reason}",
+            "health_guardrail": {
+                "max_head_lag_s": max_head_lag_s,
+                "continuous_mismatch_s": continuous_mismatch_s,
+            },
             "exit_code": 0,
             "frames_received": 0,
             "canonical_heads": 0,
@@ -557,6 +575,10 @@ exec(code_obj, mod_ns)
     gap_count = 0
     touched_addresses: Set[str] = set()
     frames_count = 0
+    health_guardrail_config: Optional[Dict[str, Any]] = None
+    health_transition_count = 0
+    last_health_transition: Optional[Dict[str, Any]] = None
+    adapter_closeout_reason: Optional[str] = None
     raw_hasher = hashlib.sha256()
 
     if stream_file.exists():
@@ -583,8 +605,22 @@ exec(code_obj, mod_ns)
                         heartbeat_count += 1
                     elif t in ("STREAM_END", "CLOSEOUT_EOF"):
                         end_count += 1
+                        if t == "CLOSEOUT_EOF":
+                            summary = obj.get("summary", {})
+                            adapter_closeout_reason = summary.get("reason")
                     elif t == "GAP":
                         gap_count += 1
+                    elif t == "HEALTH_GUARDRAIL_CONFIG":
+                        health_guardrail_config = {
+                            "max_head_lag_s": obj.get("max_head_lag_s"),
+                            "continuous_mismatch_threshold_s": obj.get("continuous_mismatch_threshold_s"),
+                            "single_block_action": obj.get("single_block_action"),
+                            "continuous_mismatch_action": obj.get("continuous_mismatch_action"),
+                            "socket_silence_checked": obj.get("socket_silence_checked"),
+                        }
+                    elif t == "HEALTH_GUARDRAIL_TRANSITION":
+                        health_transition_count += 1
+                        last_health_transition = obj
                 except Exception:
                     pass
 
@@ -602,6 +638,14 @@ exec(code_obj, mod_ns)
         "pid": launcher_pid,
         "remote_pid": remote_identity.get("pid") if remote_identity else None,
         "action": termination_reason,
+        "health_guardrail": {
+            "max_head_lag_s": max_head_lag_s,
+            "continuous_mismatch_s": continuous_mismatch_s,
+            "adapter_config": health_guardrail_config,
+            "transition_count": health_transition_count,
+            "last_transition": last_health_transition,
+            "adapter_closeout_reason": adapter_closeout_reason,
+        },
         "exit_code": exit_code,
         "frames_received": frames_count,
         "canonical_heads": canonical_heads_count,
@@ -632,6 +676,8 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--control-file", type=Path, default=DEFAULT_CONTROL_FILE, help="Pinned parent control file (absolute path)")
     parser.add_argument("--lock-file", type=Path, default=DEFAULT_LOCK_FILE, help="Persistent cross-segment flock file")
     parser.add_argument("--g2-diagnostic-compare", action="store_true", help="opt-in unsigned G2 diagnostic compare using the existing WS")
+    parser.add_argument("--max-head-lag-s", type=float, default=2.0, help="single-head lag drop threshold")
+    parser.add_argument("--continuous-mismatch-s", type=float, default=30.0, help="continuous mismatch termination threshold")
     args = parser.parse_args(argv)
 
     rec = run_segment_collection(
@@ -642,6 +688,8 @@ def main(argv: Optional[list] = None) -> int:
         control_file=args.control_file,
         lock_file=args.lock_file,
         g2_diagnostic_compare=args.g2_diagnostic_compare,
+        max_head_lag_s=args.max_head_lag_s,
+        continuous_mismatch_s=args.continuous_mismatch_s,
     )
     print(f"[Segment] Finished {rec['segment_id']}: frames={rec['frames_received']}, reason={rec['action']}")
     return 0

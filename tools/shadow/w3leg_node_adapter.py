@@ -717,7 +717,7 @@ class PoolGetterDecoder:
 @dataclass
 class HeadLagGuardrail:
     """头部延迟时钟护栏与连续性监控"""
-    max_head_lag_s: float = 60.0
+    max_head_lag_s: float = 2.0
     continuous_mismatch_threshold_s: float = 30.0
     mock_now_s: Optional[float] = None
     continuous_mismatch_start_s: Optional[float] = None
@@ -868,6 +868,9 @@ class NitroWSShadowCollector:
         self.clock_epoch_id = clock_epoch_id or f"epoch_{time.time_ns()}_{os.getpid()}"
         self.clock_host_id = clock_host_id or ("ubuntu@18.191.158.48" if not is_mock_fixture else "fixture_node")
         self.g2_diagnostic_compare = bool(g2_diagnostic_compare)
+        self.health_healthy = True
+        self.health_epoch = 0
+        self.health_unhealthy_since_mono_ns: Optional[int] = None
         self.g2_tracker = TouchWindowTracker()
         self.g2_canonical_heads: Dict[int, str] = {}
         self.g2_terminal_event: Optional[asyncio.Event] = None
@@ -937,6 +940,53 @@ class NitroWSShadowCollector:
             sys.stdout.write(line + "\n")
             sys.stdout.flush()
 
+    def _record_health_observation(self, *, healthy: bool, source: str,
+                                   lag_s: float, mono_ns: int,
+                                   block_number: Optional[int] = None,
+                                   block_hash: Optional[str] = None) -> None:
+        if healthy == self.health_healthy:
+            return
+        self.health_healthy = healthy
+        self.health_epoch += 1
+        if not healthy:
+            self.health_unhealthy_since_mono_ns = mono_ns
+            if self.g2_tracker.active is not None:
+                active = self.g2_tracker.active
+                active["health_invalidated"] = True
+                active["health_invalidated_reason"] = "HEAD_LAG_THRESHOLD_EXCEEDED"
+                active["health_boundary_mono_ns"] = mono_ns
+                self.emit_jsonl({
+                    "type": "G2_DIAGNOSTIC_HEALTH_INVALIDATE",
+                    "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                    "segment_id": self.segment_id,
+                    "block_number": active["block_number"],
+                    "block_hash": active["block_hash"],
+                    "reason": "HEAD_LAG_THRESHOLD_EXCEEDED",
+                    "source": source,
+                    "observed_lag_s": lag_s,
+                    "max_head_lag_s": self.lag_guard.max_head_lag_s,
+                    "continuous_mismatch_threshold_s": self.lag_guard.continuous_mismatch_threshold_s,
+                    "invalidated_case_ids": list(active.get("expected_case_ids", [])),
+                    "mono_ns": mono_ns,
+                    "formal_candidate_qualified": False,
+                    "qualification": "UNKNOWN",
+                })
+        else:
+            self.health_unhealthy_since_mono_ns = None
+        self.emit_jsonl({
+            "type": "HEALTH_GUARDRAIL_TRANSITION",
+            "segment_id": self.segment_id,
+            "status": "HEALTHY" if healthy else "UNHEALTHY",
+            "source": source,
+            "observed_lag_s": lag_s,
+            "max_head_lag_s": self.lag_guard.max_head_lag_s,
+            "continuous_mismatch_threshold_s": self.lag_guard.continuous_mismatch_threshold_s,
+            "health_epoch": self.health_epoch,
+            "block_number": block_number,
+            "block_hash": block_hash,
+            "mono_ns": mono_ns,
+        })
+
     def log_stderr(self, msg: str) -> None:
         """脱敏状态与计数输出到 stderr"""
         sys.stderr.write(f"[{time.strftime('%Y-%m-%dT%H:%M:%SZ')}] {msg}\n")
@@ -990,7 +1040,8 @@ class NitroWSShadowCollector:
             self.pending_rpc.pop(req_id, None)
 
     async def _g2_rpc(self, ws: Any, method: str, params: list,
-                      case_id: str, phase: str) -> Any:
+                      case_id: str, phase: str,
+                      phase_block_number: int, phase_block_hash: str) -> Any:
         """One read-only diagnostic request over this collector's existing WS."""
         guard_shadow_rpc_method(method, params)
         delay = self.g2_min_rpc_interval_s - (time.monotonic() - self.g2_last_rpc_mono)
@@ -1010,6 +1061,8 @@ class NitroWSShadowCollector:
                 "segment_id": self.segment_id, "request_id": req_id, "case_id": case_id,
                 "clock_identity": self.clock_identity,
                 "phase": phase, "method": method, "params": params,
+                "phase_block_number": phase_block_number,
+                "phase_block_hash": phase_block_hash.lower(),
                 "request_mono_ns": request_mono_ns, "response_mono_ns": response_mono_ns,
                 "elapsed_ms": (response_mono_ns - request_mono_ns) / 1_000_000,
                 "response_sha256": response_digest,
@@ -1028,6 +1081,8 @@ class NitroWSShadowCollector:
                 "segment_id": self.segment_id, "request_id": req_id, "case_id": case_id,
                 "clock_identity": self.clock_identity,
                 "phase": phase, "method": method, "params": params,
+                "phase_block_number": phase_block_number,
+                "phase_block_hash": phase_block_hash.lower(),
                 "request_mono_ns": request_mono_ns, "error_mono_ns": error_mono_ns,
                 "elapsed_ms": (error_mono_ns - request_mono_ns) / 1_000_000,
                 "error": f"{type(exc).__name__}:{exc}", "response_raw": rpc_error,
@@ -1053,10 +1108,13 @@ class NitroWSShadowCollector:
             "candidate_id",
             f"{self.segment_id}:{head_number}:{candidate.get('route_id')}:{candidate.get('amount_in_weth')}",
         )
+        stable_case_id = candidate["candidate_id"]
         candidate["head"] = {"number": hex(head_number), "hash": head_hash.lower()}
         plan = build_request(candidate)
         rpc_start = self.g2_rpc_count
         started_mono_ns = time.monotonic_ns()
+        started_health_epoch = self.health_epoch
+        started_healthy = self.health_healthy
         call_result: Optional[str] = None
         status = "RPC_ERROR"
         error = None
@@ -1064,9 +1122,14 @@ class NitroWSShadowCollector:
         initial_weth: Optional[str] = None
         final_weth: Optional[str] = None
         try:
+            if not started_healthy:
+                raise RuntimeError("HEALTH_GUARDRAIL_UNHEALTHY")
             for request in plan["rpc_methods"]:
+                if not self.health_healthy:
+                    raise RuntimeError("HEALTH_GUARDRAIL_UNHEALTHY")
                 result = await self._g2_rpc(
-                    ws, request["method"], request["params"], candidate["candidate_id"], phase
+                    ws, request["method"], request["params"], stable_case_id, phase,
+                    head_number, head_hash,
                 )
                 if "must_match_hash" in request:
                     if not isinstance(result, dict) or str(result.get("hash", "")).lower() != request["must_match_hash"].lower():
@@ -1093,23 +1156,33 @@ class NitroWSShadowCollector:
             status = "UNSIGNED_ETH_CALL_OK"
         except Exception as exc:
             error = f"{type(exc).__name__}:{exc}"
+        if started_health_epoch != self.health_epoch or not self.health_healthy:
+            status = "INVALIDATED_HEALTH_BOUNDARY"
+            error = error or "HEALTH_GUARDRAIL_BOUNDARY_CROSSED_DURING_PHASE"
         completed_mono_ns = time.monotonic_ns()
         row = {
             "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
             "segment_id": self.segment_id, "block_number": head_number,
+            "case_id": stable_case_id,
             "clock_identity": self.clock_identity,
             "block_hash": head_hash.lower(), "route_id": candidate["route_id"],
+            "phase_block_number": head_number,
+            "phase_block_hash": head_hash.lower(),
             "amount_in_weth": candidate["amount_in_weth"], "phase": phase,
             "initial_weth": initial_weth, "final_weth": final_weth,
             "status": status, "gross_delta_wei": gross_delta,
             "started_mono_ns": started_mono_ns, "completed_mono_ns": completed_mono_ns,
             "rpc_count": self.g2_rpc_count - rpc_start, "error": error,
+            "health_epoch_start": started_health_epoch,
+            "health_epoch_end": self.health_epoch,
+            "health_valid": status != "INVALIDATED_HEALTH_BOUNDARY",
             "formal_candidate_qualified": False, "qualification": "UNKNOWN",
         }
         self.g2_tracker.record_case(
-            case_id=candidate["candidate_id"], phase=phase, status=status,
+            case_id=stable_case_id, phase=phase, status=status,
             gross_delta_wei=gross_delta, completed_mono_ns=completed_mono_ns,
             rpc_count=self.g2_rpc_count - rpc_start, error=error,
+            phase_block_number=head_number, phase_block_hash=head_hash.lower(),
         )
         self.emit_jsonl(row)
         return row
@@ -1120,7 +1193,9 @@ class NitroWSShadowCollector:
         active = self.g2_tracker.active
         block_number, block_hash = active["block_number"], active["block_hash"]
         for case in plan["cases"]:
-            await self._execute_g2_case(ws, case["candidate"], "qb", block_number, block_hash)
+            candidate = dict(case["candidate"])
+            candidate["candidate_id"] = case["candidate_id"]
+            await self._execute_g2_case(ws, candidate, "qb", block_number, block_hash)
 
         terminal = None
         if self.g2_terminal_event is not None:
@@ -1137,25 +1212,32 @@ class NitroWSShadowCollector:
                 row = {
                     "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
                     "segment_id": self.segment_id, "block_number": block_number + 1,
+                    "case_id": candidate["candidate_id"],
+                    "phase_block_number": block_number + 1,
+                    "phase_block_hash": None,
                     "block_hash": None, "route_id": candidate["route_id"],
                     "amount_in_weth": candidate["amount_in_weth"], "phase": "qb_plus_1",
                     "status": "DROPPED_TERMINAL_NOT_OBSERVED", "gross_delta_wei": None,
                     "started_mono_ns": now_ns, "completed_mono_ns": now_ns, "rpc_count": 0,
                     "error": "SAME_WS_NEXT_HEAD_TERMINAL_TIMEOUT", "formal_candidate_qualified": False,
-                    "qualification": "UNKNOWN",
+                    "qualification": "UNKNOWN", "health_valid": False,
                 }
                 self.g2_tracker.record_case(
                     case_id=candidate["candidate_id"], phase="qb_plus_1", status=row["status"],
                     gross_delta_wei=None, completed_mono_ns=now_ns, rpc_count=0, error=row["error"],
+                    phase_block_number=block_number + 1, phase_block_hash=None,
                 )
                 self.emit_jsonl(row)
         else:
             for case in plan["cases"]:
+                candidate = dict(case["candidate"])
+                candidate["candidate_id"] = case["candidate_id"]
                 await self._execute_g2_case(
-                    ws, case["candidate"], "qb_plus_1", terminal["number"], terminal["hash"]
+                    ws, candidate, "qb_plus_1", terminal["number"], terminal["hash"]
                 )
         closed = self.g2_tracker.close_window(time.monotonic_ns())
         closed["terminal_observed"] = terminal is not None
+        closed["health_valid"] = not bool(closed.get("health_invalidated"))
         self.emit_jsonl({"type": "G2_DIAGNOSTIC_CLOSEOUT", **closed})
         self.g2_terminal_event = None
         self.g2_job_task = None
@@ -1311,6 +1393,11 @@ class NitroWSShadowCollector:
                 lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(
                     block_timestamp_s=last_head_wall_s, current_time_s=time.time()
                 )
+                health_mono_ns = time.monotonic_ns()
+                self._record_health_observation(
+                    healthy=lag_ok, source="SOCKET_SILENCE", lag_s=lag_val,
+                    mono_ns=health_mono_ns,
+                )
                 if should_terminate:
                     self.head_lag_violations += 1
                     raise SecurityDisciplineViolation(
@@ -1345,6 +1432,29 @@ class NitroWSShadowCollector:
             frame = json.loads(raw_frame)
             now_wall_ns = time.time_ns()
             now_mono_ns = time.monotonic_ns()
+
+            # Keep the head-freshness guard active even if logs or RPC replies
+            # continue arriving while newHeads itself has gone quiet.
+            params = frame.get("params", {})
+            topic = self.sub_id_to_topic.get(str(params.get("subscription", "")), "unknown")
+            is_new_head = frame.get("method") == "eth_subscription" and topic == "newHeads"
+            if not is_new_head:
+                head_silence_s = time.time() - last_head_wall_s
+                if head_silence_s > self.lag_guard.max_head_lag_s:
+                    lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(
+                        block_timestamp_s=last_head_wall_s, current_time_s=time.time()
+                    )
+                    self._record_health_observation(
+                        healthy=lag_ok, source="SOCKET_SILENCE", lag_s=lag_val,
+                        mono_ns=now_mono_ns,
+                    )
+                    if should_terminate:
+                        self.head_lag_violations += 1
+                        raise SecurityDisciplineViolation(
+                            f"HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION: no newHeads for {lag_val:.3f}s; {lag_msg}"
+                        )
+                    if not lag_ok:
+                        self.head_lag_violations += 1
 
             # 1. 处理 RPC 响应 (支持任意乱序 ID 匹配)
             if "id" in frame and frame["id"] in self.pending_rpc:
@@ -1383,6 +1493,8 @@ class NitroWSShadowCollector:
                                     "logs_sub_id": self.topic_to_sub_id.get("logs"),
                                     "subscribed_pool_count": len(self.pool_address_whitelist),
                                     "subscribed_pools_sha256": hashlib.sha256("\n".join(sorted(self.pool_address_whitelist)).encode()).hexdigest(),
+                                    "max_head_lag_s": self.lag_guard.max_head_lag_s,
+                                    "continuous_mismatch_threshold_s": self.lag_guard.continuous_mismatch_threshold_s,
                                 })
                 continue
 
@@ -1403,6 +1515,10 @@ class NitroWSShadowCollector:
                     # 头部延迟护栏检查 (丢弃单块超限，连续失配 >= 30s 终止退出)
                     if ts > 0:
                         lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(float(ts))
+                        self._record_health_observation(
+                            healthy=lag_ok, source="NEW_HEAD", lag_s=lag_val,
+                            mono_ns=now_mono_ns, block_number=b_num, block_hash=b_hash,
+                        )
                         if should_terminate:
                             self.head_lag_violations += 1
                             self.log_stderr(f"CRITICAL_TERMINATION: [HEAD_LAG_CONTINUOUS_MISMATCH] Block {b_num} {lag_msg}")
@@ -1464,7 +1580,8 @@ class NitroWSShadowCollector:
                             "block_hash": b_hash,
                             "removed": removed,
                             "mono_ns": now_mono_ns,
-                        }, self.g2_canonical_heads, self.segment_id)
+                        }, self.g2_canonical_heads, self.segment_id,
+                            health_healthy=self.health_healthy)
                         if len(self.g2_tracker.drop_events) > previous_drop_count:
                             for drop in self.g2_tracker.drop_events[previous_drop_count:]:
                                 self.emit_jsonl({
@@ -1638,6 +1755,14 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="可选处理区块上限；live 默认不限，fixture 另设小上限",
     )
     parser.add_argument(
+        "--max-head-lag-s", type=float, default=2.0,
+        help="单块最大允许头部延迟；超限丢弃该块，默认 2.0s",
+    )
+    parser.add_argument(
+        "--continuous-mismatch-s", type=float, default=30.0,
+        help="连续头部延迟失配达到此秒数后终止会话，默认 30.0s",
+    )
+    parser.add_argument(
         "--fake-transport",
         action="store_true",
         help="使用内部 fixture transport 进行离线确定性验收",
@@ -1688,6 +1813,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv)
+    if (not math.isfinite(args.max_head_lag_s) or args.max_head_lag_s <= 0
+            or not math.isfinite(args.continuous_mismatch_s) or args.continuous_mismatch_s <= 0):
+        sys.stderr.write("SECURITY_VIOLATION: HEALTH_GUARDRAIL_THRESHOLDS_MUST_BE_POSITIVE_FINITE\n")
+        return 86
 
     is_fixture = args.mode == "fixture"
     mock_values = (args.mock_disk_pct is not None or args.mock_nice is not None or args.mock_p4_window or args.fake_transport)
@@ -1764,7 +1893,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         mock_nice_level=args.mock_nice,
         p4_window_active=True if args.mock_p4_window else None,
     )
-    lag_guard = HeadLagGuardrail()
+    lag_guard = HeadLagGuardrail(
+        max_head_lag_s=args.max_head_lag_s,
+        continuous_mismatch_threshold_s=args.continuous_mismatch_s,
+    )
     if args.fake_transport or args.mode == "fixture":
         lag_guard.mock_now_s = 1700000000 + 12 * 6  # 保证 mock 时钟匹配
 
@@ -1791,6 +1923,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
 
     collector.emit_jsonl({
+        "type": "HEALTH_GUARDRAIL_CONFIG",
+        "max_head_lag_s": collector.lag_guard.max_head_lag_s,
+        "continuous_mismatch_threshold_s": collector.lag_guard.continuous_mismatch_threshold_s,
+        "single_block_action": "DROP_BLOCK_AND_RECORD",
+        "continuous_mismatch_action": "TERMINATE_SESSION",
+        "socket_silence_checked": True,
+    })
+    collector.emit_jsonl({
         "type": "INPUT_BINDING",
         "stream_id": collector.segment_id,
         "segment_id": collector.segment_id,
@@ -1816,6 +1956,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             "min_rpc_interval_s": collector.g2_min_rpc_interval_s,
             "rpc_timeout_s": collector.g2_rpc_timeout_s,
             "next_head_terminal_timeout_s": collector.g2_terminal_timeout_s,
+            "max_head_lag_s": collector.lag_guard.max_head_lag_s,
+            "continuous_mismatch_threshold_s": collector.lag_guard.continuous_mismatch_threshold_s,
             "formal_candidate_qualified": False,
             "qualification": "UNKNOWN",
         })
