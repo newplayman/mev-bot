@@ -18,3 +18,5 @@
 2026-10-08T21:08Z R011：15公共pool begin含health/head/失败，实际eth_getLogs3次（500块+单pair+topic）429/403/503；第四端点chainId URLError无logs；Alchemy0。索引T-003b/recent30d-r011/span_probe_index.json，未启动扫描，不把失败当空日志。
 2026-10-08T21:29Z T007异币候选补证：4实际PRO GET全成功=2 distinct tx detail+1误重复detail+1必要token-transfers页，unique样本2；无公共RPC/Alchemy。意外重复由尚在运行exec未wait所致，已记录IDs且不再重发；shared credits_remaining91260，仅共享余额不归因单任务。
 2026-10-08T21:57Z T007覆盖阶段收口：89 address-log PRO attempts/88 raw页含1lost-response与恢复，单事件public跨源抽核已记录8b9d84faa8b94ebc8c47168604f5af6c；freeze旧新两轮均保留ledger，Alchemy0历史。异币补证额外总7PRO（4unique detail+2必要transfer+1误重复detail），不混为coverage89或唯一样本7；共享credits余额以adapter响应为准，不将请求数换作credits。
+
+R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一request IDs（41 head+41 logs），UniswapX open GET累计429；非全任务总调用量，两数不得覆盖既有总台账。二级仅本地进程/文件验收，未新增链请求。OP原801继续；R014报价阶段独立预算100 begin，含health/失败，公共优先、Alchemy实际兜底理由留统一台账。

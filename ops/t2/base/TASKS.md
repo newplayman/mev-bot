@@ -23,3 +23,6 @@
 | T-007 路径 / R012 | 最高优先官方flash核验并行 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-08T21:12Z | 官方UniswapFlashLiquidation/≤30min/≤8官方页/20MB | 同币适配/滑点/规模/gas未知如实；无签名部署广播；原sampler继续 |
 | T-007 / R012 首版 | [DONE] 首版已验收合并；801原采集继续 | luna-medium / t003b_blockscout + t005_pool + t004_morpho | REPORT-T007.md / REPORT-T007-COVERAGE.md / REPORT-T007-PATH.md | 2026-10-08T21:12Z | 74源分页收口，原801至预算/失败/01Z；不发新请求扩scope | 1190event/1175tx；129同币与4异币采样无指定X；全OP日利未知，官方helper未证 |
 | Base / R012 | [DONE] 按一级收敛饱和迹象判定，停止深挖 | luna-medium / t004_morpho | REPORT-R012-BASE.md | 2026-10-08T21:12Z | 不继续Base全历史/Graph申请 | 30固定lot毛阈值median41s非真实BE；总体证据不足，不强判普遍≤1块 |
+| Base / R013 | [DONE] 停止全部Base补采及两个被动sampler | luna-medium / t003b_blockscout + t004_morpho | REPORT-R013.md / REPORT-T004.md / REPORT-T006.md | 2026-10-08T22:01Z | 已保存停止checkpoint并复核PID退出；不重启 | 覆盖341k块饱和迹象，总体不足；Graph非必需延后 |
+| T-007 / R014 对账 | 已派发离线对账及月度序列 | luna-medium / t003b_blockscout | wt-base-T007 | 2026-10-08T22:05Z | 30分钟/10MB/零新增网络；01Z前首版 | 历史34严格与近期129同币同口径对比，不外推未知费用 |
+| T-007 / R014 估值 | 已派发前10异币pair历史报价可达性 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-08T22:05Z | 首轮45分钟/100begin/20MB/3全池失败；01Z前结论 | 公共archive优先Alchemy兜底；每pair先1代表样本，不另扫PRO |
