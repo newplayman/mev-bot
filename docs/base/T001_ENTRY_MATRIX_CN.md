@@ -26,7 +26,7 @@
 
 ## PoolTogether 事件 ABI 与来源
 
-官方 factory 文档/区块浏览器 ABI 将 `targetAuctionPeriod` 标为 uint64；官方 Base subgraph YAML 的 event signature 将同一字段写成 uint256，二者有类型声明冲突。Manifest 同时记录两种 topic0；T-003 应先用至少一条已知 factory 原始 log 的 topic0 裁定后再批量扫描。PairCreated 的 indexed 字段均一致（pair、tokenIn、tokenOut）。Pair 本身的 `SwappedExactAmountOut(sender indexed, receiver indexed, amountOut, amountInMax, amountIn, flashSwapData)` 应作为成交计数主源，以免漏掉不经 router 的直接调用；Router 的 `SwappedExactAmountOut(liquidationPair indexed, sender indexed, receiver indexed, amountOut, amountInMax, amountIn, deadline)` 可补执行上下文。完整地址、ABI 签名及 topic0 见 [T001_POOLTOGETHER_ADDRESSES.json](T001_POOLTOGETHER_ADDRESSES.json)。
+官方 factory 文档/区块浏览器 ABI 将 `targetAuctionPeriod` 标为 uint64；官方 Base subgraph YAML 却写成 uint256。已在 block 18474762 的 raw factory log 核验 topic0 为 uint64 版本 `0x57c71c…ed966`，故 subgraph YAML signature 与该部署原始事件不符。详见 JSON manifest 中的 raw log 证据。PairCreated 的 indexed 字段均一致（pair、tokenIn、tokenOut）。Pair 本身的 `SwappedExactAmountOut(sender indexed, receiver indexed, amountOut, amountInMax, amountIn, flashSwapData)` 应作为成交计数主源，以免漏掉不经 router 的直接调用；Router 的 `SwappedExactAmountOut(liquidationPair indexed, sender indexed, receiver indexed, amountOut, amountInMax, amountIn, deadline)` 可补执行上下文。完整地址、ABI 签名及 topic0 见 [T001_POOLTOGETHER_ADDRESSES.json](T001_POOLTOGETHER_ADDRESSES.json)。
 
 主要官方来源：
 

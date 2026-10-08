@@ -5,20 +5,31 @@
   "rate_limit_per_endpoint_rps": 0.5,
   "providers": {
     "alchemy_base_alias_RPC_BASE_ALCHEMY_HTTP": {
-      "calls_confirmed_from_visible_output": 11,
-      "method_breakdown": {"eth_getCode": 5, "eth_blockNumber": 5, "eth_chainId": 1},
+      "calls_confirmed_from_visible_output": 26,
+      "method_breakdown": {
+        "eth_getCode": 13,
+        "eth_blockNumber": 7,
+        "eth_chainId": 3,
+        "eth_getLogs": 3
+      },
       "verified_chain_id": "0x2105",
-      "notes": "No RPC URL or key recorded."
+      "notes": "No RPC URL or key recorded. Sanitized read evidence: /Volumes/My Passport/Local-Migrations/base-research-data/T-001/T001_RPC_EVIDENCE.json; replay probe script is adjacent."
     },
     "alchemy_op_alias_RPC_OP_ALCHEMY_HTTP": {
-      "calls_confirmed_from_visible_output": 5,
-      "method_breakdown": {"eth_getCode": 2, "eth_blockNumber": 2, "eth_chainId": 1},
+      "calls_confirmed_from_visible_output": 11,
+      "method_breakdown": {
+        "eth_getCode": 4,
+        "eth_blockNumber": 4,
+        "eth_chainId": 3
+      },
       "reported_chain_id": "0x2105",
       "notes": "Despite variable name, endpoint responds as Base chain 8453; no Optimism data conclusion drawn."
     },
     "public_base_mainnet.base.org": {
       "calls_confirmed_from_visible_output": 1,
-      "method_breakdown": {"eth_getCode": 1},
+      "method_breakdown": {
+        "eth_getCode": 1
+      },
       "result": "HTTP 403"
     },
     "public_mainnet.optimism.io": {
@@ -28,9 +39,15 @@
     "public_diagnostic_batch": {
       "attempted_calls_min": 8,
       "attempted_calls_max": 10,
-      "methods": ["eth_blockNumber", "eth_getCode", "eth_call", "eth_getLogs", "eth_chainId"],
+      "methods": [
+        "eth_blockNumber",
+        "eth_getCode",
+        "eth_call",
+        "eth_getLogs",
+        "eth_chainId"
+      ],
       "result": "tool returned no output; count range includes conditional eth_getLogs and follow-up chainId checks"
     }
   },
-  "accounting": "Counted successful visible Alchemy method calls and explicit public Base 403; two diagnostic attempts with silent tool output are conservatively disclosed as an attempted-call range instead of being omitted. Total submitted requests therefore 25-27, far below 3000."
+  "accounting": "Counted all visible Alchemy requests including the saved replay probe and raw PairCreated log verification; explicit public Base 403; two public diagnostic attempts with silent tool output are conservatively disclosed as an attempted-call range. Total submitted requests therefore 46-48, far below 3000."
 }
