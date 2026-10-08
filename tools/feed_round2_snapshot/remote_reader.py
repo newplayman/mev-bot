@@ -164,7 +164,7 @@ def main():
     requested = {os.path.relpath(p, ROOT) for stage in ("canary", "window") for p in
                  [os.path.join(ROOT,"run",stage,"state","events.jsonl"), os.path.join(ROOT,"run",stage,"state","ctl_trace.jsonl"),
                   os.path.join(ROOT,"run",stage,"diag","blockfinal_timing.jsonl"), os.path.join(ROOT,"run",stage,"engine.log"),
-                  os.path.join(ROOT,"run",stage,"bridge_out","runner_orders.jsonl")]} 
+                  os.path.join(ROOT,"run",stage,"bridge_out","runner_orders.jsonl")]}
     for stage in ("canary", "window"):
         requested.update(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(ROOT,"run",stage,"diag","engine_diag*.jsonl")))
     requested.add("bridge-state/ledger/receipt_ledger.jsonl")
