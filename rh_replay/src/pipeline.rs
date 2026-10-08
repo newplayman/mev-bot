@@ -519,6 +519,8 @@ pub struct Pipeline<'w> {
     key_to_pid: HashMap<String, PoolId>,
     // Immutable exporter membership only; ready-state filtering remains batch-local.
     pool_to_token_pairs: HashMap<PoolId, Vec<ExportedTokenPair>>,
+    // Immutable sorted exporter groups, shared by market-wide closure construction.
+    all_market_pool_groups: Vec<Vec<PoolId>>,
     eager_pools: HashSet<String>,
     eager_todo: Vec<String>,
     eager_retry: Vec<String>,
@@ -780,6 +782,10 @@ impl<'w> Pipeline<'w> {
         let mut eager_todo: Vec<String> = eager_pools.iter().cloned().collect();
         eager_todo.sort();
 
+        let all_market_pool_groups = wl.pair_to_pools.values().map(|pools| {
+            let mut pools = pools.clone(); pools.sort(); pools.dedup(); pools
+        }).collect();
+
         Self {
             cfg,
             wl,
@@ -809,6 +815,7 @@ impl<'w> Pipeline<'w> {
             rng: PyRandom::new(JITTER_SEED),
             key_to_pid,
             pool_to_token_pairs,
+            all_market_pool_groups,
             eager_pools,
             eager_todo,
             eager_retry: Vec::new(),
@@ -2074,11 +2081,14 @@ impl<'w> Pipeline<'w> {
         let mut touched = self.batch_touched_pools.take().unwrap();
         touched.extend(std::mem::take(&mut self.worker_dirty_pools));
         if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
-        if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
+        let market_wide = self.batch_market_changed;
+        if market_wide { touched.extend(self.store.states.keys().copied()); }
         self.batch_market_changed = false;
         result.touched_pools = touched.iter().copied().collect();
         result.touched_pools.sort();
-        let pairs = self.touched_pair_closure(&touched);
+        // Market-wide output remains complete even for same-value refreshes and errors.
+        // Only immutable grouping work is shared; no candidate, trace or gate is cached.
+        let pairs = if market_wide { self.market_pair_closure() } else { self.touched_pair_closure(&touched) };
         let mut blocked_pairs = Vec::new();
         if self.block_final_runtime_enabled {
             self.advance_window_coverage(batch.block())?;
@@ -2257,6 +2267,20 @@ impl<'w> Pipeline<'w> {
             "fee_bps_cheap_int":c.fee_bps_cheap_int,"fee_bps_expensive_int":c.fee_bps_expensive_int,
             "warmup":c.warmup,"dk":c.dk,"fp":c.fp,"gate_in_flight_at_estimate":c.gate_in_flight_at_estimate
         }));
+    }
+
+    fn market_pair_closure(&self) -> Vec<(PoolId, PoolId)> {
+        #[cfg(test)]
+        if self.reference_membership_scan {
+            return self.touched_pair_closure(&self.store.states.keys().copied().collect());
+        }
+        let mut result = std::collections::BTreeSet::new();
+        for group in &self.all_market_pool_groups {
+            // Filtering a sorted/deduplicated immutable group preserves pool-pair order.
+            let ready: Vec<_> = group.iter().copied().filter(|pid| self.store.states.contains_key(pid)).collect();
+            for i in 0..ready.len() { for j in i+1..ready.len() { result.insert((ready[i], ready[j])); } }
+        }
+        result.into_iter().collect()
     }
 
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
@@ -3378,6 +3402,78 @@ mod block_final_tests {
     }
 
     #[test]
+    fn block_final_market_closure_shared_release_benchmark() {
+        let Ok(path)=std::env::var("T023B_BENCH_WATCHLIST") else { return; };
+        let raw:serde_json::Value=serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let cfg=Config::default();let tiny=watchlist();
+        let mut source=Pipeline::new(&cfg,&tiny,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        source.apply_log_state(&sync(0xaa,1,2000));let template=source.store.states[&PoolId::Address([0xaa;20])].clone();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        for pid in wl.pool_meta.keys() {p.store.states.insert(*pid,template.clone());}
+        let touched=p.store.states.keys().copied().collect();
+        p.reference_membership_scan=true;let old=p.touched_pair_closure(&touched);
+        p.reference_membership_scan=false;assert_eq!(p.market_pair_closure(),old);
+        let mut samples=[Vec::new(),Vec::new()];
+        for i in 0..200 {
+            for mode in [i%2,(i+1)%2] {
+                let start=std::time::Instant::now();
+                let out=if mode==0 {p.reference_membership_scan=true;p.touched_pair_closure(&touched)} else {p.reference_membership_scan=false;p.market_pair_closure()};
+                std::hint::black_box(out);samples[mode].push(start.elapsed().as_nanos() as u64);
+            }
+        }
+        for v in &mut samples {v.sort();}
+        eprintln!("T023B_CLOSURE_BENCH {}",serde_json::json!({"ready_pools":p.store.states.len(),"pairs":old.len(),"n_each":200,
+            "old_p50_ns":samples[0][100],"old_p99_ns":samples[0][198],"shared_p50_ns":samples[1][100],"shared_p99_ns":samples[1][198],"scope":"closure construction only; synthetic ready states over exported run3 topology, no solver benchmark"}));
+    }
+
+    #[test]
+    fn block_final_market_wide_closure_matches_all_ready_subsets() {
+        let cfg=Config::default();let mut wl=watchlist();
+        let ids=[PoolId::Address([0xaa;20]),PoolId::Address([0xbb;20]),PoolId::Address([0xcc;20])];
+        let pair=*wl.pair_to_pools.keys().next().unwrap();
+        wl.pair_to_pools.insert(pair,vec![ids[2],ids[1],ids[0],ids[1]]);
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        let template=p.store.states[&ids[0]].clone();
+        for mask in 0..8 {
+            p.store.states.clear();
+            for (i,pid) in ids.iter().enumerate() {
+                if mask & (1<<i)!=0 { p.store.states.insert(*pid,template.clone()); }
+            }
+            let touched=p.store.states.keys().copied().collect();
+            p.reference_membership_scan=true;let old=p.touched_pair_closure(&touched);
+            p.reference_membership_scan=false;assert_eq!(p.market_pair_closure(),old,"ready mask {mask}");
+        }
+    }
+
+    #[test]
+    fn block_final_market_refresh_is_global_even_when_value_unchanged_or_failed() {
+        for fee in [Ok(42),Ok(43),Err("fixture failure".to_string())] {
+            let cfg=Config::default();let mut wl=watchlist();
+            let first=*wl.pair_to_pools.keys().next().unwrap();
+            let disconnected=([0x55;20],[0x66;20]);
+            let ids=[PoolId::Address([0xaa;20]),PoolId::Address([0xbb;20]),PoolId::Address([0xcc;20]),PoolId::Address([0xdd;20])];
+            wl.pair_to_pools.insert(first,vec![ids[0],ids[1]]);
+            wl.pair_to_pools.insert(disconnected,vec![ids[2],ids[3]]);
+            let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+            // Install unrelated ready states by copying fixture states: closure membership, not pricing.
+            p.apply_log_state(&sync(0xaa,1,2000));p.apply_log_state(&sync(0xbb,2,2000));
+            let state=p.store.states[&ids[0]].clone();p.store.states.insert(ids[2],state.clone());p.store.states.insert(ids[3],state);
+            p.market.base_fee_wei=Some(42);p.enable_block_final_runtime(99);
+            let (job_tx,_)=crossbeam_channel::unbounded();let (result_tx,result_rx)=crossbeam_channel::unbounded();p.set_worker_channels(job_tx,result_rx);
+            result_tx.send(WorkerResult::MarketRefs{id:Some(4),base_fee_wei:fee,wall:101.0}).unwrap();
+            let empty=p.evaluate_verified_batch(canonical_empty(100,2000)).unwrap();assert!(empty.evaluated_pairs.is_empty());assert!(p.worker_market_dirty);
+            let mut log=sync(0xaa,3,2100);log.block=101;
+            let result=p.evaluate_verified_batch(canonical_with_logs(vec![log],101,3000)).unwrap();
+            assert!(result.evaluated_pairs.contains(&(ids[2],ids[3])));
+            let restricted=p.touched_pair_closure(&[ids[0]].into_iter().collect());
+            assert!(!restricted.contains(&(ids[2],ids[3])),"state-only dirty would delete old unrelated pair/UNKNOWN output");
+            assert!(result.pair_traces.iter().any(|t|t.outcome==PairEvaluationOutcome::Unknown));
+        }
+    }
+
+    #[test]
     fn block_final_empty_batch_preserves_worker_dirty_until_real_anchor() {
         let cfg=Config::default();let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
@@ -3585,6 +3681,8 @@ mod block_final_tests {
         let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99); p.set_winner_dedup_on_sent(true);
         p.set_gate_in_flight_reader(Arc::new(|| false));
+        // Exercise the shared full-market closure against the old membership oracle.
+        old.worker_market_dirty=true; p.worker_market_dirty=true;
         let result=p.evaluate_verified_batch(batch(vec![
             sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000),
             sync_wide(0xbb,2,10_000_000_000_000_000_000,30_500_000_000),
