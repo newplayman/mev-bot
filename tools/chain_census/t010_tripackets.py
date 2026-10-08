@@ -15,11 +15,12 @@ import sys
 import json
 import argparse
 import hashlib
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Tuple, Optional
 from collections import defaultdict
 
 
-WETH_ARBITRUM = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1"
+WETH_RH = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
 NATIVE_ETH = "0x0000000000000000000000000000000000000000"
 
 
@@ -349,11 +350,11 @@ def generate_bi_directional_routes(
         return {
             "token_path": p_tokens + [p_tokens[0]],
             "hops": hops,
-            "contains_weth": (WETH_ARBITRUM in p_tokens),
-            "weth_address": WETH_ARBITRUM,
+            "contains_weth": (WETH_RH in p_tokens),
+            "weth_address": WETH_RH,
             "native_eth_address": NATIVE_ETH,
             "native_vs_weth_note": (
-                f"WETH ({WETH_ARBITRUM}) is standard ERC20 inside V3 pools; "
+                f"WETH ({WETH_RH}) is standard ERC20 inside V3 pools; "
                 f"Native ETH ({NATIVE_ETH}) requires wrap/unwrap adapter and cannot be directly transferred into V3 pool"
             )
         }
@@ -376,15 +377,15 @@ def generate_readonly_batch_plan(
     NO network RPC execution.
     """
     # 6 V3 getter selectors:
-    # slot0(): 0x3850c777
-    # liquidity(): 0x1a684256
+    # slot0(): 0x3850c7bd
+    # liquidity(): 0x1a686502
     # fee(): 0xddca3f43
     # tickSpacing(): 0xd0c93a7c
     # token0(): 0x0dfe1681
     # token1(): 0xd21220a7
     v3_getters = [
-        {"name": "slot0", "selector": "0x3850c777", "signature": "slot0()"},
-        {"name": "liquidity", "selector": "0x1a684256", "signature": "liquidity()"},
+        {"name": "slot0", "selector": "0x3850c7bd", "signature": "slot0()"},
+        {"name": "liquidity", "selector": "0x1a686502", "signature": "liquidity()"},
         {"name": "fee", "selector": "0xddca3f43", "signature": "fee()"},
         {"name": "tickSpacing", "selector": "0xd0c93a7c", "signature": "tickSpacing()"},
         {"name": "token0", "selector": "0x0dfe1681", "signature": "token0()"},
@@ -405,7 +406,7 @@ def generate_readonly_batch_plan(
                         "to": p_addr,
                         "data": g["selector"]
                     },
-                    "latest"
+                    {"blockHash": "{captured_header_hash}", "requireCanonical": True}
                 ],
                 "meta": {
                     "pool": p_addr,
@@ -617,7 +618,7 @@ def main():
                 "basis_sha256": basis_sha,
                 "watchlist_file": args.watchlist,
                 "watchlist_sha256": compute_sha256(args.watchlist),
-                "timestamp_utc": "2026-10-08T21:00:00Z"
+                "timestamp_utc": datetime.now(timezone.utc).isoformat()
             },
             "census_conservation": raw_stats,
             "verdict": status_verdict,
