@@ -108,6 +108,33 @@ impl ObservationSummary {
             self.is_complete = false;
         }
     }
+
+    /// Format diagnostic summary line for runner output.
+    /// Preserves existing prefix and field compatibility while appending
+    /// quiescence and residual uncertainty diagnostic indicators.
+    pub fn format_runner_summary(&self) -> String {
+        format!(
+            "SENDER_OBSERVATION_RUNNER_SUMMARY received={} written={} bytes={} queue_dropped={} cap_dropped={} write_errors={} cap_exceeded={} timed_out={} complete={} producer_quiesced={} residual_events_observed={} residual_count_unknown={} worker_counters_unknown={} scope=consumer_window",
+            self.total_received,
+            self.total_written,
+            self.bytes_written,
+            self.queue_dropped,
+            self.cap_dropped,
+            self.write_errors,
+            self.cap_exceeded,
+            self.timed_out,
+            self.is_complete,
+            self.producer_quiesced,
+            self.residual_events_observed,
+            self.residual_count_unknown,
+            self.worker_counters_unknown,
+        )
+    }
+}
+
+/// Helper function to format an observation summary for runner diagnostics.
+pub fn format_observation_summary(summary: &ObservationSummary) -> String {
+    summary.format_runner_summary()
 }
 
 #[derive(Debug)]

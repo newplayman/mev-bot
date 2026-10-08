@@ -2917,18 +2917,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     if let Some(mut runner) = observation_runner.take() {
         let obs_summary = runner.stop_and_drain(Duration::from_millis(1000));
-        eprintln!(
-            "SENDER_OBSERVATION_RUNNER_SUMMARY received={} written={} bytes={} queue_dropped={} cap_dropped={} write_errors={} cap_exceeded={} timed_out={} complete={}",
-            obs_summary.total_received,
-            obs_summary.total_written,
-            obs_summary.bytes_written,
-            obs_summary.queue_dropped,
-            obs_summary.cap_dropped,
-            obs_summary.write_errors,
-            obs_summary.cap_exceeded,
-            obs_summary.timed_out,
-            obs_summary.is_complete
-        );
+        eprintln!("{}", obs_summary.format_runner_summary());
     }
 
     #[cfg(feature = "live")]

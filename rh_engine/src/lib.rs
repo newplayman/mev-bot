@@ -32,8 +32,8 @@ pub use recording_rpc::{RecordingClient, RecordingRpc, SharedTapeRecorder};
 pub use runner::{run_engine, EngineMode, RunArgs};
 pub use safety::{assert_backdoor_build_is_offline, is_loopback_endpoint, verify_endpoint_loopback_if_test_bypasses};
 pub use sender_observation::{
-    start_observation_runner, ObservationConfig, ObservationError, ObservationRunner,
-    ObservationSummary, SafeObservationRecord,
+    format_observation_summary, start_observation_runner, ObservationConfig, ObservationError,
+    ObservationRunner, ObservationSummary, SafeObservationRecord,
 };
 pub use worker_pool::RpcWorkerPool;
 

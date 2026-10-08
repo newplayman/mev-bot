@@ -792,3 +792,202 @@ mod mock_tests {
         );
     }
 }
+
+mod diagnostic_formatter_tests {
+    use rh_engine::ObservationSummary;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    const ALLOWED_FIELDS: &[&str] = &[
+        "received",
+        "written",
+        "bytes",
+        "queue_dropped",
+        "cap_dropped",
+        "write_errors",
+        "cap_exceeded",
+        "timed_out",
+        "complete",
+        "producer_quiesced",
+        "residual_events_observed",
+        "residual_count_unknown",
+        "worker_counters_unknown",
+        "scope",
+    ];
+
+    fn parse_runner_summary(line: &str) -> BTreeMap<String, String> {
+        let prefix = "SENDER_OBSERVATION_RUNNER_SUMMARY ";
+        assert!(
+            line.starts_with(prefix),
+            "Diagnostic line must start with prefix '{}', got: {}",
+            prefix,
+            line
+        );
+        let payload = &line[prefix.len()..];
+        let mut fields = BTreeMap::new();
+        for token in payload.split_whitespace() {
+            let parts: Vec<&str> = token.splitn(2, '=').collect();
+            assert_eq!(parts.len(), 2, "Token must be key=value, got: {}", token);
+            let prev = fields.insert(parts[0].to_string(), parts[1].to_string());
+            assert!(
+                prev.is_none(),
+                "Duplicate key '{}' in diagnostic line",
+                parts[0]
+            );
+        }
+        fields
+    }
+
+    fn assert_strict_schema(fields: &BTreeMap<String, String>) {
+        // 1. Strict whitelist check: no arbitrary or sensitive fields emitted
+        let mut expected_set = BTreeSet::new();
+        for field in ALLOWED_FIELDS {
+            expected_set.insert(field.to_string());
+        }
+        let actual_set: BTreeSet<String> = fields.keys().cloned().collect();
+        assert_eq!(
+            actual_set, expected_set,
+            "Fields emitted must strictly match allowed diagnostic schema"
+        );
+
+        // 2. Closed scope requirement
+        assert_eq!(
+            fields.get("scope").map(|s| s.as_str()),
+            Some("consumer_window"),
+            "Diagnostic scope must explicitly be consumer_window"
+        );
+
+        // 3. Sensitive content leak check: ensure no URL, key, secret, payload, or path leaks
+        for (k, v) in fields {
+            for forbidden in &["http", "key", "secret", "ord_", "0x", "/"] {
+                assert!(
+                    !k.contains(forbidden) && !v.contains(forbidden),
+                    "Diagnostic output must not leak URLs, keys, secrets, payloads, orders, or paths: {}={}",
+                    k, v
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_formatter_normal_window_cannot_infer_finality() {
+        let summary = ObservationSummary {
+            total_received: 100,
+            total_written: 100,
+            bytes_written: 4096,
+            is_complete: true,
+            producer_quiesced: false,
+            timed_out: false,
+            residual_events_observed: 0,
+            residual_count_unknown: false,
+            worker_counters_unknown: false,
+            ..Default::default()
+        };
+
+        let line = summary.format_runner_summary();
+        let fields = parse_runner_summary(&line);
+        assert_strict_schema(&fields);
+
+        assert_eq!(fields.get("received").unwrap(), "100");
+        assert_eq!(fields.get("written").unwrap(), "100");
+        assert_eq!(fields.get("bytes").unwrap(), "4096");
+        assert_eq!(fields.get("complete").unwrap(), "true");
+        assert_eq!(fields.get("producer_quiesced").unwrap(), "false");
+        assert_eq!(fields.get("timed_out").unwrap(), "false");
+        assert_eq!(fields.get("residual_count_unknown").unwrap(), "false");
+        assert_eq!(fields.get("worker_counters_unknown").unwrap(), "false");
+        assert_eq!(fields.get("scope").unwrap(), "consumer_window");
+
+        // Semantic assertion: complete=true when producer_quiesced=false strictly does not infer session finality
+        assert!(
+            fields.get("complete").unwrap() == "true"
+                && fields.get("producer_quiesced").unwrap() == "false",
+            "Window complete does not imply session finality when producer_quiesced is false"
+        );
+    }
+
+    #[test]
+    fn test_formatter_timeout_unknown_counters_incomplete() {
+        let mut summary = ObservationSummary {
+            total_received: 10,
+            total_written: 0, // Detached before collecting counters
+            timed_out: true,
+            worker_counters_unknown: true,
+            residual_count_unknown: true,
+            producer_quiesced: false,
+            ..Default::default()
+        };
+        summary.finalize_completeness(true, false);
+
+        let line = rh_engine::format_observation_summary(&summary);
+        let fields = parse_runner_summary(&line);
+        assert_strict_schema(&fields);
+
+        assert_eq!(fields.get("timed_out").unwrap(), "true");
+        assert_eq!(fields.get("worker_counters_unknown").unwrap(), "true");
+        assert_eq!(fields.get("residual_count_unknown").unwrap(), "true");
+        assert_eq!(fields.get("complete").unwrap(), "false");
+        // Clarify zero misconception: total_written=0 is not confirmed zero writes when worker_counters_unknown is true
+        assert_eq!(fields.get("written").unwrap(), "0");
+    }
+
+    #[test]
+    fn test_formatter_residual_unknown_incomplete() {
+        let mut summary = ObservationSummary {
+            total_received: 50,
+            total_written: 50,
+            residual_events_observed: 8,
+            residual_count_unknown: true,
+            producer_quiesced: false,
+            ..Default::default()
+        };
+        summary.finalize_completeness(false, true);
+
+        let line = summary.format_runner_summary();
+        let fields = parse_runner_summary(&line);
+        assert_strict_schema(&fields);
+
+        assert_eq!(fields.get("residual_events_observed").unwrap(), "8");
+        assert_eq!(fields.get("residual_count_unknown").unwrap(), "true");
+        assert_eq!(fields.get("complete").unwrap(), "false");
+    }
+
+    #[test]
+    fn test_formatter_write_error_negative() {
+        let mut summary = ObservationSummary {
+            total_received: 20,
+            total_written: 15,
+            write_errors: 5,
+            ..Default::default()
+        };
+        summary.finalize_completeness(false, false);
+
+        let line = summary.format_runner_summary();
+        let fields = parse_runner_summary(&line);
+        assert_strict_schema(&fields);
+
+        assert_eq!(fields.get("write_errors").unwrap(), "5");
+        assert_eq!(fields.get("complete").unwrap(), "false");
+    }
+
+    #[test]
+    fn test_formatter_helper_function_parity() {
+        let summary = ObservationSummary {
+            total_received: 12,
+            total_written: 12,
+            bytes_written: 500,
+            queue_dropped: 1,
+            cap_dropped: 2,
+            write_errors: 0,
+            cap_exceeded: false,
+            timed_out: false,
+            producer_quiesced: true,
+            residual_events_observed: 0,
+            residual_count_unknown: false,
+            worker_counters_unknown: false,
+            is_complete: false,
+        };
+        let method_output = summary.format_runner_summary();
+        let helper_output = rh_engine::format_observation_summary(&summary);
+        assert_eq!(method_output, helper_output);
+    }
+}
