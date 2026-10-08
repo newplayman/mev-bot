@@ -484,6 +484,8 @@ pub struct SchedulerStats {
     pub best1_max_candidates_per_log: u64,
 }
 
+type ExportedTokenPair = ([u8; 20], [u8; 20]);
+
 pub struct Pipeline<'w> {
     pub cfg: &'w Config,
     pub wl: &'w RuntimeWatchlist,
@@ -498,6 +500,11 @@ pub struct Pipeline<'w> {
     pub v2_fee_table: V2FeeTable,
     pub clock: PipelineClock,
 
+    #[cfg(test)]
+    reference_membership_scan: bool,
+    #[cfg(test)]
+    candidate_probe: Vec<serde_json::Value>,
+
     // clock mirrors
     pub now_ns: u64,
     pub now_wall: f64,
@@ -510,6 +517,8 @@ pub struct Pipeline<'w> {
     // scheduler
     rng: PyRandom,
     key_to_pid: HashMap<String, PoolId>,
+    // Immutable exporter membership only; ready-state filtering remains batch-local.
+    pool_to_token_pairs: HashMap<PoolId, Vec<ExportedTokenPair>>,
     eager_pools: HashSet<String>,
     eager_todo: Vec<String>,
     eager_retry: Vec<String>,
@@ -743,6 +752,12 @@ impl<'w> Pipeline<'w> {
         let rpc_mode = rpc.is_some();
         let clock = PipelineClock::new(cfg.clock);
 
+        let mut pool_to_token_pairs: HashMap<PoolId, Vec<ExportedTokenPair>> = HashMap::new();
+        for (pair, pools) in &wl.pair_to_pools {
+            for pid in pools {
+                pool_to_token_pairs.entry(*pid).or_default().push(*pair);
+            }
+        }
         let mut key_to_pid = HashMap::new();
         for pid in wl.pool_meta.keys() {
             key_to_pid.insert(pid_key(pid), *pid);
@@ -768,6 +783,10 @@ impl<'w> Pipeline<'w> {
         Self {
             cfg,
             wl,
+            #[cfg(test)]
+            reference_membership_scan: false,
+            #[cfg(test)]
+            candidate_probe: Vec::new(),
             store,
             lss,
             rpc,
@@ -789,6 +808,7 @@ impl<'w> Pipeline<'w> {
             log_clock: None,
             rng: PyRandom::new(JITTER_SEED),
             key_to_pid,
+            pool_to_token_pairs,
             eager_pools,
             eager_todo,
             eager_retry: Vec::new(),
@@ -2089,7 +2109,9 @@ impl<'w> Pipeline<'w> {
             result.pair_traces.push(PairEvaluationTrace { pair:Self::trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
                 final_state_fingerprint:fingerprint_cache.pair_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
         }
-        let pairs: Vec<_> = pairs.into_iter().filter(|(a,b)| !blocked_pairs.iter().any(|((x,y),_)| x==a && y==b)).collect();
+        // Membership only: preserve both the original pair traversal and blocked trace order.
+        let blocked_membership: HashSet<_> = blocked_pairs.iter().map(|(pair, _)| *pair).collect();
+        let pairs: Vec<_> = pairs.into_iter().filter(|pair| !blocked_membership.contains(pair)).collect();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
         // while evaluation time is separately the verified completion time.
         match self.cfg.orders_per_log {
@@ -2121,6 +2143,18 @@ impl<'w> Pipeline<'w> {
                     let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     let pair = Self::trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
+                        #[cfg(test)]
+                        if let SignalOutcome::Candidate(c) = &outcome {
+                            // Complete semantic candidate inputs, before Best1 selection. Real Instant
+                            // instrumentation is not part of the existing deterministic replay schema.
+                            self.candidate_probe.push(serde_json::json!({
+                                "sig":c.sig,"res_debug":format!("{:?}",c.res),"quote":c.quote,"cached_tax_debug":format!("{:?}",c.cached_tax),
+                                "eff_hurdle":c.eff_hurdle,"eff_excess":c.eff_excess,
+                                "snap_c":c.snap_c,"snap_e":c.snap_e,"st_c_block":c.st_c_block,"st_e_block":c.st_e_block,
+                                "fee_bps_cheap_int":c.fee_bps_cheap_int,"fee_bps_expensive_int":c.fee_bps_expensive_int,
+                                "warmup":c.warmup,"dk":c.dk,"fp":c.fp,"gate_in_flight_at_estimate":c.gate_in_flight_at_estimate
+                            }));
+                        }
                         if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
                         let initial = match &outcome { SignalOutcome::Candidate(_) => PairEvaluationOutcome::Candidate,
                             SignalOutcome::Evaluated(_) => PairEvaluationOutcome::EvaluatedSignal };
@@ -2218,9 +2252,14 @@ impl<'w> Pipeline<'w> {
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
         // Follow the exported pair index by membership: metadata token normalization/sorting
         // need not equal the exporter's pair-key convention (notably native ETH aliases).
-        let token_pairs: std::collections::BTreeSet<_> = self.wl.pair_to_pools.iter()
-            .filter(|(_, pools)| pools.iter().any(|pid| touched.contains(pid)))
-            .map(|(pair, _)| *pair).collect();
+        let token_pairs: std::collections::BTreeSet<_> = touched.iter()
+            .filter_map(|pid| self.pool_to_token_pairs.get(pid))
+            .flat_map(|pairs| pairs.iter().copied()).collect();
+        #[cfg(test)]
+        let token_pairs = if self.reference_membership_scan {
+            self.wl.pair_to_pools.iter().filter(|(_, pools)| pools.iter().any(|pid| touched.contains(pid)))
+                .map(|(pair, _)| *pair).collect()
+        } else { token_pairs };
         let mut result = std::collections::BTreeSet::new();
         for pair in token_pairs {
             if let Some(pools) = self.wl.pair_to_pools.get(&pair) {
@@ -3190,6 +3229,44 @@ mod block_final_tests {
         assert!(p.batch_touched_pools.as_ref().unwrap().contains(&c));
     }
     #[test]
+    fn block_final_reverse_membership_matches_scan_for_all_touched_and_ready_subsets() {
+        let cfg = Config::default();
+        let mut wl = watchlist();
+        let pools: Vec<_> = (0xaa..=0xad).map(|a| PoolId::Address([a; 20])).collect();
+        let base_meta = wl.pool_meta[&pools[0]].clone();
+        for pid in &pools { wl.pool_meta.insert(*pid, base_meta.clone()); }
+        // Multiple exporter keys, repeated membership, alias-like reversed keys and empty group.
+        wl.pair_to_pools.clear();
+        wl.pair_to_pools.insert(([0; 20], [1; 20]), vec![pools[0], pools[1], pools[1], pools[2]]);
+        wl.pair_to_pools.insert(([1; 20], [0; 20]), vec![pools[1], pools[3]]);
+        wl.pair_to_pools.insert(([2; 20], [3; 20]), vec![]);
+        let mut p = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        for (i, addr) in (0xaa..=0xad).enumerate() { p.apply_log_state(&sync(addr, i as u64 + 1, 2000)); }
+        let states = p.store.states.clone();
+        for ready_mask in 0..16 {
+            p.store.states = states.iter().filter(|(pid, _)| pools.iter().position(|x| x == *pid)
+                .is_some_and(|i| ready_mask & (1 << i) != 0)).map(|(k,v)| (*k,v.clone())).collect();
+            for touched_mask in 0..32 {
+                let mut touched: HashSet<_> = pools.iter().enumerate().filter(|(i,_)| touched_mask & (1 << i) != 0)
+                    .map(|(_,pid)| *pid).collect();
+                if touched_mask & 16 != 0 { touched.insert(PoolId::Address([0xff;20])); }
+                let keys: std::collections::BTreeSet<_> = wl.pair_to_pools.iter()
+                    .filter(|(_, members)| members.iter().any(|pid| touched.contains(pid)))
+                    .map(|(key,_)| *key).collect();
+                let mut expected = std::collections::BTreeSet::new();
+                for key in keys {
+                    let mut ready: Vec<_> = wl.pair_to_pools[&key].iter().copied()
+                        .filter(|pid| p.store.states.contains_key(pid)).collect();
+                    ready.sort(); ready.dedup();
+                    for i in 0..ready.len() { for j in i+1..ready.len() { expected.insert((ready[i],ready[j])); } }
+                }
+                assert_eq!(p.touched_pair_closure(&touched), expected.into_iter().collect::<Vec<_>>(),
+                    "ready={ready_mask} touched={touched_mask}");
+            }
+        }
+    }
+
+    #[test]
     fn block_final_checkpoint_rejects_replay_epoch_and_clock_regression() {
         fn empty(block:u64,epoch:u64,ns:u64) -> crate::block_batch::VerifiedBlockBatch {
             let mut b=BlockBatchBuffer::new(block,[9;32],epoch,"fixture".into(),10,10000);
@@ -3473,6 +3550,10 @@ mod block_final_tests {
         let mut tax=TaxCache::default();
         for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0})); }
         let cfg=Config{orders_per_log:crate::config::OrdersPerLog::Best1,..Config::default()};
+        let mut old=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
+        old.reference_membership_scan=true;
+        old.enable_block_final_runtime(99); old.set_winner_dedup_on_sent(true);
+        old.set_gate_in_flight_reader(Arc::new(|| false));
         let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99); p.set_winner_dedup_on_sent(true);
         p.set_gate_in_flight_reader(Arc::new(|| false));
@@ -3481,6 +3562,22 @@ mod block_final_tests {
             sync_wide(0xbb,2,10_000_000_000_000_000_000,30_500_000_000),
             sync_wide(0xcc,3,10_000_000_000_000_000_000,30_000_000_000),
         ])).unwrap();
+        let old_result=old.evaluate_verified_batch(batch(vec![
+            sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000),
+            sync_wide(0xbb,2,10_000_000_000_000_000_000,30_500_000_000),
+            sync_wide(0xcc,3,10_000_000_000_000_000_000,30_000_000_000),
+        ])).unwrap();
+        let current_bytes=serde_json::to_vec(&serde_json::json!({"candidates":p.candidate_probe,
+            "pairs":result.evaluated_pairs,"traces":result.pair_traces,"signals":result.signals})).unwrap();
+        let reference_bytes=serde_json::to_vec(&serde_json::json!({"candidates":old.candidate_probe,
+            "pairs":old_result.evaluated_pairs,"traces":old_result.pair_traces,"signals":old_result.signals})).unwrap();
+        assert!(p.candidate_probe.len()>=2,"non-degenerate pre-Best1 complete candidate vector");
+        assert_eq!(current_bytes,reference_bytes,"complete ordered semantic candidates, all traces and signals");
+        if let Ok(dir)=std::env::var("T023_CANDIDATE_PROOF_DIR") {
+            let dir=std::path::Path::new(&dir);
+            std::fs::write(dir.join("positive-candidate-current.json"),&current_bytes).unwrap();
+            std::fs::write(dir.join("positive-candidate-reference.json"),&reference_bytes).unwrap();
+        }
         assert_eq!(result.evaluated_pairs.len(),3,"all unique pairs in the shared token bucket are evaluated");
         assert!(result.candidate_count>=2,"fixture must create competing real candidates: {:#?}",result.pair_traces);
         assert_eq!(result.suppressed_best1,result.candidate_count-1);
