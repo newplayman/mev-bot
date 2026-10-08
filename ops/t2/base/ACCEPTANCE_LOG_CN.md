@@ -103,3 +103,10 @@
 
 - 本轮实际读取INBOX R-004、首轮关闭报告、任务表和后续CLI；确认不返工旧225–242区间、不计旧luna失败、不升级模型，未重新计算旧台账。
 - `git merge-base --is-ancestor` 对T-005修正15ea0fb0、T-003b交付2ea52ecf均exit0。正式数据放行在首次T-005验收合并后，所有后续API走统一RpcPool。当前完整普查BLOCKED与裁决落实DONE分别报告，本次无新网络或重复测试。
+
+## R-005/R-006/R-007 夜间首检查点
+
+- `9813d740` SHA/diff/clean 与 REPORT-R007 实际核实；二级抽跑 JSONL 参数拒绝与 OP 不硬禁用两项，`2 passed, 26 deselected`。已合并，公共 OP PublicNode chainId=0xa/head/factory code4369bytes，Alchemy兜底=0xa；未发现 OP 正净利证据。
+- `e6012e75` 固定官方 UniswapX GET 与统一台账 diff 实际核实；二级抽跑对应 mock，`1 passed, 28 deselected`。已合并，T006 放行真实响应验证及有界被动采样，不把官方支持或 mock 当作实际采样成功。
+- T004 首轮 `8218cbc0` 尚未验收合并：其分析 JSON 明确 logIndex1382 为 caller→Morpho 的 USDC4111266280，与所称缺失等额 FlashLoan 归还直接冲突。已退回一次必要离线事实修正；同份 Transfer 表存在额外 WETH 余额使用，要求多资产净变化分析，不据此声称零本金正利润。
+- 台账覆盖已由 T004 确认误传 `.jsonl` 参数导致，坏文件原样备份并保留；新唯一段为 `shared/base_rpc_requests_20261008T1820.jsonl`（调用参数是同名 `.json` 快照路径）。旧669基线、覆盖期间未知增量、新段增量分开披露；不伪造旧行、不把累计低值当当前总量。

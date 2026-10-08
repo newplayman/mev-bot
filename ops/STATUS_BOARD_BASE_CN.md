@@ -15,3 +15,5 @@
 | t2-base | 2026-10-08T17:55:59Z | [DONE] R-002复核，T-002/T-002b已合并，无重复派发 | 固定UA的HTTP/REST/WS与既有补测证据已核实；无新增API请求 | OP按R-001等待更正；Blockscout/Flashblocks补测有失败证据，实际可达性仍不足 |
 | t2-base | 2026-10-08T18:03:06Z | [DONE] R-003落实，T-005公共优先小修已验收合并 | 普通方法清单缺项仍先公共，失败才Alchemy；8定向mock及二级2抽测通过；补记原reason | 修复无网络；OP等更正；既有免费源故障与完整净利证据不足不变，等INBOX |
 | t2-base | 2026-10-08T18:05:30Z | [DONE] R-004复核，首轮关闭与先T-005后T-003b已落实 | 统一RpcPool/台账、luna-medium；旧区间原样保留，无返工/升级/新网络 | T-003b完整历史与净利仍BLOCKED；断点52003937、免费源恢复/用户免费key与OP更正待决 |
+| t2-base | 2026-10-08T18:12Z | R-005收口；R-006夜间三条三级已启动；R-007撤销OP等待 | luna-medium：OP/PT t005_pool、Morpho t004_morpho、UniswapX t003b_blockscout，各独立树；18:42Z首检查点 | 免费key统一NIGHT_APPROVALS；不返工旧账；截止2026-10-09T01:00Z，实际正净利仍证据不足 |
+| t2-base | 2026-10-08T18:20Z | [DONE] OP路由/账本保护/订单GET验收合并，实际机会采样继续 | OP公共与兜底0xa，factory code4369bytes；T004单tx三清算待事实更正；T006无key官方GET真实采样已放行 | T004误传.jsonl覆盖旧事件，坏文件保留、新统一段启动；669旧基线与未知缺口披露；无已确认可达正净利 |

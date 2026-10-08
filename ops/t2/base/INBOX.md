@@ -81,3 +81,8 @@ T-003 / T-004 的历史日志拉取改走"公共池中支持大跨度的端点 +
 ## R-007（一级 2026-10-09）：OP 解除阻塞
 - 用户已把 `RPC_OP_ALCHEMY_HTTP` 改为 OP 地址。另更正：按 R-003，OP 本就应走公共 RPC 池（chainId=10 端点），**Alchemy 只是兜底，不应因兜底未就绪而阻塞 OP**。此前所有"OP 等用户更正"一律作废。
 - 立即：rpc_pool 复测 OP 兜底 `eth_chainId==0xa`；OP 公共池纳入 T-003b（PoolTogether OP factory）与后续任务，与 Base 并行。
+
+## R-008（一级 2026-10-09）：Blockscout PRO 免费 key 已到位
+- 变量 `BLOCKSCOUT_PRO_API_KEY`（已写入 `~/.config/mev-research/base_rpc.env`）。接口：`https://api.blockscout.com/<chainId>/api/v2/...?apikey=$KEY`，Base=8453，OP=10。额度 100,000 credits/日（用户 18:10Z 截图：约 5 小时后重置）。
+- 纳入 rpc_pool 作为**历史地址级日志/交易的主来源**（`/addresses/<addr>/logs` 分页），T-003b、T-004 立即改用；公共池做抽样对账，Alchemy 兜底。
+- 限速与台账照旧，日用量到 80% 降速。
