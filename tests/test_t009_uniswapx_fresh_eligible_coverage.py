@@ -1,10 +1,13 @@
 import os
 import json
 import tempfile
+from pathlib import Path
 import pytest
 
 from tools.chain_census.t009_uniswapx_fresh_eligible_coverage import (
     norm_addr,
+    is_valid_contract_addr,
+    parse_bool,
     resolve_token_for_amm,
     LocalMetadataUniverse,
     build_local_universe,
@@ -43,9 +46,11 @@ def test_direction_pair_indexing():
     universe = LocalMetadataUniverse(is_partial=True)
     tA = "0x1111111111111111111111111111111111111111"
     tB = "0x2222222222222222222222222222222222222222"
+    p1 = "0x1111111111111111111111111111111111111101"
+    p2 = "0x2222222222222222222222222222222222222202"
 
     # Pool 1 has tA as token0, tB as token1
-    universe.add_pool("0xpool1", {
+    universe.add_pool(p1, {
         "token0": tA,
         "token1": tB,
         "venue": "uniswap_v3",
@@ -53,7 +58,7 @@ def test_direction_pair_indexing():
     })
 
     # Pool 2 has tB as token0, tA as token1 (reverse direction)
-    universe.add_pool("0xpool2", {
+    universe.add_pool(p2, {
         "token0": tB,
         "token1": tA,
         "venue": "uniswap_v4",
@@ -64,13 +69,13 @@ def test_direction_pair_indexing():
     directs_ab = find_direct_pools(universe, tA, tB)
     assert len(directs_ab) == 2
     pool_ids_ab = {p["pool"] for p in directs_ab}
-    assert pool_ids_ab == {"0xpool1", "0xpool2"}
+    assert pool_ids_ab == {p1, p2}
 
     # Query direction B -> A
     directs_ba = find_direct_pools(universe, tB, tA)
     assert len(directs_ba) == 2
     pool_ids_ba = {p["pool"] for p in directs_ba}
-    assert pool_ids_ba == {"0xpool1", "0xpool2"}
+    assert pool_ids_ba == {p1, p2}
 
 
 def test_source_unsupported_and_category_classification():
@@ -79,6 +84,7 @@ def test_source_unsupported_and_category_classification():
     Ensures unrecognized factories/venues are marked as unknown_factory / UNSUPPORTED_UNKNOWN.
     """
     universe = LocalMetadataUniverse(is_partial=True)
+    p_addr = "0x9999999999999999999999999999999999999999"
     pool_data = {
         "token0": "0x1111111111111111111111111111111111111111",
         "token1": "0x2222222222222222222222222222222222222222",
@@ -86,11 +92,11 @@ def test_source_unsupported_and_category_classification():
         "factory": "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
         "fee": 100
     }
-    universe.add_pool("0xexotic", pool_data)
-    stored = universe.pools["0xexotic"]
+    universe.add_pool(p_addr, pool_data)
+    stored = universe.pools[p_addr]
     assert stored["category"] == "unknown_factory"
 
-    assessment = assess_engine_and_route_support(stored, universe_is_partial=True)
+    assessment = assess_engine_and_route_support(stored, universe)
     assert assessment["engine_protocol_support"] == "UNSUPPORTED_UNKNOWN"
 
 
@@ -102,23 +108,25 @@ def test_hook_missing_dependency():
     - Zero hook address -> hook_missing_dependency = False
     """
     v4_with_hook = {
+        "pool": "0x4444444444444444444444444444444444444444",
         "is_v4": True,
         "hooks": "0x9999999999999999999999999999999999999999",
         "venue": "uniswap_v4",
         "category": "v4_hooks"
     }
-    res_hooked = assess_engine_and_route_support(v4_with_hook, universe_is_partial=True)
+    res_hooked = assess_engine_and_route_support(v4_with_hook, True)
     assert res_hooked["hook_missing_dependency"] is True
     assert "HOOK_SPECIFIED" in res_hooked["hook_status"]
     assert any("hook_permissions" in dep for dep in res_hooked["state_dependencies"])
 
     v4_zero_hook = {
+        "pool": "0x5555555555555555555555555555555555555555",
         "is_v4": True,
         "hooks": ZERO_ADDRESS,
         "venue": "uniswap_v4",
         "category": "v4_hooks"
     }
-    res_zero = assess_engine_and_route_support(v4_zero_hook, universe_is_partial=True)
+    res_zero = assess_engine_and_route_support(v4_zero_hook, True)
     assert res_zero["hook_missing_dependency"] is False
     assert res_zero["hook_status"] == "ZERO_HOOKS_SINGLETON"
 
@@ -169,12 +177,12 @@ def test_missing_catalog_partial_universe():
     assert universe.is_partial is True
 
     pool = {
-        "pool": "0xpool1",
-        "token0": "0x1111111111111111111111111111111111111111",
-        "token1": "0x2222222222222222222222222222222222222222",
+        "pool": "0x1111111111111111111111111111111111111111",
+        "token0": "0x2222222222222222222222222222222222222222",
+        "token1": "0x3333333333333333333333333333333333333333",
         "venue": "uniswap_v3"
     }
-    assessment = assess_engine_and_route_support(pool, universe_is_partial=universe.is_partial)
+    assessment = assess_engine_and_route_support(pool, universe)
     assert assessment["tax_support"] == "UNKNOWN_NO_LOCAL_EVIDENCE"
 
 
@@ -182,14 +190,15 @@ def test_no_direct_v3_with_v4_direct():
     """
     Test 8: NOdirectV3+V4direct
     Direct missing V3 does not mean entire pair has no liquidity:
-    If a V4 direct pool exists, pair liquidity is present and flag is True.
+    If a V4 direct pool exists, pair metadata coverage is present.
     """
     universe = LocalMetadataUniverse(is_partial=True)
     tIn = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
     tOut = "0x45242320dbb855eea8fd36804c6487e10e97fcf9"
+    pV4 = "0x4444444444444444444444444444444444444444"
 
     # Add only a V4 pool (no V3 pool)
-    universe.add_pool("0xv4pool", {
+    universe.add_pool(pV4, {
         "token0": tIn,
         "token1": tOut,
         "venue": "uniswap_v4",
@@ -209,7 +218,7 @@ def test_no_direct_v3_with_v4_direct():
     assert cov["has_standard_v3_direct"] is False
     assert cov["has_v4_direct"] is True
     assert cov["direct_missing_v3_not_entire_pair_no_liquidity"] is True
-    assert "LIQUIDITY_PRESENT" in cov["liquidity_verdict"]
+    assert "LOCAL_METADATA_PRESENT" in cov["local_metadata_verdict"]
 
 
 def test_actual_two_hop_continuity():
@@ -221,16 +230,18 @@ def test_actual_two_hop_continuity():
     tIn = "0x1111111111111111111111111111111111111111"
     tOut = "0x3333333333333333333333333333333333333333"
     tMid = CANONICAL_WETH  # known mid
+    pA = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    pB = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
     # Pool 1: tIn <-> tMid
-    universe.add_pool("0xpoolA", {
+    universe.add_pool(pA, {
         "token0": tIn,
         "token1": tMid,
         "venue": "uniswap_v3",
         "fee": 3000
     })
     # Pool 2: tMid <-> tOut
-    universe.add_pool("0xpoolB", {
+    universe.add_pool(pB, {
         "token0": tMid,
         "token1": tOut,
         "venue": "uniswap_v4",
@@ -251,19 +262,25 @@ def test_actual_two_hop_continuity():
 def test_differentiate_installed_capability_from_planned_codepath():
     """
     Test 10: Installed engine capability vs planned codepath
-    Standard V3 is installed capability; V4/Ramses/V2 are planned codepaths.
+    Standard V3 with valid fee > 0 is installed capability; V4/Ramses/V2 are planned codepaths.
     """
     standard_v3_pool = {
+        "pool": "0x1111111111111111111111111111111111111111",
         "category": "standard_v3",
-        "venue": "uniswap_v3"
+        "venue": "uniswap_v3",
+        "fee": 3000
     }
     compat_v3_pool = {
+        "pool": "0x2222222222222222222222222222222222222222",
         "category": "compatible_v3",
-        "venue": "ramses_v3"
+        "venue": "ramses_v3",
+        "fee": 3000
     }
     v4_pool = {
+        "pool": "0x3333333333333333333333333333333333333333",
         "category": "v4_hooks",
-        "venue": "uniswap_v4"
+        "venue": "uniswap_v4",
+        "fee": 500
     }
 
     assert assess_engine_and_route_support(standard_v3_pool, True)["engine_protocol_support"] == "INSTALLED_CAPABILITY"
@@ -288,7 +305,6 @@ def test_degenerate_population_rate_verdict():
         "nonce_clear_at_pinned_head": True
     }
 
-    # Save to temp file retaining fixtures
     tmpdir = tempfile.mkdtemp(prefix="test_t009_census_")
     orders_file = os.path.join(tmpdir, "orders.json")
     with open(orders_file, "w") as f:
@@ -337,9 +353,9 @@ def test_actual_samples_live_integration():
     assert o1["order_hash"].startswith("0xae6a0923")
     assert o1["nonce_clear_at_pinned_head"] is True
     assert o1["coverage"]["direct_plans_count"] > 0
-    # Must have other_v3 / ramses_v3 / v4 pools
     assert o1["coverage"]["has_v4_direct"] is True
     assert o1["fill_evidence"]["joined"] is True
+    assert "LOCAL_METADATA_PRESENT" in o1["coverage"]["local_metadata_verdict"]
 
     # Order 2: 0x1810589f... Index -> ETH (0x0)
     o2 = orders[1]
@@ -350,3 +366,167 @@ def test_actual_samples_live_integration():
     assert o2["monetary_units"]["output"]["amm_routing_wrapped_proposal"] is True
     assert o2["coverage"]["has_standard_v3_direct"] is True
     assert o2["fill_evidence"]["joined"] is True
+    assert "LOCAL_METADATA_PRESENT" in o2["coverage"]["local_metadata_verdict"]
+
+
+def test_flip_extra_only_pool_watchlist_false():
+    """
+    Test 13 (FLIP): extraonlypool watchlistFalse
+    A pool present only in extra_registries must have watchlist_present == False.
+    """
+    tmpdir = tempfile.mkdtemp(prefix="test_t009_flip_extra_")
+    watchlist_file = os.path.join(tmpdir, "watchlist.json")
+    extra_file = os.path.join(tmpdir, "extra.json")
+
+    p_in_watch = "0x1111111111111111111111111111111111111111"
+    p_only_extra = "0x2222222222222222222222222222222222222222"
+    t0 = "0x3333333333333333333333333333333333333333"
+    t1 = "0x4444444444444444444444444444444444444444"
+
+    with open(watchlist_file, "w") as f:
+        json.dump({"pools": {p_in_watch: {"token0": t0, "token1": t1, "venue": "uniswap_v3"}}}, f)
+
+    with open(extra_file, "w") as f:
+        json.dump({"pools": {p_only_extra: {"token0": t0, "token1": t1, "venue": "uniswap_v3"}}}, f)
+
+    universe = build_local_universe(
+        watchlist_path=watchlist_file,
+        extra_registry_paths=[extra_file]
+    )
+
+    p_watch_info = universe.pools[p_in_watch]
+    p_extra_info = universe.pools[p_only_extra]
+
+    res_watch = assess_engine_and_route_support(p_watch_info, universe)
+    res_extra = assess_engine_and_route_support(p_extra_info, universe)
+
+    assert res_watch["watchlist_present"] is True
+    assert res_extra["watchlist_present"] is False  # Extra-only pool FLIPS to False
+
+
+def test_flip_default_missing_fee_and_decimals():
+    """
+    Test 14 (FLIP): defaultmissing
+    When pool fee or decimals are missing, fee is NOT defaulted to 0, decimals NOT defaulted to 18.
+    """
+    universe = LocalMetadataUniverse(is_partial=True)
+    p_addr = "0x1111111111111111111111111111111111111111"
+    t0 = "0x2222222222222222222222222222222222222222"
+    t1 = "0x3333333333333333333333333333333333333333"
+
+    # Pool with missing fee
+    universe.add_pool(p_addr, {
+        "token0": t0,
+        "token1": t1,
+        "venue": "uniswap_v3"
+        # No "fee" key
+    })
+    pool_stored = universe.pools[p_addr]
+    assert pool_stored["fee"] is None
+    assert pool_stored["fee_bps"] is None
+    assert pool_stored["fee_status"] == "UNKNOWN_FEE_MISSING"
+
+    # Token with missing decimals
+    universe.add_token(t0, {
+        "symbol": "NODEC",
+        "name": "No Decimals Token"
+        # No "decimals" key
+    })
+    token_stored = universe.tokens[t0]
+    assert token_stored["decimals"] == "UNKNOWN"
+    assert token_stored["decimals"] != 18  # Must not default to 18!
+
+
+def test_flip_bool_false_parsing():
+    """
+    Test 15 (FLIP): boolfalse
+    Boolean string 'false' / '0' / 'no' evaluates to False (not True like python bool('false')).
+    """
+    assert parse_bool("false") is False
+    assert parse_bool("FALSE") is False
+    assert parse_bool("0") is False
+    assert parse_bool("no") is False
+    assert parse_bool(False) is False
+
+    assert parse_bool("true") is True
+    assert parse_bool("1") is True
+    assert parse_bool("yes") is True
+    assert parse_bool(True) is True
+
+    # Pool with string "false" for is_v4
+    universe = LocalMetadataUniverse(is_partial=True)
+    p_addr = "0x1111111111111111111111111111111111111111"
+    universe.add_pool(p_addr, {
+        "token0": "0x2222222222222222222222222222222222222222",
+        "token1": "0x3333333333333333333333333333333333333333",
+        "venue": "custom_pool",
+        "is_v4": "false"  # String false
+    })
+    assert universe.pools[p_addr]["is_v4_hooks"] is False
+
+
+def test_flip_metadata_not_equal_liquidity_verdict():
+    """
+    Test 16 (FLIP): metadata!=liquidity
+    Presence of pool in local metadata generates LOCAL_METADATA_PRESENT,
+    explicitly NOT LIQUIDITY_PRESENT, disclaiming actual live execution ability.
+    """
+    universe = LocalMetadataUniverse(is_partial=True)
+    tIn = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    tOut = "0x45242320dbb855eea8fd36804c6487e10e97fcf9"
+    p_addr = "0x1111111111111111111111111111111111111111"
+
+    universe.add_pool(p_addr, {
+        "token0": tIn,
+        "token1": tOut,
+        "venue": "uniswap_v3",
+        "fee": 3000
+    })
+
+    order = {
+        "order_hash": "0xsample",
+        "input": {"token": tIn, "amount": "100"},
+        "outputs": [{"token": tOut, "amount": "200"}],
+        "nonce_clear_at_pinned_head": True
+    }
+    res = analyze_order_coverage(order, None, universe)
+    verdict = res["coverage"]["local_metadata_verdict"]
+
+    assert "LOCAL_METADATA_PRESENT" in verdict
+    assert "LIQUIDITY_PRESENT" not in verdict
+
+
+def test_flip_missing_or_zero_address_rejected():
+    """
+    Test 17 (FLIP): 缺addr0拒
+    Pool inputs with missing pool, token0, token1, or ZERO_ADDRESS must be rejected.
+    """
+    universe = LocalMetadataUniverse(is_partial=True)
+
+    # Missing pool address
+    rejected1 = universe.add_pool("", {
+        "token0": "0x1111111111111111111111111111111111111111",
+        "token1": "0x2222222222222222222222222222222222222222"
+    })
+    assert rejected1 is False
+
+    # Zero address pool
+    rejected2 = universe.add_pool(ZERO_ADDRESS, {
+        "token0": "0x1111111111111111111111111111111111111111",
+        "token1": "0x2222222222222222222222222222222222222222"
+    })
+    assert rejected2 is False
+
+    # Zero address token0
+    rejected3 = universe.add_pool("0x3333333333333333333333333333333333333333", {
+        "token0": ZERO_ADDRESS,
+        "token1": "0x2222222222222222222222222222222222222222"
+    })
+    assert rejected3 is False
+
+    # Identical token0 and token1
+    rejected4 = universe.add_pool("0x4444444444444444444444444444444444444444", {
+        "token0": "0x1111111111111111111111111111111111111111",
+        "token1": "0x1111111111111111111111111111111111111111"
+    })
+    assert rejected4 is False
