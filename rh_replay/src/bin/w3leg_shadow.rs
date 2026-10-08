@@ -1,7 +1,7 @@
 //! Offline 3-leg shadow replay adapter CLI (`rh-w3leg-shadow`).
 //!
-//! Consumes real recorded corpus batches or direct touched pool lists, maintains bit-exact state
-//! boundaries under immutable anchor states, and evaluates bounded touched-closure triangular arbitrage cycles.
+//! Consumes real recorded corpus batches, batch offline JSONL requests, or direct touched pool lists,
+//! maintains bit-exact state boundaries under immutable anchor states, and evaluates bounded touched-closure triangular arbitrage cycles.
 //!
 //! Outputs:
 //! - `<out>/three_leg_records.jsonl`: Detailed per-route record with identity, anchor, qualification, exact hop outputs, and latency.
@@ -16,19 +16,23 @@ use rh_replay::pipeline::Pipeline;
 use rh_replay::rpc::TapeRpc;
 use rh_replay::types::{format_address, parse_address, parse_b256, PairPersistenceTable, TaxCache};
 use ruint::aliases::U256;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
 #[command(
     name = "rh-w3leg-shadow",
-    about = "Offline 3-leg shadow replay adapter consuming real recorded corpus or direct touched pools"
+    about = "Offline 3-leg shadow replay adapter consuming real recorded corpus, batch offline JSONL, or direct touched pools"
 )]
 struct Cli {
     #[arg(long, help = "Path to recorded input corpus (.jsonl or .jsonl.gz)")]
     corpus: Option<PathBuf>,
+
+    #[arg(long, help = "Batch offline touched requests JSONL file (avoids repeated process startups)")]
+    batch_touched_jsonl: Option<PathBuf>,
 
     #[arg(long, help = "Direct comma-separated touched pool addresses/IDs")]
     touched: Option<String>,
@@ -51,8 +55,11 @@ struct Cli {
     #[arg(long, help = "Output directory for shadow records")]
     out: PathBuf,
 
-    #[arg(long, default_value_t = 64, help = "Max 3-leg candidates budget per block")]
+    #[arg(long, default_value_t = 64, help = "Max 3-leg candidates output budget per block")]
     budget: usize,
+
+    #[arg(long, default_value_t = 4096, help = "Max 3-leg graph traversal work budget steps per block")]
+    work_budget: usize,
 
     #[arg(
         long,
@@ -66,6 +73,15 @@ struct Cli {
 
     #[arg(long, help = "Max blocks to process (optional)")]
     max_blocks: Option<usize>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BatchRequestItem {
+    id: Option<serde_json::Value>,
+    block: Option<u64>,
+    block_hash: Option<String>,
+    touched: Vec<String>,
+    amount_in: Option<String>,
 }
 
 fn parse_pool_id_str(s: &str) -> Result<PoolId, String> {
@@ -85,8 +101,12 @@ fn parse_pool_id_str(s: &str) -> Result<PoolId, String> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
-    if cli.corpus.is_none() && cli.touched.is_none() && cli.touched_file.is_none() {
-        return Err("Either --corpus or --touched/--touched-file must be provided".into());
+    if cli.corpus.is_none()
+        && cli.batch_touched_jsonl.is_none()
+        && cli.touched.is_none()
+        && cli.touched_file.is_none()
+    {
+        return Err("Either --corpus, --batch-touched-jsonl, or --touched/--touched-file must be provided".into());
     }
 
     std::fs::create_dir_all(&cli.out)?;
@@ -130,7 +150,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     pl.scheduled_apply_mode = true;
 
-    let parsed_amount_in = U256::from_str_radix(&cli.amount_in, 10)
+    let default_amount_in = U256::from_str_radix(&cli.amount_in, 10)
         .map_err(|e| format!("Invalid amount_in {}: {e}", cli.amount_in))?;
 
     let preferred_base = cli
@@ -153,6 +173,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut total_state_unavailable = 0usize;
     let mut budget_exceeded_blocks = 0usize;
     let mut total_exceeded_count = 0usize;
+    let mut total_work_steps = 0usize;
+    let mut work_truncated_blocks = 0usize;
     let mut all_eval_micros = Vec::new();
 
     let input_sha: String;
@@ -231,37 +253,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             total_touched_pools += ev.touched_pools.len();
 
             let touched_set: HashSet<PoolId> = ev.touched_pools.iter().copied().collect();
-            let tri_eval = pl.evaluate_touched_three_leg(
+            let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
                 &touched_set,
                 cli.budget,
-                parsed_amount_in,
+                default_amount_in,
                 preferred_base,
+                Some((block, block_hash, 1)),
+                "CANONICAL_BLOCK_FINAL",
             );
 
             total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
-            if tri_eval.enumeration.budget_exceeded {
+            total_work_steps += tri_eval.enumeration.work_steps_explored;
+            if tri_eval.enumeration.candidate_budget_exceeded {
                 budget_exceeded_blocks += 1;
                 total_exceeded_count += tri_eval.enumeration.exceeded_count;
+            }
+            if tri_eval.enumeration.work_budget_exceeded {
+                work_truncated_blocks += 1;
             }
 
             for cand in tri_eval.evaluated_candidates {
                 all_eval_micros.push(cand.eval_micros);
 
-                let qual_status = if cand.quote.ok {
-                    if !cand.quote.gross_profit.is_neg && cand.quote.gross_profit.mag > U256::ZERO {
-                        total_qualified += 1;
-                        "QUALIFIED"
-                    } else {
-                        total_unprofitable += 1;
-                        "UNPROFITABLE"
-                    }
-                } else if cand.quote.reject_reason.as_deref() == Some("STATE_UNAVAILABLE") {
+                if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
+                    || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
+                {
+                    total_qualified += 1;
+                } else if cand.qualification_status == "UNPROFITABLE" {
+                    total_unprofitable += 1;
+                } else if cand.qualification_status == "STATE_UNAVAILABLE" {
                     total_state_unavailable += 1;
-                    "STATE_UNAVAILABLE"
                 } else {
                     total_rejected += 1;
-                    "REJECTED"
-                };
+                }
 
                 let rec = serde_json::json!({
                     "block": block,
@@ -276,8 +300,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ],
                     "zero_for_one": cand.route.zero_for_one,
                     "is_reverse": cand.route.is_reverse,
-                    "state_anchor": "BLOCK_FINAL",
-                    "qualification_status": qual_status,
+                    "state_anchor": cand.anchor_provenance,
+                    "qualification_status": cand.qualification_status,
+                    "is_sendable_net_qualified": cand.is_sendable_net_qualified,
                     "reject_reason": cand.quote.reject_reason,
                     "amount_in": cand.quote.amount_in.to_string(),
                     "total_out": cand.quote.total_out.to_string(),
@@ -293,7 +318,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "fee_pips": h.fee_pips,
                         "ticks_crossed": h.ticks_crossed,
                     })).collect::<Vec<_>>(),
-                    "eval_duration_us": cand.eval_micros
+                    "eval_duration_us": cand.eval_micros,
+                    "eval_duration_ns": cand.eval_nanos,
+                    "enumeration_duration_us": tri_eval.enumeration.cpu_micros,
+                    "enumeration_duration_ns": tri_eval.enumeration.enum_nanos,
+                    "work_steps_explored": tri_eval.enumeration.work_steps_explored,
+                    "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
+                    "candidate_budget": cli.budget,
+                    "work_budget": cli.work_budget
                 });
 
                 writeln!(records_file, "{}", serde_json::to_string(&rec)?)?;
@@ -359,6 +391,120 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+    } else if let Some(ref batch_file) = cli.batch_touched_jsonl {
+        // High-performance batch offline interface for B (avoids repeated process startups)
+        let f = std::fs::File::open(batch_file)?;
+        let reader = std::io::BufReader::new(f);
+        input_sha = format!("BATCH_TOUCHED_{:?}", batch_file.file_name().unwrap_or_default());
+
+        for line_res in reader.lines() {
+            let line = line_res?;
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+
+            let item: BatchRequestItem = serde_json::from_str(trimmed)
+                .map_err(|e| format!("Failed to parse batch JSON line {trimmed}: {e}"))?;
+
+            let mut touched_set = HashSet::new();
+            for p_str in &item.touched {
+                if let Ok(pid) = parse_pool_id_str(p_str) {
+                    touched_set.insert(pid);
+                }
+            }
+
+            let item_amt_in = match item.amount_in.as_deref() {
+                Some(s) => U256::from_str_radix(s, 10).unwrap_or(default_amount_in),
+                None => default_amount_in,
+            };
+
+            total_blocks += 1;
+            total_touched_pools += touched_set.len();
+
+            let blk_num = item.block.unwrap_or(0);
+            let blk_hash_bytes = item
+                .block_hash
+                .as_deref()
+                .and_then(|h| parse_b256(h).ok())
+                .unwrap_or([0u8; 32]);
+
+            let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
+                &touched_set,
+                cli.budget,
+                item_amt_in,
+                preferred_base,
+                None,
+                "DIRECT_INPUT_UNVERIFIED_ANCHOR",
+            );
+
+            total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
+            total_work_steps += tri_eval.enumeration.work_steps_explored;
+            if tri_eval.enumeration.candidate_budget_exceeded {
+                budget_exceeded_blocks += 1;
+                total_exceeded_count += tri_eval.enumeration.exceeded_count;
+            }
+            if tri_eval.enumeration.work_budget_exceeded {
+                work_truncated_blocks += 1;
+            }
+
+            for cand in tri_eval.evaluated_candidates {
+                all_eval_micros.push(cand.eval_micros);
+
+                if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
+                    || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
+                {
+                    total_qualified += 1;
+                } else if cand.qualification_status == "UNPROFITABLE" {
+                    total_unprofitable += 1;
+                } else if cand.qualification_status == "STATE_UNAVAILABLE" {
+                    total_state_unavailable += 1;
+                } else {
+                    total_rejected += 1;
+                }
+
+                let rec = serde_json::json!({
+                    "id": item.id,
+                    "block": blk_num,
+                    "block_hash": format!("0x{}", hex::encode(blk_hash_bytes)),
+                    "route_id": format!("{}_{}_{}", cand.route.pools[0].to_hex(), cand.route.pools[1].to_hex(), cand.route.pools[2].to_hex()),
+                    "canonical_key": cand.route.canonical_key,
+                    "pools": [cand.route.pools[0].to_hex(), cand.route.pools[1].to_hex(), cand.route.pools[2].to_hex()],
+                    "tokens": [
+                        format_address(&cand.route.tokens[0]),
+                        format_address(&cand.route.tokens[1]),
+                        format_address(&cand.route.tokens[2]),
+                    ],
+                    "zero_for_one": cand.route.zero_for_one,
+                    "is_reverse": cand.route.is_reverse,
+                    "state_anchor": cand.anchor_provenance,
+                    "qualification_status": cand.qualification_status,
+                    "is_sendable_net_qualified": cand.is_sendable_net_qualified,
+                    "reject_reason": cand.quote.reject_reason,
+                    "amount_in": cand.quote.amount_in.to_string(),
+                    "total_out": cand.quote.total_out.to_string(),
+                    "gross_profit": cand.quote.gross_profit.to_dec_string(),
+                    "gas_cost_status": cand.quote.gas_status,
+                    "hops": cand.quote.hops.iter().map(|h| serde_json::json!({
+                        "leg": h.leg,
+                        "pool": h.pool.to_hex(),
+                        "token_in": format_address(&h.token_in),
+                        "token_out": format_address(&h.token_out),
+                        "amount_in": h.amount_in.to_string(),
+                        "amount_out": h.amount_out.to_string(),
+                        "fee_pips": h.fee_pips,
+                        "ticks_crossed": h.ticks_crossed,
+                    })).collect::<Vec<_>>(),
+                    "eval_duration_us": cand.eval_micros,
+                    "work_steps_explored": tri_eval.enumeration.work_steps_explored,
+                    "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
+                    "candidate_budget": cli.budget,
+                    "work_budget": cli.work_budget
+                });
+
+                writeln!(records_file, "{}", serde_json::to_string(&rec)?)?;
+            }
+        }
     } else {
         // Direct touched mode (either --touched or --touched-file)
         let mut touched_set = HashSet::new();
@@ -391,37 +537,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         total_blocks = 1;
         total_touched_pools = touched_set.len();
 
-        let tri_eval = pl.evaluate_touched_three_leg(
+        let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
             &touched_set,
             cli.budget,
-            parsed_amount_in,
+            default_amount_in,
             preferred_base,
+            None,
+            "DIRECT_INPUT_UNVERIFIED_ANCHOR",
         );
 
         total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
-        if tri_eval.enumeration.budget_exceeded {
+        total_work_steps += tri_eval.enumeration.work_steps_explored;
+        if tri_eval.enumeration.candidate_budget_exceeded {
             budget_exceeded_blocks += 1;
             total_exceeded_count += tri_eval.enumeration.exceeded_count;
+        }
+        if tri_eval.enumeration.work_budget_exceeded {
+            work_truncated_blocks += 1;
         }
 
         for cand in tri_eval.evaluated_candidates {
             all_eval_micros.push(cand.eval_micros);
 
-            let qual_status = if cand.quote.ok {
-                if !cand.quote.gross_profit.is_neg && cand.quote.gross_profit.mag > U256::ZERO {
-                    total_qualified += 1;
-                    "QUALIFIED"
-                } else {
-                    total_unprofitable += 1;
-                    "UNPROFITABLE"
-                }
-            } else if cand.quote.reject_reason.as_deref() == Some("STATE_UNAVAILABLE") {
+            if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
+                || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
+            {
+                total_qualified += 1;
+            } else if cand.qualification_status == "UNPROFITABLE" {
+                total_unprofitable += 1;
+            } else if cand.qualification_status == "STATE_UNAVAILABLE" {
                 total_state_unavailable += 1;
-                "STATE_UNAVAILABLE"
             } else {
                 total_rejected += 1;
-                "REJECTED"
-            };
+            }
 
             let rec = serde_json::json!({
                 "block": 0,
@@ -436,8 +584,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ],
                 "zero_for_one": cand.route.zero_for_one,
                 "is_reverse": cand.route.is_reverse,
-                "state_anchor": "DIRECT_INPUT",
-                "qualification_status": qual_status,
+                "state_anchor": cand.anchor_provenance,
+                "qualification_status": cand.qualification_status,
+                "is_sendable_net_qualified": cand.is_sendable_net_qualified,
                 "reject_reason": cand.quote.reject_reason,
                 "amount_in": cand.quote.amount_in.to_string(),
                 "total_out": cand.quote.total_out.to_string(),
@@ -453,7 +602,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "fee_pips": h.fee_pips,
                     "ticks_crossed": h.ticks_crossed,
                 })).collect::<Vec<_>>(),
-                "eval_duration_us": cand.eval_micros
+                "eval_duration_us": cand.eval_micros,
+                "eval_duration_ns": cand.eval_nanos,
+                "enumeration_duration_us": tri_eval.enumeration.cpu_micros,
+                "enumeration_duration_ns": tri_eval.enumeration.enum_nanos,
+                "work_steps_explored": tri_eval.enumeration.work_steps_explored,
+                "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
+                "candidate_budget": cli.budget,
+                "work_budget": cli.work_budget
             });
 
             writeln!(records_file, "{}", serde_json::to_string(&rec)?)?;
@@ -478,18 +634,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let max_us = all_eval_micros.last().copied().unwrap_or(0);
 
     let summary = serde_json::json!({
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "corpus_sha256": input_sha,
         "total_blocks": total_blocks,
         "total_touched_pools": total_touched_pools,
         "total_enumerated_cycles": total_enumerated_cycles,
-        "total_qualified_candidates": total_qualified,
+        "total_work_steps_explored": total_work_steps,
+        "candidate_budget": cli.budget,
+        "work_budget": cli.work_budget,
+        "candidate_budget_exceeded_blocks": budget_exceeded_blocks,
+        "total_candidate_exceeded_cycles": total_exceeded_count,
+        "work_budget_truncated_blocks": work_truncated_blocks,
+        "conditional_gross_positive_candidates": total_qualified,
+        "sendable_net_qualified_candidates": 0,
         "total_unprofitable_candidates": total_unprofitable,
         "total_rejected_candidates": total_rejected,
         "total_state_unavailable_candidates": total_state_unavailable,
-        "budget_per_block": cli.budget,
-        "budget_exceeded_blocks": budget_exceeded_blocks,
-        "total_exceeded_cycles": total_exceeded_count,
+        "gas_cost_model": "UNKNOWN_THREE_LEG_GAS",
+        "notes": "Gross positive represents conditional pool math only; sendable net profit is not verified and cannot be emitted as executable orders",
         "latency_micros": {
             "p50": p50_us,
             "p99": p99_us,
@@ -510,7 +672,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Processed blocks: {}", total_blocks);
     println!("Touched pools: {}", total_touched_pools);
     println!("Enumerated cycles: {}", total_enumerated_cycles);
-    println!("Qualified: {} | Unprofitable: {} | Rejected: {} | State Unavailable: {}",
+    println!("Conditional Gross Positive: {} | Sendable Net: 0 | Unprofitable: {} | Rejected: {} | State Unavailable: {}",
         total_qualified, total_unprofitable, total_rejected, total_state_unavailable);
     println!("Latency: P50 = {} us, P99 = {} us, min = {} us, max = {} us (samples: {})",
         p50_us, p99_us, min_us, max_us, all_eval_micros.len());

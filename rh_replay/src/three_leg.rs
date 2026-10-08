@@ -142,14 +142,34 @@ impl ThreeLegCandidateRoute {
     }
 }
 
-/// Result of touched-closure 3-leg enumeration.
+/// Result of touched-closure 3-leg enumeration with separated candidate and work budgets.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ThreeLegEnumerationResult {
     pub candidates: Vec<ThreeLegCandidateRoute>,
+    /// Total cycles enumerated within explored work boundary.
+    /// If work budget is exceeded, this represents count up to truncation and is_exact_total_count will be false.
     pub total_enumerated: usize,
+    /// Candidate output budget limit (alias for candidate_budget).
     pub budget: usize,
+    /// Candidate output budget limit.
+    pub candidate_budget: usize,
     pub budget_exceeded: bool,
+    pub candidate_budget_exceeded: bool,
     pub exceeded_count: usize,
+    /// Bounded work budget guard (e.g. maximum edges/paths explored).
+    pub work_budget: usize,
+    /// Actual work steps explored during traversal.
+    pub work_steps_explored: usize,
+    /// Whether work budget was exceeded causing an early break.
+    pub work_budget_exceeded: bool,
+    /// Flag indicating that enumeration was truncated by the bounded work limit.
+    pub enumeration_truncated_by_work_limit: bool,
+    /// True only if full graph traversal completed without hitting work_budget.
+    pub is_exact_total_count: bool,
+    /// Measured CPU execution time for enumeration (microseconds).
+    pub cpu_micros: u64,
+    /// Measured CPU execution time for enumeration (nanoseconds).
+    pub enum_nanos: u64,
 }
 
 /// Edge in the token adjacency graph.
@@ -195,26 +215,45 @@ impl ThreeLegTokenGraph {
             });
         }
 
+        // Strict deterministic sorting of edge lists by pool ID hex and target token
+        for edges in adj.values_mut() {
+            edges.sort_by(|a, b| {
+                a.pool.to_hex().cmp(&b.pool.to_hex()).then_with(|| a.to_token.cmp(&b.to_token))
+            });
+        }
+
         Self {
             adj,
             pool_metas: ready_metas,
         }
     }
 
-    /// Enumerates all 3-leg cycles where at least one pool belongs to `touched`.
-    ///
-    /// Deduplication rules:
-    /// - Same-direction rotations: normalized to min-rotation canonical key and deduplicated.
-    /// - Opposite-direction cycles: preserved independently.
-    /// - Budget strictly enforced, with overflow count recorded.
+    /// Enumerates 3-leg cycles using default work budget of 4096 steps.
     pub fn enumerate_touched_cycles(
         &self,
         touched: &HashSet<PoolId>,
         budget: usize,
     ) -> ThreeLegEnumerationResult {
+        self.enumerate_touched_cycles_with_work_budget(touched, budget, 4096)
+    }
+
+    /// Enumerates all 3-leg cycles where at least one pool belongs to `touched`.
+    ///
+    /// Distinguishes candidate budget (max emitted candidates) from work budget (bounded work guard).
+    /// If work budget is exceeded, early breaks and records `enumeration_truncated_by_work_limit=true`
+    /// without falsely reporting an exact total_count.
+    pub fn enumerate_touched_cycles_with_work_budget(
+        &self,
+        touched: &HashSet<PoolId>,
+        candidate_budget: usize,
+        work_budget: usize,
+    ) -> ThreeLegEnumerationResult {
+        let start = std::time::Instant::now();
         let mut seen_canonical: BTreeSet<(String, bool)> = BTreeSet::new();
         let mut collected: Vec<ThreeLegCandidateRoute> = Vec::new();
         let mut total_count = 0usize;
+        let mut work_steps = 0usize;
+        let mut work_truncated = false;
 
         // Filter touched pools that exist in graph
         let mut valid_touched: Vec<PoolId> = touched
@@ -224,7 +263,7 @@ impl ThreeLegTokenGraph {
             .collect();
         valid_touched.sort(); // Deterministic iteration
 
-        for p_touch in valid_touched {
+        'outer: for p_touch in valid_touched {
             let meta0 = &self.pool_metas[&p_touch];
             let t_a = norm_token(meta0.token0);
             let t_b = norm_token(meta0.token1);
@@ -257,6 +296,12 @@ impl ThreeLegTokenGraph {
                     };
 
                     for edge2 in edges_from_end {
+                        work_steps += 1;
+                        if work_steps >= work_budget {
+                            work_truncated = true;
+                            break 'outer;
+                        }
+
                         let p2 = edge2.pool;
                         let close_tok = edge2.to_token;
 
@@ -278,10 +323,6 @@ impl ThreeLegTokenGraph {
                             [start_tok, mid_tok, end_tok, start_tok],
                         ) {
                             // Determine direction signature relative to canonical representation
-                            // To distinguish clockwise vs counter-clockwise:
-                            // The canonical order has canon_p0 -> canon_p1 -> canon_p2.
-                            // If this route's cycle follows canon_p0 -> canon_p1 -> canon_p2, is_reverse = false.
-                            // If this route follows canon_p0 -> canon_p2 -> canon_p1, is_reverse = true.
                             let is_rev = {
                                 let pools = candidate.pools;
                                 let mut min_idx = 0;
@@ -301,7 +342,7 @@ impl ThreeLegTokenGraph {
                             let dedup_key = (final_candidate.canonical_key.clone(), is_rev);
                             if seen_canonical.insert(dedup_key) {
                                 total_count += 1;
-                                if collected.len() < budget {
+                                if collected.len() < candidate_budget {
                                     collected.push(final_candidate);
                                 }
                             }
@@ -311,15 +352,26 @@ impl ThreeLegTokenGraph {
             }
         }
 
-        let budget_exceeded = total_count > budget;
-        let exceeded_count = total_count.saturating_sub(budget);
+        let enum_nanos = start.elapsed().as_nanos().max(1) as u64;
+        let cpu_micros = (enum_nanos + 999) / 1000;
+        let budget_exceeded = total_count > candidate_budget;
+        let exceeded_count = total_count.saturating_sub(candidate_budget);
 
         ThreeLegEnumerationResult {
             candidates: collected,
             total_enumerated: total_count,
-            budget,
+            budget: candidate_budget,
+            candidate_budget,
             budget_exceeded,
+            candidate_budget_exceeded: budget_exceeded,
             exceeded_count,
+            work_budget,
+            work_steps_explored: work_steps,
+            work_budget_exceeded: work_truncated,
+            enumeration_truncated_by_work_limit: work_truncated,
+            is_exact_total_count: !work_truncated,
+            cpu_micros,
+            enum_nanos,
         }
     }
 
@@ -388,12 +440,19 @@ impl ThreeLegTokenGraph {
     }
 }
 
-/// An evaluated three-leg candidate with exact quotation and timing.
+/// An evaluated three-leg candidate with exact quotation, anchor provenance, and timing.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ThreeLegEvaluatedCandidate {
     pub route: ThreeLegCandidateRoute,
     pub quote: rh_quote::ThreeLegQuoteResult,
     pub eval_micros: u64,
+    pub eval_nanos: u64,
+    /// Anchor provenance evidence: CANONICAL_BLOCK_FINAL, INHERITED_CANONICAL, or DIRECT_INPUT_UNVERIFIED_ANCHOR.
+    pub anchor_provenance: String,
+    /// Explicit qualification status: CONDITIONAL_GROSS_POSITIVE, REJECTED, STATE_UNAVAILABLE, or UNPROFITABLE.
+    pub qualification_status: String,
+    /// Strictly false for 3-leg because gas cost is UNKNOWN_THREE_LEG_GAS and contract integration is pending.
+    pub is_sendable_net_qualified: bool,
 }
 
 /// Batch-level three-leg evaluation container.
@@ -404,4 +463,8 @@ pub struct ThreeLegBatchEvaluation {
     pub qualified_count: usize,
     pub state_unavailable_count: usize,
     pub total_eval_micros: u64,
+    pub total_eval_nanos: u64,
+    pub batch_total_micros: u64,
+    pub batch_total_nanos: u64,
+    pub anchor_provenance: String,
 }

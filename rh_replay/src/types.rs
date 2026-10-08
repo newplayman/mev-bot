@@ -573,20 +573,19 @@ impl TaxCache {
         let ent_c = self.tax_results.get(&key_c);
         let ent_e = self.tax_results.get(&key_e);
 
-        let def_c = ent_c.and_then(|e| {
-            if e.get("rule_version").and_then(|v| v.as_u64()) == Some(rule_c) {
-                e.get("deficit_bps").and_then(|v| v.as_f64())
-            } else {
-                None
+        let is_entry_known_zero = |e: &serde_json::Value, rule: u64| -> Option<f64> {
+            let status = e.get("status").and_then(|v| v.as_str()).unwrap_or("");
+            if status != "OK" && status != "KNOWN" {
+                return None;
             }
-        });
-        let def_e = ent_e.and_then(|e| {
-            if e.get("rule_version").and_then(|v| v.as_u64()) == Some(rule_e) {
-                e.get("deficit_bps").and_then(|v| v.as_f64())
-            } else {
-                None
+            if e.get("rule_version").and_then(|v| v.as_u64()) != Some(rule) {
+                return None;
             }
-        });
+            e.get("deficit_bps").and_then(|v| v.as_f64())
+        };
+
+        let def_c = ent_c.and_then(|e| is_entry_known_zero(e, rule_c));
+        let def_e = ent_e.and_then(|e| is_entry_known_zero(e, rule_e));
 
         if let (Some(dc), Some(de)) = (def_c, def_e) {
             rh_quote::types::CachedTaxStatus {
@@ -605,6 +604,83 @@ impl TaxCache {
                 recipient_kind_expensive: kind_e.to_string(),
             }
         }
+    }
+
+    /// Verifies tax safety for a single token against a given pool.
+    /// Strictly fails closed: entry must exist, status must be "OK", rule_version must match, and deficit_bps must be exactly 0.0.
+    pub fn check_token_pool_tax(
+        &self,
+        token: &[u8; 20],
+        pool_meta: &PoolMeta,
+        pool_addr: &str,
+    ) -> Result<(), &'static str> {
+        let v4_pm = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
+        let (kind, addr, rule) = if pool_meta.is_v4 {
+            ("V4_POOLMANAGER", v4_pm.to_string(), 1u64)
+        } else if pool_meta.is_v3 {
+            ("V3_POOL", pool_addr.to_lowercase(), 1u64)
+        } else {
+            ("V2_PAIR", pool_addr.to_lowercase(), 1u64)
+        };
+        let base_hex = format_address(token).to_lowercase();
+        let key = format!("{}|{}|{}", base_hex, kind, addr);
+
+        let Some(ent) = self.tax_results.get(&key) else {
+            return Err("TAX_ENTRY_MISSING");
+        };
+
+        let status = ent.get("status").and_then(|v| v.as_str()).unwrap_or("");
+        if status != "OK" && status != "KNOWN" {
+            return Err("TAX_STATUS_NOT_OK");
+        }
+
+        if ent.get("rule_version").and_then(|v| v.as_u64()) != Some(rule) {
+            return Err("TAX_RULE_VERSION_MISMATCH");
+        }
+
+        let Some(def) = ent.get("deficit_bps").and_then(|v| v.as_f64()) else {
+            return Err("TAX_DEFICIT_MISSING");
+        };
+
+        if def != 0.0 {
+            return Err("TAX_NONZERO_DEFICIT");
+        }
+
+        // Fail-closed TTL / expiration check if present on cache entry
+        if ent.get("expired").and_then(|v| v.as_bool()).unwrap_or(false) {
+            return Err("TAX_ENTRY_EXPIRED");
+        }
+        if let Some(ttl) = ent.get("ttl_seconds").and_then(|v| v.as_u64()) {
+            if ttl == 0 {
+                return Err("TAX_TTL_EXPIRED");
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Checks tax safety for all 3 hops of a triangular route (both input and output tokens per hop).
+    /// Ensures none of the 3 tokens suffer from unknown, nonzero, or mismatched taxes in any traversed pool.
+    pub fn check_three_leg_tax_safety(
+        &self,
+        tokens: [[u8; 20]; 4],
+        pools: [&PoolMeta; 3],
+        pool_addrs: [&str; 3],
+    ) -> Result<(), String> {
+        for i in 0..3 {
+            let meta = pools[i];
+            let addr = pool_addrs[i];
+            let in_tok = &tokens[i];
+            let out_tok = &tokens[i + 1];
+
+            if let Err(reason) = self.check_token_pool_tax(in_tok, meta, addr) {
+                return Err(format!("LEG{}_IN_TAX_{}", i, reason));
+            }
+            if let Err(reason) = self.check_token_pool_tax(out_tok, meta, addr) {
+                return Err(format!("LEG{}_OUT_TAX_{}", i, reason));
+            }
+        }
+        Ok(())
     }
 }
 

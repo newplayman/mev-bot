@@ -2659,11 +2659,13 @@ impl<'w> Pipeline<'w> {
             }
         }
         if self.cfg.enable_three_leg {
-            let tri_eval = self.evaluate_touched_three_leg(
+            let tri_eval = self.evaluate_touched_three_leg_with_provenance(
                 &touched,
                 self.cfg.max_three_leg_budget,
                 ruint::aliases::U256::from(10u128.pow(18)),
                 None,
+                Some((batch.block(), batch.block_hash(), batch.epoch())),
+                "CANONICAL_BLOCK_FINAL",
             );
             result.three_leg_eval = Some(tri_eval);
         }
@@ -2762,12 +2764,34 @@ impl<'w> Pipeline<'w> {
     }
 
     /// Bounded touched-pool 3-leg closure enumeration and exact shadow quoting.
+    /// Bounded touched-pool 3-leg closure enumeration and exact shadow quoting with default direct anchor.
     pub fn evaluate_touched_three_leg(
         &self,
         touched: &HashSet<PoolId>,
         budget: usize,
         amount_in: ruint::aliases::U256,
         preferred_base_token: Option<[u8; 20]>,
+    ) -> crate::three_leg::ThreeLegBatchEvaluation {
+        self.evaluate_touched_three_leg_with_provenance(
+            touched,
+            budget,
+            amount_in,
+            preferred_base_token,
+            None,
+            "DIRECT_INPUT_UNVERIFIED_ANCHOR",
+        )
+    }
+
+    /// Evaluates 3-leg candidates with explicit block context and provenance validation.
+    /// Strictly rejects missing, future, stale Ramses fee, unverified V2 fee, or unknown tax states.
+    pub fn evaluate_touched_three_leg_with_provenance(
+        &self,
+        touched: &HashSet<PoolId>,
+        budget: usize,
+        amount_in: ruint::aliases::U256,
+        preferred_base_token: Option<[u8; 20]>,
+        block_ctx: Option<(u64, [u8; 32], u64)>,
+        anchor_label: &str,
     ) -> crate::three_leg::ThreeLegBatchEvaluation {
         let start = std::time::Instant::now();
         let token_graph = crate::three_leg::ThreeLegTokenGraph::build(&self.wl.pool_meta);
@@ -2776,6 +2800,7 @@ impl<'w> Pipeline<'w> {
         let mut evaluated = Vec::with_capacity(enum_res.candidates.len());
         let mut qualified = 0;
         let mut state_unavailable = 0;
+        let mut total_eval_nanos = 0u64;
 
         for cand in &enum_res.candidates {
             let eval_start = std::time::Instant::now();
@@ -2793,7 +2818,9 @@ impl<'w> Pipeline<'w> {
             let s2_opt = self.store.states.get(&route.pools[2]);
 
             if s0_opt.is_none() || s1_opt.is_none() || s2_opt.is_none() {
-                let eval_micros = eval_start.elapsed().as_micros() as u64;
+                let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+                let eval_micros = (eval_nanos + 999) / 1000;
+                total_eval_nanos += eval_nanos;
                 state_unavailable += 1;
                 evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
                     route,
@@ -2805,6 +2832,10 @@ impl<'w> Pipeline<'w> {
                         ..Default::default()
                     },
                     eval_micros,
+                    eval_nanos,
+                    anchor_provenance: anchor_label.to_string(),
+                    qualification_status: "STATE_UNAVAILABLE".to_string(),
+                    is_sendable_net_qualified: false,
                 });
                 continue;
             }
@@ -2812,6 +2843,121 @@ impl<'w> Pipeline<'w> {
             let s0 = s0_opt.unwrap();
             let s1 = s1_opt.unwrap();
             let s2 = s2_opt.unwrap();
+
+            // Anchor Provenance Fence:
+            // 1. If canonical block context is provided, enforce hash integrity and reject future blocks.
+            // 2. Distinguish CANONICAL_BLOCK_FINAL (all updated at curr_block) from INHERITED_CANONICAL (valid prior blocks <= curr_block).
+            let candidate_provenance = if let Some((curr_block, block_hash, _epoch)) = block_ctx {
+                if anchor_label != "DIRECT_INPUT_UNVERIFIED_ANCHOR" && block_hash == [0u8; 32] {
+                    let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+                    let eval_micros = (eval_nanos + 999) / 1000;
+                    total_eval_nanos += eval_nanos;
+                    evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                        route,
+                        quote: rh_quote::ThreeLegQuoteResult {
+                            ok: false,
+                            reject_reason: Some("CANONICAL_HASH_MISMATCH".to_string()),
+                            amount_in,
+                            gas_status: "UNKNOWN_THREE_LEG_GAS".to_string(),
+                            ..Default::default()
+                        },
+                        eval_micros,
+                        eval_nanos,
+                        anchor_provenance: anchor_label.to_string(),
+                        qualification_status: "REJECTED".to_string(),
+                        is_sendable_net_qualified: false,
+                    });
+                    continue;
+                }
+
+                if s0.block_number > curr_block || s1.block_number > curr_block || s2.block_number > curr_block {
+                    let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+                    let eval_micros = (eval_nanos + 999) / 1000;
+                    total_eval_nanos += eval_nanos;
+                    state_unavailable += 1;
+                    evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                        route,
+                        quote: rh_quote::ThreeLegQuoteResult {
+                            ok: false,
+                            reject_reason: Some("STATE_FUTURE_BLOCK_VIOLATION".to_string()),
+                            amount_in,
+                            gas_status: "UNKNOWN_THREE_LEG_GAS".to_string(),
+                            ..Default::default()
+                        },
+                        eval_micros,
+                        eval_nanos,
+                        anchor_provenance: anchor_label.to_string(),
+                        qualification_status: "REJECTED".to_string(),
+                        is_sendable_net_qualified: false,
+                    });
+                    continue;
+                }
+
+                if anchor_label == "DIRECT_INPUT_UNVERIFIED_ANCHOR" {
+                    "DIRECT_INPUT_UNVERIFIED_ANCHOR".to_string()
+                } else if s0.block_number == curr_block && s1.block_number == curr_block && s2.block_number == curr_block {
+                    "CANONICAL_BLOCK_FINAL".to_string()
+                } else {
+                    "INHERITED_CANONICAL".to_string()
+                }
+            } else {
+                "DIRECT_INPUT_UNVERIFIED_ANCHOR".to_string()
+            };
+
+            // Check Ramses / On-chain dynamic fee freshness
+            let mut onchain_fee_reject = None;
+            for (idx, pid) in route.pools.iter().enumerate() {
+                let meta = &self.wl.pool_meta[pid];
+                let is_v3_onchain = meta.is_v3 && self.wl.pool_props.get(pid)
+                    .and_then(|p| p.venue.as_ref())
+                    .is_some_and(|v| self.wl.v3_onchain_venues.contains(&v.to_lowercase()));
+                if is_v3_onchain {
+                    let key = pid_key(pid);
+                    let win_opt = self.lss.windows.get(&key);
+                    match win_opt {
+                        Some(w) => {
+                            if w.window.onchain_fee_pips.is_none() {
+                                onchain_fee_reject = Some(format!("LEG{}_RAMSES_ONCHAIN_FEE_MISSING", idx));
+                                break;
+                            }
+                            let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
+                            match w.window.fee_last_confirmed_monotonic_ns {
+                                Some(last) if (self.now_ns as i128 - last as i128) <= max_age_ns => {}
+                                _ => {
+                                    onchain_fee_reject = Some(format!("LEG{}_RAMSES_ONCHAIN_FEE_STALE", idx));
+                                    break;
+                                }
+                            }
+                        }
+                        None => {
+                            onchain_fee_reject = Some(format!("LEG{}_RAMSES_NO_WINDOW", idx));
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if let Some(reason) = onchain_fee_reject {
+                let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+                let eval_micros = (eval_nanos + 999) / 1000;
+                total_eval_nanos += eval_nanos;
+                evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                    route,
+                    quote: rh_quote::ThreeLegQuoteResult {
+                        ok: false,
+                        reject_reason: Some(reason),
+                        amount_in,
+                        gas_status: "UNKNOWN_THREE_LEG_GAS".to_string(),
+                        ..Default::default()
+                    },
+                    eval_micros,
+                    eval_nanos,
+                    anchor_provenance: candidate_provenance,
+                    qualification_status: "REJECTED".to_string(),
+                    is_sendable_net_qualified: false,
+                });
+                continue;
+            }
 
             let qm0 = crate::replay::to_quote_meta(route.pools[0], p0);
             let qm1 = crate::replay::to_quote_meta(route.pools[1], p1);
@@ -2825,6 +2971,38 @@ impl<'w> Pipeline<'w> {
                 }
             }
 
+            // Strict 3-hop input & output tax check across all traversed pools
+            let p_addrs = [
+                qm0.pool.to_hex(),
+                qm1.pool.to_hex(),
+                qm2.pool.to_hex(),
+            ];
+            if let Err(reason) = self.tax_cache.check_three_leg_tax_safety(
+                route.tokens,
+                [p0, p1, p2],
+                [&p_addrs[0], &p_addrs[1], &p_addrs[2]],
+            ) {
+                let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+                let eval_micros = (eval_nanos + 999) / 1000;
+                total_eval_nanos += eval_nanos;
+                evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
+                    route,
+                    quote: rh_quote::ThreeLegQuoteResult {
+                        ok: false,
+                        reject_reason: Some(reason),
+                        amount_in,
+                        gas_status: "UNKNOWN_THREE_LEG_GAS".to_string(),
+                        ..Default::default()
+                    },
+                    eval_micros,
+                    eval_nanos,
+                    anchor_provenance: candidate_provenance,
+                    qualification_status: "REJECTED".to_string(),
+                    is_sendable_net_qualified: false,
+                });
+                continue;
+            }
+
             let tax_check = |tok: [u8; 20], meta: &rh_quote::types::PoolQuoteMeta| -> bool {
                 let v4_pm = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
                 let (kind, addr, rule) = if meta.is_v4 {
@@ -2836,6 +3014,10 @@ impl<'w> Pipeline<'w> {
                 };
                 let key = format!("{}|{}|{}", crate::types::format_address(&tok).to_lowercase(), kind, addr);
                 if let Some(ent) = self.tax_cache.tax_results.get(&key) {
+                    let status = ent.get("status").and_then(|v| v.as_str()).unwrap_or("");
+                    if status != "OK" && status != "KNOWN" {
+                        return false;
+                    }
                     if let Some(rv) = ent.get("rule_version").and_then(|v: &serde_json::Value| v.as_u64()) {
                         if rv == rule {
                             return ent.get("deficit_bps").and_then(|v: &serde_json::Value| v.as_f64()) == Some(0.0);
@@ -2850,31 +3032,57 @@ impl<'w> Pipeline<'w> {
                 route.tokens,
                 [s0, s1, s2],
                 &quote_windows,
-                None,
+                Some(&self.v2_fee_table),
                 amount_in,
                 false,
                 tax_check,
             );
 
-            if quote_res.ok && !quote_res.gross_profit.is_neg && quote_res.gross_profit.mag > ruint::aliases::U256::ZERO {
-                qualified += 1;
-            }
+            let qual_status = if quote_res.ok {
+                if !quote_res.gross_profit.is_neg && quote_res.gross_profit.mag > ruint::aliases::U256::ZERO {
+                    qualified += 1;
+                    if candidate_provenance == "CANONICAL_BLOCK_FINAL" || candidate_provenance == "INHERITED_CANONICAL" {
+                        "CONDITIONAL_GROSS_POSITIVE".to_string()
+                    } else {
+                        "CONDITIONAL_DIRECT_INPUT_CANDIDATE".to_string()
+                    }
+                } else {
+                    "UNPROFITABLE".to_string()
+                }
+            } else if quote_res.reject_reason.as_deref() == Some("STATE_UNAVAILABLE") {
+                state_unavailable += 1;
+                "STATE_UNAVAILABLE".to_string()
+            } else {
+                "REJECTED".to_string()
+            };
 
-            let eval_micros = eval_start.elapsed().as_micros() as u64;
+            let eval_nanos = eval_start.elapsed().as_nanos().max(1) as u64;
+            let eval_micros = (eval_nanos + 999) / 1000;
+            total_eval_nanos += eval_nanos;
             evaluated.push(crate::three_leg::ThreeLegEvaluatedCandidate {
                 route,
                 quote: quote_res,
                 eval_micros,
+                eval_nanos,
+                anchor_provenance: candidate_provenance,
+                qualification_status: qual_status,
+                is_sendable_net_qualified: false,
             });
         }
 
-        let total_eval_micros = start.elapsed().as_micros() as u64;
+        let batch_total_nanos = start.elapsed().as_nanos().max(1) as u64;
+        let batch_total_micros = (batch_total_nanos + 999) / 1000;
+        let total_eval_micros = (total_eval_nanos + 999) / 1000;
         crate::three_leg::ThreeLegBatchEvaluation {
             enumeration: enum_res,
             evaluated_candidates: evaluated,
             qualified_count: qualified,
             state_unavailable_count: state_unavailable,
             total_eval_micros,
+            total_eval_nanos,
+            batch_total_micros,
+            batch_total_nanos,
+            anchor_provenance: anchor_label.to_string(),
         }
     }
 
