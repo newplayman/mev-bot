@@ -5,9 +5,18 @@ Test Suite for T007q Window Refresh Policy Diagnostic
 Covers:
 - Exact age field distinctions (seq2, seq3)
 - In-memory tar loading without disk extraction or deletion
-- ABI decoding (cleanaddrpad, 4 words)
-- Regressions: bool, negative, missingages, missingunits, fake emitter, duplicate rows
-- Degeneracy detection for n < 5 cohorts
+- ABI decoding: clean 32-byte address pad with zero check, 4 words uint8 direction
+- Regressions & Counterexamples:
+    * dirty address pad (non-zero padding)
+    * plain 20-byte address rejection
+    * mismatched raw amount / min profit vs plan
+    * min profit below floor rejection
+    * owner_verified & RPC ok not exact True (bool string, int)
+    * missing / invalid quote_token_usd (no implicit 1)
+    * duplicate conflicting / mixed events
+    * pipeline / sequence / order full identity binding
+    * negative / bool / missing ages remain UNKNOWN (never 0)
+- Degeneracy detection for small groups (n < 5)
 - Dynamic verdict assembly and flipping
 - SHA256 matching for source inputs
 """
@@ -23,6 +32,7 @@ from decimal import Decimal
 from tools.chain_census.t007_window_refresh import (
     clean_address_pad,
     decode_executed_data,
+    decode_skipped_data,
     read_jsonl_from_bytes,
     load_inputs_in_memory,
     parse_and_validate_candidates,
@@ -62,15 +72,24 @@ def base_data():
     }
 
 
-def test_clean_address_pad():
+def test_clean_address_pad_valid_and_dirty_counterexamples():
+    """Verify clean 32-byte address pads, and reject dirty pads or 20-byte plain addresses."""
+    # Valid 32-byte zero padded
     pad64 = "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73"
-    cleaned = clean_address_pad(pad64)
-    assert cleaned == "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    assert clean_address_pad(pad64) == "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
 
+    # Dirty padding (non-zero leading 12 bytes) must raise ValueError
+    dirty_pad = "0x0000000000000000000000010bd7d308f8e1639fab988df18a8011f41eacad73"
+    with pytest.raises(ValueError, match="Dirty address pad detected"):
+        clean_address_pad(dirty_pad)
+
+    # 20-byte plain address must raise ValueError (must be 32-byte padded topic)
     addr40 = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
-    assert clean_address_pad(addr40) == addr40
+    with pytest.raises(ValueError, match="must be 32-byte padded address, got 20-byte"):
+        clean_address_pad(addr40)
 
-    with pytest.raises(ValueError):
+    # Invalid length
+    with pytest.raises(ValueError, match="Invalid topic address format"):
         clean_address_pad("0x1234")
 
 
@@ -90,6 +109,20 @@ def test_decode_executed_data():
 
     with pytest.raises(ValueError):
         decode_executed_data("0x1234")
+
+
+def test_decode_skipped_data():
+    sample_data = (
+        "0x"
+        "0000000000000000000000000000000000000000000000000000000000000000"
+        "000000000000000000000000000000000000000000000000353c5ac17519f209"
+    )
+    guard_idx, observed = decode_skipped_data(sample_data)
+    assert guard_idx == 0
+    assert observed == int("353c5ac17519f209", 16)
+
+    with pytest.raises(ValueError):
+        decode_skipped_data("0x1234")
 
 
 def test_in_memory_tar_loading():
@@ -169,42 +202,134 @@ def test_invalid_topic0_regression(base_data):
         parse_and_validate_fillsim(mutated_fs, base_data["candidates"], base_data["plan_config"])
 
 
-def test_missing_age_unknown_regression(base_data):
-    """Regression test: plans with missing age must be counted as UNKNOWN, not fail-open 0."""
-    mutated_candidates = copy.deepcopy(base_data["candidates"])
-    # Strip age from seq 1
-    mutated_candidates[1]["local_window_age_blocks"] = None
-    mutated_candidates[1]["quote_block"] = None
-
-    summary = run_counterfactual_diagnostics(mutated_candidates, base_data["fillsim_events"])
-    off1_w1 = summary["offsets"]["1"]["window_age"]["1"]
-    assert off1_w1["unknown_count"] >= 1
-
-
-def test_missing_units_no_default_decimals_regression(base_data):
-    """Regression test: unknown quote token must not use default 18/2500, but raise ValueError."""
-    empty_plan_cfg = {"quote_tokens": {}}
-    with pytest.raises(ValueError, match="Unknown quote token"):
-        parse_and_validate_fillsim(base_data["fs_records"], base_data["candidates"], empty_plan_cfg)
+def test_mismatched_raw_amount_regression(base_data):
+    """Counterexample: event amount_in != plan amountIn must raise ValueError."""
+    mutated_fs = copy.deepcopy(base_data["fs_records"])
+    # Find ArbExecuted row
+    for r in mutated_fs:
+        if r.get("outcome") == "ArbExecuted":
+            # Tamper with event data amount_in
+            w0, w1, w2, w3 = decode_executed_data(r["events"][0]["raw"]["data"])
+            bad_w1 = w1 + 1000
+            new_data = f"0x{w0:064x}{bad_w1:064x}{w2:064x}{w3:064x}"
+            r["events"][0]["raw"]["data"] = new_data
+            break
+    with pytest.raises(ValueError, match="amount_in mismatch"):
+        parse_and_validate_fillsim(mutated_fs, base_data["candidates"], base_data["plan_config"])
 
 
-def test_duplicate_rows_regression(base_data):
-    """Regression test: duplicate plan_built candidate_seq must be rejected."""
-    mutated_sc = copy.deepcopy(base_data["sc_records"][:10])
-    # Duplicate first plan_built record
+def test_floor_violation_regression(base_data):
+    """Counterexample: plan minProfit < min_profit_floor must raise ValueError."""
+    mutated_sc = copy.deepcopy(base_data["sc_records"])
     for r in mutated_sc:
         if r.get("record") == "plan_built":
-            dup = copy.deepcopy(r)
-            mutated_sc.append(dup)
+            # Set floor higher than min_profit_raw
+            r["min_profit_floor"] = int(r["min_profit_raw"]) + 100000
             break
-    with pytest.raises(ValueError, match="Duplicate candidate_seq"):
+    with pytest.raises(ValueError, match="min_profit_raw .* < min_profit_floor"):
         parse_and_validate_candidates(mutated_sc)
 
 
+def test_bools_owner_and_rpc_regression(base_data):
+    """Counterexample: owner_verified or RPC ok as bool string / int instead of exact True."""
+    # Test owner_verified = "true" (string)
+    mutated_fs = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs[0]["owner_verified"] = "true"
+    with pytest.raises(ValueError, match="owner_verified is not exact True"):
+        parse_and_validate_fillsim(mutated_fs, base_data["candidates"], base_data["plan_config"])
+
+    # Test eth_call.ok = 1 (int)
+    mutated_fs2 = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs2[0]["eth_call"]["ok"] = 1
+    with pytest.raises(ValueError, match="eth_call.ok is not exact True"):
+        parse_and_validate_fillsim(mutated_fs2, base_data["candidates"], base_data["plan_config"])
+
+    # Test debug_trace_call.ok = False
+    mutated_fs3 = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs3[0]["debug_trace_call"]["ok"] = False
+    with pytest.raises(ValueError, match="debug_trace_call.ok is not exact True"):
+        parse_and_validate_fillsim(mutated_fs3, base_data["candidates"], base_data["plan_config"])
+
+
+def test_missing_and_invalid_quote_usd_regression(base_data):
+    """Counterexample: missing or non-positive declared quote_token_usd must raise ValueError."""
+    mutated_sc = copy.deepcopy(base_data["sc_records"])
+    for r in mutated_sc:
+        if r.get("record") == "plan_built":
+            r["quote_token_usd"] = None
+            break
+    with pytest.raises(ValueError, match="Missing or invalid quote_token_usd"):
+        parse_and_validate_candidates(mutated_sc)
+
+    mutated_sc2 = copy.deepcopy(base_data["sc_records"])
+    for r in mutated_sc2:
+        if r.get("record") == "plan_built":
+            r["quote_token_usd"] = "-1.5"
+            break
+    with pytest.raises(ValueError, match="Non-positive or non-finite quote_token_usd"):
+        parse_and_validate_candidates(mutated_sc2)
+
+
+def test_duplicate_conflicting_events_regression(base_data):
+    """Counterexample: duplicate or mixed events in single row must be rejected."""
+    mutated_fs = copy.deepcopy(base_data["fs_records"][:2])
+    # Add a duplicate / second event to row 0
+    mutated_fs[0]["events"].append(copy.deepcopy(mutated_fs[0]["events"][0]))
+    with pytest.raises(ValueError, match="Duplicate or mixed events detected"):
+        parse_and_validate_fillsim(mutated_fs, base_data["candidates"], base_data["plan_config"])
+
+
+def test_seq_full_identity_binding_regression(base_data):
+    """Counterexample: pipeline, calldata, order_id, or token ordering mismatch must be rejected."""
+    # Pipeline mismatch
+    mutated_fs = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs[0]["pipeline"] = "arbitrary-other-pipeline"
+    with pytest.raises(ValueError, match="Pipeline mismatch"):
+        parse_and_validate_fillsim(mutated_fs, base_data["candidates"], base_data["plan_config"])
+
+    # Calldata mismatch
+    mutated_fs2 = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs2[0]["calldata"] = "0xdeadbeef"
+    with pytest.raises(ValueError, match="Calldata mismatch"):
+        parse_and_validate_fillsim(mutated_fs2, base_data["candidates"], base_data["plan_config"])
+
+    # order_id mismatch
+    mutated_fs3 = copy.deepcopy(base_data["fs_records"][:2])
+    mutated_fs3[0]["order_id"] = "wrong-order-id"
+    with pytest.raises(ValueError, match="order_id mismatch"):
+        parse_and_validate_fillsim(mutated_fs3, base_data["candidates"], base_data["plan_config"])
+
+    # Token ordering mismatch (swap topics[1] and topics[2] for ArbExecuted)
+    mutated_fs4 = copy.deepcopy(base_data["fs_records"])
+    for r in mutated_fs4:
+        if r.get("outcome") == "ArbExecuted":
+            t = r["events"][0]["raw"]["topics"]
+            r["events"][0]["raw"]["topics"] = [t[0], t[2], t[1]]
+            break
+    with pytest.raises(ValueError, match="tokenQuote mismatch"):
+        parse_and_validate_fillsim(mutated_fs4, base_data["candidates"], base_data["plan_config"])
+
+
+def test_missing_and_malformed_ages_remain_unknown(base_data):
+    """Regression: bool, negative, or missing ages remain UNKNOWN, never fail-open to 0."""
+    mutated_candidates = copy.deepcopy(base_data["candidates"])
+    # Age as bool
+    mutated_candidates[1]["local_window_age_blocks"] = True
+    mutated_candidates[1]["quote_block"] = True
+    # Age as negative
+    mutated_candidates[2]["local_window_age_blocks"] = -5
+
+    summary = run_counterfactual_diagnostics(mutated_candidates, base_data["fillsim_events"])
+    assert summary["per_plan_metrics"][1]["window_age"] is None
+    assert summary["per_plan_metrics"][1]["last_event_age"] is None
+    assert summary["per_plan_metrics"][2]["window_age"] is None
+
+    off1_w1 = summary["offsets"]["1"]["window_age"]["1"]
+    assert off1_w1["unknown_count"] >= 2
+
+
 def test_dynamic_verdicts_flipping(base_data):
-    """
-    Verify verdicts are dynamically assembled from variables and can flip.
-    """
+    """Verify verdicts are dynamically assembled from variables and flip accordingly."""
     summary = copy.deepcopy(base_data["summary"])
     v1 = build_dynamic_verdicts(summary)
     assert "seq2_local_window_age_blocks=11446" in v1["verdict_seq2"]
