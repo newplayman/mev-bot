@@ -956,3 +956,13 @@ class TestT007TracegasWrapper(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_primary_rpc_ok_string_is_not_boolean_true():
+    from ops.tri3.t007_fillsim_tracegas import join_fillsim_and_tracegas, SCHEMA_TRACEGAS_EVENT
+    import hashlib
+    cd='0x12345678'; h='0x'+'a'*64; fr='0x'+'b'*40; to='0x'+'c'*40
+    f={'schema':'shadow_fillsim_result_v1','calldata':cd,'target_block_hash':h,'from':fr,'to':to,'gas':'0x186a0','quote_block':1,'target_block':2,'outcome':'ArbExecuted'}
+    t={'schema':SCHEMA_TRACEGAS_EVENT,'call_data_sha256':hashlib.sha256(cd.encode()).hexdigest(),'block_hash':h,'from':fr,'to':to,'gas_limit_int':100000,'root_gas_used_raw':'0x64','root_gas_used_int':100,'gas_status':'VALID','require_canonical':True,'rpc_ok':'false'}
+    joined,_=join_fillsim_and_tracegas([f],[t])
+    assert joined[0]['join_status']=='UNKNOWN_RPC_ERROR'

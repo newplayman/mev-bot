@@ -117,7 +117,7 @@
 | **TC-17** | `test_raw_hex_bool_and_bool_offset_rejected` | 验证布尔型伪装的 raw gas 或布尔型区块偏移被严格拒绝。 |
 | **TC-18** | `test_non_canonical_rejected` | 验证 sidecar 中 `require_canonical` 非 True 时被拒绝并判定为 `UNKNOWN_NON_CANONICAL`。 |
 | **TC-19** | `test_invalid_address_and_blockhash_formats` | 验证非 20 字节地址、非 32 字节哈希及奇数长度 calldata 被严格识别并拒绝。 |
-| **TC-20** | `test_reverted_simulation_still_real_gas_with_separate_reporting` | 验证回退仿真计入真实 Gas 消耗，但执行状态与原因独立报告并在汇总中拆分统计。 |
+| **TC-20** | `test_reverted_simulation_still_real_gas_with_separate_reporting` | 验证回退仿真计入模拟 Gas 用量，但执行状态与原因独立报告并在汇总中拆分统计。 |
 | **TC-21** | `test_production_cli_forbids_allow_custom_path` | 验证生产环境 CLI 拦截 `--allow-custom-path` 并返回退出码 2。 |
 | **TC-22** | `test_gas_cap_strict_type_and_bound` | 验证 `gas_cap` 参数必须为非 bool 正整数且 $\le 2\times 10^6$。 |
 
@@ -129,3 +129,5 @@
 - `ops/tri3/t007_fillsim_tracegas.py`
 - `test_t007_fillsim_tracegas.py`
 - `ops/tri3/T007_TRACEGAS_CN.md`
+
+二级小修：rpc_ok必须严格为布尔True，字符串false不放行；模拟gas不是实际付费。

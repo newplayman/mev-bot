@@ -638,7 +638,7 @@ def join_fillsim_and_tracegas(
                     elif s_gas_limit != f_gas_limit:
                         join_status = "UNKNOWN_GAS_IDENTITY_MISMATCH"
                         simulated_gas_used = "UNKNOWN"
-                    elif not matched_sidecar.get("rpc_ok", False):
+                    elif matched_sidecar.get("rpc_ok") is not True:
                         join_status = "UNKNOWN_RPC_ERROR"
                         simulated_gas_used = "UNKNOWN"
                     else:
