@@ -183,3 +183,8 @@ OK
 - **分析报告**：`ops/tri3/T008_BASELINE_ATTEMPT_COST_LEDGER_CN.md`
 - **台账制品**：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_attemptcost/t008_baseline_attempt_cost_ledger.json`
 - **交付元数据**：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_attemptcost/worker_delivery.json`
+
+
+## 二级独立验收限定 2026-10-08T07:08:01.334359+00:00
+
+按两互斥offset分开的52调用账已独核：q1 E40/S12/rootgas17260947，候选声明费率L2曝光1.2007660224583405413494170332USD（S0.0451140083435694348691105332）；q2 E31/S21/rootgas14020714，费用0.9736014297485003382903051082USD（S0.0754285927617762236154974582）。publicorder费率另情景q1 .9075812384044706765160996848USD/q2 .7388907712712680948376272848USD。两槽各自现金假设，不相加策略收益；只有技术call数量/gas工作量能汇总。完整net/L1/实际paid/喷射EV/h未知；E/S平均gas差不是反事实节省。初版文字Skip费用.109321USD不对JSON、worker冒primary与总槽策略现金拒收，唯一修正版作者worker且分槽，当前各槽3组×2政策数字主核误差<1e-23USD（Decimal28位显示舍入，主65位精确账保留），不宣称所有未来输入严格parser已认证。
