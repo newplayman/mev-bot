@@ -1,4 +1,5 @@
 use feed_shadow_live::auto_driver::{AutoFeedDriver, SequenceHeightMap};
+use feed_shadow_live::automatic_prefetch::{AutomaticPrefetchJob, AutomaticPrefetchWorker};
 use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES};
 #[path = "causal_input.rs"]
 mod causal_input;
@@ -88,6 +89,7 @@ struct FeedHeadHealth {
     heads: BTreeMap<u64, ObservedHeadHealth>,
     pending: VecDeque<u64>,
     mapping_offset: Option<i64>,
+    epoch: u64,
     mapping_samples: usize,
     overdue_matched: Option<(u64, u64)>,
     mapping_locked_received_mono_ns: Option<u64>,
@@ -120,6 +122,7 @@ impl FeedHeadHealth {
         };
         if let Some(previous) = self.feeds.insert(seq, feed) {
             if previous.hash != self.feeds.get(&seq).and_then(|f| f.hash.clone()) {
+                self.epoch = self.epoch.saturating_add(1);
                 self.mapping_offset = None;
                 self.mapping_samples = 0;
                 self.mapping_locked_received_mono_ns = None;
@@ -167,6 +170,7 @@ impl FeedHeadHealth {
             .ok_or("newHeads original mono_ns missing")?;
         if let Some(old) = self.heads.get(&number) {
             if old.hash != hash {
+                self.epoch = self.epoch.saturating_add(1);
                 self.heads.clear();
                 self.mapping_offset = None;
                 self.mapping_samples = 0;
@@ -705,10 +709,38 @@ fn process_events(
     let mut probe: Option<Child> = None;
     let mut probe_control: Option<ChildStdin> = None;
     let mut probe_health_sequence = 1_u64;
+    let rpc_guard_active = Arc::new(AtomicBool::new(false));
+    let worker_guard_active = rpc_guard_active.clone();
+    let worker_p4_path = p4_path.to_string();
+    let mut automatic_prefetch = if launch_probe {
+        Some(AutomaticPrefetchWorker::spawn(
+            worker_p4_path.clone(),
+            Arc::new(move || {
+                if !worker_guard_active.load(Ordering::SeqCst) {
+                    return Err("observer health gate is not active".into());
+                }
+                if p4_present(&worker_p4_path) {
+                    return Err("P4_WINDOW_PRESENT".into());
+                }
+                match root_usage_pct() {
+                    Some(used) if used <= 85 => Ok(()),
+                    Some(used) => Err(format!("ROOT_DISK_OVER_85_PERCENT:{used}")),
+                    None => Err("ROOT_USAGE_UNAVAILABLE".into()),
+                }
+            }),
+        ))
+    } else {
+        None
+    };
     let mut end_seen = false;
     let mut input_closed = false;
     let mut next_disk_check = Instant::now();
-    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
+    let mut cached_root_usage = if launch_probe {
+        root_usage_pct()
+    } else {
+        Some(0)
+    };
+    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","automatic_sampler":"successor_probe_only","legacy_arbos_probe_spawned":false,"collector_rpc_sample_target":0,"sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
     if p4_present(p4_path) {
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_AT_START","path":p4_path,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
         if let Some(mut c) = child {
@@ -719,6 +751,19 @@ fn process_events(
     }
     loop {
         let now = mono_ns(started);
+        if let Some(worker) = automatic_prefetch.as_ref() {
+            loop {
+                match worker.try_result() {
+                    Ok(result) => {
+                        state.record_automatic_worker_result(&result);
+                        let value = serde_json::to_value(result).map_err(|e| e.to_string())?;
+                        emit(&value).map_err(|e| e.to_string())?;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => break,
+                }
+            }
+        }
         if launch_probe {
             if let Some(ready_ns) = channels_ready_mono_ns {
                 if feed_head_health.mapping_offset.is_none()
@@ -800,7 +845,8 @@ fn process_events(
         }
         if Instant::now() >= next_disk_check {
             next_disk_check = Instant::now() + Duration::from_secs(2);
-            match root_usage_pct() {
+            cached_root_usage = root_usage_pct();
+            match cached_root_usage {
                 Some(used) if used > 85 => {
                     emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"ROOT_DISK_OVER_85_PERCENT","root_used_pct":used,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
                     if let Some(c) = child.as_mut() {
@@ -824,6 +870,15 @@ fn process_events(
                 _ => {}
             }
         }
+        rpc_guard_active.store(
+            launch_probe
+                && state.channels_ready
+                && state.same_host_clock
+                && !backlog.load(Ordering::SeqCst)
+                && !p4_present(p4_path)
+                && cached_root_usage.is_some_and(|used| used <= 85),
+            Ordering::SeqCst,
+        );
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok(StreamMessage::Line { source, bytes }) => {
                 queued_bytes.fetch_sub(bytes.len(), Ordering::SeqCst);
@@ -925,7 +980,7 @@ fn process_events(
                         if launch_probe {
                             let (mapped_height, locked_before_feed, parent, previous) =
                                 feed_head_health.causal_parent_context(&event, receive);
-                            emit(&causal_input::assemble_candidate(
+                            let candidate = causal_input::assemble_candidate(
                                 &event,
                                 receive,
                                 mapped_height,
@@ -934,8 +989,62 @@ fn process_events(
                                 locked_before_feed,
                                 parent.as_ref(),
                                 previous.as_ref(),
-                            ))
-                            .map_err(|e| e.to_string())?;
+                            );
+                            emit(&candidate).map_err(|e| e.to_string())?;
+                            if let Some(worker) = automatic_prefetch.as_ref() {
+                                let sequence_number = candidate
+                                    .get("feed_sequence_number")
+                                    .and_then(Value::as_u64);
+                                let anchor_number = candidate
+                                    .pointer("/parent_anchor/number")
+                                    .and_then(Value::as_u64);
+                                let anchor_hash = candidate
+                                    .pointer("/parent_anchor/hash")
+                                    .and_then(Value::as_str)
+                                    .and_then(|s| s.parse::<alloy_primitives::B256>().ok());
+                                let l1_number = candidate
+                                    .pointer("/l1_context/l1_block_number")
+                                    .and_then(Value::as_u64);
+                                match (sequence_number, anchor_number, anchor_hash, l1_number) {
+                                    (
+                                        Some(sequence_number),
+                                        Some(number),
+                                        Some(hash),
+                                        Some(l1_number),
+                                    ) if l1_number > 0
+                                        && rpc_guard_active.load(Ordering::SeqCst) =>
+                                    {
+                                        let job = AutomaticPrefetchJob {
+                                            sequence_number,
+                                            // Use the collector's original arrival timestamp; channel processing time
+                                            // can be delayed by queue/RPC work and must not create positive NET.
+                                            feed_received_mono_ns: event
+                                                .get("mono_ns")
+                                                .and_then(Value::as_u64)
+                                                .unwrap_or(0),
+                                            anchor: feed_state_mirror::BlockAnchor {
+                                                number,
+                                                hash,
+                                                epoch: feed_head_health.epoch,
+                                            },
+                                            l1_incoming_block_number: l1_number,
+                                            raw_event: event.clone(),
+                                            causal_candidate: candidate.clone(),
+                                        };
+                                        match worker.try_submit(job) {
+                                            Ok(()) => emit(&json!({"schema":"feed_shadow_live.automatic_prefetch.v1","kind":"automatic_prefetch_queued","sequence_number":sequence_number,"feed_received_mono_ns":receive,"anchor_number":number,"anchor_hash":format!("{:#x}",hash),"l1_incoming_block_number":l1_number,"worker_count":1,"queue_capacity":feed_shadow_live::automatic_prefetch::AUTOMATIC_PREFETCH_QUEUE_CAPACITY,"same_anchor":true,"simulation_started":false})).map_err(|e| e.to_string())?,
+                                            Err(reason) => {
+                                                state.record_automatic_skip();
+                                                emit(&json!({"schema":"feed_shadow_live.automatic_prefetch.v1","kind":"automatic_prefetch_status","status":reason,"sequence_number":sequence_number,"feed_received_mono_ns":receive,"prediction_counted":false,"net_counted":false})).map_err(|e| e.to_string())?
+                                            },
+                                        }
+                                    }
+                                    _ => {
+                                        state.record_automatic_skip();
+                                        emit(&json!({"schema":"feed_shadow_live.automatic_prefetch.v1","kind":"automatic_prefetch_status","status":"BLOCKED_CAUSAL_ANCHOR_OR_L1_CONTEXT","feed_sequence_number":sequence_number,"feed_received_mono_ns":receive,"prediction_counted":false,"net_counted":false})).map_err(|e| e.to_string())?
+                                    }
+                                }
+                            }
                         } else {
                             emit(&auto_feed.on_feed(&event, receive)).map_err(|e| e.to_string())?;
                         }
@@ -1107,6 +1216,7 @@ fn process_events(
             }
         }
     }
+    rpc_guard_active.store(false, Ordering::SeqCst);
     if let Some(mut c) = child {
         let status = c.wait().map_err(|e| e.to_string())?;
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"collector_exit","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
@@ -1116,6 +1226,13 @@ fn process_events(
         let _ = p.kill();
         let status = p.wait().map_err(|e| e.to_string())?;
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"successor_probe","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
+    }
+    if let Some(mut worker) = automatic_prefetch.take() {
+        for result in worker.shutdown_and_drain() {
+            state.record_automatic_worker_result(&result);
+            let value = serde_json::to_value(result).map_err(|e| e.to_string())?;
+            emit(&value).map_err(|e| e.to_string())?;
+        }
     }
     emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"summary","input_closed":input_closed,"result":state.summary()})).map_err(|e| e.to_string())?;
     Ok(())

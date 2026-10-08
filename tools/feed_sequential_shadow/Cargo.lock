@@ -1322,6 +1322,7 @@ dependencies = [
  "alloy-rlp",
  "anyhow",
  "base64 0.22.1",
+ "cc",
  "feed_rust_decode_bench",
  "feed_state_mirror",
  "revm",

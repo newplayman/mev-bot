@@ -47,6 +47,27 @@ pub fn execute_plan<T: ReadOnlyRpcTransport>(
     transport: &mut T,
     guard: &mut impl FnMut() -> Result<(), String>,
 ) -> Result<RpcExecution, String> {
+    execute_plan_until(
+        anchor,
+        requests,
+        plan,
+        transport,
+        Instant::now() + RPC_TOTAL_DEADLINE,
+        guard,
+    )
+}
+
+/// Execute a plan under a caller-owned absolute deadline as well as the
+/// adapter's standard plan budget. Multi-phase jobs can therefore share one
+/// deadline instead of resetting their budget after each read stage.
+pub fn execute_plan_until<T: ReadOnlyRpcTransport>(
+    anchor: BlockAnchor,
+    requests: &[PrefetchRequest],
+    plan: &RpcPlan,
+    transport: &mut T,
+    absolute_deadline: Instant,
+    guard: &mut impl FnMut() -> Result<(), String>,
+) -> Result<RpcExecution, String> {
     if plan_for_requests(anchor, requests).map_err(|e| e.to_string())? != *plan {
         return Err("RPC plan differs from canonical parent-anchor request plan".into());
     }
@@ -61,7 +82,7 @@ pub fn execute_plan<T: ReadOnlyRpcTransport>(
         return Err("RPC plan contains a method outside the strict read-only allowlist".into());
     }
     let run_start = Instant::now();
-    let deadline = run_start + RPC_TOTAL_DEADLINE;
+    let deadline = (run_start + RPC_TOTAL_DEADLINE).min(absolute_deadline);
     let mut responses = Vec::with_capacity(plan.calls.len());
     let mut timings = Vec::with_capacity(plan.calls.len());
     let mut total_bytes = 0usize;

@@ -1,0 +1,552 @@
+#!/usr/bin/env python3
+"""Offline causal prediction-vs-8548 log audit for a completed capture.
+
+Only library-shaped qualified block records are candidates. A plain JSON
+``qualified: true`` claim is deliberately ignored. Matching is whole-payload:
+block, tx, emitter/pool key, topic0, within-tx event ordinal, all topics and data.
+This is an offline evidence join, not a cryptographic attestation of the writer.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Iterator
+
+MAX_LINE_BYTES = 16 * 1024 * 1024
+MAX_DECOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
+MIN_READY_WINDOW_NS = 1_800 * 1_000_000_000
+BLOCK_OUTPUT_SCHEMA = "feed_sequential_shadow.output.v1"
+
+TOPIC_TO_POOL_TYPE = {
+    "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1": "V2",
+    "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822": "V2",
+    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67": "V3",
+    "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83": "ALGEBRA",
+    "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f": "V4",
+}
+V4_MANAGER = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+REQUIRED_GATES = (
+    "parent_anchor", "prefix_complete", "environment_complete", "chain_id_matches",
+    "l1_context_complete", "arbos_semantics_supported",
+)
+
+
+class CaptureError(ValueError):
+    pass
+
+
+def _mono(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def _hex_identity(value: Any, name: str, width: int | None = None) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{name} missing")
+    value = value.lower()
+    if not value.startswith("0x") or len(value) < 4 or (width is not None and len(value) != 2 + width * 2):
+        raise ValueError(f"{name} malformed")
+    try:
+        bytes.fromhex(value[2:])
+    except ValueError as exc:
+        raise ValueError(f"{name} malformed hex") from exc
+    return value
+
+
+def _collector(doc: dict[str, Any]) -> dict[str, Any]:
+    row = doc.get("collector") if doc.get("kind") == "observed" else None
+    return row if isinstance(row, dict) else doc
+
+
+def _raw_object(value: Any, name: str) -> dict[str, Any]:
+    if isinstance(value, str):
+        value = json.loads(value)
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} is not an object")
+    return value
+
+
+def _parse_actual_log(record: dict[str, Any], mono: int | None) -> dict[str, Any] | None:
+    raw = _raw_object(record.get("raw"), "8548 log raw")
+    log = raw.get("params", {}).get("result")
+    if not isinstance(log, dict) and isinstance(raw.get("topics"), list):
+        log = raw
+    if not isinstance(log, dict) or log.get("removed") is True:
+        return None
+    topics = log.get("topics")
+    if not isinstance(topics, list) or not topics or any(not isinstance(x, str) for x in topics):
+        raise ValueError("actual log has incomplete topics")
+    topic0 = _hex_identity(topics[0], "topic0", 32)
+    pool_type = TOPIC_TO_POOL_TYPE.get(topic0)
+    if pool_type is None:
+        return None
+    address = _hex_identity(log.get("address"), "log.address", 20)
+    pool_key = address
+    if pool_type == "V4":
+        if address != V4_MANAGER or len(topics) < 2:
+            raise ValueError("V4 log lacks canonical PoolManager/topic1 poolId identity")
+        pool_key = _hex_identity(topics[1], "V4 poolId", 32)
+    block_number = log.get("blockNumber", record.get("block"))
+    if isinstance(block_number, str) and block_number.startswith("0x"):
+        block_number = int(block_number, 16)
+    if not isinstance(block_number, int) or isinstance(block_number, bool):
+        raise ValueError("actual log missing block number")
+    tx_hash = _hex_identity(log.get("transactionHash"), "transactionHash", 32)
+    log_index = log.get("logIndex")
+    if not isinstance(log_index, str) or not log_index.startswith("0x"):
+        raise ValueError("actual log missing logIndex")
+    data = log.get("data")
+    if not isinstance(data, str) or not data.startswith("0x"):
+        raise ValueError("actual log missing full data payload")
+    bytes.fromhex(data[2:])
+    return {
+        "block_number": block_number,
+        "block_hash": _hex_identity(log.get("blockHash"), "blockHash", 32),
+        "tx_hash": tx_hash,
+        "tx_index": _optional_int(log.get("transactionIndex"), 16),
+        "log_index": int(log_index, 16),
+        "pool_type": pool_type,
+        "pool_key": pool_key,
+        "address": address,
+        "topics": [x.lower() for x in topics],
+        "data": data.lower(),
+        "mono_ns": mono,
+    }
+
+
+def _optional_int(value: Any, base: int | None = None) -> int | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.startswith("0x"):
+        try:
+            return int(value, 16)
+        except ValueError:
+            return None
+    return None
+
+
+def _prediction_qualification(doc: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    if doc.get("kind") != "simulation_result":
+        return None, "unexpected_prediction_record_kind"
+    result = doc.get("result")
+    if not isinstance(result, dict) or result.get("schema") != BLOCK_OUTPUT_SCHEMA:
+        return None, "missing_rust_block_output_schema"
+    if (
+        doc.get("status") != "QUALIFIED_BLOCK_PREDICTION"
+        or doc.get("qualified") is not True
+        or doc.get("prediction_counted") is not True
+        or _optional_int(doc.get("block_output_attempts")) is None
+        or _optional_int(doc.get("block_output_attempts")) < 1
+    ):
+        return None, "automatic_worker_did_not_count_a_qualified_prediction"
+    if result.get("status") != "NITRO_REVM_SEQUENTIAL_COMPLETE":
+        return None, "rust_block_output_status_not_complete"
+    q = result.get("qualification")
+    if not isinstance(q, dict):
+        return None, "missing_rust_block_qualification"
+    if q.get("qualified") is not True:
+        return None, "rust_block_qualification_not_true"
+    gates = q.get("gates")
+    if not isinstance(gates, dict) or any(gates.get(name) is not True for name in REQUIRED_GATES):
+        return None, "required_library_gate_missing_or_false"
+    done = _mono(doc.get("prediction_done_mono_ns"))
+    received = _mono(doc.get("feed_received_mono_ns"))
+    if done is None or received is None:
+        return None, "missing_same_host_monotonic_timestamps"
+    if done < received:
+        return None, "prediction_done_precedes_feed_receive"
+    number = _optional_int(result.get("block_number"))
+    if number is None:
+        return None, "missing_predicted_block_number"
+    tx_results = result.get("tx_results")
+    decoded_tx_count = _optional_int(result.get("decoded_tx_count"))
+    if not isinstance(tx_results, list) or not tx_results or decoded_tx_count != len(tx_results):
+        return None, "missing_tx_results"
+    if result.get("decoded_hashes_match_expected") is not True:
+        return None, "feed_prefix_hashes_not_verified"
+    rows: list[dict[str, Any]] = []
+    for tx in tx_results:
+        if not isinstance(tx, dict) or tx.get("status") not in ("SUCCESS", "REVERT", "HALT") or tx.get("error") is not None:
+            return None, "block_contains_missing_or_failed_tx_result"
+        try:
+            tx_hash = _hex_identity(tx.get("tx_hash"), "predicted tx_hash", 32)
+        except ValueError:
+            return None, "predicted_tx_hash_missing_or_malformed"
+        logs = tx.get("logs")
+        if not isinstance(logs, list):
+            return None, "predicted_tx_logs_missing"
+        for ordinal, log in enumerate(logs):
+            parsed = _parse_predicted_log(log, tx_hash, number, ordinal)
+            if parsed is not None:
+                rows.append(parsed)
+    return {
+        "block_number": number,
+        "feed_received_mono_ns": received,
+        "prediction_done_ns": done,
+        "prediction_latency_ms": (done - received) / 1_000_000,
+        "logs": rows,
+    }, None
+
+
+def _parse_predicted_log(log: Any, tx_hash: str, block_number: int, ordinal: int) -> dict[str, Any] | None:
+    if not isinstance(log, dict):
+        raise ValueError("predicted log row is not an object")
+    topics = log.get("topics")
+    if not isinstance(topics, list) or not topics or any(not isinstance(x, str) for x in topics):
+        raise ValueError("predicted log missing full topics")
+    topic0 = _hex_identity(topics[0], "predicted topic0", 32)
+    pool_type = TOPIC_TO_POOL_TYPE.get(topic0)
+    if pool_type is None:
+        return None
+    address = _hex_identity(log.get("address"), "predicted log address", 20)
+    pool_key = address
+    if pool_type == "V4":
+        if address != V4_MANAGER or len(topics) < 2:
+            raise ValueError("predicted V4 log lacks PoolManager/topic1 poolId")
+        pool_key = _hex_identity(topics[1], "predicted V4 poolId", 32)
+    data = log.get("data")
+    if not isinstance(data, str) or not data.startswith("0x"):
+        raise ValueError("predicted log missing full data")
+    bytes.fromhex(data[2:])
+    return {
+        "block_number": block_number,
+        "tx_hash": tx_hash,
+        "ordinal": ordinal,
+        "pool_type": pool_type,
+        "pool_key": pool_key,
+        "address": address,
+        "topics": [x.lower() for x in topics],
+        "data": data.lower(),
+    }
+
+
+class QualifiedCaptureAnalyzer:
+    def __init__(self) -> None:
+        self.ready_ns: int | None = None
+        self.end_ns: int | None = None
+        self.end_status: str | None = None
+        self.summary_clean = False
+        self.successful_exit = False
+        self.clock_verified = False
+        self.predictions: dict[int, dict[str, Any]] = {}
+        self.conflicting_predictions: set[int] = set()
+        self.unqualified_blocks: dict[int, dict[str, Any]] = {}
+        self.rejected_predictions: Counter[str] = Counter()
+        self.actual_logs: list[dict[str, Any]] = []
+        self.duplicate_actuals = 0
+        self.errors: list[dict[str, Any]] = []
+        self.rows = 0
+
+    def consume(self, line_no: int, doc: dict[str, Any]) -> None:
+        self.rows += 1
+        if doc.get("kind") == "summary":
+            result = doc.get("result")
+            self.summary_clean = doc.get("input_closed") is True and isinstance(result, dict) and result.get("early_pipe_close") is False
+        elif doc.get("kind") == "collector_exit":
+            self.successful_exit = doc.get("successful") is True
+        if doc.get("kind") == "simulation_result":
+            candidate, rejected = _prediction_qualification(doc)
+            if candidate is None:
+                self.rejected_predictions[rejected or "unknown"] += 1
+                result = doc.get("result")
+                if isinstance(result, dict) and result.get("schema") == BLOCK_OUTPUT_SCHEMA:
+                    number = _optional_int(result.get("block_number"))
+                    if number is not None:
+                        qualification = result.get("qualification")
+                        reasons = qualification.get("reasons", []) if isinstance(qualification, dict) else []
+                        if not isinstance(reasons, list):
+                            reasons = []
+                        self.unqualified_blocks[number] = {
+                            "status": result.get("status"),
+                            "reason": rejected,
+                            "qualification_reasons": [x for x in reasons if isinstance(x, str)],
+                        }
+            else:
+                number = candidate["block_number"]
+                if number in self.conflicting_predictions:
+                    return
+                old = self.predictions.get(number)
+                if old is not None and old != candidate:
+                    self.rejected_predictions["conflicting_prediction_same_block"] += 1
+                    self.predictions.pop(number, None)
+                    self.conflicting_predictions.add(number)
+                elif old is None:
+                    self.predictions[number] = candidate
+
+        record = _collector(doc)
+        kind = record.get("kind")
+        if kind == "start":
+            self.clock_verified = record.get("clock_implementation") == "clock_gettime(CLOCK_MONOTONIC)"
+        elif kind == "channels_ready":
+            self.ready_ns = _mono(record.get("mono_ns"))
+        elif kind == "end":
+            self.end_ns = _mono(record.get("mono_ns"))
+            self.end_status = record.get("status") if isinstance(record.get("status"), str) else None
+        elif kind == "logs":
+            mono = _mono(record.get("mono_ns"))
+            try:
+                parsed = _parse_actual_log(record, mono)
+                if parsed is not None:
+                    if self.ready_ns is not None and mono is not None and mono < self.ready_ns:
+                        return
+                    if self.end_ns is not None and mono is not None and mono > self.end_ns:
+                        return
+                    self.actual_logs.append(parsed)
+            except Exception as exc:
+                self.errors.append({"line": line_no, "error": f"{type(exc).__name__}: {exc}"})
+
+    def result(self, *, gzip_eof_validated: bool, source_sha256: str, source_size_bytes: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        window_ns = self.end_ns - self.ready_ns if self.ready_ns is not None and self.end_ns is not None else None
+        completed = (
+            gzip_eof_validated and self.end_status == "COMPLETED" and self.summary_clean
+            and self.successful_exit and self.ready_ns is not None and self.end_ns is not None
+            and window_ns is not None and window_ns >= MIN_READY_WINDOW_NS
+        )
+        # Deduplicate real node log callbacks by canonical log identity. Conflicting
+        # copies are retained as an error, never selected for favorable matching.
+        actual_by_id: dict[tuple[Any, ...], dict[str, Any]] = {}
+        conflicts: set[tuple[Any, ...]] = set()
+        for row in self.actual_logs:
+            identity = (row["block_hash"], row["tx_hash"], row["log_index"])
+            prior = actual_by_id.get(identity)
+            if prior is None:
+                actual_by_id[identity] = row
+            else:
+                prior_payload = {k: v for k, v in prior.items() if k != "mono_ns"}
+                row_payload = {k: v for k, v in row.items() if k != "mono_ns"}
+                if prior_payload != row_payload:
+                    conflicts.add(identity)
+                elif row["mono_ns"] is not None and (prior["mono_ns"] is None or row["mono_ns"] < prior["mono_ns"]):
+                    # Repeated identical callback: retain first same-host arrival.
+                    actual_by_id[identity] = row
+        actual = [r for k, r in actual_by_id.items() if k not in conflicts]
+        conflict_rows = [dict(actual_by_id[k], conflicted=True) for k in conflicts if k in actual_by_id]
+
+        qualified_blocks = set(self.predictions) if completed and self.clock_verified else set()
+        capture_actual = (actual + conflict_rows) if completed and self.clock_verified else []
+        # Conditional exact hit rate uses every actual pool log in blocks whose
+        # entire prefix qualified. Unqualified blocks remain coverage-only.
+        actual_in_scope = [r for r in capture_actual if r["block_number"] in qualified_blocks]
+        coverage_by_kind: Counter[str] = Counter()
+        coverage_by_pool: dict[str, Counter[str]] = defaultdict(Counter)
+        for row in capture_actual:
+            number = row["block_number"]
+            if number in qualified_blocks:
+                kind = "qualified"
+            elif number not in self.unqualified_blocks:
+                kind = "no_block_result"
+            else:
+                detail = self.unqualified_blocks[number]
+                reason_blob = " ".join([str(detail.get("status") or ""), str(detail.get("reason") or ""), *detail.get("qualification_reasons", [])]).lower()
+                if "queue" in reason_blob or "retryable" in reason_blob:
+                    kind = "queue_or_retryable_skip"
+                elif "unsupported" in reason_blob:
+                    kind = "unsupported_or_unmodeled"
+                else:
+                    kind = "other_unqualified_result"
+            coverage_by_kind[kind] += 1
+            coverage_by_pool[row["pool_type"]][kind] += 1
+        pred_rows = [r for n, pred in self.predictions.items() if n in qualified_blocks for r in pred["logs"]]
+        actual_index = _event_index([r for r in actual_in_scope if not r.get("conflicted")])
+        pred_index = _event_index(pred_rows)
+        actual_used: set[tuple[Any, ...]] = set()
+        predicted_used: set[tuple[Any, ...]] = set()
+        matched: list[dict[str, Any]] = []
+        mismatches: list[dict[str, Any]] = []
+        for key, pred in pred_index.items():
+            actual_row = actual_index.get(key)
+            if actual_row is None:
+                mismatches.append({"key": key, "status": "PREDICTED_NOT_IN_8548", "pool_type": pred["pool_type"]})
+                continue
+            predicted_used.add(key)
+            actual_used.add(key)
+            payload_equal = pred["topics"] == actual_row["topics"] and pred["data"] == actual_row["data"]
+            if payload_equal:
+                pred_done = self.predictions[pred["block_number"]]["prediction_done_ns"]
+                actual_mono = actual_row["mono_ns"]
+                net_ms = (actual_mono - pred_done) / 1_000_000 if actual_mono is not None else None
+                matched.append({"key": key, "pool_type": pred["pool_type"], "payload_exact": True, "net_ms": net_ms})
+            else:
+                mismatches.append({"key": key, "status": "PAYLOAD_MISMATCH", "pool_type": pred["pool_type"], "predicted_topics": pred["topics"], "actual_topics": actual_row["topics"], "predicted_data": pred["data"], "actual_data": actual_row["data"]})
+        for key, row in actual_index.items():
+            if key not in predicted_used:
+                mismatches.append({"key": key, "status": "ACTUAL_NOT_PREDICTED", "pool_type": row["pool_type"]})
+        for row in actual_in_scope:
+            if row.get("conflicted"):
+                mismatches.append({"key": (row["block_number"], row["tx_hash"], row["pool_key"], row["topics"][0], row["log_index"]), "status": "CONFLICTING_ACTUAL_LOG_IDENTITY", "pool_type": row["pool_type"]})
+
+        pool_types = sorted(set([r["pool_type"] for r in actual_in_scope] + [r["pool_type"] for r in pred_rows]))
+        per_pool: dict[str, Any] = {}
+        net_values: list[float] = []
+        for pool in pool_types:
+            a = [r for r in actual_in_scope if r["pool_type"] == pool]
+            p = [r for r in pred_rows if r["pool_type"] == pool]
+            m = [r for r in matched if r["pool_type"] == pool]
+            nets = [r["net_ms"] for r in m if r["net_ms"] is not None]
+            net_values.extend(nets)
+            per_pool[pool] = {
+                "actual_denominator": len(a),
+                "prediction_denominator": len(p),
+                "exact_payload_matches": len(m),
+                "conditional_exact_hitrate": len(m) / len(a) if a and qualified_blocks else None,
+                "prediction_precision": len(m) / len(p) if p and qualified_blocks else None,
+                "false_positive_predictions": sum(x["status"] in ("PREDICTED_NOT_IN_8548", "PAYLOAD_MISMATCH") for x in mismatches if x["pool_type"] == pool),
+                "unpredicted_actuals": sum(x["status"] in ("ACTUAL_NOT_PREDICTED", "CONFLICTING_ACTUAL_LOG_IDENTITY") for x in mismatches if x["pool_type"] == pool),
+                "status": "UNKNOWN_NO_QUALIFIED_BLOCKS" if not qualified_blocks else ("DEGENERATE" if not a else "DESCRIPTIVE"),
+            }
+        net_stats = _stats(net_values)
+        prediction_latency = [p["prediction_latency_ms"] for n, p in self.predictions.items() if n in qualified_blocks]
+        latency_stats = _stats(prediction_latency)
+        out = {
+            "schema": "feed_shadow_live.qualified_capture_analysis.v1",
+            "status": "COMPLETE" if completed and self.clock_verified else "INELIGIBLE_CAPTURE",
+            "capture_requirements": {
+                "gzip_eof_validated": gzip_eof_validated,
+                "channels_ready_mono_ns": self.ready_ns,
+                "capture_end_mono_ns": self.end_ns,
+                "ready_to_end_seconds": window_ns / 1e9 if window_ns is not None else None,
+                "minimum_seconds": MIN_READY_WINDOW_NS / 1e9,
+                "end_status": self.end_status,
+                "clean_summary": self.summary_clean,
+                "successful_collector_exit": self.successful_exit,
+                "same_host_monotonic_clock_verified": self.clock_verified,
+            },
+            "source": {"sha256": source_sha256, "size_bytes": source_size_bytes},
+            "qualified_prediction_blocks": len(qualified_blocks),
+            "qualified_prediction_log_count": len(pred_rows),
+            "qualified_block_conditional": {
+                "qualified_block_count": len(qualified_blocks),
+                "actual_log_denominator": len(actual_in_scope),
+                "prediction_log_denominator": len(pred_rows),
+                "exact_payload_matches": len(matched),
+                "conditional_exact_hitrate": len(matched) / len(actual_in_scope) if actual_in_scope and qualified_blocks else None,
+                "prediction_precision": len(matched) / len(pred_rows) if pred_rows and qualified_blocks else None,
+                "pool_type_metrics": per_pool,
+                "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if not actual_in_scope else "DESCRIPTIVE"),
+            },
+            "capture_coverage": {
+                "actual_log_denominator": len(capture_actual),
+                "qualified_block_actual_logs": len(actual_in_scope),
+                "unqualified_or_uncovered_actual_logs": len(capture_actual) - len(actual_in_scope),
+                "actual_logs_by_block_result_class": dict(coverage_by_kind),
+                "by_pool_type": {pool: dict(counts) for pool, counts in coverage_by_pool.items()},
+                "conflicting_log_identity_denominator": sum(1 for r in capture_actual if r.get("conflicted")),
+                "exact_payload_matches_in_qualified_blocks": len(matched),
+                "matched_share_of_all_capture_actual_logs": len(matched) / len(capture_actual) if capture_actual else None,
+                "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if not capture_actual else "DESCRIPTIVE"),
+                "interpretation": "capture-wide coverage share, not qualified-block conditional hit rate",
+            },
+            "net_ms_actual_arrival_minus_prediction_done": net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "negative_n": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "feed_received_to_prediction_done_ms": latency_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "rejected_prediction_records": dict(self.rejected_predictions),
+            "conflicting_actual_log_identities": len(conflicts),
+            "decode_errors": self.errors,
+            "limitations": [
+                "qualification provenance is a structured library-output contract, not a cryptographic signature",
+                "only exact event identity plus complete topics/data counts as a hit; missing actual or predicted events remain in their respective full denominators",
+                "candidate child block hash is ignored because a feed-time header hash is not independently canonical-bound; joins use block number and signed transaction hash",
+                "NET uses same-capture monotonic times: actual 8548 log arrival minus library prediction_done_ns; negative values are retained",
+                "pool state payload equivalence is only the exact full log payload; no independent post-state RPC reconstruction is implied",
+            ],
+        }
+        return out, matched + mismatches
+
+
+def _event_index(rows: list[dict[str, Any]]) -> dict[tuple[Any, ...], dict[str, Any]]:
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        groups[(row["block_number"], row["tx_hash"], row["pool_key"], row["topics"][0])].append(row)
+    index: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for base, group in groups.items():
+        ordered = sorted(group, key=lambda x: x.get("log_index", x.get("ordinal", 0)))
+        for ordinal, row in enumerate(ordered):
+            index[base + (ordinal,)] = row
+    return index
+
+
+def _stats(values: list[float]) -> dict[str, Any]:
+    if not values:
+        return {"n": 0, "status": "DEGENERATE", "min_ms": None, "p50_ms": None, "p95_ms": None, "max_ms": None, "negative_n": 0, "reason": "n=0"}
+    values = sorted(values)
+    def pct(p: float) -> float:
+        pos = (len(values) - 1) * p
+        lo, hi = math.floor(pos), math.ceil(pos)
+        return values[lo] + (values[hi] - values[lo]) * (pos - lo)
+    return {"n": len(values), "status": "DEGENERATE" if len(values) < 30 else "DESCRIPTIVE", "min_ms": values[0], "p50_ms": pct(.5), "p95_ms": pct(.95), "max_ms": values[-1], "negative_n": sum(v < 0 for v in values), "zero_n": sum(v == 0 for v in values), "positive_n": sum(v > 0 for v in values)}
+
+
+def _read_gzip(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
+    total = 0
+    try:
+        with gzip.open(path, "rb") as stream:
+            line_no = 0
+            while raw := stream.readline(MAX_LINE_BYTES + 1):
+                line_no += 1
+                total += len(raw)
+                if len(raw) > MAX_LINE_BYTES:
+                    raise CaptureError(f"line {line_no} exceeds {MAX_LINE_BYTES} bytes")
+                if total > MAX_DECOMPRESSED_BYTES:
+                    raise CaptureError("decompressed capture exceeds 2 GiB safety limit")
+                try:
+                    row = json.loads(raw)
+                except Exception as exc:
+                    raise CaptureError(f"invalid JSON line {line_no}: {exc}") from exc
+                if not isinstance(row, dict):
+                    raise CaptureError(f"line {line_no} is not a JSON object")
+                yield line_no, row
+    except (EOFError, OSError) as exc:
+        raise CaptureError(f"gzip did not validate to EOF: {type(exc).__name__}: {exc}") from exc
+
+
+def analyze(path: Path, out_dir: Path) -> dict[str, Any]:
+    if path.suffix != ".gz":
+        raise CaptureError("only completed gzip captures are accepted")
+    before_size = path.stat().st_size
+    before_sha = _sha256(path)
+    analyzer = QualifiedCaptureAnalyzer()
+    for line_no, row in _read_gzip(path):
+        analyzer.consume(line_no, row)
+    after_sha = _sha256(path)
+    if before_sha != after_sha or before_size != path.stat().st_size:
+        raise CaptureError("capture changed during analysis")
+    result, rows = analyzer.result(gzip_eof_validated=True, source_sha256=before_sha, source_size_bytes=before_size)
+    result["source_path"] = str(path.resolve())
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "qualified-analysis.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    with (out_dir / "qualified-event-joins.jsonl").open("w", encoding="utf-8") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, sort_keys=True) + "\n")
+    print(json.dumps(result, sort_keys=True))
+    return result
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True, type=Path)
+    parser.add_argument("--out-dir", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        analyze(args.input, args.out_dir)
+    except (CaptureError, OSError, ValueError) as exc:
+        print(json.dumps({"status": "INPUT_REJECTED", "reason": str(exc)}), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

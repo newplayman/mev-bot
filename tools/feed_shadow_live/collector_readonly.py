@@ -200,6 +200,22 @@ def derive_whitelist_intersection(
     }
 
 
+def start_input_metadata(intersection_meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Return immutable whitelist identity plus full pool-type denominators."""
+    return {
+        "pool_whitelist_sha256": intersection_meta["pool_whitelist_sha256"],
+        "watchlist_sha256": intersection_meta["watchlist_sha256"],
+        "intersection_total": intersection_meta["intersection_total"],
+        "capture_scope": intersection_meta["capture_scope"],
+        "whitelist_total": intersection_meta["total_whitelist"],
+        "unknown_watchlist_metadata": intersection_meta["unknown_watchlist_metadata"],
+        "v2v3_count": intersection_meta["v2v3_count"],
+        "v4_count": intersection_meta["v4_count"],
+        "v2v3_addresses": intersection_meta["v2v3_addresses"],
+        "v4_pool_ids": intersection_meta["v4_pool_ids"],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Standard Library WebSocket Client (with PMD support)
 # ---------------------------------------------------------------------------
@@ -787,16 +803,7 @@ class FeedStage0Collector:
             "feed_host": self.args.feed_host,
             "clock_implementation": time.get_clock_info("monotonic").implementation,
             "arrival_definition": "complete WS frame extracted before PMD/json; same node clock",
-            "inputs": {
-                "pool_whitelist_sha256": intersection_meta["pool_whitelist_sha256"],
-                "watchlist_sha256": intersection_meta["watchlist_sha256"],
-                "intersection_total": intersection_meta["intersection_total"],
-                "capture_scope": intersection_meta["capture_scope"],
-                "whitelist_total": intersection_meta["total_whitelist"],
-                "unknown_watchlist_metadata": intersection_meta["unknown_watchlist_metadata"],
-                "v2v3_count": intersection_meta["v2v3_count"],
-                "v4_count": intersection_meta["v4_count"],
-            },
+            "inputs": start_input_metadata(intersection_meta),
         })
 
         # Writer was started before the startup gates.

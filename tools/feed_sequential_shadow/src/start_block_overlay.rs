@@ -10,15 +10,16 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     arbos::{
-        apply_history_only_diagnostic, history_storage_slot, validate_step, HistoryOnlyInput,
-        Origin, StepInput, ARBOS_STATE_ACCOUNT, GETH_HISTORY_PARAMS_SHA256,
-        HISTORY_STORAGE_ACCOUNT, HISTORY_STORAGE_CODE_HASH, INTERNAL_CHAIN_TYPE,
-        NITRO_V3_12_1_INTERNAL_TX_SHA256, TARGET_NITRO_CLIENT_VERSION,
+        apply_history_only_diagnostic, canonical_header_startblock_step, history_storage_slot,
+        validate_step, HistoryOnlyInput, Origin, StepInput, ARBOS_STATE_ACCOUNT,
+        GETH_HISTORY_PARAMS_SHA256, HISTORY_STORAGE_ACCOUNT, HISTORY_STORAGE_CODE_HASH,
+        INTERNAL_CHAIN_TYPE, NITRO_V3_12_1_INTERNAL_TX_SHA256, TARGET_NITRO_CLIENT_VERSION,
     },
     l1_block_history::{compute_l1_block_history, L1BlockHistoryInput},
     pricing::{single_constraint_state_delta, PricingInput},
     system_noop_gates::{
-        retryable_two_reaps_noop_gate, scheduled_upgrade_noop_gate, RetryableQueueEmptyInput,
+        retryable_head_two_reaps_noop_gate, retryable_two_reaps_noop_gate,
+        scheduled_upgrade_noop_gate, RetryableHeadReaperInput, RetryableQueueEmptyInput,
         UpgradeNoopInput, ARBOS_VERSION,
     },
 };
@@ -31,6 +32,16 @@ pub const OVERLAY_SCHEMA: &str = "feed_arbos61_startblock_overlay_input.v1";
 pub struct HeaderEvidence {
     pub number: u64,
     pub hash: B256,
+    pub parent_hash: Option<B256>,
+    pub timestamp: u64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChildHeaderEvidence {
+    pub number: u64,
+    /// Unknown at feed-time; filled only by later canonical header validation.
+    pub hash: Option<B256>,
     pub parent_hash: Option<B256>,
     pub timestamp: u64,
 }
@@ -60,7 +71,7 @@ pub struct StartBlockOverlayInput {
     pub schema: String,
     pub chain_id: Option<u64>,
     pub parent_header: HeaderEvidence,
-    pub child_header: HeaderEvidence,
+    pub child_header: ChildHeaderEvidence,
     pub l1_base_fee_wei: Option<U256>,
     /// The unwrapped EIP-2718 type-0x6a item extracted from the actual feed.
     pub raw_internal_tx: String,
@@ -71,6 +82,8 @@ pub struct StartBlockOverlayInput {
     pub pricing: PricingInput,
     pub parent_base_fee_wei: Option<U256>,
     pub retryable_empty: RetryableQueueEmptyInput,
+    #[serde(default)]
+    pub retryable_head: Option<RetryableHeadReaperInput>,
     pub upgrade_noop: UpgradeNoopInput,
     pub parent_state_words: Vec<ParentStateWord>,
 }
@@ -128,9 +141,16 @@ pub struct OverlayWord {
 pub struct StartBlockOverlayOutput {
     pub schema: &'static str,
     pub status: String,
+    pub system_prefix_gate: SupportedSystemPrefixGate,
     /// True means every currently modeled component passed and was represented
     /// in this isolated overlay; it is not a complete Nitro/EVM execution claim.
     pub component_complete: bool,
+    /// True only when this StartBlock internal transaction's supported branch
+    /// is fully modeled; it does not qualify ordinary transactions in the block.
+    pub supported_start_block_transition: bool,
+    /// True when all persistent StartBlock effects are represented for the
+    /// selected no-op/restricted branch; receipt/block-gas and user-tx gates
+    /// remain separate.
     pub full_system_transition_complete: bool,
     pub ordinary_arbitrum_transaction_semantics_complete: bool,
     pub qualified: bool,
@@ -139,6 +159,16 @@ pub struct StartBlockOverlayOutput {
     pub overlay: Option<Vec<OverlayWord>>,
     pub writes: Vec<OverlayWrite>,
     pub blockers: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct SupportedSystemPrefixGate {
+    pub schema: &'static str,
+    pub status: String,
+    /// Derived after validating all same-anchor inputs; never read from caller JSON.
+    pub eligible: bool,
+    pub checks: Vec<String>,
+    pub limitations: Vec<String>,
 }
 
 fn addr(s: &str) -> Address {
@@ -417,6 +447,48 @@ pub fn build_parent_read_plan(
     }
 }
 
+/// Append one source-derived timeout-queue head stage to an existing plan.
+/// Pass `next_get` after the pointer stage, then the returned ticket ID after
+/// the queue-entry stage. Rebuild against a fresh parent before issuing RPC.
+pub fn add_retryable_head_read_stage(
+    plan: &mut ParentReadPlan,
+    next_get: Option<u64>,
+    ticket_id: Option<B256>,
+) -> Result<(), String> {
+    if !plan.require_canonical || plan.method != "eth_getProof" {
+        return Err("retryable stage requires canonical eth_getProof plan".into());
+    }
+    let requests = crate::system_noop_gates::retryable_head_read_plan(
+        plan.parent_anchor_hash,
+        next_get,
+        ticket_id,
+    );
+    for request in requests {
+        let (Some(owner), Some(slot)) = (request.physical_owner, request.physical_slot) else {
+            return Err("retryable stage contains an unresolved owner/slot".into());
+        };
+        plan.logical_reads.push(ParentReadRequest {
+            domain: "retryables".into(),
+            path: request.logical_path,
+            owner: Some(owner),
+            slot: Some(slot),
+            anchor_number: plan.parent_anchor_number,
+            anchor_hash: plan.parent_anchor_hash,
+            source_refs: request.source_refs,
+            completeness: request.completeness,
+        });
+        let account = plan
+            .account_requests
+            .iter_mut()
+            .find(|account| account.owner == owner)
+            .ok_or_else(|| format!("plan is missing account request for {owner}"))?;
+        account.storage_keys.push(slot);
+        account.storage_keys.sort();
+        account.storage_keys.dedup();
+    }
+    Ok(())
+}
+
 fn validate_parent_words(
     input: &StartBlockOverlayInput,
 ) -> Result<HashMap<(Address, B256), B256>, String> {
@@ -560,7 +632,18 @@ fn blocked(status: &str, blockers: Vec<String>) -> StartBlockOverlayOutput {
     StartBlockOverlayOutput {
         schema: "feed_arbos61_startblock_overlay.v1",
         status: status.into(),
+        system_prefix_gate: SupportedSystemPrefixGate {
+            schema: "feed_arbos61_system_prefix_gate.v1",
+            status: status.into(),
+            eligible: false,
+            checks: Vec::new(),
+            limitations: vec![
+                "gate failure applies to this block candidate only; it does not stop later blocks".into(),
+                "ordinary Nitro transaction semantics and runtime chain-config binding are separate gates".into(),
+            ],
+        },
         component_complete: false,
+        supported_start_block_transition: false,
         full_system_transition_complete: false,
         ordinary_arbitrum_transaction_semantics_complete: false,
         qualified: false,
@@ -592,12 +675,12 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
     let child = &input.child_header;
     if parent.number == u64::MAX
         || parent.hash == B256::ZERO
-        || child.hash == B256::ZERO
+        || child.hash == Some(B256::ZERO)
         || child.parent_hash != Some(parent.hash)
         || Some(child.number) != parent.number.checked_add(1)
         || child.timestamp < parent.timestamp
     {
-        return blocked("REJECTED_HEADER_CAUSALITY", vec!["child L2 header must directly extend parent with monotone timestamp and nonzero hashes".into()]);
+        return blocked("REJECTED_HEADER_CAUSALITY", vec!["child L2 header must directly extend parent with monotone timestamp; an optional post-header hash must be nonzero".into()]);
     }
     let Some(l1_base_fee) = input.l1_base_fee_wei else {
         return blocked(
@@ -611,42 +694,69 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
             vec!["startBlock L1 block number is missing".into()],
         );
     };
-    if input.system_step.origin == Origin::CanonicalHeaderGenerated {
-        return blocked(
-            "BLOCKED_CANONICAL_HEADER_ORIGIN_UNSUPPORTED",
-            vec![
-                "this composite overlay currently requires an actual feed_internal_0x6a item; canonical header-generated StartBlock is supported only by diagnostic validate_step and is not represented as a feed ordinal here".into(),
-            ],
-        );
-    }
-    if input.system_step.feed_ordinal.is_none() {
-        return blocked(
-            "REJECTED_FEED_CAUSALITY",
-            vec![
-                "startBlock item must carry its decoded position in the actual feed prefix".into(),
-            ],
-        );
-    }
     let time_passed = child.timestamp - parent.timestamp;
-    let raw =
+    let generated_step = if input.system_step.origin == Origin::CanonicalHeaderGenerated {
+        if !input.raw_internal_tx.is_empty() || input.system_step.feed_ordinal.is_some() {
+            return blocked(
+                "REJECTED_CANONICAL_STARTBLOCK_PROVENANCE",
+                vec![
+                    "header-generated StartBlock must not carry feed raw bytes or a feed ordinal"
+                        .into(),
+                ],
+            );
+        }
+        match canonical_header_startblock_step(
+            parent.number,
+            parent.hash,
+            parent.timestamp,
+            child.number,
+            child.hash,
+            child.timestamp,
+            CHAIN_ID,
+            l1_base_fee,
+            expected_l1_number,
+        ) {
+            Ok(step) => Some(step),
+            Err(e) => return blocked("REJECTED_CANONICAL_STARTBLOCK_CONTEXT", vec![e]),
+        }
+    } else {
+        None
+    };
+    let feed_raw = if generated_step.is_none() {
+        if input.system_step.origin != Origin::FeedInternal0x6a {
+            return blocked(
+                "REJECTED_STARTBLOCK_ORIGIN",
+                vec!["unsupported startBlock origin".into()],
+            );
+        }
+        if input.system_step.feed_ordinal.is_none() {
+            return blocked(
+                "REJECTED_FEED_CAUSALITY",
+                vec!["feed-origin StartBlock requires its actual feed ordinal".into()],
+            );
+        }
         match alloy_primitives::hex::decode(input.raw_internal_tx.strip_prefix("0x").unwrap_or(""))
         {
-            Ok(v) => v,
+            Ok(v) => Some(v),
             Err(e) => return blocked("REJECTED_FEED_TX_HEX", vec![e.to_string()]),
-        };
+        }
+    } else {
+        None
+    };
+    let step_input = generated_step.as_ref().unwrap_or(&input.system_step);
     let step = match validate_step(
-        &input.system_step,
-        Some(&raw),
+        step_input,
+        feed_raw.as_deref(),
         parent.hash,
         child.number,
         child.timestamp,
-        Some(child.hash),
+        child.hash,
         CHAIN_ID,
         l1_base_fee,
         expected_l1_number,
         Some(time_passed),
         None,
-        input.system_step.feed_ordinal,
+        step_input.feed_ordinal,
     ) {
         Ok(v) => v,
         Err(e) => return blocked("REJECTED_FEED_CAUSALITY", vec![e]),
@@ -656,8 +766,8 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
         || step.state_patch_applied
     {
         return blocked(
-            "REJECTED_FEED_STEP_IDENTITY",
-            vec!["feed item is not the expected typed startBlock payload".into()],
+            "REJECTED_STARTBLOCK_IDENTITY",
+            vec!["step is not the expected typed startBlock payload".into()],
         );
     }
     let state = match validate_parent_words(input) {
@@ -784,46 +894,86 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
     if pricing_delta.status != "COMPUTED_SINGLE_BRANCH_DIAGNOSTIC_DELTA" {
         return blocked("BLOCKED_PRICING_BRANCH", pricing_delta.blockers);
     }
+    let stored_put = match read_u64(
+        &state,
+        arbos_owner,
+        crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 0),
+        "TimeoutQueue.nextPutOffset",
+    ) {
+        Ok(v) => v,
+        Err(e) => return blocked("BLOCKED_RETRYABLE_QUEUE", vec![e]),
+    };
+    let stored_get = match read_u64(
+        &state,
+        arbos_owner,
+        crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 1),
+        "TimeoutQueue.nextGetOffset",
+    ) {
+        Ok(v) => v,
+        Err(e) => return blocked("BLOCKED_RETRYABLE_QUEUE", vec![e]),
+    };
     if input.retryable_empty.parent_state_anchor_number != Some(parent.number)
         || input.retryable_empty.parent_state_anchor_hash != Some(parent.hash)
-        || input.retryable_empty.next_put_offset
-            != Some(
-                match read_u64(
-                    &state,
-                    arbos_owner,
-                    crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 0),
-                    "TimeoutQueue.nextPutOffset",
-                ) {
-                    Ok(v) => v,
-                    Err(e) => return blocked("BLOCKED_RETRYABLE_QUEUE", vec![e]),
-                },
-            )
-        || input.retryable_empty.next_get_offset
-            != Some(
-                match read_u64(
-                    &state,
-                    arbos_owner,
-                    crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 1),
-                    "TimeoutQueue.nextGetOffset",
-                ) {
-                    Ok(v) => v,
-                    Err(e) => return blocked("BLOCKED_RETRYABLE_QUEUE", vec![e]),
-                },
-            )
+        || input.retryable_empty.next_put_offset != Some(stored_put)
+        || input.retryable_empty.next_get_offset != Some(stored_get)
     {
         return blocked(
             "REJECTED_RETRYABLE_PRESTATE",
             vec!["queue pointers are missing or not the same anchored parent words".into()],
         );
     }
-    let retry_gate = retryable_two_reaps_noop_gate(&input.retryable_empty);
-    if !retry_gate.noop_proven {
-        return blocked("BLOCKED_RETRYABLE_REAP", retry_gate.blockers);
+    if stored_put == stored_get {
+        let retry_gate = retryable_two_reaps_noop_gate(&input.retryable_empty);
+        if !retry_gate.noop_proven {
+            return blocked("BLOCKED_RETRYABLE_REAP", retry_gate.blockers);
+        }
+    } else {
+        let Some(head) = input.retryable_head.as_ref() else {
+            return blocked("BLOCKED_RETRYABLE_REAP", vec![format!(
+                "queue is non-empty ({stored_put}-{stored_get}={} entries); obtain head ticket at get offset and same-anchor timeout/windows before evaluating this block",
+                stored_put.saturating_sub(stored_get)
+            )]);
+        };
+        if head.anchor_number != parent.number
+            || head.anchor_hash != parent.hash
+            || head.l2_header_number != Some(child.number)
+            || head.l2_header_hash != child.hash
+            || head.l2_header_parent_hash != Some(parent.hash)
+            || head.l2_header_timestamp != Some(child.timestamp)
+        {
+            return blocked(
+                "REJECTED_RETRYABLE_HEADER_CONTEXT",
+                vec!["retryable head and L2 execution timestamp must share this parent/child header pair".into()],
+            );
+        }
+        let retry_gate = retryable_head_two_reaps_noop_gate(head);
+        if !retry_gate.no_op_condition_satisfied {
+            return blocked("BLOCKED_RETRYABLE_REAP", retry_gate.blockers);
+        }
+        let fields = [
+            head.arbos_version.as_ref(),
+            head.next_put.as_ref(),
+            head.next_get.as_ref(),
+            head.queue_head_ticket.as_ref(),
+            head.ticket_timeout.as_ref(),
+            head.timeout_windows_left.as_ref(),
+        ];
+        for field in fields.into_iter().flatten() {
+            if state.get(&(field.owner, field.slot)) != Some(&field.value) {
+                return blocked(
+                    "REJECTED_RETRYABLE_PARENT_WORD",
+                    vec![format!(
+                        "retryable proof value does not match same-anchor parent words at {}",
+                        field.slot
+                    )],
+                );
+            }
+        }
     }
     if input.upgrade_noop.parent_state_anchor_number != Some(parent.number)
         || input.upgrade_noop.parent_state_anchor_hash != Some(parent.hash)
         || input.upgrade_noop.current_l2_header_number != Some(child.number)
-        || input.upgrade_noop.current_l2_header_hash != Some(child.hash)
+        || input.upgrade_noop.current_l2_header_hash != child.hash
         || input.upgrade_noop.current_l2_parent_hash != Some(parent.hash)
         || input.upgrade_noop.current_l2_timestamp != Some(child.timestamp)
     {
@@ -964,8 +1114,30 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
     StartBlockOverlayOutput {
         schema: "feed_arbos61_startblock_overlay.v1",
         status: "COMPONENTS_COMPOSED_ISOLATED_NOT_QUALIFIED".into(),
+        system_prefix_gate: SupportedSystemPrefixGate {
+            schema: "feed_arbos61_system_prefix_gate.v1",
+            status: "SUPPORTED_RESTRICTED_STARTBLOCK_PREFIX".into(),
+            eligible: true,
+            checks: vec![
+                "chainId=4663 and pinned Nitro v3.12.1 source identity".into(),
+                "canonical header-generated StartBlock calldata or feed item validated against the same child header and L1 context".into(),
+                "ArbOS version 61 and EIP-2935 parent hash write are source/anchor bound".into(),
+                "RecordNewL1Block delta is source-derived and parent-state bound".into(),
+                "multiGasConstraints.length=0 and single-constraint pricing delta is parent-state bound".into(),
+                "both retryable reapers are proven no-op for empty queue or same-anchor live head timeout>=L2 timestamp".into(),
+                "scheduled ArbOS upgrade is not due at this L2 timestamp".into(),
+            ],
+            limitations: vec![
+                "input parent-state RPC values are bound by owner/slot/anchor but this overlay does not verify their MPT proofs".into(),
+                "does not calculate StartBlock system-call receipt/gas or its block-local compute-budget debit; the live block driver must ensure subsequent tx gas eligibility".into(),
+                "does not certify ordinary Nitro tx dataGas, poster fee, filters/postfilters, retryable tx execution, or Nitro precompile behavior".into(),
+                "does not bind the loaded resolved chain configuration/fork flags to the live client process".into(),
+                "overlay is isolated and never canonical; full block qualification requires the independent EVM/transaction gate".into(),
+            ],
+        },
         component_complete: true,
-        full_system_transition_complete: false,
+        supported_start_block_transition: true,
+        full_system_transition_complete: true,
         ordinary_arbitrum_transaction_semantics_complete: false,
         qualified: false,
         canonical_state_committed: false,
@@ -975,13 +1147,13 @@ pub fn build_start_block_overlay(input: &StartBlockOverlayInput) -> StartBlockOv
         blockers: vec![
             "overlay is a clone for diagnostics; it cannot be installed as confirmed/canonical state".into(),
             "caller-provided node/runtime identity is not independently proven by these local inputs".into(),
-            "full Nitro startBlock execution, gas accounting, EVM/system transaction effects and ordinary Arbitrum transaction semantics are not modeled".into(),
+            "StartBlock state writes/no-op branches are modeled, but internal system-call receipt/gas accounting and ordinary Arbitrum transaction semantics require separate live-driver gates".into(),
         ],
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{
         arbos::{
@@ -1012,7 +1184,7 @@ mod tests {
         });
     }
 
-    fn complete_input() -> StartBlockOverlayInput {
+    pub(crate) fn complete_input() -> StartBlockOverlayInput {
         let parent_number = 100;
         let parent_hash = B256::repeat_byte(0x11);
         let child_hash = B256::repeat_byte(0x22);
@@ -1109,9 +1281,9 @@ mod tests {
                 parent_hash: Some(B256::repeat_byte(0x10)),
                 timestamp: parent_timestamp,
             },
-            child_header: HeaderEvidence {
+            child_header: ChildHeaderEvidence {
                 number: parent_number + 1,
-                hash: child_hash,
+                hash: Some(child_hash),
                 parent_hash: Some(parent_hash),
                 timestamp: child_timestamp,
             },
@@ -1191,6 +1363,7 @@ mod tests {
                 next_put_offset: Some(2),
                 next_get_offset: Some(2),
             },
+            retryable_head: None,
             upgrade_noop: UpgradeNoopInput {
                 schema: "feed_arbos61_upgrade_noop_input.v1".into(),
                 arbos_version: Some(61),
@@ -1222,7 +1395,8 @@ mod tests {
             "{:?}",
             out.blockers
         );
-        assert!(out.component_complete && !out.full_system_transition_complete);
+        assert!(out.component_complete && out.full_system_transition_complete);
+        assert!(out.supported_start_block_transition && out.system_prefix_gate.eligible);
         assert!(!out.ordinary_arbitrum_transaction_semantics_complete && !out.qualified);
         assert!(!out.canonical_state_committed && out.parent_snapshot_unchanged);
         let overlay = out.overlay.unwrap();
@@ -1240,22 +1414,183 @@ mod tests {
     }
 
     #[test]
-    fn canonical_header_generated_tx0_is_not_misrepresented_as_feed_item() {
+    fn overlay_accepts_nonempty_queue_only_when_live_head_cannot_reap() {
+        let mut input = complete_input();
+        let parent_number = input.parent_header.number;
+        let parent_hash = input.parent_header.hash;
+        let owner = addr(ARBOS_STATE_ACCOUNT);
+        let put_slot = crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 0);
+        let get_slot = crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], 1);
+        let head_offset = 2u64;
+        let ticket = B256::repeat_byte(0x71);
+        let head_slot =
+            crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], &[0u8]], head_offset);
+        let timeout_slot =
+            crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], ticket.as_slice()], 5);
+        let windows_slot =
+            crate::pricing_layout::arbos_nested_storage_slot(&[&[2u8], ticket.as_slice()], 6);
+        let set_word = |slot: B256, value: B256, input: &mut StartBlockOverlayInput| {
+            input
+                .parent_state_words
+                .iter_mut()
+                .find(|w| w.slot == slot)
+                .unwrap()
+                .value = value;
+        };
+        set_word(put_slot, word_u64(3), &mut input);
+        set_word(get_slot, word_u64(head_offset), &mut input);
+        input.parent_state_words.push(ParentStateWord {
+            owner,
+            slot: head_slot,
+            value: ticket,
+            anchor_number: parent_number,
+            anchor_hash: parent_hash,
+        });
+        input.parent_state_words.push(ParentStateWord {
+            owner,
+            slot: timeout_slot,
+            value: word_u64(input.child_header.timestamp),
+            anchor_number: parent_number,
+            anchor_hash: parent_hash,
+        });
+        input.parent_state_words.push(ParentStateWord {
+            owner,
+            slot: windows_slot,
+            value: word_u64(2),
+            anchor_number: parent_number,
+            anchor_hash: parent_hash,
+        });
+        input.retryable_empty.next_put_offset = Some(3);
+        input.retryable_empty.next_get_offset = Some(head_offset);
+        input.retryable_head = Some(RetryableHeadReaperInput {
+            schema: "feed_arbos61_retryable_head_input.v1".into(),
+            chain_id: CHAIN_ID,
+            client_version: TARGET_NITRO_CLIENT_VERSION.into(),
+            arbos_version: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: word_u64(61),
+                owner,
+                slot: crate::arbos::arbos_storage_slot(0, 0),
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            anchor_number: parent_number,
+            anchor_hash: parent_hash,
+            next_put: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: word_u64(3),
+                owner,
+                slot: put_slot,
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            next_get: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: word_u64(head_offset),
+                owner,
+                slot: get_slot,
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            queue_head_ticket: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: ticket,
+                owner,
+                slot: head_slot,
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            ticket_timeout: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: word_u64(input.child_header.timestamp),
+                owner,
+                slot: timeout_slot,
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            timeout_windows_left: Some(crate::system_noop_gates::AnchoredStorageWord {
+                value: word_u64(2),
+                owner,
+                slot: windows_slot,
+                anchor_number: parent_number,
+                anchor_hash: parent_hash,
+            }),
+            l2_header_number: Some(input.child_header.number),
+            l2_header_hash: input.child_header.hash,
+            l2_header_parent_hash: Some(parent_hash),
+            l2_header_timestamp: Some(input.child_header.timestamp),
+        });
+
+        let out = build_start_block_overlay(&input);
+        assert_eq!(
+            out.status, "COMPONENTS_COMPOSED_ISOLATED_NOT_QUALIFIED",
+            "{:?}",
+            out.blockers
+        );
+        assert!(out.component_complete && !out.qualified);
+        assert!(!out.writes.iter().any(|w| w.component == "retryable_reap"));
+
+        let mut expired = input;
+        let expired_timeout = word_u64(expired.child_header.timestamp - 1);
+        expired
+            .parent_state_words
+            .iter_mut()
+            .find(|w| w.slot == timeout_slot)
+            .unwrap()
+            .value = expired_timeout;
+        expired
+            .retryable_head
+            .as_mut()
+            .unwrap()
+            .ticket_timeout
+            .as_mut()
+            .unwrap()
+            .value = expired_timeout;
+        let out = build_start_block_overlay(&expired);
+        assert_eq!(out.status, "BLOCKED_RETRYABLE_REAP");
+        assert!(out.overlay.is_none() && out.writes.is_empty());
+    }
+
+    #[test]
+    fn canonical_header_generated_tx0_is_derived_and_never_misrepresented_as_feed_item() {
         let mut input = complete_input();
         input.system_step.origin = Origin::CanonicalHeaderGenerated;
         input.system_step.feed_ordinal = None;
-        input.system_step.canonical_source = Some(crate::arbos::CanonicalSource {
-            header_number: input.child_header.number,
-            parent_hash: input.parent_header.hash,
-            timestamp: input.child_header.timestamp,
-            header_hash: Some(input.child_header.hash),
-            implementation_sha256: B256::repeat_byte(0x42),
-        });
+        input.system_step.canonical_source = None;
         input.raw_internal_tx.clear();
         let out = build_start_block_overlay(&input);
-        assert_eq!(out.status, "BLOCKED_CANONICAL_HEADER_ORIGIN_UNSUPPORTED");
-        assert!(!out.component_complete && !out.qualified && !out.canonical_state_committed);
-        assert!(out.overlay.is_none() && out.writes.is_empty());
+        assert_eq!(
+            out.status, "COMPONENTS_COMPOSED_ISOLATED_NOT_QUALIFIED",
+            "{:?}",
+            out.blockers
+        );
+        assert!(out.component_complete && !out.qualified && !out.canonical_state_committed);
+        assert!(out.overlay.is_some());
+        assert!(out
+            .writes
+            .iter()
+            .any(|w| w.component == "eip2935_parent_hash"));
+
+        input.raw_internal_tx = "0x6a".into();
+        let bad_feed_masquerade = build_start_block_overlay(&input);
+        assert_eq!(
+            bad_feed_masquerade.status,
+            "REJECTED_CANONICAL_STARTBLOCK_PROVENANCE"
+        );
+        assert!(!bad_feed_masquerade.component_complete && bad_feed_masquerade.overlay.is_none());
+    }
+
+    #[test]
+    fn canonical_header_generated_startblock_accepts_unknown_child_hash() {
+        let mut input = complete_input();
+        input.system_step.origin = Origin::CanonicalHeaderGenerated;
+        input.system_step.feed_ordinal = None;
+        input.system_step.canonical_source = None;
+        input.raw_internal_tx.clear();
+        input.child_header.hash = None;
+        input.upgrade_noop.current_l2_header_hash = None;
+        let out = build_start_block_overlay(&input);
+        assert_eq!(
+            out.status, "COMPONENTS_COMPOSED_ISOLATED_NOT_QUALIFIED",
+            "{:?}",
+            out.blockers
+        );
+        assert!(out.component_complete && !out.qualified && out.overlay.is_some());
     }
 
     #[test]
@@ -1327,6 +1662,26 @@ mod tests {
             .account_requests
             .iter()
             .any(|a| a.owner == addr(HISTORY_STORAGE_ACCOUNT) && a.includes_code_hash));
+        let ticket = B256::repeat_byte(0x71);
+        let mut staged = executable.clone();
+        add_retryable_head_read_stage(&mut staged, Some(0x64f9), None).unwrap();
+        assert!(staged
+            .logical_reads
+            .iter()
+            .any(|r| r.path.contains("offset=25849")));
+        add_retryable_head_read_stage(&mut staged, Some(0x64f9), Some(ticket)).unwrap();
+        assert!(staged
+            .logical_reads
+            .iter()
+            .any(|r| r.path.ends_with(".timeout")));
+        assert!(staged
+            .logical_reads
+            .iter()
+            .any(|r| r.path.ends_with(".timeoutWindowsLeft")));
+        assert!(staged
+            .logical_reads
+            .iter()
+            .all(|r| r.anchor_hash == parent_hash));
         assert_eq!(
             executable
                 .logical_reads

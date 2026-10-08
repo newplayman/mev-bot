@@ -417,7 +417,7 @@ pub fn retryable_head_two_reaps_noop_gate(
             .push("timeout and timeoutWindowsLeft must be canonical uint64 words".into());
         return out;
     };
-    let (Some(header_number), Some(header_hash), Some(header_parent), Some(current_time)) = (
+    let (Some(header_number), header_hash, Some(header_parent), Some(current_time)) = (
         input.l2_header_number,
         input.l2_header_hash,
         input.l2_header_parent_hash,
@@ -428,11 +428,11 @@ pub fn retryable_head_two_reaps_noop_gate(
     };
     if header_number != input.anchor_number.checked_add(1).unwrap_or(u64::MAX)
         || header_parent != input.anchor_hash
-        || header_hash == B256::ZERO
+        || header_hash == Some(B256::ZERO)
     {
         out.status = "REJECTED_L2_HEADER_ANCHOR".into();
         out.blockers
-            .push("L2 header must be a nonzero-hash direct child of the state parent".into());
+            .push("L2 header must be the direct child of the state parent; a supplied post-header hash must be nonzero".into());
         return out;
     }
     if timeout == 0 {
@@ -529,7 +529,7 @@ pub fn scheduled_upgrade_noop_gate(input: &UpgradeNoopInput) -> SystemNoopGateOu
         Some(anchor_number),
         Some(anchor_hash),
         Some(current_number),
-        Some(current_hash),
+        current_hash,
         Some(current_parent_hash),
         Some(current_time),
         Some(upgrade_to),
@@ -550,10 +550,10 @@ pub fn scheduled_upgrade_noop_gate(input: &UpgradeNoopInput) -> SystemNoopGateOu
     };
     if current_number != anchor_number.checked_add(1).unwrap_or(u64::MAX)
         || current_parent_hash != anchor_hash
-        || current_hash == B256::ZERO
+        || current_hash == Some(B256::ZERO)
     {
         out.status = "REJECTED_L2_HEADER_ANCHOR".into();
-        out.blockers.push("current L2 header must be the direct child of the parent state anchor with a nonzero hash".into());
+        out.blockers.push("current L2 header must be the direct child of the parent state anchor; a supplied post-header hash must be nonzero".into());
         return out;
     }
     // UpgradeArbosVersionIfNecessary reads both schedule values, then upgrades
@@ -745,7 +745,8 @@ mod tests {
 
     #[test]
     fn nonempty_head_with_timeout_at_or_after_header_is_conditional_two_call_noop() {
-        let input = valid_nonempty_head(0x6ac76150, Some(2));
+        let mut input = valid_nonempty_head(0x6ac76150, Some(2));
+        input.l2_header_hash = None;
         let out = retryable_head_two_reaps_noop_gate(&input);
         assert!(out.no_op_condition_satisfied);
         assert_eq!(

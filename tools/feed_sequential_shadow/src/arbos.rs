@@ -1,6 +1,8 @@
-//! Strictly identified ArbOS startBlock input, source-bounded partial diagnostics, and feed extraction.
+//! Strictly identified ArbOS startBlock input, source-bounded diagnostics, and feed extraction.
 //!
-//! Only the isolated EIP-2935 history write is modeled; this module does not execute a full ArbOS step.
+//! The isolated history diagnostic remains partial. The full supported-prefix
+//! overlay is composed in `start_block_overlay` and only accepts the reviewed
+//! ArbOS 61 restricted branch; it is not a claim of ordinary Nitro execution.
 
 use alloy_primitives::{keccak256, Address, B256, U256};
 use alloy_rlp::{Header, PayloadView};
@@ -8,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const INTERNAL_CHAIN_TYPE: u8 = 0x6a;
+pub const TARGET_CHAIN_ID: u64 = 4663;
 pub const START_BLOCK_SELECTOR: [u8; 4] = [0x6b, 0xf6, 0xa4, 0x2d];
 pub const START_BLOCK_TARGET: &str = "0x00000000000000000000000000000000000a4b05";
 pub const ARBOS_SENDER: &str = START_BLOCK_TARGET;
@@ -321,6 +324,68 @@ pub struct CanonicalSource {
     pub header_hash: Option<B256>,
     /// Digest of the implementation that produced the canonical startBlock payload.
     pub implementation_sha256: B256,
+}
+
+/// Build Nitro v3.12.1's canonical header-generated startBlock payload from
+/// causal L1/L2 context. The source digest is the pinned `InternalTxStartBlock`
+/// implementation file hash; this constructs calldata only and does not prove
+/// that a running node used that binary.
+pub fn canonical_header_startblock_step(
+    parent_number: u64,
+    parent_hash: B256,
+    parent_timestamp: u64,
+    child_number: u64,
+    child_hash: Option<B256>,
+    child_timestamp: u64,
+    chain_id: u64,
+    l1_base_fee: U256,
+    l1_block_number: u64,
+) -> Result<StepInput, String> {
+    if chain_id != TARGET_CHAIN_ID {
+        return Err(format!(
+            "canonical startBlock source profile requires chainId {TARGET_CHAIN_ID}"
+        ));
+    }
+    if parent_hash == B256::ZERO
+        || child_hash == Some(B256::ZERO)
+        || parent_number.checked_add(1) != Some(child_number)
+        || child_timestamp < parent_timestamp
+    {
+        return Err(
+            "canonical startBlock requires direct child headers and monotone timestamps".into(),
+        );
+    }
+    let time_passed = child_timestamp - parent_timestamp;
+    let mut calldata = START_BLOCK_SELECTOR.to_vec();
+    for word in [
+        l1_base_fee.to_be_bytes::<32>(),
+        U256::from(l1_block_number).to_be_bytes::<32>(),
+        U256::from(child_number).to_be_bytes::<32>(),
+        U256::from(time_passed).to_be_bytes::<32>(),
+    ] {
+        calldata.extend_from_slice(&word);
+    }
+    let implementation_sha256 = B256::from_slice(
+        &alloy_primitives::hex::decode(NITRO_V3_12_1_INTERNAL_TX_SHA256)
+            .expect("source SHA is valid hex"),
+    );
+    Ok(StepInput {
+        origin: Origin::CanonicalHeaderGenerated,
+        feed_ordinal: None,
+        parent_hash,
+        block_number: child_number,
+        chain_type: INTERNAL_CHAIN_TYPE,
+        target: START_BLOCK_TARGET.parse().expect("static ArbOS target"),
+        calldata: format!("0x{}", alloy_primitives::hex::encode(calldata)),
+        canonical_source: Some(CanonicalSource {
+            header_number: child_number,
+            parent_hash,
+            timestamp: child_timestamp,
+            header_hash: child_hash,
+            implementation_sha256,
+        }),
+        state_patch: Vec::new(),
+    })
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -1149,5 +1214,60 @@ mod posthoc_codec_tests {
         )
         .unwrap();
         // This fixture reconstructs canonical bytes from RPC fields after the block; it is not an execution proof.
+    }
+
+    #[test]
+    fn canonical_header_builder_emits_expected_abi_without_feed_ordinal() {
+        let parent = B256::repeat_byte(0x11);
+        let child = B256::repeat_byte(0x22);
+        let step = canonical_header_startblock_step(
+            100,
+            parent,
+            1_000,
+            101,
+            Some(child),
+            1_005,
+            4663,
+            U256::from(7),
+            51,
+        )
+        .unwrap();
+        assert_eq!(step.origin, Origin::CanonicalHeaderGenerated);
+        assert_eq!(step.feed_ordinal, None);
+        assert_eq!(step.canonical_source.as_ref().unwrap().parent_hash, parent);
+        assert_eq!(
+            step.canonical_source
+                .as_ref()
+                .unwrap()
+                .implementation_sha256,
+            B256::from_slice(
+                &alloy_primitives::hex::decode(NITRO_V3_12_1_INTERNAL_TX_SHA256).unwrap()
+            )
+        );
+        let data = alloy_primitives::hex::decode(step.calldata.trim_start_matches("0x")).unwrap();
+        assert_eq!(data.len(), 132);
+        assert_eq!(data[..4], START_BLOCK_SELECTOR);
+        let decoded = decode_start_block_data(&data).unwrap();
+        assert_eq!(
+            decoded,
+            vec![
+                format!("0x{:064x}", 7),
+                format!("0x{:064x}", 51),
+                format!("0x{:064x}", 101),
+                format!("0x{:064x}", 5),
+            ]
+        );
+        assert!(canonical_header_startblock_step(
+            100,
+            parent,
+            1_006,
+            101,
+            Some(child),
+            1_005,
+            4663,
+            U256::from(7),
+            51
+        )
+        .is_err());
     }
 }

@@ -10,6 +10,9 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub mod auto_driver;
+pub mod automatic_input;
+pub mod automatic_prefetch;
+pub mod chain_config_plan;
 pub mod rpc_adapter;
 pub mod system_parent_plan;
 
@@ -22,13 +25,15 @@ pub const RPC_ALLOWLIST: [&str; 4] = [
     "eth_getLogs",
     "eth_getTransactionByHash",
 ];
-pub const PREFETCH_RPC_ALLOWLIST: [&str; 6] = [
+pub const PREFETCH_RPC_ALLOWLIST: [&str; 8] = [
     "eth_getTransactionReceipt",
     "eth_getBlockByNumber",
     "eth_getLogs",
     "eth_getTransactionByHash",
     "eth_getCode",
     "eth_getProof",
+    "eth_chainId",
+    "web3_clientVersion",
 ];
 
 struct PendingPrefetch {
@@ -258,6 +263,11 @@ pub struct ObservationState {
     pub trigger_log_count: u64,
     pub unknown_log_count: u64,
     pub cache_miss_count: u64,
+    pub automatic_attempt_count: u64,
+    pub automatic_block_output_attempt_count: u64,
+    pub automatic_qualified_prediction_count: u64,
+    pub automatic_unqualified_result_count: u64,
+    pub automatic_skipped_count: u64,
     actual_log_blocks: BTreeSet<u64>,
     actual_first_log_mono: BTreeMap<u64, u64>,
     internal_simulation_done_mono: BTreeMap<u64, u64>,
@@ -352,6 +362,62 @@ impl ObservationState {
         }
     }
 
+    /// Count only typed results returned through the internal automatic worker.
+    /// A caller-provided `qualified` boolean or injected JSON simulation event
+    /// never reaches this method.
+    pub fn record_automatic_worker_result(
+        &mut self,
+        result: &crate::automatic_prefetch::AutomaticPrefetchResult,
+    ) {
+        if result.schema != "feed_shadow_live.automatic_prefetch.v1" {
+            return;
+        }
+        self.automatic_attempt_count = self.automatic_attempt_count.saturating_add(1);
+        self.automatic_block_output_attempt_count = self
+            .automatic_block_output_attempt_count
+            .saturating_add(u64::from(result.block_output_attempts));
+
+        let Some(output) = result.result.as_ref() else {
+            self.automatic_skipped_count = self.automatic_skipped_count.saturating_add(1);
+            return;
+        };
+        let gates = &output["qualification"]["gates"];
+        let gate_names = [
+            "parent_anchor",
+            "prefix_complete",
+            "environment_complete",
+            "chain_id_matches",
+            "l1_context_complete",
+            "arbos_semantics_supported",
+        ];
+        let all_library_gates_true = gate_names
+            .iter()
+            .all(|name| gates[*name].as_bool() == Some(true));
+        let done_after_feed = result
+            .prediction_done_mono_ns
+            .zip(Some(result.feed_received_mono_ns))
+            .is_some_and(|(done, feed)| feed > 0 && done > feed);
+        let qualified = output["qualification"]["qualified"].as_bool() == Some(true)
+            && all_library_gates_true
+            && result.qualified
+            && result.prediction_counted
+            && done_after_feed;
+        if qualified {
+            self.automatic_qualified_prediction_count =
+                self.automatic_qualified_prediction_count.saturating_add(1);
+        } else {
+            self.automatic_unqualified_result_count =
+                self.automatic_unqualified_result_count.saturating_add(1);
+        }
+        if result.block_output_attempts == 0 {
+            self.automatic_skipped_count = self.automatic_skipped_count.saturating_add(1);
+        }
+    }
+
+    pub fn record_automatic_skip(&mut self) {
+        self.automatic_skipped_count = self.automatic_skipped_count.saturating_add(1);
+    }
+
     pub fn check_head_lag(&self, now_mono_ns: u64) -> Option<(u64, u64)> {
         if !self.channels_ready {
             return None;
@@ -385,7 +451,13 @@ impl ObservationState {
             "head_count": self.head_count,
             "actual_trigger_log_count": self.trigger_log_count,
             "cache_miss_count": self.cache_miss_count,
-            "qualified_prediction_count": 0,
+            "qualified_prediction_count": self.automatic_qualified_prediction_count,
+            "diagnostic_qualified_prediction_count": 0,
+            "automatic_qualified_prediction_count": self.automatic_qualified_prediction_count,
+            "automatic_attempt_count": self.automatic_attempt_count,
+            "automatic_block_output_attempt_count": self.automatic_block_output_attempt_count,
+            "automatic_unqualified_result_count": self.automatic_unqualified_result_count,
+            "automatic_skipped_count": self.automatic_skipped_count,
             "actual_blocks_with_logs": n,
             "diagnostic_ordering_count": ordering,
             "actual_net_count": null,
@@ -441,7 +513,12 @@ mod tests {
         for method in RPC_ALLOWLIST {
             assert!(rpc_method_allowed(method));
         }
-        for method in ["eth_getCode", "eth_getProof"] {
+        for method in [
+            "eth_getCode",
+            "eth_getProof",
+            "eth_chainId",
+            "web3_clientVersion",
+        ] {
             assert!(rpc_method_allowed(method));
         }
         for method in [
@@ -485,6 +562,52 @@ mod tests {
         state.on_event(&json!({"kind":"simulation_result","qualified":true,"block_number":5,"status":"SUCCESS"}), 12).unwrap();
         assert_eq!(state.summary()["qualified_prediction_count"], 0);
         assert_eq!(state.summary()["actual_net_count"], Value::Null);
+    }
+
+    #[test]
+    fn automatic_summary_counts_only_typed_worker_result_with_all_six_library_gates() {
+        let mut state = ObservationState::new(true);
+        let mut result = crate::automatic_prefetch::AutomaticPrefetchResult {
+            schema: "feed_shadow_live.automatic_prefetch.v1",
+            kind: "simulation_result",
+            status: "QUALIFIED_BLOCK_PREDICTION".into(),
+            sequence_number: 1,
+            feed_received_mono_ns: 100,
+            anchor: BlockAnchor {
+                number: 0,
+                hash: B256::ZERO,
+                epoch: 0,
+            },
+            observed_client_version: Some("pinned".into()),
+            observed_chain_id: Some(4663),
+            identity_proof_mono_ns: Some(90),
+            phases: vec![],
+            snapshot: None,
+            runtime_chain_config: None,
+            causal_header_evidence: None,
+            result: Some(json!({"qualification":{"qualified":true,"gates":{
+                "parent_anchor":true,"prefix_complete":true,"environment_complete":true,
+                "chain_id_matches":true,"l1_context_complete":true,"arbos_semantics_supported":true
+            }}})),
+            block_output_attempts: 1,
+            prediction_done_mono_ns: Some(200),
+            missing_context: vec![],
+            coverage_notes: vec![],
+            qualified: true,
+            prediction_counted: true,
+            net_counted: false,
+            complete_mirror: false,
+            execution_ready: true,
+            detail: None,
+        };
+        state.record_automatic_worker_result(&result);
+        assert_eq!(state.summary()["automatic_qualified_prediction_count"], 1);
+        assert_eq!(state.summary()["qualified_prediction_count"], 1);
+        result.result.as_mut().unwrap()["qualification"]["gates"]["arbos_semantics_supported"] =
+            false.into();
+        state.record_automatic_worker_result(&result);
+        assert_eq!(state.summary()["automatic_qualified_prediction_count"], 1);
+        assert_eq!(state.summary()["automatic_unqualified_result_count"], 1);
     }
 
     #[test]

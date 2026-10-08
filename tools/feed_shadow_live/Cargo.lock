@@ -1333,6 +1333,7 @@ dependencies = [
  "alloy-rlp",
  "anyhow",
  "base64 0.22.1",
+ "cc",
  "feed_rust_decode_bench",
  "feed_state_mirror",
  "revm",
@@ -1347,11 +1348,13 @@ version = "0.1.0"
 dependencies = [
  "alloy-primitives",
  "feed_parent_prefetch",
+ "feed_rust_decode_bench",
  "feed_sequential_shadow",
  "feed_state_mirror",
  "revm",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

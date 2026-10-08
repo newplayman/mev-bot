@@ -110,6 +110,22 @@ pub fn phase1(anchor: BlockAnchor, l1_incoming_number: u64) -> Result<SystemPare
     for offset in 0..=7 {
         push_storage(&mut set, anchor, &l2, offset);
     }
+    // Nitro poster-fee settlement inputs: L1Pricing payRewardsTo,
+    // unitsSinceUpdate, pricePerUnit, perBatchGasCost and l1FeesAvailable,
+    // plus root network/infra fee accounts, Brotli level, native-token and
+    // transaction-filter activation times, and collectTips. These reads alone
+    // do not prove the full settlement semantics.
+    let l1_pricing = subspace(&[], &[0]);
+    for offset in [0, 6, 7, 9, 11] {
+        push_storage(&mut set, anchor, &l1_pricing, offset);
+    }
+    for offset in [3, 6, 7, 8, 9, 11] {
+        set.insert(req(anchor, address(ARBOS_STATE_ADDRESS), root_slot(offset)));
+    }
+    // ArbOS Features subspace 9, offset 0: feature activation bits are
+    // parent-state evidence (including the EIP-7623 calldata-floor bit).
+    let features = subspace(&[], &[9]);
+    push_storage(&mut set, anchor, &features, 0);
     let single_vec = subspace(&l2, &[0]);
     let multi_vec = subspace(&l2, &[1]);
     push_storage(&mut set, anchor, &single_vec, 0);
@@ -212,6 +228,74 @@ pub fn phase2_single_constraints(
     )
 }
 
+/// Derive the upcoming block's BaseFeeWei only for the source-proven no-op
+/// CommitMultiGasFees branch. ArbOS v60+ may mutate multi-gas state before
+/// createNewHeader; if the parent vector is nonempty this helper refuses to
+/// substitute the parent fee as the child fee.
+pub fn child_base_fee_if_multigas_empty(
+    anchor: BlockAnchor,
+    phase1_done: &[PrefetchDone],
+) -> Result<U256, String> {
+    let l2 = subspace(&[], &[1]);
+    let multi = subspace(&l2, &[1]);
+    let length_slot = subspace_slot(&multi, &logical_u64(0));
+    let fee_slot = subspace_slot(&l2, &logical_u64(2));
+    let read = |slot: U256| -> Result<U256, String> {
+        let done = phase1_done
+            .iter()
+            .find(|d| {
+                d.request.anchor_number == anchor.number
+                    && d.request.anchor_hash == anchor.hash
+                    && d.request.epoch == anchor.epoch
+                    && d.request.address == address(ARBOS_STATE_ADDRESS)
+                    && d.request.field == MissingField::Storage(slot)
+            })
+            .ok_or("required L2 pricing word missing at parent anchor")?;
+        validate_done_anchor(anchor, done)?;
+        match done.value {
+            PrefetchValue::Storage { value } => Ok(value),
+            _ => Err("L2 pricing word has wrong response kind".into()),
+        }
+    };
+    let multi_len = read(length_slot)?;
+    if !multi_len.is_zero() {
+        return Err(format!(
+            "CommitMultiGasFees branch is nonempty (multiGasConstraints.length={multi_len}); parent BaseFeeWei cannot be reused"
+        ));
+    }
+    read(fee_slot)
+}
+
+/// Exact dynamic queue-head reads for the source-defined non-empty
+/// Retryable TimeoutQueue branch. The ticket ID is fetched before its timeout
+/// words; both stages remain bound to the same parent anchor.
+pub fn retryable_head_ticket_request(anchor: BlockAnchor, next_get: u64) -> PrefetchRequest {
+    let retryables = subspace(&[], &[2]);
+    let queue = subspace(&retryables, &[0]);
+    req(
+        anchor,
+        address(ARBOS_STATE_ADDRESS),
+        subspace_slot(&queue, &logical_u64(next_get)),
+    )
+}
+
+pub fn retryable_head_timeout_requests(
+    anchor: BlockAnchor,
+    ticket: alloy_primitives::B256,
+) -> [PrefetchRequest; 2] {
+    [5u64, 6].map(|offset| {
+        req(
+            anchor,
+            address(ARBOS_STATE_ADDRESS),
+            feed_sequential_shadow::pricing_layout::arbos_nested_storage_slot(
+                &[&[2u8], ticket.as_slice()],
+                offset,
+            )
+            .into(),
+        )
+    })
+}
+
 /// Follow-up plan for history contract code and the target ring slot. Caller must supply the validated account
 /// response and an already-cached parent height; no same-block/posthoc lookup.
 pub fn history_code_request(
@@ -309,11 +393,31 @@ mod tests {
         let plan = phase1(a, 42).unwrap();
         assert!(!plan.qualified);
         assert_eq!(plan.anchor, a);
-        assert_eq!(plan.requests.len(), 19);
+        assert_eq!(plan.requests.len(), 31);
         assert!(plan
             .requests
             .iter()
             .all(|r| r.anchor_number == a.number && r.anchor_hash == a.hash && r.epoch == a.epoch));
+        for offset in [3, 6, 7, 8, 9, 11] {
+            assert!(plan.requests.iter().any(|r| {
+                r.address == address(ARBOS_STATE_ADDRESS)
+                    && r.field == MissingField::Storage(root_slot(offset))
+            }));
+        }
+        let features = subspace(&[], &[9]);
+        assert!(plan.requests.contains(&req(
+            a,
+            address(ARBOS_STATE_ADDRESS),
+            subspace_slot(&features, &logical_u64(0))
+        )));
+        let l1_pricing = subspace(&[], &[0]);
+        for offset in [0, 6, 7, 9, 11] {
+            assert!(plan.requests.iter().any(|r| {
+                r.address == address(ARBOS_STATE_ADDRESS)
+                    && r.field
+                        == MissingField::Storage(subspace_slot(&l1_pricing, &logical_u64(offset)))
+            }));
+        }
         assert!(plan
             .rpc_plan
             .calls
@@ -378,6 +482,95 @@ mod tests {
             field: MissingField::Storage(U256::from_be_slice(
                 history_storage_slot(a.number).as_slice()
             )),
+        }));
+    }
+
+    #[test]
+    fn child_base_fee_only_reuses_parent_value_when_multigas_commit_is_noop() {
+        let a = anchor();
+        let l2 = subspace(&[], &[1]);
+        let multi = subspace(&l2, &[1]);
+        let len_request = req(
+            a,
+            address(ARBOS_STATE_ADDRESS),
+            subspace_slot(&multi, &logical_u64(0)),
+        );
+        let fee_request = req(
+            a,
+            address(ARBOS_STATE_ADDRESS),
+            subspace_slot(&l2, &logical_u64(2)),
+        );
+        let no_multigas = vec![
+            done(
+                a,
+                len_request.clone(),
+                PrefetchValue::Storage { value: U256::ZERO },
+            ),
+            done(
+                a,
+                fee_request.clone(),
+                PrefetchValue::Storage {
+                    value: U256::from(42_000_000),
+                },
+            ),
+        ];
+        assert_eq!(
+            child_base_fee_if_multigas_empty(a, &no_multigas),
+            Ok(U256::from(42_000_000))
+        );
+        let nonempty = vec![
+            done(
+                a,
+                len_request,
+                PrefetchValue::Storage {
+                    value: U256::from(1),
+                },
+            ),
+            done(
+                a,
+                fee_request,
+                PrefetchValue::Storage {
+                    value: U256::from(42_000_000),
+                },
+            ),
+        ];
+        assert!(child_base_fee_if_multigas_empty(a, &nonempty)
+            .unwrap_err()
+            .contains("CommitMultiGasFees branch is nonempty"));
+    }
+
+    #[test]
+    fn retryable_head_requests_are_two_stages_at_same_anchor() {
+        let a = anchor();
+        let ticket = alloy_primitives::B256::repeat_byte(0x42);
+        let ticket_req = retryable_head_ticket_request(a, 7);
+        assert_eq!(ticket_req.anchor_number, a.number);
+        assert_eq!(ticket_req.anchor_hash, a.hash);
+        assert_eq!(ticket_req.epoch, a.epoch);
+        assert_eq!(ticket_req.address, address(ARBOS_STATE_ADDRESS));
+        assert_eq!(
+            ticket_req.field,
+            MissingField::Storage(
+                feed_sequential_shadow::pricing_layout::arbos_nested_storage_slot(
+                    &[&[2u8], &[0u8]],
+                    7,
+                )
+                .into()
+            )
+        );
+        let fields = retryable_head_timeout_requests(a, ticket);
+        let expected = [5u64, 6].map(|offset| {
+            MissingField::Storage(
+                feed_sequential_shadow::pricing_layout::arbos_nested_storage_slot(
+                    &[&[2u8], ticket.as_slice()],
+                    offset,
+                )
+                .into(),
+            )
+        });
+        assert_eq!(fields.clone().map(|r| r.field), expected);
+        assert!(fields.iter().all(|r| {
+            r.anchor_number == a.number && r.anchor_hash == a.hash && r.epoch == a.epoch
         }));
     }
 
