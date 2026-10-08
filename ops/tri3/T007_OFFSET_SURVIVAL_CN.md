@@ -172,3 +172,5 @@ $$\text{retained\_fraction} = \frac{\text{profit}_{q+2,\text{raw}}}{\text{profit
    - 但必须注意：Seq 13 存在 $-57,933$ 单位的收益衰减，证明延迟一个区块可能导致流动性池深度受损；热路径在延迟兜底策略上应严格限制最大重放槽位不超过 $q+2$。
 2. **缺陷阻断提示**：
    - 尽管执行存活表现良好，block-final 仍遗留 1 个前置未知终止计划（`candidate_seq=17`），必须在消除生命周期预构建丢弃后方可正式解除试验状态。
+
+二级修正：topics必须32字节且地址前12字节零；direction按uint8声明验证而不是0/1布尔；block仅int非bool、两RPC ok仅true。原始T018逐候选同calldata/from/to/gas/value/config身份与7组原生收益另经主独算。所用ABI仍声明而非独立部署字节码认证；未来数据必须另核collector与输入SHA，不从输出标签推出canonical或收益。

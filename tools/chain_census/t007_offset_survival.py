@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 import math
+import re
 import os
 from pathlib import Path
 import sys
@@ -144,8 +145,9 @@ def decode_executed_event_strict(
 
     t1 = str(topics[1]).lower()
     t2 = str(topics[2]).lower()
-    if len(t1) < 42 or len(t2) < 42:
-        return False, None, "TOPIC_ADDRESS_LENGTH_INVALID"
+    # Primary regression: indexed addresses are exact padded ABI words.
+    if any(re.fullmatch(r"0x0{24}[0-9a-f]{40}", t) is None for t in (t1, t2)):
+        return False, None, "TOPIC_ADDRESS_PADDING_INVALID"
 
     token_quote = "0x" + t1[-40:]
     token_base = "0x" + t2[-40:]
@@ -159,6 +161,9 @@ def decode_executed_event_strict(
     amt_in = decode_abi_word(clean_data, 1)
     min_prof = decode_abi_word(clean_data, 2)
     profit_raw = decode_abi_word(clean_data, 3)
+
+    if dir_val is not None and not 0 <= dir_val <= 255:
+        return False, None, "DIRECTION_NOT_UINT8"
 
     if None in (dir_val, amt_in, min_prof, profit_raw):
         return False, None, "ABI_WORD_DECODE_FAILED"
@@ -245,11 +250,11 @@ def parse_and_validate_row(
     if candidate_seq is None:
         return None, "CANDIDATE_SEQ_TYPE_ERROR"
 
-    quote_block = parse_strict_int(row.get("quote_block"))
+    quote_block = row.get("quote_block") if type(row.get("quote_block")) is int else None
     if quote_block is None:
         return None, "QUOTE_BLOCK_TYPE_ERROR_OR_BOOL"
 
-    target_block = parse_strict_int(row.get("target_block"))
+    target_block = row.get("target_block") if type(row.get("target_block")) is int else None
     if target_block is None:
         return None, "TARGET_BLOCK_TYPE_ERROR_OR_BOOL"
 
@@ -285,7 +290,10 @@ def parse_and_validate_row(
     verified_executed: Optional[Dict[str, Any]] = None
     verified_skipped: Optional[Dict[str, Any]] = None
 
-    if raw_outcome == "ArbExecuted":
+    rpc_success = all(isinstance(row.get(stage), dict) and row[stage].get("ok") is True for stage in ("eth_call", "debug_trace_call"))
+    if raw_outcome in ("ArbExecuted", "ArbSkipped") and not rpc_success:
+        verified_status = "UNKNOWN_RPC_PROOF_MISSING"
+    elif raw_outcome == "ArbExecuted":
         # Search for valid ArbExecuted event in events
         found_exec = False
         for ev in events:

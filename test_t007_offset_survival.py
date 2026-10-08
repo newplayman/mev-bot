@@ -123,6 +123,7 @@ def test_strict_int_and_bool_block_rejection():
         "quote_block": True,  # bool block!
         "target_block": 82840112,
         "outcome": "ArbSkipped",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
     }
     parsed, err = parse_and_validate_row(row_bool_quote)
     assert parsed is None
@@ -136,6 +137,7 @@ def test_strict_int_and_bool_block_rejection():
         "quote_block": 82840111,
         "target_block": False,  # bool block!
         "outcome": "ArbSkipped",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
     }
     parsed, err = parse_and_validate_row(row_bool_target)
     assert parsed is None
@@ -198,6 +200,7 @@ def test_fixture_duplicate_conflict():
         "quote_block": 100,
         "target_block": 101,  # offset 1
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(realized_profit=1000)],
         "calldata": "0x38c73b70" + "00" * 32,
     }
@@ -210,6 +213,7 @@ def test_fixture_duplicate_conflict():
         "quote_block": 100,
         "target_block": 101,  # offset 1 duplicate!
         "outcome": "ArbSkipped",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_skipped_event()],
         "calldata": "0x38c73b70" + "11" * 32,
     }
@@ -221,6 +225,7 @@ def test_fixture_duplicate_conflict():
         "quote_block": 100,
         "target_block": 102,  # offset 2
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(realized_profit=1000)],
         "calldata": "0x38c73b70" + "00" * 32,
     }
@@ -246,6 +251,7 @@ def test_fixture_missing_offset():
         "quote_block": 100,
         "target_block": 101,  # offset 1 only
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event()],
     }
     # Only offset 2 supplied, offset 1 missing
@@ -257,6 +263,7 @@ def test_fixture_missing_offset():
         "quote_block": 200,
         "target_block": 202,  # offset 2 only
         "outcome": "ArbSkipped",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_skipped_event()],
     }
 
@@ -282,6 +289,7 @@ def test_fixture_extra_offset():
         "quote_block": 100,
         "target_block": 103,  # offset 3!
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event()],
     }
     eval_res = evaluate_offset_survival([r_extra])
@@ -302,6 +310,7 @@ def test_fixture_different_assets():
         "quote_block": 500,
         "target_block": 501,
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(token_quote="0x5fc5360d0400a0fd4f2af552add042d716f1d168", realized_profit=100)],
     }
     r_q2 = {
@@ -312,6 +321,7 @@ def test_fixture_different_assets():
         "quote_block": 500,
         "target_block": 502,
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(token_quote="0x0bd7d308f8e1639fab988df18a8011f41eacad73", realized_profit=200)],
     }
 
@@ -338,6 +348,7 @@ def test_fixture_q1_zero_denominator():
         "quote_block": 600,
         "target_block": 601,
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(realized_profit=0)],  # q1 profit is 0!
     }
     r_q2 = {
@@ -348,6 +359,7 @@ def test_fixture_q1_zero_denominator():
         "quote_block": 600,
         "target_block": 602,
         "outcome": "ArbExecuted",
+        "eth_call": {"ok": True}, "debug_trace_call": {"ok": True},  # explicit injected model proof
         "events": [create_sample_executed_event(realized_profit=500)],
     }
 
@@ -502,3 +514,24 @@ def test_real_data_end_to_end_verification():
     saved_data = json.loads(json_path.read_text(encoding="utf-8"))
     assert saved_data["task"] == "T007h_offset_survival"
     assert saved_data["evaluation"]["pipeline_results"]["block-final"]["raw_count_q1_executed"] == 7
+
+
+def test_primary_padding_uint8_and_rpc_mutations():
+    import copy
+    import tools.chain_census.t007_offset_survival as m
+    import json
+    source = next(json.loads(line) for line in m.DEFAULT_FILLSIM_PATH.open() if json.loads(line).get("outcome") == "ArbExecuted")
+    log = source["events"][0]["raw"]
+    assert m.decode_executed_event_strict(log)[0] is True
+    bad = copy.deepcopy(log)
+    bad["topics"][1] = "0x1" + bad["topics"][1][3:]
+    assert m.decode_executed_event_strict(bad)[0] is False
+    bad = copy.deepcopy(log)
+    bad["data"] = "0x" + format(256, "064x") + bad["data"][66:]
+    assert m.decode_executed_event_strict(bad)[0] is False
+    row = copy.deepcopy(source)
+    row["eth_call"]["ok"] = False
+    assert m.parse_and_validate_row(row)[0]["verified_status"] == "UNKNOWN_RPC_PROOF_MISSING"
+    row = copy.deepcopy(source)
+    row["quote_block"] = str(row["quote_block"])
+    assert m.parse_and_validate_row(row)[0] is None
