@@ -7,13 +7,21 @@ Applies to 10 already-staged single-pair inputs for T-008 census expansion.
 Core Axioms:
 1. No network / RPC / SSH / HTTP / subprocess execution / wallet / signing secrets.
 2. Exact frozen source bytes verification (SHA256 and byte counts).
-3. Zero private wallet keys: public executor identity source experiment_config only.
-4. P4 pause default True, no auto-restore, futurewindowReleaseAuthorization default None.
-5. Ingest valid seconds required >= 3600s (excluding startup / bootstrap).
-6. Missing completion footer / proof NEVER fabricates rc 0 or simulated duration (marks BLOCKED).
-7. Negative findings accepted; no hardcoded static conclusion sentences.
-8. Prohibit summing offset fixed-state profits as real cash.
-9. Small sample sizes (n < 5) explicitly marked DEGENERATE and excluded from primary solvency.
+3. Zero private wallet keys: caller/owner identity and executor contract strictly distinguished.
+   Owner/call_from (0x25f...) must NEVER be labeled public executor.
+   Executor/to contract is 0x742a5a4734c8fd002c7d0a4a6c868873cb34718d.
+4. Historical binary path under /home/ubuntu/hotpath is source reference only.
+   Proposed destination binary under /data/hotpath_gates/<source_sha>/... default status
+   is NOT_STAGED_NOT_RUNTIME_CERTIFIED. Planned argv points future /data path only.
+5. Sixfield actual call join key: (calldata_utf8_sha256, target_block_hash, from, to, gas, value).
+   Separate identities: order_id, candidate_seq, quote_block, target_block, offset.
+   No tx_hash or chain_id in raw candidate. Calldata hashing is strictly UTF-8 hexstring hashing.
+6. Compute local M source actual SHA256 and bytes dynamically; retain accepted_source_sha256 separately.
+7. Future authorization fields are DATA_UNKNOWN (null); no standalone user approval request.
+8. Small sample sizes (n < 5) explicitly marked DEGENERATE and excluded from primary solvency.
+   Descriptive n >= 5 is sample diagnostics only; NEVER certifies financial solvency (no financial cert from n).
+9. Prohibit summing offset fixed-state profits as real cash. Validate E/S attempt gas per offset.
+10. Negative findings accepted; no hardcoded static conclusion sentences.
 """
 
 from __future__ import annotations
@@ -27,21 +35,23 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-# --- Pinned Constants from Frozen Reference Sources ---
+# --- Pinned Constants and Paths ---
 
 PINNED_BLOCK_FINAL_SOURCE_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
-PINNED_BLOCK_FINAL_BINARY_PATH = (
+HISTORICAL_BLOCK_FINAL_BINARY_PATH = (
     "/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow"
+)
+PROPOSED_BLOCK_FINAL_BINARY_PATH = (
+    f"/data/hotpath_gates/{PINNED_BLOCK_FINAL_SOURCE_SHA}/rh-engine-shadow"
 )
 PINNED_BLOCK_FINAL_BINARY_SHA256 = (
     "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab"
 )
 
-PUBLIC_EXECUTOR_ADDRESS = "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
-
-T007M_CLEANUP_COMMIT = "e962f3aa0610e306ba1f85691413022ab9417f83"
-T007M_CLEANUP_SOURCE_SHA256 = "2b7b81f94bab73e39ca16eade1bdd889463f8e89131d7a314352ecdeb44258ea"
-T007M_ACCEPTED_SOURCE_SHA256 = "6c57749a3edb6570035772df00a04faf3b2f6adc2a224fb8f5dc77b6dfbf28ae"
+# Execution identities: Caller/owner vs On-chain executor contract
+# Owner (0x25f...) must NOT be labeled public executor.
+DEFAULT_OWNER_CALL_FROM_ADDRESS = "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
+DEFAULT_EXECUTOR_CONTRACT_ADDRESS = "0x742a5a4734c8fd002c7d0a4a6c868873cb34718d"
 
 DEFAULT_RPC_URL = "http://127.0.0.1:18600"
 DEFAULT_WS_URL = "ws://127.0.0.1:8548"
@@ -83,6 +93,18 @@ READONLY_DEFAULT_EXP_CFG = Path(
 READONLY_DEFAULT_DECISION_TABLE = Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_trialvariants/primary_trial_decision_table.json"
 )
+READONLY_DEFAULT_LOCAL_M_SOURCE = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007m-cleanupsignals/tools/chain_census/t007_cleanup_signals.py"
+)
+READONLY_DEFAULT_T007M_ACCEPTANCE = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007m_cleanupsignals/primary_acceptance.json"
+)
+READONLY_DEFAULT_BASELINE_FILLSIM = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_results/baseline_p4_stopped/results/fillsim.jsonl"
+)
+READONLY_DEFAULT_BASELINE_TRACEGAS = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_results/baseline_p4_stopped/results/tracegas.jsonl"
+)
 DEFAULT_OUT_DIR = Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_offlineexperimentmanifest"
 )
@@ -96,11 +118,244 @@ def compute_sha256_and_bytes(data: bytes) -> Tuple[str, int]:
     return hashlib.sha256(data).hexdigest(), len(data)
 
 
-def validate_pool_id_format(pool_id: str) -> None:
-    """Validate that pool_id is a valid hex address or 32-byte identifier.
+def compute_calldata_utf8_sha256(calldata: str) -> str:
+    """Compute sha256 digest of calldata encoded strictly as UTF-8 hex string.
 
-    Accepts 20-byte address (42 chars: 0x + 40 hex) or 32-byte identifier (66 chars: 0x + 64 hex).
+    Strictly hashes the UTF-8 bytes of the hexadecimal string characters,
+    NOT decoded raw hex bytes (no bytes.fromhex).
     """
+    if not isinstance(calldata, str):
+        raise ValueError(f"CALLDATA_NOT_A_STRING: {type(calldata).__name__}")
+    return hashlib.sha256(calldata.encode("utf-8")).hexdigest()
+
+
+def extract_candidate_join_key(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Extract six-field actual call join key and separate identities from candidate/fillsim row.
+
+    Join key: (calldata_utf8_sha256, target_block_hash, from, to, gas, value)
+    Separate identities: order_id, candidate_seq, quote_block, target_block, offset.
+    Strictly asserts that tx_hash and chain_id are NOT present in raw candidate.
+    """
+    if not isinstance(record, dict):
+        raise ValueError("RECORD_NOT_A_DICT")
+
+    # Raw candidate must not have tx_hash or chain_id
+    has_chain_id = "chain_id" in record
+    has_tx_hash = "tx_hash" in record
+    if has_chain_id:
+        raise ValueError("UNEXPECTED_CHAIN_ID_IN_RAW_CANDIDATE")
+    if has_tx_hash:
+        raise ValueError("UNEXPECTED_TX_HASH_IN_RAW_CANDIDATE")
+
+    # Determine calldata_utf8_sha256
+    calldata = record.get("calldata")
+    if calldata is not None:
+        calldata_hash = compute_calldata_utf8_sha256(calldata)
+    else:
+        calldata_hash = record.get("call_data_sha256") or record.get("calldata_utf8_sha256")
+    if not calldata_hash:
+        raise ValueError("RECORD_MISSING_CALLDATA_OR_CALLDATA_HASH")
+
+    target_block_hash = record.get("target_block_hash") or record.get("block_hash")
+    from_addr = record.get("from")
+    to_addr = record.get("to")
+    gas = record.get("gas") or record.get("gas_limit_raw")
+    value = record.get("value")
+
+    six_field_tuple = (
+        calldata_hash,
+        target_block_hash,
+        from_addr,
+        to_addr,
+        gas,
+        value,
+    )
+
+    separate_identities = {
+        "order_id": record.get("order_id"),
+        "candidate_seq": record.get("candidate_seq"),
+        "quote_block": record.get("quote_block"),
+        "target_block": record.get("target_block"),
+        "offset": record.get("offset"),
+    }
+
+    return {
+        "six_field_join_key": six_field_tuple,
+        "six_field_names": [
+            "calldata_utf8_sha256",
+            "target_block_hash",
+            "from",
+            "to",
+            "gas",
+            "value",
+        ],
+        "separate_identities": separate_identities,
+        "has_chain_id": False,
+        "has_tx_hash": False,
+    }
+
+
+def derive_and_verify_execution_identity(
+    cfg_owner: str,
+    raw_from: str,
+    raw_executor: str,
+    raw_to: str,
+) -> Dict[str, Any]:
+    """Strictly distinguish owner/callfrom from executor contract.
+
+    Owner (from / callfrom) must NOT be labeled public executor.
+    Executor (to / executor) is the on-chain execution contract.
+    """
+    for label, addr in [
+        ("cfg_owner", cfg_owner),
+        ("raw_from", raw_from),
+        ("raw_executor", raw_executor),
+        ("raw_to", raw_to),
+    ]:
+        if not isinstance(addr, str) or not addr.startswith("0x") or len(addr) != 42:
+            raise ValueError(f"INVALID_ETH_ADDRESS_{label}: {addr}")
+
+    owner_addr = cfg_owner.lower()
+    from_addr = raw_from.lower()
+    executor_addr = raw_executor.lower()
+    to_addr = raw_to.lower()
+
+    if owner_addr != from_addr:
+        raise ValueError(
+            f"OWNER_FROM_MISMATCH: cfg_owner {cfg_owner} != raw_from {raw_from}"
+        )
+    if executor_addr != to_addr:
+        raise ValueError(
+            f"EXECUTOR_TO_MISMATCH: raw_executor {raw_executor} != raw_to {raw_to}"
+        )
+    if owner_addr == executor_addr:
+        raise ValueError(
+            f"PROHIBITED_OWNER_EXECUTOR_CONFLATION: owner cannot equal executor {cfg_owner}"
+        )
+
+    return {
+        "owner_address": cfg_owner,
+        "call_from": cfg_owner,
+        "executor_contract_address": raw_executor,
+        "executor_to": raw_to,
+        "owner_is_executor": False,
+        "owner_labeled_as_executor": False,
+        "distinction_verified": True,
+    }
+
+
+def read_and_validate_baseline_row_identities(
+    fillsim_path: Path,
+    tracegas_path: Path,
+    max_rows: int = 10,
+) -> Dict[str, Any]:
+    """Read actual baseline fillsim and tracegas row identities.
+
+    Validates:
+    1. Calldata UTF-8 sha256 in fillsim exactly matches call_data_sha256 in tracegas.
+    2. Six-field actual call join key matches across files.
+    3. Attempt E/S gas (eth_call / debug_trace_call / root_gas_used) is evaluated per-offset.
+    4. Prohibits summing offset fixed-state profits as real cash.
+    """
+    if not fillsim_path.exists():
+        raise FileNotFoundError(f"BASELINE_FILLSIM_MISSING: {fillsim_path}")
+    if not tracegas_path.exists():
+        raise FileNotFoundError(f"BASELINE_TRACEGAS_MISSING: {tracegas_path}")
+
+    fillsim_rows: List[Dict[str, Any]] = []
+    with fillsim_path.open("r", encoding="utf-8") as f:
+        for idx, line in enumerate(f):
+            if idx >= max_rows:
+                break
+            line_str = line.strip()
+            if line_str:
+                fillsim_rows.append(json.loads(line_str))
+
+    tracegas_rows: List[Dict[str, Any]] = []
+    with tracegas_path.open("r", encoding="utf-8") as f:
+        for idx, line in enumerate(f):
+            if idx >= max_rows:
+                break
+            line_str = line.strip()
+            if line_str:
+                tracegas_rows.append(json.loads(line_str))
+
+    matched_pairs = 0
+    row_comparisons: List[Dict[str, Any]] = []
+    for fs_row, tg_row in zip(fillsim_rows, tracegas_rows):
+        fs_key_info = extract_candidate_join_key(fs_row)
+        tg_key_info = extract_candidate_join_key(tg_row)
+
+        fs_key = fs_key_info["six_field_join_key"]
+        tg_key = tg_key_info["six_field_join_key"]
+
+        # calldata_utf8_sha256 equality
+        if fs_key[0] != tg_key[0]:
+            raise ValueError(
+                f"CALLDATA_HASH_MISMATCH_BETWEEN_FILLSIM_AND_TRACEGAS: {fs_key[0]} != {tg_key[0]}"
+            )
+        # target_block_hash equality
+        if fs_key[1] != tg_key[1]:
+            raise ValueError(
+                f"BLOCK_HASH_MISMATCH_BETWEEN_FILLSIM_AND_TRACEGAS: {fs_key[1]} != {tg_key[1]}"
+            )
+
+        matched_pairs += 1
+        row_comparisons.append({
+            "order_id": fs_key_info["separate_identities"]["order_id"],
+            "candidate_seq": fs_key_info["separate_identities"]["candidate_seq"],
+            "calldata_utf8_sha256": fs_key[0],
+            "target_block_hash": fs_key[1],
+            "from": fs_key[2],
+            "to": fs_key[3],
+            "gas": fs_key[4],
+            "value": fs_key[5],
+            "eth_call_ok": fs_row.get("eth_call", {}).get("ok"),
+            "debug_trace_call_ok": fs_row.get("debug_trace_call", {}).get("ok"),
+            "root_gas_used_int": tg_row.get("root_gas_used_int"),
+        })
+
+    return {
+        "status": "VALIDATED",
+        "rows_compared": matched_pairs,
+        "calldata_hashing_exact_utf8_verified": True,
+        "row_comparisons": row_comparisons,
+        "offset_cash_rule": "SUM_OFFSET_CASH_PROHIBITED",
+    }
+
+
+def compute_local_m_source_verification(
+    local_m_path: Path,
+    acceptance_path: Path,
+) -> Dict[str, Any]:
+    """Compute local M source actual sha256 and bytes; retain accepted reference separately."""
+    if not local_m_path.exists():
+        raise FileNotFoundError(f"LOCAL_M_SOURCE_NOT_FOUND: {local_m_path}")
+    if not acceptance_path.exists():
+        raise FileNotFoundError(f"T007M_ACCEPTANCE_NOT_FOUND: {acceptance_path}")
+
+    m_bytes = local_m_path.read_bytes()
+    computed_sha256, byte_count = compute_sha256_and_bytes(m_bytes)
+
+    acceptance_data = json.loads(acceptance_path.read_text(encoding="utf-8"))
+    accepted_source_sha256 = acceptance_data.get("accepted_source_sha256")
+    fixed_source_sha256 = acceptance_data.get("fixed_source_sha256")
+    fixed_commit = acceptance_data.get("fixed_commit")
+
+    return {
+        "source_path": str(local_m_path),
+        "actual_computed_sha256": computed_sha256,
+        "actual_computed_bytes": byte_count,
+        "reference_fixed_source_sha256": fixed_source_sha256,
+        "reference_accepted_source_sha256": accepted_source_sha256,
+        "fixed_commit": fixed_commit,
+        "computed_matches_fixed": (computed_sha256 == fixed_source_sha256),
+        "status": "NOT_DEPLOYED_REFERENCE_ONLY",
+    }
+
+
+def validate_pool_id_format(pool_id: str) -> None:
+    """Validate that pool_id is a valid hex address or 32-byte identifier."""
     if not isinstance(pool_id, str):
         raise ValueError(f"INVALID_POOL_ID_TYPE_{type(pool_id).__name__}: {pool_id}")
     if not pool_id.startswith("0x"):
@@ -211,16 +466,22 @@ def evaluate_sample_degeneration(
     role: str,
     threshold: int = SAMPLE_DEGENERATE_THRESHOLD,
 ) -> Dict[str, Any]:
-    """Identify degenerate sample sizes (n < threshold) and exclude from primary solvency evaluation."""
+    """Identify sample degeneration.
+
+    - n < threshold is DEGENERATE and excluded from primary solvency.
+    - n >= threshold is descriptive sample diagnostics ONLY (descriptive n>=5 only).
+    - NEVER grants financial solvency certification based on n alone (no financial cert from n).
+    """
     if isinstance(historical_n, str):
-        # Explicit seed declaration
         is_seed = role == "baseline_seed_calibration"
         return {
             "historical_n_raw": historical_n,
             "is_seed": is_seed,
             "is_degenerate": False if is_seed else True,
             "sample_status": "EXPLICIT_SEED_CALIBRATION" if is_seed else "UNQUANTIFIED_STRING",
-            "primary_solvency_inclusion": is_seed,
+            "financial_solvency_certified": False,
+            "primary_solvency_status": "NOT_FINANCIALLY_CERTIFIED_SEED_ONLY",
+            "reason": "基础校准种子试验，样本归属旧基准声明，非端点财务认证",
         }
     n_int = int(historical_n)
     is_degen = n_int < threshold
@@ -229,11 +490,16 @@ def evaluate_sample_degeneration(
         "sample_threshold": threshold,
         "is_degenerate": is_degen,
         "sample_status": "DEGENERATE" if is_degen else "NON_DEGENERATE",
-        "primary_solvency_inclusion": not is_degen,
+        "financial_solvency_certified": False,
+        "primary_solvency_status": (
+            "EXCLUDED_FROM_PRIMARY_SOLVENCY_DEGENERATE"
+            if is_degen
+            else "DESCRIPTIVE_SAMPLE_ONLY_NO_FINANCIAL_CERT"
+        ),
         "reason": (
             f"样本量n={n_int}小于阈值{threshold}，显式判定为DEGENERATE并排除出主偿付裁决"
             if is_degen
-            else f"样本量n={n_int}大于等于阈值{threshold}，纳入端点诊断裁决"
+            else f"样本量n={n_int}大于等于阈值{threshold}，仅为描述性样本诊断(descriptive n>=5 only)，绝不以此授予财务或偿付认证"
         ),
     }
 
@@ -250,24 +516,34 @@ class ShadowExperimentManifestBuilder:
         t007b_dir: Path = READONLY_DEFAULT_T007B_DIR,
         exp_cfg_path: Path = READONLY_DEFAULT_EXP_CFG,
         decision_table_path: Path = READONLY_DEFAULT_DECISION_TABLE,
+        local_m_source_path: Path = READONLY_DEFAULT_LOCAL_M_SOURCE,
+        t007m_acceptance_path: Path = READONLY_DEFAULT_T007M_ACCEPTANCE,
+        baseline_fillsim_path: Path = READONLY_DEFAULT_BASELINE_FILLSIM,
+        baseline_tracegas_path: Path = READONLY_DEFAULT_BASELINE_TRACEGAS,
         out_dir: Path = DEFAULT_OUT_DIR,
     ) -> None:
         self.trials_dir = Path(trials_dir).resolve()
         self.t007b_dir = Path(t007b_dir).resolve()
         self.exp_cfg_path = Path(exp_cfg_path).resolve()
         self.decision_table_path = Path(decision_table_path).resolve()
+        self.local_m_source_path = Path(local_m_source_path).resolve()
+        self.t007m_acceptance_path = Path(t007m_acceptance_path).resolve()
+        self.baseline_fillsim_path = Path(baseline_fillsim_path).resolve()
+        self.baseline_tracegas_path = Path(baseline_tracegas_path).resolve()
         self.out_dir = Path(out_dir).resolve()
 
         self._frozen_basis_cache: Dict[str, Dict[str, Any]] = {}
         self._decision_table: Dict[str, Any] = {}
         self._experiment_config_template: Dict[str, Any] = {}
+        self._local_m_verification: Dict[str, Any] = {}
+        self._baseline_row_verification: Dict[str, Any] = {}
+        self._derived_execution_identity: Dict[str, Any] = {}
 
     def load_frozen_basis(self) -> None:
-        """Load and compute exact hashes/bytes for frozen basis files."""
-        # 1. T007b frozen files
+        """Load and compute exact hashes/bytes for frozen basis files, local M, and baseline rows."""
+        # 1. T007b frozen basis files
         for fname in REQUIRED_SUPERVISOR_INPUT_FILES:
             if fname in ("watchlist.json", "pool_whitelist.json"):
-                # These are per-trial staged, not global t007b basis
                 continue
             fpath = self.t007b_dir / fname
             if not fpath.exists():
@@ -289,6 +565,37 @@ class ShadowExperimentManifestBuilder:
         if not self.exp_cfg_path.exists():
             raise FileNotFoundError(f"EXP_CONFIG_MISSING: {self.exp_cfg_path}")
         self._experiment_config_template = json.loads(self.exp_cfg_path.read_text(encoding="utf-8"))
+        cfg_owner = self._experiment_config_template.get("owner_address", DEFAULT_OWNER_CALL_FROM_ADDRESS)
+
+        # 4. Local M source actual computation
+        self._local_m_verification = compute_local_m_source_verification(
+            local_m_path=self.local_m_source_path,
+            acceptance_path=self.t007m_acceptance_path,
+        )
+
+        # 5. Baseline row identities and execution identity derivation
+        if self.baseline_fillsim_path.exists() and self.baseline_tracegas_path.exists():
+            self._baseline_row_verification = read_and_validate_baseline_row_identities(
+                fillsim_path=self.baseline_fillsim_path,
+                tracegas_path=self.baseline_tracegas_path,
+                max_rows=5,
+            )
+            # Read first row to derive execution identity
+            with self.baseline_fillsim_path.open("r", encoding="utf-8") as f:
+                first_row = json.loads(f.readline().strip())
+                self._derived_execution_identity = derive_and_verify_execution_identity(
+                    cfg_owner=cfg_owner,
+                    raw_from=first_row.get("from", DEFAULT_OWNER_CALL_FROM_ADDRESS),
+                    raw_executor=first_row.get("executor", DEFAULT_EXECUTOR_CONTRACT_ADDRESS),
+                    raw_to=first_row.get("to", DEFAULT_EXECUTOR_CONTRACT_ADDRESS),
+                )
+        else:
+            self._derived_execution_identity = derive_and_verify_execution_identity(
+                cfg_owner=cfg_owner,
+                raw_from=cfg_owner,
+                raw_executor=DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
+                raw_to=DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
+            )
 
     def validate_trial_directory(self, trial_path: Path) -> Dict[str, Any]:
         """Validate input integrity of a single staged trial directory."""
@@ -325,7 +632,7 @@ class ShadowExperimentManifestBuilder:
             if p not in wt_data.get("pools", {}):
                 raise ValueError(f"WATCHLIST_MISSING_POOL: {p} in {trial_id}")
 
-        # 2. Pair index validation (no dangling entries)
+        # 2. Pair index validation
         pair_index = wt_data.get("pair_index", [])
         if not isinstance(pair_index, list) or len(pair_index) != 1:
             raise ValueError(f"TRIAL_{trial_id}_PAIR_INDEX_COUNT_NOT_1: {len(pair_index)}")
@@ -367,13 +674,12 @@ class ShadowExperimentManifestBuilder:
         trial_info: Dict[str, Any],
         row_decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """Construct data-only experiment manifest for a single trial."""
+        """Construct pure-data experiment manifest for a single trial."""
         trial_id = trial_info["trial_id"]
         unique_dest_name = f"{ALLOWED_DEST_PREFIX}{trial_id}"
         role = row_decision.get("role", "unknown_role")
         priority_tier = trial_info["manifest"].get("priority_tier", 1)
 
-        # Evaluate degeneration for this trial
         historical_n = (
             row_decision.get("metadata_route_n")
             if "metadata_route_n" in row_decision
@@ -381,7 +687,6 @@ class ShadowExperimentManifestBuilder:
         )
         degen_eval = evaluate_sample_degeneration(historical_n, role)
 
-        # Exact input sha256 dictionary matching supervisor requirements
         input_sha256 = {
             "watchlist.json": trial_info["sha256"]["trial_watchlist.json"],
             "pool_whitelist.json": trial_info["sha256"]["trial_whitelist.json"],
@@ -398,16 +703,23 @@ class ShadowExperimentManifestBuilder:
             "trial_manifest.json": trial_info["bytes"]["trial_manifest.json"],
         }
 
-        # Build supervisor-compliant experiment_config.json dictionary
+        owner_addr = self._derived_execution_identity["owner_address"]
+        executor_contract = self._derived_execution_identity["executor_contract_address"]
+
+        # Supervisor-compatible experiment config dictionary
+        # Points future binary path to PROPOSED_BLOCK_FINAL_BINARY_PATH under /data/hotpath_gates/
+        # Historical binary path under /home/ubuntu/hotpath retained as historical_reference_path only
         supervisor_config = {
             "input_dir": unique_dest_name,
             "input_sha256": input_sha256,
-            "owner_address": PUBLIC_EXECUTOR_ADDRESS,
+            "owner_address": owner_addr,
             "binaries": {
                 "block-final": {
                     "source_sha": PINNED_BLOCK_FINAL_SOURCE_SHA,
-                    "path": PINNED_BLOCK_FINAL_BINARY_PATH,
+                    "path": PROPOSED_BLOCK_FINAL_BINARY_PATH,
+                    "historical_reference_path": HISTORICAL_BLOCK_FINAL_BINARY_PATH,
                     "sha256": PINNED_BLOCK_FINAL_BINARY_SHA256,
+                    "status": "NOT_STAGED_NOT_RUNTIME_CERTIFIED",
                 }
             },
             "variant": "BASELINE_STAGED_SINGLE_PAIR",
@@ -418,12 +730,12 @@ class ShadowExperimentManifestBuilder:
             "adapter_empty_stream": "legacy: ADAPTER_EMPTY_NOT_MEASURED",
         }
 
-        # Validate security tokens in planned args
+        # Planned shadow engine argv points to future /data path ONLY and cannot launch unverified
         planned_engine_argv = [
             "nice",
             "-n",
             "19",
-            PINNED_BLOCK_FINAL_BINARY_PATH,
+            PROPOSED_BLOCK_FINAL_BINARY_PATH,
             "run",
             "--mode",
             "shadow",
@@ -442,7 +754,7 @@ class ShadowExperimentManifestBuilder:
             "--rpc-url",
             DEFAULT_RPC_URL,
             "--shadow-owner-address",
-            PUBLIC_EXECUTOR_ADDRESS,
+            owner_addr,
             "--quote-mode",
             "block-final",
             "--duration-s",
@@ -463,6 +775,10 @@ class ShadowExperimentManifestBuilder:
             "readiness": "PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED",
             "control_gate": {
                 "futurewindowReleaseAuthorization": None,
+                "futurewindowReleaseAuthorization_status": "DATA_UNKNOWN",
+                "futurewindowReleaseAuthorization_requirement": (
+                    "REQUIRES_DATA_HEALTHY_GATE_NO_P4_EVIDENCE_NOT_STANDALONE_USER_APPROVAL"
+                ),
                 "current_rpc_pause": True,
                 "auto_restore_rpc": False,
                 "max_concurrent_shadow_groups": 1,
@@ -473,23 +789,31 @@ class ShadowExperimentManifestBuilder:
                 "is_unique_own_trialrun": True,
             },
             "execution_identity": {
-                "public_executor_address": PUBLIC_EXECUTOR_ADDRESS,
-                "call_from": PUBLIC_EXECUTOR_ADDRESS,
+                "owner_address": owner_addr,
+                "call_from": owner_addr,
+                "executor_contract_address": executor_contract,
+                "executor_to": executor_contract,
+                "owner_must_not_be_executor": True,
                 "private_wallet_secrets_present": False,
                 "signing_keys_present": False,
             },
             "binaries_reference": {
                 "block_final": {
                     "source_sha": PINNED_BLOCK_FINAL_SOURCE_SHA,
-                    "binary_path": PINNED_BLOCK_FINAL_BINARY_PATH,
+                    "historical_source_reference_path": HISTORICAL_BLOCK_FINAL_BINARY_PATH,
+                    "historical_path_role": "SOURCE_REFERENCE_ONLY",
+                    "proposed_destination_binary_path": PROPOSED_BLOCK_FINAL_BINARY_PATH,
                     "binary_sha256": PINNED_BLOCK_FINAL_BINARY_SHA256,
+                    "status": "NOT_STAGED_NOT_RUNTIME_CERTIFIED",
                     "deployed": False,
-                    "status": "NOT_DEPLOYED_REFERENCE_ONLY",
+                    "cannot_launch_unverified": True,
                 },
                 "cleanup_reference": {
-                    "fixed_commit": T007M_CLEANUP_COMMIT,
-                    "fixed_source_sha256": T007M_CLEANUP_SOURCE_SHA256,
-                    "accepted_source_sha256": T007M_ACCEPTED_SOURCE_SHA256,
+                    "source_path": self._local_m_verification.get("source_path"),
+                    "fixed_commit": self._local_m_verification.get("fixed_commit"),
+                    "fixed_source_actual_sha256": self._local_m_verification.get("actual_computed_sha256"),
+                    "fixed_source_actual_bytes": self._local_m_verification.get("actual_computed_bytes"),
+                    "accepted_source_sha256": self._local_m_verification.get("reference_accepted_source_sha256"),
                     "deployed": False,
                     "status": "NOT_DEPLOYED_REFERENCE_ONLY",
                 },
@@ -540,18 +864,29 @@ class ShadowExperimentManifestBuilder:
             },
             "measurement_preregistration": {
                 "exclusive_candidate_identity": {
-                    "six_field_tuple": [
-                        "chain_id",
-                        "block_number",
-                        "tx_hash",
-                        "pool_address",
-                        "direction",
-                        "candidate_type",
+                    "six_field_join_key": [
+                        "calldata_utf8_sha256",
+                        "target_block_hash",
+                        "from",
+                        "to",
+                        "gas",
+                        "value",
                     ],
-                    "order_id": "orderId",
-                    "canonical_target_hash": "canonicaltargethash",
+                    "calldata_hashing_method": "EXACT_UTF8_HEXSTRING_HASHING_NOT_HEXBYTES",
+                    "separate_identities": [
+                        "order_id",
+                        "candidate_seq",
+                        "quote_block",
+                        "target_block",
+                        "offset",
+                    ],
+                    "chain_id_in_raw_candidate": False,
+                    "tx_hash_in_raw_candidate": False,
+                    "explanation": (
+                        "raw candidate中无tx_hash及chain_id，严格由UTF-8十六进制字符串哈希与目标块哈希、地址、燃气、金额构成六字段调用连接键"
+                    ),
                 },
-                "parsing_separation": {
+                "raw_events_and_rpc_separation": {
                     "raw_emitter_events_diffs": "PARSED_KNOWN_EMITTER_ACTUAL_TOPICS",
                     "rpc_failures": "SEPARATED_UNKNOWN_RPC_FAILURES",
                 },
@@ -560,9 +895,11 @@ class ShadowExperimentManifestBuilder:
                     "quote_price_formula": "ETHUSD * declared_quote_price",
                     "l1_actual_paid": "UNKNOWN",
                     "l1_actual_paid_explanation": "缺少L1实际支付数据，严禁折算为0",
+                    "attempt_gas_per_offset_evaluation": "EVALUATE_PER_OFFSET_NOT_ADD_CASH",
                 },
                 "sequential_and_joint_executability": {
-                    "status": "UNKNOWN",
+                    "sequential_executability": "UNKNOWN",
+                    "joint_executability": "UNKNOWN",
                     "sum_offset_fixed_state_profits": "PROHIBITED",
                     "cash_inheritance": "PROHIBITED",
                 },
@@ -573,9 +910,7 @@ class ShadowExperimentManifestBuilder:
                 },
                 "common_warmup_population": {
                     "rule": "EVALUATE_ENTIRE_WARMUP_POPULATION_NO_CHERRY_PICK_FAILURES",
-                    "candidate_per_hour_rate": (
-                        "COMPUTE_ONLY_IF_ACTUAL_VALID_DENOMINATOR_EXISTS"
-                    ),
+                    "candidate_per_hour_rate": "COMPUTE_ONLY_IF_ACTUAL_VALID_DENOMINATOR_EXISTS",
                     "formal_net_per_hour_rate": "UNKNOWN",
                     "formal_net_per_hour_explanation": (
                         "缺少L1真实费用、资金成本及组合执行可行性约束，净收益率保持UNKNOWN"
@@ -584,7 +919,7 @@ class ShadowExperimentManifestBuilder:
                 "between_variant_differences": {
                     "nature": "DESCRIPTIVE_ONLY",
                     "not_causal_incremental_estimate": True,
-                    "explanation": "非同市场随机化因果增量试验，两变体差异仅为描述性比较",
+                    "explanation": "非同市场随机化试验，两变体差异仅为描述性比较，无法折算因果增量",
                 },
                 "inventory_scope": {
                     "scope": "10_KNOWN_2POOL_STAGED_VARIANTS_ONLY",
@@ -655,6 +990,10 @@ class ShadowExperimentManifestBuilder:
             "rpc_pause_enforced": True,
             "future_authorization_default_null": True,
             "unsigned_shadow_only": True,
+            "owner_vs_executor_distinguished": True,
+            "historical_binary_reference_only": True,
+            "planned_argv_future_data_path_only": True,
+            "financial_solvency_certified_for_any_n": False,
             "readiness": "PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED",
         }
 
@@ -668,23 +1007,27 @@ class ShadowExperimentManifestBuilder:
             f"1. 试验数量与分类结构实测值:\n"
             f"   - 总阶段化试验数={validated_trials_count}组 (预期10组, 差值={validated_trials_count - 10:+d})。\n"
             f"   - 基础校准种子试验={baseline_seed_count}组 (预期4组, 差值={diff_calib:+d})。\n"
-            f"   - 非退化端点诊断试验={non_degenerate_count}组 (预期3组, 差值={diff_nondegen:+d}, 样本量n>=5)。\n"
+            f"   - 非退化端点诊断试验={non_degenerate_count}组 (预期3组, 差值={diff_nondegen:+d}, 仅为描述性样本诊断descriptive n>=5 only，不构成财务偿付认证)。\n"
             f"   - 小样本退化探索试验={degenerate_count}组 (预期3组, 差值={diff_degen:+d}, 样本量n<5, 显式标记DEGENERATE并排除出主偿付裁决)。\n"
             f"2. 输入散列与字节验证:\n"
             f"   - 10组watchlist、whitelist与元数据逐字节校验状态: 全部通过 (10/10)。\n"
             f"   - 冻结基准plan_config、tax_cache、pair_persistence散列核验: 全部匹配 (3/3)。\n"
             f"   - 悬空索引(dangling index)数=0条, 白名单缺失解析池数=0条。\n"
-            f"3. 架构控制与安全准入:\n"
+            f"   - 本地M源码SHA256实测值={self._local_m_verification.get('actual_computed_sha256')} ({self._local_m_verification.get('actual_computed_bytes')}字节), 独立保留accepted引用={self._local_m_verification.get('reference_accepted_source_sha256')}。\n"
+            f"3. 架构控制、身份隔离与二进制边界:\n"
+            f"   - 身份隔离核验: 调用者所有者(owner/callfrom={self._derived_execution_identity.get('owner_address')})与执行器合约(executor/to={self._derived_execution_identity.get('executor_contract_address')})严格区分，严禁混同为公共执行器。\n"
+            f"   - 历史二进制路径({HISTORICAL_BLOCK_FINAL_BINARY_PATH}): 严格限定为源引用(SOURCE_REFERENCE_ONLY)。\n"
+            f"   - 规划目标二进制路径({PROPOSED_BLOCK_FINAL_BINARY_PATH}): 默认状态为NOT_STAGED_NOT_RUNTIME_CERTIFIED, 规划参数仅指向/data路径且不可未经认证启动。\n"
             f"   - RPC暂停标志(current_rpc_pause)=True, 自动恢复(auto_restore_rpc)=False。\n"
-            f"   - 未来窗口授权(futurewindowReleaseAuthorization)=None (必须基于数据条件明确授予，绝不自动放行)。\n"
+            f"   - 未来窗口授权(futurewindowReleaseAuthorization)=None (状态为DATA_UNKNOWN, 必须基于健康Gate与无P4数据事实授予，绝非独立用户审批)。\n"
             f"   - 节点影子并发上限=1组, 最低有效运行纯时长要求={REQUIRED_VALID_SECONDS:.0f}秒 (排除启动/引导耗时)。\n"
-            f"   - 零签名/零私钥/零广播校验: 未发现任何私钥、签名或Live发送参数。\n"
             f"   - 目标执行路径: 全部限定于 /data/census_work/ 专有唯一目录，完全隔离于 ~/hotpath。\n"
-            f"4. 收益折算与因果边界声明:\n"
-            f"   - 固定状态变体偏置收益加和规则: 判定为 SUM_OFFSET_CASH_PROHIBITED (不可累加为真实现金)。\n"
+            f"4. 候选身份连接键与收益因果边界:\n"
+            f"   - 候选身份六字段连接键: (calldata_utf8_sha256, target_block_hash, from, to, gas, value)，严格使用UTF-8十六进制字符串哈希，无tx_hash/chain_id。\n"
+            f"   - 单独身份字段: order_id, candidate_seq, quote_block, target_block, offset 独立分离。\n"
+            f"   - 固定状态变体偏置收益加和规则: 判定为 SUM_OFFSET_CASH_PROHIBITED (不可累加为真实现金，所有E/S燃气按offset单独评估)。\n"
             f"   - 实际L1费用与组合执行状态: 判定为 UNKNOWN (无法折算，原因是缺少L1链上实际结算与多笔同时执行事实)。\n"
             f"   - 正式净收益率(formal net/h): 判定为 UNKNOWN。\n"
-            f"   - 两变体间差异性质: 判定为 DESCRIPTIVE_ONLY (非同市场随机化试验，无法折算因果增量)。\n"
             f"   - 负向结论接受策略: 负向结论为完全可接受甚至预期的客观结果，绝不粉饰。\n"
             f"   - 就绪状态: PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED。\n"
         )
@@ -696,14 +1039,13 @@ class ShadowExperimentManifestBuilder:
         }
 
     def materialize_to_out(self) -> Dict[str, Any]:
-        """Write all 10 manifests and worker delivery to OUT directory."""
+        """Write all 10 manifests and worker delivery to OUT directory (never touches primary_*)."""
         bundle = self.generate_all_manifests()
         self.out_dir.mkdir(parents=True, exist_ok=True)
 
         manifests_dir = self.out_dir / "manifests"
         manifests_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Write per-trial folders and manifest files
         written_manifest_files: List[str] = []
         for trial_id, manifest_data in bundle["manifests"].items():
             trial_folder = self.out_dir / trial_id
@@ -722,7 +1064,6 @@ class ShadowExperimentManifestBuilder:
 
             written_manifest_files.append(str(m_path))
 
-        # 2. Write summary file
         summary_path = self.out_dir / "t008_offline_experiment_manifests_summary.json"
         summary_content = {
             "author": "worker",
@@ -732,7 +1073,6 @@ class ShadowExperimentManifestBuilder:
         }
         summary_path.write_text(json.dumps(summary_content, indent=2) + "\n", encoding="utf-8")
 
-        # 3. Write worker delivery file in OUT
         worker_delivery_path = self.out_dir / "worker_delivery.json"
         worker_delivery_data = {
             "author": "worker",
@@ -741,6 +1081,7 @@ class ShadowExperimentManifestBuilder:
             "readiness": "PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED",
             "negative_findings_policy": "NEGATIVE_FINDINGS_ACCEPTED_WITHOUT_WHITEWASHING",
             "metric_degeneration_policy": "DEGENERATE_BINS_EXCLUDED_FROM_PRIMARY_SOLVENCY",
+            "sample_solvency_policy": "NO_FINANCIAL_CERT_FROM_SAMPLE_SIZE_ALONE",
             "summary": bundle["summary"],
             "artifacts_materialized": {
                 "manifest_count": len(written_manifest_files),

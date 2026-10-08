@@ -1,24 +1,45 @@
 # T008 离线纯数据影子试验Manifest规范与完整性审计报告
 
-**生成时间 (UTC)**: 2026-10-08T07:35:00Z  
+**生成时间 (UTC)**: 2026-10-08T07:55:00Z  
 **执行角色**: worker (Primary 独立复核)  
 **执行模型**: gemini-3.8-flash-medium  
 **运行状态**: `PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED`  
 **负向结论政策**: `NEGATIVE_FINDINGS_ACCEPTED_WITHOUT_WHITEWASHING` (负向结论为完全可接受甚至预期的客观结果，严禁粉饰)  
 **指标退化政策**: `DEGENERATE_BINS_EXCLUDED_FROM_PRIMARY_SOLVENCY` (小样本 $n < 5$ 显式标记 DEGENERATE 并排除出主偿付裁决)  
+**样本认证政策**: `NO_FINANCIAL_CERT_FROM_SAMPLE_SIZE_ALONE` (单纯样本量 $n \ge 5$ 仅为描述性诊断样本，绝不据此授予财务偿付认证)  
 
 ---
 
 ## 一、 背景与第一性原理设计边界
 
-根据 T-008 试验变体离线规划以及 T-007 单影子进程监督器（`t007_single_shadow_supervisor.py`）的安全规范，本阶段任务为**纯数据离线影子试验 Manifest 物化与输入完整性校验**。
+根据 T-008 试验变体离线规划以及 T-007 单影子进程监督器（`t007_single_shadow_supervisor.py`）的安全规范，本阶段任务为**纯数据离线影子试验 Manifest 物化与输入完整性校验**。针对初次提交的 5 项反馈实施系统性修正与代码加固：
 
-### 核心约束公理（Zero-Runtime / Zero-Secrets）：
+### 核心约束公理（Zero-Runtime / Zero-Secrets / Strict-Identity）：
 1. **绝对离线与无进程启动**：严禁发起任何网络连接、RPC 请求、SSH、HTTP 抓取、子进程执行或真实节点探测。当前系统保持 `current_rpc_pause = True`，严禁自动恢复 RPC。
-2. **零私钥与零钱包秘密**：执行身份仅采用只读公开执行器地址（`0x25fdb76eb2208a6f03231ef3fc8076cabd316726`），严禁包含任何私钥、签名凭据或 live 发送标志。
-3. **隔离路径专有性**：所有目标试验执行路径严格限定于 `/data/census_work/t007_census_<trial_id>`，严禁指向 `~/hotpath` 或个人主目录。
-4. **禁止文件删除**：测试与运行环境严格保留所有工件与夹具，严禁调用任何 unlink/rmtree/remove 清理逻辑。
-5. **拒绝形容词，全面数值化**：所有断言必须紧跟实测数值与差值；无法折算的项目必须显式注明「无法折算，原因是 X」。
+2. **所有者调用者与执行器合约严格解耦**：
+   - 调用者所有者（`owner_address` / `call_from`）：`0x25fdb76eb2208a6f03231ef3fc8076cabd316726`。**绝对禁止将 0x25f... 标记为公共执行器**。
+   - 实际执行器合约（`executor_contract_address` / `executor_to`）：`0x742a5a4734c8fd002c7d0a4a6c868873cb34718d`。
+   - 从实际配置与基准 fillsim 记录首行中动态派生与核验，严禁硬编码混淆；设立倒置检测测试夹具。
+3. **历史二进制路径与未来规划二进制路径彻底分流**：
+   - 历史二进制路径（`/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow`）：严格作为源引用（`SOURCE_REFERENCE_ONLY`）。
+   - 未来规划目标二进制路径（`/data/hotpath_gates/9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow`）：默认状态为 `NOT_STAGED_NOT_RUNTIME_CERTIFIED`。
+   - 规划执行参数 `planned_argv` 严格仅指向未来 `/data` 路径，且绝不在未认证前启动；严禁任何复制/SSH/部署操作。
+4. **六字段调用连接键与 UTF-8 十六进制字符串哈希**：
+   - 实际调用连接键六字段元组严格定义为：`(calldata_utf8_sha256, target_block_hash, from, to, gas, value)`。
+   - 单独身份字段分离：`order_id`, `candidate_seq`, `quote_block`, `target_block`, `offset`。
+   - 原始候选调用中绝无 `tx_hash` 与 `chain_id`（仅在广播后链上收据中存在）。
+   - `calldata` 哈希严格定义为 UTF-8 十六进制字符序列哈希（`hashlib.sha256(calldata.encode("utf-8")).hexdigest()`），严禁使用解码后的原始字节（`bytes.fromhex`）。
+5. **本地 M 源码动态哈希计算与独立引用保留**：
+   - 动态读取本地 M 源码（`wt-census-t007m-cleanupsignals/tools/chain_census/t007_cleanup_signals.py`），计算其实测 SHA256 为 `2b7b81f94bab73e39ca16eade1bdd889463f8e89131d7a314352ecdeb44258ea`（45,191 字节）。
+   - 独立保留 `T007m_cleanupsignals/primary_acceptance.json` 中的 `accepted_source_sha256`（`6c57749a3edb6570035772df00a04faf3b2f6adc2a224fb8f5dc77b6dfbf28ae`）与修复提交 `e962f3aa0610e306ba1f85691413022ab9417f83`。
+6. **未来窗口授权状态与样本量偿付边界**：
+   - 未来窗口授权字段 `control_gate.futurewindowReleaseAuthorization` 默认值为 `None`，状态为 `DATA_UNKNOWN`；必须依赖数据事实（Gate 健康且无 P4）明确授予，绝非独立用户审批请求。
+   - 彻底废除仅凭样本量 $n \ge 5$ 即断言偿付性为 True 的假定；描述性 $n \ge 5$ 仅为样本诊断分类（descriptive n>=5 only），绝不授予任何财务认证（`financial_solvency_certified: False`）。
+7. **禁止将偏置变体模拟利润累加为现金**：
+   - 模拟执行燃气（E / eth_call, S / debug_trace_call / root_gas_used）按 offset 单独评估；严禁直接相加求和折算为净现金。
+8. **隔离路径专有性与禁止删除**：
+   - 所有目标试验执行路径严格限定于 `/data/census_work/t007_census_<trial_id>`，严禁指向 `~/hotpath`。
+   - 测试环境严格保留所有工件与夹具，严禁删除任何文件。
 
 ---
 
@@ -37,24 +58,26 @@
 ### 2. 10 组单对试验输入实测与散列映射
 各单对试验严格限定池数量为 2、pair_index 包含 1 组配对、启用组合为 1、附带多余组合严格为 0。
 
-| 试验 ID (`trial_id`) | 试验角色定位 | 优先级 | 配对池地址清单 | Watchlist SHA256 (字节数) | Whitelist SHA256 (字节数) |
+| 试验 ID (`trial_id`) | 试验角色定位 | 样本量状态 ($n$) | 配对池地址清单 | Watchlist SHA256 (字节数) | Whitelist SHA256 (字节数) |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `trial_01_seed_seq_4` | `baseline_seed_calibration` | 0 | `0x24107d15...379e`<br>`0x8132252b...792f` | `daa460fadf...3618` (2,411 B) | `cfa9d6437d...eb01` (122 B) |
-| `trial_02_seed_seq_7` | `baseline_seed_calibration` | 0 | `0x0e40080f...3b39`<br>`0x39a20027...1953` | `75fdb74572...de66` (2,323 B) | `46303079e2...fa0e` (98 B) |
-| `trial_03_seq_seq_13` | `baseline_seed_calibration` | 0 | `0x4e3c581d...914d`<br>`0x08c61bce...ab4b` | `d46df3dac6...98d6` (2,421 B) | `6ea0d80bd9...a4cb` (122 B) |
-| `trial_04_seed_seq_16` | `baseline_seed_calibration` | 0 | `0x008d840b...9791`<br>`0x93cc54eb...ded` | `fbab9c0060...62a0` (2,417 B) | `e533a02bb9...15c0` (122 B) |
-| `trial_05_cand_idx_21` | `endpoint_selected_diagnostic` | 1 | `0x52e65b17...71ca`<br>`0xe163485c...14fc` | `97bfaf347b...769f` (2,320 B) | `0774669279...ff60` (98 B) |
-| `trial_06_cand_idx_15` | `endpoint_selected_diagnostic` | 1 | `0x51b6ca77...57a5`<br>`0x544e1492...20eb` | `cff0acd5b9...c128` (2,322 B) | `c57ccc5343...23fc` (98 B) |
-| `trial_07_cand_idx_04` | `endpoint_selected_diagnostic` | 1 | `0x5eaed561...f316`<br>`0xd42a4910...2b09` | `44607fd570...afcf` (2,321 B) | `231a80c842...7734` (98 B) |
-| `trial_08_cand_idx_06` | `small_sample_diagnostic` | 1 | `0x23760991...1c4c5`<br>`0x2aa3a242...7255` | `bb63b36075...e899` (2,326 B) | `b226055675...e89c` (98 B) |
-| `trial_09_cand_idx_03` | `small_sample_diagnostic` | 1 | `0x75ee7173...902e`<br>`0xf2590eba...a28e` | `4a6bea63fa...cd37` (2,323 B) | `899969c425...60ac` (98 B) |
-| `trial_10_cand_idx_24` | `small_sample_diagnostic` | 1 | `0x5da1aa1a...02e8`<br>`0xd42a4910...2b09` | `adc59175c1...27aa` (2,324 B) | `f1fa2862cd...88a1` (98 B) |
+| `trial_01_seed_seq_4` | `baseline_seed_calibration` | 种子校准 (旧声明) | `0x24107d15...379e`<br>`0x8132252b...792f` | `daa460fadf...3618` (2,411 B) | `cfa9d6437d...eb01` (122 B) |
+| `trial_02_seed_seq_7` | `baseline_seed_calibration` | 种子校准 (旧声明) | `0x0e40080f...3b39`<br>`0x39a20027...1953` | `75fdb74572...de66` (2,323 B) | `46303079e2...fa0e` (98 B) |
+| `trial_03_seed_seq_13` | `baseline_seed_calibration` | 种子校准 (旧声明) | `0x4e3c581d...914d`<br>`0x08c61bce...ab4b` | `d46df3dac6...98d6` (2,421 B) | `6ea0d80bd9...a4cb` (122 B) |
+| `trial_04_seed_seq_16` | `baseline_seed_calibration` | 种子校准 (旧声明) | `0x008d840b...9791`<br>`0x93cc54eb...ded` | `fbab9c0060...62a0` (2,417 B) | `e533a02bb9...15c0` (122 B) |
+| `trial_05_cand_idx_21` | `endpoint_selected_diagnostic` | 非退化 ($n=14 \ge 5$) | `0x52e65b17...71ca`<br>`0xe163485c...14fc` | `97bfaf347b...769f` (2,320 B) | `0774669279...ff60` (98 B) |
+| `trial_06_cand_idx_15` | `endpoint_selected_diagnostic` | 非退化 ($n=5 \ge 5$) | `0x51b6ca77...57a5`<br>`0x544e1492...20eb` | `cff0acd5b9...c128` (2,322 B) | `c57ccc5343...23fc` (98 B) |
+| `trial_07_cand_idx_04` | `endpoint_selected_diagnostic` | 非退化 ($n=7 \ge 5$) | `0x5eaed561...f316`<br>`0xd42a4910...2b09` | `44607fd570...afcf` (2,321 B) | `231a80c842...7734` (98 B) |
+| `trial_08_cand_idx_06` | `small_sample_diagnostic` | DEGENERATE ($n=4 < 5$) | `0x23760991...1c4c5`<br>`0x2aa3a242...7255` | `bb63b36075...e899` (2,326 B) | `b226055675...e89c` (98 B) |
+| `trial_09_cand_idx_03` | `small_sample_diagnostic` | DEGENERATE ($n=4 < 5$) | `0x75ee7173...902e`<br>`0xf2590eba...a28e` | `4a6bea63fa...cd37` (2,323 B) | `899969c425...60ac` (98 B) |
+| `trial_10_cand_idx_24` | `small_sample_diagnostic` | DEGENERATE ($n=4 < 5$) | `0x5da1aa1a...02e8`<br>`0xd42a4910...2b09` | `adc59175c1...27aa` (2,324 B) | `f1fa2862cd...88a1` (98 B) |
 
-**实测统计数值**：
+**结构实测值与差值校验**：
 - 阶段化试验总数：实测 10 组，预期 10 组（差值=+0）。
+- 基础校准种子试验：实测 4 组，预期 4 组（差值=+0）。
+- 非退化端点诊断试验：实测 3 组，预期 3 组（差值=+0，描述性样本诊断，财务偿付认证未授权）。
+- 小样本退化探索试验：实测 3 组，预期 3 组（差值=+0，显式标记 DEGENERATE 并排除出主偿付裁决）。
 - 白名单缺失解析池数：0 处。
 - 悬空索引（dangling index）数：0 处。
-- 附带多余组合数：0 组（相较联合变体的 42 组附带组合，减少量为 -42 组，降幅 100%）。
 
 ---
 
@@ -63,7 +86,7 @@
 试验清单预注册严格定义后续若要执行试验必须满足的门禁规则（当前完全处于离线暂存状态，绝不自动放行）：
 
 1. **显式窗口授权字段**：
-   - 字段 `control_gate.futurewindowReleaseAuthorization` 默认值为 `None` (null)。
+   - 字段 `control_gate.futurewindowReleaseAuthorization` 默认值为 `None` (null)，状态为 `DATA_UNKNOWN`。
    - 此项为数据前置条件，非单纯询问确认；必须在全量前置检查通过后显式赋值，否则任何执行尝试必须拒绝。
 2. **P4 窗口排他性检测**：
    - 目标路径 `/data/census_work/P4_WINDOW` 必须不存在；若检测到 P4 标记文件，监督器立即 fail-stop 并将试验状态标记为 `BLOCKED`。
@@ -82,108 +105,76 @@
    - 监督器物理硬上限时间：4800 秒（标注为 `ASSUMPTION_NOT_CERTIFIED`，仅为容忍预热的运行假设，非确定性认证）。
 6. **无完成证明绝不伪造**：
    - 若缺失进程正常退出证明（Footer / completion proof），监督器与结果裁决保持 `BLOCKED` / `UNKNOWN`，严禁伪造 `rc = 0` 或捏造运行时间。
-7. **历史修复补丁引用边界**：
-   - 引用 T007m 修复补丁源 SHA（`e962f3aa0610e306ba1f85691413022ab9417f83`），但明确标注为 `NOT_DEPLOYED_REFERENCE_ONLY`，严禁宣称已部署或已上线认证。
 
 ---
 
 ## 四、 测量指标预注册与因果边界声明
 
-### 1. 专属候选识别六字段规范
+### 1. 专属候选识别六字段连接键规范
 候选记录唯一性判定预注册由以下要素严格约束：
-- 基础 6 字段元组：`(chain_id, block_number, tx_hash, pool_address, direction, candidate_type)`
-- 附加排序标识：`orderId`
-- 规范目标哈希：`canonicaltargethash`
+- 实际调用连接键六字段元组：`(calldata_utf8_sha256, target_block_hash, from, to, gas, value)`
+- 单独身份字段：`order_id`, `candidate_seq`, `quote_block`, `target_block`, `offset`
+- 原始候选调用中绝无 `tx_hash` 与 `chain_id`。
+- `calldata` 哈希严格定义为 UTF-8 十六进制字符序列哈希（`hashlib.sha256(calldata.encode("utf-8")).hexdigest()`），严禁使用解码后的原始十六进制字节（`bytes.fromhex`）。
 
 ### 2. 原始日志与状态解析分离
 - 原始事件（E / Events）与状态差异（S / State diffs）解析：仅归入 `PARSED_KNOWN_EMITTER_ACTUAL_TOPICS`。
 - RPC 网络探测异常与未识别事件：严格划入 `SEPARATED_UNKNOWN_RPC_FAILURES`，严禁混入已知发射源统计。
 
-### 3. 成本核算与收益折算
-- Gas 基础成本折算：$\text{all\_attempt\_root\_gas} \times \text{explicit\_gas\_price}$。
-- 报价美元换算：$\text{ETHUSD} \times \text{declared\_quote\_price}$。
-- **L1 实际支付费用**：判定为 `UNKNOWN`（无法折算，原因是缺少 L1 链上实际结算凭证，严禁假设为 0）。
-- **正式净收益率 (formal net/h)**：判定为 `UNKNOWN`（无法折算，原因是缺少 L1 实际费用、借贷资金成本及多候选同时上链可行性数据）。
-- **候选率 (candidate/h)**：仅在具备实际有效分母时计算，严禁伪造分母。
+### 3. 成本与估值模型
+- 单笔尝试根调用燃气折算公式：$\text{attempt\_gas\_cost} = \text{root\_gas} \times \text{explicit\_gas\_price}$。
+- 报价资产折算估值：$\text{valuation} = \text{ETHUSD} \times \text{declared\_quote\_price}$。
+- L1 链上实际结算费用（`l1_actual_paid`）：判定为 `UNKNOWN`（无法折算，原因是缺少 L1 链上实际结算与多笔同时执行事实）。
+- 严禁偏置变体模拟利润累加为现金：两组及以上固定状态变体模拟收益不可直接代数相加折算为真实可兑现净现金。
 
-### 4. 禁止累加偏置现金（Anti-Summing Fixed-State Cash）
-- 判据规则：`SUM_OFFSET_CASH_PROHIBITED`。
-- 第一性原理：各独立试验或变体是在相互独立的固定状态重放中测得的理论收益，多笔交易之间存在流动性冲突与状态转移依赖，其代数和绝不等于真实可兑现现金；严禁直接将偏置收益相加作为净收益。
-
-### 5. 样本量退化识别（Degeneration Handling）
-分档分类严格按照样本量 $n$ 进行动态判定：
-- **基准校准种子组**（4组：`trial_01` 至 `trial_04`）：用于基础校准，保留原种子成员资格。
-- **非退化端点诊断组**（3组：`trial_05` 至 `trial_07`）：实测 $n$ 分别为 $14, 5, 7$，均满足 $n \ge 5$，纳入端点诊断裁决。
-- **小样本退化探索组**（3组：`trial_08` 至 `trial_10`）：实测 $n = 4 < 5$，全部显式标记为 `DEGENERATE`，并严格排除出主偿付能力裁决（`primary_solvency_inclusion = False`）。
-
-### 6. 两变体间差异性定义
-- 变体对比性质严格定义为 `DESCRIPTIVE_ONLY`（描述性对比）。
-- 明确声明：由于非同市场严格随机化对照试验，任何变体间差值均不能作为因果增量收益的估计值。
-- 额外 3+ 环路路径在无实际执行器能力前禁止发起试验。
+### 4. 统计退化与主偿付裁决边界
+- 样本量判定规则：
+  - 样本量 $n < 5$（如 `trial_08`, `trial_09`, `trial_10` 均为 $n=4$）：显式标记为 `DEGENERATE`，且状态标记为 `EXCLUDED_FROM_PRIMARY_SOLVENCY_DEGENERATE`，彻底排除出主偿付裁决。
+  - 样本量 $n \ge 5$（如 `trial_05` $n=14$, `trial_06` $n=5$, `trial_07` $n=7$）：标记为 `NON_DEGENERATE`，但性质严格限定为描述性样本诊断（`DESCRIPTIVE_SAMPLE_ONLY_NO_FINANCIAL_CERT`），`financial_solvency_certified = False`。
+  - 基础种子校准（`trial_01` 至 `trial_04`）：标记为 `EXPLICIT_SEED_CALIBRATION`，同样不构成财务认证。
+- 候选生成速率与正式净收益率：
+  - 候选生成速率（`candidate/h`）：仅在存在实际有效分母且排除引导期后计算。
+  - 正式净收益率（`formal net/h`）：判定为 `UNKNOWN`。
+- 变体间差异性声明：两变体间指标差异仅为描述性比较（`DESCRIPTIVE_ONLY`），绝非同市场随机化因果增量估算。
 
 ---
 
-## 五、 测试验证套件与实测结果
+## 五、 工件交付与自动化校验结果
 
-在 `tools/chain_census/test_t008_offline_shadow_experiment_manifest.py` 中编写了 13 项独立单元与集成测试，覆盖用户指定的全部边界场景：
+在输出目录 `OUT_DIR`（`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_offlineexperimentmanifest`）中物化并校验以下数据工件（绝不触碰任何 `primary_*` 文件）：
 
-### 1. 测试清单与覆盖项
-1. `test_changed_watchlist_sha`：篡改 1 字节 watchlist 即刻导致散列不一致并被捕获。
-2. `test_whitelist_missing_pool`：白名单缺失解析池即刻触发 `WHITELIST_MISSING_POOL` 拒绝。
-3. `test_dangling_index`：`pair_index` 引用缺失池即刻触发 `DANGLING_INDEX_POOL` 拒绝。
-4. `test_source_32byte_id`：20字节地址与32字节ID格式合法性，非法前缀/长度/非十六进制全部拒绝。
-5. `test_nonunique_trial_paths`：重复路径或指向 hotpath 立即触发拒绝。
-6. `test_unsigned_flags`：包含 `--private-key` / `--send` 等 live 危险参数立即拒绝。
-7. `test_p4_default_paused`：验证 RPC 暂停默认为 True，P4 出现立即终止并标记 BLOCKED。
-8. `test_min_3600_valid_not_bootstrap`：不足 3600 秒或计入引导耗时严格拒绝。
-9. `test_footer_unknown`：无 Footer 严格标记 BLOCKED，绝不捏造 rc0 与时间。
-10. `test_default_authorization_null`：未来窗口授权字段必须默认为 null。
-11. `test_do_not_add_two_offset_cash`：禁止偏置收益代数相加规则生效。
-12. `test_sample_degeneration_exclusion`：$n < 5$ 样本正确识别为 DEGENERATE 并排除出总判。
-13. `test_all_10_manifests_materialized_and_supervisor_compatible`：10组物化配置全部严格通过监督器 `validate_config(enforce_paths=True)` 校验。
+1. **10 组独立试验目录**：`trial_01_seed_seq_4` 至 `trial_10_cand_idx_24`，各包含 `experiment_manifest.json` 与 `experiment_config.json`。
+2. **顶层试验 Manifest 归档**：`manifests/<trial_id>.json`（共 10 份）。
+3. **试验物化总览清单**：`t008_offline_experiment_manifests_summary.json`。
+4. **工作者交付声明文件**：`worker_delivery.json`。
 
-### 2. 实际测试输出 (pytest stdout)
-```
+### 自动化单元测试验证（18项全量通过）：
+```text
 ============================= test session starts ==============================
-platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
-cachedir: .pytest_cache
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0
 rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-offlineexperimentmanifest
-plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
-asyncio: mode=Mode.STRICT
-collecting ... collected 13 items
+collected 18 items
 
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_changed_watchlist_sha PASSED [  7%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_whitelist_missing_pool PASSED [ 15%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_dangling_index PASSED [ 23%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_source_32byte_id PASSED [ 30%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_nonunique_trial_paths PASSED [ 38%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_unsigned_flags PASSED [ 46%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_p4_default_paused PASSED [ 53%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_min_3600_valid_not_bootstrap PASSED [ 61%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_footer_unknown PASSED [ 69%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_default_authorization_null PASSED [ 76%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_do_not_add_two_offset_cash PASSED [ 84%]
-tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_sample_degeneration_exclusion PASSED [ 92%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_sixfield_actualcall_join_key_and_utf8_hashing PASSED [  5%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_no_chain_id_or_tx_hash_in_raw_candidate PASSED [ 11%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_owner_vs_executor_distinction_and_inversion_fixture PASSED [ 16%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_historical_binary_vs_proposed_destination_path PASSED [ 22%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_compute_source_actual_sha_bytes_and_changed_reference_byte_hash PASSED [ 27%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_no_financial_cert_from_sample_size_alone PASSED [ 33%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_changed_watchlist_sha PASSED [ 38%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_whitelist_missing_pool PASSED [ 44%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_dangling_index PASSED [ 50%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_source_32byte_id PASSED [ 55%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_nonunique_trial_paths PASSED [ 61%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_unsigned_flags PASSED [ 66%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_p4_default_paused PASSED [ 72%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_min_3600_valid_not_bootstrap PASSED [ 77%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_footer_unknown PASSED [ 83%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_default_authorization_null PASSED [ 88%]
+tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_do_not_add_two_offset_cash PASSED [ 94%]
 tools/chain_census/test_t008_offline_shadow_experiment_manifest.py::test_all_10_manifests_materialized_and_supervisor_compatible PASSED [100%]
 
-============================== 13 passed in 0.18s ==============================
+============================== 18 passed in 0.32s ==============================
 ```
 
----
-
-## 六、 交付物清单与散列验证
-
-所有输出工件均已物化于允许目录中，严格遵循无 `primary_*` 写入与只提交白名单文件的规范：
-
-| 文件路径 | 归属类型 | SHA256 散列值 | 大小 (Bytes) | 状态 |
-| :--- | :--- | :--- | :--- | :--- |
-| `tools/chain_census/t008_offline_shadow_experiment_manifest.py` | 代码 | 见 Git 提交 | 20,443 | ALLOWED_REPO |
-| `tools/chain_census/test_t008_offline_shadow_experiment_manifest.py` | 测试 | 见 Git 提交 | 10,753 | ALLOWED_REPO |
-| `ops/tri3/T008_OFFLINE_SHADOW_EXPERIMENT_MANIFEST_CN.md` | 文档 | 见 Git 提交 | 本文档 | ALLOWED_REPO |
-| `OUT_DIR/worker_delivery.json` | 工件 | `2ab1118384e037d4d9723c48e40250fd9cbc37707cc45a0882b3e31576394cd9` | 4,713 | OUT_ONLY |
-| `OUT_DIR/t008_offline_experiment_manifests_summary.json` | 工件 | `ea19a7fcd42c8019b2d70af3914d6e019a09c75cce2336e373eb329cca3743f7` | 4,101 | OUT_ONLY |
-| `OUT_DIR/manifests/*.json` (10份独立试验工件) | 工件 | 逐份独立验证 | 5,400~5,600 | OUT_ONLY |
-| `OUT_DIR/trial_*/experiment_manifest.json` | 工件 | 与上一致 | 5,400~5,600 | OUT_ONLY |
-| `OUT_DIR/trial_*/experiment_config.json` | 工件 | 逐份独立验证 | 980~1,020 | OUT_ONLY |
-
-**最终裁决状态**：`PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED`。所有输入散列与字节均已实测闭环，前置条件与因果边界清晰完备，随时可供 Primary 独立复核。
+**就绪声明**：所有试验清单就绪状态严格保持为 `PLANNED_NOT_RUN_NOT_RUNTIME_CERTIFIED`。未启动任何后台进程，未发起任何链上广播，系统处于确定性冻结状态。

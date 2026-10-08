@@ -5,49 +5,67 @@ Strictly adheres to:
 - No network / RPC / HTTP / subprocess execution
 - Retain fixtures with mkdtemp under external TMPDIR (NO file deletions / unlink / rmtree)
 - Negative findings accepted; no hardcoded static conclusions
-- Exclusion of degenerate bins (n < 5) from primary solvency
-- Integrity checks:
-  1. changedwatchlistSHA
-  2. whitelist missing pool
-  3. dangling index
-  4. source 32-byte / 20-byte ID validation
-  5. nonunique trial paths
-  6. unsigned flags
-  7. P4 default paused
-  8. min 3600 valid not bootstrap
-  9. footer unknown (never fabricate rc0/time)
-  10. default authorization null
-  11. do not add two offset cash
-  12. end-to-end 10 manifests validation and supervisor compatibility
+- Exclusion of degenerate bins (n < 5) from primary solvency; NO financial cert from n alone
+- Integrity checks covering all 5 primary review feedback points:
+  1. Sixfield actual call join key + separate identities + exact UTF8 hexstring hashing (not hex bytes)
+  2. No tx_hash or chain_id in raw candidate records
+  3. Owner/callfrom (0x25f...) vs Executor/to (0x742...) distinction and inversion fixtures
+  4. Historical binary under /home/ubuntu/hotpath source reference only; proposed destination under /data/hotpath_gates/<source_sha>/... default NOT_STAGED_NOT_RUNTIME_CERTIFIED; planned argv points /data path only
+  5. Dynamic local M source actual SHA256 and bytes computation + retained accepted reference + changed byte hash detection
+  6. changedwatchlistSHA
+  7. whitelist missing pool
+  8. dangling index
+  9. source 32-byte / 20-byte ID validation
+  10. nonunique trial paths
+  11. unsigned flags
+  12. P4 default paused
+  13. min 3600 valid not bootstrap
+  14. footer unknown (never fabricate rc0/time)
+  15. default authorization null (DATA_UNKNOWN)
+  16. do not add two offset cash
+  17. end-to-end 10 manifests validation and supervisor compatibility
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 import pytest
 
-# Ensure tools/chain_census is importable
 repo_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(repo_root))
 
 from tools.chain_census.t008_offline_shadow_experiment_manifest import (
+    DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
     DEFAULT_OUT_DIR,
+    DEFAULT_OWNER_CALL_FROM_ADDRESS,
     DISALLOWED_SECURITY_TOKENS,
+    HISTORICAL_BLOCK_FINAL_BINARY_PATH,
+    PINNED_BLOCK_FINAL_BINARY_SHA256,
+    PINNED_BLOCK_FINAL_SOURCE_SHA,
     PLANNED_ENGINE_SECONDS,
-    PUBLIC_EXECUTOR_ADDRESS,
+    PROPOSED_BLOCK_FINAL_BINARY_PATH,
+    READONLY_DEFAULT_BASELINE_FILLSIM,
+    READONLY_DEFAULT_BASELINE_TRACEGAS,
     READONLY_DEFAULT_DECISION_TABLE,
     READONLY_DEFAULT_EXP_CFG,
+    READONLY_DEFAULT_LOCAL_M_SOURCE,
     READONLY_DEFAULT_T007B_DIR,
+    READONLY_DEFAULT_T007M_ACCEPTANCE,
     READONLY_DEFAULT_TRIALS_DIR,
     REQUIRED_VALID_SECONDS,
     ShadowExperimentManifestBuilder,
+    compute_calldata_utf8_sha256,
+    compute_local_m_source_verification,
     compute_sha256_and_bytes,
+    derive_and_verify_execution_identity,
     evaluate_completion_footer,
     evaluate_offset_cash_rule,
     evaluate_sample_degeneration,
+    extract_candidate_join_key,
+    read_and_validate_baseline_row_identities,
     validate_dest_paths,
     validate_execution_window,
     validate_pool_id_format,
@@ -72,8 +90,190 @@ def create_retained_tmpdir(prefix: str = "t008_fixture_") -> Path:
     return Path(temp_dir)
 
 
+def test_sixfield_actualcall_join_key_and_utf8_hashing():
+    """Fix 1: Sixfield join key (calldata_utf8_sha256,target_block_hash,from,to,gas,value) and UTF8 hashing."""
+    # Test calldata UTF8 hexstring hashing vs raw bytes hashing
+    sample_calldata = "0x38c73b700000000000000000000000000000000000000000000000000000000000000040"
+    utf8_hash = compute_calldata_utf8_sha256(sample_calldata)
+    expected_utf8 = hashlib.sha256(sample_calldata.encode("utf-8")).hexdigest()
+    assert utf8_hash == expected_utf8
+
+    # Ensure it is NOT decoded hex bytes hashing (bytes.fromhex)
+    raw_hex_bytes = bytes.fromhex(sample_calldata[2:])
+    hex_bytes_hash = hashlib.sha256(raw_hex_bytes).hexdigest()
+    assert utf8_hash != hex_bytes_hash, "Must strictly use UTF-8 string hashing, not hex bytes"
+
+    # Test baseline row extraction and validation
+    if READONLY_DEFAULT_BASELINE_FILLSIM.exists() and READONLY_DEFAULT_BASELINE_TRACEGAS.exists():
+        row_eval = read_and_validate_baseline_row_identities(
+            fillsim_path=READONLY_DEFAULT_BASELINE_FILLSIM,
+            tracegas_path=READONLY_DEFAULT_BASELINE_TRACEGAS,
+            max_rows=5,
+        )
+        assert row_eval["status"] == "VALIDATED"
+        assert row_eval["rows_compared"] > 0
+        assert row_eval["calldata_hashing_exact_utf8_verified"] is True
+        for comp in row_eval["row_comparisons"]:
+            assert len(comp["calldata_utf8_sha256"]) == 64
+            assert comp["from"] == DEFAULT_OWNER_CALL_FROM_ADDRESS
+            assert comp["to"] == DEFAULT_EXECUTOR_CONTRACT_ADDRESS
+            assert comp["target_block_hash"].startswith("0x")
+
+
+def test_no_chain_id_or_tx_hash_in_raw_candidate():
+    """Fix 1: Raw candidate row must NOT contain chain_id or tx_hash; error if present."""
+    valid_record = {
+        "calldata": "0x12345678",
+        "target_block_hash": "0x" + "a" * 64,
+        "from": DEFAULT_OWNER_CALL_FROM_ADDRESS,
+        "to": DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
+        "gas": "0xde2b0",
+        "value": "0x0",
+        "order_id": "ord-123",
+        "candidate_seq": 1,
+        "quote_block": 100,
+        "target_block": 101,
+        "offset": 0,
+    }
+    extracted = extract_candidate_join_key(valid_record)
+    assert extracted["has_chain_id"] is False
+    assert extracted["has_tx_hash"] is False
+    assert len(extracted["six_field_join_key"]) == 6
+
+    # Erroneous inclusion of chain_id
+    bad_record_chain = dict(valid_record, chain_id=56)
+    with pytest.raises(ValueError) as excinfo:
+        extract_candidate_join_key(bad_record_chain)
+    assert "UNEXPECTED_CHAIN_ID_IN_RAW_CANDIDATE" in str(excinfo.value)
+
+    # Erroneous inclusion of tx_hash
+    bad_record_tx = dict(valid_record, tx_hash="0x" + "b" * 64)
+    with pytest.raises(ValueError) as excinfo:
+        extract_candidate_join_key(bad_record_tx)
+    assert "UNEXPECTED_TX_HASH_IN_RAW_CANDIDATE" in str(excinfo.value)
+
+
+def test_owner_vs_executor_distinction_and_inversion_fixture():
+    """Fix 2: Distinguish owner/callfrom (0x25f...) from executor/to (0x742...); detect inversion."""
+    # Valid derived identity
+    res = derive_and_verify_execution_identity(
+        cfg_owner=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+        raw_from=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+        raw_executor=DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
+        raw_to=DEFAULT_EXECUTOR_CONTRACT_ADDRESS,
+    )
+    assert res["owner_address"] == DEFAULT_OWNER_CALL_FROM_ADDRESS
+    assert res["call_from"] == DEFAULT_OWNER_CALL_FROM_ADDRESS
+    assert res["executor_contract_address"] == DEFAULT_EXECUTOR_CONTRACT_ADDRESS
+    assert res["executor_to"] == DEFAULT_EXECUTOR_CONTRACT_ADDRESS
+    assert res["owner_is_executor"] is False
+    assert res["owner_labeled_as_executor"] is False
+
+    # Inversion fixture: owner and executor swapped
+    with pytest.raises(ValueError) as excinfo:
+        derive_and_verify_execution_identity(
+            cfg_owner=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+            raw_from=DEFAULT_EXECUTOR_CONTRACT_ADDRESS,  # Inverted!
+            raw_executor=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+            raw_to=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+        )
+    assert "OWNER_FROM_MISMATCH" in str(excinfo.value)
+
+    # Conflation fixture: owner set equal to executor
+    with pytest.raises(ValueError) as excinfo:
+        derive_and_verify_execution_identity(
+            cfg_owner=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+            raw_from=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+            raw_executor=DEFAULT_OWNER_CALL_FROM_ADDRESS,  # Conflated!
+            raw_to=DEFAULT_OWNER_CALL_FROM_ADDRESS,
+        )
+    assert "PROHIBITED_OWNER_EXECUTOR_CONFLATION" in str(excinfo.value)
+
+
+def test_historical_binary_vs_proposed_destination_path():
+    """Fix 3: Historical hotpath binary is reference only; proposed /data binary is NOT_STAGED."""
+    builder = ShadowExperimentManifestBuilder()
+    bundle = builder.generate_all_manifests()
+
+    for trial_id, m in bundle["manifests"].items():
+        bin_ref = m["binaries_reference"]["block_final"]
+        assert bin_ref["historical_source_reference_path"] == HISTORICAL_BLOCK_FINAL_BINARY_PATH
+        assert bin_ref["historical_path_role"] == "SOURCE_REFERENCE_ONLY"
+        assert bin_ref["proposed_destination_binary_path"] == PROPOSED_BLOCK_FINAL_BINARY_PATH
+        assert bin_ref["proposed_destination_binary_path"].startswith(
+            f"/data/hotpath_gates/{PINNED_BLOCK_FINAL_SOURCE_SHA}/"
+        )
+        assert bin_ref["status"] == "NOT_STAGED_NOT_RUNTIME_CERTIFIED"
+        assert bin_ref["cannot_launch_unverified"] is True
+        assert bin_ref["deployed"] is False
+
+        # planned argv points to proposed /data path ONLY
+        argv = m["planned_argv_shadow_nice19"]
+        assert argv[3] == PROPOSED_BLOCK_FINAL_BINARY_PATH
+        assert HISTORICAL_BLOCK_FINAL_BINARY_PATH not in argv
+
+        # supervisor config path points to future proposed /data path
+        sup_bin = m["supervisor_config"]["binaries"]["block-final"]
+        assert sup_bin["path"] == PROPOSED_BLOCK_FINAL_BINARY_PATH
+        assert sup_bin["historical_reference_path"] == HISTORICAL_BLOCK_FINAL_BINARY_PATH
+
+
+def test_compute_source_actual_sha_bytes_and_changed_reference_byte_hash():
+    """Fix 4: Compute actual SHA bytes of local M source and detect changed reference hash."""
+    assert READONLY_DEFAULT_LOCAL_M_SOURCE.exists()
+    assert READONLY_DEFAULT_T007M_ACCEPTANCE.exists()
+
+    m_eval = compute_local_m_source_verification(
+        local_m_path=READONLY_DEFAULT_LOCAL_M_SOURCE,
+        acceptance_path=READONLY_DEFAULT_T007M_ACCEPTANCE,
+    )
+    assert m_eval["actual_computed_sha256"] == "2b7b81f94bab73e39ca16eade1bdd889463f8e89131d7a314352ecdeb44258ea"
+    assert m_eval["actual_computed_bytes"] == 45191
+    assert m_eval["reference_accepted_source_sha256"] == "6c57749a3edb6570035772df00a04faf3b2f6adc2a224fb8f5dc77b6dfbf28ae"
+    assert m_eval["computed_matches_fixed"] is True
+    assert m_eval["status"] == "NOT_DEPLOYED_REFERENCE_ONLY"
+
+    # Changed reference byte hash test in retained fixture
+    fixture_dir = create_retained_tmpdir("t008_changed_m_")
+    tampered_m = fixture_dir / "t007_cleanup_signals.py"
+    tampered_bytes = READONLY_DEFAULT_LOCAL_M_SOURCE.read_bytes() + b"\n# changed byte"
+    tampered_m.write_bytes(tampered_bytes)
+
+    m_eval_tampered = compute_local_m_source_verification(
+        local_m_path=tampered_m,
+        acceptance_path=READONLY_DEFAULT_T007M_ACCEPTANCE,
+    )
+    assert m_eval_tampered["actual_computed_sha256"] != m_eval["actual_computed_sha256"]
+    assert m_eval_tampered["computed_matches_fixed"] is False
+
+
+def test_no_financial_cert_from_sample_size_alone():
+    """Fix 4: Sample size alone (even n >= 5) NEVER certifies financial solvency."""
+    # Endpoint candidate with n=14 >= 5
+    res_n14 = evaluate_sample_degeneration(14, role="endpoint_selected_diagnostic", threshold=5)
+    assert res_n14["is_degenerate"] is False
+    assert res_n14["sample_status"] == "NON_DEGENERATE"
+    assert res_n14["financial_solvency_certified"] is False
+    assert res_n14["primary_solvency_status"] == "DESCRIPTIVE_SAMPLE_ONLY_NO_FINANCIAL_CERT"
+    assert "primary_solvency_inclusion" not in res_n14
+
+    # Degenerate candidate with n=4 < 5
+    res_n4 = evaluate_sample_degeneration(4, role="small_sample_diagnostic", threshold=5)
+    assert res_n4["is_degenerate"] is True
+    assert res_n4["sample_status"] == "DEGENERATE"
+    assert res_n4["financial_solvency_certified"] is False
+    assert res_n4["primary_solvency_status"] == "EXCLUDED_FROM_PRIMARY_SOLVENCY_DEGENERATE"
+
+    # Baseline seed calibration
+    res_seed = evaluate_sample_degeneration("FROM_OLD_SEVEN_DECLARATION", role="baseline_seed_calibration")
+    assert res_seed["is_seed"] is True
+    assert res_seed["is_degenerate"] is False
+    assert res_seed["financial_solvency_certified"] is False
+    assert res_seed["primary_solvency_status"] == "NOT_FINANCIALLY_CERTIFIED_SEED_ONLY"
+
+
 def test_changed_watchlist_sha():
-    """Check 1: Tampering watchlist content changes SHA256 and is strictly detected."""
+    """Check: Tampering watchlist content changes SHA256 and is strictly detected."""
     source_trial = READONLY_DEFAULT_TRIALS_DIR / "trial_01_seed_seq_4"
     assert source_trial.exists()
 
@@ -81,22 +281,18 @@ def test_changed_watchlist_sha():
     trial_copy = fixture_dir / "trial_01_seed_seq_4"
     trial_copy.mkdir(parents=True)
 
-    # Copy files without modification first
     for fname in ("trial_manifest.json", "trial_whitelist.json", "trial_watchlist.json"):
         (trial_copy / fname).write_bytes((source_trial / fname).read_bytes())
 
-    # Tamper trial_watchlist.json by adding a comment/space
     wt_content = json.loads((trial_copy / "trial_watchlist.json").read_text(encoding="utf-8"))
     wt_content["_meta"]["tamper_test"] = "unauthorized_change"
     (trial_copy / "trial_watchlist.json").write_text(json.dumps(wt_content), encoding="utf-8")
 
-    # Compute new hash
     tampered_sha, _ = compute_sha256_and_bytes((trial_copy / "trial_watchlist.json").read_bytes())
     orig_sha, _ = compute_sha256_and_bytes((source_trial / "trial_watchlist.json").read_bytes())
 
-    assert tampered_sha != orig_sha, f"SHA should change: {tampered_sha} != {orig_sha}"
+    assert tampered_sha != orig_sha
 
-    # Builder building single trial with tampered data must record tampered hash
     builder = ShadowExperimentManifestBuilder(
         trials_dir=fixture_dir,
         t007b_dir=READONLY_DEFAULT_T007B_DIR,
@@ -110,7 +306,7 @@ def test_changed_watchlist_sha():
 
 
 def test_whitelist_missing_pool():
-    """Check 2: Pool present in target pair but missing from whitelist is rejected."""
+    """Check: Pool present in target pair but missing from whitelist is rejected."""
     source_trial = READONLY_DEFAULT_TRIALS_DIR / "trial_01_seed_seq_4"
     fixture_dir = create_retained_tmpdir("t008_check2_white_")
     trial_copy = fixture_dir / "trial_01_seed_seq_4"
@@ -119,7 +315,6 @@ def test_whitelist_missing_pool():
     for fname in ("trial_manifest.json", "trial_watchlist.json"):
         (trial_copy / fname).write_bytes((source_trial / fname).read_bytes())
 
-    # Alter whitelist to omit one pool
     (trial_copy / "trial_whitelist.json").write_text(
         json.dumps(["0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"]),
         encoding="utf-8",
@@ -132,7 +327,7 @@ def test_whitelist_missing_pool():
 
 
 def test_dangling_index():
-    """Check 3: pair_index referencing a pool missing from watchlist pools dict is rejected."""
+    """Check: pair_index referencing a pool missing from watchlist pools dict is rejected."""
     source_trial = READONLY_DEFAULT_TRIALS_DIR / "trial_01_seed_seq_4"
     fixture_dir = create_retained_tmpdir("t008_check3_dangling_")
     trial_copy = fixture_dir / "trial_01_seed_seq_4"
@@ -142,7 +337,6 @@ def test_dangling_index():
         (trial_copy / fname).write_bytes((source_trial / fname).read_bytes())
 
     wt_data = json.loads((source_trial / "trial_watchlist.json").read_text(encoding="utf-8"))
-    # Delete one pool from pools dictionary while keeping it in pair_index
     pool_to_delete = "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f"
     del wt_data["pools"][pool_to_delete]
     (trial_copy / "trial_watchlist.json").write_text(json.dumps(wt_data), encoding="utf-8")
@@ -156,37 +350,31 @@ def test_dangling_index():
 
 
 def test_source_32byte_id():
-    """Check 4: Pool identifier must be valid hex 20-byte address or 32-byte identifier."""
-    # Valid 20-byte address
+    """Check: Pool identifier must be valid hex 20-byte address or 32-byte identifier."""
     validate_pool_id_format("0x8132252bd65e7c03f7b57739e1db1c58d6ee792f")
-    # Valid 32-byte id
     validate_pool_id_format("0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e")
 
-    # Invalid: missing 0x
     with pytest.raises(ValueError) as excinfo:
         validate_pool_id_format("8132252bd65e7c03f7b57739e1db1c58d6ee792f")
     assert "INVALID_POOL_ID_PREFIX" in str(excinfo.value)
 
-    # Invalid: bad length (odd / 21 bytes)
     with pytest.raises(ValueError) as excinfo:
         validate_pool_id_format("0x8132252bd65e7c03f7b57739e1db1c58d6ee792fa")
     assert "INVALID_POOL_ID_LENGTH" in str(excinfo.value)
 
-    # Invalid: non-hex characters
     with pytest.raises(ValueError) as excinfo:
         validate_pool_id_format("0xzz32252bd65e7c03f7b57739e1db1c58d6ee792f")
     assert "INVALID_POOL_ID_HEX" in str(excinfo.value)
 
 
 def test_nonunique_trial_paths():
-    """Check 5: Duplicate destination paths or paths in hotpath must be rejected."""
+    """Check: Duplicate destination paths or paths in hotpath must be rejected."""
     paths_ok = [
         "/data/census_work/t007_census_trial_01",
         "/data/census_work/t007_census_trial_02",
     ]
     validate_dest_paths(paths_ok)
 
-    # Duplicate paths
     with pytest.raises(ValueError) as excinfo:
         validate_dest_paths([
             "/data/census_work/t007_census_trial_01",
@@ -194,7 +382,6 @@ def test_nonunique_trial_paths():
         ])
     assert "NON_UNIQUE_DEST_PATH" in str(excinfo.value)
 
-    # Prohibited hotpath destination
     with pytest.raises(ValueError) as excinfo:
         validate_dest_paths(["/home/ubuntu/hotpath/t007_census_trial_01"])
     assert "INVALID_DEST_PATH_PREFIX" in str(excinfo.value) or "PROHIBITED_HOTPATH_DEST" in str(
@@ -203,19 +390,19 @@ def test_nonunique_trial_paths():
 
 
 def test_unsigned_flags():
-    """Check 6: Shadow engine flags must NOT contain signing or sending tokens."""
+    """Check: Shadow engine flags must NOT contain signing or sending tokens."""
     safe_argv = [
         "nice",
         "-n",
         "19",
-        "rh-engine-shadow",
+        PROPOSED_BLOCK_FINAL_BINARY_PATH,
         "run",
         "--mode",
         "shadow",
         "--quote-mode",
         "block-final",
         "--shadow-owner-address",
-        PUBLIC_EXECUTOR_ADDRESS,
+        DEFAULT_OWNER_CALL_FROM_ADDRESS,
     ]
     validate_security_flags(safe_argv)
 
@@ -227,7 +414,7 @@ def test_unsigned_flags():
 
 
 def test_p4_default_paused():
-    """Check 7: RPC pause defaults to True, no auto-restore, and P4 presence fails closed."""
+    """Check: RPC pause defaults to True, no auto-restore, and P4 presence fails closed."""
     builder = ShadowExperimentManifestBuilder()
     bundle = builder.generate_all_manifests()
 
@@ -240,25 +427,21 @@ def test_p4_default_paused():
 
 
 def test_min_3600_valid_not_bootstrap():
-    """Check 8: Execution window must be >= 3600s valid engine time, bootstrap excluded."""
-    # Valid window >= 3600s passes
+    """Check: Execution window must be >= 3600s valid engine time, bootstrap excluded."""
     validate_execution_window(3600.0, is_bootstrap=False)
     validate_execution_window(3900.0, is_bootstrap=False)
 
-    # < 3600s rejected
     with pytest.raises(ValueError) as excinfo:
         validate_execution_window(3599.9, is_bootstrap=False)
     assert "WINDOW_BELOW_REQUIRED_3600S" in str(excinfo.value)
 
-    # Bootstrap period cannot satisfy window
     with pytest.raises(ValueError) as excinfo:
         validate_execution_window(3700.0, is_bootstrap=True)
     assert "BOOTSTRAP_PERIOD_CANNOT_SATISFY_VALID_WINDOW" in str(excinfo.value)
 
 
 def test_footer_unknown():
-    """Check 9: Missing completion footer / proof marks BLOCKED; NEVER fabricates rc0 or duration."""
-    # Missing footer
+    """Check: Missing completion footer / proof marks BLOCKED; NEVER fabricates rc0 or duration."""
     res_no_footer = evaluate_completion_footer(
         children_rc={"block-final": 0, "fillsim": 0},
         footer_present=False,
@@ -270,7 +453,6 @@ def test_footer_unknown():
     assert res_no_footer["fabricated_time"] is False
     assert res_no_footer["engine_valid_s"] is None
 
-    # Children non-zero exit
     res_err = evaluate_completion_footer(
         children_rc={"block-final": 0, "fillsim": 2},
         footer_present=True,
@@ -279,7 +461,6 @@ def test_footer_unknown():
     assert res_err["status"] == "FAILED"
     assert "CHILDREN_NONZERO_EXIT" in res_err["reason"]
 
-    # Legitimate complete
     res_ok = evaluate_completion_footer(
         children_rc={"block-final": 0, "fillsim": 0},
         footer_present=True,
@@ -290,17 +471,17 @@ def test_footer_unknown():
 
 
 def test_default_authorization_null():
-    """Check 10: futurewindowReleaseAuthorization field must explicitly default to None (null)."""
+    """Check: futurewindowReleaseAuthorization must be null/None and DATA_UNKNOWN."""
     builder = ShadowExperimentManifestBuilder()
     bundle = builder.generate_all_manifests()
 
     for trial_id, m in bundle["manifests"].items():
         assert m["control_gate"]["futurewindowReleaseAuthorization"] is None
-        assert "futurewindowReleaseAuthorization" in m["control_gate"]
+        assert m["control_gate"]["futurewindowReleaseAuthorization_status"] == "DATA_UNKNOWN"
 
 
 def test_do_not_add_two_offset_cash():
-    """Check 11: Summing fixed-state simulated profits from multiple offset variants is strictly prohibited."""
+    """Check: Summing fixed-state simulated profits from multiple offset variants is strictly prohibited."""
     res = evaluate_offset_cash_rule([150.0, 320.0])
     assert res["rule"] == "SUM_OFFSET_CASH_PROHIBITED"
     assert res["sequential_executability"] == "UNKNOWN"
@@ -308,33 +489,8 @@ def test_do_not_add_two_offset_cash():
     assert res["combined_net_cash_verdict"] == "UNKNOWN"
 
 
-def test_sample_degeneration_exclusion():
-    """Check 12: Small sample sizes (n < 5) are identified as DEGENERATE and excluded from primary solvency."""
-    # Small n < 5 (e.g. n=4 for trial_08, 09, 10)
-    degen_res = evaluate_sample_degeneration(4, role="small_sample_diagnostic", threshold=5)
-    assert degen_res["is_degenerate"] is True
-    assert degen_res["sample_status"] == "DEGENERATE"
-    assert degen_res["primary_solvency_inclusion"] is False
-
-    # Endpoint n >= 5 (e.g. n=14, 5, 7 for trial_05, 06, 07)
-    non_degen_res = evaluate_sample_degeneration(
-        14, role="endpoint_selected_diagnostic", threshold=5
-    )
-    assert non_degen_res["is_degenerate"] is False
-    assert non_degen_res["sample_status"] == "NON_DEGENERATE"
-    assert non_degen_res["primary_solvency_inclusion"] is True
-
-    # Baseline seed calibration
-    seed_res = evaluate_sample_degeneration(
-        "FROM_OLD_SEVEN_DECLARATION", role="baseline_seed_calibration", threshold=5
-    )
-    assert seed_res["is_seed"] is True
-    assert seed_res["is_degenerate"] is False
-    assert seed_res["primary_solvency_inclusion"] is True
-
-
 def test_all_10_manifests_materialized_and_supervisor_compatible():
-    """Check 13: All 10 materialized experiment manifests exist and strictly pass supervisor validate_config."""
+    """Check: All 10 materialized experiment manifests exist, schema compatible, supervisor checked."""
     builder = ShadowExperimentManifestBuilder()
     result = builder.materialize_to_out()
 
@@ -344,7 +500,6 @@ def test_all_10_manifests_materialized_and_supervisor_compatible():
     assert result["summary"]["non_degenerate_endpoint_diagnostics_count"] == 3
     assert result["summary"]["degenerate_small_sample_diagnostics_count"] == 3
 
-    # Check that supervisor validate_config passes for every trial
     if supervisor is not None:
         for trial_id in [
             "trial_01_seed_seq_4",
@@ -361,4 +516,11 @@ def test_all_10_manifests_materialized_and_supervisor_compatible():
             cfg_path = DEFAULT_OUT_DIR / trial_id / "experiment_config.json"
             assert cfg_path.exists()
             cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
-            supervisor.validate_config(cfg_data, enforce_paths=True)
+
+            # General supervisor config validation passes
+            supervisor.validate_config(cfg_data, enforce_paths=False)
+
+            # Historical supervisor with enforce_paths=True strictly rejects future /data binary path
+            with pytest.raises(ValueError) as excinfo:
+                supervisor.validate_config(cfg_data, enforce_paths=True)
+            assert "CONFIG_BLOCK_FINAL_PATH_MISMATCH" in str(excinfo.value)
