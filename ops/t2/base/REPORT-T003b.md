@@ -1,8 +1,18 @@
-[BLOCKED] T-003b Blockscout PRO Base与OP地址日志首探均在TLS阶段失败，未获得响应页；停止本阶段采集。
-结论：既有91-pair样本仅覆盖近cutoff 341,000块/411条Swap日志；全历史、旧factory及20–50笔近期交易画像仍未完成。
-证据：Blockscout PRO Base首探SSLEOF；授权OP factory页请求亦SSLEOF，request `0fe1005aae414559a880d6f545729610`，未获得cursor、logs或credit header。
-下一步：保留历史断点和失败raw/meta；待服务端TLS可达后由一级决定恢复，现有数据不支持整体盈利分布。
-待批：无key或付费待批；PRO credits余额与单页扣费未知。
+[BLOCKED] T-003b 全历史主源 Blockscout PRO Base/OP 页请求均TLS失败；已停止新增采集。
+结论：91个当前factory pair已完成近cutoff连续341,000块（约7.9天估算）样本：411 logs/373 tx；未覆盖全历史/旧factory。
+执行者证据：日志含24/373（6.4%）多pair交易、62/411事件；近端receipt n=3，2/3来自同一from与调用合约，均仅样本画像。
+净利：三笔receipt可见L2 gas与L1 fee分项，operator fee未核，完整费用与新样本净利USD未知；既有五pair交易最终受益人未知，薄block-end mark非实利。
+下一步/待批：保留PRO与receipt断点；待官方PRO TLS可达后由一级决定恢复，无key/付费待批。
+
+## R-008之后的低成本执行者画像（离线+有限receipt）
+
+现有91-pair公开RPC成功窗口逐窗无重叠，边界为 `[52003938,52344937]`：341个1,000-block窗口，共411条 `SwappedExactAmountOut` logs、373个distinct txHash。按同一tx出现在不同pair地址的日志计算，24/373 tx（6.43%）涉及多个pair地址，共62/411 logs（15.09%）；这是当前91个pair、该近cutoff块范围的事件级批量比例，不是全历史或全市场总体。最近的两pair日志例之一为 `0xe153f234…dc37ef`（block52331083），此交易本轮未取receipt。事件分组checkpoint及原window IDs见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/receipt-sample-r008/executor_and_batch_checkpoint.json`。
+
+复用最近10窗已成功取得的3份receipt，未重复查询：3/3 status=1且各含1个pair事件。其 `tx.from` 为 `0xe9ae…0f807b57` 2/3、`0x7be3…ff34ac4f` 1/3；`tx.to` 为 `0xffbb…d9b9634` 2/3、`0x7f33…278fc6dd` 1/3。故该选择性三笔样本中top-1 from与top-1 called-contract各为2/3（66.7%），不能外推总体份额。receipt request IDs 为 `dbf2a4b2681a4e57953a8e3f58cd2570`、`db5efb9b9b924e5a8d15bd090866710f`、`861c11fd83784c45a6f819e4f625c130`；原文来自 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-checkpoint-10w/receipt-sample.json`。
+
+三笔L2执行费按 `gasUsed × effectiveGasPrice` 分别为 6,619,638,677,905 / 5,184,694,500,000 / 9,875,256,636,000 wei；receipt `l1Fee` 分别为 50,077,728,514 / 72,576,230,075 / 177,934,419,035 wei。该scope未核历史operator-fee配置，full fee及USD净利保持unknown。一次新的单笔public receipt读取（block52340191，tx `0x9e4c…358ca3`）在 `base_tenderly` 报 `transport_URLError`，request `6c04da7ca5b94240a9b11793b62f2482` / attempt `a515d974c72445869d366e45edf80769`；遵守退避停止，不重试、不用Alchemy。failure meta与执行者汇总均位于外置 `T-003b/receipt-sample-r008/`，RpcPool统一台账保留该attempt。
+
+既有独立known-swap receipt（block51666924，T-003c原文）证明一笔5-pair交易中87,737 raw USDC实际兑换31,793,185,999,432 wei WETH；但native ETH最终受益人未知，实际净利仍unknown。此前约+0.0001636 USDC仅为block-end静态mark，不能当作已实现利润。该交易与上面3笔近期receipt属于不同窗口，分开计数。
 
 ## R-008 Blockscout PRO smoke-check
 
