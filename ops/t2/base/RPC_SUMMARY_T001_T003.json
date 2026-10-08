@@ -1,6 +1,6 @@
 {
   "title": "T1-T3 Alchemy RPC request and CU estimate summary",
-  "date_utc": "2026-10-09",
+  "date_utc": "2026-10-08",
   "official_cu_source": "https://www.alchemy.com/docs/reference/compute-unit-costs",
   "official_cu_method_costs": {
     "eth_chainId": 0,
@@ -15,12 +15,13 @@
     "eth_getTransactionByHash": 20,
     "eth_getTransactionReceipt": 20
   },
-  "billing_note": "CU are recomputed estimates from published method costs, not provider-metered usage. Alchemy account existing usage outside these task ledgers remains unknown. Public endpoints have no confirmed CU and are excluded from Alchemy CU totals.",
+  "billing_note": "CU are recomputed estimates from published method costs, not provider-metered usage. Alchemy account existing usage outside these task ledgers remains unknown. Public endpoints have no confirmed CU and are excluded from Alchemy CU totals. T-002另有span=11单独复核：保存的输出含明确span结果及head值，确认eth_getLogs请求1次；因原始方法轨迹/完整命令未留存，独立eth_blockNumber是否再次调用无法确证，按0–1次区间计。",
   "scope_and_deduplication": {
     "t001": "Uses T001_RPC_USAGE method breakdown; T001_RPC_EVIDENCE is supporting evidence for the same requests and is not added again.",
     "t002": "Uses durable T002_RPC_USAGE calls_by_method/month_calls_by_method; no duplication with capability probe outputs.",
     "t2_secondary_acceptance": "Separate 2-request secondary verification ledger included once; its old 1000-CU guard estimate is discarded and recalculated from methods.",
-    "t003": "Uses final T003_RPC_USAGE cumulative 225-request method counts. Verified identical to external rpc_usage_state.json; legacy t003_rpc_client_ledger.json is only a 9-call subset and is excluded."
+    "t003": "Uses final T003_RPC_USAGE cumulative 225-request method counts. Verified identical to external rpc_usage_state.json; legacy t003_rpc_client_ledger.json is only a 9-call subset and is excluded.",
+    "t002_supplemental_recheck": "Separate T-002 span=11 console output reports one failed eth_getLogs and head 0x31eb1f1. The getLogs request is confirmed; a separately issued eth_blockNumber request is plausible from the head field but the original method-level trace is absent. Count it as 0–1 additional call, 0–10 CU; never merge into the 15+1 calls already in T002_RPC_USAGE."
   },
   "tasks": [
     {
@@ -88,15 +89,35 @@
     }
   ],
   "totals": {
-    "alchemy_requests_exact": 280,
-    "alchemy_method_estimated_cu_exact": 6532,
+    "alchemy_requests_min": 281,
+    "alchemy_requests_max": 282,
+    "alchemy_method_estimated_cu_min": 6592,
+    "alchemy_method_estimated_cu_max": 6602,
     "public_requests_known_exact_excluding_t001_uncertain_batch": 3,
     "t001_public_diagnostic_attempted_calls_min": 8,
     "t001_public_diagnostic_attempted_calls_max": 10,
-    "all_rpc_requests_estimated_min": 291,
-    "all_rpc_requests_estimated_max": 293,
+    "all_rpc_requests_estimated_min": 292,
+    "all_rpc_requests_estimated_max": 295,
     "alchemy_external_account_baseline": "unknown",
     "alchemy_account_remaining_quota": "unknown"
   },
-  "summary_cn": "T-001、T-002、T-003及二级验收台账合计记录 Alchemy 请求 280 次，按官方方法 CU 价格重算为 6532 CU；T-001 公共诊断另保留 8–10 次不确定区间，连同已确认公共端点请求后总 RPC 请求数估计为 291–293 次。T-003 以最终累计 225 次方法计数为准，未把 client 子台账或 probe 子集重复相加；二级验收按方法重新计价，不沿用旧 guard。账户既有用量未知，因此真实账户用量与剩余额度仍未知。"
+  "summary_cn": "T-001、T-002、T-003及二级验收账本包含 Alchemy 请求 280 次、方法成本估算 6,532 CU；T-002 span=11 单独复核另确认 1 次 eth_getLogs（60 CU），输出附带 head 值但原始方法轨迹缺失，因此另一个 eth_blockNumber 请求按 0–1 次、0–10 CU 保留区间。合并后 Alchemy 请求为 281–282 次、估算 6,592–6,602 CU。T-001 公共诊断仍保留 8–10 次不确定区间，合计 RPC 请求数估计 292–295 次。T-003 采用最终累计 225 次方法计数，未重复相加 client 子账或 probe 子集；二级验收按方法重新计价。真实账户用量和剩余额度未知。",
+  "supplemental_observed_requests": {
+    "task": "T-002 standalone span=11 confirmation",
+    "evidence": "ops/t2/base/REPORT-T002.md records output {span:11, ok:false, http_status:400, rpc_code:null, error_type:HTTPError, head:0x31eb1f1}; no raw method trace or full invocation command retained.",
+    "confirmed_calls_by_method": {
+      "eth_getLogs": 1
+    },
+    "uncertain_calls_by_method": {
+      "eth_blockNumber": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    "request_count_min": 1,
+    "request_count_max": 2,
+    "estimated_cu_min": 60,
+    "estimated_cu_max": 70,
+    "classification": "confirmed log request plus 0-1 uncertain head request; not included in T002_RPC_USAGE client ledger"
+  }
 }
