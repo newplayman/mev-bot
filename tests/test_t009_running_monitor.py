@@ -75,6 +75,7 @@ def test_helper_real_loopback_streams_and_reports_partial_missing_and_gaps(tmp_p
     assert result["files"]["runtime_evidence"]["partial_lines"] == 1
     assert result["files"]["evaluations"]["status"] == "OK"
     assert result["runtime"]["gap_count"] == 1
+    assert result["runtime"]["consecutive_blocks_count"] == 1
     assert result["runtime"]["sampling_gaps_count"] == 1
     assert result["api"]["unique_orders_count"] == 1
     assert result["api"]["poll_recv_epoch_first"] == 1.0

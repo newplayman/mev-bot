@@ -116,7 +116,8 @@ def runtime_row(x):
    if runtime["first_canonical_footer"] is None:
     runtime["first_canonical_footer"]=foot; consecutive=1
    elif isinstance(bn,int) and isinstance(prev_bn,int):
-    if bn==prev_bn+1: consecutive+=1
+    if bn==prev_bn+1:
+     if continuity: consecutive+=1
     else:
      continuity=False; gap_count+=max(0,bn-prev_bn-1)
      if len(runtime["gap_samples"])<5: runtime["gap_samples"].append({"reason":"canonical_block_number_gap","from":prev_bn,"to":bn,"missing":max(0,bn-prev_bn-1)})
