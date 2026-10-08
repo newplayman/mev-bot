@@ -522,9 +522,103 @@ impl PairPersistenceTable {
     }
 }
 
+pub const DEFAULT_MAX_TAX_CACHE_AGE_SECONDS: u64 = 86400; // 24 hours
+
+pub fn parse_timestamp_value(v: &serde_json::Value) -> Option<u64> {
+    if let Some(n) = v.as_u64() {
+        if n > 1_000_000_000_000 {
+            return Some(n / 1000);
+        }
+        return Some(n);
+    }
+    if let Some(f) = v.as_f64() {
+        if !f.is_finite() || f < 0.0 {
+            return None;
+        }
+        if f > 1_000_000_000_000.0 {
+            return Some((f / 1000.0) as u64);
+        }
+        return Some(f as u64);
+    }
+    if let Some(s) = v.as_str() {
+        let s = s.trim();
+        if let Ok(n) = s.parse::<u64>() {
+            if n > 1_000_000_000_000 {
+                return Some(n / 1000);
+            }
+            return Some(n);
+        }
+        return rh_hotpath::clock::parse_rfc3339_timestamp(s);
+    }
+    None
+}
+
+pub fn current_utc_timestamp_seconds() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+/// Strictly validates and extracts deficit_bps for a single tax cache entry.
+/// Returns Some(deficit_bps) if and only if:
+/// 1. status is strictly "OK"
+/// 2. rule_version matches expected_rule_version
+/// 3. probed_at_utc / probed_at exists and parses to a valid timestamp
+/// 4. probed timestamp is not in the future (future timestamp strictly refused)
+/// 5. entry is not expired: (now_s - ts) <= max_age_s (now - age == TTL is the boundary)
+/// 6. deficit_bps is present and is a finite number
+pub fn validate_tax_entry(
+    entry: &serde_json::Value,
+    expected_rule_version: u64,
+    now_s: u64,
+    max_age_s: u64,
+) -> Option<f64> {
+    // 1. Status strictly "OK"
+    let status = entry.get("status").and_then(|s| s.as_str())?;
+    if status != "OK" {
+        return None;
+    }
+
+    // 2. Rule version match
+    let rule_version = entry.get("rule_version").and_then(|r| r.as_u64())?;
+    if rule_version != expected_rule_version {
+        return None;
+    }
+
+    // 3. Probed timestamp: probed_at_utc or probed_at (never file meta / mtime)
+    let ts = entry
+        .get("probed_at_utc")
+        .or_else(|| entry.get("probed_at"))
+        .and_then(parse_timestamp_value)?;
+
+    // 4. Future timestamp check: prevent immortal / bypass abuse
+    if ts > now_s {
+        return None;
+    }
+
+    // 5. Age check: TTL boundary (now - age == TTL is valid, age > max_age_s is expired)
+    let age_s = now_s - ts;
+    if age_s > max_age_s {
+        return None;
+    }
+
+    // 6. Deficit valid finite float
+    let deficit = entry.get("deficit_bps").and_then(|d| d.as_f64())?;
+    if !deficit.is_finite() {
+        return None;
+    }
+
+    Some(deficit)
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct TaxCache {
     pub tax_results: HashMap<String, serde_json::Value>,
+    /// Injected mock/replay clock timestamp in seconds.
+    /// Used ONLY for deterministic unit tests and historical replay harnesses.
+    /// Strictly prohibited in live execution.
+    pub deterministic_clock_s: Option<u64>,
 }
 
 impl TaxCache {
@@ -536,9 +630,19 @@ impl TaxCache {
         let tax_results = val.get("tax_results")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
-        Ok(Self { tax_results })
+        Ok(Self {
+            tax_results,
+            deterministic_clock_s: None,
+        })
     }
 
+    /// Sets an injected deterministic clock for replay/test harnesses.
+    pub fn with_deterministic_clock(mut self, now_s: u64) -> Self {
+        self.deterministic_clock_s = Some(now_s);
+        self
+    }
+
+    /// Default lookup: checks against clock (deterministic mock if present, otherwise live SystemTime).
     pub fn lookup(
         &self,
         tok_base: &[u8; 20],
@@ -546,6 +650,51 @@ impl TaxCache {
         pool_meta_expensive: &PoolMeta,
         pool_addr_cheap: &str,
         pool_addr_expensive: &str,
+    ) -> rh_quote::types::CachedTaxStatus {
+        let now_s = self.deterministic_clock_s.unwrap_or_else(current_utc_timestamp_seconds);
+        self.lookup_at(
+            tok_base,
+            pool_meta_cheap,
+            pool_meta_expensive,
+            pool_addr_cheap,
+            pool_addr_expensive,
+            now_s,
+            DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+        )
+    }
+
+    /// Live lookup: strictly enforces true current system UTC time.
+    /// Ignores any mock/deterministic clocks.
+    pub fn lookup_live(
+        &self,
+        tok_base: &[u8; 20],
+        pool_meta_cheap: &PoolMeta,
+        pool_meta_expensive: &PoolMeta,
+        pool_addr_cheap: &str,
+        pool_addr_expensive: &str,
+    ) -> rh_quote::types::CachedTaxStatus {
+        let now_s = current_utc_timestamp_seconds();
+        self.lookup_at(
+            tok_base,
+            pool_meta_cheap,
+            pool_meta_expensive,
+            pool_addr_cheap,
+            pool_addr_expensive,
+            now_s,
+            DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+        )
+    }
+
+    /// Deterministic lookup at explicit now_s and custom TTL.
+    pub fn lookup_at(
+        &self,
+        tok_base: &[u8; 20],
+        pool_meta_cheap: &PoolMeta,
+        pool_meta_expensive: &PoolMeta,
+        pool_addr_cheap: &str,
+        pool_addr_expensive: &str,
+        now_s: u64,
+        max_age_s: u64,
     ) -> rh_quote::types::CachedTaxStatus {
         let v4_pm = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
 
@@ -572,20 +721,8 @@ impl TaxCache {
         let ent_c = self.tax_results.get(&key_c);
         let ent_e = self.tax_results.get(&key_e);
 
-        let def_c = ent_c.and_then(|e| {
-            if e.get("rule_version").and_then(|v| v.as_u64()) == Some(rule_c) {
-                e.get("deficit_bps").and_then(|v| v.as_f64())
-            } else {
-                None
-            }
-        });
-        let def_e = ent_e.and_then(|e| {
-            if e.get("rule_version").and_then(|v| v.as_u64()) == Some(rule_e) {
-                e.get("deficit_bps").and_then(|v| v.as_f64())
-            } else {
-                None
-            }
-        });
+        let def_c = ent_c.and_then(|e| validate_tax_entry(e, rule_c, now_s, max_age_s));
+        let def_e = ent_e.and_then(|e| validate_tax_entry(e, rule_e, now_s, max_age_s));
 
         if let (Some(dc), Some(de)) = (def_c, def_e) {
             rh_quote::types::CachedTaxStatus {

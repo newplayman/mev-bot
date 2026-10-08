@@ -408,7 +408,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
         .map_err(|e| format!("Pair persistence load error: {e}"))?
         .unwrap_or_default();
 
-    let tax_cache = config
+    let mut tax_cache = config
         .tax_cache
         .as_ref()
         .map(TaxCache::load_from_file)
@@ -418,6 +418,11 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
     // Corpus header (`_corpus_meta`): an INPUT of the oracle run, not a per-call tape fact.
     let corpus_meta = read_corpus_meta(&config.corpus)?;
+    if let Some(created_utc) = corpus_meta.as_ref().and_then(|m| m.created_utc.as_deref()) {
+        if let Some(replay_epoch_s) = crate::loader::parse_rfc3339_utc_epoch(created_utc) {
+            tax_cache = tax_cache.with_deterministic_clock(replay_epoch_s as u64);
+        }
+    }
     let eth_price_seed = config
         .eth_price_usd
         .or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
@@ -910,7 +915,7 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         .map_err(|e| format!("Pair persistence load error: {e}"))?
         .unwrap_or_default();
 
-    let tax_cache = config
+    let mut tax_cache = config
         .tax_cache
         .as_ref()
         .map(TaxCache::load_from_file)
@@ -919,6 +924,11 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         .unwrap_or_default();
 
     let corpus_meta = read_corpus_meta(&config.corpus)?;
+    if let Some(created_utc) = corpus_meta.as_ref().and_then(|m| m.created_utc.as_deref()) {
+        if let Some(replay_epoch_s) = crate::loader::parse_rfc3339_utc_epoch(created_utc) {
+            tax_cache = tax_cache.with_deterministic_clock(replay_epoch_s as u64);
+        }
+    }
     let eth_price_seed = config
         .eth_price_usd
         .or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
@@ -1300,9 +1310,14 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
         .map(|t| Box::new(t) as Box<dyn RpcClient + Send>);
     let pair_persistence = config.pair_persistence.as_ref().map(PairPersistenceTable::load_from_file)
         .transpose().map_err(|e| format!("Pair persistence load error: {e}"))?.unwrap_or_default();
-    let tax_cache = config.tax_cache.as_ref().map(TaxCache::load_from_file)
+    let mut tax_cache = config.tax_cache.as_ref().map(TaxCache::load_from_file)
         .transpose().map_err(|e| format!("Tax cache load error: {e}"))?.unwrap_or_default();
     let corpus_meta = read_corpus_meta(&config.corpus)?;
+    if let Some(created_utc) = corpus_meta.as_ref().and_then(|m| m.created_utc.as_deref()) {
+        if let Some(replay_epoch_s) = crate::loader::parse_rfc3339_utc_epoch(created_utc) {
+            tax_cache = tax_cache.with_deterministic_clock(replay_epoch_s as u64);
+        }
+    }
     let eth_price_seed = config.eth_price_usd.or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
     let mut pl = Pipeline::new(config, &watchlist, tape_rpc, tax_cache, pair_persistence, eth_price_seed);
     let first_recv = peek_corpus_first_recv(&config.corpus)?;

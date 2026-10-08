@@ -137,9 +137,23 @@ pub fn real_pipeline_winner_with_ticket(
 
 /// Tax cache with tokenBase=WETH KNOWN and zero on both V2 pairs (cache key format of `TaxCache::lookup`).
 pub fn tax_known_zero_json() -> String {
+    let now_s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     json!({"tax_results": {
-        format!("{}|V2_PAIR|{}", WETH, POOL_A): {"rule_version": 1, "deficit_bps": 0.0},
-        format!("{}|V2_PAIR|{}", WETH, POOL_B): {"rule_version": 1, "deficit_bps": 0.0},
+        format!("{}|V2_PAIR|{}", WETH, POOL_A): {
+            "status": "OK",
+            "probed_at": now_s,
+            "rule_version": 1,
+            "deficit_bps": 0.0
+        },
+        format!("{}|V2_PAIR|{}", WETH, POOL_B): {
+            "status": "OK",
+            "probed_at": now_s,
+            "rule_version": 1,
+            "deficit_bps": 0.0
+        },
     }})
     .to_string()
 }

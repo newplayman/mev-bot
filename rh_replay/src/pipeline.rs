@@ -2782,9 +2782,13 @@ impl<'w> Pipeline<'w> {
             WETH_ADDRESS
         };
         let tok_base = if sig.pair.0 == tok_quote { sig.pair.1 } else { sig.pair.0 };
-        let cached_tax = self
-            .tax_cache
-            .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon);
+        let cached_tax = if self.live_mode {
+            self.tax_cache
+                .lookup_live(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon)
+        } else {
+            self.tax_cache
+                .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon)
+        };
 
         let mut quote_windows = HashMap::new();
         if let Some(we) = self.lss.windows.get(&cheap_canon) {
@@ -3317,9 +3321,10 @@ mod block_final_tests {
         let fixture_sqrt=4_371_930_327_012_593_503_305_728u128;
         assert!((4371810997721226305160785u128..4372029582806621840435676u128).contains(&fixture_sqrt));
         let cfg=Config::default();let wl=block_final_v3_watchlist();
+        let now_s = crate::types::current_utc_timestamp_seconds();
         let mut tax=TaxCache::default();let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
         for (kind,pool) in [("V2_PAIR","0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),("V3_POOL","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] {
-            tax.tax_results.insert(format!("{weth}|{kind}|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+            tax.tax_results.insert(format!("{weth}|{kind}|{pool}"),serde_json::json!({"status":"OK","probed_at":now_s,"rule_version":1,"deficit_bps":0.0}));
         }
         let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(100);
@@ -3425,9 +3430,10 @@ mod block_final_tests {
         raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"]="uniswap_v2".into();
         raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
         let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let now_s = crate::types::current_utc_timestamp_seconds();
         let mut tax=TaxCache::default();
         for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
-            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"status":"OK","probed_at":now_s,"rule_version":1,"deficit_bps":0.0}));
         }
         let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99);
@@ -3470,8 +3476,9 @@ mod block_final_tests {
         raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
         raw["pair_index"][0]["pools"].as_array_mut().unwrap().push(serde_json::json!(c));
         let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let now_s = crate::types::current_utc_timestamp_seconds();
         let mut tax=TaxCache::default();
-        for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0})); }
+        for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"status":"OK","probed_at":now_s,"rule_version":1,"deficit_bps":0.0})); }
         let cfg=Config{orders_per_log:crate::config::OrdersPerLog::Best1,..Config::default()};
         let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99); p.set_winner_dedup_on_sent(true);
@@ -3727,7 +3734,12 @@ mod bprime_dedup_tests {
             ..Config::default()
         };
         let rpc: Option<Box<dyn RpcClient + Send>> = Some(Box::new(TapeRpc::from_file(tape).expect("load tape")));
-        let tax_cache = TaxCache::load_from_file(tax_path).expect("load tax cache");
+        let mut tax_cache = TaxCache::load_from_file(tax_path).expect("load tax cache");
+        if let Some(created_utc) = corpus_meta.as_ref().and_then(|m| m.created_utc.as_deref()) {
+            if let Some(replay_epoch_s) = crate::loader::parse_rfc3339_utc_epoch(created_utc) {
+                tax_cache = tax_cache.with_deterministic_clock(replay_epoch_s as u64);
+            }
+        }
         let pair_persistence = PairPersistenceTable::load_from_file(pair_path).expect("load pair persistence");
         let mut pipeline = Pipeline::new(&config, &watchlist, rpc, tax_cache, pair_persistence, config.eth_price_usd);
         pipeline.set_dedup_rule(rule);
