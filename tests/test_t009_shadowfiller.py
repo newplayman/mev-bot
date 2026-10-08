@@ -9,8 +9,10 @@ Strictly conforms to:
 - All 10 boundary criteria verified.
 """
 
+import json
 from pathlib import Path
 import sys
+import time
 import pytest
 
 # Add repo root to path
@@ -37,7 +39,14 @@ from tools.chain_census.t009_shadowfiller import (
     WETH_ADDR,
     NATIVE_TOKEN_ZERO,
     WINDOW_MIN_DURATION_SECONDS,
+    CHAIN_ID_HEX,
+    assert_no_forbidden_feed,
+    UniswapXApiTransport,
+    NodeRpcTransport,
+    ShadowFillerRuntime,
+    CatalogProvider,
 )
+
 
 
 # ==============================================================================
@@ -540,3 +549,277 @@ def test_replay_dataset_snapshot_execution(tmp_path):
     assert "results" in res
     assert (out_dir / "delivery.json").exists()
     assert res["target_duration_seconds"] == 10800
+    # 0 evaluations must NOT result in a fake runtime pass
+    assert res["results"]["supervisor_passed"] is False
+    assert res["results"]["is_degenerate"] is True
+    assert res["results"]["status"] == "DEGENERATE"
+
+
+# ==============================================================================
+# 12. Scope 1-5 Integration Tests: Feed Ban, Gas Model, Timing, Loopback Collector
+# ==============================================================================
+
+def test_official_feed_direct_connection_ban():
+    """
+    Scope 1 & Safety: Official feed direct connection is banned with PermissionError.
+    """
+    forbidden_urls = [
+        "https://feed.mainnet.chain.robinhood.com/api/v1",
+        "wss://feed.mainnet.chain.robinhood.com/ws",
+        "http://feed.mainnet.chain.robinhood.com:8547",
+    ]
+    for url in forbidden_urls:
+        with pytest.raises(PermissionError, match="OFFICIAL_FEED_DIRECT_CONNECT_FORBIDDEN"):
+            assert_no_forbidden_feed(url)
+        with pytest.raises(PermissionError, match="OFFICIAL_FEED_DIRECT_CONNECT_FORBIDDEN"):
+            UniswapXApiTransport(api_url=url)
+        with pytest.raises(PermissionError, match="OFFICIAL_FEED_DIRECT_CONNECT_FORBIDDEN"):
+            NodeRpcTransport(rpc_url=url)
+
+
+def test_unmeasured_gas_rejects_net_positive():
+    """
+    Scope 3: Proven gas must NOT fake 150,000 units.
+    Without exactcall trace evidence, gas is GAS_UNMEASURED and net profit cannot be claimed.
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_unmeasured_gas",
+        swapper="0xswapper",
+        nonce=1,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token="0xWETH",
+        starting_base_fee=1000000000,
+        cosigner_data=(0, NATIVE_TOKEN_ZERO, 0, 0, [1000]),
+        base_input=("0xUSDC", 2000, (0, []), 0, 0),
+        base_output=("0xWETH", 1000, (0, [1000]), "0xswapper", 0, 0),
+    )
+    queue.add_order(order)
+
+    # Pool with favorable price yielding 1500 output (gross remaining = +500)
+    pool = PoolState(
+        pool_address="0xpool1",
+        token0="0xUSDC",
+        token1="0xWETH",
+        fee_pips=300,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+
+    # Evaluate without exact_gas_map
+    records = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1000,
+        base_fee=1000000000,
+        evaluation_node_epoch=1000.0,
+        pools_catalog=pools,
+        exact_gas_map=None,  # No exact gas measurement
+    )
+
+    assert len(records) == 1
+    rec = records[0]
+    assert rec.is_gross_positive is True
+    assert rec.gross_spread_wei > 0
+    # Must NOT have 150,000 default!
+    assert rec.proven_gas_cost_wei is None
+    assert rec.gas_status == "GAS_UNMEASURED"
+    assert rec.net_profit_wei is None
+    assert rec.can_claim_net_positive is False
+    assert rec.first_profitable_claimable is False
+    assert rec.break_even_gas_units is not None
+
+
+def test_calculation_completed_after_fill_cannot_claim_first():
+    """
+    Scope 5: If calculation completion timestamp > on-chain fill timestamp,
+    first_profitable_claimable must be False.
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_late_calc",
+        swapper="0xswapper",
+        nonce=2,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token="0xWETH",
+        starting_base_fee=1000000000,
+        cosigner_data=(0, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 0, 0),
+        base_output=("0xWETH", 500, (0, [500]), "0xswapper", 0, 0),
+        fill_block=100,  # Filled at block 100
+    )
+    queue.add_order(order)
+
+    pool = PoolState(
+        pool_address="0xpool1",
+        token0="0xUSDC",
+        token1="0xWETH",
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+
+    # Fill event happened at epoch 990.0, but evaluation epoch is 1000.0
+    fill_events = {"0xhash_late_calc": {"block_number": 100, "receipt_node_epoch": 990.0}}
+    exact_gas = {"0xhash_late_calc": 100}
+
+    records = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1000,
+        base_fee=1000000000,
+        evaluation_node_epoch=1000.0,
+        pools_catalog={pool.pool_address: pool},
+        exact_gas_map=exact_gas,
+        effective_gas_price=1,  # 1 wei per gas unit
+        fill_events=fill_events,
+    )
+
+    assert len(records) == 1
+    assert records[0].can_claim_net_positive is True
+    # Completed after fill event -> CANNOT claim first profitable
+    assert records[0].first_profitable_claimable is False
+    assert records[0].is_late_evaluation is True
+
+
+def test_local_loopback_collector_runtime_integration(tmp_path):
+    """
+    Scope 5: Full loopback integration test with Mock HTTP API and Mock Node RPC.
+    Runs ShadowFillerRuntime in foreground loop without internet access.
+    """
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    # 1. Mock UniswapX API Server
+    order_data = {
+        "orderHash": "0xloopback_order_1",
+        "swapper": "0x1111111111111111111111111111111111111111",
+        "nonce": 42,
+        "deadline": int(time.time()) + 600,
+        "input": {"token": WETH_ADDR, "startAmount": 1000000},
+        "outputs": [{"token": normalize_address("0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"), "startAmount": 900000}],
+    }
+
+    class MockApiHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"orders": [order_data]}).encode("utf-8"))
+
+        def log_message(self, format, *args):
+            return
+
+    # 2. Mock Node RPC Server
+    class MockRpcHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            content_len = int(self.headers.get("Content-Length", 0))
+            raw_body = self.rfile.read(content_len).decode("utf-8")
+            req = json.loads(raw_body)
+            method = req.get("method")
+            req_id = req.get("id")
+
+            result = None
+            if method == "eth_chainId":
+                result = CHAIN_ID_HEX
+            elif method == "eth_getBlockByNumber":
+                result = {
+                    "number": "0x4f7da7a",  # Robinhood chain authentic head
+                    "hash": "0x448ead5e2a94214407cb45f03428bfb5ef7b9db74d819d243152b39e2e02794e",
+                    "timestamp": hex(int(time.time())),
+                    "baseFeePerGas": "0x3b9aca00",
+                }
+            elif method == "eth_call":
+                result = "0x" + "0" * 64
+
+            resp = {"jsonrpc": "2.0", "id": req_id, "result": result}
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(resp).encode("utf-8"))
+
+        def log_message(self, format, *args):
+            return
+
+    api_server = HTTPServer(("127.0.0.1", 0), MockApiHandler)
+    rpc_server = HTTPServer(("127.0.0.1", 0), MockRpcHandler)
+    api_port = api_server.server_port
+    rpc_port = rpc_server.server_port
+
+    t_api = threading.Thread(target=api_server.serve_forever, daemon=True)
+    t_rpc = threading.Thread(target=rpc_server.serve_forever, daemon=True)
+    t_api.start()
+    t_rpc.start()
+
+    try:
+        # Prepare mock health and lock files
+        health_file = tmp_path / "health.json"
+        health_file.write_text(
+            json.dumps({
+                "healthy": True,
+                "fail_closed": False,
+                "timestamp_wall": time.time(),
+                "feedlag": 0.05,
+                "backlog": False,
+            }),
+            encoding="utf-8",
+        )
+        p4_marker = tmp_path / "p4_window.lock"
+        out_dir = tmp_path / "runtime_out"
+
+        api_url = f"http://127.0.0.1:{api_port}/v2/orders"
+        rpc_url = f"http://127.0.0.1:{rpc_port}/"
+
+        api = UniswapXApiTransport(api_url=api_url)
+        rpc = NodeRpcTransport(rpc_url=rpc_url)
+        catalog = CatalogProvider()
+        # Synthetic supervisor for loopback test using tmp_path for disk check
+        sup = NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path))
+
+        runtime = ShadowFillerRuntime(
+            api_transport=api,
+            rpc_transport=rpc,
+            catalog_provider=catalog,
+            supervisor=sup,
+            out_dir=out_dir,
+            health_file=health_file,
+            p4_marker=p4_marker,
+        )
+
+
+        # Run worker loop for 1.2 seconds in separate thread then stop
+        def stopper():
+            time.sleep(1.2)
+            runtime.running = False
+
+        threading.Thread(target=stopper, daemon=True).start()
+        res = runtime.start()
+
+        # Check outcomes
+        assert runtime.total_orders_seen >= 1
+        assert "0xloopback_order_1" in runtime.queue.orders
+        # Evaluated and written to jsonl
+        eval_log = out_dir / "evaluations.jsonl"
+        assert eval_log.exists()
+        lines = eval_log.read_text(encoding="utf-8").strip().splitlines()
+        assert len(lines) >= 1
+        first_eval = json.loads(lines[0])
+        assert first_eval["order_hash"] == "0xloopback_order_1"
+        assert first_eval["block_number"] == 83352186  # Actual block preserved!
+
+        # Synthetic short run must NOT claim supervisor 3h passed!
+        assert res["supervisor_passed"] is False
+        assert "WINDOW_INSUFFICIENT" in res["supervisor_reason"]
+    finally:
+        api_server.shutdown()
+        rpc_server.shutdown()
+
