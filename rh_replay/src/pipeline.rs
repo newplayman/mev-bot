@@ -384,20 +384,22 @@ struct BatchPairFingerprintCache {
 
 impl BatchPairFingerprintCache {
     fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::FingerprintBuild);
         let mut pool_fingerprints = HashMap::new();
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
-                let input = pool_final_quote_input(pipeline, pool);
+                let input = { let _s=crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::FpInput); pool_final_quote_input(pipeline, pool) };
                 let mut bytes = b"rh-pool-quote-input-v3\0".to_vec();
-                bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields"));
-                pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
+                { let _s=crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::FpJson); bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields")); }
+                pool_fingerprints.insert(pool, { let _s=crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::FpKeccak); crate::window::keccak256(&bytes) });
             }
         }
         Self { pool_fingerprints }
     }
 
     fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::PairFingerprint);
         let (first, second) = if a.to_hex() <= b.to_hex() { (*a, *b) } else { (*b, *a) };
         let first_id = first.to_hex();
         let second_id = second.to_hex();
@@ -1243,6 +1245,7 @@ impl<'w> Pipeline<'w> {
     }
 
     pub fn apply_recorded_jobs(&mut self, jobs: &[AppliedJob]) {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::RecordedJobReplay);
         if jobs.is_empty() {
             return;
         }
@@ -1312,6 +1315,7 @@ impl<'w> Pipeline<'w> {
 
     /// Python `pump_bootstrap_results`.
     pub fn pump_bootstrap_results(&mut self) {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::WorkerPump);
         if self.scheduled_apply_mode {
             let jobs = std::mem::take(&mut self.pending_apply_jobs);
             self.apply_recorded_jobs(&jobs);
@@ -1378,6 +1382,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn install_result(&mut self, r: BootstrapResult) {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::WorkerInstall);
         let key = r.key.clone();
         self.in_flight.remove(&key);
         let old_initialized = self.lss.windows.get(&key).map(|w| w.window.initialized);
@@ -1731,6 +1736,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn apply_log_state_at(&mut self, dl: &DecodedLog, application_clock: Option<(u64, f64)>) -> LogOutcome {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::ApplyLogState);
         let blk = dl.block;
         let idx = dl.log_index;
         if let Some((ns, wall)) = application_clock {
@@ -2164,7 +2170,7 @@ impl<'w> Pipeline<'w> {
         Ok(result)
     }
 
-    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { (format!("{a:?}"), format!("{b:?}")) }
+    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { let _s=crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::PairTrace); (format!("{a:?}"), format!("{b:?}")) }
 
     fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
         if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
@@ -2216,6 +2222,7 @@ impl<'w> Pipeline<'w> {
     }
 
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::PairClosure);
         // Follow the exported pair index by membership: metadata token normalization/sorting
         // need not equal the exporter's pair-key convention (notably native ETH aliases).
         let token_pairs: std::collections::BTreeSet<_> = self.wl.pair_to_pools.iter()
@@ -2447,6 +2454,7 @@ impl<'w> Pipeline<'w> {
         pool_b: &PoolId,
         dl: &DecodedLog,
     ) -> Option<SignalOutcome> {
+        let _acceptance_stage = crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::Candidate);
         let wl = self.wl;
         let blk = dl.block;
         let _idx = dl.log_index;
@@ -2800,7 +2808,7 @@ impl<'w> Pipeline<'w> {
         // best1 winner/suppressed candidate construction below.
         let gate_in_flight_at_estimate = self.gate_in_flight_reader.as_ref()
             .is_some_and(|reader| reader());
-        let res = rh_quote::prescreen::local_prescreen_estimate(
+        let res = { let _s=crate::acceptance_stages::Scope::new(crate::acceptance_stages::Stage::QuoteEstimate); rh_quote::prescreen::local_prescreen_estimate(
             &sig,
             &q_meta_c,
             &q_meta_e,
@@ -2817,7 +2825,7 @@ impl<'w> Pipeline<'w> {
             None,
             LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
-        );
+        ) };
 
         // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
         let t_after_prescreen = rh_hotpath::clock::mono_ns();

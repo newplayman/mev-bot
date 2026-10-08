@@ -3,8 +3,20 @@ use rh_replay::config::{Config, QuoteMode};
 use rh_replay::replay::run_replay;
 use std::process::exit;
 
+#[derive(Parser, Debug)]
+struct Cli {
+    #[command(flatten)]
+    config: Config,
+    #[arg(long, default_value_t = false)]
+    t023c_hot_only: bool,
+    #[arg(long, default_value_t = false)]
+    t023c_stage_profile: bool,
+}
+
 fn main() {
-    let config = Config::parse();
+    let cli = Cli::parse();
+    rh_replay::acceptance_stages::set_enabled(cli.t023c_stage_profile);
+    let config = cli.config;
 
     if let (Some(all_path), Some(b1_path)) = (&config.check_subset_all, &config.check_subset_best1) {
         match rh_replay::subset_checker::check_best1_subset_decisions_files(all_path, b1_path) {
