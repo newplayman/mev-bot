@@ -109,7 +109,7 @@ where
         };
     }
 
-    // 1. Strict Hook and Tax Fences (fail closed)
+    // 1. Strict Hook, Fee and Tax Fences (fail closed)
     for i in 0..3 {
         let meta = pools[i];
         if v4_hooks_nonzero(meta) {
@@ -120,12 +120,30 @@ where
             };
         }
         let in_tok = tokens[i];
+        let out_tok = tokens[i + 1];
         if !is_tax_known_and_zero(in_tok, meta) {
             return ThreeLegQuoteResult {
                 amount_in,
-                reject_reason: Some(format!("LEG{}_TAX_NOT_KNOWN_OR_NONZERO", i)),
+                reject_reason: Some(format!("LEG{}_IN_TAX_NOT_KNOWN_OR_NONZERO", i)),
                 ..Default::default()
             };
+        }
+        if !is_tax_known_and_zero(out_tok, meta) {
+            return ThreeLegQuoteResult {
+                amount_in,
+                reject_reason: Some(format!("LEG{}_OUT_TAX_NOT_KNOWN_OR_NONZERO", i)),
+                ..Default::default()
+            };
+        }
+        if !meta.is_v3 && !meta.is_v4 {
+            let fee = crate::leg_quote::resolve_v2_fee_quote(meta, v2_fee_table);
+            if !fee.ok {
+                return ThreeLegQuoteResult {
+                    amount_in,
+                    reject_reason: Some(format!("LEG{}_UNSUPPORTED_V2_FEE_UNKNOWN", i)),
+                    ..Default::default()
+                };
+            }
         }
     }
 

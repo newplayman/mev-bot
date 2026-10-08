@@ -336,7 +336,7 @@ fn test_fail_closed_hook_and_tax() {
     assert!(!quote_res_tax.ok, "Non-zero / unknown tax must fail closed");
     assert_eq!(
         quote_res_tax.reject_reason,
-        Some("LEG1_TAX_NOT_KNOWN_OR_NONZERO".to_string())
+        Some("LEG1_IN_TAX_NOT_KNOWN_OR_NONZERO".to_string())
     );
 
     // Case 3: Missing V3 tick window -> Must fail closed
@@ -612,5 +612,336 @@ fn test_two_leg_default_behavior_regression() {
     cfg_enabled.enable_three_leg = true;
     assert!(cfg_enabled.enable_three_leg);
 }
+
+// -------------------------------------------------------------------------------------------------
+// Test 9: Canonical Anchor, Inherited States, Future Block Rejection, and Hash Integrity
+// -------------------------------------------------------------------------------------------------
+#[test]
+fn test_canonical_anchor_and_inherited_states() {
+    let tok_a = mock_token(1);
+    let tok_b = mock_token(2);
+    let tok_c = mock_token(3);
+
+    let p1 = mock_pool_id(11);
+    let p2 = mock_pool_id(22);
+    let p3 = mock_pool_id(33);
+
+    let mut pool_metas = HashMap::new();
+    pool_metas.insert(p1, mock_v2_meta(tok_a, tok_b));
+    pool_metas.insert(p2, mock_v2_meta(tok_b, tok_c));
+    pool_metas.insert(p3, mock_v2_meta(tok_c, tok_a));
+
+    let wl = rh_replay::types::RuntimeWatchlist {
+        pool_meta: pool_metas,
+        pool_props: HashMap::new(),
+        pair_index: Vec::new(),
+        pair_to_pools: HashMap::new(),
+        v3_onchain_venues: HashSet::new(),
+    };
+    let cfg = rh_replay::config::Config::default();
+
+    // 1. Inherited State Test: Pool 1 updated at block 100, Pool 2 at 98, Pool 3 at 95 (all <= 100)
+    // Must NOT reject; Must label as INHERITED_CANONICAL
+    {
+        let mut pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+        let mut s1 = mock_pool_state(p1, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s1.block_number = 100;
+        let mut s2 = mock_pool_state(p2, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s2.block_number = 98;
+        let mut s3 = mock_pool_state(p3, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s3.block_number = 95;
+
+        pl.store.states.insert(p1, s1);
+        pl.store.states.insert(p2, s2);
+        pl.store.states.insert(p3, s3);
+
+        let touched = HashSet::from([p1]);
+        let batch_eval = pl.evaluate_touched_three_leg_with_provenance(
+            &touched,
+            64,
+            U256::from(1000),
+            None,
+            Some((100, [0xaa; 32], 1)),
+            "CANONICAL_BLOCK_FINAL",
+        );
+
+        assert_eq!(batch_eval.evaluated_candidates.len(), 2);
+        for cand in &batch_eval.evaluated_candidates {
+            assert_eq!(cand.anchor_provenance, "INHERITED_CANONICAL", "Must recognize valid inherited state combination");
+            assert_ne!(cand.quote.reject_reason, Some("STATE_FUTURE_BLOCK_VIOLATION".to_string()));
+        }
+    }
+
+    // 2. Pure Canonical Block Final Test: All 3 pools updated at block 100
+    {
+        let mut pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+        let mut s1 = mock_pool_state(p1, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s1.block_number = 100;
+        let mut s2 = mock_pool_state(p2, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s2.block_number = 100;
+        let mut s3 = mock_pool_state(p3, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s3.block_number = 100;
+
+        pl.store.states.insert(p1, s1);
+        pl.store.states.insert(p2, s2);
+        pl.store.states.insert(p3, s3);
+
+        let touched = HashSet::from([p1]);
+        let batch_eval = pl.evaluate_touched_three_leg_with_provenance(
+            &touched,
+            64,
+            U256::from(1000),
+            None,
+            Some((100, [0xaa; 32], 1)),
+            "CANONICAL_BLOCK_FINAL",
+        );
+
+        for cand in &batch_eval.evaluated_candidates {
+            assert_eq!(cand.anchor_provenance, "CANONICAL_BLOCK_FINAL", "All block 100 pools must yield CANONICAL_BLOCK_FINAL");
+        }
+    }
+
+    // 3. Future Block Rejection: Pool 2 has state at block 101 > current batch block 100
+    // Must strictly fail closed with STATE_FUTURE_BLOCK_VIOLATION
+    {
+        let mut pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+        let mut s1 = mock_pool_state(p1, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s1.block_number = 100;
+        let mut s2 = mock_pool_state(p2, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s2.block_number = 101; // Future block!
+        let mut s3 = mock_pool_state(p3, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        s3.block_number = 100;
+
+        pl.store.states.insert(p1, s1);
+        pl.store.states.insert(p2, s2);
+        pl.store.states.insert(p3, s3);
+
+        let touched = HashSet::from([p1]);
+        let batch_eval = pl.evaluate_touched_three_leg_with_provenance(
+            &touched,
+            64,
+            U256::from(1000),
+            None,
+            Some((100, [0xaa; 32], 1)),
+            "CANONICAL_BLOCK_FINAL",
+        );
+
+        for cand in &batch_eval.evaluated_candidates {
+            assert_eq!(cand.quote.reject_reason, Some("STATE_FUTURE_BLOCK_VIOLATION".to_string()));
+            assert_eq!(cand.qualification_status, "REJECTED");
+        }
+    }
+
+    // 4. Bad Canonical Hash: block_hash is all zeros
+    {
+        let mut pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+        let s1 = mock_pool_state(p1, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        let s2 = mock_pool_state(p2, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        let s3 = mock_pool_state(p3, Some(U256::from(10_000_000)), Some(U256::from(10_000_000)));
+        pl.store.states.insert(p1, s1);
+        pl.store.states.insert(p2, s2);
+        pl.store.states.insert(p3, s3);
+
+        let touched = HashSet::from([p1]);
+        let batch_eval = pl.evaluate_touched_three_leg_with_provenance(
+            &touched,
+            64,
+            U256::from(1000),
+            None,
+            Some((100, [0u8; 32], 1)), // Zero hash!
+            "CANONICAL_BLOCK_FINAL",
+        );
+
+        for cand in &batch_eval.evaluated_candidates {
+            assert_eq!(cand.quote.reject_reason, Some("CANONICAL_HASH_MISMATCH".to_string()));
+            assert_eq!(cand.qualification_status, "REJECTED");
+        }
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Test 10: Tax Cache TTL, Expired Status, UNKNOWN Status, and 3-Hop Fail-Closed
+// -------------------------------------------------------------------------------------------------
+#[test]
+fn test_tax_ttl_and_failclosed_boundaries() {
+    let tok_a = mock_token(1);
+    let p1 = mock_pool_id(1);
+    let p_addr = p1.to_hex().to_lowercase();
+    let meta = mock_v2_meta(tok_a, mock_token(2));
+
+    let base_hex = rh_replay::types::format_address(&tok_a).to_lowercase();
+    let key = format!("{}|V2_PAIR|{}", base_hex, p_addr);
+
+    // Case 1: Status UNKNOWN must fail closed
+    {
+        let mut cache = rh_replay::types::TaxCache::default();
+        cache.tax_results.insert(key.clone(), serde_json::json!({
+            "status": "UNKNOWN",
+            "rule_version": 1,
+            "deficit_bps": 0.0
+        }));
+        let res = cache.check_token_pool_tax(&tok_a, &meta, &p_addr);
+        assert_eq!(res, Err("TAX_STATUS_NOT_OK"));
+    }
+
+    // Case 2: Expired flag true must fail closed
+    {
+        let mut cache = rh_replay::types::TaxCache::default();
+        cache.tax_results.insert(key.clone(), serde_json::json!({
+            "status": "OK",
+            "rule_version": 1,
+            "deficit_bps": 0.0,
+            "expired": true
+        }));
+        let res = cache.check_token_pool_tax(&tok_a, &meta, &p_addr);
+        assert_eq!(res, Err("TAX_ENTRY_EXPIRED"));
+    }
+
+    // Case 3: TTL = 0 seconds must fail closed
+    {
+        let mut cache = rh_replay::types::TaxCache::default();
+        cache.tax_results.insert(key.clone(), serde_json::json!({
+            "status": "OK",
+            "rule_version": 1,
+            "deficit_bps": 0.0,
+            "ttl_seconds": 0
+        }));
+        let res = cache.check_token_pool_tax(&tok_a, &meta, &p_addr);
+        assert_eq!(res, Err("TAX_TTL_EXPIRED"));
+    }
+
+    // Case 4: Non-zero deficit must fail closed
+    {
+        let mut cache = rh_replay::types::TaxCache::default();
+        cache.tax_results.insert(key.clone(), serde_json::json!({
+            "status": "OK",
+            "rule_version": 1,
+            "deficit_bps": 25.0
+        }));
+        let res = cache.check_token_pool_tax(&tok_a, &meta, &p_addr);
+        assert_eq!(res, Err("TAX_NONZERO_DEFICIT"));
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Test 11: Candidate vs Work Budget Separation, Work Truncation, and Inexact Lower Bound
+// -------------------------------------------------------------------------------------------------
+#[test]
+fn test_bounded_work_budget_truncation_and_inexact_lower_bound() {
+    let tok_a = mock_token(1);
+    let tok_b = mock_token(2);
+    let tok_c = mock_token(3);
+
+    let p1 = mock_pool_id(1);
+    let p2 = mock_pool_id(2);
+    let p3 = mock_pool_id(3);
+
+    let mut pool_metas = HashMap::new();
+    pool_metas.insert(p1, mock_v2_meta(tok_a, tok_b));
+    pool_metas.insert(p2, mock_v2_meta(tok_b, tok_c));
+    pool_metas.insert(p3, mock_v2_meta(tok_c, tok_a));
+
+    let graph = ThreeLegTokenGraph::build(&pool_metas);
+    let touched = HashSet::from([p1]);
+
+    // Work budget 1: will truncate after the first work step exploration
+    let trunc_res = graph.enumerate_touched_cycles_with_work_budget(&touched, 64, 1);
+    assert!(trunc_res.work_budget_exceeded, "Work budget must be marked as exceeded");
+    assert!(trunc_res.enumeration_truncated_by_work_limit, "Must mark enumeration as truncated by work limit");
+    assert!(!trunc_res.is_exact_total_count, "Total count must NOT be falsely reported as exact");
+    assert!(trunc_res.work_steps_explored >= 1);
+    assert!(trunc_res.enum_nanos > 0, "Enum nanos must be strictly positive");
+
+    // Work budget 4096: full exploration without truncation
+    let full_res = graph.enumerate_touched_cycles_with_work_budget(&touched, 64, 4096);
+    assert!(!full_res.work_budget_exceeded);
+    assert!(!full_res.enumeration_truncated_by_work_limit);
+    assert!(full_res.is_exact_total_count, "Full traversal must report exact count");
+    assert_eq!(full_res.total_enumerated, 2);
+    assert!(full_res.enum_nanos > 0);
+}
+
+// -------------------------------------------------------------------------------------------------
+// Test 12: Actual Non-Fixture Test: Cold / Missing State Still Successfully Emits Graph Topology
+// -------------------------------------------------------------------------------------------------
+#[test]
+fn test_cold_missing_state_still_emits_topology_non_fixture() {
+    // Generate a multi-token cyclic topology programmatically (non-fixture)
+    let num_tokens = 6;
+    let mut tokens = Vec::new();
+    for i in 1..=num_tokens {
+        tokens.push(mock_token(i as u8));
+    }
+
+    let mut pool_metas = HashMap::new();
+    let mut pool_counter = 100u8;
+
+    // Connect tokens in a cyclic graph with cross-links
+    for i in 0..num_tokens {
+        let next = (i + 1) % num_tokens;
+        let pid = mock_pool_id(pool_counter);
+        pool_counter += 1;
+        pool_metas.insert(pid, mock_v2_meta(tokens[i], tokens[next]));
+    }
+    // Add cross chords
+    let p_chord1 = mock_pool_id(pool_counter);
+    pool_counter += 1;
+    pool_metas.insert(p_chord1, mock_v2_meta(tokens[0], tokens[2]));
+
+    let p_chord2 = mock_pool_id(pool_counter);
+    pool_metas.insert(p_chord2, mock_v2_meta(tokens[2], tokens[4]));
+
+    let wl = rh_replay::types::RuntimeWatchlist {
+        pool_meta: pool_metas.clone(),
+        pool_props: HashMap::new(),
+        pair_index: Vec::new(),
+        pair_to_pools: HashMap::new(),
+        v3_onchain_venues: HashSet::new(),
+    };
+    let cfg = rh_replay::config::Config::default();
+
+    // COMPLETELY COLD STATE: store.states is 100% empty!
+    let pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+    assert!(pl.store.states.is_empty(), "Store must be completely cold without state");
+
+    let touched = HashSet::from([p_chord1]);
+    let batch_eval = pl.evaluate_touched_three_leg_with_provenance(
+        &touched,
+        64,
+        U256::from(100_000_000),
+        None,
+        Some((500, [0x99; 32], 1)),
+        "CANONICAL_BLOCK_FINAL",
+    );
+
+    // Topology MUST be successfully discovered and emitted!
+    assert!(
+        batch_eval.enumeration.total_enumerated > 0,
+        "Cold state must still enumerate topology cycles successfully"
+    );
+    assert!(
+        !batch_eval.evaluated_candidates.is_empty(),
+        "Must emit candidates with complete topological metadata"
+    );
+
+    // Every single candidate must gracefully degrade to STATE_UNAVAILABLE without panic
+    assert_eq!(batch_eval.qualified_count, 0);
+    assert_eq!(batch_eval.state_unavailable_count, batch_eval.evaluated_candidates.len());
+
+    for cand in &batch_eval.evaluated_candidates {
+        // Topology metadata is preserved
+        assert_eq!(cand.route.pools.len(), 3);
+        assert_eq!(cand.route.tokens.len(), 4);
+        assert_eq!(cand.route.tokens[0], cand.route.tokens[3], "Must be closed cycle");
+        assert_eq!(cand.qualification_status, "STATE_UNAVAILABLE");
+        assert_eq!(cand.quote.reject_reason, Some("STATE_UNAVAILABLE".to_string()));
+        // Timing must be legitimately measured in nanoseconds (NOT 0us placeholder)
+        assert!(cand.eval_nanos > 0, "Measured eval_nanos must be > 0");
+    }
+
+    assert!(batch_eval.batch_total_nanos > 0, "Batch total nanos must be > 0");
+    assert!(batch_eval.enumeration.enum_nanos > 0, "Enumeration nanos must be > 0");
+}
+
 
 
