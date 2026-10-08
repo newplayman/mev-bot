@@ -1,8 +1,8 @@
-[BLOCKED] T-004 普查覆盖仍不足：3 条 Liquidate 全在 1 笔 tx，不能回答全市场集中度/长尾分布。
+[BLOCKED] 全市场普查仍未达标：现有 3 条 Liquidate 同属 1 笔 tx，不能推断集中度或长尾；已恢复有界近端采样，当前 PID 1193 存活。
 机会证据：同 tx WETH/USDC 净兑换均价约 2,406.594 USDC/WETH，抵押相对偿还代理毛差 139.025 USDC，扣整笔链费后约 138.944 USDC；净利归属仍 unknown。
 机制：官方 liquidate 顺序允许先收到抵押、再 callback 换 loanToken 偿还，存在零本金闭合候选；两笔小额仓位代理毛差仅 2.224 / 0.431 USDC，非独立交易证据。
-数据源：R-008 Blockscout PRO adapter 已验收；按一级许可发出 1 次 Morpho 地址页请求，遇 `URLError_SSLEOFError`，credits header unknown，立即停止本阶段、未分页。
-待批：无需新增付费或注册；是否转向其它已批准来源待一级裁定。净利仍 unknown：收款归属与执行前报价不明；139.025 USDC 仅同 tx 交易均价代理毛差。
+数据源：R-008 Blockscout PRO 仅探测 1 次后 `URLError_SSLEOFError`、credits unknown，已依指示停止；回到已批准 `base_publicnode` 5 分钟/1,000 块近端采样，PID 1193 第 2 轮成功读取 head=`52347909` 与窗口 `52346910–52347909`，0 条新日志。
+预算/留痕：首个采样 UTC=`2026-10-08T18:33:15.090217Z`；启动时共享 ledger 观察到 5 个 `base_publicnode` begin request IDs，按既有基线再保守扣64；最近离线复核 ledger 观察到10个 begin IDs（包括同 endpoint 的其他任务），故当前保守余量426。每轮预留10个、单轮请求包络4个，累计轮次从1续至2。首成功窗口 IDs=`16a87ce764504d868ef21a1a4460d351`, `7cfb583b125f417aa5b23ae7370f518d`。本进程启动至首成功轮未写入新 Liquidate raw（返回0条）；累计 T-004 数据目录62,066 bytes / 100 MiB。poll/run/checkpoint 保存在外置 `meta/morpho_recent_polls.jsonl`、`meta/morpho_recent_runs.jsonl`、`checkpoint/morpho_recent_checkpoint.json`。两项离线 guard 验证实际输出：`guard1 PASS ... near_limit_remaining=10; round_stopped=True`；`guard2 PASS ... serialized_batch_bytes=377; would_exceed=True; write_allowed=False`。净利仍 unknown：收款归属与执行前报价不明；139.025 USDC 仅同 tx 交易均价代理毛差。
 
 本轮窗口仅覆盖区块 52345896–52346895，`base_publicnode` 成功返回 3 条、同一笔交易的 `Liquidate`；扩窗的下一段 1,000 块请求遇 HTTP 403 后停止。成功 receipt 的 3 次重复查询均按发生次数保留，gas+L1 fee 合计 0.000033741336432156 ETH。离线重读全部 15 条 ERC20 Transfer 后，确认 4,111.266280 USDC Morpho FlashLoan 在 logIndex `0x566` 由 caller 等额归还；此前报告称缺少返还 Transfer 是错误，现已更正。USDC caller 流入/流出各 8,383,976,486 raw，净值0；两笔 Swap、WETH Deposit/Withdrawal 与逐地址 signed delta 已在外置 `meta/receipt_address_deltas.json` 核算。另有899,182,993 raw USDC转至0x52aa，执行合约 native ETH 通过wrap/unwrap净流出315,864,516,508,456,037 wei；这是可见现金流，不足以确定最终利润。
 
