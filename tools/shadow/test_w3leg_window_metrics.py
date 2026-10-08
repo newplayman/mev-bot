@@ -363,6 +363,10 @@ def test_diagnostic_pump_requires_health_contract_stable_phase_refs_and_raw_code
     assert pump["health_guardrail_audit"]["expected_policy"]["continuous_mismatch_threshold_s"] == 30.0
     assert pump["raw_eth_get_code_integrity_failure_count"] == 0
     assert len(pump["raw_eth_get_code_audit"]) == 24
+    expected_raw_code_sha = hashlib.sha256(bytes.fromhex("60006000")).hexdigest()
+    assert {row["raw_code_sha256"] for row in pump["raw_eth_get_code_audit"]} == {expected_raw_code_sha}
+    assert all(row["producer_response_sha256_matches"] and row["producer_response_bytes_matches"]
+               for row in pump["raw_eth_get_code_audit"])
     assert pump["valid_closed_diagnostic_case_set_count"] == 1
     assert all(audit["raw_code_rpc_complete"] and audit["phase_block_reference_matches"]
                and audit["stable_case_id_rpc_match"] for audit in pump["raw_eth_call_numeric_audit"])
