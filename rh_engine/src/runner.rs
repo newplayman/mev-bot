@@ -1878,6 +1878,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // Node Ingest
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    if args.t023c_split_scan {
+        let authoritative_gate=gate.clone();let pending_source=rx.clone();
+        pl.set_background_admission_reader(Arc::new(move ||pending_source.is_empty()
+            && !authoritative_gate.has_in_flight() && !authoritative_gate.is_outcome_ack_pending()
+            && !authoritative_gate.is_halted() && authoritative_gate.head_is_fresh()));
+    }
     let counters = LiveCounters::default();
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
@@ -2230,7 +2236,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                 // submission destruction and queueing are all charged below.
                                 if let (Some(worker),Some(anchor))=(&background_scan,background_anchor.as_ref()) {
                                     let capture_start=rh_hotpath::clock::mono_ns();
-                                    let snapshot=if evaluation.candidate_count==0 && !stop_flag.load(Ordering::Acquire) {
+                                    let snapshot=if evaluation.candidate_count==0 && !stop_flag.load(Ordering::Acquire)
+                                        && !gate.has_in_flight() && !gate.is_outcome_ack_pending() && !gate.is_halted() {
                                         pl.prepare_background_pair(anchor,&evaluation)
                                     }else{None};
                                     let status=if let Some(snapshot)=snapshot {
@@ -2543,7 +2550,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     let expected_calls=signals.iter().filter(|signal|signal.order.is_some()).count();
                                     for signal in signals {
                                         if let Some(order)=signal.order {
-                                            if !rx.is_empty() || rh_hotpath::node::node_source_invalid()
+                                            if !rx.is_empty() || gate.has_in_flight() || gate.is_outcome_ack_pending() || gate.is_halted()
+                                                || rh_hotpath::node::node_source_invalid()
                                                 || rh_hotpath::node::latest_node_head()>source_block {break;}
                                             let stamps=OrderStamps{t_log_recv:source_ready,
                                                 t_pipeline_done:rh_hotpath::clock::mono_ns(),
