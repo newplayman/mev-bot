@@ -83,3 +83,11 @@
 - T-003c 最终 HEAD `07acb7d4e738e32b84fac8fdbe844259ad088cbe`、clean 状态、真实 `pair_known_event_crosscheck.json` 文件存在及内容实际核实后合并。旧样本与 Tenderly 的 address/blockHash/txHash/logIndex/topics/data 相同；只计 EVENT_MATCH，完整来源覆盖仍 BLOCKED。
 - T-003b 首版 HEAD `01c1ad6a7b58a956775fccec79fbaf3e8e3f551b` 已合并，准备两项测试抽核见前文。二级另读 `knownswap-allpairs-51666408-51667407.json`，确认 6 logs / 2 tx，5 条在 51666924，另 1 条在 51667404，均在声明窗口内；纠正三级口述块号笔误，不修改真实 raw。
 - T-005 定向 archive 证据 HEAD `91174728593c5ab65aa74dc9d9130b1159907d20` 已合并：三家公共端点在 51666924 成功 WETH decimals，不外推更远历史。净利仍缺同块 DEX 价格与完整费用。
+
+## 本轮最终覆盖与有限恢复
+
+- T-003b HEAD `2ea52ecfe5c3ff2cec2c6cbf696759083022412d` 已核实、合并；覆盖 `[52003938,52344937]`，341 个连续窗口、411 logs、373 tx、38 pairs。下一窗口 `[52002938,52003937]` 保持未完成，Tenderly 退避后健康检查仍传输失败，本轮停止重试。
+- T-003c HEAD `1c6b37c427f8d64841132c9f3a80a02031ce6957` 与完整 123-log receipt/raw、离线现金流文件实际核实、合并；五 vault 的真实赎回与同笔 DEX 换回 WETH 已证明，native ETH 后续去向未知，不把终块 mark 计成已实现净利。
+- T-005 最后恢复 probe HEAD `0a5da3fa54ad7488498fac2d6a684cf646b4c3df` 与 raw/snapshot 实际核实、合并。Base public 日志 HTTP 429；developer-access 健康块号 HTTP 503，日志未发。冻结 17:41:43Z：669 begin、公共 639、Alchemy 16、REST 8、WS 6、OP 0；只记录本快照，不返工旧计数。
+- 最后两 provider probe 原计划最多 4 attempts，实际 7（public chainId×2/head×1/logs×1；developer chainId×2/head×1）。自动周期健康请求超出计划 3 次，已全部计账，没有隐藏；本项如实披露，不以计划数字代替实际调用量。本轮网络调用已结束。
+- 日快照没有提取已有 `reason` 字段不等于原台账缺少该字段；二级仅修正报告中的错误陈述，不再开汇总返工。Blockscout 免费 PRO key 若需启用，由用户申请，审批前未注册或调用。
