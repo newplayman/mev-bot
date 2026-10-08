@@ -395,7 +395,9 @@ impl BatchPairFingerprintCache {
                 bytes.clear();
                 bytes.extend_from_slice(b"rh-pool-quote-input-v3\0");
                 let ticks = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| &local.window.ticks);
-                serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, depth: 0 })
+                let mut leaf_cache = pipeline.tick_decimal_cache.borrow_mut();
+                let prepared_ticks = ticks.and_then(|ticks| leaf_cache.prepare(ticks));
+                serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, prepared_ticks, depth: 0 })
                     .expect("quote-input snapshot uses JSON-safe explicit fields");
                 pool_text.insert(pool, (pool.to_hex(), format!("{pool:?}")));
                 pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
@@ -437,7 +439,48 @@ fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Valu
 struct PoolQuoteInputView<'a> {
     value: &'a serde_json::Value,
     ticks: Option<&'a rh_quote::tick_window::SharedTicks>,
+    prepared_ticks: Option<&'a [(i32, String)]>,
     depth: u8,
+}
+/// Cache only decimal tick-leaf text. Strong immutable map ownership prevents identity ABA;
+/// writes detach via SharedTicks::DerefMut. Parent inputs and full hashes remain per-frame.
+const TICK_DECIMAL_MAX_ENTRIES: usize = 128;
+const TICK_DECIMAL_MAX_TICKS: usize = 131_072;
+const TICK_DECIMAL_MAX_HEAP: usize = 16 * 1024 * 1024;
+struct TickDecimalEntry {
+    source: rh_quote::tick_window::SharedTicks,
+    tuples: Vec<(i32, String)>,
+    estimated_heap: usize,
+}
+#[derive(Default)]
+struct TickDecimalCache {
+    entries: VecDeque<TickDecimalEntry>,
+    retained_ticks: usize,
+    estimated_heap: usize,
+}
+impl TickDecimalCache {
+    fn prepare(&mut self, ticks: &rh_quote::tick_window::SharedTicks) -> Option<&[(i32,String)]> {
+        let identity = ticks.as_ptr_identity();
+        if let Some(index) = self.entries.iter().position(|e| e.source.as_ptr_identity() == identity) {
+            return Some(&self.entries[index].tuples);
+        }
+        // Worst-case 40 decimal bytes for i128 plus retained BTree nodes and tuple storage.
+        // Bound before allocation; over-budget leaves keep the original streaming path.
+        let estimate = ticks.len().checked_mul(128 + std::mem::size_of::<(i32,String)>() + 40)?;
+        if ticks.len() > TICK_DECIMAL_MAX_TICKS || estimate > TICK_DECIMAL_MAX_HEAP { return None; }
+        while !self.entries.is_empty() && (self.entries.len() >= TICK_DECIMAL_MAX_ENTRIES
+            || self.retained_ticks + ticks.len() > TICK_DECIMAL_MAX_TICKS
+            || self.estimated_heap + estimate > TICK_DECIMAL_MAX_HEAP) {
+            let old = self.entries.pop_front().expect("nonempty bounded cache");
+            self.retained_ticks -= old.source.len();
+            self.estimated_heap -= old.estimated_heap;
+        }
+        self.entries.push_back(TickDecimalEntry { source: ticks.clone(),
+            tuples: ticks.iter().map(|(tick,net)| (*tick,net.to_string())).collect(), estimated_heap: estimate });
+        self.retained_ticks += ticks.len();
+        self.estimated_heap += estimate;
+        Some(&self.entries.back().expect("just inserted").tuples)
+    }
 }
 struct QuoteTicksView<'a>(&'a rh_quote::tick_window::SharedTicks);
 impl serde::Serialize for QuoteTicksView<'_> {
@@ -457,9 +500,13 @@ impl serde::Serialize for PoolQuoteInputView<'_> {
         let mut map = serializer.serialize_map(Some(object.len()))?;
         for (key, value) in object {
             if let (2, "ticks", Some(ticks)) = (self.depth, key.as_str(), self.ticks) {
-                map.serialize_entry(key, &QuoteTicksView(ticks))?
+                if let Some(prepared) = self.prepared_ticks {
+                    map.serialize_entry(key, prepared)?
+                } else {
+                    map.serialize_entry(key, &QuoteTicksView(ticks))?
+                }
             } else if (self.depth == 0 && key == "window") || (self.depth == 1 && key == "quote_window") {
-                map.serialize_entry(key, &PoolQuoteInputView { value, ticks: self.ticks, depth: self.depth + 1 })?;
+                map.serialize_entry(key, &PoolQuoteInputView { value, ticks: self.ticks, prepared_ticks: self.prepared_ticks, depth: self.depth + 1 })?;
             } else {
                 map.serialize_entry(key, value)?;
             }
@@ -746,6 +793,7 @@ pub struct Pipeline<'w> {
     background_groups: Vec<Vec<PoolId>>,
     observation_group_memberships: HashMap<PoolId,Vec<usize>>,
     observation_job_id: u64,
+    tick_decimal_cache: std::cell::RefCell<TickDecimalCache>,
     background_revoked: bool,
     last_hot_candidate_frame: Option<(u64,u64,[u8;32])>,
     liquidity_event_ledger: VecDeque<DecodedLog>,
@@ -1036,6 +1084,7 @@ impl<'w> Pipeline<'w> {
             background_groups: Vec::new(),
             observation_group_memberships: HashMap::new(),
             observation_job_id: 0,
+            tick_decimal_cache: std::cell::RefCell::new(TickDecimalCache::default()),
             background_revoked: true,
             last_hot_candidate_frame: None,
             liquidity_event_ledger: VecDeque::new(),
@@ -3590,6 +3639,73 @@ mod block_final_tests {
     }
 
     #[test]
+    fn tick_decimal_cache_preserves_256_shapes_and_cow() {
+        use rh_quote::tick_window::SharedTicks;
+        let mut cache=TickDecimalCache::default();
+        for shape in 0..256 {
+            let mut ticks:SharedTicks=(0..shape).map(|i|(i-128, match i%4 {0=>i128::MIN,1=>i128::MAX,2=>0,_=>-(i as i128)})).collect();
+            let base=serde_json::json!({"window":{"quote_window":{"ticks":null,"fee":shape,"covered":shape}},"state":{"block":shape}});
+            let reference=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&ticks),prepared_ticks:None,depth:0}).unwrap();
+            for _ in 0..2 {
+                let prepared=cache.prepare(&ticks).unwrap();
+                let actual=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&ticks),prepared_ticks:Some(prepared),depth:0}).unwrap();
+                assert_eq!(reference,actual);
+                assert_eq!(crate::window::keccak256(&reference),crate::window::keccak256(&actual));
+            }
+            let old_identity=ticks.as_ptr_identity();
+            let frozen=ticks.clone();ticks.insert(999,i128::MIN);
+            assert_ne!(ticks.as_ptr_identity(),old_identity);
+            assert!(!frozen.contains_key(&999));
+            let actual=serde_json::to_vec(cache.prepare(&ticks).unwrap()).unwrap();
+            assert_eq!(actual,serde_json::to_vec(&QuoteTicksView(&ticks)).unwrap());
+            let mut changed=base.clone();changed["window"]["quote_window"]["fee"]=999.into();
+            let new=serde_json::to_vec(&PoolQuoteInputView{value:&changed,ticks:Some(&ticks),prepared_ticks:cache.prepare(&ticks),depth:0}).unwrap();
+            let old=serde_json::to_vec(&PoolQuoteInputView{value:&changed,ticks:Some(&ticks),prepared_ticks:None,depth:0}).unwrap();assert_eq!(new,old);
+        }
+        assert!(cache.entries.len()<=TICK_DECIMAL_MAX_ENTRIES);
+        assert!(cache.estimated_heap<=TICK_DECIMAL_MAX_HEAP);
+        assert!(cache.retained_ticks<=TICK_DECIMAL_MAX_TICKS);
+        let oversized:SharedTicks=(0..100_000).map(|i|(i,i as i128)).collect();
+        assert!(cache.prepare(&oversized).is_none());
+        // Retained source prevents allocator ABA until eviction; equal fresh content is a miss.
+        let held=cache.entries.front().map(|e|e.source.clone());
+        if let Some(held)=held {
+            let equal:SharedTicks=held.iter().map(|(t,n)|(*t,*n)).collect();
+            assert_ne!(equal.as_ptr_identity(),held.as_ptr_identity());
+            let expected=cache.prepare(&equal).unwrap().to_vec();assert_eq!(expected,cache.prepare(&held).unwrap());
+        }
+        let no_ticks=serde_json::json!({"window":null});
+        assert_eq!(serde_json::to_vec(&PoolQuoteInputView{value:&no_ticks,ticks:None,prepared_ticks:None,depth:0}).unwrap(),serde_json::to_vec(&no_ticks).unwrap());
+    }
+
+    #[test]
+    #[ignore = "explicit cache COW/full-lifecycle microbenchmark, synthetic tick contents"]
+    fn tick_decimal_cache_lifecycle_cost() {
+        let cfg=Config::default();let wl=watchlist();let pool=PoolId::Address([0xaa;20]);let key=pid_key(&pool);
+        for size in [0,1994,10_000] {
+            for trial in 0..8 {
+                let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+                p.apply_log_state(&sync(0xaa,1,2000));
+                let window=LocalTickWindow{initialized:true,pinned_block:Some(99),ticks:(0..size).map(|i|(i,i as i128)).collect(),..Default::default()};
+                p.lss.windows.insert(key.clone(),LocalWindow::new(window));
+                let whole=std::time::Instant::now();
+                let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let miss=started.elapsed().as_nanos();
+                let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let hit=started.elapsed().as_nanos();
+                let old=p.lss.windows[&key].window.ticks.as_ptr_identity();
+                let started=std::time::Instant::now();let mut state=p.store.states.get(&pool).cloned();
+                assert!(p.lss.apply_liquidity_delta(&key,-60,60,7,Some(100),Some(0),state.as_mut(),Some(3)));
+                assert_ne!(old,p.lss.windows[&key].window.ticks.as_ptr_identity());
+                let first=p.lss.windows[&key].window.ticks.as_ptr_identity();
+                assert!(p.lss.apply_liquidity_delta(&key,-60,60,2,Some(100),Some(0),state.as_mut(),Some(4)));
+                assert_eq!(first,p.lss.windows[&key].window.ticks.as_ptr_identity());let mutation=started.elapsed().as_nanos();
+                let started=std::time::Instant::now();drop(BatchPairFingerprintCache::new(&p,&[(pool,pool)]));let changed=started.elapsed().as_nanos();
+                let started=std::time::Instant::now();p.tick_decimal_cache.replace(TickDecimalCache::default());let last_drop=started.elapsed().as_nanos();
+                println!("TICK_CACHE_LIFECYCLE {{\"ticks\":{size},\"trial\":{trial},\"miss_ns\":{miss},\"hit_ns\":{hit},\"actual_liquidity_double_write_ns\":{mutation},\"changed_ns\":{changed},\"last_drop_ns\":{last_drop},\"whole_ns\":{}}}",whole.elapsed().as_nanos());
+            }
+        }
+    }
+
+    #[test]
     fn fingerprint_text_stack_and_writer_preserve_1024_pairs() {
         let cfg=Config::default(); let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
@@ -3638,7 +3754,7 @@ mod block_final_tests {
             let old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();
             let base=pool_final_quote_input_with_ticks(&p,pool,false);
             let ticks=p.lss.windows.get(&pid_key(&pool)).map(|w|&w.window.ticks);
-            let new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks,depth:0}).unwrap();
+            let new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks,prepared_ticks:None,depth:0}).unwrap();
             assert_eq!(old,new,"shape={shape}, including absent vs empty window and decimal extremes");
             let cache=BatchPairFingerprintCache::new(&p,&[(pool,pool)]);
             let mut prefixed=b"rh-pool-quote-input-v3\0".to_vec();prefixed.extend(&old);
@@ -3661,7 +3777,7 @@ mod block_final_tests {
             let old_ns=start.elapsed().as_nanos();let start=std::time::Instant::now();let mut new=Vec::new();
             for _ in 0..42 {
                 let base=pool_final_quote_input_with_ticks(&p,pool,false);
-                new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&p.lss.windows[&pid_key(&pool)].window.ticks),depth:0}).unwrap();
+                new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&p.lss.windows[&pid_key(&pool)].window.ticks),prepared_ticks:None,depth:0}).unwrap();
                 std::hint::black_box(&new);
             }
             let new_ns=start.elapsed().as_nanos();assert_eq!(old,new);
