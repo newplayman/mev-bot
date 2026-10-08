@@ -45,6 +45,10 @@ def terminal_acceptance_path(run_dir: Path) -> Path:
     return run_dir / f"TERMINAL_EV_SOURCE_ACCEPTANCE_{sha256(Path(__file__))[:12]}.json"
 
 
+def upstream_reference_path(run_dir: Path) -> Path:
+    return run_dir / f"TERMINAL_EV_UPSTREAM_SOURCE_ACCEPTANCE_{sha256(Path(__file__))[:12]}.json"
+
+
 def no_symlink_path(path: Path) -> None:
     """Reject symlinks in every existing path component, including ancestors."""
     absolute = Path(os.path.abspath(path))
@@ -140,7 +144,12 @@ def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path,
         raise Reject("ACCEPTANCE_SOURCE_ROOT_MISMATCH")
     if str(run_dir) != str(RUN_DIR):
         raise Reject("RUN_PATH_MISMATCH")
-    upstream_path = run_dir / "SOURCE_ACCEPTANCE.json"
+    upstream_binding = acceptance.get("upstream_source_acceptance")
+    upstream_path = upstream_reference_path(run_dir)
+    if (not isinstance(upstream_binding, dict)
+            or upstream_binding.get("referenced_path") != str(upstream_path)
+            or upstream_binding.get("sha256") != UPSTREAM_ACCEPTANCE_SHA):
+        raise Reject("UPSTREAM_ACCEPTANCE_REFERENCE_BINDING_MISMATCH")
     no_symlink_path(upstream_path)
     if not upstream_path.is_file() or sha256(upstream_path) != UPSTREAM_ACCEPTANCE_SHA:
         raise Reject("UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH")
@@ -176,8 +185,6 @@ def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path,
         raise Reject("OWNER_MANIFEST_BINDING_MISMATCH")
     if acceptance.get("collector_sha256") != COLLECTOR_SHA or acceptance.get("owner_sha256") != OWNER_SHA:
         raise Reject("ACCEPTANCE_SOURCE_HASH_BINDING_MISMATCH")
-    if acceptance.get("upstream_source_acceptance_sha256") != UPSTREAM_ACCEPTANCE_SHA:
-        raise Reject("UPSTREAM_SOURCE_ACCEPTANCE_BINDING_MISMATCH")
     if acceptance.get("terminal_helper_sha256") != sha256(Path(__file__)):
         raise Reject("ACCEPTANCE_HELPER_HASH_MISMATCH")
     if acceptance.get("captured_processes") != [{"pid": p, "start_ticks": t, "boot_id": BOOT_ID} for p, t in CAPTURED.items()]:
@@ -487,7 +494,7 @@ def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str
         if not isinstance(rel, str) or Path(rel).is_absolute() or ".." in Path(rel).parts:
             raise Reject("SOURCE_MANIFEST_PATH_INVALID")
         source_paths.append(source_root / rel)
-    upstream_acceptance_path = run_dir / "SOURCE_ACCEPTANCE.json"
+    upstream_acceptance_path = upstream_reference_path(run_dir)
     # Verify parent acceptance and source package before even inventorying collector raw inputs.
     acceptance, manifest = verify_parent_acceptance(acceptance_path, source_root, run_dir,
                                                       parent_acceptance_sha256)
@@ -528,6 +535,7 @@ def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str
         "parent_acceptance": {"accepted": True, "terminal_marker_path": str(acceptance_path),
                               "terminal_marker_sha256": parent_acceptance_sha256,
                               "source_manifest_sha256": acceptance["source_manifest_sha256"],
+                              "upstream_source_acceptance_path": str(upstream_reference_path(run_dir)),
                               "upstream_source_acceptance_sha256": UPSTREAM_ACCEPTANCE_SHA},
         "owner_terminal": {"status": owner["status"], "exit_reason": owner.get("exit_reason"),
                            "owner_finished_epoch": owner.get("owner_finished_epoch")},

@@ -38,16 +38,19 @@ def fixture_run(monkeypatch, tmp_path):
                 "owner_sha256": ev.OWNER_SHA, "files": filemap}
     put_json(source / "source_manifest.json", manifest)
     source_manifest_sha = hashlib.sha256((source / "source_manifest.json").read_bytes()).hexdigest()
-    upstream = run / "SOURCE_ACCEPTANCE.json"
-    put_json(upstream, {"accepted": True, "accepted_source_only": True,
-                        "source_manifest_sha256": source_manifest_sha,
-                        "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA})
-    monkeypatch.setattr(ev, "UPSTREAM_ACCEPTANCE_SHA", hashlib.sha256(upstream.read_bytes()).hexdigest())
+    upstream_obj = {"accepted": True, "accepted_source_only": True,
+                    "source_manifest_sha256": source_manifest_sha,
+                    "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA}
+    upstream_bytes = (json.dumps(upstream_obj, separators=(",", ":")) + "\n").encode()
+    upstream = ev.upstream_reference_path(run)
+    upstream.write_bytes(upstream_bytes)
+    monkeypatch.setattr(ev, "UPSTREAM_ACCEPTANCE_SHA", hashlib.sha256(upstream_bytes).hexdigest())
     acceptance = ev.terminal_acceptance_path(run)
     put_json(acceptance, {"accepted": True, "accepted_source_only": True, "run_id": ev.RUN_ID,
                           "run_dir": str(run), "source_root": str(source),
                           "source_manifest_sha256": source_manifest_sha,
-                          "upstream_source_acceptance_sha256": ev.UPSTREAM_ACCEPTANCE_SHA,
+                          "upstream_source_acceptance": {"referenced_path": str(upstream),
+                              "sha256": ev.UPSTREAM_ACCEPTANCE_SHA},
                           "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA,
                           "terminal_helper_sha256": hashlib.sha256(Path(ev.__file__).read_bytes()).hexdigest(),
                           "captured_processes": [{"pid": p, "start_ticks": t, "boot_id": ev.BOOT_ID}
@@ -94,7 +97,7 @@ def generate(run, acceptance, **kwargs):
 
 def test_terminal_summary_reports_unknown_net_and_absent_valid_start(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
-    upstream_before = (run / "SOURCE_ACCEPTANCE.json").read_bytes()
+    upstream_before = ev.upstream_reference_path(run).read_bytes()
     result = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
     assert result["accepted"] is False and result["runtime_started"] is False
     assert result["summary"]["net"]["positive_unique_orders"] is None
@@ -102,8 +105,36 @@ def test_terminal_summary_reports_unknown_net_and_absent_valid_start(monkeypatch
     assert result["summary"]["api"]["unique_orders_per_hour"] is None
     assert result["parent_acceptance"]["terminal_marker_sha256"] == hashlib.sha256(acceptance.read_bytes()).hexdigest()
     assert len(json.dumps(result).encode()) <= 32768
-    assert (run / "SOURCE_ACCEPTANCE.json").read_bytes() == upstream_before
+    assert ev.upstream_reference_path(run).read_bytes() == upstream_before
+    assert not (run / "SOURCE_ACCEPTANCE.json").exists()
     assert acceptance.name.startswith("TERMINAL_EV_SOURCE_ACCEPTANCE_")
+
+
+def test_existing_legacy_acceptance_file_is_never_overwritten_or_used(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    legacy = run / "SOURCE_ACCEPTANCE.json"
+    legacy.write_bytes(b"legacy path must stay untouched\n")
+    before = legacy.read_bytes()
+    result = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+    assert result["accepted"] is False
+    assert legacy.read_bytes() == before
+
+
+def test_upstream_reference_path_and_sha_are_explicitly_bound(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    obj = json.loads(acceptance.read_text())
+    obj["upstream_source_acceptance"]["referenced_path"] = str(run / "SOURCE_ACCEPTANCE.json")
+    put_json(acceptance, obj)
+    with pytest.raises(ev.Reject, match="UPSTREAM_ACCEPTANCE_REFERENCE_BINDING_MISMATCH"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_upstream_reference_bytes_must_match_bound_sha(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    ref = ev.upstream_reference_path(run)
+    ref.write_bytes(ref.read_bytes() + b" ")
+    with pytest.raises(ev.Reject, match="UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
 
 def test_bad_manifest_is_rejected(monkeypatch, tmp_path):
@@ -139,7 +170,7 @@ def test_bad_parent_sha_is_rejected_before_raw_inventory(monkeypatch, tmp_path):
     with pytest.raises(ev.Reject, match="PARENT_ACCEPTANCE_WHOLEFILE_SHA256_MISMATCH"):
         ev.generate(run, acceptance, "0" * 64, process_probe=exited, guard_probe=safe_guard)
     monkeypatch.setattr(ev, "inventory_inputs", original)
-    assert (run / "SOURCE_ACCEPTANCE.json").is_file()
+    assert ev.upstream_reference_path(run).read_bytes()
 
 
 def test_marker_mutation_after_verification_fails_closed(monkeypatch, tmp_path):
