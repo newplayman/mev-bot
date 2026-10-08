@@ -1,0 +1,861 @@
+{
+  "task": "T009_uniswapx_decode",
+  "generated_at_epoch": 1791450454.142741,
+  "chain_id": 4663,
+  "reactor_address": "0x000000007a1c8e570011eedf86a2a35593013cba",
+  "summary": {
+    "current_l2_block": 83187873,
+    "l1_block_estimate": 26146605,
+    "current_timestamp": 1791449576,
+    "current_base_fee_wei": 20000000,
+    "total_polls_observed": 904,
+    "empty_polls": 736,
+    "avg_poll_gap_seconds": 1.0469528958118899,
+    "total_orders_parsed": 14,
+    "valid_decodes": 14,
+    "dirty_padding_count": 0,
+    "reactor_mismatch_count": 0,
+    "order_hash_mismatch_count": 0,
+    "cosignature_invalid_count": 0,
+    "orders_soft_override": 13,
+    "orders_strict_exclusive": 0,
+    "orders_open_after_exclusivity": 1,
+    "orders_expired": 0,
+    "caller_address_evaluated": "0x000000000000000000000000000000000000beef"
+  },
+  "dynamic_verdicts": [
+    "ABI\u7ed3\u6784\u89e3\u6790\u5224\u636e: \u603b\u8ba1=14, \u6210\u529f=14 (\u6bd4\u4f8b=100.00%), dirty_padding=0, reactor\u4e0d\u5339\u914d=0, orderHash\u91cd\u7b97\u4e0d\u5339\u914d=0, cosignature\u975e\u6cd5=0\u3002",
+    "\u94fe\u5757\u6e90\u8bed\u4e49\u5224\u636e: ArbSys.arbBlockNumber=83187873, L1-block-estimate=26146605, \u9ad8\u5ea6\u5dee\u503c=-57041268 (\u5dee\u7387=-0.6857)\u3002\u8870\u51cf\u4e0e\u72ec\u5360\u5224\u5b9a\u4e25\u683c\u6302\u94a9 ArbSys L2 \u5757\u9ad8\u3002",
+    "\u65f6\u6548\u4e0e\u72ec\u5360\u5224\u5b9a: \u8f6f\u72ec\u5360\u53ef\u63a5\u5355(\u9700\u52a0\u4ef7)=13, \u4e25\u683c\u72ec\u5360\u963b\u585e=0, \u72ec\u5360\u671f\u540e\u516c\u5f00=1, \u65f6\u95f4\u6233\u8fc7\u671f=0\u3002\u975e\u72ec\u5360Caller\u5f53\u524d\u65e0\u6cd5\u96f6\u6ea2\u4ef7\u62a2\u5355\u3002",
+    "\u6267\u884c\u4e0e\u8d44\u91d1\u8ba4\u8bc1: \u6240\u6709\u8f93\u51fa\u5747\u6807\u4e3a NOT_RUNTIME_FILL_CERTIFIED; \u7531\u4e8e\u672a\u51bb\u7ed3\u6d41\u52a8\u6027\u72b6\u6001\u53caAMM\u6c60\u5b9e\u65f6\u6df1\u5ea6, \u65e0\u6cd5\u8ba1\u7b97\u94fe\u4e0a\u51c0\u5229\u6da6, \u5229\u6da6\u5b57\u6bb5\u6807\u4e3a UNKNOWN, \u7981\u6b62\u524d\u7f6e\u7f16\u9020\u4f2a\u901a\u8fc7\u3002"
+  ],
+  "orders": [
+    {
+      "dedupKey": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "origin": "initial_200_sample",
+      "orderHash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "computedOrderHash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "hashMatch": true,
+      "swapper": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993351429081315108712816544339782303578680447572629220724756969870695752961,
+      "deadline": 1791449610,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 98421357,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "recipient": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+          "startAmount": 3320654396596933843,
+          "minAmount": 3237638036682010497,
+          "requiredAmountAtHead": 3245301112890119878
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "OPEN_AFTER_EXCLUSIVITY",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": false,
+        "blocksToDecayStart": -2346,
+        "secondsToDeadline": 34,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+            "recipient": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+            "baseStartAmount": 3320654396596933843,
+            "cosignerOverrideAmount": 3328317472805043224,
+            "decayedAmount": 3245301112890119878,
+            "exclusivityOverrideAmount": null,
+            "finalRequiredAmount": 3245301112890119878,
+            "minAmount": 3237638036682010497
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+      "origin": "poll_162",
+      "orderHash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+      "computedOrderHash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+      "hashMatch": true,
+      "swapper": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 93619898820841120110019041245858858646857218062055323574077476477530356819459,
+      "deadline": 1791449969,
+      "inputToken": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "inputStartAmount": 396320791521065857572352,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+          "startAmount": 8587787382128487097,
+          "minAmount": 8373092697575274919,
+          "requiredAmountAtHead": 8629060375593092413
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 1006,
+        "secondsToDeadline": 393,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+            "baseStartAmount": 8587787382128487097,
+            "cosignerOverrideAmount": 8607541521788620860,
+            "decayedAmount": 8607541521788620860,
+            "exclusivityOverrideAmount": 8629060375593092413,
+            "finalRequiredAmount": 8629060375593092413,
+            "minAmount": 8373092697575274919
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+      "origin": "poll_188",
+      "orderHash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+      "computedOrderHash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+      "hashMatch": true,
+      "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 33216130839346477212522106006904960727943029909692460688430758870360941773056,
+      "deadline": 1791449996,
+      "inputToken": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "inputStartAmount": 132821085894896041067012,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+          "startAmount": 7152130500,
+          "minAmount": 7080609195,
+          "requiredAmountAtHead": 7186542110
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 1261,
+        "secondsToDeadline": 420,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+            "baseStartAmount": 7152130500,
+            "cosignerOverrideAmount": 7168620558,
+            "decayedAmount": 7168620558,
+            "exclusivityOverrideAmount": 7186542110,
+            "finalRequiredAmount": 7186542110,
+            "minAmount": 7080609195
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+      "origin": "poll_387",
+      "orderHash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+      "computedOrderHash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+      "hashMatch": true,
+      "swapper": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993349161603722998676027716056823050979391357593899844040733823467636005133,
+      "deadline": 1791450198,
+      "inputToken": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+      "inputStartAmount": 12913245615520194147,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+          "startAmount": 2282044155,
+          "minAmount": 2224993051,
+          "requiredAmountAtHead": 2293084510
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 3290,
+        "secondsToDeadline": 622,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+            "baseStartAmount": 2282044155,
+            "cosignerOverrideAmount": 2287366094,
+            "decayedAmount": 2287366094,
+            "exclusivityOverrideAmount": 2293084510,
+            "finalRequiredAmount": 2293084510,
+            "minAmount": 2224993051
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+      "origin": "poll_452",
+      "orderHash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+      "computedOrderHash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+      "hashMatch": true,
+      "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 101954359730226230198364846354901272176351819317134897714431213888269629254913,
+      "deadline": 1791450252,
+      "inputToken": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "inputStartAmount": 2500000000000000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+          "startAmount": 998599339,
+          "minAmount": 973634355,
+          "requiredAmountAtHead": 1004099654
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 3942,
+        "secondsToDeadline": 676,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+            "baseStartAmount": 998599339,
+            "cosignerOverrideAmount": 1001595664,
+            "decayedAmount": 1001595664,
+            "exclusivityOverrideAmount": 1004099654,
+            "finalRequiredAmount": 1004099654,
+            "minAmount": 973634355
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
+      "origin": "poll_486",
+      "orderHash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
+      "computedOrderHash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
+      "hashMatch": true,
+      "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 101954359730226230198364846354901272176351819317134897714431213888269629254914,
+      "deadline": 1791450298,
+      "inputToken": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "inputStartAmount": 2500000000000000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+          "startAmount": 999293926,
+          "minAmount": 974311577,
+          "requiredAmountAtHead": 1003363905
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 4293,
+        "secondsToDeadline": 722,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+            "baseStartAmount": 999293926,
+            "cosignerOverrideAmount": 1000861750,
+            "decayedAmount": 1000861750,
+            "exclusivityOverrideAmount": 1003363905,
+            "finalRequiredAmount": 1003363905,
+            "minAmount": 974311577
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
+      "origin": "poll_500",
+      "orderHash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
+      "computedOrderHash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
+      "hashMatch": true,
+      "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 61724749824601201093244526894151902683635981846313559679752338925405493049632,
+      "deadline": 1791450316,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 734843989,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+          "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+          "startAmount": 1824190639024975232272,
+          "minAmount": 1778585873049350851465,
+          "requiredAmountAtHead": 1832339943878666161809
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 4442,
+        "secondsToDeadline": 740,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+            "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+            "baseStartAmount": 1824190639024975232272,
+            "cosignerOverrideAmount": 1827770517584704400806,
+            "decayedAmount": 1827770517584704400806,
+            "exclusivityOverrideAmount": 1832339943878666161809,
+            "finalRequiredAmount": 1832339943878666161809,
+            "minAmount": 1778585873049350851465
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
+      "origin": "poll_552",
+      "orderHash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
+      "computedOrderHash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
+      "hashMatch": true,
+      "swapper": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 1993350580015253175731845152576136727211283886964887599348262466466769171974,
+      "deadline": 1791450371,
+      "inputToken": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "inputStartAmount": 106936505418855255836587,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
+          "startAmount": 2321895323365069623,
+          "minAmount": 2263847940280942882,
+          "requiredAmountAtHead": 2333041639297012138
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 4969,
+        "secondsToDeadline": 795,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
+            "baseStartAmount": 2321895323365069623,
+            "cosignerOverrideAmount": 2327223580346146771,
+            "decayedAmount": 2327223580346146771,
+            "exclusivityOverrideAmount": 2333041639297012138,
+            "finalRequiredAmount": 2333041639297012138,
+            "minAmount": 2263847940280942882
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
+      "origin": "poll_566",
+      "orderHash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
+      "computedOrderHash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
+      "hashMatch": true,
+      "swapper": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 77536470306616182606701782832948393458095599840489291068935780163042908116483,
+      "deadline": 1791450394,
+      "inputToken": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "inputStartAmount": 2417696347325586011498,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
+          "startAmount": 377472077166213729,
+          "minAmount": 375584716780382660,
+          "requiredAmountAtHead": 379497187387425856
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 5115,
+        "secondsToDeadline": 818,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
+            "baseStartAmount": 377472077166213729,
+            "cosignerOverrideAmount": 378550810361522050,
+            "decayedAmount": 378550810361522050,
+            "exclusivityOverrideAmount": 379497187387425856,
+            "finalRequiredAmount": 379497187387425856,
+            "minAmount": 375584716780382660
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
+      "origin": "poll_618",
+      "orderHash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
+      "computedOrderHash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
+      "hashMatch": true,
+      "swapper": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 46697524687976412982653402770402047403402711705483692340931315110349675852803,
+      "deadline": 1791450448,
+      "inputToken": "0xe93237c50d904957cf27e7b1133b510c669c2e74",
+      "inputStartAmount": 1966665961160432734,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+          "recipient": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
+          "startAmount": 1338875382086097112,
+          "minAmount": 1305403497533944684,
+          "requiredAmountAtHead": 1345564814054186281
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 5639,
+        "secondsToDeadline": 872,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+            "recipient": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
+            "baseStartAmount": 1338875382086097112,
+            "cosignerOverrideAmount": 1342209290827118484,
+            "decayedAmount": 1342209290827118484,
+            "exclusivityOverrideAmount": 1345564814054186281,
+            "finalRequiredAmount": 1345564814054186281,
+            "minAmount": 1305403497533944684
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
+      "origin": "poll_654",
+      "orderHash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
+      "computedOrderHash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
+      "hashMatch": true,
+      "swapper": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 70183460838484600590062022476090211893571871195047749832612944008359700949305,
+      "deadline": 1791450487,
+      "inputToken": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "inputStartAmount": 400000000000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+          "recipient": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
+          "startAmount": 1309529687317940544,
+          "minAmount": 1276791445134992030,
+          "requiredAmountAtHead": 1315832124408668500
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 6017,
+        "secondsToDeadline": 911,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+            "recipient": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
+            "baseStartAmount": 1309529687317940544,
+            "cosignerOverrideAmount": 1312550747539818952,
+            "decayedAmount": 1312550747539818952,
+            "exclusivityOverrideAmount": 1315832124408668500,
+            "finalRequiredAmount": 1315832124408668500,
+            "minAmount": 1276791445134992030
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
+      "origin": "poll_751",
+      "orderHash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
+      "computedOrderHash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
+      "hashMatch": true,
+      "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 33216130839346477212522106006904960727943029909692460688430758870360941773057,
+      "deadline": 1791450585,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 2000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+          "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+          "startAmount": 379850335874637877982979,
+          "minAmount": 370354077477771931033405,
+          "requiredAmountAtHead": 381621859455075730642566
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 7001,
+        "secondsToDeadline": 1009,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+            "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+            "baseStartAmount": 379850335874637877982979,
+            "cosignerOverrideAmount": 380670183995088010616025,
+            "decayedAmount": 380670183995088010616025,
+            "exclusivityOverrideAmount": 381621859455075730642566,
+            "finalRequiredAmount": 381621859455075730642566,
+            "minAmount": 370354077477771931033405
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
+      "origin": "poll_754",
+      "orderHash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
+      "computedOrderHash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
+      "hashMatch": true,
+      "swapper": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 61724749824601201093244526894151902683635981846313559679752338925405493049633,
+      "deadline": 1791450587,
+      "inputToken": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "inputStartAmount": 1000000000,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+          "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+          "startAmount": 2473034646695583226527,
+          "minAmount": 2411208780528193645864,
+          "requiredAmountAtHead": 2484894657409089929216
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 7019,
+        "secondsToDeadline": 1011,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+            "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+            "baseStartAmount": 2473034646695583226527,
+            "cosignerOverrideAmount": 2478697912627521126400,
+            "decayedAmount": 2478697912627521126400,
+            "exclusivityOverrideAmount": 2484894657409089929216,
+            "finalRequiredAmount": 2484894657409089929216,
+            "minAmount": 2411208780528193645864
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    },
+    {
+      "dedupKey": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
+      "origin": "poll_872",
+      "orderHash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
+      "computedOrderHash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
+      "hashMatch": true,
+      "swapper": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "cosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "cosignatureValid": true,
+      "recoveredCosigner": "0x4449cd34d1eb1fedcf02a1be3834ffde8e6a6180",
+      "nonce": 65917461808414401996240905404377334928097925146557807135614392610524694516502,
+      "deadline": 1791450705,
+      "inputToken": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "inputStartAmount": 34137084284630724190158,
+      "outputCount": 1,
+      "outputsSummary": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
+          "startAmount": 748820496544230026,
+          "minAmount": 745076394061508876,
+          "requiredAmountAtHead": 753433702079064017
+        }
+      ],
+      "runtimeEvaluation": {
+        "status": "SOFT_OVERRIDE_ACTIVE",
+        "fillableByCaller": true,
+        "isExclusiveFiller": false,
+        "inExclusivityWindow": true,
+        "blocksToDecayStart": 8239,
+        "secondsToDeadline": 1129,
+        "revertReason": null,
+        "overrideBps": 25,
+        "resolvedOutputs": [
+          {
+            "token": "0x0000000000000000000000000000000000000000",
+            "recipient": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
+            "baseStartAmount": 748820496544230026,
+            "cosignerOverrideAmount": 751554815041460366,
+            "decayedAmount": 751554815041460366,
+            "exclusivityOverrideAmount": 753433702079064017,
+            "finalRequiredAmount": 753433702079064017,
+            "minAmount": 745076394061508876
+          }
+        ],
+        "fixedHeadL2Block": 83187873,
+        "fixedHeadTimestamp": 1791449576,
+        "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+      },
+      "diagnostics": {
+        "total_bytes": 1504,
+        "word_aligned": true,
+        "dirty_padding_found": false,
+        "dirty_padding_locations": [],
+        "out_of_bounds_offsets": [],
+        "truncation_detected": false
+      }
+    }
+  ],
+  "certification": "NOT_RUNTIME_FILL_CERTIFIED"
+}
