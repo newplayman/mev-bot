@@ -13,7 +13,6 @@ tests/test_w3leg_state_reader.py -- T010W-E1 同 Hash 池状态与 Rust 报价�
 
 import asyncio
 import os
-import shutil
 import tempfile
 import sys
 from pathlib import Path
@@ -21,6 +20,29 @@ import pytest
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
+
+
+def pytest_configure(config):
+    """配置 pytest 历史临时目录留存策略为 all / 高保留，禁止 pytest 自动 prune"""
+    if hasattr(config, "inicfg"):
+        config.inicfg["tmp_path_retention_policy"] = "all"
+        config.inicfg["tmp_path_retention_count"] = "9999"
+
+
+def _resolve_persistent_sample_dir(prefix: str) -> str:
+    """
+    持久化样本目录解析器：
+    1. 优先使用环境变量 TMPDIR（指向外置盘），若不可用回退至 REPO_ROOT/jobs2/samples；
+    2. 创建唯一样本目录，严禁覆盖历史样本、严禁删除已有内容；
+    3. 退出时绝不执行 rmtree/cleanup，仅记录保留路径。
+    """
+    tmp_env = os.environ.get("TMPDIR")
+    if tmp_env and os.path.exists(tmp_env):
+        base_dir = tmp_env
+    else:
+        base_dir = os.path.join(REPO_ROOT, "jobs2", "samples")
+    os.makedirs(base_dir, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=base_dir)
 
 from tools.shadow.w3leg_state_reader import (
     AbiDecodeError,
@@ -377,7 +399,7 @@ def test_rust_shadow_binary_exact_quotes():
     bin_path, bin_sha = RustShadowBinaryInvoker.resolve_and_verify_binary()
     assert bin_sha == RustShadowBinaryInvoker.EXPECTED_SHA256
 
-    tmp_dir = tempfile.mkdtemp(prefix="w3leg_test_rust_")
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_rust_")
     try:
         p1 = "0x" + "11" * 20
         p2 = "0x" + "22" * 20
@@ -470,7 +492,8 @@ def test_rust_shadow_binary_exact_quotes():
         assert "TAX" in rej_rec.get("reject_reason", "")
 
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        # 严格遵守安全铁律：持久保留外置盘唯一样本，绝不执行 rmtree/cleanup，仅记录保留路径
+        sys.stderr.write(f"[SAFETY_PRESERVE] Retained persistent rust quote sample artifacts at: {tmp_dir}\n")
 
 
 # --------------------------------------------------------------------------------------------------

@@ -19,7 +19,6 @@ tests/test_w3leg_forward_shadow.py -- T010W-A8 前向影子真实调用链测试
 
 import asyncio
 import os
-import shutil
 import tempfile
 import pytest
 import sys
@@ -27,6 +26,30 @@ from pathlib import Path
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
+
+
+def pytest_configure(config):
+    """配置 pytest 历史临时目录留存策略为 all / 高保留，禁止 pytest 自动 prune"""
+    if hasattr(config, "inicfg"):
+        config.inicfg["tmp_path_retention_policy"] = "all"
+        config.inicfg["tmp_path_retention_count"] = "9999"
+
+
+def _resolve_persistent_sample_dir(prefix: str) -> str:
+    """
+    持久化样本目录解析器：
+    1. 优先使用环境变量 TMPDIR（指向外置盘），若不可用回退至 REPO_ROOT/jobs2/samples；
+    2. 创建唯一样本目录，严禁覆盖历史样本、严禁删除已有内容；
+    3. 退出时绝不执行 rmtree/cleanup，仅记录保留路径。
+    """
+    tmp_env = os.environ.get("TMPDIR")
+    if tmp_env and os.path.exists(tmp_env):
+        base_dir = tmp_env
+    else:
+        base_dir = os.path.join(REPO_ROOT, "jobs2", "samples")
+    os.makedirs(base_dir, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=base_dir)
+
 
 from tools.shadow.w3leg_state_reader import (
     KNOWN_V2_FACTORIES,
@@ -51,9 +74,15 @@ from tools.shadow.w3leg_forward_shadow import (
 
 @pytest.fixture
 def clean_scratch():
-    tmp_d = tempfile.mkdtemp(prefix="w3leg_fwd_test_")
-    yield tmp_d
-    shutil.rmtree(tmp_d, ignore_errors=True)
+    """
+    持久化样本目录 fixture：
+    保证所有输出使用外置 TMPDIR 或显式 jobs2 路径，绝不自动清理/删除。
+    退出时仅记录保留路径。
+    """
+    sample_dir = _resolve_persistent_sample_dir(prefix="w3leg_fwd_test_")
+    yield sample_dir
+    # 严格遵守安全铁律：持久保留外置盘唯一样本，绝不执行 rmtree/cleanup，仅记录保留路径
+    sys.stderr.write(f"[SAFETY_PRESERVE] Retained forward shadow sample artifacts at: {sample_dir}\n")
 
 
 # --------------------------------------------------------------------------------------------------
