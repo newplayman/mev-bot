@@ -391,11 +391,11 @@ impl BatchPairFingerprintCache {
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
-                let input = pool_final_quote_input_with_ticks(pipeline, pool, false);
                 bytes.clear();
                 bytes.extend_from_slice(b"rh-pool-quote-input-v3\0");
-                let ticks = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| &local.window.ticks);
-                serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, depth: 0 })
+                let state = pipeline.store.states.get(&pool);
+                let window = pipeline.lss.windows.get(&pid_key(&pool));
+                serde_json::to_writer(&mut bytes, &DirectPoolQuoteInput { pool, state, window })
                     .expect("quote-input snapshot uses JSON-safe explicit fields");
                 pool_text.insert(pool, (pool.to_hex(), format!("{pool:?}")));
                 pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
@@ -431,9 +431,7 @@ fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Valu
     pool_final_quote_input_with_ticks(pipeline, pool, true)
 }
 
-/// Preserve the original Value map's key ordering and bytes, replacing only the ticks leaf with
-/// a streaming serializer. Each net retains its original lossless decimal-string representation.
-/// This borrows an immutable current-frame tick map; no quote, state or cache lifetime changes.
+#[cfg(test)]
 struct PoolQuoteInputView<'a> {
     value: &'a serde_json::Value,
     ticks: Option<&'a rh_quote::tick_window::SharedTicks>,
@@ -450,6 +448,7 @@ impl serde::Serialize for QuoteTicksView<'_> {
         seq.end()
     }
 }
+#[cfg(test)]
 impl serde::Serialize for PoolQuoteInputView<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
@@ -468,6 +467,145 @@ impl serde::Serialize for PoolQuoteInputView<'_> {
     }
 }
 
+struct DirectStateProjection<'a>(&'a rh_core::amm_state::PoolState);
+impl serde::Serialize for DirectStateProjection<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(13))?;
+        map.serialize_entry("block_number", &self.0.block_number)?;
+        match self.0.liquidity {
+            Some(l) => {
+                if l <= ruint::aliases::U256::from(crate::types::JS_MAX_SAFE_INT) {
+                    map.serialize_entry("liquidity", &l.to::<u64>())?;
+                } else {
+                    map.serialize_entry("liquidity", &l.to_string())?;
+                }
+            }
+            None => map.serialize_entry("liquidity", &Option::<()>::None)?,
+        }
+        map.serialize_entry("log_index", &self.0.log_index)?;
+        map.serialize_entry("logs_in_block", &self.0.logs_in_block)?;
+        map.serialize_entry("pool", &self.0.pool.to_hex())?;
+        map.serialize_entry("price", &crate::types::format_hex_float(self.0.price))?;
+        match &self.0.reserve0 {
+            Some(r) => map.serialize_entry("reserve0", &r.to_string())?,
+            None => map.serialize_entry("reserve0", &Option::<()>::None)?,
+        }
+        match &self.0.reserve1 {
+            Some(r) => map.serialize_entry("reserve1", &r.to_string())?,
+            None => map.serialize_entry("reserve1", &Option::<()>::None)?,
+        }
+        match &self.0.sqrt_price_x96 {
+            Some(s) => map.serialize_entry("sqrt_price_x96", &s.to_string())?,
+            None => map.serialize_entry("sqrt_price_x96", &Option::<()>::None)?,
+        }
+        map.serialize_entry("tick", &self.0.tick)?;
+        match &self.0.tx_hash {
+            Some(h) => map.serialize_entry("tx_hash", &crate::types::format_b256(h))?,
+            None => map.serialize_entry("tx_hash", &Option::<()>::None)?,
+        }
+        map.serialize_entry("updated_wall_utc", &crate::types::format_hex_float(self.0.updated_wall_utc))?;
+        map.serialize_entry("venue", &self.0.venue.to_string())?;
+        map.end()
+    }
+}
+
+struct DirectPoolState<'a>(&'a rh_core::amm_state::PoolState);
+impl serde::Serialize for DirectPoolState<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(5))?;
+        let pair = [
+            crate::types::format_address(&self.0.pair.0),
+            crate::types::format_address(&self.0.pair.1),
+        ];
+        map.serialize_entry("pair", &pair)?;
+        map.serialize_entry("state_projection", &DirectStateProjection(self.0))?;
+        map.serialize_entry("updated_local_monotonic_ns", &self.0.updated_local_monotonic_ns)?;
+        map.serialize_entry("v4_swap_fee_ofz", &self.0.v4_swap_fee_ofz)?;
+        map.serialize_entry("v4_swap_fee_zfo", &self.0.v4_swap_fee_zfo)?;
+        map.end()
+    }
+}
+
+struct DirectQuoteWindow<'a>(&'a LocalTickWindow);
+impl serde::Serialize for DirectQuoteWindow<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(23))?;
+        map.serialize_entry("applied_event_max_block", &self.0.applied_event_max_block)?;
+        map.serialize_entry("fee_last_confirmed_monotonic_ns", &self.0.fee_last_confirmed_monotonic_ns)?;
+        map.serialize_entry("fee_pips", &self.0.fee_pips)?;
+        map.serialize_entry("fee_source", &self.0.fee_source)?;
+        map.serialize_entry("init_reason", &self.0.init_reason)?;
+        map.serialize_entry("initialized", &self.0.initialized)?;
+        map.serialize_entry("last_refresh_block", &self.0.last_refresh_block)?;
+        map.serialize_entry("last_refresh_monotonic_ns", &self.0.last_refresh_monotonic_ns)?;
+        match &self.0.liquidity {
+            Some(v) => { let s = v.to_string(); map.serialize_entry("liquidity", &s)?; },
+            None => map.serialize_entry("liquidity", &Option::<()>::None)?,
+        }
+        map.serialize_entry("max_observed_tick", &self.0.max_observed_tick)?;
+        map.serialize_entry("min_observed_tick", &self.0.min_observed_tick)?;
+        map.serialize_entry("onchain_fee_attempted", &self.0.onchain_fee_attempted)?;
+        map.serialize_entry("onchain_fee_margin_pips", &self.0.onchain_fee_margin_pips)?;
+        map.serialize_entry("onchain_fee_pips", &self.0.onchain_fee_pips)?;
+        map.serialize_entry("onchain_fee_required", &self.0.onchain_fee_required)?;
+        map.serialize_entry("pinned_block", &self.0.pinned_block)?;
+        map.serialize_entry("revision", &self.0.revision)?;
+        match &self.0.sqrt_price_x96 {
+            Some(v) => { let s = v.to_string(); map.serialize_entry("sqrt_price_x96", &s)?; },
+            None => map.serialize_entry("sqrt_price_x96", &Option::<()>::None)?,
+        }
+        map.serialize_entry("tick", &self.0.tick)?;
+        map.serialize_entry("tick_spacing", &self.0.tick_spacing)?;
+        map.serialize_entry("ticks", &QuoteTicksView(&self.0.ticks))?;
+        map.serialize_entry("v4_lp_fee", &self.0.v4_lp_fee)?;
+        map.serialize_entry("v4_protocol_fee", &self.0.v4_protocol_fee)?;
+        map.end()
+    }
+}
+
+struct DirectLocalWindow<'a>(&'a LocalWindow);
+impl serde::Serialize for DirectLocalWindow<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(4))?;
+        map.serialize_entry("coverage_valid", &self.0.coverage_valid)?;
+        map.serialize_entry("covered_through_block", &self.0.covered_through_block)?;
+        match self.0.last_fee_event_id {
+            Some((b, l)) => map.serialize_entry("last_fee_event_id", &[b, l])?,
+            None => map.serialize_entry("last_fee_event_id", &Option::<()>::None)?,
+        }
+        map.serialize_entry("quote_window", &DirectQuoteWindow(&self.0.window))?;
+        map.end()
+    }
+}
+
+struct DirectPoolQuoteInput<'a> {
+    pool: PoolId,
+    state: Option<&'a rh_core::amm_state::PoolState>,
+    window: Option<&'a LocalWindow>,
+}
+
+impl serde::Serialize for DirectPoolQuoteInput<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(3))?;
+        map.serialize_entry("pool", &self.pool.to_hex())?;
+        match self.state {
+            Some(s) => map.serialize_entry("state", &DirectPoolState(s))?,
+            None => map.serialize_entry("state", &Option::<()>::None)?,
+        }
+        match self.window {
+            Some(w) => map.serialize_entry("window", &DirectLocalWindow(w))?,
+            None => map.serialize_entry("window", &Option::<()>::None)?,
+        }
+        map.end()
+    }
+}
+
+#[cfg(test)]
 fn pool_final_quote_input_with_ticks(pipeline: &Pipeline, pool: PoolId, include_ticks: bool) -> serde_json::Value {
     let state = pipeline.store.states.get(&pool).map(|state| serde_json::json!({
         "state_projection":crate::types::serialize_pool_state(state),
@@ -3658,14 +3796,46 @@ mod block_final_tests {
         for trial in 0..8 {
             let start=std::time::Instant::now();let mut old=Vec::new();
             for _ in 0..42 {old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();std::hint::black_box(&old);}
-            let old_ns=start.elapsed().as_nanos();let start=std::time::Instant::now();let mut new=Vec::new();
+            let old_ns=start.elapsed().as_nanos();
+            let start=std::time::Instant::now();let mut new=Vec::new();
             for _ in 0..42 {
                 let base=pool_final_quote_input_with_ticks(&p,pool,false);
                 new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&p.lss.windows[&pid_key(&pool)].window.ticks),depth:0}).unwrap();
                 std::hint::black_box(&new);
             }
-            let new_ns=start.elapsed().as_nanos();assert_eq!(old,new);
-            eprintln!("STREAM_FP_BENCH trial={trial} ticks=2000 repeated_pool_inputs=42 old_ns={old_ns} new_ns={new_ns} bytes={}",old.len());
+            let new_ns=start.elapsed().as_nanos();
+            let start=std::time::Instant::now();let mut direct=Vec::new();
+            for _ in 0..42 {
+                let state = p.store.states.get(&pool);
+                let window = p.lss.windows.get(&pid_key(&pool));
+                direct = serde_json::to_vec(&DirectPoolQuoteInput{pool,state,window}).unwrap();
+                std::hint::black_box(&direct);
+            }
+            let direct_ns=start.elapsed().as_nanos();
+            assert_eq!(old,new);
+            assert_eq!(old,direct);
+            eprintln!("STREAM_FP_BENCH trial={trial} ticks=2000 repeat=42 old_ns={old_ns} baseline_39f4_ns={new_ns} direct_ns={direct_ns} speedup_vs_39f4={:.2}x", (new_ns as f64)/(direct_ns as f64));
+        }
+        // Small window benchmark (10 ticks, typical active Uniswap V3 concentrated liquidity)
+        p.lss.windows.get_mut(&pid_key(&pool)).unwrap().window.ticks.clear();
+        for tick in -5..5 { p.lss.windows.get_mut(&pid_key(&pool)).unwrap().window.ticks.insert(tick*60, i128::from(tick)*1000000000); }
+        for trial in 0..5 {
+            let start=std::time::Instant::now();
+            for _ in 0..100 {
+                let base=pool_final_quote_input_with_ticks(&p,pool,false);
+                let out=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&p.lss.windows[&pid_key(&pool)].window.ticks),depth:0}).unwrap();
+                std::hint::black_box(&out);
+            }
+            let baseline_39f4_ns=start.elapsed().as_nanos();
+            let start=std::time::Instant::now();
+            for _ in 0..100 {
+                let state = p.store.states.get(&pool);
+                let window = p.lss.windows.get(&pid_key(&pool));
+                let out = serde_json::to_vec(&DirectPoolQuoteInput{pool,state,window}).unwrap();
+                std::hint::black_box(&out);
+            }
+            let direct_ns=start.elapsed().as_nanos();
+            eprintln!("SMALL_WIN_BENCH trial={trial} ticks=10 repeat=100 baseline_39f4_ns={baseline_39f4_ns} direct_ns={direct_ns} speedup_vs_39f4={:.2}x", (baseline_39f4_ns as f64)/(direct_ns as f64));
         }
     }
 
@@ -3733,6 +3903,71 @@ mod block_final_tests {
         let fee_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
         assert_ne!(age_changed,fee_changed,"logged V4 direction fee is used by leg quoting");
     }
+
+    #[test]
+    fn direct_quote_input_strictly_matches_old_bytes_and_edges() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        let pool=PoolId::Address([0xbb;20]);
+        let special_floats = [
+            0.0f64, -0.0f64, 1.0f64, -1.0f64,
+            f64::INFINITY, f64::NEG_INFINITY, f64::NAN,
+            1e-300f64, 1e300f64, f64::MIN_POSITIVE, f64::MAX,
+        ];
+        let special_u256 = [
+            ruint::aliases::U256::ZERO,
+            ruint::aliases::U256::from(1u64),
+            ruint::aliases::U256::from(crate::types::JS_MAX_SAFE_INT - 1),
+            ruint::aliases::U256::from(crate::types::JS_MAX_SAFE_INT),
+            ruint::aliases::U256::from(crate::types::JS_MAX_SAFE_INT + 1),
+            ruint::aliases::U256::MAX,
+        ];
+        // 1. None state, None window
+        {
+            let old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();
+            let direct=serde_json::to_vec(&DirectPoolQuoteInput{pool,state:None,window:None}).unwrap();
+            assert_eq!(old,direct,"None state and window");
+        }
+        // 2. State permutations with special floats & u256
+        p.apply_log_state(&sync(0xbb, 1, 2000));
+        for &flt in &special_floats {
+            for &liq in &special_u256 {
+                {
+                    let state = p.store.states.get_mut(&pool).unwrap();
+                    state.price = flt;
+                    state.updated_wall_utc = flt;
+                    state.liquidity = Some(liq);
+                    state.reserve0 = Some(liq);
+                    state.reserve1 = Some(liq);
+                    state.sqrt_price_x96 = Some(liq);
+                    state.tick = Some(-42);
+                    state.tx_hash = Some([0xab; 32]);
+                }
+                let old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();
+                let direct=serde_json::to_vec(&DirectPoolQuoteInput{pool,state:p.store.states.get(&pool),window:None}).unwrap();
+                assert_eq!(old,direct,"flt={flt:?} liq={liq}");
+            }
+        }
+        // 3. Window permutations with all tick shapes
+        for shape in 0..64 {
+            let mut win=LocalTickWindow{initialized:shape%2==0,pinned_block:Some(100+shape),revision:shape,..Default::default()};
+            win.liquidity = Some(special_u256[shape as usize % special_u256.len()]);
+            win.sqrt_price_x96 = Some(special_u256[(shape as usize + 1) % special_u256.len()]);
+            win.tick = Some(shape as i32 - 32);
+            for t in 0..shape {
+                win.ticks.insert((t as i32)*60, i128::from(t)*1_000_000_000_000_000_000);
+            }
+            let mut local = LocalWindow::new(win);
+            local.coverage_valid = shape%3==0;
+            local.covered_through_block = Some(1000+shape);
+            if shape%2==0 { local.last_fee_event_id = Some((500+shape, shape*2)); }
+            p.lss.windows.insert(pid_key(&pool), local);
+            let old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();
+            let direct=serde_json::to_vec(&DirectPoolQuoteInput{pool,state:p.store.states.get(&pool),window:p.lss.windows.get(&pid_key(&pool))}).unwrap();
+            assert_eq!(old,direct,"shape={shape}");
+        }
+    }
+
 
     fn canonical_empty(block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
         let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
