@@ -1,10 +1,10 @@
-[DONE] T-007 首版离线反事实分析
-结论：OP WETH/WETH pair冻结30日窗口已有120条事件，但本地日志尾至block 157940999、冻结头157947629；120条均未见三档目标的实际毛差。
-机会证据：21:17快照298/801笔详情中窗口覆盖8条、严格sender/fee完整4条；三档静态条件均0；另两笔异币代理差也低于X。
-下一步：有限只读影子验证；接入全部74pair分页，3同币先计算，71异币事件与估值缺口并列；不把局部0当全OP零收益。
-资源：实际4次PRO GET含1误重复，唯一异币样本2；无新增待批。801采集未能安全暂停，继续共享0.1RPS。
+[DONE] T-007 首版离线反事实分析（覆盖更新）
+结论：3个WETH/WETH pair已捕获129条窗口事件，三档阈值的零费毛差诊断均0；e288冻结头前6630块尾段待补。
+机会证据：e288 120、294a 9、64a 0；后两页跨起点但独立完整性未核，71异币估值未知；另2笔异币已知费后代理差也低于X。
+下一步：有限只读影子验证；全部74pair覆盖最高优先（21:38快照53首页/21待查）；不把同币局部0当全OP零收益。
+资源：实际4次PRO GET含1误重复，异币unique样本2；801未能安全暂停，继续共享0.1RPS，无新增待批。
 
-验证命令与输出：
+验证命令与输出（首版历史快照，采集随后继续）：
 
 ```text
 $ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. pytest -q tests/research_base/test_analyze_op_t007.py
@@ -20,7 +20,7 @@ all_captured_R010_details=298/801; recent_detail_count=8; recent_strict_sender_f
 each target (0.0001/0.0003/0.001 WETH): observed event gross>=X=0/120; strict sender+fee rows=4; static_condition_count=0; X*count/30=WETH/day scenario=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
 ```
 
-证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；cross-asset详情摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/candidate_summary.json`，原始详情/transfer raw同目录 `selected-tx-detail/`。离线分析生成时已抓取298/801详情（剩余503尚未完成）；日志尾段未覆盖冻结头，因此120条是部分窗口下界。T004 factory清单74 pair中3 WETH/WETH、71 WETH→非WETH；异币raw输出不可直接换算。两笔异币候选成功详情的 `tx.from` 直接WETH净流扣API reported gas+L1 fee后分别为0.000000350686及0.000000004583 WETH，均远低于最小X；它们是样本观察，不外推日利或策略收益。第一次详情API标记overflow，已用一次 `token-transfers` endpoint补全11条、cursor耗尽；第二笔7条inline完整。四次PRO GET全成功，包含同一第二hash的一次意外重复详情（如实列 ledger ID，唯一样本仍为2笔），没有继续调用。手续费只作tx.from direct WETH−reported fee proxy，内部native/operator成本未核。严格数要求阈值前至少两个实测区块及对应lot source cap；当前普遍证据缺失。继续有限只读影子验证，当前不支持实现/放行策略；helper实际手续费、换路、滑点与OP部署/成功receipt未确认。
+证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；同币三pair零费毛差摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`；cross-asset详情摘要 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/candidate_summary.json`。截至离线同币摘要时间2026-10-08T21:34:15Z，R-010详情已捕获364/801；e288窗口数据120条但冻结头前6630区块缺口。另截至T-003b状态2026-10-08T21:38:11Z，首屏已完成53/74（29 empty_page_unproven、22 boundary_reached、2 needs_more_pages、21 pending_first_page；0 consecutive failures）。pair294a窗口9条、pair64a窗口0条，两者首页最旧条目均早于窗口起点；可记为“API源窗口已跨越起点”，但独立完整性未核。总129条仅为现有捕获诊断；其余71个异币输出尚未定价。T004 factory清单74 pair中3 WETH/WETH、71 WETH→非WETH；异币raw输出不可直接换算。两笔异币候选成功详情的 `tx.from` 直接WETH净流扣API reported gas+L1 fee后分别为0.000000350686及0.000000004583 WETH，均远低于最小X；它们是样本观察，不外推日利或策略收益。第一次详情API标记overflow，已用一次 `token-transfers` endpoint补全11条、cursor耗尽；第二笔7条inline完整。四次PRO GET全成功，包含同一第二hash的一次意外重复详情（如实列 ledger ID，唯一样本仍为2笔），没有继续调用。手续费只作tx.from direct WETH−reported fee proxy，内部native/operator成本未核。严格数要求阈值前至少两个实测区块及对应lot source cap；当前普遍证据缺失。继续有限只读影子验证，当前不支持实现/放行策略；helper实际手续费、换路、滑点与OP部署/成功receipt未确认。
 
 两笔候选方法结果：
 
