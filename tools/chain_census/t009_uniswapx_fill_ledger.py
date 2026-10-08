@@ -435,6 +435,7 @@ def process_and_dedup_logs(raw_logs: List[Dict[str, Any]]) -> Tuple[List[Decoded
 def analyze_api_poll_stream(
     poll_records: List[Dict[str, Any]],
     initial_sample_orders: Optional[List[Dict[str, Any]]] = None,
+    initial_observed_epoch: Optional[float] = None,
 ) -> Tuple[Dict[str, ApiOrderRecord], Dict[str, ApiOrderRecord], Dict[str, Any]]:
     """
     Analyzes API poll stream and initial order sample separately without false duplicate counts.
@@ -460,8 +461,8 @@ def analyze_api_poll_stream(
                 nonce=str(ord_dict.get("nonce", "")),
                 created_at=ord_dict.get("createdAt"),
                 deadline=ord_dict.get("deadline"),
-                first_seen_epoch=float(ord_dict.get("createdAt") or 0.0),
-                last_seen_epoch=float(ord_dict.get("createdAt") or 0.0),
+                first_seen_epoch=initial_observed_epoch, # Primary fix: createdAt is not acquisition time.
+                last_seen_epoch=initial_observed_epoch,
                 seen_poll_count=0,
                 cosigner_decay_start_block=cosigner_data.get("decayStartBlock"),
                 cosigner_exclusive_filler=clean_hex(cosigner_data.get("exclusiveFiller", "")),
@@ -1229,9 +1230,21 @@ def run_reconciliation(
                     except json.JSONDecodeError:
                         continue
 
+    # Primary correction: initial acquisition comes from actual HTTP metadata,
+    # never API createdAt. Missing capture metadata leaves acquisition UNKNOWN.
+    initial_observed_epoch = None
+    if injected_poll_records is None and paths.get("sources_dir"):
+        meta_path = os.path.join(paths["sources_dir"], "initial_orders_http_metadata.json")
+        if os.path.isfile(meta_path):
+            with open(meta_path, encoding="utf-8") as f:
+                meta = json.load(f)
+            acquired = meta.get("finished_epoch")
+            if type(acquired) in (int, float) and acquired > 0:
+                initial_observed_epoch = float(acquired)
     initial_orders, pollstream_orders, api_stats = analyze_api_poll_stream(
         poll_records=poll_records,
         initial_sample_orders=initial_sample_orders,
+        initial_observed_epoch=initial_observed_epoch,
     )
 
     # Combine API orders (initial sample orders + pollstream orders deduped by hash)

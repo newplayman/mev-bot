@@ -470,3 +470,16 @@ def test_real_sample_and_frozen_manifest():
         rep_json = json.load(f)
     assert rep_json["reactor_address"] == REACTOR_ADDRESS_CANONICAL
     assert rep_json["dynamic_verdicts"]["overall_summary"]["production_closure_certified"] is False
+
+def test_primary_initial_created_at_is_not_observation_time():
+    from tools.chain_census.t009_uniswapx_fill_ledger import analyze_api_poll_stream
+    sample = {"orderHash": "0x"+"12"*32, "createdAt": 10, "chainId": 4663, "orderType": "Dutch_V3"}
+    initial, _, _ = analyze_api_poll_stream([], [sample], initial_observed_epoch=20.25)
+    row = initial[sample["orderHash"]]
+    assert row.created_at == 10 and row.first_seen_epoch == 20.25 and row.last_seen_epoch == 20.25
+
+def test_primary_initial_missing_http_clock_unknown():
+    from tools.chain_census.t009_uniswapx_fill_ledger import analyze_api_poll_stream
+    sample = {"orderHash": "0x"+"12"*32, "createdAt": 10, "chainId": 4663, "orderType": "Dutch_V3"}
+    initial, _, _ = analyze_api_poll_stream([], [sample])
+    assert initial[sample["orderHash"]].first_seen_epoch is None

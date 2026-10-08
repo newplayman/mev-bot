@@ -139,3 +139,5 @@ event Fill(bytes32 indexed orderHash, address indexed filler, address indexed sw
 - **存证标签**: `T009_uniswapxfillledger`
 - **输入文件 SHA-256 存证已完全固化**
 - **生产闭环认证**: 明确标为 `production_closure_certified = False`
+
+二级更正：initial订单创建时间1791449328不是我方首见；实际HTTP首次收完1791449363.430625，初始样本左删失。缺失HTTP时钟保留UNKNOWN。first_seen/last_seen报告已按HTTP元数据更正，其余31订单/20Fill/18匹配等本冻结前缀数字保持。源码、输入与报告均由二级补存/提交。
