@@ -266,8 +266,7 @@ def test_observer_nitro_log_guard_fail_closed(persistent_test_dir: Path) -> None
     obs.record_node_frame(head, recv_mono=t_now - 0.1, recv_wall=w_now - 0.1)
 
     # 1. Missing log file -> fail closed
-    if log_file.exists():
-        log_file.unlink()
+    obs.node_log_file = str(log_file.with_name("missing_test_log_guard.log"))
     ev = obs.evaluate()
     assert ev["healthy"] is False
     assert ev["fail_closed"] is True
@@ -275,6 +274,7 @@ def test_observer_nitro_log_guard_fail_closed(persistent_test_dir: Path) -> None
 
     # 2. Behind/Backlog in log -> fail closed
     log_payload = {"matched_lines": 3, "source_error": False, "observed_epoch": time.time()}
+    obs.node_log_file = str(log_file)
     log_file.write_text(f"behind backlog {json.dumps(log_payload)}\n")
     ev_behind = obs.evaluate()
     assert ev_behind["healthy"] is False
@@ -567,10 +567,18 @@ def test_supervisor_preflight_and_bounds(persistent_test_dir: Path) -> None:
     with pytest.raises(RuntimeError, match="PREFLIGHT_FAIL_P4_WINDOW_EXISTS"):
         sup.preflight_check()
 
-    p4_file.unlink()
-
-    # Preflight passes when clean
+    # Missing feed-source proof is fail-closed even when the local port is free.
     assert check_port_free("127.0.0.1", sup.port) is True
+    no_p4_sup = Supervisor(
+        work_dir=work_dir / "no_p4_workdir",
+        p4_path=work_dir / "P4_WINDOW_ABSENT",
+        target_duration_s=7200.0,
+        port=get_ephemeral_port(),
+        disk_check_path="/Volumes/My Passport",
+        test_mode=True,
+    )
+    with pytest.raises(RuntimeError, match="PREFLIGHT_FAIL_FEED_NOT_ZERO_OR_UNKNOWN"):
+        no_p4_sup.preflight_check()
 
     # Hard ceiling check: duration must not exceed 2026-10-09T00:30Z
     assert sup.deadline_epoch <= HARD_CEILING_UTC_EPOCH
@@ -815,8 +823,10 @@ def test_negative_feed_zero_unknown_ps_ss_refusal(monkeypatch: pytest.MonkeyPatc
             return sp_mod.CompletedProcess(args=cmd, returncode=1, stdout="", stderr="ps failed")
         return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
 
+    ips = ["104.20.46.209", "104.20.24.117", "172.66.147.70"]
+    proof = {"source": "retained FEEDZERO command record", "timestamp_utc": "2026-10-08T15:08:06Z", "scope": "observed feed IPs", "command": "ss -tanp | grep existing feed IPs", "known_feed_ips": ips}
     monkeypatch.setattr(subprocess, "run", fake_run_ps_fail)
-    ok, reason, details = check_current_feed_zero()
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
     assert ok is False
     assert "PS_COMMAND_FAILED" in reason
     assert details["ps_status"] == "PS_NONZERO_EXIT_1"
@@ -825,13 +835,151 @@ def test_negative_feed_zero_unknown_ps_ss_refusal(monkeypatch: pytest.MonkeyPatc
     def fake_run_ss_fail(*args: Any, **kwargs: Any) -> Any:
         cmd = args[0] if args else kwargs.get("args")
         if cmd and cmd[0] == "ps":
-            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="clean_ps_output", stderr="")
+            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="1234 /usr/bin/python", stderr="")
         return sp_mod.CompletedProcess(args=cmd, returncode=127, stdout="", stderr="ss command not found")
 
     monkeypatch.setattr(subprocess, "run", fake_run_ss_fail)
-    ok2, reason2, details2 = check_current_feed_zero(allow_external_attestation=False)
+    ok2, reason2, details2 = check_current_feed_zero(ips, allow_external_attestation=False, source_proof=proof)
     assert ok2 is False
     assert "UNKNOWN_SOCKET_STATE_CANNOT_VERIFY_ZERO_FAILCLOSED" in reason2
+
+
+def test_feed_socket_ownership_requires_proof_and_exact_nitro(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess as sp_mod
+
+    ips = ["104.20.0.0/16", "172.66.0.0/16"]
+    proof = {"source": "retained read-only command record", "timestamp_utc": "2026-10-08T15:08:06Z", "scope": "observed feed IP ranges", "command": "ss -tanp | grep existing feed IP ranges", "known_feed_ips": ips}
+
+    def install_outputs(ps_output: str, ss_output: str, ss_code: int = 0) -> None:
+        def fake_run(cmd: List[str], **kwargs: Any) -> Any:
+            if cmd[0] == "ps":
+                return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout=ps_output, stderr="")
+            return sp_mod.CompletedProcess(args=cmd, returncode=ss_code, stdout=ss_output, stderr="")
+        monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert check_current_feed_zero(None, source_proof=proof)[0] is False
+
+    # An existing Nitro-owned socket is allowed only when ss PID and ps executable agree.
+    socket = "ESTAB 0 0 172.31.19.150:46382 172.66.147.70:443 users:((\"nitro\",pid=409016,fd=3588))"
+    install_outputs("409016 /usr/bin/nitro\n", socket)
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
+    assert ok is True
+    assert details["nitro_socket_count"] == 1
+
+    # A process containing the word nitro in another executable is not trusted.
+    install_outputs("409016 /usr/bin/not-nitro-helper\n", socket)
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
+    assert ok is False and "NON_NITRO" in reason
+
+    # A matching socket without ss PID ownership evidence is unknown and fail-closed.
+    install_outputs("409016 /usr/bin/nitro\n", "ESTAB 0 0 172.31.19.150:46382 172.66.147.70:443 users:((\"nitro\",fd=3588))")
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
+    assert ok is False and "UNKNOWN_FEED_SOCKET_OWNER" in reason
+
+    install_outputs("409016 /usr/bin/nitro\n", "", ss_code=127)
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
+    assert ok is False and "UNKNOWN_SOCKET_STATE" in reason
+
+
+@pytest.mark.asyncio
+async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(persistent_test_dir: Path) -> None:
+    """Unpacks the delivery layout and exercises real supervisor/child processes over loopback only."""
+    import tarfile
+    import websockets
+
+    package_root = persistent_test_dir / "packaged_supervisor_e2e"
+    package_root.mkdir(parents=True, exist_ok=True)
+    archive = package_root / "nodeonly_bundle.tar.gz"
+    proof_source = persistent_test_dir / "feed_source_proof_fixture.json"
+    feed_ips = ["104.20.46.209", "104.20.24.117", "172.66.147.70"]
+    proof_source.write_text(json.dumps({
+        "source": "test fixture derived from retained read-only evidence",
+        "timestamp_utc": "2026-10-08T15:08:06Z", "scope": "known feed ranges",
+        "command": "sudo ss -tanp | grep -E '104\\.20\\.|172\\.66\\.|feed' || true", "known_feed_ips": feed_ips,
+    }), encoding="utf-8")
+    source_files = [
+        "nodeonly_health_watch.py", "nodeonly_log_summary.py", "nodeonly_rpc_gate.py",
+        "nodeonly_supervisor.py", "nodeonly_stop.py",
+    ]
+    with tarfile.open(archive, "w:gz") as bundle:
+        for name in source_files:
+            bundle.add(Path("tools/chain_census") / name, arcname=f"tools/chain_census/{name}")
+        bundle.add(proof_source, arcname="feed_source_proof.json")
+    with tarfile.open(archive, "r:gz") as bundle:
+        bundle.extractall(package_root, filter="data")
+
+    ws_port, upstream_port, gate_port = get_ephemeral_port(), get_ephemeral_port(), get_ephemeral_port()
+    upstream_srv = HTTPServer(("127.0.0.1", upstream_port), MockUpstreamHandler)
+    threading.Thread(target=upstream_srv.serve_forever, daemon=True).start()
+    p4_path = package_root / "P4_WINDOW_ABSENT"
+    mock_log = package_root / "mock_nitro.log"
+    mock_log.write_text("nitro synced normally\n", encoding="utf-8")
+    proof_path = package_root / "feed_source_proof.json"
+    fake_bin = package_root / "fake_bin"
+    fake_bin.mkdir()
+    import shutil
+    real_ps = shutil.which("ps")
+    assert real_ps is not None
+    (fake_bin / "ps").write_text(
+        f"#!{sys.executable}\nimport subprocess, sys\n"
+        "if '-eo' in sys.argv: print('1234 /usr/bin/python')\n"
+        f"else: sys.exit(subprocess.call([{real_ps!r}, *sys.argv[1:]]))\n",
+        encoding="utf-8",
+    )
+    (fake_bin / "ss").write_text(f"#!{sys.executable}\nprint('State Recv-Q Send-Q Local Address:Port Peer Address:Port Process')\n", encoding="utf-8")
+    (fake_bin / "ps").chmod(0o755)
+    (fake_bin / "ss").chmod(0o755)
+    env = {**os.environ, "PATH": str(fake_bin) + os.pathsep + os.environ.get("PATH", "")}
+    headers = 0
+
+    async def fake_node(websocket: Any) -> None:
+        nonlocal headers
+        request = json.loads(await websocket.recv())
+        await websocket.send(json.dumps({"jsonrpc": "2.0", "id": request.get("id", 1), "result": "0xfeed"}))
+        while True:
+            headers += 1
+            number = headers
+            head = {"jsonrpc": "2.0", "method": "eth_subscription", "params": {"subscription": "0xfeed", "result": {
+                "number": hex(number), "hash": "0x" + f"{number:02x}" * 32,
+                "parentHash": "0x" + f"{max(0, number - 1):02x}" * 32, "timestamp": hex(int(time.time())),
+            }}}
+            await websocket.send(json.dumps(head))
+            await asyncio.sleep(0.2)
+
+    async with websockets.serve(fake_node, "127.0.0.1", ws_port):
+        supervisor = package_root / "tools/chain_census/nodeonly_supervisor.py"
+        proc = subprocess.Popen([
+            sys.executable, str(supervisor), "--work-dir", str(package_root), "--p4-path", str(p4_path),
+            "--node-ws", f"ws://127.0.0.1:{ws_port}", "--upstream-rpc", f"http://127.0.0.1:{upstream_port}",
+            "--port", str(gate_port), "--duration-s", "30", "--prep-margin-s", "0", "--test-mode",
+            "--mock-log-file", str(mock_log), "--feed-source-proof", str(proof_path),
+            "--disk-check-path", "/Volumes/My Passport",
+        ], cwd=package_root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            ready_path = package_root / "gate_readiness.json"
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and not ready_path.exists() and proc.poll() is None:
+                await asyncio.sleep(0.1)
+            assert proc.poll() is None, (proc.stdout.read() if proc.stdout else "supervisor exited")
+            readiness = json.loads(ready_path.read_text(encoding="utf-8"))
+            assert readiness["gate_bound"] is True and readiness["healthy_observed"] is True
+            payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": "0x1", "data": "0x"}, "latest"]}).encode()
+            request = urllib.request.Request(f"http://127.0.0.1:{gate_port}", data=payload, headers={"content-type": "application/json"})
+            with urllib.request.urlopen(request, timeout=3) as response:
+                assert json.loads(response.read())["result"] == "0x0"
+            stop = subprocess.run([
+                sys.executable, str(package_root / "tools/chain_census/nodeonly_stop.py"), "--work-dir", str(package_root),
+            ], cwd=package_root, env=env, capture_output=True, text=True, timeout=15)
+            assert stop.returncode == 0, stop.stdout + stop.stderr
+            assert proc.wait(timeout=5) == 1
+            final = json.loads((package_root / "gate_final.json").read_text(encoding="utf-8"))
+            assert final["reason"] == "INTERRUPT_SIGNAL_15"
+            assert final["children"] and all(child["exit"] is not None for child in final["children"].values())
+        finally:
+            if proc.poll() is None:
+                proc.send_signal(15)
+                proc.wait(timeout=10)
+            upstream_srv.shutdown()
 
 
 def test_negative_safe_stop_no_p4_touch(persistent_test_dir: Path) -> None:
@@ -982,4 +1130,3 @@ def test_negative_recheck_health_immediately_before_forward(persistent_test_dir:
     # Calling upstream must re-check health and abort
     with pytest.raises(RuntimeError, match="GATE_CLOSED_BEFORE_UPSTREAM_FORWARD"):
         gate.upstream(b'{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}')
-

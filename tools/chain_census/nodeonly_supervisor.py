@@ -21,8 +21,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
+import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -68,6 +71,7 @@ def check_current_feed_zero(
     known_feed_ips: Optional[List[str]] = None,
     allow_external_attestation: bool = False,
     external_attestation_file: Optional[Path] = None,
+    source_proof: Optional[Dict[str, Any]] = None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """Checks that no processes on local node are directly connecting to official feed domain or IPs.
 
@@ -88,24 +92,60 @@ def check_current_feed_zero(
         "offenders": [],
         "socket_matches": [],
         "attestation_used": False,
+        "source_proof": source_proof,
+        "known_feed_ips": known_feed_ips or [],
+        "matched_socket_count": 0,
+        "nitro_socket_count": 0,
+        "unknown_owner_count": 0,
     }
+
+    # Empty/absent IP evidence cannot establish that all relevant sockets were checked.
+    if not known_feed_ips or not isinstance(source_proof, dict):
+        details["ps_status"] = "NOT_RUN_MISSING_IP_SOURCE_PROOF"
+        return False, "UNKNOWN_FEED_IPS_OR_SOURCE_PROOF_MISSING_FAILCLOSED", details
+    required_proof = ("source", "timestamp_utc", "scope", "command")
+    if any(not isinstance(source_proof.get(k), str) or not source_proof[k].strip() for k in required_proof):
+        details["ps_status"] = "NOT_RUN_INVALID_IP_SOURCE_PROOF"
+        return False, "UNKNOWN_FEED_IP_SOURCE_PROOF_INVALID_FAILCLOSED", details
+    if source_proof.get("known_feed_ips") != known_feed_ips:
+        details["ss_status"] = "SOURCE_PROOF_IP_LIST_MISMATCH"
+        return False, "UNKNOWN_FEED_IP_SOURCE_PROOF_MISMATCH_FAILCLOSED", details
+    try:
+        from datetime import datetime
+        proof_time = datetime.fromisoformat(source_proof["timestamp_utc"].replace("Z", "+00:00"))
+        if proof_time.tzinfo is None or proof_time.utcoffset().total_seconds() != 0:
+            raise ValueError("timestamp must be UTC")
+    except ValueError:
+        details["ss_status"] = "SOURCE_PROOF_TIMESTAMP_INVALID"
+        return False, "UNKNOWN_FEED_IP_SOURCE_PROOF_TIMESTAMP_INVALID_FAILCLOSED", details
+    try:
+        feed_networks = [ipaddress.ip_network(ip, strict=False) for ip in known_feed_ips]
+        if not feed_networks:
+            raise ValueError("empty")
+    except (TypeError, ValueError):
+        details["ss_status"] = "INVALID_KNOWN_FEED_IPS"
+        return False, "UNKNOWN_KNOWN_FEED_IPS_INVALID_FAILCLOSED", details
 
     # 1. ps inspection
     try:
-        p = subprocess.run(["ps", "-ef"], capture_output=True, text=True, timeout=5)
+        p = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True, timeout=5)
         if p.returncode != 0:
             details["ps_status"] = f"PS_NONZERO_EXIT_{p.returncode}"
             return False, f"PS_COMMAND_FAILED_EXIT_{p.returncode}", details
         details["ps_checked"] = True
         details["ps_status"] = "OK"
+        process_names: Dict[int, str] = {}
         for line in p.stdout.splitlines():
-            if (
-                any(k in line for k in banned_keywords)
-                and "nodeonly_supervisor" not in line
-                and "grep" not in line
-                and "test_nodeonly" not in line
-            ):
-                offenders.append(line.strip())
+            fields = line.strip().split(None, 1)
+            if len(fields) != 2:
+                continue
+            try:
+                argv = shlex.split(fields[1].strip())
+                process_names[int(fields[0])] = os.path.basename(argv[0]) if argv else ""
+            except ValueError:
+                continue
+            if any(k in fields[1] for k in banned_keywords):
+                offenders.append(f"pid={fields[0]} domain_reference_present=true")
         details["offenders"] = offenders
     except Exception as ex:
         details["ps_status"] = f"PS_EXEC_ERROR_{type(ex).__name__}"
@@ -118,11 +158,7 @@ def check_current_feed_zero(
     socket_error = False
     socket_matches: List[str] = []
 
-    ss_cmd = None
-    if os.path.exists("/bin/ss") or os.path.exists("/usr/bin/ss") or os.path.exists("/usr/sbin/ss"):
-        ss_cmd = ["ss", "-tan"]
-    else:
-        ss_cmd = ["netstat", "-an"]
+    ss_cmd = ["ss", "-tanp"]
 
     try:
         sp = subprocess.run(ss_cmd, capture_output=True, text=True, timeout=5)
@@ -132,18 +168,48 @@ def check_current_feed_zero(
         else:
             details["ss_checked"] = True
             details["ss_status"] = "OK"
-            if known_feed_ips:
-                for line in sp.stdout.splitlines():
-                    for ip in known_feed_ips:
-                        if ip and ip in line and ("ESTAB" in line or "SYN_SENT" in line or "CLOSE_WAIT" in line):
-                            socket_matches.append(line.strip())
+            active_states = {"ESTAB", "SYN-SENT", "SYN_SENT", "CLOSE-WAIT", "CLOSE_WAIT"}
+            endpoint_re = re.compile(r"(?:\[([^\]]+)\]|([^:\s]+)):(\d+)$")
+            owner_re = re.compile(r"pid=(\d+)")
+            for line in sp.stdout.splitlines():
+                fields = line.split()
+                if len(fields) < 5 or fields[0].upper() not in active_states:
+                    continue
+                peer = fields[4]
+                m = endpoint_re.search(peer)
+                if not m:
+                    continue
+                try:
+                    peer_ip = ipaddress.ip_address(m.group(1) or m.group(2))
+                except ValueError:
+                    continue
+                if not any(peer_ip.version == net.version and peer_ip in net for net in feed_networks):
+                    continue
+                owner = owner_re.search(line)
+                if not owner:
+                    details["unknown_owner_count"] += 1
+                    socket_matches.append(f"state={fields[0]} peer={peer} owner=UNKNOWN")
+                    continue
+                pid = int(owner.group(1))
+                comm = process_names.get(pid)
+                comm_base = os.path.basename(comm or "").lower()
+                if comm is None or comm_base != "nitro":
+                    offenders.append(f"pid={pid} comm={comm or 'UNKNOWN'} peer={peer}")
+                    socket_matches.append(f"state={fields[0]} peer={peer} owner_pid={pid} owner_comm={comm or 'UNKNOWN'}")
+                else:
+                    details["nitro_socket_count"] += 1
+            details["matched_socket_count"] = len(socket_matches)
             details["socket_matches"] = socket_matches
     except Exception as ex:
         details["ss_status"] = f"SOCKET_CMD_ERROR_{type(ex).__name__}"
         socket_error = True
 
-    if socket_matches:
-        return False, f"ACTIVE_FEED_SOCKET_DETECTED_n={len(socket_matches)}", details
+    if offenders:
+        details["offenders"] = offenders
+        return False, f"NON_NITRO_OR_UNVERIFIED_FEED_SOCKET_OR_PROCESS_n={len(offenders)}", details
+    if socket_matches and details["unknown_owner_count"]:
+        details["socket_matches"] = socket_matches
+        return False, f"UNKNOWN_FEED_SOCKET_OWNER_n={details['unknown_owner_count']}_FAILCLOSED", details
 
     if socket_error:
         if allow_external_attestation and external_attestation_file and external_attestation_file.exists():
@@ -156,7 +222,8 @@ def check_current_feed_zero(
                 pass
         return False, "UNKNOWN_SOCKET_STATE_CANNOT_VERIFY_ZERO_FAILCLOSED", details
 
-    return True, "FEED_ZERO_VERIFIED_CLEAN", details
+    details["socket_matches"] = socket_matches
+    return True, f"FEED_ZERO_VERIFIED_NO_NON_NITRO_SOCKET_matches={len(socket_matches)}_nitro={details['nitro_socket_count']}", details
 
 
 class Supervisor:
@@ -173,6 +240,8 @@ class Supervisor:
         docker_container: Optional[str] = None,
         authorized_reader_file: Optional[str] = None,
         test_mode: bool = False,
+        feed_source_proof: Optional[Dict[str, Any]] = None,
+        known_feed_ips: Optional[List[str]] = None,
     ):
         self.work_dir = work_dir.resolve()
         self.p4_path = p4_path.resolve()
@@ -185,6 +254,9 @@ class Supervisor:
         self.docker_container = docker_container
         self.authorized_reader_file = authorized_reader_file
         self.test_mode = test_mode
+        self.feed_source_proof = feed_source_proof
+        self.known_feed_ips = known_feed_ips
+        self.script_dir = Path(__file__).resolve().parent
 
         self.start_epoch = time.time()
         self.start_mono = time.monotonic()
@@ -298,17 +370,21 @@ class Supervisor:
         if not check_port_free("127.0.0.1", self.port):
             raise RuntimeError(f"PREFLIGHT_FAIL_PORT_BUSY_127.0.0.1:{self.port}")
 
-        # Official feed zero socket/process check
-        feed_zero_ok, feed_reason, feed_details = check_current_feed_zero()
-        if not feed_zero_ok:
-            raise RuntimeError(f"PREFLIGHT_FAIL_FEED_NOT_ZERO_OR_UNKNOWN: reason={feed_reason}, details={feed_details}")
-
-        # Source closure verification
+        # Reject incomplete source/mode configuration before host process/socket inspection.
         if not self.test_mode:
             if mock_log_file:
                 raise RuntimeError("PREFLIGHT_FAIL_MOCK_IN_PRODUCTION: Mock log input is strictly prohibited in production node run; requires --test-mode")
             if not self.docker_container and not self.authorized_reader_file:
                 raise RuntimeError("PREFLIGHT_FAIL_NO_LOG_SOURCE: Explicit --docker-container or --authorized-reader-file must be provided; unverified default nitro container rejected.")
+
+        # Official feed zero socket/process check
+        feed_zero_ok, feed_reason, feed_details = check_current_feed_zero(
+            known_feed_ips=self.known_feed_ips,
+            source_proof=self.feed_source_proof,
+        )
+        if not feed_zero_ok:
+            raise RuntimeError(f"PREFLIGHT_FAIL_FEED_NOT_ZERO_OR_UNKNOWN: reason={feed_reason}, details={feed_details}")
+
 
     def terminate_all_children(self) -> None:
         for name, p in self.children.items():
@@ -344,8 +420,13 @@ class Supervisor:
         self.preflight_check(mock_log_file=mock_log_file)
 
         env_extra = {}
+        python_paths = [str(self.script_dir.parent.parent)]
         if py_deps:
-            env_extra["PYTHONPATH"] = py_deps
+            python_paths.append(py_deps)
+        inherited = os.environ.get("PYTHONPATH")
+        if inherited:
+            python_paths.append(inherited)
+        env_extra["PYTHONPATH"] = os.pathsep.join(python_paths)
 
         health_file = self.work_dir / "health.json"
         log_flags_file = self.work_dir / "node_log_flags.log"
@@ -356,11 +437,13 @@ class Supervisor:
             # 1. Spawn log guard with explicit source arguments
             log_guard_cmd = [
                 sys.executable,
-                str(self.work_dir / "nodeonly_log_summary.py"),
+                str(self.script_dir / "nodeonly_log_summary.py"),
                 str(log_flags_file),
                 str(int(self.allowed_duration_s)),
                 "--p4-path",
                 str(self.p4_path),
+                "--disk-check-path",
+                self.disk_check_path,
             ]
             if self.test_mode:
                 log_guard_cmd.append("--test-mode")
@@ -376,7 +459,7 @@ class Supervisor:
             # 2. Spawn health observer
             obs_cmd = [
                 sys.executable,
-                str(self.work_dir / "nodeonly_health_watch.py"),
+                str(self.script_dir / "nodeonly_health_watch.py"),
                 "--node-ws",
                 node_ws,
                 "--out-file",
@@ -387,6 +470,8 @@ class Supervisor:
                 str(log_flags_file),
                 "--freshness-threshold-s",
                 "1.0",
+                "--disk-check-path",
+                self.disk_check_path,
             ]
             self.spawn("observer", obs_cmd, env_extra=env_extra)
 
@@ -422,7 +507,7 @@ class Supervisor:
             # 4. Spawn RPC gate
             gate_cmd = [
                 sys.executable,
-                str(self.work_dir / "nodeonly_rpc_gate.py"),
+                str(self.script_dir / "nodeonly_rpc_gate.py"),
                 "--listen",
                 f"127.0.0.1:{self.port}",
                 "--upstream",
@@ -437,6 +522,8 @@ class Supervisor:
                 str(self.p4_path),
                 "--stats",
                 str(stats_file),
+                "--disk-check-path",
+                self.disk_check_path,
             ]
             self.spawn("gate", gate_cmd, env_extra=env_extra)
 
@@ -547,12 +634,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--node-ws", default="ws://127.0.0.1:8548", help="Node WebSocket address")
     p.add_argument("--upstream-rpc", default="http://127.0.0.1:8547", help="Node HTTP RPC address")
     p.add_argument("--port", type=int, default=18600, help="Listen port for gate (default: 18600)")
+    p.add_argument("--disk-check-path", default="/", help="Filesystem path for disk health checks")
     p.add_argument("--duration-s", type=float, default=10800.0, help="Target duration in seconds (default 3h)")
     p.add_argument("--prep-margin-s", type=float, default=600.0, help="Preparation margin seconds (default 600s)")
     p.add_argument("--purepy-deps", default=None, help="Optional PYTHONPATH for dependencies")
     p.add_argument("--mock-log-file", default=None, help="Optional mock log file for testing (requires --test-mode)")
     p.add_argument("--docker-container", default=None, help="Explicit docker container name to inspect")
     p.add_argument("--authorized-reader-file", default=None, help="Authorized log reader file channel")
+    p.add_argument("--feed-source-proof", required=False, help="JSON containing source, timestamp_utc, scope, command, and known_feed_ips")
     p.add_argument("--test-mode", action="store_true", help="Explicit flag required when running test mode")
     p.add_argument("--stop", action="store_true", help="Trigger safe target stop for supervisor in --work-dir")
     return p.parse_args()
@@ -566,15 +655,19 @@ def main() -> int:
         sys.stdout.write(f"safe_stop_success={success}; reason={reason}\n")
         return 0 if success else 1
 
+    feed_source_proof = json.loads(Path(args.feed_source_proof).read_text(encoding="utf-8")) if args.feed_source_proof else None
     sup = Supervisor(
         work_dir=Path(args.work_dir),
         p4_path=Path(args.p4_path),
         target_duration_s=args.duration_s,
         prep_margin_s=args.prep_margin_s,
         port=args.port,
+        disk_check_path=args.disk_check_path,
         docker_container=args.docker_container,
         authorized_reader_file=args.authorized_reader_file,
         test_mode=args.test_mode,
+        feed_source_proof=feed_source_proof,
+        known_feed_ips=(feed_source_proof.get("known_feed_ips") if feed_source_proof else None),
     )
     return sup.run(
         node_ws=args.node_ws,
