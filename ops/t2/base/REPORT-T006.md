@@ -1,8 +1,10 @@
-[DONE] T-006 三笔曾从open页消失的订单已由公开终态、成功receipt与Base Reactor Fill交叉确认；唯一采样进程仍运行。
-机会证据：A4A2订单先后两次仍报open，但链上于第二次响应前约30秒完成；实际fill早于decay起点4秒。
-执行者：三单均记录Fill.filler与tx.from；A4A2 encodedOrder解出25bps软独占溢价，实际输出恰等于官方规则ceil后的金额。
-利润：异资产结算；A4A2 decimals/估值未知，可见ERC20流闭合，native净流及完整净收益仍未知。
-下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；空页/缺失仍不推断取消或成交，暂无待批。
+[DONE] T-006 四笔订单已由终态/receipt/Fill证据确认；AERO/USDC订单Fill早decay 4秒，PID 81174仍运行。
+机会证据：AERO订单首见open早于Fill约1.274秒，后两次仍open至Fill后60.131秒；open-feed不是链上可执行状态证明。
+执行者：AERO Fill.filler与exclusiveFiller相同；6785047660199515521024 raw AERO换5502039803 raw USDC，Transfer与terminal结算一致。
+利润：USDC输出超过订单最低值32.414408 USDC属于maker结算差，不是filler利润；AERO成本/decimals与完整净收益未知。
+下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；不把open页消失推断为成交，暂无待批。
+
+本次AERO/USDC单hash终态GET request `c4ad2cb9f1774ebba40de59cd7ab6091` 返回filled，tx `0xc6ca54d72561a45dd15d4eaebf26b4c3777624285d8a962b75ee59c703a330e4`。公共receipt request `7733ac564c804579973f0fe11a15d012` 成功、5 logs；matching header request `c766792322634ed0a3d1a2ce2bbb60de` 与receipt block52347904 hash一致，时间18:45:55Z。Decay block52347906的既有header request `278816a884fb4a6ba61f30873c5b1982` 时间18:45:59Z，故Fill早2块/4秒。4条Transfer经ABI解码后与settledAmounts相符；raw文件及decoded projection位于外置 `T-006/terminal-lookups/aero_usdc_*.json`，细节见 `docs/base/T006_UNISWAPX_SAMPLING_CN.md`。无新增报价、trace或其他hash查询。
 
 
 官方依据：Uniswap Filler FAQ说明 `GET https://api.uniswap.org/v2/orders` 开放订单poll无需key、4 RPS以上429并要求遇429停止/退避；Fillers Overview 将 Base 标为 chainId 8453、Dutch_V3，订单服务缓存且最多返回最近50单；OpenAPI明示 `/orders` 无分页，仅限最新一页。见 `docs/base/T006_UNISWAPX_SAMPLING_CN.md`。
