@@ -871,6 +871,12 @@ def test_feed_socket_ownership_requires_proof_and_exact_nitro(monkeypatch: pytes
     ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
     assert ok is False and "NON_NITRO" in reason
 
+    # A socket PID absent from the successful ps snapshot is also unverified.
+    unknown_pid_socket = socket.replace("pid=409016", "pid=999999")
+    install_outputs("409016 /usr/bin/nitro\n", unknown_pid_socket)
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
+    assert ok is False and "NON_NITRO" in reason and "UNKNOWN" in details["offenders"][0]
+
     # A matching socket without ss PID ownership evidence is unknown and fail-closed.
     install_outputs("409016 /usr/bin/nitro\n", "ESTAB 0 0 172.31.19.150:46382 172.66.147.70:443 users:((\"nitro\",fd=3588))")
     ok, reason, details = check_current_feed_zero(ips, source_proof=proof)
