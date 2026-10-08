@@ -1410,7 +1410,17 @@ pub fn run_block_final_offline_acceptance(config: &Config, hot_only: bool, compa
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
         let eval_started = std::time::Instant::now();
         let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
-        eval_durations_ns.push(eval_started.elapsed().as_nanos());
+        let acceptance_eval_ns = eval_started.elapsed().as_nanos();
+        eval_durations_ns.push(acceptance_eval_ns);
+        if compact_artifacts {
+            let mut profile = std::fs::OpenOptions::new().create(true).append(true)
+                .open(config.out.join("acceptance_batch_profile.jsonl")).map_err(|e|e.to_string())?;
+            writeln!(profile, "{}", serde_json::json!({"block":block,"block_hash":hex::encode(block_hash),
+                "pipeline_eval_ns":acceptance_eval_ns,"applied_logs":ev.applied_logs,
+                "touched_pools":ev.touched_pools.iter().map(|p|p.to_hex()).collect::<Vec<_>>(),
+                "evaluated_pairs":ev.evaluated_pairs.len(),"signals":ev.signals.len(),
+                "scope":"independent replay profiling; outside-measurement artifact IO"})).map_err(|e|e.to_string())?;
+        }
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};
