@@ -11,3 +11,4 @@
 | t2-base | 2026-10-08T17:02:25Z | R-005 已落实，T-005 冻结功能收口 | 客户端提交后抽核关键测试，随即放行 T-003b/T-003c 真数据 | OP 等更正；工具够用即止，缺同块价格保持 unpriced |
 | t2-base | 2026-10-08T17:09Z | [DONE] T-005/T-002b 验收合并；T-003b/c 真数据已放行 | 91 pair 历史与首版竞争者画像、同窗来源核验 | OP 等更正；Blockscout TLS EOF；未证明正净利，旧直连脚本禁止执行 |
 | t2-base | 2026-10-08T17:17:38Z | 首版实证已合并，完整历史/净利仍证据不足 | T-003b 公共联合地址过滤已得 6 logs/2 tx，继续近30天分窗；同块定价小量核验 | T-003c EVENT_MATCH但完整双源不足；Blockscout TLS EOF；OP 等更正；报告删除违规已记录并恢复 |
+| t2-base | 2026-10-08T17:45Z（本轮收口） | [DONE] R-001落实/T-005；[BLOCKED] 完整普查与净利 | 已合并341,000块/411logs/373tx/38pair与真实5-vault兑换；本轮网络停止，等INBOX | Tenderly传输失败/Base公共429/developer健康503/Blockscout TLS；OP更正、免费Blockscout key待用户；合规偏差已留痕 |
