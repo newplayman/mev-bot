@@ -1,6 +1,6 @@
 {
-  "task": "T007_SHADOW_EXPANSION_NODE_PREFLIGHT_AND_PACKET",
-  "timestamp_utc": "2026-10-08T17:06:11Z",
+  "task": "T007_SHADOW_EXPANSION_NODE_PREFLIGHT_AND_ACTIVATE_PREP",
+  "timestamp_utc": "2026-10-08T17:35:00Z",
   "node_connection": {
     "host": "18.191.158.48",
     "internal_hostname": "ip-172-31-19-150",
@@ -12,9 +12,9 @@
     "root_total_gb": 48,
     "root_used_gb": 30,
     "root_avail_gb": 18,
-    "root_used_pct": 63.0,
+    "root_used_pct": 64.0,
     "root_guard_max_pct": 85.0,
-    "root_guard_margin_pct": 22.0,
+    "root_guard_margin_pct": 21.0,
     "data_disk_mount": "/data",
     "data_total_gb": 1700,
     "data_used_gb": 1023,
@@ -49,32 +49,19 @@
   },
   "running_gate_audit": {
     "port": 18600,
-    "status": "LISTENING_HEALTHY",
-    "owner_process": {
-      "pid": 554354,
-      "cmd": "python3 /data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/package/tools/chain_census/t009_nodeactivate_owner.py run"
-    },
-    "gate_process": {
-      "pid": 554386,
-      "cmd": "/usr/bin/python3 /data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/package/tools/chain_census/nodeonly_rpc_gate.py --listen 127.0.0.1:18600 --upstream http://127.0.0.1:8547 --max-rps 0"
-    },
-    "health_file": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
-    "last_observed_health": {
-      "mode": "NODE_ONLY_WITH_LOG_GUARD",
-      "healthy": true,
-      "fail_closed": false,
-      "arrival_age_s": 0.06,
-      "arrival_age_limit_s": 1.0,
-      "arrival_age_margin_s": 0.94,
-      "log_guard_healthy": true,
-      "log_guard_status": "LOG_OK_AGE_2.92S"
-    },
-    "t007_action": "REUSE_FRESH_GATE",
+    "status": "PORT_18600_FREE",
+    "competing_gate_processes": 0,
+    "t009_status": "STOPPED",
+    "expired_health_file": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
+    "expired_health_verdict": "EXPIRED_STOPPED_REJECTED",
+    "reason": "T009 v6 processes exited; 18600 is free; historical health age > 1800s, strictly rejected",
+    "independent_gate_readiness": "CONFIGURED_AWAITING_SOURCE_ACCEPTANCE",
     "rules_enforced": [
-      "NO_SECOND_GATE_SPAWNED",
-      "NO_INTERFERENCE_WITH_T009_OWNER",
-      "REUSE_VALIDATED_HEALTH_AND_PORT_ONLY",
-      "OLD_FAILED_RUN_1644Z_HEALTH_STRICTLY_REJECTED"
+      "NO_SECOND_GATE_ON_OCCUPIED_PORT",
+      "NO_INTERFERENCE_WITH_OTHER_LINES",
+      "NO_TOUCH_GLOBAL_P4",
+      "PORT_18600_EXCLUSIVE_OR_SHARED",
+      "EXPIRED_HEALTH_FAIL_CLOSED_REJECTED"
     ]
   }
 }

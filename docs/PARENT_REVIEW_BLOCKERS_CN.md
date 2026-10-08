@@ -1,0 +1,3 @@
+父级运行验收阻塞（2026-10-08）：t007_own_stop.py只从文件/events取数字PID，kill0后TERM/KILL，无当前命令/启动时刻/own目录身份核验。任何 node 执行此旧停止器均不获接受。须修复精确身份核验/未知或PID复用不signal并测试，SOURCE_ACCEPTANCE签前不stage/start。SOURCE需留此文件或归档，不删除。B最新REPORT-T007-NODEPACKET.md与nodepacket/PARENT_HOLD_CN.md包含命令证据。本条是二级对同一任务安全验收反馈，不扩大节点权限。
+
+新t007_gate_owner.py terminate_pid也直接PID TERM/KILL，stop_gate读取gate.pid数字，仍缺冻结启动身份核验，运行拒验。同线独立三级t007stopidentity基a9f3正在修stop/supervisor准确身份冻结；请交源码闭包后保持STOP，后批必须融合其commit并将gate_owner同样绑定准确child identity，才能父签新package。不要自行绕过。源only准备可交，不准未验新node stage/start。

@@ -91,6 +91,12 @@ def generate_stage_package(
         "t007_shadow_expansion_inputs.py",
         "t007_shadow_expansion_probe.py",
         "t007_own_stop.py",
+        "t007_gate_owner.py",
+        "nodeonly_rpc_gate.py",
+        "nodeonly_supervisor.py",
+        "nodeonly_health_watch.py",
+        "nodeonly_log_summary.py",
+        "nodeonly_stop.py",
         "t007_netmetrics_cli.py",
         "t007_netmetrics_collector_adapter.py",
         "t007_netmetrics_observability.py",
@@ -112,13 +118,37 @@ def generate_stage_package(
             "gate_commit_sha": gate_commit_sha,
             "gate_supervisor_source_sha": GATE_SUPERVISOR_SOURCE_SHA,
             "current_accepted_default_sha": DEFAULT_GATE_COMMIT_SHA,
-            "collector_binding_notes": "绑定 T009 nodeactivate_luna v6 实际运行中状态 (commit 4d457ee9/fd50b0b7，gate sourceSHA ec1e79a1 不变)",
-            "gate_reuse_policy": "reuse_or_queue",
+            "independent_gate_dir": f"{stage_base_dir}/gate",
+            "independent_gate_health": f"{stage_base_dir}/gate/run/health.json",
+            "expired_t009_v6_health_status": "EXPIRED_STOPPED_REJECTED",
+            "t009_coordination_status": "T009_V6_STOPPED_GATE_NOT_ALIVE",
+            "port_cpu_coordination": {
+                "gate_port": 18600,
+                "engine_concurrency_limit": 1,
+                "process_nice": 19,
+                "policy": "reuse_active_or_run_independent_or_queue_serial",
+                "rules": [
+                    "PORT_18600_EXCLUSIVE_OR_SHARED_RUNNING",
+                    "NO_SECOND_GATE_SPAWNED_ON_OCCUPIED_PORT",
+                    "NO_KILLING_OTHER_LINE_PROCESSES",
+                    "SERIAL_SINGLE_ENGINE_EXECUTION_MAX_1",
+                    "NO_TOUCH_GLOBAL_P4"
+                ]
+            },
             "rpc_url": "http://127.0.0.1:18600",
             "no_second_gate": True,
             "no_interfere_with_owner": True,
             "old_failed_runs_rejected": True,
             "unverified_gate_status": "BLOCKED_WAITING_RUNNING_GATE",
+        },
+        "metadata_coverage_audit": {
+            "total_candidate_pools": 3759,
+            "phase_a_baseline_pools": 3023,
+            "phase_b_extended_pools": 3101,
+            "supplement_resolved_pools": 78,
+            "unresolved_uncovered_pools": 658,
+            "unresolved_policy": "STRICT_EXCLUSION_NO_MOCK_METADATA",
+            "reason": "658 pools lack on-chain poolId/token/fee metadata, fake support strictly banned"
         },
         "sampling_discipline": {
             "sample_interval_max_s": 0.5,
@@ -198,14 +228,32 @@ def generate_stage_package(
 
     # 3.1 运行时路径注入合同 (Runtime Interface Contract)
     runtime_contract = {
-        "contract": "T007_GATE_RUNTIME_REUSE_CONTRACT",
-        "version": "v1.0",
-        "description": "严格复用 T009 已验健康 running gate (18600) 运行时路径注入合同，严禁第二 gate，严禁干扰 T009 owner",
+        "contract": "T007_GATE_RUNTIME_COORDINATION_CONTRACT",
+        "version": "v2.0",
+        "description": "独立 Node-Only Gate (18600) 与 T009 修复后共享/串行调度合同，严禁第二 Gate 冲突，严禁杀其它线",
         "gate_port": 18600,
         "rpc_url": "http://127.0.0.1:18600",
         "gate_commit_sha": gate_commit_sha,
         "gate_supervisor_source_sha": GATE_SUPERVISOR_SOURCE_SHA,
-        "reuse_policy": "reuse_or_queue",
+        "independent_gate": {
+            "work_dir": f"{stage_base_dir}/gate",
+            "health_path": f"{stage_base_dir}/gate/run/health.json",
+            "pid_path": f"{stage_base_dir}/gate/run/gate.pid",
+            "mode": "NODE_ONLY_WITH_LOG_GUARD"
+        },
+        "expired_t009_v6_health": {
+            "path": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
+            "status": "EXPIRED_STOPPED_REJECTED",
+            "reason": "T009 v6 has STOPPED; health file is historical artifact, strictly rejected as stale"
+        },
+        "metadata_coverage_audit": {
+            "total_candidates": 3759,
+            "baseline_3023_included": True,
+            "extended_78_included": True,
+            "missing_658_rejected_fake_support": True,
+            "unresolved_uncovered_count": 658,
+            "policy": "STRICT_EXCLUSION_NO_MOCK_METADATA"
+        },
         "rules": {
             "no_second_gate": True,
             "no_interfere_with_owner": True,
@@ -213,10 +261,19 @@ def generate_stage_package(
             "fail_closed_if_not_running": True,
             "unverified_status": "BLOCKED_WAITING_RUNNING_GATE"
         },
+        "port_and_cpu_coordination_rules": {
+            "port_18600_exclusive_or_shared": True,
+            "no_second_gate_on_occupied_port": True,
+            "no_killing_other_line_processes": True,
+            "serial_single_engine_max_1": True,
+            "cpu_nice_level": 19,
+            "fail_closed_if_not_running": True,
+            "unverified_status": "BLOCKED_WAITING_RUNNING_GATE"
+        },
         "injectable_runtime_parameters": {
             "health_file": {
                 "description": "指向当前活跃健康 running gate 的 health.json 绝对路径",
-                "default_candidate": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
+                "default_candidate": f"{stage_base_dir}/gate/run/health.json",
                 "validation": "文件存在且 age <= 1.0s，且 healthy=true，且 mode=NODE_ONLY_WITH_LOG_GUARD"
             }
         }
@@ -226,11 +283,41 @@ def generate_stage_package(
     )
 
     # 4. 生成可执行脚本
+    # 4.0 start_gate.sh (拉起独立 gate 监听 18600，nice 19)
+    start_gate_sh = f"""#!/usr/bin/env bash
+set -euo pipefail
+echo "[start_gate] Starting independent node-only gate on port 18600..."
+mkdir -p {stage_base_dir}/gate/run
+
+python3 {stage_base_dir}/tools/chain_census/t007_gate_owner.py start \\
+    --work-dir "{stage_base_dir}/gate" \\
+    --tools-dir "{stage_base_dir}/tools/chain_census" \\
+    --port 18600 \\
+    --upstream "http://127.0.0.1:8547" \\
+    --ws-url "ws://127.0.0.1:8548" \\
+    --p4-marker "/data/census_work/P4_WINDOW"
+"""
+    start_gate_sh_file = scripts_out / "start_gate.sh"
+    start_gate_sh_file.write_text(start_gate_sh, encoding="utf-8")
+    start_gate_sh_file.chmod(start_gate_sh_file.stat().st_mode | stat.S_IEXEC)
+
+    # 4.0.1 stop_gate.sh (精确停止独立 gate，不杀其它线，不碰 P4)
+    stop_gate_sh = f"""#!/usr/bin/env bash
+set -euo pipefail
+echo "[stop_gate] Stopping independent gate safely..."
+
+python3 {stage_base_dir}/tools/chain_census/t007_gate_owner.py stop \\
+    --work-dir "{stage_base_dir}/gate"
+"""
+    stop_gate_sh_file = scripts_out / "stop_gate.sh"
+    stop_gate_sh_file.write_text(stop_gate_sh, encoding="utf-8")
+    stop_gate_sh_file.chmod(stop_gate_sh_file.stat().st_mode | stat.S_IEXEC)
+
     # 4.1 stage.sh (非覆盖引用，禁止 -f，禁止破坏旧 fixedpath)
     stage_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
 echo "[stage] Preparing node directory structure..."
-mkdir -p {stage_base_dir}/inputs {stage_base_dir}/run {stage_base_dir}/tools/chain_census
+mkdir -p {stage_base_dir}/inputs {stage_base_dir}/run {stage_base_dir}/gate/run {stage_base_dir}/tools/chain_census
 
 # 建立 54MB pair_persistence.json 软链接 (严格非覆盖 ln -s，绝不破坏旧 fixedpath)
 TARGET_PAIR="{stage_base_dir}/inputs/pair_persistence.json"
@@ -253,7 +340,7 @@ echo "[stage] Staging complete."
     # 4.2 preflight.sh
     preflight_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
-HEALTH_FILE="${{1:-/data/census_work/health.json}}"
+HEALTH_FILE="${{1:-{stage_base_dir}/gate/run/health.json}}"
 echo "[preflight] Running read-only preflight check with health_file=$HEALTH_FILE..."
 
 python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_probe.py \\
@@ -269,7 +356,7 @@ python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_probe.py \\
     # 4.3 launch.sh
     launch_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
-HEALTH_FILE="${{1:-/data/census_work/health.json}}"
+HEALTH_FILE="${{1:-{stage_base_dir}/gate/run/health.json}}"
 
 echo "[launch] Verifying preflight prerequisites first..."
 if ! python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_probe.py \\

@@ -1,0 +1,52 @@
+{
+  "contract": "T007_GATE_RUNTIME_COORDINATION_CONTRACT",
+  "version": "v2.0",
+  "description": "独立 Node-Only Gate (18600) 与 T009 修复后共享/串行调度合同，严禁第二 Gate 冲突，严禁杀其它线",
+  "gate_port": 18600,
+  "rpc_url": "http://127.0.0.1:18600",
+  "gate_commit_sha": "b4aee9a7c34089c42c73a7db4cbadd450db57a31",
+  "gate_supervisor_source_sha": "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac",
+  "independent_gate": {
+    "work_dir": "/data/census_work/t007_shadow_expansion/nodepacket/gate",
+    "health_path": "/data/census_work/t007_shadow_expansion/nodepacket/gate/run/health.json",
+    "pid_path": "/data/census_work/t007_shadow_expansion/nodepacket/gate/run/gate.pid",
+    "identity_path": "/data/census_work/t007_shadow_expansion/nodepacket/gate/run/gate_identity.json",
+    "mode": "NODE_ONLY_WITH_LOG_GUARD"
+  },
+  "expired_t009_v6_health": {
+    "path": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
+    "status": "EXPIRED_STOPPED_REJECTED",
+    "reason": "T009 v6 has STOPPED; health file is historical artifact, strictly rejected as stale"
+  },
+  "metadata_coverage_audit": {
+    "total_candidates": 3759,
+    "baseline_3023_included": true,
+    "extended_78_included": true,
+    "missing_658_rejected_fake_support": true,
+    "unresolved_uncovered_count": 658,
+    "policy": "STRICT_EXCLUSION_NO_MOCK_METADATA"
+  },
+  "rules": {
+    "no_second_gate": true,
+    "no_interfere_with_owner": true,
+    "no_reuse_old_failed_run_health": true,
+    "fail_closed_if_not_running": true,
+    "unverified_status": "BLOCKED_WAITING_RUNNING_GATE"
+  },
+  "port_and_cpu_coordination_rules": {
+    "port_18600_exclusive_or_shared": true,
+    "no_second_gate_on_occupied_port": true,
+    "no_killing_other_line_processes": true,
+    "serial_single_engine_max_1": true,
+    "cpu_nice_level": 19,
+    "fail_closed_if_not_running": true,
+    "unverified_status": "BLOCKED_WAITING_RUNNING_GATE"
+  },
+  "injectable_runtime_parameters": {
+    "health_file": {
+      "description": "指向当前活跃健康 running gate 的 health.json 绝对路径",
+      "default_candidate": "/data/census_work/t007_shadow_expansion/nodepacket/gate/run/health.json",
+      "validation": "文件存在且 age <= 1.0s，且 healthy=true，且 mode=NODE_ONLY_WITH_LOG_GUARD"
+    }
+  }
+}

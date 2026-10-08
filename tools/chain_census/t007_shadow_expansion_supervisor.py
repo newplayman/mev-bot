@@ -43,6 +43,19 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
+try:
+    from tools.chain_census.t007_own_stop import (
+        BaseProcessIdentityReader,
+        LinuxProcIdentityReader,
+        MockTestProcessIdentityReader,
+    )
+except ImportError:
+    from t007_own_stop import (  # type: ignore
+        BaseProcessIdentityReader,
+        LinuxProcIdentityReader,
+        MockTestProcessIdentityReader,
+    )
+
 T018_SUPERVISOR_SHA256 = "ab655a8d2779a46365979f175176210ab628cd40c161fb9ef0529e18a8b80b0a"
 P4_WINDOW_PATH = pathlib.Path("/data/census_work/P4_WINDOW")
 RPC_PAUSE_PATH = pathlib.Path("/home/u00/tri3/RPC_PAUSE")
@@ -684,6 +697,7 @@ class T007SequentialSupervisor:
         work_dir: pathlib.Path,
         fillsim_script: pathlib.Path | None = None,
         health_file: pathlib.Path | None = None,
+        identity_reader: BaseProcessIdentityReader | None = None,
     ):
         self.config_path = config_path
         self.cfg = json.loads(config_path.read_text(encoding="utf-8"))
@@ -691,11 +705,64 @@ class T007SequentialSupervisor:
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.work_dir / "supervisor_state.json"
         self.events_log = self.work_dir / "supervisor_events.jsonl"
+        self.identity_file = self.work_dir / "own_identity.json"
         self.current_phase_name = ""
         self.children: dict[str, subprocess.Popen[Any]] = {}
         self.logs: list[Any] = []
         self.fillsim_script = fillsim_script or (pathlib.Path(__file__).resolve().parent / "t007_shadow_expansion_fillsim.py")
         self.health_file = health_file or (pathlib.Path(self.cfg["health_file"]) if "health_file" in self.cfg else None)
+
+        if identity_reader is not None:
+            if not getattr(identity_reader, "is_test_reader", False):
+                raise ValueError("INVALID_READER: Injected reader must be explicitly declared as test reader")
+            self.identity_reader = identity_reader
+        else:
+            if sys.platform.startswith("linux"):
+                self.identity_reader = LinuxProcIdentityReader()
+            else:
+                # 非 Linux 平台且未注入 reader 时，默认走安全受限的 LinuxProcIdentityReader
+                self.identity_reader = LinuxProcIdentityReader()
+        self._init_supervisor_identity()
+
+    def _init_supervisor_identity(self) -> None:
+        """初始化落盘 supervisor 自身精确身份，防 PID 复用。"""
+        sup_id = self.identity_reader.capture_identity(
+            pid=os.getpid(),
+            role="supervisor",
+            expected_argv=list(sys.argv),
+            cwd=str(self.work_dir),
+        )
+        boot_id = self.identity_reader.read_boot_id()
+        payload = {
+            "version": "1.0",
+            "work_dir": str(self.work_dir.resolve()),
+            "boot_id": boot_id,
+            "supervisor": sup_id,
+            "children": {},
+            "created_at_wall": time.time(),
+        }
+        self.identity_file.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        # 兼容旧 supervisor.pid 文件
+        (self.work_dir / "supervisor.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+
+    def _update_child_identities(self, child_identities: dict[str, dict[str, Any]]) -> None:
+        """增量记录衍生子进程精确身份至 own_identity.json。"""
+        try:
+            if self.identity_file.is_file():
+                data = json.loads(self.identity_file.read_text(encoding="utf-8"))
+            else:
+                data = {
+                    "version": "1.0",
+                    "work_dir": str(self.work_dir.resolve()),
+                    "boot_id": self.identity_reader.read_boot_id(),
+                    "supervisor": {"pid": os.getpid(), "role": "supervisor"},
+                    "children": {},
+                }
+            data.setdefault("children", {}).update(child_identities)
+            data["updated_at_wall"] = time.time()
+            self.identity_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        except Exception as exc:
+            print(f"WARN: Failed to update child identities to {self.identity_file}: {exc}", file=sys.stderr)
 
     def emit_event(self, record: dict[str, Any]) -> None:
         payload = {"wall": time.time(), "phase": self.current_phase_name, **record}
@@ -877,7 +944,25 @@ class T007SequentialSupervisor:
             p_eng = subprocess.Popen(engine_cmd, stdout=f_eng, stderr=subprocess.STDOUT, start_new_session=True)
             self.children["engine"] = p_eng
 
-            self.emit_event({"record": "spawned", "pids": {"fillsim": p_sim.pid, "engine": p_eng.pid}})
+            # 捕获子进程精确身份并增量写入 own_identity.json
+            sim_id = self.identity_reader.capture_identity(
+                pid=p_sim.pid,
+                role="fillsim",
+                expected_argv=sim_cmd,
+                cwd=str(self.work_dir),
+            )
+            eng_id = self.identity_reader.capture_identity(
+                pid=p_eng.pid,
+                role="engine",
+                expected_argv=engine_cmd,
+                cwd=str(self.work_dir),
+            )
+            self._update_child_identities({"fillsim": sim_id, "engine": eng_id})
+            self.emit_event({
+                "record": "spawned",
+                "pids": {"fillsim": p_sim.pid, "engine": p_eng.pid},
+                "identities": {"fillsim": sim_id, "engine": eng_id},
+            })
 
             # 采样步长与 stop_on_gap 已在循环前通过严格护栏校验 (sample_step_s <= 0.5s, stop_on_gap=True)
 

@@ -1,7 +1,24 @@
 {
-  "tools/chain_census/t007_shadow_expansion_supervisor.py": "0a3ea9734e6a0aa84e0d7e657a9988cc2f0e5f1379192969696f946d199fdc7d",
-  "tools/chain_census/t007_stage_bundle.py": "4d1059d23a75ace820b6fcb1e491dbe323975f7ead5abafe8e5e74bf4d7d89dc",
+  "tools/chain_census/nodeonly_rpc_gate.py": "0a80708ede71fecf361a6174c9586282a58cf36674193bd9e00f7b29ed618fe9",
+  "tools/chain_census/nodeonly_supervisor.py": "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac",
+  "tools/chain_census/nodeonly_health_watch.py": "023e52eb6b0da8002997183a8ef8e1938ba0959a46a3b9c3986c51ae021a4105",
+  "tools/chain_census/nodeonly_log_summary.py": "c824a860ccee2287445582157dafa4e37428360180be3e261b04588b7f8605e4",
+  "tools/chain_census/nodeonly_stop.py": "d0a2c9365ba4a56c1e66fe9a142a4de820cf9367294b9947430425e8750c0561",
+  "tools/chain_census/t007_gate_owner.py": "54656c428f2d85d75d167bc932024ea9e5b4712bc069ebbbd1dfeb3cc548d1b6",
+  "tools/chain_census/t007_own_stop.py": "39930597dfdfa9d81eba2423708ccd0ad44e699b8499db59e34fa78aa68ca831",
+  "tools/chain_census/t007_shadow_expansion_supervisor.py": "23235bc753cc7f7cc12cc232e0cdba71127bbe8bd211e2649c950d6ddd64496e",
+  "tools/chain_census/t007_shadow_expansion_inputs.py": "403cfe1e98ec7f133205393d70245a00d78f2516959ddb2f2d2468cecf94ac86",
+  "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
+  "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
   "tools/chain_census/t007_shadow_expansion_probe.py": "2211ca74b3860b0aa105f6ab5fbbde18799b638eefd72b8d194fd3f1905cdc41",
-  "tools/chain_census/t007_own_stop.py": "0cad2c63a38d36b98c27e7a444aa61fa57cd83634787b09e35458979648e9f84",
-  "tests/test_t007_shadow_expansion.py": "6d7398023509be2f038cb9cdbe4be6332ff59925b0666fa7fe66faac35dfb276"
+  "tools/chain_census/t007_stage_bundle.py": "bd5a2bf4f77e269b021ef2bc198e736b68f96380dabf9a1f4a3750d54522554f",
+  "tests/test_nodeonly_gate.py": "9ee35b59c970acf40a71d7272e406fa6055e9b7128eefbe49c43b65c3708bef3",
+  "tests/test_t007_shadow_expansion.py": "e9e6268ef8d2cc426b3ed3918b412f5909152fc139c10f06a9b0860df68bb6ac",
+  "docs/PARENT_REVIEW_BLOCKERS_CN.md": "a2d8befdc04b03daea1613aee3ee1d2f987cc5e846f30750a126e1cef43f148a",
+  "docs/PORT_CPU_COORDINATION_PLAN.md": "8c9b1eb60806560f9c4d1cd2ba04571e502ea12c51901f93e3a3be64a3e9b571",
+  "docs/NODE_ASSET_PREFLIGHT_EVIDENCE.json": "a370544be4be66544c53cd007ebf1835dc160831dfbd0a3509bbe7b9aacef8b5",
+  "docs/SPEC_NODE_START.md": "1f843de5c4349f811a93800121dad882bb97f20225aae0b472fb011723d9e883",
+  "docs/SAFETY_REVIEW.md": "b0d6138ba1889fbcf3464c76c7e74d80a42c9a31ab8ffed6865eebf1cf2e0054",
+  "docs/STARTUP_CONTRACT.json": "f656da02e34197cd32c1c9b4e863e40ec3be72addcc88929e82dae25717a9225",
+  "delivery.json": "d8ef5e7af366c27f801c124c5c874b8b5f62831836b7d0cdf01644b2d2e8fcb3"
 }
