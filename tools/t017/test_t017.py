@@ -102,4 +102,32 @@ class MonitorTests(unittest.TestCase):
             return analyzer.analyze(rows)[0]["metric_join"]["source_gauge_correlation"]["lags_ms"]["arb_feed_sources_connected"]["100"]["pearson_r"]
         self.assertGreater(sample(False),0.99);self.assertLess(sample(True),-0.99)
 
+class IndependentRegressionTests(unittest.TestCase):
+    def test_same_height_hash_conflict_never_observed(self):
+        rows=[];parent="0x"+"0"*64
+        for i in range(1,22):
+            h="0x"+format(i,"064x");t=i*1_000_000_000
+            rows.extend([{"kind":"feed","seq":i,"block_hash":h,"mono_ns":t-1},
+                         {"kind":"head","block":i,"hash":h,"parent_hash":parent,"mono_ns":t},
+                         {"kind":"metric","mono_ns":t-1,"ok":True,"metrics":{}}]);parent=h
+        rows.extend([{"kind":"head","block":21,"hash":"0x"+"f"*64,"parent_hash":parent,"mono_ns":22_000_000_000},
+                     {"kind":"end","complete":True}])
+        result,_=analyzer.analyze(rows)
+        self.assertEqual(result["coverage"]["same_height_different_hash_reorgs"],1)
+        self.assertEqual(result["coverage"]["paired"],20)
+        self.assertEqual(result["coverage"]["reorg_parent_mismatches"],0)
+        self.assertEqual(result["verdict"],"DEGRADED")
+    def test_lag_window_requires_two_distinct_observed_metric_samples(self):
+        rows=[]
+        for i in range(24):
+            t=(i+1)*3_000_000_000;h="0x"+format(i+1,"064x")
+            rows.extend([{"kind":"feed","seq":i+1,"block_hash":h,"mono_ns":t-200_000_000},
+                         {"kind":"head","block":i+1,"hash":h,"mono_ns":t},
+                         {"kind":"metric","mono_ns":t-150_000_000,"ok":True,
+                          "metrics":{"arb_feed_sources_connected":2}}])
+        result,_=analyzer.analyze(rows)
+        c=result["metric_join"]["source_gauge_correlation"]
+        self.assertEqual(c["lags_ms"]["arb_feed_sources_connected"]["100"]["n"],0)
+        self.assertEqual(c["status"],"UNKNOWN")
+
 if __name__=="__main__":unittest.main()
