@@ -37,6 +37,7 @@ def lifecycle(analyzer, *, ready=100, end=1_800_000_000_100, status="COMPLETED",
     analyzer.consume(3, observed({"kind": "end", "mono_ns": end, "status": status}))
     analyzer.consume(4, {"kind": "summary", "input_closed": True, "result": {"early_pipe_close": not clean}})
     analyzer.consume(5, {"kind": "collector_exit", "successful": exit_ok})
+    analyzer.consume(6, causal_candidate(88, 100_000_000))
 
 
 def qualified_prediction(*, data="0x" + "00" * 64, done=120):
@@ -47,6 +48,8 @@ def qualified_prediction(*, data="0x" + "00" * 64, done=120):
         "qualified": True,
         "prediction_counted": True,
         "block_output_attempts": 1,
+        "execution_mode": "HOT",
+        "hot_path_rpc_calls": 0,
         "feed_received_mono_ns": 100,
         "prediction_done_mono_ns": done,
         "result": {
@@ -94,6 +97,11 @@ def actual_log(log_index, *, data="0x" + "00" * 64, mono=110):
     return observed({"kind": "logs", "mono_ns": mono, "raw": json.dumps({"params": {"result": log}})})
 
 
+def causal_candidate(number=88, feed_mono=100):
+    return {"kind": "causal_input_candidate", "mapping": {"locked_before_feed": True},
+            "child_header_known_fields": {"number": hex(number)}, "feed_source_mono_ns": feed_mono}
+
+
 class QualifiedCaptureAnalyzerTests(unittest.TestCase):
     def test_complete_block_uses_full_actual_denominator_and_keeps_negative_net(self):
         analyzer = QualifiedCaptureAnalyzer()
@@ -139,6 +147,7 @@ class QualifiedCaptureAnalyzerTests(unittest.TestCase):
                 "qualification": {"qualified": False, "reasons": ["retryable queue head may mutate"]},
             },
         })
+        analyzer.consume(7, causal_candidate(89, 100))
         analyzer.consume(8, actual_log(1))
         other = actual_log(2)
         import json
@@ -273,11 +282,51 @@ class QualifiedCaptureAnalyzerTests(unittest.TestCase):
         lifecycle(analyzer)
         pred = qualified_prediction()
         pred["mode"] = "BACKGROUND"
+        pred["execution_mode"] = "BACKGROUND"
         analyzer.consume(6, pred)
         analyzer.consume(7, actual_log(1))
         result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="d" * 64, source_size_bytes=10)
         self.assertEqual(result["qualified_prediction_blocks"], 0)
         self.assertEqual(result["rejected_prediction_records"]["cold_or_background_worker_record"], 1)
+
+    def test_unknown_conflicting_mode_and_rpc_bool_or_missing_are_rejected(self):
+        cases = [
+            (lambda p: p.update(execution_mode="MYSTERY"), "unknown_execution_mode"),
+            (lambda p: p.update(mode="COLD"), "mode_and_execution_mode_conflict"),
+            (lambda p: p.update(hot_path_rpc_calls=True), "hot_path_rpc_calls_invalid_bool"),
+            (lambda p: p.pop("hot_path_rpc_calls"), "missing_hot_path_rpc_calls"),
+        ]
+        for mutate, reason in cases:
+            with self.subTest(reason=reason):
+                analyzer = QualifiedCaptureAnalyzer()
+                lifecycle(analyzer)
+                pred = qualified_prediction()
+                mutate(pred)
+                analyzer.consume(7, pred)
+                result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="d" * 64, source_size_bytes=10)
+                self.assertEqual(result["qualified_prediction_blocks"], 0)
+                self.assertEqual(result["rejected_prediction_records"][reason], 1)
+
+    def test_slow_cluster_covers_unqualified_ready_window_blocks(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        analyzer.consume(7, causal_candidate(89, 100_000_000))
+        analyzer.consume(8, {"kind": "simulation_result", "status": "HOT_MISS", "result": {
+            "schema": "feed_sequential_shadow.output.v1", "status": "HOT_MISS_STATE_ABSENT",
+            "block_number": 89, "qualification": {"qualified": False, "reasons": ["missing_state"]},
+        }})
+        other = actual_log(1, mono=250_000_000)
+        import json
+        raw = json.loads(other["collector"]["raw"])
+        raw["params"]["result"]["blockNumber"] = "0x59"
+        other["collector"]["raw"] = json.dumps(raw)
+        analyzer.consume(9, other)
+        result, _ = analyzer.result(gzip_eof_validated=True, source_sha256="e" * 64, source_size_bytes=10)
+        sc = result["slow_cluster_analysis"]
+        self.assertEqual(sc["slow_cluster_block_count"], 1)
+        self.assertEqual(sc["missed_slow_cluster_block_count"], 1)
+        self.assertEqual(sc["slow_cluster_coverage"]["slow_cluster_actual_logs_total"], 1)
+        self.assertEqual(sc["slow_cluster_coverage"]["slow_cluster_exact_matches"], 0)
 
     def test_dual_coverage_denominators_and_missing_state_loss(self):
         analyzer = QualifiedCaptureAnalyzer()
@@ -296,6 +345,7 @@ class QualifiedCaptureAnalyzerTests(unittest.TestCase):
                 "qualification": {"qualified": False, "reasons": ["hot_miss: missing_account state_not_ready"]},
             },
         })
+        analyzer.consume(7, causal_candidate(89, 100))
         # Log before ready gate (mono = 50 < 100)
         analyzer.consume(8, actual_log(1, mono=50))
         # Log in qualified block (mono = 110)

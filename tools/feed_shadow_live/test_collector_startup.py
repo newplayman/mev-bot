@@ -11,6 +11,28 @@ SPEC.loader.exec_module(collector)
 
 
 class StartupSubscriptionTests(unittest.TestCase):
+    def test_proc_stat_parser_handles_parentheses_in_comm(self):
+        # Fields after comm begin with state (3), ppid (4), ... utime/stime (14/15).
+        rest = ["S", "7", "0", "0", "0", "0", "0", "0", "0", "0", "0", "123", "45"]
+        parsed = collector.parse_proc_stat("321 (rust mirror (worker)) " + " ".join(rest))
+        self.assertEqual(parsed["pid"], 321)
+        self.assertEqual(parsed["comm"], "rust mirror (worker)")
+        self.assertEqual(parsed["ppid"], 7)
+        self.assertGreater(parsed["cpu_total_s"], 0)
+
+    def test_active_parent_and_collector_resources_are_sampled_from_proc(self):
+        import os
+        if not os.path.exists("/proc/self/stat"):
+            self.skipTest("procfs is unavailable on this platform")
+        sampled = collector.sample_process_resources(now_mono=100.0)
+        self.assertEqual(sampled["collector_self"]["pid"], os.getpid())
+        self.assertEqual(sampled["parent_mirror"]["pid"], os.getppid())
+        self.assertIsInstance(sampled["collector_self"]["cpu_total_s"], float)
+        self.assertIsInstance(sampled["collector_self"]["resident_bytes"], int)
+        self.assertIsInstance(sampled["parent_mirror"]["cpu_total_s"], float)
+        self.assertIsInstance(sampled["parent_mirror"]["resident_bytes"], int)
+        self.assertIsNone(sampled["parent_mirror"]["maxrss_bytes"])
+
     def test_start_metadata_preserves_full_whitelist_pool_type_denominators(self):
         meta = {
             "pool_whitelist_sha256": "a" * 64,
