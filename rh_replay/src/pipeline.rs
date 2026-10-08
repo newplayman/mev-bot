@@ -2920,6 +2920,7 @@ impl<'w> Pipeline<'w> {
         }
         // per-second rate limit (audit clock = monotonic seconds)
         if !self.charge_local_audit_budget(1) {
+            *self.scheduler_stats.no_estimate_by_reason.entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string()).or_insert(0)+=1;
             let mut rs =
                 ReplaySignal::new(sig, "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
