@@ -11,6 +11,46 @@ SPEC.loader.exec_module(collector)
 
 
 class StartupSubscriptionTests(unittest.TestCase):
+    def test_nitro_proc_sample_reports_cpu_rss_and_same_host_window_delta(self):
+        from unittest.mock import patch
+        stat = {"pid": 909, "comm": "nitro", "cpu_user_s": 3.0,
+                "cpu_system_s": 2.0, "cpu_total_s": 5.0}
+        statm = {"resident_bytes": 8192, "virt_bytes": 16384}
+        with patch.object(collector, "read_proc_stat", return_value=stat), \
+                patch.object(collector, "read_proc_statm", return_value=statm):
+            row = collector.read_nitro_process(909)
+        self.assertEqual(row["status"], "OBSERVED")
+        self.assertEqual(row["cpu_status"], "OBSERVED")
+        self.assertEqual(row["rss_status"], "OBSERVED")
+        self.assertEqual(row["cpu_total_s"], 5.0)
+        self.assertEqual(row["resident_bytes"], 8192)
+        with patch.object(collector, "read_proc_stat", return_value=stat), \
+                patch.object(collector, "read_proc_statm", return_value=statm):
+            sample = collector.sample_process_resources(
+                nitro_pid=909, last_sample_mono=10.0,
+                last_nitro_cpu_total_s=4.0, now_mono=12.0,
+            )
+        self.assertEqual(sample["nitro_process"]["window_cpu_percent"], 50.0)
+        self.assertEqual(sample["nitro_process"]["sampling_window_s"], 2.0)
+
+    def test_nitro_comm_change_yields_unknown_null_metrics(self):
+        from unittest.mock import patch
+        with patch.object(collector, "read_proc_stat", return_value={"pid": 909, "comm": "python3"}), \
+                patch.object(collector, "read_proc_statm") as statm:
+            row = collector.read_nitro_process(909)
+        self.assertEqual(row["status"], "UNKNOWN")
+        self.assertEqual(row["reason"], "pid_comm_changed")
+        self.assertIsNone(row["cpu_total_s"])
+        self.assertIsNone(row["resident_bytes"])
+        statm.assert_not_called()
+
+    def test_missing_or_nonunique_nitro_pid_is_unknown(self):
+        row = collector.read_nitro_process(None)
+        self.assertEqual(row["status"], "UNKNOWN")
+        self.assertEqual(row["reason"], "nitro_pid_not_unique_or_not_supplied")
+        self.assertIsNone(row["cpu_total_s"])
+        self.assertIsNone(row["resident_bytes"])
+
     def test_proc_stat_parser_handles_parentheses_in_comm(self):
         # Fields after comm begin with state (3), ppid (4), ... utime/stime (14/15).
         rest = ["S", "7", "0", "0", "0", "0", "0", "0", "0", "0", "0", "123", "45"]

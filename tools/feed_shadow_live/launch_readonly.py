@@ -28,10 +28,22 @@ data=sys.stdin.buffer.read(length)
 if len(data)!=length or hashlib.sha256(data).hexdigest()!=expected:emit('ELF_DIGEST_MISMATCH');sys.exit(3)
 if data[:4]!=b'\x7fELF' or data[4]!=2 or int.from_bytes(data[18:20],'little')!=62:emit('NOT_X86_64_LINUX_ELF');sys.exit(3)
 if os.path.exists(p4):emit('P4_WINDOW_PRESENT_BEFORE_EXEC');sys.exit(3)
+nitro=[]
+try:
+ for name in os.listdir('/proc'):
+  if name.isdigit():
+   try:
+    with open('/proc/'+name+'/comm','r',encoding='ascii',errors='replace') as f:
+     if f.read(256).strip()=='nitro':nitro.append(int(name))
+   except (OSError,ValueError):pass
+except OSError:pass
+nitro_pid=nitro[0] if len(nitro)==1 else None
 fd=os.memfd_create('t007_readonly_shadow',0);os.set_inheritable(fd,True)
 with os.fdopen(os.dup(fd),'wb') as f:f.write(data)
-emit('PREFLIGHT_OK',root_used_pct=pct,nice=os.getpriority(os.PRIO_PROCESS,0),elf_sha256=expected)
-os.execve('/proc/self/fd/'+str(fd),['feed_shadow_live','--launch-collector'],os.environ.copy())
+emit('PREFLIGHT_OK',root_used_pct=pct,nice=os.getpriority(os.PRIO_PROCESS,0),elf_sha256=expected,nitro_observation='OBSERVED_PID_SELECTED' if nitro_pid else 'UNKNOWN_NOT_UNIQUE',nitro_match_count=len(nitro))
+child_env=os.environ.copy()
+child_env['FEED_SHADOW_OBSERVE_NITRO_PID']=str(nitro_pid) if nitro_pid else ''
+os.execve('/proc/self/fd/'+str(fd),['feed_shadow_live','--launch-collector'],child_env)
 '''
 
 def packet(binary):
