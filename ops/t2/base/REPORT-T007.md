@@ -1,22 +1,23 @@
 [DONE] T-007 首版离线反事实分析
-结论：OP WETH/WETH pair 冻结30日窗口已捕获120条，但本地日志止于block 157940999，冻结头为157947629；窗口尾段缺失。详情覆盖8条，其中4条严格sender/fee完整。
-机会证据：三档目标净额的已捕获静态条件计数均为0；已证严格计入额为0，策略日净收益下限不可识别，真实策略可能亏损。
-下一步：R-010 801详情完成后重算；接入 T-003b 74-pair 分页结果报告覆盖和缺口。
+结论：OP WETH/WETH pair冻结30日窗口已有120条事件，但本地日志尾至block 157940999、冻结头157947629；120条均未见三档目标的实际毛差。
+机会证据：现有297/801笔详情中，窗口内覆盖8条、严格sender/fee完整4条；三档静态条件与已证严格计入额均为0。
+下一步：继续有限只读影子验证；R-010详情全量后重算，再接入T-003b 74-pair分页。
 待批：无；本轮没有链上/PRO 请求。
 
 验证命令与输出：
 
 ```text
 $ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. pytest -q tests/research_base/test_analyze_op_t007.py
-..                                                                       [100%]
-2 passed in 0.01s
+....                                                                     [100%]
+4 passed in 0.01s
 
 $ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 research/base/analyze_op_t007.py
-captured_utc=2026-10-08T21:15:36.184506+00:00
+captured_utc=2026-10-08T21:17:22.130767+00:00
 cutoff_utc_wall_clock=2026-09-08T21:13:55Z; denominator_days=30
 window_end=2026-10-08T21:13:55Z; end_block=157947629
-observed_pair_logs_total=801; recent_pair_log_events=120; recent_detail_count=8; latest_pair_event_block=157940999; coverage=incomplete
-each target (0.0001/0.0003/0.001 WETH): strict sender+fee rows=4; conditional_static_event_count=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
+observed_pair_logs_total=801; recent_pair_log_events=120; latest_pair_event_block=157940999; coverage=incomplete
+all_captured_R010_details=298/801; recent_detail_count=8; recent_strict_sender_fee_rows=4
+each target (0.0001/0.0003/0.001 WETH): observed event gross>=X=0/120; strict sender+fee rows=4; static_condition_count=0; X*count/30=WETH/day scenario=0; verified_strict_count=0; strategy_daily_net_lower_bound=null
 ```
 
-证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；原始事件和已获交易详情位于 T-003b/OP-r009、OP-r010。日志尾段未覆盖冻结头，因此120条是部分窗口下界；不将分母除法解释成完整事件频次。R-010详情仍在采集，首版不把50条时间分层样本外推。严格数要求阈值前至少两个实测区块及对应lot source cap；当前证据缺失，因此计入额为0而不是策略收益保证。PoolTogether官方helper需V3换路并支付gas，WETH/WETH至少需中间资产双跳，手续费、滑点与OP helper部署/成功receipt未确认。
+证据文件：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`；原始事件和交易详情位于 T-003b/OP-r009、OP-r010。分析显式纳入当前297条已抓取详情，剩余504条尚未完成；日志尾段未覆盖冻结头，因此120条是部分窗口下界，除以30只作固定分母观察。零费实际事件毛差诊断只用于辨别样本是否连毛差都不足，非利润上界。条件计数乘X/30只是假设每个独立事件可重复获得X的情景，不模拟前一成交对价格/库存的改变。严格数要求阈值前至少两个实测区块及对应lot source cap；当前证据缺失，因此计入额0而不是策略收益保证。继续有限只读影子验证，当前不支持实现/放行策略。PoolTogether官方helper需V3换路并支付gas，WETH/WETH至少需中间资产双跳，手续费、滑点与OP helper部署/成功receipt未确认。
