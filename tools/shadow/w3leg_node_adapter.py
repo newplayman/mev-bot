@@ -815,6 +815,9 @@ class NitroWSShadowCollector:
         pool_address_whitelist: Optional[List[str]] = None,
         pool_ids: Optional[List[str]] = None,
         whitelist_sha256: Optional[str] = None,
+        segment_id: Optional[str] = None,
+        clock_epoch_id: Optional[str] = None,
+        clock_host_id: Optional[str] = None,
     ):
         self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
         self.guardrail = guardrail or HostGuardrail()
@@ -824,6 +827,18 @@ class NitroWSShadowCollector:
         self.is_mock_fixture = is_mock_fixture
         self.stream_to_stdout = stream_to_stdout
         self.transport = transport
+
+        # 统一时钟身份与段绑定 (与 G3 规范对齐)
+        self.segment_id = segment_id or f"seg_{int(time.time())}_{time.time_ns() % 1000000}"
+        self.clock_epoch_id = clock_epoch_id or f"epoch_{time.time_ns()}_{os.getpid()}"
+        self.clock_host_id = clock_host_id or ("ubuntu@18.191.158.48" if not is_mock_fixture else "fixture_node")
+        self.clock_identity = {
+            "source": "node_monotonic",
+            "host_id": self.clock_host_id,
+            "epoch_id": self.clock_epoch_id,
+        }
+        self.ready_emitted = False
+        self.last_heartbeat_mono_s = 0.0
 
         # 订阅地址白名单 (绝不全链订阅)
         raw_wl = list(pool_address_whitelist or [])
@@ -865,6 +880,12 @@ class NitroWSShadowCollector:
 
     def emit_jsonl(self, record: Dict[str, Any]) -> None:
         """输出单行 JSONL 到 stdout 并累加 SHA256，绝不写节点磁盘"""
+        if "stream_id" not in record:
+            record["stream_id"] = self.segment_id
+        if "segment_id" not in record:
+            record["segment_id"] = self.segment_id
+        if "clock_identity" not in record:
+            record["clock_identity"] = self.clock_identity
         line = json.dumps(record, sort_keys=True)
         self.hasher.update(line.encode("utf-8"))
         if self.stream_to_stdout:
@@ -967,18 +988,58 @@ class NitroWSShadowCollector:
         except EOFError:
             self.disconnect_count += 1
             closeout_reason = "TRANSPORT_EOF_REACHED"
+            self.emit_jsonl({
+                "type": "GAP",
+                "stream_id": self.segment_id,
+                "segment_id": self.segment_id,
+                "clock_identity": self.clock_identity,
+                "mono_ns": time.monotonic_ns(),
+                "wall_ns": time.time_ns(),
+                "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+                "gap_reason": "TRANSPORT_EOF_REACHED",
+            })
         except asyncio.CancelledError:
             closeout_reason = "CANCELLED"
             exit_code = 130
+            self.emit_jsonl({
+                "type": "GAP",
+                "stream_id": self.segment_id,
+                "segment_id": self.segment_id,
+                "clock_identity": self.clock_identity,
+                "mono_ns": time.monotonic_ns(),
+                "wall_ns": time.time_ns(),
+                "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+                "gap_reason": "TASK_CANCELLED",
+            })
             raise
         except asyncio.TimeoutError:
             closeout_reason = "SESSION_DURATION_BUDGET_EXPIRED"
         except SecurityDisciplineViolation as sdv:
             closeout_reason = f"SECURITY_VIOLATION: {sdv}"
             exit_code = 86
+            self.emit_jsonl({
+                "type": "GAP",
+                "stream_id": self.segment_id,
+                "segment_id": self.segment_id,
+                "clock_identity": self.clock_identity,
+                "mono_ns": time.monotonic_ns(),
+                "wall_ns": time.time_ns(),
+                "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+                "gap_reason": f"SECURITY_VIOLATION: {sdv}",
+            })
         except Exception as ex:
             closeout_reason = f"ABNORMAL_EXIT: {type(ex).__name__}: {ex}"
             exit_code = 1
+            self.emit_jsonl({
+                "type": "GAP",
+                "stream_id": self.segment_id,
+                "segment_id": self.segment_id,
+                "clock_identity": self.clock_identity,
+                "mono_ns": time.monotonic_ns(),
+                "wall_ns": time.time_ns(),
+                "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+                "gap_reason": f"ABNORMAL_EXIT: {ex}",
+            })
         finally:
             self.end_time_ns = time.time_ns()
             self._finalize_closeout(closeout_reason, exit_code)
@@ -998,7 +1059,7 @@ class NitroWSShadowCollector:
             if not g_ok:
                 raise SecurityDisciplineViolation(f"GUARDRAIL_TRIPPED: {g_msg}")
 
-            # 轮询切片: 最长 1.0s 超时唤醒以保证即便无数据推送也能周期性检查 P4 窗口
+            # 轮询切片: 最长 1.0s 超时唤醒以保证即便无数据推送也能周期性检查 P4 窗口与发射 HEARTBEAT
             wait_slice = max(0.01, min(1.0, deadline - time.time()))
             try:
                 raw_frame = await asyncio.wait_for(ws.recv(), timeout=wait_slice)
@@ -1013,6 +1074,25 @@ class NitroWSShadowCollector:
                     )
                 if not lag_ok:
                     self.head_lag_violations += 1
+
+                # 无新 frame 时检查并输出心跳 (每秒)
+                now_m = time.monotonic()
+                if self.ready_emitted and (now_m - self.last_heartbeat_mono_s >= 1.0):
+                    self.last_heartbeat_mono_s = now_m
+                    now_mono_ns = time.monotonic_ns()
+                    now_wall_ns = time.time_ns()
+                    self.emit_jsonl({
+                        "type": "HEARTBEAT",
+                        "stream_id": self.segment_id,
+                        "segment_id": self.segment_id,
+                        "clock_identity": self.clock_identity,
+                        "mono_ns": now_mono_ns,
+                        "wall_ns": now_wall_ns,
+                        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
+                        "seq": self.frames_received_total,
+                        "head_count": self.newheads_received,
+                        "log_count": self.logs_received,
+                    })
                 continue
             except EOFError:
                 raise
@@ -1036,6 +1116,30 @@ class NitroWSShadowCollector:
                             topic_name = self.pending_subscriptions.pop(req_id)
                             self.sub_id_to_topic[str(res)] = topic_name
                             self.topic_to_sub_id[topic_name] = str(res)
+                            # 真实 subscription ACK 后发射 READY (禁止启动时刻假冒)
+                            if (
+                                not self.ready_emitted
+                                and "newHeads" in self.topic_to_sub_id
+                                and "logs" in self.topic_to_sub_id
+                            ):
+                                self.ready_emitted = True
+                                self.last_heartbeat_mono_s = time.monotonic()
+                                self.emit_jsonl({
+                                    "type": "READY",
+                                    "stream_id": self.segment_id,
+                                    "segment_id": self.segment_id,
+                                    "clock_identity": self.clock_identity,
+                                    "mono_ns": now_mono_ns,
+                                    "wall_ns": now_wall_ns,
+                                    "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
+                                    "chain_id": 4663,
+                                    "nice_level": 19,
+                                    "ws_url": self.ws_url,
+                                    "new_heads_sub_id": self.topic_to_sub_id.get("newHeads"),
+                                    "logs_sub_id": self.topic_to_sub_id.get("logs"),
+                                    "subscribed_pool_count": len(self.pool_address_whitelist),
+                                    "subscribed_pools_sha256": hashlib.sha256("\n".join(sorted(self.pool_address_whitelist)).encode()).hexdigest(),
+                                })
                 continue
 
             # 2. 处理订阅推送
@@ -1102,9 +1206,39 @@ class NitroWSShadowCollector:
                         "seq": self.frames_received_total,
                     })
 
+            # 处理数据 frame 之后检查并输出心跳 (每秒)
+            now_m = time.monotonic()
+            if self.ready_emitted and (now_m - self.last_heartbeat_mono_s >= 1.0):
+                self.last_heartbeat_mono_s = now_m
+                self.emit_jsonl({
+                    "type": "HEARTBEAT",
+                    "stream_id": self.segment_id,
+                    "segment_id": self.segment_id,
+                    "clock_identity": self.clock_identity,
+                    "mono_ns": now_mono_ns,
+                    "wall_ns": now_wall_ns,
+                    "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
+                    "seq": self.frames_received_total,
+                    "head_count": self.newheads_received,
+                    "log_count": self.logs_received,
+                })
+
     def _finalize_closeout(self, reason: str, exit_code: int) -> None:
         duration_s = (self.end_time_ns - self.start_time_ns) / 1_000_000_000.0 if self.start_time_ns > 0 else 0.0
         final_sha = self.hasher.hexdigest()
+        # 输出同一时钟 epoch 下的 STREAM_END
+        self.emit_jsonl({
+            "type": "STREAM_END",
+            "stream_id": self.segment_id,
+            "segment_id": self.segment_id,
+            "clock_identity": self.clock_identity,
+            "mono_ns": time.monotonic_ns(),
+            "wall_ns": time.time_ns(),
+            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time())),
+            "reason": reason,
+            "exit_code": exit_code,
+            "total_frames": self.frames_received_total,
+        })
         self.closeout_summary = CloseoutSummary(
             reason=reason,
             exit_code=exit_code,
@@ -1127,6 +1261,9 @@ class NitroWSShadowCollector:
         # 向 stdout 输出最终 EOF 凭据
         self.emit_jsonl({
             "type": "CLOSEOUT_EOF",
+            "stream_id": self.segment_id,
+            "segment_id": self.segment_id,
+            "clock_identity": self.clock_identity,
             "summary": self.closeout_summary.to_dict(),
             "clock_ns": self.end_time_ns,
             "mono_ns": time.monotonic_ns(),
@@ -1257,6 +1394,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                         help="可选：在验证完完整白名单SHA后，将订阅地址严格投影为该子集JSON文件")
     parser.add_argument("--pool-whitelist-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--session-id", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--segment-id", type=str, default=None, help="分段运行唯一标识 (与 G3 绑定的 stream_id)")
+    parser.add_argument("--clock-epoch-id", type=str, default=None, help="节点单调时钟纪元唯一标识")
     parser.add_argument(
         "--stream-stdout",
         action="store_true",
@@ -1362,10 +1501,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         pool_address_whitelist=whitelist,
         pool_ids=pool_ids,
         whitelist_sha256=whitelist_sha256,
+        segment_id=args.segment_id,
+        clock_epoch_id=args.clock_epoch_id,
     )
 
     collector.emit_jsonl({
         "type": "INPUT_BINDING",
+        "stream_id": collector.segment_id,
+        "segment_id": collector.segment_id,
+        "clock_identity": collector.clock_identity,
         "whitelist_sha256": whitelist_sha256 or "FIXTURE_ONLY",
         "address_count": len(collector.pool_address_whitelist),
         "transport_address_subset": collector.pool_address_whitelist,

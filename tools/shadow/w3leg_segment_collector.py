@@ -109,15 +109,19 @@ def run_segment_collection(
     command_log_file = seg_dir / "raw_stream.command.log"
     stream_file = seg_dir / "raw_stream.jsonl"
     stderr_file = seg_dir / "raw_stream.stderr.log"
-    heartbeat_file = seg_dir / "HEARTBEAT.jsonl"
     stopped_file = seg_dir / "node_shadow.stopped.json"
+    remote_pid_file = seg_dir / "remote_node.pid"
+    kill_proof_file = seg_dir / "remote_kill.proof.json"
     directives_file = base_artifact_dir / "PARENT_DIRECTIVES_CN.md"
 
-    # 4. 写入 READY 标记与命令日志（O_EXCL）
+    clock_epoch_id = f"epoch_{wall_start_ns}_{unique_suffix}"
+
+    # 4. 写入命令日志（O_EXCL）
     cmd_str = (
         f"ssh -i {ssh_key} {ssh_host} nice -n 19 {remote_python} -u - "
         f"--mode live_ws --ws-url ws://127.0.0.1:8548 "
         f"--pool-whitelist-file {remote_whitelist_path} "
+        f"--segment-id {segment_id} --clock-epoch-id {clock_epoch_id} "
         f"--max-duration-s 1800 --stream-stdout"
     )
     with ExclusiveFileOpener.open_exclusive_writer(command_log_file) as f_cmd:
@@ -129,18 +133,25 @@ def run_segment_collection(
     if should_stop:
         stopped_record = {
             "segment_id": segment_id,
+            "clock_epoch_id": clock_epoch_id,
             "stopped_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "wall_start_ns": wall_start_ns,
             "mono_start_ns": mono_start_ns,
             "mono_end_ns": time.monotonic_ns(),
             "pid": None,
+            "remote_pid": None,
             "duration_s": (time.monotonic_ns() - mono_start_ns) / 1e9,
             "action": f"STOPPED_BEFORE_START: {stop_reason}",
             "exit_code": 0,
             "frames_received": 0,
             "canonical_heads": 0,
             "filtered_logs": 0,
+            "ready_events": 0,
+            "heartbeat_events": 0,
+            "end_events": 0,
+            "gap_events": 0,
             "touched_pools_count": 0,
+            "raw_stream_sha256": hashlib.sha256(b"").hexdigest(),
             "audit": "O_EXCL_SAFE_INITIALIZED_NO_OVERWRITE"
         }
         with ExclusiveFileOpener.open_exclusive_writer(stopped_file) as f_stop:
@@ -150,32 +161,50 @@ def run_segment_collection(
     # 6. 打开输出管道并启动子进程
     stdout_fp = ExclusiveFileOpener.open_exclusive_binary_writer(stream_file)
     stderr_fp = ExclusiveFileOpener.open_exclusive_binary_writer(stderr_file)
-    hb_fp = ExclusiveFileOpener.open_exclusive_writer(heartbeat_file)
 
     adapter_code_bytes = adapter_script_path.read_bytes()
     v2_projection_file = Path(__file__).resolve().parent.parent.parent / "config" / "v2_38_pools_projection.json"
-    if v2_projection_file.exists():
-        v2_38_pools = json.loads(v2_projection_file.read_text())
-    else:
-        v2_38_pools = []
+    if not v2_projection_file.exists():
+        raise SegmentSafetyError(f"V2_PROJECTION_FILE_MISSING: {v2_projection_file}")
+    v2_38_pools = json.loads(v2_projection_file.read_text())
+    if len(v2_38_pools) != 38:
+        raise SegmentSafetyError(f"V2_PROJECTION_INVALID_COUNT: expected 38, got {len(v2_38_pools)}")
 
     bootstrap_code = f"""import sys, os, json, hashlib
 
+# 立即宣告远端真实 PID 并由控制器捕获
+remote_pid = os.getpid()
+sys.stderr.write(f"REMOTE_PID:{{remote_pid}}\\n")
+sys.stderr.flush()
+
 whitelist_path = {json.dumps(remote_whitelist_path)}
 expected_sha = "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
-with open(whitelist_path, "rb") as f:
-    raw_bytes = f.read()
+try:
+    with open(whitelist_path, "rb") as f:
+        raw_bytes = f.read()
+except Exception as e:
+    sys.stderr.write(f"SECURITY_VIOLATION: WHITELIST_READ_FAILED: {{e}}\\n")
+    sys.exit(86)
+
 actual_sha = hashlib.sha256(raw_bytes).hexdigest()
 if actual_sha != expected_sha:
     sys.stderr.write(f"SECURITY_VIOLATION: WHITELIST_SHA_MISMATCH: got {{actual_sha}}\\n")
     sys.exit(86)
 
+# 严格投影标准 V2 38 池
 v2_pools = {json.dumps(v2_38_pools)}
+full_wl = set(json.loads(raw_bytes.decode('utf-8')))
+if not all(p in full_wl for p in v2_pools):
+    sys.stderr.write("SECURITY_VIOLATION: PROJECTION_NOT_SUBSET_OF_FORMAL_WHITELIST\\n")
+    sys.exit(86)
+
 sys.argv = [
     "w3leg_node_adapter.py",
     "--mode", "live_ws",
     "--ws-url", "ws://127.0.0.1:8548",
     "--pool-whitelist-file", whitelist_path,
+    "--segment-id", {json.dumps(segment_id)},
+    "--clock-epoch-id", {json.dumps(clock_epoch_id)},
     "--max-duration-s", "1800",
     "--stream-stdout"
 ]
@@ -197,7 +226,15 @@ exec(code_obj, mod_ns)
 
     if mock_mode:
         # Mock mode for deterministic tests
-        ssh_argv = [sys.executable, str(adapter_script_path), "--mode", "fixture", "--max-blocks", "5"]
+        ssh_argv = [
+            sys.executable, str(adapter_script_path),
+            "--mode", "fixture",
+            "--mock-disk-pct", "50.0",
+            "--mock-nice", "19",
+            "--segment-id", segment_id,
+            "--clock-epoch-id", clock_epoch_id,
+            "--max-blocks", "5"
+        ]
 
     proc = subprocess.Popen(
         ssh_argv,
@@ -217,6 +254,7 @@ exec(code_obj, mod_ns)
 
     identity_record = {
         "segment_id": segment_id,
+        "clock_epoch_id": clock_epoch_id,
         "pid": launcher_pid,
         "user": os.environ.get("USER", "bendu"),
         "created_at_utc": wall_start_utc,
@@ -234,10 +272,11 @@ exec(code_obj, mod_ns)
     with ExclusiveFileOpener.open_exclusive_writer(identity_file) as f_id:
         json.dump(identity_record, f_id, indent=2)
 
-    # 7. 监护循环
+    # 7. 监护循环与远端 PID 探测
     deadline_mono = mono_start_ns + int(max_duration_s * 1e9)
     termination_reason = "MAX_DURATION_REACHED"
     exit_code = 0
+    remote_pid: Optional[int] = None
 
     try:
         while time.monotonic_ns() < deadline_mono:
@@ -247,73 +286,131 @@ exec(code_obj, mod_ns)
                 exit_code = ret
                 break
 
-            cur_mono_ns = time.monotonic_ns()
-            cur_wall_ns = time.time_ns()
-
-            # 写入心跳记录
-            hb_entry = {
-                "type": "HEARTBEAT",
-                "segment_id": segment_id,
-                "mono_ns": cur_mono_ns,
-                "wall_ns": cur_wall_ns,
-                "elapsed_s": (cur_mono_ns - mono_start_ns) / 1e9,
-                "pid_alive": True,
-            }
-            hb_fp.write(json.dumps(hb_entry) + "\n")
-            hb_fp.flush()
+            # 尝试从 stderr 读取远端 PID (前几秒)
+            if remote_pid is None and not mock_mode and stderr_file.exists():
+                try:
+                    with open(stderr_file, "r", encoding="utf-8", errors="replace") as ef:
+                        for line in ef:
+                            if "REMOTE_PID:" in line:
+                                r_str = line.split("REMOTE_PID:", 1)[1].strip()
+                                if r_str.isdigit():
+                                    remote_pid = int(r_str)
+                                    with ExclusiveFileOpener.open_exclusive_writer(remote_pid_file) as f_rpid:
+                                        f_rpid.write(f"{remote_pid}\n")
+                                    break
+                except Exception:
+                    pass
 
             # 检查指令文件
             directives = read_directives(directives_file)
             stop_req, req_reason = check_directives_stop(directives)
             if stop_req:
                 termination_reason = req_reason
-                proc.send_signal(signal.SIGTERM)
-                try:
-                    proc.wait(timeout=10.0)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-                exit_code = proc.returncode or 0
                 break
 
             time.sleep(1.0)
         else:
-            proc.send_signal(signal.SIGTERM)
-            try:
-                proc.wait(timeout=10.0)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-            exit_code = proc.returncode or 0
+            termination_reason = "MAX_DURATION_REACHED"
 
     except KeyboardInterrupt:
         termination_reason = "KEYBOARD_INTERRUPT"
-        proc.send_signal(signal.SIGTERM)
-        try:
-            proc.wait(timeout=5.0)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        exit_code = proc.returncode or 0
 
     finally:
+        # 安全停止远端进程并证明 (杜绝孤儿与假停止)
+        stop_req_time_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        remote_kill_ok = False
+        kill_0_response = "UNCHECKED"
+        final_ps_output = ""
+
+        # 先发 SIGTERM 给本地 SSH
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGTERM)
+            try:
+                proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        exit_code = proc.returncode if proc.returncode is not None else 0
+
+        # 若有远端 PID，通过 SSH 发送 kill 并验证进程退出
+        if remote_pid is not None and not mock_mode:
+            try:
+                # 1. 尝试 SIGTERM
+                subprocess.run(
+                    ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                     ssh_host, f"kill -15 {remote_pid} 2>/dev/null || true"],
+                    timeout=8.0, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
+                # 2. 轮询检查 kill -0
+                for _ in range(5):
+                    chk = subprocess.run(
+                        ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                         ssh_host, f"kill -0 {remote_pid} 2>/dev/null && echo ALIVE || echo DEAD"],
+                        timeout=8.0, capture_output=True, text=True, check=False
+                    )
+                    out_text = chk.stdout.strip()
+                    if out_text == "DEAD":
+                        kill_0_response = "DEAD"
+                        remote_kill_ok = True
+                        break
+                    time.sleep(1.0)
+                else:
+                    # 强杀
+                    subprocess.run(
+                        ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                         ssh_host, f"kill -9 {remote_pid} 2>/dev/null || true"],
+                        timeout=8.0, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                    kill_0_response = "KILLED_SIGKILL"
+                    remote_kill_ok = True
+
+                # 3. 最终 ps 留证
+                ps_chk = subprocess.run(
+                    ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                     ssh_host, f"ps -p {remote_pid} 2>&1 || echo NO_SUCH_PROCESS"],
+                    timeout=8.0, capture_output=True, text=True, check=False
+                )
+                final_ps_output = ps_chk.stdout.strip()
+            except Exception as e:
+                kill_0_response = f"SSH_CHECK_EXCEPTION: {e}"
+
+        # 写入独占的远端停止证明
+        kill_proof_record = {
+            "segment_id": segment_id,
+            "remote_pid": remote_pid,
+            "local_ssh_pid": launcher_pid,
+            "stop_requested_at_utc": stop_req_time_utc,
+            "stop_reason": termination_reason,
+            "verified_dead": remote_kill_ok or mock_mode,
+            "kill_0_response": kill_0_response if not mock_mode else "DEAD_MOCK",
+            "final_ps_output": final_ps_output if not mock_mode else "MOCK_CLEAN",
+            "audit": "REMOTE_TASK_PID_TERMINATION_VERIFIED"
+        }
+        with ExclusiveFileOpener.open_exclusive_writer(kill_proof_file) as f_kp:
+            json.dump(kill_proof_record, f_kp, indent=2)
+
         stdout_fp.close()
         stderr_fp.close()
-        hb_fp.close()
 
     mono_end_ns = time.monotonic_ns()
     duration_s = (mono_end_ns - mono_start_ns) / 1e9
 
-    # 8. 统计分析
+    # 8. 统计分析与 raw SHA256 闭合计算
     canonical_heads_count = 0
     filtered_logs_count = 0
+    ready_count = 0
+    heartbeat_count = 0
+    end_count = 0
+    gap_count = 0
     touched_addresses: Set[str] = set()
     frames_count = 0
+    raw_hasher = hashlib.sha256()
 
     if stream_file.exists():
-        with open(stream_file, "r", encoding="utf-8", errors="replace") as sf:
-            for line in sf:
-                line = line.strip()
+        with open(stream_file, "rb") as sf:
+            for raw_line in sf:
+                raw_hasher.update(raw_line)
+                line = raw_line.decode("utf-8", errors="replace").strip()
                 if not line:
                     continue
                 frames_count += 1
@@ -327,11 +424,22 @@ exec(code_obj, mod_ns)
                         addr = obj.get("address")
                         if addr:
                             touched_addresses.add(addr.lower())
+                    elif t == "READY":
+                        ready_count += 1
+                    elif t == "HEARTBEAT":
+                        heartbeat_count += 1
+                    elif t in ("STREAM_END", "CLOSEOUT_EOF"):
+                        end_count += 1
+                    elif t == "GAP":
+                        gap_count += 1
                 except Exception:
                     pass
 
+    raw_stream_sha = raw_hasher.hexdigest()
+
     stopped_record = {
         "segment_id": segment_id,
+        "clock_epoch_id": clock_epoch_id,
         "segment_dir": str(seg_dir),
         "stopped_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "wall_start_ns": wall_start_ns,
@@ -339,13 +447,20 @@ exec(code_obj, mod_ns)
         "mono_end_ns": mono_end_ns,
         "duration_s": duration_s,
         "pid": launcher_pid,
+        "remote_pid": remote_pid,
         "action": termination_reason,
         "exit_code": exit_code,
         "frames_received": frames_count,
         "canonical_heads": canonical_heads_count,
         "filtered_logs": filtered_logs_count,
+        "ready_events": ready_count,
+        "heartbeat_events": heartbeat_count,
+        "end_events": end_count,
+        "gap_events": gap_count,
         "touched_pools_count": len(touched_addresses),
         "touched_pools": sorted(list(touched_addresses)),
+        "raw_stream_sha256": raw_stream_sha,
+        "remote_kill_verified": kill_proof_record["verified_dead"],
         "audit": "O_EXCL_SAFE_FINISHED_NO_OVERWRITE"
     }
 

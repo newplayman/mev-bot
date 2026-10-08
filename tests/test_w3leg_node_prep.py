@@ -199,19 +199,21 @@ def test_nitro_ws_single_connection_multiplex_and_closeout(capsys):
 
     # 验证 stdout 捕获到的 JSONL 流
     captured = capsys.readouterr()
-    lines = [line.strip() for line in captured.out.strip().splitlines() if line.strip()]
-    assert len(lines) == 3  # 1 newHead + 1 log + 1 CLOSEOUT_EOF
-    rec_head = json.loads(lines[0])
-    assert rec_head["type"] == "CANONICAL_HEAD"
+    lines = [json.loads(line.strip()) for line in captured.out.strip().splitlines() if line.strip()]
+    types = [r["type"] for r in lines]
+    assert "READY" in types
+    assert "CANONICAL_HEAD" in types
+    assert "FILTERED_LOG" in types
+    assert "CLOSEOUT_EOF" in types
+
+    rec_head = next(r for r in lines if r["type"] == "CANONICAL_HEAD")
     assert rec_head["block_number"] == 1000
     assert rec_head["block_hash"] == "0x1000hash"
 
-    rec_log = json.loads(lines[1])
-    assert rec_log["type"] == "FILTERED_LOG"
+    rec_log = next(r for r in lines if r["type"] == "FILTERED_LOG")
     assert rec_log["address"] == "0xpool_a"
 
-    rec_eof = json.loads(lines[2])
-    assert rec_eof["type"] == "CLOSEOUT_EOF"
+    rec_eof = next(r for r in lines if r["type"] == "CLOSEOUT_EOF")
     assert rec_eof["summary"]["reason"] == "TRANSPORT_EOF_REACHED"
     assert rec_eof["summary"]["evidence"]["source_attribute"] == "FIXTURE"
 
@@ -309,15 +311,21 @@ def test_nitro_ws_single_connection_out_of_order_sub_ids(capsys):
 
     captured = capsys.readouterr()
     lines = [json.loads(line) for line in captured.out.strip().splitlines() if line.strip()]
-    assert len(lines) == 3
-    assert lines[0]["type"] == "CANONICAL_HEAD"
-    assert lines[0]["block_number"] == 1024
-    assert lines[1]["type"] == "FILTERED_LOG"
-    assert lines[1]["log_index"] == 3
-    assert lines[1]["tx_hash"] == "0xtx1024"
-    assert lines[1]["block_hash"] == "0xhash1024"
-    assert lines[1]["removed"] is False
-    assert "wall_ns" in lines[1] and "mono_ns" in lines[1]
+    types = [r["type"] for r in lines]
+    assert "READY" in types
+    assert "CANONICAL_HEAD" in types
+    assert "FILTERED_LOG" in types
+    assert "CLOSEOUT_EOF" in types
+
+    rec_head = next(r for r in lines if r["type"] == "CANONICAL_HEAD")
+    assert rec_head["block_number"] == 1024
+
+    rec_log = next(r for r in lines if r["type"] == "FILTERED_LOG")
+    assert rec_log["log_index"] == 3
+    assert rec_log["tx_hash"] == "0xtx1024"
+    assert rec_log["block_hash"] == "0xhash1024"
+    assert rec_log["removed"] is False
+    assert "wall_ns" in rec_log and "mono_ns" in rec_log
 
 
 def test_logs_subscription_address_whitelist_enforced():
