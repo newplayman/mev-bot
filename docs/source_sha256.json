@@ -1,16 +1,7 @@
 {
-  "schema": "t007_stageprepare_source_sha256_v2",
-  "files": {
-    "tools/chain_census/t007_shadow_expansion_supervisor.py": "2bbdb496555484b3c37bddf1714457eaa591ca49e15b81bf2d9ea73031fe1a8c",
-    "tools/chain_census/t007_shadow_expansion_probe.py": "2211ca74b3860b0aa105f6ab5fbbde18799b638eefd72b8d194fd3f1905cdc41",
-    "tools/chain_census/t007_own_stop.py": "0cad2c63a38d36b98c27e7a444aa61fa57cd83634787b09e35458979648e9f84",
-    "tools/chain_census/t007_stage_bundle.py": "b45a4730d8a3fc2232a70e447f052a620887b2031f6057bfda79044a9e68f2b7",
-    "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
-    "tools/chain_census/t007_shadow_expansion_inputs.py": "403cfe1e98ec7f133205393d70245a00d78f2516959ddb2f2d2468cecf94ac86",
-    "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
-    "tests/test_t007_shadow_expansion.py": "04ed5a25508fceaedfe3f83d6b2ff7a00f0f07b443555ee9f787a313ac88a659",
-    "docs/SAFETY_REVIEW.md": "68608ca166fe1ab3d96a5ff56099c3e858aa8bcfc8c1c5835019ec35410b2c74",
-    "docs/SPEC_NODE_EXECUTION.md": "9565c3afe4a768076fe486f8c3531920f834f30111c23f01f01947a8abdf8021",
-    "docs/pytest.stdout.txt": "a65acf5f952a46d82bed02df9216afc3584e5035b43e3b74ff8472e1a0b90f47"
-  }
+  "tools/chain_census/t007_shadow_expansion_supervisor.py": "0a3ea9734e6a0aa84e0d7e657a9988cc2f0e5f1379192969696f946d199fdc7d",
+  "tools/chain_census/t007_stage_bundle.py": "4d1059d23a75ace820b6fcb1e491dbe323975f7ead5abafe8e5e74bf4d7d89dc",
+  "tools/chain_census/t007_shadow_expansion_probe.py": "2211ca74b3860b0aa105f6ab5fbbde18799b638eefd72b8d194fd3f1905cdc41",
+  "tools/chain_census/t007_own_stop.py": "0cad2c63a38d36b98c27e7a444aa61fa57cd83634787b09e35458979648e9f84",
+  "tests/test_t007_shadow_expansion.py": "6d7398023509be2f038cb9cdbe4be6332ff59925b0666fa7fe66faac35dfb276"
 }

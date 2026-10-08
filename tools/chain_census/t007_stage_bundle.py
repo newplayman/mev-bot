@@ -21,7 +21,7 @@ import stat
 import sys
 from typing import Any
 
-STAGE_BASE_DIR = "/data/census_work/t007_shadow_expansion/stageprepare"
+DEFAULT_STAGE_BASE_DIR = "/data/census_work/t007_shadow_expansion/nodepacket"
 ORIGINAL_INPUTS_DIR = "/home/ubuntu/hotpath/t018_inputs_601901e86935"
 ORIGINAL_PAIR_PERSISTENCE = f"{ORIGINAL_INPUTS_DIR}/pair_persistence.json"
 NODE_BINARY_PATH = "/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow"
@@ -46,7 +46,8 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
-DEFAULT_GATE_COMMIT_SHA = "999f729d14159937cb965a15f49011e9134763b7"
+DEFAULT_GATE_COMMIT_SHA = "b4aee9a7c34089c42c73a7db4cbadd450db57a31"
+GATE_SUPERVISOR_SOURCE_SHA = "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac"
 
 
 def generate_stage_package(
@@ -54,6 +55,7 @@ def generate_stage_package(
     source_inputs_dir: pathlib.Path,
     repo_root: pathlib.Path,
     gate_commit_sha: str = DEFAULT_GATE_COMMIT_SHA,
+    stage_base_dir: str = DEFAULT_STAGE_BASE_DIR,
 ) -> dict[str, Any]:
     dest_dir.mkdir(parents=True, exist_ok=True)
     inputs_out = dest_dir / "inputs"
@@ -108,12 +110,15 @@ def generate_stage_package(
         "discipline": "串行单engine执行，从健康readiness+真实ingest起算，每组>=3600有效秒，全局P4只读，禁止stop触碰P4",
         "gate_binding": {
             "gate_commit_sha": gate_commit_sha,
+            "gate_supervisor_source_sha": GATE_SUPERVISOR_SOURCE_SHA,
             "current_accepted_default_sha": DEFAULT_GATE_COMMIT_SHA,
-            "known_issue_note": "gate 999f729d 已知 ps 误拦 nitro 配置字符串，另三级正在窄修；配置绑定父最终接受 SHA",
+            "collector_binding_notes": "绑定 T009 nodeactivate_luna v6 实际运行中状态 (commit 4d457ee9/fd50b0b7，gate sourceSHA ec1e79a1 不变)",
             "gate_reuse_policy": "reuse_or_queue",
             "rpc_url": "http://127.0.0.1:18600",
             "no_second_gate": True,
             "no_interfere_with_owner": True,
+            "old_failed_runs_rejected": True,
+            "unverified_gate_status": "BLOCKED_WAITING_RUNNING_GATE",
         },
         "sampling_discipline": {
             "sample_interval_max_s": 0.5,
@@ -129,9 +134,9 @@ def generate_stage_package(
             "no_pseudo_continuous_stitching": True,
         },
         "node_environment": {
-            "stage_dir": STAGE_BASE_DIR,
-            "inputs_dir": f"{STAGE_BASE_DIR}/inputs",
-            "run_dir": f"{STAGE_BASE_DIR}/run",
+            "stage_dir": stage_base_dir,
+            "inputs_dir": f"{stage_base_dir}/inputs",
+            "run_dir": f"{stage_base_dir}/run",
             "binary_path": NODE_BINARY_PATH,
             "binary_sha256": EXPECTED_BINARY_SHA,
             "original_pair_persistence": ORIGINAL_PAIR_PERSISTENCE,
@@ -169,7 +174,7 @@ def generate_stage_package(
                 "rpc_url": "http://127.0.0.1:18600",
                 "binary_path": NODE_BINARY_PATH,
                 "binary_sha256": EXPECTED_BINARY_SHA,
-                "input_dir": f"{STAGE_BASE_DIR}/inputs",
+                "input_dir": f"{stage_base_dir}/inputs",
                 "input_sha256": KNOWN_INPUT_SHAS,
             },
             "phase_b": {
@@ -183,7 +188,7 @@ def generate_stage_package(
                 "rpc_url": "http://127.0.0.1:18600",
                 "binary_path": NODE_BINARY_PATH,
                 "binary_sha256": EXPECTED_BINARY_SHA,
-                "input_dir": f"{STAGE_BASE_DIR}/inputs",
+                "input_dir": f"{stage_base_dir}/inputs",
                 "input_sha256": KNOWN_INPUT_SHAS,
             },
         },
@@ -191,19 +196,52 @@ def generate_stage_package(
     bundle_path = dest_dir / "node_experiment_bundle.json"
     bundle_path.write_text(json.dumps(node_bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    # 3.1 运行时路径注入合同 (Runtime Interface Contract)
+    runtime_contract = {
+        "contract": "T007_GATE_RUNTIME_REUSE_CONTRACT",
+        "version": "v1.0",
+        "description": "严格复用 T009 已验健康 running gate (18600) 运行时路径注入合同，严禁第二 gate，严禁干扰 T009 owner",
+        "gate_port": 18600,
+        "rpc_url": "http://127.0.0.1:18600",
+        "gate_commit_sha": gate_commit_sha,
+        "gate_supervisor_source_sha": GATE_SUPERVISOR_SOURCE_SHA,
+        "reuse_policy": "reuse_or_queue",
+        "rules": {
+            "no_second_gate": True,
+            "no_interfere_with_owner": True,
+            "no_reuse_old_failed_run_health": True,
+            "fail_closed_if_not_running": True,
+            "unverified_status": "BLOCKED_WAITING_RUNNING_GATE"
+        },
+        "injectable_runtime_parameters": {
+            "health_file": {
+                "description": "指向当前活跃健康 running gate 的 health.json 绝对路径",
+                "default_candidate": "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json",
+                "validation": "文件存在且 age <= 1.0s，且 healthy=true，且 mode=NODE_ONLY_WITH_LOG_GUARD"
+            }
+        }
+    }
+    (dest_dir / "RUNTIME_INTERFACE_CONTRACT.json").write_text(
+        json.dumps(runtime_contract, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
     # 4. 生成可执行脚本
-    # 4.1 stage.sh
+    # 4.1 stage.sh (非覆盖引用，禁止 -f，禁止破坏旧 fixedpath)
     stage_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
 echo "[stage] Preparing node directory structure..."
-mkdir -p {STAGE_BASE_DIR}/inputs {STAGE_BASE_DIR}/run {STAGE_BASE_DIR}/tools/chain_census
+mkdir -p {stage_base_dir}/inputs {stage_base_dir}/run {stage_base_dir}/tools/chain_census
 
-# 建立 54MB pair_persistence.json 软链接 (不拷贝大文件)
-if [ -f "{ORIGINAL_PAIR_PERSISTENCE}" ]; then
-    ln -sf "{ORIGINAL_PAIR_PERSISTENCE}" {STAGE_BASE_DIR}/inputs/pair_persistence.json
-    echo "[stage] Linked pair_persistence.json from {ORIGINAL_PAIR_PERSISTENCE}"
+# 建立 54MB pair_persistence.json 软链接 (严格非覆盖 ln -s，绝不破坏旧 fixedpath)
+TARGET_PAIR="{stage_base_dir}/inputs/pair_persistence.json"
+if [ -e "$TARGET_PAIR" ] || [ -L "$TARGET_PAIR" ]; then
+    echo "[stage] Target pair_persistence.json already exists, keeping existing non-destructive reference."
+elif [ -f "{ORIGINAL_PAIR_PERSISTENCE}" ]; then
+    ln -s "{ORIGINAL_PAIR_PERSISTENCE}" "$TARGET_PAIR"
+    echo "[stage] Non-destructive link created for pair_persistence.json."
 else
-    echo "[stage] WARNING: Original pair_persistence.json not found at {ORIGINAL_PAIR_PERSISTENCE}"
+    echo "[stage] FAIL_CLOSED: Original pair_persistence.json not found at {ORIGINAL_PAIR_PERSISTENCE}" >&2
+    exit 1
 fi
 
 echo "[stage] Staging complete."
@@ -218,7 +256,7 @@ set -euo pipefail
 HEALTH_FILE="${{1:-/data/census_work/health.json}}"
 echo "[preflight] Running read-only preflight check with health_file=$HEALTH_FILE..."
 
-python3 {STAGE_BASE_DIR}/tools/chain_census/t007_shadow_expansion_probe.py \\
+python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_probe.py \\
     --binary-path "{NODE_BINARY_PATH}" \\
     --pair-persistence "{ORIGINAL_PAIR_PERSISTENCE}" \\
     --health-file "$HEALTH_FILE" \\
@@ -234,7 +272,7 @@ set -euo pipefail
 HEALTH_FILE="${{1:-/data/census_work/health.json}}"
 
 echo "[launch] Verifying preflight prerequisites first..."
-if ! python3 {STAGE_BASE_DIR}/tools/chain_census/t007_shadow_expansion_probe.py \\
+if ! python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_probe.py \\
     --binary-path "{NODE_BINARY_PATH}" \\
     --pair-persistence "{ORIGINAL_PAIR_PERSISTENCE}" \\
     --health-file "$HEALTH_FILE" \\
@@ -244,15 +282,15 @@ if ! python3 {STAGE_BASE_DIR}/tools/chain_census/t007_shadow_expansion_probe.py 
 fi
 
 echo "[launch] Preflight OK. Spawning supervisor in background..."
-nohup python3 {STAGE_BASE_DIR}/tools/chain_census/t007_shadow_expansion_supervisor.py \\
-    --config {STAGE_BASE_DIR}/node_experiment_bundle.json \\
-    --work-dir {STAGE_BASE_DIR}/run \\
+nohup python3 {stage_base_dir}/tools/chain_census/t007_shadow_expansion_supervisor.py \\
+    --config {stage_base_dir}/node_experiment_bundle.json \\
+    --work-dir {stage_base_dir}/run \\
     --health-file "$HEALTH_FILE" \\
-    --fillsim-script {STAGE_BASE_DIR}/tools/chain_census/t007_shadow_expansion_fillsim.py \\
-    > {STAGE_BASE_DIR}/run/supervisor.stdout.log 2>&1 < /dev/null &
+    --fillsim-script {stage_base_dir}/tools/chain_census/t007_shadow_expansion_fillsim.py \\
+    > {stage_base_dir}/run/supervisor.stdout.log 2>&1 < /dev/null &
 
 SUP_PID=$!
-echo $SUP_PID > {STAGE_BASE_DIR}/run/supervisor.pid
+echo $SUP_PID > {stage_base_dir}/run/supervisor.pid
 echo "[launch] Supervisor started with PID $SUP_PID."
 """
     launch_sh_file = scripts_out / "launch.sh"
@@ -262,8 +300,8 @@ echo "[launch] Supervisor started with PID $SUP_PID."
     # 4.4 status.sh
     status_sh = f"""#!/usr/bin/env bash
 set -euo pipefail
-if [ -f "{STAGE_BASE_DIR}/run/supervisor.pid" ]; then
-    PID=$(cat "{STAGE_BASE_DIR}/run/supervisor.pid")
+if [ -f "{stage_base_dir}/run/supervisor.pid" ]; then
+    PID=$(cat "{stage_base_dir}/run/supervisor.pid")
     if ps -p "$PID" > /dev/null 2>&1; then
         echo "[status] Supervisor PID $PID is RUNNING."
     else
@@ -273,9 +311,9 @@ else
     echo "[status] No supervisor.pid found."
 fi
 
-if [ -f "{STAGE_BASE_DIR}/run/supervisor_state.json" ]; then
+if [ -f "{stage_base_dir}/run/supervisor_state.json" ]; then
     echo "[status] Recent state:"
-    cat "{STAGE_BASE_DIR}/run/supervisor_state.json"
+    cat "{stage_base_dir}/run/supervisor_state.json"
 fi
 """
     status_sh_file = scripts_out / "status.sh"
@@ -287,14 +325,13 @@ fi
 set -euo pipefail
 echo "[own_stop] Executing exact session stop without modifying global P4..."
 
-python3 {STAGE_BASE_DIR}/tools/chain_census/t007_own_stop.py \\
-    --work-dir "{STAGE_BASE_DIR}/run" \\
+python3 {stage_base_dir}/tools/chain_census/t007_own_stop.py \\
+    --work-dir "{stage_base_dir}/run" \\
     --timeout-s 15.0
 """
     own_stop_sh_file = scripts_out / "own_stop.sh"
     own_stop_sh_file.write_text(own_stop_sh, encoding="utf-8")
     own_stop_sh_file.chmod(own_stop_sh_file.stat().st_mode | stat.S_IEXEC)
-
     # 计算全部文件 SHA
     manifest_files = {}
     for p in dest_dir.rglob("*"):
@@ -305,6 +342,7 @@ python3 {STAGE_BASE_DIR}/tools/chain_census/t007_own_stop.py \\
     manifest = {
         "schema": "t007_stage_package_manifest_v1",
         "dest_dir": str(dest_dir),
+        "stage_base_dir": stage_base_dir,
         "files_count": len(manifest_files),
         "files_sha256": manifest_files,
         "copied_inputs": copied_inputs,
@@ -320,6 +358,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dest-dir", type=pathlib.Path, required=True, help="打包输出目标目录")
     parser.add_argument("--inputs-dir", type=pathlib.Path, required=True, help="输入底稿目录")
+    parser.add_argument("--stage-base-dir", type=str, default=DEFAULT_STAGE_BASE_DIR, help="节点 stage 绝对目录")
+    parser.add_argument("--gate-commit-sha", type=str, default=DEFAULT_GATE_COMMIT_SHA, help="绑定 Gate Commit SHA")
     args = parser.parse_args(argv)
 
     repo_root = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -327,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
         dest_dir=args.dest_dir,
         source_inputs_dir=args.inputs_dir,
         repo_root=repo_root,
+        gate_commit_sha=args.gate_commit_sha,
+        stage_base_dir=args.stage_base_dir,
     )
     print(json.dumps({"status": "STAGE_PACKAGE_GENERATED", "manifest": manifest}, indent=2, ensure_ascii=False))
     return 0

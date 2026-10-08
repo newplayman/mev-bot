@@ -134,7 +134,8 @@ def audit_engine_argv(argv: list[str]) -> dict[str, Any]:
 
 
 
-DEFAULT_GATE_COMMIT_SHA = "999f729d14159937cb965a15f49011e9134763b7"
+DEFAULT_GATE_COMMIT_SHA = "b4aee9a7c34089c42c73a7db4cbadd450db57a31"
+GATE_SUPERVISOR_SOURCE_SHA = "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac"
 
 
 def check_root_disk_usage(mount_point: str = "/") -> float:
@@ -786,6 +787,24 @@ class T007SequentialSupervisor:
         rpc_url = phase_cfg.get("rpc_url", "http://127.0.0.1:18600")
         health_file_to_use = health_file or self.health_file or (pathlib.Path(phase_cfg["health_file"]) if "health_file" in phase_cfg else None)
 
+        # 严格护栏校验 1: stop_on_gap 强制为 True，任何 False 配置硬拒 (Fail-closed，绝不能累加断段认证连续3600)
+        if phase_cfg.get("stop_on_gap") is False or self.cfg.get("stop_on_gap") is False:
+            raise ValueError("FAIL_CLOSED_STOP_ON_GAP_MUST_BE_TRUE: stop_on_gap cannot be configured to False; pseudo-continuous stitching is strictly forbidden.")
+        stop_on_gap = True
+
+        # 严格护栏校验 2: 采样步长 <= 0.5s，超限硬拒
+        configured_step = float(phase_cfg.get("sample_interval_s", 0.2))
+        if configured_step > 0.5:
+            raise ValueError(f"FAIL_CLOSED_SAMPLE_INTERVAL_EXCEEDS_0_5S: configured sample_interval_s={configured_step:.3f}s > 0.5s")
+        sample_step_s = configured_step
+
+        # 严格护栏校验 3: 所有 mock env/config 生产运行严格拒绝
+        if not is_mock_test:
+            if "mock_engine_cmd" in phase_cfg or "synthetic" in phase_cfg:
+                raise ValueError("FAIL_CLOSED_MOCK_CONFIG_FORBIDDEN_IN_PRODUCTION: mock parameters detected in non-mock production mode")
+            if "MOCK_DISK_USAGE_PCT" in os.environ or "MOCK_P4_WINDOW" in os.environ:
+                raise ValueError("FAIL_CLOSED_MOCK_ENV_FORBIDDEN_IN_PRODUCTION: mock environment variables detected in production run")
+
         # 校验哈希 (Fail-Closed)
         self.verify_inputs_and_binary(phase_cfg, is_mock_test=is_mock_test)
 
@@ -860,8 +879,7 @@ class T007SequentialSupervisor:
 
             self.emit_event({"record": "spawned", "pids": {"fillsim": p_sim.pid, "engine": p_eng.pid}})
 
-            sample_step_s = min(0.5, float(phase_cfg.get("sample_interval_s", 0.2)))
-            stop_on_gap = phase_cfg.get("stop_on_gap", True)
+            # 采样步长与 stop_on_gap 已在循环前通过严格护栏校验 (sample_step_s <= 0.5s, stop_on_gap=True)
 
             while True:
                 time.sleep(sample_step_s)

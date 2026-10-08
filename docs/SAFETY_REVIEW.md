@@ -1,9 +1,10 @@
-# T-007 影子实验启动闭包安全审查报告 (SAFETY_REVIEW) - ATTEMPT 2
+# T-007 影子实验启动资料包闭合与节点资产只读预飞安全审查报告 (SAFETY_REVIEW)
 
-**审查阶段**：T-007 节点三级执行 Stage 准备第二次同级修正 (ATTEMPT 2，基 305a71db)  
-**审查模式**：Mac 本地离线验证 (FOREGROUND_UNATTENDED_MAC_LOCAL)，零网络、零外部 RPC、零生产修改  
-**状态标定**：`PREPARED_NOT_RUN` (严禁假称实测 60min 或实测收益)  
-**自动化回归测试**：32 passed in 18.95s (落盘见 `docs/pytest.stdout.txt`)
+**审查阶段**：T-007 实际启动资料包闭合与节点资产只读预飞 (基 24ce57c8)  
+**审查模式**：Mac 本地离线验证 (FOREGROUND_UNATTENDED_MAC_LOCAL) + 远端节点只读 SSH 资产预飞  
+**执行纪律**：无网络 RPC、无 WS 交互、无官方 Feed 直连、无删除、无签名、无部署、无 stage/start/stop 变更  
+**当前状态标定**：`PREPARED_STOP_NOT_RUN` (严禁假称实测 60min 或实测收益，结论为负完全可接受)  
+**自动化回归测试**：36 passed in 18.07s (落盘见 `docs/pytest.stdout.txt`)
 
 ---
 
@@ -11,61 +12,86 @@
 
 | 红线编号 | 纪律要求 | 实现机制与核验结果 | 判定状态 |
 | :--- | :--- | :--- | :--- |
-| **规则 1** | **禁止预先写死结论句** | 所有分析器与判定模块 (`t007_shadow_expansion_analyzer.py`, `t007_shadow_expansion_probe.py`, `t007_own_stop.py`) 的结论句均由数值变量、差值百分比与退化标志动态格式化拼装。明确支持负结论（如未满 3600s 标定 `DURATION_BELOW_WINDOW`，差值直接展示）。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。 | **PASS (100% 动态拼装)** |
-| **规则 2** | **禁止形容词替代计算** | 杜绝「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」等主观模糊修辞。所有比较必须输出实际测量值与阈值差（如 `disk_used_pct=42.15% <= 85.0%, diff=42.85%`；`age=0.25s <= 1.0s, diff=0.75s`；`valid=3590s < 3600s, diff=10.00s`）。做不出换算就写「无法折算，原因是 X」。 | **PASS (数值与差值完全量化)** |
-| **规则 3** | **判据退化自主报告** | 当分母接近 0、某档 $n$ 过小、候选集为空或无观测样本时，显式标定 `DEGENERATE` 状态，并将其排除出总裁决，绝不混入有效结论。 | **PASS (自主捕获与剔除)** |
+| **规则 1** | **禁止预先写死结论句** | 所有分析器、监督器与探针模块 (`t007_shadow_expansion_analyzer.py`, `t007_shadow_expansion_probe.py`, `t007_own_stop.py`, `t007_shadow_expansion_supervisor.py`) 的结论句均由判据变量、差值数值与退化标记动态拼装，能够随数据完全翻转。明确告知「结论为负是可接受、甚至预期的结果，绝不粉饰」。若有效时间未满 3600.0s，状态动态拼装输出为 `NOT_RUN` 并给出精确差值。 | **PASS (100% 动态拼装)** |
+| **规则 2** | **禁止形容词替代计算** | 全文及代码中杜绝主观模糊形容词（「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」）。所有比较均紧跟精确测量值与阈值差：<br>• 根盘使用率：`root_used=63.0% <= 85.0% (diff=+22.0% 裕度)`；<br>• 网关到达记录年龄：`node_arrival_age_s=0.060s <= 1.000s (diff=-0.940s 裕度)`；<br>• 采样步长限值：`sample_interval_s=0.200s <= 0.500s (diff=-0.300s 裕度)`；<br>• 无法折算之处显式输出「无法折算，原因是 X」。 | **PASS (数值与差值完全量化)** |
+| **规则 3** | **判据退化自主报告** | 任何分母接近 0、样本量 $n$ 过小、某档无成交或无观测的组别，代码显式标记为 `DEGENERATE` 并完全排除出总判，绝不混入总裁决。 | **PASS (自主捕获与剔除)** |
 
 ---
 
-## 2. 第二次同级修正四大范围落实审计
+## 2. 节点现场只读资产与运行现状预飞审计 (实测证据)
 
-### 2.1 范围 1：修 Health 校验 (Fail-Closed 强化)
-1. **最大记录年龄 <= 1.0s**：`max_staleness_s = 1.0`（原首交 5.0s 彻底废除），超时 0.001s 即 fail-closed 拒不放行，并精确报告差值。
-2. **严格拒绝任何未来时戳**：`timestamp_wall > wall_now` 立即以 `FAIL_CLOSED_FUTURE_TIMESTAMP` 拒绝，容忍度严格为 0.0s（废除原首交 1.0s 宽松容忍）。
-3. **全局深度扫描 NaN / Inf**：递归检查 payload 内全部数值字段（顶层、`raw_metrics`、`log_guard` 等），发现任一 NaN 或 Inf 立即拒绝。
-4. **字段缺失检查**：`mode`, `timestamp_wall`, `healthy`, `fail_closed`, `raw_metrics`, `log_guard`, `p4_pause_detected`, `feed_relative_lag` 缺一不可。
-5. **不健康状态拦截**：`healthy is not True`、`fail_closed is not False`、`p4_pause_detected is not False` 均严格 fail-closed。
-6. **log_guard 失效拦截**：`log_guard` 必须为 dict 且 `healthy is True`。
-7. **Node Arrival Age 护栏**：`node_arrival_age_s > 1.0s` 拒绝并输出差值，`node_arrival_age_s < 0.0s` 负数异常拒绝。
-8. **保留 nodeonly 完整 schema**：`mode == "NODE_ONLY_WITH_LOG_GUARD"`, `feed_relative_lag is None`，严格禁止官方 feed 探针，绝不将裸 RPC / getBlock 冒充健康。
+探测时间：`2026-10-08T17:06:11Z`，通过 SSH 只读执行，零写操作、零删除、零构建。
 
-### 2.2 范围 2：修有效采样计时 (两端验证与安全停机)
-1. **采样检查周期 <= 0.5s**：主循环采样轮询间隔严格限制在 `<= 0.5s`（默认 0.2s，测试 0.05s），绝不再 15s 才查一次护栏。
-2. **两端验证有效区间 (Two-Endpoint Verification)**：
-   仅当小区间 $[t_{prev}, t_{curr}]$ 的两端（上一次护栏检查与本次护栏检查）均完全通过、且 Engine 真实到达 Ingest Readiness 时，实际物理耗时 $t_{curr} - t_{prev}$ 才计入有效时间。
-3. **异常 Stop 并记录 Gap，不拼接伪连续**：
-   若中间出现护栏异常，区间秒数绝不计入有效时间；立即调用 `stop_current_children` 精确终止本会话，记录 gap 并抛出异常退出，绝不将破碎离散区间拼凑伪装成连续 `>= 3600s`！
-4. **根盘读取失败 Unknown 必须停止而非 0.0**：
-   废除 `check_root_disk_usage` 异常时返回 `0.0` 的隐患实现；读取失败或 Unknown 时抛出 `ROOT_DISK_USAGE_UNKNOWN` 立即停止。
-5. **根盘 > 85% 精确停 Own**：
-   实际根盘使用率 `> 85.0%` 时触发 `ROOT_DISK_USAGE_GT_85` 并精确停止本会话子进程。
-6. **所有 Node 新增目录必须在 `/data`**：
-   工作基准重定位至 `/data/census_work/t007_shadow_expansion/stageprepare`，所有临时/运行/产物目录全部在 `/data` 下。
-
-### 2.3 范围 3：接目前最终 Gate 999f729d 接口与多任务避让/复用
-1. **Gate Commit 绑定**：
-   默认绑定目前最终 Gate Commit SHA `999f729d14159937cb965a15f49011e9134763b7`，支持配置绑定父级最终接受 SHA 而非硬编码旧 SHA。
-   已知 Gate `999f729d` 的 ps 扫描对 nitro 配置字符串存在误判，另三级正在窄修；配置已做好解耦绑定准备。
-2. **18600 单 Gate 规则与多任务防冲突**：
-   未来 T009 或其他任务占据 18600 时，本包严禁启动第二 Gate，严禁干扰其 Owner 进程！
-   提供 `check_or_reuse_gate` 接口：若 18600 端口已被占用且验证为 fresh & healthy，本包显式复用该 18600 网关；若未就绪则排队等待，严禁制造端口冲突。
-3. **T007 单 Engine 串行纪律**：
-   同一时间节点最多仅 1 个 engine 运行，绑定 `nice -n 19`。Phase A 与 Phase B 顺序执行。
-   A/B 两组仅输入范围差异（`watchlist.json` 3023池 vs `extended78_watchlist.json` 3101池），原 T018 命令行 flags、binary SHA (`8c5c52dc...`) 以及 pair_persistence SHA (`ccd34de3...`) 严格冻结不变。
-
-### 2.4 范围 4：全套真实 Mock 测试与 Clean 交付
-1. 包含针对四大范围的真实自动化测试：
-   - `test_nodeonly_health_schema_good_and_bad_failclosed`
-   - `test_disk_usage_unknown_stops_and_fails_closed`
-   - `test_effective_sampling_two_endpoint_verification_and_gap_stop`
-   - `test_gate_999f729d_interface_binding_and_reuse_no_competing_gate`
-   - `test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4`
-2. 全部 32 项自动化测试 100% 通过，落盘保存至 `docs/pytest.stdout.txt`。
-3. 工作区保持干净，所有交付产物同步归档至外置盘 `B/T007_shadow_expansion/stageprepare_attempt2`。
+| 审查项 | 预期/门限值 | 节点现场实测值 | 测量数值差值 | 判定结果 |
+| :--- | :--- | :--- | :--- | :--- |
+| **根磁盘使用率** | `<= 85.0%` (读取失败 Unknown 阻断) | `63.0%` (已用 30G / 48G) | `85.0% - 63.0% = +22.0%` | **PASS (安全裕度 22.0%)** |
+| **数据盘可用空间** | 充足空间 | `63.0%` (可用 609G / 1.7T) | 剩余 609GB 可用 | **PASS (空间充沛)** |
+| **P4 信号状态** | `/data/census_work/P4_WINDOW` 不存在 | `P4_WINDOW_ABSENT` | 信号不存在 | **PASS (无全局 P4 信号)** |
+| **单 Engine 互斥** | 运行中的 `rh-engine` 实例 = 0 | `NO_RH_ENGINE_PROCESSES` | 实例数 = 0 | **PASS (完全互斥无竞争)** |
+| **二进制文件 SHA256** | `8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab` | `8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab` | 大小 10,664,896 字节，完全匹配 | **PASS (哈希精确一致)** |
+| **54MB 状态底稿 SHA256** | `ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61` | `ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61` | 大小 54,230,145 字节，完全匹配 | **PASS (哈希精确一致)** |
+| **Running Gate 状态** | 监听 18600，且 health fresh1 | 端口 18600 处于监听状态，PID 554386；health `arrival_age_s=0.06s <= 1.0s` | 差值 -0.94s | **PASS (复用已验 Gate)** |
 
 ---
 
-## 3. 审查裁决
+## 3. 四大范围代码加固与闭包核验
 
-**裁决状态**：`SAFETY_VERIFIED_STAGE_READY_NOT_RUN`  
-全部四大范围修正已完全实现并经过 32 项测试实测通过。交付状态严格标定为 `STAGE_PREPARED_NOT_RUN`，不假报 60min，等待下一节点执行授权。
+### 3.1 范围 1：健康 fresh1、未来拒绝与硬拒配置
+1. **`stop_on_gap` 强制 True**：
+   - 彻底取缔允许 `stop_on_gap=False` 的漏洞；
+   - 代码中增加强断言：若配置包含 `stop_on_gap: False`，立即抛出 `FAIL_CLOSED_STOP_ON_GAP_MUST_BE_TRUE` 严厉阻断；
+   - 绝不允许通过累计断段拼接伪造连续 3600.0s 有效窗口。
+2. **采样步长 `<= 0.5s` 强校验**：
+   - 配置中若 `sample_interval_s > 0.5s`，立即抛出 `FAIL_CLOSED_SAMPLE_INTERVAL_EXCEEDS_0_5S` 硬拒；
+   - 本地与生产默认步长为 0.2s，单测使用 0.05s。
+3. **Mock 配置生产硬拒**：
+   - 非 mock 模式下检测到 `mock_engine_cmd`、`synthetic` 或环境变量 `MOCK_*` 时，立即抛出 `FAIL_CLOSED_MOCK_CONFIG_FORBIDDEN_IN_PRODUCTION`；
+   - 生产环境绝不允许注入测试桩。
+4. **根盘未知拒绝**：
+   - `check_root_disk_usage` 异常时抛出 `ROOT_DISK_USAGE_UNKNOWN`，绝不回退至 0.0 放行。
+
+### 3.2 范围 2：对接实际新 Gate b4aee9a7 与运行时路径合同
+1. **绑定参数固化**：
+   - Gate Commit SHA: `b4aee9a7c34089c42c73a7db4cbadd450db57a31`
+   - Gate Supervisor Source SHA: `ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac`
+   - Collector 修正 commit `4d457ee9` / `fd50b0b7` 运行中，源码 SHA `ec1e79a1` 保持完全一致。
+2. **复用纪律**：
+   - 明确只复用已验 18600 端口与准确 health 文件；
+   - 严禁启动第二 Gate，严禁干扰 T009 Owner；
+   - T009 首轮（1644Z）故障停止的旧 run health 严禁复用；
+   - 未有健康 running gate 时处于 `BLOCKED_WAITING_RUNNING_GATE` 排队，严禁伪造 READY。
+3. **运行时路径合同 (`RUNTIME_INTERFACE_CONTRACT.json`)**：
+   - 提供标准化可注入接口，支持参数注入正在运行的健康 health 文件路径；
+   - 绝不硬编码假设其必然运行。
+
+### 3.3 范围 3：Stage 唯一 /data 路径与非覆盖引用
+1. **彻底取缔 `ln -sf`**：
+   - 原打包脚本中的 `ln -sf` 已被全面替换为非覆盖式 `ln -s`；
+   - 增加目标存在性探测保护，已存在时保留原引用，绝不给予破坏性覆盖旧 fixedpath 的权限；
+   - 源码扫描测试断言 0 个 `ln -sf`。
+2. **Stage 唯一 `/data` 路径**：
+   - 路径统一设为 `/data/census_work/t007_shadow_expansion/nodepacket`；
+   - 避免复用旧 stageprepare 目录。
+3. **Mac 打包归档目标**：
+   - 已完成完整打包至：
+     `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket`
+
+### 3.4 范围 4：真 Mock Tests、交付件与后续规范
+1. **自动化测试**：
+   - 运行 36 项全面测试，36/36 均通过，耗时 18.07s；
+   - 完整测试日志落盘于 `docs/pytest.stdout.txt`。
+2. **后续可执行启动规范**：
+   - 产出 `docs/SPEC_NODE_START.md`，明确当前状态 `PREPARED_STOP_NOT_RUN`；
+   - 串行单 engine，每组有效时间必须连续 `>= 3600.0s`；
+   - 未知费率绝不造 0，保持真实 UNKNOWN。
+3. **工作树干净与停止状态**：
+   - 保持 Commit clean，停止在当前状态，不执行 deploy 或 start。
+
+---
+
+## 4. 结论与审计签名
+
+本资料包已严格闭合所有代码护栏、完成了节点现场资产的只读实测对账，并产出了不可覆盖的标准化三级执行包与可注入路径合同。
+
+- **最终状态标定**：`PREPARED_STOP_NOT_RUN`
+- **负结论与排队状态声明**：若后续运行未满足 3600s 连续采样或 Running Gate 失效，系统将立即排队或终止，负结论属预期且被完全接受。

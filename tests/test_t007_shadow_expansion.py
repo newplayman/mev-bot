@@ -44,6 +44,7 @@ from tools.chain_census.t007_shadow_expansion_supervisor import (
     check_no_competing_engines,
     check_or_reuse_gate,
     DEFAULT_GATE_COMMIT_SHA,
+    GATE_SUPERVISOR_SOURCE_SHA,
     _selftest_child,
     T007SequentialSupervisor,
     build_engine_argv,
@@ -1286,9 +1287,10 @@ def test_effective_sampling_two_endpoint_verification_and_gap_stop(tmp_path: pat
     assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_GT_1S" in str(exc_info.value) or "GUARD_GAP_DETECTED_STOP" in str(exc_info.value)
 
 
-def test_gate_999f729d_interface_binding_and_reuse_no_competing_gate(tmp_path: pathlib.Path):
-    """测试对接目前最终 gate 999f729d 接口，配置绑定父最终接受 SHA，支持复用已验 fresh gate，不起第二 gate。"""
-    assert DEFAULT_GATE_COMMIT_SHA == "999f729d14159937cb965a15f49011e9134763b7"
+def test_gate_b4aee9a7_interface_binding_and_reuse_no_competing_gate(tmp_path: pathlib.Path):
+    """测试对接实际新 gate b4aee9a7 接口 (source SHA ec1e79a1)，支持复用已验 18600，不起第二 gate。"""
+    assert DEFAULT_GATE_COMMIT_SHA == "b4aee9a7c34089c42c73a7db4cbadd450db57a31"
+    assert GATE_SUPERVISOR_SOURCE_SHA == "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac"
 
     # 1. 当 18600 端口空闲时，返回 STANDALONE_GATE_ALLOWED
     res_free = check_or_reuse_gate("http://127.0.0.1:18699")
@@ -1342,14 +1344,103 @@ def test_gate_999f729d_interface_binding_and_reuse_no_competing_gate(tmp_path: p
         dest_dir=stage_dir,
         source_inputs_dir=PREFLIGHT_DIR,
         repo_root=REPO_ROOT,
-        gate_commit_sha="999f729d14159937cb965a15f49011e9134763b7",
+        gate_commit_sha="b4aee9a7c34089c42c73a7db4cbadd450db57a31",
     )
     bundle_data = json.loads((stage_dir / "node_experiment_bundle.json").read_text(encoding="utf-8"))
-    assert bundle_data["gate_binding"]["gate_commit_sha"] == "999f729d14159937cb965a15f49011e9134763b7"
+    assert bundle_data["gate_binding"]["gate_commit_sha"] == "b4aee9a7c34089c42c73a7db4cbadd450db57a31"
+    assert bundle_data["gate_binding"]["gate_supervisor_source_sha"] == "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac"
     assert bundle_data["gate_binding"]["no_second_gate"] is True
     assert bundle_data["gate_binding"]["no_interfere_with_owner"] is True
+    assert bundle_data["gate_binding"]["old_failed_runs_rejected"] is True
     assert bundle_data["sampling_discipline"]["sample_interval_max_s"] == 0.5
     assert bundle_data["sampling_discipline"]["verification_mode"] == "two_endpoint_verified_intervals"
+
+
+def test_stop_on_gap_false_strictly_rejected(tmp_path: pathlib.Path):
+    """测试配置中 stop_on_gap=False 必须硬拒 (Fail-closed，绝不能累加断段认证连续3600)。"""
+    cfg_path = tmp_path / "test_bundle.json"
+    cfg_data = {
+        "status": "PREPARED_NOT_RUN",
+        "phase_configs": {
+            "phase_a": {
+                "phase_name": "phase_a",
+                "stop_on_gap": False,  # 违规配置
+                "sample_interval_s": 0.2,
+            }
+        }
+    }
+    cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    with pytest.raises(ValueError) as exc_info:
+        sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=True)
+    assert "FAIL_CLOSED_STOP_ON_GAP_MUST_BE_TRUE" in str(exc_info.value)
+
+
+def test_sample_interval_gt_0_5s_strictly_rejected(tmp_path: pathlib.Path):
+    """测试配置中采样步长 > 0.5s 必须硬拒。"""
+    cfg_path = tmp_path / "test_bundle.json"
+    cfg_data = {
+        "status": "PREPARED_NOT_RUN",
+        "phase_configs": {
+            "phase_a": {
+                "phase_name": "phase_a",
+                "stop_on_gap": True,
+                "sample_interval_s": 0.6,  # 违规步长 > 0.5s
+            }
+        }
+    }
+    cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    with pytest.raises(ValueError) as exc_info:
+        sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=True)
+    assert "FAIL_CLOSED_SAMPLE_INTERVAL_EXCEEDS_0_5S" in str(exc_info.value)
+
+
+def test_mock_config_or_env_rejected_in_production(tmp_path: pathlib.Path):
+    """测试生产非 mock 模式下传入 mock 引擎或 mock 环境变量必须硬拒。"""
+    cfg_path = tmp_path / "test_bundle.json"
+    cfg_data = {
+        "status": "PREPARED_NOT_RUN",
+        "phase_configs": {
+            "phase_a": {
+                "phase_name": "phase_a",
+                "stop_on_gap": True,
+                "sample_interval_s": 0.2,
+                "mock_engine_cmd": ["echo", "fake"],  # 生产模式禁止
+            }
+        }
+    }
+    cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    with pytest.raises(ValueError) as exc_info:
+        sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=False)
+    assert "FAIL_CLOSED_MOCK_CONFIG_FORBIDDEN_IN_PRODUCTION" in str(exc_info.value)
+
+
+def test_stage_script_zero_overwrite_ln_s_and_runtime_contract(tmp_path: pathlib.Path):
+    """测试 stage.sh 源码中绝对不含破坏性 ln -sf，仅含非覆盖 ln -s，且产出运行时路径合同。"""
+    stage_dir = tmp_path / "stage_test"
+    manifest = generate_stage_package(
+        dest_dir=stage_dir,
+        source_inputs_dir=PREFLIGHT_DIR,
+        repo_root=REPO_ROOT,
+        gate_commit_sha="b4aee9a7c34089c42c73a7db4cbadd450db57a31",
+        stage_base_dir="/data/census_work/t007_shadow_expansion/nodepacket_unique_test",
+    )
+    stage_sh_text = (stage_dir / "scripts" / "stage.sh").read_text(encoding="utf-8")
+    assert "ln -sf" not in stage_sh_text, "stage.sh 源码严禁出现破坏性 ln -sf"
+    assert "ln -s " in stage_sh_text, "stage.sh 必须使用非覆盖 ln -s"
+    assert "keeping existing non-destructive reference" in stage_sh_text
+
+    # 验证运行时合同文件
+    contract_file = stage_dir / "RUNTIME_INTERFACE_CONTRACT.json"
+    assert contract_file.exists()
+    contract_data = json.loads(contract_file.read_text(encoding="utf-8"))
+    assert contract_data["gate_port"] == 18600
+    assert contract_data["gate_commit_sha"] == "b4aee9a7c34089c42c73a7db4cbadd450db57a31"
+    assert contract_data["gate_supervisor_source_sha"] == "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac"
+    assert contract_data["rules"]["no_second_gate"] is True
+    assert contract_data["rules"]["no_reuse_old_failed_run_health"] is True
 
 
 def test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4(tmp_path: pathlib.Path, monkeypatch):

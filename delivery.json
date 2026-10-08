@@ -1,26 +1,31 @@
 {
-  "task": "T007_SHADOW_EXPANSION_STAGE_PREPARE_RETRY",
-  "attempt": 2,
-  "status": "PREPARED_NOT_RUN",
-  "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。当前任务仅完成 Stage 闭包准备与本地测试验证，不假称真实 60min 或实测收益。",
+  "task": "T007_SHADOW_EXPANSION_NODE_PACKET_AND_PREFLIGHT",
+  "status": "PREPARED_STOP_NOT_RUN",
+  "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。当前任务仅完成启动资料包闭合、代码护栏加固与节点资产只读预飞，不假称真实 60min 或实测收益。禁止 deploy/start。",
   "execution_mode": "FOREGROUND_UNATTENDED_MAC_LOCAL",
-  "branch": "r20/census-t007stageprepare-retry",
-  "base_commit": "305a71db5948583c1b63e9c061ec188625f6038e",
-  "timestamp_utc": "2026-10-08T16:55:00Z",
+  "branch": "r20/census-t007nodepacket",
+  "base_commit": "24ce57c8e8d1d10667287d242c99fc1d99df3a94",
+  "timestamp_utc": "2026-10-08T17:15:00Z",
   "test_execution": {
     "test_command": "pytest tests/test_t007_shadow_expansion.py -v",
-    "total_tests": 32,
-    "passed": 32,
+    "total_tests": 36,
+    "passed": 36,
     "failed": 0,
     "exit_code": 0,
-    "duration_seconds": 19.18,
+    "duration_seconds": 18.07,
     "stdout_file": "docs/pytest.stdout.txt"
   },
-  "scope_corrections": {
-    "scope_1_health_validation": {
-      "max_staleness_s": 1.0,
-      "reject_future_timestamp": true,
-      "max_future_skew_s": 0.0,
+  "scope_deliveries": {
+    "scope_1_health_and_guardrails": {
+      "stop_on_gap_enforced_true": true,
+      "stop_on_gap_false_strictly_rejected": true,
+      "sample_interval_max_s": 0.5,
+      "sample_interval_gt_0_5s_strictly_rejected": true,
+      "mock_config_and_env_rejected_in_production": true,
+      "root_disk_unknown_stops": true,
+      "root_disk_gt_85_stops_own": true,
+      "health_max_staleness_s": 1.0,
+      "reject_future_timestamp_skew_zero": true,
       "reject_nan_or_inf": true,
       "reject_missing_fields": true,
       "reject_unhealthy_or_p4": true,
@@ -31,88 +36,51 @@
       "no_official_feed_probe": true,
       "bare_rpc_getblock_rejected": true
     },
-    "scope_2_sampling_timing": {
-      "sampling_check_interval_max_s": 0.5,
-      "verification_mode": "two_endpoint_verified_intervals",
-      "stop_on_gap": true,
-      "record_gaps": true,
-      "no_pseudo_continuous_stitching": true,
-      "root_disk_unknown_stops": true,
-      "root_disk_gt_85_stops_own": true,
-      "node_directories_restricted_to_data": true
-    },
-    "scope_3_gate_interface_and_reuse": {
-      "current_accepted_default_sha": "999f729d14159937cb965a15f49011e9134763b7",
-      "config_binds_parent_final_accepted_sha": true,
-      "known_nitro_config_string_narrow_fix_noted": true,
+    "scope_2_gate_interface_and_contract": {
+      "gate_commit_sha": "b4aee9a7c34089c42c73a7db4cbadd450db57a31",
+      "gate_supervisor_source_sha": "ec1e79a1f7200c0e08a30dc6507fc135a4ab0e6f497d8c79a6cf1a0e532d96ac",
+      "collector_commit_notes": "T009 nodeactivate_luna v6 运行中 (commit 4d457ee9/fd50b0b7，gate sourceSHA ec1e79a1 不变)",
       "gate_18600_reuse_policy": "reuse_or_queue",
       "no_second_gate_on_occupied_18600": true,
       "no_interfere_with_owner": true,
-      "single_engine_sequential_only": true,
-      "engine_scalars_and_shas_frozen": true
+      "old_failed_run_1644z_rejected": true,
+      "unverified_running_gate_status": "BLOCKED_WAITING_RUNNING_GATE",
+      "runtime_interface_contract_generated": true
     },
-    "scope_4_mock_tests_and_clean_delivery": {
-      "mock_tests_total": 32,
-      "mock_tests_passed": 32,
-      "stdout_logged": "docs/pytest.stdout.txt",
-      "delivery_destination": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2",
-      "status_declared": "NOT_RUN",
-      "no_fake_60min": true
+    "scope_3_stage_packet_and_node_evidence": {
+      "node_stage_base_dir": "/data/census_work/t007_shadow_expansion/nodepacket",
+      "non_destructive_ln_s_enforced": true,
+      "zero_ln_sf_in_scripts": true,
+      "package_destination": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket",
+      "node_binary_sha256": "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab",
+      "node_binary_status": "VERIFIED_MATCH",
+      "node_binary_bytes": 10664896,
+      "pair_persistence_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
+      "pair_persistence_status": "VERIFIED_MATCH",
+      "pair_persistence_bytes": 54230145,
+      "node_root_disk_used_pct": 63.0,
+      "node_root_guard_max_pct": 85.0,
+      "node_p4_window_status": "ABSENT",
+      "node_competing_engines": 0
+    },
+    "scope_4_mock_tests_and_spec_node_start": {
+      "mock_tests_total": 36,
+      "mock_tests_passed": 36,
+      "stdout_file": "docs/pytest.stdout.txt",
+      "spec_node_start_generated": true,
+      "serial_single_engine_enforced": true,
+      "consecutive_valid_duration_required_s": 3600.0,
+      "fees_unknown_not_zero": true,
+      "commit_clean_stop_no_deploy_no_start": true
     }
   },
-  "node_targets": {
-    "stage_path": "/data/census_work/t007_shadow_expansion/stageprepare",
-    "binary_path": "/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow",
-    "binary_sha256": "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab",
-    "original_pair_persistence_path": "/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json",
-    "pair_persistence_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
-    "node_inputs_source": "/home/ubuntu/hotpath/t018_inputs_601901e86935"
-  },
-  "frozen_t018_engine_scalars": {
-    "mode": "shadow",
-    "quote_mode": "block-final",
-    "node_ws": "ws://127.0.0.1:8548",
-    "rpc_url": "http://127.0.0.1:18600",
-    "max_head_age_ms": "300",
-    "head_stale_halt_ms": "600000",
-    "nonce_ahead_grace_ns": "500000000",
-    "poller_stale_bound_ns": "2000000000",
-    "poller_continuous_stale_halt_ns": "10000000000",
-    "min_block_margin": "15",
-    "min_deadline_margin_s": "1.5",
-    "eth_usd_start": "2577.5",
-    "eth_price_usd": "2577.5",
-    "max_quote_lag_blocks": "100",
-    "duration_s": "3900",
-    "shadow_owner_address": "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
-  },
-  "discipline_and_safety": {
-    "no_codeagent_on_node": true,
-    "no_git_on_node": true,
-    "no_build_on_node": true,
-    "no_write_to_hotpath": true,
-    "no_touch_rh": true,
-    "global_p4_readonly": true,
-    "stop_touch_p4_rejected": true,
-    "exact_own_stop_enforced": true,
-    "single_engine_mutex": true,
-    "zero_official_feed_connections": true,
-    "no_wallet_no_signatures_no_tx_send": true
-  },
-  "delivered_bundle": {
-    "delivery_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2",
-    "stage_package_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2/prepare_bundle",
-    "manifest_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2/prepare_bundle/package_manifest.json",
-    "stage_script": "scripts/stage.sh",
-    "preflight_script": "scripts/preflight.sh",
-    "launch_script": "scripts/launch.sh",
-    "status_script": "scripts/status.sh",
-    "own_stop_script": "scripts/own_stop.sh",
-    "node_config": "node_experiment_bundle.json"
-  },
-  "documentation": {
-    "safety_review": "docs/SAFETY_REVIEW.md",
-    "spec_node_execution": "docs/SPEC_NODE_EXECUTION.md",
-    "source_sha256": "docs/source_sha256.json"
+  "evidence_files": {
+    "package_manifest.json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/prepare_bundle/package_manifest.json",
+    "RUNTIME_INTERFACE_CONTRACT.json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/prepare_bundle/RUNTIME_INTERFACE_CONTRACT.json",
+    "NODE_ASSET_PREFLIGHT_EVIDENCE.json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/NODE_ASSET_PREFLIGHT_EVIDENCE.json",
+    "SAFETY_REVIEW.md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/SAFETY_REVIEW.md",
+    "SPEC_NODE_START.md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/SPEC_NODE_START.md",
+    "source_sha256.json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/source_sha256.json",
+    "pytest.stdout.txt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/nodepacket/pytest.stdout.txt"
   }
 }
