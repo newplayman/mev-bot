@@ -33,6 +33,9 @@ struct Args {
     /// This measures acceptance paths, not endpoint-specific landing causality.
     #[arg(long)]
     fanout_identical: bool,
+    /// Read-only TLS and endpoint health check; never signs or sends transactions.
+    #[arg(long)]
+    tls_smoke: bool,
 }
 
 fn main() {
@@ -47,6 +50,59 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = fs::read(&args.config)?;
     let mut config: AbConfig = serde_json::from_slice(&bytes)?;
     config.validate()?;
+    if args.tls_smoke {
+        if args.live
+            || args.i_understand_this_sends_real_transactions
+            || args.output.is_some()
+            || args.fanout_identical
+        {
+            return Err("--tls-smoke is mutually exclusive with live-mode flags".into());
+        }
+        let required = ["BLOCKRAZOR", "EIRA", "SEQUENCER"];
+        if config.endpoints.len() != required.len()
+            || required
+                .iter()
+                .any(|name| !config.endpoints.iter().any(|e| e.name == *name))
+        {
+            println!("{{\"mode\":\"TLS_SMOKE\",\"ok\":false,\"key_read\":false,\"transactions_sent\":0,\"error_kind\":\"endpoint_set\"}}");
+            std::process::exit(1);
+        }
+        let clients = config
+            .endpoints
+            .iter()
+            .cloned()
+            .map(EndpointClient::new)
+            .collect::<Result<Vec<_>, _>>();
+        let clients = match clients {
+            Ok(clients) => clients,
+            Err(_) => {
+                println!("{{\"mode\":\"TLS_SMOKE\",\"ok\":false,\"key_read\":false,\"transactions_sent\":0,\"error_kind\":\"configuration\"}}");
+                std::process::exit(1);
+            }
+        };
+        let results = clients
+            .iter()
+            .map(|client| (client.endpoint_name().to_owned(), client.tls_smoke()))
+            .collect::<Vec<_>>();
+        let all_ok = results.iter().all(|(_, result)| result.ok);
+        for (name, result) in results {
+            let name = serde_json::to_string(&name)?;
+            let status = result
+                .http_status
+                .map_or("null".to_string(), |n| n.to_string());
+            let chain = result
+                .chain_id
+                .map_or("null".to_string(), |n| n.to_string());
+            let error = result
+                .error_kind
+                .map_or("null".to_string(), |v| serde_json::to_string(&v).unwrap());
+            println!("{{\"mode\":\"TLS_SMOKE\",\"endpoint\":{name},\"http_status\":{status},\"chain_id\":{chain},\"elapsed_ms\":{},\"ok\":{},\"error_kind\":{error},\"key_read\":false,\"transactions_sent\":0}}", result.elapsed_ms, result.ok);
+        }
+        if !all_ok {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
     if !args.live {
         let gas = config
             .gas_limit

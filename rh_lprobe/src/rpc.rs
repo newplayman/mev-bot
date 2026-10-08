@@ -73,6 +73,7 @@ pub struct BlockSummary {
 
 impl LocalRpcClient {
     pub fn new(url: &str) -> Self {
+        crate::ensure_tls_provider();
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(5))
             .build()

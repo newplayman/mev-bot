@@ -8,6 +8,7 @@ use crate::tx::SignedProbeTx;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -629,6 +630,7 @@ impl EndpointClient {
         endpoint: Endpoint,
         get_env: impl FnMut(&str) -> Option<String>,
     ) -> Result<Self, AbError> {
+        crate::ensure_tls_provider();
         let resolved = resolve_endpoint_with(&endpoint, get_env)?;
         let parsed = reqwest::Url::parse(&resolved.url).map_err(|_| AbError::EndpointSet)?;
         if parsed.scheme() != "https" && !cfg!(test) {
@@ -655,6 +657,163 @@ impl EndpointClient {
             pacing_key,
             client,
         })
+    }
+
+    pub fn endpoint_name(&self) -> &str {
+        &self.endpoint.name
+    }
+
+    /// Bounded, read-only endpoint check using the same resolved URL, auth, timeout,
+    /// redirect policy, and client as live sends. No response text escapes this method.
+    pub fn tls_smoke(&self) -> TlsSmokeResult {
+        let start = Instant::now();
+        let blockrazor = is_blockrazor_name(&self.endpoint.name);
+        let url = if blockrazor {
+            let Ok(mut parsed) = reqwest::Url::parse(&self.request_url) else {
+                return TlsSmokeResult::failure("configuration");
+            };
+            let path = format!("{}/health", parsed.path().trim_end_matches('/'));
+            parsed.set_path(&path);
+            parsed.to_string()
+        } else {
+            self.request_url.clone()
+        };
+        let mut request = if blockrazor {
+            self.client.post(url)
+        } else {
+            self.client.post(url).json(
+                &serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}),
+            )
+        };
+        if let (Some(header), Some(value)) = (&self.auth_header, &self.auth_value) {
+            if header == "authorization" {
+                request = request.bearer_auth(bearer_token(value));
+            } else if header == "x-api-key" {
+                request = request.header("X-Api-Key", value);
+            } else {
+                return TlsSmokeResult::failure("configuration");
+            }
+        } else if blockrazor {
+            let auth_file = self
+                .endpoint
+                .api_key_file
+                .as_ref()
+                .or(self.endpoint.bearer_file.as_ref());
+            let Some(path) = auth_file else {
+                return TlsSmokeResult::failure("auth");
+            };
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if fs::metadata(path)
+                    .map(|m| m.permissions().mode() & 0o077 != 0)
+                    .unwrap_or(true)
+                {
+                    return TlsSmokeResult::failure("auth");
+                }
+            }
+            let Ok(token) = fs::read_to_string(path) else {
+                return TlsSmokeResult::failure("auth");
+            };
+            let token = bearer_token(token.trim());
+            if token.is_empty() {
+                return TlsSmokeResult::failure("auth");
+            }
+            request = request.bearer_auth(token);
+        }
+        let response = match request.send() {
+            Ok(response) => response,
+            Err(error) => {
+                return TlsSmokeResult {
+                    http_status: None,
+                    chain_id: None,
+                    elapsed_ms: start.elapsed().as_millis() as u64,
+                    ok: false,
+                    error_kind: Some(
+                        if error.is_timeout() {
+                            "timeout"
+                        } else {
+                            "transport"
+                        }
+                        .into(),
+                    ),
+                }
+            }
+        };
+        let status = response.status().as_u16();
+        if blockrazor {
+            let _ = response.take(64 * 1024).read_to_end(&mut Vec::new());
+            return TlsSmokeResult {
+                http_status: Some(status),
+                chain_id: None,
+                elapsed_ms: start.elapsed().as_millis() as u64,
+                ok: status == 200,
+                error_kind: (status != 200).then(|| "http_status".into()),
+            };
+        }
+        let mut body = Vec::new();
+        if response.take(64 * 1024).read_to_end(&mut body).is_err() {
+            return TlsSmokeResult {
+                http_status: Some(status),
+                chain_id: None,
+                elapsed_ms: start.elapsed().as_millis() as u64,
+                ok: false,
+                error_kind: Some("body".into()),
+            };
+        }
+        let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
+        let valid = parsed.as_ref().is_some_and(|v| {
+            v.get("jsonrpc").and_then(|x| x.as_str()) == Some("2.0")
+                && v.get("id").and_then(|x| x.as_u64()) == Some(1)
+                && v.get("error").is_none()
+        });
+        let chain_id = parsed
+            .as_ref()
+            .and_then(|v| v.get("result"))
+            .and_then(|v| v.as_str())
+            .and_then(|s| u64::from_str_radix(s.strip_prefix("0x")?, 16).ok());
+        let expected = if matches!(self.endpoint.name.as_str(), "SEQUENCER" | "EIRA") {
+            crate::config::FIXED_CHAIN_ID
+        } else {
+            u64::MAX
+        };
+        let ok = status == 200 && valid && chain_id == Some(expected);
+        TlsSmokeResult {
+            http_status: Some(status),
+            chain_id,
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            ok,
+            error_kind: (!ok).then(|| {
+                if status != 200 {
+                    "http_status"
+                } else if !valid {
+                    "rpc_response"
+                } else {
+                    "chain_id"
+                }
+                .into()
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct TlsSmokeResult {
+    pub http_status: Option<u16>,
+    pub chain_id: Option<u64>,
+    pub elapsed_ms: u64,
+    pub ok: bool,
+    pub error_kind: Option<String>,
+}
+impl TlsSmokeResult {
+    fn failure(kind: &str) -> Self {
+        Self {
+            http_status: None,
+            chain_id: None,
+            elapsed_ms: 0,
+            ok: false,
+            error_kind: Some(kind.into()),
+        }
     }
 }
 
@@ -2269,5 +2428,167 @@ mod tests {
         config.max_total_fee_wei = u128::MAX;
         config.endpoints[0].url = "https://user:secret@a.example/".into();
         assert!(matches!(config.validate(), Err(AbError::EndpointSet)));
+    }
+
+    fn smoke_server(
+        status: u16,
+        body: &'static str,
+        captured: mpsc::Sender<String>,
+    ) -> (String, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 1024];
+            loop {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&request);
+                if let Some(split) = text.find("\r\n\r\n") {
+                    let length = text[..split]
+                        .lines()
+                        .find_map(|line| {
+                            line.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if request.len() >= split + 4 + length {
+                        break;
+                    }
+                }
+            }
+            captured
+                .send(String::from_utf8_lossy(&request).to_string())
+                .unwrap();
+            write!(
+                stream,
+                "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        });
+        (url, handle)
+    }
+
+    #[test]
+    fn tls_smoke_parses_chain_id_and_redacts_rpc_error_body() {
+        let (tx, rx) = mpsc::channel();
+        let (url, server) = smoke_server(200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1237"}"#, tx);
+        let endpoint = Endpoint {
+            region: None,
+            name: "EIRA".into(),
+            url: String::new(),
+            url_env: Some("URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| (name == "URL").then(|| url.clone()))
+                .unwrap();
+        let result = client.tls_smoke();
+        let request = rx.recv().unwrap();
+        server.join().unwrap();
+        assert!(result.ok);
+        assert_eq!(result.chain_id, Some(4663));
+        assert!(request.contains(r#""method":"eth_chainId","params":[]"#));
+
+        let (tx, _rx) = mpsc::channel();
+        let (url, server) = smoke_server(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"error":{"message":"secret-response-body"}}"#,
+            tx,
+        );
+        let endpoint = Endpoint {
+            region: None,
+            name: "EIRA".into(),
+            url: String::new(),
+            url_env: Some("URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| (name == "URL").then(|| url.clone()))
+                .unwrap();
+        let failed = client.tls_smoke();
+        server.join().unwrap();
+        assert!(!failed.ok);
+        assert!(!format!("{failed:?}").contains("secret-response-body"));
+        assert_eq!(failed.error_kind.as_deref(), Some("rpc_response"));
+
+        let (tx, _rx) = mpsc::channel();
+        let (url, server) = smoke_server(200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1236"}"#, tx);
+        let endpoint = Endpoint {
+            region: None,
+            name: "EIRA".into(),
+            url: String::new(),
+            url_env: Some("URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| (name == "URL").then(|| url.clone()))
+                .unwrap();
+        let wrong_chain = client.tls_smoke();
+        server.join().unwrap();
+        assert!(!wrong_chain.ok);
+        assert_eq!(wrong_chain.chain_id, Some(4662));
+        assert_eq!(wrong_chain.error_kind.as_deref(), Some("chain_id"));
+    }
+
+    #[test]
+    fn blockrazor_smoke_uses_bearer_health_post_and_redacts_http_error() {
+        let (tx, rx) = mpsc::channel();
+        let (url, server) = smoke_server(503, "sensitive-error-body", tx);
+        let dir = secure_fixture_dir();
+        let token = dir.path().join("token");
+        fs::write(&token, "fixture-secret-token").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&token, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let endpoint = Endpoint {
+            region: None,
+            name: "BLOCKRAZOR".into(),
+            url,
+            url_env: None,
+            bearer_file: Some(token),
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let client = EndpointClient::new(endpoint).unwrap();
+        let result = client.tls_smoke();
+        let request = rx.recv().unwrap().to_ascii_lowercase();
+        server.join().unwrap();
+        assert!(!result.ok);
+        assert_eq!(result.http_status, Some(503));
+        assert_eq!(result.error_kind.as_deref(), Some("http_status"));
+        assert!(request.starts_with("post /health "));
+        assert!(request.contains("authorization: bearer fixture-secret-token"));
+        assert!(!format!("{result:?}").contains("sensitive-error-body"));
     }
 }

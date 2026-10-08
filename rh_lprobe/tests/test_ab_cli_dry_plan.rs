@@ -45,3 +45,38 @@ fn cli_default_is_offline_keyless_dry_plan() {
     assert!(stdout.contains("\"network\":false"));
     assert!(!output_path.exists());
 }
+
+#[test]
+fn cli_tls_smoke_rejects_live_flags_before_live_preflight() {
+    let dir = tempfile::tempdir().unwrap();
+    let config_path = dir.path().join("ab-config.json");
+    let config = serde_json::json!({
+        "endpoints": [
+            {"name":"EIRA","url":"https://eira.example/"},
+            {"name":"SEQUENCER","url":"https://sequencer.example/"}
+        ],
+        "max_transactions":2,
+        "schedule_seed":1,
+        "max_fee_per_gas_wei":50000000u64,
+        "gas_limit":27814,
+        "max_total_gas":55628,
+        "max_total_fee_wei":1000000000000000u64,
+        "max_l1_fee_per_tx_wei":100000000000u64,
+        "read_rpc":"https://readonly.example/",
+        "feed_url":"wss://feed.example/",
+        "expected_address":"0xd1ebb375c7a860d866ed9d8061f95ccbd525d510",
+        "key_file":"/must-not-be-opened/keyfile",
+        "stop_file":dir.path().join("LIVE_STOP")
+    });
+    fs::write(&config_path, serde_json::to_vec(&config).unwrap()).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-ab"))
+        .arg("--config")
+        .arg(&config_path)
+        .arg("--tls-smoke")
+        .arg("--live")
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("mutually exclusive"));
+    assert!(!String::from_utf8_lossy(&result.stdout).contains("transactions_sent"));
+}
