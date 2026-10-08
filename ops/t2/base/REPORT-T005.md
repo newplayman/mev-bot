@@ -1,12 +1,12 @@
-[DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
-结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
+[DONE] T-005 公共 RPC 池路由收口：普通只读方法能力表缺项时仍先尝试公共池，Alchemy 仅在公共尝试失败或无已验证专用路由时兜底。
+行为：eth_getLogs 跨度、显式历史状态读取归档深度/单点、debug/trace 仍按实测能力守卫；兜底原因区分无公共配置、未验证能力与公共端点失败。
 机会证据：knownswap 高度 51666924 的 WETH decimals=18、output token `przUSDC` decimals=6；其 asset 指向 Base USDC，fee-500 同块池给出约 2759.34 USDC/WETH 的终态中间价。
-限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；本快照 Alchemy 占比 2.29%，账户基线仍 unknown；不把小样本外推为持续可用性。
-下一步：root 已验收并合并客户端；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
+验证：8 个定向 mock 测试通过，含普通读公共成功/失败后 Alchemy、历史状态归档守卫；本轮修复没有发网络请求。
+限制：指定公共恢复探测中 Base public 日志 HTTP 429，developer-access 健康头 HTTP 503 因而日志请求未发；没有新日志源可续跑，配额基线仍 unknown。
 
 ## 实现
 - `research/base/rpc_pool.py` 提供公共优先 JSON-RPC、chain ID 与头滞后守卫、能力/深度路由、加权轮询、熔断恢复、周期复测、Alchemy 兜底原因、logs 自动跨源抽样对账与争议异常；日志争议不会被普通重试吞掉。
-- 公共 endpoint 与能力配置分别由 `research/base/public_rpc_endpoints.json`、`research/base/public_rpc_capability_manifest.json` 驱动。未测能力不作为通用支持；归档历史上限仅记录本轮成功验证的 678,013 blocks；后续定向实测作为同一个目标高度证据记录，不外推到更远区间。
+- 公共 endpoint 与能力配置分别由 `research/base/public_rpc_endpoints.json`、`research/base/public_rpc_capability_manifest.json` 驱动。普通只读方法即使 manifest 未列也先尝试公共端点；logs 跨度、显式历史 state reads、trace 仍要求已验证能力。归档历史上限仅记录本轮成功验证的 678,013 blocks；后续定向实测作为同一个目标高度证据记录，不外推到更远区间。
 - Blockscout `get_json` / `get_blockscout_logs` / `get_address_logs` 限定官方 host/path；Etherscan `module=logs&action=getLogs` 与 v2 全量 `next_page_params` 原样透传。返回 metadata 关联 provider/request_id/attempt_id。
 - RPC/REST/WS 共用外置账本；每 attempt 的 `begin` 唯一计数，outcome 共用 ID 不重复累计。账本 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`（336 行、168 begin attempts）；快照 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.json`。探测文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json`。探测计数含健康/周期调用：provider begin 数 base_public 50、base_publicnode 50、base_developer_access 29、base_tenderly 29、Blockscout 4、PublicNode WS 2、Flashblocks WS 4。
 - OP 没有任何网络请求。所有实际请求使用固定 UA `Mozilla/5.0 base-research/0.1`，没有更换 IP/代理/身份。Alchemy 占比目标无法由定向端点探测验证，不能声称低于 10%。
@@ -53,6 +53,6 @@ R-001 列出的 PoolTogether 官方 subgraph 只获准用于计数交叉核验�
 - 修正精确归档高度复用：RpcPool 读取 manifest `archive_probe_block_tag`（或 `archive_verified_block`），该高度可作为单点证据路由，不受后续 head 增长或新进程缺少 head 状态影响；其他历史块仍受实测深度上限约束。回归测试 `test_archive_exact_verified_block_survives_head_growth_but_not_older` 与 `test_historical_route_respects_measured_depth_ceiling` 均通过。
 
 ## 公共 RPC 续跑探测与日用量冻结
-- 2026-10-08T17:41:43Z 冻结读取唯一来源 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`，只统计 cutoff 前 `begin`：669 attempts，public RPC 639（95.52%）、Alchemy 16（2.39%）、REST 8（1.20%）、WS 6（0.90%），OP 0。按代码 CU 方法表估算已知方法合计 27,438 CU（Alchemy 120；不是供应商账单）；REST 8 次与 WS 4 次方法 CU unknown。Alchemy 账户既有基线与公共服务配额均 unknown；本快照未提取台账中的 `reason` 字段，未汇总兜底原因次数；不能据此说原台账未保留原因。详见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/rpc_usage_20261008T174143Z_final.json`；旧 T-005 ledger 未合并，cutoff 后其他采集仍可能追加。
+- 2026-10-08T17:41:43Z 冻结读取唯一来源 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`，只统计 cutoff 前 `begin`：669 attempts，public RPC 639（95.52%）、Alchemy 16（2.39%）、REST 8（1.20%）、WS 6（0.90%），OP 0。按代码 CU 方法表估算已知方法合计 27,438 CU（Alchemy 120；不是供应商账单）；REST 8 次与 WS 4 次方法 CU unknown。Alchemy 账户既有基线与公共服务配额均 unknown；cutoff 内 16 个 Alchemy begin 中 12 个有 reason `all_public_failed`、4 个无 reason 字段；该原因统计补入 RPC_USAGE.md，JSON snapshot 本身未提取此字段。详见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/rpc_usage_20261008T174143Z_final.json`；旧 T-005 ledger 未合并，cutoff 后其他采集仍可能追加。
 - Base public 对窗口 52002938–52003937、91 地址 OR + Swap topic 发出一次 eth_getLogs，HTTP 429，request_id `3ddd407c619444e398c98565ae495016` / attempt_id `439c005d25d74700b728d3d3a7cffed3`。Developer-access 的 chainId 已校验；周期健康检查 eth_blockNumber 收到 HTTP 503，request_id `9a62515346914f4b8e2a59f70b332d44` / attempt_id `f2633b6038664b08b640e1534c1f545e`，所以日志查询没有发出。两家本轮没有成功日志结果，不可恢复 T-003b 续跑；没有 Alchemy/OP 请求，没有 TLS 验证关闭或代理。
 - 地址级替代仍限 R-001 已授权的 Base Blockscout。免费 PRO API key 需用户自行申请/授权，当前未申请、未注册、未调用。[NEED-APPROVAL] 若要用它节省完整扫描调用：对 91 地址逐地址分页，调用数公式为 `Σ ceil(L_i / P)`（`L_i` 为各地址历史日志数，`P` 为每页条数）；相对 37,837 个 1,000-block RPC 窗口，节省量为 `max(0, 37,837 - Σ ceil(L_i/P))`。当前历史条数与每页有效容量未知，故不虚构调用数或节省比例。

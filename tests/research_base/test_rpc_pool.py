@@ -105,8 +105,8 @@ class RpcPoolTests(unittest.TestCase):
 
     def test_public_endpoint_is_preferred_and_capability_routes_by_log_span(self):
         seen=[]
-        public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10)
-        alchemy=Endpoint("alchemy_base","base","alchemy",max_log_span=10)
+        public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10,capabilities={"eth_getLogs"})
+        alchemy=Endpoint("alchemy_base","base","alchemy",max_log_span=10,capabilities={"eth_getLogs"})
         pool=RpcPool([alchemy,public],transport=lambda url,req,_t: seen.append((url,req["method"])) or {"result":[]},sleep=lambda _:None)
         pool.call("base","eth_getLogs",[{"fromBlock":"0x1","toBlock":"0xa"}],retries=0)
         self.assertEqual(seen[-1][0],"public")
@@ -137,9 +137,37 @@ class RpcPoolTests(unittest.TestCase):
             self.assertEqual(begin[0]["reason"],"all_public_failed")
             pool.close()
 
+    def test_unmeasured_ordinary_read_tries_public_before_alchemy(self):
+        seen=[]
+        public=Endpoint("pub","base","public",capabilities={"eth_chainId"},monthly_cu_limit=None)
+        alchemy=Endpoint("alchemy_base","base","alchemy",capabilities={"eth_getBlockByNumber"})
+        pool=RpcPool([alchemy,public],transport=lambda url,req,_t:seen.append((url,req["method"])) or {"result":"0xblock"},sleep=lambda _:None)
+        value=pool.call("base","eth_getBlockByNumber",["latest",False],retries=0)
+        self.assertEqual(value,"0xblock")
+        self.assertEqual(seen,[("public","eth_getBlockByNumber")])
+        pool.close()
+
+    def test_unmeasured_ordinary_read_uses_alchemy_only_after_public_failure(self):
+        seen=[]
+        def fake(url,req,_timeout):
+            seen.append((url,req["method"]))
+            if url=="public": raise RuntimeError("offline")
+            return {"result":"0xblock"}
+        public=Endpoint("pub","base","public",capabilities={"eth_chainId"},monthly_cu_limit=None)
+        alchemy=Endpoint("alchemy_base","base","alchemy",capabilities={"eth_getBlockByNumber"})
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([alchemy,public],transport=fake,ledger_path=ledger,sleep=lambda _:None)
+            self.assertEqual(pool.call("base","eth_getBlockByNumber",["latest",False]),"0xblock")
+            self.assertEqual([u for u,_ in seen], ["public","alchemy"])
+            events=[json.loads(x) for x in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            alchemy_begin=next(x for x in events if x["outcome"]=="begin" and x["provider"]=="alchemy_base")
+            self.assertEqual(alchemy_begin["reason"],"all_public_failed")
+            pool.close()
+
     def test_public_log_span_unsupported_routes_to_archive_fallback_with_reason(self):
         seen=[]
-        public=Endpoint("pub","base","pub",monthly_cu_limit=None,max_log_span=1)
+        public=Endpoint("pub","base","pub",monthly_cu_limit=None,max_log_span=1,capabilities={"eth_getLogs"})
         fallback=Endpoint("alchemy_base","base","alchemy",max_log_span=100,archive=True,
                           capabilities=set({"eth_getLogs"}))
         with RetainedTempDir() as tmp:
@@ -150,7 +178,7 @@ class RpcPoolTests(unittest.TestCase):
             self.assertEqual(seen,["alchemy"])
             begin=[json.loads(x) for x in path.with_suffix(".jsonl").read_text().splitlines() if json.loads(x)["outcome"]=="begin"]
             alch=next(x for x in begin if x["provider"]=="alchemy_base")
-            self.assertEqual(alch["reason"],"public_method_depth_unsupported")
+            self.assertEqual(alch["reason"],"public_log_span_unverified")
             pool.close()
 
     def test_circuit_breaker_recovers_after_cooldown(self):
@@ -165,8 +193,8 @@ class RpcPoolTests(unittest.TestCase):
         def fake(url,req,_timeout):
             log={"blockHash":"0x1","transactionHash":"0x2","logIndex":"0x0","data":"0x00","topics":[]}
             return {"result":[log] if url=="one" else []}
-        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None),
-                      Endpoint("two","base","two",monthly_cu_limit=None)],
+        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None,capabilities={"eth_getLogs"}),
+                      Endpoint("two","base","two",monthly_cu_limit=None,capabilities={"eth_getLogs"})],
                      transport=fake,sleep=lambda _:None)
         outcome=pool.compare_logs("base",[{"fromBlock":"0x1","toBlock":"0x1"}],sample_rate=1.0)
         self.assertEqual(outcome["status"],"dispute")
@@ -178,8 +206,8 @@ class RpcPoolTests(unittest.TestCase):
         def fake(url,req,_timeout):
             log={"blockHash":"0x1","transactionHash":"0x2","logIndex":"0x0","data":"0x00","topics":[]}
             return {"result":[log] if url=="one" else []}
-        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None,max_log_span=1),
-                      Endpoint("two","base","two",monthly_cu_limit=None,max_log_span=1)],
+        pool=RpcPool([Endpoint("one","base","one",monthly_cu_limit=None,max_log_span=1,capabilities={"eth_getLogs"}),
+                      Endpoint("two","base","two",monthly_cu_limit=None,max_log_span=1,capabilities={"eth_getLogs"})],
                      transport=fake,sleep=lambda _:None)
         with patch("random.random",return_value=0.0):
             with self.assertRaises(LogDisputeError) as ctx:
@@ -208,9 +236,20 @@ class RpcPoolTests(unittest.TestCase):
         self.assertEqual(seen,[])
         pool.close()
 
+    def test_historical_state_read_methods_remain_archive_guarded(self):
+        seen=[]
+        ep=Endpoint("public","base","url",capabilities={"eth_getCode"},archive=True,
+                    archive_max_depth_blocks=100_000)
+        ep.last_head=200_000
+        pool=RpcPool([ep],transport=lambda *args:seen.append(args) or {"result":"0x"},sleep=lambda _:None)
+        with self.assertRaises(RpcCallError):
+            pool.call("base","eth_getCode",["0x"+"1"*40,"0x1"],retries=0)
+        self.assertEqual(seen,[])
+        pool.close()
+
     def test_archive_exact_verified_block_survives_head_growth_but_not_older(self):
         seen=[]
-        ep=Endpoint("archive","base","url",archive=True,archive_max_depth_blocks=100_000,
+        ep=Endpoint("archive","base","url",archive=True,archive_max_depth_blocks=100_000,capabilities={"eth_call"},
                     archive_probe_block=51_666_924)
         ep.last_head=52_500_000
         pool=RpcPool([ep],transport=lambda _u,_req,_t:seen.append(1) or {"result":"0x12"},sleep=lambda _:None)
@@ -262,7 +301,7 @@ class RpcPoolTests(unittest.TestCase):
     def test_http_status_is_reported_without_url_or_body(self):
         def failed(url, req, timeout):
             raise HTTPError(url, 400, "bad request", {}, None)
-        pool = RpcPool([Endpoint("mock", "base", "https://secret/key")],
+        pool = RpcPool([Endpoint("mock", "base", "https://secret/key",capabilities={"eth_getLogs"})],
                        transport=failed, sleep=lambda _: None)
         with self.assertRaises(RpcCallError) as ctx:
             pool.call("base", "eth_getLogs", retries=0)
