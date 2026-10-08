@@ -1,6 +1,6 @@
 {
   "task": "T-001",
-  "date": "2026-10-09",
+  "date": "2026-10-08",
   "budget_initial_calls": 3000,
   "rate_limit_per_endpoint_rps": 0.5,
   "providers": {
@@ -49,5 +49,7 @@
       "result": "tool returned no output; count range includes conditional eth_getLogs and follow-up chainId checks"
     }
   },
-  "accounting": "Counted all visible Alchemy requests including the saved replay probe and raw PairCreated log verification; explicit public Base 403; two public diagnostic attempts with silent tool output are conservatively disclosed as an attempted-call range. Total submitted requests therefore 46-48, far below 3000."
+  "accounting": "Counted all visible Alchemy requests including the saved replay probe and raw PairCreated log verification; explicit public Base 403; two public diagnostic attempts with silent tool output are conservatively disclosed as an attempted-call range. Total submitted requests therefore 46-48, far below 3000.",
+  "local_date": "2026-10-09",
+  "created_at_utc": "2026-10-08 16:16:22 UTC"
 }

@@ -16,7 +16,8 @@ OP 官方部署表列 factory `0x80F86691632d9863E6bCaa472e5c34574F77c7D1`、rou
 - Alchemy Base：`eth_getCode` 返回 `code_bytes 4369`；`eth_blockNumber` 返回 `0x31eb147`。后续链 ID/高度/code 快照：`chainId 0x2105`、head `0x31eb15e`、code 4369 bytes。
 - 配置的 Alchemy OP：`chainId 0x2105`、head `0x31eb162`、指定地址 code 0 bytes；识别为错误链 RPC。
 - 其余 Base 地址抽样（同一 chainId 8453 RPC）：Morpho Blue code 15623 bytes，检查后 head `0x31eb1b7`；Moonwell Comptroller code 1412 bytes，head `0x31eb1ba`；UniswapX V3 DutchOrderReactor `0x000000008a8330B5d1F43A62Bf4C673A49f27ba0` code 17206 bytes，head `0x31eb1bc`。
-- 单次 factory `eth_getLogs`（Base block `0x119e70a`–`0x119e713`，共 10 blocks）返回 1 条 PairCreated raw log：topic0 `0x57c71cbc...ed966`，tx `0xbfe2cf67...0dba30`；以此裁定 deployed event 使用 uint64 字段版本。- `https://mainnet.base.org` 请求返回 HTTP 403。没有调用付费 API 或进行交易。
+- 单次 factory `eth_getLogs`（Base block `0x119e70a`–`0x119e713`，共 10 blocks）返回 1 条 PairCreated raw log：topic0 `0x57c71cbc...ed966`，tx `0xbfe2cf67...0dba30`；以此裁定 deployed event 使用 uint64 字段版本。
+- `https://mainnet.base.org` 请求返回 HTTP 403。没有调用付费 API 或进行交易。
 - 用量计数保存在 `T001_RPC_USAGE.json`；成功可见的 Alchemy 请求 37 次（Base 26、配置 OP 变量 11），公开端点/静默诊断尝试另列；总量远低于初始 3000 调用预算，方法节奏在端点之间至少间隔 2.1 秒。脱敏 RPC 证据 JSON 与可复跑脚本位于外置 `base-research-data/T-001/`；最终复跑输出 Base `chainId=0x2105`、head `0x31eb253`、四个 Base 地址的 code bytes 与 PairCreated sample_count=1；OP 变量仍返回 `chainId=0x2105`、head `0x31eb25c`。
 
 官方来源：
