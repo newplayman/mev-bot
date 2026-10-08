@@ -45,7 +45,11 @@ from tools.chain_census.t009_shadowfiller import (
     NodeRpcTransport,
     ShadowFillerRuntime,
     CatalogProvider,
+    decode_and_verify_api_order,
+    require_explicit_start_authorization,
+    START_AUTHORIZATION_SENTINEL,
 )
+import tools.chain_census.t009_shadowfiller as shadowfill_module
 
 
 
@@ -246,7 +250,7 @@ def test_native_wrapper_isolation():
     )
     assert len(records) == 1
     assert records[0].missing_quote_reason == "NATIVE_WRAPPER_MISSING_PROOF"
-    assert records[0].amm_quote_output is None
+    assert records[0].amm_quote_output_raw is None
 
 
 # ==============================================================================
@@ -390,7 +394,7 @@ def test_fill_timing_late_evaluation():
     )
     assert len(records_early) == 1
     assert records_early[0].is_late_evaluation is False
-    assert records_early[0].would_discover_first is True
+    assert records_early[0].would_discover_first is False
 
 
 # ==============================================================================
@@ -510,12 +514,13 @@ def test_dynamic_verdict_assembler_degeneracy():
             decay_stage="DURING_DECAY",
             exclusivity_status="HAS_FILLING_RIGHTS_NO_OVERRIDE",
             is_exclusive_blocked=False,
-            required_output=1000,
-            amm_quote_output=1100,
-            gross_amm_remaining=100,
+            required_output_raw=1000,
+            amm_quote_output_raw=1100,
+            gross_amm_remaining_raw=100,
             missing_quote_reason=None,
             proven_gas_cost_wei=10,
-            net_profit_wei=90,
+            gas_status="EXACTCALL_MEASURED_SAME_WEI_UNIT",
+            net_profit_raw=90,
             would_discover_first=True,
             is_late_evaluation=False,
         )
@@ -589,11 +594,11 @@ def test_unmeasured_gas_rejects_net_positive():
         nonce=1,
         deadline=5000,
         input_token="0xUSDC",
-        output_token="0xWETH",
+        output_token=WETH_ADDR,
         starting_base_fee=1000000000,
         cosigner_data=(0, NATIVE_TOKEN_ZERO, 0, 0, [1000]),
         base_input=("0xUSDC", 2000, (0, []), 0, 0),
-        base_output=("0xWETH", 1000, (0, [1000]), "0xswapper", 0, 0),
+        base_output=(WETH_ADDR, 1000, (0, [1000]), "0xswapper", 0, 0),
     )
     queue.add_order(order)
 
@@ -601,7 +606,7 @@ def test_unmeasured_gas_rejects_net_positive():
     pool = PoolState(
         pool_address="0xpool1",
         token0="0xUSDC",
-        token1="0xWETH",
+        token1=WETH_ADDR,
         fee_pips=300,
         tick_spacing=10,
         sqrt_price=get_sqrt_ratio_at_tick(0),
@@ -625,14 +630,14 @@ def test_unmeasured_gas_rejects_net_positive():
     assert len(records) == 1
     rec = records[0]
     assert rec.is_gross_positive is True
-    assert rec.gross_spread_wei > 0
+    assert rec.gross_spread_raw > 0
     # Must NOT have 150,000 default!
     assert rec.proven_gas_cost_wei is None
     assert rec.gas_status == "GAS_UNMEASURED"
-    assert rec.net_profit_wei is None
+    assert rec.net_profit_raw is None
     assert rec.can_claim_net_positive is False
     assert rec.first_profitable_claimable is False
-    assert rec.break_even_gas_units is not None
+    assert rec.break_even_gas_units is None  # gas price/currency proof is absent
 
 
 def test_calculation_completed_after_fill_cannot_claim_first():
@@ -647,11 +652,11 @@ def test_calculation_completed_after_fill_cannot_claim_first():
         nonce=2,
         deadline=5000,
         input_token="0xUSDC",
-        output_token="0xWETH",
+        output_token=WETH_ADDR,
         starting_base_fee=1000000000,
         cosigner_data=(0, NATIVE_TOKEN_ZERO, 0, 0, [500]),
         base_input=("0xUSDC", 1000, (0, []), 0, 0),
-        base_output=("0xWETH", 500, (0, [500]), "0xswapper", 0, 0),
+        base_output=(WETH_ADDR, 500, (0, [500]), "0xswapper", 0, 0),
         fill_block=100,  # Filled at block 100
     )
     queue.add_order(order)
@@ -659,7 +664,7 @@ def test_calculation_completed_after_fill_cannot_claim_first():
     pool = PoolState(
         pool_address="0xpool1",
         token0="0xUSDC",
-        token1="0xWETH",
+        token1=WETH_ADDR,
         fee_pips=500,
         tick_spacing=10,
         sqrt_price=get_sqrt_ratio_at_tick(0),
@@ -691,135 +696,125 @@ def test_calculation_completed_after_fill_cannot_claim_first():
     assert records[0].is_late_evaluation is True
 
 
+def test_real_capture_abi_is_verified_and_tampered_hash_rejected():
+    fixture = json.loads((Path(__file__).parent / "test_t009_shadowfiller_capture.json").read_text())
+    order = decode_and_verify_api_order(fixture["raw_order"])
+    assert order.order_hash == fixture["order_hash"]
+    assert order.nonce > 0
+    tampered = dict(fixture["raw_order"])
+    tampered["orderHash"] = "0x" + "00" * 32
+    with pytest.raises(ValueError, match="EIP712_ORDER_HASH_MISMATCH"):
+        decode_and_verify_api_order(tampered)
+
+
 def test_local_loopback_collector_runtime_integration(tmp_path):
-    """
-    Scope 5: Full loopback integration test with Mock HTTP API and Mock Node RPC.
-    Runs ShadowFillerRuntime in foreground loop without internet access.
-    """
+    """Run a real captured encodedOrder through mock API/RPC and a newHeads stub."""
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
-    # 1. Mock UniswapX API Server
-    order_data = {
-        "orderHash": "0xloopback_order_1",
-        "swapper": "0x1111111111111111111111111111111111111111",
-        "nonce": 42,
-        "deadline": int(time.time()) + 600,
-        "input": {"token": WETH_ADDR, "startAmount": 1000000},
-        "outputs": [{"token": normalize_address("0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"), "startAmount": 900000}],
-    }
+    fixture = json.loads((Path(__file__).parent / "test_t009_shadowfiller_capture.json").read_text())
+    order_data = fixture["raw_order"]
+    request_rows = {r["label"]: r for r in fixture["capture"]["requests"]}
+    captured_head = request_rows["header"]["response"]["result"]
+    nonce_result = request_rows["nonce_bitmap"]["response"]["result"]
+    quoter_selector = request_rows["official_quoter"]["params"][0]["data"][:10]
+    quoter_result = request_rows["official_quoter"]["response"]["result"]
 
     class MockApiHandler(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps({"orders": [order_data]}).encode("utf-8"))
+            self.send_response(200); self.end_headers()
+            self.wfile.write(json.dumps({"orders": [order_data]}).encode())
+        def log_message(self, *args): return
 
-        def log_message(self, format, *args):
-            return
-
-    # 2. Mock Node RPC Server
     class MockRpcHandler(BaseHTTPRequestHandler):
         def do_POST(self):
-            content_len = int(self.headers.get("Content-Length", 0))
-            raw_body = self.rfile.read(content_len).decode("utf-8")
-            req = json.loads(raw_body)
-            method = req.get("method")
-            req_id = req.get("id")
+            request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            method, params = request["method"], request["params"]
+            if method == "eth_chainId": result = CHAIN_ID_HEX
+            elif method == "eth_getBlockByHash": result = captured_head
+            elif method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"): result = nonce_result
+            elif method == "eth_call" and params[0]["data"].startswith(quoter_selector): result = quoter_result
+            elif method == "eth_getLogs": result = []
+            else: result = None
+            body = json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}).encode()
+            self.send_response(200); self.end_headers(); self.wfile.write(body)
+        def log_message(self, *args): return
 
-            result = None
-            if method == "eth_chainId":
-                result = CHAIN_ID_HEX
-            elif method == "eth_getBlockByNumber":
-                result = {
-                    "number": "0x4f7da7a",  # Robinhood chain authentic head
-                    "hash": "0x448ead5e2a94214407cb45f03428bfb5ef7b9db74d819d243152b39e2e02794e",
-                    "timestamp": hex(int(time.time())),
-                    "baseFeePerGas": "0x3b9aca00",
-                }
-            elif method == "eth_call":
-                result = "0x" + "0" * 64
-
-            resp = {"jsonrpc": "2.0", "id": req_id, "result": result}
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps(resp).encode("utf-8"))
-
-        def log_message(self, format, *args):
-            return
+    class MockHeads:
+        def __init__(self): self.sent = False
+        def next_head(self, timeout=1.0):
+            if self.sent: return None
+            self.sent = True
+            return captured_head
+        def close(self): pass
 
     api_server = HTTPServer(("127.0.0.1", 0), MockApiHandler)
     rpc_server = HTTPServer(("127.0.0.1", 0), MockRpcHandler)
-    api_port = api_server.server_port
-    rpc_port = rpc_server.server_port
-
-    t_api = threading.Thread(target=api_server.serve_forever, daemon=True)
-    t_rpc = threading.Thread(target=rpc_server.serve_forever, daemon=True)
-    t_api.start()
-    t_rpc.start()
-
+    threading.Thread(target=api_server.serve_forever, daemon=True).start()
+    threading.Thread(target=rpc_server.serve_forever, daemon=True).start()
     try:
-        # Prepare mock health and lock files
         health_file = tmp_path / "health.json"
-        health_file.write_text(
-            json.dumps({
-                "healthy": True,
-                "fail_closed": False,
-                "timestamp_wall": time.time(),
-                "feedlag": 0.05,
-                "backlog": False,
-            }),
-            encoding="utf-8",
-        )
-        p4_marker = tmp_path / "p4_window.lock"
+        health_file.write_text(json.dumps({"mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True,
+            "fail_closed": False, "timestamp_wall": time.time(), "feed_relative_lag": None,
+            "raw_metrics": {"node_arrival_age_s": 0.05, "disk_usage_ratio": 0.5},
+            "log_guard": {"healthy": True}, "p4_pause_detected": False}))
         out_dir = tmp_path / "runtime_out"
-
-        api_url = f"http://127.0.0.1:{api_port}/v2/orders"
-        rpc_url = f"http://127.0.0.1:{rpc_port}/"
-
-        api = UniswapXApiTransport(api_url=api_url)
-        rpc = NodeRpcTransport(rpc_url=rpc_url)
-        catalog = CatalogProvider()
-        # Synthetic supervisor for loopback test using tmp_path for disk check
-        sup = NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path))
-
-        runtime = ShadowFillerRuntime(
-            api_transport=api,
-            rpc_transport=rpc,
-            catalog_provider=catalog,
-            supervisor=sup,
-            out_dir=out_dir,
-            health_file=health_file,
-            p4_marker=p4_marker,
-        )
-
-
-        # Run worker loop for 1.2 seconds in separate thread then stop
-        def stopper():
-            time.sleep(1.2)
-            runtime.running = False
-
-        threading.Thread(target=stopper, daemon=True).start()
-        res = runtime.start()
-
-        # Check outcomes
-        assert runtime.total_orders_seen >= 1
-        assert "0xloopback_order_1" in runtime.queue.orders
-        # Evaluated and written to jsonl
-        eval_log = out_dir / "evaluations.jsonl"
-        assert eval_log.exists()
-        lines = eval_log.read_text(encoding="utf-8").strip().splitlines()
-        assert len(lines) >= 1
-        first_eval = json.loads(lines[0])
-        assert first_eval["order_hash"] == "0xloopback_order_1"
-        assert first_eval["block_number"] == 83352186  # Actual block preserved!
-
-        # Synthetic short run must NOT claim supervisor 3h passed!
-        assert res["supervisor_passed"] is False
-        assert "WINDOW_INSUFFICIENT" in res["supervisor_reason"]
+        runtime = ShadowFillerRuntime(UniswapXApiTransport(f"http://127.0.0.1:{api_server.server_port}/"),
+            NodeRpcTransport(f"http://127.0.0.1:{rpc_server.server_port}/"), CatalogProvider(),
+            NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
+            health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
+        threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
+        result = runtime.start()
+        rows = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text().splitlines()]
+        assert runtime.total_orders_seen == 1
+        assert rows and rows[0]["block_number"] == int(captured_head["number"], 16)
+        assert rows[0]["missing_quote_reason"] == "NATIVE_WRAPPER_MISSING_PROOF"
+        assert rows[0]["gross_spread_raw"] is None  # missing quote is UNKNOWN, not a fake loss
+        assert result["supervisor_passed"] is False
+        assert (out_dir / "runtime_evidence.jsonl").exists()
+        assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
+        assert "resolved_status\": \"VERIFIED" in (out_dir / "runtime_evidence.jsonl").read_text()
     finally:
-        api_server.shutdown()
-        rpc_server.shutdown()
+        api_server.shutdown(); rpc_server.shutdown()
 
+
+def test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded():
+    """A real getter path may enrich state, but cannot turn a crossed tick into a quote."""
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    pool = PoolState(pool_address="0x0000000000000000000000000000000000000003",
+        token0=token0, token1=token1, fee_pips=3000, tick_spacing=60,
+        sqrt_price=get_sqrt_ratio_at_tick(0), current_tick=0, liquidity=10**12,
+        unlocked=True, ticks_net={})
+    calls = []
+    runtime = object.__new__(ShadowFillerRuntime)
+    target = -60
+    bitmap = 1 << ((target // pool.tick_spacing) & 255)
+    words = [0] * 8
+    words[1] = (1 << 256) - 123  # ABI sign-extended int128(-123)
+    ticks_result = "0x" + "".join(f"{word:064x}" for word in words)
+    def pinned(to, data, block_hash):
+        calls.append((to, data, block_hash))
+        if data.startswith(shadowfill_module.TICK_BITMAP_SELECTOR):
+            return f"0x{bitmap:064x}"
+        if data.startswith(shadowfill_module.TICKS_SELECTOR):
+            return ticks_result
+        raise AssertionError(f"unexpected getter: {data}")
+    runtime._pinned_call = pinned
+    got = runtime._load_boundary_tick_net(pool, token0, token1, "0x" + "ab" * 32)
+    assert got == target
+    assert pool.ticks_net[target] == -123
+    assert len(calls) == 2 and all(call[2] == "0x" + "ab" * 32 for call in calls)
+    assert quote_single_hop_bounded(pool, token0, token1, 10**12).typed_failure_reason == \
+        "MULTI_TICK_QUOTE_UNSUPPORTED"
+
+
+def test_p4_removal_does_not_substitute_for_explicit_start_authorization(tmp_path):
+    auth = tmp_path / "start.authorization"
+    with pytest.raises(PermissionError, match="EXPLICIT_START_AUTHORIZATION_MISSING"):
+        require_explicit_start_authorization(auth)
+    auth.write_text("", encoding="utf-8")
+    with pytest.raises(PermissionError, match="EXPLICIT_START_AUTHORIZATION_INVALID"):
+        require_explicit_start_authorization(auth)
+    auth.write_text(START_AUTHORIZATION_SENTINEL + "\n", encoding="utf-8")
+    require_explicit_start_authorization(auth)

@@ -30,9 +30,33 @@ from pathlib import Path
 import signal
 import sys
 import time
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 import urllib.error
 import urllib.request
+
+# The production API's encodedOrder is the source of truth.  Keep the canonical
+# ABI/EIP-712 verifier optional at import time so the offline math tests remain
+# usable, but fail each order closed if these audited packages are unavailable.
+try:
+    from eth_abi import decode as _abi_decode, encode as _abi_encode
+    from eth_account import Account as _EthAccount
+    from eth_utils import keccak as _eth_keccak
+except ImportError:  # pragma: no cover - exercised by runtime dependency failure
+    _abi_decode = _abi_encode = _EthAccount = _eth_keccak = None
+
+ORDER_INFO_ABI = "(address,address,uint256,uint256,address,bytes)"
+CURVE_ABI = "(uint256,int256[])"
+INPUT_ABI = f"(address,uint256,{CURVE_ABI},uint256,uint256)"
+OUTPUT_ABI = f"(address,uint256,{CURVE_ABI},address,uint256,uint256)"
+COSIGNER_ABI = "(uint256,address,uint256,uint256,uint256[])"
+ORDER_ABI = f"({ORDER_INFO_ABI},address,uint256,{INPUT_ABI},{OUTPUT_ABI}[],{COSIGNER_ABI},bytes)"
+RESOLVED_ABI = f"({ORDER_INFO_ABI},(address,uint256,uint256),(address,uint256,address)[],bytes,bytes32)"
+EIP712_ORDER_TYPE = b"V3DutchOrder(OrderInfo info,address cosigner,uint256 startingBaseFee,V3DutchInput baseInput,V3DutchOutput[] baseOutputs)"
+EIP712_INFO_TYPE = b"OrderInfo(address reactor,address swapper,uint256 nonce,uint256 deadline,address additionalValidationContract,bytes additionalValidationData)"
+EIP712_CURVE_TYPE = b"NonlinearDutchDecay(uint256 relativeBlocks,int256[] relativeAmounts)"
+EIP712_INPUT_TYPE = b"V3DutchInput(address token,uint256 startAmount,NonlinearDutchDecay curve,uint256 maxAmount,uint256 adjustmentPerGweiBaseFee)"
+EIP712_OUTPUT_TYPE = b"V3DutchOutput(address token,uint256 startAmount,NonlinearDutchDecay curve,address recipient,uint256 minAmount,uint256 adjustmentPerGweiBaseFee)"
 
 # ==============================================================================
 # 0. Global Constants & Known Addresses
@@ -66,6 +90,7 @@ FORBIDDEN_FEED_HOST = "feed.mainnet.chain.robinhood.com"
 DEFAULT_PUBLIC_API_URL = "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50"
 DEFAULT_NODE_RPC_URL = "http://127.0.0.1:18600"
 DEFAULT_NODE_WS_URL = "ws://127.0.0.1:8548"
+START_AUTHORIZATION_SENTINEL = "T009_SHADOWFILL_START_AUTHORIZED"
 
 # Allowed RPC methods (read-only research subset)
 ALLOWED_RPC_METHODS = {
@@ -93,6 +118,7 @@ V3_SELECTORS = {
     "token0": "0x0dfe1681",       # token0()
     "token1": "0xd21220a7",       # token1()
 }
+FACTORY_SELECTOR = "0xc45a0155"       # factory()
 TICK_BITMAP_SELECTOR = "0x5339c296"    # tickBitmap(int16)
 TICKS_SELECTOR = "0xf30dba93"          # ticks(int24)
 
@@ -111,6 +137,16 @@ def assert_no_forbidden_feed(url_or_endpoint: str) -> None:
             f"OFFICIAL_FEED_DIRECT_CONNECT_FORBIDDEN: Connecting directly to {FORBIDDEN_FEED_HOST} "
             f"violates emergency feed ban. All feed data must come from local nitro (8548 WS / node logs)."
         )
+
+
+def require_explicit_start_authorization(path: Path) -> None:
+    """Require a separately provisioned authorization; P4 removal is not consent."""
+    try:
+        content = path.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise PermissionError(f"EXPLICIT_START_AUTHORIZATION_MISSING:{path}:{exc}") from exc
+    if content != START_AUTHORIZATION_SENTINEL:
+        raise PermissionError(f"EXPLICIT_START_AUTHORIZATION_INVALID:{path}")
 
 
 # ==============================================================================
@@ -180,6 +216,116 @@ def keccak256(data: bytes) -> bytes:
     for i in range(4):
         out.extend(state[i].to_bytes(8, "little"))
     return bytes(out)
+
+
+def _typed_order_hash(info: tuple, signer: str, starting_base_fee: int, base_input: tuple,
+                      base_outputs: list, cosigner_data: tuple) -> bytes:
+    """Reproduce the UniswapX Dutch V3 struct hash used by the verified capture."""
+    if _abi_encode is None or _eth_keccak is None:
+        raise ValueError("ABI_VERIFIER_DEPENDENCY_MISSING: eth_abi/eth_utils unavailable")
+    hash_curve = lambda curve: _eth_keccak(_abi_encode(
+        ["bytes32", "uint256", "bytes32"],
+        [_eth_keccak(EIP712_CURVE_TYPE), curve[0], _eth_keccak(b"".join(
+            _abi_encode(["int256"], [amount]) for amount in curve[1]))]))
+    info_hash = _eth_keccak(_abi_encode(
+        ["bytes32", "address", "address", "uint256", "uint256", "address", "bytes32"],
+        [_eth_keccak(EIP712_INFO_TYPE), *info[:5], _eth_keccak(info[5])]))
+    input_hash = _eth_keccak(_abi_encode(
+        ["bytes32", "address", "uint256", "bytes32", "uint256", "uint256"],
+        [_eth_keccak(EIP712_INPUT_TYPE + EIP712_CURVE_TYPE), base_input[0], base_input[1],
+         hash_curve(base_input[2]), base_input[3], base_input[4]]))
+    output_hashes = []
+    for output in base_outputs:
+        output_hashes.append(_eth_keccak(_abi_encode(
+            ["bytes32", "address", "uint256", "bytes32", "address", "uint256", "uint256"],
+            [_eth_keccak(EIP712_OUTPUT_TYPE + EIP712_CURVE_TYPE), output[0], output[1],
+             hash_curve(output[2]), output[3], output[4], output[5]])))
+    outputs_hash = _eth_keccak(b"".join(output_hashes))
+    type_hash = _eth_keccak(EIP712_ORDER_TYPE + EIP712_CURVE_TYPE + EIP712_INFO_TYPE +
+                            EIP712_INPUT_TYPE + EIP712_OUTPUT_TYPE)
+    return _eth_keccak(_abi_encode(
+        ["bytes32", "bytes32", "address", "uint256", "bytes32", "bytes32"],
+        [type_hash, info_hash, signer, starting_base_fee, input_hash, outputs_hash]))
+
+
+def decode_and_verify_api_order(raw_order: Dict[str, Any]) -> OrderMetadata:
+    """Decode only canonical, correctly hashed, correctly cosigned encodedOrder payloads."""
+    if _abi_decode is None or _abi_encode is None or _EthAccount is None:
+        raise ValueError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
+    if int(raw_order.get("chainId", -1)) != CHAIN_ID_ROBINHOOD:
+        raise ValueError("CHAIN_ID_MISMATCH")
+    encoded = raw_order.get("encodedOrder")
+    api_hash = raw_order.get("orderHash")
+    signature = raw_order.get("signature")
+    if not isinstance(encoded, str) or not encoded.startswith("0x") or len(encoded) <= 2:
+        raise ValueError("ENCODED_ORDER_MISSING_OR_MALFORMED")
+    if not isinstance(api_hash, str) or len(api_hash) != 66 or not api_hash.startswith("0x"):
+        raise ValueError("ORDER_HASH_MISSING_OR_MALFORMED")
+    if not isinstance(signature, str) or not signature.startswith("0x"):
+        raise ValueError("COSIGNATURE_MISSING_OR_MALFORMED")
+    request_id = raw_order.get("requestId")
+    try:
+        if not isinstance(request_id, str):
+            raise ValueError("missing")
+        uuid.UUID(request_id)
+    except (ValueError, AttributeError) as exc:
+        raise ValueError("API_REQUEST_ID_MISSING_OR_INVALID") from exc
+    raw = bytes.fromhex(encoded[2:])
+    sig = bytes.fromhex(signature[2:])
+    if len(sig) not in (64, 65):
+        raise ValueError(f"COSIGNATURE_WIDTH:{len(sig)}")
+    decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
+    if _abi_encode([ORDER_ABI], [decoded]) != raw:
+        raise ValueError("NONCANONICAL_ORDER_ABI")
+    info, signer, starting_fee, base_input, base_outputs, cosigner_data, cosig = decoded
+    if info[0].lower() != REACTOR_ADDR:
+        raise ValueError("REACTOR_MISMATCH")
+    api_cosig = raw_order.get("cosignature")
+    if api_cosig is not None and (not isinstance(api_cosig, str) or bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
+        raise ValueError("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
+    computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
+    if "0x" + computed.hex() != api_hash.lower():
+        raise ValueError("EIP712_ORDER_HASH_MISMATCH")
+    digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
+                         _abi_encode([COSIGNER_ABI], [cosigner_data]))
+    if len(cosig) not in (64, 65):
+        raise ValueError(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
+    recovered = _EthAccount._recover_hash(digest, signature=cosig)
+    if recovered.lower() != signer.lower():
+        raise ValueError("COSIGNER_RECOVERY_MISMATCH")
+    if len(base_outputs) != 1:
+        raise ValueError(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
+    output = base_outputs[0]
+    api_swapper = raw_order.get("swapper")
+    if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
+        raise ValueError("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+    try:
+        if int(raw_order.get("nonce", -1)) != int(info[2]):
+            raise ValueError("API_NONCE_ENCODED_ORDER_MISMATCH")
+        api_input = raw_order["input"]
+        api_outputs = raw_order["outputs"]
+        if normalize_address(api_input["token"]) != normalize_address(base_input[0]) or int(api_input["startAmount"]) != int(base_input[1]):
+            raise ValueError("API_INPUT_ENCODED_ORDER_MISMATCH")
+        if len(api_outputs) != 1 or normalize_address(api_outputs[0]["token"]) != normalize_address(output[0]) or int(api_outputs[0]["startAmount"]) != int(output[1]):
+            raise ValueError("API_OUTPUT_ENCODED_ORDER_MISMATCH")
+        api_cosigner = raw_order["cosignerData"]
+        if int(api_cosigner["decayStartBlock"]) != int(cosigner_data[0]) or normalize_address(api_cosigner["exclusiveFiller"]) != normalize_address(cosigner_data[1]) or int(api_cosigner["inputOverride"]) != int(cosigner_data[3]):
+            raise ValueError("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
+        if [int(v) for v in api_cosigner["outputOverrides"]] != [int(v) for v in cosigner_data[4]]:
+            raise ValueError("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, ValueError) and str(exc).startswith("API_"):
+            raise
+        raise ValueError(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
+    return OrderMetadata(
+        order_hash=api_hash.lower(), swapper=normalize_address(info[1]), nonce=int(info[2]),
+        input_token=normalize_address(base_input[0]), input_amount=int(base_input[1]),
+        output_token=normalize_address(output[0]), starting_base_fee=int(starting_fee),
+        decay_start_block=int(cosigner_data[0]), deadline=int(info[3]),
+        exclusive_filler=normalize_address(cosigner_data[1]), override_bps=int(cosigner_data[2]),
+        cosigner_data=cosigner_data, base_input=base_input, base_output=output,
+        first_seen_block=0, first_seen_epoch=time.time(),
+    )
 
 
 def normalize_address(addr: Optional[str]) -> str:
@@ -472,19 +618,26 @@ class CatalogProvider:
         for p in pools:
             if not isinstance(p, dict):
                 continue
-            addr = normalize_address(p.get("address") or p.get("pool"))
-            t0 = normalize_address(p.get("token0"))
-            t1 = normalize_address(p.get("token1"))
+            addr_raw = p.get("address") or p.get("pool")
+            t0_raw = p.get("token0")
+            t1_raw = p.get("token1")
+            if not all(isinstance(v, str) and len(v) == 42 and v.startswith("0x") for v in (addr_raw, t0_raw, t1_raw, p.get("factory"))):
+                continue
+            addr = normalize_address(addr_raw)
+            t0 = normalize_address(t0_raw)
+            t1 = normalize_address(t1_raw)
             fee = p.get("fee")
             spacing = p.get("tickSpacing") or p.get("tick_spacing")
-            if not (addr and t0 and t1 and fee is not None):
+            factory = p.get("factory")
+            if not (fee is not None and factory and p.get("is_v3") is True and p.get("venue") == "uniswap_v3"):
                 continue
             item = {
                 "address": addr,
                 "token0": t0,
                 "token1": t1,
                 "fee": int(fee),
-                "tick_spacing": int(spacing) if spacing is not None else 10,
+                "tick_spacing": int(spacing) if spacing is not None else None,
+                "factory": normalize_address(factory),
                 "raw": p,
             }
             self.pools_by_address[addr] = item
@@ -569,6 +722,11 @@ def quote_single_hop_bounded(
         if target_tick not in pool.ticks_net:
             return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
                                crossed_tick=True, typed_failure_reason="INSUFFICIENT_TICK_NET_DATA", hops=1)
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, fee_amt,
+                           crossed_tick=True, typed_failure_reason="MULTI_TICK_QUOTE_UNSUPPORTED", hops=1)
+    if in_used + fee_amt != amount_in:
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
+                           typed_failure_reason="PARTIAL_INPUT_QUOTE", hops=1)
 
     return QuoteResult(
         route_type="SINGLE_HOP",
@@ -647,6 +805,54 @@ def locate_curve_position(rel_blocks: List[int], rel_amounts: List[int], block_d
     return (rel_blocks[-1], rel_blocks[-1], rel_amounts[-1], rel_amounts[-1])
 
 
+def unpack_curve_blocks(curve: Tuple[int, List[int]]) -> List[int]:
+    packed, amounts = curve
+    if len(amounts) > 16:
+        raise ValueError("INVALID_DECAY_CURVE_LENGTH")
+    blocks = [(int(packed) >> (16 * i)) & 0xFFFF for i in range(len(amounts))]
+    if any(blocks[i] >= blocks[i + 1] for i in range(len(blocks) - 1)):
+        raise ValueError("INVALID_DECAY_CURVE_BLOCK_ORDER")
+    return blocks
+
+
+def _curve_delta(start_point: int, end_point: int, current: int,
+                 start_amount: int, end_amount: int, favor_input: bool) -> int:
+    if current >= end_point:
+        return end_amount
+    elapsed = current - start_point
+    duration = end_point - start_point
+    diff = abs(end_amount - start_amount)
+    numerator = diff * elapsed
+    floor_value, remainder = divmod(numerator, duration)
+    # Solidity rounds against the swapper on opposite signs for input/output.
+    if favor_input:
+        step = (floor_value + (1 if remainder else 0)) if end_amount >= start_amount else floor_value
+    else:
+        step = floor_value if end_amount >= start_amount else floor_value + (1 if remainder else 0)
+    return start_amount + (step if end_amount >= start_amount else -step)
+
+
+def _decayed_amount(start_amount: int, min_amount: int, max_amount: int,
+                    curve: Tuple[int, List[int]], decay_start: int, block: int,
+                    favor_input: bool) -> int:
+    packed_blocks, relative_amounts = curve
+    if decay_start >= block or not relative_amounts:
+        return min(max(int(start_amount), int(min_amount)), int(max_amount))
+    blocks = unpack_curve_blocks(curve)
+    delta = min(int(block) - int(decay_start), 65535)
+    left, right, rel_left, rel_right = locate_curve_position(blocks, [int(v) for v in relative_amounts], delta)
+    curve_delta = _curve_delta(left, right, delta, rel_left, rel_right, favor_input)
+    return min(max(int(start_amount) - curve_delta, int(min_amount)), int(max_amount))
+
+
+def _gas_adjustment(adjustment: int, gas_delta_wei: int) -> int:
+    numerator = int(adjustment) * abs(int(gas_delta_wei))
+    quotient, remainder = divmod(numerator, 1_000_000_000)
+    # Reactor rounds the adjustment down for basefee increases and up for decreases.
+    amount = quotient + (1 if gas_delta_wei < 0 and remainder else 0)
+    return amount if gas_delta_wei >= 0 else -amount
+
+
 def v3_linear_output_decay(start_point: int, end_point: int, current_point: int, start_amount: int, end_amount: int) -> int:
     if current_point >= end_point or end_point == start_point:
         return end_amount
@@ -667,8 +873,20 @@ def compute_exact_required_output(
     filler_address: str,
 ) -> Dict[str, Any]:
     decay_start_block, exclusive_filler, override_bps, cosigner_inp, cosigner_outs = cosigner_data
-    token_in, start_amount_in, curve_in, input_adj, decay_end_in = base_input
-    token_out, start_amount_out, curve_out, recipient, output_adj, decay_end_out = base_output
+    token_in, start_amount_in, curve_in, max_amount_in, input_adj = base_input
+    token_out, start_amount_out, curve_out, recipient, min_amount_out, output_adj = base_output
+
+    if cosigner_inp:
+        if int(cosigner_inp) > int(start_amount_in):
+            raise ValueError("COSIGNER_INPUT_OVERRIDE_EXCEEDS_START_AMOUNT")
+        start_amount_in = int(cosigner_inp)
+    if cosigner_outs:
+        if len(cosigner_outs) != 1:
+            raise ValueError("COSIGNER_OUTPUT_OVERRIDE_COUNT_MISMATCH")
+        if int(cosigner_outs[0]) and int(cosigner_outs[0]) < int(start_amount_out):
+            raise ValueError("COSIGNER_OUTPUT_OVERRIDE_BELOW_START_AMOUNT")
+        if int(cosigner_outs[0]):
+            start_amount_out = int(cosigner_outs[0])
 
     filler_norm = normalize_address(filler_address)
     exclusive_norm = normalize_address(exclusive_filler)
@@ -699,34 +917,20 @@ def compute_exact_required_output(
             "gas_adjustment_status": "SKIPPED_BLOCKED",
         }
 
-    # Output curve decay
-    delta_blocks = max(0, head_number - decay_start_block)
-    rel_blocks, rel_amounts = curve_out
-    if rel_blocks and rel_amounts:
-        b0, b1, a0, a1 = locate_curve_position(rel_blocks, rel_amounts, delta_blocks)
-        decayed_output = v3_linear_output_decay(b0, b1, delta_blocks, a0, a1)
-    else:
-        decayed_output = start_amount_out
+    # Apply source-verified basefee adjustment to the output's start amount,
+    # then evaluate the packed uint16-block decay curve.
+    gas_delta = int(head_base_fee) - int(starting_base_fee)
+    if output_adj:
+        start_amount_out = max(int(min_amount_out), int(start_amount_out) - _gas_adjustment(output_adj, gas_delta))
+    decayed_output = _decayed_amount(start_amount_out, int(min_amount_out), (1 << 256) - 1,
+                                     curve_out, decay_start_block, head_number, False)
 
     # Exclusivity override surcharge
-    if is_exclusive_period and has_override:
+    if is_exclusive_period and has_override and exclusive_norm != NATIVE_TOKEN_ZERO and not is_exclusive_filler:
         decayed_output = (decayed_output * (10000 + override_bps) + 9999) // 10000
 
-    # Gas adjustment
     has_nonzero_gas_adj = (input_adj != 0 or output_adj != 0)
-    gas_adj_status = "ZERO_ADJUSTMENT"
-    if has_nonzero_gas_adj:
-        if starting_base_fee == 0:
-            gas_adj_status = "UNKNOWN_NOT_ZERO"
-        else:
-            gas_delta_wei = head_base_fee - starting_base_fee
-            if output_adj != 0:
-                if gas_delta_wei >= 0:
-                    delta = (output_adj * gas_delta_wei) // 1_000_000_000
-                else:
-                    delta = -((output_adj * (-gas_delta_wei) + 1_000_000_000 - 1) // 1_000_000_000)
-                decayed_output += delta
-            gas_adj_status = "APPLIED"
+    gas_adj_status = "APPLIED" if has_nonzero_gas_adj else "ZERO_ADJUSTMENT"
 
     return {
         "required_output_raw": max(0, decayed_output),
@@ -734,6 +938,26 @@ def compute_exact_required_output(
         "exclusivity_status": exclusivity_status,
         "gas_adjustment_status": gas_adj_status,
     }
+
+
+def compute_exact_input_amount(base_input: Tuple[str, int, Tuple[int, List[int]], int, int],
+                               decay_start_block: int, starting_base_fee: int, head_number: int,
+                               head_base_fee: int, cosigner_input_override: int = 0) -> Tuple[Optional[int], str]:
+    """Evaluate the Dutch input curve; unimplemented fee adjustments stay UNKNOWN."""
+    _token, start_amount, curve, max_amount, adjustment = base_input
+    if cosigner_input_override:
+        if int(cosigner_input_override) > int(start_amount):
+            return None, "COSIGNER_INPUT_OVERRIDE_EXCEEDS_START_AMOUNT"
+        start_amount = int(cosigner_input_override)
+    gas_delta = int(head_base_fee) - int(starting_base_fee)
+    if adjustment:
+        start_amount = min(int(max_amount), max(0, int(start_amount) + _gas_adjustment(adjustment, gas_delta)))
+    try:
+        amount = _decayed_amount(start_amount, 0, int(max_amount) if max_amount else (1 << 256) - 1,
+                                 curve, decay_start_block, head_number, True)
+    except (ValueError, TypeError) as exc:
+        return None, f"INPUT_CURVE_INVALID:{exc}"
+    return int(amount), "INPUT_CURVE_EVALUATED"
 
 
 # ==============================================================================
@@ -777,14 +1001,14 @@ class BlockEvaluationRecord:
     block_timestamp: int = 0
     evaluation_node_epoch: float = 0.0
     exclusivity_status: str = "HAS_FILLING_RIGHTS_NO_OVERRIDE"
-    required_output_wei: int = 0
-    best_quote_out_wei: int = 0
-    gross_spread_wei: int = 0
+    required_output_raw: Optional[int] = None
+    best_quote_out_raw: Optional[int] = None
+    gross_spread_raw: Optional[int] = None
     is_gross_positive: bool = False
     proven_gas_cost_wei: Optional[int] = None
     gas_status: str = "GAS_UNMEASURED"  # "EXACTCALL_MEASURED", "GAS_UNMEASURED", "SIMULATION_FAILED"
     break_even_gas_units: Optional[int] = None
-    net_profit_wei: Optional[int] = None
+    net_profit_raw: Optional[int] = None
     can_claim_net_positive: bool = False
     quote_calc_duration_ms: float = 0.0
     quote_completed_timestamp: float = 0.0
@@ -795,9 +1019,8 @@ class BlockEvaluationRecord:
     typed_failure_reason: Optional[str] = None
     decay_stage: str = "DURING_DECAY"
     is_exclusive_blocked: bool = False
-    required_output: int = 0
-    amm_quote_output: Optional[int] = None
-    gross_amm_remaining: int = 0
+    amm_quote_output_raw: Optional[int] = None
+    gross_amm_remaining_raw: Optional[int] = None
     missing_quote_reason: Optional[str] = None
     would_discover_first: bool = False
     is_late_evaluation: bool = False
@@ -806,7 +1029,7 @@ class BlockEvaluationRecord:
 
 class ActivePendingOrdersQueue:
     """Manages active pending orders lifecycle across block progression."""
-    def __init__(self, my_filler_address: str = "0x2222222222222222222222222222222222222222"):
+    def __init__(self, my_filler_address: str = NATIVE_TOKEN_ZERO):
         self.orders: Dict[str, OrderMetadata] = {}
         self.my_filler_address = normalize_address(my_filler_address)
         self.exit_reasons: Dict[str, str] = {}
@@ -835,7 +1058,7 @@ class ActivePendingOrdersQueue:
         pools_catalog: Dict[str, PoolState],
         catalog_provider: Optional[CatalogProvider] = None,
         exact_gas_map: Optional[Dict[str, int]] = None,
-        effective_gas_price: int = 1_000_000_000,
+        effective_gas_price: Optional[int] = None,
         used_nonces: Optional[Set[Any]] = None,
         fill_events: Optional[Dict[str, Any]] = None,
         invalidated_nonces: Optional[Set[int]] = None,
@@ -903,14 +1126,14 @@ class ActivePendingOrdersQueue:
                         evaluation_node_epoch=evaluation_node_epoch,
                         order_hash=o_hash,
                         exclusivity_status=decay_res["exclusivity_status"],
-                        required_output_wei=0,
-                        best_quote_out_wei=0,
-                        gross_spread_wei=0,
+                        required_output_raw=None,
+                        best_quote_out_raw=None,
+                        gross_spread_raw=None,
                         is_gross_positive=False,
                         proven_gas_cost_wei=None,
                         gas_status="GAS_UNMEASURED",
                         break_even_gas_units=None,
-                        net_profit_wei=None,
+                        net_profit_raw=None,
                         can_claim_net_positive=False,
                         quote_calc_duration_ms=calc_duration_ms,
                         quote_completed_timestamp=evaluation_node_epoch + (calc_duration_ms / 1000.0),
@@ -919,8 +1142,7 @@ class ActivePendingOrdersQueue:
                         first_profitable_claimable=False,
                         typed_failure_reason="EXCLUSIVE_BLOCKED",
                         is_exclusive_blocked=True,
-                        required_output=0,
-                        amm_quote_output=None,
+                        amm_quote_output_raw=None,
                         missing_quote_reason="EXCLUSIVE_BLOCKED",
                     )
                 )
@@ -939,14 +1161,14 @@ class ActivePendingOrdersQueue:
                         evaluation_node_epoch=evaluation_node_epoch,
                         order_hash=o_hash,
                         exclusivity_status=decay_res["exclusivity_status"],
-                        required_output_wei=req_out,
-                        best_quote_out_wei=0,
-                        gross_spread_wei=-req_out,
+                        required_output_raw=req_out,
+                        best_quote_out_raw=0,
+                        gross_spread_raw=None,
                         is_gross_positive=False,
                         proven_gas_cost_wei=None,
                         gas_status="GAS_UNMEASURED",
                         break_even_gas_units=None,
-                        net_profit_wei=None,
+                        net_profit_raw=None,
                         can_claim_net_positive=False,
                         quote_calc_duration_ms=calc_duration_ms,
                         quote_completed_timestamp=evaluation_node_epoch + (calc_duration_ms / 1000.0),
@@ -955,15 +1177,31 @@ class ActivePendingOrdersQueue:
                         first_profitable_claimable=False,
                         typed_failure_reason="NATIVE_WRAPPER_MISSING_PROOF",
                         is_exclusive_blocked=False,
-                        required_output=req_out,
-                        amm_quote_output=None,
+                        amm_quote_output_raw=None,
                         missing_quote_reason="NATIVE_WRAPPER_MISSING_PROOF",
                     )
                 )
                 continue
 
+            input_amount, input_status = compute_exact_input_amount(
+                order.base_input, order.decay_start_block, order.starting_base_fee,
+                block_number, base_fee, int(order.cosigner_data[3]))
+            if input_amount is None or input_amount <= 0:
+                calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
+                reason = input_status if input_amount is None else "INPUT_AMOUNT_NONPOSITIVE"
+                records.append(BlockEvaluationRecord(
+                    order_hash=o_hash, block_number=block_number, block_hash=block_hash,
+                    block_timestamp=block_timestamp, evaluation_node_epoch=evaluation_node_epoch,
+                    exclusivity_status=decay_res["exclusivity_status"], required_output_raw=req_out,
+                    gas_status="GAS_UNMEASURED", typed_failure_reason=reason,
+                    missing_quote_reason=reason, quote_calc_duration_ms=calc_duration_ms,
+                    quote_completed_timestamp=evaluation_node_epoch + calc_duration_ms / 1000.0))
+                continue
+            order.input_amount = input_amount
+
             # 5. Routing & Quote Evaluation
             best_quote: Optional[QuoteResult] = None
+            quote_failures: List[str] = []
             t_in = normalize_address(order.input_token)
             t_out = normalize_address(order.output_token)
 
@@ -974,6 +1212,8 @@ class ActivePendingOrdersQueue:
                     q = quote_single_hop_bounded(p, t_in, t_out, order.input_amount)
                     if not q.typed_failure_reason and q.amount_out is not None and (best_quote is None or (best_quote.amount_out or 0) < q.amount_out):
                         best_quote = q
+                    elif q.typed_failure_reason:
+                        quote_failures.append(q.typed_failure_reason)
 
             if catalog_provider:
                 candidates = catalog_provider.find_two_hop_candidates(t_in, t_out)
@@ -987,24 +1227,36 @@ class ActivePendingOrdersQueue:
                         )
                         if not q2.typed_failure_reason and q2.amount_out is not None and (best_quote is None or (best_quote.amount_out or 0) < q2.amount_out):
                             best_quote = q2
+                        elif q2.typed_failure_reason:
+                            quote_failures.append(q2.typed_failure_reason)
 
-            quote_out = (best_quote.amount_out or 0) if best_quote else 0
-            gross_spread = quote_out - req_out
-            is_gross_positive = (gross_spread > 0)
+            quote_out = best_quote.amount_out if best_quote else None
+            gross_spread = (quote_out - req_out) if quote_out is not None else None
+            is_gross_positive = (gross_spread is not None and gross_spread > 0)
 
             # 6. Gas & Net Profit Resolution
             proven_gas: Optional[int] = None
             gas_status = "GAS_UNMEASURED"
             net_profit: Optional[int] = None
             can_claim_net = False
-            break_even_gas = (gross_spread // effective_gas_price) if (is_gross_positive and effective_gas_price > 0) else None
+            output_currency_is_wei = (t_out == WETH_ADDR) or (
+                t_out == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False))
+            break_even_gas = (gross_spread // effective_gas_price) if (
+                is_gross_positive and output_currency_is_wei and effective_gas_price is not None and effective_gas_price > 0
+            ) else None
 
             if exact_gas_map and o_hash in exact_gas_map:
                 actual_gas_units = exact_gas_map[o_hash]
-                proven_gas = actual_gas_units * effective_gas_price
-                gas_status = "EXACTCALL_MEASURED"
-                net_profit = gross_spread - proven_gas
-                can_claim_net = (net_profit > 0)
+                if effective_gas_price is not None and effective_gas_price > 0:
+                    proven_gas = actual_gas_units * effective_gas_price
+                    if output_currency_is_wei and gross_spread is not None:
+                        gas_status = "EXACTCALL_MEASURED_SAME_WEI_UNIT"
+                        net_profit = gross_spread - proven_gas
+                        can_claim_net = net_profit > 0
+                    else:
+                        gas_status = "EXACTCALL_GAS_COST_WEI_CURRENCY_CONVERSION_MISSING"
+                else:
+                    gas_status = "EXACTCALL_GAS_UNITS_PRICE_MISSING"
 
             calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
             completed_ts = evaluation_node_epoch + (calc_duration_ms / 1000.0)
@@ -1023,7 +1275,9 @@ class ActivePendingOrdersQueue:
                 fill_ts = f_epoch
                 if evaluation_node_epoch > f_epoch:
                     is_late_eval = True
-                elif evaluation_node_epoch < f_epoch and block_number <= f_blk and is_gross_positive:
+                # Block-level logs do not establish intra-block ordering. A same-block Fill
+                # can never prove that our calculation preceded the transaction.
+                elif evaluation_node_epoch < f_epoch and block_number < f_blk and is_gross_positive:
                     would_discover = True
 
             first_claimable = False
@@ -1038,14 +1292,14 @@ class ActivePendingOrdersQueue:
                     evaluation_node_epoch=evaluation_node_epoch,
                     order_hash=o_hash,
                     exclusivity_status=decay_res["exclusivity_status"],
-                    required_output_wei=req_out,
-                    best_quote_out_wei=quote_out,
-                    gross_spread_wei=gross_spread,
+                    required_output_raw=req_out,
+                    best_quote_out_raw=quote_out,
+                    gross_spread_raw=gross_spread,
                     is_gross_positive=is_gross_positive,
                     proven_gas_cost_wei=proven_gas,
                     gas_status=gas_status,
                     break_even_gas_units=break_even_gas,
-                    net_profit_wei=net_profit,
+                    net_profit_raw=net_profit,
                     can_claim_net_positive=can_claim_net,
                     quote_calc_duration_ms=calc_duration_ms,
                     quote_completed_timestamp=completed_ts,
@@ -1053,12 +1307,11 @@ class ActivePendingOrdersQueue:
                     fill_timestamp=fill_ts,
                     first_profitable_claimable=first_claimable,
                     route_used=best_quote.route_type if best_quote else None,
-                    typed_failure_reason=best_quote.typed_failure_reason if best_quote else "NO_ROUTE_FOUND",
+                    typed_failure_reason=best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND"),
                     is_exclusive_blocked=False,
-                    required_output=req_out,
-                    amm_quote_output=quote_out if quote_out > 0 else None,
-                    gross_amm_remaining=gross_spread,
-                    missing_quote_reason=best_quote.typed_failure_reason if best_quote else "NO_ROUTE_FOUND",
+                    amm_quote_output_raw=quote_out,
+                    gross_amm_remaining_raw=gross_spread,
+                    missing_quote_reason=best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND"),
                     would_discover_first=would_discover,
                     is_late_evaluation=is_late_eval,
                 )
@@ -1120,8 +1373,8 @@ class NodeSupervisor:
             return False, "HEALTH_GUARD_P4_ACTIVE"
         if health.health_age_seconds > HEALTH_MAX_AGE_SECONDS:
             return False, f"HEALTH_GUARD_STALE_AGE: age {health.health_age_seconds:.3f}s > {HEALTH_MAX_AGE_SECONDS}s"
-        if health.feed_lag_seconds > FEED_LAG_MAX_SECONDS:
-            return False, f"HEALTH_GUARD_FEED_LAG: lag {health.feed_lag_seconds:.3f}s > {FEED_LAG_MAX_SECONDS}s"
+        if health.feed_lag_seconds > HEALTH_MAX_AGE_SECONDS:
+            return False, f"HEALTH_GUARD_NODE_HEAD_STALE: age {health.feed_lag_seconds:.3f}s > {HEALTH_MAX_AGE_SECONDS}s"
         if health.backlog_count > 0:
             return False, f"HEALTH_GUARD_BACKLOG: count {health.backlog_count} > 0"
         if health.root_free_ratio < ROOT_FREE_MIN_RATIO:
@@ -1137,7 +1390,7 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
         st = os.statvfs(root_path)
         free_ratio = st.f_bavail / st.f_blocks if st.f_blocks > 0 else 0.0
     except Exception as e:
-        free_ratio = 1.0
+        return HealthStatus(False, 999.0, 999.0, 1, 0.0, False, f"ROOT_DISK_STATUS_UNAVAILABLE:{type(e).__name__}:{e}")
 
     if not health_file.exists():
         return HealthStatus(False, 999.0, 0.0, 0, free_ratio, False, "HEALTH_FILE_MISSING")
@@ -1147,9 +1400,29 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
         now = time.time()
         ts_wall = float(data.get("timestamp_wall", 0.0))
         age = now - ts_wall
+        if data.get("mode") != "NODE_ONLY_WITH_LOG_GUARD":
+            raise ValueError("NODE_ONLY_WITH_LOG_GUARD_MODE_REQUIRED")
+        if data.get("feed_relative_lag", "missing") is not None:
+            raise ValueError("FEED_RELATIVE_LAG_MUST_BE_NULL")
+        raw_metrics = data.get("raw_metrics")
+        if not isinstance(raw_metrics, dict):
+            raise ValueError("RAW_NODE_METRICS_MISSING")
+        head_age_raw = raw_metrics.get("node_arrival_age_s")
+        if head_age_raw is None:
+            raise ValueError("NODE_ARRIVAL_AGE_MISSING; external feed comparison is prohibited")
+        feedlag = float(head_age_raw)
+        if not math.isfinite(age) or not math.isfinite(feedlag) or age < 0 or feedlag < 0:
+            raise ValueError("NONFINITE_OR_NEGATIVE_HEALTH_AGE")
         is_healthy = (data.get("healthy") is True) and (data.get("fail_closed") is False)
-        feedlag = float(data.get("feedlag", 0.0))
-        backlog = 1 if data.get("backlog") is True else 0
+        log_guard = data.get("log_guard")
+        if not isinstance(log_guard, dict) or log_guard.get("healthy") is not True:
+            raise ValueError("NODE_LOG_GUARD_UNHEALTHY_OR_MISSING")
+        if data.get("p4_pause_detected") is not False:
+            raise ValueError("P4_PAUSE_DETECTED_OR_MISSING")
+        disk_ratio = raw_metrics.get("disk_usage_ratio")
+        if not isinstance(disk_ratio, (int, float)) or not math.isfinite(float(disk_ratio)) or float(disk_ratio) > 0.85:
+            raise ValueError("NODE_ROOT_DISK_USAGE_OVER_85_PERCENT_OR_MISSING")
+        backlog = 0
         return HealthStatus(
             is_healthy=is_healthy,
             health_age_seconds=age,
@@ -1159,7 +1432,7 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
             p4_process_active=False,
         )
     except Exception as e:
-        return HealthStatus(False, 999.0, 0.0, 0, free_ratio, False, f"HEALTH_PARSE_ERROR: {str(e)}")
+        return HealthStatus(False, 999.0, 999.0, 1, free_ratio, False, f"HEALTH_PARSE_ERROR: {type(e).__name__}:{e}")
 
 
 # ==============================================================================
@@ -1180,9 +1453,9 @@ def assemble_shadowfill_verdicts(
 
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
-    unmeasured_gas_count = sum(1 for r in records if r.gas_status == "GAS_UNMEASURED")
+    unmeasured_gas_count = sum(1 for r in records if r.gas_status != "EXACTCALL_MEASURED_SAME_WEI_UNIT")
     first_profitable_count = sum(1 for r in records if r.first_profitable_claimable)
-    profitable_steps = sum(1 for r in records if (getattr(r, "net_profit_wei", None) or 0) > 0)
+    profitable_steps = sum(1 for r in records if (getattr(r, "net_profit_raw", None) or 0) > 0)
     would_discover_first_count = sum(1 for r in records if getattr(r, "would_discover_first", False))
 
     dynamic_verdicts: List[str] = []
@@ -1261,10 +1534,20 @@ class UniswapXApiTransport:
         self.last_poll_epoch = time.time()
 
         req = urllib.request.Request(self.api_url, headers={"User-Agent": "t2-census-paired-research"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read(3000000).decode("utf-8"))
-            orders = data.get("orders", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
-            return orders
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if getattr(resp, "status", 200) != 200:
+                    raise RuntimeError(f"API_HTTP_STATUS:{resp.status}")
+                body = resp.read(3000001)
+                if len(body) > 3000000:
+                    raise RuntimeError("API_RESPONSE_TOO_LARGE")
+                data = json.loads(body.decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError(f"API_POLL_FAILED:{type(exc).__name__}:{exc}") from exc
+        orders = data.get("orders", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+        if not isinstance(orders, list):
+            raise RuntimeError("API_ORDERS_NOT_LIST")
+        return orders
 
 
 class NodeRpcTransport:
@@ -1281,8 +1564,22 @@ class NodeRpcTransport:
         payload = json.dumps({"jsonrpc": "2.0", "id": self.req_id, "method": method, "params": params}).encode("utf-8")
         self.req_id += 1
         req = urllib.request.Request(self.rpc_url, data=payload, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read(2000000).decode("utf-8"))
+        req_id = self.req_id - 1
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read(2000001)
+            if len(raw) > 2000000:
+                raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
+            answer = json.loads(raw.decode("utf-8"))
+            if answer.get("id") != req_id:
+                raise RuntimeError(f"RPC_ID_MISMATCH:expected={req_id}:actual={answer.get('id')}")
+            if answer.get("error"):
+                raise RuntimeError(f"RPC_ERROR:{answer['error']}")
+            if "result" not in answer:
+                raise RuntimeError("RPC_RESULT_MISSING")
+            return answer
+        except Exception as exc:
+            raise RuntimeError(f"RPC_CALL_FAILED:{method}:{type(exc).__name__}:{exc}") from exc
 
     def get_latest_block(self) -> Dict[str, Any]:
         res = self.call("eth_getBlockByNumber", ["latest", False])
@@ -1291,8 +1588,56 @@ class NodeRpcTransport:
     def get_permit2_nonce_bitmap(self, swapper: str, word_pos: int, block_hash: str) -> int:
         data = NONCE_BITMAP_SELECTOR + swapper[2:].rjust(64, "0") + hex(word_pos)[2:].rjust(64, "0")
         res = self.call("eth_call", [{"to": PERMIT2_ADDR, "data": data}, {"blockHash": block_hash, "requireCanonical": True}])
-        res_hex = res.get("result", "0x0")
-        return int(res_hex, 16) if res_hex else 0
+        res_hex = res.get("result")
+        if not isinstance(res_hex, str) or len(res_hex) != 66 or not res_hex.startswith("0x"):
+            raise RuntimeError(f"NONCE_BITMAP_INVALID_WIDTH_OR_MISSING:{res_hex!r}")
+        return int(res_hex, 16)
+
+
+class NodeHeadStream:
+    """Consumes only Nitro's existing loopback 8548 newHeads subscription."""
+    def __init__(self, ws_url: str = DEFAULT_NODE_WS_URL):
+        assert_no_forbidden_feed(ws_url)
+        if ws_url != DEFAULT_NODE_WS_URL:
+            raise ValueError("HEAD_STREAM_MUST_USE_LOCAL_NITRO_8548")
+        self.ws_url = ws_url
+        self.ws = None
+        self.subscription_id = None
+
+    def connect(self) -> None:
+        try:
+            import websocket
+        except ImportError as exc:
+            raise RuntimeError("WEBSOCKET_CLIENT_DEPENDENCY_MISSING") from exc
+        self.ws = websocket.create_connection(self.ws_url, timeout=2.0, enable_multithread=False)
+        self.ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]}))
+        ack = json.loads(self.ws.recv())
+        if ack.get("id") != 1 or not ack.get("result"):
+            raise RuntimeError(f"NEWHEADS_SUBSCRIBE_REJECTED:{ack}")
+        self.subscription_id = ack["result"]
+
+    def next_head(self, timeout: float = 1.0) -> Optional[Dict[str, Any]]:
+        if self.ws is None:
+            self.connect()
+        self.ws.settimeout(timeout)
+        try:
+            frame = json.loads(self.ws.recv())
+        except Exception as exc:
+            if "timeout" in type(exc).__name__.lower():
+                return None
+            raise RuntimeError(f"NEWHEADS_STREAM_FAILED:{type(exc).__name__}:{exc}") from exc
+        params = frame.get("params", {})
+        if params.get("subscription") != self.subscription_id:
+            raise RuntimeError("NEWHEADS_SUBSCRIPTION_ID_MISMATCH")
+        head = params.get("result")
+        if not isinstance(head, dict) or not all(k in head for k in ("number", "hash", "timestamp")):
+            raise RuntimeError("NEWHEADS_MALFORMED_HEAD")
+        return head
+
+    def close(self) -> None:
+        if self.ws is not None:
+            self.ws.close()
+            self.ws = None
 
 
 # ==============================================================================
@@ -1310,6 +1655,7 @@ class ShadowFillerRuntime:
         out_dir: Path,
         health_file: Path,
         p4_marker: Path,
+        head_stream: Optional[NodeHeadStream] = None,
     ):
         self.api = api_transport
         self.rpc = rpc_transport
@@ -1318,10 +1664,204 @@ class ShadowFillerRuntime:
         self.out_dir = out_dir
         self.health_file = health_file
         self.p4_marker = p4_marker
+        self.head_stream = head_stream or NodeHeadStream()
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
         self.total_orders_seen = 0
+        self.raw_orders_by_hash: Dict[str, Dict[str, Any]] = {}
+        self.orders_by_hash: Dict[str, OrderMetadata] = {}
+        self.resolved_verified_hashes: Set[str] = set()
+        self.request_id_to_hash: Dict[str, str] = {}
+
+    def _pinned_call(self, to: str, data: str, block_hash: str) -> str:
+        response = self.rpc.call("eth_call", [
+            {"to": to, "data": data}, {"blockHash": block_hash, "requireCanonical": True}
+        ])
+        result = response.get("result")
+        if not isinstance(result, str) or not result.startswith("0x") or len(result) <= 2:
+            raise RuntimeError(f"PINNED_ETH_CALL_MISSING_RESULT:{to}:{data[:10]}:{result!r}")
+        return result
+
+    def _resolve_order(self, raw_order: Dict[str, Any], head: Dict[str, Any]) -> Tuple[OrderMetadata, Dict[str, Any]]:
+        order = decode_and_verify_api_order(raw_order)
+        block_hash = str(head["hash"]).lower()
+        nonce_bitmap = self.rpc.get_permit2_nonce_bitmap(order.swapper, order.nonce >> 8, block_hash)
+        used = bool(nonce_bitmap & (1 << (order.nonce & 255)))
+        if used:
+            raise ValueError("NONCE_ALREADY_USED")
+        head_number = int(head["number"], 16) if isinstance(head["number"], str) else int(head["number"])
+        head_base_fee = int(head["baseFeePerGas"], 16) if isinstance(head["baseFeePerGas"], str) else int(head["baseFeePerGas"])
+        eligibility = compute_exact_required_output(order.cosigner_data, order.base_input, order.base_output,
+            order.starting_base_fee, head_number, head_base_fee, self.queue.my_filler_address)
+        if eligibility["is_exclusive_blocked"]:
+            return order, {"nonce_bitmap_raw": hex(nonce_bitmap), "nonce_used": used,
+                "resolved_status": "DEFERRED_UNTIL_EXCLUSIVITY_END",
+                "eligibility_reason": eligibility["exclusivity_status"]}
+        encoded = bytes.fromhex(raw_order["encodedOrder"][2:])
+        signature = bytes.fromhex(raw_order["signature"][2:])
+        calldata = QUOTE_SELECTOR + _abi_encode(["bytes", "bytes"], [encoded, signature]).hex()
+        resolved_hex = self._pinned_call(QUOTER_ADDR, calldata, block_hash)
+        resolved_raw = bytes.fromhex(resolved_hex[2:])
+        resolved = _abi_decode([RESOLVED_ABI], resolved_raw, strict=True)[0]
+        if _abi_encode([RESOLVED_ABI], [resolved]) != resolved_raw:
+            raise ValueError("NONCANONICAL_RESOLVED_ABI")
+        info, inp, outs, resolved_sig, resolved_hash = resolved
+        if info != _abi_decode([ORDER_ABI], bytes.fromhex(raw_order["encodedOrder"][2:]), strict=True)[0][0]:
+            raise ValueError("RESOLVED_ORDER_INFO_MISMATCH")
+        if "0x" + resolved_hash.hex() != order.order_hash:
+            raise ValueError("RESOLVED_ORDER_HASH_MISMATCH")
+        if resolved_sig != signature or not outs:
+            raise ValueError("RESOLVED_SIGNATURE_OR_OUTPUT_MISMATCH")
+        if normalize_address(inp[0]) != order.input_token or int(inp[1]) <= 0 or int(inp[2]) < int(inp[1]):
+            raise ValueError("RESOLVED_INPUT_MISMATCH")
+        if normalize_address(outs[0][0]) != order.output_token:
+            raise ValueError("RESOLVED_OUTPUT_TOKEN_MISMATCH")
+        head_number = int(head["number"], 16) if isinstance(head["number"], str) else int(head["number"])
+        head_base_fee = int(head["baseFeePerGas"], 16) if isinstance(head["baseFeePerGas"], str) else int(head["baseFeePerGas"])
+        expected_input, input_reason = compute_exact_input_amount(
+            order.base_input, order.decay_start_block, order.starting_base_fee, head_number, head_base_fee,
+            int(order.cosigner_data[3]))
+        expected_output = compute_exact_required_output(
+            order.cosigner_data, order.base_input, order.base_output, order.starting_base_fee,
+            head_number, head_base_fee, self.queue.my_filler_address)
+        if expected_input is None or expected_input != int(inp[1]):
+            raise ValueError(f"RESOLVED_INPUT_CURVE_MISMATCH:{input_reason}:expected={expected_input}:actual={inp[1]}")
+        if expected_output["is_exclusive_blocked"] or expected_output["required_output_raw"] != int(outs[0][1]):
+            raise ValueError("RESOLVED_DUTCH_OUTPUT_MISMATCH")
+        evidence = {"nonce_bitmap_raw": hex(nonce_bitmap), "nonce_used": used,
+                    "resolved_order_hash": "0x" + resolved_hash.hex(),
+                    "resolved_input_amount_raw": str(inp[1]),
+                    "resolved_output_amount_raw": str(outs[0][1]),
+                    "resolved_status": "VERIFIED",
+                    "api_first_response_epoch": time.time()}
+        return order, evidence
+
+    def _pool_state(self, meta: Dict[str, Any], block_hash: str) -> PoolState:
+        addr = meta["address"]
+        tag = {"blockHash": block_hash, "requireCanonical": True}
+        code = self.rpc.call("eth_getCode", [addr, tag]).get("result")
+        if not isinstance(code, str) or not code.startswith("0x") or len(code) <= 2:
+            raise RuntimeError(f"POOL_CODE_MISSING:{addr}")
+        getters = {
+            "slot0": V3_SELECTORS["slot0"], "liquidity": V3_SELECTORS["liquidity"],
+            "fee": V3_SELECTORS["fee"], "tickSpacing": V3_SELECTORS["tickSpacing"],
+            "token0": V3_SELECTORS["token0"], "token1": V3_SELECTORS["token1"],
+        }
+        vals = {name: self._pinned_call(addr, selector, block_hash) for name, selector in getters.items()}
+        actual_factory = decode_address_word(self._pinned_call(addr, FACTORY_SELECTOR, block_hash))
+        if actual_factory != meta["factory"]:
+            raise RuntimeError(f"POOL_FACTORY_METADATA_MISMATCH:{addr}:actual={actual_factory}:catalog={meta['factory']}")
+        slot = decode_slot0_response(vals["slot0"])
+        liquidity = decode_uint(vals["liquidity"], 128)
+        fee = decode_uint(vals["fee"], 24)
+        spacing = decode_signed_int24(vals["tickSpacing"])
+        token0 = decode_address_word(vals["token0"])
+        token1 = decode_address_word(vals["token1"])
+        if token0 != meta["token0"] or token1 != meta["token1"]:
+            raise RuntimeError(f"POOL_TOKEN_METADATA_MISMATCH:{addr}")
+        if fee != meta["fee"] or spacing <= 0 or spacing >= 16384:
+            raise RuntimeError(f"POOL_FEE_SPACING_METADATA_MISMATCH:{addr}:fee={fee}:spacing={spacing}")
+        sqrt_price, tick, _, _, _, _, unlocked = slot
+        return PoolState(pool_address=addr, token0=token0, token1=token1, fee_pips=fee,
+                         tick_spacing=spacing, sqrt_price=sqrt_price, current_tick=tick,
+                         liquidity=liquidity, unlocked=unlocked, ticks_net={})
+
+    def _load_boundary_tick_net(self, pool: PoolState, token_in: str, token_out: str,
+                                block_hash: str) -> Optional[int]:
+        """Fetch the one directional initialized boundary tick at this canonical hash.
+
+        This does not imply multi-tick quote support. It only lets the quote core
+        distinguish an uninitialized boundary from an initialized crossing; both
+        remain typed UNKNOWN until the bounded swap crosses it.
+        """
+        zero_for_one = normalize_address(token_in) == normalize_address(pool.token0)
+        if not zero_for_one and normalize_address(token_in) != normalize_address(pool.token1):
+            raise ValueError("TICK_TOKEN_PAIR_MISMATCH")
+        spacing = pool.tick_spacing
+        lower = (pool.current_tick // spacing) * spacing
+        upper = lower + spacing
+        if zero_for_one:
+            target_tick = lower if pool.sqrt_price > get_sqrt_ratio_at_tick(lower) else lower - spacing
+        else:
+            target_tick = upper if pool.sqrt_price < get_sqrt_ratio_at_tick(upper) else upper + spacing
+        if target_tick < MIN_TICK or target_tick > MAX_TICK:
+            return None
+        compressed = target_tick // spacing
+        word_pos = compressed >> 8
+        bit_pos = compressed & 255
+        bitmap_call = TICK_BITMAP_SELECTOR + _abi_encode(["int16"], [word_pos]).hex()
+        bitmap_raw = self._pinned_call(pool.pool_address, bitmap_call, block_hash)
+        bitmap = decode_uint(bitmap_raw, 256)
+        if not ((bitmap >> bit_pos) & 1):
+            return None
+        tick_call = TICKS_SELECTOR + _abi_encode(["int24"], [target_tick]).hex()
+        tick_raw = self._pinned_call(pool.pool_address, tick_call, block_hash)
+        raw = bytes.fromhex(tick_raw[2:])
+        if len(raw) != 8 * 32:
+            raise ValueError(f"TICK_GETTER_WORD_COUNT:{len(raw) // 32}")
+        word = int.from_bytes(raw[32:64], "big")
+        sign = (word >> 127) & 1
+        if sign and word >> 128 != (1 << 128) - 1:
+            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+        if not sign and word >> 128:
+            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+        low_128 = word & ((1 << 128) - 1)
+        net = low_128 - (1 << 128) if sign else low_128
+        pool.ticks_net[target_tick] = net
+        return target_tick
+
+    def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
+        states: Dict[str, PoolState] = {}
+        failures: Dict[str, str] = {}
+        seen: Set[str] = set()
+        for order in orders:
+            direct = self.catalog.find_direct_pools(order.input_token, order.output_token)
+            candidates = list(direct)
+            for first, second, _mid in self.catalog.find_two_hop_candidates(order.input_token, order.output_token):
+                candidates.extend([first, second])
+            for meta in candidates:
+                addr = meta["address"]
+                if addr in seen:
+                    continue
+                seen.add(addr)
+                try:
+                    state = self._pool_state(meta, block_hash)
+                    states[addr] = state
+                    # Load the initialized boundary in each direction demanded by
+                    # currently active orders. All getters are pinned to blockHash.
+                    for order in orders:
+                        if {order.input_token, order.output_token} != {state.token0, state.token1}:
+                            continue
+                        try:
+                            self._load_boundary_tick_net(state, order.input_token, order.output_token, block_hash)
+                        except Exception as tick_exc:
+                            failures[f"{addr}:tick:{order.input_token}>{order.output_token}"] = \
+                                f"{type(tick_exc).__name__}:{tick_exc}"
+                except Exception as exc:
+                    failures[addr] = f"{type(exc).__name__}:{exc}"
+        return states, failures
+
+    def _fill_events(self, block_number: int, block_hash: str) -> Dict[str, Any]:
+        result = self.rpc.call("eth_getLogs", [{"address": REACTOR_ADDR,
+            "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]).get("result")
+        if not isinstance(result, list):
+            raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
+        fills: Dict[str, Any] = {}
+        for item in result:
+            if str(item.get("blockHash", "")).lower() != block_hash.lower():
+                raise RuntimeError("FILL_LOG_BLOCK_HASH_MISMATCH")
+            topics = item.get("topics", [])
+            data = item.get("data", "0x")
+            possible_hashes = [str(t).lower() for t in topics[1:]]
+            if isinstance(data, str) and len(data) >= 66:
+                possible_hashes.append(data[:66].lower())
+            for order_hash in self.queue.orders:
+                if order_hash.lower() in possible_hashes:
+                    fills[order_hash] = {"block_number": block_number,
+                        "receipt_node_epoch": time.time(), "transaction_hash": item.get("transactionHash"),
+                        "block_hash": block_hash}
+        return fills
 
     def start(self) -> Dict[str, Any]:
         self.out_dir.mkdir(parents=True, exist_ok=True)
@@ -1336,97 +1876,131 @@ class ShadowFillerRuntime:
             return assemble_shadowfill_verdicts(0, [], self.queue.exit_reasons, False, reason)
 
         last_block_number = 0
-        pools_catalog: Dict[str, PoolState] = {}
-
-        with open(eval_log_path, "a", encoding="utf-8") as f_out:
+        pending_api_orders: Dict[str, Dict[str, Any]] = {}
+        failure_reason = None
+        evidence_path = self.out_dir / "runtime_evidence.jsonl"
+        gaps_path = self.out_dir / "sampling_gaps.jsonl"
+        with open(eval_log_path, "a", encoding="utf-8") as f_out, \
+             open(evidence_path, "a", encoding="utf-8") as f_evidence, \
+             open(gaps_path, "a", encoding="utf-8") as f_gaps:
             while self.running:
                 now = time.time()
-                elapsed = now - start_time
-                if elapsed >= self.supervisor.target_duration_seconds:
+                if now - start_time >= self.supervisor.target_duration_seconds:
                     break
                 if now >= self.supervisor.hard_deadline_epoch:
+                    failure_reason = "HARD_DEADLINE_REACHED"
                     break
-
-                # 1. Health check
                 health = read_health_status(self.health_file, self.p4_marker, self.supervisor.root_path)
                 h_ok, h_reason = self.supervisor.check_health(health)
                 if not h_ok:
-                    return assemble_shadowfill_verdicts(
-                        self.total_orders_seen, self.eval_records, self.queue.exit_reasons, False, h_reason
-                    )
-
-                # 2. Poll API for new orders
+                    failure_reason = h_reason or "HEALTH_GUARD_STOP"
+                    f_gaps.write(json.dumps({"epoch": now, "reason": failure_reason}) + "\n")
+                    f_gaps.flush()
+                    break
                 try:
-                    orders_raw = self.api.poll_orders(timeout=3.0)
-                    for raw_o in orders_raw:
-                        # Extract and parse order metadata
-                        o_hash = raw_o.get("orderHash") or raw_o.get("order_hash")
-                        if not o_hash or o_hash in self.queue.orders:
-                            continue
+                    for raw_o in self.api.poll_orders(timeout=3.0):
+                        h = raw_o.get("orderHash")
+                        if isinstance(h, str) and h.lower() not in self.queue.orders:
+                            request_id = raw_o.get("requestId")
+                            if isinstance(request_id, str):
+                                prior_hash = self.request_id_to_hash.get(request_id)
+                                if prior_hash is not None and prior_hash != h.lower():
+                                    raise RuntimeError(f"API_REQUEST_ID_REUSED:{request_id}")
+                                self.request_id_to_hash[request_id] = h.lower()
+                            pending_api_orders[h.lower()] = raw_o
+                    head = self.head_stream.next_head(timeout=1.0)
+                    if head is None:
+                        continue
+                    b_num = int(head["number"], 16)
+                    b_hash = str(head["hash"]).lower()
+                    b_ts = int(head["timestamp"], 16)
+                    if b_num <= last_block_number:
+                        raise RuntimeError(f"NEWHEAD_NOT_MONOTONIC:{b_num}<={last_block_number}")
+                    last_block_number = b_num
+                    if len(b_hash) != 66:
+                        raise RuntimeError("NEWHEAD_HASH_INVALID")
+                    # Chain identity and block hash are rechecked through the research RPC.
+                    chain = self.rpc.call("eth_chainId", []).get("result")
+                    if chain != CHAIN_ID_HEX:
+                        raise RuntimeError(f"CHAIN_MISMATCH:{chain}")
+                    verified_head = self.rpc.call("eth_getBlockByHash", [b_hash, False]).get("result")
+                    if not isinstance(verified_head, dict) or str(verified_head.get("hash", "")).lower() != b_hash:
+                        raise RuntimeError("NEWHEAD_RPC_HASH_MISMATCH")
+                    base_fee_raw = verified_head.get("baseFeePerGas")
+                    if not isinstance(base_fee_raw, str):
+                        raise RuntimeError("BASE_FEE_MISSING")
+                    base_fee = int(base_fee_raw, 16)
+                    f_evidence.write(json.dumps({"type": "head", "number": b_num, "hash": b_hash,
+                        "timestamp": b_ts, "received_epoch": now}, ensure_ascii=False) + "\n")
+                    # Resolve strict API orders at this exact canonical hash.
+                    for order_hash, raw_order in list(pending_api_orders.items()):
                         self.total_orders_seen += 1
-                        # Parse simple or structured order
-                        swapper = normalize_address(raw_o.get("swapper"))
-                        nonce = int(raw_o.get("nonce", 0))
-                        deadline = int(raw_o.get("deadline", now + 300))
-                        inp_tok = normalize_address(raw_o.get("input", {}).get("token") or WETH_ADDR)
-                        inp_amt = int(raw_o.get("input", {}).get("startAmount", 1000000))
-                        out_tok = normalize_address(raw_o.get("outputs", [{}])[0].get("token") or NATIVE_TOKEN_ZERO)
-                        out_amt = int(raw_o.get("outputs", [{}])[0].get("startAmount", 1000000))
-
-                        order_meta = OrderMetadata(
-                            order_hash=o_hash,
-                            swapper=swapper,
-                            nonce=nonce,
-                            input_token=inp_tok,
-                            input_amount=inp_amt,
-                            output_token=out_tok,
-                            decay_start_block=0,
-                            deadline=deadline,
-                            starting_base_fee=1000000000,
-                            exclusive_filler=NATIVE_TOKEN_ZERO,
-                            override_bps=0,
-                            cosigner_data=(0, NATIVE_TOKEN_ZERO, 0, 0, [out_amt]),
-                            base_input=(inp_tok, inp_amt, (0, []), 0, 0),
-                            base_output=(out_tok, out_amt, (0, [out_amt]), swapper, 0, 0),
-                        )
-                        self.queue.add_order(order_meta)
-                except Exception:
-                    pass
-
-                # 3. Check for new block from RPC
-                try:
-                    head = self.rpc.get_latest_block()
-                    if head and "number" in head and head["number"]:
-                        b_num = int(head["number"], 16) if isinstance(head["number"], str) else head["number"]
-                        b_hash = head.get("hash", "")
-                        b_ts = int(head.get("timestamp", now), 16) if isinstance(head.get("timestamp"), str) else int(head.get("timestamp", now))
-                        b_fee = int(head.get("baseFeePerGas", "0x3b9aca00"), 16) if isinstance(head.get("baseFeePerGas"), str) else 1000000000
-
-                        if b_num > last_block_number:
-                            last_block_number = b_num
-                            records = self.queue.evaluate_block(
-                                block_number=b_num,
-                                block_hash=b_hash,
-                                block_timestamp=b_ts,
-                                base_fee=b_fee,
-                                evaluation_node_epoch=now,
-                                pools_catalog=pools_catalog,
-                                catalog_provider=self.catalog,
-                            )
-                            for r in records:
-                                f_out.write(json.dumps(asdict(r)) + "\n")
-                            f_out.flush()
-                            self.eval_records.extend(records)
-                except Exception:
-                    pass
-
-                time.sleep(0.5)
-
-        sup_passed = (time.time() - start_time >= self.supervisor.target_duration_seconds)
-        sup_reason = "COMPLETED_TARGET_DURATION" if sup_passed else "WINDOW_INSUFFICIENT_OR_TERMINATED"
-        return assemble_shadowfill_verdicts(
-            self.total_orders_seen, self.eval_records, self.queue.exit_reasons, sup_passed, sup_reason
-        )
+                        try:
+                            metadata, ev = self._resolve_order(raw_order, verified_head)
+                            metadata.first_seen_block = b_num
+                            metadata.first_seen_epoch = now
+                            self.queue.add_order(metadata)
+                            self.raw_orders_by_hash[order_hash] = raw_order
+                            self.orders_by_hash[order_hash] = metadata
+                            if ev.get("resolved_status") == "VERIFIED":
+                                self.resolved_verified_hashes.add(order_hash)
+                            f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
+                                "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                        except Exception as exc:
+                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
+                                "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
+                        pending_api_orders.pop(order_hash, None)
+                    # Query nonce bitmap each block; used orders exit before quote evaluation.
+                    used_nonces: Set[Any] = set()
+                    for o in list(self.queue.orders.values()):
+                        bm = self.rpc.get_permit2_nonce_bitmap(o.swapper, o.nonce >> 8, b_hash)
+                        if bm & (1 << (o.nonce & 255)):
+                            used_nonces.add((normalize_address(o.swapper), o.nonce))
+                    for o in list(self.queue.orders.values()):
+                        if o.order_hash in self.resolved_verified_hashes or (normalize_address(o.swapper), o.nonce) in used_nonces:
+                            continue
+                        raw_order = self.raw_orders_by_hash[o.order_hash]
+                        metadata, ev = self._resolve_order(raw_order, verified_head)
+                        if ev.get("resolved_status") == "VERIFIED":
+                            self.resolved_verified_hashes.add(o.order_hash)
+                            f_evidence.write(json.dumps({"type": "resolved_verified", "order_hash": o.order_hash,
+                                "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                    active = [o for o in self.queue.orders.values() if (normalize_address(o.swapper), o.nonce) not in used_nonces]
+                    pool_states, pool_failures = self._state_for_orders(active, b_hash)
+                    f_events = self._fill_events(b_num, b_hash)
+                    records = self.queue.evaluate_block(block_number=b_num, block_hash=b_hash,
+                        block_timestamp=b_ts, base_fee=base_fee, evaluation_node_epoch=now,
+                        pools_catalog=pool_states, catalog_provider=self.catalog,
+                        used_nonces=used_nonces, fill_events=f_events)
+                    for record in records:
+                        obj = asdict(record)
+                        order_metadata = self.orders_by_hash.get(record.order_hash)
+                        obj["input_token"] = order_metadata.input_token if order_metadata else None
+                        obj["output_token"] = order_metadata.output_token if order_metadata else None
+                        obj["required_output_unit"] = "smallest_output_token_units"
+                        obj["quote_output_unit"] = "smallest_output_token_units"
+                        obj["gross_spread_unit"] = "smallest_output_token_units"
+                        obj["output_token_decimals"] = None
+                        obj["currency_conversion_status"] = "NO_PRICE_OR_DECIMALS_PROOF"
+                        obj["pool_state_failures"] = pool_failures
+                        obj["net_profit_status"] = "UNMEASURED_NO_CALLBACK_EXACTCALL"
+                        f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
+                    f_out.flush(); f_evidence.flush()
+                    self.eval_records.extend(records)
+                except Exception as exc:
+                    failure_reason = f"SAMPLING_GAP:{type(exc).__name__}:{exc}"
+                    f_gaps.write(json.dumps({"epoch": time.time(), "reason": failure_reason}, ensure_ascii=False) + "\n")
+                    f_gaps.flush()
+                    break
+        try:
+            self.head_stream.close()
+        except Exception:
+            pass
+        sup_passed = (failure_reason is None and time.time() - start_time >= self.supervisor.target_duration_seconds)
+        sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
+        return assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
+            self.queue.exit_reasons, sup_passed, sup_reason)
 
 
 def replay_dataset_snapshot(
@@ -1448,51 +2022,22 @@ def replay_dataset_snapshot(
                 line = line.strip()
                 if not line:
                     continue
-                try:
-                    obj = json.loads(line)
-                    loaded_orders.append(obj)
-                    cap = obj.get("capture", {})
-                    # Extract authentic head block from capture requests
-                    reqs = cap.get("requests", [])
-                    for r in reqs:
-                        if r.get("method") == "eth_getBlockByNumber":
-                            res = r.get("response", {}).get("result")
-                            if isinstance(res, dict) and "number" in res:
-                                b_num = int(res["number"], 16) if isinstance(res["number"], str) else res["number"]
-                                b_ts = int(res.get("timestamp", 1791466419), 16) if isinstance(res.get("timestamp"), str) else res.get("timestamp", 1791466419)
-                                real_blocks.append({
-                                    "number": b_num,
-                                    "hash": res.get("hash", f"0x{b_num:064x}"),
-                                    "timestamp": b_ts,
-                                    "base_fee": 1000000000,
-                                })
-                                break
-                except Exception:
-                    pass
+                obj = json.loads(line)
+                loaded_orders.append(obj)
+                cap = obj.get("capture", {})
+                for r in cap.get("requests", []):
+                    if r.get("method") != "eth_getBlockByNumber":
+                        continue
+                    res = r.get("response", {}).get("result")
+                    if isinstance(res, dict) and all(k in res for k in ("number", "hash", "timestamp", "baseFeePerGas")):
+                        real_blocks.append({"number": int(res["number"], 16), "hash": res["hash"],
+                            "timestamp": int(res["timestamp"], 16), "base_fee": int(res["baseFeePerGas"], 16)})
+                        break
 
-    # If no blocks recovered from capture, extract from default snapshot timestamp
-    if not real_blocks:
-        real_blocks.append({
-            "number": 83352186,  # 0x4f7da7a from authentic Robinhood chain snapshot
-            "hash": "0x448ead5e2a94214407cb45f03428bfb5ef7b9db74d819d243152b39e2e02794e",
-            "timestamp": 1791466419,
-            "base_fee": 1000000000,
-        })
-
-    # Catalog state
-    pool_weth_usdc = PoolState(
-        pool_address="0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
-        token0=normalize_address("0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"),
-        token1=normalize_address(WETH_ADDR),
-        fee_pips=500,
-        tick_spacing=10,
-        sqrt_price=get_sqrt_ratio_at_tick(200000),
-        current_tick=200000,
-        liquidity=50_000_000_000,
-        unlocked=True,
-        ticks_net={200010: 10_000_000, 199990: -10_000_000},
-    )
-    pools_catalog = {pool_weth_usdc.pool_address: pool_weth_usdc}
+    real_blocks.sort(key=lambda b: (b["number"], b["hash"]))
+    dedup_blocks = {b["hash"].lower(): b for b in real_blocks}
+    real_blocks = sorted(dedup_blocks.values(), key=lambda b: b["number"])
+    pools_catalog: Dict[str, PoolState] = {}
 
     all_records: List[BlockEvaluationRecord] = []
     for b in real_blocks:
@@ -1523,6 +2068,9 @@ def replay_dataset_snapshot(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "snapshot_path": str(snapshot_path),
         "target_duration_seconds": target_duration,
+        "replay_status": "AUTHENTIC_CAPTURE_BLOCKS_ONLY" if real_blocks else "NO_AUTHENTIC_BLOCK_CAPTURE",
+        "synthetic_inputs_used": False,
+        "block_count": len(real_blocks),
         "results": verdicts,
     }
 
@@ -1554,14 +2102,22 @@ def main():
     p_run.add_argument("--catalog-file", type=str, default="config/primary_explicit_standard_v3_catalog.json")
     p_run.add_argument("--out-dir", type=str, default="/data/census_work/T009_shadowfill")
     p_run.add_argument("--health-file", type=str, default="/data/census_work/health.json")
-    p_run.add_argument("--p4-marker", type=str, default="/tmp/p4_window.lock")
+    p_run.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
     p_run.add_argument("--duration", type=int, default=WINDOW_MIN_DURATION_SECONDS)
+    p_run.add_argument("--start-authorization-file", type=str, required=True,
+        help="Must contain the explicit authorization sentinel provisioned after separate user approval")
 
     args = parser.parse_args()
 
     if args.subcommand == "run":
+        require_explicit_start_authorization(Path(args.start_authorization_file))
         assert_no_forbidden_feed(args.api_url)
         assert_no_forbidden_feed(args.rpc_url)
+        try:
+            os.nice(19)
+        except (AttributeError, OSError):
+            print("RUNTIME_REFUSED: NICE_19_UNAVAILABLE", file=sys.stderr)
+            raise SystemExit(2)
         api = UniswapXApiTransport(args.api_url)
         rpc = NodeRpcTransport(args.rpc_url)
         cat = CatalogProvider(Path(args.catalog_file))
@@ -1574,17 +2130,19 @@ def main():
             out_dir=Path(args.out_dir),
             health_file=Path(args.health_file),
             p4_marker=Path(args.p4_marker),
+            head_stream=NodeHeadStream(DEFAULT_NODE_WS_URL),
         )
         res = runtime.start()
         print("RUNTIME_EXIT:", json.dumps(res["dynamic_verdicts"], ensure_ascii=False, indent=2))
 
-    else:
-        # Default or replay
+    elif args.subcommand == "replay":
         s_dir = Path(getattr(args, "snapshot_dir", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_nodepaired_snapshot_20261008T140603Z"))
         out_dir = Path(getattr(args, "out_dir", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/runtime_attempt2"))
         dur = int(getattr(args, "duration", WINDOW_MIN_DURATION_SECONDS))
         res = replay_dataset_snapshot(s_dir, out_dir, dur)
         print("REPLAY_COMPLETE:", json.dumps(res["results"]["dynamic_verdicts"], ensure_ascii=False, indent=2))
+    else:
+        parser.error("an explicit subcommand is required")
 
 
 if __name__ == "__main__":
