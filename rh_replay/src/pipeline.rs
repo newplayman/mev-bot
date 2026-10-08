@@ -3765,7 +3765,7 @@ mod block_final_tests {
             let pools:Vec<_>=(1..=63).map(|i|PoolId::Address([i;20])).collect();
             for pool in &pools {
                 let local=LocalWindow::new(LocalTickWindow{initialized:true,pinned_block:Some(99),ticks:(0..size).map(|i|(i,i as i128)).collect(),..Default::default()});
-                old.lss.windows.insert(pid_key(pool),local.clone());new.lss.windows.insert(pid_key(pool),local);
+                old.lss.windows.insert(pid_key(pool),LocalWindow::new(LocalTickWindow{ticks:local.window.ticks.iter().map(|(t,n)|(*t,*n)).collect(),..local.window.clone()}));new.lss.windows.insert(pid_key(pool),local);
             }
             let pairs:Vec<_>=pools.iter().map(|pool|(*pool,*pool)).collect();
             let start=std::time::Instant::now();let before:Vec<_>=pools.iter().map(|pool|original_stream_pool_fingerprint(&old,*pool)).collect();
