@@ -1070,6 +1070,7 @@ class ActivePendingOrdersQueue:
         invalidated_nonces: Optional[Set[int]] = None,
         is_offline_replay: bool = True,
         runtime_clock: Optional[Any] = None,
+        allow_wrapped_route_gross_only: bool = False,
     ) -> List[BlockEvaluationRecord]:
         records: List[BlockEvaluationRecord] = []
         orders_to_remove: List[str] = []
@@ -1166,8 +1167,12 @@ class ActivePendingOrdersQueue:
 
             req_out = decay_res["required_output_raw"]
 
-            # Native wrapper proof check
-            if order.output_token == NATIVE_TOKEN_ZERO and not getattr(order, "has_native_wrapper_proof", False):
+            # Native wrapper proof check & layered routing decoupling
+            is_native_output = (order.output_token == NATIVE_TOKEN_ZERO)
+            has_native_proof = getattr(order, "has_native_wrapper_proof", False)
+            is_gross_only_candidate = is_native_output and (not has_native_proof) and allow_wrapped_route_gross_only
+
+            if is_native_output and (not has_native_proof) and (not allow_wrapped_route_gross_only):
                 calc_duration_s = time.perf_counter() - calc_t0
                 calc_duration_ms = calc_duration_s * 1000.0
                 records.append(
@@ -1223,7 +1228,7 @@ class ActivePendingOrdersQueue:
             quote_failures: List[str] = []
             t_in = normalize_address(order.input_token)
             t_out = normalize_address(order.output_token)
-            if t_out == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False):
+            if t_out == NATIVE_TOKEN_ZERO and (has_native_proof or is_gross_only_candidate):
                 t_out = normalize_address(getattr(order, "wrapped_output_token", None) or WETH_ADDR)
 
             for p in pools_catalog.values():
@@ -1255,18 +1260,29 @@ class ActivePendingOrdersQueue:
             gross_spread = (quote_out - req_out) if quote_out is not None else None
             is_gross_positive = (gross_spread is not None and gross_spread > 0)
 
-            # 6. Gas & Net Profit Resolution
+            # 6. Gas & Net Profit Resolution (Decoupled from Gross Route Observation)
             proven_gas: Optional[int] = None
             gas_status = "GAS_UNMEASURED"
             net_profit: Optional[int] = None
             can_claim_net = False
             output_currency_is_wei = (t_out == WETH_ADDR) or (
-                t_out == NATIVE_TOKEN_ZERO and getattr(order, "has_native_wrapper_proof", False))
+                t_out == NATIVE_TOKEN_ZERO and (has_native_proof or is_gross_only_candidate))
             break_even_gas = (gross_spread // effective_gas_price) if (
                 is_gross_positive and output_currency_is_wei and effective_gas_price is not None and effective_gas_price > 0
             ) else None
 
-            if exact_gas_map and o_hash in exact_gas_map:
+            if is_gross_only_candidate:
+                # WRAPPED_ROUTE_GROSS_ONLY mode:
+                # Wrapper identity is confirmed, allowing gross spread calculation.
+                # However, callback/gas/net qualifications are unproven on-chain.
+                # Opponent internal trace is NOT a prerequisite for our gross quote calculation.
+                # Gas/callback missing strictly prohibits net claim and live readiness.
+                proven_gas = None
+                gas_status = "GAS_UNMEASURED"
+                net_profit = None
+                can_claim_net = False
+                break_even_gas = None
+            elif exact_gas_map and o_hash in exact_gas_map:
                 actual_gas_units = exact_gas_map[o_hash]
                 if effective_gas_price is not None and effective_gas_price > 0:
                     proven_gas = actual_gas_units * effective_gas_price
@@ -1306,6 +1322,15 @@ class ActivePendingOrdersQueue:
             if can_claim_net and (not fill_detected or (fill_ts is not None and completed_ts <= fill_ts)):
                 first_claimable = True
 
+            if is_gross_only_candidate:
+                typed_fail = "WRAPPED_ROUTE_GROSS_ONLY_NET_UNPROVEN" if best_quote else (
+                    "|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND")
+                miss_reason = None if (best_quote and best_quote.amount_out is not None) else (
+                    "|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND")
+            else:
+                typed_fail = best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND")
+                miss_reason = best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND")
+
             records.append(
                 BlockEvaluationRecord(
                     block_number=block_number,
@@ -1329,11 +1354,11 @@ class ActivePendingOrdersQueue:
                     fill_timestamp=fill_ts,
                     first_profitable_claimable=first_claimable,
                     route_used=best_quote.route_type if best_quote else None,
-                    typed_failure_reason=best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND"),
+                    typed_failure_reason=typed_fail,
                     is_exclusive_blocked=False,
                     amm_quote_output_raw=quote_out,
                     gross_amm_remaining_raw=gross_spread,
-                    missing_quote_reason=best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND"),
+                    missing_quote_reason=miss_reason,
                     would_discover_first=would_discover,
                     is_late_evaluation=is_late_eval,
                 )
