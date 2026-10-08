@@ -720,8 +720,7 @@ class T007SequentialSupervisor:
             if sys.platform.startswith("linux"):
                 self.identity_reader = LinuxProcIdentityReader()
             else:
-                # 非 Linux 平台且未注入 reader 时，默认走安全受限的 LinuxProcIdentityReader
-                self.identity_reader = LinuxProcIdentityReader()
+                raise RuntimeError("FAIL_CLOSED_NON_LINUX_UNSUPPORTED: inject an explicitly test-only identity reader")
         self._init_supervisor_identity()
 
     def _init_supervisor_identity(self) -> None:

@@ -13,12 +13,14 @@
 from __future__ import annotations
 
 import base64
+import datetime
 import hashlib
 import http.server
 import json
 import os
 import pathlib
 import signal
+import shlex
 import socket
 import subprocess
 import sys
@@ -31,6 +33,72 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+
+class HostTestProcessIdentityReader:
+    """Test-only host reader. It captures observed process data and never substitutes caller argv."""
+    is_test_reader = True
+
+    def read_boot_id(self):
+        p = pathlib.Path('/proc/sys/kernel/random/boot_id')
+        if p.is_file():
+            return p.read_text().strip()
+        raw = subprocess.run(['sysctl', '-n', 'kern.boottime'], capture_output=True, text=True, check=True).stdout
+        import re
+        match = re.search(r'sec = (\d+), usec = (\d+)', raw)
+        if not match:
+            raise RuntimeError('TEST_READER_BOOT_ID_UNKNOWN')
+        return f"darwin-test-boot-{match.group(1)}-{match.group(2)}"
+
+    def read_identity(self, pid):
+        p = pathlib.Path(f'/proc/{pid}')
+        if p.is_dir():
+            from tools.chain_census.t007_own_stop import LinuxProcIdentityReader
+            return LinuxProcIdentityReader().read_identity(pid)
+        out = subprocess.run(['ps', '-ww', '-p', str(pid), '-o', 'lstart=', '-o', 'command='], capture_output=True, text=True, check=True).stdout.rstrip('\n')
+        if len(out) <= 24:
+            return None
+        started = datetime.datetime.strptime(out[:24], '%a %b %d %H:%M:%S %Y').replace(tzinfo=datetime.datetime.now().astimezone().tzinfo)
+        argv = shlex.split(out[24:].strip())
+        if not argv or not os.path.isabs(argv[0]):
+            return None
+        cwd_out = subprocess.run(['lsof', '-a', '-p', str(pid), '-d', 'cwd', '-Fn'], capture_output=True, text=True, check=True).stdout
+        cwd = next((line[1:] for line in cwd_out.splitlines() if line.startswith('n')), '')
+        if not cwd:
+            return None
+        return {'pid': pid, 'starttime_ticks': int(started.timestamp() * 1_000_000_000), 'boot_id': self.read_boot_id(),
+                'cmdline': argv, 'cwd': str(pathlib.Path(cwd).resolve()), 'exe': str(pathlib.Path(argv[0]).resolve())}
+
+    def capture_identity(self, pid, role, expected_argv=None, cwd=None):
+        current = self.read_identity(pid)
+        if current is None or type(current.get('starttime_ticks')) is not int or not current.get('boot_id') or not current.get('cmdline') or not current.get('cwd') or not current.get('exe'):
+            raise RuntimeError(f'IDENTITY_CAPTURE_FAILED: pid={pid}')
+        return {'pid': current['pid'], 'role': role, 'starttime_ticks': current['starttime_ticks'], 'boot_id': current['boot_id'],
+                'argv': current['cmdline'], 'cwd': current['cwd'], 'exe': current['exe'], 'captured_wall': time.time()}
+
+    def is_alive(self, pid):
+        try:
+            return self.read_identity(pid) is not None
+        except Exception:
+            return False
+
+    def send_signal(self, pid, sig):
+        os.kill(pid, sig)
+
+
+def freeze_mock_identity_payload(payload, reader):
+    """Build full test records from the explicitly injected mock reader's current observation."""
+    entries = []
+    if isinstance(payload.get('supervisor'), dict):
+        entries.append(payload['supervisor'])
+    entries.extend(x for x in payload.get('children', {}).values() if isinstance(x, dict))
+    for entry in entries:
+        current = reader.read_identity(entry['pid'])
+        if current is None:
+            continue
+        entry.update(starttime_ticks=current['starttime_ticks'], boot_id=current['boot_id'], argv=current['cmdline'],
+                     cwd=current['cwd'], exe=current['exe'])
+    return payload
 
 from tools.chain_census.t007_shadow_expansion_inputs import (
     audit_inputs,
@@ -231,6 +299,7 @@ def test_supervisor_fail_closed_on_input_sha_change(tmp_path: pathlib.Path):
     supervisor = T007SequentialSupervisor(
         config_path=cfg_file,
         work_dir=tmp_path / "work",
+        identity_reader=HostTestProcessIdentityReader(),
     )
     with pytest.raises(ValueError) as exc_info:
         supervisor.verify_inputs_and_binary(cfg["phase_configs"]["phase_a"], is_mock_test=True)
@@ -609,6 +678,7 @@ sys.exit(0)
         config_path=cfg_file,
         work_dir=work_dir,
         fillsim_script=mock_fillsim_script,
+        identity_reader=HostTestProcessIdentityReader(),
     )
     result = supervisor.run_all_phases_sequential(is_mock_test=True)
 
@@ -1166,6 +1236,10 @@ def test_own_stop_does_not_touch_global_p4(tmp_path: pathlib.Path):
         },
         "children": {},
     }
+    for _proc in reader.processes.values():
+        _argv0 = (_proc.get("cmdline") or [""])[0]
+        _proc["exe"] = _proc.get("exe") or ("/usr/bin/nice" if _argv0 == "nice" else ("/usr/bin/python3" if _argv0 == "python3" else _argv0))
+    freeze_mock_identity_payload(own_id_data, reader)
     (work_dir / "own_identity.json").write_text(json.dumps(own_id_data), encoding="utf-8")
 
     # 验证全局 P4 路径均不存在
@@ -1306,6 +1380,7 @@ def test_effective_sampling_two_endpoint_verification_and_gap_stop(tmp_path: pat
         config_path=cfg_f,
         work_dir=work_dir,
         health_file=health_f,
+        identity_reader=HostTestProcessIdentityReader(),
     )
 
     # 1. 正常运行并在两端均通过下累积达到 >= 0.15s
@@ -1324,6 +1399,7 @@ def test_effective_sampling_two_endpoint_verification_and_gap_stop(tmp_path: pat
         config_path=cfg_f,
         work_dir=work_dir2,
         health_file=health_bad,
+        identity_reader=HostTestProcessIdentityReader(),
     )
     with pytest.raises(RuntimeError) as exc_info:
         sup2.run_single_phase("phase_a", cfg["phase_configs"]["phase_a"], is_mock_test=True, health_file=health_bad)
@@ -1413,7 +1489,7 @@ def test_stop_on_gap_false_strictly_rejected(tmp_path: pathlib.Path):
         }
     }
     cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
-    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work", identity_reader=HostTestProcessIdentityReader())
     with pytest.raises(ValueError) as exc_info:
         sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=True)
     assert "FAIL_CLOSED_STOP_ON_GAP_MUST_BE_TRUE" in str(exc_info.value)
@@ -1433,7 +1509,7 @@ def test_sample_interval_gt_0_5s_strictly_rejected(tmp_path: pathlib.Path):
         }
     }
     cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
-    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work", identity_reader=HostTestProcessIdentityReader())
     with pytest.raises(ValueError) as exc_info:
         sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=True)
     assert "FAIL_CLOSED_SAMPLE_INTERVAL_EXCEEDS_0_5S" in str(exc_info.value)
@@ -1454,7 +1530,7 @@ def test_mock_config_or_env_rejected_in_production(tmp_path: pathlib.Path):
         }
     }
     cfg_path.write_text(json.dumps(cfg_data), encoding="utf-8")
-    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work")
+    sup = T007SequentialSupervisor(config_path=cfg_path, work_dir=tmp_path / "work", identity_reader=HostTestProcessIdentityReader())
     with pytest.raises(ValueError) as exc_info:
         sup.run_single_phase("phase_a", cfg_data["phase_configs"]["phase_a"], is_mock_test=False)
     assert "FAIL_CLOSED_MOCK_CONFIG_FORBIDDEN_IN_PRODUCTION" in str(exc_info.value)
@@ -1536,6 +1612,10 @@ def test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4(tmp_path: 
         },
         "children": {},
     }
+    for _proc in reader.processes.values():
+        _argv0 = (_proc.get("cmdline") or [""])[0]
+        _proc["exe"] = _proc.get("exe") or ("/usr/bin/nice" if _argv0 == "nice" else ("/usr/bin/python3" if _argv0 == "python3" else _argv0))
+    freeze_mock_identity_payload(own_id_data, reader)
     (work_dir / "own_identity.json").write_text(json.dumps(own_id_data), encoding="utf-8")
 
     stop_rep = execute_own_stop(work_dir=work_dir, timeout_s=5.0, reader=reader)
@@ -1602,6 +1682,10 @@ def test_stop_identity_normal_own(tmp_path: pathlib.Path):
             },
         },
     }
+    for _proc in reader.processes.values():
+        _argv0 = (_proc.get("cmdline") or [""])[0]
+        _proc["exe"] = _proc.get("exe") or ("/usr/bin/nice" if _argv0 == "nice" else ("/usr/bin/python3" if _argv0 == "python3" else _argv0))
+    freeze_mock_identity_payload(id_payload, reader)
     (work_dir / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
 
     res = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader)
@@ -1694,7 +1778,7 @@ def test_stop_identity_wrong_argv_blocked(tmp_path: pathlib.Path):
     assert len(reader.signals_dispatched) == 0, "错 argv 严禁派发任何信号！"
     detail = res["results"][0]
     assert detail["status"] == "BLOCKED"
-    assert "BLOCKED_CMDLINE_MISMATCH" in detail["reason"]
+    assert "BLOCKED_ARGV_MISMATCH" in detail["reason"]
 
 
 def test_stop_identity_missing_identity_blocked(tmp_path: pathlib.Path):
@@ -1792,6 +1876,9 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
         },
         "children": {},
     }
+    for _proc in reader1.processes.values():
+        _proc["exe"] = "/usr/bin/python3"
+    freeze_mock_identity_payload(id_payload, reader1)
     (work_dir / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
 
     res1 = execute_own_stop(work_dir=work_dir, timeout_s=0.2, reader=reader1)
@@ -1833,6 +1920,9 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
         },
         "children": {},
     }
+    for _proc in reader2.processes.values():
+        _proc["exe"] = "/usr/bin/python3"
+    freeze_mock_identity_payload(id_payload2, reader2)
     (work_dir / "own_identity.json").write_text(json.dumps(id_payload2), encoding="utf-8")
 
     res2 = execute_own_stop(work_dir=work_dir, timeout_s=0.2, reader=reader2)
@@ -1876,6 +1966,10 @@ def test_stop_identity_still_alive_after_kill_not_reported_terminated(tmp_path: 
         },
         "children": {},
     }
+    for _proc in reader.processes.values():
+        _argv0 = (_proc.get("cmdline") or [""])[0]
+        _proc["exe"] = _proc.get("exe") or ("/usr/bin/nice" if _argv0 == "nice" else ("/usr/bin/python3" if _argv0 == "python3" else _argv0))
+    freeze_mock_identity_payload(id_payload, reader)
     (work_dir / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
 
     res = execute_own_stop(work_dir=work_dir, timeout_s=0.2, reader=reader)
@@ -1924,6 +2018,10 @@ def test_stop_identity_root85_stops_own_but_rejects_foreign(tmp_path: pathlib.Pa
         },
         "children": {},
     }
+    for _proc in reader.processes.values():
+        _argv0 = (_proc.get("cmdline") or [""])[0]
+        _proc["exe"] = _proc.get("exe") or ("/usr/bin/nice" if _argv0 == "nice" else ("/usr/bin/python3" if _argv0 == "python3" else _argv0))
+    freeze_mock_identity_payload(id_payload, reader)
     (work_dir / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
 
     # 模拟 root 盘 > 85% 护栏触发
@@ -1996,6 +2094,99 @@ def test_linux_proc_stat_and_cmdline_parsers():
     assert tokens == ["python3", "-m", "tools.test", "--arg1", "val1"]
 
 
+@pytest.mark.parametrize("field,value", [
+    ("starttime_ticks", None),
+    ("starttime_ticks", True),
+    ("boot_id", ""),
+    ("argv", None),
+    ("exe", None),
+    ("cwd", None),
+])
+def test_stop_identity_unknown_or_invalid_frozen_fields_block(field, value, tmp_path):
+    from tools.chain_census.t007_own_stop import verify_process_identity
+
+    run_dir = str((tmp_path / "run").resolve())
+    record = {"pid": 77, "role": "supervisor", "starttime_ticks": 100, "boot_id": "boot-A",
+              "argv": ["/usr/bin/python3", "/opt/run/t007_shadow_expansion_supervisor.py"],
+              "exe": "/usr/bin/python3", "cwd": run_dir}
+    current = {"pid": 77, "starttime_ticks": 100, "boot_id": "boot-A", "cmdline": list(record["argv"]),
+               "exe": "/usr/bin/python3", "cwd": run_dir}
+    record[field] = value
+    allowed, reason = verify_process_identity(record, current, pathlib.Path(run_dir))
+    assert allowed is False
+    assert reason.startswith("BLOCKED_")
+
+
+def test_stop_identity_rejects_same_prefix_run_and_supervisor_has_no_exemption(tmp_path):
+    from tools.chain_census.t007_own_stop import verify_process_identity
+
+    run_dir = (tmp_path / "run").resolve()
+    sibling = pathlib.Path(f"{run_dir}-foreign")
+    argv = ["/usr/bin/python3", str(sibling / "t007_shadow_expansion_supervisor.py")]
+    record = {"pid": 78, "role": "supervisor", "starttime_ticks": 101, "boot_id": "boot-A",
+              "argv": argv, "exe": "/usr/bin/python3", "cwd": str(sibling)}
+    current = {"pid": 78, "starttime_ticks": 101, "boot_id": "boot-A", "cmdline": argv,
+               "exe": "/usr/bin/python3", "cwd": str(sibling)}
+    allowed, reason = verify_process_identity(record, current, run_dir)
+    assert allowed is False
+    assert reason == "BLOCKED_SESSION_PATH_MISMATCH"
+
+
+def test_stop_identity_boot_mismatch_and_argv_substring_spoof_rejected(tmp_path):
+    from tools.chain_census.t007_own_stop import verify_process_identity
+
+    run_dir = str((tmp_path / "run").resolve())
+    record = {"pid": 79, "role": "engine", "starttime_ticks": 102, "boot_id": "boot-A",
+              "argv": ["/opt/bin/rh-engine-shadow", "--state-dir", run_dir],
+              "exe": "/opt/bin/rh-engine-shadow", "cwd": run_dir}
+    current = {"pid": 79, "starttime_ticks": 102, "boot_id": "boot-B",
+               "cmdline": ["/opt/bin/not-rh-engine-shadow-foreign", "--state-dir", run_dir],
+               "exe": "/opt/bin/rh-engine-shadow", "cwd": run_dir}
+    allowed, reason = verify_process_identity(record, current, pathlib.Path(run_dir))
+    assert allowed is False
+    assert reason == "BLOCKED_BOOT_ID_MISMATCH"
+    current["boot_id"] = "boot-A"
+    allowed, reason = verify_process_identity(record, current, pathlib.Path(run_dir))
+    assert allowed is False
+    assert reason == "BLOCKED_ARGV_MISMATCH"
+
+
+def test_gate_owner_rejects_unknown_boot_ticks_and_port_substring_spoof(tmp_path):
+    from tools.chain_census.t007_gate_owner import verify_gate_process_identity
+
+    run_dir = (tmp_path / "run").resolve()
+    argv = ["/usr/bin/python3", "/opt/tools/nodeonly_rpc_gate.py", "--listen", "127.0.0.1:18600"]
+    record = {"pid": 80, "script_name": "nodeonly_rpc_gate.py", "work_dir": str(run_dir), "cwd": str(run_dir),
+              "argv": argv, "exe": "/usr/bin/python3", "os_starttime_raw": 123, "boot_id": "boot-A"}
+    current = {"pid": 80, "cmdline": list(argv), "cmdline_str": " ".join(argv), "cwd": str(run_dir),
+               "exe": "/usr/bin/python3", "starttime_raw": 123, "boot_id": "boot-B"}
+    allowed, reason = verify_gate_process_identity(80, record, lambda _pid: current)
+    assert allowed is False and reason == "BLOCKED_BOOT_ID_MISMATCH"
+    current["boot_id"] = "boot-A"
+    current["cmdline"] = ["/usr/bin/python3", "/opt/foreign/nodeonly_rpc_gate.py.backup", "--label", "127.0.0.1:18600"]
+    allowed, reason = verify_gate_process_identity(80, record, lambda _pid: current)
+    assert allowed is False and reason == "BLOCKED_ARGV_MISMATCH"
+
+
+def test_gate_owner_reuse_rejects_fresh_health_without_frozen_process_identity(tmp_path):
+    from tools.chain_census.t007_gate_owner import verify_active_health, start_gate
+
+    health = tmp_path / "health.json"
+    health.write_text(json.dumps({"timestamp_wall": time.time(), "healthy": True, "fail_closed": False,
+                                  "mode": "NODE_ONLY_WITH_LOG_GUARD"}), encoding="utf-8")
+    reusable, reason, _ = verify_active_health(health)
+    assert reusable is False
+    assert reason == "REJECT_GATE_PROCESS_IDENTITY_MISSING"
+
+
+def test_gate_owner_never_spawns_second_18600_when_port_is_free(tmp_path, monkeypatch):
+    from tools.chain_census import t007_gate_owner
+
+    monkeypatch.setattr(t007_gate_owner, "check_port_open", lambda *_args, **_kwargs: False)
+    with pytest.raises(RuntimeError, match="WAIT_FOR_T009_ACTIVE_GATE_BINDING"):
+        t007_gate_owner.start_gate(tmp_path / "t007", tmp_path / "tools")
+
+
 # =========================================================================
 # 6. SCOPE 6: t007_gate_owner 启动身份冻结与精确核验停止测试
 # =========================================================================
@@ -2035,9 +2226,10 @@ def test_gate_owner_stop_pid_identity_mismatch_refuses_signal(tmp_path: pathlib.
         "run_id": "gate_test_123",
         "script_name": "nodeonly_rpc_gate.py",
         "work_dir": str(work_dir),
+        "cwd": str(work_dir), "exe": sys.executable, "boot_id": "gate-boot-test", "argv": [sys.executable, "nodeonly_rpc_gate.py"],
         "cmdline": [sys.executable, "nodeonly_rpc_gate.py"],
         "cmdline_str": f"{sys.executable} nodeonly_rpc_gate.py",
-        "os_starttime_raw": "10001",
+        "os_starttime_raw": 10001, "boot_id": "gate-boot-test",
     }
     (run_dir / "gate_identity.json").write_text(json.dumps(identity_data), encoding="utf-8")
 
@@ -2048,7 +2240,8 @@ def test_gate_owner_stop_pid_identity_mismatch_refuses_signal(tmp_path: pathlib.
             "permission_denied": False,
             "cmdline": ["/usr/local/bin/rh-engine", "--mode", "live"],
             "cmdline_str": "/usr/local/bin/rh-engine --mode live",
-            "starttime_raw": "10001",
+            "cmdline": ["/usr/local/bin/rh-engine", "--mode", "live"],
+            "starttime_raw": 10001, "boot_id": "gate-boot-test", "exe": "/usr/local/bin/rh-engine", "cwd": str(work_dir),
             "cwd": "/other/directory",
         }
 
@@ -2057,7 +2250,7 @@ def test_gate_owner_stop_pid_identity_mismatch_refuses_signal(tmp_path: pathlib.
     assert record["signaled"] is False
     assert record["stopped"] is False
     assert "PREVENT_PID_REUSE_KILL" in record["discipline_enforced"]
-    assert "PID_IDENTITY_MISMATCH_SCRIPT" in record["reason"]
+    assert "BLOCKED_ARGV_MISMATCH" in record["reason"]
 
 
 def test_gate_owner_stop_pid_starttime_mismatch_refuses_signal(tmp_path: pathlib.Path):
@@ -2074,9 +2267,11 @@ def test_gate_owner_stop_pid_starttime_mismatch_refuses_signal(tmp_path: pathlib
         "run_id": "gate_test_456",
         "script_name": "nodeonly_rpc_gate.py",
         "work_dir": str(work_dir),
+        "cwd": str(work_dir), "exe": sys.executable, "boot_id": "gate-boot-test",
+        "argv": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
         "cmdline": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
         "cmdline_str": f"{sys.executable} nodeonly_rpc_gate.py --work-dir {work_dir}",
-        "os_starttime_raw": "20000",
+        "os_starttime_raw": 20000,
     }
     (run_dir / "gate_identity.json").write_text(json.dumps(identity_data), encoding="utf-8")
 
@@ -2087,7 +2282,9 @@ def test_gate_owner_stop_pid_starttime_mismatch_refuses_signal(tmp_path: pathlib
             "permission_denied": False,
             "cmdline": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
             "cmdline_str": f"{sys.executable} nodeonly_rpc_gate.py --work-dir {work_dir}",
-            "starttime_raw": "25000",  # 新的启动时刻，不匹配！
+            "cmdline": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
+            "starttime_raw": 25000, "boot_id": "gate-boot-test", "exe": sys.executable,
+            "cwd": str(work_dir),  # 新的启动时刻，不匹配！
             "cwd": str(work_dir),
         }
 
@@ -2095,7 +2292,7 @@ def test_gate_owner_stop_pid_starttime_mismatch_refuses_signal(tmp_path: pathlib
     assert record["status"] == "REFUSE_SIGNAL_IDENTITY_MISMATCH"
     assert record["signaled"] is False
     assert record["stopped"] is False
-    assert "PID_START_TIME_MISMATCH_REUSED" in record["reason"]
+    assert "BLOCKED_PID_REUSED_STARTTIME_MISMATCH" in record["reason"]
 
 
 def test_gate_owner_stop_recheck_before_sigkill_refuses_on_reuse(tmp_path: pathlib.Path):
@@ -2112,9 +2309,11 @@ def test_gate_owner_stop_recheck_before_sigkill_refuses_on_reuse(tmp_path: pathl
         "run_id": "gate_test_789",
         "script_name": "nodeonly_rpc_gate.py",
         "work_dir": str(work_dir),
+        "cwd": str(work_dir), "exe": sys.executable, "boot_id": "gate-boot-test",
+        "argv": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
         "cmdline": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
         "cmdline_str": f"{sys.executable} nodeonly_rpc_gate.py --work-dir {work_dir}",
-        "os_starttime_raw": "30000",
+        "os_starttime_raw": 30000,
     }
     (run_dir / "gate_identity.json").write_text(json.dumps(identity_data), encoding="utf-8")
 
@@ -2129,7 +2328,8 @@ def test_gate_owner_stop_recheck_before_sigkill_refuses_on_reuse(tmp_path: pathl
                 "pid": pid,
                 "permission_denied": False,
                 "cmdline_str": f"{sys.executable} nodeonly_rpc_gate.py --work-dir {work_dir}",
-                "starttime_raw": "30000",
+                "cmdline": [sys.executable, "nodeonly_rpc_gate.py", "--work-dir", str(work_dir)],
+                "starttime_raw": 30000, "boot_id": "gate-boot-test", "exe": sys.executable, "cwd": str(work_dir),
             }
         else:
             # 第二次核验（SIGKILL 前）：已被复用为其他无关程序！
@@ -2137,7 +2337,8 @@ def test_gate_owner_stop_recheck_before_sigkill_refuses_on_reuse(tmp_path: pathl
                 "pid": pid,
                 "permission_denied": False,
                 "cmdline_str": "/bin/bash",
-                "starttime_raw": "35000",
+                "cmdline": ["/bin/bash"],
+                "starttime_raw": 35000, "boot_id": "gate-boot-test", "exe": "/bin/bash", "cwd": str(work_dir),
             }
 
     # 使用短 grace_s 触发升级分支
@@ -2176,37 +2377,39 @@ def test_gate_owner_stop_already_dead_process_safe(tmp_path: pathlib.Path):
 
 
 def test_gate_owner_live_subprocess_freeze_and_clean_stop(tmp_path: pathlib.Path):
-    """测试真实子进程启动、身份冻结、核验及优雅停止全生命周期。"""
-    from tools.chain_census.t007_gate_owner import stop_gate, get_process_identity_info
+    """测试真实测试子进程经完整身份冻结后停止。"""
+    from tools.chain_census.t007_gate_owner import stop_gate
 
     work_dir = tmp_path / "case_live_gate"
     run_dir = work_dir / "run"
     run_dir.mkdir(parents=True, exist_ok=True)
-
-    cmd = [
-        sys.executable,
-        "-c",
-        "import time, sys; sys.argv[0] = 'nodeonly_rpc_gate.py'; time.sleep(10)",
-        "--work-dir",
-        str(work_dir),
-    ]
-    proc = subprocess.Popen(cmd)
+    script = work_dir / "nodeonly_rpc_gate.py"
+    script.write_text("import time\ntime.sleep(10)\n", encoding="utf-8")
+    cmd = [sys.executable, str(script), "--work-dir", str(work_dir)]
+    proc = subprocess.Popen(cmd, cwd=work_dir)
     target_pid = proc.pid
-
-    info = get_process_identity_info(target_pid)
+    host_reader = HostTestProcessIdentityReader()
+    info = host_reader.read_identity(target_pid)
     identity_data = {
         "pid": target_pid,
         "run_id": f"gate_{int(time.time())}_{target_pid}",
         "script_name": "nodeonly_rpc_gate.py",
         "work_dir": str(work_dir),
-        "cmdline": cmd,
-        "cmdline_str": " ".join(cmd),
-        "os_starttime_raw": info.get("starttime_raw") if info else None,
+        "cwd": info["cwd"], "exe": info["exe"], "boot_id": info["boot_id"],
+        "argv": info["cmdline"], "cmdline": info["cmdline"],
+        "cmdline_str": " ".join(info["cmdline"]), "os_starttime_raw": info["starttime_ticks"],
     }
     (run_dir / "gate_identity.json").write_text(json.dumps(identity_data), encoding="utf-8")
 
-    record = stop_gate(work_dir=work_dir, grace_s=2.0)
-    assert record["status"] == "OWN_GATE_STOPPED_CLEANLY"
+    def process_reader(pid):
+        if proc.poll() is not None:
+            return None
+        return {"pid": target_pid, "cmdline": identity_data["argv"], "cmdline_str": identity_data["cmdline_str"],
+                "starttime_raw": identity_data["os_starttime_raw"], "boot_id": identity_data["boot_id"],
+                "exe": identity_data["exe"], "cwd": identity_data["cwd"]}
+
+    record = stop_gate(work_dir=work_dir, grace_s=2.0, proc_reader=process_reader)
+    assert record["status"] == "OWN_GATE_STOPPED_CLEANLY", record.get("reason")
     assert record["stopped"] is True
     assert record["signaled_term"] is True
     assert record["stopped_pid"] == target_pid
@@ -2214,4 +2417,3 @@ def test_gate_owner_live_subprocess_freeze_and_clean_stop(tmp_path: pathlib.Path
     proc.poll()
     assert proc.returncode is not None
     assert (run_dir / "gate_identity.json").is_file()
-

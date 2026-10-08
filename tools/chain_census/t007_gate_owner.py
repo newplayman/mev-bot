@@ -57,7 +57,10 @@ def verify_active_health(health_path: pathlib.Path, max_age_s: float = 1.0) -> T
     except Exception as exc:
         return False, f"HEALTH_FILE_CORRUPT:{exc}", None
 
-    wall_ts = float(data.get("timestamp_wall", 0.0))
+    wall_value = data.get("timestamp_wall")
+    if isinstance(wall_value, bool) or not isinstance(wall_value, (int, float)) or not math.isfinite(float(wall_value)):
+        return False, "REJECT_UNKNOWN_OR_INVALID_HEALTH_TIMESTAMP", data
+    wall_ts = float(wall_value)
     now = time.time()
     age = now - wall_ts
     if age < 0.0:
@@ -68,6 +71,19 @@ def verify_active_health(health_path: pathlib.Path, max_age_s: float = 1.0) -> T
         return False, f"REJECT_UNHEALTHY_OR_FAIL_CLOSED:status={data.get('status')}", data
     if data.get("mode") != "NODE_ONLY_WITH_LOG_GUARD":
         return False, f"REJECT_INVALID_MODE:{data.get('mode')}", data
+    identity = data.get("gate_identity")
+    if not isinstance(identity, dict):
+        return False, "REJECT_GATE_PROCESS_IDENTITY_MISSING", data
+    if identity.get("gate_commit_sha") != GATE_COMMIT_SHA or identity.get("gate_supervisor_source_sha") != GATE_SUPERVISOR_SOURCE_SHA:
+        return False, "REJECT_GATE_SOURCE_SHA_MISMATCH", data
+    if identity.get("health_file") != str(health_path.resolve()) or identity.get("port") != 18600:
+        return False, "REJECT_GATE_HEALTH_PATH_OR_PORT_MISMATCH", data
+    pid = identity.get("pid")
+    if type(pid) is not int or pid <= 0:
+        return False, "REJECT_GATE_PID_INVALID", data
+    valid, identity_reason = verify_gate_process_identity(pid, identity)
+    if not valid:
+        return False, f"REJECT_GATE_PROCESS_IDENTITY:{identity_reason}", data
     return True, f"HEALTH_ACTIVE_FRESH:age_s={age:.3f}", data
 
 
@@ -100,12 +116,15 @@ def get_process_identity_info(pid: int) -> Optional[Dict[str, Any]]:
         "cmdline_str": "",
         "starttime_raw": None,
         "cwd": None,
+        "exe": None,
+        "boot_id": None,
     }
 
     # Linux /proc inspection
     proc_cmd = pathlib.Path(f"/proc/{pid}/cmdline")
     proc_stat = pathlib.Path(f"/proc/{pid}/stat")
     proc_cwd = pathlib.Path(f"/proc/{pid}/cwd")
+    proc_exe = pathlib.Path(f"/proc/{pid}/exe")
 
     if proc_cmd.is_file():
         try:
@@ -128,7 +147,7 @@ def get_process_identity_info(pid: int) -> Optional[Dict[str, Any]]:
                     return None
                 # field 3 is state (index 0 in after_comm), field 22 is index 19
                 if len(after_comm) >= 20:
-                    proc_info["starttime_raw"] = after_comm[19]
+                    proc_info["starttime_raw"] = int(after_comm[19])
         except Exception:
             pass
 
@@ -137,6 +156,15 @@ def get_process_identity_info(pid: int) -> Optional[Dict[str, Any]]:
             proc_info["cwd"] = os.readlink(proc_cwd)
         except Exception:
             pass
+    if proc_exe.exists():
+        try:
+            proc_info["exe"] = str(pathlib.Path(os.readlink(proc_exe)).resolve())
+        except Exception:
+            pass
+    try:
+        proc_info["boot_id"] = pathlib.Path("/proc/sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
 
     # macOS fallback via ps
     if not proc_info["cmdline_str"]:
@@ -182,30 +210,51 @@ def verify_gate_process_identity(
 
     if info.get("permission_denied") is True:
         return False, "PERMISSION_DENIED_FOREIGN_OR_SYSTEM_PROCESS"
-
-    cmdline_str = str(info.get("cmdline_str", ""))
+    if type(identity_record.get("pid")) is not int or identity_record["pid"] <= 0:
+        return False, "BLOCKED_INVALID_RECORDED_PID"
+    if type(info.get("pid")) is not int or info["pid"] != identity_record["pid"]:
+        return False, "BLOCKED_PID_MISMATCH"
+    frozen_ticks, current_ticks = identity_record.get("os_starttime_raw"), info.get("starttime_raw")
+    if not isinstance(frozen_ticks, int) or isinstance(frozen_ticks, bool) or frozen_ticks <= 0:
+        return False, "BLOCKED_UNKNOWN_STARTTIME_TICKS"
+    if not isinstance(current_ticks, int) or isinstance(current_ticks, bool) or current_ticks <= 0:
+        return False, "BLOCKED_UNKNOWN_CURRENT_STARTTIME_TICKS"
+    if frozen_ticks != current_ticks:
+        return False, "BLOCKED_PID_REUSED_STARTTIME_MISMATCH"
+    frozen_boot, current_boot = identity_record.get("boot_id"), info.get("boot_id")
+    if not isinstance(frozen_boot, str) or not frozen_boot.strip() or not isinstance(current_boot, str) or not current_boot.strip():
+        return False, "BLOCKED_UNKNOWN_BOOT_ID"
+    if frozen_boot != current_boot:
+        return False, "BLOCKED_BOOT_ID_MISMATCH"
+    frozen_argv, current_argv = identity_record.get("argv"), info.get("cmdline")
+    if not isinstance(frozen_argv, list) or not frozen_argv or not all(isinstance(x, str) and x for x in frozen_argv):
+        return False, "BLOCKED_UNKNOWN_RECORDED_ARGV"
+    if not isinstance(current_argv, list) or not current_argv or not all(isinstance(x, str) and x for x in current_argv):
+        return False, "BLOCKED_UNKNOWN_CURRENT_ARGV"
+    if frozen_argv != current_argv:
+        return False, "BLOCKED_ARGV_MISMATCH"
     expected_script = str(identity_record.get("script_name", "nodeonly_rpc_gate.py"))
-    if expected_script not in cmdline_str:
-        return False, f"PID_IDENTITY_MISMATCH_SCRIPT: cmd='{cmdline_str}' lacks expected '{expected_script}'"
-
-    expected_work_dir = str(identity_record.get("work_dir", ""))
-    expected_health = str(identity_record.get("health_file", ""))
-    expected_port = str(identity_record.get("port", ""))
-    if expected_work_dir and expected_work_dir not in cmdline_str:
-        if expected_health and expected_health not in cmdline_str:
-            if expected_port and f":{expected_port}" not in cmdline_str:
-                return False, f"PID_IDENTITY_MISMATCH_WORKDIR: cmd='{cmdline_str}' lacks work_dir/health_file/port context"
-
-    # Verify startup timestamp / starttime ticks if available
-    frozen_stat = identity_record.get("os_starttime_raw")
-    current_stat = info.get("starttime_raw")
-    if frozen_stat is not None and current_stat is not None:
-        if str(frozen_stat).strip() != str(current_stat).strip():
-            return (
-                False,
-                f"PID_START_TIME_MISMATCH_REUSED: frozen_start='{frozen_stat}' != current_start='{current_stat}'",
-            )
-
+    if not frozen_argv or pathlib.Path(frozen_argv[0]).name != expected_script:
+        # argv[0] is normally the interpreter; require the actual script as an exact token.
+        if not any(pathlib.Path(token).name == expected_script for token in frozen_argv[1:]):
+            return False, "BLOCKED_SCRIPT_PATH_MISMATCH"
+    frozen_exe, current_exe = identity_record.get("exe"), info.get("exe")
+    if not isinstance(frozen_exe, str) or not frozen_exe or not isinstance(current_exe, str) or not current_exe:
+        return False, "BLOCKED_UNKNOWN_EXECUTABLE_PATH"
+    if str(pathlib.Path(frozen_exe).resolve()) != str(pathlib.Path(current_exe).resolve()):
+        return False, "BLOCKED_EXECUTABLE_PATH_MISMATCH"
+    frozen_cwd, current_cwd = identity_record.get("cwd"), info.get("cwd")
+    work_dir = identity_record.get("work_dir")
+    if not all(isinstance(x, str) and x for x in (frozen_cwd, current_cwd, work_dir)):
+        return False, "BLOCKED_UNKNOWN_WORKDIR"
+    frozen_cwd = str(pathlib.Path(frozen_cwd).resolve())
+    current_cwd = str(pathlib.Path(current_cwd).resolve())
+    canonical_work = str(pathlib.Path(work_dir).resolve())
+    if frozen_cwd != current_cwd:
+        return False, "BLOCKED_WORKDIR_MISMATCH"
+    argv_paths = [str(pathlib.Path(token).resolve()) for token in frozen_argv if os.path.isabs(token)]
+    if frozen_cwd != canonical_work and not any(p == canonical_work or p.startswith(canonical_work + os.sep) for p in argv_paths):
+        return False, "BLOCKED_SESSION_PATH_MISMATCH"
     return True, "IDENTITY_VERIFIED_EXACT_OWN_GATE"
 
 
@@ -286,6 +335,12 @@ def start_gate(
             f"Refusing to spawn second gate or kill external process. Reason: PORT_CONFLICT_WAIT_OR_SHARE"
         )
 
+    # T-007 reuses an accepted active T-009 gate; it never owns/spawns a second listener.
+    raise RuntimeError(
+        f"FAIL_CLOSED: Port {port} is free and no active accepted T009 gate is reusable; "
+        "refusing to spawn an independent gate. WAIT_FOR_T009_ACTIVE_GATE_BINDING"
+    )
+
     # Step 2: Check global P4
     if pathlib.Path(p4_marker).exists():
         raise RuntimeError(f"FAIL_CLOSED: Global P4 marker detected at {p4_marker}. Refusing to start gate.")
@@ -336,9 +391,13 @@ def start_gate(
         "start_timestamp_wall": time.time(),
         "start_timestamp_mono": time.monotonic(),
         "script_name": "nodeonly_rpc_gate.py",
-        "cmdline": cmd,
-        "cmdline_str": " ".join(cmd),
+        "argv": proc_info.get("cmdline"),
+        "cmdline": proc_info.get("cmdline"),
+        "cmdline_str": proc_info.get("cmdline_str"),
         "work_dir": str(work_dir.resolve()),
+        "cwd": proc_info.get("cwd"),
+        "exe": proc_info.get("exe"),
+        "boot_id": proc_info.get("boot_id"),
         "port": port,
         "upstream": upstream,
         "health_file": str(health_file.resolve()),
@@ -346,6 +405,8 @@ def start_gate(
         "python_executable": sys.executable,
         "os_starttime_raw": proc_info.get("starttime_raw") if proc_info else None,
     }
+    if not all((identity_record.get("argv"), identity_record.get("cwd"), identity_record.get("exe"), identity_record.get("boot_id"))) or type(identity_record.get("os_starttime_raw")) is not int or identity_record["os_starttime_raw"] <= 0:
+        raise RuntimeError("FAIL_CLOSED: gate process identity capture incomplete; refusing to publish a usable identity record")
 
     # Write frozen identity and PID records (no overwrite of others)
     identity_file.write_text(json.dumps(identity_record, indent=2) + "\n", encoding="utf-8")

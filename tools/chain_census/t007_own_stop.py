@@ -105,7 +105,7 @@ class LinuxProcIdentityReader(BaseProcessIdentityReader):
         except OSError:
             return False
 
-        # 双重确认 /proc/<pid> 目录存在
+        # 双重确认 Linux /proc 条目。
         return pathlib.Path(f"/proc/{pid}").is_dir()
 
     def read_boot_id(self) -> str | None:
@@ -171,15 +171,31 @@ class LinuxProcIdentityReader(BaseProcessIdentityReader):
         expected_argv: list[str] | None = None,
         cwd: str | None = None,
     ) -> dict[str, Any]:
-        curr = self.read_identity(pid) or {}
+        curr = self.read_identity(pid)
+        if curr is None:
+            raise RuntimeError(f"IDENTITY_CAPTURE_FAILED: pid={pid} unavailable")
+        if (
+            type(curr.get("pid")) is not int
+            or type(curr.get("starttime_ticks")) is not int
+            or curr["starttime_ticks"] <= 0
+            or not isinstance(curr.get("boot_id"), str)
+            or not curr["boot_id"].strip()
+            or not curr.get("cmdline")
+            or not all(isinstance(x, str) and x for x in curr["cmdline"])
+            or not isinstance(curr.get("cwd"), str)
+            or not curr["cwd"]
+            or not isinstance(curr.get("exe"), str)
+            or not curr["exe"]
+        ):
+            raise RuntimeError(f"IDENTITY_CAPTURE_INCOMPLETE: pid={pid}")
         return {
-            "pid": pid,
+            "pid": curr["pid"],
             "role": role,
-            "starttime_ticks": curr.get("starttime_ticks"),
-            "boot_id": curr.get("boot_id") or self.read_boot_id(),
-            "argv": curr.get("cmdline") or expected_argv or [],
-            "cwd": curr.get("cwd") or cwd or "",
-            "exe": curr.get("exe") or "",
+            "starttime_ticks": curr["starttime_ticks"],
+            "boot_id": curr["boot_id"],
+            "argv": list(curr["cmdline"]),
+            "cwd": str(pathlib.Path(curr["cwd"]).resolve()),
+            "exe": str(pathlib.Path(curr["exe"]).resolve()),
             "captured_wall": time.time(),
         }
 
@@ -255,27 +271,27 @@ class MockTestProcessIdentityReader(BaseProcessIdentityReader):
         cwd: str | None = None,
     ) -> dict[str, Any]:
         proc = self.processes.get(pid)
-        if proc:
+        if proc and proc.get("alive", False) and not proc.get("simulated_read_error"):
+            argv = proc.get("cmdline")
+            exe = proc.get("exe")
+            proc_cwd = proc.get("cwd")
+            ticks = proc.get("starttime_ticks")
+            boot = proc.get("boot_id", self.boot_id)
+            if (type(ticks) is not int or ticks <= 0 or not isinstance(boot, str) or not boot.strip()
+                    or not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv)
+                    or not isinstance(proc_cwd, str) or not proc_cwd or not isinstance(exe, str) or not exe):
+                raise RuntimeError(f"IDENTITY_CAPTURE_INCOMPLETE: pid={pid}")
             return {
                 "pid": pid,
                 "role": role,
-                "starttime_ticks": proc.get("starttime_ticks"),
-                "boot_id": proc.get("boot_id", self.boot_id),
-                "argv": list(proc.get("cmdline") or expected_argv or []),
-                "cwd": str(proc.get("cwd") or cwd or ""),
-                "exe": str(proc.get("exe", "")),
+                "starttime_ticks": ticks,
+                "boot_id": boot,
+                "argv": list(argv),
+                "cwd": str(pathlib.Path(proc_cwd).resolve()),
+                "exe": str(pathlib.Path(exe).resolve()),
                 "captured_wall": time.time(),
             }
-        return {
-            "pid": pid,
-            "role": role,
-            "starttime_ticks": 10000 + pid,
-            "boot_id": self.boot_id,
-            "argv": expected_argv or [],
-            "cwd": cwd or "",
-            "exe": "",
-            "captured_wall": time.time(),
-        }
+        raise RuntimeError(f"IDENTITY_CAPTURE_FAILED: pid={pid} unavailable")
 
 
 # =========================================================================
@@ -288,68 +304,58 @@ def verify_process_identity(
     work_dir: pathlib.Path | None = None,
 ) -> tuple[bool, str]:
     """比对记录身份与当前运行身份。全部项通过才授权发信号，任何项异常硬拒 BLOCKED。"""
-    if current is None:
+    if not isinstance(recorded, dict) or current is None:
         return False, "BLOCKED_PROCESS_NOT_FOUND_OR_UNREADABLE"
-
-    rec_pid = recorded.get("pid")
-    curr_pid = current.get("pid")
+    rec_pid, curr_pid = recorded.get("pid"), current.get("pid")
+    if type(rec_pid) is not int or rec_pid <= 0 or type(curr_pid) is not int or curr_pid <= 0:
+        return False, "BLOCKED_INVALID_PID"
     if rec_pid != curr_pid:
         return False, f"BLOCKED_PID_MISMATCH: recorded_pid={rec_pid} != current_pid={curr_pid}"
-
-    # 1. 启动时刻 / starttime_ticks 防复用强校验
-    rec_ticks = recorded.get("starttime_ticks")
-    curr_ticks = current.get("starttime_ticks")
-    if rec_ticks is not None and curr_ticks is not None:
-        if rec_ticks != curr_ticks:
-            diff = curr_ticks - rec_ticks
-            return False, f"BLOCKED_PID_REUSED: starttime_ticks mismatch (diff={diff}, recorded={rec_ticks}, current={curr_ticks})"
-
-    # 2. boot_id 防系统重启后 PID 复用强校验
-    rec_boot = recorded.get("boot_id")
-    curr_boot = current.get("boot_id")
-    if rec_boot and curr_boot and rec_boot != curr_boot:
-        return False, f"BLOCKED_BOOT_ID_MISMATCH: boot_id changed (recorded={rec_boot}, current={curr_boot})"
-
-    # 3. 命令行 argv 及程序标识校验
-    rec_argv = recorded.get("argv") or recorded.get("cmdline") or []
-    curr_cmdline = current.get("cmdline") or []
-    if not curr_cmdline:
-        return False, "BLOCKED_CMDLINE_EMPTY: current process cmdline is empty or unreadable"
-
-    # 校验程序关键指纹
-    role = recorded.get("role", "")
-    curr_cmd_str = " ".join(curr_cmdline)
-
-    if role == "supervisor":
-        if "t007_shadow_expansion_supervisor" not in curr_cmd_str and "supervisor" not in curr_cmd_str and rec_argv != curr_cmdline:
-            return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not supervisor (cmd={curr_cmd_str!r})"
-    elif role == "fillsim":
-        if "t007_shadow_expansion_fillsim" not in curr_cmd_str and rec_argv != curr_cmdline:
-            return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not fillsim (cmd={curr_cmd_str!r})"
-    elif role == "engine":
-        if "rh-engine-shadow" not in curr_cmd_str and "rh-engine" not in curr_cmd_str and rec_argv != curr_cmdline:
-            # 允许 mock 测试中的指定 mock engine cmd
-            rec_cmd_str = " ".join(rec_argv)
-            if not rec_argv or not any(token in curr_cmd_str for token in rec_argv):
-                return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not engine (cmd={curr_cmd_str!r})"
-    else:
-        # 通用匹配：记录中的关键 token 必须与当前匹配
-        if rec_argv:
-            main_token = rec_argv[0]
-            if main_token not in curr_cmdline and pathlib.Path(main_token).name not in curr_cmd_str:
-                return False, f"BLOCKED_CMDLINE_MISMATCH: token {main_token!r} missing from current cmdline"
-
-    # 4. 本 session 工作目录强绑定
+    rec_ticks, curr_ticks = recorded.get("starttime_ticks"), current.get("starttime_ticks")
+    if type(rec_ticks) is not int or rec_ticks <= 0 or type(curr_ticks) is not int or curr_ticks <= 0:
+        return False, "BLOCKED_UNKNOWN_STARTTIME_TICKS"
+    if rec_ticks != curr_ticks:
+        return False, f"BLOCKED_PID_REUSED: starttime_ticks mismatch (diff={curr_ticks-rec_ticks}, recorded={rec_ticks}, current={curr_ticks})"
+    rec_boot, curr_boot = recorded.get("boot_id"), current.get("boot_id")
+    if not isinstance(rec_boot, str) or not rec_boot.strip() or not isinstance(curr_boot, str) or not curr_boot.strip():
+        return False, "BLOCKED_UNKNOWN_BOOT_ID"
+    if rec_boot != curr_boot:
+        return False, "BLOCKED_BOOT_ID_MISMATCH"
+    rec_argv = recorded.get("argv")
+    curr_argv = current.get("cmdline")
+    if not isinstance(rec_argv, list) or not rec_argv or not all(isinstance(x, str) and x for x in rec_argv):
+        return False, "BLOCKED_UNKNOWN_RECORDED_ARGV"
+    if not isinstance(curr_argv, list) or not curr_argv or not all(isinstance(x, str) and x for x in curr_argv):
+        return False, "BLOCKED_UNKNOWN_CURRENT_ARGV"
+    if rec_argv != curr_argv:
+        return False, "BLOCKED_ARGV_MISMATCH"
+    rec_exe, curr_exe = recorded.get("exe"), current.get("exe")
+    if not isinstance(rec_exe, str) or not rec_exe or not isinstance(curr_exe, str) or not curr_exe:
+        return False, "BLOCKED_UNKNOWN_EXECUTABLE_PATH"
+    if str(pathlib.Path(rec_exe).resolve()) != str(pathlib.Path(curr_exe).resolve()):
+        return False, "BLOCKED_EXECUTABLE_PATH_MISMATCH"
+    rec_cwd, curr_cwd = recorded.get("cwd"), current.get("cwd")
+    if not isinstance(rec_cwd, str) or not rec_cwd or not isinstance(curr_cwd, str) or not curr_cwd:
+        return False, "BLOCKED_UNKNOWN_WORKDIR"
+    rec_cwd = str(pathlib.Path(rec_cwd).resolve())
+    curr_cwd = str(pathlib.Path(curr_cwd).resolve())
+    if rec_cwd != curr_cwd:
+        return False, "BLOCKED_WORKDIR_MISMATCH"
     if work_dir is not None:
-        work_dir_str = str(work_dir.resolve())
-        curr_cwd = current.get("cwd", "")
-        # cwd 匹配，或 cmdline 中显式包含本工作目录路径
-        path_in_cmd = work_dir_str in curr_cmd_str or str(work_dir) in curr_cmd_str
-        cwd_matches = curr_cwd and (curr_cwd == work_dir_str or curr_cwd.startswith(work_dir_str))
-        if not path_in_cmd and not cwd_matches and role != "supervisor":
-            return False, f"BLOCKED_SESSION_PATH_MISMATCH: process does not bind to session work_dir {work_dir_str}"
-
-    return True, "IDENTITY_VERIFIED_OWN"
+        canonical_work = str(work_dir.resolve())
+        argv_paths = []
+        for token in curr_argv:
+            if os.path.isabs(token):
+                try:
+                    argv_paths.append(str(pathlib.Path(token).resolve()))
+                except (OSError, RuntimeError):
+                    pass
+        attributed = curr_cwd == canonical_work or any(
+            p == canonical_work or p.startswith(canonical_work + os.sep) for p in argv_paths
+        )
+        if not attributed:
+            return False, "BLOCKED_SESSION_PATH_MISMATCH"
+    return True, "IDENTITY_VERIFIED_EXACT"
 
 
 # =========================================================================
