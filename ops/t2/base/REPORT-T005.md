@@ -1,0 +1,22 @@
+[DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
+结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
+机会证据：PublicNode/Tenderly 本轮 1/10/100/1000-block logs 成功；Base mainnet 429、developer-access 503；三个端点约 100k 历史 eth_call 成功。
+限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；Alchemy 兜底占比及免费额度未知；不把小样本外推为持续可用性。
+下一步：root 抽查后可放行 T-003b/c；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
+
+## 实现
+- `research/base/rpc_pool.py` 提供公共优先 JSON-RPC、chain ID 与头滞后守卫、能力/深度路由、加权轮询、熔断恢复、周期复测、Alchemy 兜底原因、logs 自动跨源抽样对账与争议异常；日志争议不会被普通重试吞掉。
+- 公共 endpoint 与能力配置分别由 `research/base/public_rpc_endpoints.json`、`research/base/public_rpc_capability_manifest.json` 驱动。未测能力不作为通用支持；归档历史上限仅记录本轮成功验证的 100,000 blocks。
+- Blockscout `get_json` / `get_blockscout_logs` / `get_address_logs` 限定官方 host/path；Etherscan `module=logs&action=getLogs` 与 v2 全量 `next_page_params` 原样透传。返回 metadata 关联 provider/request_id/attempt_id。
+- RPC/REST/WS 共用外置账本；每 attempt 的 `begin` 唯一计数，outcome 共用 ID 不重复累计。账本 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`（336 行、168 begin attempts）；快照 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.json`。探测文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json`。探测计数含健康/周期调用：provider begin 数 base_public 50、base_publicnode 50、base_developer_access 29、base_tenderly 29、Blockscout 4、PublicNode WS 2、Flashblocks WS 4。
+- OP 没有任何网络请求。所有实际请求使用固定 UA `Mozilla/5.0 base-research/0.1`，没有更换 IP/代理/身份。Alchemy 占比目标无法由定向端点探测验证，不能声称低于 10%。
+- `research/base/rpc_direct_lint.py` 覆盖 `research/base` 与 `tools/t003*.py`，旧 `tools/t003_pooltogether_census.py` 四处直接网络调用导致检查非零退出并阻止运行；文件未修改、未执行。T-003b/c 改为走统一 adapter。
+
+## 验证
+执行：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/research_base -p 'test_rpc_pool.py' -v`，22 tests passed。关键项：`test_same_ledger_allows_parallel_pool_instances_and_appends_attempts`、`test_call_raises_dispute_with_raw_source_metadata`、`test_historical_route_respects_measured_depth_ceiling`、`test_blockscout_get_logs_path_allowlist_and_meta_preserve_raw_page`。
+`python3 research/base/rpc_direct_lint.py` 按预期报告上述 4 处 legacy direct access；命令断言该退出码为 1，检查本身通过。
+
+## 实测结论与限制
+详细能力表及官方来源见 `docs/base/T002_RPC_CAPABILITY_CN.md`；原始逐请求响应见上述外置 JSON。四个 HTTP endpoint chain ID 均为 0x2105。PublicNode/Tenderly 的 1/10/100/1000-block logs 成功；mainnet.base.org 四跨度实际返回 HTTP 429，developer-access-mainnet.base.org 四跨度实际返回 HTTP 503。known receipt 在 mainnet/Tenderly 成功，PublicNode 403、developer-access 503。历史 WETH decimals eth_call 在 mainnet/developer-access/Tenderly 成功，PublicNode 403；只声明约 100k-block 已测深度。trace 均未能验证成功。PublicNode WSS chainId/head 成功；Flashblocks WS 得到 `ConnectionClosedError`。Blockscout REST 为 `URLError_SSLEOFError`，当前结果不足以区分本地传输与服务端问题。交错头轮询小样本不是传播排序保证。没有对账完整交易日志数据，也没有声称并集完整。
+
+早期测试曾使用 `TemporaryDirectory()`，自动清理了其自身外置临时夹具；未作用于仓库或研究数据。得知本线禁止删除后，测试已改为保留式外置 tempfile helper，不再自动清理。没有删除旧探测账本 `T-005/rpc_usage.json/jsonl`；当前 canonical ledger 仅以上述 shared append JSONL 计数，不合并旧文件。
