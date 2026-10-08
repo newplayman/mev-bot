@@ -27,9 +27,10 @@ pub const RPC_ALLOWLIST: [&str; 4] = [
     "eth_getLogs",
     "eth_getTransactionByHash",
 ];
-pub const PREFETCH_RPC_ALLOWLIST: [&str; 8] = [
+pub const PREFETCH_RPC_ALLOWLIST: [&str; 9] = [
     "eth_getTransactionReceipt",
     "eth_getBlockByNumber",
+    "eth_getBlockByHash",
     "eth_getLogs",
     "eth_getTransactionByHash",
     "eth_getCode",

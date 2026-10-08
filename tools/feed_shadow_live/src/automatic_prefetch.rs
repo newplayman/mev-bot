@@ -204,10 +204,10 @@ pub fn decompress_state_evidence(
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct ObservedNodeIdentity {
-    pub(crate) client_version: String,
-    pub(crate) chain_id: u64,
-    pub(crate) proof_mono_ns: u64,
+pub struct ObservedNodeIdentity {
+    pub client_version: String,
+    pub chain_id: u64,
+    pub proof_mono_ns: u64,
 }
 
 pub fn raw_monotonic_ns() -> Option<u64> {

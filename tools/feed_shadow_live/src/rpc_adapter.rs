@@ -146,8 +146,8 @@ impl Default for Loopback8547Rpc {
 }
 impl ReadOnlyRpcTransport for Loopback8547Rpc {
     fn call(&mut self, method: &str, params: &[Value], deadline: Instant) -> Result<Value, String> {
-        if !crate::rpc_method_allowed(method)
-            || method.starts_with("debug_")
+        if !(crate::rpc_method_allowed(method) || method == "debug_traceBlockByHash")
+            || (method.starts_with("debug_") && method != "debug_traceBlockByHash")
             || method == "eth_call"
         {
             return Err(format!("RPC method denied: {method}"));
