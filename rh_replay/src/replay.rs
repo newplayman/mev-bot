@@ -1266,6 +1266,9 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     if config.decisions.is_some() == config.oracle.is_some() {
         return Err("block-final requires exactly one of --decisions or --oracle".to_string());
     }
+    if config.profile_pipeline && config.decisions.is_none() {
+        return Err("pipeline profiling requires recorded decisions with applied_jobs".to_string());
+    }
     let schedule_status=if config.decisions.is_some() {"conditional_recorded_jobs"} else {"UNKNOWN_ORACLE_HAS_NO_RECORDED_APPLIED_JOBS"};
     if config.out.as_os_str().is_empty() {
         return Err("block-final requires a new non-empty --out directory".to_string());
@@ -1305,6 +1308,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     let corpus_meta = read_corpus_meta(&config.corpus)?;
     let eth_price_seed = config.eth_price_usd.or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
     let mut pl = Pipeline::new(config, &watchlist, tape_rpc, tax_cache, pair_persistence, eth_price_seed);
+    if config.profile_pipeline { pl.enable_pipeline_profiling(); }
     let first_recv = peek_corpus_first_recv(&config.corpus)?;
     let (startup_mono_ns, approximate) = resolve_startup_mono_ns(
         corpus_meta.as_ref().and_then(|m| m.startup_mono_ns),
@@ -1530,6 +1534,10 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     let percentile=|p:usize| -> Option<u128> { if sorted_eval_ns.is_empty(){None}else{Some(sorted_eval_ns[((sorted_eval_ns.len()-1)*p/100).min(sorted_eval_ns.len()-1)])} };
     let performance=serde_json::json!({"measurement":"time spent inside Pipeline::evaluate_verified_batch only; excludes tape load, block buffering, rawdiff/artifact IO","unit":"nanoseconds","batches":sorted_eval_ns.len(),"total_ns":sorted_eval_ns.iter().sum::<u128>(),"p50_ns":percentile(50),"p99_ns":percentile(99),"max_ns":sorted_eval_ns.last(),"min_ns":sorted_eval_ns.first()});
     std::fs::write(config.out.join("performance.json"),serde_json::to_vec_pretty(&performance).map_err(|e|e.to_string())?).map_err(|e|format!("write performance: {e}"))?;
+    if let Some(profile) = pl.pipeline_profile_report() {
+        std::fs::write(config.out.join("pipeline_profile.json"), serde_json::to_vec_pretty(&profile).map_err(|e|e.to_string())?)
+            .map_err(|e| format!("write pipeline profile: {e}"))?;
+    }
     let summary=serde_json::json!({"evaluation_mode":"block-final","completion_scope":"corpus_subset_final","canonical_completeness":"UNKNOWN","window_query_coverage":"UNKNOWN: pair trace covers final state fingerprint and evaluation trace, but not RPC/window query completeness","schedule":schedule_status,"corpus_sha256":input_sha,"decisions_sha256":decisions_sha,"oracle_sha256":oracle_sha,"config_sha256":config_sha,"tape_inputs":tape_manifest_json,"blocks":block_count,"logs":log_idx,"signals":stats.signals_total,"pair_trace_unknown_count":stats.unknown_pair_count,"orders":stats.order_matches,"orders_status":orders_status,"financial_status":if stats.order_matches==0{"DEGENERATE_NO_ORDER_PNL_INFERENCE"}else{"NOT_A_FILL_RECORD"},"tape_misses":stats.tape_miss_count,"tape_lookups":lookups,"tape_lookup_status":if lookups==0{"NO_LOOKUPS"}else{"OBSERVED"},"tape_has_ids":tape_has_ids,"tape_identity_status":if tape_has_ids{"ID_MATCHING_AVAILABLE"}else{"IDLESS_UNVERIFIED"},"tape_fallbacks":fallbacks,"tape_fallback_rate":stats.tape_fallback_rate,"tape_fallback_threshold":config.max_tape_fallback_rate,"tape_fallback_status":fallback_status,"startup_mono_ns":startup_mono_ns,"startup_clock_approximate":approximate,"effective_eth_price_seed_bits":format!("{:016x}",eth_price_seed.unwrap_or(0.0).to_bits()),"orders_per_log":format!("{:?}",config.orders_per_log),"best1_scope":if config.orders_per_log==crate::config::OrdersPerLog::Best1{"one winner per closed block batch"}else{"all candidates per closed block batch"}});
     std::fs::write(config.out.join("summary.json"),serde_json::to_vec_pretty(&summary).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     if stats.tape_miss_count>0 {return Err(format!("block-final strict miss: {} tape misses; artifacts retained at {}",stats.tape_miss_count,config.out.display()));}

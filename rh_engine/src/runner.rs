@@ -1573,6 +1573,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,
         quote_mode: args.quote_mode,
+        profile_pipeline: false,
     };
     let config_sha256 = shadow_run_config_sha256(&args, &plan_cfg_json)?;
 

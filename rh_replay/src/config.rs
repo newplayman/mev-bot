@@ -9,6 +9,9 @@ use std::path::PathBuf;
 pub struct Config {
     #[arg(long, value_enum, default_value = "legacy", help = "Quote evaluation mode: legacy or block-final (offline only)")]
     pub quote_mode: QuoteMode,
+    /// Collect bounded in-memory Pipeline stage timings; block-final offline runs only.
+    #[arg(long, default_value_t = false)]
+    pub profile_pipeline: bool,
     #[arg(long, help = "Path to input corpus (.jsonl or .jsonl.gz)")]
     pub corpus: PathBuf,
 
@@ -135,6 +138,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             quote_mode: QuoteMode::Legacy,
+            profile_pipeline: false,
             corpus: PathBuf::new(),
             oracle: None,
             decisions: None,

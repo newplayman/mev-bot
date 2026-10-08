@@ -38,7 +38,7 @@ use rh_core::V2FeeTable;
 use rh_quote::types::FlashloanCaps;
 use rh_quote::LocalTickWindow;
 use ruint::aliases::U256;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 // ---- Python `PipelineConfig` defaults used by the oracle run (not fixture-specific) ----
 /// `local_state_refresh_seconds`: age-based window refresh interval for ordinary pools.
@@ -371,6 +371,133 @@ pub struct PairEvaluationTrace {
     pub gate_reason: Option<String>,
 }
 
+const PIPELINE_PROFILE_MAX_SAMPLES: usize = 1_000_000;
+
+fn elapsed_ns(started: std::time::Instant) -> u64 {
+    started.elapsed().as_nanos().min(u64::MAX as u128) as u64
+}
+
+#[derive(Default)]
+struct PoolTypeProfile {
+    candidate_ns: Vec<u64>,
+    judge_ns: Vec<u64>,
+    two_leg_estimate_ns: Vec<u64>,
+}
+
+/// Opt-in, bounded timings. Samples are collected in memory and serialized once after replay;
+/// the collector is never consulted by decision code.
+#[derive(Default)]
+struct PipelineProfile {
+    enabled: bool,
+    sample_count: usize,
+    overflow_count: u64,
+    by_pool_type_pair: BTreeMap<String, PoolTypeProfile>,
+    batch_stages: BTreeMap<String, Vec<u64>>,
+    slowest_estimates: Vec<SlowEstimateSample>,
+}
+
+struct SlowEstimateSample {
+    elapsed_ns: u64,
+    block: u64,
+    pool_type_pair: String,
+    pool_cheap: String,
+    pool_expensive: String,
+    grid_evals: usize,
+    grid_ok: usize,
+}
+
+impl PipelineProfile {
+    fn record(&mut self, pool_types: &str, stage: ProfileStage, elapsed_ns: u64) {
+        if !self.enabled { return; }
+        if self.sample_count >= PIPELINE_PROFILE_MAX_SAMPLES {
+            self.overflow_count += 1;
+            return;
+        }
+        if let Some(name) = stage.batch_name() {
+            self.batch_stages.entry(name.to_string()).or_default().push(elapsed_ns);
+            self.sample_count += 1;
+            return;
+        }
+        let bucket = self.by_pool_type_pair.entry(pool_types.to_string()).or_default();
+        match stage {
+            ProfileStage::Candidate => bucket.candidate_ns.push(elapsed_ns),
+            ProfileStage::Judge => bucket.judge_ns.push(elapsed_ns),
+            ProfileStage::TwoLegEstimate => bucket.two_leg_estimate_ns.push(elapsed_ns),
+            ProfileStage::StateApply | ProfileStage::PairClosure | ProfileStage::FingerprintCache => unreachable!("batch stages are recorded separately"),
+        }
+        self.sample_count += 1;
+    }
+
+    fn report(&self) -> serde_json::Value {
+        fn stats(values: &[u64]) -> serde_json::Value {
+            let mut sorted = values.to_vec();
+            sorted.sort_unstable();
+            let percentile = |p: usize| -> Option<u64> {
+                if sorted.is_empty() { None } else {
+                    // Lower index floor((n-1)*p/100), matching the replay performance artifact.
+                    Some(sorted[((sorted.len() - 1) * p / 100).min(sorted.len() - 1)])
+                }
+            };
+            serde_json::json!({"n":sorted.len(),"status":if sorted.is_empty(){"DEGENERATE_NO_SAMPLES"}else{"OBSERVED"},"p50_ns":percentile(50),"p99_ns":percentile(99),"max_ns":sorted.last()})
+        }
+        let mut buckets = serde_json::Map::new();
+        for (key, samples) in &self.by_pool_type_pair {
+            buckets.insert(key.clone(), serde_json::json!({
+                "candidate":stats(&samples.candidate_ns),
+                "judge_pair":stats(&samples.judge_ns),
+                "two_leg_estimate":stats(&samples.two_leg_estimate_ns)
+            }));
+        }
+        let batch_stages: serde_json::Map<String, serde_json::Value> = self.batch_stages.iter()
+            .map(|(key, values)| (key.clone(), stats(values))).collect();
+        let slowest_estimates: Vec<_> = self.slowest_estimates.iter().map(|sample| serde_json::json!({
+            "elapsed_ns":sample.elapsed_ns,"block":sample.block,"pool_type_pair":&sample.pool_type_pair,
+            "pool_cheap":&sample.pool_cheap,"pool_expensive":&sample.pool_expensive,
+            "grid_evals":sample.grid_evals,"grid_ok":sample.grid_ok
+        })).collect();
+        serde_json::json!({
+            "schema":"rh.pipeline_profile.v1",
+            "enabled":self.enabled,
+            "sampling":"exact timings until global cap; overflow samples omitted and reported",
+            "percentile":"index floor((n-1)*p/100), no interpolation",
+            "max_samples":PIPELINE_PROFILE_MAX_SAMPLES,
+            "max_raw_sample_payload_bytes":PIPELINE_PROFILE_MAX_SAMPLES * std::mem::size_of::<u64>(),
+            "sample_count":self.sample_count,
+            "overflow_count":self.overflow_count,
+            "status":if self.overflow_count == 0 {"COMPLETE_WITHIN_SAMPLE_CAP"} else {"INCOMPLETE_SAMPLE_CAP"},
+            "batch_stages":batch_stages,
+            "pool_type_pairs":buckets,
+            "slowest_two_leg_estimates_top20":slowest_estimates
+        })
+    }
+
+    fn record_slowest_estimate(&mut self, sample: SlowEstimateSample) {
+        if !self.enabled { return; }
+        const TOP_K: usize = 20;
+        if self.slowest_estimates.len() < TOP_K {
+            self.slowest_estimates.push(sample);
+        } else if let Some((min_index, min)) = self.slowest_estimates.iter().enumerate()
+            .min_by_key(|(_, item)| item.elapsed_ns) {
+            if sample.elapsed_ns > min.elapsed_ns { self.slowest_estimates[min_index] = sample; }
+        }
+        self.slowest_estimates.sort_by_key(|item| std::cmp::Reverse(item.elapsed_ns));
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ProfileStage { Candidate, Judge, TwoLegEstimate, StateApply, PairClosure, FingerprintCache }
+
+impl ProfileStage {
+    fn batch_name(self) -> Option<&'static str> {
+        match self {
+            Self::StateApply => Some("state_apply_and_worker_drain"),
+            Self::PairClosure => Some("touched_pair_closure"),
+            Self::FingerprintCache => Some("fingerprint_cache_build"),
+            _ => None,
+        }
+    }
+}
+
 /// Immutable, batch-local cache of each pool's mutable final state/window quote inputs. It freezes
 /// only inputs/provenance affecting this batch's pair evaluation; pure scheduling knobs/counters
 /// are outside its contract.
@@ -562,6 +689,7 @@ pub struct Pipeline<'w> {
     liquidity_ledger_overflowed: bool,
     liquidity_ledger_start_block: Option<u64>,
     last_completed_canonical_block: Option<u64>,
+    pipeline_profile: PipelineProfile,
 }
 
 /// Context required to finalize and build a shadow order for a candidate signal.
@@ -755,6 +883,7 @@ impl<'w> Pipeline<'w> {
             liquidity_ledger_overflowed: false,
             liquidity_ledger_start_block: None,
             last_completed_canonical_block: None,
+            pipeline_profile: PipelineProfile::default(),
         }
     }
 
@@ -774,6 +903,30 @@ impl<'w> Pipeline<'w> {
     pub fn enable_block_final_runtime(&mut self, trusted_start_block: u64) {
         self.block_final_runtime_enabled = true;
         self.liquidity_ledger_start_block = Some(trusted_start_block);
+    }
+
+    /// Enables bounded offline profiling. No profile samples are gathered by default.
+    pub fn enable_pipeline_profiling(&mut self) {
+        self.pipeline_profile.enabled = true;
+    }
+
+    /// Returns the optional profile report for an independent artifact.
+    pub fn pipeline_profile_report(&self) -> Option<serde_json::Value> {
+        self.pipeline_profile.enabled.then(|| self.pipeline_profile.report())
+    }
+
+    fn pool_type_pair(&self, a: &PoolId, b: &PoolId) -> String {
+        fn kind(meta: Option<&PoolMeta>) -> &'static str {
+            match meta {
+                Some(m) if m.is_v4 => "v4",
+                Some(m) if m.is_v3 => "v3",
+                Some(_) => "v2",
+                None => "unknown",
+            }
+        }
+        let (mut left, mut right) = (kind(self.wl.pool_meta.get(a)), kind(self.wl.pool_meta.get(b)));
+        if left > right { std::mem::swap(&mut left, &mut right); }
+        format!("{left}+{right}")
     }
 
     // ------------------------------------------------------------------ clock
@@ -1893,6 +2046,7 @@ impl<'w> Pipeline<'w> {
         };
         self.batch_touched_pools = Some(HashSet::new());
         self.batch_market_changed = false;
+        let state_apply_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         // Worker completions are part of this batch's state boundary, even for a complete empty
         // canonical response. Legacy still pumps only at its original per-log points.
         self.pump_bootstrap_results();
@@ -1906,6 +2060,9 @@ impl<'w> Pipeline<'w> {
             self.batch_market_changed = false;
             result.touched_pools = touched.into_iter().collect();
             result.touched_pools.sort();
+            if let Some(started) = state_apply_started {
+                self.pipeline_profile.record("batch", ProfileStage::StateApply, elapsed_ns(started));
+            }
             if self.block_final_runtime_enabled {
                 self.advance_window_coverage(batch.block())?;
                 self.last_completed_canonical_block = Some(batch.block());
@@ -1926,6 +2083,9 @@ impl<'w> Pipeline<'w> {
                 self.maybe_refresh_market_refs();
             }
         }
+        if let Some(started) = state_apply_started {
+            self.pipeline_profile.record("batch", ProfileStage::StateApply, elapsed_ns(started));
+        }
         let mut touched = self.batch_touched_pools.take().unwrap();
         touched.extend(std::mem::take(&mut self.worker_dirty_pools));
         if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
@@ -1933,7 +2093,11 @@ impl<'w> Pipeline<'w> {
         self.batch_market_changed = false;
         result.touched_pools = touched.iter().copied().collect();
         result.touched_pools.sort();
+        let pair_closure_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         let pairs = self.touched_pair_closure(&touched);
+        if let Some(started) = pair_closure_started {
+            self.pipeline_profile.record("batch", ProfileStage::PairClosure, elapsed_ns(started));
+        }
         let mut blocked_pairs = Vec::new();
         if self.block_final_runtime_enabled {
             self.advance_window_coverage(batch.block())?;
@@ -1959,7 +2123,11 @@ impl<'w> Pipeline<'w> {
             return Ok(result);
         }
         result.evaluated_pairs = pairs.clone();
+        let fingerprint_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         let fingerprint_cache = BatchPairFingerprintCache::new(self, &pairs);
+        if let Some(started) = fingerprint_started {
+            self.pipeline_profile.record("batch", ProfileStage::FingerprintCache, elapsed_ns(started));
+        }
         for ((a,b),reason) in &blocked_pairs {
             result.pair_traces.push(PairEvaluationTrace { pair:Self::trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
                 final_state_fingerprint:fingerprint_cache.pair_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
@@ -2310,6 +2478,22 @@ impl<'w> Pipeline<'w> {
         pool_b: &PoolId,
         dl: &DecodedLog,
     ) -> Option<SignalOutcome> {
+        if !self.pipeline_profile.enabled {
+            return self.try_signal_candidate_inner(pool_a, pool_b, dl);
+        }
+        let pool_types = self.pool_type_pair(pool_a, pool_b);
+        let started = std::time::Instant::now();
+        let result = self.try_signal_candidate_inner(pool_a, pool_b, dl);
+        self.pipeline_profile.record(&pool_types, ProfileStage::Candidate, elapsed_ns(started));
+        result
+    }
+
+    fn try_signal_candidate_inner(
+        &mut self,
+        pool_a: &PoolId,
+        pool_b: &PoolId,
+        dl: &DecodedLog,
+    ) -> Option<SignalOutcome> {
         let wl = self.wl;
         let blk = dl.block;
         let _idx = dl.log_index;
@@ -2423,7 +2607,8 @@ impl<'w> Pipeline<'w> {
 
         let vol_a = prop_a.usd_volume.unwrap_or(0.0);
         let vol_b = prop_b.usd_volume.unwrap_or(0.0);
-        let sig = judge_pair(
+        let judge_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
+        let judge_result = judge_pair(
             &state_a,
             &state_b,
             fee_a_bps,
@@ -2432,7 +2617,12 @@ impl<'w> Pipeline<'w> {
             vol_b,
             MAX_EXCESS_BPS_DEFAULT,
             self.cfg.min_pool_usd_volume,
-        )?;
+        );
+        if let Some(started) = judge_started {
+            let pool_types = self.pool_type_pair(pool_a, pool_b);
+            self.pipeline_profile.record(&pool_types, ProfileStage::Judge, elapsed_ns(started));
+        }
+        let sig = judge_result?;
 
         let meta_c = &wl.pool_meta[&sig.pool_cheap];
         let meta_e = &wl.pool_meta[&sig.pool_expensive];
@@ -2659,6 +2849,7 @@ impl<'w> Pipeline<'w> {
         let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
         let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
 
+        let estimate_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         let res = rh_quote::prescreen::local_prescreen_estimate(
             &sig,
             &q_meta_c,
@@ -2677,6 +2868,22 @@ impl<'w> Pipeline<'w> {
             LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
         );
+        if let Some(started) = estimate_started {
+            let elapsed_ns = elapsed_ns(started);
+            let pool_types = self.pool_type_pair(&sig.pool_cheap, &sig.pool_expensive);
+            let grid_evals = res.grid_evals.len();
+            let grid_ok = res.grid_evals.values().filter(|ev| ev.reason == "OK").count();
+            self.pipeline_profile.record(&pool_types, ProfileStage::TwoLegEstimate, elapsed_ns);
+            self.pipeline_profile.record_slowest_estimate(SlowEstimateSample {
+                elapsed_ns,
+                block: sig.block_number,
+                pool_type_pair: pool_types,
+                pool_cheap: sig.pool_cheap.to_hex(),
+                pool_expensive: sig.pool_expensive.to_hex(),
+                grid_evals,
+                grid_ok,
+            });
+        }
 
         // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
         let t_after_prescreen = rh_hotpath::clock::mono_ns();
@@ -2877,6 +3084,24 @@ impl<'w> Pipeline<'w> {
 mod block_final_tests {
     use super::*;
     use crate::block_batch::{BlockBatchBuffer, BufferedLog, OfflineCorpusSeal};
+
+    #[test]
+    fn pipeline_profile_reports_exact_quantiles_and_batch_stages() {
+        let mut profile = PipelineProfile { enabled: true, ..Default::default() };
+        for ns in 1..=101 {
+            profile.record("v2+v3", ProfileStage::Candidate, ns);
+        }
+        profile.record("batch", ProfileStage::PairClosure, 250);
+        let report = profile.report();
+        assert_eq!(report["sample_count"], 102);
+        assert_eq!(report["overflow_count"], 0);
+        assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["n"], 101);
+        assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["p50_ns"], 51);
+        assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["p99_ns"], 100);
+        assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["max_ns"], 101);
+        assert_eq!(report["batch_stages"]["touched_pair_closure"]["n"], 1);
+    }
+
     fn watchlist() -> RuntimeWatchlist {
         let mut json: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
         let b = &mut json["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"];

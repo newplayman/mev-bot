@@ -307,6 +307,9 @@ pub struct CheckDeterminismArgs {
     /// Evaluation timing mode. Legacy is the default; block-final runs the offline subset driver.
     #[arg(long, value_enum)]
     pub quote_mode: Option<rh_replay::config::QuoteMode>,
+    /// Collect bounded offline Pipeline stage timings without changing replay decisions.
+    #[arg(long, default_value_t = false)]
+    pub profile_pipeline: bool,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -690,6 +693,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     // Setup pipeline in Live mode
     let replay_cfg = rh_replay::config::Config {
         quote_mode: rh_replay::config::QuoteMode::Legacy,
+        profile_pipeline: false,
         corpus: PathBuf::new(),
         oracle: None,
         watchlist: args.watchlist.clone(),
@@ -1068,6 +1072,7 @@ pub fn build_check_determinism_config(
 
     let mut cfg = rh_replay::config::Config {
         quote_mode: effective_quote_mode,
+        profile_pipeline: args.profile_pipeline,
         corpus: args.corpus,
         oracle: None,
         watchlist: args.watchlist,
@@ -1125,6 +1130,9 @@ pub fn build_check_determinism_config(
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     let (cfg, _) = build_check_determinism_config(args)?;
+    if cfg.profile_pipeline && cfg.quote_mode != rh_replay::config::QuoteMode::BlockFinal {
+        anyhow::bail!("--profile-pipeline requires --quote-mode block-final");
+    }
     if cfg.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
         rh_replay::replay::run_block_final_offline(&cfg)
             .map_err(|e| anyhow::anyhow!(e))?;
