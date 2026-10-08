@@ -20,7 +20,7 @@ Core capabilities:
    before decompression/JSON parsing. Preserve complete raw message payloads.
 6. Guard P4_WINDOW (/data/census_work/P4_WINDOW) before every request and every <=0.25s;
    immediately shut down sockets if marker appears.
-7. Enforce shared <=1 req/sec rate limiter for subscriptions and fullblock HTTP RPC (<=5 rps max).
+7. Keep startup subscriptions in a bounded burst (at most eight) so newHeads is read immediately; other runtime RPC work remains separately gated.
 8. Wait for all channels ready before starting duration countdown (>=7200s qualified overlap).
 9. Sample >=220 deterministic distributed fullblocks from 8547 HTTP in an independent thread.
 10. Bounded writer queue; fail fast on stdout close to avoid orphaned daemons.
@@ -63,6 +63,31 @@ TOPIC_V4_SWAP = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad71
 
 V2V3_SWAP_SYNC_TOPICS = [TOPIC_V2_SYNC, TOPIC_V2_SWAP, TOPIC_V3_SWAP, TOPIC_V3_SWAP_ALGEBRA]
 MAX_V4_POOLIDS_PER_FILTER = 500
+MAX_STARTUP_SUBSCRIPTIONS = 8
+
+
+def build_node_subscriptions(intersection_meta: Dict[str, Any]) -> List[Tuple[int, str, List[Any]]]:
+    """Build a bounded initial WS subscription burst, with newHeads first."""
+    subscriptions: List[Tuple[int, str, List[Any]]] = [(1, "newHeads", ["newHeads"])]
+    next_id = 2
+    v2v3_addrs = intersection_meta.get("v2v3_addresses", [])
+    if v2v3_addrs:
+        subscriptions.append((next_id, "v2v3_logs", [
+            "logs", {"address": v2v3_addrs, "topics": [V2V3_SWAP_SYNC_TOPICS]},
+        ]))
+        next_id += 1
+    v4_pool_ids = intersection_meta.get("v4_pool_ids", [])
+    for i in range(0, len(v4_pool_ids), MAX_V4_POOLIDS_PER_FILTER):
+        chunk = v4_pool_ids[i : i + MAX_V4_POOLIDS_PER_FILTER]
+        subscriptions.append((next_id, f"v4_logs_chunk_{i // MAX_V4_POOLIDS_PER_FILTER}", [
+            "logs", {"address": [V4_POOL_MANAGER_ADDRESS], "topics": [[TOPIC_V4_SWAP], chunk]},
+        ]))
+        next_id += 1
+    if len(subscriptions) > MAX_STARTUP_SUBSCRIPTIONS:
+        raise ValueError(
+            f"startup subscription count {len(subscriptions)} exceeds bounded burst {MAX_STARTUP_SUBSCRIPTIONS}"
+        )
+    return subscriptions
 
 
 # ---------------------------------------------------------------------------
@@ -590,51 +615,20 @@ class FeedStage0Collector:
             )
             self.register_socket(self.node_client.sock)
 
-            # Subscriptions list to send
-            # 1. newHeads
-            pending_acks: Dict[int, str] = {1: "newHeads"}
-            self.request_gate()
-            self.node_client.send({"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]})
-
-            # 2. V2/V3 logs (Swap and Sync incl Algebra)
-            sub_id = 2
-            v2v3_addrs = intersection_meta["v2v3_addresses"]
-            if v2v3_addrs:
-                pending_acks[sub_id] = "v2v3_logs"
-                self.request_gate()
+            # Send a bounded burst (newHeads first), then immediately enter the
+            # read loop so queued headers retain their collector arrival time.
+            subscriptions = build_node_subscriptions(intersection_meta)
+            pending_acks: Dict[int, str] = {}
+            for sub_id, stream_kind, params in subscriptions:
+                if check_p4_window(self.guard_path):
+                    raise RuntimeError("P4_WINDOW detected during startup subscriptions")
+                pending_acks[sub_id] = stream_kind
                 self.node_client.send({
                     "jsonrpc": "2.0",
                     "id": sub_id,
                     "method": "eth_subscribe",
-                    "params": [
-                        "logs",
-                        {
-                            "address": v2v3_addrs,
-                            "topics": [V2V3_SWAP_SYNC_TOPICS],
-                        },
-                    ],
+                    "params": params,
                 })
-                sub_id += 1
-
-            # 3. V4 logs (PoolManager + Swap topic0 + chunked poolId topic1)
-            v4_pool_ids = intersection_meta["v4_pool_ids"]
-            for i in range(0, len(v4_pool_ids), MAX_V4_POOLIDS_PER_FILTER):
-                chunk = v4_pool_ids[i : i + MAX_V4_POOLIDS_PER_FILTER]
-                pending_acks[sub_id] = f"v4_logs_chunk_{i // MAX_V4_POOLIDS_PER_FILTER}"
-                self.request_gate()
-                self.node_client.send({
-                    "jsonrpc": "2.0",
-                    "id": sub_id,
-                    "method": "eth_subscribe",
-                    "params": [
-                        "logs",
-                        {
-                            "address": [V4_POOL_MANAGER_ADDRESS],
-                            "topics": [[TOPIC_V4_SWAP], chunk],
-                        },
-                    ],
-                })
-                sub_id += 1
 
             subscription_map: Dict[str, str] = {}  # subscription_id -> stream_kind
 

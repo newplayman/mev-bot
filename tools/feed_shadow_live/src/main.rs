@@ -13,9 +13,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const P4_DEFAULT: &str = "/data/census_work/P4_WINDOW";
 const PIPE_BACKLOG_LIMIT: Duration = Duration::from_secs(1);
+const CHANNELS_READY_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_QUEUED_BYTES: usize = 32 * 1024 * 1024;
 const BASE_COLLECTOR: &str = include_str!("../collector_readonly.py");
 const ARBOS_PROBE: &str = include_str!("../../feed_arbos_probe/probe.py");
+fn channels_ready_timed_out(has_collector: bool, channels_ready: bool, elapsed: Duration) -> bool {
+    has_collector && !channels_ready && elapsed > CHANNELS_READY_TIMEOUT
+}
+
 const PROBE_BOOTSTRAP: &str = r#"import os,sys
 fd=sys.stdin.fileno()
 line=bytearray()
@@ -342,6 +347,26 @@ fn process_events(
         return Ok(());
     }
     loop {
+        if channels_ready_timed_out(child.is_some(), state.channels_ready, started.elapsed()) {
+            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"CHANNELS_READY_TIMEOUT","timeout_s":CHANNELS_READY_TIMEOUT.as_secs(),"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
+            if let Some(c) = child.as_mut() {
+                let _ = c.kill();
+            }
+            if let Some(p) = probe.as_mut() {
+                let _ = p.kill();
+            }
+            break;
+        }
+        if let Some((heads, age)) = state.check_head_lag(mono_ns(started)) {
+            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","head_count":heads,"age_ns":age,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
+            if let Some(c) = child.as_mut() {
+                let _ = c.kill();
+            }
+            if let Some(p) = probe.as_mut() {
+                let _ = p.kill();
+            }
+            break;
+        }
         if backlog.load(Ordering::SeqCst) {
             emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"INPUT_PIPE_BACKLOG_OVER_1S","mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
             if let Some(c) = child.as_mut() {
@@ -766,6 +791,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn channels_ready_has_bounded_startup_grace_only() {
+        assert!(!channels_ready_timed_out(
+            true,
+            false,
+            CHANNELS_READY_TIMEOUT
+        ));
+        assert!(channels_ready_timed_out(
+            true,
+            false,
+            CHANNELS_READY_TIMEOUT + Duration::from_nanos(1)
+        ));
+        assert!(!channels_ready_timed_out(
+            true,
+            true,
+            CHANNELS_READY_TIMEOUT + Duration::from_secs(1)
+        ));
+        assert!(!channels_ready_timed_out(
+            false,
+            false,
+            CHANNELS_READY_TIMEOUT + Duration::from_secs(1)
+        ));
+    }
 
     #[test]
     fn vendored_collector_has_normal_p4_guard_and_no_8547_sampler() {

@@ -260,7 +260,8 @@ pub struct ObservationState {
     actual_log_blocks: BTreeSet<u64>,
     actual_first_log_mono: BTreeMap<u64, u64>,
     internal_simulation_done_mono: BTreeMap<u64, u64>,
-    pending: BTreeMap<u64, u64>,
+    last_head_mono_ns: Option<u64>,
+    channels_ready_mono_ns: Option<u64>,
     pub same_host_clock: bool,
 }
 
@@ -275,24 +276,16 @@ impl ObservationState {
     pub fn on_event(&mut self, event: &Value, receive_mono_ns: u64) -> Result<(), String> {
         let kind = event.get("kind").and_then(Value::as_str).unwrap_or("");
         match kind {
-            "channels_ready" => self.channels_ready = true,
+            "channels_ready" => {
+                self.channels_ready = true;
+                self.channels_ready_mono_ns = Some(self.event_health_time(event, receive_mono_ns));
+            }
             "feed" => {
                 self.feed_count += 1;
-                if let (Some(seq), Some(src_mono)) = (
-                    event.get("seq").and_then(Value::as_u64),
-                    event.get("mono_ns").and_then(Value::as_u64),
-                ) {
-                    // Lag enforcement uses this runner's receive timestamp so the check
-                    // remains valid even when an offline/fake source has another clock.
-                    let _source_timestamp_is_retained = src_mono;
-                    self.pending.insert(seq, receive_mono_ns);
-                }
             }
             "head" => {
                 self.head_count += 1;
-                if let Some(block) = event.get("block_number").and_then(Value::as_u64) {
-                    self.pending.retain(|seq, _| *seq > block);
-                }
+                self.last_head_mono_ns = Some(self.event_health_time(event, receive_mono_ns));
             }
             "logs" => {
                 self.trigger_log_count = self.trigger_log_count.saturating_add(1);
@@ -327,6 +320,17 @@ impl ObservationState {
         Ok(())
     }
 
+    fn event_health_time(&self, event: &Value, receive_mono_ns: u64) -> u64 {
+        if self.same_host_clock {
+            event
+                .get("mono_ns")
+                .and_then(Value::as_u64)
+                .unwrap_or(receive_mono_ns)
+        } else {
+            receive_mono_ns
+        }
+    }
+
     /// This is diagnostic block ordering only. The current library's ArbOS
     /// gate is false, so this never records a qualified prediction or NET hit.
     pub fn record_internal_simulation_result(&mut self, result: &Value, done_mono_ns: u64) {
@@ -348,15 +352,14 @@ impl ObservationState {
     }
 
     pub fn check_head_lag(&self, now_mono_ns: u64) -> Option<(u64, u64)> {
-        self.pending
-            .iter()
-            .filter_map(|(seq, started)| {
-                now_mono_ns
-                    .checked_sub(*started)
-                    .filter(|age| *age > MAX_HEAD_LAG_NS)
-                    .map(|age| (*seq, age))
-            })
-            .min_by_key(|(_, age)| *age)
+        if !self.channels_ready {
+            return None;
+        }
+        let last_head = self.last_head_mono_ns.or(self.channels_ready_mono_ns)?;
+        now_mono_ns
+            .checked_sub(last_head)
+            .filter(|age| *age > MAX_HEAD_LAG_NS)
+            .map(|age| (self.head_count, age))
     }
 
     pub fn diagnostic_ordering_count(&self) -> Option<u64> {
@@ -500,16 +503,51 @@ mod tests {
     }
 
     #[test]
-    fn pending_feed_stops_when_head_lag_exceeds_one_second() {
+    fn pre_ready_feed_does_not_start_head_health_clock() {
         let mut state = ObservationState::new(true);
         state
             .on_event(&json!({"kind":"feed","seq":44,"mono_ns":1_000}), 2_000)
             .unwrap();
-        assert!(state.check_head_lag(1_000_002_001).is_some());
+        assert!(state.check_head_lag(1_000_002_001).is_none());
         state
-            .on_event(&json!({"kind":"head","block_number":44}), 1_000_003_000)
+            .on_event(&json!({"kind":"channels_ready"}), 1_100_000_000)
             .unwrap();
-        assert!(state.check_head_lag(2_000_000_000).is_none());
+        assert!(state.check_head_lag(2_100_000_001).is_some());
+        state
+            .on_event(&json!({"kind":"head","block_number":44}), 1_200_000_000)
+            .unwrap();
+        assert!(state.check_head_lag(2_100_000_001).is_none());
+    }
+
+    #[test]
+    fn old_head_before_ready_is_not_hidden_by_readiness() {
+        let mut state = ObservationState::new(true);
+        state.on_event(&json!({"kind":"head"}), 100).unwrap();
+        state
+            .on_event(&json!({"kind":"channels_ready"}), 2_000_000_000)
+            .unwrap();
+        assert!(state.check_head_lag(2_000_000_001).is_some());
+    }
+
+    #[test]
+    fn no_head_after_ready_trips_first_head_deadline() {
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready"}), 10)
+            .unwrap();
+        assert!(state.check_head_lag(1_000_000_011).is_some());
+    }
+
+    #[test]
+    fn collector_arrival_time_not_rust_queue_time_drives_head_health() {
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":100}), 100)
+            .unwrap();
+        state
+            .on_event(&json!({"kind":"head","mono_ns":200}), 5_000_000_000)
+            .unwrap();
+        assert!(state.check_head_lag(5_000_000_001).is_some());
     }
 
     #[test]
