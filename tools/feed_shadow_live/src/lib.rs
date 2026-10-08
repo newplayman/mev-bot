@@ -662,11 +662,12 @@ mod tests {
         state
             .on_event(&json!({"kind":"channels_ready"}), 1_100_000_000)
             .unwrap();
-        assert!(state.check_head_lag(2_100_000_001).is_some());
+        assert!(state.check_head_lag(2_100_000_001).is_none());
+        assert!(state.check_head_lag(3_100_000_001).is_some());
         state
             .on_event(&json!({"kind":"head","block_number":44}), 1_200_000_000)
             .unwrap();
-        assert!(state.check_head_lag(2_100_000_001).is_none());
+        assert!(state.check_head_lag(3_100_000_001).is_none());
     }
 
     #[test]
@@ -676,7 +677,8 @@ mod tests {
         state
             .on_event(&json!({"kind":"channels_ready"}), 2_000_000_000)
             .unwrap();
-        assert!(state.check_head_lag(2_000_000_001).is_some());
+        assert!(state.check_head_lag(2_000_000_100).is_none());
+        assert!(state.check_head_lag(2_000_000_101).is_some());
     }
 
     #[test]
@@ -685,7 +687,8 @@ mod tests {
         state
             .on_event(&json!({"kind":"channels_ready"}), 10)
             .unwrap();
-        assert!(state.check_head_lag(1_000_000_011).is_some());
+        assert!(state.check_head_lag(2_000_000_010).is_none());
+        assert!(state.check_head_lag(2_000_000_011).is_some());
     }
 
     #[test]
