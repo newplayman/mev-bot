@@ -98,7 +98,7 @@ fn make_window(item: &serde_json::Value) -> LocalTickWindow {
     }
 
     LocalTickWindow {
-        ticks,
+        ticks: ticks.into(),
         min_observed_tick: item["min"].as_i64().unwrap() as i32,
         max_observed_tick: item["max"].as_i64().unwrap() as i32,
         tick_spacing: item["ts"].as_i64().unwrap() as i32,
