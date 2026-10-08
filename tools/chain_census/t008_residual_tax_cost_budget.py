@@ -294,9 +294,9 @@ def resolve_base_quote_tokens(
     t1_is_q = t1 in q_tokens
 
     if t0_is_q and not t1_is_q:
-        return t1, t0, "RESOLVED_MAPPING"
+        return t1, t0, "direction declared/current mapping/not actual historical Base"
     elif t1_is_q and not t0_is_q:
-        return t0, t1, "RESOLVED_MAPPING"
+        return t0, t1, "direction declared/current mapping/not actual historical Base"
     elif t0_is_q and t1_is_q:
         return None, None, "UNKNOWN_BOTH_QUOTE_TOKENS"
     else:
@@ -338,13 +338,14 @@ def audit_static_tax_entry(
             "is_finite_integer_amounts": False,
         }
 
-    # 规则版本核验
-    if entry.get("rule_version") != 1:
+    # 状态核验：严格要求 status 必须为 KNOWN
+    entry_status = entry.get("status")
+    if entry_status != "KNOWN":
         return {
             "key": key,
             "key_present": True,
             "status": "UNKNOWN",
-            "detail": f"rule_version_mismatch_{entry.get('rule_version')}!=1",
+            "detail": f"status_not_known_{entry_status}",
             "deficit_bps": None,
             "probed_at_utc": entry.get("probed_at_utc"),
             "evaluated_current_age_seconds": None,
@@ -352,7 +353,22 @@ def audit_static_tax_entry(
             "is_finite_integer_amounts": False,
         }
 
-    # sent / received 有限整数核验
+    # 规则版本核验：必须为 int 且拒绝 bool (bool 为 int 子类)
+    rule_ver = entry.get("rule_version")
+    if not isinstance(rule_ver, int) or isinstance(rule_ver, bool) or rule_ver != 1:
+        return {
+            "key": key,
+            "key_present": True,
+            "status": "UNKNOWN",
+            "detail": f"rule_version_mismatch_{rule_ver}!=1",
+            "deficit_bps": None,
+            "probed_at_utc": entry.get("probed_at_utc"),
+            "evaluated_current_age_seconds": None,
+            "is_fresh": False,
+            "is_finite_integer_amounts": False,
+        }
+
+    # sent / received 有限整数核验 (sent/received integer remain audit not source equivalence)
     sent = entry.get("sent")
     recv = entry.get("received")
     is_finite_int = (
@@ -377,13 +393,14 @@ def audit_static_tax_entry(
             "is_finite_integer_amounts": False,
         }
 
+    # deficit_bps 严格要求真实有限 JSON 数值，严禁字符串（包括 '0'）与布尔类型
     raw_deficit = entry.get("deficit_bps")
-    if raw_deficit is None or isinstance(raw_deficit, bool):
+    if raw_deficit is None or isinstance(raw_deficit, (bool, str)) or not isinstance(raw_deficit, (int, float)):
         return {
             "key": key,
             "key_present": True,
             "status": "UNKNOWN",
-            "detail": "deficit_bps_not_numeric_or_is_bool",
+            "detail": "deficit_bps_not_numeric_json_number",
             "deficit_bps": None,
             "probed_at_utc": entry.get("probed_at_utc"),
             "evaluated_current_age_seconds": None,
@@ -586,7 +603,8 @@ def resolve_route_source_identity(
 ) -> Tuple[str, List[Optional[str]], List[Optional[str]]]:
     """
     审计两池的工厂与 venue 身份：
-    仅当两池均为权威标准 Uniswap V3 工厂时认证为 VERIFIED；
+    当前仅凭工厂元数据无法在无独立加密/链上证明下完成权威源身份证明（VERIFIED）；
+    将双标准 Uniswap V3 工厂标记为 UNKNOWN_METADATA_ONLY；
     其他或缺少工厂标记为 SOURCE_IDENTITY_UNVERIFIED。
     """
     f0 = meta0.get("factory")
@@ -598,7 +616,7 @@ def resolve_route_source_identity(
     f1_std = (f1 and f1.lower() == STANDARD_UNISWAP_V3_FACTORY.lower())
 
     if f0_std and f1_std:
-        status = "VERIFIED"
+        status = "UNKNOWN_METADATA_ONLY"
     else:
         status = "SOURCE_IDENTITY_UNVERIFIED"
 
@@ -885,9 +903,18 @@ def run_residual_tax_budget_pipeline(
         f"Only {bins_summary['gte_100bps']['count']} candidates exhibit L >= 100 bps."
     )
 
+    # 统计税缓存审计状态计数
+    tax_status_counts: Counter[str] = Counter()
+    for c in evaluated_candidates:
+        tax_status_counts[c["tax_observation"]["combined_base_tax_status"]] += 1
+
     tax_observation_verdict = (
-        f"NON_CONTEMPORANEOUS_CACHED_OBSERVATION: evaluated {len(evaluated_candidates)} states against static tax cache. "
+        f"STATIC_TAX_AUDIT_RESULT: evaluated {len(evaluated_candidates)} states against static tax cache (eval_utc={eval_utc.isoformat() if eval_utc else 'None'}). "
+        f"Counts: KNOWN_CLEAR={tax_status_counts['KNOWN_CLEAR']}, UNKNOWN={tax_status_counts['UNKNOWN']}, "
+        f"STALE={tax_status_counts['STALE']}, NONZERO={tax_status_counts['NONZERO']}. "
         "Cache timestamps are recorded post-block and cannot explain historical residuals. "
+        "Current factory metadata alone cannot verify source identity without attestation (labeled UNKNOWN_METADATA_ONLY). "
+        "Quote-map-based direction is hypothetical research input choice, not historical Base proof. "
         "tokenBase transfer tax gate in actual 9c source gates ONLY tokenBase across legs; double-token deficit multiplication is structurally invalid."
     )
 

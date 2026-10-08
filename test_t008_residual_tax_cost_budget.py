@@ -257,13 +257,13 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
         base, quote, status = resolve_base_quote_tokens("0xquote1", "0xasset", quote_tokens)
         self.assertEqual(base, "0xasset")
         self.assertEqual(quote, "0xquote1")
-        self.assertEqual(status, "RESOLVED_MAPPING")
+        self.assertEqual(status, "direction declared/current mapping/not actual historical Base")
 
         # 2. token1 是 quote，token0 不是 -> token0 为 base
         base, quote, status = resolve_base_quote_tokens("0xasset", "0xquote2", quote_tokens)
         self.assertEqual(base, "0xasset")
         self.assertEqual(quote, "0xquote2")
-        self.assertEqual(status, "RESOLVED_MAPPING")
+        self.assertEqual(status, "direction declared/current mapping/not actual historical Base")
 
         # 3. 两者均为 quote -> 无法确定 base，返回 UNKNOWN
         base, quote, status = resolve_base_quote_tokens("0xquote1", "0xquote2", quote_tokens)
@@ -276,7 +276,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
         self.assertEqual(status, "UNKNOWN_NEITHER_QUOTE_TOKENS")
 
     def test_static_tax_entry_auditing_and_ttl(self):
-        """测试 9c 静态税缓存条目审计：字段有限性、未来时间戳、过期时间与 eval_utc is None。"""
+        """测试 9c 静态税缓存条目审计：字段有限性、状态 KNOWN、字符串 deficit 拦截、bool rule_version 拦截。"""
         eval_now = datetime(2026, 10, 8, 12, 0, 0, tzinfo=timezone.utc)
         tax_results = {
             "0xtok|V3_POOL|0xpool": {
@@ -285,7 +285,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 1000000,
                 "deficit_bps": 0.0,
                 "probed_at_utc": "2026-10-08T10:00:00+00:00",  # 2小时前，fresh
-                "status": "OK",
+                "status": "KNOWN",
             },
             "0xtok_nonzero|V3_POOL|0xpool": {
                 "rule_version": 1,
@@ -293,7 +293,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 990000,
                 "deficit_bps": 100.0,
                 "probed_at_utc": "2026-10-08T10:00:00+00:00",
-                "status": "OK",
+                "status": "KNOWN",
             },
             "0xtok_future|V3_POOL|0xpool": {
                 "rule_version": 1,
@@ -301,7 +301,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 1000000,
                 "deficit_bps": 0.0,
                 "probed_at_utc": "2026-10-08T14:00:00+00:00",  # 未来2小时
-                "status": "OK",
+                "status": "KNOWN",
             },
             "0xtok_stale|V3_POOL|0xpool": {
                 "rule_version": 1,
@@ -309,7 +309,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 1000000,
                 "deficit_bps": 0.0,
                 "probed_at_utc": "2026-10-06T10:00:00+00:00",  # 48小时前，超过24小时TTL
-                "status": "OK",
+                "status": "KNOWN",
             },
             "0xtok_nan|V3_POOL|0xpool": {
                 "rule_version": 1,
@@ -317,7 +317,7 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 1000000,
                 "deficit_bps": float("nan"),
                 "probed_at_utc": "2026-10-08T10:00:00+00:00",
-                "status": "OK",
+                "status": "KNOWN",
             },
             "0xtok_bool|V3_POOL|0xpool": {
                 "rule_version": 1,
@@ -325,7 +325,43 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
                 "received": 1000000,
                 "deficit_bps": 0.0,
                 "probed_at_utc": "2026-10-08T10:00:00+00:00",
-                "status": "OK",
+                "status": "KNOWN",
+            },
+            # 必测变异测试用例：
+            # 1. status UNKNOWN + zero
+            "0xtok_status_unknown_zero|V3_POOL|0xpool": {
+                "rule_version": 1,
+                "sent": 1000000,
+                "received": 1000000,
+                "deficit_bps": 0.0,
+                "probed_at_utc": "2026-10-08T10:00:00+00:00",
+                "status": "UNKNOWN",
+            },
+            # 2. missing status + zero
+            "0xtok_missing_status_zero|V3_POOL|0xpool": {
+                "rule_version": 1,
+                "sent": 1000000,
+                "received": 1000000,
+                "deficit_bps": 0.0,
+                "probed_at_utc": "2026-10-08T10:00:00+00:00",
+            },
+            # 3. deficit string 0
+            "0xtok_deficit_string_0|V3_POOL|0xpool": {
+                "rule_version": 1,
+                "sent": 1000000,
+                "received": 1000000,
+                "deficit_bps": "0",
+                "probed_at_utc": "2026-10-08T10:00:00+00:00",
+                "status": "KNOWN",
+            },
+            # 4. ruleversion bool (True == 1 语法陷阱)
+            "0xtok_ruleversion_bool|V3_POOL|0xpool": {
+                "rule_version": True,
+                "sent": 1000000,
+                "received": 1000000,
+                "deficit_bps": 0.0,
+                "probed_at_utc": "2026-10-08T10:00:00+00:00",
+                "status": "KNOWN",
             },
         }
 
@@ -356,19 +392,35 @@ class TestT008ResidualTaxCostBudget(unittest.TestCase):
         res = audit_static_tax_entry(tax_results, "0xtok_bool", "V3_POOL", "0xpool", eval_now)
         self.assertEqual(res["status"], "UNKNOWN")
 
-        # 7. eval_utc 为 None 时严禁 clear，必须返回 UNKNOWN
+        # 7. status UNKNOWN + zero 必须判定为 UNKNOWN (不得放行为 clear)
+        res_unk_zero = audit_static_tax_entry(tax_results, "0xtok_status_unknown_zero", "V3_POOL", "0xpool", eval_now)
+        self.assertEqual(res_unk_zero["status"], "UNKNOWN")
+
+        # 8. missing status + zero 必须判定为 UNKNOWN
+        res_mis_zero = audit_static_tax_entry(tax_results, "0xtok_missing_status_zero", "V3_POOL", "0xpool", eval_now)
+        self.assertEqual(res_mis_zero["status"], "UNKNOWN")
+
+        # 9. deficit string '0' 必须拦截为 UNKNOWN (拒绝字符串解析)
+        res_str_zero = audit_static_tax_entry(tax_results, "0xtok_deficit_string_0", "V3_POOL", "0xpool", eval_now)
+        self.assertEqual(res_str_zero["status"], "UNKNOWN")
+
+        # 10. rule_version 为 bool True 必须拦截为 UNKNOWN
+        res_bool_rule = audit_static_tax_entry(tax_results, "0xtok_ruleversion_bool", "V3_POOL", "0xpool", eval_now)
+        self.assertEqual(res_bool_rule["status"], "UNKNOWN")
+
+        # 11. eval_utc 为 None 时严禁 clear，必须返回 UNKNOWN
         res_no_eval = audit_static_tax_entry(tax_results, "0xtok", "V3_POOL", "0xpool", None)
         self.assertEqual(res_no_eval["status"], "UNKNOWN")
         self.assertIn("eval_utc_none_cannot_clear", res_no_eval["detail"])
 
     def test_source_identity_resolution(self):
-        """测试池身份认证：双池标准 V3 认证为 VERIFIED，其他为 SOURCE_IDENTITY_UNVERIFIED。"""
+        """测试池身份认证：无独立证明时标准工厂仅标 UNKNOWN_METADATA_ONLY，其他为 SOURCE_IDENTITY_UNVERIFIED。"""
         meta_std = {"factory": STANDARD_UNISWAP_V3_FACTORY, "venue": "uniswap_v3"}
         meta_other = {"factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3", "venue": "pancakeswap_v3"}
 
-        # 双标准池
+        # 双标准池：仅凭工厂元数据无独立认证时标 UNKNOWN_METADATA_ONLY
         status, factories, venues = resolve_route_source_identity(meta_std, meta_std)
-        self.assertEqual(status, "VERIFIED")
+        self.assertEqual(status, "UNKNOWN_METADATA_ONLY")
 
         # 混合池
         status, factories, venues = resolve_route_source_identity(meta_std, meta_other)
