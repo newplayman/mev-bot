@@ -123,3 +123,4 @@
 - R008 fd6445c9/21e09dcb已核合并；二级固定host/hash/resource/cursor allowlist diff与两mock复跑通过（2 passed）。实际factory summary74unique/uint64、token6条cursor null仅sender收WETH、Morpho page4 50日志/Liquidate0/next cursor仍有已读。新增500只一次不重试，native覆盖不足；Base402覆盖裁决更正首段，有限采样完成不标来源阻塞。
 - R009/R010 Base f8842236实际probe index/报告已读并合并：四provider均未取10k logs（含2个health阶段失败），100k未测，不写成功cap。TPDA官方源码文档4c384589已核合，条件fixed-lot threshold不证明历史source余额可达，不能把单笔3秒换成整体竞争饱和。
 - Base 0c838453实际curve artifact summary与报告已读/合并：373预测匹配、0 mismatch、20pair最新period读取，T按pair13/2/5（早消息12/2/6手数误报已纠）；373匹配中22floor/351非floor。OP分层50 summary已读，49curve/50fee match与34sender-eventdiff一致，反事实fixed-lot延迟不当成真实可达。
+- R010 cd2279b8初验数值分析发现P90索引取成P91及floor/同秒边界缺失（源research/base/analyze_op_r010.py、旧输出P90 delay14362），记本任务luna有效验收失败1次；920bb45f修复后root实际两项独立已知结果/边界测试2 passed。原命令输出已读，正确P90 delay13048、严格subset34净WETH P90 3032966088166140raw，完整净USD未知；修复SHA已合并，采集不停止。
