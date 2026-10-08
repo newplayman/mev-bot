@@ -61,19 +61,23 @@ def test_actual_producer_schema_dedups_route_qb_and_uses_verified_common_window(
 
 def test_duplicate_terminal_conflict_is_counted_and_epoch_clock_does_not_qualify():
     candidate = producer_candidate()
-    candidate["timing_info"] = {"event_receipt_utc": "2026-10-08T00:00:00Z", "next_head_received_epoch_s": 1_900_000_000}
     conflicting = producer_candidate(candidate_id="second", qb1_mutually_exclusive_status="QB1_UNPROFITABLE")
+    epoch_only = producer_candidate(candidate_id="epoch", route_id="route-y", canonical_block_hash="0xqbhash2")
+    epoch_only["timing_info"] = {"event_receipt_utc": "2026-10-08T00:00:00Z", "next_head_received_epoch_s": 1_900_000_000}
     rows = [
         control("s", "READY", 1_000_000_000),
         control("s", "END", 3_000_000_000),
         ("capture.jsonl", {"stream_id": "s", **candidate}),
         ("capture.jsonl", {"stream_id": "s", **conflicting}),
+        ("capture.jsonl", {"stream_id": "s", **epoch_only}),
     ]
     result = analyze_records(rows, required_streams=["s"])
     assert result.duplicate_conflict_count == 1
     assert result.forward_qualified_count == 0
     assert result.late_or_unknown_timing_count == 1
+    assert result.gross_positive_qb1_count == 0
     assert result.qb1_math_rate_denominator == 0
+    assert result.candidate_outcomes[0]["status"] == "CONFLICTING_DUPLICATE_TERMINAL"
 
 
 def test_controls_are_not_candidates_and_unverified_raw_span_stays_diagnostic_only():

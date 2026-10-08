@@ -270,6 +270,7 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
 
     # Route + canonical q_b identity dedup. Different final states on a duplicate key are conflicts.
     unique: dict[tuple[str, str], dict[str, Any]] = {}
+    conflicting_keys: set[tuple[str, str]] = set()
     for _, rec in candidates:
         key = _candidate_key(rec)
         if key is None:
@@ -278,6 +279,7 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
             summary.duplicate_rows += 1
             if _candidate_fingerprint(unique[key]) != _candidate_fingerprint(rec):
                 summary.duplicate_conflict_count += 1
+                conflicting_keys.add(key)
             continue
         unique[key] = rec
     summary.unique_route_qb = len(unique)
@@ -286,6 +288,12 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
     gross: dict[str, int] = {}
     outcomes = []
     for (route, qb), rec in unique.items():
+        if (route, qb) in conflicting_keys:
+            terminal_missing += 1
+            outcomes.append({"route_id": route, "qb_identity": qb,
+                             "status": "CONFLICTING_DUPLICATE_TERMINAL",
+                             "eligible": None, "timing": "UNKNOWN_CONFLICT"})
+            continue
         eligible = _eligible(rec)
         term = _status_terminal(rec)
         timing = _timing_status(rec)
