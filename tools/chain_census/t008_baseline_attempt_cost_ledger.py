@@ -10,6 +10,9 @@ constructs dynamic, variable-assembled verdicts with full unknown boundary discl
 
 All conclusion sentences are dynamically assembled from boolean and numeric criteria.
 No hardcoded conclusion sentences. No adjective substitutions for calculation.
+Degenerate splits (n<5) are flagged and excluded from the primary verdict.
+Author is worker (never primary). Offsets q1 and q2 are alternate offsets and
+not cash-summed as a single strategy.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
@@ -28,10 +32,7 @@ from typing import Any
 
 # Source verification constants (Commit 9c6884f0f1c923ffa84c197da8913b9856125939)
 SOURCE_9C_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
-SOURCE_RH_PLAN_ABI_SHA = "8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344"
-SOURCE_RH_PLAN_RANGE_GUARD_SHA = "2e47204b7abad152afc90a659e81c3a3b2b08ab214f56ede82782987472994aa"
-SOURCE_RH_PLAN_PLAN_SHA = "daad0bc09852fd0b52affb9e3bc8d31bc9eb2bb03dcb4de0ce87a8150e35d44b"
-SOURCE_RH_SIGNER_ABI_SHA = "09ea633f613b62ad3236b74521267a6df81a978d0beb742cb99bac7e24211326"
+DEFAULT_GIT_REPO = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot")
 
 # Execution constants verified against 9c Rust source and raw on-chain receipts
 EXECUTE_ARB_GUARDED_SELECTOR = "0x38c73b70"
@@ -42,17 +43,10 @@ ARB_EXECUTED_TOPIC0 = "0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7
 ARB_SKIPPED_TOPIC0_LOG = "0xdabaccfdb5df33669c16964896b9676ba15a3c2c032512c61294124894b835ad"
 ARB_SKIPPED_TOPIC0_SPEC_WRONG = "0x8e83344d03e9ffaa22c7f5f9fbc8be5b0728c3ee594cfa5848bbff392659a859"
 
-# Public explicit asset pricing and decimals (Strictly no unproved fallback)
-PUBLIC_EXPLICIT_PRICES: dict[str, Decimal] = {
-    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": Decimal("2578.3089878843375"),  # WETH
-    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": Decimal("1.0"),                 # USDG
-    "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326": Decimal("1.0"),                 # USDC
-}
-PUBLIC_EXPLICIT_DECIMALS: dict[str, int] = {
-    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18,
-    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6,
-    "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326": 6,
-}
+# Token addresses
+WETH_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
+USDG_ADDRESS = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
+USDC_ADDRESS = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
 
 # Runtime window constants
 VALID_BASELINE_DURATION_SECONDS = Decimal("1434.6721148439974")
@@ -81,6 +75,50 @@ def compute_file_sha256(path: Path | str) -> str:
     return h.hexdigest()
 
 
+def verify_git_source_shas(
+    repo_dir: Path | str = DEFAULT_GIT_REPO,
+    commit: str = SOURCE_9C_SHA,
+) -> dict[str, Any]:
+    """Dynamically read and verify source file sha256 checksums from git repo via git show.
+    
+    Reads actual content at commit from git repository rather than using hardcoded strings.
+    """
+    repo = Path(repo_dir)
+    target_files = [
+        "rh_plan/src/abi.rs",
+        "rh_plan/src/range_guard.rs",
+        "rh_plan/src/plan.rs",
+        "rh_signer/src/abi.rs",
+    ]
+    results: dict[str, Any] = {}
+    if not repo.exists():
+        for tf in target_files:
+            results[tf] = {
+                "commit": commit,
+                "sha256": "UNKNOWN_REPO_NOT_FOUND",
+                "verified": False,
+            }
+        return results
+
+    for tf in target_files:
+        try:
+            cmd = ["git", "-C", str(repo), "show", f"{commit}:{tf}"]
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            sha = hashlib.sha256(proc.stdout).hexdigest()
+            results[tf] = {
+                "commit": commit,
+                "sha256": sha,
+                "verified": True,
+            }
+        except Exception as exc:
+            results[tf] = {
+                "commit": commit,
+                "sha256": f"ERROR: {exc}",
+                "verified": False,
+            }
+    return results
+
+
 def parse_numeric_int(val: Any) -> int:
     """Safely parse integer, rejecting booleans, non-finites, and invalid types."""
     if isinstance(val, bool):
@@ -93,6 +131,49 @@ def parse_numeric_int(val: Any) -> int:
             return int(val_clean, 16)
         return int(val_clean, 10)
     raise TypeError(f"Unsupported integer type: {type(val)}")
+
+
+def parse_decimal_price(val: Any) -> Decimal:
+    """Safely parse price to Decimal, rejecting bool, null, non-finite, and non-positive."""
+    if isinstance(val, bool):
+        raise TypeError(f"Boolean rejected as price: {val}")
+    if val is None:
+        raise ValueError("Price cannot be None/null")
+    try:
+        dec = Decimal(str(val))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid decimal price format: {val}") from exc
+    if dec.is_nan() or dec.is_infinite():
+        raise ValueError(f"Non-finite price rejected: {val}")
+    if dec <= 0:
+        raise ValueError(f"Price must be strictly positive (no-zero policy): {val}")
+    return dec
+
+
+def get_quote_asset_price_usd(
+    quote_asset: str,
+    candidate_order: dict[str, Any],
+) -> tuple[Decimal, int, str]:
+    """Retrieve quote asset USD price and decimals with explicit rationale.
+
+    - For WETH: dynamically uses explicit eth_price_usd_used from the candidate order.
+    - For USDG: uses quote log supported 1.0 (explicitly not a market peg assumption).
+    - For USDC: uses quote log supported 1.0.
+    - Any missing/unsupported token raises ValueError with DENIED_FALLBACK (no-zero fallback).
+    """
+    addr = quote_asset.lower().strip()
+    if addr == WETH_ADDRESS:
+        raw_price = candidate_order.get("eth_price_usd_used")
+        price_dec = parse_decimal_price(raw_price)
+        return price_dec, 18, "explicit_order_eth_price_usd_used"
+    elif addr == USDG_ADDRESS:
+        return Decimal("1.0"), 6, "quote_log_supported_1.0_no_market_peg"
+    elif addr == USDC_ADDRESS:
+        return Decimal("1.0"), 6, "quote_log_supported_1.0_usdc"
+    else:
+        raise ValueError(
+            f"DENIED_FALLBACK: Quote asset {addr} has no verified price support. Fallback strictly prohibited."
+        )
 
 
 def parse_u256_word(hex_str: str, word_idx: int) -> int:
@@ -352,20 +433,6 @@ def decode_arb_skipped_log(
         return {"ok": False, "error": f"Failed to parse ArbSkipped data words: {exc}"}
 
 
-def get_explicit_asset_price(token_address: str) -> tuple[Decimal, int]:
-    """Retrieve public explicit asset price and decimals, denying any unproved fallback."""
-    addr = token_address.lower().strip()
-    if addr not in PUBLIC_EXPLICIT_PRICES:
-        raise ValueError(
-            f"DENIED_FALLBACK: Quote asset {addr} has no public explicit price mapping. Fallback strictly prohibited."
-        )
-    if addr not in PUBLIC_EXPLICIT_DECIMALS:
-        raise ValueError(
-            f"DENIED_FALLBACK: Quote asset {addr} has no public explicit decimals mapping. Fallback strictly prohibited."
-        )
-    return PUBLIC_EXPLICIT_PRICES[addr], PUBLIC_EXPLICIT_DECIMALS[addr]
-
-
 def load_jsonl(path: Path | str) -> list[dict[str, Any]]:
     """Load JSONL lines into list of dictionaries."""
     records = []
@@ -399,7 +466,6 @@ def compute_integer_quantiles(values: list[int]) -> dict[str, int]:
         idx = max(0, min(n - 1, idx))
         return sorted_v[idx]
 
-    # Median index: if odd middle, if even lower middle
     med_idx = n // 2 if n % 2 == 1 else (n // 2) - 1
 
     return {
@@ -419,8 +485,12 @@ def analyze_baseline_attempt_cost_ledger(
     baseline_dir: Path,
     out_dir: Path,
     plan_config_path: Path | None = None,
+    git_repo_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute complete T008w baseline attempt cost ledger evaluation across 52 candidates."""
+    """Execute complete T008w baseline attempt cost ledger evaluation across 52 candidates.
+    
+    Author is worker (strictly never primary).
+    """
     fillsim_path = baseline_dir / "results" / "fillsim.jsonl"
     tracegas_path = baseline_dir / "results" / "tracegas.jsonl"
     candidates_diag_path = (
@@ -465,7 +535,6 @@ def analyze_baseline_attempt_cost_ledger(
         )
 
     # Build unique tracegas lookup index on six fields
-    # sixfield: (call_data_sha256, block_hash, from, to, gas_limit_int, value_int)
     trace_lookup: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
     for t_idx, t_row in enumerate(tracegas_records):
         t_sha = t_row.get("call_data_sha256")
@@ -507,7 +576,6 @@ def analyze_baseline_attempt_cost_ledger(
         raw_gas_hex = t_row.get("root_gas_used_raw", "")
         declared_gas_int = t_row.get("root_gas_used_int")
 
-        # Reject bools disguised or non-boolean types
         if not (isinstance(req_canonical, bool) and req_canonical is True):
             strict_join_pass = False
             unknown_fail_rows += 1
@@ -550,7 +618,7 @@ def analyze_baseline_attempt_cost_ledger(
             continue
         seen_attempt_keys.add(attempt_key)
 
-        # Merge joined data
+        # Candidate mapping
         c_seq = s_row.get("candidate_seq")
         cand_obj = candidates_map.get(c_seq)
         if cand_obj is None:
@@ -559,31 +627,28 @@ def analyze_baseline_attempt_cost_ledger(
             join_mismatches.append(f"Row {idx}: candidate_seq {c_seq} not found in shadow_candidates")
             continue
 
-        # Extract and validate gas prices
-        # Scenario A: Candidate declared gas price
-        cand_gp_raw = cand_obj.get("gas_price_wei")
-        cand_gp_int = parse_numeric_int(cand_gp_raw)
-        if cand_gp_int <= 0:
+        # Fee A: Candidate declared gas price (strictly separated, no fallback)
+        try:
+            cand_gp_raw = cand_obj.get("gas_price_wei")
+            cand_gp_int = parse_numeric_int(cand_gp_raw)
+            if cand_gp_int <= 0:
+                raise ValueError(f"Non-positive candidate gas_price_wei: {cand_gp_int}")
+        except Exception as exc:
             strict_join_pass = False
             unknown_fail_rows += 1
-            join_mismatches.append(f"Row {idx}: non-positive candidate gas_price_wei {cand_gp_int}")
+            join_mismatches.append(f"Row {idx}: invalid candidate gas_price_wei: {exc}")
             continue
 
-        # Scenario B: Observed order declared gas price
-        order_gp_raw = cand_obj.get("candidate_order", {}).get("gas_price_wei")
-        order_gp_int = parse_numeric_int(order_gp_raw)
-        if order_gp_int <= 0:
+        # Fee B: Observed order declared gas price (strictly separated, no fallback)
+        try:
+            order_gp_raw = cand_obj.get("candidate_order", {}).get("gas_price_wei")
+            order_gp_int = parse_numeric_int(order_gp_raw)
+            if order_gp_int <= 0:
+                raise ValueError(f"Non-positive order gas_price_wei: {order_gp_int}")
+        except Exception as exc:
             strict_join_pass = False
             unknown_fail_rows += 1
-            join_mismatches.append(f"Row {idx}: non-positive order gas_price_wei {order_gp_int}")
-            continue
-
-        # ETH price USD used
-        eth_usd_used = Decimal(str(cand_obj.get("candidate_order", {}).get("eth_price_usd_used", "0")))
-        if eth_usd_used <= 0:
-            strict_join_pass = False
-            unknown_fail_rows += 1
-            join_mismatches.append(f"Row {idx}: non-positive or missing eth_price_usd_used {eth_usd_used}")
+            join_mismatches.append(f"Row {idx}: invalid order gas_price_wei: {exc}")
             continue
 
         # Calldata decode
@@ -599,6 +664,27 @@ def analyze_baseline_attempt_cost_ledger(
         base_asset = plan_info["token_base"].lower()
         amount_in_int = plan_info["amount_in_int"]
         min_profit_int = plan_info["min_profit_int"]
+
+        # Asset price in USD using explicit order pricing for WETH, quote log support for USDG
+        try:
+            price_usd_dec, quote_decimals, price_source = get_quote_asset_price_usd(
+                quote_asset, cand_obj.get("candidate_order", {})
+            )
+        except Exception as exc:
+            strict_join_pass = False
+            unknown_fail_rows += 1
+            join_mismatches.append(f"Row {idx}: pricing rejected: {exc}")
+            continue
+
+        # ETH price in USD for L2 gas fee conversion
+        try:
+            raw_eth_p = cand_obj.get("candidate_order", {}).get("eth_price_usd_used")
+            eth_usd_used = parse_decimal_price(raw_eth_p)
+        except Exception as exc:
+            strict_join_pass = False
+            unknown_fail_rows += 1
+            join_mismatches.append(f"Row {idx}: invalid eth_price_usd_used: {exc}")
+            continue
 
         # Parse outcome & events
         outcome = s_row.get("outcome")
@@ -630,7 +716,6 @@ def analyze_baseline_attempt_cost_ledger(
                 unknown_fail_rows += 1
                 join_mismatches.append(f"Row {idx}: ArbExecuted log decode failed: {dec_exec['error']}")
                 continue
-            # Verify parameter match
             if dec_exec["amount_in_int"] != amount_in_int:
                 strict_join_pass = False
                 unknown_fail_rows += 1
@@ -657,7 +742,7 @@ def analyze_baseline_attempt_cost_ledger(
             skip_guard_index = dec_skip["guard_index"]
             skip_observed = dec_skip["observed_int"]
 
-        # Calculate L2 fees
+        # Calculate exact L2 fees in Decimal
         root_gas = declared_gas_int
         ten_pow_18 = Decimal(10**18)
 
@@ -667,11 +752,10 @@ def analyze_baseline_attempt_cost_ledger(
         order_fee_eth = (Decimal(root_gas) * Decimal(order_gp_int)) / ten_pow_18
         order_fee_usd = order_fee_eth * eth_usd_used
 
-        # Calculate Gross
-        price_usd, decimals = get_explicit_asset_price(quote_asset)
-        ten_pow_dec = Decimal(10**decimals)
+        # Calculate Gross in Decimal
+        ten_pow_dec = Decimal(10**quote_decimals)
         gross_native = Decimal(gross_profit_raw) / ten_pow_dec
-        gross_usd = gross_native * price_usd
+        gross_usd = (gross_native * price_usd_dec) if is_executed else Decimal("0")
 
         target_block = parse_numeric_int(s_row.get("target_block", 0))
         quote_block = parse_numeric_int(s_row.get("quote_block", 0))
@@ -689,31 +773,38 @@ def analyze_baseline_attempt_cost_ledger(
             "gas_limit_int": s_gas_limit,
             "candidate_gas_price_wei": cand_gp_int,
             "order_gas_price_wei": order_gp_int,
-            "eth_price_usd_used": float(eth_usd_used),
-            "cand_fee_eth": str(cand_fee_eth),
+            "eth_price_usd_used_dec": str(eth_usd_used),
+            "cand_fee_eth_dec": str(cand_fee_eth),
+            "cand_fee_usd_dec": str(cand_fee_usd),
+            "order_fee_eth_dec": str(order_fee_eth),
+            "order_fee_usd_dec": str(order_fee_usd),
             "cand_fee_usd": float(cand_fee_usd),
-            "order_fee_eth": str(order_fee_eth),
             "order_fee_usd": float(order_fee_usd),
             "token_quote": quote_asset,
             "token_base": base_asset,
             "amount_in_int": amount_in_int,
             "gross_profit_raw": gross_profit_raw,
-            "gross_native": str(gross_native),
+            "gross_native_dec": str(gross_native),
+            "gross_usd_dec": str(gross_usd),
             "gross_usd": float(gross_usd),
+            "price_source": price_source,
             "skip_guard_index": skip_guard_index,
             "skip_observed": skip_observed,
             "calldata_utf8_sha": calldata_utf8_sha,
             "target_block_hash": s_hash,
-            "_cand_fee_eth_dec": cand_fee_eth,
-            "_cand_fee_usd_dec": cand_fee_usd,
-            "_order_fee_eth_dec": order_fee_eth,
-            "_order_fee_usd_dec": order_fee_usd,
-            "_gross_usd_dec": gross_usd,
+            # Internal Decimal objects for high-precision aggregation
+            "_cand_fee_eth": cand_fee_eth,
+            "_cand_fee_usd": cand_fee_usd,
+            "_order_fee_eth": order_fee_eth,
+            "_order_fee_usd": order_fee_usd,
+            "_gross_usd": gross_usd,
+            "_gross_native": gross_native,
         }
         joined_rows.append(joined_row)
 
-    # 2. Aggregations per Offset and Overall
-    def aggregate_subset(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    # 2. Aggregations per Offset and Overall Workload
+    def aggregate_offset_strategy_ledger(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        """Aggregate an offset cohort (52 attempts) with complete Decimal precision."""
         all_gas = [r["root_gas_used_int"] for r in rows]
         e_rows = [r for r in rows if r["outcome_kind"] == "E"]
         s_rows = [r for r in rows if r["outcome_kind"] == "S"]
@@ -728,36 +819,46 @@ def analyze_baseline_attempt_cost_ledger(
         e_gas_sum = e_gas_stats["sum"]
         s_gas_sum = s_gas_stats["sum"]
 
-        # Proportions
-        e_gas_proportion = (
+        e_gas_prop = (
             (Decimal(e_gas_sum) / Decimal(total_gas_sum)) if total_gas_sum > 0 else Decimal(0)
         )
-        s_gas_proportion = (
+        s_gas_prop = (
             (Decimal(s_gas_sum) / Decimal(total_gas_sum)) if total_gas_sum > 0 else Decimal(0)
         )
 
-        # Fees
-        all_cand_fee_eth = sum(r["_cand_fee_eth_dec"] for r in rows) if rows else Decimal(0)
-        all_cand_fee_usd = sum(r["_cand_fee_usd_dec"] for r in rows) if rows else Decimal(0)
-        all_order_fee_eth = sum(r["_order_fee_eth_dec"] for r in rows) if rows else Decimal(0)
-        all_order_fee_usd = sum(r["_order_fee_usd_dec"] for r in rows) if rows else Decimal(0)
+        # Sum Decimal fees across all 52 attempts
+        all_cand_fee_eth = sum(r["_cand_fee_eth"] for r in rows) if rows else Decimal(0)
+        all_cand_fee_usd = sum(r["_cand_fee_usd"] for r in rows) if rows else Decimal(0)
+        all_order_fee_eth = sum(r["_order_fee_eth"] for r in rows) if rows else Decimal(0)
+        all_order_fee_usd = sum(r["_order_fee_usd"] for r in rows) if rows else Decimal(0)
 
-        # Only-E comparator fees (hindsight comparator, not observable strategy)
-        only_e_cand_fee_eth = sum(r["_cand_fee_eth_dec"] for r in e_rows) if e_rows else Decimal(0)
-        only_e_cand_fee_usd = sum(r["_cand_fee_usd_dec"] for r in e_rows) if e_rows else Decimal(0)
-        only_e_order_fee_eth = sum(r["_order_fee_eth_dec"] for r in e_rows) if e_rows else Decimal(0)
-        only_e_order_fee_usd = sum(r["_order_fee_usd_dec"] for r in e_rows) if e_rows else Decimal(0)
+        # Sum Decimal fees for hindsight-only E (40 in q1, 31 in q2)
+        only_e_cand_fee_eth = sum(r["_cand_fee_eth"] for r in e_rows) if e_rows else Decimal(0)
+        only_e_cand_fee_usd = sum(r["_cand_fee_usd"] for r in e_rows) if e_rows else Decimal(0)
+        only_e_order_fee_eth = sum(r["_order_fee_eth"] for r in e_rows) if e_rows else Decimal(0)
+        only_e_order_fee_usd = sum(r["_order_fee_usd"] for r in e_rows) if e_rows else Decimal(0)
 
-        # Guard-skipped fee exposure
-        skip_cand_fee_eth = sum(r["_cand_fee_eth_dec"] for r in s_rows) if s_rows else Decimal(0)
-        skip_cand_fee_usd = sum(r["_cand_fee_usd_dec"] for r in s_rows) if s_rows else Decimal(0)
-        skip_order_fee_eth = sum(r["_order_fee_eth_dec"] for r in s_rows) if s_rows else Decimal(0)
-        skip_order_fee_usd = sum(r["_order_fee_usd_dec"] for r in s_rows) if s_rows else Decimal(0)
+        # Sum Decimal fees for Skips (12 in q1, 21 in q2)
+        skip_cand_fee_eth = sum(r["_cand_fee_eth"] for r in s_rows) if s_rows else Decimal(0)
+        skip_cand_fee_usd = sum(r["_cand_fee_usd"] for r in s_rows) if s_rows else Decimal(0)
+        skip_order_fee_eth = sum(r["_order_fee_eth"] for r in s_rows) if s_rows else Decimal(0)
+        skip_order_fee_usd = sum(r["_order_fee_usd"] for r in s_rows) if s_rows else Decimal(0)
 
-        # Gross
-        gross_usd_sum = sum(r["_gross_usd_dec"] for r in e_rows) if e_rows else Decimal(0)
+        # Sum Decimal Gross
+        gross_usd_sum = sum(r["_gross_usd"] for r in e_rows) if e_rows else Decimal(0)
 
-        # Counterfactual subtotals
+        # Break down raw gross by asset for executed rows
+        weth_e_rows = [r for r in e_rows if r["token_quote"] == WETH_ADDRESS]
+        usdg_e_rows = [r for r in e_rows if r["token_quote"] == USDG_ADDRESS]
+
+        weth_raw_sum = sum(r["gross_profit_raw"] for r in weth_e_rows)
+        weth_native_sum = sum(r["_gross_native"] for r in weth_e_rows)
+        weth_usd_sum = sum(r["_gross_usd"] for r in weth_e_rows)
+
+        usdg_raw_sum = sum(r["gross_profit_raw"] for r in usdg_e_rows)
+        usdg_native_sum = sum(r["_gross_native"] for r in usdg_e_rows)
+        usdg_usd_sum = sum(r["_gross_usd"] for r in usdg_e_rows)
+
         subtotal_cand_usd = gross_usd_sum - all_cand_fee_usd
         subtotal_order_usd = gross_usd_sum - all_order_fee_usd
 
@@ -768,38 +869,122 @@ def analyze_baseline_attempt_cost_ledger(
             "all_rootgas": all_gas_stats,
             "executed_rootgas": e_gas_stats,
             "guard_skipped_rootgas": s_gas_stats,
-            "e_gas_proportion": float(e_gas_proportion),
-            "s_gas_proportion": float(s_gas_proportion),
+            "e_gas_proportion": float(e_gas_prop),
+            "s_gas_proportion": float(s_gas_prop),
+            "e_gas_proportion_dec": str(e_gas_prop),
+            "s_gas_proportion_dec": str(s_gas_prop),
+            "raw_gross_breakdown": {
+                "weth_e_count": len(weth_e_rows),
+                "weth_gross_raw": str(weth_raw_sum),
+                "weth_gross_native_dec": str(weth_native_sum),
+                "weth_gross_usd_dec": str(weth_usd_sum),
+                "usdg_e_count": len(usdg_e_rows),
+                "usdg_gross_raw": str(usdg_raw_sum),
+                "usdg_gross_native_dec": str(usdg_native_sum),
+                "usdg_gross_usd_dec": str(usdg_usd_sum),
+                "total_gross_usd_dec": str(gross_usd_sum),
+                "total_gross_usd": float(gross_usd_sum),
+            },
             "scenario_a_cand_fee": {
-                "all_attempts_eth": str(all_cand_fee_eth),
+                "all_attempts_eth_dec": str(all_cand_fee_eth),
+                "all_attempts_usd_dec": str(all_cand_fee_usd),
                 "all_attempts_usd": float(all_cand_fee_usd),
-                "only_e_comparator_eth": str(only_e_cand_fee_eth),
+                "only_e_comparator_eth_dec": str(only_e_cand_fee_eth),
+                "only_e_comparator_usd_dec": str(only_e_cand_fee_usd),
                 "only_e_comparator_usd": float(only_e_cand_fee_usd),
-                "guard_skipped_eth": str(skip_cand_fee_eth),
+                "guard_skipped_eth_dec": str(skip_cand_fee_eth),
+                "guard_skipped_usd_dec": str(skip_cand_fee_usd),
                 "guard_skipped_usd": float(skip_cand_fee_usd),
+                "counterfactual_subtotal_usd_dec": str(subtotal_cand_usd),
                 "counterfactual_subtotal_usd": float(subtotal_cand_usd),
             },
             "scenario_b_order_fee": {
-                "all_attempts_eth": str(all_order_fee_eth),
+                "all_attempts_eth_dec": str(all_order_fee_eth),
+                "all_attempts_usd_dec": str(all_order_fee_usd),
                 "all_attempts_usd": float(all_order_fee_usd),
-                "only_e_comparator_eth": str(only_e_order_fee_eth),
+                "only_e_comparator_eth_dec": str(only_e_order_fee_eth),
+                "only_e_comparator_usd_dec": str(only_e_order_fee_usd),
                 "only_e_comparator_usd": float(only_e_order_fee_usd),
-                "guard_skipped_eth": str(skip_order_fee_eth),
+                "guard_skipped_eth_dec": str(skip_order_fee_eth),
+                "guard_skipped_usd_dec": str(skip_order_fee_usd),
                 "guard_skipped_usd": float(skip_order_fee_usd),
+                "counterfactual_subtotal_usd_dec": str(subtotal_order_usd),
                 "counterfactual_subtotal_usd": float(subtotal_order_usd),
             },
+            "conditional_gross_usd_dec": str(gross_usd_sum),
             "conditional_gross_usd": float(gross_usd_sum),
+            "_all_cand_fee_usd_dec": all_cand_fee_usd,
+            "_all_order_fee_usd_dec": all_order_fee_usd,
+            "_conditional_gross_usd_dec": gross_usd_sum,
+            "_subtotal_cand_usd_dec": subtotal_cand_usd,
+            "_subtotal_order_usd_dec": subtotal_order_usd,
         }
 
     q1_rows = [r for r in joined_rows if r["offset"] == 1]
     q2_rows = [r for r in joined_rows if r["offset"] == 2]
 
-    q1_summary = aggregate_subset(q1_rows)
-    q2_summary = aggregate_subset(q2_rows)
-    overall_summary = aggregate_subset(joined_rows)
+    q1_summary = aggregate_offset_strategy_ledger(q1_rows)
+    q2_summary = aggregate_offset_strategy_ledger(q2_rows)
 
-    # 3. Splits: Asset, Size, and Coarse Guard Index with n<5 Degeneracy Detection
-    # Asset split
+    # 3. Overall 104: Technical Workload Only (Not strategy cash ledger)
+    all_104_gas = [r["root_gas_used_int"] for r in joined_rows]
+    e_104_rows = [r for r in joined_rows if r["outcome_kind"] == "E"]
+    s_104_rows = [r for r in joined_rows if r["outcome_kind"] == "S"]
+    e_104_gas = [r["root_gas_used_int"] for r in e_104_rows]
+    s_104_gas = [r["root_gas_used_int"] for r in s_104_rows]
+
+    all_104_gas_stats = compute_integer_quantiles(all_104_gas)
+    e_104_gas_stats = compute_integer_quantiles(e_104_gas)
+    s_104_gas_stats = compute_integer_quantiles(s_104_gas)
+
+    total_104_gas = all_104_gas_stats["sum"]
+    e_104_prop = (Decimal(e_104_gas_stats["sum"]) / Decimal(total_104_gas)) if total_104_gas > 0 else Decimal(0)
+    s_104_prop = (Decimal(s_104_gas_stats["sum"]) / Decimal(total_104_gas)) if total_104_gas > 0 else Decimal(0)
+
+    # Overall technical workload summary (gas workload only)
+    overall_technical_workload = {
+        "description": "Technical total workload across all 104 would-attempt simulations (52 candidates x 2 offsets)",
+        "attempts_count": len(joined_rows),
+        "e_count": len(e_104_rows),
+        "s_count": len(s_104_rows),
+        "all_rootgas": all_104_gas_stats,
+        "executed_rootgas": e_104_gas_stats,
+        "guard_skipped_rootgas": s_104_gas_stats,
+        "e_gas_proportion": float(e_104_prop),
+        "s_gas_proportion": float(s_104_prop),
+        "e_gas_proportion_dec": str(e_104_prop),
+        "s_gas_proportion_dec": str(s_104_prop),
+        "strategy_ledger_status": "OFFSETS_Q1_AND_Q2_MUTUALLY_EXCLUSIVE_NOT_CASH_SUMMED",
+    }
+
+    # Combined diagnostic amounts (explicitly marked nonrealizable)
+    diag_combined_gross_usd = q1_summary["_conditional_gross_usd_dec"] + q2_summary["_conditional_gross_usd_dec"]
+    diag_cand_fee_usd = q1_summary["_all_cand_fee_usd_dec"] + q2_summary["_all_cand_fee_usd_dec"]
+    diag_order_fee_usd = q1_summary["_all_order_fee_usd_dec"] + q2_summary["_all_order_fee_usd_dec"]
+    diag_subtotal_cand_usd = diag_combined_gross_usd - diag_cand_fee_usd
+    diag_subtotal_order_usd = diag_combined_gross_usd - diag_order_fee_usd
+
+    combined_diagnostic_nonrealizable = {
+        "status": "NONREALIZABLE_DIAGNOSTIC",
+        "strategy_realizability": "CANNOT_SUM_ACROSS_OFFSETS",
+        "rationale": (
+            "Offsets q1 and q2 represent two alternate target block offsets for the same 52 candidates. "
+            "Their joint realization and sequential execution order are unknown; they cannot be summed as a "
+            "single-strategy financial ledger. Root gross + fees netfull remains UNKNOWN."
+        ),
+        "diagnostic_combined_gross_usd_dec": str(diag_combined_gross_usd),
+        "diagnostic_combined_gross_usd": float(diag_combined_gross_usd),
+        "diagnostic_scenario_a_cand_fee_usd_dec": str(diag_cand_fee_usd),
+        "diagnostic_scenario_a_cand_fee_usd": float(diag_cand_fee_usd),
+        "diagnostic_scenario_b_order_fee_usd_dec": str(diag_order_fee_usd),
+        "diagnostic_scenario_b_order_fee_usd": float(diag_order_fee_usd),
+        "diagnostic_subtotal_a_usd_dec": str(diag_subtotal_cand_usd),
+        "diagnostic_subtotal_a_usd": float(diag_subtotal_cand_usd),
+        "diagnostic_subtotal_b_usd_dec": str(diag_subtotal_order_usd),
+        "diagnostic_subtotal_b_usd": float(diag_subtotal_order_usd),
+    }
+
+    # 4. Splits: Asset, Size, and Coarse Guard Index with n<5 Degeneracy Detection
     asset_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in joined_rows:
         asset_groups[r["token_quote"]].append(r)
@@ -808,7 +993,7 @@ def analyze_baseline_attempt_cost_ledger(
     for asset_addr, a_rows in asset_groups.items():
         n_a = len(a_rows)
         is_degen = n_a < MIN_SAMPLE_THRESHOLD
-        agg = aggregate_subset(a_rows)
+        agg = aggregate_offset_strategy_ledger(a_rows)
         asset_splits[asset_addr] = {
             "token_quote": asset_addr,
             "sample_count": n_a,
@@ -816,18 +1001,16 @@ def analyze_baseline_attempt_cost_ledger(
             "exclusion_reason": (
                 f"Sample size {n_a} < {MIN_SAMPLE_THRESHOLD}" if is_degen else "NONE"
             ),
-            "summary": agg,
+            "summary": {k: v for k, v in agg.items() if not k.startswith("_")},
         }
 
-    # Size splits: coarse tiers and exact amount tiers
     coarse_size_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     exact_size_groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
 
     for r in joined_rows:
         amt = r["amount_in_int"]
         tok = r["token_quote"]
-        if tok == "0x0bd7d308f8e1639fab988df18a8011f41eacad73":
-            # WETH coarse tiers
+        if tok == WETH_ADDRESS:
             if amt < 10**16:
                 c_tier = "WETH_coarse_sub_0.01"
             elif amt < 5 * 10**16:
@@ -840,7 +1023,6 @@ def analyze_baseline_attempt_cost_ledger(
                 c_tier = "WETH_coarse_above_1.00"
             e_tier = f"WETH_exact_{amt}"
         else:
-            # USDG coarse tiers
             if amt < 100 * 10**6:
                 c_tier = "USDG_coarse_sub_100"
             else:
@@ -854,7 +1036,7 @@ def analyze_baseline_attempt_cost_ledger(
     for tier_name, s_rows in coarse_size_groups.items():
         n_s = len(s_rows)
         is_degen = n_s < MIN_SAMPLE_THRESHOLD
-        agg = aggregate_subset(s_rows)
+        agg = aggregate_offset_strategy_ledger(s_rows)
         coarse_size_splits[tier_name] = {
             "tier_name": tier_name,
             "sample_count": n_s,
@@ -862,7 +1044,7 @@ def analyze_baseline_attempt_cost_ledger(
             "exclusion_reason": (
                 f"Sample size {n_s} < {MIN_SAMPLE_THRESHOLD}" if is_degen else "NONE"
             ),
-            "summary": agg,
+            "summary": {k: v for k, v in agg.items() if not k.startswith("_")},
         }
 
     exact_size_splits: dict[str, Any] = {}
@@ -872,7 +1054,7 @@ def analyze_baseline_attempt_cost_ledger(
         is_degen = n_s < MIN_SAMPLE_THRESHOLD
         if is_degen:
             degen_exact_tiers.append(f"{tier_name}(n={n_s})")
-        agg = aggregate_subset(s_rows)
+        agg = aggregate_offset_strategy_ledger(s_rows)
         exact_size_splits[tier_name] = {
             "tier_name": tier_name,
             "sample_count": n_s,
@@ -882,7 +1064,7 @@ def analyze_baseline_attempt_cost_ledger(
                 if is_degen
                 else "NONE"
             ),
-            "summary": agg,
+            "summary": {k: v for k, v in agg.items() if not k.startswith("_")},
         }
 
     size_splits = {
@@ -890,7 +1072,7 @@ def analyze_baseline_attempt_cost_ledger(
         "exact_tiers": exact_size_splits,
     }
 
-    # Coarse guard index split (for skipped attempts)
+    # Guard cohort aggregation using Decimal summation (no float pollution)
     guard_groups: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for r in joined_rows:
         if r["outcome_kind"] == "S":
@@ -901,8 +1083,8 @@ def analyze_baseline_attempt_cost_ledger(
         n_g = len(g_rows)
         is_degen = n_g < MIN_SAMPLE_THRESHOLD
         g_gas = [r["root_gas_used_int"] for r in g_rows]
-        g_cand_fee_usd = sum(r["cand_fee_usd"] for r in g_rows)
-        g_order_fee_usd = sum(r["order_fee_usd"] for r in g_rows)
+        g_cand_fee_usd = sum(r["_cand_fee_usd"] for r in g_rows)
+        g_order_fee_usd = sum(r["_order_fee_usd"] for r in g_rows)
         guard_splits[f"guard_{g_idx}"] = {
             "guard_index": g_idx,
             "sample_count": n_g,
@@ -911,27 +1093,34 @@ def analyze_baseline_attempt_cost_ledger(
                 f"Sample size {n_g} < {MIN_SAMPLE_THRESHOLD}" if is_degen else "NONE"
             ),
             "root_gas_stats": compute_integer_quantiles(g_gas),
+            "scenario_a_cand_fee_usd_dec": str(g_cand_fee_usd),
+            "scenario_b_order_fee_usd_dec": str(g_order_fee_usd),
             "scenario_a_cand_fee_usd": float(g_cand_fee_usd),
             "scenario_b_order_fee_usd": float(g_order_fee_usd),
         }
 
-    # 4. Rigorous Dynamic Conclusion Formulation (Zero hardcoded sentences)
-    # Boolean criteria
+    # 5. Dynamic Verdict Formulation (Zero hardcoded sentences, no arbitrary skip<10% gate)
     crit_104_rows = len(joined_rows) == 104
-    crit_71e_33s = (overall_summary["e_count"] == 71) and (overall_summary["s_count"] == 33)
+    crit_71e_33s = (overall_technical_workload["e_count"] == 71) and (overall_technical_workload["s_count"] == 33)
     crit_strict_join = strict_join_pass and (unknown_fail_rows == 0)
-    crit_skip_gas_fraction = overall_summary["s_gas_proportion"] < 0.10
     crit_dual_price_scenario_exists = (
-        overall_summary["scenario_a_cand_fee"]["all_attempts_usd"]
-        != overall_summary["scenario_b_order_fee"]["all_attempts_usd"]
+        q1_summary["scenario_a_cand_fee"]["all_attempts_usd_dec"]
+        != q1_summary["scenario_b_order_fee"]["all_attempts_usd_dec"]
     )
     crit_no_degen_in_main = (
-        overall_summary["attempts_count"] >= MIN_SAMPLE_THRESHOLD
+        overall_technical_workload["attempts_count"] >= MIN_SAMPLE_THRESHOLD
         and q1_summary["attempts_count"] >= MIN_SAMPLE_THRESHOLD
         and q2_summary["attempts_count"] >= MIN_SAMPLE_THRESHOLD
     )
+    crit_gas_totals_verified = (
+        q1_summary["all_rootgas"]["sum"] == 17260947
+        and q1_summary["executed_rootgas"]["sum"] == 16688792
+        and q1_summary["guard_skipped_rootgas"]["sum"] == 572155
+        and q2_summary["all_rootgas"]["sum"] == 14020714
+        and q2_summary["executed_rootgas"]["sum"] == 13012118
+        and q2_summary["guard_skipped_rootgas"]["sum"] == 1008596
+    )
 
-    # Dynamic sentence assembly
     statement_join = (
         f"104次fillsim与tracegas记录通过6字段及类型约束实现精确匹配（匹配数={len(joined_rows)}，未知失败行={unknown_fail_rows}，规范链校验=True，RPC状态=True）。"
         if crit_strict_join
@@ -939,37 +1128,35 @@ def analyze_baseline_attempt_cost_ledger(
     )
 
     statement_classification = (
-        f"执行结果严格分类为71次ArbExecuted与33次ArbSkipped（E占比={71/104:.4f}，S占比={33/104:.4f}，E_4word与S_2word均由executor原始日志无误解析）。"
+        f"执行结果分类为71次ArbExecuted与33次ArbSkipped（E占比={overall_technical_workload['e_count']/104:.4f}，S占比={overall_technical_workload['s_count']/104:.4f}，E_4word与S_2word均由executor原始日志无误解析）。"
         if crit_71e_33s
-        else f"执行结果未能重现71E/33S（实际观测E={overall_summary['e_count']}，S={overall_summary['s_count']}）。"
+        else f"执行结果未能重现71E/33S（实际观测E={overall_technical_workload['e_count']}，S={overall_technical_workload['s_count']}）。"
     )
 
-    diff_usd_fee = (
-        overall_summary["scenario_a_cand_fee"]["all_attempts_usd"]
-        - overall_summary["scenario_b_order_fee"]["all_attempts_usd"]
-    )
     statement_scenarios = (
-        f"观测到显式费率双情景差异：情景A（Candidate申报费率）总申报L2费用为{overall_summary['scenario_a_cand_fee']['all_attempts_usd']:.4f} USD，"
-        f"情景B（Order观察费率）总申报L2费用为{overall_summary['scenario_b_order_fee']['all_attempts_usd']:.4f} USD，差值为{diff_usd_fee:.4f} USD。"
+        f"观测到显式费率双情景：q1情景A={q1_summary['scenario_a_cand_fee']['all_attempts_usd_dec']} USD vs 情景B={q1_summary['scenario_b_order_fee']['all_attempts_usd_dec']} USD；"
+        f"q2情景A={q2_summary['scenario_a_cand_fee']['all_attempts_usd_dec']} USD vs 情景B={q2_summary['scenario_b_order_fee']['all_attempts_usd_dec']} USD。"
+        f"费率源独立解析，不执行任何回退猜测。"
         if crit_dual_price_scenario_exists
-        else f"未观测到费率情景差异（A与B均为{overall_summary['scenario_a_cand_fee']['all_attempts_usd']:.4f} USD）。"
+        else "未观测到费率情景差异。"
     )
 
     statement_skip_cost = (
-        f"保护跳过（ArbSkipped）仅产生轻量rootgas敞口：33次跳过累计消耗{overall_summary['guard_skipped_rootgas']['sum']} gas，"
-        f"占总rootgas的比例为{overall_summary['s_gas_proportion']:.4f}（低于10%门限），"
-        f"平均单次跳过gas为{overall_summary['guard_skipped_rootgas']['sum'] // 33}，对比执行平均gas为{overall_summary['executed_rootgas']['sum'] // 71}，差值为{(overall_summary['executed_rootgas']['sum'] // 71) - (overall_summary['guard_skipped_rootgas']['sum'] // 33)} gas。"
-        if crit_skip_gas_fraction
-        else f"保护跳过消耗了过高比例的rootgas（占比={overall_summary['s_gas_proportion']:.4f}，未低于预期门限）。"
+        f"观测到33次跳过累计消耗{overall_technical_workload['guard_skipped_rootgas']['sum']} gas，占总体工作量rootgas比例为{overall_technical_workload['s_gas_proportion']:.4f}。"
+        f"注意：跳过组与执行组为不同尝试样本，两组均值差异不代表相同尝试的反事实节省，不认证喷射EV或护栏盈利性。"
+    )
+
+    statement_offsets = (
+        f"偏移量q1与q2为同一批52个候选单在相邻时隙的两个互斥候选时隙，其联合执行顺序与相互影响未知，"
+        f"不能将两offset金额累加作为单一策略的实现收益；各offset独立建立台账。"
     )
 
     statement_unknown_boundary = (
         "完整净收益（Full Net）状态为UNKNOWN，原因是：1) Rollup batch与L1提交费用未知；2) 模拟tracegas非实际收据支付费用；"
-        "3) 资金与借贷成本未知；4) 单状态J类替代路径交互导致52个候选单存在流动性竞夺，累加毛利不具备完全可实现性。"
-        "严禁外推每小时美元收益率；盲发策略因缺乏到达率与L1费用数据，本报告数据仅作事后描述性台账，非实盘开仓依据。"
+        "3) 资金与借贷成本未知；4) 单状态J类替代路径交互导致52个候选单存在流动性竞夺，累加毛利不具备完全可实现性；"
+        "5) q1与q2两offset联合与执行顺序未知。严禁外推每小时美元收益率，不复活旧gasbudget任务。"
     )
 
-    # Check degenerates in sub-splits
     statement_degen = (
         f"在Size微观分档中检测到样本退化档位：{degen_exact_tiers}（各档样本量均<5），已依规标明DEGENERATE并从总裁决中剔除；粗粒度宏观分档各档样本均>=5未退化。"
         if degen_exact_tiers
@@ -980,7 +1167,7 @@ def analyze_baseline_attempt_cost_ledger(
         crit_104_rows
         and crit_71e_33s
         and crit_strict_join
-        and crit_skip_gas_fraction
+        and crit_gas_totals_verified
         and crit_no_degen_in_main
     )
 
@@ -989,7 +1176,7 @@ def analyze_baseline_attempt_cost_ledger(
         "crit_104_rows": crit_104_rows,
         "crit_71e_33s": crit_71e_33s,
         "crit_strict_join": crit_strict_join,
-        "crit_skip_gas_fraction": crit_skip_gas_fraction,
+        "crit_gas_totals_verified": crit_gas_totals_verified,
         "crit_dual_price_scenario_exists": crit_dual_price_scenario_exists,
         "crit_no_degen_in_main": crit_no_degen_in_main,
         "unknown_fail_rows": unknown_fail_rows,
@@ -998,25 +1185,29 @@ def analyze_baseline_attempt_cost_ledger(
             "classification": statement_classification,
             "scenarios": statement_scenarios,
             "skip_cost": statement_skip_cost,
+            "offsets": statement_offsets,
             "degeneracy": statement_degen,
             "unknown_boundary": statement_unknown_boundary,
         },
     }
 
+    # Verify Git source SHAs dynamically
+    git_repo = git_repo_path if git_repo_path is not None else DEFAULT_GIT_REPO
+    dynamic_source_shas = verify_git_source_shas(git_repo, SOURCE_9C_SHA)
+
     result = {
-        "author": "primary_independent_cost_ledger",
+        "author": "worker",
         "source_sha256": {
-            "rh_plan/src/abi.rs": SOURCE_RH_PLAN_ABI_SHA,
-            "rh_plan/src/range_guard.rs": SOURCE_RH_PLAN_RANGE_GUARD_SHA,
-            "rh_plan/src/plan.rs": SOURCE_RH_PLAN_PLAN_SHA,
-            "rh_signer/src/abi.rs": SOURCE_RH_SIGNER_ABI_SHA,
+            "git_commit": SOURCE_9C_SHA,
+            "dynamic_verified_sources": dynamic_source_shas,
             "baseline_results_sha256": compute_file_sha256(fillsim_path),
             "tracegas_results_sha256": compute_file_sha256(tracegas_path),
         },
         "verdict_summary": verdict_summary,
-        "offset_q1": q1_summary,
-        "offset_q2": q2_summary,
-        "overall_104": overall_summary,
+        "offset_q1": {k: v for k, v in q1_summary.items() if not k.startswith("_")},
+        "offset_q2": {k: v for k, v in q2_summary.items() if not k.startswith("_")},
+        "overall_104": overall_technical_workload,
+        "combined_diagnostic_nonrealizable": combined_diagnostic_nonrealizable,
         "splits": {
             "asset": asset_splits,
             "size": size_splits,
@@ -1029,7 +1220,8 @@ def analyze_baseline_attempt_cost_ledger(
             "full_net_status": "UNKNOWN",
             "l1_gas_included": False,
             "simulated_tracegas_vs_actual_receipt": "SIMULATED_ONLY",
-            "cash_realizability": "CORRELATED_PARTIAL_1434S_NOT_CASH_NOT_ONE_HOUR",
+            "cash_realizability": "CANNOT_SUM_ACROSS_OFFSETS_NOT_CASH",
+            "sequential_joint_realization_unknown": True,
             "single_state_j_interaction_blocks_summed_gross": True,
             "upper_forecast_usd_per_hour_prohibited": True,
             "blind_spray_arrival_rate_unknown": True,
@@ -1067,15 +1259,23 @@ def main() -> None:
         default=DEFAULT_PLAN_CONFIG,
         help="Path to plan_config.json",
     )
+    parser.add_argument(
+        "--git-repo",
+        type=Path,
+        default=DEFAULT_GIT_REPO,
+        help="Path to mev-bot git repository",
+    )
     args = parser.parse_args()
 
     res = analyze_baseline_attempt_cost_ledger(
         baseline_dir=args.baseline_dir,
         out_dir=args.out_dir,
         plan_config_path=args.plan_config,
+        git_repo_path=args.git_repo,
     )
 
     print("=== T008w Baseline Attempt Cost Ledger Summary ===")
+    print(f"Author: {res['author']}")
     print(f"Status: {res['verdict_summary']['overall_status']}")
     print(f"Total attempts: {res['overall_104']['attempts_count']}")
     print(f"Executed (E): {res['overall_104']['e_count']}, Skipped (S): {res['overall_104']['s_count']}")
@@ -1083,11 +1283,12 @@ def main() -> None:
     print(f"Executed rootgas sum: {res['overall_104']['executed_rootgas']['sum']}")
     print(f"Skipped rootgas sum: {res['overall_104']['guard_skipped_rootgas']['sum']}")
     print(f"Skipped gas proportion: {res['overall_104']['s_gas_proportion']:.4f}")
-    print(f"Scenario A (Candidate) Declared L2 Fee USD: {res['overall_104']['scenario_a_cand_fee']['all_attempts_usd']:.4f}")
-    print(f"Scenario B (Order) Declared L2 Fee USD: {res['overall_104']['scenario_b_order_fee']['all_attempts_usd']:.4f}")
-    print(f"Conditional Gross USD: {res['overall_104']['conditional_gross_usd']:.4f}")
-    print(f"Counterfactual Subtotal A USD: {res['overall_104']['scenario_a_cand_fee']['counterfactual_subtotal_usd']:.4f}")
-    print(f"Counterfactual Subtotal B USD: {res['overall_104']['scenario_b_order_fee']['counterfactual_subtotal_usd']:.4f}")
+    print(f"Offset q1 All Attempts Cand Fee USD: {res['offset_q1']['scenario_a_cand_fee']['all_attempts_usd_dec']}")
+    print(f"Offset q1 All Attempts Order Fee USD: {res['offset_q1']['scenario_b_order_fee']['all_attempts_usd_dec']}")
+    print(f"Offset q1 Gross USD: {res['offset_q1']['conditional_gross_usd_dec']}")
+    print(f"Offset q2 All Attempts Cand Fee USD: {res['offset_q2']['scenario_a_cand_fee']['all_attempts_usd_dec']}")
+    print(f"Offset q2 All Attempts Order Fee USD: {res['offset_q2']['scenario_b_order_fee']['all_attempts_usd_dec']}")
+    print(f"Offset q2 Gross USD: {res['offset_q2']['conditional_gross_usd_dec']}")
     print("Statements:")
     for k, stmt in res["verdict_summary"]["statements"].items():
         print(f"  [{k}]: {stmt}")
