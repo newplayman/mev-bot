@@ -1,8 +1,8 @@
-[BLOCKED] R-010 Base大跨度日志源未取得成功响应；未证明跨度上限，全历史覆盖仍不足。
-覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
-竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
-TPDA：WETH/WETH同币样本30笔毛差全正；另1笔成功receipt证实5.662e12 wei WETH surplus转给tx.from，扣已知L2/L1费后代理余量4.414e12 wei，operator fee未知。
-局限/下一步：分层10笔receipt均403；独立单笔不外推，净USD未知；R-011改公共池跨度阶梯与最近30天补采，Alchemy不扫历史。
+[BLOCKED] R-011 四公共端点的单pair+topic 500块首阶probe均未成功；Base近30天补采未启动，span上限未知。
+覆盖：复用旧连续341,000块[52003938,52344937]，411 logs/373 tx；估算30天区间[51056163,52352162]尚缺约955,000块，UTC起点仅按2秒/block估算。
+竞争证据：24/373 tx（6.43%）多pair、62/411事件；WETH/WETH同币30笔毛差全正，另1笔receipt观察到5.662e12 wei WETH surplus转给tx.from。
+费用：该笔扣已知L2/L1费后约4.414e12 wei WETH等值，operator fee未知；非USD净利或总体估计。时间分层n=10 receipts全403。
+阶梯结果及请求ID见REPORT-R011.md；无91地址测试/较大span/新采集，遵守403/429冷却，Alchemy不扫历史。
 
 历史cap补核：f472同币pair成交前两块公共RPC已读cap，原lot不可达但更小lot有正毛差；完整窗口仍未知，见REPORT-R010.md。
 
