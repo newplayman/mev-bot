@@ -1,4 +1,5 @@
 import hashlib
+import json
 
 from tools.shadow.w3leg_window_metrics import analyze_records
 
@@ -222,6 +223,11 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
                 "mono_ns": 5_000_000_000}
     rows = [
         control(segment, "READY", 1_000_000_000),
+        ("pump.jsonl", {"stream_id": segment, "segment_id": segment,
+            "type": "HEALTH_GUARDRAIL_CONFIG", "max_head_lag_s": 2.0,
+            "continuous_mismatch_threshold_s": 30.0,
+            "single_block_action": "DROP_BLOCK_AND_RECORD",
+            "continuous_mismatch_action": "TERMINATE_SESSION", "socket_silence_checked": True}),
         ("pump.jsonl", {"stream_id": segment, "type": "CANONICAL_HEAD", "number": 22,
                         "hash": qb_hash, "parent_hash": "0x" + "9" * 64,
                         "mono_ns": 1_500_000_000, "clock_identity": CLOCK_NODE}),
@@ -241,7 +247,7 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
         for phase in ("qb", "qb_plus_1"):
             block_number = 22 if phase == "qb" else 23
             block_hash = qb_hash if phase == "qb" else qb1_hash
-            rpc_case_id = f"{segment}:{block_number}:{route}:{amount}"
+            rpc_case_id = case_id
             start = 3_000_000_000 if phase == "qb" else 5_100_000_000
             done = 4_000_000_000 if phase == "qb" else 6_000_000_000
             status = "UNSIGNED_ETH_CALL_OK"
@@ -264,23 +270,34 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
             for rpc_index in range(6):
                 request_ns = start + 100_000_000 + rpc_index * 100_000_000
                 response_ns = request_ns + 50_000_000
-                is_eth_call = rpc_index == 5
+                method = "eth_getCode" if rpc_index < 3 else ("eth_getBlockByNumber" if rpc_index < 5 else "eth_call")
+                is_eth_call = method == "eth_call"
+                code_raw = "0x60006000"
+                response_value = response_raw if is_eth_call else (code_raw if method == "eth_getCode" else {"number": "0x16"})
+                code_params = ["0x" + format(rpc_index + 1, "040x"), "0x16" if phase == "qb" else "0x17"]
+                response_text = json.dumps(code_raw, sort_keys=True, separators=(",", ":"))
                 rows.append(("pump.jsonl", {
                     "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
                     "type": "G2_DIAGNOSTIC_RPC", "case_id": rpc_case_id, "phase": phase,
-                    "method": "eth_call" if is_eth_call else "eth_getBlockByNumber",
-                    "params": ([{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
+                    "phase_block_number": block_number, "phase_block_hash": block_hash,
+                    "method": method,
+                    "params": (code_params if method == "eth_getCode" else ([{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
                         {G2_HELPER: {"code": TEST_HELPER_RUNTIME}, G2_WETH: {"stateDiff": {G2_WETH_SLOT51: "0x" + format(int(amount), "064x")}}}]
-                        if is_eth_call else ["latest", False]),
-                    "response_raw": response_raw if is_eth_call else {"number": "0x16"},
+                        if is_eth_call else ["latest", False])),
+                    "response_raw": response_value,
+                    **({"response_sha256": hashlib.sha256(response_text.encode()).hexdigest(),
+                        "response_bytes": len(response_text.encode())} if method == "eth_getCode" else {}),
                     "request_mono_ns": request_ns, "response_mono_ns": response_ns,
                 }))
             row = {
                 "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
                 "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                "case_id": case_event_id,
                 "block_number": block_number, "block_hash": block_hash, "route_id": route,
                 "amount_in_weth": amount, "phase": phase, "status": status,
                 "gross_delta_wei": gross, "started_mono_ns": start, "completed_mono_ns": done,
+                "phase_block_number": block_number, "phase_block_hash": block_hash,
+                "health_valid": True, "health_epoch_start": 0, "health_epoch_end": 0,
                 "rpc_count": 6, "error": error, "formal_candidate_qualified": False,
                 "qualification": "UNKNOWN",
             }
@@ -297,6 +314,7 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
                          "block_number": 22, "block_hash": qb_hash, "touch_mono_ns": 2_000_000_000,
                          "next_head_terminal": terminal, "terminal_observed": not bad_parent,
                          "cases": closeout_cases, "cases_expected": 8, "cases_observed": 8,
+                         "health_valid": True,
                          "late_count": 0, "drop_counts": {"busy": 1, "duplicate_touch": 2},
                          "drop_events": [], "formal_candidate_qualified": False,
                          "qualification": "UNKNOWN"}),
@@ -333,6 +351,110 @@ def test_diagnostic_pump_counts_helper_outcomes_only_after_exact_link_and_closed
     assert pump["raw_counterfactual_sum_status"] == "RAW_COUNTERFACTUAL_SUM_NOT_EXECUTABLE"
     assert pump["best_positive_gross_per_touch_upper_bound_wei"] == 300
     assert pump["best_positive_gross_per_touch_upper_bound_status"] == "COUNTERFACTUAL_MAX_ZERO_OR_CASE_GROSS_NOT_EXECUTABLE"
+
+
+def test_diagnostic_pump_requires_health_contract_stable_phase_refs_and_raw_code_hashes():
+    rows = _diagnostic_pump_rows()
+    result = analyze_records(rows, required_streams=["seg-pump-1"],
+                             trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA})
+    pump = result.diagnostic_pump
+    assert pump["health_guardrail_audit"]["valid_segment_count"] == 1
+    assert pump["health_guardrail_audit"]["expected_policy"]["max_head_lag_s"] == 2.0
+    assert pump["health_guardrail_audit"]["expected_policy"]["continuous_mismatch_threshold_s"] == 30.0
+    assert pump["raw_eth_get_code_integrity_failure_count"] == 0
+    assert len(pump["raw_eth_get_code_audit"]) == 24
+    assert pump["valid_closed_diagnostic_case_set_count"] == 1
+    assert all(audit["raw_code_rpc_complete"] and audit["phase_block_reference_matches"]
+               and audit["stable_case_id_rpc_match"] for audit in pump["raw_eth_call_numeric_audit"])
+
+    invalidated_rows = _diagnostic_pump_rows()
+    target_id = "seg-pump-1:22:forward:1000000000000000"
+    for _, rec in invalidated_rows:
+        if rec.get("type") == "G2_DIAGNOSTIC_CASE" and rec.get("case_id") == target_id and rec.get("phase") == "qb_plus_1":
+            rec["health_valid"] = False
+            rec["health_epoch_end"] = 1
+        if rec.get("type") == "G2_DIAGNOSTIC_CLOSEOUT":
+            rec["health_valid"] = False
+            for case in rec["cases"]:
+                if case.get("case_id") == target_id:
+                    case["health_valid"] = False
+    invalidated_rows.append(("pump.jsonl", {
+        "stream_id": "seg-pump-1", "segment_id": "seg-pump-1", "clock_identity": CLOCK_NODE,
+        "type": "HEALTH_GUARDRAIL_TRANSITION", "status": "UNHEALTHY", "source": "NEW_HEAD",
+        "observed_lag_s": 2.1, "max_head_lag_s": 2.0,
+        "continuous_mismatch_threshold_s": 30.0, "health_epoch": 1,
+        "block_number": 23, "block_hash": "0x" + "b" * 64, "mono_ns": 5_500_000_000,
+    }))
+    invalidated_rows.append(("pump.jsonl", {
+        "stream_id": "seg-pump-1", "segment_id": "seg-pump-1", "clock_identity": CLOCK_NODE,
+        "type": "G2_DIAGNOSTIC_HEALTH_INVALIDATE", "invalidated_case_ids": [target_id],
+        "mono_ns": 5_500_000_000,
+    }))
+    invalidated = analyze_records(invalidated_rows, required_streams=["seg-pump-1"],
+                                  trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert invalidated["health_guardrail_audit"]["health_invalidation_case_count"] == 4
+    assert invalidated["health_guardrail_audit"]["transition_boundary_invalidated_case_count"] == 4
+    assert invalidated["health_invalid_closeout_count"] == 1
+    assert invalidated["valid_closed_diagnostic_case_set_count"] == 0
+    assert invalidated["qb_plus_1_helper_gross_positive_count"] == 0
+
+    transition_only_rows = _diagnostic_pump_rows()
+    transition_only_rows.append(("pump.jsonl", {
+        "stream_id": "seg-pump-1", "segment_id": "seg-pump-1", "clock_identity": CLOCK_NODE,
+        "type": "HEALTH_GUARDRAIL_TRANSITION", "status": "UNHEALTHY", "source": "NEW_HEAD",
+        "observed_lag_s": 2.1, "max_head_lag_s": 2.0,
+        "continuous_mismatch_threshold_s": 30.0, "health_epoch": 1,
+        "block_number": 23, "block_hash": "0x" + "b" * 64, "mono_ns": 5_500_000_000,
+    }))
+    transition_only = analyze_records(transition_only_rows, required_streams=["seg-pump-1"],
+                                      trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert transition_only["health_guardrail_audit"]["transition_boundary_invalidated_case_count"] == 4
+    assert transition_only["valid_closed_diagnostic_case_set_count"] == 0
+
+    bad_config_rows = _diagnostic_pump_rows()
+    for _, rec in bad_config_rows:
+        if rec.get("type") == "HEALTH_GUARDRAIL_CONFIG":
+            rec["max_head_lag_s"] = 60.0
+    bad_config = analyze_records(bad_config_rows, required_streams=["seg-pump-1"],
+                                 trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert bad_config["health_guardrail_audit"]["valid_segment_count"] == 0
+    assert bad_config["valid_closed_diagnostic_case_set_count"] == 0
+
+    bad_transition_rows = _diagnostic_pump_rows()
+    bad_transition_rows.append(("pump.jsonl", {
+        "stream_id": "seg-pump-1", "segment_id": "seg-pump-1", "clock_identity": CLOCK_NODE,
+        "type": "HEALTH_GUARDRAIL_TRANSITION", "status": "HEALTHY", "source": "NEW_HEAD",
+        "observed_lag_s": 0.1, "max_head_lag_s": 60.0,
+        "continuous_mismatch_threshold_s": 30.0, "health_epoch": 1,
+        "block_number": 23, "block_hash": "0x" + "b" * 64, "mono_ns": 6_500_000_000,
+    }))
+    bad_transition = analyze_records(bad_transition_rows, required_streams=["seg-pump-1"],
+                                     trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert bad_transition["health_guardrail_audit"]["valid_segment_count"] == 0
+    assert bad_transition["health_guardrail_audit"]["invalid_transition_segment_ids"] == ["seg-pump-1"]
+    assert bad_transition["valid_closed_diagnostic_case_set_count"] == 0
+
+    bad_raw_rows = _diagnostic_pump_rows()
+    for _, rec in bad_raw_rows:
+        if rec.get("type") == "G2_DIAGNOSTIC_RPC" and rec.get("method") == "eth_getCode":
+            rec["response_raw"] = "0x6001"
+            break
+    bad_raw = analyze_records(bad_raw_rows, required_streams=["seg-pump-1"],
+                              trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert bad_raw["raw_eth_get_code_integrity_failure_count"] == 1
+    assert bad_raw["valid_closed_diagnostic_case_set_count"] == 0
+
+    bad_phase_ref_rows = _diagnostic_pump_rows()
+    for _, rec in bad_phase_ref_rows:
+        if (rec.get("type") == "G2_DIAGNOSTIC_RPC" and rec.get("method") == "eth_getCode"
+                and rec.get("phase") == "qb_plus_1"):
+            rec["phase_block_number"] = 22
+            break
+    bad_phase_ref = analyze_records(bad_phase_ref_rows, required_streams=["seg-pump-1"],
+                                    trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA}).diagnostic_pump
+    assert bad_phase_ref["raw_eth_get_code_integrity_failure_count"] == 1
+    assert bad_phase_ref["valid_closed_diagnostic_case_set_count"] == 0
+
     groups = pump["direction_amount_metrics"]
     assert groups["forward:1000000000000000"]["signed_gross_delta_wei_samples"] == [100]
     assert groups["forward:1000000000000000"]["observed_independent_case_per_hour"] == 360

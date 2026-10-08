@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -340,12 +341,77 @@ def _diagnostic_pump_summary(
     aborts = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_ABORT"]
     drops = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_DROP"]
     health_invalidations = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_HEALTH_INVALIDATE"]
+    health_configs = [rec for _, rec in rows if _record_type(rec) == "HEALTH_GUARDRAIL_CONFIG"]
+    health_transitions = [rec for _, rec in rows if _record_type(rec) == "HEALTH_GUARDRAIL_TRANSITION"]
     health_invalid_case_ids = {
         str(case_id)
         for rec in health_invalidations
-        for case_id in (rec.get("affected_case_ids") or rec.get("case_ids") or [])
+        for case_id in (rec.get("invalidated_case_ids") or rec.get("affected_case_ids") or rec.get("case_ids") or [])
         if isinstance(case_id, str)
     }
+    expected_health_policy = {
+        "max_head_lag_s": 2.0,
+        "continuous_mismatch_threshold_s": 30.0,
+        "single_block_action": "DROP_BLOCK_AND_RECORD",
+        "continuous_mismatch_action": "TERMINATE_SESSION",
+        "socket_silence_checked": True,
+    }
+    health_config_by_segment: dict[str, list[dict[str, Any]]] = {}
+    for config in health_configs:
+        health_config_by_segment.setdefault(str(config.get("segment_id") or config.get("stream_id") or ""), []).append(config)
+    health_policy_by_segment: dict[str, bool] = {}
+    for sid, configs in health_config_by_segment.items():
+        health_policy_by_segment[sid] = len(configs) == 1 and all(
+            configs[0].get(key) == value for key, value in expected_health_policy.items()
+        )
+    health_transition_counts = Counter(str(rec.get("status") or "UNKNOWN") for rec in health_transitions)
+    health_transition_boundary_case_ids: set[str] = set()
+    health_transition_invalid_segments: set[str] = set()
+    transitions_by_segment: dict[str, list[dict[str, Any]]] = {}
+    for transition in health_transitions:
+        sid = str(transition.get("segment_id") or transition.get("stream_id") or "")
+        transitions_by_segment.setdefault(sid, []).append(transition)
+        try:
+            valid_transition = (
+                transition.get("status") in {"HEALTHY", "UNHEALTHY"}
+                and float(transition.get("max_head_lag_s")) == 2.0
+                and float(transition.get("continuous_mismatch_threshold_s")) == 30.0
+                and isinstance(transition.get("mono_ns"), int)
+                and not isinstance(transition.get("mono_ns"), bool)
+                and isinstance(transition.get("health_epoch"), int)
+                and not isinstance(transition.get("health_epoch"), bool)
+            )
+        except (TypeError, ValueError):
+            valid_transition = False
+        if not valid_transition:
+            health_transition_invalid_segments.add(sid)
+            continue
+        if transition.get("status") == "UNHEALTHY":
+            boundary_ns = transition["mono_ns"]
+            for case in case_events:
+                case_sid = str(case.get("segment_id") or case.get("stream_id") or "")
+                started, completed = case.get("started_mono_ns"), case.get("completed_mono_ns")
+                case_id = case.get("case_id")
+                if (case_sid == sid and isinstance(case_id, str)
+                        and isinstance(started, int) and not isinstance(started, bool)
+                        and isinstance(completed, int) and not isinstance(completed, bool)
+                        and _clock_identity(case) is not None
+                        and _clock_identity(transition) == _clock_identity(case)
+                        and started <= boundary_ns <= completed):
+                    health_transition_boundary_case_ids.add(case_id)
+    for sid, transitions in transitions_by_segment.items():
+        ordered = sorted(transitions, key=lambda rec: rec.get("mono_ns") if isinstance(rec.get("mono_ns"), int) else -1)
+        epochs = [rec.get("health_epoch") for rec in ordered]
+        times = [rec.get("mono_ns") for rec in ordered]
+        if any(not isinstance(epoch, int) or isinstance(epoch, bool) for epoch in epochs) or any(
+            not isinstance(mono, int) or isinstance(mono, bool) for mono in times
+        ) or any(after <= before for before, after in zip(epochs, epochs[1:])) or any(
+            after <= before for before, after in zip(times, times[1:])
+        ):
+            health_transition_invalid_segments.add(sid)
+    health_invalid_case_ids.update(health_transition_boundary_case_ids)
+    for sid in health_transition_invalid_segments:
+        health_policy_by_segment[sid] = False
     phase_status: dict[str, Counter[str]] = {"qb": Counter(), "qb_plus_1": Counter()}
     for rec in case_events:
         phase = rec.get("phase")
@@ -427,6 +493,59 @@ def _diagnostic_pump_summary(
             key = (str(rec.get("segment_id") or ""), rec["case_id"], str(rec.get("phase") or ""))
             rpc_by_case.setdefault(key, []).append(rec)
     rpc_numeric_audit: dict[tuple[str, int, str, str, str, str], dict[str, Any]] = {}
+    code_rpc_audit: list[dict[str, Any]] = []
+    code_integrity_by_case: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for rpc in rpc_events:
+        if rpc.get("method") != "eth_getCode":
+            continue
+        segment_id = str(rpc.get("segment_id") or "")
+        case_id = str(rpc.get("case_id") or "")
+        phase = str(rpc.get("phase") or "")
+        raw = rpc.get("response_raw")
+        record: dict[str, Any] = {
+            "segment_id": segment_id, "case_id": case_id, "phase": phase,
+            "phase_block_number": _g2_phase_block(rpc),
+            "phase_block_hash": _g2_phase_hash(rpc),
+            "pool_address": None, "raw_code_sha256": None, "raw_code_bytes": None,
+            "producer_response_sha256_matches": False,
+            "producer_response_bytes_matches": False,
+            "params_block_matches_phase": False,
+            "valid": False,
+        }
+        try:
+            if not isinstance(raw, str) or not raw.startswith("0x") or len(raw) % 2:
+                raise ValueError("eth_getCode response_raw is not an even-length hex string")
+            code_bytes = bytes.fromhex(raw[2:])
+            params = rpc.get("params")
+            pool_address = params[0] if isinstance(params, list) and params else None
+            record["pool_address"] = pool_address.lower() if isinstance(pool_address, str) else None
+            record["raw_code_sha256"] = hashlib.sha256(code_bytes).hexdigest()
+            record["raw_code_bytes"] = len(code_bytes)
+            serialized = json.dumps(raw, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            record["producer_response_sha256_matches"] = (
+                rpc.get("response_sha256") == hashlib.sha256(serialized).hexdigest()
+            )
+            record["producer_response_bytes_matches"] = rpc.get("response_bytes") == len(serialized)
+            if isinstance(params, list) and len(params) >= 2:
+                param_block = params[1]
+                param_number = int(param_block, 16) if isinstance(param_block, str) and param_block.startswith("0x") else int(param_block)
+                record["params_block_matches_phase"] = param_number == record["phase_block_number"]
+            record["stable_case_id_present"] = bool(case_id)
+            record["valid"] = (
+                bool(case_id) and record["phase"] in {"qb", "qb_plus_1"}
+                and isinstance(record["phase_block_number"], int)
+                and bool(record["phase_block_hash"])
+                and isinstance(record["pool_address"], str)
+                and re.fullmatch(r"0x[0-9a-f]{40}", record["pool_address"]) is not None
+                and len(code_bytes) > 0
+                and record["params_block_matches_phase"]
+                and record["producer_response_sha256_matches"]
+                and record["producer_response_bytes_matches"]
+            )
+        except (TypeError, ValueError, OverflowError):
+            record["decode_error"] = "invalid_raw_code_or_block_reference"
+        code_rpc_audit.append(record)
+        code_integrity_by_case.setdefault((segment_id, case_id, phase), []).append(record)
     for rec in case_events:
         block = _g2_phase_block(rec)
         try:
@@ -482,9 +601,24 @@ def _diagnostic_pump_summary(
                  "calldata_block_match": False,
                  "selector_match": False, "gross_matches_balance_delta": False, "rpc_clock_matches": False,
                  "rpc_timing_inside_case": False, "helper_runtime_sha256": None,
+                 "phase_block_reference_matches": False, "stable_case_id_rpc_match": False,
+                 "raw_code_rpc_count": 0, "raw_code_rpc_complete": False,
                  "helper_runtime_trusted": False, "synthetic_input_amount_match": False,
                  "initial_weth_matches_synthetic_amount": False,
                  "response_valid": False}
+        phase_rpc_rows = [rpc for rpc in rpc_matches if rpc.get("case_id") == case_id and rpc.get("phase") == phase]
+        audit["stable_case_id_rpc_match"] = len(rpc_matches) == 6 and len(phase_rpc_rows) == 6
+        phase_refs_match = audit["stable_case_id_rpc_match"] and all(
+            _g2_phase_block(rpc) == block and _g2_phase_hash(rpc) == block_hash
+            for rpc in phase_rpc_rows
+        )
+        audit["phase_block_reference_matches"] = phase_refs_match
+        case_code_rows = code_integrity_by_case.get((str(rec.get("segment_id") or ""), case_id, phase), [])
+        audit["raw_code_rpc_count"] = len(case_code_rows)
+        audit["raw_code_rpc_complete"] = len(case_code_rows) == 3 and all(
+            item.get("valid") and item.get("phase_block_number") == block
+            and item.get("phase_block_hash") == block_hash for item in case_code_rows
+        ) and len({item.get("pool_address") for item in case_code_rows}) == 3
         if len(eth_call_matches) == 1:
             rpc = eth_call_matches[0]
             params = rpc.get("params")
@@ -543,6 +677,8 @@ def _diagnostic_pump_summary(
                     and audit["calldata_route_match"] and audit["calldata_block_match"]
                     and audit["gross_matches_balance_delta"]
                     and audit["rpc_clock_matches"] and audit["rpc_timing_inside_case"]
+                    and audit["phase_block_reference_matches"] and audit["stable_case_id_rpc_match"]
+                    and audit["raw_code_rpc_complete"]
                     and audit["helper_runtime_trusted"] and audit["synthetic_input_amount_match"]
                     and audit["initial_weth_matches_synthetic_amount"]
                 )
@@ -618,7 +754,10 @@ def _diagnostic_pump_summary(
         canonical_cases = closeout.get("cases") if isinstance(closeout.get("cases"), list) else []
         case_phase_map: dict[tuple[str, str], dict[str, Any]] = {}
         event_reconciled = True
-        closeout_health_valid = closeout.get("health_valid") is not False
+        closeout_health_valid = (
+            closeout.get("health_valid") is True
+            and health_policy_by_segment.get(segment_id, False)
+        )
         for nested in canonical_cases:
             if not isinstance(nested, dict):
                 event_reconciled = False
@@ -645,7 +784,15 @@ def _diagnostic_pump_summary(
             matches = event_by_key.get(event_key, [])
             if len(matches) != 1:
                 event_reconciled = False
+            elif (matches[0].get("case_id") != case_id
+                  or matches[0].get("phase") != phase
+                  or _g2_phase_block(matches[0]) != event_block
+                  or _g2_phase_hash(matches[0]) != event_hash):
+                event_reconciled = False
             elif matches[0].get("health_valid") is False:
+                closeout_health_valid = False
+            elif (matches[0].get("health_valid") is not True
+                  or matches[0].get("health_epoch_start") != matches[0].get("health_epoch_end")):
                 closeout_health_valid = False
             elif (matches[0].get("status") != nested.get("status")
                   or str(matches[0].get("gross_delta_wei")) != str(nested.get("gross_delta_wei"))
@@ -875,6 +1022,18 @@ def _diagnostic_pump_summary(
         "late_case_count": late_case_count,
         "closeout_status_counts": dict(sorted(closeout_status.items())),
         "health_invalid_closeout_count": health_invalid_closeout_count,
+        "health_guardrail_audit": {
+            "expected_policy": expected_health_policy,
+            "config_count": len(health_configs),
+            "valid_segment_count": sum(1 for valid in health_policy_by_segment.values() if valid),
+            "invalid_segment_ids": sorted(sid for sid, valid in health_policy_by_segment.items() if not valid),
+            "transition_status_counts": dict(sorted(health_transition_counts.items())),
+            "invalid_transition_segment_ids": sorted(health_transition_invalid_segments),
+            "transition_boundary_invalidated_case_count": len(health_transition_boundary_case_ids),
+            "health_invalidation_case_count": len(health_invalid_case_ids),
+        },
+        "raw_eth_get_code_audit": code_rpc_audit,
+        "raw_eth_get_code_integrity_failure_count": sum(1 for item in code_rpc_audit if not item.get("valid")),
         "abort_missing_case_count": len(aborted_rows),
         "abort_missing_cases": aborted_rows,
         "linked_parent_closeout_count": linked_closeouts,
