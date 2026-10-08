@@ -943,9 +943,9 @@ def run_twohop_analysis() -> Dict[str, Any]:
     routes1, stats1 = enumerate_twohop_routes(order1, evidence.get("watchlist", {}))
     routes2, stats2 = enumerate_twohop_routes(order2, evidence.get("watchlist", {}))
 
-    # Deterministic ranking and bounding (max 4 routes each)
-    bounded1 = rank_and_bound_routes(routes1, max_routes=4)
-    bounded2 = rank_and_bound_routes(routes2, max_routes=4)
+    # Primary correction: specification caps combined measurement to four routes, two per order.
+    bounded1 = rank_and_bound_routes(routes1, max_routes=2)
+    bounded2 = rank_and_bound_routes(routes2, max_routes=2)
 
     # Generate offline bounded request plans
     plans1 = generate_bounded_request_plans(order1, bounded1)
