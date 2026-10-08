@@ -9,3 +9,5 @@
 夜间采用 unattended-run 技能；不扩展安全权限，不付费、不注册、不交易。任务各自 ≤100MB，OP/Morpho 各新增公共请求 ≤500、Alchemy 核验 ≤10；订单 GET ≤800、链上公共核验 ≤100、Alchemy ≤5。统一 RpcPool 计数包括失败与健康检查，限速及熔断遵守现有客户端。
 
 派发证据：t005_pool followup 已启动；spawn_agent(t004_morpho, model=gpt-6-luna, reasoning_effort=medium) 已启动；T-006 新线程创建受 thread limit 拒绝，改复用 luna-medium / t003b_blockscout，followup 已启动。三条任务独立工作树；各首检查点不晚于 18:42Z。不把派发当成交付，后续以 SHA、状态、原始数据与关键抽测验收。
+
+夜间偏差（约18:16Z）：T-004 三级确认误将共享 `.jsonl` 事件文件作为 RpcPool 的 `ledger_path`（该参数原意是 `.json` 快照路径），造成快照覆盖旧事件文件。各任务已暂停链 API；要求保留坏文件备份、加参数拒绝保护、切换新统一段。原669次基线仍有既有报告/快照证据，新增请求以 raw/meta 披露，不伪造完整旧记录；T-005 OP 兜底已实测 `0xa`。待小修验收后继续机会采样，不开旧台账重建工程。
