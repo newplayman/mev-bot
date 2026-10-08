@@ -1,3 +1,4 @@
+import collections
 import copy
 import datetime as dt
 import json
@@ -438,6 +439,257 @@ class RefreshDTests(unittest.TestCase):
             self.assertGreaterEqual(client.attempts_count, 25)
             self.assertLessEqual(client.attempts_count, 100)
 
+
+
+    def test_stale44_selection_and_non_stale_verbatim_unchanged(self):
+        # 1. 44 selection and 2. non-44 verbatim unchanged
+        stale_keys = [f"0x{i:040x}|V3_POOL|0x{'1'*40}" for i in range(1, 45)]
+        fresh_keys = [f"0x{i:040x}|V3_POOL|0x{'2'*40}" for i in range(45, 1525)]
+        
+        base_cache = {
+            "slots": {},
+            "tax_results": {}
+        }
+        old_time = "2026-10-07T12:00:00+00:00"
+        fresh_time = "2026-10-08T18:00:00+00:00"
+        for k in stale_keys:
+            base_cache["tax_results"][k] = {"status": "OK", "probed_at_utc": old_time, "deficit_bps": 0.0, "sent": 100, "received": 100}
+        for k in fresh_keys:
+            base_cache["tax_results"][k] = {"status": "OK", "probed_at_utc": fresh_time, "deficit_bps": 0.0, "sent": 100, "received": 100}
+
+        self.assertEqual(len(base_cache["tax_results"]), 1524)
+        
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base_cache_file = root / "base_cache.json"
+            base_cache_file.write_text(json.dumps(base_cache), encoding="utf-8")
+            failed_keys_file = root / "failed_keys.json"
+            failed_keys_file.write_text(json.dumps({}), encoding="utf-8")
+            bytecode_dir = root / "bytecode"
+            bytecode_dir.mkdir()
+            (bytecode_dir / "ExecSimArb.bin-runtime.hex").write_text("0x6000", encoding="utf-8")
+            output_dir = root / "output"
+
+            captured_candidates = []
+            def fake_s5_run(args, out_dir, deadline, target_stale_keys=None):
+                captured_candidates.append(list(target_stale_keys) if target_stale_keys else [])
+                # fake writing s5 output
+                s5_dir = out_dir / "s5"
+                s5_dir.mkdir(parents=True, exist_ok=True)
+                s5_cache_out = s5_dir / "rh_tax_probe_cache.engine.20261008d.json"
+                s5_cache_out.write_text(json.dumps(base_cache), encoding="utf-8")
+                s5_pl_out = s5_cache_out.with_suffix(".probelog.json")
+                s5_pl_out.write_text(json.dumps({
+                    "status": "COMPLETE_WITH_FAILURES",
+                    "failed_keys": stale_keys,
+                    "results": [{"key": k, "result_state": "FAILED_STALE_PRESERVED", "outcome": {"status": "SLOT_PROBE_FAILED"}} for k in stale_keys],
+                    "total_rpc_attempts": 44,
+                }), encoding="utf-8")
+                
+                fake_client = mock.MagicMock()
+                fake_client.attempts_count = 44
+                fake_client.transport_failures = 0
+                fake_client.pause_events = 0
+                fake_client.pause_duration_sec = 0.0
+                fake_client.guard.measurements = []
+                fake_client.guard.head_timestamp = dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC).timestamp()
+                fake_client.guard.head_hash = "0xhead"
+                fake_client.guard.wall_fn = lambda: fake_client.guard.head_timestamp + 0.5
+                return 0, fake_client, {}
+
+            with (
+                mock.patch("os.getpriority", return_value=19),
+                mock.patch.object(refresh, "load_source_c", return_value=copy.deepcopy(base_cache)),
+                mock.patch.object(refresh, "_run_s5", side_effect=fake_s5_run),
+                mock.patch.object(refresh, "load_failed_input", return_value={}),
+                mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256),
+            ):
+                code, report = refresh.run_refresh_d(
+                    base_cache_file, failed_keys_file, bytecode_dir, output_dir,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC),
+                )
+            
+            # 1. Verify 44 selection
+            self.assertEqual(len(captured_candidates[0]), 44)
+            self.assertEqual(set(captured_candidates[0]), set(stale_keys))
+            
+            # 2. Verify all 1480 non-stale keys remain verbatim untouched
+            final_cache = json.loads((output_dir / "rh_tax_probe_cache.engine.20261008d.json").read_text(encoding="utf-8"))
+            for k in fresh_keys:
+                self.assertEqual(final_cache["tax_results"][k], base_cache["tax_results"][k])
+
+            # Verify EXCLUDED_STALE_KEYS generated
+            self.assertTrue((output_dir / "EXCLUDED_STALE_KEYS.json").is_file())
+            self.assertTrue((output_dir / "EXCLUDED_STALE_KEYS.csv").is_file())
+
+    def test_trace_head_minus_2_canonical_pinning_and_evidence(self):
+        # 3. head-2 and canonical block pinning with evidence
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base_cache_file = root / "base_cache.json"
+            base_cache_file.write_text(json.dumps({"slots": {}, "tax_results": {"0x1111|V3_POOL|0x2222": {"status": "OK", "probed_at_utc": "2026-10-07T00:00:00Z"}}}), encoding="utf-8")
+            failed_keys_file = root / "failed_keys.json"
+            failed_keys_file.write_text(json.dumps({}), encoding="utf-8")
+            bytecode_dir = root / "bytecode"
+            bytecode_dir.mkdir()
+            (bytecode_dir / "ExecSimArb.bin-runtime.hex").write_text("0x6000", encoding="utf-8")
+            output_dir = root / "output"
+
+            pinned_block_ref = []
+            def fake_run_trace(s5_cache, eligible, client, guard, bytecode, block_ref, out_dir, start_utc):
+                pinned_block_ref.append(block_ref)
+                return {"status": "COMPLETE", "new_ok": 0, "evidence": []}, copy.deepcopy(s5_cache), {}, s5_cache
+
+            fake_client = mock.MagicMock()
+            fake_client.attempts_count = 10
+            fake_client.transport_failures = 0
+            fake_client.pause_events = 0
+            fake_client.pause_duration_sec = 0.0
+            fake_client.guard.measurements = []
+            now_ts = dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC).timestamp()
+            fake_client.guard.head_timestamp = now_ts - 0.2
+            fake_client.guard.head_hash = "0xhead_latest"
+            fake_client.guard.wall_fn = lambda: now_ts
+
+            def fake_call_raw(method, params, *a, **k):
+                if method == "eth_getBlockByNumber" and params[0] == "latest":
+                    return {"ok": True, "result": {"number": "0x64", "hash": "0xhead_100", "timestamp": hex(int(now_ts - 0.2))}}
+                if method == "eth_getBlockByNumber" and params[0] == "0x62": # 100 - 2 = 98 = 0x62
+                    return {"ok": True, "result": {"number": "0x62", "hash": "0xblock_98_hash", "timestamp": hex(int(now_ts - 2))}}
+                return {"ok": True, "result": {}}
+
+            fake_client.call_raw = fake_call_raw
+
+            def fake_s5_run(args, out_dir, deadline, target_stale_keys=None):
+                s5_dir = out_dir / "s5"
+                s5_dir.mkdir(parents=True, exist_ok=True)
+                s5_cache_out = s5_dir / "rh_tax_probe_cache.engine.20261008d.json"
+                s5_cache_out.write_text(json.dumps({"slots": {}, "tax_results": {"0x1111|V3_POOL|0x2222": {"status": "OK", "probed_at_utc": "2026-10-07T00:00:00Z"}}}), encoding="utf-8")
+                s5_pl_out = s5_cache_out.with_suffix(".probelog.json")
+                s5_pl_out.write_text(json.dumps({
+                    "status": "COMPLETE_WITH_FAILURES",
+                    "failed_keys": ["0x1111|V3_POOL|0x2222"],
+                    "results": [{"key": "0x1111|V3_POOL|0x2222", "result_state": "FAILED_STALE_PRESERVED"}],
+                    "total_rpc_attempts": 1,
+                }), encoding="utf-8")
+                return 0, fake_client, {}
+
+            with (
+                mock.patch("os.getpriority", return_value=19),
+                mock.patch.object(refresh, "load_source_c", return_value=json.loads(base_cache_file.read_text())),
+                mock.patch.object(refresh, "_run_s5", side_effect=fake_s5_run),
+                mock.patch.object(refresh, "choose_trace_keys", return_value={"0x1111|V3_POOL|0x2222": {}}),
+                mock.patch.object(refresh, "load_failed_input", return_value={}),
+                mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256),
+                mock.patch.object(refresh, "run_trace_supplement", side_effect=fake_run_trace),
+            ):
+                code, report = refresh.run_refresh_d(
+                    base_cache_file, failed_keys_file, bytecode_dir, output_dir,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC),
+                )
+
+            self.assertEqual(len(pinned_block_ref), 1)
+            self.assertEqual(pinned_block_ref[0], {"blockHash": "0xblock_98_hash", "requireCanonical": True})
+            
+            # Verify evidence recorded
+            evidence = report["trace_head_minus_2_evidence"]
+            self.assertEqual(evidence["head_number"], 100)
+            self.assertEqual(evidence["target_number"], 98)
+            self.assertEqual(evidence["number_delta"], 2)
+            self.assertEqual(evidence["target_hash"], "0xblock_98_hash")
+            self.assertTrue(evidence["require_canonical"])
+
+    def test_head_minus_2_unavailable_retains_original_and_does_not_loop(self):
+        # 4. & 5. Error retention and failure does not update expiry
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            old_time = "2026-10-07T00:00:00Z"
+            base_cache_file = root / "base_cache.json"
+            base_cache_file.write_text(json.dumps({"slots": {}, "tax_results": {"0x1111|V3_POOL|0x2222": {"status": "OK", "probed_at_utc": old_time}}}), encoding="utf-8")
+            failed_keys_file = root / "failed_keys.json"
+            failed_keys_file.write_text(json.dumps({}), encoding="utf-8")
+            bytecode_dir = root / "bytecode"
+            bytecode_dir.mkdir()
+            (bytecode_dir / "ExecSimArb.bin-runtime.hex").write_text("0x6000", encoding="utf-8")
+            output_dir = root / "output"
+
+            fake_client = mock.MagicMock()
+            fake_client.attempts_count = 5
+            fake_client.transport_failures = 0
+            fake_client.pause_events = 0
+            fake_client.pause_duration_sec = 0.0
+            fake_client.guard.measurements = []
+            now_ts = dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC).timestamp()
+            fake_client.guard.head_timestamp = now_ts - 0.2
+            fake_client.guard.head_hash = "0xhead_latest"
+            fake_client.guard.wall_fn = lambda: now_ts
+
+            call_counts = collections.Counter()
+            def fake_call_raw(method, params, *a, **k):
+                call_counts[method] += 1
+                if method == "eth_getBlockByNumber" and params[0] == "latest":
+                    return {"ok": True, "result": {"number": "0x64", "hash": "0xhead_100", "timestamp": hex(int(now_ts - 0.2))}}
+                if method == "eth_getBlockByNumber" and params[0] == "0x62":
+                    # Simulate unavailable
+                    return {"ok": False, "error": {"code": -32000, "message": "historical state is not available"}}
+                return {"ok": True, "result": {}}
+
+            fake_client.call_raw = fake_call_raw
+
+            def fake_s5_run(args, out_dir, deadline, target_stale_keys=None):
+                s5_dir = out_dir / "s5"
+                s5_dir.mkdir(parents=True, exist_ok=True)
+                s5_cache_out = s5_dir / "rh_tax_probe_cache.engine.20261008d.json"
+                s5_cache_out.write_text(json.dumps({"slots": {}, "tax_results": {"0x1111|V3_POOL|0x2222": {"status": "OK", "probed_at_utc": old_time}}}), encoding="utf-8")
+                s5_pl_out = s5_cache_out.with_suffix(".probelog.json")
+                s5_pl_out.write_text(json.dumps({
+                    "status": "COMPLETE_WITH_FAILURES",
+                    "failed_keys": ["0x1111|V3_POOL|0x2222"],
+                    "results": [{"key": "0x1111|V3_POOL|0x2222", "result_state": "FAILED_STALE_PRESERVED"}],
+                    "total_rpc_attempts": 1,
+                }), encoding="utf-8")
+                return 0, fake_client, {}
+
+            with (
+                mock.patch("os.getpriority", return_value=19),
+                mock.patch.object(refresh, "load_source_c", return_value=json.loads(base_cache_file.read_text())),
+                mock.patch.object(refresh, "_run_s5", side_effect=fake_s5_run),
+                mock.patch.object(refresh, "choose_trace_keys", return_value={"0x1111|V3_POOL|0x2222": {}}),
+                mock.patch.object(refresh, "load_failed_input", return_value={}),
+                mock.patch.object(refresh, "validate_bytecode_dir", return_value=refresh.BYTECODE_SHA256),
+            ):
+                code, report = refresh.run_refresh_d(
+                    base_cache_file, failed_keys_file, bytecode_dir, output_dir,
+                    now_fn=lambda: dt.datetime(2026, 10, 8, 17, 0, tzinfo=UTC),
+                )
+
+            # Exactly one attempt on 0x62, NO blind loop retries on other blocks
+            self.assertEqual(call_counts["eth_getBlockByNumber"], 2) # latest and 0x62
+            self.assertEqual(report["trace_status"], "HEAD_MINUS_2_UNAVAILABLE")
+            
+            # Original expiry preserved
+            final_cache = json.loads((output_dir / "rh_tax_probe_cache.engine.20261008d.json").read_text(encoding="utf-8"))
+            self.assertEqual(final_cache["tax_results"]["0x1111|V3_POOL|0x2222"]["probed_at_utc"], old_time)
+
+    def test_p4_budget_and_stop_guardrails(self):
+        # 6. P4 marker check and budget
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            p4_marker = root / "P4_WINDOW"
+            p4_marker.write_text("ACTIVE", encoding="utf-8")
+            
+            client = refresh.RefreshDClient(
+                rpc_url="http://127.0.0.1:8547",
+                pause_marker_path=p4_marker,
+                cap=10,
+                output_dir=root,
+                sleep_fn=lambda _d: None,
+            )
+            client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
+            client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
+            
+            with self.assertRaises(refresh.PauseMarkerError):
+                client._fetch_latest_head_locked()
 
 if __name__ == "__main__":
     unittest.main()

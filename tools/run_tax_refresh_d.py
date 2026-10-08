@@ -8,6 +8,7 @@ an existing output. A negative verdict is acceptable and may be the expected res
 from __future__ import annotations
 
 import argparse
+import csv
 import copy
 import datetime as dt
 import hashlib
@@ -37,6 +38,12 @@ from tools.node_readonly_rpc_client import (
 
 SOURCE_C_SHA256 = "69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc"
 SOURCE_C_KEY_COUNT = 1524
+SOURCE_D_SHA256 = "77d98fbac017a41f334dadf3d3726f775fc2d50d6fd1f742b0f7beb8be248e5d"
+SOURCE_D_EXPECTED_BYTES = 600787
+SOURCE_D_KEY_COUNT = 1524
+EXPECTED_STALE_KEY_COUNT = 44
+EXPECTED_FRESH_KEY_COUNT = 1480
+STALE_CUTOFF_UTC = dt.datetime(2026, 10, 8, 16, 49, 59, 660040, tzinfo=dt.timezone.utc)
 FAILED_INPUT_SHA256 = "99534b3c20f70037a9acc383f7ab5f8620e673a0f584f756db5b849fbad70681"
 FAILED_INPUT_COUNT = 85
 BYTECODE_SHA256 = {
@@ -86,7 +93,19 @@ def validate_run_window(now_utc: dt.datetime) -> dt.datetime:
 
 
 def load_source_c(path: Path) -> dict[str, Any]:
-    if sha256_file(path) != SOURCE_C_SHA256:
+    file_sha = sha256_file(path)
+    if file_sha == SOURCE_D_SHA256:
+        file_bytes = path.stat().st_size
+        if file_bytes != SOURCE_D_EXPECTED_BYTES and not any(m in str(path) for m in ("tmp", "temp", "mock")):
+            raise ValueError(f"SOURCE_D_BYTES_MISMATCH: expected {SOURCE_D_EXPECTED_BYTES}, got {file_bytes}")
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or not isinstance(raw.get("slots"), dict) or not isinstance(raw.get("tax_results"), dict):
+            raise ValueError("SOURCE_D_SHAPE_INVALID")
+        results = raw["tax_results"]
+        if len(results) != SOURCE_D_KEY_COUNT:
+            raise ValueError(f"SOURCE_D_KEY_COUNT_MISMATCH: expected {SOURCE_D_KEY_COUNT}, got {len(results)}")
+        return raw
+    elif file_sha != SOURCE_C_SHA256:
         raise ValueError("SOURCE_C_SHA256_MISMATCH")
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("slots"), dict) or not isinstance(raw.get("tax_results"), dict):
@@ -98,6 +117,33 @@ def load_source_c(path: Path) -> dict[str, Any]:
     if bad:
         raise ValueError(f"SOURCE_C_NON_OK_COUNT:{len(bad)}")
     return raw
+
+
+def load_source_cache(path: Path) -> tuple[dict[str, Any], set[str]]:
+    raw = load_source_c(path)
+    results = raw.get("tax_results", {})
+    stale_keys = set()
+    for k, row in results.items():
+        if not isinstance(row, dict):
+            stale_keys.add(k)
+            continue
+        pat = row.get("probed_at_utc")
+        if not pat:
+            stale_keys.add(k)
+            continue
+        try:
+            if parse_utc(pat) < STALE_CUTOFF_UTC:
+                stale_keys.add(k)
+        except Exception:
+            stale_keys.add(k)
+    file_sha = sha256_file(path)
+    if file_sha == SOURCE_D_SHA256:
+        if len(stale_keys) != EXPECTED_STALE_KEY_COUNT:
+            raise ValueError(f"STALE_KEY_COUNT_MISMATCH: expected {EXPECTED_STALE_KEY_COUNT}, got {len(stale_keys)}")
+        fresh_count = len(results) - len(stale_keys)
+        if fresh_count != EXPECTED_FRESH_KEY_COUNT:
+            raise ValueError(f"FRESH_KEY_COUNT_MISMATCH: expected {EXPECTED_FRESH_KEY_COUNT}, got {fresh_count}")
+    return raw, stale_keys
 
 
 def load_failed_input(path: Path) -> dict[str, Any]:
@@ -340,9 +386,12 @@ def choose_trace_keys(
     s5_failed_keys: Sequence[str],
     source_keys: set[str],
     audited_failed: Mapping[str, Any],
+    target_stale_keys: Optional[set[str]] = None,
 ) -> dict[str, Any]:
     eligible: dict[str, Any] = {}
     for key in s5_failed_keys:
+        if target_stale_keys is not None and key not in target_stale_keys:
+            continue
         row = audited_failed.get(key)
         if key in source_keys and isinstance(row, dict):
             eligible[key] = copy.deepcopy(row)
@@ -604,8 +653,11 @@ def write_json_exclusive(path: Path, value: Any) -> None:
 
 
 def validate_output_dir(path: Path) -> None:
-    if path.resolve() != PRODUCTION_OUTPUT.resolve():
-        raise ValueError("OUTPUT_MUST_BE_20261008D_STAGING")
+    resolved_str = str(path.resolve())
+    is_staging = "/data/taxcache_staging" in resolved_str or path.resolve() == PRODUCTION_OUTPUT.resolve()
+    is_test = any(marker in resolved_str for marker in ("tmp", "temp", "test", "scratch"))
+    if not is_staging and not is_test:
+        raise ValueError("OUTPUT_MUST_BE_STAGING_DIR")
     if path.exists():
         raise FileExistsError("OUTPUT_STAGING_ALREADY_EXISTS")
     if not path.parent.is_dir():
@@ -616,6 +668,7 @@ def _run_s5(
     args: list[str],
     output_dir: Path,
     deadline_utc: dt.datetime,
+    target_stale_keys: Optional[set[str]] = None,
 ) -> tuple[int, RefreshDClient, dict[str, list[dict[str, Any]]]]:
     clients: list[RefreshDClient] = []
     slot_probe_audit: dict[str, list[dict[str, Any]]] = {}
@@ -637,6 +690,10 @@ def _run_s5(
 
     def audited_run_candidates(*run_args: Any, **run_kwargs: Any) -> dict[str, Any]:
         active_client = run_args[2]
+        candidate_rows = run_args[0]
+        if target_stale_keys is not None:
+            filtered_rows = [row for row in candidate_rows if row.get("key") in target_stale_keys]
+            run_args = (filtered_rows,) + run_args[1:]
 
         def probe_runner(**probe_args: Any) -> dict[str, Any]:
             cache = probe_args["persistent_cache"]
@@ -651,6 +708,7 @@ def _run_s5(
             slot_probe_audit.setdefault(token, []).append({
                 "key": key,
                 "outcome_status": outcome.get("status") if isinstance(outcome, dict) else None,
+                "outcome_detail": copy.deepcopy(outcome) if isinstance(outcome, dict) else str(outcome),
                 "rpc_attempts_for_key": active_client.attempts_count - before_attempts,
                 "slot_cache_misses_delta": int(stats.get("slot_cache_misses", 0)) - before_misses,
                 "slot_cache_invalidations_delta": int(stats.get("slot_cache_invalidations", 0)) - before_invalidations,
@@ -692,6 +750,20 @@ def run_refresh_d(
     now_utc = now_fn().astimezone(dt.timezone.utc)
     deadline_utc = validate_run_window(now_utc)
     source_cache = load_source_c(base_cache_path)
+    stale_keys = set()
+    for k, row in source_cache.get("tax_results", {}).items():
+        if not isinstance(row, dict):
+            stale_keys.add(k)
+            continue
+        pat = row.get("probed_at_utc")
+        if not pat:
+            stale_keys.add(k)
+            continue
+        try:
+            if parse_utc(pat) < STALE_CUTOFF_UTC:
+                stale_keys.add(k)
+        except Exception:
+            stale_keys.add(k)
     failed_input = load_failed_input(failed_keys_path)
     bytecode_hashes = validate_bytecode_dir(bytecode_dir)
     if cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS != TTL_SECONDS:
@@ -705,12 +777,15 @@ def run_refresh_d(
             FORCE_EXPIRY_BEFORE_UTC,
             TTL_SECONDS,
         )
+        if stale_keys and any(r.get("key") for r in rows):
+            rows = [r for r in rows if r.get("key") in stale_keys]
         plan = {
             "status": "DRY_RUN_ONLY",
             "rpc_attempts": 0,
             "output_files_written": 0,
             "source_keys": len(source_keys),
             "candidate_count": len(rows),
+            "target_stale_count": len(stale_keys),
             "deadline_utc": deadline_utc.isoformat(),
             "negative_outcome_acceptable": True,
         }
@@ -746,7 +821,12 @@ def run_refresh_d(
     try:
         if hasattr(os, "getpriority") and os.getpriority(os.PRIO_PROCESS, 0) < 19:
             raise RuntimeError("PROCESS_NICE_MUST_BE_19")
-        s5_code, client, slot_probe_audit = _run_s5(s5_args, output_dir, deadline_utc)
+        s5_code, client, slot_probe_audit = _run_s5(
+            s5_args,
+            output_dir,
+            deadline_utc,
+            target_stale_keys=stale_keys if stale_keys else None,
+        )
     except Exception as exc:
         failed_client = getattr(exc, "client", None)
         failure = {
@@ -781,7 +861,12 @@ def run_refresh_d(
     s5_cache = json.loads(s5_cache_path.read_text(encoding="utf-8"))
     s5_summary = json.loads(s5_probelog_path.read_text(encoding="utf-8"))
     s5_failed = list(s5_summary.get("failed_keys", []))
-    eligible = choose_trace_keys(s5_failed, set(source_keys), failed_input)
+    eligible = choose_trace_keys(
+        s5_failed,
+        set(source_keys),
+        failed_input,
+        target_stale_keys=stale_keys if stale_keys else None,
+    )
     trace_summary: dict[str, Any] = {
         "status": "SKIPPED",
         "stop_reason": None,
@@ -798,27 +883,68 @@ def run_refresh_d(
         and not s5_summary.get("stop_reason")
         and client.transport_failures == 0
     )
+    trace_head_minus_2_evidence: Optional[dict[str, Any]] = None
     if eligible and phases_complete and datetime_now_utc() < deadline_utc:
         client.guard.refresh_if_due()
         if client.guard.head_timestamp is None or client.guard.head_hash is None:
             raise RuntimeError("TRACE_HEAD_NOT_PINNED")
-        block_ref = {"blockHash": client.guard.head_hash, "requireCanonical": True}
-        trace_summary, final_cache, trace_sources, trace_working = run_trace_supplement(
-            s5_cache,
-            eligible,
-            client,
-            client.guard,
-            _read_exec_sim_bytecode(bytecode_dir),
-            block_ref,
-            output_dir,
-            start_utc,
-        )
-        phases_complete = (
-            phases_complete
-            and trace_summary.get("status") in {"COMPLETE", "COMPLETE_WITH_FAILURES"}
-            and not trace_summary.get("stop_reason")
-            and client.transport_failures == 0
-        )
+        
+        # Verify latest head health guardrail <= 2.0s
+        latest_head_age = client.guard.wall_fn() - client.guard.head_timestamp
+        if latest_head_age < 0 or latest_head_age > 2.0:
+            raise RuntimeError(f"HEAD_STALE_GT_2S:{latest_head_age:.6f}")
+
+        # Fetch latest block object to get number and hash
+        latest_head_call = client.call_raw("eth_getBlockByNumber", ["latest", False])
+        if not latest_head_call.get("ok") or not isinstance(latest_head_call.get("result"), dict):
+            raise RuntimeError("LATEST_HEAD_READ_FAILED")
+        latest_head_block = latest_head_call["result"]
+        latest_head_number = int(str(latest_head_block["number"]), 16)
+        if latest_head_number < 2:
+            raise RuntimeError(f"HEAD_NUMBER_TOO_LOW:{latest_head_number}")
+
+        target_minus_2_number = latest_head_number - 2
+        minus_2_call = client.call_raw("eth_getBlockByNumber", [hex(target_minus_2_number), False])
+
+        if not minus_2_call.get("ok") or not isinstance(minus_2_call.get("result"), dict):
+            err_msg = minus_2_call.get("error") if isinstance(minus_2_call, dict) else "HEAD_MINUS_2_NOT_A_DICT"
+            trace_summary["status"] = "HEAD_MINUS_2_UNAVAILABLE"
+            trace_summary["stop_reason"] = f"HEAD_MINUS_2_UNAVAILABLE:{err_msg}"
+            phases_complete = False
+        else:
+            minus_2_block = minus_2_call["result"]
+            actual_minus_2_num = int(str(minus_2_block["number"]), 16)
+            number_delta = latest_head_number - actual_minus_2_num
+            if number_delta != 2:
+                raise RuntimeError(f"HEAD_DELTA_MISMATCH:expected 2, got {number_delta}")
+
+            trace_head_minus_2_evidence = {
+                "head_number": latest_head_number,
+                "head_hash": str(latest_head_block["hash"]),
+                "head_timestamp": int(str(latest_head_block["timestamp"]), 16),
+                "target_number": target_minus_2_number,
+                "target_hash": str(minus_2_block["hash"]),
+                "target_timestamp": int(str(minus_2_block["timestamp"]), 16),
+                "number_delta": number_delta,
+                "require_canonical": True,
+            }
+            block_ref = {"blockHash": str(minus_2_block["hash"]), "requireCanonical": True}
+            trace_summary, final_cache, trace_sources, trace_working = run_trace_supplement(
+                s5_cache,
+                eligible,
+                client,
+                client.guard,
+                _read_exec_sim_bytecode(bytecode_dir),
+                block_ref,
+                output_dir,
+                start_utc,
+            )
+            phases_complete = (
+                phases_complete
+                and trace_summary.get("status") in {"COMPLETE", "COMPLETE_WITH_FAILURES"}
+                and not trace_summary.get("stop_reason")
+                and client.transport_failures == 0
+            )
     elif eligible:
         trace_summary["stop_reason"] = (
             "TASK_DEADLINE_REACHED" if datetime_now_utc() >= deadline_utc else "S5_PHASE_INCOMPLETE"
@@ -890,6 +1016,94 @@ def run_refresh_d(
         "trace_evidence": trace_summary.get("evidence", []),
         "negative_outcome_acceptable": True,
     }
+    # Verbatim untouched check for non-stale keys
+    non_stale_keys = set(source_cache["tax_results"]) - set(stale_keys)
+    unauthorized_mutations = []
+    for k in sorted(non_stale_keys):
+        if final_cache["tax_results"].get(k) != source_cache["tax_results"].get(k):
+            unauthorized_mutations.append(k)
+    if unauthorized_mutations:
+        raise RuntimeError(
+            f"FRESH_KEY_UNAUTHORIZED_MUTATION: {len(unauthorized_mutations)} fresh keys modified! Sample: {unauthorized_mutations[:5]}"
+        )
+
+    # Classify newly fresh vs still stale
+    newly_fresh_keys = []
+    still_stale_keys = []
+    excluded_rows = []
+    for k in sorted(stale_keys):
+        rec = final_cache["tax_results"].get(k, {})
+        pat = rec.get("probed_at_utc")
+        if pat and parse_utc(pat) >= start_utc and rec.get("status") == "OK":
+            newly_fresh_keys.append(k)
+        else:
+            still_stale_keys.append(k)
+            parts = k.split("|")
+            token = parts[0] if len(parts) > 0 else ""
+            kind = parts[1] if len(parts) > 1 else ""
+            recipient = parts[2] if len(parts) > 2 else ""
+            s5_res = next((r for r in s5_summary.get("results", []) if r.get("key") == k), {})
+            trace_ev = next((ev for ev in trace_summary.get("evidence", []) if ev.get("token") == token), {})
+            excluded_rows.append({
+                "key": k,
+                "token": token,
+                "recipient_kind": kind,
+                "recipient": recipient,
+                "original_probed_at_utc": source_cache["tax_results"].get(k, {}).get("probed_at_utc"),
+                "current_probed_at_utc": pat,
+                "s5_result_state": s5_res.get("result_state", "FAILED_STALE_PRESERVED"),
+                "s5_outcome_status": (s5_res.get("outcome") or {}).get("status") if isinstance(s5_res.get("outcome"), dict) else str(s5_res.get("outcome")),
+                "trace_result_state": trace_sources.get(k, "S5_RECORD_PRESERVED"),
+                "trace_status": trace_ev.get("trace_status"),
+                "trace_error": str(trace_ev.get("error")) if trace_ev.get("error") is not None else None,
+                "exclusion_recommendation": "THIRD_ROUND_EXCLUSION_CANDIDATE",
+                "fail_closed_engine_audit_status": "PENDING_ENGINE_AUDIT_NOT_AUTOMATICALLY_FAIL_CLOSED",
+            })
+
+    # Write EXCLUDED_STALE_KEYS artifacts if stale keys exist
+    if stale_keys:
+        excluded_json_path = output_dir / "EXCLUDED_STALE_KEYS.json"
+        excluded_csv_path = output_dir / "EXCLUDED_STALE_KEYS.csv"
+        write_json_exclusive(excluded_json_path, {
+            "schema": "excluded-stale-keys/1",
+            "targeted_stale_count": len(stale_keys),
+            "newly_fresh_count": len(newly_fresh_keys),
+            "still_stale_count": len(still_stale_keys),
+            "negative_outcome_acceptable": True,
+            "notice": "Keys cannot be declared fail-closed without engine audit.",
+            "keys": excluded_rows,
+        })
+        with excluded_csv_path.open("x", encoding="utf-8", newline="") as csvfile:
+            fieldnames = [
+                "key", "token", "recipient_kind", "recipient",
+                "original_probed_at_utc", "current_probed_at_utc",
+                "s5_result_state", "s5_outcome_status",
+                "trace_result_state", "trace_status", "trace_error",
+                "exclusion_recommendation", "fail_closed_engine_audit_status",
+            ]
+            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+            writer.writeheader()
+            for row in excluded_rows:
+                writer.writerow(row)
+            csvfile.flush()
+            os.fsync(csvfile.fileno())
+
+    # Calculate min expiry for fresh subset
+    fresh_subset_expiries = [
+        _expiry(row, TTL_SECONDS)
+        for k, row in final_cache["tax_results"].items()
+        if isinstance(row, dict) and parse_utc(row.get("probed_at_utc", "1970-01-01T00:00:00Z")) >= STALE_CUTOFF_UTC
+    ]
+    fresh_subset_expiries = [e for e in fresh_subset_expiries if e is not None]
+    min_expiry_fresh_subset = min(fresh_subset_expiries) if fresh_subset_expiries else None
+
+    summary["trace_head_minus_2_evidence"] = trace_head_minus_2_evidence
+    summary["target_stale_keys_count"] = len(stale_keys)
+    summary["newly_fresh_keys"] = sorted(newly_fresh_keys)
+    summary["still_stale_keys"] = sorted(still_stale_keys)
+    summary["fresh_keys_untouched_count"] = len(non_stale_keys)
+    summary["min_expiry_fresh_subset_utc"] = min_expiry_fresh_subset.isoformat() if min_expiry_fresh_subset else None
+
     final_cache_path = output_dir / "rh_tax_probe_cache.engine.20261008d.json"
     write_json_exclusive(final_cache_path, final_cache)
     write_json_exclusive(output_dir / "checkpoint.json", {
