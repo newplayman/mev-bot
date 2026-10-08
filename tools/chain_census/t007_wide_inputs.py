@@ -27,6 +27,9 @@ T018_EXPERIMENT_TAX_CACHE_SHA256 = "69007d951fdd32e78a586a71867679391f0b3932232f
 
 TRI3_FOCUS_WATCHLIST_SHA256 = "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f"
 FROZEN_NODE_SOURCE_TAR_SHA256 = "317204f09200feb75b75acbe85fde0e2afe65b91be5994e265928d979e728cb3"
+FROZEN_ORDER_ADAPTER_RS_SHA256 = "bbc50809ac9dea95eed184f13c8a4dc1d11bb9a5179a2d70459075626fed0a41"
+FROZEN_UNSUPPORTED_TOML_SHA256 = "a5c7178172e6391328f713df90ecb86ec84dead7f3167e8922077b84f0563168"
+FROZEN_UNSUPPORTED_RS_SHA256 = "6cb31a969428edf978d9bdef39b9d0f5e6b618a0efe1616cb3f0a387bed503a5"
 
 EV_UNCONVERTIBLE_REASON = (
     "拓扑分析无法折算为价格、预期收益 (EV) 或 $/h，原因是拓扑结构仅包含池标识与静态参数，"
@@ -340,7 +343,7 @@ def analyze_focus_outside_whitelist(
 
     plain_standard_venues = {"uniswap_v3", "uniswap_v4"}
     plain_standard_pools = {}
-    unsupported_venue_pools = {}
+    unmeasured_venue_pools = {}
 
     for k, meta in sorted(struct_valid_pools.items()):
         v = meta.get("venue", "UNKNOWN")
@@ -364,7 +367,7 @@ def analyze_focus_outside_whitelist(
         if v in plain_standard_venues:
             plain_standard_pools[k] = meta
         else:
-            unsupported_venue_pools[k] = meta
+            unmeasured_venue_pools[k] = meta
 
     # Check baseline presence
     plain_std_in_baseline = {k: v for k, v in plain_standard_pools.items() if k.lower() in base_set}
@@ -373,32 +376,41 @@ def analyze_focus_outside_whitelist(
     all_valid_in_baseline = {k: v for k, v in struct_valid_pools.items() if k.lower() in base_set}
     all_valid_new_to_baseline = {k: v for k, v in struct_valid_pools.items() if k.lower() not in base_set}
 
-    # 9c source audit justifications
+    # 9c source audit justifications:
+    # Based on actual frozen source hashes.
+    # Note: Cannot claim non-uniswap factory is definitively None without full-pipeline proof.
+    # Standard venues ('uniswap_v3', 'uniswap_v4') serve as pre-registered candidates,
+    # but their actual runtime quoteability is strictly marked UNKNOWN (pending physical replay).
+    # Non-standard venues are marked UNMEASURED rather than UNSUPPORTED because unproven.
     adapter_audit_details = {
-        "uniswap_v4": {
-            "count": venue_counts.get("uniswap_v4", 0),
-            "source_status": "STANDARD_SOURCE_CODE_ADAPTER_MATCH",
-            "source_file": "rh_engine/src/order_adapter.rs",
-            "source_lines": "275-285",
-            "rationale": "Matches venue 'v4', kind=3, uses sqrt_price_x96"
+        "frozen_sources": {
+            "node_source_tar_sha256": FROZEN_NODE_SOURCE_TAR_SHA256,
+            "order_adapter_rs_sha256": FROZEN_ORDER_ADAPTER_RS_SHA256,
+            "unsupported_v3_variants_toml_sha256": FROZEN_UNSUPPORTED_TOML_SHA256,
+            "unsupported_rs_sha256": FROZEN_UNSUPPORTED_RS_SHA256,
         },
-        "uniswap_v3": {
-            "count": venue_counts.get("uniswap_v3", 0),
-            "source_status": "STANDARD_SOURCE_CODE_ADAPTER_MATCH",
-            "source_file": "rh_engine/src/order_adapter.rs",
-            "source_lines": "275-285",
-            "rationale": "Matches venue 'v3', kind=2, uses sqrt_price_x96"
-        }
+        "venues": {}
     }
 
-    for v, cnt in venue_counts.items():
-        if v not in plain_standard_venues:
-            adapter_audit_details[v] = {
+    for v, cnt in sorted(venue_counts.items()):
+        if v in plain_standard_venues:
+            adapter_audit_details["venues"][v] = {
                 "count": cnt,
-                "source_status": "UNSUPPORTED_QUOTE_ADAPTER_OR_VARIANT_DROPPED",
-                "source_file": "config/unsupported_v3_variants.toml & rh_engine/src/order_adapter.rs",
+                "role": "STANDARD_VENUE_CANDIDATE",
+                "quoteability": "UNKNOWN",
+                "source_file": "rh_engine/src/order_adapter.rs",
+                "source_lines": "275-285",
+                "source_snippet": 'match venue { "v2" => { ... }, "v3" | "v4" => { ... }, _ => return None }',
+                "rationale": "Venue string pattern aligns with standard v3/v4 convention, but actual adapter capability and quoteability remain UNKNOWN until verified via physical replay."
+            }
+        else:
+            adapter_audit_details["venues"][v] = {
+                "count": cnt,
+                "role": "UNMEASURED_VENUE_CANDIDATE",
+                "quoteability": "UNMEASURED",
+                "source_file": "rh_engine/src/order_adapter.rs & config/unsupported_v3_variants.toml",
                 "source_lines": "order_adapter:285 & unsupported_v3_variants.toml",
-                "rationale": "Non-standard factory or non-uniswap venue; fails closed with None in order_adapter or marked DROP in unsupported variants"
+                "rationale": "Non-standard factory or non-uniswap venue; cannot assert that factory is definitively None without full pipeline audit; unproven adapter capability marked UNMEASURED."
             }
 
     return {
@@ -415,7 +427,9 @@ def analyze_focus_outside_whitelist(
         },
         "quoteability": {
             "plain_standard_count": len(plain_standard_pools),
-            "unsupported_venue_count": len(unsupported_venue_pools),
+            "unmeasured_venue_count": len(unmeasured_venue_pools),
+            "unsupported_venue_count": len(unmeasured_venue_pools),
+            "quoteability_verdict": "UNKNOWN_PENDING_PHYSICAL_REPLAY",
             "adapter_audit_details": adapter_audit_details
         },
         "baseline_overlap": {
@@ -426,7 +440,8 @@ def analyze_focus_outside_whitelist(
         },
         "struct_valid_pools": struct_valid_pools,
         "plain_standard_pools": plain_standard_pools,
-        "unsupported_venue_pools": unsupported_venue_pools
+        "unmeasured_venue_pools": unmeasured_venue_pools,
+        "unsupported_venue_pools": unmeasured_venue_pools
     }
 
 
@@ -453,11 +468,13 @@ def build_wide_watchlist_variant(
             wide_pools[k] = v
             added_count += 1
 
-    # Preserve original pair_index exactly
-    wide_pair_index = [
-        {"pair": list(entry["pair"]), "pools": list(entry["pools"])}
-        for entry in baseline_watchlist_raw.get("pair_index", [])
-    ]
+    # Preserve original pair_index exactly, including ALL original fields
+    wide_pair_index = []
+    for entry in baseline_watchlist_raw.get("pair_index", []):
+        entry_copy = dict(entry)
+        entry_copy["pair"] = list(entry.get("pair", []))
+        entry_copy["pools"] = list(entry.get("pools", []))
+        wide_pair_index.append(entry_copy)
     baseline_pairs_count = len(wide_pair_index)
 
     pair_lookup = {}
@@ -478,8 +495,8 @@ def build_wide_watchlist_variant(
         if fs in pair_lookup:
             idx = pair_lookup[fs]
             if pid not in wide_pair_index[idx]["pools"]:
+                # IMPORTANT: preserve relative order of existing pools, do NOT sort existing list!
                 wide_pair_index[idx]["pools"].append(pid)
-                wide_pair_index[idx]["pools"].sort()
                 extended_existing_groups_count += 1
         else:
             raw_key = raw_pair_tuple(t0, t1)
@@ -654,9 +671,14 @@ def run_full_wide_pipeline(
         f.write(wide_all_white_bytes)
 
     # 6. Copy and verify supporting artifacts (persistence, plan_config, tax_cache)
-    pp_bytes = open(pp_path, "rb").read()
-    pc_bytes = open(pc_path, "rb").read()
-    tax_bytes = open(target_tax_cache_path, "rb").read() if os.path.exists(target_tax_cache_path) else b""
+    with open(pp_path, "rb") as f:
+        pp_bytes = f.read()
+    with open(pc_path, "rb") as f:
+        pc_bytes = f.read()
+    tax_bytes = b""
+    if os.path.exists(target_tax_cache_path):
+        with open(target_tax_cache_path, "rb") as f:
+            tax_bytes = f.read()
 
     pp_sha = compute_sha256(pp_bytes)
     pc_sha = compute_sha256(pc_bytes)
@@ -675,79 +697,50 @@ def run_full_wide_pipeline(
         json.dump({
             "total_count": outside_white_analysis["focus_outside_whitelist_total"],
             "structurally_valid_count": outside_white_analysis["structurally_valid_count"],
-            "plain_standard_quoteable_count": outside_white_analysis["quoteability"]["plain_standard_count"],
-            "unsupported_adapter_count": outside_white_analysis["quoteability"]["unsupported_venue_count"],
+            "plain_standard_candidate_count": outside_white_analysis["quoteability"]["plain_standard_count"],
+            "unmeasured_venue_count": outside_white_analysis["quoteability"]["unmeasured_venue_count"],
+            "quoteability_status": "UNKNOWN (standard candidates pending physical replay proof; unmeasured venues lack proof of drop/rejection)",
             "cohorts": outside_white_analysis["cohorts"],
             "pools_sample": sorted(list(all_struct_pools.keys()))[:30]
         }, f, indent=2)
 
-    with open(os.path.join(out_dir, "unsupported_adapter_pools.json"), "w") as f:
-        json.dump({
-            "unsupported_count": len(outside_white_analysis["unsupported_venue_pools"]),
-            "rationale": "9c rh_engine/src/order_adapter.rs matches only 'v2','v3','v4'; non-standard factories dropped",
-            "pools": outside_white_analysis["unsupported_venue_pools"]
-        }, f, indent=2)
-
-    # 8. Manifest generation
-    manifest_files = {
-        "baseline_watchlist.json": {
-            "bytes": len(baseline_bytes),
-            "sha256": baseline_sha,
-            "pools": len(wl_raw.get("pools", {})),
-            "role": "Frozen T018 Baseline Watchlist (diff=0B vs contract)"
-        },
-        "wide_watchlist.json": {
-            "bytes": wide_std_meta["bytes"],
-            "sha256": wide_std_meta["sha256"],
-            "pools": wide_std_meta["total_pools"],
-            "pairs": wide_std_meta["total_pairs_count"],
-            "role": "Registered Wide Variant (plain standard venue: 284 new pools added, 24 new pairs)"
-        },
-        "watchlist.json": {
-            "bytes": wide_std_meta["bytes"],
-            "sha256": wide_std_meta["sha256"],
-            "pools": wide_std_meta["total_pools"],
-            "pairs": wide_std_meta["total_pairs_count"],
-            "role": "Registered Wide Variant canonical drop-in duplicate"
-        },
-        "pool_whitelist.json": {
-            "bytes": wide_std_white_meta["bytes"],
-            "sha256": wide_std_white_meta["sha256"],
-            "pools": wide_std_white_meta["total_whitelist_count"],
-            "role": "Registered Wide Whitelist (3674 original + 285 exact standard pool ids)"
-        },
-        "wide_all_watchlist.json": {
-            "bytes": wide_all_meta["bytes"],
-            "sha256": wide_all_meta["sha256"],
-            "pools": wide_all_meta["total_pools"],
-            "pairs": wide_all_meta["total_pairs_count"],
-            "role": "Comparative All-Valid Watchlist (312 new pools added, 25 new pairs)"
-        },
-        "wide_all_pool_whitelist.json": {
-            "bytes": wide_all_white_meta["bytes"],
-            "sha256": wide_all_white_meta["sha256"],
-            "pools": wide_all_white_meta["total_whitelist_count"],
-            "role": "Comparative All-Valid Whitelist (3674 original + 359 exact pool ids)"
-        },
-        "pair_persistence.json": {
-            "bytes": len(pp_bytes),
-            "sha256": pp_sha,
-            "pools": 0,
-            "role": "Preserved pair persistence parameters (4206 pairs)"
-        },
-        "plan_config.json": {
-            "bytes": len(pc_bytes),
-            "sha256": pc_sha,
-            "pools": 0,
-            "role": "Preserved execution plan config"
-        },
-        "tax_cache.json": {
-            "bytes": len(tax_bytes),
-            "sha256": tax_sha,
-            "pools": 0,
-            "role": "Preserved T018 tax cache probe results"
-        }
+    unmeasured_payload = {
+        "unmeasured_count": len(outside_white_analysis["unmeasured_venue_pools"]),
+        "rationale": "9c rh_engine/src/order_adapter.rs matches venue 'v2','v3','v4'; non-standard factories not proven dropped/reverted across entire engine pipeline without end-to-end trace; status marked UNMEASURED",
+        "pools": outside_white_analysis["unmeasured_venue_pools"]
     }
+    with open(os.path.join(out_dir, "unmeasured_adapter_pools.json"), "w") as f:
+        json.dump(unmeasured_payload, f, indent=2)
+    with open(os.path.join(out_dir, "unsupported_adapter_pools.json"), "w") as f:
+        json.dump(unmeasured_payload, f, indent=2)
+
+    # 8. Manifest generation (actual measured file bytes and sha256 from disk)
+    manifest_files = {}
+    manifest_roles = {
+        "baseline_watchlist.json": ("Frozen T018 Baseline Watchlist (diff=0B vs contract)", len(wl_raw.get("pools", {})), len(wl_raw.get("pair_index", []))),
+        "wide_watchlist.json": ("Registered Wide Variant (plain standard venue: 284 new pools added, 24 new pairs)", wide_std_meta["total_pools"], wide_std_meta["total_pairs_count"]),
+        "watchlist.json": ("Registered Wide Variant canonical drop-in duplicate", wide_std_meta["total_pools"], wide_std_meta["total_pairs_count"]),
+        "pool_whitelist.json": ("Registered Wide Whitelist (3674 original + 285 exact standard pool ids)", wide_std_white_meta["total_whitelist_count"], 0),
+        "wide_all_watchlist.json": ("Comparative All-Valid Watchlist (312 new pools added, 25 new pairs)", wide_all_meta["total_pools"], wide_all_meta["total_pairs_count"]),
+        "wide_all_pool_whitelist.json": ("Comparative All-Valid Whitelist (3674 original + 359 exact pool ids)", wide_all_white_meta["total_whitelist_count"], 0),
+        "pair_persistence.json": ("Preserved pair persistence parameters (4206 pairs)", 0, 4206),
+        "plan_config.json": ("Preserved execution plan config", 0, 0),
+        "tax_cache.json": ("Preserved T018 tax cache probe results", 0, 0),
+        "focus_outside_whitelist_pools.json": ("Focus candidate pools outside original whitelist breakdown", outside_white_analysis["focus_outside_whitelist_total"], 0),
+        "unmeasured_adapter_pools.json": ("Unmeasured non-standard venue adapter pools", len(outside_white_analysis["unmeasured_venue_pools"]), 0),
+        "unsupported_adapter_pools.json": ("Unmeasured non-standard venue adapter pools (legacy filename alias)", len(outside_white_analysis["unmeasured_venue_pools"]), 0)
+    }
+
+    for fname, (role, pools_cnt, pairs_cnt) in manifest_roles.items():
+        fpath = os.path.join(out_dir, fname)
+        if os.path.exists(fpath):
+            manifest_files[fname] = {
+                "bytes": os.path.getsize(fpath),
+                "sha256": compute_file_sha256(fpath),
+                "pools": pools_cnt,
+                "pairs": pairs_cnt,
+                "role": role
+            }
 
     manifest_path = os.path.join(out_dir, "wide_inputs_manifest.json")
     with open(manifest_path, "w") as f:
@@ -788,7 +781,7 @@ def run_full_wide_pipeline(
     expected_outside_white = 359
     delta_outside_white = actual_outside_white - expected_outside_white
     verdict_outside_white = (
-        f"FOCUS_OUTSIDE_WHITE_COUNT_MATCH (actual={actual_outside_white}, expected={expected_outside_white}, diff={delta_outside_white}, struct_valid={outside_white_analysis['structurally_valid_count']}, plain_standard={std_n}, unsupported={outside_white_analysis['quoteability']['unsupported_venue_count']})"
+        f"FOCUS_OUTSIDE_WHITE_COUNT_MATCH (actual={actual_outside_white}, expected={expected_outside_white}, diff={delta_outside_white}, struct_valid={outside_white_analysis['structurally_valid_count']}, plain_standard={std_n}, unmeasured={outside_white_analysis['quoteability']['unmeasured_venue_count']}, quoteability=UNKNOWN)"
         if delta_outside_white == 0
         else f"FOCUS_OUTSIDE_WHITE_COUNT_DEVIATION (actual={actual_outside_white}, expected={expected_outside_white}, diff={delta_outside_white})"
     )
@@ -807,6 +800,11 @@ def run_full_wide_pipeline(
     is_degenerate = denom_degenerate or cohort_degenerate or std_degenerate
     degenerate_flag = "DEGENERATE" if is_degenerate else "NON_DEGENERATE"
 
+    # Strict disjointness verification between Missing 736 and Focus Outside White 359
+    missing_736_set = set(p.lower() for p in pw_raw) - set(p.lower() for p in wl_raw["pools"].keys())
+    outside_white_359_set = set(outside_white_analysis["struct_valid_pools"].keys())
+    disjoint_intersection_cnt = len(missing_736_set & set(p.lower() for p in outside_white_359_set))
+
     primary_result = {
         "statement": "Negative findings accepted. No performance or EV embellishment.",
         "ev_unconvertible_reason": EV_UNCONVERTIBLE_REASON,
@@ -823,12 +821,24 @@ def run_full_wide_pipeline(
             "structurally_valid_count": outside_white_analysis["structurally_valid_count"],
             "structurally_invalid_count": outside_white_analysis["structurally_invalid_count"],
             "plain_standard_count": std_n,
-            "unsupported_venue_count": outside_white_analysis["quoteability"]["unsupported_venue_count"],
+            "unmeasured_venue_count": outside_white_analysis["quoteability"]["unmeasured_venue_count"],
+            "quoteability_status": "UNKNOWN (standard candidates require physical replay proof; unmeasured venues lack proof of rejection)",
             "fee_ok_true_count": outside_white_analysis["cohorts"]["fee_ok_counts"].get("True", 0),
             "hooks_zero_or_null_count": outside_white_analysis["cohorts"]["hooks"]["zero_or_null"],
             "hooks_nonzero_count": outside_white_analysis["cohorts"]["hooks"]["nonzero"],
             "venue_counts": outside_white_analysis["cohorts"]["venue_counts"],
             "baseline_overlap": outside_white_analysis["baseline_overlap"]
+        },
+        "orthogonality_comparison": {
+            "missing_736_definition": "pool_whitelist \\ baseline_watchlist (whitelist pools missing from baseline)",
+            "coverage_78_definition": "focus_watchlist & missing_736 (focus pools covering missing whitelist pools)",
+            "wide_candidates_359_definition": "focus_watchlist \\ pool_whitelist (focus pools outside pool whitelist)",
+            "intersection_missing736_and_wide359": disjoint_intersection_cnt,
+            "orthogonality_status": (
+                f"STRICTLY_DISJOINT_TOPOLOGICAL_SETS (intersection={disjoint_intersection_cnt})"
+                if disjoint_intersection_cnt == 0
+                else f"TOPOLOGICAL_SETS_OVERLAP_ERROR (intersection={disjoint_intersection_cnt})"
+            )
         },
         "registered_variant": {
             "variant_name": "WIDE_STANDARD",

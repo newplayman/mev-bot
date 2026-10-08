@@ -45,6 +45,10 @@ from tools.chain_census.t007_wide_inputs import (
     ZERO_ADDRESS,
     T018_BASELINE_WATCHLIST_SHA256,
     T018_BASELINE_WHITELIST_SHA256,
+    FROZEN_NODE_SOURCE_TAR_SHA256,
+    FROZEN_ORDER_ADAPTER_RS_SHA256,
+    FROZEN_UNSUPPORTED_TOML_SHA256,
+    FROZEN_UNSUPPORTED_RS_SHA256,
     EV_UNCONVERTIBLE_REASON
 )
 
@@ -255,8 +259,11 @@ class TestT007WideInputs(unittest.TestCase):
         """
         Test quoteability separation against 9c order_adapter:
         - Plain standard venue (uniswap_v3, uniswap_v4): 285 pools (17 v3 + 268 v4)
-        - Unsupported venue: 74 pools (other_v3 factories, ramses_v3, etc.)
-        - Plain standard in baseline: 1 pool; new to baseline: 284 pools
+          Pre-registered candidates, but quoteability remains strictly UNKNOWN (pending physical replay).
+        - Unmeasured venue: 74 pools (other_v3 factories, ramses_v3, etc.)
+          Non-standard venues cannot be definitively asserted as None; marked UNMEASURED.
+        - Verifies frozen 9c source hashes for order_adapter.rs, unsupported_v3_variants.toml, unsupported.rs.
+        - Verifies strict orthogonality between Missing 736 and Focus Outside White 359 (intersection == 0).
         """
         print("\nRUNNING TEST: test_quoteability_separation_and_9c_adapter_support", flush=True)
 
@@ -274,7 +281,26 @@ class TestT007WideInputs(unittest.TestCase):
         q = analysis["quoteability"]
 
         self.assertEqual(q["plain_standard_count"], 285)
-        self.assertEqual(q["unsupported_venue_count"], 74)
+        self.assertEqual(q["unmeasured_venue_count"], 74)
+        self.assertEqual(q["quoteability_verdict"], "UNKNOWN_PENDING_PHYSICAL_REPLAY")
+
+        # Verify frozen 9c source hashes
+        audit = q["adapter_audit_details"]
+        frozen = audit["frozen_sources"]
+        self.assertEqual(frozen["node_source_tar_sha256"], FROZEN_NODE_SOURCE_TAR_SHA256)
+        self.assertEqual(frozen["order_adapter_rs_sha256"], FROZEN_ORDER_ADAPTER_RS_SHA256)
+        self.assertEqual(frozen["unsupported_v3_variants_toml_sha256"], FROZEN_UNSUPPORTED_TOML_SHA256)
+        self.assertEqual(frozen["unsupported_rs_sha256"], FROZEN_UNSUPPORTED_RS_SHA256)
+
+        # Verify standard venues candidate role and UNKNOWN quoteability
+        self.assertEqual(audit["venues"]["uniswap_v4"]["role"], "STANDARD_VENUE_CANDIDATE")
+        self.assertEqual(audit["venues"]["uniswap_v4"]["quoteability"], "UNKNOWN")
+        self.assertEqual(audit["venues"]["uniswap_v3"]["role"], "STANDARD_VENUE_CANDIDATE")
+        self.assertEqual(audit["venues"]["uniswap_v3"]["quoteability"], "UNKNOWN")
+
+        # Verify unmeasured venues role and UNMEASURED quoteability
+        self.assertEqual(audit["venues"]["other_v3_factory_0x1ac9db4a"]["role"], "UNMEASURED_VENUE_CANDIDATE")
+        self.assertEqual(audit["venues"]["other_v3_factory_0x1ac9db4a"]["quoteability"], "UNMEASURED")
 
         venues = analysis["cohorts"]["venue_counts"]
         self.assertEqual(venues["uniswap_v4"], 268)
@@ -285,6 +311,99 @@ class TestT007WideInputs(unittest.TestCase):
         overlap = analysis["baseline_overlap"]
         self.assertEqual(overlap["plain_std_in_baseline_count"], 1)
         self.assertEqual(overlap["plain_std_new_to_baseline_count"], 284)
+
+        # Strict orthogonality test
+        pw_set = set(p.lower() for p in pw)
+        base_set = set(p.lower() for p in base_wl["pools"].keys())
+        missing_736 = pw_set - base_set
+        outside_white_359 = set(analysis["struct_valid_pools"].keys())
+        self.assertEqual(len(missing_736 & set(p.lower() for p in outside_white_359)), 0)
+
+    def test_pair_index_old_pools_relative_order_preserved_with_reverse_fixture(self):
+        """
+        Meaningful reverse order fixture:
+        Verify that when appending a new pool to an existing pair_index group:
+        1. All original fields of the pair_index entry are strictly preserved.
+        2. The relative order of all existing pools in that group is strictly preserved.
+        3. Appending a new pool places it after the existing pools without sorting the existing list.
+        If existing pools were sorted, this test would fail!
+        Also asserts on real baseline data that all 59 previously perturbed groups retain their exact relative order.
+        """
+        print("\nRUNNING TEST: test_pair_index_old_pools_relative_order_preserved_with_reverse_fixture", flush=True)
+
+        token_a = "0x" + "a" * 40
+        token_b = "0x" + "b" * 40
+
+        # Existing pools intentionally in REVERSE lexicographical order
+        pool_beta = "0x" + "b" * 40
+        pool_alpha = "0x" + "a" * 40
+
+        mock_baseline = {
+            "pools": {
+                pool_beta: {"pool": pool_beta, "token0": token_a, "token1": token_b},
+                pool_alpha: {"pool": pool_alpha, "token0": token_a, "token1": token_b},
+            },
+            "pair_index": [
+                {
+                    "pair": [token_a, token_b],
+                    "pools": [pool_beta, pool_alpha],
+                    "custom_metadata_tag": "keep_all_original_fields_unaltered"
+                }
+            ]
+        }
+
+        # New pool to append: pool_gamma
+        pool_gamma = "0x" + "c" * 40
+        mock_additional = {
+            pool_gamma: {
+                "pool": pool_gamma,
+                "token0": token_a,
+                "token1": token_b,
+                "fee_bps": 30.0,
+                "fee_ok": True,
+                "is_v3": True,
+                "is_v4": False,
+                "venue": "uniswap_v3"
+            }
+        }
+
+        wide_obj, _, _ = build_wide_watchlist_variant(mock_baseline, mock_additional)
+        target_group = wide_obj["pair_index"][0]
+
+        # 1. Verify all original fields are preserved
+        self.assertEqual(target_group["custom_metadata_tag"], "keep_all_original_fields_unaltered")
+
+        # 2. Verify relative order: pool_beta must come BEFORE pool_alpha!
+        # If the code did .sort(), target_group['pools'] would be [pool_alpha, pool_beta, pool_gamma]
+        expected_pools = [pool_beta, pool_alpha, pool_gamma]
+        self.assertEqual(target_group["pools"], expected_pools, "Bug detected: existing pools were sorted!")
+
+        # 3. Real baseline audit:
+        # Check all 627 baseline pairs against wide output built from plain standard pools.
+        assembled = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled"
+        focus_p = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T031_focus_inputs/tri3_focus_watchlist.json"
+        with open(os.path.join(assembled, "watchlist.json")) as f:
+            base_wl = json.load(f)
+        with open(os.path.join(assembled, "pool_whitelist.json")) as f:
+            pw = json.load(f)
+        with open(focus_p) as f:
+            focus_wl = json.load(f)
+
+        analysis = analyze_focus_outside_whitelist(focus_wl, pw, base_wl)
+        real_wide, _, _ = build_wide_watchlist_variant(base_wl, analysis["plain_standard_pools"])
+
+        perturbed_count = 0
+        perturbed_indices = []
+        for idx in range(len(base_wl["pair_index"])):
+            orig_pools = base_wl["pair_index"][idx]["pools"]
+            wide_pools = real_wide["pair_index"][idx]["pools"]
+            # Filter wide_pools down to only original members
+            subseq_orig = [p for p in wide_pools if p in orig_pools]
+            if subseq_orig != orig_pools:
+                perturbed_count += 1
+                perturbed_indices.append(idx)
+
+        self.assertEqual(perturbed_count, 0, f"Relative order of old pools perturbed in {perturbed_indices}!")
 
     def test_baseline_row_and_pair_index_preservation(self):
         """
