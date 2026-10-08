@@ -84,6 +84,7 @@ fn config_fingerprint(config: &AbConfig) -> Result<[u8; 32], AbError> {
         &config.endpoints,
         config.max_transactions,
         config.schedule_seed,
+        config.gas_limit,
         config.max_fee_per_gas_wei,
         config.max_total_gas,
         config.max_total_fee_wei,
@@ -315,18 +316,18 @@ pub fn paired_schedule(
         rng ^= rng >> 7;
         rng ^= rng << 17;
         let reverse = rng & 1 == 1;
-        for (offset, endpoint_index) in [a, b].into_iter().enumerate() {
+        let order = if reverse { [b, a] } else { [a, b] };
+        for (offset, endpoint_index) in order.into_iter().enumerate() {
             if out.len() == count {
                 break;
             }
-            let ordered = if reverse { 1 - offset } else { offset };
             out.push(ScheduledProbe {
                 pair,
                 endpoint_index,
                 nonce: first_nonce
                     .checked_add(out.len() as u64)
                     .ok_or(AbError::Budget)?,
-                order_in_pair: ordered as u8,
+                order_in_pair: offset as u8,
             });
         }
     }
@@ -676,16 +677,28 @@ mod tests {
     use std::sync::mpsc;
     #[test]
     fn paired_schedule_uses_disjoint_nonces_and_contains_both_endpoints() {
-        let plan = paired_schedule(2, 100, 10, 77).unwrap();
-        assert_eq!(plan.len(), 10);
-        assert!(plan
-            .iter()
-            .enumerate()
-            .all(|(i, p)| p.nonce == 100 + i as u64));
-        for pair in plan.chunks_exact(2) {
-            assert_ne!(pair[0].endpoint_index, pair[1].endpoint_index);
-            assert_eq!(pair[0].pair, pair[1].pair);
+        let mut saw_ab = false;
+        let mut saw_ba = false;
+        for seed in 1..=64 {
+            let plan = paired_schedule(2, 100, 10, seed).unwrap();
+            assert_eq!(plan.len(), 10);
+            assert!(plan
+                .iter()
+                .enumerate()
+                .all(|(i, p)| p.nonce == 100 + i as u64));
+            for pair in plan.chunks_exact(2) {
+                assert_ne!(pair[0].endpoint_index, pair[1].endpoint_index);
+                assert_eq!(pair[0].pair, pair[1].pair);
+                assert_eq!(pair[0].order_in_pair, 0);
+                assert_eq!(pair[1].order_in_pair, 1);
+                match (pair[0].endpoint_index, pair[1].endpoint_index) {
+                    (0, 1) => saw_ab = true,
+                    (1, 0) => saw_ba = true,
+                    _ => panic!("unexpected endpoint order"),
+                }
+            }
         }
+        assert!(saw_ab && saw_ba, "both real endpoint orders must occur");
     }
     #[test]
     fn endpoint_count_and_budget_are_bounded() {
@@ -1070,6 +1083,39 @@ mod tests {
         ];
         let config = fixture_config(endpoints, dir.path());
         assert!(matches!(config.validate(), Err(AbError::EndpointSet)));
+    }
+
+    #[test]
+    fn authorization_fingerprint_binds_final_gas_limit() {
+        let dir = secure_fixture_dir();
+        let config = fixture_config(
+            vec![
+                Endpoint {
+                    name: "A".into(),
+                    url: "https://a.example/".into(),
+                    bearer_file: None,
+                    api_key_header: None,
+                    api_key_file: None,
+                },
+                Endpoint {
+                    name: "B".into(),
+                    url: "https://b.example/".into(),
+                    bearer_file: None,
+                    api_key_header: None,
+                    api_key_file: None,
+                },
+            ],
+            dir.path(),
+        );
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let mut altered = config.clone();
+        altered.gas_limit += 1;
+        assert!(matches!(
+            verify_authorization(&altered, &auth),
+            Err(AbError::NotArmed)
+        ));
     }
 
     #[test]
