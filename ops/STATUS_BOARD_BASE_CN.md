@@ -18,3 +18,4 @@
 | t2-base | 2026-10-08T18:12Z | R-005收口；R-006夜间三条三级已启动；R-007撤销OP等待 | luna-medium：OP/PT t005_pool、Morpho t004_morpho、UniswapX t003b_blockscout，各独立树；18:42Z首检查点 | 免费key统一NIGHT_APPROVALS；不返工旧账；截止2026-10-09T01:00Z，实际正净利仍证据不足 |
 | t2-base | 2026-10-08T18:20Z | [DONE] OP路由/账本保护/订单GET验收合并，实际机会采样继续 | OP公共与兜底0xa，factory code4369bytes；T004单tx三清算待事实更正；T006无key官方GET真实采样已放行 | T004误传.jsonl覆盖旧事件，坏文件保留、新统一段启动；669旧基线与未知缺口披露；无已确认可达正净利 |
 | t2-base | 2026-10-08T18:36Z | R-008已读派发：Blockscout免费key到位，历史主源切换 | luna-medium三条：t005_pool接PRO、t003b_blockscout回PT、t004_morpho清算；UniswapX PID81174有界采样继续 | 无新增待批；Morpho139USDC代理毛差非实际净利；OP同币报价负毛差；T004近端PID86637按R008保存停止，不再做采样工具返工 |
+| t2-base | 2026-10-08T18:49Z | [DONE] R005时间盒/首段与夜间检查点落实；全历史仍BLOCKED | 两有界采样PID1193 Morpho/81174 UniswapX已核，最晚01Z停止；已合并PT批量样本与Morpho139USDC代理候选 | PRO三次TLS失败停止，credits unknown；真实可达正净利未证；旧账缺口留痕不重建，无新增待批 |

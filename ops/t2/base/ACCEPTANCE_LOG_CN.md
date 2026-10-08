@@ -113,3 +113,6 @@
 - T004 更正 `1841bcf3` clean/报告/原始Transfer与新address deltas文件已抽核合并：明确FlashLoan等额归还、Deposit/Withdrawal解释额外WETH来源；可见wrap/unwrap净支出0.315864516508456037 ETH，向另一地址转899.182993 USDC，归属/估值未知。首次验收失败1次已纠正，不升级模型。
 - T006 `07a52d1b` clean/SHA/报告/代码实际核实合并；二级抽跑缓存去重与连续三失败停止两项，`2 passed, 2 deselected`。实际ps核PID81174，runs/progress与原始首响应已核；30秒一次、截止01:00Z、800GET/100MB。第5次出现100USDC输入订单，尚无可达正净利结论。
 - OP 样本 `cadc3595` 已核并合并：74pairs、最新3pair单1000块窗口无Swap。首段只保留25begin总数（含健康检查），不为目标/自动请求拆分再开返工。
+- R008 `bb4f4995`/`4bca846b` 实际diff/SHA/clean已核合并，二级两项凭据/分页与credit80%mock抽跑通过；首余额未知速率初值小修`132383c1`后二项仍通过。全局仅三次PRO首探均TLS SSLEOF，无页面/余额头，不把credit写0，不继续重复。
+- Morpho `b75282c9` guarded sampler已核合并；二级实际mock canonical begin预算与序列化数据界限均PASS。实际ps核1193/81174两个进程，外置checkpoint/progress有成功轮询。Morpho固定单端点、每5min、累计60轮/20tx/500请求(含保守旧基线)/100MB/3连续失败/01Z停止；UniswapX每30sec/800GET/100MB/3连续失败/01Z停止，无cron或无限重启。
+- T003b `2e338c76` 离线distinct pair/tx汇总与三receipt复用已核合并，新增receipt单尝试transport失败保存，不重取同tx，不把n=3份额外推373tx。T006 Fill两尝试未获得证据，第一错范围、第二上界未固定到实测head，均不算成功成交核验；终态unknown已在主树报告澄清。
