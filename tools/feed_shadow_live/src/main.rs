@@ -331,9 +331,10 @@ impl FeedHeadHealth {
         }
     }
 
-    /// Suppress only the generic head-silence timer when the stream is provably
-    /// idle at the same mapped tip. Feed-to-head pending age remains enforced
-    /// independently by `pending_overdue`.
+    /// Suppress generic head silence only when recent feeds are covered by
+    /// exact mapped heads, the canonical head chain extends that covered tip,
+    /// and any newer unmatched feed is still within the strict pending window.
+    /// Feed-to-head pending age remains enforced independently by `pending_overdue`.
     fn matched_tip_covers_head_silence(&self, now_mono_ns: u64) -> bool {
         if self.mapping_offset.is_none()
             || self.mapping_samples < 3
@@ -348,21 +349,70 @@ impl FeedHeadHealth {
             return false;
         };
         let latest_height = *latest_height;
-        let matched_tip_seq = self.feeds.iter().rev().find_map(|(seq, feed)| {
+        let matched_tip = self.feeds.iter().rev().find_map(|(seq, feed)| {
             let mapped_height = i64::try_from(*seq)
                 .ok()?
                 .checked_add(offset)
                 .and_then(|height| u64::try_from(height).ok())?;
-            let source_mono_ns = feed.source_mono_ns?;
-            (mapped_height == latest_height
-                && feed.hash.as_ref() == Some(&head.hash)
-                && source_mono_ns > 0
-                && head.source_mono_ns > 0)
-                .then_some(*seq)
+            let mapped_head = self.heads.get(&mapped_height)?;
+            (feed.hash.as_ref() == Some(&mapped_head.hash)
+                && feed.source_mono_ns.is_some_and(|mono| mono > 0)
+                && mapped_head.source_mono_ns > 0)
+                .then_some((*seq, mapped_height))
         });
-        let Some(matched_tip_seq) = matched_tip_seq else {
+        let Some((matched_tip_seq, matched_tip_height)) = matched_tip else {
             return false;
         };
+
+        // Every retained feed that maps into the observed head range must have
+        // an exact hash match; the head chain may then extend beyond that tip.
+        let Some(first_head_height) = self.heads.keys().next().copied() else {
+            return false;
+        };
+        for (seq, feed) in &self.feeds {
+            let Some(mapped_height) = i64::try_from(*seq)
+                .ok()
+                .and_then(|seq| seq.checked_add(offset))
+                .and_then(|height| u64::try_from(height).ok())
+            else {
+                return false;
+            };
+            if (first_head_height..=latest_height).contains(&mapped_height) {
+                let Some(mapped_head) = self.heads.get(&mapped_height) else {
+                    return false;
+                };
+                if feed.hash.as_ref() != Some(&mapped_head.hash) {
+                    return false;
+                }
+            }
+        }
+
+        // Require every head after the last feed-matched tip to form a
+        // contiguous canonical parent-hash chain through the latest head.
+        if matched_tip_height > latest_height {
+            return false;
+        }
+        let Some(mut previous) = self.heads.get(&matched_tip_height) else {
+            return false;
+        };
+        if matched_tip_height < latest_height {
+            let Some(first_child_height) = matched_tip_height.checked_add(1) else {
+                return false;
+            };
+            for height in first_child_height..=latest_height {
+                let Some(next) = self.heads.get(&height) else {
+                    return false;
+                };
+                if next.number != height || next.parent_hash != previous.hash {
+                    return false;
+                }
+                previous = next;
+            }
+        }
+        if previous.hash != head.hash {
+            return false;
+        }
+
         self.pending.iter().all(|seq| {
             if *seq <= matched_tip_seq {
                 return false;
@@ -1582,6 +1632,39 @@ mod tests {
             1_140_900_911
         ));
         assert_eq!(health.pending_overdue(1_140_900_911), None);
+    }
+
+    #[test]
+    fn canonical_head_extension_after_all_matched_feeds_suppresses_idle_head_guard() {
+        let mut health = locked_health_for_idle_tests();
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":1}), 1)
+            .unwrap();
+        let last_child = health_head(903, 4, 3, 300);
+        state.on_event(&last_child, 301).unwrap();
+        health.observe_head(&last_child, 301).unwrap();
+
+        let now = 1_140_900_911;
+        assert!(state.check_head_lag(now).is_some());
+        assert_eq!(health.pending_overdue(now), None);
+        assert!(suppress_head_silence_for_matched_idle(&state, &health, now));
+    }
+
+    #[test]
+    fn disconnected_head_extension_does_not_suppress_idle_head_guard() {
+        let mut health = locked_health_for_idle_tests();
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":1}), 1)
+            .unwrap();
+        let disconnected = health_head(903, 4, 99, 300);
+        state.on_event(&disconnected, 301).unwrap();
+        health.observe_head(&disconnected, 301).unwrap();
+
+        let now = 1_140_900_911;
+        assert!(state.check_head_lag(now).is_some());
+        assert!(!suppress_head_silence_for_matched_idle(&state, &health, now));
     }
 
     #[test]
