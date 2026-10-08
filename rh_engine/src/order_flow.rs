@@ -597,8 +597,8 @@ impl OrderPath {
             gas_price_wei: gas_price,
             nonce,
             canonical_epoch: st.canonical_epoch,
-            canonical_block_hash: st.canonical_block_hash.map(|h| rh_core::types::format_b256(&h)),
-            lane: st.lane.map(|l| l.to_string()),
+            canonical_block_hash: st.canonical_block_hash,
+            lane: st.lane,
         };
         let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg, &self.plan_cfg_json)
         {

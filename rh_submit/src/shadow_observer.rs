@@ -8,22 +8,45 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError};
 
+static RUN_INSTANCE_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+fn generate_unique_run_id() -> String {
+    let count = RUN_INSTANCE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let now_ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("run-{:x}-{:x}-{:x}", now_ns, pid, count)
+}
+
 #[derive(Clone)]
 pub struct ShadowCandidateObserver {
     sender: SyncSender<Value>,
     next_sequence: Arc<AtomicU64>,
     dropped: Arc<AtomicU64>,
     run_context: Value,
+    run_id: Arc<String>,
 }
 
 impl ShadowCandidateObserver {
     pub fn new(sender: SyncSender<Value>) -> Self {
+        Self::new_with_run_id(sender, generate_unique_run_id())
+    }
+
+    pub fn new_with_run_id(sender: SyncSender<Value>, run_id: impl Into<String>) -> Self {
         Self {
             sender,
             next_sequence: Arc::new(AtomicU64::new(1)),
             dropped: Arc::new(AtomicU64::new(0)),
             run_context: Value::Null,
+            run_id: Arc::new(run_id.into()),
         }
+    }
+
+    /// Access the unique run ID for this observer instance.
+    pub fn run_id(&self) -> &str {
+        &self.run_id
     }
 
     /// Attach immutable per-run context (e.g. evaluation mode and config SHA) to every record.
@@ -81,5 +104,22 @@ mod tests {
         let observer = ShadowCandidateObserver::new(tx);
         assert!(!observer.try_record(serde_json::json!({"record":"candidate"})));
         assert_eq!(observer.dropped_count(), 1);
+    }
+
+    #[test]
+    fn distinct_observers_have_unique_run_ids_and_distinguish_restarted_sequences() {
+        let (tx1, _rx1) = sync_channel(10);
+        let (tx2, _rx2) = sync_channel(10);
+        let obs1 = ShadowCandidateObserver::new(tx1);
+        let obs2 = ShadowCandidateObserver::new(tx2);
+        assert_ne!(obs1.run_id(), obs2.run_id(), "different observer instances must have distinct run_id");
+
+        // Both start at sequence 1 after restart
+        let seq1 = obs1.next_candidate_id();
+        let seq2 = obs2.next_candidate_id();
+        assert_eq!(seq1, 1);
+        assert_eq!(seq2, 1);
+        // The composite identity (run_id, seq) is guaranteed unique
+        assert_ne!((obs1.run_id(), seq1), (obs2.run_id(), seq2));
     }
 }

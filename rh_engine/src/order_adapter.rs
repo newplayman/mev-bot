@@ -154,8 +154,8 @@ pub struct AdapterInput<'a> {
     /// Local nonce.
     pub nonce: u64,
     pub canonical_epoch: Option<u64>,
-    pub canonical_block_hash: Option<String>,
-    pub lane: Option<String>,
+    pub canonical_block_hash: Option<[u8; 32]>,
+    pub lane: Option<&'static str>,
 }
 
 fn looks_like_hex_float(s: &str) -> bool {
@@ -525,8 +525,8 @@ pub fn order_to_submit_input(
         // Python: `min_profit_floor=pr.min_profit_raw` (live_runner.py `_submit`).
         min_profit_floor: Some(plan_out.min_profit_raw),
         canonical_epoch: inp.canonical_epoch,
-        canonical_block_hash: inp.canonical_block_hash.clone(),
-        candidate_lane: inp.lane.clone(),
+        canonical_block_hash: inp.canonical_block_hash,
+        candidate_lane: inp.lane,
     })
 }
 

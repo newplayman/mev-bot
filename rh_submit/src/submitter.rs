@@ -972,6 +972,7 @@ fn write_shadow_candidate_observation<F>(
     let detail = detail();
     let mut record = serde_json::Map::new();
     record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
+    record.insert("run_id".into(), serde_json::json!(observer.run_id()));
     record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
     record.insert("record".into(), serde_json::json!(stage));
     record.insert("stage".into(), serde_json::json!(stage));
@@ -997,6 +998,7 @@ mod shadow_candidate_lazy_tests {
         let (tx, rx) = std::sync::mpsc::sync_channel(10);
         let obs = ShadowCandidateObserver::new(tx);
         let cand_id = obs.next_candidate_id();
+        let expected_run_id = obs.run_id().to_string();
 
         let epoch_val = serde_json::json!(1u64);
         let block_hash_val = serde_json::json!("0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
@@ -1032,17 +1034,20 @@ mod shadow_candidate_lazy_tests {
         let msg1 = rx.recv().expect("receive candidate_seen");
         assert_eq!(msg1["record"], "candidate_seen");
         assert_eq!(msg1["stage"], "candidate_seen");
+        assert_eq!(msg1["run_id"], expected_run_id);
         assert_eq!(msg1["candidate_seq"], cand_id);
         assert_eq!(msg1["epoch"], 1u64);
         assert_eq!(msg1["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
         assert_eq!(msg1["lane"], "hot_candidate");
 
         let msg2 = rx.recv().expect("receive plan_built");
+        assert_eq!(msg2["run_id"], expected_run_id);
         assert_eq!(msg2["candidate_seq"], cand_id);
         assert_eq!(msg2["epoch"], 1u64);
         assert_eq!(msg2["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");
 
         let msg3 = rx.recv().expect("receive gate_result");
+        assert_eq!(msg3["run_id"], expected_run_id);
         assert_eq!(msg3["candidate_seq"], cand_id);
         assert_eq!(msg3["epoch"], 1u64);
         assert_eq!(msg3["block_hash"], "0x16e08c3d0e3ed8f3f1062a6c73a3eee6213f0ef5b851c980ec029a9cf7fa32ae");

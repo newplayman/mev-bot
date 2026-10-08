@@ -462,7 +462,73 @@ fn test_7_join_verification_tool_compatibility() {
             assert_eq!(s["quote_block"].as_u64().unwrap(), qb);
             assert_eq!(s["epoch"].as_u64().unwrap(), ep);
             assert_eq!(s["block_hash"].as_str().unwrap(), bh);
+            assert!(s["run_id"].is_string(), "run_id must be populated");
         }
     }
+}
+
+#[test]
+fn test_8_distinct_observers_independent_run_ids_and_restart_sequence_isolation() {
+    let tmp1 = tempdir().unwrap();
+    let tmp2 = tempdir().unwrap();
+
+    let (tx1, rx1) = sync_channel(50);
+    let (tx2, rx2) = sync_channel(50);
+
+    let observer1 = ShadowCandidateObserver::new(tx1);
+    let observer2 = ShadowCandidateObserver::new(tx2);
+
+    let run_id_1 = observer1.run_id().to_string();
+    let run_id_2 = observer2.run_id().to_string();
+    assert_ne!(run_id_1, run_id_2, "distinct observer instances must have different run_ids");
+
+    let (mut path1, _) = setup_test_harness(tmp1.path(), Some(observer1));
+    let (mut path2, _) = setup_test_harness(tmp2.path(), Some(observer2));
+
+    let order = make_real_candidate_order();
+    let stamps = OrderStamps {
+        t_log_recv: 1000,
+        t_pipeline_done: 2000,
+        t_order_built: 2000,
+        t_feed_arrival: None,
+        detected_at_utc: 1_791_000_000.0,
+        canonical_epoch: Some(88),
+        canonical_block_hash: Some([0x33u8; 32]),
+        lane: Some("hot_candidate"),
+    };
+
+    let _ = path1.handle_order(&order, &stamps, HEAD);
+    let _ = path2.handle_order(&order, &stamps, HEAD);
+
+    let mut records1 = Vec::new();
+    while let Ok(msg) = rx1.try_recv() {
+        records1.push(msg);
+    }
+    let mut records2 = Vec::new();
+    while let Ok(msg) = rx2.try_recv() {
+        records2.push(msg);
+    }
+
+    assert_eq!(records1.len(), 3, "run 1 must produce 3 stages");
+    assert_eq!(records2.len(), 3, "run 2 must produce 3 stages");
+
+    // Both restarted sequences start at candidate_seq = 1
+    assert_eq!(records1[0]["candidate_seq"], 1);
+    assert_eq!(records2[0]["candidate_seq"], 1);
+
+    // Each run records its own unique run_id across all 3 stages
+    for r in &records1 {
+        assert_eq!(r["run_id"], run_id_1.as_str());
+        assert_eq!(r["candidate_seq"], 1);
+    }
+    for r in &records2 {
+        assert_eq!(r["run_id"], run_id_2.as_str());
+        assert_eq!(r["candidate_seq"], 1);
+    }
+
+    // Composite primary key (run_id, candidate_seq) is strictly disjoint
+    let key1 = (records1[0]["run_id"].as_str().unwrap(), records1[0]["candidate_seq"].as_u64().unwrap());
+    let key2 = (records2[0]["run_id"].as_str().unwrap(), records2[0]["candidate_seq"].as_u64().unwrap());
+    assert_ne!(key1, key2, "composite keys across restarted runs must never collide");
 }
 

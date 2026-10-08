@@ -74,9 +74,9 @@ pub struct SubmitInput {
     #[serde(default)]
     pub canonical_epoch: Option<u64>,
     #[serde(default)]
-    pub canonical_block_hash: Option<String>,
+    pub canonical_block_hash: Option<[u8; 32]>,
     #[serde(default)]
-    pub candidate_lane: Option<String>,
+    pub candidate_lane: Option<&'static str>,
 }
 
 impl SubmitInput {
@@ -286,7 +286,15 @@ impl SubmitInput {
             .or_else(|| order.get("block_hash"))
             .or_else(|| order.get("quote_hash"))
             .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
+            .and_then(|s| {
+                let clean = s.trim().strip_prefix("0x").unwrap_or(s.trim());
+                if clean.len() == 64 {
+                    let mut bytes = [0u8; 32];
+                    hex::decode_to_slice(clean, &mut bytes).ok().map(|_| bytes)
+                } else {
+                    None
+                }
+            });
 
         let candidate_lane = val
             .get("candidate_lane")
@@ -294,7 +302,12 @@ impl SubmitInput {
             .or_else(|| order.get("candidate_lane"))
             .or_else(|| order.get("lane"))
             .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
+            .map(|s| match s {
+                "hot_candidate" => "hot_candidate",
+                "background" => "background",
+                "synthetic_golden" => "synthetic_golden",
+                other => Box::leak(other.to_string().into_boxed_str()) as &'static str,
+            });
 
         Ok(Self {
             order,
@@ -324,17 +337,17 @@ impl SubmitInput {
         }
     }
 
-    /// Display value for canonical block hash observation. Explicitly outputs "UNKNOWN" if missing.
+    /// Display value for canonical block hash observation. Lazily formats hash to hex string only when called. Explicitly outputs "UNKNOWN" if missing.
     pub fn canonical_block_hash_value(&self) -> serde_json::Value {
         match &self.canonical_block_hash {
-            Some(hash) => serde_json::json!(hash),
+            Some(hash) => serde_json::json!(format!("0x{}", hex::encode(hash))),
             None => serde_json::json!("UNKNOWN"),
         }
     }
 
     /// Display value for candidate lane observation. Explicitly outputs "UNKNOWN" if missing.
     pub fn candidate_lane_value(&self) -> serde_json::Value {
-        match &self.candidate_lane {
+        match self.candidate_lane {
             Some(lane) => serde_json::json!(lane),
             None => serde_json::json!("UNKNOWN"),
         }
