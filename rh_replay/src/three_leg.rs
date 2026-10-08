@@ -296,11 +296,11 @@ impl ThreeLegTokenGraph {
                     };
 
                     for edge2 in edges_from_end {
-                        work_steps += 1;
                         if work_steps >= work_budget {
                             work_truncated = true;
                             break 'outer;
                         }
+                        work_steps += 1;
 
                         let p2 = edge2.pool;
                         let close_tok = edge2.to_token;
@@ -447,6 +447,8 @@ pub struct ThreeLegEvaluatedCandidate {
     pub quote: rh_quote::ThreeLegQuoteResult,
     pub eval_micros: u64,
     pub eval_nanos: u64,
+    /// Time inside the exact three-leg quote function; None if pre-quote checks rejected or lacked state.
+    pub quote_call_nanos: Option<u64>,
     /// Anchor provenance evidence: CANONICAL_BLOCK_FINAL, INHERITED_CANONICAL, or DIRECT_INPUT_UNVERIFIED_ANCHOR.
     pub anchor_provenance: String,
     /// Explicit qualification status: CONDITIONAL_GROSS_POSITIVE, REJECTED, STATE_UNAVAILABLE, or UNPROFITABLE.
@@ -464,6 +466,8 @@ pub struct ThreeLegBatchEvaluation {
     pub state_unavailable_count: usize,
     pub total_eval_micros: u64,
     pub total_eval_nanos: u64,
+    pub total_quote_call_nanos: u64,
+    pub quote_call_count: usize,
     pub batch_total_micros: u64,
     pub batch_total_nanos: u64,
     pub anchor_provenance: String,
