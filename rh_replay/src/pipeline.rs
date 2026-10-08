@@ -388,9 +388,11 @@ impl BatchPairFingerprintCache {
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
-                let input = pool_final_quote_input(pipeline, pool);
+                let input = pool_final_quote_input_with_ticks(pipeline, pool, false);
                 let mut bytes = b"rh-pool-quote-input-v3\0".to_vec();
-                bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields"));
+                let ticks = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| &local.window.ticks);
+                serde_json::to_writer(&mut bytes, &PoolQuoteInputView { value: &input, ticks, depth: 0 })
+                    .expect("quote-input snapshot uses JSON-safe explicit fields");
                 pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
             }
         }
@@ -415,7 +417,49 @@ impl BatchPairFingerprintCache {
 /// Build a lossless JSON snapshot of final state/window quote inputs and proof gates. It excludes
 /// pure scheduling metadata such as refresh jitter/bootstrap counts, retaining refresh provenance
 /// that affects estimates or evaluation diagnostics. Wide amounts are decimal strings.
+#[cfg(test)]
 fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Value {
+    pool_final_quote_input_with_ticks(pipeline, pool, true)
+}
+
+/// Preserve the original Value map's key ordering and bytes, replacing only the ticks leaf with
+/// a streaming serializer. Each net retains its original lossless decimal-string representation.
+/// This borrows an immutable current-frame tick map; no quote, state or cache lifetime changes.
+struct PoolQuoteInputView<'a> {
+    value: &'a serde_json::Value,
+    ticks: Option<&'a rh_quote::tick_window::SharedTicks>,
+    depth: u8,
+}
+struct QuoteTicksView<'a>(&'a rh_quote::tick_window::SharedTicks);
+impl serde::Serialize for QuoteTicksView<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(Some(self.0.len()))?;
+        for (tick, net) in self.0.iter() {
+            seq.serialize_element(&(*tick, net.to_string()))?;
+        }
+        seq.end()
+    }
+}
+impl serde::Serialize for PoolQuoteInputView<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let Some(object) = self.value.as_object() else { return serde::Serialize::serialize(self.value, serializer); };
+        let mut map = serializer.serialize_map(Some(object.len()))?;
+        for (key, value) in object {
+            if self.depth == 2 && key == "ticks" && self.ticks.is_some() {
+                map.serialize_entry(key, &QuoteTicksView(self.ticks.unwrap()))?;
+            } else if (self.depth == 0 && key == "window") || (self.depth == 1 && key == "quote_window") {
+                map.serialize_entry(key, &PoolQuoteInputView { value, ticks: self.ticks, depth: self.depth + 1 })?;
+            } else {
+                map.serialize_entry(key, value)?;
+            }
+        }
+        map.end()
+    }
+}
+
+fn pool_final_quote_input_with_ticks(pipeline: &Pipeline, pool: PoolId, include_ticks: bool) -> serde_json::Value {
     let state = pipeline.store.states.get(&pool).map(|state| serde_json::json!({
         "state_projection":crate::types::serialize_pool_state(state),
         "pair":[crate::types::format_address(&state.pair.0),crate::types::format_address(&state.pair.1)],
@@ -427,7 +471,7 @@ fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Valu
         let win = &local.window;
         serde_json::json!({
             "quote_window": {
-                "ticks": win.ticks.iter().map(|(tick, liquidity_net)| (*tick, liquidity_net.to_string())).collect::<Vec<_>>(),
+                "ticks": if include_ticks { Some(win.ticks.iter().map(|(tick, liquidity_net)| (*tick, liquidity_net.to_string())).collect::<Vec<_>>()) } else { None },
                 "min_observed_tick": win.min_observed_tick,
                 "max_observed_tick": win.max_observed_tick,
                 "tick_spacing": win.tick_spacing,
@@ -3535,6 +3579,58 @@ mod block_final_tests {
         let block=logs.first().map(|l|l.block).unwrap_or(100);let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
         for log in logs{b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();}
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns,completed_wall:102.0}).unwrap()
+    }
+
+    #[test]
+    fn streamed_quote_input_matches_old_bytes_all_tick_shapes() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        let pool=PoolId::Address([0xbb;20]);
+        for shape in 0..128 {
+            p.apply_log_state(&sync(0xbb,shape,2000+shape));
+            p.lss.windows.remove(&pid_key(&pool));
+            if shape>0 {
+                let mut win=LocalTickWindow {initialized:shape%2==0, pinned_block:Some(99+shape),
+                    revision:shape,last_refresh_monotonic_ns:Some(shape), ..Default::default()};
+                let n=if shape==127 {2000} else if shape==1 {-1} else {shape as i32};
+                for tick in -n..=n {
+                    let net=match tick%5 {0=>i128::MAX,1=>i128::MIN,2=>0,_=>i128::from(tick)*1000000000000000000};
+                    win.ticks.insert(tick*60,net);
+                }
+                p.lss.windows.insert(pid_key(&pool),LocalWindow::new(win));
+            }
+            let old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();
+            let base=pool_final_quote_input_with_ticks(&p,pool,false);
+            let ticks=p.lss.windows.get(&pid_key(&pool)).map(|w|&w.window.ticks);
+            let new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks,depth:0}).unwrap();
+            assert_eq!(old,new,"shape={shape}, including absent vs empty window and decimal extremes");
+            let cache=BatchPairFingerprintCache::new(&p,&[(pool,pool)]);
+            let mut prefixed=b"rh-pool-quote-input-v3\0".to_vec();prefixed.extend(&old);
+            assert_eq!(cache.pool_fingerprints[&pool],crate::window::keccak256(&prefixed));
+        }
+    }
+
+    #[test]
+    #[ignore = "release-only pure FP serialization microbenchmark; synthetic ticks, not live CPU"]
+    fn streamed_quote_input_release_microbenchmark() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        let pool=PoolId::Address([0xbb;20]);p.apply_log_state(&sync(0xbb,1,2000));
+        let mut win=LocalTickWindow {initialized:true,pinned_block:Some(99),..Default::default()};
+        for tick in -1000..1000 {win.ticks.insert(tick*60,i128::from(tick)*1000000000000000000);}
+        p.lss.windows.insert(pid_key(&pool),LocalWindow::new(win));
+        for trial in 0..8 {
+            let start=std::time::Instant::now();let mut old=Vec::new();
+            for _ in 0..42 {old=serde_json::to_vec(&pool_final_quote_input(&p,pool)).unwrap();std::hint::black_box(&old);}
+            let old_ns=start.elapsed().as_nanos();let start=std::time::Instant::now();let mut new=Vec::new();
+            for _ in 0..42 {
+                let base=pool_final_quote_input_with_ticks(&p,pool,false);
+                new=serde_json::to_vec(&PoolQuoteInputView{value:&base,ticks:Some(&p.lss.windows[&pid_key(&pool)].window.ticks),depth:0}).unwrap();
+                std::hint::black_box(&new);
+            }
+            let new_ns=start.elapsed().as_nanos();assert_eq!(old,new);
+            eprintln!("STREAM_FP_BENCH trial={trial} ticks=2000 repeated_pool_inputs=42 old_ns={old_ns} new_ns={new_ns} bytes={}",old.len());
+        }
     }
 
     #[test]
