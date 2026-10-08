@@ -24,9 +24,10 @@ from tools.chain_census.t008_live_config_verifier import (
     FORBIDDEN_UNIMPLEMENTED_PLAN_KEYS,
     REQUIRED_PLAN_KEYS,
 )
+from tools.chain_census.t008_live_config_generator import classify_sample_count
 
 
-DELIVERY_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_live_20261008/config_attempt1")
+DELIVERY_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_live_20261008/config_luna_attempt1")
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +59,7 @@ def test_manifest_and_delivery_structure(verifier):
     with open(delivery_path, "r", encoding="utf-8") as f:
         delivery = json.load(f)
 
-    assert delivery["status"] == "CONFIG_DELIVERED_READY_FOR_NODE_STAGING"
+    assert delivery["status"] == "STATIC_CONFIG_CANDIDATE_NO_LIVE"
     assert delivery["live_eligible_overall"] is False
     assert delivery["packages_count"] == 7
     assert len(manifest["single_route_packages"]) == 5
@@ -117,7 +118,8 @@ def test_pair_persistence_reference_integrity(verifier):
             data = json.load(f)
         assert data["reference_sha256"] == PAIR_PERSISTENCE_LEGAL_SHA256
         assert data["status"] == "REFERENCE_CONTRACT_ONLY_NOT_DIRECT_HASHMAP"
-        assert "54MB" in data["deserialization_safety_warning"] or "54MB" in data["node_staging_action"]
+        assert data["byte_size_exact"] == 54230145
+        assert data["byte_size_evidence"].endswith("node-final-input-verification.log; historical node verification")
 
 
 def test_plan_config_strict_mode(verifier):
@@ -162,4 +164,43 @@ def test_union_packages_and_schema_gap(verifier):
     assert meta["live_eligible_all"] is False
     assert meta["scope_breakdown"]["ALREADY_PRESENT_count"] == 4
     assert meta["scope_breakdown"]["ADD_count"] == 1
-    assert "SCHEMA_GAP_ALERT" in meta["implicit_combination_risk"]["schema_gap"]
+    assert meta["route_allowlist_supported"] is False
+    assert meta["deployment_status"] == "DISABLED_UNSUPPORTED_COMBINATION"
+
+
+@pytest.mark.parametrize("n,expected", [(0, "DEGENERATE"), (1, "DEGENERATE"), (4, "DEGENERATE"), (5, "SUFFICIENT_SAMPLE"), (7, "SUFFICIENT_SAMPLE")])
+def test_sample_count_verdict_flips_at_threshold(n, expected):
+    assert classify_sample_count(n)["status"] == expected
+
+
+def test_report_uses_the_same_route_meta_values_as_json(verifier):
+    report = (DELIVERY_DIR / "REPORT_CN.md").read_text(encoding="utf-8")
+    for result in json.loads((DELIVERY_DIR / "manifest.json").read_text(encoding="utf-8"))["single_route_packages"]:
+        meta_path = DELIVERY_DIR / "config" / result["dir_name"] / "route_meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        assert result["historical_sample_n"] == meta["historical_sample_n"]
+        assert result["is_degenerate"] == meta["is_degenerate"]
+        assert result["dynamic_verdict"] == meta["dynamic_verdict"]
+        assert meta["dynamic_verdict"] in report
+        assert meta["historical_frequency"].startswith("UNKNOWN;")
+    proposal = json.loads((DELIVERY_DIR / "config" / "t008_proposal_3" / "route_meta.json").read_text())
+    assert proposal["historical_sample_n"] == 0
+    assert proposal["is_degenerate"] is True
+
+
+def test_union_disabled_and_single_route_cli_matches_parser(verifier):
+    report = (DELIVERY_DIR / "APPLY_CONTRACT_CN.md").read_text(encoding="utf-8")
+    assert "DISABLED_UNSUPPORTED_COMBINATION" in report
+    assert "--pair-persistence <verified-original-pair_persistence.json>" in report
+    parser_source = (REPO_ROOT / "rh_engine" / "src" / "runner.rs").read_text(encoding="utf-8")
+    for flag in ("watchlist", "tax_cache", "pair_persistence", "pool_whitelist", "plan_config"):
+        assert f"pub {flag}:" in parser_source
+    assert "pub route_allowlist:" not in parser_source
+    assert "pub pair_persistence_file:" not in parser_source
+    source_shas = json.loads((DELIVERY_DIR / "sourceSHA.json").read_text())
+    from tools.chain_census.t008_live_config_verifier import compute_sha256 as sha256_file
+    assert source_shas["rh_engine_runner.rs"] == sha256_file(REPO_ROOT / "rh_engine" / "src" / "runner.rs")
+    assert source_shas["rh_engine_main.rs"] == sha256_file(REPO_ROOT / "rh_engine" / "src" / "main.rs")
+    delivery = json.loads((DELIVERY_DIR / "delivery.json").read_text())
+    from datetime import datetime
+    datetime.fromisoformat(delivery["delivery_timestamp_utc"].replace("Z", "+00:00"))

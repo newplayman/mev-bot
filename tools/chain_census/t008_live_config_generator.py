@@ -17,6 +17,7 @@ T008 Live Engine Config Generator
 import os
 import json
 import hashlib
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Dict, List, Any
@@ -30,21 +31,29 @@ def compute_sha256(filepath: str or Path) -> str:
     return h.hexdigest()
 
 
+def classify_sample_count(n: int) -> Dict[str, Any]:
+    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+        raise ValueError("sample count must be a non-negative integer")
+    degenerate = n < 5
+    return {"n": n, "is_degenerate": degenerate, "status": "DEGENERATE" if degenerate else "SUFFICIENT_SAMPLE"}
+
+
 class T008LiveConfigGenerator:
     def __init__(
         self,
         artifact_base: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts",
     ):
         self.artifact_base = Path(artifact_base)
-        self.reach_dir = self.artifact_base / "ops" / "t2" / "census" / "T008_refresh_20261008" / "reach_attempt2"
+        self.refresh_dir = self.artifact_base / "ops" / "t2" / "census" / "T008_refresh_20261008"
+        self.reach_dir = self.refresh_dir / "reach_attempt2"
         self.shadow_packets_dir = self.reach_dir / "shadow_packets"
-        self.targetaudit_dir = self.artifact_base / "ops" / "t2" / "census" / "T008_refresh_20261008" / "targetaudit"
+        self.targetaudit_dir = self.refresh_dir / "targetaudit"
         self.verified_numbers_path = self.targetaudit_dir / "VERIFIED_NUMBERS.json"
         self.config_rec_path = self.targetaudit_dir / "CONFIG_RECOMMENDATIONS.json"
         self.resource_close_path = self.artifact_base / "ops" / "t2" / "census" / "REPORT-T008-RESOURCE-CLOSE-20261008.md"
         
         # 目标交付路径
-        self.delivery_dir = self.artifact_base / "ops" / "t2" / "census" / "T008_live_20261008" / "config_attempt1"
+        self.delivery_dir = self.artifact_base / "ops" / "t2" / "census" / "T008_live_20261008" / "config_luna_attempt1"
         self.config_out_dir = self.delivery_dir / "config"
 
         # 5条就绪路线元数据
@@ -55,7 +64,6 @@ class T008LiveConfigGenerator:
                 "dir_name": "t018_route_1",
                 "group": "BASELINE_GROUP",
                 "scope_type": "ALREADY_PRESENT",
-                "historical_n": 3,
                 "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
                 "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
                 "direction": 1,
@@ -69,7 +77,6 @@ class T008LiveConfigGenerator:
                 "dir_name": "t018_route_2",
                 "group": "BASELINE_GROUP",
                 "scope_type": "ALREADY_PRESENT",
-                "historical_n": 1,
                 "token_base": "0x232cdfc415d10b673845d83dc02ba2eabe7e30d1",
                 "token_quote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
                 "direction": 2,
@@ -83,7 +90,6 @@ class T008LiveConfigGenerator:
                 "dir_name": "t018_route_3",
                 "group": "BASELINE_GROUP",
                 "scope_type": "ALREADY_PRESENT",
-                "historical_n": 2,
                 "token_base": "0x83a49b808f8d5e02cb2931cd2352988f498e5ba3",
                 "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
                 "direction": 2,
@@ -97,7 +103,6 @@ class T008LiveConfigGenerator:
                 "dir_name": "t018_route_4",
                 "group": "BASELINE_GROUP",
                 "scope_type": "ALREADY_PRESENT",
-                "historical_n": 1,
                 "token_base": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
                 "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
                 "direction": 2,
@@ -111,7 +116,6 @@ class T008LiveConfigGenerator:
                 "dir_name": "t008_proposal_3",
                 "group": "EXPLORATION_GROUP",
                 "scope_type": "ADD",
-                "historical_n": 0,
                 "token_base": "0x238e40b75ae78a1388a14e517d855893e92e58db",
                 "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
                 "direction": None,  # 未经实盘，无既定方向
@@ -120,6 +124,40 @@ class T008LiveConfigGenerator:
                 "gas_limit": 700000,
             },
         ]
+
+    def load_actual_route_meta(self) -> Dict[str, Dict[str, Any]]:
+        """Join per-route sample counts from audited evidence and packet readiness metadata."""
+        verified = json.loads(self.verified_numbers_path.read_text(encoding="utf-8"))
+        reach = json.loads((self.reach_dir / "targets.json").read_text(encoding="utf-8"))
+        verified_routes = verified["scope1_fillsim_and_routes"]["routes"]
+        reach_routes = {row["route_id"]: row for row in reach["routes"]}
+        actualroute_meta: Dict[str, Dict[str, Any]] = {}
+        for rdef in self.route_defs:
+            route_id = rdef["route_id"]
+            source = verified_routes.get(route_id)
+            reach_row = reach_routes.get(route_id)
+            if source is not None:
+                n = int(source["sample_count_n"])
+                n_basis = "targetaudit VERIFIED_NUMBERS.routes.sample_count_n"
+            elif reach_row is not None and reach_row.get("historical_n") is not None:
+                n = int(reach_row["historical_n"])
+                n_basis = "reach_attempt2 targets.routes.historical_n"
+            elif route_id == "T008_PROPOSAL_3":
+                # This route is absent from the verified T018 history and its staged candidate
+                # has no historical sample count. That absence is retained as observed n=0.
+                n = 0
+                n_basis = "no T018 history row; reach_attempt2 historical_n is null"
+            else:
+                raise ValueError(f"No audited sample-count evidence for {route_id}")
+            actualroute_meta[route_id] = {
+                "historical_n": n,
+                "sample_count_basis": n_basis,
+                "is_degenerate": n < 5,
+                "reachability": reach_row.get("input_readiness", "UNKNOWN") if reach_row else "UNKNOWN",
+                "runtime_status": reach_row.get("runtime_status", "UNKNOWN") if reach_row else "UNKNOWN",
+            }
+            rdef["historical_n"] = n
+        return actualroute_meta
 
     def load_source_packet(self, packet_name: str) -> Dict[str, Any]:
         pkt_dir = self.shadow_packets_dir / packet_name
@@ -161,26 +199,45 @@ class T008LiveConfigGenerator:
             "status": "REFERENCE_CONTRACT_ONLY_NOT_DIRECT_HASHMAP",
             "reference_node_path": "/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json",
             "reference_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
-            "byte_size_exact": 56623104,
+            "byte_size_exact": 54230145,
+            "byte_size_evidence": "ops/t2/p4/T002-logs/node-final-input-verification.log; historical node verification",
             "mac_local_action": "NO_LOCAL_COPY_DO_NOT_DESERIALIZE",
-            "node_staging_action": "Verify sha256sum on node. Mount via --pair-persistence CLI flag. DO NOT overwrite with ln -sf.",
-            "deserialization_safety_warning": "Directly parsing this reference file as HashMap<String, PairPersistenceEntry> will panic; must use the 54MB node file."
+            "node_staging_action": "For a separately authorized node dry-run, verify SHA256 and pass --pair-persistence <PATH>; do not overwrite or deploy.",
+            "deserialization_safety_warning": "This reference stub is not the pair table and must not be loaded by the engine."
         }
 
         # 3. 动态计算资格与退化状态
         n = rdef["historical_n"]
-        is_degenerate = (n < 5)
+        sample_class = classify_sample_count(n)
+        is_degenerate = sample_class["is_degenerate"]
         # live_eligible 严格由判据变量计算：无实盘 quote / fill 验证，必须为 False
         has_runtime_proof = False
         live_eligible = bool(has_runtime_proof)
 
+        verdict_label = "VERDICT_DEGENERATE_STATIC_CANDIDATE" if is_degenerate else "VERDICT_STATIC_CANDIDATE"
         verdict_str = (
-            f"VERDICT_STATIC_READY_RUNTIME_PENDING: route={rdef['route_id']}, "
+            f"{verdict_label}: route={rdef['route_id']}, "
             f"group={rdef['group']}, scope={rdef['scope_type']}, "
-            f"n={n} ({'DEGENERATE' if is_degenerate else 'SUFFICIENT_SAMPLE'}), "
-            f"live_eligible={live_eligible} (runtime proof count=0). "
-            f"Static inputs verified against rh_engine schemas."
+            f"n={n} ({sample_class['status']}), live_eligible={live_eligible}; "
+            f"runtime_status=NOT_RUN; no EV/frequency conclusion."
         )
+
+        tax_keys = sorted(tc.get("tax_results", {}).keys())
+        pool_fees = []
+        for pool_id, pool in wl.get("pools", {}).items():
+            pool_fees.append({
+                "pool": pool_id,
+                "venue": pool.get("venue", "UNKNOWN"),
+                "fee": pool.get("fee"),
+                "fee_unit": "pips",
+                "fee_bps": pool.get("fee_bps"),
+            })
+        run_cli_contract = [
+            "rh-engine", "run", "--mode", "shadow",
+            "--watchlist", "<watchlist.json>", "--tax-cache", "<tax_cache.json>",
+            "--pair-persistence", "<verified-original-pair_persistence.json>",
+            "--plan-config", "<plan_config.json>", "--pool-whitelist", "<pool_whitelist.json>",
+        ]
 
         # 4. 生成 route_meta.json
         route_meta = {
@@ -192,10 +249,19 @@ class T008LiveConfigGenerator:
             "token_quote": rdef["token_quote"],
             "pools": pw,
             "historical_sample_n": n,
+            "sample_count_basis": rdef.get("sample_count_basis", "UNKNOWN"),
+            "historical_frequency": "UNKNOWN; observation-window denominator not established",
             "is_degenerate": is_degenerate,
-            "degeneracy_reason": f"Sample size n={n} < 5, degenerate by formal criterion" if is_degenerate else "n >= 5",
+            "degeneracy_reason": f"n={n}; threshold=5; deficit={max(0, 5 - n)}" if is_degenerate else f"n={n}; threshold=5; excess={n - 5}",
             "live_eligible": live_eligible,
-            "live_eligibility_reason": "No current live quote/executor runtime proof; static ready != live eligible",
+            "live_eligibility_reason": "runtime proof count=0; this static candidate does not establish live eligibility",
+            "route_addresses": sorted(wl.get("pools", {}).keys()),
+            "tax_cache_keys": tax_keys,
+            "tax_status_by_key": {key: tc["tax_results"][key].get("status", "UNKNOWN") for key in tax_keys},
+            "pool_fees": pool_fees,
+            "engine_cli_contract": run_cli_contract,
+            "route_allowlist_supported": False,
+            "deployment_status": "CANDIDATE_ONLY_NO_LIVE",
             "direction_audit": {
                 "historical_direction": rdef["direction"],
                 "direction_1_definition": "Pool Cheap -> Pool Expensive",
@@ -229,6 +295,8 @@ class T008LiveConfigGenerator:
             "scope_type": rdef["scope_type"],
             "live_eligible": live_eligible,
             "is_degenerate": is_degenerate,
+            "historical_sample_n": n,
+            "dynamic_verdict": verdict_str,
             "sha256": {
                 "watchlist.json": compute_sha256(out_pkg_dir / "watchlist.json"),
                 "pool_whitelist.json": compute_sha256(out_pkg_dir / "pool_whitelist.json"),
@@ -328,10 +396,11 @@ class T008LiveConfigGenerator:
             "status": "REFERENCE_CONTRACT_ONLY_NOT_DIRECT_HASHMAP",
             "reference_node_path": "/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json",
             "reference_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
-            "byte_size_exact": 56623104,
+            "byte_size_exact": 54230145,
+            "byte_size_evidence": "ops/t2/p4/T002-logs/node-final-input-verification.log; historical node verification",
             "mac_local_action": "NO_LOCAL_COPY_DO_NOT_DESERIALIZE",
-            "node_staging_action": "Verify sha256sum on node. Mount via --pair-persistence CLI flag. DO NOT overwrite with ln -sf.",
-            "deserialization_safety_warning": "Directly parsing this reference file as HashMap<String, PairPersistenceEntry> will panic; must use the 54MB node file."
+            "node_staging_action": "For a separately authorized node dry-run, verify SHA256 and pass --pair-persistence <PATH>; do not overwrite or deploy.",
+            "deserialization_safety_warning": "This reference stub is not the pair table and must not be loaded by the engine."
         }
 
         # 隐式组合风险与 Schema Gap 声明
@@ -345,11 +414,9 @@ class T008LiveConfigGenerator:
         has_implicit_risk = len(shared_quote_routes) > 0
 
         schema_gap_statement = (
-            "SCHEMA_GAP_ALERT: The existing rh_engine and rh_replay config schema DO NOT support an explicit "
-            "'route_allowlist' field. Filtering is enforced at pool_whitelist and pair_index levels only. "
-            "In this union package, multiple routes share quote token (e.g. USDG 0x5fc5... shared across 4 routes). "
-            "Engine will naturally consider all pairs defined in pair_index. "
-            "Implicit combination risk is REAL: do NOT falsely claim that route-level isolation is enforced."
+            f"UNSUPPORTED: rh_engine has no route_allowlist parser field; {len(shared_quote_routes)} shared quote-token groups "
+            f"cover {sum(len(v) for v in shared_quote_routes.values())} route references. Combined package is disabled; "
+            "it cannot enforce the listed route identities as independent execution routes."
         )
 
         union_meta = {
@@ -369,6 +436,9 @@ class T008LiveConfigGenerator:
                 "shared_quote_tokens": shared_quote_routes,
                 "schema_gap": schema_gap_statement
             },
+            "route_allowlist_supported": False,
+            "deployment_status": "DISABLED_UNSUPPORTED_COMBINATION",
+            "disabled_reason": schema_gap_statement,
             "live_eligible_all": False,
             "live_eligibility_reason": "All routes runtime NOT_RUN; union does not grant live readiness"
         }
@@ -390,6 +460,8 @@ class T008LiveConfigGenerator:
             "union_name": union_name,
             "pools_count": len(merged_whitelist),
             "pairs_count": len(merged_pair_index),
+            "deployment_status": "DISABLED_UNSUPPORTED_COMBINATION",
+            "route_allowlist_supported": False,
             "sha256": {
                 "watchlist.json": compute_sha256(out_pkg_dir / "watchlist.json"),
                 "pool_whitelist.json": compute_sha256(out_pkg_dir / "pool_whitelist.json"),
@@ -402,6 +474,12 @@ class T008LiveConfigGenerator:
 
     def run_generation(self) -> Dict[str, Any]:
         self.config_out_dir.mkdir(parents=True, exist_ok=True)
+
+        actualroute_meta = self.load_actual_route_meta()
+        for rdef in self.route_defs:
+            route_meta = actualroute_meta[rdef["route_id"]]
+            rdef["sample_count_basis"] = route_meta["sample_count_basis"]
+            rdef["historical_n"] = route_meta["historical_n"]
 
         single_results = []
         for rdef in self.route_defs:
@@ -417,6 +495,7 @@ class T008LiveConfigGenerator:
         res_union_top5 = self.generate_union_package("union_top5", self.route_defs)
 
         # 汇总源文件 SHA256
+        repo_root = Path(__file__).resolve().parents[2]
         source_shas = {
             "REPORT-T008-RESOURCE-CLOSE-20261008.md": compute_sha256(self.resource_close_path),
             "reach_attempt2_targets.json": compute_sha256(self.reach_dir / "targets.json"),
@@ -424,28 +503,37 @@ class T008LiveConfigGenerator:
             "reach_attempt2_REPORT_CN.md": compute_sha256(self.reach_dir / "REPORT_CN.md"),
             "targetaudit_CONFIG_RECOMMENDATIONS.json": compute_sha256(self.config_rec_path),
             "targetaudit_VERIFIED_NUMBERS.json": compute_sha256(self.verified_numbers_path),
+            "t008_live_config_generator.py": compute_sha256(Path(__file__).resolve()),
+            "rh_engine_main.rs": compute_sha256(repo_root / "rh_engine" / "src" / "main.rs"),
+            "rh_engine_runner.rs": compute_sha256(repo_root / "rh_engine" / "src" / "runner.rs"),
         }
+        for rdef in self.route_defs:
+            packet_dir = self.shadow_packets_dir / rdef["packet_name"]
+            for name in ("watchlist.json", "pool_whitelist.json", "tax_cache.json", "plan_config.json"):
+                source_shas[f"{rdef['packet_name']}/{name}"] = compute_sha256(packet_dir / name)
 
         # 汇总产物清单
         manifest = {
             "schema": "t008_live_config_delivery_manifest_v1",
-            "author": "t2-census-agy",
-            "source_git_commit": "93909f0038e27ae275e6abaa2326c3bed7976ac6",
+            "author": "t2-census-config-luna",
             "artifact_output_dir": str(self.delivery_dir),
             "source_files": source_shas,
+            "actualroute_meta": actualroute_meta,
             "single_route_packages": single_results,
             "union_packages": [res_union_b4, res_union_top5],
             "pair_persistence_contract": {
                 "reference_sha256": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
                 "reference_node_path": "/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json",
-                "bytes_exact": 56623104,
-                "status": "REFERENCE_CONTRACT_VERIFIED"
+                "bytes_exact": 54230145,
+                "bytes_evidence": "ops/t2/p4/T002-logs/node-final-input-verification.log",
+                "status": "HISTORICAL_NODE_EVIDENCE_REFERENCE_ONLY"
             },
             "safety_and_readiness_audit": {
                 "all_live_eligible_false": True,
                 "baseline_already_present_count": 4,
                 "exploration_add_count": 1,
                 "schema_gap_acknowledged": True,
+                "union_deployment_disabled": True,
                 "implicit_risk_acknowledged": True
             }
         }
@@ -459,20 +547,33 @@ class T008LiveConfigGenerator:
         source_sha_path = self.delivery_dir / "source_sha256.json"
         with open(source_sha_path, "w", encoding="utf-8") as f:
             json.dump(source_shas, f, indent=2, sort_keys=True)
+        with open(self.delivery_dir / "sourceSHA.json", "w", encoding="utf-8") as f:
+            json.dump(source_shas, f, indent=2, sort_keys=True)
 
         # 写出 APPLY_CONTRACT_CN.md
-        self.write_apply_contract()
+        self.write_apply_contract(manifest)
+        safety_text = """# SAFETY
+
+状态：静态配置候选；`live_deployment=false`；全部路线 `live_eligible=false`。
+
+本轮仅执行 Mac 本地源码/配置生成和测试。未连接节点、RPC、外网或官方 feed；未运行 rh-engine；未部署或改动实盘配置；未生成/读取交易签名、钱包或密钥。Union 包状态为 `DISABLED_UNSUPPORTED_COMBINATION`。
+
+pair_persistence 原件未下载、复制或反序列化；交付只含引用存根。引用大小取自既有节点核验记录，SHA256=`ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61`，历史记录大小=54,230,145 bytes。
+"""
+        (self.delivery_dir / "SAFETY.md").write_text(safety_text, encoding="utf-8")
 
         # 写出 delivery.json
         delivery_info = {
-            "delivery_timestamp_utc": "2026-10-09T03:55:00Z",
-            "status": "CONFIG_DELIVERED_READY_FOR_NODE_STAGING",
+            "delivery_timestamp_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            "status": "STATIC_CONFIG_CANDIDATE_NO_LIVE",
             "live_eligible_overall": False,
-            "reason": "Static engine inputs compiled and schema-verified; runtime quotes/execution NOT_RUN. Strictly awaiting node staging verification.",
+            "reason": "Local static candidate only; runtime quotes and execution NOT_RUN; no deployment authorization.",
             "manifest_sha256": compute_sha256(manifest_path),
             "source_sha256_sha256": compute_sha256(source_sha_path),
             "packages_count": len(single_results) + 2,
-            "packages": [s["dir_name"] for s in single_results] + ["union_baseline4", "union_top5"]
+            "single_route_candidates": [s["dir_name"] for s in single_results],
+            "disabled_union_packages": ["union_baseline4", "union_top5"],
+            "live_deployment": False
         }
         with open(self.delivery_dir / "delivery.json", "w", encoding="utf-8") as f:
             json.dump(delivery_info, f, indent=2, sort_keys=True)
@@ -482,155 +583,98 @@ class T008LiveConfigGenerator:
 
         return manifest
 
-    def write_apply_contract(self):
-        contract_text = """# T008 引擎配置消费与应用合约 (APPLY_CONTRACT_CN.md)
+    def write_apply_contract(self, manifest: Dict[str, Any]):
+        pairs = []
+        for result in manifest["single_route_packages"]:
+            meta_path = self.config_out_dir / result["dir_name"] / "route_meta.json"
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            pairs.append(f"- `{meta['route_id']}`: pools=`{', '.join(meta['route_addresses'])}`; n={meta['historical_sample_n']} `{ 'DEGENERATE' if meta['is_degenerate'] else 'SUFFICIENT_SAMPLE' }`; `live_eligible={meta['live_eligible']}`.")
+        contract_text = f"""# T008 引擎配置静态候选消费合同
 
-**生成时间**：2026-10-09
-**适用环境**：t2-node 离线重放与影子节点验证（严禁直接用于生产实盘）
+生成时间（UTC）：{datetime.now(timezone.utc).isoformat()}
 
----
+## 可审计单路线候选
 
-## 一、54MB pair_persistence 原件引用规范（硬性纪律）
+{chr(10).join(pairs)}
 
-1. **原件节点路径**：`/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json`
-2. **法定源 SHA256**：`ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61`
-3. **大小**：56,623,104 字节 (~54MB)
-4. **接入执行步骤**：
-   - 第一步：在节点上执行 `sha256sum /home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json` 严格比对哈希；
-   - 第二步：通过命令行参数 `--pair-persistence /home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json` 直接挂载原件；
-   - 第三步：**严禁使用 `ln -sf` 覆盖节点已有文件**；**严禁从 Mac 复制 54MB 文件到节点**；**严禁删除节点原件**；
-   - 第四步：资料包内的 `pair_persistence.reference.json` 为自解释存根，严禁直接作为 `--pair-persistence` 载入 Rust 引擎，否则将触发 `HashMap<String, PairPersistenceEntry>` 反序列化致命 Panic！
+每个配置包的 watchlist、pool_whitelist、tax_cache、plan_config 均逐字来自对应 `reach_attempt2/shadow_packets` 包。`pair_persistence.reference.json` 是引用存根，不是引擎输入；源引用 SHA256=`ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61`，既有节点核验记录大小为 54,230,145 bytes（见 `ops/t2/p4/T002-logs/node-final-input-verification.log`）。本机没有下载或复制原件。
 
----
+## CLI 参数合同
 
-## 二、配置分组与范围区别（ALREADY_PRESENT vs ADD）
+仅用于未来另行批准的本地/影子参数核对；此交付没有运行引擎：
 
-- **四条基线路线 (`t018_route_1` ~ `t018_route_4`)**：
-  - 范围属性：`ALREADY_PRESENT`
-  - 事实：上述 4 条路线的双腿池及交易对已在历史生产 watchlist 全网池中，仅作为基线因果对照，严禁虚报为“全新发现”；
-  - 样本量：n 分别为 3, 1, 2, 1，全部严格标定为 `DEGENERATE`。
-- **候选探索路线 (`t008_proposal_3`)**：
-  - 范围属性：`ADD`
-  - 事实：该路线为唯一新增的探索范围（两腿均为非 hook Uniswap V4 池）；
-  - 费率单位硬核事实：两腿 fee 原始字段分别为 `27000` (2.7%) 与 `70000` (7.0%)，单位为 pips；对应的 `fee_bps` 为 `270.0` 与 `700.0`。严禁猜错或缩放为 270/700！
-  - 执行参数状态：未经当前成交回放，`amount_in` 与 `min_profit` 明确标记为 `UNDETERMINED_NEEDS_SIMULATION`，严禁编造默认值。
+```text
+rh-engine run --mode shadow --watchlist <watchlist.json> --tax-cache <tax_cache.json> --pair-persistence <verified-original-pair_persistence.json> --plan-config <plan_config.json> --pool-whitelist <pool_whitelist.json>
+```
 
----
+`rh_engine/src/runner.rs` 的 `RunArgs` 以 `#[arg(long)]` 声明 `watchlist`、`tax_cache`、`pair_persistence`、`pool_whitelist`、`plan_config`；`rh_engine/src/main.rs` 对 `run` 子命令使用该结构。Parser 支持的 pair 参数是 `--pair-persistence`；本合同不采用 reachability 文档提到的 `--pair-persistence-file`。
 
-## 三、Schema Gap 与隐式组合风险警示
+## Union 状态
 
-1. **引擎缺少 Route Allowlist (SCHEMA GAP)**：
-   - 现行 Rust 引擎（`rh_engine` / `rh_replay`）仅支持 `pool_whitelist` 与 `pair_index` 维度的过滤，**不存在**针对具体 route 的 `route_allowlist` 字段；
-   - 在加载 `union_top5` 联合包时，USDG (`0x5fc5...`) 同时关联了 4 条路线。引擎会针对 `pair_index` 内定义的所有交易对独立寻找最优套利；
-   - 架构事实声明：**严禁虚称“已通过配置限制只运行指定单一路线”**。若需严格隔离，必须使用独立单路线配置包启动独立进程。
-
----
-
-## 四、未决资格与准入红线
-
-- **静态输入就绪 != 实盘准入**：
-  - 所有路线当前状态为 `STATIC_INPUT_READY / RUNTIME_NOT_RUN`；
-  - 全部路线的 `live_eligible` 判定均为 `False`；
-  - 严禁因静态配置编制完成而擅自解除任何安全守卫（如 `RH_LIVE_ARMED`、Hook 过滤、税守卫等）；
-  - 严禁在未经节点三级真实 quote / executor 影子运行前将任何候选推向实盘。
+引擎 parser/schema 没有 `route_allowlist` 字段；因此 `union_baseline4` 与 `union_top5` 的状态均为 `DISABLED_UNSUPPORTED_COMBINATION`，不得用于执行。只保留单路线配置候选。所有 `live_eligible` 均为 `False`；此状态由各 `route_meta.json` 判据生成，静态文件不构成实盘资格。
 """
         with open(self.delivery_dir / "APPLY_CONTRACT_CN.md", "w", encoding="utf-8") as f:
             f.write(contract_text)
 
     def write_report_cn(self, manifest: Dict[str, Any]):
-        report_text = f"""# T008 离线候选引擎配置文件编制交付报告 (Attempt 2)
+        route_sections = []
+        for result in manifest["single_route_packages"]:
+            meta = json.loads((self.config_out_dir / result["dir_name"] / "route_meta.json").read_text(encoding="utf-8"))
+            fee_rows = "; ".join(
+                f"{row['pool']} ({row['venue']}, fee={row['fee']} {row['fee_unit']}, fee_bps={row['fee_bps']})"
+                for row in meta["pool_fees"]
+            )
+            tax_rows = []
+            tc = json.loads((self.config_out_dir / result["dir_name"] / "tax_cache.json").read_text(encoding="utf-8"))
+            for key in meta["tax_cache_keys"]:
+                row = tc.get("tax_results", {}).get(key)
+                value = "UNKNOWN" if row is None else f"status={row.get('status', 'UNKNOWN')}, deficit_bps={row.get('deficit_bps', 'UNKNOWN')}"
+                tax_rows.append(f"`{key}` ({value})")
+            d = meta["direction_audit"]
+            sample_status = "DEGENERATE" if meta["is_degenerate"] else "SUFFICIENT_SAMPLE"
+            route_sections.append(
+                f"### {meta['route_id']}\n"
+                f"- scope={meta['scope_type']}; n={meta['historical_sample_n']} (`{sample_status}`); "
+                f"live_eligible={meta['live_eligible']}; runtime={manifest['actualroute_meta'][meta['route_id']]['runtime_status']}\n"
+                f"- token pair: `{meta['token_base']}` → `{meta['token_quote']}`; direction={d['historical_direction']}; "
+                f"amount_in={d['amount_in']}; min_profit={d['min_profit']}; gas_limit={d['gas_limit']}\n"
+                f"- pools/fees: {fee_rows}\n"
+                f"- tax cache: {', '.join(tax_rows) if tax_rows else 'UNKNOWN (no source keys)'}\n"
+                f"- CLI: `{' '.join(meta['engine_cli_contract'])}`\n"
+                f"- computed verdict: `{meta['dynamic_verdict']}`"
+            )
+        degenerate = sum(1 for r in manifest["single_route_packages"] if r["is_degenerate"])
+        total = len(manifest["single_route_packages"])
+        all_live_false = all(r["live_eligible"] is False for r in manifest["single_route_packages"])
+        union_disabled = all(x.get("deployment_status") == "DISABLED_UNSUPPORTED_COMBINATION" for x in manifest["union_packages"])
+        report_text = f"""# T008 配置生成结果
 
-**交付时间**：2026-10-09
-**执行状态**：`CONFIG_DELIVERED_STATIC_VERIFIED`（纯离线生成与只读校验完成）
-**执行者**：t2-census (gemini-3.8-flash-medium)
-**Git 基准 Commit**：`93909f0038e27ae275e6abaa2326c3bed7976ac6`
-**产物目录**：`B/ops/t2/census/T008_live_20261008/config_attempt1/`
+生成时间（UTC）：{datetime.now(timezone.utc).isoformat()}
+工作树基线：`5f1e310bbffbf9980114ff5f8927d42f46dd6b6e`
+输出：`{self.delivery_dir}`
 
----
+## 由输入计算的总判
 
-## 一、核心原则与判据执行总览
+- 单路线候选：{total}；其中退化路线 {degenerate}/{total}（阈值 n<5）。
+- 全部单路线 `live_eligible=False`：{all_live_false}。
+- 两个 union 包部署状态均为 unsupported/disabled：{union_disabled}。
+- proposal 3 n=0 的判据结果：`{next(r['dynamic_verdict'] for r in manifest['single_route_packages'] if r['route_id'] == 'T008_PROPOSAL_3')}`。
+- 历史频次：UNKNOWN；没有可证的同窗观测时长分母，因此不计算或反推每小时频次。
+- pair_persistence：SHA256 `{manifest['pair_persistence_contract']['reference_sha256']}`；字节数 `{manifest['pair_persistence_contract']['bytes_exact']}`，依据 `{manifest['pair_persistence_contract']['bytes_evidence']}`。该记录只引用既有节点核验，不代表本轮复核。
 
-根据用户指令与第一性原理，本轮交付彻底杜绝“仅交方案/请求审阅”的失败模式，完成了完整的源码实现、配置生成、测试验证与交付物归档：
-1. **结论由判据变量动态拼装**：所有统计、资格判定、退化结论均由输入数据实时计算，负结论真实呈现，绝不粉饰；
-2. **禁止形容词替代计算**：所有费率、样本量、参数均给出精确浮点数与差值；
-3. **退化样本自发现**：4 条基准路线样本量 n 分别为 3, 1, 2, 1（均 < 5），强制标记为 `DEGENERATE`；
-4. **费率单位真实区分**：严格遵循 Uniswap V4 与 V3 schema，区分 `fee` (protocol/pips) 与 `fee_bps` (基点)，Proposal 3 两腿 fee 精确为 `27000` (270.0 bps) 与 `70000` (700.0 bps)；
-5. **范围与增量严格解耦**：4 条 Baseline 路线确认为 `ALREADY_PRESENT`，Proposal 3 确认为唯一 `ADD` 新增范围；
-6. **54MB 引用自包含**：`pair_persistence.reference.json` 提供真实路径与 SHA256，未复制 54MB，未用 `ln -sf` 覆盖任何文件；
-7. **架构 Schema Gap 诚实报告**：现行引擎缺乏 `route_allowlist` 字段，明确报告 Union 包的隐式组合风险；
-8. **未决资格严格守门**：`live_eligible` 判定全部为 `False`，未因静态就绪而虚假准入。
+结论为负是可接受、甚至预期的结果；本报告保留判据产生的负结论。
 
----
+## 单路线候选明细
 
-## 二、交付配置包总览清单
+{chr(10).join(route_sections)}
 
-共交付 **5 个独立单路线配置包** 与 **2 个联合配置包**，每个包均包含 `watchlist.json`, `pool_whitelist.json`, `tax_cache.json`, `plan_config.json`, `pair_persistence.reference.json`, 以及元数据说明文件：
+## 联合包能力判定
 
-| 配置包目录 | 路线标识 | 归属分组 | 增量性质 | 历史样本 n | 退化判定 | 实盘资格 | 架构 Schema Gap |
-|---|---|---|---|---|---|---|---|
-| `config/t018_route_1/` | `T018_ROUTE_1` | Baseline | `ALREADY_PRESENT` | 3 | `DEGENERATE` | `False` | 单路线隔离，无隐式组合 |
-| `config/t018_route_2/` | `T018_ROUTE_2` | Baseline | `ALREADY_PRESENT` | 1 | `DEGENERATE` | `False` | 单路线隔离，无隐式组合 |
-| `config/t018_route_3/` | `T018_ROUTE_3` | Baseline | `ALREADY_PRESENT` | 2 | `DEGENERATE` | `False` | 单路线隔离，无隐式组合 |
-| `config/t018_route_4/` | `T018_ROUTE_4` | Baseline | `ALREADY_PRESENT` | 1 | `DEGENERATE` | `False` | 单路线隔离，无隐式组合 |
-| `config/t008_proposal_3/` | `T008_PROPOSAL_3` | Exploration | `ADD` | 0 | `NORMAL` | `False` | 单路线隔离，无隐式组合 |
-| `config/union_baseline4/` | 4 Baseline 联合 | Baseline | 4 `ALREADY_PRESENT` | 7 | 4 退化子集 | `False` | 存在 USDG 共享隐式组合风险 |
-| `config/union_top5/` | 5 Top 路线联合 | Mixed | 4 `ALREADY` + 1 `ADD` | 7 | 4 退化 + 1 正常 | `False` | 存在 USDG 共享隐式组合风险 |
+Rust `RunArgs` parser 没有 `route_allowlist` 字段。两个联合包均标记为 disabled；共享 token/pair 组合数和风险见各 `union_meta.json`。仅单路线包作为审阅候选，不代表可部署或实盘资格。
 
----
+## 文件证据
 
-## 三、逐路线精确参数与 Schema 对应表
-
-### 1. `T018_ROUTE_1`
-- **Base / Quote**: `0x0bd7d308f8e1639fab988df18a8011f41eacad73` (WETH) / `0x5fc5360d0400a0fd4f2af552add042d716f1d168` (USDG)
-- **Cheap Pool**: `0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e` (V4, fee=`100` pips, fee_bps=`1.0`)
-- **Expensive Pool**: `0x8132252bd65e7c03f7b57739e1db1c58d6ee792f` (V3, fee=`140`, fee_bps=`1.4`)
-- **双向与审计参数**: Direction 1 (Cheap -> Expensive); amountIn = `300000000` (300 USDG); minProfit = `84041`; gasLimit = `700000`
-- **税 Key**:
-  - `0x0bd7d308f8e1639fab988df18a8011f41eacad73|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951` (rule_version=1, deficit=0.0bps, OK)
-  - `0x0bd7d308f8e1639fab988df18a8011f41eacad73|V3_POOL|0x8132252bd65e7c03f7b57739e1db1c58d6ee792f` (rule_version=1, deficit=0.0bps, OK)
-
-### 2. `T018_ROUTE_2`
-- **Base / Quote**: `0x232cdfc415d10b673845d83dc02ba2eabe7e30d1` / `0x0bd7d308f8e1639fab988df18a8011f41eacad73` (WETH)
-- **Cheap Pool**: `0x0e40080f39c897b93a60eadfd2b45ffb3e143b39` (V3, fee=`3000`, fee_bps=`30.0`)
-- **Expensive Pool**: `0x39a200271525e9641e799127bdab299daef21953` (V3, fee=`10000`, fee_bps=`100.0`)
-- **双向与审计参数**: Direction 2 (Expensive -> Cheap); amountIn = `38921685316686232` (~0.0389 WETH); minProfit = `33917605595006`; gasLimit = `700000`
-- **税 Key**:
-  - `0x232cdfc415d10b673845d83dc02ba2eabe7e30d1|V3_POOL|0x0e40080f39c897b93a60eadfd2b45ffb3e143b39` (rule_version=1, deficit=0.0bps, OK)
-  - `0x232cdfc415d10b673845d83dc02ba2eabe7e30d1|V3_POOL|0x39a200271525e9641e799127bdab299daef21953` (rule_version=1, deficit=0.0bps, OK)
-
-### 3. `T018_ROUTE_3`
-- **Base / Quote**: `0x83a49b808f8d5e02cb2931cd2352988f498e5ba3` / `0x5fc5360d0400a0fd4f2af552add042d716f1d168` (USDG)
-- **Cheap Pool**: `0x4e3c581d3043cfc06bfd425011cc3f590f2db319cd9f2103927f5a978194914d` (V4, fee=`10100` pips, fee_bps=`101.0`)
-- **Expensive Pool**: `0x08c61bce766fd0d83145a71e14c282c592f3ab4b` (V3, fee=`3180`, fee_bps=`31.8`)
-- **双向与审计参数**: Direction 2; amountIn = `25000000` (25 USDG); minProfit = `84068`; gasLimit = `700000`
-- **税 Key**:
-  - `0x83a49b808f8d5e02cb2931cd2352988f498e5ba3|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951` (rule_version=1, deficit=0.0bps, OK)
-  - `0x83a49b808f8d5e02cb2931cd2352988f498e5ba3|V3_POOL|0x08c61bce766fd0d83145a71e14c282c592f3ab4b` (rule_version=1, deficit=0.0bps, OK)
-
-### 4. `T018_ROUTE_4`
-- **Base / Quote**: `0x91a2dae9699f0b82540b5886b0d8759c22820ba3` / `0x5fc5360d0400a0fd4f2af552add042d716f1d168` (USDG)
-- **Cheap Pool**: `0x008d840b94c02cd33de9346fff07e2d810789791` (V3, fee=`2930`, fee_bps=`29.3`)
-- **Expensive Pool**: `0x93cc54eb4e1928e841cb8b2e488bd82e8d97d56e0aab16cf078ef71c576dcded` (V4, fee=`7500` pips, fee_bps=`75.0`)
-- **双向与审计参数**: Direction 2; amountIn = `25000000` (25 USDG); minProfit = `84079`; gasLimit = `700000`
-- **税 Key**:
-  - `0x91a2dae9699f0b82540b5886b0d8759c22820ba3|V3_POOL|0x008d840b94c02cd33de9346fff07e2d810789791` (rule_version=1, deficit=0.0bps, OK)
-  - `0x91a2dae9699f0b82540b5886b0d8759c22820ba3|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951` (rule_version=1, deficit=0.0bps, OK)
-
-### 5. `T008_PROPOSAL_3` (唯一新增探索路线)
-- **Base / Quote**: `0x238e40b75ae78a1388a14e517d855893e92e58db` / `0x5fc5360d0400a0fd4f2af552add042d716f1d168` (USDG)
-- **Cheap Pool**: `0x0a81a80dc7b3926f62163209e29e45b174fbac816206e51562db44eda94b8ba1` (V4, fee=`27000` pips, fee_bps=`270.0`, tickSpacing=600)
-- **Expensive Pool**: `0xcf49aac0941bbbdb761aa856c35786d98b25006924ae898474d7f0a7e44ac6d8` (V4, fee=`70000` pips, fee_bps=`700.0`, tickSpacing=700)
-- **双向与执行参数**: 双腿均为 V4 且均为原生态币交易对；无既定实盘方向与规模，标记为 `UNDETERMINED_NEEDS_SIMULATION`，严禁猜测；
-- **税 Key**:
-  - `0x238e40b75ae78a1388a14e517d855893e92e58db|V4_POOLMANAGER|0x8366a39cc670b4001a1121b8f6a443a643e40951` (双腿共享同一 base+PoolManager，rule_version=1, deficit=0.0bps, OK)
-
----
-
-## 四、自包含哈希校验与交接确认
-
-所有文件均已生成至 `B/ops/t2/census/T008_live_20261008/config_attempt1/`，包含完整 `manifest.json` 与 `source_sha256.json`。
-离线纯本地校验工具 `tools/chain_census/t008_live_config_verifier.py` 及全套 pytest 单元测试已全部通过。
-交付完成，本工单立即进入停止状态，不等待未来节点指令。
+`manifest.json` 记录源输入和输出 SHA256；`source_sha256.json` 记录原始源 SHA；`tests.stdout` 记录本地 pytest 实际输出。引擎 CLI 字段依据 `rh_engine/src/runner.rs` `RunArgs` 的 `#[arg(long)]` 字段及 `rh_engine/src/main.rs` 子命令解析声明。未执行引擎、未连接节点/RPC/外网、未修改实盘配置。
 """
         with open(self.delivery_dir / "REPORT_CN.md", "w", encoding="utf-8") as f:
             f.write(report_text)

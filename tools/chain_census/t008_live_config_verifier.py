@@ -225,6 +225,10 @@ class T008LiveConfigVerifier:
             )
         if data.get("status") != "REFERENCE_CONTRACT_ONLY_NOT_DIRECT_HASHMAP":
             raise ConfigVerificationError(f"pair_persistence status invalid in {path}")
+        if data.get("byte_size_exact") != 54230145:
+            raise ConfigVerificationError(f"pair_persistence historical byte size must be 54230145 in {path}")
+        if not data.get("byte_size_evidence"):
+            raise ConfigVerificationError(f"pair_persistence byte size evidence missing in {path}")
         return data
 
     def verify_single_route_package(self, pkg_name: str) -> Dict[str, Any]:
@@ -252,10 +256,10 @@ class T008LiveConfigVerifier:
 
         # 校验退化判定：若样本量 n < 5，is_degenerate 必须为 True
         n = meta.get("historical_sample_n", 0)
-        if n < 5 and not meta.get("is_degenerate"):
-            raise ConfigVerificationError(
-                f"Sample size n={n} < 5 but is_degenerate is not True in {pkg_dir}"
-            )
+        if meta.get("is_degenerate") is not (n < 5):
+            raise ConfigVerificationError(f"Sample count verdict inconsistent for n={n} in {pkg_dir}")
+        if meta.get("historical_frequency", "").split(";")[0] != "UNKNOWN":
+            raise ConfigVerificationError(f"Historical frequency must stay UNKNOWN without a proved denominator in {pkg_dir}")
 
         # 校验范围属性
         scope_type = meta.get("scope_type")
@@ -308,12 +312,14 @@ class T008LiveConfigVerifier:
         if meta.get("live_eligible_all") is not False:
             raise ConfigVerificationError(f"Union package live_eligible_all must be False in {pkg_dir}")
 
-        # 校验是否明确报告了 Schema Gap 与隐式组合风险
+        # Combined packages are retained as disabled audit artifacts only.
         risk_obj = meta.get("implicit_combination_risk", {})
         if not risk_obj.get("has_risk"):
             raise ConfigVerificationError(f"Union package must acknowledge implicit_combination_risk in {pkg_dir}")
-        if "SCHEMA_GAP_ALERT" not in risk_obj.get("schema_gap", ""):
-            raise ConfigVerificationError(f"Union package must explicitly flag SCHEMA_GAP_ALERT for route allowlist in {pkg_dir}")
+        if meta.get("route_allowlist_supported") is not False:
+            raise ConfigVerificationError(f"Union package cannot claim route_allowlist support in {pkg_dir}")
+        if meta.get("deployment_status") != "DISABLED_UNSUPPORTED_COMBINATION":
+            raise ConfigVerificationError(f"Union package must be disabled for unsupported combinations in {pkg_dir}")
 
         return {
             "union_name": union_name,
@@ -350,7 +356,7 @@ class T008LiveConfigVerifier:
 
 
 def main():
-    delivery_dir = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_live_20261008/config_attempt1"
+    delivery_dir = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_live_20261008/config_luna_attempt1"
     if len(sys.argv) > 1:
         delivery_dir = sys.argv[1]
 
