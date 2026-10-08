@@ -40,6 +40,8 @@ def main() -> int:
     parser.add_argument("--start-upper", type=int, help="inclusive upper block for a new scan")
     parser.add_argument("--stop-at", type=int, default=51_048_938, help="inclusive lower block boundary")
     parser.add_argument("--limit-windows", type=int, default=100)
+    parser.add_argument("--rpc-retries", type=int, default=0,
+                        help="pool retries per window; keep zero for bounded recovery probes")
     parser.add_argument("--resume", action="store_true", help="resume exact next window from state.json")
     args = parser.parse_args()
     if args.limit_windows <= 0:
@@ -85,7 +87,7 @@ def main() -> int:
         try:
             response = pool.call_with_meta(
                 "base", "eth_getLogs", params, endpoint_alias="base_tenderly",
-                retries=2, timeout=60,
+                retries=args.rpc_retries, timeout=60,
             )
         except RpcCallError as exc:
             state["last_error"] = {
