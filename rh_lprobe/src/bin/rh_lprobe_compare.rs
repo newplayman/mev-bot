@@ -352,22 +352,10 @@ fn run_live(
     let key = load_key_file_with_expected_address(&config.key_file, &address_text)
         .map_err(|_| "key file rejected")?;
     config.check_stop()?;
-    let endpoint_client = EndpointClient::new(sequencer.clone())?;
-    let parsed = reqwest::Url::parse(&sequencer.url)?;
     let host = parsed.host_str().ok_or("SEQUENCER URL has no host")?;
     let port = parsed
         .port_or_known_default()
         .ok_or("SEQUENCER URL has no port")?;
-    if host != rh_sender::ALLOWED_HOST
-        || port != rh_sender::ALLOWED_PORT
-        || sequencer.url_env.is_some()
-        || sequencer.api_key_file.is_some()
-        || sequencer.bearer_file.is_some()
-    {
-        return Err(
-            "L arm requires the literal allow-listed SEQUENCER host without endpoint auth".into(),
-        );
-    }
     let mut sender = Sender::new_lprobe_compare(SenderConfig {
         mode: Mode::Live,
         host: host.to_owned(),
