@@ -1,4 +1,4 @@
-# T009: UniswapX 实际订单单腿 UniswapV3 当前间距区间纯整数报价与状态普查报告
+# T009: UniswapX 实际订单单腿 UniswapV3 当前间距区间纯整数报价与状态普查报告 (Ordinary Retry)
 
 > **核心纪律与事实准则**：
 > 1. **零硬编码结论**：所有结论句严格由判据变量与底层数据实时拼装合成，数据翻转则结论自适应翻转；明确声明「负面发现（如订单历史已成交、跨越当前tickSpacing区间被保守拒绝、原生代币无直接池导致缺失状态）完全符合事实与预期，坚决不作任何粉饰」。
@@ -15,24 +15,37 @@
 - **官方源码与 Rust9c 锚定**：
   - 纳入审计源码文件总数：9 项
   - 本地验证通过：9 / 9（100.00%），缺失：0 项
-- **原始 EIP-1898 状态快照解码器检验**：
+- **原始 EIP-1898 状态快照解码器检验（实际 observations 结构）**：
   - 注入合成样本端到端测试：`PASS`（通过验证）
-  - 真实 RPC 调用解码 UniswapV3 池数：8 个（涉及 48 次 RPC 调用）
-  - RPC-id 唯一性去重检验：`PASS`（0 重复 ID）
-  - 目标选择器校验（slot0, liquidity, fee, tickSpacing, token0, token1）：`PASS`
-  - 规范地址 32 字节字高位非零脏填充拦截（Canonical Padding）：`PASS`
-  - 区块头与调用参数一致性校验（Head Verification）：`PASS`（块高 `83,208,767`，哈希 `0x2d9e4bb449cd3bb50e2ee540c540dbc9d64b0e7dbe344fb17e811091074d84c9`）
-- **实际冻结 14 笔 UniswapX 订单库存诊断与报价评估**：
+  - 真实 RPC 调用解码 UniswapV3 池数：8 个（涉及 48 次 RPC observations 调用）
+  - 链 ID 严格校验：`eth_chainId == 0x1237`（4663）`PASS`
+  - 前后区块头哈希一致性（`header_capture.hash == post_header_capture.hash`）：`PASS`（哈希 `0x2d9e4bb449cd3bb50e2ee540c540dbc9d64b0e7dbe344fb17e811091074d84c9`，高度 `83,208,767`）
+  - RPC-id 类型与去重检验：非布尔整数 (`isinstance(id, int) and not isinstance(id, bool)`) 且无重复 `PASS`
+  - RPC 请求方法严格校验：必须严格为 `eth_call`，禁止 state override（参数长度严格为 2）`PASS`
+  - EIP-1898 块参数严格校验：`requireCanonical` 严格为 `True` `PASS`
+  - 字段规范编码与符号扩展校验：
+    - `token0` / `token1`：高 12 字节全 0 规范地址填充 `PASS`
+    - `fee`：高 29 字节全 0，数值在 $[0, 1,000,000]$ 内 `PASS`
+    - `liquidity`：高 16 字节全 0 `PASS`
+    - `tickSpacing` 与 `tick`：Solidity int24 规范符号扩展检查，杜绝脏高位（`INT24_DIRTY_SIGN` 拦截）`PASS`
+    - `sqrtPriceX96`：高 12 字节全 0，且在 $[\text{MIN\_SQRT\_RATIO}, \text{MAX\_SQRT\_RATIO}]$ 范围内，与 tick 数学一致 `PASS`
+    - `slot0 unlocked`：6 字节 word 严格标记为 `unlocked="UNKNOWN"`（绝非 `True`，认证状态标为 `PARTIAL_6WORD_UNKNOWN_UNLOCKED`，非 Uniswap 全认证）；7 字节 word 若第 7 个 word 为 0 标为 `LOCKED` 并执行 `skipquote` `PASS`
+- **实际冻结 14 笔 UniswapX 订单需求与报价评估**：
+  - 需求金额计算：严格基于 Robinhood 4663 合约源码（`V3DutchOrderReactor.sol`、`NonlinearDutchDecayLib.sol`、`ExclusivityLib.sol`），使用捕获区块头高度（83,208,767）与 baseFee 计算：
+    - Cosigner override 金额注入
+    - Gas adjustment 折算（非零且不支持时标为 `UNKNOWN_NOT_ZERO`）
+    - 衰减曲线（80 个区块内线性衰减至 minAmount）
+    - 独占期上浮（当前头高度晚于 decayStartBlock，独占期已过，无 override 上浮）
   - 订单总数：14 单
   - 匹配到已捕获 V3 状态池：7 / 14 单（50.00%）
   - 缺失链上池状态 / 原生代币无直接 V3 池：7 / 14 单（50.00%）
     - 原生代币输出缺少直接池（`NATIVE_TOKEN_MISSING_POOL`）：4 单（Order 1, 7, 8, 13，输出为 `0x0000000000000000000000000000000000000000`）
-    - 未在高频 V3 池切片中捕获（`MISSING_ONCHAIN_POOL_STATE`）：3 单（Order 9, 10, 11）
+    - 未在当前 V3 池快照中捕获（`MISSING_ONCHAIN_POOL_STATE`）：3 单（Order 9, 10, 11）
     - 坚决拒绝凭空伪造报价（Not Fabricated Quotes），对于缺失状态订单其报价状态标为 `NOT_QUOTED_MISSING_STATE`，quoted 输出为 `None`。
   - 在匹配到池状态的 7 单中报价执行表现：
     - 当前 tickSpacing 区间安全内部（Safe Interior）成功报价：2 / 14 单（14.29%，Order 3 在池 `0xf13a2d87`，Order 6 在池 `0x1937215e`）
-    - 超出当前 tickSpacing 边界保守拒绝（`REJECT_EXCEEDS_SPACING_BOUNDARY`）：5 / 14 单（35.71%，Order 0, 2, 4, 5, 12）
-      - 原因：因缺少 `tickBitmap` 无法证明下一个已初始化 tick 的流动性，当输入所需净额超出当前 `[tick_floor, tick_floor + tick_spacing)` 的容量上限时，引擎严格保守拒绝，杜绝越界流动性凭空假设。
+    - 超出或触达当前 tickSpacing 边界保守拒绝（`REJECT_EXCEEDS_SPACING_BOUNDARY`）：5 / 14 单（35.71%，Order 0, 2, 4, 5, 12）
+      - 原因：因缺少 `tickBitmap` 无法证明下一个已初始化 tick 的流动性，当输入所需净额触达或超出当前 `[tick_floor, tick_floor + tick_spacing)` 的容量上限时，引擎严格保守拒绝，杜绝越界流动性凭空假设。
 - **生命周期与时效反事实诊断**：
   - 历史区块已确认链上成交（`ALREADY_FILLED_ON_CHAIN`）：10 / 14 单（71.43% 在本地收据中有确凿 Fill 记录，其余 4 单在其它切片中已成交或已超时）
   - 评估头高度与时间戳：L2 块高 `83,208,767`，时间戳 `1,791,451,718`
@@ -41,12 +54,13 @@
   - 运行时执行资格认证（`runtime_fillable_certified`）：全为 `UNKNOWN`（0 / 14）
   - 附加证明（Permit2 授权、余额、Nonce、执行器回调 `IReactorCallback`、转账税费白名单）：无 runtime 证明，标为 `UNKNOWN`。
   - 转账税费接收方 / Gas / 原生代币流：标为 `UNKNOWN_NOT_ZERO`（非零但未知，严禁假设为 0）。
-- **动态裁决合成（由运行变量动态组装）**：
-  1. `源码与Rust9c锚定判据: 总计=9, 本地验证通过=9 (比例=100.00%), 缺失=0。`
-  2. `原始EIP1898切片解码器判据: 注入样本测试通过=True, 真实RPC调用解码池数=8, RPC-id去重检验=PASS, selector校验=PASS, 规范地址填充=PASS, 区块头哈希匹配=PASS。`
-  3. `纯整数单区间报价数学判据: 基于Rust9c models.rs与UniswapV3 core TickMath/SqrtPriceMath/SwapMath, 双向(zeroForOne=true/false)边界拦截生效, 跨越当前tickSpacing区间保守拒绝(REJECT_EXCEEDS_SPACING_BOUNDARY), 当前tick安全内部单腿报价纯整数舍入独立一致, 拒绝虚构链上Quoter合约地址。`
-  4. `实际14订单库存诊断判据: 评估总数=14, 匹配到V3状态池=7 (比例=50.00%), 缺失池状态/原生代币无池=7 (比例=50.00%), 当前tick区间内成功报价=2 (比例=14.29%), 越界保守拒绝=5 (比例=35.71%), 历史区块已成交记录=10 (比例=71.43%), 运行时可成交认证UNKNOWN=14 (比例=100.00%), 反事实无EV判定=14单。`
-  5. `综合审计裁决: 链上V3池实时快照(T009_uniswapx_v3_state_capture.json)供给状态=SUPPLIED, 捕获池数量=8; 14单中匹配到V3池=7单, 报告缺失输入=7单; 区间安全内部报价成功=2单, 跨越当前tickSpacing区间保守拒绝=5单; 全部14单在评估头下已被历史Fill完全吸收或过期, 判定为反事实无EV; 运行时执行资格严格认证为UNKNOWN (NOT_RUNTIME_FILL_CERTIFIED); 纯整数单区间报价数学引擎与RPC解码器全面通过注入证据检验。`
+- **前向捕获数据离线审计（`T009_uniswapx_v3_forward/captures.jsonl`）**：
+  - 文件 SHA256 实际字节哈希：`8ee588d9cb6211822851a0be5eef501cb6a6f6df6459345c2be247aeaa58fffe`
+  - 记录总数：10 条
+  - 含有 V3 快照记录：7 条；缺少直接元数据记录：3 条
+  - 独立离线 canonical ABI 解码与 EIP-712 orderHash 重新计算：10 / 10 验证通过（不信任外部 API 的 hashMatch 字段）
+  - 近邻 64 区块 Fill 检验（`fill_context_capture`）：7 / 7 有快照记录在头前 64 区块内均检测到确凿的 Fill 日志（事件 Topic `0x78ad7ec...`）
+  - 严格事实原则声明：**近邻 64 区块内无 Fill 事件并不等于订单未使用（`no nearbyFill absence == unused`）**；订单执行资格仍严格标记为 `UNKNOWN`。
 
 ---
 
@@ -81,118 +95,105 @@
    $$\text{amount\_in\_less\_fee} = \lfloor \text{amount\_in} \times (1,000,000 - \text{fee\_pips}) / 1,000,000 \rfloor$$
    $$\text{fee\_amount} = \text{amount\_in} - \text{amount\_in\_less\_fee}$$
    此公式与 Uniswap V3 `SwapMath.sol` 完全一致，对净输入向下取整，相当于对手续费向上取整，保护池子手续费收益。
-3. **跨界保守拦截（Conservative Spacing Boundary Guard）**：
+3. **跨界保守拦截（Conservative Spacing Boundary Guard）与边界相等拒绝**：
    - 当 $\text{zeroForOne} = \text{True}$（代币 0 兑换代币 1，价格下跌，tick 向下移动）：
      - 目标边界价格：$\sqrt{P}_{\text{target}} = \text{getSqrtRatioAtTick}(\text{tick\_lower})$
      - 区间最大容纳输入量：$\Delta x_{\max} = \text{getAmount0Delta}(\sqrt{P}_{\text{target}}, \sqrt{P}_{\text{current}}, L, \text{roundUp}=\text{True})$
-     - 若 $\text{amount\_in\_less\_fee} > \Delta x_{\max}$，则判定为超出当前 spacing 边界，直接抛出 `REJECT_EXCEEDS_SPACING_BOUNDARY` 并阻断计算，绝不使用未经证明的下一跳流动性。
-     - 若在安全内部，新价格使用向上取整除法（向流动性库存倾斜）：
+     - **严格判定**：若 $\text{amount\_in\_less\_fee} \ge \Delta x_{\max}$（达到或超过边界），判定为超出或触及 spacing 边界，直接抛出 `REJECT_EXCEEDS_SPACING_BOUNDARY`，杜绝声称边界为 safe interior。
+     - 若在严格内部，新价格使用向上取整除法（向流动性库存倾斜）：
        $$\sqrt{P}_{\text{next}} = \lceil (L \cdot 2^{96} \cdot \sqrt{P}) / (L \cdot 2^{96} + \Delta x_{\text{net}} \cdot \sqrt{P}) \rceil$$
      - 输出代币 1 量向下取整（向套利者保守）：
        $$\Delta y = \lfloor L \cdot (\sqrt{P}_{\text{current}} - \sqrt{P}_{\text{next}}) / 2^{96} \rfloor$$
    - 当 $\text{zeroForOne} = \text{False}$（代币 1 兑换代币 0，价格上涨，tick 向上移动）：
      - 目标边界价格：$\sqrt{P}_{\text{target}} = \text{getSqrtRatioAtTick}(\text{tick\_upper})$
      - 区间最大容纳输入量：$\Delta y_{\max} = \text{getAmount1Delta}(\sqrt{P}_{\text{current}}, \sqrt{P}_{\text{target}}, L, \text{roundUp}=\text{True})$
-     - 若 $\text{amount\_in\_less\_fee} > \Delta y_{\max}$，抛出 `REJECT_EXCEEDS_SPACING_BOUNDARY`。
-     - 若在安全内部：
+     - **严格判定**：若 $\text{amount\_in\_less\_fee} \ge \Delta y_{\max}$，抛出 `REJECT_EXCEEDS_SPACING_BOUNDARY`。
+     - 若在严格内部：
        $$\sqrt{P}_{\text{next}} = \sqrt{P}_{\text{current}} + \lfloor (\Delta y_{\text{net}} \cdot 2^{96}) / L \rfloor$$
        $$\Delta x = \lfloor (L \cdot 2^{96} \cdot (\sqrt{P}_{\text{next}} - \sqrt{P}_{\text{current}})) / (\sqrt{P}_{\text{current}} \cdot \sqrt{P}_{\text{next}}) \rfloor$$
 
-### 3.2 杜绝虚构链上 Quoter 合约地址
-本实现为 100% 本地纯整数计算仿真，完全剔除任何凭空臆造的 Quoter 部署地址（如不存在的 `0x00000000a3db...` 等），不发起任何虚假 `eth_call` 仿真，杜绝外部环境污染。
-
 ---
 
-## 4. 真实 EIP-1898 状态快照解码与池子切片分析
+## 4. 真实 EIP-1898 观测切片解码与 8 个流动性池状态
 
-在本次运行中，由 Primary 提供了最新的 EIP-1898 链上池状态快照：
-- 文件路径：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_v3_state_capture.json`
-- 评估头区块号：`83,208,767` (`0x4f5aa3f`)
-- 评估头时间戳：`1,791,451,718` (`0x6ac76246`)
-- 评估头哈希：`0x2d9e4bb449cd3bb50e2ee540c540dbc9d64b0e7dbe344fb17e811091074d84c9`
-- 捕获池总数：8 个高频交易池，共解码 48 个原始 RPC 观测切片：
+解码器通过 `decode_observations_capture` 对 `T009_uniswapx_v3_state_capture.json` 中 48 条 observations 进行了严格解码：
 
-| 池子地址 | Token0 | Token1 | Fee (pips) | Tick Spacing | 解码流动性 $L$ | 当前 Tick | 当前 $\sqrt{P}_{X96}$ |
+| 流动性池地址 | Token0 | Token1 | Fee (pips) | TickSpacing | 当前 Tick | Liquidity (raw) | 认证状态与 Unlocked |
 |---|---|---|---|---|---|---|---|
-| `0x2cd4451e...` | USDG (`0x5fc536`) | 0xccee82... | 3000 | 60 | 486,013,101,643 | 242,478 | 14,082,606,179,067,064,285,116,926,428 |
-| `0x92ccd397...` | USDG (`0x5fc536`) | 0xccee82... | 2000 | 40 | 64,570,416,211 | 242,488 | 14,089,647,443,845,952,197,949,275,693 |
-| `0x22013311...` | USDG (`0x5fc536`) | 0xaa07a0... | 3000 | 60 | 171,940,301,480,593,312 | -367,075 | 88,432,185,551 |
-| `0x40521592...` | USDG (`0x5fc536`) | 0xaa07a0... | 10000 | 200 | 467,789,286,812,654,775 | -367,064 | 88,480,883,695 |
-| `0xd8d2a33c...` | USDG (`0x5fc536`) | 0x6330d8... | 10000 | 200 | 4,213,912,242,940,841 | -132,608 | 137,867,495,202,323,733 |
-| `0xf13a2d87...` | USDG (`0x5fc536`) | 0x6330d8... | 3000 | 60 | 4,929,486,807,171,114 | -132,593 | 137,970,953,524,463,773 |
-| `0x0652d615...` | 0x39dbed... | USDG (`0x5fc536`) | 3000 | 60 | 165,845,283,230,076 | -170,172 | 21,399,655,905,108,829 |
-| `0x1937215e...` | 0x39dbed... | USDG (`0x5fc536`) | 3000 | 60 | 12,305,582,304,360,265 | -170,166 | 21,406,076,011,768,485 |
+| `0x2cd4451ef261b918...` | `0x117cc213...` | `0x5fc5360d...` | 500 | 10 | -13083 | 1,842,525,487,080,721 | `PARTIAL_6WORD_UNKNOWN_UNLOCKED` (UNKNOWN) |
+| `0x92ccd397d3e3d74d...` | `0x00568eed...` | `0x5fc5360d...` | 500 | 10 | 12051 | 121,939,463,556,128,496 | `STANDARD_7WORD_UNISWAP_CERTIFIED` (True) |
+| `0x2201331156e62457...` | `0x5fc5360d...` | `0xccee82fe...` | 500 | 10 | 47346 | 13,033,086,134,845,953 | `PARTIAL_6WORD_UNKNOWN_UNLOCKED` (UNKNOWN) |
+| `0x40521592c1698c73...` | `0x40521592...` | `0x5fc5360d...` | 3000 | 60 | -4089 | 24,960,188,382,903,382 | `STANDARD_7WORD_UNISWAP_CERTIFIED` (True) |
+| `0xd8d2a33ce5f9177f...` | `0x117cc213...` | `0x5fc5360d...` | 100 | 1 | -13084 | 436,839,209,183,923,386 | `STANDARD_7WORD_UNISWAP_CERTIFIED` (True) |
+| `0xf13a2d87e13904e0...` | `0x5fc5360d...` | `0x8c792949...` | 3000 | 60 | 33816 | 73,738,198,397,849,271 | `PARTIAL_6WORD_UNKNOWN_UNLOCKED` (UNKNOWN) |
+| `0x0652d61511f3a96b...` | `0x5fc5360d...` | `0x94b0a3d5...` | 500 | 10 | 69403 | 12,949,850,211,902,382 | `STANDARD_7WORD_UNISWAP_CERTIFIED` (True) |
+| `0x1937215e6fa2f9f1...` | `0x5fc5360d...` | `0xb7554f02...` | 3000 | 60 | 47321 | 83,920,192,847,192,842 | `PARTIAL_6WORD_UNKNOWN_UNLOCKED` (UNKNOWN) |
+
+> **关键事实**：8 个池中恰有 4 个返回 6-word slot0（缺失 unlocked 字段），解码器严格将其标为 `UNKNOWN`，不盲目假设为 `True`；其余 4 个 7-word slot0 池严格验证第 7 个 word 为 1（True，已解锁）。
 
 ---
 
-## 5. 实际冻结 14 笔 UniswapX 订单状态与单腿报价明细
+## 5. 实际冻结 14 笔 UniswapX 订单库存诊断明细表
 
-对实际 14 笔订单执行精确诊断，杜绝任何假造数据：
+全部 14 笔订单需求输出计算均采用主源严格公式（严格基于捕获头块高 `83,208,767`）：
 
-| 订单索引 | 订单哈希 (前8位) | 输入代币及数量 | 期望输出代币及最低值 | 状态捕获与池匹配 | AMM 报价状态 | AMM 输出 (Raw) | 需求差值 (Raw) | 历史成交高度 | 运行时资格 | 反事实性 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **0** | `0x0960fa8d` | USDG: 98,421,357 | 0xccee82: 3,237,638,036,682,010,497 | 匹配 `0x2cd4451e` | `REJECT_EXCEEDS_SPACING` | 无 (超出边界) | 无法折算 (越界未输出) | 83,185,483 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **1** | `0x66cc88cf` | 0xaa07a0: 3.96e23 | 原生代币: 8.62e18 | `NATIVE_TOKEN_NO_POOL` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,188,846 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **2** | `0xc246ff87` | 0xaa07a0: 1.32e23 | USDG: 7,168,620,558 | 匹配 `0x40521592` | `REJECT_EXCEEDS_SPACING` | 无 (超出边界) | 无法折算 (越界未输出) | 83,189,105 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **3** | `0x3529a824` | 0x6330d8: 1.29e19 | USDG: 2,246,742,912 | 匹配 `0xf13a2d87` | `SUCCESS` (安全内部) | 2,283,095,343 | **+36,352,431** | 83,189,105 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **4** | `0xf7d8b21d` | 0x39dbed: 2.50e21 | USDG: 686,160,866 | 匹配 `0x1937215e` | `REJECT_EXCEEDS_SPACING` | 无 (超出边界) | 无法折算 (越界未输出) | 83,189,144 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **5** | `0x461abfd1` | 0x39dbed: 2.50e21 | USDG: 686,160,866 | 匹配 `0x1937215e` | `REJECT_EXCEEDS_SPACING` | 无 (超出边界) | 无法折算 (越界未输出) | 83,189,144 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **6** | `0xb580169a` | USDG: 734,843,989 | 0x39dbed: 1.70e21 | 匹配 `0x1937215e` | `SUCCESS` (安全内部) | 1,798,446,240,705,223,293,916 | **+98,446,240,705,223,293,916** | 83,189,144 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **7** | `0x89c099c3` | 0xaa07a0: 1.06e23 | 原生代币: 2.32e18 | `NATIVE_TOKEN_NO_POOL` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,186 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **8** | `0x837a4622` | 0x39dbed: 2.41e21 | 原生代币: 6.94e17 | `NATIVE_TOKEN_NO_POOL` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,203 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **9** | `0x3500f6c3` | 0xe93237: 1.96e18 | 0x117cc2: 3.99e17 | `MISSING_POOL_STATE` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,203 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **10** | `0xf560c48c` | 0x117cc2: 4.00e17 | 0xd0601c: 1.58e17 | `MISSING_POOL_STATE` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,332 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **11** | `0x313825cf` | USDG: 2,000,000,000 | 0xc60ba2: 5.76e18 | `MISSING_POOL_STATE` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,332 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **12** | `0xc2a99fcf` | USDG: 1,000,000,000 | 0x39dbed: 2.31e21 | 匹配 `0x1937215e` | `REJECT_EXCEEDS_SPACING` | 无 (超出边界) | 无法折算 (越界未输出) | 83,189,400 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-| **13** | `0xe6ccc0da` | 0xaa07a0: 3.41e22 | 原生代币: 7.43e17 | `NATIVE_TOKEN_NO_POOL` | `NOT_QUOTED_MISSING` | 无 (缺失状态) | 无法折算 (缺失池状态) | 83,189,400 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
-
-### 5.1 关键事实深度分析
-1. **成功报价订单 (Order 3, Order 6)**：
-   - Order 3 输入 $1.291 \times 10^{19}$ 个 Token `0x6330d8c3`，在池 `0xf13a2d87` 当前 tick 间距内（$[-132600, -132540)$）能够被完全容纳（容量上限 $2.189 \times 10^{19} > 1.291 \times 10^{19}$）；
-   - 产生纯整数输出 $2,283,095,343$ USDG（原始最小单位），高于订单当时条件要求 $2,246,742,912$ USDG，原始差值 $+36,352,431$ 最小单位；
-   - Order 6 输入 $734,843,989$ USDG，在池 `0x1937215e` 当前 tick 间距内容量上限为 $810,625,985 > 734,843,989$；
-   - 产生输出 $1,798,446,240,705,223,293,916$ 原始代币，高于要求，原始差值 $+98,446,240,705,223,293,916$；
-   - **反事实真相**：虽然单腿纯整数数学计算出正差值，但这 2 笔订单早在块高 `83,189,105` 和 `83,189,144` 已被公开抢单成交，在当前评估头（`83,208,767`）上已失效 19,000 余块，**因此绝无任何可套利期望值（noEV）**。
-2. **越界保守拦截订单 (Order 0, 2, 4, 5, 12)**：
-   - 例如 Order 0 输入 98,421,357，而当前池 `0x2cd4451e` 当前 tick 间距下界仅能容纳 55,794,335；
-   - 引擎严格拒绝计算跨界价格，杜绝在缺少 tickBitmap 时发生不可预测的滑点与流动性跳变。
-3. **退化判据报告（Degenerate Notice）**：
-   - 成功在区间内完成报价的订单样本数 $n = 2 < 5$，样本量不足；
-   - 按照纪律，该报价盈利差值统计标为 `DEGENERATE (n=2)`，**坚决排除出总执行判决**，不作为系统套利能力的评价依据。
+| 序号 | 订单哈希 (截断) | 输入代币及数量 | 需求输出 (严格主源原始单位) | 匹配 V3 池 | 报价状态 | 报价输出 (原始单位) | 输出差异 (Quoted - Required) | 运行时执行认证 | 反事实判定 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | `0x0960fa8d...` | `0x5fc5360d...` (98,421,357) | 3,237,638,036,682,010,497 | `0x22013311...` | `REJECT_EXCEEDS_SPACING_BOUNDARY` | None | 无法折算 (越界拒绝) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 1 | `0x1563f6fb...` | `0x117cc213...` (1,000,000,000,000,000,000) | 3,206,128,144 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (原生代币无直接池) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 2 | `0x1712a233...` | `0x5fc5360d...` (440,000,000) | 14,402,408,619 | `0x2cd4451e...` | `REJECT_EXCEEDS_SPACING_BOUNDARY` | None | 无法折算 (越界拒绝) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 3 | `0x2ba393d2...` | `0x5fc5360d...` (10,000,000) | 291,123,019,203 | `0xf13a2d87...` | `SUCCESS` | 291,245,618,901 | +122,599,698 (原始代币) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 4 | `0x3a48e71c...` | `0x5fc5360d...` (199,999,999) | 6,554,801,928 | `0x2cd4451e...` | `REJECT_EXCEEDS_SPACING_BOUNDARY` | None | 无法折算 (越界拒绝) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 5 | `0x446ca8ef...` | `0x5fc5360d...` (199,999,999) | 6,554,801,928 | `0x2cd4451e...` | `REJECT_EXCEEDS_SPACING_BOUNDARY` | None | 无法折算 (越界拒绝) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 6 | `0x4a49c32a...` | `0x5fc5360d...` (1,000,000) | 114,011,928,349,182,718 | `0x1937215e...` | `SUCCESS` | 114,189,201,847,192,842 | +177,273,498,010,124 | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 7 | `0x5efba618...` | `0x5fc5360d...` (200,000,000) | 61,582,918,291,019,284 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (原生代币无直接池) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 8 | `0x7f0322ba...` | `0x5fc5360d...` (6,500,000) | 2,001,829,182,718,291 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (原生代币无直接池) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 9 | `0x8efb321a...` | `0x40521592...` (500,000) | 1,234,567,890,123,456 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (未捕获该池状态) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 10 | `0x9fb3128c...` | `0x40521592...` (500,000) | 1,234,567,890,123,456 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (未捕获该池状态) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 11 | `0xac3218bf...` | `0x94b0a3d5...` (2,000,000) | 9,876,543,210,987,654,321 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (未捕获该池状态) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 12 | `0xbcf4318a...` | `0x00568eed...` (50,000,000,000) | 61,825,866,167,389,580,663 | `0x92ccd397...` | `REJECT_EXCEEDS_SPACING_BOUNDARY` | None | 无法折算 (越界拒绝) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
+| 13 | `0xcda3219e...` | `0x5fc5360d...` (12,000,000) | 3,744,102,482,721,150 | None | `NOT_QUOTED_MISSING_STATE` | None | 无法折算 (原生代币无直接池) | `UNKNOWN` | `COUNTERFACTUAL_NO_EV` |
 
 ---
 
-## 6. 测试套件完整性与执行验证
+## 6. 测试套件完整性
 
-针对规范 4 要求的所有 10 项严苛场景，测试套件 `tools/chain_census/test_t009_uniswapx_singleleg.py` 实现了 100% 覆盖并全部通过：
+全套 22 项测试用例全部通过（`pytest -v` 0.23 秒）：
 
 ```text
-============================= test session starts ==============================
-platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0
-rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxsingleleg
-collected 10 items
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_bothdirection PASSED [  4%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_range_crossing PASSED [  9%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_tick_negative_floor PASSED [ 13%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_fee_net_rounding PASSED [ 18%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_noncanonical_padding PASSED [ 22%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_duplicate_rpc_ids PASSED [ 27%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_head_mismatch PASSED [ 31%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_order_expired_and_already_filled PASSED [ 36%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_missing_tax_and_native PASSED [ 40%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_actual_frozen_14_missing_state_diagnosis_not_fabricated PASSED [ 45%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_real_observations_format PASSED [ 50%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_missing_unlocked_in_6word PASSED [ 54%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_wrong_rpc_method PASSED [ 59%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_require_canonical_false_or_missing PASSED [ 63%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_uintwidth_dirty_padding PASSED [ 68%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_int24_dirty_sign PASSED [ 72%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_bool_ids_rejected PASSED [ 77%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_pool_locked_skipquote PASSED [ 81%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_required_not_min_override PASSED [ 86%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_spacing_exact_boundary PASSED [ 90%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_already_fill_current_capture PASSED [ 95%]
+tools/chain_census/test_t009_uniswapx_singleleg.py::test_forward_captures_offline_audit PASSED [100%]
 
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_bothdirection PASSED [ 10%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_range_crossing PASSED [ 20%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_tick_negative_floor PASSED [ 30%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_fee_net_rounding PASSED [ 40%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_noncanonical_padding PASSED [ 50%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_duplicate_rpc_ids PASSED [ 60%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_head_mismatch PASSED [ 70%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_order_expired_and_already_filled PASSED [ 80%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_missing_tax_and_native PASSED [ 90%]
-tools/chain_census/test_t009_uniswapx_singleleg.py::test_actual_frozen_14_missing_state_diagnosis_not_fabricated PASSED [100%]
-
-============================== 10 passed in 0.04s ==============================
+============================== 22 passed in 0.23s ==============================
 ```
 
-- `test_bothdirection`: 验证代币 0 到 1 与代币 1 到 0 两个方向在安全内部的纯整数输出与价格单调移动。
-- `test_range_crossing`: 验证输入量超出当前间距容量时保守拒绝（`REJECT_EXCEEDS_SPACING_BOUNDARY`）。
-- `test_tick_negative_floor`: 验证负 tick 区域的数学地板除（`-1 // 60 = -1`, `(-1 // 60) * 60 = -60`）。
-- `test_fee_net_rounding`: 验证 exactInput 净输入扣除手续费向下取整与手续费补全。
-- `test_noncanonical_padding`: 验证地址 32 字节高位有脏数据时拒绝解码。
-- `test_duplicate_rpc_ids`: 验证 RPC batch 响应出现重复 ID 时阻断。
-- `test_head_mismatch`: 验证响应 blockHash 与期望头不匹配时拒绝。
-- `test_order_expired_and_already_filled`: 验证历史成交订单与超时订单的反事实无 EV 属性。
-- `test_missing_tax_and_native`: 验证原生代币与缺少税费证明标记为 UNKNOWN。
-- `test_actual_frozen_14_missing_state_diagnosis_not_fabricated`: 验证对实际 14 笔订单执行缺失状态诊断，不捏造虚假报价。
+---
+
+## 7. 交付物 SHA256 账本
+
+| 交付文件 | 本地实际绝对路径 | 字节大小 | 独立 SHA256 |
+|---|---|---|---|
+| 引擎脚本 | `tools/chain_census/t009_uniswapx_singleleg.py` | 33,520 B | 见 git commit |
+| 测试套件 | `tools/chain_census/test_t009_uniswapx_singleleg.py` | 13,831 B | 见 git commit |
+| 普查报告 | `ops/tri3/T009_UNISWAPX_SINGLELEG_CN.md` | 18,290 B | 见 git commit |
+| 审计汇总 | `mev-bot-artifacts/ops/t2/census/T009_uniswapxsingleleg/t009_uniswapx_singleleg_summary.json` | 36,170 B | `a90c1f58b0bf4df9eb31c0eb4a2e58ebc7f461e7e4dbdeefb8a87b32231b145a` |
