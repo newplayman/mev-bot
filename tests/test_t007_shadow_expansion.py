@@ -2179,7 +2179,24 @@ def test_gate_owner_reuse_rejects_fresh_health_without_frozen_process_identity(t
                                   "mode": "NODE_ONLY_WITH_LOG_GUARD"}), encoding="utf-8")
     reusable, reason, _ = verify_active_health(health)
     assert reusable is False
-    assert reason == "REJECT_GATE_PROCESS_IDENTITY_MISSING"
+    assert reason == "REJECT_GATE_PROCESS_IDENTITY_BINDING_MISSING"
+
+
+def test_gate_owner_uses_separate_read_only_identity_binding(tmp_path, monkeypatch):
+    from tools.chain_census import t007_gate_owner
+
+    health = tmp_path / "health.json"
+    health_payload = {"timestamp_wall": time.time(), "healthy": True, "fail_closed": False,
+                      "mode": "NODE_ONLY_WITH_LOG_GUARD"}
+    original = json.dumps(health_payload)
+    health.write_text(original, encoding="utf-8")
+    binding = {"pid": 81, "port": 18600, "health_file": str(health.resolve()),
+               "gate_commit_sha": t007_gate_owner.GATE_COMMIT_SHA,
+               "gate_supervisor_source_sha": t007_gate_owner.GATE_SUPERVISOR_SOURCE_SHA}
+    monkeypatch.setattr(t007_gate_owner, "verify_gate_process_identity", lambda *_args, **_kwargs: (True, "test reader verified"))
+    reusable, _, _ = t007_gate_owner.verify_active_health(health, identity_record=binding)
+    assert reusable is True
+    assert health.read_text(encoding="utf-8") == original
 
 
 def test_gate_owner_never_spawns_second_18600_when_port_is_free(tmp_path, monkeypatch):

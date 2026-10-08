@@ -47,7 +47,11 @@ def check_port_open(host: str, port: int, timeout: float = 0.5) -> bool:
         return False
 
 
-def verify_active_health(health_path: pathlib.Path, max_age_s: float = 1.0) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+def verify_active_health(
+    health_path: pathlib.Path,
+    max_age_s: float = 1.0,
+    identity_record: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """Verify whether an external health file represents a currently active healthy gate."""
     if not health_path.is_file():
         return False, f"HEALTH_FILE_MISSING:{health_path}", None
@@ -71,9 +75,9 @@ def verify_active_health(health_path: pathlib.Path, max_age_s: float = 1.0) -> T
         return False, f"REJECT_UNHEALTHY_OR_FAIL_CLOSED:status={data.get('status')}", data
     if data.get("mode") != "NODE_ONLY_WITH_LOG_GUARD":
         return False, f"REJECT_INVALID_MODE:{data.get('mode')}", data
-    identity = data.get("gate_identity")
+    identity = identity_record
     if not isinstance(identity, dict):
-        return False, "REJECT_GATE_PROCESS_IDENTITY_MISSING", data
+        return False, "REJECT_GATE_PROCESS_IDENTITY_BINDING_MISSING", data
     if identity.get("gate_commit_sha") != GATE_COMMIT_SHA or identity.get("gate_supervisor_source_sha") != GATE_SUPERVISOR_SOURCE_SHA:
         return False, "REJECT_GATE_SOURCE_SHA_MISMATCH", data
     if identity.get("health_file") != str(health_path.resolve()) or identity.get("port") != 18600:
@@ -300,6 +304,7 @@ def start_gate(
     ws_url: str = "ws://127.0.0.1:8548",
     p4_marker: str = "/data/census_work/P4_WINDOW",
     existing_health_candidate: Optional[pathlib.Path] = None,
+    existing_identity_candidate: Optional[pathlib.Path] = None,
 ) -> Dict[str, Any]:
     """Start independent gate or coordinate with existing active gate."""
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -315,8 +320,13 @@ def start_gate(
     port_in_use = check_port_open("127.0.0.1", port)
     if port_in_use:
         # Check if existing health is fresh and reusable
-        if existing_health_candidate and existing_health_candidate.is_file():
-            is_fresh, reason, health_data = verify_active_health(existing_health_candidate)
+        if existing_health_candidate and existing_health_candidate.is_file() and existing_identity_candidate and existing_identity_candidate.is_file():
+            try:
+                identity_record = json.loads(existing_identity_candidate.read_text(encoding="utf-8"))
+            except Exception as exc:
+                identity_record = None
+                reason = f"IDENTITY_BINDING_CORRUPT:{exc}"
+            is_fresh, reason, health_data = verify_active_health(existing_health_candidate, identity_record=identity_record)
             if is_fresh:
                 verdict = {
                     "action": "REUSE_ACTIVE_GATE",
@@ -647,6 +657,7 @@ def main() -> int:
     start_cmd.add_argument("--ws-url", type=str, default="ws://127.0.0.1:8548")
     start_cmd.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
     start_cmd.add_argument("--existing-health", type=pathlib.Path, default=None)
+    start_cmd.add_argument("--existing-identity", type=pathlib.Path, default=None, help="Parent-bound real process identity sidecar; health file remains read-only")
 
     stop_cmd = sub.add_parser("stop", help="Stop own independent gate")
     stop_cmd.add_argument("--work-dir", type=pathlib.Path, required=True)
@@ -664,6 +675,7 @@ def main() -> int:
             ws_url=args.ws_url,
             p4_marker=args.p4_marker,
             existing_health_candidate=args.existing_health,
+            existing_identity_candidate=args.existing_identity,
         )
         print(json.dumps(res, indent=2))
         return 0
