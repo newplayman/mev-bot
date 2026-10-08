@@ -4,7 +4,7 @@
 
 **机会证据：** 4 条严格归属事件均未达到三档目标的固定 lot 净收益阈值；已捕获记录中三档静态条件计数均为0。事件数/30日是固定分母下的部分窗口观测，不是完整频次或收益率。
 
-**下一步：** 继续有限只读影子验证；当前证据不足以放行策略实现。等 R-010 对该 pair 的 801 笔详情完成后重算，再接入 T-003b 已冻结 74-pair 30 日分页结果，明确 pair 覆盖率和窗口遗漏。
+**下一步：** 继续有限只读影子验证；当前证据不足以放行策略实现。等 R-010 对该 pair 的 801 笔详情完成后重算，再接入 T-003b 已冻结 74-pair 30 日分页结果；factory清单含3个WETH/WETH pair，其余71个输出为非WETH资产，本任务目标为WETH时须先有可核资产定价才能纳入。
 
 **限制：** 历史 `maxAmountOut`、目标 lot 在阈值前的库存、阈值前至少两块的实测区块映射均不足；严格样本数为 0。这个 0 只表示已证样本计入额为 0，不是策略收益保证或风险下限。
 
@@ -34,6 +34,6 @@ PoolTogether 官方 [UniswapFlashLiquidation 文档](https://dev.pooltogether.co
 
 ## 覆盖缺口与重算条件
 
-T-003b 当前在独立工作树补充OP 74-pair同一冻结窗口日志；已请求跳过本地已存的WETH/WETH地址，避免重叠查询。正式重算需报告其余73个地址的分页覆盖、失败/游标缺口、冻结终点、唯一pair事件和hash数，并把本地pair的截止尾段缺口纳入。R-010 801笔交易详情完成后，用全量详情覆盖重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。
+T-003b 当前在独立工作树补充OP 74-pair同一冻结窗口日志。T004离线factory manifest包含74个pair，其中3个WETH/WETH，71个WETH tokenIn到非WETH tokenOut；这是部署资产映射，不代表清算事件的实际兑换方向。异币tokenOut的symbol/decimals/历史兑换价值目前未知，不能对raw数量直接做WETH减法。正式重算需报告74地址分页覆盖、失败/游标缺口、冻结终点、唯一事件和hash数；当前已请求用一页补本地WETH/WETH pair的冻结尾部，而非重复拉801条全史。R-010 801笔交易详情完成后，用全量详情覆盖重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。T004外置资产映射 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json`（SHA-256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`）。
 
 产物：外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/T-007/op_t007_interim.json`，由 `research/base/analyze_op_t007.py` 离线生成。没有发出 RPC、PRO 或订单 API 请求。
