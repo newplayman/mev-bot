@@ -5,10 +5,12 @@ FOREGROUND-ONLY, strictly offline, source-anchored exact-integer DutchV3 curve e
 
 Source anchors:
 - NonlinearDutchDecayLib.sol (L44-63 decay, L75-103 locateCurvePosition, L175-198 v3LinearInputDecay, L200-222 v3LinearOutputDecay)
-- V3DutchOrderReactor.sol (L57-80 _resolve, L94-116 _updateWithCosignerAmounts, L118-148 _updateWithGasAdjustment)
+- V3DutchOrderReactor.sol (L57-80 _resolve, L94-116 _updateWithCosignerAmounts, L118-148 _updateWithGasAdjustment, L154-160 _validateOrder)
 - ExclusivityLib.sol (L56-83 _handleExclusiveOverride, L92-98 hasFillingRights)
 - BlockNumberish.sol (L17-26, Arbitrum Orbit Robinhood L2 uses ArbSys precompile 0x64 arbBlockNumber, NOT L1 block or timestamp)
 - V3DutchOrderLib.sol (Struct definitions and EIP-712 typing)
+- FixedPointMathLib_primary.sol (Solmate FixedPointMathLib mulDivDown, mulDivUp strict uint256 bounds and overflow revert)
+- MathExt.sol (boundedAdd, boundedSub, bound, int256 checked boundaries)
 
 Three Core Rules:
 1. No pre-baked / hardcoded conclusion sentences: all verdicts dynamically assembled from criterion variables.
@@ -34,7 +36,7 @@ INT256_MAX = (1 << 255) - 1
 BPS = 10_000
 GWEI_IN_WEI = 10**9
 
-# Contract Error Definitions
+# Contract Error Definitions per Official Sources
 class DeadlineReached(Exception):
     """Thrown when order deadline < block.timestamp per V3DutchOrderReactor.sol L156"""
     pass
@@ -59,18 +61,44 @@ class IncorrectAmounts(Exception):
     """Thrown if Dutch amounts order invalid per DutchDecayLib.sol L15"""
     pass
 
+class MissingBaseFeeError(Exception):
+    """Thrown when current_base_fee_wei is None but non-zero adjustmentPerGweiBaseFee is present"""
+    pass
+
+class InvalidOrderStructure(Exception):
+    """Thrown when canonical required fields are missing or empty from order dictionary"""
+    pass
+
+class MathOverflow(Exception):
+    """Thrown when uint256 or int256 bounds are violated per Solmate FixedPointMathLib and MathExt.sol"""
+    pass
+
 
 # Exact-Integer Math per OpenZeppelin Math.sol, Solmate FixedPointMathLib, and MathExt.sol
 def mul_div_down(x: int, y: int, d: int) -> int:
-    """FixedPointMathLib.mulDivDown(x, y, d)"""
+    """
+    FixedPointMathLib.mulDivDown(x, y, d):
+    require(denominator != 0 && (y == 0 || x <= type(uint256).max / y))
+    """
     if d == 0:
         raise ZeroDivisionError("mul_div_down denominator is 0")
+    if x < 0 or y < 0 or d < 0 or x > UINT256_MAX or y > UINT256_MAX or d > UINT256_MAX:
+        raise MathOverflow(f"mul_div_down argument out of uint256 bounds: x={x}, y={y}, d={d}")
+    if y != 0 and x > UINT256_MAX // y:
+        raise MathOverflow(f"Solmate mulDivDown intermediate overflow: x={x} * y={y} > type(uint256).max")
     return (x * y) // d
 
 def mul_div_up(x: int, y: int, d: int) -> int:
-    """FixedPointMathLib.mulDivUp(x, y, d)"""
+    """
+    FixedPointMathLib.mulDivUp(x, y, d):
+    require(denominator != 0 && (y == 0 || x <= type(uint256).max / y))
+    """
     if d == 0:
         raise ZeroDivisionError("mul_div_up denominator is 0")
+    if x < 0 or y < 0 or d < 0 or x > UINT256_MAX or y > UINT256_MAX or d > UINT256_MAX:
+        raise MathOverflow(f"mul_div_up argument out of uint256 bounds: x={x}, y={y}, d={d}")
+    if y != 0 and x > UINT256_MAX // y:
+        raise MathOverflow(f"Solmate mulDivUp intermediate overflow: x={x} * y={y} > type(uint256).max")
     prod = x * y
     if prod == 0:
         return 0
@@ -84,7 +112,17 @@ def bounded_sub(a: int, b: int, min_val: int, max_val: int) -> int:
     """
     MathExt.boundedSub(a, b, min, max):
     Subtracts signed b from unsigned a, bounded in [min, max].
+    Reverts when b == type(int256).min due to negation overflow.
     """
+    if a < 0 or a > UINT256_MAX:
+        raise MathOverflow(f"bounded_sub a={a} out of uint256 bounds")
+    if min_val < 0 or min_val > UINT256_MAX or max_val < 0 or max_val > UINT256_MAX:
+        raise MathOverflow("bounded_sub bounds out of uint256 range")
+    if b < INT256_MIN or b > INT256_MAX:
+        raise MathOverflow(f"bounded_sub b={b} out of int256 bounds")
+    if b == INT256_MIN:
+        raise MathOverflow("MathExt.boundedSub reverts when b == type(int256).min due to integer overflow")
+
     if b < 0:
         abs_b = -b
         if UINT256_MAX - abs_b < a:
@@ -97,7 +135,12 @@ def bounded_sub(a: int, b: int, min_val: int, max_val: int) -> int:
     return bound(r, min_val, max_val)
 
 def bounded_add(a: int, b: int, min_val: int, max_val: int) -> int:
-    """MathExt.boundedAdd(a, b, min, max) -> boundedSub(a, 0 - b, min, max)"""
+    """
+    MathExt.boundedAdd(a, b, min, max) -> boundedSub(a, 0 - b, min, max).
+    Reverts when b == type(int256).min.
+    """
+    if b == INT256_MIN:
+        raise MathOverflow("MathExt.boundedAdd reverts when b == type(int256).min due to 0 - b negation overflow")
     return bounded_sub(a, -b, min_val, max_val)
 
 def compute_gas_delta(adjustment_per_gwei_base_fee: int, gas_delta_wei: int) -> int:
@@ -105,10 +148,23 @@ def compute_gas_delta(adjustment_per_gwei_base_fee: int, gas_delta_wei: int) -> 
     V3DutchOrderReactor.sol L140-148:
     _computeDelta(uint256 adjustmentPerGweiBaseFee, int256 gasDeltaWei)
     """
+    if gas_delta_wei < INT256_MIN or gas_delta_wei > INT256_MAX:
+        raise MathOverflow(f"gas_delta_wei={gas_delta_wei} out of int256 bounds")
+    if gas_delta_wei == INT256_MIN:
+        raise MathOverflow("gas_delta_wei cannot be type(int256).min due to negation overflow")
+    if adjustment_per_gwei_base_fee < 0 or adjustment_per_gwei_base_fee > UINT256_MAX:
+        raise MathOverflow(f"adjustment_per_gwei_base_fee={adjustment_per_gwei_base_fee} out of uint256 bounds")
+
     if gas_delta_wei >= 0:
-        return mul_div_down(adjustment_per_gwei_base_fee, gas_delta_wei, GWEI_IN_WEI)
+        res = mul_div_down(adjustment_per_gwei_base_fee, gas_delta_wei, GWEI_IN_WEI)
+        if res > INT256_MAX:
+            raise MathOverflow("Gas delta uint to int256 conversion overflow")
+        return res
     else:
-        return -mul_div_up(adjustment_per_gwei_base_fee, -gas_delta_wei, GWEI_IN_WEI)
+        res = mul_div_up(adjustment_per_gwei_base_fee, -gas_delta_wei, GWEI_IN_WEI)
+        if res > INT256_MAX:
+            raise MathOverflow("Gas delta uint to int256 conversion overflow")
+        return -res
 
 def unpack_relative_blocks(packed_u256: int) -> List[int]:
     """
@@ -167,12 +223,21 @@ def v3_linear_output_decay(start_point: int, end_point: int, current_point: int,
 
     if end_amount < start_amount:
         diff = start_amount - end_amount
-        delta = -mul_div_up(diff, elapsed, duration)
+        mag = mul_div_up(diff, elapsed, duration)
+        if mag > INT256_MAX:
+            raise MathOverflow("Curve output delta exceeds int256 bounds")
+        delta = -mag
     else:
         diff = end_amount - start_amount
-        delta = mul_div_down(diff, elapsed, duration)
+        mag = mul_div_down(diff, elapsed, duration)
+        if mag > INT256_MAX:
+            raise MathOverflow("Curve output delta exceeds int256 bounds")
+        delta = mag
 
-    return start_amount + delta
+    res = start_amount + delta
+    if res < INT256_MIN or res > INT256_MAX:
+        raise MathOverflow("v3_linear_output_decay result exceeds int256 bounds")
+    return res
 
 def v3_linear_input_decay(start_point: int, end_point: int, current_point: int, start_amount: int, end_amount: int) -> int:
     """
@@ -189,12 +254,21 @@ def v3_linear_input_decay(start_point: int, end_point: int, current_point: int, 
 
     if end_amount < start_amount:
         diff = start_amount - end_amount
-        delta = -mul_div_down(diff, elapsed, duration)
+        mag = mul_div_down(diff, elapsed, duration)
+        if mag > INT256_MAX:
+            raise MathOverflow("Curve input delta exceeds int256 bounds")
+        delta = -mag
     else:
         diff = end_amount - start_amount
-        delta = mul_div_up(diff, elapsed, duration)
+        mag = mul_div_up(diff, elapsed, duration)
+        if mag > INT256_MAX:
+            raise MathOverflow("Curve input delta exceeds int256 bounds")
+        delta = mag
 
-    return start_amount + delta
+    res = start_amount + delta
+    if res < INT256_MIN or res > INT256_MAX:
+        raise MathOverflow("v3_linear_input_decay result exceeds int256 bounds")
+    return res
 
 def decay_amount(
     curve_relative_blocks_packed: int,
@@ -235,12 +309,23 @@ def decay_amount(
 
     return bounded_sub(start_amount, curve_delta, min_amount, max_amount)
 
+def is_zero_address(addr: Optional[str]) -> bool:
+    if not addr:
+        return True
+    clean = addr.strip().lower()
+    if clean in ("0x", "0x0"):
+        return True
+    try:
+        return int(clean, 16) == 0
+    except ValueError:
+        return False
+
 def has_filling_rights(exclusive_filler: str, decay_start_block: int, current_block: int, filler: Optional[str]) -> bool:
     """
     ExclusivityLib.sol L92-98:
     hasFillingRights(address exclusive, uint256 exclusivityEnd, uint256 currentPosition)
     """
-    if not exclusive_filler or exclusive_filler.lower() == "0x0000000000000000000000000000000000000000":
+    if is_zero_address(exclusive_filler):
         return True
     if current_block > decay_start_block:
         return True
@@ -267,11 +352,57 @@ def handle_exclusive_override(
 
     if exclusivity_override_bps == 0:
         raise NoExclusiveOverride(
-            f"Strict exclusivity active at block {current_block} <= {decay_start_block} for non-exclusive filler {filler}"
+            f"Strict exclusivity active at block {current_block} <= {decay_start_block} for non-exclusive/unspecified filler {filler}"
         )
 
     overridden_amount = mul_div_up(output_amount, BPS + exclusivity_override_bps, BPS)
     return overridden_amount, False, True
+
+def validate_order_structure(order_dict: Dict[str, Any]) -> None:
+    """
+    Validates that canonical structured order fields exist and are non-empty.
+    Prevents silent creation of 'valid' orders via dict.get(..., 0).
+    """
+    if not isinstance(order_dict, dict):
+        raise InvalidOrderStructure("Order must be a dictionary")
+
+    # Required top-level keys
+    for key in ("input", "outputs", "cosigner_data", "starting_base_fee"):
+        if key not in order_dict:
+            raise InvalidOrderStructure(f"Missing required canonical field: '{key}'")
+
+    # Deadline can be at root or under info
+    if "deadline" not in order_dict and not (isinstance(order_dict.get("info"), dict) and "deadline" in order_dict["info"]):
+        raise InvalidOrderStructure("Missing required canonical field: 'deadline'")
+
+    # Input validation
+    inp = order_dict["input"]
+    if not isinstance(inp, dict):
+        raise InvalidOrderStructure("Field 'input' must be a dictionary")
+    for k in ("token", "start_amount", "max_amount", "adjustment_per_gwei", "relative_blocks_packed", "relative_amounts"):
+        if k not in inp:
+            raise InvalidOrderStructure(f"Field 'input' missing required property: '{k}'")
+
+    # Outputs validation
+    outs = order_dict["outputs"]
+    if not isinstance(outs, list) or len(outs) == 0:
+        raise InvalidOrderStructure("Field 'outputs' must be a non-empty list")
+    for idx, out in enumerate(outs):
+        if not isinstance(out, dict):
+            raise InvalidOrderStructure(f"Output at index {idx} must be a dictionary")
+        for k in ("token", "recipient", "start_amount", "min_amount", "adjustment_per_gwei", "relative_blocks_packed", "relative_amounts"):
+            if k not in out:
+                raise InvalidOrderStructure(f"Output at index {idx} missing required property: '{k}'")
+
+    # Cosigner data validation
+    cos = order_dict["cosigner_data"]
+    if not isinstance(cos, dict):
+        raise InvalidOrderStructure("Field 'cosigner_data' must be a dictionary")
+    for k in ("decay_start_block", "exclusive_filler", "override_bps", "input_amount", "output_amounts"):
+        if k not in cos:
+            raise InvalidOrderStructure(f"Field 'cosigner_data' missing required property: '{k}'")
+    if not isinstance(cos["output_amounts"], list):
+        raise InvalidOrderStructure("Field 'cosigner_data.output_amounts' must be a list")
 
 
 class DutchV3AuctionEvaluator:
@@ -291,26 +422,43 @@ class DutchV3AuctionEvaluator:
         """
         Calculates resolved input and required outputs for an order at block_number.
         """
-        # Validate deadline if timestamp provided
-        deadline = int(order_dict.get("deadline", 0))
-        if current_timestamp is not None and deadline > 0 and current_timestamp > deadline:
-            raise DeadlineReached(f"Order deadline {deadline} < current timestamp {current_timestamp}")
+        # 0. Strict Schema Verification (no get0 silent synthetic orders)
+        validate_order_structure(order_dict)
 
-        cosigner_data = order_dict.get("cosigner_data", {})
-        decay_start_block = int(cosigner_data.get("decay_start_block", 0))
-        exclusive_filler = cosigner_data.get("exclusive_filler", "0x0000000000000000000000000000000000000000")
-        override_bps = int(cosigner_data.get("override_bps", 0))
+        # Validate deadline per V3DutchOrderReactor.sol L155-157:
+        # if (order.info.deadline < block.timestamp) revert DeadlineReached();
+        # Even if deadline is 0, if current_timestamp > 0 (or deadline < current_timestamp), it must revert.
+        deadline = int(order_dict.get("deadline") if "deadline" in order_dict else order_dict["info"]["deadline"])
+        if current_timestamp is not None:
+            if deadline < current_timestamp:
+                raise DeadlineReached(f"Order deadline {deadline} < current timestamp {current_timestamp}")
+
+        cosigner_data = order_dict["cosigner_data"]
+        decay_start_block = int(cosigner_data["decay_start_block"])
+        exclusive_filler = cosigner_data["exclusive_filler"]
+        override_bps = int(cosigner_data["override_bps"])
 
         # 1. Input Processing
-        input_info = order_dict.get("input", {})
-        input_token = input_info.get("token", "")
-        base_input_start = int(input_info.get("start_amount", 0))
-        base_input_max = int(input_info.get("max_amount", 0))
-        input_adj_per_gwei = int(input_info.get("adjustment_per_gwei", 0))
-        input_rel_blocks_packed = int(input_info.get("relative_blocks_packed", 0))
-        input_rel_amounts = [int(x) for x in input_info.get("relative_amounts", [])]
+        input_info = order_dict["input"]
+        input_token = input_info["token"]
+        base_input_start = int(input_info["start_amount"])
+        base_input_max = int(input_info["max_amount"])
+        input_adj_per_gwei = int(input_info["adjustment_per_gwei"])
+        input_rel_blocks_packed = int(input_info["relative_blocks_packed"])
+        input_rel_amounts = [int(x) for x in input_info["relative_amounts"]]
 
-        cosigner_input_override = int(cosigner_data.get("input_amount", 0))
+        # Check gas adjustments requirement: if adjustment != 0, current_base_fee_wei must not be None
+        outputs_list = order_dict["outputs"]
+        has_non_zero_adj = (input_adj_per_gwei != 0) or any(
+            int(out["adjustment_per_gwei"]) != 0 for out in outputs_list
+        )
+        if current_base_fee_wei is None and has_non_zero_adj:
+            raise MissingBaseFeeError(
+                "current_base_fee_wei is None but non-zero adjustmentPerGweiBaseFee is present; "
+                "exact numeric amount cannot be computed (UNKNOWN)"
+            )
+
+        cosigner_input_override = int(cosigner_data["input_amount"])
         if cosigner_input_override != 0:
             if cosigner_input_override > base_input_start:
                 raise InvalidCosignerInput(
@@ -321,7 +469,7 @@ class DutchV3AuctionEvaluator:
             input_start = base_input_start
 
         # Gas Adjustment on Input
-        starting_base_fee = int(order_dict.get("starting_base_fee", 0))
+        starting_base_fee = int(order_dict["starting_base_fee"])
         if current_base_fee_wei is not None and input_adj_per_gwei != 0:
             gas_delta_wei = current_base_fee_wei - starting_base_fee
             input_gas_delta = compute_gas_delta(input_adj_per_gwei, gas_delta_wei)
@@ -339,25 +487,25 @@ class DutchV3AuctionEvaluator:
         )
 
         # 2. Outputs Processing
-        outputs_list = order_dict.get("outputs", [])
-        cosigner_output_amounts = [int(x) for x in cosigner_data.get("output_amounts", [])]
-        if len(cosigner_output_amounts) > 0 and len(cosigner_output_amounts) != len(outputs_list):
+        cosigner_output_amounts = [int(x) for x in cosigner_data["output_amounts"]]
+        # Unconditional length requirement per V3DutchOrderReactor.sol L102
+        if len(cosigner_output_amounts) != len(outputs_list):
             raise InvalidCosignerOutput(
                 f"Cosigner outputs length {len(cosigner_output_amounts)} != base outputs {len(outputs_list)}"
             )
 
         resolved_outputs = []
         for i, out in enumerate(outputs_list):
-            token = out.get("token", "")
-            recipient = out.get("recipient", "")
-            base_out_start = int(out.get("start_amount", 0))
-            min_amount = int(out.get("min_amount", 0))
-            out_adj_per_gwei = int(out.get("adjustment_per_gwei", 0))
-            out_rel_blocks_packed = int(out.get("relative_blocks_packed", 0))
-            out_rel_amounts = [int(x) for x in out.get("relative_amounts", [])]
+            token = out["token"]
+            recipient = out["recipient"]
+            base_out_start = int(out["start_amount"])
+            min_amount = int(out["min_amount"])
+            out_adj_per_gwei = int(out["adjustment_per_gwei"])
+            out_rel_blocks_packed = int(out["relative_blocks_packed"])
+            out_rel_amounts = [int(x) for x in out["relative_amounts"]]
 
-            if i < len(cosigner_output_amounts) and cosigner_output_amounts[i] != 0:
-                c_amt = cosigner_output_amounts[i]
+            c_amt = cosigner_output_amounts[i]
+            if c_amt != 0:
                 if c_amt < base_out_start:
                     raise InvalidCosignerOutput(
                         f"Cosigner output {c_amt} < base output start {base_out_start} at index {i}"
@@ -414,15 +562,24 @@ class DutchV3AuctionEvaluator:
                 "penalty_delta": str(final_out - decayed_out)
             })
 
-        is_exclusive_window = (block_number <= decay_start_block) and bool(exclusive_filler) and (exclusive_filler.lower() != "0x0000000000000000000000000000000000000000")
+        is_exclusive_window = (block_number <= decay_start_block) and not is_zero_address(exclusive_filler)
+        all_rights = resolved_outputs[0]["has_filling_rights"] if resolved_outputs else True
+
+        execution_eligibility = (
+            "COUNTERFACTUAL_UNASSIGNED"
+            if filler is None
+            else ("ELIGIBLE" if (all_rights or override_bps > 0) else "INELIGIBLE_EXCLUSIVE")
+        )
 
         return {
             "order_hash": order_dict.get("order_hash", ""),
             "block_number": block_number,
             "decay_start_block": decay_start_block,
             "filler": filler,
+            "is_counterfactual_caller": filler is None,
+            "execution_eligibility": execution_eligibility,
             "is_exclusive_window": is_exclusive_window,
-            "has_filling_rights": resolved_outputs[0]["has_filling_rights"] if resolved_outputs else True,
+            "has_filling_rights": all_rights,
             "input": {
                 "token": input_token,
                 "current_amount": str(resolved_input_amount),
@@ -443,20 +600,17 @@ def generate_bounded_phase_matrix_for_order(
     [start-1, start, start+1, end, end+1]
     for both exclusive_filler and non_exclusive_filler identities.
     """
-    cosigner_data = order.get("cosigner_data", {})
-    decay_start_block = int(cosigner_data.get("decay_start_block", 0))
-    exclusive_filler = cosigner_data.get("exclusive_filler", "0x0000000000000000000000000000000000000000")
+    cosigner_data = order["cosigner_data"]
+    decay_start_block = int(cosigner_data["decay_start_block"])
+    exclusive_filler = cosigner_data["exclusive_filler"]
 
     # Curve duration from first output
-    outputs = order.get("outputs", [])
-    if len(outputs) > 0:
-        packed = int(outputs[0].get("relative_blocks_packed", 0))
-        rel_blocks = unpack_relative_blocks(packed)
-        rel_amounts = outputs[0].get("relative_amounts", [])
-        last_index = max(0, len(rel_amounts) - 1)
-        curve_duration = rel_blocks[last_index] if len(rel_amounts) > 0 else 0
-    else:
-        curve_duration = 0
+    outputs = order["outputs"]
+    packed = int(outputs[0]["relative_blocks_packed"])
+    rel_blocks = unpack_relative_blocks(packed)
+    rel_amounts = outputs[0]["relative_amounts"]
+    last_index = max(0, len(rel_amounts) - 1)
+    curve_duration = rel_blocks[last_index] if len(rel_amounts) > 0 else 0
 
     end_block = decay_start_block + curve_duration
 
@@ -540,7 +694,7 @@ def run_census_pipeline(
     os.makedirs(out_dir, exist_ok=True)
     start_time = time.time()
 
-    # 1. Source Anchors Audit
+    # 1. Source Anchors Audit (including official Solmate FixedPointMathLib_primary.sol)
     expected_sources = [
         "NonlinearDutchDecayLib.sol",
         "V3DutchOrderLib.sol",
@@ -549,19 +703,31 @@ def run_census_pipeline(
         "ExclusivityLib.sol",
         "BlockNumberish.sol",
         "Uint16Array.sol",
-        "MathExt.sol"
+        "MathExt.sol",
+        "FixedPointMathLib_primary.sol"
     ]
     source_anchors = {}
     for s in expected_sources:
         p = os.path.join(sources_dir, s)
+        meta_json = os.path.join(sources_dir, s.replace(".sol", "_capture.json"))
+        capture_url = None
+        if os.path.exists(meta_json):
+            try:
+                with open(meta_json, "r") as mf:
+                    cdata = json.load(mf)
+                    capture_url = cdata.get("url")
+            except Exception:
+                pass
+
         if os.path.exists(p):
             source_anchors[s] = {
                 "present": True,
                 "bytes": os.path.getsize(p),
-                "sha256": compute_file_sha256(p)
+                "sha256": compute_file_sha256(p),
+                "source_url": capture_url if capture_url else "LOCAL_ANCHOR"
             }
         else:
-            source_anchors[s] = {"present": False, "bytes": 0, "sha256": "UNKNOWN"}
+            source_anchors[s] = {"present": False, "bytes": 0, "sha256": "UNKNOWN", "source_url": "UNKNOWN"}
 
     # 2. Load 67 Orders
     with open(orders_json_path, "r") as f:
@@ -585,16 +751,16 @@ def run_census_pipeline(
             evaluated_orders_count += 1
 
             # Check cosigner amount improvement
-            c_outs = o.get("cosigner_data", {}).get("output_amounts", [])
-            b_outs = o.get("outputs", [])
+            c_outs = o["cosigner_data"]["output_amounts"]
+            b_outs = o["outputs"]
             if len(c_outs) > 0 and len(b_outs) > 0:
-                if int(c_outs[0]) > int(b_outs[0].get("start_amount", 0)):
+                if int(c_outs[0]) > int(b_outs[0]["start_amount"]):
                     cosigner_start_upgrades += 1
 
-            rel_amts = b_outs[0].get("relative_amounts", []) if b_outs else []
+            rel_amts = b_outs[0]["relative_amounts"] if b_outs else []
             decay_curve_lengths.append(len(rel_amts))
 
-            bps_val = o.get("cosigner_data", {}).get("override_bps", 0)
+            bps_val = o["cosigner_data"]["override_bps"]
             override_bps_distribution[bps_val] = override_bps_distribution.get(bps_val, 0) + 1
 
         except Exception as e:
@@ -647,7 +813,6 @@ def run_census_pipeline(
             }
 
     # 5. Degeneracy Evaluation
-    # Subgroup checks:
     degeneracies = []
     if total_orders == 0:
         degeneracies.append({"metric": "total_orders", "reason": "Sample size is 0", "status": "DEGENERATE"})
@@ -684,15 +849,17 @@ def run_census_pipeline(
     hist_count = len(historical_evaluations)
     hist_exact = sum(1 for v in historical_evaluations.values() if v.get("exact_match"))
     hist_deltas = [f"{v['name']}: 理论={v['calculated_output']}, 实际={v['actual_historical_output']}, 差值={v['numeric_difference']}" for v in historical_evaluations.values()]
+    hist_rate_str = f"{hist_exact/hist_count*100:.2f}%" if hist_count > 0 else "0.00%"
     criteria_verdicts.append(
-        f"历史捕获终端输出比对: 目标订单数={hist_count}, 精确吻合数={hist_exact} (吻合率={hist_exact/hist_count*100:.2f}% if hist_count>0 else 0.0%); "
+        f"历史捕获终端输出比对: 目标订单数={hist_count}, 精确吻合数={hist_exact} (吻合率={hist_rate_str}); "
         f"明细=[{'; '.join(hist_deltas)}]。"
     )
 
     # Criterion 4: Exclusivity and Overrides
+    upg_pct_str = f"{cosigner_start_upgrades/total_orders*100:.2f}%" if total_orders > 0 else "0.00%"
     criteria_verdicts.append(
         f"独占与加价参数分布: override_bps分布={json.dumps(override_bps_distribution)}, "
-        f"Cosigner启动加价优化单数={cosigner_start_upgrades} (占比={cosigner_start_upgrades/total_orders*100:.2f}% if total_orders>0 else 0.0%)。"
+        f"Cosigner启动加价优化单数={cosigner_start_upgrades} (占比={upg_pct_str})。"
     )
 
     # Criterion 5: Certification and Runtime unknowns

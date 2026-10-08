@@ -11,7 +11,7 @@
 ## 1. 核心判据与动态执行概要
 
 - **分析订单总数**: 67 单（覆盖 Primary 捕获的 2 小时全量 DutchV3 订单流，数据源: `T009_uniswapx_primary_abi_hash_check_final_2h.json`）
-- **官方合约源码本地校验**: 8 / 8 文件 100.0% 校验匹配（无任何网络抓取或假设公式）
+- **官方合约源码本地校验**: 9 / 9 文件 100.0% 校验匹配（包含 Solmate `FixedPointMathLib_primary.sol`，无任何网络抓取或假设公式）
 - **数学评估成功率**: 67 / 67 (100.0%)，解析异常数=0
 - **有界块相位矩阵 (Bounded Block-Phase Matrix)**:
   - 覆盖相位: `start-1`, `start`, `start+1`, `end`, `end+1` 5 个离散块高点
@@ -27,7 +27,7 @@
   - `multi_segment_curve_coverage`: 样本中全部 67 单均为单段线性曲线（`relative_amounts.length == 1`），多段曲线样本量 $n = 0$，判定为 `DEGENERATE`，已从总判中排除。
 - **动态裁决合成 (由流水线变量动态拼装，与数据完全同步)**:
   1. `全量订单评估: 总计样本数=67, 成功解析与相位矩阵计算数=67 (成功率=100.00%), 错误数=0。`
-  2. `官方源码锚定: 检索官方合约数=8, 本地存在且哈希校验数=8 (比例=100.00%)。`
+  2. `官方源码锚定: 检索官方合约数=9, 本地存在且哈希校验数=9 (比例=100.00%)。`
   3. `历史捕获终端输出比对: 目标订单数=2, 精确吻合数=2 (吻合率=100.00%); 明细=[Order_3529a824: 理论=2233167546, 实际=2233167546, 差值=0; Order_b580169a: 理论=1832339943878666161809, 实际=1832339943878666161809, 差值=0]。`
   4. `独占与加价参数分布: override_bps分布={"25": 67}, Cosigner启动加价优化单数=59 (占比=88.06%)。`
   5. `运行时认证与利润判据: runtime_fillability全部标为 UNKNOWN; 离线数学模型无法获得当前链上实时资金、Permit2授权与AMM滑点深度, 利润无法折算, 原因是: 离线静态普查未连接运行时执行器且未提供AMM多池深度切片; 认证状态严格标记为 NOT_RUNTIME_FILL_CERTIFIED。`
@@ -39,55 +39,61 @@
 
 所有 SHA256 均基于本地保存的官方源代码独立计算：
 
-| 官方源码 / 证据文件 | 本地实际路径 | 字节大小 | SHA256 校验和 | 核心逻辑行号与职责 |
-|---|---|---|---|---|
-| `NonlinearDutchDecayLib.sol` | `ops/t2/census/T009_uniswapx_sources/NonlinearDutchDecayLib.sol` | 9,964 B | `463aa43e8d0694a9a815e4030c4bb37c66641e1893019560ece63abdc3bbc347` | L44-63 (`decay`), L75-103 (`locateCurvePosition`), L175-198 (`v3LinearInputDecay`), L200-222 (`v3LinearOutputDecay`) |
-| `V3DutchOrderReactor.sol` | `ops/t2/census/T009_uniswapx_sources/V3DutchOrderReactor.sol` | 7,095 B | `8fd9551212d70f6414df3a059bd4000cbd0a65caa0e34a442e79d278616d2af3` | L57-80 (`_resolve`), L94-116 (`_updateWithCosignerAmounts`), L118-148 (`_updateWithGasAdjustment`), L154-160 (`_validateOrder`) |
-| `ExclusivityLib.sol` | `ops/t2/census/T009_uniswapx_sources/ExclusivityLib.sol` | 4,347 B | `d1bf7e1e300aabad17d45842a0b17b9c220e9a705eba1d80647fe4d2bb581209` | L56-83 (`_handleExclusiveOverride`), L92-98 (`hasFillingRights`) |
-| `BlockNumberish.sol` | `ops/t2/census/T009_uniswapx_sources/BlockNumberish.sol` | 1,548 B | `aa531df78123fec5bde63f276552c8c50506e6c7fd66d0561bd2134d8351d7bb` | L17 (`ROBINHOOD_CHAIN_ID = 4663`), L22-26 (`_getBlockNumberSyscall`), L30-32 (ArbSys precompile `0x64`) |
-| `V3DutchOrderLib.sol` | `ops/t2/census/T009_uniswapx_sources/V3DutchOrderLib.sol` | 7,912 B | `50db9589535f3865e1f15d8272baac474d6eb8239b7e6a5911ca9bb275f8a2aa` | L9-37 (Structs), L82-135 (EIP712 Types), L199-210 (`hash`), L215-217 (`cosignerDigest`) |
-| `DutchDecayLib.sol` | `ops/t2/census/T009_uniswapx_sources/DutchDecayLib.sol` | 5,858 B | `db762b0a390396885de1c57d8dc9f113b7f6a0efd2052d921601f319351558bd` | L26-42 (`decay`), L66-85 (`linearDecay`) |
-| `Uint16Array.sol` | `ops/t2/census/T009_uniswapx_sources/Uint16Array.sol` | 1,331 B | `a0475a75c655251d69c2dcb166f43da6014825e088657899c037e35c010dc9b0` | L32-44 (`Uint16ArrayLibrary.getElement`, 16-bit little-endian bitshifts) |
-| `MathExt.sol` | `ops/t2/census/T009_uniswapx_sources/MathExt.sol` | 3,402 B | `25142ab39036d938214da861db0067a19cccbd327b207c8b076a6fd9ff3040f4` | L27-29 (`boundedAdd`), L38-57 (`boundedSub`), L76-78 (`bound`) |
+| 官方源码 / 证据文件 | 本地实际路径 | 字节大小 | SHA256 校验和 | 官方来源 / 捕获 URL | 核心逻辑行号与职责 |
+|---|---|---|---|---|---|
+| `NonlinearDutchDecayLib.sol` | `ops/t2/census/T009_uniswapx_sources/NonlinearDutchDecayLib.sol` | 9,964 B | `463aa43e8d0694a9a815e4030c4bb37c66641e1893019560ece63abdc3bbc347` | 本地捕获官方合约 | L44-63 (`decay`), L75-103 (`locateCurvePosition`), L175-198 (`v3LinearInputDecay`), L200-222 (`v3LinearOutputDecay`) |
+| `V3DutchOrderReactor.sol` | `ops/t2/census/T009_uniswapx_sources/V3DutchOrderReactor.sol` | 7,095 B | `8fd9551212d70f6414df3a059bd4000cbd0a65caa0e34a442e79d278616d2af3` | 本地捕获官方合约 | L57-80 (`_resolve`), L94-116 (`_updateWithCosignerAmounts`), L118-148 (`_updateWithGasAdjustment`), L154-160 (`_validateOrder`) |
+| `ExclusivityLib.sol` | `ops/t2/census/T009_uniswapx_sources/ExclusivityLib.sol` | 4,347 B | `d1bf7e1e300aabad17d45842a0b17b9c220e9a705eba1d80647fe4d2bb581209` | 本地捕获官方合约 | L56-83 (`_handleExclusiveOverride`), L92-98 (`hasFillingRights`) |
+| `BlockNumberish.sol` | `ops/t2/census/T009_uniswapx_sources/BlockNumberish.sol` | 1,548 B | `aa531df78123fec5bde63f276552c8c50506e6c7fd66d0561bd2134d8351d7bb` | 本地捕获官方合约 | L17 (`ROBINHOOD_CHAIN_ID = 4663`), L22-26 (`_getBlockNumberSyscall`), L30-32 (ArbSys precompile `0x64`) |
+| `V3DutchOrderLib.sol` | `ops/t2/census/T009_uniswapx_sources/V3DutchOrderLib.sol` | 7,912 B | `50db9589535f3865e1f15d8272baac474d6eb8239b7e6a5911ca9bb275f8a2aa` | 本地捕获官方合约 | L9-37 (Structs), L82-135 (EIP712 Types), L199-210 (`hash`), L215-217 (`cosignerDigest`) |
+| `DutchDecayLib.sol` | `ops/t2/census/T009_uniswapx_sources/DutchDecayLib.sol` | 5,858 B | `db762b0a390396885de1c57d8dc9f113b7f6a0efd2052d921601f319351558bd` | 本地捕获官方合约 | L26-42 (`decay`), L66-85 (`linearDecay`) |
+| `Uint16Array.sol` | `ops/t2/census/T009_uniswapx_sources/Uint16Array.sol` | 1,331 B | `a0475a75c655251d69c2dcb166f43da6014825e088657899c037e35c010dc9b0` | 本地捕获官方合约 | L32-44 (`Uint16ArrayLibrary.getElement`, 16-bit little-endian bitshifts) |
+| `MathExt.sol` | `ops/t2/census/T009_uniswapx_sources/MathExt.sol` | 3,402 B | `25142ab39036d938214da861db0067a19cccbd327b207c8b076a6fd9ff3040f4` | 本地捕获官方合约 | L27-29 (`boundedAdd`), L38-57 (`boundedSub`), L76-78 (`bound`) |
+| `FixedPointMathLib_primary.sol` | `ops/t2/census/T009_uniswapx_sources/FixedPointMathLib_primary.sol` | 10,054 B | `edfd7fa8ec4087d252f637df16669599d5c0ac803ab465730f8cc3a5e8a8d55a` | `https://raw.githubusercontent.com/transmissions11/solmate/27545b09183a9852f7655535d3c56f1ca46f018d/src/utils/FixedPointMathLib.sol` | L36-51 (`mulDivDown`), L53-69 (`mulDivUp`) |
 
 ---
 
-## 3. 算法机制与纯整数数学第一性原理推导
+## 3. 算法机制与纯整数数学第一性原理推导及重试修复
 
 ### 3.1 链上高度语义与 ArbSys 预编译机制
 - Robinhood Chain (`chainId = 4663`) 采用 Arbitrum Orbit 架构；
 - `BlockNumberish.sol` 明确定义：`block.number` 返回 L1 主链块高估计值（如 `26,146,704`），而合约内部计时完全依赖 `IArbSys(0x0000000000000000000000000000000000000064).arbBlockNumber()` 获取的实际 L2 块高（如 `83,199,386`）；
 - 两者高度差为 $\Delta = 26,146,704 - 83,199,386 = -57,052,682$，不可相互替代；
 - 订单 deadline 采用 Unix 秒级时间戳（如 `1,791,450,758`），绝不能与 block number 混淆。
+- **Deadline 0 修复**：在 Solidity 中，`if (order.info.deadline < block.timestamp) revert DeadlineReached();`，不存在 `deadline > 0` 的例外。若 `deadline == 0` 且 `current_timestamp > 0`，严格抛出 `DeadlineReached`。
 
-### 3.2 Cosigner 金额与 Gas 动态调整
-1. **Cosigner 覆盖**:
+### 3.2 Cosigner 金额、数组长度与 Gas 动态调整
+1. **Cosigner 覆盖与无条件数组长度校验 (重试关键修复)**:
+   - Solidity `V3DutchOrderReactor.sol` L102 明确规定：
+     `if (order.cosignerData.outputAmounts.length != order.baseOutputs.length) revert InvalidCosignerOutput();`
+   - 重试版本移除了旧有 `if len(output_amounts) > 0` 守卫条件，实施无条件长度校验。空 cosigner output 数组搭配非空 base outputs 严格抛出 `InvalidCosignerOutput`。
    - 若 `cosignerData.inputAmount != 0`，若其大于 `baseInput.startAmount` 则抛出 `InvalidCosignerInput`，否则重载 `baseInput.startAmount`；
    - 若 `cosignerData.outputAmounts[i] != 0`，若其小于 `baseOutputs[i].startAmount` 则抛出 `InvalidCosignerOutput`，否则重载 `baseOutputs[i].startAmount`。
-2. **Gas 调整**:
+2. **Gas 调整与缺失 BaseFee 处理**:
+   - 当 `adjustmentPerGweiBaseFee != 0` 且 `current_base_fee_wei is None` 时，无法计算确切金额，严格抛出 `MissingBaseFeeError`（标记为 `UNKNOWN`），禁止静默假定 0 差额。
    - $\Delta_{\text{gas}} = \text{baseFee} - \text{startingBaseFee}$ (wei)；
    - 若 $\Delta_{\text{gas}} \ge 0$: $\delta = \lfloor (\text{adj} \times \Delta_{\text{gas}}) / 10^9 \rfloor$ (`mulDivDown`)；
    - 若 $\Delta_{\text{gas}} < 0$: $\delta = -\lceil (\text{adj} \times (-\Delta_{\text{gas}})) / 10^9 \rceil$ (`mulDivUp`)。
 
-### 3.3 非线性拍卖曲线定位与插值
-- `relativeBlocks` 为一个 uint256 打包 16 个 uint16（小端排列）；
-- $\Delta_{\text{block}} = \min(\text{currentBlock} - \text{decayStartBlock}, 65535)$；
-- 若 $\Delta_{\text{block}} \le 0$，直接返回起算金额；
-- 若 $\Delta_{\text{block}} > 0$，通过 `locateCurvePosition` 获取区间 $(p_0, p_1)$ 与相对衰减量 $(a_0, a_1)$；
-- **Output 衰减取整倾向（保护 Swapper）**:
-  - 当 $a_1 < a_0$（产出衰减减小）时，采用 `mulDivUp` 取整，最大化扣除量；
-  - 当 $a_1 \ge a_0$ 时，采用 `mulDivDown` 取整。
-- **Input 衰减取整倾向**:
-  - 当 $a_1 < a_0$ 时，采用 `mulDivDown` 取整；
-  - 当 $a_1 \ge a_0$ 时，采用 `mulDivUp` 取整。
+### 3.3 Solmate 溢出与 MathExt 安全边界
+- **Solmate `mulDivDown` & `mulDivUp`**:
+  Solmate 实现要求：`require(denominator != 0 && (y == 0 || x <= type(uint256).max / y))`。
+  若中间积 $x \times y > \text{type(uint256).max}$，Solidity assembly 直接 `revert(0, 0)`。Python 端不再依赖无限精度大整数静默计算，而是严格验证并抛出 `MathOverflow`。
+- **`MathExt` 边界与取负溢出**:
+  在 Solidity 0.8 中，对 `int256.min` 取负会导致下溢/溢出异常。`boundedSub` 与 `boundedAdd` 在 $b == \text{type(int256).min}$ 时严格抛出 `MathOverflow`。
 
-### 3.4 独占窗口与 Override 溢价处罚
+### 3.4 规范化订单 Schema 严格校验
+- 禁止使用 `.get(..., 0)` 静默构造虚拟有效订单。
+- 完整性校验 `validate_order_structure` 强制要求 canonical 字段全部存在且非空，缺失字段直接报错 `InvalidOrderStructure`。
+
+### 3.5 独占窗口、Caller None 反事实身份与 Override 溢价处罚
 - 独占判定 `hasFillingRights`:
   $$\text{filler} == \text{exclusiveFiller} \lor \text{currentBlock} > \text{decayStartBlock} \lor \text{exclusiveFiller} == 0x0$$
-- 若无权填单:
-  - 若 `override_bps == 0`: 抛出 `NoExclusiveOverride` 致命异常，严禁非独占者成交；
-  - 若 `override_bps > 0`:
+- 当 `filler is None` 且处于独占期内时：Caller 仅被视为非指定反事实身份，无权认证执行资格；
+  - 若 `override_bps == 0`: 抛出 `NoExclusiveOverride` 致命异常；
+  - 若 `override_bps > 0`: 输出金额施加 25bps (或对应 bps) 溢价惩罚：
     $$\text{requiredOutput} = \left\lceil \frac{\text{decayedOutput} \times (10000 + \text{override\_bps})}{10000} \right\rceil$$
+  - 执行资格标记为 `COUNTERFACTUAL_UNASSIGNED`，执行认证严格为 `NOT_RUNTIME_FILL_CERTIFIED`。
 
 ---
 
