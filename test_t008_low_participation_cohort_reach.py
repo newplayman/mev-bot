@@ -72,8 +72,18 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         # 6. 非法长度 (负向测试)
         self.assertTrue(parse_leg_pool_id_abi("0x1234").startswith("UNSUPPORTED_LEG_LEN_"))
 
+        # 7. strict_parse_bool 单元测试
+        from tools.chain_census.t008_low_participation_cohort_reach import strict_parse_bool
+        self.assertFalse(strict_parse_bool("false"))
+        self.assertFalse(strict_parse_bool("0"))
+        self.assertFalse(strict_parse_bool("no"))
+        self.assertTrue(strict_parse_bool("true"))
+        self.assertTrue(strict_parse_bool("1"))
+        self.assertTrue(strict_parse_bool("yes"))
+        self.assertFalse(strict_parse_bool("invalid_string", default=False))
+
     def test_tax_evaluation_logic(self):
-        """测试税率判定逻辑：严格匹配 9c 规则，覆盖 KNOWN_CLEAR, NONZERO, STALE, UNKNOWN。"""
+        """测试税率判定逻辑：严格匹配 9c 规则，覆盖 KNOWN_CLEAR, NONZERO, STALE, UNKNOWN 及反例。"""
         now = datetime(2026, 10, 8, 12, 0, 0, tzinfo=timezone.utc)
 
         # 1. KNOWN_CLEAR (fresh, status OK, deficit 0.0)
@@ -87,7 +97,12 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         self.assertEqual(res["status"], "KNOWN_CLEAR")
         self.assertEqual(res["deficit_bps"], "0.0")
 
-        # 2. NONZERO (有税损，负向拦截)
+        # 2. eval_utc 为 None 时，严禁判定为 KNOWN_CLEAR (反例测试)
+        res_none_eval = evaluate_tax_entry(entry_clear, None)
+        self.assertEqual(res_none_eval["status"], "UNKNOWN")
+        self.assertEqual(res_none_eval["detail"], "eval_utc_none_cannot_verify_freshness")
+
+        # 3. NONZERO (有税损，正赤字)
         entry_nonzero = {
             "status": "OK",
             "deficit_bps": 25.5,
@@ -98,7 +113,24 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         self.assertEqual(res["status"], "NONZERO")
         self.assertEqual(res["deficit_bps"], "25.5")
 
-        # 3. STALE (超过 24h TTL)
+        # 4. 负 deficit (例如含 refund 或增溢) 遵循 9c 源码 number.abs() > 0.0，判定为 NONZERO，不直接 clear (反例测试)
+        entry_negative = {
+            "status": "OK",
+            "deficit_bps": -5.0,
+            "rule_version": 1,
+            "probed_at_utc": "2026-10-08T10:00:00+00:00",
+        }
+        res_neg = evaluate_tax_entry(entry_negative, now)
+        self.assertEqual(res_neg["status"], "NONZERO")
+        self.assertIn("negative_deficit_refund", res_neg["detail"])
+
+        # 5. 非有限数 (NaN, Inf) 及布尔值防守拒绝 (反例测试)
+        entry_nan = {"status": "OK", "deficit_bps": float("nan"), "rule_version": 1, "probed_at_utc": "2026-10-08T10:00:00+00:00"}
+        self.assertEqual(evaluate_tax_entry(entry_nan, now)["status"], "UNKNOWN")
+        entry_bool = {"status": "OK", "deficit_bps": False, "rule_version": 1, "probed_at_utc": "2026-10-08T10:00:00+00:00"}
+        self.assertEqual(evaluate_tax_entry(entry_bool, now)["status"], "UNKNOWN")
+
+        # 6. STALE (超过 24h TTL)
         entry_stale = {
             "status": "OK",
             "deficit_bps": 0.0,
@@ -108,7 +140,18 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         res = evaluate_tax_entry(entry_stale, now)
         self.assertEqual(res["status"], "STALE")
 
-        # 4. UNKNOWN (缺少 entry 或 rule_version 不匹配)
+        # 7. 未来时间戳为 STALE (反例测试)
+        entry_future = {
+            "status": "OK",
+            "deficit_bps": 0.0,
+            "rule_version": 1,
+            "probed_at_utc": "2026-10-09T10:00:00+00:00",
+        }
+        res_fut = evaluate_tax_entry(entry_future, now)
+        self.assertEqual(res_fut["status"], "STALE")
+        self.assertIn("future_probe_timestamp", res_fut["detail"])
+
+        # 8. UNKNOWN (缺少 entry 或 rule_version 不匹配)
         self.assertEqual(evaluate_tax_entry(None, now)["status"], "UNKNOWN")
         bad_version = {"status": "OK", "deficit_bps": 0.0, "rule_version": 2}
         self.assertEqual(evaluate_tax_entry(bad_version, now)["status"], "UNKNOWN")
@@ -122,7 +165,7 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         self.assertEqual(c2["group_type"], "2legs_samepair")
         self.assertIn("DIRECTION_UNKNOWN", c2["direction_proof"])
 
-        # 3-leg triangular arbitrage
+        # 3-leg multi-pool projection
         p3 = ["0xpoolA", "0xpoolB", "0xpoolC"]
         t3 = ["0xtoken0", "0xtoken1", "0xtoken2"]
         c3 = classify_route_structure(p3, t3)
@@ -182,6 +225,76 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         )
         self.assertNotIn("BARRIER_HOOKED_V4_RESTRICTED", res_allowed["barriers"])
 
+    def test_actual_pair_closure_verification(self):
+        """测试实际 pairclosure 闭合核验：两池必须在 metadata 中实际交易同代币对才能 NORMALIZED_FORMAT_MATCH。"""
+        pools_inv = {
+            "0xpoola": {
+                "metadata_present": True,
+                "metadata": {"token0": "0xt0", "token1": "0xt1"},
+                "whitelist_present": True,
+                "barriers": [],
+                "source_identity_status": "VERIFIED",
+                "tax_evaluations": [],
+            },
+            "0xpoolb_match": {
+                "metadata_present": True,
+                "metadata": {"token0": "0xt1", "token1": "0xt0"},
+                "whitelist_present": True,
+                "barriers": [],
+                "source_identity_status": "VERIFIED",
+                "tax_evaluations": [],
+            },
+            "0xpoolc_mismatch": {
+                "metadata_present": True,
+                "metadata": {"token0": "0xt0", "token1": "0xt2"},
+                "whitelist_present": True,
+                "barriers": [],
+                "source_identity_status": "VERIFIED",
+                "tax_evaluations": [],
+            },
+        }
+        plan_cfg = {"quote_tokens": {"0xt0": {}}}
+
+        # 匹配闭合用例
+        route_match = {"route_id": "r_match", "pools": ["0xpoola", "0xpoolb_match"], "tokens": ["0xt0", "0xt1"]}
+        res_match = audit_candidate_route_reachability(route_match, pools_inv, plan_cfg)
+        self.assertTrue(res_match["pair_closure_verified"])
+        self.assertTrue(res_match["normalized_format_match"])
+
+        # 代币对不闭合反例 (虽为 2 池 2 代币，但 poolC 实际涉及代币不同)
+        route_mismatch = {"route_id": "r_mismatch", "pools": ["0xpoola", "0xpoolc_mismatch"], "tokens": ["0xt0", "0xt1"]}
+        res_mismatch = audit_candidate_route_reachability(route_mismatch, pools_inv, plan_cfg)
+        self.assertFalse(res_mismatch["pair_closure_verified"])
+        self.assertFalse(res_mismatch["normalized_format_match"])
+        self.assertIn("BARRIER_METADATA_PAIR_CLOSURE_MISMATCH", res_mismatch["source_predicate_barriers"])
+
+    def test_token_base_tax_unknown_not_confirmed_barrier(self):
+        """测试税门控：tokenBase 方向未知时源税障碍为 UNKNOWN，不误报为确认的 source predicate barrier。"""
+        pools_inv = {
+            "0xpoola": {
+                "metadata_present": True,
+                "metadata": {"token0": "0xt0", "token1": "0xt1"},
+                "whitelist_present": True,
+                "barriers": [],
+                "source_identity_status": "VERIFIED",
+                "tax_evaluations": [{"key": "0xt1|V3_POOL|0xpoola", "eval": {"status": "UNKNOWN"}}],
+            },
+            "0xpoolb": {
+                "metadata_present": True,
+                "metadata": {"token0": "0xt0", "token1": "0xt1"},
+                "whitelist_present": True,
+                "barriers": [],
+                "source_identity_status": "VERIFIED",
+                "tax_evaluations": [],
+            },
+        }
+        plan_cfg = {"quote_tokens": {"0xt0": {}}, "require_base_tax_clear": True}
+        route = {"route_id": "r_tax", "pools": ["0xpoola", "0xpoolb"], "tokens": ["0xt0", "0xt1"]}
+        res = audit_candidate_route_reachability(route, pools_inv, plan_cfg)
+        self.assertEqual(res["tax_gate_verdict"], "TAX_GATE_UNKNOWN_DIRECTION_UNPROVED")
+        # 确认未将税率未知错误加为确认的源码障碍
+        self.assertNotIn("BARRIER_TAX_NOT_KNOWN_CLEAR", res["source_predicate_barriers"])
+
     def test_dynamic_verdict_assembly_flips_with_data(self):
         """测试结论句随判据变量动态拼装并随数据翻转（证明非写死字符串）。"""
         v1 = assemble_dynamic_verdict(
@@ -209,7 +322,7 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
             retention_ratio=Decimal("0.1200"),
             degen_routes_count=8,
         )
-        self.assertIn("8 routes are 3+ leg multi-hop/triangular", v2)
+        self.assertIn("8 routes are stored multi-pool projections", v2)
         self.assertIn("8/10 routes encounter confirmed adapter structural barrier", v2)
         self.assertIn("retention ratio is 0.1200", v2)
         self.assertIn("Degenerate segment routes (n<5 in all observation bins) count is 8/10", v2)
@@ -268,7 +381,10 @@ class TestT008LowParticipationCohortReach(unittest.TestCase):
         self.assertEqual(counters["author"], "worker")
         self.assertEqual(counters["counterexample_4_duplicate_route_hash"]["duplicate_hash_conflicts"], 0)
         self.assertEqual(counters["counterexample_5_unknown_net_transactions"]["unknown_net_counts"]["cohort_from_le_5"], 56)
+        # 验证反例 6 动态缺失池数量严格等于实际计算的 61
+        self.assertEqual(counters["counterexample_6_metadata_missing"]["missing_metadata_pools_count"], 61)
 
 
 if __name__ == "__main__":
     unittest.main()
+

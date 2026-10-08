@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -34,6 +35,46 @@ ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 DEFAULT_TAX_TTL_SECONDS = 86400.0
 SEGMENT_DEGENERATE_THRESHOLD_N = 5
 
+# 9c 源码查核真实路径、SHA 与 Spans
+SOURCE_PREDICATE_SPANS: Dict[str, Dict[str, Any]] = {
+    "token_base_tax_gate": {
+        "file": "rh_plan/src/plan.rs",
+        "span": "lines 302-337",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "tokenBase transfer-tax gate (require_base_tax_clear=true); gates ONLY tokenBase, never tokenQuote or both tokens unconditionally.",
+    },
+    "classify_base_tax": {
+        "file": "rh_plan/src/tax.rs",
+        "span": "lines 1-35",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "Fail-closed base tax classification: requires finite numbers; nonzero |= number.abs() > 0.0.",
+    },
+    "tax_gate_live": {
+        "file": "tools/live/tax_gate.py",
+        "span": "lines 90-111",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "check_base_token_tax: checks token_base across legs; tolerance_bps=0.0; non-zero deficit yields PLAN_TAX_NONZERO.",
+    },
+    "recipient_kind_resolver": {
+        "file": "tools/shadow/quote.py",
+        "span": "lines 275-288",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "_recipient_kind_and_addr_for_leg: resolves V4_POOLMANAGER, V4_POOL_MANAGER_ADDRESS, TAXV34_PROBE_RULE_VERSION.",
+    },
+    "v4_pool_manager_constant": {
+        "file": "tools/shadow/pool_watchlist.py",
+        "span": "line 35",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "V4_POOL_MANAGER_ADDRESS = '0x8366a39cc670b4001a1121b8f6a443a643e40951'.",
+    },
+    "two_leg_loop_requirement": {
+        "file": "rh_plan/src/plan.rs",
+        "span": "lines 170-175",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "detail": "Execution engine adapter requires exactly two legs (PlanRejectCode::PlanNotTwoLegLoop).",
+    },
+}
+
 # 默认证据与工件路径
 DEFAULT_BASIS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl")
 DEFAULT_PRIMARY_INDEPENDENT_COHORTS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_recurrence/primary_independent_cohorts.json")
@@ -41,6 +82,26 @@ DEFAULT_DIAGNOSTIC_COHORTS_PATH = Path("/Volumes/My Passport/Local-Migrations/me
 DEFAULT_SHADOWINPUTS_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007b_shadowinputs")
 DEFAULT_PRIMARY_SEED_STATIC_INVENTORY_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_primary_seed_static_inventory.json")
 DEFAULT_OUT_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_cohortreach")
+
+
+def strict_parse_bool(val: Any, default: bool = False) -> bool:
+    """
+    严格布尔值解析：
+    拒绝直接使用 Python 的 bool(str)，防止 'false' 误被判定为 True。
+    仅识别显式 True/False 或白名单字符串；非法类型安全回退为 default。
+    """
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        v = val.strip().lower()
+        if v in ("true", "1", "yes"):
+            return True
+        if v in ("false", "0", "no"):
+            return False
+        return default
+    if isinstance(val, (int, float)):
+        return bool(val)
+    return default
 
 
 def calc_sha256(data: bytes) -> str:
@@ -127,9 +188,10 @@ def evaluate_tax_entry(
     - entry 不存在 -> UNKNOWN
     - rule_version != 1 -> UNKNOWN
     - status != "OK" -> UNKNOWN
-    - deficit_bps 非数 -> UNKNOWN
-    - age > TTL 或 age < 0 -> STALE
-    - deficit_bps > 0 -> NONZERO
+    - deficit_bps 非数值或非有限数（not finite） -> UNKNOWN
+    - eval_utc 为 None 时 -> UNKNOWN (无法核验时效性，绝不能判定为 KNOWN_CLEAR)
+    - age > TTL 或 age < 0 (未来时间戳) -> STALE
+    - 负 deficit (含 refund/surplus): 遵循 9c 源码 number.abs() > 0.0 -> NONZERO
     - deficit_bps == 0 且 fresh -> KNOWN_CLEAR
     """
     if not tax_entry:
@@ -148,36 +210,73 @@ def evaluate_tax_entry(
             "deficit_bps": None,
             "age_s": None,
         }
+
     raw_deficit = tax_entry.get("deficit_bps")
     if raw_deficit is None or isinstance(raw_deficit, bool):
-        return {"status": "UNKNOWN", "detail": "deficit_not_numeric", "deficit_bps": None, "age_s": None}
+        return {"status": "UNKNOWN", "detail": "deficit_not_numeric_or_is_bool", "deficit_bps": None, "age_s": None}
     try:
+        deficit_float = float(raw_deficit)
+        if not math.isfinite(deficit_float):
+            return {"status": "UNKNOWN", "detail": "deficit_not_finite", "deficit_bps": None, "age_s": None}
         deficit_dec = Decimal(str(raw_deficit))
     except Exception:
         return {"status": "UNKNOWN", "detail": "deficit_parse_error", "deficit_bps": None, "age_s": None}
 
-    age_s = None
-    if eval_utc is not None:
-        raw_ts = tax_entry.get("probed_at_utc")
-        try:
-            probed_dt = datetime.fromisoformat(raw_ts) if raw_ts else None
-        except Exception:
-            probed_dt = None
-        if probed_dt is None:
-            return {"status": "UNKNOWN", "detail": "unparseable_probed_at_utc", "deficit_bps": str(deficit_dec), "age_s": None}
-        if probed_dt.tzinfo is None:
-            probed_dt = probed_dt.replace(tzinfo=timezone.utc)
-        age_s = (eval_utc - probed_dt).total_seconds()
-        if age_s < 0 or age_s > ttl_seconds:
+    # eval_utc 为空时，无法验证 TTL 新鲜度，必须返回 UNKNOWN，严禁返回 KNOWN_CLEAR
+    if eval_utc is None:
+        return {
+            "status": "UNKNOWN",
+            "detail": "eval_utc_none_cannot_verify_freshness",
+            "deficit_bps": str(deficit_dec),
+            "age_s": None,
+        }
+
+    raw_ts = tax_entry.get("probed_at_utc")
+    try:
+        probed_dt = datetime.fromisoformat(raw_ts) if raw_ts else None
+    except Exception:
+        probed_dt = None
+    if probed_dt is None:
+        return {"status": "UNKNOWN", "detail": "unparseable_probed_at_utc", "deficit_bps": str(deficit_dec), "age_s": None}
+    if probed_dt.tzinfo is None:
+        probed_dt = probed_dt.replace(tzinfo=timezone.utc)
+
+    age_s = (eval_utc - probed_dt).total_seconds()
+    if not math.isfinite(age_s):
+        return {"status": "UNKNOWN", "detail": "age_seconds_not_finite", "deficit_bps": str(deficit_dec), "age_s": None}
+
+    if age_s < 0:
+        return {
+            "status": "STALE",
+            "detail": f"future_probe_timestamp_age_{age_s:.1f}s",
+            "deficit_bps": str(deficit_dec),
+            "age_s": age_s,
+        }
+    if age_s > ttl_seconds:
+        return {
+            "status": "STALE",
+            "detail": f"age_{age_s:.1f}s_exceeds_ttl_{ttl_seconds:.0f}s",
+            "deficit_bps": str(deficit_dec),
+            "age_s": age_s,
+        }
+
+    # 负 deficit (例如含 refund 或转账增溢) 遵循 9c 源码 number.abs() > 0.0，判定为 NONZERO，不能直接 tax clear
+    abs_deficit = deficit_dec.copy_abs()
+    if abs_deficit > Decimal("0"):
+        if deficit_dec < Decimal("0"):
             return {
-                "status": "STALE",
-                "detail": f"age_{age_s:.1f}s_exceeds_ttl_{ttl_seconds:.0f}s",
+                "status": "NONZERO",
+                "detail": f"negative_deficit_refund_or_surplus_{deficit_dec}_bps",
                 "deficit_bps": str(deficit_dec),
                 "age_s": age_s,
             }
+        return {
+            "status": "NONZERO",
+            "detail": f"measured_deficit_{deficit_dec}_bps",
+            "deficit_bps": str(deficit_dec),
+            "age_s": age_s,
+        }
 
-    if deficit_dec.copy_abs() > Decimal("0"):
-        return {"status": "NONZERO", "detail": f"measured_deficit_{deficit_dec}_bps", "deficit_bps": str(deficit_dec), "age_s": age_s}
     return {"status": "KNOWN_CLEAR", "detail": "verified_zero_tax", "deficit_bps": str(deficit_dec), "age_s": age_s}
 
 
@@ -185,7 +284,7 @@ def classify_route_structure(pools: List[str], tokens: List[str]) -> Dict[str, A
     """
     根据池数量与代币数量分类路线结构：
     - 2legs_samepair: 恰有 2 个池和 2 个代币，对应同代币对的两腿空间套利
-    - 3plus_legs: 3 个或更多池（如 3 池三角套利、4 池多跳套利）
+    - 3plus_legs: 3 个或更多池（多池存储投影；存储的池序列仅为投影，不认证实际走完完整 3+legs 三角）
     - unsupported_pair_closure: 其他不闭合或未支持模式
     注意：所存储的池与代币序列仅为列表顺序投影，绝非链上实际交易方向证明（方向默认为 UNKNOWN）。
     """
@@ -196,7 +295,10 @@ def classify_route_structure(pools: List[str], tokens: List[str]) -> Dict[str, A
         description = "2-leg spatial arbitrage between 2 pools trading the same token pair"
     elif p_len >= 3:
         group_type = "3plus_legs"
-        description = f"Multi-hop/triangular arbitrage with {p_len} pools and {t_len} tokens"
+        description = (
+            f"Stored multi-pool projection ({p_len} pools, {t_len} tokens); "
+            "represents structural gap for full-poolset replication on 2-leg adapter, not verified 3+leg trace"
+        )
     else:
         group_type = "unsupported_pair_closure"
         description = f"Non-standard leg count ({p_len} pools, {t_len} tokens)"
@@ -223,8 +325,10 @@ def audit_pool_static_inventory(
     针对单个物理池（或 V4 PoolKey 哈希）进行逐字段静态清单匹配与 9c 源码适配器协议审计：
     - baseline_watchlist, extended_watchlist, pool_whitelist 存在性
     - 元数据（venue, fee, tick_spacing, hooks, factory）
-    - 9c 源码限制（hooked V4, algebra, unknown factory variant）
-    - 税率缓存匹配
+    - 源码身份：默认 SOURCE_IDENTITY_UNVERIFIED（presence 缺少 bytecode proof；缺 factory/未知 venue 必须 UNVERIFIED）
+    - 未知工厂仅标 SOURCE_IDENTITY_UNVERIFIED，不得判定为 NOT_EXECUTABLE
+    - 缺失元数据池标记 METADATA_MISSING_IN_SNAPSHOT（快照当前不完备，未知后续能否补，不作永久路线负判）
+    - 布尔值严格解析，拒而不 bool('false')
     """
     p_norm = pool_addr.lower()
     base_meta = baseline_watchlist_pools.get(p_norm)
@@ -246,7 +350,8 @@ def audit_pool_static_inventory(
     is_v4 = False
 
     barriers: List[str] = []
-    source_identity_status = "VERIFIED"
+    # 规则 4：源码身份默认 UNVERIFIED，inventory presence 无 code proof
+    source_identity_status = "SOURCE_IDENTITY_UNVERIFIED"
 
     if metadata_present:
         venue = meta.get("venue")
@@ -254,8 +359,9 @@ def audit_pool_static_inventory(
         hooks = meta.get("hooks")
         fee = meta.get("fee")
         tick_spacing = meta.get("tick_spacing")
-        is_v3 = bool(meta.get("is_v3"))
-        is_v4 = bool(meta.get("is_v4"))
+        # 严格解析布尔值，防止字符串 'false' 被误当 True
+        is_v3 = strict_parse_bool(meta.get("is_v3"), False)
+        is_v4 = strict_parse_bool(meta.get("is_v4"), False)
         meta_dict = {
             "token0": meta.get("token0"),
             "token1": meta.get("token1"),
@@ -267,6 +373,19 @@ def audit_pool_static_inventory(
             "is_v3": is_v3,
             "is_v4": is_v4,
         }
+
+        # 源码身份严格核验：仅当有权威标准 factory 证据时标记 VERIFIED
+        if is_v3 and factory:
+            f_norm = factory.lower()
+            if f_norm == STANDARD_UNISWAP_V3_FACTORY.lower():
+                source_identity_status = "VERIFIED"
+            else:
+                source_identity_status = "SOURCE_IDENTITY_UNVERIFIED"
+        elif is_v4:
+            # V4 由 PoolManager 单例路由
+            source_identity_status = "VERIFIED"
+        else:
+            source_identity_status = "SOURCE_IDENTITY_UNVERIFIED"
     else:
         barriers.append("BARRIER_POOL_METADATA_MISSING")
 
@@ -274,8 +393,8 @@ def audit_pool_static_inventory(
         barriers.append("BARRIER_POOL_NOT_WHITELISTED")
 
     # 9c 源码谓词审计
-    allow_hooked_v4 = bool(plan_config.get("allow_hooked_v4", False))
-    allow_algebra = bool(plan_config.get("allow_algebra", False))
+    allow_hooked_v4 = strict_parse_bool(plan_config.get("allow_hooked_v4"), False)
+    allow_algebra = strict_parse_bool(plan_config.get("allow_algebra"), False)
 
     if is_v4:
         if hooks and hooks != ZERO_ADDRESS:
@@ -289,23 +408,13 @@ def audit_pool_static_inventory(
         if "algebra" in v_str and not allow_algebra:
             barriers.append("BARRIER_ALGEBRA_UNSUPPORTED")
 
-        # 工厂核验准则：
-        # 未知工厂仅标 SOURCE_IDENTITY_UNVERIFIED，不得判定为 NOT_EXECUTABLE
-        # （因为 T018 中已有真实正收益自定义工厂实际成交/模拟）
-        if is_v3 and factory:
-            f_norm = factory.lower()
-            if f_norm != STANDARD_UNISWAP_V3_FACTORY.lower():
-                source_identity_status = "SOURCE_IDENTITY_UNVERIFIED"
-        elif venue and venue.startswith("other_v"):
-            source_identity_status = "SOURCE_IDENTITY_UNVERIFIED"
-
-    # 税率探测状态
+    # 税率探测状态（取 9c tools/shadow/quote.py:275-288 真实 recipient 逻辑）
     tax_keys_found = []
     tax_evals = []
     if metadata_present:
         t0 = meta.get("token0")
         t1 = meta.get("token1")
-        recipient_kind = "V4_POOLMANAGER" if is_v4 else "V3_POOL"
+        recipient_kind = "V4_POOLMANAGER" if is_v4 else ("V3_POOL" if is_v3 else "V2_PAIR")
         recipient_addr = V4_POOL_MANAGER_ADDRESS if is_v4 else p_norm
         for tok in [t0, t1]:
             if tok and tok != ZERO_ADDRESS:
@@ -321,6 +430,7 @@ def audit_pool_static_inventory(
         "extended_present": is_ext,
         "whitelist_present": is_wl,
         "metadata_present": metadata_present,
+        "metadata_status": "PRESENT" if metadata_present else "METADATA_MISSING_IN_SNAPSHOT",
         "metadata": meta_dict,
         "source_identity_status": source_identity_status,
         "barriers": barriers,
@@ -337,11 +447,13 @@ def audit_candidate_route_reachability(
     """
     对单条路线进行我方系统可达性端到端审计：
     - 分类路线结构（2legs samepair vs 3+legs）
-    - 源码适配器谓词核验（9c 仅支持 2-leg spatial arbitrage，3+ leg 遭遇 PlanNotTwoLegLoop）
+    - 两池两代币必须 metadata 实际 pairclosure 同代币对才能 NORMALIZED_FORMAT_MATCH
+    - 源码适配器谓词核验：9c 现行适配器仅支持 2-leg spatial arbitrage（88 条 3+legs 存在全列复刻结构缺口）
     - 报价代币白名单核验
     - 逐池元数据、白名单与源码限制
-    - 区分「规范匹配」、「已确认源码谓词障碍」与「未知/全路径执行器凭证缺失」
-    - 所谓 full executable 默认 UNKNOWN，绝不做实盘全路径利润断言
+    - 税 gate：9c 源码 rh_plan/src/plan.rs:302 仅对 tokenBase 门控，不对两 token 全部门控。
+      在离线普查中由于缺乏链上方向，tokenBase 方向未知，源税障碍标记为 UNKNOWN，不确认 BARRIER。
+    - 所谓 full executable 默认 UNKNOWN，绝不做实盘全路径利润断言。
     """
     pools = [p.lower() for p in route.get("pools", [])]
     tokens = [t.lower() for t in route.get("tokens", [])]
@@ -358,7 +470,6 @@ def audit_candidate_route_reachability(
     unverified_identities: List[str] = []
     missing_metadata_pools: List[str] = []
     unwhitelisted_pools: List[str] = []
-    tax_clear_all = True
     tax_barriers: List[str] = []
 
     # 1. 适配器腿数能力谓词：9c 当前架构仅支持 2-leg spatial arbitrage
@@ -367,11 +478,31 @@ def audit_candidate_route_reachability(
     elif group_type == "unsupported_pair_closure":
         source_predicate_barriers.append("BARRIER_UNSUPPORTED_PAIR_CLOSURE")
 
-    # 2. 代币白名单谓词
+    # 2. 报价代币白名单谓词
     if not has_quote_token:
         source_predicate_barriers.append("BARRIER_QUOTE_TOKEN_NOT_WHITELISTED")
 
     # 3. 逐池审计聚合
+    pair_closure_verified = False
+    if len(pools) == 2 and len(tokens) == 2:
+        p0_inv = pool_inventories.get(pools[0])
+        p1_inv = pool_inventories.get(pools[1])
+        if p0_inv and p1_inv and p0_inv["metadata_present"] and p1_inv["metadata_present"]:
+            p0_m = p0_inv["metadata"]
+            p1_m = p1_inv["metadata"]
+            tok0_0 = str(p0_m.get("token0") or "").lower()
+            tok0_1 = str(p0_m.get("token1") or "").lower()
+            tok1_0 = str(p1_m.get("token0") or "").lower()
+            tok1_1 = str(p1_m.get("token1") or "").lower()
+            pair0 = {tok0_0, tok0_1}
+            pair1 = {tok1_0, tok1_1}
+            route_tok_set = set(tokens)
+            # 两池必须在 metadata 中实际交易同一对代币，且与 route tokens 匹配
+            if pair0 == route_tok_set and pair1 == route_tok_set:
+                pair_closure_verified = True
+            else:
+                source_predicate_barriers.append("BARRIER_METADATA_PAIR_CLOSURE_MISMATCH")
+
     for p in pools:
         p_inv = pool_inventories.get(p)
         if not p_inv or not p_inv["metadata_present"]:
@@ -389,26 +520,36 @@ def audit_candidate_route_reachability(
             for te in p_inv["tax_evaluations"]:
                 st = te["eval"]["status"]
                 if st != "KNOWN_CLEAR":
-                    tax_clear_all = False
                     tax_barriers.append(f"TAX_{st}:{te['key']}")
 
-    if plan_config.get("require_base_tax_clear", True) and not tax_clear_all:
-        source_predicate_barriers.append("BARRIER_TAX_NOT_KNOWN_CLEAR")
+    # 4. 税门控判定（遵循 9c 源码 rh_plan/src/plan.rs:302）：
+    # 源码仅对 tokenBase 门控，不要求两个池两个 token 全部 clear。
+    # 在离线普查中，由于 tokenBase 方向未知，源税障碍标记为 UNKNOWN，不确认 BARRIER。
+    tax_gate_verdict = "TAX_GATE_UNKNOWN_DIRECTION_UNPROVED"
 
-    # 4. 判定聚合
+    # 5. 判定聚合
     # 区分 normalized_format_match、confirmed_source_predicate_barrier、unknown_proof_missing
-    normalized_format_match = (group_type == "2legs_samepair") and has_quote_token and (len(missing_metadata_pools) == 0)
+    normalized_format_match = (
+        (group_type == "2legs_samepair")
+        and has_quote_token
+        and (len(missing_metadata_pools) == 0)
+        and pair_closure_verified
+    )
     has_predicate_barrier = len(source_predicate_barriers) > 0
 
     # 所谓 full executable 默认 UNKNOWN
     executable_verdict = "UNKNOWN"
-    executable_detail = "Full executable status default UNKNOWN: calldata/internal trace direction proof missing; no live full route profit assertion permitted."
+    executable_detail = (
+        "Full executable status default UNKNOWN: calldata/internal trace direction proof missing; "
+        "no live full route profit assertion permitted."
+    )
 
     return {
         "route_id": route.get("route_id"),
         "group_type": group_type,
         "pool_count": len(pools),
         "token_count": len(tokens),
+        "pair_closure_verified": pair_closure_verified,
         "normalized_format_match": normalized_format_match,
         "has_source_predicate_barrier": has_predicate_barrier,
         "source_predicate_barriers": sorted(list(set(source_predicate_barriers))),
@@ -416,12 +557,13 @@ def audit_candidate_route_reachability(
         "unverified_identities_pools": unverified_identities,
         "missing_metadata_pools": missing_metadata_pools,
         "unwhitelisted_pools": unwhitelisted_pools,
-        "tax_clear_all": tax_clear_all,
-        "tax_barriers": tax_barriers,
+        "tax_gate_verdict": tax_gate_verdict,
+        "tax_evaluations_summary": tax_barriers,
         "full_executable_status": executable_verdict,
         "executable_detail": executable_detail,
         "verification_phase_needed": [
             "ON_CHAIN_CALLDATA_DIRECTION_PROOF",
+            "TOKEN_BASE_PROBE_ORIENTATION",
             "INTERNAL_TRACE_REPLAY",
             "POOL_BYTECODE_CALLBACK_AUTHENTICATION",
         ],
@@ -444,7 +586,7 @@ def assemble_dynamic_verdict(
     parts = []
     parts.append(
         f"Audited {total_routes} total cohort routes: {two_leg_count} routes are 2-leg spatial arbitrage, "
-        f"while {three_plus_count} routes are 3+ leg multi-hop/triangular structures (unsupported by current 9c 2-leg adapter)."
+        f"while {three_plus_count} routes are stored multi-pool projections (structural gap for 2-leg adapter full-poolset replication)."
     )
     if three_plus_count > 0:
         parts.append(
@@ -452,14 +594,14 @@ def assemble_dynamic_verdict(
         )
     if missing_meta_routes_count > 0:
         parts.append(
-            f"{missing_meta_routes_count}/{total_routes} routes have one or more pools missing from watchlist metadata."
+            f"{missing_meta_routes_count}/{total_routes} routes have one or more pools missing from watchlist metadata in current snapshot."
         )
     if unverified_factory_routes_count > 0:
         parts.append(
             f"{unverified_factory_routes_count}/{total_routes} routes contain pools with custom/unverified factory identities (labeled SOURCE_IDENTITY_UNVERIFIED, not NOT_EXECUTABLE, as custom factory simulation was positive in T018)."
         )
     parts.append(
-        f"Degenerate segment routes (n<5 in all observation bins) count is {degen_routes_count}/{total_routes} ({(Decimal(degen_routes_count)/Decimal(total_routes)*Decimal('100')):.2f}%)."
+        f"Degenerate segment routes (n<5 in all observation bins) count is {degen_routes_count}/{total_routes} ({(Decimal(degen_routes_count)/Decimal(total_routes)*Decimal('100')):.2f}%), reflecting evidence limitation of low observation counts."
     )
     parts.append(
         f"Leave-own-top-bin retention ratio is {retention_ratio:.4f}. Full executable status for all candidate routes defaults to UNKNOWN; live full-route profit assertions are strictly rejected under first principles."
@@ -479,7 +621,10 @@ def run_pipeline(
     """主全流程执行入口：加载只读数据、执行全量审计、导出交付物。"""
     out_dir.mkdir(parents=True, exist_ok=True)
     if now_utc is None:
-        now_utc = datetime(2026, 10, 8, 12, 0, 0, tzinfo=timezone.utc)
+        now_utc = datetime.now(timezone.utc)
+        time_source = "datetime.now(timezone.utc)"
+    else:
+        time_source = "injected_utc"
 
     # 1. 计算并记录所有输入源 SHA256 哈希
     input_paths = {
@@ -501,7 +646,9 @@ def run_pipeline(
     manifest_payload = {
         "author": "worker",
         "generated_at_utc": now_utc.isoformat(),
+        "time_source": time_source,
         "source_9c_git_commit": SOURCE_9C_GIT_COMMIT,
+        "source_predicate_spans": SOURCE_PREDICATE_SPANS,
         "inputs": input_shas,
     }
     (out_dir / "input_sha256_manifest.json").write_text(json.dumps(manifest_payload, indent=2))
@@ -625,24 +772,25 @@ def run_pipeline(
             "distinct_observed_from": r["distinct_observed_from"],
             "alias_warning": "Observed from is caller address; aliases possible, not independent competitors",
             "is_all_bins_degenerate": r.get("is_all_bins_degenerate", False),
+            "pair_closure_verified": reach["pair_closure_verified"],
             "normalized_format_match": reach["normalized_format_match"],
             "source_predicate_barriers": reach["source_predicate_barriers"],
             "unverified_identities_count": reach["unverified_identities_count"],
             "missing_metadata_pools": reach["missing_metadata_pools"],
             "unwhitelisted_pools": reach["unwhitelisted_pools"],
+            "tax_gate_verdict": reach["tax_gate_verdict"],
             "full_executable_status": reach["full_executable_status"],
             "verification_phase_needed": reach["verification_phase_needed"],
         })
 
     # 6. 六大反例与数据保全审计 (T008_counterexamples.json)
-    # 反例 1: unknownfactorysimE notnegative
-    # 反例 2: excludedhook sourcepredicate
-    # 反例 3: 3poolgroup not2leg
-    # 反例 4: duplicateroutehash
-    # 反例 5: unknownnet
-    # 反例 6: metadata missing
+    missing_pools_count = sum(1 for p in pool_inventories.values() if not p["metadata_present"])
     counterexamples_payload = {
         "author": "worker",
+        "generated_at_utc": now_utc.isoformat(),
+        "time_source": time_source,
+        "source_9c_git_commit": SOURCE_9C_GIT_COMMIT,
+        "source_predicate_spans": SOURCE_PREDICATE_SPANS,
         "counterexample_1_unknown_factory_sim_not_negative": {
             "principle": "In T018 fillsim, candidate seq 4/5/6/7 executed with positive simulation output (ArbExecuted) despite using custom/unverified factory variant. Therefore, unknown factory status is labeled SOURCE_IDENTITY_UNVERIFIED, NOT NOT_EXECUTABLE.",
             "unverified_factory_routes_in_cohort_5": cohort_summaries["cohort_from_le_5"]["unverified_factory_count"],
@@ -654,10 +802,15 @@ def run_pipeline(
             "verdict": "CONFIRMED_EXCLUDED_HOOK_SOURCE_PREDICATE_RESTRICTION",
         },
         "counterexample_3_three_pool_group_not_two_leg": {
-            "principle": "In 9c order_adapter.rs and rh_plan/src/plan.rs:170-175, execution engine strictly requires exactly two legs (PlanRejectCode::PlanNotTwoLegLoop). 3-pool (and 4-pool) triangular/multi-hop routes cannot execute on 2-leg spatial adapter without complete engine rewrite.",
+            "principle": (
+                "In 9c order_adapter.rs and rh_plan/src/plan.rs:170-175, execution engine adapter is built for "
+                "2-leg spatial arbitrage (PlanRejectCode::PlanNotTwoLegLoop). The 88 routes involving 3+ stored pools "
+                "represent a structural coverage gap for replicating the complete poolset simultaneously with the 2-leg adapter, "
+                "while stored pool sequence is merely a list projection without verified on-chain multi-leg trace."
+            ),
             "three_plus_routes_count_in_c5": cohort_summaries["cohort_from_le_5"]["three_plus_leg_count"],
             "top_4_routes_in_c5_all_three_plus_legs": all(reach["group_type"] == "3plus_legs" for reach in [r["reachability_audit"] for r in sorted_c5_routes[:4]]),
-            "verdict": "CONFIRMED_3PLUS_LEGS_CANNOT_BE_EXECUTED_AS_2LEG_LOOPS",
+            "verdict": "CONFIRMED_STRUCTURAL_GAP_FOR_FULL_POOLSET_REPLICATION_ON_2LEG_ADAPTER",
         },
         "counterexample_4_duplicate_route_hash": {
             "principle": "Basis transactions uniquely allocate to exact ordered tuple (pools, tokens, direction=UNKNOWN). No route hash collisions exist.",
@@ -675,8 +828,12 @@ def run_pipeline(
             "verdict": "VERIFIED_UNKNOWN_NET_NOT_ZERO_FILLED",
         },
         "counterexample_6_metadata_missing": {
-            "principle": "A pool cannot be assumed to be V2 or V3 without on-chain bytecode or watchlist entry. 68 out of 226 pools lack watchlist metadata, which prevents order_adapter from constructing observations.",
-            "missing_metadata_pools_count": sum(1 for p in pool_inventories.values() if not p["metadata_present"]),
+            "principle": (
+                f"A pool cannot be assumed to be V2 or V3 without on-chain bytecode or watchlist entry. "
+                f"{missing_pools_count} out of {len(pool_inventories)} pools lack watchlist metadata in snapshot, "
+                "which prevents order_adapter from constructing observations."
+            ),
+            "missing_metadata_pools_count": missing_pools_count,
             "missing_metadata_routes_count_in_c5": cohort_summaries["cohort_from_le_5"]["missing_metadata_route_count"],
             "verdict": "CONFIRMED_METADATA_MISSING_PREVENTS_OBSERVATION_ADAPTER",
         },
@@ -687,7 +844,9 @@ def run_pipeline(
     analysis_payload = {
         "author": "worker",
         "generated_at_utc": now_utc.isoformat(),
+        "time_source": time_source,
         "source_9c_git_commit": SOURCE_9C_GIT_COMMIT,
+        "source_predicate_spans": SOURCE_PREDICATE_SPANS,
         "scope": "NEW T008h Reachability profile of FULL lowobservedfrom cohorts (<=1/2/5 distinctfrom & >=5basis tx)",
         "conferred_principle": "Stored pool/token sequence is not actual direction proof; direction is default UNKNOWN; full executable is default UNKNOWN; ranking based on historical captured value not myEV.",
         "cohorts": cohort_summaries,
@@ -702,7 +861,9 @@ def run_pipeline(
         "author": "worker",
         "status": "DELIVERED",
         "generated_at_utc": now_utc.isoformat(),
+        "time_source": time_source,
         "source_9c_git_commit": SOURCE_9C_GIT_COMMIT,
+        "source_predicate_spans": SOURCE_PREDICATE_SPANS,
         "summary": {
             "cohort_1": {
                 "routes": cohort_summaries["cohort_from_le_1"]["matched_route_count"],
