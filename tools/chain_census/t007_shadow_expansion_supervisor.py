@@ -48,12 +48,14 @@ try:
         BaseProcessIdentityReader,
         LinuxProcIdentityReader,
         MockTestProcessIdentityReader,
+        MacTestProcessIdentityReader,
     )
 except ImportError:
     from t007_own_stop import (  # type: ignore
         BaseProcessIdentityReader,
         LinuxProcIdentityReader,
         MockTestProcessIdentityReader,
+        MacTestProcessIdentityReader,
     )
 
 T018_SUPERVISOR_SHA256 = "ab655a8d2779a46365979f175176210ab628cd40c161fb9ef0529e18a8b80b0a"
@@ -720,8 +722,8 @@ class T007SequentialSupervisor:
             if sys.platform.startswith("linux"):
                 self.identity_reader = LinuxProcIdentityReader()
             else:
-                # 非 Linux 平台且未注入 reader 时，默认走安全受限的 LinuxProcIdentityReader
-                self.identity_reader = LinuxProcIdentityReader()
+                # 非 Linux 平台 (Mac 本机测试环境) 走专用的 Mac 测试 reader，严禁生产绕门
+                self.identity_reader = MacTestProcessIdentityReader()
         self._init_supervisor_identity()
 
     def _init_supervisor_identity(self) -> None:

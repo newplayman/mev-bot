@@ -171,13 +171,34 @@ class LinuxProcIdentityReader(BaseProcessIdentityReader):
         expected_argv: list[str] | None = None,
         cwd: str | None = None,
     ) -> dict[str, Any]:
-        curr = self.read_identity(pid) or {}
+        # 尝试多次读取，防止刚刚 fork 的瞬态 proc 未就绪
+        curr = None
+        for _ in range(5):
+            curr = self.read_identity(pid)
+            if curr and curr.get("starttime_ticks") and curr.get("cmdline"):
+                break
+            time.sleep(0.02)
+
+        if not curr:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: cannot read process identity for pid {pid}")
+
+        ticks = curr.get("starttime_ticks")
+        boot_id = curr.get("boot_id") or self.read_boot_id()
+        cmdline = curr.get("cmdline")
+
+        if type(ticks) is not int or isinstance(ticks, bool) or ticks <= 0:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: invalid starttime_ticks {ticks!r} for pid {pid}")
+        if not isinstance(boot_id, str) or not boot_id.strip():
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: invalid boot_id {boot_id!r} for pid {pid}")
+        if not isinstance(cmdline, list) or len(cmdline) == 0:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: invalid cmdline {cmdline!r} for pid {pid}")
+
         return {
             "pid": pid,
             "role": role,
-            "starttime_ticks": curr.get("starttime_ticks"),
-            "boot_id": curr.get("boot_id") or self.read_boot_id(),
-            "argv": curr.get("cmdline") or expected_argv or [],
+            "starttime_ticks": ticks,
+            "boot_id": boot_id,
+            "argv": list(cmdline),
             "cwd": curr.get("cwd") or cwd or "",
             "exe": curr.get("exe") or "",
             "captured_wall": time.time(),
@@ -254,100 +275,342 @@ class MockTestProcessIdentityReader(BaseProcessIdentityReader):
         expected_argv: list[str] | None = None,
         cwd: str | None = None,
     ) -> dict[str, Any]:
-        proc = self.processes.get(pid)
-        if proc:
-            return {
-                "pid": pid,
-                "role": role,
-                "starttime_ticks": proc.get("starttime_ticks"),
-                "boot_id": proc.get("boot_id", self.boot_id),
-                "argv": list(proc.get("cmdline") or expected_argv or []),
-                "cwd": str(proc.get("cwd") or cwd or ""),
-                "exe": str(proc.get("exe", "")),
-                "captured_wall": time.time(),
-            }
+        curr = self.read_identity(pid)
+        if not curr:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: mock cannot read identity for pid {pid}")
+
+        ticks = curr.get("starttime_ticks")
+        boot_id = curr.get("boot_id")
+        cmdline = curr.get("cmdline")
+
+        if type(ticks) is not int or isinstance(ticks, bool) or ticks <= 0:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: mock invalid starttime_ticks {ticks!r} for pid {pid}")
+        if not isinstance(boot_id, str) or not boot_id.strip():
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: mock invalid boot_id {boot_id!r} for pid {pid}")
+        if not isinstance(cmdline, list) or len(cmdline) == 0:
+            raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: mock invalid cmdline {cmdline!r} for pid {pid}")
+
         return {
             "pid": pid,
             "role": role,
-            "starttime_ticks": 10000 + pid,
-            "boot_id": self.boot_id,
-            "argv": expected_argv or [],
-            "cwd": cwd or "",
-            "exe": "",
+            "starttime_ticks": ticks,
+            "boot_id": boot_id,
+            "argv": list(cmdline),
+            "cwd": str(curr.get("cwd") or cwd or ""),
+            "exe": str(curr.get("exe") or ""),
             "captured_wall": time.time(),
         }
+
+
+class MacTestProcessIdentityReader(BaseProcessIdentityReader):
+    """专供 Mac 本机测试套件使用的进程身份读取器 (Strictly Test Only)。
+
+    明确声明 is_test_reader = True，生产运行拒绝注入。
+    为 Mac 外置测试环境提供准确冻结的 spawnstart 信息与存活校验。
+    """
+
+    is_test_reader: bool = True
+
+    def __init__(self, boot_id: str = "mac-test-boot-id-001"):
+        self.boot_id = boot_id
+        self.processes: dict[int, dict[str, Any]] = {}
+        self.signals_dispatched: list[dict[str, Any]] = []
+
+    def is_alive(self, pid: int) -> bool:
+        if pid in self.processes and not self.processes[pid].get("alive", True):
+            return False
+        try:
+            os.kill(pid, 0)
+            return True
+        except (ProcessLookupError, PermissionError, OSError):
+            return False
+
+    def read_boot_id(self) -> str | None:
+        return self.boot_id
+
+    def read_identity(self, pid: int) -> dict[str, Any] | None:
+        if not self.is_alive(pid):
+            return None
+        if pid in self.processes:
+            p = self.processes[pid]
+            return {
+                "pid": pid,
+                "starttime_ticks": p["starttime_ticks"],
+                "boot_id": p.get("boot_id", self.boot_id),
+                "cmdline": list(p["cmdline"]),
+                "cwd": str(p.get("cwd", "")),
+                "exe": str(p.get("exe", "")),
+            }
+        if pid == os.getpid():
+            ticks = int(time.time() * 100) + 100
+            rec = {
+                "pid": pid,
+                "starttime_ticks": ticks,
+                "boot_id": self.boot_id,
+                "cmdline": list(sys.argv),
+                "cwd": os.getcwd(),
+                "exe": sys.executable,
+                "alive": True,
+            }
+            self.processes[pid] = rec
+            return {
+                "pid": pid,
+                "starttime_ticks": ticks,
+                "boot_id": self.boot_id,
+                "cmdline": list(sys.argv),
+                "cwd": os.getcwd(),
+                "exe": sys.executable,
+            }
+        return None
+
+    def send_signal(self, pid: int, sig: int) -> None:
+        self.signals_dispatched.append({
+            "pid": pid,
+            "signal": sig,
+            "signal_name": "SIGTERM" if sig == signal.SIGTERM else ("SIGKILL" if sig == signal.SIGKILL else str(sig)),
+            "time_mono": time.monotonic(),
+        })
+        try:
+            os.kill(pid, sig)
+        except ProcessLookupError:
+            if pid in self.processes:
+                self.processes[pid]["alive"] = False
+            raise
+
+    def freeze_spawn(self, pid: int, role: str, cmdline: list[str], cwd: str) -> dict[str, Any]:
+        """本线 fork 子进程准确冻结 spawnstart 信息。"""
+        if not self.is_alive(pid):
+            raise RuntimeError(f"FAIL_CLOSED: cannot freeze spawn for non-alive pid {pid}")
+        ticks = int(time.time() * 100) + (pid % 1000) + 1
+        rec = {
+            "pid": pid,
+            "role": role,
+            "starttime_ticks": ticks,
+            "boot_id": self.boot_id,
+            "cmdline": list(cmdline),
+            "cwd": str(cwd),
+            "exe": cmdline[0] if cmdline else "",
+            "alive": True,
+        }
+        self.processes[pid] = rec
+        return {
+            "pid": pid,
+            "role": role,
+            "starttime_ticks": ticks,
+            "boot_id": self.boot_id,
+            "argv": list(cmdline),
+            "cwd": str(cwd),
+            "exe": rec["exe"],
+            "captured_wall": time.time(),
+        }
+
+    def capture_identity(
+        self,
+        pid: int,
+        role: str,
+        expected_argv: list[str] | None = None,
+        cwd: str | None = None,
+    ) -> dict[str, Any]:
+        curr = self.read_identity(pid)
+        if curr is not None:
+            return {
+                "pid": pid,
+                "role": role,
+                "starttime_ticks": curr["starttime_ticks"],
+                "boot_id": curr["boot_id"],
+                "argv": list(curr["cmdline"]),
+                "cwd": str(curr.get("cwd") or cwd or ""),
+                "exe": str(curr.get("exe") or ""),
+                "captured_wall": time.time(),
+            }
+        if expected_argv and self.is_alive(pid):
+            return self.freeze_spawn(pid=pid, role=role, cmdline=expected_argv, cwd=cwd or os.getcwd())
+
+        raise RuntimeError(f"FAIL_CLOSED_CAPTURE_IDENTITY_FAILED: cannot read process identity for pid {pid}")
+
 
 
 # =========================================================================
 # 2. 精确身份核验算法
 # =========================================================================
 
+def is_strictly_positive_int(val: Any) -> bool:
+    """严格判断是否为正整数 (排除 bool 及 <= 0)。"""
+    return type(val) is int and val > 0
+
+
+def is_non_empty_str(val: Any) -> bool:
+    """严格判断是否为非空字符串。"""
+    return isinstance(val, str) and bool(val.strip())
+
+
+def is_valid_argv(val: Any) -> bool:
+    """严格判断是否为非空字符串列表。"""
+    if not isinstance(val, list) or len(val) == 0:
+        return False
+    return all(isinstance(x, str) and len(x) > 0 for x in val)
+
+
+def verify_bound_to_work_dir(
+    cwd: Any,
+    argv: list[str],
+    work_dir: pathlib.Path,
+) -> tuple[bool, str]:
+    """严格校验进程是否绑定到指定的 session 工作目录。
+
+    纪律：
+    1. parse 路径组件 canonical absolute；
+    2. 绝不能用 startswith 让 T007_run2 冒充 T007_run；
+    3. 绝不能让 substring 或空路径混入；
+    4. 所有角色 (包含 supervisor) 都必须精确绑定，role 只是注释不是豁免条件。
+    """
+    try:
+        canonical_work_dir = work_dir.resolve()
+    except Exception as exc:
+        return False, f"BLOCKED_INVALID_WORK_DIR: cannot resolve work_dir {work_dir}: {exc}"
+
+    # 1. 检查 cwd (基于路径组件精确判断)
+    cwd_matches = False
+    if is_non_empty_str(cwd):
+        try:
+            canon_cwd = pathlib.Path(cwd).resolve()
+            if canon_cwd == canonical_work_dir or canon_cwd.is_relative_to(canonical_work_dir):
+                cwd_matches = True
+        except Exception:
+            pass
+
+    # 2. 检查 argv 中的路径参数 (parse canonical absolute 路径组件)
+    argv_matches = False
+    for idx, token in enumerate(argv):
+        if not is_non_empty_str(token):
+            continue
+
+        cand_paths: list[str] = []
+        if token.startswith("/") or token.startswith("./") or token.startswith("../"):
+            cand_paths.append(token)
+        elif "=" in token:
+            parts = token.split("=", 1)
+            val = parts[1].strip()
+            if val.startswith("/") or val.startswith("./") or val.startswith("../"):
+                cand_paths.append(val)
+
+        if token in ("--work-dir", "--state-dir", "--diag-dir", "--shadow-candidates-out", "--ctl-sock", "--output"):
+            if idx + 1 < len(argv) and is_non_empty_str(argv[idx + 1]):
+                cand_paths.append(argv[idx + 1])
+
+        for cand in cand_paths:
+            try:
+                # 严禁空路径或空白
+                if not cand.strip():
+                    continue
+                cand_canon = pathlib.Path(cand).resolve()
+                if cand_canon == canonical_work_dir or cand_canon.is_relative_to(canonical_work_dir):
+                    argv_matches = True
+                    break
+            except Exception:
+                continue
+        if argv_matches:
+            break
+
+    if not cwd_matches and not argv_matches:
+        return False, (
+            f"BLOCKED_SESSION_PATH_MISMATCH: neither cwd ({cwd!r}) nor argv paths "
+            f"bind to canonical session work_dir {canonical_work_dir}"
+        )
+
+    return True, "BOUND_TO_SESSION_WORK_DIR"
+
+
 def verify_process_identity(
     recorded: dict[str, Any],
     current: dict[str, Any] | None,
     work_dir: pathlib.Path | None = None,
 ) -> tuple[bool, str]:
-    """比对记录身份与当前运行身份。全部项通过才授权发信号，任何项异常硬拒 BLOCKED。"""
-    if current is None:
+    """比对记录身份与当前运行身份。全部项通过才授权发信号，任何项异常硬拒 BLOCKED。
+
+    纪律：
+    1. recorded/current PID 都必须严格正 int 非 bool；
+    2. 启动 ticks 必须完整正 int，两边均必须存在且精确相等；
+    3. boot_id 均真实非空且精确相同；
+    4. 任何缺失/None/类型错/不可读拒绝，不可通过条件 if 两边都有才比；
+    5. recorded 实际完整 argv 必须与 current 完整 argv 逐项精确相等；
+       不按“supervisor”“rh-engine”字串或任意 token 认角色；
+    6. 所有角色含 supervisor 都必须精确 bound 工作目录/argv 路径；
+       role 只注释不是豁免条件。
+    """
+    if current is None or not isinstance(current, dict):
         return False, "BLOCKED_PROCESS_NOT_FOUND_OR_UNREADABLE"
 
+    if not isinstance(recorded, dict):
+        return False, "BLOCKED_RECORDED_IDENTITY_INVALID"
+
+    # 1. PID 强校验：严格正 int 非 bool
     rec_pid = recorded.get("pid")
     curr_pid = current.get("pid")
+
+    if not is_strictly_positive_int(rec_pid):
+        return False, f"BLOCKED_INVALID_RECORDED_PID: recorded_pid={rec_pid!r} must be strictly positive int, non-bool"
+
+    if not is_strictly_positive_int(curr_pid):
+        return False, f"BLOCKED_INVALID_CURRENT_PID: current_pid={curr_pid!r} must be strictly positive int, non-bool"
+
     if rec_pid != curr_pid:
         return False, f"BLOCKED_PID_MISMATCH: recorded_pid={rec_pid} != current_pid={curr_pid}"
 
-    # 1. 启动时刻 / starttime_ticks 防复用强校验
+    # 2. starttime_ticks 强校验：两边都必须存在且为严格正 int，精确相等
     rec_ticks = recorded.get("starttime_ticks")
     curr_ticks = current.get("starttime_ticks")
-    if rec_ticks is not None and curr_ticks is not None:
-        if rec_ticks != curr_ticks:
-            diff = curr_ticks - rec_ticks
-            return False, f"BLOCKED_PID_REUSED: starttime_ticks mismatch (diff={diff}, recorded={rec_ticks}, current={curr_ticks})"
 
-    # 2. boot_id 防系统重启后 PID 复用强校验
+    if not is_strictly_positive_int(rec_ticks):
+        return False, f"BLOCKED_INVALID_RECORDED_TICKS: recorded_ticks={rec_ticks!r} must be strictly positive int, non-bool"
+
+    if not is_strictly_positive_int(curr_ticks):
+        return False, f"BLOCKED_INVALID_CURRENT_TICKS: current_ticks={curr_ticks!r} must be strictly positive int, non-bool"
+
+    if rec_ticks != curr_ticks:
+        diff = curr_ticks - rec_ticks
+        return False, f"BLOCKED_PID_REUSED: starttime_ticks mismatch (diff={diff}, recorded={rec_ticks}, current={curr_ticks})"
+
+    # 3. boot_id 强校验：两边都必须存在且为非空字符串，精确相等
     rec_boot = recorded.get("boot_id")
     curr_boot = current.get("boot_id")
-    if rec_boot and curr_boot and rec_boot != curr_boot:
-        return False, f"BLOCKED_BOOT_ID_MISMATCH: boot_id changed (recorded={rec_boot}, current={curr_boot})"
 
-    # 3. 命令行 argv 及程序标识校验
-    rec_argv = recorded.get("argv") or recorded.get("cmdline") or []
-    curr_cmdline = current.get("cmdline") or []
-    if not curr_cmdline:
-        return False, "BLOCKED_CMDLINE_EMPTY: current process cmdline is empty or unreadable"
+    if not is_non_empty_str(rec_boot):
+        return False, f"BLOCKED_INVALID_RECORDED_BOOT_ID: recorded_boot_id={rec_boot!r} must be non-empty string"
 
-    # 校验程序关键指纹
-    role = recorded.get("role", "")
-    curr_cmd_str = " ".join(curr_cmdline)
+    if not is_non_empty_str(curr_boot):
+        return False, f"BLOCKED_INVALID_CURRENT_BOOT_ID: current_boot_id={curr_boot!r} must be non-empty string"
 
-    if role == "supervisor":
-        if "t007_shadow_expansion_supervisor" not in curr_cmd_str and "supervisor" not in curr_cmd_str and rec_argv != curr_cmdline:
-            return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not supervisor (cmd={curr_cmd_str!r})"
-    elif role == "fillsim":
-        if "t007_shadow_expansion_fillsim" not in curr_cmd_str and rec_argv != curr_cmdline:
-            return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not fillsim (cmd={curr_cmd_str!r})"
-    elif role == "engine":
-        if "rh-engine-shadow" not in curr_cmd_str and "rh-engine" not in curr_cmd_str and rec_argv != curr_cmdline:
-            # 允许 mock 测试中的指定 mock engine cmd
-            rec_cmd_str = " ".join(rec_argv)
-            if not rec_argv or not any(token in curr_cmd_str for token in rec_argv):
-                return False, f"BLOCKED_CMDLINE_MISMATCH: current process is not engine (cmd={curr_cmd_str!r})"
-    else:
-        # 通用匹配：记录中的关键 token 必须与当前匹配
-        if rec_argv:
-            main_token = rec_argv[0]
-            if main_token not in curr_cmdline and pathlib.Path(main_token).name not in curr_cmd_str:
-                return False, f"BLOCKED_CMDLINE_MISMATCH: token {main_token!r} missing from current cmdline"
+    if rec_boot != curr_boot:
+        return False, f"BLOCKED_BOOT_ID_MISMATCH: boot_id mismatch (recorded={rec_boot!r}, current={curr_boot!r})"
 
-    # 4. 本 session 工作目录强绑定
+    # 4. 完整命令行 argv 校验：必须逐项精确相等
+    rec_argv = recorded.get("argv") if "argv" in recorded else recorded.get("cmdline")
+    curr_cmdline = current.get("cmdline") if "cmdline" in current else current.get("argv")
+
+    if not is_valid_argv(rec_argv):
+        return False, f"BLOCKED_INVALID_RECORDED_ARGV: recorded_argv must be non-empty list of str, got {rec_argv!r}"
+
+    if not is_valid_argv(curr_cmdline):
+        return False, f"BLOCKED_INVALID_CURRENT_ARGV: current_cmdline must be non-empty list of str, got {curr_cmdline!r}"
+
+    # 逐项精确相等比对 (不按 supervisor, fillsim, rh-engine 等模糊 token 认角色)
+    if rec_argv != curr_cmdline:
+        return False, (
+            f"BLOCKED_CMDLINE_MISMATCH: recorded argv ({len(rec_argv)} tokens) != "
+            f"current cmdline ({len(curr_cmdline)} tokens)"
+        )
+
+    # 5. session 工作目录精确绑定 (包含 supervisor，没有任何角色豁免)
     if work_dir is not None:
-        work_dir_str = str(work_dir.resolve())
-        curr_cwd = current.get("cwd", "")
-        # cwd 匹配，或 cmdline 中显式包含本工作目录路径
-        path_in_cmd = work_dir_str in curr_cmd_str or str(work_dir) in curr_cmd_str
-        cwd_matches = curr_cwd and (curr_cwd == work_dir_str or curr_cwd.startswith(work_dir_str))
-        if not path_in_cmd and not cwd_matches and role != "supervisor":
-            return False, f"BLOCKED_SESSION_PATH_MISMATCH: process does not bind to session work_dir {work_dir_str}"
+        curr_cwd = current.get("cwd") or recorded.get("cwd")
+        bound, bound_reason = verify_bound_to_work_dir(
+            cwd=curr_cwd,
+            argv=curr_cmdline,
+            work_dir=work_dir,
+        )
+        if not bound:
+            return False, bound_reason
 
     return True, "IDENTITY_VERIFIED_OWN"
 

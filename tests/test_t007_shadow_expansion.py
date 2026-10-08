@@ -1556,27 +1556,31 @@ def test_stop_identity_normal_own(tmp_path: pathlib.Path):
     work_dir = tmp_path / "normal_own"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+    sim_argv = ["nice", "-n", "19", "python3", str(work_dir / "t007_shadow_expansion_fillsim.py"), "--output", f"{work_dir}/fillsim.jsonl"]
+    eng_argv = ["nice", "-n", "19", "/path/rh-engine-shadow", "run", "--state-dir", f"{work_dir}/state"]
+
     reader = MockTestProcessIdentityReader(
         processes={
             101: {
                 "alive": True,
                 "starttime_ticks": 1000,
                 "boot_id": "boot-test-alpha",
-                "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+                "cmdline": list(sup_argv),
                 "cwd": str(work_dir),
             },
             102: {
                 "alive": True,
                 "starttime_ticks": 1005,
                 "boot_id": "boot-test-alpha",
-                "cmdline": ["nice", "-n", "19", "python3", "/path/t007_shadow_expansion_fillsim.py", "--output", f"{work_dir}/fillsim.jsonl"],
+                "cmdline": list(sim_argv),
                 "cwd": str(work_dir),
             },
             103: {
                 "alive": True,
                 "starttime_ticks": 1010,
                 "boot_id": "boot-test-alpha",
-                "cmdline": ["nice", "-n", "19", "/path/rh-engine-shadow", "run", "--state-dir", f"{work_dir}/state"],
+                "cmdline": list(eng_argv),
                 "cwd": str(work_dir),
             },
         },
@@ -1589,16 +1593,16 @@ def test_stop_identity_normal_own(tmp_path: pathlib.Path):
         "boot_id": "boot-test-alpha",
         "supervisor": {
             "pid": 101, "role": "supervisor", "starttime_ticks": 1000, "boot_id": "boot-test-alpha",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {
             "fillsim": {
                 "pid": 102, "role": "fillsim", "starttime_ticks": 1005, "boot_id": "boot-test-alpha",
-                "argv": ["python3", "t007_shadow_expansion_fillsim.py"], "cwd": str(work_dir),
+                "argv": list(sim_argv), "cwd": str(work_dir),
             },
             "engine": {
                 "pid": 103, "role": "engine", "starttime_ticks": 1010, "boot_id": "boot-test-alpha",
-                "argv": ["rh-engine-shadow"], "cwd": str(work_dir),
+                "argv": list(eng_argv), "cwd": str(work_dir),
             },
         },
     }
@@ -1620,6 +1624,8 @@ def test_stop_identity_pid_reused_blocked(tmp_path: pathlib.Path):
     work_dir = tmp_path / "reused_pid"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     # 模拟 PID 201 属于被复用的新进程 (starttime_ticks 变为 999999，原为 1000)
     reader = MockTestProcessIdentityReader(
         processes={
@@ -1627,7 +1633,7 @@ def test_stop_identity_pid_reused_blocked(tmp_path: pathlib.Path):
                 "alive": True,
                 "starttime_ticks": 999999,  # 复用特征
                 "boot_id": "boot-test-alpha",
-                "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+                "cmdline": list(sup_argv),
                 "cwd": str(work_dir),
             }
         },
@@ -1640,7 +1646,7 @@ def test_stop_identity_pid_reused_blocked(tmp_path: pathlib.Path):
         "boot_id": "boot-test-alpha",
         "supervisor": {
             "pid": 201, "role": "supervisor", "starttime_ticks": 1000, "boot_id": "boot-test-alpha",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1662,6 +1668,8 @@ def test_stop_identity_wrong_argv_blocked(tmp_path: pathlib.Path):
     work_dir = tmp_path / "wrong_argv"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     # 模拟 PID 301 正在运行 nitro / geth 进程，而非 supervisor
     reader = MockTestProcessIdentityReader(
         processes={
@@ -1682,7 +1690,7 @@ def test_stop_identity_wrong_argv_blocked(tmp_path: pathlib.Path):
         "boot_id": "boot-test-beta",
         "supervisor": {
             "pid": 301, "role": "supervisor", "starttime_ticks": 3000, "boot_id": "boot-test-beta",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1711,8 +1719,8 @@ def test_stop_identity_missing_identity_blocked(tmp_path: pathlib.Path):
 
     reader = MockTestProcessIdentityReader(
         processes={
-            401: {"alive": True, "starttime_ticks": 4000, "cmdline": ["python3", "fake"]},
-            402: {"alive": True, "starttime_ticks": 4005, "cmdline": ["python3", "fake"]},
+            401: {"alive": True, "starttime_ticks": 4000, "boot_id": "boot-id", "cmdline": ["python3", "fake"]},
+            402: {"alive": True, "starttime_ticks": 4005, "boot_id": "boot-id", "cmdline": ["python3", "fake"]},
         }
     )
 
@@ -1727,13 +1735,16 @@ def test_stop_identity_read_error_blocked(tmp_path: pathlib.Path):
     work_dir = tmp_path / "read_err"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     reader = MockTestProcessIdentityReader(
         processes={
             501: {
                 "alive": True,
                 "simulated_read_error": True,  # 模拟读取异常
                 "starttime_ticks": 5000,
-                "cmdline": ["python3", "t007_shadow_expansion_supervisor.py"],
+                "boot_id": "boot-test-gamma",
+                "cmdline": list(sup_argv),
             }
         }
     )
@@ -1744,7 +1755,7 @@ def test_stop_identity_read_error_blocked(tmp_path: pathlib.Path):
         "boot_id": "boot-test-gamma",
         "supervisor": {
             "pid": 501, "role": "supervisor", "starttime_ticks": 5000, "boot_id": "boot-test-gamma",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1767,6 +1778,8 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
     work_dir = tmp_path / "timeout_reverify"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     # --- 场景 1: 忽略 SIGTERM，KILL 前再核验通过，发 SIGKILL 成功 ---
     reader1 = MockTestProcessIdentityReader(
         processes={
@@ -1776,7 +1789,7 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
                 "ignore_sigkill": False,  # 响应 SIGKILL
                 "starttime_ticks": 6000,
                 "boot_id": "boot-test-delta",
-                "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+                "cmdline": list(sup_argv),
                 "cwd": str(work_dir),
             }
         },
@@ -1788,7 +1801,7 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
         "boot_id": "boot-test-delta",
         "supervisor": {
             "pid": 601, "role": "supervisor", "starttime_ticks": 6000, "boot_id": "boot-test-delta",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1811,14 +1824,13 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
         "ignore_sigterm": True,
         "starttime_ticks": 6000,
         "boot_id": "boot-test-delta",
-        "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+        "cmdline": list(sup_argv),
         "cwd": str(work_dir),
     }
     reader2 = MockTestProcessIdentityReader(processes={602: proc2}, boot_id="boot-test-delta")
 
     # 模拟在收到 SIGTERM 0.1s 后，原进程退出，PID 602 被新进程复用 (ticks 变 888888)
     def simulate_reused(pid, p):
-        # 进程变成复用进程
         p["starttime_ticks"] = 888888
         p["cmdline"] = ["/usr/bin/redis-server"]
     reader2.term_hook = simulate_reused
@@ -1829,7 +1841,7 @@ def test_stop_identity_term_timeout_reverify_before_kill_and_reused_abort(tmp_pa
         "boot_id": "boot-test-delta",
         "supervisor": {
             "pid": 602, "role": "supervisor", "starttime_ticks": 6000, "boot_id": "boot-test-delta",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1851,6 +1863,8 @@ def test_stop_identity_still_alive_after_kill_not_reported_terminated(tmp_path: 
     work_dir = tmp_path / "still_alive"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     # 模拟顽固进程，无视 SIGTERM 与 SIGKILL
     reader = MockTestProcessIdentityReader(
         processes={
@@ -1860,7 +1874,7 @@ def test_stop_identity_still_alive_after_kill_not_reported_terminated(tmp_path: 
                 "ignore_sigkill": True,  # 模拟僵尸或无法被杀的进程
                 "starttime_ticks": 7000,
                 "boot_id": "boot-test-epsilon",
-                "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+                "cmdline": list(sup_argv),
                 "cwd": str(work_dir),
             }
         },
@@ -1872,7 +1886,7 @@ def test_stop_identity_still_alive_after_kill_not_reported_terminated(tmp_path: 
         "boot_id": "boot-test-epsilon",
         "supervisor": {
             "pid": 701, "role": "supervisor", "starttime_ticks": 7000, "boot_id": "boot-test-epsilon",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1892,6 +1906,8 @@ def test_stop_identity_root85_stops_own_but_rejects_foreign(tmp_path: pathlib.Pa
     work_dir = tmp_path / "root85_foreign"
     work_dir.mkdir()
 
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
     # 模拟环境中存在 own 进程 (801) 和 foreign 进程 (802，如 shared gate / nitro / collector)
     reader = MockTestProcessIdentityReader(
         processes={
@@ -1899,7 +1915,7 @@ def test_stop_identity_root85_stops_own_but_rejects_foreign(tmp_path: pathlib.Pa
                 "alive": True,
                 "starttime_ticks": 8000,
                 "boot_id": "boot-test-root85",
-                "cmdline": ["python3", "/path/tools/chain_census/t007_shadow_expansion_supervisor.py", "--work-dir", str(work_dir)],
+                "cmdline": list(sup_argv),
                 "cwd": str(work_dir),
             },
             802: {
@@ -1920,7 +1936,7 @@ def test_stop_identity_root85_stops_own_but_rejects_foreign(tmp_path: pathlib.Pa
         "boot_id": "boot-test-root85",
         "supervisor": {
             "pid": 801, "role": "supervisor", "starttime_ticks": 8000, "boot_id": "boot-test-root85",
-            "argv": ["python3", "t007_shadow_expansion_supervisor.py"], "cwd": str(work_dir),
+            "argv": list(sup_argv), "cwd": str(work_dir),
         },
         "children": {},
     }
@@ -1943,6 +1959,288 @@ def test_stop_identity_root85_stops_own_but_rejects_foreign(tmp_path: pathlib.Pa
     assert 801 in dispatched_pids
     assert 802 not in dispatched_pids, "严禁向未授权的 foreign 进程 802 派发任何信号！"
     assert reader.is_alive(802) is True, "foreign 进程 802 必须继续存活！"
+
+
+# -------------------------------------------------------------------------
+# 补充强化反例测试 (按照第二轮要求清单精准覆盖)
+# -------------------------------------------------------------------------
+
+def test_stop_identity_missing_ticks_blocked(tmp_path: pathlib.Path):
+    """测试缺失 starttime_ticks (无论是 recorded 还是 current)，坚决拒绝并不发信号。"""
+    work_dir = tmp_path / "missing_ticks"
+    work_dir.mkdir()
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
+    # 场景 A: recorded 缺少 ticks
+    reader_a = MockTestProcessIdentityReader(
+        processes={
+            901: {"alive": True, "starttime_ticks": 9000, "boot_id": "boot-test", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="boot-test",
+    )
+    id_payload_a = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test",
+        "supervisor": {"pid": 901, "role": "supervisor", "starttime_ticks": None, "boot_id": "boot-test", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_a), encoding="utf-8")
+    res_a = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_a)
+    assert res_a["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_RECORDED_TICKS" in res_a["results"][0]["reason"]
+    assert len(reader_a.signals_dispatched) == 0
+
+    # 场景 B: current 缺少 ticks
+    reader_b = MockTestProcessIdentityReader(
+        processes={
+            902: {"alive": True, "starttime_ticks": None, "boot_id": "boot-test", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="boot-test",
+    )
+    id_payload_b = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test",
+        "supervisor": {"pid": 902, "role": "supervisor", "starttime_ticks": 9002, "boot_id": "boot-test", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_b), encoding="utf-8")
+    res_b = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_b)
+    assert res_b["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_CURRENT_TICKS" in res_b["results"][0]["reason"]
+    assert len(reader_b.signals_dispatched) == 0
+
+
+def test_stop_identity_missing_boot_id_blocked(tmp_path: pathlib.Path):
+    """测试 boot_id 缺失或为空串 (无论是 recorded 还是 current)，坚决拒绝并不发信号。"""
+    work_dir = tmp_path / "missing_boot"
+    work_dir.mkdir()
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
+    # 场景 A: recorded 缺少 boot_id
+    reader_a = MockTestProcessIdentityReader(
+        processes={
+            911: {"alive": True, "starttime_ticks": 9110, "boot_id": "boot-test-911", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="boot-test-911",
+    )
+    id_payload_a = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test-911",
+        "supervisor": {"pid": 911, "role": "supervisor", "starttime_ticks": 9110, "boot_id": "", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_a), encoding="utf-8")
+    res_a = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_a)
+    assert res_a["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_RECORDED_BOOT_ID" in res_a["results"][0]["reason"]
+    assert len(reader_a.signals_dispatched) == 0
+
+    # 场景 B: current 缺少 boot_id
+    reader_b = MockTestProcessIdentityReader(
+        processes={
+            912: {"alive": True, "starttime_ticks": 9120, "boot_id": "", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="",
+    )
+    id_payload_b = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test-912",
+        "supervisor": {"pid": 912, "role": "supervisor", "starttime_ticks": 9120, "boot_id": "boot-test-912", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_b), encoding="utf-8")
+    res_b = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_b)
+    assert res_b["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_CURRENT_BOOT_ID" in res_b["results"][0]["reason"]
+    assert len(reader_b.signals_dispatched) == 0
+
+
+def test_stop_identity_bool_pid_and_ticks_blocked(tmp_path: pathlib.Path):
+    """测试 PID 或 ticks 为 bool 类型（如 True/False），必须严格识别并拒绝，严禁把 bool 当 int 穿透。"""
+    work_dir = tmp_path / "bool_identity"
+    work_dir.mkdir()
+    sup_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+
+    # 场景 A: PID 为 True (bool)
+    reader_a = MockTestProcessIdentityReader(
+        processes={
+            1: {"alive": True, "starttime_ticks": 9200, "boot_id": "boot-test", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="boot-test",
+    )
+    id_payload_a = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test",
+        "supervisor": {"pid": True, "role": "supervisor", "starttime_ticks": 9200, "boot_id": "boot-test", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_a), encoding="utf-8")
+    res_a = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_a)
+    assert res_a["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_RECORDED_PID" in res_a["results"][0]["reason"]
+    assert len(reader_a.signals_dispatched) == 0
+
+    # 场景 B: starttime_ticks 为 True (bool)
+    reader_b = MockTestProcessIdentityReader(
+        processes={
+            921: {"alive": True, "starttime_ticks": True, "boot_id": "boot-test", "cmdline": list(sup_argv), "cwd": str(work_dir)}
+        },
+        boot_id="boot-test",
+    )
+    id_payload_b = {
+        "version": "1.0", "work_dir": str(work_dir), "boot_id": "boot-test",
+        "supervisor": {"pid": 921, "role": "supervisor", "starttime_ticks": True, "boot_id": "boot-test", "argv": list(sup_argv), "cwd": str(work_dir)},
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload_b), encoding="utf-8")
+    res_b = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader_b)
+    assert res_b["status"] == "BLOCKED_OR_FAILED"
+    assert "BLOCKED_INVALID_RECORDED_TICKS" in res_b["results"][0]["reason"]
+    assert len(reader_b.signals_dispatched) == 0
+
+
+def test_stop_identity_supervisor_another_run_blocked(tmp_path: pathlib.Path):
+    """测试 supervisor 属于另一个 run 目录，坚决拒绝，role 只是注释绝不是豁免条件！"""
+    work_dir1 = tmp_path / "T007_run1"
+    work_dir2 = tmp_path / "T007_run2"
+    work_dir1.mkdir()
+    work_dir2.mkdir()
+
+    # supervisor 绑定的是 run2 的路径
+    sup_argv_run2 = ["python3", str(work_dir2 / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir2)]
+
+    reader = MockTestProcessIdentityReader(
+        processes={
+            931: {
+                "alive": True,
+                "starttime_ticks": 9300,
+                "boot_id": "boot-test",
+                "cmdline": list(sup_argv_run2),
+                "cwd": str(work_dir2),
+            }
+        },
+        boot_id="boot-test",
+    )
+
+    # 试图从 run1 中去 stop 它
+    id_payload = {
+        "version": "1.0",
+        "work_dir": str(work_dir1),
+        "boot_id": "boot-test",
+        "supervisor": {
+            "pid": 931, "role": "supervisor", "starttime_ticks": 9300, "boot_id": "boot-test",
+            "argv": list(sup_argv_run2), "cwd": str(work_dir2),
+        },
+        "children": {},
+    }
+    (work_dir1 / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
+
+    res = execute_own_stop(work_dir=work_dir1, timeout_s=1.0, reader=reader)
+    assert res["status"] == "BLOCKED_OR_FAILED"
+    assert res["blocked_count"] == 1
+    assert "BLOCKED_SESSION_PATH_MISMATCH" in res["results"][0]["reason"]
+    assert len(reader.signals_dispatched) == 0, "跨 session run 的 supervisor 绝不豁免！"
+
+
+def test_stop_identity_path_same_prefix_rejected(tmp_path: pathlib.Path):
+    """测试同前缀目录 (如 T007_run2 冒充 T007_run) 必须严格基于路径组件拒绝，绝不用 startswith 放行！"""
+    base = tmp_path / "census_work"
+    base.mkdir()
+    run1 = base / "T007_run"
+    run2 = base / "T007_run2"
+    run1.mkdir()
+    run2.mkdir()
+
+    sup_argv_run2 = ["python3", str(run2 / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(run2)]
+
+    reader = MockTestProcessIdentityReader(
+        processes={
+            941: {
+                "alive": True,
+                "starttime_ticks": 9400,
+                "boot_id": "boot-test",
+                "cmdline": list(sup_argv_run2),
+                "cwd": str(run2),
+            }
+        },
+        boot_id="boot-test",
+    )
+
+    # 在 run1 中试图停止
+    id_payload = {
+        "version": "1.0",
+        "work_dir": str(run1),
+        "boot_id": "boot-test",
+        "supervisor": {
+            "pid": 941, "role": "supervisor", "starttime_ticks": 9400, "boot_id": "boot-test",
+            "argv": list(sup_argv_run2), "cwd": str(run2),
+        },
+        "children": {},
+    }
+    (run1 / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
+
+    res = execute_own_stop(work_dir=run1, timeout_s=1.0, reader=reader)
+    assert res["status"] == "BLOCKED_OR_FAILED"
+    assert res["blocked_count"] == 1
+    assert "BLOCKED_SESSION_PATH_MISMATCH" in res["results"][0]["reason"]
+    assert len(reader.signals_dispatched) == 0, "同前缀目录冒充必须被精确拦截！"
+
+
+def test_stop_identity_argv_generic_python_and_role_token_mismatch(tmp_path: pathlib.Path):
+    """测试仅包含通用 python3 或含 supervisor/engine 模糊字串但 argv 并不逐项精确相等，坚决拒绝！"""
+    work_dir = tmp_path / "generic_python"
+    work_dir.mkdir()
+
+    rec_argv = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir)]
+    # current cmdline 包含同样的 python3 和 "supervisor"，但多了一个 --evil 选项或参数不同
+    curr_cmdline = ["python3", str(work_dir / "t007_shadow_expansion_supervisor.py"), "--work-dir", str(work_dir), "--evil-extra"]
+
+    reader = MockTestProcessIdentityReader(
+        processes={
+            951: {
+                "alive": True,
+                "starttime_ticks": 9500,
+                "boot_id": "boot-test",
+                "cmdline": curr_cmdline,
+                "cwd": str(work_dir),
+            }
+        },
+        boot_id="boot-test",
+    )
+
+    id_payload = {
+        "version": "1.0",
+        "work_dir": str(work_dir),
+        "boot_id": "boot-test",
+        "supervisor": {
+            "pid": 951, "role": "supervisor", "starttime_ticks": 9500, "boot_id": "boot-test",
+            "argv": rec_argv, "cwd": str(work_dir),
+        },
+        "children": {},
+    }
+    (work_dir / "own_identity.json").write_text(json.dumps(id_payload), encoding="utf-8")
+
+    res = execute_own_stop(work_dir=work_dir, timeout_s=1.0, reader=reader)
+    assert res["status"] == "BLOCKED_OR_FAILED"
+    assert res["blocked_count"] == 1
+    assert "BLOCKED_CMDLINE_MISMATCH" in res["results"][0]["reason"]
+    assert len(reader.signals_dispatched) == 0
+
+
+def test_stop_identity_capture_read_error_no_fallback(tmp_path: pathlib.Path):
+    """测试 capture_identity 遇到读取异常或信息不全时，绝不 fallback 到 expected_argv 或虚假 ticks，必须抛错！"""
+    reader = MockTestProcessIdentityReader(processes={})
+
+    # 1. 进程不存在，严禁生成假 ticks 与 fallback expected_argv
+    with pytest.raises(RuntimeError) as exc_info1:
+        reader.capture_identity(pid=961, role="supervisor", expected_argv=["python3", "fake.py"], cwd="/tmp")
+    assert "FAIL_CLOSED_CAPTURE_IDENTITY_FAILED" in str(exc_info1.value)
+
+    # 2. 进程存在但缺少 starttime_ticks
+    reader.processes[962] = {"alive": True, "starttime_ticks": None, "boot_id": "boot-id", "cmdline": ["python3", "ok.py"]}
+    with pytest.raises(RuntimeError) as exc_info2:
+        reader.capture_identity(pid=962, role="fillsim", expected_argv=["python3", "ok.py"])
+    assert "invalid starttime_ticks" in str(exc_info2.value)
+
+    # 3. 进程存在但模拟读取抛出异常
+    reader.processes[963] = {"alive": True, "simulated_read_error": True}
+    with pytest.raises(Exception):
+        reader.capture_identity(pid=963, role="engine")
 
 
 def test_stop_identity_degeneracy_reporting(tmp_path: pathlib.Path):

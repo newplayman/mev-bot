@@ -1,0 +1,1 @@
+父路径核查更正18:07:41Z：首次ops/t2/census/T007_shadow_expansion/stopidentity交付实际存在，文件名DELIVERY_MANIFEST.json/REPORT-STOPIDENTITY.md。父按另两个错误basename推断B根路径已撤回，不用移动/复制原件；新attempt2按新spec交正确ops目录即可。失败依据仅必填startticks/boot缺失跳过、supervisor豁免session、宽argv和prefix路径，不把文件名变化当失败。保留原件不删。
