@@ -154,3 +154,8 @@
 
 ---
 *报告结束。本报告严格遵循前台离线、零删除、零网络、零外部命令原则，结论完全由判据变量与数值计算动态装配。*
+
+
+## 二级独立验收限定 2026-10-08T06:45:46.348561+00:00
+
+主代理逐项重建实际base/ext pair_index过滤与元数据值，均精确相同；两variant各22index条目、75结构组合，base元数据56池、ext57池。联合白名单实际49条，是57解析池与源白名单交集，8解析池不在白名单；不能宣称57池完整准入。baseline variant有index引用缺元数据的风险，未认证runtime输入可用。十个单声明对watchlist各2pool、1组合，metadata逐值与ext源相同；whitelist仍源交集，后续实际运行必须准入校验。保留4/4旧声明seed只说明结构成员资格，不复现7次模拟成功。工具源码check_git9c_token_normalization读取工作树radar不是gitshow9c、状态字符串不能证明9c源身份；硬编码SUBSET_EXTENSION_VERIFIED和冲突firstentry等泛用判断不采。当前fullkeys627→628、shared627的11项仅加池是当前输入实算事实，不扩展为通用验证器。所有变体仅离线暂存NOT_RUNTIME_CERTIFIED，未部署。
