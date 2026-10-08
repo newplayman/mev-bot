@@ -20,11 +20,13 @@
 
 ## 分页完成证明
 
-核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。每个页面保存来源 alias、pool request ID、输入/输出游标、条数、首尾事件键和页摘要；事件按规范化 `(txHash, integer(logIndex), blockHash)` 去重（hex/decimal index 等价）。同一键的 address/topics/data/block 内容冲突则记 dispute，不静默覆盖。raw 页保留 provider 原数据；cutoff 之后或 pair 创建块之前的日志排除统计。完成标志要求 cursor 自然耗尽、Blockscout 已索引 head 的证据不低于冻结 cutoff，且窗口内每条日志具有 block number；没有索引头证据就只能列覆盖不足。页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
+核心模块 `research/base/blockscout_census.py` 只处理由 pool adapter 返回的页，不自行联网或维护第二套计数。延迟执行的 v2 与 Etherscan 兼容 adapter 调用 T005 `get_blockscout_logs(..., return_meta=True)`；每个页面保存 provider alias、统一 ledger 的 request ID / attempt ID、输入/输出游标、条数、首尾事件键和页摘要。事件按规范化 `(txHash, integer(logIndex), blockHash)` 去重（hex/decimal index 等价）。同一键的 address/topics/data/block 内容冲突则记 dispute，不静默覆盖。raw 页保留 provider 原数据；cutoff 之后或 pair 创建块之前、以及非目标 topic 的日志排除统计。完成标志要求 cursor 自然耗尽、Blockscout 已索引 head 的证据不低于冻结 cutoff、cutoff block hash 已核实，且窗口内每条日志具有 block number；没有上述证据就只能列覆盖不足。页数上限、游标循环、错误、坏日志与空页带游标均是未完成状态。
 
 扫描冻结一个 cutoff block。报告须保存 cutoff block number/hash、pair 创建块、扫描 spec/hash、每个来源的 raw page 与 cursor、断点以及 Blockscout 的索引头证据。任何超过 cutoff 的页面结果保留在 raw 页并排除统计。兼容端点按 address+topic+block range 窗口读取，v2 按地址逆序游标翻页；二者须提交相同过滤器 fingerprint，并逐条比较规范化事件键及 address/topics/data/block payload。不同就列 dispute 并保留双方结果，不能取并集宣称完整。Blockscout API v2 若缺 blockHash，不能由本地合成；该来源须经统一客户端以交易 receipt 原始日志补全并带来源关联，或把对账判为证据不足。
 
 在事件抓取前先用同一 pool 核验 Blockscout chain/head、pair list 与 factory `PairCreated` 原始日志；对当前 factory 与官方历史部署地址及浏览器创建记录做审查。索引服务的头块滞后和最后已索引块必须进入 coverage manifest。Graph 免费档只可交叉核计数；若需要 The Graph API key，报告 `[NEED-APPROVAL]`，由用户自行申请，不注册、不付费。
+
+执行入口先用 `python3 research/base/blockscout_census.py --preflight` 校验外置 91-pair inventory、T-003b 输出盘用量与 5 GB 任务上限，不产生网络流量。预估请求量在 T-005 对 Blockscout span/page 实测前保持 unknown；初始 API 预算为 3,000 次，可带 checkpoint 续跑，不能因首轮预算提前宣告不可行。完成 proof 由 `write_scan_proof` 写入 `base-research-data/T-003b/` 的 raw page JSONL 和 coverage manifest；不覆盖同名既有 run，并在每次写入前核算 5 GB 上限。
 
 ## 解码与分析输出要求
 
@@ -44,7 +46,8 @@
 ## 当前交付检查点
 
 - [x] 官方 API 与部署来源研究完成。
-- [x] mock 分页核心已写，支持 request ID 留痕、自然耗尽证明、重复 cursor 停止与来源 dispute。
+- [x] mock 分页/解码/竞争者画像核心已写，支持 pool request/attempt ID 留痕、cutoff/head 完成证明、重复 cursor 停止、来源 payload dispute、priced 子集分位数与 sample 分母。
+- [x] `--preflight` CLI 验证外置 91-pair 输入和 5 GB 预算；不会访问网络。
 - [ ] T-005 pool adapter 覆盖 `module=logs&action=getLogs` 与完整 v2 `next_page_params` 并通过；通过前不发正式 API/RPC 请求。
 - [ ] 冻结 cutoff 并核实 factory/旧版本部署历史。
 - [ ] 91 pair 全历史扫描、二来源争议清单与六问结论。
