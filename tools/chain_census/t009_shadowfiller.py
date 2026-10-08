@@ -1882,6 +1882,7 @@ class ShadowFillerRuntime:
         failure_reason = None
         evidence_path = self.out_dir / "runtime_evidence.jsonl"
         gaps_path = self.out_dir / "sampling_gaps.jsonl"
+        current_block_context: Optional[Dict[str, Any]] = None
         with open(eval_log_path, "a", encoding="utf-8") as f_out, \
              open(evidence_path, "a", encoding="utf-8") as f_evidence, \
              open(gaps_path, "a", encoding="utf-8") as f_gaps:
@@ -1918,6 +1919,8 @@ class ShadowFillerRuntime:
                     b_num = int(head["number"], 16)
                     b_hash = str(head["hash"]).lower()
                     b_ts = int(head["timestamp"], 16)
+                    current_block_context = {"block_number": b_num, "block_hash": b_hash,
+                        "block_timestamp": b_ts, "complete": False}
                     if b_num <= last_block_number:
                         raise RuntimeError(f"NEWHEAD_NOT_MONOTONIC:{b_num}<={last_block_number}")
                     last_block_number = b_num
@@ -1957,6 +1960,10 @@ class ShadowFillerRuntime:
                             break
                         pending_api_orders.pop(order_hash, None)
                     if failure_reason is not None:
+                        f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                            "status": "SAMPLING_GAP", "reason": failure_reason,
+                            "epoch": time.time()}, ensure_ascii=False) + "\n")
+                        f_evidence.flush()
                         f_gaps.flush()
                         break
                     # Query nonce bitmap each block; used orders exit before quote evaluation.
@@ -1986,6 +1993,10 @@ class ShadowFillerRuntime:
                             "block_hash": b_hash, "reason": failure_reason,
                             "raw_pool_errors": hard_rpc_failures}, ensure_ascii=False) + "\n")
                         f_gaps.flush()
+                        f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                            "status": "SAMPLING_GAP", "reason": failure_reason,
+                            "raw_pool_errors": hard_rpc_failures, "epoch": time.time()}, ensure_ascii=False) + "\n")
+                        f_evidence.flush()
                         break
                     f_events = self._fill_events(b_num, b_hash)
                     records = self.queue.evaluate_block(block_number=b_num, block_hash=b_hash,
@@ -2007,6 +2018,12 @@ class ShadowFillerRuntime:
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
                     f_out.flush(); f_evidence.flush()
                     self.eval_records.extend(records)
+                    current_block_context["complete"] = True
+                    f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                        "status": "COMPLETE", "evaluation_count": len(records),
+                        "active_order_count": len(active), "pool_failure_count": len(pool_failures),
+                        "epoch": time.time()}, ensure_ascii=False) + "\n")
+                    f_evidence.flush()
                     # Start the validity clock only after a full canonical head,
                     # order/nonce/quote/Fill pass and durable JSONL flush.
                     if valid_window_start_epoch is None:
@@ -2015,6 +2032,11 @@ class ShadowFillerRuntime:
                     failure_reason = f"SAMPLING_GAP:{type(exc).__name__}:{exc}"
                     f_gaps.write(json.dumps({"epoch": time.time(), "reason": failure_reason}, ensure_ascii=False) + "\n")
                     f_gaps.flush()
+                    if current_block_context is not None and not current_block_context.get("complete"):
+                        f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                            "status": "SAMPLING_GAP", "reason": failure_reason,
+                            "epoch": time.time()}, ensure_ascii=False) + "\n")
+                        f_evidence.flush()
                     break
         try:
             self.head_stream.close()

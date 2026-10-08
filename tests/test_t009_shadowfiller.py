@@ -775,7 +775,11 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
         assert result["valid_window_seconds"] < result["valid_window_target_seconds"]
         assert (out_dir / "runtime_evidence.jsonl").exists()
         assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
-        assert "resolved_status\": \"VERIFIED" in (out_dir / "runtime_evidence.jsonl").read_text()
+        evidence_rows = [json.loads(line) for line in (out_dir / "runtime_evidence.jsonl").read_text().splitlines()]
+        assert any(row.get("resolved_status") == "VERIFIED" for row in evidence_rows)
+        assert evidence_rows[-1]["type"] == "block_footer"
+        assert evidence_rows[-1]["status"] == "COMPLETE"
+        assert evidence_rows[-1]["complete"] is True
     finally:
         api_server.shutdown(); rpc_server.shutdown()
 
