@@ -93,7 +93,7 @@ def main() -> None:
     tests = DELIVERY / "tests.stdout.txt"
     if not tests.is_file(): raise SystemExit(f"MISSING_ACTUAL_TEST_STDOUT:{tests}")
     test_output = tests.read_text(encoding="utf-8")
-    test_result = next((line.strip() for line in reversed(test_output.splitlines())
+    test_result = next((line.strip().strip("= ").strip() for line in reversed(test_output.splitlines())
                         if line.strip().startswith("=" ) and " passed" in line), "TEST_RESULT_NOT_FOUND")
     tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     candidate = {
