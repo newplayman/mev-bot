@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""
+Deterministic Unit and Integration Tests for T066 Lending Topics Audit.
+Strictly FOREGROUND ONLY:
+- Zero network / RPC / HTTP calls
+- Zero file deletion (No unlink / rmtree / remove / TemporaryDirectory cleanup)
+- Retain fixtures with mkdtemp under external TMPDIR
+- Tests topic mutation, address mismatch, bool, nonhex, wrong topic length,
+  missing indexed ABI, malformed amounts, degenerate metrics, and cross-chain contrast.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+from typing import Any, Dict
+
+import pytest
+from Crypto.Hash import keccak
+
+from tools.chain_census.t066_lendingtopics import (
+    CANONICAL_MORPHO_SIGNATURES,
+    assemble_conclusions_and_verdicts,
+    build_evidence_ladder,
+    compute_ethereum_keccak256,
+    decode_morpho_raw_log,
+    parse_bsc_crosschain_contrast,
+    parse_contracts_morpho,
+    parse_report_t005i,
+    parse_topics_morpho,
+    run_audit,
+)
+
+ROOT = Path(__file__).resolve().parent
+CONTRACTS_FILE = ROOT / "config" / "contracts.toml"
+TOPICS_FILE = ROOT / "config" / "topics.toml"
+BSC_WHITELIST_FILE = ROOT / "config" / "bsc_http_whitelist.toml"
+ARTIFACTS_REPORT_T005I = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/REPORT-T005i.md")
+
+
+def test_keccak256_canonical_vs_sha3():
+    """Verifies Ethereum Keccak-256 strictly diverges from NIST sha3_256."""
+    sig = "Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)"
+    eth_keccak = compute_ethereum_keccak256(sig)
+
+    h_nist = hashlib.sha3_256(sig.encode("utf-8")).hexdigest()
+    nist_sha3 = "0x" + h_nist
+
+    # Ethereum Keccak-256 is NOT NIST SHA3-256
+    assert eth_keccak != nist_sha3, f"Ethereum keccak must diverge from NIST sha3_256: {eth_keccak} vs {nist_sha3}"
+    assert eth_keccak == "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+
+
+def test_nine_morpho_signatures_exact_match():
+    """Verifies all nine Morpho canonical event signatures match config/topics.toml."""
+    summary, rows = parse_topics_morpho(TOPICS_FILE)
+    assert summary["status"] == "PARSED"
+    assert len(rows) == 9, f"Expected 9 Morpho event rows, got {len(rows)}"
+
+    for row in rows:
+        assert row["match_exact"] is True, f"Mismatch in {row['key']}: {row['configured_hash']} != {row['computed_keccak256']}"
+        assert row["char_diff_count"] == 0
+
+
+def test_contracts_morpho_address_and_no_blind_trust():
+    """Verifies contracts.toml morpho_blue parsing and enforcement of no blind trust on comments."""
+    meta = parse_contracts_morpho(CONTRACTS_FILE)
+    assert meta["status"] == "PARSED"
+    assert meta["address"] == "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    assert meta["line_number"] == 92
+    assert meta["auditor_verified_comment"] is True
+    # Rule: Comments saying main reviewed are not independent current chain proof
+    assert meta["independent_current_chain_verified"] is False
+
+
+def test_bsc_crosschain_contrast_and_venus_isolation():
+    """Verifies BSC Venus is isolated and does not become RH Morpho address."""
+    rh_morpho = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    contrast = parse_bsc_crosschain_contrast(BSC_WHITELIST_FILE, rh_morpho)
+    assert contrast["status"] == "PARSED"
+    assert contrast["venus_liquidate_borrow_list"] == []
+    assert contrast["candidate_crusdt"] == "0xef6d459fe81c3ed53d292c936b2df5a8084975de"
+    assert contrast["overlap_with_rh"] is False
+    assert contrast["isolation_verified"] is True
+
+
+def test_report_t005i_short_window_interpretation():
+    """Verifies REPORT-T005i parses 5000-block window and enforces not zero chain activity."""
+    if ARTIFACTS_REPORT_T005I.exists():
+        report_meta = parse_report_t005i(ARTIFACTS_REPORT_T005I)
+        assert report_meta["status"] == "PARSED"
+        assert report_meta["liquidate_count"] == 0
+        assert report_meta["window_blocks"] == 5000
+        assert report_meta["window_seconds"] == 509
+        # Rule: missing / 0 in short window is UNKNOWN, not zero activity
+        assert report_meta["is_zero_activity_for_chain"] is False
+
+
+def test_decoder_valid_liquidate_log():
+    """Verifies deterministic decoder successfully parses valid Liquidate event log."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    market_id = "0x" + "11" * 32
+    caller = "0x" + "00" * 12 + "22" * 20
+    borrower = "0x" + "00" * 12 + "33" * 20
+    liquidate_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+
+    # Data: 5 words (repaidAssets=1000, repaidShares=900, seizedAssets=1200, badDebtAssets=0, badDebtShares=0)
+    w1 = hex(1000)[2:].zfill(64)
+    w2 = hex(900)[2:].zfill(64)
+    w3 = hex(1200)[2:].zfill(64)
+    w4 = hex(0)[2:].zfill(64)
+    w5 = hex(0)[2:].zfill(64)
+    data = "0x" + w1 + w2 + w3 + w4 + w5
+
+    log = {
+        "address": morpho_addr,
+        "topics": [liquidate_topic, market_id, caller, borrower],
+        "data": data,
+    }
+
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is True
+    assert res["error_code"] is None
+    decoded = res["decoded"]
+    assert decoded["event_name"] == "Liquidate"
+    assert decoded["repaidAssets"] == 1000
+    assert decoded["repaidShares"] == 900
+    assert decoded["seizedAssets"] == 1200
+    assert decoded["badDebtAssets"] == 0
+    assert decoded["badDebtShares"] == 0
+
+
+def test_decoder_topic_mutation():
+    """Verifies decoder detects mutated or corrupted topic0."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    mutated_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e42"  # mutated last nibble
+    log = {
+        "address": morpho_addr,
+        "topics": [mutated_topic, "0x" + "00" * 32, "0x" + "00" * 32, "0x" + "00" * 32],
+        "data": "0x" + "00" * 160,
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "TOPIC_MUTATION_OR_UNKNOWN"
+
+
+def test_decoder_address_mismatch():
+    """Verifies decoder rejects emitter not on the allowlist (e.g. random or BSC address)."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    bsc_crusdt = "0xef6d459fe81c3ed53d292c936b2df5a8084975de"
+    liquidate_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+
+    log = {
+        "address": bsc_crusdt,
+        "topics": [liquidate_topic, "0x" + "00" * 32, "0x" + "00" * 32, "0x" + "00" * 32],
+        "data": "0x" + "00" * 160,
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "ADDRESS_MISMATCH"
+
+
+def test_decoder_nonhex_values():
+    """Verifies decoder rejects non-hex characters in topics and data safely without crashing."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    nonhex_topic = "0xGG" + "00" * 31  # invalid hex GG
+    log = {
+        "address": morpho_addr,
+        "topics": [nonhex_topic],
+        "data": "0x00",
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "NONHEX_TOPIC"
+
+    # Nonhex in data
+    liquidate_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    log_nonhex_data = {
+        "address": morpho_addr,
+        "topics": [liquidate_topic, "0x" + "00" * 32, "0x" + "00" * 32, "0x" + "00" * 32],
+        "data": "0xZZ" + "00" * 159,
+    }
+    res2 = decode_morpho_raw_log(log_nonhex_data, morpho_addr)
+    assert res2["success"] is False
+    assert res2["error_code"] == "NONHEX_DATA"
+
+
+def test_decoder_wrong_topic_length():
+    """Verifies decoder rejects topics that are not exactly 32 bytes (66 hex chars with 0x)."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    short_topic = "0x1234"  # too short
+    log = {
+        "address": morpho_addr,
+        "topics": [short_topic],
+        "data": "0x",
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "WRONG_TOPIC_LENGTH"
+
+
+def test_decoder_missing_indexed_abi():
+    """Verifies decoder rejects logs missing expected indexed topic parameters."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    liquidate_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+
+    # Liquidate requires 4 topics: topic0 + id + caller + borrower
+    # Provide only 2 topics
+    log = {
+        "address": morpho_addr,
+        "topics": [liquidate_topic, "0x" + "11" * 32],
+        "data": "0x" + "00" * 160,
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "MISSING_INDEXED_ABI"
+
+
+def test_decoder_malformed_amounts_and_truncated_data():
+    """Verifies decoder rejects data whose length is insufficient for the ABI fields."""
+    morpho_addr = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    liquidate_topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+
+    # Liquidate requires 320 hex chars (5 words)
+    # Provide truncated data of only 64 chars
+    log = {
+        "address": morpho_addr,
+        "topics": [liquidate_topic, "0x" + "11" * 32, "0x" + "22" * 32, "0x" + "33" * 32],
+        "data": "0x" + "00" * 32,
+    }
+    res = decode_morpho_raw_log(log, morpho_addr)
+    assert res["success"] is False
+    assert res["error_code"] == "MALFORMED_DATA_LENGTH"
+
+
+def test_degenerate_metric_detection():
+    """Verifies that undersized samples or zero denominators trigger DEGENERATE detection."""
+    contracts_meta = {"address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010", "line_number": 92}
+    topic_summary = {"status": "PARSED"}
+    empty_topic_rows = []  # n = 0 -> degenerate!
+    bsc_contrast = {"venus_liquidate_borrow_list": [], "overlap_with_rh": False, "isolation_verified": True}
+    report_meta = {"window_blocks": 50, "liquidate_count": 0}  # n=50 < 100 -> degenerate!
+    ladder = {
+        "level1_topic_match": {"diff_metric": 0},
+    }
+
+    conclusions = assemble_conclusions_and_verdicts(
+        contracts_meta, topic_summary, empty_topic_rows, bsc_contrast, report_meta, ladder
+    )
+
+    assert conclusions["degenerate_detected"] is True
+    assert len(conclusions["degenerate_metrics"]) == 2
+    metrics = [d["metric"] for d in conclusions["degenerate_metrics"]]
+    assert "topic_match_ratio" in metrics
+    assert "block_window_sample" in metrics
+
+
+def test_anti_fabrication_zero_file_deletion_compliance():
+    """
+    Static code analysis self-test via Python AST:
+    Verifies neither the script nor this test file invokes prohibited file deletion routines:
+    unlink, rmtree, remove, rmdir, or TemporaryDirectory.
+    """
+    import ast
+
+    forbidden_call_names = {"unlink", "remove", "rmtree", "rmdir", "TemporaryDirectory"}
+
+    files_to_check = [
+        ROOT / "tools" / "chain_census" / "t066_lendingtopics.py",
+        ROOT / "test_t066_lendingtopics.py",
+    ]
+
+    for fpath in files_to_check:
+        assert fpath.exists(), f"File {fpath} must exist"
+        tree = ast.parse(fpath.read_text(encoding="utf-8"), filename=str(fpath))
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                call_name = ""
+                if isinstance(node.func, ast.Name):
+                    call_name = node.func.id
+                elif isinstance(node.func, ast.Attribute):
+                    call_name = node.func.attr
+                assert call_name not in forbidden_call_names, (
+                    f"Forbidden file deletion call '{call_name}' invoked at {fpath}:{node.lineno}"
+                )
+
+
+
+def test_full_pipeline_audit_execution_and_external_tmpdir():
+    """
+    Executes the full run_audit pipeline and ensures any temporary scratch directory
+    is created under external TMPDIR via mkdtemp and retained (no deletion).
+    """
+    # Create persistent test scratch dir with mkdtemp under system temp
+    scratch_dir = Path(tempfile.mkdtemp(prefix="t066_test_fixtures_"))
+    assert scratch_dir.exists()
+
+    inventory = run_audit(
+        contracts_file=CONTRACTS_FILE,
+        topics_file=TOPICS_FILE,
+        bsc_whitelist_file=BSC_WHITELIST_FILE,
+        report_t005i_file=ARTIFACTS_REPORT_T005I,
+        repo_root=ROOT,
+        artifacts_root=Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census"),
+    )
+
+    assert inventory["schema_version"] == "t066-lendingtopics/1.0"
+    assert inventory["morpho_blue_contract"]["address"] == "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+    assert len(inventory["nine_event_topics"]) == 9
+    assert inventory["evidence_ladder"]["level1_topic_match"]["status"] == "PASS"
+    assert inventory["evidence_ladder"]["level2_emitter_allowlist"]["status"] == "PASS"
+    assert inventory["evidence_ladder"]["level3_verified_indexed_abi"]["status"] == "UNKNOWN"
+    assert inventory["evidence_ladder"]["level5_liquidation_settlement"]["settled_profit_usd"] is None
+    assert inventory["verdict_and_conclusions"]["overall_verdict"] == "AUDIT_COMPLETED_NEGATIVE_AND_UNKNOWN_FINDINGS_ACCEPTED"
