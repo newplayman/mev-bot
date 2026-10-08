@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Base research line wrapper around the shared t2 tools: pins T2_ART to this worktree
+# so SESSION_ID / MSGLOG / ROLE resolve under wt-base-line/ops/t2/base, never mev-bot-artifacts.
+# Usage: t2b up | t2b send [--tmux] <msg...> | t2b peek [args] | t2b attach
+set -euo pipefail
+export T2_ROOT="/Volumes/My Passport/Local-Migrations/codex-t2"
+export T2_ART="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-line"
+BIN="$T2_ROOT/bin"
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  up)     exec "$BIN/t2-up" base "$@" ;;
+  send)
+    flag=""; args=()
+    for a in "$@"; do if [[ "$a" == "--tmux" ]]; then flag="--tmux"; else args+=("$a"); fi; done
+    if [[ -n "$flag" ]]; then exec "$BIN/t2-send" --tmux base ${args[@]+"${args[@]}"}; else exec "$BIN/t2-send" base ${args[@]+"${args[@]}"}; fi ;;
+  peek)   exec "$BIN/t2-peek" base "$@" ;;
+  attach) exec tmux attach -t t2-base ;;
+  *) echo "usage: t2b up|send [--tmux] <msg>|peek|attach" >&2; exit 1 ;;
+esac
