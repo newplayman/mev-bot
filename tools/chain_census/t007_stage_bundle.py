@@ -30,7 +30,7 @@ EXPECTED_PAIR_PERSISTENCE_SHA = "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648
 
 KNOWN_INPUT_SHAS = {
     "watchlist.json": "83d328569691e28a01cb691333fb8534e8fcb17a939bf344cd2850e8e8125ea3",
-    "extended78_watchlist.json": "6a9f45618b760d603a1103c80fafe86fb83bcf3d6cbe93cf37cb9a565efcb265",
+    "extended78_watchlist.json": "0c467af3dfb756fd23e5faec2bc82938482d14f7d78ff9345342ea6a7b5d98da",
     "pool_whitelist.json": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
     "plan_config.json": "bde4fd80e964a9c048f02768b24af46d63fb7a036fdea0dadeda9df09551f6ba",
     "tax_cache.json": "69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc",

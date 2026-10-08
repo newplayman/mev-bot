@@ -1269,6 +1269,9 @@ def test_stage_package_generation_and_preflight_toolchain(tmp_path: pathlib.Path
         repo_root=REPO_ROOT,
     )
     assert manifest["files_count"] >= 10
+    assert manifest["copied_inputs"]["extended78_watchlist.json"] == hashlib.sha256(
+        (PREFLIGHT_DIR / "extended78_watchlist.json").read_bytes()
+    ).hexdigest()
     assert (stage_dir / "scripts" / "stage.sh").exists()
     assert (stage_dir / "scripts" / "preflight.sh").exists()
     assert (stage_dir / "scripts" / "launch.sh").exists()
