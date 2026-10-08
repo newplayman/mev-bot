@@ -34,3 +34,4 @@
 | t2-base | 2026-10-08T21:07Z | [DONE] R010首版收紧统计并核历史cap单点；R011已派发 | OP34费后代理中位0.000460 WETH/33条件余量中位2310s；Base30条件毛余量41s，一receipt代理正差 | OP801继续；Base最近30天公共池阶梯，原lot早两块不可达但较小lot毛正；净USD/总体可达仍未知 |
 | t2-base | 2026-10-08T21:10Z | [BLOCKED] R011四公共端点500块首阶未成功，近30天补采未启动 | public429/publicnode403/developer503/Tenderly chainId失败；15begin含health；341k旧覆盖复用，估算缺955k | 未测1000/2000/5000或91地址，不推跨度上限；官方subgraph覆盖/免费key待核，OP801继续253/801 |
 | t2-base | 2026-10-08T21:12Z | [BLOCKED] R011来源缺口已核交付，免费Graph key攒NIGHT待批 | d38ec06c/bd0eac84已合并；官方Base子图代码有映射，线上覆盖/ABI兼容未证 | 不注册/不查新源/不付费；OP801及原采样继续，已知341k覆盖不当完整30天 |
+| t2-base | 2026-10-08T21:12Z | R012已读：T007最高优先，三条luna medium并行 | OP74pair30天覆盖/三档X静态反事实/官方flash路径成本；复用既有801与factory | 01Z首版，条件38min不当完整可达窗口；Base不深挖，只收敛饱和度判定 |

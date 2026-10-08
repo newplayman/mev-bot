@@ -18,3 +18,6 @@
 | T-003b TPDA公式 / R010 | 官方公式零链请求核验已派发 | luna-medium / t004_morpho | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T004 | 2026-10-08T20:25Z | 20分钟/只官方源码和既有数据 | 不插值、不捏造历史参数；Base Morpho sampler保持 |
 | T-003b Base / R011 | 已派发，取代R009大跨度等待 | luna-medium / t003b_blockscout | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-base-T003b | 2026-10-08T21:08Z | 500/1000/2000/5000实测阶梯；最近30天，复用已有窗口；01Z/2000新增public begin/200MB/3全池失败 | 公共优先，Alchemy0历史；需新subgraph key才攒NIGHT_APPROVALS |
 | T-003b Base / R011 首阶 | [BLOCKED] 已验收；subgraph官方覆盖待核 | luna-medium / t003b_blockscout | wt-base-T003b / d38ec06c | 2026-10-08T21:08Z | 公共首阶四源失败，未启动30天scan；不重复失败probe；核官方subgraph后攒待批 | 15begin/Alchemy0；复用341k，估算缺955k，边界非链上精确 |
+| T-007 覆盖 / R012 | 最高优先运行；取代Base全历史 | luna-medium / t003b_blockscout | wt-base-T007 / research/base/t007-op-counterfactual | 2026-10-08T21:12Z | OP74pair最近30天；600PRO/50public/200MB/3连续失败/01Z | 复用factory74及e288801，不重复详情；UTC cutoff和分页覆盖实证 |
+| T-007 反事实 / R012 | 最高优先离线分析并行 | luna-medium / t005_pool | wt-base-T005 | 2026-10-08T21:12Z | X=.0001/.0003/.001 WETH；首版01Z；801capture继续 | 真实≥2块/cap/flash成本与数学阈值分开；不把静态事件求和当持续收入 |
+| T-007 路径 / R012 | 最高优先官方flash核验并行 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-08T21:12Z | 官方UniswapFlashLiquidation/≤30min/≤8官方页/20MB | 同币适配/滑点/规模/gas未知如实；无签名部署广播；原sampler继续 |
