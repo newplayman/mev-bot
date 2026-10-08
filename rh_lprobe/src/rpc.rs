@@ -244,7 +244,7 @@ fn parse_receipt(res: &serde_json::Value) -> Result<ReceiptInfo, RpcError> {
             .and_then(|v| v.as_str())
             .map(parse_hex_u64)
             .transpose()
-            .map(|value| value.unwrap_or(0))
+            .and_then(|value| value.ok_or(RpcError::MissingResult))
     };
     let receipt = ReceiptInfo {
         block_number: parse_u64("blockNumber")?,
@@ -259,12 +259,11 @@ fn parse_receipt(res: &serde_json::Value) -> Result<ReceiptInfo, RpcError> {
             .and_then(|v| v.as_str())
             .map(parse_hex_u64)
             .transpose()?,
-        effective_gas_price: res
-            .get("effectiveGasPrice")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u128)
-            .transpose()?
-            .unwrap_or(0),
+        effective_gas_price: parse_hex_u128(
+            res.get("effectiveGasPrice")
+                .and_then(|v| v.as_str())
+                .ok_or(RpcError::MissingResult)?,
+        )?,
         status: parse_u64("status")?,
     };
     receipt.fee_breakdown_wei()?;
@@ -315,6 +314,9 @@ mod tests {
     #[test]
     fn missing_arbitrum_l1_component_keeps_metered_total_and_marks_component_unknown() {
         let receipt = parse_receipt(&json!({
+            "blockNumber": "0x10",
+            "blockHash": format!("0x{}", "a".repeat(64)),
+            "transactionIndex": "0x0",
             "gasUsed": "0x64",
             "effectiveGasPrice": "0xa",
             "status": "0x1"
@@ -326,6 +328,9 @@ mod tests {
     #[test]
     fn arbitrum_l1_gas_component_cannot_exceed_total_receipt_gas() {
         let result = parse_receipt(&json!({
+            "blockNumber": "0x10",
+            "blockHash": format!("0x{}", "a".repeat(64)),
+            "transactionIndex": "0x0",
             "gasUsed": "0x10",
             "gasUsedForL1": "0x11",
             "effectiveGasPrice": "0xa",
