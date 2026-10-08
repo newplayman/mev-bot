@@ -102,6 +102,9 @@ class RunnerConfig:
     policy_wrapper_path: Optional[str] = None
     tax_cache_path: Optional[str] = None
     candidate_manifest_path: Optional[str] = F3_CANDIDATE_MANIFEST_PATH
+    trusted_candidate_manifest_sha256: Optional[str] = None
+    trusted_policy_sha256s: Set[str] = field(default_factory=set)
+    expected_source_commit: Optional[str] = None
     formal_inputs_dir: Optional[str] = F3_INPUTS_DIR
     binary_manifest_path: Optional[str] = None
     trusted_manifest_sha256: Optional[str] = None
@@ -282,10 +285,11 @@ class W3LegForwardProductionRunner:
                 with open(self.config.policy_wrapper_path, "r", encoding="utf-8") as pwf:
                     wrapper = json.load(pwf)
                 is_fixture = (self.config.mode == "mock")
+                trusted_roots = self.config.trusted_policy_sha256s or (F3_TRUSTED_POLICY_SHA256S if not is_fixture else None)
                 pol = load_verified_policy(
                     wrapper,
                     fixture_context=is_fixture,
-                    trusted_sha256s=F3_TRUSTED_POLICY_SHA256S if not is_fixture else None,
+                    trusted_sha256s=trusted_roots,
                 )
                 if pol is not None:
                     self.policy_document = pol
@@ -370,11 +374,13 @@ class W3LegForwardProductionRunner:
             raise ValueError("FORMAL_CANDIDATE_INPUTS_MISSING")
         manifest_raw = Path(manifest_path).read_bytes()
         digest = hashlib.sha256(manifest_raw).hexdigest()
-        if digest != F3_CANDIDATE_MANIFEST_SHA256:
-            raise ValueError(f"CANDIDATE_MANIFEST_SHA256_MISMATCH: expected={F3_CANDIDATE_MANIFEST_SHA256}, got={digest}")
+        expected_candidate_sha = self.config.trusted_candidate_manifest_sha256 or F3_CANDIDATE_MANIFEST_SHA256
+        if digest != expected_candidate_sha:
+            raise ValueError(f"CANDIDATE_MANIFEST_SHA256_MISMATCH: expected={expected_candidate_sha}, got={digest}")
         manifest = json.loads(manifest_raw)
-        if manifest.get("source_commit") != "465e66734715829c5018222ac78620027e881ee2":
-            raise ValueError("CANDIDATE_MANIFEST_SOURCE_COMMIT_MISMATCH")
+        expected_commit = self.config.expected_source_commit or "465e66734715829c5018222ac78620027e881ee2"
+        if manifest.get("source_commit") != expected_commit:
+            raise ValueError(f"CANDIDATE_MANIFEST_SOURCE_COMMIT_MISMATCH: expected={expected_commit}, got={manifest.get('source_commit')}")
         candidates = manifest.get("candidates")
         if not isinstance(candidates, list) or manifest.get("candidate_count") != len(candidates):
             raise ValueError("CANDIDATE_MANIFEST_COUNT_MISMATCH")
@@ -404,6 +410,7 @@ class W3LegForwardProductionRunner:
         if self.policy_wrapper is None or self.policy_document is None:
             raise ValueError("INDEPENDENT_SOURCE_POLICY_UNTRUSTED_N0")
         engine = W3LegSamplingPrepEngine(inputs_root)
+        active_trusted_policy_shas = self.config.trusted_policy_sha256s if self.config.trusted_policy_sha256s else F3_TRUSTED_POLICY_SHA256S
         pool_rows = engine.audit_pool_records(
             watchlist,
             tax_cache,
@@ -412,7 +419,7 @@ class W3LegForwardProductionRunner:
             factory_policy=self.policy_wrapper,
             fee_policy=self.policy_wrapper,
             fixture_context=False,
-            trusted_policy_sha256s=F3_TRUSTED_POLICY_SHA256S,
+            trusted_policy_sha256s=active_trusted_policy_shas,
         )
         qualified_pool_map = {row.pool_id: row for row in pool_rows if row.is_qualified}
         routes: List[Dict[str, Any]] = []
@@ -935,6 +942,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--tax-cache", type=str, default=None, help="Tax probe cache json path")
     p.add_argument("--candidate-manifest", type=str, default=F3_CANDIDATE_MANIFEST_PATH,
                    help="Frozen F3 candidate manifest path (its reviewed digest remains pinned in code)")
+    p.add_argument("--trusted-candidate-manifest-sha256", type=str, default=None,
+                   help="Externally reviewed candidate manifest raw-byte SHA256 trust root")
+    p.add_argument("--trusted-policy-sha256", action="append", default=[],
+                   help="Externally reviewed source policy raw-byte SHA256 trust root (repeatable)")
+    p.add_argument("--expected-source-commit", type=str, default=None,
+                   help="Expected source git commit in candidate manifest")
     p.add_argument("--formal-inputs-dir", type=str, default=F3_INPUTS_DIR,
                    help="Directory containing hash-verified formal source inputs")
     p.add_argument("--binary-manifest", type=str, default=None,
@@ -964,6 +977,9 @@ def main() -> int:
         policy_wrapper_path=args.policy_wrapper,
         tax_cache_path=args.tax_cache,
         candidate_manifest_path=args.candidate_manifest,
+        trusted_candidate_manifest_sha256=args.trusted_candidate_manifest_sha256,
+        trusted_policy_sha256s=set(args.trusted_policy_sha256 or []),
+        expected_source_commit=args.expected_source_commit,
         formal_inputs_dir=args.formal_inputs_dir,
         binary_manifest_path=args.binary_manifest,
         trusted_manifest_sha256=args.trusted_binary_manifest_sha256,

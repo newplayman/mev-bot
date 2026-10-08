@@ -52,14 +52,35 @@ def test_live_empty_f3_manifest_refuses_before_connect_and_bypass():
 def test_cli_exposes_staging_paths_and_external_e6_trust_digest():
     args = build_arg_parser().parse_args([
         "--candidate-manifest", "/staging/f3.json",
+        "--trusted-candidate-manifest-sha256", "b" * 64,
+        "--trusted-policy-sha256", "c" * 64,
+        "--trusted-policy-sha256", "d" * 64,
+        "--expected-source-commit", "12345678" * 5,
         "--formal-inputs-dir", "/staging/formal",
         "--binary-manifest", "/staging/e6.json",
         "--trusted-binary-manifest-sha256", "a" * 64,
     ])
     assert args.candidate_manifest == "/staging/f3.json"
+    assert args.trusted_candidate_manifest_sha256 == "b" * 64
+    assert set(args.trusted_policy_sha256) == {"c" * 64, "d" * 64}
+    assert args.expected_source_commit == "12345678" * 5
     assert args.formal_inputs_dir == "/staging/formal"
     assert args.binary_manifest == "/staging/e6.json"
     assert args.trusted_binary_manifest_sha256 == "a" * 64
+
+
+def test_live_portable_manifest_mismatch_fails_closed(tmp_path):
+    manifest_file = tmp_path / "custom_manifest.json"
+    manifest_file.write_text(json.dumps({"dummy": 1}))
+    runner = W3LegForwardProductionRunner(RunnerConfig(
+        mode="live",
+        candidate_manifest_path=str(manifest_file),
+        trusted_candidate_manifest_sha256="e" * 64,
+    ))
+    init = runner.initialize_and_validate()
+    assert init["candidate_input_status"] == "REJECTED_N0"
+    assert "CANDIDATE_MANIFEST_SHA256_MISMATCH" in init["candidate_input_error"]
+
 
 
 def test_live_manual_registry_and_unregistered_f3_policy_never_qualify(tmp_path):
