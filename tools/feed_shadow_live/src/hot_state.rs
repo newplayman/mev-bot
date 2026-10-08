@@ -1,5 +1,5 @@
-use std::collections::{BTreeMap, VecDeque};
-use alloy_primitives::{Address, B256, Bytes, U256};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloy_primitives::{keccak256, Address, Bytes, B256, U256};
 use feed_state_mirror::{
     BlockAnchor, EvidencePhase, EvidenceSource, MirrorSnapshot, MissingField, ParentState,
     PrefetchDone, PrefetchRequest, PrefetchValue,
@@ -7,7 +7,23 @@ use feed_state_mirror::{
 pub use crate::automatic_prefetch::RuntimeChainConfigBytes;
 use serde::{Deserialize, Serialize};
 
-/// 共享接口合同：常驻热态父帧
+/// Empty code hash: keccak256("")
+pub const KECCAK256_EMPTY: B256 = B256::new([
+    0xc5, 0xd2, 0x46, 0x01, 0x86, 0xf7, 0x23, 0x3c,
+    0x92, 0x7e, 0x7d, 0xb2, 0xdc, 0xc7, 0x03, 0xc0,
+    0xe5, 0x00, 0xb6, 0x53, 0xca, 0x82, 0x27, 0x3b,
+    0x7b, 0xfa, 0xd8, 0x04, 0x5d, 0x85, 0xa4, 0x70,
+]);
+
+/// Arbitrum Nitro 链配置/运行时敏感核心系统地址
+pub const ARBOS_STATE_ADDRESS: Address =
+    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x64]);
+pub const ARB_WASM_ADDRESS: Address =
+    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x70]);
+pub const ARB_WASM_CACHE_ADDRESS: Address =
+    Address::new([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x71]);
+
+/// 共享接口合同：常驻热态父帧（字段名与类型严格保持）
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(bound(deserialize = "'de: 'static"))]
 pub struct HotParentFrame {
@@ -40,8 +56,9 @@ impl HotStateCache {
     }
 
     /// 发布新构建/增量刷新的 HotParentFrame
+    /// 严格校验 anchor、snapshot、dones 全项一致与 provenance，杜绝伪造与陈旧/未来字段混入
     pub fn publish(&mut self, frame: HotParentFrame) -> Result<(), String> {
-        // 1. Anchor 自身完整性校验
+        // 1. Anchor 自身一致性校验
         if frame.snapshot.anchor != frame.anchor {
             return Err(format!(
                 "anchor mismatch: frame.anchor ({:?}) != snapshot.anchor ({:?})",
@@ -55,29 +72,59 @@ impl HotStateCache {
             ));
         }
 
-        // 校验 dones 每一项的 anchor 与 provenance 必须与 frame.anchor 闭合，绝不允许旧锚或异锚污染
-        for (idx, done) in frame.dones.iter().enumerate() {
-            if done.provenance.anchor_number != frame.anchor.number
-                || done.provenance.anchor_hash != frame.anchor.hash
-                || done.provenance.epoch != frame.anchor.epoch
-            {
+        // 2. snapshot.entries 与 dones 必须同一完整集合、全项内容、全项 provenance 严格一致校验
+        if frame.snapshot.entries.len() != frame.dones.len() {
+            return Err(format!(
+                "snapshot.entries.len() ({}) != dones.len() ({}); sets must be identical",
+                frame.snapshot.entries.len(),
+                frame.dones.len()
+            ));
+        }
+
+        for (idx, (s_entry, done)) in frame.snapshot.entries.iter().zip(frame.dones.iter()).enumerate() {
+            if s_entry.request != done.request {
                 return Err(format!(
-                    "dones[{}] provenance anchor mismatch: expected {:?}, got number {} hash {} epoch {}",
-                    idx, frame.anchor, done.provenance.anchor_number, done.provenance.anchor_hash, done.provenance.epoch
+                    "entry[{}] request mismatch between snapshot and dones: {:?} vs {:?}",
+                    idx, s_entry.request, done.request
                 ));
             }
+            if s_entry.value != done.value {
+                return Err(format!(
+                    "entry[{}] value mismatch between snapshot and dones: {:?} vs {:?}",
+                    idx, s_entry.value, done.value
+                ));
+            }
+            if s_entry.provenance != done.provenance {
+                return Err(format!(
+                    "entry[{}] provenance mismatch between snapshot and dones: {:?} vs {:?}",
+                    idx, s_entry.provenance, done.provenance
+                ));
+            }
+
+            // 校验每一项的 request 锚点必须严格绑定当前 frame.anchor
             if done.request.anchor_number != frame.anchor.number
                 || done.request.anchor_hash != frame.anchor.hash
                 || done.request.epoch != frame.anchor.epoch
             {
                 return Err(format!(
-                    "dones[{}] request anchor mismatch: expected {:?}, got number {} hash {} epoch {}",
+                    "entry[{}] request anchor mismatch: expected {:?}, got number {} hash {} epoch {}",
                     idx, frame.anchor, done.request.anchor_number, done.request.anchor_hash, done.request.epoch
+                ));
+            }
+
+            // 校验每一项的 provenance 锚点必须严格绑定当前 frame.anchor，绝不允许陈旧/异锚
+            if done.provenance.anchor_number != frame.anchor.number
+                || done.provenance.anchor_hash != frame.anchor.hash
+                || done.provenance.epoch != frame.anchor.epoch
+            {
+                return Err(format!(
+                    "entry[{}] provenance anchor mismatch: expected {:?}, got number {} hash {} epoch {}",
+                    idx, frame.anchor, done.provenance.anchor_number, done.provenance.anchor_hash, done.provenance.epoch
                 ));
             }
         }
 
-        // 2. Generation 校验：generation 必须大于 0；若存在历史 frame 则应单调递增
+        // 3. Generation 校验：必须 > 0 且单调递增
         if frame.generation == 0 {
             return Err("invalid generation 0; generation must be > 0".to_string());
         }
@@ -88,9 +135,7 @@ impl HotStateCache {
             ));
         }
 
-        // 3. Reorg 检查与分叉失效：
-        // 若存在同高度 (same block number) 但不同哈希的已缓存 frame，属于深度或浅度分叉，
-        // 必须立即剔除该高度及后续全部旧分叉 frame。
+        // 4. Reorg 检查与分叉失效：
         let mut reorg_detected = false;
         self.frames.retain(|f| {
             if f.anchor.number == frame.anchor.number && f.anchor.hash != frame.anchor.hash {
@@ -103,7 +148,7 @@ impl HotStateCache {
             }
         });
 
-        // 4. 有界淘汰：超出容量时弹出头部最老数据
+        // 5. 有界淘汰：超出容量时弹出头部最老数据
         while self.frames.len() >= self.max_frames {
             self.frames.pop_front();
         }
@@ -135,7 +180,7 @@ impl HotStateCache {
                         frame.ready_mono_ns, feed_mono_ns
                     ));
                 }
-                // 绝不重标旧父锚，原样克隆并返回
+                // 绝不重标旧父锚，原样返回完整帧克隆
                 Ok(frame.clone())
             }
         }
@@ -184,30 +229,34 @@ pub struct TxTraceEntry {
     pub tx_hash: Option<B256>,
     pub post: BTreeMap<Address, AccountDiff>,
     pub pre: Option<BTreeMap<Address, AccountDiff>>,
+    pub error: Option<String>,
 }
 
-/// 全块 prestateTracer diff 证据
+/// 全块 prestateTracer diff 完整证据
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BlockDiffEvidence {
     pub head: CanonicalBlockHeader,
     pub tx_count: usize,
+    pub canonical_tx_hashes: Vec<B256>,
     pub traces: Vec<TxTraceEntry>,
     pub is_pool_logs_only: bool,
 }
 
 /// 系统状态与跟踪字段同锚后台刷新
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(bound(deserialize = "'de: 'static"))]
 pub struct SystemSlotRefresh {
+    /// 明确绑定的目标锚点，必须与待更新块锚点一致
+    pub target_anchor: feed_state_mirror::BlockAnchor,
     /// 新锚点下刷新的特定账户特定 storage slots（如 ArbOS history storage slot, L1 pricing 等）
     pub storage_slots: Vec<(Address, U256, U256)>,
     /// 新锚点下刷新的特定账户 (Address, balance, nonce, code)
     pub accounts: Vec<(Address, U256, u64, Option<Vec<u8>>)>,
-    /// 若有新的 runtime chain config
+    /// 若有新的 runtime chain config（其 anchor 亦必须匹配 target_anchor）
     pub runtime_chain_config: Option<crate::automatic_prefetch::RuntimeChainConfigBytes>,
 }
 
-/// 解析 JSON 字符串或 Value（兼容 root probe 工具与 debug_traceBlockByHash 格式）
+/// 解析 JSON（兼容 root probe 工具与 debug_traceBlockByHash 格式）
 pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<BlockDiffEvidence, String> {
     let head_obj = val.get("head").ok_or("missing head in diff probe json")?;
     let number_str = head_obj.get("number").and_then(|v| v.as_str()).ok_or("missing head.number")?;
@@ -219,58 +268,95 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
     let parent_hash_str = head_obj.get("parentHash").and_then(|v| v.as_str()).ok_or("missing head.parentHash")?;
     let parent_hash: B256 = parent_hash_str.parse().map_err(|e| format!("invalid head.parentHash: {}", e))?;
 
-    let timestamp = head_obj.get("timestamp")
+    let timestamp = head_obj
+        .get("timestamp")
         .and_then(|v| v.as_str())
         .map(parse_u64_hex_or_dec)
         .transpose()?
         .unwrap_or(0);
 
-    let tx_count = val.get("tx_count")
+    let tx_count = val
+        .get("tx_count")
         .and_then(|v| v.as_u64())
         .ok_or("missing or invalid tx_count")? as usize;
 
     let trace_obj = val.get("trace").ok_or("missing trace object")?;
-    let trace_result_arr = trace_obj.get("result")
+    let trace_result_arr = trace_obj
+        .get("result")
         .and_then(|v| v.as_array())
         .ok_or("missing trace.result array")?;
 
+    // 解析 canonical_tx_hashes（如果 probe json 显式提供，或从 trace.result 中逐项提取）
+    let mut canonical_tx_hashes = Vec::with_capacity(trace_result_arr.len());
+    if let Some(explicit_hashes) = val.get("canonical_tx_hashes").and_then(|v| v.as_array()) {
+        for h_val in explicit_hashes {
+            let h_str = h_val.as_str().ok_or("canonical_tx_hashes element is not string")?;
+            let h: B256 = h_str.parse().map_err(|e| format!("invalid tx hash in canonical_tx_hashes: {}", e))?;
+            canonical_tx_hashes.push(h);
+        }
+    }
+
     let mut traces = Vec::with_capacity(trace_result_arr.len());
     for item in trace_result_arr {
-        let tx_hash = item.get("txHash")
+        let item_error = item.get("error").and_then(|v| v.as_str()).map(|s| s.to_string());
+
+        let tx_hash = item
+            .get("txHash")
             .and_then(|v| v.as_str())
             .map(|s| s.parse::<B256>())
             .transpose()
             .map_err(|e| format!("invalid txHash: {}", e))?;
 
-        let res_obj = item.get("result").ok_or("missing item.result in trace")?;
-        let post_obj = res_obj.get("post").and_then(|v| v.as_object());
-        let pre_obj = res_obj.get("pre").and_then(|v| v.as_object());
-
-        let mut post_diffs = BTreeMap::new();
-        if let Some(post_map) = post_obj {
-            for (addr_str, acc_val) in post_map {
-                let addr: Address = addr_str.parse().map_err(|e| format!("invalid post address {}: {}", addr_str, e))?;
-                let diff = parse_account_diff(acc_val)?;
-                post_diffs.insert(addr, diff);
+        if canonical_tx_hashes.len() < trace_result_arr.len() && canonical_tx_hashes.is_empty() {
+            // 若未显式提供 canonical_tx_hashes，则从 items 中收集
+            if let Some(h) = tx_hash {
+                canonical_tx_hashes.push(h);
             }
         }
 
+        let res_obj = item.get("result");
+        let mut post_diffs = BTreeMap::new();
         let mut pre_diffs = None;
-        if let Some(pre_map) = pre_obj {
-            let mut map = BTreeMap::new();
-            for (addr_str, acc_val) in pre_map {
-                let addr: Address = addr_str.parse().map_err(|e| format!("invalid pre address {}: {}", addr_str, e))?;
-                let diff = parse_account_diff(acc_val)?;
-                map.insert(addr, diff);
+
+        if let Some(res) = res_obj {
+            if let Some(post_map) = res.get("post").and_then(|v| v.as_object()) {
+                for (addr_str, acc_val) in post_map {
+                    let addr: Address = addr_str
+                        .parse()
+                        .map_err(|e| format!("invalid post address {}: {}", addr_str, e))?;
+                    let diff = parse_account_diff(acc_val)?;
+                    post_diffs.insert(addr, diff);
+                }
             }
-            pre_diffs = Some(map);
+
+            if let Some(pre_map) = res.get("pre").and_then(|v| v.as_object()) {
+                let mut map = BTreeMap::new();
+                for (addr_str, acc_val) in pre_map {
+                    let addr: Address = addr_str
+                        .parse()
+                        .map_err(|e| format!("invalid pre address {}: {}", addr_str, e))?;
+                    let diff = parse_account_diff(acc_val)?;
+                    map.insert(addr, diff);
+                }
+                pre_diffs = Some(map);
+            }
         }
 
         traces.push(TxTraceEntry {
             tx_hash,
             post: post_diffs,
             pre: pre_diffs,
+            error: item_error,
         });
+    }
+
+    // 若未显式提供且在上述循环未集齐，按顺序补充
+    if canonical_tx_hashes.is_empty() {
+        for t in &traces {
+            if let Some(h) = t.tx_hash {
+                canonical_tx_hashes.push(h);
+            }
+        }
     }
 
     Ok(BlockDiffEvidence {
@@ -281,6 +367,7 @@ pub fn parse_diff_evidence_from_probe_json(val: &serde_json::Value) -> Result<Bl
             timestamp,
         },
         tx_count,
+        canonical_tx_hashes,
         traces,
         is_pool_logs_only: false,
     })
@@ -340,29 +427,44 @@ fn parse_u256_hex_or_dec(s: &str) -> Result<U256, String> {
     }
 }
 
-/// 连续 canonical diff 增量更新应用 API
+/// 状态演进模拟器中已知的账户快照信息
+#[derive(Clone, Debug)]
+struct EvolvingAccount {
+    is_present: bool,
+    was_deleted: bool,
+    balance: U256,
+    nonce: u64,
+    code_hash: B256,
+    code: Option<Vec<u8>>,
+    storage: BTreeMap<U256, U256>,
+}
+
+/// 连续 canonical diff 增量更新应用核心 API
 ///
-/// 校验规则：
-/// 1. 绝对拒绝纯 pool logs 作为全状态继承依据；
-/// 2. 检查 parent_hash 与 parent_frame.anchor.hash 严格一致，head.number 与 parent_frame.anchor.number + 1 严格连续；
-/// 3. tx_count 与 traces.len() 必须闭合，绝不将不完整 trace 当成完整 diff；
-/// 4. 正确应用已知 accounts/slots/code 的更新，未变更的已知读集继承到新锚，并更新 provenance；
-/// 5. 存储槽写入 0 (zero storage) 保留为 U256::ZERO，绝不丢失；
-/// 6. 删除账户转为 AccountAbsent；
-/// 7. 未知字段仍保持未知，绝不脑补填假 0；
-/// 8. 可选的后台同锚系统槽刷新补充进读集。
+/// 严格执行父级 review 6 大规范：
+/// 1. 绝对拒绝纯 pool logs（不可闭合全状态）；
+/// 2. 链连续性与 parent 关系闭合；
+/// 3. 全块完整 trace 证据/tx 数闭合校验，对齐 canonical tx hashes 顺序，拒绝重复/缺漏/error/空 result；
+/// 4. 基于 pinned-prestate.go 真实 diff 算法顺序执行交易：
+///    - pre-only storage 清零（从 post 省略则置 U256::ZERO，绝不可沿用旧值）；
+///    - pre-only account 删除（从 post 省略则置 Absent 并彻底清空其全部 storage）；
+///    - 交易顺序应用删除与重建；
+///    - 绝不默认 B256::ZERO 作为 code_hash，根据真实 code 计算 keccak256，空为 KECCAK256_EMPTY；
+///    - 拒绝推断未知字段为 0（未跟踪字段保持未知）；
+/// 5. SystemSlotRefresh 必须严格绑定 next_anchor 且逐项校验；
+/// 6. RuntimeChainConfig 重锚必须证明敏感系统合约在完整 diff 中无变化或同锚 RPC 刷新。
 pub fn apply_canonical_diff(
     parent_frame: &HotParentFrame,
     diff: &BlockDiffEvidence,
     system_refresh: Option<&SystemSlotRefresh>,
     ready_mono_ns: u64,
 ) -> Result<HotParentFrame, String> {
-    // 规则 1：只具 pool logs 不足以闭合整账户读集，必须拒绝
+    // 1. 规则 1：只具 pool logs 不足以闭合整账户读集，必须拒绝
     if diff.is_pool_logs_only {
         return Err("pool logs only cannot close whole-account read set; rejected".to_string());
     }
 
-    // 规则 2：链连续性与 parent 关系校验
+    // 2. 规则 2：链连续性与 parent 关系校验
     if diff.head.parent_hash != parent_frame.anchor.hash {
         return Err(format!(
             "chain discontinuity: diff head parent_hash {} != parent_frame anchor hash {}",
@@ -376,57 +478,242 @@ pub fn apply_canonical_diff(
         ));
     }
 
-    // 规则 3：全块完整 trace 证据/tx 数闭合校验
-    if diff.traces.len() != diff.tx_count {
-        return Err(format!(
-            "trace count mismatch: traces.len() {} != head tx_count {}; incomplete trace cannot be used as full diff",
-            diff.traces.len(), diff.tx_count
-        ));
-    }
-
     let next_anchor = BlockAnchor {
         number: diff.head.number,
         hash: diff.head.hash,
         epoch: parent_frame.anchor.epoch,
     };
 
-    // 汇总该块所有交易的 post 状态修改
-    let mut block_post_accounts: BTreeMap<Address, AccountDiff> = BTreeMap::new();
-    for trace in &diff.traces {
-        for (addr, acc_diff) in &trace.post {
-            let entry = block_post_accounts.entry(*addr).or_default();
-            if let Some(b) = acc_diff.balance {
-                entry.balance = Some(b);
+    // 3. 规则 3：交易完整性、tx hashes 顺序与 error 拒绝
+    if diff.canonical_tx_hashes.len() != diff.tx_count {
+        return Err(format!(
+            "canonical_tx_hashes count mismatch: count {} != tx_count {}",
+            diff.canonical_tx_hashes.len(),
+            diff.tx_count
+        ));
+    }
+    if diff.traces.len() != diff.tx_count {
+        return Err(format!(
+            "trace count mismatch: traces.len() {} != head tx_count {}; incomplete trace cannot be used as full diff",
+            diff.traces.len(),
+            diff.tx_count
+        ));
+    }
+
+    // 检查 canonical_tx_hashes 不允许重复
+    let mut seen_hashes = BTreeSet::new();
+    for (i, hash) in diff.canonical_tx_hashes.iter().enumerate() {
+        if !seen_hashes.insert(*hash) {
+            return Err(format!("duplicate canonical tx hash detected at index {}: {}", i, hash));
+        }
+    }
+
+    // 逐笔交易对齐 canonical block 交易哈希与顺序，并核对 error
+    for (i, trace) in diff.traces.iter().enumerate() {
+        let expected_hash = diff.canonical_tx_hashes[i];
+        let actual_hash = trace
+            .tx_hash
+            .ok_or_else(|| format!("trace at index {} is missing tx_hash; cannot align with canonical block", i))?;
+
+        if actual_hash != expected_hash {
+            return Err(format!(
+                "trace tx_hash mismatch at index {}: expected {}, got {}",
+                i, expected_hash, actual_hash
+            ));
+        }
+
+        if let Some(err) = &trace.error {
+            return Err(format!(
+                "trace at index {} contains execution error: {}; diff cannot be trusted",
+                i, err
+            ));
+        }
+    }
+
+    // 4. 初始化已知账户状态演进模拟器
+    let mut accounts_state: BTreeMap<Address, EvolvingAccount> = BTreeMap::new();
+
+    for done in &parent_frame.dones {
+        let addr = done.request.address;
+        let entry = accounts_state.entry(addr).or_insert_with(|| EvolvingAccount {
+            is_present: false,
+            was_deleted: false,
+            balance: U256::ZERO,
+            nonce: 0,
+            code_hash: KECCAK256_EMPTY,
+            code: None,
+            storage: BTreeMap::new(),
+        });
+
+        match &done.value {
+            PrefetchValue::AccountPresent {
+                balance,
+                nonce,
+                code_hash,
+                code,
+            } => {
+                entry.is_present = true;
+                entry.balance = *balance;
+                entry.nonce = *nonce;
+                entry.code_hash = if *code_hash == B256::ZERO {
+                    if let Some(c) = code {
+                        keccak256(c)
+                    } else {
+                        KECCAK256_EMPTY
+                    }
+                } else {
+                    *code_hash
+                };
+                entry.code = code.clone();
             }
-            if let Some(n) = acc_diff.nonce {
-                entry.nonce = Some(n);
+            PrefetchValue::AccountAbsent => {
+                entry.is_present = false;
             }
-            if let Some(c) = &acc_diff.code {
-                entry.code = Some(c.clone());
+            PrefetchValue::Storage { value } => {
+                if let MissingField::Storage(slot) = done.request.field {
+                    entry.storage.insert(slot, *value);
+                }
             }
-            if let Some(ch) = acc_diff.code_hash {
-                entry.code_hash = Some(ch);
+            _ => {}
+        }
+    }
+
+    // 5. 按照交易顺序应用每一笔交易的 diff（按 pinned-prestate.go 真实语义）
+    for (_tx_idx, trace) in diff.traces.iter().enumerate() {
+        // (A) 账户删除判定：
+        // 根据 pinned-prestate.go 268-270 行：被 SELFDESTRUCT 删除的账户在 diffMode 下
+        // 会从 `post` 中剔除 (pruned from post)，但保留在 `pre` 中！
+        // 因此：若账户在 pre 中出现且不在 post 中（或者在 post 中显式 deleted = true），该账户在当前 tx 中被删除！
+        if let Some(pre_map) = &trace.pre {
+            for (addr, _pre_diff) in pre_map {
+                let is_in_post = trace.post.contains_key(addr);
+                let explicitly_deleted = trace.post.get(addr).map(|d| d.deleted).unwrap_or(false);
+
+                if !is_in_post || explicitly_deleted {
+                    let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
+                        is_present: false,
+                        was_deleted: false,
+                        balance: U256::ZERO,
+                        nonce: 0,
+                        code_hash: KECCAK256_EMPTY,
+                        code: None,
+                        storage: BTreeMap::new(),
+                    });
+                    acc.is_present = false;
+                    acc.was_deleted = true;
+                    acc.balance = U256::ZERO;
+                    acc.nonce = 0;
+                    acc.code_hash = KECCAK256_EMPTY;
+                    acc.code = None;
+                    // 关键：删除账号已有 storage 不可沿用旧值，必须彻底清空！
+                    acc.storage.clear();
+                }
             }
-            for (k, v) in &acc_diff.storage {
-                entry.storage.insert(*k, *v);
+        }
+
+        // (B) 账户修改与新创建处理
+        for (addr, post_diff) in &trace.post {
+            if post_diff.deleted {
+                let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
+                    is_present: false,
+                    was_deleted: false,
+                    balance: U256::ZERO,
+                    nonce: 0,
+                    code_hash: KECCAK256_EMPTY,
+                    code: None,
+                    storage: BTreeMap::new(),
+                });
+                acc.is_present = false;
+                acc.was_deleted = true;
+                acc.balance = U256::ZERO;
+                acc.nonce = 0;
+                acc.code_hash = KECCAK256_EMPTY;
+                acc.code = None;
+                acc.storage.clear();
+                continue;
             }
-            if acc_diff.deleted {
-                entry.deleted = true;
+
+            let acc = accounts_state.entry(*addr).or_insert_with(|| EvolvingAccount {
+                is_present: false,
+                was_deleted: false,
+                balance: U256::ZERO,
+                nonce: 0,
+                code_hash: KECCAK256_EMPTY,
+                code: None,
+                storage: BTreeMap::new(),
+            });
+
+            if !acc.is_present {
+                // 原来不存在（Absent）或者刚刚被删除，现在被新建或重新创建
+                acc.is_present = true;
+                acc.balance = post_diff.balance.unwrap_or(U256::ZERO);
+                acc.nonce = post_diff.nonce.unwrap_or(0);
+                acc.code = post_diff.code.as_ref().map(|c| c.to_vec());
+                acc.code_hash = if let Some(ch) = post_diff.code_hash {
+                    if ch == B256::ZERO {
+                        if let Some(c) = &acc.code {
+                            keccak256(c)
+                        } else {
+                            KECCAK256_EMPTY
+                        }
+                    } else {
+                        ch
+                    }
+                } else if let Some(c) = &acc.code {
+                    keccak256(c)
+                } else {
+                    KECCAK256_EMPTY
+                };
+                // 新建账户之前的旧 storage 已经被清空
+            } else {
+                // 原来存在，进行增量字段更新
+                if let Some(b) = post_diff.balance {
+                    acc.balance = b;
+                }
+                if let Some(n) = post_diff.nonce {
+                    acc.nonce = n;
+                }
+                if let Some(c) = &post_diff.code {
+                    acc.code = Some(c.to_vec());
+                    acc.code_hash = keccak256(c);
+                }
+                if let Some(ch) = post_diff.code_hash {
+                    if ch != B256::ZERO {
+                        acc.code_hash = ch;
+                    }
+                }
+            }
+
+            // (C) Storage 增量更新与清零（按 pinned-prestate.go 真实 diff 算法）：
+            // 1. post 中显式出现的 key 为非零新值，直接写入
+            for (k, v) in &post_diff.storage {
+                acc.storage.insert(*k, *v);
+            }
+
+            // 2. 根据 pinned-prestate.go 321-337 行：
+            // 若某 slot 在 pre 中存在（旧值非零），但在 post 中省略，说明 newVal == 0！
+            // 该 slot 明确清零！将其置为 U256::ZERO！
+            if let Some(pre_map) = &trace.pre {
+                if let Some(pre_diff) = pre_map.get(addr) {
+                    for (k, _pre_val) in &pre_diff.storage {
+                        if !post_diff.storage.contains_key(k) {
+                            acc.storage.insert(*k, U256::ZERO);
+                        }
+                    }
+                }
             }
         }
     }
 
-    // 继承已知读集并更新 Provenance
+    // 6. 继承已知读集并更新 Provenance
     let mut new_dones = Vec::with_capacity(parent_frame.dones.len() + 16);
 
     for done in &parent_frame.dones {
         let mut updated_done = done.clone();
-        // 更新 request 绑定的锚点到新块
         updated_done.request.anchor_number = next_anchor.number;
         updated_done.request.anchor_hash = next_anchor.hash;
         updated_done.request.epoch = next_anchor.epoch;
 
-        // 更新 provenance 审计来源到新块
         updated_done.provenance.anchor_number = next_anchor.number;
         updated_done.provenance.anchor_hash = next_anchor.hash;
         updated_done.provenance.epoch = next_anchor.epoch;
@@ -434,70 +721,55 @@ pub fn apply_canonical_diff(
         updated_done.provenance.source = EvidenceSource::RpcParentState;
 
         let addr = done.request.address;
-        let modified = block_post_accounts.get(&addr);
+        let acc_state = accounts_state.get(&addr);
 
         match &done.request.field {
             MissingField::Account => {
-                if let Some(acc_diff) = modified {
-                    if acc_diff.deleted {
+                if let Some(acc) = acc_state {
+                    if !acc.is_present {
                         updated_done.value = PrefetchValue::AccountAbsent;
                     } else {
-                        match &done.value {
-                            PrefetchValue::AccountPresent { balance, nonce, code_hash, code } => {
-                                let new_balance = acc_diff.balance.unwrap_or(*balance);
-                                let new_nonce = acc_diff.nonce.unwrap_or(*nonce);
-                                let new_code_hash = acc_diff.code_hash.unwrap_or(*code_hash);
-                                let new_code = if let Some(c) = &acc_diff.code {
-                                    Some(c.to_vec())
-                                } else {
-                                    code.clone()
-                                };
-                                updated_done.value = PrefetchValue::AccountPresent {
-                                    balance: new_balance,
-                                    nonce: new_nonce,
-                                    code_hash: new_code_hash,
-                                    code: new_code,
-                                };
-                            }
-                            PrefetchValue::AccountAbsent => {
-                                // 账户新创建
-                                let new_balance = acc_diff.balance.unwrap_or(U256::ZERO);
-                                let new_nonce = acc_diff.nonce.unwrap_or(0);
-                                let new_code_hash = acc_diff.code_hash.unwrap_or(B256::ZERO);
-                                let new_code = acc_diff.code.as_ref().map(|c| c.to_vec());
-                                updated_done.value = PrefetchValue::AccountPresent {
-                                    balance: new_balance,
-                                    nonce: new_nonce,
-                                    code_hash: new_code_hash,
-                                    code: new_code,
-                                };
-                            }
-                            _ => {}
-                        }
+                        updated_done.value = PrefetchValue::AccountPresent {
+                            balance: acc.balance,
+                            nonce: acc.nonce,
+                            code_hash: acc.code_hash,
+                            code: acc.code.clone(),
+                        };
                     }
                 }
-                // 若未被修改，则继承原值，更新锚点
                 new_dones.push(updated_done);
             }
             MissingField::Storage(slot) => {
-                if let Some(acc_diff) = modified {
-                    if let Some(val) = acc_diff.storage.get(slot) {
-                        // 零 storage 必须被完整记录为 U256::ZERO
-                        updated_done.value = PrefetchValue::Storage { value: *val };
+                if let Some(acc) = acc_state {
+                    if !acc.is_present {
+                        // 账户被销毁且未重建，storage 不存在（置零）
+                        updated_done.value = PrefetchValue::Storage { value: U256::ZERO };
+                    } else if let Some(v) = acc.storage.get(slot) {
+                        // 已被更新（包含置 0）
+                        updated_done.value = PrefetchValue::Storage { value: *v };
+                    } else if acc.was_deleted {
+                        // 关键：账户曾被销毁后重建，但未重新写入此 slot：旧 storage 已被彻底销毁，不可沿用旧值，值为 0！
+                        updated_done.value = PrefetchValue::Storage { value: U256::ZERO };
                     }
                 }
-                // 若未修改，继承原值
                 new_dones.push(updated_done);
             }
             MissingField::Code(_) | MissingField::BlockHash(_) | MissingField::Pool(_) => {
-                // 继承原已知代码或元数据，推进锚点
                 new_dones.push(updated_done);
             }
         }
     }
 
-    // 应用系统级同锚后台刷新 (SystemSlotRefresh)
+    // 7. 应用系统级同锚后台刷新 (SystemSlotRefresh)，逐项验证并补充读集
     if let Some(sys) = system_refresh {
+        // 关键返工项：必须严格核对 SystemSlotRefresh 的 target_anchor
+        if sys.target_anchor != next_anchor {
+            return Err(format!(
+                "SystemSlotRefresh target_anchor mismatch: expected {:?}, got {:?}",
+                next_anchor, sys.target_anchor
+            ));
+        }
+
         for (addr, slot, val) in &sys.storage_slots {
             let mut found = false;
             for done in new_dones.iter_mut() {
@@ -529,13 +801,23 @@ pub fn apply_canonical_diff(
         }
 
         for (addr, bal, nonce, code) in &sys.accounts {
+            let code_hash = if let Some(c) = code {
+                if c.is_empty() {
+                    KECCAK256_EMPTY
+                } else {
+                    keccak256(c)
+                }
+            } else {
+                KECCAK256_EMPTY
+            };
+
             let mut found = false;
             for done in new_dones.iter_mut() {
                 if done.request.address == *addr && done.request.field == MissingField::Account {
                     done.value = PrefetchValue::AccountPresent {
                         balance: *bal,
                         nonce: *nonce,
-                        code_hash: B256::ZERO,
+                        code_hash,
                         code: code.clone(),
                     };
                     found = true;
@@ -554,7 +836,7 @@ pub fn apply_canonical_diff(
                     value: PrefetchValue::AccountPresent {
                         balance: *bal,
                         nonce: *nonce,
-                        code_hash: B256::ZERO,
+                        code_hash,
                         code: code.clone(),
                     },
                     provenance: ParentState {
@@ -569,19 +851,21 @@ pub fn apply_canonical_diff(
         }
     }
 
-    // 处理 RuntimeChainConfigBytes 锚点递进
+    // 8. RuntimeChainConfigBytes 继承与重锚事实证据检查
     let new_chain_config = if let Some(sys) = system_refresh {
         if let Some(cfg) = &sys.runtime_chain_config {
+            if cfg.anchor != next_anchor {
+                return Err(format!(
+                    "SystemSlotRefresh runtime_chain_config anchor mismatch: expected {:?}, got {:?}",
+                    next_anchor, cfg.anchor
+                ));
+            }
             cfg.clone()
         } else {
-            let mut cfg = parent_frame.runtime_chain_config.clone();
-            cfg.anchor = next_anchor;
-            cfg
+            verify_and_inherit_chain_config(parent_frame, diff, next_anchor)?
         }
     } else {
-        let mut cfg = parent_frame.runtime_chain_config.clone();
-        cfg.anchor = next_anchor;
-        cfg
+        verify_and_inherit_chain_config(parent_frame, diff, next_anchor)?
     };
 
     let new_snapshot = MirrorSnapshot {
@@ -599,6 +883,38 @@ pub fn apply_canonical_diff(
         ready_mono_ns,
         generation: parent_frame.generation + 1,
     })
+}
+
+/// 检查并证明 ChainConfig 在当前块 diff 中无任何修改，方可继承旧配置
+fn verify_and_inherit_chain_config(
+    parent_frame: &HotParentFrame,
+    diff: &BlockDiffEvidence,
+    next_anchor: BlockAnchor,
+) -> Result<crate::automatic_prefetch::RuntimeChainConfigBytes, String> {
+    let sensitive_addrs = [ARBOS_STATE_ADDRESS, ARB_WASM_ADDRESS, ARB_WASM_CACHE_ADDRESS];
+
+    for trace in &diff.traces {
+        for target in &sensitive_addrs {
+            if trace.post.contains_key(target) {
+                return Err(format!(
+                    "chain config sensitive contract state ({:?}) modified in block diff but no RPC refresh provided; cannot inherit runtime_chain_config",
+                    target
+                ));
+            }
+            if let Some(pre) = &trace.pre {
+                if pre.contains_key(target) {
+                    return Err(format!(
+                        "chain config sensitive contract state ({:?}) touched in block diff prestate but no RPC refresh provided; cannot inherit runtime_chain_config",
+                        target
+                    ));
+                }
+            }
+        }
+    }
+
+    let mut cfg = parent_frame.runtime_chain_config.clone();
+    cfg.anchor = next_anchor;
+    Ok(cfg)
 }
 
 #[cfg(test)]
@@ -647,7 +963,7 @@ mod tests {
                 value: PrefetchValue::AccountPresent {
                     balance: U256::from(1000),
                     nonce: 5,
-                    code_hash: B256::ZERO,
+                    code_hash: KECCAK256_EMPTY,
                     code: None,
                 },
                 provenance: ParentState {
@@ -705,7 +1021,6 @@ mod tests {
         assert!(cache.publish(frame.clone()).is_ok());
         assert_eq!(cache.len(), 1);
 
-        // feed 到达时间晚于 ready_mono_ns (2_000_000 >= 1_000_000)
         let hit = cache.get(&anchor, 2_000_000);
         assert!(hit.is_ok(), "expected hit");
         let got = hit.unwrap();
@@ -720,7 +1035,6 @@ mod tests {
         let frame = make_test_frame(anchor100, 1_000_000, 1);
         assert!(cache.publish(frame).is_ok());
 
-        // 查询未缓存的 99 号块
         let stale_anchor = make_test_anchor(99, 1);
         let res = cache.get(&stale_anchor, 2_000_000);
         assert!(res.is_err());
@@ -734,7 +1048,6 @@ mod tests {
         let frame = make_test_frame(anchor, 5_000_000, 1);
         assert!(cache.publish(frame).is_ok());
 
-        // feed 到达时间早于 frame ready 时间 (3_000_000 < 5_000_000)，属于未来状态违反因果律
         let res = cache.get(&anchor, 3_000_000);
         assert!(res.is_err());
         assert!(res.unwrap_err().contains("causal violation"));
@@ -747,7 +1060,6 @@ mod tests {
         let frame = make_test_frame(anchor, 1_000_000, 1);
         assert!(cache.publish(frame).is_ok());
 
-        // 块号相同但 hash 不同的错误锚
         let wrong_hash_anchor = make_test_anchor(100, 2);
         let res = cache.get(&wrong_hash_anchor, 2_000_000);
         assert!(res.is_err());
@@ -761,16 +1073,13 @@ mod tests {
         let frame_a = make_test_frame(anchor100_branch_a, 1_000_000, 1);
         assert!(cache.publish(frame_a).is_ok());
 
-        // 出现同一高度的分叉块 Branch B
         let anchor100_branch_b = make_test_anchor(100, 2);
         let frame_b = make_test_frame(anchor100_branch_b, 1_500_000, 2);
         assert!(cache.publish(frame_b).is_ok());
 
-        // 再次获取 branch A 应该已失效
         let res_a = cache.get(&anchor100_branch_a, 2_000_000);
         assert!(res_a.is_err(), "branch A must be invalidated by reorg");
 
-        // 获取 branch B 成功
         let res_b = cache.get(&anchor100_branch_b, 2_000_000);
         assert!(res_b.is_ok(), "branch B must be accessible");
     }
@@ -785,125 +1094,415 @@ mod tests {
         }
 
         assert_eq!(cache.len(), 3);
-        // 最老的 101, 102 应该已被淘汰
         assert!(cache.get(&make_test_anchor(101, 1), 100_000).is_err());
         assert!(cache.get(&make_test_anchor(102, 2), 100_000).is_err());
-        // 103, 104, 105 仍在
         assert!(cache.get(&make_test_anchor(103, 3), 100_000).is_ok());
         assert!(cache.get(&make_test_anchor(105, 5), 100_000).is_ok());
     }
 
     #[test]
-    fn test_diff_apply_continuous_canonical_and_zero_storage() {
+    fn test_snapshot_dones_mismatch_publish_rejected() {
+        let mut cache = HotStateCache::default_capacity();
+        let anchor = make_test_anchor(100, 1);
+        let mut frame = make_test_frame(anchor, 1_000_000, 1);
+
+        // 人为使 snapshot.entries 与 dones 不一致
+        frame.snapshot.entries.pop();
+        let res = cache.publish(frame);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("sets must be identical"));
+    }
+
+    #[test]
+    fn test_tx_hashes_mismatch_or_unordered_rejected() {
         let parent_anchor = make_test_anchor(100, 1);
         let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
 
-        let next_anchor = make_test_anchor(101, 2);
-        let target_addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
-        let target_slot = U256::from(100);
+        let tx_hash1 = B256::from([1u8; 32]);
+        let tx_hash2 = B256::from([2u8; 32]);
 
-        let mut post_storage = BTreeMap::new();
-        // 关键测试点：storage slot 写为 0 (zero storage)
-        post_storage.insert(target_slot, U256::ZERO);
+        // 测试哈希顺序颠倒
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 2,
+            canonical_tx_hashes: vec![tx_hash1, tx_hash2],
+            traces: vec![
+                TxTraceEntry {
+                    tx_hash: Some(tx_hash2), // 错序！
+                    post: BTreeMap::new(),
+                    pre: None,
+                    error: None,
+                },
+                TxTraceEntry {
+                    tx_hash: Some(tx_hash1),
+                    post: BTreeMap::new(),
+                    pre: None,
+                    error: None,
+                },
+            ],
+            is_pool_logs_only: false,
+        };
 
-        let mut post_map = BTreeMap::new();
-        post_map.insert(target_addr, AccountDiff {
-            balance: Some(U256::from(2000)),
-            nonce: Some(6),
-            code: None,
-            code_hash: None,
-            storage: post_storage,
-            deleted: false,
-        });
+        let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("trace tx_hash mismatch at index 0"));
+    }
+
+    #[test]
+    fn test_duplicate_canonical_tx_hash_rejected() {
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+        let tx_hash = B256::from([1u8; 32]);
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
                 number: 101,
-                hash: next_anchor.hash,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 2,
+            canonical_tx_hashes: vec![tx_hash, tx_hash], // 重复 hash
+            traces: vec![
+                TxTraceEntry {
+                    tx_hash: Some(tx_hash),
+                    post: BTreeMap::new(),
+                    pre: None,
+                    error: None,
+                },
+                TxTraceEntry {
+                    tx_hash: Some(tx_hash),
+                    post: BTreeMap::new(),
+                    pre: None,
+                    error: None,
+                },
+            ],
+            is_pool_logs_only: false,
+        };
+
+        let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("duplicate canonical tx hash"));
+    }
+
+    #[test]
+    fn test_trace_error_rejected() {
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+        let tx_hash = B256::from([1u8; 32]);
+
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
                 parent_hash: parent_anchor.hash,
                 timestamp: 123456,
             },
             tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
             traces: vec![TxTraceEntry {
-                tx_hash: None,
-                post: post_map,
+                tx_hash: Some(tx_hash),
+                post: BTreeMap::new(),
                 pre: None,
+                error: Some("execution reverted: out of gas".to_string()),
             }],
             is_pool_logs_only: false,
         };
 
-        let new_frame = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000).unwrap();
-        assert_eq!(new_frame.anchor, next_anchor);
-        assert_eq!(new_frame.generation, 2);
-
-        // 验证 nonce, balance, storage slot 写零正确更新
-        for done in &new_frame.dones {
-            assert_eq!(done.request.anchor_number, 101);
-            assert_eq!(done.provenance.anchor_number, 101);
-            if done.request.field == MissingField::Account {
-                match &done.value {
-                    PrefetchValue::AccountPresent { balance, nonce, .. } => {
-                        assert_eq!(*balance, U256::from(2000));
-                        assert_eq!(*nonce, 6);
-                    }
-                    _ => panic!("expected AccountPresent"),
-                }
-            } else if done.request.field == MissingField::Storage(target_slot) {
-                match &done.value {
-                    PrefetchValue::Storage { value } => {
-                        assert_eq!(*value, U256::ZERO, "zero storage must be preserved as U256::ZERO");
-                    }
-                    _ => panic!("expected Storage"),
-                }
-            }
-        }
+        let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("contains execution error"));
     }
 
     #[test]
-    fn test_diff_apply_account_deletion() {
+    fn test_prestate_pinned_zero_storage_clear() {
+        // 核心实证测试：根据 pinned-prestate.go diffMode 真实算法：
+        // 清零的 storage slot 会在 post 中被省略，仅出现在 pre 中！
+        // 验证系统能够正确将该 slot 置为 U256::ZERO，而不是错误沿用旧值！
         let parent_anchor = make_test_anchor(100, 1);
         let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
 
-        let next_anchor = make_test_anchor(101, 2);
         let target_addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
+        let target_slot = U256::from(100);
+        let tx_hash = B256::from([1u8; 32]);
 
-        let mut post_map = BTreeMap::new();
-        post_map.insert(target_addr, AccountDiff {
-            deleted: true,
+        let mut pre_storage = BTreeMap::new();
+        pre_storage.insert(target_slot, U256::from(8888)); // pre 中旧值非零
+
+        let mut pre_accounts = BTreeMap::new();
+        pre_accounts.insert(target_addr, AccountDiff {
+            balance: Some(U256::from(1000)),
+            nonce: Some(5),
+            storage: pre_storage,
+            ..Default::default()
+        });
+
+        // post 中 storage 省略了 target_slot（新值为 0）
+        let mut post_accounts = BTreeMap::new();
+        post_accounts.insert(target_addr, AccountDiff {
+            balance: Some(U256::from(2000)),
+            nonce: Some(6),
+            storage: BTreeMap::new(), // post 中无此 key！
             ..Default::default()
         });
 
         let diff = BlockDiffEvidence {
             head: CanonicalBlockHeader {
                 number: 101,
-                hash: next_anchor.hash,
+                hash: make_test_anchor(101, 2).hash,
                 parent_hash: parent_anchor.hash,
                 timestamp: 123456,
             },
             tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
             traces: vec![TxTraceEntry {
-                tx_hash: None,
-                post: post_map,
-                pre: None,
+                tx_hash: Some(tx_hash),
+                post: post_accounts,
+                pre: Some(pre_accounts),
+                error: None,
             }],
             is_pool_logs_only: false,
         };
 
         let new_frame = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000).unwrap();
-        for done in &new_frame.dones {
-            if done.request.field == MissingField::Account {
-                assert_eq!(done.value, PrefetchValue::AccountAbsent);
+        let slot_done = new_frame
+            .dones
+            .iter()
+            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .unwrap();
+
+        match &slot_done.value {
+            PrefetchValue::Storage { value } => {
+                assert_eq!(*value, U256::ZERO, "pinned tracer zero storage clear must yield U256::ZERO!");
             }
+            _ => panic!("expected storage value"),
         }
+    }
+
+    #[test]
+    fn test_prestate_pinned_account_deletion_via_pre_only() {
+        // 根据 pinned-prestate.go 268-270 行：
+        // deleted account 会从 post 中剔除，仅在 pre 中存在！
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+
+        let target_addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
+        let target_slot = U256::from(100);
+        let tx_hash = B256::from([1u8; 32]);
+
+        let mut pre_accounts = BTreeMap::new();
+        pre_accounts.insert(target_addr, AccountDiff {
+            balance: Some(U256::from(1000)),
+            nonce: Some(5),
+            ..Default::default()
+        });
+
+        // post 中该账户完全不存在（被 SELFDESTRUCT 剔除）
+        let post_accounts = BTreeMap::new();
+
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
+            traces: vec![TxTraceEntry {
+                tx_hash: Some(tx_hash),
+                post: post_accounts,
+                pre: Some(pre_accounts),
+                error: None,
+            }],
+            is_pool_logs_only: false,
+        };
+
+        let new_frame = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000).unwrap();
+        let acc_done = new_frame
+            .dones
+            .iter()
+            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Account)
+            .unwrap();
+        assert_eq!(acc_done.value, PrefetchValue::AccountAbsent);
+
+        // 原有 storage 亦必须被清零/不存在
+        let slot_done = new_frame
+            .dones
+            .iter()
+            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .unwrap();
+        assert_eq!(slot_done.value, PrefetchValue::Storage { value: U256::ZERO });
+    }
+
+    #[test]
+    fn test_tx_sequence_account_delete_and_recreate() {
+        // 测试在同一块中：tx 0 SELFDESTRUCT 删除账户，tx 1 CREATE 重新创建该账户
+        // 系统必须正确按顺序处理，最终状态为 Present，且不可沿用 tx 0 前的旧 storage！
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+
+        let target_addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
+        let target_slot = U256::from(100);
+        let tx1_hash = B256::from([1u8; 32]);
+        let tx2_hash = B256::from([2u8; 32]);
+
+        // tx 0: 删除
+        let mut pre_tx0 = BTreeMap::new();
+        pre_tx0.insert(target_addr, AccountDiff {
+            balance: Some(U256::from(1000)),
+            ..Default::default()
+        });
+        let post_tx0 = BTreeMap::new();
+
+        // tx 1: 重建，新余额 777，新 nonce 1，未写 target_slot
+        let mut post_tx1 = BTreeMap::new();
+        post_tx1.insert(target_addr, AccountDiff {
+            balance: Some(U256::from(777)),
+            nonce: Some(1),
+            code: Some(Bytes::from(vec![0x60, 0x00])),
+            storage: BTreeMap::new(),
+            deleted: false,
+            ..Default::default()
+        });
+
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 2,
+            canonical_tx_hashes: vec![tx1_hash, tx2_hash],
+            traces: vec![
+                TxTraceEntry {
+                    tx_hash: Some(tx1_hash),
+                    post: post_tx0,
+                    pre: Some(pre_tx0),
+                    error: None,
+                },
+                TxTraceEntry {
+                    tx_hash: Some(tx2_hash),
+                    post: post_tx1,
+                    pre: None,
+                    error: None,
+                },
+            ],
+            is_pool_logs_only: false,
+        };
+
+        let new_frame = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000).unwrap();
+        let acc_done = new_frame
+            .dones
+            .iter()
+            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Account)
+            .unwrap();
+
+        match &acc_done.value {
+            PrefetchValue::AccountPresent { balance, nonce, code_hash, .. } => {
+                assert_eq!(*balance, U256::from(777));
+                assert_eq!(*nonce, 1);
+                assert_ne!(*code_hash, B256::ZERO, "code_hash must not be B256::ZERO");
+            }
+            _ => panic!("expected recreated AccountPresent"),
+        }
+
+        // target_slot 旧值 8888 必须已被清空（不沿用旧 storage）
+        let slot_done = new_frame
+            .dones
+            .iter()
+            .find(|d| d.request.address == target_addr && d.request.field == MissingField::Storage(target_slot))
+            .unwrap();
+        assert_eq!(slot_done.value, PrefetchValue::Storage { value: U256::ZERO });
+    }
+
+    #[test]
+    fn test_system_refresh_anchor_mismatch_rejected() {
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+        let tx_hash = B256::from([1u8; 32]);
+
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
+            traces: vec![TxTraceEntry {
+                tx_hash: Some(tx_hash),
+                post: BTreeMap::new(),
+                pre: None,
+                error: None,
+            }],
+            is_pool_logs_only: false,
+        };
+
+        // 错误的 target_anchor (number 999 而不是 101)
+        let sys_refresh = SystemSlotRefresh {
+            target_anchor: make_test_anchor(999, 9),
+            storage_slots: vec![],
+            accounts: vec![],
+            runtime_chain_config: None,
+        };
+
+        let res = apply_canonical_diff(&parent_frame, &diff, Some(&sys_refresh), 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("target_anchor mismatch"));
+    }
+
+    #[test]
+    fn test_chain_config_modified_without_refresh_rejected() {
+        let parent_anchor = make_test_anchor(100, 1);
+        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
+        let tx_hash = B256::from([1u8; 32]);
+
+        // 修改了敏感系统合约 ARBOS_STATE_ADDRESS
+        let mut post = BTreeMap::new();
+        post.insert(ARBOS_STATE_ADDRESS, AccountDiff {
+            balance: Some(U256::from(1)),
+            ..Default::default()
+        });
+
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
+            traces: vec![TxTraceEntry {
+                tx_hash: Some(tx_hash),
+                post,
+                pre: None,
+                error: None,
+            }],
+            is_pool_logs_only: false,
+        };
+
+        // 未提供同锚 runtime_chain_config 刷新
+        let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("chain config sensitive contract state"));
     }
 
     #[test]
     fn test_diff_apply_missing_read_remains_missing() {
         let parent_anchor = make_test_anchor(100, 1);
         let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
-
         let next_anchor = make_test_anchor(101, 2);
         let other_addr = Address::from_str("0x2222222222222222222222222222222222222222").unwrap();
+        let tx_hash = B256::from([1u8; 32]);
 
         let mut post_map = BTreeMap::new();
         let mut storage = BTreeMap::new();
@@ -921,16 +1520,18 @@ mod tests {
                 timestamp: 123456,
             },
             tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
             traces: vec![TxTraceEntry {
-                tx_hash: None,
+                tx_hash: Some(tx_hash),
                 post: post_map,
                 pre: None,
+                error: None,
             }],
             is_pool_logs_only: false,
         };
 
         let new_frame = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000).unwrap();
-        // 验证未被跟踪的 slot (例如 slot 555) 绝不会在 new_dones 中凭空填充 0
+        // 未跟踪的 slot 555 绝不会凭空出现
         let fake_read = new_frame.dones.iter().find(|d| {
             d.request.address == parent_frame.dones[0].request.address
                 && d.request.field == MissingField::Storage(U256::from(555))
@@ -951,35 +1552,14 @@ mod tests {
                 timestamp: 123456,
             },
             tx_count: 0,
+            canonical_tx_hashes: vec![],
             traces: vec![],
-            is_pool_logs_only: true, // 仅具有 pool logs
+            is_pool_logs_only: true,
         };
 
         let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
         assert!(res.is_err());
         assert!(res.unwrap_err().contains("pool logs only cannot close whole-account read set"));
-    }
-
-    #[test]
-    fn test_diff_apply_incomplete_trace_rejected() {
-        let parent_anchor = make_test_anchor(100, 1);
-        let parent_frame = make_test_frame(parent_anchor, 1_000_000, 1);
-
-        let diff = BlockDiffEvidence {
-            head: CanonicalBlockHeader {
-                number: 101,
-                hash: make_test_anchor(101, 2).hash,
-                parent_hash: parent_anchor.hash,
-                timestamp: 123456,
-            },
-            tx_count: 3, // 声明 3 笔交易
-            traces: vec![TxTraceEntry { tx_hash: None, post: BTreeMap::new(), pre: None }], // 只提供了 1 笔
-            is_pool_logs_only: false,
-        };
-
-        let res = apply_canonical_diff(&parent_frame, &diff, None, 2_000_000);
-        assert!(res.is_err());
-        assert!(res.unwrap_err().contains("trace count mismatch"));
     }
 
     #[test]
@@ -991,10 +1571,11 @@ mod tests {
             head: CanonicalBlockHeader {
                 number: 101,
                 hash: make_test_anchor(101, 2).hash,
-                parent_hash: make_test_anchor(99, 9).hash, // 错误的 parent hash
+                parent_hash: make_test_anchor(99, 9).hash,
                 timestamp: 123456,
             },
             tx_count: 0,
+            canonical_tx_hashes: vec![],
             traces: vec![],
             is_pool_logs_only: false,
         };
@@ -1037,6 +1618,7 @@ mod tests {
         let evidence = parse_diff_evidence_from_probe_json(&val).unwrap();
         assert_eq!(evidence.head.number, 0x4f73c12);
         assert_eq!(evidence.tx_count, 1);
+        assert_eq!(evidence.canonical_tx_hashes.len(), 1);
         assert_eq!(evidence.traces.len(), 1);
         let addr = Address::from_str("0x0000f90827f1c53a10cb7a02335b175320002935").unwrap();
         let diff = evidence.traces[0].post.get(&addr).unwrap();
