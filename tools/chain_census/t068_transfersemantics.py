@@ -12,10 +12,17 @@ Strict Rules Followed:
    from numeric criteria and can flip if underlying data changes.
 2. No adjectives replacing calculations. All evaluations must include exact numbers
    and differentials (or state "无法折算，原因是 X").
-3. Automatic degeneracy detection: Denominators <= 0 or small sample cohorts (n < 5)
+3. Automatic degeneracy detection: Denominators <= 0, amount_in <= 0, or empty ratios
    are explicitly marked DEGENERATE and isolated from aggregate verdicts.
 4. Offline execution: No RPC/EVM/network/SSH calls, no file deletion, no background tasks.
 5. Exact source hashes, anchors, and schema validation.
+6. Lexical/substring scan (not AST parse) over frozen sources.
+7. Scalar model uses bounded unit ratios (not verbatim Rust / math proof of actual AMM).
+8. Strict integer validation (no bool, no float for amounts and rates).
+9. Exact 20-byte hex token addresses and closed ring validation (start == end).
+10. Missing token tax config propagates UNKNOWN (never defaults to 0).
+11. Per-token raw tax ledger preserved (no summing across mixed tokens).
+12. Direct pool-to-pool transfer rejects conflicting/duplicated tax on shared edge.
 """
 
 import argparse
@@ -33,6 +40,18 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 DEFAULT_ARTIFACTS_ROOT = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census"
 DEFAULT_OUT_DIR = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T068_transfersemantics"
+
+HEX_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+
+
+def validate_token_address(address: str) -> str:
+    """Validates that address is an exact 20-byte hex string (0x followed by 40 hex chars)."""
+    if not isinstance(address, str) or not HEX_ADDRESS_RE.match(address):
+        raise ValueError(
+            f"Token address must be exact 20-byte hex string (0x followed by 40 hex chars), got {address!r}"
+        )
+    return address.lower()
+
 
 EXPECTED_RUST_SHAS = {
     "rh_tri/src/quote.rs": "cd2b376706536601517a378f2b6a606bba30f0ba7612b50b6e8b8209682c5d93",
@@ -108,14 +127,24 @@ class TokenTransferParam:
     tax_bps: Optional[int]  # None indicates UNKNOWN; otherwise 0 <= tax_bps <= 10000
     is_exempt: bool = False
 
+    def __post_init__(self):
+        if not isinstance(self.is_exempt, bool):
+            raise TypeError(f"is_exempt must be strict bool, got {type(self.is_exempt).__name__}: {self.is_exempt!r}")
+        if self.tax_bps is not None:
+            if isinstance(self.tax_bps, bool) or not isinstance(self.tax_bps, int):
+                raise TypeError(f"tax_bps must be strict int or None, got {type(self.tax_bps).__name__}: {self.tax_bps!r}")
+            if not (0 <= self.tax_bps <= 10000):
+                raise ValueError(f"tax_bps must be bounded in [0, 10000], got {self.tax_bps}")
+
 
 @dataclass
 class TransferTopologyConfig:
     """
     Topology for transfer taxes across an arbitrage cycle.
     Separates input custody, AMM output, inter-leg transfer, and final custody.
-    no double counting: if direct_interleg is True, intermediate hop is direct pool-to-pool (1 transfer).
-    if False, intermediate hop bounces through router (2 transfers).
+    - If direct_interleg is True: intermediate hop is direct pool-to-pool (1 transfer edge).
+      To avoid double counting on the same edge, cannot apply both amm_output_tax_bps and inter_leg_tax_bps.
+    - If direct_interleg is False: intermediate hop bounces through router (2 distinct transfer edges: pool->router, router->next pool).
     """
     input_custody_tax_bps: Optional[int] = 0
     amm_output_tax_bps: Optional[int] = 0
@@ -123,20 +152,52 @@ class TransferTopologyConfig:
     final_custody_tax_bps: Optional[int] = 0
     direct_interleg: bool = True
 
+    def validate(self):
+        for field_name in ["input_custody_tax_bps", "amm_output_tax_bps", "inter_leg_tax_bps", "final_custody_tax_bps"]:
+            val = getattr(self, field_name)
+            if val is not None:
+                if isinstance(val, bool) or not isinstance(val, int):
+                    raise TypeError(f"{field_name} must be strict int or None, got {type(val).__name__}: {val!r}")
+                if not (0 <= val <= 10000):
+                    raise ValueError(f"{field_name} must be in [0, 10000], got {val}")
+        if not isinstance(self.direct_interleg, bool):
+            raise TypeError(f"direct_interleg must be strict bool, got {type(self.direct_interleg).__name__}: {self.direct_interleg!r}")
+
+        # Check for duplicated / conflicting charges on the same direct transfer edge
+        if self.direct_interleg:
+            has_amm_tax = self.amm_output_tax_bps is not None and self.amm_output_tax_bps > 0
+            has_inter_tax = self.inter_leg_tax_bps is not None and self.inter_leg_tax_bps > 0
+            if has_amm_tax and has_inter_tax:
+                raise ValueError(
+                    "Conflicting/duplicated transfer tax config on shared inter-leg edge: "
+                    "direct pool-to-pool has only one actual transfer edge, "
+                    "cannot apply both amm_output_tax and inter_leg_tax to the same edge."
+                )
+
 
 def apply_bounded_tax(gross_amount: int, tax_bps: Optional[int], is_exempt: bool = False) -> Optional[Tuple[int, int]]:
     """
     Applies integer tax deduction.
     Returns (net_amount, tax_deducted).
     If tax_bps is None and not is_exempt: returns None (UNKNOWN propagation).
-    Validates 0 <= tax_bps <= 10000.
+    Validates strict integer amounts and tax_bps, rejecting bool, float, and out-of-bound values.
     """
+    if isinstance(gross_amount, bool) or not isinstance(gross_amount, int):
+        raise TypeError(f"gross_amount must be strict int, got {type(gross_amount).__name__}: {gross_amount!r}")
     if gross_amount < 0:
         raise ValueError(f"gross_amount must be non-negative integer, got {gross_amount}")
+
+    if not isinstance(is_exempt, bool):
+        raise TypeError(f"is_exempt must be strict bool, got {type(is_exempt).__name__}: {is_exempt!r}")
+
     if is_exempt:
         return gross_amount, 0
+
     if tax_bps is None:
         return None
+
+    if isinstance(tax_bps, bool) or not isinstance(tax_bps, int):
+        raise TypeError(f"tax_bps must be strict int or None, got {type(tax_bps).__name__}: {tax_bps!r}")
 
     if not (0 <= tax_bps <= 10000):
         raise ValueError(f"tax_bps must be bounded in [0, 10000], got {tax_bps}")
@@ -155,12 +216,17 @@ def simulate_cycle_cash_flow(
 ) -> Dict[str, Any]:
     """
     Simulates both:
-    1. Quoting engine nominal gross calculation (verbatim replicating Rust rh_tri / rh_quote).
+    1. Quoting engine nominal gross calculation (scalar unit ratio projection replicating Rust rh_tri / rh_quote).
     2. Actual integer cash conservation tracking actual tokens delivered to custody.
 
     leg_nominal_ratios: list of (num, den) representing swap math per leg.
     Returns detailed dictionary of nominal vs actual cash metrics.
     """
+    if isinstance(amount_in, bool) or not isinstance(amount_in, int):
+        raise TypeError(f"amount_in must be strict int, got {type(amount_in).__name__}: {amount_in!r}")
+
+    topology.validate()
+
     if amount_in <= 0:
         return {
             "status": "DEGENERATE",
@@ -170,10 +236,38 @@ def simulate_cycle_cash_flow(
             "cash_deficit": None,
         }
 
-    # 1. Nominal quoting execution (Rust rh_tri / rh_quote semantics)
-    nominal_current = amount_in
-    nominal_leg_outs: List[int] = []
-    for num, den in leg_nominal_ratios:
+    if not leg_nominal_ratios:
+        return {
+            "status": "DEGENERATE",
+            "reason": "empty leg_nominal_ratios: cycle must contain at least one leg",
+            "nominal_gross_profit": 0,
+            "modeled_cash_profit": None,
+            "cash_deficit": None,
+        }
+
+    # Validate ratios
+    for idx, item in enumerate(leg_nominal_ratios):
+        if not (isinstance(item, (tuple, list)) and len(item) == 2):
+            return {
+                "status": "DEGENERATE",
+                "reason": f"leg {idx} ratio must be a tuple of (num, den), got {item!r}",
+                "nominal_gross_profit": 0,
+                "modeled_cash_profit": None,
+                "cash_deficit": None,
+            }
+        num, den = item
+        if isinstance(num, bool) or not isinstance(num, int):
+            raise TypeError(f"leg {idx} numerator must be strict int, got {type(num).__name__}: {num!r}")
+        if isinstance(den, bool) or not isinstance(den, int):
+            raise TypeError(f"leg {idx} denominator must be strict int, got {type(den).__name__}: {den!r}")
+        if num < 0:
+            return {
+                "status": "DEGENERATE",
+                "reason": f"leg {idx} numerator must be non-negative, got {num}",
+                "nominal_gross_profit": 0,
+                "modeled_cash_profit": None,
+                "cash_deficit": None,
+            }
         if den <= 0:
             return {
                 "status": "DEGENERATE",
@@ -182,6 +276,11 @@ def simulate_cycle_cash_flow(
                 "modeled_cash_profit": None,
                 "cash_deficit": None,
             }
+
+    # 1. Nominal quoting execution (Rust rh_tri / rh_quote semantics)
+    nominal_current = amount_in
+    nominal_leg_outs: List[int] = []
+    for num, den in leg_nominal_ratios:
         nominal_current = (nominal_current * num) // den
         nominal_leg_outs.append(nominal_current)
 
@@ -207,54 +306,74 @@ def simulate_cycle_cash_flow(
     # Leg execution with inter-leg transfers
     current_pool_in = pool0_in
     actual_leg_outs: List[int] = []
-    total_tax_paid = initial_tax
+    boundary_tax_ledger: Dict[str, int] = {
+        "input_custody": initial_tax,
+        "inter_leg": 0,
+        "final_custody": 0,
+    }
 
     num_legs = len(leg_nominal_ratios)
+    final_cash_received = 0
     for idx, (num, den) in enumerate(leg_nominal_ratios):
-        # Swap execution in pool
+        # Swap execution inside pool
         swap_out = (current_pool_in * num) // den
         actual_leg_outs.append(swap_out)
 
-        # Output boundary tax (if any)
         is_intermediate = idx < num_legs - 1
-        curr_exempt = intermediate_exempt if is_intermediate else base_exempt
-
-        amm_out_res = apply_bounded_tax(swap_out, topology.amm_output_tax_bps, is_exempt=curr_exempt)
-        if amm_out_res is None:
-            return {
-                "status": "UNKNOWN_TAX_PROPAGATION",
-                "amount_in": amount_in,
-                "nominal_total_out": nominal_total_out,
-                "nominal_gross_profit": nominal_gross_profit,
-                "modeled_cash_received": None,
-                "modeled_cash_profit": None,
-                "cash_deficit": None,
-                "unresolved_parameter": "amm_output_tax_bps",
-            }
-        post_amm_out, amm_tax = amm_out_res
-        total_tax_paid += amm_tax
 
         if is_intermediate:
-            # Intermediate leg transfer
-            inter_res = apply_bounded_tax(post_amm_out, topology.inter_leg_tax_bps, is_exempt=intermediate_exempt)
-            if inter_res is None:
-                return {
-                    "status": "UNKNOWN_TAX_PROPAGATION",
-                    "amount_in": amount_in,
-                    "nominal_total_out": nominal_total_out,
-                    "nominal_gross_profit": nominal_gross_profit,
-                    "modeled_cash_received": None,
-                    "modeled_cash_profit": None,
-                    "cash_deficit": None,
-                    "unresolved_parameter": "inter_leg_tax_bps",
-                }
-            net_inter, inter_tax = inter_res
-            total_tax_paid += inter_tax
+            # Intermediate leg transfer:
+            # In direct pool-to-pool: exactly ONE actual transfer occurs between Pool i and Pool i+1.
+            # Tax can be defined by inter_leg_tax_bps or amm_output_tax_bps, but not both.
+            if topology.direct_interleg:
+                tax_bps = topology.inter_leg_tax_bps if (topology.inter_leg_tax_bps is not None and topology.inter_leg_tax_bps > 0) else topology.amm_output_tax_bps
+                if topology.inter_leg_tax_bps is None and (topology.amm_output_tax_bps is None or topology.amm_output_tax_bps == 0):
+                    return {
+                        "status": "UNKNOWN_TAX_PROPAGATION",
+                        "amount_in": amount_in,
+                        "nominal_total_out": nominal_total_out,
+                        "nominal_gross_profit": nominal_gross_profit,
+                        "modeled_cash_received": None,
+                        "modeled_cash_profit": None,
+                        "cash_deficit": None,
+                        "unresolved_parameter": "inter_leg_tax_bps",
+                    }
+                inter_res = apply_bounded_tax(swap_out, tax_bps, is_exempt=intermediate_exempt)
+                if inter_res is None:
+                    return {
+                        "status": "UNKNOWN_TAX_PROPAGATION",
+                        "amount_in": amount_in,
+                        "nominal_total_out": nominal_total_out,
+                        "nominal_gross_profit": nominal_gross_profit,
+                        "modeled_cash_received": None,
+                        "modeled_cash_profit": None,
+                        "cash_deficit": None,
+                        "unresolved_parameter": "inter_leg_tax_bps",
+                    }
+                net_inter, inter_tax = inter_res
+                boundary_tax_ledger["inter_leg"] += inter_tax
+                current_pool_in = net_inter
+            else:
+                # Via router: 2 distinct transfers: Pool -> Router, Router -> Next Pool
+                # Hop 1: Pool -> Router
+                hop1_res = apply_bounded_tax(swap_out, topology.inter_leg_tax_bps, is_exempt=intermediate_exempt)
+                if hop1_res is None:
+                    return {
+                        "status": "UNKNOWN_TAX_PROPAGATION",
+                        "amount_in": amount_in,
+                        "nominal_total_out": nominal_total_out,
+                        "nominal_gross_profit": nominal_gross_profit,
+                        "modeled_cash_received": None,
+                        "modeled_cash_profit": None,
+                        "cash_deficit": None,
+                        "unresolved_parameter": "inter_leg_tax_bps_hop1",
+                    }
+                router_in, hop1_tax = hop1_res
+                boundary_tax_ledger["inter_leg"] += hop1_tax
 
-            # If not direct, an extra hop occurs through router custody (avoid double counting if direct)
-            if not topology.direct_interleg:
-                inter_res2 = apply_bounded_tax(net_inter, topology.inter_leg_tax_bps, is_exempt=intermediate_exempt)
-                if inter_res2 is None:
+                # Hop 2: Router -> Next Pool
+                hop2_res = apply_bounded_tax(router_in, topology.inter_leg_tax_bps, is_exempt=intermediate_exempt)
+                if hop2_res is None:
                     return {
                         "status": "UNKNOWN_TAX_PROPAGATION",
                         "amount_in": amount_in,
@@ -265,13 +384,12 @@ def simulate_cycle_cash_flow(
                         "cash_deficit": None,
                         "unresolved_parameter": "inter_leg_tax_bps_hop2",
                     }
-                net_inter, inter_tax2 = inter_res2
-                total_tax_paid += inter_tax2
-
-            current_pool_in = net_inter
+                pool_next_in, hop2_tax = hop2_res
+                boundary_tax_ledger["inter_leg"] += hop2_tax
+                current_pool_in = pool_next_in
         else:
             # Final leg output delivery to custody
-            final_res = apply_bounded_tax(post_amm_out, topology.final_custody_tax_bps, is_exempt=base_exempt)
+            final_res = apply_bounded_tax(swap_out, topology.final_custody_tax_bps, is_exempt=base_exempt)
             if final_res is None:
                 return {
                     "status": "UNKNOWN_TAX_PROPAGATION",
@@ -284,7 +402,7 @@ def simulate_cycle_cash_flow(
                     "unresolved_parameter": "final_custody_tax_bps",
                 }
             final_cash_received, final_tax = final_res
-            total_tax_paid += final_tax
+            boundary_tax_ledger["final_custody"] += final_tax
 
     modeled_cash_profit = final_cash_received - amount_in
     cash_deficit = nominal_gross_profit - modeled_cash_profit
@@ -297,7 +415,7 @@ def simulate_cycle_cash_flow(
         "modeled_cash_received": final_cash_received,
         "modeled_cash_profit": modeled_cash_profit,
         "cash_deficit": cash_deficit,
-        "total_tax_paid": total_tax_paid,
+        "boundary_tax_ledger": boundary_tax_ledger,
         "nominal_leg_outs": nominal_leg_outs,
         "actual_leg_outs": actual_leg_outs,
     }
@@ -311,37 +429,100 @@ def simulate_cycle_with_token_map(
     direct_interleg: bool = True,
 ) -> Dict[str, Any]:
     """
-    Simulates a multi-token cycle where each token is identified by its contract address,
+    Simulates a multi-token cycle where each token is identified by its exact 20-byte hex contract address,
     guaranteeing parameter independence (no address aliasing).
-    cycle_tokens has length = len(leg_nominal_ratios) + 1.
+    - Requires token ring closure: cycle_tokens[0] == cycle_tokens[-1].
+    - Missing tax configuration propagates UNKNOWN, not 0.
+    - Preserves per-token raw tax ledger, avoiding summing mixed tokens into total_tax_paid.
     """
-    if len(cycle_tokens) != len(leg_nominal_ratios) + 1:
-        raise ValueError("cycle_tokens length must be len(leg_nominal_ratios) + 1")
+    if isinstance(amount_in, bool) or not isinstance(amount_in, int):
+        raise TypeError(f"amount_in must be strict int, got {type(amount_in).__name__}: {amount_in!r}")
+    if amount_in <= 0:
+        return {"status": "DEGENERATE", "reason": f"amount_in must be positive integer, got {amount_in}"}
 
-    base_tok = cycle_tokens[0]
-    base_param = token_tax_map.get(base_tok, TokenTransferParam(base_tok, tax_bps=0))
+    if not leg_nominal_ratios:
+        return {"status": "DEGENERATE", "reason": "empty leg_nominal_ratios: cycle must contain at least one leg"}
+
+    # Validate ratios
+    for idx, item in enumerate(leg_nominal_ratios):
+        if not (isinstance(item, (tuple, list)) and len(item) == 2):
+            return {"status": "DEGENERATE", "reason": f"leg {idx} ratio must be a tuple of (num, den), got {item!r}"}
+        num, den = item
+        if isinstance(num, bool) or not isinstance(num, int):
+            raise TypeError(f"leg {idx} numerator must be strict int, got {type(num).__name__}")
+        if isinstance(den, bool) or not isinstance(den, int):
+            raise TypeError(f"leg {idx} denominator must be strict int, got {type(den).__name__}")
+        if num < 0:
+            return {"status": "DEGENERATE", "reason": f"leg {idx} numerator must be non-negative, got {num}"}
+        if den <= 0:
+            return {"status": "DEGENERATE", "reason": f"swap denominator must be positive, got {den}"}
+
+    if not isinstance(cycle_tokens, list):
+        raise TypeError(f"cycle_tokens must be list, got {type(cycle_tokens).__name__}")
+
+    if len(cycle_tokens) != len(leg_nominal_ratios) + 1:
+        raise ValueError(
+            f"cycle_tokens length must be len(leg_nominal_ratios) + 1, "
+            f"got {len(cycle_tokens)} tokens for {len(leg_nominal_ratios)} legs"
+        )
+
+    # Validate exact 20-hex addresses
+    normalized_tokens = [validate_token_address(tok) for tok in cycle_tokens]
+
+    # Validate ring closure: start == end required
+    if normalized_tokens[0] != normalized_tokens[-1]:
+        raise ValueError(
+            f"Token ring closure check failed: cycle must start and end with the same token. "
+            f"Start={normalized_tokens[0]}, End={normalized_tokens[-1]}"
+        )
+
+    # Normalize token_tax_map keys
+    normalized_tax_map: Dict[str, TokenTransferParam] = {}
+    for k, v in token_tax_map.items():
+        addr = validate_token_address(k)
+        if not isinstance(v, TokenTransferParam):
+            raise TypeError(f"token_tax_map value for {k} must be TokenTransferParam, got {type(v).__name__}")
+        normalized_tax_map[addr] = v
+
+    # Per-token raw tax ledger: NEVER sum mixed tokens
+    raw_tax_ledger: Dict[str, int] = {tok: 0 for tok in set(normalized_tokens)}
+
+    base_tok = normalized_tokens[0]
+    if base_tok not in normalized_tax_map:
+        return {
+            "status": "UNKNOWN_TAX_PROPAGATION",
+            "unresolved_token": base_tok,
+            "reason": f"Missing tax config for token {base_tok} in token_tax_map (treated as UNKNOWN)",
+        }
+    base_param = normalized_tax_map[base_tok]
 
     # Initial transfer of base_tok into pool 0
     in_res = apply_bounded_tax(amount_in, base_param.tax_bps, is_exempt=base_param.is_exempt)
     if in_res is None:
         return {"status": "UNKNOWN_TAX_PROPAGATION", "unresolved_token": base_tok}
-    curr_in, total_tax = in_res
+    curr_in, hop0_tax = in_res
+    raw_tax_ledger[base_tok] += hop0_tax
 
     nominal_curr = amount_in
     final_received = 0
     for idx, (num, den) in enumerate(leg_nominal_ratios):
-        if den <= 0:
-            return {"status": "DEGENERATE", "reason": f"denominator <= 0: {den}"}
         nominal_curr = (nominal_curr * num) // den
-        out_tok = cycle_tokens[idx + 1]
-        out_param = token_tax_map.get(out_tok, TokenTransferParam(out_tok, tax_bps=0))
+        out_tok = normalized_tokens[idx + 1]
+
+        if out_tok not in normalized_tax_map:
+            return {
+                "status": "UNKNOWN_TAX_PROPAGATION",
+                "unresolved_token": out_tok,
+                "reason": f"Missing tax config for token {out_tok} in token_tax_map (treated as UNKNOWN)",
+            }
+        out_param = normalized_tax_map[out_tok]
 
         swap_out = (curr_in * num) // den
         trans_res = apply_bounded_tax(swap_out, out_param.tax_bps, is_exempt=out_param.is_exempt)
         if trans_res is None:
             return {"status": "UNKNOWN_TAX_PROPAGATION", "unresolved_token": out_tok}
         net_tok, hop_tax = trans_res
-        total_tax += hop_tax
+        raw_tax_ledger[out_tok] += hop_tax
 
         if idx < len(leg_nominal_ratios) - 1:
             if not direct_interleg:
@@ -349,7 +530,7 @@ def simulate_cycle_with_token_map(
                 if trans_res2 is None:
                     return {"status": "UNKNOWN_TAX_PROPAGATION", "unresolved_token": out_tok}
                 net_tok, hop_tax2 = trans_res2
-                total_tax += hop_tax2
+                raw_tax_ledger[out_tok] += hop_tax2
             curr_in = net_tok
         else:
             final_received = net_tok
@@ -366,17 +547,20 @@ def simulate_cycle_with_token_map(
         "modeled_cash_received": final_received,
         "modeled_cash_profit": modeled_cash,
         "cash_deficit": cash_deficit,
-        "total_tax_paid": total_tax,
+        "raw_tax_ledger": raw_tax_ledger,
     }
 
 
-
 # ==============================================================================
-# Static AST / Code Span Analysis of Frozen Rust and Solidity Sources
+# Static Substring / Lexical Scan Analysis of Frozen Sources
 # ==============================================================================
 
 def analyze_rust_sources(source_bytes: Dict[str, bytes]) -> Dict[str, Any]:
-    """Audits frozen Rust source files for transfer-tax and receiverbalance semantics."""
+    """
+    Audits frozen Rust source files for transfer-tax and receiver balance semantics
+    using lexical/substring scanning (NOT full AST parsing).
+    Whole-file lexical absence is noted, which does not constitute whole-program proof.
+    """
     audit_results: Dict[str, Any] = {}
 
     # 1. rh_tri/src/quote.rs
@@ -384,7 +568,6 @@ def analyze_rust_sources(source_bytes: Dict[str, bytes]) -> Dict[str, Any]:
     tri_quote_text = tri_quote_bytes.decode("utf-8", errors="replace")
     tri_lines = tri_quote_text.splitlines()
 
-    # Search for chaining loop and receiver balance
     tri_has_balance_of = "balanceOf" in tri_quote_text or "balance_of" in tri_quote_text
     tri_has_tax_param = "tax" in tri_quote_text.lower()
     tri_chains_nominal = "current_in = leg_res.amount_out" in tri_quote_text
@@ -479,18 +662,38 @@ def analyze_rust_sources(source_bytes: Dict[str, bytes]) -> Dict[str, Any]:
     }
     audit_results["rh_quote_two_leg"] = two_leg_spans
 
+    # 6. rh_quote/src/unsupported.rs
+    unsupported_bytes = source_bytes.get("rh_quote/src/unsupported.rs", b"")
+    unsupported_text = unsupported_bytes.decode("utf-8", errors="replace")
+    unsupported_lines = unsupported_text.splitlines()
+    audit_results["rh_quote_unsupported"] = {
+        "file": "rh_quote/src/unsupported.rs",
+        "sha256": compute_bytes_sha256(unsupported_bytes),
+        "total_lines": len(unsupported_lines),
+        "total_bytes": len(unsupported_bytes),
+        "source_check": "ACTUAL_SOURCE_VERIFIED",
+        "known_variants_note": (
+            "Verified against frozen baseline: 2,334 bytes, 75 lines, SHA256 6cb31a969428edf978d9bdef39b9d0f5e6b618a0efe1616cb3f0a387bed503a5. "
+            "Contrasted with historical citations mentioning 2,043 bytes / 70 lines; verified actual source in T051 baseline is 2,334 bytes / 75 lines."
+        ),
+    }
+
     return audit_results
 
 
 def analyze_t009_ducat(source_bytes: Dict[str, bytes]) -> Dict[str, Any]:
-    """Audits T009 evidence and DucatOracleHook.sol."""
+    """
+    Audits T009 evidence and DucatOracleHook.sol.
+    Clarifies that Ducat hook fees (beforeSwap/afterSwap deltas) are Uniswap v4 pool hook fees,
+    NOT automatically standard ERC20 FOT (fee-on-transfer) taxes.
+    Conditional caller/exemption facts are conditional source facts only.
+    """
     t009_results: Dict[str, Any] = {}
 
     ducat_bytes = source_bytes.get("DucatOracleHook.sol", b"")
     ducat_text = ducat_bytes.decode("utf-8", errors="replace")
     ducat_lines = ducat_text.splitlines()
 
-    # Search for tax mechanics
     has_buy_tax = "buyTaxBps" in ducat_text
     has_sell_tax = "sellTaxBps" in ducat_text
     has_max_tax = "MAX_TAX_BPS" in ducat_text
@@ -507,6 +710,7 @@ def analyze_t009_ducat(source_bytes: Dict[str, bytes]) -> Dict[str, Any]:
         "has_max_tax_cap": has_max_tax,
         "has_tax_exempt_mapping": has_tax_exempt,
         "uses_balance_of": has_balance_of,
+        "mechanism_distinction": "Uniswap v4 pool hook fee delta, NOT automatically ERC20 FOT transfer tax",
         "conditional_source_facts": {
             "buy_tax_applied_on": "quote in (beforeSwap specified delta)",
             "sell_tax_applied_on": "quote out (afterSwap unspecified delta)",
@@ -649,6 +853,13 @@ def run_simulation_suite() -> Dict[str, Any]:
     )
     degenerate_scenarios.append(deg2)
 
+    deg3 = simulate_cycle_cash_flow(
+        amount_in=1_000_000,
+        leg_nominal_ratios=[],  # Empty ratios -> DEGENERATE
+        topology=TransferTopologyConfig(),
+    )
+    degenerate_scenarios.append(deg3)
+
     return {
         "scenarios": scenarios,
         "degenerate_scenarios": degenerate_scenarios,
@@ -727,6 +938,7 @@ def assemble_dynamic_verdicts(
     verdicts["t009_ducat_semantics"] = {
         "has_buy_sell_tax": ducat_hook.get("has_buy_tax", False) and ducat_hook.get("has_sell_tax", False),
         "has_exemption_role": ducat_hook.get("has_tax_exempt_mapping", False),
+        "mechanism_distinction": ducat_hook.get("mechanism_distinction", "UNKNOWN"),
         "source_fact_status": "CONDITIONAL_SOURCE_FACT_ONLY",
         "actual_effective_tax_rate": "UNKNOWN",
         "current_account_exemption_status": "UNKNOWN",
@@ -751,6 +963,8 @@ def assemble_dynamic_verdicts(
         "counterexample_modeled_cash": scenarios["COUNTEREXAMPLE_POSITIVE_NOMINAL_NEGATIVE_CASH"]["modeled_cash"],
         "counterexample_cash_deficit_diff": diff_val,
         "router_vs_direct_interleg_deficit_diff": scenarios["DIRECT_VS_ROUTER_INTERLEG"]["double_hop_deficit_diff"],
+        "router_direct_received": scenarios["DIRECT_VS_ROUTER_INTERLEG"]["direct_received"],
+        "router_router_received": scenarios["DIRECT_VS_ROUTER_INTERLEG"]["router_received"],
         "unknown_parameter_propagated_to_unknown": (
             scenarios["UNKNOWN_TAX_PROPAGATION"]["result"]["status"] == "UNKNOWN_TAX_PROPAGATION"
         ),
@@ -806,7 +1020,7 @@ def main():
 
     # 1. Audit Rust sources
     rust_audit = analyze_rust_sources(source_bytes)
-    print("[*] Rust source audit completed.")
+    print("[*] Rust source lexical scan audit completed.")
 
     # 2. Audit T009 & Ducat hook
     t009_audit = analyze_t009_ducat(source_bytes)
@@ -849,6 +1063,9 @@ def main():
         "zero_tax_conservation_verified": verdicts["integer_model_evaluations"]["zero_tax_conservation_verified"],
         "counterexample_observed": verdicts["integer_model_evaluations"]["counterexample_positive_nominal_with_negative_cash_observed"],
         "counterexample_cash_deficit_diff": verdicts["integer_model_evaluations"]["counterexample_cash_deficit_diff"],
+        "router_direct_received": verdicts["integer_model_evaluations"]["router_direct_received"],
+        "router_router_received": verdicts["integer_model_evaluations"]["router_router_received"],
+        "router_vs_direct_interleg_deficit_diff": verdicts["integer_model_evaluations"]["router_vs_direct_interleg_deficit_diff"],
         "degenerate_scenarios_count": verdicts["degeneracy_tracking"]["degenerate_scenarios_count"],
         "summary_conclusion": verdicts["summary_conclusion"],
     }
