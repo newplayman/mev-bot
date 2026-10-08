@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import concurrent.futures
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -56,7 +58,11 @@ Q96 = 1 << 96
 CHAIN_ID_EXPECTED = 4663
 CHAIN_ID_HEX_EXPECTED = "0x1237"
 NITRO_NEWHEADS_WS_URL = "ws://127.0.0.1:8548"
-NEWHEADS_QUEUE_MAXSIZE = 3
+NEWHEADS_MAX_PLANNED_NOTIFICATIONS = 6
+NEWHEADS_QUEUE_MAXSIZE = NEWHEADS_MAX_PLANNED_NOTIFICATIONS
+SAMEHASH_GETTER_MAX_WORKERS = 3
+_RPC_REQUEST_ID_LOCK = threading.Lock()
+_RPC_REQUEST_ID_COUNTER = itertools.count(time.time_ns() % 2_000_000_000)
 
 # 三池物理环路代币与池子拓扑 (Top-1 Ramses 真实三池)
 TOKEN_A = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
@@ -902,14 +908,14 @@ class NitroNewHeadsStream:
         expected_run: str,
         identity_provider=None,
         queue_maxsize: int = NEWHEADS_QUEUE_MAXSIZE,
-        max_notifications: int = 3,
+        max_notifications: int = NEWHEADS_MAX_PLANNED_NOTIFICATIONS,
     ) -> None:
         if url != NITRO_NEWHEADS_WS_URL:
             raise ValueError(f"NEWHEADS_URL_MUST_BE_LOCAL_NITRO: expected {NITRO_NEWHEADS_WS_URL}")
         if type(queue_maxsize) is not int or queue_maxsize <= 0:
             raise ValueError("NEWHEADS_QUEUE_MAXSIZE_MUST_BE_POSITIVE")
-        if type(max_notifications) is not int or not 1 <= max_notifications <= 3:
-            raise ValueError("NEWHEADS_NOTIFICATION_WINDOW_MUST_BE_IN_[1,3]")
+        if type(max_notifications) is not int or not 1 <= max_notifications <= NEWHEADS_MAX_PLANNED_NOTIFICATIONS:
+            raise ValueError("NEWHEADS_NOTIFICATION_WINDOW_MUST_BE_IN_[1,6]")
         if queue_maxsize < max_notifications:
             raise ValueError("NEWHEADS_QUEUE_MUST_HOLD_COMPLETE_PLANNED_WINDOW")
         self.url = url
@@ -1375,6 +1381,7 @@ def make_safe_rpc_call(
         raise PermissionError(f"RPC_METHOD_DENIED: {method} not in read-only allowlist")
     if not math.isfinite(float(timeout_s)) or not 0.0 < float(timeout_s) <= 2.0:
         raise ValueError("RPC_TIMEOUT_MUST_BE_FINITE_IN_(0,2]")
+    t_preflight_start = time.monotonic()
     if additional_stop_check is not None:
         additional_stop_check()
     if own_stop_path is not None and Path(own_stop_path).exists():
@@ -1385,7 +1392,8 @@ def make_safe_rpc_call(
             raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
         timeout_s = min(float(timeout_s), remaining_s)
 
-    # 1. 守卫重验：P4, gate marker, health
+    # 1. 守卫重验：P4, gate marker, health；并单独记录守卫成本。
+    guard_started_monotonic = time.monotonic()
     guard_res = check_gate_and_p4_guards(
         gate_path=gate_path,
         health_path=health_path,
@@ -1401,10 +1409,20 @@ def make_safe_rpc_call(
 
     # 2. 磁盘守卫重验
     resource_status = check_disk_and_resource_guards(strict_node_root85=True)
+    guard_completed_monotonic = time.monotonic()
+    if additional_stop_check is not None:
+        additional_stop_check()
+    if own_stop_path is not None and Path(own_stop_path).exists():
+        raise ResourceGuardError("OWN_STOP_FILE_PRESENT_AFTER_GUARD")
+    if request_deadline_epoch is not None and float(request_deadline_epoch) <= time.time():
+        raise ResourceGuardError("HARD_DEADLINE_REACHED_AFTER_GUARD")
+
+    with _RPC_REQUEST_ID_LOCK:
+        request_id = next(_RPC_REQUEST_ID_COUNTER)
 
     req_payload = {
         "jsonrpc": "2.0",
-        "id": int(time.time_ns() % 2_000_000_000),
+        "id": request_id,
         "method": method,
         "params": params,
     }
@@ -1433,6 +1451,8 @@ def make_safe_rpc_call(
     res_json = json.loads(res_bytes.decode("utf-8"))
     if not isinstance(res_json, dict) or res_json.get("jsonrpc") != "2.0" or res_json.get("id") != req_payload["id"]:
         raise RuntimeError("RPC_RESPONSE_ENVELOPE_MISMATCH")
+    if request_deadline_epoch is not None and time.time() > float(request_deadline_epoch):
+        raise ResourceGuardError("HARD_DEADLINE_REACHED_AFTER_RPC_RESPONSE")
     if "result" not in res_json or "error" in res_json:
         raise RuntimeError(f"RPC_RESPONSE_MISSING_RESULT_OR_ERROR: {res_json.get('error')}")
     if "error" in res_json:
@@ -1442,6 +1462,8 @@ def make_safe_rpc_call(
         "request": req_payload,
         "response": res_json,
         "duration_ms": round((t_end - t_start) * 1000.0, 3),
+        "guard_duration_ms": round((guard_completed_monotonic - guard_started_monotonic) * 1000.0, 3),
+        "preflight_duration_ms": round((guard_started_monotonic - t_preflight_start) * 1000.0, 3),
         "request_started_wall": t_start,
         "response_completed_wall": t_end,
         "guard_evidence": {
@@ -1759,24 +1781,73 @@ def sample_three_pools_samehash(
     target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
     pool_raw_map: Dict[str, Dict[str, str]] = {addr: {} for addr in target_pool_addrs}
 
-    for p_addr in target_pool_addrs:
-        for g_name in ["slot0", "liquidity", "fee", "tickSpacing", "token0", "token1"]:
-            sel = GETTER_SELECTORS[g_name]
-            call_obj = {"to": p_addr, "data": sel}
-            tag_obj = {"blockHash": head_hash, "requireCanonical": True}
-            raw_hex, rec = make_safe_rpc_call(
-                rpc_url, "eth_call", [call_obj, tag_obj],
-                gate_path=gate_path, health_path=health_path, p4_path=p4_path,
-                expected_source_sha=expected_source_sha, expected_owner=expected_owner,
-                allow_loopback_test_port=allow_loopback_test_port,
-                expected_helper_sha=expected_helper_sha, expected_run=expected_run,
-                identity_provider=identity_provider,
-                own_stop_path=own_stop_path,
-                request_deadline_epoch=request_deadline_epoch,
-                additional_stop_check=additional_stop_check,
-            )
-            pool_raw_map[p_addr][g_name] = raw_hex
-            raw_calls.append(rec)
+    getter_abort = threading.Event()
+    raw_calls_lock = threading.Lock()
+    getter_errors_lock = threading.Lock()
+    if is_ws_head:
+        rec_head["parallel_getter_errors"] = []
+
+    def getter_stop_check():
+        if getter_abort.is_set():
+            raise ResourceGuardError("PARALLEL_GETTER_ABORT_AFTER_PEER_FAILURE")
+        if additional_stop_check is not None:
+            additional_stop_check()
+
+    def fetch_one_pool(p_addr: str) -> None:
+        try:
+            for g_name in ["slot0", "liquidity", "fee", "tickSpacing", "token0", "token1"]:
+                if getter_abort.is_set():
+                    raise ResourceGuardError("PARALLEL_GETTER_ABORT_AFTER_PEER_FAILURE")
+                sel = GETTER_SELECTORS[g_name]
+                call_obj = {"to": p_addr, "data": sel}
+                tag_obj = {"blockHash": head_hash, "requireCanonical": True}
+                raw_hex, rec = make_safe_rpc_call(
+                    rpc_url, "eth_call", [call_obj, tag_obj],
+                    gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+                    expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+                    allow_loopback_test_port=allow_loopback_test_port,
+                    expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+                    identity_provider=identity_provider,
+                    own_stop_path=own_stop_path,
+                    request_deadline_epoch=request_deadline_epoch,
+                    additional_stop_check=getter_stop_check,
+                )
+                pool_raw_map[p_addr][g_name] = raw_hex
+                with raw_calls_lock:
+                    raw_calls.append(rec)
+        except BaseException as exc:
+            getter_abort.set()
+            if is_ws_head:
+                with raw_calls_lock:
+                    completed_records = list(raw_calls)
+                with getter_errors_lock:
+                    rec_head["parallel_getter_errors"].append({
+                        "pool_address": p_addr,
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                        "recorded_wall": time.time(),
+                        "successful_response_count": sum(
+                            1 for call in completed_records
+                            if str(next(iter(call.get("request", {}).get("params", [])), {}).get("to", "")).lower()
+                            == p_addr.lower()
+                        ),
+                    })
+            raise
+
+    # At most one worker per pool: each state getter keeps its own complete
+    # process/health/P4/root guard and same-hash RPC record.
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=min(SAMEHASH_GETTER_MAX_WORKERS, len(target_pool_addrs))
+    ) as pool:
+        futures = [pool.submit(fetch_one_pool, p_addr) for p_addr in target_pool_addrs]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            getter_abort.set()
+            for future in futures:
+                future.cancel()
+            raise
 
     # 4. 获取 post header 验证同 hash
     post_block, rec_post = make_safe_rpc_call(
@@ -1809,6 +1880,10 @@ def sample_three_pools_samehash(
         rec_head["state_fetch_eth_call_duration_ms"] = sum(
             float(call.get("duration_ms", 0.0)) for call in raw_calls
             if call.get("request", {}).get("method") == "eth_call")
+        rec_head["state_fetch_rpc_duration_ms"] = sum(float(call.get("duration_ms", 0.0)) for call in raw_calls)
+        rec_head["state_fetch_guard_duration_ms"] = sum(float(call.get("guard_duration_ms", 0.0)) for call in raw_calls)
+        rec_head["state_fetch_preflight_duration_ms"] = sum(
+            float(call.get("preflight_duration_ms", 0.0)) for call in raw_calls)
 
     # 5. 记录时间与因果 Consumer Lag
     sample_finished_epoch = time.time()
@@ -2660,6 +2735,7 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                 expected_helper_sha=args.expected_helper_sha,
                 expected_run=args.expected_run,
                 identity_provider=identity_provider,
+                max_notifications=min(args.max_blocks, NEWHEADS_MAX_PLANNED_NOTIFICATIONS),
             )
 
         res = run_observer_loop(

@@ -153,9 +153,14 @@ class MockRpcHandler(BaseHTTPRequestHandler):
         method = req_data.get("method")
         req_id = req_data.get("id")
         params = req_data.get("params", [])
+        self.server.request_records.append({"request": req_data, "recorded_wall": time.time()})
         request_delay_s = float(getattr(self.server, "request_delay_s", 0.0))
-        if method == "eth_call" and request_delay_s > 0:
-            time.sleep(request_delay_s)
+        if method == "eth_call":
+            call_obj = params[0] if params and isinstance(params[0], dict) else {}
+            delays_by_to = getattr(self.server, "request_delay_by_to", {})
+            selected_delay = float(delays_by_to.get(str(call_obj.get("to", "")).lower(), request_delay_s))
+            if selected_delay > 0:
+                time.sleep(selected_delay)
 
         # 处理 RPC 方法
         result = None
@@ -264,12 +269,15 @@ class MockRpcHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(resp_bytes)))
         self.end_headers()
         self.wfile.write(resp_bytes)
+        self.server.response_records.append({"response": resp_obj, "recorded_wall": time.time()})
 
 
 class MockRpcServer:
     def __init__(self, blocks_sequence: List[Dict[str, Any]]):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), MockRpcHandler)
         self.server.request_count = 0
+        self.server.request_records = []
+        self.server.response_records = []
         self.server.blocks_sequence = blocks_sequence
         self.server.current_block_index = 0
         self.server.cross_hash_split_mode = False
@@ -641,15 +649,26 @@ def test_real_ws_producer_disconnect_and_block_stall_stop_without_http_poll(monk
     stalled.close()
 
 
-@pytest.mark.parametrize(("request_delay_s", "expected"), [(0.018, "three_pass"), (0.025, "lag_stop")])
-def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
+@pytest.mark.parametrize(("request_delay_s", "expected"), [
+    (0.020, "six_pass"), (0.025, "lag_stop"), (0.120, "parallel_lag_stop")
+])
+def test_nitro_ws_six_head_window_records_10hz_slow_samehash_timing(
     monkeypatch, loopback_rpc_server, valid_gate_and_health, tmp_path, request_delay_s, expected
 ):
     marker_path, health_path, identity_provider = valid_gate_and_health
     loopback_rpc_server.server.request_delay_s = request_delay_s  # 18 delayed getters per head; no fee/state cache
+    if expected == "lag_stop":
+        # TEST_ONLY serial baseline preserves the observed >2s lag counterexample.
+        monkeypatch.setattr(observer_module, "SAMEHASH_GETTER_MAX_WORKERS", 1)
+    six_blocks = list(loopback_rpc_server.server.blocks_sequence)
+    for number in range(103, 106):
+        prev = six_blocks[-1]
+        six_blocks.append({"number": number, "hash": "0x" + f"{number:064x}",
+                           "parentHash": prev["hash"], "timestamp": number + 900})
+    loopback_rpc_server.server.blocks_sequence = six_blocks
     headers = [{"number": hex(b["number"]), "hash": b["hash"],
                 "parentHash": b["parentHash"], "timestamp": hex(b["timestamp"])}
-               for b in loopback_rpc_server.server.blocks_sequence]
+               for b in six_blocks]
 
     class FakeWebSocket:
         def __init__(self):
@@ -687,10 +706,8 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
     heartbeat = threading.Thread(target=lambda: _health_heartbeat_until(stop_heartbeat, health_path), daemon=True)
     heartbeat.start()
     marker = json.loads(marker_path.read_text())
-    # Keep repeated marker self-hash cost out of the synthetic 10Hz wire-time fixture;
-    # run_observer_loop still executes identity, health, P4, method, and root/data guards.
-    monkeypatch.setattr(observer_module, "compute_sha256", lambda _path: marker["sourceSHA"])
-    monkeypatch.setattr(observer_module, "compute_helper_bundle_sha", lambda: marker["helperSHA"])
+    # Keep the exact source/helper SHA checks enabled on every request; only
+    # the OS identity and disk readers are deterministic test doubles.
     provider = observer_module.NitroNewHeadsStream(
         url=observer_module.NITRO_NEWHEADS_WS_URL, deadline_epoch=time.time() + 5,
         gate_path=marker_path, health_path=health_path,
@@ -700,7 +717,7 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
         identity_provider=identity_provider,
     )
     result = run_observer_loop(
-        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=5,
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=6, max_seconds=5,
         gate_marker_file=marker_path, health_file=health_path,
         **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
         head_provider=provider,
@@ -710,9 +727,9 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
 
     assert result["test_only"] is True and result["real_chain_blocks_n"] == 0
     assert result["head_source"]["planned_window_complete"] is True, (result["loop_metrics"], result["head_source"])
-    assert result["head_source"]["notifications_received"] == 3
-    assert result["head_source"]["queue_capacity"] == 3
-    assert result["head_source"]["queue_max_observed"] <= 3
+    assert result["head_source"]["notifications_received"] == 6
+    assert result["head_source"]["queue_capacity"] == 6
+    assert result["head_source"]["queue_max_observed"] <= 6
     assert result["head_source"]["failure"] is None
     assert fake_ws.sent == [{"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]}]
     assert connect_options["url"] == observer_module.NITRO_NEWHEADS_WS_URL
@@ -723,7 +740,13 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
         getter_calls = [call for call in sample["raw_calls"] if call["request"]["method"] == "eth_call"]
         assert len(getter_calls) == 18
         getter_elapsed = sum(call["duration_ms"] for call in getter_calls) / 1000
-        assert (0.35 if request_delay_s < 0.02 else 0.45) <= getter_elapsed <= 0.9, getter_elapsed
+        assert getter_elapsed >= 18 * request_delay_s, getter_elapsed
+        if request_delay_s <= 0.025:
+            assert getter_elapsed <= 0.9, getter_elapsed
+        assert all(call["guard_duration_ms"] >= 0 for call in sample["raw_calls"])
+        assert all(call["preflight_duration_ms"] >= 0 for call in sample["raw_calls"])
+        request_ids = [call["request"]["id"] for call in sample["raw_calls"]]
+        assert len(request_ids) == len(set(request_ids)) == 20
     assert all(0 <= sample["queue_delay_s"] <= 2 for sample in result["samples"])
     assert all(0 <= sample["consumer_lag_s"] <= 2 for sample in result["samples"])
     timing_rows = [{
@@ -740,6 +763,8 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
         "eth_call_count": sample["head_source_evidence"]["state_fetch_eth_call_count"],
         "eth_call_duration_ms": sample["head_source_evidence"]["state_fetch_eth_call_duration_ms"],
         "fetch_rpc_count": sample["head_source_evidence"]["state_fetch_rpc_count"],
+        "guard_duration_ms_sum": sum(call["guard_duration_ms"] for call in sample["raw_calls"]),
+        "rpc_duration_ms_sum": sum(call["duration_ms"] for call in sample["raw_calls"]),
     } for sample in result["samples"]]
     if result["rejected_head_evidence"]:
         rejected = result["rejected_head_evidence"][-1]
@@ -757,6 +782,8 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
             "eth_call_count": rejected.get("state_fetch_eth_call_count"),
             "eth_call_duration_ms": rejected.get("state_fetch_eth_call_duration_ms"),
             "fetch_rpc_count": rejected.get("state_fetch_rpc_count"),
+            "guard_duration_ms_sum": sum(call["guard_duration_ms"] for call in rejected.get("samehash_rpc_calls", [])),
+            "rpc_duration_ms_sum": sum(call["duration_ms"] for call in rejected.get("samehash_rpc_calls", [])),
             "status": rejected["status"],
             "reason": rejected.get("reason"),
         })
@@ -765,16 +792,157 @@ def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
                     "loop_metrics": result["loop_metrics"], "head_source": result["head_source"],
                     "timing_rows": timing_rows}, indent=2), encoding="utf-8")
 
-    if expected == "three_pass":
-        assert result["test_loopback_blocks_n"] == 3
-        assert [sample["block_number"] for sample in result["samples"]] == [100, 101, 102]
+    if expected == "six_pass":
+        assert result["test_loopback_blocks_n"] == 6
+        assert [sample["block_number"] for sample in result["samples"]] == [100, 101, 102, 103, 104, 105]
         assert result["samples"][2]["consumer_lag_s"] > result["samples"][0]["consumer_lag_s"]
         assert result["samples"][2]["sample_finished_time_wall"] >= result["samples"][2]["evaluation_start_time_wall"]
     else:
         assert result["loop_metrics"]["exit_reason"].startswith("GUARD_HALT_DURING_SAMPLE: CONSUMER_LAG_STOP")
-        assert result["test_loopback_blocks_n"] == result["loop_metrics"]["blocks_sampled_count"] < 3
+        assert result["test_loopback_blocks_n"] == result["loop_metrics"]["blocks_sampled_count"] < 6
         assert result["rejected_head_evidence"][-1]["status"] == "SAMPLE_STOPPED_BEFORE_COMPLETE"
         assert result["rejected_head_evidence"][-1]["consumer_lag_s"] > 2.0
+
+
+def test_parallel_getter_failure_cancels_remaining_pool_work(
+    monkeypatch, loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    header = loopback_rpc_server.server.blocks_sequence[0]
+    envelope = make_newhead_envelope({
+        "number": hex(header["number"]), "hash": header["hash"],
+        "parentHash": header["parentHash"], "timestamp": hex(header["timestamp"]),
+    })
+    provider = InjectedHeadProvider([envelope])
+    original_call = observer_module.make_safe_rpc_call
+    attempted = []
+    fail_to_addr = next(iter(RAMSES_TOP1_POOLS))
+
+    def fail_one_pool(rpc_url, method, params, **kwargs):
+        if method == "eth_call":
+            attempted.append(str(params[0].get("to", "")).lower())
+            if str(params[0].get("to", "")).lower() == fail_to_addr:
+                raise ResourceGuardError("SYNTHETIC_GUARD_FAILURE_IN_POOL_WORKER")
+        return original_call(rpc_url, method, params, **kwargs)
+
+    monkeypatch.setattr(observer_module, "make_safe_rpc_call", fail_one_pool)
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+
+    rejected = result["rejected_head_evidence"][-1]
+    assert result["loop_metrics"]["exit_reason"].endswith("SYNTHETIC_GUARD_FAILURE_IN_POOL_WORKER")
+    assert result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert rejected["status"] == "SAMPLE_STOPPED_BEFORE_COMPLETE"
+    assert attempted.count(fail_to_addr) == 1
+    assert len(attempted) <= len(RAMSES_TOP1_POOLS) * 2
+    assert any("SYNTHETIC_GUARD_FAILURE_IN_POOL_WORKER" in error["error"]
+               for error in rejected["parallel_getter_errors"])
+    retained_calls = [call for call in rejected["samehash_rpc_calls"]
+                      if call["request"].get("method") == "eth_call"]
+    server_response_ids = {row["response"].get("id") for row in loopback_rpc_server.server.response_records}
+    assert all("response" in call and "result" in call["response"] for call in retained_calls)
+    assert {call["request"]["id"] for call in retained_calls} <= server_response_ids
+
+
+def test_parallel_midflight_p4_stops_new_requests_and_preserves_responses(
+    monkeypatch, loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    p4_path = marker_path.parent / "P4_WINDOW"
+    first_pool, *other_pools = list(RAMSES_TOP1_POOLS)
+    loopback_rpc_server.server.request_delay_by_to = {
+        first_pool: 0.03, **{address: 0.20 for address in other_pools}
+    }
+    header = loopback_rpc_server.server.blocks_sequence[0]
+    provider = InjectedHeadProvider([make_newhead_envelope({
+        "number": hex(header["number"]), "hash": header["hash"],
+        "parentHash": header["parentHash"], "timestamp": hex(header["timestamp"]),
+    })])
+    original_call = observer_module.make_safe_rpc_call
+
+    def install_p4_after_first_pool_response(rpc_url, method, params, **kwargs):
+        result = original_call(rpc_url, method, params, **kwargs)
+        if method == "eth_call" and str(params[0].get("to", "")).lower() == first_pool:
+            p4_path.write_text("STOP", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(observer_module, "make_safe_rpc_call", install_p4_after_first_pool_response)
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path, p4_file=p4_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+
+    rejected = result["rejected_head_evidence"][-1]
+    eth_requests = [row["request"] for row in loopback_rpc_server.server.request_records
+                    if row["request"].get("method") == "eth_call"]
+    eth_responses = [row["response"] for row in loopback_rpc_server.server.response_records
+                     if row["response"].get("id") in {request["id"] for request in eth_requests}]
+    retained_calls = [call for call in rejected["samehash_rpc_calls"]
+                      if call["request"].get("method") == "eth_call"]
+    assert result["loop_metrics"]["exit_reason"].startswith("GUARD_HALT_DURING_SAMPLE: P4_WINDOW_STOP")
+    assert p4_path.exists() and result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert 1 <= len(eth_requests) <= len(RAMSES_TOP1_POOLS)
+    assert len(eth_responses) == len(eth_requests) == len(retained_calls)
+    assert {row["id"] for row in eth_responses} == {call["request"]["id"] for call in retained_calls}
+    assert any("P4_WINDOW_STOP" in error["error"] for error in rejected["parallel_getter_errors"])
+
+
+def test_parallel_midflight_stale_health_stops_and_preserves_responses(
+    monkeypatch, loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    first_pool, *other_pools = list(RAMSES_TOP1_POOLS)
+    loopback_rpc_server.server.request_delay_by_to = {
+        first_pool: 0.03, **{address: 0.20 for address in other_pools}
+    }
+    header = loopback_rpc_server.server.blocks_sequence[0]
+    provider = InjectedHeadProvider([make_newhead_envelope({
+        "number": hex(header["number"]), "hash": header["hash"],
+        "parentHash": header["parentHash"], "timestamp": hex(header["timestamp"]),
+    })])
+    original_call = observer_module.make_safe_rpc_call
+
+    def stale_health_after_first_pool_response(rpc_url, method, params, **kwargs):
+        result = original_call(rpc_url, method, params, **kwargs)
+        if method == "eth_call" and str(params[0].get("to", "")).lower() == first_pool:
+            stale_wall = time.time() - 2.0
+            health_path.write_text(json.dumps({
+                "timestamp_wall": stale_wall, "timestamp_monotonic": time.monotonic() - 2.0,
+                "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+                "p4_pause_detected": False,
+                "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+            }), encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(observer_module, "make_safe_rpc_call", stale_health_after_first_pool_response)
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+
+    rejected = result["rejected_head_evidence"][-1]
+    eth_requests = [row["request"] for row in loopback_rpc_server.server.request_records
+                    if row["request"].get("method") == "eth_call"]
+    eth_responses = [row["response"] for row in loopback_rpc_server.server.response_records
+                     if row["response"].get("id") in {request["id"] for request in eth_requests}]
+    retained_calls = [call for call in rejected["samehash_rpc_calls"]
+                      if call["request"].get("method") == "eth_call"]
+    assert result["loop_metrics"]["exit_reason"].startswith(
+        "GUARD_HALT_DURING_SAMPLE: HEALTH_STOP_MONOTONIC_STALE_OR_FUTURE")
+    assert result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert 1 <= len(eth_requests) <= len(RAMSES_TOP1_POOLS)
+    assert len(eth_responses) == len(eth_requests) == len(retained_calls)
+    assert {row["id"] for row in eth_responses} == {call["request"]["id"] for call in retained_calls}
+    assert any("HEALTH_STOP_MONOTONIC_STALE_OR_FUTURE" in error["error"]
+               for error in rejected["parallel_getter_errors"])
 
 
 def _health_heartbeat_until(stop_event, health_path):
