@@ -25,5 +25,6 @@ error[E0624]: associated function `connect` is private
   | |         host: &str,
   | |         tls_config: Arc<ClientConfig>,
   | |         connection_idx: usize,
+  | |         generation: u64,
   | |     ) -> Result<Self, std::io::Error> {
   | |_____________________________________- private associated function defined here

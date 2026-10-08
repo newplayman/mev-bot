@@ -3,6 +3,8 @@
 #[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
 compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
 
+#[cfg(any(feature = "live", feature = "test-mock"))]
+pub(crate) mod broadcast;
 pub mod classify;
 pub(crate) mod connection;
 pub mod observation;
@@ -13,6 +15,11 @@ pub mod types;
 #[cfg(feature = "test-mock")]
 pub mod mock_server;
 
+#[cfg(any(feature = "live", feature = "test-mock"))]
+pub use broadcast::{
+    ApiKeyHeader, BroadcastConfig, BroadcastConfigError, BroadcastEndpointConfig,
+    BroadcastPreparedConfig, EndpointObservation, EndpointResultKind,
+};
 pub use classify::{
     ARB_SKIPPED_TOPIC0, EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM, classify_chain_id_response,
     classify_keep_alive_response, classify_receipt, classify_response,

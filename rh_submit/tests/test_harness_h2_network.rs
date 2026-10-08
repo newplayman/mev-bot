@@ -290,6 +290,14 @@ fn assert_child_started_and_check_sockets(
         .arg(mode)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
+    if mode == "mock-live" {
+        // Avoid a fixed port that may be occupied by an unrelated local tunnel.
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .expect("reserve an ephemeral loopback mock RPC port");
+        let mock_rpc_addr = listener.local_addr().expect("mock RPC local address");
+        drop(listener);
+        cmd.arg("--mock-rpc-addr").arg(mock_rpc_addr.to_string());
+    }
 
     let child = cmd.spawn().expect("spawn harness");
     let mut guard = ChildGuard(Some(child));

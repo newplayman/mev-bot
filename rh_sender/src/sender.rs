@@ -1,5 +1,9 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
+#[cfg(feature = "test-mock")]
+use crate::broadcast::BroadcastConfig;
+#[cfg(any(feature = "live", feature = "test-mock"))]
+use crate::broadcast::{BroadcastConfigError, ParallelBroadcaster};
 use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
 use crate::observation::{SendObservation, SendObserver, SendStage};
 use crate::types::{HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx};
@@ -86,6 +90,8 @@ pub struct Sender {
     reconnect_counter: Arc<AtomicU64>,
     keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
     observer: Arc<OnceLock<Arc<SendObserver>>>,
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    parallel_broadcast: Option<ParallelBroadcaster>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
@@ -316,6 +322,8 @@ impl Sender {
             reconnect_counter,
             keep_alive_stats,
             observer,
+            #[cfg(any(feature = "live", feature = "test-mock"))]
+            parallel_broadcast: None,
             _worker_threads: worker_threads,
         })
     }
@@ -376,6 +384,44 @@ impl Sender {
     /// Access to the last built request bytes for audit/testing.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
         self.last_built_bytes.lock().unwrap().clone()
+    }
+
+    /// Enables the explicitly configured multi-endpoint route. The default
+    /// sender leaves this unset and follows the original ALLOWED_HOST socket
+    /// path. Constructing workers performs no endpoint network requests.
+    #[cfg(feature = "live")]
+    pub fn enable_parallel_broadcast(
+        &mut self,
+        config: crate::broadcast::BroadcastPreparedConfig,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new(config));
+        Ok(())
+    }
+
+    /// Loopback TLS-root injection for offline sender tests only.
+    #[cfg(feature = "test-mock")]
+    pub fn enable_parallel_broadcast_test(
+        &mut self,
+        config: BroadcastConfig,
+        roots: Vec<Vec<u8>>,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new_test_mock(config, roots)?);
+        Ok(())
+    }
+
+    /// Sanitized observations from the configured endpoint workers.
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    pub fn broadcast_observations(&self) -> Vec<crate::broadcast::EndpointObservation> {
+        self.parallel_broadcast
+            .as_ref()
+            .map(ParallelBroadcaster::observations)
+            .unwrap_or_default()
     }
 
     /// Returns the number of background reconnection events performed by the maintenance thread.
@@ -539,6 +585,37 @@ impl Sender {
             ));
         }
 
+        // The opt-in route keeps the exact permit, arm, confirmation, halt,
+        // and shutdown choke-point checks above. It sends the same signed
+        // JSON-RPC body and returns only after a matching acceptance response.
+        #[cfg(any(feature = "live", feature = "test-mock"))]
+        if let Some(broadcaster) = &self.parallel_broadcast {
+            if permit.shutdown_requested() {
+                return Err(SendError::Refused(
+                    "shutdown requested before transaction broadcast".to_string(),
+                ));
+            }
+            *self.last_built_bytes.lock().unwrap() = json_body.as_bytes().to_vec();
+            return match broadcaster.broadcast(json_body, &tx.tx_hash, req_id) {
+                Ok((endpoint_idx, payload_bytes, latency_ns)) => Ok(SendOutcome {
+                    order_id: tx.order_id.clone(),
+                    tx_hash: tx.tx_hash.clone(),
+                    bytes_written: 0,
+                    latency_ns,
+                    // No pre-warmed socket slot was used; report endpoint
+                    // identity separately and retain the legacy field shape.
+                    connection_idx: 0,
+                    broadcast_endpoint_idx: Some(endpoint_idx),
+                    payload_bytes: Some(payload_bytes),
+                }),
+                Err(reason) => {
+                    self.halted
+                        .trip("parallel broadcast failed; transaction outcome is ambiguous");
+                    Err(SendError::BroadcastAmbiguous(reason))
+                }
+            };
+        }
+
         // 6. Select a healthy pre-warmed connection without inline reconnect
         let mut chosen_slot = None;
         for offset in 0..2 {
@@ -698,6 +775,8 @@ impl Sender {
             bytes_written,
             latency_ns,
             connection_idx: conn_idx,
+            broadcast_endpoint_idx: None,
+            payload_bytes: None,
         })
     }
 

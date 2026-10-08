@@ -78,6 +78,13 @@ pub struct SendOutcome {
     pub bytes_written: usize,
     pub latency_ns: u64,
     pub connection_idx: usize,
+    /// Present only when the explicitly enabled multi-endpoint route was used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadcast_endpoint_idx: Option<usize>,
+    /// JSON-RPC payload bytes when the HTTP broadcaster is used. That client
+    /// does not expose exact socket bytes, so `bytes_written` is zero there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_bytes: Option<usize>,
 }
 
 /// Send errors returned by Sender::send_raw.
@@ -89,6 +96,8 @@ pub enum SendError {
     Halted(String),
     #[error("transport write error: {0}")]
     Transport(String),
+    #[error("broadcast outcome is ambiguous: {0}")]
+    BroadcastAmbiguous(String),
     #[error("no healthy connection available")]
     NoHealthyConnection,
 }
@@ -168,10 +177,7 @@ pub enum ReceiptOutcome {
         observed: Option<String>,
     },
     /// Transaction dropped or replaced without mining.
-    NotIncluded {
-        tx_hash: String,
-        reason: String,
-    },
+    NotIncluded { tx_hash: String, reason: String },
     /// Polling timed out (30s) without observing receipt.
     ExpiredUnknown {
         tx_hash: String,

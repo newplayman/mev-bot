@@ -42,7 +42,11 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(mock_server.handshake_count(), 2, "initial warmup must establish 2 connections");
+    assert_eq!(
+        mock_server.handshake_count(),
+        2,
+        "initial warmup must establish 2 connections"
+    );
 
     // 1. Initial healthy send
     let tx1 = sample_test_tx("ord_init", 1);
@@ -64,7 +68,10 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
     sender.mark_all_connections_broken_for_test();
 
     // In-flight/sender should NOT be halted
-    assert!(!sender.is_halted(), "marking connections broken should not trip halted latch");
+    assert!(
+        !sender.is_halted(),
+        "marking connections broken should not trip halted latch"
+    );
 
     // 3. Immediately test send_raw behavior when no healthy connection exists:
     // - Must refuse with NoHealthyConnection
@@ -210,13 +217,8 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
         enable_keep_alive_pinger: true,
     };
 
-    let sender = Sender::new_test_mock(
-        cfg,
-        mock_server.addr(),
-        mock_server.client_config(),
-        None,
-    )
-    .expect("test sender creation failed");
+    let sender = Sender::new_test_mock(cfg, mock_server.addr(), mock_server.client_config(), None)
+        .expect("test sender creation failed");
 
     // 1. Verify connection snapshots
     let snapshots = sender.connection_snapshots();
@@ -229,8 +231,14 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
     assert_eq!(snap1.connection_idx, 1);
     assert!(snap0.is_healthy);
     assert!(snap1.is_healthy);
-    assert!(snap0.tls_handshake_ms > 0.0, "handshake time must be positive");
-    assert!(snap1.tls_handshake_ms > 0.0, "handshake time must be positive");
+    assert!(
+        snap0.tls_handshake_ms > 0.0,
+        "handshake time must be positive"
+    );
+    assert!(
+        snap1.tls_handshake_ms > 0.0,
+        "handshake time must be positive"
+    );
     assert!(snap0.peer_addr.is_some(), "peer_addr must be recorded");
 
     // 2. Wait for keep-alive pinger (idle threshold in test is 100ms)
@@ -247,7 +255,10 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
         "mock sequencer returns -32601 for eth_chainId, expected method_not_found >= 1, got {}",
         stats.method_not_found
     );
-    assert_eq!(stats.ok_result, 0, "ok_result must be 0 when mock returns -32601");
+    assert_eq!(
+        stats.ok_result, 0,
+        "ok_result must be 0 when mock returns -32601"
+    );
     assert_eq!(stats.other_error, 0, "other_error must be 0");
     assert_eq!(stats.http_error, 0, "http_error must be 0");
     assert_eq!(stats.garbage, 0, "garbage must be 0");
@@ -271,7 +282,11 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
     );
 
     // 3. Reconnect counter check
-    assert_eq!(sender.reconnect_count(), 0, "initial reconnect count must be 0");
+    assert_eq!(
+        sender.reconnect_count(),
+        0,
+        "initial reconnect count must be 0"
+    );
     sender.mark_all_connections_broken_for_test();
 
     // Allow background maintenance to reconnect broken connections
@@ -283,7 +298,10 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert!(reconnected, "reconnect_count must increment after maintenance reconnect");
+    assert!(
+        reconnected,
+        "reconnect_count must increment after maintenance reconnect"
+    );
 }
 
 #[test]
@@ -296,13 +314,8 @@ fn test_pinger_treats_method_not_found_as_healthy() {
         enable_keep_alive_pinger: true,
     };
 
-    let sender = Sender::new_test_mock(
-        cfg,
-        mock_server.addr(),
-        mock_server.client_config(),
-        None,
-    )
-    .expect("test sender creation failed");
+    let sender = Sender::new_test_mock(cfg, mock_server.addr(), mock_server.client_config(), None)
+        .expect("test sender creation failed");
 
     // Wait for at least 1 keep-alive ping (idle threshold in test is 100ms)
     std::thread::sleep(Duration::from_millis(250));
@@ -348,13 +361,8 @@ fn test_pinger_counts_http_error_and_garbage_as_failure() {
         "Internal Server Error".to_string(),
     ));
 
-    let sender = Sender::new_test_mock(
-        cfg,
-        mock_server.addr(),
-        mock_server.client_config(),
-        None,
-    )
-    .expect("test sender creation failed");
+    let sender = Sender::new_test_mock(cfg, mock_server.addr(), mock_server.client_config(), None)
+        .expect("test sender creation failed");
 
     // Wait for keep-alive ping under HTTP 500
     std::thread::sleep(Duration::from_millis(250));
@@ -392,4 +400,3 @@ fn test_pinger_counts_http_error_and_garbage_as_failure() {
         stats2.pings_unexpected
     );
 }
-

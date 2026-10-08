@@ -122,9 +122,7 @@ pub fn classify_response(
                 };
             } else {
                 return ResponseClassification::Garbage {
-                    reason: format!(
-                        "tx hash mismatch: expected {expected_tx_hash}, got {res_str}"
-                    ),
+                    reason: format!("tx hash mismatch: expected {expected_tx_hash}, got {res_str}"),
                 };
             }
         } else {
@@ -209,20 +207,19 @@ pub fn classify_receipt(receipt: &Value) -> Result<ReceiptOutcome, String> {
 
             if is_arb_skipped {
                 // Extract guardIndex and observed if data present
-                let (guard_index, observed) = if let Some(data) =
-                    log.get("data").and_then(|d| d.as_str())
-                {
-                    let clean = data.trim_start_matches("0x");
-                    if clean.len() >= 128 {
-                        let g_idx = u8::from_str_radix(&clean[62..64], 16).ok();
-                        let obs = format!("0x{}", &clean[64..128]);
-                        (g_idx, Some(obs))
+                let (guard_index, observed) =
+                    if let Some(data) = log.get("data").and_then(|d| d.as_str()) {
+                        let clean = data.trim_start_matches("0x");
+                        if clean.len() >= 128 {
+                            let g_idx = u8::from_str_radix(&clean[62..64], 16).ok();
+                            let obs = format!("0x{}", &clean[64..128]);
+                            (g_idx, Some(obs))
+                        } else {
+                            (None, None)
+                        }
                     } else {
                         (None, None)
-                    }
-                } else {
-                    (None, None)
-                };
+                    };
 
                 return Ok(ReceiptOutcome::SkippedOnchain {
                     tx_hash,
@@ -340,7 +337,10 @@ mod tests {
     fn test_classify_response_conditional_rejected() {
         let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution conditions not satisfied"}}"#;
         let res = classify_response(200, body, "0x1234");
-        assert!(matches!(res, ResponseClassification::ConditionalRejected { .. }));
+        assert!(matches!(
+            res,
+            ResponseClassification::ConditionalRejected { .. }
+        ));
         assert!(!res.should_halt());
     }
 
@@ -364,7 +364,10 @@ mod tests {
     fn test_classify_response_insufficient_funds() {
         let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"insufficient funds for gas * price + value"}}"#;
         let res = classify_response(200, body, "0x1234");
-        assert!(matches!(res, ResponseClassification::InsufficientFunds { .. }));
+        assert!(matches!(
+            res,
+            ResponseClassification::InsufficientFunds { .. }
+        ));
         assert!(res.should_halt());
     }
 
@@ -428,8 +431,8 @@ mod tests {
     fn test_classify_receipt_arb_skipped() {
         let data = format!(
             "{:0>64x}{:0>64x}",
-            1u64, // guardIndex 1
-            79228162514264337593543950336u128 // observed
+            1u64,                              // guardIndex 1
+            79228162514264337593543950336u128  // observed
         );
         let rcpt = json!({
             "transactionHash": "0xabc",
@@ -490,17 +493,16 @@ mod tests {
     #[test]
     fn test_classify_keep_alive_response() {
         // 1. Ok(result) with valid chainId (0x1237 == 4663)
-        let res_ok_hex = classify_keep_alive_response(
-            200,
-            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#,
+        let res_ok_hex =
+            classify_keep_alive_response(200, r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#);
+        assert_eq!(
+            res_ok_hex,
+            KeepAliveClassification::Ok("0x1237".to_string())
         );
-        assert_eq!(res_ok_hex, KeepAliveClassification::Ok("0x1237".to_string()));
         assert!(res_ok_hex.is_success());
 
-        let res_ok_num = classify_keep_alive_response(
-            200,
-            r#"{"jsonrpc":"2.0","id":0,"result":4663}"#,
-        );
+        let res_ok_num =
+            classify_keep_alive_response(200, r#"{"jsonrpc":"2.0","id":0,"result":4663}"#);
         assert_eq!(res_ok_num, KeepAliveClassification::Ok("4663".to_string()));
         assert!(res_ok_num.is_success());
 
@@ -517,21 +519,18 @@ mod tests {
             200,
             r#"{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"internal error"}}"#,
         );
-        assert_eq!(res_other_rpc, KeepAliveClassification::OtherJsonRpcError(-32000));
+        assert_eq!(
+            res_other_rpc,
+            KeepAliveClassification::OtherJsonRpcError(-32000)
+        );
         assert!(!res_other_rpc.is_success());
 
         // 4. HttpError(status)
-        let res_http_500 = classify_keep_alive_response(
-            500,
-            "Internal Server Error",
-        );
+        let res_http_500 = classify_keep_alive_response(500, "Internal Server Error");
         assert_eq!(res_http_500, KeepAliveClassification::HttpError(500));
         assert!(!res_http_500.is_success());
 
-        let res_http_404 = classify_keep_alive_response(
-            404,
-            "Not Found",
-        );
+        let res_http_404 = classify_keep_alive_response(404, "Not Found");
         assert_eq!(res_http_404, KeepAliveClassification::HttpError(404));
         assert!(!res_http_404.is_success());
 
@@ -544,18 +543,14 @@ mod tests {
         assert_eq!(res_garbage_empty, KeepAliveClassification::Garbage);
         assert!(!res_garbage_empty.is_success());
 
-        let res_garbage_err_no_code = classify_keep_alive_response(
-            200,
-            r#"{"jsonrpc":"2.0","id":0,"error":"no code"}"#,
-        );
+        let res_garbage_err_no_code =
+            classify_keep_alive_response(200, r#"{"jsonrpc":"2.0","id":0,"error":"no code"}"#);
         assert_eq!(res_garbage_err_no_code, KeepAliveClassification::Garbage);
         assert!(!res_garbage_err_no_code.is_success());
 
         // Chain ID mismatch (e.g. 0x1) must be classified as Garbage
-        let res_chain_mismatch = classify_keep_alive_response(
-            200,
-            r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#,
-        );
+        let res_chain_mismatch =
+            classify_keep_alive_response(200, r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#);
         assert_eq!(res_chain_mismatch, KeepAliveClassification::Garbage);
         assert!(!res_chain_mismatch.is_success());
     }
@@ -597,12 +592,16 @@ mod tests {
         let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"replacement transaction underpriced"}}"#;
         let c = classify_response(200, body, "0xabc");
         assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
-        assert!(c.should_halt(), "replacement transaction underpriced must halt");
+        assert!(
+            c.should_halt(),
+            "replacement transaction underpriced must halt"
+        );
     }
 
     #[test]
     fn test_rule_known_transaction() {
-        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"known transaction"}}"#;
+        let body =
+            r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"known transaction"}}"#;
         let c = classify_response(200, body, "0xabc");
         assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
         assert!(c.should_halt(), "known transaction must halt");

@@ -14,20 +14,18 @@ use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::tracker::OutcomeTracker;
 use rh_engine::diag_writer::AuxDiagWriter;
 use rh_engine::order_adapter::OrderAdapterConfig;
-use rh_engine::order_flow::{
-    GasPriceCache, NonceCache, OrderPath, OrderResult, OrderStamps,
-};
-use rh_engine::runner::{run_engine, RunArgs};
+use rh_engine::order_flow::{GasPriceCache, NonceCache, OrderPath, OrderResult, OrderStamps};
+use rh_engine::runner::{RunArgs, run_engine};
 use rh_submit::{SubmitMode, Submitter};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tempfile::tempdir;
 
@@ -91,7 +89,9 @@ fn spawn_fake_rpc_with_failing_poller(stop: Arc<AtomicBool>, ok_calls: usize) ->
                 Ok((s, _)) => {
                     let stop2 = stop.clone();
                     let count_clone = call_count.clone();
-                    std::thread::spawn(move || serve_rpc_conn_counted(s, stop2, count_clone, ok_calls));
+                    std::thread::spawn(move || {
+                        serve_rpc_conn_counted(s, stop2, count_clone, ok_calls)
+                    });
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(5)),
             }
@@ -185,7 +185,9 @@ fn spawn_fake_rpc_with_custom_nonce(
             match l.accept() {
                 Ok((s, _)) => {
                     let stop2 = stop.clone();
-                    std::thread::spawn(move || serve_rpc_conn(s, stop2, latest_nonce, pending_nonce));
+                    std::thread::spawn(move || {
+                        serve_rpc_conn(s, stop2, latest_nonce, pending_nonce)
+                    });
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(5)),
             }
@@ -243,7 +245,11 @@ fn serve_rpc_conn(
                         .and_then(|p| p.get(1))
                         .and_then(|tag| tag.as_str())
                         == Some("pending");
-                    let target = if is_pending { pending_nonce } else { latest_nonce };
+                    let target = if is_pending {
+                        pending_nonce
+                    } else {
+                        latest_nonce
+                    };
                     match target {
                         Some(hex) => json!(hex),
                         None => Value::Null,
@@ -344,7 +350,8 @@ fn make_base_run_args(
         "2000000000",
         "--poller-continuous-stale-halt-ns",
         "10000000000",
-    ]).args;
+    ])
+    .args;
 
     args.key_file = key_file;
     args.limits_file = limits_file;
@@ -382,9 +389,7 @@ fn live_gate_timing_values_are_required_and_snapshot_bound_is_capped() {
             "--head-stale-halt-ms" => args.head_stale_halt_ms = None,
             "--nonce-ahead-grace-ns" => args.nonce_ahead_grace_ns = None,
             "--poller-stale-bound-ns" => args.poller_stale_bound_ns = None,
-            "--poller-continuous-stale-halt-ns" => {
-                args.poller_continuous_stale_halt_ns = None
-            }
+            "--poller-continuous-stale-halt-ns" => args.poller_continuous_stale_halt_ns = None,
             _ => unreachable!(),
         }
         let error = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
@@ -399,8 +404,48 @@ fn live_gate_timing_values_are_required_and_snapshot_bound_is_capped() {
     let mut no_refuse_window = base;
     no_refuse_window.head_stale_halt_ms = Some(300);
     let error = run_engine(no_refuse_window, Arc::new(AtomicBool::new(false))).unwrap_err();
-    assert!(error.to_string().contains("must exceed max_head_age_ms"), "{error:#}");
+    assert!(
+        error.to_string().contains("must exceed max_head_age_ms"),
+        "{error:#}"
+    );
     rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn broadcast_config_is_refused_before_startup_outside_live_mode() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let mut args = make_base_run_args(tmp.path(), "http://127.0.0.1:1", None, None);
+    args.mode = "refuse".to_string();
+    args.broadcast_config = Some(tmp.path().join("must-not-be-read.json"));
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("--broadcast-config requires --mode live")
+    );
+    assert!(!tmp.path().join("must-not-be-read.json").exists());
+}
+
+#[test]
+fn live_broadcast_env_secrets_are_not_resolved_before_arming_gate() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let mut args = make_base_run_args(tmp.path(), "http://127.0.0.1:1", None, None);
+    let config_path = tmp.path().join("public-broadcast-config.json");
+    std::fs::write(
+        &config_path,
+        r#"{"endpoints":[{"url_env":"T016_ABSENT_PROVIDER_URL","auth_header_env":"T016_ABSENT_HEADER","auth_value_env":"T016_ABSENT_VALUE","timeout_ms":300},{"url":"https://rpc-two.invalid/","timeout_ms":300}]}"#,
+    )
+    .unwrap();
+    args.broadcast_config = Some(config_path);
+    args.i_understand_this_sends_real_transactions = false;
+    let error = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("requires explicit flag --i-understand-this-sends-real-transactions"),
+        "the L2 arming gate must fail before resolving env URL/auth values: {error:#}"
+    );
 }
 
 #[test]
@@ -419,7 +464,8 @@ fn test_live_startup_refused_without_confirm_flag() {
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("--i-understand-this-sends-real-transactions"),
+        err.to_string()
+            .contains("--i-understand-this-sends-real-transactions"),
         "Must require explicit confirmation flag: {}",
         err
     );
@@ -524,12 +570,15 @@ fn test_live_startup_refused_when_limits_executor_address_mismatches() {
 
     // 1. Mismatched executor address
     let bad_limits_path = tmp.path().join("limits_bad_exec.json");
-    let bad_limits_json = VALID_LIMITS_JSON.replace(
-        EXECUTOR_ADDR,
-        "0x1111111111111111111111111111111111111111",
-    );
+    let bad_limits_json =
+        VALID_LIMITS_JSON.replace(EXECUTOR_ADDR, "0x1111111111111111111111111111111111111111");
     std::fs::write(&bad_limits_path, bad_limits_json).unwrap();
-    let args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(bad_limits_path));
+    let args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(bad_limits_path),
+    );
 
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
@@ -542,12 +591,15 @@ fn test_live_startup_refused_when_limits_executor_address_mismatches() {
 
     // 2. Case-insensitive match succeeds
     let lowercase_limits_path = tmp.path().join("limits_lower_exec.json");
-    let lowercase_limits_json = VALID_LIMITS_JSON.replace(
-        EXECUTOR_ADDR,
-        &EXECUTOR_ADDR.to_ascii_lowercase(),
-    );
+    let lowercase_limits_json =
+        VALID_LIMITS_JSON.replace(EXECUTOR_ADDR, &EXECUTOR_ADDR.to_ascii_lowercase());
     std::fs::write(&lowercase_limits_path, lowercase_limits_json).unwrap();
-    let args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(lowercase_limits_path));
+    let args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file),
+        Some(lowercase_limits_path),
+    );
 
     std::env::set_var("RH_LIVE_ARMED", "1");
     // Should NOT fail on executor_address mismatch
@@ -573,7 +625,12 @@ fn test_live_startup_refused_without_max_orders_session() {
     let limits_file = create_valid_limits_file(tmp.path());
 
     // 1. Missing max-orders-session (must refuse, no implicit default 20)
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.max_orders_session = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
@@ -591,7 +648,9 @@ fn test_live_startup_refused_without_max_orders_session() {
     let err_zero = run_engine(args_zero, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err_zero.to_string().contains("refuses --max-orders-session 0"),
+        err_zero
+            .to_string()
+            .contains("refuses --max-orders-session 0"),
         "Must refuse 0 max orders: {}",
         err_zero
     );
@@ -609,13 +668,19 @@ fn test_live_startup_refused_without_max_worst_gas_wei_session() {
     let limits_file = create_valid_limits_file(tmp.path());
 
     // 1. Missing max-worst-gas-wei-session (must refuse)
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.max_worst_gas_wei_session = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("requires --max-worst-gas-wei-session"),
+        err.to_string()
+            .contains("requires --max-worst-gas-wei-session"),
         "Must require --max-worst-gas-wei-session: {}",
         err
     );
@@ -627,7 +692,9 @@ fn test_live_startup_refused_without_max_worst_gas_wei_session() {
     let err_zero = run_engine(args_zero, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err_zero.to_string().contains("refuses --max-worst-gas-wei-session 0"),
+        err_zero
+            .to_string()
+            .contains("refuses --max-worst-gas-wei-session 0"),
         "Must refuse 0 worst gas session cap: {}",
         err_zero
     );
@@ -699,7 +766,8 @@ fn test_live_startup_refused_when_rpc_fails_to_supply_initial_nonce() {
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("nonce poller uninitialized or stale")
+        err.to_string()
+            .contains("nonce poller uninitialized or stale")
             || err.to_string().contains("reconcile failed"),
         "Must refuse start when initial nonce cannot be obtained: {}",
         err
@@ -724,7 +792,8 @@ fn test_live_startup_refused_when_nonce_poller_stale_or_uninitialized() {
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("nonce poller uninitialized or stale"),
+        err.to_string()
+            .contains("nonce poller uninitialized or stale"),
         "Must refuse start when nonce poller does not produce a fresh tick: {}",
         err
     );
@@ -751,8 +820,7 @@ fn test_live_startup_refused_when_key_permissions_insecure() {
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("signer load failed")
-            || err.to_string().contains("permissions"),
+        err.to_string().contains("signer load failed") || err.to_string().contains("permissions"),
         "Must refuse when key permissions are insecure: {}",
         err
     );
@@ -898,7 +966,10 @@ fn test_live_running_tax_cache_expiry_triggers_latched_halt() {
     });
 
     std::thread::sleep(Duration::from_millis(60));
-    assert!(!gate.is_halted(), "Gate must remain running while tax cache is fresh");
+    assert!(
+        !gate.is_halted(),
+        "Gate must remain running while tax cache is fresh"
+    );
 
     // Overwrite with expired tax cache (25h old)
     let expired_ts = fresh_ts.saturating_sub(25 * 3600);
@@ -917,7 +988,10 @@ fn test_live_running_tax_cache_expiry_triggers_latched_halt() {
     // Wait for watchdog to trigger halt
     watchdog.join().unwrap();
 
-    assert!(gate.is_halted(), "Gate must be halted after tax cache expired while running");
+    assert!(
+        gate.is_halted(),
+        "Gate must be halted after tax cache expired while running"
+    );
     assert_eq!(gate.halt_reason().as_deref(), Some("TAX_CACHE_EXPIRED"));
     assert!(gate.is_halt_latched(), "Halt must be latched");
     stop_tax.store(true, Ordering::Relaxed);
@@ -933,36 +1007,68 @@ fn test_live_timing_missing_parameters_refuses_startup() {
     let limits_file = create_valid_limits_file(tmp.path());
 
     // 1. Missing max_head_age_ms
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.max_head_age_ms = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
-    assert!(format!("{err:#}").contains("max-head-age-ms"), "Must refuse missing max-head-age-ms: {err:#}");
+    assert!(
+        format!("{err:#}").contains("max-head-age-ms"),
+        "Must refuse missing max-head-age-ms: {err:#}"
+    );
 
     // 2. Missing head_stale_halt_ms
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.head_stale_halt_ms = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
-    assert!(format!("{err:#}").contains("head-stale-halt-ms"), "Must refuse missing head-stale-halt-ms: {err:#}");
+    assert!(
+        format!("{err:#}").contains("head-stale-halt-ms"),
+        "Must refuse missing head-stale-halt-ms: {err:#}"
+    );
 
     // 3. Missing nonce_ahead_grace_ns
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.nonce_ahead_grace_ns = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
-    assert!(format!("{err:#}").contains("nonce-ahead-grace-ns"), "Must refuse missing nonce-ahead-grace-ns: {err:#}");
+    assert!(
+        format!("{err:#}").contains("nonce-ahead-grace-ns"),
+        "Must refuse missing nonce-ahead-grace-ns: {err:#}"
+    );
 
     // 4. Missing poller_stale_bound_ns
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.poller_stale_bound_ns = None;
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
-    assert!(format!("{err:#}").contains("poller-stale-bound-ns"), "Must refuse missing poller-stale-bound-ns: {err:#}");
+    assert!(
+        format!("{err:#}").contains("poller-stale-bound-ns"),
+        "Must refuse missing poller-stale-bound-ns: {err:#}"
+    );
 
     // 5. Missing poller_continuous_stale_halt_ns
     let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
@@ -970,7 +1076,10 @@ fn test_live_timing_missing_parameters_refuses_startup() {
     std::env::set_var("RH_LIVE_ARMED", "1");
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
-    assert!(format!("{err:#}").contains("poller-continuous-stale-halt-ns"), "Must refuse missing poller-continuous-stale-halt-ns: {err:#}");
+    assert!(
+        format!("{err:#}").contains("poller-continuous-stale-halt-ns"),
+        "Must refuse missing poller-continuous-stale-halt-ns: {err:#}"
+    );
 
     rpc_stop.store(true, Ordering::Relaxed);
 }
@@ -985,7 +1094,12 @@ fn test_live_timing_combination_checks_refuse_startup() {
     let limits_file = create_valid_limits_file(tmp.path());
 
     // 1. head_stale_halt_ms <= max_head_age_ms (e.g. 300 <= 300)
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.max_head_age_ms = Some(300);
     args.head_stale_halt_ms = Some(300);
     std::env::set_var("RH_LIVE_ARMED", "1");
@@ -997,7 +1111,12 @@ fn test_live_timing_combination_checks_refuse_startup() {
     );
 
     // 2. max_head_age_ms > 1000 (e.g. 1001)
-    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    let mut args = make_base_run_args(
+        tmp.path(),
+        &rpc_url,
+        Some(key_file.clone()),
+        Some(limits_file.clone()),
+    );
     args.max_head_age_ms = Some(1001);
     args.head_stale_halt_ms = Some(600_000);
     std::env::set_var("RH_LIVE_ARMED", "1");
@@ -1038,8 +1157,7 @@ fn test_live_startup_refused_when_address_mismatches() {
     let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
     std::env::remove_var("RH_LIVE_ARMED");
     assert!(
-        err.to_string().contains("signer load failed")
-            || err.to_string().contains("address"),
+        err.to_string().contains("signer load failed") || err.to_string().contains("address"),
         "Must refuse when expected address mismatches derived address: {}",
         err
     );
@@ -1097,9 +1215,18 @@ fn make_test_gate_and_submitter(dir: &Path) -> (Arc<Gate>, Submitter) {
     let journal = PresendJournal::open(&dir.join("journal.bin")).unwrap();
     let events = Arc::new(EventsLogger::open(&dir.join("events.jsonl")).unwrap());
     let tracker = Arc::new(OutcomeTracker::new());
-    let gate = Arc::new(Gate::new(clock, cfg, flock, kill_checker, Arc::new(journal), events, tracker));
+    let gate = Arc::new(Gate::new(
+        clock,
+        cfg,
+        flock,
+        kill_checker,
+        Arc::new(journal),
+        events,
+        tracker,
+    ));
     let block_clock: rh_ctl::clock::DynBlockClock = Arc::new(MockBlockClock::new(100));
-    let submitter = Submitter::new_unsigned(gate.clone(), None, block_clock, SubmitMode::Refuse).unwrap();
+    let submitter =
+        Submitter::new_unsigned(gate.clone(), None, block_clock, SubmitMode::Refuse).unwrap();
     (gate, submitter)
 }
 

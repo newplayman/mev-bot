@@ -1,9 +1,11 @@
 #[cfg(feature = "test-mock")]
+use crate::broadcast::{BroadcastConfig, BroadcastEndpointConfig};
+#[cfg(feature = "test-mock")]
 use crate::mock_server::{MockServerResponse, MockTlsServer};
+use crate::types::Mode;
 #[cfg(feature = "test-mock")]
 use crate::types::{LiveKeys, SendError};
-use crate::types::Mode;
-use crate::{Sender, SenderConfig, SenderConfigError, SignedRawTx, ALLOWED_HOST, ALLOWED_PORT};
+use crate::{ALLOWED_HOST, ALLOWED_PORT, Sender, SenderConfig, SenderConfigError, SignedRawTx};
 use rh_ctl::gate::CheckOrder;
 #[cfg(feature = "test-mock")]
 use rh_ctl::test_helpers::TestGateEnv;
@@ -80,13 +82,9 @@ fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
         enable_keep_alive_pinger: false,
     };
 
-    let mut sender = Sender::new_test_mock(
-        cfg,
-        mock_server.addr(),
-        mock_server.client_config(),
-        None,
-    )
-    .expect("test sender creation failed");
+    let mut sender =
+        Sender::new_test_mock(cfg, mock_server.addr(), mock_server.client_config(), None)
+            .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_refuse_001", 10);
     let order = make_order(&tx);
@@ -105,7 +103,10 @@ fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
 
     // Assert exact request bytes were built
     let built_bytes = sender.last_built_request_bytes();
-    assert!(!built_bytes.is_empty(), "request bytes must be built in refuse mode");
+    assert!(
+        !built_bytes.is_empty(),
+        "request bytes must be built in refuse mode"
+    );
     let built_str = String::from_utf8_lossy(&built_bytes);
     assert!(built_str.starts_with("POST / HTTP/1.1\r\n"));
     assert!(built_str.contains("Connection: keep-alive\r\n"));
@@ -234,7 +235,10 @@ fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     // Case 2: tx_hash mismatch
     gate_env.refresh_nonce_snapshot(check_order.nonce);
     let mut permit_wrong_hash = gate_env.gate.check_and_reserve(&check_order).unwrap();
-    gate_env.gate.commit_sent(&mut permit_wrong_hash, "0xwronghash".to_string(), 1000).unwrap();
+    gate_env
+        .gate
+        .commit_sent(&mut permit_wrong_hash, "0xwronghash".to_string(), 1000)
+        .unwrap();
     let res = sender.send_raw(&tx, Some(&keys), &permit_wrong_hash, true);
     match res {
         Err(SendError::Refused(reason)) => {
@@ -353,7 +357,10 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
     let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     let outcome = sender.send_raw(&tx, Some(&keys), &permit, true);
-    assert!(outcome.is_ok(), "send_raw should successfully write request");
+    assert!(
+        outcome.is_ok(),
+        "send_raw should successfully write request"
+    );
 
     // Reader should process the unexpected error and trip the latch
     let mut tripped = false;
@@ -365,7 +372,142 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    assert!(tripped, "reader loop must trip halted latch on error response");
+    assert!(
+        tripped,
+        "reader loop must trip halted latch on error response"
+    );
+}
+
+#[cfg(feature = "test-mock")]
+#[test]
+fn explicit_parallel_route_uses_one_committed_permit_and_halts_ambiguous_failure() {
+    use crate::mock_server::MockTlsServer;
+
+    let old_socket = MockTlsServer::start();
+    let first = MockTlsServer::start();
+    let second = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: "localhost".to_string(),
+        port: old_socket.addr().port(),
+        enable_keep_alive_pinger: false,
+    };
+    let keys = LiveKeys::new_test_token();
+    let mut sender = Sender::new_test_mock(
+        cfg,
+        old_socket.addr(),
+        old_socket.client_config(),
+        Some(keys.clone()),
+    )
+    .expect("sender setup");
+    let broadcast_config = BroadcastConfig {
+        endpoints: vec![
+            BroadcastEndpointConfig {
+                url: format!("https://127.0.0.1:{}/", first.addr().port()),
+                url_env: None,
+                api_key_file: None,
+                api_key_header: crate::broadcast::ApiKeyHeader::default(),
+                auth_header_env: None,
+                auth_value_env: None,
+                provider: crate::broadcast::BroadcastProvider::Generic,
+                provider_region: None,
+                min_start_interval_ms: None,
+                timeout_ms: 500,
+            },
+            BroadcastEndpointConfig {
+                url: format!("https://127.0.0.1:{}/", second.addr().port()),
+                url_env: None,
+                api_key_file: None,
+                api_key_header: crate::broadcast::ApiKeyHeader::default(),
+                auth_header_env: None,
+                auth_value_env: None,
+                provider: crate::broadcast::BroadcastProvider::Generic,
+                provider_region: None,
+                min_start_interval_ms: None,
+                timeout_ms: 500,
+            },
+        ],
+    };
+    sender
+        .enable_parallel_broadcast_test(
+            broadcast_config,
+            vec![
+                first.certificate_der_for_test(),
+                second.certificate_der_for_test(),
+            ],
+        )
+        .expect("explicit test endpoints");
+
+    let gate_env = TestGateEnv::new(73);
+    let tx = sample_signed_tx("ord_parallel", 73);
+    first.register_tx(&tx.raw_bytes, &tx.tx_hash);
+    second.register_tx(&tx.raw_bytes, &tx.tx_hash);
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
+    let result = sender
+        .send_raw(&tx, Some(&keys), &permit, true)
+        .unwrap_or_else(|error| {
+            panic!(
+                "accepted broadcast failed: {error}; observations={:?}",
+                sender.broadcast_observations()
+            )
+        });
+    assert!(result.broadcast_endpoint_idx.is_some());
+    assert_eq!(
+        result.bytes_written, 0,
+        "blocking HTTP client does not claim socket-byte precision"
+    );
+    assert_eq!(
+        result.payload_bytes,
+        Some(sender.last_built_request_bytes().len())
+    );
+    assert_eq!(
+        old_socket.request_count(),
+        0,
+        "explicit route must not also write the legacy socket"
+    );
+    assert!(!sender.is_halted());
+
+    let first_body = first.received_requests();
+    let second_body = second.received_requests();
+    assert!(first_body.len() + second_body.len() >= 1);
+    let expected_body = sender.last_built_request_bytes();
+    for request in first_body.iter().chain(second_body.iter()) {
+        let actual = std::str::from_utf8(request)
+            .unwrap()
+            .split_once("\r\n\r\n")
+            .unwrap()
+            .1;
+        assert_eq!(actual.as_bytes(), expected_body.as_slice());
+    }
+
+    first.set_response_mode(MockServerResponse::FixedJson(
+        r#"{"jsonrpc":"2.0","id":999,"result":"0x0000000000000000000000000000000000000000000000000000000000000000"}"#.to_string(),
+    ));
+    second.set_response_mode(MockServerResponse::FixedJson(
+        r#"{"jsonrpc":"2.0","id":999,"result":"0x0000000000000000000000000000000000000000000000000000000000000000"}"#.to_string(),
+    ));
+    let tx_fail = sample_signed_tx("ord_parallel_fail", 74);
+    let order_fail = make_order(&tx_fail);
+    let permit_fail = gate_env.issue_committed_permit(&order_fail, &tx_fail.tx_hash);
+    assert!(matches!(
+        sender.send_raw(&tx_fail, Some(&keys), &permit_fail, true),
+        Err(SendError::BroadcastAmbiguous(_))
+    ));
+    assert!(
+        sender.is_halted(),
+        "all endpoint failures after permit commit must halt as ambiguous"
+    );
+    let total_requests = first.request_count() + second.request_count();
+    assert!(matches!(
+        sender.send_raw(&tx_fail, Some(&keys), &permit_fail, true),
+        Err(SendError::Halted(_))
+    ));
+    assert_eq!(
+        first.request_count() + second.request_count(),
+        total_requests,
+        "halted retry must not fan out or reuse the committed nonce"
+    );
 }
 
 /// Kills M18: after pre-write point, set shutdown -> write must not happen.
@@ -373,8 +515,8 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
 #[test]
 fn test_m18_shutdown_requested_before_write_refuses_and_does_not_write() {
     use rh_ctl::Clock;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     let mock_server = MockTlsServer::start();
     mock_server.set_response_mode(MockServerResponse::EchoHash);
@@ -421,7 +563,8 @@ fn test_m18_shutdown_requested_before_write_refuses_and_does_not_write() {
     let clock = Arc::new(rh_ctl::clock::MockClock::new(1000));
     let state_flock = rh_ctl::flock::StateFlock::acquire(&state_file);
     let kill_checker = rh_ctl::kill_file::KillFileChecker::new(kill_file);
-    let journal = Arc::new(rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal"));
+    let journal =
+        Arc::new(rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal"));
     let events = Arc::new(rh_ctl::events::EventsLogger::open(&events_path).expect("open events"));
     let tracker = Arc::new(rh_ctl::OutcomeTracker::new());
 
@@ -484,13 +627,19 @@ fn test_m18_shutdown_requested_before_write_refuses_and_does_not_write() {
     let tx = sample_signed_tx("ord_m18_shutdown", 16);
     mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
     let order = make_order(&tx);
-    let mut permit = gate.check_and_reserve(&order).expect("check_and_reserve failed");
-    gate.commit_sent(&mut permit, tx.tx_hash.clone(), 1000).expect("commit_sent failed");
+    let mut permit = gate
+        .check_and_reserve(&order)
+        .expect("check_and_reserve failed");
+    gate.commit_sent(&mut permit, tx.tx_hash.clone(), 1000)
+        .expect("commit_sent failed");
     assert!(permit.is_committed());
 
     // After pre-write point: shutdown is requested on Gate
     shutdown_flag.store(true, Ordering::SeqCst);
-    assert!(permit.shutdown_requested(), "permit must see shutdown requested");
+    assert!(
+        permit.shutdown_requested(),
+        "permit must see shutdown requested"
+    );
 
     let initial_req_count = mock_server.request_count();
 
