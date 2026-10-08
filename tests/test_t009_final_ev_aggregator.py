@@ -28,6 +28,7 @@ import math
 from pathlib import Path
 import pytest
 import tools.chain_census.t009_final_ev_aggregator as aggregator_module
+from tools.chain_census.t009_callback_fee_prepare import _canonical_call_hash
 
 from tools.chain_census.t009_final_ev_aggregator import (
     CanonicalBlockFooter,
@@ -779,23 +780,51 @@ def test_readonly_callback_simulation_requires_full_bound_call_and_fee_math(tmp_
     agg.derived_source_id = "a" * 64
     block_hash = _h("a")
     order_hash = "0xsimulated00000000000000000000000000000000000000000000000000000001"
-    call = {"to": "0x" + "1" * 40, "data": "0x12345678", "value": 0}
-    call_hash = __import__("hashlib").sha256(
-        json.dumps(call, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    request = {**call, "blockHash": block_hash, "requireCanonical": True}
+    code = bytes.fromhex("60006000")  # TEST_ONLY bytecode; no deployment is asserted.
+    code_hash = __import__("hashlib").sha256(code).hexdigest()
+    caller = "0x" + "2" * 40
+    call = {"from": caller, "to": "0x" + "1" * 40, "data": "0x12345678", "value": 0,
+            "helper_runtime_code_sha256": code_hash, "helper_source_sha256": "66" * 32}
+    callback_sha = __import__("hashlib").sha256(bytes.fromhex("5678")).hexdigest()
+    call["callback_data_sha256"] = callback_sha
+    call_hash = _canonical_call_hash(call)
+    request = {"from": caller, "to": call["to"], "data": call["data"], "value": "0x0",
+               "blockHash": block_hash, "requireCanonical": True}
+    manifest_sha = __import__("hashlib").sha256(manifest_path.read_bytes()).hexdigest()
+    deployment = {"chain_id": 4663, "address": call["to"], "block_hash": block_hash,
+        "runtime_code": "0x" + code.hex(), "runtime_code_sha256": code_hash,
+        "deployment_status": "OBSERVED_NONEMPTY_RUNTIME_CODE",
+        "observations": [
+            {"method": "eth_chainId", "request": {}, "result": "0x1237"},
+            {"method": "eth_getBlockByHash", "request": {"blockHash": block_hash, "requireCanonical": True},
+             "result": {"hash": block_hash}},
+            {"method": "eth_getCode", "request": {"address": call["to"], "blockHash": block_hash,
+             "requireCanonical": True}, "result": "0x" + code.hex()},
+        ]}
     proof = {
-        "mode": "READONLY_CALLBACK_SIMULATION", "chain_id": 4663,
+        "mode": "READONLY_CALLBACK_SIMULATION", "deployment_status": "CODE_HASH_BOUND_AT_RECORDED_BLOCK",
+        "deployment_evidence": deployment, "helper_runtime_code_sha256": code_hash,
+        "helper_source_sha256": "66" * 32, "chain_id": 4663,
         "run_id": agg.derived_run_id, "source_id": agg.derived_source_id,
-        "source_sha256": agg.derived_source_id,
-        "source_manifest_sha256": __import__("hashlib").sha256(manifest_path.read_bytes()).hexdigest(),
+        "source_sha256": agg.derived_source_id, "source_manifest_sha256": manifest_sha,
         "order_hash": order_hash, "block_number": 10, "block_hash": block_hash,
         "route_used": "route-1", "call_input": call, "call_sha256": call_hash,
-        "quote_output_raw": 200000,
+        "quote_output_raw": 200000, "simulation_started_epoch": 200.0, "simulation_completed_epoch": 203.0,
+        "callback_data_sha256": callback_sha,
+        "gross_evidence": {"order_hash": order_hash, "source_sha256": agg.derived_source_id,
+            "source_manifest_sha256": manifest_sha, "block_hash": block_hash,
+            "quote_output_raw": 200000, "required_output_raw": 100000,
+            "profit_token": "0x0000000000000000000000000000000000000000",
+            "quote_completed_epoch": 199.0, "quote_request_sha256": "77" * 32,
+            "quote_response_sha256": "88" * 32, "route_used": "route-1",
+            "callback_data_sha256": callback_sha, "execution_call_sha256": call_hash},
         "observations": [
             {"method": "eth_call", "block_hash": block_hash, "request": request,
-             "result": {"return_data": "0x1234"}},
+             "result": "0x" + "0" * 63 + "1", "completed_epoch": 200.5},
+            {"method": "eth_estimateGas", "block_hash": block_hash, "request": request,
+             "result": "0x64", "completed_epoch": 201.0},
             {"method": "debug_traceCall", "block_hash": block_hash, "request": request,
-             "result": {"failed": False, "gas_used": 100}},
+             "result": {"failed": False, "gasUsed": "0x64"}, "completed_epoch": 201.5},
         ],
         "fee_components": {"base_fee_per_gas_wei": 10, "priority_fee_per_gas_wei": 2,
             "max_fee_per_gas_wei": 20, "effective_gas_price_wei": 12,

@@ -56,6 +56,8 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from tools.chain_census.t009_callback_fee_prepare import parse_readonly_fee_evidence
+
 NATIVE_TOKEN_ZERO = "0x0000000000000000000000000000000000000000"
 MIN_WINDOW_DURATION_SECONDS = 10800.0  # Strict 3 hours = 10800 seconds
 DEGENERATE_SAMPLE_THRESHOLD = 5
@@ -1132,8 +1134,7 @@ class FinalEVAggregator:
                 or record.get("source_manifest_sha256") != sha256_path(self.source_manifest_path)):
             return unknown
         call = record.get("call_input")
-        observations = record.get("observations")
-        if not isinstance(call, dict) or not isinstance(observations, list):
+        if not isinstance(call, dict):
             return unknown
         target = call.get("to")
         data = call.get("data")
@@ -1154,72 +1155,32 @@ class FinalEVAggregator:
             json.dumps(call_for_hash, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         if record.get("call_sha256") != expected_call_hash:
             return unknown
-        seen_methods: Set[str] = set()
-        gas_units: Optional[int] = None
-        for observation in observations:
-            if not isinstance(observation, dict):
-                return unknown
-            method = observation.get("method")
-            req = observation.get("request")
-            obs = observation.get("result")
-            if method not in ("eth_call", "debug_traceCall", "eth_estimateGas") or not isinstance(req, dict) or not isinstance(obs, dict):
-                return unknown
-            try:
-                request_value = validate_strict_integer(req.get("value"), "simulation_request_value")
-            except (TypeError, ValueError):
-                return unknown
-            if (not isinstance(req.get("to"), str) or not isinstance(req.get("data"), str)
-                    or observation.get("block_hash") != block_hash or req.get("blockHash") != block_hash
-                    or req.get("requireCanonical") is not True or req.get("to", "").lower() != target.lower()
-                    or req.get("data", "").lower() != data.lower()
-                    or request_value != value):
-                return unknown
-            seen_methods.add(method)
-            if method == "eth_call":
-                ret = obs.get("return_data")
-                if not isinstance(ret, str) or not ret.startswith("0x") or len(ret) < 4 or len(ret) % 2:
-                    return unknown
-            elif method == "debug_traceCall":
-                if obs.get("failed") is not False:
-                    return unknown
-                try:
-                    gas_units = validate_strict_integer(obs.get("gas_used"), "simulation_trace_gas")
-                except (TypeError, ValueError):
-                    return unknown
-            elif method == "eth_estimateGas":
-                try:
-                    estimate = validate_strict_integer(obs.get("gas_estimate"), "simulation_estimated_gas")
-                except (TypeError, ValueError):
-                    return unknown
-                if gas_units is not None and gas_units != estimate:
-                    return unknown
-                gas_units = estimate
-        if "eth_call" not in seen_methods or not ({"debug_traceCall", "eth_estimateGas"} & seen_methods):
+        if record_quote != quote_out:
             return unknown
-        if gas_units is None or gas_units <= 0 or record_quote != quote_out:
-            return unknown
-        fees = record.get("fee_components")
-        if not isinstance(fees, dict):
+        gross_evidence = record.get("gross_evidence")
+        if not isinstance(gross_evidence, dict):
             return unknown
         try:
-            base = validate_strict_integer(fees.get("base_fee_per_gas_wei"), "simulation_base_fee")
-            tip = validate_strict_integer(fees.get("priority_fee_per_gas_wei"), "simulation_priority_fee")
-            max_fee = validate_strict_integer(fees.get("max_fee_per_gas_wei"), "simulation_max_fee")
-            effective = validate_strict_integer(fees.get("effective_gas_price_wei"), "simulation_effective_gas_price")
-            l1_fee = validate_strict_integer(fees.get("l1_data_fee_wei", 0), "simulation_l1_data_fee")
-            total = validate_strict_integer(fees.get("total_fee_wei"), "simulation_total_fee")
+            gross_quote = validate_strict_integer(gross_evidence.get("quote_output_raw"), "simulation_gross_quote")
+            gross_required = validate_strict_integer(gross_evidence.get("required_output_raw"), "simulation_gross_required")
         except (TypeError, ValueError):
             return unknown
-        expected_effective = min(max_fee, base + tip)
-        expected_total = gas_units * expected_effective + l1_fee
-        if (base <= 0 or tip < 0 or max_fee <= 0 or effective != expected_effective
-                or l1_fee < 0 or total != expected_total or total <= 0):
+        if gross_quote != quote_out or gross_required != required_out:
             return unknown
-        gross = quote_out - required_out
-        net = gross - total
-        status = "SIMULATED_NET_POSITIVE" if net > 0 else (
-            "SIMULATED_NET_NEGATIVE" if net < 0 else "SIMULATED_NET_ZERO")
-        return net, status, True
+        strict_call = {
+            "from": call.get("from"), "to": target, "data": data, "value": value,
+            "helper_runtime_code_sha256": record.get("helper_runtime_code_sha256"),
+            "helper_source_sha256": record.get("helper_source_sha256"),
+            "callback_data_sha256": record.get("callback_data_sha256"),
+        }
+        audit = parse_readonly_fee_evidence(
+            record, expected_call=strict_call, expected_order_hash=order_hash,
+            expected_source_sha256=self.derived_source_id,
+            expected_source_manifest_sha256=sha256_path(self.source_manifest_path),
+        )
+        if audit.status == "SIMULATED_NET_UNKNOWN" or audit.simulated_net_native_wei is None:
+            return unknown
+        return audit.simulated_net_native_wei, audit.status, True
 
     def audit_all_evaluations_strictly(self) -> None:
         """Strictly validate and audit each evaluation row.
