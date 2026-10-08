@@ -9,9 +9,9 @@ T-008m 全量低参与度队列 (Low-Observed-From 13/24/178 队列) 经济图�
 2. 禁止用形容词替代计算。任何比较必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
 3. 判据退化要自己发现并报告。分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
 4. 地址/哈希类型化校验：20 字节 EVM 地址 (42 字符 0x...) 与 32 字节池哈希/PoolId (66 字符 0x...)。
-5. 原生零地址仅在 V4 显式元数据下有效；原生与 WETH 别名仅在源码证伪/证明时处理，双轨暴露 raw 与 normalized。
+5. 原生零地址仅在 V4 显式元数据下有效；原生与 WETH 别名缺少源证明，双轨暴露 raw 与 normalized。
 6. 存储的池与代币序列仅为投影列表，严禁通过排序假定执行方向，实际执行顺序/方向判定为 UNKNOWN。
-7. 重复/冲突的池代币元数据置为 UNKNOWN，严禁静默首个胜出 (first-win)。
+7. 重复/冲突的池代币元数据置为 UNKNOWN，严禁静默首个胜出 (first-win)；区分动态费率变化与代币对图冲突。
 """
 
 from __future__ import annotations
@@ -37,10 +37,22 @@ SOURCE_9C_GIT_COMMIT = "9c6884f0f1c923ffa84c197da8913b9856125939"
 V4_POOL_MANAGER_ADDRESS = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
 STANDARD_UNISWAP_V3_FACTORY = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
-WETH_ADDRESS = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+
+# 9c 真实 WETH 与 USDG 地址定义 (经 rh_engine/src/order_adapter.rs:21 真实源码核验)
+WETH_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+USDG_ADDRESS = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
 DEGENERATE_THRESHOLD_N = 5
 
 SOURCE_PREDICATE_SPANS: Dict[str, Dict[str, Any]] = {
+    "weth_address_constant": {
+        "file": "rh_engine/src/order_adapter.rs",
+        "span": "line 21",
+        "git_commit": SOURCE_9C_GIT_COMMIT,
+        "line_text": 'pub const WETH_ADDRESS: &str = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";',
+        "sourcebyte_sha256": "bbc50809ac9dea95eed184f13c8a4dc1d11bb9a5179a2d70459075626fed0a41",
+        "file_byte_size": 48870,
+        "detail": "Actual WETH address on Arbitrum is 0x0bd7d308f8e1639fab988df18a8011f41eacad73. 0x5fc5360d0400a0fd4f2af552add042d716f1d168 is USDG (decimals 6).",
+    },
     "two_leg_loop_requirement": {
         "file": "rh_plan/src/plan.rs",
         "span": "lines 170-175",
@@ -63,7 +75,7 @@ SOURCE_PREDICATE_SPANS: Dict[str, Dict[str, Any]] = {
 
 # 默认证据与工件路径
 DEFAULT_BASIS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl")
-DEFAULT_PRIMARY_INDEPENDENT_COHORTS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_recurrence/primary_independent_cohorts.json")
+DEFAULT_INDEPENDENT_COHORTS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_recurrence/primary_independent_cohorts.json")
 DEFAULT_DIAGNOSTIC_COHORTS_PATH = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_recurrence/T008_diagnostic_cohorts.json")
 DEFAULT_SHADOWINPUTS_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007b_shadowinputs")
 DEFAULT_OUT_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_offline_lowcohorttopology")
@@ -85,26 +97,54 @@ def calc_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def validate_evm_identifier(identifier: str) -> Dict[str, Any]:
+def parse_bool_strict(val: Any) -> Optional[bool]:
+    """
+    严格布尔值解析函数，杜绝 bool('false') == True 的经典陷阱。
+    - True / 1 / "true" / "1" / "yes" -> True
+    - False / 0 / "false" / "0" / "no" -> False
+    - None 或其它无法判定的类型 -> None
+    """
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        if val == 1:
+            return True
+        if val == 0:
+            return False
+    if isinstance(val, str):
+        s = val.strip().lower()
+        if s in ("true", "1", "yes"):
+            return True
+        if s in ("false", "0", "no"):
+            return False
+    return None
+
+
+def validate_evm_identifier(identifier: Any) -> Dict[str, Any]:
     """
     长度类型化校验 EVM 标识符：
-    - 20-byte address: '0x' + 40 hex chars (length 42)
-    - 32-byte hash / poolId: '0x' + 64 hex chars (length 66)
-    - 其它：标记为 INVALID
+    - 20-byte address: '0x' + 40 hex chars (length 42) -> EVM_ADDRESS_20B
+    - 32-byte hash / poolId: '0x' + 64 hex chars (length 66) -> POOL_ID_32B
+    - 其它非规范输入：标记为 INVALID 并给出具体原因
     """
     if not isinstance(identifier, str):
-        return {"valid": False, "type": "NON_STRING", "normalized": None}
+        return {"valid": False, "type": "NON_STRING", "normalized": None, "reason": "IDENTIFIER_NOT_A_STRING"}
     s = identifier.strip().lower()
     if not s.startswith("0x"):
-        return {"valid": False, "type": "MISSING_0X_PREFIX", "normalized": None}
+        return {"valid": False, "type": "MISSING_0X_PREFIX", "normalized": None, "reason": "MISSING_0X_PREFIX"}
     hex_body = s[2:]
     if not re.fullmatch(r"[0-9a-f]+", hex_body):
-        return {"valid": False, "type": "INVALID_HEX_CHARS", "normalized": None}
+        return {"valid": False, "type": "INVALID_HEX_CHARS", "normalized": None, "reason": "NON_HEX_CHARACTERS"}
     if len(hex_body) == 40:
-        return {"valid": True, "type": "EVM_ADDRESS_20B", "normalized": s}
+        return {"valid": True, "type": "EVM_ADDRESS_20B", "normalized": s, "reason": "OK"}
     if len(hex_body) == 64:
-        return {"valid": True, "type": "POOL_ID_32B", "normalized": s}
-    return {"valid": False, "type": f"UNSUPPORTED_LENGTH_{len(hex_body)//2}B", "normalized": None}
+        return {"valid": True, "type": "POOL_ID_32B", "normalized": s, "reason": "OK"}
+    return {
+        "valid": False,
+        "type": f"UNSUPPORTED_LENGTH_{len(hex_body)//2}B",
+        "normalized": None,
+        "reason": f"BYTE_LENGTH_NOT_20B_NOR_32B:{len(hex_body)//2}B",
+    }
 
 
 def classify_graph_topology(
@@ -116,87 +156,125 @@ def classify_graph_topology(
     """
     基于池元数据独立构建图并分类拓扑结构。
     严禁通过代币排序伪造方向；方向默认为 DIRECTION_UNKNOWN。
-    如果池元数据缺失或冲突，则分类为 missing_metadata_unknown。
-    
+    如果池元数据缺失、无效或存在代币对图冲突，则分类为 missing_metadata_unknown。
+
+    关键合规要求：
+    1. 必须对每个输入的池 identifier 和 token identifier 执行 typed validate。
+    2. 代币必须是严格 20 字节 EVM 地址。
+    3. 池标识符必须是 20 字节或 32 字节。
+    4. 原生零地址仅在具有明确 V4 证明（is_v4 为 True 或明确无矛盾 V4 证明）下合法，非 V4 零地址一律判 unknown。
+    5. normalize_native_weth 属于假定场景 (HYPOTHETICAL_ALIAS_SCENARIO)，在 9c 源码中缺乏执行路径证明 (UNPROVEN_SOURCE_PATH)。
+
     返回字段：
     - topology_class: parallel2assetvenues | exact3asset_closed_triangle | simple_cycle_4plus | branched_multiedge_nonclosure | missing_metadata_unknown
+    - reason: 判定原因码
     - num_nodes: 节点数 (独立代币数)
     - num_edges: 边数 (池数)
     - distinct_pairs_count: 独立代币对数量
-    - has_native_weth_mismatch: 是否同时包含 原生零地址 与 WETH 地址
-    - edge_list: 边列表 (每个元素含 pool, t0, t1)
+    - has_native_weth_mismatch: 是否同时包含 原生零地址 与 真实 WETH 地址 (0x0bd7d308...)
+    - edge_list: 边列表 (每个元素含 pool, u, v 等)
     - node_degrees: 每个节点的度数
     - is_connected: 是否连通
     - has_self_loop: 是否存在自环
+    - scenario_type: RAW_GROUND_TRUTH | HYPOTHETICAL_ALIAS_SCENARIO
+    - source_proof_status: SOURCE_PROVEN_PATH | UNPROVEN_SOURCE_PATH
     """
     edges: List[Dict[str, Any]] = []
     nodes: Set[str] = set()
     node_pairs: List[Tuple[str, str]] = []
-    
+
     has_zero = False
     has_weth = False
-    has_missing_meta = False
-    has_conflict_meta = False
+    has_usdg = False
+
+    scenario_type = "HYPOTHETICAL_ALIAS_SCENARIO" if normalize_native_weth else "RAW_GROUND_TRUTH"
+    source_proof_status = "UNPROVEN_SOURCE_PATH: zero_address not aliased to WETH in rh_engine/order_adapter.rs or rh_plan/plan.rs" if normalize_native_weth else "SOURCE_PROVEN_PATH"
+
+    def make_unknown(reason: str) -> Dict[str, Any]:
+        return {
+            "topology_class": "missing_metadata_unknown",
+            "reason": reason,
+            "num_nodes": 0,
+            "num_edges": len(pools),
+            "distinct_pairs_count": 0,
+            "has_native_weth_mismatch": False,
+            "has_zero": False,
+            "has_weth": False,
+            "has_usdg": False,
+            "edge_list": [],
+            "node_degrees": {},
+            "is_connected": False,
+            "has_self_loop": False,
+            "scenario_type": scenario_type,
+            "source_proof_status": source_proof_status,
+            "direction_proof": "DIRECTION_UNKNOWN",
+        }
 
     for p in pools:
-        p_norm = p.lower()
+        # 1. 类型化校验池标识符 (20B 或 32B)
+        val_pool = validate_evm_identifier(p)
+        if not val_pool["valid"] or val_pool["type"] not in ("EVM_ADDRESS_20B", "POOL_ID_32B"):
+            return make_unknown(f"INVALID_POOL_IDENTIFIER:{p}:{val_pool.get('reason')}")
+
+        p_norm = val_pool["normalized"]
         if p_norm in pool_conflict_set:
-            has_conflict_meta = True
-            break
+            return make_unknown(f"DUPLICATE_CONFLICTING_METADATA:{p_norm}")
+
         pdet = pool_details_map.get(p_norm) or pool_details_map.get(p)
         if not pdet or not isinstance(pdet, dict):
-            has_missing_meta = True
-            break
-        t0 = pdet.get("token0")
-        t1 = pdet.get("token1")
-        if not t0 or not t1:
-            has_missing_meta = True
-            break
-        
-        t0_norm = t0.lower()
-        t1_norm = t1.lower()
-        is_v4 = bool(pdet.get("is_v4") or pdet.get("venue") == "uniswap_v4")
+            return make_unknown(f"MISSING_POOL_DETAILS_METADATA:{p_norm}")
 
-        # 校验零地址是否合法：仅 V4 显式声明下合法
+        t0_raw = pdet.get("token0")
+        t1_raw = pdet.get("token1")
+        if not t0_raw or not t1_raw:
+            return make_unknown(f"MISSING_TOKEN_METADATA:{p_norm}")
+
+        # 2. 类型化校验代币标识符 (必须为 20 字节 EVM 地址)
+        val_t0 = validate_evm_identifier(t0_raw)
+        val_t1 = validate_evm_identifier(t1_raw)
+        if not val_t0["valid"] or val_t0["type"] != "EVM_ADDRESS_20B":
+            return make_unknown(f"INVALID_TOKEN0_IDENTIFIER:{t0_raw}:{val_t0.get('reason')}")
+        if not val_t1["valid"] or val_t1["type"] != "EVM_ADDRESS_20B":
+            return make_unknown(f"INVALID_TOKEN1_IDENTIFIER:{t1_raw}:{val_t1.get('reason')}")
+
+        t0_norm = val_t0["normalized"]
+        t1_norm = val_t1["normalized"]
+
+        # 3. 严格解析 V4 标记，杜绝 bool('false') 陷阱
+        is_v4_raw = pdet.get("is_v4")
+        is_v4_parsed = parse_bool_strict(is_v4_raw)
+        venue_str = str(pdet.get("venue") or "").lower()
+
+        # V4 判定：如果 is_v4 显式为 False，则绝非 V4；若显式为 True 则为 V4；若缺省且 venue 明确为 uniswap_v4 亦视同 V4
+        if is_v4_parsed is False:
+            is_v4 = False
+        elif is_v4_parsed is True:
+            is_v4 = True
+        elif venue_str == "uniswap_v4":
+            is_v4 = True
+        else:
+            is_v4 = False
+
+        # 4. 校验原生零地址：原生 zero 在非 V4 不得仅靠 venue 自标签真假兼容冒充 typeproof
         if t0_norm == ZERO_ADDRESS:
             if not is_v4:
-                return {
-                    "topology_class": "missing_metadata_unknown",
-                    "reason": f"ZERO_ADDRESS_IN_NON_V4_POOL:{p_norm}",
-                    "num_nodes": 0,
-                    "num_edges": len(pools),
-                    "distinct_pairs_count": 0,
-                    "has_native_weth_mismatch": False,
-                    "edge_list": [],
-                    "node_degrees": {},
-                    "is_connected": False,
-                    "has_self_loop": False,
-                    "direction_proof": "DIRECTION_UNKNOWN",
-                }
+                return make_unknown(f"ZERO_ADDRESS_IN_NON_V4_OR_UNVERIFIED_VENUE:{p_norm}")
             has_zero = True
         elif t0_norm == WETH_ADDRESS:
             has_weth = True
+        elif t0_norm == USDG_ADDRESS:
+            has_usdg = True
 
         if t1_norm == ZERO_ADDRESS:
             if not is_v4:
-                return {
-                    "topology_class": "missing_metadata_unknown",
-                    "reason": f"ZERO_ADDRESS_IN_NON_V4_POOL:{p_norm}",
-                    "num_nodes": 0,
-                    "num_edges": len(pools),
-                    "distinct_pairs_count": 0,
-                    "has_native_weth_mismatch": False,
-                    "edge_list": [],
-                    "node_degrees": {},
-                    "is_connected": False,
-                    "has_self_loop": False,
-                    "direction_proof": "DIRECTION_UNKNOWN",
-                }
+                return make_unknown(f"ZERO_ADDRESS_IN_NON_V4_OR_UNVERIFIED_VENUE:{p_norm}")
             has_zero = True
         elif t1_norm == WETH_ADDRESS:
             has_weth = True
+        elif t1_norm == USDG_ADDRESS:
+            has_usdg = True
 
-        # 如果开启了别名归一化（将原生零地址假定映射为 WETH）
+        # 假定归一化场景处理 (仅用于对比分析，主分类以 Raw 为准)
         u = WETH_ADDRESS if (normalize_native_weth and t0_norm == ZERO_ADDRESS) else t0_norm
         v = WETH_ADDRESS if (normalize_native_weth and t1_norm == ZERO_ADDRESS) else t1_norm
 
@@ -214,22 +292,6 @@ def classify_graph_topology(
             "fee": pdet.get("fee"),
             "is_v4": is_v4,
         })
-
-    if has_missing_meta or has_conflict_meta:
-        reason = "DUPLICATE_CONFLICTING_METADATA" if has_conflict_meta else "MISSING_POOL_DETAILS_METADATA"
-        return {
-            "topology_class": "missing_metadata_unknown",
-            "reason": reason,
-            "num_nodes": len(nodes),
-            "num_edges": len(pools),
-            "distinct_pairs_count": len(set(node_pairs)),
-            "has_native_weth_mismatch": (has_zero and has_weth),
-            "edge_list": edges,
-            "node_degrees": {},
-            "is_connected": False,
-            "has_self_loop": False,
-            "direction_proof": "DIRECTION_UNKNOWN",
-        }
 
     distinct_pairs = set(node_pairs)
     has_self_loop = any(u == v for u, v in node_pairs)
@@ -262,7 +324,7 @@ def classify_graph_topology(
     num_e = len(edges)
     num_p = len(distinct_pairs)
 
-    # 分类逻辑：
+    # 拓扑分类判定逻辑：
     # 1. 2 个节点且仅 1 个无序代币对：并行双资产多场馆 (parallel2assetvenues)
     if num_n == 2 and num_p == 1 and not has_self_loop:
         top_cls = "parallel2assetvenues"
@@ -283,10 +345,15 @@ def classify_graph_topology(
         "num_edges": num_e,
         "distinct_pairs_count": num_p,
         "has_native_weth_mismatch": (has_zero and has_weth),
+        "has_zero": has_zero,
+        "has_weth": has_weth,
+        "has_usdg": has_usdg,
         "edge_list": edges,
         "node_degrees": dict(degrees),
         "is_connected": is_connected,
         "has_self_loop": has_self_loop,
+        "scenario_type": scenario_type,
+        "source_proof_status": source_proof_status,
         "direction_proof": "DIRECTION_UNKNOWN",
     }
 
@@ -354,10 +421,9 @@ def assemble_dynamic_verdict(
             "narrative": "数据集合计路线数为 0，判据退化，无法形成有效裁决。",
         }
 
-    # 判断 88 条 3+ 池高金额投影路线的真实构成
     triangle_pct = (Decimal(triangle_count) / Decimal(total_routes) * Decimal(100)) if total_routes else Decimal(0)
     has_parallel_3plus = (parallel_3plus_count > 0)
-    
+
     statements = []
     if triangle_count > 0:
         statements.append(
@@ -387,7 +453,6 @@ def assemble_dynamic_verdict(
             "因底层池元数据未解析，拓扑结构保持 UNKNOWN，不作永久负判。"
         )
 
-    # 总体结论拼装
     verdict_code = "STRUCTURAL_3LEG_GAP_IDENTIFIED" if triangle_count > 0 else "TWO_LEG_OR_PARALLEL_DOMINATED"
 
     return {
@@ -403,7 +468,7 @@ def assemble_dynamic_verdict(
 def main() -> None:
     parser = argparse.ArgumentParser(description="T-008m 全量低参与度队列经济图拓扑分析")
     parser.add_argument("--basis", type=Path, default=DEFAULT_BASIS_PATH)
-    parser.add_argument("--primary-independent", type=Path, default=DEFAULT_PRIMARY_INDEPENDENT_COHORTS_PATH)
+    parser.add_argument("--independent-cohorts", type=Path, default=DEFAULT_INDEPENDENT_COHORTS_PATH)
     parser.add_argument("--diagnostic-cohorts", type=Path, default=DEFAULT_DIAGNOSTIC_COHORTS_PATH)
     parser.add_argument("--shadowinputs-dir", type=Path, default=DEFAULT_SHADOWINPUTS_DIR)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
@@ -412,10 +477,10 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     generated_at_utc = datetime.now(timezone.utc).isoformat()
 
-    # 1. 记录输入文件 SHA256 清单
+    # 1. 记录输入文件 SHA256 清单 (真实读取计算哈希)
     input_paths = {
         "T005_basis.jsonl": args.basis,
-        "primary_independent_cohorts.json": args.primary_independent,
+        "primary_independent_cohorts.json": args.independent_cohorts,
         "T008_diagnostic_cohorts.json": args.diagnostic_cohorts,
         "baseline_watchlist.json": args.shadowinputs_dir / "baseline_watchlist.json",
         "extended_watchlist.json": args.shadowinputs_dir / "extended_watchlist.json",
@@ -474,6 +539,7 @@ def main() -> None:
     # 3. 逐行读取 T005_basis.jsonl，精确重算 12,403 笔交易与 5,463 路线组
     routes_map: Dict[Tuple[Tuple[str, ...], Tuple[str, ...], str], Dict[str, Any]] = {}
     pool_token_observations: Dict[str, Set[Tuple[str, str]]] = defaultdict(set)
+    pool_fee_observations: Dict[str, Set[Any]] = defaultdict(set)
     all_pool_details: Dict[str, Any] = {}
     seen_tx_hashes: Set[str] = set()
     total_tx_read = 0
@@ -548,12 +614,16 @@ def main() -> None:
                     t1 = pdet.get("token1")
                     if t0 and t1:
                         pool_token_observations[p_norm].add(tuple(sorted([t0.lower(), t1.lower()])))
+                    fee = pdet.get("fee")
+                    if fee is not None:
+                        pool_fee_observations[p_norm].add(fee)
 
     assert total_tx_read == 12403, f"Expected 12403 txs, got {total_tx_read}"
     assert len(routes_map) == 5463, f"Expected 5463 route groups, got {len(routes_map)}"
 
-    # 检查池代币是否存在冲突
-    pool_conflict_set: Set[str] = {p for p, pairs in pool_token_observations.items() if len(pairs) > 1}
+    # 严格区分代币图冲突与动态手续费变化
+    pool_token_conflict_set: Set[str] = {p for p, pairs in pool_token_observations.items() if len(pairs) > 1}
+    pool_fee_change_set: Set[str] = {p for p, fees in pool_fee_observations.items() if len(fees) > 1}
 
     # 4. 分析队列 13 / 24 / 178
     cohort_results: Dict[str, Any] = {}
@@ -566,13 +636,12 @@ def main() -> None:
             if len(r["froms"]) <= bound and r["tx_count"] >= 5
         ]
 
-        # 统计拓扑分类
+        # 统计拓扑分类 (主判定以 Raw 拓扑为准)
         category_groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         for r in selected_routes:
-            topo_raw = classify_graph_topology(r["pools"], all_pool_details, pool_conflict_set, normalize_native_weth=False)
-            topo_norm = classify_graph_topology(r["pools"], all_pool_details, pool_conflict_set, normalize_native_weth=True)
-            
-            # 记录路线的图特征
+            topo_raw = classify_graph_topology(r["pools"], all_pool_details, pool_token_conflict_set, normalize_native_weth=False)
+            topo_norm = classify_graph_topology(r["pools"], all_pool_details, pool_token_conflict_set, normalize_native_weth=True)
+
             r_entry = {
                 "route_key": f"{'->'.join(r['pools'])}|{'->'.join(r['tokens'])}|UNKNOWN",
                 "pools": r["pools"],
@@ -587,6 +656,9 @@ def main() -> None:
                 "raw_topology": topo_raw,
                 "normalized_topology": topo_norm,
                 "native_weth_unverified_alias": topo_raw["has_native_weth_mismatch"],
+                "has_zero": topo_raw["has_zero"],
+                "has_weth": topo_raw["has_weth"],
+                "has_usdg": topo_raw["has_usdg"],
                 "segnet": {f"seg{i}": str(r["segnet"].get(f"seg{i}", Decimal(0))) for i in range(1, 6)},
                 "segn": {f"seg{i}": r["segn"].get(f"seg{i}", 0) for i in range(1, 6)},
             }
@@ -640,7 +712,6 @@ def main() -> None:
             )
             c_ret = str(c_after / c_net) if c_net > 0 else None
 
-            # 统计最大单笔事件占比
             c_top_tx = max(
                 (Decimal(r["top_tx_net_usd"]) for r in c_routes if r["top_tx_net_usd"] is not None),
                 default=None,
@@ -659,7 +730,6 @@ def main() -> None:
                 "native_weth_mismatch_count": c_mismatch,
             }
 
-        # 动态拼接结论
         dyn_verdict = assemble_dynamic_verdict(
             category_counts={cat: category_summaries[cat]["route_count"] for cat in all_cats},
             category_nets={cat: Decimal(category_summaries[cat]["known_net_usd"]) for cat in all_cats},
@@ -721,6 +791,9 @@ def main() -> None:
             "tokens_count": len(r["tokens"]),
             "raw_topology_class": raw_topo["topology_class"],
             "has_native_weth_mismatch": r["native_weth_unverified_alias"],
+            "has_zero": r["has_zero"],
+            "has_weth": r["has_weth"],
+            "has_usdg": r["has_usdg"],
             "edges": edges_detail,
             "evidence_gap_statement": (
                 "1. 引擎能力差距: 9c rh_plan/src/plan.rs lines 170-175 仅支持 2-leg loop；"
@@ -734,7 +807,7 @@ def main() -> None:
     basis_parallel_3plus_samples = []
     for r in routes_map.values():
         if len(r["pools"]) >= 3:
-            topo = classify_graph_topology(r["pools"], all_pool_details, pool_conflict_set)
+            topo = classify_graph_topology(r["pools"], all_pool_details, pool_token_conflict_set)
             if topo["topology_class"] == "parallel2assetvenues":
                 pair_tokens = tuple(sorted([topo["edge_list"][0]["u"], topo["edge_list"][0]["v"]])) if topo["edge_list"] else tuple()
                 subsets = analyze_parallel_venue_subsets(
@@ -775,7 +848,8 @@ def main() -> None:
             "total_transactions": total_tx_read,
             "unique_transactions": len(seen_tx_hashes),
             "total_route_groups": len(routes_map),
-            "conflicting_pool_metadata_count": len(pool_conflict_set),
+            "conflicting_pool_token_metadata_count": len(pool_token_conflict_set),
+            "dynamic_fee_change_pool_count": len(pool_fee_change_set),
         },
         "cohorts": cohort_results,
         "cohort_5_88_routes_multi_pool_decision": {
@@ -838,8 +912,8 @@ def main() -> None:
         },
         {
             "id": "CE-03",
-            "name": "native_weth_mismatch_unproven_alias",
-            "description": "Route with zero native and WETH; raw is 3-asset triangle, normalized collapses into multiedge self-loop.",
+            "name": "native_real_weth_mismatch_unproven_alias",
+            "description": "Route with zero native and actual WETH (0x0bd7d308...); raw is 3-asset triangle, normalized collapses into multiedge self-loop.",
             "raw_expected": "exact3asset_closed_triangle",
             "normalized_expected": "branched_multiedge_nonclosure",
             "alias_status": "SOURCE_UNPROVEN_UNVERIFIED",
@@ -891,6 +965,32 @@ def main() -> None:
             "description": "Transaction with net_usd=None increments unknown_net_count without poisoning Decimal known net.",
             "rule": "KNOWN_CASH_DECIMAL_PLUS_UNKNOWN_COUNT",
         },
+        {
+            "id": "CE-11",
+            "name": "native_usdg_no_alias_distinction",
+            "description": "Ensures native zero is never mis-aliased to USDG (0x5fc5360d...), preserving distinct 6-dec stablecoin vs native asset.",
+            "usdg_address": USDG_ADDRESS,
+            "weth_address": WETH_ADDRESS,
+            "rule": "NATIVE_CANNOT_ALIAS_TO_USDG",
+        },
+        {
+            "id": "CE-12",
+            "name": "strict_string_bool_is_v4_parsing",
+            "description": "Ensures string 'false' is strictly parsed as False and not truthy via Python bool('false').",
+            "rule": "STRICT_BOOL_PARSING_NO_PYTHON_STRING_BOOL_TRAP",
+        },
+        {
+            "id": "CE-13",
+            "name": "invalid_token_identifier_rejected",
+            "description": "Tokens with invalid byte length or non-hex formatting rejected to missing_metadata_unknown.",
+            "rule": "TOKEN_MUST_BE_20B_EVM_ADDRESS",
+        },
+        {
+            "id": "CE-14",
+            "name": "reflexive_self_loop_or_duplicate_pool",
+            "description": "Single-pool self loop or identical token pairs rejected or categorized correctly as nonclosure.",
+            "rule": "SELF_LOOP_REJECTS_TRIANGLE",
+        },
     ]
     ce_file = args.out_dir / "T008_counterexamples.json"
     ce_file.write_text(json.dumps(counterexamples, indent=2) + "\n")
@@ -913,6 +1013,7 @@ def main() -> None:
                 "triangles": cohort_results["cohort_from_le_1"]["categories"]["exact3asset_closed_triangle"]["route_count"],
                 "parallel2asset": cohort_results["cohort_from_le_1"]["categories"]["parallel2assetvenues"]["route_count"],
                 "cycle4plus": cohort_results["cohort_from_le_1"]["categories"]["simple_cycle_4plus"]["route_count"],
+                "native_weth_mismatch": cohort_results["cohort_from_le_1"]["categories"]["exact3asset_closed_triangle"]["native_weth_mismatch_count"],
             },
             "cohort_2": {
                 "routes": cohort_results["cohort_from_le_2"]["total_routes"],
@@ -923,6 +1024,7 @@ def main() -> None:
                 "parallel2asset": cohort_results["cohort_from_le_2"]["categories"]["parallel2assetvenues"]["route_count"],
                 "cycle4plus": cohort_results["cohort_from_le_2"]["categories"]["simple_cycle_4plus"]["route_count"],
                 "missing_metadata": cohort_results["cohort_from_le_2"]["categories"]["missing_metadata_unknown"]["route_count"],
+                "native_weth_mismatch": cohort_results["cohort_from_le_2"]["categories"]["exact3asset_closed_triangle"]["native_weth_mismatch_count"],
             },
             "cohort_5": {
                 "routes": cohort_results["cohort_from_le_5"]["total_routes"],
@@ -933,6 +1035,7 @@ def main() -> None:
                 "parallel2asset": cohort_results["cohort_from_le_5"]["categories"]["parallel2assetvenues"]["route_count"],
                 "cycle4plus": cohort_results["cohort_from_le_5"]["categories"]["simple_cycle_4plus"]["route_count"],
                 "missing_metadata": cohort_results["cohort_from_le_5"]["categories"]["missing_metadata_unknown"]["route_count"],
+                "native_weth_mismatch": cohort_results["cohort_from_le_5"]["categories"]["exact3asset_closed_triangle"]["native_weth_mismatch_count"],
             },
             "multi_pool_88_breakdown": {
                 "exact3asset_closed_triangle": sum(1 for r in routes_3plus_c5 if r["raw_topology"]["topology_class"] == "exact3asset_closed_triangle"),
