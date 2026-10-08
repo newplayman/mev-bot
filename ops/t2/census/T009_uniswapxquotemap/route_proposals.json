@@ -1,0 +1,734 @@
+{
+  "chain_id": 4663,
+  "total_proposals": 26,
+  "proposals": [
+    {
+      "proposal_id": "prop_000_0",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 98421357,
+      "output_token": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+      "output_required_at_head": 3245301112890119878,
+      "recipient": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 13,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_001_0",
+      "order_hash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input_amount": 396320791521065857572352,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 8392846837235408682,
+      "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 6,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_002_0",
+      "order_hash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input_amount": 132821085894896041067012,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 7097099253,
+      "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 13,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_003_0",
+      "order_hash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+      "input_token": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+      "input_amount": 12913245615520194147,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 2230314990,
+      "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 7,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_004_0",
+      "order_hash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "input_amount": 2500000000000000000000,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 976630680,
+      "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 21,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_005_0",
+      "order_hash": "0x461abfd11470bae26d25c3139f17c3fc0edf38faf999b41b2cb3b689e2ec80c1",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "input_amount": 2500000000000000000000,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 975879401,
+      "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 21,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_006_0",
+      "order_hash": "0xb580169a331595529c0e6c0a703c20232ba3cf044b161100284454d2349859d8",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 734843989,
+      "output_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "output_required_at_head": 1782165751609080019999,
+      "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 21,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_007_0",
+      "order_hash": "0x89c099c3c76212fdcc3688b0584719632cef6722a2fe0b0f8c33d6cac83368eb",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input_amount": 106936505418855255836587,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 2269176197262020030,
+      "recipient": "0xcff7b54a010b30433dfdb1727ddf0dfc6a8afd5b",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 6,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_008_0",
+      "order_hash": "0x837a4622c9c7d1f973568ed75c29057edfde8a8bb39e392f73405203efa23884",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "input_amount": 2417696347325586011498,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 376663449975690981,
+      "recipient": "0x8cf6b98f59487ed43f64c7a94516dca2f010acc8",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 19,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_009_0",
+      "order_hash": "0x3500f6c3839c7f7815ff2b0e34ce8aed57d5a9682affac06d57737470922ec32",
+      "input_token": "0xe93237c50d904957cf27e7b1133b510c669c2e74",
+      "input_amount": 1966665961160432734,
+      "output_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "output_required_at_head": 1308737406274966056,
+      "recipient": "0xb241d3e5d123f0c30f17ab7f214a0df1d09c39dd",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 8,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_010_0",
+      "order_hash": "0xf560c48c3095b0075a1529c246d4fe9889e5725f2b5b3aa11eba21de596a9d17",
+      "input_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+      "input_amount": 400000000000000000,
+      "output_token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "output_required_at_head": 1279812505356870438,
+      "recipient": "0x50a176770ed597c09d465cb8672b2cae115ca6f1",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 8,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_011_0",
+      "order_hash": "0x313825cf8c0e9afd107c4d8d5f15857db798f96a3f1f3e4d705ee3d07a4c2f5f",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 2000000000,
+      "output_token": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+      "output_required_at_head": 371173925598222063666451,
+      "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 8,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_012_0",
+      "order_hash": "0xc2a99fcff01bb7a2f5ce7d50c0f5389c5f9fb1fedb46cebbbe3b41caaadb97e1",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 1000000000,
+      "output_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "output_required_at_head": 2416872046460131545737,
+      "recipient": "0xb172dc0084342ba6223db8bf974f792e97cebf08",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 21,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_013_0",
+      "order_hash": "0xe6ccc0da54f58038112a13c78ffad3fac888a9ad7da9cc2a2009ca42ac5f5443",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input_amount": 34137084284630724190158,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 747810712558739216,
+      "recipient": "0x11a72fb6a5060075bec938be3b5b02a0312decc5",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 6,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_014_0",
+      "order_hash": "0x5e8ebf5e9aa0279acbfb4542e7bb2954de31375d14d429848afcc989556203c6",
+      "input_token": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "input_amount": 41900481321143761089,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 6407715001,
+      "recipient": "0x02c4c6539044e08fe75c126f949baf5e4e031c84",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 19,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_015_0",
+      "order_hash": "0x28179ba84981c681a12d5bb84a4b236ea35bfce1339044ed184fee3f9251044c",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 1000000000,
+      "output_token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+      "output_required_at_head": 4903621482362183910,
+      "recipient": "0xab790f6a7353c229018b4f3c1953ecba15c8387e",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 16,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_016_0",
+      "order_hash": "0x9532239bb3be3c4d4d056e64522fe97682078687681ecdb63790efefd5edd091",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 1000000000,
+      "output_token": "0xe8ffd7e24187f72afb08d75b1bb13088a989a791",
+      "output_required_at_head": 81250594799043851976670,
+      "recipient": "0x6278a1b592eb560c54c7ffe5e91b0272f2d6aa3e",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 14,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_017_0",
+      "order_hash": "0x64fb28c345486a5782c1e6272c3e9df867135c613f1d305028da62be164dfd74",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "input_amount": 4966015081250000000000,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 756420186201144081,
+      "recipient": "0x55a963697d2842226e3682969257257b1da06a15",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 19,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_018_0",
+      "order_hash": "0x9c344cc47430ee25d622e7b98f471158f7ee36198b7ca45dd943c7e260d75e1a",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 2666942326,
+      "output_token": "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a",
+      "output_required_at_head": 13410477223290332504,
+      "recipient": "0x2ad619381f9c72bdafef9ed620a3ea5cf8cf61ec",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 16,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_019_0",
+      "order_hash": "0xe55ff43f03fe950289909e529e3c53611f3b83aada1fc360bc3228b56711c0d3",
+      "input_token": "0xe02c53d448a62067b2ac10ed70f5bc6c29471386",
+      "input_amount": 1670308532721607080586138,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 326745084644988473,
+      "recipient": "0x669389662580372d6c2235261a857965d67c7d9b",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 8,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_020_0",
+      "order_hash": "0x24e985d10e72badc618e07c220346213ae68b0142aac002cf3e82725484c3166",
+      "input_token": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+      "input_amount": 7990057664549634848394,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 973805793,
+      "recipient": "0xbb1afb2660caa80facdc8447fbbfcff8e0cd15a5",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 16,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_021_0",
+      "order_hash": "0x9893a0b6ddd1c228ced2ddd7f2f0f2bbee4bc9588c57932fedbec049ab711e63",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input_amount": 14974854005440853439243,
+      "output_token": "0x0000000000000000000000000000000000000000",
+      "output_required_at_head": 337316805889970105,
+      "recipient": "0x394dd1a465232bea98e463621cd0950d9c7bb155",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 6,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_022_0",
+      "order_hash": "0x893e832f87cbc573f310ece201099e9c42127b9bd7b356e56405bff438e9eb8b",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 998000000,
+      "output_token": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",
+      "output_required_at_head": 4295873539,
+      "recipient": "0x5f5861306f9c832b29f142b4fe02c38bea0e47cf",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 33,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_023_0",
+      "order_hash": "0xf90e41227bc3e973023a7b57879d1e1d44d7c8ee015bf90a6816dad053cc1835",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input_amount": 1200000000,
+      "output_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "output_required_at_head": 20589866761465249357000,
+      "recipient": "0x1c35438a169cc8480e955e0d24ad6964280b8cf2",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 13,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_024_0",
+      "order_hash": "0x9c408739637438c95934b9d68c136ae14c91d1547422f121ad1f3367e75df2ec",
+      "input_token": "0xec262a75e413fafd0df80480274532c79d42da09",
+      "input_amount": 7297563850438770720,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 1113205411,
+      "recipient": "0x4b9181eb3670a055094b87fdbfaa43e29dc70e88",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 19,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    },
+    {
+      "proposal_id": "prop_025_0",
+      "order_hash": "0x7eaa7a4e2e693b3cb9603a6660721caf40872bb0233a423e31c9a6565e6466cb",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "input_amount": 2000000000000000000000,
+      "output_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "output_required_at_head": 803607025,
+      "recipient": "0x146a6bd4e6a506eda55e630a91a5b97faaa71047",
+      "recipient_is_swapper": true,
+      "needed_pool_selectors": [
+        "reactorCallback((address,(address,address,uint256,uint256,address,bytes),(address,uint256,uint256)[],(address,uint256,address)[],bytes)[],bytes)",
+        "swap(address,bool,int256,uint160,bytes)",
+        "swap((address,address,uint24,int24,address),bool,int256,uint160,bytes)"
+      ],
+      "fixed_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+      "evaluation_l2_block": 83187873,
+      "route_candidates_count": 21,
+      "schema_ready_candidates_count": 0,
+      "best_candidate_id": null,
+      "engineering_gaps": [
+        "GAP_EXECUTOR_742A_MISSING_IREACTORCALLBACK: Existing ArbExecutorV1 (742a) implements only executeTwoLegArb, lacking reactorCallback(ResolvedOrder[],bytes) interface.",
+        "GAP_SOFT_OVERRIDE_EXCLUSIVITY: Filler lacks exclusive rights; requires 25 bps output override penalty before decay.",
+        "GAP_TAX_RECIPIENT_EVIDENCE_MISSING: Tokens (USDG, ccee82) uncaptured in tax_cache.json, preventing net recipient delivery proof.",
+        "GAP_OFFLINE_FROZEN_DEPTH: Lacking real-time pool tick/reserves snapshots, net arbitrage cash cannot be certified."
+      ],
+      "runtime_fill_certified": false,
+      "runtime_cash_usd": "UNKNOWN"
+    }
+  ]
+}

@@ -1,0 +1,346 @@
+{
+  "task": "T009_uniswapxquotemap",
+  "chain_id": 4663,
+  "evaluation_block_hash": "0xe5786c13ea432eb3be55e39fc8d7b8a935a95bbb1870f3a729fe8a012926f269",
+  "metrics": {
+    "total_orders_evaluated": 26,
+    "abi_verified_orders": 26,
+    "unverified_orders": 0,
+    "total_outputs_evaluated": 26,
+    "swapper_self_outputs": 26,
+    "third_party_outputs": 0,
+    "native_outputs": 7,
+    "erc20_outputs": 19,
+    "tax_known_outputs": 7,
+    "tax_unknown_outputs": 19,
+    "total_route_candidates": 378,
+    "direct_route_candidates": 272,
+    "two_hop_route_candidates": 106,
+    "schema_ready_routes": 0,
+    "whitelist_gated_routes": 29,
+    "hook_gated_routes": 0,
+    "fee_missing_routes": 0,
+    "tax_missing_routes": 378,
+    "metadata_unknown_routes": 0,
+    "runtime_cash_unknown_count": 378,
+    "v4_distinct_id_count": 217,
+    "engineering_gaps_identified": 4
+  },
+  "dynamic_verdicts": [
+    "\u8ba2\u5355\u6837\u672c\u4e0eABI\u9a8c\u8bc1\u5224\u636e: \u603b\u8ba1=26, ABI\u5df2\u6821\u9a8c=26 (100.00%), \u672a\u6821\u9a8c/API\u5b57\u6bb5=0\u3002\u8f93\u5165\u4ee3\u5e01\u4e0e\u8f93\u51fa\u4ee3\u5e01\u4e25\u683c\u6309\u94fe\u4e0a\u4e8b\u4ef6\u89e3\u7801\uff0c\u5355\u4ef7\u7f16\u9020\u6570=0\u3002",
+    "\u56de\u8c03\u5212\u8f6c\u4e0e\u63a5\u6536\u8005\u8bed\u4e49\u5224\u636e: \u4f9d\u636e BaseReactor \u903b\u8f91, \u8f93\u5165\u8d44\u4ea7\u5728\u89e6\u53d1 reactorCallback \u524d\u5212\u8f6c\u7ed9 Filler (BEFORE_CALLBACK=100%); \u8f93\u51fa\u8d44\u4ea7\u5728\u56de\u8c03\u540e\u5212\u8f6c\u7ed9\u5404\u63a5\u6536\u8005 (AFTER_CALLBACK=100%)\u3002\u8bc4\u4f30\u8f93\u51fa\u603b\u6570=26, Swapper\u81ea\u8eab\u63a5\u6536=26, \u7b2c\u4e09\u65b9\u63a5\u6536=0, \u539f\u751fETH=7, ERC20=19\u3002",
+    "AMM\u5019\u9009\u8def\u7531\u4e0e\u95e8\u7981\u5224\u636e: \u603b\u5019\u9009\u8def\u7531=378 (\u76f4\u63a5\u6c60=272, 2-Hop\u4e2d\u8f6c=106)\u3002\u95e8\u7981\u62e6\u622a\u7edf\u8ba1: \u767d\u540d\u5355\u672a\u901a\u8fc7=29, Hook\u672a\u652f\u6301/\u975e\u96f6=0, \u8d39\u7387\u672a\u77e5=0, \u7a0e\u7387\u672a\u5728\u7f13\u5b58\u6536\u5f55=378\u3002Schema\u5b8c\u5168\u5c31\u7eea\u8def\u7531=0 (0.00%)\u3002",
+    "V4\u67b6\u6784\u4e0e\u8d27\u5e01\u7c7b\u578b\u5224\u636e: V4\u6c60\u4e2d PoolKey \u54c8\u5e0c\u8ba1\u7b97\u7684 poolID \u4e0e\u5355\u4f8b PoolManager \u5730\u5740\u4e25\u683c\u5206\u79bb (V4\u6c60\u72ec\u7acbID\u8ba1\u6570=217); \u539f\u751f\u4ee3\u5e01\u5730\u5740\u4e0eERC20\u4e25\u683c\u5206\u7c7b, \u514d\u9664Permit2\u6388\u6743\u4e0eNonce\u5360\u7528\u3002\u7981\u6b62\u6df7\u6dc6 poolID \u4e0e manager \u5408\u7ea6\u3002",
+    "\u72b6\u6001\u5de5\u7a0b\u7f3a\u53e3\u4e0e\u8fd0\u884c\u65f6\u8ba4\u8bc1\u5224\u636e: \u73b0\u6709 executor742a (ArbExecutorV1) \u4ec5\u6709\u4e24\u817f\u5957\u5229\u63a5\u53e3, \u672a\u5b9e\u73b0 IReactorCallback.reactorCallback(ResolvedOrder[],bytes), \u56de\u8c03\u5bf9\u63a5\u5b58\u5728\u786c\u6027\u5de5\u7a0b\u7f3a\u53e3 (\u7f3a\u53e3\u6570=4); \u975e\u72ec\u5360 Filler \u9700\u627f\u62c5 overrideBps (25 bps) \u8f6f\u72ec\u5360\u52a0\u4ef7; \u79bb\u7ebf\u72b6\u6001\u4e0b\u7f3a\u4e4f\u5b9e\u65f6\u6df1\u5ea6\u5207\u7247, \u5168\u90e8\u5019\u9009\u8def\u7531\u8fd0\u884c\u65f6\u5230\u624b\u5229\u6da6\u6807\u4e3a UNKNOWN (UNKNOWN\u8ba1\u6570=378), \u4e25\u7981\u7ee7\u627f\u5386\u53f2\u5957\u5229\u73b0\u91d1\u6d41, \u8fd0\u884c\u65f6\u6267\u884c\u8ba4\u8bc1\u8ba4\u8bc1\u72b6\u6001: NOT_RUNTIME_FILL_CERTIFIED\u3002"
+  ],
+  "sample_orders": [
+    {
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "origin": "initial_200_sample",
+      "abi_verified": true,
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "swapper": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+      "nonce": "1993351429081315108712816544339782303578680447572629220724756969870695752961",
+      "input_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "is_input_native": false,
+      "input_start_amount": 98421357,
+      "input_tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+      "outputs": [
+        {
+          "token": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "recipient": "0xb475bc2bed71c15c1cddd94d954b27f3354ac223",
+          "is_native": false,
+          "recipient_type": "SWAPPER_SELF",
+          "start_amount": 3320654396596933843,
+          "min_amount": 3237638036682010497,
+          "required_amount_at_head": 3245301112890119878,
+          "tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+          "buy_tax_bps": null,
+          "sell_tax_bps": null
+        }
+      ],
+      "input_transfer_timing": "BEFORE_CALLBACK",
+      "output_transfer_timing": "AFTER_CALLBACK"
+    },
+    {
+      "order_hash": "0x66cc88cfd721c9ec08d2bd3b50aa41b11e0019cc3a37b7df5e3e6fc866e81db3",
+      "origin": "frozen_prefix_162",
+      "abi_verified": true,
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "swapper": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+      "nonce": "93619898820841120110019041245858858646857218062055323574077476477530356819459",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "is_input_native": false,
+      "input_start_amount": 396320791521065857572352,
+      "input_tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+      "outputs": [
+        {
+          "token": "0x0000000000000000000000000000000000000000",
+          "recipient": "0xeb1aa0beaacb1afe87a98049618790801e4f9688",
+          "is_native": true,
+          "recipient_type": "SWAPPER_SELF",
+          "start_amount": 8587787382128487097,
+          "min_amount": 8373092697575274919,
+          "required_amount_at_head": 8392846837235408682,
+          "tax_status": "TAX_ZERO",
+          "buy_tax_bps": 0.0,
+          "sell_tax_bps": 0.0
+        }
+      ],
+      "input_transfer_timing": "BEFORE_CALLBACK",
+      "output_transfer_timing": "AFTER_CALLBACK"
+    },
+    {
+      "order_hash": "0xc246ff871c1b88d416f889fd1bcb24b21f11bc380990388df0e4aaaac49c4c9c",
+      "origin": "frozen_prefix_188",
+      "abi_verified": true,
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "swapper": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+      "nonce": "33216130839346477212522106006904960727943029909692460688430758870360941773056",
+      "input_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "is_input_native": false,
+      "input_start_amount": 132821085894896041067012,
+      "input_tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+      "outputs": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x0029d59c44fdc3bd3259e1e98437a5829ad30398",
+          "is_native": false,
+          "recipient_type": "SWAPPER_SELF",
+          "start_amount": 7152130500,
+          "min_amount": 7080609195,
+          "required_amount_at_head": 7097099253,
+          "tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+          "buy_tax_bps": null,
+          "sell_tax_bps": null
+        }
+      ],
+      "input_transfer_timing": "BEFORE_CALLBACK",
+      "output_transfer_timing": "AFTER_CALLBACK"
+    },
+    {
+      "order_hash": "0x3529a824c84fbbebe535cbb99d3b4c32b4983438dda3d41f3fa1b876fb5b5a30",
+      "origin": "frozen_prefix_387",
+      "abi_verified": true,
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "swapper": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+      "nonce": "1993349161603722998676027716056823050979391357593899844040733823467636005133",
+      "input_token": "0x6330d8c3178a418788df01a47479c0ce7ccf450b",
+      "is_input_native": false,
+      "input_start_amount": 12913245615520194147,
+      "input_tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+      "outputs": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x3dd7d7db118028783f7018a25bb90f6a6449df13",
+          "is_native": false,
+          "recipient_type": "SWAPPER_SELF",
+          "start_amount": 2282044155,
+          "min_amount": 2224993051,
+          "required_amount_at_head": 2230314990,
+          "tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+          "buy_tax_bps": null,
+          "sell_tax_bps": null
+        }
+      ],
+      "input_transfer_timing": "BEFORE_CALLBACK",
+      "output_transfer_timing": "AFTER_CALLBACK"
+    },
+    {
+      "order_hash": "0xf7d8b21dd6c5816bae06107d14139dd064d53cd5763458a73fc65a2d9562f47a",
+      "origin": "frozen_prefix_452",
+      "abi_verified": true,
+      "reactor": "0x000000007a1c8e570011eedf86a2a35593013cba",
+      "swapper": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+      "nonce": "101954359730226230198364846354901272176351819317134897714431213888269629254913",
+      "input_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+      "is_input_native": false,
+      "input_start_amount": 2500000000000000000000,
+      "input_tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+      "outputs": [
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "recipient": "0x7d53aba3ddf599e25e6eea406cc09fb745141196",
+          "is_native": false,
+          "recipient_type": "SWAPPER_SELF",
+          "start_amount": 998599339,
+          "min_amount": 973634355,
+          "required_amount_at_head": 976630680,
+          "tax_status": "TAX_UNKNOWN_NOT_CAPTURED",
+          "buy_tax_bps": null,
+          "sell_tax_bps": null
+        }
+      ],
+      "input_transfer_timing": "BEFORE_CALLBACK",
+      "output_transfer_timing": "AFTER_CALLBACK"
+    }
+  ],
+  "sample_candidates": [
+    {
+      "route_id": "rt_0001",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "route_type": "DIRECT_SAME_PAIR",
+      "intermediate_token": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token_out": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "pool_id": "0x1dfdaa8faca16dfa314979495fc95431569e821598a4fae42c18c8843f560fe1",
+          "venue": "uniswap_v4",
+          "is_v4": true,
+          "fee_tier": 8588,
+          "fee_bps": 85.88,
+          "fee_verified": true,
+          "hooks": "0x0000000000000000000000000000000000000000",
+          "in_whitelist": true,
+          "pool_manager": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        }
+      ],
+      "schema_ready": false,
+      "whitelist_gate_pass": true,
+      "hook_gate_pass": true,
+      "fee_gate_pass": true,
+      "tax_gate_pass": false,
+      "metadata_gate_pass": true,
+      "gate_block_reasons": [
+        "INPUT_TAX_UNKNOWN_IN_CACHE",
+        "OUTPUT_TAX_UNKNOWN_IN_CACHE"
+      ],
+      "runtime_cash_status": "UNKNOWN_PENDING_FROZEN_STATES"
+    },
+    {
+      "route_id": "rt_0002",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "route_type": "DIRECT_SAME_PAIR",
+      "intermediate_token": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token_out": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "pool_id": "0x2cd4451ef261b91866c82724d88b54474ff79a35",
+          "venue": "other_v3_factory_0x1ac9db4a",
+          "is_v4": false,
+          "fee_tier": 3000,
+          "fee_bps": 30.0,
+          "fee_verified": true,
+          "hooks": null,
+          "in_whitelist": false,
+          "pool_manager": null
+        }
+      ],
+      "schema_ready": false,
+      "whitelist_gate_pass": false,
+      "hook_gate_pass": true,
+      "fee_gate_pass": true,
+      "tax_gate_pass": false,
+      "metadata_gate_pass": true,
+      "gate_block_reasons": [
+        "POOL_NOT_IN_WHITELIST",
+        "INPUT_TAX_UNKNOWN_IN_CACHE",
+        "OUTPUT_TAX_UNKNOWN_IN_CACHE"
+      ],
+      "runtime_cash_status": "UNKNOWN_PENDING_FROZEN_STATES"
+    },
+    {
+      "route_id": "rt_0003",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "route_type": "DIRECT_SAME_PAIR",
+      "intermediate_token": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token_out": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "pool_id": "0x357c92ce338be3ec9d363140acc16d44bc651bb0669527aafce0ba6f0a634758",
+          "venue": "uniswap_v4",
+          "is_v4": true,
+          "fee_tier": 8300,
+          "fee_bps": 83.0,
+          "fee_verified": true,
+          "hooks": "0x0000000000000000000000000000000000000000",
+          "in_whitelist": true,
+          "pool_manager": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        }
+      ],
+      "schema_ready": false,
+      "whitelist_gate_pass": true,
+      "hook_gate_pass": true,
+      "fee_gate_pass": true,
+      "tax_gate_pass": false,
+      "metadata_gate_pass": true,
+      "gate_block_reasons": [
+        "INPUT_TAX_UNKNOWN_IN_CACHE",
+        "OUTPUT_TAX_UNKNOWN_IN_CACHE"
+      ],
+      "runtime_cash_status": "UNKNOWN_PENDING_FROZEN_STATES"
+    },
+    {
+      "route_id": "rt_0004",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "route_type": "DIRECT_SAME_PAIR",
+      "intermediate_token": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token_out": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "pool_id": "0x5133dd69760c5fd2ad1d6109dc6429e0a7d6edf2975f81d90afa786a2f99dc56",
+          "venue": "uniswap_v4",
+          "is_v4": true,
+          "fee_tier": 3000,
+          "fee_bps": 30.0,
+          "fee_verified": true,
+          "hooks": "0x0000000000000000000000000000000000000000",
+          "in_whitelist": true,
+          "pool_manager": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        }
+      ],
+      "schema_ready": false,
+      "whitelist_gate_pass": true,
+      "hook_gate_pass": true,
+      "fee_gate_pass": true,
+      "tax_gate_pass": false,
+      "metadata_gate_pass": true,
+      "gate_block_reasons": [
+        "INPUT_TAX_UNKNOWN_IN_CACHE",
+        "OUTPUT_TAX_UNKNOWN_IN_CACHE"
+      ],
+      "runtime_cash_status": "UNKNOWN_PENDING_FROZEN_STATES"
+    },
+    {
+      "route_id": "rt_0005",
+      "order_hash": "0x0960fa8de8a5ae273c736b2d25c3b07eb5c62a7bd0562013433d30eac3df4b65",
+      "route_type": "DIRECT_SAME_PAIR",
+      "intermediate_token": null,
+      "legs": [
+        {
+          "leg_index": 0,
+          "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token_out": "0xccee82fe024c36fa15e1005ede3e9e4787e23d09",
+          "pool_id": "0x68d4f28f1432e0ad714658853edb2e6b0b1ac4060355ff3d169fea656b1d1c52",
+          "venue": "uniswap_v4",
+          "is_v4": true,
+          "fee_tier": 9000,
+          "fee_bps": 90.0,
+          "fee_verified": true,
+          "hooks": "0x0000000000000000000000000000000000000000",
+          "in_whitelist": true,
+          "pool_manager": "0x000000000004444c5dc75cB358380D2e3dE08A90"
+        }
+      ],
+      "schema_ready": false,
+      "whitelist_gate_pass": true,
+      "hook_gate_pass": true,
+      "fee_gate_pass": true,
+      "tax_gate_pass": false,
+      "metadata_gate_pass": true,
+      "gate_block_reasons": [
+        "INPUT_TAX_UNKNOWN_IN_CACHE",
+        "OUTPUT_TAX_UNKNOWN_IN_CACHE"
+      ],
+      "runtime_cash_status": "UNKNOWN_PENDING_FROZEN_STATES"
+    }
+  ]
+}

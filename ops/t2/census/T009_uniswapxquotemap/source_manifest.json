@@ -1,0 +1,104 @@
+{
+  "task": "T009_uniswapxquotemap",
+  "chain_id": 4663,
+  "sources": [
+    {
+      "filename": "BaseReactor.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/BaseReactor.sol",
+      "sha256": "a1a728929b5314526f0049606d2f17e9c8d1e2f19f56ffb8c59d5a68a4758e46",
+      "file_bytes": 6024,
+      "exists": true
+    },
+    {
+      "filename": "CurrencyLibrary.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/CurrencyLibrary.sol",
+      "sha256": "a8a5aecdb1e0c16d8ff935fb593608998e62d53431bb2f0287aa2b5823484629",
+      "file_bytes": 2529,
+      "exists": true
+    },
+    {
+      "filename": "IReactorCallback.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/IReactorCallback.sol",
+      "sha256": "9d3b4ae2939e983f17d43117840c6750c39805d565a158bc972b78f8af516532",
+      "file_bytes": 611,
+      "exists": true
+    },
+    {
+      "filename": "V3DutchOrderReactor.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/V3DutchOrderReactor.sol",
+      "sha256": "8fd9551212d70f6414df3a059bd4000cbd0a65caa0e34a442e79d278616d2af3",
+      "file_bytes": 7095,
+      "exists": true
+    },
+    {
+      "filename": "V3DutchOrderLib.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/V3DutchOrderLib.sol",
+      "sha256": "50db9589535f3865e1f15d8272baac474d6eb8239b7e6a5911ca9bb275f8a2aa",
+      "file_bytes": 7912,
+      "exists": true
+    },
+    {
+      "filename": "NonlinearDutchDecayLib.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/NonlinearDutchDecayLib.sol",
+      "sha256": "463aa43e8d0694a9a815e4030c4bb37c66641e1893019560ece63abdc3bbc347",
+      "file_bytes": 9964,
+      "exists": true
+    },
+    {
+      "filename": "ExclusivityLib.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/ExclusivityLib.sol",
+      "sha256": "d1bf7e1e300aabad17d45842a0b17b9c220e9a705eba1d80647fe4d2bb581209",
+      "file_bytes": 4347,
+      "exists": true
+    },
+    {
+      "filename": "BlockNumberish.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/BlockNumberish.sol",
+      "sha256": "aa531df78123fec5bde63f276552c8c50506e6c7fd66d0561bd2134d8351d7bb",
+      "file_bytes": 1548,
+      "exists": true
+    },
+    {
+      "filename": "IArbSys.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/IArbSys.sol",
+      "sha256": "44da51146100a086422408d868875012a11342eaca759b04fa4875afcfce8207",
+      "file_bytes": 406,
+      "exists": true
+    },
+    {
+      "filename": "ProtocolFees.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/ProtocolFees.sol",
+      "sha256": "bc62a120f173659e492198d23c31688f36e0abc632f802e79fedd52528fd3bb9",
+      "file_bytes": 4453,
+      "exists": true
+    },
+    {
+      "filename": "ReactorEvents.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/ReactorEvents.sol",
+      "sha256": "fceeb1ab696066fd9cec20c996d2d2fe6c9176cf69d60501f3f242db423866f4",
+      "file_bytes": 674,
+      "exists": true
+    },
+    {
+      "filename": "ReactorStructs.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/ReactorStructs.sol",
+      "sha256": "21ca774c25cf8e1bcfbe2ba27a652f5e04f36debda6bb8f4f01db7f1da659e2c",
+      "file_bytes": 2005,
+      "exists": true
+    },
+    {
+      "filename": "ResolvedOrderLib.sol",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/ResolvedOrderLib.sol",
+      "sha256": "2cb5e1412e4cf429c29f0f8ad023f1336213c8b3c308c6489b82f692738bb41a",
+      "file_bytes": 828,
+      "exists": true
+    },
+    {
+      "filename": "primary_chain_deployment_probe.json",
+      "relative_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapx_sources/primary_chain_deployment_probe.json",
+      "sha256": "b2bdd86f2e43a2e2d6549ab04712378ce2d6ea43f506c584037c93dd52a2aabb",
+      "file_bytes": 48275,
+      "exists": true
+    }
+  ]
+}
