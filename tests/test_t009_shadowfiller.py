@@ -48,10 +48,209 @@ from tools.chain_census.t009_shadowfiller import (
     ShadowFillerRuntime,
     CatalogProvider,
     decode_and_verify_api_order,
+    OrderDomainUnsupported,
+    OrderBadAbi,
     require_explicit_start_authorization,
     START_AUTHORIZATION_SENTINEL,
 )
 import tools.chain_census.t009_shadowfiller as shadowfill_module
+
+
+def _run_static_order_batch(tmp_path, monkeypatch, exception_type, *, chain_result=CHAIN_ID_HEX, head_age=0,
+                            quote_failure=None):
+    """Run one deterministic decoded-order batch without HTTP/RPC/signature creation."""
+    now = int(time.time())
+    head_hash = "0x" + "ab" * 32
+    head = {"number": hex(100), "hash": head_hash, "timestamp": hex(now - head_age), "baseFeePerGas": hex(1)}
+    unsupported_hash = "0x" + "11" * 32
+    valid_hash = "0x" + "22" * 32
+    order_rows = [
+        {"orderHash": unsupported_hash, "requestId": "static-unsupported"},
+        {"orderHash": valid_hash, "requestId": "static-valid"},
+        {"orderHash": "malformed-hash", "requestId": "static-bad-hash"},
+    ]
+
+    class StaticApiWorker:
+        def __init__(self, _api): self.delivered = False
+        def start(self): pass
+        def drain(self):
+            if self.delivered: return []
+            self.delivered = True
+            return [{"requested_epoch": time.time() - 2, "received_epoch": time.time() - 1,
+                     "orders": order_rows, "metadata": {"order_count": len(order_rows)}}]
+        def close(self): pass
+
+    class StaticHeads:
+        def __init__(self): self.sent = False; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if not self.sent:
+                self.sent = True
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": chain_result}
+            if method == "eth_getBlockByHash": return {"result": head}
+            raise AssertionError(f"unexpected RPC method in static test: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", StaticApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(True, 0.1, 0.1, 0, 0.5, False))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 5.0)
+    def evaluate_static(self, **_kwargs):
+        if not self.orders:
+            return []
+        return [BlockEvaluationRecord(
+            order_hash=valid_hash,
+            best_quote_out_raw=None if quote_failure else 120,
+            required_output_raw=100,
+            gross_spread_raw=None if quote_failure else 20,
+            is_gross_positive=False if quote_failure else True,
+            typed_failure_reason=quote_failure,
+        )]
+    monkeypatch.setattr(ActivePendingOrdersQueue, "evaluate_block", evaluate_static)
+
+    heads = StaticHeads()
+    runtime = ShadowFillerRuntime(
+        api_transport=object(), rpc_transport=StaticRpc(), catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 50000,
+                                  root_path=str(tmp_path)),
+        out_dir=tmp_path / "batch_out", health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW", head_stream=heads,
+    )
+    heads.runtime = runtime
+
+    def resolve(raw_order, _head):
+        if raw_order["orderHash"] == unsupported_hash:
+            if exception_type is OrderDomainUnsupported:
+                raise OrderDomainUnsupported("MULTI_OUTPUT_UNSUPPORTED:2")
+            raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
+        return OrderMetadata(
+            order_hash=valid_hash, swapper="0x" + "33" * 20, nonce=1,
+            input_token="0x" + "44" * 20, output_token="0x" + "55" * 20,
+        ), {"resolved_status": "VERIFIED"}
+
+    runtime._resolve_order = resolve
+    runtime._preload_block_state = lambda *_a, **_k: None
+    runtime._state_for_orders = lambda *_a, **_k: ({}, {})
+    runtime._fill_events = lambda *_a, **_k: {}
+    result = runtime.start()
+    evidence = [json.loads(line) for line in (tmp_path / "batch_out" / "runtime_evidence.jsonl").read_text().splitlines()]
+    evaluations = [json.loads(line) for line in (tmp_path / "batch_out" / "evaluations.jsonl").read_text().splitlines()]
+    return runtime, result, evidence, evaluations, unsupported_hash, valid_hash
+
+
+@pytest.mark.parametrize("exception_type,expected_status", [
+    (OrderDomainUnsupported, "DOMAIN_UNSUPPORTED"),
+    (OrderBadAbi, "BAD_ORDER"),
+])
+def test_static_mixed_order_batch_isolated_and_preserves_denominators(
+    tmp_path, monkeypatch, exception_type, expected_status,
+):
+    runtime, result, evidence, evaluations, unsupported_hash, valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, exception_type)
+    assert result["supervisor_passed"] is False
+    assert result["total_orders_seen"] == 3
+    assert result["eligible_orders"] == 2
+    quoted = [row for row in evaluations if row.get("status") == "EVALUATED"]
+    assert len(quoted) == 1 and quoted[0]["order_hash"] == valid_hash
+    assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+    classified = next(row for row in evidence if row.get("type") == "order_classification"
+                      and row.get("order_hash") == unsupported_hash)
+    assert classified["order_hash"] == unsupported_hash
+    assert classified["status"] == expected_status
+    if expected_status == "DOMAIN_UNSUPPORTED":
+        assert classified["api_metadata_status"] == "API_METADATA_UNKNOWN"
+        assert classified["quote_status"] == "Unknown"
+        assert classified["net_profit_status"] == "Unknown"
+        assert result["domain_unsupported_count"] == 1
+        assert result["api_metadata_unknown_count"] == 1
+    else:
+        assert result["bad_order_count"] == 2
+
+
+def test_supervisor_deadline_precondition_remains_a_stop():
+    supervisor = NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=1000)
+    passed, reason = supervisor.validate_deadline_precondition(1000)
+    assert passed is False
+    assert "HARD_DEADLINE_EXCEEDED" in reason
+
+
+def test_decoded_test_only_multi_output_is_typed_unknown_without_crypto_generation(monkeypatch):
+    """Decoded static mock exercises the multi-output branch without creating a signature."""
+    info = (shadowfill_module.REACTOR_ADDR, "0x" + "11" * 20, 7, 9999999999, 0, b"")
+    signer = "0x" + "22" * 20
+    base_input = ("0x" + "33" * 20, 100, (0, []), 100, 0)
+    outputs = [
+        ("0x" + "44" * 20, 50, (0, []), signer, 0, 0),
+        ("0x" + "55" * 20, 50, (0, []), signer, 0, 0),
+    ]
+    cosigner = (0, NATIVE_TOKEN_ZERO, 0, 0, [0, 0])
+    decoded = (info, signer, 1, base_input, outputs, cosigner, b"\x00" * 65)
+
+    def mock_encode(types, values):
+        if types == [shadowfill_module.ORDER_ABI]:
+            return b"\x01"
+        if types == ["uint256"]:
+            return b"\x00" * 32
+        if types == [shadowfill_module.COSIGNER_ABI]:
+            return b"\x00" * 32
+        raise AssertionError(f"unexpected test-only encode request: {types!r}")
+
+    class StaticAccount:
+        @staticmethod
+        def _recover_hash(_digest, signature):
+            assert signature == b"\x00" * 65
+            return signer
+
+    monkeypatch.setattr(shadowfill_module, "_abi_decode", lambda *_a, **_k: (decoded,))
+    monkeypatch.setattr(shadowfill_module, "_abi_encode", mock_encode)
+    monkeypatch.setattr(shadowfill_module, "_typed_order_hash", lambda *_a: b"\x00" * 32)
+    monkeypatch.setattr(shadowfill_module, "_eth_keccak", lambda _data: b"\x00" * 32)
+    monkeypatch.setattr(shadowfill_module, "_EthAccount", StaticAccount)
+    raw = {
+        "chainId": shadowfill_module.CHAIN_ID_ROBINHOOD,
+        "encodedOrder": "0x01",
+        "orderHash": "0x" + "00" * 32,
+        "signature": "0x" + "00" * 65,
+        "requestId": "00000000-0000-0000-0000-000000000001",
+    }
+    with pytest.raises(OrderDomainUnsupported, match="MULTI_OUTPUT_UNSUPPORTED:2") as exc:
+        decode_and_verify_api_order(raw)
+    assert exc.value.api_metadata_status == "API_METADATA_UNKNOWN"
+
+
+def test_static_valid_order_outside_quote_domain_is_unknown_and_window_continues(tmp_path, monkeypatch):
+    _runtime, result, evidence, evaluations, _unsupported_hash, valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, quote_failure="MULTI_TICK_QUOTE_UNSUPPORTED")
+    row = next(row for row in evaluations if row.get("order_hash") == valid_hash)
+    assert row["status"] == "DOMAIN_UNSUPPORTED"
+    assert row["quote_status"] == "Unknown"
+    assert row["best_quote_out_raw"] is None
+    assert row["net_profit_raw"] is None
+    assert row["net_profit_status"] == "Unknown"
+    assert result["domain_unsupported_count"] == 2
+    assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_static_runtime_chain_mismatch_remains_a_stop(tmp_path, monkeypatch):
+    runtime, result, evidence, _evaluations, _unsupported_hash, _valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, chain_result="0x1")
+    assert result["supervisor_passed"] is False
+    assert "CHAIN_MISMATCH" in result["supervisor_reason"]
+    assert not any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_static_runtime_consumer_lag_remains_a_stop(tmp_path, monkeypatch):
+    runtime, result, evidence, _evaluations, _unsupported_hash, _valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, head_age=10)
+    assert result["supervisor_passed"] is False
+    assert "NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE" in result["supervisor_reason"]
+    assert not any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
 
 
 
