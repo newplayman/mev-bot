@@ -347,6 +347,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
         item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     for item in usd_rank:
         item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
+    quote_times = sorted({str(row["quote_state_utc"]) for row in prices.values() if row.get("quote_state_utc")})
     summary = {"window": window, "token_scope": token_meta, "coverage_records": len(manifest),
                "successful_leaf_files": len(selected), "deduplicated_by_nonoverlap_block_ranges": True,
                "covered_blocks": min(covered_blocks, total_blocks), "total_blocks": total_blocks,
@@ -355,6 +356,8 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                "transfer_logs_analyzed": logs_count, "distinct_nonzero_delta_addresses_per_token": participants,
                "decimals_evidence_file": str(decimals_file) if decimals_file else None,
                "price_evidence_file": str(price_file) if price_file else None,
+               "price_quote_time_range_utc": [quote_times[0], quote_times[-1]] if quote_times else None,
+               "price_quote_sync_limit": "latest available per-token Morpho state timestamps differ; cross-asset values are not a synchronized historical mark",
                "daily_boundary_evidence_file": str(daily_boundaries_file) if daily_boundaries_file else None,
                "daily_flow_time_basis": "actual UTC midnight block-header boundaries" if daily_boundaries_file else "UNKNOWN; not computed",
                "daily_partition_complete": daily_partition_complete,
