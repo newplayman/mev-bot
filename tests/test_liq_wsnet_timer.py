@@ -19,7 +19,7 @@ from bot.liq_wsnet.simulation import EthCallOnly, SimulationError
 from bot.liq_wsnet.adapter import Adapter
 from bot.liq_wsnet.safety import Guard, SafetyStop, broadcast, check_live_stop
 from bot.liq_wsnet.timer import (TimerConfig, eligible_events, read_predictions, plan_attempts,
-                                  scheduled_epoch, is_stale_schedule)
+                                  scheduled_epoch, is_stale_schedule, make_event_record)
 from tools.liq_wsnet.audit import accept_events, reconcile, accept_observation
 
 
@@ -589,42 +589,19 @@ def test_empty_live_prediction_source_still_emits_heartbeat(monkeypatch):
     assert hb["events_seen"] == 0 and hb["broadcasts"] == 0
 
 
-def test_observation_acceptance_matches_actual_t8_event_fields():
-    market = "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589"
-    borrower = "0x" + "11" * 20
-    predictions = TEST_ROOT / "observed-predictions.jsonl"
+def test_observation_audit_refuses_manual_clock_status_without_observer_artifacts():
     events = TEST_ROOT / "observed-shadow-events.jsonl"
-    pred_rows = []
-    event_rows = []
-    timer_rows = []
-    for i in range(3):
-        pred_ts, event_ts, t_star = 90 + i, 100 + i, 102 + i
-        pred_rows.append({"market": market, "t": pred_ts, "ts": event_ts - 1,
-                          "block": 199 + i,
-                          "top": [{"u": borrower, "T": t_star, "kind": "interest_or_drift"}]})
-        event_rows.append({"market": market, "borrower": borrower, "block": 200 + i,
-                           "ts": event_ts, "txIndex": i, "tx": f"0x{i + 1:064x}", "logIndex": i})
-        event_id = f"{market}:{borrower}:{t_star}"
-        due_ns = t_star * 1_000_000_000
-        timer_rows.extend([
-            {"event_id": event_id, "attempt": 1, "phase": "intent", "signed_tx_hash": f"0x{i + 1:064x}",
-             "dispatch": "DISABLED", "signed_at_ns": 95_000_000_000},
-            {"event_id": event_id, "attempt": 1, "phase": "would_dispatch", "dispatch": "DISABLED",
-             "scheduled_due_ns": due_ns, "would_dispatch_ns": due_ns + 100_000_000}])
-    predictions.write_text("".join(json.dumps(row) + "\n" for row in pred_rows))
-    events.write_text("".join(json.dumps(row) + "\n" for row in event_rows))
+    predictions = TEST_ROOT / "observed-predictions.jsonl"
     timer = TEST_ROOT / "observed-timer-events.jsonl"
-    timer.write_text("".join(json.dumps(row) + "\n" for row in timer_rows))
     heartbeat = TEST_ROOT / "observed-timer-heartbeat.jsonl"
-    heartbeat.write_text("".join(json.dumps({"at_ns": ts * 1_000_000_000, "broadcasts": 0}) + "\n"
-        for ts in range(89, 21_690, 60)) + json.dumps({"at_ns": 21_689_000_000_000, "broadcasts": 0}) + "\n")
     baseline = TEST_ROOT / "observed-run-start.json"
+    for path in (events, predictions, timer, heartbeat):
+        path.write_text("{}\n")
     baseline.write_text(json.dumps({"started_utc": "1970-01-01T00:01:29Z",
         "acceptance_window_seconds": 21_600, "event_offset_bytes": 0,
         "prediction_offset_bytes": 0, "clock_offset_calibration_status": "REVIEWED"}))
-    result = accept_observation(events, predictions, 3, timer, baseline, heartbeat)
-    assert result["matched_predictions"] == 3
-    assert result["median_prediction_error_s"] == 2
+    with pytest.raises(ValueError, match="clock observer artifacts"):
+        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
 
 
 def test_optional_transport_can_only_issue_eth_call(monkeypatch):
@@ -816,6 +793,15 @@ def test_live_t8_adapter_uses_raw_amounts_and_refuses_missing_quotes_without_sto
     assert Decimal(call["worst_case_gas_usd"]) >= Decimal(500000 * 1000000) / Decimal(10**18) * Decimal(3000)
 
 
+def test_record_actual_gas_cost_does_not_fold_paper_reserve_into_spent():
+    guard = Guard(daily_gas_budget_usd=2.0)
+    guard.reserve_worst_case_gas("e1", 0.5, reservation_id="e1:1")
+    guard.commit_reservation("e1:1")
+    guard.record_gas_cost(0.2, datetime(2026, 10, 9, tzinfo=timezone.utc))
+    assert guard.spent_by_day["2026-10-09"] == pytest.approx(0.2)
+    assert guard.hypothetical_committed_upper_bound_by_day["2026-10-09"] == pytest.approx(0.5)
+
+
 def test_paper_reserve_releases_before_dispatch_and_commits_only_after_dispatch_marker():
     when = datetime(2026, 10, 9, tzinfo=timezone.utc)
     guard = Guard(daily_gas_budget_usd=1.0)
@@ -876,3 +862,46 @@ def test_pre_sign_crash_releases_reservation_without_resigning():
     assert resumed.paper_reserved_by_day == {}
     rows = [json.loads(row) for row in events.read_text().splitlines()]
     assert rows[-1]["status"] == "RECOVERED_BEFORE_SIGNING"
+
+
+def test_clock_observer_samples_without_any_candidate_at_no_more_than_point_two_rps(monkeypatch):
+    import types
+    import bot.liq_wsnet.adapter as adapter_module
+    now = [100.0]
+    monkeypatch.setattr(adapter_module.time, "monotonic", lambda: now[0])
+    class FakeRpc:
+        request_count = 0
+        def snapshot(self):
+            self.request_count += 1
+            wall = time.time_ns()
+            return {"block_number": 100 + self.request_count, "block_hash": "0x" + f"{self.request_count:064x}",
+                    "block_timestamp": int(time.time()), "request_started_ns": wall - 2_000_000,
+                    "response_received_ns": wall}
+    root = TEST_ROOT / f"clock-no-candidate-{time.time_ns()}"
+    rpc = FakeRpc()
+    adapter = Adapter(root / "predictions.jsonl", root / "source-hb.json", None,
+        root / "calls.jsonl", root / "adapter-events.jsonl", root / "adapter-heartbeat.jsonl",
+        "0x" + "22" * 20, 1)
+    adapter.morpho_provider = types.SimpleNamespace(rpc=rpc)
+    adapter.source_events = root / "source-events.jsonl"
+    adapter.clock_observer.ntp_reader = lambda: {"status": "UNKNOWN", "captured_at_ns": time.time_ns()}
+    adapter.run_once()
+    now[0] += 4.9
+    adapter.run_once()
+    assert rpc.request_count == 1
+    now[0] += 0.3
+    adapter.run_once()
+    assert rpc.request_count == 2
+    rows = adapter.clock_observations_path.read_text().splitlines()
+    assert len(rows) == 2 and all(json.loads(row)["block_hash"].startswith("0x") for row in rows)
+    assert adapter.prediction_offset == 0
+
+
+def test_timer_audit_intent_carries_ohio_reader_receipt_time():
+    event = {"event_id": "m:b:500", "market": "m", "borrower": "b", "t_star": 500,
+             "prediction_t": 490, "reader_received_at_ns": 491_000_000_000,
+             "clock_calibration_status": "UNKNOWN", "clock_offset_uncertainty_ms": None}
+    record = make_event_record(event, attempted_ns=492_000_000_000)
+    assert record["prediction_t"] == 490
+    assert record["reader_received_at_ns"] == 491_000_000_000
+    assert record["clock_calibration_status"] == "UNKNOWN"

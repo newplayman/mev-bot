@@ -10,8 +10,13 @@ PREDICTIONS="${LIQ_PREDICTIONS:-${OBS_DIR}/predictions.jsonl}"
 SHADOW_EVENTS="${LIQ_SHADOW_EVENTS:-${OBS_DIR}/events.jsonl}"
 SOURCE_HB="${LIQ_SOURCE_HEARTBEAT:-${OBS_DIR}/heartbeat.json}"
 QUOTES="${LIQ_GAS_ETH_QUOTES:-${OBS_DIR}/gas-eth-quotes.json}"
+mkdir -p "${OBS_DIR}"
 CALL_ARGS=()
-RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-0.3}")
+RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-1.5}")
+CLOCK_OBSERVATIONS="${LIQ_CLOCK_OBSERVATIONS:-${OBS_DIR}/clock-observations.jsonl}"
+CLOCK_CALIBRATION="${LIQ_CLOCK_CALIBRATION:-${OBS_DIR}/clock-calibration.json}"
+[[ -f "${CLOCK_OBSERVATIONS}" ]] || : > "${CLOCK_OBSERVATIONS}"
+CLOCK_OBSERVATIONS_OFFSET="$(wc -c < "${CLOCK_OBSERVATIONS}" | tr -d " ")"
 CALLS="${LIQ_CALLS_JSONL:-${OBS_DIR}/calls.jsonl}"
 CALL_ARGS+=(--rpc-gate-path "${OBS_DIR}/rpc-rate.lock")
 if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
@@ -26,8 +31,8 @@ mkdir -p "${OBS_DIR}"
 PREDICTION_OFFSET="$(wc -c < "${PREDICTIONS}" | tr -d " ")"
 EVENT_OFFSET="$(wc -c < "${SHADOW_EVENTS}" | tr -d " ")"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-export RUN_STARTED PREDICTION_OFFSET EVENT_OFFSET OBS_DIR
-"${PYTHON}" -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS","clock_offset_ms":0.0,"clock_offset_calibration_status":"CALIBRATION_PENDING"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
+export RUN_STARTED PREDICTION_OFFSET EVENT_OFFSET CLOCK_OBSERVATIONS_OFFSET OBS_DIR CLOCK_OBSERVATIONS CLOCK_CALIBRATION
+"${PYTHON}" -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"clock_observations_offset_bytes":int(os.environ["CLOCK_OBSERVATIONS_OFFSET"]),"clock_observations_path":os.environ["CLOCK_OBSERVATIONS"],"clock_calibration_path":os.environ["CLOCK_CALIBRATION"],"clock_max_uncertainty_ms":1000,"max_lateness_ms":250,"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS","ntp_evidence":"chronyc tracking; read-only"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
 : "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
 LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
@@ -36,10 +41,13 @@ LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
 : "${LIQ_CONTRACT_ADDRESS:?set the reviewed executor/state-override address}"
 "${PYTHON}" -m bot.liq_wsnet.adapter \
   --predictions "${PREDICTIONS}" \
-  --rpc-rps "${LIQ_RPC_BUDGET_RPS:-0.3}" \
+  --rpc-rps "${LIQ_RPC_BUDGET_RPS:-1.5}" \
   --rpc-gate-path "${OBS_DIR}/rpc-rate.lock" \
   --source-heartbeat "${SOURCE_HB}" \
   --source-events "${SHADOW_EVENTS}" \
+  --clock-observations "${CLOCK_OBSERVATIONS}" \
+  --clock-calibration "${CLOCK_CALIBRATION}" \
+  --clock-observations-offset "${CLOCK_OBSERVATIONS_OFFSET}" \
   --initial-prediction-offset "${PREDICTION_OFFSET}" \
   --initial-event-offset "${EVENT_OFFSET}" \
   --quotes "${QUOTES}" \
@@ -62,6 +70,9 @@ CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
   "${CALL_ARGS[@]}" \
   --events "${OBS_DIR}/timer-events.jsonl" \
   --heartbeat "${OBS_DIR}/heartbeat.jsonl" \
+  --clock-calibration "${CLOCK_CALIBRATION}" \
+  --clock-observations "${CLOCK_OBSERVATIONS}" \
+  --clock-observations-offset "${CLOCK_OBSERVATIONS_OFFSET}" \
   --guard-state "${OBS_DIR}/guard-state.jsonl" \
   --live-stop "${OBS_DIR}/LIVE_STOP" \
   --duration-seconds 21600 \

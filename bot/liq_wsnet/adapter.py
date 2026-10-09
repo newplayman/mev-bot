@@ -14,6 +14,7 @@ from .cli import append_jsonl, load_intents
 from .intent import CHAIN_ID
 from .timer import eligible_events, read_predictions
 from .morpho import GasEthQuoteProvider, MorphoReadProvider
+from .clock_calibration import ClockCalibrationObserver
 from .rpc import ReadOnlyRpc, RpcError
 
 
@@ -31,7 +32,10 @@ class Adapter:
                  intent_lookahead_s: float = 120.0, quote_refresh_s: float = 35.0,
                  morpho_provider: MorphoReadProvider | None = None,
                  quote_provider: GasEthQuoteProvider | None = None,
-                 gas_limit: int | None = None, strict_live_provider: bool = False):
+                 gas_limit: int | None = None, strict_live_provider: bool = False,
+                 clock_observations_path: Path | None = None,
+                 clock_calibration_path: Path | None = None,
+                 clock_observations_offset: int = 0):
         self.predictions = predictions
         self.source_heartbeat = source_heartbeat
         self.quotes = quotes
@@ -58,6 +62,32 @@ class Adapter:
         self.cycle = 0
         self.rpc_calls = 0
         self.rpc_setup_error: str | None = None
+        self.clock_observations_path = clock_observations_path or heartbeat.with_name("clock-observations.jsonl")
+        self.clock_calibration_path = clock_calibration_path or heartbeat.with_name("clock-calibration.json")
+        self.clock_observer = ClockCalibrationObserver(self.clock_observations_path,
+            self.clock_calibration_path, clock_observations_offset, max_uncertainty_ms=1000.0)
+        self.clock_snapshot_interval_s = 5.0
+        self.last_clock_snapshot_monotonic = 0.0
+        self.clock_calibration: dict[str, Any] = {"status": "UNKNOWN", "reason": "no observer sample yet"}
+
+    def _observe_clock(self) -> None:
+        now = time.monotonic()
+        # Small deterministic interval variation breaks integer-second block timestamp
+        # phase aliasing while keeping every interval >= 5 s (<= 0.2 snapshot rps).
+        interval = self.clock_snapshot_interval_s + 0.1 * (self.cycle % 10)
+        if now - self.last_clock_snapshot_monotonic < interval:
+            return
+        self.last_clock_snapshot_monotonic = now
+        rpc = self.morpho_provider.rpc if self.morpho_provider is not None else None
+        if rpc is None:
+            self.clock_calibration = {"status": "UNKNOWN", "reason": "read-only RPC provider unavailable"}
+            return
+        try:
+            snapshot = rpc.snapshot()
+            self.clock_calibration = self.clock_observer.observe(snapshot)
+            self.rpc_calls = rpc.request_count
+        except (RpcError, ValueError, TypeError, OSError) as exc:
+            self.clock_calibration = {"status": "UNKNOWN", "reason": type(exc).__name__}
 
     def _quote(self) -> dict[str, Any] | None:
         if self.quotes is None:
@@ -173,6 +203,7 @@ class Adapter:
         return intent, None
 
     def run_once(self) -> dict[str, int]:
+        self._observe_clock()
         rows, self.prediction_offset = read_predictions(self.predictions, self.prediction_offset)
         source_events, self.event_offset = read_predictions(self.source_events, self.event_offset)
         self.source_event_count += len(source_events)
@@ -248,6 +279,10 @@ class Adapter:
               "call_intents_built": built,
               "events_skipped": skipped, "rpc_calls": self.rpc_calls,
               "rpc_setup_error": self.rpc_setup_error,
+              "clock_calibration_status": self.clock_calibration.get("status", "UNKNOWN"),
+              "clock_offset_ms": self.clock_calibration.get("clock_offset_ms"),
+              "clock_uncertainty_ms": self.clock_calibration.get("uncertainty_ms"),
+              "clock_observation_count": self.clock_calibration.get("sample_count", 0),
               "heartbeat": "RUNNING"}
         append_jsonl(self.heartbeat, hb)
         return {"built": built, "skipped": skipped}
@@ -288,6 +323,9 @@ def main() -> int:
     parser.add_argument("--source-pid", type=int, default=24301)
     parser.add_argument("--intent-lookahead-seconds", type=float, default=120.0)
     parser.add_argument("--quote-refresh-seconds", type=float, default=35.0)
+    parser.add_argument("--clock-observations", type=Path)
+    parser.add_argument("--clock-calibration", type=Path)
+    parser.add_argument("--clock-observations-offset", type=int, default=0)
     args = parser.parse_args()
     morpho_provider = quote_provider = None
     rpc_error = None
@@ -311,7 +349,9 @@ def main() -> int:
                       args.min_profit_usdg, args.quote_max_age_seconds,
                       args.heartbeat_max_age_seconds, args.source_pid,
                       args.intent_lookahead_seconds, args.quote_refresh_seconds,
-                      morpho_provider, quote_provider, args.gas_limit, True)
+                      morpho_provider, quote_provider, args.gas_limit, True,
+                      args.clock_observations, args.clock_calibration,
+                      args.clock_observations_offset)
     if args.initial_prediction_offset < 0 or args.initial_event_offset < 0:
         parser.error("initial offsets must be nonnegative byte positions")
     adapter.prediction_offset = args.initial_prediction_offset

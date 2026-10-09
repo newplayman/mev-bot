@@ -76,11 +76,14 @@ class ReadOnlyRpc:
         self.methods: list[str] = []
         self.responses: list[dict[str, Any]] = []
         self.trace_path: Path | None = None
+        self.last_request_started_ns: int | None = None
+        self.last_response_received_ns: int | None = None
 
     def request(self, method: str, params: list[Any]) -> Any:
         if method not in READ_METHODS:
             raise RpcError("RPC method is outside the read-only allowlist")
         self.gate.wait_turn()
+        self.last_request_started_ns = time.time_ns()
         self.request_id += 1
         payload = json.dumps({"jsonrpc": "2.0", "id": self.request_id,
                               "method": method, "params": params}).encode()
@@ -91,14 +94,20 @@ class ReadOnlyRpc:
         try:
             with self.opener(req, timeout=self.timeout_s) as response:
                 body = json.loads(response.read())
+            self.last_response_received_ns = time.time_ns()
         except Exception as exc:
-            record = {"method": method, "transport_error": type(exc).__name__}
+            self.last_response_received_ns = time.time_ns()
+            record = {"method": method, "transport_error": type(exc).__name__,
+                      "request_started_ns": self.last_request_started_ns,
+                      "response_received_ns": self.last_response_received_ns}
             self.responses.append(record)
             if self.trace_path:
                 with self.trace_path.open("a", encoding="utf-8") as trace:
                     trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
             raise RpcError(f"{method} transport failed ({type(exc).__name__})") from None
-        record = {"method": method, "response": body}
+        record = {"method": method, "response": body,
+                  "request_started_ns": self.last_request_started_ns,
+                  "response_received_ns": self.last_response_received_ns}
         self.responses.append(record)
         if self.trace_path:
             with self.trace_path.open("a", encoding="utf-8") as trace:
@@ -124,6 +133,8 @@ class ReadOnlyRpc:
             raise RpcError("latest block hash is invalid")
         return {"block_number": number, "block_hash": block_hash.lower(),
                 "block_timestamp": timestamp,
+                "request_started_ns": self.last_request_started_ns,
+                "response_received_ns": self.last_response_received_ns,
                 "block_ref": {"blockHash": block_hash, "requireCanonical": True}}
 
     def call(self, to: str, data: str, block_ref: Any) -> str:

@@ -35,6 +35,8 @@ class TimerConfig:
     simulation_required: bool = False
     simulation_dependency_reason: str | None = None
     quote_max_age_seconds: float = 60.0
+    clock_calibration_status: str = "UNKNOWN"
+    clock_offset_uncertainty_ms: float | None = None
 
     def __post_init__(self) -> None:
         if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.rpc_budget_rps > 1.5
@@ -100,7 +102,12 @@ def make_event_record(event: dict[str, Any], *, attempted_ns: int,
             "borrower": event.get("borrower"), "t_star": event.get("t_star"),
             "attempted_at_ns": attempted_ns, "mode": simulation,
             "tx_index": tx_index, "counterparty": counterparty, "fee_usd": fee_usd,
-            "trigger_kind": event.get("trigger_kind"), "rpc_result": None,
+            "trigger_kind": event.get("trigger_kind"),
+            "prediction_t": event.get("prediction_t"),
+            "reader_received_at_ns": event.get("reader_received_at_ns"),
+            "clock_calibration_status": event.get("clock_calibration_status", "UNKNOWN"),
+            "clock_offset_uncertainty_ms": event.get("clock_offset_uncertainty_ms"),
+            "rpc_result": None,
             "included_block": None, "success": None, "reason": "dry_run_intent_only"}
 
 

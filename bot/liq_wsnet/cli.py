@@ -17,6 +17,7 @@ from eth_account import Account
 from .intent import CHAIN_ID, USDG, WSNET, ORACLE, IRM, LLTV, build_calldata, sign_and_preflight
 from .safety import Guard, SafetyStop, broadcast, check_live_stop
 from .simulation import EthCallOnly, SimulationError
+from .clock_calibration import read_calibration
 from .state_override import build_state_override, StateOverrideError
 from .timer import (TimerConfig, eligible_events, make_event_record, plan_attempts,
                     read_predictions, scheduled_epoch, is_stale_schedule)
@@ -441,13 +442,29 @@ def run(args: argparse.Namespace) -> int:
     prepared_attempts: dict[tuple[str, int], dict[str, Any]] = {}
     prepare_retry_after: dict[tuple[str, int], float] = {}
     while True:
+        calibration = read_calibration(args.clock_calibration, args.clock_observations,
+                                       expected_offset_bytes=args.clock_observations_offset)
+        if calibration.get("status") == "LEARNED":
+            config = replace(config, wall_clock_offset_ms=float(calibration["clock_offset_ms"]),
+                             clock_calibration_status="LEARNED",
+                             clock_offset_uncertainty_ms=float(calibration["uncertainty_ms"]))
+        else:
+            config = replace(config, wall_clock_offset_ms=args.clock_offset_ms,
+                             clock_calibration_status="UNKNOWN",
+                             clock_offset_uncertainty_ms=calibration.get("uncertainty_ms"))
         check_live_stop(config.live_stop)
         call_specs = load_intents(args.calls)
         rows, offset = read_predictions(args.predictions, offset)
         guard.prediction_offset = offset
         now_epoch = time.time()
         for prediction in rows:
+            reader_received_at_ns = time.time_ns()
+            prediction_t = float(prediction.get("t", prediction.get("ts", 0)) or 0)
             for event in eligible_events(prediction):
+                event["prediction_t"] = prediction_t
+                event["reader_received_at_ns"] = reader_received_at_ns
+                event["clock_calibration_status"] = config.clock_calibration_status
+                event["clock_offset_uncertainty_ms"] = config.clock_offset_uncertainty_ms
                 event_id = event["event_id"]
                 if event_id in seen:
                     continue
@@ -545,7 +562,10 @@ def run(args: argparse.Namespace) -> int:
         append_jsonl(args.heartbeat, {"at_ns": time.time_ns(), "events_seen": len(seen),
                                       "pending_attempts": len(pending), "mode": "DRY_RUN",
                                       "rpc_calls": rpc_calls, "broadcasts": 0,
-                                      "clock_offset_ms": config.wall_clock_offset_ms,
+                                      "clock_offset_ms": (config.wall_clock_offset_ms if config.clock_calibration_status == "LEARNED" else None),
+                                      "clock_calibration_status": config.clock_calibration_status,
+                                      "clock_offset_uncertainty_ms": config.clock_offset_uncertainty_ms,
+                                      "clock_calibration_sha256": calibration.get("observations_sha256"),
                                       "paper_budget_basis": guard.budget_basis_by_day.get(
                                           datetime.now(timezone.utc).date().isoformat(), "UNSPENT"),
                                       "paper_reserved_usd": guard.paper_reserved_by_day.get(
@@ -588,7 +608,11 @@ def main() -> int:
     p.add_argument("--event-limit", type=int, default=3)
     p.add_argument("--failure-limit", type=int, default=3)
     p.add_argument("--nonce-accounts", type=int, choices=(1, 2, 3), default=1)
-    p.add_argument("--clock-offset-ms", type=float, default=0.0)
+    p.add_argument("--clock-offset-ms", type=float, default=0.0,
+                   help="explicit provisional offset; does not establish calibration")
+    p.add_argument("--clock-calibration", type=Path)
+    p.add_argument("--clock-observations", type=Path)
+    p.add_argument("--clock-observations-offset", type=int, default=0)
     p.add_argument("--rpc-budget-rps", type=float, default=1.5)
     p.add_argument("--first-send-offset-ms", type=float, default=0.0)
     p.add_argument("--retry-delays-ms", default="100,200,300")

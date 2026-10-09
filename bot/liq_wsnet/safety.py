@@ -150,12 +150,12 @@ class Guard:
         if usd < 0:
             raise ValueError("gas cost cannot be negative")
         day = (now or datetime.now(timezone.utc)).date().isoformat()
-        total = (self.spent_by_day.get(day, 0.0) + usd
-                 + self.paper_reserved_by_day.get(day, 0.0)
-                 + self.hypothetical_committed_upper_bound_by_day.get(day, 0.0))
-        if total > self.daily_gas_budget_usd:
+        actual_total = self.spent_by_day.get(day, 0.0) + usd
+        budget_occupancy = (actual_total + self.paper_reserved_by_day.get(day, 0.0)
+                            + self.hypothetical_committed_upper_bound_by_day.get(day, 0.0))
+        if budget_occupancy > self.daily_gas_budget_usd:
             raise SafetyStop("gas cost would exceed daily budget")
-        self.spent_by_day[day] = total
+        self.spent_by_day[day] = actual_total
 
     @classmethod
     def load(cls, path: Path, **limits: Any) -> "Guard":

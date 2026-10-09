@@ -114,13 +114,21 @@ def _block_number(value: Any) -> int | None:
         return None
 
 
+
+def _valid_tx_hash(value: Any) -> bool:
+    return (isinstance(value, str) and len(value) == 66 and value.startswith("0x")
+            and all(char in "0123456789abcdef" for char in value[2:].lower()))
+
 def accept_observation(events_path: Path, predictions_path: Path, minimum: int = 3,
                        timer_events_path: Path | None = None,
                        run_start_path: Path | None = None,
-                       timer_heartbeat_path: Path | None = None) -> dict[str, Any]:
+                       timer_heartbeat_path: Path | None = None,
+                       clock_observations_path: Path | None = None,
+                       clock_calibration_path: Path | None = None) -> dict[str, Any]:
     """Accept only post-offset real events, strict prior predictions and timer intents."""
-    if not run_start_path or not timer_events_path or not timer_heartbeat_path:
-        raise ValueError("window baseline, timer events and timer heartbeat are required")
+    if (not run_start_path or not timer_events_path or not timer_heartbeat_path
+            or not clock_observations_path or not clock_calibration_path):
+        raise ValueError("window baseline, timer events, heartbeat and clock observer artifacts are required")
     try:
         run_start = json.loads(run_start_path.read_text(encoding="utf-8"))
         started = int(datetime.fromisoformat(
@@ -128,13 +136,44 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
         duration = int(run_start["acceptance_window_seconds"])
         event_offset = int(run_start["event_offset_bytes"])
         prediction_offset = int(run_start["prediction_offset_bytes"])
-        clock_status = str(run_start.get("clock_offset_calibration_status", "UNKNOWN"))
+        clock_observation_offset = int(run_start["clock_observations_offset_bytes"])
     except (OSError, KeyError, TypeError, ValueError) as exc:
         raise ValueError("run-start baseline is incomplete or invalid") from exc
     if duration < 21_600:
         raise ValueError("C2 observation window must be at least 21600 seconds")
-    if clock_status != "REVIEWED":
-        raise ValueError("chain-relative clock offset is UNKNOWN or CALIBRATION_PENDING")
+    from .clock_calibration import calibrate_observations
+    try:
+        observation_raw = clock_observations_path.read_bytes()
+        if not 0 <= clock_observation_offset <= len(observation_raw):
+            raise ValueError("invalid clock observer byte offset")
+        observation_window = observation_raw[clock_observation_offset:]
+        clock_rows = []
+        for number, line in enumerate(observation_window.decode("utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            if isinstance(item, dict):
+                clock_rows.append(item)
+        producer_summary = json.loads(clock_calibration_path.read_text(encoding="utf-8"))
+        learned = calibrate_observations(clock_rows, max_uncertainty_ms=1000.0,
+                                         min_samples=30, min_span_seconds=max(60, duration - 60))
+        import hashlib
+        observer_hash = hashlib.sha256(observation_window).hexdigest()
+        observed_ns = [int(row.get("response_received_ns", 0)) for row in clock_rows
+                       if isinstance(row.get("response_received_ns"), (int, float))]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        raise ValueError("clock observer evidence is missing or invalid") from exc
+    if (learned.get("status") != "LEARNED" or producer_summary.get("status") != "LEARNED"
+            or producer_summary.get("method") != "pooled_latest_block_plus_chrony_tracking"
+            or producer_summary.get("observations_sha256") != observer_hash
+            or producer_summary.get("observations_offset_bytes") != clock_observation_offset
+            or producer_summary.get("clock_offset_ms") != learned.get("clock_offset_ms")
+            or producer_summary.get("uncertainty_ms") != learned.get("uncertainty_ms")
+            or learned.get("uncertainty_ms", float("inf")) > 1000.0):
+        raise ValueError("observer-derived chain clock calibration is UNKNOWN or exceeds 1000 ms")
+    if not observed_ns or max(observed_ns) / 1e9 < started + duration - 60:
+        raise ValueError("clock observer samples do not cover the six-hour C2 window")
+    clock_status = "LEARNED"
     end_required = started + duration
     heartbeats = load_jsonl(timer_heartbeat_path)
     timestamps = [int(row["at_ns"]) / 1e9 for row in heartbeats
@@ -157,15 +196,22 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
     for event in observed:
         if not all(key in event for key in ("market", "borrower", "block", "ts", "txIndex")):
             continue
+        tx_hash = str(event.get("tx", event.get("transactionHash", ""))).lower()
+        if (len(tx_hash) != 66 or not tx_hash.startswith("0x")
+                or any(char not in "0123456789abcdef" for char in tx_hash[2:])):
+            continue
+        try:
+            int(event["txIndex"])
+        except (TypeError, ValueError):
+            continue
         market_value = str(event["market"]).lower()
         if market_value not in allowed_markets:
             continue
         event_ts = int(event["ts"])
         if not started <= event_ts <= window_end:
             continue
-        unique = (str(event.get("tx", event.get("transactionHash", ""))).lower(),
-                  str(event.get("logIndex", "")), market_value,
-                  str(event["borrower"]).lower(), str(event["block"]), str(event["txIndex"]))
+        # T8 does not emit logIndex; conservatively count at most one event per true tx.
+        unique = tx_hash
         if unique not in seen:
             seen.add(unique)
             actual_events.append(event)
@@ -176,18 +222,30 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
         borrower, market, event_ts = str(event["borrower"]).lower(), str(event["market"]).lower(), int(event["ts"])
         event_block = _block_number(event["block"])
         candidates = []
+        signed_rows = [row for row in timeline_rows
+                       if row.get("phase") == "intent" and str(row.get("event_id", "")).lower().startswith(f"{market}:{borrower}:")]
         for prediction in predictions:
             prediction_time = _epoch_seconds(prediction.get("t"))
-            mirror_received = _epoch_seconds(prediction.get("mirror_received_at"))
-            available_at = max(value for value in (prediction_time, mirror_received) if value is not None) if (prediction_time is not None or mirror_received is not None) else None
             prediction_block = _block_number(prediction.get("block"))
-            if (available_at is None or not started <= available_at < event_ts
-                    or str(prediction.get("market", "")).lower() != market
+            if (prediction_time is None or str(prediction.get("market", "")).lower() != market
                     or event_block is None or prediction_block is None or prediction_block >= event_block):
                 continue
             for pos in prediction.get("top", []):
-                if str(pos.get("u", "")).lower() == borrower and pos.get("T") is not None:
-                    candidates.append((available_at, int(pos["T"])))
+                if str(pos.get("u", "")).lower() != borrower or pos.get("T") is None:
+                    continue
+                t_star = int(pos["T"])
+                expected_id = f"{market}:{borrower}:{t_star}".lower()
+                readers = [row for row in signed_rows
+                           if str(row.get("event_id", "")).lower() == expected_id
+                           and isinstance(row.get("prediction_t"), (int, float))
+                           and isinstance(row.get("reader_received_at_ns"), (int, float))
+                           and abs(float(row["prediction_t"]) - prediction_time) < 1]
+                if not readers:
+                    continue
+                reader_time = max(int(row["reader_received_at_ns"]) / 1e9 for row in readers)
+                available_at = max(prediction_time, reader_time)
+                if started <= available_at < event_ts:
+                    candidates.append((available_at, t_star))
         if not candidates:
             unmatched.append({"market": event["market"], "borrower": event["borrower"],
                               "block": event["block"], "tx_index": event["txIndex"]})
@@ -196,7 +254,8 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
         event_id = f"{market}:{borrower}:{t_star}".lower()
         signed = [row for row in timeline_rows
                   if str(row.get("event_id", "")).lower() == event_id
-                  and row.get("phase") == "intent" and row.get("signed_tx_hash")
+                  and row.get("phase") == "intent" and _valid_tx_hash(row.get("signed_tx_hash"))
+                  and isinstance(row.get("attempt"), int)
                   and row.get("dispatch") == "DISABLED"
                   and isinstance(row.get("signed_at_ns"), (int, float))
                   and started <= int(row["signed_at_ns"]) / 1e9 <= window_end]
@@ -207,6 +266,8 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
                         or row.get("attempt") != intent.get("attempt")
                         or row.get("phase") != "would_dispatch"
                         or row.get("dispatch") != "DISABLED"
+                        or not _valid_tx_hash(row.get("signed_tx_hash"))
+                        or row.get("signed_tx_hash") != intent.get("signed_tx_hash")
                         or not isinstance(row.get("would_dispatch_ns"), (int, float))
                         or not isinstance(row.get("scheduled_due_ns"), (int, float))
                         or int(intent["signed_at_ns"]) > int(row["would_dispatch_ns"])):
@@ -231,6 +292,8 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
         raise ValueError(f"need {minimum} in-window real events with prior T* and signed timer intent; matched={len(matched)}, actual_window_events={len(actual_events)}, unmatched={len(unmatched)}")
     errors = sorted(item["prediction_error_s"] for item in matched)
     return {"status": "ACCEPTED", "clock_offset_calibration_status": clock_status,
+            "clock_offset_ms": learned["clock_offset_ms"],
+            "clock_offset_uncertainty_ms": learned["uncertainty_ms"],
             "window_started_utc": run_start["started_utc"],
             "window_seconds": duration, "window_end_utc": datetime.fromtimestamp(window_end, timezone.utc).isoformat(),
             "actual_events_in_window": len(actual_events), "matched_predictions": len(matched),
@@ -251,6 +314,8 @@ def main() -> int:
     observation.add_argument("predictions", type=Path)
     observation.add_argument("--timer-events", type=Path, required=True)
     observation.add_argument("--timer-heartbeat", type=Path, required=True)
+    observation.add_argument("--clock-observations", type=Path, required=True)
+    observation.add_argument("--clock-calibration", type=Path, required=True)
     observation.add_argument("--run-start", type=Path, required=True)
     observation.add_argument("--minimum", type=int, default=3)
     cash = sub.add_parser("reconcile-cashflow")
@@ -263,7 +328,8 @@ def main() -> int:
             result = accept_events(args.events, args.minimum)
         elif args.command == "accept-observation":
             result = accept_observation(args.shadow_events, args.predictions, args.minimum,
-                                        args.timer_events, args.run_start, args.timer_heartbeat)
+                                        args.timer_events, args.run_start, args.timer_heartbeat,
+                                        args.clock_observations, args.clock_calibration)
         else:
             result = reconcile(args.events, args.expected_executor)
     except (OSError, ValueError) as exc:

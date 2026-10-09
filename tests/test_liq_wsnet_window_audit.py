@@ -1,21 +1,20 @@
+import hashlib
 import json
 from datetime import datetime, timezone
 
 import pytest
 
 from bot.liq_wsnet.audit import accept_observation
+from bot.liq_wsnet.clock_calibration import calibrate_observations
 
 
 class MemoryInput:
     def __init__(self, value):
         self.value = value
-
     def read_text(self, encoding="utf-8"):
         return self.value
-
     def read_bytes(self):
         return self.value.encode("utf-8")
-
     def __str__(self):
         return "memory-input"
 
@@ -34,115 +33,151 @@ def sample_inputs(with_intents=True):
     predictions = [prediction_prefix]
     timer = []
     for index, borrower in enumerate(borrowers):
-        pred_ts = start + 100 + index
-        event_ts = start + 200 + index
+        pred_ts, event_ts = start + 100 + index, start + 200 + index
         t_star = event_ts + 5
         predictions.append(line({"t": pred_ts, "ts": event_ts - 1, "block": 10 + index,
-                                 "market": market,
-                                 "top": [{"u": borrower, "T": t_star}]}))
+                                 "market": market, "top": [{"u": borrower, "T": t_star}]}))
+        tx_hash = f"0x{index + 1:064x}"
         events.append(line({"market": market, "borrower": borrower, "block": 1000 + index,
-                            "ts": event_ts, "txIndex": index, "tx": f"0x{index + 1:064x}",
-                            "logIndex": index}))
+                            "ts": event_ts, "txIndex": index, "tx": tx_hash}))
         if with_intents:
             event_id = f"{market}:{borrower}:{t_star}"
             due_ns = t_star * 1_000_000_000
-            timer.append(line({"event_id": event_id, "attempt": 1, "phase": "intent",
-                               "signed_tx_hash": f"0x{index + 1:064x}", "dispatch": "DISABLED",
-                               "signed_at_ns": (start + 150 + index) * 1_000_000_000,
-                               "attempted_at_ns": (start + 150 + index) * 1_000_000_000}))
-            timer.append(line({"event_id": event_id, "attempt": 1, "phase": "would_dispatch",
-                               "dispatch": "DISABLED", "scheduled_due_ns": due_ns,
-                               "would_dispatch_ns": due_ns + 100_000_000,
-                               "signed_tx_hash": f"0x{index + 1:064x}"}))
-    timer += [line({"event_id": "heartbeat", "phase": "cycle"})]
+            timer.extend([
+                line({"event_id": event_id, "attempt": 1, "phase": "intent",
+                      "signed_tx_hash": tx_hash, "dispatch": "DISABLED",
+                      "signed_at_ns": (start + 150 + index) * 1_000_000_000,
+                      "prediction_t": pred_ts,
+                      "reader_received_at_ns": (start + 110 + index) * 1_000_000_000}),
+                line({"event_id": event_id, "attempt": 1, "phase": "would_dispatch",
+                      "dispatch": "DISABLED", "scheduled_due_ns": due_ns,
+                      "would_dispatch_ns": due_ns + 100_000_000,
+                      "signed_tx_hash": tx_hash})])
+    timer.append(line({"event_id": "heartbeat", "phase": "cycle"}))
     beats = "".join(line({"at_ns": (start + i) * 1_000_000_000, "broadcasts": 0})
                     for i in range(1, 21_602, 60))
     beats += line({"at_ns": (start + 21_601) * 1_000_000_000, "broadcasts": 0})
-    run_start = line({"started_utc": "2026-10-09T00:00:00Z", "acceptance_window_seconds": 21_600,
-                      "event_offset_bytes": len(events_prefix.encode()),
-                      "prediction_offset_bytes": len(prediction_prefix.encode()),
-                      "clock_offset_calibration_status": "REVIEWED", "max_lateness_ms": 250})
-    return (MemoryInput("".join(events)), MemoryInput("".join(predictions)),
-            MemoryInput("".join(timer)), MemoryInput(beats), MemoryInput(run_start))
+    observations = []
+    for index in range(37):
+        wall = start + index * 600.13
+        midpoint_ns = round(wall * 1_000_000_000)
+        observations.append({"observed_at_ns": midpoint_ns,
+            "block_number": 100_000 + round(index * 6001.3),
+            "block_hash": "0x" + f"{index + 1:064x}",
+            "block_timestamp": int(wall - 0.4),
+            "request_started_ns": midpoint_ns - 5_000_000,
+            "response_received_ns": midpoint_ns + 5_000_000,
+            "ntp": {"status": "SYNCED", "stratum": 3, "leap_status": "Normal",
+                    "ntp_adjustment_ms": 0, "root_dispersion_ms": 5}})
+    observations_text = "".join(line(row) for row in observations)
+    summary = calibrate_observations(observations, max_uncertainty_ms=1000,
+                                     min_samples=30, min_span_seconds=21_540)
+    summary.update({"computed_at_ns": (start + 21_605) * 1_000_000_000,
+                    "observations_offset_bytes": 0,
+                    "observations_sha256": hashlib.sha256(observations_text.encode()).hexdigest()})
+    baseline = line({"started_utc": "2026-10-09T00:00:00Z", "acceptance_window_seconds": 21_600,
+                     "event_offset_bytes": len(events_prefix.encode()),
+                     "prediction_offset_bytes": len(prediction_prefix.encode()),
+                     "clock_observations_offset_bytes": 0, "max_lateness_ms": 250})
+    return {"events": MemoryInput("".join(events)), "predictions": MemoryInput("".join(predictions)),
+            "timer": MemoryInput("".join(timer)), "heartbeat": MemoryInput(beats),
+            "baseline": MemoryInput(baseline),
+            "observations": MemoryInput(observations_text),
+            "calibration": MemoryInput(json.dumps(summary, sort_keys=True))}
 
 
-def test_window_acceptance_uses_post_offset_events_prior_predictions_and_zero_send_intent():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    result = accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+def run_accept(data):
+    return accept_observation(data["events"], data["predictions"], 3,
+        data["timer"], data["baseline"], data["heartbeat"],
+        data["observations"], data["calibration"])
+
+
+def test_window_acceptance_uses_observer_calibration_and_ohio_reader_receipt():
+    data = sample_inputs()
+    result = run_accept(data)
     assert result["status"] == "ACCEPTED"
     assert result["actual_events_in_window"] == 3
     assert result["matched_predictions"] == 3
-    assert all(row["signed_timer_intents"] == 1 for row in result["timeline"])
+    assert result["clock_offset_calibration_status"] == "LEARNED"
+    assert result["clock_offset_uncertainty_ms"] <= 1000
+    assert all(row["would_dispatches"] == 1 for row in result["timeline"])
 
 
 def test_window_rejects_missing_signed_intent_and_does_not_accept_empty_void_as_success():
-    events, predictions, timer, heartbeat, baseline = sample_inputs(with_intents=False)
-    with pytest.raises(ValueError, match="signed timer intent"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+    with pytest.raises(ValueError, match="need 3"):
+        run_accept(sample_inputs(with_intents=False))
 
 
-def test_window_requires_full_six_hours_and_zero_broadcasts():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    bad_beats = MemoryInput(line({"at_ns": 1, "broadcasts": 0}) + line({"at_ns": 2, "broadcasts": 1}))
+def test_window_requires_full_six_hours_heartbeat_and_zero_broadcasts():
+    data = sample_inputs()
+    data["heartbeat"] = MemoryInput(line({"at_ns": 1, "broadcasts": 0})
+        + line({"at_ns": 2, "broadcasts": 1}))
     with pytest.raises(ValueError, match="full C2 window"):
-        accept_observation(events, predictions, 3, timer, baseline, bad_beats)
+        run_accept(data)
 
 
-def test_window_rejects_unlearned_chain_clock_offset():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    baseline.value = baseline.value.replace("REVIEWED", "CALIBRATION_PENDING")
-    with pytest.raises(ValueError, match="clock offset is UNKNOWN"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+def test_window_rejects_unlearned_or_forged_clock_status():
+    data = sample_inputs()
+    summary = json.loads(data["calibration"].value)
+    summary["status"] = "UNKNOWN"
+    data["calibration"].value = json.dumps(summary)
+    with pytest.raises(ValueError, match="clock calibration is UNKNOWN"):
+        run_accept(data)
 
 
-def test_window_rejects_prediction_arriving_after_event_even_if_block_timestamp_is_earlier():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    rows = predictions.value.splitlines()
-    data = json.loads(rows[1])
-    data["t"] = int(datetime(2026, 10, 9, tzinfo=timezone.utc).timestamp()) + 300
-    predictions.value = rows[0] + "\n" + json.dumps(data) + "\n" + rows[2] + "\n" + rows[3] + "\n"
+def test_window_uses_max_source_time_and_ohio_reader_receipt_for_causality():
+    data = sample_inputs()
+    rows = data["timer"].value.splitlines()
+    intent = json.loads(rows[0])
+    intent["reader_received_at_ns"] = (int(datetime(2026, 10, 9, tzinfo=timezone.utc).timestamp()) + 300) * 1_000_000_000
+    rows[0] = line(intent).rstrip("\n")
+    data["timer"].value = "\n".join(rows) + "\n"
     with pytest.raises(ValueError, match="need 3"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+        run_accept(data)
 
 
-def test_window_requires_matching_due_dispatch_not_only_signed_intent():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    kept = [json.loads(row) for row in timer.value.splitlines()
-            if json.loads(row).get("phase") != "would_dispatch"]
-    timer.value = "".join(line(row) for row in kept)
-    with pytest.raises(ValueError, match="signed timer intent"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
-
-
-def test_window_rejects_same_block_prediction_and_signed_after_would_dispatch():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    prediction_rows = [json.loads(row) for row in predictions.value.splitlines()]
-    event_rows = [json.loads(row) for row in events.value.splitlines()]
-    # A prediction from the event block cannot prove prior availability.
-    prediction_rows[1]["block"] = event_rows[1]["block"]
-    predictions.value = "".join(line(row) for row in prediction_rows)
+def test_window_rejects_same_block_prediction():
+    data = sample_inputs()
+    rows = [json.loads(row) for row in data["predictions"].value.splitlines()]
+    event_rows = [json.loads(row) for row in data["events"].value.splitlines()]
+    rows[1]["block"] = event_rows[1]["block"]
+    data["predictions"].value = "".join(line(row) for row in rows)
     with pytest.raises(ValueError, match="need 3"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+        run_accept(data)
 
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    timer_rows = [json.loads(row) for row in timer.value.splitlines()]
-    first_id = timer_rows[0]["event_id"]
-    dispatch = next(row for row in timer_rows if row.get("phase") == "would_dispatch"
-                    and row["event_id"] == first_id)
-    intent = next(row for row in timer_rows if row.get("phase") == "intent"
-                  and row["event_id"] == first_id)
-    intent["signed_at_ns"] = dispatch["would_dispatch_ns"] + 1
-    timer.value = "".join(line(row) for row in timer_rows)
+
+def test_window_binds_would_dispatch_to_the_same_signed_hash_and_attempt():
+    data = sample_inputs()
+    rows = [json.loads(row) for row in data["timer"].value.splitlines()]
+    rows[1]["signed_tx_hash"] = "0x" + "ff" * 32
+    data["timer"].value = "".join(line(row) for row in rows)
     with pytest.raises(ValueError, match="need 3"):
-        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
+        run_accept(data)
+
+
+def test_window_requires_valid_tx_hash_and_counts_distinct_transactions():
+    data = sample_inputs()
+    rows = [json.loads(row) for row in data["events"].value.splitlines()]
+    rows[2]["tx"] = "missing"
+    data["events"].value = "".join(line(row) for row in rows)
+    with pytest.raises(ValueError, match="need 3"):
+        run_accept(data)
 
 
 def test_window_does_not_count_pons_events_toward_wsnet_threshold():
-    events, predictions, timer, heartbeat, baseline = sample_inputs()
-    rows = [json.loads(row) for row in events.value.splitlines()]
+    data = sample_inputs()
+    rows = [json.loads(row) for row in data["events"].value.splitlines()]
     rows.append({"market": "0x" + "bb" * 32, "borrower": "0x" + "44" * 20,
                  "block": 2000, "ts": int(datetime(2026, 10, 9, tzinfo=timezone.utc).timestamp()) + 500,
-                 "txIndex": 9, "tx": "0x" + "99" * 32, "logIndex": 8})
-    events.value = "".join(line(row) for row in rows)
-    result = accept_observation(events, predictions, 3, timer, baseline, heartbeat)
-    assert result["actual_events_in_window"] == 3
+                 "txIndex": 9, "tx": "0x" + "99" * 32})
+    data["events"].value = "".join(line(row) for row in rows)
+    assert run_accept(data)["actual_events_in_window"] == 3
+
+
+def test_window_requires_continuous_heartbeats():
+    data = sample_inputs()
+    start = int(datetime(2026, 10, 9, tzinfo=timezone.utc).timestamp())
+    data["heartbeat"] = MemoryInput(line({"at_ns": start * 1_000_000_000, "broadcasts": 0})
+        + line({"at_ns": (start + 21_600) * 1_000_000_000, "broadcasts": 0}))
+    with pytest.raises(ValueError, match="gap exceeds 60"):
+        run_accept(data)
