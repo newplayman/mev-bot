@@ -1,0 +1,48 @@
+{
+  "chain_id": 4663,
+  "chain_id_hex": "0x1237",
+  "defaults": {
+    "cooldown_base_s": 5.0,
+    "cooldown_multiplier": 2.0,
+    "default_rps": 2.0,
+    "hard_cap_rps": 5.0,
+    "max_retries": 0,
+    "timeout_s": 10.0
+  },
+  "endpoints": [
+    {
+      "alias": "rh_pocket",
+      "capabilities": {
+        "addressless_getlogs": false,
+        "archive_state": true,
+        "eth_call": true,
+        "eth_getLogs": true,
+        "head_state": true,
+        "max_getlogs_span": 5000
+      },
+      "enabled": true,
+      "observed_latency_ms": 625,
+      "priority": 1,
+      "role": "research_primary",
+      "rps": 2.0,
+      "tier": 0,
+      "url": "https://redacted.invalid"
+    },
+    {
+      "alias": "rh_alchemy_lastresort",
+      "capabilities": {
+        "archive_state": "UNKNOWN",
+        "eth_call": "UNKNOWN",
+        "eth_getLogs": "UNKNOWN",
+        "head_state": "UNKNOWN"
+      },
+      "enabled": false,
+      "priority": 100,
+      "role": "last_resort",
+      "rps": null,
+      "tier": 2,
+      "url": ""
+    }
+  ],
+  "name": "robinhood"
+}

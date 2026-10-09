@@ -33,14 +33,14 @@ class Response:
 
 def _pool(tmp_path: Path, **overrides):
     rows = [{"name": "official", "provider": "robinhood_public_rpc",
-             "enabled": True, "url_env": "LIQ_TEST_RPC_URL", "max_rps": 5,
+             "enabled": True, "url_env": "LIQ_TEST_RPC_URL", "pinned_url": "https://one.invalid", "max_rps": 5,
              "capabilities": METHODS},
             {"name": "official2", "provider": "robinhood_public_rpc",
-             "enabled": True, "url_env": "LIQ_TEST_RPC_URL2", "max_rps": 2,
+             "enabled": True, "url_env": "LIQ_TEST_RPC_URL2", "pinned_url": "https://two.invalid", "max_rps": 2,
              "capabilities": METHODS}]
     measurements = {"schema": "rh-rpc-pool-measurements-v1", "chain_id": 4663,
         "endpoints": [{"name": row["name"], "provider": row["provider"],
-            "chain_id": 4663, "methods_supported": METHODS, "safe_max_rps": 5}
+            "chain_id": 4663, "endpoint_url": row["pinned_url"], "methods_supported": METHODS, "safe_max_rps": 5}
             for row in rows]}
     evidence_path = tmp_path / "measurements.json"
     evidence_raw = json.dumps(measurements, sort_keys=True).encode()
@@ -63,12 +63,69 @@ def _adapter(path, pool_hash, evidence_hash, **kwargs):
         expected_providers=frozenset({"robinhood_public_rpc", "alchemy"}), **kwargs)
 
 
+def test_r_g02_generated_pool_and_raw_probe_normalize_fail_closed(tmp_path, monkeypatch):
+    import hashlib
+    fixture_root = Path(__file__).parent / "fixtures" / "liq_wsnet"
+    pool = tmp_path / "rh_rpc_pool.json"
+    probe = tmp_path / "live_probe_raw.json"
+    pool.write_bytes((fixture_root / "rh_rpc_pool_r_g02_sanitized.json").read_bytes())
+    probe.write_bytes((fixture_root / "rh_rpc_pool_r_g02_probe_sanitized.json").read_bytes())
+    pool_sha = "0x" + hashlib.sha256(pool.read_bytes()).hexdigest()
+    probe_sha = "0x" + hashlib.sha256(probe.read_bytes()).hexdigest()
+    env = {"LIQ_RPC_URL_RH_POCKET": "https://redacted.invalid",
+           "LIQ_RPC_LIMITER_STATE_PATH": str(tmp_path / "limiter-state")}
+    endpoints, state = load_verified_pool(pool, trusted_pool_sha256=pool_sha,
+        trusted_measurement_sha256=probe_sha, measurement_evidence_path=probe,
+        trusted_limiter_state_path=Path(env["LIQ_RPC_LIMITER_STATE_PATH"]),
+        expected_chain_id=4663, environ=env)
+    assert state == Path(env["LIQ_RPC_LIMITER_STATE_PATH"])
+    assert [endpoint.name for endpoint in endpoints] == ["rh_pocket"]
+    endpoint = endpoints[0]
+    assert endpoint.url == env["LIQ_RPC_URL_RH_POCKET"]
+    wrong_url_env = {**env, "LIQ_RPC_URL_RH_POCKET": "https://wrong.invalid"}
+    with pytest.raises(OperatorRpcError, match="runtime RPC URL differs"):
+        load_verified_pool(pool, trusted_pool_sha256=pool_sha,
+            trusted_measurement_sha256=probe_sha, measurement_evidence_path=probe,
+            trusted_limiter_state_path=Path(env["LIQ_RPC_LIMITER_STATE_PATH"]),
+            expected_chain_id=4663, environ=wrong_url_env)
+    assert endpoint.max_rps == 2.0 and endpoint.max_getlogs_span == 5000
+    assert endpoint.capabilities == frozenset({"eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_call", "eth_getCode", "eth_getLogs"})
+    assert "eth_sendRawTransaction" not in endpoint.capabilities
+    assert "eth_getBalance" not in endpoint.capabilities and "eth_getTransactionCount" not in endpoint.capabilities
+
+    monkeypatch.setenv("LIQ_RPC_URL_RH_POCKET", env["LIQ_RPC_URL_RH_POCKET"])
+    monkeypatch.setenv("LIQ_RPC_LIMITER_STATE_PATH", env["LIQ_RPC_LIMITER_STATE_PATH"])
+    adapter = PublicRpcAdapter(pool, trusted_pool_sha256=pool_sha,
+        trusted_measurement_sha256=probe_sha, measurement_evidence_path=probe,
+        trusted_limiter_state_path=Path(env["LIQ_RPC_LIMITER_STATE_PATH"]),
+        expected_chain_id=4663, opener=lambda *_a, **_k: pytest.fail("out-of-range logs must not reach transport"),
+        gate_factory=lambda *_a: NoWait())
+    with pytest.raises(OperatorRpcError, match="range exceeds endpoint-specific"):
+        adapter.read("eth_getLogs", [{"fromBlock":"0x1","toBlock":"0x1389"}])
+
+    conflicting_env = {**env, "LIQ_RPC_LIMITER_STATE_PATH": str(tmp_path / "other-ledger")}
+    with pytest.raises(OperatorRpcError, match="conflicts with trusted shared limiter"):
+        load_verified_pool(pool, trusted_pool_sha256=pool_sha,
+            trusted_measurement_sha256=probe_sha, measurement_evidence_path=probe,
+            trusted_limiter_state_path=Path(env["LIQ_RPC_LIMITER_STATE_PATH"]),
+            expected_chain_id=4663, environ=conflicting_env)
+
+    tampered = json.loads(pool.read_text())
+    tampered["endpoints"][0]["capabilities"]["eth_getLogs"] = False
+    pool.write_text(json.dumps(tampered, sort_keys=True))
+    with pytest.raises(OperatorRpcError, match="pool file does not match externally pinned"):
+        load_verified_pool(pool, trusted_pool_sha256=pool_sha,
+            trusted_measurement_sha256=probe_sha, measurement_evidence_path=probe,
+            trusted_limiter_state_path=Path(env["LIQ_RPC_LIMITER_STATE_PATH"]),
+            expected_chain_id=4663, environ=env)
+
+
 def test_pool_requires_verified_chain_and_endpoint_limit(tmp_path):
     path, pool_hash, evidence_hash = _pool(tmp_path, verification_status="UNKNOWN")
     with pytest.raises(OperatorRpcError, match="externally approved"):
         load_verified_pool(path, trusted_pool_sha256=pool_hash,
             trusted_measurement_sha256=evidence_hash, expected_chain_id=4663,
-            environ={"LIQ_TEST_RPC_URL": "https://rpc.invalid"})
+            environ={"LIQ_TEST_RPC_URL": "https://one.invalid"})
     path, pool_hash, evidence_hash = _pool(tmp_path)
     with pytest.raises(OperatorRpcError, match="max_rps"):
         config = json.loads(path.read_text())
@@ -78,7 +135,7 @@ def test_pool_requires_verified_chain_and_endpoint_limit(tmp_path):
         path.write_bytes(pool_raw)
         load_verified_pool(path, trusted_pool_sha256="0x" + __import__("hashlib").sha256(pool_raw).hexdigest(),
             trusted_measurement_sha256=evidence_hash, expected_chain_id=4663,
-            environ={"LIQ_TEST_RPC_URL": "https://rpc.invalid"})
+            environ={"LIQ_TEST_RPC_URL": "https://one.invalid"})
 
 
 def test_read_rotates_after_429_without_logging_url(tmp_path, monkeypatch):
@@ -87,6 +144,7 @@ def test_read_rotates_after_429_without_logging_url(tmp_path, monkeypatch):
     path, pool_hash, evidence_hash = _pool(tmp_path)
     attempts = []
     def opener(request, timeout):
+        assert request.get_header("User-agent") == "RH-Liq-Shadow/1.0"
         attempts.append(request.full_url)
         if len(attempts) == 1:
             raise HTTPError(request.full_url, 429, "busy", {}, None)
@@ -182,9 +240,121 @@ def test_file_gate_enforces_per_endpoint_rate_with_injected_clock(tmp_path):
     assert slept == pytest.approx([0.15])
 
 
-def test_blockrazor_stays_disabled_without_rh_endpoint_auth_rate_proof():
+def test_blockrazor_stays_disabled_by_default():
+    adapter = BlockRazorAdapter()
     with pytest.raises(OperatorRpcError, match="BlockRazor route disabled"):
-        BlockRazorAdapter().submit_raw_transaction(b"test-only")
+        adapter.submit_raw_transaction(b"synthetic", authorization=None)
+
+
+def _blockrazor_test_authorization(tmp_path, route="blockrazor"):
+    import hashlib
+    from bot.liq_wsnet.operator import LiveAuthorization
+    evidence_paths = []
+    for name in ("level1", "c1", "c2"):
+        path = tmp_path / (name + ".json")
+        path.write_text("{}")
+        evidence_paths.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
+    record = tmp_path / "level1-record.json"
+    record.write_text("{}")
+    record_hash = hashlib.sha256(record.read_bytes()).hexdigest()
+    doc = {"route":route, "level1_approval":{"evidence_path":str(evidence_paths[0][0]), "evidence_sha256":evidence_paths[0][1]},
+           "C1":{"evidence_path":str(evidence_paths[1][0]), "evidence_sha256":evidence_paths[1][1]},
+           "C2":{"evidence_path":str(evidence_paths[2][0]), "evidence_sha256":evidence_paths[2][1]}}
+    canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    auth = LiveAuthorization(doc, hashlib.sha256(canonical).hexdigest())
+    object.__setattr__(auth, "_authorized", True)
+    object.__setattr__(auth, "_trusted_approval_path", record)
+    object.__setattr__(auth, "_trusted_approval_sha256", record_hash)
+    return auth
+
+
+def test_blockrazor_enabled_route_fails_closed_without_runtime_token_reference(tmp_path, monkeypatch):
+    monkeypatch.delenv("LIQ_TEST_BR_TOKEN",raising=False)
+    with pytest.raises(OperatorRpcError,match="token environment reference is not configured"):
+        BlockRazorAdapter(enabled=True,token_env="LIQ_TEST_BR_TOKEN",state_path=tmp_path/"br-state")
+
+
+def test_blockrazor_official_request_is_one_param_redacted_and_rate_gated(tmp_path, monkeypatch):
+    from bot.liq_wsnet.operator import _OPERATOR_DISPATCH_PERMIT
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-token-do-not-log")
+    auth = _blockrazor_test_authorization(tmp_path)
+    observed = []
+    def opener(request, timeout):
+        observed.append((request.full_url, request.get_header("Authorization"),
+                         json.loads(request.data), timeout))
+        return Response({"jsonrpc":"2.0", "id":1, "result":"0x" + "ab" * 32})
+    waits = []
+    class Gate:
+        def wait(self): waits.append("wait")
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-state", opener=opener, gate_factory=lambda _path, rps: (
+            waits.append(rps) or Gate()))
+    tx_hash = adapter.submit_raw_transaction(b"\x01\x02", authorization=auth,
+                                               dispatch_permit=_OPERATOR_DISPATCH_PERMIT)
+    assert tx_hash == "0x" + "ab" * 32
+    url, authorization, body, timeout = observed[0]
+    assert url == "https://us.robinhood.blockrazor.io"
+    assert authorization == "Bearer synthetic-token-do-not-log"
+    assert body["method"] == "eth_sendRawTransaction" and body["params"] == ["0x0102"]
+    assert timeout == 10.0 and waits == [0.2, "wait"]
+    assert "synthetic-token-do-not-log" not in repr(adapter.backoff.snapshot(adapter._RATE_KEY))
+
+
+def test_official_endpoint_gate_delay_is_checked_before_transport_opener(tmp_path, monkeypatch):
+    from bot.liq_wsnet.operator import SendWindowCancelled, _OPERATOR_DISPATCH_PERMIT
+    monkeypatch.setenv("LIQ_TEST_RPC_URL", "https://one.invalid")
+    monkeypatch.setenv("LIQ_TEST_RPC_URL2", "https://two.invalid")
+    path, pool_hash, evidence_hash = _pool(tmp_path)
+    auth = _blockrazor_test_authorization(tmp_path, route="official_rpc")
+    opener_calls = []
+    def opener(request, timeout):
+        opener_calls.append(request.full_url)
+        return Response({"jsonrpc":"2.0", "id":1, "result":"0x"+"ab"*32})
+    class SlowGate:
+        def wait(self): pass
+    adapter = _adapter(path, pool_hash, evidence_hash, opener=opener,
+        gate_factory=lambda _endpoint, _base: SlowGate())
+    def expired(): raise SendWindowCancelled("known pre-opener expiry")
+    with pytest.raises(SendWindowCancelled, match="known pre-opener"):
+        adapter.submit_raw_transaction(b"synthetic", authorization=auth,
+            dispatch_permit=_OPERATOR_DISPATCH_PERMIT, dispatch_guard=expired)
+    assert opener_calls == []
+
+
+def test_blockrazor_health_check_uses_documented_post_and_empty_body(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-health-token")
+    observed = []
+    def opener(request, timeout):
+        observed.append((request.full_url, request.get_method(), request.data,
+                         request.get_header("Authorization"), timeout))
+        return Response({})
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-health-state", opener=opener)
+    assert adapter.health_check()
+    assert observed == [("https://us.robinhood.blockrazor.io/health", "POST", b"",
+                         "Bearer synthetic-health-token", 10.0)]
+
+
+def test_blockrazor_429_persists_cooldown_without_retry_or_region_rotation(tmp_path, monkeypatch):
+    from bot.liq_wsnet.operator import _OPERATOR_DISPATCH_PERMIT
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-token")
+    auth = _blockrazor_test_authorization(tmp_path)
+    attempts = []
+    def opener(request, timeout):
+        attempts.append(request.full_url)
+        raise HTTPError(request.full_url, 429, "busy", {}, None)
+    class Gate:
+        def wait(self): pass
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-state", opener=opener,
+        gate_factory=lambda _path, _rps: Gate())
+    kwargs = {"authorization":auth, "dispatch_permit":_OPERATOR_DISPATCH_PERMIT}
+    with pytest.raises(OperatorRpcError, match="HTTP 429.*not retried"):
+        adapter.submit_raw_transaction(b"\xaa", **kwargs)
+    with pytest.raises(OperatorRpcError, match="cooldown active"):
+        adapter.submit_raw_transaction(b"\xbb", **kwargs)
+    assert len(attempts) == 1 and attempts == ["https://us.robinhood.blockrazor.io"]
+    assert adapter.backoff.snapshot(adapter._RATE_KEY)["failures"] == 1
 
 
 def test_429_backoff_is_exponential_and_persists_across_restart(tmp_path):
@@ -232,3 +402,22 @@ def test_measurement_evidence_methods_must_cover_configured_capabilities(tmp_pat
             trusted_pool_sha256="0x" + __import__("hashlib").sha256(pool_raw).hexdigest(),
             trusted_measurement_sha256=config["measurement_evidence_sha256"],
             expected_chain_id=4663, environ={"LIQ_TEST_RPC_URL": "https://one.invalid"})
+
+
+def test_pinned_official_read_uses_one_endpoint_and_shared_ledgers(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIQ_TEST_RPC_URL", "https://one.invalid")
+    monkeypatch.setenv("LIQ_TEST_RPC_URL2", "https://two.invalid")
+    path, pool_hash, evidence_hash = _pool(tmp_path)
+    requests = []
+    def opener(request, timeout):
+        requests.append(request.full_url)
+        return Response({"jsonrpc":"2.0", "id":1, "result":"0x4663"})
+    adapter = _adapter(path, pool_hash, evidence_hash, opener=opener,
+        gate_factory=lambda _ep, _base: NoWait())
+    assert adapter.read_pinned_endpoint("official2", "eth_chainId", []) == "0x4663"
+    assert requests == ["https://two.invalid"]
+    assert adapter.usage.snapshot()["normal"] == 1
+    assert adapter.backoff.snapshot("official2")["failures"] == 0
+    with pytest.raises(OperatorRpcError, match="absent, fallback-only"):
+        adapter.read_pinned_endpoint("missing", "eth_chainId", [])
+    assert requests == ["https://two.invalid"]

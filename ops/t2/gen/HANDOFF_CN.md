@@ -63,3 +63,6 @@
 
 R-G02后续已验收：worker8d64105d/ffd92cd4/7630fd7b，主树aa3af102/1574957c/1b6365d2；20tests、二级4抽测通过。Alchemy支持官方文档已核实，opt_in=true但env引用缺失因此disabled/probe0，已向用户仅询问引用。UNKNOWN strict gate、probe shared cooldown/429及构造错误脱敏、Alchemy实际路由计数均修。原G002b已加载旧pool，不为补丁重启。
 G002b后续worker57216f7c及d8c8857f/36c7584e分析改进、09aed963旧文档历史标记仍未全部父验收合入；8token真实Morpho API报价+decimals原响应已留（7token有quote，USDC候选UNKNOWN），按quote快照估值非逐笔历史USD或利润。新UTC边界header扫描PID92026使用实际块timestamp/原header、共享冷却恢复；后台Transfer86658与Morpho87112继续，11:32Z约3.86%/52.65%覆盖，最终Top20/分类/每日证据仍未完成。
+
+更新11:59Z：R-G04本会话用户已明文授权，仅ownwt本任务新文件可完整可审计Delete+Add；G005证据不足收尾不加投入。最新Transfer PID98853，旧86658已仅本任务核身份后替换，冻结SHA不变/raw保留。Morpho扫描自然退出、二级核1254原响应5925985全窗61事件48tx18caller；UTC日界自然退出、7午夜14原header核验/8切片全窗。analyzer/event/daily指定新代码已合至b332e6ed（未合旧错误G002源码/旧doc），日覆盖误标伪零已通过真实独立fixture修复，9fb9c11b留审计。Alchemy R-G05文件引用存在，但一次probeHTTP403/chainId未取得，报告51654858及393024d9，公共池继续。Pocket无网络gzip；guard提升到32767边界仍split，最小span guard命中留gap，557d119c/00ae046c，旧成功leaf无minspan cap缺口。
+范围核验：API348markets/163token，8以外156token含64有价，T9观察923token外916；8token不能完成用户全链Top20，正在Luna medium验证全Transfer无address filter的小100blockprobe及扩大范围方案，不允许仅改标题交bounded榜。当前8scan仍运行，未经probe与新代码验收不停止。

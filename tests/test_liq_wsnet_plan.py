@@ -19,7 +19,7 @@ def test_synthetic_plan_is_unsigned_and_encodes_known_fixture_values():
     assert plan["launch"]["max_event_attempts_K"] == 3
     assert plan["launch"]["daily_gas_budget_usd"] == 2.0
     assert plan["unsigned_only"] and plan["network_access"] is False
-    assert plan["live_readiness"] == "NOT_READY_PENDING_C1_C2_AND_LEVEL1_APPROVAL"
+    assert plan["live_readiness"] == "NOT_READY_PENDING_C2_VERIFIED_POOL_AND_LEVEL1_APPROVAL"
     assert plan["deployment"]["broadcast"] is False
     assert plan["funding_intents"][0]["to"] == plan["deployment"]["constructor_args"]["executors"][0]
     assert plan["funding_intents"][0]["data"] == "0x"

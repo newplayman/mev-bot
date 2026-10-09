@@ -18,6 +18,58 @@ from .clock_calibration import ClockCalibrationObserver
 from .rpc import ReadOnlyRpc, RpcError
 
 
+class PinnedPoolReadOnlyRpc:
+    """Use the verified shared operator pool, a pinned official alias, and its ledgers."""
+    def __init__(self, pool: Any, endpoint_alias: str, max_rps: float, sleeper=time.sleep, clock=time.monotonic):
+        if not 0 < max_rps <= 1.5:
+            raise ValueError("adapter RPC pacing must be within 1.5 requests/second")
+        self.pool, self.endpoint_alias = pool, endpoint_alias
+        self.interval, self.sleeper, self.clock = 1.0 / max_rps, sleeper, clock
+        self.last_request = 0.0
+        self.request_count = 0
+
+    def request(self, method: str, params: list[Any]) -> Any:
+        now = self.clock()
+        delay = self.interval - (now - self.last_request)
+        if delay > 0:
+            self.sleeper(delay)
+        self.last_request = self.clock()
+        self.request_count += 1
+        return self.pool.read_pinned_endpoint(self.endpoint_alias, method, params)
+
+    def snapshot(self) -> dict[str, Any]:
+        started = time.time_ns()
+        header = self.request("eth_getBlockByNumber", ["latest", False])
+        ended = time.time_ns()
+        try:
+            number = int(header["number"], 16)
+            timestamp = int(header["timestamp"], 16)
+            block_hash = str(header["hash"])
+        except (TypeError, KeyError, ValueError) as exc:
+            raise RpcError("latest block header is incomplete") from exc
+        if len(block_hash) != 66 or not block_hash.startswith("0x"):
+            raise RpcError("latest block hash is invalid")
+        return {"block_number": number, "block_hash": block_hash.lower(),
+                "block_timestamp": timestamp, "block_ref": {"blockHash": block_hash, "requireCanonical": True},
+                "request_started_ns": started, "response_received_ns": ended}
+
+    def call(self, to: str, data: str, block_ref: Any) -> str:
+        value = self.request("eth_call", [{"to": to, "data": data}, block_ref])
+        if not isinstance(value, str) or not value.startswith("0x"):
+            raise RpcError("eth_call result is not hex data")
+        return value
+
+    def gas_price(self) -> int:
+        raw = self.request("eth_gasPrice", [])
+        try:
+            value = int(raw, 16)
+        except (TypeError, ValueError) as exc:
+            raise RpcError("eth_gasPrice result is invalid") from exc
+        if value <= 0:
+            raise RpcError("eth_gasPrice returned a nonpositive value")
+        return value
+
+
 LLTV_BY_MARKET = {
     "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589": 625000000000000000,
     "0xf47c7a7a1ff6c7444e6fcfa20a71f439e4525f4f9640fe6ba5c080f6f2a9d33f": 385000000000000000,
@@ -305,6 +357,12 @@ def main() -> int:
     parser.add_argument("--rpc-url-env", default="LIQ_READ_RPC_URL")
     parser.add_argument("--rpc-rps", type=float, default=1.5)
     parser.add_argument("--rpc-gate-path", type=Path)
+    parser.add_argument("--rpc-pool", type=Path)
+    parser.add_argument("--rpc-pool-sha256")
+    parser.add_argument("--rpc-measurement", type=Path)
+    parser.add_argument("--rpc-measurement-sha256")
+    parser.add_argument("--rpc-limiter-state-path", type=Path)
+    parser.add_argument("--rpc-endpoint-alias")
     parser.add_argument("--contracts-config", type=Path,
                         default=Path(__file__).resolve().parents[2] / "config" / "contracts.toml")
     parser.add_argument("--gas-limit", type=int)
@@ -330,19 +388,38 @@ def main() -> int:
     morpho_provider = quote_provider = None
     rpc_error = None
     try:
-        if args.rpc_rps <= 0 or args.rpc_rps > 1.5:
-            raise ValueError("this research process RPC rate must be within 1.5 requests/second")
-        if args.rpc_gate_path is None:
-            raise ValueError("shared external-volume RPC gate path missing")
+        if not 0 < args.rpc_rps <= 1.5:
+            raise ValueError("adapter RPC pacing must be within 1.5 requests/second")
+        if args.rpc_pool is not None:
+            if not all((args.rpc_pool_sha256, args.rpc_measurement, args.rpc_measurement_sha256,
+                        args.rpc_limiter_state_path, args.rpc_endpoint_alias)):
+                raise ValueError("verified shared-pool adapter references are incomplete")
+            from .operator_rpc import PublicRpcAdapter
+            pool = PublicRpcAdapter(args.rpc_pool, trusted_pool_sha256=args.rpc_pool_sha256.removeprefix("0x"),
+                trusted_measurement_sha256=args.rpc_measurement_sha256.removeprefix("0x"),
+                measurement_evidence_path=args.rpc_measurement,
+                trusted_limiter_state_path=args.rpc_limiter_state_path)
+            if not any(ep.name == args.rpc_endpoint_alias and "eth_getBlockByNumber" in ep.capabilities
+                       for ep in pool.endpoints):
+                raise ValueError("pinned official adapter endpoint is unavailable")
+            rpc = PinnedPoolReadOnlyRpc(pool, args.rpc_endpoint_alias, args.rpc_rps)
+        else:
+            if args.rpc_rps > 0.3:
+                raise ValueError("unpooled research RPC remains capped at 0.3 requests/second")
+            if args.rpc_gate_path is None:
+                raise ValueError("shared external-volume RPC rate-gate path missing")
+            rpc = ReadOnlyRpc(args.rpc_url_env, args.rpc_rps, args.rpc_gate_path)
         with args.contracts_config.open("rb") as config_stream:
             contract_config = tomllib.load(config_stream)
         morpho_addr = contract_config["protocols"]["morpho_blue"]["morpho_blue"]
         factory = contract_config["protocols"]["uniswap_v3"]["factory"]
         weth = contract_config["tokens"]["weth"]["address"]
-        rpc = ReadOnlyRpc(args.rpc_url_env, args.rpc_rps, args.rpc_gate_path)
         morpho_provider = MorphoReadProvider(rpc, morpho_addr)
         quote_provider = GasEthQuoteProvider(rpc, factory, weth, args.weth_usdg_fee_tier)
     except (OSError, KeyError, TypeError, ValueError, RpcError) as exc:
+        rpc_error = type(exc).__name__
+    except Exception as exc:
+        # Pool/setup errors are reduced to class names; endpoint URLs never enter logs.
         rpc_error = type(exc).__name__
     adapter = Adapter(args.predictions, args.source_heartbeat, args.quotes, args.calls,
                       args.events, args.heartbeat, args.contract_address,

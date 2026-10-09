@@ -1,0 +1,144 @@
+{
+  "endpoints": {
+    "rh_pocket": {
+      "alias": "rh_pocket",
+      "checks": {
+        "eth_blockNumber": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_blockNumber"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x5000000"
+          },
+          "status_code": 200
+        },
+        "eth_call_hist_83m": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_call"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x1234"
+          },
+          "status_code": 200
+        },
+        "eth_call_latest": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_call"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x1234"
+          },
+          "status_code": 200
+        },
+        "eth_chainId": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_chainId"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x1237"
+          },
+          "status_code": 200
+        },
+        "eth_getBlockByNumber_latest": {
+          "request": {
+            "id": 9,
+            "jsonrpc": "2.0",
+            "method": "eth_getBlockByNumber",
+            "params": [
+              "latest",
+              false
+            ]
+          },
+          "response": {
+            "id": 9,
+            "jsonrpc": "2.0",
+            "result": {
+              "hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+              "number": "0x1",
+              "timestamp": "0x69000000"
+            }
+          },
+          "status_code": 200
+        },
+        "eth_getCode_hist_83m": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_getCode"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x6000"
+          },
+          "status_code": 200
+        },
+        "eth_getCode_latest": {
+          "latency_ms": 500,
+          "request": {
+            "method": "eth_getCode"
+          },
+          "response": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "result": "0x6000"
+          },
+          "status_code": 200
+        },
+        "getLogs_spans": {
+          "span_10": {
+            "latency_ms": 500,
+            "request": {
+              "method": "eth_getLogs"
+            },
+            "response": {
+              "id": 1,
+              "jsonrpc": "2.0",
+              "result": "0x"
+            },
+            "status_code": 200
+          }
+        }
+      },
+      "pacing_time_series_2rps": [
+        {
+          "seq": 0,
+          "start_utc": "2026-10-09T10:00:00Z",
+          "status": 200
+        },
+        {
+          "seq": 1,
+          "start_utc": "2026-10-09T10:00:01Z",
+          "status": 200
+        },
+        {
+          "seq": 2,
+          "start_utc": "2026-10-09T10:00:02Z",
+          "status": 200
+        },
+        {
+          "seq": 3,
+          "start_utc": "2026-10-09T10:00:03Z",
+          "status": 200
+        }
+      ],
+      "role": "research_primary",
+      "url": "https://redacted.invalid"
+    }
+  },
+  "metadata": {
+    "chain_id": 4663,
+    "chain_id_hex": "0x1237"
+  }
+}

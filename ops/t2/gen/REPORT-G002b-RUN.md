@@ -19,3 +19,4 @@
 - 同冻结窗恢复Transfer PID98853，前后window/tokens SHA不变、raw保留；日界PID98457正读取真实headers，既有缓存继续。
 - 真实UTC日界二级已核7个午夜前后14原header timestamp、8日期切片合5925985块；SHA854fc3ca4fc3fe4bf96a6335a45804c5f10c28d2b904482b80ff69df35e0b366。
 - analyzer/event/daily指定新代码链已合入至b332e6ed；跳过旧错误G002代码和旧文档。二级实际fixture复跑确认未覆盖日UNKNOWN、跨token负值扣减、大整数精度、重叠去重，完整Top20仍待全窗。
+- 范围核验发现实质缺口：RH API4页348markets有163资产地址，8候选外156个（64有priceUsd）；T9观察923token、916在8外。8资产不能满足全链Top20，已派Luna做全Transfer小窗只读probe及完整范围修正，旧raw保留。
