@@ -1,0 +1,13 @@
+[DONE] 一级10:31Z R-G03执行状态已复核；监视器70%实例门槛已生效，G006已预案收尾。
+- 已读取INBOX R-G03；代码ALERT_THRESHOLD_FRACTION=Decimal(0.70)，逐实例读取deviationThreshold/timelock/getDeviation。
+- 告警比较getDeviation >= 0.70*instance threshold，不使用统一0.3%；状态变化另保留通知。
+- 实际ps确认PID84700仍运行主树脚本/manifest，interval300；无需重复修改或重启。
+- 最新完成周期11:30:51.927Z..11:33:14.009Z：43实例/42完整/3viewerrors、56RPC、min2.100065s、1alert。
+- 原始alerts.jsonl：Polygon 0xEF51e2D173F88E7D3eD419eb264e71e0fFF1A261，11:32:19.199Z偏离0.004458418093291784（0.445842%）。
+- 该实例threshold0.005（0.5%），告警线0.0035（0.35%），符合70%规则；isDeviant=false，不是挑战资格提示。
+- notifications.jsonl同条delivered=true/error=null，真实通知已发送；不是mock。
+- Raw/心跳/通知外置 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/modt/。
+- G006预案docs/onchain-research/gen/G006_MODT_ETH_DEVIATION_CN.md实际20行；REPORT-G006.md已DONE并声明收尾。
+- 4市场08:32Z借款$24.52M、过滤仓位快照新增清算USD0/gross0，仅该覆盖范围；当前全量/缺页仍UNKNOWN。
+- 三实例真实阈值2/2/5%，锁2/2/3h；前两backup分母/第三mean verified；源与历史证据已交付，按R-G03不再深挖。
+- 本次仅核实和文档/状态通知，未新增RPC采集/测试/进程或触其他线文件。
