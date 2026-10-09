@@ -24,6 +24,10 @@ MAX_POLL_TIMEOUT_S = 600.0
 MAX_MARKER_AGE_S = 120.0
 MAX_CAPTURE_BLOCKS = 1200
 MAX_CAPTURE_SECONDS = 120.0
+FEED_REGIME = "DELAYED_FEED_ONLY"
+FEED_REGIME_EVENT_UTC = "2026-10-09T00:16:00Z"
+FEED_LAG_MS_USER_REPORTED = 500
+FEED_REGIME_EVIDENCE = "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
 MAX_FUTURE_SKEW_S = 2.0
 STABLE_INTERVAL_S = 0.10
 SSH_BIN = "/usr/bin/ssh"
@@ -82,7 +86,8 @@ def validate_marker(marker: Dict[str, Any], source: Dict[str, Any], expected_run
         raise MarkerError("source_bridge_sha_mismatch")
     fields = ("sourceSHA", "helperSHA", "launcherSHA", "bridgeSHA", "manifestSHA", "source_commit",
               "componentSHAs", "run_dir", "max_blocks", "max_seconds", "arm_wait_seconds", "hard_deadline_utc",
-              "head_source", "log_source")
+              "head_source", "log_source", "feed_regime", "feed_regime_event_utc",
+              "feed_lag_ms_user_reported", "feed_regime_evidence")
     for field in fields:
         if marker.get(field) != source.get(field):
             raise MarkerError(f"source_binding_mismatch:{field}")
@@ -98,6 +103,11 @@ def validate_marker(marker: Dict[str, Any], source: Dict[str, Any], expected_run
     arm_wait = float(arm_wait)
     if marker.get("head_source") != "nitro-ws":
         raise MarkerError("head_source_mismatch")
+    if (marker.get("feed_regime") != FEED_REGIME
+            or marker.get("feed_regime_event_utc") != FEED_REGIME_EVENT_UTC
+            or marker.get("feed_lag_ms_user_reported") != FEED_LAG_MS_USER_REPORTED
+            or marker.get("feed_regime_evidence") != FEED_REGIME_EVIDENCE):
+        raise MarkerError("feed_regime_mismatch")
     if not isinstance(marker.get("owner"), dict):
         raise MarkerError("owner_identity_missing")
     identities = {role: marker.get(role) for role in ("owner", "gate", "health", "log", "launcher")}
@@ -245,6 +255,14 @@ if (state.get("max_blocks") != max_blocks or state.get("max_seconds") != max_sec
 if now - epoch(marker["accepted_at_utc"]) < -2 or now - epoch(marker["accepted_at_utc"]) > min(120, max_seconds): fail("marker_age")
 if epoch(marker["hard_deadline_utc"]) <= now: fail("deadline")
 if state.get("sourceSHA") != marker.get("sourceSHA") or state.get("helperSHA") != marker.get("helperSHA"): fail("source_sha")
+if (marker.get("feed_regime") != "DELAYED_FEED_ONLY"
+        or marker.get("feed_regime_event_utc") != "2026-10-09T00:16:00Z"
+        or marker.get("feed_lag_ms_user_reported") != 500
+        or marker.get("feed_regime_evidence") != "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
+        or state.get("feed_regime") != marker.get("feed_regime")
+        or state.get("feed_regime_event_utc") != marker.get("feed_regime_event_utc")
+        or state.get("feed_lag_ms_user_reported") != marker.get("feed_lag_ms_user_reported")
+        or state.get("feed_regime_evidence") != marker.get("feed_regime_evidence")): fail("feed_regime")
 proc = state.get("processes", {})
 expected = {"owner":marker["owner"],"gate":marker["gate"],"health":marker["health"],"log":marker["log"]}
 expected["launcher"] = marker["launcher"]
@@ -274,7 +292,8 @@ def arg_value(flag):
     try: return argv[argv.index(flag) + 1]
     except Exception: return None
 if (arg_value("--max-blocks") != str(max_blocks) or float(arg_value("--max-seconds") or "nan") != float(max_seconds)
-        or float(arg_value("--arm-wait-seconds") or "nan") != float(arm_wait)): fail("capture_budget_argv")
+        or float(arg_value("--arm-wait-seconds") or "nan") != float(arm_wait)
+        or arg_value("--feed-regime") != "DELAYED_FEED_ONLY"): fail("capture_budget_argv")
 try: dest = argv[argv.index("--gate-marker-file") + 1]
 except Exception: fail("marker_dest_missing")
 if os.path.abspath(os.path.dirname(dest)) != os.path.abspath(run_dir): fail("marker_dest_outside_run")

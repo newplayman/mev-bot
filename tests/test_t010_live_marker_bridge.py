@@ -36,6 +36,7 @@ def fixtures(now=None, *, max_blocks=6, max_seconds=25):
     owner["argv"] = [
         "/usr/bin/python3", "/package/t010_tri_observer.py", "--mode", "owner-run",
         "--head-source", "nitro-ws", "--newheads-url", "ws://127.0.0.1:8548",
+        "--feed-regime", "DELAYED_FEED_ONLY",
         "--rpc-url", "http://127.0.0.1:18600", "--max-blocks", str(max_blocks), "--max-seconds", str(float(max_seconds)),
         "--arm-wait-seconds", "300.0",
         "--deadline-utc", deadline, "--gate-marker-file", f"{RUN_DIR}/gate_marker.json",
@@ -59,12 +60,16 @@ def fixtures(now=None, *, max_blocks=6, max_seconds=25):
         "arm_wait_seconds": 300,
         "hard_deadline_utc": deadline, "accepted_at_utc": accepted,
         "head_source": "nitro-ws", "log_source": {"type": "docker-container", "value": "nitro"},
+        "feed_regime": "DELAYED_FEED_ONLY", "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+        "feed_lag_ms_user_reported": 500,
+        "feed_regime_evidence": "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
         "runtime_started": False, "live_binding_accepted": False,
     }
     marker = {**{k: source[k] for k in (
         "run", "run_dir", "sourceSHA", "helperSHA", "launcherSHA", "bridgeSHA", "manifestSHA", "source_commit",
         "componentSHAs", "max_blocks", "max_seconds", "arm_wait_seconds", "hard_deadline_utc",
-        "head_source", "log_source")},
+        "head_source", "log_source", "feed_regime", "feed_regime_event_utc",
+        "feed_lag_ms_user_reported", "feed_regime_evidence")},
         "accepted": True, "accepted_source_only": True, "accepted_at_utc": iso(now),
         "owner": owner, "gate": gate, "health": health, "log": log, "launcher": launcher,
     }
@@ -298,3 +303,10 @@ def test_remote_guard_keeps_exact_pid_health_p4_disk_and_noclobber_checks():
         "health_stale", "disk_limit", "os.O_EXCL", "marker_destination_exists",
     ):
         assert token in code
+
+
+def test_bridge_rejects_feed_regime_drift():
+    source, marker, now = fixtures()
+    marker["feed_lag_ms_user_reported"] = 501
+    with pytest.raises(bridge.MarkerError, match="source_binding_mismatch:feed_lag_ms_user_reported"):
+        bridge.validate_marker(marker, source, RUN, now)

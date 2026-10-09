@@ -67,6 +67,10 @@ NEWHEADS_DEFAULT_QUEUE_MAXSIZE = 6
 SAMEHASH_GETTER_MAX_WORKERS = 3
 T010_READONLY_OWNER_NAME = "T010_READONLY_OBSERVER"
 OWNER_ARM_WAIT_MAX_S = 300.0
+FEED_REGIME = "DELAYED_FEED_ONLY"
+FEED_REGIME_EVENT_UTC = "2026-10-09T00:16:00Z"
+FEED_LAG_MS_USER_REPORTED = 500
+FEED_REGIME_EVIDENCE = "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
 
 
 def validate_owner_capture_budget(max_blocks: Any, max_seconds: Any) -> Tuple[int, float]:
@@ -2994,6 +2998,11 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
             raise ResourceGuardError("PARENT_BINDING_ARM_WAIT_MISMATCH")
         if marker.get("head_source") != "nitro-ws":
             raise ResourceGuardError("PARENT_BINDING_HEAD_SOURCE_MISMATCH")
+        if (marker.get("feed_regime") != FEED_REGIME
+                or marker.get("feed_regime_event_utc") != FEED_REGIME_EVENT_UTC
+                or marker.get("feed_lag_ms_user_reported") != FEED_LAG_MS_USER_REPORTED
+                or marker.get("feed_regime_evidence") != FEED_REGIME_EVIDENCE):
+            raise ResourceGuardError("PARENT_BINDING_FEED_REGIME_MISMATCH")
         if marker.get("hard_deadline_utc") != args.deadline_utc:
             raise ResourceGuardError("PARENT_BINDING_DEADLINE_MISMATCH")
         deadline_dt = datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00"))
@@ -3068,6 +3077,12 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         "status": "RUNTIME_FINISHED", "owner_role": expected_owner,
         "owner_pid": os.getpid(), "run_dir": run_dir,
         "binding_source_sha": marker.get("sourceSHA"),
+        "feed_regime": FEED_REGIME,
+        "feed_regime_event_utc": FEED_REGIME_EVENT_UTC,
+        "feed_lag_ms_user_reported": FEED_LAG_MS_USER_REPORTED,
+        "feed_regime_evidence": FEED_REGIME_EVIDENCE,
+        "nitro_local_newheads_is_primary_feed_latency": False,
+        "compare_with_pre_event_runs": False,
         "resource_preflight": resource,
         "network_requests_before_binding": 0,
     }
@@ -3081,6 +3096,7 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     parser.add_argument("--rpc-url", default="http://127.0.0.1:18600", help="RPC URL (default: http://127.0.0.1:18600)")
     parser.add_argument("--head-source", choices=["http-poll", "nitro-ws"], default="http-poll",
                         help="Head source: latest HTTP polling or local Nitro WS newHeads")
+    parser.add_argument("--feed-regime", choices=[FEED_REGIME], default=FEED_REGIME)
     parser.add_argument("--newheads-url", default=NITRO_NEWHEADS_WS_URL,
                         help="nitro-ws only; restricted to ws://127.0.0.1:8548")
     parser.add_argument("--max-blocks", type=int, default=None, help="Max blocks (owner-run default 6; hard cap 1200)")

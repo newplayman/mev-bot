@@ -66,6 +66,10 @@ def acceptance_marker(tmp_path, *, log_source=None, max_blocks=6, max_seconds=25
         "run": "run-test", "run_dir": "/data/census_work/T010_runtimebinding_actual_run-test",
         "max_blocks": max_blocks, "max_seconds": max_seconds,
         "arm_wait_seconds": arm_wait_seconds,
+        "feed_regime": closure.FEED_REGIME,
+        "feed_regime_event_utc": closure.FEED_REGIME_EVENT_UTC,
+        "feed_lag_ms_user_reported": closure.FEED_LAG_MS_USER_REPORTED,
+        "feed_regime_evidence": closure.FEED_REGIME_EVIDENCE,
         "log_source": log_source or {"type": "docker-container", "value": "nitro"},
         "accepted_at_utc": "2099-01-01T00:00:00Z", "hard_deadline_utc": "2099-01-01T00:25:00Z",
     }

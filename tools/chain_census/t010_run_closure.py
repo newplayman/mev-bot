@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 COMPONENTS = Path(__file__).resolve().parent / "nodeonly_components"
 OWNER_SOURCE = Path(__file__).resolve().parent / "t010_tri_observer.py"
 BRIDGE_SOURCE = Path(__file__).resolve().parent / "t010_live_marker_bridge.py"
-SOURCE_SHA = "df0deca5e55d19298265a837a4efffb2185d1b13eefd0337cc4180f197a6448e"
+SOURCE_SHA = "5f720d71c99c533bdbcd4d5e86beedb214973ddcf37811dc97ce100d37508b0d"
 HELPER_SHA = "0d4d48e9669a1c943c48fc07fbd29c32f8741f0b213624959c430607e97ecc62"
 APPROVED_COMPONENTS = {
     "nodeonly_health_watch.py": "023e52eb6b0da8002997183a8ef8e1938ba0959a46a3b9c3986c51ae021a4105",
@@ -43,6 +43,10 @@ PACKAGE_FILE_COUNT = 21
 OWNER_MAX_BLOCKS = 1200
 OWNER_MAX_SECONDS = 120.0
 OWNER_MAX_ARM_WAIT_SECONDS = 300.0
+FEED_REGIME = "DELAYED_FEED_ONLY"
+FEED_REGIME_EVENT_UTC = "2026-10-09T00:16:00Z"
+FEED_LAG_MS_USER_REPORTED = 500
+FEED_REGIME_EVIDENCE = "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
 
 
 class ClosureError(RuntimeError):
@@ -154,6 +158,11 @@ def validate_source_acceptance(
         raise ClosureError(f"SOURCE_ACCEPTANCE_CAPTURE_BUDGET_INVALID:{exc}") from exc
     if approved_budget != (max_blocks, max_seconds):
         raise ClosureError("SOURCE_ACCEPTANCE_CAPTURE_BUDGET_MISMATCH")
+    if (marker.get("feed_regime") != FEED_REGIME
+            or marker.get("feed_regime_event_utc") != FEED_REGIME_EVENT_UTC
+            or marker.get("feed_lag_ms_user_reported") != FEED_LAG_MS_USER_REPORTED
+            or marker.get("feed_regime_evidence") != FEED_REGIME_EVIDENCE):
+        raise ClosureError("SOURCE_ACCEPTANCE_FEED_REGIME_MISMATCH")
     approved_arm_wait = marker.get("arm_wait_seconds")
     if (isinstance(approved_arm_wait, bool) or not isinstance(approved_arm_wait, (int, float))
             or not math.isfinite(float(approved_arm_wait)) or float(approved_arm_wait) != arm_wait_seconds):
@@ -241,6 +250,7 @@ def build_commands(
                  "--max-health-age-s", "1.0", "--pause-file", str(P4_PATH), "--stats", str(run_dir / "gate_stats.jsonl"),
                  "--disk-check-path", "/"],
         "owner": [py, str(OWNER_SOURCE), "--mode", "owner-run", "--head-source", "nitro-ws",
+                  "--feed-regime", FEED_REGIME,
                   "--newheads-url", WS_URL, "--rpc-url", GATE_URL, "--max-blocks", str(max_blocks),
                   "--max-seconds", str(max_seconds),
                   "--deadline-utc", deadline_utc, "--gate-marker-file", str(marker), "--health-file", str(health),
@@ -297,6 +307,12 @@ def write_runtime_state(run_dir: Path, identities: Dict[str, Dict[str, Any]], *,
         "max_seconds": max_seconds,
         "arm_wait_max_s": OWNER_MAX_ARM_WAIT_SECONDS,
         "arm_wait_seconds": arm_wait_seconds,
+        "feed_regime": FEED_REGIME,
+        "feed_regime_event_utc": FEED_REGIME_EVENT_UTC,
+        "feed_lag_ms_user_reported": FEED_LAG_MS_USER_REPORTED,
+        "feed_regime_evidence": FEED_REGIME_EVIDENCE,
+        "nitro_local_newheads_is_primary_feed_latency": False,
+        "compare_with_pre_event_runs": False,
     }
     tmp = run_dir / "runtime_state.json.tmp"
     tmp.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8")
