@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-head-order
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 5 items
+
+tools/shadow/test_w3leg_head_order_buffer.py::test_01_log_before_head_target_dispatches_single_job_on_matching_head PASSED [ 20%]
+tools/shadow/test_w3leg_head_order_buffer.py::test_02_non_target_log_never_buffered PASSED [ 40%]
+tools/shadow/test_w3leg_head_order_buffer.py::test_03_hash_mismatch_prevents_job_execution PASSED [ 60%]
+tools/shadow/test_w3leg_head_order_buffer.py::test_04_pending_buffer_capacity_overflow_and_age_expiry PASSED [ 80%]
+tools/shadow/test_w3leg_head_order_buffer.py::test_05_removed_duplicate_and_no_forged_parent_terminal PASSED [100%]
+
+==================================== PASSES ====================================
+____ test_01_log_before_head_target_dispatches_single_job_on_matching_head _____
+----------------------------- Captured stderr call -----------------------------
+[2026-10-09T06:12:24Z] Collector startup: endpoint=ws://fixture.offline, mode=FIXTURE, duration_limit=4.0s, block_limit=None, whitelist_sha256=FIXTURE_ONLY, address_count=3, pool_id_count=0, pool_id_support=UNSUPPORTED
+[2026-10-09T06:12:24Z] Multiplex subscriptions dispatched: req_newHeads=1, req_logs=2
+[2026-10-09T06:12:28Z] Closeout finalized: reason=NORMAL_COMPLETION, frames=21, sha=e3b0c44298fc1c14...
+=========================== short test summary info ============================
+PASSED tools/shadow/test_w3leg_head_order_buffer.py::test_01_log_before_head_target_dispatches_single_job_on_matching_head
+PASSED tools/shadow/test_w3leg_head_order_buffer.py::test_02_non_target_log_never_buffered
+PASSED tools/shadow/test_w3leg_head_order_buffer.py::test_03_hash_mismatch_prevents_job_execution
+PASSED tools/shadow/test_w3leg_head_order_buffer.py::test_04_pending_buffer_capacity_overflow_and_age_expiry
+PASSED tools/shadow/test_w3leg_head_order_buffer.py::test_05_removed_duplicate_and_no_forged_parent_terminal
+============================== 5 passed in 4.07s ===============================

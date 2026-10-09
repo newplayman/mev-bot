@@ -1,0 +1,13 @@
+=== G5 STATIC SECURITY AUDIT REPORT (NOT_LIVE) ===
+Mode: MAC_OFFLINE_ONLY
+Target file count: 3
+File: tools/shadow/w3leg_g2_diagnostic.py | lines: 313 | violations: 0 (diff=+0) | status: PASS
+File: tools/shadow/w3leg_node_adapter.py | lines: 1912 | violations: 0 (diff=+0) | status: PASS
+File: tools/shadow/test_w3leg_head_order_buffer.py | lines: 435 | violations: 0 (diff=+0) | status: PASS
+--------------------------------------------------
+Metric valid_files_count: 3 (total=3, degenerate=0)
+Metric total_scanned_lines: 2660
+Metric total_violations: 0 (diff_from_allowed=+0)
+Verdict: SAFE
+Verdict Reason: valid_files=3/3, total_violations=0, diff_from_zero=+0
+Statement: 结论为安全合规（有效文件数=3，违规项数=0，与基线差值=+0）
