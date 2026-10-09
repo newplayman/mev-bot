@@ -158,10 +158,14 @@ def main() -> int:
         "tests/test_t009_newwindow_contract.py",
     ]
 
-    # Include existing closure files if present in worktree
+    # Ship the complete verified reference closure, including docs and manifests
+    # that are not present in this preparer's checkout.
     for rel_f in STANDARD_CLOSURE_FILES:
-        if (repo_root / rel_f).is_file() and rel_f not in files_to_package:
-            files_to_package.append(rel_f)
+        if rel_f not in files_to_package:
+            if (ref_7d8_package / rel_f).is_file() or (repo_root / rel_f).is_file():
+                files_to_package.append(rel_f)
+            else:
+                raise FileNotFoundError(f"required closure file unavailable: {rel_f}")
 
     package_sha256_map = {}
     for rel_f in files_to_package:
