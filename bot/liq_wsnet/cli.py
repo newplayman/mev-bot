@@ -202,7 +202,9 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         runtime_verification = simulator.verify_runtime_override(
             call_spec["contract_address"], config.simulation_runtime_code, expected_hash,
             expected_owner, list(config.expected_executor_addresses),
-            config.simulation_state_override)
+            config.simulation_state_override,
+            config.simulation_block_selector or "latest",
+            config.simulation_verify_executor_count)
     gas_budget_float = float(gas_budget)
     guard.authorize_attempt(event["event_id"])
     guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
