@@ -1,12 +1,12 @@
 [DONE] SUI 会计/归因小样本审计（不构成套利验收）
 
-本审计只读取桌面稿、采集脚本与既有 gzip；不发 RPC。本次快照目录含 53 个 checkpoint、1997 条首屏交易，其中 13 个 `hasNextPage=true`；数据仍在增长。抽样原始响应未压缩 SHA256 `cf17262bbebcd9afe47b14461d664e6da6384458a79480b8e9c8d7549f28fceb`，gzip SHA256 `6afb5b330cd6fb3ebfcdc889107a76d76dad966fbf509899c1e286a0f8e25997`。
+本审计只读取桌面稿、采集脚本与既有 gzip；不发 RPC。三笔均取自 checkpoint `331737320`，文件：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/raw_checkpoints/checkpoint_331737320.json.gz`。本次快照目录含 53 个 checkpoint、1997 条首屏交易，其中 13 个 `hasNextPage=true`；数据仍在增长。抽样原始响应未压缩 SHA256 `cf17262bbebcd9afe47b14461d664e6da6384458a79480b8e9c8d7549f28fceb`，gzip SHA256 `6afb5b330cd6fb3ebfcdc889107a76d76dad966fbf509899c1e286a0f8e25997`。
 
 |digest（Suiscan）|sender|SUI balanceChanges amount（整数 MIST）|gasPrice/RGP|gasSummary comp+storage−rebate（MIST）|
 |---|---|---:|---:|---:|
-|[7HtUd4RreWC3mHyoroanRWgGATeY2cLJ8B2WPtenzAKJ](https://suiscan.xyz/mainnet/tx/7HtUd4RreWC3mHyoroanRWgGATeY2cLJ8B2WPtenzAKJ)|`0x0feb…434ebb3`|−4,814,604|100/100|127,000+127,170,800−122,483,196=4,814,604|
-|[3Cu3CK6aqHaU2Fbz4vbkv6UFrBme3UcoG88ePQxLBWLT](https://suiscan.xyz/mainnet/tx/3Cu3CK6aqHaU2Fbz4vbkv6UFrBme3UcoG88ePQxLBWLT)|`0x0feb…434ebb3`|−1,874,280|100/100|124,000+76,463,600−74,713,320=1,874,280|
-|[FJ3nFy6KrPDV6Yfxhw4CbwAzv1VAmFFUZgGoZXCUoUvZ](https://suiscan.xyz/mainnet/tx/FJ3nFy6KrPDV6Yfxhw4CbwAzv1VAmFFUZgGoZXCUoUvZ)|`0x3fc6…8228f5`|−447,688|100/100|175,000+27,268,800−26,996,112=447,688|
+|[7HtUd4RreWC3mHyoroanRWgGATeY2cLJ8B2WPtenzAKJ](https://suiscan.xyz/mainnet/tx/7HtUd4RreWC3mHyoroanRWgGATeY2cLJ8B2WPtenzAKJ)|`0x0feb54a725aa357ff2f5bc6bb023c05b310285bd861275a30521f339a434ebb3`|−4,814,604|100/100|127,000+127,170,800−122,483,196=4,814,604|
+|[3Cu3CK6aqHaU2Fbz4vbkv6UFrBme3UcoG88ePQxLBWLT](https://suiscan.xyz/mainnet/tx/3Cu3CK6aqHaU2Fbz4vbkv6UFrBme3UcoG88ePQxLBWLT)|`0x0feb54a725aa357ff2f5bc6bb023c05b310285bd861275a30521f339a434ebb3`|−1,874,280|100/100|124,000+76,463,600−74,713,320=1,874,280|
+|[FJ3nFy6KrPDV6Yfxhw4CbwAzv1VAmFFUZgGoZXCUoUvZ](https://suiscan.xyz/mainnet/tx/FJ3nFy6KrPDV6Yfxhw4CbwAzv1VAmFFUZgGoZXCUoUvZ)|`0x3fc614bbd33a8c0f996f70db8c8c1e64d0ae3f6b36b31fb3f083d81c1f8228f5`|−447,688|100/100|175,000+27,268,800−26,996,112=447,688|
 
 三笔是 DeepBook 订单操作/Bluefin Perp 订单操作样本，不能据此认定严格套利；严格 arb 验收样本不足，亦不能据此宣布无套利。balance changes 的原始键为 `address,coinType,amount`，脚本 `parse_tx`（148–157 行）却取 `owner.AddressOwner`，会漏掉 sender Δ。修复解析映射后以余额变化作为已实现净现金流；gas summary 仅作对账，不能再扣一次。失败交易成本按失败交易的已识别实际余额变化入账；外部赞助人付费须归到 gas payer 并有策略归属证据，否则成本归因 UNKNOWN。
 

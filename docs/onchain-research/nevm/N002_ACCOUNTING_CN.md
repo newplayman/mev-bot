@@ -14,7 +14,7 @@
 
 ### SOL
 
-- 原始字段：签名、slot/blockTime、message account keys（含 v0 loaded addresses）、fee payer/account index、meta.err、meta.fee、preBalances/postBalances、preTokenBalances/postTokenBalances（accountIndex、owner、mint、uiTokenAmount.amount/decimals）、innerInstructions、logMessages、已知程序 ID/调用栈、Jito tip account 清单及实际 System/SPL 转账指令。缺失 token balance 项只可在确认 token account 新建/关闭时按零补齐；其他缺项标 UNKNOWN。
+- 原始字段：签名、slot/blockTime、`transaction.version`（逐笔记录并汇总版本分布，按 N-004 使用 RPC 接受的最高版本作为唯一数据集）、message account keys（含 v0 loaded addresses）、fee payer/account index、meta.err、meta.fee、preBalances/postBalances、preTokenBalances/postTokenBalances（accountIndex、owner、mint、uiTokenAmount.amount/decimals）、innerInstructions、logMessages、已知程序 ID/调用栈、Jito tip account 清单及实际 System/SPL 转账指令。缺失 token balance 项只可在确认 token account 新建/关闭时按零补齐；其他缺项标 UNKNOWN。
 - 主体余额：N-002 指定 fee payer。SOL Δ 使用对应 account index 的 post-pre；SPL 按 `owner=fee payer` 聚合每 mint 的 post-pre。meta.fee 已从 fee payer SOL 余额扣除，不能再从利润扣一次。费用字段只用于拆分基础/优先费及核对。
 - Jito tip：识别对官方 tip account 的实际 lamport 转账，顶层和 inner 指令都查；转账已经体现在 fee payer 的 SOL Δ 中，归类为小费解释项但不再扣。不能仅凭 bundle 提交/日志或“疑似 tip”地址推定已付。tip account 版本应记录来源和生效时间。
 - 失败：meta.err 不为空仍有 fee；按签名者单列交易数与 `meta.fee`，不要计入成功套利毛利。基础/优先费用明细若不可由元数据准确拆解，就只报告总 fee，优先费 UNKNOWN。

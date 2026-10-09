@@ -2,7 +2,7 @@
 
 范围：只读检查 N001 初稿、READY、manifest、recent/24h 两份 gzip block；未调用 RPC，未改 agy 工作树。未验收三笔套利：以下是两笔失败交易和一笔多 DEX 成功候选。
 
-版本冲突：INBOX N-002 指定 `maxSupportedTransactionVersion:0`。manifest 对请求 slot 454924265 记录 v0 响应 HTTP 200、JSON-RPC `-32015`，错误明确要求 max supported version 1；v1 同 slot 成功。桌面初稿/READY 的 1 可满足当前观测数据，但与 N-002 原文冲突；保留裁决，不得静默改规则。需一级明确是否允许 0 遇 -32015 后重试 1，否则新型交易/区块缺失。
+版本口径已由 INBOX N-004 裁决：统一用 RPC 接受的最高版本（当前为 1）作为唯一数据集，逐笔保留 `transaction.version` 并报告版本分布；v0 不另建样本。诊断记录：manifest 对 slot 454924265 的 v0 请求返回 HTTP 200、JSON-RPC `-32015`，明确要求 max supported version 1；同 slot 的 v1 请求成功。该 v0 错误说明旧请求方式会令整块不可读，按 N-004 应以 v1 重取并留在同一抽样集。
 
 抽样复算：近期文件 `official_getBlock_recent_slot_454924265.json.gz` 解压后 `parentSlot=454924264`、blockTime `1791563028`、1,090 笔；manifest body SHA256 `16192dee726d6f6e7ad3e612cffe6b054517d0c1d0d52144017426ed86c1645b`，压缩文件 SHA256 `635055dbbea18edd075b0bd5c71c2748016198acc8576c25ad92f51dfa41ae9e`。
 
@@ -18,4 +18,4 @@
 
 限额：官方 clusters 文档给 40 次/RPC/10 秒；半限额为 2 rps。manifest 的 getBlock 响应头 `x-ratelimit-method-limit:6`、remaining 5/4/3，但未给窗口，不能据此声称 0.5 rps 安全。若确认为 6 次/10 秒，半限额是 0.3 rps，建议取 0.25 rps；窗口未核实前须标 UNKNOWN 并按实际限额文档半限额控制、监看 429/Retry-After，不承诺头限安全。
 
-最小修订：更正 Pump 与 PumpSwap 两个 ID/名称；Phoenix 标注官方仓库一致但本批未做 executable RPC 验证；撤销“所有 ID 链上验证”“字段 100% 具备”等无证据结论；fee/tip 不二扣，native Δ 与 ATA rent 单独解释；限额头窗口未知；N-002 版本冲突升级裁决，不静默将 0 改 1。参考：`N001_READY.json`、`probes/manifest.json`、上述两份 gzip 原始文件（路径 `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/probes/`）。
+最小修订：更正 Pump 与 PumpSwap 两个 ID/名称；Phoenix 标注官方仓库一致但本批未做 executable RPC 验证；撤销“所有 ID 链上验证”“字段 100% 具备”等无证据结论；fee/tip 不二扣，native Δ 与 ATA rent 单独解释；限额头窗口未知；按 N-004 统一 v1、逐笔记录交易版本与分布。参考：`N001_READY.json`、`probes/manifest.json`、上述两份 gzip 原始文件（路径 `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/probes/`）。
