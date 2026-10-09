@@ -344,3 +344,9 @@ def test_shadow_poller_e2e_fake_transport() -> None:
     for r in records:
         assert r["transport"] == "OFFLINE_TEST / FAKE_TRANSPORT"
         assert r["skipped_unquotable_count"] >= 2
+        assert r["gross_positive_count"] > 0
+        assert r["eligible_unknown_count"] == r["gross_positive_count"]
+        assert all(q["eligible_status"] == "UNKNOWN_COSTS_MODEL_ONLY" for q in r["quote_records"] if q["gross_positive"] and not q["is_cache_only"])
+        assert all(q["raw_response"].startswith("0x") for q in r["quote_records"] if q["raw_response"])
+        assert all(q["raw_response_bytes"] == 224 and q["abi_decode_success"] for q in r["quote_records"] if q["raw_response"])
+        assert all(track["attribution"] == "UNKNOWN" for track in r["gross_positive_tracks"].values())
