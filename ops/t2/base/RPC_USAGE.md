@@ -24,3 +24,5 @@ R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一req
 2026-10-08T23:04Z R014报价阶段结束：global begin1660→2371，保守增量711/800含并发，并非本任务独占计数；raw约1.43MB。公共池历史深度未证或实际失败后Alchemy兜底，root抽核两canonical reasons，未新增PRO报价请求。原R010801 detail结束：801 unique begin+801 success、0fail/0missing；末PRO success22:56:49.874551Z。此数字为原任务总量不再叠加早前50/751快照；不任意换算credits，所有文件保留，不继续网络取数。
 
 2026-10-08T23:38Z R015：23:06–23:30:53Z共享冻结384unique begins(356success/27error/1pending)，含并行任务，不作单任务计数；PRO实测remaining76580/100000，used23420为差值推导。Alchemy8含4个endpoint-specific health，实际历史code及OP单log兜底各解释；Base近端扩展共9/30begin、核心N−2补点8begin。OP600attempt/300MB/06Z硬停继续，最终冻结另记，避免叠加检查点。
+
+2026-10-09T00:10Z R015最终冻结（替代中间快照，不与之相加）：23:06Z–00:05:13.748301Z共享598unique begin=570success/27error/1未收尾；PRO323begin/322success页/1pending，script counter322不作总量。旧额度page291剩71330，新page29299940、最终99040，不跨日相减；raw38,508,853bytes。Alchemy8含指定alias健康4，实际两条code/log最后兜底分别解释。窗口含并行，不伪称单脚本exclusive；进程已退出，未补造pending。

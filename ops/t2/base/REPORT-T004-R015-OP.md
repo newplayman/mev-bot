@@ -2,7 +2,7 @@
 样本：复用旧4页并新增322页，16,228窗内行/16,217唯一eventkey/11重复/0 payload冲突；Liquidate topic命中0。
 覆盖：窗内日志从2026-09-08T23:23:47Z至2026-10-08T22:59:45Z；另72条早于30日下界的行已排除，0缺时间戳。
 核验：单个普通事件Alchemy日志与Blockscout payload相同；publicnode同块logs返回403。这是事件级对账，不证明完整索引。
-资源：322/600 PRO attempts、38,508,853 raw bytes/300MiB、PRO错误0；page322按30日下界自动停止。跨午夜credits按响应分别记录，不跨日相减。
+资源：canonical323/600 PRO begin=322success+1未收尾，script counter322；38,508,853 raw bytes/300MiB。page322按下界自动停止，日额度不跨日相减。
 
 ## 窗口与接口
 
@@ -27,3 +27,5 @@ collector曾以旧版进程PID67581跑到page64安全写盘后由SIGINT正常停
 单事件公共抽核实际记录在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/meta/public_single_log_crosscheck.json`：OP publicnode `eth_getLogs` 返回403（request `b4f88a6ea90845dbb5bd14aa7461ed75`），随后RpcPool对Alchemy仅一次 `eth_getLogs` 获得一条候选日志（request `6f0aee10a1c24fa197a73f109aec2ab7`），canonical payload匹配。该普通事件不属于Liquidate topic；单条核验不改变主来源分页覆盖限制。
 
 官方API schema：[Blockscout API v2 OpenAPI](https://github.com/blockscout/blockscout-api-v2-swagger/blob/main/swagger.yaml)。官方Liquidate声明与字段见已有 `docs/base/T004_MORPHO_CENSUS_CN.md`。无付费、无Alch​​emy历史扫描、无sign/deploy/send。
+
+最终canonical计数补充：323 begin中未收尾request `bba15c3e9819499395ffe4f99a8cc774` / attempt `1ab7dc71f98f45b99799e952ecba32be`，begin2026-10-08T23:22:08.650950Z，只有begin，无outcome及OP-r015 raw/meta映射。与旧进程切换时间相邻，实际是否发HTTP未知；不补造或重发。322成功保存页的321游标连接已验证；当前无采集进程。script state attempt_count322不能替代canonical总数323，实际仍在600预算内。

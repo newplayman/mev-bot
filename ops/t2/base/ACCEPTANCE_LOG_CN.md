@@ -142,3 +142,5 @@
 - R014 35aa04e0实际full801/month SHA匹配已合并：801/801详情与fee等式、全史strict550/近期67，旧sample50保留。末PRO success22:56:49.874551Z，自然终端completed_additional=751,total_details=801,failures_stop=False，801 begin/success完整回连由三级实际命令核。二级读8月/9月/10月n和raw中位，不把严格子集筛选变化当无偏总体。REPORT-R014首5行与路线停止/全市场未知边界已核。
 
 2026-10-08T23:22Z R015：59a36f78/55fbaaf0/5dedd476/676493e9已核报告、代码关键diff与raw SHA合并。独立health复算12位置/4块PASS，git diff --check PASS。OP旧进程已页界退出，修正版PID70163实际state含attempt_count=68已核；阶段完成不等于全任务完成。
+
+2026-10-09T00:10Z R015首版：最终OP08027ad5/BASE a8e39785+4445c02c/core bca7195b/SUMMARY b32a7709/PATH84309f30已核合并。ROOT_HEALTH_RECHECK12/4 PASS、ROOT_FEE_AND_UNITS PASS；snapshot SHA1d34a339…534868实际匹配。322页joins321通过/0Liquidate，canonical323begin含一未收尾；ps明确PID70163无输出，未保留exit_code故不声称0。守卫伪造head已小修、旧响应降级；USDC换算小数点和异起点延迟median已纠正。文件存在与git diff --check实际通过，最终验收未发RPC。

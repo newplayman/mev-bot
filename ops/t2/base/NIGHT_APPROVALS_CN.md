@@ -19,3 +19,6 @@ OP 更正已经由 R-007 确认，不再列为待批；复测与公共池样本�
 - 用途：只验证/发现官方 `GenerationSoftware/pt-v5-subgraph` 的Base线上部署、索引头与当前PoolTogether TPDA pair/liquidation实体计数，作为RPC历史事件的交叉计数。
 - 覆盖边界：仓库当前Base manifest声明factory `0x8557…74ea`、router `0xa9c9…c22c`、起始块14506826及PairCreated/SwappedExactAmountOut映射；尚未证明该版本已发布并索引完整，也未证明91个当前pair、旧factory或source可用余额覆盖。未获key前不发Graph查询；即使获key也不能当唯一完整来源或推出净利。
 - 官方依据：[查询入门与额度](https://thegraph.com/docs/en/subgraphs/querying/introduction/)、[API key管理](https://thegraph.com/docs/en/subgraphs/providers/subgraph-studio/managing-api-keys/)、[PoolTogether Base manifest](https://github.com/GenerationSoftware/pt-v5-subgraph/blob/main/subgraph.base.yaml)。
+
+## [CLOSED-R015] 2026-10-09T00:10Z
+PoolTogether已停止投入，既有The Graph备用key申请本轮不再推进（原记录保留）。Morpho首版按已授权免费来源收口，无新增待批、付费套餐、部署或交易请求。

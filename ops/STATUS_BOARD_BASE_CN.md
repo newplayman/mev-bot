@@ -44,3 +44,4 @@
 | t2-base | 2026-10-08T23:09Z | R015已读：PT证伪（近期）停止投入；三级全力Morpho Base+OP | Base公共Morpho过滤500/1000/2000/5000实际成功；OP新freeze尾页50条与旧页11重叠，继续历史分页；139USDC seed跨线/净额在核 | 01Z进度、06Z首版；OP600PRO/Base2000begin/核心200begin，免费池与共享台账、只读守卫 |
 | t2-base | 2026-10-08T23:22Z | [DONE] R015进度已交，Morpho完整首版继续 | Base1tx/3仓，2小仓前一块健康→成交块清算；139USDC仅整批代理，12前态核算PASS；OP64新页运行中 | 30天覆盖未全，近端有限扩采；01Z已提前交、06Z完整首版，PT停止投入 |
 | t2-base | 2026-10-08T23:38Z | R015进度更新：Base2tx/4仓，OP分页继续 | 新WETH/WETH N−2健康/N−1不健康/N清算，未见多块拖延；条件proxy.000412WETH但异常oracle/库存未证 | 10,294块Base覆盖；head伪造守卫已修，USDC单位错已核正；整体证据不足，06Z前收口 |
+| t2-base | 2026-10-09T00:10Z | [DONE] R015完整首版提前交：Morpho证据不足，PT证伪近期停投入 | Base4仓/2tx/10,294块；OP30天来源16,217键Liquidate0，indexed head未证；无已证多块拖延/严格净利未知 | 323PRO begin含1未收尾/322页，采集已退出；无正式shadow、新付费或新增待批，REPORT-R015 |

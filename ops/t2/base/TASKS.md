@@ -32,3 +32,4 @@
 | T-004 / R015 OP历史 | 最高优先运行 | luna-medium / t003b_blockscout | wt-base-T003b / T-004/OP-r015 | 2026-10-08T23:06Z | 首10页/30min；01Z进度、06Z首版；600PRO/60其他begin/300MB/3全池失败 | 新head尾页补旧prefix，旧page4续cursor，topic离线筛；.1RPS共享PRO |
 | T-004 / R015 Base历史 | 最高优先运行 | luna-medium / t005_pool | wt-base-T005 / T-004/BASE-r015 | 2026-10-08T23:06Z | 首30min100begin；总2000begin/300MB/3全池失败/06Z | 实测Morpho topic过滤500/1000/2000/5000均成功；公共优先，BasePRO不碰 |
 | T-004 / R015 跨线与净利 | 最高优先运行 | luna-medium / t004_morpho | wt-base-T004 / 既有seed+R015 | 2026-10-08T23:06Z | 首30min种子复核/跨线probe；200begin/30MB/3全池失败；01Z进度、06Z首版 | 同块position/market/利息/oracle/LLTV，时点区间不冒认首次跨线；139USDC代理归属需核 |
+| T-004 / R015完整首版 | [DONE] 三条采集/分析线收口，结论证据不足 | luna-medium / t003b_blockscout + t004_morpho + t005_pool | REPORT-R015.md及五份R015专项报告 | 2026-10-08T23:06Z | 2026-10-09T00:10Z已提前交01Z进度与06Z首版，无活跃采集 | Base按允许已有段；OP源分页跨下界，严格收益/总体完备性未知，不正式shadow |
