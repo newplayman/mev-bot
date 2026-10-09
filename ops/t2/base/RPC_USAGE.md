@@ -28,3 +28,7 @@ R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一req
 2026-10-09T00:10Z R015最终冻结（替代中间快照，不与之相加）：23:06Z–00:05:13.748301Z共享598unique begin=570success/27error/1未收尾；PRO323begin/322success页/1pending，script counter322不作总量。旧额度page291剩71330，新page29299940、最终99040，不跨日相减；raw38,508,853bytes。Alchemy8含指定alias健康4，实际两条code/log最后兜底分别解释。窗口含并行，不伪称单脚本exclusive；进程已退出，未补造pending。
 
 2026-10-09T00:30Z R016最终冻结：morpho_graphql 28unique begin/28success/0error/0pending（9发现+17正式页+2价格），.2RPS；正式raw2790940bytes+价格32843+发现47724。API首begin00:14:45.494053Z、末success00:23:34.961070Z。链上抽核00:24:21–00:24:56Z共享20unique begin=18success/2error/0pending，公共头/health/8receipt，2旧receipt复用；Alchemy0。20含健康/失败，不把40账本行当40请求，不和R015598累加。免费额度百分比无供应方响应，保持unknown，无付费或新增请求。
+
+## R017 最终冻结（2026-10-09）
+
+首API00:37:09.387885Z至最后begin01:39:00.116620Z：1205唯一begin=961success+243error+1pending，全部R017并发共享，不是成本独占，不混OP/R015/R016。6Morpho POST全成功；00:37:45起保守预算窗1201begin，public934/publicnode49/developer81/tenderly51/Alchemy84/Morpho2；前4API另计。Alchemy计attempt包含健康/失败，不是成功quote数；公共失败后兜底。免费额度/CU百分比无可靠服务商账单数据，未知，不按请求数臆推。未决6efd887fa833487db4ea08ec6b22d874保留，进程已停；80receipt已留存、87receipt-methodbegin含7错误。详见REPORT-T004-R017-AUDIT.md。批次无逐笔写盘导致177内存事件丢失，未恢复或重采。
