@@ -6,7 +6,8 @@ Tests cover:
 2. Order exclusive / open window transitions and missing exclusivity.
 3. False fill attribution rejection (API-only unproven vs onchain proof, dirty padding, nonce mismatch).
 4. API token bucket rate pacing and HTTP 429 cooldown/backoff.
-5. Conservative valuation and strict UNKNOWN cost propagation (never gross->net positive inference).
+5. Typed route quote evidence interface boundary (quote unimplemented, no fabricated amounts).
+6. Collector bounded run and external event logging.
 """
 import json
 import time
@@ -18,10 +19,10 @@ from tools.onchain_research.gen_g008_uniswapx_collect import (
     ZERO_ADDRESS,
     OutputLeg,
     ParsedOrder,
+    RouteQuoteEvidence,
     TokenBucketLimiter,
     UniswapXResearchCollector,
     classify_order_window,
-    evaluate_order_quote_pnl,
     parse_api_order_record,
     parse_order_outputs,
     reconcile_fill_evidence,
@@ -423,42 +424,53 @@ def test_429_backoff_cooldown_and_skip():
 
 
 # ==============================================================================
-# 5. Unknown Cost & Valuation Propagation Tests
+# 5. Route Quote Evidence Boundary Tests
 # ==============================================================================
 
-def test_quoter_absent_strictly_propagates_unknown():
-    order = make_sample_order()
-    rec = evaluate_order_quote_pnl(order, quoter_response_hex=None)
-    assert rec.quote_status == "UNKNOWN"
-    assert rec.gross_profit == "UNKNOWN"
-    assert rec.net_profit == "UNKNOWN"
+def test_route_quote_evidence_absent_and_unimplemented():
+    """RouteQuoteEvidence must strictly state quoting is absent and not implemented."""
+    ev = RouteQuoteEvidence(order_hash=DUMMY_ORDER_HASH)
+    assert ev.order_hash == DUMMY_ORDER_HASH
+    assert ev.quote_implemented is False
+    assert ev.quote_evidence_present is False
+    assert ev.detail == "AMM_ROUTE_QUOTING_NOT_IMPLEMENTED"
+    # Ensure no fabricated gross or net attributes exist on the record
+    assert not hasattr(ev, "gross_profit")
+    assert not hasattr(ev, "net_profit")
 
 
-def test_quoter_revert_does_not_infer_positive_profit():
-    order = make_sample_order()
-    # Mock revert payload (e.g. NoExclusiveOverride 0xb9ec1e96)
-    rec = evaluate_order_quote_pnl(order, quoter_response_hex="0xb9ec1e96")
-    assert rec.quote_status == "REVERT"
-    assert rec.gross_profit == "UNKNOWN"
-    assert rec.net_profit == "UNKNOWN"
-
-
-def test_quoter_success_without_prices_strictly_keeps_net_profit_unknown():
-    order = make_sample_order()
-    dummy_quoter_return = "0x" + "0" * 384  # Raw tuple return
-    # Quoter returned success, but token price oracle or gas is missing
-    rec = evaluate_order_quote_pnl(
-        order,
-        quoter_response_hex=dummy_quoter_return,
-        gas_used=150000,
-        gas_price_wei=1000000000,
-        token_in_usd=None,  # Missing price
-        token_out_usd=2500.0,
-    )
-    assert rec.quote_status == "SUCCESS"
-    assert rec.gross_profit == "UNKNOWN"
-    assert rec.net_profit == "UNKNOWN"
-    assert rec.valuation_verdict == "PRICING_OR_GAS_ABSENT_STRICT_UNKNOWN"
+def test_parse_api_order_record_strict_fields():
+    """Orders API records must strictly extract fields without inventing default reactor."""
+    raw_api_order = {
+        "orderHash": DUMMY_ORDER_HASH,
+        "chainId": 4663,
+        "type": "Dutch_V3",
+        "orderStatus": "open",
+        "swapper": SWAPPER_ADDR,
+        "nonce": 42,
+        "createdAt": 1700000000,
+        "deadline": 1700000500,
+        "reactor": CANONICAL_REACTOR,
+        "input": {"token": TOKEN_IN, "amount": "1000"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "2000", "recipient": RECIPIENT_1}],
+        "cosignerData": {
+            "exclusiveFiller": FILLER_ADDR,
+            "decayStartBlock": 85000000,
+            "inputOverride": None,
+            "outputOverrides": [],
+        },
+    }
+    parsed = parse_api_order_record(raw_api_order, seen_epoch=1700000001.0)
+    assert parsed is not None
+    assert parsed.order_hash == DUMMY_ORDER_HASH
+    assert parsed.chain_id == 4663
+    assert parsed.order_status == "open"
+    assert parsed.order_type == "Dutch_V3"
+    assert parsed.swapper.lower() == SWAPPER_ADDR.lower()
+    assert parsed.nonce == 42
+    assert parsed.cosigner_exclusive_filler.lower() == FILLER_ADDR.lower()
+    assert parsed.cosigner_decay_start_block == 85000000
+    assert parsed.reactor.lower() == CANONICAL_REACTOR.lower()
 
 
 def test_collector_bounded_run_and_event_logging(tmp_path):

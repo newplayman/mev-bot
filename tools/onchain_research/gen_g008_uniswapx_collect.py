@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""G-008 Read-only Robinhood UniswapX Open-Order Research Collector.
+"""G-008 Read-only Robinhood UniswapX Open-Order Public API Observation Collector Skeleton.
 
-Key Constraints & Rules:
+Key Constraints & Scope:
 1. Pure read-only operation: no wallet/private-key access, no signing, no transactions.
 2. Official UniswapX open orders polling at <= 4.0 req/sec via monotonic token bucket.
 3. Official 429 backoff policy: HTTP 429 means stop polling until window clears;
@@ -9,13 +9,15 @@ Key Constraints & Rules:
 4. Preserves every output leg for multi-output orders; never sums unlike tokens.
 5. Window classification: distinguishes exclusive vs open windows based on block height
    and cosigner decayStartBlock / exclusiveFiller.
-6. Read-only eth_call quoting via shared RH HTTP pool (tools/onchain_research/gen_rh_rpc_pool.py)
-   and pacing DB (/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db).
-7. Conservative valuation: unknown cost/price/gas strictly remains UNKNOWN; never infers
-   positive net profit from gross profit.
-8. False fill rejection: API status 'filled' is an observation, not proof. Fill attribution
-   requires independent canonical Reactor Fill event evidence with valid padding and swapper/nonce.
-9. Append-only JSONL output under /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/.
+6. Scope Boundary on AMM Route Quoting:
+   - UniswapX OrderQuoter only resolves/validates orders; it does NOT quote AMM routes.
+   - Allowlisted RH QuoterV2 is the only target for AMM execution route quoting (NOT IMPLEMENTED in this skeleton; deferred to parent).
+   - No mock gross/net PnL or dummy 0.0 path is fabricated.
+7. Scope Boundary on Fill Attribution:
+   - API status 'filled' is an observation, not proof.
+   - Strict `reconcile_fill_evidence` helper is provided for independent canonical Reactor Fill event receipt verification,
+     but in-loop live on-chain reconciliation is NOT IMPLEMENTED in this polling skeleton.
+8. Append-only JSONL output under /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/.
 """
 from __future__ import annotations
 
@@ -51,16 +53,12 @@ except ImportError:
 ROBINHOOD_CHAIN_ID = 4663
 ROBINHOOD_CHAIN_ID_HEX = "0x1237"
 CANONICAL_REACTOR = "0x000000007a1c8e570011eedf86a2a35593013cba".lower()
-CANONICAL_ORDER_QUOTER = "0x00000000a3db63df9078cbf3df88b4cadd5a7f58".lower()
 CANONICAL_PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3".lower()
 ZERO_ADDRESS = "0x" + "0" * 40
 
 # Official BaseReactor.sol Fill event topic
 # Fill(bytes32 indexed orderHash, address indexed filler, address indexed swapper, uint256 nonce)
 FILL_EVENT_TOPIC0 = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66".lower()
-
-# OrderQuoter.quote(bytes,bytes) function selector
-QUOTE_SELECTOR = "0x41d88d69"
 
 # Default API endpoint and pacing constants
 DEFAULT_ORDERS_API_URL = "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&limit=50&orderType=Dutch_V3"
@@ -265,23 +263,23 @@ def parse_api_order_record(order_dict: Dict[str, Any], seen_epoch: float) -> Opt
     if not is_valid_hex_hash(ohash):
         return None
 
-    chain_id = parse_strict_int(order_dict.get("chainId")) or ROBINHOOD_CHAIN_ID
-    otype = str(order_dict.get("type", "Dutch_V3"))
-    ostatus = str(order_dict.get("orderStatus", "UNKNOWN"))
-    swapper = clean_hex(order_dict.get("swapper", ""))
+    chain_id = parse_strict_int(order_dict.get("chainId"))
+    otype = str(order_dict.get("type") or "")
+    ostatus = str(order_dict.get("orderStatus") or "UNKNOWN")
+    swapper = clean_hex(order_dict.get("swapper") or "")
     nonce = parse_strict_int(order_dict.get("nonce"))
     created_at = parse_strict_int(order_dict.get("createdAt"))
     deadline = parse_strict_int(order_dict.get("deadline"))
 
-    cosigner_data = order_dict.get("cosignerData") or {}
+    cosigner_data = order_dict.get("cosignerData") if isinstance(order_dict.get("cosignerData"), dict) else {}
     decay_start = parse_strict_int(cosigner_data.get("decayStartBlock"))
-    exclusive_filler = clean_hex(cosigner_data.get("exclusiveFiller", ""))
+    exclusive_filler = clean_hex(cosigner_data.get("exclusiveFiller") or "")
     input_override = cosigner_data.get("inputOverride")
     output_overrides = cosigner_data.get("outputOverrides", [])
 
-    reactor = clean_hex(order_dict.get("reactor", CANONICAL_REACTOR))
-    encoded_order = str(order_dict.get("encodedOrder", ""))
-    signature = str(order_dict.get("signature", ""))
+    reactor = clean_hex(order_dict.get("reactor") or "")
+    encoded_order = str(order_dict.get("encodedOrder") or "")
+    signature = str(order_dict.get("signature") or "")
 
     inp_tok, inp_amt, out_legs = parse_order_outputs(order_dict)
 
@@ -391,7 +389,13 @@ def reconcile_fill_evidence(
 ) -> VerifiedFillProvenance:
     """Strictly reconciles API fill state against authentic on-chain Reactor log evidence.
 
-    Fails closed:
+    CRITICAL SCOPE BOUNDARY:
+    - This function is a strict verification helper designed to evaluate on-chain BaseReactor Fill receipts
+      and reject false API attributions (fails closed).
+    - In-loop live on-chain reconciliation is NOT IMPLEMENTED in this skeleton Orders API collector;
+      integrating real block/log receipts into the live collection loop is deferred to the parent's attribution stage.
+
+    Fails closed verification rules:
     - API reporting 'filled' without on-chain event receipt is marked UNPROVEN_API_OBSERVED.
     - Reactor log must originate from canonical CANONICAL_REACTOR.
     - Topic0 must strictly match FILL_EVENT_TOPIC0.
@@ -521,124 +525,23 @@ def reconcile_fill_evidence(
 
 
 # ==============================================================================
-# 5. Quoting & Conservative Valuation Engine
+# 5. Route Quote Skeleton (AMM Route Quoting Deferred)
 # ==============================================================================
 
 @dataclass
-class QuoteRecord:
-    order_hash: str
-    target_quoter: str
-    calldata: str
-    quote_status: str  # SUCCESS, REVERT, UNSUPPORTED, UNKNOWN
-    raw_return: Optional[str]
-    revert_selector: Optional[str]
-    gas_estimate: Optional[int]
-    gas_price_source: str
-    token_price_source: str
-    gross_profit: Union[str, float]
-    net_profit: Union[str, float]
-    quote_timestamp_epoch: float
-    rpc_endpoint_alias: Optional[str]
-    valuation_verdict: str
+class RouteQuoteEvidence:
+    """Narrow typed record for downstream AMM route quoting module.
 
-
-def evaluate_order_quote_pnl(
-    order: ParsedOrder,
-    quoter_response_hex: Optional[str],
-    gas_used: Optional[int] = None,
-    gas_price_wei: Optional[int] = None,
-    token_in_usd: Optional[float] = None,
-    token_out_usd: Optional[float] = None,
-    endpoint_alias: Optional[str] = None,
-) -> QuoteRecord:
-    """Evaluates quote return and strictly propagates UNKNOWN for unproven valuations.
-
-    Rule: Never infer positive net profit from gross profit.
-    If price, gas, or conversion is missing, net profit MUST remain 'UNKNOWN'.
+    CRITICAL SCOPE BOUNDARY:
+    - UniswapX OrderQuoter only resolves/validates orders; it does NOT quote AMM routes.
+    - Real AMM routing quotes must target allowlisted Robinhood QuoterV2 (to be implemented by parent).
+    - In this public Orders API observation skeleton, AMM route quoting is NOT IMPLEMENTED.
+    - Quote evidence is strictly absent: no gross profit, net profit, or placeholder numbers are fabricated.
     """
-    now = time.time()
-    calldata = QUOTE_SELECTOR
-
-    if quoter_response_hex is None:
-        return QuoteRecord(
-            order_hash=order.order_hash,
-            target_quoter=CANONICAL_ORDER_QUOTER,
-            calldata=calldata,
-            quote_status="UNKNOWN",
-            raw_return=None,
-            revert_selector=None,
-            gas_estimate=None,
-            gas_price_source="UNKNOWN",
-            token_price_source="UNKNOWN",
-            gross_profit="UNKNOWN",
-            net_profit="UNKNOWN",
-            quote_timestamp_epoch=now,
-            rpc_endpoint_alias=endpoint_alias,
-            valuation_verdict="ABSENT_QUOTE_UNKNOWN_PNL",
-        )
-
-    # Check for revert or error payload (successful ResolvedOrder is at least 192 bytes / 384 hex chars)
-    cleaned = clean_hex(quoter_response_hex)
-    if len(cleaned) < 386 or cleaned == "0x":
-        return QuoteRecord(
-            order_hash=order.order_hash,
-            target_quoter=CANONICAL_ORDER_QUOTER,
-            calldata=calldata,
-            quote_status="REVERT",
-            raw_return=cleaned,
-            revert_selector=cleaned[:10] if len(cleaned) >= 10 else None,
-            gas_estimate=gas_used,
-            gas_price_source="UNKNOWN" if gas_price_wei is None else "ESTIMATED_CALL",
-            token_price_source="UNKNOWN",
-            gross_profit="UNKNOWN",
-            net_profit="UNKNOWN",
-            quote_timestamp_epoch=now,
-            rpc_endpoint_alias=endpoint_alias,
-            valuation_verdict="QUOTER_REVERT_ZERO_NET_OPPORTUNITY",
-        )
-
-    # Check pricing availability
-    has_prices = (token_in_usd is not None and token_out_usd is not None)
-    has_gas = (gas_used is not None and gas_price_wei is not None)
-
-    if not has_prices or not has_gas:
-        return QuoteRecord(
-            order_hash=order.order_hash,
-            target_quoter=CANONICAL_ORDER_QUOTER,
-            calldata=calldata,
-            quote_status="SUCCESS",
-            raw_return=cleaned,
-            revert_selector=None,
-            gas_estimate=gas_used,
-            gas_price_source="UNKNOWN" if gas_price_wei is None else "CHAIN_GAS_PRICE",
-            token_price_source="UNKNOWN" if not has_prices else "ORACLE_OBSERVED",
-            gross_profit="UNKNOWN",
-            net_profit="UNKNOWN",
-            quote_timestamp_epoch=now,
-            rpc_endpoint_alias=endpoint_alias,
-            valuation_verdict="PRICING_OR_GAS_ABSENT_STRICT_UNKNOWN",
-        )
-
-    # Modelled computation: only when ALL components are explicitly known
-    gross_val = 0.0  # Placeholder for proven model
-    net_val = "UNKNOWN"  # Preserved as UNKNOWN absent full execution cost model
-
-    return QuoteRecord(
-        order_hash=order.order_hash,
-        target_quoter=CANONICAL_ORDER_QUOTER,
-        calldata=calldata,
-        quote_status="SUCCESS",
-        raw_return=cleaned,
-        revert_selector=None,
-        gas_estimate=gas_used,
-        gas_price_source="CHAIN_GAS_PRICE",
-        token_price_source="ORACLE_OBSERVED",
-        gross_profit=gross_val,
-        net_profit=net_val,
-        quote_timestamp_epoch=now,
-        rpc_endpoint_alias=endpoint_alias,
-        valuation_verdict="PARTIAL_GROSS_ONLY_NET_REMAINS_UNKNOWN",
-    )
+    order_hash: str
+    quote_implemented: bool = False
+    quote_evidence_present: bool = False
+    detail: str = "AMM_ROUTE_QUOTING_NOT_IMPLEMENTED"
 
 
 # ==============================================================================
@@ -646,15 +549,14 @@ def evaluate_order_quote_pnl(
 # ==============================================================================
 
 class UniswapXResearchCollector:
-    """Bounded, read-only UniswapX collector for Robinhood chain.
+    """Bounded, read-only UniswapX public Orders API observation collector for Robinhood chain.
 
     Features:
     - Monotonic token bucket rate limiter (<= 4.0 rps).
     - Conservative HTTP 429 backoff tracking rolling block window.
-    - Shared RH RPC pool integration for eth_call quotes.
-    - Multi-output leg preservation.
-    - Reconciled on-chain fill attribution vs API unproven states.
+    - Multi-output leg preservation without summing unlike tokens.
     - Append-only external storage.
+    - Note: AMM route quoting via QuoterV2 and in-loop on-chain Fill receipt verification remain NOT IMPLEMENTED.
     """
 
     def __init__(
@@ -680,12 +582,8 @@ class UniswapXResearchCollector:
         self.http_other_errors = 0
         self.discovered_orders: Dict[str, ParsedOrder] = {}
 
+        # AMM route quoting via QuoterV2 and shared RPC pool is deferred to parent's routing stage.
         self.rpc_pool = None
-        if not dry_run and poolmod is not None:
-            try:
-                self.rpc_pool = poolmod.RhRpcPool(pacing_db=self.pacing_db)
-            except Exception as e:
-                sys.stderr.write(f"Warning: RpcPool init deferred/unavailable: {e}\n")
 
     def _ensure_data_dir(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
