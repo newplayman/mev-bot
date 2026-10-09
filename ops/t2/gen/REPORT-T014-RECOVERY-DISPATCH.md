@@ -1,0 +1,18 @@
+[DONE] T-014 现场核查与三路重派已落实；G013验收及最终收口进行中。
+- G012旧wt branch=gen/g012-base-feed-liq、status干净、HEAD4b347995与创建基线相同；无证据证明nevm占用，提交标题不足以归因。
+- 旧采集agy日志真实Remote end closed / error_code2，计第1次失败，旧PID4851不在；旧树/nevm提交/raw保留。
+- G012已换新wt-gen-g014-g012 / gen/g014-g012-recover，agy gemini-3.8-flash-high；session51616，外置gen/g014/g012-recover-agy.log。
+- G012脚本固定30d/≤0.5rps、禁RH新RPC，夜间截止10-10 02:00Z/raw10GiB；模型40min只实现测试并启动脚本，不常驻等待。
+- G013 fbc2d34e代码/报告存在；报告声称vault“实际不越线”、AZND无深度/净亏损、自动维护等须raw/tx/quote证据，未提前验收通过。
+- 已派第1轮独立复核：新wt-gen-g014-g013基于fbc2d34e，agy flash-high，session34622；抽Base USDe、ETH USDe/DAI、ETH ynETHx三笔，rawSHA/精确HF/LIF/预测核验。
+- G013对应日志gen/g014/g013-review-agy.log；最终修正≤40行报告，三级完成转发后直接验收，不等另行下令；最多2轮独立审。
+- 收口脚本任务：wt-gen-g014-close / gen/g014-close-watchers，agy flash-high，session28462；日志gen/g014/close-watchers-agy.log。
+- 根一次ps核实G002b当前无目标collector；原17:53 partial真实leaf coverage72.1173%、241 gaps，旧guard误计不可延用。
+- 按G014续推，三级确认无其他collector后允许一次同冻结window/scope/rate只补gap恢复，截止22:00Z；不重复采集、不扩RPC，不无限重启。
+- G009根一次ps确认Monad50957/总控50954仍运行；维持20:50:05Z/每链40GiB，Hyper必须查exit/union而非凭PID缺失声称完成。
+- 新脚本对完成/截止直接触发离线最终分析、coverage闸门及notify；未全则partial、无法历史定价则USD/net/Top20 UNKNOWN。
+- 同收口任务补G008完成通知缺口，原12h deadline/配额保持，不热改不重启，不用模型心跳。
+- 初判统一按我方$200–300、可达NET≥$10/day且top1<80%；Transfer净流/gross不冒充利润。待真实最终结果后判定。
+- 证据：T014-DISPATCH-EVIDENCE.txt包含specSHA/log-open PID命令输出；本轮未跑新研究测试/未声称验收完成。
+- 工作树均外置且互相隔离，不改其他线提交；遵unattended-run已有预算与停止条件。
+- 派发后本轮结束，不轮询，等三级完成转发/notify直接验收。

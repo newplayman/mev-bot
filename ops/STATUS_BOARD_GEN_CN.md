@@ -65,3 +65,5 @@
 | 2026-10-09T16:47:04Z | t2-gen | [DONE] T-011 G012采集agy4851、净利Luna-medium4808与G013 agy4852独立并行；各新采集≤0.5rps、禁RH新RPC，旧三线继续监督。仅派发完成、研究进行中，详REPORT-T011-G012-G013-DISPATCH.md。 |
 
 | 2026-10-09T18:05:11Z | t2-gen | [DONE] T-012成本纪律已下达：现有G008/G009 Luna监督当前步骤后交脚本watcher，交接待notify；G002b已partial退出，真实leaf覆盖72.1173%/241 gaps（更正旧guard误计）。默认编码/会计agy flash-high、独审≤2轮；二级结束本轮不轮询。 |
+
+| 2026-10-09T19:30:03Z | t2-gen | [DONE] T-014三路agy flash-high已派：G012新树恢复（旧Remote end closed真实失败1次、无证nevm侵占）；G013 fbc2d34e三笔独立核验；G002b/G009完成自动收口与notify，原G00920:50Z保持。研究/验收进行中，二级结束本轮不轮询。 |

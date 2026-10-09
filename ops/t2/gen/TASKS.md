@@ -84,3 +84,11 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | G008监督 | 当前步骤后交接已下达 | 现Luna medium仅收尾，不延续监督 | 脚本watcher；保留原12h/一次有界补采，notify唤醒；路径/PID待交接通知 |
 | G009监督 | 当前步骤后交接已下达 | 现Luna medium仅收尾，不延续监督 | 复用原总控/55087/58133，补完成/异常notify；20:50:05Z/40GiB不变 |
 | G012净利 / G013后续 | 有界交付待验收 | 后续会计/编码agy flash-high；其他agy medium，旧Luna直派授权不延续 | 独立审最多2轮；二级不轮询 |
+
+2026-10-09T19:30:03Z T-014现场核查与续推：
+
+| 任务 | 状态 | 执行器/档位及理由 | 工作树/会话/日志 | 截止与下一事件 |
+|---|---|---|---|---|
+| G012恢复 | 已重派；旧采集真实失败1次 | agy gemini-3.8-flash-high（编码/采集恢复） | wt-gen-g014-g012；51616；gen/g014/g012-recover-agy.log | 模型40min；脚本02:00Z/10GiB/≤0.5rps；不碰旧树/nevm |
+| G013验收 | 第1轮独立复核进行中；未验收通过 | agy gemini-3.8-flash-high（独立3笔会计复核） | wt-gen-g014-g013；34622；gen/g014/g013-review-agy.log | 模型40min；完成notify后父抽查导入；独立审≤2 |
+| G002b/G009收口及G008通知 | 编码/部署watcher进行中 | agy gemini-3.8-flash-high（脚本/最终会计） | wt-gen-g014-close；28462；gen/g014/close-watchers-agy.log | 模型40min；G00920:50Z原预算；G002确认无活collector后同freeze一次gap恢复22:00Z截止；整体watcher03:00Z退出 |
