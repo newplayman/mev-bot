@@ -555,6 +555,87 @@ def compute_swap_step(
     return sqrt_ratio_next, amount_in, amount_out, fee_amount
 
 
+
+# ---- Uniswap V3 TickBitmap Math & Pure Encoding Helpers ----------------------
+
+def _sol_div(a: int, b: int) -> int:
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def _sol_mod(a: int, b: int) -> int:
+    return a - _sol_div(a, b) * b
+
+
+def compress_tick(tick: int, spacing: int) -> int:
+    c = _sol_div(tick, spacing)
+    if tick < 0 and _sol_mod(tick, spacing) != 0:
+        c -= 1
+    return c
+
+
+def tick_position(compressed: int) -> Tuple[int, int]:
+    word_pos = compressed >> 8
+    bit_pos = compressed & 0xFF
+    return word_pos, bit_pos
+
+
+def next_initialized_tick_within_one_word(
+    bitmap: int, tick: int, spacing: int, lte: bool
+) -> Tuple[int, bool]:
+    compressed = compress_tick(tick, spacing)
+    if lte:
+        word_pos, bit_pos = tick_position(compressed)
+        mask = ((1 << bit_pos) - 1) | (1 << bit_pos)
+        masked = bitmap & mask
+        initialized = (masked != 0)
+        if initialized:
+            msb = masked.bit_length() - 1
+            nxt = (compressed - (bit_pos - msb)) * spacing
+        else:
+            nxt = (compressed - bit_pos) * spacing
+    else:
+        c_next = compressed + 1
+        word_pos, bit_pos = tick_position(c_next)
+        mask = (~((1 << bit_pos) - 1)) & ((1 << 256) - 1)
+        masked = bitmap & mask
+        initialized = (masked != 0)
+        if initialized:
+            lsb = (masked & -masked).bit_length() - 1
+            nxt = (c_next + (lsb - bit_pos)) * spacing
+        else:
+            nxt = (c_next + (255 - bit_pos)) * spacing
+    return nxt, initialized
+
+
+def encode_int16(val: int) -> str:
+    if _abi_encode is not None:
+        return _abi_encode(["int16"], [val]).hex()
+    return f"{(val & ((1 << 256) - 1)):064x}"
+
+
+def encode_int24(val: int) -> str:
+    if _abi_encode is not None:
+        return _abi_encode(["int24"], [val]).hex()
+    return f"{(val & ((1 << 256) - 1)):064x}"
+
+
+def decode_ticks_liquidity_net(tick_raw: str) -> int:
+    if not isinstance(tick_raw, str) or not tick_raw.startswith("0x"):
+        raise ValueError(f"INVALID_TICK_RAW_HEX:{tick_raw!r}")
+    raw = bytes.fromhex(tick_raw[2:])
+    if len(raw) != 8 * 32:
+        raise ValueError(f"TICK_GETTER_WORD_COUNT:{len(raw) // 32}")
+    word = int.from_bytes(raw[32:64], "big")
+    sign = (word >> 127) & 1
+    if sign and (word >> 128) != (1 << 128) - 1:
+        raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+    if not sign and (word >> 128) != 0:
+        raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+    low_128 = word & ((1 << 128) - 1)
+    return low_128 - (1 << 128) if sign else low_128
+
+
 # ==============================================================================
 # 4. Pool Catalog & Bounded Quotes (Single-Hop & Two-Hop)
 # ==============================================================================
@@ -572,6 +653,8 @@ class PoolState:
     unlocked: bool
     ticks_net: Dict[int, int] = field(default_factory=dict)
     block_hash: Optional[str] = None
+    tick_bitmap: Dict[int, int] = field(default_factory=dict)
+
 
 
 @dataclass
@@ -681,6 +764,7 @@ def quote_single_hop_bounded(
     token_in: str,
     token_out: str,
     amount_in: int,
+    max_steps: int = 64,
 ) -> QuoteResult:
     t_in = normalize_address(token_in)
     t_out = normalize_address(token_out)
@@ -690,6 +774,10 @@ def quote_single_hop_bounded(
     if (t_in, t_out) != (t0, t1) and (t_in, t_out) != (t1, t0):
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
                            typed_failure_reason="TOKEN_PAIR_MISMATCH", hops=1)
+
+    if amount_in <= 0:
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
+                           typed_failure_reason="INVALID_INPUT_AMOUNT", hops=1)
 
     zero_for_one = (t_in == t0)
 
@@ -703,44 +791,198 @@ def quote_single_hop_bounded(
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
                            typed_failure_reason="ZERO_LIQUIDITY_OR_PRICE", hops=1)
 
-    # Current tick spacing boundaries
-    tick_spacing = pool.tick_spacing
-    tick_lower = (pool.current_tick // tick_spacing) * tick_spacing
-    tick_upper = tick_lower + tick_spacing
-
-    if zero_for_one:
-        target_tick = tick_lower if pool.sqrt_price > get_sqrt_ratio_at_tick(tick_lower) else (tick_lower - tick_spacing)
-    else:
-        target_tick = tick_upper if pool.sqrt_price < get_sqrt_ratio_at_tick(tick_upper) else (tick_upper + tick_spacing)
-    target_sqrt = get_sqrt_ratio_at_tick(target_tick)
-
-    try:
-        next_sqrt, in_used, out_amt, fee_amt = compute_swap_step(
-            pool.sqrt_price, target_sqrt, pool.liquidity, amount_in, pool.fee_pips
-        )
-    except Exception as e:
+    spacing = pool.tick_spacing
+    if spacing <= 0:
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
-                           typed_failure_reason=f"SWAP_STEP_ERROR: {str(e)}", hops=1)
+                           typed_failure_reason="INVALID_TICK_SPACING", hops=1)
 
-    hit_boundary = (next_sqrt == target_sqrt)
-    if hit_boundary:
-        if target_tick not in pool.ticks_net:
-            return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
-                               crossed_tick=True, typed_failure_reason="INSUFFICIENT_TICK_NET_DATA", hops=1)
-        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, fee_amt,
-                           crossed_tick=True, typed_failure_reason="MULTI_TICK_QUOTE_UNSUPPORTED", hops=1)
-    if in_used + fee_amt != amount_in:
-        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
-                           typed_failure_reason="PARTIAL_INPUT_QUOTE", hops=1)
+    # Initialize exact multi-tick swap state
+    sqrt_price_current = pool.sqrt_price
+    current_tick = pool.current_tick
+    current_liquidity = pool.liquidity
+    amount_remaining = amount_in
+    amount_out_total = 0
+    total_fee_estimate = 0
+    ticks_crossed = False
+    steps = 0
+
+    price_limit = MIN_SQRT_RATIO + 1 if zero_for_one else MAX_SQRT_RATIO - 1
+
+    # Effective bitmap: incorporate pool.tick_bitmap and build auxiliary from ticks_net
+    effective_bitmap: Dict[int, int] = dict(pool.tick_bitmap)
+    if pool.ticks_net:
+        for t in pool.ticks_net.keys():
+            c = compress_tick(t, spacing)
+            w, b = tick_position(c)
+            effective_bitmap[w] = effective_bitmap.get(w, 0) | (1 << b)
+
+    while amount_remaining > 0 and sqrt_price_current != price_limit:
+        steps += 1
+        if steps > max_steps:
+            return QuoteResult(
+                route_type="SINGLE_HOP",
+                path_tokens=[t_in, t_out],
+                pools=[pool.pool_address],
+                amount_in=amount_in - amount_remaining,
+                _amount_out=0,
+                total_fee_estimate=total_fee_estimate,
+                crossed_tick=ticks_crossed,
+                typed_failure_reason="BUDGET_EXHAUSTED",
+                hops=1,
+            )
+
+        compressed = compress_tick(current_tick, spacing)
+        cur_target_c = compressed if zero_for_one else (compressed + 1)
+        word_pos = cur_target_c >> 8
+
+        if word_pos in effective_bitmap:
+            bm = effective_bitmap[word_pos]
+            next_tick, step_initialized = next_initialized_tick_within_one_word(
+                bm, current_tick, spacing, zero_for_one
+            )
+        else:
+            lower = (current_tick // spacing) * spacing
+            upper = lower + spacing
+            if zero_for_one:
+                cand_tick = lower if sqrt_price_current > get_sqrt_ratio_at_tick(lower) else lower - spacing
+            else:
+                cand_tick = upper if sqrt_price_current < get_sqrt_ratio_at_tick(upper) else upper + spacing
+            next_tick = cand_tick
+            step_initialized = (cand_tick in pool.ticks_net)
+
+        if next_tick < MIN_TICK:
+            next_tick = MIN_TICK
+            step_initialized = False
+        elif next_tick > MAX_TICK:
+            next_tick = MAX_TICK
+            step_initialized = False
+
+        target_sqrt = get_sqrt_ratio_at_tick(next_tick)
+        step_target = max(target_sqrt, price_limit) if zero_for_one else min(target_sqrt, price_limit)
+
+        if current_liquidity <= 0:
+            if step_target == target_sqrt and step_initialized:
+                if next_tick not in pool.ticks_net:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                        hops=1,
+                    )
+                net = pool.ticks_net[next_tick]
+                current_liquidity = (current_liquidity - net) if zero_for_one else (current_liquidity + net)
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+                sqrt_price_current = target_sqrt
+                ticks_crossed = True
+                continue
+            else:
+                return QuoteResult(
+                    route_type="SINGLE_HOP",
+                    path_tokens=[t_in, t_out],
+                    pools=[pool.pool_address],
+                    amount_in=amount_in - amount_remaining,
+                    _amount_out=0,
+                    total_fee_estimate=total_fee_estimate,
+                    crossed_tick=ticks_crossed,
+                    typed_failure_reason="ZERO_LIQUIDITY",
+                    hops=1,
+                )
+
+        try:
+            sqrt_price_next, in_used, out_amt, fee_amt = compute_swap_step(
+                sqrt_price_current, step_target, current_liquidity, amount_remaining, pool.fee_pips
+            )
+        except Exception as e:
+            return QuoteResult(
+                route_type="SINGLE_HOP",
+                path_tokens=[t_in, t_out],
+                pools=[pool.pool_address],
+                amount_in=amount_in - amount_remaining,
+                _amount_out=0,
+                total_fee_estimate=total_fee_estimate,
+                crossed_tick=ticks_crossed,
+                typed_failure_reason=f"SWAP_STEP_ERROR: {str(e)}",
+                hops=1,
+            )
+
+        amount_remaining -= (in_used + fee_amt)
+        amount_out_total += out_amt
+        total_fee_estimate += fee_amt
+        sqrt_price_current = sqrt_price_next
+
+        if sqrt_price_next == target_sqrt:
+            if word_pos not in effective_bitmap and next_tick not in pool.ticks_net:
+                return QuoteResult(
+                    route_type="SINGLE_HOP",
+                    path_tokens=[t_in, t_out],
+                    pools=[pool.pool_address],
+                    amount_in=amount_in - amount_remaining,
+                    _amount_out=0,
+                    total_fee_estimate=total_fee_estimate,
+                    crossed_tick=True,
+                    typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                    hops=1,
+                )
+            if step_initialized:
+                if next_tick not in pool.ticks_net:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                        hops=1,
+                    )
+                net = pool.ticks_net[next_tick]
+                current_liquidity = (current_liquidity - net) if zero_for_one else (current_liquidity + net)
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+                ticks_crossed = True
+                if current_liquidity < 0:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="NEGATIVE_LIQUIDITY_AFTER_CROSS",
+                        hops=1,
+                    )
+            else:
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+        elif sqrt_price_current != step_target:
+            pass
+
+    if amount_remaining > 0:
+        return QuoteResult(
+            route_type="SINGLE_HOP",
+            path_tokens=[t_in, t_out],
+            pools=[pool.pool_address],
+            amount_in=amount_in - amount_remaining,
+            _amount_out=0,
+            total_fee_estimate=total_fee_estimate,
+            crossed_tick=ticks_crossed,
+            typed_failure_reason="PARTIAL_INPUT_QUOTE",
+            hops=1,
+        )
 
     return QuoteResult(
         route_type="SINGLE_HOP",
         path_tokens=[t_in, t_out],
         pools=[pool.pool_address],
-        amount_in=in_used,
-        _amount_out=out_amt,
-        total_fee_estimate=fee_amt,
-        crossed_tick=hit_boundary,
+        amount_in=amount_in,
+        _amount_out=amount_out_total,
+        total_fee_estimate=total_fee_estimate,
+        crossed_tick=ticks_crossed,
         typed_failure_reason=None,
         hops=1,
     )
@@ -2023,43 +2265,87 @@ class ShadowFillerRuntime:
                          liquidity=liquidity, unlocked=unlocked, ticks_net={})
 
     def _load_boundary_tick_net(self, pool: PoolState, token_in: str, token_out: str,
-                                block_hash: str) -> Optional[int]:
-        """Fetch the one directional initialized boundary tick at this canonical hash."""
-        zero_for_one = normalize_address(token_in) == normalize_address(pool.token0)
-        if not zero_for_one and normalize_address(token_in) != normalize_address(pool.token1):
+                                block_hash: str, max_words: int = 1, max_ticks: int = 1) -> Optional[int]:
+        """Fetch directional initialized ticks up to bounded limits at this canonical hash."""
+        b_hash_norm = block_hash.lower()
+        if pool.block_hash is not None and pool.block_hash.lower() != b_hash_norm:
+            raise RuntimeError(f"SOURCE_BLOCK_HASH_MISMATCH:pool={pool.block_hash}:request={b_hash_norm}")
+        pool.block_hash = b_hash_norm
+
+        norm_in = normalize_address(token_in)
+        norm_out = normalize_address(token_out)
+        t0 = normalize_address(pool.token0)
+        t1 = normalize_address(pool.token1)
+        if (norm_in, norm_out) != (t0, t1) and (norm_in, norm_out) != (t1, t0):
             raise ValueError("TICK_TOKEN_PAIR_MISMATCH")
+
+        zero_for_one = (norm_in == t0)
         spacing = pool.tick_spacing
+        if spacing <= 0:
+            raise ValueError(f"INVALID_TICK_SPACING:{spacing}")
+
         lower = (pool.current_tick // spacing) * spacing
         upper = lower + spacing
         if zero_for_one:
-            target_tick = lower if pool.sqrt_price > get_sqrt_ratio_at_tick(lower) else lower - spacing
+            start_tick = lower if pool.sqrt_price > get_sqrt_ratio_at_tick(lower) else lower - spacing
         else:
-            target_tick = upper if pool.sqrt_price < get_sqrt_ratio_at_tick(upper) else upper + spacing
-        if target_tick < MIN_TICK or target_tick > MAX_TICK:
+            start_tick = upper if pool.sqrt_price < get_sqrt_ratio_at_tick(upper) else upper + spacing
+        if start_tick < MIN_TICK or start_tick > MAX_TICK:
             return None
-        compressed = target_tick // spacing
-        word_pos = compressed >> 8
-        bit_pos = compressed & 255
-        bitmap_call = TICK_BITMAP_SELECTOR + _abi_encode(["int16"], [word_pos]).hex()
-        bitmap_raw = self._pinned_call(pool.pool_address, bitmap_call, block_hash)
-        bitmap = decode_uint(bitmap_raw, 256)
-        if not ((bitmap >> bit_pos) & 1):
-            return None
-        tick_call = TICKS_SELECTOR + _abi_encode(["int24"], [target_tick]).hex()
-        tick_raw = self._pinned_call(pool.pool_address, tick_call, block_hash)
-        raw = bytes.fromhex(tick_raw[2:])
-        if len(raw) != 8 * 32:
-            raise ValueError(f"TICK_GETTER_WORD_COUNT:{len(raw) // 32}")
-        word = int.from_bytes(raw[32:64], "big")
-        sign = (word >> 127) & 1
-        if sign and word >> 128 != (1 << 128) - 1:
-            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
-        if not sign and word >> 128:
-            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
-        low_128 = word & ((1 << 128) - 1)
-        net = low_128 - (1 << 128) if sign else low_128
-        pool.ticks_net[target_tick] = net
-        return target_tick
+
+        first_loaded_tick: Optional[int] = None
+        curr_tick = start_tick
+        words_scanned = 0
+        ticks_loaded = 0
+
+        while words_scanned < max_words and ticks_loaded < max_ticks:
+            compressed = compress_tick(curr_tick, spacing)
+            target_compressed = compressed if zero_for_one else (compressed + 1)
+            target_word_pos = target_compressed >> 8
+
+            if target_word_pos not in pool.tick_bitmap:
+                words_scanned += 1
+                bitmap_call = TICK_BITMAP_SELECTOR + encode_int16(target_word_pos)
+                bitmap_raw = self._pinned_call(pool.pool_address, bitmap_call, b_hash_norm)
+                bitmap = decode_uint(bitmap_raw, 256)
+                pool.tick_bitmap[target_word_pos] = bitmap
+            else:
+                bitmap = pool.tick_bitmap[target_word_pos]
+
+            next_tick, initialized = next_initialized_tick_within_one_word(
+                bitmap, curr_tick, spacing, zero_for_one
+            )
+            if next_tick < MIN_TICK:
+                next_tick = MIN_TICK
+                initialized = False
+            elif next_tick > MAX_TICK:
+                next_tick = MAX_TICK
+                initialized = False
+
+            if initialized:
+                if next_tick not in pool.ticks_net:
+                    ticks_loaded += 1
+                    tick_call = TICKS_SELECTOR + encode_int24(next_tick)
+                    tick_raw = self._pinned_call(pool.pool_address, tick_call, b_hash_norm)
+                    net = decode_ticks_liquidity_net(tick_raw)
+                    pool.ticks_net[next_tick] = net
+
+                if first_loaded_tick is None:
+                    first_loaded_tick = next_tick
+
+            if zero_for_one:
+                next_curr = next_tick - 1
+            else:
+                next_curr = next_tick
+
+            if next_curr < MIN_TICK or next_curr > MAX_TICK or next_curr == curr_tick:
+                break
+            curr_tick = next_curr
+
+            if ticks_loaded >= max_ticks:
+                break
+
+        return first_loaded_tick if first_loaded_tick is not None else start_tick
 
     def _preload_block_state(self, orders: List[OrderMetadata], block_number: int, block_hash: str) -> None:
         """Batches dynamic pool state, nonce bitmaps and fill logs for the canonical block."""

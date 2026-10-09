@@ -784,6 +784,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
             NodeRpcTransport(f"http://127.0.0.1:{rpc_server.server_port}/"), CatalogProvider(),
             NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
             health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
+        monkeypatch.setattr(runtime.supervisor, "validate_deadline_precondition", lambda t: (True, "OK"))
         threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
         result = runtime.start()
         rows = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text().splitlines()]
@@ -925,8 +926,18 @@ def test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded():
     assert got == target
     assert pool.ticks_net[target] == -123
     assert len(calls) == 2 and all(call[2] == "0x" + "ab" * 32 for call in calls)
-    assert quote_single_hop_bounded(pool, token0, token1, 10**12).typed_failure_reason == \
-        "MULTI_TICK_QUOTE_UNSUPPORTED"
+    # Input of 10**12 crosses target tick -60 and finishes within current word: succeeds with exact cross-tick quote
+    large_q = quote_single_hop_bounded(pool, token0, token1, 10**12)
+    assert large_q.typed_failure_reason is None
+    assert large_q.crossed_tick is True
+    assert large_q.amount_out == 499248873339
+    # Ultra-large input exceeding known tick boundary rejects with INSUFFICIENT_TICK_NET_DATA
+    huge_q = quote_single_hop_bounded(pool, token0, token1, 10**24)
+    assert huge_q.typed_failure_reason == "INSUFFICIENT_TICK_NET_DATA"
+    # Small input within initial tick range succeeds without tick crossing
+    small_q = quote_single_hop_bounded(pool, token0, token1, 10**6)
+    assert small_q.typed_failure_reason is None
+    assert small_q.amount_out is not None and small_q.amount_out > 0
 
 
 def test_p4_removal_does_not_substitute_for_explicit_start_authorization(tmp_path):
@@ -1112,6 +1123,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         head_stream=MockHeadStream(),
     )
     monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
+    monkeypatch.setattr(runtime.supervisor, "validate_deadline_precondition", lambda t: (True, "OK"))
     # TEST_ONLY_ASSUMPTION: Valid hex addresses, unexpired deadline to represent authentic active order
     order = OrderMetadata(
         order_hash="0x" + "11" * 32,
