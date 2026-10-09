@@ -869,6 +869,8 @@ class UniswapXResearchCollector:
         luna_hook: Optional[LunaIntegrationHook] = None,
         rpc_pool: Optional[Any] = None,
         enable_rpc_pool: bool = False,
+        allow_alchemy_fallback: bool = False,
+        enable_quote_fill_hook: bool = False,
     ):
         self.orders_api_url = orders_api_url
         self.data_dir = Path(data_dir)
@@ -898,10 +900,19 @@ class UniswapXResearchCollector:
         elif enable_rpc_pool and poolmod is not None:
             self.rpc_pool = poolmod.RhRpcPool(
                 pacing_db=self.pacing_db,
-                opt_in_alchemy=False,
+                opt_in_alchemy=allow_alchemy_fallback,
             )
         else:
             self.rpc_pool = None
+
+        if enable_quote_fill_hook:
+            if self.rpc_pool is None:
+                raise ValueError("quote/fill hook requires an explicitly enabled read-only RPC pool")
+            try:
+                from .gen_g008_route_quote_fill import LunaQuoteFillHook
+            except ImportError:
+                from gen_g008_route_quote_fill import LunaQuoteFillHook
+            self.luna_hook = LunaQuoteFillHook(self.rpc_pool, self.data_dir)
 
         self.cooldown_until_monotonic = 0.0
         self.total_polls = 0
@@ -1386,6 +1397,8 @@ def main() -> None:
     parser.add_argument("--max-gap-seconds", type=float, default=10.0, help="Maximum observation gap seconds")
     parser.add_argument("--data-dir", default=DEFAULT_DATA_DIR, help="External data directory")
     parser.add_argument("--raw-dir", default=None, help="External raw responses directory")
+    parser.add_argument("--quote-fill-hook", action="store_true", help="Enable allowlisted read-only QuoterV2/Fill receipt checks")
+    parser.add_argument("--alchemy-head-fallback", action="store_true", help="Explicitly allow designated Alchemy head-only fallback from its env-file reference")
     args = parser.parse_args()
 
     collector = UniswapXResearchCollector(
@@ -1393,6 +1406,9 @@ def main() -> None:
         raw_dir=args.raw_dir,
         max_observation_gap_s=args.max_gap_seconds,
         dry_run=args.dry_run,
+        enable_rpc_pool=args.quote_fill_hook,
+        enable_quote_fill_hook=args.quote_fill_hook,
+        allow_alchemy_fallback=args.alchemy_head_fallback,
     )
     result = collector.run_bounded(
         max_polls=args.max_polls,

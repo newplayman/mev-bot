@@ -154,6 +154,35 @@ def test_quote_combines_same_token_obligations_and_reports_cost_gas(tmp_path):
     assert result["net_profit"] == result["gross_profit"] == "UNKNOWN"
 
 
+def test_native_eth_output_is_quoted_via_allowlisted_weth_without_claiming_execution(tmp_path):
+    allow = __import__("tomllib").loads(Path("tools/protocol_constants_allowlist.toml").read_text())
+    factory = allow["contracts"]["univ3_factory"]["address"]
+    weth = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    pool = "0x" + "77" * 20
+    watch = tmp_path / "watch.json"
+    watch.write_text(json.dumps({"pools": {pool: {
+        "is_v3": True, "is_v4": False, "factory": factory, "fee": 500,
+        "fee_status": "VERIFIED", "token0": TOKEN_IN, "token1": weth, "venue": "uniswap_v3"
+    }}}))
+    whitelist = tmp_path / "whitelist.json"
+    whitelist.write_text(json.dumps([pool]))
+    native = "0x" + "0" * 40
+    order = make_order([
+        {"token": native, "startAmount": "100", "minAmount": "90",
+         "curve": {"relativeBlocks": [10], "relativeAmounts": [0]},
+         "recipient": RECIPIENT_A, "adjustmentPerGweiBaseFee": "0"},
+    ])
+    order["cosignerData"]["outputOverrides"] = ["0"]
+    result = quote_order_outputs(order, FakeRpc(), watch, whitelist)
+    leg = result["legs"][0]
+    assert leg["token_out"] == native
+    assert leg["quote_token_out"] == weth
+    assert leg["native_wrap_equivalence"] == "WRAPPED_NATIVE_1_TO_1"
+    assert leg["candidate_route_count"] == 1
+    assert leg["best_candidate_route"] is not None
+    assert result["net_profit"] == "UNKNOWN"
+
+
 def test_shared_pool_across_different_output_routes_makes_combined_cost_unknown(tmp_path):
     allow = __import__("tomllib").loads(Path("tools/protocol_constants_allowlist.toml").read_text())
     factory = allow["contracts"]["univ3_factory"]["address"]

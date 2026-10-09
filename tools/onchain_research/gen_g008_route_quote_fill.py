@@ -309,8 +309,14 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
     legs: list[dict[str, Any]] = []
     route_discovery_errors = 0
     for group_idx, group in enumerate(grouped.values()):
+        # UniswapX's zero-address native-ETH sentinel is priced through the
+        # chain's allowlisted WETH contract; this is a 1:1 wrapped-unit quote,
+        # not a claim that unwrap/transfer execution or gas is simulated.
+        quote_token = (INTERMEDIATE_TOKENS[0]
+                       if group["token"] == "0x" + "0" * 40
+                       else group["token"])
         try:
-            routes = discover_candidate_routes(resolved["input_token"], group["token"], watchlist_path, whitelist_path)
+            routes = discover_candidate_routes(resolved["input_token"], quote_token, watchlist_path, whitelist_path)
             discovery_error = None
         except Exception as exc:
             routes = []
@@ -338,6 +344,8 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
                                  "error_type": type(exc).__name__})
         successes.sort(key=lambda x: (int(x["input_cost_raw"]), x["route_id"]))
         legs.append({"output_token_group_index": group_idx, "token_out": group["token"],
+                     "quote_token_out": quote_token,
+                     "native_wrap_equivalence": "WRAPPED_NATIVE_1_TO_1" if quote_token != group["token"] else None,
                      "recipient_amounts_raw": {k: str(v) for k, v in group["recipient_amounts"].items()},
                      "required_output_raw": str(group["required_amount_raw"]),
                      "candidate_route_count": len(routes), "route_discovery_error_type": discovery_error,

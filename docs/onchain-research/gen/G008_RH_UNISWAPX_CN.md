@@ -1,22 +1,21 @@
-# G-008 Robinhood Chain UniswapX 开放订单采集研究规范 (Phase 2)
+# G-008 RH UniswapX Dutch_V3 只读研究
 
-## 1. 定位与边界 (Bounded Mechanics Only)
-- **当前定位**：仅为 Robinhood Chain (chainId 4663) UniswapX Dutch_V3 公开 Orders API 的受控采集机制；无私钥、无交易、无长跑。
-- **两组独立实测证据 (Probe Evidence)**：已由上级完成两组离线探测：探测 1 (`orderStatus=open`) 返空 `{"orders":[]}`；探测 2 (无状态过滤) 返 3 笔 filled 订单，且均满足 `fillBlock < decayStartBlock`（属独占期成交，排除在公开竞争分母外）。不假定 API 支持分页。
-- **原始响应落盘与事件关联**：所有 HTTP 响应原文逐字节落盘至外部 `raw/` 目录，生成唯一时间戳、状态与哈希，并在 JSONL 事件中严格关联引用。杜绝仓内落盘。
-- **速率与退避规范**：发现请求 `<= 1.0 rps`（不硬编码 open 状态），已知订单哈希轮询 `<= 2.0 rps`，总上限 `<= 4.0 rps` (burst=1.0)；遇 429 立即停轮询冷却。
-- **有效覆盖率核算 (Valid Coverage)**：以真实连续 wall-clock 观察区间核算有效时长，引入可配置 `max_observation_gap_s`；单次成功为瞬时点 (0s)，超过最大间隔、429 冷却与错误显式切分并记入不可用区间；支持 UTC 截止时间 fail-closed 预检，正常截止仅计至最后一次成功观察点。
-- **下游 Luna 模块与 RPC 池边界**：通过 typed Protocol (`LunaIntegrationHook`) 提供解耦接口，不捏造任何报价或虚假 PnL；使用共享 `RhRpcPool(pacing_db=..., opt_in_alchemy=False)` 仅通过标准 `request("eth_blockNumber")` 查询链头高度比对；绝不修改 RPC 池或配置。
-- **运行就绪状态 (NOT READY)**：AMM 报价与链上对账由 Luna 模块与上级后续推进，当前 >=12h 长跑采集**未就绪 (NOT READY)**，严禁私自启动。
+## 范围与限制
+- Robinhood Chain `chainId=4663`；只读公开 Orders API 与 allowlist QuoterV2/RPC；不含钱包、签名、交易、生产部署。
+- API 官方规则：最多 4 req/s；429 期间停止请求直至解除，重复请求会延长限制。[Filler FAQ](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/faq)
+- RH 支持 Dutch_V3；订单字段/状态以官方服务 schema 为准。[Filling overview](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/overview) · [API schema](https://github.com/Uniswap/uniswapx-service/blob/main/swagger.json)
+- 公开 API 样本：早先 open-filter 返回空；无状态查询返回 3 个 filled；后续一次 `open&limit=1` 返回一个真实开放订单。前 3 个 fill 均 `fillBlock < decayStartBlock`，归类 exclusive，不进入公开竞争分母。
 
-## 2. 官方来源链接与合约基准
-- 官方部署：`https://developers.uniswap.org/docs/liquidity/uniswapx/deployments#robinhood-chain`
-- 官方 Filler FAQ：`https://developers.uniswap.org/docs/liquidity/uniswapx/filling/faq`
-- 官方 Dutch V3 指南：`https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains`
-- `V3DutchOrderReactor`: `0x000000007A1C8e570011EeDF86A2A35593013cBA`
-- `OrderQuoter` (仅用于订单验证/解析，非 AMM 报价): `0x00000000a3db63Df9078cBF3dF88B4CAdD5a7F58`
-- `Permit2`: `0x000000000022D473030F116dDEE9F6B43aC78BA3`
+## 证据方法
+- 响应原始字节、状态码、UTC、SHA256 与观察事件关联，均写外置 `onchain-research-data/gen/g008/`；分页字段未从当前 API schema/探测确认，不声称覆盖分页。
+- 发现与已知哈希轮询分别限速；总 API 上限 4 req/s。有效覆盖只累计间隔不超过 10 秒的成功观察点之间的 wall-clock；429、错误、超间隔显式记为不可用。无效/naive/past deadline 在网络调用前拒绝。
+- Dutch_V3 曲线按相对区块与 cosigner overrides 用整数规则解析；非零 base-fee adjustments 无证据时 UNKNOWN。[V3 reactor](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/V3DutchOrderReactor.sol) · [decay library](https://github.com/Uniswap/UniswapX/blob/main/src/lib/NonlinearDutchDecayLib.sol)
+- 路由只在 T007b watchlist + verified pool whitelist + allowlisted Uniswap V3 factory 的有界候选集搜索；native ETH 以 WETH 1:1 单位询价，未模拟 unwrap/转账。best 仅表示成功子集最小输入，不保证失败路线更差或全网最优。
+- 多输出按同 token/recipient raw obligation 聚合，不跨币种求和；共享池跨腿、税、gas 转换及执行成本未知时，成本/毛利/净利不声称为正。RPC QuoterV2 读固定当前区块；不是成交前历史报价。
+- API `FILLED` 不等于 Fill 证明；仅唯一匹配 BaseReactor `Fill` receipt 可认定实际 filler。[BaseReactor](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/BaseReactor.sol) · [events](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/ReactorEvents.sol)
 
-## 3. 核心字段与状态更新规则
-- **多输出腿无损隔离**：按输出腿独立保留 Token、数量与接收者，严禁跨币种混同求和。
-- **动态字段全量刷新**：已知订单按哈希轮询更新时，全量刷新 status、input、outputs、cosigner、tx/fill 字段，严格保留首次发现时间戳与标识，并递增观察计数。
+## 当前结果与状态
+- 真实 open 样本：5 条候选、1 条成功；best 成功路线输入 `532087713563998864668833` raw；gas token 与 net/gross profit 保持 UNKNOWN。
+- 真实 filled 样本经 hook + receipt：`PROVEN_ONCHAIN`，receipt block `84182068`，filler 与 exclusive filler 相符；timestamp 标 `API_REPORTED`。
+- 7 条历史候选样本曾 4 成功/3 失败；best 只限成功子集。离线验证 43 tests pass。
+- 12 小时采集尚未启动；有效时长不足 12 小时或有超限 gap 时不得称完成。待上级 review 后按明确 UTC deadline 有界运行；中断则保留 raw 并报告补采。

@@ -1089,4 +1089,15 @@ def test_malformed_http200_body_persisted_verbatim_with_status_200(tmp_path):
     assert err_file.read_bytes() == error_body
 
 
+def test_quote_fill_hook_explicitly_uses_injected_read_only_rpc_pool(tmp_path):
+    """Quote/fill integration is opt-in and is wired only to the supplied pool."""
+    pool = object()
+    collector = UniswapXResearchCollector(
+        data_dir=str(tmp_path),
+        rpc_pool=pool,
+        enable_quote_fill_hook=True,
+    )
+    assert type(collector.luna_hook).__name__ == "LunaQuoteFillHook"
+    assert collector.luna_hook.rpc_pool is pool
+    assert collector.luna_hook.data_dir == tmp_path.resolve()
 
