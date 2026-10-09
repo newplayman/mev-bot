@@ -57,10 +57,10 @@ def test_pool_json_structure_and_chain_id():
         assert "token=" not in url.lower()
         assert "secret=" not in url.lower()
 
-    # Ensure Alchemy has explicit opt_in=False and status UNKNOWN
+    # Explicit fallback permission does not enable Alchemy without runtime credentials/probes.
     alchemy = next(ep for ep in data["endpoints"] if ep.get("tier") == 2)
-    assert alchemy.get("opt_in") is False
-    assert alchemy.get("status") == "UNKNOWN"
+    assert alchemy.get("opt_in") is True
+    assert alchemy.get("status") == "DOCUMENTED_SUPPORT_RUNTIME_UNVERIFIED"
     assert "key_file_ref" not in alchemy
 
 
@@ -390,9 +390,9 @@ def test_secret_url_failure_sanitization():
 
 def test_alchemy_opt_in_and_unsupported_chain_gating():
     """Verify Alchemy endpoint requires explicit opt-in and chainId verification."""
-    # Case A: Env var is set, but opt_in is False (default) -> must stay UNKNOWN and disabled
-    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
-        pool = RhRpcPool(pacing_db=None, opt_in_alchemy=False)
+    # Case A: Explicitly configured opt-in still stays disabled when env credentials are absent.
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": ""}):
+        pool = RhRpcPool(pacing_db=None)
         alchemy_ep = next(ep for ep in pool.endpoints if ep.get("tier") == 2)
         assert alchemy_ep.get("enabled") is False
         assert alchemy_ep.get("status") == "UNKNOWN"
@@ -409,17 +409,100 @@ def test_alchemy_opt_in_and_unsupported_chain_gating():
             assert alchemy_ep.get("enabled") is False
             assert alchemy_ep.get("status") == "UNKNOWN"
 
-    # Case C: opt_in is True, endpoint returns correct chain 0x1237 -> verified and enabled
+    # Case C: identity alone is insufficient; an actual head read is required.
     mock_right_chain_resp = MagicMock()
     mock_right_chain_resp.read.return_value = b'{"jsonrpc": "2.0", "id": 1, "result": "0x1237"}'
     mock_right_chain_resp.__enter__.return_value = mock_right_chain_resp
+    mock_head_resp = MagicMock()
+    mock_head_resp.read.return_value = b'{"jsonrpc": "2.0", "id": 1, "result": "0x502d000"}'
+    mock_head_resp.__enter__.return_value = mock_head_resp
 
     with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
-        with patch("urllib.request.urlopen", return_value=mock_right_chain_resp):
+        with patch("urllib.request.urlopen", side_effect=[mock_right_chain_resp, mock_head_resp]):
             pool_verified = RhRpcPool(pacing_db=None, opt_in_alchemy=True)
             alchemy_ep = next(ep for ep in pool_verified.endpoints if ep.get("tier") == 2)
             assert alchemy_ep.get("enabled") is True
-            assert alchemy_ep.get("status") == "VERIFIED"
+            assert alchemy_ep.get("status") == "HEAD_VERIFIED"
+            assert alchemy_ep["capabilities"]["head_state"] is True
+            assert alchemy_ep["capabilities"]["archive_state"] is False
+            assert alchemy_ep["capabilities"]["eth_getLogs"] is False
+            assert pool_verified.stats["alchemy_probe_attempts"] == 2
+            assert pool_verified.stats["alchemy_probe_successes"] == 2
+            assert pool_verified.stats["alchemy_probe_reasons"] == {
+                "startup_capability_probe:eth_chainId": 1,
+                "startup_capability_probe:eth_blockNumber": 1,
+            }
+            _, head_candidates = pool_verified.get_candidate_endpoints("eth_blockNumber")
+            assert alchemy_ep in head_candidates
+            _, history_candidates = pool_verified.get_candidate_endpoints("eth_call", block_param="0x1")
+            assert alchemy_ep not in history_candidates
+            _, log_candidates = pool_verified.get_candidate_endpoints("eth_getLogs", span_blocks=1)
+            assert alchemy_ep not in log_candidates
+            _, receipt_candidates = pool_verified.get_candidate_endpoints("eth_getTransactionReceipt")
+            assert alchemy_ep not in receipt_candidates
+
+
+def test_unknown_string_capabilities_fail_closed():
+    """UNKNOWN strings are data and cannot pass archive/log capability gates."""
+    config = {
+        "chain_id": 4663,
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [{
+            "alias": "unknown_caps", "tier": 0, "priority": 1, "enabled": True,
+            "capabilities": {
+                "head_state": True, "eth_call": True, "archive_state": "UNKNOWN",
+                "eth_getLogs": "UNKNOWN", "max_getlogs_span": 5000,
+            },
+        }],
+    }
+    pool = RhRpcPool(config_dict=config, pacing_db=None)
+    _, history = pool.get_candidate_endpoints("eth_call", block_param="0x123")
+    _, logs = pool.get_candidate_endpoints("eth_getLogs", span_blocks=1)
+    assert history == []
+    assert logs == []
+
+
+def test_alchemy_metrics_count_only_actual_alchemy_use():
+    """Generic public failures do not inflate Alchemy attempts or its share."""
+    config = {
+        "chain_id": 4663,
+        "chain_id_hex": "0x1237",
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0, "max_retries": 0},
+        "endpoints": [
+            {"alias": "public_primary", "url": "https://public.example", "tier": 0,
+             "priority": 1, "rps": 5, "enabled": True,
+             "capabilities": {"head_state": True, "eth_chainId": True}},
+            {"alias": "rh_alchemy_lastresort", "url": "https://alchemy.example", "tier": 2,
+             "priority": 99, "rps": 5, "enabled": True,
+             "capabilities": {"head_state": True, "eth_chainId": True}},
+        ],
+    }
+    fail = urllib.error.URLError("public provider unavailable")
+    ok = MagicMock()
+    ok.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":"0x1237"}'
+    ok.__enter__.return_value = ok
+    head = MagicMock()
+    head.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":"0x502d000"}'
+    head.__enter__.return_value = head
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://alchemy.example"}):
+        with patch("urllib.request.urlopen", side_effect=[ok, head, fail, ok]):
+            pool = RhRpcPool(config_dict=config, pacing_db=None, opt_in_alchemy=True)
+            result = pool.request("eth_chainId")
+    assert result["result"] == "0x1237"
+    assert pool.stats["fallback_events"] == 1
+    assert pool.stats["alchemy_attempts"] == 1
+    assert pool.stats["alchemy_successes"] == 1
+    assert pool.stats["alchemy_attempt_reasons"] == {"after_URLError_str:public_primary": 1}
+    assert pool.get_alchemy_attempt_share() == 1.0
+
+    # A request that fails before Alchemy is reached counts only as a generic failure.
+    pool2 = RhRpcPool(config_dict={**config, "endpoints": [config["endpoints"][0]]}, pacing_db=None)
+    with patch("urllib.request.urlopen", side_effect=fail):
+        with pytest.raises(RuntimeError):
+            pool2.request("eth_chainId")
+    assert pool2.stats["fallback_events"] == 1
+    assert pool2.stats["alchemy_attempts"] == 0
+    assert pool2.get_alchemy_attempt_share() == 0.0
 
 
 def test_bounded_live_smoke():

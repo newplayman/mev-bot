@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared verified public HTTP RPC pool for Robinhood Chain (chainId 4663). Tier 0 = verified free public, Tier 1 = user key (env reference only), Tier 2 = last-resort fallback (Alchemy, explicit opt-in gated by chainId, currently UNKNOWN). Default rate is a conservative budget <=2.0 rps (hard cap <=5.0 rps). Research priority prefers Pocket/dRPC over official node to preserve production quota.",
+  "_doc": "Shared verified public HTTP RPC pool for Robinhood Chain (chainId 4663). Tier 0 = verified free public, Tier 1 = user key (env reference only), Tier 2 = last-resort Alchemy (explicit opt-in; env absent remains disabled; runtime head probe required; archive/log stay disabled absent actual probes). Alchemy documents Robinhood Mainnet support; account/runtime capability remains unverified. Default rate <=2.0 rps (hard cap <=5.0 rps).",
   "chain_id": 4663,
   "chain_id_hex": "0x1237",
   "name": "robinhood",
@@ -115,9 +115,9 @@
       "tier": 2,
       "role": "last_resort",
       "priority": 100,
-      "opt_in": false,
+      "opt_in": true,
       "enabled": false,
-      "status": "UNKNOWN",
+      "status": "DOCUMENTED_SUPPORT_RUNTIME_UNVERIFIED",
       "observed_latency_ms": null,
       "capabilities": {
         "head_state": "UNKNOWN",
@@ -125,7 +125,9 @@
         "eth_call": "UNKNOWN",
         "eth_getLogs": "UNKNOWN"
       },
-      "notes": "Alchemy RH support remains UNKNOWN. Requires explicit opt_in=true and chainId 4663 verification. Never auto-enabled by env existence. No secret files inspected."
+      "support_document": "https://www.alchemy.com/docs/reference/node-supported-chains",
+      "support_status": "DOCUMENTED_ROBINHOOD_MAINNET",
+      "notes": "Explicit fallback authorization is configured, but missing env keeps this disabled. Runtime requires chainId 4663 plus eth_blockNumber success. Archive state, eth_call, and getLogs remain unavailable until each capability has a real successful probe. Never scans secret files."
     }
   ],
   "rejected_candidates": [

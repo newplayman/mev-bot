@@ -360,6 +360,12 @@ class RhRpcPool:
             "fallback_reasons": {},  # reason -> count
             "endpoint_attempts": {},  # alias -> count
             "endpoint_successes": {},  # alias -> count
+            "alchemy_attempts": 0,
+            "alchemy_successes": 0,
+            "alchemy_attempt_reasons": {},  # sanitized reason -> count
+            "alchemy_probe_attempts": 0,
+            "alchemy_probe_successes": 0,
+            "alchemy_probe_reasons": {},  # startup capability probe -> count
         }
 
         # Check Alchemy configuration (explicit opt-in only)
@@ -391,18 +397,31 @@ class RhRpcPool:
                     continue
 
                 # Verify chainId before enabling
-                if self._verify_alchemy_chain(key_url):
+                if self._verify_alchemy_chain(key_url, ep["alias"]):
                     ep["_resolved_url"] = key_url
                     ep["enabled"] = True
-                    ep["status"] = "VERIFIED"
+                    ep["status"] = "HEAD_VERIFIED"
+                    caps = ep.setdefault("capabilities", {})
+                    # Only the methods actually probed here are enabled. UNKNOWN
+                    # strings and other truthy values never grant capabilities.
+                    caps["head_state"] = True
+                    caps["eth_chainId"] = True
+                    caps["archive_state"] = caps.get("archive_state") is True
+                    caps["eth_call"] = caps.get("eth_call") is True
+                    caps["eth_getLogs"] = caps.get("eth_getLogs") is True
                 else:
                     ep["_resolved_url"] = None
                     ep["enabled"] = False
                     ep["status"] = "UNKNOWN"
 
-    def _verify_alchemy_chain(self, url: str) -> bool:
-        """Verify chainId for Alchemy endpoint. Sanitizes errors."""
-        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_chainId", "params": []}).encode("utf-8")
+    def _alchemy_probe(self, url: str, alias: str, method: str) -> Optional[str]:
+        """Run one paced read-only Alchemy probe; return only a result string."""
+        probe_reason = f"startup_capability_probe:{method}"
+        self.pacer.wait_and_mark(alias, self.default_rps)
+        self.stats["alchemy_probe_attempts"] += 1
+        probe_reasons = self.stats["alchemy_probe_reasons"]
+        probe_reasons[probe_reason] = probe_reasons.get(probe_reason, 0) + 1
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": []}).encode("utf-8")
         req = urllib.request.Request(
             url,
             data=body,
@@ -411,9 +430,23 @@ class RhRpcPool:
         try:
             with urllib.request.urlopen(req, timeout=5.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            return str(data.get("result", "")).lower() == self.chain_id_hex
+            result = data.get("result")
+            if isinstance(result, str):
+                self.stats["alchemy_probe_successes"] += 1
+                return result
+            return None
         except Exception:
+            return None
+
+    def _verify_alchemy_chain(self, url: str, alias: str) -> bool:
+        """Require chain identity and an actual head read; never infer archive/log support."""
+        chain_id = self._alchemy_probe(url, alias, "eth_chainId")
+        if not chain_id or chain_id.lower() != self.chain_id_hex:
             return False
+        block_number = self._alchemy_probe(url, alias, "eth_blockNumber")
+        if not block_number or not re.fullmatch(r"0x[0-9a-fA-F]+", block_number):
+            return False
+        return True
 
     def is_method_allowed(self, method: str) -> bool:
         return method in ALLOWED_METHODS
@@ -464,13 +497,34 @@ class RhRpcPool:
 
             caps = ep.get("capabilities", {})
 
+            if ep.get("tier") == 2 and "alchemy" in ep.get("alias", "").lower():
+                alchemy_capability = {
+                    "eth_chainId": "eth_chainId",
+                    "eth_blockNumber": "head_state",
+                    "eth_call": "eth_call",
+                    "eth_getCode": "eth_call",
+                    "eth_getBalance": "eth_call",
+                    "eth_getLogs": "eth_getLogs",
+                    "eth_getTransactionReceipt": "eth_getTransactionReceipt",
+                    "eth_getTransactionByHash": "eth_getTransactionByHash",
+                    "eth_estimateGas": "eth_estimateGas",
+                }.get(method)
+                if alchemy_capability is None or caps.get(alchemy_capability) is not True:
+                    continue
+
+            # Capabilities must be literal True. Values like "UNKNOWN" are data,
+            # not permission to route a request.
+            if method == "eth_blockNumber" and caps.get("head_state") is not True:
+                continue
+            if method in ("eth_call", "eth_getCode", "eth_getBalance") and caps.get("eth_call") is not True:
+                continue
             # Historical state check
-            if is_historical and not caps.get("archive_state", False):
+            if is_historical and caps.get("archive_state") is not True:
                 continue
 
             # getLogs check
             if is_getlogs:
-                if not caps.get("eth_getLogs", False):
+                if caps.get("eth_getLogs") is not True:
                     continue
                 max_span = caps.get("max_getlogs_span", 0)
                 if req_span > max_span and max_span > 0:
@@ -549,6 +603,7 @@ class RhRpcPool:
 
         last_error = None
         cooldown_skipped_until = 0.0
+        prior_failures = []
         for ep in candidates:
             alias = ep["alias"]
             url = ep.get("_resolved_url") or ep.get("url")
@@ -566,7 +621,15 @@ class RhRpcPool:
             cooldown_until = self.pacer.get_cooldown_until(alias)
             if cooldown_until > time.time():
                 cooldown_skipped_until = max(cooldown_skipped_until, cooldown_until)
+                prior_failures.append("higher_priority_cooldown")
                 continue
+
+            is_alchemy = ep.get("tier") == 2 and "alchemy" in alias.lower()
+            if is_alchemy:
+                reason = "no_higher_priority_candidate" if not prior_failures else "after_" + ",".join(prior_failures)
+                self.stats["alchemy_attempts"] += 1
+                reasons = self.stats["alchemy_attempt_reasons"]
+                reasons[reason] = reasons.get(reason, 0) + 1
 
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
             req = urllib.request.Request(
@@ -587,10 +650,13 @@ class RhRpcPool:
                     self.record_cooldown(alias, sanitized_reason)
                     # Provider messages may echo credential-bearing URLs or request data.
                     last_error = f"RPC error {err_code} on {alias}"
+                    prior_failures.append(f"{alias}:rpc_error_{err_code}")
                     continue
 
                 self.record_success(alias)
                 self.stats["successful_requests"] += 1
+                if is_alchemy:
+                    self.stats["alchemy_successes"] += 1
                 return data
 
             except urllib.error.HTTPError as e:
@@ -598,11 +664,13 @@ class RhRpcPool:
                 reason = f"http_{e.code}:{alias}"
                 self.record_cooldown(alias, reason, is_429=is_429)
                 last_error = f"HTTP {e.code} on {alias}"
+                prior_failures.append(f"{alias}:http_{e.code}")
                 continue
             except Exception as e:
                 reason = sanitize_exception(e, alias)
                 self.record_cooldown(alias, reason)
                 last_error = reason
+                prior_failures.append(reason)
                 continue
 
         if last_error is None and cooldown_skipped_until:
@@ -613,11 +681,16 @@ class RhRpcPool:
         raise RuntimeError(f"All candidate endpoints failed for {method}. Last error: {last_error}")
 
     def get_fallback_share(self) -> float:
-        """Calculate fallback share ratio. Returns 0.0 if total requests is 0."""
+        """Legacy generic endpoint-failure events per request; this is not Alchemy usage."""
         total = self.stats["total_requests"]
         if total == 0:
             return 0.0
         return self.stats["fallback_events"] / float(total)
+
+    def get_alchemy_attempt_share(self) -> float:
+        """Alchemy RPC attempts per logical request (may exceed 1 with retries)."""
+        total = self.stats["total_requests"]
+        return self.stats["alchemy_attempts"] / float(total) if total else 0.0
 
 
 def main():
