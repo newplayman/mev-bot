@@ -132,22 +132,60 @@ def _optional_int(value: Any, base: int | None = None) -> int | None:
     return None
 
 
-def _prediction_qualification(doc: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+def _prediction_qualification(doc: dict[str, Any], *, allow_legacy_t008: bool = False) -> tuple[dict[str, Any] | None, str | None]:
     if doc.get("kind") != "simulation_result":
         return None, "unexpected_prediction_record_kind"
     result = doc.get("result")
     if not isinstance(result, dict) or result.get("schema") != BLOCK_OUTPUT_SCHEMA:
         return None, "missing_rust_block_output_schema"
-    mode = str(doc.get("mode") or result.get("mode") or "").upper()
-    if mode in ("COLD", "BACKGROUND") or doc.get("worker") == "background":
+
+    # Strict T009 mode gating: support mode and execution_mode, reject conflicts, require HOT
+    doc_mode = doc.get("mode")
+    doc_exec_mode = doc.get("execution_mode")
+    res_mode = result.get("mode") if isinstance(result, dict) else None
+    res_exec_mode = result.get("execution_mode") if isinstance(result, dict) else None
+
+    modes_seen = [str(m).strip().upper() for m in (doc_mode, res_mode) if m is not None and not isinstance(m, bool) and str(m).strip()]
+    exec_modes_seen = [str(m).strip().upper() for m in (doc_exec_mode, res_exec_mode) if m is not None and not isinstance(m, bool) and str(m).strip()]
+
+    all_mode_tokens = set(modes_seen + exec_modes_seen)
+    if len(all_mode_tokens) > 1:
+        return None, "mode_and_execution_mode_conflict"
+
+    if not all_mode_tokens:
+        if not allow_legacy_t008:
+            return None, "missing_execution_mode_field"
+        effective_mode = "HOT"
+    else:
+        effective_mode = next(iter(all_mode_tokens))
+
+    if effective_mode != "HOT":
+        if effective_mode in ("COLD", "BACKGROUND") or doc.get("worker") == "background":
+            return None, "cold_or_background_worker_record"
+        return None, "unknown_execution_mode"
+
+    if doc.get("worker") == "background":
         return None, "cold_or_background_worker_record"
-    hot_rpc = doc.get("hot_path_rpc_calls")
-    if hot_rpc is None and isinstance(result, dict):
-        hot_rpc = result.get("hot_path_rpc_calls")
-    if hot_rpc is None and isinstance(result.get("qualification"), dict):
-        hot_rpc = result["qualification"].get("hot_path_rpc_calls")
-    if hot_rpc is not None and hot_rpc != 0:
-        return None, "hot_path_rpc_calls_nonzero"
+
+    # Strict T009 hot_path_rpc_calls gating: must be true int 0, reject bool, None, missing, non-zero
+    hot_rpc_found = False
+    hot_rpc_val: Any = None
+    for src in (doc, result, result.get("qualification") if isinstance(result, dict) else None):
+        if isinstance(src, dict) and "hot_path_rpc_calls" in src:
+            hot_rpc_val = src["hot_path_rpc_calls"]
+            hot_rpc_found = True
+            break
+
+    if not hot_rpc_found or hot_rpc_val is None:
+        if not allow_legacy_t008:
+            return None, "missing_hot_path_rpc_calls"
+    else:
+        if isinstance(hot_rpc_val, bool):
+            return None, "hot_path_rpc_calls_invalid_bool"
+        if not isinstance(hot_rpc_val, int):
+            return None, "hot_path_rpc_calls_invalid_type"
+        if hot_rpc_val != 0:
+            return None, "hot_path_rpc_calls_nonzero"
     if (
         doc.get("status") != "QUALIFIED_BLOCK_PREDICTION"
         or doc.get("qualified") is not True
@@ -238,7 +276,8 @@ def _parse_predicted_log(log: Any, tx_hash: str, block_number: int, ordinal: int
 
 
 class QualifiedCaptureAnalyzer:
-    def __init__(self) -> None:
+    def __init__(self, *, allow_legacy_t008: bool = False) -> None:
+        self.allow_legacy_t008 = allow_legacy_t008
         self.ready_ns: int | None = None
         self.end_ns: int | None = None
         self.end_status: str | None = None
@@ -248,6 +287,7 @@ class QualifiedCaptureAnalyzer:
         self.whitelist_v2v3: set[str] | None = None
         self.whitelist_v4: set[str] | None = None
         self.whitelist_complete = False
+        self.candidate_feed_source: dict[int, int] = {}
         self.predictions: dict[int, dict[str, Any]] = {}
         self.conflicting_predictions: set[int] = set()
         self.unqualified_blocks: dict[int, dict[str, Any]] = {}
@@ -265,8 +305,27 @@ class QualifiedCaptureAnalyzer:
             self.summary_clean = doc.get("input_closed") is True and isinstance(result, dict) and result.get("early_pipe_close") is False
         elif doc.get("kind") == "collector_exit":
             self.successful_exit = doc.get("successful") is True
+        elif doc.get("kind") == "causal_input_candidate":
+            mapping = doc.get("mapping")
+            child = doc.get("child_header_known_fields")
+            feed_source = _mono(doc.get("feed_source_mono_ns"))
+            if (
+                isinstance(mapping, dict)
+                and mapping.get("locked_before_feed") is True
+                and feed_source is not None
+            ):
+                child_number = _optional_int(child.get("number")) if isinstance(child, dict) else None
+                if child_number is None and isinstance(doc.get("parent_anchor"), dict):
+                    p_num = _optional_int(doc["parent_anchor"].get("number"))
+                    if p_num is not None:
+                        child_number = p_num + 1
+                if child_number is not None:
+                    if child_number not in self.candidate_feed_source:
+                        self.candidate_feed_source[child_number] = feed_source
+                    else:
+                        self.candidate_feed_source[child_number] = min(self.candidate_feed_source[child_number], feed_source)
         if doc.get("kind") == "simulation_result":
-            candidate, rejected = _prediction_qualification(doc)
+            candidate, rejected = _prediction_qualification(doc, allow_legacy_t008=self.allow_legacy_t008)
             if candidate is None:
                 self.rejected_predictions[rejected or "unknown"] += 1
                 result = doc.get("result")
@@ -440,8 +499,10 @@ class QualifiedCaptureAnalyzer:
                 pred_done = self.predictions[block_num]["prediction_done_ns"]
                 feed_received = self.predictions[block_num]["feed_received_mono_ns"]
                 actual_mono = actual_row["mono_ns"]
+                feed_source_mono = self.candidate_feed_source.get(block_num)
                 net_ms = (actual_mono - pred_done) / 1_000_000 if actual_mono is not None else None
                 feedlead_ms = (actual_mono - feed_received) / 1_000_000 if (actual_mono is not None and feed_received is not None) else None
+                source_feedlead_ms = (actual_mono - feed_source_mono) / 1_000_000 if (actual_mono is not None and feed_source_mono is not None) else None
                 matched.append({
                     "key": key,
                     "block_number": block_num,
@@ -449,6 +510,7 @@ class QualifiedCaptureAnalyzer:
                     "payload_exact": True,
                     "net_ms": net_ms,
                     "feedlead_ms": feedlead_ms,
+                    "source_feedlead_ms": source_feedlead_ms,
                 })
             else:
                 mismatches.append({"key": key, "status": "PAYLOAD_MISMATCH", "pool_type": pred["pool_type"], "predicted_topics": pred["topics"], "actual_topics": actual_row["topics"], "predicted_data": pred["data"], "actual_data": actual_row["data"]})
@@ -459,28 +521,76 @@ class QualifiedCaptureAnalyzer:
             if row.get("conflicted"):
                 mismatches.append({"key": (row["block_number"], row["tx_hash"], row["pool_key"], row["topics"][0], row["log_index"]), "status": "CONFLICTING_ACTUAL_LOG_IDENTITY", "pool_type": row["pool_type"]})
 
-        # Slow cluster analysis: blocks with at least one whitelisted actual log arrival >= 100ms after feed arrival
+        # Full-window slow cluster analysis across all ready-window actual blocks.
+        # Uses causal_input_candidate raw source CLOCK_MONOTONIC ns, not Rust handling mono.
+        # Unknown feed blocks cannot be assumed to be fast.
+        ready_actual_blocks = set(r["block_number"] for r in capture_actual)
         slow_cluster_blocks: set[int] = set()
-        for number in qualified_blocks:
-            feed_received = self.predictions[number]["feed_received_mono_ns"]
-            block_actuals = [r for r in actual_in_scope if r["block_number"] == number and not r.get("conflicted")]
-            for a_row in block_actuals:
-                if a_row.get("mono_ns") is not None and feed_received is not None:
-                    if (a_row["mono_ns"] - feed_received) >= 100_000_000:
-                        slow_cluster_blocks.add(number)
-                        break
+        fast_cluster_blocks: set[int] = set()
+        unknown_feed_blocks: set[int] = set()
 
-        sc_all_matched = [m for m in matched if m.get("block_number") in slow_cluster_blocks and m.get("net_ms") is not None]
+        for number in ready_actual_blocks:
+            feed_source_mono = self.candidate_feed_source.get(number)
+            if feed_source_mono is None:
+                unknown_feed_blocks.add(number)
+                continue
+            block_actuals = [r for r in capture_actual if r["block_number"] == number and not r.get("conflicted")]
+            is_slow = False
+            for a_row in block_actuals:
+                mono = a_row.get("mono_ns")
+                if mono is not None and (mono - feed_source_mono) >= 100_000_000:
+                    is_slow = True
+                    break
+            if is_slow:
+                slow_cluster_blocks.add(number)
+            else:
+                fast_cluster_blocks.add(number)
+
+        total_slow_cluster_blocks = len(slow_cluster_blocks)
+        covered_slow_blocks = slow_cluster_blocks & qualified_blocks
+        missed_slow_blocks = slow_cluster_blocks - qualified_blocks
+        block_coverage_rate = len(covered_slow_blocks) / total_slow_cluster_blocks if total_slow_cluster_blocks > 0 else None
+
+        slow_actual_logs = [r for r in capture_actual if r["block_number"] in slow_cluster_blocks and not r.get("conflicted")]
+        slow_actual_logs_total = len(slow_actual_logs)
+        slow_actual_logs_in_qualified = len([r for r in slow_actual_logs if r["block_number"] in qualified_blocks])
+        slow_exact_matches = len([m for m in matched if m["block_number"] in slow_cluster_blocks])
+        slow_event_coverage_rate = slow_exact_matches / slow_actual_logs_total if slow_actual_logs_total > 0 else None
+
+        sc_all_matched = [m for m in matched if m.get("block_number") in covered_slow_blocks and m.get("net_ms") is not None]
         sc_all_nets = [m["net_ms"] for m in sc_all_matched]
         sc_all_stats = _stats(sc_all_nets)
 
-        sc_ge100_matched = [m for m in sc_all_matched if m.get("feedlead_ms") is not None and m["feedlead_ms"] >= 100.0]
+        sc_ge100_matched = [m for m in sc_all_matched if m.get("source_feedlead_ms") is not None and m["source_feedlead_ms"] >= 100.0]
         sc_ge100_nets = [m["net_ms"] for m in sc_ge100_matched]
         sc_ge100_stats = _stats(sc_ge100_nets)
 
         slow_cluster_analysis = {
-            "definition": "block containing at least one whitelisted actual log with logs_arrival_mono - feed_arrival_mono >= 100ms",
-            "slow_cluster_block_count": len(slow_cluster_blocks),
+            "definition": "block containing at least one whitelisted actual log with (actual_log_mono_ns - raw_feed_source_mono_ns) >= 100_000_000 (100ms)",
+            "classification": {
+                "ready_window_actual_blocks_total": len(ready_actual_blocks),
+                "slow_cluster_blocks_total": total_slow_cluster_blocks,
+                "fast_cluster_blocks_total": len(fast_cluster_blocks),
+                "unknown_feed_blocks_total": len(unknown_feed_blocks),
+                "unknown_feed_rule": "blocks without causal_input_candidate raw feed source are classified as unknown_feed, never fast",
+            },
+            "slow_cluster_coverage": {
+                "total_slow_cluster_blocks": total_slow_cluster_blocks,
+                "covered_slow_cluster_blocks": len(covered_slow_blocks),
+                "missed_slow_cluster_blocks": len(missed_slow_blocks),
+                "block_coverage_rate": block_coverage_rate,
+                "slow_cluster_actual_logs_total": slow_actual_logs_total,
+                "slow_cluster_actual_logs_in_qualified_blocks": slow_actual_logs_in_qualified,
+                "slow_cluster_exact_matches": slow_exact_matches,
+                "event_coverage_rate": slow_event_coverage_rate,
+            },
+            "qualified_slow_cluster_net": {
+                "all_events_in_slow_clusters": sc_all_stats,
+                "ge_100ms_events_only": sc_ge100_stats,
+            },
+            "slow_cluster_block_count": total_slow_cluster_blocks,
+            "covered_slow_cluster_block_count": len(covered_slow_blocks),
+            "missed_slow_cluster_block_count": len(missed_slow_blocks),
             "all_events_in_slow_clusters": sc_all_stats,
             "ge_100ms_events_only": sc_ge100_stats,
         }
@@ -649,12 +759,12 @@ def _read_gzip(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
         raise CaptureError(f"gzip did not validate to EOF: {type(exc).__name__}: {exc}") from exc
 
 
-def analyze(path: Path, out_dir: Path) -> dict[str, Any]:
+def analyze(path: Path, out_dir: Path, *, allow_legacy_t008: bool = False) -> dict[str, Any]:
     if path.suffix != ".gz":
         raise CaptureError("only completed gzip captures are accepted")
     before_size = path.stat().st_size
     before_sha = _sha256(path)
-    analyzer = QualifiedCaptureAnalyzer()
+    analyzer = QualifiedCaptureAnalyzer(allow_legacy_t008=allow_legacy_t008)
     for line_no, row in _read_gzip(path):
         analyzer.consume(line_no, row)
     after_sha = _sha256(path)
@@ -683,9 +793,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--allow-legacy-t008", action="store_true", help="Allow legacy T008 records lacking explicit mode field")
     args = parser.parse_args(argv)
     try:
-        analyze(args.input, args.out_dir)
+        analyze(args.input, args.out_dir, allow_legacy_t008=args.allow_legacy_t008)
     except (CaptureError, OSError, ValueError) as exc:
         print(json.dumps({"status": "INPUT_REJECTED", "reason": str(exc)}), file=sys.stderr)
         return 2
