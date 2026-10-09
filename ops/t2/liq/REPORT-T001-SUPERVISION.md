@@ -1,0 +1,16 @@
+[DONE] 本轮有界监督与自动报告发布已启动；19:34Z/21:07Z实际结果尚待到点，不声称完成采样。
+- 核对UTC：2026-10-09 17:35:16Z；根实际ps核采样PID16416/publisher26644均Ss，原预测器24301保持运行。
+- 三级新luna-medium flow_l2_supervision，隔离branch liq/flow-l2-supervision，HEAD334cfd4cbcf03f32dacf896c44a348e3a2b69911 clean。
+- 采样会话14848；发布会话45618；只管理本轮自建监督进程，不停/重启任何原研究进程。
+- 19:34Z：读取本地T8既有数据，发布REPORT-T001-FLOW-1934.md；不新增RPC/feed，不把本地0观测冒链上0。
+- 21:07Z：仅SSH读取指定Ohio L2研究目录/PID3666539/原heartbeat及有界观察JSONL，发布REPORT-T001-L2-FINAL.md。
+- 采样/发布硬截止21:10Z，不新增cron/systemd/任何系统配置，报告<=20行并追加本线状态板表格行、t2-notify。
+- 外置原始日志：/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-flow-l2-supervision-20261009-v3/{supervision,publisher}.jsonl。
+- 脚本：/Volumes/My Passport/Local-Migrations/wt-liq-flow-l2-supervision/ops/t2/liq/flow_l2_supervision.py与flow_l2_publish_wrapper.py。
+- helper SHA25a85278a7e4c46c3de416ac4953bd30537258b298d02cdd62c5642893921fba；publisher SHA44b3330ef92121df1cfe5c1985676668b870ddc06d1bcaf0db420f360798498a。
+- fake缺源/坏SSH/坏schema演练原报告已根读取，均BLOCKED/UNKNOWN；非真实采样、不作实际结果或早发通知。
+- 演练路径：TMPDIR/liq-flow-l2-supervision-fake-20261009；首次nohup15140、旧wrapper25989失败历史保留，无原始数据删除。
+- wsNET连续24h全窗coverage目前UNKNOWN；原watch27887退出/原日志仅13:33:57，不能触发R015。
+- 首轮L2健康（三级17:10:20只读）：PID活，heartbeat17:10:16/loops156/157/RPC5806/429=0；净收益UNKNOWN。
+- R015 C2 NOT_ACCEPTED、L1 NOT_READY；不重跑、不续传、不自行armed/部署/交易/真钱签名。
+- R0121bef0802离线已交；R011B磁盘90%闸门阻断，0上传/无engine执行，报告另列。

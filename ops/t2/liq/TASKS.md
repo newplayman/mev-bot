@@ -144,3 +144,9 @@ R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery 
 2026-10-09 17:26:49Z 第五独立9b3dd62a clean/61PASS/全B-M通过；1个fake DNS cleanup semaphore warning，新luna-medium r012_test_sync仅测试同步，10min，生产SHA不变，warnings-as-error复验。
 
 2026-10-09 17:29:11Z R012完成：全B/M第五独立PASS，测试同步61(-Werror)无warning/父本线2PASS，仅7文件合入1bef0802；代码交付不等于liveREADY，R015冻结保持。
+
+| R011B-ACTUAL | 新luna-medium r011b_compute_gate | 一级R011B指定medium；R012已完成后的后继，版本/零网/磁盘闸门先核 | liq/r011b-actual | 进行中 | 2026-10-09 17:30:18Z开始，20min，Ohio根>85%即禁写/重活；PXX不可证则UNKNOWN |
+
+2026-10-09 17:32:02Z R011B磁盘阻塞：独立3feaa3c4 clean，真实gate SSHexit1/root90%/无data，根已读原stdoutTMPDIR/r011b-ohio-df-gate-20261010.txt；0上传/无engine执行，PXX UNKNOWN。不清理、不自行扩权。
+
+2026-10-09 17:35:16Z 本轮监督采样16416/session14848、发布26644/session45618实际存活；代码334cfd4c clean，fake坏源/SSH/schema已根核BLOCKED/UNKNOWN；19:34与21:07自动report+status+notify，21:10硬止，详REPORT-T001-SUPERVISION.md，时点结果尚待产生。
