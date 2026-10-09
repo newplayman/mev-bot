@@ -1,0 +1,27 @@
+{
+  "checked_utc": "2026-10-09 21:14:44Z",
+  "lock_path": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_daemon.lock",
+  "recorded_pid": "7542",
+  "recorded_pid_ps": "7542  5562 Ss+  02:18 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+  "flock_available": false,
+  "flock_errno": 35,
+  "lock_file_not_deleted_or_modified": true,
+  "earlier_observation": {
+    "pid": 7001,
+    "alive": false,
+    "flock_available": true
+  },
+  "identified_sample_process": {
+    "pid": 7542,
+    "parent": 5562,
+    "module": "bot.liq_wsnet.traffic_monitor",
+    "onchain": true,
+    "watch": false,
+    "output": "TMPDIR/r017_evidence/sample_snapshot.json",
+    "state": "TMPDIR/r017_evidence/state.json"
+  },
+  "repair_pid": 5555,
+  "repair_session": 76533,
+  "candidate_frozen": false,
+  "continuous_daemon_started_by_root": false
+}
