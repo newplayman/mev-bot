@@ -38,6 +38,7 @@ ALLOWED_METHODS = frozenset({
     "eth_getBalance",
     "eth_getTransactionReceipt",
     "eth_getTransactionByHash",
+    "eth_getBlockByNumber",
     "eth_estimateGas",
 })
 
@@ -591,8 +592,10 @@ class RhRpcPool:
 
         # Determine required capabilities
         is_historical = False
-        if method in ("eth_call", "eth_getBalance", "eth_getCode", "eth_getStorageAt"):
+        if method in ("eth_call", "eth_getBalance", "eth_getCode", "eth_getStorageAt", "eth_getBlockByNumber"):
             target_block = block_param
+            if method == "eth_getBlockByNumber" and params:
+                target_block = params[0]
             if target_block is None and params and len(params) > 1:
                 target_block = params[1]
             if target_block and isinstance(target_block, str) and target_block not in ("latest", "pending"):
@@ -639,6 +642,8 @@ class RhRpcPool:
             # Capabilities must be literal True. Values like "UNKNOWN" are data,
             # not permission to route a request.
             if method == "eth_blockNumber" and caps.get("head_state") is not True:
+                continue
+            if method == "eth_getBlockByNumber" and not is_historical and caps.get("head_state") is not True:
                 continue
             if method in ("eth_call", "eth_getCode", "eth_getBalance") and caps.get("eth_call") is not True:
                 continue

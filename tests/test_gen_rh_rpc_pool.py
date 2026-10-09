@@ -69,7 +69,7 @@ def test_method_allowlist():
     """Verify method allowlist accepts safe read-only methods and rejects non-whitelisted."""
     pool = RhRpcPool(pacing_db=None)
 
-    for method in ["eth_blockNumber", "eth_call", "eth_getCode", "eth_getLogs", "eth_chainId"]:
+    for method in ["eth_blockNumber", "eth_call", "eth_getCode", "eth_getLogs", "eth_chainId", "eth_getBlockByNumber"]:
         assert pool.is_method_allowed(method) is True
 
     disallowed = ["eth_sendRawTransaction", "personal_sign", "debug_traceTransaction", "admin_nodeInfo"]
@@ -91,6 +91,20 @@ def test_capability_filtering_and_priority():
     assert "rh_official" not in hist_aliases
     assert "rh_blxr" not in hist_aliases
     assert hist_aliases.index("rh_pocket") < hist_aliases.index("rh_drpc")
+
+    # 1b. A receipt block header at an explicit height requires archive capability.
+    _, header_hist = pool.get_candidate_endpoints("eth_getBlockByNumber", params=[hex(83000000), False])
+    header_hist_aliases = [ep["alias"] for ep in header_hist]
+    assert "rh_pocket" in header_hist_aliases
+    assert "rh_drpc" in header_hist_aliases
+    assert "rh_official" not in header_hist_aliases
+    assert "rh_blxr" not in header_hist_aliases
+
+    # A current header can use ordinary head-capable endpoints.
+    _, header_head = pool.get_candidate_endpoints("eth_getBlockByNumber", params=["latest", False])
+    header_head_aliases = [ep["alias"] for ep in header_head]
+    assert "rh_official" in header_head_aliases
+    assert "rh_blxr" in header_head_aliases
 
     # 2. Latest head request allows official and blxr
     capable_head, active_head = pool.get_candidate_endpoints("eth_blockNumber")
@@ -125,6 +139,8 @@ def test_no_capable_endpoint_raises_without_rpc():
     with patch("urllib.request.urlopen") as mock_url:
         with pytest.raises(NoCapableEndpointError, match="archive_state or getLogs span mismatch"):
             pool.request("eth_call", block_param=hex(83000000))
+        with pytest.raises(NoCapableEndpointError, match="archive_state or getLogs span mismatch"):
+            pool.request("eth_getBlockByNumber", [hex(83000000), False])
         assert mock_url.call_count == 0
 
 
