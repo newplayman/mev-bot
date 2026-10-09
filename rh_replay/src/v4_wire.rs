@@ -367,7 +367,7 @@ pub struct V4DataBoundaryDeclaration {
     pub liquidity: String,
     pub tick_state: String,
     pub runtime_hash: String,
-    pub delayed_feed_only: bool,
+    pub historical_static_topology_source: String,
     pub candidate_topology_exists_not_equal_to_qualified_quote: bool,
 }
 
@@ -443,9 +443,240 @@ pub fn run_v4_offline_diagnostics(
             liquidity: "ABSENT_NOT_FABRICATED".to_string(),
             tick_state: "ABSENT_NOT_FABRICATED".to_string(),
             runtime_hash: "ABSENT_NOT_FABRICATED".to_string(),
-            delayed_feed_only: true,
+            historical_static_topology_source: "HISTORICAL_STATIC_TOPOLOGY_G7_BASIS_NOT_FEED_SAMPLE".to_string(),
             candidate_topology_exists_not_equal_to_qualified_quote: true,
         },
         limitation_note: "Historical fee is metadata only; runtime slot0/ticks/liquidity absent; candidate topology exists != qualified quote or same-block discovery".to_string(),
     }
 }
+
+/// Single replay match record for one historical transaction.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoricalReplayTxRecord {
+    pub tx_hash: String,
+    pub block_number: u64,
+    pub rank: usize,
+    pub touched_pools: Vec<String>,
+    pub rust_call_status: String,
+    pub matched_route_canonical_keys: Vec<String>,
+    pub matched_candidate_count: usize,
+    pub latency_nanos: u64,
+}
+
+/// Non-percentile-of-percentile latency statistics computed directly across all raw samples.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReplayLatencyStats {
+    pub total_samples: usize,
+    pub p50_nanos: u64,
+    pub p99_nanos: u64,
+    pub min_nanos: u64,
+    pub max_nanos: u64,
+    pub mean_nanos: f64,
+}
+
+/// Full summary of historical touched-pool discovery replay on top-3 pool sets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HistoricalDiscoveryReplaySummary {
+    pub replay_nature: String,
+    pub canonical_discovery_rate: String,
+    pub top_sets_evaluated: usize,
+    pub total_transactions_evaluated: usize,
+    pub total_rust_calls: usize,
+    pub matched_transactions_count: usize,
+    pub unmatched_transactions_count: usize,
+    pub unsupported_or_missing_input_count: usize,
+    pub latency_stats: ReplayLatencyStats,
+    pub latency_samples_nanos: Vec<u64>,
+    pub transactions_records: Vec<HistoricalReplayTxRecord>,
+    pub limitation_note: String,
+}
+
+/// Combined execution output for CLI serialization.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct V4CliExecutionOutput {
+    pub v4_static_diagnostic: V4DiagnosticSummary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub historical_discovery_replay: Option<HistoricalDiscoveryReplaySummary>,
+}
+
+/// Runs historical touched-pool discovery replay over the top-3 pool sets in RANKING_FINAL_VERIFIED.json.
+///
+/// Constraints strictly maintained:
+/// - Receipts-conditioned historical topology reachability, NOT forward same-block discovery.
+/// - Canonical discovery rate explicitly reported as "UNKNOWN".
+/// - Bounded strictly to <= 3 top pool sets, no full corpus re-scan.
+/// - Latency percentiles computed directly from flat raw samples (no percentile-of-percentile).
+pub fn run_historical_top3_discovery_replay(
+    ranking_json_str: &str,
+    pool_metas: &HashMap<PoolId, PoolMeta>,
+) -> Result<HistoricalDiscoveryReplaySummary, V4WireError> {
+    let graph = ThreeLegTokenGraph::build(pool_metas);
+
+    let root: serde_json::Value = serde_json::from_str(ranking_json_str)
+        .map_err(|e| V4WireError::JsonParseError(e.to_string()))?;
+
+    let top_sets = root
+        .get("top_exact_pool_sets_global")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| V4WireError::MissingField("top_exact_pool_sets_global".to_string()))?;
+
+    let mut tx_records = Vec::new();
+    let mut latency_samples = Vec::new();
+    let mut total_rust_calls = 0usize;
+    let mut matched_count = 0usize;
+    let mut unmatched_count = 0usize;
+    let mut unsupported_count = 0usize;
+
+    // Strictly bounded to <= 3 top sets
+    let sets_to_eval = top_sets.iter().take(3);
+    let mut sets_evaluated_count = 0usize;
+
+    for (set_idx, set_val) in sets_to_eval.enumerate() {
+        sets_evaluated_count += 1;
+        let rank = set_val.get("rank").and_then(|r| r.as_u64()).unwrap_or((set_idx + 1) as u64) as usize;
+
+        let txs = match set_val.get("transactions").and_then(|t| t.as_array()) {
+            Some(arr) => arr,
+            None => continue,
+        };
+
+        for tx_val in txs {
+            let tx_hash = tx_val
+                .get("tx_hash")
+                .and_then(|h| h.as_str())
+                .unwrap_or("")
+                .to_string();
+
+            let block_number = tx_val
+                .get("block_number")
+                .and_then(|b| {
+                    if let Some(n) = b.as_u64() {
+                        Some(n)
+                    } else if let Some(s) = b.as_str() {
+                        s.parse::<u64>().ok()
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(0);
+
+            // Extract touched pool identifiers
+            let mut touched_pool_ids = HashSet::new();
+            let mut touched_pool_strings = Vec::new();
+            let mut has_unsupported = false;
+
+            if let Some(pool_order) = tx_val.get("pool_order").and_then(|p| p.as_array()) {
+                for p in pool_order {
+                    if let Some(p_str) = p.as_str() {
+                        touched_pool_strings.push(p_str.to_string());
+                        match parse_v4_pool_id_strict(p_str) {
+                            Ok(pid) => {
+                                if !pool_metas.contains_key(&pid) {
+                                    has_unsupported = true;
+                                }
+                                touched_pool_ids.insert(pid);
+                            }
+                            Err(_) => {
+                                has_unsupported = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if has_unsupported || touched_pool_ids.is_empty() {
+                unsupported_count += 1;
+                tx_records.push(HistoricalReplayTxRecord {
+                    tx_hash,
+                    block_number,
+                    rank,
+                    touched_pools: touched_pool_strings,
+                    rust_call_status: "UNSUPPORTED_OR_UNKNOWN_POOL".to_string(),
+                    matched_route_canonical_keys: Vec::new(),
+                    matched_candidate_count: 0,
+                    latency_nanos: 0,
+                });
+                continue;
+            }
+
+            // Real single-call invocation into Rust graph touched-closure enumerator
+            let start = std::time::Instant::now();
+            let enum_res = graph.enumerate_touched_cycles(&touched_pool_ids, 100);
+            let elapsed_nanos = start.elapsed().as_nanos() as u64;
+
+            total_rust_calls += 1;
+            latency_samples.push(elapsed_nanos);
+
+            // Match candidate routes: routes whose set of pools equals the touched pool set
+            let mut matched_canonical_keys = Vec::new();
+            for cand in &enum_res.candidates {
+                let cand_set: HashSet<PoolId> = cand.pools.iter().copied().collect();
+                if cand_set == touched_pool_ids {
+                    matched_canonical_keys.push(cand.canonical_key.clone());
+                }
+            }
+            matched_canonical_keys.sort();
+            matched_canonical_keys.dedup();
+
+            let matched = !matched_canonical_keys.is_empty();
+            if matched {
+                matched_count += 1;
+            } else {
+                unmatched_count += 1;
+            }
+
+            tx_records.push(HistoricalReplayTxRecord {
+                tx_hash,
+                block_number,
+                rank,
+                touched_pools: touched_pool_strings,
+                rust_call_status: "SUCCESS".to_string(),
+                matched_route_canonical_keys: matched_canonical_keys.clone(),
+                matched_candidate_count: matched_canonical_keys.len(),
+                latency_nanos: elapsed_nanos,
+            });
+        }
+    }
+
+    // Compute non-percentile-of-percentile latency stats directly from raw samples
+    let (p50_nanos, p99_nanos, min_nanos, max_nanos, mean_nanos) = if latency_samples.is_empty() {
+        (0, 0, 0, 0, 0.0)
+    } else {
+        let mut sorted = latency_samples.clone();
+        sorted.sort_unstable();
+        let n = sorted.len();
+        let p50 = sorted[n * 50 / 100];
+        let p99_idx = ((n as f64 * 0.99).ceil() as usize).min(n) - 1;
+        let p99 = sorted[p99_idx];
+        let min_val = sorted[0];
+        let max_val = sorted[n - 1];
+        let sum: u64 = sorted.iter().sum();
+        let mean = sum as f64 / n as f64;
+        (p50, p99, min_val, max_val, mean)
+    };
+
+    let latency_stats = ReplayLatencyStats {
+        total_samples: latency_samples.len(),
+        p50_nanos,
+        p99_nanos,
+        min_nanos,
+        max_nanos,
+        mean_nanos,
+    };
+
+    Ok(HistoricalDiscoveryReplaySummary {
+        replay_nature: "RECEIPT_CONDITIONED_HISTORICAL_TOPOLOGY_REACHABILITY".to_string(),
+        canonical_discovery_rate: "UNKNOWN".to_string(),
+        top_sets_evaluated: sets_evaluated_count,
+        total_transactions_evaluated: tx_records.len(),
+        total_rust_calls,
+        matched_transactions_count: matched_count,
+        unmatched_transactions_count: unmatched_count,
+        unsupported_or_missing_input_count: unsupported_count,
+        latency_stats,
+        latency_samples_nanos: latency_samples,
+        transactions_records: tx_records,
+        limitation_note: "Receipt-conditioned offline reachability only. Proves that touched pool closure yields valid candidate routes in Rust graph. Does NOT prove forward same-block or qb1 discovery. Canonical discovery rate remains UNKNOWN.".to_string(),
+    })
+}
+

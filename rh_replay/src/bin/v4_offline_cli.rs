@@ -5,24 +5,32 @@
 //! and outputs structured diagnostic records without fabricating any dynamic state.
 
 use clap::Parser;
-use rh_replay::v4_wire::{load_v4_registry_from_ranking_json, run_v4_offline_diagnostics};
+use rh_replay::v4_wire::{
+    load_v4_registry_from_ranking_json, run_historical_top3_discovery_replay,
+    run_v4_offline_diagnostics, V4CliExecutionOutput,
+};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
 #[derive(Parser, Debug)]
 #[command(
     name = "rh-v4-offline-cli",
-    about = "Offline Uniswap V4 historical candidate diagnostic CLI"
+    about = "Offline Uniswap V4 historical candidate diagnostic & discovery replay CLI"
 )]
 struct Cli {
     /// Path to input JSON (e.g. RANKING_FINAL_VERIFIED.json or metadata file)
     #[arg(short, long, visible_alias = "ranking")]
     input: PathBuf,
 
-    /// Optional path to write output JSON report
+    /// Optional path to write output JSON report (fail-closed if file already exists)
     #[arg(short, long)]
     out: Option<PathBuf>,
+
+    /// Run historical discovery replay on Top-3 pool sets (receipt-conditioned reachability)
+    #[arg(long, default_value_t = false)]
+    replay_top3: bool,
 
     /// Pretty-print JSON output
     #[arg(long, default_value_t = true)]
@@ -50,8 +58,25 @@ fn main() {
 
     let diag = run_v4_offline_diagnostics(&pool_metas, records);
 
+    let replay_summary = if cli.replay_top3 {
+        match run_historical_top3_discovery_replay(&content, &pool_metas) {
+            Ok(summary) => Some(summary),
+            Err(e) => {
+                eprintln!("FAIL_CLOSED: Historical discovery replay failed: {}", e);
+                exit(1);
+            }
+        }
+    } else {
+        None
+    };
+
+    let cli_output = V4CliExecutionOutput {
+        v4_static_diagnostic: diag,
+        historical_discovery_replay: replay_summary,
+    };
+
     let json_output = if cli.pretty {
-        match serde_json::to_string_pretty(&diag) {
+        match serde_json::to_string_pretty(&cli_output) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("FAIL_CLOSED: Serialization error: {}", e);
@@ -59,7 +84,7 @@ fn main() {
             }
         }
     } else {
-        match serde_json::to_string(&diag) {
+        match serde_json::to_string(&cli_output) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("FAIL_CLOSED: Serialization error: {}", e);
@@ -72,8 +97,22 @@ fn main() {
         if let Some(parent) = out_path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if let Err(e) = fs::write(out_path, &json_output) {
-            eprintln!("FAIL_CLOSED: Failed to write output to {:?}: {}", out_path, e);
+        let mut file = match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(out_path)
+        {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!(
+                    "FAIL_CLOSED: Cannot write output file {:?} (create_new failed, file exists or permission denied): {}",
+                    out_path, e
+                );
+                exit(1);
+            }
+        };
+        if let Err(e) = file.write_all(json_output.as_bytes()) {
+            eprintln!("FAIL_CLOSED: Failed to write output bytes to {:?}: {}", out_path, e);
             exit(1);
         }
     }
@@ -81,3 +120,4 @@ fn main() {
     println!("{}", json_output);
     exit(0);
 }
+
