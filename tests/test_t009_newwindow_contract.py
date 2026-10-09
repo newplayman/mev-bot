@@ -40,6 +40,7 @@ from tools.chain_census.t009_newwindow_contract_preparer import (
     MIN_TOTAL_RUN_BUDGET_SECONDS,
     EVENT_DELAYED_FEED_EPOCH,
     audit_source_for_envclock,
+    discover_runtime_python_closure,
     verify_source_closure,
     evaluate_isolated_paths,
     evaluate_window_deadline_and_budget,
@@ -108,6 +109,64 @@ def test_envclock_clean_source_accepted(tmp_path: Path):
     has_viol, viols = audit_source_for_envclock(clean_source)
     assert has_viol is False
     assert len(viols) == 0
+
+
+def _runtime_fixture(root: Path):
+    owner = root / "tools/chain_census/t009_nodeactivate_owner.py"
+    owner.parent.mkdir(parents=True, exist_ok=True)
+    owner.write_text(
+        "from pathlib import Path\n"
+        "import subprocess, sys\n"
+        "ROOT = Path(__file__).resolve().parents[2]\n"
+        "subprocess.Popen([sys.executable, str(ROOT / 'tools/chain_census/nodeonly_supervisor.py')])\n",
+        encoding="utf-8",
+    )
+    (owner.parent / "nodeonly_supervisor.py").write_text(
+        "import subprocess, sys\n"
+        "subprocess.Popen([sys.executable, 'tools/chain_census/t009_shadowfiller.py'])\n",
+        encoding="utf-8",
+    )
+    (owner.parent / "t009_shadowfiller.py").write_text("import time\nnow = time.time()\n", encoding="utf-8")
+    return owner
+
+
+def test_runtime_closure_ignores_test_only_envclock_string(tmp_path: Path):
+    root = tmp_path / "repo"
+    owner = _runtime_fixture(root)
+    tests = root / "tests"
+    tests.mkdir()
+    (tests / "test_fixture.py").write_text(
+        "# CENSUS_CONTROLLED_CLOCK_EPOCH is a forbidden production input\n"
+        "fixture = \"os.environ.get('CENSUS_CONTROLLED_CLOCK_EPOCH')\"\n",
+        encoding="utf-8",
+    )
+
+    closure = discover_runtime_python_closure(root)
+    assert closure["pass"]
+    assert "tests/test_fixture.py" not in closure["files"]
+    assert not audit_source_for_envclock(owner)[0]
+
+
+def test_runtime_closure_scans_test_path_when_production_argv_references_it(tmp_path: Path):
+    root = tmp_path / "repo"
+    owner = _runtime_fixture(root)
+    source = owner.read_text(encoding="utf-8").replace(
+        "subprocess.Popen([sys.executable, str(ROOT / 'tools/chain_census/nodeonly_supervisor.py')])",
+        "subprocess.Popen([sys.executable, str(ROOT / 'tests/evil_clock.py')])",
+    )
+    owner.write_text(source, encoding="utf-8")
+    evil = root / "tests/evil_clock.py"
+    evil.parent.mkdir(parents=True)
+    evil.write_text(
+        "import os\n"
+        "clock = os.environ.get('CENSUS_CONTROLLED_CLOCK_EPOCH')\n",
+        encoding="utf-8",
+    )
+
+    closure = discover_runtime_python_closure(root)
+    assert closure["pass"]
+    assert "tests/evil_clock.py" in closure["files"]
+    assert audit_source_for_envclock(evil)[0]
 
 
 def test_closure_file_mutation_and_missing_rejected(tmp_path: Path):

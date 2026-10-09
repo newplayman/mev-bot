@@ -62,7 +62,7 @@ def get_git_info(repo_root: Path) -> Dict[str, Any]:
 
 
 def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]:
-    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_newwindowclosure_luna1")
+    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_newwindowclosure_luna1_reviewfix")
     tmp_base.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -103,7 +103,7 @@ def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]
 
 def main() -> int:
     b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindowclosure_luna1"
+    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindowclosure_luna1_reviewfix"
     delivery_dir.mkdir(parents=True, exist_ok=True)
 
     # Load 7d8 reference manifest if available
@@ -181,9 +181,26 @@ def main() -> int:
 
     # 4. Git status and provenance
     git_info = get_git_info(repo_root)
+    closure = contract_data["source_manifest_closure"]
+    report_file = delivery_dir / "REPORT.md"
+    report_file.write_text(
+        "# [DONE] T-009 新窗口合同校验器 reviewfix\n\n"
+        "envclock 检查现在只针对真实启动入口可达的 Python runtime closure；17 项来源文件仍逐项绑定 SHA。\n\n"
+        f"- Reference package commit：`{closure['source_package_commit']}`；preparer commit：`{git_info['head_commit']}`。\n"
+        f"- reference package 内容完整：`{closure['source_integrity_verified']}`；runtime files：{len(closure['runtime_closure']['files'])}；envclock violations：{closure['envclock_violations_count']}。\n"
+        f"- 父批准：`{closure['parent_approved']}`；closure 状态：`{closure['closure_status']}`。因缺少五角色 expected bindings 和完整父批准材料，状态仍为 NOT_APPROVED。\n"
+        f"- preflight：`{contract_data['preflight_binding_specification']['current_preflight_evaluation']['preflight_status']}`；node runs：`{contract_data['node_runs_count']}`；node action permitted：`{contract_data['node_action_permitted']}`。\n"
+        f"- 交付包 SHA256：`{compute_sha256(delivery_dir / 't009_newwindow_contract_bundle.tar.gz')}`。\n"
+        f"- 最终测试 exit：`{test_results['exit_code']}`；stdout SHA256：`{test_results['stdout_sha256']}`。\n"
+        "- 反例：真实 7d8 package 内容完整但未批准；非 runtime 测试文件中的 envclock 字符串不影响源码完整性；若生产启动 argv 引用 tests/ 下 Python 文件，该文件仍纳入扫描。\n"
+        "- 第一版时序失败与完整重跑证据保留在 `../newwindowclosure_luna1/REPORT.md`，未覆盖。\n"
+        "- 未执行节点、SSH、RPC、网络、EVM、密钥、资金或部署操作。\n",
+        encoding="utf-8",
+    )
+    report_sha256 = compute_sha256(report_file)
 
     delivery_manifest = {
-        "artifact_package": "newwindowclosure_luna1",
+        "artifact_package": "newwindowclosure_luna1_reviewfix",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "git": git_info,
         "candidate": contract_data["candidate"],
@@ -206,6 +223,7 @@ def main() -> int:
         "test_results": test_results,
         "packaged_files_sha256": package_sha256_map,
         "tarball_sha256": compute_sha256(tar_path),
+        "report_sha256": report_sha256,
         "notes": [
             "Candidate/source admission remains not approved without complete parent-bound material",
             "Offline test suite uses fresh external basetemp, disabled cache and retained fixtures",
@@ -222,6 +240,7 @@ def main() -> int:
         "tests_exit_code": test_results["exit_code"],
         "tests_passed": test_results["passed"],
         "tarball_sha256": delivery_manifest["tarball_sha256"],
+        "report_sha256": report_sha256,
     }, indent=2))
 
     return test_results["exit_code"]

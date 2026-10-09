@@ -20,6 +20,7 @@ Enforces strict boundaries:
 from __future__ import annotations
 
 import argparse
+import ast
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -67,12 +68,8 @@ STANDARD_CLOSURE_FILES = [
     "tools/chain_census/t009_shadowfiller.py",
 ]
 
-# Patterns forbidden in candidate production source: any environment-controlled clock manipulation
-FORBIDDEN_ENVCLOCK_PATTERNS = [
-    re.compile(r"CENSUS_CONTROLLED_CLOCK_EPOCH"),
-    re.compile(r"os\.environ\.get\(\s*[\"'](?:CENSUS_)?CONTROLLED_CLOCK"),
-    re.compile(r"os\.getenv\(\s*[\"'](?:CENSUS_)?CONTROLLED_CLOCK"),
-]
+RUNTIME_OWNER_ENTRYPOINT = "tools/chain_census/t009_nodeactivate_owner.py"
+RUNTIME_LOCAL_MODULE_PREFIX = "tools.chain_census."
 
 # Historical known run paths to prevent collision
 KNOWN_HISTORICAL_RUN_DIRS = [
@@ -93,18 +90,155 @@ def compute_sha256(path: Path) -> str:
 
 
 def audit_source_for_envclock(file_path: Path) -> Tuple[bool, List[str]]:
-    """Scan source code for forbidden envclock backdating patterns.
-    Returns (has_forbidden_pattern, list_of_violations).
-    """
+    """Find actual env reads of the forbidden clock key in production Python syntax trees."""
     if not file_path.is_file():
         return False, [f"FILE_NOT_FOUND: {file_path}"]
-    content = file_path.read_text(encoding="utf-8", errors="replace")
+    try:
+        tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
+    except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+        return True, [f"PYTHON_PARSE_FAILED({type(exc).__name__})"]
+
+    os_aliases = {"os"}
+    getenv_aliases = set()
+    environ_aliases = set()
+    constants: Dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                if item.name == "os":
+                    os_aliases.add(item.asname or "os")
+        elif isinstance(node, ast.ImportFrom) and node.module == "os":
+            for item in node.names:
+                if item.name == "getenv":
+                    getenv_aliases.add(item.asname or item.name)
+                elif item.name == "environ":
+                    environ_aliases.add(item.asname or item.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            value = node.value
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        constants[target.id] = value.value
+
+    def key_value(node: ast.AST) -> Optional[str]:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    def is_os_environ(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Attribute)
+            and node.attr == "environ"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in os_aliases
+        ) or (isinstance(node, ast.Name) and node.id in environ_aliases)
+
     violations = []
-    for pat in FORBIDDEN_ENVCLOCK_PATTERNS:
-        matches = pat.findall(content)
-        if matches:
-            violations.append(f"Pattern '{pat.pattern}' matched {len(matches)} time(s)")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            reads_env = (
+                isinstance(func, ast.Attribute)
+                and func.attr == "getenv"
+                and isinstance(func.value, ast.Name)
+                and func.value.id in os_aliases
+            ) or (isinstance(func, ast.Name) and func.id in getenv_aliases) or (
+                isinstance(func, ast.Attribute) and func.attr == "get" and is_os_environ(func.value)
+            )
+            if reads_env and node.args:
+                key = key_value(node.args[0])
+                if key == "CENSUS_CONTROLLED_CLOCK_EPOCH" or key == "CENSUS_CONTROLLED_CLOCK":
+                    violations.append(f"ENV_CLOCK_READ(line={node.lineno}, key={key})")
+        elif isinstance(node, ast.Subscript) and is_os_environ(node.value):
+            key = key_value(node.slice)
+            if key == "CENSUS_CONTROLLED_CLOCK_EPOCH" or key == "CENSUS_CONTROLLED_CLOCK":
+                violations.append(f"ENV_CLOCK_READ(line={node.lineno}, key={key})")
     return len(violations) > 0, violations
+
+
+def discover_runtime_python_closure(repo_root: Path) -> Dict[str, Any]:
+    """Follow Python script references and local chain_census imports from the owner entrypoint.
+
+    A referenced file remains in the runtime closure regardless of its directory
+    name, including a file under ``tests/`` if production startup code launches it.
+    """
+    root = Path(repo_root).resolve()
+    pending = [RUNTIME_OWNER_ENTRYPOINT]
+    discovered = set()
+    violations = []
+
+    def resolve_script(reference: str, parent: Path) -> Optional[str]:
+        raw = Path(reference)
+        options = []
+        if raw.is_absolute():
+            options.append(raw)
+        else:
+            options.extend([root / raw, parent / raw])
+            if raw.name == reference:
+                options.extend((root / "tools" / "chain_census" / raw.name, root / "tests" / raw.name))
+        resolved = []
+        for option in options:
+            try:
+                candidate = option.resolve()
+                if candidate.is_relative_to(root) and candidate.is_file() and candidate.suffix == ".py":
+                    rel = candidate.relative_to(root).as_posix()
+                    if rel not in resolved:
+                        resolved.append(rel)
+            except OSError:
+                continue
+        return resolved[0] if len(resolved) == 1 else None
+
+    while pending:
+        rel = pending.pop()
+        if rel in discovered:
+            continue
+        source = root / rel
+        if not source.is_file():
+            violations.append(f"RUNTIME_ENTRY_MISSING({rel})")
+            continue
+        discovered.add(rel)
+        try:
+            tree = ast.parse(source.read_text(encoding="utf-8"), filename=rel)
+        except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+            violations.append(f"RUNTIME_PYTHON_PARSE_FAILED({rel},{type(exc).__name__})")
+            continue
+
+        references = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.endswith(".py"):
+                references.add(node.value)
+            if isinstance(node, ast.Import):
+                for item in node.names:
+                    if item.name.startswith(RUNTIME_LOCAL_MODULE_PREFIX):
+                        references.add(item.name.replace(".", "/") + ".py")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if node.module.startswith(RUNTIME_LOCAL_MODULE_PREFIX):
+                    module_path = node.module.replace(".", "/") + ".py"
+                    if (root / module_path).is_file():
+                        references.add(module_path)
+                    for item in node.names:
+                        if item.name == "*":
+                            continue
+                        imported_path = f"{node.module}.{item.name}".replace(".", "/") + ".py"
+                        if (root / imported_path).is_file():
+                            references.add(imported_path)
+
+        for reference in references:
+            target = resolve_script(reference, source.parent)
+            if target is None:
+                violations.append(f"RUNTIME_REFERENCE_UNRESOLVED({rel}:{reference})")
+            elif target not in discovered:
+                pending.append(target)
+
+    return {
+        "entrypoint": RUNTIME_OWNER_ENTRYPOINT,
+        "files": sorted(discovered),
+        "pass": not violations,
+        "violations": sorted(set(violations)),
+    }
 
 
 def verify_source_closure(
@@ -132,6 +266,9 @@ def verify_source_closure(
     file_list = files_to_check if files_to_check is not None else STANDARD_CLOSURE_FILES
     manifest_files = expected_manifest.get("files") if isinstance(expected_manifest, dict) else None
     expected_shas = dict(manifest_files) if isinstance(manifest_files, dict) else {}
+    runtime_closure = discover_runtime_python_closure(repo_root)
+    runtime_files = set(runtime_closure["files"])
+    runtime_manifest_bound = runtime_files.issubset(set(file_list))
 
     file_results: Dict[str, Any] = {}
     missing_files = []
@@ -147,7 +284,8 @@ def verify_source_closure(
                 "calculated_sha256": None,
                 "expected_sha256": expected_shas.get(rel_p),
                 "hash_match": False,
-                "envclock_clean": True,
+                "runtime_scanned": rel_p in runtime_files,
+                "envclock_clean": None,
             }
             continue
 
@@ -161,7 +299,8 @@ def verify_source_closure(
         if not package_match:
             hash_mutations.append(f"{rel_p}(package_sha_missing_or_mismatch)")
 
-        has_env_viol, v_list = audit_source_for_envclock(p)
+        is_runtime_file = rel_p in runtime_files and p.suffix == ".py"
+        has_env_viol, v_list = audit_source_for_envclock(p) if is_runtime_file else (False, [])
         if has_env_viol:
             envclock_violations.extend([f"{rel_p}: {v}" for v in v_list])
 
@@ -172,7 +311,8 @@ def verify_source_closure(
             "hash_match": hash_match,
             "package_sha256": package_sha,
             "package_match": package_match,
-            "envclock_clean": not has_env_viol,
+            "runtime_scanned": is_runtime_file,
+            "envclock_clean": not has_env_viol if is_runtime_file else None,
             "violations": v_list,
         }
 
@@ -260,12 +400,13 @@ def verify_source_closure(
         not missing_files
         and not hash_mutations
         and not envclock_violations
+        and runtime_closure["pass"]
+        and runtime_manifest_bound
         and commit_match
         and manifest_sha_match
         and file_keys_match
         and package_sha_valid
         and package_contents_match
-        and expected_preflight_binding_match
     )
     parent_approved = isinstance(parent_approval, dict) and not approval_reasons and source_integrity_verified
     if parent_approved:
@@ -279,6 +420,8 @@ def verify_source_closure(
         len(missing_files) == 0
         and len(hash_mutations) == 0
         and len(envclock_violations) == 0
+        and runtime_closure["pass"]
+        and runtime_manifest_bound
         and commit_match
         and manifest_sha_match
         and file_keys_match
@@ -295,6 +438,10 @@ def verify_source_closure(
         rejection_reasons.append(f"FILE_HASH_MUTATIONS({len(hash_mutations)} mutations: {hash_mutations[:3]})")
     if envclock_violations:
         rejection_reasons.append(f"ENVCLOCK_BACKDATING_VIOLATIONS({len(envclock_violations)} found)")
+    if not runtime_closure["pass"]:
+        rejection_reasons.append(f"RUNTIME_CLOSURE_INVALID({runtime_closure['violations']})")
+    if not runtime_manifest_bound:
+        rejection_reasons.append(f"RUNTIME_CLOSURE_NOT_MANIFEST_BOUND({sorted(runtime_files - set(file_list))})")
     if not commit_match:
         rejection_reasons.append(f"MANIFEST_COMMIT_MISMATCH(expected={expected_commit}, manifest={manifest_commit})")
     if not manifest_sha_match:
@@ -318,6 +465,8 @@ def verify_source_closure(
         "parent_approved": parent_approved,
         "parent_status_reason": parent_status_reason,
         "source_integrity_verified": source_integrity_verified,
+        "runtime_closure": runtime_closure,
+        "runtime_manifest_bound": runtime_manifest_bound,
         "total_files_checked": len(file_list),
         "missing_files_count": len(missing_files),
         "hash_mutations_count": len(hash_mutations),
@@ -1100,6 +1249,9 @@ def generate_candidate_contract(
             "package_sha256_expected": closure_eval["package_sha256"],
             "package_sha256_actual": closure_eval["actual_package_sha256"],
             "package_contents_match": closure_eval["actual_package_file_map_match"],
+            "runtime_closure": closure_eval["runtime_closure"],
+            "runtime_manifest_bound": closure_eval["runtime_manifest_bound"],
+            "envclock_violations_count": closure_eval["envclock_violations_count"],
             "total_files": closure_eval["total_files_checked"],
             "files": closure_eval["file_results"],
         },
