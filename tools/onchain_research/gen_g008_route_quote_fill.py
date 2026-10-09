@@ -9,7 +9,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import queue
+import threading
+import time
 import tomllib
+import datetime as dt
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -262,6 +266,15 @@ def _decode_quote(data: str) -> tuple[int, int]:
     return int(amount_in), int(gas_estimate)
 
 
+NATIVE_ETH = "0x" + "0" * 40
+WRAPPED_NATIVE = INTERMEDIATE_TOKENS[0].lower()
+
+
+def normalize_economic_token(token: str) -> str:
+    token = clean_hex(token)
+    return WRAPPED_NATIVE if token == NATIVE_ETH else token
+
+
 def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
                         watchlist_path: Path = DEFAULT_WATCHLIST,
                         whitelist_path: Path = DEFAULT_POOL_WHITELIST,
@@ -273,14 +286,16 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
     Gas is reported in gas units; conversion and net profit are intentionally absent.
     """
     ohash = clean_hex(order.get("orderHash"))
-    if order.get("type") != "Dutch_V3" or parse_strict_int(order.get("chainId")) != 4663:
+    if (order.get("type") != "Dutch_V3" or parse_strict_int(order.get("chainId")) != 4663
+            or str(order.get("orderStatus", "")).lower() != "open"):
         return {"schema": "g008-route-quote-fill/1", "quote_state": "UNKNOWN",
-                "order_hash": ohash, "legs": [], "gross_profit": "UNKNOWN", "net_profit": "UNKNOWN",
-                "reason": "UNSUPPORTED_ORDER_TYPE_OR_CHAIN"}
+                "order_hash": ohash, "legs": [], "gross_input_raw": "UNKNOWN",
+                "gross_profit_input_raw": "UNKNOWN", "gross_model_status": "UNKNOWN",
+                "gross_profit": "UNKNOWN", "net_profit": "UNKNOWN",
+                "reason": "UNSUPPORTED_ORDER_TYPE_CHAIN_OR_NOT_OPEN"}
     try:
-        chain = rpc_pool.request("eth_chainId").get("result")
-        if chain != "0x1237":
-            raise RuntimeError("shared pool did not return Robinhood chainId 4663")
+        if getattr(rpc_pool, "chain_id", None) != 4663:
+            raise RuntimeError("shared pool configuration is not Robinhood chainId 4663")
         head = rpc_pool.request("eth_blockNumber").get("result")
         block = parse_strict_int(head)
         if block is None:
@@ -288,18 +303,44 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
         resolved = amount_resolver(order, current_block=block)
         constants = tomllib.loads(ALLOWLIST.read_text(encoding="utf-8"))
         quoter = constants["contracts"]["univ3_quoterv2"]["address"].lower()
-        source_manifest = {}
-        for source_path in (watchlist_path, whitelist_path):
-            source_bytes = Path(source_path).read_bytes()
-            source_manifest[str(Path(source_path).resolve())] = {
-                "sha256": hashlib.sha256(source_bytes).hexdigest(),
-                "size_bytes": len(source_bytes),
-            }
     except Exception as exc:
         return {"schema": "g008-route-quote-fill/1", "quote_state": "UNKNOWN",
-                "order_hash": ohash, "legs": [], "gross_profit": "UNKNOWN", "net_profit": "UNKNOWN",
+                "order_hash": ohash, "legs": [], "gross_input_raw": "UNKNOWN",
+                "gross_profit_input_raw": "UNKNOWN", "gross_model_status": "UNKNOWN",
+                "gross_profit": "UNKNOWN", "net_profit": "UNKNOWN",
                 "reason": "RESOLUTION_OR_CHAIN_PROVENANCE_UNAVAILABLE",
                 "error_type": type(exc).__name__}
+    raw_exclusive = (order.get("cosignerData") or {}).get("exclusiveFiller")
+    exclusive = clean_hex(raw_exclusive or "")
+    if raw_exclusive not in (None, "", NATIVE_ETH) and not is_valid_hex_address(exclusive):
+        return {"schema": "g008-route-quote-fill/1", "quote_state": "UNKNOWN",
+                "order_hash": ohash, "chain_id": 4663, "state_tag": hex(block),
+                "observed_head_block": block, "resolved_obligations": resolved, "legs": [],
+                "public_open_eligible": None, "gross_input_raw": "UNKNOWN",
+                "gross_profit_input_raw": "UNKNOWN", "gross_model_status": "UNKNOWN",
+                "net_profit": "UNKNOWN", "gas_cost_token": "UNKNOWN",
+                "reason": "exclusiveFiller malformed; public-open eligibility fail closed"}
+    exclusive_zero = exclusive == NATIVE_ETH
+    exclusive_active = bool(is_valid_hex_address(exclusive) and not exclusive_zero)
+    public_open = exclusive_zero or block >= resolved["decay_start_block"]
+    if not public_open and exclusive_active:
+        return {"schema": "g008-route-quote-fill/1", "quote_state": "EXCLUSIVE_WINDOW",
+                "order_hash": ohash, "chain_id": 4663, "state_tag": hex(block),
+                "observed_head_block": block, "resolved_obligations": resolved, "legs": [],
+                "public_open_eligible": False, "exclusive_filler": exclusive,
+                "gross_input_raw": "UNKNOWN", "gross_profit_input_raw": "UNKNOWN",
+                "gross_model_status": "UNKNOWN", "net_profit": "UNKNOWN",
+                "gas_cost_token": "UNKNOWN",
+                "reason": "API status open but exclusiveFiller window is still active"}
+    if not public_open:
+        return {"schema": "g008-route-quote-fill/1", "quote_state": "UNKNOWN",
+                "order_hash": ohash, "chain_id": 4663, "state_tag": hex(block),
+                "observed_head_block": block, "resolved_obligations": resolved, "legs": [],
+                "public_open_eligible": None, "gross_input_raw": "UNKNOWN",
+                "gross_profit_input_raw": "UNKNOWN", "gross_model_status": "UNKNOWN",
+                "net_profit": "UNKNOWN", "gas_cost_token": "UNKNOWN",
+                "reason": "exclusiveFiller absent before decayStartBlock; public eligibility unknown"}
+
     grouped: dict[str, dict[str, Any]] = {}
     for leg in resolved["outputs"]:
         g = grouped.setdefault(leg["token"], {"token": leg["token"], "required_amount_raw": 0, "recipient_amounts": {}})
@@ -307,16 +348,39 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
         g["required_amount_raw"] += amount
         g["recipient_amounts"][leg["recipient"]] = g["recipient_amounts"].get(leg["recipient"], 0) + amount
     legs: list[dict[str, Any]] = []
+    source_manifest: dict[str, dict[str, Any]] = {}
+    manifest_loaded = False
     route_discovery_errors = 0
+    route_input_token = normalize_economic_token(resolved["input_token"])
+    native_wrap_needed = route_input_token != resolved["input_token"]
     for group_idx, group in enumerate(grouped.values()):
         # UniswapX's zero-address native-ETH sentinel is priced through the
         # chain's allowlisted WETH contract; this is a 1:1 wrapped-unit quote,
         # not a claim that unwrap/transfer execution or gas is simulated.
-        quote_token = (INTERMEDIATE_TOKENS[0]
-                       if group["token"] == "0x" + "0" * 40
-                       else group["token"])
+        quote_token = normalize_economic_token(group["token"])
+        wrap_mismatch = quote_token != group["token"] or route_input_token != resolved["input_token"]
+        if quote_token == route_input_token:
+            legs.append({"output_token_group_index": group_idx, "token_out": group["token"],
+                         "quote_token_out": quote_token,
+                         "native_wrap_equivalence": "WRAPPED_NATIVE_1_TO_1" if wrap_mismatch else None,
+                         "wrap_execution_cost_status": "UNKNOWN" if wrap_mismatch else "NOT_REQUIRED",
+                         "direct_same_input_token": True,
+                         "recipient_amounts_raw": {k: str(v) for k, v in group["recipient_amounts"].items()},
+                         "required_output_raw": str(group["required_amount_raw"]),
+                         "candidate_route_count": 0, "attempts": [], "successful_candidates": [],
+                         "best_candidate_route": {"route_kind": "DIRECT_INPUT_TOKEN_OBLIGATION",
+                                                   "input_cost_raw": str(group["required_amount_raw"])}})
+            continue
         try:
-            routes = discover_candidate_routes(resolved["input_token"], quote_token, watchlist_path, whitelist_path)
+            if not manifest_loaded:
+                for source_path in (watchlist_path, whitelist_path):
+                    source_bytes = Path(source_path).read_bytes()
+                    source_manifest[str(Path(source_path).resolve())] = {
+                        "sha256": hashlib.sha256(source_bytes).hexdigest(),
+                        "size_bytes": len(source_bytes),
+                    }
+                manifest_loaded = True
+            routes = discover_candidate_routes(route_input_token, quote_token, watchlist_path, whitelist_path)
             discovery_error = None
         except Exception as exc:
             routes = []
@@ -346,6 +410,8 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
         legs.append({"output_token_group_index": group_idx, "token_out": group["token"],
                      "quote_token_out": quote_token,
                      "native_wrap_equivalence": "WRAPPED_NATIVE_1_TO_1" if quote_token != group["token"] else None,
+                     "wrap_execution_cost_status": "UNKNOWN" if wrap_mismatch else "NOT_REQUIRED",
+                     "direct_same_input_token": False,
                      "recipient_amounts_raw": {k: str(v) for k, v in group["recipient_amounts"].items()},
                      "required_output_raw": str(group["required_amount_raw"]),
                      "candidate_route_count": len(routes), "route_discovery_error_type": discovery_error,
@@ -354,21 +420,31 @@ def quote_order_outputs(order: dict[str, Any], rpc_pool: Any,
                      "successful_candidates": successes})
     successful = [x["best_candidate_route"] for x in legs if x["best_candidate_route"]]
     all_legs_quoted = len(successful) == len(legs) and bool(legs)
-    pool_sets = [set(x["route"]["pool_ids"]) for x in successful]
+    route_successful = [x for x in successful if x.get("route")]
+    pool_sets = [set(x["route"]["pool_ids"]) for x in route_successful]
     shared_pool = any(pool_sets[i] & pool_sets[j] for i in range(len(pool_sets)) for j in range(i + 1, len(pool_sets)))
     cost_status = "KNOWN_IN_INPUT_TOKEN" if all_legs_quoted and not shared_pool else "UNKNOWN"
-    total_cost = str(sum(int(x["input_cost_raw"]) for x in successful)) if cost_status == "KNOWN_IN_INPUT_TOKEN" else None
-    quote_state = "OBSERVED" if any(successful) else ("UNKNOWN" if route_discovery_errors else "NO_SUPPORTED_QUOTE")
+    total_cost_int = sum(int(x["input_cost_raw"]) for x in successful)
+    total_cost = str(total_cost_int) if cost_status == "KNOWN_IN_INPUT_TOKEN" else None
+    gross_input = str(int(resolved["input_amount_raw"]) - total_cost_int) if cost_status == "KNOWN_IN_INPUT_TOKEN" else "UNKNOWN"
+    quote_state = ("OBSERVED" if route_successful else
+                   "DIRECT_INPUT_TOKEN_ONLY" if all(x.get("direct_same_input_token") for x in legs) and legs else
+                   "UNKNOWN" if route_discovery_errors else "NO_SUPPORTED_QUOTE")
     return {"schema": "g008-route-quote-fill/1", "quote_state": quote_state,
             "order_hash": clean_hex(order.get("orderHash")), "chain_id": 4663,
             "quoter_address": quoter, "quoter_method": "quoteExactOutput(bytes,uint256)",
             "state_tag": hex(block), "observed_head_block": block,
             "resolved_obligations": resolved, "legs": legs,
+            "public_open_eligible": True, "exclusive_filler": exclusive or None,
             "candidate_set_scope": "T007b watchlist, allowlisted Uniswap V3 factory only; bounded direct and WETH/USDG/USDC 2-hop paths",
             "candidate_source_manifest": source_manifest,
             "best_route_scope": "best among successful routes in this bounded candidate set",
+            "gross_model_scope": "input obligation less direct same-token outputs and best successful route costs only; failed routes may be better",
             "cross_leg_cost_status": cost_status, "cross_leg_cost_input_raw": total_cost,
             "cross_leg_shared_pool_detected": shared_pool,
+            "gross_input_raw": gross_input, "gross_profit_input_raw": gross_input,
+            "gross_model_status": "ROUTE_MODEL_ONLY" if gross_input != "UNKNOWN" else "UNKNOWN",
+            "wrap_execution_cost_status": "UNKNOWN" if native_wrap_needed or any(x.get("wrap_execution_cost_status") == "UNKNOWN" for x in legs) else "NOT_REQUIRED",
             "token_tax_status": "UNKNOWN_NOT_SIMULATED",
             "input_transfer_semantics": "NOT_SIMULATED",
             "gas_cost_token": "UNKNOWN", "net_profit": "UNKNOWN",
@@ -428,24 +504,62 @@ def fetch_and_verify_fill(order: ParsedOrder, api_record: dict[str, Any], rpc_po
     receipt = rpc_pool.request("eth_getTransactionReceipt", [tx_hash]).get("result")
     if not isinstance(receipt, dict):
         return {"fill_status": "UNPROVEN", "reason": "receipt_missing"}
-    return verify_fill_receipt(order, receipt, api_record)
+    result = verify_fill_receipt(order, receipt, api_record)
+    result["block_timestamp_source"] = "UNKNOWN"
+    result["block_timestamp_unix"] = None
+    result["block_timestamp_utc"] = None
+    result["block_timestamp_error_type"] = None
+    result["proven_timestamp_source"] = "UNKNOWN"
+    result["api_block_timestamp_delta_s"] = None
+    block = parse_strict_int(receipt.get("blockNumber"))
+    if result.get("fill_status") == "PROVEN_ONCHAIN" and block is not None:
+        try:
+            header = rpc_pool.request("eth_getBlockByNumber", [hex(block), False]).get("result")
+            if isinstance(header, dict) and parse_strict_int(header.get("number")) == block:
+                stamp = parse_strict_int(header.get("timestamp"))
+                if stamp is not None:
+                    result["block_timestamp_source"] = "RPC_BLOCK_HEADER"
+                    result["block_timestamp_unix"] = stamp
+                    result["block_timestamp_utc"] = dt.datetime.fromtimestamp(stamp, tz=dt.timezone.utc).isoformat().replace("+00:00", "Z")
+                    result["proven_timestamp"] = stamp
+                    result["proven_timestamp_source"] = "RPC_BLOCK_HEADER"
+                    api_stamp = parse_strict_int(api_record.get("fillTimestamp"))
+                    if api_stamp is not None:
+                        result["api_block_timestamp_delta_s"] = stamp - api_stamp
+        except Exception as exc:
+            # Capability/provider failure stays explicit UNKNOWN; receipt Fill remains proven.
+            result["block_timestamp_error_type"] = type(exc).__name__
+    return result
 
 
 class LunaQuoteFillHook:
     """Collector callback that reads only its linked raw API body and writes external evidence.
 
-    New/open or updated/open records receive current-state read-only QuoterV2 quotes.
-    API-filled records are separately checked against their on-chain transaction receipt.
-    The hook never converts API status alone into a proven Fill.
+    The collector thread only enqueues a semantic order version. A bounded worker
+    performs RPC calls, so slow route probes and receipt reads cannot delay API polling.
+    API-filled records are checked against receipts; API status alone is never a Fill.
     """
 
-    def __init__(self, rpc_pool: Any, data_dir: Path, watchlist_path: Path = DEFAULT_WATCHLIST):
+    def __init__(self, rpc_pool: Any, data_dir: Path, watchlist_path: Path = DEFAULT_WATCHLIST,
+                 queue_maxsize: int = 100):
         self.rpc_pool = rpc_pool
         self.data_dir = Path(data_dir).resolve()
         self.watchlist_path = Path(watchlist_path)
         self.quote_path = self.data_dir / "quotes.jsonl"
         self.fill_path = self.data_dir / "fills.jsonl"
         self.error_path = self.data_dir / "hook_errors.jsonl"
+        self.queue_path = self.data_dir / "quote_fill_queue.jsonl"
+        self.work_queue: queue.Queue[Any] = queue.Queue(maxsize=queue_maxsize)
+        self._lock = threading.Lock()
+        self._seen_versions: set[str] = set()
+        self._terminal_hashes: set[str] = set()
+        self._active_jobs: dict[str, dict[str, Any]] = {}
+        self._queue_full_count = 0
+        self._enqueued_count = 0
+        self._deduplicated_count = 0
+        self._closing = False
+        self.worker = threading.Thread(target=self._worker_loop, name="g008-quote-fill", daemon=True)
+        self.worker.start()
 
     def _find_raw_order(self, event_meta: dict[str, Any], expected_hash: str) -> dict[str, Any]:
         raw_ref = event_meta.get("raw_response_path")
@@ -467,14 +581,19 @@ class LunaQuoteFillHook:
         with path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(record, sort_keys=True) + "\n")
 
-    def _handle(self, order: ParsedOrder, event_meta: dict[str, Any]) -> None:
+    def _handle(self, order: ParsedOrder, event_meta: dict[str, Any]) -> bool:
         try:
             raw = self._find_raw_order(event_meta, order.order_hash)
             status = str(raw.get("orderStatus", "")).lower()
+            started_epoch = time.time()
             base = {"order_hash": order.order_hash, "api_order_status": status,
                     "raw_response_path": event_meta.get("raw_response_path"),
                     "raw_sha256": event_meta.get("raw_sha256"),
-                    "observed_at": event_meta.get("observation_iso")}
+                    "observed_at": event_meta.get("observation_iso"),
+                    "quote_started_at": dt.datetime.fromtimestamp(started_epoch, tz=dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "quote_delay_s": round(max(0.0, started_epoch - float(event_meta.get("observation_epoch", started_epoch))), 3),
+                    "semantic_version": event_meta.get("semantic_version"),
+                    "pipeline_enqueued_at": event_meta.get("pipeline_enqueued_at")}
             if status == "filled":
                 result = fetch_and_verify_fill(order, raw, self.rpc_pool)
                 result.update(base)
@@ -494,10 +613,14 @@ class LunaQuoteFillHook:
             elif status == "open":
                 result = quote_order_outputs(raw, self.rpc_pool, self.watchlist_path)
                 result.update(base)
-                result["quote_timing"] = "CURRENT_STATE_AT_OBSERVATION"
+                result["quote_timing"] = "CURRENT_STATE_AT_WORKER_PINNED_BLOCK"
+                completed_epoch = time.time()
+                result["quote_completed_at"] = dt.datetime.fromtimestamp(completed_epoch, tz=dt.timezone.utc).isoformat().replace("+00:00", "Z")
+                result["quote_wall_duration_s"] = round(completed_epoch - started_epoch, 3)
                 self._append(self.quote_path, result)
             else:
                 self._append(self.error_path, {**base, "outcome": "SKIPPED_UNSUPPORTED_API_STATUS"})
+            return True
         except Exception as exc:
             # Fail visibly to an external error ledger; no UNKNOWN price is represented as a quote.
             self._append(self.error_path, {"order_hash": order.order_hash,
@@ -505,9 +628,108 @@ class LunaQuoteFillHook:
                                             "error_type": type(exc).__name__,
                                             "raw_response_path": event_meta.get("raw_response_path"),
                                             "raw_sha256": event_meta.get("raw_sha256")})
+            return False
+
+    @staticmethod
+    def _semantic_version(order: ParsedOrder) -> str:
+        snapshot = asdict(order)
+        for field_name in ("seen_count", "first_seen_epoch", "last_seen_epoch"):
+            snapshot.pop(field_name, None)
+        return hashlib.sha256(json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    def _worker_loop(self) -> None:
+        while True:
+            item = self.work_queue.get()
+            try:
+                if item is None:
+                    return
+                order, original_meta, version, enqueued_epoch = item
+                started = time.time()
+                meta = dict(original_meta)
+                meta.update({"semantic_version": version,
+                             "pipeline_enqueued_at": dt.datetime.fromtimestamp(enqueued_epoch, tz=dt.timezone.utc).isoformat().replace("+00:00", "Z")})
+                self._append(self.queue_path, {"order_hash": order.order_hash, "semantic_version": version,
+                                               "status": "RUNNING", "worker_started_epoch": started})
+                handled = self._handle(order, meta)
+                self._append(self.queue_path, {"order_hash": order.order_hash, "semantic_version": version,
+                                               "status": "DONE" if handled else "ERROR",
+                                               "worker_finished_epoch": time.time()})
+                with self._lock:
+                    self._active_jobs.pop(version, None)
+            except Exception as exc:
+                self._append(self.queue_path, {"status": "WORKER_ERROR", "error_type": type(exc).__name__})
+            finally:
+                self.work_queue.task_done()
+
+    def _enqueue(self, order: ParsedOrder, event_meta: dict[str, Any]) -> None:
+        version = self._semantic_version(order)
+        status = str(order.order_status or "").lower()
+        terminal = status in {"filled", "cancelled", "canceled", "expired", "rejected"}
+        now = time.time()
+        with self._lock:
+            if self._closing:
+                self._append(self.queue_path, {"order_hash": order.order_hash, "semantic_version": version,
+                                               "status": "REJECTED_AFTER_CLOSE"})
+                return
+            if order.order_hash.lower() in self._terminal_hashes:
+                self._deduplicated_count += 1
+                return
+            if version in self._seen_versions:
+                self._deduplicated_count += 1
+                return
+            self._seen_versions.add(version)
+            pending_record = {"order_hash": order.order_hash, "semantic_version": version,
+                              "status": "PENDING", "enqueued_epoch": now,
+                              "raw_sha256": event_meta.get("raw_sha256")}
+            if self.work_queue.full():
+                self._seen_versions.discard(version)
+                self._queue_full_count += 1
+                self._append(self.queue_path, {**pending_record, "status": "QUEUE_FULL_UNKNOWN"})
+                return
+            self._append(self.queue_path, pending_record)
+            try:
+                self.work_queue.put_nowait((order, dict(event_meta), version, now))
+            except queue.Full:
+                self._seen_versions.discard(version)
+                self._append(self.queue_path, {**pending_record, "status": "QUEUE_FULL_UNKNOWN"})
+                return
+            if terminal:
+                self._terminal_hashes.add(order.order_hash.lower())
+            self._active_jobs[version] = {"order_hash": order.order_hash, "enqueued_epoch": now}
+            self._enqueued_count += 1
+
+    def close(self, timeout_s: float = 5.0) -> bool:
+        """Bounded drain for callers at shutdown; pending work is reported UNKNOWN on timeout."""
+        deadline = time.monotonic() + max(0.0, timeout_s)
+        with self._lock:
+            self._closing = True
+        while self.worker.is_alive() and time.monotonic() < deadline:
+            try:
+                self.work_queue.put(None, timeout=min(0.05, max(0.0, deadline - time.monotonic())))
+                break
+            except queue.Full:
+                continue
+        self.worker.join(timeout=max(0.0, deadline - time.monotonic()))
+        with self._lock:
+            pending = list(self._active_jobs.values())
+        if pending:
+            for job in pending:
+                self._append(self.queue_path, {"order_hash": job["order_hash"],
+                                               "status": "NOT_DRAINED_UNKNOWN",
+                                               "enqueued_epoch": job["enqueued_epoch"]})
+        return not self.worker.is_alive() and not pending
+
+    def metrics(self) -> dict[str, Any]:
+        with self._lock:
+            active = len(self._active_jobs)
+            return {"queue_depth": self.work_queue.qsize(), "active_jobs": active,
+                    "enqueued_count": self._enqueued_count,
+                    "deduplicated_count": self._deduplicated_count,
+                    "queue_full_count": self._queue_full_count,
+                    "worker_alive": self.worker.is_alive()}
 
     def on_order_observed(self, order: ParsedOrder, event_meta: dict[str, Any]) -> None:
-        self._handle(order, event_meta)
+        self._enqueue(order, event_meta)
 
     def on_order_updated(self, order: ParsedOrder, event_meta: dict[str, Any]) -> None:
-        self._handle(order, event_meta)
+        self._enqueue(order, event_meta)

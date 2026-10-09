@@ -1209,6 +1209,13 @@ class UniswapXResearchCollector:
             for ev in events:
                 f.write(json.dumps(ev) + "\n")
 
+    def pollable_known_hashes(self, limit: int = 10) -> List[str]:
+        """Return only repeat-observed, nonterminal orders for status polling."""
+        terminal = {"filled", "cancelled", "canceled", "expired", "rejected"}
+        eligible = [ohash for ohash, order in self.discovered_orders.items()
+                    if str(order.order_status or "").lower() not in terminal and order.seen_count > 1]
+        return eligible[-max(0, limit):] if limit > 0 else []
+
     def save_checkpoint(self, extra_meta: Optional[Dict[str, Any]] = None) -> None:
         """Writes current collector checkpoint state externally including valid coverage accounting."""
         self._ensure_dirs()
@@ -1325,7 +1332,7 @@ class UniswapXResearchCollector:
 
             # 4. Known order hashes polling (<= 2.0 rps)
             if poll_known_hashes and self.discovered_orders:
-                known_hashes = list(self.discovered_orders.keys())[-max_known_polls_per_cycle:]
+                known_hashes = self.pollable_known_hashes(max_known_polls_per_cycle)
                 for ohash in known_hashes:
                     if max_polls is not None and poll_count >= max_polls:
                         break
@@ -1399,6 +1406,7 @@ def main() -> None:
     parser.add_argument("--raw-dir", default=None, help="External raw responses directory")
     parser.add_argument("--quote-fill-hook", action="store_true", help="Enable allowlisted read-only QuoterV2/Fill receipt checks")
     parser.add_argument("--alchemy-head-fallback", action="store_true", help="Explicitly allow designated Alchemy head-only fallback from its env-file reference")
+    parser.add_argument("--hook-drain-timeout-seconds", type=float, default=5.0, help="Bounded quote/fill worker shutdown wait")
     args = parser.parse_args()
 
     collector = UniswapXResearchCollector(
@@ -1415,6 +1423,10 @@ def main() -> None:
         max_duration_s=args.duration_seconds,
         deadline_utc_iso=args.deadline_utc,
     )
+    if collector.luna_hook is not None and hasattr(collector.luna_hook, "close"):
+        result["quote_fill_worker_drained"] = collector.luna_hook.close(args.hook_drain_timeout_seconds)
+        if hasattr(collector.luna_hook, "metrics"):
+            result["quote_fill_worker_metrics"] = collector.luna_hook.metrics()
     print(json.dumps(result, indent=2))
 
 

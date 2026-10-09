@@ -13,6 +13,7 @@ import hashlib
 import json
 import time
 import urllib.error
+from types import SimpleNamespace
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
@@ -774,6 +775,16 @@ def test_known_hash_polling_and_dual_limiter():
         assert "chainId=4663" in req_arg.full_url
 
 
+def test_terminal_and_first_seen_orders_are_not_repolled():
+    collector = UniswapXResearchCollector(dry_run=True)
+    collector.discovered_orders = {
+        "0x" + "1" * 64: SimpleNamespace(order_status="filled", seen_count=3),
+        "0x" + "2" * 64: SimpleNamespace(order_status="open", seen_count=1),
+        "0x" + "3" * 64: SimpleNamespace(order_status="open", seen_count=2),
+    }
+    assert collector.pollable_known_hashes(10) == ["0x" + "3" * 64]
+
+
 def test_rate_limiter_invariants_and_token_bucket():
     """Token limiter invariants: discovery <= 1.0 rps, known poll <= 2.0 rps, total <= 4.0 rps, burst=1."""
     collector = UniswapXResearchCollector()
@@ -1100,4 +1111,4 @@ def test_quote_fill_hook_explicitly_uses_injected_read_only_rpc_pool(tmp_path):
     assert type(collector.luna_hook).__name__ == "LunaQuoteFillHook"
     assert collector.luna_hook.rpc_pool is pool
     assert collector.luna_hook.data_dir == tmp_path.resolve()
-
+    assert collector.luna_hook.close(timeout_s=1.0)
