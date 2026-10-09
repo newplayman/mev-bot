@@ -95,3 +95,5 @@ R008-DOC失败2：f1bb8454证据SHA可核但geth51d716函数行号33/737误标37
 R009失败1：PID3860688两次握手，第一次reset后sleep早于finallyclose导致第二次旧socketLAST-ACK潜在/实际双TCP；父另查normalEOF无限即时重连、pollwait0.25违0.5、远端Macnotify失效。已停自身进程，raw保留，离线修复+mock后父验收再续，原截止14:58:23Z不延。
 
 14:36Z R008-DOC修复e4186cd9已父核七原body SHA/status/bytes与geth行号33/737PASS，收docs/publicraw，不收生产code；R009修复9mock/父2PASS，原feed双socket及HTTP超限ESCALATE、精确raw计数待核。
+
+14:49Z R009终态：c29ffbda审计冻结，父21rawhash/HTTP两轮节奏/四RPC hash↔N/2mock实核PASS；基准因短样本与三越线仍ESCALATE、percentilesUNKNOWN，单feed停止，无生产code合入。原v1/v2审计复制主树。C2/flow/L2三级专属终态report和状态板通知已授权按16:38/19:34/21:07自动落地，不待INBOX。

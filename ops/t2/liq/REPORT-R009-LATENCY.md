@@ -1,12 +1,17 @@
-[ESCALATE] R009首次采样违反单连接/HTTP限额，已停止保留证据；修订版验收后有界续测。
-- 用户本会话14:25Z授权Ohio单feed只读；新luna-medium r009_latency执行，独立liq/r009-latency。
-- 已知起始UTC14:28:23.784Z，硬截止14:58:23.784Z；Ohio root /home/ubuntu/ohio_research/liq-r009-latency-20261009T142755Z。
-- 启动前ss仅三条SSH入站、无feed/443。PID3860688，WS首次14:28:24.026Z握手成功后ConnectionResetError。
-- 第二次14:29:24.755Z握手时旧socket仍LAST-ACK，未满足任何时刻一条连接硬约束；原样本不能验收。已TERM自身PID，ps确认退出，raw保留无删。
-- 父源码抽查另见poller提前结束0.25s等待、normalEOF立即无限重连、退避先于close、远端Mac通知path错误。三级同任务离线修复/测试中，父审通过前不再开连接；原30min截止不延。
-- 官方RPC按R004最高2rps；原采样间隔缺陷将实测审计，不把原数据称合规。HTTP可用源仅公开官方；其他凭据在仍禁触~/rh，未读取，分布UNKNOWN。
-- feed序号与block偏移、匹配数及p50/p90/p99均UNKNOWN；不得从短握手/TCPRTT臆测延迟结论。
-- C2/L2/source未改，未nitro/真实交易/签名/资金/ARMED/STOP操作；[ALERT]已t2-notify。
-- 修订版9项mock PASS；父实际403终止/prior_connections累计两项PASS(0.001s)。只在无既往4xx、旧socket归零且冻结后续测，最多再2连接、原deadline不延。旧HTTP超限准确分布由原raw待核。
-- 初轮准确HTTP核：316行=316 unique request_id/status200；first14:28:23.785108Z→last14:29:50.221100Z，86.435992s、3.656rps；start间隔min/p50/max=0.270053/0.273337/0.426842s，最多4starts/1s。11frames均sequence0，不可靠对齐。
-- 续测冻结1c72ef6c4ccc1648c459fcb8b6d949c4926a0253，父HEAD/status/SHA已核；启动前再次ss归零，累计prior2、最多总4连接、截止14:58:23.784162Z。
+[ESCALATE] R009只读基准已停止并完成审计；单连接/限额/禁删三偏差实录，延迟分布UNKNOWN。
+- 用户本会话14:25Z授权Ohio严格单feed、4xx即停；新luna-medium，独立liq/r009-latency，最后审计c29ffbda51dda6c4fdf0e69992dba94cba296fd6（父HEAD/status实核）。
+- 累计4连接/3重连均HTTP101后约0.49s reset，未见4xx/429；最后PID3869890于14:38:19.700Z按retry_limit退出，14:42:21Z ss仅SSH，无新feed。
+- [ESCALATE] 首轮316unique HTTP200/86.435992s=3.656rps；start间隔min/p50/max=0.270053/0.273337/0.426842s、最多4starts/1s，超过R004官方2rps，不作为合规基准。
+- [ESCALATE] 第二次握手时旧socket仍LAST-ACK，曾双feed TCP tuple；只停本任务PID，等待旧tuple全消失后才续测，旧事件不抹除。
+- [ESCALATE] FeedRecorder.close的zstd --rm删除本任务新raw；父启动前漏查。zst保留，恢复到唯一新文件、10帧hash核验PASS；新目录retention未观察到删除任务外文件。未来不可直接复用默认删raw路径。
+- 修订版1c72ef6c9mock PASS；父实际403停止/累计prior连接两项PASS(0.001s)，close→ss查零→>=60s重连、prior2/最多总4、原deadline14:58:23.784162Z均核。
+- 合规续测118unique HTTP200/61.339455s=1.924rps；start min/p50/max=0.520772/0.523245/0.578496s，最多2starts/1s。父重算原raw，PASS；旧316请求超限不被新118抵销。
+- 默认summary序号0是嵌套schema解析缺省；父离线重解raw messages[].sequenceNumber，11+10帧SHA逐一匹配。原初raw/压缩zst/新恢复raw全保留。
+- 追加最多4次官方eth_getBlockByHash只读核验，14:45:44Z–14:45:59Z，间隔5.056564/5.023564/5.024348s、4HTTP200/无4xx或429，不新feed。
+- 父独立验证payload blockHash==请求hash==返回hash；返回N=84232227/84232231/84232811/84232815与各自seq一致，仅这四样本offset0，不推全局固定偏移。
+- 官方精确N首见仅1样本：N84232231，feed→response 868.131ms；另5个head>=N阈值868.131–907.459ms不是精确N首见，0.52s轮询量化不能解为纯网络优势。
+- p50/p90/p99均UNKNOWN（精确样本不足）；Chainstack主/影子和Alchemy UNKNOWN，凭据在仍禁触~/rh，未读取。无签名/交易/资金/ARMED/STOP/nitro/其他服务变更。
+- 原证据外置盘 /Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r009-latency-20261009T1428Z/；续恢复raw SHA08251aabc0d1ee5c2ade9037308501cd7fe388669d33b3b4e80557669637e5ee。
+- hash↔N四请求原响应 alignment-v2/eth_getBlockByHash.jsonl SHA1c41c3d7fcefd4cad266fe05aff46a17c6611c8360c5f56fb197b06471186c05；完整状态/UTC/SHA见T001/r009-latency-v1-REPORT.md、r009-latency-v2-REPORT.md。
+- 父审T001/r009-parent-REVIEW.md；只收审计报告，不合入带默认raw删除副作用的runner。已t2-notify升级三偏差，不申请新feed连接。
+- T001继续：C2原窗监督至16:38后审/16:45截止，第二流量watch19:34，L2终态21:07/21:10截止；三级将各自写指定终态REPORT、状态板与notify，不等新INBOX。
