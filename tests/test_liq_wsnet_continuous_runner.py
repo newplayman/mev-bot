@@ -261,3 +261,13 @@ def test_failure_streak_counts_canonical_fails_and_only_success_resets(tmp_path)
         assert runner._failure_streak == 3 and runner._stopped
     finally:
         runner.close()
+
+
+def test_source_pid_is_manifest_pinned_not_a_frozen_observation_pid(tmp_path):
+    policy, _ = _inputs(tmp_path, 1005.0)
+    configured = SourcePolicy(policy.predictions_path, policy.calls_path,
+        policy.source_heartbeat_path, policy.adapter_heartbeat_path, CONTRACT, 17,
+        expected_source_pid=31415)
+    assert configured.approval_binding()["expected_source_pid"] == 31415
+    configured.source_heartbeat_path.write_text(json.dumps({"pid": 31415, "t": 1005.0}))
+    assert len(T8JsonlCandidateSource(configured, clock=lambda: 1005.0).poll()) == 1

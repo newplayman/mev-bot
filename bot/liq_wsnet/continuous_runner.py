@@ -66,7 +66,8 @@ class SourcePolicy:
         if any(not path.is_absolute() or path.resolve(strict=False) != path for path in paths):
             raise ValueError("all candidate source paths must be canonical absolute references")
         if (not _ADDRESS.fullmatch(self.contract_address) or self.chain_id != CHAIN_ID
-                or self.expected_source_pid != 24301 or type(self.min_profit_usdg) is not int
+                or type(self.expected_source_pid) is not int or self.expected_source_pid <= 1
+                or type(self.min_profit_usdg) is not int
                 or self.min_profit_usdg <= 0
                 or any(not 0 < age <= 180 for age in (self.heartbeat_max_age_s, self.prediction_max_age_s,
                                                         self.call_max_age_s, self.position_max_age_s))):
