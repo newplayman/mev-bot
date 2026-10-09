@@ -1,8 +1,10 @@
 from tools.onchain_research.gen_g002b_collect import (
     TRANSFER_TOPIC,
     aggregate_transfer_logs,
+    build_transfer_filter,
     coverage_metrics,
     _topic_address,
+    is_standard_erc20_transfer,
     log_response_disposition,
 )
 
@@ -20,7 +22,7 @@ def transfer(src, dst, amount, index):
     return {
         "address": TOKEN,
         "topics": [TRANSFER_TOPIC, topic(src), topic(dst)],
-        "data": hex(amount),
+        "data": "0x" + format(amount, "064x"),
         "blockHash": "0xblock",
         "logIndex": hex(index),
     }
@@ -38,6 +40,33 @@ def test_mint_and_burn_do_not_create_zero_address_holder_rank():
     deltas = aggregate_transfer_logs([[transfer(ZERO, ALICE, 400, 3), transfer(ALICE, ZERO, 125, 4)]])
     assert deltas[TOKEN] == {ALICE: 275}
     assert ZERO not in deltas[TOKEN]
+
+
+def test_all_transfer_filter_omits_address_and_validates_erc20_shape():
+    assert build_transfer_filter(100, 199, None) == {
+        "fromBlock": "0x64", "toBlock": "0xc7", "topics": [TRANSFER_TOPIC]
+    }
+    assert build_transfer_filter(100, 199, [TOKEN])["address"] == [TOKEN]
+    standard = transfer(ALICE, BOB, 5, 7)
+    erc721 = dict(standard, topics=standard["topics"] + [topic("0x" + "c" * 40)])
+    malformed_uint = dict(standard, data="0x1234")
+    assert is_standard_erc20_transfer(standard)
+    assert not is_standard_erc20_transfer(erc721)
+    assert not is_standard_erc20_transfer(malformed_uint)
+
+
+def test_out_of_scope_assets_keep_signed_raw_legs_and_priceable_negative_leg():
+    from tools.onchain_research.gen_g002b_analyze import decimal_add, usd_from_raw
+    other = "0x2222222222222222222222222222222222222222"
+    raw = aggregate_transfer_logs([[
+        transfer(ALICE, BOB, 10_000_000, 8),
+        dict(transfer(BOB, ALICE, 5 * 10**18, 9), address=other),
+    ]])
+    assert raw[TOKEN][BOB] == 10_000_000
+    assert raw[other][BOB] == -5 * 10**18
+    value = decimal_add(usd_from_raw(raw[TOKEN][BOB], 6, "1.25"),
+                        usd_from_raw(raw[other][BOB], 18, "2.5"))
+    assert value == 0
 
 
 def test_removed_logs_and_bad_address_padding_fail_closed():

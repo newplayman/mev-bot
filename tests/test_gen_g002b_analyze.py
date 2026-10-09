@@ -1,7 +1,7 @@
 from tools.onchain_research.gen_g002b_analyze import (
     owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data,
     validate_daily_ranges, daily_data_coverage,
-    usd_from_raw, decimal_add,
+    usd_from_raw, decimal_add, token_in_scope,
 )
 
 
@@ -82,3 +82,10 @@ def test_cross_day_priceable_delta_preserves_full_raw_integer_precision():
     daily_total = decimal_add(daily_usd[0], daily_usd[1])
     window_total = usd_from_raw(str(sum(map(int, daily_raw))), decimals, price)
     assert daily_total == window_total
+
+
+def test_all_transfer_scope_accepts_unlisted_standard_token_contracts():
+    known_eight = {"0x" + "1" * 40}
+    outside_eight = "0x" + "2" * 40
+    assert not token_in_scope(outside_eight, known_eight, False)
+    assert token_in_scope(outside_eight, known_eight, True)

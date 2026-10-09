@@ -5,11 +5,13 @@ import argparse
 import bisect
 import datetime as dt
 import gzip
+import heapq
 import json
 import sqlite3
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
+from tools.onchain_research.gen_g002b_collect import is_standard_erc20_transfer
 
 ZERO = "0x" + "0" * 40
 DECIMAL_PRECISION = 160
@@ -133,6 +135,10 @@ def price_metadata_from_data(quote_data: Dict[str, Any]) -> Tuple[Dict[str, str]
     return symbols, decimals, prices
 
 
+def token_in_scope(token: str, token_scope: set[str], all_transfer_scope: bool) -> bool:
+    return all_transfer_scope or token.lower() in token_scope
+
+
 def validate_daily_ranges(ranges: List[Dict[str, Any]], start: int, end: int) -> bool:
     cursor = start
     for row in sorted(ranges, key=lambda r: int(r["from_block"])):
@@ -204,6 +210,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             daily_boundaries_file: Path | None = None) -> Dict[str, Any]:
     window = json.loads((run_dir / "window.json").read_text())
     token_meta = json.loads((run_dir / "tokens.json").read_text())
+    all_transfer_scope = token_meta.get("scope_kind") == "all_erc20_transfer_topic_logs"
     token_scope = {str(address).lower() for address in token_meta["addresses"]}
     manifest = [json.loads(line) for line in (run_dir / "manifest.jsonl").read_text().splitlines() if line.strip()]
     selected = owned_pieces(manifest)
@@ -255,12 +262,12 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             if not contains_block(pieces, block):
                 continue
             topics = log.get("topics", [])
-            if len(topics) != 3 or topics[0].lower() != payload["params"][0]["topics"][0].lower():
+            if not is_standard_erc20_transfer(log):
                 continue
-            if log.get("removed") is True or any(t[2:26].lower() != "0" * 24 for t in topics[1:3]):
+            if topics[0].lower() != payload["params"][0]["topics"][0].lower():
                 continue
             token = log["address"].lower()
-            if token not in token_scope:
+            if not token_in_scope(token, token_scope, all_transfer_scope):
                 continue
             src, dst = "0x" + topics[1][-40:].lower(), "0x" + topics[2][-40:].lower()
             amount = as_int(log["data"])
@@ -311,22 +318,40 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
         api_symbols, api_decimals, prices = price_metadata_from_data(quote_data)
         symbols.update(api_symbols)
         decimals.update(api_decimals)
-    rows = db.execute("SELECT token,address,delta,gross_in,gross_out,sample_amount,sample_tx FROM asset_net").fetchall()
-    by_address: Dict[str, Dict[str, Any]] = {}
+    rows = db.execute("SELECT token,address,delta,gross_in,gross_out,sample_amount,sample_tx FROM asset_net ORDER BY address,token")
     participants: Dict[str, int] = {}
-    per_token: Dict[str, List[Dict[str, Any]]] = {}
+    per_token_heaps: Dict[str, List[Tuple[int, str, Dict[str, Any]]]] = {}
+    rank_heap: List[Tuple[Decimal, str, Dict[str, Any]]] = []
+    current_address = None
+    current_item: Dict[str, Any] | None = None
+
+    def finalize_address(item: Dict[str, Any] | None) -> None:
+        if item is None or item["priceable_transfer_delta_usd_snapshot"] <= 0:
+            return
+        heapq.heappush(rank_heap, (item["priceable_transfer_delta_usd_snapshot"], item["address"], item))
+        if len(rank_heap) > 20:
+            heapq.heappop(rank_heap)
+
     for token, address, delta, gross_in, gross_out, sample_amount, sample_tx in rows:
+        if current_address != address:
+            finalize_address(current_item)
+            current_address = address
+            current_item = {"address": address, "assets": {},
+                            "priceable_transfer_delta_usd_snapshot": Decimal(0),
+                            "priced_assets": [], "unpriced_assets": []}
         participants[token] = participants.get(token, 0) + (int(delta) != 0)
         if int(delta) > 0:
             token_decimals = decimals.get(token)
-            per_token.setdefault(token, []).append({"address": address, "net_raw": delta,
+            token_row = {"address": address, "net_raw": delta,
                 "net_units": str(token_units(delta, token_decimals)) if token_decimals is not None else None,
                 "decimals": token_decimals, "gross_in_raw": gross_in, "gross_out_raw": gross_out,
-                "largest_inflow_tx": sample_tx})
+                "largest_inflow_tx": sample_tx}
+            token_heap = per_token_heaps.setdefault(token, [])
+            heapq.heappush(token_heap, (int(delta), address, token_row))
+            if len(token_heap) > 20:
+                heapq.heappop(token_heap)
         if int(delta) != 0:
-            item = by_address.setdefault(address, {"address": address, "assets": {},
-                                                    "priceable_transfer_delta_usd_snapshot": Decimal(0),
-                                                    "priced_assets": [], "unpriced_assets": []})
+            item = current_item
             token_decimals = decimals.get(token)
             quote = prices.get(token)
             item["assets"][token] = {"symbol": symbols.get(token, "UNKNOWN"), "decimals": token_decimals,
@@ -342,15 +367,15 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                 item["priced_assets"].append(token)
             else:
                 item["unpriced_assets"].append(token)
-    for token in per_token:
-        per_token[token].sort(key=lambda r: int(r["net_raw"]), reverse=True)
-        per_token[token] = per_token[token][:20]
+    finalize_address(current_item)
+    per_token = {token: [entry[2] for entry in sorted(heap, key=lambda x: (-x[0], x[1]))]
+                 for token, heap in per_token_heaps.items()}
     morpho_census = analyze_morpho_events(event_dir)
     morpho_callers = set(morpho_census.get("unique_caller_addresses", []))
-    for item in by_address.values():
+    usd_rank = [entry[2] for entry in sorted(rank_heap,
+                 key=lambda x: (-x[0], x[1]))]
+    for item in usd_rank:
         item["address_is_observed_morpho_liquidation_caller"] = item["address"] in morpho_callers
-    usd_rank = sorted((r for r in by_address.values() if r["priceable_transfer_delta_usd_snapshot"] > 0),
-                      key=lambda r: r["priceable_transfer_delta_usd_snapshot"], reverse=True)[:20]
     daily_rows = []
     if daily_ranges and usd_rank:
         ranked_addresses = [r["address"] for r in usd_rank]
@@ -398,8 +423,6 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                                "negative_token_days_complete_only": sum(x["day_coverage_complete"] and any(int(v["net_raw"]) < 0 for v in x["signed_token_deltas"].values()) for x in days),
                                "positive_priceable_days_complete_only": sum(x["day_coverage_complete"] and Decimal(x["priceable_usd_delta_snapshot"]) > 0 for x in days),
                                "negative_priceable_days_complete_only": sum(x["day_coverage_complete"] and Decimal(x["priceable_usd_delta_snapshot"]) < 0 for x in days)})
-    for item in by_address.values():
-        item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     for item in usd_rank:
         item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     quote_times = sorted({str(row["quote_state_utc"]) for row in prices.values() if row.get("quote_state_utc")})
@@ -408,6 +431,9 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                "covered_blocks": min(covered_blocks, total_blocks), "total_blocks": total_blocks,
                "coverage_fraction": (covered_blocks / total_blocks if total_blocks else 0),
                "full_window_complete": full_window_complete, "gap_ranges": gaps,
+               "scope_kind": token_meta.get("scope_kind", "fixed_token_addresses"),
+               "all_erc20_transfer_topic_logs": all_transfer_scope,
+               "observed_token_contract_count": db.execute("SELECT COUNT(DISTINCT token) FROM asset_net").fetchone()[0],
                "transfer_logs_analyzed": logs_count, "distinct_nonzero_delta_addresses_per_token": participants,
                "decimals_evidence_file": str(decimals_file) if decimals_file else None,
                "price_evidence_file": str(price_file) if price_file else None,

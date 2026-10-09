@@ -55,9 +55,33 @@ def _as_int(value: Any) -> int:
 def _topic_address(topic: str) -> str:
     if not isinstance(topic, str) or len(topic) != 66 or not topic.startswith("0x"):
         raise ValueError("malformed indexed address")
+    if not all(ch in "0123456789abcdefABCDEF" for ch in topic[2:]):
+        raise ValueError("non-hex indexed address")
     if topic[2:26].lower() != "0" * 24:
         raise ValueError("non-zero high padding in indexed address")
     return "0x" + topic[-40:].lower()
+
+
+def build_transfer_filter(lo: int, hi: int, tokens: List[str] | None) -> Dict[str, Any]:
+    filt: Dict[str, Any] = {"fromBlock": hex(lo), "toBlock": hex(hi), "topics": [TRANSFER_TOPIC]}
+    if tokens is not None:
+        filt["address"] = tokens
+    return filt
+
+
+def is_standard_erc20_transfer(log: Dict[str, Any]) -> bool:
+    topics = log.get("topics", [])
+    if log.get("removed") is True or len(topics) != 3 or str(topics[0]).lower() != TRANSFER_TOPIC:
+        return False
+    try:
+        _topic_address(topics[1]); _topic_address(topics[2])
+    except (TypeError, ValueError):
+        return False
+    address, data = log.get("address"), log.get("data")
+    return (isinstance(address, str) and len(address) == 42 and address.startswith("0x")
+            and all(ch in "0123456789abcdefABCDEF" for ch in address[2:])
+            and isinstance(data, str) and len(data) == 66 and data.startswith("0x")
+            and all(ch in "0123456789abcdefABCDEF" for ch in data[2:]))
 
 
 def log_response_disposition(alias: str, log_count: int, span_blocks: int) -> str:
@@ -111,10 +135,10 @@ def aggregate_transfer_logs(log_sets: Iterable[List[Dict[str, Any]]]) -> Dict[st
             topics = log.get("topics", [])
             if not topics or str(topics[0]).lower() != TRANSFER_TOPIC:
                 continue
-            if len(topics) != 3:
-                raise ValueError("Transfer must have exactly three topics")
-            if log.get("removed") is True:
+            if len(topics) != 3 or log.get("removed") is True:
                 continue
+            if not is_standard_erc20_transfer(log):
+                raise ValueError("malformed standard ERC20 Transfer log")
             token = str(log.get("address", "")).lower()
             src, dst = _topic_address(topics[1]), _topic_address(topics[2])
             block = str(log.get("blockHash", log.get("blockNumber", ""))).lower()
@@ -308,8 +332,12 @@ def _covered(intervals: List[Tuple[int, int]], lo: int, hi: int) -> bool:
 
 
 class CheckpointScan:
-    def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str], resume: bool = False):
+    def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str] | None, resume: bool = False,
+                 base_span: int = BASE_SPAN):
         self.run_dir, self.window, self.tokens = run_dir, window, tokens
+        if base_span < MIN_SPLIT_SPAN:
+            raise ValueError("base span must be at least the minimum split span")
+        self.base_span = base_span
         self.raw_dir = run_dir / "raw"
         self.manifest_path = run_dir / "manifest.jsonl"
         self.lock = threading.Lock()
@@ -332,7 +360,7 @@ class CheckpointScan:
                 stream.write(json.dumps(record, separators=(",", ":")) + "\n")
 
     def fetch(self, preferred: str, lo: int, hi: int) -> None:
-        filt = {"fromBlock": hex(lo), "toBlock": hex(hi), "address": self.tokens, "topics": [TRANSFER_TOPIC]}
+        filt = build_transfer_filter(lo, hi, self.tokens)
         params = [filt]
         record_base = {"from_block": lo, "to_block": hi, "span_blocks": hi - lo + 1, "request_utc": utc_now()}
         response, used, err = None, None, None
@@ -414,7 +442,7 @@ class CheckpointScan:
         bases = []
         cur = start
         while cur <= end:
-            stop = min(end, cur + BASE_SPAN - 1)
+            stop = min(end, cur + self.base_span - 1)
             bases.append((cur, stop))
             cur = stop + 1
         todo = [(i, a, b) for i, (a, b) in enumerate(bases) if not _covered(self.covered, a, b)]
