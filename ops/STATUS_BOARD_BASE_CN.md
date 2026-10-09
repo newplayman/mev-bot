@@ -45,3 +45,4 @@
 | t2-base | 2026-10-08T23:22Z | [DONE] R015进度已交，Morpho完整首版继续 | Base1tx/3仓，2小仓前一块健康→成交块清算；139USDC仅整批代理，12前态核算PASS；OP64新页运行中 | 30天覆盖未全，近端有限扩采；01Z已提前交、06Z完整首版，PT停止投入 |
 | t2-base | 2026-10-08T23:38Z | R015进度更新：Base2tx/4仓，OP分页继续 | 新WETH/WETH N−2健康/N−1不健康/N清算，未见多块拖延；条件proxy.000412WETH但异常oracle/库存未证 | 10,294块Base覆盖；head伪造守卫已修，USDC单位错已核正；整体证据不足，06Z前收口 |
 | t2-base | 2026-10-09T00:10Z | [DONE] R015完整首版提前交：Morpho证据不足，PT证伪近期停投入 | Base4仓/2tx/10,294块；OP30天来源16,217键Liquidate0，indexed head未证；无已证多块拖延/严格净利未知 | 323PRO begin含1未收尾/322页，采集已退出；无正式shadow、新付费或新增待批，REPORT-R015 |
+| t2-base | 2026-10-09T00:13Z | R016已读并开工：官方免费Morpho GraphQL替代Base扫描 | 三条luna medium：API schema/adapter、90d全取分30d、10tx链上抽核+分桶；OP只核规模不追历史 | 06Z首版，400共享POST/.2RPS/200MB，80RPC/10tx；不以现价冒充历史价，缺延迟留二版 |
