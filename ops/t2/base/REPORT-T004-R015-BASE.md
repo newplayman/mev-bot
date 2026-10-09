@@ -103,3 +103,32 @@ AST_OK research/base/scan_morpho_r015_base.py
 Alchemy 在此共享窗口有 8 begins。ledger 中带明示 fallback reason 的 6 条为：`no_public_endpoint_configured` 4 次（Base/OP 的 chainId、blockNumber），`all_public_failed` 1 次（OP `eth_getLogs`），`public_historical_depth_unverified` 1 次（Base 历史 `eth_getCode`）。对应 request IDs 依次为 `358eb0f0973044009cd28ef4a982f3cc`、`800ac560d6714c558fdd70e79384504c`、`91ea4268a4f442478116669ca0e7c68a`、`ba07982895ef44c6b87699c6b3f9aaf0`、`6f0aee10a1c24fa197a73f109aec2ab7`、`3750db0696e04cbc959558c907bf9e36`。另有 Base 与 OP 各 1 次初始 `eth_chainId` begin 没有 reason 字段（`ee34e6931bb944bd820c6d2c04f7bd4a`、`9e3a48b138d44432a0a8ac22970c309a`），保留为“reason 未记录/初始化校验”，不推断成兜底。所有 Alchemy 请求结果均成功；这组数据包含其他任务请求，不能全部归因于本报告。
 
 Blockscout PRO 最新已测余额来自冻结窗口内 `2026-10-08T23:30:52.209132Z` 成功事件，request ID `53fd494f228e4630919ed99eb4c0ac04`：`credits_remaining=76,580`、`credit_limit=100,000`。响应未直接返回 `credits_used`；按额度减余额推导为 23,420（23.42%），外部账户基线/其他客户端消耗未知。RpcPool 的 80% 守卫阈值为余额 `<=20,000`（等价额度使用量 `>=80,000`）；该冻结值尚未触发阈值。Blockscout 本身按 0.1 RPS 运行；PRO 窗口共有 117 个 begin，不能把 request 数直接换算为 credit 数。
+
+## 最终资源冻结（OP 扫描到达 30 日下界后）
+
+只读状态 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/scan_state.json` 显示 `stop_reason=30day_lower_boundary_reached`、`coverage_summary_utc=2026-10-09T00:05:13.748301Z`、`new_pro_pages=322`、`attempt_count=322`、`consecutive_failures=0`；故此处 canonical shared ledger 截止冻结在该实际完成时刻。该段共享统计从 `2026-10-08T23:06:00Z` 连续计到 `2026-10-09T00:05:13.748301Z`，跨 UTC 午夜不重置任务级计数。`begin` 共 598，唯一 request IDs 598、唯一 attempt IDs 598；截至冻结点 570 success、27 error、1 pending。窗口包含多条并行任务，不能当成本线独占消耗。
+
+下表每项格式为 `method begin(ok/error/pending)`，begin/request ID/attempt ID 一一对应：
+
+| Provider | Begins | Success / error / pending | 方法分布 |
+|---|---:|---:|---|
+| alchemy_base | 4 | 4 / 0 / 0 | `eth_blockNumber 1(1/0/0)`; `eth_chainId 2(2/0/0)`; `eth_getCode 1(1/0/0)` |
+| alchemy_op | 4 | 4 / 0 / 0 | `eth_blockNumber 1(1/0/0)`; `eth_chainId 2(2/0/0)`; `eth_getLogs 1(1/0/0)` |
+| base_developer_access | 37 | 28 / 9 / 0 | `eth_blockNumber 7(6/1/0)`; `eth_call 15(8/7/0)`; `eth_chainId 14(14/0/0)`; `eth_getBlockByNumber 1(0/1/0)` |
+| base_public | 91 | 87 / 4 / 0 | `eth_blockNumber 14(14/0/0)`; `eth_call 19(16/3/0)`; `eth_chainId 24(24/0/0)`; `eth_getBlockByNumber 32(32/0/0)`; `eth_getLogs 1(0/1/0)`; `eth_getTransactionReceipt 1(1/0/0)` |
+| base_publicnode | 40 | 33 / 7 / 0 | `eth_blockNumber 8(8/0/0)`; `eth_chainId 12(12/0/0)`; `eth_getBlockByNumber 3(2/1/0)`; `eth_getLogs 16(10/6/0)`; `eth_getTransactionByHash 1(1/0/0)` |
+| base_tenderly | 89 | 84 / 5 / 0 | `eth_blockNumber 6(6/0/0)`; `eth_call 63(59/4/0)`; `eth_chainId 13(12/1/0)`; `eth_getBlockByNumber 7(7/0/0)` |
+| blockscout_pro | 323 | 322 / 0 / 1 | `blockscout_pro_address_logs 323(322/0/1)` |
+| op_public | 1 | 0 / 1 / 0 | `eth_chainId 1(0/1/0)` |
+| op_publicnode | 9 | 8 / 1 / 0 | `eth_blockNumber 3(3/0/0)`; `eth_chainId 4(4/0/0)`; `eth_getBlockByNumber 1(1/0/0)`; `eth_getLogs 1(0/1/0)` |
+
+Alchemy 共 8 begins，均有成功 outcome。ledger 明示的 fallback reason：`no_public_endpoint_configured` 4 次（Base/OP `eth_chainId`、`eth_blockNumber`）；`all_public_failed` 1 次（OP `eth_getLogs`）；`public_historical_depth_unverified` 1 次（Base `eth_getCode`）。另有 Base/OP 初始化 `eth_chainId` 各 1 条没有 reason 字段。特别是 `no_public_endpoint_configured` 的 chainId/health 内部 alias 记录，只能说明请求指定/校验了 alias，不能据此宣称公共 RPC 全池已失败；仅将日志里的 `all_public_failed` 原因如实保留为一次。所有 fallback reason 对应 request IDs 沿用 canonical ledger，不另写/修改 ledger。
+
+PRO 日额度快照（API响应未提供 `credits_used`；used 为 `100,000 - credits_remaining` 推导，账户外部使用基线未知）：
+
+| UTC 快照 | 最新余额 / 限额 | 推导当日已用 | Request ID |
+|---|---:|---:|---|
+| 2026-10-08T23:59:51.486729Z（午夜前） | 71,360 / 100,000 | 28,640（28.64%） | `9c6bcf38276747ff9f4784f242f1ecbf` |
+| 2026-10-09T00:05:13.252399Z（午夜后） | 99,040 / 100,000 | 960（0.96%） | `eafb3beba43142d8b7a3b1dc45c72424` |
+
+UTC 午夜额度快照回升不重置 23:06 起的任务统计：共享窗口仍为 598 begins，OP-r015 扫描器 checkpoint 为 322 页尝试。80% 守卫是 `credits_remaining <= 20,000`（已用至少 80,000），两个实测快照均未触发；PRO adapter 限速维持 0.1 RPS。OP 状态页累计 raw `38,508,853` 字节；外置目录 `T-004/OP-r015` 的 `du -sk` 为 39,588 KiB、文件字节和 38,848,569（包含 raw 与 metadata）。本线 `T-004/BASE-r015` 目录 `du -sk` 为 84 KiB、文件字节和 28,896；本次纯离线报告追加未产生 raw/API 数据。此节没有改 canonical ledger 或请求网络。
