@@ -97,3 +97,7 @@ R009失败1：PID3860688两次握手，第一次reset后sleep早于finallyclose�
 14:36Z R008-DOC修复e4186cd9已父核七原body SHA/status/bytes与geth行号33/737PASS，收docs/publicraw，不收生产code；R009修复9mock/父2PASS，原feed双socket及HTTP超限ESCALATE、精确raw计数待核。
 
 14:49Z R009终态：c29ffbda审计冻结，父21rawhash/HTTP两轮节奏/四RPC hash↔N/2mock实核PASS；基准因短样本与三越线仍ESCALATE、percentilesUNKNOWN，单feed停止，无生产code合入。原v1/v2审计复制主树。C2/flow/L2三级专属终态report和状态板通知已授权按16:38/19:34/21:07自动落地，不待INBOX。
+
+| R010-RPC | Ohio四源纯HTTP新区块首见/eth_call延迟 | 新luna-medium | 四源共享方法节流、凭据隔离与有界线程收尾属复杂并发；用户授权source仅三指定env | liq/r010-rpc-compare | 新三级r010_rpc_compare；先fixtures冻结父审，再30min、每源全部methods合计<=2rps；feed禁止，C2/L2不变 |
+
+R010预审（未冻结不计交付失败）：父发现每20轮才head刷新会测旧块、未核number、error冒null及disabled续发；独立review预查slot非网络start/慢滴读与Future.wait超截止/路径白名单与no-proxy/输出目录覆盖风险。作者正修，现场未启动，预计freeze后独立反例复核。

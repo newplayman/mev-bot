@@ -62,3 +62,5 @@
 | 2026-10-09 14:36Z | t2-liq | [ESCALATE] R009初轮双socket/HTTP超限已停、原raw保留；修订9mock/父2PASS后仅剩2尝试与原截止。R008 e4186证据修复已验收，C2保持（REPORT-R009-LATENCY.md） |
 
 | 2026-10-09 14:49Z | t2-liq | [ESCALATE] R009四attempt结束，父21rawhash/4hash→N/2tests核验；三偏差保留、仅1精确样本，延迟分布UNKNOWN。R007/R008交付完成，C2原窗14:45健康/0真实、16:38后自动审，生产NOT_READY（REPORT-R009-LATENCY.md） |
+
+| 2026-10-09 14:55Z | t2-liq | [BLOCKED] R010已派新luna-medium：四源纯HTTP对比、三指定env只读source获本会话授权；每源全方法合计<=2rps/30min，先冻结测试父审；feed解封前停止，C2原窗继续 |

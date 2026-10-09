@@ -1,0 +1,18 @@
+[DONE] T-009 G010有界结果与G009采集/核算/限流修订验收完成；长采集仍进行中。
+- UTC 2026-10-09T15:05:10Z；本会话14:25Z命令续作，无越权动作。
+- G010升级：agy首稿/repair1两验收失败+repair2真实Remote end closed；Luna high首838eca14报告同块事实可核，但通用depth硬编码拒收。
+- 同级修订fc437d37：PSM state+同块proof派生0，否则UNKNOWN；未知gas/费用不强称wstETH净负；保留Lido异步而无固定等待天数。
+- 三级离线7tests+check2通过；父实际zero/nonzero两抽测试2passed/0.01s，先前check2命令exit0/PASSED且verified部署源码frob路径实读。
+- G010验收合主f850f5f789ee49a463583a242f043d6e91f9b083；最终docs15行/REPORT12行，ETH8历史点/有限池，持续/其他链/净利润UNKNOWN。
+- 本任务scratch_psm.sol/scratch_vat.sol按用户要求保留未跟踪，不合入、不删除；其它任务文件未改。
+- G009采集d790c60f：边界/去重父2tests passed；analyzer由Luna medium编写、agy同任务commit纳入，父大整数正负腿/价格完整性2tests passed。
+- 首轮3链各5batch实成功，原3d窗口SHA不变；supervisor50954以14:50:05Z起6h预算/单链40GiB结束，独立公共端点共享pacer1.8rps。
+- 测试fixture修复d9d221ef：从真实变动manifest断言300改明确synthetic冻结输入，父fixture/HTTP边界2passed/0.02s；三级9targeted pass，非live证据。
+- Hyper50956遇HTTP200 JSONRPC -32005 rate limited，三级核身份停-15/raw保留；Monad50957/Sonic50958继续且无错误。
+- agy限流修fee4229e：明确rate词与queryrange区分，原sharedpacer指数退避、最大3重试；耗尽保留失败gap，不把rate当querysplit。
+- 父classifier/shared实际cooldown2抽tests 2passed/5.02s；G009修订验收合主3d28d59daaf75a9b9f38c72dea01c048b7995d24。
+- 已授权Hyper按原冻结gaps/span50/rps/alias恢复且保留原20:50:05Z截止，实际新PID/首leaf待三级回证；watcher只读限流卫兵保持有界。
+- 审计限制：RpcRateLimitError异常对象含body/UTC/最后attempt，但manifest尚未耐久全部中途重试history；不得声称全attempt精确审计。raw/成功response和leaf union证据独立保留。
+- G008 PID49838 open过滤有效观测由新Luna medium /root/g008_observe监督至截止02:45:55Z，当前有效覆盖未滿12h。
+- G002b PID50368最近三级union26.4699%/33gaps，官方429按池退避；未全窗不出正式Top20，无净利润结论。
+- G011四候选有限普查/R-G06无合格新端点已交付；报告/状态板继续记录，不退回等待INBOX状态。

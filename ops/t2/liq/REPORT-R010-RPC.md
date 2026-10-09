@@ -1,0 +1,11 @@
+[BLOCKED] R010四源纯RPC对比已派，现场采样前做冻结测试与验收。
+- 本会话用户14:52Z明确授权source三个env；已读INBOX R010（14:55Z），替代feed基准，2026-10-15T14:33Z之前任何机器不再连接feed。
+- 新luna-medium r010_rpc_compare，branch liq/r010-rpc-compare；执行器理由四源并发/方法总节流/凭据隔离/有界线程收尾。
+- Ohio只读source ~/rh/secrets.env、~/rh/rh_shadow_secrets.env、~/rh/secrets/rpc_bench.env；仅这三文件豁免，其他~/rh内容及wallet/privatekey仍禁触，值不打印/不记录/不进命令行。
+- 四源官方/Chainstack主/影子/Alchemy；eth_blockNumber与eth_call共用每源<=2rps门，若endpoint相同共享总门；429退避/4xx停止，不换IP/代理绕限。
+- 先离线测试rate/deadline/source隔离/异常脱敏与精确N对齐，再父抽查；新任务不得复用会删raw的FeedRecorder。
+- 现场最多30min、有硬deadline；当前PID/start/end/源可用性/各p50/p90/p99 UNKNOWN，不先报成功。C2/L2/T8原进程保持。
+- R009四连接早已结束，本任务只读核PID/ss无feed；旧偏差按R010不重复上报，不新feed尝试。最终写本报告/状态板并notify。
+- 方案已收敛：四源共同future N，getBlockByNumber精确number/hash，null→firstseen区间；统一1.05s总方法门、共同N调用wsNET oracle price()，每成功轮次一call，足量后才报percentiles。
+- 未冻结预查问题已反馈修订：旧块目标/未核number/error冒null/disabled续发、slot与真实start差、慢滴硬截止、source路径白名单/no-proxy及输出覆盖；现场尚未启动，不把draft当完成。
+- 独立审查新luna-medium r010_preflight_review，专属T001/r010-preflight-REVIEW.md；先定向反例与真实fixtures再现场，旧R009偏差按R010不重发。

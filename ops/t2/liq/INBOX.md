@@ -69,3 +69,20 @@ codex 和 agy 的编辑工具习惯用"Delete+Add"来重写文件，屡屡触发
 - 产出：对齐 feed 序号与区块号（先实测两者的偏移），给出每个源相对 feed 的首次看到延迟分布（p50/p90/p99）。报告写入 `ops/t2/liq/REPORT-R009-LATENCY.md`。
 - 两台 Ohio/节点机器在 10-15 之前都不得启动 nitro，也不得有任何第二条 feed 连接。
 执行器：luna medium。这是只读测量，不签名，不发送交易。
+
+## R-010（一级，14:55Z）：R-009 收口
+1. Ohio 机连官方 feed：4 次都是握手成功后被重置。判断为服务端限制（可能也在封禁范围内）。**2026-10-15 14:33Z 之前任何机器不再连接 feed。** 解封后，用单机单连接重做 R-009。
+2. 解封前，"看得早"改做**纯 RPC 对比**：在 Ohio 机上，对比官方 RPC、Chainstack 主账户（`~/rh/secrets.env`）、Chainstack 影子账户（`~/rh/rh_shadow_secrets.env`）、Alchemy（`~/rh/secrets/rpc_bench.env`），统计各自首次看到新区块的时间差，以及 eth_call 的延迟。
+   - 用户授权本任务以 `set -a; . <file>` 的方式只读加载这 3 个文件，绝不打印值；`~/rh/secrets/` 下的其他文件（尤其是 live_key、probe_key）严禁触碰。
+   - 每个源 ≤2 rps，时长 30 分钟。
+3. 不在 30 分钟内重复已用尽的 feed 尝试。所有偏差已记录，不再上报。
+
+## R-011（一级，用户要求）："算得快""发得快"独立验证，并评估第三方 feed
+A. 第三方 feed 评估（只读文档，不连接）：阅读 BlockRazor 的 RH Sequencer Feed 文档，以及 EIRA 文档中的 Pulse gRPC、Transaction feed、Nitro and sequencer feeds 章节。列出：接入方式、免费额度与价格、宣称的延迟、连接数限制、是否需要 IP 白名单。产出评估表，**不建立任何连接**。
+B. "算得快"（离线，零网络）：用已备份的历史 feed 帧（`node-backup-20261009/data_final/`，以及 R-009 恢复的 raw），在 Ohio 机上回放给现有引擎或热路径，测"收到帧 → 得出报价或决策"的 p50/p90/p99，与 T-023c、int6 的历史数据对比。目标：给出 Ohio 机（2 vCPU）上的真实计算耗时。
+C. "发得快"（需要真实交易，按老规矩）：设计一个三路发送对比。用同一 nonce 的成对零值自转账，分别经 EIRA az3、BlockRazor us、官方 RPC 发出，比较哪一路先上链。方法参照 BlockRazor 公布的基准法：同 nonce，只有一笔能上链，每对只花一笔 gas。
+   - 由三级编写脚本并做零发送彩排；
+   - 每路样本 ≤20 对，总 gas 预算 ≤$1；
+   - 使用专用的测试 EOA，私钥只通过文件路径参数引用；
+   - **由用户亲自执行**，命令写入"待用户执行"。
+执行器：A 用 agy；B、C 用 luna medium。L1 的 C2 收尾优先于本项。
