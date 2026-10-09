@@ -68,3 +68,7 @@
 | 2026-10-09 15:42Z | t2-liq | [BLOCKED] R010四源15:39:16Z开始HTTP采样，链ID均0x1237，硬止16:09:16Z；feed停用。R011A agy文档/B与C新luna-medium离线准备已派；C2 16:38审计优先，NOT_READY |
 
 | 2026-10-09 16:16Z | t2-liq | [DONE] R010四源纯HTTP收口：513同Nhash/511同call一致，0 4xx/429，每源最多1req/s；独立f04fb2a0/父9 SHA+8ABI样本PASS。1.05s轮询不能推断真实领先；SSH退出码UNKNOWN保留，feed停用。REPORT-R010-RPC.md |
+
+| 2026-10-09 16:21Z | t2-liq | [DONE] R011A公开19页200/SHA全匹配，父修正BR主机/IP断言与RH配额未知；文档评估REPORT-R011-A-FEEDS.md，无feed服务连接；B/C继续离线，C2收尾优先 |
+
+| 2026-10-09 16:25Z | t2-liq | [BLOCKED] R012新luna-medium PID94221离线修B1-B5/M1-M3，冻结后新独立审，无live命令；R013接受R010，新块Chainstack/call官方/Alchemy兜底、canonical与官方host分离；C2优先16:38收尾 |

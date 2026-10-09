@@ -118,3 +118,6 @@ R011C首独立FAIL：02c2ffdf作者16PASS，但审者72709f10882d实际HexBytes 
 R010完成：61525c7作者冻结、f04fb2a0独立最终clean/PASS、父manifest9files SHA/bytes与首末N/8 ABI抽查PASS；513共同Nhash/511call一致，0 4xx/429，实际29m54.768s+5s收尾宽限，SSH255原wrapperexit UNKNOWN保留。新研究脚本合入，C2/C3不放行。
 R011C第二次正式独立FAIL：540e2c6b作者25PASS，v2审查中途UNKNOWN丢先前winner/spend及当前hashes、缺receipt/blockHash未捕获KeyError。按两败升级新CLI luna-high PID87492/session12846，liq/r011-send-final，仅离线journal/receipt硬化，没live。
 R011B父另核三个init state SHA全部match manifest，且Linux旧int5 rh-engine在backup gate0a目录；新luna-medium PID88944/session33577准备完整offline包，100MiB前阶段soft建议改600MiB有界拟包，不SSH，16:45后C2优先gate。
+
+| R012-SEND | 按一级B1-B5/M1-M3修三路bench | 新CLI luna-medium | R012明确资金路径medium；R013配置canonical用Chainstack分离官方host | liq/r012-send | PID94221/session3126，≤25min离线mock/无live命令，冻结后新独立luna复审；C2优先 |
+R011A：b4c0fc9e clean，父19HTTP200 bodySHA全match，原稿hostname/IP与RH连接限制断言由父修正后REPORT-R011-A-FEEDS.md可采。R011B：428ec659 clean，完整初始化/manifest 548.468MiB、strictTape无LiveRpc fallback已证，本地MachO source721可用，Linux仅int5源0a；未Ohio实际，R012优先暂停远端阶段。
