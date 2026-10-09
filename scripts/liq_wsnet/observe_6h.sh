@@ -24,6 +24,7 @@ mkdir -p "${OBS_DIR}"
 PREDICTION_OFFSET="$(wc -c < "${PREDICTIONS}" | tr -d " ")"
 EVENT_OFFSET="$(wc -c < "${SHADOW_EVENTS}" | tr -d " ")"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export RUN_STARTED PREDICTION_OFFSET EVENT_OFFSET OBS_DIR
 python3 -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
 : "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
@@ -69,7 +70,11 @@ python3 -m bot.liq_wsnet.cli \
   --failure-limit 3 \
   --nonce-accounts "${LIQ_NONCE_ACCOUNTS:-1}" \
   --quote-max-age-seconds 60 \
-  "${RPC_ARGS[@]}"
+  "${RPC_ARGS[@]}" \
+  > "${OBS_DIR}/timer.stdout.log" 2>&1 &
+TIMER_PID=$!
+export ADAPTER_PID TIMER_PID
+python3 -c 'import json,os; row={"adapter_pid":int(os.environ["ADAPTER_PID"]),"timer_pid":int(os.environ["TIMER_PID"]),"coordinator_pid":os.getppid(),"duration_seconds":21600,"command":"python -m bot.liq_wsnet.adapter + python -m bot.liq_wsnet.cli (zero-send; dispatch disabled)"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-processes.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()'
+wait "$TIMER_PID"
 wait "$ADAPTER_PID"
-python3 -m bot.liq_wsnet.audit accept-observation \
-  "${SHADOW_EVENTS}" "${PREDICTIONS}" --timer-events "${OBS_DIR}/timer-events.jsonl" --minimum 3
+echo "C2_AUDIT_STATUS=NOT_RUN_WINDOW_AUDITOR_REQUIRED"
