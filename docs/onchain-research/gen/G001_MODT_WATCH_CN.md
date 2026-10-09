@@ -11,4 +11,4 @@
 - 六链 Multicall3 运行时代码 SHA256 均与已核 Ethereum 参考一致；单 outer `eth_call aggregate3` 采同一状态。若hash不匹配，计算全周期预算后才启用单次只读call fallback。
 - 最新周期无实例达到各自阈值70%告警线或发生状态变化，因此未发通知。mock 测试不通知。
 - Raw RPC、样本、覆盖错误、告警、通知、心跳：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/modt/`。ecE51专项同状态取样为 `ecE51_sameblock_multicall_corrected_20261009.jsonl`。
-- 离线验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tests.test_gen_modt_watch`（8 tests pass）。未启动常驻监视。
+- 离线验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tests.test_gen_modt_watch`（8 tests pass）。已由二级验收后nohup启动，现PID84700；启动及停止核对见REPORT-G001.md。

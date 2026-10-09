@@ -1,0 +1,13 @@
+[ESCALATE] G002b已续派Luna medium；真实采样显示7天覆盖需数小时，采集继续推进。
+- 最新指令G002b：完成净流入Top20/机制/竞争者；G005不再追加投入。
+- 现场head84101656、UTC10:55:02Z；时间二分start78175587，跨度5926069块。
+- 首批8token筛选，999块4374logs/2.74MB/3.707s；USDG99块294logs/186KB/1.286s。
+- 分层2000块probe：Pocket12850/11772logs，官方6380logs，另2窗口-32000；不同密度需拆分。
+- 实测结果不可简单外推固定容量；预计数小时、压缩raw约1–2GB，实际持续记录吞吐及coverage。
+- 已要求Pocket+官方公共HTTP共享SQL限速、429退避、分块可恢复、失败精确保留，无feed/WS/换IP。
+- 不能将8token范围称全部资产/全链排名，未定价资产与原生/内部转账UNKNOWN；按价格来源区分净现金流和净利。
+- 分类依据事件emitter+Transfer legs，含Swap的清算/奖励保留，Swap变现腿单列、全tx净变化只算一次。
+- 执行器/root/g002_luna，wt-gen-g002-fix，先Add新g002b脚本，当前旧G002脚本modified不得运行/提交。
+- 只读分类协助/root/g002b_mechanisms已完成；外置gen/g002b/mechanism_hints.json及audit已修整tx排除错误。
+- 文件R-G04不能解除本会话用户禁删硬线；继续覆盖编辑/只Add新文件，不因该限制停止采集。
+- 等待实际采集PID/检查点/命令与首批coverage，未声称研究完成。

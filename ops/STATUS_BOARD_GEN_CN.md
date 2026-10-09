@@ -13,3 +13,5 @@
 | 2026-10-09T10:50:00Z | t2-gen | [ESCALATE] G002 Luna禁删违规已停止代码变更、保留旧blob及审计；仅只读收尾，草稿未运行/合入，见REPORT-G002-INCIDENT.md。 |
 | 2026-10-09T10:50:43Z | t2-gen | [ESCALATE] G002仅有界报告fda175b9合入；61事件/48交易/20原receipt，净利不采信，全链Top20未完成；禁删事故已上报。 |
 | 2026-10-09T10:50:43Z | t2-gen | [BLOCKED] G005两轮验收失败，仅只读审计7b27b01b合入；18543创建行不证明注资/套利，原30天任务未完成。 |
+| 2026-10-09T10:55:18Z | t2-gen | [DONE] G001合入64df25b0并nohup PID81410启动，首周期43/42complete、55RPC、2.100087s间隔；逐实例70%阈值。见REPORT-G001.md。 |
+| 2026-10-09T11:03:30Z | t2-gen | [DONE] G001心跳小修19b91065生效，现PID84700；真实周期43/42完整，next_poll按start+300s，REPORT-G001.md。G002b继续数小时覆盖采集，见REPORT-G002b-RUN.md。 |

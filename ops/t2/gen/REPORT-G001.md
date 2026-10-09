@@ -1,0 +1,13 @@
+[DONE] G001只读监视器验收合入并nohup启动；实际首周期通过。
+- worker02c1829a4bc6592c6721e3d4874fef17c83fe4c6，clean；merge64df25b0。
+- 43实例/49市场/快照借款$773.24M；40源码verified+RH及2Monad source UNKNOWN；另93候选coverage UNKNOWN。
+- 按R-G03逐实例getDeviation>=70%*threshold告警，读取challenge/threshold/lock；不统一0.3%或0.5%门槛。
+- 三级8项测试OK；二级实际selector与边界2抽测Ran2/OK，输出外置gen/modt/t2_spotcheck_final.stdout。
+- nohup PID84700（替换81410），主树绝对路径脚本+manifest；ps确认启动后进程存活，watch.pid一致。
+- 首后台周期10:51:57.855Z至10:53:52.155Z，114.298s；43 sampled/42 complete/3 view errors，55RPC、最小间隔2.100087s。
+- 六链Multicall runtime校验通过；一个Ethereum实例3个依赖view错误保留，不清baseline；0alerts。
+- launch argv/commit/PID：外置gen/modt/t2_launch.json及t2_launch_nextpoll.json；raw_rpc.jsonl/heartbeat.json/nohup.log持续写入。
+- 小修3d2857f9已验收抽测Ran1/OK并合入19b91065；next_poll按start+300s，overrun标立即；已重启本新建research watcher使生效。
+- 停止前先ps -p 84700 -o command=核对本watcher，再kill 84700；不影响其他影子进程。
+- 报告docs/onchain-research/gen/G001_MODT_WATCH_CN.md（<=40行）；没有交易/签名/节点feed/WS。
+- 修正后实际周期11:00:51.863Z至11:03:13.787Z，43/42完整、55RPC、min2.100563s；next_poll11:05:51.863Z，ps确认PID84700。
