@@ -142,7 +142,7 @@ pub struct AutomaticPrefetchResult {
     pub detail: Option<String>,
 }
 
-fn compress_state_evidence(
+pub fn compress_state_evidence(
     snapshot: Option<&MirrorSnapshot>,
     final_overlay: Option<&Value>,
 ) -> Result<Option<StateEvidenceBlob>, String> {
@@ -180,7 +180,7 @@ struct ObservedNodeIdentity {
     proof_mono_ns: u64,
 }
 
-fn raw_monotonic_ns() -> Option<u64> {
+pub fn raw_monotonic_ns() -> Option<u64> {
     #[repr(C)]
     struct Timespec {
         tv_sec: i64,
@@ -288,7 +288,7 @@ fn quantity(value: Option<&Value>) -> Option<u64> {
     })
 }
 
-fn causal_header(job: &AutomaticPrefetchJob, dones: &[PrefetchDone]) -> CausalHeaderEvidence {
+pub fn causal_header(job: &AutomaticPrefetchJob, dones: &[PrefetchDone]) -> CausalHeaderEvidence {
     let candidate = &job.causal_candidate;
     let child = candidate.get("child_header_known_fields");
     let parent = candidate.get("parent_anchor");
