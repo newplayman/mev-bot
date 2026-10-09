@@ -147,6 +147,14 @@
     {
       "url": "https://robinhood.tenderly.co",
       "reason": "Timeout / requires API key"
+    },
+    {
+      "url": "https://rpc.nodeflare.app/robinhood/public",
+      "reason": "CHAIN_ID_QUERY_FAILED: URLError (<urlopen error _ssl.c:1011: The handshake operation timed out>) (CHAIN_ID_MISMATCH)"
+    },
+    {
+      "url": "https://lb.routeme.sh/rpc/evm/4663",
+      "reason": "CHAIN_ID_QUERY_FAILED: HTTPError_429 (Too Many Requests) (CHAIN_ID_MISMATCH)"
     }
   ]
 }
