@@ -20,6 +20,8 @@ logs/
 reports/audit8/overnight/
 reports/radar/
 scratch/
+liq-foundry/build/
+liq-foundry/cache/
 
 # generated every 5 min by ats-panel-refresh.timer
 reports/panel/*.json
