@@ -37,3 +37,5 @@
 | 2026-10-09T13:23:09Z | G002b/RG05 | PID22557四dRPC共享alias/2rps，Top20采集继续；按MSGLOG13:01Z有限Alchemy重探新派发，未宣布启用 | ops/t2/gen/HANDOFF_CN.md |
 
 | 2026-10-09T13:46:49Z | R-G05/G009-G011 | R05 file-ref代码53e7e190合入（仅HEAD；重probe4次偏差已披露）；三项新任务按MSGLOG并行派发，AGY实际启动待回执 | ops/t2/gen/REPORT-RG05-RUNTIME-CODE.md |
+
+| 2026-10-09T13:56:16Z | G009-G011 | DONE派发阶段：三真实agy PID31436/31478/31518各独立wt/session/spec，数据核算Luna medium；研究未完成 | ops/t2/gen/REPORT-G009-G011-DISPATCH.md |

@@ -27,3 +27,8 @@ G002b当前覆盖与PID以上述最新HANDOFF首段为准；双dRPC同alias同DB
 | R-G05重探 | 用户13:01Z已启用RH网络，一次chainId，成功再head | /root/rg05_reprobe Luna high | 同R-G02后续，原agy两次失败c53367ee/Remote end closed已记，非新跳级 | gen/rg05-reprobe | 单变量纯文本parser留非敏感源码；禁止source/eval、URL/token/body输出；历史能力未探/运行采集不重启 |
 
 R05代码62723ad2→主53e7e190已审：27mock tests，父4参数case；仅HEAD兜底引用ready，既有22557不动。G009/10/11最新MSGLOG13:36Z已交fresh Luna medium /root/g009_g011_dispatch分别启动三新agy并行、采集/桌面agy、核算Luna，等待实际PID与spec/log确认。
+| G-009 | 多链近3天标准 Transfer 净流入榜/机制 | agy gemini-3.8-flash-medium | 一级 G-009 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g009-multichain / wt-gen-g009 | 进行中；session 7099；spec/log 在外置数据 gen/g009；2026-10-09 13:47Z 启动 |
+| G-010 | 稳定币/LST/4626 近7日官方价偏离与原子性 | agy gemini-3.8-flash-medium | 一级 G-010 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g010-mint-redeem / wt-gen-g010 | 进行中；session 43020；spec/log 在外置数据 gen/g010；2026-10-09 13:47Z 启动 |
+| G-011 | 近6月新 DeFi 协议/机制普查 | agy gemini-3.8-flash-medium | 一级 G-011 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g011-new-mechanisms / wt-gen-g011 | 进行中；session 16071；spec/log 在外置数据 gen/g011；2026-10-09 13:47Z 启动 |
+
+G009-G011核算 owner=/root/g009_g011_dispatch Luna medium（INBOX显式授权），三AGY原wrapper回收不计失败；parent实际ps/spec/log核验见REPORT-G009-G011-DISPATCH.md。
