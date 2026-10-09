@@ -34,22 +34,40 @@ def accept_events(path: Path, minimum: int = 3) -> dict[str, Any]:
     return {"status": "ACCEPTED", "actual_events": len(actual), "input": str(path)}
 
 
-def reconcile(path: Path) -> dict[str, Any]:
+def reconcile(path: Path, expected_executor: str) -> dict[str, Any]:
+    from .cashflow import reconcile_cashflow_event
+    if (not isinstance(expected_executor, str) or len(expected_executor) != 42
+            or not expected_executor.startswith("0x")):
+        raise ValueError("expected_executor must be a configured 20-byte address")
+    try:
+        bytes.fromhex(expected_executor[2:])
+    except ValueError as exc:
+        raise ValueError("expected_executor must be a configured 20-byte address") from exc
     rows = [r for r in load_jsonl(path) if r.get("mode") == "REAL"]
-    successes = [r for r in rows if r.get("success") is True]
-    failures = [r for r in rows if r.get("success") is False]
-    gas = sum(float(r.get("fee_usd") or 0) for r in rows)
-    gross = sum(float(r.get("gross_profit_usd") or 0) for r in successes)
+    outcomes = [reconcile_cashflow_event(row, expected_executor) for row in rows]
+    successes = [r for r in outcomes if r["liquidation_outcome"] == "SUCCESS"]
+    failures = [r for r in outcomes if r["liquidation_outcome"] == "FAIL"]
+    unknowns = [r for r in outcomes if r["liquidation_outcome"] == "UNKNOWN"]
+    gas_values = [r["gas_paid_wei"] for r in outcomes if r["gas_paid_wei"] is not None]
+    gas_subtotal = sum(gas_values) if gas_values else None
     winners: dict[str, int] = {}
     for row in rows:
         winner = row.get("counterparty") or "UNKNOWN"
         winners[winner] = winners.get(winner, 0) + 1
     return {"mode": "REAL", "attempts": len(rows), "successes": len(successes),
-            "failures": len(failures), "gas_usd": round(gas, 8),
-            "gross_profit_usd": round(gross, 8), "net_profit_usd": round(gross - gas, 8),
+            "failures": len(failures), "unknowns": len(unknowns),
+            "verification_scope": "structural receipt/log matching only; not chain verification",
+            "rpc_status": "NOT_RUN",
+            "gas_paid_wei_known_subtotal": gas_subtotal,
+            "gas_usd": None, "gross_profit_usd": None, "net_profit_usd": None,
+            "actual_usd_cost_status": "UNKNOWN",
+            "observed_usdg_transfer_net_raw": [r["observed_usdg_transfer_net_raw"] for r in outcomes],
+            "reported_or_model_values": [r["reported_or_model_values"] for r in outcomes],
+            "event_evidence": outcomes,
             "tx_index_distribution": {str(i): sum(1 for r in rows if r.get("tx_index") == i)
                                       for i in sorted({r.get("tx_index") for r in rows if r.get("tx_index") is not None})},
-            "counterparties": winners, "input": str(path)}
+            "counterparties": winners, "input": str(path),
+            "expected_executor": expected_executor.lower()}
 
 
 def _jsonl_bytes_after(path: Path, offset: int) -> list[dict[str, Any]]:
@@ -177,6 +195,8 @@ def main() -> int:
     observation.add_argument("--minimum", type=int, default=3)
     cash = sub.add_parser("reconcile-cashflow")
     cash.add_argument("events", type=Path)
+    cash.add_argument("--expected-executor", required=True,
+                      help="independent executor address configured outside event rows")
     args = parser.parse_args()
     try:
         if args.command == "accept-events":
@@ -185,7 +205,7 @@ def main() -> int:
             result = accept_observation(args.shadow_events, args.predictions, args.minimum,
                                         args.timer_events, args.run_start, args.timer_heartbeat)
         else:
-            result = reconcile(args.events)
+            result = reconcile(args.events, args.expected_executor)
     except (OSError, ValueError) as exc:
         print(f"NOT_ACCEPTED: {exc}", file=sys.stderr)
         return 1

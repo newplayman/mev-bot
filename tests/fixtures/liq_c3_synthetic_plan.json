@@ -1,0 +1,31 @@
+{
+  "fixture_only": true,
+  "chain_id": 4663,
+  "owner": "0x1111111111111111111111111111111111111111",
+  "executors": [
+    "0x2222222222222222222222222222222222222222"
+  ],
+  "deployment": {
+    "deployer": "0x3333333333333333333333333333333333333333",
+    "contract_address": "0x4444444444444444444444444444444444444444"
+  },
+  "abi_sha256": "a784f6fcda63a1001253313440f2e3a38c3a37d7d7dcb97feffa99f01b54b726",
+  "runtime_sha256": "3241ceb81bca02c006f73a94b5977600e69103bb8b08143d5654de2417bbbf8f",
+  "gas_limit_max": 1200000,
+  "max_gas_price_wei": 1000000000,
+  "max_event_attempts": 3,
+  "daily_gas_budget_usd": 2.0,
+  "budget_basis": "MODEL_USDG_USD_1",
+  "nonce_policy": "fetch_pending_per_eoa_at_runtime",
+  "live_stop": "./LIVE_STOP",
+  "artifact_sha256": "a33792c06602d0c53558125a107a5db9a41b0a1fe0f91c76af906dcfa085ddaa",
+  "deployment_gas_limit_max": 6500000,
+  "deployment_max_gas_price_wei": 1000000000,
+  "executor_funding": [
+    {
+      "recipient": "0x2222222222222222222222222222222222222222",
+      "amount_wei": "10000000000000000"
+    }
+  ],
+  "funding_sender": "0x3333333333333333333333333333333333333333"
+}

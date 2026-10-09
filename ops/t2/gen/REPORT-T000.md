@@ -1,0 +1,13 @@
+[DONE] T-000 接手对账完成；等待 INBOX 指令。
+- UTC：2026-10-09T08:36:33Z；T2_NAME=gen。
+- 已读本仓库 ops/t2/PROTOCOL_CN.md、ops/t2/gen/ROLE_CN.md 及总纲指定的 artifacts/ops/t2/PROTOCOL_CN.md。
+- 当前分支：claude/onchain-arbitrage-research-b5afe3，与本仓库协议所列分支一致。
+- HEAD / 分支 ref 均为 f22fe992d8a065a1146df730a2401bebb466e42b。
+- tip：2026-10-09 16:34:01 +0800，ops(gen): scaffold t2-gen read-only branch-research line。
+- 证据命令：git branch --show-current；git rev-parse HEAD；git rev-parse refs/heads/claude/onchain-arbitrage-research-b5afe3；git log -1。
+- git diff --stat 与 git diff --cached --stat 均为空；接手前已有 5 个未跟踪文件，工作树并非全净。
+- 未跟踪：ops/t2/gen/SESSION_ID；ops/t2/liq/T001/l2-smoke-REPORT.md；tools/onchain_research/t10_{agg,fetch,fill}.py；均未改动。
+- 协议版本范围不同（本仓库 liq / 外置 artifacts 总协议）；本次仅对账，不派三级、不运行研究或测试。
+- gen 只读研究边界及用户安全硬线已确认；后续执行器冲突在实际派活前核对最新裁决。
+- 已追加 ops/STATUS_BOARD_GEN_CN.md；t2-notify 不在 PATH，完成标签由 TUI 回报。
+- 待批事项：无。按用户要求停下，等待 INBOX 指令，不自行开工。

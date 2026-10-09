@@ -1,0 +1,78 @@
+### L1-02 wsNET 清算时间预测器二次修复报告
+
+已完成对 `L1-02` 交付的全面原位修复。彻底纠正了初次交付中的因果性倒置与虚假证据问题，对齐真实 TWAP 观测与 Morpho 整数合约逻辑，所有文件均提交于独立分支 `liq/l1-predict`，父工作树报告已更新。
+
+---
+
+### 1. 核心交付元数据
+- **工作分支**：[`liq/l1-predict`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict)
+- **commit SHA**：`c2569bb5d60212f13c4b2079e6d0a9538f0d2bda`
+- **提交状态**：`git status --short --branch` 输出仅 `## liq/l1-predict`，工作树绝对清洁（Clean）。
+- **变更文件**（共 6 个）：
+  - [`bot/liq_wsnet/predict.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/predict.py)
+  - [`bot/liq_wsnet/fixtures.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/fixtures.py)
+  - [`bot/liq_wsnet/evaluate.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/evaluate.py)
+  - [`bot/liq_wsnet/rpc_limiter.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/rpc_limiter.py)
+  - [`bot/liq_wsnet/__init__.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/__init__.py)
+  - [`tests/test_liq_wsnet_predict.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/tests/test_liq_wsnet_predict.py)
+
+---
+
+### 2. 核心问题修复与整改说明
+1. **指标撤销声明 (`REJECTED_PREVIOUS_METRICS`)**：
+   - 彻底撤销初次提交 3894ef03 声称的“11/11 准确度 100%”及“数个数量级证伪 frozen 模型”验收结论。
+   - 明确指出初次交付存在严重因果性与证据造假：使用 B-1 的后见仓位充当 B-600 输入、伪造简单哈希 `0x{B:064x}`、硬编码 market 数据。
+2. **精确 TWAP 价格模型**：
+   - 彻底删除编造的 `-0.000005 * dt` 线性漂移斜率；
+   - 严格对齐 [`t8_shadow.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/tools/onchain_research/t8_shadow.py) 与 [`t8_q2b_rev.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/tools/onchain_research/t8_q2b_rev.py) 中的分段线性插值机制；在超出已知观测点时保持已知边界，未知状态明确 `NO_PREDICTION`。
+3. **Morpho 整数 Taylor 利息**：
+   - 彻底删除 `math.exp` / `math.expm1` 浮点模拟；
+   - 严格按照 Morpho Blue 官方合约实现纯整数三阶泰勒展开 [`w_taylor_compounded()`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/predict.py#L36-L50)，保持 EVM 整数精度。
+4. **Timer T8 top[] Schema 适配**：
+   - 提供 [`format_t8_predictions_row()`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/predict.py#L198-L238)，完全兼容 timer 既有 T8 `top[]` schema（`market`/`S0`/`t`/`top[u,T,kind,debt_usd]`）；
+   - Oracle Revert 状态严格输出空 `top: []`，seize/repay 输出原生单位与资产符号。
+5. **多进程共享 RPC 单令牌限流**：
+   - [`MultiProcessTokenBucketLimiter`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/rpc_limiter.py#L36-L105) 默认 `max_burst = 1.0`（strict single token，零突发）；
+   - 基于 `fcntl.flock` 文件锁跨多进程共享统一 RPS 预算；离线保护硬编码开启。
+6. **证据链真实性与单元夹具隔离**：
+   - 单元测试 fixtures 显式标注 `SYNTHETIC_UNIT_ONLY`，严禁冒充真实历史采样；
+   - 缺失完整 B-600 槽位状态时严格拒绝回测并标记 `INSUFFICIENT_HISTORICAL_SNAPSHOT` 与 `NOT_RUN`。
+
+---
+
+### 3. 测试套件与原始证据
+- **测试命令**：
+  ```bash
+  export CARGO_TARGET_DIR="/Volumes/My Passport/Local-Migrations/cargo-target-liq"
+  export TMPDIR="/Volumes/My Passport/Local-Migrations/codex-t2/tmp"
+  pytest -p no:cacheprovider -v tests/test_liq_wsnet_predict.py
+  ```
+- **测试用例列表（11 passed in 0.01s，Exit Code 0）**：
+  1. `test_morpho_exact_integer_taylor_interest` (通过)
+  2. `test_morpho_accrue_pure_integer` (通过)
+  3. `test_no_random_or_fabricated_drift` (通过)
+  4. `test_fake_block_hash_rejection` (通过)
+  5. `test_future_leak_detection` (通过)
+  6. `test_missing_b600_inputs_yields_insufficient_snapshot` (通过)
+  7. `test_oracle_revert_yields_no_prediction` (通过)
+  8. `test_timer_t8_schema_compatibility` (通过)
+  9. `test_shared_rpc_limiter_strict_single_token` (通过)
+  10. `test_synthetic_fixtures_explicitly_labeled` (通过)
+  11. `test_previous_metrics_explicitly_rejected` (通过)
+- **原始测试日志**：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-predict-fix-pytest.log`
+  - **SHA-256**：`fd24b24909ee2bfeea8ae634a486c7049d5ab54a0d4cf1c440cdab18ccf7d2c2`
+- **评估日志**：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-predict-fix-evaluate.log`
+  - **SHA-256**：`d1d8c2adfec8977d4f5d05a30726b3184f8c87d609a9c9e0a2532c1cc9f604b0`
+- **RAW 报告**：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-predict-fix-RAW-REPORT.md`
+  - **SHA-256**：`71b83a0758f4d889d41d33884969b1d62dc6c03acc13d810bab20e1380413e30`
+
+---
+
+### 4. 交付报告路径与未运行状态说明
+- **父报告文件**：[`predict-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/predict-REPORT.md)
+  - 位于父工作树 `ops/t2/liq/T001/`，全文共 28 行（严格 $\le 40$ 行），未提交至子任务分支。
+- **未运行与限制 (`NOT_RUN` / `UNKNOWN`)**：
+  - 真实历史回测状态：`NOT_RUN`。因本地离线日志缺少完整的 B-600 槽位快照，系统拒绝伪造回测，记录标记为 `INSUFFICIENT_HISTORICAL_SNAPSHOT`。
+  - 本地 fixtures 明确标注 `SYNTHETIC_UNIT_ONLY`，严禁作为真实历史采样依据。
+  - 严格保持完全离线：未发 RPC/SSH/feed，未读取密钥，未删除任何文件。
+- **下一步**：待父代理统一规划链上 RPC 配额后，采集包含完整存储槽位的真实 B-600 快照，与 timer/合约执行器开展真实历史重放与联调。

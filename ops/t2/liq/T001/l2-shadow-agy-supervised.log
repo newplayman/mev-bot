@@ -1,0 +1,76 @@
+### L2-01/02 离线准备执行交付汇报
+
+作为 `t2-liq` 的三级执行器（Gemini 3.8 Flash Medium），已严格在指定独立工作树 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow` 内完成 L2-01/02 离线准备任务。本批次完全离线、零发送、无任何真实私钥或交易广播，测试与临时产物均保留在外置盘。
+
+---
+
+### 一、交付要素清单
+
+1. **分支与 Commit**:
+   - 工作分支：`liq/l2-shadow`
+   - Commit SHA：`f5581170d8d219f432730b3d726eb1d0bd73701d`
+   - Commit 信息：`feat(slow_arb): offline shadow preparation, REAL whitelist, and test suite for L2-01/02`
+   - Git 状态：工作树 clean，未 push，未改动其他分支。
+2. **父报告交付**:
+   - 交付路径：[`l2-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/l2-REPORT.md)
+   - 未将报告提交至当前子分支，未修改父工作树的 `TASKS.md` 或状态板。
+
+---
+
+### 二、核心执行结论与对账事实
+
+1. **合约地址、池型与 Ohio 守卫核实（目标 1）**:
+   - **禁止 SSH 与访问 `~/rh`**：仅使用本地研究报告与备份归档核验。
+   - **已部署套利合约真实状态**：
+     - `0xd5285f7f548794eb09e1834a94b7a344fd72bfe9`（部署于块 77621424，源码 `ExecSimArb.sol`）：仅支持 Uniswap V3、Pancake V3、Ramses V3、Algebra，**不支持 V4，不支持 V2**。
+     - `0x742a5a4734c8fd002c7d0a4a6c868873cb34718d`（部署于块 78699228，`executor_version="v2"`）：无闭环源码证明支持 V4，**不推定支持 V4**。
+     - `ArbExecutorV1.sol`（支持 V2/V3/V4 + Morpho 闪电贷）：源码存在且曾做 state override 测试，链上真实部署地址为 **UNKNOWN**。
+     - **结论**：**不推定现合约支持 V4**。若未来上线实盘，必须前置部署支持 V4 的合约；影子阶段统一采用只读 `UniversalOpportunityQuoter.sol`（state override）。
+   - **Ohio 守卫**：`~/rh` 存在 `MIGRATED_TO_NODE` 守卫与 `LIVE_STOP`，新程序使用全新隔离目录 `/home/ubuntu/ohio_research/slow_arb/`，**不触碰且不删除守卫**。
+2. **REAL 白名单构建与排除（目标 2）**:
+   - 提取自 T9 本地原始数据 `b_classified.json`，产出 [`whitelist.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/whitelist.json)（SHA256: `41128a6e50fa723c9bd395d7c03f69f955481c0452915562b12bf2b0015d8f86`）。
+   - **排除 TAX_ARTIFACT**: 16 簇（全部为 NET 代币 V2 池，转账探针确认 500 bps 扣税，名义价差系虚假伪影）。
+   - **排除 STALE_OR_BAD_STATE**: 17 簇（包含 Rank 1 WETH $73 等，在 open+1 净利立即转负，实际持续 <3 块或被未归因交易抹平）。
+   - **包含 REAL 机会**: 37 簇（多数为股票/ETF 代币，如 SPY, AAPL, NVDA, TSLA, GME, MSTR, QQQ, SPCX, Index）。
+     - **证据充足 (CONFIRMED_REAL_PROBE / CONFIRMED_BASE)**: 32 簇。
+     - **证据不足 (OK_CACHE_ONLY)**: 5 簇（明确标记 `INSUFFICIENT_EVIDENCE`：Liluni, musebook, wtFGI, AI×2；探针未找到余额槽，仅引擎缓存声称无税）。
+3. **只读报价、心跳与归因模块（目标 3）**:
+   - `bot/slow_arb/quoter.py`：使用 `UniversalOpportunityQuoter` 运行时字节码（15,124 B，SHA256: `2828da95...`）注入 `0x00...9001`，扣除保守 gas 成本（≥ $0.02），绝不编造净利。
+   - `bot/slow_arb/rate_limiter.py`：硬编码 `max_rps <= 2.0`（默认 1.0 rps，为 L1 留出余量），遇 429 触发指数退避（1s → 2s → 4s → 8s → 16s）。
+   - `bot/slow_arb/attribution.py`：跟踪连续正报价块数，机会消失时精确归因为 `TAKEN_BY_OTHER`、`EXPIRED_NATURALLY` 或 `UNKNOWN`。
+   - `bot/slow_arb/shadow_poller.py`：维持心跳文件 `heartbeat.json` 与日志 `shadow_observations.jsonl`；零发送硬线，绝无签名器与广播接口。
+4. **Ohio 独立部署与 48h 运行方案（目标 4）**:
+   - 详尽方案落盘于 [`ohio_deploy_plan.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/ohio_deploy_plan.md)。
+   - **容量与保留上限**：研究目录磁盘占用上限 **≤ 500 MB**，日志超 50 MB 轮转，心跳覆盖写。
+   - **RPC 预算分配**：配额 ≤ 1.0 rps（48h ≤ 172,800 次请求），严格为 L1 预测器让路。
+
+---
+
+### 三、测试名与原始输出路径
+
+| 测试项 / 验证 | 命令 / 测试名 | 状态 | Exit Code | 真实原始输出路径 |
+|---|---|---|---|---|
+| 单元与端到端测试 | `tests/test_slow_arb_offline.py` (5 passed) | PASSED | 0 | [`pytest_slow_arb.stdout.txt`](file:///Volumes/My%20Passport/Local-Migrations/codex-t2/tmp/evidence/pytest_slow_arb.stdout.txt) |
+| CLI 离线模式验证 | `bot/slow_arb/runner.py --offline --max-loops 3` | PASSED | 0 | [`runner_offline.stdout.txt`](file:///Volumes/My%20Passport/Local-Migrations/codex-t2/tmp/evidence/runner_offline.stdout.txt) |
+| 心跳文件验证 | `heartbeat.json` 生成与字段完整性 | PASSED | 0 | [`heartbeat.json`](file:///Volumes/My%20Passport/Local-Migrations/codex-t2/tmp/slow_arb_runs/heartbeat.json) |
+
+*注：离线测试输出均明确携带 `[OFFLINE_TEST / FAKE_TRANSPORT]` 标签，未编造任何网络交互。*
+
+---
+
+### 四、待运行命令（零发送彩排，待父代理裁决）
+
+| 步骤 | 待执行命令 | 预估 RPC 计数 | 权限说明 |
+|---|---|---|---|
+| 1. 文件同步 | `scp -i ~/.ssh/aws-rh.pem -r bot/slow_arb/* ubuntu@3.18.104.246:/home/ubuntu/ohio_research/slow_arb/` | 0 | 待父授权/执行 |
+| 2. 远端 1 轮冒烟 | `python3 /home/ubuntu/ohio_research/slow_arb/runner.py --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 1.0 --max-loops 1` | 2 次 | 待父授权/执行 |
+| 3. 48h 影子启动 | `nohup python3 /home/ubuntu/ohio_research/slow_arb/runner.py --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 1.0 --max-loops 0 > run.log 2>&1 &` | ≤ 1.0 rps (48h ≤ 172.8k) | 待用户与主脑决策 |
+
+---
+
+### 五、风险与下一步
+
+1. **V4 池兼容性**：现役已部署套利合约不支持 V4，慢套利在影子阶段可精确测算，但若后续考虑实盘，必须先重新部署支持 V4 的合约。
+2. **OK_CACHE_ONLY 标的**：5 簇标的未通过实时转账探针确认，后续若实盘建议优先限制在 32 簇已确认无税标的。
+3. **优先级遵守**：L2 优先级严格低于 L1。若 L1 预测器编译或 RPC 预算紧张，L2 应立刻保持暂停。
+4. **下一步**：已交付父报告 [`l2-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/l2-REPORT.md)，等待父代理统一规划 RPC 预算与 Ohio 远端运行授权。
