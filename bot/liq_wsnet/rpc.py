@@ -2,17 +2,19 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
 import time
 from typing import Any, Callable
 from urllib.parse import urlparse
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
 READ_METHODS = {"eth_call", "eth_getCode", "eth_getBlockByNumber", "eth_gasPrice",
-                "eth_getTransactionCount"}
+                "eth_getTransactionCount", "eth_chainId", "eth_getTransactionReceipt"}
 
 
 class RpcError(RuntimeError):
@@ -93,8 +95,20 @@ class ReadOnlyRpc:
         self.methods.append(method)
         try:
             with self.opener(req, timeout=self.timeout_s) as response:
-                body = json.loads(response.read())
+                raw_body = response.read()
+                body = json.loads(raw_body)
             self.last_response_received_ns = time.time_ns()
+        except HTTPError as exc:
+            self.last_response_received_ns = time.time_ns()
+            record = {"method": method, "http_status": int(exc.code),
+                      "transport_error": "HTTPError",
+                      "request_started_ns": self.last_request_started_ns,
+                      "response_received_ns": self.last_response_received_ns}
+            self.responses.append(record)
+            if self.trace_path:
+                with self.trace_path.open("a", encoding="utf-8") as trace:
+                    trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
+            raise RpcError(f"{method} HTTP status={int(exc.code)}") from None
         except Exception as exc:
             self.last_response_received_ns = time.time_ns()
             record = {"method": method, "transport_error": type(exc).__name__,
@@ -106,6 +120,7 @@ class ReadOnlyRpc:
                     trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
             raise RpcError(f"{method} transport failed ({type(exc).__name__})") from None
         record = {"method": method, "response": body,
+                  "response_sha256": hashlib.sha256(raw_body).hexdigest(),
                   "request_started_ns": self.last_request_started_ns,
                   "response_received_ns": self.last_response_received_ns}
         self.responses.append(record)
