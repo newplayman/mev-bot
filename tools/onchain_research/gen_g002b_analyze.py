@@ -7,17 +7,36 @@ import datetime as dt
 import gzip
 import json
 import sqlite3
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
 
 ZERO = "0x" + "0" * 40
+DECIMAL_PRECISION = 160
 MORPHO = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
 LIQUIDATE = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
 
 
 def as_int(value: Any) -> int:
     return int(value, 16) if isinstance(value, str) and value.startswith("0x") else int(value)
+
+
+def token_units(raw: Any, decimals: int) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = DECIMAL_PRECISION
+        return Decimal(int(raw)) / Decimal(10 ** decimals)
+
+
+def usd_from_raw(raw: Any, decimals: int, price_usd: Any) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = DECIMAL_PRECISION
+        return Decimal(int(raw)) / Decimal(10 ** decimals) * Decimal(str(price_usd))
+
+
+def decimal_add(left: Decimal, right: Decimal) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = DECIMAL_PRECISION
+        return left + right
 
 
 def owned_pieces(records: List[Dict[str, Any]]) -> List[Tuple[Dict[str, Any], List[Tuple[int, int]]]]:
@@ -301,7 +320,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
         if int(delta) > 0:
             token_decimals = decimals.get(token)
             per_token.setdefault(token, []).append({"address": address, "net_raw": delta,
-                "net_units": str(Decimal(delta) / Decimal(10 ** token_decimals)) if token_decimals is not None else None,
+                "net_units": str(token_units(delta, token_decimals)) if token_decimals is not None else None,
                 "decimals": token_decimals, "gross_in_raw": gross_in, "gross_out_raw": gross_out,
                 "largest_inflow_tx": sample_tx})
         if int(delta) != 0:
@@ -312,14 +331,14 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             quote = prices.get(token)
             item["assets"][token] = {"symbol": symbols.get(token, "UNKNOWN"), "decimals": token_decimals,
                                      "net_raw": delta,
-                                     "net_units": (str(Decimal(delta) / Decimal(10 ** token_decimals)) if token_decimals is not None else None),
+                                     "net_units": (str(token_units(delta, token_decimals)) if token_decimals is not None else None),
                                      "gross_in_raw": gross_in, "gross_out_raw": gross_out,
                                      "largest_inflow_tx": sample_tx,
                                      "quote_price_usd": quote.get("price_usd") if quote else None,
                                      "quote_state_utc": quote.get("quote_state_utc") if quote else None}
             if quote:
-                value = Decimal(delta) / Decimal(10 ** token_decimals) * Decimal(str(quote["price_usd"]))
-                item["priceable_transfer_delta_usd_snapshot"] += value
+                value = usd_from_raw(delta, token_decimals, quote["price_usd"])
+                item["priceable_transfer_delta_usd_snapshot"] = decimal_add(item["priceable_transfer_delta_usd_snapshot"], value)
                 item["priced_assets"].append(token)
             else:
                 item["unpriced_assets"].append(token)
@@ -342,15 +361,15 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             rec = address_days[address].setdefault(day, {"active": False, "signed_token_deltas": {}, "priceable_usd_delta_snapshot": Decimal(0), "unpriced_assets": []})
             rec["active"] = rec["active"] or int(gross_in) > 0 or int(gross_out) > 0
             token_decimals = decimals.get(token); quote = prices.get(token)
-            net_units = Decimal(delta) / Decimal(10 ** token_decimals) if token_decimals is not None else None
-            usd_value = net_units * Decimal(str(quote["price_usd"])) if quote and net_units is not None else None
+            net_units = token_units(delta, token_decimals) if token_decimals is not None else None
+            usd_value = usd_from_raw(delta, token_decimals, quote["price_usd"]) if quote and token_decimals is not None else None
             rec["signed_token_deltas"][token] = {"symbol": symbols.get(token, "UNKNOWN"), "net_raw": delta,
                 "net_units": str(net_units) if net_units is not None else None,
                 "gross_in_raw": gross_in, "gross_out_raw": gross_out,
                 "price_usd_snapshot": quote.get("price_usd") if quote else None,
                 "quote_state_utc": quote.get("quote_state_utc") if quote else None,
                 "usd_delta_snapshot": str(usd_value) if usd_value is not None else None}
-            if usd_value is not None: rec["priceable_usd_delta_snapshot"] += usd_value
+            if usd_value is not None: rec["priceable_usd_delta_snapshot"] = decimal_add(rec["priceable_usd_delta_snapshot"], usd_value)
             else: rec["unpriced_assets"].append(token)
         for rank, row in enumerate(usd_rank, 1):
             days = []

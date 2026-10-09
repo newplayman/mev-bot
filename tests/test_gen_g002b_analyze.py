@@ -1,6 +1,7 @@
 from tools.onchain_research.gen_g002b_analyze import (
     owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data,
     validate_daily_ranges, daily_data_coverage,
+    usd_from_raw, decimal_add,
 )
 
 
@@ -72,3 +73,12 @@ def test_daily_data_coverage_distinguishes_unscanned_blocks_from_zero_flow():
     assert coverage["2026-10-02"] == {"covered_blocks": 3, "total_blocks": 3, "day_coverage_complete": True}
     assert coverage["2026-10-03"] == {"covered_blocks": 1, "total_blocks": 3, "day_coverage_complete": False}
     assert coverage["2026-10-04"] == {"covered_blocks": 2, "total_blocks": 3, "day_coverage_complete": False}
+
+
+def test_cross_day_priceable_delta_preserves_full_raw_integer_precision():
+    decimals, price = 18, "0.34782263012446657"
+    daily_raw = ["123456789012345678901234567890123456789", "987654321098765432109876543210987654321"]
+    daily_usd = [usd_from_raw(raw, decimals, price) for raw in daily_raw]
+    daily_total = decimal_add(daily_usd[0], daily_usd[1])
+    window_total = usd_from_raw(str(sum(map(int, daily_raw))), decimals, price)
+    assert daily_total == window_total
