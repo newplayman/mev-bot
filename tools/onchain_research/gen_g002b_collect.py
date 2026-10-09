@@ -28,7 +28,7 @@ POOL_CONFIG = POOL_MODULE_DIR / "rh_rpc_pool.json"
 POOL_DB = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db")
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 ZERO = "0x" + "0" * 40
-MAX_SAFE_POCKET_LOGS = 15000
+MAX_SAFE_POCKET_LOGS = 32767
 MAX_SAFE_OFFICIAL_LOGS = 9000
 BASE_SPAN = 2000
 MIN_SPLIT_SPAN = 64
@@ -58,6 +58,12 @@ def _topic_address(topic: str) -> str:
     if topic[2:26].lower() != "0" * 24:
         raise ValueError("non-zero high padding in indexed address")
     return "0x" + topic[-40:].lower()
+
+
+def should_split_log_response(alias: str, log_count: int, span_blocks: int) -> bool:
+    """Split at the endpoint-specific evidence threshold; equality is not accepted."""
+    cap = MAX_SAFE_OFFICIAL_LOGS if alias == "rh_official" else MAX_SAFE_POCKET_LOGS
+    return log_count >= cap and span_blocks > MIN_SPLIT_SPAN
 
 
 def aggregate_transfer_logs(log_sets: Iterable[List[Dict[str, Any]]]) -> Dict[str, Dict[str, int]]:
@@ -339,8 +345,7 @@ class CheckpointScan:
         if not isinstance(logs, list):
             self._append(dict(record_base, endpoint_alias=used, ok=False, leaf_success=False, raw_path=raw, error="non-list result", endpoint_attempts=attempts))
             return
-        cap = MAX_SAFE_OFFICIAL_LOGS if used == "rh_official" else MAX_SAFE_POCKET_LOGS
-        if len(logs) >= cap and hi - lo + 1 > MIN_SPLIT_SPAN:
+        if should_split_log_response(used, len(logs), hi - lo + 1):
             self._append(dict(record_base, endpoint_alias=used, ok=True, leaf_success=False, split=True, log_count=len(logs), raw_path=raw, endpoint_attempts=attempts))
             mid = (lo + hi) // 2
             self.fetch(used, lo, mid)

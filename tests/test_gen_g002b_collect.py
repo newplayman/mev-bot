@@ -2,6 +2,7 @@ from tools.onchain_research.gen_g002b_collect import (
     TRANSFER_TOPIC,
     aggregate_transfer_logs,
     _topic_address,
+    should_split_log_response,
 )
 
 TOKEN = "0x1111111111111111111111111111111111111111"
@@ -60,6 +61,20 @@ def test_topic_address_rejects_malformed_topic():
         pass
     else:
         raise AssertionError("malformed address topic must fail closed")
+
+
+def test_endpoint_split_guards_match_verified_result_boundaries():
+    # Pocket corpus showed exact parent/child log-key equality through 32767;
+    # equality therefore still splits until a strictly smaller response is observed.
+    assert not should_split_log_response("rh_pocket", 32766, 2000)
+    assert should_split_log_response("rh_pocket", 32767, 2000)
+    # Official endpoint retains its separate conservative guard.
+    assert not should_split_log_response("rh_official", 8999, 2000)
+    assert should_split_log_response("rh_official", 9000, 2000)
+    # At the irreducible minimum span, preserve the leaf and expose any limit
+    # problem through RPC errors/raw evidence rather than recursing forever.
+    from tools.onchain_research.gen_g002b_collect import MIN_SPLIT_SPAN
+    assert not should_split_log_response("rh_pocket", 32767, MIN_SPLIT_SPAN)
 
 
 def test_resume_uses_frozen_window_and_rejects_scope_drift():
