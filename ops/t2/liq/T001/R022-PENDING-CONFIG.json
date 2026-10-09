@@ -1,0 +1,59 @@
+{
+  "chain_id": 4663,
+  "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "key_file": "/home/ubuntu/rh/secrets/probe_key",
+  "starting_nonce": "UNSET",
+  "gas_limit": 21000,
+  "gas_margin": 8000,
+  "gas_hard_limit": 60000,
+  "max_fee_gwei": "0.05",
+  "max_priority_fee_gwei": "0.001",
+  "confirmations": 1,
+  "timeout_seconds": 30,
+  "reserve_factor": "1.2",
+  "budget_usd": "1",
+  "pair_counts": [5, 5, 5],
+  "eth_usd": "UNSET",
+  "eth_usd_upper_bound": "UNSET",
+  "eth_usd_asof_utc": "UNSET",
+  "eth_usd_max_age_seconds": 3600,
+  "eth_usd_sha256": "UNSET",
+  "usd_source": "Coinbase ETH-USD spot; raw evidence: eth-usd-coinbase.json",
+  "fee_semantics_confirmed": true,
+  "reorg_policy": "halt_on_reorg",
+  "canonical_rpc": {
+    "endpoint": "https://robinhood.drpc.org",
+    "auth": {"type": "none"}
+  },
+  "routes": {
+    "eira_az3": {
+      "endpoint": "https://send-use2-az3.eiranodes.dev",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": ["$raw_tx"],
+      "auth": {
+        "type": "header_file",
+        "header": "X-Api-Key",
+        "path": "/home/ubuntu/rh/secrets/eira_send.key"
+      }
+    },
+    "blockrazor_us": {
+      "endpoint": "https://robinhood.blockrazor.io",
+      "http_method": "POST",
+      "read_methods": false,
+      "send_method": "eth_sendRawTransaction",
+      "send_params": ["$raw_tx"],
+      "auth": {
+        "type": "bearer_file",
+        "path": "/home/ubuntu/rh/secrets/blockrazor_send.token"
+      }
+    },
+    "rh_official": {
+      "endpoint": "https://rpc.mainnet.chain.robinhood.com",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": ["$raw_tx"],
+      "auth": {"type": "none"}
+    }
+  }
+}

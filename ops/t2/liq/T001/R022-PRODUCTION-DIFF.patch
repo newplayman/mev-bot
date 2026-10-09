@@ -1,0 +1,50 @@
+diff --git a/ops/t2/liq/T001/r011c-live-config.json b/ops/t2/liq/T001/r011c-live-config.json
+index c45ba653..d0ed786c 100644
+--- a/ops/t2/liq/T001/r011c-live-config.json
++++ b/ops/t2/liq/T001/r011c-live-config.json
+@@ -42,0 +43 @@
++      "read_methods": false,
+diff --git a/scripts/liq_wsnet/r011_send_prepare.py b/scripts/liq_wsnet/r011_send_prepare.py
+index f6d40faa..ef92e368 100644
+--- a/scripts/liq_wsnet/r011_send_prepare.py
++++ b/scripts/liq_wsnet/r011_send_prepare.py
+@@ -34,0 +35 @@ _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(2)
++_EXPECTED_SEND_ONLY_400 = object()
+@@ -397,0 +399,15 @@ class JsonRpcTransport:
++                    if (response.status == 400 and method == "eth_chainId" and
++                            route.get("read_methods") is False):
++                        body_text = self._read_bounded(response, response_deadline).decode("utf-8", "replace")
++                        identity = self._socket_identity(getattr(connection, "sock", None))
++                        if ("invalid json request method" in body_text.lower() and identity is not None
++                                and not response.will_close):
++                            with self._connections_lock:
++                                self.connection_state[key] = {"socket_identity": identity,
++                                                               "warmed_at": self.clock()}
++                            self._set_metadata({"route": route.get("name", ""),
++                                "thread_id": threading.get_ident(), "connection_id": id(connection),
++                                "socket_identity": identity, "socket_alive": True,
++                                "connection_reused": False, "reconnected": False,
++                                "warm_seconds": 0.0, "limiter_wait": limiter_wait})
++                            return _EXPECTED_SEND_ONLY_400
+@@ -491,0 +508,9 @@ def run_preflight(config, transport):
++                if route.get("read_methods") is False:
++                    result = transport.call(route, "eth_chainId", [])
++                    if result is _EXPECTED_SEND_ONLY_400:
++                        route_results[name] = {"identity": "SKIPPED_SEND_ONLY",
++                                               "readonly_reachability": "HTTP400_EXPECTED",
++                                               "send_support": "UNKNOWN"}
++                    else:
++                        route_results[name] = "UNKNOWN"
++                    continue
+@@ -607,0 +633,2 @@ def validate_live_config(config, acknowledged):
++        if "read_methods" in route and type(route["read_methods"]) is not bool:
++            raise GateError("route read_methods must be a boolean")
+@@ -711 +738,7 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-        if _hex_int(transport.call(endpoint, "eth_chainId", [])) != CHAIN_ID:
++        route_send_only = name != "canonical" and endpoint.get("read_methods") is False
++        route_chain = transport.call(endpoint, "eth_chainId", [])
++        if route_send_only and route_chain is _EXPECTED_SEND_ONLY_400:
++            continue
++        if route_send_only:
++            raise GateError(f"{name} send-only warm probe was not HTTP400_EXPECTED; stop UNKNOWN")
++        if _hex_int(route_chain) != CHAIN_ID:

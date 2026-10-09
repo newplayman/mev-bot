@@ -1,0 +1,1 @@
+{"calls": 8, "credential_reads": 0, "fixture": "SYNTHETIC ONLY; no market quote, nonce, credentials, or network", "key_reads": 0, "reserve_usd": "0.356400", "send_calls": 0, "send_capability": "UNKNOWN", "sign_calls": 0, "status": "OFFLINE_FAKE_PASS"}

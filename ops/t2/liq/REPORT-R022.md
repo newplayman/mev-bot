@@ -1,0 +1,18 @@
+[DONE] R022 最小修复及diff已交付，待一级审；未合入运行版、未推送、未执行用户命令。
+- luna-medium作者：liq/r022-send-only；实现78f8985e0a4973420eca3868fe37568640c200b7，最终ad9889ad0476146b956ffa6840b17a942d18072a clean/SHA存在。
+- ≤60行完整核心diff：ops/t2/liq/T001/R022-PRODUCTION-DIFF.patch，50行；含全部runner及配置变更，非截断。
+- 核心diff SHA07b99daf59d7acee643907e5e7f8fdb02695c6ae4c1f17c07c3d4f4f79ed5096；测试/文档/checker完整补充T001/R022-FULL-REVIEW.patch。
+- 仅read_methods:false+eth_chainId+HTTP400+指定消息+存活持久socket时读完body、记录warm并保留连接；403/其他400/连接关闭仍拒绝。
+- live跳过send-only身份比较但仍要求成功warm；canonical身份与nonce/gas/预算/B2/journal不改；缺省read_methods行为保留，flag严格bool。
+- preflight BR输出SKIPPED_SEND_ONLY/HTTP400_EXPECTED/send_support UNKNOWN；其余路由身份PASS门保持。
+- 配置BR加read_methods:false；待审完整配置T001/R022-PENDING-CONFIG.json，原R021运行配置未覆盖。
+- M1≥1s warm/reuse与意外重连INVALID保持；不会用返回hash或400认定交易已上链。
+- 新测试T001/R022-FULL-REVIEW.patch含test_r022_send_only.py；test_send_only_http400_warms_same_socket_and_send_reuses/default不变/拒403及关闭。
+- 三级限定runner七模块全套：67 passed in3.31s，命令及原stdout路径见T001/R022-AUTHOR-REPORT.md。
+- suite stdout SHA3d66e2deebc53daf678b44c384777393d73c5a58b70b956f8458e57fc62a3c87已根核，副本T001/R022-SUITE-STDOUT.txt。
+- 根抽预热同socket复用+live stub发送：2 passed in0.21s；代码原件及关键diff已核；按令不开独立复审。
+- 必要包同步：更新BR输出硬门、runner/config SHA；fake checker适配send-only，OFFLINE_FAKE_PASS/8calls/key凭据签发全0，5bash-n PASS。
+- 新runner SHAea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99；config SHAda499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f。
+- 风险/未现场：真实BR响应与复用未重验；现有本线runner SHA仍242c7106；未读取凭据、未HTTP/RPC/SSH/真实签名发送。
+- 待一级：审50行diff后裁决是否合入及更新用户预飞包；本报告不是真钱放行，L1仍冻结。
+- 实际交付UTC：2026-10-09 18:20:16Z，25min任务限时内。

@@ -1,0 +1,12 @@
+{
+  "utc": "2026-10-09 18:20:16Z",
+  "implementation": "78f8985e0a4973420eca3868fe37568640c200b7",
+  "final_head": "ad9889ad0476146b956ffa6840b17a942d18072a",
+  "author_worktree_clean": true,
+  "core_diff_lines": 50,
+  "core_sha256": "07b99daf59d7acee643907e5e7f8fdb02695c6ae4c1f17c07c3d4f4f79ed5096",
+  "full_patch_sha256": "a66dbaceb2e8888223008e993c19da17eb3847c3a8d7d554f0f8a4b08453cb94",
+  "parent_test_command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_r022_send_only.py::test_send_only_http400_warms_same_socket_and_send_reuses tests/test_r022_send_only.py::test_send_only_flag_keeps_preflight_gate_and_live_stub_send",
+  "parent_test_output": "2 passed in 0.21s",
+  "runtime_merged": false
+}

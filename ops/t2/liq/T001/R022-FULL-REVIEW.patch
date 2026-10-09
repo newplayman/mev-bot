@@ -1,0 +1,306 @@
+diff --git a/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md b/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
+index 09e759f1..be71f363 100644
+--- a/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
++++ b/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
+@@ -1,6 +1,6 @@
+ # R011C 预飞包（供用户执行）
+ 
+-runner 固定为 `scripts/liq_wsnet/r011_send_prepare.py`，git commit `1bef0802bdf39f87e3c3cfc57947f3988d1239a4`，SHA-256 `242c7106eea38d8c57d83be9a6f76a4ebdfea2613b307ee6df2f3dc7402db0fa`。配置模板 `r011c-live-config.json` 仅含 credential 路径，不含任何 key/token。三路 HTTP schema 按该 runner：`header_file` / `bearer_file`，`send_method=eth_sendRawTransaction`，`send_params=["$raw_tx"]`；canonical dRPC 为 auth none，且与三路发送 host 不同。配置中的 `fee_semantics_confirmed=true` 是 runner schema 必需项，表示操作者确认字段，不能当作本轮链费语义的实测证据；`reorg_policy`、`usd_source` 和 `chain_id=4663` 也都是必需字段。BlockRazor schema 来源为 R021 指定官方文档 `docs.blockrazor.io/transaction-submission/transaction-sending/robinhood-chain/eth_sendrawtransaction.md`；本轮不请求该网页。预飞的路由 `eth_chainId` 会读取 EIRA / BlockRazor 的 API credential 文件并只用于只读 RPC 请求；`key_opened:false` 只证明 runner 未读取 `probe_key`，不代表未读取这些路由凭据。
++runner 固定为 `scripts/liq_wsnet/r011_send_prepare.py`，其 SHA-256 由本轮交付报告给出。配置模板 `r011c-live-config.json` 仅含 credential 路径，不含任何 key/token。三路 HTTP schema：`header_file` / `bearer_file`，`send_method=eth_sendRawTransaction`，`send_params=["$raw_tx"]`；canonical dRPC 为 auth none，且与三路发送 host 不同。BlockRazor 配置 `read_methods:false`：跳过其 chainId 身份校验，仍用真实 transport 发一次只读 warm 请求；仅 HTTP 400 且响应体为 `Invalid JSON request method`、socket 持续复用时接受为预期探测结果。此状态不证明 send 支持，`send_support` 仍为 `UNKNOWN`。预飞仍会读取 EIRA 和 BlockRazor 路由 credential 文件以发出对应 HTTP 请求，`key_opened:false` 只证明 runner 未读取 `probe_key`。配置中的 `fee_semantics_confirmed=true` 是 runner schema 必需项，表示操作者确认字段，不能当作本轮链费语义的实测证据；`reorg_policy`、`usd_source` 和 `chain_id=4663` 也都是必需字段。
+ 
+ ## 步骤 1：Mac 本机复制；Ohio 只做接收和 SHA 校验
+ 
+@@ -13,7 +13,7 @@ scp -i ~/.ssh/aws-rh.pem scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/
+ shasum -a 256 scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/r011c-live-config.json
+ ```
+ 
+-随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须等于上文固定值；配置模板 SHA 必须为 `3f2a70915252ed3adc8f26e606e60b7a02711c257984273e2c6559cd41f9fda0`。
++随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 必须为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。
+ 
+ ```bash
+ cd /home/ubuntu/ohio_research/r011c
+@@ -81,7 +81,7 @@ ETH 报价上界为 spot × 1.1；以 15 对、每对两笔、`gas_hard_limit=60
+ 
+ ## 步骤 3：只读预飞
+ 
+-在 **Ohio** 确认步骤 2 刚生成的报价仍在 3600 秒有效期内，然后运行。runner 的 `--preflight-only` 只查 canonical endpoint 的 chainId、空 code、pending nonce、最新块 base fee、estimateGas 和三路 endpoint chainId，并在读取 signer key 之前返回；它不签名、不发送。runner 自身即使 pending nonce 与配置不符也可能正常返回，因此下面的本地结果核对是硬闸门：若任何条件不满足，必须 STOP 并把输出交一级，不能执行后面的真钱命令。逐项核对输出 `key_opened:false`、回显 `nonce` 等于刚生成配置的 `starting_nonce`、每个 route 的 `identity=PASS` 和 `readonly_reachability=PASS`。latest/pending 相等以及 chainId=4663 已由步骤 2 单独检查。`identity=PASS` 只表示 endpoint chainId 相符，`readonly_reachability=PASS` 只表示只读请求可达；`send_support` 必须保持 `UNKNOWN`，不构成发送能力证明。保存完整 stdout/stderr，交一级审阅。
++在 **Ohio** 确认步骤 2 刚生成的报价仍在 3600 秒有效期内，然后运行。runner 的 `--preflight-only` 查 canonical endpoint 的 chainId、空 code、pending nonce、最新块 base fee、estimateGas，并探测三路 endpoint；它在读取 signer key 之前返回，不签名、不发送。runner 自身即使 pending nonce 与配置不符也可能正常返回，因此下面的本地结果核对是硬闸门：若任何条件不满足，必须 STOP 并把输出交一级，不能执行后面的真钱命令。核对 `key_opened:false`、回显 `nonce` 等于 `starting_nonce`、EIRA 和 rh_official 均为 `identity=PASS` / `readonly_reachability=PASS`，BlockRazor 必须为 `identity=SKIPPED_SEND_ONLY` / `readonly_reachability=HTTP400_EXPECTED`；三路 `send_support` 均保持 `UNKNOWN`。BlockRazor 状态只表示特定只读方法拒绝并保持 warm socket，不构成发送能力证明。保存完整 stdout/stderr，交一级审阅。
+ 
+ 预飞会向 EIRA 与 BlockRazor 发送只读 `eth_chainId` 请求，因此会按路径读取这两份 API credential；它不会读取 signer 的 `probe_key`。标准库满足预飞依赖；后续真钱运行的 `eth_account` / `eth_utils` 依赖应由用户先检查是否已安装，不要在预飞步骤擅自安装。
+ 
+@@ -100,9 +100,12 @@ if (out.get('status') != 'READ_ONLY_PREFLIGHT' or out.get('chainId') != 4663
+         or out.get('key_opened') is not False
+         or out.get('nonce') != cfg.get('starting_nonce')
+         or set(routes) != {'eira_az3', 'blockrazor_us', 'rh_official'}
+-        or any(not isinstance(r, dict) or r.get('identity') != 'PASS'
+-               or r.get('readonly_reachability') != 'PASS'
+-               or r.get('send_support') != 'UNKNOWN' for r in routes.values())):
++        or any(not isinstance(r, dict) or r.get('send_support') != 'UNKNOWN'
++               for r in routes.values())
++        or any(routes[n].get('identity') != 'PASS' or routes[n].get('readonly_reachability') != 'PASS'
++               for n in ('eira_az3', 'rh_official'))
++        or routes['blockrazor_us'].get('identity') != 'SKIPPED_SEND_ONLY'
++        or routes['blockrazor_us'].get('readonly_reachability') != 'HTTP400_EXPECTED'):
+     raise SystemExit('STOP: preflight result mismatch; do not run live command')
+ print('preflight_gate=PASS; send_support remains UNKNOWN')
+ PY
+diff --git a/ops/t2/liq/T001/r011c-live-config.json b/ops/t2/liq/T001/r011c-live-config.json
+index c45ba653..d0ed786c 100644
+--- a/ops/t2/liq/T001/r011c-live-config.json
++++ b/ops/t2/liq/T001/r011c-live-config.json
+@@ -40,6 +40,7 @@
+     "blockrazor_us": {
+       "endpoint": "https://robinhood.blockrazor.io",
+       "http_method": "POST",
++      "read_methods": false,
+       "send_method": "eth_sendRawTransaction",
+       "send_params": ["$raw_tx"],
+       "auth": {
+diff --git a/ops/t2/liq/T001/r011c_preflight_offline_check.py b/ops/t2/liq/T001/r011c_preflight_offline_check.py
+index 26cef6f5..f3844fc0 100644
+--- a/ops/t2/liq/T001/r011c_preflight_offline_check.py
++++ b/ops/t2/liq/T001/r011c_preflight_offline_check.py
+@@ -32,6 +32,8 @@ class FakeTransport:
+     def call(self, route, method, params):
+         self.calls.append((route["endpoint"], method, params))
+         if method == "eth_chainId":
++            if route.get("read_methods") is False:
++                return runner._EXPECTED_SEND_ONLY_400
+             return "0x1237"
+         if method == "eth_getCode":
+             return "0x"
+@@ -62,6 +64,12 @@ assert result["key_opened"] is False
+ assert credential_reads == [], credential_reads
+ assert all(route_result["send_support"] == "UNKNOWN"
+            for route_result in result["routes"].values())
++assert result["routes"]["blockrazor_us"] == {
++    "identity": "SKIPPED_SEND_ONLY", "readonly_reachability": "HTTP400_EXPECTED",
++    "send_support": "UNKNOWN"}
++assert all(result["routes"][name]["identity"] == "PASS"
++           and result["routes"][name]["readonly_reachability"] == "PASS"
++           for name in ("eira_az3", "rh_official"))
+ assert len(transport.calls) == 8  # 5 canonical reads + 3 route identity reads
+ assert not any(method == "eth_sendRawTransaction" for _, method, _ in transport.calls)
+ print(json.dumps({
+diff --git a/scripts/liq_wsnet/r011_send_prepare.py b/scripts/liq_wsnet/r011_send_prepare.py
+index f6d40faa..ef92e368 100644
+--- a/scripts/liq_wsnet/r011_send_prepare.py
++++ b/scripts/liq_wsnet/r011_send_prepare.py
+@@ -32,6 +32,7 @@ REDACT = re.compile(r"(?i)(api[-_]?key|token|authorization|secret|private[-_]?ke
+ # DNS calls cannot be cancelled portably. Keep their process-wide footprint fixed;
+ # a timed-out resolver retains its slot until the underlying lookup actually exits.
+ _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(2)
++_EXPECTED_SEND_ONLY_400 = object()
+ 
+ 
+ class GateError(ValueError):
+@@ -395,6 +396,21 @@ class JsonRpcTransport:
+                 connection.request(route.get("http_method", "POST"), path, body=body, headers=headers)
+                 response = connection.getresponse()
+                 if response.status >= 400:
++                    if (response.status == 400 and method == "eth_chainId" and
++                            route.get("read_methods") is False):
++                        body_text = self._read_bounded(response, response_deadline).decode("utf-8", "replace")
++                        identity = self._socket_identity(getattr(connection, "sock", None))
++                        if ("invalid json request method" in body_text.lower() and identity is not None
++                                and not response.will_close):
++                            with self._connections_lock:
++                                self.connection_state[key] = {"socket_identity": identity,
++                                                               "warmed_at": self.clock()}
++                            self._set_metadata({"route": route.get("name", ""),
++                                "thread_id": threading.get_ident(), "connection_id": id(connection),
++                                "socket_identity": identity, "socket_alive": True,
++                                "connection_reused": False, "reconnected": False,
++                                "warm_seconds": 0.0, "limiter_wait": limiter_wait})
++                            return _EXPECTED_SEND_ONLY_400
+                     raise urllib.error.HTTPError(endpoint, response.status, "HTTP error", response.headers, None)
+                 payload = json.loads(self._read_bounded(response, response_deadline))
+                 after_identity = self._socket_identity(getattr(connection, "sock", None))
+@@ -489,6 +505,15 @@ def run_preflight(config, transport):
+         route_results = {}
+         for name, route in config["routes"].items():
+             try:
++                if route.get("read_methods") is False:
++                    result = transport.call(route, "eth_chainId", [])
++                    if result is _EXPECTED_SEND_ONLY_400:
++                        route_results[name] = {"identity": "SKIPPED_SEND_ONLY",
++                                               "readonly_reachability": "HTTP400_EXPECTED",
++                                               "send_support": "UNKNOWN"}
++                    else:
++                        route_results[name] = "UNKNOWN"
++                    continue
+                 route_chain = _strict_hex_int(transport.call(route, "eth_chainId", []), "route chainId")
+                 route_results[name] = {"identity": "PASS" if route_chain == CHAIN_ID else "FAIL",
+                                        "readonly_reachability": "PASS", "send_support": "UNKNOWN"}
+@@ -605,6 +630,8 @@ def validate_live_config(config, acknowledged):
+     for name, route in config["routes"].items():
+         if not isinstance(route, dict):
+             raise GateError("route configuration must be an object")
++        if "read_methods" in route and type(route["read_methods"]) is not bool:
++            raise GateError("route read_methods must be a boolean")
+         auth = route.get("auth", {})
+         if not isinstance(auth, dict):
+             raise GateError("route auth configuration must be an object")
+@@ -708,7 +735,13 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+     # or invoking signer.sign_transaction.
+     endpoints = [("canonical", canonical)] + list(config["routes"].items())
+     for name, endpoint in endpoints:
+-        if _hex_int(transport.call(endpoint, "eth_chainId", [])) != CHAIN_ID:
++        route_send_only = name != "canonical" and endpoint.get("read_methods") is False
++        route_chain = transport.call(endpoint, "eth_chainId", [])
++        if route_send_only and route_chain is _EXPECTED_SEND_ONLY_400:
++            continue
++        if route_send_only:
++            raise GateError(f"{name} send-only warm probe was not HTTP400_EXPECTED; stop UNKNOWN")
++        if _hex_int(route_chain) != CHAIN_ID:
+             raise GateError(f"{name} RPC chainId mismatch; stop UNKNOWN")
+     code = transport.call(canonical, "eth_getCode", [config["eoa"], "latest"])
+     if not isinstance(code, str) or code.lower() != "0x":
+diff --git a/tests/test_r022_send_only.py b/tests/test_r022_send_only.py
+new file mode 100644
+index 00000000..0e3325e8
+--- /dev/null
++++ b/tests/test_r022_send_only.py
+@@ -0,0 +1,142 @@
++"""Pure fake regressions for the BlockRazor send-only route."""
++import json
++import threading
++
++import pytest
++
++from scripts.liq_wsnet.r011_send_prepare import (
++    GateError, JsonRpcTransport, _EXPECTED_SEND_ONLY_400,
++    run_preflight, run_live_benchmark, validate_live_config,
++)
++from tests.test_r011_send_prepare import FakeSigner, MockTransport, live_config
++
++
++class _Sock:
++    def fileno(self):
++        return 42
++
++
++class _Response:
++    will_close = False
++
++    def __init__(self, status, body):
++        self.status, self.body = status, body
++
++    def read1(self, _size):
++        body, self.body = self.body, b""
++        return body
++
++
++def test_send_only_http400_warms_same_socket_and_send_reuses(monkeypatch):
++    now = [100.0]
++
++    class FakeConnection:
++        def __init__(self, *_args, **_kwargs):
++            self.sock = _Sock()
++
++        def request(self, _method, _path, body, **_kwargs):
++            self.rpc = json.loads(body)
++
++        def getresponse(self):
++            if self.rpc["method"] == "eth_chainId":
++                return _Response(400, b'{"error":"Invalid JSON request method"}')
++            return _Response(200, b'{"result":"0x' + b"11" * 32 + b'"}')
++
++        def close(self):
++            self.sock = None
++
++    monkeypatch.setattr("scripts.liq_wsnet.r011_send_prepare.http.client.HTTPSConnection", FakeConnection)
++    transport = JsonRpcTransport(clock=lambda: now[0])
++    route = {"name": "blockrazor_us", "endpoint": "https://br.invalid", "http_method": "POST",
++             "read_methods": False, "send_method": "eth_sendRawTransaction", "auth": {"type": "none"}}
++    assert transport.call(route, "eth_chainId", []) is _EXPECTED_SEND_ONLY_400
++    socket_identity = transport.connection_state[("br.invalid", 443)]["socket_identity"]
++    now[0] += 1.1
++    transport.prepare_send(route)
++    assert transport.reused_on_current_thread()
++    assert transport.metadata_on_current_thread()["socket_identity"] == socket_identity
++    assert transport.call(route, "eth_sendRawTransaction", ["0x00"]) == "0x" + "11" * 32
++    metadata = transport.metadata_on_current_thread()
++    assert metadata["connection_reused"] is True
++    assert metadata["reconnected"] is False
++
++
++@pytest.mark.parametrize("status,body,will_close", [
++    (403, b'{"error":"Invalid JSON request method"}', False),
++    (400, b'{"error":"some other bad request"}', False),
++    (400, b'{"error":"Invalid JSON request method"}', True),
++])
++def test_send_only_does_not_accept_other_4xx_or_nonpersistent_warm(status, body, will_close, monkeypatch):
++    class FakeConnection:
++        def __init__(self, *_args, **_kwargs): self.sock = _Sock()
++        def request(self, *_args, **_kwargs): pass
++        def getresponse(self):
++            response = _Response(status, body)
++            response.will_close = will_close
++            return response
++        def close(self): self.sock = None
++
++    monkeypatch.setattr("scripts.liq_wsnet.r011_send_prepare.http.client.HTTPSConnection", FakeConnection)
++    route = {"name": "blockrazor_us", "endpoint": "https://br.invalid", "http_method": "POST",
++             "read_methods": False, "send_method": "eth_sendRawTransaction", "auth": {"type": "none"}}
++    with pytest.raises(GateError, match="request failed"):
++        JsonRpcTransport(clock=lambda: 100.0).call(route, "eth_chainId", [])
++
++
++def test_send_only_flag_keeps_preflight_gate_and_live_stub_send(tmp_path):
++    signer = FakeSigner()
++    raw = live_config(signer)
++    raw["routes"]["blockrazor_us"]["read_methods"] = False
++    config = validate_live_config(raw, acknowledged=True)
++
++    class SendOnlyMock(MockTransport):
++        local = threading.local()
++
++        def call(self, route, method, params):
++            if route.get("read_methods") is False and method == "eth_chainId":
++                self.events.append((method, tuple(params)))
++                return _EXPECTED_SEND_ONLY_400
++            result = super().call(route, method, params)
++            if method == "eth_sendRawTransaction":
++                self.local.metadata = {"connection_reused": True, "reconnected": False,
++                                       "socket_alive": True, "warm_seconds": 1.1}
++            return result
++
++        def metadata_on_current_thread(self):
++            return getattr(self.local, "metadata", {})
++
++        def reused_on_current_thread(self):
++            return self.metadata_on_current_thread().get("connection_reused", False)
++
++    transport = SendOnlyMock(signer)
++    preflight = run_preflight(config, transport)
++    assert preflight["routes"]["blockrazor_us"] == {
++        "identity": "SKIPPED_SEND_ONLY", "readonly_reachability": "HTTP400_EXPECTED",
++        "send_support": "UNKNOWN"}
++    assert preflight["routes"]["eira_az3"]["identity"] == "PASS"
++    assert preflight["routes"]["rh_official"]["identity"] == "PASS"
++    result = run_live_benchmark(config, transport=transport, signer=signer, sleep=lambda _: None,
++                                journal_path=tmp_path / "r022-send-only-journal.jsonl",
++                                task_run_id="r022-send-only")
++    assert len(result) == 3 and len(transport.sent) == 6
++
++
++def test_send_only_flag_requires_json_boolean_and_default_route_still_checks_identity(tmp_path):
++    signer = FakeSigner()
++    raw = live_config(signer)
++    raw["routes"]["blockrazor_us"]["read_methods"] = 0
++    with pytest.raises(GateError, match="boolean"):
++        validate_live_config(raw, acknowledged=True)
++
++    raw = live_config(signer)
++    class WrongChain(MockTransport):
++        def call(self, route, method, params):
++            if method == "eth_chainId" and route["endpoint"].endswith("blockrazor_us.mock.invalid/rpc"):
++                return "0x1"
++            return super().call(route, method, params)
++
++    with pytest.raises(GateError, match="chainId mismatch"):
++        run_live_benchmark(validate_live_config(raw, acknowledged=True), transport=WrongChain(signer),
++                           signer=signer, sleep=lambda _: None,
++                           journal_path=tmp_path / "r022-default-journal.jsonl",
++                           task_run_id="r022-default")
