@@ -1,13 +1,13 @@
-[DONE] G006 worker交付；仅只读研究，无签名、发送、状态变更或测试。
-工作树 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g006`，分支 `gen/g006-modt-eth`；任务前HEAD `94aaec9db39a18f0b0d3eeff3475a7db931d566e`。
-报告：`docs/onchain-research/gen/G006_MODT_ETH_DEVIATION_CN.md`（21行）；结论“伪影”只指0.5%挑战阈值误读，价格偏离真实。
-独立读取命令：`python3 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/gen_g006_snapshot.py`；输出同区块26154235及10:24:35Z状态，随后同命令写`snapshot_1028.json`得到区块26154254 / 10:28:23Z；偏离1.542253%、1.542253%、1.559578%，阈值2%、2%、5%，均未challenge且primary选中。
-历史命令：`python3 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/gen_g006_historycheck.py`；归档点块26153954（09:28:11Z）、26147054（10-08 10:22:23Z）、26103854（10-02 09:50:11Z）；输出显示一周前偏离约0.64–0.67%、一天前约0.13%、一小时前约1.45–1.59%，均无challenge。
-代理代码命令：`python3 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/gen_g006_codecheck.py`；9F983/D08d克隆嵌入implementation `0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B`，ecE51指向未验证implementation `0xcC319eF091BC520cf6835565826212024B2D25EC`。
-事件命令：`python3 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/gen_g006_eventcheck.py`；三地址各1条Initialized，Blockscout `next_page_params=null`。
-源码对照命令：Python比较 `source_spotcheck_20261009_1000.json` 的 `source_code` 与 `MetaOracleDeviationTimelock.sol`；输出 `is_verified True`、`exact_source_match True`，源码SHA256 `df7900bc6763ef9ed77f62c099fb7dc9429d2ac7c0628791b26418404096d3c6`。
-Morpho命令：`python3 tools/onchain_research/gen_g006_morpho_summary.py`；输出快照总借款`24517537.723119892` USD，新增跨HF<1计数/债务`0 / 0`；仅限T10 HF≤1.05且borrowShares≥1过滤快照。
-外置原始证据清单：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/gen_g006_manifest.json`，SHA256 `5c3a3f617ced9f3987c1c46955ce1eb14859d8842091cc2fc08d7220b93ed516`。
-核心原始SHA256：snapshot `ec6b091c66ba3aface34b418e01a5c29385af32b6db32f50218ca0141a5d458c`；snapshot_1028 `6155a0a5463c0ae751ce95033261d5159095d8203348e884d3fe565115cba6c1`；历史 `50df78706bb54607712727d0210082242f3c9ae8bbe9cbdf675b56e846f77612`；日志 `73e021a2e663c06dfd01c2384339363a76a736072fd7a42d290bbb4e334f3ad6`；Morpho摘要 `99bdcbe7069bc702f56654fef7df914a54317b362dc85b5f3c492091adbf94a4`。
-所有Ethereum HTTP请求间隔至少4.2秒；公共RPC仅读；PublicNode 403及dRPC JSON批处理500后改用成功的dRPC单请求/Multicall。无付费key。
-代码仅新增 `tools/onchain_research/gen_g006*.py`；未运行正式测试。第三implementation源码、私有准备意图、当前仓位及dust/分页精确总数均UNKNOWN。
+[DONE] G006 follow-up correction; original commit `e9e94bc3fd9f42690a79e414d8f8ab0cb09aae9c` remains in history and no evidence files were deleted.
+工作树 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g006`，分支 `gen/g006-modt-eth`；原始证据与新证据均保留在外置盘gen/g006。
+修正首版偏离分母表述：9F983/D08d链上getDeviation采用backup分母；ecE51采用primary/backup算术均值。第三raw `0x3768470843bd00`=15595778009709824，Decimal(raw)*100/1e18=1.5595778009709824%；独立backup分母计算1.571834794230359785…%。
+Selector核实：`getDeviation()`=0x89ab3532；0x0434fe0b是nonpayable `heal()`，未调用。新snapshot同块直接view数据见snapshot_1038_decimal.json。
+最新命令：`python3 tools/onchain_research/gen_g006_snapshot.py '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/snapshot_1038_decimal.json'`；输出block 26154311 / 10:39:47Z / hash `0xa0b8aa7430361caf7207fe941b85b36f34fae543cd81fe4166cc343ef8da70c9`；阈值2/2/5%，全部未挑战且primary选中。
+新snapshot SHA256 `f6a5838d5f069b227ad23b8f015c27367244b8c3eb0e721d34e4a6a83f18fbe2`；对应block 26154311代理code命令输出第三clone→0xcC319…，实现6166 bytes。
+源码复核：Blockscout HTTP200、verified=true、fully_verified=true；第三source SHA256 `cee38f5d922e63827d17c27e0ec5b1b7d77f2f1349a0b8229481440361a72bb6`，源码逐字匹配；同块onchain runtime与verified deployed bytecode exact match=True。
+code命令：`python3 tools/onchain_research/gen_g006_codecheck.py 26154311 '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/codecheck_1039.json'`；输出第三runtime 6166 bytes、clone地址正确，文件SHA256 `584dfc5ac6949ba41e451ee653fb955268524ca19dfc7e0ec8d8707aef6d35da`。
+历史审计基于保存的same-block raw getDeviation selector 0x89ab3532，Decimal计算：一周前0.6435415321848255–0.6712356103388675%，一天前0.1322141675398057–0.1334884430974201%，一小时前1.4455068831496448–1.5740555326026426%；不声称连续。
+Morpho T10 snapshot估算不变：债务总额$24,517,537.72；HF≤1.05且shares≥1过滤集新增跨HF<1为0、gross=$0；当前全量仓位/页计数/dust仍UNKNOWN。
+源码语义：三实例均无caller权限限制/押金、challenge和accept非payable；需caller支付ETH gas；接受到期仍需偏离超阈值且需人调用。第三仅偏离公式不同。
+所有Ethereum HTTP请求间隔≥4.2秒；只读public RPC/API；未签名、发交易、调用状态变更、加feed/WS或执行正式测试。
+原主报告SHA256 `500d7f0c06cbb89923f780df1fdc920371df0c2c57c3263e39feeb0ceba7e273`保留于前一提交；本次修订主报告20行SHA256 `f1caa8ef5a8fc5e41ac95d91f0162c2289d90173a412d029ee9ff33336a0aaea`。外置证据manifest SHA256 `ec5c0171939af044f947369aedbb4cb55b413b8a0eee59936c282f7678b5d107`；follow-up commit与clean status由末尾实际git命令确认。
