@@ -1,0 +1,104 @@
+### 交付报告：目标 L1-02（wsNET 清算时间预测器与离线回测组件）
+
+已按任务规格在独立工作树完成 L1-02 相关模块的开发、离线回测和全套测试，并成功 commit 至 `liq/l1-predict` 分支。
+
+---
+
+### 1. 交付关键元数据
+- **工作分支**：`liq/l1-predict`（无 push、未修改其他分支）
+- **Commit SHA**：[`3894ef03b9dc7730b122d0933f39cc29b808ae6e`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict)
+- **Commit Message**：`feat(liq-predict): implement wsNET liquidation predictor with discrete steps and offline evaluation`
+- **Git Status**：`On branch liq/l1-predict, nothing to commit, working tree clean`
+- **父报告文件**：[predict-REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/predict-REPORT.md)（已写入父工作树 `ops/t2/liq/T001/`，未提交至子任务分支，未修改父状态板）
+
+---
+
+### 2. 变更文件清单
+1. [`bot/liq_wsnet/__init__.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/__init__.py)：模块导出与包定义；
+2. [`bot/liq_wsnet/predict.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/predict.py)：核心预测算法（实现离散跳变 $S_0=\text{last\_obs}+1800$ 与连续漂移 + IRM 计息二分求解，提供明确 JSON 接口，彻底剔除冻结价假设）；
+3. [`bot/liq_wsnet/fixtures.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/fixtures.py)：内置历史事件夹具、只读历史数据解析器与 6h/$\ge 3$ 事件采样 Schema 校验器；
+4. [`bot/liq_wsnet/rpc_limiter.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/rpc_limiter.py)：可共享 RPC 控制平面组件（令牌桶限流、指数退避抖动、调用计数与离线 Fixture 提供者、待运行预算清单生成器）；
+5. [`bot/liq_wsnet/evaluate.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/bot/liq_wsnet/evaluate.py)：离线历史回测运行器与误差统计对比工具；
+6. [`tests/__init__.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/tests/__init__.py)：测试包文件；
+7. [`tests/test_liq_wsnet_predict.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-predict/tests/test_liq_wsnet_predict.py)：全量离线测试套件（13 个测试项全绿）。
+
+---
+
+### 3. 实际测试项与原始输出路径
+
+#### 3.1 测试执行命令与退出码
+- **命令**：
+  ```bash
+  export CARGO_TARGET_DIR="/Volumes/My Passport/Local-Migrations/cargo-target-liq"
+  export TMPDIR="/Volumes/My Passport/Local-Migrations/codex-t2/tmp"
+  export PYTHONPATH=".:$PYTHONPATH"
+  python3 -m pytest -v tests/test_liq_wsnet_predict.py | tee "$TMPDIR/predict_pytest_stdout.log"
+  python3 -m bot.liq_wsnet.evaluate | tee "$TMPDIR/predict_evaluate_stdout.log"
+  ```
+- **Exit Code**：`0`
+
+#### 3.2 实际测试用例列表（13/13 PASSED）
+- `TestLiquidationPredictor::test_discrete_oracle_step_prediction`：**PASSED**（离散跳变 $S_0$ 精确 0 秒误差）
+- `TestLiquidationPredictor::test_continuous_twap_drift_prediction`：**PASSED**（连续漂移二分求解与冻结价模型对比）
+- `TestLiquidationPredictor::test_oracle_revert_handling`：**PASSED**（预言机 revert `0xefac79d8` 安全捕获与标记）
+- `TestLiquidationPredictor::test_already_liquidatable_position`：**PASSED**（已越线仓位标记）
+- `TestLiquidationPredictor::test_safe_position_in_horizon`：**PASSED**（安全超额仓位标记）
+- `TestLiquidationPredictor::test_json_interface_serialization_contract`：**PASSED**（JSON 字段契约完整性）
+- `TestSamplingSchemaAndEvaluation::test_validate_sampling_log_schema`：**PASSED**（6h 采样 Schema 校验器）
+- `TestSamplingSchemaAndEvaluation::test_sampling_schema_rejection_of_invalid_entry`：**PASSED**（非法日志拦截）
+- `TestSamplingSchemaAndEvaluation::test_evaluation_suite_execution`：**PASSED**（回测套件聚合）
+- `TestRpcLimiterAndBackoff::test_token_bucket_limiter_rate`：**PASSED**（令牌桶限流算法）
+- `TestRpcLimiterAndBackoff::test_exponential_backoff_jitter_bounds`：**PASSED**（退避与随机抖动上下界）
+- `TestRpcLimiterAndBackoff::test_offline_fixture_rpc_provider_zero_network`：**PASSED**（离线 Fixture 客户端零网络请求与计数统计）
+- `TestRpcLimiterAndBackoff::test_pending_rpc_commands_manifest_generator`：**PASSED**（预算清单生成器）
+
+#### 3.3 原始测试与评估输出路径
+- Pytest 原始输出：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/predict_pytest_stdout.log`
+- Unittest 原始输出：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/predict_unittest.log`
+- 真实历史回测报告：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/predict_evaluation_summary.json`
+
+---
+
+### 4. 真实历史数据回测指标对比
+
+在本地真实 T8 历史样本（26 笔清算事件，$B-600$ 可见输入状态）上运行：
+1. **离散跳变事件（11 笔）**：
+   - **绝对 0 秒误差命中率**：**100.0%**（11/11 笔误差 строго 0 秒）
+   - 最大绝对误差：0 秒
+2. **冻结价利息模型对照（Frozen Baseline）**：
+   - 最大绝对误差：**9,624,302 秒**（$\approx 111.4$ 天）
+   - 裁定：**FROZEN_MODEL_FALSIFIED_BY_ORDERS_OF_MAGNITUDE**（严格证实主脑假说，必须采用时间表模型）
+
+---
+
+### 5. 待运行 RPC 命令清单与每请求计数（完全离线，未发起）
+
+若父代理后续统筹分配 $\le 2\text{ rps}$ 预算，待运行命令与计数清单如下：
+- `eth_getBlockByNumber`：预估 60 次（轮询块高度与时间戳）
+- `eth_call`（extSloads 批量读）：预估 120 次（读取仓位及市场状态）
+- **当前状态**：**STRICT_OFFLINE**，未发起任何真实网络请求。
+
+---
+
+### 6. 硬线合规确认与状态
+
+- **PID 24301 状态**：正常运行（`python3 t8_shadow.py` 持续运行中，未停止、未重启、未修改）；
+- **资金与密钥**：未读取任何真实私钥助记词，零签名、零广播；
+- **采样声明**：6h / $\ge 3$ 事件采样数据结构与校验器已在代码中就绪，**如实声明当前未在实盘采样**；
+- **文件与目录**：未删除任何文件与目录，临时文件均存放在外置盘。
+
+---
+
+### 7. 已通过 / NOT_RUN / 下一步
+
+- **已通过**：
+  - 核心预测算法与明确 JSON 接口；
+  - 离线回测评估与误差对比套件；
+  - 共享 RPC 限流/退避与离线 Fixture 客户端；
+  - 13 项单元与集成测试。
+- **NOT_RUN**：
+  - 线上真实 RPC 广播与网络请求（保持完全离线）；
+  - 6 小时在线连续 dry-run 采样（等待后续调度授权）。
+- **下一步**：
+  - 提供给 `wt-liq-l1-timer`（luna medium）对接预测 JSON 接口；
+  - 配合 `wt-liq-l1-contract`（luna high）核对翻转集参数。

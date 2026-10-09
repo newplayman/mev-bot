@@ -1,0 +1,29 @@
+[DONE] L2 slow-arb 初版只读审查（编辑快照 2026-10-09 08:10 UTC）
+
+范围：`wt-liq-l2-shadow` 工作树有未跟踪 `bot/`、测试文件；未改代码/测试，未访问 RPC/SSH。观察以该编辑快照为准。
+
+## 关键阻断
+- **WETH 报价单位错误（严重）**：金额统一按 `amt*1e6` 构造，quote 结果也固定除以 `10^6`（`bot/slow_arb/shadow_poller.py:217-218`、`quoter.py:140-150`），但 T9 有 21 个 WETH 报价簇；源 raw 记 `qdec:18`（如 T9 `b_raw.jsonl:4`），故 WETH 输入量/利润被错缩放 1e12，USD 数值不能用。USDG 6 位口径则可匹配。冻结前须按 quote token decimals 换算并覆盖 WETH 用例。
+- **V4 native PoolKey 编错**：9 个白名单 entry 有 `native0=true`，脚本仍直接以 `t0`/`t1`（通常把 native 归一为 WETH）编码 `currency0/1`，未使用 `native0/native1` 还原 address(0)：`shadow_poller.py:184-215`。T9 原始 rank4 例子 `b_raw.jsonl:4` 的 native0=true、t0=WETH；源 Quoter 会把 key 中 address(0)映射 WETH，`contracts/UniversalOpportunityQuoter.sol:127-129`。因此生成 PoolKey 不是该 native 池真实 key，V4 报价可能查错/失败，相关簇不能当有效观测。
+- **净利依赖硬编码假设**：默认 ETH=$2700、gas=0.05 gwei，V3/V4 等 gas limit 由 venue 对硬编码估算（`quoter.py:61-70,152-169`）；没有链上费率采集或实测执行 gas。T9 quote 有 USDC/USDG 与 WETH，不应统称 USDG。任何 `net_profit_usd` 只是模型值，不能称可执行净利；0.05 gwei 是否保守 UNKNOWN。
+- **T9 来源有基础追溯，但未 pin 来源哈希**：`build_whitelist.py:18-20,40-46,53-64,73-101,141-149` 读外置 `b_classified.json`、`b_raw*.jsonl`，按 rank 连接并排除 TAX_ARTIFACT/STALE；当前只读交叉核对 70 rank 无重复、37 entry CID 均能在 raw rank 对应，分类为 30 OK、5 OK_CACHE_ONLY、2 OK_BASE。文件存在，观察时 SHA256：classified `10bd98da185a924a77488821e0c1b635c953af37925ffbad4bd0271c32df2f88`；raw files `b_raw.jsonl` `4c76dffa6e78a412934a5e49721e6d4e7a3c69fea595a7b4fe6b2e32c9e13612`, `b_raw2.jsonl` `547cb417bde1981b67350f459d843a1c25b05955b63eb8ad7393ef450d9ed9e6`, `b_raw3.jsonl` `cdeec516679af1d83867bba999a7a082d97e278e2cbfbb645b6fb33c5490955f`；whitelist `41128a6e50fa723c9bd395d7c03f69f955481c0452915562b12bf2b0015d8f86`；quoter runtime bin `2828da95b7a11a92a072c8160b58639f06a95c11c1c5e80e7581f983c5f14662`。代码没有期望 hash/来源 manifest 或校验输入，runner 只把当前 whitelist 自身 hash 打印到 stdout（`runner.py:82-89,104-109`），未进 heartbeat/数据行；hash 不能证明它是已批准 T9 文件或 runtime 与仓库源码一致。5 个 cache-only 被保留并只打 evidence 标签（`whitelist.json:1-8`），poller 仍计入 positive quotes（`shadow_poller.py:272-284`）；应与确认税 probe 的 32 项分开统计。
+- **Swap 归因会误报自然消失**：`shadow_poller.py:287-294` 关闭机会时始终传 `pool_events_in_gap=[]`；有负报价就 `EXPIRED_NATURALLY`。所以竞争者 swap 导致价差消失也会误归自然消失；无法报告“被别人吃掉”。`attribution.py:71-94` 的 TAKEN_BY_OTHER 仅能在传入 swap events 时成立，而本 poller 没有 getLogs。报价失败才落 UNKNOWN。
+
+## 调度与安全边界
+- **当前 CLI 实际永远离线**：`--offline action=store_true, default=True` 无法从命令行关闭，故 `runner.py:112-117` 选择 FakeRpcTransport；即使传 `--rpc-url` 仍不会走真实 RPC。初版不能交付真实 shadow 采样。离线测试的 Fake transport 固定返回 $1 利润（`shadow_poller.py:44-71`），不得当行情/执行证据。
+- **采样频率远低于区块/机会持续时间**：37 簇每轮对每簇独立 eth_call，另取一次 block number（`shadow_poller.py:166-168,172-235`），单一 RPC limiter 默认为 1 rps；一轮理论约 38 秒（2 rps 也约19秒），RH 约 102.6ms/块，跨约185–370块。3块机会约0.31秒，整轮轮询会漏掉绝大多数短机会；`record_positive_block` 遇 block gap 会重置为1（`attribution.py:49-54`），不会将跨块缺采冒充连续正值，但输出覆盖率必须披露。
+- **RPC 只读性/allowlist**：代码未发现 signing 或 sendTransaction 调用；Real transport 当前只封装 `eth_blockNumber`、`eth_call`（`shadow_poller.py:110-119`），结构上无广播路径。但 `_post(method, params)` 本身没有方法白名单且 rpc_url 任意（`:77-118`）；CLI离线默认暂时阻断了公网路径。应在 transport 层显式限制方法并约束预期官方 host，避免未来误接入写 RPC。
+- **429 与 heartbeat 证据不完整**：HTTP/JSON-RPC error 会触发 backoff，但 JSON-RPC 429 先在 body 分支记一次、再由 except 分支二次记（`shadow_poller.py:94-108`）；真实 transport limiter 与 poller 自己创建的 limiter 是两个实例（runner:112-124；poller:135-137），heartbeat 读的是 poller 的空 limiter 统计（`shadow_poller.py:150-164`），不会呈现实际 requests/429/backoff。失败 catch 成 `eval_q=None` 并继续（`:229-246`），异常细节也不落观察日志。
+- **心跳/容量**：heartbeat 每轮末覆盖写，只有 loop/block/time/transport 和 limiter 统计（`shadow_poller.py:150-164,296-307`）；`shadow_observations.jsonl` 无限 append 且无轮转/上限（`:296-305`）。runner 默认 5 loops 后退出，只有显式 `--max-loops 0` 才无限循环（`runner.py:61-65,126-138`）；日志增长无约束。
+
+## 判断
+该初版只适合作为离线脚手架。WETH decimals 和 V4 native key 两项会直接使真实路径报价错误；未修前，报价/净利、连续性和生命周期归因不具备验收意义。报告为代码静态核查，不声称执行或验证了任何 RPC 报价。
+
+## 冻结提交快审（2026-10-09 08:12:38 UTC；`f5581170d8d219f432730b3d726eb1d0bd73701d`，HEAD 一致，工作树 clean）
+- **Selector 确认错误，最高优先级阻断**：`quoter.py:25-27` 将 `0xdfac877e` 声称对应 `quoteRoundtripUniversal(address,bytes,address,bytes,address,address,uint256[])`；独立以 `Crypto.Hash.keccak` 和 `eth_utils.keccak` 复算两次，canonical selector 均为 `0x2abd0d64`，与代码不符。Solidity 返回值不参与 selector；源码函数实参正是 `contracts/UniversalOpportunityQuoter.sol:287-295`。在线 eth_call 将打到不存在的 selector，预期 revert/空响应；`FakeRpcTransport` 固定返成功编码（`shadow_poller.py:59-71`），离线测试会掩盖该错误。
+- **ABI tuple / return shape**：参数是 6 个标量/动态bytes参数及 `uint256[]`，poller 构造顺序与函数声明相符（`quoter.py:86-114`；源码 `UniversalOpportunityQuoter.sol:287-295`）。返回 `RoundtripResult` 的字段依序为 `uint256,uint8,uint256,uint256,int256,uint8,uint8`，Python解码类型匹配（`quoter.py:116-138`；源码 `UniversalOpportunityQuoter.sol:277-285`）。但 selector 错误使该正确布局目前不可达。
+- **池参数编码**：V3 用 pool address+空 keybytes；V4 用 keybytes 编 `currency0,currency1,fee,tickSpacing,hooks`，这与源码 PoolKey 顺序相符（`shadow_poller.py:184-215`；Solidity `UniversalOpportunityQuoter.sol:4-10`）。V4 `poolId` 放入 `address pool` 参数会在 `to_checksum_address` 处被转换成 0 地址（`quoter.py:97-98`），其 quoteLeg V4 分支按 keybytes 解析、实际走 PoolManager，所以该地址占位不影响该分支（source `UniversalOpportunityQuoter.sol:258-274`）。但 native0 旗标未转 `address(0)`（本报告关键阻断），V2费率固定30 bps且白名单两处 V2 metadata 没 fee 字段（`shadow_poller.py:196-198,212-214`；`whitelist.json` ranks25/53）；逐池费率仍 UNKNOWN。
+- **“Taken by other”归因不存在证据链**：没有 `eth_getLogs`/receipt 方法；关闭路径固定 `pool_events_in_gap=[]`，负报价直接 `EXPIRED_NATURALLY`（`shadow_poller.py:287-294`；`attribution.py:71-94`）。不是用 time alone 判 TAKEN，但它会把被 swap 吃掉的价差误称自然消失；没 swap 证据时必须 UNKNOWN。
+- **哈希补全与限制**：同一 08:12:38 UTC 复核 source hashes：`b_raw2.jsonl=547cb417bde1981b67350f459d843a1c25b05955b63eb8ad7393ef450d9ed9e6`、`b_raw3.jsonl=cdeec516679af1d83867bba999a7a082d97e278e2cbfbb645b6fb33c5490955f`、`pool_meta.json=b71b91b58660a8defe45825a0a8da7e9bb5796e52fcb2ef49251297bf8813f7a`。这些是本次读取时实际摘要；代码无 pinned manifest，不能将摘要称作已批准 hash。runtime bin `2828da…` 同样没有 build provenance/hash lock。
+
+因此本快照不可做在线报价；selector 修复之后，WETH decimals、V4 native key、动态采样漏失、假设 gas/ETH 价和竞争归因仍阻止有效性结论。

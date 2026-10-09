@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# gen line wrapper around the shared t2 tools: pins T2_ART to this worktree (ops/t2/gen lives here).
+# Usage: t2g up [-m model -e effort] | t2g send [--tmux] <msg...> | t2g peek [args] | t2g attach
+set -euo pipefail
+export T2_ROOT="/Volumes/My Passport/Local-Migrations/codex-t2"
+export T2_ART="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3"
+BIN="$T2_ROOT/bin"
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  up)     exec "$BIN/t2-up" gen "$@" ;;
+  send)
+    flag=""; args=()
+    for a in "$@"; do if [[ "$a" == "--tmux" ]]; then flag="--tmux"; else args+=("$a"); fi; done
+    if [[ -n "$flag" ]]; then exec "$BIN/t2-send" --tmux gen ${args[@]+"${args[@]}"}; else exec "$BIN/t2-send" gen ${args[@]+"${args[@]}"}; fi ;;
+  peek)   exec "$BIN/t2-peek" gen "$@" ;;
+  attach) exec tmux attach -t t2-gen ;;
+  *) echo "usage: t2g up|send [--tmux] <msg>|peek|attach" >&2; exit 1 ;;
+esac

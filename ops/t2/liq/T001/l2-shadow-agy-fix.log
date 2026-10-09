@@ -1,0 +1,60 @@
+### L2-01/02 影子轮询与精度报价返工执行交付报告
+
+- **执行角色**: t2-liq 三级执行器（agy flash）
+- **交付状态**: 首次交付（`f5581170`）验收拒绝，计第一次实际失败；本批在原工作树 `wt-liq-l2-shadow` 原位返工交付完毕，所有旧证据完整保留。
+- **分支**: `liq/l2-shadow`
+- **Commit SHA**: `bc82d144043a796d51bb65adbe1121f16ed6b8a0`
+- **Git Status**: Clean（无未跟踪或未提交修改，不 push、不改其他分支）
+- **变更文件（9 项）**:
+  1. [`bot/slow_arb/quoter.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/quoter.py)
+  2. [`bot/slow_arb/build_whitelist.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/build_whitelist.py)
+  3. [`bot/slow_arb/whitelist.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/whitelist.json)
+  4. [`bot/slow_arb/attribution.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/attribution.py)
+  5. [`bot/slow_arb/rate_limiter.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/rate_limiter.py)
+  6. [`bot/slow_arb/shadow_poller.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/shadow_poller.py)
+  7. [`bot/slow_arb/runner.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/runner.py)
+  8. [`bot/slow_arb/ohio_deploy_plan.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/bot/slow_arb/ohio_deploy_plan.md)
+  9. [`tests/test_slow_arb_offline.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l2-shadow/tests/test_slow_arb_offline.py)
+
+---
+
+### 本批返工核心对账交付（5 项）
+
+1. **Selector 动态生成与池参数规范**:
+   - `quoter.py` 函数选择器由 Keccak 动态计算得出 `0x2abd0d64`，并校验与本地 `UniversalOpportunityQuoter.bin-runtime` 字节码完全匹配。
+   - `FakeRpcTransport` 增加严格 EVM 选择器校验，对非已知 selector 抛出 revert，杜绝测试掩盖错误。
+   - V4 native0/1 池解析规范化为 `address(0)`；V2 未确证费率池（Rank 25、53）标记 `can_quote: false` 拒绝报价。
+2. **原生代币精度与模型估值边界**:
+   - 白名单严格区分 WETH（18 decimals）与 USDG（6 decimals）原生数值，杜绝 WETH 错乘 1e6；
+   - 无真实带区块/时间 ETH 价格时 `net_profit_usd` 严格输出 `None` / `UNKNOWN`，不假装 $1 或固定 $2700；gas 明确标注为模型区间（`OFFLINE_MODEL_RANGE`）；
+   - `OK_CACHE_ONLY`（5 簇）默认禁用可执行分类；白名单锁定 T9 来源 5 个文件 SHA256 审计清单。
+3. **真实归因与可达只读 CLI**:
+   - 归因在无 swap 日志/回执时强制为 `UNKNOWN`，不因报价变负误归自然消失；追踪重复块与缺块 `coverage_gap`；
+   - 修复 CLI `--offline`/`--no-offline` 参数；Transport 层严格限制只读方法（`eth_blockNumber`, `eth_call`），拦截违规节点 `18.191.158.48`；
+   - Transport 与 Poller 共享同一个 0.3 rps 零突发严格限流单例，消除 429 双记问题。
+4. **48h 方案硬截止与容量闸门**:
+   - 增加 `--duration-seconds 172800` 硬截止、10MB 日志体积上限与 500MB 可用磁盘硬闸（仅归档不删除）；
+   - 部署计划保留 `bot/` 包层级与 `python -m bot.slow_arb.runner` 入口，消除平铺导入错误；不改系统/服务/cron，不触碰 `~/rh`。
+5. **离线测试套件全部通过**:
+   - 9 项离线单元与集成测试 100% 通过，原始输出与 exit code 真实持久化在外置盘。
+
+---
+
+### 测试证据与运行产物
+
+- **实际运行测试套件**:
+  - `test_keccak_selector_dynamic_generation_and_bytecode_match` (PASSED)
+  - `test_fake_transport_reverts_unknown_selector` (PASSED)
+  - `test_whitelist_provenance_and_native_amounts` (PASSED)
+  - `test_quoter_token_native_and_unknown_net_usd` (PASSED)
+  - `test_attribution_strict_unknown_and_gap_tracking` (PASSED)
+  - `test_rate_limiter_shared_instance_and_zero_burst` (PASSED)
+  - `test_transport_security_and_readonly_allowlist` (PASSED)
+  - `test_duration_and_disk_guards` (PASSED)
+  - `test_shadow_poller_e2e_fake_transport` (PASSED)
+- **原始测试输出路径**:
+  - Pytest 原始日志: `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/test_slow_arb_offline.out` (Exit Code: 0)
+  - Runner 离线冒烟原始日志: `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/runner_offline_test.out` (Exit Code: 0)
+- **线上 48h 状态**: **NOT_RUN**（完全离线，未发起任何真实网络 RPC、无 SSH、无真实交易/部署/广播/读私钥，未删除任何文件）。
+- **父报告路径**: 已写入 [`l2-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/l2-REPORT.md)（严格 30 行，<= 40 行要求，未改动父任务板）。
+- **风险与下一步**: 模型毛利扣减并非链上成交净利；下一步等待父代理对官方只读 RPC 冒烟核验通过后，再决定授权启动 48h 影子轮询。
