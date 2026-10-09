@@ -60,7 +60,9 @@ class BoundaryCache:
                     row = json.loads(line)
                     if row.get("ok"):
                         self.cache[int(row["block_number"])] = row
-        self.clients = {alias: _make_client(alias, POOL_DB) for alias in ("rh_pocket", "rh_official")}
+        # The official endpoint is tried first for header metadata; Pocket is
+        # the fallback. Both use the shared limiter and retain endpoint identity.
+        self.clients = {alias: _make_client(alias, POOL_DB) for alias in ("rh_official", "rh_pocket")}
 
     def header(self, number: int) -> Dict[str, Any]:
         if number in self.cache:
@@ -68,7 +70,7 @@ class BoundaryCache:
         params = [hex(number), False]
         attempts = []
         row = None
-        for alias in ("rh_pocket", "rh_official"):
+        for alias in ("rh_official", "rh_pocket"):
             before = set(self.raw_dir.rglob("*.json.gz"))
             request_utc = utc_now()
             try:
@@ -91,7 +93,8 @@ class BoundaryCache:
                                  "error": type(exc).__name__ + ":" + str(exc),
                                  "raw_paths": [str(x) for x in created]})
         if row is None:
-            row = {"ok": False, "block_number": number, "endpoint_alias": "rh_pocket",
+            row = {"ok": False, "block_number": number, "endpoint_alias": None,
+                   "endpoint_aliases_attempted": [x["alias"] for x in attempts],
                    "method": "eth_getBlockByNumber", "params": params, "attempts": attempts,
                    "error": "all configured endpoints failed"}
             with self.manifest.open("a", encoding="utf-8") as stream:
