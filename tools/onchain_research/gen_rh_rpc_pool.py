@@ -451,12 +451,12 @@ class RhRpcPool:
         probe_reasons = self.stats["alchemy_probe_reasons"]
         probe_reasons[probe_reason] = probe_reasons.get(probe_reason, 0) + 1
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": []}).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=body,
-            headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
-        )
         try:
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
+            )
             with urllib.request.urlopen(req, timeout=5.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             if not isinstance(data, dict):
@@ -680,14 +680,13 @@ class RhRpcPool:
                 reasons = self.stats["alchemy_attempt_reasons"]
                 reasons[reason] = reasons.get(reason, 0) + 1
 
-            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
-            req = urllib.request.Request(
-                url,
-                data=body,
-                headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
-            )
-
             try:
+                body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
+                req = urllib.request.Request(
+                    url,
+                    data=body,
+                    headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
+                )
                 with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
                     raw_data = resp.read().decode("utf-8")
                     data = json.loads(raw_data)

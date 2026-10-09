@@ -600,6 +600,54 @@ def test_alchemy_startup_probe_rechecks_cooldown_after_pacing():
     assert pool.stats["alchemy_probe_failures"]["shared_cooldown_skip"] == 1
 
 
+def test_invalid_alchemy_env_reference_is_disabled_without_secret_leak():
+    """Malformed credential references fail closed and are absent from telemetry."""
+    secret = "FAKE_RAW_CREDENTIAL_DO_NOT_LEAK"
+    config = {
+        "chain_id": 4663,
+        "chain_id_hex": "0x1237",
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [{
+            "alias": "rh_alchemy_lastresort", "tier": 2, "priority": 99,
+            "env": "RPC_RH_ALCHEMY_HTTP", "opt_in": True, "enabled": False,
+            "capabilities": {"head_state": "UNKNOWN"},
+        }],
+    }
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": secret}):
+        with patch("urllib.request.Request", side_effect=ValueError(f"invalid URL: {secret}")):
+            with patch("urllib.request.urlopen") as mock_url:
+                pool = RhRpcPool(config_dict=config, pacing_db=None, opt_in_alchemy=True)
+                assert mock_url.call_count == 0
+    alchemy = next(ep for ep in pool.endpoints if ep["tier"] == 2)
+    assert alchemy["enabled"] is False
+    assert alchemy["status"] == "UNKNOWN"
+    assert pool.stats["alchemy_probe_failures"]["eth_chainId:ValueError:rh_alchemy_lastresort"] == 1
+    assert "ValueError:rh_alchemy_lastresort" in str(pool.stats["alchemy_probe_failures"])
+    assert secret not in str(pool.stats)
+
+
+def test_request_construction_failure_does_not_echo_endpoint_secret():
+    """A malformed endpoint URL exception is sanitized through the normal request path."""
+    secret = "FAKE_RAW_CREDENTIAL_DO_NOT_LEAK"
+    config = {
+        "chain_id": 4663,
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [{
+            "alias": "bad_public_endpoint", "url": secret, "tier": 0,
+            "priority": 1, "enabled": True, "capabilities": {"head_state": True},
+        }],
+    }
+    pool = RhRpcPool(config_dict=config, pacing_db=None)
+    with patch("urllib.request.Request", side_effect=ValueError(f"invalid URL: {secret}")):
+        with patch("urllib.request.urlopen") as mock_url:
+            with pytest.raises(RuntimeError) as exc:
+                pool.request("eth_chainId")
+            assert mock_url.call_count == 0
+    assert secret not in str(exc.value)
+    assert secret not in str(pool.stats)
+    assert "ValueError:bad_public_endpoint" in str(pool.stats["fallback_reasons"])
+
+
 def test_bounded_live_smoke():
     """Fast bounded live smoke test against live public RH endpoints."""
     pool = RhRpcPool(pacing_db=None)
