@@ -1,0 +1,15 @@
+PASS shared_method_gate interval/deadline/stop/group-disable
+PASS same-endpoint 400/403 disable alias group; 429 remains on Retry-After path
+PASS 429 Retry-After defers the shared provider gate
+PASS concurrent source workers serialize a shared endpoint gate
+PASS retry_after numeric/date/malformed
+PASS exact_block_match equal height with divergent hashes excluded
+PASS only valid JSON-RPC null counts as unseen; header number/hash validated
+PASS eth_call latency sample requires a valid uint256 ABI word
+PASS launch wrapper references only authorized files; task-only 1800s hard wall; no endpoints/credentials
+PASS safe_error_class allowlist and endpoint/token redaction
+PASS same-name main/shadow env vars remain isolated; Alchemy named env resolves
+PASS shadow discovery selects unique HTTPS endpoint, deduplicates equal aliases, rejects ambiguity/lookalikes/userinfo/non-HTTP providers, accepts only explicit trusted suffixes
+PASS py_compile
+PASS bash -n
+PASS git diff --check

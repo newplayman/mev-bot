@@ -1,18 +1,20 @@
-[BLOCKED] R010四源纯RPC已正式采样，等待30分钟终态证据。
-- 本会话用户14:52Z明确授权source三个env；已读INBOX R010（14:55Z），替代feed基准，2026-10-15T14:33Z之前任何机器不再连接feed。
-- 新luna-medium r010_rpc_compare，branch liq/r010-rpc-compare；执行器理由四源并发/方法总节流/凭据隔离/有界线程收尾。
-- Ohio只读source ~/rh/secrets.env、~/rh/rh_shadow_secrets.env、~/rh/secrets/rpc_bench.env；仅这三文件豁免，其他~/rh内容及wallet/privatekey仍禁触，值不打印/不记录/不进命令行。
-- 四源官方/Chainstack主/影子/Alchemy；eth_blockNumber与eth_call共用每源<=2rps门，若endpoint相同共享总门；429退避/4xx停止，不换IP/代理绕限。
-- 先离线测试rate/deadline/source隔离/异常脱敏与精确N对齐，再父抽查；新任务不得复用会删raw的FeedRecorder。
-- 现场最多30min、有硬deadline；当前PID/start/end/源可用性/各p50/p90/p99 UNKNOWN，不先报成功。C2/L2/T8原进程保持。
-- R009四连接早已结束，本任务只读核PID/ss无feed；旧偏差按R010不重复上报，不新feed尝试。最终写本报告/状态板并notify。
-- 方案已收敛：四源共同future N，getBlockByNumber精确number/hash，null→firstseen区间；统一1.05s总方法门、共同N调用wsNET oracle price()，每成功轮次一call，足量后才报percentiles。
-- 未冻结预查问题已反馈修订：旧块目标/未核number/error冒null/disabled续发、slot与真实start差、慢滴硬截止、source路径白名单/no-proxy及输出覆盖；现场尚未启动，不把draft当完成。
-- 独立审查新luna-medium r010_preflight_review，专属T001/r010-preflight-REVIEW.md；先定向反例与真实fixtures再现场，旧R009偏差按R010不重发。
-- 首冻结99edda5a作者9fixtures/父2抽查PASS；独立审6009f078判BLOCKED：慢响应超过deadline、同endpoint403后别名继续请求。首次正式失败已记TASKS，同级返修；现场未启动，不读真实凭据。
-- 预审通过a649后stage父实核三SHA；首启动shadow bootstrap失败exit1/0RPC，安全确认唯一RH_SHADOW_RPC_HTTP_URL，旧raw空目录留存；重新发现逻辑d475已stage新dir但未启动。
-- 第二正式失败d475：host substring误收not-chainstack.attacker.invalid，独立da68a87d；按两败升级新luna-high r010_rpc_final，旧执行器已停，新分支strictsuffix修复/复核/现场继续，无新授权需求。
-
-- strict suffix最终d8bace42 / report HEAD5a79ebdb，作者12fixtures PASS；父两项反例实跑PASS，独立历史review保留，窄host delta父审T001/r010-host-delta-parent-REVIEW.md。
-- 父独立SSH三SHA匹配、RAW_ABSENT后放行；正式目录 /home/ubuntu/ohio_research/liq-r010-rpc-20261009T153442Z。
-- START 15:39:16.222180Z；runner PID3931239 / timeout3931237；停止新HTTP16:09:10.989636Z / 外墙16:09:15.989636Z；四源首chainId均200/0x1237，统计待收尾。
+[DONE] R010 Ohio 四源纯 HTTP RPC 对比完成，独立复算与父抽查通过。
+- 实际 UTC：15:39:16.222–16:09:10.990（29m54.768s）；1800s 外墙内自动收尾，保留末5s宽限；runner3931239/timeout3931237已退出，不重跑。
+- 本会话仅三授权 env 只读 source；没有 feed/WSS/签名/交易，也未触其他 ~/rh 文件。解封前所有机器继续禁 feed。
+- 513 四源共同精确高度/哈希目标（84268753…84286314），缺源0/hash冲突0；511 四源共同 price() 目标值全部一致。
+- 首见差用同N响应完成时间减最快源，单位ms；调用延迟为同N price() RPC RTT，单位ms。
+| 源 | 首见 p50 / p90 / p99（n=513） | call p50 / p90 / p99 | 有效call n |
+|---|---|---|---|
+| 官方 | 759.131 / 1414.833 / 1711.697 | 25.276 / 28.803 / 39.213 | 513 |
+| Chainstack主 | 0 / 24.646 / 552.818 | 74.344 / 83.035 / 111.197 | 512 |
+| Chainstack影子 | 0.674 / 33.695 / 343.119 | 74.601 / 83.668 / 119.838 | 512 |
+| Alchemy | 445.297 / 713.314 / 864.668 | 198.907 / 283.283 / 306.656 | 513 |
+- 全方法每源最小start间隔：官方1.070144s/主1.114843s/影1.115325s/Alchemy1.090641s；1s滚动窗最多1请求，汇总0.859–0.927rps。0 4xx/429，两Chainstack各1 URLError，除此均HTTP200。
+- stop16:09:10.989636Z之后0新请求，hard16:09:15.989636Z之后0完成；重算counts/quantiles/hash/ABI与summary一致。
+- 首见null→header有左界：官方121、主11、影11、Alchemy0；其余左界UNKNOWN。1.05s方法门与轮询相位影响差值，不能推断真实网络领先或可交易领先；call RTT也不是服务端计算耗时。
+- raw未保存返回原始JSON-RPC id，独立审只能核valid标志及实现校验；脱敏raw无法证明真实endpoint别名关系，UNKNOWN；429/4xx只在fixtures验证，现场未触发。
+- SSH前台收尾本地255，wrapper原退出码/完整stdout UNKNOWN；summary正常结束、远端PID已消失。stdout.reconstructed明确为派生，未冒原stdout。
+- 归档：/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r010-final-20261009T153442Z；manifest SHA efde3f5a467aea456f8f21fa38cd1df29ce14c8afd240d65665d3a6ef49fca15。
+- summary SHA e5c9d3b78ff7ab347dcd79938a370c6543dc6eb3603e7ed643589295c48e9542；父9文件SHA/bytes全部匹配，首末N哈希及8 ABI/selector样本PASS。
+- 代码冻结d8bace42（runner fd7fc950…119），作者12 fixtures/父2定向PASS；独立最终f04fb2a0 clean、12fixtures及离线重算PASS，T001/r010-final-REVIEW.md、r010_final_audit.py。
+- 两次预审失败与修复史保留T001/r010-preflight-REVIEW.md、r010-host-delta-parent-REVIEW.md及TASKS；仅新研究脚本合入，不改C1/runtime、不构成C2/C3/真钱放行。

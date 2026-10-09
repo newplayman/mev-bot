@@ -1,0 +1,3 @@
+# Synthetic fixture only; WSS and unrelated providers are not eligible.
+RH_SHADOW_RPC_WSS=wss://stream-fixture.p2pify.com/placeholder
+EIRA_HTTP=https://unrelated-fixture.invalid/placeholder

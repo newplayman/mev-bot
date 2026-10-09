@@ -1,0 +1,5 @@
+# Synthetic fixture only; substring matches, deceptive suffixes and userinfo are rejected.
+CHAINSTACK_RH_HTTP=https://not-chainstack.attacker.invalid/placeholder
+RH_SHADOW_RPC_HTTP_URL=https://chainstack.com.attacker.invalid/placeholder
+RH_SHADOW_RPC_HTTP=https://chainstacklabs.com.evil.test/placeholder
+CHAINSTACK_SHADOW_HTTP=https://user:pass@shadow-fixture.p2pify.com/placeholder

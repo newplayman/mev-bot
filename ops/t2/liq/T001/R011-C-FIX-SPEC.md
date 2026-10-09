@@ -1,0 +1,6 @@
+unattended, do not ask Proceed.
+你已经是三级 luna medium，直接修复，不再委派或启动CLI。当前tree2bee9454/code02c2ffdf；新独立审查冻结72709f10882d13fbf636123c8356be93cbd87b74位于 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r011-send-review/，只读 report及反例（可git show到本task新review证据，不改该tree）。这是首次正式独立失败；此前planner为不完整预飞草稿，未完成现场，按同级返修，不用高档/sol。
+所有硬线仍生效：本地零网络mock代码工作，不SSH/RPC/send/feed/WSS/HTTP，不读取真实私钥/钱包/APIkey/~/rh，不删文件目录/他branch写，不真钱/部署。所有cache/tmp外置，只本tree原位taskfiles，git指名add/英文commit，真实liveCLI绝不运行。
+修全部审查阻断：真实bytes/HexBytes raw JSON-RPC DATA严格0x hex；localtxhash与ACK mismatch/empty/error要停UNKNOWN不能声称发出有效；endpoint限速按保守规范host+port共享别名组并覆盖所有methods/start，no proxy；total response deadline要包含阻塞socket/read（默认8s可能越过预算），若做外墙须仅本task子进程且timeout原子记录UNKNOWN/persistnonce，不能误releases/继续下一对。receipt/depth/reorg因果状态原逻辑不能减弱；未签名前硬预算/pricefresh/每路20/总$1与自转账zero保持。
+明确canonical RPC与全部sendroute chainId、EOA为空代码、noncepending/latest一致等preflight在用户runtime密钥打开/签名前检查；默认dry永远不读真实key，mocktransport验证顺序。报价SHA字段不等于实际价格上界认证，不声称$1在任意市场下硬封；可用户填写保守ETHUSD上界并拒过期，不代用户确认未知值。
+交付按原16+独立反例新fixture实际通过，包含 slow-drip bounded no-network模拟（只inmemoryfake socket/clock）及同hostalias并发节流，留stdoutSHA/sourceSHA/HEADclean。原T001/r011-send-REPORT.md过期必须另存历史文本并原位重写最新≤40行，不再让root读到8test planner当最新；REPORT-T002旧同样标被替代。保持用户命令是带未知参数模板、未放行，不执行。≤25min，给具体修复与实际测试证据；本任务仅code，不根report/board。

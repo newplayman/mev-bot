@@ -110,3 +110,11 @@ R010正式验收失败2：d475a29 loader "chainstack" in host接受not-chainstac
 | R011-A | 第三方RH feed公开文档对照 | 新agy flash-medium | 用户明确A执行器；有界primary文档，不连接feed | liq/r011-feed-doc | PID69325/session49420，SPEC=T001/R011-FEED-DOC-SPEC.md，≤40min监督 |
 | R011-B | Ohio离线实际engine帧→quote/decision基准 | 新codex CLI luna-medium | 用户明确B执行器；协作工具thread limit reached，改全新CLI进程，非复用旧线程 | liq/r011-compute-offline | PID69772/session55444，本地预飞≤45min；C2 16:45收尾前禁止Ohio重活，远端须父gate |
 | R011-C | 三路同nonce自转账比较脚本/零发送彩排 | 新codex CLI luna-medium | 用户明确C执行器；真实交易只能用户执行，本轮仅脚本和mock零IO | liq/r011-send-prepare | PID69773/session55444，≤45min，真实wallet/key/~/rh/RPC禁触 |
+
+R010终态审者：新CLI luna-medium PID73495/session18778，独立tree liq/r010-final-audit，等16:09结束安全raw，16:20Z截止，无网络/真实env。
+R011B补查：首稿错用scaffold；第二稿只四指定目录不可外推整个backup。父实际发现data_final/hotpath_archive/engb3_cmp及rootdisk/home/ubuntu/hotpath/engb_run5 corpus/tape，已新luna-medium PID77604/session72306直接补实际输入绑定，Ohio仍未准。
+R011C首独立FAIL：02c2ffdf作者16PASS，但审者72709f10882d实际HexBytes raw无0x、receiptdeadline不约束read（默认8s），aliashost限速亦待核；冻结未合/未live。新luna-medium PID78352/session17247同级返修，第一正式独立失败，旧planner仅不完整预飞。
+
+R010完成：61525c7作者冻结、f04fb2a0独立最终clean/PASS、父manifest9files SHA/bytes与首末N/8 ABI抽查PASS；513共同Nhash/511call一致，0 4xx/429，实际29m54.768s+5s收尾宽限，SSH255原wrapperexit UNKNOWN保留。新研究脚本合入，C2/C3不放行。
+R011C第二次正式独立FAIL：540e2c6b作者25PASS，v2审查中途UNKNOWN丢先前winner/spend及当前hashes、缺receipt/blockHash未捕获KeyError。按两败升级新CLI luna-high PID87492/session12846，liq/r011-send-final，仅离线journal/receipt硬化，没live。
+R011B父另核三个init state SHA全部match manifest，且Linux旧int5 rh-engine在backup gate0a目录；新luna-medium PID88944/session33577准备完整offline包，100MiB前阶段soft建议改600MiB有界拟包，不SSH，16:45后C2优先gate。

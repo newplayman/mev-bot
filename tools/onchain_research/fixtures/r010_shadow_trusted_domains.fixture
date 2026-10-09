@@ -1,0 +1,7 @@
+# Synthetic fixture only; each exact allowlisted domain and dotted subdomain is eligible.
+CHAINSTACK_RH_HTTP=https://p2pify.com/placeholder
+RH_SHADOW_RPC_HTTP_URL=https://rpc.p2pify.com/placeholder
+CHAINSTACK_SHADOW_HTTP=https://chainstack.com/placeholder
+RH_SHADOW_RPC_HTTP=https://rpc.chainstack.com/placeholder
+CHAINSTACK_RPC_HTTP=https://chainstacklabs.com/placeholder
+RH_SHADOW_CHAINSTACK_HTTP=https://rpc.chainstacklabs.com/placeholder

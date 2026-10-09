@@ -1,0 +1,2 @@
+# Synthetic fixture only; exercises the deployed shadow HTTP variable convention.
+RH_SHADOW_RPC_HTTP_URL=https://shadow-fixture.p2pify.com/placeholder

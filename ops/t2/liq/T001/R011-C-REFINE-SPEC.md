@@ -1,0 +1,7 @@
+unattended, do not ask Proceed.
+R011C同级补做，新luna medium进程；先读本tree aa605d87 REPORT/code/spec。原稿仅计划且 --live 永远拒绝，未满足用户“编写脚本+零发送彩排，再用户亲自执行”的结果。保持全部硬线，本agent只编代码及本地mock，绝不读取真实钱包私钥/API文件/~/rh，不访问RPC/feed/WSS/SSH、不真实签名广播/部署、不删除/他branch写，所有缓存外置盘。
+请完成真正可参数化执行的benchmark脚本；默认dry，用户显式--live并ack参数才运行live代码路径，agent不能运行。真实私钥仅--key-file路径用户提供，APIkey file-path，runtime内不打印或argv暴露值。dry/mock必须阻断socket/真实key open，以假transport/进程内临时fixturekey证明流程。不能因地址/fee参数未知就停止写代码；可以把现场必填参数列清，UNKNOWN会preflight拒绝，命令标模板未放行。
+三路线 pairwise三组≤10对，每路总≤20对，美元总预算≤1；ChainId4663、专用EOA、from==to、value0、emptydata、receipt canonical确认和reorg/UNKNOWN stop。两已签名候选需要同nonce不同hash，避免不同交易fee产生胜率偏置：可使用 gasLimit21000/21001 两种已知empty selftransfer均实际消耗21000的方式，随机/均衡分配给route，fee完全相同；必须测试与说明该约束，若签名库或费用模型不支持则failclosed，不杜撰。交易送达顺序AB/BA均衡随机，parallel race需统一barrier与每route≤2rps，包括preflight/polling所有methods；route auth/requestmethod由明确config参数传入，不能盲猜BR URL/字段。
+nonce要初次只读canonical/pending一致（不读钱包之外files），逐对canonical confirmed后单次increment；任何sendtimeout/4xx/nonce ambiguity/reorg停全局，不自动重发替换release。429退避仍不重复broadcast；广播成功ACK只是辅助，最终winner来自已签名candidate hash且canonical receipt/blockhash确认，所有汇总脱敏。
+预算每笔sign/broadcast前按worstcasegas*fee和用户美元价上界（带asof/maxage，过期停）+已spend/unknownreserved检查；每日样本限制、receipt实花、总noncepair数量、onlyonewinner证据，不虚称实际美元价或外部quote已验证。请复用已有bot安全签名函数或optional库；依赖需联网安装则明确BLOCKEDdependency，仍可完成mock transport完整状态机，不拿mock数值当现场performance。
+交付真实脚本/live guarded path + mock zeroIO evidence + configtemplate + 一行用户模板（明确未现场preflight/未放行）；CODE/REPORT≤40行/actualtests/commitclean。≤35min，所有真实用户命令不得由agent执行，不能打印key值，不更改父共享report。

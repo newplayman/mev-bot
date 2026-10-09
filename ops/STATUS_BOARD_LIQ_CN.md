@@ -66,3 +66,5 @@
 | 2026-10-09 14:55Z | t2-liq | [BLOCKED] R010已派新luna-medium：四源纯HTTP对比、三指定env只读source获本会话授权；每源全方法合计<=2rps/30min，先冻结测试父审；feed解封前停止，C2原窗继续 |
 
 | 2026-10-09 15:42Z | t2-liq | [BLOCKED] R010四源15:39:16Z开始HTTP采样，链ID均0x1237，硬止16:09:16Z；feed停用。R011A agy文档/B与C新luna-medium离线准备已派；C2 16:38审计优先，NOT_READY |
+
+| 2026-10-09 16:16Z | t2-liq | [DONE] R010四源纯HTTP收口：513同Nhash/511同call一致，0 4xx/429，每源最多1req/s；独立f04fb2a0/父9 SHA+8ABI样本PASS。1.05s轮询不能推断真实领先；SSH退出码UNKNOWN保留，feed停用。REPORT-R010-RPC.md |
