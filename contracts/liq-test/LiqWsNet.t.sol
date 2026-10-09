@@ -114,24 +114,39 @@ contract MockOracle {
 contract MockMorpho {
     uint256 public successfulCalls;
     bool public callbackEnabled;
+    IMorphoWsNet.Market private configuredMarket;
+    mapping(address => IMorphoWsNet.Position) private configuredPositions;
+    bool public hasConfiguredMarket;
     address private constant WSNET = 0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA;
     address private constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
 
     function market(bytes32) external view returns (IMorphoWsNet.Market memory) {
+        if (hasConfiguredMarket) return configuredMarket;
         return IMorphoWsNet.Market({
-            totalSupplyAssets: 100,
-            totalSupplyShares: 100,
-            totalBorrowAssets: 100,
-            totalBorrowShares: 100,
+            totalSupplyAssets: 1e18,
+            totalSupplyShares: 1e18,
+            totalBorrowAssets: 1e18,
+            totalBorrowShares: 1e18,
             lastUpdate: uint128(block.timestamp == 0 ? 0 : block.timestamp - 1),
             fee: 0
         });
     }
 
-    function position(bytes32, address borrower) external pure returns (IMorphoWsNet.Position memory) {
+    function position(bytes32, address borrower) external view returns (IMorphoWsNet.Position memory) {
         require(borrower != address(0xdead), "mock health revert");
-        uint128 shares = borrower == address(0xcafe) ? 50 : 80;
-        return IMorphoWsNet.Position({supplyShares: 0, borrowShares: shares, collateral: 100});
+        IMorphoWsNet.Position memory configured = configuredPositions[borrower];
+        if (configured.borrowShares != 0 || configured.collateral != 0) return configured;
+        uint128 shares = borrower == address(0xcafe) ? uint128(500e15) : uint128(800e15);
+        return IMorphoWsNet.Position({supplyShares: 0, borrowShares: shares, collateral: uint128(800e15)});
+    }
+
+    function configureMarket(IMorphoWsNet.Market calldata value) external {
+        configuredMarket = value;
+        hasConfiguredMarket = true;
+    }
+
+    function configurePosition(address borrower, IMorphoWsNet.Position calldata value) external {
+        configuredPositions[borrower] = value;
     }
 
     function liquidate(
@@ -226,6 +241,25 @@ contract LiqWsNetTest {
         vm.store(IRM, bytes32(uint256(0)), bytes32(uint256(300_000_000_000_000_000)));
         liq.liquidate(requests);
         require(MockMorpho(MORPHO).successfulCalls() == 1, "accrued interest should flip health");
+    }
+
+    function testMorphoVirtualSharesAndRoundUpSetHealthBoundary() public {
+        MockMorpho(MORPHO).configureMarket(IMorphoWsNet.Market({
+            totalSupplyAssets: 1_100_000,
+            totalSupplyShares: 1_000_000,
+            totalBorrowAssets: 1_100_000,
+            totalBorrowShares: 1,
+            lastUpdate: uint128(block.timestamp),
+            fee: 0
+        }));
+        MockMorpho(MORPHO).configurePosition(address(0xcafe), IMorphoWsNet.Position({
+            supplyShares: 0,
+            borrowShares: 1,
+            collateral: 2
+        }));
+        LiqWsNet.Request[] memory requests = _oneRequest(address(0xcafe));
+        liq.liquidate(requests);
+        require(MockMorpho(MORPHO).successfulCalls() == 1, "Morpho virtual-share round-up boundary was treated healthy");
     }
 
     function testOracleRevertExitsBeforeMorphoHealthOrLiquidate() public {

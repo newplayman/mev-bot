@@ -121,6 +121,8 @@ contract LiqWsNet is IMorphoLiquidateCallback {
         0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589;
     uint256 private constant MAX_BATCH = 32;
     uint256 private constant WAD = 1e18;
+    uint256 private constant VIRTUAL_SHARES = 1e6;
+    uint256 private constant VIRTUAL_ASSETS = 1;
     uint256 private constant ORACLE_PRICE_SCALE = 1e36;
     uint160 private constant MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342 - 1;
     uint256 private constant V4_SPLIT_BPS = 6_200;
@@ -297,8 +299,11 @@ contract LiqWsNet is IMorphoLiquidateCallback {
 
         uint256 borrowerDebt;
         if (positionData.borrowShares != 0) {
-            if (borrowShares == 0) return (false, false);
-            borrowerDebt = _mulDivUp(positionData.borrowShares, borrowAssets, borrowShares);
+            borrowerDebt = _mulDivUp(
+                positionData.borrowShares,
+                borrowAssets + VIRTUAL_ASSETS,
+                borrowShares + VIRTUAL_SHARES
+            );
         }
         uint256 maxBorrow = _mulDivDown(_mulDivDown(positionData.collateral, price, ORACLE_PRICE_SCALE), params.lltv, WAD);
         return (true, borrowerDebt <= maxBorrow);
