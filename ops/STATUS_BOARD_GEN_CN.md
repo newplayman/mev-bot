@@ -25,3 +25,5 @@
 | 2026-10-09 | R-G04/G002b/G005 | R-G04本会话授权生效；G005证据不足收尾；G002b完整清算事件扫描已完成、Transfer继续，Top20未完成 | ops/t2/gen/REPORT-T004-RG04.md |
 
 | 2026-10-09 | R-G05 | BLOCKED：引用已配置，一次chainId探测HTTP403，链ID未验证；公共端点继续 | ops/t2/gen/REPORT-G002B-ALCHEMY-GZIP-PROBE.md |
+
+| 2026-10-09 | G002b全scope | RUNNING：f61b6ec8/5bb7b7e0验收，全Transfer PID3227同冻结7天窗；首27500块，Top20未完成 | ops/t2/gen/REPORT-G002b-ALL-SCOPE.md |
