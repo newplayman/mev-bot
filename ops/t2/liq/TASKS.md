@@ -179,3 +179,6 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 | R029-PHASE2 | 新agy gemini-3.8-flash-high | 用户R029明确指定；只读阶段2，按先决依赖R018已接受 | liq/r029-phase2 | 准备/启动中 | PID5193/session51451，60min总/1800s采集；Ohio采样PID尚未产生，STARTED自动notify |
 | R017-REPAIR | 新agy gemini-3.8-flash-medium | 同档首次验收返工，未升级；真coverage/trigger/rps矛盾 | liq/r017-onchain-repair | 返工中 | PID5555/session76533；20min，旧daemon未启动 |
 | R028-LIVE-ADAPTER | luna-medium r028_e2e_prototype | 同一资金路径任务继续；原prototype69PASS但main无运行环 | liq/r028-e2e-prototype | 继续开发 | 30min，真实签发全禁止，新diff待一级审；不占feed |
+
+2026-10-09 21:09:14Z R029阶段3 8b5f86c6根两fake反例FAIL（own zero transfer seq丢失/缺完整账本达到signer），与一级R030 NOT_READY一致，候选未合。
+| R030-B1B6 | 新codex gpt-6-luna medium | 用户R030明确40min资金路径返修；新任务/隔离树 | liq/r030-b1b6-repair | 返修中 | /root/r030_b1b6_repair；T001/R030-B1B6-SPEC.md，全fake，新diff交一级审；阶段2不受影响 |

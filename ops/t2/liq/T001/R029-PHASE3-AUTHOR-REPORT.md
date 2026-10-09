@@ -1,0 +1,11 @@
+[BLOCKED] R029 阶段3提供可审查原型，尚不具备实跑条件
+- 新增 scripts/liq_wsnet/r028_trigger_runner.py：默认 offline_prototype；接入 R011C adapter、只读预飞、同一预签 raw tx、规范化 JSONL trigger、warm socket、BR 6 秒节流、canonical receipt/UNKNOWN journal。
+- 新增 tests/test_r028_trigger_runner.py：4 个 fake-only 测试；没有 feed、网络、key、签名或广播。
+- 原 69 项回归：69 passed in 2.52s；stdout: /Volumes/My Passport/Local-Migrations/codex-t2/tmp/r028-e2e-prototype/r029-original-tests.stdout.txt
+- 原测试 stdout SHA256: 002748bec2daa52c38b3db9a5fdbe6f7dafefdee8a350153563a9065dcf83d76
+- 新增测试：4 passed；合并回归：73 passed in 2.57s；py_compile 与 git diff --check 通过。
+- 代码文件 SHA256: runner d390ca3c6ea9c7d7093344c5f74c4db01789baee2244c4c7e52265ef0dcea4b0；tests b421822e248384578968436eb51e43f1669cc7b2a6a0cd1e45f5dec44f5f30e7。
+- live adapter 仅在显式 live + acknowledged runner SHA + 匹配只读预飞 proof 才可到达；代码未运行 live 路径。
+- BLOCKED：R029 阶段2尚未交付可核验 target pool/feed trigger 流；本入口只消费外部规范化 JSONL，不创建 feed。
+- BLOCKED：R011C journal 仅提供总 SETTLED spend，无带日期的完整历史预算证据；USD 1 日限额不能安全核算，需补账本后一级审查。
+- 另需一级完整 diff 审查及接受新 runner SHA；本候选不是 READY，不得据此真实签名或发送。

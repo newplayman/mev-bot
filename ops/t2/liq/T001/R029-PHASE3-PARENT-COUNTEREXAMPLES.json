@@ -1,0 +1,19 @@
+{
+  "candidate": "8b5f86c664db4232816385aadf2870449b400b1c",
+  "results": [
+    {
+      "case": "own_zero_transfer_is_not_swap",
+      "expected_our_seq": 11,
+      "actual_our_seq": null,
+      "competitor_seq": 12,
+      "passed": false
+    },
+    {
+      "case": "missing_complete_dated_ledger_must_block_before_signer",
+      "expected_signer_load_reached": false,
+      "actual_signer_load_reached": true,
+      "passed": false,
+      "real_key_access": false
+    }
+  ]
+}
