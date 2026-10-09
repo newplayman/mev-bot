@@ -34,6 +34,11 @@ class OperatorStop(RuntimeError):
     pass
 
 
+class SendWindowCancelled(OperatorStop):
+    """Known pre-request rejection after pacing; no network send was attempted."""
+    pass
+
+
 def _selector(signature: str) -> str:
     return "0x" + keccak.new(digest_bits=256, data=signature.encode()).digest()[:4].hex()
 
@@ -186,6 +191,18 @@ class LiveAuthorization:
     def route(self) -> str:
         return str(self.document["route"])
 
+    @property
+    def candidate_source(self) -> dict[str, Any]:
+        return dict(self.document["candidate_source"])
+
+    def attempt_plan_entry(self, executor: str) -> dict[str, Any]:
+        normalized = _address(executor, "executor")
+        matches = [dict(row) for row in self.document["attempt_plan"]
+                   if _address(row.get("executor"), "attempt_plan executor") == normalized]
+        if len(matches) != 1 or matches[0]["route"] != self.route:
+            raise OperatorStop("executor has no unique attempt_plan entry for this single-route manifest")
+        return matches[0]
+
     @classmethod
     def from_document(cls, document: dict[str, Any], *,
                       trusted_approval_path: Path | None = None,
@@ -266,6 +283,44 @@ class LiveAuthorization:
             raise OperatorStop("runtime SHA does not match frozen LiqWsNet runtime")
         if not isinstance(document.get("live_stop_path"), str) or not document["live_stop_path"]:
             raise OperatorStop("LIVE_STOP path reference is required")
+        candidate_source = document.get("candidate_source")
+        required_source_fields = {"predictions_path", "calls_path", "source_heartbeat_path",
+            "adapter_heartbeat_path", "expected_source_pid", "heartbeat_max_age_s",
+            "prediction_max_age_s", "call_max_age_s", "position_max_age_s"}
+        if not isinstance(candidate_source, dict) or set(candidate_source) != required_source_fields:
+            raise OperatorStop("manifest must pin all candidate_source paths, PID, and freshness bounds")
+        for field_name in ("predictions_path", "calls_path", "source_heartbeat_path", "adapter_heartbeat_path"):
+            source_path = candidate_source[field_name]
+            if (not isinstance(source_path, str) or not Path(source_path).is_absolute()
+                    or str(Path(source_path).resolve(strict=False)) != source_path):
+                raise OperatorStop(f"candidate_source.{field_name} must be canonical and absolute")
+        if type(candidate_source["expected_source_pid"]) is not int or candidate_source["expected_source_pid"] <= 0:
+            raise OperatorStop("candidate_source expected source PID must be a positive reviewed integer")
+        for field_name in ("heartbeat_max_age_s", "prediction_max_age_s", "call_max_age_s", "position_max_age_s"):
+            age = candidate_source[field_name]
+            if type(age) not in (int, float) or not math.isfinite(float(age)) or not 0 < age <= 600:
+                raise OperatorStop(f"candidate_source.{field_name} must be a reviewed age in (0,600]")
+        clock_source = document.get("clock_source")
+        required_clock_fields = {"calibration_path", "observations_path", "rpc_endpoint_alias", "sample_interval_s"}
+        if not isinstance(clock_source, dict) or set(clock_source) != required_clock_fields:
+            raise OperatorStop("manifest must pin clock calibration/observations paths and official RPC alias")
+        for field_name in ("calibration_path", "observations_path"):
+            clock_path = clock_source[field_name]
+            if (not isinstance(clock_path, str) or not Path(clock_path).is_absolute()
+                    or str(Path(clock_path).resolve(strict=False)) != clock_path):
+                raise OperatorStop(f"clock_source.{field_name} must be canonical and absolute")
+        if clock_source["rpc_endpoint_alias"] != "rh_official":
+            raise OperatorStop("clock source must use the pinned official RH RPC alias")
+        if type(clock_source["sample_interval_s"]) not in (int, float) or abs(float(clock_source["sample_interval_s"]) - 5.37) > 1e-9:
+            raise OperatorStop("clock source sampling interval must be the reviewed 5.37 seconds")
+        journal_ref = document.get("operator_journal_path")
+        if (not isinstance(journal_ref, str) or not Path(journal_ref).is_absolute()
+                or str(Path(journal_ref).resolve(strict=False)) != journal_ref):
+            raise OperatorStop("operator_journal_path must be a canonical absolute shared journal path")
+        limiter_ref = document.get("rpc_limiter_state_path")
+        if (not isinstance(limiter_ref, str) or not Path(limiter_ref).is_absolute()
+                or str(Path(limiter_ref).resolve(strict=False)) != limiter_ref):
+            raise OperatorStop("rpc_limiter_state_path must be a canonical absolute shared rate-ledger path")
         if document.get("budget_basis") != "USD_REFERENCE":
             raise OperatorStop("live operation requires a real USD_REFERENCE budget; model USD is not accepted")
         confirmations = document.get("receipt_confirmations")
@@ -277,8 +332,8 @@ class LiveAuthorization:
         max_clock_offset = document.get("max_clock_offset_ms")
         if type(tolerance) is not int or not 0 <= tolerance <= 1_000:
             raise OperatorStop("pre_sign_tolerance_ms must be a reviewed integer in 0..1000")
-        if type(max_clock_offset) not in (int, float) or not 0 < max_clock_offset <= 100:
-            raise OperatorStop("max_clock_offset_ms must be reviewed in (0, 100]")
+        if type(max_clock_offset) not in (int, float) or not 0 < max_clock_offset <= 2000:
+            raise OperatorStop("max_clock_offset_ms is chain-vs-host offset bound; require reviewed (0,2000]")
         limits = document.get("limits", {})
         for name in ("gas_limit", "max_gas_price_wei", "max_native_wei_per_tx",
                      "max_native_wei_per_day", "max_attempts_per_event"):
@@ -286,6 +341,29 @@ class LiveAuthorization:
                 raise OperatorStop(f"limits.{name} must be a reviewed positive integer")
         if limits["max_attempts_per_event"] > 3:
             raise OperatorStop("K must be between 1 and 3")
+        min_profit = document.get("min_profit_usdg")
+        if type(min_profit) is not int or min_profit <= 0:
+            raise OperatorStop("manifest must pin a positive raw USDG min_profit_usdg threshold")
+        attempt_plan = document.get("attempt_plan")
+        if (not isinstance(attempt_plan, list) or not attempt_plan
+                or len(attempt_plan) > 3 or len(attempt_plan) > limits["max_attempts_per_event"]):
+            raise OperatorStop("manifest must pin 1..K unique executor attempt_plan entries")
+        planned_executors: set[str] = set()
+        for entry in attempt_plan:
+            if not isinstance(entry, dict) or set(entry) != {"executor", "route", "offset_ms"}:
+                raise OperatorStop("attempt_plan entry requires exactly executor, route, and offset_ms")
+            planned_executor = _address(entry.get("executor"), "attempt_plan executor")
+            planned_route = entry.get("route")
+            offset = entry.get("offset_ms")
+            if planned_executor not in addresses or planned_executor in planned_executors:
+                raise OperatorStop("attempt_plan executors must be unique manifest EOAs")
+            if planned_route not in {"official_rpc", "blockrazor"}:
+                raise OperatorStop("attempt_plan route is not approved")
+            if type(offset) is not int or not -10_000 <= offset <= 10_000:
+                raise OperatorStop("attempt_plan offset_ms must be a reviewed integer within +/-10000")
+            planned_executors.add(planned_executor)
+        if not any(entry["route"] == route for entry in attempt_plan):
+            raise OperatorStop("single-route manifest route is absent from its pinned attempt_plan")
         if limits["max_native_wei_per_tx"] < limits["gas_limit"] * limits["max_gas_price_wei"]:
             raise OperatorStop("native per-transaction hard cap is below gas-limit upper bound")
         usd_budget = limits.get("daily_gas_budget_usd")
@@ -299,6 +377,26 @@ class LiveAuthorization:
             raise OperatorStop("fresh ETH/USD reference quote is required; UNKNOWN cannot be treated as zero") from exc
         if price <= 0 or quote.get("basis") != "USD_REFERENCE":
             raise OperatorStop("ETH/USD quote must be positive and explicitly USD_REFERENCE")
+        quote_source = document.get("eth_usd_quote_source")
+        if not isinstance(quote_source, dict) or quote_source.get("provider") != "coinbase_app_spot":
+            raise OperatorStop("an approved dynamic ETH/USD reference source is required")
+        quote_path = quote_source.get("quote_path")
+        if (not isinstance(quote_path, str) or not Path(quote_path).is_absolute()
+                or str(Path(quote_path).resolve(strict=False)) != quote_path):
+            raise OperatorStop("ETH/USD quote_path must be canonical and absolute")
+        if (quote_source.get("source_id") != "coinbase_app_spot:ETH-USD"
+                or quote_source.get("pair") != "ETH-USD"
+                or quote_source.get("url") != "https://api.coinbase.com/v2/prices/ETH-USD/spot"):
+            raise OperatorStop("ETH/USD source must pin Coinbase's documented ETH-USD spot endpoint")
+        refresh_interval = quote_source.get("refresh_interval_s")
+        source_max_age = quote_source.get("max_age_s")
+        deviation = quote_source.get("max_deviation_pct")
+        if type(refresh_interval) not in (int, float) or not 30 <= refresh_interval <= 45:
+            raise OperatorStop("ETH/USD source refresh interval must be approved within 30..45 seconds")
+        if type(source_max_age) not in (int, float) or not 0 < source_max_age <= 60:
+            raise OperatorStop("dynamic ETH/USD source max age must be within 60 seconds")
+        if type(deviation) not in (int, float) or not 0 < deviation <= 25:
+            raise OperatorStop("dynamic ETH/USD maximum deviation must be explicitly bounded")
         max_age = quote.get("max_age_s")
         if type(max_age) not in (int, float) or max_age <= 0 or max_age > 60:
             raise OperatorStop("ETH/USD max_age_s must be in (0, 60]")
@@ -325,12 +423,43 @@ class LiveAuthorization:
         object.__setattr__(authorization, "_authorized", True)
         return authorization
 
+    def read_fresh_quote(self, now_s: float | None = None, *, refresh: bool = True) -> dict[str, Any]:
+        source = self.document["eth_usd_quote_source"]
+        refresher = getattr(self, "quote_refresher", None)
+        try:
+            row = refresher() if refresh and callable(refresher) else json.loads(Path(source["quote_path"]).read_text(encoding="utf-8"))
+            price = Decimal(str(row["price"]))
+            timestamp = float(row["timestamp"])
+            now = time.time() if now_s is None else now_s
+            raw_body = row.get("raw_response_body")
+            if not isinstance(raw_body, str) or len(raw_body.encode("utf-8")) > 64_000:
+                raise ValueError("raw source response is missing or too large")
+            raw_bytes = raw_body.encode("utf-8")
+            raw_hash = hashlib.sha256(raw_bytes).hexdigest()
+            raw_response = json.loads(raw_body)
+            raw_data = raw_response["data"]
+            if not isinstance(raw_response, dict) or not isinstance(raw_data, dict):
+                raise ValueError("Coinbase spot response shape is invalid")
+            raw_price = Decimal(str(raw_data["amount"]))
+            if (row.get("schema") != "liq-usd-quote-v1"
+                    or row.get("source_id") != source["source_id"]
+                    or row.get("basis") != "USD_REFERENCE" or not price.is_finite() or price <= 0
+                    or raw_data.get("currency") != "USD"
+                    or timestamp > now or now - timestamp > float(source["max_age_s"])
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(row.get("raw_response_sha256", "")))
+                    or raw_hash != row.get("raw_response_sha256") or raw_price != price
+                    or abs(timestamp-float(row["fetched_at"])) > 0.001):
+                raise ValueError("source, unit, raw response/hash, or freshness mismatch")
+            return {"price": price, "timestamp": timestamp, "source_id": source["source_id"],
+                    "raw_response_sha256": row["raw_response_sha256"],
+                    "record_sha256": row.get("record_sha256") or hashlib.sha256(
+                        json.dumps(row, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+                    "age_s": now-timestamp, "max_deviation_pct": Decimal(str(source["max_deviation_pct"]))}
+        except (OSError, KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
+            raise OperatorStop(f"fresh USD_REFERENCE quote unavailable or invalid ({type(exc).__name__})") from None
+
     def assert_fresh_quote(self, now_s: float | None = None) -> Decimal:
-        quote = self.document["eth_usd_quote"]
-        now = time.time() if now_s is None else now_s
-        if now < quote["timestamp"] or now - quote["timestamp"] > quote["max_age_s"]:
-            raise OperatorStop("ETH/USD quote is stale; refusing to treat unknown fee USD as zero")
-        return Decimal(str(quote["price"]))
+        return self.read_fresh_quote(now_s)["price"]
 
 
 def load_live_authorization(path: Path, *, trusted_approval_path: Path | None = None,
@@ -349,13 +478,14 @@ def load_live_authorization(path: Path, *, trusted_approval_path: Path | None = 
         runtime_ack=runtime_ack)
 
 
-def _assert_approval_current(approval: LiveAuthorization, now: datetime) -> None:
+def _assert_approval_current(approval: LiveAuthorization, now: datetime, *,
+                             refresh_quote: bool = True) -> None:
     if not approval.network_send_authorized:
         raise OperatorStop("trusted approval/manifest evidence changed after runtime acknowledgement")
     expiry = datetime.fromisoformat(approval.document["expires_at"].replace("Z", "+00:00"))
     if expiry <= now.astimezone(timezone.utc):
         raise OperatorStop("level-1 approval manifest expired; refusing operation")
-    approval.assert_fresh_quote(now.timestamp())
+    approval.read_fresh_quote(now.timestamp(), refresh=refresh_quote)
 
 
 def load_signer_from_file_reference(key_file: Path) -> Any:
@@ -385,6 +515,27 @@ class PreflightSnapshot:
     executors: tuple[str, ...]
     balances_wei: dict[str, int]
     pending_nonces: dict[str, int]
+
+
+@dataclass(frozen=True)
+class OperatorPreflight:
+    """Opaque, one-use read-only preflight result bound to one operator and candidate."""
+    snapshot_id: str
+    event_id: str
+    executor: str
+    route: str
+    chain_tstar_ns: int
+    due_at_ns: int
+    candidate_sha256: str
+    request_sha256: str
+    approval_sha256: str
+    snapshot: PreflightSnapshot
+    gas_price_wei: int
+    estimate_gas: int
+    quote_price_usd: Decimal
+    quote_max_deviation_pct: Decimal
+    created_monotonic: float
+    _seal: object = field(repr=False, compare=False)
 
 
 def verify_preflight(rpc: Any, approval: LiveAuthorization) -> PreflightSnapshot:
@@ -456,6 +607,29 @@ class OperatorJournal:
         stream.flush()
         os.fsync(stream.fileno())
 
+    def read_rows(self) -> list[dict[str, Any]]:
+        """Return a locked snapshot so the runner shares this durable attempt ledger."""
+        stream, rows = self._open()
+        try:
+            return [dict(row) for row in rows]
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
+    def append_runner_record(self, record: dict[str, Any]) -> None:
+        """Append runner lifecycle metadata without allowing it to forge tx phases."""
+        allowed = {"RUNNER_EVENT_SEEN", "RUNNER_STOPPED", "RUNNER_HEARTBEAT"}
+        if not isinstance(record, dict) or record.get("phase") not in allowed:
+            raise OperatorStop("runner journal API only accepts lifecycle metadata phases")
+        if not isinstance(record.get("event_id", ""), str):
+            raise OperatorStop("runner lifecycle metadata requires a string event id")
+        stream, _ = self._open()
+        try:
+            self._append_locked(stream, record)
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
     def append(self, record: dict[str, Any]) -> None:
         stream, _ = self._open()
         try:
@@ -467,7 +641,7 @@ class OperatorJournal:
     def reserve(self, *, event_id: str, executor: str, nonce: int, gas_limit: int,
                 gas_price_wei: int, max_native_day: int, max_usd_day: Decimal,
                 native_usd: Decimal, max_attempts: int, now: datetime,
-                route: str = "official_rpc") -> str:
+                route: str = "official_rpc", quote_evidence: dict[str, Any] | None = None) -> str:
         attempt_id = uuid4().hex
         day = _utc_day(now)
         reserve_native = gas_limit * gas_price_wei
@@ -476,27 +650,46 @@ class OperatorJournal:
         try:
             if route not in {"official_rpc", "blockrazor"}:
                 raise OperatorStop("journal route must be official_rpc or blockrazor")
-            attempts = [r for r in rows if r.get("event_id") == event_id and r.get("phase") == "SEND_STARTED"]
-            if len(attempts) >= max_attempts:
-                raise OperatorStop("K event attempt limit reached")
-            blockrazor_attempts = [r for r in attempts if r.get("route") == "blockrazor"]
-            if route == "blockrazor" and blockrazor_attempts:
-                raise OperatorStop("event BlockRazor attempt cap is one; use only externally approved official route thereafter")
-            if any(r.get("event_id") == event_id and r.get("phase") == "RECEIPT"
-                   and r.get("liquidation_outcome") == "SKIPPED" for r in rows):
-                raise OperatorStop("candidate already terminally skipped; no automatic retry")
-            event_states: dict[str, dict[str, Any]] = {}
+            # K counts unique attempts, including sent attempts and still-live reservations.
+            # A RESERVED row and its later SEND_STARTED row share attempt_id and count once.
+            sent_attempts: dict[str, dict[str, Any]] = {}
+            active_reservations: dict[str, dict[str, Any]] = {}
             for row in rows:
-                if row.get("phase") == "RESERVED":
-                    event_states[row.get("attempt_id", "")] = row
-                elif row.get("phase") in {"RECEIPT", "CANCELLED"}:
-                    event_states.pop(row.get("attempt_id", ""), None)
-            if any(r.get("event_id") == event_id for r in event_states.values()):
-                raise OperatorStop("event already has an unresolved signed reservation")
-            if any(r.get("executor") == executor for r in event_states.values()):
+                attempt = str(row.get("attempt_id", ""))
+                phase = row.get("phase")
+                if phase == "SEND_STARTED":
+                    sent_attempts[attempt] = row
+                elif phase == "RESERVED":
+                    active_reservations[attempt] = row
+                elif phase in {"RECEIPT", "CANCELLED"}:
+                    active_reservations.pop(attempt, None)
+                    if phase == "CANCELLED" and row.get("network_attempted") is False:
+                        sent_attempts.pop(attempt, None)
+            sent_for_event = {aid: row for aid, row in sent_attempts.items()
+                              if row.get("event_id") == event_id}
+            reserved_for_event = {aid: row for aid, row in active_reservations.items()
+                                  if row.get("event_id") == event_id}
+            event_attempts = dict(sent_for_event)
+            event_attempts.update({aid: row for aid, row in reserved_for_event.items()
+                                   if aid not in event_attempts})
+            if len(event_attempts) >= max_attempts:
+                raise OperatorStop("K event attempt limit reached")
+            if route == "blockrazor" and any(row.get("route") == "blockrazor"
+                                              for row in event_attempts.values()):
+                raise OperatorStop("event BlockRazor attempt cap is one; use only externally approved official route thereafter")
+            # Different EOAs may pre-sign parallel attempts for the same event. The same
+            # executor stays locked while its reservation is unresolved, preserving nonce safety.
+            if any(r.get("executor") == executor for r in active_reservations.values()):
                 raise OperatorStop("executor has an unresolved nonce/receipt; reconcile before reuse")
-            sent_nonces = [int(r["nonce"]) for r in rows
-                           if r.get("executor") == executor and r.get("phase") == "SEND_STARTED"]
+            sent_by_attempt: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                attempt = str(row.get("attempt_id", ""))
+                if row.get("phase") == "SEND_STARTED":
+                    sent_by_attempt[attempt] = row
+                elif row.get("phase") == "CANCELLED" and row.get("network_attempted") is False:
+                    sent_by_attempt.pop(attempt, None)
+            sent_nonces = [int(r["nonce"]) for r in sent_by_attempt.values()
+                           if r.get("executor") == executor]
             if sent_nonces and nonce <= max(sent_nonces):
                 raise OperatorStop("RPC pending nonce has not advanced beyond durable send journal")
             spent_native = 0
@@ -526,7 +719,7 @@ class OperatorJournal:
             self._append_locked(stream, {"phase": "RESERVED", "attempt_id": attempt_id,
                 "event_id": event_id, "executor": executor, "nonce": nonce, "day": day, "route": route,
                 "reserve_native_wei": reserve_native, "reserve_usd": str(reserve_usd),
-                "native_usd": str(native_usd),
+                "native_usd": str(native_usd), "quote_evidence": quote_evidence or {},
                 "at": now.astimezone(timezone.utc).isoformat()})
             return attempt_id
         finally:
@@ -547,6 +740,10 @@ class PreparedAttempt:
     borrower: str = ""
     native_usd: Decimal = Decimal(0)
     approval: LiveAuthorization | None = field(default=None, repr=False)
+    quote_price_usd: Decimal = Decimal(0)
+    max_quote_deviation_pct: Decimal = Decimal(0)
+    chain_tstar_ns: int = 0
+    plan_offset_ms: int = 0
 
 
 class LiqWsNetOperator:
@@ -560,55 +757,206 @@ class LiqWsNetOperator:
         self.live_stop, self.clock, self.wall_time = live_stop, clock, wall_time
         self.wall_time_ns, self.clock_offset_reader = wall_time_ns, clock_offset_reader
         self._prepared: dict[str, PreparedAttempt] = {}
+        self._preflights: dict[str, OperatorPreflight] = {}
+        self._preflight_seal = object()
+        self.monotonic = time.monotonic
 
-    def prepare(self, event_id: str, request: dict[str, Any], executor: str,
-                signer_loader: Callable[[], Any], due_at_ns: int) -> PreparedAttempt:
-        approval = self.approval
-        doc, limits = approval.document, approval.document["limits"]
+    @staticmethod
+    def _request_sha256(request: dict[str, Any]) -> str:
+        try:
+            canonical = json.dumps(request, sort_keys=True, separators=(",", ":"),
+                                   ensure_ascii=True).encode()
+        except (TypeError, ValueError) as exc:
+            raise OperatorStop("candidate request is not canonical JSON") from exc
+        return hashlib.sha256(canonical).hexdigest()
+
+    def _clock_offset(self) -> float:
+        proof_reader = getattr(self, "chain_clock_proof_reader", None)
+        if callable(proof_reader):
+            proof = proof_reader()
+            if not isinstance(proof, dict) or proof.get("status") != "LEARNED":
+                raise OperatorStop("chain-clock proof is not LEARNED")
+            offset = float(proof["clock_offset_ms"])
+            uncertainty = float(proof["uncertainty_ms"])
+            if (not math.isfinite(offset) or not math.isfinite(uncertainty) or uncertainty < 0
+                    or uncertainty > float(self.approval.document["pre_sign_tolerance_ms"])):
+                raise OperatorStop("chain-clock proof uncertainty/offset is invalid")
+        elif self.clock_offset_reader is not None:
+            offset = float(self.clock_offset_reader())
+        else:
+            raise OperatorStop("independent read-only runtime chain-clock proof is required")
+        if (not math.isfinite(offset)
+                or abs(offset) > float(self.approval.document["max_clock_offset_ms"])):
+            raise OperatorStop("chain-host offset exceeds reviewed bound")
+        return offset
+
+    def preflight(self, event_id: str, request: dict[str, Any], executor: str, *,
+                  chain_tstar_ns: int, due_at_ns: int,
+                  candidate_sha256: str) -> OperatorPreflight:
+        """Do slow read-only RPC/quote work before the actual 25-second signing window."""
+        approval, doc, limits = self.approval, self.approval.document, self.approval.document["limits"]
         _assert_approval_current(approval, self.clock())
-        if approval.route not in {"official_rpc", "blockrazor"} or not approval.network_send_authorized:
-            raise OperatorStop("explicit approved send route gate required")
+        if not approval.network_send_authorized or approval.route not in {"official_rpc", "blockrazor"}:
+            raise OperatorStop("externally approved route and runtime gate are required")
         check_live_stop(self.live_stop)
-        if self.clock_offset_reader is None:
-            raise OperatorStop("independent read-only runtime clock-offset source is required")
-        clock_offset_ms = float(self.clock_offset_reader())
-        schedule = plan_presign_window(due_at_ns, self.wall_time_ns(), clock_offset_ms,
-            float(doc["max_clock_offset_ms"]), int(doc["pre_sign_lead_ms"]),
-            int(doc["pre_sign_tolerance_ms"]))
-        if schedule["status"] != "SIGN_NOW":
-            raise OperatorStop("pre-sign target is not in the 25-second signing window")
-        quote_now = self.wall_time()
-        native_usd = approval.assert_fresh_quote(quote_now)
-        snapshot = verify_preflight(self.rpc, approval)
         executor = _address(executor, "executor")
+        entry = approval.attempt_plan_entry(executor)
+        if type(chain_tstar_ns) is not int or chain_tstar_ns <= 0:
+            raise OperatorStop("preflight requires original chain T*")
+        if type(request.get("min_profit_usdg")) is not int or request["min_profit_usdg"] != doc["min_profit_usdg"]:
+            raise OperatorStop("candidate min_profit_usdg differs from externally pinned threshold")
+        if not isinstance(candidate_sha256, str) or not re.fullmatch(r"(?:0x)?[0-9a-fA-F]{64}", candidate_sha256):
+            raise OperatorStop("candidate source digest is malformed")
+        offset = self._clock_offset()
+        plan_offset_ms = int(entry["offset_ms"])
+        expected_due = int(chain_tstar_ns + (plan_offset_ms - offset) * 1_000_000)
+        if abs(expected_due - due_at_ns) > int(doc["pre_sign_tolerance_ms"] * 1_000_000):
+            raise OperatorStop("preflight due time differs from approved chain T* offset")
+        if due_at_ns <= self.wall_time_ns() + int(doc["pre_sign_lead_ms"] * 1_000_000):
+            raise OperatorStop("preflight must begin before the 25-second signing window")
+        quote = approval.read_fresh_quote(self.wall_time(), refresh=False)
+        snapshot = verify_preflight(self.rpc, approval)
         if executor not in snapshot.executors:
             raise OperatorStop("signer executor is absent from verified on-chain executor map")
         gas_price = int(self.rpc.read("eth_gasPrice", []), 16)
         if gas_price <= 0 or gas_price > limits["max_gas_price_wei"]:
             raise OperatorStop("gas price is unknown, zero, or above reviewed cap")
+        data = build_calldata([request])
+        estimate = int(self.rpc.read("eth_estimateGas", [{"from": executor,
+            "to": snapshot.contract_address, "data": data, "value": "0x0"}]), 16)
+        if estimate <= 0 or estimate > limits["gas_limit"]:
+            raise OperatorStop("eth_estimateGas exceeds reviewed C1 gas limit")
+        if limits["gas_limit"] * gas_price > limits["max_native_wei_per_tx"]:
+            raise OperatorStop("native per-transaction gas hard cap exceeded")
+        snapshot_id = uuid4().hex
+        result = OperatorPreflight(snapshot_id, str(event_id), executor.lower(), approval.route,
+            chain_tstar_ns, due_at_ns, candidate_sha256.removeprefix("0x").lower(),
+            self._request_sha256(request), approval.sha256, snapshot, gas_price, estimate,
+            quote["price"], quote["max_deviation_pct"], self.monotonic(), self._preflight_seal)
+        self._preflights[snapshot_id] = result
+        return result
+
+    def _assert_signing_window(self, due_at_ns: int, chain_tstar_ns: int,
+                               plan_offset_ms: int) -> None:
+        doc = self.approval.document
+        proof_reader = getattr(self, "chain_clock_proof_reader", None)
+        if callable(proof_reader):
+            proof = proof_reader()
+            if proof.get("status") != "LEARNED":
+                raise OperatorStop("chain-clock proof became UNKNOWN before signing")
+            uncertainty = float(proof.get("uncertainty_ms", float("inf")))
+            if uncertainty > float(doc["pre_sign_tolerance_ms"]):
+                raise OperatorStop("chain-clock uncertainty exceeds signing tolerance")
+            offset = float(proof["clock_offset_ms"])
+        else:
+            if self.clock_offset_reader is None:
+                raise OperatorStop("independent read-only runtime clock-offset source is required")
+            offset = float(self.clock_offset_reader())
+        translated_due = int(chain_tstar_ns + (plan_offset_ms - offset) * 1_000_000)
+        if abs(translated_due - due_at_ns) > int(doc["pre_sign_tolerance_ms"] * 1_000_000):
+            raise OperatorStop("approved attempt_plan due time moved outside tolerance")
+        schedule = plan_presign_window(due_at_ns, self.wall_time_ns(), offset,
+            float(doc["max_clock_offset_ms"]), int(doc["pre_sign_lead_ms"]),
+            int(doc["pre_sign_tolerance_ms"]))
+        if schedule["status"] != "SIGN_NOW":
+            raise OperatorStop("preflight consumed or missed the actual 25-second signing window")
+        _assert_approval_current(self.approval, self.clock(), refresh_quote=False)
+        check_live_stop(self.live_stop)
+
+    def prepare(self, event_id: str, request: dict[str, Any], executor: str,
+                signer_loader: Callable[[], Any], due_at_ns: int, *,
+                chain_tstar_ns: int, preflight: OperatorPreflight | None = None,
+                candidate_sha256: str | None = None) -> PreparedAttempt:
+        approval = self.approval
+        doc, limits = approval.document, approval.document["limits"]
+        _assert_approval_current(approval, self.clock(), refresh_quote=preflight is None)
+        if approval.route not in {"official_rpc", "blockrazor"} or not approval.network_send_authorized:
+            raise OperatorStop("explicit approved send route gate required")
+        check_live_stop(self.live_stop)
+        executor = _address(executor, "executor")
+        plan_entry = approval.attempt_plan_entry(executor)
+        plan_offset_ms = int(plan_entry["offset_ms"])
+        if type(chain_tstar_ns) is not int or chain_tstar_ns <= 0:
+            raise OperatorStop("prepare requires the original chain T* timestamp")
+        if type(request.get("min_profit_usdg")) is not int or request["min_profit_usdg"] != doc["min_profit_usdg"]:
+            raise OperatorStop("candidate min_profit_usdg differs from the externally pinned contract threshold")
+        if self.clock_offset_reader is None:
+            raise OperatorStop("independent read-only runtime clock-offset source is required")
+        clock_offset_ms = float(self.clock_offset_reader())
+        expected_due_ns = int(chain_tstar_ns + (plan_offset_ms - clock_offset_ms) * 1_000_000)
+        if abs(expected_due_ns - due_at_ns) > int(doc["pre_sign_tolerance_ms"] * 1_000_000):
+            raise OperatorStop("host due time differs from chain T* plus approved attempt_plan offset")
+        schedule = plan_presign_window(due_at_ns, self.wall_time_ns(), clock_offset_ms,
+            float(doc["max_clock_offset_ms"]), int(doc["pre_sign_lead_ms"]),
+            int(doc["pre_sign_tolerance_ms"]))
+        if schedule["status"] != "SIGN_NOW":
+            raise OperatorStop("pre-sign target is not in the 25-second signing window")
         gas_limit = limits["gas_limit"]
         data = build_calldata([request])
+        if preflight is None:
+            quote_evidence = approval.read_fresh_quote(self.wall_time())
+            snapshot = verify_preflight(self.rpc, approval)
+            if executor not in snapshot.executors:
+                raise OperatorStop("signer executor is absent from verified on-chain executor map")
+            gas_price = int(self.rpc.read("eth_gasPrice", []), 16)
+            estimate = int(self.rpc.read("eth_estimateGas", [{"from": executor,
+                "to": snapshot.contract_address, "data": data, "value": "0x0"}]), 16)
+        else:
+            cached = self._preflights.pop(preflight.snapshot_id, None)
+            if (cached is not preflight or preflight._seal is not self._preflight_seal
+                    or preflight.approval_sha256 != approval.sha256
+                    or preflight.event_id != str(event_id) or preflight.executor != executor.lower()
+                    or preflight.route != approval.route or preflight.chain_tstar_ns != chain_tstar_ns
+                    or abs(preflight.due_at_ns - due_at_ns) > int(doc["pre_sign_tolerance_ms"] * 1_000_000)
+                    or preflight.request_sha256 != self._request_sha256(request)
+                    or candidate_sha256 is None
+                    or preflight.candidate_sha256 != candidate_sha256.removeprefix("0x").lower()
+                    or self.monotonic() - preflight.created_monotonic < 0
+                    or self.monotonic() - preflight.created_monotonic > 60.0):
+                raise OperatorStop("opaque preflight is expired, reused, foreign, or bound to another attempt")
+            snapshot = preflight.snapshot
+            if (snapshot.contract_address.lower() != doc["contract_address"].lower()
+                    or snapshot.runtime_sha256.lower() != doc["runtime_sha256"].lower().removeprefix("0x")
+                    or snapshot.owner.lower() != doc["owner"].lower()
+                    or executor not in snapshot.executors or executor not in snapshot.pending_nonces):
+                raise OperatorStop("cached preflight no longer matches approved runtime/owner/executor")
+            quote_evidence = approval.read_fresh_quote(self.wall_time(), refresh=False)
+            quote_move = abs(quote_evidence["price"] - preflight.quote_price_usd) / preflight.quote_price_usd * Decimal(100)
+            if quote_move > preflight.quote_max_deviation_pct:
+                raise OperatorStop("USD quote moved beyond approved cached preflight bound")
+            gas_price = preflight.gas_price_wei
+            estimate = preflight.estimate_gas
+        native_usd = quote_evidence["price"]
+        reserved_native_usd = native_usd * (Decimal(1) + quote_evidence["max_deviation_pct"] / Decimal(100))
+        if gas_price <= 0 or gas_price > limits["max_gas_price_wei"]:
+            raise OperatorStop("gas price is unknown, zero, or above reviewed cap")
+        if estimate <= 0 or estimate > gas_limit:
+            raise OperatorStop("eth_estimateGas exceeds reviewed C1 gas limit")
         intent = {"chain_id": CHAIN_ID, "to": snapshot.contract_address, "data": data,
                   "gas_limit": gas_limit, "gas_price_wei": gas_price, "value": 0,
                   "nonce": snapshot.pending_nonces[executor]}
-        estimate = int(self.rpc.read("eth_estimateGas", [{"from": executor, "to": snapshot.contract_address,
-                                                           "data": data, "value": "0x0"}]), 16)
-        if estimate <= 0 or estimate > gas_limit:
-            raise OperatorStop("eth_estimateGas exceeds reviewed C1 gas limit")
+        # RPC preflight can consume seconds at the verified per-endpoint rate. Recheck
+        # the real signing instant before reserving a nonce or loading a signer.
+        self._assert_signing_window(due_at_ns, chain_tstar_ns, plan_offset_ms)
         if gas_limit * gas_price > limits["max_native_wei_per_tx"]:
             raise OperatorStop("native per-transaction gas hard cap exceeded")
         attempt_id = self.journal.reserve(event_id=event_id, executor=executor,
             nonce=snapshot.pending_nonces[executor], gas_limit=gas_limit,
             gas_price_wei=gas_price, max_native_day=limits["max_native_wei_per_day"],
             max_usd_day=Decimal(str(limits["daily_gas_budget_usd"])),
-            native_usd=native_usd, max_attempts=limits["max_attempts_per_event"], now=self.clock(),
-            route=approval.route)
+            native_usd=reserved_native_usd, max_attempts=limits["max_attempts_per_event"], now=self.clock(),
+            route=approval.route, quote_evidence={"source_id":quote_evidence["source_id"],
+                "timestamp":quote_evidence["timestamp"],"record_sha256":quote_evidence["record_sha256"],
+                "raw_response_sha256":quote_evidence["raw_response_sha256"],
+                "basis":"USD_REFERENCE","price":str(native_usd),
+                "max_deviation_pct":str(quote_evidence["max_deviation_pct"])})
         try:
             signer = signer_loader()
             if _address(getattr(signer, "address", None), "signer") != executor:
                 raise OperatorStop("runtime signer address does not match executor EOA")
-            check_live_stop(self.live_stop)
+            self._assert_signing_window(due_at_ns, chain_tstar_ns, plan_offset_ms)
             raw, local_hash = sign_and_preflight(intent, signer)
+            self._assert_signing_window(due_at_ns, chain_tstar_ns, plan_offset_ms)
             # eth_account's HexBytes.hex() omits the 0x prefix; normalize for JSON-RPC/receipt matching.
             local_hash = "0x" + local_hash.removeprefix("0x")
             borrower = _address(request.get("borrower"), "borrower")
@@ -620,7 +968,10 @@ class LiqWsNetOperator:
                                  "gas_price_wei": gas_price})
             check_live_stop(self.live_stop)
             prepared = PreparedAttempt(attempt_id, event_id, executor, intent["nonce"],
-                                       local_hash, raw, due_at_ns, intent, borrower, native_usd, approval)
+                                       local_hash, raw, due_at_ns, intent, borrower, native_usd, approval,
+                                       quote_price_usd=native_usd,
+                                       max_quote_deviation_pct=quote_evidence["max_deviation_pct"],
+                                       chain_tstar_ns=chain_tstar_ns, plan_offset_ms=plan_offset_ms)
             self._prepared[attempt_id] = prepared
             return prepared
         except Exception:
@@ -628,10 +979,75 @@ class LiqWsNetOperator:
                                  "event_id": event_id, "reason": "pre-send preparation failed"})
             raise
 
-    def dispatch(self, prepared: PreparedAttempt) -> dict[str, Any]:
+    def _assert_send_window(self, prepared: PreparedAttempt,
+                            pre_send_check: Callable[[], None] | None = None) -> None:
+        try:
+            if not self.approval.network_send_authorized:
+                raise OperatorStop("trusted approval/manifest evidence changed before network send")
+            expiry = datetime.fromisoformat(self.approval.document["expires_at"].replace("Z", "+00:00"))
+            if expiry <= self.clock().astimezone(timezone.utc):
+                raise OperatorStop("level-1 approval expired before network send")
+            check_live_stop(self.live_stop)
+            proof_reader = getattr(self, "chain_clock_proof_reader", None)
+            if callable(proof_reader):
+                proof = proof_reader()
+                if proof.get("status") != "LEARNED":
+                    raise OperatorStop("chain-clock proof became UNKNOWN before network send")
+                offset = float(proof["clock_offset_ms"])
+                uncertainty = float(proof["uncertainty_ms"])
+                if (not math.isfinite(offset) or not math.isfinite(uncertainty)
+                        or abs(offset) > float(self.approval.document["max_clock_offset_ms"])
+                        or uncertainty > float(self.approval.document["pre_sign_tolerance_ms"])):
+                    raise OperatorStop("chain-clock proof exceeded send-time bounds")
+            elif self.clock_offset_reader is None:
+                raise OperatorStop("independent runtime clock proof is unavailable")
+            else:
+                offset = float(self.clock_offset_reader())
+                if not math.isfinite(offset) or abs(offset) > float(self.approval.document["max_clock_offset_ms"]):
+                    raise OperatorStop("runtime clock offset exceeded send-time bound")
+            expected_due_ns = int(prepared.chain_tstar_ns +
+                (prepared.plan_offset_ms - offset) * 1_000_000)
+            if abs(expected_due_ns - prepared.due_at_ns) > int(
+                    self.approval.document["pre_sign_tolerance_ms"] * 1_000_000):
+                raise OperatorStop("attempt_plan due time moved outside send-time proof tolerance")
+            # Validate only the pinned quote cache here: HTTP refresh belongs before the
+            # route's limiter wait, never between the final deadline check and request.
+            self.approval.read_fresh_quote(self.wall_time(), refresh=False)
+            if pre_send_check is not None:
+                pre_send_check()
+            check_live_stop(self.live_stop)
+            if not self.approval.network_send_authorized:
+                raise OperatorStop("trusted approval evidence changed at send boundary")
+            expiry = datetime.fromisoformat(self.approval.document["expires_at"].replace("Z", "+00:00"))
+            if expiry <= self.clock().astimezone(timezone.utc):
+                raise OperatorStop("level-1 approval expired at send boundary")
+            now_ns = self.wall_time_ns()
+            if now_ns < prepared.due_at_ns:
+                raise OperatorStop("pacing completed before the approved send due time")
+            late_ms = (now_ns - prepared.due_at_ns) / 1_000_000
+            if late_ms > float(self.approval.document.get("max_send_lateness_ms", 250)):
+                raise OperatorStop("pacing consumed the approved send lateness window")
+        except Exception as exc:
+            if isinstance(exc, SendWindowCancelled):
+                raise
+            raise SendWindowCancelled(f"send was cancelled before HTTP request ({type(exc).__name__})") from None
+
+    def cancel_prepared(self, prepared: PreparedAttempt, reason: str) -> None:
+        """Release only an in-memory, known-unsent reservation after source invalidation."""
+        if (prepared.approval is not self.approval
+                or self._prepared.get(prepared.attempt_id) is not prepared
+                or not isinstance(reason, str) or not reason or len(reason) > 240):
+            raise OperatorStop("only the owning operator can cancel a known-unsent prepared attempt")
+        self._prepared.pop(prepared.attempt_id, None)
+        self.journal.append({"phase":"CANCELLED","attempt_id":prepared.attempt_id,
+            "event_id":prepared.event_id,"network_attempted":False,
+            "reason":"prepared source invalidated: " + reason})
+
+    def dispatch(self, prepared: PreparedAttempt, *, wait_for_receipt: bool = True,
+                 pre_send_check: Callable[[], None] | None = None) -> dict[str, Any]:
         if prepared.approval is not self.approval or self._prepared.get(prepared.attempt_id) is not prepared:
             raise OperatorStop("prepared intent is not an in-memory operator-prepared attempt")
-        _assert_approval_current(self.approval, self.clock())
+        _assert_approval_current(self.approval, self.clock(), refresh_quote=False)
         check_live_stop(self.live_stop)
         if self.clock_offset_reader is None:
             raise OperatorStop("independent runtime clock-offset source is unavailable")
@@ -649,7 +1065,14 @@ class LiqWsNetOperator:
                                  "event_id": prepared.event_id, "reason": "send schedule too late"})
             raise OperatorStop("prepared intent missed its approved due window")
         check_live_stop(self.live_stop)
-        self.approval.assert_fresh_quote(self.wall_time())
+        dispatch_quote = self.approval.read_fresh_quote(self.wall_time(), refresh=False)
+        if prepared.quote_price_usd > 0:
+            change = abs(dispatch_quote["price"] - prepared.quote_price_usd) / prepared.quote_price_usd * Decimal(100)
+            if change > prepared.max_quote_deviation_pct:
+                self._prepared.pop(prepared.attempt_id, None)
+                self.journal.append({"phase":"CANCELLED","attempt_id":prepared.attempt_id,
+                    "event_id":prepared.event_id,"reason":"USD reference moved beyond approved reservation bound"})
+                raise OperatorStop("ETH/USD quote changed beyond the reserved worst-case budget")
         self._prepared.pop(prepared.attempt_id, None)
         self.journal.append({"phase": "SEND_STARTED", "attempt_id": prepared.attempt_id,
                              "event_id": prepared.event_id, "executor": prepared.executor,
@@ -658,7 +1081,12 @@ class LiqWsNetOperator:
         try:
             returned_hash = self.rpc.submit_raw_transaction(
                 prepared.raw_transaction, authorization=self.approval,
-                dispatch_permit=_OPERATOR_DISPATCH_PERMIT)
+                dispatch_permit=_OPERATOR_DISPATCH_PERMIT,
+                dispatch_guard=lambda: self._assert_send_window(prepared, pre_send_check))
+        except SendWindowCancelled as exc:
+            self.journal.append({"phase":"CANCELLED","attempt_id":prepared.attempt_id,
+                "event_id":prepared.event_id,"network_attempted":False,"reason":str(exc)})
+            raise
         except Exception as exc:
             self.journal.append({"phase": "UNKNOWN", "attempt_id": prepared.attempt_id,
                                  "event_id": prepared.event_id, "tx_hash": prepared.tx_hash,
@@ -672,6 +1100,9 @@ class LiqWsNetOperator:
             raise OperatorStop("RPC tx hash differs from signed transaction; reconcile manually")
         self.journal.append({"phase": "SUBMITTED", "attempt_id": prepared.attempt_id,
                              "event_id": prepared.event_id, "tx_hash": prepared.tx_hash})
+        if not wait_for_receipt:
+            return {"status": "SUBMITTED_PENDING_RECEIPT", "broadcast": True,
+                    "tx_hash": prepared.tx_hash, "resend": False}
         check_live_stop(self.live_stop)
         receipt = None
         for _ in range(int(self.approval.document.get("receipt_poll_count", 5))):

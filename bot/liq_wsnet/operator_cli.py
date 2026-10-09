@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 from .operator import (LiqWsNetOperator, OperatorJournal, OperatorStop,
                        load_live_authorization, load_signer_from_file_reference)
 from .operator_rpc import BlockRazorAdapter, OperatorRouteRpc, PublicRpcAdapter
+from .usd_quote import CoinbaseEthUsdQuoteProvider
 from .clock_calibration import read_calibration
 from .plan import PINNED_RUNTIME_SHA256, build_plan
 
@@ -56,19 +57,19 @@ def copyable_commands(plan: dict[str, Any], plan_path: Path) -> dict[str, str]:
         recipient = item.get("to") or f"$LIQ_EXECUTOR_{n}"
         amount = f'{item["value_wei"]}wei' if item.get("value_wei") is not None else f"$LIQ_EXECUTOR_{n}_FUNDING_WEI"
         funds.append(f'cast send --rpc-url "$LIQ_RPC_URL" --account "$LIQ_FUNDING_ACCOUNT" --password-file "$LIQ_PASSWORD_FILE" {recipient} --value {amount} --data 0x --chain 4663 --json')
-    start = ('LIQ_LIVE_RUNTIME_ACK=AUTHORIZE_LIQ_WSNET_LIVE_SEND python -m bot.liq_wsnet.operator_cli start '
-      '--approval "$LIQ_APPROVAL_MANIFEST" --level1-record "$LIQ_LEVEL1_RECORD" --level1-sha256 "$LIQ_LEVEL1_SHA256" '
-      '--pool "$LIQ_RPC_POOL" --pool-sha256 "$LIQ_RPC_POOL_SHA256" --measurement-sha256 "$LIQ_RPC_MEASUREMENT_SHA256" '
-      '--clock-calibration "$LIQ_CLOCK_CALIBRATION" --clock-observations "$LIQ_CLOCK_OBSERVATIONS" '
-      '--event "$LIQ_EVENT_JSON" --executor "$LIQ_EXECUTOR_ADDRESS" --key-file "$LIQ_EXECUTOR_KEY_FILE" '
-      '--journal "$LIQ_OPERATOR_JOURNAL" --target-at-ns "$LIQ_TARGET_AT_NS"')
+    start = ('LIQ_T8_SOURCE_DIR="$LIQ_T8_SOURCE_DIR" LIQ_OHIO_TARGET="$LIQ_OHIO_TARGET" '
+      'LIQ_OHIO_APP_DIR="$LIQ_OHIO_APP_DIR" LIQ_OHIO_RUNTIME_ENV_FILE="$LIQ_OHIO_RUNTIME_ENV_FILE" '
+      'LIQ_SSH_IDENTITY="$LIQ_SSH_IDENTITY" '
+      'LIQ_OHIO_INPUT_DIR="$LIQ_OHIO_INPUT_DIR" LIQ_RUNNER_DURATION_SECONDS="$LIQ_RUNNER_DURATION_SECONDS" '
+      'LIQ_MIRROR_DURATION_SECONDS="$LIQ_MIRROR_DURATION_SECONDS" scripts/liq_wsnet/start_continuous.sh')
     recover = ('LIQ_LIVE_RUNTIME_ACK=AUTHORIZE_LIQ_WSNET_LIVE_SEND python -m bot.liq_wsnet.operator_cli recover '
       '--approval "$LIQ_APPROVAL_MANIFEST" --level1-record "$LIQ_LEVEL1_RECORD" --level1-sha256 "$LIQ_LEVEL1_SHA256" '
-      '--pool "$LIQ_RPC_POOL" --pool-sha256 "$LIQ_RPC_POOL_SHA256" --measurement-sha256 "$LIQ_RPC_MEASUREMENT_SHA256" '
+      '--pool "$LIQ_RPC_POOL" --measurement-evidence "$LIQ_RPC_MEASUREMENT_FILE" --pool-sha256 "$LIQ_RPC_POOL_SHA256" --measurement-sha256 "$LIQ_RPC_MEASUREMENT_SHA256" '
       '--journal "$LIQ_OPERATOR_JOURNAL"')
     return {"deploy_one_line": deploy, "fund_each_executor_one_line": " && ".join(funds),
       "start_one_line": start, "recover_one_line": recover, "plan_file": str(plan_path), "commands_are_user_only": True,
-      "warning": "部署/充值命令会在用户执行时广播；需先完成C1/C2与独立一级/用户批准。"}
+      "producer_chain_one_line": start,
+      "warning": "部署/充值命令会在用户执行时广播；启动命令会镜像T8并在Ohio启动只读adapter及continuous runner；仅用户执行，仍需C1/C2与独立一级/用户批准。"}
 
 
 def _rpc(url: str, method: str, params: list[Any]) -> Any:
@@ -165,8 +166,34 @@ def _load_operator(a: argparse.Namespace, runtime_ack: str | None = None) -> Liq
         if not HASH_RE.fullmatch(value): raise OperatorStop("external approval/pool evidence SHA pin required")
     approval=load_live_authorization(a.approval,trusted_approval_path=a.level1_record,
       trusted_approval_sha256=a.level1_sha256,runtime_ack=runtime_ack)
+    quote_source=approval.document["eth_usd_quote_source"]
+    quote_provider=CoinbaseEthUsdQuoteProvider(Path(quote_source["quote_path"]),
+      max_age_s=float(quote_source["max_age_s"]),
+      refresh_interval_s=float(quote_source["refresh_interval_s"]),
+      max_deviation_pct=float(quote_source["max_deviation_pct"]),
+      anchor_price=str(approval.document["eth_usd_quote"]["price"]))
+    object.__setattr__(approval,"quote_refresher",quote_provider.refresh)
+    approved_journal=Path(approval.document["operator_journal_path"]).resolve(strict=False)
+    requested_journal=Path(a.journal).resolve(strict=False)
+    if requested_journal != approved_journal:
+        raise OperatorStop("CLI journal path differs from externally pinned shared operator_journal_path")
+    approved_limiter=Path(approval.document["rpc_limiter_state_path"]).resolve(strict=False)
+    env_limiter=os.environ.get("LIQ_RPC_LIMITER_STATE_PATH")
+    if env_limiter and Path(env_limiter).resolve(strict=False) != approved_limiter:
+        raise OperatorStop("LIQ_RPC_LIMITER_STATE_PATH differs from externally pinned shared limiter path")
     read_rpc=PublicRpcAdapter(a.pool,trusted_pool_sha256=a.pool_sha256.removeprefix("0x"),
-      trusted_measurement_sha256=a.measurement_sha256.removeprefix("0x"))
+      trusted_measurement_sha256=a.measurement_sha256.removeprefix("0x"),
+      measurement_evidence_path=getattr(a,"measurement_evidence",None),
+      trusted_limiter_state_path=approved_limiter)
+    if hasattr(a, "clock_calibration") and hasattr(a, "clock_observations"):
+      clock_source=approval.document["clock_source"]
+      for attr, field in (("clock_calibration", "calibration_path"),
+                          ("clock_observations", "observations_path")):
+        if Path(getattr(a, attr)).resolve(strict=False) != Path(clock_source[field]):
+          raise OperatorStop(f"CLI {attr} differs from externally pinned clock_source path")
+      if not any(ep.name == clock_source["rpc_endpoint_alias"]
+                 and "eth_getBlockByNumber" in ep.capabilities for ep in read_rpc.endpoints):
+        raise OperatorStop("pinned official clock RPC alias is not configured with the required method")
     if approval.route == "blockrazor":
         br=approval.document["blockrazor"]
         send_rpc=BlockRazorAdapter(enabled=True, token_env=br["token_env"],
@@ -183,15 +210,38 @@ def _load_operator(a: argparse.Namespace, runtime_ack: str | None = None) -> Liq
             raise OperatorStop("chain-clock calibration and raw observation paths are required")
         proof_reader=missing_clock
     else:
+        clock_cache: dict[str,Any] = {"stat":None,"proof":None,"journaled_at":0.0}
         def proof_reader() -> dict[str,Any]:
-            proof=read_chain_clock_proof(a.clock_calibration,a.clock_observations,
-                float(max_uncertainty),float(approval.document["pre_sign_tolerance_ms"]))
-            journal.append({"phase":"CHAIN_CLOCK_PROOF","source":proof["source"],
-              "clock_offset_ms":proof["clock_offset_ms"],"uncertainty_ms":proof["uncertainty_ms"],
-              "latest_valid_observation_ns":proof["latest_valid_observation_ns"],
-              "computed_at_ns":proof["computed_at_ns"],"observations_sha256":proof["observations_sha256"],
-              "calibration_sha256":proof["calibration_sha256"]})
-            return proof
+            try:
+                cal_stat=a.clock_calibration.stat()
+                obs_stat=a.clock_observations.stat()
+                signature=(cal_stat.st_ino,cal_stat.st_size,cal_stat.st_mtime_ns,
+                           obs_stat.st_ino,obs_stat.st_size,obs_stat.st_mtime_ns)
+            except OSError as exc:
+                raise OperatorStop("clock proof files are unavailable") from exc
+            proof=clock_cache["proof"] if signature == clock_cache["stat"] else None
+            if proof is None:
+                proof=read_chain_clock_proof(a.clock_calibration,a.clock_observations,
+                    float(max_uncertainty),float(approval.document["pre_sign_tolerance_ms"]))
+                clock_cache["stat"],clock_cache["proof"]=signature,proof
+            now_ns=time.time_ns()
+            latest=int(proof.get("latest_valid_observation_ns",0))
+            computed=int(proof.get("computed_at_ns",0))
+            if (proof.get("status") != "LEARNED" or latest <= 0 or latest > now_ns
+                    or computed <= 0 or computed > now_ns
+                    or now_ns-latest > 20_000_000_000 or now_ns-computed > 20_000_000_000):
+                raise OperatorStop("cached raw clock proof is no longer fresh/LEARNED")
+            monotonic_now=time.monotonic()
+            signature_to_record=(proof["observations_sha256"],proof["calibration_sha256"])
+            if (clock_cache.get("journal_signature") != signature_to_record
+                    or monotonic_now-clock_cache["journaled_at"] >= 1.0):
+                journal.append({"phase":"CHAIN_CLOCK_PROOF","source":proof["source"],
+                  "clock_offset_ms":proof["clock_offset_ms"],"uncertainty_ms":proof["uncertainty_ms"],
+                  "latest_valid_observation_ns":proof["latest_valid_observation_ns"],
+                  "computed_at_ns":proof["computed_at_ns"],"observations_sha256":proof["observations_sha256"],
+                  "calibration_sha256":proof["calibration_sha256"]})
+                clock_cache["journal_signature"],clock_cache["journaled_at"]=signature_to_record,monotonic_now
+            return dict(proof)
     op=LiqWsNetOperator(approval,rpc,journal,Path(approval.document["live_stop_path"]),
       clock_offset_reader=lambda:float(proof_reader()["clock_offset_ms"]))
     op.chain_clock_proof_reader=proof_reader
@@ -213,7 +263,8 @@ def run_start_window(op: LiqWsNetOperator, event: dict[str,Any], executor: str,
         if proof.get("status")!="LEARNED": raise OperatorStop("chain clock proof is not LEARNED")
         uncertainty=float(proof["uncertainty_ms"])*1_000_000
         if uncertainty > tolerance: raise OperatorStop("chain clock uncertainty exceeds pre-sign tolerance")
-        host_due_ns=chain_tstar_ns-int(float(proof["clock_offset_ms"])*1_000_000)
+        entry=approval.attempt_plan_entry(executor)
+        host_due_ns=chain_tstar_ns+int(entry["offset_ms"])*1_000_000-int(float(proof["clock_offset_ms"])*1_000_000)
         op.expected_host_due_ns=host_due_ns
         delta=host_due_ns-now_ns()
         if delta <= 0: raise OperatorStop("translated host due time passed")
@@ -222,11 +273,12 @@ def run_start_window(op: LiqWsNetOperator, event: dict[str,Any], executor: str,
             sleep(min((delta-lead-tolerance)/1e9,0.25)); continue
         if delta < lead-tolerance: raise OperatorStop("missed chain-adjusted 25-second pre-sign window")
         break
-    prepared=op.prepare(str(event["event_id"]),event["request"],executor,signer_loader,host_due_ns)
+    prepared=op.prepare(str(event["event_id"]),event["request"],executor,signer_loader,host_due_ns,
+                        chain_tstar_ns=chain_tstar_ns)
     while True:
         if stop.exists(): raise OperatorStop("LIVE_STOP present")
         proof=clock_proof_reader()
-        current_due=chain_tstar_ns-int(float(proof["clock_offset_ms"])*1_000_000)
+        current_due=chain_tstar_ns+int(entry["offset_ms"])*1_000_000-int(float(proof["clock_offset_ms"])*1_000_000)
         bound=min(tolerance,int((float(proof["uncertainty_ms"])+float(uncertainty/1_000_000))*1_000_000))
         if abs(current_due-host_due_ns)>bound:
             raise OperatorStop("chain-clock due-time moved outside combined uncertainty; no dispatch")
@@ -247,34 +299,38 @@ def run_start_window(op: LiqWsNetOperator, event: dict[str,Any], executor: str,
     return result
 
 def _start(a: argparse.Namespace) -> int:
-    if os.environ.get("LIQ_LIVE_RUNTIME_ACK") != ACK_VALUE: raise OperatorStop("user runtime acknowledgement missing")
-    op=_load_operator(a,os.environ["LIQ_LIVE_RUNTIME_ACK"])
-    event=json.loads(a.event.read_text(encoding="utf-8"))
-    if not isinstance(event.get("request"),dict) or not event.get("event_id"): raise OperatorStop("event JSON requires event_id and request")
-    result=run_start_window(op,event,a.executor,lambda:load_signer_from_file_reference(a.key_file),
-      int(a.target_at_ns),op.chain_clock_proof_reader,
-      getattr(op,"host_time_ns",time.time_ns),getattr(op,"sleep",time.sleep))
-    print(json.dumps({"status":result["status"],"broadcast":result.get("broadcast"),
-      "tx_hash":result.get("tx_hash"),"confirmations":result.get("observed_confirmations"),
-      "candidate_skip_reason":result.get("candidate_skip_reason"),
-      "journal":str(a.journal),"raw_transaction_logged":False,"actual_usd_profit":"UNKNOWN",
-      "send_route":op.approval.route,
-      "blockrazor":"ATTEMPTED_BY_APPROVED_ROUTE" if op.approval.route=="blockrazor" else "DISABLED_NOT_SELECTED"},sort_keys=True))
-    return 0 if result.get("status") in {"SUCCESS","FAIL","SKIPPED","UNKNOWN_PENDING_RECEIPT","UNKNOWN_REORG","UNKNOWN_CONFIRMATIONS"} else 2
+    """Fail closed: the legacy hand-authored single-event live path is retired."""
+    raise OperatorStop(
+        "legacy start --event is disabled with zero network I/O; use the pinned continuous runner"
+    )
 
 
 def main(argv: list[str] | None=None) -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("commands"); p.add_argument("--plan",type=Path,required=True); p.add_argument("--artifact",type=Path,required=True)
-    p=sub.add_parser("start")
-    for flag in ("approval","level1-record","pool","event","key-file","journal","clock-calibration","clock-observations"):
+    p=sub.add_parser("start",help="disabled legacy one-event entrypoint; always zero-I/O")
+    for flag in ("approval","level1-record","pool","measurement-evidence","event","key-file","journal","clock-calibration","clock-observations"):
         p.add_argument("--"+flag,type=Path,required=True)
     for flag in ("level1-sha256","pool-sha256","measurement-sha256","executor","target-at-ns"):
         p.add_argument("--"+flag,required=True)
     p._option_string_actions["--target-at-ns"].help="chain T* Unix nanoseconds; translated to host due by subtracting the learned chain-host offset"
+    p=sub.add_parser("continuous-start",help="user-only bounded runner; starts the manifest-pinned read-only adapter")
+    for flag in ("official-approval","official-level1-record"):
+        p.add_argument("--"+flag,type=Path,required=True)
+    p.add_argument("--official-level1-sha256",required=True)
+    for flag in ("blockrazor-approval","blockrazor-level1-record"):
+        p.add_argument("--"+flag,type=Path)
+    p.add_argument("--blockrazor-level1-sha256")
+    for flag in ("pool","measurement-evidence","clock-calibration","clock-observations","journal","source-dir"):
+        p.add_argument("--"+flag,type=Path,required=True)
+    for flag in ("pool-sha256","measurement-sha256"):
+        p.add_argument("--"+flag,required=True)
+    p.add_argument("--signer-ref",action="append",required=True,
+                    help="executor address=file-reference; private key bytes are opened only by a due user-runtime sign")
+    p.add_argument("--duration-seconds",type=float,default=21600.0)
     p=sub.add_parser("recover",help="read-only receipt reconciliation; never re-signs or resends")
-    for flag in ("approval","level1-record","pool","journal"):
+    for flag in ("approval","level1-record","pool","measurement-evidence","journal"):
         p.add_argument("--"+flag,type=Path,required=True)
     for flag in ("level1-sha256","pool-sha256","measurement-sha256"):
         p.add_argument("--"+flag,required=True)
@@ -286,6 +342,14 @@ def main(argv: list[str] | None=None) -> int:
             out={"status":plan["status"],"commands":copyable_commands(plan,a.plan),"broadcast":False,
               "network_access":False,"live_readiness":plan["live_readiness"]}
         elif a.command=="rehearse-anvil": out=local_anvil_rehearsal(a.artifact,a.port)
+        elif a.command=="continuous-start":
+            from .operator_continuous import run_continuous_start
+            result=run_continuous_start(a)
+            out={"status":result.get("status"),"reason":result.get("reason"),
+                 "pending":result.get("pending"),"confirmed_submissions":result.get("confirmed_submissions"),
+                 "unknown_send_outcomes":result.get("unknown_send_outcomes"),
+                 "skipped_receipts":result.get("skipped_receipts"),"unknown_receipts":result.get("unknown_receipts"),
+                 "broadcast_field_is_count_only":True,"adapter":result.get("adapter"),"raw_transaction_logged":False}
         elif a.command=="recover":
             if os.environ.get("LIQ_LIVE_RUNTIME_ACK") != ACK_VALUE: raise OperatorStop("user runtime acknowledgement missing")
             op=_load_operator(a,os.environ["LIQ_LIVE_RUNTIME_ACK"])
@@ -293,7 +357,7 @@ def main(argv: list[str] | None=None) -> int:
             out={"status":"RECOVERY_READ_ONLY","resend":False,"broadcast":False,"rows":rows}
         else: return _start(a)
     except Exception as exc:
-        reason = (str(exc) if isinstance(exc, OperatorStop) else type(exc).__name__) if a.command == "start" else str(exc)
+        reason = (str(exc) if isinstance(exc, OperatorStop) else type(exc).__name__) if a.command in {"start", "continuous-start"} else str(exc)
         print(json.dumps({"status":"NOT_READY","reason":reason,"broadcast":False,"network_access":False},sort_keys=True)); return 2
     print(json.dumps(out,sort_keys=True)); return 0
 
