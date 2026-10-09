@@ -23,3 +23,22 @@
 | 2026-10-09 10:43Z | t2-liq | [DONE] M9 f09 C2有效window4已10:37:16Z启动/父独立SSH核；最早16:37:16Z且≥3真实事件，clock LEARNED/广播0；C1 R005已过，C3 BR路线与早退对账继续 |
 | 2026-10-09 10:51Z | t2-liq | [BLOCKED] T001滚动总报告已写；C1 R005通过，C2有效六小时运行中；C3 b685父核预签并发/早退计划缺口返修，独立high复审与实际pool对接并行，未放行真钱 |
 | 2026-10-09 11:10Z | t2-liq | [BLOCKED] M10 C3核心资金/报价/时钟门与隔离持续runner分工并行，交叉review不自审；C1通过，C2有效window4运行中，未放行真钱 |
+| 2026-10-09 11:38Z | t2-liq | [DONE] M11只读镜像SSH故障有界恢复；C2源失鲜10:57:07→11:34:58如实记不计coverage，真实事件仍0；C3提前预检慢2rps三EOA runner冻结待交叉审，真钱未READY |
+
+| 2026-10-09 12:03Z | t2-liq | [DONE] M12：C3离线f093已合07857348，76/独立7/父抽核与Anvil通过；C2实际事件0，L2继续；生产NOT_READY，见REPORT-T001-M12.md |
+
+| 2026-10-09 12:04Z | t2-liq | [DONE] HANDOFF：T001有界C2/L2继续、生产NOT_READY；HANDOFF_20261009T1204Z.md，等待一级轮换 |
+
+| 2026-10-09 12:07Z | t2-liq | [DONE] R001已读继续；C2/L2全部alive、clock887样本、真实事件0/广播0，L1优先；见REPORT-T001-R001-CONTINUE.md |
+
+| 2026-10-09 12:08Z | t2-liq | [DONE] R002权限抽核4/4 PASS：owner+executor，利润留合约仅owner sweep，runtime未改；见REPORT-T001-R002-VERIFY.md |
+
+| 2026-10-09 12:09Z | t2-liq | [BLOCKED] R003 ETA更新：C1已过/C2六小时16:37Z且真实事件当前0/C3离线已交；L2 12h截止21:06Z，部署条件估计16:50Z后、实际UNKNOWN |
+
+| 2026-10-09 12:10Z | t2-liq | [BLOCKED] R004研究pool4端点各2rps已核/429等3PASS；官方send接线缺口已派luna high，C3仍NOT_READY；验收窗保持 |
+
+| 2026-10-09 12:15Z | t2-liq | [DONE] R004官方send边界修复0d5831f合1455f1ba，19/独立2/父2零发送测试通过；研究pool与官方live路径分离，生产NOT_READY |
+
+| 2026-10-09 12:15Z | t2-liq | [DONE] R005确认：C1通过/50k豁免/runtime保持，日$2、跳变≤4/漂移≤15；初始K3更保守，预算记账父2 PASS |
+
+| 2026-10-09 12:15Z | t2-liq | [DONE] R006本会话明确生效：本任务自建文件可完整可审计重写，已同步三级，任务外文件/原始数据/分支或工作树删除仍禁；见REPORT-T001-R006.md |

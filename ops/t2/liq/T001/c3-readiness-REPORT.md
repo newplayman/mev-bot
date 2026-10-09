@@ -1,11 +1,11 @@
-[DONE] T-001 C3两项软件闭环冻结；C3/真钱仍NOT_READY
+[DONE] C3 离线软件交付；生产状态仍为 NOT_READY
 
-- 分支 `liq/l1-c3`；新提交 `b685ee375a158d724a44bb37f9e491f8a2cd396f`（父 `4fbbd6ae7fa8c0f37070dccd43b5fc2a6c75d153`），工作树clean；本提交8个文件全M、无D。
-- BlockRazor路线：仅可信approval manifest显式 `route=blockrazor`、`enabled=true`、固定Ohio endpoint、token env名和绝对global ledger路径，且既有Level1 hash绑定及runtime ack有效时才构造发送器；缺项拒绝。读/预检/receipt/canonical/recovery全部经外部hash pin的官方RPC池；只将已签raw tx交Ohio BR，不自动转官方、重试或盲重发。
-- BR按同一审批global ledger以跨进程锁限1 tx/5秒；429持久指数冷却，不换区域。省略实际token；适配器协议/限流和完整start路径仅用合成token/fake opener与fake sender测。无BR现场验证。
-- 全部route共用同一journal：event K≤3、pending nonce与日native/USD预算。每event至多1次BR，余数走获批官方route（K=3即至多2次）；未知发送/receipt不释放预约、不重发同nonce。fake跨route运行 `official nonce0 → BR nonce1 → official nonce2`，预算quote累计$0.90；K=3第四次拒绝，另测同event第二次BR拒绝。BR STOP负例0 fake send。
-- `CandidateSkipped(address,bytes32)`仅从同交易/区块/区块hash、合约地址和borrower匹配的receipt topics解码；识别HEALTHY/ORACLE_REVERT等reason并产出终态 `SKIPPED`，同event禁止自动重试。收据gasUsed×effectiveGasPrice记实际native wei；USD按签名前gas上限×ETH/USD引用价保守结算预算，实际fee USD与利润仍UNKNOWN。未知reason hash仍保留原hash并标 `UNKNOWN_REASON`。
-- 成功外层receipt缺少匹配Attempted/Skipped事件时保留 `UNKNOWN` reservation/nonce（含recover路径）；canonical/reorg不明仍UNKNOWN，永不自动重发。单次CLI返回FAIL/SKIPPED后不循环重试；后续另次调用仍受稳定event_id、K与nonce账本约束。
-- 定向验证50 passed；stdout SHA256 `c921698d765b243c5fe3911a981820c01226229dfdf9d2c2fd76809887d6fd3a`：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-c3-route-skip-final-tests.stdout`；`git diff --check`、compileall通过。
-- 既有零发送彩排仍可复核：Anvil部署/原生ETH充值stdout SHA256 `fc2b5487590285befa9b6b1845b2528dcb5c8e3314c417b78c2e57c96789c7be`；完整fake start stdout SHA256 `27dcd1cd3321152b1ae657f79a78a34c77e80bd030c169e9912d11b7b83acb7f`；命令输出SHA256 `04971a927dbeac905b36fb166697fe8121039f47dd2f2e397d27b0d45fea26dd`，均在codex-t2/tmp/liq-c3-*。
-- 旧 `cli.py --real`硬拒绝保留。C1据R005通过；仍缺真实C2、独立认可pool测量/配置及用户实际审批/凭据。此次公网RPC=0、SSH=0、用户token/key读取=0、真钱发送=0；等父资金路径high复审后再合入，不能据此放行。
+- 冻结分支 `liq/l1-c3`，SHA `f093d798644b645e3c390e2d1dd674ce0e7b9336`，tree `706d80d32abe0e2cd6614372f39a7d11a409579f`；merge parents 为 `b685ee375a158d724a44bb37f9e491f8a2cd396f` 与 runner `cb8355393003e22cf3f815c3d6e1836f3f845321`。
+- 冻结后 `git status --short --branch` 仅显示 `## liq/l1-c3`；相对base无删除文件。旧 `start --event` 继续零IO硬拒，新入口为持续 bounded `continuous-start`；fake runner验证自动启动只读 adapter、f09 clock observer、Coinbase ETH-USD refresher，三者就绪才启runner，结束时回收子进程。
+- Quote refresher按受pin的Coinbase public ETH-USD源35秒独立刷新；缓存保留原response/hash、单位、TLS固定URL、接收时间与偏差校验，启动要求fresh；签名热路径只读fresh缓存，UNKNOWN/过期拒绝。Fake时间累计105秒的刷新测试通过。
+- 镜像duration默认runner+300秒并复用失败退避脚本；clock observer用独立共享官方RPC限速器、5.37秒节奏，不改chrony。adapter设置1.5rps且runner前等heartbeat、adapter source_fresh和LEARNED时钟证明。
+- Ohio补充探针由父执行，只读、显式 `RH-Liq-Shadow/1.0`，2026-10-09 11:51:49–51Z HTTP 200；chain 4663，latest block 84134863，timestamp 1791546710，RTT 2054.851ms。首个默认urllib UA曾HTTP 403，记录为已修复原因，不计成功。
+- liq派生pool证据 `ops/t2/liq/T001/clock-rpc-derived-probe.json` SHA256 `e472bdf5c5de3d1393318c5ea804dce24fc5868d8dd39829454897714974d61f`；来源原始gen probe SHA `735cbd687976f16a0aefe0ebcbcd62af28e9d5d75f12b3e0fd7f90bc94eab042`，实际latest补充probe SHA `2d82b86f0851f11398ced4759159e562a3e97df11065a5a85ab427e102a1a46c`。它只补 `rh_official` 的 `eth_getBlockByNumber latest,false`实测；本地normalizer/loader接受clock capability，未发网络请求。运行使用需一级外部pin该派生文件SHA。
+- 定向命令：六套 operator/CLI/RPC/USD quote/continuous launch/runner pytest，`76 passed in 6.65s`；`py_compile`、三脚本 `bash -n`、`git diff --cached --check`通过。实际离线 `operator_cli commands` 输出 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-c3-commands-zero-send-final.stdout`，SHA256 `dcb68c8fd49660f129b9b81bcf9027274e1bd530e2f3a51b158bff88b0ff2adf`，状态 `OFFLINE_REVIEW_ONLY`、`broadcast=false`、`network_access=false`，包含部署、executor原生ETH gas充值及continuous启动命令草稿。
+- 本代理本轮外部RPC=0、SSH=0、用户密钥读取=0、签名/真钱发送=0；真实探针由父另行执行且仅两次只读请求。
+- 生产放行仍NOT_READY：派生pool SHA/Level-1 route manifests须外部审核绑定；需确认当前持续T8/Ohio adapter输入 freshness、C2证据/预算状态和LIVE_STOP；真实executor凭据/报价源仅由用户运行环境引用；BlockRazor route只有按一级pin和用户token引用配置后可用。不得把offline fake/本地验证当实盘就绪。部署/充值/启动真实命令仅用户在一级与用户批准后执行。

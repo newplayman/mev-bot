@@ -1,10 +1,11 @@
-[BLOCKED] T-001最新ETA：C1已按R005通过，C2/C3未验收，未放行真钱
-核对UTC：2026-10-09 11:30Z；预计值非保证，取代旧ETA。
-C1：最终060d五笔真实fork通过，真实healthy287472gas/Oracle230769如实保留；R005一级豁免50k目标、保持runtime，日$2/跳变≤4/漂移≤15。
-C2：f09已合ea061d6a；clock最终独立3PASS/父2PASS，Ohio32真实样本smoke成功。window-4实际10:37:16Z启动，内部21600s最早16:37:16Z，外层21660s到16:38:16Z正常收尾。
-C2还必须≥3真实wsNET事件且合格prior预测/预签/would-dispatch时间线；实际事件当前0，到达时间UNKNOWN。旧window1–3及09:18观察不计。
-C3：operator门85d已合9962817c；b685离线50项测试与Cast本地彩排已交，但父核发现同event全局锁/早退终结与多EOA预签策略冲突，正在补持续runner/共享journal及RPC限流路径审批绑定并独立high复审，重RPC必须移到lookahead预检缓存，约12:00Z新可审版；整体READY UTC UNKNOWN。
-BR：官方RH专页已核Ohio endpoint/eth_sendRawTransaction/Bearer/free1Tx每5s；审批绑定route接线已fake验证，待并发预算审查；用户token与现场能力未由agent读取/验证。
-最早交用户部署：条件估计16:50Z以后，必须C2/完整C3与一级审核全过；实际可部署UTC UNKNOWN。部署/充值/真钱启动仍只用户。
-L2：PID3666539，09:06:30Z→21:06:30Z连续12h只读；结束后真实日志验收，不把模型利润叫实际净收益。
-R004：共享pool gen最终f587已技术验收合入，C3正对接实际schema/外部pins；C2临时官方shared1.5rps、clock≤.2含其中，T8不动，feed/ws仍禁。
+[BLOCKED] R-003已执行；最新ETA，C2真实样本尚不足
+- 核对UTC 2026-10-09T12:08:36.020730+00:00；L1优先，C1与C2已并行推进，C1现已通过；不重复启动窗口。
+- C1 ETA：已完成，按一级R005接受最终runtime五笔fork5/5；证据REPORT-T001-R005.md、REPORT-T001-GAS.md。
+- C2 ETA：window-4实际10:37:16Z开始，六小时最早16:37:16Z，收尾≤16:38:16Z；如≥3合格真实wsNET事件，预计16:50Z提交审计，否则完成UTC UNKNOWN。
+- C2实际：四PID alive，source fresh、clock903样本LEARNED/uncertainty28.396ms，source真实事件0。10:57–11:35来源失鲜须最终审计；不能只满足时间条件就PASS。
+- C3 ETA：离线软件/权限与本地部署充值彩排已完成并合入；最终验收需C2证据、一级外部pins与实际用户配置，预计在条件齐备后同步交付，最终READY UTC UNKNOWN。
+- 最早交用户部署：条件估计16:50Z以后，须C2/C3全过且一级审定；实际UTC UNKNOWN。部署/充值/真钱启动仅用户执行。
+- L2已改12h（43200s）：09:06:30Z→21:06:30Z；结束后预计21:20Z提交日志审计（取数顺利时）。PID3666539 alive，59轮完成、2186只读请求、429=0、disk guard=false。
+- 实际证据：/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r003-eta-20261009T1208Z-parent.json；SHA256 0e4411c1990d383e7566478ba35ca4798aa107ceac3db7c41a8e5a06f8e5ef1f。未知真实收益保持UNKNOWN，不把模型0机会叫路线证伪。
+
+- R004官方send接线缺口已由三级修复0d5831f，经独立复核与父零发送抽核后合入1455f1ba；研究pool与批准官方send静态profile分离。生产仍NOT_READY，见REPORT-T001-R004-POOL.md。

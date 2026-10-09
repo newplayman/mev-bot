@@ -1,0 +1,11 @@
+[DONE] R-004轮询池与官方发送边界核对、修复合入；生产仍NOT_READY
+- 2026-10-09 12:10Z读INBOX R-004；取消历史合计2rps，按端点限额使用研究轮询池。gen已交付tools/onchain_research/rh_rpc_pool.json。
+- 当前4公开enabled端点 [('rh_pocket', 2.0), ('rh_drpc', 2.0), ('rh_official', 2.0), ('rh_blxr', 2.0)]，各2rps、硬上限5；这是实际配置与已交付测量允许值，不把5rps默认上限冒充实测吞吐。
+- pool SHA256 10803f9f06a94380f809c832a9a73b6036cc311ec922a9a2325ebf8fc74b24a8；Alchemy保持disabled/runtime UNKNOWN，未读取key，未来只能经ENV/file引用兜底并记录比例。
+- 父针对429读轮换、持久指数退避、固定官方读端点共享ledger命令实际3 passed in 0.19s；零公网/零发送测试。
+- 新缺口：实际gen normalization只派生只读capabilities，official route当前没有eth_sendRawTransaction可用候选；generic旧schema发送也须硬绑定官方alias/URL。未虚构真实send测量，不启实盘验证。
+- 新luna high修复0d5831fea3cb7d3c0f8da4b9a9fd1df763295e05：静态批准officialroute固定rh_official/精确官方URL，测量仍只证明读取；保留BR、guard、预算与UNKNOWN锁，未改C1 runtime。父合并1455f1bab335eed6d6a5d0cdaf1084e343a1e5f8。
+- C2已运行窗口与L2十二小时窗口保持连续；不为提速重启验收。新研究采样可用多端点并行容量，但已有窗口原配置保留。
+- C1已通过；C2六小时最早16:37:16Z且≥3真实事件当前0；C3最终READY UTC UNKNOWN。最早用户部署条件估计16:50Z后、实际UNKNOWN。
+- feed/ws禁令至2026-10-15 14:33Z，不代理/换IP绕限；实盘官方RPC主路径与研究配额分离，真钱部署/发送仍仅用户。
+- 验证：三级RPC模块19 PASS、另一high定向2 PASS及旧generic伪send能力0opener负例；父冻结定向2 PASS。详见T001/r004-official-send-REPORT.md与独立REVIEW报告；均零公网/真钱发送。

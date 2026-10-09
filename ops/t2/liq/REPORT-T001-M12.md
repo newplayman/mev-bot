@@ -1,0 +1,11 @@
+[DONE] C3 离线集成已合入，生产状态仍 NOT_READY
+- 核对UTC 2026-10-09 12:03Z；冻结 f093d798644b645e3c390e2d1dd674ce0e7b9336，包含 runner cb835539；冻结六套测试76 PASS、独立定向7 PASS。
+- 主线 ea1c28cc 保存父级小修；三处合并冲突由三级原位解决，保留 f09 时钟/输入偏移、共享pool与动态报价门。
+- 共享树另一会话提交07857348205d51d857d016f3007f338ce7b8971a完成该合并（两parent ea1c28cc/f093d798）；当前HEAD 60c9365b4d9a6395b6a7ac298184521b078a788c。未改他人分支或删除文件。
+- 父级冻结版定向3 PASS；合并后发送门/adapter启动2 PASS；C2 UNKNOWN时钟、独立clock observer与六小时审计3 PASS。误指不存在测试文件/测试名的两次命令未运行测试，不计PASS。
+- 精确冻结版本地Anvil彩排成功，deploy/fund receipt status=1，runtime 3241ceb81bca02c006f73a94b5977600e69103bb8b08143d5654de2417bbbf8f；public_sends=0。
+- 彩排stdout外置 tmp/liqc3-f093d798-anvil.stdout SHA256 38386fa99c2fe0e2c509e16089696cc43431782c8a93e9a66e98740a889b65a3；详情 T001/f093d798-anvil-runner-REVIEW-REPORT.md。
+- 父Ohio只读补测实际11:51:49Z开始：显式RH-Liq-Shadow/1.0，chainId/latest均HTTP200，4663/B84134863/timestamp1791546710，latest RTT2054.851ms；默认UA首次403不计成功。
+- 补测原文 tmp/liq-official-latest-probe-20261009T1148Z-with-UA.json SHA256 2d82b86f0851f11398ced4759159e562a3e97df11065a5a85ab427e102a1a46c；派生测量 T001/clock-rpc-derived-probe.json SHA256 e472bdf5c5de3d1393318c5ea804dce24fc5868d8dd39829454897714974d61f。
+- C1：R005已通过；C2：最早16:37:16Z满六小时、≥3真实事件到达UTC UNKNOWN；C3：离线代码已交，C2/一级外部审批pins/用户runtime配置未齐，最终READY UTC UNKNOWN。
+- 最早用户部署：条件估计16:50Z以后，实际UNKNOWN。只有用户可部署/充值/启动真钱；未读用户key/token、未公网广播。

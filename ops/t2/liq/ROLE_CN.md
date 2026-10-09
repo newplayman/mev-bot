@@ -9,6 +9,7 @@
    规格：`docs/onchain-research/20261009/SPEC_L2_SLOW_ARB_CN.md`
 
 ## 接手第一步（写入 REPORT-T000.md，≤30 行）
+0. 若存在 `ops/t2/liq/HANDOFF_*.md`，先读最新一份，并以它为准对账（进程 PID、C1/C2/C3 状态、最新 INBOX 裁决编号）。
 1. 读 `ops/t2/PROTOCOL_CN.md`，以及两份规格引用的研究报告。只读结论章节，不要整份通读。
 2. 对账：当前分支 tip；影子预测器 PID 24301 是否存活，以及 `heartbeat.json` 的最新时间；Ohio 机能否 ssh（`ssh -i ~/.ssh/aws-rh.pem ubuntu@3.18.104.246`，只运行 `hostname` 和 `uptime`）；foundry 版本。
 3. 把 L1、L2 拆成子任务写进 TASKS.md，每项标明执行器和理由。然后停下，等 INBOX 的 T-001。

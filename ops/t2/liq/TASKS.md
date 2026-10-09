@@ -51,3 +51,9 @@ C2失败2证据 REPORT-T001-C2-REJECT2.md + T001/timer-timing-review-REPORT.md�
 09:57Z最新：C1原ETA已过，执行器补新ETA与阶段报告；C2高档冻结初版独立review发现缺clock producer/tx/signhash关联，修复预计10:05Z可审；C3独立review未放行，先修再复核。历史配额与ETA记录保留，仅R004/最新ETA有效。
 
 10:51Z 最新：C1按R005通过；C2唯一有效window-4 10:37:16Z→16:37:16Z，真实事件仍待；C3预计11:15Z修复可审；R004以每端点限额及共享pool为准，历史合计2rps已失效。
+
+| L1-R004-SEND | codex luna high（资金发送边界） | liq/r004-official-send-fix | 进行中 | actual gen pool仅READ capability，修官方发送profile及endpoint硬绑定；零公网fake验收，不改运行窗 |
+
+| L1-R004-SEND | luna high writer+独立high review | liq/r004-official-send-fix | 已验收合入1455f1ba | 模块19/独立2/父2 PASS，旧generic误route 0opener拒绝，未真钱发送 |
+
+12:15Z 一级本会话明确R006：后续允许本任务独立工作树内自建文件完整Delete+Add重写且diff可审计，不判违规/弃成果；任务外文件、原始数据、分支/工作树删除与rm-rf仍禁止。已同步writer/reviewer。

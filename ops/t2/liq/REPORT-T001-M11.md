@@ -1,0 +1,14 @@
+[DONE] M11只读镜像故障恢复；C2样本仍不足，未验收C3或放行真钱。
+- 核对UTC：2026-10-09 11:38Z；原镜像PID75129因SSH断连/rsync unexpected EOF退出，原PID24301与Ohio四C2进程仍存活，不重启窗口。
+- 小修main scripts/liq_wsnet/mirror_t8_inputs.sh：SSH超时/有界5→60s退避、rsync inplace、匹配数据传成功后才发布heartbeat；无删除、无生产服务动作。
+- 实际bash -n PASS；8s假rsync一次失败→重试成功PASS，trace为predictions/predictions/heartbeat，证明失败期间未刷新源心跳。
+- 新镜像11:34:49Z启动PID92879/监督92878，exec session6083，有界至16:38:16Z；11:36:07Z父独立SSH核source_fresh=true/clock583样本LEARNED/真实事件0。
+- 完整adapter heartbeat抽取：source_fresh=false从10:57:07.104879Z至11:34:57.985663Z，11:34:58.989236Z恢复，共2247条；该37m52s失鲜不计有效事件覆盖。
+- C2窗口10:37:16Z仍运行，最早16:37:16Z满足6h；必须真实≥3事件及完整因果/预签/dispatch审计，是否通过UNKNOWN，不能只凭进程存活。
+- C3 runner e2788c9冻结/11定向PASS（含2rps慢读三EOA正例），核心opaque TTL60s preflight已55项定向通过；作者交叉审/CLI与持续producer接线中，预计约12:00Z可审，READY UTC UNKNOWN。
+- C1 R005已过；L2 PID3666539于11:15父核41轮/1543RPC/429=0，12h仍至21:06:30Z；净利UNKNOWN。
+- 最早用户部署条件估计16:50Z以后，仍需C2/C3和一级最终审核；key/token读取和真钱send均0。
+- 原始 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-c2-window4-source-stale-intervals-parent.json` SHA256 `3eb9935f3fbff7a71fa0c6cc430ef8405af836f86b95acfbe4b8e2f327865231`。
+- 原始 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-c2-window4-mirror-recovery-parent.json` SHA256 `fcc279b58d982b0c9a8f63539f1eee97a5abb85db355bfb85a21e98d62a2de7d`。
+- 原始 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-mirror-retry-check-clcuslfd/result.json` SHA256 `1a1c45d28594b96a82d2ab40639b3ac846b4ee8e9447f24eb85e4140b8ae3f1b`。
+- 原始 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-contract-T001/c2-deploy-20261009T1026Z/logs/mirror-recovery-start.json` SHA256 `284069e7cd665dba10239c14ba89ce938676406a983fab04f9f5df362194b8da`。

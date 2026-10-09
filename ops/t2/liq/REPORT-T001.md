@@ -1,13 +1,14 @@
-[BLOCKED] T-001进行中：C1已通过，C2/C3与L2连续样本尚未验收；未放行真钱。
-- 核对UTC：2026-10-09 11:01Z；本线HEAD `7b27b01b312c10dbe0d20de406f69205c7916534`；共享工作树含其他线改动，未动他人文件。
-- C1：最终runtime 060d，五笔真实fork回执/实际USDG流入减流出已逐笔抽核；R005一级接受5/5并豁免50k目标，runtime保持。
-- C1证据：T001/contract-REPORT.md、REPORT-R005.md、REPORT-T001-GAS.md；实际健康早退287472gas，Oracle230769，不报50k达成。
-- C2：f09已合ea061d6a；Ohio唯一有效window-4 10:37:16Z启动，≥6h最早16:37:16Z，收尾≤16:38:16Z；还需≥3真实wsNET事件，事件到达UTC UNKNOWN。
-- C2父命令证据：T001/C2-window-START-REPORT.md、REPORT-T001-M9.md、T001/clock-smoke-REPORT.md；真实clock32样本smoke与独立负/正测试通过，不能代替六小时真实事件验收。
-- C3：授权/receipt门85d已有限验收合9962817c；b685完整CLI/BlockRazor与早退回执50项fake测试已交，父核多EOA预签/K预约/早退计划问题正在修，独立high审查同步。
-- C3预计约12:00Z新可审版（提前RPC快照+持续runner集成），最终READY UTC UNKNOWN；T001/c3-readiness-REPORT.md仅阶段交付，不是放行凭证。
-- 共享RPC pool：gen f587最终配置已技术验收合入，C3正在适配实际schema与原始测量外部pins；feed/ws禁令保持。
-- L2：d269已合a01c1a61，Ohio只读PID3666539连续12h窗口09:06:30Z→21:06:30Z；结束后取raw验收，真实净收益UNKNOWN。
-- 最早交用户部署：条件估计16:50Z以后，需C2/C3与一级最终审核全部通过；实际UTC UNKNOWN。
-- 待用户执行：部署、充值、真钱启动三条命令须在C3通过后由一级审定；当前不交不可执行的半成品命令，不读取用户key/token或广播真钱。
-- 安全事件/遗留：REPORT-T001-REVIEW-EXCEPTION.md已报违规并换审查执行器；原证据保留。日gas $2、跳变≤4/漂移≤15保持。
+[BLOCKED] T-001进行中：C1已通过，C3离线交付已合入，C2与L2连续样本待验收；未放行真钱。
+- 核对UTC 2026-10-09 12:03Z；本线HEAD 60c9365b4d9a6395b6a7ac298184521b078a788c；共享树仍含他线改动，不宣称整树clean。
+- C1：R005接受最终060d五笔真实fork；runtime不改。真实健康早退287472gas/Oracle230769，50k目标已获一级豁免，日$2/跳变≤4/漂移≤15。
+- C2：唯一window-4 10:37:16Z→16:37:16Z，收尾≤16:38:16Z；还需≥3真实wsNET事件，当前真实source事件0，事件到达UTC UNKNOWN。
+- C2 12:02Z四Ohio PID存活、source fresh、838 clock样本LEARNED/uncertainty29.539ms、broadcasts=0。timer events_seen=11是预测，不计真实事件。
+- C2镜像失鲜10:57:07Z→11:34:58Z，已恢复且窗口未重启；失鲜不计有效事件覆盖。见REPORT-T001-M11.md与T001/C2-window-START-REPORT.md。
+- C3：冻结f093d798集成持续runner/共享预算nonce/route审批/时钟与报价producer/限流后发送门；76离线PASS、独立7 PASS、父定向通过、本地Anvil deploy/fund/runtime彩排通过；已合入07857348。
+- C3最终READY UTC UNKNOWN：需C2通过、一级外部pins与用户runtime配置；离线交付不能作为真钱授权。证据REPORT-T001-M12.md、T001/c3-readiness-REPORT.md。
+- L2：PID3666539，12h窗口09:06:30Z→21:06:30Z。12:01Z父实核56轮完成、2100只读请求、429=0、disk guard=false；实际净收益UNKNOWN。
+- 最早交用户部署：条件估计16:50Z以后，须完整C2/C3和一级审核通过；实际UTC UNKNOWN。
+- 待用户执行：最终部署/充值/continuous启动命令已离线生成且本地零真钱彩排；待一级确认实际owner/executors、route审批与外部SHA后由用户执行，当前NOT_READY。
+- 一级本会话R-001要求继续，已恢复推进；12:06:55Z核C2/L2全部alive、clock887样本、真实事件0、广播0。原预测器及有界窗口继续，见REPORT-T001-R001-CONTINUE.md。
+
+- R004官方send接线缺口已由三级修复0d5831f，经独立复核与父零发送抽核后合入1455f1ba；研究pool与批准官方send静态profile分离。生产仍NOT_READY，见REPORT-T001-R004-POOL.md。
