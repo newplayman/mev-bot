@@ -1,0 +1,79 @@
+{
+  "timestamp_utc": "2026-10-08T15:02:10Z",
+  "actualSSHexit": 0,
+  "target_pid_audit": {
+    "target_pid": 3010220,
+    "expected_comm": "python3",
+    "expected_duration_arg": "--duration 25200",
+    "expected_starttick": 25577567,
+    "found": false,
+    "status": "ALREADY_EXITED_OR_NOT_FOUND",
+    "pid_reuse_detected": false,
+    "action_taken": "NONE_TARGET_ALREADY_ABSENT",
+    "zombie_or_socket_present": false
+  },
+  "known_feed_scripts_audit": {
+    "scanned_patterns": [
+      "python_collector.py",
+      "t017_monitor.py",
+      "t028-lprobe",
+      "--duration"
+    ],
+    "active_matches": []
+  },
+  "socket_audit_targets": [
+    "104.20.46.209",
+    "172.66.147.70"
+  ],
+  "established_sockets": [
+    {
+      "netid": "tcp",
+      "state": "ESTAB",
+      "local_ip": "172.31.19.150",
+      "local_port": 46382,
+      "peer_ip": "172.66.147.70",
+      "peer_port": 443,
+      "owner_comm": "nitro",
+      "owner_pid": 409016,
+      "owner_fd": 3588,
+      "classification": "nitro"
+    },
+    {
+      "netid": "tcp",
+      "state": "ESTAB",
+      "local_ip": "172.31.19.150",
+      "local_port": 47882,
+      "peer_ip": "104.20.46.209",
+      "peer_port": 443,
+      "owner_comm": "nitro",
+      "owner_pid": 409016,
+      "owner_fd": 3616,
+      "classification": "nitro"
+    },
+    {
+      "netid": "tcp",
+      "state": "ESTAB",
+      "local_ip": "172.31.19.150",
+      "local_port": 59604,
+      "peer_ip": "104.20.46.209",
+      "peer_port": 443,
+      "owner_comm": "nitro",
+      "owner_pid": 409016,
+      "owner_fd": 2542,
+      "classification": "nitro"
+    }
+  ],
+  "nitro_process_verification": {
+    "pid": 409016,
+    "comm": "nitro",
+    "exe": "/usr/local/bin/nitro",
+    "starttick": "26750079",
+    "is_nitro": true
+  },
+  "socket_owner_summary": {
+    "nitro_established_count": 3,
+    "non_nitro_established_count": 0,
+    "unidentified_established_count": 0
+  },
+  "overall_verdict": "DONE"
+}
