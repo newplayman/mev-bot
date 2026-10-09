@@ -1,0 +1,13 @@
+[DONE] R023 按一级批准已合入R022，提交ba6133e0；runner/config SHA已核并notify。
+- 接受依据：INBOX R023；来源78f8985e实现+ad9889ad checker同步，合入仅5个已审文件，未另改资金/参数逻辑。
+- runner：scripts/liq_wsnet/r011_send_prepare.py。
+- runner SHA256：ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99。
+- config：ops/t2/liq/T001/r011c-live-config.json。
+- config SHA256：da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f。
+- 本线源码与配置hash等于R022已审冻结值；预飞包SHA说明/BR输出门与fake checker已同步。
+- 合入抽测：python3 -m pytest -q -p no:cacheprovider tests/test_r022_send_only.py::test_send_only_http400_warms_same_socket_and_send_reuses →1 passed in0.19s。
+- 本线offline checker→OFFLINE_FAKE_PASS/reserve0.356400（合成报价）/8calls/key凭据签发全0/send_capability UNKNOWN。
+- 先前限定七模块67PASS及父2PASS保持有效，未重复全仓测试；git diff--check通过。
+- R023已知限制保留：两轮间远端空闲关连接会INVALID，先结算再退出；依据journal人工决定后续是否重新预热，本轮不修。
+- 本轮仅本地合入与离线检查，未SSH/真实端点/凭据读取/签名/发送；合入不等于真钱放行，C2/L1冻结保持。
+- 实际UTC：2026-10-09 18:23:30Z；证据R022核心diff/原stdout与本次工具输出，状态板已追加。

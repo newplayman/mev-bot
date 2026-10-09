@@ -158,3 +158,5 @@ R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery 
 | R022-SEND-ONLY | 新luna-medium r022_send_only | 用户明确medium/只一处能力修复/不开独立复审，一级审diff | liq/r022-send-only | 进行中 | 2026-10-09 18:15:37Z，25min限时：HTTP400窄warm保socket/reuse+read_methods:false；仅fake，根不提前合入 |
 
 2026-10-09 18:20:16Z R022 diff交付完成待一级审：作者78f8985e/finalad9889ad clean，67限定PASS/父2PASS，完整core50行已归档+全补充patch+无密钥pending config；按令不独立review、不合runtime、不现场。
+
+2026-10-09 18:23:30Z R023完成：一级接受R022，5文件已合ba6133e0，runner ea6adb1f…e5b18e99/config da499e3c…b8f40a4f；hash对已审值一致/父1PASS+offlinefakePASS，未现场/未真钱，idle-close INVALID限制保留。
