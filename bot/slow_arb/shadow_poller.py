@@ -429,33 +429,59 @@ class SlowArbShadowPoller:
                 if counted_gross_positive:
                     self.gross_positive_sample_total += 1
                     gross_positive_quotes.append(opp_id)
+                if counted_gross_positive and fresh:
                     if opp_id not in self.gross_positive_tracks:
-                        self.gross_positive_tracks[opp_id] = {"first_positive_block": current_block, "last_positive_block": current_block, "positive_samples": 1, "duplicate_block_samples": 0, "coverage_gaps": [], "track_status": "GROSS_POSITIVE_OBSERVED", "attribution": "UNKNOWN"}
-                    else:
-                        track = self.gross_positive_tracks[opp_id]
-                        if current_block == track["last_positive_block"]:
-                            track["duplicate_block_samples"] += 1
-                        elif current_block > track["last_positive_block"] + 1:
-                            track["coverage_gaps"].append([track["last_positive_block"] + 1, current_block - 1])
-                            track["positive_samples"] += 1
-                            track["last_positive_block"] = current_block
-                        elif current_block == track["last_positive_block"] + 1:
-                            track["positive_samples"] += 1
-                            track["last_positive_block"] = current_block
+                        self.gross_positive_tracks[opp_id] = {
+                            "first_positive_block": current_block,
+                            "last_positive_block": current_block,
+                            "positive_samples": 0,
+                            "positive_sample_blocks": [],
+                            "successful_observed_blocks": [],
+                            "sampled_block_gaps": [],
+                            "duplicate_block_samples": 0,
+                            "track_status": "GROSS_POSITIVE_OBSERVED",
+                            "attribution": "UNKNOWN",
+                        }
                     track = self.gross_positive_tracks[opp_id]
+                    previous_sampled = track["successful_observed_blocks"][-1] if track["successful_observed_blocks"] else None
+                    if previous_sampled is not None and current_block > previous_sampled + 1:
+                        track["sampled_block_gaps"].append([previous_sampled + 1, current_block - 1])
+                    if previous_sampled != current_block:
+                        track["successful_observed_blocks"].append(current_block)
+                    if not track["positive_sample_blocks"]:
+                        track["last_positive_block"] = current_block
+                        track["positive_sample_blocks"].append(current_block)
+                    elif current_block == track["last_positive_block"]:
+                        track["duplicate_block_samples"] += 1
+                    elif current_block > track["last_positive_block"]:
+                        track["last_positive_block"] = current_block
+                        track["positive_sample_blocks"].append(current_block)
+                    track["positive_samples"] += 1
+                    track["positive_block_span"] = [track["first_positive_block"], track["last_positive_block"]]
                     track["track_status"] = "GROSS_POSITIVE_OBSERVED"
                     track["last_observed_block"] = current_block
                     track["last_observed_at"] = returned_at
                     track["last_gross_profit_token"] = eval_q.gross_profit_token
-                    track["attribution"] = "UNKNOWN"
                     track["last_positive_block_hash"] = self.latest_block_hash
                     track["last_positive_block_timestamp"] = self.latest_block_timestamp
-                    track["last_positive_quote_fresh"] = fresh
-                elif opp_id in self.gross_positive_tracks and self.gross_positive_tracks[opp_id]["track_status"] == "GROSS_POSITIVE_OBSERVED":
-                    self.gross_positive_tracks[opp_id]["last_observed_block"] = current_block
-                    self.gross_positive_tracks[opp_id]["attribution"] = "UNKNOWN"
-                    self.gross_positive_tracks[opp_id]["track_status"] = "DISAPPEARED_ATTRIBUTION_UNKNOWN"
-                    self.gross_positive_tracks[opp_id]["disappearance_observed_block"] = current_block
+                    track["attribution"] = "UNKNOWN"
+                elif opp_id in self.gross_positive_tracks:
+                    track = self.gross_positive_tracks[opp_id]
+                    track["last_observed_block"] = current_block
+                    track["attribution"] = "UNKNOWN"
+                    if eval_q is not None and fresh and not is_gross_positive:
+                        previous_sampled = track["successful_observed_blocks"][-1] if track["successful_observed_blocks"] else None
+                        if previous_sampled is not None and current_block > previous_sampled + 1:
+                            track["sampled_block_gaps"].append([previous_sampled + 1, current_block - 1])
+                        if previous_sampled != current_block:
+                            track["successful_observed_blocks"].append(current_block)
+                        track["track_status"] = "OBSERVED_GROSS_NONPOSITIVE"
+                        track["disappearance_observed_block"] = current_block
+                        track["last_observed_gross_profit_token"] = eval_q.gross_profit_token
+                    else:
+                        track["track_status"] = "OBSERVATION_UNKNOWN"
+                        track["last_unknown_observation_block"] = current_block
+                        track["last_unknown_reason"] = error_text or ("STALE_QUOTE" if not fresh else "EMPTY_OR_INVALID_QUOTE")
                 if is_model_positive:
                     self.model_positive_sample_total += 1
                     model_positive_quotes.append(opp_id)

@@ -302,6 +302,72 @@ def test_stale_quote_and_partial_rpc_error_still_write_heartbeat() -> None:
     assert record["coverage"]["errors"] > 0
     assert all(not quote["quote_fresh"] for quote in record["quote_records"])
 
+
+def test_gross_track_errors_stay_unknown_and_gaps_are_sample_spans() -> None:
+    """RPC error preserves last gross-positive block; only fresh gross<=0 observes disappearance."""
+    from eth_abi import encode
+
+    class SequenceTransport(FakeRpcTransport):
+        def __init__(self) -> None:
+            super().__init__(start_block=100)
+            self.index = 0
+            self.blocks = [100, 105, 110]
+
+        def latest_block_metadata(self) -> Dict[str, Any]:
+            self.current_block = self.blocks[self.index]
+            self.call_count += 1
+            timestamp = int(time.time()) - 1
+            return {"number": self.current_block, "hash": "0x" + format(self.current_block, "064x"), "timestamp": timestamp, "raw": {"number": hex(self.current_block), "hash": "0x" + format(self.current_block, "064x"), "timestamp": hex(timestamp)}}
+
+        def eth_call(self, to: str, data: str, block: str, state_override: Dict[str, Any] | None = None) -> str:
+            if self.index == 1:
+                self.index += 1
+                self.call_count += 1
+                raise RuntimeError("fixture RPC timeout")
+            if self.index == 2:
+                self.index += 1
+                self.call_count += 1
+                return "0x" + encode(
+                    ["uint256", "uint8", "uint256", "uint256", "int256", "uint8", "uint8"],
+                    [1_000_000, 1, 1_010_000, 999_000, -1_000, 1, 3],
+                ).hex()
+            self.index += 1
+            return super().eth_call(to, data, block, state_override)
+
+    TMPDIR_BASE.mkdir(parents=True, exist_ok=True)
+    test_dir = TMPDIR_BASE / f"test_gross_unknown_{os.getpid()}_{time.time_ns()}"
+    test_dir.mkdir(parents=True, exist_ok=True)
+    whitelist_path = test_dir / "whitelist.json"
+    whitelist_path.write_text(json.dumps({"entries": [{
+        "rank": 1, "token_symbol": "SPY", "pool_pair_type": "V3/V4", "venue_a": "v3", "venue_b": "v4",
+        "pool_a": "0x1111111111111111111111111111111111111111", "pool_b": "0x2222222222222222222222222222222222222222",
+        "quote_token": "0x3333333333333333333333333333333333333333", "base_token": "0x4444444444444444444444444444444444444444",
+        "quote_symbol": "USDG", "quote_decimals": 6, "raw_amounts_in": [1_000_000], "can_quote": True,
+        "is_cache_only": False, "tax_evidence_status": "CONFIRMED_REAL_PROBE",
+    }]}), encoding="utf-8")
+    transport = SequenceTransport()
+    poller = SlowArbShadowPoller(whitelist_path=whitelist_path, output_dir=test_dir / "out", transport=transport)
+
+    poller.poll_once()
+    track = next(iter(poller.gross_positive_tracks.values()))
+    assert track["last_positive_block"] == 100
+    assert track["track_status"] == "GROSS_POSITIVE_OBSERVED"
+
+    poller.poll_once()
+    track = next(iter(poller.gross_positive_tracks.values()))
+    assert track["track_status"] == "OBSERVATION_UNKNOWN"
+    assert track["last_positive_block"] == 100
+    assert "disappearance_observed_block" not in track
+
+    poller.poll_once()
+    track = next(iter(poller.gross_positive_tracks.values()))
+    assert track["track_status"] == "OBSERVED_GROSS_NONPOSITIVE"
+    assert track["last_positive_block"] == 100
+    assert track["disappearance_observed_block"] == 110
+    assert track["positive_sample_blocks"] == [100]
+    assert track["successful_observed_blocks"] == [100, 110]
+    assert track["sampled_block_gaps"] == [[101, 109]]
+
 def test_shadow_poller_e2e_fake_transport() -> None:
     """Runs a 3-loop hermetic end-to-end poller with FakeRpcTransport, checking shared limiter and guards."""
     TMPDIR_BASE.mkdir(parents=True, exist_ok=True)
