@@ -25,7 +25,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 COMPONENTS = Path(__file__).resolve().parent / "nodeonly_components"
 OWNER_SOURCE = Path(__file__).resolve().parent / "t010_tri_observer.py"
-SOURCE_SHA = "319ac42636a9951f7f323eab4bfbc9bc751308021c63c31dcd164ba49bf80c1c"
+BRIDGE_SOURCE = Path(__file__).resolve().parent / "t010_live_marker_bridge.py"
+SOURCE_SHA = "df0deca5e55d19298265a837a4efffb2185d1b13eefd0337cc4180f197a6448e"
 HELPER_SHA = "0d4d48e9669a1c943c48fc07fbd29c32f8741f0b213624959c430607e97ecc62"
 APPROVED_COMPONENTS = {
     "nodeonly_health_watch.py": "023e52eb6b0da8002997183a8ef8e1938ba0959a46a3b9c3986c51ae021a4105",
@@ -38,7 +39,10 @@ RUN_ROOT = Path("/data/census_work")
 P4_PATH = Path("/data/census_work/P4_WINDOW")
 GATE_URL = "http://127.0.0.1:18600"
 WS_URL = "ws://127.0.0.1:8548"
-PACKAGE_FILE_COUNT = 19
+PACKAGE_FILE_COUNT = 21
+OWNER_MAX_BLOCKS = 1200
+OWNER_MAX_SECONDS = 120.0
+OWNER_MAX_ARM_WAIT_SECONDS = 300.0
 
 
 class ClosureError(RuntimeError):
@@ -51,6 +55,17 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: f.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def validate_capture_budget(max_blocks: Any, max_seconds: Any) -> Tuple[int, float]:
+    if isinstance(max_blocks, bool) or not isinstance(max_blocks, int) or not 1 <= max_blocks <= OWNER_MAX_BLOCKS:
+        raise ClosureError(f"CAPTURE_MAX_BLOCKS_OUT_OF_RANGE:1..{OWNER_MAX_BLOCKS}")
+    if isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float)):
+        raise ClosureError("CAPTURE_MAX_SECONDS_NOT_NUMERIC")
+    max_seconds = float(max_seconds)
+    if not math.isfinite(max_seconds) or not 0.0 < max_seconds <= OWNER_MAX_SECONDS:
+        raise ClosureError(f"CAPTURE_MAX_SECONDS_OUT_OF_RANGE:(0,{OWNER_MAX_SECONDS:g}]")
+    return max_blocks, max_seconds
 
 
 def component_hashes() -> Dict[str, str]:
@@ -107,7 +122,14 @@ def verify_package_manifest(path: Path) -> Dict[str, Any]:
 def validate_source_acceptance(
     path: Path, *, expected_run: str, expected_run_dir: Path,
     log_source: Dict[str, str], manifest_path: Optional[Path] = None,
+    max_blocks: int = 6, max_seconds: float = 25.0, arm_wait_seconds: float = 300.0,
 ) -> Dict[str, Any]:
+    max_blocks, max_seconds = validate_capture_budget(max_blocks, max_seconds)
+    if (isinstance(arm_wait_seconds, bool) or not isinstance(arm_wait_seconds, (int, float))
+            or not math.isfinite(float(arm_wait_seconds))
+            or not 1.0 <= float(arm_wait_seconds) <= OWNER_MAX_ARM_WAIT_SECONDS):
+        raise ClosureError("ARM_WAIT_OUT_OF_RANGE")
+    arm_wait_seconds = float(arm_wait_seconds)
     try:
         marker = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -118,12 +140,24 @@ def validate_source_acceptance(
         raise ClosureError("SOURCE_ACCEPTANCE_SHA_MISMATCH")
     if sha256_file(OWNER_SOURCE) != SOURCE_SHA:
         raise ClosureError("OWNER_SOURCE_FILE_SHA_MISMATCH")
+    if marker.get("bridgeSHA") != sha256_file(BRIDGE_SOURCE):
+        raise ClosureError("SOURCE_ACCEPTANCE_BRIDGE_SHA_MISMATCH")
     if marker.get("launcherSHA") != sha256_file(Path(__file__)):
         raise ClosureError("SOURCE_ACCEPTANCE_LAUNCHER_SHA_MISMATCH")
     if marker.get("componentSHAs") != component_hashes():
         raise ClosureError("SOURCE_ACCEPTANCE_COMPONENT_SHA_MISMATCH")
     if marker.get("run") != expected_run or marker.get("run_dir") != str(expected_run_dir.resolve(strict=False)):
         raise ClosureError("SOURCE_ACCEPTANCE_RUN_BINDING_MISMATCH")
+    try:
+        approved_budget = validate_capture_budget(marker.get("max_blocks"), marker.get("max_seconds"))
+    except ClosureError as exc:
+        raise ClosureError(f"SOURCE_ACCEPTANCE_CAPTURE_BUDGET_INVALID:{exc}") from exc
+    if approved_budget != (max_blocks, max_seconds):
+        raise ClosureError("SOURCE_ACCEPTANCE_CAPTURE_BUDGET_MISMATCH")
+    approved_arm_wait = marker.get("arm_wait_seconds")
+    if (isinstance(approved_arm_wait, bool) or not isinstance(approved_arm_wait, (int, float))
+            or not math.isfinite(float(approved_arm_wait)) or float(approved_arm_wait) != arm_wait_seconds):
+        raise ClosureError("SOURCE_ACCEPTANCE_ARM_WAIT_MISMATCH")
     approved_log_source = marker.get("log_source")
     if not isinstance(approved_log_source, dict) or any(
         k not in {"type", "value", "expected_image"} for k in approved_log_source
@@ -173,8 +207,9 @@ def validate_run_dir(run_id: str, run_dir: Path) -> Path:
 
 def build_commands(
     *, run_id: str, run_dir: Path, deadline_utc: str, log_source: Dict[str, str],
-    arm_wait_seconds: float,
+    arm_wait_seconds: float = 300.0, max_blocks: int = 6, max_seconds: float = 25.0,
 ) -> Dict[str, List[str]]:
+    max_blocks, max_seconds = validate_capture_budget(max_blocks, max_seconds)
     if not math.isfinite(arm_wait_seconds) or not 1 <= arm_wait_seconds <= 300:
         raise ClosureError("ARM_WAIT_OUT_OF_RANGE")
     if log_source.get("type") == "docker-container":
@@ -206,7 +241,8 @@ def build_commands(
                  "--max-health-age-s", "1.0", "--pause-file", str(P4_PATH), "--stats", str(run_dir / "gate_stats.jsonl"),
                  "--disk-check-path", "/"],
         "owner": [py, str(OWNER_SOURCE), "--mode", "owner-run", "--head-source", "nitro-ws",
-                  "--newheads-url", WS_URL, "--rpc-url", GATE_URL, "--max-blocks", "6", "--max-seconds", "25",
+                  "--newheads-url", WS_URL, "--rpc-url", GATE_URL, "--max-blocks", str(max_blocks),
+                  "--max-seconds", str(max_seconds),
                   "--deadline-utc", deadline_utc, "--gate-marker-file", str(marker), "--health-file", str(health),
                   "--p4-file", str(P4_PATH), "--expected-run", run_id, "--run-dir", str(run_dir),
                   "--arm-wait-seconds", str(arm_wait_seconds), "--expected-source-sha", SOURCE_SHA,
@@ -236,7 +272,9 @@ def process_identity_matches(expected: Dict[str, Any], actual: Dict[str, Any]) -
     return all(expected.get(k) == actual.get(k) for k in keys)
 
 
-def write_runtime_state(run_dir: Path, identities: Dict[str, Dict[str, Any]], *, phase: str) -> None:
+def write_runtime_state(run_dir: Path, identities: Dict[str, Dict[str, Any]], *, phase: str,
+                        max_blocks: int = 6, max_seconds: float = 25.0,
+                        arm_wait_seconds: float = 300.0) -> None:
     data = {
         "format": "T010_OWNER_GATE_RUNTIME_STATE_V1",
         "phase": phase,
@@ -255,9 +293,10 @@ def write_runtime_state(run_dir: Path, identities: Dict[str, Dict[str, Any]], *,
         "consumer_limit_s": 2.0,
         "root_usage_stop_pct": 85,
         "data_usage_stop_pct": 85,
-        "max_blocks": 6,
-        "max_seconds": 25,
-        "arm_wait_max_s": 300,
+        "max_blocks": max_blocks,
+        "max_seconds": max_seconds,
+        "arm_wait_max_s": OWNER_MAX_ARM_WAIT_SECONDS,
+        "arm_wait_seconds": arm_wait_seconds,
     }
     tmp = run_dir / "runtime_state.json.tmp"
     tmp.write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8")
@@ -381,7 +420,9 @@ def run_closure(args: argparse.Namespace) -> int:
                   if args.docker_container else
                   {"type": "authorized-reader-file", "value": args.authorized_reader_file})
     source_marker = validate_source_acceptance(Path(args.source_acceptance), expected_run=args.run_id,
-                                               expected_run_dir=run_dir, log_source=log_source)
+                                               expected_run_dir=run_dir, log_source=log_source,
+                                               max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                                               arm_wait_seconds=args.arm_wait_seconds)
     approved_source = source_marker["log_source"]
     docker_info = None
     if log_source["type"] == "docker-container":
@@ -396,7 +437,8 @@ def run_closure(args: argparse.Namespace) -> int:
     component_hashes()
     commands = build_commands(run_id=args.run_id, run_dir=run_dir, deadline_utc=source_marker["hard_deadline_utc"],
                               log_source=log_source,
-                              arm_wait_seconds=args.arm_wait_seconds)
+                              arm_wait_seconds=args.arm_wait_seconds,
+                              max_blocks=args.max_blocks, max_seconds=args.max_seconds)
     run_dir.mkdir(parents=False, exist_ok=False)
     run_dir.chmod(0o700)
     (run_dir / "logs").mkdir(mode=0o700)
@@ -415,7 +457,9 @@ def run_closure(args: argparse.Namespace) -> int:
         # Read exact /proc identity after launch; if it vanished, abort closed.
         ident = linux_proc_identity(p.pid)
         identities[name] = ident
-        write_runtime_state(run_dir, identities, phase=f"STARTED_{name}")
+        write_runtime_state(run_dir, identities, phase=f"STARTED_{name}",
+                            max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                            arm_wait_seconds=args.arm_wait_seconds)
 
     try:
         spawn("log")
@@ -430,30 +474,40 @@ def run_closure(args: argparse.Namespace) -> int:
         if _port_free():
             raise ClosureError("GATE_BIND_TIMEOUT")
         spawn("owner")
-        write_runtime_state(run_dir, identities, phase="ARMED_WAITING_PARENT_BINDING")
+        write_runtime_state(run_dir, identities, phase="ARMED_WAITING_PARENT_BINDING",
+                            max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                            arm_wait_seconds=args.arm_wait_seconds)
         hard_deadline = datetime.fromisoformat(
             source_marker["hard_deadline_utc"].replace("Z", "+00:00")
         ).timestamp()
         remaining_s = max(0.0, hard_deadline - time.time())
-        arm_deadline = time.monotonic() + min(args.arm_wait_seconds + 25.0, remaining_s)
+        arm_deadline = time.monotonic() + min(args.arm_wait_seconds + args.max_seconds, remaining_s)
         while time.monotonic() < arm_deadline:
             if P4_PATH.exists():
-                write_runtime_state(run_dir, identities, phase="STOP_P4_PRESENT")
+                write_runtime_state(run_dir, identities, phase="STOP_P4_PRESENT", max_blocks=args.max_blocks,
+                                    max_seconds=args.max_seconds, arm_wait_seconds=args.arm_wait_seconds)
                 break
             resources_now = _resource_snapshot()
             if not all(v["ok"] for v in resources_now.values()):
-                write_runtime_state(run_dir, identities, phase="STOP_ROOT_OR_DATA_OVER_85")
+                write_runtime_state(run_dir, identities, phase="STOP_ROOT_OR_DATA_OVER_85", max_blocks=args.max_blocks,
+                                    max_seconds=args.max_seconds, arm_wait_seconds=args.arm_wait_seconds)
                 break
             if not _health_is_fresh(run_dir / "health.json"):
-                write_runtime_state(run_dir, identities, phase="STOP_HEALTH_STALE_OR_UNHEALTHY")
+                write_runtime_state(run_dir, identities, phase="STOP_HEALTH_STALE_OR_UNHEALTHY",
+                                    max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                                    arm_wait_seconds=args.arm_wait_seconds)
                 break
             exited = {name: p.returncode for name, p in children.items() if p.poll() is not None}
             if exited:
-                write_runtime_state(run_dir, identities, phase=f"STOP_CHILD_EXIT_{sorted(exited)}")
+                write_runtime_state(run_dir, identities, phase=f"STOP_CHILD_EXIT_{sorted(exited)}",
+                                    max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                                    arm_wait_seconds=args.arm_wait_seconds)
                 break
             time.sleep(0.05)
         else:
-            write_runtime_state(run_dir, identities, phase="STOP_ARM_OR_RUN_BUDGET_EXHAUSTED")
+            write_runtime_state(run_dir, identities, phase="STOP_ARM_OR_RUN_BUDGET_EXHAUSTED",
+                                max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                                arm_wait_seconds=args.arm_wait_seconds)
     finally:
         stop_result = stop_exact_children(identities, identity_reader=linux_proc_identity, signal_sender=os.kill)
         (run_dir / "own_stop_result.json").write_text(json.dumps(stop_result, indent=2, sort_keys=True) + "\n",
@@ -483,7 +537,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     run_source = run.add_mutually_exclusive_group(required=True)
     run_source.add_argument("--docker-container")
     run_source.add_argument("--authorized-reader-file")
-    run.add_argument("--arm-wait-seconds", type=float, default=120.0)
+    run.add_argument("--arm-wait-seconds", type=float, default=300.0)
+    run.add_argument("--max-blocks", type=int, default=6)
+    run.add_argument("--max-seconds", type=float, default=25.0)
     stop = sub.add_parser("stop", help="SIGTERM only live exact children recorded for this run")
     stop.add_argument("--run-dir", required=True)
     plan = sub.add_parser("plan", help="offline print of exact role and component source contract")
@@ -494,10 +550,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     plan_source = plan.add_mutually_exclusive_group(required=True)
     plan_source.add_argument("--docker-container")
     plan_source.add_argument("--authorized-reader-file")
-    plan.add_argument("--arm-wait-seconds", type=float, default=120.0)
+    plan.add_argument("--arm-wait-seconds", type=float, default=300.0)
+    plan.add_argument("--max-blocks", type=int, default=6)
+    plan.add_argument("--max-seconds", type=float, default=25.0)
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
+            args.max_blocks, args.max_seconds = validate_capture_budget(args.max_blocks, args.max_seconds)
             return run_closure(args)
         if args.command == "stop":
             print(json.dumps(stop_run(Path(args.run_dir).resolve()), sort_keys=True))
@@ -507,15 +566,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                       if args.docker_container else
                       {"type": "authorized-reader-file", "value": args.authorized_reader_file})
         source_marker = validate_source_acceptance(Path(args.source_acceptance), expected_run=args.run_id,
-                                                   expected_run_dir=run_dir, log_source=log_source)
+                                                   expected_run_dir=run_dir, log_source=log_source,
+                                                   max_blocks=args.max_blocks, max_seconds=args.max_seconds,
+                                                   arm_wait_seconds=args.arm_wait_seconds)
+        if args.deadline_utc != source_marker["hard_deadline_utc"]:
+            raise ClosureError("PLAN_DEADLINE_DIFFERS_FROM_SOURCE_ACCEPTANCE")
         docker_info = None
         cmds = build_commands(run_id=args.run_id, run_dir=run_dir, deadline_utc=args.deadline_utc,
                               log_source=log_source,
-                              arm_wait_seconds=args.arm_wait_seconds)
+                              arm_wait_seconds=args.arm_wait_seconds,
+                              max_blocks=args.max_blocks, max_seconds=args.max_seconds)
         payload = {"commands": cmds, "component_sha256": component_hashes(), "log_source": log_source,
                    "docker_inspect": docker_info, "accepted": False,
                    "runtime_started": False, "node_requests": 0,
-                   "owner_role": "T010_READONLY_OBSERVER", "max_blocks": 6, "max_seconds": 25,
+                   "owner_role": "T010_READONLY_OBSERVER", "max_blocks": args.max_blocks,
+                   "max_seconds": args.max_seconds,
                    "health_fresh_s": 1.0, "consumer_max_s": 2.0,
                    "root_and_data_usage_stop_pct": 85,
                    "stop_policy": "verified exact child PID/start_ticks/boot_id/argv/exe/cwd; SIGTERM only"}

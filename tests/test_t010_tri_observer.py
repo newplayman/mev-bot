@@ -1497,7 +1497,7 @@ def test_http_only_opener_has_no_proxy_or_https_handler():
     assert not any(isinstance(h, observer_module.urllib.request.HTTPSHandler) for h in handlers)
 
 
-def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None):
+def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None, max_blocks=6, max_seconds=25):
     run_id = "T010_independent_research_run_001"
     run_dir = tmp_path / run_id
     marker_path = tmp_path / "SOURCE_ACCEPTANCE.json"
@@ -1506,7 +1506,9 @@ def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None):
     owner_argv = ["/usr/bin/python3", "/opt/t010/tools/chain_census/t010_tri_observer.py",
                   "--mode", "owner-run", "--run-dir", str(run_dir),
                   "--gate-marker-file", str(marker_path), "--health-file", str(health_path),
-                  "--p4-file", str(p4_path), "--expected-run", run_id]
+                  "--p4-file", str(p4_path), "--expected-run", run_id,
+                  "--max-blocks", str(max_blocks), "--max-seconds", str(max_seconds),
+                  "--arm-wait-seconds", "300.0"]
     owner_pid = os.getpid()
     gate_identity = {
         "pid": owner_pid + 1000, "start_ticks": 67890, "boot_id": "boot-t010-test",
@@ -1528,7 +1530,8 @@ def _write_t010_owner_run_binding(tmp_path, *, owner_name=None, deadline=None):
         "sourceSHA": compute_sha256(source_path),
         "helperSHA": compute_helper_bundle_sha(),
         "run": run_id,
-        "head_source": "nitro-ws", "max_blocks": 6, "max_seconds": 25,
+        "head_source": "nitro-ws", "max_blocks": max_blocks, "max_seconds": max_seconds,
+        "arm_wait_seconds": 300,
         "hard_deadline_utc": deadline,
         "gate": gate_identity, "owner": owner_identity,
     }
@@ -1548,14 +1551,14 @@ def datetime_from_epoch(epoch):
     return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline):
+def _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline, *, max_blocks=6, max_seconds=25):
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
     return ["--mode", "owner-run", "--rpc-url", "http://127.0.0.1:18600",
             "--head-source", "nitro-ws", "--newheads-url", "ws://127.0.0.1:8548",
-            "--max-blocks", "6", "--max-seconds", "25", "--deadline-utc", deadline,
+            "--max-blocks", str(max_blocks), "--max-seconds", str(max_seconds), "--deadline-utc", deadline,
             "--gate-marker-file", str(marker_path), "--health-file", str(health_path),
             "--p4-file", str(p4_path), "--expected-run", run_id, "--run-dir", str(run_dir),
-            "--arm-wait-seconds", "1", "--expected-source-sha", marker["sourceSHA"],
+            "--arm-wait-seconds", "300", "--expected-source-sha", marker["sourceSHA"],
             "--expected-helper-sha", marker["helperSHA"], "--out-dir", str(run_dir / "out")]
 
 
@@ -1586,6 +1589,76 @@ def test_t010_independent_owner_waits_for_exact_live_binding_before_run(
     assert captured["rpc_url"] == "http://127.0.0.1:18600"
     saved = json.loads((run_dir / "out" / "RESULT.json").read_text(encoding="utf-8"))
     assert saved["owner_standby"]["owner_role"] == "T010_READONLY_OBSERVER"
+
+
+def test_t010_independent_owner_accepts_parameterized_longer_window_and_binds_notification_cap(
+    monkeypatch, tmp_path, capsys
+):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path, deadline=datetime_from_epoch(time.time() + 180.0),
+                                      max_blocks=1200, max_seconds=120))
+    captured = {}
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **kwargs: captured.update(kwargs) or {
+        "task": "TEST_ONLY_NO_NETWORK", "loop_metrics": {"exit_reason": "DEADLINE_REACHED", "is_stopped_by_guard": False}})
+    argv = _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline,
+                               max_blocks=1200, max_seconds=120)
+    exit_code = observer_module.main(argv, identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 0
+    assert output["owner_standby"]["network_requests_before_binding"] == 0
+    assert captured["max_blocks"] == 1200 and 119.0 < captured["max_seconds"] <= 120.0
+    assert captured["head_provider"].max_notifications == 1200
+    assert captured["head_provider"].deadline_epoch <= time.time() + 120.0
+
+
+def test_t010_independent_owner_default_budget_remains_six_and_twenty_five(
+    monkeypatch, tmp_path, capsys
+):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path, deadline=datetime_from_epoch(time.time() + 60.0)))
+    captured = {}
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **kwargs: captured.update(kwargs) or {
+        "task": "TEST_ONLY_NO_NETWORK", "loop_metrics": {"exit_reason": "MAX_BLOCKS_REACHED", "is_stopped_by_guard": False}})
+    argv = _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline)
+    del argv[argv.index("--max-blocks"):argv.index("--max-blocks") + 4]
+    assert observer_module.main(argv, identity_provider=identity_provider) == 0
+    capsys.readouterr()
+    assert captured["max_blocks"] == 6 and 24.0 < captured["max_seconds"] <= 25.0
+    assert captured["head_provider"].max_notifications == 6
+
+
+def test_t010_independent_owner_rejects_live_window_parameter_drift(monkeypatch, tmp_path, capsys):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path))
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["max_seconds"] = 120
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("must stop before run"))
+    exit_code = observer_module.main(_t010_owner_run_cli(
+        marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert "PARENT_BINDING_CAPTURE_BUDGET_MISMATCH" in output["owner_standby"]["reason"]
+
+
+def test_t010_independent_owner_rejects_arm_wait_parameter_drift(monkeypatch, tmp_path, capsys):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path))
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["arm_wait_seconds"] = 240
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("must stop before run"))
+    exit_code = observer_module.main(_t010_owner_run_cli(
+        marker_path, health_path, p4_path, run_id, run_dir, deadline), identity_provider=identity_provider)
+    output = json.loads(capsys.readouterr().out)
+    assert exit_code == 2
+    assert "PARENT_BINDING_ARM_WAIT_MISMATCH" in output["owner_standby"]["reason"]
+
+
+@pytest.mark.parametrize("max_blocks,max_seconds", [(0, 25), (1201, 120), (6, 0), (6, 120.01), (True, 25)])
+def test_owner_capture_budget_hard_caps_reject(max_blocks, max_seconds):
+    with pytest.raises(ValueError, match="OWNER_MAX_"):
+        observer_module.validate_owner_capture_budget(max_blocks, max_seconds)
 
 
 def test_t010_independent_owner_rejects_old_t009_identity_before_run(monkeypatch, tmp_path, capsys):
@@ -1630,9 +1703,24 @@ def test_t010_independent_owner_preflight_guards_fail_closed(monkeypatch, tmp_pa
     assert exit_code == 2
     assert output["owner_standby"]["status"] == "STOP_INVALID_BINDING"
     expected = {"p4": "P4_WINDOW_STOP", "stale_health": "HEALTH_STOP", "root85": "ROOT85_STOP",
-                "expired_marker_budget": "PARENT_BINDING_25S_BUDGET_EXHAUSTED",
+                "expired_marker_budget": "PARENT_BINDING_CAPTURE_BUDGET_EXHAUSTED",
                 "escaped_output": "OUTPUT_DIR_MUST_BE_NEW_RUN_SUBDIR"}[stop_case]
     assert expected in output["owner_standby"]["reason"]
+
+
+def test_t010_independent_owner_longer_budget_expires_from_parent_accepted_at(monkeypatch, tmp_path, capsys):
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path, deadline=datetime_from_epoch(time.time() + 180.0),
+                                      max_blocks=1200, max_seconds=120))
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["accepted_at_utc"] = datetime_from_epoch(time.time() - 121.0)
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    monkeypatch.setattr(observer_module, "run_observer_loop", lambda **_kwargs: pytest.fail("must expire before run"))
+    argv = _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline,
+                               max_blocks=1200, max_seconds=120)
+    assert observer_module.main(argv, identity_provider=identity_provider) == 2
+    output = json.loads(capsys.readouterr().out)
+    assert "PARENT_BINDING_CAPTURE_BUDGET_EXHAUSTED" in output["owner_standby"]["reason"]
 
 
 def test_t010_independent_owner_arm_timeout_has_zero_network(monkeypatch, loopback_rpc_server, tmp_path, capsys):
@@ -1960,3 +2048,60 @@ def test_consecutive_evaluation_and_degeneracy(mock_pool_states):
     assert res["degeneracy_status"] == "DEGENERATE"
     assert res["capture_100_250ms_verdict"] == "CIUnknown"
     assert res["chain_audit"]["is_continuous"] is True
+
+
+def test_gross_opportunity_persistence_counts_only_successful_adjacent_same_route(monkeypatch):
+    sequences = {"FORWARD": [2, 3, 0, 4], "REVERSE": [-1, None, 5, -1]}
+    cursor = {"FORWARD": 0, "REVERSE": 0}
+
+    def fake_quote(_pools, direction, size):
+        value = sequences[direction][cursor[direction]]
+        cursor[direction] += 1
+        status = "SUCCESS" if value is not None else "TYPED_UNKNOWN"
+        return observer_module.DirectionQuote(
+            direction=direction, input_amount=size,
+            output_amount=(size + value) if value is not None else None,
+            gross_profit=value, status=status,
+            rejection_reason="TEST_BOUNDARY" if value is None else None,
+        )
+
+    monkeypatch.setattr(observer_module, "quote_three_pool_cycle", fake_quote)
+    blocks = []
+    for i in range(4):
+        block_hash = "0x" + f"{i + 1:064x}"
+        parent_hash = "0x" + f"{i:064x}"
+        blocks.append(BlockState(
+            chain_id=CHAIN_ID_EXPECTED, block_number=100 + i,
+            block_hash=block_hash, parent_hash=parent_hash, timestamp=1000 + i,
+            pools={}, sample_finished_time_wall=1000.0 + i,
+            sample_arrived_time_wall=1000.0 + i, consumer_lag_ms=0.0,
+        ))
+
+    result = evaluate_consecutive_block_plan(blocks, [10])
+    persistence = result["gross_opportunity_persistence"]
+    assert result["chain_audit"]["is_continuous"] is True
+    assert persistence["adjacent_positive_pair_count"] == 1
+    assert persistence["adjacent_positive_pairs"][0]["from_block"] == 100
+    assert persistence["adjacent_positive_pairs"][0]["to_block"] == 101
+    assert persistence["adjacent_positive_pairs"][0]["direction"] == "FORWARD"
+    assert persistence["longest_positive_runs"] == [
+        {"input_size": 10, "direction": "FORWARD", "longest_consecutive_positive_blocks": 2,
+         "sampled_blocks": 4},
+        {"input_size": 10, "direction": "REVERSE", "longest_consecutive_positive_blocks": 1,
+         "sampled_blocks": 4},
+    ]
+    assert persistence["net_profit_verdict"] == "UNKNOWN_COSTS_NOT_INCLUDED"
+
+
+def test_gross_opportunity_persistence_does_not_bridge_a_parent_gap(monkeypatch):
+    monkeypatch.setattr(observer_module, "quote_three_pool_cycle", lambda _pools, direction, size:
+                        observer_module.DirectionQuote(direction, size, size + 1, 1, "SUCCESS"))
+    b0 = BlockState(CHAIN_ID_EXPECTED, 200, "0x" + f"{200:064x}", "0x" + f"{199:064x}",
+                    1200, {}, 1200.0, 1200.0, 0.0)
+    b1 = BlockState(CHAIN_ID_EXPECTED, 202, "0x" + f"{202:064x}", "0x" + f"{200:064x}",
+                    1202, {}, 1202.0, 1202.0, 0.0)
+    result = evaluate_consecutive_block_plan([b0, b1], [10])
+    persistence = result["gross_opportunity_persistence"]
+    assert result["chain_audit"]["is_continuous"] is False
+    assert persistence["adjacent_positive_pair_count"] == 0
+    assert [item["longest_consecutive_positive_blocks"] for item in persistence["longest_positive_runs"]] == [1, 1]

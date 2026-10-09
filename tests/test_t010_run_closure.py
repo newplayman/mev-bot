@@ -19,8 +19,10 @@ SPEC.loader.exec_module(closure)
 
 PACKAGE_FILES = [
     "tests/test_t010_tri_observer.py", "tests/test_t010_run_closure.py",
+    "tests/test_t010_live_marker_bridge.py",
     "tools/__init__.py", "tools/chain_census/__init__.py",
     "tools/chain_census/t010_tri_observer.py", "tools/chain_census/t010_run_closure.py",
+    "tools/chain_census/t010_live_marker_bridge.py",
     "tools/chain_census/requirements-t010-newheads.txt", "tools/shadow/__init__.py",
     "tools/shadow/amm_math/__init__.py", "tools/shadow/amm_math/swapmath.py",
     "tools/shadow/amm_math/tickmath.py", "tools/shadow/amm_math/v2_math.py",
@@ -53,14 +55,17 @@ def make_manifest(tmp_path):
     return root, path, hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def acceptance_marker(tmp_path, *, log_source=None):
+def acceptance_marker(tmp_path, *, log_source=None, max_blocks=6, max_seconds=25, arm_wait_seconds=300):
     _, manifest_path, manifest_sha = make_manifest(tmp_path)
     marker_path = tmp_path / "source.json"
     marker = {
         "accepted": True, "sourceSHA": closure.SOURCE_SHA, "helperSHA": closure.HELPER_SHA,
         "launcherSHA": closure.sha256_file(MODULE_PATH), "componentSHAs": closure.component_hashes(),
+        "bridgeSHA": closure.sha256_file(closure.BRIDGE_SOURCE),
         "manifestSHA": manifest_sha, "source_commit": "test-parent-reviewed",
         "run": "run-test", "run_dir": "/data/census_work/T010_runtimebinding_actual_run-test",
+        "max_blocks": max_blocks, "max_seconds": max_seconds,
+        "arm_wait_seconds": arm_wait_seconds,
         "log_source": log_source or {"type": "docker-container", "value": "nitro"},
         "accepted_at_utc": "2099-01-01T00:00:00Z", "hard_deadline_utc": "2099-01-01T00:25:00Z",
     }
@@ -126,6 +131,26 @@ def test_command_contract_uses_t010_role_and_only_local_services():
     assert "--authorized-reader-file" not in " ".join(commands["log"])
 
 
+def test_command_contract_binds_parameterized_window_and_keeps_default_six_25():
+    run_dir = Path("/data/census_work/T010_runtimebinding_actual_20261009T010001Z")
+    defaults = closure.build_commands(run_id="20261009T010001Z", run_dir=run_dir,
+                                      deadline_utc="2026-10-09T01:00:00Z",
+                                      log_source={"type": "docker-container", "value": "nitro"},
+                                      arm_wait_seconds=300)
+    assert "--max-blocks 6" in " ".join(defaults["owner"])
+    assert "--max-seconds 25.0" in " ".join(defaults["owner"])
+    longer = closure.build_commands(run_id="20261009T010001Z", run_dir=run_dir,
+                                    deadline_utc="2026-10-09T01:00:00Z",
+                                    log_source={"type": "docker-container", "value": "nitro"},
+                                    arm_wait_seconds=300, max_blocks=1200, max_seconds=120)
+    assert "--max-blocks 1200" in " ".join(longer["owner"])
+    assert "--max-seconds 120.0" in " ".join(longer["owner"])
+    assert closure.validate_capture_budget(1200, 120) == (1200, 120.0)
+    for budget in ((1201, 120), (6, 120.01), (True, 25), (6, float("inf"))):
+        with pytest.raises(closure.ClosureError, match="CAPTURE_"):
+            closure.validate_capture_budget(*budget)
+
+
 def test_source_marker_binds_run_dir_log_source_and_full_manifest(tmp_path):
     marker, manifest = acceptance_marker(tmp_path)
     expected = Path("/data/census_work/T010_runtimebinding_actual_run-test")
@@ -140,6 +165,25 @@ def test_source_marker_binds_run_dir_log_source_and_full_manifest(tmp_path):
         closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
                                            log_source={"type": "authorized-reader-file", "value": "/tmp/reader"},
                                            manifest_path=manifest)
+
+
+def test_source_marker_binds_exact_window_parameters(tmp_path):
+    marker, manifest = acceptance_marker(tmp_path, max_blocks=1200, max_seconds=120)
+    expected = Path("/data/census_work/T010_runtimebinding_actual_run-test")
+    closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
+                                       log_source={"type": "docker-container", "value": "nitro"},
+                                       manifest_path=manifest, max_blocks=1200, max_seconds=120,
+                                       arm_wait_seconds=300)
+    with pytest.raises(closure.ClosureError, match="SOURCE_ACCEPTANCE_CAPTURE_BUDGET_MISMATCH"):
+        closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
+                                           log_source={"type": "docker-container", "value": "nitro"},
+                                           manifest_path=manifest, max_blocks=6, max_seconds=25,
+                                           arm_wait_seconds=300)
+    with pytest.raises(closure.ClosureError, match="SOURCE_ACCEPTANCE_ARM_WAIT_MISMATCH"):
+        closure.validate_source_acceptance(marker, expected_run="run-test", expected_run_dir=expected,
+                                           log_source={"type": "docker-container", "value": "nitro"},
+                                           manifest_path=manifest, max_blocks=1200, max_seconds=120,
+                                           arm_wait_seconds=240)
 
 
 def test_docker_inspect_is_read_only_and_checks_name_running_image():

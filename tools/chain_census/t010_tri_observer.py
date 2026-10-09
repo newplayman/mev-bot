@@ -59,11 +59,25 @@ Q96 = 1 << 96
 CHAIN_ID_EXPECTED = 4663
 CHAIN_ID_HEX_EXPECTED = "0x1237"
 NITRO_NEWHEADS_WS_URL = "ws://127.0.0.1:8548"
-NEWHEADS_MAX_PLANNED_NOTIFICATIONS = 6
-NEWHEADS_QUEUE_MAXSIZE = NEWHEADS_MAX_PLANNED_NOTIFICATIONS
+OWNER_MAX_BLOCKS = 1200
+OWNER_MAX_SECONDS = 120.0
+NEWHEADS_MAX_PLANNED_NOTIFICATIONS = OWNER_MAX_BLOCKS
+NEWHEADS_DEFAULT_PLANNED_NOTIFICATIONS = 6
+NEWHEADS_DEFAULT_QUEUE_MAXSIZE = 6
 SAMEHASH_GETTER_MAX_WORKERS = 3
 T010_READONLY_OWNER_NAME = "T010_READONLY_OBSERVER"
 OWNER_ARM_WAIT_MAX_S = 300.0
+
+
+def validate_owner_capture_budget(max_blocks: Any, max_seconds: Any) -> Tuple[int, float]:
+    if isinstance(max_blocks, bool) or not isinstance(max_blocks, int) or not 1 <= max_blocks <= OWNER_MAX_BLOCKS:
+        raise ValueError(f"OWNER_MAX_BLOCKS_OUT_OF_RANGE:1..{OWNER_MAX_BLOCKS}")
+    if isinstance(max_seconds, bool) or not isinstance(max_seconds, (int, float)):
+        raise ValueError("OWNER_MAX_SECONDS_NOT_NUMERIC")
+    max_seconds = float(max_seconds)
+    if not math.isfinite(max_seconds) or not 0.0 < max_seconds <= OWNER_MAX_SECONDS:
+        raise ValueError(f"OWNER_MAX_SECONDS_OUT_OF_RANGE:(0,{OWNER_MAX_SECONDS:g}]")
+    return max_blocks, max_seconds
 _RPC_REQUEST_ID_LOCK = threading.Lock()
 _RPC_REQUEST_ID_COUNTER = itertools.count(time.time_ns() % 2_000_000_000)
 _RPC_HTTP_OPENER_LOCAL = threading.local()
@@ -778,6 +792,52 @@ def evaluate_consecutive_block_plan(
     else:
         capture_100_250ms_reason = "无法折算，原因是没有实测并与报价头对齐的延迟观测，aligned_latency_n=0"
 
+    # Gross-only persistence diagnostic.  It deliberately does not imply a
+    # fill, gas-adjusted result, or net opportunity.  A pair counts only when
+    # the same size/direction is SUCCESS and gross-positive on both adjacent
+    # samples; chain continuity is reported independently above.
+    gross_opportunity_windows = []
+    longest_positive_runs = []
+    for s_idx, size in enumerate(sizes):
+        for direction in ("FORWARD", "REVERSE"):
+            route_quotes = [
+                be.quotes[s_idx].forward_quote if direction == "FORWARD" else be.quotes[s_idx].reverse_quote
+                for be in block_evals
+            ]
+            positive = [q.status == "SUCCESS" and q.gross_profit is not None and q.gross_profit > 0
+                        for q in route_quotes]
+            for i in range(max(0, len(block_evals) - 1)):
+                pair_continuous = (
+                    block_evals[i + 1].block_number == block_evals[i].block_number + 1
+                    and block_evals[i + 1].parent_hash.lower() == block_evals[i].block_hash.lower()
+                )
+                if pair_continuous and positive[i] and positive[i + 1]:
+                    gross_opportunity_windows.append({
+                        "from_block": block_evals[i].block_number,
+                        "to_block": block_evals[i + 1].block_number,
+                        "from_hash": block_evals[i].block_hash,
+                        "to_hash": block_evals[i + 1].block_hash,
+                        "input_size": size,
+                        "direction": direction,
+                        "from_gross": route_quotes[i].gross_profit,
+                        "to_gross": route_quotes[i + 1].gross_profit,
+                    })
+            current_run = best_run = 0
+            for i, is_positive in enumerate(positive):
+                if i > 0 and not (
+                    block_evals[i].block_number == block_evals[i - 1].block_number + 1
+                    and block_evals[i].parent_hash.lower() == block_evals[i - 1].block_hash.lower()
+                ):
+                    current_run = 0
+                current_run = current_run + 1 if is_positive else 0
+                best_run = max(best_run, current_run)
+            longest_positive_runs.append({
+                "input_size": size,
+                "direction": direction,
+                "longest_consecutive_positive_blocks": best_run,
+                "sampled_blocks": len(block_evals),
+            })
+
     verdict = (
         f"CONSECUTIVE_EVAL_STATUS={'VALID' if chain_audit['is_continuous'] else 'CHAIN_GAP'}; "
         f"BLOCKS_EVALUATED={n_blocks}; SIZES_COUNT={len(sizes)}; "
@@ -794,6 +854,13 @@ def evaluate_consecutive_block_plan(
         "capture_100_250ms_verdict": capture_100_250ms_verdict,
         "capture_100_250ms_reason": capture_100_250ms_reason,
         "retained_analysis": retained_analysis,
+        "gross_opportunity_persistence": {
+            "definition": "Adjacent sampled blocks, same input size and direction, both route statuses SUCCESS and gross_profit > 0. The run separately reports chain continuity; this is gross-only and does not include gas/fill/tax/net costs.",
+            "adjacent_positive_pair_count": len(gross_opportunity_windows),
+            "adjacent_positive_pairs": gross_opportunity_windows,
+            "longest_positive_runs": longest_positive_runs,
+            "net_profit_verdict": "UNKNOWN_COSTS_NOT_INCLUDED",
+        },
         "latency_alignment_evidence": {
             "aligned_latency_n": latency_aligned_n,
             "measured_latency_ms": measured_latency_ms,
@@ -911,15 +978,15 @@ class NitroNewHeadsStream:
         expected_helper_sha: str,
         expected_run: str,
         identity_provider=None,
-        queue_maxsize: int = NEWHEADS_QUEUE_MAXSIZE,
-        max_notifications: int = NEWHEADS_MAX_PLANNED_NOTIFICATIONS,
+        queue_maxsize: int = NEWHEADS_DEFAULT_QUEUE_MAXSIZE,
+        max_notifications: int = NEWHEADS_DEFAULT_PLANNED_NOTIFICATIONS,
     ) -> None:
         if url != NITRO_NEWHEADS_WS_URL:
             raise ValueError(f"NEWHEADS_URL_MUST_BE_LOCAL_NITRO: expected {NITRO_NEWHEADS_WS_URL}")
         if type(queue_maxsize) is not int or queue_maxsize <= 0:
             raise ValueError("NEWHEADS_QUEUE_MAXSIZE_MUST_BE_POSITIVE")
         if type(max_notifications) is not int or not 1 <= max_notifications <= NEWHEADS_MAX_PLANNED_NOTIFICATIONS:
-            raise ValueError("NEWHEADS_NOTIFICATION_WINDOW_MUST_BE_IN_[1,6]")
+            raise ValueError(f"NEWHEADS_NOTIFICATION_WINDOW_MUST_BE_IN_[1,{NEWHEADS_MAX_PLANNED_NOTIFICATIONS}]")
         if queue_maxsize < max_notifications:
             raise ValueError("NEWHEADS_QUEUE_MUST_HOLD_COMPLETE_PLANNED_WINDOW")
         self.url = url
@@ -2866,8 +2933,10 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
     if (not math.isfinite(args.arm_wait_seconds)
             or not 0.0 < args.arm_wait_seconds <= OWNER_ARM_WAIT_MAX_S):
         parser.error(f"--arm-wait-seconds must be finite and within (0, {OWNER_ARM_WAIT_MAX_S:g}]")
-    if not math.isfinite(args.max_seconds) or args.max_seconds != 25.0 or args.max_blocks != 6:
-        parser.error("--mode owner-run is fixed to --max-blocks 6 --max-seconds 25")
+    try:
+        args.max_blocks, args.max_seconds = validate_owner_capture_budget(args.max_blocks, args.max_seconds)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.head_source != "nitro-ws" or args.newheads_url != NITRO_NEWHEADS_WS_URL:
         parser.error("--mode owner-run requires the approved local nitro-ws head source")
     if args.rpc_url != "http://127.0.0.1:18600":
@@ -2913,8 +2982,16 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
             raise ResourceGuardError("PARENT_BINDING_HELPER_SHA_MISMATCH")
         if marker.get("run") != args.expected_run:
             raise ResourceGuardError("PARENT_BINDING_RUN_ID_MISMATCH")
-        if marker.get("max_blocks") != 6 or marker.get("max_seconds") != 25:
-            raise ResourceGuardError("PARENT_BINDING_WINDOW_NOT_MAX6_MAX25")
+        try:
+            marker_budget = validate_owner_capture_budget(marker.get("max_blocks"), marker.get("max_seconds"))
+        except ValueError as exc:
+            raise ResourceGuardError(f"PARENT_BINDING_CAPTURE_BUDGET_INVALID: {exc}") from exc
+        if marker_budget != (args.max_blocks, args.max_seconds):
+            raise ResourceGuardError("PARENT_BINDING_CAPTURE_BUDGET_MISMATCH")
+        marker_arm_wait = marker.get("arm_wait_seconds")
+        if (isinstance(marker_arm_wait, bool) or not isinstance(marker_arm_wait, (int, float))
+                or not math.isfinite(float(marker_arm_wait)) or float(marker_arm_wait) != args.arm_wait_seconds):
+            raise ResourceGuardError("PARENT_BINDING_ARM_WAIT_MISMATCH")
         if marker.get("head_source") != "nitro-ws":
             raise ResourceGuardError("PARENT_BINDING_HEAD_SOURCE_MISMATCH")
         if marker.get("hard_deadline_utc") != args.deadline_utc:
@@ -2931,9 +3008,9 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         remaining = deadline_dt.timestamp() - time.time()
         if remaining <= 0.0:
             raise ResourceGuardError("PARENT_BINDING_DEADLINE_NOT_FUTURE")
-        binding_budget_deadline = accepted_at_dt.timestamp() + 25.0
+        binding_budget_deadline = accepted_at_dt.timestamp() + args.max_seconds
         if binding_budget_deadline <= time.time():
-            raise ResourceGuardError("PARENT_BINDING_25S_BUDGET_EXHAUSTED")
+            raise ResourceGuardError("PARENT_BINDING_CAPTURE_BUDGET_EXHAUSTED")
         owner = marker.get("owner")
         if not isinstance(owner, dict) or owner.get("name") != expected_owner:
             raise ResourceGuardError("PARENT_BINDING_OWNER_ROLE_MISMATCH")
@@ -2975,10 +3052,12 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         gate_path=marker_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=args.expected_source_sha, expected_owner=expected_owner,
         expected_helper_sha=args.expected_helper_sha, expected_run=args.expected_run,
-        identity_provider=identity_provider, max_notifications=6,
+        identity_provider=identity_provider, queue_maxsize=args.max_blocks,
+        max_notifications=args.max_blocks,
     )
     result = run_observer_loop(
-        rpc_url=args.rpc_url, max_blocks=6, max_seconds=min(25.0, deadline_epoch - time.time()),
+        rpc_url=args.rpc_url, max_blocks=args.max_blocks,
+        max_seconds=min(args.max_seconds, deadline_epoch - time.time()),
         deadline_utc=args.deadline_utc, gate_marker_file=marker_path, health_file=health_path,
         p4_file=p4_path, expected_owner=expected_owner,
         expected_source_sha=args.expected_source_sha, expected_helper_sha=args.expected_helper_sha,
@@ -3004,8 +3083,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                         help="Head source: latest HTTP polling or local Nitro WS newHeads")
     parser.add_argument("--newheads-url", default=NITRO_NEWHEADS_WS_URL,
                         help="nitro-ws only; restricted to ws://127.0.0.1:8548")
-    parser.add_argument("--max-blocks", type=int, default=3, help="Max blocks to sample in run mode")
-    parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds (1..25)")
+    parser.add_argument("--max-blocks", type=int, default=None, help="Max blocks (owner-run default 6; hard cap 1200)")
+    parser.add_argument("--max-seconds", type=float, default=None, help="Max seconds (owner-run default 25; hard cap 120)")
     parser.add_argument("--deadline-utc", default=None, help="Parent-signed absolute STOP deadline in ISO UTC")
     parser.add_argument("--gate-marker-file", required=True, help="Path to reviewed gate identity marker")
     parser.add_argument("--health-file", required=True, help="Path to fresh approved node-only health JSON")
@@ -3015,7 +3094,7 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     parser.add_argument("--expected-run", required=True, help="Expected unique research run ID")
     parser.add_argument("--run-dir", default=None,
                         help="Absolute unique run directory; required for owner-run identity binding")
-    parser.add_argument("--arm-wait-seconds", type=float, default=60.0,
+    parser.add_argument("--arm-wait-seconds", type=float, default=300.0,
                         help="owner-run no-network wait for parent binding, bounded to 1..300 seconds")
     parser.add_argument("--expected-source-sha", required=True, help="Expected SHA256 of this exact source file")
     parser.add_argument("--expected-helper-sha", required=True, help="Expected SHA256 of reviewed helper")
@@ -3025,6 +3104,17 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     args = parser.parse_args(argv)
 
     mode = "audit" if args.audit else args.mode
+
+    if mode == "owner-run":
+        if args.max_blocks is None:
+            args.max_blocks = 6
+        if args.max_seconds is None:
+            args.max_seconds = 25.0
+    else:
+        if args.max_blocks is None:
+            args.max_blocks = 3
+        if args.max_seconds is None:
+            args.max_seconds = 10.0
 
     if mode == "owner-run":
         res = run_t010_owner_standby(args, parser, identity_provider=identity_provider,
@@ -3042,8 +3132,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     else:
         if not args.expected_owner:
             parser.error("--expected-owner is required in --mode run")
-        if not math.isfinite(args.max_seconds) or not 0 < args.max_seconds <= 25:
-            parser.error("--max-seconds must be finite and within (0, 25]")
+        if not math.isfinite(args.max_seconds) or not 0 < args.max_seconds <= OWNER_MAX_SECONDS:
+            parser.error(f"--max-seconds must be finite and within (0, {OWNER_MAX_SECONDS:g}]")
         if args.max_blocks <= 0:
             parser.error("--max-blocks must be positive")
         if not Path(args.p4_file).is_absolute():
@@ -3079,6 +3169,7 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                 expected_helper_sha=args.expected_helper_sha,
                 expected_run=args.expected_run,
                 identity_provider=identity_provider,
+                queue_maxsize=min(args.max_blocks, NEWHEADS_MAX_PLANNED_NOTIFICATIONS),
                 max_notifications=min(args.max_blocks, NEWHEADS_MAX_PLANNED_NOTIFICATIONS),
             )
 
