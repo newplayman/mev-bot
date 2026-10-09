@@ -140,9 +140,13 @@ pub struct AutomaticPrefetchResult {
     pub complete_mirror: bool,
     pub execution_ready: bool,
     pub detail: Option<String>,
+    #[serde(default)]
+    pub execution_mode: Option<String>,
+    #[serde(default)]
+    pub hot_path_rpc_calls: Option<u32>,
 }
 
-fn compress_state_evidence(
+pub fn compress_state_evidence(
     snapshot: Option<&MirrorSnapshot>,
     final_overlay: Option<&Value>,
 ) -> Result<Option<StateEvidenceBlob>, String> {
@@ -173,14 +177,44 @@ fn compress_state_evidence(
     }))
 }
 
-#[derive(Clone, Debug)]
-struct ObservedNodeIdentity {
-    client_version: String,
-    chain_id: u64,
-    proof_mono_ns: u64,
+pub fn decompress_state_evidence(
+    blob: &StateEvidenceBlob,
+) -> Result<(Option<MirrorSnapshot>, Option<Value>), String> {
+    use base64::Engine;
+    let gz_bytes = base64::engine::general_purpose::STANDARD
+        .decode(&blob.payload_base64)
+        .map_err(|e| format!("base64 decode error: {e}"))?;
+    let mut decoder = flate2::read::GzDecoder::new(&gz_bytes[..]);
+    let mut json_bytes = Vec::new();
+    std::io::Read::read_to_end(&mut decoder, &mut json_bytes)
+        .map_err(|e| format!("gzip decode error: {e}"))?;
+    let val: Value = serde_json::from_slice(&json_bytes)
+        .map_err(|e| format!("json decode error: {e}"))?;
+    let snapshot = val.get("snapshot").and_then(|s| {
+        if s.is_null() {
+            None
+        } else {
+            serde_json::from_value(s.clone()).ok()
+        }
+    });
+    let final_overlay = val.get("final_overlay").and_then(|o| {
+        if o.is_null() {
+            None
+        } else {
+            Some(o.clone())
+        }
+    });
+    Ok((snapshot, final_overlay))
 }
 
-fn raw_monotonic_ns() -> Option<u64> {
+#[derive(Clone, Debug)]
+pub(crate) struct ObservedNodeIdentity {
+    pub(crate) client_version: String,
+    pub(crate) chain_id: u64,
+    pub(crate) proof_mono_ns: u64,
+}
+
+pub fn raw_monotonic_ns() -> Option<u64> {
     #[repr(C)]
     struct Timespec {
         tv_sec: i64,
@@ -288,7 +322,7 @@ fn quantity(value: Option<&Value>) -> Option<u64> {
     })
 }
 
-fn causal_header(job: &AutomaticPrefetchJob, dones: &[PrefetchDone]) -> CausalHeaderEvidence {
+pub fn causal_header(job: &AutomaticPrefetchJob, dones: &[PrefetchDone]) -> CausalHeaderEvidence {
     let candidate = &job.causal_candidate;
     let child = candidate.get("child_header_known_fields");
     let parent = candidate.get("parent_anchor");
@@ -506,7 +540,7 @@ impl Drop for AutomaticPrefetchWorker {
     }
 }
 
-fn execute_job<T: ReadOnlyRpcTransport>(
+pub(crate) fn execute_job<T: ReadOnlyRpcTransport>(
     job: AutomaticPrefetchJob,
     transport: &mut T,
     p4_path: &str,
@@ -933,6 +967,7 @@ fn execute_job<T: ReadOnlyRpcTransport>(
     } else {
         Some(snapshot)
     };
+    let calls_count: u32 = phases.iter().map(|p| p.calls.len() as u32).sum();
     AutomaticPrefetchResult {
         schema: "feed_shadow_live.automatic_prefetch.v1",
         kind: if block_output.is_some() { "simulation_result" } else { "automatic_prefetch_result" },
@@ -962,10 +997,12 @@ fn execute_job<T: ReadOnlyRpcTransport>(
         complete_mirror: false,
         execution_ready: qualified,
         detail: Some(if block_output_attempts > 0 { "BlockInput was built from feed-time candidate and same-parent prefetch; run_block output remains governed by library qualification gates." } else { "No run_block output was produced because source-bound parent context could not be assembled." }.into()),
+        execution_mode: Some("COLD".into()),
+        hot_path_rpc_calls: Some(calls_count),
     }
 }
 
-fn observe_node_identity<T: ReadOnlyRpcTransport>(
+pub(crate) fn observe_node_identity<T: ReadOnlyRpcTransport>(
     transport: &mut T,
     p4_path: &str,
     live_guard: &Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
@@ -1159,7 +1196,7 @@ fn execute_and_ingest<T: ReadOnlyRpcTransport>(
     ))
 }
 
-fn execute_request_group<T: ReadOnlyRpcTransport>(
+pub(crate) fn execute_request_group<T: ReadOnlyRpcTransport>(
     anchor: BlockAnchor,
     requests: Vec<PrefetchRequest>,
     transport: &mut T,
@@ -1202,6 +1239,7 @@ fn blocked(
     missing_context: Vec<String>,
     detail: String,
 ) -> AutomaticPrefetchResult {
+    let calls_count = phases.iter().map(|p| p.calls.len() as u32).sum();
     AutomaticPrefetchResult {
         schema: "feed_shadow_live.automatic_prefetch.v1",
         kind: "automatic_prefetch_result",
@@ -1233,6 +1271,8 @@ fn blocked(
         complete_mirror: false,
         execution_ready: false,
         detail: Some(detail),
+        execution_mode: Some("COLD".into()),
+        hot_path_rpc_calls: Some(calls_count),
     }
 }
 

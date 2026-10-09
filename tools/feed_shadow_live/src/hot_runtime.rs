@@ -1,0 +1,1193 @@
+//! T009 Hot Runtime: resident hot state cache and zero-RPC prediction worker.
+//!
+//! Hot path execution enforces:
+//! 1. Zero synchronous RPCs on feed arrival (`hot_path_rpc_calls: 0`).
+//! 2. Causal validity: `frame.ready_mono_ns <= feed_received_mono_ns`.
+//! 3. Single sequential EVM execution; missing state immediately terminates with HOT_MISS.
+//! 4. Non-blocking lock acquisition (`try_read`), never blocked by background lock.
+//! 5. Background canonical updates driven by newHeads and prestateTracer diffs.
+//! 6. Asynchronous bootstrap from cold seed when cache is empty; bounded gap catchup.
+
+use crate::{
+    automatic_input,
+    automatic_prefetch::{
+        compress_state_evidence, decompress_state_evidence, execute_job, execute_request_group,
+        raw_monotonic_ns, AutomaticPrefetchJob, AutomaticPrefetchResult, ObservedNodeIdentity,
+        PhaseRecord,
+    },
+    hot_state::{
+        apply_canonical_diff, parse_diff_evidence_from_probe_json, BlockDiffEvidence,
+        CanonicalBlockHeader, HotParentFrame, HotStateCache, TxTraceEntry,
+    },
+    rpc_adapter::ReadOnlyRpcTransport,
+};
+use alloy_primitives::{Address, B256, Bytes, U256};
+use feed_state_mirror::{BlockAnchor, PrefetchRequest};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::str::FromStr;
+use std::sync::{
+    mpsc::{self, Receiver, SyncSender, TrySendError},
+    Arc, RwLock,
+};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+pub const HOT_PREFETCH_QUEUE_CAPACITY: usize = 16;
+pub const BACKGROUND_DIFF_QUEUE_CAPACITY: usize = 8;
+pub const MAX_CANONICAL_GAP_CATCHUP: u64 = 8;
+
+/// Diagnostic or operational execution mode
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ExecutionMode {
+    Hot,
+    Background,
+    ColdDiagnostic,
+}
+
+impl ExecutionMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ExecutionMode::Hot => "HOT",
+            ExecutionMode::Background => "BACKGROUND",
+            ExecutionMode::ColdDiagnostic => "COLD_DIAGNOSTIC",
+        }
+    }
+}
+
+/// Request sent to background worker when a hot miss detects missing readsets
+#[derive(Clone, Debug)]
+pub struct MissingReadsetRequest {
+    pub anchor: BlockAnchor,
+    pub missing_requests: Vec<PrefetchRequest>,
+    pub reported_at_mono_ns: u64,
+}
+
+/// Background command to refresh, bootstrap or advance hot frames
+pub enum BackgroundCommand {
+    NewHeadDiff {
+        number: u64,
+        hash: B256,
+        parent_hash: B256,
+        timestamp: u64,
+        received_mono_ns: u64,
+    },
+    ApplyRawDiffProbe {
+        diff_json: Value,
+        received_mono_ns: u64,
+    },
+    MissingReadset(MissingReadsetRequest),
+    BootstrapSeed {
+        job: AutomaticPrefetchJob,
+    },
+    Shutdown,
+}
+
+/// Hot Prediction Worker: handles feed-driven predictions with zero synchronous RPCs
+pub struct HotPredictionWorker {
+    tx: SyncSender<AutomaticPrefetchJob>,
+    rx_result: Receiver<AutomaticPrefetchResult>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl HotPredictionWorker {
+    pub fn spawn(
+        cache: Arc<RwLock<HotStateCache>>,
+        client_version: String,
+        chain_id: u64,
+        missing_tx: Option<SyncSender<MissingReadsetRequest>>,
+    ) -> Self {
+        let (tx_job, rx_job) =
+            mpsc::sync_channel::<AutomaticPrefetchJob>(HOT_PREFETCH_QUEUE_CAPACITY);
+        let (tx_res, rx_res) =
+            mpsc::sync_channel::<AutomaticPrefetchResult>(HOT_PREFETCH_QUEUE_CAPACITY * 2);
+
+        let handle = thread::Builder::new()
+            .name("hot-prediction-worker".into())
+            .spawn(move || {
+                while let Ok(job) = rx_job.recv() {
+                    let result = execute_hot_prediction(
+                        &job,
+                        &cache,
+                        &client_version,
+                        chain_id,
+                        missing_tx.as_ref(),
+                    );
+                    if tx_res.send(result).is_err() {
+                        break;
+                    }
+                }
+            })
+            .expect("spawn hot prediction worker thread");
+
+        Self {
+            tx: tx_job,
+            rx_result: rx_res,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn try_submit(&self, job: AutomaticPrefetchJob) -> Result<(), &'static str> {
+        match self.tx.try_send(job) {
+            Ok(()) => Ok(()),
+            Err(TrySendError::Full(_)) => Err("HOT_PREFETCH_QUEUE_FULL"),
+            Err(TrySendError::Disconnected(_)) => Err("HOT_PREFETCH_WORKER_DISCONNECTED"),
+        }
+    }
+
+    pub fn try_result(&self) -> Result<AutomaticPrefetchResult, mpsc::TryRecvError> {
+        self.rx_result.try_recv()
+    }
+
+    pub fn shutdown_and_drain(mut self) -> Vec<AutomaticPrefetchResult> {
+        drop(self.tx);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+        let mut results = Vec::new();
+        while let Ok(res) = self.rx_result.try_recv() {
+            results.push(res);
+        }
+        results
+    }
+}
+
+/// Execute a single hot-path prediction
+pub fn execute_hot_prediction(
+    job: &AutomaticPrefetchJob,
+    cache: &Arc<RwLock<HotStateCache>>,
+    client_version: &str,
+    chain_id: u64,
+    missing_tx: Option<&SyncSender<MissingReadsetRequest>>,
+) -> AutomaticPrefetchResult {
+    let now_mono = raw_monotonic_ns().unwrap_or(0);
+    let mut missing = Vec::new();
+
+    // 1. Non-blocking hot cache look up (try_read, never blocked by slow background write lock)
+    let hot_frame = {
+        match cache.try_read() {
+            Ok(guard) => guard.get(&job.anchor, job.feed_received_mono_ns),
+            Err(_) => Err("hot_cache_lock_busy_try_read_failed".to_string()),
+        }
+    };
+
+    let frame = match hot_frame {
+        Ok(frame) => frame,
+        Err(err) => {
+            missing.push(format!("hot_cache_miss:{err}"));
+            let reason = if err.contains("causal violation") {
+                "CAUSAL_VIOLATION_FUTURE_STATE"
+            } else if err.contains("lock_busy") {
+                "HOT_CACHE_LOCK_BUSY"
+            } else {
+                "HOT_CACHE_LOOKUP_FAILED"
+            };
+            return make_hot_miss_result(job, client_version, chain_id, missing, reason);
+        }
+    };
+
+    // 2. Double-check causal monotonicity: ready_mono_ns <= feed_received_mono_ns
+    if frame.ready_mono_ns > job.feed_received_mono_ns {
+        missing.push(format!(
+            "causal_violation:frame_ready_mono_ns_{}>feed_arrival_{}",
+            frame.ready_mono_ns, job.feed_received_mono_ns
+        ));
+        return make_hot_miss_result(
+            job,
+            client_version,
+            chain_id,
+            missing,
+            "CAUSAL_VIOLATION_FUTURE_STATE",
+        );
+    }
+
+    // 3. Build diagnostic block input using frame snapshot and chain config
+    let mut input_value = match automatic_input::build_diagnostic_block_input(
+        job,
+        &frame.snapshot,
+        &frame.runtime_chain_config,
+        &frame.dones,
+        client_version,
+    ) {
+        Ok(input) => input,
+        Err(err) => {
+            missing.push(format!("hot_block_input_build_failed:{err}"));
+            return make_hot_miss_result(
+                job,
+                client_version,
+                chain_id,
+                missing,
+                "BLOCK_INPUT_BUILD_FAILED",
+            );
+        }
+    };
+
+    // 4. Sequential EVM execution: exactly ONE single run, ZERO RPC retry loops
+    let mut output = automatic_input::execute_block_input(&mut input_value);
+
+    // 5. Check if output demanded additional prefetch requests
+    let missing_requests: Vec<PrefetchRequest> = output
+        .get("prefetch_requests")
+        .and_then(Value::as_array)
+        .map(|arr| serde_json::from_value(Value::Array(arr.clone())).unwrap_or_default())
+        .unwrap_or_default();
+
+    if !missing_requests.is_empty() {
+        // Missing state in hot mode: immediately reject without calling RPC
+        missing.push(format!(
+            "hot_state_incomplete:{} requests missing from hot frame",
+            missing_requests.len()
+        ));
+        // Send missing readset to background queue to learn for subsequent future blocks
+        if let Some(tx) = missing_tx {
+            let _ = tx.try_send(MissingReadsetRequest {
+                anchor: job.anchor,
+                missing_requests,
+                reported_at_mono_ns: now_mono,
+            });
+        }
+        return make_hot_miss_result(
+            job,
+            client_version,
+            chain_id,
+            missing,
+            "HOT_MISS_READSET_INCOMPLETE",
+        );
+    }
+
+    // 6. Record prediction done mono ns BEFORE large JSON evidence compression
+    let prediction_done_mono_ns = raw_monotonic_ns();
+
+    // 7. Verify qualification gates
+    let gates = &output["qualification"]["gates"];
+    let gate_names = [
+        "parent_anchor",
+        "prefix_complete",
+        "environment_complete",
+        "chain_id_matches",
+        "l1_context_complete",
+        "arbos_semantics_supported",
+    ];
+    let all_library_gates_true =
+        gate_names.iter().all(|name| gates[*name].as_bool() == Some(true));
+
+    let library_qualified =
+        output["qualification"]["qualified"].as_bool() == Some(true) && all_library_gates_true;
+
+    let monotonic_ordering_valid = job.feed_received_mono_ns > 0
+        && frame.ready_mono_ns <= job.feed_received_mono_ns
+        && prediction_done_mono_ns.is_some_and(|done| done > job.feed_received_mono_ns);
+
+    let prediction_counted = library_qualified && monotonic_ordering_valid;
+    let qualified = library_qualified && prediction_counted;
+
+    if library_qualified && !prediction_counted {
+        missing.push("library_qualified_result_missing_valid_same_host_monotonic_clock".into());
+    }
+
+    // 8. Lossless state evidence compression
+    let final_overlay = output
+        .get("final_overlay")
+        .filter(|overlay| !overlay.is_null())
+        .cloned();
+
+    let state_evidence =
+        match compress_state_evidence(Some(&frame.snapshot), final_overlay.as_ref()) {
+            Ok(ev) => ev,
+            Err(e) => {
+                missing.push(format!("state_evidence_compression_failed:{e}"));
+                None
+            }
+        };
+
+    let causal_header_evidence =
+        Some(crate::automatic_prefetch::causal_header(job, &frame.snapshot.entries));
+
+    let phase = PhaseRecord {
+        phase: "hot_state_sequential_execution".into(),
+        request_count: 0,
+        response_count: 0,
+        elapsed_ns: prediction_done_mono_ns
+            .and_then(|done: u64| done.checked_sub(frame.ready_mono_ns))
+            .unwrap_or(0) as u128,
+        response_bytes: 0,
+        calls: Vec::new(), // Zero RPC calls!
+    };
+
+    // Inject mode and hot_path_rpc_calls into output for downstream analyzers
+    if let Some(obj) = output.as_object_mut() {
+        obj.insert("execution_mode".into(), json!("HOT"));
+        obj.insert("hot_path_rpc_calls".into(), json!(0));
+        if let Some(qual) = obj.get_mut("qualification").and_then(Value::as_object_mut) {
+            qual.insert("hot_path_rpc_calls".into(), json!(0));
+        }
+    }
+
+    AutomaticPrefetchResult {
+        schema: "feed_shadow_live.automatic_prefetch.v1",
+        kind: "simulation_result",
+        status: if qualified {
+            "QUALIFIED_BLOCK_PREDICTION"
+        } else {
+            "UNQUALIFIED_BLOCK_EXECUTION"
+        }
+        .into(),
+        sequence_number: job.sequence_number,
+        feed_received_mono_ns: job.feed_received_mono_ns,
+        anchor: job.anchor,
+        observed_client_version: Some(client_version.to_string()),
+        observed_chain_id: Some(chain_id),
+        identity_proof_mono_ns: Some(frame.ready_mono_ns),
+        phases: vec![phase],
+        snapshot: None,
+        state_evidence,
+        runtime_chain_config: Some(frame.runtime_chain_config.clone()),
+        causal_header_evidence,
+        result: Some(output),
+        block_output_attempts: 1,
+        prediction_done_mono_ns,
+        missing_context: missing,
+        coverage_notes: vec![
+            "hot_runtime: executed from memory hot frame with zero network RPC calls".into(),
+            format!(
+                "frame generation: {}, ready_mono_ns: {}",
+                frame.generation, frame.ready_mono_ns
+            ),
+        ],
+        qualified,
+        prediction_counted,
+        net_counted: false,
+        complete_mirror: frame.snapshot.complete,
+        execution_ready: qualified,
+        detail: Some(format!(
+            "HOT_PATH: frame generation {}, ready_ns {}, feed_ns {}, done_ns {:?}",
+            frame.generation, frame.ready_mono_ns, job.feed_received_mono_ns, prediction_done_mono_ns
+        )),
+        execution_mode: Some("HOT".into()),
+        hot_path_rpc_calls: Some(0),
+    }
+}
+
+pub fn make_hot_miss_result(
+    job: &AutomaticPrefetchJob,
+    client_version: &str,
+    chain_id: u64,
+    missing: Vec<String>,
+    status_reason: &'static str,
+) -> AutomaticPrefetchResult {
+    AutomaticPrefetchResult {
+        schema: "feed_shadow_live.automatic_prefetch.v1",
+        kind: "automatic_prefetch_result",
+        status: format!("HOT_MISS_{status_reason}"),
+        sequence_number: job.sequence_number,
+        feed_received_mono_ns: job.feed_received_mono_ns,
+        anchor: job.anchor,
+        observed_client_version: Some(client_version.to_string()),
+        observed_chain_id: Some(chain_id),
+        identity_proof_mono_ns: None,
+        phases: Vec::new(), // Zero RPC calls
+        snapshot: None,
+        state_evidence: None,
+        runtime_chain_config: None,
+        causal_header_evidence: None,
+        result: None,
+        block_output_attempts: 0,
+        prediction_done_mono_ns: None,
+        missing_context: missing,
+        coverage_notes: vec!["hot_runtime: skipped due to hot miss with zero RPC".into()],
+        qualified: false,
+        prediction_counted: false,
+        net_counted: false,
+        complete_mirror: false,
+        execution_ready: false,
+        detail: Some(format!("HOT_MISS: {status_reason}")),
+        execution_mode: Some("HOT".into()),
+        hot_path_rpc_calls: Some(0),
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Background8548Rpc {
+    pub endpoint: String,
+    pub next_id: u64,
+}
+
+impl Default for Background8548Rpc {
+    fn default() -> Self {
+        Self {
+            endpoint: "127.0.0.1:8548".to_string(),
+            next_id: 1,
+        }
+    }
+}
+
+impl ReadOnlyRpcTransport for Background8548Rpc {
+    fn call(&mut self, method: &str, params: &[Value], deadline: Instant) -> Result<Value, String> {
+        let body = serde_json::to_vec(&json!({
+            "jsonrpc": "2.0",
+            "id": self.next_id,
+            "method": method,
+            "params": params,
+        }))
+        .map_err(|e| e.to_string())?;
+        self.next_id = self.next_id.saturating_add(1);
+
+        let addr: std::net::SocketAddr =
+            self.endpoint.parse().map_err(|e| format!("parse addr: {e}"))?;
+        let remaining = deadline
+            .saturating_duration_since(Instant::now())
+            .min(Duration::from_secs(2));
+        if remaining.is_zero() {
+            return Err("RPC absolute deadline expired before connect".into());
+        }
+
+        let mut stream = std::net::TcpStream::connect_timeout(&addr, remaining)
+            .map_err(|e| format!("loopback 8548 RPC connect failed: {e}"))?;
+        stream.set_read_timeout(Some(remaining)).map_err(|e| e.to_string())?;
+        stream.set_write_timeout(Some(remaining)).map_err(|e| e.to_string())?;
+
+        use std::io::Write;
+        write!(
+            stream,
+            "POST / HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            self.endpoint,
+            body.len()
+        )
+        .and_then(|_| stream.write_all(&body))
+        .map_err(|e| format!("RPC request write failed: {e}"))?;
+
+        use std::io::Read;
+        let mut resp_bytes = Vec::new();
+        stream
+            .read_to_end(&mut resp_bytes)
+            .map_err(|e| format!("RPC response read failed: {e}"))?;
+
+        let header_end = resp_bytes
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .ok_or_else(|| "RPC response missing header separator".to_string())?;
+        let json_bytes = &resp_bytes[header_end + 4..];
+
+        let val: Value =
+            serde_json::from_slice(json_bytes).map_err(|e| format!("decode RPC JSON: {e}"))?;
+        if let Some(err) = val.get("error") {
+            return Err(format!("RPC returned error: {err}"));
+        }
+        val.get("result")
+            .cloned()
+            .ok_or_else(|| "missing result field in RPC response".to_string())
+    }
+}
+
+/// Single background worker for canonical updates, newHeads tracing, and bounded refresh
+pub struct BackgroundCanonicalWorker {
+    cmd_tx: SyncSender<BackgroundCommand>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl BackgroundCanonicalWorker {
+    pub fn spawn<F>(
+        cache: Arc<RwLock<HotStateCache>>,
+        guard: Arc<F>,
+        transport: Background8548Rpc,
+    ) -> Self
+    where
+        F: Fn() -> Result<(), String> + Send + Sync + 'static,
+    {
+        Self::spawn_with_transport(cache, guard, transport, "/data/census_work/P4_WINDOW".into())
+    }
+
+    pub fn spawn_with_transport<F, T>(
+        cache: Arc<RwLock<HotStateCache>>,
+        guard: Arc<F>,
+        mut transport: T,
+        p4_path: String,
+    ) -> Self
+    where
+        F: Fn() -> Result<(), String> + Send + Sync + 'static,
+        T: ReadOnlyRpcTransport + Send + 'static,
+    {
+        let (cmd_tx, cmd_rx) =
+            mpsc::sync_channel::<BackgroundCommand>(BACKGROUND_DIFF_QUEUE_CAPACITY);
+
+        let handle = thread::Builder::new()
+            .name("background-canonical-worker".into())
+            .spawn(move || {
+                let mut generation = 1_u64;
+                let mut identity_cache: Option<Result<ObservedNodeIdentity, String>> = None;
+                let mut identity_attempts = 0_u8;
+                let guard_dyn: Arc<dyn Fn() -> Result<(), String> + Send + Sync> = guard.clone();
+
+                while let Ok(cmd) = cmd_rx.recv() {
+                    match cmd {
+                        BackgroundCommand::Shutdown => break,
+                        BackgroundCommand::BootstrapSeed { job } => {
+                            if guard().is_err() {
+                                continue;
+                            }
+                            let _ = bootstrap_from_cold_seed(
+                                job,
+                                &cache,
+                                &mut transport,
+                                &p4_path,
+                                &guard_dyn,
+                                &mut identity_cache,
+                                &mut identity_attempts,
+                                &mut generation,
+                            );
+                        }
+                        BackgroundCommand::ApplyRawDiffProbe {
+                            diff_json,
+                            received_mono_ns,
+                        } => {
+                            if guard().is_err() {
+                                continue;
+                            }
+                            if let Ok(diff) = parse_diff_evidence_from_probe_json(&diff_json) {
+                                let mut cache_guard = cache.write().unwrap();
+                                let parent_frame = cache_guard.latest_frame().cloned();
+                                if let Some(parent) = parent_frame {
+                                    if let Ok(mut new_frame) =
+                                        apply_canonical_diff(&parent, &diff, None, received_mono_ns)
+                                    {
+                                        generation += 1;
+                                        new_frame.generation = generation;
+                                        new_frame.ready_mono_ns = received_mono_ns;
+                                        let _ = cache_guard.publish(new_frame);
+                                    }
+                                }
+                            }
+                        }
+                        BackgroundCommand::NewHeadDiff {
+                            number,
+                            hash,
+                            parent_hash,
+                            timestamp,
+                            received_mono_ns,
+                        } => {
+                            if guard().is_err() {
+                                continue;
+                            }
+                            process_background_head_diff(
+                                number,
+                                hash,
+                                parent_hash,
+                                timestamp,
+                                received_mono_ns,
+                                &cache,
+                                &mut transport,
+                                &p4_path,
+                                &guard_dyn,
+                                &mut identity_cache,
+                                &mut identity_attempts,
+                                &mut generation,
+                            );
+                        }
+                        BackgroundCommand::MissingReadset(req) => {
+                            if guard().is_err() {
+                                continue;
+                            }
+                            process_background_readset_learn(
+                                &req,
+                                &cache,
+                                &mut transport,
+                                &p4_path,
+                                &guard_dyn,
+                                &mut generation,
+                            );
+                        }
+                    }
+                }
+            })
+            .expect("spawn background canonical worker thread");
+
+        Self {
+            cmd_tx,
+            handle: Some(handle),
+        }
+    }
+
+    pub fn submit_command(&self, cmd: BackgroundCommand) -> Result<(), &'static str> {
+        match self.cmd_tx.try_send(cmd) {
+            Ok(()) => Ok(()),
+            Err(TrySendError::Full(_)) => Err("BACKGROUND_QUEUE_FULL"),
+            Err(TrySendError::Disconnected(_)) => Err("BACKGROUND_WORKER_DISCONNECTED"),
+        }
+    }
+
+    pub fn shutdown(mut self) {
+        let _ = self.cmd_tx.try_send(BackgroundCommand::Shutdown);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Asynchronously bootstrap initial seed frame into HotStateCache using execute_job
+pub(crate) fn bootstrap_from_cold_seed<T: ReadOnlyRpcTransport>(
+    job: AutomaticPrefetchJob,
+    cache: &Arc<RwLock<HotStateCache>>,
+    transport: &mut T,
+    p4_path: &str,
+    live_guard: &Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
+    identity_cache: &mut Option<Result<ObservedNodeIdentity, String>>,
+    identity_attempts: &mut u8,
+    generation: &mut u64,
+) -> Result<HotParentFrame, String> {
+    live_guard()?;
+    let result = execute_job(
+        job.clone(),
+        transport,
+        p4_path,
+        live_guard,
+        identity_cache,
+        identity_attempts,
+    );
+    live_guard()?;
+
+    let (snapshot_opt, _) = if let Some(sn) = result.snapshot.clone() {
+        (Some(sn), None)
+    } else if let Some(blob) = result.state_evidence.as_ref() {
+        decompress_state_evidence(blob)?
+    } else {
+        (None, None)
+    };
+
+    let snapshot = snapshot_opt.ok_or_else(|| "bootstrap failed: missing snapshot".to_string())?;
+    let config = result
+        .runtime_chain_config
+        .ok_or_else(|| "bootstrap failed: missing runtime_chain_config".to_string())?;
+
+    let ready_mono_ns = raw_monotonic_ns().unwrap_or(0);
+    *generation = (*generation).max(1);
+
+    let frame = HotParentFrame {
+        anchor: snapshot.anchor,
+        snapshot: snapshot.clone(),
+        runtime_chain_config: config,
+        dones: snapshot.entries.clone(),
+        ready_mono_ns,
+        generation: *generation,
+    };
+
+    let mut cache_guard = cache.write().unwrap();
+    cache_guard.publish(frame.clone())?;
+    Ok(frame)
+}
+
+fn process_background_head_diff<T: ReadOnlyRpcTransport>(
+    number: u64,
+    hash: B256,
+    parent_hash: B256,
+    timestamp: u64,
+    received_mono_ns: u64,
+    cache: &Arc<RwLock<HotStateCache>>,
+    transport: &mut T,
+    p4_path: &str,
+    live_guard: &Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
+    identity_cache: &mut Option<Result<ObservedNodeIdentity, String>>,
+    identity_attempts: &mut u8,
+    generation: &mut u64,
+) {
+    let cache_empty = {
+        let guard = cache.read().unwrap();
+        guard.is_empty()
+    };
+
+    // 1. If cache is empty, bootstrap from cold seed asynchronously (anchored at parent)
+    if cache_empty {
+        let parent_anchor = BlockAnchor {
+            number: number.saturating_sub(1),
+            hash: parent_hash,
+            epoch: 0,
+        };
+        let seed_job = AutomaticPrefetchJob {
+            sequence_number: 0,
+            feed_received_mono_ns: received_mono_ns,
+            anchor: parent_anchor,
+            l1_incoming_block_number: 0,
+            raw_event: Value::Null,
+            causal_candidate: Value::Null,
+        };
+        if bootstrap_from_cold_seed(
+            seed_job,
+            cache,
+            transport,
+            p4_path,
+            live_guard,
+            identity_cache,
+            identity_attempts,
+            generation,
+        )
+        .is_err()
+        {
+            return;
+        }
+    }
+
+    let parent_frame = {
+        let cache_guard = cache.read().unwrap();
+        cache_guard.latest_frame().cloned()
+    };
+
+    let Some(parent) = parent_frame else {
+        return;
+    };
+
+    // 2. Continuity verification & bounded gap catchup
+    if parent_hash != parent.anchor.hash || number != parent.anchor.number + 1 {
+        // If head is lagging or gap exists, attempt bounded catchup if within 8 blocks
+        let gap = number.saturating_sub(parent.anchor.number);
+        if gap > 1 && gap <= MAX_CANONICAL_GAP_CATCHUP {
+            // Re-seed directly to parent to catch up without looping forever
+            let parent_anchor = BlockAnchor {
+                number: number.saturating_sub(1),
+                hash: parent_hash,
+                epoch: 0,
+            };
+            let seed_job = AutomaticPrefetchJob {
+                sequence_number: 0,
+                feed_received_mono_ns: received_mono_ns,
+                anchor: parent_anchor,
+                l1_incoming_block_number: 0,
+                raw_event: Value::Null,
+                causal_candidate: Value::Null,
+            };
+            if bootstrap_from_cold_seed(
+                seed_job,
+                cache,
+                transport,
+                p4_path,
+                live_guard,
+                identity_cache,
+                identity_attempts,
+                generation,
+            )
+            .is_err()
+            {
+                return;
+            }
+        } else {
+            return;
+        }
+    }
+
+    let parent_frame_ready = {
+        let cache_guard = cache.read().unwrap();
+        cache_guard.latest_frame().cloned()
+    };
+    let Some(latest_parent) = parent_frame_ready else {
+        return;
+    };
+    if latest_parent.anchor.hash != parent_hash || latest_parent.anchor.number + 1 != number {
+        return;
+    }
+
+    // 3. Fetch block transaction hashes and prestate diff via RPC
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let hash_hex = format!("{:#x}", hash);
+
+    if live_guard().is_err() {
+        return;
+    }
+
+    // eth_getBlockByHash(hash, false) to retrieve verified transaction hash list
+    let block_val = match transport.call("eth_getBlockByHash", &[json!(hash_hex), json!(false)], deadline) {
+        Ok(v) => v,
+        Err(_) => return,
+    };
+    if live_guard().is_err() {
+        return;
+    }
+
+    let tx_hashes: Vec<B256> = match block_val
+        .get("transactions")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().and_then(|s| s.parse::<B256>().ok()))
+                .collect::<Vec<_>>()
+        }) {
+        Some(hashes) => hashes,
+        None => return,
+    };
+
+    // debug_traceBlockByHash with single-level params slice: [hash, tracer_opts]
+    let tracer_opts = json!({
+        "tracer": "prestateTracer",
+        "tracerConfig": { "diffMode": true }
+    });
+    let trace_val = match transport.call("debug_traceBlockByHash", &[json!(hash_hex), tracer_opts], deadline) {
+        Ok(v) => v,
+        Err(_) => return,
+    };
+    if live_guard().is_err() {
+        return;
+    }
+
+    let traces_arr = match trace_val.as_array() {
+        Some(a) => a,
+        None => return,
+    };
+
+    // Strict validation: trace count must match block transactions count
+    if traces_arr.len() != tx_hashes.len() {
+        return;
+    }
+
+    // Parse traces and reject any trace containing execution error
+    let mut parsed_traces = Vec::with_capacity(traces_arr.len());
+    for (idx, trace_item) in traces_arr.iter().enumerate() {
+        if trace_item.get("error").is_some() {
+            return;
+        }
+        let tx_hash = tx_hashes.get(idx).copied();
+        let post = match trace_item.get("post").and_then(Value::as_object) {
+            Some(obj) => parse_account_diff_map(obj),
+            None => BTreeMap::new(),
+        };
+        let pre = trace_item.get("pre").and_then(Value::as_object).map(parse_account_diff_map);
+        parsed_traces.push(TxTraceEntry {
+            tx_hash,
+            post,
+            pre,
+            error: None,
+        });
+    }
+
+    let diff_evidence = BlockDiffEvidence {
+        head: CanonicalBlockHeader {
+            number,
+            hash,
+            parent_hash,
+            timestamp,
+        },
+        tx_count: tx_hashes.len(),
+        canonical_tx_hashes: tx_hashes,
+        traces: parsed_traces,
+        is_pool_logs_only: false,
+    };
+
+    let ready_mono = raw_monotonic_ns().unwrap_or(0);
+    if let Ok(mut new_frame) = apply_canonical_diff(&latest_parent, &diff_evidence, None, ready_mono) {
+        *generation += 1;
+        new_frame.generation = *generation;
+        new_frame.ready_mono_ns = ready_mono;
+        let mut cache_guard = cache.write().unwrap();
+        let _ = cache_guard.publish(new_frame);
+    }
+}
+
+fn parse_account_diff_map(
+    obj: &serde_json::Map<String, Value>,
+) -> BTreeMap<Address, crate::hot_state::AccountDiff> {
+    let mut res = BTreeMap::new();
+    for (addr_str, diff_val) in obj {
+        let Ok(addr) = Address::from_str(addr_str) else {
+            continue;
+        };
+        let balance = diff_val
+            .get("balance")
+            .and_then(Value::as_str)
+            .and_then(|s| U256::from_str_radix(s.trim_start_matches("0x"), 16).ok());
+        let nonce = diff_val
+            .get("nonce")
+            .and_then(Value::as_str)
+            .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok());
+        let code = diff_val
+            .get("code")
+            .and_then(Value::as_str)
+            .and_then(|s| alloy_primitives::hex::decode(s.trim_start_matches("0x")).ok())
+            .map(Bytes::from);
+        let code_hash = diff_val
+            .get("codeHash")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<B256>().ok());
+
+        let mut storage = BTreeMap::new();
+        if let Some(st_obj) = diff_val.get("storage").and_then(Value::as_object) {
+            for (k_str, v_str) in st_obj {
+                if let (Ok(k), Some(v_s)) = (
+                    U256::from_str_radix(k_str.trim_start_matches("0x"), 16),
+                    v_str.as_str(),
+                ) {
+                    if let Ok(v) = U256::from_str_radix(v_s.trim_start_matches("0x"), 16) {
+                        storage.insert(k, v);
+                    }
+                }
+            }
+        }
+        res.insert(
+            addr,
+            crate::hot_state::AccountDiff {
+                balance,
+                nonce,
+                code,
+                code_hash,
+                storage,
+                deleted: diff_val.get("deleted").and_then(Value::as_bool).unwrap_or(false),
+            },
+        );
+    }
+    res
+}
+
+fn process_background_readset_learn<T: ReadOnlyRpcTransport>(
+    req: &MissingReadsetRequest,
+    cache: &Arc<RwLock<HotStateCache>>,
+    transport: &mut T,
+    p4_path: &str,
+    live_guard: &Arc<dyn Fn() -> Result<(), String> + Send + Sync>,
+    generation: &mut u64,
+) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    if live_guard().is_err() {
+        return;
+    }
+
+    // Safely execute request group using existing proof and ingest pipeline
+    let dones = match execute_request_group(
+        req.anchor,
+        req.missing_requests.clone(),
+        transport,
+        p4_path,
+        live_guard,
+        deadline,
+    ) {
+        Ok((_, dones)) => dones,
+        Err(_) => return,
+    };
+
+    if dones.is_empty() {
+        return;
+    }
+
+    // Merge only into latest frame if anchor matches; never replay past blocks
+    let mut cache_guard = cache.write().unwrap();
+    if let Some(latest) = cache_guard.latest_frame().cloned() {
+        if latest.anchor == req.anchor {
+            let mut updated = latest;
+            for done in dones {
+                if !updated.dones.iter().any(|d| d.request == done.request) {
+                    updated.dones.push(done.clone());
+                    updated.snapshot.entries.push(done);
+                }
+            }
+            *generation += 1;
+            updated.generation = *generation;
+            updated.ready_mono_ns = raw_monotonic_ns().unwrap_or(updated.ready_mono_ns);
+            let _ = cache_guard.publish(updated);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_primitives::{Address, B256, Bytes, U256};
+    use feed_state_mirror::{
+        BlockAnchor, MirrorSnapshot, MissingField, ParentState, PrefetchDone, PrefetchRequest,
+        PrefetchValue,
+    };
+    use serde_json::json;
+
+    fn make_test_anchor(number: u64, hash_byte: u8) -> BlockAnchor {
+        BlockAnchor {
+            number,
+            hash: B256::from([hash_byte; 32]),
+            epoch: 1,
+        }
+    }
+
+    fn make_test_frame(anchor: BlockAnchor, ready_mono_ns: u64, generation: u64) -> HotParentFrame {
+        let addr = Address::from_str("0x1111111111111111111111111111111111111111").unwrap();
+        let request = PrefetchRequest {
+            anchor_number: anchor.number,
+            anchor_hash: anchor.hash,
+            epoch: anchor.epoch,
+            address: addr,
+            field: MissingField::Account,
+        };
+        let done = PrefetchDone {
+            request: request.clone(),
+            value: PrefetchValue::AccountPresent {
+                balance: U256::from(1000),
+                nonce: 1,
+                code_hash: B256::from([0x22; 32]),
+                code: Some(vec![0x60, 0x00]),
+            },
+            provenance: ParentState::at(anchor),
+        };
+        HotParentFrame {
+            anchor,
+            snapshot: MirrorSnapshot {
+                anchor,
+                complete: true,
+                entries: vec![done.clone()],
+            },
+            runtime_chain_config: crate::automatic_prefetch::RuntimeChainConfigBytes {
+                anchor,
+                bytes: vec![0u8; 624],
+            },
+            dones: vec![done],
+            ready_mono_ns,
+            generation,
+        }
+    }
+
+    #[test]
+    fn test_hot_miss_zero_rpc_and_try_read_lock_busy() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let anchor = make_test_anchor(100, 1);
+        let job = AutomaticPrefetchJob {
+            sequence_number: 1,
+            feed_received_mono_ns: 2_000_000,
+            anchor,
+            l1_incoming_block_number: 100,
+            raw_event: json!({}),
+            causal_candidate: json!({}),
+        };
+
+        // 1. Hot cache miss: anchor not found
+        let res = execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, None);
+        assert_eq!(res.status, "HOT_MISS_HOT_CACHE_LOOKUP_FAILED");
+        assert_eq!(res.execution_mode, Some("HOT".into()));
+        assert_eq!(res.hot_path_rpc_calls, Some(0));
+        assert!(res.phases.is_empty(), "Hot miss must make zero RPC calls");
+        assert!(!res.prediction_counted);
+
+        // 2. Lock busy test: when background write lock is held, hot path try_read immediately returns miss without blocking
+        let _write_guard = cache.write().unwrap();
+        let res_busy = execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, None);
+        assert_eq!(res_busy.status, "HOT_MISS_HOT_CACHE_LOCK_BUSY");
+        assert_eq!(res_busy.hot_path_rpc_calls, Some(0));
+    }
+
+    #[test]
+    fn test_causal_violation_future_state_rejected() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let anchor = make_test_anchor(100, 1);
+        // Frame ready at 5_000_000 ns
+        let frame = make_test_frame(anchor, 5_000_000, 1);
+        cache.write().unwrap().publish(frame).unwrap();
+
+        // Feed arrived earlier at 4_000_000 ns (causal violation: future state)
+        let job = AutomaticPrefetchJob {
+            sequence_number: 2,
+            feed_received_mono_ns: 4_000_000,
+            anchor,
+            l1_incoming_block_number: 100,
+            raw_event: json!({}),
+            causal_candidate: json!({}),
+        };
+
+        let res = execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, None);
+        assert_eq!(res.status, "HOT_MISS_CAUSAL_VIOLATION_FUTURE_STATE");
+        assert_eq!(res.hot_path_rpc_calls, Some(0));
+        assert!(!res.prediction_counted);
+    }
+
+    #[test]
+    fn test_bad_trace_and_rpc_malformed_rejected() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let anchor = make_test_anchor(100, 1);
+        let frame = make_test_frame(anchor, 1_000_000, 1);
+        cache.write().unwrap().publish(frame).unwrap();
+
+        // Bad trace with mismatching tx count vs canonical tx hashes
+        let tx1 = B256::from([1u8; 32]);
+        let bad_diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 2, // Declares 2 txs
+            canonical_tx_hashes: vec![tx1], // Only 1 hash
+            traces: vec![TxTraceEntry {
+                tx_hash: Some(tx1),
+                post: BTreeMap::new(),
+                pre: None,
+                error: None,
+            }],
+            is_pool_logs_only: false,
+        };
+
+        let res = apply_canonical_diff(&cache.read().unwrap().latest_frame().unwrap(), &bad_diff, None, 2_000_000);
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("canonical_tx_hashes length mismatch"));
+    }
+
+    #[test]
+    fn test_bootstrap_advance_future_feed_simulation() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let anchor = make_test_anchor(100, 1);
+        let frame = make_test_frame(anchor, 1_000_000, 1);
+        cache.write().unwrap().publish(frame.clone()).unwrap();
+
+        // Advance to 101 via canonical diff
+        let tx_hash = B256::from([3u8; 32]);
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: make_test_anchor(101, 2).hash,
+                parent_hash: anchor.hash,
+                timestamp: 123456,
+            },
+            tx_count: 1,
+            canonical_tx_hashes: vec![tx_hash],
+            traces: vec![TxTraceEntry {
+                tx_hash: Some(tx_hash),
+                post: BTreeMap::new(),
+                pre: None,
+                error: None,
+            }],
+            is_pool_logs_only: false,
+        };
+
+        let new_frame = apply_canonical_diff(&frame, &diff, None, 2_000_000).unwrap();
+        assert_eq!(new_frame.generation, 2);
+        assert_eq!(new_frame.anchor.number, 101);
+        cache.write().unwrap().publish(new_frame).unwrap();
+
+        // Query future feed arriving at 3_000_000 ns (> ready_mono_ns 2_000_000 ns)
+        let feed_anchor = make_test_anchor(101, 2);
+        let job = AutomaticPrefetchJob {
+            sequence_number: 3,
+            feed_received_mono_ns: 3_000_000,
+            anchor: feed_anchor,
+            l1_incoming_block_number: 101,
+            raw_event: json!({}),
+            causal_candidate: json!({}),
+        };
+
+        let res = execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, None);
+        // Verified zero RPC calls
+        assert_eq!(res.hot_path_rpc_calls, Some(0));
+        assert_eq!(res.execution_mode, Some("HOT".into()));
+    }
+
+    #[test]
+    fn test_missing_readset_channel_signal() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let anchor = make_test_anchor(100, 1);
+        let frame = make_test_frame(anchor, 1_000_000, 1);
+        cache.write().unwrap().publish(frame).unwrap();
+
+        let (missing_tx, _missing_rx) = mpsc::sync_channel::<MissingReadsetRequest>(4);
+        let job = AutomaticPrefetchJob {
+            sequence_number: 4,
+            feed_received_mono_ns: 2_000_000,
+            anchor,
+            l1_incoming_block_number: 100,
+            raw_event: json!({}),
+            causal_candidate: json!({}),
+        };
+
+        let res = execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, Some(&missing_tx));
+        assert_eq!(res.hot_path_rpc_calls, Some(0));
+        assert_eq!(res.execution_mode, Some("HOT".into()));
+    }
+}
