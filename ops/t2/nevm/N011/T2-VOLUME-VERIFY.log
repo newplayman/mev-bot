@@ -1,0 +1,7 @@
+SOL raw+gzipSHA MATCH identity=Solana n=90 missing=0 duplicates=0 median=1981793559.82499981 p90=3045124982.27099991 peak=3776897028.69999981 peak/median=1.90579741 p90/median=1.53655004
+SUI raw+gzipSHA MATCH identity=Sui n=90 missing=0 duplicates=0 median=31752976.50000000 p90=70197860.90000002 peak=130720322.00000000 peak/median=4.11678956 p90/median=2.21074900
+XRPL raw+gzipSHA MATCH identity=XRPL n=90 missing=0 duplicates=0 median=4557405.00000000 p90=11519256.60000001 peak=39829083.00000000 peak/median=8.73942145 p90/median=2.52759116
+STRK raw+gzipSHA MATCH identity=Starknet n=90 missing=0 duplicates=0 median=4574464.00000000 p90=12565329.80000000 peak=41222262.00000000 peak/median=9.01138625 p90/median=2.74684199
+XLM raw+gzipSHA MATCH identity=Stellar n=90 missing=0 duplicates=0 median=1247839.50000000 p90=4370602.90000001 peak=8696607.00000000 peak/median=6.96933139 p90/median=3.50253610
+SEI raw+gzipSHA MATCH identity=Sei n=90 missing=0 duplicates=0 median=7130339.27000000 p90=12464174.84500000 peak=21170505.00000000 peak/median=2.96907401 p90/median=1.74804794
+exit_code=0

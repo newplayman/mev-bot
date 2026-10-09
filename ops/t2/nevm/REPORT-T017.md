@@ -1,0 +1,15 @@
+[DONE] N011限定验收/N003三列已补；N012 SOL/SUI luna medium已派
+- N011 source d1cf6d81342341ca3a16bd9fa7a5c12baf40af18，工作树clean。
+- 六链原始JSON+gzipSHA/chain身份/90日无缺失均实际验证，独立重算exit0。
+- peakmedian/p90median：SOL1.9058/1.5366、SUI4.1168/2.2107、XRPL8.7394/2.5276。
+- STRK9.0114/2.7468、XLM6.9693/3.5025、SEI2.9691/1.7480；是DEX量代理非套利倍数。
+- 价格缓存SHA复核，公开官方页核对修正Helius1M/月、Developer10M/月（非1M/天/100M）。
+- QuickNode49月付Build80M credits，免费10M仅1月试用；官方链清单确列六链。
+- Blast已停服通知，旧免费/50报价作废；撤回SUI/SEI/Soroban无证RPS与电费估计。
+- API49/月保本1.6333/day仅订阅；共享0.2722/day/链为条件均摊；总执行费与覆盖比UNKNOWN。
+- N003三列已更新；SUI/XRPL/XLM/SEI待命为条件桌面建议、一级终裁，SOL待严格普查。
+- STRK按N012一级暂收三raw金额/flash UNKNOWN、低成本待命、停止投入。
+- SOL/SUI各luna medium45min已派：/root/n012_sol_strict、/root/n012_sui_strict，截止21:25Z。
+- 依据用户明确N012升级（agy两败），不再派独立第三审/模型监督；规格及派工证据N012/。
+- frozen采样逐笔严格A闭环、top20、1%截断、聚类；结束后两项验收并交六链初版总表。
+- 当前交付中间表，不宣称全线完成；全线只读、未注册/签名/发送/资金或节点动作。

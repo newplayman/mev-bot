@@ -1,0 +1,21 @@
+helius_pricing HTTP=200 SHA_MATCH URL=https://www.helius.dev/pricing
+quicknode_pricing HTTP=200 SHA_MATCH URL=https://www.quicknode.com/pricing
+chainstack_pricing HTTP=200 SHA_MATCH URL=https://chainstack.com/pricing
+blastapi_pricing HTTP=200 SHA_MATCH URL=https://blastapi.io/pricing
+stellar_horizon_docs HTTP=EXCEPTION SHA_MATCH URL=https://developers.stellar.org/docs/data/apis/horizon
+xrpl_public_servers HTTP=404 SHA_MATCH URL=https://xrpl.org/docs/infrastructure/configuration/public-servers
+helius_pricing Free: t":5,"offers":[{"@id":"https://www.helius.dev/pricing/#plan-free"},{"@id":"https://www.helius.dev/pricing/#plan-developer"},{"@id":"https://www.helius.dev/pricing/#plan-business"},{"@id":"https://www.helius.dev/pricing/#plan-professional"},
+helius_pricing 1M: red":{"@type":"Service","name":"Helius Free","description":"1M credits. 10 Requests / sec. 1 sendTransaction / sec. LaserStream WSS (standard). Community support"}},{"@type":"Offer","@id":"https://www.helius.dev/pricing/#plan-developer","na
+helius_pricing 10M: {"@type":"Service","name":"Helius Developer","description":"10M credits. 50 Requests / sec. 5 sendTransaction / sec. Staked Connections. LaserStream WSS. LaserStream gRPC (devnet). Preprocessed Transactions. Shreds - $1,000/month/IP. Chat s
+helius_pricing 49: dth:300px}.lg\:max-w-\[400px\]{max-width:400px}.lg\:max-w-\[490px\]{max-width:490px}.lg\:max-w-\[520px\]{max-width:520px}.lg\:max-w-\[550px\]{max-width:550px}.lg\:max-w-\[560px\]{max-width:560px}.lg\:max-w-\[600px\]{max-width:600px}.lg\:max
+helius_pricing September: -data). Parsed Events usage is free on all paid plans until September 21st, 2026 while the product is in open beta; final credit costs are subject to change."}},{"@type":"Question","name":"What are data add-ons?","acceptedAnswer":{"@type":"
+chainstack_pricing Free: ld,sans-serif!important;text-decoration:none!important}.try-free-mobile{display:none}.header-log-in-wrapper.mobile{display:none}.top-menu__link.top-menu__link_p6{width:auto;text-align:center;box-sizing:border-box}.hello-inner{height:auto}@m
+chainstack_pricing 1M: nning for 1 month 1 day 1 week 1 month Full node requests 0 1M 100M 200M 300M 400M 500M Archive node requests 0 1M 100M 200M 300M 400M 500M Peer nodes 1 1 node 5 nodes 10 nodes 15 nodes 20 nodes Nodes 1 1 node 4 nodes 7 nodes 10 nodes Trade
+chainstack_pricing 10M:  on Telegram --> Monthly requests Try Enterprise plan 1M 5M 10M 20M 40M 80M 100M 200M More jQuery('#plan-slider').rangeslider({ polyfill: false, onSlide: function(position, value) { var selectedPlan = null; var planCards = jQuery('.pricing-
+chainstack_pricing 49: ground-color:rgb(0,35,139);border:0 solid rgba(255,255,255,.498039);background-position:initial initial;background-repeat:initial initial}}@media (max-width:680px){#hello-compare{display:none;}.resources__popup-content{max-width:100%;min-he
+quicknode_pricing Free: se,"type":"IS_EXACTLY","value":"/blog/streams-functions-now-free"},{"excluded_languages":[],"language_button_displayed":false,"type":"IS_EXACTLY","value":"/blog/feature-fridays-ethos"},{"excluded_languages":[],"language_button_displayed":fa
+quicknode_pricing 1M: {\"src\":\"https://images.ctfassets.net/23fkqdsgbpuj/4taJczg1MX6OgJj2XT1QWR/c12daf5f50b56ca29fe9933f48ae5e03/crypto.svg\",\"alt\":\"Crypto.com\"},{\"src\":\"https://images.ctfassets.net/23fkqdsgbpuj/15Qpkr0U9qZt091Hjzx79V/bf8cc9a9ef536cccc0
+quicknode_pricing 10M: \":\"free-trial\",\"name\":\"Free trial\",\"description\":\"10M credits · no overage\",\"glyph\":\"seed\",\"specs\":{\"credits\":\"10M\",\"effectiveAnnual\":\"n/a\",\"effectiveMonthly\":\"n/a\",\"overage\":\"None\",\"rps\":\"15\",\"endpoint
+quicknode_pricing 49: [],\"default\"]\n10:I[69722,[\"8057\",\"static/chunks/8057-449643804dd854ba.js\",\"477\",\"static/chunks/477-a0ed07a53aba00b8.js\",\"6958\",\"static/chunks/6958-3969c32aa2f17cff.js\",\"4160\",\"static/chunks/4160-20bd886864e3fc73.js\",\"899
+blastapi_pricing deprecat:  BlastAPI - Service Deprecation Notice * { margin: 0; padding: 0; box-sizing: border-box; } @keyframes gradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { back
+exit_code=0

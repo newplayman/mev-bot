@@ -1,0 +1,13 @@
+{
+  "utc": "2026-10-09T20:41:05.367441+00:00",
+  "executor": "codex collaboration subagent",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "tasks": {
+    "SOL": "/root/n012_sol_strict",
+    "SUI": "/root/n012_sui_strict"
+  },
+  "deadline_utc": "2026-10-09T21:25:00Z",
+  "authorization": "User N012 20:40Z; agy two failures; exactly two bounded coding/accounting workers; no model supervisors",
+  "scope": "frozen sample only; strict cycle A net upper/top20/1pcttrim/signer+programclusters; hardlines in self-contained dispatch"
+}

@@ -1,0 +1,2 @@
+unattended, do not ask Proceed
+用户N012授权SOL/SUI各luna medium45min，本轮deadline21:25Z；独立分支nevm/n012-sol、nevm/n012-sui，独立WT wt-nevm-n012-*。只用冻结600slots/2500checkpoints，禁止新采/钱/签名发送/钱包私钥/付费注册/RH/SSH节点/生产系统/删文件resetforcepush。严格A真实出入及中间≈0、2真实DEX，排除poolowner伪闭环和repay helper。金额为A正净变动，不扣fee/tips。逐笔+top20链接/金额/rawSHA、样本外推上界、去最大1%值、sender/program聚类数及top1。未知归属/缺字段不当0。实际3例原始金额与方向assert。交付primary N012/DELIVERY_*_CN.md、*-row.json和ownWT N012_*_STRICT_CN.md、自有工具commit。时间到部分结果UNKNOWN，不重置。N010无100绝对门槛；N011量为代理，不能当可达净利。STRK按一级暂收、低成本待命、不再投入。
