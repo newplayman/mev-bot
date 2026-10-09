@@ -427,7 +427,7 @@
           "alias": "sei_swiftnodes",
           "url": "https://rpc.swiftnodes.io/rpc/sei",
           "tier": 0,
-          "rps": 1,
+          "rps": 0.5,
           "max_range": 1000
         },
         {

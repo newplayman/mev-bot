@@ -41,15 +41,15 @@ CANDIDATES = [
         "name": "Swiftnodes Public RPC",
         "url": "https://rpc.swiftnodes.io/rpc/sei",
         "doc_url": "https://chainlist.org/chain/1329",
-        "doc_limit": "UNKNOWN (undocumented on public gateway)",
-        "safe_rps": 1.0,
+        "doc_limit": "UNKNOWN (undocumented on public gateway; unknown limit capped at <=0.5 rps)",
+        "safe_rps": 0.5,
     },
     {
         "alias": "sei_stakeme",
         "name": "StakeMe Public RPC",
         "url": "https://sei-evm-rpc.stakeme.pro",
         "doc_url": "https://chainlist.org/chain/1329",
-        "doc_limit": "UNKNOWN (undocumented on public gateway)",
+        "doc_limit": "UNKNOWN (undocumented on public gateway; unknown limit capped at <=0.5 rps)",
         "safe_rps": 0.5,
     },
     {
@@ -58,7 +58,7 @@ CANDIDATES = [
         "url": "https://sei.api.pocket.network",
         "doc_url": "https://chainlist.org/chain/1329",
         "doc_limit": "UNKNOWN (requires address parameter on eth_getLogs)",
-        "safe_rps": 1.0,
+        "safe_rps": 0.5,
     },
     {
         "alias": "sei_drpc",
