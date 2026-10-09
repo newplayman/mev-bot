@@ -1,4 +1,4 @@
-"""bot.liq_wsnet package: wsNET liquidation timing prediction and offline evaluation module."""
+"""wsNET liquidation predictor, offline evaluator, and L1 timer package."""
 
 from bot.liq_wsnet.fixtures import (
     REJECTED_PREVIOUS_METRICS,
@@ -13,6 +13,7 @@ from bot.liq_wsnet.fixtures import (
     validate_sampling_log_schema,
 )
 from bot.liq_wsnet.predict import (
+    FuturePricePoint,
     OraclePriceTrajectory,
     PositionPrediction,
     accrue_morpho,
@@ -41,6 +42,7 @@ __all__ = [
     "w_taylor_compounded",
     "w_mul_down",
     "OraclePriceTrajectory",
+    "FuturePricePoint",
     "LiquidationEventFixture",
     "MarketSnapshot",
     "PositionSnapshot",
