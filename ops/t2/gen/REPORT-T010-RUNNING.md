@@ -1,0 +1,17 @@
+[DONE] T-010 续作执行阶段已恢复；长周期研究由三级持续推进，未宣称全部完成。
+- UTC 2026-10-09T15:11:17Z；本轮按用户14:25Z命令取代T000等待状态，自主接续最新HANDOFF/INBOX。
+- G001 PID84700保持运行；G002b原PID退出partial已修闸门→主928bc357，唯一新PID50368保持原scope/window，最新成功叶union27.4520%，正式Top20未完成。
+- G002b只READY union5925985/gaps0/无worker异常才最终分析，失败/未知负腿不当0；Luna medium g002b_resume持续监督。
+- G008open过滤修复9ff07d1f已验收：新PID49838，10-09 14:45:55Z至10-10 02:45:55Z，latest-open单页scope，全集UNKNOWN。
+- G008 15:07:47Z有效1308.060s/1121 HTTP200/0errors；未满12h。Luna medium g008_observe监督与截止后验收，已授权一次缺口+600s/最多2h补采，不无限重启。
+- G008已见真实open/独占后链上Fill；正routegross与API-open不等可执行净利，deadline/pinnedtime/费用缺证均UNKNOWN。
+- G009采集/核算/冻结fixture/JSONrate退避已验收→主3d28d59d；父4轮各2意义抽测实通过，全部报告/raw在独立路径。
+- 原14:50:05Z起6h/20:50:05Z截止、每链40GiB；Monad50957/Sonic50958继续；Hyper遇JSONrate身份核停后新修复PID58022同窗恢复。
+- Hyper新run首3min新增109成功leaf/0失败；单独controller58020/watcher58133，保持原deadline，不重置预算；旧scope/hash未变。
+- G009 Luna medium g009_calc持续监督与全窗核算；未知price/decimals不跨token raw排序、不补gross充榜，不把净流量当净利润。
+- G009当前重试audit字典不耐久全history；实际attempt精确数UNKNOWN，scope/leaf去重覆盖另有raw证据，不伪造全覆盖。
+- G010修订fc437d37验收→主f850f5f7；PSM只有完整state+同块proof才判深度0，其他UNKNOWN；ETH8点有限研究判证据不足，无净利结论。
+- G011有限4官方候选来源验收已导入aa8d96a2；R-G06修订验收→主ef2539e5，两个chainId失败候选不启用、不永久证伪。
+- 所有源始raw/场景/scratch保留；未碰其它分支/liq文件，未推送、未实盘/资金/节点操作；所有运行/数据在外置盘。
+- 父实命令输出：ops/t2/gen/T010-RUNNING-EVIDENCE.txt；分项验收详REPORT-T007/T008/T009及子任务报告，状态板已追加。
+- 待批事项无；恢复/采集/有界补采已明确授权，不再停下等待同范围INBOX批准。
