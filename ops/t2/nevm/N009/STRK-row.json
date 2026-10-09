@@ -1,0 +1,43 @@
+{
+  "chain": "STRK",
+  "specification": "N009",
+  "window": "2026-10-08T16:55:02Z..2026-10-09T16:55:02Z (24h, blocks 16087071..16134081)",
+  "gate_status": "PRECISION_REQUIRED",
+  "gate_decision": "G1_MET_PRECISION_REQUIRED",
+  "inclusive_upper_usd_day": 518.46,
+  "diff_from_100_usd_day": 418.46,
+  "observed_positive_usd": 6.6170,
+  "unpriced_tx_count": 0,
+  "missing_fields_coverage_count": 93,
+  "price_vwap_usd": 0.06623296296296297,
+  "window_price_sha256": "6177653ed8b58f62365106db46fbca3ef739951f36b764e9b30b51fa8319df61",
+  "coverage": {
+    "population_units": 47011,
+    "sampled_psus": 600,
+    "zero_psus": 563,
+    "cycle_candidates_total": 51,
+    "priced_candidates": 51,
+    "unpriced_candidates": 0,
+    "distinct_signers": 41,
+    "distinct_called_programs": 6,
+    "top1_signer_share_pct": 53.98,
+    "reverted_tx_count": 571,
+    "missing_receipt_count": 89,
+    "unknown_layout_count": 4
+  },
+  "envelopes_comparison": {
+    "inclusive_candidate_upper_usd_day": 518.46,
+    "strict_ekubo_certified_usd_day": 516.57,
+    "net_profit_after_fee_usd_day": 350.14,
+    "signer_only_direct_principal_usd_day": 0.0
+  },
+  "n010_reference": {
+    "classification": "推进",
+    "attainable_net_note": "在位套利日净利 $350.14 USD/天，中位数单笔 $0.01718 USD (0.259 STRK)，长尾 41 个签名者；免费公共 RPC 胜任",
+    "monthly_infra_cost_usd": 0.0,
+    "attainable_monthly_net_usd": 10504.24,
+    "net_coverage_ratio": "DEGENERATE_DIV_ZERO (免费档胜任，覆盖比无穷大)",
+    "fomo_option": "UNKNOWN (Starknet 缺少公开高频 MEV/时延历史统计看板)"
+  },
+  "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_20261009T201539Z"
+}

@@ -1,0 +1,20 @@
+xrpl count 1200
+cycle_positive_usd SUM 0.0
+schema {'ledger_index': 107520197, 'close_time_human': '2026-Oct-08 16:28:02.000000000 UTC', 'tx_count': 63, 'success_count': 53, 'candidate_count': 0, 'cycle_positive_usd': 0.0}
+xlm count 24
+inclusive_positive_usd SUM 0.01142686
+inclusive_expanded_usd SUM 8.227469
+signer_only_positive_usd SUM 0.00026214
+signer_only_expanded_usd SUM 0.188797
+certified_positive_usd SUM 4.559e-05
+certified_expanded_usd SUM 0.032826
+schema {'psu_index': 0, 'ledger_sequence': 64838887, 'stratum_size': 720, 'inclusion_prob_pi': 0.00138889, 'inclusive_ops_count': 10, 'inclusive_positive_usd': 0.00053747, 'inclusive_expanded_usd': 0.386975, 'signer_only_ops_count': 6, 'signer_only_positive_usd': 0.0001389, 'signer_only_expanded_usd': 0.100008, 'certified_ops_count': 0, 'certified_positive_usd': 0.0, 'certified_expanded_usd': 0.0}
+sei count 27
+signer_pos_usd SUM 0.1555026357570432
+schema {'block': 236591359, 'tx_count': 0, 'is_active': False, 'weight_pi': 1.0, 'signer_pos_usd': 0}
+sui top keys ['population_checkpoints', 'sample_checkpoints', 'pi_psu', 'weight', 'zero_psus_signer_count', 'zero_psus_generous_count', 'psus']
+sui count 2500
+signer_candidate_usd SUM 55.583951
+generous_candidate_usd SUM 60.167315
+schema {'checkpoint_sn': 331737320, 'signer_candidate_count': 0, 'signer_candidate_usd': 0.0, 'generous_candidate_count': 1, 'generous_candidate_usd': 0.004258}
+exit_code=0

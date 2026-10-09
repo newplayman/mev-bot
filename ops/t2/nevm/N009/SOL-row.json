@@ -1,0 +1,106 @@
+{
+  "chain": "sol",
+  "window": "2026-10-08 16:29:26Z..2026-10-09 16:29:24Z (24h / 86398s, slots 454598482..454925811)",
+  "sampling": "600 / 327330 slots (rate 0.1833%, expansion factor 545.55, frozen sampling_plan.json unique v1)",
+  "analysis_type": "N009_CORRECTED_CYCLE_CANDIDATE_UPPER",
+  "total_transactions_seen": 710063,
+  "successful_transactions": 611804,
+  "failed_transactions": 98259,
+  "missing_field_tx_count": 0,
+  "missing_field_note": "0 transactions missing fields; all 600 sampled slot blocks parsed with 100% complete transaction status, fee, and log messages.",
+  "predeclared_dust": {
+    "sol_lamports": "1000",
+    "token_units": "0"
+  },
+  "dust_zero_sensitivity_delta": 0.0,
+  "cycle_candidate_count": 1713,
+  "actual_qualifying_count": 800,
+  "observed_a_positive_usd": {
+    "signer_only_gross_no_fee": 123.2021,
+    "signer_only_gross_no_fee_tip": 166.9119,
+    "signer_only_net_after_fee_tip": 118.4359,
+    "sol_only_gross_no_fee": 118.5227,
+    "usdc_only_gross": 4.679381
+  },
+  "expanded_daily_candidate_upper_usd": {
+    "signer_only_gross_no_fee": 67212.92,
+    "signer_only_gross_no_fee_tip": 91058.76,
+    "signer_only_net_after_fee_tip": 64612.71,
+    "sol_only_gross_no_fee": 64660.08,
+    "usdc_only_gross": 2552.84
+  },
+  "unpriced_asset_count": 32,
+  "unpriced_note": "32 candidate cycles where Asset A was an unpriced SPL memecoin/token (amount counted as 0 USD, count recorded as 32). 3,359 ordinary single-way multi-hop swaps excluded.",
+  "threshold_usd_per_day": 100.0,
+  "gate_diff_usd_day": {
+    "signer_only_gross_no_fee": 67112.92,
+    "signer_only_net_after_fee_tip": 64512.71
+  },
+  "is_frame_degenerate": false,
+  "is_sample_degenerate": false,
+  "status": "PRECISION_REQUIRED",
+  "status_reason": "Expanded daily cycle candidate upper (67,212.92 USD/day fee added back; 64,612.71 USD/day net) exceeds the 100.00 USD/day gate threshold by > 64,500 USD/day across all variants.",
+  "n010_classification": "推进",
+  "n010_reason": "High verified cyclic arbitrage volume (>64k USD/day net across 146 signers); cross-DEX opportunities active across Raydium, Orca, Meteora, PumpSwap.",
+  "shortage_honestly_reported": false,
+  "qualifying_proof_samples": [
+    {
+      "tx_hash": "24UhB9PT3Lyp5JhAFh9gZSvGFz1jjp17QWVf1V6HFpsoxYoch8iUKbcFwgGwxhEsx3qskhWDwtgpFJauRdNfzjpM",
+      "raw_sha256": "fa2b32aba2b89102c011e1b1143d1ea745dc5e4daf796a8ef3924ecc14b85e33",
+      "slot": 454598573,
+      "signer": "FUEL3Te8gvaohxwQMapfMTeJVHh2z1BL9fvTCcHZeYEh",
+      "asset_a": "SOL (Native + WSOL)",
+      "expected_dex_fills": 3,
+      "signer_net_lamports": 12,
+      "signer_gross_lamports": 6012,
+      "signer_gross_usd": 0.000658,
+      "intermediates_zero_dust": true,
+      "dex_proof": "PumpSwap AMM -> Orca Whirlpool -> Meteora DLMM"
+    },
+    {
+      "tx_hash": "wHyPCKv31pEA61SfQwiTZNzVDjTCdg8Ziou1iFRX9XW9sMQs8uqiupbLgQUWKNVe5UE3g1BFSa192SaHCYx3FKV",
+      "raw_sha256": "5d8d4e65a7f03ee11a2c1ce072909be6c6fef1755458ef1839c12f5488052754",
+      "slot": 454599270,
+      "signer": "NALUnJA2AJUYa6xJL1HsorEeFgxxDsfUgYBCX8Pp2zD",
+      "asset_a": "SOL (Native + WSOL)",
+      "expected_dex_fills": 4,
+      "signer_net_lamports": 13934,
+      "signer_gross_lamports": 31742,
+      "signer_gross_usd": 0.003472,
+      "intermediates_zero_dust": true,
+      "dex_proof": "PumpSwap AMM -> Orca Whirlpool -> Orca Whirlpool -> Raydium CLMM"
+    },
+    {
+      "tx_hash": "2zBzGt1jaAZhfDSVLnpBJFxf9t9JXJLHUeSogVNHGLSr2iwvmwyU3FqDN9XLUXZwTuNTbr4wjFMbKi5XGYhixbyg",
+      "raw_sha256": "5d8d4e65a7f03ee11a2c1ce072909be6c6fef1755458ef1839c12f5488052754",
+      "slot": 454599270,
+      "signer": "HuTshmtwcQkWBLzgW3m4uwcmik7Lmz4YFpYcTqMJpXiP",
+      "asset_a": "Native SOL",
+      "expected_dex_fills": 2,
+      "signer_net_lamports": 15882,
+      "signer_gross_lamports": 21527,
+      "signer_gross_usd": 0.002355,
+      "intermediates_zero_dust": true,
+      "dex_proof": "PumpSwap AMM (Buy) -> Orca Whirlpool (Swap)"
+    }
+  ],
+  "exclusion_proof_sample": {
+    "tx_hash": "Single-way router swap",
+    "exclusion_reason": "Single-way multi-hop swap (SOL to token or token to SOL without cycle closure, 3,359 transactions). Correctly excluded under N009."
+  },
+  "price_sources": {
+    "sol_vwap_usd": 109.395,
+    "usdc_usd": 1.0,
+    "price_source_raw_sha256": "frozen_binance_1h_klines_manifest"
+  },
+  "ordering": "Solana leader schedule with local fee markets and Jito tip auction bundles",
+  "data_cost": "$0 (sampled from raw block cache, reproducible with public RPC)",
+  "tool_difficulty": "MEDIUM-HIGH (scoped call stack instruction parsing, multi-account token balance delta aggregation by owner/mint, Jito tip transfer parsing)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_20261009T201545Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_20261009T201545Z/summary.json",
+    "psu_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_20261009T201545Z/psu.json",
+    "pertx_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_20261009T201545Z/pertx.json"
+  },
+  "proposed_source_sha": "5b7b7c81"
+}

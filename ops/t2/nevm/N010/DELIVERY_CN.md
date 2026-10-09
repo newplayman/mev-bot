@@ -1,0 +1,19 @@
+# N010 六链成本/准入/FOMO桌面研究交付
+
+- **阶段与状态**：N010 桌面核验完成，状态 `DONE_BOUNDED_RESEARCH`
+- **提交 Commit SHA**：`16869822b6ec0bb549c65d25e20b4edf54d9c4f8`（分支 `nevm/n010-access-cost`）
+- **外部缓存目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n010_access_20261009T201007Z`
+- **实测 HTTP 探针证据**：全部 6 链官方端点完成调用（>=2.1s 间隔，gzip 归档与 SHA256 存证通过）：
+  - [SOL] https://api.mainnet-beta.solana.com | HTTP 200 | 881.32ms | SHA: a94b1df49cd1f017...
+  - [SUI] https://graphql.mainnet.sui.io/graphql | HTTP 200 | 775.79ms | SHA: a697aae231c313d8...
+  - [XRPL] https://s2.ripple.com:51234/ | HTTP 200 | 885.75ms | SHA: f0c8c3d160195134...
+  - [STRK] https://api.cartridge.gg/x/starknet/mainnet | HTTP 200 | 656.26ms | SHA: d64b95d2e1bfa190...
+  - [XLM] https://horizon.stellar.lobstr.co/fee_stats | HTTP 200 | 1412.63ms | SHA: 62d8bfe340e0a071...
+  - [SEI] https://evm-rpc.sei-apis.com | HTTP 200 | 861.44ms | SHA: fdb4fac4801f5de5...
+- **六链判定状态**：全部 6 链裁定为 `待证 (PENDING_VERIFICATION / UNKNOWN)`
+  - 依据：免费测量成本已证实为 $0.00/月；长尾可达净利与 30-90 天 FOMO 峰值一手主源均为 UNKNOWN；
+  - 严禁预设高额基建或在证据不足时捏造推进/放弃结论；阈值 $100/天一刀切已按 N010 作废；
+  - 分母成本为 0 与小样本 n<5 均显式标记 DEGENERATE，未混入数学比值总裁决。
+- **结构化结果**：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N010/RESULT.json`（6 链完整键值已齐备）
+- **终报路径**：`docs/onchain-research/nevm/N010_ACCESS_COST_FOMO_CN.md`
+- **开发/戒律**：只读桌面研究，无真实资金与发单部署建议，无生产密钥与私有网络触碰。

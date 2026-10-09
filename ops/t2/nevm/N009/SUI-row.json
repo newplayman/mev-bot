@@ -1,0 +1,31 @@
+{
+  "chain": "SUI",
+  "specification": "N009",
+  "window": "2026-10-08T16:20:22Z..2026-10-09T16:19:42Z (24h, checkpoints 331737229..332115000)",
+  "gate_status": "PRECISION_REQUIRED",
+  "gate_decision": "PRECISION_REQUIRED",
+  "inclusive_upper_usd_day": 9091.81,
+  "diff_from_100_usd_day": 8299.22,
+  "observed_positive_usd": 55.583951,
+  "unpriced_tx_count": 13,
+  "missing_effects_coverage_count": 0,
+  "price_vwap_usd": 1.0538769230769232,
+  "window_price_sha256": "7bb565abecbc95299efb1b0bb8ecdad049c051a28558a8dcb5a6cbe59093fef3",
+  "coverage": {
+    "population_units": 377772,
+    "sampled_psus": 2500,
+    "cycle_candidates_total": 350,
+    "priced_candidates": 337,
+    "unpriced_candidates": 13,
+    "effects_verified_candidates": 350,
+    "effects_unfetched_candidates": 0,
+    "sponsored_candidates": 0,
+    "signer_only_candidates": 201
+  },
+  "envelopes_comparison": {
+    "inclusive_candidate_upper_usd_day": 9091.81,
+    "signer_only_upper_usd_day": 8399.22,
+    "exact_zero_dust_upper_usd_day": 8377.44
+  },
+  "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n009_cycle_upper_20261009T201444Z"
+}

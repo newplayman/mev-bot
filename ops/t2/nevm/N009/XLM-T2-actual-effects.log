@@ -1,0 +1,27 @@
+=== XLM 3 Qualified Samples Independent Verification ===
+
+Verifying bea4fe70e76d...
+  [OK] Raw TX page SHA256: 1fc56171810b1acdb198f1222b0389c26af1ce55fbe7ae70d524b5e80e8cedf0
+  [OK] Tx status: successful=True, fee_charged=200 stroops, fee_account=GD77RS525TLPXBSFTZSHDEVDSCDO3NQBTATLRJQVHBOTKUC2PMGPTQEF
+  [OK] Raw Effects page SHA256: 7cc752c0e547220d205af5618b0ede751dbd9a41ab29813cb75f61b7bcc55d86
+  [OK] Gross Delta: +692 stroops, Net Delta: +492 stroops
+  [OK] DEX Proof: 6 venue matchings (offers=2, pools=2)
+  --> VERIFICATION PASSED for bea4fe70e76d
+
+Verifying a07783d2bc68...
+  [OK] Raw TX page SHA256: b3fa1da20a569d045a40a840b9f4a503ad12d8e4359abfc9300be85b3fdc9793
+  [OK] Tx status: successful=True, fee_charged=200 stroops, fee_account=GD77RS525TLPXBSFTZSHDEVDSCDO3NQBTATLRJQVHBOTKUC2PMGPTQEF
+  [OK] Raw Effects page SHA256: 8506bc5e51243805445c6d3c2b3724855b0ecb3611d6f38573d8a295b92f9fde
+  [OK] Gross Delta: +619 stroops, Net Delta: +419 stroops
+  [OK] DEX Proof: 5 venue matchings (offers=2, pools=1)
+  --> VERIFICATION PASSED for a07783d2bc68
+
+Verifying 32593ba5d5f1...
+  [OK] Raw TX page SHA256: 40d3a850dda41bbe4c196ab38651c899689c0e04077ed1182c2ff00d9873ba4b
+  [OK] Tx status: successful=True, fee_charged=200 stroops, fee_account=GD77RS525TLPXBSFTZSHDEVDSCDO3NQBTATLRJQVHBOTKUC2PMGPTQEF
+  [OK] Raw Effects page SHA256: d338c985187804bfeebe226270563b4aeba4cad5146d0402cf8a7188db06279c
+  [OK] Gross Delta: +1062 stroops, Net Delta: +862 stroops
+  [OK] DEX Proof: 4 venue matchings (offers=1, pools=2)
+  --> VERIFICATION PASSED for 32593ba5d5f1
+
+=== ALL 3 SAMPLES INDEPENDENTLY VERIFIED AND ASSERTED ===

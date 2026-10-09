@@ -1,0 +1,7 @@
+SOL HTTP 200 gzip/body SHA MATCH {"jsonrpc": "2.0", "result": "ok", "id": 1}
+SUI HTTP 200 gzip/body SHA MATCH {"data": {"serviceConfig": {"maxQueryDepth": 20, "maxQueryNodes": 300, "maxOutputNodes": 1000000, "queryTimeoutMs": 40000}}}
+XRPL HTTP 200 gzip/body SHA MATCH {"result": {"info": {"complete_ledgers": "32570-107546030", "load_factor": 1, "time": "2026-Oct-09 20:11:50.263561 UTC", "uptime": 18480, "clio_version": "2.8.0", "libxrpl_version": "3.3.0", "validated_ledger": {"age": 0, "hash": "DA995D52F08A4A348B261EE308E534BD5770D7FD6E20656BD35CF25127501392", "seq": 107546030, "base_fee_xrp": 1e-05, "reserve_base_xrp": 1.0, "reserve_inc_xrp": 0.2}, "cache": {"size": 20042657, "is_enabled": true, "is_full": true, "latest_ledger_seq": 107546030, "object_hit_ra
+STRK HTTP 200 gzip/body SHA MATCH {"id": 1, "jsonrpc": "2.0", "result": "0x534e5f4d41494e"}
+XLM HTTP 200 gzip/body SHA MATCH {"last_ledger": "64858190", "last_ledger_base_fee": "100", "ledger_capacity_usage": "0.61", "fee_charged": {"max": "274943", "min": "100", "mode": "6970", "p10": "100", "p20": "100", "p30": "100", "p40": "6922", "p50": "6970", "p60": "6970", "p70": "6970", "p80": "6970", "p90": "6970", "p95": "6970", "p99": "15521"}, "max_fee": {"max": "10000000", "min": "100", "mode": "116140", "p10": "244", "p20": "12000", "p30": "21009", "p40": "116140", "p50": "116140", "p60": "116140", "p70": "116140", "p80
+SEI HTTP 200 gzip/body SHA MATCH {"jsonrpc": "2.0", "result": "0x531", "id": 1}
+exit_code=0

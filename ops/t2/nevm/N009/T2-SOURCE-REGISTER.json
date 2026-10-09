@@ -1,0 +1,32 @@
+[
+  {
+    "chain": "sol",
+    "sha_at_registration": "5b7b7c81ce53c204f3fd1c8d059e5e7257b5844a",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  },
+  {
+    "chain": "xrpl",
+    "sha_at_registration": "b043b70bb3c53746bf7909b92a4249a33fce1dc3",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  },
+  {
+    "chain": "sei",
+    "sha_at_registration": "fbbb90e04aa77fc2cde0e86b696fd92766853da4",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  },
+  {
+    "chain": "xlm",
+    "sha_at_registration": "e9a820a60e93ad82e0183243d0c2d3b21300bed7",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  },
+  {
+    "chain": "sui",
+    "sha_at_registration": "27378f381e72f685f48f6e8c768fe571b9afa319",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  },
+  {
+    "chain": "strk",
+    "sha_at_registration": "ac9eda950a4eb0e096f530f2254573e3c77595b1",
+    "status": "?? N010_LATEST_DIRECTIVE_CN.md"
+  }
+]

@@ -1,0 +1,55 @@
+================================================================================
+VERIFICATION OF SAMPLES: 3 QUALIFYING SAMPLES + 1 EXCLUSION (FIRST-PRINCIPLES)
+================================================================================
+
+[SAMPLE 1] Qualifying Cycle Candidate:
+  Tx Hash:          0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12
+  Raw Line SHA256:  5795691a077c24f0b69e419793c56ab52dacc53b349e757ed0028fe61d38e732
+  Block:            236592849
+  Signer EOA:       0x7eb99570d3e7f48588c371d1feb159cab1830939
+  Called Contract:  0xe1accd81f4071f6cde57faa59d42d5a26f6f08c3
+  Asset A:          wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)
+  DEX Swap Count:   4 fills across pools: ['0x3d20e9286c1bccf210aa4b3d31c3b70b69a9cb04', '0x8ce9f74927d62a89050aa52de4f56b23f201a7df', '0xb243320bcf9c95db7f74108b6773b8f4dc3adaf5', '0xf62bd525e82577a162de88bd70de032a62675237']
+  Signer Flow:      Spent=144895866463638077440 wei, Received=145048389805462907638 wei, Net=152523341824830198 wei
+  Signer USD:       0.01006432 USD
+  Generous Comb:    Spent=144895866463638077440 wei, Received=145048389805462907638 wei, Net=152523341824830198 wei
+  Combined USD:     0.01006432 USD
+  Intermediates:    Within declared dust (0 wei) = True
+
+[SAMPLE 2] Qualifying Cycle Candidate:
+  Tx Hash:          0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482
+  Raw Line SHA256:  71e36414a305b9551454d9fee682b5c1f5aa80372d04b1f3a5e7db5f4b176d27
+  Block:            236591521
+  Signer EOA:       0x89ea65043d2eb7e44a641eaf2b326737585481f4
+  Called Contract:  0x3205212cdf8076ba93642d7fb7474c08589cd67a
+  Asset A:          wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)
+  DEX Swap Count:   3 fills across pools: ['0x1c92451a8dad08aee655e58c3c7f74b20e5887ee', '0x4cea29353508b81b6efbfb8d089efe808e8fc991', '0xcca2352200a63eb0aaba2d40ba69b1d32174f285']
+  Signer Flow:      Spent=0 wei, Received=0 wei, Net=0 wei
+  Signer USD:       0.00000000 USD
+  Generous Comb:    Spent=233883187780256694272 wei, Received=234002531340739451342 wei, Net=119343560482757070 wei
+  Combined USD:     0.00787494 USD
+  Intermediates:    Within declared dust (0 wei) = True
+
+[SAMPLE 3] Qualifying Cycle Candidate:
+  Tx Hash:          0x44be6d36c70fb5005b4e787ed81dbe70ec90c81d55dbc0ed6fa1aecca30ee269
+  Raw Line SHA256:  349f624494d63414709035e3c8cc721ae58483563a13acf2441288b0f4c64870
+  Block:            236591739
+  Signer EOA:       0xdea25c6e2a4a06a63e2f99810594b63cdee9a679
+  Called Contract:  0x3205212cdf8076ba93642d7fb7474c08589cd67a
+  Asset A:          wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)
+  DEX Swap Count:   4 fills across pools: ['0x1c92451a8dad08aee655e58c3c7f74b20e5887ee', '0x4cea29353508b81b6efbfb8d089efe808e8fc991', '0xb243320bcf9c95db7f74108b6773b8f4dc3adaf5', '0xf62bd525e82577a162de88bd70de032a62675237']
+  Signer Flow:      Spent=0 wei, Received=0 wei, Net=0 wei
+  Signer USD:       0.00000000 USD
+  Generous Comb:    Spent=145464016567371071488 wei, Received=145493662736519082301 wei, Net=29646169148010813 wei
+  Combined USD:     0.00195622 USD
+  Intermediates:    Within declared dust (0 wei) = True
+
+[EXCLUSION SAMPLE] Non-Cycle Regular Single-Way Swap:
+  Tx Hash:          0x2b939307d27ab07dc30498780b47d823f5aa91ed6249cf96ce68fba6c9c3c83a
+  Raw Line SHA256:  ec529e18e0117e1398bd901e6f230c8ee658c1d783d8411941f7f7ef80455c95
+  Block:            236595823
+  Signer EOA:       0x8f12932a3a4a31206c65e173a5408e4efc77bf19
+  Called Contract:  0xcacbf14f07af3be93c6fc8bf0a43f9279f792199 (DEX Router)
+  Exclusion Reason: []
+  Fact:             User sold meme token to buy wSEI. Did NOT spend wSEI. No closed cycle A->...->A.
+  N009 Treatment:   Excluded from cycle candidate upper (0.0 USD).

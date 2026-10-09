@@ -1,0 +1,117 @@
+{
+  "chain": "xrpl",
+  "window": "2026-10-08 16:27:42Z..2026-10-09 16:27:42Z (24h / 86400s, ledgers 107520192..107542549)",
+  "sampling": "1200 / 22358 ledgers (rate 5.3672%, seed 20261010, uniform PSU sample)",
+  "analysis_type": "N009_CORRECTED_CYCLE_CANDIDATE_UPPER",
+  "total_transactions_seen": 125863,
+  "successful_transactions": 78990,
+  "failed_transactions": 46873,
+  "missing_field_tx_count": 3,
+  "missing_field_note": "3 transactions touched unsupported MPToken ledger entries for signer; tracked explicitly.",
+  "predeclared_dust": {
+    "xrp_drops": "100",
+    "iou_units": "0.00001"
+  },
+  "dust_zero_sensitivity_delta": 0,
+  "cycle_candidate_count": 0,
+  "actual_qualifying_count": 0,
+  "observed_a_positive_usd": 0.0,
+  "expanded_daily_candidate_upper_usd": 0.0,
+  "unpriced_asset_count": 0,
+  "threshold_usd_per_day": 100.0,
+  "gate_diff_usd_day": -100.0,
+  "is_frame_degenerate": false,
+  "is_sample_degenerate": true,
+  "status": "UPPER_BOUND_CLOSE",
+  "status_reason": "Expanded daily cycle candidate upper ($0.00/day) < $100/day threshold. Diff: -$100.00/day. Cycle candidate upper is below gate threshold.",
+  "n010_classification": "低成本待命",
+  "n010_reason": "Under N010 user override, candidate upper is reference only. Public free RPC research viable ($0/mo); observed 24h cycle net is $0.00; peak 90d MEV stats on XRPL UNKNOWN. Low-cost standby.",
+  "shortage_honestly_reported": true,
+  "exclusion_proof_samples": [
+    {
+      "tx_hash": "EDE1832ACB4983074C7C369B9B47AEEDC1FC879805EAF32B9C61E73D2F6C4EB1",
+      "ledger_index": 107520197,
+      "signer": "rnCEEqDnCuSjDsHiJrca4VYUqaMyi4vGF7",
+      "tx_type": "OfferCreate",
+      "fee_drops": "21",
+      "expected_dex_fills": 5,
+      "primary_asset_spent": "XAH/rswh1fvyLqHizBS2awu1vs6QcmwTBd9qiv",
+      "primary_spent_amount": "-132.9953907953",
+      "primary_asset_received": "RLUSD/rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+      "primary_received_amount": "2.0",
+      "exclusion_reason": "Single-way order book swap crossing 5 counterparty offers; spends XAH to receive RLUSD; not circular A -> ... -> A"
+    },
+    {
+      "tx_hash": "015B2DB5BA0A7C59E6958F4C1C41B256123C217CF39C0721B76D88220F471BD4",
+      "ledger_index": 107520388,
+      "signer": "r3ASEe1LLnhfCwrHKr4Cg6YS15t52S1MK5",
+      "tx_type": "Payment",
+      "fee_drops": "13",
+      "expected_dex_fills": 3,
+      "primary_asset_spent": "XRP",
+      "primary_spent_amount": "-22.100489",
+      "primary_asset_received": "USD/rKiCet8SdvWxPXnAgYarFUXMh1zCPz432Y",
+      "primary_received_amount": "29.98116568785788",
+      "exclusion_reason": "Single-way path payment crossing 3 counterparty offers; spends XRP to receive USD; not circular A -> ... -> A"
+    },
+    {
+      "tx_hash": "BAA2FBE7E87BDD7BDF5FCA1C95248A5F5571CCA54EBD65CF7B83EF485D03F409",
+      "ledger_index": 107520276,
+      "signer": "rD8VchnJEJ5AEYEQzFW5KHQMemwi6HvzjV",
+      "tx_type": "OfferCreate",
+      "fee_drops": "12",
+      "expected_dex_fills": 4,
+      "primary_asset_spent": "XRP",
+      "primary_spent_amount": "-2.299079",
+      "primary_asset_received": "RLUSD/rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+      "primary_received_amount": "3.111814",
+      "exclusion_reason": "Single-way order book swap crossing 4 counterparty offers; spends XRP to receive RLUSD; not circular A -> ... -> A"
+    }
+  ],
+  "price_sources": {
+    "xrp_usdt_vwap": 1.37842478,
+    "price_source_raw_sha256": "a508d06d7d19b6d162f2b5745e96f338dfeee382bc70c56931af4a05d0afe09a",
+    "price_source_gz_sha256": "5c411a6b57a1f26134f51648976abfeced27a2a9209fd62b0d2a61eda17a46d6",
+    "inside_kline_bars": 23,
+    "discarded_bars": 1,
+    "discard_reason": "Bar 23 ends at 16:59:59.999Z, exceeding window end 16:27:42Z",
+    "verified_stablecoins": [
+      {
+        "symbol": "RLUSD",
+        "issuer": "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USDC",
+        "issuer": "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rKiCet8SdvWxPXnAgYarFUXMh1zCPz432Y",
+        "price_usd": 1.0
+      }
+    ]
+  },
+  "ordering": "XRPL 账本共识验证 + 规范哈希排序（canonical order）；内置确定性排序，无优先费或私有 mempool 竞价拍卖",
+  "data_cost": "$0 (完全使用官方免费公共端点 s2.ripple.com JSON-RPC)",
+  "tool_difficulty": "MEDIUM (需解析 AffectedNodes 差分、RippleState low/high 方向反转、DeletedNode 历史余额前置清零、Offer 对手方消耗 fills 证据以及 AccountRoot XRP 余额变化)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n009_cycle_upper_20261009T201302Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n009_cycle_upper_20261009T201302Z/summary.json",
+    "psu_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n009_cycle_upper_20261009T201302Z/psu.json",
+    "pertx_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n009_cycle_upper_20261009T201302Z/pertx.json",
+    "prices_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n009_cycle_upper_20261009T201302Z/prices"
+  },
+  "proposed_source_sha": "b043b70bb3c53746bf7909b92a4249a33fce1dc3"
+}

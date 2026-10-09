@@ -1,0 +1,134 @@
+[
+  {
+    "chain": "SOL",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://api.mainnet-beta.solana.com",
+      "status": 200,
+      "latency_ms": 881.32,
+      "utc": "2026-10-09T20:11:43.203615+00:00",
+      "raw_sha256": "a94b1df49cd1f0179f5e1110f80d13b97bb84f3ae1310ff67829d68db89df390",
+      "gz_sha256": "41944d3ccf199213f74504cf32ca914fef735062ae48f8706c99b290cae9be56",
+      "gz_file": "sol_solana_mainnet_getHealth.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  },
+  {
+    "chain": "SUI",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "status": 200,
+      "latency_ms": 775.79,
+      "utc": "2026-10-09T20:11:46.588965+00:00",
+      "raw_sha256": "a697aae231c313d853864e79d1532304748efc54afd7c718288c9707d54f74b4",
+      "gz_sha256": "ab5c84b15f04c0ee6cdb1c46a75eb99125bb5f338610338418bc335f50effa7b",
+      "gz_file": "sui_sui_graphql_serviceConfig.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  },
+  {
+    "chain": "XRPL",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://s2.ripple.com:51234/",
+      "status": 200,
+      "latency_ms": 885.75,
+      "utc": "2026-10-09T20:11:49.871099+00:00",
+      "raw_sha256": "f0c8c3d16019513433946c6ec2bd5beef1f9ae57152de26b6abb33c66d33819d",
+      "gz_sha256": "bed493d6a38d715286f845418c50dddda24ef5dd9dc6a94b95ece4b4ed27662a",
+      "gz_file": "xrpl_xrpl_s2_server_info.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  },
+  {
+    "chain": "STRK",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://api.cartridge.gg/x/starknet/mainnet",
+      "status": 200,
+      "latency_ms": 656.26,
+      "utc": "2026-10-09T20:11:53.260552+00:00",
+      "raw_sha256": "d64b95d2e1bfa19065561e78169ad4ee5e9bb2370801f24b536a85a5e5014e84",
+      "gz_sha256": "17396fec304b7435d888b79725009ba33c0a88a23b4beb502262a0dee44f1640",
+      "gz_file": "strk_strk_cartridge_chainId.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  },
+  {
+    "chain": "XLM",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://horizon.stellar.lobstr.co/fee_stats",
+      "status": 200,
+      "latency_ms": 1412.63,
+      "utc": "2026-10-09T20:11:56.427296+00:00",
+      "raw_sha256": "62d8bfe340e0a071a31b3f758e17a37b5b4151a08963d04f05f73298b6b57d3d",
+      "gz_sha256": "a078aa334ef3d123abbd6e91620c06a3fb506e04386c16b0b414c6f978c36b8c",
+      "gz_file": "xlm_lobstr_fee_stats_with_ua.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  },
+  {
+    "chain": "SEI",
+    "free_can_measure": true,
+    "minimum_observed_data_API_marginal_cost_usd": 0,
+    "attainable_netUSD_day": "UNKNOWN",
+    "required_execution_infra_monthly_cost_usd": "UNKNOWN",
+    "ratio_same_period": "UNKNOWN",
+    "fomo_peak_to_median_ratio": "UNKNOWN",
+    "classification": null,
+    "status": "PENDING_EVIDENCE",
+    "probe_proof": {
+      "url": "https://evm-rpc.sei-apis.com",
+      "status": 200,
+      "latency_ms": 861.44,
+      "utc": "2026-10-09T20:11:59.558106+00:00",
+      "raw_sha256": "fdb4fac4801f5de5ccc3f2bbc11f514c8b9c17a353faaebe7834e0ce52cd2c78",
+      "gz_sha256": "fbd1f84a99bd77ab9aaf17d5a1648379ecab99693420aa9174508d48f0db917c",
+      "gz_file": "sei_sei_official_chainId.json.gz"
+    },
+    "source_revision": "16869822b6ec0bb549c65d25e20b4edf54d9c4f8",
+    "notes": "单次公开只读查询成功及缓存SHA已核实；总执行设施成本、收益可达和FOMO倍率未证。不得用接口费0作执行成本分母；不要求真钱交易作为补证。"
+  }
+]

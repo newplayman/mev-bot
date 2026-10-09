@@ -1,0 +1,6 @@
+exit_code=0
+=== Verifying 3 Raw Samples Cryptographically ===
+Sample 24UhB9PT3Lyp... OK (SHA verified, signer verified, deltas verified)
+Sample wHyPCKv31pEA... OK (SHA verified, signer verified, deltas verified)
+Sample 2zBzGt1jaAZh... OK (SHA verified, signer verified, deltas verified)
+ALL 3 SAMPLES CRYPTOGRAPHICALLY VERIFIED.

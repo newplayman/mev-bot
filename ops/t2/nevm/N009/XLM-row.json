@@ -1,0 +1,37 @@
+{
+  "chain": "XLM",
+  "specification": "N009",
+  "window": "2026-10-08T16:53:47Z..2026-10-09T16:53:47Z (24h, ledgers 64838529..64855809)",
+  "gate_status": "UPPER_BOUND_CLOSE",
+  "gate_decision": "G1_FAILED_UPPER_BOUND_CLOSE",
+  "inclusive_upper_usd_day": 8.227469,
+  "diff_from_100_usd_day": -91.772531,
+  "observed_positive_usd": 0.01142689,
+  "unpriced_tx_count": 5,
+  "missing_effects_coverage_count": 54,
+  "price_vwap_usd": 0.19212593657332774,
+  "window_price_sha256": "994eacd558c3a735faf2f81c0541aee4dd8cc234488b13ea7c5ce1206b26544b",
+  "coverage": {
+    "population_units": 17281,
+    "sampled_psus": 24,
+    "cycle_candidates_total": 57,
+    "priced_candidates": 52,
+    "unpriced_candidates": 5,
+    "effects_verified_candidates": 3,
+    "effects_unfetched_candidates": 54,
+    "sponsored_candidates": 42,
+    "signer_only_candidates": 15
+  },
+  "envelopes_comparison": {
+    "inclusive_candidate_upper_usd_day": 8.227469,
+    "signer_only_upper_usd_day": 0.188797,
+    "strict_certified_usd_day": 0.032826
+  },
+  "n010_reference": {
+    "classification": "低成本待命",
+    "attainable_net_note": "在位者毛利单笔中位数仅 0.000069 XLM，极薄；无付费RPC要求",
+    "monthly_infra_cost_usd": 0.0,
+    "fomo_option": "UNKNOWN (近30-90天公开MEV数据缺失)"
+  },
+  "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n009_cycle_upper_20261009T201500Z"
+}

@@ -1,0 +1,52 @@
+================================================================
+      SUI N-009 CYCLE CANDIDATE INDEPENDENT VERIFIER            
+================================================================
+
+--- [Sample 1/3] Digest: 53JFCDQo8M8oWaBzakbqoPha4SdVVBkHg4Cz4Sv5bNk9 ---
+1. Compressed File SHA256:
+   Expected: 23500c811b7ff624d75419c9211ee1c0cb1fafb7ca9d02912c6bcb8bb1e32c77
+   Actual:   23500c811b7ff624d75419c9211ee1c0cb1fafb7ca9d02912c6bcb8bb1e32c77
+   -> PASS: SHA256 matches exactly.
+2. Checkpoint SN verified: 331738017
+3. Transaction found in raw response nodes.
+4. Signer: 0x98391d8f43736152b61caaa38b615621095d7595f34ae6de18d507996da8748e | Gas Payer: 0x98391d8f43736152b61caaa38b615621095d7595f34ae6de18d507996da8748e
+5. Status verified: SUCCESS
+6. Raw sender balance changes: {'0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI': -1559454, '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC': 2391}
+   Fee added back (+1559454 MIST). Adjusted SUI delta: +0 MIST
+7. Cycle Asset A confirmed positive: 0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC = +2391
+8. Verified DEX swap calls (4 >= 2): ['w::cetus_flash_swap', 'w::cetus_swap_pay_amount', 'swap::swap_exact_in_direct', 'w::cetus_repay_flash_swap']
+SAMPLE 1 ALL CHECKS PASSED!
+
+--- [Sample 2/3] Digest: J3UTBodsqq6P8ckZcCNqbVNv7QX6DuxjW4fr8v5uPPy6 ---
+1. Compressed File SHA256:
+   Expected: 8b1e6f165fe5c79ad05de4dc881ba8156d942fa2879f6f0d61d338fb309ea3f1
+   Actual:   8b1e6f165fe5c79ad05de4dc881ba8156d942fa2879f6f0d61d338fb309ea3f1
+   -> PASS: SHA256 matches exactly.
+2. Checkpoint SN verified: 331738585
+3. Transaction found in raw response nodes.
+4. Signer: 0x57f118d56fe158c8bd5966fd87eb106545fd5628528af42f6a05eebdf9aa3380 | Gas Payer: 0x57f118d56fe158c8bd5966fd87eb106545fd5628528af42f6a05eebdf9aa3380
+5. Status verified: SUCCESS
+6. Raw sender balance changes: {'0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI': 216777}
+   Fee added back (+422616 MIST). Adjusted SUI delta: +639393 MIST
+7. Cycle Asset A confirmed positive: 0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI = +639393
+8. Verified DEX swap calls (2 >= 2): ['cetus::swap_a2b', 'cetus::swap_a2b']
+SAMPLE 2 ALL CHECKS PASSED!
+
+--- [Sample 3/3] Digest: c35zWefXCCg6XTm4oS5nxwbxbzwAqRSbftGHDF1iXfe ---
+1. Compressed File SHA256:
+   Expected: b85a8830ca989f69081bc83dd76ff69c20a8cfed8b5dd7581d8742c06f12ee69
+   Actual:   b85a8830ca989f69081bc83dd76ff69c20a8cfed8b5dd7581d8742c06f12ee69
+   -> PASS: SHA256 matches exactly.
+2. Checkpoint SN verified: 331738776
+3. Transaction found in raw response nodes.
+4. Signer: 0x98391d8f43736152b61caaa38b615621095d7595f34ae6de18d507996da8748e | Gas Payer: 0x98391d8f43736152b61caaa38b615621095d7595f34ae6de18d507996da8748e
+5. Status verified: SUCCESS
+6. Raw sender balance changes: {'0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI': -583888, '0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC': 58596}
+   Fee added back (+583888 MIST). Adjusted SUI delta: +0 MIST
+7. Cycle Asset A confirmed positive: 0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC = +58596
+8. Verified DEX swap calls (4 >= 2): ['w::cetus_flash_swap', 'w::cetus_swap_pay_amount', 'w::rfq_swap_base_for_quote', 'w::cetus_repay_flash_swap']
+SAMPLE 3 ALL CHECKS PASSED!
+
+================================================================
+ALL 3 SAMPLES INDEPENDENTLY VERIFIED AS ELIGIBLE CYCLES!
+================================================================

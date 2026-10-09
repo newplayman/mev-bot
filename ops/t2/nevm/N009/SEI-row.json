@@ -1,0 +1,114 @@
+{
+  "chain": "sei",
+  "window": "2026-10-09 10:38:52Z..2026-10-09 16:38:51Z (6h / 21599s, blocks 236591359..236638834)",
+  "sampling": "47476 / 47476 blocks (rate 100.0%, frozen census window, complete coverage)",
+  "analysis_type": "N009_CORRECTED_CYCLE_CANDIDATE_UPPER",
+  "total_transactions_seen": 449,
+  "successful_transactions": 449,
+  "failed_transactions": 0,
+  "missing_field_tx_count": 0,
+  "missing_field_note": "0 transactions missing fields; all 449 receipts contain complete from, to, status, gasUsed, and logs.",
+  "predeclared_dust": {
+    "sei_wei": "0",
+    "usdc_units": "0"
+  },
+  "dust_zero_sensitivity_delta": 0.0,
+  "cycle_candidate_count": 27,
+  "actual_qualifying_count": 27,
+  "observed_a_positive_usd": {
+    "signer_only_all_candidates": 0.15550264,
+    "certified_cyclic_subset_signer": 0.10077179,
+    "certified_cyclic_subset_contract": 0.10912775,
+    "certified_cyclic_subset_combined": 0.20989953
+  },
+  "expanded_daily_candidate_upper_usd": {
+    "signer_only_all_candidates": 0.62203934,
+    "certified_cyclic_subset_signer": 0.40310581,
+    "certified_cyclic_subset_contract": 0.43653121,
+    "certified_cyclic_subset_combined": 0.83963701
+  },
+  "unpriced_asset_count": 0,
+  "unpriced_note": "0 unpriced assets in qualifying cycle candidates (all priced as wSEI or USDC). 80 single-way swaps in broad pool touched unpriced tokens and were correctly excluded.",
+  "threshold_usd_per_day": 100.0,
+  "gate_diff_usd_day": {
+    "signer_only_all_candidates": -99.378,
+    "certified_cyclic_subset_signer": -99.5969,
+    "certified_cyclic_subset_combined": -99.1604
+  },
+  "is_frame_degenerate": false,
+  "is_sample_degenerate": false,
+  "status": "UPPER_BOUND_CLOSE",
+  "status_reason": "Scaled upper daily cycle metric (0.6220 USD/day signer, 0.8396 USD/day generous combined) is below gate threshold 100.0 USD/day by > 99.1 USD/day across all scopes.",
+  "n010_classification": "低成本待命",
+  "n010_reason": "Under N010 user override, candidate upper is reference only. Public free RPC research viable ($0/mo); observed 6h cycle upper is <$1/day; peak MEV expansion option exists during high-volatility events. Low-cost standby.",
+  "shortage_honestly_reported": false,
+  "qualifying_proof_samples": [
+    {
+      "tx_hash": "0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12",
+      "raw_sha256": "5795691a077c24f0b69e419793c56ab52dacc53b349e757ed0028fe61d38e732",
+      "block_number": 236592849,
+      "signer": "0x7eb99570d3e7f48588c371d1feb159cab1830939",
+      "called_contract": "0xe1accd81f4071f6cde57faa59d42d5a26f6f08c3",
+      "asset_a": "wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)",
+      "expected_dex_fills": 4,
+      "signer_spent_wei": "144895866463638077440",
+      "signer_received_wei": "145048389805462907638",
+      "signer_net_wei": "152523341824830198",
+      "signer_pos_usd": 0.01006432,
+      "intermediates_zero_dust": true,
+      "proof_type": "Signer EOA profit realization"
+    },
+    {
+      "tx_hash": "0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482",
+      "raw_sha256": "71e36414a305b9551454d9fee682b5c1f5aa80372d04b1f3a5e7db5f4b176d27",
+      "block_number": 236591521,
+      "signer": "0x89ea65043d2eb7e44a641eaf2b326737585481f4",
+      "called_contract": "0x3205212cdf8076ba93642d7fb7474c08589cd67a",
+      "asset_a": "wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)",
+      "expected_dex_fills": 3,
+      "signer_net_wei": "0",
+      "combined_net_wei": "119343560482757070",
+      "combined_pos_usd": 0.00787494,
+      "intermediates_zero_dust": true,
+      "proof_type": "Contract retained profit (Generous supplemental)"
+    },
+    {
+      "tx_hash": "0x44be6d36c70fb5005b4e787ed81dbe70ec90c81d55dbc0ed6fa1aecca30ee269",
+      "raw_sha256": "349f624494d63414709035e3c8cc721ae58483563a13acf2441288b0f4c64870",
+      "block_number": 236591739,
+      "signer": "0xdea25c6e2a4a06a63e2f99810594b63cdee9a679",
+      "called_contract": "0x3205212cdf8076ba93642d7fb7474c08589cd67a",
+      "asset_a": "wSEI (0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7)",
+      "expected_dex_fills": 4,
+      "signer_net_wei": "0",
+      "combined_net_wei": "29646169148010813",
+      "combined_pos_usd": 0.00195622,
+      "intermediates_zero_dust": true,
+      "proof_type": "Contract retained profit (Generous supplemental)"
+    }
+  ],
+  "exclusion_proof_sample": {
+    "tx_hash": "0x2b939307d27ab07dc30498780b47d823f5aa91ed6249cf96ce68fba6c9c3c83a",
+    "raw_sha256": "ec529e18e0117e1398bd901e6f230c8ee658c1d783d8411941f7f7ef80455c95",
+    "signer": "0x8f12932a3a4a31206c65e173a5408e4efc77bf19",
+    "called_contract": "0xcacbf14f07af3be93c6fc8bf0a43f9279f792199",
+    "exclusion_reason": "Single-way DEX aggregator swap (sold meme token to buy wSEI; no wSEI outflow, no cycle closure). Correctly excluded under N009."
+  },
+  "price_sources": {
+    "wsei_price_usd": 0.06598547364430714,
+    "usdc_price_usd": 0.999666535668737,
+    "price_source_raw_sha256": "fbf5d1221ddc6a7f0218eee9c5e5fa2f9964dbf4f65970d037f8348623949efb",
+    "stock_census_script_sha256": "419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227"
+  },
+  "ordering": "Sei EVM 块内交易顺序执行（依 Tendermint 出块排序），无私有 mempool 独立拍卖机制",
+  "data_cost": "$0 (完全使用官方及公共免费 RPC 端点)",
+  "tool_difficulty": "LOW-MEDIUM (解析 EVM Receipt logs 中的 ERC20 Transfer 与 Swap 事件，验证 A->...->A 闭环与中间资产 0 变动)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n009_cycle_upper_20261009T201141Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n009_cycle_upper_20261009T201141Z/summary.json",
+    "psuledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n009_cycle_upper_20261009T201141Z/psuledger.json",
+    "pertx_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n009_cycle_upper_20261009T201141Z/pertx.json",
+    "prices_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n009_cycle_upper_20261009T201141Z/prices.json"
+  },
+  "proposed_source_sha": "fbbb90e0"
+}

@@ -1,0 +1,15 @@
+[ESCALATE] N009六链交付已抽查登记；N010有限验收，三链修订已派
+- 六链均完成交付，来源SHA/工作树状态：N009/T2-SOURCE-REGISTER.json；仅复制自有证据，不合入未验收检测工具。
+- SOL/STRK各3原始样本复跑exit0；其余链此前样本日志已保存，XLM采用实际effects重建，不信只SHA+硬编码打印。
+- SOL提案67212.92未加回tips；加回后候选91058.76仍缺逐笔闭环，拒绝推进终裁。
+- STRK518.46用收款总额非A净变动，签名者直出本金0，flash闭环尚待证明；拒绝推进。
+- SUI8399.22含还款辅助调用误计swap；聚合未验收。
+- SOL/SUI/STRK各派一次agy flash-high修订，PID97611/97610/97614，原20:35:44Z截止不变。
+- XRPL检测器0.00与1200 PSU对账；循环/资产覆盖仍有限制，遵照指令不再复审，不作总体0或关闭裁决。
+- XLM包络8.227469已对24 PSU，54/57缺effects；3已证gross子集0.032826/day，非总体上界。
+- SEI signer0.622039/day；0.839637仅旧48子集联合，不能称总体；summary全候选联合4739.392882未归属验真。
+- SEI psuledger实际27条，完整零PSU账本未证；native trace未知，交一级决定是否追加只读补证。
+- N010六端点HTTP200、gzip/bodySHA实核；只接受公共读数据API边际费0，执行总月成本UNKNOWN。
+- N003六行已更新：可达净利/执行成本/净覆盖比/FOMO均UNKNOWN，三档待证，不按100USD关闭。
+- 成本研究已规范化：N010/T2_ACCEPTED_RESULT.json、docs/onchain-research/nevm/N010_ACCESS_COST_FOMO_CN.md。
+- 全部只读；无真实交易/钱包/私钥/付费注册/RH/节点动作。修订runner有限通知，本轮不轮询。

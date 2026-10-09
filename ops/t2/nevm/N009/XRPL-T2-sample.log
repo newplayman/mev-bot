@@ -1,0 +1,34 @@
+
+================== VERIFYING 3 REPRESENTATIVE EXCLUSION SAMPLES ==================
+[PASS] Sample #1: EDE1832ACB4983074C7C369B9B47AEEDC1FC879805EAF32B9C61E73D2F6C4EB1
+       Ledger: 107520197 | gz SHA: 4636fc37df89aa00... | raw SHA: 2174243b27198476...
+       Signer: rnCEEqDnCuSjDsHiJrca4VYUqaMyi4vGF7 | Type: OfferCreate | Result: tesSUCCESS
+       Fee: 21 drops | Gross XRP: 0 drops
+       DEX fills: 5 (expected 5) | Proofs: ['ModifiedOffer(rL589x8YeYMjS6spRFFwSkXSGrqrjtag51)', 'ModifiedOffer(rUfp2CFb3nP1zEqTzXhCkMXrHVnf4ciuwe)', 'DeletedOfferFullyFilled(rD8VchnJEJ5AEYEQzFW5KHQMemwi6HvzjV)', 'DeletedOfferFullyFilled(rwnJpjMn18m7xdF3whfGtQaPZRCS2ijhQ4)', 'DeletedOfferFullyFilled(rBtVeRQ8NWUjco5scoivCQbUe7Lbdbb7Me)']
+       Non-dust Positive Legs: ['524C555344000000000000000000000000000000']
+       Non-dust Negative Legs: ['XAH']
+       N009 Cycle Candidate Verdict: False
+       Exclusion Reason: Directional single-way swap (spent ['XAH'], received ['524C555344000000000000000000000000000000']); not circular A -> ... -> A
+       Verified Fact: Single-way order book swap crossing 5 counterparty offers; spends XAH to receive RLUSD; not circular A -> ... -> A
+[PASS] Sample #2: 015B2DB5BA0A7C59E6958F4C1C41B256123C217CF39C0721B76D88220F471BD4
+       Ledger: 107520388 | gz SHA: 5132180dccd556dc... | raw SHA: db2616ab24e68d70...
+       Signer: r3ASEe1LLnhfCwrHKr4Cg6YS15t52S1MK5 | Type: Payment | Result: tesSUCCESS
+       Fee: 13 drops | Gross XRP: -22100489 drops
+       DEX fills: 3 (expected 3) | Proofs: ['DeletedOfferFullyFilled(rBwX7gAfNv9uwmPpWrbm9QbKwp65csEsmc)', 'ModifiedOffer(rBkQT65ZNmUhKyLFHpqzipzWSQdmwr4XFv)', 'ModifiedOffer(rpiFwLYi6Gb1ESHYorn2QG1WU5vw2u4exQ)']
+       Non-dust Positive Legs: ['USD']
+       Non-dust Negative Legs: ['XRP']
+       N009 Cycle Candidate Verdict: False
+       Exclusion Reason: Directional single-way swap (spent ['XRP'], received ['USD']); not circular A -> ... -> A
+       Verified Fact: Single-way path payment crossing 3 counterparty offers; spends XRP to receive USD; not circular A -> ... -> A
+[PASS] Sample #3: BAA2FBE7E87BDD7BDF5FCA1C95248A5F5571CCA54EBD65CF7B83EF485D03F409
+       Ledger: 107520276 | gz SHA: b90f0d6d4ac59a86... | raw SHA: 54b7edde068e3cbc...
+       Signer: rD8VchnJEJ5AEYEQzFW5KHQMemwi6HvzjV | Type: OfferCreate | Result: tesSUCCESS
+       Fee: 12 drops | Gross XRP: -2299079 drops
+       DEX fills: 4 (expected 4) | Proofs: ['DeletedOfferFullyFilled(rwnJpjMn18m7xdF3whfGtQaPZRCS2ijhQ4)', 'DeletedOfferFullyFilled(rMWVf1qJsgHgEd1Tuy378Zs53noKh4BujK)', 'DeletedOfferFullyFilled(rLDyWWMiW6sQQGEz76s9vTYbWHBf6XuR2Y)', 'ModifiedOffer(rpiFwLYi6Gb1ESHYorn2QG1WU5vw2u4exQ)']
+       Non-dust Positive Legs: ['524C555344000000000000000000000000000000']
+       Non-dust Negative Legs: ['XRP']
+       N009 Cycle Candidate Verdict: False
+       Exclusion Reason: Directional single-way swap (spent ['XRP'], received ['524C555344000000000000000000000000000000']); not circular A -> ... -> A
+       Verified Fact: Single-way order book swap crossing 4 counterparty offers; spends XRP to receive RLUSD; not circular A -> ... -> A
+==================================================================================
+
