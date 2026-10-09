@@ -417,3 +417,386 @@ def test_independent_basis_derivation_structure():
     assert cands[0]["from_count"] == 3
     assert cands[0]["shared_pool_context_froms_count"] == 3
 
+
+def test_scanner_rejects_missing_blockhash_no_syntheticzero():
+    """验证扫描器拒绝缺失或非法 blockHash 的日志，绝不生成 synthetic zero 哈希。"""
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl") as f:
+        # 缺失 blockHash
+        log_missing_bh = {
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": "0x1",
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+        }
+        # 非法格式 blockHash
+        log_invalid_bh = {
+            "blockHash": "0x123",  # 非 32 字节
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": "0x2",
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+        }
+        # 合法 blockHash
+        log_valid_bh = {
+            "blockHash": "0x" + "a" * 64,
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": "0x3",
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+        }
+        f.write(json.dumps(log_missing_bh) + "\n")
+        f.write(json.dumps(log_invalid_bh) + "\n")
+        f.write(json.dumps(log_valid_bh) + "\n")
+        f.flush()
+
+        target_txs = {"0x" + "2" * 64}
+        unique_logs, audit = scan_raw_logs_streaming([Path(f.name)], target_txs)
+        assert len(unique_logs) == 1
+        assert unique_logs[0].log_index == 3
+        assert audit["rejected_missing_blockhash_count"] == 2
+        # 绝无 syntheticzero ("0x" + "0"*64) 作为 block_hash
+        assert not any(l.block_hash == "0x" + "0" * 64 for l in unique_logs)
+
+
+def test_scanner_rejects_missing_logindex_no_zero_default():
+    """验证扫描器拒绝缺失 logIndex 的日志，绝不默认回退为 0。"""
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl") as f:
+        # 缺失 logIndex
+        log_missing_idx = {
+            "blockHash": "0x" + "1" * 64,
+            "transactionHash": "0x" + "2" * 64,
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+        }
+        # 合法 logIndex 为 0
+        log_valid_idx_0 = {
+            "blockHash": "0x" + "1" * 64,
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": 0,
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+        }
+        f.write(json.dumps(log_missing_idx) + "\n")
+        f.write(json.dumps(log_valid_idx_0) + "\n")
+        f.flush()
+
+        target_txs = {"0x" + "2" * 64}
+        unique_logs, audit = scan_raw_logs_streaming([Path(f.name)], target_txs)
+        assert len(unique_logs) == 1
+        assert audit["rejected_missing_logindex_count"] == 1
+        assert unique_logs[0].log_index == 0
+
+
+def test_scanner_strict_boolean_removed_and_false_string():
+    """验证严格布尔解析：字符串 'false' 不被 bool() 误认为 True，严格过滤 'true'。"""
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl") as f:
+        log_false_str = {
+            "blockHash": "0x" + "1" * 64,
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": 1,
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+            "removed": "false",  # 字符串 "false"，旧代码 bool("false") -> True
+        }
+        log_true_str = {
+            "blockHash": "0x" + "1" * 64,
+            "transactionHash": "0x" + "2" * 64,
+            "logIndex": 2,
+            "address": "0x" + "3" * 40,
+            "topics": [TOPIC_UNIV3_SWAP],
+            "data": "0x" + "0" * 64 * 5,
+            "removed": "true",  # 字符串 "true"，应被过滤
+        }
+        f.write(json.dumps(log_false_str) + "\n")
+        f.write(json.dumps(log_true_str) + "\n")
+        f.flush()
+
+        target_txs = {"0x" + "2" * 64}
+        unique_logs, audit = scan_raw_logs_streaming([Path(f.name)], target_txs)
+        assert len(unique_logs) == 1
+        assert unique_logs[0].log_index == 1
+        assert unique_logs[0].removed is False
+        assert audit["removed_logs_ignored"] == 1
+
+
+def test_receipt_container_and_log_tx_hash_mismatch():
+    """验证 receipt 容器中的 tx_hash 与其内部 log 的 transactionHash 不一致时被拦截。"""
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl") as f:
+        entry = {
+            "receipt": {
+                "transactionHash": "0x" + "1" * 64,
+                "status": "0x1",
+                "logs": [
+                    {
+                        "blockHash": "0x" + "a" * 64,
+                        "transactionHash": "0x" + "2" * 64,  # 不匹配容器哈希 0x111...
+                        "logIndex": 1,
+                        "address": "0x" + "3" * 40,
+                        "topics": [TOPIC_UNIV3_SWAP],
+                        "data": "0x" + "0" * 64 * 5,
+                    },
+                    {
+                        "blockHash": "0x" + "a" * 64,
+                        "transactionHash": "0x" + "1" * 64,  # 匹配容器哈希
+                        "logIndex": 2,
+                        "address": "0x" + "3" * 40,
+                        "topics": [TOPIC_UNIV3_SWAP],
+                        "data": "0x" + "0" * 64 * 5,
+                    },
+                ],
+            }
+        }
+        f.write(json.dumps(entry) + "\n")
+        f.flush()
+
+        target_txs = {"0x" + "1" * 64, "0x" + "2" * 64}
+        unique_logs, audit = scan_raw_logs_streaming([Path(f.name)], target_txs)
+        assert len(unique_logs) == 1
+        assert unique_logs[0].log_index == 2
+        assert audit["receipt_log_mismatch_count"] == 1
+        assert audit["raw_receipt_statuses"].get("0x" + "1" * 64) == "0x1"
+
+
+def test_basis_block_and_txindex_exact_match_and_conflict():
+    """验证日志中的 blockNumber/transactionIndex 与 Basis 记录精确核对，不匹配时阻断 complete。"""
+    from tools.chain_census.t008_sparse_pair_log_coverage import RawLogRecord
+    pool1 = "0x" + "1" * 40
+    pool2 = "0x" + "2" * 40
+    tx_hash = "0x" + "9" * 64
+
+    cand = {
+        "candidate_index": 1,
+        "pools": [pool1, pool2],
+        "tokens": ["0x" + "a" * 40, "0x" + "b" * 40],
+        "tx_hashes": [tx_hash],
+        "tx_records": [
+            TransactionBasisRecord(
+                tx_hash=tx_hash,
+                block_number=1000,
+                transaction_index=5,
+                invoker_from="0x" + "0" * 40,
+                invoker_to=None,
+                segment="seg1",
+                validation_status="CONFIRMED",
+                pools=[pool1, pool2],
+                pool_details={},
+                cycle_token=None,
+            )
+        ],
+    }
+
+    # 日志中的 blockNumber 与 Basis 不匹配 (1001 vs 1000)
+    log1 = RawLogRecord(
+        block_hash="0x" + "a" * 64,
+        tx_hash=tx_hash,
+        log_index=1,
+        address=pool1,
+        topics=[TOPIC_UNIV2_SWAP],
+        data="0x" + "0" * 64 * 4,
+        removed=False,
+        source_file="s",
+        block_number=1001,  # 冲突
+        transaction_index=5,
+    )
+    log2 = RawLogRecord(
+        block_hash="0x" + "a" * 64,
+        tx_hash=tx_hash,
+        log_index=2,
+        address=pool2,
+        topics=[TOPIC_UNIV3_SWAP],
+        data="0x" + "0" * 64 * 5,
+        removed=False,
+        source_file="s",
+        block_number=1000,
+        transaction_index=5,
+    )
+
+    evidence, stats = evaluate_candidate_targets_coverage([cand], [log1, log2])
+    assert len(evidence) == 1
+    assert "BLOCK_NUMBER_MISMATCH_BASIS_1000_VS_LOG_1001" in evidence[0].validation_flags
+    assert evidence[0].complete_2swap_leg is False
+    assert stats["complete_2swap_leg_count"] == 0
+
+
+def test_complete_blocked_by_conflicts():
+    """验证双 blockHash 冲突或 payload 冲突时，complete 必须被强制阻断。"""
+    from tools.chain_census.t008_sparse_pair_log_coverage import RawLogRecord
+    pool1 = "0x" + "1" * 40
+    pool2 = "0x" + "2" * 40
+    tx_hash = "0x" + "7" * 64
+
+    cand = {
+        "candidate_index": 1,
+        "pools": [pool1, pool2],
+        "tokens": ["0x" + "a" * 40, "0x" + "b" * 40],
+        "tx_hashes": [tx_hash],
+        "tx_records": [
+            TransactionBasisRecord(
+                tx_hash=tx_hash,
+                block_number=100,
+                transaction_index=1,
+                invoker_from="0x" + "0" * 40,
+                invoker_to=None,
+                segment="seg1",
+                validation_status="CONFIRMED",
+                pools=[pool1, pool2],
+                pool_details={},
+                cycle_token=None,
+            )
+        ],
+    }
+
+    log1 = RawLogRecord(
+        block_hash="0x" + "1" * 64,
+        tx_hash=tx_hash,
+        log_index=1,
+        address=pool1,
+        topics=[TOPIC_UNIV2_SWAP],
+        data="0x" + "0" * 64 * 4,
+        removed=False,
+        source_file="s",
+    )
+    log2 = RawLogRecord(
+        block_hash="0x" + "2" * 64,  # 双 blockHash 冲突
+        tx_hash=tx_hash,
+        log_index=2,
+        address=pool2,
+        topics=[TOPIC_UNIV3_SWAP],
+        data="0x" + "0" * 64 * 5,
+        removed=False,
+        source_file="s",
+    )
+
+    evidence, stats = evaluate_candidate_targets_coverage([cand], [log1, log2], payload_conflict_txs={tx_hash})
+    assert len(evidence) == 1
+    assert "TWO_BLOCK_HASHES_CONFLICT_IN_SAME_TX" in evidence[0].validation_flags
+    assert "PAYLOAD_CONFLICT_ON_SAME_LOG_KEY" in evidence[0].validation_flags
+    assert evidence[0].complete_2swap_leg is False
+    assert stats["complete_2swap_leg_count"] == 0
+
+
+def test_metadata_tokens_per_pool_actual_order():
+    """验证经济流向严格基于各池在 Basis 元数据中的真实 token0/token1 顺序，而非全局排序 c_tokens。"""
+    from tools.chain_census.t008_sparse_pair_log_coverage import RawLogRecord
+    pool_v2 = "0x" + "1" * 40
+    pool_v3 = "0x" + "2" * 40
+    token_weth = "0x" + "a" * 40
+    token_alt = "0x" + "b" * 40
+    tx_hash = "0x" + "5" * 64
+
+    # 构造：V2 池的 token0 是 WETH, token1 是 ALT
+    # V3 池的 token0 是 ALT, token1 是 WETH (两池顺序互换，验证非排序 c_tokens)
+    cand = {
+        "candidate_index": 1,
+        "pools": [pool_v2, pool_v3],
+        "tokens": [token_alt, token_weth],  # 全局可能排序为 alt, weth
+        "tx_hashes": [tx_hash],
+        "tx_records": [
+            TransactionBasisRecord(
+                tx_hash=tx_hash,
+                block_number=100,
+                transaction_index=1,
+                invoker_from="0x" + "0" * 40,
+                invoker_to=None,
+                segment="seg1",
+                validation_status="CONFIRMED",
+                pools=[pool_v2, pool_v3],
+                pool_details={
+                    pool_v2: {"token0": token_weth, "token1": token_alt, "status": "RESOLVED"},
+                    pool_v3: {"token0": token_alt, "token1": token_weth, "status": "RESOLVED"},
+                },
+                cycle_token=token_weth,
+            )
+        ],
+    }
+
+    # V2 Swap: 用户付 WETH (amount0In=100), 收 ALT (amount1Out=500)
+    data_v2 = "0x" + hex(100)[2:].zfill(64) + "0"*64 + "0"*64 + hex(500)[2:].zfill(64)
+    # V3 Swap: 用户付 ALT (token0, amount0=500 > 0), 收 WETH (token1, amount1=-110 < 0)
+    # tick = 0, sqrtP = 1, liq = 1
+    amt0_v3 = hex(500)[2:].zfill(64)
+    amt1_v3 = hex((1 << 256) - 110)[2:].zfill(64)
+    data_v3 = "0x" + amt0_v3 + amt1_v3 + "0"*64 + "0"*64 + "0"*64
+
+    log_v2 = RawLogRecord(
+        block_hash="0x" + "1" * 64,
+        tx_hash=tx_hash,
+        log_index=1,
+        address=pool_v2,
+        topics=[TOPIC_UNIV2_SWAP],
+        data=data_v2,
+        removed=False,
+        source_file="s",
+    )
+    log_v3 = RawLogRecord(
+        block_hash="0x" + "1" * 64,
+        tx_hash=tx_hash,
+        log_index=2,
+        address=pool_v3,
+        topics=[TOPIC_UNIV3_SWAP],
+        data=data_v3,
+        removed=False,
+        source_file="s",
+    )
+
+    evidence, stats = evaluate_candidate_targets_coverage([cand], [log_v2, log_v3])
+    assert len(evidence) == 1
+    ev = evidence[0]
+    assert ev.complete_2swap_leg is True
+    assert ev.direction_status == "VERIFIED_CYCLIC_V2_TO_V3"
+    assert ev.direction_evidence is not None
+    # 闭环代币必须是 WETH
+    assert ev.direction_evidence["cycle_token"] == token_weth
+    assert ev.direction_evidence["intermediate_token"] == token_alt
+    assert ev.direction_evidence["raw_net_cycle_token"] == 10  # 110 - 100
+    assert "git_source_proof" in ev.direction_evidence
+
+
+def test_receipt_status_raw_only_and_unobserved_no_receipt():
+    """验证 receipt_status 仅取自 raw receipt，89 笔 unobserved 绝不标记为 confirmed receipt。"""
+    pool1 = "0x" + "1" * 40
+    pool2 = "0x" + "2" * 40
+    tx_unobserved = "0x" + "u" * 64
+
+    cand = {
+        "candidate_index": 1,
+        "pools": [pool1, pool2],
+        "tokens": ["0x" + "a" * 40, "0x" + "b" * 40],
+        "tx_hashes": [tx_unobserved],
+        "tx_records": [
+            TransactionBasisRecord(
+                tx_hash=tx_unobserved,
+                block_number=100,
+                transaction_index=1,
+                invoker_from="0x" + "0" * 40,
+                invoker_to=None,
+                segment="seg1",
+                validation_status="CONFIRMED",
+                pools=[pool1, pool2],
+                pool_details={},
+                cycle_token=None,
+            )
+        ],
+    }
+
+    # 传入 attribution 数据，测试不能因为 attribution 存在就给出 CONFIRMED receipt_status
+    attr_mock = {tx_unobserved: {"status": "SUCCESS"}}
+    evidence, stats = evaluate_candidate_targets_coverage(
+        candidates=[cand],
+        unique_logs=[],
+        raw_receipt_statuses={},
+        attribution_incumbents=attr_mock,
+    )
+    assert len(evidence) == 1
+    ev = evidence[0]
+    assert ev.unobserved is True
+    # 必须是 NO_RAW_RECEIPT_AVAILABLE，绝非 CONFIRMED
+    assert ev.receipt_status == "NO_RAW_RECEIPT_AVAILABLE"
+
+
