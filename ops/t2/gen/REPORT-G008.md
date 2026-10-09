@@ -1,15 +1,16 @@
-[REVISED-DIAGNOSTIC-PENDING] G-008 采集最小修订：默认 discovery 补充 orderStatus=open，响应头白名单与 scope 边界修正。
+[BLOCKED] G-008 open discovery 修复完成；目标 12h 观测等待新进程启动。
 
 ## 1. 修订摘要与边界
-- **Discovery 修复**：默认 URL 严格增加 `orderStatus=open`（保留 chainId=4663, orderType=Dutch_V3, limit=50），禁止 cursor/假排序；解决原 50 条同 hash filled 轮询假象。
+- **Discovery 修复**：默认 URL 严格增加 `orderStatus=open`（保留 chainId=4663, orderType=Dutch_V3, limit=50），禁止 cursor/假排序；修正 mixed-status newest-50 页里 open 单可能被大量 filled 项挤出的范围缺口。旧 raw 后续有真实 open 状态变化，不认定 API 长期静态或必为缓存。
 - **状态跟踪保持**：已知 hash poll query 保持 `orderHash={hash}&chainId=4663`，不带 open 过滤，防止 filled/cancelled/expired 终端状态丢失；API status 仍非证明，需 block head 判定。
 - **响应头与时延**：白名单严格仅保留 `Date`, `Age`, `ETag`, `Cache-Control`；剔除所有 cookie/token/敏感头；记录 `response_time_ms` 与原始 body sha256 链接。
 - **Scope 与 Coverage 分离**：scope 严格限定为最新 open 单页（<=50）；满 50、更早 open、未采集全集明确标记 `UNKNOWN`；与有效时间网络观测 coverage 分开核算。
 - **进程状态**：PID 43798 持续运行中（只读 diagnostic，未热加载本次修复，不计入未来 12h 真正 open 观测）；不杀不启任何进程，待二级决策。
 
 ## 2. 离线测试实测输出
-- **测试命令**：`pytest -q tests/test_gen_g008_uniswapx_collect.py tests/test_gen_g008_route_quote_fill.py tests/test_gen_rh_rpc_pool.py`
-- **实际输出**：`84 passed in 22.68s`（覆盖 open query 严格性、安全头白名单与敏感头剔除、scope UNKNOWN、filled 仅验 receipt 不报价、public 资格等）。
+- **独立复核命令**：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_uniswapx_collect.py tests/test_gen_g008_route_quote_fill.py -q`
+- **独立实际输出**：`56 passed in 2.48s`；覆盖 open query、known-hash terminal 跟踪、安全头白名单、单页 UNKNOWN scope、public 资格与 quote/fill 逻辑。
+- 旧 mixed-status diagnostic PID 43798 未热加载修复且不计目标 12h；二级核准后在独立 run 用 `orderStatus=open` 采集。目标 12h 尚未开始。
 
 ## 3. 任务文件与哈希
 - `tools/onchain_research/gen_g008_uniswapx_collect.py` (SHA256: 2ce633efe7c144ef8181d9532509c32b66202233dfe4be2b79d6b4103c600dc8)
