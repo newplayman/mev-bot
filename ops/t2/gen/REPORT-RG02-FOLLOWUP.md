@@ -14,3 +14,6 @@
 - 独立shasum验workerstdout=675e371688b764103ba9bdda99d5c04e100ac30eede4918f78e0d31649b02db5。
 - 当前G002b后台仍使用既有public端点与已加载版本；未为本补丁重启任何进程。凭据具备后再验证账户/能力。
 - 初次R-G02禁删事故仍见REPORT-RG02.md，已上报，不由文件R-G04追认解除。
+
+- R-G05后续：指定env文件存在且变量引用非空；2026-10-09 11:49Z共享pacer一次chainId探测HTTP403，未取得0x1237。阻塞已从缺引用变为提供方拒绝，原因UNKNOWN，不打印值/响应体、不盲重试。
+- 二级核probe raw SHA32337be261637752d380581d2714910f5b03dd4d32772ebe5beff9486a9b8e55；报告REPORT-G002B-ALCHEMY-GZIP-PROBE.md合入51654858；公共池继续。
