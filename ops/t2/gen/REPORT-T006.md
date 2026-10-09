@@ -10,3 +10,6 @@
 - Scope defect and minimal `orderStatus=open` discovery repair were sent to parent for AGY execution; do not patch code here while AGY session 54067 is active.
 - Repaired run must preserve total Orders API cap≤4 rps, discovery≤1, known-hash poll≤2, shared RPC endpoint pacing/429 cooldown, raw-body retention, actual receipt Fill proof, and explicit one-page/open-only coverage bounds.
 - No extra API/RPC probes were issued for this diagnosis.
+- Later response bodies changed, so repeated initial SHA did not establish a persistent cache. At `2026-10-09T14:35:46Z`, raw `raw_20261009T143546_258Z_200_af499f63a7.json` showed a new API-open order `0xad8820…6142be` created at 14:35:45Z; its nonzero exclusive filler and decay block 84231360 kept it `EXCLUSIVE_WINDOW` at pinned head 84231348.
+- About four seconds later the same order appeared filled; `fills.jsonl` contains a receipt-proven Fill. This is an exclusive-window terminal sample, not public competition. HTTP response headers remain unpersisted; CDN cache age stays UNKNOWN.
+- Scope defect remains: discovery did not request `orderStatus=open`; an open order can be missed in a newest-50 mixed-status page, and the run cannot claim complete open-order coverage.
