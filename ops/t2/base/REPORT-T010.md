@@ -1,16 +1,20 @@
-[DONE] T-010（只完成受限核验；没有证明 PT/RLP 可达费后正收益）
-证据：公共池第三参数 state override 被接受；匹配 PT 仓位的 Morpho `liquidate` eth_call 返回 `0x`，未取得 repaid/seized 数值。
-候选：PT-USR 当前快照 20 仓、90天清算2笔/清算者2；RLP-USDC 8仓、90天1笔/清算者1；均无可用延迟样本。
-限制：虚拟 USDC balance/allowance 未按已验证 slot 注入；PT→USR 后续变现与 RLP 同链解包、完整 gas/L1费均未知，日净利不估。
-下一步：需核对该 Base Morpho 部署 ABI/返回值并验证 USDC override 布局，再继续可执行清算规模与兑换路径模拟。
+[DONE] T-010 PT 代表仓验证完成；RLP 同链路线仍证据不足。
+结果：Morpho 合约模拟 seized `8.2343584847 PT`、repaid `8.025886 USDC`；同量 PT→SY→USR 后 V3 报价 `0.655145 USDC`，gas 前已亏 `7.370741 USDC`。
+虚拟清算者地址 baseline `balanceOf=0`、`allowance=0`、无 code；slot 9/10 两个 stateDiff marker 分别回读 `1e18`，随后真实 Morpho liquidate 返回64字节。
+判断：PT 路线可模拟且直售为负；RLP-USDC 8仓/90天1笔/1执行地址，但即时 Base 解包入口未知，不判可达盈利。
+限制：跨 eth_call 报价，不代表完整原子 redeem/卖出；L2+L1 gas 未知，不估日收入。
 
-| 市场 / 当前仓 | 清算者与近期历史 | 清算模拟 | 可达卖出 / 费后 |
+| 市场 / 仓位 | 历史执行 | Liquidate 返回 | 可达卖出 / 费前差额 |
 |---|---|---|---|
-| PT-USR-25SEP2025 / USDC；20 | 90天2笔、2地址；30天0；延迟 n=0 | state override 参数成功；匹配快照仓调用返回 `0x`（无 repaid/seized 数值）；不构成金额验证 | PT→SY→USR 预览已有 T008 证据；SY backing、USR→USDC 与 gas 未证；unknown |
-| RLP / USDC；8 | 90天1笔、1地址；30天0；延迟 n=0 | 未模拟 | Base 池此前 quote revert；官方同链解包入口 unknown；费后额 unknown |
+| PT-USR-25SEP2025 / USDC；代表仓 `0x0bD4…4530` | 90天2笔、2个 API 执行地址；30天0；延迟 n=0 | seized `8,234,358,484,719,378,740` PT；repaid `8,025,886` USDC | SY 当前持有 `84,273.757690787959337265` USR；同量 USR→USDC V3 fee 500报价 `655,145` USDC raw；减偿还额为 `−7,370,741` raw USDC（−$7.370741），未扣 gas |
+| RLP / USDC；T009快照8仓 | 90天1笔、1个 API 执行地址；30天0；延迟 n=0 | 未模拟 | 已知 V3 池此前 quoter revert；官方 Base 同链解包入口未知，费后额 unknown |
 
-证据与复现：脚本 `tools/t010_pt_rlp_sim.py`，命令 `python3 tools/t010_pt_rlp_sim.py`；实际输出 `override_support_balanceof: status=success request_id=c0ea0007dd6f48d98a887c3b5a7cad4e provider=base_public`、`pt_liquidate_empty_override: status=success request_id=48a0bcf2e51a425a8fa200a9de1716fb provider=base_publicnode`、`liquidate_return=0x`。初次 liquidate 输入账号与所用抵押余额不匹配，保留 raw/meta 并排除；第二次已匹配 T009 冻结链上仓位。每次响应先写外置 `base-research-data/T-010/R019/{raw,meta}/`。
+方法：真实 Morpho 地址 `0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb` 已由 `tools/t009_chain_checks.py:19` 指定；实际 eth_getCode 非空，PT `market(bytes32)` 返回非零状态。USDC state 布局采用 Circle 官方 [storageSlots.behavior.ts](https://github.com/circlefin/stablecoin-evm/blob/master/test/helpers/storageSlots.behavior.ts)：slot 9 `balanceAndBlacklistStates`，slot 10 `allowed[owner][spender]`。余额和授权只 override 合成 EOA `0x…c0de` 的 mapping 叶子，真实仓位/预言机/市场及 token code 未覆盖。returned tuple 按官方 [Morpho.sol](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol) `liquidate` 返回顺序解码。
 
-物理 RPC begin：16（base_public 8，base_publicnode 8；Alchemy 0；所有 attempt 均有 shared ledger 记录；预算150，连续全池失败未触发）。request IDs：`7d4e8faa0e7c4ea2bd086e46bd4d0ef9,80da0b84d81e4acc8d540c90f305937d,2538a82c215b477e89a983aca20e19d8,8a534decf172438bbe2b38eb679d094e,1e94a0baf3444608a1a0aee9b906c42b,aff879b9af25412cae0046ceb6584490,d0714473fa3e4f7da87b388064a92978,3f42f215f5984b8f83db07e04d841a47,8f0d2b0e00f647bb89ae475b9edf5e44,a7e13e1d0da346cda01655fee2b54608,61414206d12b4d59b6507a62e6a32b6e,c0ea0007dd6f48d98a887c3b5a7cad4e,091eb7e388004d778f12276acdf71a82,1a35f699298243dbbe5168e726b42317,8b4342e92dc14d4792ec4c7b3aedeeef,48a0bcf2e51a425a8fa200a9de1716fb`。
+命令与原始输出：`python3 tools/t010_pt_rlp_sim.py` → `override_controls=PASS baseline_balance=0 baseline_allowance=0 balance_marker=1000000000000000000 allowance_marker=1000000000000000000`；`liquidate_return_bytes=64 seized=8234358484719378740 repaid=8025886`。`python3 tools/t010_pt_exit_probe.py` → `sy_actual_usr_balance_raw=84273757690787959337265`；V3 fee 500/3000/10000 pools 全存在；fee 500 的 actual/half/tenth size quote 为 `655145 / 329826 / 66330` USDC raw。报价与清算为不同 latest 调用，不声称一笔内完成完整 Pendle 路径。
 
-SHA-256: `override_support_balanceof.json` (final) `57b166dd8656a2d79006b119e1fa1d17a44e64f78b7c36223a83219795247de0`; `pt_liquidate_empty_override.json` (final) `91e043ca8a4eaef5bdcea67bf85d81ff9bbcf2bd3db46e95d8835f78c9dc6bd3`; first mismatched-account raw retained as `attempt1_pt_liquidate_mismatched_borrower.json`, SHA-256 `6cda00d2639999dfe06085786725ca5f745b2355c2fe8aa2f5c3d8a6c7771e58`.
+用量：自 T010 首个错误调用起 shared RpcPool 记录 `92 physical begin / 150`，provider `base_public`28、`base_publicnode`37、`base_developer_access`23、`base_tenderly`4；success 86、error 6、Alchemy fallback 0。最初错目标 `0x9d53…1010` 的16次 begin/raw全部保留但排除；真实目标下最初欠余额重试的4个 public eth_call 均 `rpc_error_code_3`，之后把经过 balanceOf/allowance 唯一 marker 验证的模拟额度升至 `1e18`，清算成功。失败响应体未由 RpcPool 暴露，ledger 留物理 IDs；全部成功响应逐个有 raw/meta。
+
+关键 request IDs：Morpho code `ad255d1357084f7ea70d35affd7d29ca`、USDC code `2c55c880cf3c4b46b481def513902a20`、PT market `44d6908a0d3a437a8e09a3084112d56f`、override balance/allowance `a32fb959ad6b492a8c276b2433acd7b2` / `2d2287d849e64fdd9c97a2a5ed051b87`、liquidate `122ab0a1a0b04087ad933b1f2ad61d10`、SY backing `f04a2bb30856483e9040f7a9566fdb51`、actual quote `44af28bcf30249ac8c2420b383a5abda`。成功 raw/meta 在外置 `base-research-data/T-010/R019/`。
+
+Raw SHA-256：liquidate `7d9172b05b87f54823067a3953b58c16570900d1af3fd31e4685967b93732c77`；verified balance control `83044938edbdd4ba69d90d09e604abd669916d0ba592e680cdae4f47b2e6ba94`；verified allowance control `11a7dde7646b5048d0c2d7229e8d42022b3c191b65cfa99154ac83dce5a9581e`；SY backing `4b52d1ff1c251215af03ce206316c4b8c4f3cef5693cd9059df708bd877b6b07`；actual quote `339954a5dbf4e459e043ac6b2447982696af17c99a9820ba1a2e691304ceeab0`。
