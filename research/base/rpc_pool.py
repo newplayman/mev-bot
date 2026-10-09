@@ -678,6 +678,83 @@ class RpcPool:
         return self._rest(url, "uniswapx_base_terminal", "base", "uniswapx_order_terminal",
                           timeout, return_meta=return_meta, rate_limit=0.1)
 
+    def query_morpho_graphql(self, query: str, variables: dict[str, Any] | None = None, *,
+                             timeout: float = 20.0, return_meta: bool = True) -> Any:
+        """Execute one read-only GraphQL query against Morpho's fixed public endpoint."""
+        if not isinstance(query, str) or not query.strip() or len(query.encode("utf-8")) > 64_000:
+            raise ValueError("invalid GraphQL query")
+        if re.search(r"\b(mutation|subscription)\b", query, re.I) or not re.match(r"\s*(query\b|\{)", query):
+            raise ValueError("only GraphQL query operations are allowed")
+        if variables is not None and not isinstance(variables, dict):
+            raise ValueError("GraphQL variables must be an object")
+        endpoint = next((e for e in self.endpoints if e.alias == "morpho_graphql"), None)
+        if endpoint is None:
+            endpoint = Endpoint("morpho_graphql", "base", "https://api.morpho.org/graphql",
+                                transport_kind="rest", monthly_cu_limit=None, rps=0.2,
+                                normal_rps=0.2)
+            self.endpoints.append(endpoint)
+        payload = {"query": query, "variables": variables or {}}
+        with endpoint.lock:
+            self._reserve_rate(endpoint)
+            request_id, attempt_id = self._ledger_event(endpoint, "morpho_graphql_query", "begin")
+            self._record_call(endpoint, "morpho_graphql_query")
+            started = time.monotonic()
+            try:
+                status, headers, raw = self._morpho_graphql_post(payload, timeout)
+                if len(raw) > 20 * 1024 * 1024:
+                    raise ValueError("response exceeds configured size limit")
+                body = json.loads(raw)
+                if not isinstance(body, dict):
+                    raise ValueError("response is not a JSON object")
+                if body.get("errors"):
+                    digest = hashlib.sha256(raw).hexdigest()
+                    self._ledger_event(endpoint, "morpho_graphql_query", "error", "graphql_errors",
+                                       request_id, attempt_id, (time.monotonic()-started)*1000,
+                                       details={"raw_sha256": digest, "http_status": status})
+                    self._write_ledger()
+                    error = RpcCallError("Morpho GraphQL query returned errors")
+                    error.details = {"body": body, "provider": "morpho_graphql", "request_id": request_id,
+                                     "attempt_id": attempt_id, "raw_sha256": digest,
+                                     "http_status": status, "raw_text": raw.decode("utf-8", "replace")}
+                    raise error
+                digest = hashlib.sha256(raw).hexdigest()
+                self._ledger_event(endpoint, "morpho_graphql_query", "success", request_id=request_id,
+                                   attempt_id=attempt_id, latency_ms=(time.monotonic()-started)*1000,
+                                   details={"raw_sha256": digest, "http_status": status})
+                self._write_ledger()
+                result = {"body": body, "provider": "morpho_graphql", "request_id": request_id,
+                          "attempt_id": attempt_id, "raw_sha256": digest, "http_status": status,
+                          "raw_text": raw.decode("utf-8", "replace")}
+                return result if return_meta else body
+            except RpcCallError:
+                raise
+            except Exception as exc:
+                if isinstance(exc, urllib.error.HTTPError):
+                    safe_reason = f"HTTPError_{exc.code}"
+                    if exc.code in (403, 429):
+                        endpoint.failures += 1
+                        self._set_shared_cooldown(endpoint, min(120, 2 ** endpoint.failures))
+                elif isinstance(exc, urllib.error.URLError):
+                    safe_reason = f"URLError_{type(exc.reason).__name__}"
+                else:
+                    safe_reason = type(exc).__name__
+                self._ledger_event(endpoint, "morpho_graphql_query", "error", safe_reason,
+                                   request_id, attempt_id, (time.monotonic()-started)*1000)
+                self._write_ledger()
+                raise RpcCallError(f"Morpho GraphQL failed ({safe_reason})") from None
+
+    get_morpho_graphql = query_morpho_graphql
+
+    @staticmethod
+    def _morpho_graphql_post(payload: dict[str, Any], timeout: float) -> tuple[int, Any, bytes]:
+        data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        request = urllib.request.Request(
+            "https://api.morpho.org/graphql", data=data, method="POST",
+            headers={"Content-Type": "application/json", "Accept": "application/json",
+                     "User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return int(getattr(response, "status", 200)), response.headers, response.read(20 * 1024 * 1024 + 1)
+
     def get_blockscout_logs(self, chain: str, address: str, params: dict[str, Any],
                             *, api: str = "v2", timeout: float = 20.0,
                             return_meta: bool = False) -> Any:
@@ -963,7 +1040,7 @@ class RpcPool:
         if latency_ms is not None:
             row["latency_ms"] = round(latency_ms, 3)
         if details:
-            allowed={"credits_remaining","credits_used","credit_limit","credit_state"}
+            allowed={"credits_remaining","credits_used","credit_limit","credit_state","raw_sha256","http_status"}
             for key,value in details.items():
                 if key in allowed and (value is None or isinstance(value,(int,float,str))): row[key]=value
         path = self.ledger_path.with_suffix(".jsonl")

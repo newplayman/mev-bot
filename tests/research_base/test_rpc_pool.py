@@ -178,6 +178,57 @@ class RpcPoolTests(unittest.TestCase):
             self.assertEqual(events[0]["request_id"],meta["request_id"])
             self.assertEqual(events[0]["attempt_id"],meta["attempt_id"])
 
+    def test_morpho_graphql_query_is_fixed_post_read_only_and_ledgered(self):
+        from urllib.request import Request
+        body=b'{"data":{"__typename":"Query"}}'
+        captured=[]
+        class Response(io.BytesIO):
+            status=200
+            headers={"Content-Type":"application/json"}
+            def __enter__(self): return self
+            def __exit__(self,*_): self.close()
+        def fake_open(req,timeout):
+            captured.append((req,timeout)); return Response(body)
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            with self.assertRaisesRegex(ValueError,"only GraphQL query"):
+                pool.query_morpho_graphql("mutation { nope }")
+            self.assertEqual(captured,[])
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                meta=pool.query_morpho_graphql("query { __typename }",return_meta=True)
+            req=captured[0][0]
+            self.assertIsInstance(req,Request)
+            self.assertEqual(req.full_url,"https://api.morpho.org/graphql")
+            self.assertEqual(req.get_method(),"POST")
+            self.assertEqual(req.get_header("User-agent"),"Mozilla/5.0 base-research/0.1")
+            self.assertEqual(meta["body"],{"data":{"__typename":"Query"}})
+            self.assertEqual(meta["raw_sha256"],__import__("hashlib").sha256(body).hexdigest())
+            events=[json.loads(line) for line in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual([e["outcome"] for e in events],["begin","success"])
+            self.assertEqual(events[0]["request_id"],meta["request_id"])
+            self.assertEqual(events[0]["attempt_id"],meta["attempt_id"])
+            pool.close()
+
+    def test_morpho_graphql_errors_are_ledgered_without_raw_message(self):
+        body=b'{"errors":[{"message":"diagnostic text with sensitive context"}]}'
+        class Response(io.BytesIO):
+            status=200
+            headers={}
+            def __enter__(self): return self
+            def __exit__(self,*_): self.close()
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            with patch("urllib.request.urlopen",return_value=Response(body)):
+                with self.assertRaisesRegex(RpcCallError,"query returned errors"):
+                    pool.query_morpho_graphql("query { __typename }")
+            rows=[json.loads(line) for line in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual([e["outcome"] for e in rows],["begin","error"])
+            self.assertEqual(rows[-1]["reason"],"graphql_errors")
+            self.assertNotIn("diagnostic text",ledger.with_suffix(".jsonl").read_text())
+            pool.close()
+
     def test_blockscout_pro_key_auth_cursor_paging_and_metadata_are_safe(self):
         from email.message import Message
         from urllib.request import Request
