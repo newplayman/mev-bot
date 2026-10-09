@@ -1,0 +1,421 @@
+{
+  "_doc": "Free public RPC pool for evm_arb_census.py. tier 0 = free public, 1 = user key (env var named in 'env', read from ~/.config/mev-research/base_rpc.env or process env; value never printed), 2 = last resort (Alchemy). rps<=3 per endpoint. max_range = initial eth_getLogs block span (learned down on range errors). Endpoints verified by probe 2026-10-09; publicnode/pocket/drpc-anon reject address-less getLogs and are therefore not listed.",
+  "user_agent": "Mozilla/5.0 evm-arb-census/0.1",
+  "llama_chain": {},
+  "chains": {
+    "130": {
+      "name": "unichain",
+      "llama": "unichain",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 1.0,
+      "blockscout": {
+        "url": "https://unichain.blockscout.com/api/v2"
+      },
+      "endpoints": [
+        {
+          "alias": "unichain_official",
+          "url": "https://mainnet.unichain.org",
+          "tier": 0,
+          "rps": 3,
+          "max_range": 10000
+        }
+      ]
+    },
+    "57073": {
+      "name": "ink",
+      "llama": "ink",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 1.0,
+      "blockscout": {
+        "url": "https://explorer.inkonchain.com/api/v2"
+      },
+      "endpoints": [
+        {
+          "alias": "ink_qnd",
+          "url": "https://rpc-qnd.inkonchain.com",
+          "tier": 0,
+          "rps": 3,
+          "max_range": 10000
+        },
+        {
+          "alias": "ink_pocket",
+          "url": "https://ink.api.pocket.network",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "ink_thirdweb",
+          "url": "https://57073.rpc.thirdweb.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 500
+        },
+        {
+          "alias": "ink_gel",
+          "url": "https://rpc-gel.inkonchain.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 500
+        }
+      ]
+    },
+    "33139": {
+      "name": "apechain",
+      "llama": "apechain",
+      "native_price": "coingecko:apecoin",
+      "native_symbol": "APE",
+      "block_time_s": 0.9,
+      "blockscout": {
+        "url": "https://apechain.calderaexplorer.xyz/api/v2"
+      },
+      "endpoints": [
+        {
+          "alias": "ape_official",
+          "url": "https://rpc.apechain.com",
+          "tier": 0,
+          "rps": 3,
+          "max_range": 10000
+        },
+        {
+          "alias": "ape_thirdweb",
+          "url": "https://33139.rpc.thirdweb.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 500
+        }
+      ]
+    },
+    "8453": {
+      "name": "base",
+      "llama": "base",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 2.0,
+      "blockscout": {
+        "url": "https://api.blockscout.com/8453/api/v2",
+        "apikey_env": "BLOCKSCOUT_PRO_API_KEY"
+      },
+      "endpoints": [
+        {
+          "alias": "base_official",
+          "url": "https://mainnet.base.org",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "base_pocket",
+          "url": "https://base.api.pocket.network",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 500
+        },
+        {
+          "alias": "base_1rpc",
+          "url": "https://1rpc.io/base",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 50
+        },
+        {
+          "alias": "base_drpc_key",
+          "env": "RPC_BASE_DRPC_HTTP",
+          "tier": 1,
+          "rps": 3,
+          "max_range": 10000
+        },
+        {
+          "alias": "base_quicknode_key",
+          "env": "RPC_BASE_QUICKNODE_HTTP",
+          "tier": 1,
+          "rps": 3,
+          "max_range": 10000
+        },
+        {
+          "alias": "base_infura_key",
+          "env": "RPC_BASE_INFURA_HTTP",
+          "tier": 1,
+          "rps": 3,
+          "max_range": 10000
+        },
+        {
+          "alias": "base_alchemy_lastresort",
+          "env": "RPC_BASE_ALCHEMY_HTTP",
+          "tier": 2,
+          "rps": 3,
+          "max_range": 2000
+        }
+      ]
+    },
+    "143": {
+      "name": "monad",
+      "llama": "monad",
+      "native_price": "coingecko:monad",
+      "native_symbol": "MON",
+      "block_time_s": 0.3,
+      "endpoints": [
+        {
+          "alias": "monad_onfinality",
+          "url": "https://monad-mainnet.api.onfinality.io/public",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "monad_spidernode",
+          "url": "https://monad-mainnet-rpc.spidernode.net",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "999": {
+      "name": "hyperevm",
+      "llama": "hyperliquid",
+      "native_price": "coingecko:hyperliquid",
+      "native_symbol": "HYPE",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "hyperevm_official",
+          "url": "https://rpc.hyperliquid.xyz/evm",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        },
+        {
+          "alias": "hyperevm_nodeflare",
+          "url": "https://rpc.nodeflare.app/hl/public",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "9745": {
+      "name": "plasma",
+      "llama": "plasma",
+      "native_price": "coingecko:plasma",
+      "native_symbol": "XPL",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "plasma_onfinality",
+          "url": "https://plasma.api.onfinality.io/public",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "146": {
+      "name": "sonic",
+      "llama": "sonic",
+      "native_price": "coingecko:sonic-3",
+      "native_symbol": "S",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "sonic_official",
+          "url": "https://rpc.soniclabs.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "sonic_nodeflare",
+          "url": "https://rpc.nodeflare.app/sonic/public",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "5000": {
+      "name": "mantle",
+      "llama": "mantle",
+      "native_price": "coingecko:mantle",
+      "native_symbol": "MNT",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "mantle_official",
+          "url": "https://rpc.mantle.xyz",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "42220": {
+      "name": "celo",
+      "llama": "celo",
+      "native_price": "coingecko:celo",
+      "native_symbol": "CELO",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "celo_colombia",
+          "url": "https://rpc.celocolombia.org",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "celo_ankr",
+          "url": "https://rpc.ankr.com/celo",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        }
+      ]
+    },
+    "100": {
+      "name": "gnosis",
+      "llama": "xdai",
+      "native_price": "coingecko:xdai",
+      "native_symbol": "xDAI",
+      "block_time_s": 5.0,
+      "endpoints": [
+        {
+          "alias": "gnosis_official",
+          "url": "https://rpc.gnosischain.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "80094": {
+      "name": "berachain",
+      "llama": "berachain",
+      "native_price": "coingecko:berachain-bera",
+      "native_symbol": "BERA",
+      "block_time_s": 2.0,
+      "endpoints": [
+        {
+          "alias": "bera_official",
+          "url": "https://rpc.berachain.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "747474": {
+      "name": "katana",
+      "llama": "katana",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "katana_swiftnodes",
+          "url": "https://rpc.swiftnodes.io/rpc/katana",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        }
+      ]
+    },
+    "4326": {
+      "name": "megaeth",
+      "llama": "megaeth",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 0.01,
+      "endpoints": [
+        {
+          "alias": "megaeth_globalstake",
+          "url": "https://rpc-megaeth-mainnet.globalstake.io",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    },
+    "747": {
+      "name": "flow_evm",
+      "llama": "flow",
+      "native_price": "coingecko:flow",
+      "native_symbol": "FLOW",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "flow_onflow",
+          "url": "https://mainnet.evm.nodes.onflow.org",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        }
+      ]
+    },
+    "5031": {
+      "name": "somnia",
+      "llama": "somnia",
+      "native_price": "coingecko:somnia",
+      "native_symbol": "SOMI",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "somnia_infra",
+          "url": "https://api.infra.mainnet.somnia.network",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        },
+        {
+          "alias": "somnia_ankr",
+          "url": "https://rpc.ankr.com/somnia_mainnet",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 1000
+        }
+      ]
+    },
+    "16661": {
+      "name": "0g",
+      "llama": "0g",
+      "native_price": null,
+      "native_symbol": "A0GI",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "0g_official",
+          "url": "https://evmrpc.0g.ai",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        },
+        {
+          "alias": "0g_thirdweb",
+          "url": "https://16661.rpc.thirdweb.com",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 500
+        }
+      ]
+    },
+    "4217": {
+      "name": "tempo",
+      "llama": "tempo",
+      "native_price": null,
+      "native_symbol": "UNKNOWN",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "tempo_official",
+          "url": "https://rpc.mainnet.tempo.xyz",
+          "tier": 0,
+          "rps": 2,
+          "max_range": 2000
+        }
+      ]
+    }
+  },
+  "_doc_t2c": "T2c added chains (public tier0 only, getlogs_ok from t2a_chains.json). Arc 5042 and World Chain 480 BLOCKED_RPC (no getlogs_ok endpoint without embedded key). native_price null = UNKNOWN USD gas. No blockscout -> run with --no-competition."
+}

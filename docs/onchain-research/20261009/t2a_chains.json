@@ -1,0 +1,1360 @@
+{
+ "generated_for": "T2a",
+ "date": "2026-10-09",
+ "topic0_uniswapv2_swap": "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",
+ "saturated_set": [
+  "Arbitrum",
+  "Avalanche",
+  "BSC",
+  "Base",
+  "Ethereum",
+  "OP Mainnet",
+  "Polygon"
+ ],
+ "chains": [
+  {
+   "chainId": 4663,
+   "name": "Robinhood Chain",
+   "defillama_name": "Robinhood Chain",
+   "stack": "Arbitrum Dedicated Blockchains (Orbit/Nitro not stated)",
+   "ordering": "FCFS (arrival order at sequencer; fees do not affect ordering)",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1244924365.03,
+   "dex_vol_30d": 46295090964.24,
+   "per_chain_cross_check": 44380185967.44998,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "Fables",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.mainnet.chain.robinhood.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://robinhood.rpc.blxrbdn.com",
+     "getlogs_ok": false,
+     "note": "HTTP 403"
+    },
+    {
+     "url": "https://robinhood-rpc.publicnode.com",
+     "getlogs_ok": false,
+     "note": "HTTP 403"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://docs.robinhood.com/chain"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 999,
+   "name": "Hyperliquid L1",
+   "defillama_name": "(not EVM in DefiLlama chains list)",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 335665846.1,
+   "dex_vol_30d": 9896785684.47,
+   "per_chain_cross_check": null,
+   "top_dexes": [
+    {
+     "name": "Hyperliquid Spot Orderbook",
+     "amm_type": "orderbook (not EVM AMM)"
+    },
+    {
+     "name": "Unit",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Project X",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://hyperevm.rpc.sentio.xyz",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://rpc.nodeflare.app/hl/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://rpc.hyperliquid.xyz/evm",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://hyperfoundation.org/"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 143,
+   "name": "Monad",
+   "defillama_name": "Monad",
+   "stack": "EVM-compatible L1 (sub-stack not stated)",
+   "ordering": "UNKNOWN",
+   "block_time_s": 0.3,
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 52717771.86,
+   "dex_vol_30d": 3130770742.16,
+   "per_chain_cross_check": 3129644488.1600003,
+   "top_dexes": [
+    {
+     "name": "Kuru CLOB",
+     "amm_type": "orderbook/CLOB"
+    },
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "Hanji Protocol",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://monad-mainnet.api.onfinality.io/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://monad-mainnet.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://monad-mainnet-rpc.spidernode.net",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://monad.xyz"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 432204,
+   "name": "Dexalot",
+   "defillama_name": "Dexalot",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 81320363.0,
+   "dex_vol_30d": 1471623692.0,
+   "per_chain_cross_check": 1471623692,
+   "top_dexes": [
+    {
+     "name": "Dexalot DEX",
+     "amm_type": "orderbook (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://subnets.avax.network/dexalot/mainnet/rpc",
+     "getlogs_ok": false,
+     "note": "URLError: <urlopen error _ssl.c:1112: The handshake operation timed out>"
+    },
+    {
+     "url": "https://432204.rpc.thirdweb.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://dexalot.com"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 5042,
+   "name": "Arc",
+   "defillama_name": "Arc",
+   "stack": "EVM L1; USDC as native gas (no sub-stack stated)",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 40390461.17,
+   "dex_vol_30d": 1448035505.25,
+   "per_chain_cross_check": 1392740353.7200003,
+   "top_dexes": [
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Aero Lite",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://arc-rpc.publicnode.com",
+     "getlogs_ok": false,
+     "note": "{\"code\": -32701, \"message\": \"Please specify an address in your request or, to remove restrictions, order a dedicated full node here: https://www.allnodes.com/arc/host\"}"
+    },
+    {
+     "url": "https://rpc.beamrpc.com",
+     "getlogs_ok": false,
+     "note": "{\"code\": -32701, \"message\": \"Please specify an address in your request or, to remove restrictions, order a dedicated full node here: https://www.allnodes.com/arc/host\"}"
+    },
+    {
+     "url": "https://rpc.mainnet.arc.io",
+     "getlogs_ok": false,
+     "note": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self signed certificate (_ssl.c:1129)>"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://www.arc.io/"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 130,
+   "name": "Unichain",
+   "defillama_name": "Unichain",
+   "stack": "Superchain (OP Stack implied, not named explicitly)",
+   "ordering": "UNKNOWN",
+   "block_time_s": "200ms sub-blocks; full block time UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 16744344.15,
+   "dex_vol_30d": 345468642.96,
+   "per_chain_cross_check": 345409130.75,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "Velodrome V3",
+     "amm_type": "CL (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/unichain/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://mainnet.unichain.org",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://unichain.api.onfinality.io/public",
+     "getlogs_ok": false,
+     "note": "HTTP 429"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://unichain.org"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 9745,
+   "name": "Plasma",
+   "defillama_name": "Plasma",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 6775674.0,
+   "dex_vol_30d": 285631009.89,
+   "per_chain_cross_check": 285631009.89,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Fluid DEX",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Curve DEX",
+     "amm_type": "Curve"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/plasma/public",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://plasma.drpc.org",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://plasma.api.onfinality.io/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://plasma.to (301 to https://www.plasma.org/, not fetched)"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 97477,
+   "name": "Doma",
+   "defillama_name": "Doma",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 4527263.0,
+   "dex_vol_30d": 139954323.0,
+   "per_chain_cross_check": 139954323,
+   "top_dexes": [
+    {
+     "name": "Doma DEX V3",
+     "amm_type": "UniV3 (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://doma.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://rpc.doma.xyz",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 100,
+   "name": "Gnosis",
+   "defillama_name": "Gnosis",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 6061075.66,
+   "dex_vol_30d": 129152670.27,
+   "per_chain_cross_check": 129152670.27,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Curve DEX",
+     "amm_type": "Curve"
+    },
+    {
+     "name": "Gnosis Pay",
+     "amm_type": "non-DEX"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.gnosischain.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://xdai-archive.blockscout.com",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://gnosis-public.nodies.app",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 295,
+   "name": "Hedera",
+   "defillama_name": "Hedera",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1582230.0,
+   "dex_vol_30d": 109915028.33,
+   "per_chain_cross_check": 109915028.33,
+   "top_dexes": [
+    {
+     "name": "SaucerSwap V2",
+     "amm_type": "UniV2 (name)"
+    },
+    {
+     "name": "SaucerSwap V1",
+     "amm_type": "UniV2 (name)"
+    },
+    {
+     "name": "HbarSuite",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://hedera.linkpool.pro",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://mainnet.hedera.api.hgraph.io/rpc",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://mainnet.hashio.io/api",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 57073,
+   "name": "Ink",
+   "defillama_name": "Ink",
+   "stack": "OP Stack",
+   "ordering": "UNKNOWN",
+   "block_time_s": 1,
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 5190279.0,
+   "dex_vol_30d": 102187810.39,
+   "per_chain_cross_check": 100880048.39,
+   "top_dexes": [
+    {
+     "name": "Velodrome V3",
+     "amm_type": "CL (name)"
+    },
+    {
+     "name": "Nado Spot",
+     "amm_type": "orderbook (name)"
+    },
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/ink/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://rpc-gel.inkonchain.com",
+     "getlogs_ok": false,
+     "note": "URLError: <urlopen error EOF occurred in violation of protocol (_ssl.c:1129)>"
+    },
+    {
+     "url": "https://rpc-qnd.inkonchain.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://inkonchain.com"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 5000,
+   "name": "Mantle",
+   "defillama_name": "Mantle",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1746303.31,
+   "dex_vol_30d": 96403772.25,
+   "per_chain_cross_check": 96403772.25,
+   "top_dexes": [
+    {
+     "name": "Fluxion Network",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Agni Finance",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "Merchant Moe Liquidity Book",
+     "amm_type": "DLMM/LB"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/mantle/public",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://rpc.mantle.xyz",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://mantle-mainnet.public.blastapi.io",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://mantle.xyz"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 25,
+   "name": "Cronos",
+   "defillama_name": "Cronos",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 3796305.06,
+   "dex_vol_30d": 83058233.95,
+   "per_chain_cross_check": 83058233.95,
+   "top_dexes": [
+    {
+     "name": "VVS Standard",
+     "amm_type": "UniV2 (name)"
+    },
+    {
+     "name": "VVS Flawless",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Fulcrom AMM",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/cronos/public",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://evm.cronos.org",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://cronos-rpc.elk.finance",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 36900,
+   "name": "ADI",
+   "defillama_name": "ADI",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 6955548.0,
+   "dex_vol_30d": 75267926.0,
+   "per_chain_cross_check": 75267926,
+   "top_dexes": [
+    {
+     "name": "PredictStreet",
+     "amm_type": "prediction market (non-AMM)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://adi.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://rpc.adifoundation.ai",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 42220,
+   "name": "Celo",
+   "defillama_name": "Celo",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 2272578.88,
+   "dex_vol_30d": 60646567.96,
+   "per_chain_cross_check": 60646567.96000001,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Textile FX",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Velodrome V3",
+     "amm_type": "CL (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://forno.celo.org",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://rpc.celocolombia.org",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://rpc.ankr.com/celo",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 4217,
+   "name": "Tempo",
+   "defillama_name": "Tempo",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 322659.39,
+   "dex_vol_30d": 50319768.46,
+   "per_chain_cross_check": 50319768.46,
+   "top_dexes": [
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "Tempo Stablecoin Dex",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Uniswap V2",
+     "amm_type": "UniV2"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://tempo-mainnet.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://rpc.mainnet.tempo.xyz",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://tempo.xyz"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 146,
+   "name": "Sonic",
+   "defillama_name": "Sonic",
+   "stack": "EVM L1 (Fantom lineage / OP Stack not stated)",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1628328.53,
+   "dex_vol_30d": 47812479.62,
+   "per_chain_cross_check": 47812479.61999999,
+   "top_dexes": [
+    {
+     "name": "Shadow Exchange CLMM",
+     "amm_type": "CL (name)"
+    },
+    {
+     "name": "Metropolis DLMM",
+     "amm_type": "DLMM"
+    },
+    {
+     "name": "SwapX Algebra",
+     "amm_type": "Algebra"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.nodeflare.app/sonic/public",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://rpc.soniclabs.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://sonic.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://soniclabs.com"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 2741,
+   "name": "Abstract",
+   "defillama_name": "Abstract",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1411331.0,
+   "dex_vol_30d": 30990020.73,
+   "per_chain_cross_check": 30990020.729999997,
+   "top_dexes": [],
+   "rpcs": [],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 80094,
+   "name": "Berachain",
+   "defillama_name": "Berachain",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1091087.78,
+   "dex_vol_30d": 25034622.39,
+   "per_chain_cross_check": 25034622.38999999,
+   "top_dexes": [
+    {
+     "name": "Kodiak V3",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "BrownFi V3",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "BEX",
+     "amm_type": "Balancer (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.berachain.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://berachain-rpc.publicnode.com",
+     "getlogs_ok": false,
+     "note": "{\"code\": -32701, \"message\": \"Please specify an address in your request or, to remove restrictions, order a dedicated full node here: https://www.allnodes.com/bera/host\"}"
+    },
+    {
+     "url": "https://berachain.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 2020,
+   "name": "Ronin",
+   "defillama_name": "Ronin",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 772764.0,
+   "dex_vol_30d": 20213416.0,
+   "per_chain_cross_check": 20213416,
+   "top_dexes": [
+    {
+     "name": "Katana DEX",
+     "amm_type": "UniV2 (name)"
+    },
+    {
+     "name": "Katana DEX V3",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "Sweep n Flip",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://ronin.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://ronin-mainnet.gateway.tatum.io",
+     "getlogs_ok": false,
+     "note": "{\"code\": -16412, \"message\": \"Requested range is over limit of 100\"}"
+    },
+    {
+     "url": "https://api-ronin-mainnet.n.dwellir.com/2ccf18bf-2916-4198-8856-42172854353c",
+     "getlogs_ok": false,
+     "note": "HTTP 403"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 16661,
+   "name": "0G",
+   "defillama_name": "0G",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 545348.43,
+   "dex_vol_30d": 19684036.34,
+   "per_chain_cross_check": 19684036.340000004,
+   "top_dexes": [
+    {
+     "name": "Zia",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Bond",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://evmrpc.0g.ai",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://16661.rpc.thirdweb.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 747474,
+   "name": "Katana",
+   "defillama_name": "Katana",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 1159401.0,
+   "dex_vol_30d": 18198512.0,
+   "per_chain_cross_check": 18198512,
+   "top_dexes": [
+    {
+     "name": "SushiSwap V3",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "Spectra V2",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "NOXA DEX V3",
+     "amm_type": "UniV3 (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://katana.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://rpc.swiftnodes.io/rpc/katana",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://katana.rpc.sentio.xyz",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://katana.network"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 4326,
+   "name": "MegaETH",
+   "defillama_name": "MegaETH",
+   "stack": "Settles on Ethereum (sub-stack not stated)",
+   "ordering": "UNKNOWN",
+   "block_time_s": "<0.01s (page claim)",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 593109.95,
+   "dex_vol_30d": 17046257.66,
+   "per_chain_cross_check": 17023906.279999994,
+   "top_dexes": [
+    {
+     "name": "Kumbaya",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "Monster",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Canonic",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc-megaeth-mainnet.globalstake.io",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://megaeth.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://megaeth.rpc.sentio.xyz",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://megaeth.com"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 747,
+   "name": "Flow EVM",
+   "defillama_name": "(not EVM in DefiLlama chains list)",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 599734.0,
+   "dex_vol_30d": 16668059.0,
+   "per_chain_cross_check": null,
+   "top_dexes": [
+    {
+     "name": "FlowSwap V3",
+     "amm_type": "UniV3 (name)"
+    },
+    {
+     "name": "KittyPunch StableKitty",
+     "amm_type": "StableSwap (name)"
+    },
+    {
+     "name": "KittyPunch PunchSwap",
+     "amm_type": "UniV2 (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://mainnet.evm.nodes.onflow.org",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://flow-mainnet.gateway.tatum.io",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 5031,
+   "name": "Somnia",
+   "defillama_name": "Somnia",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 521418.0,
+   "dex_vol_30d": 15922652.7,
+   "per_chain_cross_check": 15228874.7,
+   "top_dexes": [
+    {
+     "name": "dreamDEX",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "MEV-X Homelander",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Quickswap V4",
+     "amm_type": "Algebra (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://somnia-rpc.publicnode.com",
+     "getlogs_ok": false,
+     "note": "{\"code\": -32701, \"message\": \"Please specify an address in your request or, to remove restrictions, order a dedicated full node here: https://www.allnodes.com/somnia/host\"}"
+    },
+    {
+     "url": "https://api.infra.mainnet.somnia.network",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://rpc.ankr.com/somnia_mainnet",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 480,
+   "name": "World Chain",
+   "defillama_name": "World Chain",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 682341.82,
+   "dex_vol_30d": 14967264.97,
+   "per_chain_cross_check": 14967264.969999999,
+   "top_dexes": [
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    },
+    {
+     "name": "Uniswap V4",
+     "amm_type": "UniV4"
+    },
+    {
+     "name": "X3X",
+     "amm_type": "UNKNOWN"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://worldchain-mainnet.g.alchemy.com/public",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    },
+    {
+     "url": "https://worldchain-mainnet.gateway.tenderly.co",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://sparkling-autumn-dinghy.worldchain-mainnet.quiknode.pro",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://world.org/world-chain"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 324,
+   "name": "ZKsync Era",
+   "defillama_name": "ZKsync Era",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 626038.98,
+   "dex_vol_30d": 13784143.01,
+   "per_chain_cross_check": 13784143.009999998,
+   "top_dexes": [
+    {
+     "name": "SyncSwap",
+     "amm_type": "UniV2-style (name)"
+    },
+    {
+     "name": "Maverick V1",
+     "amm_type": "Maverick"
+    },
+    {
+     "name": "Uniswap V3",
+     "amm_type": "UniV3"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://mainnet.era.zksync.io",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://li-fi-redirect.intustechno.workers.dev/rpc",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 33139,
+   "name": "ApeChain",
+   "defillama_name": "ApeChain",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 214009.0,
+   "dex_vol_30d": 7240592.85,
+   "per_chain_cross_check": 7240592.85,
+   "top_dexes": [
+    {
+     "name": "Ape Church",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Camelot V3",
+     "amm_type": "Algebra (name)"
+    },
+    {
+     "name": "Camelot V2",
+     "amm_type": "UniV2 (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://rpc.apechain.com",
+     "getlogs_ok": true,
+     "note": "ok"
+    },
+    {
+     "url": "https://apechain.drpc.org",
+     "getlogs_ok": false,
+     "note": "HTTP 400"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://apechain.com"
+   ],
+   "saturated_reference": false
+  },
+  {
+   "chainId": 98866,
+   "name": "Plume Mainnet",
+   "defillama_name": "Plume Mainnet",
+   "stack": "UNKNOWN",
+   "ordering": "UNKNOWN",
+   "block_time_s": "UNKNOWN",
+   "launch_date": "UNKNOWN",
+   "dex_vol_24h": 11577.0,
+   "dex_vol_30d": 2879411.52,
+   "per_chain_cross_check": 2879411.52,
+   "top_dexes": [
+    {
+     "name": "Dinari",
+     "amm_type": "UNKNOWN"
+    },
+    {
+     "name": "Rooster Protocol V2",
+     "amm_type": "UniV2 (name)"
+    },
+    {
+     "name": "Camelot V3",
+     "amm_type": "Algebra (name)"
+    }
+   ],
+   "rpcs": [
+    {
+     "url": "https://plume.drpc.org",
+     "getlogs_ok": false,
+     "note": "eth_blockNumber failed; getLogs skipped"
+    },
+    {
+     "url": "https://plume-mainnet.gateway.tatum.io",
+     "getlogs_ok": false,
+     "note": "{\"code\": -16412, \"message\": \"Requested range is over limit of 100\"}"
+    },
+    {
+     "url": "https://rpc.plume.org",
+     "getlogs_ok": true,
+     "note": "ok"
+    }
+   ],
+   "sources": [
+    "https://api.llama.fi/v2/chains",
+    "https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+    "https://chainlist.org/rpcs.json",
+    "https://plume.org"
+   ],
+   "saturated_reference": false
+  }
+ ]
+}
