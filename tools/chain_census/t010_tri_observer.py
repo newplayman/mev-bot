@@ -349,8 +349,20 @@ def counterexample_standard_v3_uint8_truncation(fee_protocol_ramses: int = 50000
 MAX_TARGET_ROUTES = 3
 KNOWN_EXPLICIT_FACTORIES = frozenset({
     "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",  # Explicit Standard Uniswap V3 Factory
-    "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",  # Ramses V3 Factory
+    "0xaaa20d08e59f6561f242b08513d36266c5a29415",  # Verified Ramses Factory
+    "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",  # Ramses V3 CL Factory
 })
+
+
+def is_valid_hex42_address(addr: Any) -> bool:
+    if not isinstance(addr, str) or len(addr) != 42 or not addr.startswith("0x"):
+        return False
+    hex_body = addr[2:]
+    if any(c not in "0123456789abcdefABCDEF" for c in hex_body):
+        return False
+    if hex_body.lower() == "0" * 40:
+        return False
+    return True
 
 
 class TargetConfigError(ValueError):
@@ -470,8 +482,8 @@ def load_and_validate_target_config(
 
         token_loop = []
         for t in raw_tokens:
-            if not isinstance(t, str) or not t.startswith("0x") or len(t) != 42:
-                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid token address '{t}' in route '{rid}'")
+            if not is_valid_hex42_address(t):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid or zero token address '{t}' in route '{rid}'")
             token_loop.append(t.lower())
 
         if len(set(token_loop)) != 3:
@@ -492,15 +504,15 @@ def load_and_validate_target_config(
         for p_idx, p_raw in enumerate(raw_pools):
             if not isinstance(p_raw, dict):
                 raise TargetConfigError(f"TYPED_UNSUPPORTED: pool {p_idx} in route '{rid}' must be a dict")
-            for required_f in ("address", "token0", "token1", "fee", "factory"):
+            for required_f in ("address", "token0", "token1", "fee", "factory", "abi_type"):
                 if required_f not in p_raw:
                     raise TargetConfigError(
                         f"TYPED_UNSUPPORTED: pool {p_idx} in route '{rid}' missing '{required_f}'"
                     )
 
             p_addr = str(p_raw["address"]).lower()
-            if not p_addr.startswith("0x") or len(p_addr) != 42:
-                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid pool address '{p_addr}'")
+            if not is_valid_hex42_address(p_addr):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid or zero pool address '{p_addr}'")
             if p_addr in seen_pools_in_route:
                 raise TargetConfigError(
                     f"DUPLICATE_POOL_ADDRESS_IN_ROUTE: pool '{p_addr}' duplicated in route '{rid}'"
@@ -509,13 +521,17 @@ def load_and_validate_target_config(
 
             t0 = str(p_raw["token0"]).lower()
             t1 = str(p_raw["token1"]).lower()
-            if not (t0.startswith("0x") and len(t0) == 42 and t1.startswith("0x") and len(t1) == 42):
-                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid token0/token1 address in pool '{p_addr}'")
+            if not (is_valid_hex42_address(t0) and is_valid_hex42_address(t1)):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid or zero token0/token1 address in pool '{p_addr}'")
             if t0 == t1:
                 raise TargetConfigError(f"TYPED_UNSUPPORTED: pool '{p_addr}' token0 == token1")
 
             fee = p_raw["fee"]
-            if isinstance(fee, bool) or not isinstance(fee, int):
+            if isinstance(fee, bool):
+                raise TargetConfigError(
+                    f"TYPED_UNSUPPORTED: fee in pool '{p_addr}' cannot be boolean"
+                )
+            if not isinstance(fee, int):
                 raise TargetConfigError(
                     f"INVALID_POOL_FEE: fee in pool '{p_addr}' must be integer, got {type(fee).__name__}"
                 )
@@ -523,20 +539,23 @@ def load_and_validate_target_config(
                 raise TargetConfigError(f"INVALID_POOL_FEE: fee {fee} in pool '{p_addr}' out of bounds (0, 1000000]")
 
             factory = str(p_raw["factory"]).lower()
-            if not (factory.startswith("0x") and len(factory) == 42):
-                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid factory address in pool '{p_addr}'")
+            if not is_valid_hex42_address(factory):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid or zero factory address in pool '{p_addr}'")
             if factory not in KNOWN_EXPLICIT_FACTORIES:
                 raise TargetConfigError(f"UNKNOWN_FACTORY: pool '{p_addr}' has unknown factory '{factory}'")
 
             ts = p_raw.get("tick_spacing")
             if ts is not None:
-                if isinstance(ts, bool) or not isinstance(ts, int) or ts <= 0:
+                if isinstance(ts, bool):
+                    raise TargetConfigError(f"TYPED_UNSUPPORTED: tick_spacing in pool '{p_addr}' cannot be boolean")
+                if not isinstance(ts, int) or ts <= 0:
                     raise TargetConfigError(f"TYPED_UNSUPPORTED: tick_spacing in pool '{p_addr}' must be positive int")
             else:
                 fee_to_ts = {100: 1, 500: 10, 3000: 60, 10000: 200}
                 ts = fee_to_ts.get(fee, 60)
 
-            abi_type = str(p_raw.get("abi_type", "standard_v3")).lower()
+            # 禁止默认兜底新 ABI 型：必须显式且严格为已核验类型
+            abi_type = str(p_raw["abi_type"]).lower()
             if abi_type not in {"standard_v3", "ramses_uint24"}:
                 raise TargetConfigError(f"TYPED_UNSUPPORTED: unsupported abi_type '{abi_type}' in pool '{p_addr}'")
 
@@ -687,6 +706,9 @@ class SizeQuoteResult:
     size_input: int
     forward_quote: DirectionQuote
     reverse_quote: DirectionQuote
+    route_id: str = "default_ramses_top1"
+    unique_id_forward: Optional[str] = None
+    unique_id_reverse: Optional[str] = None
 
 
 @dataclass
@@ -701,6 +723,8 @@ class BlockQuoteResult:
     head_received_time_wall: float = 0.0
     evaluation_start_time_wall: float = 0.0
     consumer_lag_s: float = 0.0
+    route_quotes: Dict[str, List[SizeQuoteResult]] = field(default_factory=dict)
+    flat_evaluations: List[Dict[str, Any]] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -1016,68 +1040,189 @@ def verify_consecutive_chain(blocks: List[BlockState]) -> Dict[str, Any]:
 def evaluate_consecutive_block_plan(
     blocks: List[BlockState],
     sizes: List[int],
+    target_routes: Optional[List[TargetRouteSpec]] = None,
 ) -> Dict[str, Any]:
     """
     在连续状态上评估相同有限金额计划两方向毛利是否保留。
     规则：
     - 填单/gas/税未知就未知，不以 spot 正或 n0 冒捕获 EV；
     - 100–250ms 仅实际测得延迟对齐才能判，否则 CIUnknown；
-    - 连续样本数 n < 5 标 DEGENERATE 并排除出总判。
+    - 连续样本数 n < 5 标 DEGENERATE 并排除出总判；
+    - 若传入 target_routes，所有 <= 3 条 routes 真正独立评估，分母与连续 pair 独立，绝不混淆多路线利润。
     """
     chain_audit = verify_consecutive_chain(blocks)
-    block_evals: List[BlockQuoteResult] = []
-
-    for b in blocks:
-        quotes_for_b: List[SizeQuoteResult] = []
-        for s in sizes:
-            fwd = quote_three_pool_cycle(b.pools, "FORWARD", s)
-            rev = quote_three_pool_cycle(b.pools, "REVERSE", s)
-            quotes_for_b.append(SizeQuoteResult(
-                size_input=s,
-                forward_quote=fwd,
-                reverse_quote=rev,
-            ))
-        block_evals.append(BlockQuoteResult(
-            block_number=b.block_number,
-            block_hash=b.block_hash,
-            parent_hash=b.parent_hash,
-            quotes=quotes_for_b,
-            completed_time_wall=b.sample_finished_time_wall,
-            arrived_time_wall=b.sample_arrived_time_wall,
-            consumer_lag_ms=b.consumer_lag_ms,
-            head_received_time_wall=b.head_received_time_wall,
-            evaluation_start_time_wall=b.evaluation_start_time_wall,
-            consumer_lag_s=b.consumer_lag_s,
-        ))
-
-    # 分析连续状态之间毛利符号与金额的保留情况
     n_blocks = len(blocks)
     is_degenerate = (n_blocks < 5)
     degeneracy_status = "DEGENERATE" if is_degenerate else "SUFFICIENT_SAMPLE"
     degeneracy_reason = f"CONSECUTIVE_BLOCK_COUNT={n_blocks} < MIN_SAMPLE_SIZE_5" if is_degenerate else None
 
-    # 对比连续区块
-    retained_analysis = []
-    if n_blocks >= 2:
-        for s_idx, s in enumerate(sizes):
-            fwd_profits = [be.quotes[s_idx].forward_quote.gross_profit for be in block_evals]
-            rev_profits = [be.quotes[s_idx].reverse_quote.gross_profit for be in block_evals]
+    routes_to_eval = target_routes if target_routes else [None]
+    per_route_evaluation: Dict[str, Any] = {}
 
-            fwd_all_negative = all(p is not None and p < 0 for p in fwd_profits)
-            fwd_has_unknown = any(p is None for p in fwd_profits)
-            rev_all_negative = all(p is not None and p < 0 for p in rev_profits)
-            rev_has_unknown = any(p is None for p in rev_profits)
+    for r_spec in routes_to_eval:
+        r_id = r_spec.route_id if r_spec else "default_ramses_top1"
+        block_evals: List[BlockQuoteResult] = []
 
-            retained_analysis.append({
-                "size": s,
-                "forward_profits": fwd_profits,
-                "reverse_profits": rev_profits,
-                "forward_retained_negative": fwd_all_negative,
-                "forward_has_unknown": fwd_has_unknown,
-                "reverse_retained_negative": rev_all_negative,
-                "reverse_has_unknown": rev_has_unknown,
-                "included_in_total_judgment": n_blocks >= 5,
-            })
+        for b in blocks:
+            quotes_for_b: List[SizeQuoteResult] = []
+            for s in sizes:
+                if r_spec is not None:
+                    fwd = quote_three_pool_cycle(b.pools, "FORWARD", s, route_spec=r_spec)
+                    rev = quote_three_pool_cycle(b.pools, "REVERSE", s, route_spec=r_spec)
+                else:
+                    fwd = quote_three_pool_cycle(b.pools, "FORWARD", s)
+                    rev = quote_three_pool_cycle(b.pools, "REVERSE", s)
+                quotes_for_b.append(SizeQuoteResult(
+                    size_input=s,
+                    forward_quote=fwd,
+                    reverse_quote=rev,
+                    route_id=r_id,
+                ))
+            block_evals.append(BlockQuoteResult(
+                block_number=b.block_number,
+                block_hash=b.block_hash,
+                parent_hash=b.parent_hash,
+                quotes=quotes_for_b,
+                completed_time_wall=b.sample_finished_time_wall,
+                arrived_time_wall=b.sample_arrived_time_wall,
+                consumer_lag_ms=b.consumer_lag_ms,
+                head_received_time_wall=b.head_received_time_wall,
+                evaluation_start_time_wall=b.evaluation_start_time_wall,
+                consumer_lag_s=b.consumer_lag_s,
+            ))
+
+        r_retained_analysis = []
+        if n_blocks >= 2:
+            for s_idx, s in enumerate(sizes):
+                fwd_profits = [be.quotes[s_idx].forward_quote.gross_profit for be in block_evals]
+                rev_profits = [be.quotes[s_idx].reverse_quote.gross_profit for be in block_evals]
+
+                fwd_all_negative = all(p is not None and p < 0 for p in fwd_profits)
+                fwd_has_unknown = any(p is None for p in fwd_profits)
+                rev_all_negative = all(p is not None and p < 0 for p in rev_profits)
+                rev_has_unknown = any(p is None for p in rev_profits)
+
+                r_retained_analysis.append({
+                    "size": s,
+                    "forward_profits": fwd_profits,
+                    "reverse_profits": rev_profits,
+                    "forward_retained_negative": fwd_all_negative,
+                    "forward_has_unknown": fwd_has_unknown,
+                    "reverse_retained_negative": rev_all_negative,
+                    "reverse_has_unknown": rev_has_unknown,
+                    "included_in_total_judgment": n_blocks >= 5,
+                })
+
+        r_gross_opportunity_windows = []
+        r_longest_positive_runs = []
+        for s_idx, size in enumerate(sizes):
+            for direction in ("FORWARD", "REVERSE"):
+                route_quotes = [
+                    be.quotes[s_idx].forward_quote if direction == "FORWARD" else be.quotes[s_idx].reverse_quote
+                    for be in block_evals
+                ]
+                positive = [q.status == "SUCCESS" and q.gross_profit is not None and q.gross_profit > 0
+                            for q in route_quotes]
+                for i in range(max(0, len(block_evals) - 1)):
+                    pair_continuous = (
+                        block_evals[i + 1].block_number == block_evals[i].block_number + 1
+                        and block_evals[i + 1].parent_hash.lower() == block_evals[i].block_hash.lower()
+                    )
+                    if pair_continuous and positive[i] and positive[i + 1]:
+                        r_gross_opportunity_windows.append({
+                            "from_block": block_evals[i].block_number,
+                            "to_block": block_evals[i + 1].block_number,
+                            "from_hash": block_evals[i].block_hash,
+                            "to_hash": block_evals[i + 1].block_hash,
+                            "input_size": size,
+                            "direction": direction,
+                            "from_gross": route_quotes[i].gross_profit,
+                            "to_gross": route_quotes[i + 1].gross_profit,
+                        })
+                current_run = best_run = 0
+                for i, is_positive in enumerate(positive):
+                    if i > 0 and not (
+                        block_evals[i].block_number == block_evals[i - 1].block_number + 1
+                        and block_evals[i].parent_hash.lower() == block_evals[i - 1].block_hash.lower()
+                    ):
+                        current_run = 0
+                    current_run = current_run + 1 if is_positive else 0
+                    best_run = max(best_run, current_run)
+                r_longest_positive_runs.append({
+                    "input_size": size,
+                    "direction": direction,
+                    "longest_consecutive_positive_blocks": best_run,
+                    "sampled_blocks": len(block_evals),
+                })
+
+        r_profitable_count = sum(
+            1 for r in r_retained_analysis
+            if (any(p is not None and p > 0 for p in r["forward_profits"]) or
+                any(p is not None and p > 0 for p in r["reverse_profits"]))
+        )
+        r_negative_retained_count = sum(
+            1 for r in r_retained_analysis
+            if r["forward_retained_negative"] or r["reverse_retained_negative"]
+        )
+        r_unknown_count = sum(
+            1 for r in r_retained_analysis
+            if r["forward_has_unknown"] or r["reverse_has_unknown"]
+        )
+
+        r_block_evals_serialized = [
+            {
+                "block_number": be.block_number,
+                "block_hash": be.block_hash,
+                "parent_hash": be.parent_hash,
+                "completed_time_wall": be.completed_time_wall,
+                "arrived_time_wall": be.arrived_time_wall,
+                "consumer_lag_ms": be.consumer_lag_ms,
+                "head_received_time_wall": be.head_received_time_wall,
+                "evaluation_start_time_wall": be.evaluation_start_time_wall,
+                "consumer_lag_s": be.consumer_lag_s,
+                "quotes": [
+                    {
+                        "size_input": sq.size_input,
+                        "forward_status": sq.forward_quote.status,
+                        "forward_gross_profit": sq.forward_quote.gross_profit,
+                        "reverse_status": sq.reverse_quote.status,
+                        "reverse_gross_profit": sq.reverse_quote.gross_profit,
+                        "route_id": sq.route_id,
+                    }
+                    for sq in be.quotes
+                ],
+            }
+            for be in block_evals
+        ]
+
+        per_route_evaluation[r_id] = {
+            "route_id": r_id,
+            "continuous_pair_denominator": max(0, n_blocks - 1),
+            "retained_analysis": r_retained_analysis,
+            "profitable_count": r_profitable_count,
+            "negative_retained_count": r_negative_retained_count,
+            "unknown_count": r_unknown_count,
+            "our_expected_ev": "Unknown",
+            "gross_opportunity_persistence": {
+                "definition": "Adjacent sampled blocks, same input size and direction, both route statuses SUCCESS and gross_profit > 0.",
+                "adjacent_positive_pair_count": len(r_gross_opportunity_windows),
+                "adjacent_positive_pairs": r_gross_opportunity_windows,
+                "longest_positive_runs": r_longest_positive_runs,
+                "net_profit_verdict": "UNKNOWN_COSTS_NOT_INCLUDED",
+            },
+            "block_evals": r_block_evals_serialized,
+            "_raw_block_evals": block_evals,
+        }
+
+    # Primary route evaluation used for backwards compatibility
+    primary_id = routes_to_eval[0].route_id if routes_to_eval[0] else "default_ramses_top1"
+    primary_eval = per_route_evaluation[primary_id]
+    retained_analysis = primary_eval["retained_analysis"]
+    gross_opportunity_windows = primary_eval["gross_opportunity_persistence"]["adjacent_positive_pairs"]
+    longest_positive_runs = primary_eval["gross_opportunity_persistence"]["longest_positive_runs"]
+    block_evals = primary_eval["_raw_block_evals"]
+    for p_val in per_route_evaluation.values():
+        p_val.pop("_raw_block_evals", None)
 
     measured_latency_ms = [
         float(b.capture_latency_ms) for b in blocks
@@ -1099,52 +1244,6 @@ def evaluate_consecutive_block_plan(
         )
     else:
         capture_100_250ms_reason = "无法折算，原因是没有实测并与报价头对齐的延迟观测，aligned_latency_n=0"
-
-    # Gross-only persistence diagnostic.  It deliberately does not imply a
-    # fill, gas-adjusted result, or net opportunity.  A pair counts only when
-    # the same size/direction is SUCCESS and gross-positive on both adjacent
-    # samples; chain continuity is reported independently above.
-    gross_opportunity_windows = []
-    longest_positive_runs = []
-    for s_idx, size in enumerate(sizes):
-        for direction in ("FORWARD", "REVERSE"):
-            route_quotes = [
-                be.quotes[s_idx].forward_quote if direction == "FORWARD" else be.quotes[s_idx].reverse_quote
-                for be in block_evals
-            ]
-            positive = [q.status == "SUCCESS" and q.gross_profit is not None and q.gross_profit > 0
-                        for q in route_quotes]
-            for i in range(max(0, len(block_evals) - 1)):
-                pair_continuous = (
-                    block_evals[i + 1].block_number == block_evals[i].block_number + 1
-                    and block_evals[i + 1].parent_hash.lower() == block_evals[i].block_hash.lower()
-                )
-                if pair_continuous and positive[i] and positive[i + 1]:
-                    gross_opportunity_windows.append({
-                        "from_block": block_evals[i].block_number,
-                        "to_block": block_evals[i + 1].block_number,
-                        "from_hash": block_evals[i].block_hash,
-                        "to_hash": block_evals[i + 1].block_hash,
-                        "input_size": size,
-                        "direction": direction,
-                        "from_gross": route_quotes[i].gross_profit,
-                        "to_gross": route_quotes[i + 1].gross_profit,
-                    })
-            current_run = best_run = 0
-            for i, is_positive in enumerate(positive):
-                if i > 0 and not (
-                    block_evals[i].block_number == block_evals[i - 1].block_number + 1
-                    and block_evals[i].parent_hash.lower() == block_evals[i - 1].block_hash.lower()
-                ):
-                    current_run = 0
-                current_run = current_run + 1 if is_positive else 0
-                best_run = max(best_run, current_run)
-            longest_positive_runs.append({
-                "input_size": size,
-                "direction": direction,
-                "longest_consecutive_positive_blocks": best_run,
-                "sampled_blocks": len(block_evals),
-            })
 
     verdict = (
         f"CONSECUTIVE_EVAL_STATUS={'VALID' if chain_audit['is_continuous'] else 'CHAIN_GAP'}; "
@@ -1202,6 +1301,7 @@ def evaluate_consecutive_block_plan(
             }
             for be in block_evals
         ],
+        "per_route_evaluation": per_route_evaluation,
         "verdict": verdict,
     }
 
@@ -2604,17 +2704,57 @@ def sample_three_pools_samehash(
         raw_calls=raw_calls,
     )
 
-    # 7. 执行单区间 bounded math 报价
-    size_quotes = []
-    primary_route = target_routes[0] if target_routes else None
-    for s in test_sizes:
-        fwd = quote_three_pool_cycle(pools_dict, "FORWARD", s, route_spec=primary_route)
-        rev = quote_three_pool_cycle(pools_dict, "REVERSE", s, route_spec=primary_route)
-        size_quotes.append(SizeQuoteResult(
-            size_input=s,
-            forward_quote=fwd,
-            reverse_quote=rev,
-        ))
+    # 7. 执行单区间 bounded math 报价（所有 <= 3 routes 真正独立报价并持久化独立唯一 ID）
+    size_quotes: List[SizeQuoteResult] = []
+    routes_to_quote = target_routes if target_routes else [None]
+    route_quotes: Dict[str, List[SizeQuoteResult]] = {}
+    flat_route_evaluations: List[Dict[str, Any]] = []
+
+    for r_spec in routes_to_quote:
+        r_id = r_spec.route_id if r_spec else "default_ramses_top1"
+        r_list: List[SizeQuoteResult] = []
+        for s in test_sizes:
+            fwd = quote_three_pool_cycle(pools_dict, "FORWARD", s, route_spec=r_spec)
+            rev = quote_three_pool_cycle(pools_dict, "REVERSE", s, route_spec=r_spec)
+            uid_fwd = f"{head_hash}:{r_id}:FORWARD:{s}"
+            uid_rev = f"{head_hash}:{r_id}:REVERSE:{s}"
+            sq = SizeQuoteResult(
+                size_input=s,
+                forward_quote=fwd,
+                reverse_quote=rev,
+                route_id=r_id,
+                unique_id_forward=uid_fwd,
+                unique_id_reverse=uid_rev,
+            )
+            r_list.append(sq)
+            size_quotes.append(sq)
+            flat_route_evaluations.append({
+                "unique_id": uid_fwd,
+                "route_id": r_id,
+                "block_hash": head_hash,
+                "block_number": head_number,
+                "size": s,
+                "direction": "FORWARD",
+                "status": fwd.status,
+                "input_amount": fwd.input_amount,
+                "output_amount": fwd.output_amount,
+                "gross_profit": fwd.gross_profit,
+                "rejection_reason": fwd.rejection_reason,
+            })
+            flat_route_evaluations.append({
+                "unique_id": uid_rev,
+                "route_id": r_id,
+                "block_hash": head_hash,
+                "block_number": head_number,
+                "size": s,
+                "direction": "REVERSE",
+                "status": rev.status,
+                "input_amount": rev.input_amount,
+                "output_amount": rev.output_amount,
+                "gross_profit": rev.gross_profit,
+                "rejection_reason": rev.rejection_reason,
+            })
+        route_quotes[r_id] = r_list
 
     quote_finished_epoch = time.time()
     block_state.sample_finished_time_wall = quote_finished_epoch
@@ -2633,6 +2773,8 @@ def sample_three_pools_samehash(
         head_received_time_wall=head_received_epoch,
         evaluation_start_time_wall=evaluation_start_epoch,
         consumer_lag_s=consumer_lag_s,
+        route_quotes=route_quotes,
+        flat_evaluations=flat_route_evaluations,
     )
 
     meta_info = {
@@ -2642,6 +2784,7 @@ def sample_three_pools_samehash(
         "raw_calls_count": len(raw_calls),
         "consumer_lag_s": consumer_lag_s,
         "quote_completed_time_wall": quote_finished_epoch,
+        "quoted_route_ids": list(route_quotes.keys()),
     }
     return block_state, quote_result, meta_info
 
@@ -2912,7 +3055,7 @@ def run_observer_loop(
     elapsed_s = finished_wall - start_wall
 
     # 连续性评估
-    consecutive_eval = evaluate_consecutive_block_plan(sampled_blocks, test_sizes)
+    consecutive_eval = evaluate_consecutive_block_plan(sampled_blocks, test_sizes, target_routes=target_routes)
 
     # 动态拼装判据
     n_blocks = len(sampled_blocks)
@@ -2969,6 +3112,18 @@ def run_observer_loop(
                         else {"transport": "http_latest_poll"}),
         "rejected_head_evidence": rejected_head_evidence,
         "chain_evaluation": consecutive_eval,
+        "quote_results": [
+            {
+                "block_number": qr.block_number,
+                "block_hash": qr.block_hash,
+                "parent_hash": qr.parent_hash,
+                "consumer_lag_ms": qr.consumer_lag_ms,
+                "consumer_lag_s": qr.consumer_lag_s,
+                "quoted_routes": list(qr.route_quotes.keys()) if qr.route_quotes else ["default_ramses_top1"],
+                "flat_evaluations": qr.flat_evaluations,
+            }
+            for qr in quote_results
+        ],
         "diagnostic_counts": {"profitable_sizes": profitable_count,
                               "negative_retained_sizes": negative_retained_count,
                               "unknown_boundary_sizes": unknown_count},
@@ -3454,6 +3609,27 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         )
         if not guard.get("network_allowed"):
             raise ResourceGuardError(f"PARENT_BINDING_GUARD_STOP: {guard.get('reason')}")
+        if args.targets_file:
+            if not args.expected_targets_sha:
+                raise ResourceGuardError("PARENT_BINDING_MISSING_EXPECTED_TARGETS_SHA")
+            marker_targets_file = marker.get("targets_file")
+            marker_targets_sha = marker.get("targetsSHA")
+            if not marker_targets_file or not marker_targets_sha:
+                raise ResourceGuardError("PARENT_BINDING_MISSING_TARGETS_CONFIG")
+            if str(Path(args.targets_file).resolve()) != str(Path(marker_targets_file).resolve()):
+                raise ResourceGuardError(f"PARENT_BINDING_TARGETS_FILE_MISMATCH: expected {marker_targets_file}, got {args.targets_file}")
+            if marker_targets_sha.lower() != args.expected_targets_sha.lower():
+                raise ResourceGuardError(f"PARENT_BINDING_TARGETS_SHA_MISMATCH: expected {marker_targets_sha}, got {args.expected_targets_sha}")
+            p_targets = Path(args.targets_file)
+            if not p_targets.is_file():
+                raise ResourceGuardError(f"TARGETS_FILE_NOT_FOUND: {args.targets_file}")
+            actual_targets_sha = compute_sha256(p_targets)
+            if actual_targets_sha.lower() != args.expected_targets_sha.lower():
+                raise ResourceGuardError(f"TARGETS_CONFIG_SHA_MUTATED_ON_DISK: expected {args.expected_targets_sha}, got {actual_targets_sha}")
+        else:
+            if marker.get("targets_file") or marker.get("targetsSHA"):
+                raise ResourceGuardError("PARENT_BINDING_UNEXPECTED_TARGETS_IN_OLD_MODE")
+
         resource = check_disk_and_resource_guards(strict_node_root85=True)
         deadline_epoch = min(deadline_dt.timestamp(), binding_budget_deadline)
     except Exception as exc:
@@ -3484,11 +3660,15 @@ def run_t010_owner_standby(args, parser, *, identity_provider=None,
         expected_source_sha=args.expected_source_sha, expected_helper_sha=args.expected_helper_sha,
         expected_run=args.expected_run, identity_provider=identity_provider,
         own_stop_path=stop_path, out_dir=out_dir, head_provider=head_provider,
+        targets_file=Path(args.targets_file) if args.targets_file else None,
+        expected_targets_sha=args.expected_targets_sha,
     )
     result["owner_standby"] = {
         "status": "RUNTIME_FINISHED", "owner_role": expected_owner,
         "owner_pid": os.getpid(), "run_dir": run_dir,
         "binding_source_sha": marker.get("sourceSHA"),
+        "targets_file": str(args.targets_file) if args.targets_file else None,
+        "targets_sha": args.expected_targets_sha,
         "feed_regime": FEED_REGIME,
         "feed_regime_event_utc": FEED_REGIME_EVENT_UTC,
         "feed_lag_ms_user_reported": FEED_LAG_MS_USER_REPORTED,
@@ -3534,6 +3714,18 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     parser.add_argument("--out-dir", default=None, help="Output directory for results")
     parser.add_argument("--artifact-base", default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
     args = parser.parse_args(argv)
+
+    if args.targets_file and not args.expected_targets_sha:
+        parser.error("--expected-targets-sha is required when --targets-file is specified")
+    if not args.targets_file and args.expected_targets_sha:
+        parser.error("--expected-targets-sha requires --targets-file")
+    if args.targets_file:
+        targets_p = Path(args.targets_file)
+        if not targets_p.is_file():
+            parser.error(f"--targets-file does not exist or is not a regular file: {args.targets_file}")
+        actual_t_sha = compute_sha256(targets_p)
+        if actual_t_sha.lower() != args.expected_targets_sha.lower():
+            parser.error(f"--expected-targets-sha mismatch: expected {args.expected_targets_sha}, got {actual_t_sha}")
 
     mode = "audit" if args.audit else args.mode
 

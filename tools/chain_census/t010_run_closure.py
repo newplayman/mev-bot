@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 COMPONENTS = Path(__file__).resolve().parent / "nodeonly_components"
 OWNER_SOURCE = Path(__file__).resolve().parent / "t010_tri_observer.py"
 BRIDGE_SOURCE = Path(__file__).resolve().parent / "t010_live_marker_bridge.py"
-SOURCE_SHA = "02efb663fb0386150334f7e3b3b9e909dc8c10c4017bc5c9342a0e443a1dec14"
+SOURCE_SHA = "102ad0affbc92aaa37585e39d73d33f85c8e46abb54564ec29c43899d7e7bd4d"
 HELPER_SHA = "0d4d48e9669a1c943c48fc07fbd29c32f8741f0b213624959c430607e97ecc62"
 APPROVED_COMPONENTS = {
     "nodeonly_health_watch.py": "023e52eb6b0da8002997183a8ef8e1938ba0959a46a3b9c3986c51ae021a4105",
@@ -97,7 +97,8 @@ def verify_package_manifest(path: Path) -> Dict[str, Any]:
     files = manifest.get("files")
     if manifest.get("format") != "T010_OWNER_GATE_EXECUTABLE_PACKAGE_V1":
         raise ClosureError("PACKAGE_MANIFEST_FORMAT_MISMATCH")
-    if manifest.get("file_count") != PACKAGE_FILE_COUNT or not isinstance(files, list) or len(files) != PACKAGE_FILE_COUNT:
+    manifest_count = manifest.get("file_count")
+    if manifest_count not in (PACKAGE_FILE_COUNT, PACKAGE_FILE_COUNT + 1) or not isinstance(files, list) or len(files) != manifest_count:
         raise ClosureError("PACKAGE_MANIFEST_FILE_COUNT_MISMATCH")
     root = path.parent.resolve()
     seen = set()
@@ -185,6 +186,9 @@ def validate_source_acceptance(
         raise ClosureError("SOURCE_ACCEPTANCE_MANIFEST_SHA_MISMATCH")
     if manifest.get("source_commit") != marker.get("source_commit"):
         raise ClosureError("SOURCE_ACCEPTANCE_COMMIT_MISMATCH")
+    if marker.get("targetsSHA"):
+        if not marker.get("targets_file"):
+            raise ClosureError("SOURCE_ACCEPTANCE_MISSING_TARGETS_FILE")
     accepted_at = marker.get("accepted_at_utc")
     deadline = marker.get("hard_deadline_utc")
     if not isinstance(accepted_at, str) or not isinstance(deadline, str):
@@ -217,6 +221,7 @@ def validate_run_dir(run_id: str, run_dir: Path) -> Path:
 def build_commands(
     *, run_id: str, run_dir: Path, deadline_utc: str, log_source: Dict[str, str],
     arm_wait_seconds: float = 300.0, max_blocks: int = 6, max_seconds: float = 25.0,
+    targets_file: Optional[Path] = None, expected_targets_sha: Optional[str] = None,
 ) -> Dict[str, List[str]]:
     max_blocks, max_seconds = validate_capture_budget(max_blocks, max_seconds)
     if not math.isfinite(arm_wait_seconds) or not 1 <= arm_wait_seconds <= 300:
@@ -238,6 +243,17 @@ def build_commands(
     logs = run_dir / "node_log_flags.json"
     marker = run_dir / "gate_marker.json"
     common = ["--pause-file", str(P4_PATH), "--disk-check-path", "/"]
+    owner_cmd = [py, str(OWNER_SOURCE), "--mode", "owner-run", "--head-source", "nitro-ws",
+              "--feed-regime", FEED_REGIME,
+              "--newheads-url", WS_URL, "--rpc-url", GATE_URL, "--max-blocks", str(max_blocks),
+              "--max-seconds", str(max_seconds),
+              "--deadline-utc", deadline_utc, "--gate-marker-file", str(marker), "--health-file", str(health),
+              "--p4-file", str(P4_PATH), "--expected-run", run_id, "--run-dir", str(run_dir),
+              "--arm-wait-seconds", str(arm_wait_seconds), "--expected-source-sha", SOURCE_SHA,
+              "--expected-helper-sha", HELPER_SHA, "--own-stop-file", str(run_dir / "OWN_STOP"),
+              "--out-dir", str(run_dir / "out")]
+    if targets_file and expected_targets_sha:
+        owner_cmd.extend(["--targets-file", str(targets_file), "--expected-targets-sha", expected_targets_sha])
     return {
         "log": [py, str(COMPONENTS / "nodeonly_log_summary.py"), str(logs),
                 str(int(arm_wait_seconds + 30)), *log_args,
@@ -249,15 +265,7 @@ def build_commands(
                  "--upstream", "http://127.0.0.1:8547", "--max-rps", "0", "--health-file", str(health),
                  "--max-health-age-s", "1.0", "--pause-file", str(P4_PATH), "--stats", str(run_dir / "gate_stats.jsonl"),
                  "--disk-check-path", "/"],
-        "owner": [py, str(OWNER_SOURCE), "--mode", "owner-run", "--head-source", "nitro-ws",
-                  "--feed-regime", FEED_REGIME,
-                  "--newheads-url", WS_URL, "--rpc-url", GATE_URL, "--max-blocks", str(max_blocks),
-                  "--max-seconds", str(max_seconds),
-                  "--deadline-utc", deadline_utc, "--gate-marker-file", str(marker), "--health-file", str(health),
-                  "--p4-file", str(P4_PATH), "--expected-run", run_id, "--run-dir", str(run_dir),
-                  "--arm-wait-seconds", str(arm_wait_seconds), "--expected-source-sha", SOURCE_SHA,
-                  "--expected-helper-sha", HELPER_SHA, "--own-stop-file", str(run_dir / "OWN_STOP"),
-                  "--out-dir", str(run_dir / "out")],
+        "owner": owner_cmd,
     }
 
 

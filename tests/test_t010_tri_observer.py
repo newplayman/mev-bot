@@ -18,11 +18,13 @@ tests/test_t010_tri_observer.py -- T010 真实连续三池只读 Observer 独立
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import sys
 import threading
 import time
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -57,6 +59,14 @@ from tools.chain_census.t010_tri_observer import (
     ResourceGuardError,
     compute_sha256,
     compute_helper_bundle_sha,
+    GETTER_SELECTORS,
+    FEED_REGIME,
+    FEED_REGIME_EVENT_UTC,
+    FEED_LAG_MS_USER_REPORTED,
+    FEED_REGIME_EVIDENCE,
+    NITRO_NEWHEADS_WS_URL,
+    T010_READONLY_OWNER_NAME,
+    run_t010_owner_standby,
     TargetConfigError,
     TargetPoolSpec,
     TargetRouteSpec,
@@ -64,6 +74,7 @@ from tools.chain_census.t010_tri_observer import (
     load_and_validate_target_config,
     validate_target_config_sha,
 )
+import argparse
 
 
 @pytest.fixture
@@ -1825,7 +1836,9 @@ def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_g
             "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
             "verdict_reason": "stale_test",
         }
-        health_path.write_text(json.dumps(stale_data), encoding="utf-8")
+        tmp_f = health_path.with_name("health.tmp")
+        tmp_f.write_text(json.dumps(stale_data), encoding="utf-8")
+        tmp_f.replace(health_path)
         loopback_rpc_server.advance_block()
 
     t = threading.Thread(target=invalidate_health, daemon=True)
@@ -2302,7 +2315,7 @@ def test_target_config_invalid_fee_rejected(tmp_path, valid_target_config_dict):
     cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
     with pytest.raises(TargetConfigError) as exc_info:
         load_and_validate_target_config(cfg_file)
-    assert "INVALID_POOL_FEE" in str(exc_info.value)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
 
     # 测试 fee 为 0
     valid_target_config_dict["target_routes"][0]["pools"][0]["fee"] = 0
@@ -2441,4 +2454,147 @@ def test_quote_three_pool_cycle_with_custom_route_spec(mock_pool_states):
     assert len(rev.legs) == 3
     assert fwd.status == "SUCCESS"
     assert rev.status == "SUCCESS"
+
+
+def test_target_config_rejects_zero_address(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证包含全零地址的 pool/token 抛出 TYPED_UNSUPPORTED"""
+    zero_addr = "0x0000000000000000000000000000000000000000"
+    valid_target_config_dict["target_routes"][0]["pools"][0]["address"] = zero_addr
+    cfg_file = tmp_path / "zero_addr.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
+
+
+def test_target_config_rejects_missing_abi_type(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证缺失 abi_type 时抛出 TYPED_UNSUPPORTED（禁止默认兜底）"""
+    del valid_target_config_dict["target_routes"][0]["pools"][0]["abi_type"]
+    cfg_file = tmp_path / "missing_abi.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
+
+
+def test_multi_target_independent_quotes_persisted_with_unique_ids(mock_pool_states):
+    """测试 TEST_ONLY: 验证多个 routes 各自独立调用并持久化 unique_id、route_id、size、direction，不混淆路线利润"""
+    p1 = "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0"
+    p2 = "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3"
+    p3 = "0x9b977d504d94cf1efbee30531392545fa55349ab"
+
+    route_a = TargetRouteSpec(
+        route_id="route_alpha",
+        token_loop=[TOKEN_A, TOKEN_B, TOKEN_C],
+        pools=[
+            TargetPoolSpec(p1, TOKEN_A, TOKEN_B, 10000, 100, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p2, TOKEN_C, TOKEN_B, 10000, 500, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p3, TOKEN_A, TOKEN_C, 10000, 200, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+        ],
+    )
+    route_b = TargetRouteSpec(
+        route_id="route_beta",
+        token_loop=[TOKEN_A, TOKEN_B, TOKEN_C],
+        pools=[
+            TargetPoolSpec(p1, TOKEN_A, TOKEN_B, 10000, 100, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p2, TOKEN_C, TOKEN_B, 10000, 500, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p3, TOKEN_A, TOKEN_C, 10000, 200, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+        ],
+    )
+
+    # 模拟最新区块采样
+    head_block = {
+        "hash": "0xaad14e15f7636cf800ee422bffc839a07c10df3c7aecb15f43c724e254181e85",
+        "parentHash": "0x11d14e15f7636cf800ee422bffc839a07c10df3c7aecb15f43c724e254181e85",
+        "number": "0x4e20",
+        "timestamp": "0x60000000",
+    }
+    head_rec = {"head_source": "HTTP_LATEST_REQUEST", "response_completed_wall": time.time()}
+
+    # 针对 sample_three_pools_samehash 构造 mock rpc
+    def fake_rpc(url, method, params, **kwargs):
+        if method == "eth_chainId":
+            return "0x1237", {"transport_outcome": "RESPONSE_VALIDATED_SUCCESS"}
+        if method == "eth_call":
+            call_obj = params[0]
+            to_addr = call_obj["to"].lower()
+            sel = call_obj["data"]
+            # 返回 mock_pool_states 对应的 raw getters
+            val = "0x" + "0" * 64
+            if to_addr in mock_pool_states:
+                p_state = mock_pool_states[to_addr]
+                if sel == GETTER_SELECTORS["slot0"]:
+                    w0 = hex(p_state.sqrt_price_x96)[2:].zfill(64)
+                    w1 = hex(p_state.tick if p_state.tick >= 0 else (1 << 256) + p_state.tick)[2:].zfill(64)
+                    w2 = "0" * 64
+                    w3 = "0" * 60 + hex(1)[2:].zfill(4)
+                    w4 = "0" * 60 + hex(1)[2:].zfill(4)
+                    w5 = "0" * 58 + hex(p_state.fee_protocol)[2:].zfill(6)
+                    w6 = "0" * 63 + "1"
+                    val = "0x" + w0 + w1 + w2 + w3 + w4 + w5 + w6
+                elif sel == GETTER_SELECTORS["liquidity"]:
+                    val = "0x" + hex(p_state.liquidity)[2:].zfill(64)
+                elif sel == GETTER_SELECTORS["fee"]:
+                    val = "0x" + hex(p_state.fee)[2:].zfill(64)
+                elif sel == GETTER_SELECTORS["tickSpacing"]:
+                    val = "0x" + hex(p_state.tick_spacing if p_state.tick_spacing >= 0 else (1 << 256) + p_state.tick_spacing)[2:].zfill(64)
+                elif sel == GETTER_SELECTORS["token0"]:
+                    val = "0x" + p_state.token0[2:].rjust(64, "0")
+                elif sel == GETTER_SELECTORS["token1"]:
+                    val = "0x" + p_state.token1[2:].rjust(64, "0")
+            return val, {"transport_outcome": "RESPONSE_VALIDATED_SUCCESS", "duration_ms": 1.0}
+        if method == "eth_getBlockByHash":
+            return head_block, {"transport_outcome": "RESPONSE_VALIDATED_SUCCESS"}
+        raise RuntimeError(f"unexpected method {method}")
+
+    with mock.patch("tools.chain_census.t010_tri_observer.make_safe_rpc_call", side_effect=fake_rpc):
+        b_state, q_res, meta = sample_three_pools_samehash(
+            rpc_url="http://127.0.0.1:18600",
+            observed_head=(head_block, head_rec),
+            target_routes=[route_a, route_b],
+        )
+
+    # 验证两个 route 均被独立报价
+    assert "route_alpha" in q_res.route_quotes
+    assert "route_beta" in q_res.route_quotes
+    assert len(q_res.route_quotes["route_alpha"]) == 10
+    assert len(q_res.route_quotes["route_beta"]) == 10
+
+    # 验证每条报价均含有唯一 ID，且包含 route_id、方向、金额
+    evals = q_res.flat_evaluations
+    assert len(evals) == 40  # 2 routes * 10 sizes * 2 directions
+    uids = [e["unique_id"] for e in evals]
+    assert len(set(uids)) == 40
+    for e in evals:
+        assert e["route_id"] in ("route_alpha", "route_beta")
+        assert e["direction"] in ("FORWARD", "REVERSE")
+        assert e["block_hash"] == head_block["hash"]
+
+
+def test_owner_standby_targets_config_mismatch_zero_requests(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 当 targets-file SHA 与 marker 不匹配时，owner-run 在进入网络前 0 requests 立即拒绝"""
+    cfg_file = tmp_path / "targets.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    actual_sha = hashlib.sha256(cfg_file.read_bytes()).hexdigest()
+
+    marker_path, health_path, p4_path, run_id, run_dir, deadline, identity_provider = (
+        _write_t010_owner_run_binding(tmp_path))
+
+    # 在 marker 中写入不匹配的 targetsSHA
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["targets_file"] = str(cfg_file)
+    marker["targetsSHA"] = "0" * 64  # 不匹配的 SHA
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+
+    argv = _t010_owner_run_cli(marker_path, health_path, p4_path, run_id, run_dir, deadline)
+    argv.extend(["--targets-file", str(cfg_file), "--expected-targets-sha", actual_sha])
+
+    exit_code = observer_module.main(argv, identity_provider=identity_provider)
+    assert exit_code == 2
+
+    # 验证未发起任何网络请求且拒绝
+    raw_marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    assert raw_marker["targetsSHA"] != actual_sha
 

@@ -159,6 +159,18 @@ def validate_marker(marker: Dict[str, Any], source: Dict[str, Any], expected_run
     for flag, expected in required_owner.items():
         if arg_value(flag) != expected:
             raise MarkerError(f"owner_argv_mismatch:{flag}")
+    if source.get("targetsSHA") or marker.get("targetsSHA"):
+        if marker.get("targetsSHA") != source.get("targetsSHA"):
+            raise MarkerError("source_binding_mismatch:targetsSHA")
+        if marker.get("targets_file") != source.get("targets_file"):
+            raise MarkerError("source_binding_mismatch:targets_file")
+        if arg_value("--targets-file") != marker.get("targets_file"):
+            raise MarkerError("owner_argv_mismatch:--targets-file")
+        if arg_value("--expected-targets-sha") != marker.get("targetsSHA"):
+            raise MarkerError("owner_argv_mismatch:--expected-targets-sha")
+    else:
+        if arg_value("--targets-file") is not None:
+            raise MarkerError("owner_argv_unexpected:--targets-file")
     gate_argv = marker["gate"]["argv"]
     if "127.0.0.1:18600" not in gate_argv or "--max-rps" not in gate_argv:
         raise MarkerError("gate_argv_missing_local_bounded_gate")
@@ -294,6 +306,13 @@ def arg_value(flag):
 if (arg_value("--max-blocks") != str(max_blocks) or float(arg_value("--max-seconds") or "nan") != float(max_seconds)
         or float(arg_value("--arm-wait-seconds") or "nan") != float(arm_wait)
         or arg_value("--feed-regime") != "DELAYED_FEED_ONLY"): fail("capture_budget_argv")
+if marker.get("targetsSHA") or state.get("targetsSHA"):
+    if marker.get("targetsSHA") != state.get("targetsSHA"): fail("targets_sha")
+    if marker.get("targets_file") != state.get("targets_file"): fail("targets_file")
+    if arg_value("--targets-file") != marker.get("targets_file"): fail("owner_targets_file_argv")
+    if arg_value("--expected-targets-sha") != marker.get("targetsSHA"): fail("owner_targets_sha_argv")
+else:
+    if arg_value("--targets-file") is not None: fail("owner_unexpected_targets_file")
 try: dest = argv[argv.index("--gate-marker-file") + 1]
 except Exception: fail("marker_dest_missing")
 if os.path.abspath(os.path.dirname(dest)) != os.path.abspath(run_dir): fail("marker_dest_outside_run")
