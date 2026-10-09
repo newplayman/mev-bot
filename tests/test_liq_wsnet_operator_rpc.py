@@ -182,9 +182,94 @@ def test_file_gate_enforces_per_endpoint_rate_with_injected_clock(tmp_path):
     assert slept == pytest.approx([0.15])
 
 
-def test_blockrazor_stays_disabled_without_rh_endpoint_auth_rate_proof():
+def test_blockrazor_stays_disabled_by_default():
+    adapter = BlockRazorAdapter()
     with pytest.raises(OperatorRpcError, match="BlockRazor route disabled"):
-        BlockRazorAdapter().submit_raw_transaction(b"test-only")
+        adapter.submit_raw_transaction(b"synthetic", authorization=None)
+
+
+def _blockrazor_test_authorization(tmp_path):
+    import hashlib
+    from bot.liq_wsnet.operator import LiveAuthorization
+    evidence_paths = []
+    for name in ("level1", "c1", "c2"):
+        path = tmp_path / (name + ".json")
+        path.write_text("{}")
+        evidence_paths.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
+    record = tmp_path / "level1-record.json"
+    record.write_text("{}")
+    record_hash = hashlib.sha256(record.read_bytes()).hexdigest()
+    doc = {"route":"blockrazor", "level1_approval":{"evidence_path":str(evidence_paths[0][0]), "evidence_sha256":evidence_paths[0][1]},
+           "C1":{"evidence_path":str(evidence_paths[1][0]), "evidence_sha256":evidence_paths[1][1]},
+           "C2":{"evidence_path":str(evidence_paths[2][0]), "evidence_sha256":evidence_paths[2][1]}}
+    canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    auth = LiveAuthorization(doc, hashlib.sha256(canonical).hexdigest())
+    object.__setattr__(auth, "_authorized", True)
+    object.__setattr__(auth, "_trusted_approval_path", record)
+    object.__setattr__(auth, "_trusted_approval_sha256", record_hash)
+    return auth
+
+
+def test_blockrazor_official_request_is_one_param_redacted_and_rate_gated(tmp_path, monkeypatch):
+    from bot.liq_wsnet.operator import _OPERATOR_DISPATCH_PERMIT
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-token-do-not-log")
+    auth = _blockrazor_test_authorization(tmp_path)
+    observed = []
+    def opener(request, timeout):
+        observed.append((request.full_url, request.get_header("Authorization"),
+                         json.loads(request.data), timeout))
+        return Response({"jsonrpc":"2.0", "id":1, "result":"0x" + "ab" * 32})
+    waits = []
+    class Gate:
+        def wait(self): waits.append("wait")
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-state", opener=opener, gate_factory=lambda _path, rps: (
+            waits.append(rps) or Gate()))
+    tx_hash = adapter.submit_raw_transaction(b"\x01\x02", authorization=auth,
+                                               dispatch_permit=_OPERATOR_DISPATCH_PERMIT)
+    assert tx_hash == "0x" + "ab" * 32
+    url, authorization, body, timeout = observed[0]
+    assert url == "https://us.robinhood.blockrazor.io"
+    assert authorization == "Bearer synthetic-token-do-not-log"
+    assert body["method"] == "eth_sendRawTransaction" and body["params"] == ["0x0102"]
+    assert timeout == 10.0 and waits == [0.2, "wait"]
+    assert "synthetic-token-do-not-log" not in repr(adapter.backoff.snapshot(adapter._RATE_KEY))
+
+
+def test_blockrazor_health_check_uses_documented_post_and_empty_body(tmp_path, monkeypatch):
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-health-token")
+    observed = []
+    def opener(request, timeout):
+        observed.append((request.full_url, request.get_method(), request.data,
+                         request.get_header("Authorization"), timeout))
+        return Response({})
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-health-state", opener=opener)
+    assert adapter.health_check()
+    assert observed == [("https://us.robinhood.blockrazor.io/health", "POST", b"",
+                         "Bearer synthetic-health-token", 10.0)]
+
+
+def test_blockrazor_429_persists_cooldown_without_retry_or_region_rotation(tmp_path, monkeypatch):
+    from bot.liq_wsnet.operator import _OPERATOR_DISPATCH_PERMIT
+    monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-token")
+    auth = _blockrazor_test_authorization(tmp_path)
+    attempts = []
+    def opener(request, timeout):
+        attempts.append(request.full_url)
+        raise HTTPError(request.full_url, 429, "busy", {}, None)
+    class Gate:
+        def wait(self): pass
+    adapter = BlockRazorAdapter(enabled=True, token_env="LIQ_TEST_BR_TOKEN",
+        state_path=tmp_path / "br-state", opener=opener,
+        gate_factory=lambda _path, _rps: Gate())
+    kwargs = {"authorization":auth, "dispatch_permit":_OPERATOR_DISPATCH_PERMIT}
+    with pytest.raises(OperatorRpcError, match="HTTP 429.*not retried"):
+        adapter.submit_raw_transaction(b"\xaa", **kwargs)
+    with pytest.raises(OperatorRpcError, match="cooldown active"):
+        adapter.submit_raw_transaction(b"\xbb", **kwargs)
+    assert len(attempts) == 1 and attempts == ["https://us.robinhood.blockrazor.io"]
+    assert adapter.backoff.snapshot(adapter._RATE_KEY)["failures"] == 1
 
 
 def test_429_backoff_is_exponential_and_persists_across_restart(tmp_path):

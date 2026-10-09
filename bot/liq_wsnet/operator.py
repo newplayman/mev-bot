@@ -765,6 +765,7 @@ class LiqWsNetOperator:
                                  "recovered": True})
             recovered.append({"attempt_id": attempt_id, "tx_hash": tx_hash,
                               "status": evidence["liquidation_outcome"], "resend": False,
+                              "observed_confirmations": observed_depth,
                               "actual_native_wei": actual_native,
                               "actual_fee_usd": "UNKNOWN_AT_INCLUSION"})
         return recovered

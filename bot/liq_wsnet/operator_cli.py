@@ -1,50 +1,56 @@
 """User-only lifecycle CLI; live operation is approval-gated and local rehearsal is loopback-only."""
 from __future__ import annotations
-import argparse, hashlib, json, os, re, socket, subprocess, time
+import argparse, hashlib, json, math, os, re, shlex, socket, subprocess, time
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
 from .operator import (LiqWsNetOperator, OperatorJournal, OperatorStop,
                        load_live_authorization, load_signer_from_file_reference)
 from .operator_rpc import PublicRpcAdapter
+from .clock_calibration import read_calibration
 from .plan import PINNED_RUNTIME_SHA256, build_plan
 
-ACK_ENV = "LIQ_LIVE_RUNTIME_ACK"
 ACK_VALUE = "AUTHORIZE_LIQ_WSNET_LIVE_SEND"
 HASH_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
 
 
-def read_chrony_clock_proof(command: str = "chronyc") -> dict[str, Any]:
-    """Read and hash raw local chrony tracking; never alter host time."""
+def read_chain_clock_proof(calibration_path: Path, observations_path: Path,
+                           max_uncertainty_ms: float, tolerance_ms: float) -> dict[str, Any]:
+    """Recompute fresh chain-vs-host offset from the reviewed raw observation window."""
+    if not 0 < max_uncertainty_ms <= 1000 or not 0 < tolerance_ms <= 1000:
+        raise OperatorStop("reviewed chain-clock uncertainty/tolerance bounds are invalid")
     try:
-        raw_output = subprocess.run([command, "tracking"], check=True, text=True,
-                                capture_output=True, timeout=3).stdout
-        out = raw_output.splitlines()
-    except Exception as exc:
-        raise OperatorStop("read-only chronyc tracking unavailable") from exc
-    leap = next((x.split(":", 1)[1].strip() for x in out if x.strip().startswith("Leap status")), "")
-    raw = next((x.split(":", 1)[1].strip() for x in out if x.strip().startswith("System time")), "")
-    m = re.fullmatch(r"([+-]?[0-9.eE]+)\s+(seconds|milliseconds|microseconds|nanoseconds)\s+(fast|slow) of NTP time", raw)
-    if leap != "Normal" or not m:
-        raise OperatorStop("chrony raw proof missing or leap status is not Normal")
-    scale = {"seconds": 1000, "milliseconds": 1, "microseconds": .001, "nanoseconds": .000001}[m[2]]
-    offset = float(m[1]) * scale * (-1 if m[3] == "slow" else 1)
-    if not (-1e6 < offset < 1e6):
-        raise OperatorStop("chrony clock offset is out of range")
-    return {"source":"chronyc tracking", "clock_offset_ms":offset,
-            "raw_output_sha256":hashlib.sha256(raw_output.encode()).hexdigest()}
-
-
-def chrony_clock_offset_ms(command: str = "chronyc") -> float:
-    return float(read_chrony_clock_proof(command)["clock_offset_ms"])
+        calibration_raw = calibration_path.read_bytes()
+        data = read_calibration(calibration_path, observations_path,
+                                max_uncertainty_ms=max_uncertainty_ms, max_age_seconds=20.0)
+    except OSError as exc:
+        raise OperatorStop("raw chain-clock observations or calibration are unavailable") from exc
+    if data.get("status") != "LEARNED":
+        raise OperatorStop("chain-vs-host clock calibration is UNKNOWN or stale")
+    try:
+        offset = float(data["clock_offset_ms"])
+        uncertainty = float(data["uncertainty_ms"])
+        latest = int(data["latest_valid_observation_ns"])
+        computed = int(data["computed_at_ns"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise OperatorStop("chain-clock proof fields are incomplete") from exc
+    if (not all(map(math.isfinite, (offset, uncertainty))) or uncertainty < 0
+            or uncertainty > min(max_uncertainty_ms, tolerance_ms)
+            or computed < latest or time.time_ns() - latest > 20_000_000_000):
+        raise OperatorStop("chain-clock proof uncertainty/freshness exceeds approved bound")
+    return {"status":"LEARNED", "source":"f09da4cb pooled latest-block + chrony observations",
+        "clock_offset_ms":offset, "uncertainty_ms":uncertainty,
+        "latest_valid_observation_ns":latest, "computed_at_ns":computed,
+        "observations_sha256":str(data["observations_sha256"]),
+        "calibration_sha256":hashlib.sha256(calibration_raw).hexdigest()}
 
 
 def copyable_commands(plan: dict[str, Any], plan_path: Path) -> dict[str, str]:
     dep = plan["deployment"]
     initcode = dep.get("unsigned_initcode") or "$LIQ_UNSIGNED_INITCODE_FROM_REVIEWED_PLAN"
     deploy = ('cast send --rpc-url "$LIQ_RPC_URL" --account "$LIQ_DEPLOYER_ACCOUNT" '
-      '--password-file "$LIQ_PASSWORD_FILE" --create "' + initcode +
-      '" --gas-limit "$LIQ_DEPLOY_GAS_LIMIT_MAX" --gas-price "$LIQ_DEPLOY_MAX_GAS_PRICE_WEI" --chain 4663 --json')
+      '--password-file "$LIQ_PASSWORD_FILE" --gas-limit "$LIQ_DEPLOY_GAS_LIMIT_MAX" '
+      '--gas-price "$LIQ_DEPLOY_MAX_GAS_PRICE_WEI" --chain 4663 --json --create "' + initcode + '"')
     funds = []
     for n, item in enumerate(plan.get("funding_intents", []), 1):
         recipient = item.get("to") or f"$LIQ_EXECUTOR_{n}"
@@ -53,6 +59,7 @@ def copyable_commands(plan: dict[str, Any], plan_path: Path) -> dict[str, str]:
     start = ('LIQ_LIVE_RUNTIME_ACK=AUTHORIZE_LIQ_WSNET_LIVE_SEND python -m bot.liq_wsnet.operator_cli start '
       '--approval "$LIQ_APPROVAL_MANIFEST" --level1-record "$LIQ_LEVEL1_RECORD" --level1-sha256 "$LIQ_LEVEL1_SHA256" '
       '--pool "$LIQ_RPC_POOL" --pool-sha256 "$LIQ_RPC_POOL_SHA256" --measurement-sha256 "$LIQ_RPC_MEASUREMENT_SHA256" '
+      '--clock-calibration "$LIQ_CLOCK_CALIBRATION" --clock-observations "$LIQ_CLOCK_OBSERVATIONS" '
       '--event "$LIQ_EVENT_JSON" --executor "$LIQ_EXECUTOR_ADDRESS" --key-file "$LIQ_EXECUTOR_KEY_FILE" '
       '--journal "$LIQ_OPERATOR_JOURNAL" --target-at-ns "$LIQ_TARGET_AT_NS"')
     recover = ('LIQ_LIVE_RUNTIME_ACK=AUTHORIZE_LIQ_WSNET_LIVE_SEND python -m bot.liq_wsnet.operator_cli recover '
@@ -97,8 +104,17 @@ def local_anvil_rehearsal(artifact: Path, port: int = 18545) -> dict[str, Any]:
           "deployment_gas_limit_max":6500000,"deployment_max_gas_price_wei":1000000000,
           "executor_funding":[{"recipient":executor,"amount_wei":10**16}],"funding_sender":deployer}
         plan=build_plan(cfg,artifact)
-        tx=_rpc(endpoint,"eth_sendTransaction",[{"from":deployer,"data":plan["deployment"]["unsigned_initcode"],
-          "gas":hex(6500000),"gasPrice":hex(1000000000),"value":"0x0"}])
+        commands=copyable_commands(plan,Path("synthetic-plan.json"))
+        deploy_cmd=commands["deploy_one_line"].replace(
+          '--rpc-url "$LIQ_RPC_URL" --account "$LIQ_DEPLOYER_ACCOUNT" --password-file "$LIQ_PASSWORD_FILE"',
+          f'--rpc-url {endpoint} --unlocked --from {deployer}').replace(
+          '"$LIQ_DEPLOY_GAS_LIMIT_MAX"','6500000').replace(
+          '"$LIQ_DEPLOY_MAX_GAS_PRICE_WEI"','1000000000')
+        deployed_tx=subprocess.run(shlex.split(deploy_cmd),check=False,text=True,capture_output=True,timeout=20)
+        if deployed_tx.returncode: raise RuntimeError("local cast deploy failed: "+deployed_tx.stderr[-500:])
+        deploy_json=json.loads(deployed_tx.stdout)
+        tx=str(deploy_json.get("transactionHash") or deploy_json.get("transaction_hash") or "")
+        if not HASH_RE.fullmatch(tx): raise RuntimeError("cast deployment output lacks transaction hash")
         receipt=None
         for _ in range(100):
             receipt=_rpc(endpoint,"eth_getTransactionReceipt",[tx])
@@ -116,8 +132,14 @@ def local_anvil_rehearsal(artifact: Path, port: int = 18545) -> dict[str, Any]:
         if (owner_read,count,enabled)!=(owner[2:],1,1): raise RuntimeError("constructor readback failed")
         before=int(_rpc(endpoint,"eth_getBalance",[executor,"latest"]),16)
         funding=plan["funding_intents"][0]
-        ftx=_rpc(endpoint,"eth_sendTransaction",[{"from":deployer,"to":executor,"value":hex(funding["value_wei"]),
-          "data":"0x","gas":"0x5208","gasPrice":hex(1000000000)}])
+        funding_cmd=commands["fund_each_executor_one_line"].replace(
+          '--rpc-url "$LIQ_RPC_URL" --account "$LIQ_FUNDING_ACCOUNT" --password-file "$LIQ_PASSWORD_FILE"',
+          f'--rpc-url {endpoint} --unlocked --from {deployer}')
+        funded_tx=subprocess.run(shlex.split(funding_cmd),check=False,text=True,capture_output=True,timeout=20)
+        if funded_tx.returncode: raise RuntimeError("local cast funding failed: "+funded_tx.stderr[-500:])
+        funding_json=json.loads(funded_tx.stdout)
+        ftx=str(funding_json.get("transactionHash") or funding_json.get("transaction_hash") or "")
+        if not HASH_RE.fullmatch(ftx): raise RuntimeError("cast funding output lacks transaction hash")
         fr=None
         for _ in range(100):
             fr=_rpc(endpoint,"eth_getTransactionReceipt",[ftx])
@@ -129,6 +151,8 @@ def local_anvil_rehearsal(artifact: Path, port: int = 18545) -> dict[str, Any]:
           "public_sends":0,"contract":contract,"owner_verified":owner,"executor_verified":executor,
           "runtime_sha256":runtime,"deployment_receipt":{"tx_hash":tx,"status":receipt["status"],"gas_used":receipt["gasUsed"]},
           "funding_receipt":{"tx_hash":ftx,"status":fr["status"],"value_wei":funding["value_wei"],"balance_delta_wei":after-before},
+          "cast_deploy_stdout_sha256":hashlib.sha256(deployed_tx.stdout.encode()).hexdigest(),
+          "cast_funding_stdout_sha256":hashlib.sha256(funded_tx.stdout.encode()).hexdigest(),
           "operator_started":False,"USDG_funding_required":0}
     finally:
         child.terminate()
@@ -144,52 +168,90 @@ def _load_operator(a: argparse.Namespace, runtime_ack: str | None = None) -> Liq
     rpc=PublicRpcAdapter(a.pool,trusted_pool_sha256=a.pool_sha256.removeprefix("0x"),
       trusted_measurement_sha256=a.measurement_sha256.removeprefix("0x"))
     journal=OperatorJournal(a.journal)
-    def read_clock() -> float:
-        proof=read_chrony_clock_proof()
-        journal.append({"phase":"CLOCK_PROOF","source":proof["source"],
-          "clock_offset_ms":proof["clock_offset_ms"],"raw_output_sha256":proof["raw_output_sha256"]})
-        return float(proof["clock_offset_ms"])
-    return LiqWsNetOperator(approval,rpc,journal,Path(approval.document["live_stop_path"]),
-      clock_offset_reader=read_clock)
+    max_uncertainty=approval.document.get("max_clock_uncertainty_ms")
+    if type(max_uncertainty) not in (int,float) or max_uncertainty <= 0 or max_uncertainty > 1000:
+        raise OperatorStop("approval manifest must pin max_clock_uncertainty_ms in (0,1000]")
+    if not hasattr(a,"clock_calibration") or not hasattr(a,"clock_observations"):
+        def missing_clock() -> dict[str,Any]:
+            raise OperatorStop("chain-clock calibration and raw observation paths are required")
+        proof_reader=missing_clock
+    else:
+        def proof_reader() -> dict[str,Any]:
+            proof=read_chain_clock_proof(a.clock_calibration,a.clock_observations,
+                float(max_uncertainty),float(approval.document["pre_sign_tolerance_ms"]))
+            journal.append({"phase":"CHAIN_CLOCK_PROOF","source":proof["source"],
+              "clock_offset_ms":proof["clock_offset_ms"],"uncertainty_ms":proof["uncertainty_ms"],
+              "latest_valid_observation_ns":proof["latest_valid_observation_ns"],
+              "computed_at_ns":proof["computed_at_ns"],"observations_sha256":proof["observations_sha256"],
+              "calibration_sha256":proof["calibration_sha256"]})
+            return proof
+    op=LiqWsNetOperator(approval,rpc,journal,Path(approval.document["live_stop_path"]),
+      clock_offset_reader=lambda:float(proof_reader()["clock_offset_ms"]))
+    op.chain_clock_proof_reader=proof_reader
+    return op
 
+
+def run_start_window(op: LiqWsNetOperator, event: dict[str,Any], executor: str,
+                     signer_loader: Any, chain_tstar_ns: int,
+                     clock_proof_reader: Any, now_ns: Any=time.time_ns,
+                     sleep: Any=time.sleep) -> dict[str,Any]:
+    """Shared start control flow. Chain T* is translated to host due by subtracting offset."""
+    approval=op.approval; stop=Path(approval.document["live_stop_path"])
+    lead=int(approval.document["pre_sign_lead_ms"])*1_000_000
+    tolerance=int(approval.document["pre_sign_tolerance_ms"])*1_000_000
+    if type(chain_tstar_ns) is not int or chain_tstar_ns <= 0:
+        raise OperatorStop("chain T* must be a positive Unix nanosecond integer")
+    while True:
+        proof=clock_proof_reader()
+        if proof.get("status")!="LEARNED": raise OperatorStop("chain clock proof is not LEARNED")
+        uncertainty=float(proof["uncertainty_ms"])*1_000_000
+        if uncertainty > tolerance: raise OperatorStop("chain clock uncertainty exceeds pre-sign tolerance")
+        host_due_ns=chain_tstar_ns-int(float(proof["clock_offset_ms"])*1_000_000)
+        op.expected_host_due_ns=host_due_ns
+        delta=host_due_ns-now_ns()
+        if delta <= 0: raise OperatorStop("translated host due time passed")
+        if delta > lead+tolerance:
+            if stop.exists(): raise OperatorStop("LIVE_STOP present")
+            sleep(min((delta-lead-tolerance)/1e9,0.25)); continue
+        if delta < lead-tolerance: raise OperatorStop("missed chain-adjusted 25-second pre-sign window")
+        break
+    prepared=op.prepare(str(event["event_id"]),event["request"],executor,signer_loader,host_due_ns)
+    while True:
+        if stop.exists(): raise OperatorStop("LIVE_STOP present")
+        proof=clock_proof_reader()
+        current_due=chain_tstar_ns-int(float(proof["clock_offset_ms"])*1_000_000)
+        bound=min(tolerance,int((float(proof["uncertainty_ms"])+float(uncertainty/1_000_000))*1_000_000))
+        if abs(current_due-host_due_ns)>bound:
+            raise OperatorStop("chain-clock due-time moved outside combined uncertainty; no dispatch")
+        result=op.dispatch(prepared)
+        if result["status"]!="WAIT_DUE": break
+        sleep(0.01)
+    if result["status"] in {"UNKNOWN_PENDING_RECEIPT","UNKNOWN_RECEIPT_SHAPE","UNKNOWN_REORG","UNKNOWN_CHAIN_HEAD","UNKNOWN_CONFIRMATIONS","UNKNOWN_CANONICAL_CHECK"}:
+        deadline=time.monotonic()+120
+        while time.monotonic()<deadline and not stop.exists():
+            recovered=op.recover_pending()
+            row=next((r for r in recovered if r.get("tx_hash")==prepared.tx_hash),None)
+            if row and row.get("status") not in {"UNKNOWN_PENDING_RECEIPT","UNKNOWN_RECEIPT_SHAPE","UNKNOWN_REORG","UNKNOWN_CHAIN_HEAD","UNKNOWN_CONFIRMATIONS","UNKNOWN_CANONICAL_CHECK"}:
+                result.update(row); break
+            sleep(1)
+        else:
+            result["status"]="UNKNOWN_STOPPED" if stop.exists() else "UNKNOWN_RECOVERY_TIMEOUT"
+            result["resend"]=False
+    return result
 
 def _start(a: argparse.Namespace) -> int:
     if os.environ.get("LIQ_LIVE_RUNTIME_ACK") != ACK_VALUE: raise OperatorStop("user runtime acknowledgement missing")
     op=_load_operator(a,os.environ["LIQ_LIVE_RUNTIME_ACK"])
-    approval=op.approval
     event=json.loads(a.event.read_text(encoding="utf-8"))
     if not isinstance(event.get("request"),dict) or not event.get("event_id"): raise OperatorStop("event JSON requires event_id and request")
-    target=int(a.target_at_ns); lead=int(approval.document["pre_sign_lead_ms"])*1_000_000
-    while True:
-        now=time.time_ns()
-        if now>=target: raise OperatorStop("target passed before pre-sign")
-        wait=target-lead-now
-        if wait<=250_000_000: break
-        if Path(approval.document["live_stop_path"]).exists(): raise OperatorStop("LIVE_STOP present")
-        time.sleep(min(wait/1e9,.25))
-    prepared=op.prepare(str(event["event_id"]),event["request"],a.executor,
-      lambda:load_signer_from_file_reference(a.key_file),target)
-    while True:
-        if Path(approval.document["live_stop_path"]).exists(): raise OperatorStop("LIVE_STOP present")
-        result=op.dispatch(prepared)
-        if result["status"]!="WAIT_DUE":
-            if result["status"] in {"UNKNOWN_PENDING_RECEIPT","UNKNOWN_RECEIPT_SHAPE","UNKNOWN_REORG","UNKNOWN_CHAIN_HEAD","UNKNOWN_CONFIRMATIONS","UNKNOWN_CANONICAL_CHECK"}:
-                deadline=time.monotonic()+120
-                while time.monotonic()<deadline and not Path(approval.document["live_stop_path"]).exists():
-                    recovered=op.recover_pending()
-                    row=next((r for r in recovered if r.get("tx_hash")==prepared.tx_hash),None)
-                    if row and row.get("status") not in {"UNKNOWN_PENDING_RECEIPT","UNKNOWN_RECEIPT_SHAPE","UNKNOWN_REORG","UNKNOWN_CHAIN_HEAD","UNKNOWN_CONFIRMATIONS","UNKNOWN_CANONICAL_CHECK"}:
-                        result.update(row); break
-                    time.sleep(1)
-                else:
-                    result["status"]="UNKNOWN_STOPPED" if Path(approval.document["live_stop_path"]).exists() else "UNKNOWN_RECOVERY_TIMEOUT"
-                    result["resend"]=False
-            print(json.dumps({"status":result["status"],"broadcast":result.get("broadcast",True),
-              "tx_hash":result.get("tx_hash"),"confirmations":result.get("observed_confirmations"),
-              "journal":str(a.journal),"raw_transaction_logged":False,"actual_usd_profit":"UNKNOWN",
-              "blockrazor":"DISABLED_UNKNOWN"},sort_keys=True))
-            return 0 if result.get("status") in {"SUCCESS","FAIL","UNKNOWN_PENDING_RECEIPT","UNKNOWN_REORG","UNKNOWN_CONFIRMATIONS"} else 2
-        time.sleep(.01)
+    result=run_start_window(op,event,a.executor,lambda:load_signer_from_file_reference(a.key_file),
+      int(a.target_at_ns),op.chain_clock_proof_reader,
+      getattr(op,"host_time_ns",time.time_ns),getattr(op,"sleep",time.sleep))
+    print(json.dumps({"status":result["status"],"broadcast":result.get("broadcast"),
+      "tx_hash":result.get("tx_hash"),"confirmations":result.get("observed_confirmations"),
+      "journal":str(a.journal),"raw_transaction_logged":False,"actual_usd_profit":"UNKNOWN",
+      "blockrazor":"DISABLED_NO_USER_TOKEN_OR_APPROVED_ROUTE"},sort_keys=True))
+    return 0 if result.get("status") in {"SUCCESS","FAIL","UNKNOWN_PENDING_RECEIPT","UNKNOWN_REORG","UNKNOWN_CONFIRMATIONS"} else 2
 
 
 def main(argv: list[str] | None=None) -> int:
@@ -197,10 +259,11 @@ def main(argv: list[str] | None=None) -> int:
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("commands"); p.add_argument("--plan",type=Path,required=True); p.add_argument("--artifact",type=Path,required=True)
     p=sub.add_parser("start")
-    for flag in ("approval","level1-record","pool","event","key-file","journal"):
+    for flag in ("approval","level1-record","pool","event","key-file","journal","clock-calibration","clock-observations"):
         p.add_argument("--"+flag,type=Path,required=True)
     for flag in ("level1-sha256","pool-sha256","measurement-sha256","executor","target-at-ns"):
         p.add_argument("--"+flag,required=True)
+    p._option_string_actions["--target-at-ns"].help="chain T* Unix nanoseconds; translated to host due by subtracting the learned chain-host offset"
     p=sub.add_parser("recover",help="read-only receipt reconciliation; never re-signs or resends")
     for flag in ("approval","level1-record","pool","journal"):
         p.add_argument("--"+flag,type=Path,required=True)
@@ -221,7 +284,7 @@ def main(argv: list[str] | None=None) -> int:
             out={"status":"RECOVERY_READ_ONLY","resend":False,"broadcast":False,"rows":rows}
         else: return _start(a)
     except Exception as exc:
-        reason = type(exc).__name__ if a.command == "start" else str(exc)
+        reason = (str(exc) if isinstance(exc, OperatorStop) else type(exc).__name__) if a.command == "start" else str(exc)
         print(json.dumps({"status":"NOT_READY","reason":reason,"broadcast":False,"network_access":False},sort_keys=True)); return 2
     print(json.dumps(out,sort_keys=True)); return 0
 

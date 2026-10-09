@@ -1,11 +1,9 @@
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
-from bot.liq_wsnet.operator_cli import (copyable_commands, local_anvil_rehearsal,
-    read_chrony_clock_proof)
+from bot.liq_wsnet.operator_cli import (copyable_commands, local_anvil_rehearsal)
 from bot.liq_wsnet.plan import build_plan
 
 ARTIFACT = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-contract/liq-foundry/build/LiqWsNet.sol/LiqWsNet.json")
@@ -16,26 +14,14 @@ def test_copyable_lifecycle_commands_are_pinned_and_user_only():
     plan = build_plan(json.loads(PLAN.read_text()), ARTIFACT)
     commands = copyable_commands(plan, PLAN)
     assert "--chain 4663" in commands["deploy_one_line"]
+    assert "--json --create" in commands["deploy_one_line"]
     assert "--create" in commands["deploy_one_line"]
     assert "0x" + "60806040523461027d" in commands["deploy_one_line"]
     assert "--value 10000000000000000wei --data 0x" in commands["fund_each_executor_one_line"]
     assert "LIQ_LIVE_RUNTIME_ACK=AUTHORIZE_LIQ_WSNET_LIVE_SEND" in commands["start_one_line"]
     assert "LIQ_EXECUTOR_KEY_FILE" in commands["start_one_line"]
+    assert "LIQ_CLOCK_CALIBRATION" in commands["start_one_line"]
     assert "recover" in commands["recover_one_line"] and "--journal" in commands["recover_one_line"]
-
-
-def test_chrony_reader_hashes_raw_output_and_rejects_bad_leap(monkeypatch):
-    raw = "System time : 0.000125 seconds fast of NTP time\nLeap status : Normal\n"
-    monkeypatch.setattr("bot.liq_wsnet.operator_cli.subprocess.run",
-        lambda *a, **k: SimpleNamespace(stdout=raw))
-    result = read_chrony_clock_proof()
-    assert result["clock_offset_ms"] == pytest.approx(0.125)
-    import hashlib
-    assert result["raw_output_sha256"] == hashlib.sha256(raw.encode()).hexdigest()
-    monkeypatch.setattr("bot.liq_wsnet.operator_cli.subprocess.run",
-        lambda *a, **k: SimpleNamespace(stdout=raw.replace("Normal", "Not synchronised")))
-    with pytest.raises(Exception, match="leap status"):
-        read_chrony_clock_proof()
 
 
 def test_local_anvil_deployment_and_native_funding_rehearsal():
@@ -45,3 +31,243 @@ def test_local_anvil_deployment_and_native_funding_rehearsal():
     assert result["runtime_sha256"] == "3241ceb81bca02c006f73a94b5977600e69103bb8b08143d5654de2417bbbf8f"
     assert result["funding_receipt"]["balance_delta_wei"] == 10**16
     assert result["operator_started"] is False
+
+
+import hashlib
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from Crypto.Hash import keccak
+from eth_account import Account
+from bot.liq_wsnet import operator as operator_mod
+from bot.liq_wsnet.clock_calibration import calibrate_observations
+from bot.liq_wsnet.operator import (LiveAuthorization, LiqWsNetOperator, OperatorJournal,
+                                    PreflightSnapshot)
+from bot.liq_wsnet.plan import PINNED_ABI_SHA256, PINNED_ARTIFACT_SHA256, PINNED_RUNTIME_SHA256
+from bot.liq_wsnet.operator_cli import main as operator_cli_main, read_chain_clock_proof
+
+CONTRACT = "0x" + "11" * 20
+OWNER = "0x" + "22" * 20
+BORROWER = "0x" + "44" * 20
+SIGNER = Account.from_key(bytes.fromhex("01" * 32))
+BLOCK_HASH = "0x" + "66" * 32
+
+
+def _make_approval(root: Path):
+    evidence = {}
+    for label in ("C1", "C2"):
+        path = root / f"{label}.evidence"
+        path.write_text(label)
+        evidence[label] = {"status":"PASS","evidence_path":str(path),
+            "evidence_sha256":"0x"+hashlib.sha256(path.read_bytes()).hexdigest()}
+    level_path=root/"level1.approval"; level_path.write_text("approved")
+    now=datetime.now(timezone.utc)
+    doc={"schema":"liq-operator-approval-v1","user_live_authorized":True,
+      "level1_approval":{"status":"APPROVED","approval_ref":"offline-review",
+        "evidence_path":str(level_path),"evidence_sha256":"0x"+hashlib.sha256(level_path.read_bytes()).hexdigest()},
+      **evidence,"chain_id":4663,"route":"official_rpc","contract_address":CONTRACT,
+      "owner":OWNER,"executors":[SIGNER.address],"artifact_sha256":"0x"+PINNED_ARTIFACT_SHA256,
+      "abi_sha256":"0x"+PINNED_ABI_SHA256,"runtime_sha256":"0x"+PINNED_RUNTIME_SHA256,
+      "live_stop_path":str(root/"LIVE_STOP"),"budget_basis":"USD_REFERENCE",
+      "limits":{"gas_limit":100000,"max_gas_price_wei":1000000000,
+        "max_native_wei_per_tx":100000000000000,"max_native_wei_per_day":1000000000000000,
+        "max_attempts_per_event":3,"daily_gas_budget_usd":2.0},
+      "eth_usd_quote":{"price":"3000","timestamp":now.timestamp(),"basis":"USD_REFERENCE","max_age_s":60},
+      "expires_at":(now+timedelta(hours=1)).isoformat(),"receipt_confirmations":2,
+      "pre_sign_lead_ms":25000,"pre_sign_tolerance_ms":250,"max_clock_offset_ms":100,
+      "max_clock_uncertainty_ms":200}
+    canonical=json.dumps(doc,sort_keys=True,separators=(",",":")).encode()
+    record={"schema":"liq-level1-approval-v1","status":"APPROVED","approval_ref":"offline-review",
+      "manifest_sha256":"0x"+hashlib.sha256(canonical).hexdigest(),
+      "C1_evidence_sha256":evidence["C1"]["evidence_sha256"],
+      "C2_evidence_sha256":evidence["C2"]["evidence_sha256"]}
+    record_raw=json.dumps(record,sort_keys=True,separators=(",",":")).encode()
+    level_record=root/"trusted-level1.json"; level_record.write_bytes(record_raw)
+    approval=LiveAuthorization.from_document(doc,trusted_approval_path=level_record,
+      trusted_approval_sha256="0x"+hashlib.sha256(record_raw).hexdigest(),
+      runtime_ack="AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+    return approval
+
+
+def _clock_evidence(root: Path):
+    base=int(time.time())-80
+    rows=[]
+    for i in range(37):
+        wall=base+i*2.13
+        midpoint=round(wall*1e9)
+        rows.append({"block_number":1000+round(i*21.3),
+          "block_hash":"0x"+f"{i+1:064x}","block_timestamp":int(wall),
+          "request_started_ns":midpoint-5_000_000,"response_received_ns":midpoint+5_000_000,
+          "ntp":{"status":"SYNCED","captured_at_ns":midpoint,"stratum":3,
+            "leap_status":"Normal","ntp_adjustment_ms":0.0,"root_dispersion_ms":0.01,
+            "tracking_sha256":"a"*64}})
+    raw="".join(json.dumps(x,sort_keys=True)+"\n" for x in rows).encode()
+    obs=root/"clock_observations.jsonl"; obs.write_bytes(raw)
+    summary=calibrate_observations(rows,min_samples=30,min_span_seconds=60)
+    assert summary["status"]=="LEARNED",summary
+    summary.update({"computed_at_ns":time.time_ns(),"observations_offset_bytes":0,
+      "observations_end_bytes":len(raw),"observations_sha256":hashlib.sha256(raw).hexdigest()})
+    cal=root/"clock_calibration.json"; cal.write_text(json.dumps(summary,sort_keys=True))
+    return cal,obs
+
+
+class _FakeTransport:
+    def __init__(self):
+        self.submissions=0
+        self.head_reads=0
+        self.receipt=None
+    def submit_raw_transaction(self, raw, *, authorization, dispatch_permit=None):
+        self.submissions+=1
+        tx="0x"+keccak.new(digest_bits=256,data=raw).hexdigest()
+        topic="0x"+keccak.new(digest_bits=256,data=b"CandidateAttempted(address,bool,uint256,uint256)").hexdigest()
+        self.receipt={"transactionHash":tx,"from":SIGNER.address,"to":CONTRACT,
+          "blockNumber":"0x7","blockHash":BLOCK_HASH,"status":"0x1","gasUsed":"0x5208",
+          "effectiveGasPrice":"0x3b9aca00","logs":[{"address":CONTRACT,
+          "topics":[topic,"0x"+BORROWER[2:].rjust(64,"0")],
+          "data":"0x"+"1".zfill(64)+"2".zfill(64)+"3".zfill(64),
+          "transactionHash":tx,"blockNumber":"0x7","blockHash":BLOCK_HASH}]}
+        return tx
+    def read(self,method,params):
+        if method=="eth_gasPrice": return "0x3b9aca00"
+        if method=="eth_estimateGas": return "0x5208"
+        if method=="eth_getTransactionReceipt": return self.receipt
+        if method=="eth_getBlockByNumber": return {"number":params[0],"hash":BLOCK_HASH}
+        if method=="eth_blockNumber":
+            self.head_reads+=1
+            return "0x7" if self.head_reads==1 else "0x8"
+        raise AssertionError(method)
+
+
+def test_chain_clock_proof_recomputes_and_enforces_fresh_learned_samples(tmp_path):
+    cal,obs=_clock_evidence(tmp_path)
+    proof=read_chain_clock_proof(cal,obs,200,250)
+    assert proof["status"]=="LEARNED"
+    assert proof["source"].startswith("f09da4cb")
+    assert proof["observations_sha256"]==hashlib.sha256(obs.read_bytes()).hexdigest()
+    raw=json.loads(cal.read_text()); raw["computed_at_ns"]-=30_000_000_000
+    cal.write_text(json.dumps(raw))
+    with pytest.raises(Exception,match="UNKNOWN or stale"):
+        read_chain_clock_proof(cal,obs,200,250)
+
+
+def test_start_cli_runs_25s_chain_adjusted_window_fake_receipt_and_recovery(tmp_path,monkeypatch,capsys):
+    approval=_make_approval(tmp_path)
+    cal,obs=_clock_evidence(tmp_path)
+    proof=lambda:read_chain_clock_proof(cal,obs,200,250)
+    transport=_FakeTransport()
+    now=[time.time_ns()]
+    async_sleeps=[]
+    due_holder=[None]
+    journal_path=tmp_path/"operator.jsonl"
+    def sleeper(seconds):
+        phases=[json.loads(x).get("phase") for x in journal_path.read_text().splitlines()] if journal_path.exists() else []
+        if "SIGNED" in phases and due_holder[0] is not None:
+            now[0]=due_holder[0]
+        else:
+            now[0]+=max(1,int(seconds*1e9))
+        async_sleeps.append(seconds)
+    def fake_dt(): return datetime.fromtimestamp(now[0]/1e9,timezone.utc)
+    monkeypatch.setenv("LIQ_LIVE_RUNTIME_ACK","AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+    monkeypatch.setattr(operator_mod,"verify_preflight",lambda *_:PreflightSnapshot(
+      1,CONTRACT,PINNED_RUNTIME_SHA256,OWNER,(SIGNER.address.lower(),),
+      {SIGNER.address.lower():10**18},{SIGNER.address.lower():0}))
+    journal=OperatorJournal(journal_path)
+    op=LiqWsNetOperator(approval,transport,journal,Path(approval.document["live_stop_path"]),
+      clock=fake_dt,wall_time=lambda:now[0]/1e9,wall_time_ns=lambda:now[0],
+      clock_offset_reader=lambda:proof()["clock_offset_ms"])
+    op.host_time_ns=lambda:now[0]
+    op.sleep=sleeper
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_live_authorization",lambda *args,**kwargs:approval)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.PublicRpcAdapter",lambda *args,**kwargs:transport)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.LiqWsNetOperator",lambda *args,**kwargs:op)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_signer_from_file_reference",lambda _p:SIGNER)
+    event_path=tmp_path/"event.json"
+    event_path.write_text(json.dumps({"event_id":"offline-event","request":{
+      "borrower":BORROWER,"seized_assets":1,"min_profit_usdg":0}}))
+    start_proof=proof()
+    host_due=now[0]+25_400_000_000
+    due_holder[0]=host_due
+    chain_tstar=host_due+int(start_proof["clock_offset_ms"]*1_000_000)
+    code=operator_cli_main(["start","--approval",str(tmp_path/"manifest.json"),
+      "--level1-record",str(tmp_path/"trusted-level1.json"),"--level1-sha256","0x"+"11"*32,
+      "--pool",str(tmp_path/"pool.json"),"--pool-sha256","0x"+"22"*32,
+      "--measurement-sha256","0x"+"33"*32,"--clock-calibration",str(cal),
+      "--clock-observations",str(obs),"--event",str(event_path),"--executor",SIGNER.address,
+      "--key-file",str(tmp_path/"memory-only-test-key-ref"),"--journal",str(tmp_path/"operator.jsonl"),
+      "--target-at-ns",str(chain_tstar)])
+    cli_stdout=capsys.readouterr().out
+    output=json.loads(cli_stdout)
+    print("FAKE_START_CLI_STDOUT="+cli_stdout.strip())
+    print("FAKE_START_TRANSPORT_SUBMISSIONS=1 PUBLIC_NETWORK_SENDS=0 USER_KEY_READS=0")
+    assert code==0 and output["status"]=="SUCCESS", output
+    assert output["broadcast"] is True
+    assert transport.submissions==1
+    assert transport.head_reads>=2
+    assert any(x.get("phase")=="CHAIN_CLOCK_PROOF" and "uncertainty_ms" in x
+      for x in map(json.loads,(tmp_path/"operator.jsonl").read_text().splitlines()))
+    assert async_sleeps and 0.14 <= sum(async_sleeps) <= 0.2
+    assert op.expected_host_due_ns==host_due
+    assert all("raw_transaction" not in x for x in (tmp_path/"operator.jsonl").read_text().splitlines())
+
+
+def test_start_cli_stop_gate_prevents_fake_submission(tmp_path,monkeypatch,capsys):
+    approval=_make_approval(tmp_path)
+    cal,obs=_clock_evidence(tmp_path); proof=lambda:read_chain_clock_proof(cal,obs,200,250)
+    transport=_FakeTransport(); now=[time.time_ns()]
+    op=LiqWsNetOperator(approval,transport,OperatorJournal(tmp_path/"stop-journal.jsonl"),
+      Path(approval.document["live_stop_path"]),wall_time_ns=lambda:now[0],
+      clock_offset_reader=lambda:proof()["clock_offset_ms"])
+    op.host_time_ns=lambda:now[0]; op.sleep=lambda _s:None
+    Path(approval.document["live_stop_path"]).write_text("STOP")
+    monkeypatch.setenv("LIQ_LIVE_RUNTIME_ACK","AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_live_authorization",lambda *args,**kwargs:approval)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.PublicRpcAdapter",lambda *args,**kwargs:transport)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.LiqWsNetOperator",lambda *args,**kwargs:op)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_signer_from_file_reference",lambda _p:SIGNER)
+    event=tmp_path/"stop-event.json"; event.write_text(json.dumps({"event_id":"stop","request":{
+      "borrower":BORROWER,"seized_assets":1,"min_profit_usdg":0}}))
+    p=proof(); due=now[0]+25_000_000_000; chain=due+int(p["clock_offset_ms"]*1e6)
+    code=operator_cli_main(["start","--approval",str(tmp_path/"m"),"--level1-record",str(tmp_path/"l"),
+      "--level1-sha256","0x"+"11"*32,"--pool",str(tmp_path/"p"),"--pool-sha256","0x"+"22"*32,
+      "--measurement-sha256","0x"+"33"*32,"--clock-calibration",str(cal),"--clock-observations",str(obs),
+      "--event",str(event),"--executor",SIGNER.address,"--key-file",str(tmp_path/"never-open-key"),
+      "--journal",str(tmp_path/"j"),"--target-at-ns",str(chain)])
+    assert code==2
+    cli_stdout=capsys.readouterr().out
+    print("FAKE_START_STOP_CLI_STDOUT="+cli_stdout.strip())
+    assert json.loads(cli_stdout)["status"]=="NOT_READY"
+    assert transport.submissions==0
+
+
+def test_unknown_chain_clock_never_calls_signer_or_fake_transport(tmp_path,monkeypatch,capsys):
+    approval=_make_approval(tmp_path)
+    cal,obs=_clock_evidence(tmp_path)
+    summary=json.loads(cal.read_text()); summary["computed_at_ns"]-=30_000_000_000
+    cal.write_text(json.dumps(summary))
+    transport=_FakeTransport(); now=[time.time_ns()]; signer_calls=[]
+    proof=lambda:read_chain_clock_proof(cal,obs,200,250)
+    op=LiqWsNetOperator(approval,transport,OperatorJournal(tmp_path/"unknown-clock.jsonl"),
+      Path(approval.document["live_stop_path"]),wall_time_ns=lambda:now[0],
+      clock_offset_reader=lambda:proof()["clock_offset_ms"])
+    monkeypatch.setenv("LIQ_LIVE_RUNTIME_ACK","AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+    monkeypatch.setattr(operator_mod,"verify_preflight",lambda *_:pytest.fail("preflight must not run on UNKNOWN clock"))
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_live_authorization",lambda *a,**k:approval)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.PublicRpcAdapter",lambda *a,**k:transport)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.LiqWsNetOperator",lambda *a,**k:op)
+    def signer_loader(_path):
+        signer_calls.append(True)
+        return SIGNER
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_signer_from_file_reference",signer_loader)
+    event=tmp_path/"unknown.json"; event.write_text(json.dumps({"event_id":"unknown","request":{
+      "borrower":BORROWER,"seized_assets":1,"min_profit_usdg":0}}))
+    code=operator_cli_main(["start","--approval",str(tmp_path/"m"),"--level1-record",str(tmp_path/"l"),
+      "--level1-sha256","0x"+"11"*32,"--pool",str(tmp_path/"p"),"--pool-sha256","0x"+"22"*32,
+      "--measurement-sha256","0x"+"33"*32,"--clock-calibration",str(cal),"--clock-observations",str(obs),
+      "--event",str(event),"--executor",SIGNER.address,"--key-file",str(tmp_path/"key-ref"),
+      "--journal",str(tmp_path/"journal"),"--target-at-ns",str(now[0]+30_000_000_000)])
+    assert code==2
+    cli_stdout=capsys.readouterr().out
+    print("FAKE_START_UNKNOWN_CLOCK_CLI_STDOUT="+cli_stdout.strip())
+    assert json.loads(cli_stdout)["status"]=="NOT_READY"
+    assert not signer_calls and transport.submissions==0

@@ -175,8 +175,8 @@ def build_plan(config: dict[str, Any], artifact_path: Path) -> dict[str, Any]:
                                        "profits_retained_in_contract": True,
                                        "owner_can_sweep_all_token_balances": True},
         "unresolved_env_refs": unresolved, "unsigned_only": True, "network_access": False,
-        "live_readiness": "NOT_READY_PENDING_C1_C2_AND_LEVEL1_APPROVAL",
-        "real_mode": "HARD_REFUSED pending actual sender implementation and approvals",
+        "live_readiness": "NOT_READY_PENDING_C2_VERIFIED_POOL_AND_LEVEL1_APPROVAL",
+        "real_mode": "LEGACY_CLI_REAL_HARD_REFUSED; user operator path remains externally approval-gated",
         "actual_usd_profit": "UNKNOWN; model values remain separate",
     }
 

@@ -437,11 +437,97 @@ class PublicRpcAdapter:
 
 
 class BlockRazorAdapter:
-    """Disabled until RH endpoint, method, auth header and rate policy are official."""
-    provider = "blockrazor"
-    enabled = False
-    verification_status = "UNKNOWN"
-    reason = "RH-specific endpoint/method/auth/token placement/5 RPS are unverified"
+    """Ohio RH send adapter; opt-in only, with a shared-credential 1 tx / 5 s gate.
 
-    def submit_raw_transaction(self, *_args: Any, **_kwargs: Any) -> str:
-        raise OperatorRpcError("BlockRazor route disabled: " + self.reason)
+    The caller must provide a separately approved runtime token *reference*. The
+    token is read only when an explicitly enabled user runtime sends; it is never
+    included in errors or request diagnostics. No retry/region rotation is done.
+    """
+    provider = "blockrazor"
+    endpoint = "https://us.robinhood.blockrazor.io"
+    verification_status = "OFFICIAL_PROTOCOL_DOCUMENTED_RUNTIME_UNVERIFIED"
+    reason = "requires user runtime token reference and external route approval"
+    _RATE_KEY = "blockrazor-rh-credential-global"
+
+    def __init__(self, *, enabled: bool = False, token_env: str | None = None,
+                 state_path: Path | None = None, opener: Callable[..., Any] = urlopen,
+                 timeout_s: float = 10.0, wall_clock: Callable[[], float] = time.time,
+                 gate_factory: Callable[[Path, float], Any] | None = None):
+        self.enabled = bool(enabled)
+        self.token_env = token_env
+        self.opener, self.timeout_s = opener, timeout_s
+        self.state_path = state_path
+        self.wall_clock = wall_clock
+        if self.enabled and (not token_env or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,127}", token_env)):
+            raise OperatorRpcError("enabled BlockRazor requires a user-owned token environment-variable name")
+        if self.enabled and state_path is None:
+            raise OperatorRpcError("enabled BlockRazor requires persistent shared rate/backoff state")
+        self.gate = None
+        self.backoff = None
+        if state_path is not None:
+            factory = gate_factory or (lambda path, rps: FileRateGate(path, rps))
+            self.gate = factory(state_path.with_name(state_path.name + ".blockrazor-global.rate"), 0.2)
+            self.backoff = FileBackoffLedger(state_path.with_name(state_path.name + ".blockrazor-global.backoff.json"), wall_clock)
+
+    def health_check(self) -> bool:
+        """Perform the documented authenticated POST /health only when explicitly enabled."""
+        if not self.enabled:
+            raise OperatorRpcError("BlockRazor route disabled: " + self.reason)
+        token = os.environ.get(str(self.token_env), "")
+        if not token:
+            raise OperatorRpcError("BlockRazor user token reference is unavailable")
+        request = Request(self.endpoint + "/health", data=b"", method="POST",
+                          headers={"Content-Type":"application/json",
+                                   "Authorization":"Bearer " + token})
+        try:
+            with self.opener(request, timeout=self.timeout_s) as response:
+                response.read()
+                return 200 <= getattr(response, "status", 200) < 300
+        except Exception as exc:
+            raise OperatorRpcError(f"BlockRazor health check failed ({type(exc).__name__})") from None
+
+    def submit_raw_transaction(self, raw_transaction: bytes, *, authorization: Any,
+                               dispatch_permit: Any = None) -> str:
+        from .operator import LiveAuthorization, _OPERATOR_DISPATCH_PERMIT
+        if not self.enabled:
+            raise OperatorRpcError("BlockRazor route disabled: " + self.reason)
+        if (not isinstance(authorization, LiveAuthorization)
+                or not authorization.network_send_authorized
+                or authorization.route != "blockrazor"
+                or dispatch_permit is not _OPERATOR_DISPATCH_PERMIT):
+            raise OperatorRpcError("only a validated, operator-dispatched BlockRazor send is allowed")
+        if not isinstance(raw_transaction, bytes) or not raw_transaction:
+            raise OperatorRpcError("signed transaction bytes are required")
+        token = os.environ.get(str(self.token_env), "")
+        if not token:
+            raise OperatorRpcError("BlockRazor user token reference is unavailable")
+        if self.backoff is None or self.gate is None:
+            raise OperatorRpcError("BlockRazor persistent rate state is unavailable")
+        if self.backoff.blocked(self._RATE_KEY):
+            raise OperatorRpcError("BlockRazor global credential cooldown active; no send attempted")
+        self.gate.wait()
+        payload = json.dumps({"jsonrpc":"2.0", "id":1, "method":"eth_sendRawTransaction",
+                              "params":["0x" + raw_transaction.hex()]}).encode()
+        request = Request(self.endpoint, data=payload, method="POST", headers={
+            "Content-Type":"application/json", "Authorization":"Bearer " + token})
+        try:
+            with self.opener(request, timeout=self.timeout_s) as response:
+                body = json.loads(response.read())
+        except HTTPError as exc:
+            if exc.code == 429:
+                delay = self.backoff.record_429(self._RATE_KEY)
+                raise OperatorRpcError(f"BlockRazor HTTP 429; global credential backoff {delay:g}s; outcome not retried") from None
+            raise OperatorRpcError(f"BlockRazor HTTP failure {exc.code}; outcome not retried") from None
+        except Exception as exc:
+            raise OperatorRpcError(f"BlockRazor transport failure ({type(exc).__name__}); outcome not retried") from None
+        if not isinstance(body, dict) or body.get("id") != 1:
+            raise OperatorRpcError("BlockRazor response id/schema mismatch; outcome not retried")
+        if body.get("error"):
+            error = body["error"]
+            code = error.get("code") if isinstance(error, dict) else None
+            raise OperatorRpcError(f"BlockRazor JSON-RPC error code={code}; outcome not retried")
+        result = body.get("result")
+        if not isinstance(result, str) or not _TX_HASH.fullmatch(result):
+            raise OperatorRpcError("BlockRazor response is not a tx hash; outcome not retried")
+        self.backoff.record_success(self._RATE_KEY)
+        return result.lower()
