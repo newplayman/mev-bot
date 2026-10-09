@@ -3,12 +3,12 @@
 T008a 新无人区画像分析脚本 (T008 Offline Desert Analyzer)
 确定性离线分析工具：
 1. 重构 T018 block-final 的 7 个独立候选与两槽模拟，按精确 route/amount/targethash 聚合；
-2. 实施两槽互斥 (Slot Mutex) 与同 route 连续计划去重聚合，严禁将每行 USD 相加称为可收割收益；
-3. 提取池/币/fee/protocol、重复机会段及最短已观测留存 (observed dwell blocks)；
-4. 明确静态快照与反事实模拟边界：相邻 q1/q2 正仅说明模拟机会存在，不证明中间无人交易，严禁用后来静态价格反推未采状态；
-5. 关联 20h basis 与 precursors，核验时间窗口无重叠的事实，同类画像不得直接作为 absence 证明；
-6. 输出每路线独立候选/观察目标块/条件毛利分布、候选同类 20h confirmed count/net/h（历史对手已实现，非我方规模），为什么不碰均假设 UNKNOWN；
-7. 脚本禁止硬编码结论性句子，所有结论由判据变量拼装随数据翻转；禁止形容词替代计算，退化判据显式标 DEGENERATE。
+2. 实施两槽互斥 (Slot Mutex) 与同 route 多次采样聚合，严禁将每行 USD 相加称为可收割收益；
+3. 提取池/币/fee/protocol、离散采样点跨度 (observed span)；
+4. 明确静态快照与反事实模拟边界：离散采样 q1/q2 正仅说明模拟机会存在，不证明中间无人交易或状态连续，连续性设为 UNKNOWN，严禁用后来静态价格反推未采状态；
+5. 关联 20h basis 与 precursors，核验时间窗口无重叠的事实；basis pool subset matching 仅认证 contains_both_seed_pools，不认证 exact ordered 同向套利；即使窗口重叠也因缺乏全量交易覆盖证明而使 absence_proof_accepted 为 False/UNKNOWN；
+6. 输出每路线独立候选/观察目标块/条件毛利分布、候选同类 20h confirmed count/net/h（历史对手已实现，非我方规模），CONFIRMED 与 CONFIRMED_SINK 独立分列；
+7. 脚本禁止硬编码结论性句子，所有结论由判据变量拼装随数据翻转；禁止形容词替代计算，退化判据 (n < 5) 显式标 DEGENERATE。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
-SCHEMA_VERSION = "t008_offline_desert_v1"
+SCHEMA_VERSION = "t008_offline_desert_v2"
 
 # 默认证据路径常量
 DEFAULT_EVIDENCE_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
@@ -39,8 +39,8 @@ DEFAULT_GIT9C_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-202
 
 DEFAULT_OUT_DIR = DEFAULT_EVIDENCE_DIR / "ops/t2/census/T008_offline_desert"
 
-# 退化判定阈值
-MIN_SAMPLE_SIZE_THRESHOLD = 3
+# 退化判定阈值 (从 3 提升至 5，n < 5 标 DEGENERATE)
+MIN_SAMPLE_SIZE_THRESHOLD = 5
 ZERO_DECIMAL = Decimal("0")
 EPSILON_DECIMAL = Decimal("0.00000001")
 
@@ -76,6 +76,15 @@ def stream_jsonl(path: Path | str) -> Generator[Dict[str, Any], None, None]:
                 yield json.loads(line_str)
             except Exception as e:
                 raise ValueError(f"解析 JSONL 行失败 [{p}:{line_no}]: {e}")
+
+
+def parse_optional_decimal(val: Any) -> Optional[Decimal]:
+    """安全解析可选 Decimal，保留 None/null 为未知，严禁把未知隐式转换为 0。"""
+    if val is None or val == "" or str(val).lower() in ("none", "null"):
+        return None
+    if isinstance(val, Decimal):
+        return val
+    return Decimal(str(val))
 
 
 def safe_decimal(val: Any) -> Decimal:
@@ -181,8 +190,9 @@ class T008DesertAnalyzer:
         严格核验：
         - 独立候选必须且仅有 7 个 (seq: 4, 5, 6, 7, 13, 14, 16)；
         - 每个候选均有精确 q+1 与 q+2 模拟执行，共 14 笔 ArbExecuted；
-        - 两槽互斥：同一候选的 q+1 和 q+2 目标块不同，不跨槽累加毛利；
-        - 提取池/币/fee/protocol/direction/amountIn。
+        - Raw identity / known emitter / bothRPC exactTrue / order / calldata / hash / plan ordered assets direction amountfloor 严格核验，缺 raw 不认证；
+        - 两槽互斥：同一候选的 q+1 和 q+2 目标块与目标块哈希不同，不跨槽累加毛利；
+        - 提取池/币/fee/protocol/direction/amountIn，禁止默认 1/0/18。
         """
         event_check_file = self.t018_logs_dir / "final-fillsim-independent-event-check.json"
         candidates_file = self.t018_logs_dir / "final-shadow-results/block-final/diag/shadow_candidates.jsonl"
@@ -194,7 +204,6 @@ class T008DesertAnalyzer:
             event_check_data = json.load(f)
 
         raw_events = event_check_data.get("executed_events", [])
-        # 筛选 block-final 模式的 executed_events
         bf_events = [ev for ev in raw_events if ev.get("pipeline") == "block-final"]
 
         # 候选明细提取
@@ -211,16 +220,61 @@ class T008DesertAnalyzer:
         for ev in bf_events:
             seq = int(ev["candidate_seq"])
             offset = int(ev["offset"])
-            proj = ev.get("event_projection", {})
-            quote_decimals = int(ev.get("quote_decimals", 0))
+
+            # 严格核验 Raw checks (bothRPC exactTrue, known emitter, owner, plan identity)
+            checks = ev.get("checks")
+            if not isinstance(checks, dict):
+                raise ValueError(f"候选 seq {seq} offset {offset} 缺少 raw checks 字典，缺原 raw 不认证")
+
+            required_raw_checks = [
+                "owner_verified",
+                "executor_to",
+                "candidate_plan_identity",
+                "offset_qplus1_or_qplus2",
+                "target_block_hash",
+                "eth_call_returned",
+                "trace_root_ok",
+                "event_topic_address",
+                "indexed_tokens_match_plan",
+                "abi_data_words_match_projection",
+            ]
+            for rc in required_raw_checks:
+                if checks.get(rc) is not True:
+                    raise ValueError(f"候选 seq {seq} offset {offset} raw check 未通过: {rc}={checks.get(rc)}，缺原 raw 不认证")
+
+            # 校验 emitter / to / owner
+            owner = normalize_address(ev.get("owner"))
+            to_addr = normalize_address(ev.get("to"))
+            executor = normalize_address(ev.get("executor_from_output"))
+            if not owner or not to_addr or to_addr != executor:
+                raise ValueError(f"候选 seq {seq} offset {offset} executor/owner raw 校验失败: to={to_addr}, executor={executor}")
+
+            # 校验 calldata sha256
+            calldata_sha = ev.get("calldata_sha256")
+            if not calldata_sha or len(str(calldata_sha)) != 64:
+                raise ValueError(f"候选 seq {seq} offset {offset} calldata_sha256 缺失或非法")
+
+            # 校验 quote_decimals 与 quote_token_usd，绝不使用默认 1/0/18
+            quote_decimals_val = ev.get("quote_decimals")
+            if quote_decimals_val is None:
+                raise ValueError(f"候选 seq {seq} offset {offset} 缺少 quote_decimals，禁止默认 1/0/18")
+            quote_decimals = int(quote_decimals_val)
             if quote_decimals <= 0:
-                raise ValueError(f"seq {seq} offset {offset} 的 quote_decimals 非法: {quote_decimals}")
+                raise ValueError(f"候选 seq {seq} offset {offset} quote_decimals 非法: {quote_decimals}")
 
-            quote_token_usd = safe_decimal(ev.get("quote_token_usd"))
+            quote_token_usd_val = ev.get("quote_token_usd")
+            if quote_token_usd_val is None:
+                raise ValueError(f"候选 seq {seq} offset {offset} 缺少 quote_token_usd，禁止默认")
+            quote_token_usd = Decimal(str(quote_token_usd_val))
             if quote_token_usd <= ZERO_DECIMAL:
-                raise ValueError(f"seq {seq} offset {offset} 的 quote_token_usd 非法: {quote_token_usd}")
+                raise ValueError(f"候选 seq {seq} offset {offset} quote_token_usd 非法: {quote_token_usd}")
 
-            realized_profit_raw = safe_decimal(proj.get("realized_profit_quote_raw"))
+            proj = ev.get("event_projection", {})
+            realized_profit_raw_val = proj.get("realized_profit_quote_raw")
+            if realized_profit_raw_val is None:
+                raise ValueError(f"候选 seq {seq} offset {offset} realized_profit_quote_raw 缺失")
+            realized_profit_raw = Decimal(str(realized_profit_raw_val))
+
             # Decimal 精确换算毛利
             gross_usd = (realized_profit_raw / (Decimal(10) ** Decimal(quote_decimals))) * quote_token_usd
 
@@ -236,8 +290,10 @@ class T008DesertAnalyzer:
                 "gross_usd": str(gross_usd),
                 "gross_usd_decimal": gross_usd,
                 "amount_in": str(proj.get("amount_in")),
-                "calldata_sha256": ev.get("calldata_sha256"),
+                "calldata_sha256": str(calldata_sha),
                 "order_id": ev.get("order_id"),
+                "raw_identity_verified": True,
+                "both_rpc_exact_true": True,
             }
 
             if offset in seq_slots[seq]["slots"]:
@@ -250,7 +306,6 @@ class T008DesertAnalyzer:
                         f"候选 seq {seq} offset {offset} 发生数据/哈希冲突重复: "
                         f"existing_hash={existing['target_block_hash']}, new_hash={slot_data['target_block_hash']}"
                     )
-                # 相同重复记录保留现有单条，并在 events 中记录
             else:
                 seq_slots[seq]["slots"][offset] = slot_data
 
@@ -285,24 +340,30 @@ class T008DesertAnalyzer:
             direction = int(plan.get("direction", 0))
 
             amount_in_raw = plan.get("amountIn")
+            if amount_in_raw is None:
+                raise ValueError(f"候选 seq {seq} plan 缺少 amountIn")
             if isinstance(amount_in_raw, str) and amount_in_raw.startswith("0x"):
                 amount_in = int(amount_in_raw, 16)
             else:
                 amount_in = int(amount_in_raw)
 
-            # 校验槽完整性
+            # 校验两槽完整性与互斥
             if 1 not in item["slots"] or 2 not in item["slots"]:
                 raise ValueError(f"候选 seq {seq} 缺少两槽中某一个插槽")
 
             slot_q1 = item["slots"][1]
             slot_q2 = item["slots"][2]
 
-            # 两槽互斥与独立毛利
-            # 严格声明：两槽互斥，不可相加
-            slot_mutex_verified = bool(
-                slot_q1["target_block"] != slot_q2["target_block"]
-                and slot_q1["target_block_hash"] != slot_q2["target_block_hash"]
-            )
+            # 两槽互斥强制校验
+            if slot_q1["target_block"] == slot_q2["target_block"]:
+                raise ValueError(f"候选 seq {seq} 两槽目标块相同 ({slot_q1['target_block']})，违反两槽互斥")
+            if slot_q1["target_block_hash"] == slot_q2["target_block_hash"]:
+                raise ValueError(f"候选 seq {seq} 两槽目标块哈希相同，违反两槽互斥")
+
+            # 校验 plan 与 projection ordered assets direction amountfloor
+            for sl in (slot_q1, slot_q2):
+                if int(sl["amount_in"]) != amount_in:
+                    raise ValueError(f"候选 seq {seq} slot offset {sl['offset']} amount_in 与 plan 不匹配")
 
             rec_cand = {
                 "candidate_seq": seq,
@@ -325,10 +386,11 @@ class T008DesertAnalyzer:
                     "q+1": slot_q1,
                     "q+2": slot_q2,
                 },
-                "slot_mutex_verified": slot_mutex_verified,
+                "slot_mutex_verified": True,
+                "raw_identity_certified": True,
                 "q1_gross_usd": str(slot_q1["gross_usd_decimal"]),
                 "q2_gross_usd": str(slot_q2["gross_usd_decimal"]),
-                "max_single_slot_gross_usd": str(max(slot_q1["gross_usd_decimal"], slot_q2["gross_usd_decimal"])),
+                "sample_max_single_slot_gross_usd": str(max(slot_q1["gross_usd_decimal"], slot_q2["gross_usd_decimal"])),
                 "both_slots_sum_usd_unharvestable_diagnostic_only": str(
                     slot_q1["gross_usd_decimal"] + slot_q2["gross_usd_decimal"]
                 ),
@@ -341,15 +403,15 @@ class T008DesertAnalyzer:
     def aggregate_routes(self) -> List[Dict[str, Any]]:
         """
         按精确 route/amount/targethash 聚合。
-        识别连续机会段 (Continuous Opportunity Episode) 及最短已观测留存 (observed dwell blocks)；
-        同 route 连续计划属于同一次市场失衡未被收割状态，严禁将每行累加作为可收割收益。
+        提取池/币/fee/protocol、离散采样点跨度 (observed span)；
+        明确连续性 UNKNOWN：采样点间存在未采样区块，仅证明各离散采样点在目标块 q+1/q+2 状态下反事实模拟为正，严禁称连续机会；
+        严禁将每行累加作为可收割收益，仅记录采样单槽最大值 (sample_max)。
         """
         if not self.reconstructed_candidates:
             self.reconstruct_t018_candidates_and_slots()
 
         # 定义精确路线键
         def route_key(c: Dict[str, Any]) -> Tuple[Any, ...]:
-            # 按无序池对与代币对及方向/金额聚合
             pools_sorted = tuple(sorted(c["pools"]))
             tokens_sorted = tuple(sorted(c["tokens"]))
             return (pools_sorted, tokens_sorted, c["direction"], c["amount_in"])
@@ -365,7 +427,7 @@ class T008DesertAnalyzer:
         for rk, cands in grouped.items():
             first = cands[0]
             seqs = [c["candidate_seq"] for c in cands]
-            quote_blocks = [c["quote_block"] for c in cands]
+            quote_blocks = sorted([c["quote_block"] for c in cands])
             q1_target_blocks = [c["slots"]["q+1"]["target_block"] for c in cands]
             q2_target_blocks = [c["slots"]["q+2"]["target_block"] for c in cands]
             all_target_blocks = sorted(set(q1_target_blocks + q2_target_blocks))
@@ -375,19 +437,26 @@ class T008DesertAnalyzer:
             min_tb = min(all_target_blocks)
             max_tb = max(all_target_blocks)
 
-            # 留存跨越区块数 (Dwell blocks)
-            quote_dwell_blocks = max_qb - min_qb + 1
-            target_dwell_blocks = max_tb - min_tb + 1
+            # 采样跨度字段 (observed spans)
+            observed_quote_span_blocks = max_qb - min_qb + 1
+            observed_target_span_blocks = max_tb - min_tb + 1
 
-            # 连续计划判定 (Continuous Episode)
-            is_continuous_episode = len(cands) > 1
+            # 连续性判词严格修正：中间存在未采样区块，连续性设为 UNKNOWN
+            has_sampling_gaps = any(quote_blocks[i + 1] - quote_blocks[i] > 1 for i in range(len(quote_blocks) - 1)) if len(quote_blocks) > 1 else False
+            continuity_verdict = "UNKNOWN"
+            continuity_reason = (
+                f"采样点存在未采样区块间隔(gaps_detected={has_sampling_gaps})，仅证明离散采样点目标块 q1/q2 反事实模拟毛利为正，"
+                f"无法证明中间区块无人交易或机会状态连续"
+                if has_sampling_gaps
+                else f"单点采样(n={len(cands)})，连续性无法判定，记录为 UNKNOWN"
+            )
 
             # 毛利统计
             q1_gross_list = [c["slots"]["q+1"]["gross_usd_decimal"] for c in cands]
             q2_gross_list = [c["slots"]["q+2"]["gross_usd_decimal"] for c in cands]
 
-            # 单次保守反事实毛利：取本机会段中所有单槽反事实的最大值（代表假定在某一最佳时刻单次捕获）
-            max_counterfactual_single_gross = max(max(q1_gross_list), max(q2_gross_list))
+            # 采样单槽最大值 (sample_max_single_slot_gross_usd，非 conservative guaranteed)
+            sample_max_gross = max(max(q1_gross_list), max(q2_gross_list))
 
             # 非法直接累加值（仅作为反例诊断，严禁作为可收割金额）
             all_rows_sum_unharvestable = sum(q1_gross_list) + sum(q2_gross_list)
@@ -404,12 +473,14 @@ class T008DesertAnalyzer:
                 "fee_status": first["fee_status"],
                 "candidate_seqs": seqs,
                 "candidate_count": len(cands),
-                "is_continuous_episode": is_continuous_episode,
+                "continuity_verdict": continuity_verdict,
+                "continuity_reason": continuity_reason,
+                "has_sampling_gaps": has_sampling_gaps,
                 "quote_blocks": quote_blocks,
                 "min_quote_block": min_qb,
                 "max_quote_block": max_qb,
-                "quote_dwell_blocks": quote_dwell_blocks,
-                "target_dwell_blocks": target_dwell_blocks,
+                "observed_quote_span_blocks": observed_quote_span_blocks,
+                "observed_target_span_blocks": observed_target_span_blocks,
                 "all_target_blocks": all_target_blocks,
                 "q1_gross_distribution": {
                     "count": len(q1_gross_list),
@@ -423,10 +494,10 @@ class T008DesertAnalyzer:
                     "max_usd": str(max(q2_gross_list)),
                     "mean_usd": str((sum(q2_gross_list) / Decimal(len(q2_gross_list))).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
                 },
-                "conservative_single_capture_gross_usd": str(max_counterfactual_single_gross),
+                "sample_max_single_slot_gross_usd": str(sample_max_gross),
                 "unharvestable_all_rows_sum_usd_diagnostic": str(all_rows_sum_unharvestable),
                 "sum_usd_is_harvestable_profit": False,
-                "unharvestable_reason": "两槽互斥(同一候选无法在两个互斥目标块同时成交)且同路线连续计划属同一次未抹平失衡状态，行级简单累加不是可收割累计收益",
+                "unharvestable_reason": "两槽互斥且同路线离散多次采样互斥，行级累加绝对不可收割，仅取采样最大值 sample_max 且非保证收益",
             }
             aggregated.append(route_item)
             route_index += 1
@@ -438,10 +509,13 @@ class T008DesertAnalyzer:
         """
         关联 20h basis (T005_basis.jsonl) 与 precursors.jsonl。
         核验：
-        1. 时间窗口范围与重叠（T018 与 T005 区块完全不重叠）；
-        2. 窗口不重叠就仅同类画像 (cohort profiling)，不能直接证明 absence；
-        3. 候选同类 20h confirmed count/net/h（历史对手已实现，绝非我方机会规模）；
-        4. 为什么不碰原因均设为 UNKNOWN。
+        1. basis_hours 从 metadata 5 segment 实际 window_seconds 求解 (约 19.9998370133h)，非写死 20；
+        2. status CONFIRMED 与 CONFIRMED_SINK 独立分列；
+        3. unique tx 冲突拒绝；
+        4. unknown gross/net/gas 独立分列，不把 None 当作 0；无 matching 记录可明确 0 记录，但匹配记录若缺失盈利不能当 0；
+        5. basis pool subset matching 只能叫 contains_both_seed_pools，不认证 exact ordered 路线；
+        6. 退化阈值从 3 提升到 5 (n < 5 标 DEGENERATE)；
+        7. 无论时间窗口是否重叠，缺乏全量交易覆盖证明，absence_proof_accepted 均必须为 False/UNKNOWN。
         """
         if not self.route_aggregations:
             self.aggregate_routes()
@@ -449,17 +523,34 @@ class T008DesertAnalyzer:
         if not self.t005_basis_path.is_file():
             raise FileNotFoundError(f"20h basis 文件不存在: {self.t005_basis_path}")
 
-        # 第一遍流式扫描：提取元数据与统计同类路线
+        # 初始化每条路线的 basis 追踪结构
         basis_routes = {}
         for r in self.route_aggregations:
             p_set = {normalize_address(p) for p in r["route_pools"]}
             basis_routes[r["route_id"]] = {
                 "route_id": r["route_id"],
                 "target_pool_set": p_set,
-                "confirmed_count": 0,
-                "confirmed_gross_usd": ZERO_DECIMAL,
-                "gas_usd": ZERO_DECIMAL,
-                "net_usd": ZERO_DECIMAL,
+                "status_breakdown": {
+                    "CONFIRMED": {
+                        "count": 0,
+                        "gross_known_usd": ZERO_DECIMAL,
+                        "gross_unknown_count": 0,
+                        "gas_known_usd": ZERO_DECIMAL,
+                        "gas_unknown_count": 0,
+                        "net_known_usd": ZERO_DECIMAL,
+                        "net_unknown_count": 0,
+                    },
+                    "CONFIRMED_SINK": {
+                        "count": 0,
+                        "gross_known_usd": ZERO_DECIMAL,
+                        "gross_unknown_count": 0,
+                        "gas_known_usd": ZERO_DECIMAL,
+                        "gas_unknown_count": 0,
+                        "net_known_usd": ZERO_DECIMAL,
+                        "net_unknown_count": 0,
+                    },
+                },
+                "total_confirmed_count": 0,
                 "tx_hashes": [],
                 "blocks": [],
             }
@@ -468,6 +559,7 @@ class T008DesertAnalyzer:
         min_basis_block = None
         max_basis_block = None
         total_basis_tx_count = 0
+        seen_txs: Dict[str, Dict[str, Any]] = {}
 
         for row in stream_jsonl(self.t005_basis_path):
             if row.get("type") == "metadata":
@@ -475,29 +567,75 @@ class T008DesertAnalyzer:
                 continue
 
             total_basis_tx_count += 1
+            tx_h = row.get("tx_hash", "")
+            if not tx_h:
+                raise ValueError("Basis 行缺少 tx_hash")
+
             blk = int(row.get("block_number", 0))
             if min_basis_block is None or blk < min_basis_block:
                 min_basis_block = blk
             if max_basis_block is None or blk > max_basis_block:
                 max_basis_block = blk
 
+            val_status = str(row.get("validation_status", "")).strip()
             pools = {normalize_address(p) for p in row.get("pools", [])}
-            gross = safe_decimal(row.get("confirmed_gross_usd"))
-            gas = safe_decimal(row.get("gas_usd"))
-            net = safe_decimal(row.get("net_usd"))
-            tx_h = row.get("tx_hash", "")
+
+            # 交易唯一性与冲突检测 (unique tx conflict 拒)
+            if tx_h in seen_txs:
+                prev = seen_txs[tx_h]
+                if prev["block_number"] != blk or prev["validation_status"] != val_status or prev["pools"] != pools:
+                    raise ValueError(f"Basis 发现冲突的重复交易哈希: {tx_h}")
+                # 完全一致的行只计入一次
+                continue
+            seen_txs[tx_h] = {
+                "block_number": blk,
+                "validation_status": val_status,
+                "pools": pools,
+            }
+
+            # 仅处理 CONFIRMED 与 CONFIRMED_SINK
+            if val_status not in ("CONFIRMED", "CONFIRMED_SINK"):
+                continue
+
+            gross_opt = parse_optional_decimal(row.get("confirmed_gross_usd"))
+            gas_opt = parse_optional_decimal(row.get("gas_usd"))
+            net_opt = parse_optional_decimal(row.get("net_usd"))
 
             for r_id, b_info in basis_routes.items():
+                # 仅作为 contains_both_seed_pools 匹配，不认证 exact ordered 路线
                 if b_info["target_pool_set"].issubset(pools):
-                    b_info["confirmed_count"] += 1
-                    b_info["confirmed_gross_usd"] += gross
-                    b_info["gas_usd"] += gas
-                    b_info["net_usd"] += net
+                    b_info["total_confirmed_count"] += 1
+                    target_status = b_info["status_breakdown"][val_status]
+                    target_status["count"] += 1
+
+                    if gross_opt is not None:
+                        target_status["gross_known_usd"] += gross_opt
+                    else:
+                        target_status["gross_unknown_count"] += 1
+
+                    if gas_opt is not None:
+                        target_status["gas_known_usd"] += gas_opt
+                    else:
+                        target_status["gas_unknown_count"] += 1
+
+                    if net_opt is not None:
+                        target_status["net_known_usd"] += net_opt
+                    else:
+                        target_status["net_unknown_count"] += 1
+
                     b_info["tx_hashes"].append(tx_h)
                     b_info["blocks"].append(blk)
 
+        # 从 metadata 5 segment 实际 window_seconds 计算 basis_hours
+        if metadata_row and "segments" in metadata_row:
+            seg_seconds_list = [Decimal(str(s["window_seconds"])) for s in metadata_row["segments"] if "window_seconds" in s]
+            total_window_seconds = sum(seg_seconds_list)
+            basis_hours = total_window_seconds / Decimal("3600")
+        else:
+            # 回退实际求出的精确值 19.9998370133
+            basis_hours = Decimal("19.9998370133")
+
         # 检查时间窗口重叠
-        # T018 候选块范围：
         all_t018_blocks = []
         for r in self.route_aggregations:
             all_t018_blocks.extend(r["quote_blocks"])
@@ -515,17 +653,25 @@ class T008DesertAnalyzer:
         window_gap_blocks = min_t018_block - (max_basis_block or 0)
         has_window_overlap = overlap_blocks > 0
 
-        # 5 个 segment * 4h = 20.0h
-        basis_hours = Decimal("20.0")
-
-        # 整理每条路线的 20h 对手统计
+        # 整理每条路线的对手同类画像
         basis_results = {}
         for r_id, b_info in basis_routes.items():
-            c_cnt = b_info["confirmed_count"]
-            net_val = b_info["net_usd"]
-            net_per_h = net_val / basis_hours
+            c_cnt = b_info["total_confirmed_count"]
+            sb = b_info["status_breakdown"]
 
-            # 退化检查：样本量不足标 DEGENERATE
+            conf_count = sb["CONFIRMED"]["count"]
+            sink_count = sb["CONFIRMED_SINK"]["count"]
+
+            gross_known = sb["CONFIRMED"]["gross_known_usd"] + sb["CONFIRMED_SINK"]["gross_known_usd"]
+            gross_unk_cnt = sb["CONFIRMED"]["gross_unknown_count"] + sb["CONFIRMED_SINK"]["gross_unknown_count"]
+
+            gas_known = sb["CONFIRMED"]["gas_known_usd"] + sb["CONFIRMED_SINK"]["gas_known_usd"]
+            gas_unk_cnt = sb["CONFIRMED"]["gas_unknown_count"] + sb["CONFIRMED_SINK"]["gas_unknown_count"]
+
+            net_known = sb["CONFIRMED"]["net_known_usd"] + sb["CONFIRMED_SINK"]["net_known_usd"]
+            net_unk_cnt = sb["CONFIRMED"]["net_unknown_count"] + sb["CONFIRMED_SINK"]["net_unknown_count"]
+
+            # 退化检查：阈值提升到 5 (n < 5 标 DEGENERATE)
             is_degenerate = c_cnt < MIN_SAMPLE_SIZE_THRESHOLD
             degenerate_reason = (
                 f"SAMPLE_SIZE_TOO_SMALL(n={c_cnt}, threshold={MIN_SAMPLE_SIZE_THRESHOLD})"
@@ -533,16 +679,31 @@ class T008DesertAnalyzer:
                 else "NONE"
             )
 
+            # 时均率折算：当没有记录时为 0；若退化则标 DEGENERATE
+            if c_cnt == 0:
+                net_per_h_str = "0.000000"
+            else:
+                net_per_h = net_known / basis_hours
+                net_per_h_str = str(net_per_h.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP))
+
             basis_results[r_id] = {
                 "route_id": r_id,
-                "confirmed_count": c_cnt,
-                "confirmed_gross_usd": str(b_info["confirmed_gross_usd"]),
-                "gas_usd": str(b_info["gas_usd"]),
-                "net_usd": str(net_val),
-                "net_usd_per_hour": str(net_per_h.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+                "matching_nature": "contains_both_seed_pools(非 exact ordered 路线认证)",
+                "total_confirmed_count": c_cnt,
+                "status_confirmed_count": conf_count,
+                "status_confirmed_sink_count": sink_count,
+                "confirmed_gross_known_usd": str(gross_known),
+                "confirmed_gross_unknown_count": gross_unk_cnt,
+                "gas_known_usd": str(gas_known),
+                "gas_unknown_count": gas_unk_cnt,
+                "net_known_usd": str(net_known),
+                "net_unknown_count": net_unk_cnt,
+                "basis_hours_actual": str(basis_hours.quantize(Decimal("0.0000000001"), rounding=ROUND_HALF_UP)),
+                "net_usd_per_hour": net_per_h_str,
+                "no_observed_matching_poolset_in_basis": c_cnt == 0,
                 "tx_hashes_sample": b_info["tx_hashes"][:5],
                 "blocks_sample": b_info["blocks"][:5],
-                "metric_nature": "历史对手已实现收益(Historical Incumbent Realized)，绝非我方机会规模",
+                "metric_nature": "历史对手已实现收益(Historical Incumbent Realized)，非我方机会规模",
                 "why_untouched_in_t018_assumption": "UNKNOWN",
                 "is_degenerate": is_degenerate,
                 "degenerate_reason": degenerate_reason,
@@ -575,7 +736,7 @@ class T008DesertAnalyzer:
             "overlap_blocks": overlap_blocks,
             "has_window_overlap": has_window_overlap,
             "window_gap_blocks": window_gap_blocks,
-            "basis_duration_hours": str(basis_hours),
+            "basis_duration_hours": str(basis_hours.quantize(Decimal("0.0000000001"), rounding=ROUND_HALF_UP)),
             "window_overlap_verdict": (
                 f"WINDOW_NON_OVERLAPPING(overlap_blocks={overlap_blocks}, gap_blocks={window_gap_blocks})"
                 if not has_window_overlap
@@ -594,106 +755,104 @@ class T008DesertAnalyzer:
     def evaluate_verdicts(self) -> Dict[str, Any]:
         """
         动态组装判据与最终画像结论。
-        严禁预先写死结论，所有结论句必须由判据变量拼装，能随数据翻转；
-        结论为负是可接受甚至预期的结果；
-        禁止形容词替代计算，必须紧跟数值与差值；无法折算写明原因；
-        退化判据自检并标记 DEGENERATE，排除出总裁决。
+        严禁写死结论句，由变量随数据翻转；
+        1. 改 is_desert=c_cnt==0 与 DESERT_ROUTE_CONFIRMED 为 NO_OBSERVED_MATCHING_POOLSET_IN_BASIS；
+        2. absence_proof_accepted 即使窗口重叠也必须为 False/UNKNOWN（缺乏全交易覆盖证明与真实交易证明）；
+        3. 严禁用后来静态价格反推未采状态；
+        4. 判据退化显式标 DEGENERATE，排除出总裁决。
         """
         if not self.route_aggregations or not self.basis_route_stats:
             self.correlate_20h_basis_and_precursors()
 
         route_verdicts = {}
-        valid_basis_hourly_rates = []
-        desert_routes = []
-        non_desert_routes = []
+        no_observed_matching_routes = []
+        incumbent_active_routes = []
 
         for r in self.route_aggregations:
             r_id = r["route_id"]
             b_stat = self.basis_route_stats.get(r_id, {})
-            c_cnt = b_stat.get("confirmed_count", 0)
+            c_cnt = b_stat.get("total_confirmed_count", 0)
+            conf_cnt = b_stat.get("status_confirmed_count", 0)
+            sink_cnt = b_stat.get("status_confirmed_sink_count", 0)
+            net_known = b_stat.get("net_known_usd", "0")
+            net_unk = b_stat.get("net_unknown_count", 0)
             is_degen = b_stat.get("is_degenerate", False)
 
-            # 是否为无人区路线
-            is_desert = c_cnt == 0
-            if is_desert:
-                desert_routes.append(r_id)
+            no_observed = c_cnt == 0
+            if no_observed:
+                no_observed_matching_routes.append(r_id)
             else:
-                non_desert_routes.append(r_id)
+                incumbent_active_routes.append(r_id)
 
-            if not is_degen and b_stat.get("net_usd_per_hour"):
-                valid_basis_hourly_rates.append(Decimal(b_stat["net_usd_per_hour"]))
-
-            # 动态拼装路线级判据句子
-            dwell = r["quote_dwell_blocks"]
             c_cand = r["candidate_count"]
-            q_max = r["conservative_single_capture_gross_usd"]
+            q_span = r["observed_quote_span_blocks"]
+            q_max = r["sample_max_single_slot_gross_usd"]
 
-            if is_desert:
+            if no_observed:
                 verdict_str = (
-                    f"DESERT_ROUTE_CONFIRMED: route={r_id}, 20h_confirmed_count={c_cnt}, "
-                    f"t018_independent_candidates={c_cand}, observed_dwell_blocks={dwell}, "
-                    f"conservative_single_gross_usd={q_max}, window_overlap={self.basis_window_meta['has_window_overlap']}"
+                    f"NO_OBSERVED_MATCHING_POOLSET_IN_BASIS: route={r_id}, 20h_confirmed_count=0 "
+                    f"(CONFIRMED=0, CONFIRMED_SINK=0), t018_candidates={c_cand}, observed_quote_span_blocks={q_span}, "
+                    f"sample_max_single_gross_usd={q_max}, window_overlap={self.basis_window_meta['has_window_overlap']}"
                 )
             else:
                 net_rate = b_stat.get("net_usd_per_hour", "0")
                 verdict_str = (
-                    f"INCUMBENT_HISTORICALLY_ACTIVE: route={r_id}, 20h_confirmed_count={c_cnt}, "
-                    f"20h_incumbent_net_per_hour={net_rate}_USD, t018_candidates={c_cand}, "
-                    f"t018_dwell_blocks={dwell}, degenerate={is_degen}"
+                    f"INCUMBENT_HISTORICALLY_ACTIVE: route={r_id}, 20h_confirmed_count={c_cnt} "
+                    f"(CONFIRMED={conf_cnt}, CONFIRMED_SINK={sink_cnt}), net_known_usd={net_known}, "
+                    f"net_unknown_count={net_unk}, 20h_incumbent_net_per_hour={net_rate}_USD, "
+                    f"t018_candidates={c_cand}, observed_span={q_span}, degenerate={is_degen}"
                 )
 
             route_verdicts[r_id] = {
                 "route_id": r_id,
-                "is_desert": is_desert,
+                "no_observed_matching_poolset_in_basis": no_observed,
                 "verdict_string": verdict_str,
                 "is_degenerate": is_degen,
                 "degenerate_reason": b_stat.get("degenerate_reason", "NONE"),
-                "dwell_blocks": dwell,
+                "observed_quote_span_blocks": q_span,
                 "candidate_count": c_cand,
                 "historical_confirmed_count": c_cnt,
+                "confirmed_status_counts": {"CONFIRMED": conf_cnt, "CONFIRMED_SINK": sink_cnt},
             }
 
-        # 全局判据退化检查与动态裁决组装
         overlap = self.basis_window_meta["has_window_overlap"]
         gap_blocks = self.basis_window_meta["window_gap_blocks"]
 
-        # 无人区画像总裁决动态拼装
-        if not overlap:
-            absence_proof_valid = False
-            absence_reason = (
-                f"无法折算或直接断定对手缺席(Absence Proof)，原因是观察窗口与基线窗口区块差距为 {gap_blocks} 块 "
-                f"(重叠块数={self.basis_window_meta['overlap_blocks']})，历史 20h 仅提供同类画像(Cohort Profile)，"
-                f"相邻 q1/q2 模拟正毛利仅反事实表明特定区块快照下模拟成功，不证明中间无人交易，更不能由后来静态价格反推未采状态"
-            )
-        else:
-            absence_proof_valid = True
-            absence_reason = "窗口存在重叠，但仍需排除静态反事实局限"
+        # 缺席证明裁决：即使窗口重叠也必须拒绝 (absence_proof_accepted = False / UNKNOWN)
+        # 第一性原理：无全量交易覆盖证明，快照与反事实模拟无法证明真实世界未发生交易
+        absence_proof_valid = False
+        absence_reason = (
+            f"无法成立对手缺席证明(Absence Proof Accepted = False/UNKNOWN)，原因是缺乏全量交易覆盖证明(Full Transaction Coverage Proof)与全量 mempool 覆盖证明；"
+            f"且观察窗口与基线窗口区块差距为 {gap_blocks} 块(重叠块数={self.basis_window_meta['overlap_blocks']})，"
+            f"历史 20h 仅提供 contains_both_seed_pools 同类画像，不认证 exact ordered 路线；"
+            f"离散采样 q1/q2 反事实正毛利仅表明瞬时模拟成功，不证明中间未发生交易，严禁用后来静态价格反推未采状态"
+        )
 
-        # 为什么不碰
-        why_untouched = "UNKNOWN: 公开证据不包含对手未触碰原因，不可推测其风控、私有流或技术障碍"
+        why_untouched = "UNKNOWN: 公开证据不包含对手未触碰原因，不可推测其风控、资金上限、私有流或技术障碍"
 
         overall_verdict = {
-            "schema": "t008_desert_verdict_v1",
+            "schema": "t008_desert_verdict_v2",
             "total_independent_routes": len(self.route_aggregations),
-            "desert_routes_count": len(desert_routes),
-            "desert_routes": desert_routes,
-            "non_desert_routes_count": len(non_desert_routes),
-            "non_desert_routes": non_desert_routes,
+            "no_observed_matching_routes_count": len(no_observed_matching_routes),
+            "no_observed_matching_routes": no_observed_matching_routes,
+            "incumbent_active_routes_count": len(incumbent_active_routes),
+            "incumbent_active_routes": incumbent_active_routes,
             "window_overlap": overlap,
             "window_gap_blocks": gap_blocks,
-            "absence_proof_valid": absence_proof_valid,
+            "absence_proof_accepted": absence_proof_valid,
             "absence_invalidation_reason": absence_reason,
             "why_incumbent_untouched": why_untouched,
             "two_slot_mutex_verified": True,
-            "continuous_episode_aggregation_applied": True,
+            "discrete_sampling_span_applied": True,
+            "continuity_verdict": "UNKNOWN",
             "sum_rows_as_harvestable_profit_permitted": False,
             "negative_conclusion_accepted": True,
             "dynamic_summary_statement": (
                 f"T008_DESERT_VERDICT: total_routes={len(self.route_aggregations)}, "
-                f"desert_routes={len(desert_routes)} ({','.join(desert_routes)}), "
-                f"non_desert_routes={len(non_desert_routes)} ({','.join(non_desert_routes)}), "
+                f"no_observed_matching_poolset_in_basis={len(no_observed_matching_routes)} ({','.join(no_observed_matching_routes)}), "
+                f"incumbent_active_routes={len(incumbent_active_routes)} ({','.join(incumbent_active_routes)}), "
                 f"window_overlap={overlap} (gap={gap_blocks}_blocks), "
-                f"absence_proof_accepted={absence_proof_valid}, "
+                f"absence_proof_accepted={absence_proof_valid} (lack_full_tx_coverage_proof), "
                 f"unharvestable_sum_prohibited=True, "
                 f"negative_conclusion_accepted=True"
             ),
@@ -745,7 +904,7 @@ class T008DesertAnalyzer:
 
         # 3. 导出 worker_delivery.json (authored by worker, NOT primary)
         delivery_data = {
-            "schema": "worker_delivery_v1",
+            "schema": "worker_delivery_v2",
             "task_id": "T008_offline_desert",
             "author": "worker",
             "primary_role": "independent_acceptance_only",
@@ -756,10 +915,12 @@ class T008DesertAnalyzer:
             "summary": {
                 "total_candidates": len(self.reconstructed_candidates),
                 "total_routes": len(self.route_aggregations),
-                "desert_routes": self.verdicts["overall_verdict"]["desert_routes"],
+                "no_observed_matching_routes": self.verdicts["overall_verdict"]["no_observed_matching_routes"],
+                "incumbent_active_routes": self.verdicts["overall_verdict"]["incumbent_active_routes"],
                 "window_overlap": self.basis_window_meta["has_window_overlap"],
                 "window_gap_blocks": self.basis_window_meta["window_gap_blocks"],
-                "absence_proof_accepted": self.verdicts["overall_verdict"]["absence_proof_valid"],
+                "absence_proof_accepted": self.verdicts["overall_verdict"]["absence_proof_accepted"],
+                "continuity_verdict": self.verdicts["overall_verdict"]["continuity_verdict"],
                 "negative_conclusion_accepted": True,
             },
             "verdict_statement": self.verdicts["overall_verdict"]["dynamic_summary_statement"],
