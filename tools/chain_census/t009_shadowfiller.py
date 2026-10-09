@@ -654,6 +654,7 @@ class PoolState:
     ticks_net: Dict[int, int] = field(default_factory=dict)
     block_hash: Optional[str] = None
     tick_bitmap: Dict[int, int] = field(default_factory=dict)
+    preload_failure_reason: Optional[str] = None
 
 
 
@@ -774,6 +775,11 @@ def quote_single_hop_bounded(
     if (t_in, t_out) != (t0, t1) and (t_in, t_out) != (t1, t0):
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
                            typed_failure_reason="TOKEN_PAIR_MISMATCH", hops=1)
+
+    preload_failure = getattr(pool, "preload_failure_reason", None)
+    if preload_failure:
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
+                           typed_failure_reason=preload_failure, hops=1)
 
     if amount_in <= 0:
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
@@ -2074,6 +2080,9 @@ class ShadowFillerRuntime:
         health_file: Path,
         p4_marker: Path,
         head_stream: Optional[NodeHeadStream] = None,
+        preload_max_words: int = 1,
+        preload_max_ticks: int = 1,
+        quote_preload_max_eth_calls_per_block: int = 64,
     ):
         self.api = api_transport
         self.rpc = rpc_transport
@@ -2102,8 +2111,15 @@ class ShadowFillerRuntime:
         self._fill_logs_keys_by_block: Dict[str, Set[Tuple[int, str]]] = collections.defaultdict(set)
         self._recent_block_hashes: List[str] = []
         self._verified_chain_id: Optional[str] = None
-        self.preload_max_words: int = 1
-        self.preload_max_ticks: int = 1
+        if preload_max_words < 1 or preload_max_ticks < 1 or quote_preload_max_eth_calls_per_block < 1:
+            raise ValueError("PRELOAD_LIMITS_MUST_BE_POSITIVE")
+        self.preload_max_words = preload_max_words
+        self.preload_max_ticks = preload_max_ticks
+        # This budget counts uncached eth_call requests made by the directional
+        # tick/bitmap loader during one block's quote preload. It excludes the
+        # separate nonce/pool-state batches and eth_getLogs; cache hits cost 0.
+        self.quote_preload_max_eth_calls_per_block = quote_preload_max_eth_calls_per_block
+        self.quote_preload_eth_calls_used = 0
         self.max_rpc_calls_per_block: int = 64
         self.current_block_rpc_footprint: int = 0
 
@@ -2162,6 +2178,21 @@ class ShadowFillerRuntime:
             raise RuntimeError(f"PINNED_ETH_CALL_MISSING_RESULT:{to}:{data[:10]}:{result!r}")
         self._store_pinned_call(key, result)
         return result
+
+    def _quote_preload_pinned_call(self, to: str, data: str, block_hash: str) -> str:
+        """Apply the per-block tick-loader eth_call budget before each network request."""
+        key = (to.lower(), data.lower(), block_hash.lower())
+        cache = getattr(self, "_pinned_call_cache", {})
+        if key in cache:
+            return cache[key]
+        max_calls = getattr(self, "quote_preload_max_eth_calls_per_block", 64)
+        used = getattr(self, "quote_preload_eth_calls_used", 0)
+        if used >= max_calls:
+            raise RuntimeError("BUDGET_EXHAUSTED:QUOTE_PRELOAD_ETH_CALLS")
+        # Reserve immediately before the uncached request so adjacent bitmap
+        # and tick calls cannot both pass a stale loop-header check.
+        self.quote_preload_eth_calls_used = used + 1
+        return self._pinned_call(to, data, block_hash)
 
 
     def _resolve_order(self, raw_order: Dict[str, Any], head: Dict[str, Any]) -> Tuple[OrderMetadata, Dict[str, Any]]:
@@ -2264,6 +2295,8 @@ class ShadowFillerRuntime:
     def _load_boundary_tick_net(self, pool: PoolState, token_in: str, token_out: str,
                                 block_hash: str, max_words: int = 1, max_ticks: int = 1) -> Optional[int]:
         """Fetch directional initialized ticks up to bounded limits at this canonical hash."""
+        if max_words < 1 or max_ticks < 1:
+            raise ValueError("PRELOAD_LIMITS_MUST_BE_POSITIVE")
         b_hash_norm = block_hash.lower()
         if pool.block_hash is not None and pool.block_hash.lower() != b_hash_norm:
             raise RuntimeError(f"SOURCE_BLOCK_HASH_MISMATCH:pool={pool.block_hash}:request={b_hash_norm}")
@@ -2290,10 +2323,6 @@ class ShadowFillerRuntime:
         ticks_loaded = 0
 
         while words_scanned < max_words and ticks_loaded < max_ticks:
-            if hasattr(self, "current_block_rpc_footprint") and hasattr(self, "max_rpc_calls_per_block"):
-                if self.current_block_rpc_footprint >= self.max_rpc_calls_per_block:
-                    break
-
             compressed = compress_tick(curr_tick, spacing)
             target_compressed = compressed if zero_for_one else (compressed + 1)
             target_word_pos = target_compressed >> 8
@@ -2301,7 +2330,7 @@ class ShadowFillerRuntime:
             if target_word_pos not in pool.tick_bitmap:
                 words_scanned += 1
                 bitmap_call = TICK_BITMAP_SELECTOR + encode_int16(target_word_pos)
-                bitmap_raw = self._pinned_call(pool.pool_address, bitmap_call, b_hash_norm)
+                bitmap_raw = self._quote_preload_pinned_call(pool.pool_address, bitmap_call, b_hash_norm)
                 bitmap = decode_uint(bitmap_raw, 256)
                 pool.tick_bitmap[target_word_pos] = bitmap
             else:
@@ -2321,7 +2350,7 @@ class ShadowFillerRuntime:
                 if next_tick not in pool.ticks_net:
                     ticks_loaded += 1
                     tick_call = TICKS_SELECTOR + encode_int24(next_tick)
-                    tick_raw = self._pinned_call(pool.pool_address, tick_call, b_hash_norm)
+                    tick_raw = self._quote_preload_pinned_call(pool.pool_address, tick_call, b_hash_norm)
                     net = decode_ticks_liquidity_net(tick_raw)
                     pool.ticks_net[next_tick] = net
 
@@ -2453,6 +2482,8 @@ class ShadowFillerRuntime:
                                 max_ticks=getattr(self, "preload_max_ticks", 1),
                             )
                         except Exception as tick_exc:
+                            if str(tick_exc).startswith("BUDGET_EXHAUSTED:"):
+                                state.preload_failure_reason = "BUDGET_EXHAUSTED"
                             failures[f"{addr}:tick:{o.input_token}>{o_out}"] = \
                                 f"{type(tick_exc).__name__}:{tick_exc}"
                 except Exception as exc:
@@ -2650,6 +2681,9 @@ class ShadowFillerRuntime:
                     # Preload all batch dynamic queries (nonceBitmap, pool getters, getLogs) in 1 HTTP round-trip
                     active_candidates = list(self.queue.orders.values())
                     if active_candidates:
+                        # Tick preload has its own eth_call-only quota, separate
+                        # from the non-quote state/log batch above.
+                        self.quote_preload_eth_calls_used = 0
                         try:
                             self._preload_block_state(active_candidates, b_num, b_hash)
                         except Exception as preload_exc:
@@ -2857,6 +2891,12 @@ def main():
     p_run.add_argument("--health-file", type=str, default="/data/census_work/health.json")
     p_run.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
     p_run.add_argument("--duration", type=int, default=WINDOW_TARGET_DURATION_SECONDS)
+    p_run.add_argument("--preload-max-words", type=int, default=1,
+        help="Maximum tickBitmap words scanned per pool during quote preload")
+    p_run.add_argument("--preload-max-ticks", type=int, default=1,
+        help="Maximum initialized ticks fetched per pool during quote preload")
+    p_run.add_argument("--quote-preload-max-eth-calls-per-block", type=int, default=64,
+        help="Hard limit on uncached tickBitmap/ticks eth_call requests for one block; excludes batch state/log RPCs")
     p_run.add_argument("--start-authorization-file", type=str, required=True,
         help="Must contain the explicit authorization sentinel provisioned after separate user approval")
 
@@ -2884,6 +2924,9 @@ def main():
             health_file=Path(args.health_file),
             p4_marker=Path(args.p4_marker),
             head_stream=NodeHeadStream(DEFAULT_NODE_WS_URL),
+            preload_max_words=args.preload_max_words,
+            preload_max_ticks=args.preload_max_ticks,
+            quote_preload_max_eth_calls_per_block=args.quote_preload_max_eth_calls_per_block,
         )
         res = runtime.start()
         print("RUNTIME_EXIT:", json.dumps(res["dynamic_verdicts"], ensure_ascii=False, indent=2))

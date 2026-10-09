@@ -26,6 +26,7 @@ Conforms strictly to:
 """
 
 import pytest
+from types import SimpleNamespace
 from tools.chain_census.t009_shadowfiller import (
     PoolState,
     QuoteResult,
@@ -698,3 +699,75 @@ def test_forwardquote_counterexample_bitmap_zero_vs_unknown():
     res_unknown = quote_single_hop_bounded(pool_unknown, token0, token1, 10**12)
     assert res_unknown.status == "REJECTED"
     assert res_unknown.missing_reason == "INSUFFICIENT_TICK_NET_DATA"
+
+
+def _runtime_for_production_preload_limits(max_eth_calls):
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    pool = PoolState(
+        pool_address="0x0000000000000000000000000000000000000003",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=10**14,
+        unlocked=True,
+    )
+    catalog = SimpleNamespace(
+        find_direct_pools=lambda _a, _b: [{"address": pool.pool_address}],
+        find_two_hop_candidates=lambda _a, _b: [],
+    )
+    runtime = ShadowFillerRuntime(
+        api_transport=object(), rpc_transport=object(), catalog_provider=catalog,
+        supervisor=object(), out_dir=None, health_file=None, p4_marker=None,
+        head_stream=object(), preload_max_words=8, preload_max_ticks=16,
+        quote_preload_max_eth_calls_per_block=max_eth_calls,
+    )
+    runtime._pool_state = lambda _meta, _hash: pool
+    calls = []
+    bitmap = (1 << 1) | (1 << 2)  # initialized ticks at 10 and 20
+    tick_raw = "0x" + "00" * 32 + f"{123:064x}" + "00" * (6 * 32)
+
+    def pinned(_to, data, block_hash):
+        calls.append((data, block_hash))
+        if data.startswith(TICK_BITMAP_SELECTOR):
+            word_pos = int(data[-64:], 16)
+            if word_pos & (1 << 15):
+                word_pos -= 1 << 16
+            return f"0x{(bitmap if word_pos == 0 else 0):064x}"
+        if data.startswith(TICKS_SELECTOR):
+            return tick_raw
+        raise AssertionError(f"unexpected preload call: {data}")
+
+    runtime._pinned_call = pinned
+    order = SimpleNamespace(input_token=token1, output_token=token0)
+    return runtime, pool, order, calls, "0x" + "cd" * 32
+
+
+def test_runtime_preload_config_wires_nondefault_limits_and_loads_multiple_ticks():
+    runtime, pool, order, calls, block_hash = _runtime_for_production_preload_limits(32)
+    states, failures = runtime._state_for_orders([order], block_hash)
+
+    assert runtime.preload_max_words == 8
+    assert runtime.preload_max_ticks == 16
+    assert runtime.quote_preload_max_eth_calls_per_block == 32
+    assert not failures
+    assert states[pool.pool_address] is pool
+    assert pool.ticks_net == {10: 123, 20: 123}
+    assert sum(data.startswith(TICKS_SELECTOR) for data, _ in calls) == 2
+    assert len(calls) <= runtime.quote_preload_max_eth_calls_per_block
+    assert runtime.quote_preload_eth_calls_used == len(calls)
+
+
+def test_runtime_preload_eth_call_budget_blocks_second_request_and_marks_unknown():
+    runtime, pool, order, calls, block_hash = _runtime_for_production_preload_limits(1)
+    states, failures = runtime._state_for_orders([order], block_hash)
+
+    assert len(calls) == 1  # bitmap call used the only slot; no tick getter was sent
+    assert runtime.quote_preload_eth_calls_used == 1
+    assert any("BUDGET_EXHAUSTED:QUOTE_PRELOAD_ETH_CALLS" in reason for reason in failures.values())
+    quote = quote_single_hop_bounded(pool, order.input_token, order.output_token, 10**9)
+    assert quote.typed_failure_reason == "BUDGET_EXHAUSTED"
+    assert quote.amount_out is None
