@@ -94,6 +94,7 @@ class UsageLedger:
                 return False
             if over_target:
                 self.target_exceeded = True
+                counts["over_target_events"] = int(counts.get("over_target_events", 0)) + 1
             key = "fallback" if fallback else "normal"
             counts[key] += 1
             stream.seek(0)
@@ -103,6 +104,25 @@ class UsageLedger:
             os.fsync(stream.fileno())
             fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
             return True
+
+    def snapshot(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {"normal": 0, "fallback": 0, "fallback_share": 0.0,
+                    "target_exceeded": False}
+        with self.path.open("a+", encoding="utf-8") as stream:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+            stream.seek(0)
+            try:
+                counts = json.loads(stream.read() or "{}")
+                normal, fallback = int(counts.get("normal", 0)), int(counts.get("fallback", 0))
+                exceeded = int(counts.get("over_target_events", 0)) > 0
+            except (json.JSONDecodeError, TypeError, ValueError):
+                raise OperatorRpcError("RPC usage ledger is corrupt; fail closed")
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        total = normal + fallback
+        return {"normal": normal, "fallback": fallback,
+                "fallback_share": fallback / total if total else 0.0,
+                "target_exceeded": exceeded}
 
 
 def load_verified_pool(path: Path, environ: dict[str, str] | None = None) -> tuple[list[Endpoint], Path]:

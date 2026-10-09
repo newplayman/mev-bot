@@ -122,6 +122,7 @@ def test_alchemy_fallback_share_is_durable_and_below_ten_percent(tmp_path):
     restarted = UsageLedger(tmp_path / "shared.usage.json")
     assert restarted.claim(fallback=True, max_share=0.09)
     assert restarted.target_exceeded
+    assert restarted.snapshot()["target_exceeded"]
     breaker = UsageLedger(tmp_path / "breaker.usage.json")
     assert breaker.claim(fallback=False)
     assert not breaker.claim(fallback=True, max_share=0.09, hard_cap=True)
