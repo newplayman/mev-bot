@@ -93,21 +93,99 @@ def test_owned_pieces_deduplication():
 
 
 def test_offline_raw_data_reuse_and_unknown_mechanism_verification(tmp_path):
-    """Check 1: Reuses existing frozen raw data offline to verify precision, lack of false rankings, and UNKNOWN mechanisms."""
-    from pathlib import Path
+    """Check 1: Self-contained synthetic fixture offline test to verify precision, dedup, partial scope, lack of false rankings, and UNKNOWN mechanisms."""
+    import gzip
     import json
-    from tools.onchain_research.gen_g009_multichain import analyze_chain_run
+    from pathlib import Path
+    from tools.onchain_research.gen_g009_multichain import analyze_chain_run, TRANSFER_TOPIC
 
-    raw_run_dir = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g009/hyperevm")
-    if not (raw_run_dir / "window.json").exists():
-        pytest.skip("hyperevm raw directory not found")
+    # Build frozen synthetic fixture in tmp_path (independent of live/ongoing production collection)
+    fixture_dir = tmp_path / "synthetic_hyperevm"
+    raw_dir = fixture_dir / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    # Window of 1000 blocks (1000 to 1999)
+    window = {
+        "chain": "hyperevm",
+        "start_block": 1000,
+        "head_block": 1999,
+    }
+    (fixture_dir / "window.json").write_text(json.dumps(window), encoding="utf-8")
+
+    # Define synthetic tokens and entities
+    token = "0x" + "a" * 40
+    src = "0x" + "1" * 40
+    dst_large = "0x" + "2" * 40
+    dst_small = "0x" + "3" * 40
+
+    huge_amount = 10**28  # 29-digit integer, far exceeding float 2^53 precision
+    small_amount = 10**18
+
+    log_large = {
+        "address": token,
+        "topics": [
+            TRANSFER_TOPIC,
+            "0x000000000000000000000000" + src[2:],
+            "0x000000000000000000000000" + dst_large[2:],
+        ],
+        "data": "0x" + format(huge_amount, "064x"),
+        "blockNumber": hex(1010),
+        "blockHash": "0x" + format(1010, "064x"),
+        "transactionHash": "0x" + "8" * 64,
+        "logIndex": "0x0",
+        "removed": False,
+    }
+
+    log_small = {
+        "address": token,
+        "topics": [
+            TRANSFER_TOPIC,
+            "0x000000000000000000000000" + src[2:],
+            "0x000000000000000000000000" + dst_small[2:],
+        ],
+        "data": "0x" + format(small_amount, "064x"),
+        "blockNumber": hex(1110),
+        "blockHash": "0x" + format(1110, "064x"),
+        "transactionHash": "0x" + "9" * 64,
+        "logIndex": "0x1",
+        "removed": False,
+    }
+
+    raw_0_path = raw_dir / "raw-0.json.gz"
+    payload_0 = {
+        "endpoint_alias": "synthetic_fixture",
+        "response": {"jsonrpc": "2.0", "id": 1, "result": [log_large]},
+    }
+    with gzip.open(raw_0_path, "wt", encoding="utf-8") as f:
+        json.dump(payload_0, f)
+
+    raw_1_path = raw_dir / "raw-1.json.gz"
+    payload_1 = {
+        "endpoint_alias": "synthetic_fixture",
+        "response": {"jsonrpc": "2.0", "id": 1, "result": [log_small]},
+    }
+    with gzip.open(raw_1_path, "wt", encoding="utf-8") as f:
+        json.dump(payload_1, f)
+
+    # Manifest contains 2 overlapping slices: [1000, 1099] and [1050, 1149]
+    # owned_pieces deduplicates overlap to [1000, 1099] and [1100, 1149] -> exactly 150 covered blocks
+    manifest_rows = [
+        {"from_block": 1000, "to_block": 1099, "leaf_success": True, "raw_path": str(raw_0_path)},
+        {"from_block": 1050, "to_block": 1149, "leaf_success": True, "raw_path": str(raw_1_path)},
+    ]
+    (fixture_dir / "manifest.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in manifest_rows) + "\n",
+        encoding="utf-8",
+    )
 
     out_dir = tmp_path / "hyperevm_test_analysis"
-    res = analyze_chain_run("hyperevm", raw_run_dir, out_dir)
+    res = analyze_chain_run("hyperevm", fixture_dir, out_dir)
 
-    # 1. Full window complete must remain False for partial samples
+    # 1. Full window complete must remain False for partial samples, covered_blocks exactly matches deduplicated union
     assert res["coverage"]["full_window_complete"] is False
-    assert res["coverage"]["covered_blocks"] == 300
+    assert res["coverage"]["covered_blocks"] == 150
+    assert res["coverage"]["total_blocks"] == 1000
+    assert res["coverage"]["coverage_fraction"] == 0.15
 
     # 2. Key outputs must strictly avoid false Top 20 claims
     assert "top20_inbound_entities" not in res
@@ -115,6 +193,7 @@ def test_offline_raw_data_reuse_and_unknown_mechanism_verification(tmp_path):
     assert "PARTIAL_SAMPLE_ONLY" in res["ranking_status"]
 
     # 3. All mechanism classifications must be UNKNOWN
+    assert len(res["sample_observed_inbound_slices"]) >= 2
     for item in res["sample_observed_inbound_slices"]:
         mech = item["mechanism_classification"]
         assert mech["category"] == "UNKNOWN"
@@ -123,14 +202,13 @@ def test_offline_raw_data_reuse_and_unknown_mechanism_verification(tmp_path):
         assert "cross_token_comparability" in item
         assert "UNKNOWN" in item["cross_token_comparability"]
 
-    # 4. Net inbound raw uint must not lose precision
+    # 4. Net inbound raw uint must not lose precision and sort correctly
     slices = res["sample_observed_inbound_slices"]
-    if len(slices) >= 2:
-        val0 = int(slices[0]["net_inbound_raw"])
-        val1 = int(slices[1]["net_inbound_raw"])
-        assert val0 >= val1
-        # Top 1 on HyperEVM sample has > 28 digits (far exceeding 2^53 float precision)
-        assert len(slices[0]["net_inbound_raw"]) > 16
+    val0 = int(slices[0]["net_inbound_raw"])
+    val1 = int(slices[1]["net_inbound_raw"])
+    assert val0 >= val1
+    assert slices[0]["address"] == dst_large
+    assert len(slices[0]["net_inbound_raw"]) > 16
 
 
 def test_collector_bounded_gap_and_no_http_infinite_split(tmp_path):
