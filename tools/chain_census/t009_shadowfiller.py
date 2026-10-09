@@ -1535,16 +1535,21 @@ def assemble_shadowfill_verdicts(
     supervisor_passed: bool = False,
     supervisor_reason: Optional[str] = None,
     *,
+    api_identity_syntax_valid_count: Optional[int] = None,
     eligible_orders: Optional[int] = None,
+    open_eligibility_denominator: Optional[int] = None,
     domain_unsupported_count: int = 0,
+    quote_unsupported_count: int = 0,
     api_metadata_unknown_count: int = 0,
     bad_order_count: int = 0,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
     n_records = len(records)
-    eligible_count = total_orders_seen if eligible_orders is None else eligible_orders
-    is_degenerate = (n_records < 5 or eligible_count == 0)
+    identity_valid_count = (api_identity_syntax_valid_count if api_identity_syntax_valid_count is not None
+                            else eligible_orders)
+    open_eligibility_status = "KNOWN" if open_eligibility_denominator is not None else "Unknown"
+    is_degenerate = (n_records < 5 or identity_valid_count == 0)
 
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
@@ -1557,20 +1562,29 @@ def assemble_shadowfill_verdicts(
 
     # Dynamic sentence assembly strictly based on variables
     if is_degenerate:
-        status_label = "NOT_RUN" if eligible_count == 0 else "DEGENERATE"
+        status_label = "NOT_RUN" if identity_valid_count in (None, 0) else "DEGENERATE"
         dynamic_verdicts.append(
-            f"评估记录 {n_records} / API去重观测订单 {total_orders_seen} / eligible订单 {eligible_count}，"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}，"
             f"样本档 n < 5 触发判据退化标 DEGENERATE ({status_label})。"
         )
 
     else:
         dynamic_verdicts.append(
-            f"评估记录 {n_records} / API去重观测订单 {total_orders_seen} / eligible订单 {eligible_count}。"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}。"
         )
 
     if domain_unsupported_count:
         dynamic_verdicts.append(
-            f"DOMAIN_UNSUPPORTED {domain_unsupported_count} / eligible {eligible_count}：报价与净利为 Unknown。"
+            f"DOMAIN_UNSUPPORTED {domain_unsupported_count} / API身份语法有效订单 "
+            f"{identity_valid_count if identity_valid_count is not None else 'Unknown'}：报价与净利为 Unknown。"
+        )
+    if quote_unsupported_count:
+        dynamic_verdicts.append(
+            f"QUOTE_UNSUPPORTED 逐块记录数 {quote_unsupported_count}；这些记录报价与净利保持 Unknown，订单继续逐块评估。"
         )
     if api_metadata_unknown_count:
         dynamic_verdicts.append(
@@ -1601,11 +1615,14 @@ def assemble_shadowfill_verdicts(
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
         "total_orders_seen": total_orders_seen,
-        "eligible_orders": eligible_count,
-        "eligible_order_definition": (
-            "distinct API rows with a syntactically valid 32-byte orderHash before ABI/hash/signature validation"
-        ),
+        "api_identity_syntax_valid_count": identity_valid_count,
+        "eligible_orders": identity_valid_count,
+        "eligible_orders_compatibility_alias": "API identity syntax valid count; not open eligibility",
+        "open_eligibility_denominator": open_eligibility_denominator,
+        "open_eligibility_status": open_eligibility_status,
+        "open_eligibility_unknown_reason": "eligibility evidence is not available from API identity syntax alone",
         "domain_unsupported_count": domain_unsupported_count,
+        "quote_unsupported_count": quote_unsupported_count,
         "api_metadata_unknown_count": api_metadata_unknown_count,
         "bad_order_count": bad_order_count,
         "gross_positive_count": gross_positive_count,
@@ -1939,9 +1956,10 @@ class ShadowFillerRuntime:
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
         self.total_orders_seen = 0
-        self.eligible_orders = 0
+        self.api_identity_syntax_valid_count = 0
         self.domain_unsupported_count = 0
         self.domain_unsupported_order_hashes: Set[str] = set()
+        self.quote_unsupported_count = 0
         self.api_metadata_unknown_count = 0
         self.bad_order_count = 0
         self.api_order_keys: Set[str] = set()
@@ -2405,7 +2423,7 @@ class ShadowFillerRuntime:
                                     "net_profit_status": "Unknown",
                                 }, ensure_ascii=False) + "\n")
                                 continue
-                            self.eligible_orders += 1
+                            self.api_identity_syntax_valid_count += 1
                             if h.lower() not in self.queue.orders:
                                 request_id = raw_o.get("requestId")
                                 if isinstance(request_id, str):
@@ -2606,12 +2624,9 @@ class ShadowFillerRuntime:
                         if record.status == "EVALUATED" and record.best_quote_out_raw is not None:
                             record.quote_status = "QUOTED"
                         if record.typed_failure_reason == "MULTI_TICK_QUOTE_UNSUPPORTED":
-                            if record.order_hash not in self.domain_unsupported_order_hashes:
-                                self.domain_unsupported_order_hashes.add(record.order_hash)
-                                self.domain_unsupported_count += 1
-                            record.status = "DOMAIN_UNSUPPORTED"
+                            self.quote_unsupported_count += 1
+                            record.status = "QUOTE_UNSUPPORTED"
                             record.api_metadata_status = "API_METADATA_VERIFIED"
-                            record.required_output_raw = None
                             record.best_quote_out_raw = None
                             record.gross_spread_raw = None
                             record.amm_quote_output_raw = None
@@ -2620,14 +2635,14 @@ class ShadowFillerRuntime:
                             record.can_claim_net_positive = False
                             record.quote_status = "Unknown"
                             record.net_profit_status = "Unknown"
-                            record.typed_failure_reason = "DOMAIN_UNSUPPORTED:MULTI_TICK_QUOTE_UNSUPPORTED"
+                            record.typed_failure_reason = "QUOTE_UNSUPPORTED:MULTI_TICK_QUOTE_UNSUPPORTED"
                             record.missing_quote_reason = record.typed_failure_reason
                             f_evidence.write(json.dumps({
                                 "type": "order_classification",
                                 "order_hash": record.order_hash,
                                 "block_number": b_num,
                                 "block_hash": b_hash,
-                                "status": "DOMAIN_UNSUPPORTED",
+                                "status": "QUOTE_UNSUPPORTED",
                                 "reason": record.typed_failure_reason,
                                 "api_metadata_status": "API_METADATA_VERIFIED",
                                 "best_quote_out_raw": None,
@@ -2635,9 +2650,7 @@ class ShadowFillerRuntime:
                                 "quote_status": "Unknown",
                                 "net_profit_status": "Unknown",
                             }, ensure_ascii=False) + "\n")
-                            self.queue.orders.pop(record.order_hash, None)
-                        else:
-                            quote_records.append(record)
+                        quote_records.append(record)
                         obj = asdict(record)
                         order_metadata = self.orders_by_hash.get(record.order_hash)
                         obj["input_token"] = order_metadata.input_token if order_metadata else None
@@ -2648,7 +2661,7 @@ class ShadowFillerRuntime:
                         obj["output_token_decimals"] = None
                         obj["currency_conversion_status"] = "NO_PRICE_OR_DECIMALS_PROOF"
                         obj["pool_state_failures"] = pool_failures
-                        obj["net_profit_status"] = ("Unknown" if record.status == "DOMAIN_UNSUPPORTED"
+                        obj["net_profit_status"] = ("Unknown" if record.status == "QUOTE_UNSUPPORTED"
                                                      else "UNMEASURED_NO_CALLBACK_EXACTCALL")
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
                     f_out.flush(); f_evidence.flush()
@@ -2685,8 +2698,9 @@ class ShadowFillerRuntime:
         verdict = assemble_shadowfill_verdicts(
             self.total_orders_seen, self.eval_records, self.queue.exit_reasons,
             sup_passed, sup_reason,
-            eligible_orders=self.eligible_orders,
+            api_identity_syntax_valid_count=self.api_identity_syntax_valid_count,
             domain_unsupported_count=self.domain_unsupported_count,
+            quote_unsupported_count=self.quote_unsupported_count,
             api_metadata_unknown_count=self.api_metadata_unknown_count,
             bad_order_count=self.bad_order_count,
         )
@@ -2755,7 +2769,6 @@ def replay_dataset_snapshot(
         exit_reasons=queue.exit_reasons,
         supervisor_passed=supervisor_passed,
         supervisor_reason=supervisor_reason,
-        eligible_orders=len(loaded_orders),
     )
 
     delivery_payload = {

@@ -156,6 +156,9 @@ def test_static_mixed_order_batch_isolated_and_preserves_denominators(
     assert result["supervisor_passed"] is False
     assert result["total_orders_seen"] == 3
     assert result["eligible_orders"] == 2
+    assert result["api_identity_syntax_valid_count"] == 2
+    assert result["open_eligibility_denominator"] is None
+    assert result["open_eligibility_status"] == "Unknown"
     quoted = [row for row in evaluations if row.get("status") == "EVALUATED"]
     assert len(quoted) == 1 and quoted[0]["order_hash"] == valid_hash
     assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
@@ -228,13 +231,111 @@ def test_static_valid_order_outside_quote_domain_is_unknown_and_window_continues
     _runtime, result, evidence, evaluations, _unsupported_hash, valid_hash = _run_static_order_batch(
         tmp_path, monkeypatch, OrderDomainUnsupported, quote_failure="MULTI_TICK_QUOTE_UNSUPPORTED")
     row = next(row for row in evaluations if row.get("order_hash") == valid_hash)
-    assert row["status"] == "DOMAIN_UNSUPPORTED"
+    assert row["status"] == "QUOTE_UNSUPPORTED"
     assert row["quote_status"] == "Unknown"
     assert row["best_quote_out_raw"] is None
     assert row["net_profit_raw"] is None
     assert row["net_profit_status"] == "Unknown"
-    assert result["domain_unsupported_count"] == 2
+    assert result["domain_unsupported_count"] == 1
+    assert result["quote_unsupported_count"] == 1
     assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_state_dependent_quote_unsupported_retries_next_block_without_net_claim(tmp_path, monkeypatch):
+    now = int(time.time())
+    order_hash = "0x" + "77" * 32
+    heads_data = [
+        {"number": hex(201), "hash": "0x" + "ab" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+        {"number": hex(202), "hash": "0x" + "cd" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+    ]
+    order_rows = [{"orderHash": order_hash, "requestId": "static-retry-order"}]
+    evaluations_seen = []
+
+    class StaticApiWorker:
+        def __init__(self, _api): self.delivered = False
+        def start(self): pass
+        def drain(self):
+            if self.delivered: return []
+            self.delivered = True
+            return [{"requested_epoch": time.time() - 2, "received_epoch": time.time() - 1,
+                     "orders": order_rows, "metadata": {"order_count": 1}}]
+        def close(self): pass
+
+    class StaticHeads:
+        def __init__(self): self.index = 0; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if self.index < len(heads_data):
+                head = heads_data[self.index]
+                self.index += 1
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash":
+                return {"result": next(h for h in heads_data if h["hash"] == params[0])}
+            raise AssertionError(f"unexpected RPC method in static test: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", StaticApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(True, 0.1, 0.1, 0, 0.5, False))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 5.0)
+
+    def evaluate_two_blocks(self, *, block_number, **_kwargs):
+        evaluations_seen.append((block_number, list(self.orders)))
+        if block_number == 201:
+            return [BlockEvaluationRecord(
+                order_hash=order_hash, required_output_raw=100,
+                best_quote_out_raw=None, gross_spread_raw=None,
+                is_gross_positive=False, net_profit_raw=None,
+                can_claim_net_positive=False,
+                typed_failure_reason="MULTI_TICK_QUOTE_UNSUPPORTED",
+            )]
+        return [BlockEvaluationRecord(
+            order_hash=order_hash, required_output_raw=100,
+            best_quote_out_raw=120, gross_spread_raw=20,
+            is_gross_positive=True, net_profit_raw=None,
+            can_claim_net_positive=False,
+        )]
+
+    monkeypatch.setattr(ActivePendingOrdersQueue, "evaluate_block", evaluate_two_blocks)
+    heads = StaticHeads()
+    runtime = ShadowFillerRuntime(
+        api_transport=object(), rpc_transport=StaticRpc(), catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 50000,
+                                  root_path=str(tmp_path)),
+        out_dir=tmp_path / "two_block_out", health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW", head_stream=heads,
+    )
+    heads.runtime = runtime
+    runtime._resolve_order = lambda *_a, **_k: (
+        OrderMetadata(order_hash=order_hash, swapper="0x" + "33" * 20, nonce=1,
+                      input_token="0x" + "44" * 20, output_token="0x" + "55" * 20),
+        {"resolved_status": "VERIFIED"},
+    )
+    runtime._preload_block_state = lambda *_a, **_k: None
+    runtime._state_for_orders = lambda *_a, **_k: ({}, {})
+    runtime._fill_events = lambda *_a, **_k: {}
+    result = runtime.start()
+
+    rows = [json.loads(line) for line in (tmp_path / "two_block_out" / "evaluations.jsonl").read_text().splitlines()]
+    assert [(block, orders) for block, orders in evaluations_seen] == [(201, [order_hash]), (202, [order_hash])]
+    assert len(rows) == 2
+    assert rows[0]["status"] == "QUOTE_UNSUPPORTED"
+    assert rows[0]["best_quote_out_raw"] is None and rows[0]["net_profit_raw"] is None
+    assert rows[0]["quote_status"] == "Unknown" and rows[0]["net_profit_status"] == "Unknown"
+    assert rows[1]["status"] == "EVALUATED" and rows[1]["best_quote_out_raw"] == 120
+    assert rows[1]["net_profit_raw"] is None and rows[1]["net_profit_status"] == "UNMEASURED_NO_CALLBACK_EXACTCALL"
+    assert result["quote_unsupported_count"] == 1
+    assert result["domain_unsupported_count"] == 0
+    assert result["net_positive_count"] == 0 and result["profitable_steps"] == 0
+    assert order_hash in runtime.queue.orders
+    evidence = [json.loads(line) for line in (tmp_path / "two_block_out" / "runtime_evidence.jsonl").read_text().splitlines()]
+    assert len([row for row in evidence if row.get("type") == "block_footer" and row.get("status") == "COMPLETE"]) == 2
 
 
 def test_static_runtime_chain_mismatch_remains_a_stop(tmp_path, monkeypatch):
@@ -732,6 +833,7 @@ def test_dynamic_verdict_assembler_degeneracy():
         records=rec_sample,
         exit_reasons={},
         supervisor_passed=True,
+        api_identity_syntax_valid_count=10,
     )
     assert v_valid["status"] == "VALID_SAMPLE"
     assert v_valid["degenerate"] is False
