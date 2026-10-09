@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 UPSTREAM = os.environ.get("LIQ_RPC_UPSTREAM", "https://robinhood.api.pocket.network")
 PORT = int(os.environ.get("LIQ_RPC_PROXY_PORT", "8765"))
 LOG_PATH = os.environ.get("LIQ_RPC_PROXY_LOG", "")
-INTERVAL = 1.0
+INTERVAL = float(os.environ.get("LIQ_RPC_MIN_START_INTERVAL", "1.0"))
 LOCK = threading.Lock()
 LAST_REQUEST = 0.0
 COUNT = 0
@@ -63,12 +63,14 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         with LOCK:
-            wait = max(0.0, INTERVAL - (time.monotonic() - LAST_REQUEST))
-            if wait:
-                time.sleep(wait)
             attempt = 0
             while True:
+                wait = max(0.0, INTERVAL - (time.monotonic() - LAST_REQUEST))
+                if wait:
+                    time.sleep(wait)
                 started = time.monotonic()
+                start_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+                LAST_REQUEST = started
                 COUNT += 1
                 try:
                     request = urllib.request.Request(
@@ -92,22 +94,20 @@ class Handler(BaseHTTPRequestHandler):
                         "seq": COUNT,
                         "method": method,
                         "http_status": status,
+                        "start_utc": start_utc,
                         "utc": dt.datetime.now(dt.timezone.utc).isoformat(),
                         "backoff_seconds": backoff,
                     })
-                    LAST_REQUEST = time.monotonic()
                     time.sleep(backoff)
                 except Exception as error:
                     status = 502
                     response_body = json.dumps({"jsonrpc": "2.0", "id": payload.get("id"), "error": {"code": -32000, "message": type(error).__name__}}).encode()
                     break
-                finally:
-                    LAST_REQUEST = time.monotonic()
-
             write_record({
                 "seq": COUNT,
                 "method": method,
                 "http_status": status,
+                "start_utc": start_utc,
                 "utc": dt.datetime.now(dt.timezone.utc).isoformat(),
                 "response_bytes": len(response_body),
             })
