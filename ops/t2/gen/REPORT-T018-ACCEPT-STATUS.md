@@ -1,0 +1,17 @@
+[ESCALATE] T-018逐项验收：G002部分收口保留低成本待命；G015需修订；watcher二轮尚有缺口交一级裁决。
+- 已核d04a2873、6c504290 commit存在，wt-gen-g014-close status干净；实际交付文件存在。未合入未通过代码。
+- 父抽正确任务树两测试：PID身份拒绝测试、G015未知成本/净利不推进 → 2 passed in0.01s；先前错目录no tests已纠正，不当通过证据。
+- ①G002部分覆盖报告：接受“partial/net UNKNOWN/低成本待命(待补证)”口径，主仓G002_FINAL_CN.md已写限定快照。
+- 4488373为旧checkpoint；20:15:23Z三级accounting JSON读回5032860/5925985、summary不一致/全窗false。20:48Z collector75428/watcher83348仍在，不称最终采集结束。
+- G002免费采集可用，但执行设施/延迟/总运维UNKNOWN、net UNKNOWN、覆盖比UNKNOWN；继续22:00Z既有有限采集，不新增付费资源。
+- ②G015 6c504290首验未过：免费25/day完整样本test期望ADVANCE违反用户待命口径；比率先round可能阈值误判；非法top1自动ABANDON混淆证据错误与策略证伪。
+- 汇总报告错误：319h<336h却称14d无越线；AZND两工厂address0不证明全DEX深度零；未证net不能说亏损/无。需同级修订。
+- 已派agy flash-high session50030在wt-gen-g014-close有界修G015及G009最终离线收口；spec/log gen/g018/g015-repair-g009-close-*。
+- ③d04a2873第二轮父验：zombie/单例/路由/leaf gate改善与运行PID已核，但verify_collector_cmd只substring脚本名，不核完整path/scope/start-time；仍不足保证PID复用安全。
+- G009 watcher发现任何analysis_hyperevm_*即跳过重算，可能使用旧partial诊断；不能称三链最终收口已核。
+- 同交付独审已达2轮，不开第3轮；[ESCALATE] 请一级裁决d04a2873剩余身份与旧Hyper分析缺口。现存进程/截止未由本轮改动。
+- G009：20:49:35Z总控50954/Monad50957/watcher82472仍活，20:50:05Z原deadline保持；现有脚本结束后收口，已派flash-high做fresh三链离线分析补齐过期输出，若尚未到期以有界oneshot脚本接续，模型不轮询。
+- G012：PID76086已退出，20:01:20Zcompleted616tx/616receipt；T10基线1257 eligible，DATA_READY coverage_complete=false/complete_utc_days=[]，非30d全覆盖。
+- G012已派agy flash-high session55664新wt-gen-g018-g012-account离线净利/时延/分拆raw核算；无额外RPC，spec/log gen/g018/g012-account-*。
+- G013：ae7934e8树干净、三样本修订文件在；报告仍旧关闭门槛/“两工厂零地址=完全无深度”过强，最终验收未通过；状态核实已完成，本轮不另开独审。
+- 所有新任务40min有界、绝对notify(gen)完成，保留原始数据/截止；二级结束本轮，后续完成通知直接验收。

@@ -98,3 +98,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-09T20:05:52Z T-016/G015最新经济判定覆盖旧绝对额闸门：推进/低成本待命/放弃，net/设施成本≥1+爆发期权，免费档日几十美元保留；证据不全与放弃分开。核算与生成器适配agy gemini-3.8-flash-high（编码/会计理由），wt-gen-g014-close，session22920，spec/log gen/g014/g015-policy-update-*；40min有界、既有collector/watcher截止不改，待notify验收。
 
 2026-10-09T20:11:10Z 一级20:12Z：G012/G013/G002b/G009收口统一使用ops/t2/gen/G015-CLOSEOUT-REQUIREMENTS_CN.md，覆盖旧通过线；按覆盖比+爆发期权三档，免费档可执行小额保留，证据不足不自动放弃。此前agy flash-high22920适配继续，本轮不重复派发、不轮询。
+
+2026-10-09T20:50:23Z T-018逐项父验：G002partial三档初判低成本待命(待补证)，旧4488373被20:15 snapshot5032860替代、collector75428仍在；G0156c504290首验未过→agy gemini-3.8-flash-high会计修订+G009截止后fresh离线收口session50030；d04a2873第二轮独审仍身份/旧Hyper分析缺口→一级裁决，无第3独审。G012616tx partial已结束→agy flash-high离线会计session55664；G013ae7934e8文件存在、旧门槛/流动性断言待修，尚未最终接受。两spec/log=gen/g018，40min有界不增RPC。
