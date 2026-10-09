@@ -11,7 +11,7 @@ from tools.onchain_research.gen_g002b_collect_all import (
     ALL_SCOPE_BASE_SPAN, MAX_ALL_SCOPE_BASE_SPAN, SCOPE_KIND, freeze_new_run, verify_frozen_inputs,
 )
 import tools.onchain_research.gen_g002b_collect_all as collect_all
-from tools.onchain_research.gen_g002b_collect import CheckpointScan
+from tools.onchain_research.gen_g002b_collect import CheckpointScan, ScanIncompleteError
 from tools.onchain_research import gen_g002b_collect as collect
 
 
@@ -236,6 +236,75 @@ def test_parallel_drpc_http_attempts_are_counted_from_threadlocal_context(monkey
     assert scan.counts['successes'] == 4
 
 
+def test_strict_scan_propagates_worker_thread_exceptions(monkeypatch, tmp_path):
+    monkeypatch.setattr(collect, "_make_client", lambda alias, db: object())
+    scan = CheckpointScan(tmp_path / "run", {"start_block": 1, "head_block": 500}, None,
+                          base_span=500, require_full_coverage=True)
+
+    def fail_fetch(alias, lo, hi):
+        raise OSError("worker fixture failure")
+
+    monkeypatch.setattr(scan, "fetch", fail_fetch)
+    with pytest.raises(ScanIncompleteError, match="worker exceptions: 1") as exc:
+        scan.run()
+    assert exc.value.summary["readiness"] == "PARTIAL"
+    assert exc.value.summary["full_window_complete"] is False
+    assert len(exc.value.summary["worker_errors"]) == 1
+    assert exc.value.summary["worker_errors"][0]["thread"].startswith("worker-")
+    assert exc.value.summary["worker_errors"][0]["exception_type"] == "OSError"
+    assert exc.value.summary["incomplete_reasons"]
+
+
+def test_strict_scan_rejects_gaps_even_when_all_workers_return(monkeypatch, tmp_path):
+    monkeypatch.setattr(collect, "_make_client", lambda alias, db: object())
+    scan = CheckpointScan(tmp_path / "run", {"start_block": 1, "head_block": 500}, None,
+                          base_span=500, require_full_coverage=True)
+    monkeypatch.setattr(scan, "fetch", lambda alias, lo, hi: None)
+    with pytest.raises(ScanIncompleteError, match="coverage partial: 0/500 blocks; 1 gaps") as exc:
+        scan.run()
+    summary = exc.value.summary
+    assert summary["completed_base"] == summary["completed_this_run"] == 1
+    assert summary["full_window_complete"] is False
+    assert summary["ready_for_analysis"] is False
+    assert summary["worker_errors"] == []
+
+
+def test_partial_coverage_is_saved_and_cli_exits_nonzero(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "window.json"
+    source.write_text(json.dumps({"chain_id": 4663, "start_block": 10, "head_block": 20}))
+    run = tmp_path / "run"
+
+    class FakeLock:
+        def __init__(self, run_dir): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+
+    partial = {"start_block": 10, "head_block": 20, "total_blocks": 11,
+               "covered_blocks": 0, "gap_ranges": [[10, 20]], "completed_base": 1,
+               "completed_this_run": 1, "worker_errors": [], "full_window_complete": False,
+               "ready_for_analysis": False, "readiness": "PARTIAL",
+               "incomplete_reasons": ["coverage partial: 0/11 blocks; 1 gaps"]}
+
+    class FakeScan:
+        def __init__(self, *args, **kwargs):
+            assert kwargs["require_full_coverage"] is True
+        def run(self): raise ScanIncompleteError(partial)
+
+    monkeypatch.setattr(collect_all, "RunLock", FakeLock)
+    monkeypatch.setattr(collect_all, "CheckpointScan", FakeScan)
+    monkeypatch.setattr("sys.argv", ["collector", "--run-dir", str(run),
+                                    "--source-window-file", str(source), "--include-drpc",
+                                    "--drpc-workers", "4"])
+    with pytest.raises(SystemExit) as exc:
+        collect_all.main()
+    assert exc.value.code == 2
+    saved = json.loads((run / "summary.json").read_text())
+    assert saved["readiness"] == "PARTIAL"
+    assert saved["ready_for_analysis"] is False
+    assert saved["incomplete_reasons"] == partial["incomplete_reasons"]
+    assert '"readiness": "PARTIAL"' in capsys.readouterr().out
+
+
 def test_cli_accepts_four_drpc_workers_and_rejects_out_of_range(monkeypatch, tmp_path, capsys):
     source = tmp_path / "window.json"
     source.write_text(json.dumps({"chain_id": 4663, "start_block": 10, "head_block": 20}))
@@ -249,7 +318,10 @@ def test_cli_accepts_four_drpc_workers_and_rejects_out_of_range(monkeypatch, tmp
 
     class FakeScan:
         def __init__(self, *args, **kwargs): seen.update(kwargs)
-        def run(self): return {"covered_blocks": 0}
+        def run(self): return {"covered_blocks": 11, "total_blocks": 11, "gap_ranges": [],
+                              "completed_base": 1, "completed_this_run": 1, "worker_errors": [],
+                              "full_window_complete": True, "ready_for_analysis": True,
+                              "readiness": "READY", "incomplete_reasons": []}
 
     monkeypatch.setattr(collect_all, "RunLock", FakeLock)
     monkeypatch.setattr(collect_all, "CheckpointScan", FakeScan)

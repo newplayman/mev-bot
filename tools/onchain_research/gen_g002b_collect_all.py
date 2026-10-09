@@ -14,6 +14,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.onchain_research.gen_g002b_collect import (
     CheckpointScan, MAX_BASE_SPAN, MAX_DRPC_WORKERS, MIN_SPLIT_SPAN, RunLock,
+    ScanIncompleteError,
 )
 
 SCOPE_KIND = "all_erc20_transfer_topic_logs"
@@ -74,9 +75,13 @@ def main() -> None:
     with RunLock(run_dir):
         print(json.dumps({"resume": args.resume, "scope_kind": SCOPE_KIND,
                           "address_filter": None, "window": window}, sort_keys=True), flush=True)
-        summary = CheckpointScan(run_dir, window, None, resume=args.resume,
-                                 base_span=args.base_span, include_drpc=args.include_drpc,
-                                 drpc_workers=args.drpc_workers).run()
+        scan = CheckpointScan(run_dir, window, None, resume=args.resume,
+                              base_span=args.base_span, include_drpc=args.include_drpc,
+                              drpc_workers=args.drpc_workers, require_full_coverage=True)
+        try:
+            summary = scan.run()
+        except ScanIncompleteError as exc:
+            summary = exc.summary
         summary.update({"scope_kind": SCOPE_KIND, "address_filter": None,
                         "base_span": args.base_span,
                         "drpc_enabled": args.include_drpc,
@@ -85,6 +90,8 @@ def main() -> None:
                         "token_semantics": "standard ERC20 Transfer-topic log candidates; not profit or complete cross-asset value"})
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps({"FINAL": summary}, sort_keys=True), flush=True)
+        if not summary.get("ready_for_analysis"):
+            raise SystemExit(2)
 
 
 if __name__ == "__main__":

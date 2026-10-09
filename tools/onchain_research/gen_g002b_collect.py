@@ -265,6 +265,14 @@ class RunLock:
         self.close()
 
 
+class ScanIncompleteError(RuntimeError):
+    """Raised by strict scans after preserving an explicit partial summary."""
+    def __init__(self, summary: Dict[str, Any]):
+        self.summary = summary
+        reasons = summary.get("incomplete_reasons", [])
+        super().__init__("scan not ready: " + "; ".join(reasons or ["full-window coverage gate failed"]))
+
+
 def _metadata_rpc(client, raw_dir: Path, method: str, params: List[Any]) -> Dict[str, Any]:
     alias = client.endpoints[0]["alias"]
     sent = utc_now()
@@ -345,7 +353,8 @@ def _covered(intervals: List[Tuple[int, int]], lo: int, hi: int) -> bool:
 
 class CheckpointScan:
     def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str] | None, resume: bool = False,
-                 base_span: int = BASE_SPAN, include_drpc: bool = False, drpc_workers: int = 1):
+                 base_span: int = BASE_SPAN, include_drpc: bool = False, drpc_workers: int = 1,
+                 require_full_coverage: bool = False):
         self.run_dir, self.window, self.tokens = run_dir, window, tokens
         if not MIN_SPLIT_SPAN <= base_span <= MAX_BASE_SPAN:
             raise ValueError(f"base span must be between {MIN_SPLIT_SPAN} and {MAX_BASE_SPAN}")
@@ -356,6 +365,7 @@ class CheckpointScan:
         if not include_drpc and drpc_workers != 1:
             raise ValueError("dRPC worker count greater than one requires include_drpc")
         self.drpc_workers = drpc_workers if include_drpc else 0
+        self.require_full_coverage = require_full_coverage
         self.raw_dir = run_dir / "raw"
         self.manifest_path = run_dir / "manifest.jsonl"
         self.lock = threading.Lock()
@@ -470,24 +480,32 @@ class CheckpointScan:
         todo = [(i, a, b) for i, (a, b) in enumerate(bases) if not _covered(self.covered, a, b)]
         qlock = threading.Lock()
         pending = list(todo)
+        worker_errors: List[Dict[str, str]] = []
         def runner(alias: str) -> None:
-            while True:
+            try:
+                while True:
+                    with qlock:
+                        if not pending:
+                            return
+                        idx, lo, hi = pending.pop(0)
+                    if alias == "rh_drpc":
+                        for leaf_lo, leaf_hi in partition_ranges(lo, hi, DRPC_LEAF_SPAN):
+                            self.fetch(alias, leaf_lo, leaf_hi)
+                    else:
+                        self.fetch(alias, lo, hi)
+                    with self.lock:
+                        self.counts["completed_base"] += 1
+                        n = self.counts["completed_base"]
+                        snap = dict(self.counts)
+                    if n % 25 == 0:
+                        print(json.dumps({"progress_base_chunks": n, "total_base_chunks": len(bases), **snap,
+                                          "elapsed_s": round(time.monotonic() - self.started, 1)}, sort_keys=True), flush=True)
+            except BaseException as exc:
+                # Thread.join() does not propagate worker exceptions. Preserve a
+                # sanitized type/thread marker so strict scans cannot look complete.
                 with qlock:
-                    if not pending:
-                        return
-                    idx, lo, hi = pending.pop(0)
-                if alias == "rh_drpc":
-                    for leaf_lo, leaf_hi in partition_ranges(lo, hi, DRPC_LEAF_SPAN):
-                        self.fetch(alias, leaf_lo, leaf_hi)
-                else:
-                    self.fetch(alias, lo, hi)
-                with self.lock:
-                    self.counts["completed_base"] += 1
-                    n = self.counts["completed_base"]
-                    snap = dict(self.counts)
-                if n % 25 == 0:
-                    print(json.dumps({"progress_base_chunks": n, "total_base_chunks": len(bases), **snap,
-                                      "elapsed_s": round(time.monotonic() - self.started, 1)}, sort_keys=True), flush=True)
+                    worker_errors.append({"thread": threading.current_thread().name,
+                                          "exception_type": type(exc).__name__})
         workers = [("rh_pocket", 1), ("rh_official", 1)]
         workers.extend(("rh_drpc", i) for i in range(1, self.drpc_workers + 1))
         threads = [threading.Thread(target=runner, args=(alias,),
@@ -496,13 +514,30 @@ class CheckpointScan:
         for thread in threads: thread.start()
         for thread in threads: thread.join()
         coverage = coverage_metrics(self.covered, start, end)
-        return {"start_block": start, "head_block": end, "total_blocks": end - start + 1,
+        summary = {"start_block": start, "head_block": end, "total_blocks": end - start + 1,
                 **coverage, "base_chunks": len(bases),
                 "drpc_enabled": self.include_drpc,
                 "drpc_leaf_span": DRPC_LEAF_SPAN if self.include_drpc else None,
                 "drpc_workers": self.drpc_workers,
                 "completed_this_run": len(todo), **self.counts,
+                "worker_errors": worker_errors,
                 "elapsed_s": round(time.monotonic() - self.started, 1)}
+        full_window_complete = (summary["covered_blocks"] == summary["total_blocks"]
+                                and not summary["gap_ranges"])
+        reasons = []
+        if not full_window_complete:
+            reasons.append(f"coverage partial: {summary['covered_blocks']}/{summary['total_blocks']} blocks; {len(summary['gap_ranges'])} gaps")
+        if summary["completed_base"] != len(todo):
+            reasons.append(f"base work incomplete: {summary['completed_base']}/{len(todo)}")
+        if worker_errors:
+            reasons.append(f"worker exceptions: {len(worker_errors)}")
+        summary["full_window_complete"] = full_window_complete
+        summary["ready_for_analysis"] = full_window_complete and not reasons
+        summary["readiness"] = "READY" if summary["ready_for_analysis"] else "PARTIAL"
+        summary["incomplete_reasons"] = reasons
+        if self.require_full_coverage and not summary["ready_for_analysis"]:
+            raise ScanIncompleteError(summary)
+        return summary
 
 
 def main() -> None:
