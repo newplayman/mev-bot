@@ -31,6 +31,7 @@ ZERO = "0x" + "0" * 40
 MAX_SAFE_POCKET_LOGS = 32767
 MAX_SAFE_OFFICIAL_LOGS = 9000
 BASE_SPAN = 2000
+MAX_BASE_SPAN = 5000
 MIN_SPLIT_SPAN = 64
 RPC_CAPTURE = threading.local()
 _URL_OPEN = None
@@ -335,8 +336,8 @@ class CheckpointScan:
     def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str] | None, resume: bool = False,
                  base_span: int = BASE_SPAN):
         self.run_dir, self.window, self.tokens = run_dir, window, tokens
-        if base_span < MIN_SPLIT_SPAN:
-            raise ValueError("base span must be at least the minimum split span")
+        if not MIN_SPLIT_SPAN <= base_span <= MAX_BASE_SPAN:
+            raise ValueError(f"base span must be between {MIN_SPLIT_SPAN} and {MAX_BASE_SPAN}")
         self.base_span = base_span
         self.raw_dir = run_dir / "raw"
         self.manifest_path = run_dir / "manifest.jsonl"

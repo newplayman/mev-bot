@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tools.onchain_research.gen_g002b_collect_all import (
-    ALL_SCOPE_BASE_SPAN, SCOPE_KIND, freeze_new_run, verify_frozen_inputs,
+    ALL_SCOPE_BASE_SPAN, MAX_ALL_SCOPE_BASE_SPAN, SCOPE_KIND, freeze_new_run, verify_frozen_inputs,
 )
 from tools.onchain_research.gen_g002b_collect import CheckpointScan
 
@@ -48,6 +48,12 @@ def test_all_transfer_uses_500_block_initial_chunks_and_keeps_coverage_union():
     optimized = CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
                                None, resume=True, base_span=800)
     assert optimized.base_span == 800
-    with pytest.raises(ValueError, match="minimum split span"):
+    maximum = CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
+                             None, resume=True, base_span=MAX_ALL_SCOPE_BASE_SPAN)
+    assert maximum.base_span == 5000
+    with pytest.raises(ValueError, match="between 64 and 5000"):
         CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
                        None, base_span=63)
+    with pytest.raises(ValueError, match="between 64 and 5000"):
+        CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
+                       None, base_span=5001)

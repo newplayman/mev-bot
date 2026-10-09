@@ -12,10 +12,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.onchain_research.gen_g002b_collect import CheckpointScan, RunLock
+from tools.onchain_research.gen_g002b_collect import CheckpointScan, MAX_BASE_SPAN, MIN_SPLIT_SPAN, RunLock
 
 SCOPE_KIND = "all_erc20_transfer_topic_logs"
 ALL_SCOPE_BASE_SPAN = 500
+MAX_ALL_SCOPE_BASE_SPAN = MAX_BASE_SPAN
 
 
 def verify_frozen_inputs(run_dir: Path, source_window: Dict[str, Any]) -> Dict[str, Any]:
@@ -50,8 +51,10 @@ def main() -> None:
                         help="Existing frozen window.json copied from the stopped 8-token scan")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--base-span", type=int, default=ALL_SCOPE_BASE_SPAN,
-                        help=f"Initial block chunk size (default: {ALL_SCOPE_BASE_SPAN}); RPC guard splits remain active")
+                        help=f"Initial block chunk size, 64..{MAX_ALL_SCOPE_BASE_SPAN} (default: {ALL_SCOPE_BASE_SPAN}); RPC guard splits remain active")
     args = parser.parse_args()
+    if not MIN_SPLIT_SPAN <= args.base_span <= MAX_ALL_SCOPE_BASE_SPAN:
+        parser.error(f"--base-span must be between 64 and {MAX_ALL_SCOPE_BASE_SPAN}")
     run_dir, source_window_path = Path(args.run_dir), Path(args.source_window_file)
     source_window = json.loads(source_window_path.read_text())
     if args.resume:
