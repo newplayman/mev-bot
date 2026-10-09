@@ -6,7 +6,7 @@ from typing import Any
 from urllib.request import Request, urlopen
 from .operator import (LiqWsNetOperator, OperatorJournal, OperatorStop,
                        load_live_authorization, load_signer_from_file_reference)
-from .operator_rpc import PublicRpcAdapter
+from .operator_rpc import BlockRazorAdapter, OperatorRouteRpc, PublicRpcAdapter
 from .clock_calibration import read_calibration
 from .plan import PINNED_RUNTIME_SHA256, build_plan
 
@@ -165,8 +165,15 @@ def _load_operator(a: argparse.Namespace, runtime_ack: str | None = None) -> Liq
         if not HASH_RE.fullmatch(value): raise OperatorStop("external approval/pool evidence SHA pin required")
     approval=load_live_authorization(a.approval,trusted_approval_path=a.level1_record,
       trusted_approval_sha256=a.level1_sha256,runtime_ack=runtime_ack)
-    rpc=PublicRpcAdapter(a.pool,trusted_pool_sha256=a.pool_sha256.removeprefix("0x"),
+    read_rpc=PublicRpcAdapter(a.pool,trusted_pool_sha256=a.pool_sha256.removeprefix("0x"),
       trusted_measurement_sha256=a.measurement_sha256.removeprefix("0x"))
+    if approval.route == "blockrazor":
+        br=approval.document["blockrazor"]
+        send_rpc=BlockRazorAdapter(enabled=True, token_env=br["token_env"],
+                                   state_path=Path(br["global_state_path"]))
+        rpc=OperatorRouteRpc(read_rpc,send_rpc)
+    else:
+        rpc=read_rpc
     journal=OperatorJournal(a.journal)
     max_uncertainty=approval.document.get("max_clock_uncertainty_ms")
     if type(max_uncertainty) not in (int,float) or max_uncertainty <= 0 or max_uncertainty > 1000:
@@ -249,9 +256,11 @@ def _start(a: argparse.Namespace) -> int:
       getattr(op,"host_time_ns",time.time_ns),getattr(op,"sleep",time.sleep))
     print(json.dumps({"status":result["status"],"broadcast":result.get("broadcast"),
       "tx_hash":result.get("tx_hash"),"confirmations":result.get("observed_confirmations"),
+      "candidate_skip_reason":result.get("candidate_skip_reason"),
       "journal":str(a.journal),"raw_transaction_logged":False,"actual_usd_profit":"UNKNOWN",
-      "blockrazor":"DISABLED_NO_USER_TOKEN_OR_APPROVED_ROUTE"},sort_keys=True))
-    return 0 if result.get("status") in {"SUCCESS","FAIL","UNKNOWN_PENDING_RECEIPT","UNKNOWN_REORG","UNKNOWN_CONFIRMATIONS"} else 2
+      "send_route":op.approval.route,
+      "blockrazor":"ATTEMPTED_BY_APPROVED_ROUTE" if op.approval.route=="blockrazor" else "DISABLED_NOT_SELECTED"},sort_keys=True))
+    return 0 if result.get("status") in {"SUCCESS","FAIL","SKIPPED","UNKNOWN_PENDING_RECEIPT","UNKNOWN_REORG","UNKNOWN_CONFIRMATIONS"} else 2
 
 
 def main(argv: list[str] | None=None) -> int:

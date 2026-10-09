@@ -54,7 +54,7 @@ SIGNER = Account.from_key(bytes.fromhex("01" * 32))
 BLOCK_HASH = "0x" + "66" * 32
 
 
-def _make_approval(root: Path):
+def _make_approval(root: Path, route: str = "official_rpc"):
     evidence = {}
     for label in ("C1", "C2"):
         path = root / f"{label}.evidence"
@@ -66,7 +66,7 @@ def _make_approval(root: Path):
     doc={"schema":"liq-operator-approval-v1","user_live_authorized":True,
       "level1_approval":{"status":"APPROVED","approval_ref":"offline-review",
         "evidence_path":str(level_path),"evidence_sha256":"0x"+hashlib.sha256(level_path.read_bytes()).hexdigest()},
-      **evidence,"chain_id":4663,"route":"official_rpc","contract_address":CONTRACT,
+      **evidence,"chain_id":4663,"route":route,"contract_address":CONTRACT,
       "owner":OWNER,"executors":[SIGNER.address],"artifact_sha256":"0x"+PINNED_ARTIFACT_SHA256,
       "abi_sha256":"0x"+PINNED_ABI_SHA256,"runtime_sha256":"0x"+PINNED_RUNTIME_SHA256,
       "live_stop_path":str(root/"LIVE_STOP"),"budget_basis":"USD_REFERENCE",
@@ -77,6 +77,9 @@ def _make_approval(root: Path):
       "expires_at":(now+timedelta(hours=1)).isoformat(),"receipt_confirmations":2,
       "pre_sign_lead_ms":25000,"pre_sign_tolerance_ms":250,"max_clock_offset_ms":100,
       "max_clock_uncertainty_ms":200}
+    if route == "blockrazor":
+      doc["blockrazor"]={"enabled":True,"endpoint":"https://us.robinhood.blockrazor.io",
+        "token_env":"LIQ_TEST_BR_TOKEN","global_state_path":str(root/"blockrazor-global-ledger.json")}
     canonical=json.dumps(doc,sort_keys=True,separators=(",",":")).encode()
     record={"schema":"liq-level1-approval-v1","status":"APPROVED","approval_ref":"offline-review",
       "manifest_sha256":"0x"+hashlib.sha256(canonical).hexdigest(),
@@ -137,6 +140,72 @@ class _FakeTransport:
             self.head_reads+=1
             return "0x7" if self.head_reads==1 else "0x8"
         raise AssertionError(method)
+
+
+@pytest.mark.parametrize("stop_before_send", [False, True])
+def test_blockrazor_cli_route_uses_official_reads_and_shared_operator_gates(tmp_path,monkeypatch,capsys,stop_before_send):
+    approval=_make_approval(tmp_path,route="blockrazor")
+    cal,obs=_clock_evidence(tmp_path)
+    transport=_FakeTransport(); now=[time.time_ns()]; due_holder=[None]
+    journal_path=tmp_path/"operator.jsonl"; sender_calls=[]; key_reads=[]
+    class ReadOnlyPublicPool:
+      def __init__(self): self.reads=[]
+      def read(self,method,params): self.reads.append(method); return transport.read(method,params)
+      def submit_raw_transaction(self,*_a,**_kw): raise AssertionError("official read pool cannot send on BR route")
+    public=ReadOnlyPublicPool()
+    class FakeBlockRazorSender:
+      def __init__(self,*,enabled,token_env,state_path):
+        assert enabled is True and token_env=="LIQ_TEST_BR_TOKEN"
+        assert state_path==Path(approval.document["blockrazor"]["global_state_path"])
+      def submit_raw_transaction(self,raw,*,authorization,dispatch_permit=None):
+        sender_calls.append((authorization.route,dispatch_permit is not None))
+        return transport.submit_raw_transaction(raw,authorization=authorization,dispatch_permit=dispatch_permit)
+    def sleeper(seconds):
+      phases=[json.loads(x).get("phase") for x in journal_path.read_text().splitlines()] if journal_path.exists() else []
+      now[0]=due_holder[0] if "SIGNED" in phases and due_holder[0] is not None else now[0]+max(1,int(seconds*1e9))
+    def fake_operator_factory(appr,rpc,journal,stop_path,clock_offset_reader=None):
+      op=operator_mod.LiqWsNetOperator(appr,rpc,journal,stop_path,
+        clock=lambda:datetime.fromtimestamp(now[0]/1e9,timezone.utc),
+        wall_time=lambda:now[0]/1e9,wall_time_ns=lambda:now[0],
+        clock_offset_reader=clock_offset_reader)
+      op.host_time_ns=lambda:now[0]; op.sleep=sleeper
+      return op
+    monkeypatch.setenv("LIQ_LIVE_RUNTIME_ACK","AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+    monkeypatch.delenv("LIQ_TEST_BR_TOKEN",raising=False)
+    if stop_before_send: Path(approval.document["live_stop_path"]).write_text("STOP")
+    monkeypatch.setattr(operator_mod,"verify_preflight",lambda *_:PreflightSnapshot(1,CONTRACT,
+      PINNED_RUNTIME_SHA256,OWNER,(SIGNER.address.lower(),),{SIGNER.address.lower():10**18},{SIGNER.address.lower():0}))
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_live_authorization",lambda *a,**k:approval)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.PublicRpcAdapter",lambda *a,**k:public)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.BlockRazorAdapter",FakeBlockRazorSender)
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.LiqWsNetOperator",fake_operator_factory)
+    def load_test_signer(_path): key_reads.append(True); return SIGNER
+    monkeypatch.setattr("bot.liq_wsnet.operator_cli.load_signer_from_file_reference",load_test_signer)
+    event=tmp_path/"event.json"; event.write_text(json.dumps({"event_id":"shared-event","request":{
+      "borrower":BORROWER,"seized_assets":1,"min_profit_usdg":0}}))
+    proof=read_chain_clock_proof(cal,obs,200,250); host_due=now[0]+25_200_000_000
+    due_holder[0]=host_due; chain_tstar=host_due+int(proof["clock_offset_ms"]*1_000_000)
+    args=["start","--approval",str(tmp_path/"approval.json"),"--level1-record",str(tmp_path/"trusted-level1.json"),
+      "--level1-sha256","0x"+"11"*32,"--pool",str(tmp_path/"pool.json"),"--pool-sha256","0x"+"22"*32,
+      "--measurement-sha256","0x"+"33"*32,"--clock-calibration",str(cal),"--clock-observations",str(obs),
+      "--event",str(event),"--executor",SIGNER.address,"--key-file",str(tmp_path/"memory-key-ref"),
+      "--journal",str(journal_path),"--target-at-ns",str(chain_tstar)]
+    code=operator_cli_main(args); output=json.loads(capsys.readouterr().out)
+    if stop_before_send:
+      assert code==2 and output["status"]=="NOT_READY"
+      assert sender_calls==[] and not key_reads and transport.submissions==0
+    else:
+      assert code==0 and output["status"]=="SUCCESS"
+      assert output["send_route"]=="blockrazor" and output["blockrazor"]=="ATTEMPTED_BY_APPROVED_ROUTE"
+      assert sender_calls==[("blockrazor",True)] and transport.submissions==1
+      assert len(public.reads)>=3 and all(m!="eth_sendRawTransaction" for m in public.reads)
+      rows=[json.loads(x) for x in journal_path.read_text().splitlines()]
+      reserved=next(x for x in rows if x["phase"]=="RESERVED")
+      assert reserved["event_id"]=="shared-event" and reserved["nonce"]==0
+      assert Decimal(reserved["reserve_usd"])==Decimal("0.3")
+      assert sum(x.get("phase")=="SEND_STARTED" and x.get("event_id")=="shared-event" for x in rows)==1
+      assert approval.document["limits"]["max_attempts_per_event"]==3
+      assert len(key_reads)==1
 
 
 def test_chain_clock_proof_recomputes_and_enforces_fresh_learned_samples(tmp_path):

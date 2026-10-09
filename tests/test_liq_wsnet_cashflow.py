@@ -1,4 +1,4 @@
-from bot.liq_wsnet.cashflow import candidate_attempt_topic, reconcile_cashflow_event
+from bot.liq_wsnet.cashflow import candidate_attempt_topic, candidate_skipped_topic, reconcile_cashflow_event
 
 
 TX = "0x" + "11" * 32
@@ -60,6 +60,34 @@ def test_success_needs_candidate_log_in_the_matching_included_receipt():
     assert result["observed_usdg_transfer_net_raw"] is None
     assert result["reported_or_model_values"]["gross_profit_usd"] == 99
     assert result["token_cashflows"] == row["token_cashflows"]
+
+
+def test_canonical_candidate_skipped_log_is_terminal_skip_with_actual_gas():
+    from Crypto.Hash import keccak
+    reason = "0x" + keccak.new(digest_bits=256, data=b"HEALTHY").hexdigest()
+    log = {"address":EXECUTOR, "transactionHash":TX, "blockNumber":"0x2a",
+        "blockHash":BLOCK_HASH, "topics":[candidate_skipped_topic(),
+        "0x"+BORROWER[2:].rjust(64,"0"), reason], "data":"0x"}
+    row = {"mode":"REAL", "tx_hash":TX, "included_block":42, "to":EXECUTOR,
+           "borrower":BORROWER, "receipt":receipt(logs=[log])}
+    result = reconcile_cashflow_event(row, EXECUTOR)
+    assert result["liquidation_outcome"] == "SKIPPED"
+    assert result["candidate_skipped_evidence"]["reason"] == "HEALTHY"
+    assert result["gas_paid_wei"] == 21_000 * 1_000_000_000
+    assert result["actual_fee_usd"] is None and result["actual_net_profit_usd"] is None
+
+
+def test_candidate_skipped_log_must_match_contract_tx_block_and_borrower():
+    from Crypto.Hash import keccak
+    reason = "0x" + keccak.new(digest_bits=256, data=b"ORACLE_REVERT").hexdigest()
+    log = {"address":EXECUTOR, "transactionHash":TX, "blockNumber":"0x2a",
+        "blockHash":BLOCK_HASH, "topics":[candidate_skipped_topic(),
+        "0x"+BORROWER[2:].rjust(64,"0"), reason], "data":"0x"}
+    row = {"mode":"REAL", "tx_hash":TX, "included_block":42, "to":EXECUTOR,
+           "borrower":BORROWER, "receipt":receipt(logs=[dict(log, blockHash="0x"+"99"*32)])}
+    result = reconcile_cashflow_event(row, EXECUTOR)
+    assert result["liquidation_outcome"] == "UNKNOWN"
+    assert result["candidate_skipped_evidence"] is None
 
 
 def test_successful_outer_receipt_without_matching_candidate_event_stays_unknown():

@@ -24,7 +24,7 @@ TX = "0x" + "55" * 32
 BLOCK_HASH = "0x" + "66" * 32
 
 
-def _approval(tmp_path):
+def _approval(tmp_path, route="official_rpc", max_attempts=2, daily_budget=1.0):
     evidence = {}
     for label in ("C1", "C2"):
         path = tmp_path / f"{label}.evidence"
@@ -38,7 +38,7 @@ def _approval(tmp_path):
            "level1_approval": {"status": "APPROVED", "approval_ref": "review-ticket",
              "evidence_path": str(level1_path),
              "evidence_sha256": "0x" + hashlib.sha256(level1_path.read_bytes()).hexdigest()},
-           **evidence, "chain_id": 4663, "route": "official_rpc",
+           **evidence, "chain_id": 4663, "route": route,
            "contract_address": CONTRACT, "owner": OWNER, "executors": [EOA],
            "artifact_sha256": "0x" + PINNED_ARTIFACT_SHA256,
            "abi_sha256": "0x" + PINNED_ABI_SHA256,
@@ -48,12 +48,17 @@ def _approval(tmp_path):
                "gas_limit": 100000, "max_gas_price_wei": 1000000000,
                "max_native_wei_per_tx": 100000000000000,
                "max_native_wei_per_day": 1000000000000000,
-               "max_attempts_per_event": 2, "daily_gas_budget_usd": 1.0},
+               "max_attempts_per_event": max_attempts, "daily_gas_budget_usd": daily_budget},
            "eth_usd_quote": {"price": "3000", "timestamp": now.timestamp(),
                              "basis": "USD_REFERENCE", "max_age_s": 60},
            "expires_at": (now + timedelta(hours=1)).isoformat(),
            "receipt_confirmations": 12, "pre_sign_lead_ms": 25000,
            "pre_sign_tolerance_ms": 250, "max_clock_offset_ms": 50}
+    if route == "blockrazor":
+        doc["blockrazor"] = {"enabled": True,
+            "endpoint": "https://us.robinhood.blockrazor.io",
+            "token_env": "LIQ_TEST_BR_TOKEN",
+            "global_state_path": str(tmp_path / "blockrazor-global-ledger.json")}
     canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
     record = {"schema": "liq-level1-approval-v1", "status": "APPROVED",
               "approval_ref": "review-ticket",
@@ -109,6 +114,16 @@ class Rpc:
         raise AssertionError("unexpected fake RPC method")
 
 
+def test_blockrazor_route_requires_explicit_approved_token_and_shared_ledger_refs(tmp_path):
+    approval=_approval(tmp_path)
+    doc=dict(approval.document); doc["route"]="blockrazor"
+    with pytest.raises(Exception,match="fixed Ohio endpoint, token env reference, and absolute shared ledger"):
+        LiveAuthorization.from_document(doc,
+            trusted_approval_path=approval._trusted_approval_path,
+            trusted_approval_sha256=approval._trusted_approval_sha256,
+            runtime_ack="AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+
+
 def test_dispatch_requires_due_and_matches_contract_event_emitter(tmp_path, monkeypatch):
     approval = _approval(tmp_path)
     rpc = Rpc(_receipt())
@@ -133,6 +148,77 @@ def test_dispatch_requires_due_and_matches_contract_event_emitter(tmp_path, monk
     assert result["verification_scope"].startswith("receipt/log structural")
     with pytest.raises(Exception, match="in-memory operator-prepared"):
         operator.dispatch(attempt)
+
+
+def _skipped_receipt():
+    reason = "0x" + keccak.new(digest_bits=256, data=b"HEALTHY").hexdigest()
+    topic = "0x" + keccak.new(digest_bits=256,
+        data=b"CandidateSkipped(address,bytes32)").hexdigest()
+    log = {"address":CONTRACT, "topics":[topic,
+        "0x"+BORROWER[2:].rjust(64,"0"), reason], "data":"0x",
+        "transactionHash":TX, "blockNumber":"0x7", "blockHash":BLOCK_HASH}
+    receipt = _receipt()
+    receipt["logs"] = [log]
+    return receipt
+
+
+def test_candidate_skipped_closes_measured_nonce_charges_actual_native_and_quote_budget(tmp_path, monkeypatch):
+    approval = _approval(tmp_path)
+    rpc = Rpc(_skipped_receipt())
+    journal = OperatorJournal(tmp_path / "skip-journal.jsonl")
+    monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",
+        lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
+            PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
+    clock = [__import__("time").time_ns()]
+    operator = LiqWsNetOperator(approval, rpc, journal, Path(approval.document["live_stop_path"]),
+        wall_time_ns=lambda: clock[0], clock_offset_reader=lambda: 0.0)
+    due = clock[0] + 25_000_000_000
+    operator.prepare("skip-event", {"borrower":BORROWER,"seized_assets":1,
+        "min_profit_usdg":0}, EOA, lambda:_TEST_SIGNER, due)
+    clock[0] = due
+    result = operator.dispatch(next(iter(operator._prepared.values())))
+    assert result["status"] == "SKIPPED" and result["resend"] is False
+    assert result["candidate_skip_reason"] == "HEALTHY"
+    assert result["gas_paid_native_wei"] == 21_000 * 1_000_000_000
+    assert result["actual_fee_usd"] is None and result["actual_net_profit_usd"] is None
+    terminal = json.loads(journal.path.read_text().splitlines()[-1])
+    assert terminal["phase"] == "RECEIPT"
+    assert terminal["actual_native_wei"] == 21_000 * 1_000_000_000
+    assert Decimal(terminal["usd_budget_charge_quote"]) == Decimal("0.3")
+    assert terminal["liquidation_outcome"] == "SKIPPED"
+    with pytest.raises(Exception, match="terminally skipped"):
+        journal.reserve(event_id="skip-event", executor=EOA.lower(), nonce=1, gas_limit=100000,
+            gas_price_wei=1000000000, max_native_day=10**15, max_usd_day=Decimal("1"),
+            native_usd=Decimal("3000"), max_attempts=3, now=datetime.now(timezone.utc))
+    assert rpc.sent == 1
+
+
+def test_unclassified_successful_receipt_keeps_nonce_and_reservation_unresolved(tmp_path, monkeypatch):
+    approval = _approval(tmp_path)
+    receipt = _receipt(); receipt["logs"] = []
+    rpc = Rpc(receipt)
+    journal = OperatorJournal(tmp_path / "unknown-journal.jsonl")
+    monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",
+        lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
+            PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
+    clock = [__import__("time").time_ns()]
+    operator = LiqWsNetOperator(approval, rpc, journal, Path(approval.document["live_stop_path"]),
+        wall_time_ns=lambda: clock[0], clock_offset_reader=lambda: 0.0)
+    due = clock[0] + 25_000_000_000
+    operator.prepare("unknown-event", {"borrower":BORROWER,"seized_assets":1,
+        "min_profit_usdg":0}, EOA, lambda:_TEST_SIGNER, due)
+    clock[0] = due
+    result = operator.dispatch(next(iter(operator._prepared.values())))
+    assert result["status"] == "UNKNOWN" and result["resend"] is False
+    assert json.loads(journal.path.read_text().splitlines()[-1])["phase"] == "UNKNOWN"
+    with pytest.raises(Exception, match="unresolved nonce/receipt"):
+        journal.reserve(event_id="second-event", executor=EOA.lower(), nonce=1, gas_limit=100000,
+            gas_price_wei=1000000000, max_native_day=10**15, max_usd_day=Decimal("1"),
+            native_usd=Decimal("3000"), max_attempts=3, now=datetime.now(timezone.utc))
+    recovered = operator.recover_pending()
+    assert recovered[0]["status"] == "UNKNOWN" and recovered[0]["resend"] is False
+    assert json.loads(journal.path.read_text().splitlines()[-1])["phase"] == "UNKNOWN"
+    assert rpc.sent == 1
 
 
 def test_recovery_closes_receipt_without_resending(tmp_path):
@@ -168,6 +254,61 @@ def test_persistent_nonce_budget_isolated_per_executor(tmp_path):
     with pytest.raises(Exception, match="unresolved nonce/receipt"):
         OperatorJournal(journal_path).reserve(executor=EOA.lower(), nonce=7,
             **{**args, "event_id": "event-c"})
+
+
+def test_official_and_blockrazor_routes_share_event_nonce_budget_and_k3(tmp_path, monkeypatch):
+    official_dir=tmp_path/"official"; official_dir.mkdir()
+    br_dir=tmp_path/"blockrazor"; br_dir.mkdir()
+    official=_approval(official_dir,route="official_rpc",max_attempts=3,daily_budget=2.0)
+    blockrazor=_approval(br_dir,route="blockrazor",max_attempts=3,daily_budget=2.0)
+    shared_path=tmp_path/"shared-route-journal.jsonl"
+    journal=OperatorJournal(shared_path)
+    transport=Rpc(_receipt())
+    def preflight(_rpc,_approval):
+        return PreflightSnapshot(1,CONTRACT,PINNED_RUNTIME_SHA256,OWNER,(EOA.lower(),),
+            {EOA.lower():10**18},{EOA.lower():transport.sent})
+    monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",preflight)
+    class FakeBlockRazorRoute:
+        def read(self,method,params): return transport.read(method,params)
+        def submit_raw_transaction(self,raw,*,authorization,dispatch_permit=None):
+            assert authorization.route=="blockrazor"
+            return transport.submit_raw_transaction(raw,authorization=authorization,dispatch_permit=dispatch_permit)
+    routes=[(official,transport),(blockrazor,FakeBlockRazorRoute()),(official,transport)]
+    for _index,(approval,rpc) in enumerate(routes):
+        now=[__import__("time").time_ns()]
+        operator=LiqWsNetOperator(approval,rpc,journal,Path(approval.document["live_stop_path"]),
+            wall_time_ns=lambda:now[0],clock_offset_reader=lambda:0.0)
+        due=now[0]+25_000_000_000
+        prepared=operator.prepare("shared-event",{"borrower":BORROWER,"seized_assets":1,
+            "min_profit_usdg":0},EOA,lambda:_TEST_SIGNER,due)
+        assert prepared.nonce==_index
+        now[0]=due
+        assert operator.dispatch(prepared)["status"]=="SUCCESS"
+    rows=[json.loads(x) for x in shared_path.read_text().splitlines()]
+    reserved=[row for row in rows if row["phase"]=="RESERVED"]
+    assert [row["nonce"] for row in reserved]==[0,1,2]
+    assert all(row["event_id"]=="shared-event" for row in reserved)
+    assert [row["route"] for row in reserved]==["official_rpc","blockrazor","official_rpc"]
+    assert sum(row["phase"]=="SEND_STARTED" for row in rows)==3
+    assert sum(Decimal(row["reserve_usd"]) for row in reserved)==Decimal("0.9")
+    with pytest.raises(Exception,match="K event attempt limit"):
+        journal.reserve(event_id="shared-event",executor=EOA.lower(),nonce=3,gas_limit=100000,
+            gas_price_wei=1000000000,max_native_day=10**15,max_usd_day=Decimal("2"),
+            native_usd=Decimal("3000"),max_attempts=3,now=datetime.now(timezone.utc))
+    # A second candidate can use BR once; its next attempt must use the approved official route.
+    now=[__import__("time").time_ns()]
+    br_operator=LiqWsNetOperator(blockrazor,FakeBlockRazorRoute(),journal,
+        Path(blockrazor.document["live_stop_path"]),wall_time_ns=lambda:now[0],clock_offset_reader=lambda:0.0)
+    due=now[0]+25_000_000_000
+    br_prepared=br_operator.prepare("br-cap-event",{"borrower":BORROWER,"seized_assets":1,
+        "min_profit_usdg":0},EOA,lambda:_TEST_SIGNER,due)
+    assert br_prepared.nonce==3
+    now[0]=due; assert br_operator.dispatch(br_prepared)["status"]=="SUCCESS"
+    with pytest.raises(Exception,match="BlockRazor attempt cap is one"):
+        journal.reserve(event_id="br-cap-event",executor=EOA.lower(),nonce=4,gas_limit=100000,
+            gas_price_wei=1000000000,max_native_day=10**15,max_usd_day=Decimal("2"),
+            native_usd=Decimal("3000"),max_attempts=3,now=datetime.now(timezone.utc),route="blockrazor")
+    assert transport.sent==4
 
 
 def test_preflight_pins_chain_runtime_owner_and_each_executor():

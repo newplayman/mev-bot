@@ -238,8 +238,18 @@ class LiveAuthorization:
                 raise OperatorStop(f"{label} evidence file hash mismatch")
         if document.get("chain_id") != CHAIN_ID:
             raise OperatorStop(f"approval manifest chain_id must be {CHAIN_ID}")
-        if document.get("route") != "official_rpc":
-            raise OperatorStop("only an approved official_rpc route is supported; BlockRazor is disabled")
+        route = document.get("route")
+        if route == "blockrazor":
+            br = document.get("blockrazor")
+            if (not isinstance(br, dict) or br.get("enabled") is not True
+                    or br.get("endpoint") != "https://us.robinhood.blockrazor.io"
+                    or not isinstance(br.get("token_env"), str)
+                    or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,127}", br["token_env"])
+                    or not isinstance(br.get("global_state_path"), str)
+                    or not Path(br["global_state_path"]).is_absolute()):
+                raise OperatorStop("approved BlockRazor route requires fixed Ohio endpoint, token env reference, and absolute shared ledger path")
+        elif route != "official_rpc":
+            raise OperatorStop("route must be externally approved official_rpc or explicitly configured blockrazor")
         _address(document.get("contract_address"), "contract_address")
         _address(document.get("owner"), "owner")
         executors = document.get("executors")
@@ -456,16 +466,25 @@ class OperatorJournal:
 
     def reserve(self, *, event_id: str, executor: str, nonce: int, gas_limit: int,
                 gas_price_wei: int, max_native_day: int, max_usd_day: Decimal,
-                native_usd: Decimal, max_attempts: int, now: datetime) -> str:
+                native_usd: Decimal, max_attempts: int, now: datetime,
+                route: str = "official_rpc") -> str:
         attempt_id = uuid4().hex
         day = _utc_day(now)
         reserve_native = gas_limit * gas_price_wei
         reserve_usd = Decimal(reserve_native) * native_usd / Decimal(10**18)
         stream, rows = self._open()
         try:
+            if route not in {"official_rpc", "blockrazor"}:
+                raise OperatorStop("journal route must be official_rpc or blockrazor")
             attempts = [r for r in rows if r.get("event_id") == event_id and r.get("phase") == "SEND_STARTED"]
             if len(attempts) >= max_attempts:
                 raise OperatorStop("K event attempt limit reached")
+            blockrazor_attempts = [r for r in attempts if r.get("route") == "blockrazor"]
+            if route == "blockrazor" and blockrazor_attempts:
+                raise OperatorStop("event BlockRazor attempt cap is one; use only externally approved official route thereafter")
+            if any(r.get("event_id") == event_id and r.get("phase") == "RECEIPT"
+                   and r.get("liquidation_outcome") == "SKIPPED" for r in rows):
+                raise OperatorStop("candidate already terminally skipped; no automatic retry")
             event_states: dict[str, dict[str, Any]] = {}
             for row in rows:
                 if row.get("phase") == "RESERVED":
@@ -505,7 +524,7 @@ class OperatorJournal:
             if spent_usd + reserved_usd + reserve_usd > max_usd_day:
                 raise OperatorStop("USD daily gas budget would be exceeded")
             self._append_locked(stream, {"phase": "RESERVED", "attempt_id": attempt_id,
-                "event_id": event_id, "executor": executor, "nonce": nonce, "day": day,
+                "event_id": event_id, "executor": executor, "nonce": nonce, "day": day, "route": route,
                 "reserve_native_wei": reserve_native, "reserve_usd": str(reserve_usd),
                 "native_usd": str(native_usd),
                 "at": now.astimezone(timezone.utc).isoformat()})
@@ -547,8 +566,8 @@ class LiqWsNetOperator:
         approval = self.approval
         doc, limits = approval.document, approval.document["limits"]
         _assert_approval_current(approval, self.clock())
-        if approval.route != "official_rpc" or not approval.network_send_authorized:
-            raise OperatorStop("explicit approved official RPC gate required")
+        if approval.route not in {"official_rpc", "blockrazor"} or not approval.network_send_authorized:
+            raise OperatorStop("explicit approved send route gate required")
         check_live_stop(self.live_stop)
         if self.clock_offset_reader is None:
             raise OperatorStop("independent read-only runtime clock-offset source is required")
@@ -582,7 +601,8 @@ class LiqWsNetOperator:
             nonce=snapshot.pending_nonces[executor], gas_limit=gas_limit,
             gas_price_wei=gas_price, max_native_day=limits["max_native_wei_per_day"],
             max_usd_day=Decimal(str(limits["daily_gas_budget_usd"])),
-            native_usd=native_usd, max_attempts=limits["max_attempts_per_event"], now=self.clock())
+            native_usd=native_usd, max_attempts=limits["max_attempts_per_event"], now=self.clock(),
+            route=approval.route)
         try:
             signer = signer_loader()
             if _address(getattr(signer, "address", None), "signer") != executor:
@@ -633,7 +653,8 @@ class LiqWsNetOperator:
         self._prepared.pop(prepared.attempt_id, None)
         self.journal.append({"phase": "SEND_STARTED", "attempt_id": prepared.attempt_id,
                              "event_id": prepared.event_id, "executor": prepared.executor,
-                             "nonce": prepared.nonce, "tx_hash": prepared.tx_hash})
+                             "nonce": prepared.nonce, "route": self.approval.route,
+                             "tx_hash": prepared.tx_hash})
         try:
             returned_hash = self.rpc.submit_raw_transaction(
                 prepared.raw_transaction, authorization=self.approval,
@@ -688,21 +709,27 @@ class LiqWsNetOperator:
                      "borrower": prepared.borrower,
                      "receipt": receipt}
         event_evidence = reconcile_cashflow_event(event_row, self.approval.document["contract_address"])
-        self.journal.append({"phase": "RECEIPT", "attempt_id": prepared.attempt_id,
+        phase = "UNKNOWN" if event_evidence["liquidation_outcome"] == "UNKNOWN" else "RECEIPT"
+        self.journal.append({"phase": phase, "attempt_id": prepared.attempt_id,
                              "event_id": prepared.event_id, "tx_hash": prepared.tx_hash,
                              "receipt_status": status, "actual_native_wei": actual_native,
                              "actual_usd": None, "usd_budget_charge_quote": str(
                                  Decimal(prepared.intent["gas_limit"] * prepared.intent["gas_price_wei"])
                                  * prepared.native_usd / Decimal(10**18)),
-                             "liquidation_outcome": event_evidence["liquidation_outcome"]})
+                             "liquidation_outcome": event_evidence["liquidation_outcome"],
+                             "candidate_skip_reason": (event_evidence.get("candidate_skipped_evidence") or {}).get("reason"),
+                             "reason": "successful receipt has no canonical CandidateAttempted/CandidateSkipped event"
+                                 if phase == "UNKNOWN" else None})
         check_live_stop(self.live_stop)
         return {"status": event_evidence["liquidation_outcome"], "broadcast": True,
-                "tx_hash": prepared.tx_hash, "gas_paid_native_wei": actual_native,
+                "resend": False, "tx_hash": prepared.tx_hash, "gas_paid_native_wei": actual_native,
                 "actual_fee_usd": None, "actual_fee_usd_status": "UNKNOWN_AT_INCLUSION",
                 "usd_budget_charge_quote": str(
                     Decimal(self.approval.document["limits"]["gas_limit"] * self.approval.document["limits"]["max_gas_price_wei"])
                     * prepared.native_usd / Decimal(10**18)), "actual_gross_profit_usd": None,
-                "actual_net_profit_usd": None, "receipt": receipt,
+                "actual_net_profit_usd": None,
+                "candidate_skip_reason": (event_evidence.get("candidate_skipped_evidence") or {}).get("reason"),
+                "receipt": receipt,
                 "verification_scope": "receipt/log structural matching; chain endpoint trust not independently proved"}
 
     def recover_pending(self) -> list[dict[str, Any]]:
@@ -757,15 +784,21 @@ class LiqWsNetOperator:
                          "to": details.get("contract_address"), "borrower": details.get("borrower"),
                          "receipt": receipt}
             evidence = reconcile_cashflow_event(event_row, self.approval.document["contract_address"])
-            self.journal.append({"phase": "RECEIPT", "attempt_id": attempt_id,
+            phase = "UNKNOWN" if evidence["liquidation_outcome"] == "UNKNOWN" else "RECEIPT"
+            self.journal.append({"phase": phase, "attempt_id": attempt_id,
                                  "event_id": reservation.get("event_id"), "tx_hash": tx_hash,
                                  "receipt_status": status, "actual_native_wei": actual_native,
                                  "actual_usd": None,
+                                 "usd_budget_charge_quote": str(reservation.get("reserve_usd", "UNKNOWN")),
                                  "liquidation_outcome": evidence["liquidation_outcome"],
+                                 "candidate_skip_reason": (evidence.get("candidate_skipped_evidence") or {}).get("reason"),
+                                 "reason": "successful receipt has no canonical CandidateAttempted/CandidateSkipped event"
+                                     if phase == "UNKNOWN" else None,
                                  "recovered": True})
             recovered.append({"attempt_id": attempt_id, "tx_hash": tx_hash,
                               "status": evidence["liquidation_outcome"], "resend": False,
                               "observed_confirmations": observed_depth,
                               "actual_native_wei": actual_native,
+                              "candidate_skip_reason": (evidence.get("candidate_skipped_evidence") or {}).get("reason"),
                               "actual_fee_usd": "UNKNOWN_AT_INCLUSION"})
         return recovered

@@ -210,6 +210,12 @@ def _blockrazor_test_authorization(tmp_path):
     return auth
 
 
+def test_blockrazor_enabled_route_fails_closed_without_runtime_token_reference(tmp_path, monkeypatch):
+    monkeypatch.delenv("LIQ_TEST_BR_TOKEN",raising=False)
+    with pytest.raises(OperatorRpcError,match="token environment reference is not configured"):
+        BlockRazorAdapter(enabled=True,token_env="LIQ_TEST_BR_TOKEN",state_path=tmp_path/"br-state")
+
+
 def test_blockrazor_official_request_is_one_param_redacted_and_rate_gated(tmp_path, monkeypatch):
     from bot.liq_wsnet.operator import _OPERATOR_DISPATCH_PERMIT
     monkeypatch.setenv("LIQ_TEST_BR_TOKEN", "synthetic-token-do-not-log")

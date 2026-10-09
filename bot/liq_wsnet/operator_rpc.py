@@ -436,6 +436,20 @@ class PublicRpcAdapter:
         return result.lower()
 
 
+class OperatorRouteRpc:
+    """Keep all preflight/reconciliation reads on the pinned public pool; route only sends."""
+    def __init__(self, read_rpc: Any, send_rpc: Any):
+        self.read_rpc, self.send_rpc = read_rpc, send_rpc
+
+    def read(self, method: str, params: list[Any]) -> Any:
+        return self.read_rpc.read(method, params)
+
+    def submit_raw_transaction(self, raw_transaction: bytes, *, authorization: Any,
+                               dispatch_permit: Any = None) -> str:
+        return self.send_rpc.submit_raw_transaction(raw_transaction,
+            authorization=authorization, dispatch_permit=dispatch_permit)
+
+
 class BlockRazorAdapter:
     """Ohio RH send adapter; opt-in only, with a shared-credential 1 tx / 5 s gate.
 
@@ -462,6 +476,8 @@ class BlockRazorAdapter:
             raise OperatorRpcError("enabled BlockRazor requires a user-owned token environment-variable name")
         if self.enabled and state_path is None:
             raise OperatorRpcError("enabled BlockRazor requires persistent shared rate/backoff state")
+        if self.enabled and not os.environ.get(str(token_env)):
+            raise OperatorRpcError("BlockRazor user token environment reference is not configured")
         self.gate = None
         self.backoff = None
         if state_path is not None:

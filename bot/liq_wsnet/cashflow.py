@@ -42,6 +42,24 @@ def candidate_attempt_topic() -> str:
     return "0x" + digest.hex()
 
 
+def candidate_skipped_topic() -> str:
+    digest = keccak.new(digest_bits=256, data=b"CandidateSkipped(address,bytes32)").digest()
+    return "0x" + digest.hex()
+
+
+def _skip_reason_hash(label: str) -> str:
+    return "0x" + keccak.new(digest_bits=256, data=label.encode()).hexdigest()
+
+
+SKIP_REASONS = {
+    _skip_reason_hash("UNSUPPORTED_MARKET"): "UNSUPPORTED_MARKET",
+    _skip_reason_hash("ZERO_ORACLE_PRICE"): "ZERO_ORACLE_PRICE",
+    _skip_reason_hash("ORACLE_REVERT"): "ORACLE_REVERT",
+    _skip_reason_hash("HEALTH_CHECK_REVERT"): "HEALTH_CHECK_REVERT",
+    _skip_reason_hash("HEALTHY"): "HEALTHY",
+}
+
+
 def _candidate_attempt_from_receipt(row: dict[str, Any], receipt: dict[str, Any],
                                     expected_executor: str, tx_hash: str, block: int,
                                     block_hash: str) -> dict[str, Any] | None:
@@ -82,6 +100,39 @@ def _candidate_attempt_from_receipt(row: dict[str, Any], receipt: dict[str, Any]
             continue
         return {"log": log, "success": bool(success_word),
                 "repaid_assets": repaid_assets, "seized_assets": seized_assets}
+    return None
+
+
+def _candidate_skipped_from_receipt(row: dict[str, Any], receipt: dict[str, Any],
+                                    expected_contract: str, tx_hash: str, block: int,
+                                    block_hash: str) -> dict[str, Any] | None:
+    contract = _address(expected_contract)
+    borrower = _address(row.get("borrower"))
+    if (not contract or not borrower or _address(row.get("to")) != contract
+            or _address(receipt.get("to")) != contract):
+        return None
+    indexed_borrower = "0x" + borrower[2:].rjust(64, "0")
+    logs = receipt.get("logs")
+    if not isinstance(logs, list):
+        return None
+    for log in logs:
+        if not isinstance(log, dict):
+            continue
+        topics = log.get("topics")
+        if (not isinstance(topics, list) or len(topics) != 3
+                or _address(log.get("address")) != contract
+                or _hash(topics[0]) != candidate_skipped_topic()
+                or str(topics[1]).lower() != indexed_borrower
+                or _hash(log.get("transactionHash")) != tx_hash
+                or _integer(log.get("blockNumber")) != block
+                or _hash(log.get("blockHash")) != block_hash
+                or log.get("data") not in ("0x", "0X")):
+            continue
+        reason_hash = _hash(topics[2])
+        if not reason_hash:
+            continue
+        return {"log": log, "reason_hash": reason_hash,
+                "reason": SKIP_REASONS.get(reason_hash, "UNKNOWN_REASON")}
     return None
 
 
@@ -158,10 +209,18 @@ def reconcile_cashflow_event(row: dict[str, Any], expected_executor: str) -> dic
             attempt_evidence = _candidate_attempt_from_receipt(
                 row, receipt, expected_executor, tx_hash, included_block, receipt_block_hash
             )
-            liquidation_outcome = (
-                "SUCCESS" if attempt_evidence["success"] else "FAIL"
-            ) if attempt_evidence is not None else "UNKNOWN"
+            skip_evidence = _candidate_skipped_from_receipt(
+                row, receipt, expected_executor, tx_hash, included_block, receipt_block_hash
+            )
+            if attempt_evidence is not None:
+                liquidation_outcome = "SUCCESS" if attempt_evidence["success"] else "FAIL"
+            elif skip_evidence is not None:
+                liquidation_outcome = "SKIPPED"
+            else:
+                liquidation_outcome = "UNKNOWN"
 
+    if not included or receipt_status != 1:
+        skip_evidence = None
     transfer_net = (_usdg_transfer_net_raw(receipt, expected_executor, tx_hash,
                       included_block, receipt_block_hash)
                     if included and receipt_status == 1 and expected_executor and receipt_hash
@@ -176,6 +235,7 @@ def reconcile_cashflow_event(row: dict[str, Any], expected_executor: str) -> dic
         "liquidation_outcome": liquidation_outcome,
         "receipt_evidence": receipt,
         "candidate_attempt_evidence": attempt_evidence,
+        "candidate_skipped_evidence": skip_evidence,
         "token_cashflows": row.get("token_cashflows"),
         "observed_usdg_transfer_net_raw": transfer_net,
         "observed_usdg_transfer_basis": "canonical_receipt_logs_only; raw token units, not USD" if transfer_net is not None else "UNKNOWN",
