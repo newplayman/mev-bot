@@ -132,7 +132,9 @@ def extract_slot_transactions(slot, block_data):
         if raw_v is None and isinstance(transaction, dict):
             raw_v = transaction.get("version")
 
-        if raw_v == "legacy" or raw_v is None:
+        if isinstance(raw_v, bool):
+            tx_version = "UNKNOWN"
+        elif raw_v == "legacy":
             tx_version = "legacy"
         elif raw_v == 0 or raw_v == "0":
             tx_version = "0"
