@@ -70,18 +70,64 @@ class IntervalEvaluation:
     reasons: List[str]
 
 
+def get_sourced_observer_defaults(observer_file: Optional[Path] = None) -> Dict[str, Any]:
+    """读取并计算 research_health_watch.py 的字面默认参数与 SHA256 哈希。
+    用于建立参数化假说元数据，避免在未绑定 CLI 运行时断言其实际策略。
+    """
+    default_candidates = [
+        observer_file,
+        Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T069_actual/research_health_watch.py"),
+        Path("research_health_watch.py"),
+    ]
+    target_path: Optional[Path] = None
+    for cand in default_candidates:
+        if cand and cand.exists():
+            target_path = cand
+            break
+
+    if target_path and target_path.exists():
+        import hashlib
+        content_bytes = target_path.read_bytes()
+        sha256_hash = hashlib.sha256(content_bytes).hexdigest()
+        return {
+            "source_path": str(target_path),
+            "source_sha256": sha256_hash,
+            "feed_stale_threshold_s": 3.0,
+            "node_stale_threshold_s": 3.0,
+            "sustained_behind_threshold_s": 1.0,
+            "seq_to_block_offset": 0,
+            "parameterized_hypothesis": (
+                "Sourced literal defaults from research_health_watch.py; "
+                "labeled as parameterized hypothesis unless actual runtime CLI arguments are explicitly bound."
+            ),
+        }
+    return {
+        "source_path": None,
+        "source_sha256": "UNKNOWN_NOT_FOUND",
+        "feed_stale_threshold_s": 3.0,
+        "node_stale_threshold_s": 3.0,
+        "sustained_behind_threshold_s": 1.0,
+        "seq_to_block_offset": 0,
+        "parameterized_hypothesis": "Fallback defaults without verified source file.",
+    }
+
+
 def parse_sample_row(line_data: Any, index: int) -> ParsedHealthRecord:
     """对单行观测数据进行强类型校验与状态分类。
-    保持防御性隔离：read_error、缺失head、数据源失败、陈旧快照等均保留为 UNKNOWN。
+    保持防御性隔离：read_error、缺失head、数据源失败、陈旧快照、缺失/畸变守门字段均保留为 UNKNOWN 并禁止准入。
+    严格要求：p4_val is False, optional_node_log.configured is True 且 healthy is True,
+    head_gap_blocks 必须为严格 typed integer（拒绝小数头部），所有时钟年龄必须 >= 0 且为有限数。
+    状态矛盾或 UNKNOWN 状态禁止自动通过头部推导。
     """
     reasons: List[str] = []
 
+    # 嵌套畸变对象优雅处理：若非 dict（如 list、str 等）优雅识别为 UNKNOWN
     if not isinstance(line_data, dict):
         return ParsedHealthRecord(
             index=index,
             sampled_epoch=math.nan,
             is_valid_type=False,
-            read_error="NOT_A_DICT",
+            read_error="ROW_NOT_DICT",
             timestamp_wall=None,
             timestamp_monotonic=None,
             snapshot_age_at_sample=None,
@@ -220,18 +266,26 @@ def parse_sample_row(line_data: Any, index: int) -> ParsedHealthRecord:
         else None
     )
 
-    # 快照新鲜度边界检验 [-0.5s, 1.0s] (preserve stale snapshot as UNKNOWN)
+    # 快照新鲜度与时钟年龄严格校验：alltimeage >= 0 且 <= 1.0s
     is_stale_snapshot = False
-    if snapshot_age < -DEFAULT_FUTURE_TOLERANCE_S:
+    if snapshot_age < 0.0:
         is_stale_snapshot = True
-        reasons.append(f"SNAPSHOT_IN_FUTURE:age={snapshot_age:.4f}s")
+        reasons.append(f"NEGATIVE_SNAPSHOT_AGE:{snapshot_age:.4f}s<0")
     elif snapshot_age > DEFAULT_MAX_SNAPSHOT_AGE_S:
         is_stale_snapshot = True
-        reasons.append(f"STALE_SNAPSHOT:age={snapshot_age:.4f}s>1.0s")
+        reasons.append(f"STALE_SNAPSHOT:{snapshot_age:.4f}s>1.0s")
 
-    # 状态退化检查
+    # 状态退化与结构校验
     status_raw = str(health_dict.get("status", ""))
-    is_degenerate = (status_raw == "DEGENERATE") or health_dict.get("degeneration", {}).get("is_degenerate", False)
+    degen_field = health_dict.get("degeneration")
+    is_degenerate = (status_raw == "DEGENERATE")
+    if isinstance(degen_field, dict):
+        if degen_field.get("is_degenerate") is True:
+            is_degenerate = True
+    elif degen_field is not None:
+        reasons.append("DEGENERATION_FIELD_NOT_DICT")
+        is_degenerate = True
+
     if is_degenerate:
         reasons.append("DEGENERATE_STATE")
 
@@ -255,57 +309,81 @@ def parse_sample_row(line_data: Any, index: int) -> ParsedHealthRecord:
     else:
         reasons.append(f"INVALID_FAIL_CLOSED_TYPE:{type(raw_fail_closed).__name__}")
 
+    # 必须显式为 bool 类型（严禁缺失/None 或非 bool 类型通过）
     raw_p4 = health_dict.get("p4_pause_detected")
     p4_val: Optional[bool] = None
     if type(raw_p4) is bool:
         p4_val = raw_p4
         if p4_val is True:
             reasons.append("P4_PAUSE_DETECTED")
-    elif raw_p4 is not None:
-        reasons.append(f"INVALID_P4_TYPE:{type(raw_p4).__name__}")
+    else:
+        reasons.append(f"INVALID_OR_MISSING_P4_TYPE:{type(raw_p4).__name__}")
 
-    # 5. 节点日志健康检查（structured node log）
+    # 5. 节点日志健康检查（structured node log 必须为 dict，且 configured 必须为 True）
     node_log_info = health_dict.get("optional_node_log")
     log_healthy: Optional[bool] = None
+    log_configured: Optional[bool] = None
     if isinstance(node_log_info, dict):
-        if node_log_info.get("configured", False):
-            lh = node_log_info.get("healthy")
-            if type(lh) is bool:
-                log_healthy = lh
-                if not log_healthy:
-                    reasons.append(f"NODE_LOG_UNHEALTHY:{node_log_info.get('reason')}")
-            else:
-                reasons.append(f"NODE_LOG_HEALTHY_TYPE_INVALID:{type(lh).__name__}")
+        cfg = node_log_info.get("configured")
+        lh = node_log_info.get("healthy")
+        if type(cfg) is bool:
+            log_configured = cfg
         else:
-            log_healthy = True
+            reasons.append(f"NODE_LOG_CONFIGURED_TYPE_INVALID:{type(cfg).__name__}")
 
-    # 6. 指标数值抽取与守门
+        if type(lh) is bool:
+            log_healthy = lh
+            if not log_healthy:
+                reasons.append(f"NODE_LOG_UNHEALTHY:{node_log_info.get('reason')}")
+        else:
+            reasons.append(f"NODE_LOG_HEALTHY_TYPE_INVALID:{type(lh).__name__}")
+    else:
+        reasons.append("MISSING_OR_MALFORMED_NODE_LOG_OBJECT")
+
+    # 6. 指标数值抽取与严格类型校验
     raw_metrics = health_dict.get("raw_metrics")
     head_gap_blocks: Optional[int] = None
     oldest_unreached_wait_s: Optional[float] = None
     feed_age_s: Optional[float] = None
     node_age_s: Optional[float] = None
+    metrics_valid = True
 
     if isinstance(raw_metrics, dict):
         rg = raw_metrics.get("head_gap_blocks")
-        if type(rg) in (int, float) and not isinstance(rg, bool) and math.isfinite(rg):
-            head_gap_blocks = int(rg)
+        # 严格要求 typed integerhead（严禁浮点数如 1.5 或 bool 伪装）
+        if type(rg) is int and not isinstance(rg, bool):
+            head_gap_blocks = rg
+        else:
+            metrics_valid = False
+            reasons.append(f"INVALID_HEAD_GAP_BLOCKS_TYPE:{type(rg).__name__}")
 
         row = raw_metrics.get("oldest_unreached_wait_s")
-        if type(row) in (int, float) and not isinstance(row, bool) and math.isfinite(row):
+        if type(row) in (int, float) and not isinstance(row, bool) and math.isfinite(row) and row >= 0.0:
             oldest_unreached_wait_s = float(row)
+        else:
+            metrics_valid = False
+            reasons.append(f"INVALID_OLDEST_UNREACHED_WAIT_S:{row!r}")
 
         rfa = raw_metrics.get("feed_age_s")
-        if type(rfa) in (int, float) and not isinstance(rfa, bool) and math.isfinite(rfa):
+        if type(rfa) in (int, float) and not isinstance(rfa, bool) and math.isfinite(rfa) and rfa >= 0.0:
             feed_age_s = float(rfa)
+        else:
+            metrics_valid = False
+            reasons.append(f"INVALID_FEED_AGE_S:{rfa!r}")
 
         rna = raw_metrics.get("node_age_s")
-        if type(rna) in (int, float) and not isinstance(rna, bool) and math.isfinite(rna):
+        if type(rna) in (int, float) and not isinstance(rna, bool) and math.isfinite(rna) and rna >= 0.0:
             node_age_s = float(rna)
+        else:
+            metrics_valid = False
+            reasons.append(f"INVALID_NODE_AGE_S:{rna!r}")
+    else:
+        metrics_valid = False
+        reasons.append("MISSING_OR_MALFORMED_RAW_METRICS_OBJECT")
 
     # 守门指标边界
     is_missing_head = (head_gap_blocks is None)
-    if is_missing_head:
+    if is_missing_head and "INVALID_HEAD_GAP_BLOCKS_TYPE" not in "".join(reasons):
         reasons.append("MISSING_HEAD_GAP_BLOCKS")
 
     if feed_age_s is not None and feed_age_s > DEFAULT_FEED_STALE_THRESHOLD_S:
@@ -315,29 +393,56 @@ def parse_sample_row(line_data: Any, index: int) -> ParsedHealthRecord:
     if oldest_unreached_wait_s is not None and oldest_unreached_wait_s > DEFAULT_SUSTAINED_BEHIND_THRESHOLD_S:
         reasons.append(f"SUSTAINED_BEHIND:{oldest_unreached_wait_s:.3f}s>1.0s")
 
+    # 状态未知与矛盾检查：status unknown 或矛盾不可自动通过头部推导
+    status_is_unknown_or_empty = status_raw in ("UNKNOWN", "STATUS_UNKNOWN", "")
+    if status_is_unknown_or_empty:
+        reasons.append(f"STATUS_UNKNOWN:{status_raw}")
+
+    # 矛盾检查：若 status_raw 指示失败但 healthy=True，或反之
+    status_indicates_failure = (
+        status_raw.startswith("NODE_LOG_FAIL")
+        or status_raw.startswith("SOURCE_")
+        or status_raw.startswith("FEED_")
+        or status_raw.startswith("DEGENERATE")
+    )
+    is_contradiction = (
+        (status_indicates_failure and healthy_val is True)
+        or (status_raw == "ALIGNED_HEALTHY" and (healthy_val is False or p4_val is True))
+    )
+    if is_contradiction:
+        reasons.append(f"STATUS_CONTRADICTION:status={status_raw},healthy={healthy_val},p4={p4_val}")
+
     # 7. 独立观测健康分类判断
-    # preserve read_error/missinghead/failedsource/stale snapshot as UNKNOWN
+    # preserve read_error/missinghead/failedsource/stale snapshot/missing guard fields/status contradiction as UNKNOWN
     is_unknown = (
         is_stale_snapshot
         or is_degenerate
         or is_missing_head
         or is_failed_source
+        or not metrics_valid
+        or status_is_unknown_or_empty
+        or is_contradiction
         or (healthy_val is None)
         or (fail_closed_val is None)
+        or (p4_val is None)
+        or (log_configured is None)
+        or (log_healthy is None)
     )
 
     if is_unknown:
         classification = "UNKNOWN"
     else:
-        # 防护网是否全部完整无缺（Guard must ALL remain）
+        # 守门完整性检查（要求 p4_val is False，log_configured is True，log_healthy is True）
         guard_intact = (
             (healthy_val is True)
             and (fail_closed_val is False)
-            and (p4_val is not True)
-            and (log_healthy is not False)
+            and (p4_val is False)
+            and (log_configured is True)
+            and (log_healthy is True)
             and (feed_age_s is not None and feed_age_s <= DEFAULT_FEED_STALE_THRESHOLD_S)
             and (node_age_s is not None and node_age_s <= DEFAULT_NODE_STALE_THRESHOLD_S)
             and (oldest_unreached_wait_s is not None and oldest_unreached_wait_s <= DEFAULT_SUSTAINED_BEHIND_THRESHOLD_S)
+            and not status_indicates_failure
         )
 
         if not guard_intact:
@@ -350,7 +455,7 @@ def parse_sample_row(line_data: Any, index: int) -> ParsedHealthRecord:
             else:
                 classification = "UNHEALTHY"
 
-    # 假设准入分类（纯假想对比，非部署许可）
+    # 假设准入分类（纯假想对比，非部署许可；UNKNOWN 绝对禁止准入）
     hypothetical_admit_strict = (classification == "ALIGNED")
     hypothetical_admit_threshold = (classification in ("ALIGNED", "TRANSIENT"))
 
