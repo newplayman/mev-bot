@@ -147,6 +147,14 @@
     {
       "url": "https://robinhood.tenderly.co",
       "reason": "Timeout / requires API key"
+    },
+    {
+      "url": "https://rpc.nodeflare.app/robinhood/public",
+      "reason": "Query failed: timeout (SSL handshake timed out)"
+    },
+    {
+      "url": "https://lb.routeme.sh/rpc/evm/4663",
+      "reason": "HTTP 429 Too Many Requests (public rate limit exceeded)"
     }
   ]
 }
