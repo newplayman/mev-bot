@@ -7,7 +7,7 @@ Conforms strictly to:
 - No network / No RPC / No private keys / No Account.create.
 - TEST_ONLY decoded fixtures.
 - Pure numeric comparisons, dynamic verdicts.
-- All 11 boundary criteria strictly verified:
+- All 11 core criteria + 4 official Uniswap V3 counterexamples verified:
   1. Dual directions (zero_for_one True and False)
   2. Negative ticks compression & bit arithmetic
   3. Cross-word boundary step splitting
@@ -19,6 +19,10 @@ Conforms strictly to:
   9. Bounded budget exhausted typed unknown (BUDGET_EXHAUSTED)
   10. Missing tick rejected (INSUFFICIENT_TICK_NET_DATA)
   11. Source block mismatch rejected (SOURCE_BLOCK_HASH_MISMATCH)
+  12. Counterexample A: current_tick=0, spacing=10, bitmap only tick 10 initialized -> loader must take tick 10, not skip to 20
+  13. Counterexample B: Negative tick boundary: current_tick=-20, spacing=10, bitmap only tick -10 initialized -> loader must take tick -10
+  14. Counterexample C: Dual directions at same boundary: current_tick=0, spacing=10, bitmap only tick 0 initialized -> zeroForOne must take tick 0 without skipping
+  15. Counterexample D: Genuine bitmap=0 vs Unknown distinction: known 0 passes smoothly across empty word, missing bitmap rejected on boundary crossing
 """
 
 import pytest
@@ -58,7 +62,7 @@ def test_forwardquote_dual_directions():
     spacing = 60
 
     # Direction 1: zero_for_one = True (token0 -> token1, price downwards)
-    # Start at tick 0 with initialized tick at -60
+    # Start at tick 0 with initialized tick at -60 (word -1, bit 255)
     p_zfo = PoolState(
         pool_address="0xpool_zfo",
         token0=token0,
@@ -70,6 +74,7 @@ def test_forwardquote_dual_directions():
         liquidity=10**14,
         unlocked=True,
         ticks_net={-60: 5 * 10**13},
+        tick_bitmap={0: 0, -1: 1 << 255},
     )
     res_zfo = quote_single_hop_bounded(p_zfo, token0, token1, 10**12)
     assert res_zfo.status == "SUCCESS"
@@ -77,7 +82,7 @@ def test_forwardquote_dual_directions():
     assert res_zfo.amount_out is not None and res_zfo.amount_out > 0
 
     # Direction 2: zero_for_one = False (token1 -> token0, price upwards)
-    # Start at tick 0 with initialized tick at +60
+    # Start at tick 0 with initialized tick at +60 (word 0, bit 1)
     p_rev = PoolState(
         pool_address="0xpool_rev",
         token0=token0,
@@ -89,6 +94,7 @@ def test_forwardquote_dual_directions():
         liquidity=10**14,
         unlocked=True,
         ticks_net={60: 5 * 10**13},
+        tick_bitmap={0: 1 << 1},
     )
     res_rev = quote_single_hop_bounded(p_rev, token1, token0, 10**12)
     assert res_rev.status == "SUCCESS"
@@ -157,8 +163,6 @@ def test_forwardquote_cross_word_boundary():
     # Start at tick 0 (word 0, bit 0).
     # Word 0 has no initialized ticks <= 0.
     # Word -1 has an initialized tick at -20 (compressed -2, bit 254).
-    # The swap walking downwards will first hit the boundary of word 0 (tick 0),
-    # advance to tick -1, load word -1, and reach tick -20.
     bitmap_word_0 = 0
     bitmap_word_m1 = 1 << 254  # tick -20 initialized
 
@@ -237,6 +241,7 @@ def test_forwardquote_multi_tick_success():
         liquidity=10**14,
         unlocked=True,
         ticks_net=ticks_net,
+        tick_bitmap={0: 0, -1: (1 << 255) | (1 << 254)},
     )
 
     amount_in = 2 * 10**12
@@ -245,7 +250,6 @@ def test_forwardquote_multi_tick_success():
     assert res.crossed_tick is True
     assert res.amount_out is not None
 
-    # Compare with reference swap implementation
     ref = ref_swap(
         sqrt_p=get_sqrt_ratio_at_tick(0),
         tick=0,
@@ -273,7 +277,6 @@ def test_forwardquote_exact_boundary():
     token1 = "0x0000000000000000000000000000000000000002"
     spacing = 60
 
-    # Find exact amount in to reach tick -60
     p_cur = get_sqrt_ratio_at_tick(0)
     p_tgt = get_sqrt_ratio_at_tick(-60)
     liq = 10**14
@@ -293,6 +296,7 @@ def test_forwardquote_exact_boundary():
         liquidity=liq,
         unlocked=True,
         ticks_net={-60: 10**13},
+        tick_bitmap={0: 0, -1: 1 << 255},
     )
 
     res = quote_single_hop_bounded(pool, token0, token1, exact_amt_in)
@@ -327,6 +331,7 @@ def test_forwardquote_fee_and_rounding():
         liquidity=10**14,
         unlocked=True,
         ticks_net=ticks_net,
+        tick_bitmap={0: 0, -1: 1 << 255},
     )
 
     amount_in = 10**12
@@ -372,8 +377,9 @@ def test_forwardquote_same_blockhash_all_calls():
 
     calls = []
     runtime = object.__new__(ShadowFillerRuntime)
-    target = -60
-    bitmap = 1 << ((target // spacing) & 255)
+    # oneForZero upwards from tick 0 towards tick 60 (compressed 1, word 0, bit 1)
+    target = 60
+    bitmap = 1 << 1
     ticks_raw = "0x" + "00" * 32 + f"{10**12:064x}" + "00" * (6 * 32)
 
     def pinned(to, data, block_hash):
@@ -386,7 +392,7 @@ def test_forwardquote_same_blockhash_all_calls():
 
     runtime._pinned_call = pinned
 
-    loaded = runtime._load_boundary_tick_net(pool, token0, token1, b_hash, max_words=1, max_ticks=1)
+    loaded = runtime._load_boundary_tick_net(pool, token1, token0, b_hash, max_words=1, max_ticks=1)
     assert loaded == target
     assert pool.ticks_net[target] == 10**12
     assert pool.block_hash == b_hash.lower()
@@ -420,6 +426,7 @@ def test_forwardquote_budget_exhausted_typed_unknown():
         liquidity=10**14,
         unlocked=True,
         ticks_net={-60: 10**13, -120: 10**13},
+        tick_bitmap={0: 0, -1: (1 << 255) | (1 << 254)},
     )
 
     # Restrict max_steps to 1 when at least 2 steps are required
@@ -453,8 +460,8 @@ def test_forwardquote_missing_tick_rejected():
         current_tick=0,
         liquidity=10**14,
         unlocked=True,
-        tick_bitmap={-1: 1 << 255},  # tick -60 initialized
-        ticks_net={},                # missing tickNet!
+        tick_bitmap={0: 0, -1: 1 << 255},  # tick -60 initialized
+        ticks_net={},                       # missing tickNet!
     )
 
     res = quote_single_hop_bounded(pool, token0, token1, 10**13)
@@ -493,3 +500,201 @@ def test_forwardquote_source_block_mismatch_rejected():
     runtime = object.__new__(ShadowFillerRuntime)
     with pytest.raises(RuntimeError, match="SOURCE_BLOCK_HASH_MISMATCH"):
         runtime._load_boundary_tick_net(pool, token0, token1, hash_b)
+
+
+# ==============================================================================
+# 12. Official Counterexample 1: oneForZero loader must take tick 10, not skip to 20
+# ==============================================================================
+
+def test_forwardquote_counterexample_one_for_zero_not_skip_tick10():
+    """
+    Counterexample A: Real pool with current_tick=0, spacing=10, bitmap has ONLY tick 10 initialized.
+    A buggy loader taking upper (10) then compressed+1 (20) skips tick 10 to 20.
+    Specification requires nextInitializedTickWithinOneWord advancing directly from actual current_tick,
+    correctly finding tick 10.
+    """
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    spacing = 10
+    b_hash = "0x" + "bb" * 32
+
+    pool = PoolState(
+        pool_address="0xpool_cnt1",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=spacing,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=10**14,
+        unlocked=True,
+    )
+
+    # Word 0: tick 10 corresponds to compressed 1, bit 1. Bitmap = 1 << 1 = 2
+    bitmap = 1 << 1
+    ticks_raw = "0x" + "00" * 32 + f"{777:064x}" + "00" * (6 * 32)
+    calls = []
+
+    def pinned(to, data, block_hash):
+        calls.append(data)
+        if data.startswith(TICK_BITMAP_SELECTOR):
+            return f"0x{bitmap:064x}"
+        if data.startswith(TICKS_SELECTOR):
+            return ticks_raw
+        raise AssertionError(f"unexpected data: {data}")
+
+    runtime = object.__new__(ShadowFillerRuntime)
+    runtime._pinned_call = pinned
+
+    # Swap oneForZero (token1 -> token0, price moving upwards)
+    loaded_tick = runtime._load_boundary_tick_net(pool, token1, token0, b_hash, max_words=1, max_ticks=1)
+
+    # MUST load tick 10, NEVER skip to tick 20!
+    assert loaded_tick == 10
+    assert pool.ticks_net[10] == 777
+
+
+# ==============================================================================
+# 13. Official Counterexample 2: Negative tick boundary step
+# ==============================================================================
+
+def test_forwardquote_counterexample_negative_tick():
+    """
+    Counterexample B: Negative tick boundary: current_tick=-20, spacing=10, bitmap has ONLY tick -10 initialized.
+    Advancing upwards (oneForZero) from -20 must locate tick -10 (compressed -1, bit 255 in word -1).
+    """
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    spacing = 10
+    b_hash = "0x" + "cc" * 32
+
+    pool = PoolState(
+        pool_address="0xpool_cnt2",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=spacing,
+        sqrt_price=get_sqrt_ratio_at_tick(-20),
+        current_tick=-20,
+        liquidity=10**14,
+        unlocked=True,
+    )
+
+    # Tick -10 corresponds to compressed -1, bit 255 of word -1.
+    bitmap_word_m1 = 1 << 255
+    ticks_raw = "0x" + "00" * 32 + f"{888:064x}" + "00" * (6 * 32)
+
+    def pinned(to, data, block_hash):
+        if data.startswith(TICK_BITMAP_SELECTOR):
+            return f"0x{bitmap_word_m1:064x}"
+        if data.startswith(TICKS_SELECTOR):
+            return ticks_raw
+        raise AssertionError(f"unexpected data: {data}")
+
+    runtime = object.__new__(ShadowFillerRuntime)
+    runtime._pinned_call = pinned
+
+    loaded_tick = runtime._load_boundary_tick_net(pool, token1, token0, b_hash, max_words=1, max_ticks=1)
+    assert loaded_tick == -10
+    assert pool.ticks_net[-10] == 888
+
+
+# ==============================================================================
+# 14. Official Counterexample 3: zeroForOne at boundary must not skip current tick
+# ==============================================================================
+
+def test_forwardquote_counterexample_zero_for_one_boundary_not_skip_current_tick():
+    """
+    Counterexample C: Dual directions at same boundary: current_tick=0, spacing=10.
+    If tick 0 is initialized (bit 0 of word 0), a zeroForOne swap must detect tick 0 and
+    NOT skip straight to -10.
+    """
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    spacing = 10
+    b_hash = "0x" + "dd" * 32
+
+    pool = PoolState(
+        pool_address="0xpool_cnt3",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=spacing,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=10**14,
+        unlocked=True,
+    )
+
+    # Tick 0 initialized: word 0, bit 0 = 1
+    bitmap_word_0 = 1 << 0
+    ticks_raw = "0x" + "00" * 32 + f"{999:064x}" + "00" * (6 * 32)
+
+    def pinned(to, data, block_hash):
+        if data.startswith(TICK_BITMAP_SELECTOR):
+            return f"0x{bitmap_word_0:064x}"
+        if data.startswith(TICKS_SELECTOR):
+            return ticks_raw
+        raise AssertionError(f"unexpected data: {data}")
+
+    runtime = object.__new__(ShadowFillerRuntime)
+    runtime._pinned_call = pinned
+
+    # zeroForOne (token0 -> token1, price downwards)
+    loaded_tick = runtime._load_boundary_tick_net(pool, token0, token1, b_hash, max_words=1, max_ticks=1)
+    assert loaded_tick == 0
+    assert pool.ticks_net[0] == 999
+
+
+# ==============================================================================
+# 15. Official Counterexample 4: Genuine bitmap=0 vs Unknown distinction
+# ==============================================================================
+
+def test_forwardquote_counterexample_bitmap_zero_vs_unknown():
+    """
+    Counterexample D:
+    1. A known canonical bitmap word explicitly equal to 0 signifies that all 256 ticks in
+       that word are uninitialized. The swap correctly traverses across the empty boundary.
+    2. An Unknown bitmap word (missing from pool.tick_bitmap) refuses to cross and returns
+       INSUFFICIENT_TICK_NET_DATA / typed failure. Unknown cannot be assumed as 0.
+    """
+    token0 = "0x0000000000000000000000000000000000000001"
+    token1 = "0x0000000000000000000000000000000000000002"
+    spacing = 10
+
+    # Case 1: Word 0 explicitly known as 0, Word -1 known with tick -10
+    pool_known = PoolState(
+        pool_address="0xpool_known_zero",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=spacing,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=10**14,
+        unlocked=True,
+        ticks_net={-10: 10**12},
+        tick_bitmap={0: 0, -1: 1 << 255},  # Explicitly 0 is allowed and respected!
+    )
+    res_known = quote_single_hop_bounded(pool_known, token0, token1, 10**12)
+    assert res_known.status == "SUCCESS"
+    assert res_known.crossed_tick is True
+
+    # Case 2: Pool has tick_bitmap completely missing (Unknown)
+    # When input is large enough to force boundary crossing, must reject
+    pool_unknown = PoolState(
+        pool_address="0xpool_unknown_word",
+        token0=token0,
+        token1=token1,
+        fee_pips=500,
+        tick_spacing=spacing,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=10**14,
+        unlocked=True,
+        ticks_net={-10: 10**12},
+        tick_bitmap={},  # Missing! Cannot assume 0!
+    )
+    res_unknown = quote_single_hop_bounded(pool_unknown, token0, token1, 10**12)
+    assert res_unknown.status == "REJECTED"
+    assert res_unknown.missing_reason == "INSUFFICIENT_TICK_NET_DATA"

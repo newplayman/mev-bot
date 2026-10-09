@@ -785,6 +785,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
             NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
             health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
         monkeypatch.setattr(runtime.supervisor, "validate_deadline_precondition", lambda t: (True, "OK"))
+        monkeypatch.setattr(runtime.supervisor, "hard_deadline_epoch", time.time() + 3600)
         threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
         result = runtime.start()
         rows = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text().splitlines()]
@@ -906,7 +907,7 @@ def test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded():
     pool = PoolState(pool_address="0x0000000000000000000000000000000000000003",
         token0=token0, token1=token1, fee_pips=3000, tick_spacing=60,
         sqrt_price=get_sqrt_ratio_at_tick(0), current_tick=0, liquidity=10**12,
-        unlocked=True, ticks_net={})
+        unlocked=True, ticks_net={}, tick_bitmap={0: 0})
     calls = []
     runtime = object.__new__(ShadowFillerRuntime)
     target = -60
@@ -1124,6 +1125,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
     monkeypatch.setattr(runtime.supervisor, "validate_deadline_precondition", lambda t: (True, "OK"))
+    monkeypatch.setattr(runtime.supervisor, "hard_deadline_epoch", time.time() + 3600)
     # TEST_ONLY_ASSUMPTION: Valid hex addresses, unexpired deadline to represent authentic active order
     order = OrderMetadata(
         order_hash="0x" + "11" * 32,

@@ -808,14 +808,6 @@ def quote_single_hop_bounded(
 
     price_limit = MIN_SQRT_RATIO + 1 if zero_for_one else MAX_SQRT_RATIO - 1
 
-    # Effective bitmap: incorporate pool.tick_bitmap and build auxiliary from ticks_net
-    effective_bitmap: Dict[int, int] = dict(pool.tick_bitmap)
-    if pool.ticks_net:
-        for t in pool.ticks_net.keys():
-            c = compress_tick(t, spacing)
-            w, b = tick_position(c)
-            effective_bitmap[w] = effective_bitmap.get(w, 0) | (1 << b)
-
     while amount_remaining > 0 and sqrt_price_current != price_limit:
         steps += 1
         if steps > max_steps:
@@ -834,9 +826,9 @@ def quote_single_hop_bounded(
         compressed = compress_tick(current_tick, spacing)
         cur_target_c = compressed if zero_for_one else (compressed + 1)
         word_pos = cur_target_c >> 8
-
-        if word_pos in effective_bitmap:
-            bm = effective_bitmap[word_pos]
+        has_bitmap = (word_pos in pool.tick_bitmap)
+        if has_bitmap:
+            bm = pool.tick_bitmap[word_pos]
             next_tick, step_initialized = next_initialized_tick_within_one_word(
                 bm, current_tick, spacing, zero_for_one
             )
@@ -844,11 +836,10 @@ def quote_single_hop_bounded(
             lower = (current_tick // spacing) * spacing
             upper = lower + spacing
             if zero_for_one:
-                cand_tick = lower if sqrt_price_current > get_sqrt_ratio_at_tick(lower) else lower - spacing
+                next_tick = lower if sqrt_price_current > get_sqrt_ratio_at_tick(lower) else (lower - spacing)
             else:
-                cand_tick = upper if sqrt_price_current < get_sqrt_ratio_at_tick(upper) else upper + spacing
-            next_tick = cand_tick
-            step_initialized = (cand_tick in pool.ticks_net)
+                next_tick = upper if sqrt_price_current < get_sqrt_ratio_at_tick(upper) else (upper + spacing)
+            step_initialized = False
 
         if next_tick < MIN_TICK:
             next_tick = MIN_TICK
@@ -916,7 +907,7 @@ def quote_single_hop_bounded(
         sqrt_price_current = sqrt_price_next
 
         if sqrt_price_next == target_sqrt:
-            if word_pos not in effective_bitmap and next_tick not in pool.ticks_net:
+            if not has_bitmap:
                 return QuoteResult(
                     route_type="SINGLE_HOP",
                     path_tokens=[t_in, t_out],
@@ -2111,6 +2102,10 @@ class ShadowFillerRuntime:
         self._fill_logs_keys_by_block: Dict[str, Set[Tuple[int, str]]] = collections.defaultdict(set)
         self._recent_block_hashes: List[str] = []
         self._verified_chain_id: Optional[str] = None
+        self.preload_max_words: int = 1
+        self.preload_max_ticks: int = 1
+        self.max_rpc_calls_per_block: int = 64
+        self.current_block_rpc_footprint: int = 0
 
     def _touch_block_cache(self, b_hash: str) -> None:
         clean = b_hash.lower()
@@ -2153,6 +2148,8 @@ class ShadowFillerRuntime:
         key = (to.lower(), data.lower(), block_hash.lower())
         if key in self._pinned_call_cache:
             return self._pinned_call_cache[key]
+        if hasattr(self, "current_block_rpc_footprint"):
+            self.current_block_rpc_footprint += 1
         try:
             response = self.rpc.call("eth_call", [
                 {"to": to, "data": data}, {"blockHash": block_hash, "requireCanonical": True}
@@ -2284,21 +2281,19 @@ class ShadowFillerRuntime:
         if spacing <= 0:
             raise ValueError(f"INVALID_TICK_SPACING:{spacing}")
 
-        lower = (pool.current_tick // spacing) * spacing
-        upper = lower + spacing
-        if zero_for_one:
-            start_tick = lower if pool.sqrt_price > get_sqrt_ratio_at_tick(lower) else lower - spacing
-        else:
-            start_tick = upper if pool.sqrt_price < get_sqrt_ratio_at_tick(upper) else upper + spacing
-        if start_tick < MIN_TICK or start_tick > MAX_TICK:
+        if pool.current_tick < MIN_TICK or pool.current_tick > MAX_TICK:
             return None
 
         first_loaded_tick: Optional[int] = None
-        curr_tick = start_tick
+        curr_tick = pool.current_tick
         words_scanned = 0
         ticks_loaded = 0
 
         while words_scanned < max_words and ticks_loaded < max_ticks:
+            if hasattr(self, "current_block_rpc_footprint") and hasattr(self, "max_rpc_calls_per_block"):
+                if self.current_block_rpc_footprint >= self.max_rpc_calls_per_block:
+                    break
+
             compressed = compress_tick(curr_tick, spacing)
             target_compressed = compressed if zero_for_one else (compressed + 1)
             target_word_pos = target_compressed >> 8
@@ -2333,6 +2328,9 @@ class ShadowFillerRuntime:
                 if first_loaded_tick is None:
                     first_loaded_tick = next_tick
 
+                if ticks_loaded >= max_ticks:
+                    break
+
             if zero_for_one:
                 next_curr = next_tick - 1
             else:
@@ -2342,10 +2340,7 @@ class ShadowFillerRuntime:
                 break
             curr_tick = next_curr
 
-            if ticks_loaded >= max_ticks:
-                break
-
-        return first_loaded_tick if first_loaded_tick is not None else start_tick
+        return first_loaded_tick if first_loaded_tick is not None else pool.current_tick
 
     def _preload_block_state(self, orders: List[OrderMetadata], block_number: int, block_hash: str) -> None:
         """Batches dynamic pool state, nonce bitmaps and fill logs for the canonical block."""
@@ -2449,7 +2444,14 @@ class ShadowFillerRuntime:
                         if {o.input_token, o_out} != {state.token0, state.token1}:
                             continue
                         try:
-                            self._load_boundary_tick_net(state, o.input_token, o_out, block_hash)
+                            self._load_boundary_tick_net(
+                                state,
+                                o.input_token,
+                                o_out,
+                                block_hash,
+                                max_words=getattr(self, "preload_max_words", 1),
+                                max_ticks=getattr(self, "preload_max_ticks", 1),
+                            )
                         except Exception as tick_exc:
                             failures[f"{addr}:tick:{o.input_token}>{o_out}"] = \
                                 f"{type(tick_exc).__name__}:{tick_exc}"
@@ -2660,6 +2662,8 @@ class ShadowFillerRuntime:
                                 "epoch": time.time()}, ensure_ascii=False) + "\n")
                             f_evidence.flush()
                             break
+                    # Reset per-block RPC footprint tracking
+                    self.current_block_rpc_footprint = 0
                     # Query nonce bitmap each block; used orders exit before quote evaluation.
                     used_nonces: Set[Any] = set()
                     for o in list(self.queue.orders.values()):
