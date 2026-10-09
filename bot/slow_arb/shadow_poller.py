@@ -85,7 +85,10 @@ class FakeRpcTransport(BaseTransport):
 
     def latest_block_metadata(self) -> Dict[str, Any]:
         self.call_count += 1
-        return {"number": self.current_block, "hash": "0x" + format(self.current_block, "064x"), "timestamp": int(time.time())}
+        number = self.current_block
+        block_hash = "0x" + format(number, "064x")
+        timestamp = int(time.time())
+        return {"number": number, "hash": block_hash, "timestamp": timestamp, "raw": {"number": hex(number), "hash": block_hash, "timestamp": hex(timestamp)}}
 
     def eth_gas_price_wei(self) -> int:
         self.call_count += 1
@@ -195,7 +198,7 @@ class RealHttpJsonRpcTransport(BaseTransport):
         block = self._post("eth_getBlockByNumber", ["latest", False])
         if not isinstance(block, dict) or not block.get("number") or not block.get("hash") or not block.get("timestamp"):
             raise RuntimeError("RPC_ERROR_INVALID_BLOCK_METADATA")
-        return {"number": int(block["number"], 16), "hash": block["hash"], "timestamp": int(block["timestamp"], 16)}
+        return {"number": int(block["number"], 16), "hash": block["hash"], "timestamp": int(block["timestamp"], 16), "raw": block}
 
     def eth_gas_price_wei(self) -> int:
         result = self._post("eth_gasPrice", [])
@@ -263,6 +266,9 @@ class SlowArbShadowPoller:
         self.loop_count = 0
         self.active_trackers: Dict[str, OpportunityTracker] = {}
         self.closed_trackers: List[OpportunityTracker] = []
+        self.gross_positive_tracks: Dict[str, Dict[str, Any]] = {}
+        self.gross_positive_sample_total = 0
+        self.model_positive_sample_total = 0
 
     def is_duration_expired(self) -> bool:
         if self.duration_seconds and (time.time() - self.start_time) >= self.duration_seconds:
@@ -300,6 +306,9 @@ class SlowArbShadowPoller:
             "transport_tag": self.transport.get_transport_tag(),
             "budget_rps": self.rate_limiter.max_rps,
             "active_positive_runs": len(self.active_trackers),
+            "gross_positive_sample_total": self.gross_positive_sample_total,
+            "model_positive_sample_total": self.model_positive_sample_total,
+            "gross_positive_tracks": len(self.gross_positive_tracks),
             "closed_opportunities_count": len(self.closed_trackers),
             "disk_guard_tripped": self.disk_guard_tripped,
             "rate_limiter_stats": self.rate_limiter.get_stats_dict(),
@@ -339,6 +348,9 @@ class SlowArbShadowPoller:
             errors.append({"stage": "gas_price", "error": str(exc)})
 
         positive_quotes = []
+        gross_positive_quotes = []
+        model_positive_quotes = []
+        eligible_unknown_quotes = []
         skipped_quotes = 0
         if current_block is not None:
             for item in self.whitelist_entries:
@@ -409,13 +421,84 @@ class SlowArbShadowPoller:
                         "gross_profit_token": eval_q.gross_profit_token, "eligible": True,
                     }
                     positive_quotes.append(positive_record)
+                is_cache_only = bool(item.get("is_cache_only", False))
+                is_gross_positive = bool(eval_q and eval_q.gross_positive)
+                is_model_positive = bool(eval_q and eval_q.model_positive is True and fresh and gas_price_fresh and not is_cache_only)
+                counted_gross_positive = is_gross_positive and not is_cache_only
+                eligible_status = eval_q.eligible_status if eval_q else "UNKNOWN_QUOTE_ERROR"
+                if counted_gross_positive:
+                    self.gross_positive_sample_total += 1
+                    gross_positive_quotes.append(opp_id)
+                if counted_gross_positive and fresh:
+                    if opp_id not in self.gross_positive_tracks:
+                        self.gross_positive_tracks[opp_id] = {
+                            "first_positive_block": current_block,
+                            "last_positive_block": current_block,
+                            "positive_samples": 0,
+                            "positive_sample_blocks": [],
+                            "successful_observed_blocks": [],
+                            "sampled_block_gaps": [],
+                            "duplicate_block_samples": 0,
+                            "track_status": "GROSS_POSITIVE_OBSERVED",
+                            "attribution": "UNKNOWN",
+                        }
+                    track = self.gross_positive_tracks[opp_id]
+                    previous_sampled = track["successful_observed_blocks"][-1] if track["successful_observed_blocks"] else None
+                    if previous_sampled is not None and current_block > previous_sampled + 1:
+                        track["sampled_block_gaps"].append([previous_sampled + 1, current_block - 1])
+                    if previous_sampled != current_block:
+                        track["successful_observed_blocks"].append(current_block)
+                    if not track["positive_sample_blocks"]:
+                        track["last_positive_block"] = current_block
+                        track["positive_sample_blocks"].append(current_block)
+                    elif current_block == track["last_positive_block"]:
+                        track["duplicate_block_samples"] += 1
+                    elif current_block > track["last_positive_block"]:
+                        track["last_positive_block"] = current_block
+                        track["positive_sample_blocks"].append(current_block)
+                    track["positive_samples"] += 1
+                    track["positive_block_span"] = [track["first_positive_block"], track["last_positive_block"]]
+                    track["track_status"] = "GROSS_POSITIVE_OBSERVED"
+                    track["last_observed_block"] = current_block
+                    track["last_observed_at"] = returned_at
+                    track["last_gross_profit_token"] = eval_q.gross_profit_token
+                    track["last_positive_block_hash"] = self.latest_block_hash
+                    track["last_positive_block_timestamp"] = self.latest_block_timestamp
+                    track["attribution"] = "UNKNOWN"
+                elif opp_id in self.gross_positive_tracks:
+                    track = self.gross_positive_tracks[opp_id]
+                    track["last_observed_block"] = current_block
+                    track["attribution"] = "UNKNOWN"
+                    if eval_q is not None and fresh and not is_gross_positive:
+                        previous_sampled = track["successful_observed_blocks"][-1] if track["successful_observed_blocks"] else None
+                        if previous_sampled is not None and current_block > previous_sampled + 1:
+                            track["sampled_block_gaps"].append([previous_sampled + 1, current_block - 1])
+                        if previous_sampled != current_block:
+                            track["successful_observed_blocks"].append(current_block)
+                        track["track_status"] = "OBSERVED_GROSS_NONPOSITIVE"
+                        track["disappearance_observed_block"] = current_block
+                        track["last_observed_gross_profit_token"] = eval_q.gross_profit_token
+                    else:
+                        track["track_status"] = "OBSERVATION_UNKNOWN"
+                        track["last_unknown_observation_block"] = current_block
+                        track["last_unknown_reason"] = error_text or ("STALE_QUOTE" if not fresh else "EMPTY_OR_INVALID_QUOTE")
+                if is_model_positive:
+                    self.model_positive_sample_total += 1
+                    model_positive_quotes.append(opp_id)
+                if counted_gross_positive and not eval_q.eligible:
+                    eligible_unknown_quotes.append(opp_id)
                 quote_records.append({
                     "opp_id": opp_id, "block": current_block, "input_block_hash": self.latest_block_hash,
                     "rpc_block_identifier": {"blockHash": self.latest_block_hash, "requireCanonical": True},
+                    "gross_positive": is_gross_positive, "gross_positive_counted": counted_gross_positive,
+                    "model_positive": is_model_positive if eval_q else None, "eligible": bool(eval_q and eval_q.eligible and fresh),
+                    "eligible_status": eligible_status, "is_cache_only": is_cache_only,
+                    "abi_decode_success": eval_q is not None, "raw_response_bytes": len(bytes.fromhex(raw_hex[2:])) if raw_hex and raw_hex.startswith("0x") else 0,
                     "input_block_timestamp": self.latest_block_timestamp, "quote_requested_at": requested_at,
                     "quote_returned_at": returned_at, "quote_latency_seconds": returned_at - requested_at,
                     "quote_age_seconds": quote_age, "quote_fresh": fresh, "gas_price_age_seconds": gas_price_age, "gas_price_fresh": gas_price_fresh, "raw_response_sha256": hashlib.sha256((raw_hex or "").encode()).hexdigest() if raw_hex is not None else None,
                     "error": error_text, "gross_profit_token": eval_q.gross_profit_token if eval_q else None,
+                    "raw_response": raw_hex,
                     "model_net_native_low": eval_q.model_net_native_low if eval_q else None,
                     "model_net_native_high": eval_q.model_net_native_high if eval_q else None,
                     "model_net_profit_usd_low": eval_q.model_net_profit_usd_low if eval_q else None,
@@ -443,11 +526,17 @@ class SlowArbShadowPoller:
                     "block_hash": self.latest_block_hash, "block_timestamp": self.latest_block_timestamp,
                     "block_request": {"request_time": block_requested_at, "return_time": block_returned_at, "latency_seconds": block_returned_at - block_requested_at},
                     "gas_price_request": gas_timing, "gas_price_wei": gas_price_wei,
+                    "raw_gas_price_response": hex(gas_price_wei) if gas_price_wei is not None else None,
+                    "raw_block_response": block_meta.get("raw"),
                     "loop": self.loop_count, "transport": self.transport.get_transport_tag(),
-                    "positive_quotes": positive_quotes, "quote_records": quote_records,
-                    "skipped_unquotable_count": skipped_quotes,
+                    "eligible_positive_count": len(positive_quotes), "eligible_positive_quotes": positive_quotes,
+                    "gross_positive_count": len(gross_positive_quotes), "gross_positive_quotes": gross_positive_quotes,
+                    "model_positive_count": len(model_positive_quotes), "model_positive_quotes": model_positive_quotes,
+                    "eligible_unknown_count": len(eligible_unknown_quotes), "eligible_unknown_quotes": eligible_unknown_quotes,
+                    "gross_positive_tracks": self.gross_positive_tracks,
+                    "quote_records": quote_records, "skipped_unquotable_count": skipped_quotes,
                     "coverage": {"configured_quotable": sum(1 for x in self.whitelist_entries if x.get("can_quote", True) and (self.only_rank is None or int(x["rank"]) == self.only_rank)), "sampled": len(quote_records), "errors": len(errors), "skipped_unquotable": skipped_quotes, "quote_latency_mean_seconds": sum(latencies) / len(latencies) if latencies else None, "quote_latency_max_seconds": max(latencies) if latencies else None},
                     "errors": errors,
                 }) + "\n")
         self.update_heartbeat(latest_block=current_block)
-        return {"block": current_block, "loop": self.loop_count, "positive_count": len(positive_quotes), "active_runs": len(self.active_trackers), "skipped_unquotable_count": skipped_quotes, "disk_guard_tripped": self.disk_guard_tripped, "errors": len(errors), "quote_count": len(quote_records)}
+        return {"block": current_block, "loop": self.loop_count, "positive_count": len(positive_quotes), "gross_positive_count": len(gross_positive_quotes), "model_positive_count": len(model_positive_quotes), "eligible_unknown_count": len(eligible_unknown_quotes), "active_runs": len(self.active_trackers), "skipped_unquotable_count": skipped_quotes, "disk_guard_tripped": self.disk_guard_tripped, "errors": len(errors), "quote_count": len(quote_records)}

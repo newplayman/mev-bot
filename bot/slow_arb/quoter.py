@@ -76,8 +76,25 @@ class EvaluatedQuote:
 
     @property
     def is_positive(self) -> bool:
-        """Only a cost-complete eligible quote can be positive for tracking."""
+        """Legacy alias: positive means eligible, never gross-only."""
         return self.eligible
+
+    @property
+    def gross_positive(self) -> bool:
+        return self.gross_profit_token > 0
+
+    @property
+    def model_positive(self) -> Optional[bool]:
+        """Positive only when the full modeled cost interval is strictly profitable."""
+        if self.quote_symbol == "WETH":
+            return self.model_net_native_low > 0 if self.model_net_native_low is not None else None
+        if self.quote_symbol == "USDG":
+            return self.model_net_profit_usd_low > 0 if self.model_net_profit_usd_low is not None else None
+        return None
+
+    @property
+    def eligible_status(self) -> str:
+        return "UNKNOWN_COSTS_MODEL_ONLY" if self.gross_positive and not self.eligible else "NOT_ELIGIBLE"
 
     @property
     def net_profit_token(self) -> Optional[float]:

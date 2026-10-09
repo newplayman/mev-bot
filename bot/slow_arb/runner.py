@@ -199,7 +199,8 @@ def main() -> None:
             res = poller.poll_once()
             print(
                 f"[{transport.get_transport_tag()}] Loop {res['loop']}: "
-                f"Block {res['block']}, Positive: {res['positive_count']}, "
+                f"Block {res['block']}, Gross+: {res['gross_positive_count']}, "
+                f"Model+: {res['model_positive_count']}, Eligible UNKNOWN: {res['eligible_unknown_count']}, "
                 f"Active Tracks: {res['active_runs']}, Sampled: {res['quote_count']}, "
                 f"Errors: {res['errors']}, Skipped (Unverified): {res['skipped_unquotable_count']}"
             )
