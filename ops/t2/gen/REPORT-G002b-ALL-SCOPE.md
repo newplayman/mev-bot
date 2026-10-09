@@ -12,3 +12,5 @@
 - quote inventory163市场资产，71有价/92无价；未定价负腿另列，非历史逐笔USD/利润，native/internal/gas/负债UNKNOWN。
 - 已完成且二级核实：Morpho7d61事件/48tx/18caller地址、7午夜14headers/8日期切片全窗；这些不是全Transfer数据已完成。
 - 下一步：全窗union无gap后分析Top20，逐样例receipt源协议/Swap腿归因，各类金额与地址数分口径；没证据的机制UNKNOWN。
+- 后续800块单probe实际5732logs/2.397s且与子叶键相同；参数64..5000有界补丁efa8dbd3/d8315035二级2tests通过，仅本采集替换为PID4897、同目录--resume --base-span800；SHA/raw保持，不改rps/线程。
+- 800实际高密度父窗仍会guard split/退避，单样本不保证整体增速；最终失败counter为0不代表中间RPC未失败，原错误raw保留。
