@@ -1,0 +1,38 @@
+{
+  "chain": "STRK",
+  "window": "2026-10-08T16:55:02Z..2026-10-09T16:55:02Z (24h, blocks 16087071..16134081)",
+  "sampling": "600/47011 (1.2763%, Horvitz-Thompson PSU=block)",
+  "strict_success_count": 48,
+  "qualified_actor_failed_count": 131,
+  "priced_gross_usd": 6.7728,
+  "fee_tip_failure_cost_usd": 7.7361,
+  "priced_net_usd": -0.9633,
+  "net_usd_per_day_ci95": "-75.48 [-541.78, 351.06] USD/天（点估计含失败成本；仅成功净利为 360.72 [74.50, 853.15]；去最大1%交易敏感性为 -292.71 [-769.71, 61.35]）",
+  "unpriced_count": 0,
+  "signers": 39,
+  "owned_program_clusters": "UNKNOWN (交互6个顶层合约地址，0x6489...占38笔，所有权归属UNKNOWN)",
+  "top1_usd": "60.22% (单地址 0x5d02a... 净利 $2.7725 USD)",
+  "top1_txshares": "2.08% (1/48)",
+  "clusters_ge10_usd_per_day": 4,
+  "median_tx_net_usd": 0.017184,
+  "ordering": "Starknet Centralized Sequencer + L2 Gas/Tip Priority (无公开 P2P mempool，中心化网关排队调度)",
+  "data_cost": "$0.00 (Cartridge 免费公共 Pathfinder RPC 端点，受 gap >= 2.1s 速率限制)",
+  "tool_difficulty": "MEDIUM-HIGH (重放原始 JSON-RPC receipt 解析 Modern/Cairo 0 两种 ERC20 布局、Ekubo 单例 Core 事件与 Sequencer 原生 gas 转账以防二次扣减，并回查样本块内参与者 Reverted 交易)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/pertx_ledger.jsonl.gz",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/cluster_distribution.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/summary.json",
+    "prices_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/prices/manifest.json",
+    "verify_samples_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/verify_samples.py",
+    "verify_samples_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n006_accounting_20261009T200200Z/verify_samples.log"
+  },
+  "limitations": [
+    "Ekubo 单例 Core 事件按独立 event_index 计数，严格集 48 笔均为池间三角/多跳套利；另有 8 笔跨 DEX 交易因外部 Pair 合约缺乏官方证明列入宽松集",
+    "手续费 FRI 已在原生 STRK 转账中体现，核算已显式分拆并避免二次扣减",
+    "合格套利签名者在样本块内发生 131 笔 Reverted 失败交易，失败手续费磨损 81.45 STRK，导致全成本下样本综合净利为负（-$0.9633 USD）",
+    "合约 0x6489... 被多个签名者调用，但无源码控制权或归集审计证据，维持所有权 UNKNOWN，不作同一实体合并",
+    "Binance STRK/USDT 24h VWAP 为 0.068351 USD，无未定价代币"
+  ],
+  "status": "PENDING_T2_SAMPLE_CHECK"
+}

@@ -1,0 +1,10 @@
+TERM identified obsolete research root 81625
+TERM identified obsolete research root 84755
+TERM identified obsolete research root 65200
+TERM identified obsolete research root 81607
+TERM research child 84772
+TERM research child 84769
+TERM research child 84757
+TERM research child 81690
+TERM research child 81653
+TERM research child 81631

@@ -1,0 +1,12 @@
+SOL {"utc": "2026-10-09T20:05:44.075703+00:00", "model": "gemini-3.8-flash-high", "pid": 88878, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-sol"}
+88878 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high
+XRPL {"utc": "2026-10-09T20:05:44.080945+00:00", "model": "gemini-3.8-flash-high", "pid": 88880, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-xrpl"}
+88880 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high
+SEI {"utc": "2026-10-09T20:05:44.112482+00:00", "model": "gemini-3.8-flash-high", "pid": 88898, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-sei"}
+88898 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high
+XLM {"utc": "2026-10-09T20:05:44.122256+00:00", "model": "gemini-3.8-flash-high", "pid": 88903, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-xlm"}
+88903 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high
+SUI {"utc": "2026-10-09T20:05:44.086437+00:00", "model": "gemini-3.8-flash-high", "pid": 88884, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-sui"}
+88884 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high
+STRK {"utc": "2026-10-09T20:05:44.097236+00:00", "model": "gemini-3.8-flash-high", "pid": 88891, "scope": "N009 revised cycle-candidate A-positive upper,30min, no automatic review", "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n009-strk"}
+88891 04:05 /bin/sh /Users/bendu/.local/bin/agy-cpa --dangerously-skip-permissions --model gemini-3.8-flash-high

@@ -1,0 +1,5 @@
+=== Starting Starknet N006 Independent Sample Verification ===
+[PASS] Sample #1: tx=0x10f30d54c97fd7fc... EkuboSwaps=3 Gross=0.2417 STRK Fee=0.1909 STRK Net=0.0508 STRK SHA256=4456bd1110e96aef144d9147596191af123923dd165fee3c3ec601c13e5fae26
+[PASS] Sample #2: tx=0x44e98913a4dad707... EkuboSwaps=3 Gross=1.5892 STRK Fee=0.5774 STRK Net=1.0118 STRK SHA256=6c7250178c9cad22a3246067b0de77a6060085ac8b6c220c17bbc62b92582e8a
+[PASS] Sample #3: tx=0x5dd28d7515ca41c6... EkuboSwaps=3 Gross=0.5131 STRK Fee=0.2018 STRK Net=0.3113 STRK SHA256=56081a0330cf4839e38e32edcc322869c2fd4463df3605ce6f3094e7866df3a4
+All 3 independent sample assertions passed successfully (3/3). Exit code 0.

@@ -1,17 +1,27 @@
-# N-003 六链会计汇总（逐链待二级验收稿）
+# N-003 六链研究状态（最新N010：可达净利/设施成本/爆发期权）
 
-N-006：各链会计并行接续。下表执行器结果均为待二级抽查；未经三笔原始金额/主体复核不能称最终净利或闸门结论。UNKNOWN 不填0。G1–G4由一级裁决。
+N010优先于旧绝对利润闸门：取消100美元/天自动关闭；N009循环候选A正净变动只作参考，不能当我方可达净利。N008六链普通正向入账指标全部作废，不再用于推进或放弃。历史表已保留在ops/t2/nevm/N010/N003_BEFORE_N010_CN.md。
 
-| 链 | 窗口 | 抽样 | 严格成功 | 合格账户失败 | 已价毛利USD | 费/小费/失败成本USD | 已价净利USD | USD/天及95%CI | 未价笔数 | 签名者数 | 自有程序聚类数 | top1USD | top1笔数 | >=10USD/天聚类 | 单笔净利中位USD | 排序 | 数据成本 | 难度 | 验收状态 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SOL | 2026-10-08T16:29:26Z..2026-10-09T16:29:24Z (24h, slots 454598482..454925811) | 600/327330 (0.1833%, Horvitz-Thompson PSU=slot) | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | Gulf Stream pipeline + Local Priority Fees + Jito Auction (No global public mempool) | $0.00 (Public mainnet-beta official cluster) | HIGH (Parsed loadedAddresses, raw token balances, depth-tracked call stack, WSOL unwraps, Jito tips) | 待二级三笔抽查 |
-| XRPL | 2026-10-08 16:27:42Z..2026-10-09 16:27:42Z (24h / 86400s, ledgers 107520192..107542549) | 1200 / 22358 ledgers (rate 5.3672%, seed 20261010, uniform PSU sample) | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN（执行器返回0及退化[0,0]，覆盖/机械证明仍未通过） | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | XRPL 账本共识验证 + 规范哈希排序（canonical order）；内置确定性排序，无优先费或私有 mempool 竞价拍卖 | $0 (完全使用官方免费公共端点 s2.ripple.com JSON-RPC) | MEDIUM (需解析 AffectedNodes 差分、RippleState low/high 方向反转、Offer/AMM 节点变动以及 AccountRoot XRP 余额变化) | 待二级三笔抽查 |
-| SEI | 2026-10-09 10:38:52Z..16:38:51Z (6h / 21599s, blocks 236591359..236638834) | 100% full coverage (47476 blocks, 0 sampling bias) | UNKNOWN | UNKNOWN | UNKNOWN（T2c候选0.20989953） | UNKNOWN（T2c成功gas 0.08978041；失败/小费未知） | UNKNOWN（T2c成功减gas 0.12011913，6h） | UNKNOWN；T2c活动敏感度附录非总体/未来收益CI | UNKNOWN（T2c已价子集0） | UNKNOWN（T2c 10 EOA） | UNKNOWN (观测到10个EOA交互3个顶层合约地址，合约所有权归属UNKNOWN) | 70.33896% (仅限T2c成功交易/地址组，非全量净利份额) | 47.916667% (23/48, 仅限T2c成功交易) | UNKNOWN（T2c交互地址组按6h比例标度为0；不作经济闸门） | UNKNOWN（T2c成功候选中位0.0006959018） | Sei EVM / CometBFT 确定性排序机制 (Priority fee 有效 gas price 竞价，无公共 mempool 竞争小费可见性) | 0 USD (使用 SwiftNodes, Official, Stakeme 等免费公共端点; 付费基础设施未知 UNKNOWN) | LOW-MEDIUM (标准 EVM JSON-RPC，直接兼容 evm_arb_census.py，唯缺少 native balance diffs 与失败交易追踪) | 待二级三笔抽查 |
-| STRK | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ACCOUNTING_RUNNING |
-| SUI | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | ACCOUNTING_RUNNING |
-| XLM | 2026-10-08T16:53:47Z~2026-10-09T16:53:47Z | 分层随机 24/17281 (0.1389%), π=1/720或721 | 3（已证子集；其余候选UNKNOWN） | 3（同账户实际付费，已复核） | 0.00004559148475（已证子集） | 0.00002305511239（成功600+失败600 stroops） | 0.00002253637236（1173 stroops；已证子集） | UNKNOWN | 0（仅3笔子集） | 1（已证账户；全样本UNKNOWN） | UNKNOWN | 100%（仅已证单账户子集） | 100%（3/3，仅已证子集） | UNKNOWN | 0.00000945259608（492 stroops，成功净利中位数） | Stellar 账本交易集规范排序 (surge pricing fee_bid 优先, 同费随机) | 免费公共 Horizon RPC (horizon.stellar.lobstr.co) | 中等 (Horizon REST API 需翻页 effects 补齐成交详情与 fee_account 识别) | 待二级三笔抽查 |
+| 链 | N009循环上界USD/天（参考） | 可达净利USD/天 | 执行设施USD/月 | 免费档采集 / 抢到收益 | 净覆盖比（月净利/月成本） | FOMO峰日/中位日30–90天 | 三档分类 | 状态 |
+|---|---|---|---|---|---|---|---|---|
+| SOL | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
+| XRPL | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
+| SEI | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
+| XLM | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
+| SUI | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
+| STRK | UNKNOWN，重算中 | UNKNOWN | UNKNOWN | 免费采集已实测 / 可达待证 | UNKNOWN | UNKNOWN | —（证据待齐） | N009_RUNNING / N010_RESEARCH |
 
-证据和提议行：ops/t2/nevm/N006/<CHAIN>-row.json；逐链交付DELIVERY_<CHAIN>_CN.md。
-本表为派工器写入的候选结果；发布最终验收行需二级实际复核，不能用待验收表作P4/经济路线放行。
+最终分类仅三档：**推进**（已证可达净利覆盖设施成本）、**低成本待命**（低维护成本与爆发期权支撑）、**放弃**（必需高设施费且爆发期权低）；“证据待齐”为处理状态，不是第四分类。每日几十美元也可保留，不能因低于100而放弃。
 
-N008首批已登记：XRPL与SUI上界均≥100美元/天，按最新裁决不能上界判关；不代表精确净利通过。XRPL重算一次后不再独立复审；SUI沿用既有精确会计第二次执行器，其他四链等待各自有限任务通知。
+覆盖比同周期计算：可达日净利×30÷月设施成本。费用0时比值退化，标免费档条件，不制造数值比值或假定已获得收益。公开RPC免费只证明测量数据费0，不证明低延迟执行或我方可达现金流。爆发期权缺30–90天真实套利峰日/中位日则UNKNOWN；DEX成交量不能代替套利收益倍率。
+
+已核实有限证据：
+
+- SEI旧T2c48笔成功减gas合计0.1201191272USD/6h；所有权/失败/tips未知，不是我方可达收益。
+- XLM已证单账户3成功+3失败后净1173stroops；覆盖其余赞助候选及总体收益未知，不据小子集判关。
+- STRK源8ca78eaa三原始receipt Transfer/FRI fee/Ekubo事件实际复跑exit0。三例净STRK为0.050809707587197053、1.011772480806001053、0.311286741145292521；执行器48候选/131失败的整表仍待循环/定价/完整归因检查，不当可达利润。
+- SOL/XRPL旧精确会计问题已记录历史审计；N008宽指标包含普通兑换收入，按N009作废，不用于新分类。
+
+六个N009 agy flash-high仅作循环数据计算，30min有限任务；N010一个agy flash-medium研究任务统一提供成本/可达/FOMO证据。N009工具若仍输出旧UPPER_BOUND_CLOSE/G1_FAILED等字段，按N010作废，仅取有效数值，不自动关闭链。以后通知到达直接更新本表，不重启或追加模型监督。
+
+证据：ops/t2/nevm/N009/DISPATCH_PROOF.txt、STRK-N006-T2-raw-check.log；N010/SPEC.md、N009-OVERRIDE_CN.md、DISPATCH_PROOF.txt。全部只读，无真实交易放行。

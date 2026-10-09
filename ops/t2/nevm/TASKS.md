@@ -74,3 +74,11 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T19:49:38.407920+00:00 | N008-STRK正向已定价上界 | agy gemini-3.8-flash-high | nevm/n008-strk | 已派（STRK脚本接续） | 用户明确六链上界优先，会计默认high；XRPL30min一次终裁，不再独立复审；无模型监督 |
 | 2026-10-09T20:01:38.539666+00:00 | N008-XRPL交付登记 | agy flash-high；二级JSON/权重对账 | nevm/n008-xrpl | PRECISION_REQUIRED_FINAL_SCREEN_NO_REVIEW | 上界8357991.95USD/day≥100不能判关；XRPL依裁决不再复审；SUI沿用既有N006第2次会计 |
 | 2026-10-09T20:01:38.539666+00:00 | N008-SUI交付登记 | agy flash-high；二级JSON/权重对账 | nevm/n008-sui | PRECISION_REQUIRED_EXISTING_ACCOUNTING_RUNNING | 上界925356501.78USD/day≥100不能判关；XRPL依裁决不再复审；SUI沿用既有N006第2次会计 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-SOL循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-sol | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-XRPL循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-xrpl | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-SUI循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-sui | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-STRK循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-strk | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-SEI循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-sei | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:05:41.494366+00:00 | N009-XLM循环A正差上界重算 | agy gemini-3.8-flash-high | nevm/n009-xlm | 已派独立30min有限任务 | 一级改定义，新目标；只算同A循环/中间dust/2DEX，不沿用N008普通正入账；无模型监督 |
+| 2026-10-09T20:08:14.425681+00:00 | N010六链可达/设施成本/FOMO资料 | agy gemini-3.8-flash-medium | nevm/n010-access-cost | 已派30min有限研究 | 非编码桌面资料默认medium节约GPT，一任务统筹六链，不开六独立费用研究；比例门槛替代绝对100门槛 |
+| 2026-10-09T20:09:49.117605+00:00 | STRK N006三例抽查/N010接续 | 二级仅原样本核实，三级原agyhigh8ca78eaa | nevm/n006-strk | 原三例PASS/整表待证 | 新N009循环重算已独立派，不额外开启精修模型；最新N010取消100绝对门槛 |
