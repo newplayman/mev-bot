@@ -136,6 +136,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             event_dir: Path | None = None, price_file: Path | None = None) -> Dict[str, Any]:
     window = json.loads((run_dir / "window.json").read_text())
     token_meta = json.loads((run_dir / "tokens.json").read_text())
+    token_scope = {str(address).lower() for address in token_meta["addresses"]}
     manifest = [json.loads(line) for line in (run_dir / "manifest.jsonl").read_text().splitlines() if line.strip()]
     selected = owned_pieces(manifest)
     coverage_ranges = [span for _, spans in selected for span in spans]
@@ -181,6 +182,8 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             if log.get("removed") is True or any(t[2:26].lower() != "0" * 24 for t in topics[1:3]):
                 continue
             token = log["address"].lower()
+            if token not in token_scope:
+                continue
             src, dst = "0x" + topics[1][-40:].lower(), "0x" + topics[2][-40:].lower()
             amount = as_int(log["data"])
             tx_hash = log["transactionHash"].lower()
