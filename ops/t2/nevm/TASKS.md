@@ -1,0 +1,48 @@
+# nevm 任务表
+
+| 编号 | 状态 | 执行器及理由 | 分支 | PID/日志 | 开始 UTC | 下一检查点 |
+|---|---|---|---|---|---|---|
+| N-001-SOL / N-002-SOL | 桌面修订验收；600-slot采集中；N004增补 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-sol | 91190 / ops/t2/nevm/N001/SOL-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+| N-001-SUI / N-002-SUI | 第二次验收失败；raw分页采集继续；luna修正会计字段 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-sui | 91199 / ops/t2/nevm/N001/SUI-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+| N-001-XRPL / N-002-XRPL | 桌面修订验收；1200账本采集中 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-xrpl | 91208 / ops/t2/nevm/N001/XRPL-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+| N-001-STRK / N-002-STRK | 修订中；首采集因限速不符已停 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-strk | 91218 / ops/t2/nevm/N001/STRK-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+| N-001-XLM / N-002-XLM | 修订中；初采集进行中 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-xlm | 91228 / ops/t2/nevm/N001/XLM-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+| N-001-SEI / N-002-SEI | 修订中；6h普查采集进行中 | agy gemini-3.8-flash-medium；桌面/原始采集，归因另派 luna medium | nevm/n001-sei | 91237 / ops/t2/nevm/N001/SEI-agy-hosted-1.log | 2026-10-09 16:18:00Z | READY→STARTED/BLOCKED，桌面≤1h、采集≤4h |
+
+| N-002-ACCOUNTING | 完成（修订后验收） | luna medium；ROLE允许会计归因直派 | nevm/n002-accounting | /root/nevm_accounting；本线40058313 | 2026-10-09 16:21Z | 原生手续费/小费重复扣除、失败成本与抽样CI清单 |
+
+| N-002-XRPL-AUDIT | 进行中 | luna medium；会计归因与原始三笔抽查 | nevm/n002-xrpl-audit | /root/xrpl_accounting_audit | 2026-10-09 16:26Z | 自循环不等于全资产获利，手续费/DEX调用证据核验 |
+
+N-003：排队，待逐链验收。无编译目录新增；数据≤20GB，单链暂限2GB。
+首次 nohup 脱离工具会话后进程消失/日志为空，属托管问题，不计执行器失败；改用持续托管会话。
+最新用户裁决16:15Z：六链并行，单链就绪即启动N-002。
+
+XRPL 初交付QA未通过（1次）：3d510633，论文/手续费/节点计数错误；audit SHA8a2bca4c；修订日志N001/XRPL-agy-revision-1.log。另修复实时时间窗口、预算和独立tmux生命周期；不计启动托管错误为执行器失败。
+
+SOL初交付QA未通过（1次）：77a27d49，PID已死亡/日志27slot终止，DEX标识/候选净利/窗口断言错误；修订N001/SOL-agy-revision-1.log，独立tmux生命周期与冻结抽样。
+
+SUI初交付QA未通过（1次）：fa32df8d，first50未翻页却计完整checkpoint；修订N001/SUI-agy-revision-1.log，分页/冻结恢复/持续tmux及官方源精度。
+
+N-004 已读取：统一v1唯一数据集，逐笔version及分布，不另做v0。裁决写入SOL-REVISION-SPEC与sol/PRIMARY_N004.md；正在运行执行器可能已读取旧spec，须交付后核实/补派同级增补，不计失败。
+
+SEI首交付QA未通过（1次）：b44adfb9，未知限额却1rps/stock无deadline预算仍声称4h自动收尾；修订N001/SEI-agy-revision-1.log；原检测器保持不改。
+
+XRPL修订验收：c00e071a真实SHA/工作树干净/PID98721活着且进度50/1200；二级抽跑window+dedup两测试OK。桌面/采集工具已合入本线，最终会计未验收。
+
+N-004增补派agy（不是失败重试）：SOL dcdac6ef采集器RPC已v1但记录缺version；独立离线enrichment/helper+真实部分分布，不重启/重复RPC。日志N001/SOL-agy-n004.log。
+
+SOL修订dcdac6ef验收：SHA/干净工作树/真实gzip与整型费防重扣两测试OK；PID1981存活；原版及修订已合入，N004version离线增补待验。
+
+XLM首交付QA未通过（1次）：1d549975，issuer忽略/随机ledger后首50非完整样本/3point烟测混正式/失败成本漏；独立revision分支nevm/n001-xlm-revision，N001/XLM-agy-revision-1.log；新旧collector严格不并发。
+
+SUI第2次QA失败：212c434d / N001/SUI-agy-revision-1.log；二级复跑真实checkpoint331737320三笔balanceChanges.address有-4814604/-1874280/-447688，但parse_tx均输出sender_deltas={}，且RGP缺失仍兜底100。两次agy未达到准确机械字段要求，升luna medium（ROLE允许），新nevm/n002-sui-qa工作树，只离线修正/回放，不重复RPC/不停止安全raw采集。
+
+N004增补第1次QA失败：6d427d2b / N001/SOL-agy-n004.log；加载plan_set却未过滤文件，二级命令发现旧raw27文件中26不在冻结600plan，117slot版本分布无效；missingversion当legacy/预算仅截写不截计数。同级agy修订N001/SOL-agy-n004-correction.log，不重复RPC、不停PID1981。
+
+STRK首交付QA未通过（1次）：e6b168c8 / N001/STRK-agy-hosted-1.log；未知限额却delay.4=2.5rps，二级TERM核实自己的研究PID9589并确认退出；Ekubo标签+同事件selector双计2DEX，TransferABI与窗口仍需核验。同级agy修订N001/STRK-agy-revision-1.log，纠偏前不恢复原速率。
+
+N004验收通过：d5a0f9f源 / 81772077主线；二级2项测试OK；169-slot权威快照；旧117slot混计划外26作废。XLM修订98e92582源 / 52bf624e主线；2项issuer/stroops复跑通过，完整账本PSU抽样采集中。STRK第2次agyQA失败0acb：候选is_atomic_arb=true、selector无合约身份仍当Swap、未定dust/缺fee0；升luna strk_final_audit做raw核验及小修，旧采集仅raw作为依据。
+
+N001汇总验收：主线35fd69b9 / REPORT-T001；完成UTC17:14Z。STRK第二次agyQA失败后luna795b8b7a主线e33edc0e，二级2项定向OK+3原始receipt sender/fee/gzipSHA复核；旧parser raw最终重放。XLM初次luna会计误分类tx/pay和next.href完整性，二级独立6375/4805数核对后退回修正；原会计目录final_accounting_20261010T171329Z无效不能引用最终结果。N002各采集未重置deadline，N003未完成。
+
+XLM最终luna子集会计final_accounting_20261009T172009Z，二级3RPCgzip+effects/fee bump实际复核；3同actor-feepayernet492/419/862stroops，不外推。文档8a5d2e48。全部三级已结束；N002五链后台独立有界采集继续，N003未完成；下一接手HANDOFF_20261009T1722Z.md+STATE快照，不能重置deadline。

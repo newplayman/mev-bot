@@ -1,0 +1,13 @@
+[DONE] T-000 接手对账完成，按用户指令等待 INBOX 提醒
+- 核验时间：本机 `date -u` 输出 2026-10-09 16:15:19Z；与环境日期 2026-10-10 及 INBOX 16:30Z 标记不一致，不据此判断指令过期。
+- 已读：本仓库 `ops/t2/PROTOCOL_CN.md`、`ops/t2/nevm/ROLE_CN.md`，并核对用户指定的 artifacts 总协议。
+- HANDOFF：`rg --files ops/t2/nevm` 仅列 INBOX.md、ROLE_CN.md，未发现 HANDOFF。
+- 分支：`git branch --show-current` → claude/onchain-arbitrage-research-b5afe3。
+- tip：`git rev-parse HEAD` → e4b610c83556c5d6db555d9173cf59d2156a6015；`git cat-file -e HEAD` exit 0。
+- 最新提交：e4b610c8 docs(onchain): tier-1 handoff 2026-10-10。
+- 工作树：`git status --short` 显示 liq 线已有修改及未跟踪文件，另有 nevm 目录、状态板与 t2n 未跟踪；未改动他线文件。
+- PID：`ps -axo pid,ppid,etime,command` 可见本线 codex 88528、tmux attach 89105；未见 nevm 三级执行进程，本次未启动任何执行器。
+- 任务对账：N-000 建线定义已读取；N-001 桌面核验、N-002 六链采集归因、N-003 汇总均未由本会话启动，未发现本线交付证明。
+- 最新裁决编号：INBOX 最末任务 N-003；N-000～N-003 属 2026-10-09 16:30Z 同批指令，末尾为只读硬线。
+- 执行裁决：本轮用户明确要求“然后停下等待 INBOX 指令”，优先于 ROLE 的已有任务自动开工条款。
+- 未决：时钟/下发时间差待后续核对；无待批动作。状态板已追加接手记录，停止推进。
