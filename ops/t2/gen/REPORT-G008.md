@@ -1,18 +1,19 @@
-[BLOCKED] G-008 五项报价/异步/Fill 修正待上级复核；12 小时观测未启动。
+[BLOCKED] G-008 open discovery 修复完成；目标 12h 观测等待新进程启动。
 
-## 1. 任务范围与 Phase 2 机制交付
-- **工作区与分支**：隔离工作树 `wt-gen-g008`，独立分支 `gen/g008-uniswapx`。
-- **定位边界**：只读公开 Orders API、allowlist QuoterV2、共享 RPC receipt；不含钱包、签名、交易、生产部署。响应原文、时间、状态码、SHA256 与事件关联写入外置 `onchain-research-data/gen/g008/`。
-- **官方规则**：API 上限 4 req/s；429 冷却期间停止请求。官方链接见研究规范：[Filler FAQ](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/faq)、[overview](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/overview)、[API schema](https://github.com/Uniswap/uniswapx-service/blob/main/swagger.json)。
-- **真实 API 样本**：早先 open-filter 空、无状态返回 3 个 filled；后续 1 次 `open&limit=1` 返回真实开放单。3 个填单均早于 decayStartBlock，归为 exclusive，排除 open 竞争分母。
-- **报价与成交集成**：open 还须满足 zero `exclusiveFiller` 或 pinned head `>= decayStartBlock`。route search 限 T007b + 白名单 + allowlisted V3 factory；同 input token输出直接扣 raw。`gross_input_raw` 是 `ROUTE_MODEL_ONLY`（可能为负）；native/WETH归一化的wrap成本 UNKNOWN。真实 open 样本5候选/1成功；真实 fill receipt block 84182068，filler匹配exclusive filler。独立 block-header只读证据与API timestamp一致 `2026-10-09T13:11:49Z`。
-- **生产/worker隔离**：Hook仅做有界语义队列写入；worker异步执行报价/Fill，不阻塞API producer。相同订单版本去重，terminal不反复poll；queue full/not drained为UNKNOWN。报价保留观察时间、worker延迟和pinned block。
-- **未知与边界**：best仅限成功候选，失败路线可能更优；跨腿共享池、gas转换、tax、transfer/callback成本不代表净利。net/realized PnL保持UNKNOWN。7-route历史样本4成功/3失败；Quote非成交前历史报价。
-- **覆盖核算**：有效 wall-clock 仅计不超过 10 秒的成功观测间隔；429、HTTP错误和超 gap 记不可用；deadline 无效/过期/naive 在联网前 fail-closed。单次成功只有 0 秒有效覆盖。
+## 1. 修订摘要与边界
+- **Discovery 修复**：默认 URL 严格增加 `orderStatus=open`（保留 chainId=4663, orderType=Dutch_V3, limit=50），禁止 cursor/假排序；修正 mixed-status newest-50 页里 open 单可能被大量 filled 项挤出的范围缺口。旧 raw 后续有真实 open 状态变化，不认定 API 长期静态或必为缓存。
+- **状态跟踪保持**：已知 hash poll query 保持 `orderHash={hash}&chainId=4663`，不带 open 过滤，防止 filled/cancelled/expired 终端状态丢失；API status 仍非证明，需 block head 判定。
+- **响应头与时延**：白名单严格仅保留 `Date`, `Age`, `ETag`, `Cache-Control`；剔除所有 cookie/token/敏感头；记录 `response_time_ms` 与原始 body sha256 链接。
+- **字段口径限制**：当前 `response_time_ms` 在 body read 前采样，应解释为响应头到达近似/TTFB，不能当完整body耗时；event的`order_scope_type`按实际`query_filter`/`orderHash`区分，known-hash跟踪不代表open universe页覆盖。两项仅metadata解释，不影响离线验收。
+- **Scope 与 Coverage 分离**：scope 严格限定为最新 open 单页（<=50）；满 50、更早 open、未采集全集明确标记 `UNKNOWN`；与有效时间网络观测 coverage 分开核算。
+- **进程状态**：PID 43798 持续运行中（只读 diagnostic，未热加载本次修复，不计入未来 12h 真正 open 观测）；不杀不启任何进程，待二级决策。
 
-## 2. 离线定向测试验证
-- **测试结果**：三套定向测试 `77 passed in 31.95s`：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_route_quote_fill.py tests/test_gen_g008_uniswapx_collect.py tests/test_gen_rh_rpc_pool.py -q`。独立真实header probe与API秒值相同；完整证据在外置目录。
+## 2. 离线测试实测输出
+- **独立复核命令**：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_uniswapx_collect.py tests/test_gen_g008_route_quote_fill.py -q`
+- **独立实际输出**：`56 passed in 2.48s`；覆盖 open query、known-hash terminal 跟踪、安全头白名单、单页 UNKNOWN scope、public 资格与 quote/fill 逻辑。
+- 旧 mixed-status diagnostic PID 43798 未热加载修复且不计目标 12h；二级核准后在独立 run 用 `orderStatus=open` 采集。目标 12h 尚未开始。
 
-## 3. 已知未完成事项 (Known Incompleteness)
-1. **12 小时有效覆盖未采集**：待上级审阅代码与worker关闭边界后启动；deadline 为实际 UTC 启动时刻 +12h。中断/超 gap 后有效时间不足12h时明确补采，不宣称完成。
-2. **报价限制**：V3 watchlist 仅 bounded candidate set；历史 3 个填单均 exclusive。当前净利、gas token、税及真实可交易收益未知。
+## 3. 任务文件与哈希
+- `tools/onchain_research/gen_g008_uniswapx_collect.py` (SHA256: 2ce633efe7c144ef8181d9532509c32b66202233dfe4be2b79d6b4103c600dc8)
+- `tests/test_gen_g008_uniswapx_collect.py` (SHA256: d28174afc0febd3e2bcc4cd45dd6d4d9cf8230dafbc82f36640b67677995db5d)
+- `ops/t2/gen/REPORT-G008.md`

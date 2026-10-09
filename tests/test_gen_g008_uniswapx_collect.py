@@ -20,10 +20,13 @@ from unittest.mock import MagicMock, patch
 import pytest
 from tools.onchain_research.gen_g008_uniswapx_collect import (
     CANONICAL_REACTOR,
+    DEFAULT_DISCOVERY_API_URL,
     DEFAULT_KNOWN_POLL_RPS,
+    DEFAULT_ORDERS_API_URL,
     FILL_EVENT_TOPIC0,
     MAX_API_RPS,
     MAX_DISCOVERY_RPS,
+    SAFE_RESPONSE_HEADERS,
     ZERO_ADDRESS,
     LunaIntegrationHook,
     OutputLeg,
@@ -33,8 +36,10 @@ from tools.onchain_research.gen_g008_uniswapx_collect import (
     UniswapXResearchCollector,
     ValidCoverageAccounting,
     classify_order_window,
+    extract_safe_response_headers,
     parse_api_order_record,
     parse_order_outputs,
+    parse_query_filter,
     reconcile_fill_evidence,
     utc_iso_now,
 )
@@ -1112,3 +1117,300 @@ def test_quote_fill_hook_explicitly_uses_injected_read_only_rpc_pool(tmp_path):
     assert collector.luna_hook.rpc_pool is pool
     assert collector.luna_hook.data_dir == tmp_path.resolve()
     assert collector.luna_hook.close(timeout_s=1.0)
+
+
+# ==============================================================================
+# 8. Open-Order Discovery & Safe Headers & Scope UNKNOWN Tests
+# ==============================================================================
+
+def test_default_discovery_url_strictly_includes_open_and_rejects_cursor():
+    """Default discovery query must specify orderStatus=open, Dutch_V3, chainId=4663, limit=50 without cursor."""
+    collector = UniswapXResearchCollector(dry_run=True)
+    assert "orderStatus=open" in DEFAULT_ORDERS_API_URL
+    assert "orderStatus=open" in DEFAULT_DISCOVERY_API_URL
+    assert "orderStatus=open" in collector.orders_api_url
+
+    parsed_url = urllib.parse.urlparse(collector.orders_api_url)
+    qs = urllib.parse.parse_qs(parsed_url.query)
+
+    assert qs["chainId"] == ["4663"]
+    assert qs["limit"] == ["50"]
+    assert qs["orderType"] == ["Dutch_V3"]
+    assert qs["orderStatus"] == ["open"]
+
+    # Official swagger specifies no cursor pagination; forbid cursor and fake sort
+    assert "cursor" not in qs
+    assert "sort" not in qs
+    assert "sortKey" not in qs
+
+    # Query filter property matches parsed values
+    q_filter = collector.discovery_query_filter
+    assert q_filter.get("chainId") == 4663
+    assert q_filter.get("limit") == 50
+    assert q_filter.get("orderType") == "Dutch_V3"
+    assert q_filter.get("orderStatus") == "open"
+
+
+def test_safe_response_headers_allowlist_and_sensitive_drop():
+    """Safe response headers allowlist preserves Date, Age, ETag, Cache-Control and drops all others."""
+    raw_headers = {
+        "Date": "Wed, 09 Oct 2026 14:00:00 GMT",
+        "Age": "12",
+        "ETag": '"abc123xyz"',
+        "Cache-Control": "public, max-age=5",
+        "Set-Cookie": "session_token=secret_value; Secure; HttpOnly",
+        "Authorization": "Bearer sensitive_api_key",
+        "X-API-Key": "my_secret_token",
+        "Server": "cloudflare",
+        "CF-RAY": "123456789",
+    }
+    safe = extract_safe_response_headers(raw_headers)
+    assert len(safe) == 4
+    assert safe["Date"] == "Wed, 09 Oct 2026 14:00:00 GMT"
+    assert safe["Age"] == "12"
+    assert safe["ETag"] == '"abc123xyz"'
+    assert safe["Cache-Control"] == "public, max-age=5"
+
+    # All sensitive/token/cookie headers must be stripped
+    assert "Set-Cookie" not in safe
+    assert "Authorization" not in safe
+    assert "X-API-Key" not in safe
+    assert "Server" not in safe
+    assert "CF-RAY" not in safe
+
+
+def test_poll_api_url_records_safe_headers_and_latency(tmp_path):
+    """poll_api_url persists allowlisted safe headers and explicit response latency."""
+    collector = UniswapXResearchCollector(data_dir=str(tmp_path), dry_run=False)
+
+    payload_bytes = json.dumps({"orders": []}).encode("utf-8")
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = payload_bytes
+    mock_resp.headers = {
+        "Date": "Wed, 09 Oct 2026 14:30:00 GMT",
+        "ETag": '"deadbeef"',
+        "Set-Cookie": "secret_cookie=val",
+    }
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        status, data, meta = collector.poll_orders_api()
+
+    assert status == 200
+    assert "response_headers" in meta
+    assert meta["response_headers"].get("Date") == "Wed, 09 Oct 2026 14:30:00 GMT"
+    assert meta["response_headers"].get("ETag") == '"deadbeef"'
+    assert "Set-Cookie" not in meta["response_headers"]
+    assert "response_time_ms" in meta
+    assert isinstance(meta["response_time_ms"], float)
+    assert meta["response_time_ms"] >= 0.0
+
+
+def test_checkpoint_and_events_query_filter_status_counts_and_scope_unknown(tmp_path):
+    """Checkpoint and events write actual query filter, status counts, and explicit UNKNOWN scope."""
+    collector = UniswapXResearchCollector(data_dir=str(tmp_path), dry_run=True)
+
+    # Populate 3 discovered orders across different statuses
+    open_order_1 = parse_api_order_record({
+        "orderHash": "0x" + "1" * 64, "chainId": 4663, "type": "Dutch_V3", "orderStatus": "open",
+        "swapper": SWAPPER_ADDR, "nonce": 1, "input": {"token": TOKEN_IN, "amount": "100"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "200", "recipient": RECIPIENT_1}],
+    }, seen_epoch=1000.0)
+    open_order_2 = parse_api_order_record({
+        "orderHash": "0x" + "2" * 64, "chainId": 4663, "type": "Dutch_V3", "orderStatus": "open",
+        "swapper": SWAPPER_ADDR, "nonce": 2, "input": {"token": TOKEN_IN, "amount": "300"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "400", "recipient": RECIPIENT_1}],
+    }, seen_epoch=1000.0)
+    filled_order_3 = parse_api_order_record({
+        "orderHash": "0x" + "3" * 64, "chainId": 4663, "type": "Dutch_V3", "orderStatus": "filled",
+        "swapper": SWAPPER_ADDR, "nonce": 3, "input": {"token": TOKEN_IN, "amount": "500"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "600", "recipient": RECIPIENT_1}],
+    }, seen_epoch=1000.0)
+
+    collector.discovered_orders = {
+        open_order_1.order_hash: open_order_1,
+        open_order_2.order_hash: open_order_2,
+        filled_order_3.order_hash: filled_order_3,
+    }
+    collector.latest_discovery_order_count = 2
+
+    collector.save_checkpoint()
+
+    ckpt_file = tmp_path / "checkpoint.json"
+    assert ckpt_file.exists()
+    ckpt = json.loads(ckpt_file.read_text(encoding="utf-8"))
+
+    # Verify query filter
+    assert ckpt["query_filter"] == {
+        "chainId": 4663,
+        "limit": 50,
+        "orderType": "Dutch_V3",
+        "orderStatus": "open",
+    }
+    # Verify status breakdown counts
+    assert ckpt["status_counts"] == {"open": 2, "filled": 1}
+    assert ckpt["unique_orders_discovered"] == 3
+
+    # Verify order scope boundary: single-page open scope, full universe UNKNOWN
+    order_scope = ckpt["order_scope"]
+    assert order_scope["scope_type"] == "LATEST_OPEN_PAGE_ONLY"
+    assert order_scope["page_limit"] == 50
+    assert order_scope["latest_page_order_count"] == 2
+    assert order_scope["is_page_full_50"] is False
+    assert order_scope["earlier_open_orders"] == "UNKNOWN"
+    assert order_scope["full_order_universe"] == "UNKNOWN"
+    assert order_scope["network_coverage_separated"] is True
+
+    # Verify network observation coverage is distinct from order scope
+    assert "network_coverage_accounting" in ckpt
+    assert "coverage_ratio" in ckpt["network_coverage_accounting"]
+
+    # Verify events format
+    meta = {
+        "status": 200, "finished_epoch": 1000.0, "raw_path": str(tmp_path / "raw_1.json"),
+        "sha256": "abcdef", "content_length": 100,
+        "response_headers": {"Date": "Wed, 09 Oct 2026 14:00:00 GMT", "ETag": '"etag1"'},
+        "response_time_ms": 125.4,
+        "url": DEFAULT_DISCOVERY_API_URL,
+    }
+    events = collector.process_api_response({
+        "orders": [{
+            "orderHash": "0x" + "4" * 64, "chainId": 4663, "type": "Dutch_V3", "orderStatus": "open",
+            "swapper": SWAPPER_ADDR, "nonce": 4, "input": {"token": TOKEN_IN, "amount": "100"},
+            "outputs": [{"token": TOKEN_OUT_1, "amount": "200", "recipient": RECIPIENT_1}],
+        }]
+    }, meta)
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["response_headers"] == {"Date": "Wed, 09 Oct 2026 14:00:00 GMT", "ETag": '"etag1"'}
+    assert ev["response_time_ms"] == 125.4
+    assert ev["query_filter"]["orderStatus"] == "open"
+    assert ev["order_scope_type"] == "LATEST_OPEN_PAGE_ONLY"
+
+
+def test_known_poll_query_does_not_filter_open_allowing_terminal_transition():
+    """Known hash status polling must not include orderStatus=open so terminal updates are not lost."""
+    collector = UniswapXResearchCollector(dry_run=True)
+    test_hash = "0x" + "e" * 64
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = json.dumps({"orders": []}).encode("utf-8")
+    mock_resp.headers = {"Date": "Wed, 09 Oct 2026 14:00:00 GMT"}
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
+        status, payload, meta = collector.poll_order_by_hash(test_hash)
+        assert status == 200
+        req_arg = mock_urlopen.call_args[0][0]
+        # Query must target specific orderHash on chainId without orderStatus=open filter
+        assert f"orderHash={test_hash}" in req_arg.full_url
+        assert "chainId=4663" in req_arg.full_url
+        assert "orderStatus" not in req_arg.full_url
+
+
+def test_open_sample_qualifies_for_public_competition_and_decay_window():
+    """Open orders qualify for public competition depending on decayStartBlock and exclusiveFiller."""
+    # 1. Order without exclusive filler is immediately public
+    order_no_filler = ParsedOrder(
+        order_hash=DUMMY_ORDER_HASH, chain_id=4663, order_type="Dutch_V3", order_status="open",
+        swapper=SWAPPER_ADDR, nonce=1, created_at=1000, deadline=2000, reactor=CANONICAL_REACTOR,
+        input_token=TOKEN_IN, input_amount=100, output_legs=[],
+        cosigner_exclusive_filler=None, cosigner_decay_start_block=85000000,
+        cosigner_input_override=None, cosigner_output_overrides=[],
+        encoded_order="", signature="", first_seen_epoch=1.0, last_seen_epoch=1.0,
+    )
+    win1 = classify_order_window(order_no_filler, current_block=84900000)
+    assert win1["window_category"] == "OPEN_WINDOW"
+    assert win1["is_exclusive"] is False
+    assert order_no_filler.is_open_competition_eligible() is True
+
+    # 2. Order with exclusive filler before decayStartBlock is in exclusive window (not public open)
+    order_excl = ParsedOrder(
+        order_hash=DUMMY_ORDER_HASH, chain_id=4663, order_type="Dutch_V3", order_status="open",
+        swapper=SWAPPER_ADDR, nonce=2, created_at=1000, deadline=2000, reactor=CANONICAL_REACTOR,
+        input_token=TOKEN_IN, input_amount=100, output_legs=[],
+        cosigner_exclusive_filler=FILLER_ADDR, cosigner_decay_start_block=85000000,
+        cosigner_input_override=None, cosigner_output_overrides=[],
+        encoded_order="", signature="", first_seen_epoch=1.0, last_seen_epoch=1.0,
+    )
+    win2 = classify_order_window(order_excl, current_block=84999900)
+    assert win2["window_category"] == "EXCLUSIVE_WINDOW"
+    assert win2["is_exclusive"] is True
+
+    # 3. Order with exclusive filler after decayStartBlock enters open window (public)
+    win3 = classify_order_window(order_excl, current_block=85000010)
+    assert win3["window_category"] == "OPEN_WINDOW"
+    assert win3["is_exclusive"] is False
+
+
+def test_filled_order_update_enqueues_receipt_without_quote(tmp_path):
+    """Filled order update must enqueue fill receipt verification and must never generate a quote."""
+    from tools.onchain_research.gen_g008_route_quote_fill import LunaQuoteFillHook
+
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    raw_file = raw_dir / "raw_filled_test.json"
+
+    filled_order_hash = "0x" + "b" * 64
+    raw_payload = {
+        "orders": [{
+            "orderHash": filled_order_hash,
+            "chainId": 4663,
+            "type": "Dutch_V3",
+            "orderStatus": "filled",
+            "swapper": SWAPPER_ADDR,
+            "nonce": 99,
+            "txHash": "0x" + "c" * 64,
+            "fillBlock": 84184928,
+            "fillTimestamp": 1791551803,
+            "cosignerData": {
+                "decayStartBlock": 84184975,
+                "exclusiveFiller": FILLER_ADDR,
+                "inputOverride": "1000",
+                "outputOverrides": ["2000"],
+            },
+            "input": {"token": TOKEN_IN, "amount": "1000", "startAmount": "1000", "minAmount": "0", "maxAmount": "1000",
+                      "adjustmentPerGweiBaseFee": 0, "curve": {"relativeBlocks": [], "relativeAmounts": []}},
+            "outputs": [{"token": TOKEN_OUT_1, "recipient": RECIPIENT_1, "amount": "2000", "startAmount": "2000",
+                         "minAmount": "1000", "maxAmount": "2000", "adjustmentPerGweiBaseFee": 0,
+                         "curve": {"relativeBlocks": [], "relativeAmounts": []}}],
+        }]
+    }
+    raw_file.write_text(json.dumps(raw_payload), encoding="utf-8")
+
+    # Mock RPC pool that returns unproven receipt (simulated read-only call)
+    mock_pool = MagicMock()
+    mock_pool.request.return_value = {"result": None}
+
+    hook = LunaQuoteFillHook(rpc_pool=mock_pool, data_dir=tmp_path)
+    parsed = parse_api_order_record(raw_payload["orders"][0], seen_epoch=1700000000.0)
+
+    event_meta = {
+        "order_hash": filled_order_hash,
+        "raw_response_path": str(raw_file),
+        "raw_sha256": hashlib.sha256(raw_file.read_bytes()).hexdigest(),
+        "observation_iso": utc_iso_now(),
+        "observation_epoch": 1700000000.0,
+    }
+
+    # Call on_order_updated with filled status
+    hook.on_order_updated(parsed, event_meta)
+
+    # Allow worker thread to drain
+    drained = hook.close(timeout_s=2.0)
+    assert drained is True
+
+    # Verify: fills.jsonl exists and contains the fill receipt record
+    fills_file = tmp_path / "fills.jsonl"
+    assert fills_file.exists()
+    fill_record = json.loads(fills_file.read_text(encoding="utf-8").strip())
+    assert fill_record["order_hash"] == filled_order_hash
+    assert fill_record["api_order_status"] == "filled"
+
+    # Verify: quotes.jsonl must NOT exist or be empty (filled orders are never quoted)
+    quotes_file = tmp_path / "quotes.jsonl"
+    assert not quotes_file.exists() or quotes_file.read_text(encoding="utf-8").strip() == ""
+

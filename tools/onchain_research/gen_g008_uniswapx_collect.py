@@ -62,8 +62,8 @@ ZERO_ADDRESS = "0x" + "0" * 40
 FILL_EVENT_TOPIC0 = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66".lower()
 
 # Default API endpoint and pacing constants
-# Official discovery query: newest Dutch_V3 on chain 4663 without hardcoded orderStatus=open
-DEFAULT_ORDERS_API_URL = "https://api.uniswap.org/v2/orders?chainId=4663&limit=50&orderType=Dutch_V3"
+# Official discovery query: newest open Dutch_V3 on chain 4663 with orderStatus=open
+DEFAULT_ORDERS_API_URL = "https://api.uniswap.org/v2/orders?chainId=4663&limit=50&orderType=Dutch_V3&orderStatus=open"
 DEFAULT_DISCOVERY_API_URL = DEFAULT_ORDERS_API_URL
 DEFAULT_PACING_DB = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db"
 DEFAULT_DATA_DIR = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008"
@@ -73,6 +73,63 @@ MAX_DISCOVERY_RPS = 1.0
 DEFAULT_KNOWN_POLL_RPS = 2.0
 MIN_INTERVAL_S = 1.0 / MAX_API_RPS  # 0.25s
 DEFAULT_THROTTLE_COOLDOWN_S = 300.0  # 5 minutes default for 429 block window
+
+# Strictly allowlisted safe HTTP response headers (Date, Age, ETag, Cache-Control)
+# Sensitive headers (cookies, auth, set-cookie, tokens, etc.) are strictly excluded
+SAFE_RESPONSE_HEADERS = ("Date", "Age", "ETag", "Cache-Control")
+
+
+def extract_safe_response_headers(headers: Any) -> Dict[str, str]:
+    """Extracts strictly allowlisted safe HTTP response headers.
+
+    Preserves only Date, Age, ETag, and Cache-Control.
+    Drops all sensitive/unneeded headers (cookies, auth, tokens, etc.).
+    """
+    if not headers:
+        return {}
+    safe: Dict[str, str] = {}
+    items = []
+    if hasattr(headers, "items"):
+        try:
+            items = list(headers.items())
+        except Exception:
+            items = []
+    elif isinstance(headers, dict):
+        items = list(headers.items())
+
+    for k, v in items:
+        k_str = str(k).strip()
+        k_lower = k_str.lower()
+        if k_lower == "date":
+            safe["Date"] = str(v)
+        elif k_lower == "age":
+            safe["Age"] = str(v)
+        elif k_lower == "etag":
+            safe["ETag"] = str(v)
+        elif k_lower == "cache-control":
+            safe["Cache-Control"] = str(v)
+    return safe
+
+
+def parse_query_filter(url: str) -> Dict[str, Any]:
+    """Extracts typed query parameter filter dictionary from an API URL."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        result: Dict[str, Any] = {}
+        for k, vals in qs.items():
+            if len(vals) == 1:
+                val = vals[0]
+                val_int = parse_strict_int(val)
+                if val_int is not None and k not in ("orderType", "orderStatus", "orderHash"):
+                    result[k] = val_int
+                else:
+                    result[k] = val
+            else:
+                result[k] = vals
+        return result
+    except Exception:
+        return {}
 
 
 def utc_iso_now() -> str:
@@ -920,12 +977,50 @@ class UniswapXResearchCollector:
         self.http_429_count = 0
         self.http_other_errors = 0
         self.discovered_orders: Dict[str, ParsedOrder] = {}
+        self.latest_discovery_order_count: Optional[int] = None
+        self.latest_discovery_meta: Optional[Dict[str, Any]] = None
 
         self.coverage_tracker = ValidCoverageAccounting(
             start_iso=utc_iso_now(),
             start_epoch=time.time(),
             max_observation_gap_s=self.max_observation_gap_s,
         )
+
+    @property
+    def discovery_query_filter(self) -> Dict[str, Any]:
+        """Typed query parameter filter dictionary for discovery requests."""
+        return parse_query_filter(self.orders_api_url)
+
+    def get_status_counts(self) -> Dict[str, int]:
+        """Calculates current count breakdown across observed order statuses."""
+        counts: Dict[str, int] = {}
+        for order in self.discovered_orders.values():
+            st = str(order.order_status or "UNKNOWN").lower()
+            counts[st] = counts.get(st, 0) + 1
+        return counts
+
+    def get_order_scope(self) -> Dict[str, Any]:
+        """Specifies order scope boundary.
+
+        The collector scope is strictly the latest open single page (<= 50 orders).
+        Swagger document specifies /orders has no cursor pagination.
+        When page has 50 orders, or earlier open orders exist, or uncollected universe exists,
+        they are strictly classified as UNKNOWN.
+        Network observation coverage is kept separate from full order scope.
+        """
+        page_cnt = self.latest_discovery_order_count
+        is_full = (page_cnt >= 50) if page_cnt is not None else "UNKNOWN"
+        return {
+            "scope_type": "LATEST_OPEN_PAGE_ONLY",
+            "page_limit": 50,
+            "latest_page_order_count": page_cnt if page_cnt is not None else "UNKNOWN",
+            "is_page_full_50": is_full,
+            "earlier_open_orders": "UNKNOWN",
+            "full_order_universe": "UNKNOWN",
+            "scope_boundary_status": "LATEST_OPEN_PAGE_OBSERVED_UNIVERSE_UNKNOWN",
+            "network_coverage_separated": True,
+            "note": "Scope limited to newest single-page open Dutch_V3 orders (limit 50). Earlier open orders or uncollected universe remain strictly UNKNOWN.",
+        }
 
     def _ensure_dirs(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -966,6 +1061,8 @@ class UniswapXResearchCollector:
         started_iso: str,
         finished_iso: str,
         extra_meta: Optional[Dict[str, Any]] = None,
+        response_headers: Optional[Dict[str, str]] = None,
+        response_time_ms: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Saves complete verbatim response body to external raw directory."""
         self._ensure_dirs()
@@ -976,7 +1073,7 @@ class UniswapXResearchCollector:
         with open(raw_path, "wb") as f:
             f.write(body_bytes)
 
-        meta = {
+        meta: Dict[str, Any] = {
             "url": url,
             "status": status,
             "started_iso": started_iso,
@@ -985,6 +1082,10 @@ class UniswapXResearchCollector:
             "sha256": body_sha256,
             "raw_path": str(raw_path),
         }
+        if response_headers is not None:
+            meta["response_headers"] = response_headers
+        if response_time_ms is not None:
+            meta["response_time_ms"] = response_time_ms
         if extra_meta:
             meta.update(extra_meta)
         return meta
@@ -995,7 +1096,7 @@ class UniswapXResearchCollector:
         request_type: str = "DISCOVERY",
         timeout_s: float = 10.0,
     ) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
-        """Paces and performs a GET request, persisting verbatim raw response body."""
+        """Paces and performs a GET request, persisting verbatim raw response body and safe headers."""
         # Dual-limiter acquire: total <= 4.0 rps and per-stream limit
         self.total_limiter.acquire()
         if request_type == "DISCOVERY":
@@ -1009,6 +1110,9 @@ class UniswapXResearchCollector:
                 "cooldown_remaining_s": rem,
                 "skipped": True,
                 "url": url,
+                "query_filter": parse_query_filter(url),
+                "response_headers": {},
+                "response_time_ms": 0.0,
             }
 
         req = urllib.request.Request(
@@ -1028,8 +1132,10 @@ class UniswapXResearchCollector:
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 finished_epoch = time.time()
                 finished_iso = utc_iso_now()
+                response_time_ms = round((finished_epoch - started_epoch) * 1000, 2)
                 status = getattr(resp, "status", 200)
                 body_bytes = resp.read()
+                safe_headers = extract_safe_response_headers(getattr(resp, "headers", None))
 
                 parse_error = None
                 data = None
@@ -1047,7 +1153,10 @@ class UniswapXResearchCollector:
                 extra_meta = {
                     "started_epoch": started_epoch,
                     "finished_epoch": finished_epoch,
+                    "response_time_ms": response_time_ms,
+                    "response_headers": safe_headers,
                     "request_type": request_type,
+                    "query_filter": parse_query_filter(url),
                 }
                 if parse_error is not None:
                     extra_meta["parse_error"] = parse_error
@@ -1059,12 +1168,16 @@ class UniswapXResearchCollector:
                     started_iso=started_iso,
                     finished_iso=finished_iso,
                     extra_meta=extra_meta,
+                    response_headers=safe_headers,
+                    response_time_ms=response_time_ms,
                 )
                 return status, data, meta
         except urllib.error.HTTPError as e:
             finished_epoch = time.time()
             finished_iso = utc_iso_now()
+            response_time_ms = round((finished_epoch - started_epoch) * 1000, 2)
             status = e.code
+            safe_headers = extract_safe_response_headers(getattr(e, "headers", None))
             try:
                 body_bytes = e.read()
             except Exception:
@@ -1074,7 +1187,10 @@ class UniswapXResearchCollector:
             extra_meta = {
                 "started_epoch": started_epoch,
                 "finished_epoch": finished_epoch,
+                "response_time_ms": response_time_ms,
+                "response_headers": safe_headers,
                 "request_type": request_type,
+                "query_filter": parse_query_filter(url),
             }
 
             retry_after = e.headers.get("Retry-After") if e.headers else None
@@ -1100,11 +1216,14 @@ class UniswapXResearchCollector:
                 started_iso=started_iso,
                 finished_iso=finished_iso,
                 extra_meta=extra_meta,
+                response_headers=safe_headers,
+                response_time_ms=response_time_ms,
             )
             return status, None, meta
         except Exception as exc:
             finished_epoch = time.time()
             finished_iso = utc_iso_now()
+            response_time_ms = round((finished_epoch - started_epoch) * 1000, 2)
             self.total_polls += 1
             self.http_other_errors += 1
             meta = self._save_raw_response(
@@ -1116,10 +1235,15 @@ class UniswapXResearchCollector:
                 extra_meta={
                     "started_epoch": started_epoch,
                     "finished_epoch": finished_epoch,
+                    "response_time_ms": response_time_ms,
+                    "response_headers": {},
                     "request_type": request_type,
+                    "query_filter": parse_query_filter(url),
                     "error": type(exc).__name__,
                     "error_detail": str(exc),
                 },
+                response_headers={},
+                response_time_ms=response_time_ms,
             )
             return status, None, meta
 
@@ -1142,6 +1266,10 @@ class UniswapXResearchCollector:
         raw_orders = orders_payload.get("orders", []) if isinstance(orders_payload, dict) else []
         seen_epoch = float(poll_meta.get("finished_epoch", time.time()))
         events = []
+
+        q_filter = poll_meta.get("query_filter") or parse_query_filter(poll_meta.get("url", ""))
+        resp_headers = poll_meta.get("response_headers", {})
+        resp_time_ms = poll_meta.get("response_time_ms")
 
         for ord_dict in raw_orders:
             parsed = parse_api_order_record(ord_dict, seen_epoch)
@@ -1182,6 +1310,10 @@ class UniswapXResearchCollector:
                 "raw_http_status": poll_meta.get("status"),
                 "raw_sha256": poll_meta.get("sha256"),
                 "raw_content_length": poll_meta.get("content_length"),
+                "response_headers": resp_headers,
+                "response_time_ms": resp_time_ms,
+                "query_filter": q_filter,
+                "order_scope_type": "LATEST_OPEN_PAGE_ONLY",
                 "observation_epoch": seen_epoch,
                 "observation_iso": utc_iso_now(),
             }
@@ -1229,8 +1361,13 @@ class UniswapXResearchCollector:
             "http_429_count": self.http_429_count,
             "http_other_errors": self.http_other_errors,
             "unique_orders_discovered": len(self.discovered_orders),
-            "max_observation_gap_s": self.max_observation_gap_s,
+            "status_counts": self.get_status_counts(),
+            "query_filter": self.discovery_query_filter,
+            "discovery_api_url": self.orders_api_url,
+            "order_scope": self.get_order_scope(),
+            "network_coverage_accounting": cov,
             "coverage_accounting": cov,
+            "max_observation_gap_s": self.max_observation_gap_s,
             "dry_run": self.dry_run,
         }
         if extra_meta:
@@ -1312,8 +1449,18 @@ class UniswapXResearchCollector:
 
             if status == 200 and not parse_err:
                 if payload:
+                    orders_list = payload.get("orders", []) if isinstance(payload, dict) else []
+                    self.latest_discovery_order_count = len(orders_list)
+                    self.latest_discovery_meta = {
+                        "url": self.orders_api_url,
+                        "query_filter": parse_query_filter(self.orders_api_url),
+                        "page_orders_count": len(orders_list),
+                        "is_page_full": len(orders_list) >= 50,
+                    }
                     events = self.process_api_response(payload, meta)
                     self.append_events(events)
+                else:
+                    self.latest_discovery_order_count = 0
             elif status == 429:
                 rem = meta.get("cooldown_applied_s") or (self.cooldown_until_monotonic - time.monotonic())
                 if rem > 0:
