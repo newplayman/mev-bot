@@ -238,6 +238,7 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
                    "eth_usd_reference": str(eth_usd) if budget_basis == "USD_REFERENCE" else None,
                    "eth_usd_model": str(eth_usd) if budget_basis == "MODEL_USDG_USD_1" else None,
                    "budget_basis": budget_basis,
+                   "gas_limit_calibration_status": call_spec.get("gas_limit_calibration_status", "UNKNOWN"),
                    "real_usd_cost_status": call_spec.get("real_usd_cost_status", "REFERENCE_AVAILABLE"),
                    "usdg_usd_assumption": call_spec.get("usdg_usd_assumption"),
                    "from": signer.address,

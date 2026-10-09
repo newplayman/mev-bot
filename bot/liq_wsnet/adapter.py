@@ -153,6 +153,7 @@ class Adapter:
                   "contract_address": self.contract_address,
                   "requests": [request], "gas_limit": gas_limit,
                   "gas_price_wei": gas_price_wei,
+                  "gas_limit_calibration_status": getattr(self, "gas_calibration_status", "CALIBRATION_PENDING"),
                   "eth_usd": None if model_budget else str(eth_usd),
                   "eth_usd_model": str(eth_usd) if model_budget else None,
                   "worst_case_gas_usd": None if model_budget else str(worst),
@@ -270,6 +271,8 @@ def main() -> int:
     parser.add_argument("--contracts-config", type=Path,
                         default=Path(__file__).resolve().parents[2] / "config" / "contracts.toml")
     parser.add_argument("--gas-limit", type=int)
+    parser.add_argument("--gas-calibration-status", choices=("CALIBRATION_PENDING", "REVIEWED"),
+                        default="CALIBRATION_PENDING")
     parser.add_argument("--weth-usdg-fee-tier", type=int, default=100)
     parser.add_argument("--calls", type=Path, required=True)
     parser.add_argument("--events", type=Path, required=True)
@@ -308,6 +311,7 @@ def main() -> int:
                       args.intent_lookahead_seconds, args.quote_refresh_seconds,
                       morpho_provider, quote_provider, args.gas_limit, True)
     adapter.rpc_setup_error = rpc_error
+    adapter.gas_calibration_status = args.gas_calibration_status
     adapter.source_events = args.source_events
     adapter.run(args.duration_seconds, args.poll_seconds)
     return 0

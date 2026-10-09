@@ -280,6 +280,7 @@ def test_provider_quote_uses_labeled_model_budget_but_keeps_real_usd_unknown():
     intent, reason = adapter._build(event, position, quote)
     assert reason is None and intent is not None
     assert intent["budget_basis"] == "MODEL_USDG_USD_1"
+    assert intent["gas_limit_calibration_status"] == "CALIBRATION_PENDING"
     assert intent["real_usd_cost_status"] == "UNKNOWN"
     assert intent["eth_usd"] is None and intent["eth_usd_model"] == "2000"
     assert intent["worst_case_gas_usd"] is None

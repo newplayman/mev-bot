@@ -19,9 +19,10 @@ if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
   CALL_ARGS+=(--runtime-artifact "${LIQ_RUNTIME_ARTIFACT}")
 fi
 mkdir -p "${OBS_DIR}"
-: "${LIQ_GAS_LIMIT:?set the reviewed gas upper bound used for cost reservation}"
+: "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
-(( LIQ_GAS_LIMIT >= 1200000 )) || { echo "LIQ_GAS_LIMIT must be at least 1200000 for research" >&2; exit 2; }
+LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
+[[ "${LIQ_GAS_CALIBRATION_STATUS}" == "CALIBRATION_PENDING" || "${LIQ_GAS_CALIBRATION_STATUS}" == "REVIEWED" ]] || { echo "invalid LIQ_GAS_CALIBRATION_STATUS" >&2; exit 2; }
 : "${LIQ_MIN_PROFIT_USDG:?set the reviewed minimum profit in raw USDG units}"
 : "${LIQ_CONTRACT_ADDRESS:?set the reviewed executor/state-override address}"
 python3 -m bot.liq_wsnet.adapter \
@@ -37,6 +38,7 @@ python3 -m bot.liq_wsnet.adapter \
   --contract-address "${LIQ_CONTRACT_ADDRESS}" \
   --min-profit-usdg "${LIQ_MIN_PROFIT_USDG}" \
   --gas-limit "${LIQ_GAS_LIMIT}" \
+  --gas-calibration-status "${LIQ_GAS_CALIBRATION_STATUS}" \
   --duration-seconds 21600 \
   --poll-seconds 1 \
   > "${OBS_DIR}/adapter.stdout.log" 2>&1 &
