@@ -15,3 +15,5 @@
 | G-002b | 持续完成7日可定价净流入Top20/机制/竞争者 | codex gpt-6-luna medium + 只读机制协助medium | 最新INBOX明确要求Luna medium；本会话用户R-G04授权自有新文件完整重写，其余硬线保留 | gen/g002-money-fix | Transfer PID98853恢复同冻结窗（window/tokens SHA不变），日界PID98457；Morpho原1254响应二级核5925985全覆盖/61事件48tx18caller；Pocketguard 557d119c/00ae046c与7tests抽验通过；仅8候选资产，最终Top20/机制仍进行中 |
 
 R-G02 followup：Luna high独立gen/rg02-fallback-fix，worker7630fd7b验收至主树1b6365d2；20tests/二级4抽测通过。Alchemy官方已documented支持RHmainnet，当前缺RPC_RH_ALCHEMY_HTTP引用，disabled，等待用户仅提供引用。公共池继续。
+
+G002b范围修正：离线证实8资产遗漏64有价market资产；无address 100块probe成功且与原8内键一致。旧98853只本任务停止、raw与冻结SHA保留，Luna medium准备all_transfer模式同冻结window新run，未启动前不声称Top20完成。

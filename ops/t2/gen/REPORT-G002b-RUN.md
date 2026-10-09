@@ -20,3 +20,5 @@
 - 真实UTC日界二级已核7个午夜前后14原header timestamp、8日期切片合5925985块；SHA854fc3ca4fc3fe4bf96a6335a45804c5f10c28d2b904482b80ff69df35e0b366。
 - analyzer/event/daily指定新代码链已合入至b332e6ed；跳过旧错误G002代码和旧文档。二级实际fixture复跑确认未覆盖日UNKNOWN、跨token负值扣减、大整数精度、重叠去重，完整Top20仍待全窗。
 - 范围核验发现实质缺口：RH API4页348markets有163资产地址，8候选外156个（64有priceUsd）；T9观察923token、916在8外。8资产不能满足全链Top20，已派Luna做全Transfer小窗只读probe及完整范围修正，旧raw保留。
+- 全Transfer 100块probe实际1209日志/106 emitter，8外921日志/103 emitter，8内288键与原叶相同；raw SHA04e506cf91262c269889413fc9de310ba857b55c567f59f2f77cf0d657fbb23c。
+- 原8token PID98853仅本任务核身份后停止，原目录750000块/12.6561%保留；正修all_transfer同冻结窗独立run及动态资产分析，不复用8token覆盖充全链。
