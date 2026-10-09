@@ -121,3 +121,7 @@ R011B父另核三个init state SHA全部match manifest，且Linux旧int5 rh-engi
 
 | R012-SEND | 按一级B1-B5/M1-M3修三路bench | 新CLI luna-medium | R012明确资金路径medium；R013配置canonical用Chainstack分离官方host | liq/r012-send | PID94221/session3126，≤25min离线mock/无live命令，冻结后新独立luna复审；C2优先 |
 R011A：b4c0fc9e clean，父19HTTP200 bodySHA全match，原稿hostname/IP与RH连接限制断言由父修正后REPORT-R011-A-FEEDS.md可采。R011B：428ec659 clean，完整初始化/manifest 548.468MiB、strictTape无LiveRpc fallback已证，本地MachO source721可用，Linux仅int5源0a；未Ohio实际，R012优先暂停远端阶段。
+
+R012冻结17f539a8/code0df3cfb6：作者44modulePASS、全repo仅7%中止不算PASS；父真实HEAD/clean/source0258和2tests PASS。新独立CLI luna-medium PID97086/session12867/liq/r012-review，≤15min只offline mock，不生成live命令，复核B/M及公平warm/invalid/跨run预算；C2优先。
+
+R012首独立FAIL后同级返修：ee99e1c9/ae4f8ec4 clean，作者38小suitePASS；新独立luna-medium PID5117/session83176，liq/r012-review-final，核旧44项与新增反例，≤15min/零网络。R015冻结C2/L1，R014收口A不采购。

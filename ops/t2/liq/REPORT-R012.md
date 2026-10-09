@@ -1,7 +1,16 @@
-[BLOCKED] R012按一级审查返修已派新luna medium；等待冻结与新独立复审。
-- 基线91e90f4d：旧C两次独立失败后的journal修复仅作代码复用，未现场放行；当前执行器严格按R012 medium。
-- 新CLI PID94221/session3126，branch liq/r012-send，SPEC=T001/R012-SEND-SPEC.md；只离线mock、零网络/零真签名，不生成用户live命令。
-- B1 gas估算/L1分量；B2窄LOSS_ACK；B3canonical发送host冲突及>5msINVALID；B4持久跨run账本；B5只读preflight-only；M1持久warm连接/M2hex文本key/M3受控缺字段均待冻结实际tests。
-- R013：新块Chainstack、call官方、Alchemy兜底；canonical配置用Chainstack且code仍校验hostconflict；本轮不读取真实endpoint值或env。
-- 完成后另开全新独立luna复审，记录B/M逐条commit与test名。现场preflight命令由一级之后交用户，目前不输出live命令。
-- 优先级C2原窗16:38实际审计/16:45截止 > R012 > R011A/B；不会为返修延长或重启C2。
+[BLOCKED] R012首独立审未通过；同级返修ee99e1c9已交，新的独立luna-medium复审中。
+- code 0df3cfb6d9b0b657f3ca558a07acef7daa96445e；report HEAD17f539a8 clean；下列每B/M代码均在同commit，不代表现场READY。
+- B1：estimateGas+margin/hardcap、L/L+1、扣L1分量验gas；test_b1_estimated_gas_margin_is_bounded_and_receipt_accounts_l1。
+- B2：窄LOSS_ACK/其他UNKNOWN；test_b2_only_explicit_deduplication_errors_are_loss_ack、test_b2_ambiguous_and_unlisted_errors_remain_unknown。
+- B3：canonical发送host:port冲突拒绝；test_b3_canonical_host_port_conflict_rejected（父实际PASS）；R013 canonical配置Chainstack，真实值尚未知。
+- B4：intent/hash/fsync/累计费用及未结nonce；test_midrun_unknown_keeps_prior_winner_and_current_nonce_hashes、test_pending_pair_is_fsynced_before_route_calls_and_settled_journal_can_continue。
+- B5：只读--preflight-only在key读前退出；test_b5_preflight_checks_only_read_metadata_and_never_loads_key（父实际PASS）。
+- M1：持久HTTPS/预热复用/等待与重连INVALID；test_http_429_read_retries_bounded_but_send_is_never_retried；完整暖连接及>5ms样本判定由独立审者复验。
+- M2：文本hex key严格校验/脱敏；test_m2_key_text_validation_is_strict_and_redacted（全mock，未读真key）。
+- M3：缺receipt字段受控UNKNOWN+journal；test_m3_missing_required_receipt_fields_are_gate_errors、test_missing_receipt_block_hash_is_controlled_unknown_with_journal。
+- 作者限定4测试文件44 passed，stdout SHA c7665ea7ababfe3fe49bc5230aaf2822cbfa229f4d9b4d72d339fb8824dbf184；全仓仅7%中止，不算全仓通过。
+- runner SHA0258e89b21795c6f8c08fbbc0e9585be80778df83c4716e29883c522bb7c9d92；父核HEAD/clean/SHA以及上述2tests→2 passed in 0.18s。
+- 首审B3/B4/B5/M1不足；父实证否定“未SETTLED可重开”的误报，确认败方route未计参与数；返修须逐项复验。
+- 返修HEAD ae4f8ec4 clean、runner SHA d5f0caabada0b384a7f4b0463f52835b691ff82355ed19c6fb4c8689ab186c14；作者38项3模块PASS，旧44项4模块回归由新审者核实。
+- 新独立CLI luna-medium PID5117/session83176，liq/r012-review-final；T001/R012-REVIEW-FINAL-SPEC.md，≤15min，尚未合入。
+- R015已冻结L1/C2；本项0网络/0真钥签名/0现场预飞，不生成用户live命令。
