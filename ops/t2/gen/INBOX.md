@@ -55,3 +55,13 @@ G-001 到 G-005 **立即同时派发**，每项一个三级 agy 执行器、一�
 4. 不变的硬线：不连接 RH 官方 sequencer feed，也不使用任何 websocket feed，直到 2026-10-15 14:33Z；不用代理或换 IP 来绕过限额。
 5. L1 实盘路径（Ohio 机）仍以官方 RPC 为主，不和研究线抢官方端点的额度。
 
+
+## G-006（一级，加急，2026-10-09 ~10:20Z）：Ethereum 上 3 个 MODT 预言机的主备偏离 ≈1.54–1.57%，超过 0.5% 的 challenge 阈值
+预言机：0x9F983115741D0F7F2EAE07831415057AD3de34d2、0xD08d519D6e91575C4e7AE1e49bd54da369521c0e、0xecE51FE8f29a514441fB5D414faD449482eAA3c1。请在 2 小时内用只读方式回答：
+1. 先核实这是不是监视器伪影：用独立的 eth_call 复核主价、备价、偏离的分母，以及 `isChallenged` 等状态；确认偏离已经持续了多久。
+2. 这 3 个预言机分别对应哪些 Morpho 市场？各自的借款规模？
+3. 如果切换到备价，有多少仓位、多少 USD 会变得可清算？清算人的毛利大约多少？
+4. 按源码核实整个流程：`challenge()` 和 `acceptChallenge()` 是否任何人都能调用？谁来付押金或 gas？时间锁有多长？到期后偏离必须仍超阈值才能接受吗？"accept + liquidate 在同一笔交易里完成"是否可行？
+5. 有没有人已经 challenge 过，或者正在准备？
+产出：`docs/onchain-research/gen/G006_MODT_ETH_DEVIATION_CN.md`（≤40 行）。结论分三种：值得准备 / 无利可图 / 伪影。
+只读，不发交易。执行器用 luna medium（加急，跳过 agy）。

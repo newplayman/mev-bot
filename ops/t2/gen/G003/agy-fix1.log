@@ -1,0 +1,46 @@
+已完成针对 G-003 首次交付被拒原因的 5 项核心修正。修改已在独立工作树 `wt-gen-g003-fix`、分支 `gen/g003-bounty-fix` 下提交，未合并父分支，无遗留后台任务。
+
+### 1. 修正项落实情况
+
+1. **整体裁决变更为 `INSUFFICIENT_EVIDENCE`**：
+   - 移除了所有“全网不存在/全局证伪/建议终止研究”等过度主张。
+   - 明确指出覆盖分母：仅核验了 3 个特定函数（`Staking.rebase`, `Distributor.distribute`, `TWAP.checkpoint`）与 1 个借贷预言机 feed，不能推论全网无 public bounty。
+   - 提出了可推翻当前裁决的廉价下一步测试（例如扫描全网近 10,000 区块内包含调用者资金返还的收据日志，或开盘时段并发采集 CEX vs DEX 真实深度）。
+
+2. **完整地址与交易哈希清单，报告严格 ≤40 行**：
+   - [G003_BOUNTY_OPEN_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003-fix/docs/onchain-research/gen/G003_BOUNTY_OPEN_CN.md)（25 行）与 [G003_WORKER_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003-fix/docs/onchain-research/gen/G003_WORKER_CN.md)（24 行）均低于 40 行限制。
+   - 包含完整的 42 位合约地址与 66 位交易哈希，严格区分静态字节码推断与采样收据事实；
+   - 明确标注：单一样本无 Transfer 不等于证明无 native/internal/minted 奖励，未开源合约标记为 `UNKNOWN` 语义；
+   - 验证 Distributor 的 caller guard 采用可复现字节码路径（PC `0x605-0x634`: `CALLER(0x33)` + `PUSH32` Staking + `EQ` + `JUMPI`）；
+   - 删除了所有关于捕获 EVM trace 的不实陈述。
+
+3. **重构脚本与单测，保留外部测试文件**：
+   - 重构 [gen_g003_audit.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003-fix/tools/onchain_research/gen_g003_audit.py)：移除硬编码赏金伪自动化断言，改为显式结构化静态推断与样本事实；
+   - 重构 [gen_g003_test.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003-fix/tools/onchain_research/gen_g003_test.py)：测试实际的 UTC 时间解析、周末跨度解析、价格单位换算（`1e8` -> USD）与字节码 guard 逻辑，不预设字面推论；
+   - 测试文件保留在命名目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/fix1/`，未配置任何自动删除。
+
+4. **场所覆盖界限明确与未验证线索标注**：
+   - Morpho Blue 标记为已实核抵押品预言机参数（非 AMM 交易场所）；
+   - Uniswap V2/V3/V4、Ramses 以及 Rialto Router（`0xc94135b63772b91d79d0a2daab2a8801f32359bd`）明确标注为未验证线索（Unverified Leads）；
+   - 确认在缺乏同期外部真实成交价的情况下不做开盘价差对比；明确预言机更新时间本身不是可交易优势（not tradable edge）。
+
+5. **实际执行窄带测试与 CLI 并外部保留 stdout**：
+   - 单元测试运行：4 tests passed；
+   - CLI 针对保留的 `feed_nvda.jsonl`（120 轮真实记录）与证据目录成功运行；
+   - stdout 完整保存在外部目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/fix1/`。
+
+---
+
+### 2. 执行输出与提交信息
+
+- **Git Commit SHA**：`7ac355e0b05565922439fc6f05b8a25d5bb1b220`
+- **提交信息**：`research(gen-g003): scope bounty audit to partial evidence with INSUFFICIENT_EVIDENCE verdict`
+- **单测输出（4/4 Passed）**：
+  ```
+  Ran 4 tests in 0.002s
+  OK
+  ```
+- **保留数据与标准输出文件**：
+  - `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/fix1/retained_test_feed_sample.jsonl`
+  - `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/fix1/gen_g003_test.stdout`
+  - `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/fix1/gen_g003_audit.stdout`

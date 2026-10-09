@@ -1,0 +1,12 @@
+[DONE] G-003 限定范围研究交付并验收；判定证据不足。
+- 最终SHA 7ac355e0b05565922439fc6f05b8a25d5bb1b220存在；独立worker git status为空；已合入本线。
+- 报告 docs/onchain-research/gen/G003_BOUNTY_OPEN_CN.md（25行）；脚本gen_g003_audit.py及测试gen_g003_test.py。
+- 范围：3个函数、1个NVDA feed；其他交易场所仅未验证线索，不能宣称全链不存在。
+- 样本TWAP receipt实际tx=0x7312cd22951a85bb19d9c18ef4adb3f3d04d4761ed26ae0d46e771f39043b1fe，status0x1，gasUsed48490，logs1。
+- 未捕获EVM trace；通用调用者奖励UNKNOWN，静态字节码权限推断与真实收据观察已分开。
+- worker完整4tests OK输出：外置gen/g003/fix1/gen_g003_test.stdout。
+- 二级实际复跑test_feed_parsing_and_unit_conversion与test_caller_guard_bytecode_validator：Ran2tests，OK。
+- 二级抽测证据：外置gen/g003/fix1/t2_spotcheck.stdout；原始字节码/收据位于gen/g003。
+- 原稿全局证伪/硬编码镜像测试已退回修正；最终测试无删除，保留外置输入。
+- 下一便宜测试：扩大近期协议向caller转账的收据筛查；开盘历史可交易价差仍UNKNOWN。
+- 未决：非穷尽覆盖、缺完整源码与匹配同期场所报价。无待批事项，未运行实盘或新常驻进程。

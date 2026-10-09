@@ -1,4 +1,4 @@
-[ESCALATE] C1证据：060d最终runtime完成5个不同历史借款人的真实本地fork清算callback回放；健康早退目标≤50k实测未达，已量化并交一级处理。
+[DONE] C1按一级R005通过：060d最终runtime五笔真实fork成功；健康早退实测287472gas，50k目标已豁免，保持runtime。
 工作树 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-contract`，分支 `liq/l1-contract`，HEAD `7115d4e5dba1a9041ffcf209e1d506dedd18dd69`，clean；合约冻结SHA `060d0fd44c9af6b5b91b12bbb6ec64dd6d7d9962`。新增两项scripts用于外置历史回放及本地RPC限速。
 合约源码SHA256 `8e940bd5677afd4a4858c61be373c92e6aec936a238dbb92b0db306aff37532c`；artifact `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-contract/liq-foundry/build/LiqWsNet.sol/LiqWsNet.json` SHA `a33792c06602d0c53558125a107a5db9a41b0a1fe0f91c76af906dcfa085ddaa`；runtime SHA `3241ceb81bca02c006f73a94b5977600e69103bb8b08143d5654de2417bbbf8f`。
 ABI `liquidate(((address,address,address,address,uint256),address,uint256,uint256,uint256)[])` selector `0x12724043`，ABI SHA256 `3f07828fc1a6f4a78bc1d9c4c6e150bd7df037190096330e16905782078ef059`。Storage owner slot0、executor mapping slot1、count slot2、reentrancy lock slot3，无immutable owner。
@@ -16,3 +16,4 @@ B82994739，gas770833，USDG净增441255539（1755087456 + 998089553 − repay 2
 trace子调用gas：Oracle price 230769、Morpho position 5045、market 6929、IRM borrowRateView 5356；同语义有债健康检查必须保留这些真实读取，测值无法达到50k。若先读position并仅对borrowShares=0提前返回，按此trace可省约243054，估算总gas约44418；这只适用于零债务，不代表有债健康仓位，尚未改runtime/未冒称实测。
 代理累计1373个Pocket只读RPC请求，均HTTP200/无429；限速按请求start_clock最小间隔0.334s，实测样本最小0.493s；调用eth_sendTransaction被本地allowlist以400拒绝，未转发。完整请求日志 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/l1-contract-T001/rpc-proxy-pocket-check.jsonl` SHA `c98f6a8c36a7b9dd71492a5eb65387d2f663889480d8a6f35e4a22a1f88f7b89`。
 源代码与runtime保持060d冻结版供timer/C2复核；实际healthy gas目标未达已提交一级决定，不通过弱化oracle健康判断规避。原始receipt/trace/block、runner stdout及归档响应均保留外置盘 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/`。
+R005一级已接受C1五笔并豁免50k目标；跳变≤4/漂移≤15/每日$2，首日实盘实际gas单价再校准；C2/C3仍待，未放行真钱。

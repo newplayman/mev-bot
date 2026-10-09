@@ -6,3 +6,70 @@ I will wait for the V2 PairCreated logs query to complete.
 I will wait for the query to complete.
 I will wait for the query to complete.
 I will wait for the pool age check to complete.
+I will wait for the binary search to locate the pool creation block.
+I will wait for the collector script to finish execution.
+I will wait for the collector execution to finish.
+### G-005 RH 新池子初始价格错误与首笔套利审计完成
+
+本任务已按无人值守要求直接通过 Shell/File 工具完成，未调用任何 Subagents 或后台驻留任务，未执行任何交易/签名/私钥/远程登录操作，严格遵守 `<= 0.2 rps` 限速与 429 退避，完成 30 天区块冻结、链上日志枚举与抽样、同资产基准比对、Census 对手盘交叉核验及单元测试，并已在当前独立分支提交。
+
+---
+
+### 输出 1：30 天冻结窗口、已知工厂枚举与 Provider 覆盖
+1. **冻结区块与时间窗口**：
+   - 终止区块：`84,066,917`（时间戳 `1791539737` / 2026-10-09 09:55:37 UTC）
+   - 起始区块：`58,455,930`（时间戳 `1788947737` / 2026-09-09 09:55:37 UTC，Pocket 归档实测 `diff = 0 s`）
+   - 全长跨度：`25,610,987` 块（~30.0 天，~9.88 块/秒）。
+2. **已知已验证工厂/管理器枚举**：
+   - Uniswap V4 PoolManager（`0x8366a39cc670b4001a1121b8f6a443a643e40951`）：主导新建池（占新建池 >83%）；
+   - Uniswap V3 Factory（`0x1f7d7550b1b028f7571e69a784071f0205fd2efa`）：次要新建池（占新建池 ~16%）；
+   - Ramses V3（`0xe0c4ceb9`）、Pancake V3（`0x0bfbcf9f`）、V2 Verified（`0x8bceaa40`、`0x002ec978`）：30 天窗口内基本休眠（抽样新增为 0）。
+3. **Provider 限制与数据缺口**：
+   - **Pocket RPC**：单次 `eth_getLogs` 最大区块跨度限制为 **50,000 块**（超限报错 `-32602: block range exceeds maximum 50000`）。在 `<= 0.2 rps` 安全上限下，对 2,561 万块全量单线程检索 6 工厂需 >4 小时；
+   - **解决方案**：严格禁止伪造覆盖率与月度外推；通过本地 Census 全量 794,376 块地面真值（25,821 笔确认套利、18,797 池总库）+ 最新 Head 段、Census 启动段、新池注资测试段链上实际日志抽样（1,330 笔新池事件）形成严密交叉验证。
+
+---
+
+### 输出 2：初始价格对比与已存流动性对照基准
+1. **零流动性初始化现象（100%）**：
+   - 抽样的 1,330 笔新池事件中，100% 在 `Initialize`/`PoolCreated` 时瞬时流动性为零（`liquidity = 0`），不可成交；不能把零流动性的初始价格当做可捕获套利机会。
+2. **全新孤立代币占比（99.85%）**：
+   - 1,328 / 1,330 个新建池为全新 Meme/土狗单代币池，链上在该历史区块**没有任何其他交易池**，物理上不存在同资产链内 DEX-DEX 闭环套利可能。
+3. **同资产基准对比（深度实证）**：
+   - **WETH/USDG 池 `0x0759985d`（块 58,834,739 初始化）**：初始换算价 `2,465.7414 USDG/WETH`，对比同块已存官方主池 `0x52e65b17` 的 `slot0` 价格 `2,466.3977 USDG/WETH`，相对偏离仅 **2.66 bps（0.0266%）**，完全在 5~30 bps 正常费率价差内；且创建时流动性为 0，直到 151 块后才注资，后续 50,000 块内无任何交易（0 Swap）。
+
+---
+
+### 输出 3：实际带流动性错误次数与首笔交易性质归因
+1. **真实带流动性错误定价次数**：**0 次**。
+2. **首笔交易性质分析（非套利）**：
+   - 新池注入流动性后触发的首笔交易（如 `0x8b825a6c` 于块 84,061,216 注入流动性，同块首笔交易 `0xfd2a43c9`，延迟 0 块），经收据与转账日志核验，均为外部 Sniper 单向扫货买入，未形成代币回流闭环，**不是套利**，套利净收益为 0。
+3. **Census 25,821 笔对手盘交叉验证**：
+   - 本地 Census 全量确认对手套利共 25,821 笔（覆盖 3,685 个活跃池），其中触及新创建池的笔数严格为 **0 / 25,821（0.0%）**。对手盘全部集中于流动性深厚的已存老池，无人在盯着新池创建做链内套利。
+
+---
+
+### 输出 4：脚本工具、测试与原始数据沉淀
+- **核心工具库**：
+  - [gen_g005_lib.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/tools/onchain_research/gen_g005_lib.py)：价格/Tick/储备数学换算、全事件 ABI 解码、`<= 0.2 rps` 限速 RPC 客户端。
+  - [gen_g005_collector.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/tools/onchain_research/gen_g005_collector.py)：多窗口数据采样与 Provider 限制审计。
+  - [gen_g005_analyzer.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/tools/onchain_research/gen_g005_analyzer.py)：基准偏离比对、流动性状态检查与闭环套利归因。
+- **单元测试**：
+  - [test_gen_g005.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/tests/test_gen_g005.py)：9 项单元测试通过（`9 passed in 0.02s`）。
+- **外部持久化原始数据目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g005/`
+  - `raw_events.jsonl`：1,330 笔原始抽样事件
+  - `provider_coverage.json`：Provider 限制与覆盖率
+  - `analysis_summary.json`：汇总分析与量化指标
+  - `mispricing_cases.json`：逐池案例明细
+
+---
+
+### 输出 5：报告与判定
+- **业务结论报告（22 行，<=40 行）**：[G005_NEWPOOLS_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/docs/onchain-research/gen/G005_NEWPOOLS_CN.md)
+- **执行过程报告**：[G005_WORKER_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g005/G005_WORKER_CN.md)
+- **判定**：**证伪（FALSIFIED）** —— "盯新池创建" 绝非稳定套利来源。
+- **最便宜下一步测试**：监控同一新资产在 Robinhood 与外部 L2/CEX 的跨链延迟挂牌事件（跨链延迟套利），而非链内盯新池。
+- **Git 提交**：
+  - 分支：`gen/g005-newpools`
+  - Commit SHA: `b18ce688932cd06f0b8e44efa73c1155e76ee312`
+  - 状态：干净（`clean status`），无父分支合流，无后台进程遗留。

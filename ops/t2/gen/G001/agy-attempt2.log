@@ -3,3 +3,5 @@ I am currently scanning all candidate oracle contracts across chains using the e
 I am monitoring the candidate scan on Base (8453). It is about to finish.
 Waiting for candidate scan to complete.
 Waiting for the background scan process to finish.
+error: agent executor error: generating and executing: Error 0, Message: Remote end closed connection without response, Status: , Details: [] (response may be truncated)
+AGY_ERROR: {"short_error":"agent executor error: generating and executing: Error 0, Message: Remote end closed connection without response, Status: , Details: []","status":"UNKNOWN","error_code":2,"code_kind":"grpc","retryable":false,"error_id":"8e068935-7f7a-4148-a474-e7faae804759-167"}

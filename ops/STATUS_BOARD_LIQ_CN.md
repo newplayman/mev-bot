@@ -17,3 +17,5 @@
 | 2026-10-09 09:57Z | t2-liq | [BLOCKED] C2高档初版独立review发现clock生产缺口，追加修复后重开6h；C3授权/回执/池退避review未过；C1最终3/5继续，最新ETA已更新，未放行真钱 |
 | 2026-10-09 10:04Z | t2-liq | [BLOCKED] M7最终合约第四receipt父核成功4/5；C2 20df父抽2PASS/独立3PASS，逐次clock绑定待补；C3离线授权/receipt修复中，L2实际16轮628请求0次429 |
 | 2026-10-09 10:06Z | t2-liq | [ESCALATE] C1最终060d五笔fork成功；真实healthy早退287472gas，Oracle单独230769已超50k目标，请一级裁决目标差距；runtime不改，C2/C3继续 |
+| 2026-10-09 10:13Z | t2-liq | [ESCALATE] 新C3独立审查执行器Delete+Add更新报告违反禁删，已停止；a306历史审查从实际工具输出重构归档；代码未变，C2 clock只读smoke/C3准备继续 |
+| 2026-10-09 10:19Z | t2-liq | [DONE] R005一级接受C1五笔/豁免50k，runtime不改；跳变≤4/漂移≤15/日$2；C2真实clock32样本smoke进行中，完整C3 CLI零发送续作 |
