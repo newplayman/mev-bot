@@ -415,6 +415,36 @@
           "max_range": 2000
         }
       ]
+    },
+    "1329": {
+      "name": "sei",
+      "llama": "sei",
+      "native_price": "coingecko:sei-network",
+      "native_symbol": "SEI",
+      "block_time_s": 0.45,
+      "endpoints": [
+        {
+          "alias": "sei_swiftnodes",
+          "url": "https://rpc.swiftnodes.io/rpc/sei",
+          "tier": 0,
+          "rps": 1,
+          "max_range": 1000
+        },
+        {
+          "alias": "sei_official",
+          "url": "https://evm-rpc.sei-apis.com",
+          "tier": 0,
+          "rps": 0.5,
+          "max_range": 500
+        },
+        {
+          "alias": "sei_stakeme",
+          "url": "https://sei-evm-rpc.stakeme.pro",
+          "tier": 0,
+          "rps": 0.5,
+          "max_range": 500
+        }
+      ]
     }
   },
   "_doc_t2c": "T2c added chains (public tier0 only, getlogs_ok from t2a_chains.json). Arc 5042 and World Chain 480 BLOCKED_RPC (no getlogs_ok endpoint without embedded key). native_price null = UNKNOWN USD gas. No blockscout -> run with --no-competition."
