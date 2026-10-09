@@ -19,6 +19,7 @@ pub enum MockServerResponse {
     EchoHash,
     FixedJson(String),
     HttpStatus(u16, String),
+    HttpRedirect(String),
 }
 
 #[derive(Clone)]
@@ -30,6 +31,7 @@ struct MockServerShared {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    response_delay_ms: Arc<AtomicU64>,
     disconnect_clients: Arc<AtomicBool>,
     close_idle_ms: Arc<AtomicU64>,
     response_delay_ms: Arc<AtomicU64>,
@@ -45,6 +47,8 @@ pub struct MockTlsServer {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    response_delay_ms: Arc<AtomicU64>,
+    certificate_der: Vec<u8>,
     disconnect_clients: Arc<AtomicBool>,
     close_idle_ms: Arc<AtomicU64>,
     response_delay_ms: Arc<AtomicU64>,
@@ -63,6 +67,7 @@ impl MockTlsServer {
         let key_pair = rcgen::KeyPair::generate().unwrap();
         let cert = params.self_signed(&key_pair).unwrap();
         let cert_der = CertificateDer::from(cert.der().to_vec());
+        let certificate_der = cert_der.as_ref().to_vec();
         let key_der = PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
         // 2. Server config
@@ -92,6 +97,7 @@ impl MockTlsServer {
         let tx_hash_map = Arc::new(Mutex::new(HashMap::new()));
         let shutdown = Arc::new(AtomicBool::new(false));
         let response_mode = Arc::new(Mutex::new(MockServerResponse::EchoHash));
+        let response_delay_ms = Arc::new(AtomicU64::new(0));
         let disconnect_clients = Arc::new(AtomicBool::new(false));
         let close_idle_ms = Arc::new(AtomicU64::new(0));
         let response_delay_ms = Arc::new(AtomicU64::new(0));
@@ -104,6 +110,7 @@ impl MockTlsServer {
             tx_hash_map: tx_hash_map.clone(),
             shutdown: shutdown.clone(),
             response_mode: response_mode.clone(),
+            response_delay_ms: response_delay_ms.clone(),
             disconnect_clients: disconnect_clients.clone(),
             close_idle_ms: close_idle_ms.clone(),
             response_delay_ms: response_delay_ms.clone(),
@@ -147,6 +154,8 @@ impl MockTlsServer {
             tx_hash_map,
             shutdown,
             response_mode,
+            response_delay_ms,
+            certificate_der,
             disconnect_clients,
             close_idle_ms,
             response_delay_ms,
@@ -176,6 +185,10 @@ impl MockTlsServer {
         self.client_config.clone()
     }
 
+    pub fn certificate_der_for_test(&self) -> Vec<u8> {
+        self.certificate_der.clone()
+    }
+
     pub fn handshake_count(&self) -> usize {
         self.handshake_count.load(Ordering::SeqCst)
     }
@@ -190,6 +203,11 @@ impl MockTlsServer {
 
     pub fn set_response_mode(&self, mode: MockServerResponse) {
         *self.response_mode.lock().unwrap() = mode;
+    }
+
+    pub fn set_response_delay_for_test(&self, delay: Duration) {
+        self.response_delay_ms
+            .store(delay.as_millis() as u64, Ordering::SeqCst);
     }
 
     pub fn set_disconnect_clients(&self, disconnect: bool) {
@@ -320,11 +338,14 @@ fn handle_client(mut stream: TcpStream, shared: MockServerShared) {
                 shared.request_count.fetch_add(1, Ordering::SeqCst);
 
                 // Prepare HTTP response
-                let (status, resp_body) = {
+                let (status, resp_body, location) = {
                     let mode = shared.response_mode.lock().unwrap().clone();
                     match mode {
-                        MockServerResponse::HttpStatus(status, body) => (status, body),
-                        MockServerResponse::FixedJson(body) => (200, body),
+                        MockServerResponse::HttpStatus(status, body) => (status, body, None),
+                        MockServerResponse::FixedJson(body) => (200, body, None),
+                        MockServerResponse::HttpRedirect(location) => {
+                            (302, "redirect".to_string(), Some(location))
+                        }
                         MockServerResponse::EchoHash => {
                             let body_bytes = &req_bytes[pos..total_len];
                             let body_json: Value =
@@ -372,6 +393,7 @@ fn handle_client(mut stream: TcpStream, shared: MockServerShared) {
                                         r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#,
                                         req_id_str, tx_hash
                                     ),
+                                    None,
                                 )
                             } else {
                                 let err_msg = format!(
@@ -384,6 +406,7 @@ fn handle_client(mut stream: TcpStream, shared: MockServerShared) {
                                         r#"{{"jsonrpc":"2.0","id":{},"error":{{"code":-32601,"message":"{}"}}}}"#,
                                         req_id_str, err_msg
                                     ),
+                                    None,
                                 )
                             }
                         }
@@ -394,12 +417,21 @@ fn handle_client(mut stream: TcpStream, shared: MockServerShared) {
                     thread::sleep(Duration::from_millis(delay_ms));
                 }
 
+                let location_header = location
+                    .map(|location| format!("Location: {}\r\n", location))
+                    .unwrap_or_default();
                 let resp_str = format!(
-                    "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                    "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{}Connection: keep-alive\r\n\r\n{}",
                     status,
                     resp_body.len(),
+                    location_header,
                     resp_body
                 );
+
+                let delay_ms = shared.response_delay_ms.load(Ordering::Relaxed);
+                if delay_ms > 0 {
+                    thread::sleep(Duration::from_millis(delay_ms));
+                }
 
                 {
                     let mut writer = tls.writer();

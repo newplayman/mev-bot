@@ -1,13 +1,25 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
+<<<<<<< HEAD
 use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
 use crate::observation::{SendObservation, SendObserver, SendStage};
+=======
+#[cfg(feature = "test-mock")]
+use crate::broadcast::BroadcastConfig;
+#[cfg(any(feature = "live", feature = "test-mock"))]
+use crate::broadcast::{BroadcastConfigError, ParallelBroadcaster};
+use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
 use crate::types::{HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx};
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender as MpscSender, channel};
+<<<<<<< HEAD
 use std::sync::{Arc, Mutex, OnceLock};
+=======
+use std::sync::{Arc, Mutex};
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -85,7 +97,12 @@ pub struct Sender {
     shutdown: Arc<AtomicBool>,
     reconnect_counter: Arc<AtomicU64>,
     keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
+<<<<<<< HEAD
     observer: Arc<OnceLock<Arc<SendObserver>>>,
+=======
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    parallel_broadcast: Option<ParallelBroadcaster>,
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
@@ -315,7 +332,12 @@ impl Sender {
             shutdown,
             reconnect_counter,
             keep_alive_stats,
+<<<<<<< HEAD
             observer,
+=======
+            #[cfg(any(feature = "live", feature = "test-mock"))]
+            parallel_broadcast: None,
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
             _worker_threads: worker_threads,
         })
     }
@@ -376,6 +398,44 @@ impl Sender {
     /// Access to the last built request bytes for audit/testing.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
         self.last_built_bytes.lock().unwrap().clone()
+    }
+
+    /// Enables the explicitly configured multi-endpoint route. The default
+    /// sender leaves this unset and follows the original ALLOWED_HOST socket
+    /// path. Constructing workers performs no endpoint network requests.
+    #[cfg(feature = "live")]
+    pub fn enable_parallel_broadcast(
+        &mut self,
+        config: crate::broadcast::BroadcastPreparedConfig,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new(config));
+        Ok(())
+    }
+
+    /// Loopback TLS-root injection for offline sender tests only.
+    #[cfg(feature = "test-mock")]
+    pub fn enable_parallel_broadcast_test(
+        &mut self,
+        config: BroadcastConfig,
+        roots: Vec<Vec<u8>>,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new_test_mock(config, roots)?);
+        Ok(())
+    }
+
+    /// Sanitized observations from the configured endpoint workers.
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    pub fn broadcast_observations(&self) -> Vec<crate::broadcast::EndpointObservation> {
+        self.parallel_broadcast
+            .as_ref()
+            .map(ParallelBroadcaster::observations)
+            .unwrap_or_default()
     }
 
     /// Returns the number of background reconnection events performed by the maintenance thread.
@@ -537,6 +597,40 @@ impl Sender {
             return Err(SendError::Refused(
                 "missing CLI confirmation flag in live mode".to_string(),
             ));
+<<<<<<< HEAD
+=======
+        }
+
+        // The opt-in route keeps the exact permit, arm, confirmation, halt,
+        // and shutdown choke-point checks above. It sends the same signed
+        // JSON-RPC body and returns only after a matching acceptance response.
+        #[cfg(any(feature = "live", feature = "test-mock"))]
+        if let Some(broadcaster) = &self.parallel_broadcast {
+            if permit.shutdown_requested() {
+                return Err(SendError::Refused(
+                    "shutdown requested before transaction broadcast".to_string(),
+                ));
+            }
+            *self.last_built_bytes.lock().unwrap() = json_body.as_bytes().to_vec();
+            return match broadcaster.broadcast(json_body, &tx.tx_hash, req_id) {
+                Ok((endpoint_idx, payload_bytes, latency_ns)) => Ok(SendOutcome {
+                    order_id: tx.order_id.clone(),
+                    tx_hash: tx.tx_hash.clone(),
+                    bytes_written: 0,
+                    latency_ns,
+                    // No pre-warmed socket slot was used; report endpoint
+                    // identity separately and retain the legacy field shape.
+                    connection_idx: 0,
+                    broadcast_endpoint_idx: Some(endpoint_idx),
+                    payload_bytes: Some(payload_bytes),
+                }),
+                Err(reason) => {
+                    self.halted
+                        .trip("parallel broadcast failed; transaction outcome is ambiguous");
+                    Err(SendError::BroadcastAmbiguous(reason))
+                }
+            };
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
         }
 
         // 6. Select a healthy pre-warmed connection without inline reconnect
@@ -584,7 +678,10 @@ impl Sender {
         let mut conn_guard = conn_arc
             .lock()
             .map_err(|_| SendError::Transport("failed to acquire connection lock".to_string()))?;
+<<<<<<< HEAD
         let lock_acquired_at = self.observation_timestamp();
+=======
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
 
         let conn = match conn_guard.as_mut() {
             Some(c) if c.is_healthy() => c,
@@ -698,6 +795,8 @@ impl Sender {
             bytes_written,
             latency_ns,
             connection_idx: conn_idx,
+            broadcast_endpoint_idx: None,
+            payload_bytes: None,
         })
     }
 
@@ -795,6 +894,7 @@ fn run_reader_loop(
 
                 match conn.read_http_response() {
                     Ok((status, body)) => {
+<<<<<<< HEAD
                         let response_completed_at = observation_timestamp(&observer);
                         emit_reader_observation(
                             &observer,
@@ -842,6 +942,10 @@ fn run_reader_loop(
                                 classified_at,
                             );
                         }
+=======
+                        let classification =
+                            crate::classify::classify_response(status, &body, &item.tx_hash);
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
                         if classification.should_halt() {
                             let snippet: String = body.chars().take(200).collect();
                             halted.trip(&format!(
@@ -971,6 +1075,7 @@ fn run_maintenance_loop(params: MaintenanceParams) {
 
             if needs_reconnect {
                 // Re-establish OFF the hot path with a fresh TLS handshake
+<<<<<<< HEAD
                 if let Ok(new_conn) = PreWarmedConnection::connect(
                     addr,
                     &host,
@@ -978,6 +1083,11 @@ fn run_maintenance_loop(params: MaintenanceParams) {
                     idx,
                     reconnect_counter.load(Ordering::Relaxed).saturating_add(1),
                 ) && let Ok(mut guard) = conn_arc.lock()
+=======
+                if let Ok(new_conn) =
+                    PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
+                    && let Ok(mut guard) = conn_arc.lock()
+>>>>>>> 834b5105a45639a9259691e0a6c4735ef7f321c8
                 {
                     *guard = Some(new_conn);
                     reconnect_counter.fetch_add(1, Ordering::SeqCst);

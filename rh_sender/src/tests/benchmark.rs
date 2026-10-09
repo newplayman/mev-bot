@@ -108,14 +108,22 @@ fn test_send_raw_latency_p50_p99_against_mock() {
     } else if verdict_pass {
         format!(
             "PASS (p50: {:.2} µs <= {:.2} µs [margin: +{:.2} µs], p99: {:.2} µs <= {:.2} µs [margin: +{:.2} µs])",
-            p50_us, p50_target_us, p50_target_us - p50_us,
-            p99_us, p99_target_us, p99_target_us - p99_us
+            p50_us,
+            p50_target_us,
+            p50_target_us - p50_us,
+            p99_us,
+            p99_target_us,
+            p99_target_us - p99_us
         )
     } else {
         format!(
             "FAIL (p50: {:.2} µs vs {:.2} µs [diff: {:+.2} µs], p99: {:.2} µs vs {:.2} µs [diff: {:+.2} µs])",
-            p50_us, p50_target_us, p50_us - p50_target_us,
-            p99_us, p99_target_us, p99_us - p99_target_us
+            p50_us,
+            p50_target_us,
+            p50_us - p50_target_us,
+            p99_us,
+            p99_target_us,
+            p99_us - p99_target_us
         )
     };
 
@@ -127,7 +135,10 @@ fn test_send_raw_latency_p50_p99_against_mock() {
     println!("p90:              {:.2} µs", p90_us);
     println!("p99:              {:.2} µs", p99_us);
     println!("Max:              {:.2} µs", max_us);
-    println!("Target Line:      p50 <= {:.2} µs, p99 <= {:.2} µs", p50_target_us, p99_target_us);
+    println!(
+        "Target Line:      p50 <= {:.2} µs, p99 <= {:.2} µs",
+        p50_target_us, p99_target_us
+    );
     println!("Verdict:          {}", verdict_str);
     println!("==================================================================\n");
 
