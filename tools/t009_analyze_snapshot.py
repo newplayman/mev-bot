@@ -29,6 +29,107 @@ def epoch(v: Any) -> str | None:
     return datetime.fromtimestamp(int(v), timezone.utc).isoformat().replace('+00:00', 'Z')
 
 
+def ceil_div(n: int, d: int) -> int:
+    return (n + d - 1) // d
+
+
+def morpho_repay_seize_branches(DATA: Path, check: dict[str, Any]) -> dict[str, Any]:
+    """Reproduce Morpho Blue integer rounding from the pinned raw market/position calls.
+
+    The snapshot contains debt shares, market borrow totals, oracle price, collateral,
+    rate and LLTV. It does not contain route execution or token behavior evidence.
+    """
+    WAD, ORACLE_SCALE, VIRTUAL_SHARES = 10**18, 10**36, 10**6
+    prefix = 'chain_' + check['label'].lower()
+    rawdir = DATA / 'raw'
+
+    def words(suffix: str) -> list[int]:
+        payload = json.loads((rawdir / f'{prefix}_{suffix}.json').read_text())['result'][2:]
+        if len(payload) % 64:
+            raise ValueError(f'invalid ABI words: {prefix}_{suffix}')
+        return [int(payload[i:i + 64], 16) for i in range(0, len(payload), 64)]
+
+    market = words('market')
+    position = words('position')
+    rate = words('rate')[0]
+    price = words('oracle_price')[0]
+    if len(market) < 6 or len(position) < 3:
+        raise ValueError('required market/position raw fields unavailable')
+    supply_assets, supply_shares, borrow_assets, borrow_shares, last_update, fee = market[:6]
+    borrower_shares, borrower_collateral = position[1], position[2]
+    block_ts = int(check['chain_timestamp'])
+    if last_update > block_ts:
+        raise ValueError('market lastUpdate is later than pinned block timestamp')
+    elapsed = block_ts - last_update
+    first = rate * elapsed
+    interest_factor = first + first * first // (2 * WAD) + (first * first // (2 * WAD)) * first // (3 * WAD)
+    interest = borrow_assets * interest_factor // WAD
+    accrued_borrow_assets = borrow_assets + interest
+    fee_amount = interest * fee // WAD
+    fee_shares = (fee_amount * (supply_shares + VIRTUAL_SHARES)) // (supply_assets + 1)
+    accrued_supply_assets = supply_assets + interest - fee_amount
+    accrued_supply_shares = supply_shares + fee_shares
+    cursor = 3 * WAD // 10
+    lif = min(115 * WAD // 100, (WAD * WAD) // (WAD - cursor * (WAD - int(check['lltv'])) // WAD))
+
+    def to_shares_up(assets: int) -> int:
+        return ceil_div(assets * (borrow_shares + VIRTUAL_SHARES), accrued_borrow_assets + 1)
+
+    def to_assets_up(shares: int) -> int:
+        return ceil_div(shares * (accrued_borrow_assets + 1), borrow_shares + VIRTUAL_SHARES)
+
+    def seized_collateral_for_shares(shares: int) -> tuple[int, int]:
+        repaid = to_assets_up(shares)
+        loan_value_up = ceil_div(repaid * lif, WAD)
+        seized = ceil_div(loan_value_up * ORACLE_SCALE, price)
+        return repaid, seized
+
+    # Morpho's collateral-input branch: value seized collateral down, divide by
+    # LIF down, convert to borrow shares up, then convert shares to assets up.
+    collateral_value = borrower_collateral * price // ORACLE_SCALE
+    target_repaid_assets = (collateral_value * WAD) // lif
+    raw_repaid_shares = to_shares_up(target_repaid_assets)
+    collateral_branch_shares = min(raw_repaid_shares, borrower_shares)
+    collateral_branch_repaid = to_assets_up(collateral_branch_shares)
+    collateral_branch_reward = collateral_value - collateral_branch_repaid
+
+    # Morpho's shares-input branch: find the largest borrow-share amount for
+    # which rounded-up LIF and oracle conversion still fit borrower collateral.
+    low, high = 0, borrower_shares
+    while low < high:
+        mid = (low + high + 1) // 2
+        _, seized = seized_collateral_for_shares(mid)
+        if seized <= borrower_collateral:
+            low = mid
+        else:
+            high = mid - 1
+    shares_branch_shares = low
+    shares_branch_repaid, shares_branch_seized = seized_collateral_for_shares(shares_branch_shares)
+    shares_branch_seized_value = shares_branch_seized * price // ORACLE_SCALE
+    shares_branch_reward = shares_branch_seized_value - shares_branch_repaid
+
+    return {
+        'raw_fields_complete': True,
+        'market_accounting': {'stored_supply_assets': str(supply_assets), 'stored_supply_shares': str(supply_shares),
+            'stored_borrow_assets': str(borrow_assets), 'stored_borrow_shares': str(borrow_shares),
+            'accrued_supply_assets': str(accrued_supply_assets), 'accrued_supply_shares': str(accrued_supply_shares),
+            'accrued_borrow_assets': str(accrued_borrow_assets), 'accrued_borrow_shares': str(borrow_shares),
+            'fee_wad': str(fee), 'rate_per_second_wad': str(rate), 'elapsed_seconds': elapsed},
+        'lif_wad': str(lif), 'oracle_price_raw': str(price),
+        'collateral_input_branch': {'valid': collateral_branch_shares <= borrower_shares,
+            'input_seized_collateral_raw': str(borrower_collateral), 'oracle_seized_value_loan_raw': str(collateral_value),
+            'repaid_shares': str(collateral_branch_shares), 'repaid_assets_loan_raw': str(collateral_branch_repaid),
+            'oracle_reward_estimate_loan_raw': str(collateral_branch_reward),
+            'rounding_path': 'collateral*price/ORACLE_SCALE down; loanValue/LIF down; borrow toSharesUp; borrow toAssetsUp'},
+        'repaid_shares_input_branch': {'valid': shares_branch_shares > 0 and shares_branch_seized <= borrower_collateral,
+            'max_repaid_shares': str(shares_branch_shares), 'repaid_assets_loan_raw': str(shares_branch_repaid),
+            'seized_collateral_raw': str(shares_branch_seized),
+            'oracle_seized_value_loan_raw': str(shares_branch_seized_value),
+            'oracle_reward_estimate_loan_raw': str(shares_branch_reward),
+            'rounding_path': 'repaidShares toAssetsUp; loanAssets*LIF up; loanValue/oraclePrice up'},
+        'cap_semantics': 'Exact pinned-state arithmetic for the two Morpho liquidation input branches; oracle reward is not a sale quote or net profit.'}
+
+
 def load_positions() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     rows, page_meta = [], []
     for path in sorted((DATA / 'raw').glob('positions_unhealthy_page_*.json')):
@@ -159,27 +260,21 @@ def main() -> int:
         'collateralType': t8_by_id.get(mid, {}).get('collateralType'),
         'delaySampleN': t8_by_id.get(mid, {}).get('delaySampleN'),
     } for mid in candidate_ids]
-    # LIF upper bounds use the exact integer form documented in the local
-    # Morpho census helper; they are not route quotes or net-profit estimates.
-    WAD = 10**18
-    lif_candidates = []
+    exact_liquidation_branches = []
+    branch_calculation_failures = []
     for x in chain.get('checks', []):
-        try:
-            lltv = int(x['lltv'])
-            collateral_value = int(x['chain_collateral_value_loan_raw'])
-            debt = int(x['chain_debt_assets_accrued_up'])
-            denom = WAD - (3 * (WAD - lltv) // 10)
-            lif = min(115 * WAD // 100, WAD * WAD // denom)
-            repay_cap = min(debt, collateral_value * WAD // lif)
-            seized_value = min(collateral_value, (repay_cap * lif + WAD - 1) // WAD)
-            gross_upper = max(0, seized_value - repay_cap)
-            lif_candidates.append({'label': x.get('label'), 'marketId': x.get('marketId'),
-                'status': x.get('status', 'complete'), 'lltv_wad': str(lltv), 'lif_wad': str(lif),
-                'accrued_debt_loan_raw': str(debt), 'collateral_value_loan_raw': str(collateral_value),
-                'max_repaid_cap_loan_raw': str(repay_cap), 'gross_reward_upper_bound_loan_raw': str(gross_upper),
-                'excludes_route_execution_costs_gas_competition_and_asset_restrictions': True})
-        except (KeyError, ValueError, TypeError, ZeroDivisionError):
+        if x.get('status'):
+            branch_calculation_failures.append({'label': x.get('label'), 'marketId': x.get('marketId'),
+                'status': x.get('status'), 'cap': 'not computed: required pinned-state raw fields unavailable'})
             continue
+        try:
+            branches = morpho_repay_seize_branches(DATA, x)
+            branches.update({'label': x.get('label'), 'marketId': x.get('marketId')})
+            exact_liquidation_branches.append(branches)
+        except (KeyError, ValueError, TypeError, ZeroDivisionError) as exc:
+            branch_calculation_failures.append({'label': x.get('label'), 'marketId': x.get('marketId'),
+                'status': 'missing_or_invalid_raw_fields', 'reason': str(exc),
+                'cap': 'optimistic oracle approximation only; not executable'})
     usds = next((x for x in rows if x['market']['marketId'].lower() ==
         '0x0068a56453f6b3f0a184bc17aab1b21eaa53cd817b7c4bd36dbf396e34b271b0'), None)
     archived_graphql_raw_ids = {p.stem.removeprefix('graphql_') for p in (DATA / 'raw').glob('graphql_*.json')}
@@ -260,7 +355,8 @@ def main() -> int:
                 'chain_is_unhealthy_estimate','market_interest_elapsed_seconds','chain_position_collateral_raw',
                 'chain_debt_assets_accrued_up','chain_max_debt_loan_raw','oracle_price_raw','lltv',
                 'market_bad_debt_api','market_realized_bad_debt_api','request_ids')}
-                for x in chain.get('checks', [])], 'lif_repay_cap_candidates': lif_candidates,
+                for x in chain.get('checks', [])], 'liquidation_branches': exact_liquidation_branches,
+            'branch_calculation_failures': branch_calculation_failures,
             'incomplete_candidates': [{'label': x.get('label'), 'marketId': x.get('marketId'),
                 'status': x.get('status'), 'reason': 'No valid call result / not retried'}
                 for x in chain.get('checks', []) if x.get('status') != 'complete']},

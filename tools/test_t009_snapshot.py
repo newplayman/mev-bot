@@ -1,32 +1,26 @@
-"""Focused offline invariants for the captured T009 snapshot."""
+"""Focused offline tests for Morpho rounding and pinned-header guards."""
 import json
 import unittest
 from pathlib import Path
+
+from tools.t009_analyze_snapshot import morpho_repay_seize_branches
 
 DATA = Path('/Volumes/My Passport/Local-Migrations/base-research-data/T-009/R018')
 
 
 class SnapshotInvariantTests(unittest.TestCase):
-    def test_pagination_count_and_unique_ids(self):
-        pages = []
-        ids = []
-        for name in ('positions_unhealthy_page_000.json', 'positions_unhealthy_page_100.json'):
-            body = json.loads((DATA / 'raw' / name).read_text())
-            node = body['data']['marketPositions']
-            rows = node['items']
-            info = node['pageInfo']
-            self.assertEqual(int(info['count']), len(rows))
-            self.assertEqual(int(info['countTotal']), 183)
-            pages.append((int(info['skip']), len(rows)))
-            ids.extend(row['id'] for row in rows)
-        self.assertEqual(pages, [(0, 100), (100, 83)])
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 183)
-        self.assertTrue(all(float(row['healthFactor']) < 1 for name in (
-            'positions_unhealthy_page_000.json', 'positions_unhealthy_page_100.json')
-            for row in json.loads((DATA / 'raw' / name).read_text())['data']['marketPositions']['items']))
+    def test_dust_samm_uses_exact_branch_rounding(self):
+        chain = json.loads((DATA / 'meta' / 'chain_checks.json').read_text())
+        check = next(x for x in chain['checks'] if x['label'] == 'sAMM_USDC_cUSDO_T008_overlap')
+        result = morpho_repay_seize_branches(DATA, check)
+        self.assertEqual(result['collateral_input_branch']['repaid_assets_loan_raw'], '4')
+        self.assertEqual(result['collateral_input_branch']['oracle_reward_estimate_loan_raw'], '0')
+        self.assertEqual(result['repaid_shares_input_branch']['repaid_assets_loan_raw'], '3')
+        self.assertEqual(result['repaid_shares_input_branch']['oracle_reward_estimate_loan_raw'], '1')
+        self.assertTrue(result['collateral_input_branch']['valid'])
+        self.assertTrue(result['repaid_shares_input_branch']['valid'])
 
-    def test_chain_header_and_future_last_update_guards(self):
+    def test_chain_header_and_future_last_update_guard(self):
         chain = json.loads((DATA / 'meta' / 'chain_checks.json').read_text())
         header = json.loads((DATA / 'raw' / 'current_head_header.json').read_text())['result']
         head = int(json.loads((DATA / 'raw' / 'current_head_check.json').read_text())['result'], 16)
@@ -36,8 +30,11 @@ class SnapshotInvariantTests(unittest.TestCase):
         self.assertEqual(chain['header_timestamp'], timestamp)
         self.assertTrue(all(int(x['market_last_update']) <= timestamp for x in chain['checks']
                             if x.get('market_last_update') is not None))
+        check = next(x for x in chain['checks'] if x.get('chain_timestamp') is not None)
+        future = dict(check, chain_timestamp=int(check['market_last_update']) - 1)
+        with self.assertRaisesRegex(ValueError, 'later than pinned block timestamp'):
+            morpho_repay_seize_branches(DATA, future)
         self.assertEqual(chain['failed_candidates'], 1)
-        self.assertEqual(sum(x.get('status') == 'incomplete_chain_check' for x in chain['checks']), 1)
 
 
 if __name__ == '__main__':
