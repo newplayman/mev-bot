@@ -1287,6 +1287,14 @@ def test_fill_timing_logical_block_relation_and_unknown_ordering():
             "receipt_node_epoch": 1050.0,
         }
     }
+    proof_same = TimingEvidenceAlignmentProof(
+        authoritative_time_source="EXTERNAL_PROPOSAL",
+        local_clock_uncertainty_ms=0.5,
+        propagation_delay_bound_ms=5.0,
+        interval_start_epoch=1039.0,
+        interval_end_epoch=1041.0,
+        inclusion_ordering_proven=True,
+    )
     rec_same = queue.evaluate_block(
         block_number=105,
         block_hash="0xblk105",
@@ -1295,12 +1303,15 @@ def test_fill_timing_logical_block_relation_and_unknown_ordering():
         evaluation_node_epoch=1040.0,
         pools_catalog=pools,
         fill_events=fill_events_same,
+        timing_evidence=proof_same,
     )[0]
     assert rec_same.logical_block_relation == "SAME_BLOCK"
     assert rec_same.ordering_status == "ORDERING_UNKNOWN"
     assert rec_same.would_discover_first is False
     assert rec_same.can_certify_actual_earlier_than_fill is False
     assert rec_same.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+    assert rec_same.timing_evidence_alignment_proof is not None
+    assert "SAME_BLOCK_NO_INTRA_TX_ORDER" in rec_same.timing_evidence_alignment_proof["rejection_reason"]
 
     # Case B: No fill detected
     queue = ActivePendingOrdersQueue()
@@ -1391,13 +1402,127 @@ def test_fill_timing_unmeasured_gas_cannot_certify_first_profitable():
     assert rec.actual_before_fill_net_ev_raw is None
 
 
-def test_fill_timing_evidence_alignment_interface_and_no_fictitious_calibration():
+def test_fill_timing_counterexample_invalid_or_anomalous_proposal_params():
     """
-    Counterexample 4: Evidence alignment interface definition and prohibition
-    of fictitious 500ms user-reported calibration.
-    - Lack of independent proof -> 0 certified leads.
-    - User reported 500ms lag cannot be subtracted to fabricate priority.
-    - Only explicit verifiable TimingEvidenceAlignmentProof enables certification.
+    Counterexample: Timing proposal with anomalous or invalid parameters
+    (inverted interval, NaN uncertainty, Inf propagation, negative uncertainty).
+    All such proposals must be marked PROPOSED_NOT_VERIFIED, recorded with rejection reasons,
+    and under no circumstances certified earlier (must remain UNKNOWN_UNALIGNED_TIMING).
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_counter_anomaly",
+        swapper="0xswapper",
+        nonce=25,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token=WETH_ADDR,
+        starting_base_fee=1000000000,
+        cosigner_data=(90, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 1000, 0),
+        base_output=(WETH_ADDR, 500, (0, [500]), "0xswapper", 400, 0),
+        first_seen_block=80,
+        first_seen_epoch=1000.0,
+    )
+    pool = PoolState(
+        pool_address="0xpool_usdc_weth",
+        token0="0xUSDC",
+        token1=WETH_ADDR,
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+    fill_events = {"0xhash_counter_anomaly": {"block_number": 105, "receipt_node_epoch": 1050.0}}
+
+    # Case 1: Inverted interval (start > end)
+    queue.add_order(order)
+    proof_inverted = TimingEvidenceAlignmentProof(
+        authoritative_time_source="EXTERNAL_PROPOSAL",
+        local_clock_uncertainty_ms=1.0,
+        propagation_delay_bound_ms=5.0,
+        interval_start_epoch=1050.0,
+        interval_end_epoch=1010.0,  # Inverted!
+        inclusion_ordering_proven=True,
+    )
+    rec1 = queue.evaluate_block(
+        block_number=100, block_hash="0xblk100", block_timestamp=1010,
+        base_fee=1000000000, evaluation_node_epoch=1010.0, pools_catalog=pools,
+        fill_events=fill_events, timing_evidence=proof_inverted,
+    )[0]
+    assert rec1.can_certify_actual_earlier_than_fill is False
+    assert rec1.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+    assert rec1.timing_evidence_alignment_proof is not None
+    assert rec1.timing_evidence_alignment_proof["alignment_verification_status"] == "PROPOSED_NOT_VERIFIED"
+    assert "INVERTED_OR_NAN_INTERVAL" in rec1.timing_evidence_alignment_proof["rejection_reason"]
+
+    # Case 2: NaN uncertainty
+    queue.add_order(order)
+    proof_nan = TimingEvidenceAlignmentProof(
+        authoritative_time_source="EXTERNAL_PROPOSAL",
+        local_clock_uncertainty_ms=float("nan"),
+        propagation_delay_bound_ms=5.0,
+        interval_start_epoch=1009.0,
+        interval_end_epoch=1011.0,
+        inclusion_ordering_proven=True,
+    )
+    rec2 = queue.evaluate_block(
+        block_number=100, block_hash="0xblk100", block_timestamp=1010,
+        base_fee=1000000000, evaluation_node_epoch=1010.0, pools_catalog=pools,
+        fill_events=fill_events, timing_evidence=proof_nan,
+    )[0]
+    assert rec2.can_certify_actual_earlier_than_fill is False
+    assert "INVALID_UNCERTAINTY" in rec2.timing_evidence_alignment_proof["rejection_reason"]
+
+    # Case 3: Inf propagation delay
+    queue.add_order(order)
+    proof_inf = TimingEvidenceAlignmentProof(
+        authoritative_time_source="EXTERNAL_PROPOSAL",
+        local_clock_uncertainty_ms=1.0,
+        propagation_delay_bound_ms=float("inf"),
+        interval_start_epoch=1009.0,
+        interval_end_epoch=1011.0,
+        inclusion_ordering_proven=True,
+    )
+    rec3 = queue.evaluate_block(
+        block_number=100, block_hash="0xblk100", block_timestamp=1010,
+        base_fee=1000000000, evaluation_node_epoch=1010.0, pools_catalog=pools,
+        fill_events=fill_events, timing_evidence=proof_inf,
+    )[0]
+    assert rec3.can_certify_actual_earlier_than_fill is False
+    assert "INVALID_PROPAGATION_BOUND" in rec3.timing_evidence_alignment_proof["rejection_reason"]
+
+    # Case 4: Negative uncertainty
+    queue.add_order(order)
+    proof_neg = TimingEvidenceAlignmentProof(
+        authoritative_time_source="EXTERNAL_PROPOSAL",
+        local_clock_uncertainty_ms=-5.0,
+        propagation_delay_bound_ms=5.0,
+        interval_start_epoch=1009.0,
+        interval_end_epoch=1011.0,
+        inclusion_ordering_proven=True,
+    )
+    rec4 = queue.evaluate_block(
+        block_number=100, block_hash="0xblk100", block_timestamp=1010,
+        base_fee=1000000000, evaluation_node_epoch=1010.0, pools_catalog=pools,
+        fill_events=fill_events, timing_evidence=proof_neg,
+    )[0]
+    assert rec4.can_certify_actual_earlier_than_fill is False
+    assert "INVALID_UNCERTAINTY" in rec4.timing_evidence_alignment_proof["rejection_reason"]
+
+
+def test_fill_timing_evidence_alignment_interface_production_disabled():
+    """
+    Core requirement: Timing evidence proposal interface without independent verifier.
+    - Any TimingEvidenceAlignmentProof is strictly PROPOSED_NOT_VERIFIED.
+    - Current production disables certification branch: CERTIFIED_EARLIER is impossible,
+      even if caller sets inclusion_ordering_proven=True.
+    - earlier_than_actual_fill_status remains UNKNOWN_UNALIGNED_TIMING.
+    - actual_before_fill_certified_count=0 signifies zero verified proofs, NOT zero real opportunities.
+    - actual_before_fill_numerator and denominator remain None (Unknown), never 0.
     """
     queue = ActivePendingOrdersQueue()
     order = OrderMetadata(
@@ -1442,19 +1567,19 @@ def test_fill_timing_evidence_alignment_interface_and_no_fictitious_calibration(
     assert rec_default.can_certify_actual_earlier_than_fill is False
     assert rec_default.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
 
-    # Case B: Verified proof interface with exactcall gas
+    # Case B: Proposal provided with boolean True -> STILL cannot certify earlier in production
     queue = ActivePendingOrdersQueue()
     queue.add_order(order)
     proof = TimingEvidenceAlignmentProof(
-        authoritative_time_source="PTP_HARDWARE_PULSE_PER_SECOND",
+        authoritative_time_source="INDEPENDENT_PROPOSAL_WITHOUT_INDEPENDENT_VERIFIER",
         local_clock_uncertainty_ms=0.5,
         propagation_delay_bound_ms=5.0,
         interval_start_epoch=1009.0,
         interval_end_epoch=1011.0,
         inclusion_ordering_proven=True,
-        notes="VERIFIABLE_INCLUSION_PRE_ORDER",
+        notes="PROPOSAL_ONLY",
     )
-    rec_proven = queue.evaluate_block(
+    rec_proposed = queue.evaluate_block(
         block_number=100,
         block_hash="0xblk100",
         block_timestamp=1010,
@@ -1466,13 +1591,39 @@ def test_fill_timing_evidence_alignment_interface_and_no_fictitious_calibration(
         fill_events={"0xhash_counter4": {"block_number": 105, "receipt_node_epoch": 1050.0}},
         timing_evidence=proof,
     )[0]
-    assert rec_proven.can_certify_actual_earlier_than_fill is True
-    assert rec_proven.earlier_than_actual_fill_status == "CERTIFIED_EARLIER"
-    assert rec_proven.can_claim_net_positive is True
-    assert rec_proven.actual_before_fill_net_ev_raw == rec_proven.net_profit_raw
-    assert rec_proven.first_profitable_claimable is True
-    assert rec_proven.timing_evidence_alignment_proof is not None
-    assert rec_proven.timing_evidence_alignment_proof["authoritative_time_source"] == "PTP_HARDWARE_PULSE_PER_SECOND"
+
+    # In production without independent verifier:
+    # 1. Proposal is marked PROPOSED_NOT_VERIFIED
+    assert rec_proposed.timing_evidence_alignment_proof is not None
+    assert rec_proposed.timing_evidence_alignment_proof["alignment_verification_status"] == "PROPOSED_NOT_VERIFIED"
+    assert rec_proposed.timing_evidence_alignment_proof["certified"] is False
+    assert "PRODUCTION_CERTIFICATION_DISABLED_NO_INDEPENDENT_VERIFIER" in rec_proposed.timing_evidence_alignment_proof["rejection_reason"]
+
+    # 2. Status remains strictly UNKNOWN_UNALIGNED_TIMING (never CERTIFIED_EARLIER)
+    assert rec_proposed.can_certify_actual_earlier_than_fill is False
+    assert rec_proposed.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+
+    # 3. Net EV before fill remains Unknown (None, not 0)
+    assert rec_proposed.actual_before_fill_net_ev_raw is None
+
+    # 4. First profitable cannot be certified because fill is detected and priority is unverified
+    assert rec_proposed.first_profitable_claimable is False
+
+    # 5. Aggregated verdict verification
+    verdict = assemble_shadowfill_verdicts(
+        total_orders_seen=1,
+        records=[rec_proposed],
+        exit_reasons=queue.exit_reasons,
+        supervisor_passed=True,
+    )
+    assert verdict["actual_before_fill_certified_count"] == 0
+    assert verdict["actual_before_fill_candidate_count"] is None
+    assert verdict["actual_before_fill_numerator"] is None
+    assert verdict["actual_before_fill_denominator"] is None
+    assert verdict["actual_before_fill_net_ev_total_raw"] is None
+    assert verdict["earlier_than_actual_fill_status"] == "UNKNOWN_UNALIGNED_TIMING"
+    assert verdict["fill_timing_methodology"]["production_certification_branch_enabled"] is False
+    assert verdict["fill_timing_methodology"]["timing_evidence_verification_status"] == "PROPOSED_NOT_VERIFIED"
 
 
 def test_fill_timing_delayed_feed_regime_and_ws_health_independence():
@@ -1481,6 +1632,7 @@ def test_fill_timing_delayed_feed_regime_and_ws_health_independence():
     - Official main feed restored is UNKNOWN (None).
     - Local WS receiving blocks does NOT prove official feed restoration.
     - Default metadata reflects 00:16Z event with user-reported 500ms lag.
+    - User reported 500ms lag cannot be used as calibration measurement.
     """
     verdict = assemble_shadowfill_verdicts(
         total_orders_seen=10,
@@ -1496,6 +1648,8 @@ def test_fill_timing_delayed_feed_regime_and_ws_health_independence():
     assert feed_meta["official_main_feed_restored"] is None
     assert feed_meta["healthy_ws_alone_proves_restore"] is False
     assert feed_meta["clock_alignment"] == "UNALIGNED_LOCAL_OBSERVATION"
+    assert verdict["fill_timing_methodology"]["calibration_policy"] == "NO_FICTITIOUS_CALIBRATION_ALLOWED"
+
 
 
 

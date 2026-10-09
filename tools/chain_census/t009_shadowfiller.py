@@ -1025,19 +1025,25 @@ class OrderMetadata:
 @dataclass
 class TimingEvidenceAlignmentProof:
     """
-    Explicit independent timing evidence specification for physical walltime alignment.
-    Requires independent authoritative time source (e.g., GPS/PTP hardware timestamping),
-    local clock uncertainty bounds, and verifiable transaction inclusion proof.
-    Without this proof, actual physical ordering relative to real fillers is strictly UNKNOWN.
-    NOTE: User-reported delays (e.g. 500ms) CANNOT be used as measurement calibration.
+    Explicit independent timing evidence proposal specification for physical walltime alignment.
+    NOTE: In the current production environment, there is no independent authoritative verifier.
+    Any TimingEvidenceAlignmentProof is strictly an unverified proposal marked as
+    alignment_verification_status="PROPOSED_NOT_VERIFIED".
+    Without independent authoritative evidence verification, actual physical ordering relative
+    to real fillers CANNOT be certified as earlier (CERTIFIED_EARLIER is disabled in production).
+    Caller-provided booleans (e.g. inclusion_ordering_proven=True) or unverified strings
+    CANNOT trigger CERTIFIED_EARLIER.
+    User-reported delays (e.g. 500ms) CANNOT be used as measurement calibration.
     """
-    authoritative_time_source: str  # e.g., "PTP_HARDWARE_PULSE_PER_SECOND", "EXTERNAL_INDEPENDENT_RECORDER"
+    authoritative_time_source: str  # e.g., "EXTERNAL_INDEPENDENT_RECORDER"
     local_clock_uncertainty_ms: float
     propagation_delay_bound_ms: float
     interval_start_epoch: float
     interval_end_epoch: float
     inclusion_ordering_proven: bool = False
+    alignment_verification_status: str = "PROPOSED_NOT_VERIFIED"
     notes: Optional[str] = None
+
 
 
 @dataclass
@@ -1425,20 +1431,52 @@ class ActivePendingOrdersQueue:
                         would_discover = True
 
                     # Actual physical priority determination:
-                    # Without independent clock/propagation alignment proof or intra-block ordering proof,
-                    # the physical wall-time relationship is strictly UNKNOWN_UNALIGNED_TIMING.
-                    if timing_evidence is not None and timing_evidence.inclusion_ordering_proven:
+                    # In current production, independent trusted verifier is absent.
+                    # ANY timing evidence is strictly an unverified proposal (PROPOSED_NOT_VERIFIED).
+                    # Under no circumstances can evaluate_block certify earlier execution (CERTIFIED_EARLIER is disabled in production).
+                    # Any caller boolean or unverified proposal yields earlier_than_actual_fill_status = UNKNOWN_UNALIGNED_TIMING.
+                    if timing_evidence is not None:
                         proof_dict = asdict(timing_evidence) if hasattr(timing_evidence, "__dataclass_fields__") else dict(timing_evidence)
-                        can_certify_actual_earlier = True
-                        earlier_than_actual_fill_status = "CERTIFIED_EARLIER"
-                        if can_claim_net:
-                            actual_before_fill_net_ev = net_profit
-                        else:
-                            actual_before_fill_net_ev = None
-                    else:
-                        earlier_than_actual_fill_status = "UNKNOWN_UNALIGNED_TIMING"
-                        can_certify_actual_earlier = False
-                        actual_before_fill_net_ev = None
+                        proof_dict["alignment_verification_status"] = "PROPOSED_NOT_VERIFIED"
+                        proof_dict["certified"] = False
+
+                        # Validate proposal parameters against anomalies (inverted interval, NaN, Inf, negative)
+                        reasons = []
+                        u_ms = getattr(timing_evidence, "local_clock_uncertainty_ms", 0.0)
+                        p_ms = getattr(timing_evidence, "propagation_delay_bound_ms", 0.0)
+                        s_ep = getattr(timing_evidence, "interval_start_epoch", 0.0)
+                        e_ep = getattr(timing_evidence, "interval_end_epoch", 0.0)
+
+                        try:
+                            if math.isnan(u_ms) or math.isinf(u_ms) or u_ms < 0:
+                                reasons.append("INVALID_UNCERTAINTY")
+                        except (TypeError, ValueError):
+                            reasons.append("INVALID_UNCERTAINTY_TYPE")
+
+                        try:
+                            if math.isnan(p_ms) or math.isinf(p_ms) or p_ms < 0:
+                                reasons.append("INVALID_PROPAGATION_BOUND")
+                        except (TypeError, ValueError):
+                            reasons.append("INVALID_PROPAGATION_TYPE")
+
+                        try:
+                            if math.isnan(s_ep) or math.isnan(e_ep) or s_ep > e_ep:
+                                reasons.append("INVERTED_OR_NAN_INTERVAL")
+                        except (TypeError, ValueError):
+                            reasons.append("INVALID_INTERVAL_TYPE")
+
+                        if logical_block_relation == "EVAL_BLOCK_AFTER_FILL":
+                            reasons.append("LOGICAL_BLOCK_AFTER_FILL")
+                        elif logical_block_relation == "SAME_BLOCK":
+                            reasons.append("SAME_BLOCK_NO_INTRA_TX_ORDER")
+
+                        reasons.append("PRODUCTION_CERTIFICATION_DISABLED_NO_INDEPENDENT_VERIFIER")
+                        proof_dict["rejection_reason"] = "|".join(reasons)
+
+                    # Production disabled branch: without independent trusted verifier, strictly UNKNOWN_UNALIGNED_TIMING
+                    can_certify_actual_earlier = False
+                    earlier_than_actual_fill_status = "UNKNOWN_UNALIGNED_TIMING"
+                    actual_before_fill_net_ev = None
             else:
                 fill_detection_status = "FILL_UNDETECTED"  # fill未检测不能当未成交
                 ordering_status = "NO_FILL_DETECTED"
@@ -1712,7 +1750,9 @@ def assemble_shadowfill_verdicts(
 
     # Actual fill timing aggregations:
     actual_before_fill_certified_count = sum(1 for r in records if getattr(r, "can_certify_actual_earlier_than_fill", False))
-    actual_before_fill_candidate_count: Optional[int] = None  # None / Unknown when unaligned
+    actual_before_fill_candidate_count: Optional[int] = None  # None / Unknown when unaligned, NEVER 0
+    actual_before_fill_numerator: Optional[int] = None  # None / Unknown when unaligned, NEVER 0
+    actual_before_fill_denominator: Optional[int] = None  # None / Unknown when unaligned, NEVER 0
     actual_before_fill_net_ev_total_raw: Optional[int] = None  # None / Unknown when unaligned, NEVER 0
     earlier_than_actual_fill_status = "CERTIFIED_EARLIER" if actual_before_fill_certified_count > 0 else "UNKNOWN_UNALIGNED_TIMING"
     unaligned_observation_lead_count = sum(
@@ -1749,8 +1789,9 @@ def assemble_shadowfill_verdicts(
         )
 
     dynamic_verdicts.append(
-        f"实际Fill先后裁决: 认证早于实际Filler次数={actual_before_fill_certified_count} "
-        f"(因缺乏独立时钟源与传播对齐证明，真实先后状态定级为 {earlier_than_actual_fill_status}，可达净EV保持 Unknown)；"
+        f"实际Fill先后裁决: 认证证据计数={actual_before_fill_certified_count} "
+        f"(认证证据计数0代表当前零已独立认证证据，不等于真实提前订单数为0；真实提前分子与分母保持 None/Unknown，可达净EV保持 None/Unknown；"
+        f"因缺乏独立时钟源与传播对齐验证器，真实先后状态定级为 {earlier_than_actual_fill_status})；"
         f"旧版观测时钟粗筛标记 (would_discover_first，已废弃仅供观测参考)={would_discover_first_count} / {n_records}。"
     )
 
@@ -1810,6 +1851,8 @@ def assemble_shadowfill_verdicts(
         "would_discover_first_note": "DEPRECATED: Relies on unaligned local observation clocks and coarse block delta; does not prove actual priority over real fillers.",
         "actual_before_fill_certified_count": actual_before_fill_certified_count,
         "actual_before_fill_candidate_count": actual_before_fill_candidate_count,
+        "actual_before_fill_numerator": actual_before_fill_numerator,
+        "actual_before_fill_denominator": actual_before_fill_denominator,
         "earlier_than_actual_fill_status": earlier_than_actual_fill_status,
         "actual_before_fill_net_ev_total_raw": actual_before_fill_net_ev_total_raw,
         "unaligned_observation_lead_count": unaligned_observation_lead_count,
@@ -1818,8 +1861,11 @@ def assemble_shadowfill_verdicts(
             "logical_block_relation": "CHAIN_BLOCK_INDEX_ORDER_ONLY",
             "clock_alignment_proof_present": False,
             "actual_priority_status": "UNKNOWN_UNALIGNED_TIMING",
+            "production_certification_branch_enabled": False,
+            "timing_evidence_verification_status": "PROPOSED_NOT_VERIFIED",
             "calibration_policy": "NO_FICTITIOUS_CALIBRATION_ALLOWED",
             "feed_delay_note": "500ms is user-reported qualitative event, not independently measured",
+            "evidence_count_vs_opportunity_note": "actual_before_fill_certified_count=0 represents zero verified independent proofs, not zero real opportunities; actual numerator and denominator remain Unknown (None).",
         },
         "exit_reasons": exit_reasons,
         "supervisor_passed": supervisor_passed,
