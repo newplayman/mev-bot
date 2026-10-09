@@ -256,7 +256,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
     morpho_census = analyze_morpho_events(event_dir)
     morpho_callers = set(morpho_census.get("unique_caller_addresses", []))
     for item in by_address.values():
-        item["observed_morpho_liquidation_caller"] = item["address"] in morpho_callers
+        item["address_is_observed_morpho_liquidation_caller"] = item["address"] in morpho_callers
     usd_rank = sorted((r for r in by_address.values() if r["priceable_transfer_delta_usd_snapshot"] > 0),
                       key=lambda r: r["priceable_transfer_delta_usd_snapshot"], reverse=True)[:20]
     for item in by_address.values():
@@ -273,6 +273,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                "price_evidence_file": str(price_file) if price_file else None,
                "ranking_basis": "partial cross-asset Top20 by priceable net Transfer delta at each token's latest Morpho market-state quote; unpriced legs omitted and ranking is incomplete, not profit",
                "price_valuation_semantics": "USD value of seven-day net Transfer delta at latest returned Morpho market state priceUsd per token; not historical per-transfer valuation, omits unpriced token legs and all gas/cost basis/liabilities",
+               "cashflow_causality_limit": "address overlap with a Liquidate caller is descriptive only; no tx-level attribution of any net transfer delta to liquidation proceeds is inferred",
                "priceable_usd": "partial; see top20 rows; incomplete token coverage is explicit",
                "top20_addresses_by_priceable_transfer_delta_usd_snapshot": usd_rank,
                "per_token_top20_positive_net_transfer_delta": per_token,
