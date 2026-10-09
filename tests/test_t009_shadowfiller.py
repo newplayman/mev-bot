@@ -46,7 +46,7 @@ from tools.chain_census.t009_shadowfiller import (
     NodeRpcTransport,
     NodeHeadStream,
     ApiPollWorker,
-    ShadowFillerRuntime,
+    ShadowFillerRuntime as _ShadowFillerRuntime,
     CatalogProvider,
     decode_and_verify_api_order,
     OrderDomainUnsupported,
@@ -55,6 +55,19 @@ from tools.chain_census.t009_shadowfiller import (
     START_AUTHORIZATION_SENTINEL,
 )
 import tools.chain_census.t009_shadowfiller as shadowfill_module
+
+_TEST_FEED_METADATA = {
+    "feed_regime": "DELAYED_FEED_ONLY",
+    "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+    "feed_lag_ms_user_reported": 500,
+    "feed_regime_evidence": "TEST_FIXTURE_ONLY",
+}
+
+
+def ShadowFillerRuntime(*args, **kwargs):
+    # Runtime fixtures model an explicitly configured new run.
+    kwargs.setdefault("feed_regime_metadata", dict(_TEST_FEED_METADATA))
+    return _ShadowFillerRuntime(*args, **kwargs)
 
 
 def _run_static_order_batch(tmp_path, monkeypatch, exception_type, *, chain_result=CHAIN_ID_HEX, head_age=0,
@@ -809,8 +822,9 @@ def test_dynamic_verdict_assembler_degeneracy():
         exit_reasons={},
         supervisor_passed=True,
     )
-    assert v_empty["status"] == "DEGENERATE"
+    assert v_empty["status"] == "UNKNOWN"
     assert v_empty["degenerate"] is True
+    assert v_empty["supervisor_passed"] is False
     assert any("DEGENERATE" in s for s in v_empty["dynamic_verdicts"])
 
     # 10 records -> Valid
@@ -821,6 +835,11 @@ def test_dynamic_verdict_assembler_degeneracy():
             block_hash=f"0xblk_{i}",
             block_timestamp=1000 + i,
             evaluation_node_epoch=1000.0 + i,
+            feed_regime="DELAYED_FEED_ONLY",
+            feed_regime_event_utc="1970-01-01T00:00:01Z",
+            feed_regime_evidence="TEST_FIXTURE_ONLY",
+            run_id="unit-test-run",
+            source_identity="unit-test-source",
             decay_stage="DURING_DECAY",
             exclusivity_status="HAS_FILLING_RIGHTS_NO_OVERRIDE",
             is_exclusive_blocked=False,
@@ -841,6 +860,12 @@ def test_dynamic_verdict_assembler_degeneracy():
         records=rec_sample,
         exit_reasons={},
         supervisor_passed=True,
+        feed_regime_metadata={
+            "feed_regime": "DELAYED_FEED_ONLY",
+            "feed_regime_event_utc": "1970-01-01T00:00:01Z",
+            "feed_lag_ms_user_reported": 500,
+            "feed_regime_evidence": "TEST_FIXTURE_ONLY",
+        },
     )
     assert v_valid["status"] == "VALID_SAMPLE"
     assert v_valid["degenerate"] is False
@@ -867,7 +892,7 @@ def test_replay_dataset_snapshot_execution(tmp_path):
     # 0 evaluations must NOT result in a fake runtime pass
     assert res["results"]["supervisor_passed"] is False
     assert res["results"]["is_degenerate"] is True
-    assert res["results"]["status"] == "DEGENERATE"
+    assert res["results"]["status"] == "UNKNOWN"
 
 
 # ==============================================================================
@@ -1219,7 +1244,7 @@ def test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded():
         sqrt_price=get_sqrt_ratio_at_tick(0), current_tick=0, liquidity=10**12,
         unlocked=True, ticks_net={}, tick_bitmap={0: 0})
     calls = []
-    runtime = object.__new__(ShadowFillerRuntime)
+    runtime = object.__new__(_ShadowFillerRuntime)
     target = -60
     bitmap = 1 << ((target // pool.tick_spacing) & 255)
     words = [0] * 8

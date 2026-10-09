@@ -14,12 +14,25 @@ from tools.chain_census.t009_shadowfiller import (
     BlockEvaluationRecord,
     ApiPollWorker,
     OrderMetadata,
-    ShadowFillerRuntime,
+    ShadowFillerRuntime as _ShadowFillerRuntime,
     CatalogProvider,
     assemble_shadowfill_verdicts,
     _durable_complete_span,
     _supervisor_window_passes,
 )
+
+_TEST_FEED_METADATA = {
+    "feed_regime": "DELAYED_FEED_ONLY",
+    "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+    "feed_lag_ms_user_reported": 500,
+    "feed_regime_evidence": "TEST_FIXTURE_ONLY",
+}
+
+
+def ShadowFillerRuntime(*args, **kwargs):
+    # Existing runtime tests model a new run with explicitly supplied test metadata.
+    kwargs.setdefault("feed_regime_metadata", dict(_TEST_FEED_METADATA))
+    return _ShadowFillerRuntime(*args, **kwargs)
 
 
 class MockHealthySupervisor(NodeSupervisor):
@@ -44,6 +57,25 @@ def _write_fake_health(path: Path) -> None:
             "p4_pause_detected": False,
         })
     )
+
+
+def test_runtime_without_feed_source_metadata_stops_before_observation(tmp_path):
+    class NoNetworkApi:
+        def poll_orders(self, timeout=3.0): return []
+
+    health_file = tmp_path / "health.json"
+    _write_fake_health(health_file)
+    runtime = _ShadowFillerRuntime(
+        api_transport=NoNetworkApi(), rpc_transport=NodeRpcTransport("http://127.0.0.1:8545"),
+        catalog_provider=CatalogProvider(), supervisor=MockHealthySupervisor(root_path=str(tmp_path)),
+        out_dir=tmp_path / "unknown-feed-out", health_file=health_file,
+        p4_marker=tmp_path / "P4", head_stream=object(),
+    )
+    verdict = runtime.start()
+    assert verdict["period_evidence_unknown"] is True
+    assert verdict["supervisor_passed"] is False
+    assert verdict["feed_regime_metadata"]["feed_regime"] == "UNKNOWN"
+    assert not (tmp_path / "unknown-feed-out" / "valid_window_start.json").exists()
 
 
 def test_continuous_parent_hash_verification_and_mismatch_rejection(tmp_path, monkeypatch):
@@ -373,10 +405,14 @@ def test_durable_window_uses_last_complete_fsync_not_late_wall_or_gap_clock():
     complete = [
         {"block_number": 100, "block_hash": "0x" + "11" * 32,
          "parent_hash": "0x" + "00" * 32, "status": "COMPLETE",
-         "fsync_completed": True, "durability_epoch": 1001.0},
+         "fsync_completed": True, "durability_epoch": 1001.0,
+         "run_id": "run-a", "source_identity": "source-a",
+         "feed_regime": "DELAYED_FEED_ONLY", "feed_regime_event_utc": "1970-01-01T00:00:01Z"},
         {"block_number": 101, "block_hash": "0x" + "22" * 32,
          "parent_hash": "0x" + "11" * 32, "status": "COMPLETE",
-         "fsync_completed": True, "durability_epoch": 1004.0},
+         "fsync_completed": True, "durability_epoch": 1004.0,
+         "run_id": "run-a", "source_identity": "source-a",
+         "feed_regime": "DELAYED_FEED_ONLY", "feed_regime_event_utc": "1970-01-01T00:00:01Z"},
     ]
     # Controlled clock models API close / wall time well after a 10-second target.
     controlled_close_epoch = 1100.0
@@ -400,10 +436,30 @@ def test_durable_window_uses_last_complete_fsync_not_late_wall_or_gap_clock():
         "block_number": 102, "block_hash": "0x" + "33" * 32,
         "parent_hash": "0x" + "ff" * 32, "status": "COMPLETE",
         "fsync_completed": True, "durability_epoch": 1200.0,
+        "run_id": "run-a", "source_identity": "source-a",
+        "feed_regime": "DELAYED_FEED_ONLY", "feed_regime_event_utc": "1970-01-01T00:00:01Z",
     }]
     bad_seconds, bad_continuity = _durable_complete_span(bad_link, valid_start)
     assert bad_continuity is False
     assert bad_seconds == 0.0
+
+
+def test_durable_window_cannot_join_pre_and_post_feed_event_footers():
+    event = 1791504960.0
+    identity = {
+        "run_id": "run-cross-period", "source_identity": "LOCAL_NODE_NEWHEAD_AND_RPC",
+        "feed_regime": "DELAYED_FEED_ONLY", "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+        "status": "COMPLETE", "fsync_completed": True,
+    }
+    footers = [
+        {**identity, "block_number": 100, "block_hash": "0x" + "11" * 32,
+         "parent_hash": "0x" + "00" * 32, "durability_epoch": event - 1},
+        {**identity, "block_number": 101, "block_hash": "0x" + "22" * 32,
+         "parent_hash": "0x" + "11" * 32, "durability_epoch": event + 10800},
+    ]
+    seconds, continuous = _durable_complete_span(footers, event - 1)
+    assert continuous is False
+    assert seconds == 0.0
 
 
 def test_user_delayed_feed_regime_is_explicit_but_restore_stays_unknown():
