@@ -29,3 +29,5 @@
 | 2026-10-09 | G002b全scope | RUNNING：f61b6ec8/5bb7b7e0验收，全Transfer PID3227同冻结7天窗；首27500块，Top20未完成 | ops/t2/gen/REPORT-G002b-ALL-SCOPE.md |
 
 | 2026-10-09T12:53:27Z | G002b/G008 | 清算48原receipt二级独立核验完成，主全链Top20进行中；G008按指定执行器新派发、未启动12h观测 | ops/t2/gen/REPORT-G002B-RECEIPTS.md / REPORT-G008-DISPATCH.md |
+
+| 2026-10-09T12:55:17Z | G002b | RUNNING：PID15709双dRPC共享pacer，二级抽原raw与SHA；全链union180250/5925985=3.04%，Top20未完成 | ops/t2/gen/REPORT-G002b-ALL-SCOPE.md |

@@ -1,3 +1,5 @@
+2026-10-09T12:55:17Z最新：G002b全scope PID15709，同run --resume --base-span500 --include-drpc --drpc-workers2；双线程补丁384dcd96合入，二级3抽测通过。实际原raw抽验两worker无address/仅Transfer topic，counts1665/1333；window SHA40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1、scope SHAae3acd92c2f6f68fad99ea0daa4bcb0d88a1b1b3ee5d15fab9956dbb3fe00f9f。union180250/5925985（3.0417%），5段，主Top20未完成。旧PID10246/7883/4897/3227均已替换，原raw保留。Alchemy引用存在但HTTP403，禁重读凭据；提取方式审计UNKNOWN。G001 PID84700不动。Morpho61事件/48tx全窗完成、48原receipt重算核验已记REPORT-G002B-RECEIPTS.md，阶段DONE不是全链Top20。
+
 [DONE] HANDOFF — t2-gen 自包含交接；G002b尚未完成，后台继续。
 更新时间：2026-10-09T11:15:15+00:00。
 
