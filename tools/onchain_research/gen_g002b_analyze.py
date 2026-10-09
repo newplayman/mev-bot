@@ -329,8 +329,10 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             else: rec["unpriced_assets"].append(token)
         for rank, row in enumerate(usd_rank, 1):
             days = []
-            for day in sorted(address_days[row["address"]]):
-                entry = address_days[row["address"]][day]
+            all_days = [str(r["utc_date"]) for r in daily_ranges]
+            for day in all_days:
+                entry = address_days[row["address"]].get(day, {"active": False, "signed_token_deltas": {},
+                    "priceable_usd_delta_snapshot": Decimal(0), "unpriced_assets": []})
                 value = entry["priceable_usd_delta_snapshot"]
                 days.append({"utc_date": day, "active": entry["active"],
                              "signed_token_deltas": entry["signed_token_deltas"],
@@ -338,6 +340,8 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                              "unpriced_assets": sorted(set(entry["unpriced_assets"]))})
             daily_rows.append({"rank": rank, "address": row["address"], "daily": days,
                                "active_days": sum(x["active"] for x in days),
+                               "positive_token_days": sum(any(int(v["net_raw"]) > 0 for v in x["signed_token_deltas"].values()) for x in days),
+                               "negative_token_days": sum(any(int(v["net_raw"]) < 0 for v in x["signed_token_deltas"].values()) for x in days),
                                "positive_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) > 0 for x in days),
                                "negative_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) < 0 for x in days)})
     for item in by_address.values():
