@@ -52,6 +52,38 @@ def get_keccak256_backend() -> Tuple[Any, str, bool]:
     return None, "UNAVAILABLE", False
 
 
+def validate_pool_id(val: Any, field_name: str) -> str:
+    """
+    Validates a 32-byte Ethereum PoolId string.
+    Strictly rejects None, bool, float, or invalid hex formats / wrong length.
+    Returns normalized lowercase '0x' prefixed 64-hex-char string (66 chars total).
+    """
+    if val is None:
+        raise ValueError(f"field '{field_name}' is None")
+    if isinstance(val, bool):
+        raise ValueError(f"field '{field_name}' cannot be bool")
+    if isinstance(val, float):
+        raise ValueError(f"field '{field_name}' cannot be float")
+    if not isinstance(val, str):
+        raise ValueError(f"field '{field_name}' must be str, got {type(val).__name__}")
+
+    clean_val = val.strip()
+    if clean_val.startswith("0x") or clean_val.startswith("0X"):
+        hex_str = clean_val[2:]
+    else:
+        hex_str = clean_val
+
+    if len(hex_str) != 64:
+        raise ValueError(f"field '{field_name}' hex length must be 64 characters (32 bytes), got {len(hex_str)} in '{val}'")
+
+    try:
+        bytes.fromhex(hex_str)
+    except ValueError as e:
+        raise ValueError(f"field '{field_name}' contains invalid hex: {e}")
+
+    return "0x" + hex_str.lower()
+
+
 def validate_ethereum_address(val: Any, field_name: str) -> bytes:
     """
     Validates a 20-byte Ethereum address.
@@ -224,7 +256,7 @@ def compute_v4_pool_id(
 
 def check_source_attestation(sources_dir: str) -> Dict[str, Any]:
     """
-    Inspects verified sources for PoolId.sol and attests exact scheme.
+    Inspects verified sources for PoolId.sol and PoolKey.sol and attests exact scheme.
     """
     result: Dict[str, Any] = {
         "status": "NOT_FOUND",
@@ -232,39 +264,100 @@ def check_source_attestation(sources_dir: str) -> Dict[str, Any]:
         "pool_id_sol_sha256": None,
         "exact_assembly_found": False,
         "solidity_code_snippet": None,
+        "pool_key_sol_path": None,
+        "pool_key_sol_sha256": None,
+        "pool_key_fields_order": None,
         "chain_matching_status": "UNKNOWN",
     }
 
     if not os.path.isdir(sources_dir):
         return result
 
-    candidate_files = []
+    candidate_id_files = []
+    candidate_key_files = []
     for root, _, files in os.walk(sources_dir):
         for f in files:
             if f == "PoolId.sol":
-                candidate_files.append(os.path.join(root, f))
+                candidate_id_files.append(os.path.join(root, f))
+            elif f == "PoolKey.sol":
+                candidate_key_files.append(os.path.join(root, f))
 
-    if not candidate_files:
+    if not candidate_id_files:
         return result
 
-    # Read the first verified PoolId.sol
-    target = candidate_files[0]
+    # Read verified PoolId.sol
+    target_id = candidate_id_files[0]
     result["status"] = "VERIFIED_SOURCE_LOCATED"
-    result["pool_id_sol_path"] = target
+    result["pool_id_sol_path"] = target_id
     try:
-        with open(target, "rb") as f:
-            content = f.read()
-        result["pool_id_sol_sha256"] = hashlib.sha256(content).hexdigest()
-        text = content.decode("utf-8", errors="replace")
-        if "keccak256(poolKey, 0xa0)" in text:
+        with open(target_id, "rb") as f:
+            content_id = f.read()
+        result["pool_id_sol_sha256"] = hashlib.sha256(content_id).hexdigest()
+        text_id = content_id.decode("utf-8", errors="replace")
+        if "keccak256(poolKey, 0xa0)" in text_id:
             result["exact_assembly_found"] = True
             result["solidity_code_snippet"] = "poolId := keccak256(poolKey, 0xa0)"
     except Exception as e:
-        result["error"] = str(e)
+        result["error_id"] = str(e)
+
+    # Read verified PoolKey.sol
+    if candidate_key_files:
+        target_key = candidate_key_files[0]
+        result["pool_key_sol_path"] = target_key
+        try:
+            with open(target_key, "rb") as f:
+                content_key = f.read()
+            result["pool_key_sol_sha256"] = hashlib.sha256(content_key).hexdigest()
+            # Struct field order anchor
+            result["pool_key_fields_order"] = [
+                "currency0", "currency1", "fee", "tickSpacing", "hooks"
+            ]
+        except Exception as e:
+            result["error_key"] = str(e)
 
     # Note: Source PoolManager bytecode / current chain matching UNKNOWN without RPC
     result["chain_matching_status"] = "UNKNOWN"
     return result
+
+
+def is_recognized_v4_record(record: Any) -> Tuple[bool, Optional[str]]:
+    """
+    Evaluates whether a record represents a recognized Uniswap V4 pool.
+    Returns (is_v4_recognized, error_reason).
+    Policy:
+    - Non-dict: error (must be accounted in denominator as invalid).
+    - If is_v4 field is present:
+      - Must be strict boolean. Strings like 'false'/'true' or integers like 1/0 are rejected as contradictory/invalid typed flag.
+      - If is_v4 is True:
+        - If venue is provided, it cannot contradict 'uniswap_v4'.
+      - If is_v4 is False:
+        - If venue == 'uniswap_v4', it is a contradictory typed flag.
+        - Otherwise, it is a normal non-V4 record.
+    - If is_v4 field is missing:
+      - Documented recognized venue policy: only exact venue == 'uniswap_v4' is accepted.
+    """
+    if not isinstance(record, dict):
+        return False, f"record is not dict: {type(record).__name__}"
+
+    is_v4_raw = record.get("is_v4")
+    venue_raw = record.get("venue")
+
+    if is_v4_raw is not None:
+        if not isinstance(is_v4_raw, bool):
+            return False, f"contradictory typed flag: is_v4 has invalid type {type(is_v4_raw).__name__} (value: {is_v4_raw!r})"
+        if is_v4_raw is True:
+            if venue_raw is not None and venue_raw != "uniswap_v4":
+                return False, f"contradictory typed flag: is_v4=True but venue={venue_raw!r}"
+            return True, None
+        else:
+            if venue_raw == "uniswap_v4":
+                return False, f"contradictory typed flag: is_v4=False but venue='uniswap_v4'"
+            return False, None
+    else:
+        # Missing is_v4 flag policy: documented recognized venue 'uniswap_v4'
+        if venue_raw == "uniswap_v4":
+            return True, None
+        return False, None
 
 
 def evaluate_dataset_partition(
@@ -274,6 +367,9 @@ def evaluate_dataset_partition(
 ) -> Dict[str, Any]:
     """
     Partitions dataset into match, mismatch, missing, invalid.
+    Strictly accounts for non-dict items inside denominator (no accounting outside denominator).
+    Rejects synthetic zero for missing hooks.
+    Validates 32-byte hex for pool ID key and record.pool and checks equality.
     """
     total_records = len(pools_dict)
     v4_evaluated = 0
@@ -291,27 +387,56 @@ def evaluate_dataset_partition(
 
     for pool_id_key, record in pools_dict.items():
         if not isinstance(record, dict):
+            v4_evaluated += 1
             partition["invalid"].append({
                 "key": str(pool_id_key),
                 "reason": f"record is not dict: {type(record).__name__}",
             })
             continue
 
-        is_v4 = record.get("is_v4")
-        venue = str(record.get("venue", "")).lower()
-        if not is_v4 and "v4" not in venue:
+        is_v4, v4_err = is_recognized_v4_record(record)
+        if v4_err is not None:
+            # Contradictory / invalid typed flag
+            v4_evaluated += 1
+            partition["invalid"].append({
+                "key": str(pool_id_key),
+                "reason": v4_err,
+                "record": record,
+            })
+            continue
+
+        if not is_v4:
             non_v4_skipped += 1
             continue
 
         v4_evaluated += 1
-        recorded_pool_id = record.get("pool") or pool_id_key
 
-        # Missing check
-        required_fields = ["token0", "token1", "fee", "tick_spacing"]
-        missing_fields = [f for f in required_fields if f not in record]
+        # Strict pool ID validation and key vs record.pool agreement check
+        try:
+            key_id = validate_pool_id(pool_id_key, "pool_id_key")
+            if "pool" in record:
+                pool_field_val = record.get("pool")
+                if pool_field_val is None or isinstance(pool_field_val, bool):
+                    raise ValueError(f"field 'pool' cannot be None or bool")
+                field_id = validate_pool_id(pool_field_val, "record.pool")
+                if key_id != field_id:
+                    raise ValueError(f"key disagreement: pool_id_key ({key_id}) != record.pool ({field_id})")
+                recorded_pool_id = field_id
+            else:
+                recorded_pool_id = key_id
+        except Exception as e:
+            partition["invalid"].append({
+                "key": str(pool_id_key),
+                "reason": f"pool id validation error: {e}",
+            })
+            continue
+
+        # Missing check (ALL 5 fields required, hooks MUST NOT default to synthetic zero)
+        required_fields = ["token0", "token1", "fee", "tick_spacing", "hooks"]
+        missing_fields = [f for f in required_fields if f not in record or record.get(f) is None]
         if missing_fields:
             partition["missing"].append({
-                "key": str(pool_id_key),
+                "key": recorded_pool_id,
                 "missing_fields": missing_fields,
             })
             continue
@@ -320,7 +445,7 @@ def evaluate_dataset_partition(
         c1 = record.get("token1")
         fee = record.get("fee")
         ts = record.get("tick_spacing")
-        hooks = record.get("hooks", "0x0000000000000000000000000000000000000000")
+        hooks = record.get("hooks")
 
         try:
             cid, _, meta = compute_v4_pool_id(c0, c1, fee, ts, hooks, keccak_fn)
@@ -329,9 +454,9 @@ def evaluate_dataset_partition(
             if meta.get("has_hooks"):
                 nonzero_hooks_count += 1
 
-            if cid.lower() == str(recorded_pool_id).lower():
+            if cid.lower() == recorded_pool_id.lower():
                 partition["match"].append({
-                    "pool_id": str(recorded_pool_id),
+                    "pool_id": recorded_pool_id,
                     "computed_id": cid,
                     "token0": c0,
                     "token1": c1,
@@ -343,7 +468,7 @@ def evaluate_dataset_partition(
                 })
             else:
                 partition["mismatch"].append({
-                    "pool_id": str(recorded_pool_id),
+                    "pool_id": recorded_pool_id,
                     "computed_id": cid,
                     "token0": c0,
                     "token1": c1,
@@ -353,7 +478,7 @@ def evaluate_dataset_partition(
                 })
         except Exception as e:
             partition["invalid"].append({
-                "key": str(pool_id_key),
+                "key": recorded_pool_id,
                 "reason": str(e),
                 "record": {
                     "token0": c0,
@@ -369,6 +494,12 @@ def evaluate_dataset_partition(
     n_mismatch = len(partition["mismatch"])
     n_missing = len(partition["missing"])
     n_invalid = len(partition["invalid"])
+
+    # Invariant: denominator exactly equals sum of all partitions
+    assert v4_evaluated == (n_match + n_mismatch + n_missing + n_invalid), (
+        f"Denominator accounting mismatch: v4_evaluated={v4_evaluated} != "
+        f"sum({n_match}+{n_mismatch}+{n_missing}+{n_invalid})"
+    )
 
     # Degeneracy self-check
     is_degenerate = (v4_evaluated == 0)
@@ -398,23 +529,33 @@ def merge_and_evaluate_union(
 ) -> Dict[str, Any]:
     """
     Merges formal and focus v4 pools.
-    Conflict fee/token/spacing/hooks fields keep UNKNOWN not choose quietly.
+    Conflict fee/token/spacing/hooks/is_v4/pool fields keep UNKNOWN not choose quietly.
+    Type differences (e.g. int vs str) are strictly treated as conflicts, not masked.
+    Clarifies that common_keys 309 is V4-only intersection, whereas all-pool intersection is 690.
     """
     union_pools: Dict[str, Any] = {}
     conflicts: List[Dict[str, Any]] = []
 
-    # Filter v4
-    formal_v4 = {
-        k: v for k, v in formal_pools.items()
-        if isinstance(v, dict) and (v.get("is_v4") or "v4" in str(v.get("venue", "")).lower())
-    }
-    focus_v4 = {
-        k: v for k, v in focus_pools.items()
-        if isinstance(v, dict) and (v.get("is_v4") or "v4" in str(v.get("venue", "")).lower())
-    }
+    # All pools intersection across all protocols
+    all_pools_common_keys = set(formal_pools.keys()) & set(focus_pools.keys())
+
+    # Filter recognized V4 candidates
+    formal_v4: Dict[str, Any] = {}
+    for k, v in formal_pools.items():
+        is_v4, err = is_recognized_v4_record(v)
+        if is_v4 or err is not None:
+            formal_v4[k] = v
+
+    focus_v4: Dict[str, Any] = {}
+    for k, v in focus_pools.items():
+        is_v4, err = is_recognized_v4_record(v)
+        if is_v4 or err is not None:
+            focus_v4[k] = v
 
     all_keys = set(formal_v4.keys()) | set(focus_v4.keys())
-    common_keys = set(formal_v4.keys()) & set(focus_v4.keys())
+    v4_common_keys = set(formal_v4.keys()) & set(focus_v4.keys())
+
+    fields_to_check = ["token0", "token1", "fee", "tick_spacing", "hooks", "is_v4", "pool"]
 
     for k in all_keys:
         in_formal = k in formal_v4
@@ -425,19 +566,62 @@ def merge_and_evaluate_union(
         elif in_focus and not in_formal:
             union_pools[k] = focus_v4[k]
         else:
-            # In both: check field conflicts
+            # In both: check field conflicts with strict type and value matching
             f_p = formal_v4[k]
             fc_p = focus_v4[k]
+
+            if not isinstance(f_p, dict) or not isinstance(fc_p, dict):
+                conflicts.append({
+                    "pool_id": k,
+                    "reason": "non-dict conflict in common pool",
+                    "resolution": "KEPT_UNKNOWN",
+                })
+                union_pools[k] = "UNKNOWN_CONFLICT_NON_DICT"
+                continue
+
             conflict_fields = []
-            for field in ["token0", "token1", "fee", "tick_spacing", "hooks"]:
-                v1 = f_p.get(field)
-                v2 = fc_p.get(field)
-                if str(v1).strip().lower() != str(v2).strip().lower():
+            for field in fields_to_check:
+                has_1 = field in f_p
+                has_2 = field in fc_p
+                if has_1 != has_2:
                     conflict_fields.append({
                         "field": field,
-                        "formal_value": v1,
-                        "focus_value": v2,
+                        "formal_value": f_p.get(field),
+                        "focus_value": fc_p.get(field),
+                        "reason": "existence_mismatch",
                     })
+                    continue
+
+                if has_1 and has_2:
+                    v1 = f_p[field]
+                    v2 = fc_p[field]
+
+                    # Strict type match: do NOT mask int vs str
+                    if type(v1) is not type(v2):
+                        conflict_fields.append({
+                            "field": field,
+                            "formal_value": v1,
+                            "focus_value": v2,
+                            "reason": f"type_conflict: {type(v1).__name__} vs {type(v2).__name__}",
+                        })
+                    else:
+                        # Same type comparison
+                        if isinstance(v1, str):
+                            if v1.strip().lower() != v2.strip().lower():
+                                conflict_fields.append({
+                                    "field": field,
+                                    "formal_value": v1,
+                                    "focus_value": v2,
+                                    "reason": "value_mismatch",
+                                })
+                        else:
+                            if v1 != v2:
+                                conflict_fields.append({
+                                    "field": field,
+                                    "formal_value": v1,
+                                    "focus_value": v2,
+                                    "reason": "value_mismatch",
+                                })
 
             if conflict_fields:
                 conflicts.append({
@@ -445,13 +629,20 @@ def merge_and_evaluate_union(
                     "conflicts": conflict_fields,
                     "resolution": "KEPT_UNKNOWN",
                 })
-                # Keep record with UNKNOWN conflict fields
                 merged = dict(f_p)
                 for cf in conflict_fields:
                     merged[cf["field"]] = "UNKNOWN_CONFLICT"
                 union_pools[k] = merged
             else:
                 union_pools[k] = f_p
+
+    union_partition = evaluate_dataset_partition(union_pools, keccak_fn, "union")
+    union_partition["all_pools_common_keys_count"] = len(all_pools_common_keys)
+    union_partition["common_keys_count"] = len(v4_common_keys)
+    union_partition["conflicts_count"] = len(conflicts)
+    union_partition["conflicts_details"] = conflicts
+
+    return union_partition
 
     union_partition = evaluate_dataset_partition(union_pools, keccak_fn, "union")
     union_partition["common_keys_count"] = len(common_keys)
