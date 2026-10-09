@@ -87,8 +87,8 @@ class Guard:
         """Compatibility helper; callers should prefer explicit outcome categories."""
         self.record_outcome("SUCCESS" if success else "KNOWN_FAILURE")
 
-    def next_nonce(self, slot: int, initial_nonce: int) -> int:
-        key = str(slot)
+    def next_nonce(self, slot: int, initial_nonce: int, account_key: str | None = None) -> int:
+        key = str(slot) if account_key is None else f"{slot}:{account_key.lower()}"
         nonce = self.nonce_by_slot.get(key, int(initial_nonce))
         self.nonce_by_slot[key] = nonce + 1
         return nonce

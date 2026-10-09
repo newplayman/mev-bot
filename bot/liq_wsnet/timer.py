@@ -17,9 +17,9 @@ class TimerConfig:
     daily_gas_budget_usd: float = 2.0
     event_attempt_limit: int = 3
     consecutive_failure_limit: int = 3
-    nonce_accounts: int = 2
+    nonce_accounts: int = 1
     wall_clock_offset_ms: float = 0.0
-    rpc_budget_rps: float = 0.0
+    rpc_budget_rps: float = 0.3
     first_send_offset_ms: float = 0.0
     retry_delays_ms: tuple[int, ...] = (100, 200, 300)
     drift_window_ms: int = 2500
@@ -27,10 +27,15 @@ class TimerConfig:
     approved_contract_address: str | None = None
     expected_runtime_code_hash: str | None = None
     expected_owner_address: str | None = None
+    simulation_runtime_code: str | None = None
+    simulation_state_override: dict[str, Any] | None = None
+    expected_executor_addresses: tuple[str, ...] = ()
+    simulation_required: bool = False
+    simulation_dependency_reason: str | None = None
     quote_max_age_seconds: float = 5.0
 
     def __post_init__(self) -> None:
-        if (self.nonce_accounts < 1 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
+        if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
                 or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
             raise ValueError("invalid nonce, RPC, or timing configuration")
 

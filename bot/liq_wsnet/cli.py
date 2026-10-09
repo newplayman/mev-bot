@@ -9,6 +9,7 @@ import json
 import sys
 import time
 import os
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 
 from eth_account import Account
@@ -16,6 +17,7 @@ from eth_account import Account
 from .intent import CHAIN_ID, USDG, WSNET, ORACLE, IRM, LLTV, build_calldata, sign_and_preflight
 from .safety import Guard, SafetyStop, broadcast, check_live_stop
 from .simulation import EthCallOnly, SimulationError
+from .state_override import build_state_override, StateOverrideError
 from .timer import (TimerConfig, eligible_events, make_event_record, plan_attempts,
                     read_predictions, scheduled_epoch, is_stale_schedule)
 
@@ -125,6 +127,11 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         raise SafetyStop("destination does not match approved LiqWsNet executor")
     if call_spec.get("event_id") != event.get("event_id") or str(call_spec.get("market", "")).lower() != str(event.get("market", "")).lower():
         raise SafetyStop("contract intent does not match prediction event")
+    if config.simulation_required and simulator is None:
+        raise SimulationDependencyError(config.simulation_dependency_reason or "reviewed simulation runtime unavailable")
+    if (simulator is not None and config.expected_executor_addresses
+            and signer.address.lower() not in {address.lower() for address in config.expected_executor_addresses}):
+        raise SafetyStop("temporary signer is not in the runtime-verified executor set")
     requests = call_spec.get("requests")
     if not isinstance(requests, list) or len(requests) != 1 or str(requests[0].get("borrower", "")).lower() != str(event.get("borrower", "")).lower():
         raise SafetyStop("request borrower does not match prediction event")
@@ -156,17 +163,21 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     simulation_target = call_spec.get("simulation_target", {})
     runtime_verification = None
     if simulator is not None:
-        # Expectations are operator-supplied CLI configuration, never predictor/quote data.
         expected_hash = str(config.expected_runtime_code_hash or "")
         expected_owner = str(config.expected_owner_address or "")
-        if not expected_hash or not expected_owner:
-            raise SimulationDependencyError("runtime hash/owner expectation missing")
-        runtime_verification = simulator.verify_contract(
-            call_spec["contract_address"], expected_hash, expected_owner)
+        if (not expected_hash or not expected_owner or not config.simulation_runtime_code
+                or not config.simulation_state_override or not config.expected_executor_addresses):
+            raise SimulationDependencyError("reviewed runtime artifact/state layout or temporary owner/executor set missing")
+        runtime_verification = simulator.verify_runtime_override(
+            call_spec["contract_address"], config.simulation_runtime_code, expected_hash,
+            expected_owner, list(config.expected_executor_addresses),
+            config.simulation_state_override)
     gas_budget_float = float(gas_budget)
     guard.authorize_attempt(event["event_id"])
     guard.reserve_worst_case_gas(event["event_id"], gas_budget_float)
-    nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce))
+    if simulator is not None:
+        initial_nonce = max(int(initial_nonce), simulator.transaction_count(signer.address))
+    nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce), signer.address)
     if state_path is not None:
         guard.save(state_path)
     calldata = build_calldata(call_spec["requests"])
@@ -204,19 +215,18 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     else:
         raise SafetyStop("broadcast boundary unexpectedly returned")
     if simulator is not None:
-        owner = str(config.expected_owner_address)
-        result = simulator.call({"from": owner, "to": intent["to"],
+        result = simulator.call({"from": signer.address, "to": intent["to"],
                                  "gas": hex(intent["gas_limit"]), "value": "0x0",
-                                 "data": calldata})
+                                 "data": calldata}, state_override=config.simulation_state_override)
         record.update({"simulation_result": result["status"], "rpc_result": result,
-                       "simulation_from": owner, "call_count": 1})
+                       "simulation_from": signer.address, "call_count": 1})
         if state_path is not None:
             guard.save(state_path)
         append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
                                    "phase": "simulation",
                                    "mode": "SIMULATED", "simulation_result": result["status"],
                                    "rpc_result": result, "call_count": 1,
-                                   "simulation_from": owner,
+                                   "simulation_from": signer.address,
                                    "signed_tx_hash": tx_hash, "attempted_at_ns": record["attempted_at_ns"]})
         return result["status"]
     _ = raw  # Raw signed bytes remain process-local and are never logged or transmitted.
@@ -241,8 +251,6 @@ def run(args: argparse.Namespace) -> int:
                          drift_window_ms=args.drift_window_ms,
                          block_interval_ms=args.block_interval_ms,
                          approved_contract_address=args.contract_address,
-                         expected_runtime_code_hash=args.expected_runtime_code_hash,
-                         expected_owner_address=args.expected_owner_address,
                          quote_max_age_seconds=args.quote_max_age_seconds)
     check_live_stop(config.live_stop)
     guard = Guard.load(args.guard_state,
@@ -251,11 +259,30 @@ def run(args: argparse.Namespace) -> int:
                        max_consecutive_failures=config.consecutive_failure_limit)
     call_specs: dict[str, dict[str, Any]] = {}
     simulator = None
-    if args.enable_eth_call:
-        if args.eth_call_rps <= 0 or args.eth_call_rps > config.rpc_budget_rps:
-            raise ValueError("eth_call rate must be positive and within --rpc-budget-rps")
-        simulator = EthCallOnly(args.rpc_url_env, args.eth_call_rps)
     signers = [Account.create() for _ in range(config.nonce_accounts)]
+    if args.enable_eth_call:
+        reason = None
+        try:
+            if args.eth_call_rps <= 0 or args.eth_call_rps > config.rpc_budget_rps:
+                raise SimulationDependencyError("eth_call rate exceeds configured shared RPC budget")
+            if args.rpc_gate_path is None or args.runtime_artifact is None:
+                raise SimulationDependencyError("shared RPC gate path or reviewed runtime artifact missing")
+            if args.contract_address is None:
+                raise SimulationDependencyError("approved executor address missing")
+            simulator = EthCallOnly(args.rpc_url_env, args.eth_call_rps, gate_path=args.rpc_gate_path)
+            override = build_state_override(args.runtime_artifact, args.contract_address,
+                signers[0].address, [signer.address for signer in signers])
+            config = replace(config, expected_runtime_code_hash=override["runtime_code_hash"],
+                expected_owner_address=signers[0].address,
+                simulation_runtime_code=override["runtime_code"],
+                simulation_state_override=override["state_override"],
+                expected_executor_addresses=tuple(signer.address for signer in signers),
+                simulation_required=True)
+        except (SimulationError, StateOverrideError, ValueError, TypeError) as exc:
+            reason = str(exc)
+            simulator = None
+            config = replace(config, simulation_required=True,
+                             simulation_dependency_reason=reason)
     offset = guard.prediction_offset or args.offset
     deadline = time.monotonic() + args.duration_seconds
     pending = recover_pending(guard, args.events, args.guard_state)
@@ -366,9 +393,9 @@ def main() -> int:
     p.add_argument("--daily-gas-budget-usd", type=float, default=2.0)
     p.add_argument("--event-limit", type=int, default=3)
     p.add_argument("--failure-limit", type=int, default=3)
-    p.add_argument("--nonce-accounts", type=int, default=2)
+    p.add_argument("--nonce-accounts", type=int, choices=(1, 2, 3), default=1)
     p.add_argument("--clock-offset-ms", type=float, default=0.0)
-    p.add_argument("--rpc-budget-rps", type=float, default=0.0)
+    p.add_argument("--rpc-budget-rps", type=float, default=0.3)
     p.add_argument("--first-send-offset-ms", type=float, default=0.0)
     p.add_argument("--retry-delays-ms", default="100,200,300")
     p.add_argument("--drift-window-ms", type=int, default=2500)
@@ -376,10 +403,10 @@ def main() -> int:
     p.add_argument("--max-lateness-ms", type=float, default=250)
     p.add_argument("--quote-max-age-seconds", type=float, default=5.0)
     p.add_argument("--contract-address", help="approved LiqWsNet executor address")
-    p.add_argument("--expected-runtime-code-hash", help="operator-pinned executor runtime hash")
-    p.add_argument("--expected-owner-address", help="operator-pinned executor owner address")
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--enable-eth-call", action="store_true")
+    p.add_argument("--rpc-gate-path", type=Path, help="shared external-volume RPC pacing state for adapter and timer")
+    p.add_argument("--runtime-artifact", type=Path, help="reviewed Foundry artifact with deployedBytecode and storageLayout")
     p.add_argument("--rpc-url-env", default="LIQ_READ_RPC_URL")
     p.add_argument("--eth-call-rps", type=float, default=0.0)
     p.add_argument("--real", action="store_true", help="disabled; accepts only a key-file path reference")

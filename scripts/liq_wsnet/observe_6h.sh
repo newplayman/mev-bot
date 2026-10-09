@@ -9,19 +9,21 @@ SHADOW_EVENTS="${LIQ_SHADOW_EVENTS:-${OBS_DIR}/events.jsonl}"
 SOURCE_HB="${LIQ_SOURCE_HEARTBEAT:-${OBS_DIR}/heartbeat.json}"
 QUOTES="${LIQ_GAS_ETH_QUOTES:-${OBS_DIR}/gas-eth-quotes.json}"
 CALL_ARGS=()
-RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-0}")
+RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-0.3}")
 CALLS="${LIQ_CALLS_JSONL:-${OBS_DIR}/calls.jsonl}"
+CALL_ARGS+=(--rpc-gate-path "${OBS_DIR}/rpc-rate.lock")
 if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
   : "${LIQ_ETH_CALL_RPS:?set LIQ_ETH_CALL_RPS within the parent-approved RPC budget}"
-  : "${LIQ_EXPECTED_RUNTIME_CODE_HASH:?set the independently reviewed runtime hash}"
-  : "${LIQ_EXPECTED_OWNER_ADDRESS:?set the independently reviewed owner address}"
+  : "${LIQ_RUNTIME_ARTIFACT:?set the reviewed LiqWsNet Foundry artifact path}"
   RPC_ARGS+=(--enable-eth-call --eth-call-rps "${LIQ_ETH_CALL_RPS}")
-  CALL_ARGS+=(--expected-runtime-code-hash "${LIQ_EXPECTED_RUNTIME_CODE_HASH}"
-              --expected-owner-address "${LIQ_EXPECTED_OWNER_ADDRESS}")
+  CALL_ARGS+=(--runtime-artifact "${LIQ_RUNTIME_ARTIFACT}")
 fi
 mkdir -p "${OBS_DIR}"
+: "${LIQ_GAS_LIMIT:?set the reviewed gas upper bound used for cost reservation}"
 python3 -m bot.liq_wsnet.adapter \
   --predictions "${PREDICTIONS}" \
+  --rpc-rps "${LIQ_RPC_BUDGET_RPS:-0.3}" \
+  --rpc-gate-path "${OBS_DIR}/rpc-rate.lock" \
   --source-heartbeat "${SOURCE_HB}" \
   --source-events "${SHADOW_EVENTS}" \
   --quotes "${QUOTES}" \
@@ -30,6 +32,7 @@ python3 -m bot.liq_wsnet.adapter \
   --heartbeat "${OBS_DIR}/adapter-heartbeat.jsonl" \
   --contract-address "${LIQ_CONTRACT_ADDRESS:-}" \
   --min-profit-usdg "${LIQ_MIN_PROFIT_USDG:-0}" \
+  --gas-limit "${LIQ_GAS_LIMIT}" \
   --duration-seconds 21600 \
   --poll-seconds 1 \
   > "${OBS_DIR}/adapter.stdout.log" 2>&1 &
@@ -51,7 +54,7 @@ python3 -m bot.liq_wsnet.cli \
   --daily-gas-budget-usd 2 \
   --event-limit 3 \
   --failure-limit 3 \
-  --nonce-accounts 2 \
+  --nonce-accounts "${LIQ_NONCE_ACCOUNTS:-1}" \
   --quote-max-age-seconds 5 \
   "${RPC_ARGS[@]}"
 wait "$ADAPTER_PID"

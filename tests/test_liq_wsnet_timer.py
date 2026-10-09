@@ -109,20 +109,156 @@ def test_actual_event_acceptance_and_cashflow():
     assert result["net_profit_usd"] == 0.2
 
 
-def test_config_has_safe_zero_rpc_default():
-    assert TimerConfig().rpc_budget_rps == 0.0
+def test_config_has_shared_rpc_budget_and_single_signer_default():
+    assert TimerConfig().rpc_budget_rps == 0.3
+    assert TimerConfig().nonce_accounts == 1
 
 
 def test_attempt_plans_are_parameterized_and_non_dispatching():
-    config = TimerConfig(event_attempt_limit=3, first_send_offset_ms=25, nonce_accounts=2)
+    config = TimerConfig(event_attempt_limit=3, first_send_offset_ms=25, nonce_accounts=1)
     jump = plan_attempts({"trigger_kind": "oracle_step_S0"}, config)
     assert [(x["endpoint"], x["offset_ms"]) for x in jump] == [
         ("blockrazor", 25), ("official_rpc", 125), ("official_rpc", 225)]
-    assert [x["nonce_slot"] for x in jump] == [0, 1, 0]
+    assert [x["nonce_slot"] for x in jump] == [0, 0, 0]
     assert all(x["dispatch"] == "DISABLED" for x in jump)
     assert scheduled_epoch(100, 125, 25) == 100.1
     assert is_stale_schedule(100.3, 100, 250)
     assert not is_stale_schedule(100.2, 100, 250)
+
+
+def test_nonce_accounts_rejects_more_than_three():
+    with pytest.raises(ValueError, match="nonce"):
+        TimerConfig(nonce_accounts=4)
+
+
+def test_artifact_state_override_uses_reviewed_storage_layout_and_executor_mapping():
+    from bot.liq_wsnet.state_override import build_state_override
+    from Crypto.Hash import keccak
+    owner = "0x" + "11" * 20
+    executor = "0x" + "22" * 20
+    from bot.liq_wsnet.intent import FUNCTION_SIGNATURE, function_selector
+    artifact = {"deployedBytecode": {"object": "60006000", "linkReferences": {},
+                                      "immutableReferences": {}},
+        "methodIdentifiers": {FUNCTION_SIGNATURE: function_selector()[2:]},
+        "storageLayout": {"storage": [
+            {"label": "owner", "slot": "5", "offset": 0, "type": "a"},
+            {"label": "executors", "slot": "8", "offset": 0, "type": "m"},
+            {"label": "executorCount", "slot": "9", "offset": 0, "type": "u"},
+            {"label": "_entered", "slot": "12", "offset": 0, "type": "u"}],
+            "types": {"a": {"label": "address", "numberOfBytes": "20"},
+                "m": {"label": "mapping(address => bool)", "encoding": "mapping",
+                      "key": "a", "value": "b", "numberOfBytes": "32"},
+                "b": {"label": "bool", "numberOfBytes": "1"},
+                "u": {"label": "uint256", "numberOfBytes": "32"}}}}
+    artifact_path = TEST_ROOT / "minimal-liq-artifact.json"
+    artifact_path.write_text(json.dumps(artifact))
+    result = build_state_override(artifact_path, "0x" + "33" * 20, owner,
+                                  [executor], expected_artifact_sha256=None)
+    state = result["state_override"]["0x" + "33" * 20]["stateDiff"]
+    mapping_slot = "0x" + keccak.new(digest_bits=256, data=(bytes.fromhex(executor[2:].rjust(64, "0"))
+        + (8).to_bytes(32, "big"))).hexdigest()
+    assert state["0x" + f"{5:064x}"] == "0x" + owner[2:].rjust(64, "0")
+    assert state["0x" + f"{9:064x}"] == "0x" + f"{1:064x}"
+    assert state["0x" + f"{12:064x}"] == "0x" + f"{1:064x}"
+    assert state[mapping_slot] == "0x" + f"{1:064x}"
+
+
+def test_shared_rpc_gate_enforces_spacing_without_burst():
+    from bot.liq_wsnet.rpc import SharedRateGate
+    now = [100.0]
+    sleeps = []
+    def sleep(seconds):
+        sleeps.append(seconds)
+        now[0] += seconds
+    gate_path = TEST_ROOT / "shared-rate.lock"
+    gate = SharedRateGate(gate_path, 0.3, clock=lambda: now[0], sleeper=sleep)
+    gate.wait_turn()
+    gate.wait_turn()
+    assert len(sleeps) == 1 and sleeps[0] == pytest.approx(1 / 0.3)
+
+
+def test_morpho_provider_reads_raw_position_and_market_params_at_one_block_hash():
+    from bot.liq_wsnet.morpho import MorphoReadProvider
+    from bot.liq_wsnet.intent import USDG, WSNET, ORACLE, IRM, LLTV
+    market_id = "0x" + "aa" * 32
+    borrower = "0x" + "11" * 20
+    def word_int(value): return f"{value:064x}"
+    def word_addr(value): return value[2:].lower().rjust(64, "0")
+    class FakeRpc:
+        request_count = 0
+        def snapshot(self):
+            return {"block_number": 99, "block_hash": "0x" + "bb" * 32,
+                    "block_timestamp": 1_800_000_000,
+                    "block_ref": {"blockHash": "0x" + "bb" * 32, "requireCanonical": True}}
+        def call(self, _to, data, block_ref):
+            assert block_ref == {"blockHash": "0x" + "bb" * 32, "requireCanonical": True}
+            self.request_count += 1
+            if data.startswith("0x") and data[2:10] == __import__("bot.liq_wsnet.morpho", fromlist=["selector"]).selector("idToMarketParams(bytes32)")[2:]:
+                return "0x" + word_addr(USDG) + word_addr(WSNET) + word_addr(ORACLE) + word_addr(IRM) + word_int(LLTV)
+            assert data[2:10] == __import__("bot.liq_wsnet.morpho", fromlist=["selector"]).selector("position(bytes32,address)")[2:]
+            return "0x" + word_int(0) + word_int(123456789) + word_int(987654321)
+    result = MorphoReadProvider(FakeRpc()).position(market_id, borrower)
+    assert result["borrow_shares_raw"] == 123456789
+    assert result["collateral_assets_raw"] == 987654321
+    assert result["market_params"]["loan_token"] == USDG
+    assert result["provenance"] == "morpho_position_eth_call_blockhash"
+    assert result["block_hash"] == "0x" + "bb" * 32
+
+
+def test_weth_usdg_live_quote_keeps_currency_unknown_and_requires_fresh_slot(monkeypatch):
+    from bot.liq_wsnet.morpho import GasEthQuoteProvider, selector
+    from bot.liq_wsnet.rpc import RpcError
+    # Static mock represents values returned by one block-hash anchored RPC batch.
+    class FakeRpc:
+        request_count = 0
+        def snapshot(self):
+            return {"block_number": 50, "block_hash": "0x" + "cc" * 32,
+                    "block_timestamp": 1_800_000_000,
+                    "block_ref": {"blockHash": "0x" + "cc" * 32, "requireCanonical": True}}
+        def gas_price(self): self.request_count += 1; return 1_000_000_000
+        def request(self, method, params):
+            self.request_count += 1
+            assert method == "eth_getCode"
+            return "0x6000"
+        def call(self, to, data, _block):
+            self.request_count += 1
+            if to == "factory": return "0x" + ("00" * 12) + "55" * 20
+            if data == selector("token0()"): return "0x" + "00" * 12 + "0bd7d308f8e1639fab988df18a8011f41eacad73"
+            if data == selector("token1()"): return "0x" + "00" * 12 + "5fc5360d0400a0fd4f2af552add042d716f1d168"
+            if data == "0x3850c7bd": return "0x" + f"{2**96:064x}" + "0" * 64 * 5 + f"{1:064x}"
+            raise AssertionError((to, data))
+    quote = GasEthQuoteProvider(FakeRpc(), "factory", "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                                host_clock=lambda: 1_800_000_001).quote(500000)
+    assert quote["quote_source"] == "eth_gasPrice+uniswap_v3_WETH_USDG_slot0"
+    assert quote["quote_unit"] == "USDG;USDG_USD_parity_unknown"
+    assert Decimal(quote["eth_usdg_per_weth"]) == Decimal(10**12)
+    assert "worst_case_gas_usd" not in quote
+    stale = GasEthQuoteProvider(FakeRpc(), "factory", "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                                max_age_seconds=1, host_clock=lambda: 1_800_000_010)
+    with pytest.raises(RpcError, match="stale"):
+        stale.quote(500000)
+
+
+def test_provider_quote_without_usdg_usd_parity_refuses_adapter_intent():
+    from bot.liq_wsnet.adapter import Adapter, LLTV_BY_MARKET
+    market = next(iter(LLTV_BY_MARKET))
+    adapter = Adapter(TEST_ROOT / "pred.jsonl", TEST_ROOT / "source-hb.json", None,
+        TEST_ROOT / "calls-usdg.jsonl", TEST_ROOT / "adapter-usdg.jsonl",
+        TEST_ROOT / "adapter-usdg-hb.jsonl", "0x" + "22" * 20, 1)
+    event = {"event_id": "e", "market": market, "borrower": "0x" + "11" * 20,
+             "t_star": int(time.time()) + 10}
+    position = {"borrow_shares_raw": 123, "collateral_assets_raw": 456,
+        "market_params": {"loan_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                           "collateral_token": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+                           "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+                           "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+                           "lltv": LLTV_BY_MARKET[market]}}
+    quote = {"quote_timestamp": time.time(), "quote_unit": "USDG;USDG_USD_parity_unknown",
+             "gas_limit": 500000, "gas_price_wei": 1_000_000_000,
+             "eth_usdg_per_weth": "2000", "worst_case_gas_usdg": "1",
+             "nonce_by_slot": [0]}
+    intent, reason = adapter._build(event, position, quote)
+    assert intent is None and reason == "SKIPPED_GAS_COST_NOT_CERTIFIED_USD"
 
 
 def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_send(monkeypatch):
@@ -233,7 +369,7 @@ def test_runtime_expectations_are_operator_pinned_not_quote_supplied():
         calls_made = 0
         def verify_contract(self, *_args):
             raise AssertionError("caller-owned runtime attestation must not be consumed")
-    with pytest.raises(SimulationDependencyError, match="runtime hash/owner"):
+    with pytest.raises(SimulationDependencyError, match="runtime artifact/state layout"):
         process_attempt(event, plan_attempts(event, TimerConfig())[0], call, Account.create(), 0,
                         Guard(), TimerConfig(approved_contract_address=call["contract_address"]),
                         TEST_ROOT / "untrusted-runtime.jsonl", NeverCalled())
@@ -314,7 +450,7 @@ def test_eth_call_without_verified_runtime_and_owner_stays_not_run(monkeypatch):
              "market": "m", "borrower": "0x" + "11" * 20, "t_star": 123,
              "trigger_kind": "oracle_step_S0"}
     call = sample_call(event["event_id"])
-    with pytest.raises(SimulationDependencyError, match="runtime hash/owner"):
+    with pytest.raises(SimulationDependencyError, match="runtime artifact/state layout"):
         process_attempt(event, plan_attempts(event, TimerConfig())[0], call,
                         Account.create(), 0, Guard(),
                         TimerConfig(approved_contract_address=call["contract_address"]),
@@ -351,6 +487,48 @@ def test_runtime_and_owner_require_actual_rpc_responses(monkeypatch):
     assert proof["verification"] == "RPC_VERIFIED"
     assert methods == ["eth_getCode", "eth_call"]
     assert client.calls_made == 2
+
+
+def test_state_override_verifies_temporary_owner_executors_and_count(monkeypatch):
+    import bot.liq_wsnet.simulation as simulation
+    from Crypto.Hash import keccak
+
+    runtime = "0x60006000"
+    runtime_hash = "0x" + keccak.new(digest_bits=256,
+        data=bytes.fromhex(runtime[2:])).digest().hex()
+    owner = "0x" + "33" * 20
+    executor = "0x" + "44" * 20
+    target = "0x" + "55" * 20
+    state_override = {target: {"code": runtime, "stateDiff": {
+        "0x" + f"{0:064x}": "0x" + owner[2:].rjust(64, "0"),
+        "0x" + f"{2:064x}": "0x" + f"{1:064x}",
+        "0x" + f"{3:064x}": "0x" + f"{1:064x}"}}}
+    answers = [
+        "0x" + "0" * 24 + owner[2:],
+        "0x" + f"{1:064x}",
+        "0x" + f"{1:064x}",
+    ]
+    captured = []
+    class Response:
+        def __init__(self, result): self.result = result
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def read(self):
+            return json.dumps({"jsonrpc": "2.0", "id": len(captured),
+                               "result": self.result}).encode()
+    def fake_urlopen(request, timeout):
+        captured.append(json.loads(request.data))
+        return Response(answers.pop(0))
+    monkeypatch.setenv("LIQ_READ_RPC_URL", "http://local.invalid")
+    monkeypatch.setattr(simulation, "urlopen", fake_urlopen)
+    client = EthCallOnly("LIQ_READ_RPC_URL", 100)
+    proof = client.verify_runtime_override(target, runtime, runtime_hash, owner,
+                                            [executor], state_override)
+    assert proof["verification"] == "STATE_OVERRIDE_OWNER_EXECUTORS_VERIFIED"
+    assert [row["method"] for row in captured] == ["eth_call"] * 3
+    assert all(row["params"][0]["from"] == owner for row in captured)
+    assert all(row["params"][2] == state_override for row in captured)
+    assert state_override[target]["stateDiff"]["0x" + f"{3:064x}"] == "0x" + f"{1:064x}"
 
 
 def test_empty_runtime_code_fails_verification_without_owner_attestation(monkeypatch):
