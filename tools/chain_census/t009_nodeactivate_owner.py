@@ -64,15 +64,6 @@ def fresh_readiness(path: Path, now: float, max_age: float = 1.0) -> dict[str, A
 
 
 def current_time() -> float:
-    controlled = os.environ.get("CENSUS_CONTROLLED_CLOCK_EPOCH")
-    if controlled is not None:
-        try:
-            base = float(controlled)
-            if not hasattr(current_time, "_start_real"):
-                current_time._start_real = time.time()
-            return base + (time.time() - current_time._start_real)
-        except ValueError:
-            pass
     return time.time()
 
 

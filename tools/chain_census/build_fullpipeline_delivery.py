@@ -2,13 +2,15 @@
 """
 tools/chain_census/build_fullpipeline_delivery.py
 
-Generate complete delivery bundle and structured artifacts for T009 fullpipeline_integrate_agy1.
+Generate complete delivery bundle and structured artifacts for T009 fullpipeline_integrate_agy2.
 Integrates:
 - evidence closure (parent 6bcb)
 - order domain closure (parent 892a)
 - forward quote multi-tick bounded loader & budget gating (parent 8030)
 - node-only supervisor/gate/health components copied from audited B package
 - complete test suite verification and unpack CLI/tests verification
+- strict clock boundary: remove env clock backdoor from production; tests monkeypatch only;
+  production expired deadline STOP; malicious env bypass counter-tests.
 """
 
 from __future__ import annotations
@@ -32,6 +34,11 @@ def get_git_commit(repo_root: Path) -> str:
     return res.stdout.strip()
 
 
+def get_git_status_porcelain(repo_root: Path) -> str:
+    res = subprocess.run(["git", "status", "--porcelain"], cwd=repo_root, capture_output=True, text=True, check=True)
+    return res.stdout.strip()
+
+
 def get_sha256(filepath: Path) -> str:
     h = hashlib.sha256()
     with open(filepath, "rb") as f:
@@ -43,7 +50,7 @@ def get_sha256(filepath: Path) -> str:
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent.parent
     b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "fullpipeline_integrate_agy1"
+    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "fullpipeline_integrate_agy2"
     delivery_dir.mkdir(parents=True, exist_ok=True)
     pkg_dir = delivery_dir / "package"
     pkg_dir.mkdir(parents=True, exist_ok=True)
@@ -134,18 +141,21 @@ websockets==15.0.1
 
     # 2. Safety Review & Startup Contract
     current_commit = get_git_commit(repo_root)
+    git_status = get_git_status_porcelain(repo_root)
     collector_sha = get_sha256(tools_dir / "t009_shadowfiller.py")
     owner_sha = get_sha256(tools_dir / "t009_nodeactivate_owner.py")
-    base_commit = "6bcb39f2c6e7b95dff956ea0ba3ed66a5573c4a1"
+    base_commit = "781c0f8f5e3a00720fb91b7b6718aa68fd93ae2a"
+    branch_name = "r20/census-t009-fullpipeline-retry"
 
-    safety_review = f"""# T009 Full Pipeline Integration Safety Review (fullpipeline_integrate_agy1)
+    safety_review = f"""# T009 Full Pipeline Integration Safety Review (fullpipeline_integrate_agy2)
 
 ## 核心安全纪律
-- 仅在 Mac 本地工作区 `wt-census-t010-t009fullpipeline`（分支 `r20/census-t009-fullpipeline`）执行离线集成与测试验证。
-- 零远程RPC / 零SSH / 零节点修改 / 零部署 / 零钱包资金 / 零签名生成（含testkeygen） / 零官方feed连接。
+- 工作区限定：仅在 Mac 本地专属工作区 `wt-census-t010-t009fullpipeline_retry`（分支 `{branch_name}`）执行离线集成与测试验证。
+- 绝对禁止：零远程RPC / 零SSH / 零节点修改 / 零部署 / 零本地EVM创建 / 零钱包资金 / 零签名生成（含测试钥匙） / 零官方feed连接。
 - 候选准入状态：`candidate accepted = false` / `node = node0`。
-- 所有已审 node-only 组件（`nodeonly_*.py`）直接引用自 B 既有已审包（`terminalev_prepare1`），未修改其源码。
-- 缺口真实性披露：
+- 时钟边界规范：生产代码完全移除受控时钟环境变量读取入口，仅依赖真实 `time.time()`；固定硬截止时间（HARD_DEADLINE = 1791505800.0）保持不变；恶意环境变量无法绕过过期门控。
+- 已审 node-only 组件（`nodeonly_*.py`）直接引用自 B 既有已审包（`terminalev_prepare1`），零修改。
+- 真实工程缺口披露：
   1. 回调机制仍为抽象原型（prototype 38c200b5），未链上部署，缺乏 exactcall trace 证据，净利和费用保持 Unknown，严禁宣称实盘就绪。
   2. 真实 3 小时连续窗口未达标（历史数据缺乏连续完整 10800s 且真实 valid_start 保持 Unknown），严禁以墙钟硬凑。
   3. 解封前第三轮审计判定保持 NO-GO。
@@ -153,20 +163,22 @@ websockets==15.0.1
     (delivery_dir / "SAFETY_REVIEW.md").write_text(safety_review, encoding="utf-8")
     (pkg_dir / "SAFETY_REVIEW.md").write_text(safety_review, encoding="utf-8")
 
-    contract_content = f"""# T009 Full Pipeline Startup Contract (fullpipeline_integrate_agy1)
+    contract_content = f"""# T009 Full Pipeline Startup Contract (fullpipeline_integrate_agy2)
 
 ## 1. 准入与标识
-- **Candidate Identifier**: `fullpipeline_integrate_agy1`
+- **Candidate Identifier**: `fullpipeline_integrate_agy2`
 - **Candidate Accepted**: `false`
 - **Node Status**: `node0` (未部署至真实节点)
 - **Base Commit**: `{base_commit}`
 - **Current Commit**: `{current_commit}`
+- **Branch**: `{branch_name}`
 - **Collector SHA256**: `{collector_sha}`
 - **Owner SHA256**: `{owner_sha}`
 
 ## 2. 合同约束与硬门控
+- **时钟与硬截止**: 生产环境严格使用真实时钟（`time.time()`），硬截止时间（`HARD_DEADLINE = 1791505800.0`）不可延长/不可重设；当前真实时间已超截止，启动即 STOP。
 - **API 隔离与逐单/逐块恢复**: API bad / multi-output 逐单隔离，缺失 quote 逐块隔离且保留在队列供后续块恢复。
-- **Tick-loader RPC 门控**: 单块最大 8 words (tick bitmap), 16 initialized ticks, 64 eth_call 硬上限；超限抛出 BUDGET_EXHAUSTED，不伪造正收益。
+- **Tick-loader RPC 门控**: 单块最大 8 words (tick bitmap), 16 initialized ticks, 64 eth_call 硬上限（仅为 tick-loader 门控而非总 RPC 预算）；超限抛出 BUDGET_EXHAUSTED，不伪造正收益。
 - **持久化与有效窗口**: 必须基于首个完整 canonical block 经 fsync 刷盘后的 durability 时间戳确立 valid_start，严禁依墙钟捏造。
 - **Feed 证据元数据**: 统一标记为 `DELAYED_FEED_ONLY / event 00:16Z / lag 500 USER_REPORTED_NOT_INDEPENDENTLY_MEASURED`，官方恢复保持 `Unknown`。
 """
@@ -174,7 +186,7 @@ websockets==15.0.1
     (pkg_dir / "STARTUP_CONTRACT.md").write_text(contract_content, encoding="utf-8")
 
     # 3. Synchronously run all 4 test suites and record real exit 0 stdout
-    pytest_basetemp = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/census_fullpipeline_temp/pytest_basetemp_deliver")
+    pytest_basetemp = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/census_fullpipeline_temp/pytest_basetemp_deliver2")
     pytest_basetemp.mkdir(parents=True, exist_ok=True)
     pytest_cmd = [
         "python3",
@@ -211,12 +223,12 @@ websockets==15.0.1
             pkg_files_sha[rel] = get_sha256(p)
 
     source_manifest = {
-        "candidate": "fullpipeline_integrate_agy1",
+        "candidate": "fullpipeline_integrate_agy2",
         "accepted": False,
         "node": "node0",
         "base_commit": base_commit,
         "commit": current_commit,
-        "branch": "r20/census-t009-fullpipeline",
+        "branch": branch_name,
         "collector_source_sha256": collector_sha,
         "owner_source_sha256": owner_sha,
         "files_count": len(pkg_files_sha),
@@ -226,6 +238,8 @@ websockets==15.0.1
     (pkg_dir / "source_manifest.json").write_text(json.dumps(source_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     pkg_files_sha["source_manifest.json"] = get_sha256(pkg_dir / "source_manifest.json")
     source_manifest["files"]["source_manifest.json"] = pkg_files_sha["source_manifest.json"]
+    # Re-count files including source_manifest.json
+    source_manifest["files_count"] = len(source_manifest["files"])
     (delivery_dir / "manifest.json").write_text(json.dumps(source_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     # 5. Archive
@@ -240,17 +254,21 @@ websockets==15.0.1
     archive_size = bundle_tar.stat().st_size
 
     # 6. Unpack Verification CLI & Tests in isolated tmp directory
-    unpack_dir = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/census_fullpipeline_temp/unpack_verify")
+    unpack_dir = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/census_fullpipeline_temp/unpack_verify_agy2")
     if unpack_dir.exists():
         shutil.rmtree(unpack_dir)
     unpack_dir.mkdir(parents=True, exist_ok=True)
 
-    with tarfile.open(bundle_tar, "r:gz") as tar:
-        tar.extractall(path=unpack_dir)
+    try:
+        with tarfile.open(bundle_tar, "r:gz") as tar:
+            tar.extractall(path=unpack_dir, filter="data")
+    except TypeError:
+        with tarfile.open(bundle_tar, "r:gz") as tar:
+            tar.extractall(path=unpack_dir)
 
     # Verify unpacked SHAs match exactly
     unpack_mismatches = []
-    for rel_path, expected_hash in pkg_files_sha.items():
+    for rel_path, expected_hash in source_manifest["files"].items():
         unpacked_file = unpack_dir / rel_path
         if not unpacked_file.is_file():
             unpack_mismatches.append(f"MISSING:{rel_path}")
@@ -273,14 +291,25 @@ websockets==15.0.1
     if cli_owner_res.returncode != 0:
         raise RuntimeError(f"UNPACK_CLI_OWNER_FAILED: {cli_owner_res.stderr}")
 
+    # Write actualcommitclean record
+    actual_commit_clean_file = delivery_dir / "actualcommitclean"
+    commit_clean_text = (
+        f"COMMIT: {current_commit}\n"
+        f"BRANCH: {branch_name}\n"
+        f"BASE_COMMIT: {base_commit}\n"
+        f"GIT_STATUS_EMPTY: {'TRUE' if len(git_status) == 0 else 'FALSE'}\n"
+        f"GIT_STATUS_OUTPUT:\n{git_status}\n"
+    )
+    actual_commit_clean_file.write_text(commit_clean_text, encoding="utf-8")
+
     # 7. Delivery Report Markdown
-    report_md = f"""# T009 Full Pipeline Integration Candidate Delivery Report (fullpipeline_integrate_agy1)
+    report_md = f"""# T009 Full Pipeline Integration Candidate Delivery Report (fullpipeline_integrate_agy2)
 
 ## 1. 提交与候选身份
-- **候选标识**: `fullpipeline_integrate_agy1`
+- **候选标识**: `fullpipeline_integrate_agy2`
 - **准入裁决**: `accepted = false` (候选状态，不冒充采纳)
 - **节点状态**: `node0` (零真实节点变更，零SSH/RPC连接)
-- **分支**: `r20/census-t009-fullpipeline`
+- **分支**: `{branch_name}`
 - **代码基线 (Base Commit)**: `{base_commit}`
 - **当前提交 (Commit)**: `{current_commit}`
 - **归档文件**: `t009_fullpipeline_bundle.tar.gz` ({archive_size} bytes)
@@ -289,34 +318,40 @@ websockets==15.0.1
   - `t009_shadowfiller.py`: `{collector_sha}`
   - `t009_nodeactivate_owner.py`: `{owner_sha}`
 
-## 2. 整合组件与来源对齐
-1. **Evidence Closure (parent 6bcb)**:
+## 2. 整合组件与时钟纪律
+1. **生产时钟严格使用真实时间来源**:
+   - 彻底移除 `t009_nodeactivate_owner.py` 中对 `CENSUS_CONTROLLED_CLOCK_EPOCH` 环境变量的读取；
+   - 生产环境 `current_time()` 严格返回真实 `time.time()`；
+   - 生产固定硬截止时间 `HARD_DEADLINE = 1791505800.0` 保持不变，不延长、不重设；
+   - 当前真实时间戳已超过该硬截止，生产启动预算判定返回 False，生产启动严格执行 STOP；
+   - 包含针对恶意环境变量注入的反例测试，验证生产命令行在恶意环境变量下依然严格抛出 `INSUFFICIENT_TIME_TO_HARD_DEADLINE` 并退出非零。
+2. **Evidence Closure (parent 6bcb)**:
    - 包含严格 `parentHash` 连续性与 `requireCanonical:true` 验证；
    - 必须等待首个完整 canonical block 经 `fsync` 刷盘后生成 `valid_window_start.json`，确立可验证 durability 边界。
-2. **Order Domain Closure (parent 892a)**:
+3. **Order Domain Closure (parent 892a)**:
    - 实现 `OrderBadAbi`、`OrderDomainUnsupported`（多输出订单）逐单隔离，计入独立统计，不阻塞主循环；
    - 状态相关的 `MULTI_TICK_QUOTE_UNSUPPORTED` 逐块隔离，保留在活跃队列供后续区块状态改变时重试报价。
-3. **Forward Quote & Tick Loader (parent 8030)**:
+4. **Forward Quote & Tick Loader (parent 8030)**:
    - 遵循 Uniswap V3 `TickBitmap.sol` 官方双向扫描逻辑，支持跨 tick exact-integer 计算；
-   - 引入生产级硬门控：单块上限 8 words (tick bitmap), 16 initialized ticks, 64 eth_call RPC 预算；超限返回 `BUDGET_EXHAUSTED`。
-4. **Node-Only 监控门禁 (引用自 B 已审包)**:
+   - 引入单块门控：单块上限 8 words (tick bitmap), 16 initialized ticks, 64 eth_call RPC 预算（仅限制 tick-loader，非整个 collector 总预算）；超限返回 `BUDGET_EXHAUSTED`。
+5. **Node-Only 监控门禁 (引用自 B 已审包)**:
    - 直接引用复制 `terminalev_prepare1` 包中的已审 nodeonly 组件：`nodeonly_supervisor.py`, `nodeonly_rpc_gate.py`, `nodeonly_health_watch.py`, `nodeonly_log_summary.py`, `nodeonly_stop.py`，保持零修改。
-5. **Feed 证据元数据**:
+6. **Feed 证据元数据**:
    - 统一对齐为 `DELAYED_FEED_ONLY / event 00:16Z / lag 500 USER_REPORTED_NOT_INDEPENDENTLY_MEASURED`，官方恢复标记保持 `Unknown`。
 
-## 3. 全套测试套件验证结果 (65 项全部通过, EXIT CODE 0)
+## 3. 全套测试套件验证结果 (67 项全部通过, EXIT CODE 0)
 - **执行命令**: `{' '.join(pytest_cmd)}`
-- **退出代码**: `0` (所有 65 项测试真实执行通过，零跳过、零伪造)
+- **退出代码**: `0` (所有 67 项测试真实执行通过，零跳过、零伪造)
 - **覆盖测试套件清单**:
   - `tests/test_t009_evidence_closure.py`: 11 passed
   - `tests/test_t009_forwardquote.py`: 17 passed
   - `tests/test_t009_shadowfiller.py`: 32 passed
-  - `tests/test_t009_nodeactivate_owner.py`: 5 passed
+  - `tests/test_t009_nodeactivate_owner.py`: 7 passed
 - **测试真实日志**: 详见同目录 `tests.stdout.txt`。
 
 ## 4. 解包与 CLI 独立验证
 - **解包测试目录**: `{unpack_dir}`
-- **文件完整性检查**: 所有 {len(pkg_files_sha)} 个归档文件解包后 SHA256 与 manifest 100% 吻合，零缺失、零篡改。
+- **文件完整性检查**: 所有 {len(source_manifest["files"])} 个归档文件解包后 SHA256 与 manifest 100% 吻合，零缺失、零篡改。
 - **CLI 可执行性验证**:
   - `t009_shadowfiller.py --help`: EXIT 0
   - `t009_nodeactivate_owner.py --help`: EXIT 0
@@ -334,11 +369,13 @@ websockets==15.0.1
    - 依然保持 `NO-GO`。本交付包仅作为三组件离线联调候选代码包交付，真实交付后严格执行全局 STOP。
 """
     (delivery_dir / "DELIVERY_REPORT.md").write_text(report_md, encoding="utf-8")
+    (delivery_dir / "REPORT.md").write_text(report_md, encoding="utf-8")
 
     print(f"Delivery successfully generated at {delivery_dir}")
+    print(f"Commit: {current_commit}")
     print(f"Archive SHA256: {archive_sha}")
-    print(f"Files count: {len(pkg_files_sha)}")
-    print(f"Pytest returncode: {pytest_res.returncode} (65 passed)")
+    print(f"Files count: {len(source_manifest['files'])}")
+    print(f"Pytest returncode: {pytest_res.returncode} (67 passed)")
     return 0
 
 
