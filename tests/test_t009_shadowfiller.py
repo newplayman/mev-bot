@@ -782,7 +782,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
         out_dir = tmp_path / "runtime_out"
         runtime = ShadowFillerRuntime(UniswapXApiTransport(f"http://127.0.0.1:{api_server.server_port}/"),
             NodeRpcTransport(f"http://127.0.0.1:{rpc_server.server_port}/"), CatalogProvider(),
-            NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
+            NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 36000.0, root_path=str(tmp_path)), out_dir,
             health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
         threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
         result = runtime.start()
@@ -1105,7 +1105,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         api_transport=MockApi(),
         rpc_transport=FailingRpcTransport("http://127.0.0.1:8545"),
         catalog_provider=CatalogProvider(),
-        supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 36000.0, root_path=str(tmp_path)),
         out_dir=out_dir,
         health_file=health_file,
         p4_marker=tmp_path / "P4_WINDOW",
