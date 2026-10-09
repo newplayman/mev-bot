@@ -9,7 +9,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from Crypto.Hash import keccak
 from eth_abi import encode
 
 from .intent import CHAIN_ID
@@ -130,26 +129,22 @@ def build_plan(config: dict[str, Any], artifact_path: Path) -> dict[str, Any]:
     if owner and all(executor_addresses):
         constructor_args = encode(["address", "address[]"], [owner, executor_addresses]).hex()
         initcode = "0x" + creation_bytecode + constructor_args
-    funding = config.get("funding", [])
-    if not isinstance(funding, list):
-        raise ValueError("funding must be a list")
+    funding_sender = _address(config.get("funding_sender"), "funding_sender", unresolved)
+    executor_funding = config.get("executor_funding", [])
+    if not isinstance(executor_funding, list) or len(executor_funding) != len(executors):
+        raise ValueError("executor_funding must allocate native ETH once per constructor executor")
     funding_intents = []
-    transfer_selector = "0x" + keccak.new(digest_bits=256, data=b"transfer(address,uint256)").digest()[:4].hex()
-    for i, item in enumerate(funding):
+    for i, item in enumerate(executor_funding):
         if not isinstance(item, dict):
-            raise ValueError(f"funding[{i}] must be an object")
-        token = _address(item.get("token"), f"funding[{i}].token", unresolved)
-        recipient = _address(item.get("recipient"), f"funding[{i}].recipient", unresolved)
-        amount, missing = _resolve(item.get("amount_raw"))
-        if missing:
-            unresolved.append(f"funding[{i}].amount_raw=${{{missing}}}")
-        elif not (isinstance(amount, str) and amount.isdecimal() and int(amount) > 0):
-            raise ValueError(f"funding[{i}].amount_raw must be positive raw units or ENV ref")
-        calldata = None
-        if token and recipient and amount is not None:
-            calldata = transfer_selector + encode(["address", "uint256"], [recipient, int(amount)]).hex()
-        funding_intents.append({"token": token, "recipient": recipient, "amount_raw": amount,
-                                "calldata": calldata, "broadcast": False})
+            raise ValueError(f"executor_funding[{i}] must be an object")
+        recipient = _address(item.get("recipient"), f"executor_funding[{i}].recipient", unresolved)
+        if recipient and executor_addresses[i] and recipient != executor_addresses[i]:
+            raise ValueError(f"executor_funding[{i}] recipient must match constructor executor")
+        amount = _positive_int(item.get("amount_wei"), f"executor_funding[{i}].amount_wei", unresolved)
+        funding_intents.append({"from": funding_sender, "to": recipient, "value_wei": amount, "data": "0x",
+                                "asset": "native ETH", "broadcast": False})
+    funding_total_wei = (sum(item["value_wei"] for item in funding_intents)
+                         if all(item["value_wei"] is not None for item in funding_intents) else None)
     return {
         "status": "OFFLINE_REVIEW_ONLY" if not unresolved else "OFFLINE_REVIEW_INCOMPLETE",
         "chain_id": CHAIN_ID,
@@ -164,6 +159,11 @@ def build_plan(config: dict[str, Any], artifact_path: Path) -> dict[str, Any]:
                        "gas_estimate_status": "USER_CONFIGURED_CAP_NOT_SIMULATED",
                        "broadcast": False},
         "funding_intents": funding_intents,
+        "executor_funding_total_wei": funding_total_wei,
+        "usdg_funding_required": 0,
+        "usdg_funding_note": "LiqWsNet route is self-funded; do not pre-fund USDG",
+        "balance_nonce_preflight": {"status": "NOT_RUN", "required_for": ["deployer", "funding_sender", "owner", "each executor"],
+                                  "read_balance_and_pending_nonce_independently": True},
         "launch": {"max_event_attempts_K": k, "daily_gas_budget_usd": daily,
                    "budget_basis": basis, "liquidate_gas_limit_max": liquidate_gas_limit,
                    "liquidate_max_gas_price_wei": liquidate_gas_price,
@@ -175,6 +175,7 @@ def build_plan(config: dict[str, Any], artifact_path: Path) -> dict[str, Any]:
                                        "profits_retained_in_contract": True,
                                        "owner_can_sweep_all_token_balances": True},
         "unresolved_env_refs": unresolved, "unsigned_only": True, "network_access": False,
+        "live_readiness": "NOT_READY_PENDING_C1_C2_AND_LEVEL1_APPROVAL",
         "real_mode": "HARD_REFUSED pending actual sender implementation and approvals",
         "actual_usd_profit": "UNKNOWN; model values remain separate",
     }

@@ -19,8 +19,13 @@ def test_synthetic_plan_is_unsigned_and_encodes_known_fixture_values():
     assert plan["launch"]["max_event_attempts_K"] == 3
     assert plan["launch"]["daily_gas_budget_usd"] == 2.0
     assert plan["unsigned_only"] and plan["network_access"] is False
+    assert plan["live_readiness"] == "NOT_READY_PENDING_C1_C2_AND_LEVEL1_APPROVAL"
     assert plan["deployment"]["broadcast"] is False
-    assert plan["funding_intents"][0]["calldata"].startswith("0xa9059cbb")
+    assert plan["funding_intents"][0]["to"] == plan["deployment"]["constructor_args"]["executors"][0]
+    assert plan["funding_intents"][0]["data"] == "0x"
+    assert plan["funding_intents"][0]["from"] == plan["deployment"]["deployer"]
+    assert plan["funding_intents"][0]["value_wei"] == 10**16
+    assert plan["usdg_funding_required"] == 0
     assert plan["deployment"]["unsigned_initcode"].startswith("0x6080604052346102")
     assert plan["deployment"]["gas_estimate_status"] == "USER_CONFIGURED_CAP_NOT_SIMULATED"
     assert plan["deployment"]["broadcast"] is False
@@ -44,4 +49,15 @@ def test_plan_requires_reviewed_chain_hashes_nonce_and_budget_basis():
     config = json.loads(FIXTURE.read_text())
     config["nonce_policy"] = "static_guess"
     with pytest.raises(ValueError, match="nonce_policy"):
+        build_plan(config, ARTIFACT)
+
+
+def test_executor_native_funding_must_match_each_configured_executor():
+    config = json.loads(FIXTURE.read_text())
+    config["executor_funding"][0]["recipient"] = "0x" + "99" * 20
+    with pytest.raises(ValueError, match="recipient must match"):
+        build_plan(config, ARTIFACT)
+    config = json.loads(FIXTURE.read_text())
+    config["executor_funding"] = []
+    with pytest.raises(ValueError, match="once per constructor executor"):
         build_plan(config, ARTIFACT)

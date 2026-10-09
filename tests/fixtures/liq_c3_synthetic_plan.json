@@ -18,14 +18,14 @@
   "budget_basis": "MODEL_USDG_USD_1",
   "nonce_policy": "fetch_pending_per_eoa_at_runtime",
   "live_stop": "./LIVE_STOP",
-  "funding": [
-    {
-      "token": "0x5555555555555555555555555555555555555555",
-      "recipient": "0x4444444444444444444444444444444444444444",
-      "amount_raw": "1000000000000000000"
-    }
-  ],
   "artifact_sha256": "a33792c06602d0c53558125a107a5db9a41b0a1fe0f91c76af906dcfa085ddaa",
   "deployment_gas_limit_max": 6500000,
-  "deployment_max_gas_price_wei": 1000000000
+  "deployment_max_gas_price_wei": 1000000000,
+  "executor_funding": [
+    {
+      "recipient": "0x2222222222222222222222222222222222222222",
+      "amount_wei": "10000000000000000"
+    }
+  ],
+  "funding_sender": "0x3333333333333333333333333333333333333333"
 }
