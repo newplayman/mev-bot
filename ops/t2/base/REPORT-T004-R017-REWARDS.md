@@ -3,7 +3,8 @@
 估值覆盖全部 60 个唯一 loan/collateral token 地址；小时点间隔 3,600 秒，严格只用 `x ≤ event timestamp`，并保留两侧价格年龄。
 按历史 repaid USD 规模，毛奖励中位数/P90 为：<$100 $2.00/$9.38；$100–<$1k $38.66/$118.52；$1k–<$10k $350.37/$987.04；≥$10k $3,552.01/$10,542.41。
 这只是历史 API USD 价格乘事件数量得到的毛差代理，不是块内 oracle、DEX 可执行价或费后利润；276 笔 unknown 未填零。
-下一步：T004 合并独立 receipt、兑换与费用证据；net profit 仍为 unknown。
+
+独立receipt、兑换与费用证据由成本报告接续；本报告net仍unknown。
 
 数据从冻结的 R016 90 日 GraphQL 事件页派生。R017 外置路径为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/rewards/`；`raw/asset_history_30d_hourly.json` 是官方 Morpho API/RpcPool 批量响应，`meta/asset_history_30d_hourly.json` 与 `hourly_price_coverage.json` 保存 request/attempt、filter、range、pageInfo、哈希及覆盖。单次批量查询请求 60 个资产地址、返回 60/60 个资产、43,072 个 hourly datapoints，raw 为 1,564,023 bytes，无 missing address 或空 series。历史价格点范围为 2026-09-09T00:00:00Z 到 2026-10-09T00:00:00Z；查询范围从 2026-09-08T23:18:22Z 开始（比 30 日截点提前一小时），到冻结上界 2026-10-09T00:18:22Z。逐事件均按不晚于事件时间的最近价格点取值；不会使用事后点。
 

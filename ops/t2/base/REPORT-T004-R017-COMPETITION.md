@@ -2,8 +2,7 @@
 30 日 provisional <$1k 规模为 1,937/2,384 个事件，拆为 <$100 1,314 行、$100–<$1k 623 行；共 93/44 个 API liquidator。
 <$100 桶 top1/3/5 事件份额 11.2%/29.1%/40.1%，distinct-tx presence 12.6%/30.4%/41.0%；低集中与小单专门地址可见，但不能单独证明可抢或可盈利。
 90 日对照为 1,787 / 844 / 432 / 155 / 6 行（<$100 / $100–<$1k / $1k–<$10k / ≥$10k / unknown）；按两种历史分桶阈值，30 日 2,384 行均未跨桶。
-30 日 unlisted 标记市场中 312/318 行落在现价 <$100 桶，历史毛奖励 unknown 主要来自单一 AFAKE collateral 市场。
-liquidator 来自 API `data.liquidator`，不是全量 EOA `tx.from`；所有份额为事件/地址证据，不能据此宣称低竞争机会。
+未上市318行中312属<$100；缺价集中于AFAKE；liquidator是API事件地址，不能据份额宣称可抢。
 
 规模桶划分按“repaidAssets × 该资产 USD 价”近似，**不得称全仓债务规模**。本报告的竞争桶使用 R016 `Asset.price.usd` 快照作 provisional current-repaid 分类，快照按 asset 更新，时间分布见 `REPORT-T004-R016-PRICE.md`，不是各笔清算时价格。历史收益报告则用 R017 hourly `historicalPriceUsd` nearest-prior 点；两种价格的币值分类在 30 日阈值上迁移为 0/2,384，但这只说明样本没有跨 `<$100 / $1k / $10k` 这些宽阈值，不能说明现价等于成交时价格。90 日对照维持现价桶，不为非必要的完整 90 日日频价格再发请求。
 

@@ -148,3 +148,5 @@
 2026-10-09T00:23Z R016阶段验收：API 63cd29f3/9c8e441d、CENSUS ac033476、离线AUDIT074352关键diff/文件/工作树已核并合入本线。二级抽跑test_morpho_graphql_r016.py两项实际2 passed in0.02s，先前adapter两项2 passed。17页3224/3224、30d2384、R015两tx四event全部包含，source内完整性不提升为独立链上全量；10tx抽核与价格代理规模桶继续。
 
 2026-10-09T00:30Z R016收口：PRICE46f704ac与VERIFY/SUMMARY5a1ba171已核diff合并；ROOT_ONE_NEW_RECEIPT_API_EVENT_CHECK 7f9c6b…/48893274/log281实际9字段PASS。coverage/analysis/run meta三个SHA实核；40 ledger rows修为20unique begin，transport error2与sample失败0分离，缺fee保持None。全集3224/2384与价格代理桶及listed分层已核报告，净利/跨线unknown留二版；报告前五行、当前REPORT-T004指针与status完成。
+
+2026-10-09T01:21Z R017阶段：REWARDS/COMPETITION4786a38d已核合入f16ec531；nearest-prior/bucket两项root实际2passed0.02s。DELAY157aa423已核合入da82afd0，root两regressions2tests OK0.069s；19/30 N−1healthy、30rawheader齐，median block-end bracketupper2s≈1block。原报告误将R017≥2blocks门槛写成≥2seconds，root小修3句单位并保留raw/SHA。rate permit恢复过早实际bug已修复，53快照/36rate成功/17零elapsed，7本地guard旧attempt后成功恢复；snapshot精确tx内起点仍unknown。COSTS quote还在途，尚不宣称二版完整。
