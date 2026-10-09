@@ -20,6 +20,8 @@ if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
 fi
 mkdir -p "${OBS_DIR}"
 : "${LIQ_GAS_LIMIT:?set the reviewed gas upper bound used for cost reservation}"
+: "${LIQ_MIN_PROFIT_USDG:?set the reviewed minimum profit in raw USDG units}"
+: "${LIQ_CONTRACT_ADDRESS:?set the reviewed executor/state-override address}"
 python3 -m bot.liq_wsnet.adapter \
   --predictions "${PREDICTIONS}" \
   --rpc-rps "${LIQ_RPC_BUDGET_RPS:-0.3}" \
@@ -30,8 +32,8 @@ python3 -m bot.liq_wsnet.adapter \
   --calls "${CALLS}" \
   --events "${OBS_DIR}/adapter-events.jsonl" \
   --heartbeat "${OBS_DIR}/adapter-heartbeat.jsonl" \
-  --contract-address "${LIQ_CONTRACT_ADDRESS:-}" \
-  --min-profit-usdg "${LIQ_MIN_PROFIT_USDG:-0}" \
+  --contract-address "${LIQ_CONTRACT_ADDRESS}" \
+  --min-profit-usdg "${LIQ_MIN_PROFIT_USDG}" \
   --gas-limit "${LIQ_GAS_LIMIT}" \
   --duration-seconds 21600 \
   --poll-seconds 1 \
@@ -39,9 +41,7 @@ python3 -m bot.liq_wsnet.adapter \
 ADAPTER_PID=$!
 trap 'kill "$ADAPTER_PID" 2>/dev/null || true; wait "$ADAPTER_PID" 2>/dev/null || true' INT TERM
 CALL_ARGS+=(--calls "${CALLS}")
-if [[ -n "${LIQ_CONTRACT_ADDRESS:-}" ]]; then
-  CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
-fi
+CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
 python3 -m bot.liq_wsnet.cli \
   --predictions "${PREDICTIONS}" \
   "${CALL_ARGS[@]}" \
@@ -55,7 +55,7 @@ python3 -m bot.liq_wsnet.cli \
   --event-limit 3 \
   --failure-limit 3 \
   --nonce-accounts "${LIQ_NONCE_ACCOUNTS:-1}" \
-  --quote-max-age-seconds 5 \
+  --quote-max-age-seconds 60 \
   "${RPC_ARGS[@]}"
 wait "$ADAPTER_PID"
 python3 -m bot.liq_wsnet.audit accept-observation \

@@ -131,6 +131,20 @@ def test_nonce_accounts_rejects_more_than_three():
         TimerConfig(nonce_accounts=4)
 
 
+def test_paper_budget_pins_basis_and_refuses_mixed_or_legacy_unclassified_spend():
+    from bot.liq_wsnet.safety import Guard, SafetyStop
+    from datetime import datetime, timezone
+    fixed = datetime(2026, 10, 9, tzinfo=timezone.utc)
+    guard = Guard()
+    guard.reserve_worst_case_gas("event-a", 0.5, fixed, budget_basis="MODEL_USDG_USD_1")
+    assert guard.budget_basis_by_day["2026-10-09"] == "MODEL_USDG_USD_1"
+    with pytest.raises(SafetyStop, match="cannot mix"):
+        guard.reserve_worst_case_gas("event-b", 0.2, fixed, budget_basis="USD_REFERENCE")
+    legacy = Guard(spent_by_day={"2026-10-09": 0.25})
+    with pytest.raises(SafetyStop, match="unknown valuation basis"):
+        legacy.reserve_worst_case_gas("event-c", 0.1, fixed, budget_basis="MODEL_USDG_USD_1")
+
+
 def test_artifact_state_override_uses_reviewed_storage_layout_and_executor_mapping():
     from bot.liq_wsnet.state_override import build_state_override
     from Crypto.Hash import keccak
@@ -239,7 +253,7 @@ def test_weth_usdg_live_quote_keeps_currency_unknown_and_requires_fresh_slot(mon
         stale.quote(500000)
 
 
-def test_provider_quote_without_usdg_usd_parity_refuses_adapter_intent():
+def test_provider_quote_uses_labeled_model_budget_but_keeps_real_usd_unknown():
     from bot.liq_wsnet.adapter import Adapter, LLTV_BY_MARKET
     market = next(iter(LLTV_BY_MARKET))
     adapter = Adapter(TEST_ROOT / "pred.jsonl", TEST_ROOT / "source-hb.json", None,
@@ -253,12 +267,96 @@ def test_provider_quote_without_usdg_usd_parity_refuses_adapter_intent():
                            "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
                            "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
                            "lltv": LLTV_BY_MARKET[market]}}
+    class LiveProviderMarker: pass
+    adapter.morpho_provider = LiveProviderMarker()
+    position.update({"block_number": 99, "block_hash": "0x" + "bb" * 32,
+                     "block_timestamp": int(time.time()), "provenance": "morpho_position_eth_call_blockhash"})
     quote = {"quote_timestamp": time.time(), "quote_unit": "USDG;USDG_USD_parity_unknown",
              "gas_limit": 500000, "gas_price_wei": 1_000_000_000,
              "eth_usdg_per_weth": "2000", "worst_case_gas_usdg": "1",
-             "nonce_by_slot": [0]}
+             "quote_source": "eth_gasPrice+uniswap_v3_WETH_USDG_slot0",
+             "block_hash": "0x" + "bb" * 32, "block_timestamp": int(time.time()),
+             "nonce_by_slot": []}
     intent, reason = adapter._build(event, position, quote)
-    assert intent is None and reason == "SKIPPED_GAS_COST_NOT_CERTIFIED_USD"
+    assert reason is None and intent is not None
+    assert intent["budget_basis"] == "MODEL_USDG_USD_1"
+    assert intent["real_usd_cost_status"] == "UNKNOWN"
+    assert intent["eth_usd"] is None and intent["eth_usd_model"] == "2000"
+    assert intent["worst_case_gas_usd"] is None
+    assert Decimal(intent["worst_case_gas_usd_model"]) >= Decimal("1")
+    assert intent["quote_provenance"]["block_hash"] == position["block_hash"]
+    no_gas_price = dict(quote)
+    no_gas_price.pop("gas_price_wei")
+    refused, reason = adapter._build(event, position, no_gas_price)
+    assert refused is None and reason == "SKIPPED_INVALID_GAS_ETH_NONCE_QUOTE"
+
+
+def test_quote_expiring_during_rpc_verification_is_rejected_before_signing(monkeypatch):
+    import bot.liq_wsnet.cli as cli
+    from bot.liq_wsnet.safety import SafetyStop
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(cli.time, "time", lambda: now[0])
+    event = {"event_id": "m:borrower:320", "market": "m",
+             "borrower": "0x" + "11" * 20, "t_star": 320,
+             "trigger_kind": "oracle_step_S0"}
+    call = sample_call(event["event_id"])
+    call["quote_timestamp"] = now[0]
+    signer = Account.create()
+    class SlowReadOnlySimulator:
+        def verify_runtime_override(self, *_args):
+            now[0] += 6
+            return {"verification": "MOCKED"}
+        def transaction_count(self, _address): return 0
+    simulator = SlowReadOnlySimulator()
+    config = TimerConfig(approved_contract_address=call["contract_address"],
+        quote_max_age_seconds=5, expected_runtime_code_hash="0x" + "aa" * 32,
+        expected_owner_address=signer.address, simulation_runtime_code="0x6000",
+        simulation_state_override={call["contract_address"]: {"code": "0x6000"}},
+        expected_executor_addresses=(signer.address,))
+    events = TEST_ROOT / "quote-expired-during-verification.jsonl"
+    with pytest.raises(SafetyStop, match="expired during runtime/nonce verification"):
+        process_attempt(event, plan_attempts(event, config)[0], call, signer, 0,
+                        Guard(), config, events, simulator)
+    assert not events.exists() or events.read_text() == ""
+
+
+def test_model_usdg_budget_signing_intent_preserves_unknown_real_usd_cost():
+    from bot.liq_wsnet.cli import process_attempt
+    event = {"event_id": "m:borrower:321", "market": "m",
+             "borrower": "0x" + "11" * 20, "t_star": 321,
+             "trigger_kind": "oracle_step_S0"}
+    call = sample_call(event["event_id"])
+    call.update({"budget_basis": "MODEL_USDG_USD_1", "real_usd_cost_status": "UNKNOWN",
+                 "usdg_usd_assumption": "1", "eth_usd_model": "2000",
+                 "eth_usdg_per_weth": "2000", "worst_case_gas_usd_model": "0.25",
+                 "quote_unit": "USDG;USDG_USD_parity_unknown",
+                 "quote_provenance": {"quote_source": "eth_gasPrice+uniswap_v3_WETH_USDG_slot0",
+                     "block_timestamp": int(time.time()), "block_hash": "0x" + "bb" * 32},
+                 "position_provenance": {"block_hash": "0x" + "bb" * 32}})
+    call["eth_usd"] = None
+    call["worst_case_gas_usd"] = None
+    events = TEST_ROOT / "model-budget-events.jsonl"
+    guard = Guard()
+    result = process_attempt(event, plan_attempts(event, TimerConfig())[0], call,
+        Account.create(), 0, guard,
+        TimerConfig(approved_contract_address=call["contract_address"]), events, None)
+    assert result == "NOT_RUN_OFFLINE"
+    intent = json.loads(events.read_text().splitlines()[-1])
+    assert intent["budget_basis"] == "MODEL_USDG_USD_1"
+    assert intent["real_usd_cost_status"] == "UNKNOWN"
+    assert intent["eth_usd_reference"] is None and intent["eth_usd_model"] == "2000"
+    assert intent["worst_case_gas_reserve_usd"] is None
+    assert intent["worst_case_gas_reserve_paper_usd"] == 0.25
+    assert guard.budget_basis_by_day
+    from bot.liq_wsnet.safety import SafetyStop
+    unproven = dict(call)
+    unproven["quote_provenance"] = {"quote_source": "eth_gasPrice+uniswap_v3_WETH_USDG_slot0",
+                                    "block_timestamp": int(time.time())}
+    with pytest.raises(SafetyStop, match="block-hash/time provenance"):
+        process_attempt(event, plan_attempts(event, TimerConfig())[0], unproven,
+            Account.create(), 0, Guard(),
+            TimerConfig(approved_contract_address=call["contract_address"]),
+            TEST_ROOT / "model-budget-unproven.jsonl", None)
 
 
 def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_send(monkeypatch):

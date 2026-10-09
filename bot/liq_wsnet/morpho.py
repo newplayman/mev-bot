@@ -128,6 +128,7 @@ class GasEthQuoteProvider:
                 "quote_timestamp": snap["block_timestamp"],
                 "quote_source": "eth_gasPrice+uniswap_v3_WETH_USDG_slot0",
                 "quote_unit": "USDG;USDG_USD_parity_unknown",
+                "real_usd_cost_status": "UNKNOWN",
                 "price_pool": pool, "pool_fee_tier": self.fee_tier,
                 "eth_usdg_price": str(eth_usdg), **snap,
                 "rpc_calls": self.rpc.request_count}

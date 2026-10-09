@@ -142,17 +142,48 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
             or str(market_params.get("irm", IRM)).lower() != IRM.lower()
             or int(market_params.get("lltv", LLTV)) not in {LLTV, 385000000000000000}):
         raise SafetyStop("request market parameters are outside configured wsNET/USDG markets")
-    if not call_spec.get("worst_case_gas_usd") or not call_spec.get("eth_usd"):
-        raise SafetyStop("worst-case gas cost or ETH/USD reference missing; refusing to sign")
+    budget_basis = call_spec.get("budget_basis", "USD_REFERENCE")
+    if budget_basis not in {"USD_REFERENCE", "MODEL_USDG_USD_1"}:
+        raise SafetyStop("gas-budget valuation classification is unsupported")
+    if budget_basis == "MODEL_USDG_USD_1":
+        gas_budget_value = call_spec.get("worst_case_gas_usd_model")
+    else:
+        gas_budget_value = call_spec.get("worst_case_gas_usd")
+    if not gas_budget_value:
+        raise SafetyStop("worst-case gas budget is missing; refusing to sign")
+    if budget_basis == "MODEL_USDG_USD_1":
+        quote_provenance = call_spec.get("quote_provenance", {})
+        position_provenance = call_spec.get("position_provenance", {})
+        try:
+            quote_block_timestamp = int(quote_provenance["block_timestamp"])
+            quote_timestamp = float(call_spec["quote_timestamp"])
+            quote_block_hash = str(quote_provenance["block_hash"]).lower()
+            position_block_hash = str(position_provenance["block_hash"]).lower()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SafetyStop("model budget is missing block-hash/time provenance") from exc
+        if (call_spec.get("real_usd_cost_status") != "UNKNOWN"
+                or str(call_spec.get("usdg_usd_assumption")) != "1"
+                or call_spec.get("quote_unit") != "USDG;USDG_USD_parity_unknown"
+                or quote_provenance.get("quote_source") != "eth_gasPrice+uniswap_v3_WETH_USDG_slot0"
+                or len(quote_block_hash) != 66 or quote_block_hash != position_block_hash
+                or abs(quote_timestamp - quote_block_timestamp) > 2
+                or str(call_spec.get("eth_usd_model")) != str(call_spec.get("eth_usdg_per_weth"))):
+            raise SafetyStop("model gas budget lacks matching live quote provenance or UNKNOWN status")
+        eth_price_value = call_spec["eth_usd_model"]
+    else:
+        if not call_spec.get("eth_usd"):
+            raise SafetyStop("ETH/USD reference missing; refusing to sign")
+        eth_price_value = call_spec["eth_usd"]
     try:
-        quote_age = time.time() - float(call_spec["quote_timestamp"])
+        quote_epoch = float(call_spec["quote_timestamp"])
+        quote_age = time.time() - quote_epoch
     except (KeyError, TypeError, ValueError) as exc:
         raise SafetyStop("gas/ETH quote timestamp missing; refusing to sign") from exc
     if quote_age < -1 or quote_age > config.quote_max_age_seconds:
         raise SafetyStop("gas/ETH quote stale; refusing to sign")
     try:
-        gas_budget = Decimal(str(call_spec["worst_case_gas_usd"]))
-        eth_usd = Decimal(str(call_spec["eth_usd"]))
+        gas_budget = Decimal(str(gas_budget_value))
+        eth_usd = Decimal(str(eth_price_value))
         gas_limit = int(call_spec["gas_limit"])
         gas_price_wei = int(call_spec["gas_price_wei"])
         calculated_worst_case = Decimal(gas_limit * gas_price_wei) / Decimal(10**18) * eth_usd
@@ -174,7 +205,8 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
             config.simulation_state_override)
     gas_budget_float = float(gas_budget)
     guard.authorize_attempt(event["event_id"])
-    guard.reserve_worst_case_gas(event["event_id"], gas_budget_float)
+    guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
+                                 budget_basis=budget_basis)
     if simulator is not None:
         initial_nonce = max(int(initial_nonce), simulator.transaction_count(signer.address))
     nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce), signer.address)
@@ -186,6 +218,8 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
               "gas_price_wei": gas_price_wei, "value": 0,
               "nonce": nonce}
     check_live_stop(config.live_stop)
+    if time.time() - quote_epoch > config.quote_max_age_seconds:
+        raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
     # A durable marker before signing prevents a restart from re-signing an attempt
     # if the process dies between signing and writing the final intent record.
     append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
@@ -196,8 +230,16 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     record = make_event_record(event, attempted_ns=time.time_ns(), simulation="SIMULATED")
     record["phase"] = "intent"
     record.update({"signed_tx_hash": tx_hash, "tx_index": None, "counterparty": None,
-                   "fee_usd": None, "worst_case_gas_reserve_usd": gas_budget_float,
-                   "gas_upper_bound_usd": float(calculated_worst_case), "eth_usd_reference": str(eth_usd),
+                   "fee_usd": None,
+                   "worst_case_gas_reserve_usd": gas_budget_float if budget_basis == "USD_REFERENCE" else None,
+                   "worst_case_gas_reserve_paper_usd": gas_budget_float,
+                   "gas_upper_bound_usd": float(calculated_worst_case) if budget_basis == "USD_REFERENCE" else None,
+                   "gas_upper_bound_paper_usd": float(calculated_worst_case),
+                   "eth_usd_reference": str(eth_usd) if budget_basis == "USD_REFERENCE" else None,
+                   "eth_usd_model": str(eth_usd) if budget_basis == "MODEL_USDG_USD_1" else None,
+                   "budget_basis": budget_basis,
+                   "real_usd_cost_status": call_spec.get("real_usd_cost_status", "REFERENCE_AVAILABLE"),
+                   "usdg_usd_assumption": call_spec.get("usdg_usd_assumption"),
                    "from": signer.address,
                    "nonce_slot": plan["nonce_slot"], "nonce": nonce,
                    "attempt": plan["attempt"], "scheduled_offset_ms": plan["offset_ms"],
@@ -362,6 +404,8 @@ def run(args: argparse.Namespace) -> int:
                                       "pending_attempts": len(pending), "mode": "DRY_RUN",
                                       "rpc_calls": rpc_calls, "broadcasts": 0,
                                       "clock_offset_ms": config.wall_clock_offset_ms,
+                                      "paper_budget_basis": guard.budget_basis_by_day.get(
+                                          datetime.now(timezone.utc).date().isoformat(), "UNSPENT"),
                                       "known_failures": guard.known_failures,
                                       "unknown_outcomes": guard.unknown_outcomes,
                                       "skipped_attempts": guard.skipped_attempts,
@@ -390,7 +434,8 @@ def main() -> int:
     p.add_argument("--once", action="store_true")
     p.add_argument("--duration-seconds", type=float, default=21_600)
     p.add_argument("--poll-seconds", type=float, default=1)
-    p.add_argument("--daily-gas-budget-usd", type=float, default=2.0)
+    p.add_argument("--daily-gas-budget-usd", type=float, default=2.0,
+                   help="zero-send paper gas reserve cap; valuation basis is recorded per intent")
     p.add_argument("--event-limit", type=int, default=3)
     p.add_argument("--failure-limit", type=int, default=3)
     p.add_argument("--nonce-accounts", type=int, choices=(1, 2, 3), default=1)

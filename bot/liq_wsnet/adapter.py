@@ -112,8 +112,17 @@ class Adapter:
             return None, "SKIPPED_MISSING_EXECUTOR_OR_MIN_PROFIT_CONFIG"
         if quote is None:
             return None, "SKIPPED_MISSING_OR_STALE_GAS_ETH_QUOTE"
-        if quote.get("quote_unit") not in {None, "USD"}:
-            return None, "SKIPPED_GAS_COST_NOT_CERTIFIED_USD"
+        quote_unit = quote.get("quote_unit")
+        model_budget = quote_unit == "USDG;USDG_USD_parity_unknown"
+        if quote_unit not in {None, "USD", "USDG;USDG_USD_parity_unknown"}:
+            return None, "SKIPPED_UNSUPPORTED_GAS_QUOTE_UNIT"
+        if model_budget and self.morpho_provider is not None:
+            position_hash = str(position.get("block_hash", "")).lower()
+            quote_hash = str(quote.get("block_hash", "")).lower()
+            if not position_hash or position_hash != quote_hash:
+                return None, "SKIPPED_UNANCHORED_OR_MISMATCHED_QUOTE_BLOCK"
+            if not quote.get("quote_source") or not quote.get("block_timestamp"):
+                return None, "SKIPPED_MISSING_ONCHAIN_GAS_PRICE_PROVENANCE"
         try:
             quote_age = time.time() - float(quote["quote_timestamp"])
         except (KeyError, TypeError, ValueError):
@@ -123,10 +132,10 @@ class Adapter:
         try:
             gas_limit = int(quote["gas_limit"])
             gas_price_wei = int(quote["gas_price_wei"])
-            eth_usd = Decimal(str(quote["eth_usd"]))
+            eth_usd = Decimal(str(quote["eth_usdg_per_weth"] if model_budget else quote["eth_usd"]))
             quote_stamp = float(quote["quote_timestamp"])
-            nonces = [int(value) for value in quote["nonce_by_slot"]]
-            if len(nonces) < 1 or gas_limit <= 0 or gas_price_wei <= 0 or eth_usd <= 0:
+            nonces = [int(value) for value in quote.get("nonce_by_slot", [])]
+            if (not nonces and self.morpho_provider is None) or gas_limit <= 0 or gas_price_wei <= 0 or eth_usd <= 0:
                 raise ValueError("nonpositive or incomplete quote")
         except (InvalidOperation, ValueError, TypeError, KeyError):
             return None, "SKIPPED_INVALID_GAS_ETH_NONCE_QUOTE"
@@ -143,8 +152,17 @@ class Adapter:
         intent = {"event_id": event["event_id"], "market": market,
                   "contract_address": self.contract_address,
                   "requests": [request], "gas_limit": gas_limit,
-                  "gas_price_wei": gas_price_wei, "eth_usd": str(eth_usd),
-                  "worst_case_gas_usd": str(worst), "nonce_by_slot": nonces,
+                  "gas_price_wei": gas_price_wei,
+                  "eth_usd": None if model_budget else str(eth_usd),
+                  "eth_usd_model": str(eth_usd) if model_budget else None,
+                  "worst_case_gas_usd": None if model_budget else str(worst),
+                  "worst_case_gas_usd_model": str(worst) if model_budget else None,
+                  "nonce_by_slot": nonces,
+                  "budget_basis": "MODEL_USDG_USD_1" if model_budget else "USD_REFERENCE",
+                  "real_usd_cost_status": "UNKNOWN" if model_budget else "REFERENCE_AVAILABLE",
+                  "usdg_usd_assumption": "1" if model_budget else None,
+                  "eth_usdg_per_weth": str(eth_usd) if model_budget else None,
+                  "quote_unit": quote_unit,
                   "quote_timestamp": quote_stamp, "quote_age_s": time.time() - quote_stamp,
                   "chain_id": CHAIN_ID,
                   "position_provenance": {key: position.get(key) for key in
@@ -209,7 +227,8 @@ class Adapter:
                 skipped += 1
                 continue
             previous = existing.get(event_id)
-            stable = ("market", "requests", "gas_limit", "gas_price_wei", "eth_usd", "nonce_by_slot")
+            stable = ("market", "requests", "gas_limit", "gas_price_wei", "eth_usd",
+                      "eth_usd_model", "budget_basis", "nonce_by_slot")
             if previous and all(previous.get(field) == intent.get(field) for field in stable):
                 if time.time() - float(previous.get("adapter_built_at", 0)) < self.quote_refresh_s:
                     continue
