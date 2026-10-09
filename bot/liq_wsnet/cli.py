@@ -121,7 +121,7 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
 def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict[str, Any],
                     signer: Any, initial_nonce: int, guard: Guard, config: TimerConfig,
                     events_path: Path, simulator: EthCallOnly | None,
-                    state_path: Path | None = None) -> str:
+                    state_path: Path | None = None, prepare_only: bool = False) -> str | dict[str, Any]:
     check_live_stop(config.live_stop)
     if config.approved_contract_address is None or call_spec.get("contract_address", "").lower() != config.approved_contract_address.lower():
         raise SafetyStop("destination does not match approved LiqWsNet executor")
@@ -199,6 +199,14 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         if (not expected_hash or not expected_owner or not config.simulation_runtime_code
                 or not config.simulation_state_override or not config.expected_executor_addresses):
             raise SimulationDependencyError("reviewed runtime artifact/state layout or temporary owner/executor set missing")
+        quote_block = call_spec.get("quote_provenance", {}).get("block_number")
+        if quote_block is None:
+            raise SafetyStop("runtime and nonce verification require quote block provenance")
+        quote_hash = str(call_spec.get("quote_provenance", {}).get("block_hash", "")).lower()
+        if len(quote_hash) != 66:
+            raise SafetyStop("runtime and nonce verification require quote block hash")
+        config = replace(config, simulation_block_selector={"blockHash": quote_hash,
+                                                              "requireCanonical": True})
         runtime_verification = simulator.verify_runtime_override(
             call_spec["contract_address"], config.simulation_runtime_code, expected_hash,
             expected_owner, list(config.expected_executor_addresses),
@@ -206,22 +214,23 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
             config.simulation_block_selector or "latest",
             config.simulation_verify_executor_count)
     gas_budget_float = float(gas_budget)
+    if simulator is not None:
+        initial_nonce = max(int(initial_nonce), simulator.transaction_count(
+            signer.address, config.simulation_block_selector))
+    calldata = build_calldata(call_spec["requests"])
+    check_live_stop(config.live_stop)
+    if time.time() - quote_epoch > config.quote_max_age_seconds:
+        raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
     guard.authorize_attempt(event["event_id"])
     guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
                                  budget_basis=budget_basis)
-    if simulator is not None:
-        initial_nonce = max(int(initial_nonce), simulator.transaction_count(signer.address))
     nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce), signer.address)
     if state_path is not None:
         guard.save(state_path)
-    calldata = build_calldata(call_spec["requests"])
     intent = {"chain_id": CHAIN_ID, "to": call_spec["contract_address"],
               "data": calldata, "gas_limit": gas_limit,
               "gas_price_wei": gas_price_wei, "value": 0,
               "nonce": nonce}
-    check_live_stop(config.live_stop)
-    if time.time() - quote_epoch > config.quote_max_age_seconds:
-        raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
     # A durable marker before signing prevents a restart from re-signing an attempt
     # if the process dies between signing and writing the final intent record.
     append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
@@ -231,6 +240,7 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     check_live_stop(config.live_stop)
     record = make_event_record(event, attempted_ns=time.time_ns(), simulation="SIMULATED")
     record["phase"] = "intent"
+    record["signed_at_ns"] = time.time_ns()
     record.update({"signed_tx_hash": tx_hash, "tx_index": None, "counterparty": None,
                    "fee_usd": None,
                    "worst_case_gas_reserve_usd": gas_budget_float if budget_basis == "USD_REFERENCE" else None,
@@ -252,6 +262,11 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
                    "selector": calldata[:10], "runtime_verification": runtime_verification})
     # Persist a reviewable intent before reaching the hard blocked broadcast boundary.
     append_jsonl(events_path, record)
+    if prepare_only:
+        return {"raw": raw, "tx_hash": tx_hash, "intent": intent, "record": record,
+                "call_spec": call_spec, "event": event, "plan": plan,
+                "runtime_verification": runtime_verification, "quote_epoch": quote_epoch,
+                "block_selector": config.simulation_block_selector}
     try:
         broadcast(raw)
     except SafetyStop as exc:
@@ -278,6 +293,35 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         return result["status"]
     _ = raw  # Raw signed bytes remain process-local and are never logged or transmitted.
     return "NOT_RUN_OFFLINE"
+
+
+
+def simulate_prepared(prepared: dict[str, Any], config: TimerConfig,
+                      simulator: EthCallOnly, events_path: Path) -> str:
+    """At due time, recheck stop/freshness and make only a read-only eth_call."""
+    check_live_stop(config.live_stop)
+    spec = prepared["call_spec"]
+    quote_epoch = float(prepared["quote_epoch"])
+    if time.time() - quote_epoch > config.quote_max_age_seconds:
+        raise SafetyStop("gas/ETH quote expired before scheduled simulation")
+    event = prepared["event"]
+    plan = prepared["plan"]
+    transaction = prepared["intent"]
+    would_dispatch_ns = time.time_ns()
+    append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+        "phase": "would_dispatch", "mode": "SIMULATED", "dispatch": "DISABLED",
+        "would_dispatch_ns": would_dispatch_ns, "signed_tx_hash": prepared["tx_hash"]})
+    result = simulator.call({"from": prepared["record"]["from"], "to": transaction["to"],
+                             "gas": hex(transaction["gas_limit"]), "value": "0x0",
+                             "data": transaction["data"]},
+                            block=prepared["block_selector"],
+                            state_override=config.simulation_state_override)
+    append_jsonl(events_path, {"event_id": event["event_id"],
+        "attempt": plan["attempt"], "phase": "simulation", "mode": "SIMULATED",
+        "simulation_result": result["status"], "rpc_result": result, "call_count": 1,
+        "simulation_from": prepared["record"]["from"], "signed_tx_hash": prepared["tx_hash"],
+        "would_dispatch_ns": would_dispatch_ns, "dispatch": "DISABLED"})
+    return result["status"]
 
 
 def run(args: argparse.Namespace) -> int:
@@ -336,6 +380,8 @@ def run(args: argparse.Namespace) -> int:
     seen: set[str] = set(guard.seen_events)
     rpc_calls = 0
     signed_intents = 0
+    prepared_attempts: dict[tuple[str, int], dict[str, Any]] = {}
+    prepare_retry_after: dict[tuple[str, int], float] = {}
     while True:
         check_live_stop(config.live_stop)
         call_specs = load_intents(args.calls)
@@ -367,6 +413,34 @@ def run(args: argparse.Namespace) -> int:
                         guard.pending_attempts[f"{event_id}:{plan['attempt']}"] = {
                             "event": event, "plan": plan, "due": due}
         guard.save(args.guard_state)
+        # Perform owner/runtime/nonce reads and sign before the scheduled instant.
+        for key, (event, plan, due) in list(pending.items()):
+            if (key in prepared_attempts or due - time.time() > args.prepare_lead_seconds
+                    or time.time() < prepare_retry_after.get(key, 0.0)):
+                continue
+            call_spec = call_specs.get(event["event_id"])
+            if call_spec is None:
+                continue
+            slot = int(plan["nonce_slot"])
+            signer = signers[slot]
+            nonce_array = call_spec.get("nonce_by_slot")
+            if (not isinstance(nonce_array, list) or slot >= len(nonce_array)) and simulator is None:
+                continue
+            initial_nonce = int(nonce_array[slot]) if isinstance(nonce_array, list) and slot < len(nonce_array) else 0
+            try:
+                result = process_attempt(event, plan, call_spec, signer, initial_nonce, guard, config,
+                                         args.events, simulator, args.guard_state, prepare_only=True)
+                if not isinstance(result, dict):
+                    raise SafetyStop("preparation did not return a process-local signed intent")
+                prepared_attempts[key] = result
+                signed_intents += 1
+            except (SimulationDependencyError, SimulationError, SafetyStop, ValueError, KeyError) as exc:
+                prepare_retry_after[key] = time.time() + min(15.0, max(1.0, args.prepare_lead_seconds / 3))
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                    "phase": "prepare_skipped", "reason": str(exc), "dispatch": "DISABLED",
+                    "retry_after_ns": int(prepare_retry_after[key] * 1e9)})
+            if simulator is not None:
+                rpc_calls = simulator.calls_made
         due_keys = sorted((key for key, (_, _, due) in pending.items() if due <= time.time()),
                           key=lambda key: (pending[key][2], key))
         for key in due_keys:
@@ -382,17 +456,22 @@ def run(args: argparse.Namespace) -> int:
                 continue
             slot = int(plan["nonce_slot"])
             signer = signers[slot]
-            nonce_array = call_spec.get("nonce_by_slot")
-            if not isinstance(nonce_array, list) or slot >= len(nonce_array):
-                finish_pending(key, event, plan, "SKIPPED_NO_NONCE_STATE", "missing nonce state for signer slot",
-                               pending, guard, args, "SKIPPED")
+            prepared = prepared_attempts.get(key)
+            if prepared is None:
+                finish_pending(key, event, plan, "SKIPPED_UNPREPARED_AT_DUE",
+                               "no fresh pre-signed intent before deadline", pending, guard, args, "SKIPPED")
                 continue
             try:
-                result = process_attempt(event, plan, call_spec, signer, int(nonce_array[slot]), guard, config,
-                                         args.events, simulator, args.guard_state)
-                signed_intents += 1
+                check_live_stop(config.live_stop)
+                if is_stale_schedule(time.time(), due, args.max_lateness_ms):
+                    raise SafetyStop("past maximum lateness at simulated dispatch")
+                if simulator is None:
+                    result = "NOT_RUN_OFFLINE"
+                else:
+                    result = simulate_prepared(prepared, config, simulator, args.events)
                 category = "KNOWN_FAILURE" if result == "REVERT" else "UNKNOWN"
                 finish_pending(key, event, plan, result, None, pending, guard, args, category)
+                prepared_attempts.pop(key, None)
             except SimulationDependencyError as exc:
                 finish_pending(key, event, plan, "NOT_RUN_SIMULATION_DEPENDENCY", str(exc),
                                pending, guard, args, "SKIPPED")
@@ -420,7 +499,10 @@ def run(args: argparse.Namespace) -> int:
             break
         waits = [args.poll_seconds, max(0.0, deadline - time.monotonic())]
         if pending:
-            waits.append(max(0.0, min(item[2] for item in pending.values()) - time.time()))
+            next_due = min(item[2] for item in pending.values())
+            until_prepare = next_due - args.prepare_lead_seconds - time.time()
+            if until_prepare > 0:
+                waits.append(until_prepare)
         time.sleep(min(waits))
     print(json.dumps({"mode": "DRY_RUN", "events_seen": len(seen), "pending_attempts": len(pending),
                       "rpc_calls": rpc_calls, "signed_intents": signed_intents, "broadcasts": 0,
@@ -451,7 +533,8 @@ def main() -> int:
     p.add_argument("--drift-window-ms", type=int, default=2500)
     p.add_argument("--block-interval-ms", type=int, default=1000)
     p.add_argument("--max-lateness-ms", type=float, default=250)
-    p.add_argument("--quote-max-age-seconds", type=float, default=5.0)
+    p.add_argument("--prepare-lead-seconds", type=float, default=25.0)
+    p.add_argument("--quote-max-age-seconds", type=float, default=60.0)
     p.add_argument("--contract-address", help="approved LiqWsNet executor address")
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--enable-eth-call", action="store_true")

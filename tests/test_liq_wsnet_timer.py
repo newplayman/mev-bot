@@ -300,12 +300,13 @@ def test_quote_expiring_during_rpc_verification_is_rejected_before_signing(monke
              "trigger_kind": "oracle_step_S0"}
     call = sample_call(event["event_id"])
     call["quote_timestamp"] = now[0]
+    call["quote_provenance"] = {"block_number": 100, "block_hash": "0x" + "ab" * 32}
     signer = Account.create()
     class SlowReadOnlySimulator:
         def verify_runtime_override(self, *_args):
             now[0] += 6
             return {"verification": "MOCKED"}
-        def transaction_count(self, _address): return 0
+        def transaction_count(self, _address, _block="latest"): return 0
     simulator = SlowReadOnlySimulator()
     config = TimerConfig(approved_contract_address=call["contract_address"],
         quote_max_age_seconds=5, expected_runtime_code_hash="0x" + "aa" * 32,
@@ -384,6 +385,71 @@ def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_se
     assert record["dispatch"] == "DISABLED" and record["fee_usd"] is None
     assert guard.spent_by_day
     assert record["phase"] == "intent" and fsync_calls
+
+
+
+def test_prepares_intent_before_due_with_rpc_nonce_when_adapter_nonce_array_empty():
+    import bot.liq_wsnet.cli as cli
+    event = {"event_id": "m:borrower:prepared", "market": "m",
+             "borrower": "0x" + "11" * 20, "t_star": int(time.time()) + 120,
+             "trigger_kind": "oracle_step_S0"}
+    call = sample_call(event["event_id"])
+    call.update({"nonce_by_slot": [], "quote_provenance": {"block_number": 1234,
+        "block_hash": "0x" + "ab" * 32}, "position_provenance": {"block_hash": "0x" + "ab" * 32}})
+    signer = Account.create()
+    class ReadOnlySimulator:
+        calls = []
+        def verify_runtime_override(self, *args):
+            self.calls.append(("verify", args[-2]))
+            return {"verification": "STATE_OVERRIDE_OWNER_EXECUTORS_VERIFIED"}
+        def transaction_count(self, address, block):
+            self.calls.append(("nonce", block))
+            return 23
+        def call(self, *_args, **_kwargs):
+            raise AssertionError("simulation must wait until due")
+    simulator = ReadOnlySimulator()
+    config = TimerConfig(approved_contract_address=call["contract_address"],
+        expected_runtime_code_hash="0x" + "aa" * 32, expected_owner_address=signer.address,
+        simulation_runtime_code="0x6000", simulation_state_override={call["contract_address"]: {"code": "0x6000"}},
+        expected_executor_addresses=(signer.address,))
+    events = TEST_ROOT / "prepared-before-due.jsonl"
+    prepared = cli.process_attempt(event, plan_attempts(event, config)[0], call, signer, 0,
+        Guard(), config, events, simulator, prepare_only=True)
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    assert isinstance(prepared, dict)
+    assert prepared["intent"]["nonce"] == 23
+    assert prepared["block_selector"] == {"blockHash": "0x" + "ab" * 32,
+                                           "requireCanonical": True}
+    assert [row["phase"] for row in rows] == ["signing", "intent"]
+    assert all("raw" not in row for row in rows)
+    assert simulator.calls[-1] == ("nonce", {"blockHash": "0x" + "ab" * 32,
+                                               "requireCanonical": True})
+
+
+
+def test_due_time_simulation_rechecks_live_stop_and_quote_age_before_eth_call():
+    from bot.liq_wsnet.cli import simulate_prepared
+    event = {"event_id": "m:b:due", "market": "m", "borrower": "0x" + "11" * 20,
+             "t_star": int(time.time()) + 1, "trigger_kind": "oracle_step_S0"}
+    signer = Account.create()
+    stop = TEST_ROOT / "due-LIVE_STOP"
+    config = TimerConfig(live_stop=stop, quote_max_age_seconds=1,
+        simulation_block_selector={"blockHash": "0x" + "ab" * 32, "requireCanonical": True})
+    prepared = {"call_spec": {"quote_timestamp": time.time()}, "event": event,
+        "plan": {"attempt": 1}, "intent": {"to": "0x" + "22" * 20, "gas_limit": 500000,
+        "data": "0x1234"}, "record": {"from": signer.address}, "tx_hash": "0x" + "11" * 32,
+        "quote_epoch": time.time(), "block_selector": config.simulation_block_selector}
+    class NoCall:
+        def call(self, *_args, **_kwargs): raise AssertionError("must refuse before eth_call")
+    stop.touch()
+    with pytest.raises(SafetyStop, match="LIVE_STOP"):
+        simulate_prepared(prepared, config, NoCall(), TEST_ROOT / "due-stop-events.jsonl")
+    prepared["quote_epoch"] = time.time() - 2
+    clear_stop_config = TimerConfig(live_stop=TEST_ROOT / "absent-LIVE_STOP",
+        quote_max_age_seconds=1,
+        simulation_block_selector=config.simulation_block_selector)
+    with pytest.raises(SafetyStop, match="expired before scheduled simulation"):
+        simulate_prepared(prepared, clear_stop_config, NoCall(), TEST_ROOT / "due-stale-events.jsonl")
 
 
 def test_unknown_worst_case_gas_refuses_before_signing():

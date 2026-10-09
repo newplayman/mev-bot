@@ -34,7 +34,7 @@ class TimerConfig:
     expected_executor_addresses: tuple[str, ...] = ()
     simulation_required: bool = False
     simulation_dependency_reason: str | None = None
-    quote_max_age_seconds: float = 5.0
+    quote_max_age_seconds: float = 60.0
 
     def __post_init__(self) -> None:
         if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
