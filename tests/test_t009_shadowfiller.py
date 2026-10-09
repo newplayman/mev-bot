@@ -32,6 +32,7 @@ from tools.chain_census.t009_shadowfiller import (
     OrderMetadata,
     ActivePendingOrdersQueue,
     BlockEvaluationRecord,
+    TimingEvidenceAlignmentProof,
     NodeSupervisor,
     HealthStatus,
     assemble_shadowfill_verdicts,
@@ -1144,5 +1145,357 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR" in gaps[0]["reason"]
     assert verdict["supervisor_passed"] is False
     assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE" in verdict["supervisor_reason"]
+
+
+# ==============================================================================
+# 12. Fill Timing & Observation Clock Counterexample Tests
+# ==============================================================================
+
+def test_fill_timing_counterexample_actual_fill_before_receipt_quote_in_between():
+    """
+    Counterexample 1: Actual fill physically occurred on-chain early, but the local
+    node receipt arrived late due to network/RPC polling delays. Quote computation
+    completed in between.
+    - Physical reality: T0 (actual fill on chain) < T1 (quote completed: 1020) < T2 (receipt observed: 1050)
+    - Logical blocks: eval block = 100 < fill block = 105.
+    - Legacy logic: completed_ts (1020) < f_epoch (1050) and block 100 < 105 -> would_discover_first is True.
+    - Strict Adjudication: Because local receipt node epoch is only an unaligned OBSERVATION_CLOCK,
+      it does NOT prove our quote preceded the real filler.
+      Therefore, earlier_than_actual_fill_status must be UNKNOWN_UNALIGNED_TIMING,
+      can_certify_actual_earlier_than_fill must be False, and actual_before_fill_net_ev_raw must be None (not 0).
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_counter1",
+        swapper="0xswapper",
+        nonce=10,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token="0xWETH",
+        starting_base_fee=1000000000,
+        cosigner_data=(90, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 1000, 0),
+        base_output=("0xWETH", 500, (0, [500]), "0xswapper", 400, 0),
+        first_seen_block=80,
+        first_seen_epoch=1000.0,
+    )
+    queue.add_order(order)
+    pool = PoolState(
+        pool_address="0xpool_usdc_weth",
+        token0="0xUSDC",
+        token1="0xWETH",
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+
+    # Fill event observed at local epoch 1050 (T2), while evaluation completes at epoch 1020 (T1)
+    # Fill block is 105, eval block is 100
+    fill_events = {
+        "0xhash_counter1": {
+            "block_number": 105,
+            "receipt_node_epoch": 1050.0,
+            "block_hash": "0xblk105",
+            "transaction_hash": "0xtx105",
+        }
+    }
+    records = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1020,
+        base_fee=1000000000,
+        evaluation_node_epoch=1020.0,
+        pools_catalog=pools,
+        fill_events=fill_events,
+    )
+    assert len(records) == 1
+    rec = records[0]
+
+    # Legacy observational coarse check passes
+    assert rec.would_discover_first is True
+
+    # But rigorous timing adjudication strictly identifies lack of physical alignment:
+    assert rec.observation_clock_type == "LOCAL_NODE_RECEIPT_CLOCK"
+    assert rec.logical_block_relation == "EVAL_BLOCK_BEFORE_FILL"
+    assert rec.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+    assert rec.can_certify_actual_earlier_than_fill is False
+    assert rec.actual_before_fill_net_ev_raw is None  # Never 0 or fabricated profit
+    assert rec.timing_observation_clock_gap_seconds == pytest.approx(30.0, abs=0.1)
+
+    # In aggregated verdicts, certified actual lead must be 0, candidate count is None (Unknown)
+    verdict = assemble_shadowfill_verdicts(
+        total_orders_seen=1,
+        records=records,
+        exit_reasons=queue.exit_reasons,
+        supervisor_passed=True,
+    )
+    assert verdict["actual_before_fill_certified_count"] == 0
+    assert verdict["actual_before_fill_candidate_count"] is None
+    assert verdict["earlier_than_actual_fill_status"] == "UNKNOWN_UNALIGNED_TIMING"
+    assert verdict["actual_before_fill_net_ev_total_raw"] is None
+    assert verdict["would_discover_first_count"] == 1
+    assert verdict["would_discover_first_status"] == "DEPRECATED_OBSERVATIONAL_UNALIGNED"
+    assert verdict["unaligned_observation_lead_count"] == 1
+
+
+def test_fill_timing_logical_block_relation_and_unknown_ordering():
+    """
+    Counterexample 2:
+    - Same block (eval block == fill block): intra-block transaction ordering is UNKNOWN.
+      Cannot claim discovery before fill; earlier_than_actual_fill_status = UNKNOWN_UNALIGNED_TIMING.
+    - No fill detected: fill undetected does NOT prove unfilled;
+      earlier_than_actual_fill_status = NO_FILL_DETECTED.
+    - Evaluation block after fill block: logical_block_relation = EVAL_BLOCK_AFTER_FILL.
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_counter2",
+        swapper="0xswapper",
+        nonce=20,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token="0xWETH",
+        starting_base_fee=1000000000,
+        cosigner_data=(100, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 1000, 0),
+        base_output=("0xWETH", 500, (0, [500]), "0xswapper", 400, 0),
+        first_seen_block=90,
+        first_seen_epoch=1000.0,
+    )
+    queue.add_order(order)
+    pool = PoolState(
+        pool_address="0xpool_usdc_weth",
+        token0="0xUSDC",
+        token1="0xWETH",
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+
+    # Case A: Same block
+    fill_events_same = {
+        "0xhash_counter2": {
+            "block_number": 105,
+            "receipt_node_epoch": 1050.0,
+        }
+    }
+    rec_same = queue.evaluate_block(
+        block_number=105,
+        block_hash="0xblk105",
+        block_timestamp=1040,
+        base_fee=1000000000,
+        evaluation_node_epoch=1040.0,
+        pools_catalog=pools,
+        fill_events=fill_events_same,
+    )[0]
+    assert rec_same.logical_block_relation == "SAME_BLOCK"
+    assert rec_same.ordering_status == "ORDERING_UNKNOWN"
+    assert rec_same.would_discover_first is False
+    assert rec_same.can_certify_actual_earlier_than_fill is False
+    assert rec_same.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+
+    # Case B: No fill detected
+    queue = ActivePendingOrdersQueue()
+    queue.add_order(order)
+    rec_nofill = queue.evaluate_block(
+        block_number=105,
+        block_hash="0xblk105",
+        block_timestamp=1040,
+        base_fee=1000000000,
+        evaluation_node_epoch=1040.0,
+        pools_catalog=pools,
+        fill_events={},
+    )[0]
+    assert rec_nofill.fill_detection_status == "FILL_UNDETECTED"
+    assert rec_nofill.logical_block_relation == "NO_FILL_DETECTED"
+    assert rec_nofill.ordering_status == "NO_FILL_DETECTED"
+    assert rec_nofill.earlier_than_actual_fill_status == "NO_FILL_DETECTED"
+    assert rec_nofill.can_certify_actual_earlier_than_fill is False
+
+    # Case C: Evaluation block after fill block
+    queue = ActivePendingOrdersQueue()
+    queue.add_order(order)
+    records_after = queue.evaluate_block(
+        block_number=106,
+        block_hash="0xblk106",
+        block_timestamp=1060,
+        base_fee=1000000000,
+        evaluation_node_epoch=1060.0,
+        pools_catalog=pools,
+        fill_events=fill_events_same,
+    )
+    # The order was filled at block 105, which is prior to current block 106.
+    # Therefore it exits cleanly as FILLED_IN_PRIOR_BLOCK_EXIT without generating a record for block 106.
+    assert len(records_after) == 0
+    assert queue.exit_reasons["0xhash_counter2"] == "FILLED_IN_PRIOR_BLOCK_EXIT"
+
+
+def test_fill_timing_unmeasured_gas_cannot_certify_first_profitable():
+    """
+    Counterexample 3: Gross profit positive but gas unmeasured.
+    Without real on-chain exactcall gas measurement, net EV is Unknown and
+    first_profitable_claimable must be False.
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_counter3",
+        swapper="0xswapper",
+        nonce=30,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token="0xWETH",
+        starting_base_fee=1000000000,
+        cosigner_data=(90, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 1000, 0),
+        base_output=("0xWETH", 500, (0, [500]), "0xswapper", 400, 0),
+        first_seen_block=80,
+        first_seen_epoch=1000.0,
+    )
+    queue.add_order(order)
+    pool = PoolState(
+        pool_address="0xpool_usdc_weth",
+        token0="0xUSDC",
+        token1="0xWETH",
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+
+    # Gross spread is positive (quote out > required out), but no exactcall gas provided
+    rec = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1010,
+        base_fee=1000000000,
+        evaluation_node_epoch=1010.0,
+        pools_catalog=pools,
+        fill_events={"0xhash_counter3": {"block_number": 105, "receipt_node_epoch": 1050.0}},
+    )[0]
+    assert rec.is_gross_positive is True
+    assert rec.gas_status == "GAS_UNMEASURED"
+    assert rec.can_claim_net_positive is False
+    assert rec.net_profit_raw is None
+    assert rec.first_profitable_claimable is False
+    assert rec.actual_before_fill_net_ev_raw is None
+
+
+def test_fill_timing_evidence_alignment_interface_and_no_fictitious_calibration():
+    """
+    Counterexample 4: Evidence alignment interface definition and prohibition
+    of fictitious 500ms user-reported calibration.
+    - Lack of independent proof -> 0 certified leads.
+    - User reported 500ms lag cannot be subtracted to fabricate priority.
+    - Only explicit verifiable TimingEvidenceAlignmentProof enables certification.
+    """
+    queue = ActivePendingOrdersQueue()
+    order = OrderMetadata(
+        order_hash="0xhash_counter4",
+        swapper="0xswapper",
+        nonce=40,
+        deadline=5000,
+        input_token="0xUSDC",
+        output_token=WETH_ADDR,
+        starting_base_fee=1000000000,
+        cosigner_data=(90, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=("0xUSDC", 1000, (0, []), 1000, 0),
+        base_output=(WETH_ADDR, 500, (0, [500]), "0xswapper", 400, 0),
+        first_seen_block=80,
+        first_seen_epoch=1000.0,
+    )
+    queue.add_order(order)
+    pool = PoolState(
+        pool_address="0xpool_usdc_weth",
+        token0="0xUSDC",
+        token1=WETH_ADDR,
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(0),
+        current_tick=0,
+        liquidity=100_000_000,
+        unlocked=True,
+    )
+    pools = {pool.pool_address: pool}
+
+    # Case A: Default without timing evidence proof -> 0 certified leads
+    rec_default = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1010,
+        base_fee=1000000000,
+        evaluation_node_epoch=1010.0,
+        pools_catalog=pools,
+        fill_events={"0xhash_counter4": {"block_number": 105, "receipt_node_epoch": 1050.0}},
+        timing_evidence=None,
+    )[0]
+    assert rec_default.can_certify_actual_earlier_than_fill is False
+    assert rec_default.earlier_than_actual_fill_status == "UNKNOWN_UNALIGNED_TIMING"
+
+    # Case B: Verified proof interface with exactcall gas
+    queue = ActivePendingOrdersQueue()
+    queue.add_order(order)
+    proof = TimingEvidenceAlignmentProof(
+        authoritative_time_source="PTP_HARDWARE_PULSE_PER_SECOND",
+        local_clock_uncertainty_ms=0.5,
+        propagation_delay_bound_ms=5.0,
+        interval_start_epoch=1009.0,
+        interval_end_epoch=1011.0,
+        inclusion_ordering_proven=True,
+        notes="VERIFIABLE_INCLUSION_PRE_ORDER",
+    )
+    rec_proven = queue.evaluate_block(
+        block_number=100,
+        block_hash="0xblk100",
+        block_timestamp=1010,
+        base_fee=1000000000,
+        evaluation_node_epoch=1010.0,
+        pools_catalog=pools,
+        exact_gas_map={"0xhash_counter4": 50},
+        effective_gas_price=1,
+        fill_events={"0xhash_counter4": {"block_number": 105, "receipt_node_epoch": 1050.0}},
+        timing_evidence=proof,
+    )[0]
+    assert rec_proven.can_certify_actual_earlier_than_fill is True
+    assert rec_proven.earlier_than_actual_fill_status == "CERTIFIED_EARLIER"
+    assert rec_proven.can_claim_net_positive is True
+    assert rec_proven.actual_before_fill_net_ev_raw == rec_proven.net_profit_raw
+    assert rec_proven.first_profitable_claimable is True
+    assert rec_proven.timing_evidence_alignment_proof is not None
+    assert rec_proven.timing_evidence_alignment_proof["authoritative_time_source"] == "PTP_HARDWARE_PULSE_PER_SECOND"
+
+
+def test_fill_timing_delayed_feed_regime_and_ws_health_independence():
+    """
+    Counterexample 5: DELAYED_FEED_ONLY regime defaults and local WS health independence:
+    - Official main feed restored is UNKNOWN (None).
+    - Local WS receiving blocks does NOT prove official feed restoration.
+    - Default metadata reflects 00:16Z event with user-reported 500ms lag.
+    """
+    verdict = assemble_shadowfill_verdicts(
+        total_orders_seen=10,
+        records=[],
+        exit_reasons={},
+        supervisor_passed=True,
+    )
+    feed_meta = verdict["feed_regime_metadata"]
+    assert feed_meta["regime"] == "DELAYED_FEED_ONLY"
+    assert feed_meta["event_utc"] == "00:16Z"
+    assert feed_meta["reported_lag_ms"] == 500
+    assert feed_meta["feed_delay_assumption"] == "USER_REPORTED_500MS_NOT_INDEPENDENTLY_MEASURED"
+    assert feed_meta["official_main_feed_restored"] is None
+    assert feed_meta["healthy_ws_alone_proves_restore"] is False
+    assert feed_meta["clock_alignment"] == "UNALIGNED_LOCAL_OBSERVATION"
+
 
 

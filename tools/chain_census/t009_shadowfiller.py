@@ -1023,6 +1023,24 @@ class OrderMetadata:
 
 
 @dataclass
+class TimingEvidenceAlignmentProof:
+    """
+    Explicit independent timing evidence specification for physical walltime alignment.
+    Requires independent authoritative time source (e.g., GPS/PTP hardware timestamping),
+    local clock uncertainty bounds, and verifiable transaction inclusion proof.
+    Without this proof, actual physical ordering relative to real fillers is strictly UNKNOWN.
+    NOTE: User-reported delays (e.g. 500ms) CANNOT be used as measurement calibration.
+    """
+    authoritative_time_source: str  # e.g., "PTP_HARDWARE_PULSE_PER_SECOND", "EXTERNAL_INDEPENDENT_RECORDER"
+    local_clock_uncertainty_ms: float
+    propagation_delay_bound_ms: float
+    interval_start_epoch: float
+    interval_end_epoch: float
+    inclusion_ordering_proven: bool = False
+    notes: Optional[str] = None
+
+
+@dataclass
 class BlockEvaluationRecord:
     order_hash: str
     block_number: int = 0
@@ -1052,6 +1070,8 @@ class BlockEvaluationRecord:
     amm_quote_output_raw: Optional[int] = None
     gross_amm_remaining_raw: Optional[int] = None
     missing_quote_reason: Optional[str] = None
+    # DEPRECATED COMPATIBILITY FIELD: based on unaligned local observation clocks and coarse block delta,
+    # does NOT certify that the quote actually preceded real fillers.
     would_discover_first: bool = False
     is_late_evaluation: bool = False
     fill_detection_status: str = "FILL_UNDETECTED"
@@ -1064,6 +1084,14 @@ class BlockEvaluationRecord:
     fill_query_start_clock: Optional[float] = None
     fill_query_end_clock: Optional[float] = None
     fill_source: Optional[str] = None
+    # Timing & alignment adjudication fields:
+    observation_clock_type: str = "LOCAL_NODE_RECEIPT_CLOCK"
+    logical_block_relation: str = "NO_FILL_DETECTED"  # "EVAL_BLOCK_BEFORE_FILL", "SAME_BLOCK", "EVAL_BLOCK_AFTER_FILL", "NO_FILL_DETECTED"
+    earlier_than_actual_fill_status: str = "UNKNOWN_UNALIGNED_TIMING"  # "UNKNOWN_UNALIGNED_TIMING", "NO_FILL_DETECTED", "LATE_OBSERVATION", "CERTIFIED_EARLIER"
+    timing_observation_clock_gap_seconds: Optional[float] = None  # f_epoch - completed_ts (observation-only clock delta)
+    can_certify_actual_earlier_than_fill: bool = False
+    actual_before_fill_net_ev_raw: Optional[int] = None
+    timing_evidence_alignment_proof: Optional[Dict[str, Any]] = None
 
 
 
@@ -1105,6 +1133,7 @@ class ActivePendingOrdersQueue:
         is_offline_replay: bool = True,
         runtime_clock: Optional[Any] = None,
         parent_hash: str = "Unknown",
+        timing_evidence: Optional[TimingEvidenceAlignmentProof] = None,
     ) -> List[BlockEvaluationRecord]:
         records: List[BlockEvaluationRecord] = []
         orders_to_remove: List[str] = []
@@ -1328,13 +1357,20 @@ class ActivePendingOrdersQueue:
             calc_duration_ms = calc_duration_s * 1000.0
             completed_ts = get_completed_timestamp(calc_duration_s)
 
-            # 7. Fill Timing
+            # 7. Fill Timing & Clock Alignment
             fill_detected = False
             fill_ts = None
             is_late_eval = False
             would_discover = False
             fill_detection_status = "FILL_UNDETECTED"
             ordering_status = "NO_FILL_DETECTED"
+            logical_block_relation = "NO_FILL_DETECTED"
+            earlier_than_actual_fill_status = "NO_FILL_DETECTED"
+            obs_gap_seconds: Optional[float] = None
+            can_certify_actual_earlier = False
+            actual_before_fill_net_ev: Optional[int] = None
+            proof_dict: Optional[Dict[str, Any]] = None
+
             fill_blk = None
             fill_bhash = None
             fill_tx = None
@@ -1359,24 +1395,69 @@ class ActivePendingOrdersQueue:
                 fill_q_start = f_meta.get("query_start_clock")
                 fill_q_end = f_meta.get("query_end_clock")
                 fill_src = f_meta.get("source", "CANONICAL_RECEIPT_LOGS")
+
+                # Logical block relation: purely on-chain block height index ordering, separate from physical walltime
+                if block_number < f_blk:
+                    logical_block_relation = "EVAL_BLOCK_BEFORE_FILL"
+                elif block_number == f_blk:
+                    logical_block_relation = "SAME_BLOCK"
+                else:
+                    logical_block_relation = "EVAL_BLOCK_AFTER_FILL"
+
                 ordering_status = f_meta.get(
                     "current_evaluation_ordering_status", f_meta.get("ordering_status",
                     "ORDERING_UNKNOWN" if f_blk == block_number else "CROSS_BLOCK_FILL"
                     )
                 )
+
+                # Observation clock delta (local receipt node epoch - completed_ts)
+                obs_gap_seconds = f_epoch - completed_ts
+
                 if evaluation_node_epoch > f_epoch or completed_ts > f_epoch:
                     is_late_eval = True
-                # Block-level logs do not establish intra-block ordering. A same-block Fill
-                # can never prove that our calculation preceded the transaction.
-                elif completed_ts < f_epoch and block_number < f_blk and is_gross_positive:
-                    would_discover = True
+                    earlier_than_actual_fill_status = "LATE_OBSERVATION"
+                else:
+                    # Deprecated compatibility check:
+                    # completed_ts < f_epoch and block_number < f_blk and is_gross_positive
+                    # NOTE: This does NOT prove actual priority over real fillers due to local capture delay
+                    # and unaligned observation clocks.
+                    if block_number < f_blk and is_gross_positive:
+                        would_discover = True
+
+                    # Actual physical priority determination:
+                    # Without independent clock/propagation alignment proof or intra-block ordering proof,
+                    # the physical wall-time relationship is strictly UNKNOWN_UNALIGNED_TIMING.
+                    if timing_evidence is not None and timing_evidence.inclusion_ordering_proven:
+                        proof_dict = asdict(timing_evidence) if hasattr(timing_evidence, "__dataclass_fields__") else dict(timing_evidence)
+                        can_certify_actual_earlier = True
+                        earlier_than_actual_fill_status = "CERTIFIED_EARLIER"
+                        if can_claim_net:
+                            actual_before_fill_net_ev = net_profit
+                        else:
+                            actual_before_fill_net_ev = None
+                    else:
+                        earlier_than_actual_fill_status = "UNKNOWN_UNALIGNED_TIMING"
+                        can_certify_actual_earlier = False
+                        actual_before_fill_net_ev = None
             else:
                 fill_detection_status = "FILL_UNDETECTED"  # fill未检测不能当未成交
                 ordering_status = "NO_FILL_DETECTED"
+                logical_block_relation = "NO_FILL_DETECTED"
+                earlier_than_actual_fill_status = "NO_FILL_DETECTED"
+                can_certify_actual_earlier = False
+                actual_before_fill_net_ev = None
 
+            # First profitable claimable:
+            # Requires proven gas and net positive (can_claim_net).
+            # If fill was detected, cannot claim first profitable without explicit certification of earlier execution.
             first_claimable = False
-            if can_claim_net and (not fill_detected or (fill_ts is not None and completed_ts <= fill_ts)):
-                first_claimable = True
+            if can_claim_net:
+                if not fill_detected:
+                    first_claimable = True
+                elif can_certify_actual_earlier:
+                    first_claimable = True
+                else:
+                    first_claimable = False
 
             records.append(
                 BlockEvaluationRecord(
@@ -1419,6 +1500,13 @@ class ActivePendingOrdersQueue:
                     fill_query_start_clock=fill_q_start,
                     fill_query_end_clock=fill_q_end,
                     fill_source=fill_src,
+                    observation_clock_type="LOCAL_NODE_RECEIPT_CLOCK",
+                    logical_block_relation=logical_block_relation,
+                    earlier_than_actual_fill_status=earlier_than_actual_fill_status,
+                    timing_observation_clock_gap_seconds=obs_gap_seconds,
+                    can_certify_actual_earlier_than_fill=can_certify_actual_earlier,
+                    actual_before_fill_net_ev_raw=actual_before_fill_net_ev,
+                    timing_evidence_alignment_proof=proof_dict,
                 )
             )
 
@@ -1622,6 +1710,17 @@ def assemble_shadowfill_verdicts(
     profitable_steps = sum(1 for r in records if (getattr(r, "net_profit_raw", None) or 0) > 0)
     would_discover_first_count = sum(1 for r in records if getattr(r, "would_discover_first", False))
 
+    # Actual fill timing aggregations:
+    actual_before_fill_certified_count = sum(1 for r in records if getattr(r, "can_certify_actual_earlier_than_fill", False))
+    actual_before_fill_candidate_count: Optional[int] = None  # None / Unknown when unaligned
+    actual_before_fill_net_ev_total_raw: Optional[int] = None  # None / Unknown when unaligned, NEVER 0
+    earlier_than_actual_fill_status = "CERTIFIED_EARLIER" if actual_before_fill_certified_count > 0 else "UNKNOWN_UNALIGNED_TIMING"
+    unaligned_observation_lead_count = sum(
+        1 for r in records
+        if getattr(r, "earlier_than_actual_fill_status", "") == "UNKNOWN_UNALIGNED_TIMING"
+        and getattr(r, "would_discover_first", False)
+    )
+
     dynamic_verdicts: List[str] = []
 
     # Dynamic sentence assembly strictly based on variables
@@ -1648,6 +1747,12 @@ def assemble_shadowfill_verdicts(
             f"因原型 38c200b5 未链上部署且无法获取全量回调 exactcall gas，"
             f"有 {unmeasured_gas_count} 次评估保持 GAS_UNMEASURED，无法认证净盈利与先发优势。"
         )
+
+    dynamic_verdicts.append(
+        f"实际Fill先后裁决: 认证早于实际Filler次数={actual_before_fill_certified_count} "
+        f"(因缺乏独立时钟源与传播对齐证明，真实先后状态定级为 {earlier_than_actual_fill_status}，可达净EV保持 Unknown)；"
+        f"旧版观测时钟粗筛标记 (would_discover_first，已废弃仅供观测参考)={would_discover_first_count} / {n_records}。"
+    )
 
     if complete_footer_span:
         c_count = complete_footer_span.get("complete_footer_count", 0)
@@ -1679,10 +1784,15 @@ def assemble_shadowfill_verdicts(
         "candidate_accepted": False,
         "feed_regime_metadata": {
             "schema_version": "t009-feed-regime-v1",
+            "regime": "DELAYED_FEED_ONLY",
             "status": "UNKNOWN",
+            "event_utc": "00:16Z",
+            "reported_lag_ms": 500,
+            "feed_delay_assumption": "USER_REPORTED_500MS_NOT_INDEPENDENTLY_MEASURED",
             "reason": "NO_AUTHORIZED_FEED_PROBE",
             "official_main_feed_restored": None,
             "healthy_ws_alone_proves_restore": False,
+            "clock_alignment": "UNALIGNED_LOCAL_OBSERVATION",
             **(feed_regime_metadata or {}),
         },
         "status": "DEGENERATE" if is_degenerate else "VALID_SAMPLE",
@@ -1696,6 +1806,21 @@ def assemble_shadowfill_verdicts(
         "first_profitable_count": first_profitable_count,
         "profitable_steps": profitable_steps,
         "would_discover_first_count": would_discover_first_count,
+        "would_discover_first_status": "DEPRECATED_OBSERVATIONAL_UNALIGNED",
+        "would_discover_first_note": "DEPRECATED: Relies on unaligned local observation clocks and coarse block delta; does not prove actual priority over real fillers.",
+        "actual_before_fill_certified_count": actual_before_fill_certified_count,
+        "actual_before_fill_candidate_count": actual_before_fill_candidate_count,
+        "earlier_than_actual_fill_status": earlier_than_actual_fill_status,
+        "actual_before_fill_net_ev_total_raw": actual_before_fill_net_ev_total_raw,
+        "unaligned_observation_lead_count": unaligned_observation_lead_count,
+        "fill_timing_methodology": {
+            "observation_clock": "LOCAL_NODE_RECEIPT_CLOCK",
+            "logical_block_relation": "CHAIN_BLOCK_INDEX_ORDER_ONLY",
+            "clock_alignment_proof_present": False,
+            "actual_priority_status": "UNKNOWN_UNALIGNED_TIMING",
+            "calibration_policy": "NO_FICTITIOUS_CALIBRATION_ALLOWED",
+            "feed_delay_note": "500ms is user-reported qualitative event, not independently measured",
+        },
         "exit_reasons": exit_reasons,
         "supervisor_passed": supervisor_passed,
         "supervisor_reason": supervisor_reason,
@@ -2042,7 +2167,19 @@ class ShadowFillerRuntime:
         self.health_file = health_file
         self.p4_marker = p4_marker
         self.head_stream = head_stream or NodeHeadStream()
-        self.feed_regime_metadata = dict(feed_regime_metadata or {})
+        default_feed_regime = {
+            "schema_version": "t009-feed-regime-v1",
+            "regime": "DELAYED_FEED_ONLY",
+            "status": "UNKNOWN",
+            "event_utc": "00:16Z",
+            "reported_lag_ms": 500,
+            "feed_delay_assumption": "USER_REPORTED_500MS_NOT_INDEPENDENTLY_MEASURED",
+            "reason": "NO_AUTHORIZED_FEED_PROBE",
+            "official_main_feed_restored": None,
+            "healthy_ws_alone_proves_restore": False,
+            "clock_alignment": "UNALIGNED_LOCAL_OBSERVATION",
+        }
+        self.feed_regime_metadata = {**default_feed_regime, **(feed_regime_metadata or {})}
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
