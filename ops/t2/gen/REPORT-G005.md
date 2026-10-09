@@ -1,4 +1,4 @@
-[BLOCKED] G005两次交付未通过；已交付有界审计，30天新池套利统计仍证据不足。
+[DONE] G005按最新INBOX证据不足收尾、不再投入；原30天完整统计未完成。
 - 第二交付bf57502c含未来UTC时间、same_tx funded0与案例矛盾、census45与正文0矛盾及硬编码案例。
 - 按协议升Luna medium，只读审计后新报告4cbb85c0，clean；已cherry-pick 7b27b01b，仅1新文档。
 - 二级实际读取原始creation文件：18543行、10353782bytes，SHA79c61d61a03bc39dc6c10e40f15d8c2c44238460293a0b6ec6cc9d53f35c5134。
