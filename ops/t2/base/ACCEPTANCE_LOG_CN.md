@@ -146,3 +146,5 @@
 2026-10-09T00:10Z R015首版：最终OP08027ad5/BASE a8e39785+4445c02c/core bca7195b/SUMMARY b32a7709/PATH84309f30已核合并。ROOT_HEALTH_RECHECK12/4 PASS、ROOT_FEE_AND_UNITS PASS；snapshot SHA1d34a339…534868实际匹配。322页joins321通过/0Liquidate，canonical323begin含一未收尾；ps明确PID70163无输出，未保留exit_code故不声称0。守卫伪造head已小修、旧响应降级；USDC换算小数点和异起点延迟median已纠正。文件存在与git diff --check实际通过，最终验收未发RPC。
 
 2026-10-09T00:23Z R016阶段验收：API 63cd29f3/9c8e441d、CENSUS ac033476、离线AUDIT074352关键diff/文件/工作树已核并合入本线。二级抽跑test_morpho_graphql_r016.py两项实际2 passed in0.02s，先前adapter两项2 passed。17页3224/3224、30d2384、R015两tx四event全部包含，source内完整性不提升为独立链上全量；10tx抽核与价格代理规模桶继续。
+
+2026-10-09T00:30Z R016收口：PRICE46f704ac与VERIFY/SUMMARY5a1ba171已核diff合并；ROOT_ONE_NEW_RECEIPT_API_EVENT_CHECK 7f9c6b…/48893274/log281实际9字段PASS。coverage/analysis/run meta三个SHA实核；40 ledger rows修为20unique begin，transport error2与sample失败0分离，缺fee保持None。全集3224/2384与价格代理桶及listed分层已核报告，净利/跨线unknown留二版；报告前五行、当前REPORT-T004指针与status完成。

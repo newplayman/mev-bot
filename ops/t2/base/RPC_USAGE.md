@@ -26,3 +26,5 @@ R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一req
 2026-10-08T23:38Z R015：23:06–23:30:53Z共享冻结384unique begins(356success/27error/1pending)，含并行任务，不作单任务计数；PRO实测remaining76580/100000，used23420为差值推导。Alchemy8含4个endpoint-specific health，实际历史code及OP单log兜底各解释；Base近端扩展共9/30begin、核心N−2补点8begin。OP600attempt/300MB/06Z硬停继续，最终冻结另记，避免叠加检查点。
 
 2026-10-09T00:10Z R015最终冻结（替代中间快照，不与之相加）：23:06Z–00:05:13.748301Z共享598unique begin=570success/27error/1未收尾；PRO323begin/322success页/1pending，script counter322不作总量。旧额度page291剩71330，新page29299940、最终99040，不跨日相减；raw38,508,853bytes。Alchemy8含指定alias健康4，实际两条code/log最后兜底分别解释。窗口含并行，不伪称单脚本exclusive；进程已退出，未补造pending。
+
+2026-10-09T00:30Z R016最终冻结：morpho_graphql 28unique begin/28success/0error/0pending（9发现+17正式页+2价格），.2RPS；正式raw2790940bytes+价格32843+发现47724。API首begin00:14:45.494053Z、末success00:23:34.961070Z。链上抽核00:24:21–00:24:56Z共享20unique begin=18success/2error/0pending，公共头/health/8receipt，2旧receipt复用；Alchemy0。20含健康/失败，不把40账本行当40请求，不和R015598累加。免费额度百分比无供应方响应，保持unknown，无付费或新增请求。

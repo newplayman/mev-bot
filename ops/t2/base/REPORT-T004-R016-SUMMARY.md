@@ -2,8 +2,7 @@
 Base 90 日 API 集为 3,224 条事件 / 1,841 笔交易；30 日为 2,384 条 / 1,249 笔。
 10 笔独立交易、12 条事件链上抽核全部通过；R015 两份 receipt 已复用。
 当前估价重估下，90 日 3,218 条 repaid 可估，gross 2,938 条可估；30 日分别为 2,382 与 2,108。
-金额分桶是清算额 `repaid`，不是仓位全债务；gross 只是当前价格下的抵押品减债务估值。
-真实交易时价格、可执行兑换、滑点、收款人利润归属和全体交易费用未证；严格净利保持 unknown。
+金额桶是清算偿还额非全仓债务；毛差为现价代理；历史兑换、滑点、利润归属未证，严格净利unknown。
 
 官方 API 分页集及冻结范围见 [`REPORT-T004-R016-AUDIT.md`](REPORT-T004-R016-AUDIT.md)；原始 17 页和 coverage 在外盘 `T-004/R016/official_90d/`。官方页面共 3,224 个唯一事件 key、1,841 个 tx、78 个 market、220 个 liquidator；30 日子集 2,384 个事件 / 1,249 tx。价格 join 复用 t005 已存的 78 market active-price snapshot（外盘 `T-004/R016/prices/active_market_prices_page_000.json`）：143/156 market-asset sides 有 USD price，13 个为空；采集时间约 2026-10-08T20:50:29Z 至 2026-10-09T00:18:59Z，不是交易时间价格。没有为本分析额外请求价格或交易行情。
 
