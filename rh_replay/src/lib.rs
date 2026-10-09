@@ -13,4 +13,5 @@ pub mod rpc;
 pub mod subset_checker;
 pub mod three_leg;
 pub mod types;
+pub mod v4_wire;
 pub mod window;
