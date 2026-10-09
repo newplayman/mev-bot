@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from Crypto.Hash import keccak
 
 
 def _integer(value: Any) -> int | None:
@@ -26,17 +27,108 @@ def _hash(value: Any) -> str | None:
     return value.lower()
 
 
-def reconcile_cashflow_event(row: dict[str, Any]) -> dict[str, Any]:
-    """Classify one REAL candidate from an included receipt and its candidate event.
+def _address(value: Any) -> str | None:
+    if not isinstance(value, str) or len(value) != 42 or not value.startswith("0x"):
+        return None
+    try:
+        bytes.fromhex(value[2:])
+    except ValueError:
+        return None
+    return value.lower()
 
-    `receipt` must be a transaction receipt matching the event row's tx hash and
-    included block. `candidate_attempt` must be decoded from that receipt's
-    CandidateAttempted event and match transaction, block, and borrower. This
-    distinguishes a successful outer tx from a liquidation the contract skipped.
-    Raw token-flow evidence is preserved verbatim; this function does not infer
-    USD value from model estimates or missing gross/fee fields.
+
+def candidate_attempt_topic() -> str:
+    digest = keccak.new(digest_bits=256, data=b"CandidateAttempted(address,bool,uint256,uint256)").digest()
+    return "0x" + digest.hex()
+
+
+def _candidate_attempt_from_receipt(row: dict[str, Any], receipt: dict[str, Any],
+                                    expected_executor: str, tx_hash: str, block: int,
+                                    block_hash: str) -> dict[str, Any] | None:
+    contract = _address(expected_executor)
+    receipt_to = _address(receipt.get("to"))
+    row_to = _address(row.get("to"))
+    borrower = _address(row.get("borrower"))
+    if not contract or receipt_to != contract or row_to != contract:
+        return None
+    logs = receipt.get("logs")
+    if not contract or not borrower or not isinstance(logs, list):
+        return None
+    indexed_borrower = "0x" + borrower[2:].rjust(64, "0")
+    for log in logs:
+        if not isinstance(log, dict):
+            continue
+        topics = log.get("topics")
+        if not isinstance(topics, list) or len(topics) != 2:
+            continue
+        if (_address(log.get("address")) != contract
+                or _hash(topics[0]) != candidate_attempt_topic()
+                or str(topics[1]).lower() != indexed_borrower):
+            continue
+        if (_hash(log.get("transactionHash")) != tx_hash
+                or _integer(log.get("blockNumber")) != block
+                or _hash(log.get("blockHash")) != block_hash):
+            continue
+        data = log.get("data")
+        if not isinstance(data, str) or not data.startswith("0x") or len(data) != 2 + 96 * 2:
+            continue
+        try:
+            success_word = int(data[2:66], 16)
+            repaid_assets = int(data[66:130], 16)
+            seized_assets = int(data[130:194], 16)
+        except ValueError:
+            continue
+        if success_word not in (0, 1):
+            continue
+        return {"log": log, "success": bool(success_word),
+                "repaid_assets": repaid_assets, "seized_assets": seized_assets}
+    return None
+
+
+def _usdg_transfer_net_raw(receipt: dict[str, Any], executor: str, tx_hash: str,
+                           block: int, block_hash: str) -> int | None:
+    """Return receipt-local net USDG raw units; None means no canonical transfer evidence."""
+    from .intent import USDG
+    transfer_topic = "0x" + keccak.new(digest_bits=256, data=b"Transfer(address,address,uint256)").hexdigest()
+    executor_topic = "0x" + executor[2:].rjust(64, "0")
+    net = 0
+    found = False
+    for log in receipt.get("logs", []):
+        if not isinstance(log, dict):
+            continue
+        topics = log.get("topics")
+        if (_address(log.get("address")) != USDG.lower() or not isinstance(topics, list)
+                or len(topics) != 3 or _hash(topics[0]) != transfer_topic
+                or _hash(log.get("transactionHash")) != tx_hash
+                or _integer(log.get("blockNumber")) != block
+                or _hash(log.get("blockHash")) != block_hash):
+            continue
+        try:
+            amount = int(log.get("data", "")[2:], 16)
+        except (TypeError, ValueError):
+            continue
+        if len(log.get("data", "")) != 66:
+            continue
+        sender, recipient = str(topics[1]).lower(), str(topics[2]).lower()
+        if sender == executor_topic:
+            net -= amount
+            found = True
+        if recipient == executor_topic:
+            net += amount
+            found = True
+    return net if found else None
+
+
+def reconcile_cashflow_event(row: dict[str, Any], expected_executor: str) -> dict[str, Any]:
+    """Classify one REAL candidate from structurally matching receipt bytes and log.
+
+    A successful outer transaction is not enough: liquidation outcome also needs
+    this executor's CandidateAttempted event for the same tx, block and borrower.
+    Raw receipt and token-flow evidence are preserved. USD gross/fee/net remain
+    UNKNOWN unless a later evidence parser supplies separately verified values.
     """
     receipt = row.get("receipt")
+    expected_executor = _address(expected_executor)
     tx_hash = _hash(row.get("tx_hash") or row.get("signed_tx_hash"))
     included_block = _integer(row.get("included_block"))
     receipt_hash = _hash(receipt.get("transactionHash")) if isinstance(receipt, dict) else None
@@ -44,7 +136,7 @@ def reconcile_cashflow_event(row: dict[str, Any]) -> dict[str, Any]:
     receipt_block_hash = _hash(receipt.get("blockHash")) if isinstance(receipt, dict) else None
     receipt_status = _integer(receipt.get("status")) if isinstance(receipt, dict) else None
     included = bool(
-        row.get("mode") == "REAL" and tx_hash and receipt_hash == tx_hash
+        expected_executor and row.get("mode") == "REAL" and tx_hash and receipt_hash == tx_hash
         and included_block is not None and receipt_block == included_block
         and receipt_block_hash and receipt_status in (0, 1)
     )
@@ -53,37 +145,40 @@ def reconcile_cashflow_event(row: dict[str, Any]) -> dict[str, Any]:
         receipt_outcome = "UNKNOWN"
         liquidation_outcome = "UNKNOWN"
         gas_paid_wei = None
+        attempt_evidence = None
     else:
-        receipt_outcome = "INCLUDED_SUCCESS" if receipt_status == 1 else "INCLUDED_REVERTED"
+        receipt_outcome = "STRUCTURAL_RECEIPT_SUCCESS" if receipt_status == 1 else "STRUCTURAL_RECEIPT_REVERTED"
         gas_used = _integer(receipt.get("gasUsed"))
         effective_gas_price = _integer(receipt.get("effectiveGasPrice"))
         gas_paid_wei = gas_used * effective_gas_price if gas_used is not None and effective_gas_price is not None else None
         if receipt_status == 0:
             liquidation_outcome = "FAIL"
+            attempt_evidence = None
         else:
-            attempt = row.get("candidate_attempt")
-            attempt_matches = (
-                isinstance(attempt, dict)
-                and _hash(attempt.get("transactionHash")) == tx_hash
-                and _integer(attempt.get("blockNumber")) == included_block
-                and _hash(attempt.get("blockHash")) == receipt_block_hash
-                and isinstance(row.get("borrower"), str)
-                and str(attempt.get("borrower", "")).lower() == row["borrower"].lower()
-                and type(attempt.get("success")) is bool
+            attempt_evidence = _candidate_attempt_from_receipt(
+                row, receipt, expected_executor, tx_hash, included_block, receipt_block_hash
             )
             liquidation_outcome = (
-                "SUCCESS" if attempt["success"] else "FAIL"
-            ) if attempt_matches else "UNKNOWN"
+                "SUCCESS" if attempt_evidence["success"] else "FAIL"
+            ) if attempt_evidence is not None else "UNKNOWN"
 
+    transfer_net = (_usdg_transfer_net_raw(receipt, expected_executor, tx_hash,
+                      included_block, receipt_block_hash)
+                    if included and receipt_status == 1 and expected_executor and receipt_hash
+                    and receipt_block_hash else None)
     return {
         "mode": row.get("mode"),
+        "verification_scope": "structural receipt/log matching only; not chain verification",
+        "rpc_status": "NOT_RUN",
         "tx_hash": tx_hash,
         "included_block": included_block,
         "receipt_outcome": receipt_outcome,
         "liquidation_outcome": liquidation_outcome,
         "receipt_evidence": receipt,
-        "candidate_attempt_evidence": row.get("candidate_attempt"),
+        "candidate_attempt_evidence": attempt_evidence,
         "token_cashflows": row.get("token_cashflows"),
+        "observed_usdg_transfer_net_raw": transfer_net,
+        "observed_usdg_transfer_basis": "canonical_receipt_logs_only; raw token units, not USD" if transfer_net is not None else "UNKNOWN",
         "gas_paid_wei": gas_paid_wei,
         "actual_fee_usd": None,
         "actual_gross_profit_usd": None,
