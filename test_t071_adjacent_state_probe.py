@@ -56,16 +56,41 @@ def create_health_file(
     status: str = "ALIGNED_HEALTHY",
     healthy: bool = True,
     fail_closed: bool = False,
-    ts: float = 0.0,
+    p4_pause_detected: bool = False,
+    head_gap_blocks: int = 0,
+    oldest_unreached_wait_s: float = 0.0,
+    feed_age_s: float = 0.05,
+    node_age_s: float = 0.05,
+    log_configured: bool = True,
+    log_healthy: bool = True,
+    ts: Optional[float] = None,
     prefix: str = "health_",
+    omit_p4: bool = False,
+    omit_log: bool = False,
+    omit_raw: bool = False,
 ) -> str:
     path = os.path.join(FIXTURE_DIR, f"{prefix}{time.time_ns()}.json")
-    content = {
-        "timestamp_wall": ts or time.time(),
+    content: dict = {
+        "timestamp_wall": time.time() if ts is None else ts,
         "status": status,
         "healthy": healthy,
         "fail_closed": fail_closed,
     }
+    if not omit_p4:
+        content["p4_pause_detected"] = p4_pause_detected
+    if not omit_log:
+        content["optional_node_log"] = {
+            "configured": log_configured,
+            "healthy": log_healthy,
+            "reason": "log_ok" if log_healthy else "log_fail",
+        }
+    if not omit_raw:
+        content["raw_metrics"] = {
+            "head_gap_blocks": head_gap_blocks,
+            "oldest_unreached_wait_s": oldest_unreached_wait_s,
+            "feed_age_s": feed_age_s,
+            "node_age_s": node_age_s,
+        }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(content, f)
     return path
@@ -99,18 +124,50 @@ class TestHealthAndPauseGuards(unittest.TestCase):
     def test_health_bool_timestamp(self):
         path = os.path.join(FIXTURE_DIR, f"health_bool_{time.time_ns()}.json")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(json.dumps({"timestamp_wall": True, "status": "ALIGNED_HEALTHY", "healthy": True, "fail_closed": False}))
+            f.write(json.dumps({
+                "timestamp_wall": True,
+                "status": "ALIGNED_HEALTHY",
+                "healthy": True,
+                "fail_closed": False,
+                "p4_pause_detected": False,
+                "optional_node_log": {"configured": True, "healthy": True},
+                "raw_metrics": {"head_gap_blocks": 0, "oldest_unreached_wait_s": 0.0, "feed_age_s": 0.1, "node_age_s": 0.1},
+            }))
         ok, reason = check_health_file(path)
         self.assertFalse(ok)
-        self.assertIn("boolean", reason)
+        self.assertIn("typed_numeric", reason)
+
+    def test_health_numeric_string_timestamp_rejected(self):
+        path = os.path.join(FIXTURE_DIR, f"health_str_{time.time_ns()}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "timestamp_wall": "1791421692.14",
+                "status": "ALIGNED_HEALTHY",
+                "healthy": True,
+                "fail_closed": False,
+                "p4_pause_detected": False,
+                "optional_node_log": {"configured": True, "healthy": True},
+                "raw_metrics": {"head_gap_blocks": 0, "oldest_unreached_wait_s": 0.0, "feed_age_s": 0.1, "node_age_s": 0.1},
+            }))
+        ok, reason = check_health_file(path)
+        self.assertFalse(ok)
+        self.assertIn("typed_numeric", reason)
 
     def test_health_nonfinite_timestamp(self):
         path = os.path.join(FIXTURE_DIR, f"health_nan_{time.time_ns()}.json")
         with open(path, "w", encoding="utf-8") as f:
-            f.write('{"timestamp_wall": NaN, "status": "ALIGNED_HEALTHY", "healthy": true, "fail_closed": false}')
-        # NaN in json
+            f.write(json.dumps({
+                "timestamp_wall": float("nan"),
+                "status": "ALIGNED_HEALTHY",
+                "healthy": True,
+                "fail_closed": False,
+                "p4_pause_detected": False,
+                "optional_node_log": {"configured": True, "healthy": True},
+                "raw_metrics": {"head_gap_blocks": 0, "oldest_unreached_wait_s": 0.0, "feed_age_s": 0.1, "node_age_s": 0.1},
+            }))
         ok, reason = check_health_file(path)
         self.assertFalse(ok)
+        self.assertIn("non_finite", reason)
 
     def test_health_future_timestamp(self):
         h_file = create_health_file(ts=time.time() + 10.0)
@@ -135,6 +192,78 @@ class TestHealthAndPauseGuards(unittest.TestCase):
         ok, reason = check_health_file(h_file)
         self.assertFalse(ok)
         self.assertIn("not_aligned_healthy", reason)
+
+    def test_health_missing_or_bad_p4_pause(self):
+        # Missing P4 pause
+        h_file1 = create_health_file(omit_p4=True)
+        ok1, reason1 = check_health_file(h_file1)
+        self.assertFalse(ok1)
+        self.assertIn("p4_pause", reason1)
+
+        # P4 pause is True
+        h_file2 = create_health_file(p4_pause_detected=True)
+        ok2, reason2 = check_health_file(h_file2)
+        self.assertFalse(ok2)
+        self.assertIn("p4_pause", reason2)
+
+    def test_health_missing_or_bad_node_log(self):
+        # Missing optional_node_log
+        h_file1 = create_health_file(omit_log=True)
+        ok1, reason1 = check_health_file(h_file1)
+        self.assertFalse(ok1)
+        self.assertIn("optional_node_log", reason1)
+
+        # Log not configured
+        h_file2 = create_health_file(log_configured=False)
+        ok2, reason2 = check_health_file(h_file2)
+        self.assertFalse(ok2)
+        self.assertIn("not_configured", reason2)
+
+        # Log not healthy
+        h_file3 = create_health_file(log_healthy=False)
+        ok3, reason3 = check_health_file(h_file3)
+        self.assertFalse(ok3)
+        self.assertIn("not_healthy", reason3)
+
+    def test_health_missing_or_bad_raw_metrics(self):
+        # Missing raw_metrics
+        h_file1 = create_health_file(omit_raw=True)
+        ok1, reason1 = check_health_file(h_file1)
+        self.assertFalse(ok1)
+        self.assertIn("raw_metrics", reason1)
+
+        # Head gap positive
+        h_file2 = create_health_file(head_gap_blocks=1)
+        ok2, reason2 = check_health_file(h_file2)
+        self.assertFalse(ok2)
+        self.assertIn("head_gap_positive", reason2)
+
+        # Feed age out of bounds (> 3.0s)
+        h_file3 = create_health_file(feed_age_s=3.5)
+        ok3, reason3 = check_health_file(h_file3)
+        self.assertFalse(ok3)
+        self.assertIn("feed_age_out_of_bounds", reason3)
+
+        # Node age out of bounds (> 3.0s)
+        h_file4 = create_health_file(node_age_s=4.0)
+        ok4, reason4 = check_health_file(h_file4)
+        self.assertFalse(ok4)
+        self.assertIn("node_age_out_of_bounds", reason4)
+
+        # Oldest unreached wait out of bounds (> 1.0s)
+        h_file5 = create_health_file(oldest_unreached_wait_s=1.5)
+        ok5, reason5 = check_health_file(h_file5)
+        self.assertFalse(ok5)
+        self.assertIn("oldest_wait_out_of_bounds", reason5)
+
+    def test_health_max_age_bounds(self):
+        h_file = create_health_file(ts=time.time())
+        ok1, reason1 = check_health_file(h_file, max_age_s=1.5)
+        self.assertFalse(ok1)
+        self.assertIn("max_age_s_must_be_positive_finite_le_1.0", reason1)
+
+        ok2, reason2 = check_health_file(h_file, max_age_s=-0.5)
+        self.assertFalse(ok2)
 
     def test_pause_file_immediate_exit(self):
         pause_file = os.path.join(FIXTURE_DIR, f"pause_{time.time_ns()}.flag")

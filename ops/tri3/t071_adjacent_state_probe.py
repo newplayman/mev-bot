@@ -119,15 +119,27 @@ def check_health_file(
 ) -> Tuple[bool, str]:
     """Validates external health file for freshness and exact health status.
 
-    Strict rules:
+    Strict rules per known-observer schema:
+    - Helper max_age_s strictly bounded: positive finite float <= 1.0s.
     - Path must exist and contain non-empty valid JSON dict.
-    - Timestamp must be numeric float/int, not bool, finite (not NaN, not Inf).
-    - Future timestamp > 0.5s is rejected.
-    - Stale file (age > max_age_s, max 1.0s) is rejected.
-    - fail_closed must be exactly False.
+    - Timestamp must be typed numeric float/int, not bool, finite (not NaN, not Inf).
+    - Numeric strings, bool, NaN, and future timestamps (> 0.5s) are rejected.
+    - Stale file (age > max_age_s) is rejected.
+    - fail_closed must be exactly False (bool).
     - status must be exactly 'ALIGNED_HEALTHY'.
-    - healthy must be exactly True.
+    - healthy must be exactly True (bool).
+    - p4_pause_detected must be exactly False (bool).
+    - optional_node_log must be dict with configured=True (bool) and healthy=True (bool).
+    - If observed_epoch or mirror_freshness is present, validated strictly.
+    - raw_metrics must be dict:
+      - head_gap_blocks: typed integer <= 0 (not bool, not float).
+      - feed_age_s: nonnegative finite float <= 3.0s.
+      - node_age_s: nonnegative finite float <= 3.0s.
+      - oldest_unreached_wait_s: nonnegative finite float <= 1.0s.
     """
+    if isinstance(max_age_s, bool) or not math.isfinite(max_age_s) or not (0 < max_age_s <= 1.0):
+        return False, "health_max_age_s_must_be_positive_finite_le_1.0"
+
     if not health_path:
         return False, "health_file_unspecified"
     if not os.path.exists(health_path):
@@ -150,27 +162,22 @@ def check_health_file(
         ts = data.get("timestamp")
     if ts is None:
         return False, "health_file_missing_timestamp"
-    if isinstance(ts, bool):
-        return False, "health_file_timestamp_is_boolean"
+    if type(ts) not in (int, float) or isinstance(ts, bool):
+        return False, f"health_file_timestamp_not_typed_numeric_{type(ts).__name__}"
 
-    try:
-        ts_float = float(ts)
-    except (ValueError, TypeError):
-        return False, f"health_file_timestamp_not_numeric_{type(ts).__name__}"
-
-    if math.isnan(ts_float) or math.isinf(ts_float):
-        return False, f"health_file_timestamp_non_finite_{ts_float}"
+    if math.isnan(ts) or math.isinf(ts):
+        return False, f"health_file_timestamp_non_finite_{ts}"
 
     now = time.time() if now_wall is None else now_wall
-    if ts_float - now > 0.5:
-        return False, f"health_file_future_timestamp_ahead={ts_float - now:.4f}s>0.5s"
+    if ts - now > 0.5:
+        return False, f"health_file_future_timestamp_ahead={ts - now:.4f}s>0.5s"
 
-    age = now - ts_float
+    age = now - ts
     if age > max_age_s:
         return False, f"health_file_stale_age={age:.4f}s>limit={max_age_s:.4f}s"
 
     fail_closed = data.get("fail_closed")
-    if fail_closed is not False:
+    if fail_closed is not False or type(fail_closed) is not bool:
         return False, f"health_fail_closed_not_false={fail_closed}"
 
     status = data.get("status")
@@ -178,8 +185,81 @@ def check_health_file(
         return False, f"health_status_not_aligned_healthy={status}"
 
     healthy = data.get("healthy")
-    if healthy is not True:
+    if healthy is not True or type(healthy) is not bool:
         return False, f"health_healthy_not_true={healthy}"
+
+    # P4 pause detection guard in health file
+    p4_paused = data.get("p4_pause_detected")
+    if p4_paused is not False or type(p4_paused) is not bool:
+        return False, f"health_p4_pause_not_false={p4_paused}"
+
+    # Structured node log validation
+    node_log = data.get("optional_node_log")
+    if not isinstance(node_log, dict):
+        return False, "health_missing_or_malformed_optional_node_log"
+    log_cfg = node_log.get("configured")
+    if log_cfg is not True or type(log_cfg) is not bool:
+        return False, f"health_node_log_not_configured={log_cfg}"
+    log_healthy = node_log.get("healthy")
+    if log_healthy is not True or type(log_healthy) is not bool:
+        return False, f"health_node_log_not_healthy={log_healthy}"
+
+    # Mirror freshness and observed epoch validation if present
+    obs_epoch = None
+    if "observed_epoch" in node_log:
+        obs_epoch = node_log["observed_epoch"]
+    elif "observed_epoch" in data:
+        obs_epoch = data["observed_epoch"]
+    elif "latest_line" in node_log and isinstance(node_log["latest_line"], str):
+        m_epoch = re.search(r'"observed_epoch":\s*([0-9.]+)', node_log["latest_line"])
+        if m_epoch:
+            try:
+                obs_epoch = float(m_epoch.group(1))
+            except ValueError:
+                obs_epoch = None
+
+    if obs_epoch is not None:
+        if type(obs_epoch) not in (int, float) or isinstance(obs_epoch, bool) or not math.isfinite(obs_epoch):
+            return False, "health_observed_epoch_not_finite_numeric"
+        if obs_epoch - now > 0.5:
+            return False, f"health_observed_epoch_in_future={obs_epoch - now:.4f}s>0.5s"
+
+    if "mirror_freshness" in data:
+        mf = data["mirror_freshness"]
+        if isinstance(mf, dict):
+            mf_age = mf.get("age_s")
+            if mf_age is not None:
+                if type(mf_age) not in (int, float) or isinstance(mf_age, bool) or not math.isfinite(mf_age) or mf_age < 0:
+                    return False, "health_mirror_freshness_age_invalid"
+
+    # raw_metrics: strict knownobserver schema
+    raw_metrics = data.get("raw_metrics")
+    if not isinstance(raw_metrics, dict):
+        return False, "health_missing_or_malformed_raw_metrics"
+
+    head_gap = raw_metrics.get("head_gap_blocks")
+    if type(head_gap) is not int or isinstance(head_gap, bool):
+        return False, f"health_head_gap_not_typed_integer={type(head_gap).__name__}"
+    if head_gap > 0:
+        return False, f"health_head_gap_positive={head_gap}>0"
+
+    feed_age = raw_metrics.get("feed_age_s")
+    if type(feed_age) not in (int, float) or isinstance(feed_age, bool) or not math.isfinite(feed_age):
+        return False, f"health_feed_age_not_finite_numeric={type(feed_age).__name__}"
+    if feed_age < 0.0 or feed_age > 3.0:
+        return False, f"health_feed_age_out_of_bounds={feed_age}"
+
+    node_age = raw_metrics.get("node_age_s")
+    if type(node_age) not in (int, float) or isinstance(node_age, bool) or not math.isfinite(node_age):
+        return False, f"health_node_age_not_finite_numeric={type(node_age).__name__}"
+    if node_age < 0.0 or node_age > 3.0:
+        return False, f"health_node_age_out_of_bounds={node_age}"
+
+    oldest_wait = raw_metrics.get("oldest_unreached_wait_s")
+    if type(oldest_wait) not in (int, float) or isinstance(oldest_wait, bool) or not math.isfinite(oldest_wait):
+        return False, f"health_oldest_wait_not_finite_numeric={type(oldest_wait).__name__}"
+    if oldest_wait < 0.0 or oldest_wait > 1.0:
+        return False, f"health_oldest_wait_out_of_bounds={oldest_wait}"
 
     return True, "health_ok"
 
@@ -532,6 +612,13 @@ class AdjacentStateRpcClient:
             "subcall_count": n_calls,
             "status": "INIT",
             "request_count": len(rpc_payload_list),
+            "raw_request_payloads": rpc_payload_list,
+            "raw_response_payloads": [],
+            "duplicate_response_ids": [],
+            "missing_response_ids": [],
+            "extra_response_ids": [],
+            "malformed_response_items": [],
+            "id_bool_rejected": False,
         }
 
         try:
@@ -543,28 +630,54 @@ class AdjacentStateRpcClient:
                 meta["status"] = "INVALID_BATCH_RESPONSE_NOT_LIST"
                 return [], meta
 
-            # Validate response IDs: dedup, missing, error
+            meta["raw_response_payloads"] = parsed
+
+            # Validate response IDs: dedup, missing, extra, malformed, bool reject
             resp_by_id: Dict[int, Dict[str, Any]] = {}
-            duplicate_ids = []
+            duplicate_ids: List[int] = []
+            extra_ids: List[Any] = []
+            malformed_items: List[Any] = []
+            id_bool_rejected = False
+
             for item in parsed:
                 if not isinstance(item, dict):
+                    malformed_items.append({"item": str(item), "reason": "item_not_dict"})
                     continue
                 item_id = item.get("id")
-                if isinstance(item_id, bool) or not isinstance(item_id, int):
+                if isinstance(item_id, bool):
+                    id_bool_rejected = True
+                    malformed_items.append({"item": item, "reason": "id_is_bool"})
+                    continue
+                if not isinstance(item_id, int):
+                    malformed_items.append({"item": item, "reason": "id_not_int"})
+                    continue
+                if item_id not in seen_ids:
+                    extra_ids.append(item_id)
                     continue
                 if item_id in resp_by_id:
                     duplicate_ids.append(item_id)
-                resp_by_id[item_id] = item
+                    # Duplicate batch ID invalidates both entries as ambiguous
+                    resp_by_id[item_id] = {
+                        "id": item_id,
+                        "error": {"code": -32603, "message": f"duplicate_response_id_{item_id}_ambiguous"},
+                        "is_duplicate_ambiguous": True,
+                    }
+                else:
+                    resp_by_id[item_id] = item
 
             missing_ids = [rid for rid in seen_ids if rid not in resp_by_id]
             meta["duplicate_response_ids"] = duplicate_ids
             meta["missing_response_ids"] = missing_ids
+            meta["extra_response_ids"] = extra_ids
+            meta["malformed_response_items"] = malformed_items
+            meta["id_bool_rejected"] = id_bool_rejected
 
             sorted_results = []
             for rid in sorted(seen_ids):
                 sorted_results.append(resp_by_id.get(rid, {"id": rid, "error": {"message": "missing_response_id"}}))
 
-            meta["status"] = "OK" if (not duplicate_ids and not missing_ids) else "ID_VALIDATION_FAILED"
+            has_issues = bool(duplicate_ids or missing_ids or extra_ids or malformed_items or id_bool_rejected)
+            meta["status"] = "OK" if not has_issues else "ID_VALIDATION_FAILED"
             return sorted_results, meta
 
         except UnhealthyFailClosedError:
@@ -598,12 +711,12 @@ def calculate_spot_fee_margins(
     Ratio 1 -> 0: (S1^2 / S0^2) * ((10^6 - f0) / 10^6) * ((10^6 - f1) / 10^6)
     Margin 1 -> 0 (bps): (Ratio 1 -> 0 - 1) * 10000
 
-    If s0 == 0 or s1 == 0, marks as DEGENERATE.
+    If inputs are boolean, non-integers, zero or negative sqrtPrice, or fee out of bounds, marks as DEGENERATE.
     """
-    if s0 <= 0 or s1 <= 0:
+    if type(s0) is not int or isinstance(s0, bool) or s0 <= 0:
         return {
             "status": "DEGENERATE",
-            "reason": f"DEGENERATE: zero_or_negative_sqrtPriceX96 (s0={s0}, s1={s1})",
+            "reason": f"DEGENERATE: s0_must_be_positive_integer_got_{type(s0).__name__}_{s0!r}",
             "ratio_0_to_1": None,
             "margin_bps_0_to_1": None,
             "ratio_1_to_0": None,
@@ -611,10 +724,32 @@ def calculate_spot_fee_margins(
             "has_positive_margin": False,
         }
 
-    if f0 < 0 or f0 >= 1000000 or f1 < 0 or f1 >= 1000000:
+    if type(s1) is not int or isinstance(s1, bool) or s1 <= 0:
         return {
             "status": "DEGENERATE",
-            "reason": f"DEGENERATE: fee_out_of_bounds (f0={f0}, f1={f1})",
+            "reason": f"DEGENERATE: s1_must_be_positive_integer_got_{type(s1).__name__}_{s1!r}",
+            "ratio_0_to_1": None,
+            "margin_bps_0_to_1": None,
+            "ratio_1_to_0": None,
+            "margin_bps_1_to_0": None,
+            "has_positive_margin": False,
+        }
+
+    if type(f0) is not int or isinstance(f0, bool) or f0 <= 0 or f0 >= 1000000:
+        return {
+            "status": "DEGENERATE",
+            "reason": f"DEGENERATE: f0_out_of_bounds_or_non_int (f0={f0!r})",
+            "ratio_0_to_1": None,
+            "margin_bps_0_to_1": None,
+            "ratio_1_to_0": None,
+            "margin_bps_1_to_0": None,
+            "has_positive_margin": False,
+        }
+
+    if type(f1) is not int or isinstance(f1, bool) or f1 <= 0 or f1 >= 1000000:
+        return {
+            "status": "DEGENERATE",
+            "reason": f"DEGENERATE: f1_out_of_bounds_or_non_int (f1={f1!r})",
             "ratio_0_to_1": None,
             "margin_bps_0_to_1": None,
             "ratio_1_to_0": None,
@@ -667,32 +802,75 @@ def run_adjacent_state_probe(
     """Executes three adjacent fixed-hash multi-field state measurement probe.
 
     Steps:
-    1. Capture current head H, determine N = H - 2 (or use fixed_n / fixed_head).
+    1. Capture current head H, determine N = H - 2 (or use fixed_n / fixed_head test controls).
     2. Retrieve exact 3 headers: N, N+1, N+2. Verify block numbers and parentHash adjacency:
        header(N+1).parentHash == header(N).hash
        header(N+2).parentHash == header(N+1).hash
     3. ONE batch 36 eth_call (6 fields x 2 pools x 3 hashes) with EIP-1898 blockref.
     4. Post-batch head check: re-query 3 headers N, N+1, N+2 and final head H_final.
-       Verify hashes and parent hashes remain matching.
-    5. Strict ABI decode of all 36 items; per-anchor independent state recognition.
+       Verify heights, hashes, and parent hashes remain matching. Final head RPC error leads to UNKNOWN.
+    5. Strict ABI decode of all 36 items; duplicate IDs invalidate affected anchor states;
+       per-anchor independent state recognition.
     6. Offline Fraction diagnostic per fully verified anchor.
     7. Degenerate evaluation and dynamic conclusion sentence assembly.
     """
     start_wall = time.time()
     start_mono = time.monotonic()
 
+    # Enforce strictly known pair pools (no unknown pool addresses or overrides permitted)
+    if len(pools) != 2 or tuple(p.lower() for p in pools) != tuple(p.lower() for p in KNOWN_PAIR_POOLS):
+        raise GuardViolationError(
+            f"Arbitrary or unknown pool addresses strictly prohibited. Only KNOWN_PAIR_POOLS allowed: {KNOWN_PAIR_POOLS}"
+        )
+
     # Step 1: Capture current head H and compute N = H - 2
+    model_provenance: Dict[str, Any] = {
+        "mode": "RPC_LIVE",
+        "fixed_head_applied": None,
+        "fixed_n_applied": None,
+        "note": "Standard live chain RPC head detection",
+    }
+
     if fixed_n is not None:
-        anchor_n = int(fixed_n)
+        if type(fixed_n) is not int or isinstance(fixed_n, bool) or fixed_n <= 0:
+            raise GuardViolationError(f"fixed_n test control must be strictly typed positive int, got {fixed_n!r}")
+        anchor_n = fixed_n
         head_h = anchor_n + 2
+        model_provenance = {
+            "mode": "TEST_CONTROL_INJECTED_MODEL",
+            "fixed_head_applied": None,
+            "fixed_n_applied": anchor_n,
+            "note": "Test control fixed_n applied for model provenance fixture evaluation; NOT chain verified.",
+        }
     elif fixed_head is not None:
-        head_h = int(fixed_head)
+        if type(fixed_head) is not int or isinstance(fixed_head, bool) or fixed_head <= 0:
+            raise GuardViolationError(f"fixed_head test control must be strictly typed positive int, got {fixed_head!r}")
+        head_h = fixed_head
         anchor_n = head_h - 2
+        model_provenance = {
+            "mode": "TEST_CONTROL_INJECTED_MODEL",
+            "fixed_head_applied": head_h,
+            "fixed_n_applied": None,
+            "note": "Test control fixed_head applied for model provenance fixture evaluation; NOT chain verified.",
+        }
     else:
         res_h, err_h, _ = rpc_client.call("eth_blockNumber", [])
         if err_h or res_h is None:
             raise RuntimeError(f"Failed to fetch initial eth_blockNumber: {err_h}")
-        head_h = int(res_h, 16) if isinstance(res_h, str) else int(res_h)
+        if type(res_h) is bool:
+            raise RuntimeError("Initial head blockNumber cannot be boolean")
+        if isinstance(res_h, str):
+            try:
+                head_h = int(res_h, 16) if (res_h.startswith("0x") or res_h.startswith("0X")) else int(res_h)
+            except ValueError:
+                raise RuntimeError(f"Initial head blockNumber string not hex/numeric: {res_h!r}")
+        elif type(res_h) is int:
+            head_h = res_h
+        else:
+            raise RuntimeError(f"Initial head blockNumber must be hex string or int, got {type(res_h).__name__}")
+
+        if head_h <= 0:
+            raise RuntimeError(f"Initial head must be positive integer, got {head_h}")
         anchor_n = head_h - 2
 
     if anchor_n < 0:
@@ -713,7 +891,10 @@ def run_adjacent_state_probe(
 
         blk_hash = h_res.get("hash")
         parent_hash = h_res.get("parentHash")
-        actual_num = int(h_res.get("number", "0"), 16) if isinstance(h_res.get("number"), str) else h_res.get("number")
+        actual_num_raw = h_res.get("number")
+        if actual_num_raw is None or isinstance(actual_num_raw, bool):
+            raise RuntimeError(f"Missing or boolean block number for height {blk_num}")
+        actual_num = int(actual_num_raw, 16) if isinstance(actual_num_raw, str) else int(actual_num_raw)
 
         if actual_num != blk_num:
             raise RuntimeError(f"Block number mismatch: requested {blk_num}, got {actual_num}")
@@ -771,39 +952,75 @@ def run_adjacent_state_probe(
 
     # Step 4: Re-query headers 3 + final head hash parents match
     final_head_res, final_head_err, _ = rpc_client.call("eth_blockNumber", [])
-    final_head_num = head_h
-    if final_head_res is not None:
-        final_head_num = int(final_head_res, 16) if isinstance(final_head_res, str) else int(final_head_res)
+    final_head_error_detected = False
+    final_head_num: Optional[int] = None
+    if final_head_err or final_head_res is None or type(final_head_res) is bool:
+        final_head_error_detected = True
+    else:
+        if isinstance(final_head_res, str):
+            try:
+                final_head_num = int(final_head_res, 16) if (final_head_res.startswith("0x") or final_head_res.startswith("0X")) else int(final_head_res)
+            except ValueError:
+                final_head_error_detected = True
+        elif type(final_head_res) is int:
+            final_head_num = final_head_res
+        else:
+            final_head_error_detected = True
+
+    if final_head_num is not None and final_head_num <= 0:
+        final_head_error_detected = True
+        final_head_num = None
 
     requery_headers: List[Dict[str, Any]] = []
     requery_hashes: List[str] = []
     requery_parent_hashes: List[str] = []
     requery_errors: List[Any] = []
+    requery_number_matched = True
 
     for blk_num in adjacent_heights:
         hex_num = hex(blk_num)
         rq_res, rq_err, _ = rpc_client.call("eth_getBlockByNumber", [hex_num, False])
         if rq_err or not rq_res or not isinstance(rq_res, dict):
-            requery_errors.append({"height": blk_num, "error": rq_err})
+            requery_errors.append({"height": blk_num, "error": rq_err or "empty_or_non_dict_response"})
             requery_headers.append({})
             requery_hashes.append("")
             requery_parent_hashes.append("")
+            requery_number_matched = False
         else:
+            rq_num_raw = rq_res.get("number")
+            rq_num = None
+            if rq_num_raw is not None and not isinstance(rq_num_raw, bool):
+                try:
+                    rq_num = int(rq_num_raw, 16) if isinstance(rq_num_raw, str) else int(rq_num_raw)
+                except ValueError:
+                    rq_num = None
+
+            if rq_num != blk_num:
+                requery_number_matched = False
+                requery_errors.append({"height": blk_num, "error": f"requery_number_mismatch:requested={blk_num},got={rq_num}"})
+
+            h_str = str(rq_res.get("hash", ""))
+            p_str = str(rq_res.get("parentHash", ""))
+            if not re.fullmatch(r"0x[0-9a-fA-F]{64}", h_str) or not re.fullmatch(r"0x[0-9a-fA-F]{64}", p_str):
+                requery_errors.append({"height": blk_num, "error": f"invalid_hash_or_parent_format:h={h_str},p={p_str}"})
+
             requery_headers.append(rq_res)
-            requery_hashes.append(str(rq_res.get("hash", "")))
-            requery_parent_hashes.append(str(rq_res.get("parentHash", "")))
+            requery_hashes.append(h_str)
+            requery_parent_hashes.append(p_str)
 
     # Recheck match: each requery hash matches initial hash
-    requery_hash_matched = all(
-        (initial_hashes[i].lower() == requery_hashes[i].lower() and bool(initial_hashes[i]))
-        for i in range(3)
+    requery_hash_matched = (
+        len(requery_hashes) == 3
+        and all(initial_hashes[i].lower() == requery_hashes[i].lower() and bool(initial_hashes[i]) for i in range(3))
     )
-    requery_adj_0_1 = (requery_parent_hashes[1].lower() == requery_hashes[0].lower() and bool(requery_hashes[0]))
-    requery_adj_1_2 = (requery_parent_hashes[2].lower() == requery_hashes[1].lower() and bool(requery_hashes[1]))
+    requery_adj_0_1 = bool(requery_hashes[0]) and (requery_parent_hashes[1].lower() == requery_hashes[0].lower())
+    requery_adj_1_2 = bool(requery_hashes[1]) and (requery_parent_hashes[2].lower() == requery_hashes[1].lower())
     requery_adjacency_verified = requery_adj_0_1 and requery_adj_1_2
 
     post_batch_fully_matched = (
-        not requery_errors
+        not final_head_error_detected
+        and not requery_errors
+        and requery_number_matched
         and requery_hash_matched
         and requery_adjacency_verified
         and initial_adjacency_verified
@@ -814,8 +1031,9 @@ def run_adjacent_state_probe(
     eip1898_error_details: List[str] = []
     valid_decoded_fields_count = 0
 
+    duplicate_ids_set = set(batch_meta.get("duplicate_response_ids", []))
+
     # Structure records by anchor (height) and pool
-    # anchor_records[height][pool][field]
     anchor_records: Dict[int, Dict[str, Dict[str, Any]]] = {
         h: {p.lower(): {} for p in pools} for h in adjacent_heights
     }
@@ -843,6 +1061,12 @@ def run_adjacent_state_probe(
             "status": "UNKNOWN",
             "decode_error": None,
         }
+
+        if resp.get("is_duplicate_ambiguous"):
+            rec["status"] = "DUPLICATE_ID_AMBIGUOUS"
+            rec["decode_error"] = f"Response id {r_id} duplicated and ambiguous"
+            anchor_records[m_height][m_pool][m_field] = rec
+            continue
 
         err_obj = resp.get("error")
         if err_obj:
@@ -899,6 +1123,15 @@ def run_adjacent_state_probe(
 
         p0_fields = pools_data.get(pool0_addr, {})
         p1_fields = pools_data.get(pool1_addr, {})
+
+        # Duplicate ID affects anchor invalidation
+        has_duplicate_id = any(
+            call_mapping[cid]["height"] == height and cid in duplicate_ids_set
+            for cid in call_mapping
+        )
+        if has_duplicate_id:
+            anchor_coherent = False
+            anchor_reasons.append("invalidated_by_duplicate_batch_id_ambiguous")
 
         # Check all 6 fields decoded for both pools
         missing_p0 = [f for f in CALL_FIELDS_ORDER if f not in p0_fields or p0_fields[f]["status"] != "DECODED"]
@@ -1006,6 +1239,10 @@ def run_adjacent_state_probe(
         degenerate_reasons.append(f"DEGENERATE: pools_count_not_2 (count={len(pools)})")
     if len(batch_raw_responses) == 0:
         degenerate_reasons.append("DEGENERATE: empty_batch_responses")
+    if duplicate_ids_set:
+        degenerate_reasons.append(f"DEGENERATE: duplicate_batch_ids_detected={sorted(duplicate_ids_set)}")
+    if batch_meta.get("malformed_response_items"):
+        degenerate_reasons.append("DEGENERATE: malformed_response_items_in_batch")
 
     for am in anchor_margins:
         if am.get("diagnostic", {}).get("status") == "DEGENERATE":
@@ -1015,9 +1252,15 @@ def run_adjacent_state_probe(
 
     # Step 8: Dynamic conclusion sentence assembly from numeric variables
     # NO pre-hardcoded conclusions; everything driven by variables.
-    head_delta = final_head_num - head_h
     adj_gap_0_1 = adjacent_heights[1] - adjacent_heights[0]
     adj_gap_1_2 = adjacent_heights[2] - adjacent_heights[1]
+
+    if final_head_num is not None:
+        head_delta = final_head_num - head_h
+        head_span_desc = f"探测期间观测到的起止区块跨度=[{head_h}, {final_head_num}]（区块差值={head_delta}）"
+    else:
+        head_delta = None
+        head_span_desc = f"探测期间观测到的起止区块跨度=[{head_h}, UNKNOWN]（无法折算差值，原因是终头获取发生RPC错误）"
 
     conclusion_parts = [
         f"测量三相邻块高度=[{adjacent_heights[0]}, {adjacent_heights[1]}, {adjacent_heights[2]}]"
@@ -1026,8 +1269,8 @@ def run_adjacent_state_probe(
         f"单批次 EIP-1898 计划状态调用数={total_batch_calls}，实际接收返回数={len(batch_raw_responses)}，"
         f"成功解码字段数={valid_decoded_fields_count}/{total_batch_calls}（差值={total_batch_calls - valid_decoded_fields_count}），"
         f"完整通过多字段自洽校验的锚点数={verified_anchors_count}/3（差值={3 - verified_anchors_count}）。",
-        f"探测期间观测到的起止区块跨度=[{head_h}, {final_head_num}]（区块差值={head_delta}），"
-        f"批次后复测哈希匹配={requery_hash_matched}，复测父块邻接性匹配={requery_adjacency_verified}，整体无重组认证={post_batch_fully_matched}。",
+        f"{head_span_desc}，"
+        f"批次后复测哈希匹配={requery_hash_matched}，复测父块邻接性匹配={requery_adjacency_verified}，复测高度匹配={requery_number_matched}，整体无重组认证={post_batch_fully_matched}。",
         f"离线 Fraction 诊断计算：双向正边际点数={total_positive_margin_points}/3，"
         f"代币对跨池跨高度一致性={tokens_consistent_across_all}。",
     ]
@@ -1037,6 +1280,9 @@ def run_adjacent_state_probe(
     if is_degenerate:
         final_verdict = "DEGENERATE"
         conclusion_parts.append(f"退化判据列表（已显式标记并隔离）: [{', '.join(degenerate_reasons)}].")
+    elif final_head_error_detected:
+        final_verdict = "UNKNOWN_FINAL_HEAD_RPC_ERROR"
+        conclusion_parts.append("判定：终头 eth_blockNumber 获取发生 RPC 错误或返回非法值，状态归为 UNKNOWN。")
     elif eip1898_unsupported_detected:
         final_verdict = "UNKNOWN_EIP1898_UNSUPPORTED"
         conclusion_parts.append("判定：节点未提供合规 EIP-1898 块哈希调用支持（未降级最新块/块高重试），综合状态标记为 UNKNOWN。")
@@ -1044,6 +1290,11 @@ def run_adjacent_state_probe(
         final_verdict = "UNVERIFIED_ADJACENCY_MISMATCH"
         conclusion_parts.append(
             f"判定：区块间初始父块哈希邻接链条断裂（初始邻接={initial_adjacency_verified}），邻接样本无法认证。"
+        )
+    elif not requery_number_matched:
+        final_verdict = "UNVERIFIED_REQUERY_HEIGHT_MISMATCH"
+        conclusion_parts.append(
+            f"判定：区块头复测高度与请求高度不符（高度匹配={requery_number_matched}），一致性样本无法认证。"
         )
     elif not post_batch_fully_matched:
         final_verdict = "UNVERIFIED_REORG_OR_HASH_MISMATCH"
@@ -1054,6 +1305,11 @@ def run_adjacent_state_probe(
         final_verdict = "INCOHERENT_TOKEN_ORDER_OR_PAIR_MISMATCH"
         conclusion_parts.append(
             f"判定：两池代币顺序不满足 token0 < token1 或跨池代币对不匹配（一致性={tokens_consistent_across_all}）。"
+        )
+    elif batch_meta.get("status") != "OK":
+        final_verdict = "ID_VALIDATION_FAILED"
+        conclusion_parts.append(
+            f"判定：批次调用响应 ID 校验失败（重复={len(batch_meta.get('duplicate_response_ids', []))}，缺失={len(batch_meta.get('missing_response_ids', []))}，异常={len(batch_meta.get('malformed_response_items', []))}）。"
         )
     elif verified_anchors_count == 3 and valid_decoded_fields_count == total_batch_calls and batch_meta.get("status") == "OK":
         final_verdict = "ADJACENT_STATE_COHERENT_VERIFIED"
@@ -1089,6 +1345,7 @@ def run_adjacent_state_probe(
             "actual_dispatches_count": rpc_client.dispatches_count,
             "health_max_age_s": rpc_client.max_health_age_s,
             "http_timeout_s": rpc_client.http_timeout_s,
+            "model_provenance": model_provenance,
         },
         "probe_parameters": {
             "initial_head_h": head_h,
@@ -1098,10 +1355,12 @@ def run_adjacent_state_probe(
             "initial_parent_hashes": initial_parent_hashes,
             "initial_adjacency_verified": initial_adjacency_verified,
             "final_head_observed": final_head_num,
+            "final_head_error_detected": final_head_error_detected,
             "head_delta": head_delta,
             "requery_hashes": requery_hashes,
             "requery_parent_hashes": requery_parent_hashes,
             "requery_hash_matched": requery_hash_matched,
+            "requery_number_matched": requery_number_matched,
             "requery_adjacency_verified": requery_adjacency_verified,
             "post_batch_fully_matched": post_batch_fully_matched,
             "pools": list(pools),
@@ -1133,12 +1392,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rpc-url", default=ALLOWED_RPC_URL, help=f"Allowed RPC URL (strictly {ALLOWED_RPC_URL})")
     p.add_argument("--health-file", required=True, help="Path to mandatory health status JSON file")
     p.add_argument("--pause-file", required=True, help="Path to mandatory P4 pause file")
-    p.add_argument("--max-health-age-s", type=float, default=HEALTH_MAX_AGE_S, help="Maximum allowed age of health file (default 1.0s)")
+    p.add_argument("--max-health-age-s", type=float, default=HEALTH_MAX_AGE_S, help="Maximum allowed age of health file (default 1.0s, bounded <= 1.0s)")
     p.add_argument("--wall-budget-s", type=float, default=MAX_WALL_BUDGET_S, help="Maximum wall clock budget (default 60.0s)")
     p.add_argument("--http-timeout-s", type=float, default=HTTP_TIMEOUT_S, help="Maximum HTTP timeout (default 8.0s)")
-    p.add_argument("--pools", nargs="+", default=list(KNOWN_PAIR_POOLS), help="List of V3 pool addresses to probe")
-    p.add_argument("--fixed-head", type=int, default=None, help="Optional fixed head block number override")
-    p.add_argument("--fixed-n", type=int, default=None, help="Optional fixed base block N override")
+    p.add_argument("--fixed-head", type=int, default=None, help="Optional fixed head block number test control")
+    p.add_argument("--fixed-n", type=int, default=None, help="Optional fixed base block N test control")
     p.add_argument("--out", required=True, help="Output JSON artifact path (mandatory)")
     return p
 
@@ -1149,12 +1407,6 @@ def main() -> None:
 
     # Immediate pause file check
     check_pause_file(args.pause_file)
-
-    # Validate pool addresses against hardcoded known pairs
-    pools_input = tuple(str(p).lower() for p in args.pools)
-    if len(pools_input) != 2 or set(pools_input) != set(p.lower() for p in KNOWN_PAIR_POOLS):
-        sys.stderr.write(f"Pools must match hardcoded KNOWN_PAIR_POOLS {KNOWN_PAIR_POOLS}\n")
-        sys.exit(1)
 
     # Initialize client with guards
     client = AdjacentStateRpcClient(
