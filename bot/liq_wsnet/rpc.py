@@ -85,7 +85,7 @@ class ReadOnlyRpc:
         payload = json.dumps({"jsonrpc": "2.0", "id": self.request_id,
                               "method": method, "params": params}).encode()
         req = Request(self._endpoint, data=payload,
-                      headers={"Content-Type": "application/json"}, method="POST")
+                      headers={"Content-Type": "application/json", "User-Agent": "RH-Liq-Shadow/1.0"}, method="POST")
         self.request_count += 1
         self.methods.append(method)
         try:

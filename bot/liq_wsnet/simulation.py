@@ -51,7 +51,7 @@ class EthCallOnly:
         request_body = json.dumps({"jsonrpc": "2.0", "id": self._request_id,
                                    "method": method, "params": params}).encode()
         request = Request(self._endpoint, data=request_body,
-                          headers={"Content-Type": "application/json"}, method="POST")
+                          headers={"Content-Type": "application/json", "User-Agent": "RH-Liq-Shadow/1.0"}, method="POST")
         self.calls_made += 1
         try:
             with urlopen(request, timeout=self._timeout_s) as response:
