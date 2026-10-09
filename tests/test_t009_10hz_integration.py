@@ -200,6 +200,7 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
             return {"jsonrpc": "2.0", "id": req_id, "result": {
                 "number": hex(start_block),
                 "hash": b_hash or "0x" + "00" * 32,
+                "parentHash": "0x" + "00" * 32,
                 "timestamp": hex(int(start_time_wall)),
                 "baseFeePerGas": "0x3b9aca00",
             }}
@@ -333,6 +334,7 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
 
         cur_num = start_block
         cur_ts = int(time.time())
+        previous_hash = "0x" + "00" * 32
         step_interval = 0.100  # 10 heads / sec = 100ms interval
 
         while not ws_stop_event.is_set():
@@ -342,6 +344,7 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
             head = {
                 "number": hex(cur_num),
                 "hash": b_hash,
+                "parentHash": previous_hash,
                 "timestamp": hex(cur_ts),
                 "baseFeePerGas": "0x3b9aca00",
             }
@@ -359,6 +362,7 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                 break
 
             cur_num += 1
+            previous_hash = b_hash
             # Maintain strict 10 head/s pacing
             elapsed = time.time() - t_block_start
             sleep_time = max(0.001, step_interval - elapsed)
@@ -613,7 +617,7 @@ def test_arrival_fresh_but_eval_backlog_triggers_sampling_gap(tmp_path, monkeypa
     """
     b_ts = 1000
     b_hash = "0x" + "aa" * 32
-    head = {"number": "0x64", "hash": b_hash, "timestamp": hex(b_ts)}
+    head = {"number": "0x64", "hash": b_hash, "parentHash": "0x" + "00" * 32, "timestamp": hex(b_ts)}
 
     class MockDelayedStream:
         def __init__(self):

@@ -36,6 +36,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 import urllib.error
+import urllib.parse
 import urllib.request
 
 # The production API's encodedOrder is the source of truth.  Keep the canonical
@@ -75,6 +76,28 @@ WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
 NATIVE_TOKEN_ZERO = "0x0000000000000000000000000000000000000000".lower()
 
 FILL_EVENT_TOPIC = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66"
+
+
+def _flush_fsync(stream: Any, label: str) -> None:
+    """Make a file's current bytes durable or fail the evidence window closed."""
+    try:
+        stream.flush()
+        os.fsync(stream.fileno())
+    except OSError as exc:
+        raise RuntimeError(f"EVIDENCE_FSYNC_FAILED:{label}:{type(exc).__name__}:{exc}") from exc
+
+
+def _redact_api_order_for_evidence(raw_order: Any) -> Dict[str, Any]:
+    """Keep reconstructable identity/status fields without persisting signed payloads."""
+    if not isinstance(raw_order, dict):
+        return {"record_type": type(raw_order).__name__}
+    sensitive = {"signature", "cosignature", "encodedOrder", "encoded_order", "sig"}
+    return {
+        "fields": {k: v for k, v in raw_order.items() if k not in sensitive},
+        "signature_present": any(k in raw_order for k in ("signature", "sig")),
+        "cosignature_present": "cosignature" in raw_order,
+        "encoded_order_present": isinstance(raw_order.get("encodedOrder"), str),
+    }
 
 Q96 = 2**96
 MIN_TICK = -887272
@@ -1006,6 +1029,7 @@ class BlockEvaluationRecord:
     block_hash: str = "0x0"
     block_timestamp: int = 0
     evaluation_node_epoch: float = 0.0
+    parent_hash: str = "Unknown"
     exclusivity_status: str = "HAS_FILLING_RIGHTS_NO_OVERRIDE"
     required_output_raw: Optional[int] = None
     best_quote_out_raw: Optional[int] = None
@@ -1030,6 +1054,16 @@ class BlockEvaluationRecord:
     missing_quote_reason: Optional[str] = None
     would_discover_first: bool = False
     is_late_evaluation: bool = False
+    fill_detection_status: str = "FILL_UNDETECTED"
+    ordering_status: str = "NO_FILL_DETECTED"
+    fill_block_number: Optional[int] = None
+    fill_block_hash: Optional[str] = None
+    fill_tx_hash: Optional[str] = None
+    fill_tx_index: Optional[int] = None
+    fill_log_index: Optional[int] = None
+    fill_query_start_clock: Optional[float] = None
+    fill_query_end_clock: Optional[float] = None
+    fill_source: Optional[str] = None
 
 
 
@@ -1070,6 +1104,7 @@ class ActivePendingOrdersQueue:
         invalidated_nonces: Optional[Set[int]] = None,
         is_offline_replay: bool = True,
         runtime_clock: Optional[Any] = None,
+        parent_hash: str = "Unknown",
     ) -> List[BlockEvaluationRecord]:
         records: List[BlockEvaluationRecord] = []
         orders_to_remove: List[str] = []
@@ -1140,6 +1175,7 @@ class ActivePendingOrdersQueue:
                         block_hash=block_hash,
                         block_timestamp=block_timestamp,
                         evaluation_node_epoch=evaluation_node_epoch,
+                        parent_hash=parent_hash,
                         order_hash=o_hash,
                         exclusivity_status=decay_res["exclusivity_status"],
                         required_output_raw=None,
@@ -1160,6 +1196,8 @@ class ActivePendingOrdersQueue:
                         is_exclusive_blocked=True,
                         amm_quote_output_raw=None,
                         missing_quote_reason="EXCLUSIVE_BLOCKED",
+                        fill_detection_status="FILL_UNDETECTED",
+                        ordering_status="NO_FILL_DETECTED",
                     )
                 )
                 continue
@@ -1176,6 +1214,7 @@ class ActivePendingOrdersQueue:
                         block_hash=block_hash,
                         block_timestamp=block_timestamp,
                         evaluation_node_epoch=evaluation_node_epoch,
+                        parent_hash=parent_hash,
                         order_hash=o_hash,
                         exclusivity_status=decay_res["exclusivity_status"],
                         required_output_raw=req_out,
@@ -1196,6 +1235,8 @@ class ActivePendingOrdersQueue:
                         is_exclusive_blocked=False,
                         amm_quote_output_raw=None,
                         missing_quote_reason="NATIVE_WRAPPER_MISSING_PROOF",
+                        fill_detection_status="FILL_UNDETECTED",
+                        ordering_status="NO_FILL_DETECTED",
                     )
                 )
                 continue
@@ -1210,10 +1251,14 @@ class ActivePendingOrdersQueue:
                 records.append(BlockEvaluationRecord(
                     order_hash=o_hash, block_number=block_number, block_hash=block_hash,
                     block_timestamp=block_timestamp, evaluation_node_epoch=evaluation_node_epoch,
+                    parent_hash=parent_hash,
                     exclusivity_status=decay_res["exclusivity_status"], required_output_raw=req_out,
                     gas_status="GAS_UNMEASURED", typed_failure_reason=reason,
                     missing_quote_reason=reason, quote_calc_duration_ms=calc_duration_ms,
-                    quote_completed_timestamp=get_completed_timestamp(calc_duration_s)))
+                    quote_completed_timestamp=get_completed_timestamp(calc_duration_s),
+                    fill_detection_status="FILL_UNDETECTED",
+                    ordering_status="NO_FILL_DETECTED",
+                ))
                 continue
 
             order.input_amount = input_amount
@@ -1288,19 +1333,46 @@ class ActivePendingOrdersQueue:
             fill_ts = None
             is_late_eval = False
             would_discover = False
+            fill_detection_status = "FILL_UNDETECTED"
+            ordering_status = "NO_FILL_DETECTED"
+            fill_blk = None
+            fill_bhash = None
+            fill_tx = None
+            fill_tx_idx = None
+            fill_log_idx = None
+            fill_q_start = None
+            fill_q_end = None
+            fill_src = None
 
             if fill_events and o_hash in fill_events:
                 fill_detected = True
+                fill_detection_status = "FILL_DETECTED"
                 f_meta = fill_events[o_hash]
                 f_blk = f_meta.get("block_number", 0)
                 f_epoch = f_meta.get("receipt_node_epoch", 0.0)
                 fill_ts = f_epoch
+                fill_blk = f_blk
+                fill_bhash = f_meta.get("block_hash")
+                fill_tx = f_meta.get("transaction_hash")
+                fill_tx_idx = f_meta.get("transaction_index")
+                fill_log_idx = f_meta.get("log_index")
+                fill_q_start = f_meta.get("query_start_clock")
+                fill_q_end = f_meta.get("query_end_clock")
+                fill_src = f_meta.get("source", "CANONICAL_RECEIPT_LOGS")
+                ordering_status = f_meta.get(
+                    "current_evaluation_ordering_status", f_meta.get("ordering_status",
+                    "ORDERING_UNKNOWN" if f_blk == block_number else "CROSS_BLOCK_FILL"
+                    )
+                )
                 if evaluation_node_epoch > f_epoch or completed_ts > f_epoch:
                     is_late_eval = True
                 # Block-level logs do not establish intra-block ordering. A same-block Fill
                 # can never prove that our calculation preceded the transaction.
                 elif completed_ts < f_epoch and block_number < f_blk and is_gross_positive:
                     would_discover = True
+            else:
+                fill_detection_status = "FILL_UNDETECTED"  # fill未检测不能当未成交
+                ordering_status = "NO_FILL_DETECTED"
 
             first_claimable = False
             if can_claim_net and (not fill_detected or (fill_ts is not None and completed_ts <= fill_ts)):
@@ -1312,6 +1384,7 @@ class ActivePendingOrdersQueue:
                     block_hash=block_hash,
                     block_timestamp=block_timestamp,
                     evaluation_node_epoch=evaluation_node_epoch,
+                    parent_hash=parent_hash,
                     order_hash=o_hash,
                     exclusivity_status=decay_res["exclusivity_status"],
                     required_output_raw=req_out,
@@ -1336,6 +1409,16 @@ class ActivePendingOrdersQueue:
                     missing_quote_reason=best_quote.typed_failure_reason if best_quote else ("|".join(sorted(set(quote_failures))) if quote_failures else "NO_ROUTE_FOUND"),
                     would_discover_first=would_discover,
                     is_late_evaluation=is_late_eval,
+                    fill_detection_status=fill_detection_status,
+                    ordering_status=ordering_status,
+                    fill_block_number=fill_blk,
+                    fill_block_hash=fill_bhash,
+                    fill_tx_hash=fill_tx,
+                    fill_tx_index=fill_tx_idx,
+                    fill_log_index=fill_log_idx,
+                    fill_query_start_clock=fill_q_start,
+                    fill_query_end_clock=fill_q_end,
+                    fill_source=fill_src,
                 )
             )
 
@@ -1473,6 +1556,8 @@ def assemble_shadowfill_verdicts(
     exit_reasons: Dict[str, Any],
     supervisor_passed: bool = False,
     supervisor_reason: Optional[str] = None,
+    complete_footer_span: Optional[Dict[str, Any]] = None,
+    api_universe_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
@@ -1513,11 +1598,41 @@ def assemble_shadowfill_verdicts(
             f"有 {unmeasured_gas_count} 次评估保持 GAS_UNMEASURED，无法认证净盈利与先发优势。"
         )
 
+    if complete_footer_span:
+        c_count = complete_footer_span.get("complete_footer_count", 0)
+        first_b = complete_footer_span.get("first_complete_block_number")
+        last_b = complete_footer_span.get("last_complete_block_number")
+        span_s = complete_footer_span.get("complete_span_seconds", 0.0)
+        dynamic_verdicts.append(
+            f"完整区块Footer仅计 (complete-footer-only): 完整Footer总数={c_count}，"
+            f"首块高度={first_b}，末块高度={last_b}，有效跨度={span_s:.3f}秒。"
+        )
+
+    if api_universe_meta:
+        u_denom = api_universe_meta.get("api_universe_denominator", total_orders_seen)
+        u_elig = api_universe_meta.get("api_eligible_orders_count", 0)
+        u_open_unknown = api_universe_meta.get("api_open_eligibility_unknown_count", 0)
+        u_unsupp = api_universe_meta.get("api_unsupported_orders_count", 0)
+        u_bad = api_universe_meta.get("api_bad_orders_count", 0)
+        dynamic_verdicts.append(
+            f"API全集独立重建分母: 观测去重总数={u_denom}，合格订单数={u_elig}，"
+            f"开放资格未知数={u_open_unknown}，不支持订单数={u_unsupp}，畸形/坏订单数={u_bad}。"
+        )
+
     dynamic_verdicts.append(
         f"机器监督器判定结果: passed={supervisor_passed}, 理由={supervisor_reason}。"
     )
 
-    return {
+    verdict_dict: Dict[str, Any] = {
+        "schema_version": "t009-shadowfill-evidence-v1",
+        "candidate_accepted": False,
+        "feed_regime_metadata": {
+            "schema_version": "t009-feed-regime-v1",
+            "status": "UNKNOWN",
+            "reason": "NO_AUTHORIZED_FEED_PROBE",
+            "official_main_feed_restored": None,
+            "healthy_ws_alone_proves_restore": False,
+        },
         "status": "DEGENERATE" if is_degenerate else "VALID_SAMPLE",
         "degenerate": is_degenerate,
         "is_degenerate": is_degenerate,
@@ -1539,6 +1654,20 @@ def assemble_shadowfill_verdicts(
             "cannot_claim_gas_without_exactcall": True,
         },
     }
+    if complete_footer_span is not None:
+        verdict_dict["complete_footer_span"] = complete_footer_span
+    if api_universe_meta is not None:
+        verdict_dict["api_universe_meta"] = api_universe_meta
+        verdict_dict["api_universe_denominator"] = api_universe_meta.get("api_universe_denominator", total_orders_seen)
+        verdict_dict["api_eligible_orders_count"] = api_universe_meta.get("api_eligible_orders_count", 0)
+        verdict_dict["api_open_eligibility_unknown_count"] = api_universe_meta.get("api_open_eligibility_unknown_count", 0)
+        verdict_dict["api_response_count"] = api_universe_meta.get("api_response_count", 0)
+        verdict_dict["api_unsupported_orders_count"] = api_universe_meta.get("api_unsupported_orders_count", 0)
+        verdict_dict["api_bad_orders_count"] = api_universe_meta.get("api_bad_orders_count", 0)
+        verdict_dict["api_unsupported_reasons"] = api_universe_meta.get("api_unsupported_reasons", {})
+        verdict_dict["api_bad_reasons"] = api_universe_meta.get("api_bad_reasons", {})
+
+    return verdict_dict
 
 
 
@@ -1578,6 +1707,8 @@ class UniswapXApiTransport:
         if not isinstance(orders, list):
             raise RuntimeError("API_ORDERS_NOT_LIST")
         self.last_response_metadata = {
+            "request_url": self.api_url,
+            "query_order_status": urllib.parse.parse_qs(urllib.parse.urlparse(self.api_url).query).get("orderStatus", [None])[0],
             "http_status": status,
             "body_bytes": len(body),
             "json_type": type(data).__name__,
@@ -1610,6 +1741,7 @@ class ApiPollWorker:
 
     def _run(self) -> None:
         while not self.stop_event.is_set():
+            poll_started = time.monotonic()
             requested_epoch = time.time()
             try:
                 orders = self.api.poll_orders(timeout=3.0)
@@ -1618,6 +1750,11 @@ class ApiPollWorker:
             except Exception as exc:
                 self.results.put({"requested_epoch": requested_epoch, "received_epoch": time.time(),
                     "error": f"{type(exc).__name__}:{exc}"})
+            # Enforce the configured one request per second cadence even when a
+            # test transport or a cached response returns immediately.
+            remaining = 1.0 - (time.monotonic() - poll_started)
+            if remaining > 0:
+                self.stop_event.wait(remaining)
 
     def drain(self) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
@@ -1627,10 +1764,12 @@ class ApiPollWorker:
             except queue.Empty:
                 return items
 
-    def close(self, timeout: float = 4.0) -> None:
+    def close(self, timeout: float = 4.0) -> bool:
         self.stop_event.set()
         if self.thread is not None:
             self.thread.join(timeout=timeout)
+            return not self.thread.is_alive()
+        return True
 
 
 class NodeRpcTransport:
@@ -2109,13 +2248,6 @@ class ShadowFillerRuntime:
                                                      {"blockHash": block_hash, "requireCanonical": True}]))
                     call_keys.append(k_liq)
 
-        # 3. Fill Logs
-        log_key = (block_number, block_hash.lower())
-        fill_log_needed = log_key not in self._fill_logs_cache
-        if fill_log_needed:
-            batch_calls.append(("eth_getLogs", [{"address": REACTOR_ADDR,
-                "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]))
-
         if not batch_calls:
             return
 
@@ -2128,12 +2260,6 @@ class ShadowFillerRuntime:
                     self._store_pinned_call(k, res_hex)
                 else:
                     raise RuntimeError(f"PRELOAD_INVALID_RESULT:idx={idx}:result={res_hex!r}")
-            elif fill_log_needed and idx == len(call_keys):
-                raw_logs = res.get("result")
-                if isinstance(raw_logs, list):
-                    self._store_fill_logs(log_key, raw_logs)
-                else:
-                    raise RuntimeError(f"PRELOAD_INVALID_LOGS_RESULT:result={raw_logs!r}")
 
 
     def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
@@ -2171,58 +2297,151 @@ class ShadowFillerRuntime:
                     failures[addr] = f"{type(exc).__name__}:{exc}"
         return states, failures
 
-    def _fill_events(self, block_number: int, block_hash: str) -> Dict[str, Any]:
-        log_key = (block_number, block_hash.lower())
-        if log_key in self._fill_logs_cache:
-            result = self._fill_logs_cache[log_key]
-        else:
-            result = self.rpc.call("eth_getLogs", [{"address": REACTOR_ADDR,
-                "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]).get("result")
-            if not isinstance(result, list):
-                raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
-            self._store_fill_logs(log_key, result)
+    def _fill_events(self, block_number: int, block_hash: str, f_fill_log: Optional[Any] = None) -> Dict[str, Any]:
+        t_query_start = time.time()
+        raw_res = self.rpc.call("eth_getLogs", [{"address": REACTOR_ADDR,
+            "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}])
+        t_query_end = time.time()
+        result = raw_res.get("result")
+        if not isinstance(result, list):
+            raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
+        self._store_fill_logs((block_number, block_hash.lower()), result)
         fills: Dict[str, Any] = {}
         for item in result:
-            if str(item.get("blockHash", "")).lower() != block_hash.lower():
-                raise RuntimeError("FILL_LOG_BLOCK_HASH_MISMATCH")
-            topics = item.get("topics", [])
-            data = item.get("data", "0x")
-            possible_hashes = [str(t).lower() for t in topics[1:]]
-            if isinstance(data, str) and len(data) >= 66:
-                possible_hashes.append(data[:66].lower())
-            for order_hash in self.queue.orders:
-                if order_hash.lower() in possible_hashes:
-                    fills[order_hash] = {"block_number": block_number,
-                        "receipt_node_epoch": time.time(), "transaction_hash": item.get("transactionHash"),
-                        "block_hash": block_hash}
+            if not isinstance(item, dict):
+                raise RuntimeError("FILL_LOG_ITEM_NOT_DICT")
+            item_bh = str(item.get("blockHash", "")).lower()
+            if len(item_bh) != 66 or not item_bh.startswith("0x"):
+                raise RuntimeError("FILL_LOG_BLOCK_HASH_INVALID")
+            if item_bh != block_hash.lower():
+                raise RuntimeError(f"FILL_LOG_BLOCK_HASH_MISMATCH:item={item_bh}:expected={block_hash.lower()}")
+            if str(item.get("address", "")).lower() != REACTOR_ADDR:
+                raise RuntimeError("FILL_LOG_ADDRESS_MISMATCH")
+            # Validate required log fields (bad log reject)
+            topics = item.get("topics")
+            if not isinstance(topics, list) or not topics or str(topics[0]).lower() != FILL_EVENT_TOPIC:
+                raise RuntimeError("FILL_LOG_EVENT_TOPIC_INVALID")
+            if len(topics) < 2:
+                raise RuntimeError("FILL_LOG_ORDER_IDENTITY_MISSING")
+            if not item.get("transactionHash"):
+                raise RuntimeError("FILL_LOG_MISSING_REQUIRED_FIELDS")
+
+            raw_bn = item.get("blockNumber")
+            if raw_bn is None:
+                raise RuntimeError("FILL_LOG_BLOCK_NUMBER_MISSING")
+            log_block_number = int(raw_bn, 16) if isinstance(raw_bn, str) else int(raw_bn)
+            log_block_hash = item_bh
+            tx_hash = str(item.get("transactionHash"))
+            if len(tx_hash) != 66 or not tx_hash.startswith("0x"):
+                raise RuntimeError("FILL_LOG_TRANSACTION_HASH_INVALID")
+            try:
+                int(tx_hash[2:], 16)
+            except ValueError as exc:
+                raise RuntimeError("FILL_LOG_TRANSACTION_HASH_INVALID") from exc
+            tx_idx_raw = item.get("transactionIndex")
+            if tx_idx_raw is None:
+                raise RuntimeError("FILL_LOG_TRANSACTION_INDEX_MISSING")
+            tx_idx = int(tx_idx_raw, 16) if isinstance(tx_idx_raw, str) else int(tx_idx_raw)
+            log_idx_raw = item.get("logIndex")
+            if log_idx_raw is None:
+                raise RuntimeError("FILL_LOG_INDEX_MISSING")
+            log_idx = int(log_idx_raw, 16) if isinstance(log_idx_raw, str) else int(log_idx_raw)
+            order_hash = str(topics[1]).lower()
+            if len(order_hash) != 66 or not order_hash.startswith("0x"):
+                raise RuntimeError("FILL_LOG_ORDER_IDENTITY_INVALID")
+            try:
+                int(order_hash[2:], 16)
+            except ValueError as exc:
+                raise RuntimeError("FILL_LOG_ORDER_IDENTITY_INVALID") from exc
+            if log_block_number < 0 or tx_idx < 0 or log_idx < 0:
+                raise RuntimeError("FILL_LOG_INDEX_NEGATIVE")
+            if log_block_number != block_number:
+                raise RuntimeError(f"FILL_LOG_QUERY_BLOCK_MISMATCH:log={log_block_number}:query={block_number}")
+            prior_eval_blocks = sorted({r.block_number for r in self.eval_records
+                if r.order_hash.lower() == order_hash and r.block_number < log_block_number})
+            fill_entry = {
+                "order_identity": order_hash,
+                "order_hash": order_hash,
+                "block_number": log_block_number,
+                "block_hash": log_block_hash,
+                "transaction_hash": tx_hash.lower(),
+                "transaction_index": tx_idx,
+                "log_index": log_idx,
+                "query_start_clock": t_query_start,
+                "query_end_clock": t_query_end,
+                "source": "CANONICAL_RECEIPT_LOGS",
+                "evaluation_block_number": block_number,
+                "evaluation_block_hash": block_hash.lower(),
+                "matched_eligible_queue": order_hash in self.queue.orders,
+                "ordering_status": "CROSS_BLOCK_FILL" if prior_eval_blocks else "ORDERING_UNKNOWN",
+                "current_evaluation_ordering_status": "ORDERING_UNKNOWN",
+                "prior_evaluation_block_numbers": prior_eval_blocks,
+                "receipt_node_epoch": t_query_end,
+            }
+            fills[order_hash] = fill_entry
+            if f_fill_log is not None:
+                f_fill_log.write(json.dumps(fill_entry, ensure_ascii=False) + "\n")
+        if f_fill_log is not None and result:
+            _flush_fsync(f_fill_log, "fill_events")
         return fills
 
     def start(self) -> Dict[str, Any]:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         eval_log_path = self.out_dir / "evaluations.jsonl"
+        fill_log_path = self.out_dir / "fill_events.jsonl"
+        evidence_path = self.out_dir / "runtime_evidence.jsonl"
+        gaps_path = self.out_dir / "sampling_gaps.jsonl"
+        api_evidence_path = self.out_dir / "api_poll_evidence.jsonl"
+        exclusive_outputs = [eval_log_path, fill_log_path, evidence_path, gaps_path,
+            api_evidence_path, self.out_dir / "valid_window_start.json"]
+        existing_outputs = [str(p) for p in exclusive_outputs if p.exists()]
+        if existing_outputs:
+            raise RuntimeError(f"OUTPUT_RUN_ALREADY_EXISTS:{','.join(existing_outputs)}")
+
         self.running = True
         start_time = time.time()
         self.supervisor.start_epoch = start_time
         valid_window_start_epoch: Optional[float] = None
+        complete_footers: List[Dict[str, Any]] = []
+
+        # API universe tracking for independent denominator reconstruction
+        api_universe_orders: Dict[str, Dict[str, Any]] = {}
+        api_unsupported_orders: Dict[str, str] = {}
+        api_bad_orders: Dict[str, str] = {}
+        api_response_count = 0
 
         # Precondition check
         ok, reason = self.supervisor.validate_deadline_precondition(start_time)
         if not ok:
-            return assemble_shadowfill_verdicts(0, [], self.queue.exit_reasons, False, reason)
+            cf_empty = {
+                "first_complete_block_number": None, "first_complete_epoch": None,
+                "last_complete_block_number": None, "last_complete_epoch": None,
+                "complete_footer_count": 0, "complete_span_seconds": 0.0
+            }
+            api_empty = {
+                "api_universe_denominator": 0, "api_eligible_orders_count": 0,
+                "api_unsupported_orders_count": 0, "api_bad_orders_count": 0,
+                "api_unsupported_reasons": {}, "api_bad_reasons": {}
+            }
+            verdict = assemble_shadowfill_verdicts(0, [], self.queue.exit_reasons, False, reason, cf_empty, api_empty)
+            verdict.update({"owner_pid": os.getpid(), "collector_pid": os.getpid(),
+                "owner_terminal_status": "COLLECTOR_STOPPED", "collector_terminal_status": "COLLECTOR_STOPPED",
+                "collector_terminal_reason": reason, "collector_terminal_epoch": time.time(),
+                "api_poller_stopped": True})
+            return verdict
 
-        last_block_number = 0
+        last_block_number: Optional[int] = None
+        last_block_hash: Optional[str] = None
         pending_api_orders: Dict[str, Dict[str, Any]] = {}
         failure_reason = None
-        evidence_path = self.out_dir / "runtime_evidence.jsonl"
-        gaps_path = self.out_dir / "sampling_gaps.jsonl"
-        api_evidence_path = self.out_dir / "api_poll_evidence.jsonl"
         current_block_context: Optional[Dict[str, Any]] = None
         api_worker = ApiPollWorker(self.api)
         api_worker.start()
-        with open(eval_log_path, "a", encoding="utf-8") as f_out, \
-             open(evidence_path, "a", encoding="utf-8") as f_evidence, \
-             open(gaps_path, "a", encoding="utf-8") as f_gaps, \
-             open(api_evidence_path, "a", encoding="utf-8") as f_api:
+        with open(eval_log_path, "x", encoding="utf-8") as f_out, \
+             open(fill_log_path, "x", encoding="utf-8") as f_fill, \
+             open(evidence_path, "x", encoding="utf-8") as f_evidence, \
+             open(gaps_path, "x", encoding="utf-8") as f_gaps, \
+             open(api_evidence_path, "x", encoding="utf-8") as f_api:
             while self.running:
                 now = time.time()
                 if (valid_window_start_epoch is not None and
@@ -2250,9 +2469,29 @@ class ShadowFillerRuntime:
                     b_ts = int(head["timestamp"], 16)
                     consumer_lag_s = eval_start_epoch - b_ts
                     current_block_context = {"block_number": b_num, "block_hash": b_hash,
+                        "parent_hash": "Unknown",
                         "block_timestamp": b_ts, "received_epoch": received_epoch,
                         "evaluation_node_epoch": eval_start_epoch, "consumer_lag_s": consumer_lag_s,
                         "complete": False}
+
+                    # Extract and verify raw parentHash
+                    raw_parent = head.get("parentHash") or head.get("parent_hash")
+                    if raw_parent is None:
+                        raise RuntimeError("NEWHEAD_PARENT_HASH_MISSING")
+                    if not (isinstance(raw_parent, str) and len(raw_parent) == 66 and raw_parent.startswith("0x")):
+                        raise RuntimeError(f"INVALID_PARENT_HASH:{raw_parent}")
+                    try:
+                        int(raw_parent, 16)
+                    except ValueError as p_hex_err:
+                        raise RuntimeError(f"INVALID_PARENT_HASH_HEX:{raw_parent}:{p_hex_err}")
+                    parent_hash = raw_parent.lower()
+                    if last_block_number is not None:
+                        if b_num != last_block_number + 1:
+                            raise RuntimeError(f"NEWHEAD_NUMBER_GAP:previous={last_block_number}:current={b_num}")
+                        if parent_hash != last_block_hash:
+                            raise RuntimeError(f"CHAIN_PARENT_HASH_MISMATCH:block={b_num}:parent={parent_hash}:expected={last_block_hash}")
+                    current_block_context["parent_hash"] = parent_hash
+
                     if consumer_lag_s < 0 or consumer_lag_s > MAX_HEAD_CONSUMER_LAG_SECONDS:
                         failure_reason = (f"NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE:{consumer_lag_s:.3f}s:"
                             f"limit={MAX_HEAD_CONSUMER_LAG_SECONDS:.3f}s")
@@ -2264,38 +2503,134 @@ class ShadowFillerRuntime:
                             ensure_ascii=False) + "\n")
                         f_evidence.flush()
                         break
-                    # Drain after receiving the head so an API response completed
-                    # before this head can be associated with it without delaying
-                    # the sequential local WS consumer.
+                    # Drain API queue and process full universe of orders (independent denominator)
                     for api_result in api_worker.drain():
                         if "error" in api_result:
                             failure_reason = f"API_POLL_FAILED:{api_result['error']}"
                             f_api.write(json.dumps({"type": "api_poll_error", **api_result}, ensure_ascii=False) + "\n")
                             f_api.flush()
                             break
-                        f_api.write(json.dumps({"type": "api_response", "requested_epoch": api_result["requested_epoch"],
-                            "received_epoch": api_result["received_epoch"], "metadata": api_result.get("metadata", {})},
+                        api_response_count += 1
+                        response_id = api_response_count
+                        response_metadata = api_result.get("metadata", {})
+                        query_order_status = response_metadata.get("query_order_status")
+                        f_api.write(json.dumps({"type": "api_response", "response_id": response_id,
+                            "requested_epoch": api_result["requested_epoch"],
+                            "received_epoch": api_result["received_epoch"], "metadata": response_metadata},
                             ensure_ascii=False) + "\n")
-                        for raw_o in api_result.get("orders", []):
-                            h = raw_o.get("orderHash") if isinstance(raw_o, dict) else None
-                            if isinstance(h, str) and h.lower() not in self.queue.orders:
-                                request_id = raw_o.get("requestId")
-                                if isinstance(request_id, str):
-                                    prior_hash = self.request_id_to_hash.get(request_id)
-                                    if prior_hash is not None and prior_hash != h.lower():
-                                        raise RuntimeError(f"API_REQUEST_ID_REUSED:{request_id}")
-                                    self.request_id_to_hash[request_id] = h.lower()
-                                pending_api_orders.setdefault(h.lower(), {"raw_order": raw_o,
+                        for idx, raw_o in enumerate(api_result.get("orders", [])):
+                            order_hash = None
+                            req_id = None
+                            if isinstance(raw_o, dict):
+                                order_hash = raw_o.get("orderHash")
+                                req_id = raw_o.get("requestId")
+                                order_id = order_hash.lower() if isinstance(order_hash, str) and len(order_hash) == 66 and order_hash.startswith("0x") else (req_id if isinstance(req_id, str) and req_id else f"response_{response_id}_index_{idx}")
+                            else:
+                                order_id = f"response_{response_id}_index_{idx}"
+
+                            is_supported = True
+                            support_source = "SUPPORTED_ORDER_SCHEMA"
+                            support_reason = "SUPPORTED_DUTCH_V3"
+                            order_status = str(raw_o.get("orderStatus", "")).strip().lower() if isinstance(raw_o, dict) else ""
+                            is_open_eligible: Optional[bool] = None
+                            if order_status in ("open", "filled", "expired", "cancelled", "canceled", "closed"):
+                                if order_status != "open":
+                                    is_open_eligible = False
+                                    eligibility_source = f"API_RESPONSE_ORDER_STATUS_{order_status.upper()}"
+                                elif str(query_order_status).lower() == "open":
+                                    is_open_eligible = True
+                                    eligibility_source = "API_RESPONSE_ORDER_STATUS_OPEN_AND_QUERY_FILTER_OPEN"
+                                else:
+                                    eligibility_source = "API_STATUS_OPEN_QUERY_SCOPE_UNKNOWN"
+                            else:
+                                eligibility_source = "API_STATUS_OR_OPEN_PERIOD_UNKNOWN"
+
+                            if not isinstance(raw_o, dict):
+                                is_supported = False
+                                support_source = "BAD_ORDER_NOT_A_DICT"
+                                support_reason = "RECORD_NOT_A_JSON_OBJECT"
+                                api_bad_orders[order_id] = support_reason
+                            else:
+                                if not isinstance(order_hash, str) or len(order_hash) != 66 or not order_hash.startswith("0x"):
+                                    is_supported = False
+                                    support_source = "BAD_ORDER_MISSING_OR_INVALID_ORDER_HASH"
+                                    support_reason = "MISSING_ORDER_HASH" if not order_hash else "ORDER_HASH_MALFORMED"
+                                    api_bad_orders[order_id] = support_reason
+                                cid = raw_o.get("chainId")
+                                if cid is not None and str(cid) not in ("4663", "0x1237", hex(4663)):
+                                    is_supported = False
+                                    support_source = "UNSUPPORTED_CHAIN_ID"
+                                    support_reason = f"CHAIN_ID_MISMATCH_{cid}"
+                                    api_unsupported_orders[order_id] = support_reason
+                                otype = str(raw_o.get("orderType", "")).upper()
+                                if otype and otype not in ("DUTCH_V3", "DUTCH"):
+                                    is_supported = False
+                                    support_source = "UNSUPPORTED_ORDER_TYPE"
+                                    support_reason = f"ORDER_TYPE_{raw_o.get('orderType')}"
+                                    api_unsupported_orders[order_id] = support_reason
+                                enc = raw_o.get("encodedOrder")
+                                if not isinstance(enc, str) or not enc.startswith("0x"):
+                                    is_supported = False
+                                    support_source = "BAD_ORDER_MISSING_ENCODED_ORDER"
+                                    if order_id not in api_bad_orders:
+                                        support_reason = "ENCODED_ORDER_MISSING_OR_NOT_HEX"
+                                        api_bad_orders[order_id] = support_reason
+
+                            if order_id not in api_universe_orders:
+                                api_universe_orders[order_id] = {
+                                    "order_identity": order_id,
+                                    "order_hash": order_hash.lower() if order_hash else None,
+                                    "first_seen_epoch": api_result["received_epoch"],
+                                    "eligibility_source": eligibility_source,
+                                    "support_source": support_source,
+                                    "first_seen_response_id": response_id,
+                                    "is_supported": is_supported,
+                                    "is_open_eligible": is_open_eligible,
+                                    "first_seen_api_status": order_status or "UNKNOWN",
+                                    "support_reason": support_reason,
+                                }
+
+                            sanitized_order = _redact_api_order_for_evidence(raw_o)
+
+                            order_entry = {
+                                "type": "api_order_observed",
+                                "response_received_epoch": api_result["received_epoch"],
+                                "order_identity": order_id,
+                                "order_hash": order_hash.lower() if order_hash else None,
+                                "request_id": req_id,
+                                "response_id": response_id,
+                                "response_index": idx,
+                                "first_seen_epoch": api_universe_orders[order_id]["first_seen_epoch"],
+                                "order_status": order_status or "UNKNOWN",
+                                "eligibility_source": eligibility_source,
+                                "is_open_eligible": is_open_eligible,
+                                "support_source": support_source,
+                                "is_supported": is_supported,
+                                "support_reason": support_reason,
+                                "raw_order_redacted": sanitized_order,
+                            }
+                            f_api.write(json.dumps(order_entry, ensure_ascii=False) + "\n")
+
+                            if is_supported and isinstance(order_hash, str) and order_hash.lower() not in self.queue.orders:
+                                if isinstance(req_id, str):
+                                    prior_hash = self.request_id_to_hash.get(req_id)
+                                    if prior_hash is not None and prior_hash != order_hash.lower():
+                                        raise RuntimeError(f"API_REQUEST_ID_REUSED:{req_id}")
+                                    self.request_id_to_hash[req_id] = order_hash.lower()
+                                pending_api_orders.setdefault(order_hash.lower(), {"raw_order": raw_o,
                                     "api_response_epoch": api_result["received_epoch"]})
                         f_api.flush()
                     if failure_reason is not None:
                         raise RuntimeError(failure_reason)
-                    if b_num <= last_block_number:
+                    if last_block_number is not None and b_num <= last_block_number:
                         raise RuntimeError(f"NEWHEAD_NOT_MONOTONIC:{b_num}<={last_block_number}")
-                    last_block_number = b_num
                     if len(b_hash) != 66:
                         raise RuntimeError("NEWHEAD_HASH_INVALID")
-                    # Chain identity rechecked once through the research RPC then cached.
+                    try:
+                        int(b_hash, 16)
+                    except ValueError as hash_err:
+                        raise RuntimeError(f"NEWHEAD_HASH_INVALID_HEX:{hash_err}") from hash_err
+                    # Chain identity rechecked once through research RPC then cached
                     if self._verified_chain_id != CHAIN_ID_HEX:
                         chain = self.rpc.call("eth_chainId", []).get("result")
                         if chain != CHAIN_ID_HEX:
@@ -2304,11 +2639,21 @@ class ShadowFillerRuntime:
                     verified_head = self.rpc.call("eth_getBlockByHash", [b_hash, False]).get("result")
                     if not isinstance(verified_head, dict) or str(verified_head.get("hash", "")).lower() != b_hash:
                         raise RuntimeError("NEWHEAD_RPC_HASH_MISMATCH")
+                    # Preserve and cross-check the raw newHeads parentHash. A
+                    # value supplied only by a later RPC lookup cannot replace it.
+                    rpc_parent = verified_head.get("parentHash")
+                    if rpc_parent is None:
+                        raise RuntimeError("RPC_VERIFIED_PARENT_HASH_MISSING")
+                    rpc_parent_str = str(rpc_parent).lower()
+                    if parent_hash != rpc_parent_str:
+                        raise RuntimeError(f"PARENT_HASH_RPC_MISMATCH:head={parent_hash}:rpc={rpc_parent_str}")
+
                     base_fee_raw = verified_head.get("baseFeePerGas")
                     if not isinstance(base_fee_raw, str):
                         raise RuntimeError("BASE_FEE_MISSING")
                     base_fee = int(base_fee_raw, 16)
                     f_evidence.write(json.dumps({"type": "head", "number": b_num, "hash": b_hash,
+                        "parent_hash": parent_hash,
                         "timestamp": b_ts, "received_epoch": now}, ensure_ascii=False) + "\n")
                     # Resolve strict API orders at this exact canonical hash.
                     for order_hash, pending_item in list(pending_api_orders.items()):
@@ -2325,31 +2670,40 @@ class ShadowFillerRuntime:
                             self.orders_by_hash[order_hash] = metadata
                             if ev.get("resolved_status") == "VERIFIED":
                                 self.resolved_verified_hashes.add(order_hash)
+                            # Never log raw signature
+                            ev_sanitized = dict(ev)
+                            ev_sanitized.pop("signature", None)
                             f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
-                                "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                                "block_number": b_num, "block_hash": b_hash,
+                                "parent_hash": parent_hash, **ev_sanitized}, ensure_ascii=False) + "\n")
                         except ValueError as exc:
                             if str(exc) == "NONCE_ALREADY_USED":
                                 f_evidence.write(json.dumps({"type": "order_rejected", "order_hash": order_hash,
                                     "api_response_epoch": pending_item["api_response_epoch"],
                                     "block_number": b_num, "block_hash": b_hash,
+                                    "parent_hash": parent_hash,
                                     "nonce": raw_order.get("nonce"), "reason": "NONCE_ALREADY_USED",
                                     "proof": "canonical Permit2 nonceBitmap at this blockHash returned the nonce bit set"},
                                     ensure_ascii=False) + "\n")
                                 pending_api_orders.pop(order_hash, None)
                                 continue
                             failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            sanitized_o = _redact_api_order_for_evidence(raw_order)
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
-                                "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
+                                "parent_hash": parent_hash,
+                                "reason": failure_reason, "raw_order": sanitized_o}, ensure_ascii=False) + "\n")
                             break
                         except Exception as exc:
                             failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            sanitized_o = _redact_api_order_for_evidence(raw_order)
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
-                                "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
+                                "parent_hash": parent_hash,
+                                "reason": failure_reason, "raw_order": sanitized_o}, ensure_ascii=False) + "\n")
                             break
                         pending_api_orders.pop(order_hash, None)
                     if failure_reason is not None:
@@ -2359,7 +2713,7 @@ class ShadowFillerRuntime:
                         f_evidence.flush()
                         f_gaps.flush()
                         break
-                    # Preload all batch dynamic queries (nonceBitmap, pool getters, getLogs) in 1 HTTP round-trip
+                    # Preload all batch dynamic queries in 1 HTTP round-trip
                     active_candidates = list(self.queue.orders.values())
                     if active_candidates:
                         try:
@@ -2387,8 +2741,11 @@ class ShadowFillerRuntime:
                         metadata, ev = self._resolve_order(raw_order, verified_head)
                         if ev.get("resolved_status") == "VERIFIED":
                             self.resolved_verified_hashes.add(o.order_hash)
+                            ev_sanitized = dict(ev)
+                            ev_sanitized.pop("signature", None)
                             f_evidence.write(json.dumps({"type": "resolved_verified", "order_hash": o.order_hash,
-                                "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                                "block_number": b_num, "block_hash": b_hash,
+                                "parent_hash": parent_hash, **ev_sanitized}, ensure_ascii=False) + "\n")
                     active = [o for o in self.queue.orders.values() if (normalize_address(o.swapper), o.nonce) not in used_nonces]
                     pool_states, pool_failures = self._state_for_orders(active, b_hash)
                     hard_rpc_failures = {key: value for key, value in pool_failures.items()
@@ -2406,12 +2763,12 @@ class ShadowFillerRuntime:
                             "raw_pool_errors": hard_rpc_failures, "epoch": time.time()}, ensure_ascii=False) + "\n")
                         f_evidence.flush()
                         break
-                    f_events = self._fill_events(b_num, b_hash)
+                    f_events = self._fill_events(b_num, b_hash, f_fill)
                     records = self.queue.evaluate_block(block_number=b_num, block_hash=b_hash,
                         block_timestamp=b_ts, base_fee=base_fee, evaluation_node_epoch=now,
                         pools_catalog=pool_states, catalog_provider=self.catalog,
                         used_nonces=used_nonces, fill_events=f_events,
-                        is_offline_replay=False)
+                        is_offline_replay=False, parent_hash=parent_hash)
 
                     for record in records:
                         obj = asdict(record)
@@ -2426,18 +2783,62 @@ class ShadowFillerRuntime:
                         obj["pool_state_failures"] = pool_failures
                         obj["net_profit_status"] = "UNMEASURED_NO_CALLBACK_EXACTCALL"
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
-                    f_out.flush(); f_evidence.flush()
+
                     self.eval_records.extend(records)
                     current_block_context["complete"] = True
-                    f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
-                        "status": "COMPLETE", "evaluation_count": len(records),
-                        "active_order_count": len(active), "pool_failure_count": len(pool_failures),
-                        "epoch": time.time()}, ensure_ascii=False) + "\n")
-                    f_evidence.flush()
-                    # Start the validity clock only after a full canonical head,
-                    # order/nonce/quote/Fill pass and durable JSONL flush.
+                    footer_epoch = time.time()
+                    footer_record = {
+                        "type": "block_footer_fsync_pending",
+                        **current_block_context,
+                        "status": "COMPLETE_PENDING_FSYNC",
+                        "evaluation_count": len(records),
+                        "active_order_count": len(active),
+                        "pool_failure_count": len(pool_failures),
+                        "epoch": footer_epoch,
+                    }
+                    f_evidence.write(json.dumps(footer_record, ensure_ascii=False) + "\n")
+
+                    # Strictly flush and fsync BEFORE recording actual valid_start
+                    _flush_fsync(f_out, "evaluations")
+                    _flush_fsync(f_evidence, "runtime_evidence")
+                    _flush_fsync(f_fill, "fill_events")
+                    footer_record = {
+                        **footer_record,
+                        "type": "block_footer",
+                        "status": "COMPLETE",
+                        "fsync_completed": True,
+                        "durability_epoch": time.time(),
+                    }
+                    f_evidence.write(json.dumps(footer_record, ensure_ascii=False) + "\n")
+                    _flush_fsync(f_evidence, "complete_footer")
+                    complete_footers.append(footer_record)
+                    last_block_number = b_num
+                    last_block_hash = b_hash
+
+                    # Persist valid_start AFTER first complete canonical block flush/fsync
                     if valid_window_start_epoch is None:
-                        valid_window_start_epoch = time.time()
+                        actual_valid_start = time.time()
+                        valid_start_record = {
+                            "type": "valid_window_start",
+                            "valid_start_epoch": actual_valid_start,
+                            "first_footer_epoch": footer_epoch,
+                            "first_complete_block_number": b_num,
+                            "first_complete_block_hash": b_hash,
+                            "parent_hash": parent_hash,
+                            "fsync_completed": True,
+                            "time_delta_after_firstfooter_s": actual_valid_start - footer_epoch,
+                            "epoch": actual_valid_start,
+                        }
+                        f_evidence.write(json.dumps(valid_start_record, ensure_ascii=False) + "\n")
+                        _flush_fsync(f_evidence, "valid_window_start_record")
+
+                        valid_start_file = self.out_dir / "valid_window_start.json"
+                        with valid_start_file.open("x", encoding="utf-8") as f_start:
+                            f_start.write(json.dumps(valid_start_record, indent=2, ensure_ascii=False))
+                            f_start.write("\n")
+                            _flush_fsync(f_start, "valid_window_start_file")
+                        valid_window_start_epoch = actual_valid_start
+
                 except Exception as exc:
                     failure_reason = f"SAMPLING_GAP:{type(exc).__name__}:{exc}"
                     f_gaps.write(json.dumps({"epoch": time.time(), "reason": failure_reason}, ensure_ascii=False) + "\n")
@@ -2448,21 +2849,70 @@ class ShadowFillerRuntime:
                             "epoch": time.time()}, ensure_ascii=False) + "\n")
                         f_evidence.flush()
                     break
-        api_worker.close()
+        api_poller_stopped = api_worker.close()
         try:
             self.head_stream.close()
         except Exception:
             pass
         valid_window_seconds = (max(0.0, time.time() - valid_window_start_epoch)
             if valid_window_start_epoch is not None else 0.0)
-        sup_passed = (failure_reason is None and valid_window_seconds >= self.supervisor.target_duration_seconds)
+        sup_passed = (failure_reason is None and api_poller_stopped and
+            valid_window_seconds >= self.supervisor.target_duration_seconds)
+        if not api_poller_stopped and failure_reason is None:
+            failure_reason = "API_POLLER_TERMINAL_STATE_UNKNOWN"
         sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
-        verdict = assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
-            self.queue.exit_reasons, sup_passed, sup_reason)
+
+        # Calculate complete-footer-only span (incomplete tail footers strictly excluded)
+        if complete_footers:
+            c_first = complete_footers[0]
+            c_last = complete_footers[-1]
+            cf_span = {
+                "first_complete_block_number": c_first["block_number"],
+                "first_complete_epoch": c_first["epoch"],
+                "last_complete_block_number": c_last["block_number"],
+                "last_complete_epoch": c_last["epoch"],
+                "complete_footer_count": len(complete_footers),
+                "complete_span_seconds": (c_last["epoch"] - c_first["epoch"]) if len(complete_footers) > 1 else 0.0,
+            }
+        else:
+            cf_span = {
+                "first_complete_block_number": None, "first_complete_epoch": None,
+                "last_complete_block_number": None, "last_complete_epoch": None,
+                "complete_footer_count": 0, "complete_span_seconds": 0.0,
+            }
+
+        api_meta = {
+            "api_universe_denominator": len(api_universe_orders),
+            "api_eligible_orders_count": sum(1 for o in api_universe_orders.values() if o["is_open_eligible"] is True),
+            "api_open_eligibility_unknown_count": sum(1 for o in api_universe_orders.values() if o["is_open_eligible"] is None),
+            "api_response_count": api_response_count,
+            "api_unsupported_orders_count": len(api_unsupported_orders),
+            "api_bad_orders_count": len(api_bad_orders),
+            "api_unsupported_reasons": dict(api_unsupported_orders),
+            "api_bad_reasons": dict(api_bad_orders),
+        }
+        total_orders_seen = len(api_universe_orders) if api_universe_orders else self.total_orders_seen
+
+        verdict = assemble_shadowfill_verdicts(
+            total_orders_seen=total_orders_seen,
+            records=self.eval_records,
+            exit_reasons=self.queue.exit_reasons,
+            supervisor_passed=sup_passed,
+            supervisor_reason=sup_reason,
+            complete_footer_span=cf_span,
+            api_universe_meta=api_meta,
+        )
         verdict["process_started_epoch"] = start_time
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
         verdict["valid_window_seconds"] = valid_window_seconds
         verdict["valid_window_target_seconds"] = self.supervisor.target_duration_seconds
+        verdict["owner_pid"] = os.getpid()
+        verdict["collector_pid"] = os.getpid()
+        verdict["owner_terminal_status"] = "COLLECTOR_STOPPED" if api_poller_stopped else "COLLECTOR_TERMINAL_UNKNOWN"
+        verdict["collector_terminal_status"] = verdict["owner_terminal_status"]
+        verdict["collector_terminal_reason"] = sup_reason
+        verdict["collector_terminal_epoch"] = time.time()
+        verdict["api_poller_stopped"] = api_poller_stopped
         return verdict
 
 

@@ -782,7 +782,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
         out_dir = tmp_path / "runtime_out"
         runtime = ShadowFillerRuntime(UniswapXApiTransport(f"http://127.0.0.1:{api_server.server_port}/"),
             NodeRpcTransport(f"http://127.0.0.1:{rpc_server.server_port}/"), CatalogProvider(),
-            NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
+            NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 36000.0, root_path=str(tmp_path)), out_dir,
             health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
         threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
         result = runtime.start()
@@ -814,13 +814,17 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
         else:
             assert result["valid_window_started_epoch"] is not None
             assert result["valid_window_seconds"] < result["valid_window_target_seconds"]
-        assert evidence_rows[-1]["type"] == "block_footer"
+        footer_rows = [r for r in evidence_rows if r.get("type") == "block_footer"]
+        assert footer_rows
         if nonce_state == "historical_missing":
-            assert evidence_rows[-1]["status"] == "SAMPLING_GAP"
-            assert evidence_rows[-1]["complete"] is False
+            assert footer_rows[-1]["status"] == "SAMPLING_GAP"
+            assert footer_rows[-1]["complete"] is False
         else:
-            assert evidence_rows[-1]["status"] == "COMPLETE"
-            assert evidence_rows[-1]["complete"] is True
+            assert footer_rows[-1]["status"] == "COMPLETE"
+            assert footer_rows[-1]["complete"] is True
+            valid_start_rows = [r for r in evidence_rows if r.get("type") == "valid_window_start"]
+            assert len(valid_start_rows) == 1
+            assert valid_start_rows[0]["fsync_completed"] is True
     finally:
         api_server.shutdown(); rpc_server.shutdown()
 
@@ -1056,7 +1060,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     """
     b_hash = "0x" + "bb" * 32
     now_wall = int(time.time())
-    head = {"number": "0x64", "hash": b_hash, "timestamp": hex(now_wall)}
+    head = {"number": "0x64", "hash": b_hash, "parentHash": "0x" + "00" * 32, "timestamp": hex(now_wall)}
 
     class MockHeadStream:
         def __init__(self):
@@ -1077,7 +1081,8 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         def call(self, method, params, timeout=5.0):
             if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
             if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": {
-                "number": "0x64", "hash": b_hash, "timestamp": hex(now_wall), "baseFeePerGas": "0x3b9aca00"
+                    "number": "0x64", "hash": b_hash, "parentHash": "0x" + "00" * 32,
+                    "timestamp": hex(now_wall), "baseFeePerGas": "0x3b9aca00"
             }}
             return super().call(method, params, timeout)
 
@@ -1105,7 +1110,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         api_transport=MockApi(),
         rpc_transport=FailingRpcTransport("http://127.0.0.1:8545"),
         catalog_provider=CatalogProvider(),
-        supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 36000.0, root_path=str(tmp_path)),
         out_dir=out_dir,
         health_file=health_file,
         p4_marker=tmp_path / "P4_WINDOW",
