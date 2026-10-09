@@ -25,9 +25,13 @@ class TimerConfig:
     drift_window_ms: int = 2500
     block_interval_ms: int = 1000
     approved_contract_address: str | None = None
+    expected_runtime_code_hash: str | None = None
+    expected_owner_address: str | None = None
+    quote_max_age_seconds: float = 5.0
 
     def __post_init__(self) -> None:
-        if self.nonce_accounts < 1 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1 or self.drift_window_ms < 0:
+        if (self.nonce_accounts < 1 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
+                or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
             raise ValueError("invalid nonce, RPC, or timing configuration")
 
 

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 import json
 import os
 from pathlib import Path
@@ -11,9 +12,11 @@ import pytest
 
 from eth_account import Account
 
-from bot.liq_wsnet.cli import process_attempt, main as timer_main
+from bot.liq_wsnet.cli import (process_attempt, main as timer_main, SimulationDependencyError,
+                               append_jsonl, recover_pending, finish_pending)
 from bot.liq_wsnet.intent import build_calldata, function_selector, sign_and_preflight, CHAIN_ID
 from bot.liq_wsnet.simulation import EthCallOnly, SimulationError
+from bot.liq_wsnet.adapter import Adapter
 from bot.liq_wsnet.safety import Guard, SafetyStop, broadcast, check_live_stop
 from bot.liq_wsnet.timer import (TimerConfig, eligible_events, read_predictions, plan_attempts,
                                   scheduled_epoch, is_stale_schedule)
@@ -34,7 +37,8 @@ def sample_call(event_id="m:borrower:1"):
             "requests": [{"borrower": "0x" + "11" * 20, "seized_assets": 10,
                           "repaid_shares": 0, "min_profit_usdg": 1}],
             "gas_limit": 500000, "gas_price_wei": 1000000,
-            "worst_case_gas_usd": 0.25, "eth_usd": 3000, "nonce_by_slot": [7, 19]}
+            "worst_case_gas_usd": 0.25, "eth_usd": 3000,
+            "quote_timestamp": time.time(), "nonce_by_slot": [7, 19]}
 
 
 def test_real_liquidate_abi_builder_and_signed_intent_preflight():
@@ -64,6 +68,22 @@ def test_live_stop_and_limits_fail_closed():
     guard.record_result(False)
     with pytest.raises(SafetyStop, match="halted"):
         guard.authorize_attempt("e2")
+
+
+def test_unknown_and_skipped_do_not_trip_known_failure_halt():
+    guard = Guard(max_consecutive_failures=3)
+    for _ in range(10):
+        guard.record_outcome("UNKNOWN")
+        guard.record_outcome("SKIPPED")
+    assert guard.unknown_outcomes == 10
+    assert guard.skipped_attempts == 10
+    assert guard.consecutive_failures == 0 and not guard.halted
+    guard.record_outcome("KNOWN_FAILURE")
+    guard.record_outcome("UNKNOWN")
+    guard.record_outcome("KNOWN_FAILURE")
+    assert guard.consecutive_failures == 2 and not guard.halted
+    guard.record_outcome("KNOWN_FAILURE")
+    assert guard.halted
 
 
 def test_prediction_reader_and_normalizer():
@@ -105,7 +125,16 @@ def test_attempt_plans_are_parameterized_and_non_dispatching():
     assert not is_stale_schedule(100.2, 100, 250)
 
 
-def test_process_attempt_signs_contract_call_and_logs_intent_before_blocked_send():
+def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_send(monkeypatch):
+    import bot.liq_wsnet.cli as cli
+    fsync_calls = []
+    monkeypatch.setattr(cli.os, "fsync", lambda fd: fsync_calls.append(fd))
+    def inspect_blocked_send(_raw):
+        rows = [json.loads(line) for line in events.read_text().splitlines()]
+        assert [row["phase"] for row in rows] == ["signing", "intent"]
+        assert fsync_calls
+        raise SafetyStop("broadcast transport is not implemented")
+    monkeypatch.setattr(cli, "broadcast", inspect_blocked_send)
     event = {"event_id": "m:borrower:123", "market": "m", "borrower": "0x" + "11" * 20,
              "t_star": 123, "trigger_kind": "oracle_step_S0"}
     plan = plan_attempts(event, TimerConfig())[0]
@@ -121,6 +150,7 @@ def test_process_attempt_signs_contract_call_and_logs_intent_before_blocked_send
     assert record["nonce"] == 7 and record["from"] == signer.address
     assert record["dispatch"] == "DISABLED" and record["fee_usd"] is None
     assert guard.spent_by_day
+    assert record["phase"] == "intent" and fsync_calls
 
 
 def test_unknown_worst_case_gas_refuses_before_signing():
@@ -147,6 +177,66 @@ def test_guard_journal_recovers_nonce_budget_offsets_and_pending_schedule():
     assert resumed.next_nonce(0, 42) == 43
     assert resumed.spent_by_day["2026-10-09"] == 0.5
     assert resumed.prediction_offset == 1234 and resumed.pending_attempts["m:b:1:1"]["due"] == 200
+
+
+def test_pending_is_retained_until_terminal_fsync_and_state_snapshot():
+    events = TEST_ROOT / "pending-events.jsonl"
+    state = TEST_ROOT / "pending-guard.jsonl"
+    event = {"event_id": "m:b:100", "market": "m", "borrower": "b", "t_star": 100}
+    plan = {"attempt": 1, "offset_ms": 0, "nonce_slot": 0, "endpoint": "official_rpc"}
+    guard = Guard(pending_attempts={"m:b:100:1": {"event": event, "plan": plan, "due": 100}})
+    pending = {(event["event_id"], 1): (event, plan, 100.0)}
+    args = type("Args", (), {"events": events, "guard_state": state})()
+    finish_pending((event["event_id"], 1), event, plan, "SKIPPED_NO_CALLDATA", "no data",
+                   pending, guard, args, "SKIPPED")
+    final_event = json.loads(events.read_text().splitlines()[-1])
+    resumed = Guard.load(state)
+    assert final_event["terminal"] is True
+    assert pending == {} and resumed.pending_attempts == {}
+    assert resumed.skipped_attempts == 1
+
+
+def test_crash_after_intent_is_recovered_as_unknown_without_replay():
+    events = TEST_ROOT / "crash-events.jsonl"
+    state = TEST_ROOT / "crash-guard.jsonl"
+    event = {"event_id": "m:b:101", "market": "m", "borrower": "b", "t_star": 101}
+    plan = {"attempt": 1, "offset_ms": 0, "nonce_slot": 0, "endpoint": "official_rpc"}
+    guard = Guard(pending_attempts={"m:b:101:1": {"event": event, "plan": plan, "due": 101}})
+    guard.save(state)
+    append_jsonl(events, {"event_id": event["event_id"], "attempt": 1, "phase": "intent"})
+    recovered = recover_pending(Guard.load(state), events, state)
+    final_event = json.loads(events.read_text().splitlines()[-1])
+    resumed = Guard.load(state)
+    assert recovered == {} and final_event["status"] == "UNKNOWN_RECOVERED_AFTER_INTENT"
+    assert resumed.unknown_outcomes == 1 and not resumed.pending_attempts
+
+
+def test_crash_after_signing_marker_is_recovered_without_resigning():
+    events = TEST_ROOT / "crash-signing-events.jsonl"
+    state = TEST_ROOT / "crash-signing-guard.jsonl"
+    event = {"event_id": "m:b:102", "market": "m", "borrower": "b", "t_star": 102}
+    plan = {"attempt": 1, "offset_ms": 0, "nonce_slot": 0, "endpoint": "official_rpc"}
+    guard = Guard(pending_attempts={"m:b:102:1": {"event": event, "plan": plan, "due": 102}})
+    guard.save(state)
+    append_jsonl(events, {"event_id": event["event_id"], "attempt": 1, "phase": "signing"})
+    recovered = recover_pending(Guard.load(state), events, state)
+    terminal = json.loads(events.read_text().splitlines()[-1])
+    assert recovered == {} and terminal["status"] == "UNKNOWN_RECOVERED_AFTER_INTENT"
+
+
+def test_runtime_expectations_are_operator_pinned_not_quote_supplied():
+    event = {"event_id": "m:borrower:123", "market": "m", "borrower": "0x" + "11" * 20,
+             "t_star": 123, "trigger_kind": "oracle_step_S0"}
+    call = {**sample_call(event["event_id"]), "simulation_target": {
+        "runtime_code_hash": "0x" + "aa" * 32, "owner_address": "0x" + "33" * 20}}
+    class NeverCalled:
+        calls_made = 0
+        def verify_contract(self, *_args):
+            raise AssertionError("caller-owned runtime attestation must not be consumed")
+    with pytest.raises(SimulationDependencyError, match="runtime hash/owner"):
+        process_attempt(event, plan_attempts(event, TimerConfig())[0], call, Account.create(), 0,
+                        Guard(), TimerConfig(approved_contract_address=call["contract_address"]),
+                        TEST_ROOT / "untrusted-runtime.jsonl", NeverCalled())
 
 
 def test_intent_binds_contract_market_and_borrower_to_event():
@@ -224,9 +314,111 @@ def test_eth_call_without_verified_runtime_and_owner_stays_not_run(monkeypatch):
              "market": "m", "borrower": "0x" + "11" * 20, "t_star": 123,
              "trigger_kind": "oracle_step_S0"}
     call = sample_call(event["event_id"])
-    status = process_attempt(event, plan_attempts(event, TimerConfig())[0], call,
-                             Account.create(), 0, Guard(),
-                             TimerConfig(approved_contract_address=call["contract_address"]),
-                             TEST_ROOT / "unverified-simulation.jsonl", simulator)
-    assert status == "NOT_RUN_SIMULATION_DEPENDENCY"
+    with pytest.raises(SimulationDependencyError, match="runtime hash/owner"):
+        process_attempt(event, plan_attempts(event, TimerConfig())[0], call,
+                        Account.create(), 0, Guard(),
+                        TimerConfig(approved_contract_address=call["contract_address"]),
+                        TEST_ROOT / "unverified-simulation.jsonl", simulator)
     assert simulator.calls_made == 0
+
+
+def test_runtime_and_owner_require_actual_rpc_responses(monkeypatch):
+    import bot.liq_wsnet.simulation as simulation
+    from Crypto.Hash import keccak
+
+    code = "0x60006000"
+    code_hash = "0x" + keccak.new(digest_bits=256, data=bytes.fromhex(code[2:])).digest().hex()
+    owner = "0x" + "33" * 20
+    responses = [
+        {"jsonrpc": "2.0", "id": 1, "result": code},
+        {"jsonrpc": "2.0", "id": 2, "result": "0x" + "0" * 24 + owner[2:]},
+    ]
+    methods = []
+    class Response:
+        def __init__(self, body): self.body = body
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def read(self): return json.dumps(self.body).encode()
+    def fake_urlopen(request, timeout):
+        payload = json.loads(request.data)
+        methods.append(payload["method"])
+        response = responses.pop(0)
+        return Response(response)
+    monkeypatch.setenv("LIQ_READ_RPC_URL", "http://local.invalid")
+    monkeypatch.setattr(simulation, "urlopen", fake_urlopen)
+    client = EthCallOnly("LIQ_READ_RPC_URL", 100)
+    proof = client.verify_contract("0x" + "22" * 20, code_hash, owner)
+    assert proof["verification"] == "RPC_VERIFIED"
+    assert methods == ["eth_getCode", "eth_call"]
+    assert client.calls_made == 2
+
+
+def test_empty_runtime_code_fails_verification_without_owner_attestation(monkeypatch):
+    import bot.liq_wsnet.simulation as simulation
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def read(self): return b'{"jsonrpc":"2.0","id":1,"result":"0x"}'
+    monkeypatch.setenv("LIQ_READ_RPC_URL", "http://local.invalid")
+    monkeypatch.setattr(simulation, "urlopen", lambda *_a, **_k: Response())
+    client = EthCallOnly("LIQ_READ_RPC_URL", 100)
+    with pytest.raises(SimulationError, match="no runtime code"):
+        client.verify_contract("0x" + "22" * 20, "0x" + "00" * 32, "0x" + "33" * 20)
+    assert client.calls_made == 1
+
+
+def test_live_t8_adapter_skips_predictor_rows_without_raw_token_units_and_keeps_heartbeat():
+    from bot.liq_wsnet.adapter import LLTV_BY_MARKET
+    root = TEST_ROOT / "adapter-no-raw"
+    root.mkdir(parents=True, exist_ok=True)
+    market = next(iter(LLTV_BY_MARKET))
+    borrower = "0x" + "11" * 20
+    prediction = {"market": market, "ts": int(time.time()), "S0": int(time.time()) + 300,
+                  "top": [{"u": borrower, "T": int(time.time()) + 10,
+                           "kind": "oracle_step_S0", "debt_usd": 1.25}]}
+    (root / "predictions.jsonl").write_text(json.dumps(prediction) + "\n")
+    (root / "source-events.jsonl").write_text("")
+    (root / "source-heartbeat.json").write_text(json.dumps({"t": time.time(), "pid": 24301}))
+    adapter = Adapter(root / "predictions.jsonl", root / "source-heartbeat.json",
+                      root / "quotes.json", root / "calls.jsonl", root / "adapter-events.jsonl",
+                      root / "heartbeat.jsonl", "0x" + "22" * 20, 1)
+    adapter.source_events = root / "source-events.jsonl"
+    result = adapter.run_once()
+    hb = json.loads((root / "heartbeat.jsonl").read_text().splitlines()[-1])
+    row = json.loads((root / "adapter-events.jsonl").read_text().splitlines()[-1])
+    assert result == {"built": 0, "skipped": 1}
+    assert hb["heartbeat"] == "RUNNING" and hb["source_fresh"] is True
+    assert row["status"] == "SKIPPED_MISSING_OR_AMBIGUOUS_RAW_AMOUNT"
+    assert not (root / "calls.jsonl").exists()
+
+
+def test_live_t8_adapter_uses_raw_amounts_and_refuses_missing_quotes_without_stopping():
+    from bot.liq_wsnet.adapter import LLTV_BY_MARKET
+    root = TEST_ROOT / "adapter-raw"
+    root.mkdir(parents=True, exist_ok=True)
+    market = next(iter(LLTV_BY_MARKET))
+    borrower = "0x" + "11" * 20
+    prediction = {"market": market, "ts": int(time.time()), "S0": int(time.time()) + 300,
+                  "top": [{"u": borrower, "T": int(time.time()) + 10,
+                           "kind": "oracle_step_S0", "debt_usd": 1.25,
+                           "seized_assets_raw": "1234567890123456789"}]}
+    (root / "predictions.jsonl").write_text(json.dumps(prediction) + "\n")
+    (root / "source-events.jsonl").write_text("")
+    (root / "source-heartbeat.json").write_text(json.dumps({"t": time.time(), "pid": 24301}))
+    adapter = Adapter(root / "predictions.jsonl", root / "source-heartbeat.json",
+                      root / "quotes.json", root / "calls.jsonl", root / "adapter-events.jsonl",
+                      root / "heartbeat.jsonl", "0x" + "22" * 20, 1)
+    adapter.source_events = root / "source-events.jsonl"
+    adapter.run_once()
+    skipped = json.loads((root / "adapter-events.jsonl").read_text().splitlines()[-1])
+    assert skipped["status"] == "SKIPPED_MISSING_OR_STALE_GAS_ETH_QUOTE"
+    quote = {"quote_timestamp": time.time(), "gas_limit": 500000, "gas_price_wei": 1000000,
+             "eth_usd": 3000, "nonce_by_slot": [7, 9]}
+    (root / "quotes.json").write_text(json.dumps(quote))
+    result = adapter.run_once()
+    call = json.loads((root / "calls.jsonl").read_text().splitlines()[-1])
+    assert result["built"] == 1
+    assert call["requests"][0]["seized_assets"] == 1234567890123456789
+    assert call["requests"][0]["repaid_shares"] == 0
+    assert call["requests"][0]["market_params"]["lltv"] == LLTV_BY_MARKET[market]
+    assert Decimal(call["worst_case_gas_usd"]) >= Decimal(500000 * 1000000) / Decimal(10**18) * Decimal(3000)

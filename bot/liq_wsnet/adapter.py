@@ -1,0 +1,214 @@
+"""Read-only adapter from the existing T8 JSONL stream to contract call intents."""
+from __future__ import annotations
+
+import argparse
+from decimal import Decimal, InvalidOperation, ROUND_UP
+from pathlib import Path
+from typing import Any
+import json
+import os
+import time
+
+from .cli import append_jsonl, load_intents
+from .intent import CHAIN_ID
+from .timer import eligible_events, read_predictions
+
+
+LLTV_BY_MARKET = {
+    "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589": 625000000000000000,
+    "0xf47c7a7a1ff6c7444e6fcfa20a71f439e4525f4f9640fe6ba5c080f6f2a9d33f": 385000000000000000,
+}
+
+
+class Adapter:
+    def __init__(self, predictions: Path, source_heartbeat: Path, quotes: Path,
+                 calls: Path, events: Path, heartbeat: Path, contract_address: str,
+                 min_profit_usdg: int | None, quote_max_age_s: float = 5.0,
+                 heartbeat_max_age_s: float = 180.0, expected_source_pid: int = 24301,
+                 intent_lookahead_s: float = 30.0, quote_refresh_s: float = 2.0):
+        self.predictions = predictions
+        self.source_heartbeat = source_heartbeat
+        self.quotes = quotes
+        self.calls = calls
+        self.events = events
+        self.heartbeat = heartbeat
+        self.contract_address = contract_address
+        self.min_profit_usdg = int(min_profit_usdg) if min_profit_usdg is not None else None
+        self.quote_max_age_s = quote_max_age_s
+        self.heartbeat_max_age_s = heartbeat_max_age_s
+        self.expected_source_pid = expected_source_pid
+        self.intent_lookahead_s = intent_lookahead_s
+        self.quote_refresh_s = quote_refresh_s
+        self.prediction_offset = 0
+        self.event_offset = 0
+        self.source_event_count = 0
+        self.skip_keys: set[tuple[str, str, str]] = set()
+        self.pending_events: dict[str, tuple[dict[str, Any], dict[str, Any], int]] = {}
+        self.cycle = 0
+        self.rpc_calls = 0
+
+    def _quote(self) -> dict[str, Any] | None:
+        try:
+            quote = json.loads(self.quotes.read_text(encoding="utf-8"))
+            timestamp = float(quote["quote_timestamp"])
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return None
+        if time.time() - timestamp > self.quote_max_age_s or timestamp > time.time() + 1:
+            return None
+        return quote
+
+    def _source_fresh(self) -> bool:
+        try:
+            heartbeat = json.loads(self.source_heartbeat.read_text(encoding="utf-8"))
+            return (int(heartbeat["pid"]) == self.expected_source_pid
+                    and time.time() - float(heartbeat["t"]) <= self.heartbeat_max_age_s)
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return False
+
+    def _skip(self, event: dict[str, Any], reason: str, quote_stamp: str = "") -> None:
+        key = (event["event_id"], reason, quote_stamp)
+        if key in self.skip_keys:
+            return
+        self.skip_keys.add(key)
+        append_jsonl(self.events, {"at_ns": time.time_ns(), "event_id": event["event_id"],
+                                   "status": reason, "mode": "RESEARCH_ADAPTER"})
+
+    def _build(self, event: dict[str, Any], position: dict[str, Any],
+               quote: dict[str, Any] | None) -> tuple[dict[str, Any] | None, str | None]:
+        market = str(event["market"]).lower()
+        if market not in LLTV_BY_MARKET:
+            return None, "SKIPPED_UNKNOWN_MARKET"
+        seized = position.get("seized_assets_raw", position.get("collateral_assets_raw"))
+        repaid = position.get("repaid_shares_raw", position.get("borrow_shares_raw"))
+        try:
+            seized_raw = int(seized) if seized is not None else 0
+            repaid_raw = int(repaid) if repaid is not None else 0
+        except (ValueError, TypeError):
+            return None, "SKIPPED_INVALID_RAW_AMOUNT"
+        if (seized_raw > 0) == (repaid_raw > 0):
+            return None, "SKIPPED_MISSING_OR_AMBIGUOUS_RAW_AMOUNT"
+        if not self.contract_address or self.min_profit_usdg is None or self.min_profit_usdg <= 0:
+            return None, "SKIPPED_MISSING_EXECUTOR_OR_MIN_PROFIT_CONFIG"
+        if quote is None:
+            return None, "SKIPPED_MISSING_OR_STALE_GAS_ETH_QUOTE"
+        try:
+            gas_limit = int(quote["gas_limit"])
+            gas_price_wei = int(quote["gas_price_wei"])
+            eth_usd = Decimal(str(quote["eth_usd"]))
+            quote_stamp = float(quote["quote_timestamp"])
+            nonces = [int(value) for value in quote["nonce_by_slot"]]
+            if len(nonces) < 2 or gas_limit <= 0 or gas_price_wei <= 0 or eth_usd <= 0:
+                raise ValueError("nonpositive or incomplete quote")
+        except (InvalidOperation, ValueError, TypeError, KeyError):
+            return None, "SKIPPED_INVALID_GAS_ETH_NONCE_QUOTE"
+        worst = (Decimal(gas_limit * gas_price_wei) / Decimal(10**18) * eth_usd * Decimal("1.20"))
+        worst = worst.quantize(Decimal("0.00000001"), rounding=ROUND_UP)
+        request = {"borrower": event["borrower"], "seized_assets": seized_raw,
+                   "repaid_shares": repaid_raw,
+                   "min_profit_usdg": self.min_profit_usdg,
+                   "market_params": {"lltv": LLTV_BY_MARKET[market]}}
+        intent = {"event_id": event["event_id"], "market": market,
+                  "contract_address": self.contract_address,
+                  "requests": [request], "gas_limit": gas_limit,
+                  "gas_price_wei": gas_price_wei, "eth_usd": str(eth_usd),
+                  "worst_case_gas_usd": str(worst), "nonce_by_slot": nonces,
+                  "quote_timestamp": quote_stamp, "quote_age_s": time.time() - quote_stamp,
+                  "chain_id": CHAIN_ID}
+        return intent, None
+
+    def run_once(self) -> dict[str, int]:
+        rows, self.prediction_offset = read_predictions(self.predictions, self.prediction_offset)
+        source_events, self.event_offset = read_predictions(self.source_events, self.event_offset)
+        self.source_event_count += len(source_events)
+        source_fresh = self._source_fresh()
+        quote = self._quote()
+        quote_stamp = str(quote.get("quote_timestamp", "")) if quote else "missing"
+        existing = load_intents(self.calls)
+        built = skipped = 0
+        for prediction in rows:
+            positions = {str(row.get("u", "")).lower(): row for row in prediction.get("top", [])}
+            for event in eligible_events(prediction):
+                self.pending_events[event["event_id"]] = (
+                    event, positions.get(str(event.get("borrower", "")).lower(), {}),
+                    int(prediction.get("t", prediction.get("ts", 0)) or 0))
+        for event_id, (event, position, prediction_time) in list(self.pending_events.items()):
+            if prediction_time <= 0 or time.time() - prediction_time > self.heartbeat_max_age_s:
+                self._skip(event, "SKIPPED_STALE_PREDICTION", quote_stamp)
+                skipped += 1
+                continue
+            if int(event["t_star"]) <= int(time.time()):
+                self._skip(event, "SKIPPED_EXPIRED_T_STAR", quote_stamp)
+                self.pending_events.pop(event_id, None)
+                skipped += 1
+                continue
+            if int(event["t_star"]) - time.time() > self.intent_lookahead_s:
+                continue
+            if not source_fresh:
+                self._skip(event, "SKIPPED_STALE_T8_HEARTBEAT", quote_stamp)
+                skipped += 1
+                continue
+            intent, reason = self._build(event, position, quote)
+            if reason:
+                self._skip(event, reason, quote_stamp)
+                skipped += 1
+                continue
+            previous = existing.get(event_id)
+            stable = ("market", "requests", "gas_limit", "gas_price_wei", "eth_usd", "nonce_by_slot")
+            if previous and all(previous.get(field) == intent.get(field) for field in stable):
+                if time.time() - float(previous.get("quote_timestamp", 0)) < self.quote_refresh_s:
+                    continue
+            append_jsonl(self.calls, intent)
+            append_jsonl(self.events, {"at_ns": time.time_ns(), "event_id": event_id,
+                                       "status": "CALL_INTENT_READY", "mode": "RESEARCH_ADAPTER",
+                                       "amount_source": "raw_predictor_units",
+                                       "gas_quote_timestamp": intent["quote_timestamp"]})
+            existing[event_id] = intent
+            built += 1
+        self.cycle += 1
+        hb = {"at_ns": time.time_ns(), "cycle": self.cycle, "source_fresh": source_fresh,
+              "quote_fresh": quote is not None, "prediction_offset": self.prediction_offset,
+              "event_offset": self.event_offset, "source_events_seen": self.source_event_count,
+              "call_intents_built": built,
+              "events_skipped": skipped, "rpc_calls": self.rpc_calls,
+              "heartbeat": "RUNNING"}
+        append_jsonl(self.heartbeat, hb)
+        return {"built": built, "skipped": skipped}
+
+    def run(self, duration_s: float, poll_s: float) -> None:
+        deadline = time.monotonic() + duration_s
+        while time.monotonic() < deadline:
+            self.run_once()
+            time.sleep(min(poll_s, max(0, deadline - time.monotonic())))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="T8 predictions to wsNET call-intent adapter")
+    parser.add_argument("--predictions", type=Path, required=True)
+    parser.add_argument("--source-heartbeat", type=Path, required=True)
+    parser.add_argument("--source-events", type=Path, required=True)
+    parser.add_argument("--quotes", type=Path, required=True)
+    parser.add_argument("--calls", type=Path, required=True)
+    parser.add_argument("--events", type=Path, required=True)
+    parser.add_argument("--heartbeat", type=Path, required=True)
+    parser.add_argument("--contract-address")
+    parser.add_argument("--min-profit-usdg", type=int)
+    parser.add_argument("--duration-seconds", type=float, default=21_600)
+    parser.add_argument("--poll-seconds", type=float, default=1.0)
+    parser.add_argument("--quote-max-age-seconds", type=float, default=5.0)
+    parser.add_argument("--heartbeat-max-age-seconds", type=float, default=180.0)
+    parser.add_argument("--source-pid", type=int, default=24301)
+    parser.add_argument("--intent-lookahead-seconds", type=float, default=30.0)
+    parser.add_argument("--quote-refresh-seconds", type=float, default=2.0)
+    args = parser.parse_args()
+    adapter = Adapter(args.predictions, args.source_heartbeat, args.quotes, args.calls,
+                      args.events, args.heartbeat, args.contract_address,
+                      args.min_profit_usdg, args.quote_max_age_seconds,
+                      args.heartbeat_max_age_seconds, args.source_pid,
+                      args.intent_lookahead_seconds, args.quote_refresh_seconds)
+    adapter.source_events = args.source_events
+    adapter.run(args.duration_seconds, args.poll_seconds)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -27,6 +27,10 @@ class Guard:
     attempts_by_event: dict[str, int] | None = None
     consecutive_failures: int = 0
     halted: bool = False
+    known_failures: int = 0
+    unknown_outcomes: int = 0
+    skipped_attempts: int = 0
+    successful_receipts: int = 0
     nonce_by_slot: dict[str, int] | None = None
     prediction_offset: int = 0
     seen_events: list[str] | None = None
@@ -63,10 +67,25 @@ class Guard:
             raise SafetyStop("worst-case gas reserve would exceed daily budget")
         self.spent_by_day[day] = total
 
+    def record_outcome(self, category: str) -> None:
+        if category == "KNOWN_FAILURE":
+            self.known_failures += 1
+            self.consecutive_failures += 1
+            if self.consecutive_failures >= self.max_consecutive_failures:
+                self.halted = True
+        elif category == "SUCCESS":
+            self.successful_receipts += 1
+            self.consecutive_failures = 0
+        elif category == "UNKNOWN":
+            self.unknown_outcomes += 1
+        elif category == "SKIPPED":
+            self.skipped_attempts += 1
+        else:
+            raise ValueError(f"unknown outcome category: {category}")
+
     def record_result(self, success: bool) -> None:
-        self.consecutive_failures = 0 if success else self.consecutive_failures + 1
-        if self.consecutive_failures >= self.max_consecutive_failures:
-            self.halted = True
+        """Compatibility helper; callers should prefer explicit outcome categories."""
+        self.record_outcome("SUCCESS" if success else "KNOWN_FAILURE")
 
     def next_nonce(self, slot: int, initial_nonce: int) -> int:
         key = str(slot)
@@ -101,6 +120,10 @@ class Guard:
                    attempts_by_event=data.get("attempts_by_event", {}),
                    consecutive_failures=int(data.get("consecutive_failures", 0)),
                    halted=bool(data.get("halted", False)),
+                   known_failures=int(data.get("known_failures", 0)),
+                   unknown_outcomes=int(data.get("unknown_outcomes", 0)),
+                   skipped_attempts=int(data.get("skipped_attempts", 0)),
+                   successful_receipts=int(data.get("successful_receipts", 0)),
                    nonce_by_slot=data.get("nonce_by_slot", {}),
                    prediction_offset=int(data.get("prediction_offset", 0)),
                    seen_events=data.get("seen_events", []),
@@ -114,6 +137,10 @@ class Guard:
                     "spent_by_day": self.spent_by_day,
                     "attempts_by_event": self.attempts_by_event,
                     "consecutive_failures": self.consecutive_failures,
+                    "known_failures": self.known_failures,
+                    "unknown_outcomes": self.unknown_outcomes,
+                    "skipped_attempts": self.skipped_attempts,
+                    "successful_receipts": self.successful_receipts,
                     "halted": self.halted, "nonce_by_slot": self.nonce_by_slot,
                     "prediction_offset": self.prediction_offset,
                     "seen_events": self.seen_events,
