@@ -279,7 +279,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                 "decimals": token_decimals, "gross_in_raw": gross_in, "gross_out_raw": gross_out,
                 "largest_inflow_tx": sample_tx})
         if int(delta) != 0:
-            item = by_address.setdefault(address, {"address": address, "assets": {}, "sample_tx": sample_tx,
+            item = by_address.setdefault(address, {"address": address, "assets": {},
                                                     "priceable_transfer_delta_usd_snapshot": Decimal(0),
                                                     "priced_assets": [], "unpriced_assets": []})
             token_decimals = decimals.get(token)
@@ -297,7 +297,6 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                 item["priced_assets"].append(token)
             else:
                 item["unpriced_assets"].append(token)
-            if not item["sample_tx"]: item["sample_tx"] = sample_tx
     for token in per_token:
         per_token[token].sort(key=lambda r: int(r["net_raw"]), reverse=True)
         per_token[token] = per_token[token][:20]
