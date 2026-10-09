@@ -1,0 +1,55 @@
+CARGO_HOME=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-home
+CARGO_TARGET_DIR=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target
+TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_replay)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.91s
+     Running unittests src/lib.rs (/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target/debug/deps/rh_replay-46dc467c5f9f616a)
+
+running 30 tests
+test block_batch::tests::block_batch_proof_epoch_hash_filter_clock_and_order_fail ... ok
+test block_batch::tests::block_batch_incomplete_conflict_removed_disconnect_are_closed ... ok
+test block_batch::tests::block_batch_canonical_complete_and_zero_logs ... ok
+test block_batch::tests::block_batch_heads_and_quiet_do_not_seal ... ok
+test block_batch::tests::block_batch_offline_sort_duplicate_and_one_use ... ok
+test block_batch::tests::block_batch_jobs_conflict_and_observed_provenance_survive ... ok
+test config::tests::test_run_config_missing_orders_per_log_fails_deserialization ... ok
+test pyrandom::tests::matches_cpython_after_state_regeneration ... ok
+test pyrandom::tests::matches_cpython_random ... ok
+test pipeline::block_final_tests::block_final_empty_has_no_fake_anchor_and_live_adapter_is_closed ... ok
+test config::tests::test_replay_cli_default_orders_per_log_is_all ... ok
+test pipeline::block_final_tests::block_final_checkpoint_rejects_replay_epoch_and_clock_regression ... ok
+test pipeline::block_final_tests::block_final_future_window_pin_fails_closed_for_touched_pair ... ok
+test pipeline::block_final_tests::block_final_state_apply_has_no_evaluation_and_same_tx_final_state ... ok
+test pipeline::block_final_tests::block_final_closure_includes_untouched_ready_counterparts ... ok
+test pipeline::block_final_tests::block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path ... FAILED
+test replay::startup_clock_resolution_tests::estimated_startup_clock_is_marked_approximate ... ok
+test pipeline::block_final_tests::block_final_installed_snapshot_cannot_overwrite_already_logged_state ... ok
+test replay::startup_clock_resolution_tests::missing_unestimable_startup_clock_is_an_error ... ok
+test rpc::tests::tape_id_matching_falls_back_to_fifo_when_id_absent ... ok
+test pyrandom::tests::matches_cpython_uniform ... ok
+test replay::startup_clock_resolution_tests::recorded_startup_clock_is_exact ... ok
+test rpc::tests::tape_id_matching_counts_fallbacks_when_id_mismatched ... ok
+test rpc::tests::tape_id_matching_matches_id_regardless_of_order ... ok
+test pipeline::block_final_tests::block_final_next_batch_prearrival_keeps_raw_trace_and_monotonic_apply_clock ... ok
+test rpc::tests::tape_miss_is_counted_and_returned_as_rpc_error ... ok
+test rpc::tests::test_canonical_json_sorting ... ok
+test rpc::tests::tape_is_fifo_per_key_and_order_insensitive_across_keys ... ok
+test rpc::tests::py_repr_matches_python_str_of_error_dict ... ok
+test rpc::tests::test_fixture_rpc_ok ... ok
+
+failures:
+
+---- pipeline::block_final_tests::block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path stdout ----
+
+thread 'pipeline::block_final_tests::block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path' (12591595) panicked at src/pipeline.rs:2908:9:
+fixture must reach the existing eligible candidate path; traces=[PairEvaluationTrace { pair: ("Address([170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170, 170])", "Address([187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187])"), outcome: EvaluatedSignal, final_state_fingerprint: "79190a444e3635d9f21c9e15ce303d130beaf1488cac959f2b8d8bb1b45ed421", gate_summary: Some("below_min_net_profit"), gate_reason: Some("below_min_net_profit") }]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    pipeline::block_final_tests::block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path
+
+test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `--lib`

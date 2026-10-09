@@ -1,0 +1,142 @@
+CARGO_HOME=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-home
+CARGO_TARGET_DIR=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target
+TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_replay)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.44s
+0c2d518c16344c923ab397e6d153d0e829f73480eb9f704b97ca6005825b51ca  ops/t2/p4/T016-logs/replay-bin/t016-rh-replay-trace-final
+Replay real EVM logs through rh_core and verify against Python oracle dump
+
+Usage: t016-rh-replay-trace-final [OPTIONS] --corpus <CORPUS> --watchlist <WATCHLIST>
+
+Options:
+      --quote-mode <QUOTE_MODE>
+          Quote evaluation mode: legacy or block-final (offline only)
+          
+          [default: legacy]
+          [possible values: legacy, block-final]
+
+      --corpus <CORPUS>
+          Path to input corpus (.jsonl or .jsonl.gz)
+
+      --oracle <ORACLE>
+          Path to Python oracle dump (.jsonl or .jsonl.gz)
+
+      --decisions <DECISIONS>
+          Path to recorded decisions.jsonl for exact determinism check
+
+      --watchlist <WATCHLIST>
+          Path to exported watchlist JSON
+
+      --out <OUT>
+          Output directory for comparison reports
+          
+          [default: ""]
+
+      --min-pool-usd-volume <MIN_POOL_USD_VOLUME>
+          Minimum pool USD volume for judge_pair
+          
+          [default: 1000]
+
+      --max-mismatches <MAX_MISMATCHES>
+          Maximum detailed mismatches to record
+          
+          [default: 200]
+
+      --tape <TAPE>
+          Path to recorded RPC tape (.jsonl or .jsonl.gz)
+
+      --tax-cache <TAX_CACHE>
+          Path to tax probe cache JSON
+
+      --pair-persistence <PAIR_PERSISTENCE>
+          Path to pair persistence table JSON
+
+      --max-pair-close-le1-frac <MAX_PAIR_CLOSE_LE1_FRAC>
+          Maximum pair close LE1 fraction
+          
+          [default: 0.1]
+
+      --pair-persist-unknown <PAIR_PERSIST_UNKNOWN>
+          Pair persistence unknown policy: allow or drop
+          
+          [default: allow]
+
+      --min-pair-persist-p50-blocks <MIN_PAIR_PERSIST_P50_BLOCKS>
+          Minimum pair persistence duration p50 blocks
+          
+          [default: 0]
+
+      --min-net-profit-usd <MIN_NET_PROFIT_USD>
+          Minimum net profit in USD
+          
+          [default: 0.03]
+
+      --min-effective-excess-bps <MIN_EFFECTIVE_EXCESS_BPS>
+          Minimum effective excess in bps
+          
+          [default: 3]
+
+      --effective-fee-hurdle <EFFECTIVE_FEE_HURDLE>
+          Effective fee hurdle mode: on or off
+          
+          [default: on]
+
+      --skip-hooked-signals
+          Skip signals involving hooked V4 pools
+
+      --max-quote-lag-blocks <MAX_QUOTE_LAG_BLOCKS>
+          Maximum quote lag in blocks
+          
+          [default: 2]
+
+      --market-refs-interval <MARKET_REFS_INTERVAL>
+          Market refs refresh interval in seconds
+          
+          [default: 60]
+
+      --bootstrap-concurrency <BOOTSTRAP_CONCURRENCY>
+          Bootstrap concurrency
+          
+          [default: 16]
+
+      --dump-orders <DUMP_ORDERS>
+          Path to dump emitted orders and estimates (.jsonl)
+
+      --eth-price-usd <ETH_PRICE_USD>
+          Explicit initial ETH/USD seed (oracle `--eth-price-usd`); default: corpus meta
+
+      --base-fee-gwei <BASE_FEE_GWEI>
+          Initial base fee in gwei (oracle `--base-fee-gwei`)
+          
+          [default: 0.1]
+
+      --clock <CLOCK>
+          Clock mode: synthetic, live, recorded
+
+          Possible values:
+          - synthetic: Deterministic synthetic clock: ns = block * 1e9 + logIndex * 1e3, wall = 1.7e9 + block + logIndex * 1e-3
+          - live:      Live clock: CLOCK_MONOTONIC for now_mono, SystemTime for now_wall
+          - recorded:  Recorded clock: per-log mono/wall values read from corpus line _recv_ns / _recv_wall
+          
+          [default: synthetic]
+
+      --max-tape-fallback-rate <MAX_TAPE_FALLBACK_RATE>
+          Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
+          
+          [default: 0]
+
+      --orders-per-log <ORDERS_PER_LOG>
+          Orders built per log: best1 or all (rh-replay default: all)
+          
+          [default: all]
+          [possible values: all, best1]
+
+      --check-subset-all <CHECK_SUBSET_ALL>
+          Path to all-mode decisions.jsonl for best1 subset check
+
+      --check-subset-best1 <CHECK_SUBSET_BEST1>
+          Path to best1-mode decisions.jsonl for best1 subset check
+
+  -h, --help
+          Print help (see a summary with '-h')

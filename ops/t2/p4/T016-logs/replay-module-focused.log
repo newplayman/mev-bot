@@ -1,0 +1,15 @@
+CARGO_HOME=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-home
+CARGO_TARGET_DIR=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target
+TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_replay)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.69s
+     Running unittests src/lib.rs (/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target/debug/deps/rh_replay-46dc467c5f9f616a)
+
+running 3 tests
+test replay::startup_clock_resolution_tests::estimated_startup_clock_is_marked_approximate ... ok
+test replay::startup_clock_resolution_tests::recorded_startup_clock_is_exact ... ok
+test replay::startup_clock_resolution_tests::missing_unestimable_startup_clock_is_an_error ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.00s
+

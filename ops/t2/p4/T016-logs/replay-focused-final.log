@@ -1,0 +1,64 @@
+CARGO_HOME=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-home
+CARGO_TARGET_DIR=/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target
+TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay/rh_replay)
+error[E0631]: type mismatch in function arguments
+    --> src/replay.rs:1359:60
+     |
+1359 |     let mut decision_lines = config.decisions.as_ref().map(open_reader).transpose()?.map(|reader|reader.lines());
+     |                                                        --- ^^^^^^^^^^^ expected due to this
+     |                                                        |
+     |                                                        required by a bound introduced by this call
+     |
+    ::: src/loader.rs:8:1
+     |
+   8 | pub fn open_reader(path: &Path) -> Result<Box<dyn BufRead>, String> {
+     | ------------------------------------------------------------------- found signature defined here
+     |
+     = note: expected function signature `fn(&PathBuf) -> _`
+                found function signature `fn(&Path) -> _`
+note: required by a bound in `std::option::Option::<T>::map`
+    --> /private/tmp/rust-20260123-8664-5u8egd/rustc-1.93.0-src/library/core/src/option.rs:1160:5
+help: consider wrapping the function in a closure
+     |
+1359 |     let mut decision_lines = config.decisions.as_ref().map(|arg0: &PathBuf| open_reader(/* &Path */)).transpose()?.map(|reader|reader.lines());
+     |                                                            ++++++++++++++++            +++++++++++++
+
+error[E0282]: type annotations needed
+    --> src/replay.rs:1359:91
+     |
+1359 |     let mut decision_lines = config.decisions.as_ref().map(open_reader).transpose()?.map(|reader|reader.lines());
+     |                                                                                           ^^^^^^ ------ type must be known at this point
+     |
+help: consider giving this closure parameter an explicit type
+     |
+1359 |     let mut decision_lines = config.decisions.as_ref().map(open_reader).transpose()?.map(|reader: /* Type */|reader.lines());
+     |                                                                                                 ++++++++++++
+
+error[E0282]: type annotations needed
+    --> src/replay.rs:1460:19
+     |
+1460 |             match lines.next() {
+     |                   ^^^^^ cannot infer type
+
+error[E0282]: type annotations needed
+    --> src/replay.rs:1462:30
+     |
+1462 |                     let line=line.map_err(|e|e.to_string())?;
+     |                              ^^^^ cannot infer type
+
+error[E0282]: type annotations needed
+    --> src/replay.rs:1462:44
+     |
+1462 |                     let line=line.map_err(|e|e.to_string())?;
+     |                                            ^ - type must be known at this point
+     |
+help: consider giving this closure parameter an explicit type
+     |
+1462 |                     let line=line.map_err(|e: /* Type */|e.to_string())?;
+     |                                             ++++++++++++
+
+Some errors have detailed explanations: E0282, E0631.
+For more information about an error, try `rustc --explain E0282`.
+error: could not compile `rh_replay` (lib test) due to 5 previous errors
