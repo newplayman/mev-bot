@@ -1,0 +1,13 @@
+[ESCALATE] R-G02 技术验收合入；三级发生禁删违规，独立记录并上报。
+- worker f5871ad04e64290fd0517a079096acb0d0beb757，独立树clean；6个指定文件已合入本线。
+- 三级12项测试通过；二级实际抽测multiprocess_actual_spacing与cross_process_cooldown_during_pacing_prevents_rpc，2 passed in 1.06s。
+- 输出：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/fix1/test_runs/t2_spotcheck.log。
+- 共享SQLite限速、失败关闭、跨进程冷却、能力筛选及默认禁用Alchemy；每端点默认2rps，硬上限5rps。
+- Pocket历史调用可用、getLogs实测5000成功10000失败；dRPC历史可用、仅100范围实测成功，不冒称硬限100。
+- 官方历史调用失败；bloX/getLogs403；PublicNode仅latest、默认禁用。429退避，不使用feed/WS或换IP。
+- raw：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/fix1/live_probe_raw.json。
+- 安全事件：约10:34–10:35Z三级先Delete File报告再Add重写，违反用户禁删硬线；重建不等于获准或逐字恢复。
+- 涉及独立树docs/onchain-research/gen/RG02_RPC_POOL_CN.md；文件现存在，旧Git blob仍可读。
+- 旧blob 8b31c2948a59257af7bd509b93a7a53a4ee71266；旧22行与当时新13行不相同。
+- 审计：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/fix1/report_rewrite_incident_20261009T1035Z.md。
+- 已明确禁止后续删除，仅常规更新；事故升级，不请求追认许可。技术交付不代表安全执行合格。

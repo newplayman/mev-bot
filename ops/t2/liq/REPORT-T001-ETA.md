@@ -1,10 +1,10 @@
-[BLOCKED] T-001 最新 ETA：C1/C2/C3 尚未验收，未放行真钱
-核对UTC：2026-10-09 10:19Z；以下预计值不代表完成或放行，取代旧ETA。
-C1：最终060d五笔真实fork已完成；真实early-exit287472gas超50k目标、Oracle单独230769；R-005一级已接受C1并豁免50k目标（10:17Z已读）；060d runtime保持。
-C2：旧09:18:58观察仅保留输入/心跳证据，不算有效窗口。high最新f09da4cb统一有效样本freshness；离线最后核验待完成，Ohio32样本只读smoke约10:20Z结束，过后启动新6h。
-C2完成：新有效启动+6h且至少3次真实事件；若10:25Z启动则最早16:25Z，实际事件到达时间UNKNOWN。
-C3：离线部署与native ETH资金计划已合入cef535a8；operator独立审查发现自报授权、canonical receipt、池证据及429退避缺口，修复85d已freeze并有限复review3PASS；完整CLI/用户三命令零发送彩排续作，执行器目标约11:50Z可审版；就绪UTC UNKNOWN。
-最早交用户部署：条件估计16:45Z以后，必须C1/C2/C3及命令零发送彩排、一级审核均过；实际可部署UTC仍UNKNOWN。
-L2：Ohio PID3666539，09:06:30Z→21:06:30Z连续12h有界只读；最终取日志验收，不把首轮/模型利润叫实际净收益。
-R004共享池待gen实测配置；本线Pocket暂contract≤3/timer新研究≤1.5/T8约.3rps，跨线需协调；feed/ws禁令保持。
-证据：T001/{operator-review,timer-HIGH-review,timer-HIGH,l2}-REPORT.md、C2-REJECT2及原始receipt/heartbeat/run-start。
+[BLOCKED] T-001最新ETA：C1已按R005通过，C2/C3未验收，未放行真钱
+核对UTC：2026-10-09 10:51Z；预计值非保证，取代旧ETA。
+C1：最终060d五笔真实fork通过，真实healthy287472gas/Oracle230769如实保留；R005一级豁免50k目标、保持runtime，日$2/跳变≤4/漂移≤15。
+C2：f09已合ea061d6a；clock最终独立3PASS/父2PASS，Ohio32真实样本smoke成功。window-4实际10:37:16Z启动，内部21600s最早16:37:16Z，外层21660s到16:38:16Z正常收尾。
+C2还必须≥3真实wsNET事件且合格prior预测/预签/would-dispatch时间线；实际事件当前0，到达时间UNKNOWN。旧window1–3及09:18观察不计。
+C3：operator门85d已合9962817c；b685离线50项测试与Cast本地彩排已交，但父核发现同event全局锁/早退终结与多EOA预签策略冲突，正在修复并独立high复审，预计11:15Z新可审版；整体READY UTC UNKNOWN。
+BR：官方RH专页已核Ohio endpoint/eth_sendRawTransaction/Bearer/free1Tx每5s；审批绑定route接线已fake验证，待并发预算审查；用户token与现场能力未由agent读取/验证。
+最早交用户部署：条件估计16:50Z以后，必须C2/完整C3与一级审核全过；实际可部署UTC UNKNOWN。部署/充值/真钱启动仍只用户。
+L2：PID3666539，09:06:30Z→21:06:30Z连续12h只读；结束后真实日志验收，不把模型利润叫实际净收益。
+R004：共享pool gen最终f587已技术验收合入，C3正对接实际schema/外部pins；C2临时官方shared1.5rps、clock≤.2含其中，T8不动，feed/ws仍禁。

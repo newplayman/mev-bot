@@ -1,22 +1,11 @@
-[DONE] C3阶段三离线操作器MVP交付；真钱READY=否
-快照：2026-10-09 09:50Z；worktree wt-liq-l1-c3 / branch liq/l1-c3；HEAD a30666e970af2fe38bb7ae85a1d30f748271f9b7，clean，无D/staged删除。
-阶段三提交：ec4c4675 Add gated LiqWsNet operator runtime；af107727 Persist RPC fallback target observations；a30666e9 Test operator stop before and after dispatch；基于阶段二bb7d1013与父base a01c1a6。
-本批只改本worktree新增 operator.py/operator_rpc.py 及两份独立fake测试；未碰timer/C2工作树、合约树、父分支。
-验证：`python3 -m py_compile bot/liq_wsnet/operator.py bot/liq_wsnet/operator_rpc.py tests/test_liq_wsnet_operator.py tests/test_liq_wsnet_operator_rpc.py` 成功。
-验证：`pytest -q tests/test_liq_wsnet_operator.py tests/test_liq_wsnet_operator_rpc.py tests/test_liq_wsnet_cashflow.py tests/test_liq_wsnet_plan.py` → 23 passed。
-验证：`git diff --cached --check`通过；提交后`git status --short --branch`仅`## liq/l1-c3`。
-Fake覆盖包括：实际签名hash规范化、due前零发送/过窗拒发、合同CandidateAttempted发出地址及borrower/tx/block匹配、回执from/to/hash/status/费用、unknown receipt不重发/恢复闭合、LIVE_STOP前/后窗口行为、持久多EOA nonce与预算隔离。
-RPC fake覆盖：pool必须VERIFIED且chain4663、每endpoint 0<rps≤5、429只读轮换、bad method禁用、25秒模拟延迟受10秒timeout参数约束且不轮换、共享文件限速时钟门、send auth拒伪造对象、BlockRazor保持禁用。
-RH Alchemy备用要求pool配置明示RH支持与ENV URL、fallback占比目标<10%；计数跨进程持久并记录超目标事件，默认目标告警/记录而非硬拒绝，可由reviewed配置启用breaker。Feed/WebSocket未纳入。
-send路径不在CLI暴露：operator要求C1/C2/一级文件引用与sha、manifest到期/美元基准/limits、实时LIVE_STOP、完整preflight与K/budget/journal；只有同一进程prepare得到的attempt可dispatch，signature bytes不持久化。
-receipt恢复只查询已知hash，未知/超时不重签/不重发；tx outcome UNKNOWN会占用executor与event reservation，阻止复用；若send返回不确定，需手工或recover确认。
-费用：native ETH实际wei从receipt计；包含时美元报价不被伪称实际值，actual_fee_usd始终UNKNOWN_AT_INCLUSION；日美元预算按签名前最坏gas quote全额保守占用；毛/净利润保持UNKNOWN。
-RPC/SSH/公网访问=0；本轮真实key读取=0、签名/发送/广播=0。签名仅在fake测试中由内存固定测试账户产生，不输出私钥。
-现有`cli.py:280-285`仍在读key前拒绝`--real`；`safety.py:168-170`仍恒拒绝旧广播入口。新operator虽有用户运行时send adapter，但尚未接入可运行CLI/服务入口，不可称真钱发送已就绪。
-池配置未确认/文件未见，适配器没有默认URL且无VERIFIED pool会fail closed；不能据此宣称官方RPC实测或RH chain预检通过。
-BlockRazor官方材料仅说明Transaction Sending支持RH，未核实RH专属endpoint、method、auth/token header/ENV位置及5RPS；适配器继续disabled，见https://docs.blockrazor.io/transaction-submission/transaction-sending 与 https://www.blockrazor.io/support/。待一级裁决/官方证据，不把单官方RPC MVP算作完整BlockRazor+官方双路径C3。
-安全信任边界：approval/pool状态与证据hash由用户/一级提供；本地模块检查结构、hash和文件内容，但未实现Level1签名者公钥认证，也未独立验证pool配置来源；当前不能自行生成或伪造PASS输入。
-C1/C2与一级批准尚未在本报告证明；预算gas、真实owner/executor余额/nonce和runtime链上hash均未核实；真实USD报价及receipt inclusion报价时间不可推断。
-下一步：父做独立资金路径high review；父/一级提供可验证RH pool与Level1批准验证规则，接入受控用户入口并做fake/本地测试；再依序满足C1、C2、一级最终批准。用户部署/充值/启动命令仍仅保留原unsigned plan草稿，不发布真钱执行命令。
-历史阶段二彩排：Anvil 127.0.0.1:18767、chain4663；本机部署并回读owner/executorCount/executors/runtime hash成功，随后两笔0.01 ETH funding receipt=1；gas estimate 2,707,135仅Anvil值，节点已停。stdout JSON SHA-256 `2ac3e0c358ffae9a119e02560681525f47588e3b9ecababa6e2ee21dfb89c6b5`；receipts SHA-256 `ebebfe194baea1f42a651d73fb51ed81bdf374d653d9820afe8474051dfefd39`；不推断RH gas/链状态。
-unsigned计划命令：`python3 -m bot.liq_wsnet.plan --plan tests/fixtures/liq_c3_synthetic_plan.json --artifact '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-contract/liq-foundry/build/LiqWsNet.sol/LiqWsNet.json'`；只读artifact并输出OFFLINE_REVIEW_ONLY，无网络/签名/广播。
+[DONE] T-001 C3两项软件闭环冻结；C3/真钱仍NOT_READY
+
+- 分支 `liq/l1-c3`；新提交 `b685ee375a158d724a44bb37f9e491f8a2cd396f`（父 `4fbbd6ae7fa8c0f37070dccd43b5fc2a6c75d153`），工作树clean；本提交8个文件全M、无D。
+- BlockRazor路线：仅可信approval manifest显式 `route=blockrazor`、`enabled=true`、固定Ohio endpoint、token env名和绝对global ledger路径，且既有Level1 hash绑定及runtime ack有效时才构造发送器；缺项拒绝。读/预检/receipt/canonical/recovery全部经外部hash pin的官方RPC池；只将已签raw tx交Ohio BR，不自动转官方、重试或盲重发。
+- BR按同一审批global ledger以跨进程锁限1 tx/5秒；429持久指数冷却，不换区域。省略实际token；适配器协议/限流和完整start路径仅用合成token/fake opener与fake sender测。无BR现场验证。
+- 全部route共用同一journal：event K≤3、pending nonce与日native/USD预算。每event至多1次BR，余数走获批官方route（K=3即至多2次）；未知发送/receipt不释放预约、不重发同nonce。fake跨route运行 `official nonce0 → BR nonce1 → official nonce2`，预算quote累计$0.90；K=3第四次拒绝，另测同event第二次BR拒绝。BR STOP负例0 fake send。
+- `CandidateSkipped(address,bytes32)`仅从同交易/区块/区块hash、合约地址和borrower匹配的receipt topics解码；识别HEALTHY/ORACLE_REVERT等reason并产出终态 `SKIPPED`，同event禁止自动重试。收据gasUsed×effectiveGasPrice记实际native wei；USD按签名前gas上限×ETH/USD引用价保守结算预算，实际fee USD与利润仍UNKNOWN。未知reason hash仍保留原hash并标 `UNKNOWN_REASON`。
+- 成功外层receipt缺少匹配Attempted/Skipped事件时保留 `UNKNOWN` reservation/nonce（含recover路径）；canonical/reorg不明仍UNKNOWN，永不自动重发。单次CLI返回FAIL/SKIPPED后不循环重试；后续另次调用仍受稳定event_id、K与nonce账本约束。
+- 定向验证50 passed；stdout SHA256 `c921698d765b243c5fe3911a981820c01226229dfdf9d2c2fd76809887d6fd3a`：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-c3-route-skip-final-tests.stdout`；`git diff --check`、compileall通过。
+- 既有零发送彩排仍可复核：Anvil部署/原生ETH充值stdout SHA256 `fc2b5487590285befa9b6b1845b2528dcb5c8e3314c417b78c2e57c96789c7be`；完整fake start stdout SHA256 `27dcd1cd3321152b1ae657f79a78a34c77e80bd030c169e9912d11b7b83acb7f`；命令输出SHA256 `04971a927dbeac905b36fb166697fe8121039f47dd2f2e397d27b0d45fea26dd`，均在codex-t2/tmp/liq-c3-*。
+- 旧 `cli.py --real`硬拒绝保留。C1据R005通过；仍缺真实C2、独立认可pool测量/配置及用户实际审批/凭据。此次公网RPC=0、SSH=0、用户token/key读取=0、真钱发送=0；等父资金路径high复审后再合入，不能据此放行。
