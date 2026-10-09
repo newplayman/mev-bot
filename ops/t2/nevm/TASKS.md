@@ -93,3 +93,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T20:42:42.308076+00:00 | N011限定验收 | 原agy flash-medium；二级cache/计算核实 | nevm/n011-volume-cost d1cf6d81 | 六链代理PASS/报价修正 | 不增加模型；N003补三列但净覆盖比UNKNOWN |
 | 2026-10-09T20:42:42.308076+00:00 | N012-SOL严格逐笔/top20/聚类 | codex gpt-6-luna medium | nevm/n012-sol | 已派45min，21:25Z截止 | 用户N012明确agy两败升级；编码非监督；无第三审 |
 | 2026-10-09T20:42:42.308076+00:00 | N012-SUI严格逐笔/top20/聚类 | codex gpt-6-luna medium | nevm/n012-sui | 已派45min，21:25Z截止 | 用户N012明确agy两败升级；编码非监督；无第三审 |
+| 2026-10-09T20:53:59.052669+00:00 | N012-SOL限定验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n012-sol d360474c | LIMITED_ACCEPTED | 实际样本exit0；总体未知缺口保留；六链初版交一级 |
+| 2026-10-09T20:53:59.052669+00:00 | N012-SUI限定验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n012-sui 8b9da236 | LIMITED_ACCEPTED | 实际样本exit0；总体未知缺口保留；六链初版交一级 |

@@ -1,0 +1,83 @@
+{
+  "task": "N012-SOL",
+  "status": "strict_sample_candidates_accounted; not full-chain realized or reachable profit",
+  "window_utc": [
+    "2026-10-08T16:29:26+00:00",
+    "2026-10-09T16:29:24+00:00"
+  ],
+  "sampling": {
+    "target_slots": 600,
+    "population_slots": 327330,
+    "sample_plan_count": 600,
+    "observed_frozen_slots_in_window": 600,
+    "coverage_of_window_slots": 0.0018330125561360096,
+    "coverage_of_target_pct": 1.0,
+    "expansion_factor": 545.55
+  },
+  "transactions": {
+    "count": 710063,
+    "failed": 98259,
+    "version_distribution": {
+      "legacy": 475996,
+      "1": 119526,
+      "0": 114541
+    },
+    "known_dex_swap_callframes": 54986,
+    "transactions_with_at_least_two_known_successful_dex_swap_callframes": 5072,
+    "strict_cycle_candidates": 285,
+    "priced_candidates": 285,
+    "unpriced_candidates": 0,
+    "unknown_missing_counts": {
+      "non_jito_system_transfer_ambiguous": 3465,
+      "close_account_ambiguous": 3678,
+      "rent_create_ambiguous": 3611,
+      "A_transfer_outside_dex_frame": 435,
+      "A_transfer_delta_mismatch": 5
+    }
+  },
+  "strict_cycle_candidates": 285,
+  "priced_candidates": 285,
+  "unpriced_candidates": 0,
+  "sample_positive_A_delta_usd": 112.46862809506,
+  "upper_bound_usd_per_day": 61357.26005725998,
+  "trimmed_top_one_percent_usd_per_day": 32548.89050339,
+  "trim_definition": "sort priced positive candidates by asset-A USD descending; remove ceil(1% * priced-positive candidate count)",
+  "signer_clusters": 84,
+  "top_signer": {
+    "cluster": "b619EzHShebQRX7oouwUD5fUo72ai8GgcMLAHkcqfG2",
+    "candidate_txs": 6,
+    "known_priced_usd_sample": 41.903656732079995,
+    "share_of_priced_positive_usd": 0.3725808471377677
+  },
+  "program_protocol_touch_clusters": 7,
+  "top_first_swap_program_cluster": {
+    "cluster": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+    "candidate_txs": 59,
+    "known_priced_usd_sample": 67.72224701385,
+    "share_of_priced_positive_usd": 0.6021434435619704
+  },
+  "program_ownership": "UNKNOWN; frozen raw response does not establish deployed program upgrade authority; protocol-touch clusters are not self-owned bot program clusters",
+  "reachable_daily_profit": "UNKNOWN",
+  "monthly_execution_cost": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "classification": "no final N010 class; N012 estimates a strict sample upper bound only",
+  "price_cache": {
+    "sol_usdt_vwap_usd": 109.395,
+    "usdc_usdt_peg_usd": 1.0,
+    "source": "frozen N007 Binance 1h cache; only pre-existing local cache, no new network request",
+    "cache_files_sha256": {
+      "sampling_plan.json": "e509fef3282d6afda84e5da9e365350693f50d67ec8f6e7237133cbcbfefb35d",
+      "sol_usdt_1h.json.gz": "c7c009b8f93ac6d91d20a295d59d245f82cf0714de4385f701a134983a3adf84",
+      "usdc_usdt_1h.json.gz": "21bf6e805fd94676079fb1a49a6465fde9f1e774c717db3f3392968e552eb152"
+    }
+  },
+  "derived_data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n012_20261009T204000Z",
+  "derived_sha256": {
+    "summary.json": "4466a056e5a8b38931893136cd202b96b15070bcbccc57e6031f917a6cd4141d",
+    "candidates.jsonl.gz": "9e91658245d299b073b7cadc0f1916e04b19e3e2ecacbc47b44ca789c87f543f",
+    "sample_recheck.json": "695fe296f7d801c05fe640c0d39a5b330064499571db3c7ae90462837dcb77dd"
+  },
+  "report_worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n012-sol/docs/onchain-research/nevm/N012_SOL_STRICT_CN.md",
+  "script_worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n012-sol/tools/onchain_research/nevm_sol_strict_n012.py",
+  "base_head": "b370ad6ef4a803a4dc9d9dd45442aed8a7a94db1"
+}

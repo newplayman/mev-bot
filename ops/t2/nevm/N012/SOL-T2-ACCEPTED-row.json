@@ -1,0 +1,28 @@
+{
+  "chain": "SOL",
+  "status": "DETECTED_STRICT_SUBSET_ACCEPTED_OVERALL_UPPER_UNKNOWN",
+  "strict_candidate_count": 285,
+  "detected_subset_sample_usd": 112.46862809506,
+  "detected_subset_extrapolation_usd_day": 61357.26005725998,
+  "detected_subset_trim_ceil1pct_usd_day": 32548.89050339,
+  "removed_tx_count": 3,
+  "signer_clusters": 84,
+  "top1_signer_usd_share": 0.3725808471377677,
+  "top1_signer_tx_share": 0.021052631578947368,
+  "protocol_touch_clusters": 7,
+  "top1_first_dex_usd_share": 0.6021434435619704,
+  "top1_first_dex_tx_share": 0.20701754385964913,
+  "self_owned_program_clusters": "UNKNOWN",
+  "overall_cycle_upper_usd_day": "UNKNOWN",
+  "excluded_unknown_scope": {
+    "non_jito_system_transfer_ambiguous": 3465,
+    "close_account_ambiguous": 3678,
+    "rent_create_ambiguous": 3611,
+    "A_transfer_outside_dex_frame": 435,
+    "A_transfer_delta_mismatch": 5
+  },
+  "attainable_net_day_usd": "UNKNOWN",
+  "classification": "低成本待命",
+  "classification_status": "PRELIMINARY_DESKTOP_RECOMMENDATION_PENDING_LEVEL1",
+  "source_sha": "d360474cc8e7cf88c7f770b52aa46dca3be579e0"
+}

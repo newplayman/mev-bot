@@ -1,0 +1,8 @@
+exit_code=0
+{
+  "assertions": "PASS",
+  "sample_count": 3,
+  "known_dex_positive_examples": 0,
+  "helper_negative_control": "PASS",
+  "output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n012_20261009T204300Z/t2_sample_verification.json"
+}

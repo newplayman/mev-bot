@@ -1,0 +1,16 @@
+[DONE] N012两链限定验收，六链初版总表已提交一级裁决
+- SOL源d360474cc8e7cf88c7f770b52aa46dca3be579e0；SUI源8b9da2365f4fcb8e5ac7b52fd4cee3baf6dfb326；均clean。
+- SOL实际3raw复跑exit0：A out/in/net原始整数、sender、DEX>=2、中间净额及SHA均PASS。
+- SOL285逐笔金额/权重/去最大3笔/84signer聚类top1已实际对账；样本112.468628USD。
+- 检出子集外推61357.26/day；去3笔32548.89/day；不能当含未知归因项的总体上界。
+- signer top1金额37.2581%/6笔(2.1053%)；首次DEX触碰7簇top1金额60.2143%/59笔(20.7018%)；自有程序UNKNOWN。
+- SOL top20浏览器/rawSHA/路径已在报告及全量JSONL；未合入三级修改的旧N003行。
+- SUI实际3原始反证/UNKNOWN样本及helper负例复跑exit0，3项derivedSHA MATCH。
+- SUI已证直接0仅空集合；2借贷包身份/本金UNKNOWN，575commands缺失，总上界/去1%/簇UNKNOWN。
+- 两诊断样本0.091283/day只局部；没有正候选不能制造top20或总体0。
+- 冻结SUI 2500/377772、65903tx；74fallback页已由执行器按manifest核对，无新采。
+- 已选择性合入5个自有工具/文档，加二级限定解释；六链初版在N003_CENSUS_CN.md。
+- N011双代理倍率/公开报价已在表；可达净利/总执行费/净覆盖比仍UNKNOWN，不拿候选额作可达利润。
+- STRK按N012一级待命不追加投入；其余待命为已有机器低频观察桌面初判，交一级终裁。
+- 待裁缺口：SUI未知包/commands、SOL未知归因范围、自有程序归属、免费档现实可达净利/设施负载。
+- 全只读无交易/钱包/资金/注册付费/RH/节点动作；两任务已完成，不再加模型或轮询。
