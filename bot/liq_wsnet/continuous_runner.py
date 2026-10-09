@@ -481,17 +481,51 @@ class ContinuousRunner:
             state = heartbeat.get("source_state")
             if isinstance(state, dict):
                 self.source.restore_state(state)
-            self._failure_streak = int(heartbeat.get("consecutive_failures", 0))
-            if heartbeat.get("stopped") is True:
-                self._stopped = True
-        if any(row.get("phase") == "RUNNER_STOPPED" for row in rows):
-            self._stopped = True
+        self._failure_streak = 0
+        terminal_receipts: set[str] = set()
+        deterministic_failures: set[tuple[str, str, str, str]] = set()
         for row in rows:
-            if row.get("phase") == "RUNNER_EVENT_SEEN":
+            phase = row.get("phase")
+            if phase == "RUNNER_HEARTBEAT":
+                value = row.get("consecutive_failures", 0)
+                if type(value) is not int or value < 0:
+                    raise RunnerInputError("journal runner failure checkpoint is malformed")
+                self._failure_streak = value
+                if row.get("stopped") is True:
+                    self._stopped = True
+            elif phase == "RECEIPT":
+                attempt_id = str(row.get("attempt_id", ""))
+                outcome = row.get("liquidation_outcome")
+                if attempt_id and attempt_id not in terminal_receipts:
+                    terminal_receipts.add(attempt_id)
+                    self._reconciled_terminal_attempts.add(attempt_id)
+                    if outcome == "FAIL":
+                        self._failure_streak += 1
+                    elif outcome == "SUCCESS":
+                        self._failure_streak = 0
+                    # SKIPPED is terminal but neither a failure nor profitable success.
+            elif phase == "RUNNER_EVENT_SEEN":
                 executor = str(row.get("executor", "")).lower()
                 event_id = row.get("event_id")
                 if isinstance(event_id, str) and executor:
                     self._seen.add((event_id, executor))
+                status = str(row.get("status", ""))
+                if status in {"PREFLIGHT_FAILED", "PREPARE_FAILED", "PREFLIGHT_WINDOW_MISSED",
+                              "MISSED_PRESIGN_WINDOW", "DISPATCH_WINDOW_MISSED", "DISPATCH_FAILED"}:
+                    identity = (str(event_id or ""), executor, status,
+                                str(row.get("candidate_sha256", "")))
+                    if identity not in deterministic_failures:
+                        deterministic_failures.add(identity)
+                        self._failure_streak += 1
+            elif phase == "RUNNER_STOPPED":
+                self._stopped = True
+        if self._failure_streak >= self.policy.max_consecutive_failures:
+            if not self._stopped:
+                self._append("RUNNER_STOPPED", reason="restored_consecutive_failures_limit",
+                             failures=self._failure_streak)
+            self._stopped = True
+        elif heartbeat is not None and heartbeat.get("stopped") is True:
+            self._stopped = True
 
     def _append(self, phase: str, *, event_id: str = "", **fields: Any) -> None:
         self.journal.append_runner_record({"phase": phase, "event_id": event_id,
@@ -688,6 +722,10 @@ class ContinuousRunner:
             except Exception as exc:
                 item.preflight = None
                 item.terminal = True
+                self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                             executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                             status="PREPARE_FAILED", error_type=type(exc).__name__,
+                             candidate_sha256=item.candidate.candidate_sha256)
                 self._record_failure(type(exc).__name__, item.candidate.event_id)
 
     def _make_executor(self):
@@ -732,6 +770,11 @@ class ContinuousRunner:
                 continue
             if (now_ns - item.host_due_ns) / 1_000_000 > self.policy.max_send_lateness_ms:
                 item.terminal = True
+                self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                             executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                             status="DISPATCH_WINDOW_MISSED",
+                             candidate_sha256=item.candidate.candidate_sha256)
+                self._seen.add((item.candidate.event_id, item.executor))
                 self._record_failure("dispatch_due_lateness", item.candidate.event_id)
                 continue
             item.dispatch_future = self._make_executor().submit(
@@ -754,6 +797,10 @@ class ContinuousRunner:
                     self.send_outcomes_unknown += 1
                     # Core locks the attempt and nonce; an unknown result never authorizes a resend.
                 else:
+                    self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                                 executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                                 status="DISPATCH_FAILED", result_status=str(item.result.get("status", ""))[:80],
+                                 candidate_sha256=item.candidate.candidate_sha256)
                     self._record_failure(str(item.result.get("status")), item.candidate.event_id)
             except Exception as exc:
                 # A pacing-window/source guard cancellation is proven zero-I/O by core.

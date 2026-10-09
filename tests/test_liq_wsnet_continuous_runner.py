@@ -478,3 +478,38 @@ def test_material_request_change_after_preflight_never_repreflights_or_signs(tmp
         assert not operator.prepared and not operator.cancelled
     finally:
         runner.close()
+
+
+def test_canonical_failure_streak_survives_runner_restart(tmp_path):
+    now = 1005.0
+    policy, _ = _inputs(tmp_path, now)
+    operator = _Operator(tmp_path, policy)
+
+    def make_runner():
+        return ContinuousRunner(operators_by_route={"official_rpc": operator},
+            signer_loaders={EXECUTOR: lambda: object()}, source=T8JsonlCandidateSource(policy, clock=lambda: now),
+            journal=operator.journal,
+            clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+            live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
+            wall_time_ns=lambda: int(now * 1e9))
+
+    first = make_runner()
+    first._heartbeat(force=True)  # crash checkpoint just before the first canonical fail
+    first.close()
+    operator.journal.rows.extend([
+        {"phase": "RECEIPT", "attempt_id": "restart-a", "liquidation_outcome": "FAIL"},
+        {"phase": "RECEIPT", "attempt_id": "restart-b", "liquidation_outcome": "FAIL"},
+    ])
+    second = make_runner()
+    try:
+        assert second._failure_streak == 2 and not second._stopped
+    finally:
+        second.close()
+    operator.journal.rows.append(
+        {"phase": "RECEIPT", "attempt_id": "restart-c", "liquidation_outcome": "FAIL"})
+    third = make_runner()
+    try:
+        assert third._failure_streak == 3 and third._stopped
+        assert any(row.get("phase") == "RUNNER_STOPPED" for row in operator.journal.rows)
+    finally:
+        third.close()
