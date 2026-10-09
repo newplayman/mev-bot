@@ -2,6 +2,7 @@
 """Streaming, disk-backed analyzer for a completed G-002b candidate-token scan."""
 from __future__ import annotations
 import argparse
+import bisect
 import datetime as dt
 import gzip
 import json
@@ -113,6 +114,15 @@ def price_metadata_from_data(quote_data: Dict[str, Any]) -> Tuple[Dict[str, str]
     return symbols, decimals, prices
 
 
+def validate_daily_ranges(ranges: List[Dict[str, Any]], start: int, end: int) -> bool:
+    cursor = start
+    for row in sorted(ranges, key=lambda r: int(r["from_block"])):
+        if int(row["from_block"]) != cursor or int(row["to_block"]) < cursor:
+            return False
+        cursor = int(row["to_block"]) + 1
+    return cursor == end + 1
+
+
 def _apply_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
     cur = conn.cursor()
     def big_add(a, b): return str(int(a or 0) + int(b or 0))
@@ -132,8 +142,22 @@ def _apply_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str], Dict[st
     conn.commit()
 
 
+def _apply_day_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str, str], Dict[str, Any]]) -> None:
+    cur = conn.cursor()
+    conn.create_function("big_add", 2, lambda a, b: str(int(a or 0) + int(b or 0)))
+    for (day, token, address), row in deltas.items():
+        cur.execute("""INSERT INTO asset_day_net(day,token,address,delta,gross_in,gross_out) VALUES(?,?,?,?,?,?)
+                      ON CONFLICT(day,token,address) DO UPDATE SET
+                      delta=big_add(asset_day_net.delta,excluded.delta),
+                      gross_in=big_add(asset_day_net.gross_in,excluded.gross_in),
+                      gross_out=big_add(asset_day_net.gross_out,excluded.gross_out)""",
+                    (day, token, address, str(row["delta"]), str(row["gross_in"]), str(row["gross_out"])))
+    conn.commit()
+
+
 def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
-            event_dir: Path | None = None, price_file: Path | None = None) -> Dict[str, Any]:
+            event_dir: Path | None = None, price_file: Path | None = None,
+            daily_boundaries_file: Path | None = None) -> Dict[str, Any]:
     window = json.loads((run_dir / "window.json").read_text())
     token_meta = json.loads((run_dir / "tokens.json").read_text())
     token_scope = {str(address).lower() for address in token_meta["addresses"]}
@@ -159,11 +183,20 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
     covered_blocks = sum(max(0, min(hi, head_block) - max(lo, start_block) + 1) for lo, hi in merged_coverage)
     total_blocks = head_block - start_block + 1
     full_window_complete = covered_blocks == total_blocks and not gaps
+    daily_data = json.loads(daily_boundaries_file.read_text()) if daily_boundaries_file else {}
+    if daily_boundaries_file and daily_data.get("source_window") != window:
+        raise ValueError("daily boundary source window differs from frozen scan")
+    daily_ranges = daily_data.get("daily_block_ranges", [])
+    daily_partition_complete = bool(daily_ranges) and validate_daily_ranges(daily_ranges, start_block, head_block)
+    if daily_boundaries_file and not daily_partition_complete:
+        raise ValueError("daily UTC ranges do not form a complete contiguous frozen-window partition")
+    daily_starts = [int(row["from_block"]) for row in daily_ranges]
     out_dir.mkdir(parents=True, exist_ok=False)
     db = sqlite3.connect(out_dir / "balances.sqlite3")
     db.execute("CREATE TABLE asset_net(token TEXT,address TEXT,delta TEXT,gross_in TEXT,gross_out TEXT,sample_amount TEXT,sample_tx TEXT,PRIMARY KEY(token,address))")
+    db.execute("CREATE TABLE asset_day_net(day TEXT,token TEXT,address TEXT,delta TEXT,gross_in TEXT,gross_out TEXT,PRIMARY KEY(day,token,address))")
     db.execute("CREATE TABLE log_keys(block_hash TEXT NOT NULL,log_index INTEGER NOT NULL,PRIMARY KEY(block_hash,log_index)) WITHOUT ROWID")
-    db.execute("CREATE TEMP TABLE stage(block_hash TEXT,log_index INTEGER,token TEXT,src TEXT,dst TEXT,amount TEXT,tx_hash TEXT,PRIMARY KEY(block_hash,log_index)) WITHOUT ROWID")
+    db.execute("CREATE TEMP TABLE stage(block_number INTEGER,block_hash TEXT,log_index INTEGER,token TEXT,src TEXT,dst TEXT,amount TEXT,tx_hash TEXT,PRIMARY KEY(block_hash,log_index)) WITHOUT ROWID")
     db.commit()
     logs_count = 0
     for record, pieces in selected:
@@ -187,14 +220,15 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
             src, dst = "0x" + topics[1][-40:].lower(), "0x" + topics[2][-40:].lower()
             amount = as_int(log["data"])
             tx_hash = log["transactionHash"].lower()
-            staged.append((str(log["blockHash"]).lower(), as_int(log["logIndex"]), token, src, dst, str(amount), tx_hash))
+            staged.append((block, str(log["blockHash"]).lower(), as_int(log["logIndex"]), token, src, dst, str(amount), tx_hash))
         cur = db.cursor()
         cur.execute("DELETE FROM stage")
-        cur.executemany("INSERT OR IGNORE INTO stage VALUES(?,?,?,?,?,?,?)", staged)
-        fresh = cur.execute("SELECT s.block_hash,s.log_index,s.token,s.src,s.dst,s.amount,s.tx_hash FROM stage s LEFT JOIN log_keys k ON k.block_hash=s.block_hash AND k.log_index=s.log_index WHERE k.block_hash IS NULL").fetchall()
+        cur.executemany("INSERT OR IGNORE INTO stage VALUES(?,?,?,?,?,?,?,?)", staged)
+        fresh = cur.execute("SELECT s.block_number,s.block_hash,s.log_index,s.token,s.src,s.dst,s.amount,s.tx_hash FROM stage s LEFT JOIN log_keys k ON k.block_hash=s.block_hash AND k.log_index=s.log_index WHERE k.block_hash IS NULL").fetchall()
         cur.execute("INSERT OR IGNORE INTO log_keys SELECT block_hash,log_index FROM stage")
         local: Dict[Tuple[str, str], Dict[str, Any]] = {}
-        for _block_hash, _log_index, token, src, dst, amount_raw, tx_hash in fresh:
+        local_days: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        for block, _block_hash, _log_index, token, src, dst, amount_raw, tx_hash in fresh:
             amount = int(amount_raw)
             logs_count += 1
             if src != ZERO:
@@ -207,7 +241,18 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                 row["gross_in"] += amount
                 if amount > row["sample_amount"]:
                     row["sample_amount"], row["sample_tx"] = amount, tx_hash
+            if daily_starts:
+                day_idx = bisect.bisect_right(daily_starts, block) - 1
+                if day_idx >= 0 and block <= int(daily_ranges[day_idx]["to_block"]):
+                    day = str(daily_ranges[day_idx]["utc_date"])
+                    if src != ZERO:
+                        drow = local_days.setdefault((day, token, src), {"delta": 0, "gross_in": 0, "gross_out": 0})
+                        drow["delta"] -= amount; drow["gross_out"] += amount
+                    if dst != ZERO:
+                        drow = local_days.setdefault((day, token, dst), {"delta": 0, "gross_in": 0, "gross_out": 0})
+                        drow["delta"] += amount; drow["gross_in"] += amount
         _apply_chunk(db, local)
+        if local_days: _apply_day_chunk(db, local_days)
     symbols, decimals = {}, {}
     if decimals_file is not None:
         evidence = json.loads(decimals_file.read_text())
@@ -262,6 +307,39 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
         item["address_is_observed_morpho_liquidation_caller"] = item["address"] in morpho_callers
     usd_rank = sorted((r for r in by_address.values() if r["priceable_transfer_delta_usd_snapshot"] > 0),
                       key=lambda r: r["priceable_transfer_delta_usd_snapshot"], reverse=True)[:20]
+    daily_rows = []
+    if daily_ranges and usd_rank:
+        ranked_addresses = [r["address"] for r in usd_rank]
+        placeholders = ",".join("?" for _ in ranked_addresses)
+        query = f"SELECT day,token,address,delta,gross_in,gross_out FROM asset_day_net WHERE address IN ({placeholders}) ORDER BY address,day,token"
+        address_days: Dict[str, Dict[str, Any]] = {a: {} for a in ranked_addresses}
+        for day, token, address, delta, gross_in, gross_out in db.execute(query, ranked_addresses):
+            rec = address_days[address].setdefault(day, {"active": False, "signed_token_deltas": {}, "priceable_usd_delta_snapshot": Decimal(0), "unpriced_assets": []})
+            rec["active"] = rec["active"] or int(gross_in) > 0 or int(gross_out) > 0
+            token_decimals = decimals.get(token); quote = prices.get(token)
+            net_units = Decimal(delta) / Decimal(10 ** token_decimals) if token_decimals is not None else None
+            usd_value = net_units * Decimal(str(quote["price_usd"])) if quote and net_units is not None else None
+            rec["signed_token_deltas"][token] = {"symbol": symbols.get(token, "UNKNOWN"), "net_raw": delta,
+                "net_units": str(net_units) if net_units is not None else None,
+                "gross_in_raw": gross_in, "gross_out_raw": gross_out,
+                "price_usd_snapshot": quote.get("price_usd") if quote else None,
+                "quote_state_utc": quote.get("quote_state_utc") if quote else None,
+                "usd_delta_snapshot": str(usd_value) if usd_value is not None else None}
+            if usd_value is not None: rec["priceable_usd_delta_snapshot"] += usd_value
+            else: rec["unpriced_assets"].append(token)
+        for rank, row in enumerate(usd_rank, 1):
+            days = []
+            for day in sorted(address_days[row["address"]]):
+                entry = address_days[row["address"]][day]
+                value = entry["priceable_usd_delta_snapshot"]
+                days.append({"utc_date": day, "active": entry["active"],
+                             "signed_token_deltas": entry["signed_token_deltas"],
+                             "priceable_usd_delta_snapshot": str(value),
+                             "unpriced_assets": sorted(set(entry["unpriced_assets"]))})
+            daily_rows.append({"rank": rank, "address": row["address"], "daily": days,
+                               "active_days": sum(x["active"] for x in days),
+                               "positive_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) > 0 for x in days),
+                               "negative_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) < 0 for x in days)})
     for item in by_address.values():
         item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     for item in usd_rank:
@@ -274,6 +352,10 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                "transfer_logs_analyzed": logs_count, "distinct_nonzero_delta_addresses_per_token": participants,
                "decimals_evidence_file": str(decimals_file) if decimals_file else None,
                "price_evidence_file": str(price_file) if price_file else None,
+               "daily_boundary_evidence_file": str(daily_boundaries_file) if daily_boundaries_file else None,
+               "daily_flow_time_basis": "actual UTC midnight block-header boundaries" if daily_boundaries_file else "UNKNOWN; not computed",
+               "daily_partition_complete": daily_partition_complete,
+               "daily_top20_signed_flow": daily_rows,
                "ranking_basis": "partial cross-asset Top20 by priceable net Transfer delta at each token's latest Morpho market-state quote; unpriced legs omitted and ranking is incomplete, not profit",
                "price_valuation_semantics": "USD value of seven-day net Transfer delta at latest returned Morpho market state priceUsd per token; not historical per-transfer valuation, omits unpriced token legs and all gas/cost basis/liabilities",
                "cashflow_causality_limit": "address overlap with a Liquidate caller is descriptive only; no tx-level attribution of any net transfer delta to liquidation proceeds is inferred",
@@ -295,10 +377,12 @@ def main():
     ap.add_argument("--decimals-file")
     ap.add_argument("--event-dir")
     ap.add_argument("--price-file")
+    ap.add_argument("--daily-boundaries-file")
     args = ap.parse_args()
     result = analyze(Path(args.run_dir), Path(args.out_dir), Path(args.decimals_file) if args.decimals_file else None,
                      Path(args.event_dir) if args.event_dir else None,
-                     Path(args.price_file) if args.price_file else None)
+                     Path(args.price_file) if args.price_file else None,
+                     Path(args.daily_boundaries_file) if args.daily_boundaries_file else None)
     print(json.dumps({"analyzed_logs": result["transfer_logs_analyzed"], "tokens_with_positive_net_delta": len(result["per_token_top20_positive_net_transfer_delta"]),
                       "successful_leaf_files": result["successful_leaf_files"], "output": str(Path(args.out_dir) / "analysis.json")}, sort_keys=True))
 

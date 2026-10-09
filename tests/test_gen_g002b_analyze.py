@@ -1,4 +1,4 @@
-from tools.onchain_research.gen_g002b_analyze import owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data
+from tools.onchain_research.gen_g002b_analyze import owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data, validate_daily_ranges
 
 
 def test_overlapping_resume_ranges_are_owned_once():
@@ -50,3 +50,10 @@ def test_price_metadata_is_address_keyed_and_missing_values_stay_unknown():
     assert symbols == {"0x"+"1"*40: "SAME"}
     assert decimals == {"0x"+"1"*40: 6}
     assert set(prices) == {"0x"+"1"*40}
+
+
+def test_daily_partition_requires_exact_complete_block_coverage():
+    ranges = [{"from_block": 10, "to_block": 14}, {"from_block": 15, "to_block": 20}]
+    assert validate_daily_ranges(ranges, 10, 20)
+    assert not validate_daily_ranges([ranges[0], {"from_block": 16, "to_block": 20}], 10, 20)
+    assert not validate_daily_ranges(ranges, 9, 20)
