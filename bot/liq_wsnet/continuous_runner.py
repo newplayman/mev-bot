@@ -544,7 +544,11 @@ class ContinuousRunner:
                     # Refresh raw request and position provenance from the latest adapter row.
                     scheduled.candidate = candidate
                     scheduled.host_due_ns = host_due_ns
-                elif scheduled.candidate.candidate_sha256 != candidate.candidate_sha256:
+                elif (scheduled.candidate.candidate_sha256 != candidate.candidate_sha256
+                      and scheduled.dispatch_future is None):
+                    # Cancel only a known-unsent reservation. If dispatch has entered its
+                    # route pacing wait, leave ownership to the core's adjacent pre-send
+                    # digest guard; cancelling here would race SEND_STARTED/reservation pop.
                     scheduled.operator.cancel_prepared(scheduled.prepared, "candidate source digest changed")
                     scheduled.prepared = None
                     scheduled.terminal = True
@@ -552,6 +556,10 @@ class ContinuousRunner:
                                  route=scheduled.route, offset_ms=scheduled.offset_ms,
                                  status="CANCELLED_SOURCE_CHANGED",
                                  candidate_sha256=candidate.candidate_sha256)
+                elif scheduled.candidate.candidate_sha256 != candidate.candidate_sha256:
+                    # A live dispatch future is responsible for the final no-I/O source
+                    # check after pacing; do not mutate or release its prepared object.
+                    continue
                 else:
                     # Keep current validated block provenance while preserving the already
                     # prepared economic request and due time.

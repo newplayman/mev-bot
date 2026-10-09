@@ -271,3 +271,31 @@ def test_source_pid_is_manifest_pinned_not_a_frozen_observation_pid(tmp_path):
     assert configured.approval_binding()["expected_source_pid"] == 31415
     configured.source_heartbeat_path.write_text(json.dumps({"pid": 31415, "t": 1005.0}))
     assert len(T8JsonlCandidateSource(configured, clock=lambda: 1005.0).poll()) == 1
+
+
+def test_source_change_during_dispatch_future_does_not_race_cancel(tmp_path):
+    now = [1005.0]
+    policy, _ = _inputs(tmp_path, now[0])
+    source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
+    operator = _Operator(tmp_path, policy)
+    runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
+        signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
+        wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
+    try:
+        runner.tick()
+        item = next(iter(runner._scheduled.values()))
+        active_dispatch = Future()  # models a route gate wait already owned by core
+        item.dispatch_future = active_dispatch
+        now[0] = 1006.0
+        _append_fresh_call(policy, now[0], block_number=1000, block_hash="0x" + "77" * 32,
+                           repaid_shares=123457)
+        runner.tick()
+        assert not operator.cancelled
+        assert item.prepared is operator.prepared[0]
+        assert not item.terminal
+        with pytest.raises(RunnerInputError, match="digest differs"):
+            runner._assert_candidate_current(item)
+    finally:
+        runner.close()
