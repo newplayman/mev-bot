@@ -85,7 +85,10 @@ class FakeRpcTransport(BaseTransport):
 
     def latest_block_metadata(self) -> Dict[str, Any]:
         self.call_count += 1
-        return {"number": self.current_block, "hash": "0x" + format(self.current_block, "064x"), "timestamp": int(time.time())}
+        number = self.current_block
+        block_hash = "0x" + format(number, "064x")
+        timestamp = int(time.time())
+        return {"number": number, "hash": block_hash, "timestamp": timestamp, "raw": {"number": hex(number), "hash": block_hash, "timestamp": hex(timestamp)}}
 
     def eth_gas_price_wei(self) -> int:
         self.call_count += 1
@@ -195,7 +198,7 @@ class RealHttpJsonRpcTransport(BaseTransport):
         block = self._post("eth_getBlockByNumber", ["latest", False])
         if not isinstance(block, dict) or not block.get("number") or not block.get("hash") or not block.get("timestamp"):
             raise RuntimeError("RPC_ERROR_INVALID_BLOCK_METADATA")
-        return {"number": int(block["number"], 16), "hash": block["hash"], "timestamp": int(block["timestamp"], 16)}
+        return {"number": int(block["number"], 16), "hash": block["hash"], "timestamp": int(block["timestamp"], 16), "raw": block}
 
     def eth_gas_price_wei(self) -> int:
         result = self._post("eth_gasPrice", [])
@@ -497,6 +500,8 @@ class SlowArbShadowPoller:
                     "block_hash": self.latest_block_hash, "block_timestamp": self.latest_block_timestamp,
                     "block_request": {"request_time": block_requested_at, "return_time": block_returned_at, "latency_seconds": block_returned_at - block_requested_at},
                     "gas_price_request": gas_timing, "gas_price_wei": gas_price_wei,
+                    "raw_gas_price_response": hex(gas_price_wei) if gas_price_wei is not None else None,
+                    "raw_block_response": block_meta.get("raw"),
                     "loop": self.loop_count, "transport": self.transport.get_transport_tag(),
                     "eligible_positive_count": len(positive_quotes), "eligible_positive_quotes": positive_quotes,
                     "gross_positive_count": len(gross_positive_quotes), "gross_positive_quotes": gross_positive_quotes,
