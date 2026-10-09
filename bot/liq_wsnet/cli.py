@@ -57,6 +57,7 @@ def finish_pending(key: tuple[str, int], event: dict[str, Any], plan: dict[str, 
                                "phase": "terminal", "terminal": True,
                                "mode": "SIMULATED", "status": status,
                                "reason": reason, "dispatch": "DISABLED"})
+    guard.release_reservation(attempt_key(event["event_id"], int(plan["attempt"])))
     if outcome:
         guard.record_outcome(outcome)
     pending.pop(key, None)
@@ -69,10 +70,11 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
     for serialized in guard.pending_attempts.values():
         event, plan, due = serialized["event"], serialized["plan"], float(serialized["due"])
         pending[(event["event_id"], int(plan["attempt"]))] = (event, plan, due)
-    if not events_path.exists():
+    if not events_path.exists() and not guard.reservation_records:
         return pending
-    terminal, intents, simulations = set(), set(), {}
-    for line in events_path.read_text(encoding="utf-8").splitlines():
+    terminal, intents, dispatches, simulations = set(), set(), set(), {}
+    event_lines = events_path.read_text(encoding="utf-8").splitlines() if events_path.exists() else []
+    for line in event_lines:
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
@@ -91,11 +93,17 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
                 simulations[key] = {"recovered_category": "UNKNOWN"}
         elif row.get("phase") in {"signing", "intent"}:
             intents.add(key)
+        elif row.get("phase") == "would_dispatch":
+            dispatches.add(key)
         elif row.get("phase") == "simulation":
             simulations[key] = row
     changed = False
     for key, (event, plan, _due) in list(pending.items()):
         if key in terminal:
+            if key in dispatches:
+                guard.commit_reservation(attempt_key(*key))
+            else:
+                guard.release_reservation(attempt_key(*key))
             guard.record_outcome(simulations.get(key, {}).get("recovered_category", "UNKNOWN"))
             pending.pop(key)
             guard.pending_attempts.pop(attempt_key(*key), None)
@@ -104,12 +112,27 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
             sim = simulations.get(key)
             status = sim.get("simulation_result") if sim else "UNKNOWN_RECOVERED_AFTER_INTENT"
             outcome = "KNOWN_FAILURE" if status == "REVERT" else "UNKNOWN"
+            if key in dispatches:
+                guard.commit_reservation(attempt_key(*key))
+            else:
+                guard.release_reservation(attempt_key(*key))
             append_jsonl(events_path, {"event_id": key[0], "attempt": key[1],
                                        "phase": "terminal", "terminal": True,
                                        "mode": "SIMULATED", "status": status,
                                        "reason": "recovered unfinished intent; never replayed",
                                        "dispatch": "DISABLED"})
             guard.record_outcome(outcome)
+            pending.pop(key)
+            guard.pending_attempts.pop(attempt_key(*key), None)
+            changed = True
+        elif attempt_key(key[0], key[1]) in guard.reservation_records:
+            guard.release_reservation(attempt_key(key[0], key[1]))
+            append_jsonl(events_path, {"event_id": key[0], "attempt": key[1],
+                                       "phase": "terminal", "terminal": True,
+                                       "mode": "SIMULATED", "status": "RECOVERED_BEFORE_SIGNING",
+                                       "reason": "reserved attempt has no durable signing marker",
+                                       "dispatch": "DISABLED"})
+            guard.record_outcome("SKIPPED")
             pending.pop(key)
             guard.pending_attempts.pop(attempt_key(*key), None)
             changed = True
@@ -222,8 +245,9 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     if time.time() - quote_epoch > config.quote_max_age_seconds:
         raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
     guard.authorize_attempt(event["event_id"])
+    reservation_id = attempt_key(event["event_id"], int(plan["attempt"]))
     guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
-                                 budget_basis=budget_basis)
+                                 budget_basis=budget_basis, reservation_id=reservation_id)
     nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce), signer.address)
     if state_path is not None:
         guard.save(state_path)
@@ -297,30 +321,64 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
 
 
 def simulate_prepared(prepared: dict[str, Any], config: TimerConfig,
-                      simulator: EthCallOnly, events_path: Path) -> str:
-    """At due time, recheck stop/freshness and make only a read-only eth_call."""
+                      simulator: EthCallOnly, events_path: Path,
+                      guard: Guard | None = None, state_path: Path | None = None,
+                      max_lateness_ms: float = 250.0) -> str:
+    """At due time, check timing after shared RPC admission, then make read-only eth_call."""
     check_live_stop(config.live_stop)
-    spec = prepared["call_spec"]
     quote_epoch = float(prepared["quote_epoch"])
     if time.time() - quote_epoch > config.quote_max_age_seconds:
         raise SafetyStop("gas/ETH quote expired before scheduled simulation")
     event = prepared["event"]
     plan = prepared["plan"]
     transaction = prepared["intent"]
-    would_dispatch_ns = time.time_ns()
-    append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
-        "phase": "would_dispatch", "mode": "SIMULATED", "dispatch": "DISABLED",
-        "would_dispatch_ns": would_dispatch_ns, "signed_tx_hash": prepared["tx_hash"]})
-    result = simulator.call({"from": prepared["record"]["from"], "to": transaction["to"],
-                             "gas": hex(transaction["gas_limit"]), "value": "0x0",
-                             "data": transaction["data"]},
-                            block=prepared["block_selector"],
-                            state_override=config.simulation_state_override)
+    due = float(prepared["record"]["scheduled_due_ns"]) / 1e9
+    marker: dict[str, int] = {}
+
+    def mark_ready() -> None:
+        check_live_stop(config.live_stop)
+        if time.time() - quote_epoch > config.quote_max_age_seconds:
+            raise SafetyStop("gas/ETH quote expired before scheduled simulation")
+        now = time.time()
+        if now < due:
+            raise SafetyStop("scheduled simulation reached RPC admission before due time")
+        if is_stale_schedule(now, due, max_lateness_ms):
+            raise SafetyStop("past maximum lateness after shared RPC admission")
+        would_dispatch_ns = time.time_ns()
+        append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+            "phase": "would_dispatch", "mode": "SIMULATED", "dispatch": "DISABLED",
+            "would_dispatch_ns": would_dispatch_ns, "scheduled_due_ns": int(due * 1e9),
+            "signed_tx_hash": prepared["tx_hash"]})
+        if guard is not None:
+            guard.commit_reservation(attempt_key(event["event_id"], int(plan["attempt"])))
+            if state_path is not None:
+                guard.save(state_path)
+        marker["would_dispatch_ns"] = would_dispatch_ns
+
+    try:
+        result = simulator.call({"from": prepared["record"]["from"], "to": transaction["to"],
+                                 "gas": hex(transaction["gas_limit"]), "value": "0x0",
+                                 "data": transaction["data"]},
+                                block=prepared["block_selector"],
+                                state_override=config.simulation_state_override,
+                                before_request=mark_ready)
+    except SimulationError as exc:
+        append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+            "phase": "simulation_error", "mode": "SIMULATED", "error_type": type(exc).__name__,
+            "simulation_request_started_ns": simulator.last_request_started_ns,
+            "simulation_response_received_ns": simulator.last_response_received_ns,
+            "would_dispatch_ns": marker.get("would_dispatch_ns"), "dispatch": "DISABLED"})
+        raise
+    if not marker:
+        raise SafetyStop("simulation transport did not confirm RPC admission marker")
     append_jsonl(events_path, {"event_id": event["event_id"],
         "attempt": plan["attempt"], "phase": "simulation", "mode": "SIMULATED",
         "simulation_result": result["status"], "rpc_result": result, "call_count": 1,
         "simulation_from": prepared["record"]["from"], "signed_tx_hash": prepared["tx_hash"],
-        "would_dispatch_ns": would_dispatch_ns, "dispatch": "DISABLED"})
+        "would_dispatch_ns": marker["would_dispatch_ns"],
+        "simulation_request_started_ns": simulator.last_request_started_ns,
+        "simulation_response_received_ns": simulator.last_response_received_ns,
+        "dispatch": "DISABLED"})
     return result["status"]
 
 
@@ -468,7 +526,7 @@ def run(args: argparse.Namespace) -> int:
                 if simulator is None:
                     result = "NOT_RUN_OFFLINE"
                 else:
-                    result = simulate_prepared(prepared, config, simulator, args.events)
+                    result = simulate_prepared(prepared, config, simulator, args.events, guard, args.guard_state, args.max_lateness_ms)
                 category = "KNOWN_FAILURE" if result == "REVERT" else "UNKNOWN"
                 finish_pending(key, event, plan, result, None, pending, guard, args, category)
                 prepared_attempts.pop(key, None)
@@ -490,6 +548,10 @@ def run(args: argparse.Namespace) -> int:
                                       "clock_offset_ms": config.wall_clock_offset_ms,
                                       "paper_budget_basis": guard.budget_basis_by_day.get(
                                           datetime.now(timezone.utc).date().isoformat(), "UNSPENT"),
+                                      "paper_reserved_usd": guard.paper_reserved_by_day.get(
+                                          datetime.now(timezone.utc).date().isoformat(), 0.0),
+                                      "hypothetical_committed_upper_bound_usd": guard.hypothetical_committed_upper_bound_by_day.get(
+                                          datetime.now(timezone.utc).date().isoformat(), 0.0),
                                       "known_failures": guard.known_failures,
                                       "unknown_outcomes": guard.unknown_outcomes,
                                       "skipped_attempts": guard.skipped_attempts,
@@ -527,7 +589,7 @@ def main() -> int:
     p.add_argument("--failure-limit", type=int, default=3)
     p.add_argument("--nonce-accounts", type=int, choices=(1, 2, 3), default=1)
     p.add_argument("--clock-offset-ms", type=float, default=0.0)
-    p.add_argument("--rpc-budget-rps", type=float, default=0.3)
+    p.add_argument("--rpc-budget-rps", type=float, default=1.5)
     p.add_argument("--first-send-offset-ms", type=float, default=0.0)
     p.add_argument("--retry-delays-ms", default="100,200,300")
     p.add_argument("--drift-window-ms", type=int, default=2500)

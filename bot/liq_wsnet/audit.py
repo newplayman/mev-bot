@@ -88,6 +88,32 @@ def _jsonl_bytes_after(path: Path, offset: int) -> list[dict[str, Any]]:
     return rows
 
 
+def _epoch_seconds(value: Any) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+        if number > 1e15:
+            return number / 1e9
+        if number > 1e12:
+            return number / 1e3
+        return number
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        try:
+            return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+
+
+def _block_number(value: Any) -> int | None:
+    try:
+        return int(value, 16) if isinstance(value, str) and value.startswith("0x") else int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def accept_observation(events_path: Path, predictions_path: Path, minimum: int = 3,
                        timer_events_path: Path | None = None,
                        run_start_path: Path | None = None,
@@ -115,6 +141,9 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
                   if isinstance(row.get("at_ns"), (int, float))]
     if len(timestamps) < 2 or min(timestamps) > started + 10 or max(timestamps) < end_required:
         raise ValueError("timer heartbeat evidence does not prove the full C2 window")
+    ordered_beats = sorted(timestamps)
+    if any(after - before > 60 for before, after in zip(ordered_beats, ordered_beats[1:])):
+        raise ValueError("timer heartbeat gap exceeds 60 seconds")
     if any(int(row.get("broadcasts", 0)) != 0 for row in heartbeats):
         raise ValueError("nonzero broadcast count in timer heartbeat evidence")
     window_end = max(timestamps)
@@ -123,50 +152,81 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
     timeline_rows = load_jsonl(timer_events_path)
     actual_events = []
     seen = set()
+    allowed_markets = {"0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+                       "0xf47c7a7a1ff6c7444e6fcfa20a71f439e4525f4f9640fe6ba5c080f6f2a9d33f"}
     for event in observed:
         if not all(key in event for key in ("market", "borrower", "block", "ts", "txIndex")):
+            continue
+        market_value = str(event["market"]).lower()
+        if market_value not in allowed_markets:
             continue
         event_ts = int(event["ts"])
         if not started <= event_ts <= window_end:
             continue
-        unique = (str(event["market"]).lower(), str(event["borrower"]).lower(),
-                  str(event["block"]), str(event["txIndex"]))
+        unique = (str(event.get("tx", event.get("transactionHash", ""))).lower(),
+                  str(event.get("logIndex", "")), market_value,
+                  str(event["borrower"]).lower(), str(event["block"]), str(event["txIndex"]))
         if unique not in seen:
             seen.add(unique)
             actual_events.append(event)
     matched = []
     unmatched = []
+    max_lateness_ms = float(run_start.get("max_lateness_ms", 250))
     for event in actual_events:
         borrower, market, event_ts = str(event["borrower"]).lower(), str(event["market"]).lower(), int(event["ts"])
+        event_block = _block_number(event["block"])
         candidates = []
         for prediction in predictions:
-            pred_ts = int(prediction.get("ts", prediction.get("t", 0)) or 0)
-            if not started <= pred_ts < event_ts or str(prediction.get("market", "")).lower() != market:
+            prediction_time = _epoch_seconds(prediction.get("t"))
+            mirror_received = _epoch_seconds(prediction.get("mirror_received_at"))
+            available_at = max(value for value in (prediction_time, mirror_received) if value is not None) if (prediction_time is not None or mirror_received is not None) else None
+            prediction_block = _block_number(prediction.get("block"))
+            if (available_at is None or not started <= available_at < event_ts
+                    or str(prediction.get("market", "")).lower() != market
+                    or event_block is None or prediction_block is None or prediction_block >= event_block):
                 continue
             for pos in prediction.get("top", []):
                 if str(pos.get("u", "")).lower() == borrower and pos.get("T") is not None:
-                    candidates.append((pred_ts, int(pos["T"])))
+                    candidates.append((available_at, int(pos["T"])))
         if not candidates:
             unmatched.append({"market": event["market"], "borrower": event["borrower"],
                               "block": event["block"], "tx_index": event["txIndex"]})
             continue
         pred_ts, t_star = max(candidates, key=lambda pair: pair[0])
-        prefix = f"{market}:{borrower}:"
+        event_id = f"{market}:{borrower}:{t_star}".lower()
         signed = [row for row in timeline_rows
-                  if str(row.get("event_id", "")).lower().startswith(prefix)
+                  if str(row.get("event_id", "")).lower() == event_id
                   and row.get("phase") == "intent" and row.get("signed_tx_hash")
                   and row.get("dispatch") == "DISABLED"
-                  and started <= int(row.get("attempted_at_ns", 0)) / 1e9 <= window_end]
-        if not signed:
+                  and isinstance(row.get("signed_at_ns"), (int, float))
+                  and started <= int(row["signed_at_ns"]) / 1e9 <= window_end]
+        dispatched = []
+        for intent in signed:
+            for row in timeline_rows:
+                if (str(row.get("event_id", "")).lower() != event_id
+                        or row.get("attempt") != intent.get("attempt")
+                        or row.get("phase") != "would_dispatch"
+                        or row.get("dispatch") != "DISABLED"
+                        or not isinstance(row.get("would_dispatch_ns"), (int, float))
+                        or not isinstance(row.get("scheduled_due_ns"), (int, float))
+                        or int(intent["signed_at_ns"]) > int(row["would_dispatch_ns"])):
+                    continue
+                due = int(row["scheduled_due_ns"])
+                dispatch = int(row["would_dispatch_ns"])
+                if int(intent["signed_at_ns"]) > due:
+                    continue
+                if due <= dispatch <= due + int(max_lateness_ms * 1_000_000):
+                    dispatched.append(row)
+        if not dispatched:
             unmatched.append({"market": event["market"], "borrower": event["borrower"],
                               "block": event["block"], "tx_index": event["txIndex"],
                               "reason": "no signed zero-send timer intent in C2 window"})
             continue
         matched.append({"market": event["market"], "borrower": event["borrower"],
                         "block": event["block"], "tx_index": event["txIndex"],
-                        "observed_ts": event_ts, "prediction_ts": pred_ts,
+                        "observed_ts": event_ts, "prediction_available_at": pred_ts,
                         "predicted_t_star": t_star, "prediction_error_s": t_star - event_ts,
-                        "signed_timer_intents": len(signed)})
+                        "signed_timer_intents": len(signed), "would_dispatches": len(dispatched)})
     if len(matched) < minimum:
         raise ValueError(f"need {minimum} in-window real events with prior T* and signed timer intent; matched={len(matched)}, actual_window_events={len(actual_events)}, unmatched={len(unmatched)}")
     errors = sorted(item["prediction_error_s"] for item in matched)

@@ -5,7 +5,8 @@ import json
 import os
 import time
 from urllib.parse import urlparse
-from typing import Any
+from typing import Any, Callable
+from pathlib import Path
 from urllib.request import Request, urlopen
 from Crypto.Hash import keccak
 from .rpc import SharedRateGate
@@ -30,6 +31,8 @@ class EthCallOnly:
         self._last_request = 0.0
         self._request_id = 0
         self.calls_made = 0
+        self.last_request_started_ns: int | None = None
+        self.last_response_received_ns: int | None = None
         self.methods: list[str] = []
         self.responses: list[dict[str, Any]] = []
         self.trace_path = None
@@ -37,7 +40,7 @@ class EthCallOnly:
         self._verified_overrides: set[tuple[str, str, str, tuple[str, ...]]] = set()
         self._shared_gate = SharedRateGate(gate_path, max_rps) if gate_path else None
 
-    def _request(self, method: str, params: list[Any]) -> Any:
+    def _request(self, method: str, params: list[Any], before_request: Callable[[], None] | None = None) -> Any:
         if method not in {"eth_call", "eth_getCode", "eth_getBlockByNumber", "eth_getTransactionCount"}:
             raise SimulationError("RPC method is outside the read-only allowlist")
         if self._shared_gate:
@@ -46,8 +49,11 @@ class EthCallOnly:
             delay = self._interval - (time.monotonic() - self._last_request)
             if delay > 0:
                 time.sleep(delay)
+        if before_request is not None:
+            before_request()
         self._request_id += 1
         self.methods.append(method)
+        self.last_request_started_ns = time.time_ns()
         request_body = json.dumps({"jsonrpc": "2.0", "id": self._request_id,
                                    "method": method, "params": params}).encode()
         request = Request(self._endpoint, data=request_body,
@@ -59,14 +65,20 @@ class EthCallOnly:
         except Exception as exc:
             # Do not expose URL text, which may contain user-provided credentials.
             self._last_request = time.monotonic()
-            record = {"method": method, "transport_error": type(exc).__name__}
+            self.last_response_received_ns = time.time_ns()
+            record = {"method": method, "transport_error": type(exc).__name__,
+                      "request_started_ns": self.last_request_started_ns,
+                      "response_received_ns": self.last_response_received_ns}
             self.responses.append(record)
             if self.trace_path:
                 with open(self.trace_path, "a", encoding="utf-8") as trace:
                     trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
             raise SimulationError(f"{method} transport failed ({type(exc).__name__})") from None
         self._last_request = time.monotonic()
-        record = {"method": method, "response": body}
+        self.last_response_received_ns = time.time_ns()
+        record = {"method": method, "response": body,
+                  "request_started_ns": self.last_request_started_ns,
+                  "response_received_ns": self.last_response_received_ns}
         self.responses.append(record)
         if self.trace_path:
             with open(self.trace_path, "a", encoding="utf-8") as trace:
@@ -84,7 +96,8 @@ class EthCallOnly:
         return body["result"]
 
     def call(self, transaction: dict[str, Any], block: Any = "latest",
-             state_override: dict[str, Any] | None = None) -> dict[str, Any]:
+             state_override: dict[str, Any] | None = None,
+             before_request: Callable[[], None] | None = None) -> dict[str, Any]:
         allowed = {"from", "to", "gas", "value", "data"}
         if not isinstance(transaction, dict) or set(transaction) - allowed or "to" not in transaction:
             raise SimulationError("call object has invalid or unsupported fields")
@@ -95,7 +108,7 @@ class EthCallOnly:
             if not isinstance(state_override, dict) or len(state_override) > 4:
                 raise SimulationError("state override object has invalid schema")
             params.append(state_override)
-        result = self._request("eth_call", params)
+        result = self._request("eth_call", params, before_request=before_request)
         if isinstance(result, dict) and result.get("status") in {"REVERT", "RPC_ERROR_UNKNOWN"}:
             return result
         value = str(result)

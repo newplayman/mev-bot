@@ -268,7 +268,7 @@ def main() -> int:
     parser.add_argument("--initial-event-offset", type=int, default=0)
     parser.add_argument("--quotes", type=Path)
     parser.add_argument("--rpc-url-env", default="LIQ_READ_RPC_URL")
-    parser.add_argument("--rpc-rps", type=float, default=0.3)
+    parser.add_argument("--rpc-rps", type=float, default=1.5)
     parser.add_argument("--rpc-gate-path", type=Path)
     parser.add_argument("--contracts-config", type=Path,
                         default=Path(__file__).resolve().parents[2] / "config" / "contracts.toml")
@@ -292,8 +292,8 @@ def main() -> int:
     morpho_provider = quote_provider = None
     rpc_error = None
     try:
-        if args.rpc_rps <= 0 or args.rpc_rps > 0.3:
-            raise ValueError("research RPC rate must be within 0.3 requests/second")
+        if args.rpc_rps <= 0 or args.rpc_rps > 1.5:
+            raise ValueError("this research process RPC rate must be within 1.5 requests/second")
         if args.rpc_gate_path is None:
             raise ValueError("shared external-volume RPC gate path missing")
         with args.contracts_config.open("rb") as config_stream:

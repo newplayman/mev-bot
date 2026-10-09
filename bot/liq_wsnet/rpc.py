@@ -55,7 +55,7 @@ class SharedRateGate:
 
 
 class ReadOnlyRpc:
-    def __init__(self, endpoint_env: str, max_rps: float = 0.3,
+    def __init__(self, endpoint_env: str, max_rps: float = 1.5,
                  gate_path: Path | None = None, timeout_s: float = 10.0,
                  opener: Callable[..., Any] = urlopen,
                  gate: SharedRateGate | None = None):

@@ -132,7 +132,7 @@ def test_actual_event_acceptance_and_cashflow():
 
 
 def test_config_has_shared_rpc_budget_and_single_signer_default():
-    assert TimerConfig().rpc_budget_rps == 0.3
+    assert TimerConfig().rpc_budget_rps == 1.5
     assert TimerConfig().nonce_accounts == 1
 
 
@@ -148,9 +148,11 @@ def test_attempt_plans_are_parameterized_and_non_dispatching():
     assert not is_stale_schedule(100.2, 100, 250)
 
 
-def test_nonce_accounts_rejects_more_than_three():
+def test_nonce_accounts_and_rpc_budget_reject_out_of_scope_rates():
     with pytest.raises(ValueError, match="nonce"):
         TimerConfig(nonce_accounts=4)
+    with pytest.raises(ValueError, match="RPC"):
+        TimerConfig(rpc_budget_rps=1.6)
 
 
 def test_paper_budget_pins_basis_and_refuses_mixed_or_legacy_unclassified_spend():
@@ -160,6 +162,8 @@ def test_paper_budget_pins_basis_and_refuses_mixed_or_legacy_unclassified_spend(
     guard = Guard()
     guard.reserve_worst_case_gas("event-a", 0.5, fixed, budget_basis="MODEL_USDG_USD_1")
     assert guard.budget_basis_by_day["2026-10-09"] == "MODEL_USDG_USD_1"
+    assert guard.paper_reserved_by_day["2026-10-09"] == 0.5
+    assert guard.spent_by_day == {} and guard.hypothetical_committed_upper_bound_by_day == {}
     with pytest.raises(SafetyStop, match="cannot mix"):
         guard.reserve_worst_case_gas("event-b", 0.2, fixed, budget_basis="USD_REFERENCE")
     legacy = Guard(spent_by_day={"2026-10-09": 0.25})
@@ -405,7 +409,8 @@ def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_se
     assert record["selector"] == function_selector()
     assert record["nonce"] == 7 and record["from"] == signer.address
     assert record["dispatch"] == "DISABLED" and record["fee_usd"] is None
-    assert guard.spent_by_day
+    assert guard.paper_reserved_by_day
+    assert not guard.spent_by_day and not guard.hypothetical_committed_upper_bound_by_day
     assert record["phase"] == "intent" and fsync_calls
 
 
@@ -585,28 +590,41 @@ def test_empty_live_prediction_source_still_emits_heartbeat(monkeypatch):
 
 
 def test_observation_acceptance_matches_actual_t8_event_fields():
-    market = "0x" + "aa" * 32
+    market = "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589"
     borrower = "0x" + "11" * 20
     predictions = TEST_ROOT / "observed-predictions.jsonl"
     events = TEST_ROOT / "observed-shadow-events.jsonl"
-    predictions.write_text("".join(json.dumps({"market": market, "ts": 90 + i,
-        "top": [{"u": borrower, "T": 102 + i, "kind": "interest_or_drift"}]}) + "\n" for i in range(3)))
-    events.write_text("".join(json.dumps({"market": market, "borrower": borrower,
-        "block": 200 + i, "ts": 100 + i, "txIndex": i}) + "\n" for i in range(3)))
+    pred_rows = []
+    event_rows = []
+    timer_rows = []
+    for i in range(3):
+        pred_ts, event_ts, t_star = 90 + i, 100 + i, 102 + i
+        pred_rows.append({"market": market, "t": pred_ts, "ts": event_ts - 1,
+                          "block": 199 + i,
+                          "top": [{"u": borrower, "T": t_star, "kind": "interest_or_drift"}]})
+        event_rows.append({"market": market, "borrower": borrower, "block": 200 + i,
+                           "ts": event_ts, "txIndex": i, "tx": f"0x{i + 1:064x}", "logIndex": i})
+        event_id = f"{market}:{borrower}:{t_star}"
+        due_ns = t_star * 1_000_000_000
+        timer_rows.extend([
+            {"event_id": event_id, "attempt": 1, "phase": "intent", "signed_tx_hash": f"0x{i + 1:064x}",
+             "dispatch": "DISABLED", "signed_at_ns": 95_000_000_000},
+            {"event_id": event_id, "attempt": 1, "phase": "would_dispatch", "dispatch": "DISABLED",
+             "scheduled_due_ns": due_ns, "would_dispatch_ns": due_ns + 100_000_000}])
+    predictions.write_text("".join(json.dumps(row) + "\n" for row in pred_rows))
+    events.write_text("".join(json.dumps(row) + "\n" for row in event_rows))
     timer = TEST_ROOT / "observed-timer-events.jsonl"
-    timer.write_text(json.dumps({"event_id": f"{market}:{borrower}:oracle_step_S0",
-        "phase": "intent", "signed_tx_hash": "0x" + "01" * 32,
-        "dispatch": "DISABLED", "attempted_at_ns": 95_000_000_000}) + "\n")
+    timer.write_text("".join(json.dumps(row) + "\n" for row in timer_rows))
     heartbeat = TEST_ROOT / "observed-timer-heartbeat.jsonl"
-    heartbeat.write_text("\n".join(json.dumps({"at_ns": ts * 1_000_000_000, "broadcasts": 0})
-        for ts in (90, 21_690)) + "\n")
+    heartbeat.write_text("".join(json.dumps({"at_ns": ts * 1_000_000_000, "broadcasts": 0}) + "\n"
+        for ts in range(89, 21_690, 60)) + json.dumps({"at_ns": 21_689_000_000_000, "broadcasts": 0}) + "\n")
     baseline = TEST_ROOT / "observed-run-start.json"
     baseline.write_text(json.dumps({"started_utc": "1970-01-01T00:01:29Z",
         "acceptance_window_seconds": 21_600, "event_offset_bytes": 0,
         "prediction_offset_bytes": 0, "clock_offset_calibration_status": "REVIEWED"}))
     result = accept_observation(events, predictions, 3, timer, baseline, heartbeat)
     assert result["matched_predictions"] == 3
-    assert result["median_prediction_error_s"] == 3
+    assert result["median_prediction_error_s"] == 2
 
 
 def test_optional_transport_can_only_issue_eth_call(monkeypatch):
@@ -796,3 +814,65 @@ def test_live_t8_adapter_uses_raw_amounts_and_refuses_missing_quotes_without_sto
     assert call["requests"][0]["repaid_shares"] == 0
     assert call["requests"][0]["market_params"]["lltv"] == LLTV_BY_MARKET[market]
     assert Decimal(call["worst_case_gas_usd"]) >= Decimal(500000 * 1000000) / Decimal(10**18) * Decimal(3000)
+
+
+def test_paper_reserve_releases_before_dispatch_and_commits_only_after_dispatch_marker():
+    when = datetime(2026, 10, 9, tzinfo=timezone.utc)
+    guard = Guard(daily_gas_budget_usd=1.0)
+    guard.reserve_worst_case_gas("e1", 0.6, when, reservation_id="e1:1")
+    guard.release_reservation("e1:1")
+    assert guard.paper_reserved_by_day == {}
+    assert guard.hypothetical_committed_upper_bound_by_day == {}
+    guard.reserve_worst_case_gas("e2", 0.6, when, reservation_id="e2:1")
+    guard.commit_reservation("e2:1")
+    assert guard.paper_reserved_by_day == {}
+    assert guard.hypothetical_committed_upper_bound_by_day["2026-10-09"] == 0.6
+    with pytest.raises(SafetyStop, match="exceed daily"):
+        guard.reserve_worst_case_gas("e3", 0.5, when, reservation_id="e3:1")
+
+
+def test_due_lateness_is_rechecked_after_shared_rpc_queue_before_eth_call(monkeypatch):
+    import bot.liq_wsnet.cli as cli
+    now = [2_000.4]
+    monkeypatch.setattr(cli.time, "time", lambda: now[0])
+    event = {"event_id": "m:b:due-late", "market": "m", "borrower": "0x" + "11" * 20,
+             "t_star": 2_000, "trigger_kind": "oracle_step_S0"}
+    due = 2_000.0
+    record = {"from": Account.create().address, "scheduled_due_ns": int(due * 1e9)}
+    prepared = {"call_spec": {}, "event": event, "plan": {"attempt": 1},
+        "intent": {"to": "0x" + "22" * 20, "gas_limit": 500_000, "data": "0x1234"},
+        "record": record, "tx_hash": "0x" + "11" * 32,
+        "quote_epoch": now[0], "block_selector": "latest"}
+    class SharedGateDelay:
+        last_request_started_ns = None
+        last_response_received_ns = None
+        called = False
+        def call(self, *_args, before_request=None, **_kwargs):
+            now[0] += 15.7
+            before_request()
+            self.called = True
+            raise AssertionError("late request must not reach transport")
+    simulator = SharedGateDelay()
+    events = TEST_ROOT / "rpc-queue-late-events.jsonl"
+    config = TimerConfig(live_stop=TEST_ROOT / "absent-stop-for-rpc-late", quote_max_age_seconds=100)
+    with pytest.raises(SafetyStop, match="after shared RPC admission"):
+        cli.simulate_prepared(prepared, config, simulator, events, max_lateness_ms=250)
+    assert not simulator.called
+    assert not events.exists() or not any(json.loads(row).get("phase") == "would_dispatch"
+                                          for row in events.read_text().splitlines())
+
+
+def test_pre_sign_crash_releases_reservation_without_resigning():
+    events = TEST_ROOT / "pre-sign-crash-events.jsonl"
+    state = TEST_ROOT / "pre-sign-crash-guard.jsonl"
+    event = {"event_id": "m:b:103", "market": "m", "borrower": "b", "t_star": 103}
+    plan = {"attempt": 1, "offset_ms": 0, "nonce_slot": 0, "endpoint": "official_rpc"}
+    guard = Guard(pending_attempts={"m:b:103:1": {"event": event, "plan": plan, "due": 103}})
+    guard.reserve_worst_case_gas("m:b:103", 0.5, reservation_id="m:b:103:1")
+    guard.save(state)
+    recovered = recover_pending(Guard.load(state), events, state)
+    resumed = Guard.load(state)
+    assert recovered == {}
+    assert resumed.paper_reserved_by_day == {}
+    rows = [json.loads(row) for row in events.read_text().splitlines()]
+    assert rows[-1]["status"] == "RECOVERED_BEFORE_SIGNING"

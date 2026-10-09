@@ -19,7 +19,7 @@ class TimerConfig:
     consecutive_failure_limit: int = 3
     nonce_accounts: int = 1
     wall_clock_offset_ms: float = 0.0
-    rpc_budget_rps: float = 0.3
+    rpc_budget_rps: float = 1.5
     first_send_offset_ms: float = 0.0
     retry_delays_ms: tuple[int, ...] = (100, 200, 300)
     drift_window_ms: int = 2500
@@ -37,8 +37,8 @@ class TimerConfig:
     quote_max_age_seconds: float = 60.0
 
     def __post_init__(self) -> None:
-        if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
-                or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
+        if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.rpc_budget_rps > 1.5
+                or self.block_interval_ms < 1 or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
             raise ValueError("invalid nonce, RPC, or timing configuration")
 
 
