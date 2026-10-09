@@ -141,23 +141,29 @@ def normalize_feed_regime_metadata(meta: Optional[Dict[str, Any]] = None) -> Dic
     Maintains full backwards compatibility with legacy fields without replacing raw records.
     """
     res = dict(meta or {})
+    # Normalization is a shape adapter, not an evidence generator. In particular,
+    # legacy rows without an event/lag/source remain incomplete instead of being
+    # retroactively attributed to the current user report.
     regime = res.get("feed_regime") or res.get("regime") or FEED_REGIME_UNKNOWN
     event_utc = res.get("feed_regime_event_utc") or res.get("event_utc")
-    if regime == FEED_REGIME_DELAYED_ONLY and not event_utc:
-        event_utc = DEFAULT_FEED_REGIME_EVENT_UTC
 
     if "feed_lag_ms_user_reported" in res and res["feed_lag_ms_user_reported"] is not None:
         lag_ms = res["feed_lag_ms_user_reported"]
     elif "reported_lag_ms" in res and res["reported_lag_ms"] is not None:
         lag_ms = res["reported_lag_ms"]
-    elif regime == FEED_REGIME_DELAYED_ONLY:
-        lag_ms = DEFAULT_FEED_LAG_MS_USER_REPORTED
     else:
         lag_ms = None
 
-    evidence = res.get("feed_regime_evidence") or res.get("user_reported_event") or res.get("evidence_source")
-    if regime == FEED_REGIME_DELAYED_ONLY and not evidence:
+    evidence = res.get("feed_regime_evidence")
+    if not evidence and res.get("user_reported_event") and res.get("evidence_source") == "USER_REPORT":
         evidence = DEFAULT_FEED_REGIME_EVIDENCE
+    conflicts = []
+    if res.get("feed_regime") and res.get("regime") and res["feed_regime"] != res["regime"]:
+        conflicts.append("regime")
+    if res.get("feed_regime_event_utc") and res.get("event_utc") and res["feed_regime_event_utc"] != res["event_utc"]:
+        conflicts.append("event_utc")
+    if res.get("feed_lag_ms_user_reported") is not None and res.get("reported_lag_ms") is not None and res["feed_lag_ms_user_reported"] != res["reported_lag_ms"]:
+        conflicts.append("reported_lag_ms")
 
     unified = {
         "schema_version": "t009-feed-regime-v1",
@@ -169,16 +175,45 @@ def normalize_feed_regime_metadata(meta: Optional[Dict[str, Any]] = None) -> Dic
         "regime": regime,
         "event_utc": event_utc,
         "reported_lag_ms": lag_ms,
-        "evidence_source": res.get("evidence_source") or ("USER_REPORT" if regime == FEED_REGIME_DELAYED_ONLY else "UNKNOWN"),
+        "evidence_source": res.get("evidence_source") or ("USER_REPORT" if regime == FEED_REGIME_DELAYED_ONLY and evidence else "UNKNOWN"),
         "user_reported_event": res.get("user_reported_event") or evidence,
         "collector_measured": False,
         "status": res.get("status", "UNKNOWN"),
-        "reason": res.get("reason", "USER_REPORTED_REGIME; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED"),
+        "reason": res.get("reason") or ("USER_REPORTED_REGIME; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED"
+            if evidence else "SOURCE_NOT_PRESENT; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED"),
         "healthy_ws_alone_proves_restore": False,
+        "metadata_conflicts": conflicts,
+        "evidence_complete": bool(
+            regime != FEED_REGIME_UNKNOWN
+            and _strict_utc_event_epoch(event_utc) is not None
+            and isinstance(evidence, str) and bool(evidence.strip())
+            and not isinstance(lag_ms, bool) and isinstance(lag_ms, (int, float))
+            and math.isfinite(float(lag_ms)) and float(lag_ms) >= 0
+        ),
     }
     if "reported_at_utc" in res:
         unified["reported_at_utc"] = res["reported_at_utc"]
     return unified
+
+
+def _strict_utc_event_epoch(value: Any) -> Optional[float]:
+    """Parse a complete, explicitly UTC ISO-8601 timestamp; reject date-less labels."""
+    if not isinstance(value, str) or len(value) < 20:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        return None
+    return parsed.timestamp()
+
+
+def _finite_epoch(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    epoch = float(value)
+    return epoch if math.isfinite(epoch) and epoch > 0 else None
 
 
 def validate_records_feed_regime_consistency(
@@ -191,34 +226,120 @@ def validate_records_feed_regime_consistency(
     Unknown regime cannot be treated as pre-event normal feed.
     Data spanning across different events or regimes must split or STOP as TYPED_PERIOD_MISMATCH.
     """
-    if not records:
-        return True, None
-
     observed_regimes = set()
     observed_events = set()
+    period_labels = set()
+    missing: List[str] = []
+    identities = set()
 
-    for r in records:
+    if not records:
+        return False, "UNKNOWN_PERIOD_EVIDENCE:EMPTY_RECORDS"
+
+    for index, r in enumerate(records):
         if isinstance(r, dict):
             reg = r.get("feed_regime") or r.get("regime")
             ev = r.get("feed_regime_event_utc") or r.get("event_utc")
+            clocks = {
+                "evaluation_node_epoch": r.get("evaluation_node_epoch"),
+                "receipt_node_epoch": r.get("receipt_node_epoch", r.get("received_epoch")),
+                "query_start_clock": r.get("query_start_clock", r.get("fill_query_start_clock")),
+                "query_end_clock": r.get("query_end_clock", r.get("fill_query_end_clock")),
+                "durability_epoch": r.get("durability_epoch"),
+                "valid_start_epoch": r.get("valid_start_epoch"),
+            }
+            conflicts = r.get("metadata_conflicts", [])
+            run_id, source_identity = r.get("run_id"), r.get("source_identity")
         else:
             reg = getattr(r, "feed_regime", None) or getattr(r, "regime", None)
             ev = getattr(r, "feed_regime_event_utc", None) or getattr(r, "event_utc", None)
+            clocks = {
+                "evaluation_node_epoch": getattr(r, "evaluation_node_epoch", None),
+                "receipt_node_epoch": getattr(r, "receipt_node_epoch", None),
+                "query_start_clock": getattr(r, "fill_query_start_clock", None),
+                "query_end_clock": getattr(r, "fill_query_end_clock", None),
+                "durability_epoch": getattr(r, "durability_epoch", None),
+                "valid_start_epoch": getattr(r, "valid_start_epoch", None),
+            }
+            conflicts = getattr(r, "metadata_conflicts", [])
+            run_id, source_identity = getattr(r, "run_id", None), getattr(r, "source_identity", None)
 
-        if reg:
-            observed_regimes.add(reg)
-        if ev:
-            observed_events.add(ev)
+        if conflicts:
+            return False, f"UNKNOWN_PERIOD_EVIDENCE:METADATA_CONFLICT:{index}:{','.join(map(str, conflicts))}"
+        if not reg or not ev:
+            missing.append(f"record={index}:regime_or_event")
+            continue
+        if reg == FEED_REGIME_UNKNOWN:
+            missing.append(f"record={index}:regime_unknown")
+            continue
+        if not run_id or not source_identity:
+            missing.append(f"record={index}:run_or_source_identity")
+        else:
+            identities.add((run_id, source_identity))
+        event_epoch = _strict_utc_event_epoch(ev)
+        if event_epoch is None:
+            missing.append(f"record={index}:event_not_full_utc_iso8601")
+            continue
+        observed_regimes.add(str(reg))
+        observed_events.add(str(ev))
 
-    if expected_regime is not None:
-        observed_regimes.add(expected_regime)
-    if expected_event_utc is not None:
-        observed_events.add(expected_event_utc)
+        # Evaluation rows use their evaluation start; footer/window evidence uses
+        # its own post-fsync durability/valid-start clock.
+        primary_clock = clocks["evaluation_node_epoch"]
+        if primary_clock is None:
+            primary_clock = clocks["durability_epoch"]
+            if primary_clock is None:
+                primary_clock = clocks["valid_start_epoch"]
+            if primary_clock is None:
+                primary_clock = clocks["query_start_clock"]
+        evaluation_epoch = _finite_epoch(primary_clock)
+        if evaluation_epoch is None:
+            missing.append(f"record={index}:evaluation_node_epoch")
+        else:
+            actual_period = "POST_EVENT" if evaluation_epoch >= event_epoch else "PRE_EVENT"
+            period_labels.add(actual_period)
+            if reg == FEED_REGIME_DELAYED_ONLY and actual_period != "POST_EVENT":
+                return False, f"{TYPED_PERIOD_MISMATCH}:record={index}:delayed_label_before_event"
+            if reg == "NORMAL_FEED" and actual_period != "PRE_EVENT":
+                return False, f"{TYPED_PERIOD_MISMATCH}:record={index}:normal_label_after_event"
+
+        q_start, q_end = clocks["query_start_clock"], clocks["query_end_clock"]
+        if (q_start is None) != (q_end is None):
+            missing.append(f"record={index}:incomplete_query_interval")
+        elif q_start is not None:
+            q0, q1 = _finite_epoch(q_start), _finite_epoch(q_end)
+            if q0 is None or q1 is None:
+                missing.append(f"record={index}:invalid_query_clock")
+            elif q1 < q0:
+                return False, f"UNKNOWN_PERIOD_EVIDENCE:INVERTED_QUERY_INTERVAL:{index}"
+            elif (q0 < event_epoch) != (q1 < event_epoch):
+                return False, f"{TYPED_PERIOD_MISMATCH}:record={index}:query_interval_crosses_event"
+
+        for clock_name in ("receipt_node_epoch", "durability_epoch"):
+            clock_value = clocks[clock_name]
+            if clock_value is None:
+                continue
+            clock_epoch = _finite_epoch(clock_value)
+            if clock_epoch is None:
+                missing.append(f"record={index}:invalid_{clock_name}")
+            elif (clock_epoch >= event_epoch) != (evaluation_epoch is not None and evaluation_epoch >= event_epoch):
+                return False, f"{TYPED_PERIOD_MISMATCH}:record={index}:{clock_name}_crosses_event"
+
+    # Caller expectations constrain evidence; they never fill absent row fields.
+    if expected_regime is not None and observed_regimes and observed_regimes != {expected_regime}:
+        return False, f"{TYPED_PERIOD_MISMATCH}:expected_regime:{expected_regime}:observed={sorted(observed_regimes)}"
+    if expected_event_utc is not None and observed_events and observed_events != {expected_event_utc}:
+        return False, f"{TYPED_PERIOD_MISMATCH}:expected_event_utc:{expected_event_utc}:observed={sorted(observed_events)}"
 
     if len(observed_regimes) > 1:
         return False, f"{TYPED_PERIOD_MISMATCH}:mixed_regimes:{sorted(observed_regimes)}"
     if len(observed_events) > 1:
         return False, f"{TYPED_PERIOD_MISMATCH}:mixed_event_utc:{sorted(observed_events)}"
+    if len(period_labels) > 1:
+        return False, f"{TYPED_PERIOD_MISMATCH}:observed_epochs_cross_event:{sorted(period_labels)}"
+    if len(identities) > 1:
+        return False, f"{TYPED_PERIOD_MISMATCH}:mixed_run_or_source_identity"
+    if missing:
+        return False, "UNKNOWN_PERIOD_EVIDENCE:" + ";".join(missing)
 
     return True, None
 
@@ -1460,6 +1581,12 @@ class BlockEvaluationRecord:
     fill_log_index: Optional[int] = None
     fill_query_start_clock: Optional[float] = None
     fill_query_end_clock: Optional[float] = None
+    receipt_node_epoch: Optional[float] = None
+    feed_regime: Optional[str] = None
+    feed_regime_event_utc: Optional[str] = None
+    feed_regime_evidence: Optional[str] = None
+    run_id: Optional[str] = None
+    source_identity: Optional[str] = None
     fill_source: Optional[str] = None
     status: str = "EVALUATED"
     api_metadata_status: str = "API_METADATA_VERIFIED"
@@ -1957,6 +2084,7 @@ def _durable_complete_span(footers: List[Dict[str, Any]], valid_start_epoch: Opt
         return 0.0, False
     previous: Optional[Dict[str, Any]] = None
     previous_durability_epoch: Optional[float] = None
+    identity: Optional[Tuple[Any, ...]] = None
     for footer in footers:
         if footer.get("status") != "COMPLETE" or footer.get("fsync_completed") is not True:
             return 0.0, False
@@ -1964,10 +2092,20 @@ def _durable_complete_span(footers: List[Dict[str, Any]], valid_start_epoch: Opt
             number = int(footer["block_number"])
             block_hash = str(footer["block_hash"]).lower()
             parent_hash = str(footer["parent_hash"]).lower()
-            durability_epoch = float(footer["durability_epoch"])
+            durability_epoch = _finite_epoch(footer["durability_epoch"])
         except (KeyError, TypeError, ValueError):
             return 0.0, False
-        if not block_hash or not parent_hash or not math.isfinite(durability_epoch):
+        if (not block_hash or not parent_hash or durability_epoch is None
+                or not footer.get("run_id") or not footer.get("source_identity")
+                or not footer.get("feed_regime") or not footer.get("feed_regime_event_utc")):
+            return 0.0, False
+        this_identity = (footer["run_id"], footer["source_identity"], footer["feed_regime"], footer["feed_regime_event_utc"])
+        if identity is None:
+            identity = this_identity
+        elif this_identity != identity:
+            return 0.0, False
+        event_epoch = _strict_utc_event_epoch(footer["feed_regime_event_utc"])
+        if event_epoch is None or (footer["feed_regime"] == FEED_REGIME_DELAYED_ONLY and durability_epoch < event_epoch):
             return 0.0, False
         if previous_durability_epoch is not None and durability_epoch < previous_durability_epoch:
             return 0.0, False
@@ -1982,9 +2120,11 @@ def _durable_complete_span(footers: List[Dict[str, Any]], valid_start_epoch: Opt
         previous = footer
         previous_durability_epoch = durability_epoch
     try:
-        start_epoch = float(valid_start_epoch)
-        first_epoch = float(footers[0]["durability_epoch"])
-        end_epoch = float(footers[-1]["durability_epoch"])
+        start_epoch = _finite_epoch(valid_start_epoch)
+        first_epoch = _finite_epoch(footers[0]["durability_epoch"])
+        end_epoch = _finite_epoch(footers[-1]["durability_epoch"])
+        if start_epoch is None or first_epoch is None or end_epoch is None:
+            return 0.0, False
         if start_epoch != first_epoch:
             return 0.0, False
         seconds = max(0.0, end_epoch - start_epoch)
@@ -2001,6 +2141,50 @@ def _supervisor_window_passes(
     return (failure_reason is None and api_poller_stopped and continuous_complete_span
             and valid_window_seconds >= target_duration_seconds)
 
+
+def _window_evidence_is_bound(period_rows: List[Dict[str, Any]], span: Optional[Dict[str, Any]]) -> bool:
+    """Require raw valid-start/footer records bound to one run, source, and period."""
+    if span is None:
+        return False
+    try:
+        expected_count = int(span.get("complete_footer_count", 0))
+    except (TypeError, ValueError):
+        return False
+    if expected_count <= 0:
+        return False
+    footers = [r for r in period_rows if r.get("type") == "block_footer"]
+    starts = [r for r in period_rows if r.get("type") == "valid_window_start"]
+    if len(footers) != expected_count or len(starts) != 1:
+        return False
+    if starts[0].get("fsync_completed") is not True:
+        return False
+    if any(r.get("status") != "COMPLETE" or r.get("fsync_completed") is not True for r in footers):
+        return False
+    identities = {
+        (r.get("run_id"), r.get("source_identity"), r.get("feed_regime"), r.get("feed_regime_event_utc"))
+        for r in [*footers, *starts]
+    }
+    if len(identities) != 1 or any(not all(identity) for identity in identities):
+        return False
+    first_epoch = _finite_epoch(footers[0].get("durability_epoch"))
+    start_epoch = _finite_epoch(starts[0].get("valid_start_epoch"))
+    measured_span, continuous = _durable_complete_span(footers, start_epoch)
+    if isinstance(span.get("complete_span_seconds"), bool):
+        return False
+    try:
+        stated_span = float(span.get("complete_span_seconds"))
+        first_block = int(span.get("first_complete_block_number"))
+        last_block = int(span.get("last_complete_block_number"))
+    except (TypeError, ValueError):
+        return False
+    return bool(
+        first_epoch is not None and start_epoch == first_epoch and continuous
+        and span.get("continuous_parent_hash_chain") is True
+        and math.isfinite(stated_span) and stated_span == measured_span
+        and first_block == int(footers[0]["block_number"])
+        and last_block == int(footers[-1]["block_number"])
+    )
+
 def assemble_shadowfill_verdicts(
     total_orders_seen: int,
     records: List[BlockEvaluationRecord],
@@ -2010,6 +2194,8 @@ def assemble_shadowfill_verdicts(
     complete_footer_span: Optional[Dict[str, Any]] = None,
     api_universe_meta: Optional[Dict[str, Any]] = None,
     feed_regime_metadata: Optional[Dict[str, Any]] = None,
+    period_evidence_records: Optional[List[Dict[str, Any]]] = None,
+    required_window_seconds: float = WINDOW_MIN_DURATION_SECONDS,
     *,
     api_identity_syntax_valid_count: Optional[int] = None,
     eligible_orders: Optional[int] = None,
@@ -2040,11 +2226,39 @@ def assemble_shadowfill_verdicts(
     is_degenerate = (n_records < 5 or (identity_valid_count == 0 if identity_valid_count is not None else total_orders_seen == 0))
 
     norm_feed = normalize_feed_regime_metadata(feed_regime_metadata)
+    period_records: List[Any] = list(records)
+    period_records.extend(period_evidence_records or [])
     valid_homogeneity, mismatch_reason = validate_records_feed_regime_consistency(
-        records,
+        period_records,
         expected_regime=norm_feed["feed_regime"],
         expected_event_utc=norm_feed["feed_regime_event_utc"],
     )
+    if norm_feed.get("metadata_conflicts"):
+        valid_homogeneity = False
+        mismatch_reason = f"UNKNOWN_PERIOD_EVIDENCE:CONFIG_METADATA_CONFLICT:{','.join(norm_feed['metadata_conflicts'])}"
+    elif not norm_feed.get("evidence_complete"):
+        valid_homogeneity = False
+        mismatch_reason = "UNKNOWN_PERIOD_EVIDENCE:INCOMPLETE_FEED_REGIME_SOURCE_METADATA"
+    elif not records:
+        valid_homogeneity = False
+        mismatch_reason = "UNKNOWN_PERIOD_EVIDENCE:EMPTY_EVALUATION_RECORDS"
+
+    window_evidence_bound = _window_evidence_is_bound(period_evidence_records or [], complete_footer_span)
+    span_seconds = (complete_footer_span or {}).get("complete_span_seconds", 0.0)
+    if isinstance(span_seconds, bool) or not isinstance(span_seconds, (int, float)) or not math.isfinite(float(span_seconds)):
+        span_duration_passes = False
+    else:
+        span_duration_passes = float(span_seconds) >= required_window_seconds
+    window_claim_evidence_passes = window_evidence_bound and span_duration_passes
+    if (supervisor_passed or (complete_footer_span or {}).get("complete_footer_count", 0)) and not window_claim_evidence_passes:
+        prior_supervisor_passed = supervisor_passed
+        supervisor_passed = False
+        if prior_supervisor_passed or supervisor_reason in (
+            "SUPERVISOR_OK", "SUPERVISOR_STOPPED", "WINDOW_INSUFFICIENT_OR_TERMINATED",
+            "COMPLETED_VALID_CONTINUOUS_WINDOW",
+        ):
+            supervisor_reason = ("UNKNOWN_PERIOD_EVIDENCE:UNBOUND_VALID_WINDOW_FOOTERS" if not window_evidence_bound
+                                else "VALID_WINDOW_DURATION_BELOW_REQUIRED_THRESHOLD")
 
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
@@ -2054,17 +2268,25 @@ def assemble_shadowfill_verdicts(
     would_discover_first_count = sum(1 for r in records if getattr(r, "would_discover_first", False))
 
     dynamic_verdicts: List[str] = []
+    period_evidence_unknown = bool(mismatch_reason and "UNKNOWN_PERIOD_EVIDENCE" in mismatch_reason)
 
     # Dynamic sentence assembly strictly based on variables
     if not valid_homogeneity:
         is_degenerate = True
         dynamic_verdicts.append(
-            f"跨Event或混合Feed时期数据聚合被拦截 ({mismatch_reason})；"
+            f"Feed时期/来源证据未能认证 ({mismatch_reason})；"
             f"未知regime禁止自动当作pre正常feed，禁止跨事件拼凑3h窗口与正机会/capture$/h。"
         )
+        prior_supervisor_passed = supervisor_passed
+        supervisor_passed = False
+        if prior_supervisor_passed or supervisor_reason in (
+            "SUPERVISOR_OK", "SUPERVISOR_STOPPED", "WINDOW_INSUFFICIENT_OR_TERMINATED",
+            "COMPLETED_VALID_CONTINUOUS_WINDOW",
+        ):
+            supervisor_reason = mismatch_reason or "UNKNOWN_PERIOD_EVIDENCE"
 
     if is_degenerate:
-        status_label = TYPED_PERIOD_MISMATCH if not valid_homogeneity else ("NOT_RUN" if (identity_valid_count in (None, 0) and total_orders_seen == 0) else "DEGENERATE")
+        status_label = ("UNKNOWN" if period_evidence_unknown else TYPED_PERIOD_MISMATCH) if not valid_homogeneity else ("NOT_RUN" if (identity_valid_count in (None, 0) and total_orders_seen == 0) else "DEGENERATE")
         dynamic_verdicts.append(
             f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
             f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
@@ -2138,6 +2360,15 @@ def assemble_shadowfill_verdicts(
     dynamic_verdicts.append(
         f"机器监督器判定结果: passed={supervisor_passed}, 理由={supervisor_reason}。"
     )
+    window_metrics_eligible = bool(valid_homogeneity and window_claim_evidence_passes and supervisor_passed)
+    if not window_metrics_eligible:
+        dynamic_verdicts.append(
+            f"窗口费率统计 window_metrics_eligible=False；缺少同run/source/时期绑定的完整footer与fsync valid-start证据或监督器未通过。"
+        )
+    if not valid_homogeneity:
+        dynamic_verdicts.append(
+            f"机会、capture$/h与净利统计 financial_metrics_eligible=False；gross/net计数仅作诊断，不可累计或用于总裁决。"
+        )
 
     verdict_dict: Dict[str, Any] = {
         "schema_version": "t009-shadowfill-evidence-v1",
@@ -2148,8 +2379,12 @@ def assemble_shadowfill_verdicts(
         "feed_regime_evidence": norm_feed["feed_regime_evidence"],
         "official_main_feed_restored": None,
         "feed_regime_metadata": norm_feed,
-        "typed_period_mismatch": not valid_homogeneity,
-        "status": TYPED_PERIOD_MISMATCH if not valid_homogeneity else ("DEGENERATE" if is_degenerate else "VALID_SAMPLE"),
+        "typed_period_mismatch": bool(not valid_homogeneity and not period_evidence_unknown),
+        "period_evidence_unknown": period_evidence_unknown,
+        "period_evidence_reason": mismatch_reason,
+        "financial_metrics_eligible": valid_homogeneity,
+        "window_metrics_eligible": window_metrics_eligible,
+        "status": ("UNKNOWN" if period_evidence_unknown else TYPED_PERIOD_MISMATCH) if not valid_homogeneity else ("DEGENERATE" if is_degenerate else "VALID_SAMPLE"),
         "degenerate": is_degenerate,
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
@@ -2182,7 +2417,9 @@ def assemble_shadowfill_verdicts(
         },
     }
     if complete_footer_span is not None:
-        verdict_dict["complete_footer_span"] = complete_footer_span
+        span_copy = dict(complete_footer_span)
+        span_copy["metrics_eligible"] = window_metrics_eligible
+        verdict_dict["complete_footer_span"] = span_copy
     if api_universe_meta is not None:
         verdict_dict["api_universe_meta"] = api_universe_meta
         verdict_dict["api_universe_denominator"] = api_universe_meta.get("api_universe_denominator", total_orders_seen)
@@ -2521,6 +2758,8 @@ class ShadowFillerRuntime:
         self.p4_marker = p4_marker
         self.head_stream = head_stream or NodeHeadStream()
         self.feed_regime_metadata = normalize_feed_regime_metadata(feed_regime_metadata)
+        self.run_id: Optional[str] = None
+        self.source_identity: Optional[str] = None
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
@@ -2987,12 +3226,20 @@ class ShadowFillerRuntime:
                 "current_evaluation_ordering_status": "ORDERING_UNKNOWN",
                 "prior_evaluation_block_numbers": prior_eval_blocks,
                 "receipt_node_epoch": t_query_end,
+                "run_id": getattr(self, "run_id", None),
+                "source_identity": getattr(self, "source_identity", None),
                 "feed_regime": self.feed_regime_metadata["feed_regime"],
                 "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                 "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                 "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
                 "official_main_feed_restored": None,
             }
+            if self.run_id and self.source_identity:
+                period_ok, period_reason = validate_records_feed_regime_consistency(
+                    [fill_entry], expected_regime=self.feed_regime_metadata["feed_regime"],
+                    expected_event_utc=self.feed_regime_metadata["feed_regime_event_utc"])
+                if not period_ok:
+                    raise RuntimeError(period_reason or "UNKNOWN_PERIOD_EVIDENCE:FILL_QUERY_CLOCKS")
             fills[order_hash] = fill_entry
             if f_fill_log is not None:
                 f_fill_log.write(json.dumps(fill_entry, ensure_ascii=False) + "\n")
@@ -3018,6 +3265,11 @@ class ShadowFillerRuntime:
         self.supervisor.start_epoch = start_time
         valid_window_start_epoch: Optional[float] = None
         complete_footers: List[Dict[str, Any]] = []
+        run_id = uuid.uuid4().hex
+        source_identity = "LOCAL_NODE_NEWHEAD_AND_RPC"
+        self.run_id = run_id
+        self.source_identity = source_identity
+        period_evidence_records: List[Dict[str, Any]] = []
 
         # API universe tracking for independent denominator reconstruction
         api_universe_orders: Dict[str, Dict[str, Any]] = {}
@@ -3060,6 +3312,9 @@ class ShadowFillerRuntime:
              open(api_evidence_path, "x", encoding="utf-8") as f_api:
             while self.running:
                 now = time.time()
+                if self.feed_regime_metadata.get("metadata_conflicts") or not self.feed_regime_metadata.get("evidence_complete"):
+                    failure_reason = "UNKNOWN_PERIOD_EVIDENCE:INCOMPLETE_FEED_REGIME_SOURCE_METADATA"
+                    break
                 if (valid_window_start_epoch is not None and
                         now - valid_window_start_epoch >= self.supervisor.target_duration_seconds):
                     break
@@ -3088,7 +3343,18 @@ class ShadowFillerRuntime:
                         "parent_hash": "Unknown",
                         "block_timestamp": b_ts, "received_epoch": received_epoch,
                         "evaluation_node_epoch": eval_start_epoch, "consumer_lag_s": consumer_lag_s,
+                        "feed_regime": self.feed_regime_metadata["feed_regime"],
+                        "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                        "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "run_id": run_id, "source_identity": source_identity,
                         "complete": False}
+                    period_evidence_records.append(dict(current_block_context))
+                    point_ok, point_reason = validate_records_feed_regime_consistency(
+                        [current_block_context], expected_regime=self.feed_regime_metadata["feed_regime"],
+                        expected_event_utc=self.feed_regime_metadata["feed_regime_event_utc"])
+                    if not point_ok:
+                        failure_reason = point_reason or "UNKNOWN_PERIOD_EVIDENCE"
+                        break
 
                     # Extract and verify raw parentHash
                     raw_parent = head.get("parentHash") or head.get("parent_hash")
@@ -3128,6 +3394,21 @@ class ShadowFillerRuntime:
                             break
                         api_response_count += 1
                         response_id = api_response_count
+                        api_period_row = {
+                            "feed_regime": self.feed_regime_metadata["feed_regime"],
+                            "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                            "query_start_clock": api_result.get("requested_epoch"),
+                            "query_end_clock": api_result.get("received_epoch"),
+                            "receipt_node_epoch": api_result.get("received_epoch"),
+                            "run_id": run_id, "source_identity": source_identity,
+                        }
+                        period_evidence_records.append(api_period_row)
+                        api_period_ok, api_period_reason = validate_records_feed_regime_consistency(
+                            [api_period_row], expected_regime=self.feed_regime_metadata["feed_regime"],
+                            expected_event_utc=self.feed_regime_metadata["feed_regime_event_utc"])
+                        if not api_period_ok:
+                            failure_reason = api_period_reason or "UNKNOWN_PERIOD_EVIDENCE"
+                            break
                         response_metadata = api_result.get("metadata", {})
                         query_order_status = response_metadata.get("query_order_status")
                         f_api.write(json.dumps({
@@ -3139,6 +3420,7 @@ class ShadowFillerRuntime:
                             "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                             "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                             "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                            "run_id": run_id, "source_identity": source_identity,
                             "official_main_feed_restored": None,
                         }, ensure_ascii=False) + "\n")
                         for idx, raw_o in enumerate(api_result.get("orders", [])):
@@ -3247,6 +3529,7 @@ class ShadowFillerRuntime:
                                 "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                                 "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                                 "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "run_id": run_id, "source_identity": source_identity,
                                 "official_main_feed_restored": None,
                             }
                             f_api.write(json.dumps(order_entry, ensure_ascii=False) + "\n")
@@ -3300,6 +3583,7 @@ class ShadowFillerRuntime:
                         "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                         "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                         "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "run_id": run_id, "source_identity": source_identity,
                         "official_main_feed_restored": None,
                     }, ensure_ascii=False) + "\n")
                     # Reset per-block quote preload budget
@@ -3344,6 +3628,7 @@ class ShadowFillerRuntime:
                                 "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                                 "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                                 "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "run_id": run_id, "source_identity": source_identity,
                                 "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
@@ -3370,6 +3655,7 @@ class ShadowFillerRuntime:
                                 "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                                 "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                                 "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "run_id": run_id, "source_identity": source_identity,
                                 "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
@@ -3394,6 +3680,7 @@ class ShadowFillerRuntime:
                                 "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                                 "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                                 "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "run_id": run_id, "source_identity": source_identity,
                                 "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
@@ -3498,6 +3785,13 @@ class ShadowFillerRuntime:
 
                     quote_records = []
                     for record in records:
+                        record.feed_regime = self.feed_regime_metadata["feed_regime"]
+                        record.feed_regime_event_utc = self.feed_regime_metadata["feed_regime_event_utc"]
+                        record.feed_regime_evidence = self.feed_regime_metadata["feed_regime_evidence"]
+                        record.run_id = run_id
+                        record.source_identity = source_identity
+                        if record.on_chain_fill_detected:
+                            record.receipt_node_epoch = record.fill_timestamp
                         if record.status == "EVALUATED" and record.best_quote_out_raw is not None:
                             record.quote_status = "QUOTED"
                         if record.typed_failure_reason in ("MULTI_TICK_QUOTE_UNSUPPORTED", "BUDGET_EXHAUSTED", "INSUFFICIENT_TICK_NET_DATA"):
@@ -3591,6 +3885,12 @@ class ShadowFillerRuntime:
                     _flush_fsync(f_evidence, "complete_footer")
                     # Sample the durability boundary only after the COMPLETE footer fsync returned.
                     footer_record["durability_epoch"] = time.time()
+                    footer_period_ok, footer_period_reason = validate_records_feed_regime_consistency(
+                        [footer_record], expected_regime=self.feed_regime_metadata["feed_regime"],
+                        expected_event_utc=self.feed_regime_metadata["feed_regime_event_utc"])
+                    if not footer_period_ok:
+                        failure_reason = footer_period_reason or "UNKNOWN_PERIOD_EVIDENCE:FOOTER_DURABILITY_CLOCK"
+                    period_evidence_records.append(dict(footer_record))
                     durable_marker = {
                         "type": "complete_footer_durability",
                         "block_number": b_num,
@@ -3602,6 +3902,7 @@ class ShadowFillerRuntime:
                         "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                         "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                         "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "run_id": run_id, "source_identity": source_identity,
                         "official_main_feed_restored": None,
                     }
                     f_evidence.write(json.dumps(durable_marker, ensure_ascii=False) + "\n")
@@ -3627,8 +3928,10 @@ class ShadowFillerRuntime:
                             "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
                             "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
                             "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                            "run_id": run_id, "source_identity": source_identity,
                             "official_main_feed_restored": None,
                         }
+                        period_evidence_records.append(dict(valid_start_record))
                         f_evidence.write(json.dumps(valid_start_record, ensure_ascii=False) + "\n")
                         _flush_fsync(f_evidence, "valid_window_start_record")
 
@@ -3638,6 +3941,12 @@ class ShadowFillerRuntime:
                             f_start.write("\n")
                             _flush_fsync(f_start, "valid_window_start_file")
                         valid_window_start_epoch = actual_valid_start
+
+                    if failure_reason is not None:
+                        f_gaps.write(json.dumps({"epoch": time.time(), "block_number": b_num,
+                            "block_hash": b_hash, "reason": failure_reason}, ensure_ascii=False) + "\n")
+                        f_gaps.flush()
+                        break
 
                 except Exception as exc:
                     failure_reason = f"SAMPLING_GAP:{type(exc).__name__}:{exc}"
@@ -3706,13 +4015,20 @@ class ShadowFillerRuntime:
             complete_footer_span=cf_span,
             api_universe_meta=api_meta,
             feed_regime_metadata=self.feed_regime_metadata,
+            period_evidence_records=period_evidence_records,
+            required_window_seconds=self.supervisor.target_duration_seconds,
             api_identity_syntax_valid_count=self.api_identity_syntax_valid_count,
             domain_unsupported_count=self.domain_unsupported_count,
             quote_unsupported_count=self.quote_unsupported_count,
             api_metadata_unknown_count=self.api_metadata_unknown_count,
             bad_order_count=self.bad_order_count,
         )
+        if not verdict["financial_metrics_eligible"]:
+            valid_window_seconds = 0.0
+            continuous_complete_span = False
         verdict["process_started_epoch"] = start_time
+        verdict["run_id"] = run_id
+        verdict["source_identity"] = source_identity
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
         verdict["valid_window_seconds"] = valid_window_seconds
         verdict["continuous_complete_footer_chain"] = continuous_complete_span

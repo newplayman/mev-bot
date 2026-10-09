@@ -58,7 +58,9 @@ def test_normalize_feed_regime_metadata_bidirectional_compatibility():
         "reported_lag_ms": 500,
         "user_reported_event": "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
     }
+    legacy_meta_before = dict(legacy_meta)
     norm = normalize_feed_regime_metadata(legacy_meta)
+    assert legacy_meta == legacy_meta_before
     assert norm["feed_regime"] == "DELAYED_FEED_ONLY"
     assert norm["feed_regime_event_utc"] == "2026-10-09T00:16:00Z"
     assert norm["feed_lag_ms_user_reported"] == 500
@@ -86,6 +88,141 @@ def test_normalize_feed_regime_metadata_bidirectional_compatibility():
     assert norm_new["reported_lag_ms"] == 500
     assert norm_new["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
     assert norm_new["official_main_feed_restored"] is None
+
+
+def test_normalize_does_not_backfill_historical_missing_source_fields():
+    old = normalize_feed_regime_metadata({"regime": "DELAYED_FEED_ONLY"})
+    assert old["feed_regime_event_utc"] is None
+    assert old["feed_lag_ms_user_reported"] is None
+    assert old["feed_regime_evidence"] is None
+    assert old["evidence_source"] == "UNKNOWN"
+    assert old["evidence_complete"] is False
+    assert old["official_main_feed_restored"] is None
+    old_timestamp = normalize_feed_regime_metadata({
+        "regime": "DELAYED_FEED_ONLY", "event_utc": "00:16Z",
+        "reported_lag_ms": 500, "evidence_source": "USER_REPORT",
+    })
+    assert old_timestamp["feed_regime_event_utc"] == "00:16Z"
+    assert old_timestamp["evidence_complete"] is False
+
+
+def _period_row(epoch, *, regime="DELAYED_FEED_ONLY", event="2026-10-09T00:16:00Z", **extra):
+    return {
+        "feed_regime": regime,
+        "feed_regime_event_utc": event,
+        "evaluation_node_epoch": epoch,
+        "run_id": "run-a",
+        "source_identity": "LOCAL_NODE_NEWHEAD_AND_RPC",
+        **extra,
+    }
+
+
+def test_period_validation_uses_actual_evaluation_clock_and_not_block_timestamp():
+    event_epoch = 1791504960.0  # 2026-10-09T00:16:00Z
+    post_event_observation = _period_row(event_epoch + 10, block_timestamp=event_epoch - 100)
+    ok, reason = validate_records_feed_regime_consistency(
+        [post_event_observation], "DELAYED_FEED_ONLY", "2026-10-09T00:16:00Z")
+    assert ok is True, reason
+
+    pre_event_observation = _period_row(event_epoch - 1, block_timestamp=event_epoch + 100)
+    ok, reason = validate_records_feed_regime_consistency(
+        [pre_event_observation], "DELAYED_FEED_ONLY", "2026-10-09T00:16:00Z")
+    assert ok is False
+    assert reason.startswith("TYPED_PERIOD_MISMATCH:")
+
+
+@pytest.mark.parametrize("clock", [float("nan"), float("inf"), True, 0.0])
+def test_period_validation_rejects_invalid_observation_epochs(clock):
+    ok, reason = validate_records_feed_regime_consistency([_period_row(clock)])
+    assert ok is False
+    assert reason.startswith("UNKNOWN_PERIOD_EVIDENCE:")
+
+
+def test_period_validation_does_not_fill_missing_metadata_from_expected_values():
+    ok, reason = validate_records_feed_regime_consistency(
+        [{"evaluation_node_epoch": 1791504970.0, "run_id": "run-a", "source_identity": "source-a"}],
+        "DELAYED_FEED_ONLY", "2026-10-09T00:16:00Z")
+    assert ok is False
+    assert "UNKNOWN_PERIOD_EVIDENCE" in reason
+
+
+def test_period_validation_rejects_query_intervals_and_durability_crossing_event():
+    event_epoch = 1791504960.0
+    query_crossing = _period_row(event_epoch + 10, query_start_clock=event_epoch - 1,
+                                 query_end_clock=event_epoch + 1)
+    ok, reason = validate_records_feed_regime_consistency([query_crossing])
+    assert ok is False and reason.startswith("TYPED_PERIOD_MISMATCH:")
+
+    durability_crossing = _period_row(event_epoch - 10, durability_epoch=event_epoch + 1)
+    ok, reason = validate_records_feed_regime_consistency([durability_crossing])
+    assert ok is False and reason.startswith("TYPED_PERIOD_MISMATCH:")
+
+    inverted_query = _period_row(event_epoch + 10, query_start_clock=event_epoch + 2,
+                                 query_end_clock=event_epoch + 1)
+    ok, reason = validate_records_feed_regime_consistency([inverted_query])
+    assert ok is False and "INVERTED_QUERY_INTERVAL" in reason
+
+
+def test_period_validation_rejects_non_utc_or_conflicting_metadata():
+    non_utc = _period_row(1791504970.0, event="2026-10-09T01:16:00+01:00")
+    ok, reason = validate_records_feed_regime_consistency([non_utc])
+    assert ok is False and "event_not_full_utc_iso8601" in reason
+
+    conflicted = normalize_feed_regime_metadata({
+        "feed_regime": "DELAYED_FEED_ONLY", "regime": "NORMAL_FEED",
+        "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+        "feed_lag_ms_user_reported": 500,
+        "feed_regime_evidence": "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
+    })
+    assert conflicted["metadata_conflicts"] == ["regime"]
+    assert conflicted["evidence_complete"] is True
+
+
+def test_period_validation_rejects_empty_and_mixed_same_label_records():
+    ok, reason = validate_records_feed_regime_consistency([])
+    assert ok is False and "UNKNOWN_PERIOD_EVIDENCE" in reason
+
+    before = _period_row(1791504959.0)
+    after = _period_row(1791504961.0)
+    ok, reason = validate_records_feed_regime_consistency([before, after])
+    assert ok is False and reason.startswith("TYPED_PERIOD_MISMATCH:")
+
+
+def test_assemble_forces_stop_and_marks_diagnostic_metrics_ineligible_on_unknown_period():
+    rec = BlockEvaluationRecord(order_hash="0xrow", evaluation_node_epoch=1791504970.0)
+    verdict = assemble_shadowfill_verdicts(
+        total_orders_seen=1, records=[rec], exit_reasons={}, supervisor_passed=True,
+        feed_regime_metadata={"feed_regime": "DELAYED_FEED_ONLY"},
+    )
+    assert verdict["supervisor_passed"] is False
+    assert verdict["financial_metrics_eligible"] is False
+    assert verdict["period_evidence_unknown"] is True
+    assert any("financial_metrics_eligible=False" in v for v in verdict["dynamic_verdicts"])
+
+
+def test_assemble_does_not_trust_passed_three_hour_summary_without_raw_window_evidence():
+    rec = BlockEvaluationRecord(
+        order_hash="0xrow", evaluation_node_epoch=1791515760.0,
+        feed_regime="DELAYED_FEED_ONLY", feed_regime_event_utc="2026-10-09T00:16:00Z",
+        feed_regime_evidence="TEST_FIXTURE_ONLY", run_id="run-a", source_identity="source-a",
+    )
+    verdict = assemble_shadowfill_verdicts(
+        total_orders_seen=1, records=[rec], exit_reasons={}, supervisor_passed=True,
+        complete_footer_span={
+            "complete_footer_count": 1, "first_complete_block_number": 100,
+            "last_complete_block_number": 100, "complete_span_seconds": 10800.0,
+            "continuous_parent_hash_chain": True,
+        },
+        feed_regime_metadata={
+            "feed_regime": "DELAYED_FEED_ONLY",
+            "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+            "feed_lag_ms_user_reported": 500,
+            "feed_regime_evidence": "TEST_FIXTURE_ONLY",
+        },
+    )
+    assert verdict["supervisor_passed"] is False
+    assert verdict["window_metrics_eligible"] is False
+    assert verdict["complete_footer_span"]["metrics_eligible"] is False
 
 
 def test_cross_event_or_mixed_regimes_rejected_as_typed_period_mismatch():
@@ -262,6 +399,8 @@ def test_feed_regime_metadata_propagates_to_all_pipeline_artifacts(tmp_path, mon
     assert v_start_data["feed_lag_ms_user_reported"] == 500
     assert v_start_data["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
     assert v_start_data["official_main_feed_restored"] is None
+    assert v_start_data["run_id"] == verdict["run_id"]
+    assert v_start_data["source_identity"] == verdict["source_identity"]
 
     # 3. runtime_evidence.jsonl (valid_start, footers, durability, head)
     ev_lines = [json.loads(line) for line in (out_dir / "runtime_evidence.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -276,6 +415,8 @@ def test_feed_regime_metadata_propagates_to_all_pipeline_artifacts(tmp_path, mon
         assert ev["feed_lag_ms_user_reported"] == 500
         assert ev["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
         assert ev["official_main_feed_restored"] is None
+        assert ev["run_id"] == verdict["run_id"]
+        assert ev["source_identity"] == verdict["source_identity"]
 
     # 4. api_poll_evidence.jsonl
     api_lines = [json.loads(line) for line in (out_dir / "api_poll_evidence.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -286,6 +427,8 @@ def test_feed_regime_metadata_propagates_to_all_pipeline_artifacts(tmp_path, mon
         assert row["feed_lag_ms_user_reported"] == 500
         assert row["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
         assert row["official_main_feed_restored"] is None
+        assert row["run_id"] == verdict["run_id"]
+        assert row["source_identity"] == verdict["source_identity"]
 
     # 5. fill_events.jsonl
     fill_lines = [json.loads(line) for line in (out_dir / "fill_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -296,6 +439,8 @@ def test_feed_regime_metadata_propagates_to_all_pipeline_artifacts(tmp_path, mon
         assert f_row["feed_lag_ms_user_reported"] == 500
         assert f_row["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
         assert f_row["official_main_feed_restored"] is None
+        assert f_row["run_id"] == verdict["run_id"]
+        assert f_row["source_identity"] == verdict["source_identity"]
 
     # 6. evaluations.jsonl
     eval_lines = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -306,6 +451,8 @@ def test_feed_regime_metadata_propagates_to_all_pipeline_artifacts(tmp_path, mon
         assert ev_row["feed_lag_ms_user_reported"] == 500
         assert ev_row["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
         assert ev_row["official_main_feed_restored"] is None
+        assert ev_row["run_id"] == verdict["run_id"]
+        assert ev_row["source_identity"] == verdict["source_identity"]
 
 
 def test_local_healthy_ws_does_not_prove_official_feed_restore():
