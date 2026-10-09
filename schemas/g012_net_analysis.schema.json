@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "G012NetAnalysis",
+  "type": "object",
+  "required": [
+    "schema",
+    "generated_at_utc",
+    "canonical_provenance",
+    "coverage",
+    "transaction_counts",
+    "token_isolated_accounting",
+    "timing_and_position",
+    "liquidators",
+    "concentration",
+    "daily_threshold",
+    "unresolved"
+  ],
+  "properties": {
+    "schema": { "type": "string" },
+    "generated_at_utc": { "type": "string" },
+    "canonical_provenance": {
+      "type": "object",
+      "required": ["source_manifest_path", "source_manifest_sha256", "collector_pid", "collector_status", "analysis_inputs"],
+      "properties": {
+        "source_manifest_path": { "type": "string" },
+        "source_manifest_sha256": { "type": "string" },
+        "collector_pid": { "type": ["integer", "string"] },
+        "collector_status": { "type": "string" },
+        "analysis_inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "sha256", "verified"],
+            "properties": {
+              "path": { "type": "string" },
+              "sha256": { "type": "string" },
+              "expected_sha256": { "type": "string" },
+              "verified": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": ["coverage_complete", "covered_range", "gaps", "complete_utc_days"],
+      "properties": {
+        "coverage_complete": { "type": "boolean" },
+        "covered_range": { "type": "array" },
+        "gaps": { "type": "array", "items": { "type": "string" } },
+        "complete_utc_days": { "type": "array" }
+      }
+    },
+    "transaction_counts": {
+      "type": "object",
+      "required": ["unique_tx_rows", "net_complete_transactions", "parse_errors"],
+      "properties": {
+        "unique_tx_rows": { "type": "integer" },
+        "total_liquidation_events": { "type": "integer" },
+        "unique_event_keys_count": { "type": "integer" },
+        "census_reconciliation": { "type": "object" },
+        "net_complete_transactions": { "type": "integer" },
+        "parse_errors": { "type": "array" }
+      }
+    },
+    "token_isolated_accounting": {
+      "type": "object",
+      "required": ["debt_repaid_by_token", "fees_by_token"],
+      "properties": {
+        "debt_repaid_by_token": { "type": "object" },
+        "fees_by_token": { "type": "object" }
+      }
+    },
+    "receipt_liquidation_events": { "type": "array", "items": { "type": "object" } },
+    "actor_evidence": { "type": "string" },
+    "timing_and_position": {
+      "type": "object",
+      "required": ["latency_provenance", "verified_sample_count", "latency_sample_count", "latency_fields_missing_count", "transmit_to_liquidation_block_offset_counts"],
+      "properties": {
+        "latency_provenance": { "type": "string" },
+        "verified_sample_count": { "type": "integer" },
+        "estimated_samples_rejected_count": { "type": "integer" },
+        "latency_sample_count": { "type": ["integer", "null"] },
+        "latency_fields_missing_count": { "type": "integer" },
+        "transmit_to_liquidation_block_offset_counts": { "type": ["object", "null"] },
+        "same_block_liquidation_after_transmit_count": { "type": ["integer", "null"] },
+        "same_block_order_sample_count": { "type": ["integer", "null"] },
+        "position_id_sample_count": { "type": "integer" },
+        "position_id_missing_count": { "type": "integer" }
+      }
+    },
+    "liquidators": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "concentration": {
+      "type": "object",
+      "required": ["realized_net_known_set", "gross_debt_repaid_known_set"],
+      "properties": {
+        "realized_net_known_set": { "type": "object" },
+        "gross_debt_repaid_known_set": { "type": "object" }
+      }
+    },
+    "daily_threshold": {
+      "type": "object",
+      "required": ["threshold_usd_per_day", "complete_coverage_required"],
+      "properties": {
+        "threshold_usd_per_day": { "type": "string" },
+        "complete_coverage_required": { "type": "boolean" }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[DONE] T-023 G012 receipt核验离线修订31a3a6b5已接受并导入；原问题仍按证据不足/低成本待命保留。
+- workerSHA31a3a6b5存在，新树status干净；报告22行、工具/schema/tests真实存在，原始数据未覆盖。
+- 两项父抽测：同tx多Liquidate保留与gas去重、缺gas不置0 → unittest Ran2 tests OK（0.000s）。
+- 原raw四SHA实际核对保持：DATA_READY1f766e…678d、transactions c84a137b…cff、receipts c3014a4f…b3fa、liquidations b5c27dd0…08d；完整值见交付报告。
+- 新结果g012/g022_receipt_correction/g012_net_analysis.json SHA d99fb4c51cdb03fc459c51068843b4c681f858ff4b3e33de52fa0e1cfbeaefd4，实际读回与报告一致。
+- 616交易receipt中识别1258条Liquidate主题日志、165tx多事件，event键txhash/logIndex/market。1257基线与1258事件差1尚未对齐，不宣称完整六市场census。
+- 抽第一条事件caller/borrower/topic/txhash/logIndex与先前原receipt对应；caller不是tx sender，事件级完整偿债拆分仍UNKNOWN。
+- 全部320旧估算transmit字段拒绝作真实锚点；verified_sample_count=0、真实offset/同块顺序/竞争反应时间UNKNOWN，未从估算编造因果。
+- gas按tx一次计，事件成本分摊UNKNOWN；交易行USDC本金浓度不是gross利润或net集中度；缺历史价格/变现/滑点/flashfee导致net_complete_transactions=0。
+- 必要设施/待命成本/执行可达性/净利覆盖比UNKNOWN，免费采集不证明免费执行，未实测不判公共RPC必然无法达标。
+- 三档初判：低成本待命（待补证），有界仅已有离线研究；推进需真实净利/设施证据，当前没有充分放弃证伪。
+- 验收范围：离线修订与有界证据报告，非G012全量时延/HF错失/已实现净利问题已解决，无实盘建议或授权。
+- 导入主仓4个已验收任务文件（工具/tests/schema/≤40行报告），raw与派生数据保持外置；未新开RPC/feed/采集/watcher/独立审。
+- G017已派agy按45min原预算继续，不模型监督；本轮完成后结束，等待真实三级完成通知验收。

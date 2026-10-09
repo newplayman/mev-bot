@@ -113,3 +113,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 |---|---|---|---|---|
 | G017竞争反应 | 已派进行中 | agy gemini-3.8-flash-high（用户指定，离线解码/会计） | wt-gen-g017-reaction / gen/g017-reaction；32270；gen/g017/g017-reaction-agy.log | 45min实际启动起计；完成notify(gen)，不模型监督 |
 | G012修订升级 | 已派进行中 | gpt-6-luna medium（新成本纪律两败：9d856ed3实质验收拒绝+repair1 22:22 HTTP502，log gen/g018/g012-account-repair1-agy.log） | fresh wt-gen-g022-g012-repair / gen/g022-g012-repair；/root/g012_repair_medium | 离线40min有界；保留旧schema dirty，不新增RPC/采集，完成notify |
+
+2026-10-09T23:13:48Z T-023：G012 Luna-medium31a3a6b5有界离线修订验收并导入4任务文件；原rawSHA保持、父2 unittest OK；1258receipt Liquidate logs vs1257baseline差1尚未核齐，320估算锚点已拒绝、真实反应/net/执行成本UNKNOWN，低成本待命(待补证)。原G012全题非完整census，G017按原45min继续。
