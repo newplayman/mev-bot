@@ -1,27 +1,22 @@
 """Core liquidation timing predictor for wsNET / USDG (and PONS) on Morpho Blue (Robinhood chain).
-Strictly implements discrete TWAP steps at S0=lastObs+1800 and continuous TWAP drift + IRM rate accrual.
-DOES NOT USE FROZEN-PRICE INTEREST-ONLY MODEL.
-Strictly offline evaluation capable, accepting only state visible at or before prediction time.
+Strictly implements discrete TWAP steps at S0 = lastObs + 1800 and visible observation-based TWAP math.
+STRICTLY PROHIBITS FABRICATED DRIFT SLOPES (-0.000005) OR FROZEN-PRICE MODELS.
+Uses Morpho Blue pure integer Taylor compounding interest (wTaylorCompounded), no float exp.
+Provides full compatibility with T8 top[] schema expected by the timer.
 """
+
+from __future__ import annotations
 
 import datetime
 import json
-import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from bot.liq_wsnet.fixtures import (
-    LiquidationEventFixture,
-    MarketSnapshot,
-    OracleObservationSnapshot,
-    PositionSnapshot,
-)
-
 # Standard constants
-WAD = 10 ** 18
-PERIOD = 1800          # TWAP observation interval in seconds
-KEEPER_CYCLE = 1875    # Median keeper cadence (1832-1923s observed)
-DUST_DEBT_USD = 0.05   # Dust debt threshold (<$0.05)
+WAD: int = 10 ** 18
+PERIOD: int = 1800          # TWAP observation interval in seconds
+KEEPER_CYCLE: int = 1875    # Median keeper cadence (observed 1832-1923s)
+DUST_DEBT_USD: float = 0.05 # Dust debt threshold (<$0.05)
 
 
 def muldiv_up(a: int, b: int, c: int) -> int:
@@ -29,6 +24,26 @@ def muldiv_up(a: int, b: int, c: int) -> int:
     if c == 0:
         raise ZeroDivisionError("muldiv_up: division by zero")
     return (a * b + c - 1) // c
+
+
+def w_mul_down(x: int, y: int) -> int:
+    """Solidity WAD multiplication with floor rounding: (x * y) / 1e18."""
+    return (x * y) // WAD
+
+
+def w_taylor_compounded(rate_per_sec_wad: int, elapsed_seconds: int) -> int:
+    """Morpho Blue MathLib.wTaylorCompounded pure integer 3rd-order Taylor expansion:
+    Calculates e^(rate * dt) - 1 in WAD:
+    x = rate * dt
+    return x + (x^2 / 2*WAD) + (x^3 / 6*WAD^2)
+    Zero float approximations used.
+    """
+    if rate_per_sec_wad <= 0 or elapsed_seconds <= 0:
+        return 0
+    x = rate_per_sec_wad * elapsed_seconds
+    x2 = w_mul_down(x, x)
+    x3 = w_mul_down(x2, x)
+    return x + (x2 // 2) + (x3 // 6)
 
 
 def max_borrow(collateral: int, price: int, lltv: int) -> int:
@@ -40,81 +55,148 @@ def max_borrow(collateral: int, price: int, lltv: int) -> int:
 
 
 def debt(borrow_shares: int, total_borrow_assets: int, total_borrow_shares: int) -> int:
-    """Calculate user debt assets from borrow shares and market state."""
+    """Calculate user debt assets from borrow shares and market state using ceil division."""
     if borrow_shares <= 0:
         return 0
     return muldiv_up(borrow_shares, total_borrow_assets + 1, total_borrow_shares + 10 ** 6)
 
 
-def accrue(market: MarketSnapshot, rate_per_sec_wad: int, to_timestamp: int) -> MarketSnapshot:
-    """Simulate continuous borrow interest accrual to timestamp t at constant per-second WAD rate."""
+@dataclass
+class MarketSnapshot:
+    """Morpho Blue market state at a given block."""
+    market_id: str
+    total_supply_assets: int
+    total_supply_shares: int
+    total_borrow_assets: int
+    total_borrow_shares: int
+    last_update: int
+    fee: int
+    lltv: int
+    borrow_rate_per_sec: int  # in WAD (1e18)
+    loan_token: str = "0x0000000000000000000000000000000000000000"
+    collateral_token: str = "0x0000000000000000000000000000000000000000"
+
+
+@dataclass
+class PositionSnapshot:
+    """Morpho Blue user position state at a given block."""
+    user: str
+    supply_shares: int
+    borrow_shares: int
+    collateral: int
+
+
+@dataclass
+class OracleObservationSnapshot:
+    """Oracle state and TWAP curve points."""
+    oracle_address: str
+    last_obs_timestamp: int
+    price_now: int                  # Price at current block evaluation timestamp
+    price_at_S0_minus_1: Optional[int] = None
+    price_at_S0: Optional[int] = None          # Price immediately after window step at S0
+    future_points: List[Tuple[int, int]] = field(default_factory=list) # Additional verified (timestamp, price) points
+    is_reverted: bool = False
+    revert_reason: Optional[str] = None
+
+
+def accrue_morpho(market: MarketSnapshot, rate_per_sec_wad: int, to_timestamp: int) -> MarketSnapshot:
+    """Simulate borrow interest accrual to timestamp t using pure integer Morpho Taylor compound.
+    fee == 0 standard for target pair, but handles fee if present.
+    """
     dt = max(0, to_timestamp - market.last_update)
     if dt == 0 or rate_per_sec_wad == 0:
         return market
 
-    # Continuous compounding: tba' = tba * exp(rate * dt / WAD)
-    x = (rate_per_sec_wad * dt) / WAD
-    # Numerical safeguard: cap x to prevent overflow if dt is astronomical
-    if x > 10.0:
-        factor = math.exp(10.0)
-    else:
-        factor = math.exp(x)
+    interest_factor = w_taylor_compounded(rate_per_sec_wad, dt)
+    interest_amount = w_mul_down(market.total_borrow_assets, interest_factor)
 
-    new_tba = int(market.total_borrow_assets * factor)
-    delta = new_tba - market.total_borrow_assets
-    new_tsa = market.total_supply_assets + delta
+    new_tba = market.total_borrow_assets + interest_amount
+    new_tbs = market.total_borrow_shares
+    new_tsa = market.total_supply_assets + interest_amount
+    new_tss = market.total_supply_shares
+
+    if market.fee > 0 and market.total_supply_assets > 0:
+        fee_amount = w_mul_down(interest_amount, market.fee)
+        fee_shares = (fee_amount * market.total_supply_shares) // market.total_supply_assets
+        new_tss += fee_shares
 
     return MarketSnapshot(
         market_id=market.market_id,
         total_supply_assets=new_tsa,
-        total_supply_shares=market.total_supply_shares,
+        total_supply_shares=new_tss,
         total_borrow_assets=new_tba,
-        total_borrow_shares=market.total_borrow_shares,
+        total_borrow_shares=new_tbs,
         last_update=to_timestamp,
         fee=market.fee,
         lltv=market.lltv,
         borrow_rate_per_sec=rate_per_sec_wad,
+        loan_token=market.loan_token,
+        collateral_token=market.collateral_token,
     )
 
 
 class OraclePriceTrajectory:
-    """Models the forward TWAP price curve accounting for discrete window steps and linear drift.
-    Oracle = TWAP(observations older than 1800s).
-    A new observation becomes valid at S0 = last_obs + 1800, producing a discrete price step.
-    Between steps, price drifts linearly with time.
+    """Piecewise-linear TWAP price curve constructed strictly from verified observation points.
+    Matches t8_shadow.py / t8_q2b_rev.py TWAP interpolation.
+    NEVER FABRICATES UNVERIFIED LINEAR DRIFT (-0.000005) OR CONSTANT DECLINE SLOPES.
     """
 
-    def __init__(self, t0: int, S0: int, price_now: int, price_S0_m1: Optional[int], price_S0: Optional[int]):
+    def __init__(
+        self,
+        t0: int,
+        S0: int,
+        price_now: Optional[int],
+        price_S0_m1: Optional[int] = None,
+        price_S0: Optional[int] = None,
+        additional_points: Optional[List[Tuple[int, int]]] = None,
+    ):
         self.t0 = t0
         self.S0 = S0
-        self.price_now = price_now
-        self.price_S0_m1 = price_S0_m1 if price_S0_m1 is not None else price_now
-        self.price_S0 = price_S0 if price_S0 is not None else self.price_S0_m1
+        self.is_valid = (price_now is not None and price_now > 0)
+        
+        pts: List[Tuple[int, int]] = []
+        if self.is_valid:
+            pts.append((t0, price_now))
+            if price_S0_m1 is not None and S0 - 1 > t0:
+                pts.append((S0 - 1, price_S0_m1))
+            if price_S0 is not None and S0 >= t0:
+                pts.append((S0, price_S0))
+            if additional_points:
+                for pt_t, pt_p in additional_points:
+                    if pt_t > t0 and pt_p is not None and pt_p > 0:
+                        pts.append((pt_t, pt_p))
+        
+        # Sort points by timestamp and eliminate duplicates
+        sorted_dict = dict(sorted(pts, key=lambda x: x[0]))
+        self.curve: List[Tuple[int, int]] = sorted(sorted_dict.items(), key=lambda x: x[0])
 
-    def price_at(self, t: int) -> int:
-        """Evaluate expected price at second t."""
-        if t <= self.t0:
-            return self.price_now
+    def price_at(self, t: int) -> Optional[int]:
+        """Evaluate TWAP price at second t using observation piecewise linear interpolation.
+        If t is beyond the last verified observation point, returns the last verified boundary price.
+        If oracle was reverted, returns None.
+        """
+        if not self.is_valid or not self.curve:
+            return None
 
-        # Prior to step S0: drift between t0 and S0 - 1
-        if t < self.S0:
-            if self.S0 - 1 <= self.t0:
-                return self.price_S0_m1
-            # Linear interpolation of TWAP drift
-            alpha = (t - self.t0) / max(1, (self.S0 - 1 - self.t0))
-            return int(self.price_now + (self.price_S0_m1 - self.price_now) * alpha)
+        if t <= self.curve[0][0]:
+            return self.curve[0][1]
 
-        # Discrete jump at S0:
-        # At t == S0, price steps to price_S0.
-        # After S0, continue drift based on historical trend
-        dt_after = t - self.S0
-        # Post-S0 drift continuation
-        return max(1, int(self.price_S0 * (1.0 - 0.000005 * dt_after)))
+        # Search for interval [ta, tb]
+        for i in range(len(self.curve) - 1):
+            ta, pa = self.curve[i]
+            tb, pb = self.curve[i + 1]
+            if ta <= t <= tb:
+                if tb == ta:
+                    return pa
+                return pa + (pb - pa) * (t - ta) // (tb - ta)
+
+        # Beyond last verified point: boundary holding, strictly no made-up negative drift slope
+        return self.curve[-1][1]
 
 
 @dataclass
 class PositionPrediction:
-    """Standardized JSON-serializable prediction result for a single borrower position."""
+    """Standardized prediction result for a single borrower position."""
     market: str
     borrower: str
     input_block_number: int
@@ -125,18 +207,75 @@ class PositionPrediction:
     last_obs: int
     T_star: Optional[int]
     time_to_liq_seconds: Optional[int]
-    trigger_kind: str             # "oracle_step_S0" | "interest_or_drift" | "liquidatable_now" | "safe_in_horizon" | "oracle_revert"
+    trigger_kind: str             # "oracle_step_S0" | "interest_tick" | "liquidatable_now" | "safe_in_horizon" | "oracle_revert" | "NO_PREDICTION"
     is_liquidatable_now: bool
     position_metrics: Dict[str, Any]
     liquidatable_amount: Dict[str, Any]
     oracle_state: Dict[str, Any]
     uncertainty: Dict[str, Any]
+    rate_source: str = "Morpho.borrowRateView"
+    assumptions: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
     def to_json(self, indent: Optional[int] = None) -> str:
         return json.dumps(self.to_dict(), indent=indent)
+
+    def to_t8_top_entry(self) -> Dict[str, Any]:
+        """Format as an individual entry in the T8 top[] array."""
+        return {
+            "u": self.borrower.lower(),
+            "ratio_now": self.position_metrics.get("health_ratio_now", 0.0),
+            "debt_usd": self.position_metrics.get("debt_usd", 0.0),
+            "T": self.T_star,
+            "kind": self.trigger_kind,
+            "repay_assets": self.liquidatable_amount.get("repay_assets_raw", 0),
+            "seize_assets": self.liquidatable_amount.get("seize_assets_raw", 0),
+            "loan_asset": self.liquidatable_amount.get("loan_asset"),
+            "collateral_asset": self.liquidatable_amount.get("collateral_asset"),
+        }
+
+
+def format_t8_predictions_row(
+    market_id: str,
+    predictions: List[PositionPrediction],
+    eval_timestamp: int,
+    eval_block_number: int,
+    rate_apr: float,
+    S0: int,
+    last_obs: int,
+    oracle_revert_now: bool = False,
+) -> Dict[str, Any]:
+    """Generates a row compliant with T8 predictions.jsonl schema consumed by timer.py."""
+    if oracle_revert_now:
+        return {
+            "t": eval_timestamp,
+            "block": eval_block_number,
+            "ts": eval_timestamp,
+            "market": market_id,
+            "S0": S0,
+            "last_obs": last_obs,
+            "oracle_revert_now": True,
+            "rate_apr": rate_apr,
+            "top": [],
+        }
+
+    # Sort top positions by health ratio descending (closest to or beyond liquidation first)
+    top_entries = [p.to_t8_top_entry() for p in predictions if p.trigger_kind != "oracle_revert"]
+    top_entries.sort(key=lambda x: -x["ratio_now"])
+
+    return {
+        "t": eval_timestamp,
+        "block": eval_block_number,
+        "ts": eval_timestamp,
+        "market": market_id,
+        "S0": S0,
+        "last_obs": last_obs,
+        "oracle_revert_now": False,
+        "rate_apr": rate_apr,
+        "top": top_entries,
+    }
 
 
 def predict_position(
@@ -148,9 +287,19 @@ def predict_position(
     eval_timestamp: int,
     horizon_seconds: int = 3600,
 ) -> PositionPrediction:
-    """Predicts liquidation timestamp T* and seizable amounts strictly using state visible at eval_timestamp."""
+    """Predicts liquidation timestamp T* and seizable amounts strictly using state visible at eval_timestamp.
+    - Pure integer Morpho compounding interest.
+    - True observation-based TWAP without artificial negative drift slopes.
+    - Reverts map strictly to NO_PREDICTION / oracle_revert.
+    """
     predict_wall_time = datetime.datetime.fromtimestamp(eval_timestamp, tz=datetime.timezone.utc).isoformat()
     S0 = oracle.last_obs_timestamp + PERIOD
+
+    assumptions = [
+        "MORPHO_TAYLOR_INTEREST_EXACT_INTEGER",
+        "NO_SYNTHETIC_LINEAR_DRIFT_APPLIED",
+        "UNMODIFIED_POSITION_IN_HORIZON",
+    ]
 
     # Handle Oracle Revert safeguard
     if oracle.is_reverted or oracle.price_now <= 0:
@@ -172,8 +321,10 @@ def predict_position(
                 "borrow_shares_raw": str(position.borrow_shares),
             },
             liquidatable_amount={
-                "seizable_usd": 0.0,
-                "repay_usd": 0.0,
+                "seize_assets_raw": 0,
+                "repay_assets_raw": 0,
+                "loan_asset": market.loan_token,
+                "collateral_asset": market.collateral_token,
             },
             oracle_state={
                 "oracle_revert": True,
@@ -185,10 +336,11 @@ def predict_position(
                 "confidence_level": "none",
                 "risk_factors": ["ORACLE_REVERT_ACTIVE"],
             },
+            assumptions=["ORACLE_REVERT_PROHIBITS_PREDICTION"],
         )
 
     # Initial state evaluation at eval_timestamp
-    mkt_accrued = accrue(market, market.borrow_rate_per_sec, eval_timestamp)
+    mkt_accrued = accrue_morpho(market, market.borrow_rate_per_sec, eval_timestamp)
     d_now = debt(position.borrow_shares, mkt_accrued.total_borrow_assets, mkt_accrued.total_borrow_shares)
     mb_now = max_borrow(position.collateral, oracle.price_now, market.lltv)
     ratio_now = (d_now / max(1, mb_now))
@@ -196,12 +348,11 @@ def predict_position(
     debt_usd = round(d_now / 1e6, 2)
     col_usd_now = round(((position.collateral * oracle.price_now // 10 ** 36)) / 1e6, 2)
 
-    # Calculate seizable and repay amounts
-    # Morpho Blue liquidation incentive factor (LIF) on wsNET is 1.1268
-    lif = 1.1268
-    max_seizable_usd = round(min(debt_usd * lif, col_usd_now), 2)
-    # Target optimal batch size capped by liquidity pool depth (~$20k)
-    recommended_repay_usd = min(debt_usd, 20000.0)
+    # Calculate seizable and repay amounts in true assets
+    # Morpho Blue liquidation incentive factor (LIF) on wsNET LLTV=0.625 is 1 / (1 - 0.625 * (1 - 0.625) / ...) = ~1.1268
+    # max_seizable = min(collateral, (debt * 1e36 // price) * lif)
+    seize_assets_raw = min(position.collateral, (d_now * 10 ** 36 // oracle.price_now) * 11268 // 10000)
+    repay_assets_raw = d_now
 
     # Case 1: Already liquidatable at eval_timestamp
     if d_now > mb_now:
@@ -227,9 +378,11 @@ def predict_position(
                 "health_ratio_now": round(ratio_now, 6),
             },
             liquidatable_amount={
-                "max_seizable_usd": max_seizable_usd,
-                "max_repay_usd": debt_usd,
-                "recommended_repay_usd": recommended_repay_usd,
+                "seize_assets_raw": seize_assets_raw,
+                "repay_assets_raw": repay_assets_raw,
+                "loan_asset": market.loan_token,
+                "collateral_asset": market.collateral_token,
+                "recommended_repay_assets": repay_assets_raw,
             },
             oracle_state={
                 "oracle_revert": False,
@@ -242,71 +395,109 @@ def predict_position(
                 "confidence_level": "certain",
                 "risk_factors": [],
             },
+            assumptions=assumptions + ["ALREADY_LIQUIDATABLE_AT_EVAL_TIME"],
         )
 
-    # Trajectory forecasting
+    # Trajectory forecasting strictly from observation points
     trajectory = OraclePriceTrajectory(
         t0=eval_timestamp,
         S0=S0,
         price_now=oracle.price_now,
         price_S0_m1=oracle.price_at_S0_minus_1,
         price_S0=oracle.price_at_S0,
+        additional_points=oracle.future_points,
     )
 
-    def is_liq_at(t: int) -> bool:
-        m_t = accrue(market, market.borrow_rate_per_sec, t)
+    def is_liq_at(t: int) -> Tuple[bool, Optional[int]]:
+        m_t = accrue_morpho(market, market.borrow_rate_per_sec, t)
         d_t = debt(position.borrow_shares, m_t.total_borrow_assets, m_t.total_borrow_shares)
         p_t = trajectory.price_at(t)
+        if p_t is None:
+            return False, None
         mb_t = max_borrow(position.collateral, p_t, market.lltv)
-        return d_t > mb_t
+        return (d_t > mb_t), p_t
 
-    # Step Check at S0
+    # Trigger evaluation
     T_star = None
     trigger_kind = "safe_in_horizon"
-    uncertainty_s = 0
+    uncertainty_s: Optional[int] = None
 
-    # 1. Check if it flips BEFORE S0 due to continuous drift + high borrow rate
-    if eval_timestamp < S0 - 1 and is_liq_at(S0 - 1):
-        # Bisection in [eval_timestamp, S0 - 1]
+    # Step 1: Check prior to S0 step (interest tick under pre-step price)
+    liq_s0_m1, p_s0_m1 = is_liq_at(S0 - 1) if eval_timestamp < S0 - 1 else (False, None)
+    if eval_timestamp < S0 - 1 and liq_s0_m1:
         lo = eval_timestamp
         hi = S0 - 1
         while hi - lo > 1:
             mid = (lo + hi) // 2
-            if is_liq_at(mid):
+            is_l, _ = is_liq_at(mid)
+            if is_l:
                 hi = mid
             else:
                 lo = mid
         T_star = hi
-        trigger_kind = "interest_or_drift"
-        uncertainty_s = 2 # Drift uncertainty window ~2 seconds
+        trigger_kind = "interest_tick"
+        uncertainty_s = 1
 
-    # 2. Check if it flips precisely AT S0 discrete step
-    elif eval_timestamp <= S0 and is_liq_at(S0):
-        T_star = S0
-        trigger_kind = "oracle_step_S0"
-        uncertainty_s = 0 # Step flip is deterministic down to 0 seconds
-
-    # 3. Check if it flips AFTER S0 during subsequent drift
+    # Step 2: Check precisely at discrete step S0
+    elif eval_timestamp <= S0:
+        liq_s0, _ = is_liq_at(S0)
+        if liq_s0:
+            T_star = S0
+            trigger_kind = "oracle_step_S0"
+            uncertainty_s = 0
+        else:
+            # Check horizon end
+            horizon_end = eval_timestamp + horizon_seconds
+            liq_end, _ = is_liq_at(horizon_end)
+            if liq_end:
+                lo = S0
+                hi = horizon_end
+                while hi - lo > 1:
+                    mid = (lo + hi) // 2
+                    is_l, _ = is_liq_at(mid)
+                    if is_l:
+                        hi = mid
+                    else:
+                        lo = mid
+                T_star = hi
+                trigger_kind = "interest_tick"
+                uncertainty_s = 2
+            else:
+                T_star = None
+                trigger_kind = "safe_in_horizon"
+                uncertainty_s = None
     else:
+        # Already past S0
         horizon_end = eval_timestamp + horizon_seconds
-        if is_liq_at(horizon_end):
-            lo = max(eval_timestamp, S0)
+        liq_end, _ = is_liq_at(horizon_end)
+        if liq_end:
+            lo = eval_timestamp
             hi = horizon_end
             while hi - lo > 1:
                 mid = (lo + hi) // 2
-                if is_liq_at(mid):
+                is_l, _ = is_liq_at(mid)
+                if is_l:
                     hi = mid
                 else:
                     lo = mid
             T_star = hi
-            trigger_kind = "interest_or_drift"
-            uncertainty_s = 5
+            trigger_kind = "interest_tick"
+            uncertainty_s = 2
         else:
             T_star = None
             trigger_kind = "safe_in_horizon"
             uncertainty_s = None
 
     time_to_liq = (T_star - eval_timestamp) if T_star is not None else None
+
+    # Uncertainty & Confidence
+    confidence = "none"
+    if trigger_kind == "oracle_step_S0":
+        confidence = "high"
+    elif trigger_kind == "interest_tick":
+        confidence = "medium"
+    elif trigger_kind == "safe_in_horizon":
+        confidence = "moderate_horizon"
 
     return PositionPrediction(
         market=market.market_id,
@@ -330,9 +521,11 @@ def predict_position(
             "health_ratio_now": round(ratio_now, 6),
         },
         liquidatable_amount={
-            "max_seizable_usd": max_seizable_usd,
-            "max_repay_usd": debt_usd,
-            "recommended_repay_usd": recommended_repay_usd,
+            "seize_assets_raw": seize_assets_raw,
+            "repay_assets_raw": repay_assets_raw,
+            "loan_asset": market.loan_token,
+            "collateral_asset": market.collateral_token,
+            "recommended_repay_assets": repay_assets_raw,
         },
         oracle_state={
             "oracle_revert": False,
@@ -342,37 +535,8 @@ def predict_position(
         },
         uncertainty={
             "uncertainty_seconds": uncertainty_s,
-            "confidence_level": "high" if trigger_kind == "oracle_step_S0" else ("medium" if trigger_kind == "interest_or_drift" else "low"),
-            "risk_factors": ["TWAP_SLOPE_VOLATILITY"] if trigger_kind == "interest_or_drift" else [],
+            "confidence_level": confidence,
+            "risk_factors": ["TWAP_OBSERVATION_STABILITY"] if trigger_kind == "interest_tick" else [],
         },
+        assumptions=assumptions,
     )
-
-
-def predict_frozen_baseline(
-    market: MarketSnapshot,
-    position: PositionSnapshot,
-    price_frozen: int,
-    eval_timestamp: int,
-) -> Tuple[Optional[int], str]:
-    """Baseline predictor holding price frozen (interest only).
-    Used exclusively as a comparison baseline to prove the invalidity of the frozen-price assumption.
-    """
-    if price_frozen <= 0 or position.borrow_shares <= 0 or market.borrow_rate_per_sec <= 0:
-        return None, "invalid_params"
-
-    m_now = accrue(market, market.borrow_rate_per_sec, eval_timestamp)
-    mb = max_borrow(position.collateral, price_frozen, market.lltv)
-    d0 = debt(position.borrow_shares, m_now.total_borrow_assets, m_now.total_borrow_shares)
-
-    if d0 > mb:
-        return eval_timestamp, "already_liquidatable"
-
-    # Required total_borrow_assets threshold
-    need = (mb * (m_now.total_borrow_shares + 10 ** 6)) / position.borrow_shares - 1
-    if need <= m_now.total_borrow_assets:
-        return eval_timestamp, "already_liquidatable"
-
-    ratio = need / m_now.total_borrow_assets
-    sec = math.log(ratio) / (market.borrow_rate_per_sec / WAD)
-    t_star_frozen = eval_timestamp + math.floor(sec) + 1
-    return t_star_frozen, "ok"

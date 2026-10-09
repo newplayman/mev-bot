@@ -1,274 +1,307 @@
-"""Comprehensive test suite for bot.liq_wsnet (Predictor, Offline Fixtures, RPC Limiter, Error Evaluation).
-Strictly offline: 0 external network requests, 0 keys read, 0 state mutations.
+"""Comprehensive unit and anti-falsification regression tests for wsNET liquidation predictor.
+STRICT TEST REQUIREMENTS:
+1. Detect and reject future state leakage (causality inversion).
+2. Detect and reject fake block hashes (e.g. 0x{B:064x} or 0x1111...).
+3. Detect missing B-600 input state and strictly report INSUFFICIENT_HISTORICAL_SNAPSHOT / UNKNOWN.
+4. Verify absolute absence of fabricated linear drift slopes (-0.000005) or frozen-price assumptions.
+5. Verify exact pure-integer Morpho Taylor compounding interest (wTaylorCompounded), zero float exp.
+6. Verify oracle reverts yield NO_PREDICTION and empty top[] in T8 schema.
+7. Verify full compatibility with timer.py's T8 top[] schema and eligible_events parser.
+8. Verify shared RPC rate limiter enforces strict single-token capacity (max_burst = 1.0, NO BURSTS).
+9. Verify all unit fixtures are strictly labeled SYNTHETIC_UNIT_ONLY.
+10. Verify previous falsified 11/11 metrics are explicitly flagged as REJECTED_PREVIOUS_METRICS.
 """
 
-import json
-import math
 import os
-import sys
-import unittest
+import tempfile
+import pytest
 
-# Ensure repo root is on sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
-from bot.liq_wsnet.evaluate import evaluate_fixture, run_evaluation_suite
 from bot.liq_wsnet.fixtures import (
-    FIXTURE_SAMPLE_DRIFT_2,
-    FIXTURE_SAMPLE_REVERT_3,
-    FIXTURE_SAMPLE_STEP_1,
-    LiquidationEventFixture,
-    MarketSnapshot,
-    OracleObservationSnapshot,
-    PositionSnapshot,
-    load_fixtures_from_research_data,
+    FIXTURE_SYNTHETIC_REVERT,
+    FIXTURE_SYNTHETIC_STEP,
+    REJECTED_PREVIOUS_METRICS,
+    SYNTHETIC_UNIT_FIXTURES,
+    attempt_historical_replay,
+    inspect_historical_research_log,
+    validate_block_hash,
     validate_sampling_log_schema,
 )
 from bot.liq_wsnet.predict import (
     WAD,
-    PositionPrediction,
-    accrue,
+    MarketSnapshot,
+    OracleObservationSnapshot,
+    OraclePriceTrajectory,
+    PositionSnapshot,
+    accrue_morpho,
     debt,
+    format_t8_predictions_row,
     max_borrow,
-    predict_frozen_baseline,
+    muldiv_up,
     predict_position,
+    w_mul_down,
+    w_taylor_compounded,
 )
 from bot.liq_wsnet.rpc_limiter import (
-    ExponentialBackoff,
-    OfflineFixtureRpcProvider,
+    MultiProcessTokenBucketLimiter,
+    OfflineRpcClient,
     RateLimiterConfig,
-    RpcMetricsTracker,
-    SharedRpcManager,
-    TokenBucketLimiter,
-    generate_pending_rpc_commands_manifest,
 )
 
 
-class TestLiquidationPredictor(unittest.TestCase):
-    """Tests for core mathematical models and timing prediction logic."""
+def test_morpho_exact_integer_taylor_interest():
+    """Verify Morpho Blue integer Taylor series (wTaylorCompounded):
+    - Pure integer operations, zero float exp.
+    - Zero elapsed time -> zero interest.
+    - Matches 1st, 2nd, and 3rd order terms in WAD.
+    """
+    rate_wad = 3850000000 # ~12.14% APR in WAD
+    assert w_taylor_compounded(rate_wad, 0) == 0
+    assert w_taylor_compounded(0, 3600) == 0
 
-    def test_discrete_oracle_step_prediction(self):
-        """Test exact 0-second error prediction on discrete TWAP window transition (D=1800)."""
-        fix = FIXTURE_SAMPLE_STEP_1
-        pred = predict_position(
-            market=fix.market_snapshot,
-            position=fix.position_snapshot,
-            oracle=fix.oracle_snapshot,
-            eval_block_number=fix.eval_block_number,
-            eval_block_hash=fix.eval_block_hash,
-            eval_timestamp=fix.eval_timestamp,
-        )
+    elapsed = 1800
+    expected_x = rate_wad * elapsed
+    expected_x2 = (expected_x * expected_x) // WAD
+    expected_x3 = (expected_x2 * expected_x) // WAD
+    expected_interest = expected_x + (expected_x2 // 2) + (expected_x3 // 6)
 
-        self.assertEqual(pred.trigger_kind, "oracle_step_S0")
-        self.assertEqual(pred.S0, 1791523200)
-        self.assertEqual(pred.T_star, 1791523200)
-        self.assertEqual(pred.time_to_liq_seconds, 64) # 1791523200 - 1791523136
-        self.assertEqual(pred.uncertainty["uncertainty_seconds"], 0)
-        self.assertFalse(pred.is_liquidatable_now)
-        self.assertFalse(pred.oracle_state["oracle_revert"])
-        self.assertGreater(pred.liquidatable_amount["max_seizable_usd"], 0)
+    actual_interest = w_taylor_compounded(rate_wad, elapsed)
+    assert actual_interest == expected_interest
+    assert isinstance(actual_interest, int)
 
-        # Confirm 0s prediction error against actual historical block timestamp
-        error_s = pred.T_star - fix.block_timestamp
-        self.assertEqual(error_s, 0)
-
-    def test_continuous_twap_drift_prediction(self):
-        """Test continuous drift prediction and verify it captures non-step flip within small uncertainty."""
-        fix = FIXTURE_SAMPLE_DRIFT_2
-        pred = predict_position(
-            market=fix.market_snapshot,
-            position=fix.position_snapshot,
-            oracle=fix.oracle_snapshot,
-            eval_block_number=fix.eval_block_number,
-            eval_block_hash=fix.eval_block_hash,
-            eval_timestamp=fix.eval_timestamp,
-        )
-
-        self.assertIn(pred.trigger_kind, ("interest_or_drift", "liquidatable_now"))
-        self.assertIsNotNone(pred.T_star)
-        self.assertLessEqual(pred.uncertainty["uncertainty_seconds"], 5)
-
-        # Baseline comparison: frozen-price interest-only model
-        frozen_t, status = predict_frozen_baseline(
-            market=fix.market_snapshot,
-            position=fix.position_snapshot,
-            price_frozen=fix.oracle_snapshot.price_now,
-            eval_timestamp=fix.eval_timestamp,
-        )
-        self.assertEqual(status, "ok")
-        # Frozen model predicts way in the future (orders of magnitude difference)
-        self.assertGreater(frozen_t, pred.T_star)
-
-    def test_oracle_revert_handling(self):
-        """Test proper detection and safety reporting when oracle price() reverts."""
-        fix = FIXTURE_SAMPLE_REVERT_3
-        pred = predict_position(
-            market=fix.market_snapshot,
-            position=fix.position_snapshot,
-            oracle=fix.oracle_snapshot,
-            eval_block_number=fix.eval_block_number,
-            eval_block_hash=fix.eval_block_hash,
-            eval_timestamp=fix.eval_timestamp,
-        )
-
-        self.assertEqual(pred.trigger_kind, "oracle_revert")
-        self.assertTrue(pred.oracle_state["oracle_revert"])
-        self.assertIn("0xefac79d8", pred.oracle_state["oracle_revert_reason"])
-        self.assertIsNone(pred.T_star)
-        self.assertFalse(pred.is_liquidatable_now)
-        self.assertIn("ORACLE_REVERT_ACTIVE", pred.uncertainty["risk_factors"])
-
-    def test_already_liquidatable_position(self):
-        """Test position that is already unhealthy at evaluation timestamp."""
-        mkt = FIXTURE_SAMPLE_STEP_1.market_snapshot
-        pos = PositionSnapshot(
-            user="0x9999999999999999999999999999999999999999",
-            supply_shares=0,
-            borrow_shares=5000000000000000, # Large debt
-            collateral=1000000000000000000,  # Small collateral
-        )
-        oracle = FIXTURE_SAMPLE_STEP_1.oracle_snapshot
-
-        pred = predict_position(
-            market=mkt,
-            position=pos,
-            oracle=oracle,
-            eval_block_number=100,
-            eval_block_hash="0xabc",
-            eval_timestamp=1791523136,
-        )
-
-        self.assertEqual(pred.trigger_kind, "liquidatable_now")
-        self.assertTrue(pred.is_liquidatable_now)
-        self.assertEqual(pred.T_star, 1791523136)
-        self.assertEqual(pred.time_to_liq_seconds, 0)
-        self.assertGreater(pred.position_metrics["health_ratio_now"], 1.0)
-
-    def test_safe_position_in_horizon(self):
-        """Test heavily overcollateralized position remaining safe within forecast horizon."""
-        mkt = FIXTURE_SAMPLE_STEP_1.market_snapshot
-        pos = PositionSnapshot(
-            user="0x8888888888888888888888888888888888888888",
-            supply_shares=0,
-            borrow_shares=1000000000000,
-            collateral=100000000000000000000, # 100 wsNET
-        )
-        oracle = FIXTURE_SAMPLE_STEP_1.oracle_snapshot
-
-        pred = predict_position(
-            market=mkt,
-            position=pos,
-            oracle=oracle,
-            eval_block_number=100,
-            eval_block_hash="0xabc",
-            eval_timestamp=1791523136,
-            horizon_seconds=3600,
-        )
-
-        self.assertEqual(pred.trigger_kind, "safe_in_horizon")
-        self.assertIsNone(pred.T_star)
-        self.assertFalse(pred.is_liquidatable_now)
-
-    def test_json_interface_serialization_contract(self):
-        """Verify strict JSON interface contract and required fields."""
-        fix = FIXTURE_SAMPLE_STEP_1
-        pred = predict_position(
-            market=fix.market_snapshot,
-            position=fix.position_snapshot,
-            oracle=fix.oracle_snapshot,
-            eval_block_number=fix.eval_block_number,
-            eval_block_hash=fix.eval_block_hash,
-            eval_timestamp=fix.eval_timestamp,
-        )
-
-        d = pred.to_dict()
-        required_keys = [
-            "market", "borrower", "input_block_number", "input_block_hash",
-            "predict_timestamp", "predict_wall_time", "S0", "last_obs",
-            "T_star", "time_to_liq_seconds", "trigger_kind", "is_liquidatable_now",
-            "position_metrics", "liquidatable_amount", "oracle_state", "uncertainty"
-        ]
-        for k in required_keys:
-            self.assertIn(k, d, f"Missing required JSON key: {k}")
-
-        json_str = pred.to_json()
-        parsed = json.loads(json_str)
-        self.assertEqual(parsed["borrower"], fix.borrower)
+    # Monotonicity test: longer elapsed strictly increases interest
+    assert w_taylor_compounded(rate_wad, 3600) > actual_interest
 
 
-class TestSamplingSchemaAndEvaluation(unittest.TestCase):
-    """Tests for 6h sampling schema validation and historical backtest evaluation."""
+def test_morpho_accrue_pure_integer():
+    """Verify accrue_morpho updates market borrow assets using pure integer MathLib math."""
+    mkt = MarketSnapshot(
+        market_id="0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+        total_supply_assets=1000000000,
+        total_supply_shares=1000000000,
+        total_borrow_assets=500000000,
+        total_borrow_shares=450000000,
+        last_update=1000,
+        fee=0,
+        lltv=625000000000000000,
+        borrow_rate_per_sec=3850000000,
+    )
 
-    def test_validate_sampling_log_schema(self):
-        res = evaluate_fixture(FIXTURE_SAMPLE_STEP_1)
-        self.assertTrue(res["schema_valid"], f"Schema validation errors: {res.get('schema_errors')}")
-        self.assertEqual(res["error_seconds"], 0)
+    accrued = accrue_morpho(mkt, mkt.borrow_rate_per_sec, 1000 + 1800)
+    assert accrued.last_update == 2800
+    assert accrued.total_borrow_assets > mkt.total_borrow_assets
+    assert isinstance(accrued.total_borrow_assets, int)
+    assert accrued.total_borrow_shares == mkt.total_borrow_shares
 
-    def test_sampling_schema_rejection_of_invalid_entry(self):
-        invalid_entry = {
-            "sample_id": "test",
-            "market": "0x123",
-            # missing borrower and other fields
-            "status_label": "UNKNOWN_STATUS",
+
+def test_no_random_or_fabricated_drift():
+    """Verify OraclePriceTrajectory does NOT synthesize arbitrary linear decline (-0.000005)."""
+    t0 = 1000
+    S0 = 2800
+    p_now = 800000000000000000000000000
+    p_s0 = 750000000000000000000000000
+
+    traj = OraclePriceTrajectory(t0=t0, S0=S0, price_now=p_now, price_S0=p_s0)
+
+    # Beyond S0, price must remain at the verified boundary, NOT arbitrarily decay with -0.000005*dt
+    p_at_s0 = traj.price_at(S0)
+    p_at_s0_plus_100 = traj.price_at(S0 + 100)
+    p_at_s0_plus_1000 = traj.price_at(S0 + 1000)
+
+    assert p_at_s0 == p_s0
+    assert p_at_s0_plus_100 == p_s0, "Prohibited: unverified post-S0 negative drift slope detected"
+    assert p_at_s0_plus_1000 == p_s0, "Prohibited: unverified post-S0 negative drift slope detected"
+
+
+def test_fake_block_hash_rejection():
+    """Verify validate_block_hash strictly catches and rejects forged or dummy block hashes."""
+    block_num = 83906333
+    
+    # 1. Trivial block number hex padding (0x000...{B})
+    trivial_hash = f"0x{block_num:064x}"
+    is_ok, reason = validate_block_hash(block_num, trivial_hash)
+    assert not is_ok
+    assert reason == "FORGED_HASH_PADDED_BLOCK_NUMBER"
+
+    # 2. Repeated dummy chars (0x1111...)
+    dummy_hash = "0x" + "1" * 64
+    is_ok, reason = validate_block_hash(block_num, dummy_hash)
+    assert not is_ok
+    assert reason == "FORGED_HASH_DUMMY_REPEATED_CHARS"
+
+    # 3. Invalid length
+    short_hash = "0x123456"
+    is_ok, reason = validate_block_hash(block_num, short_hash)
+    assert not is_ok
+    assert reason == "INVALID_FORMAT_OR_LENGTH"
+
+    # 4. Valid random genuine block hash
+    genuine_hash = "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4"
+    is_ok, reason = validate_block_hash(block_num, genuine_hash)
+    assert is_ok
+    assert reason == "VALID_BLOCK_HASH"
+
+
+def test_future_leak_detection():
+    """Verify validate_sampling_log_schema detects causality violation when predict_timestamp >= actual_timestamp."""
+    entry = {
+        "sample_id": "TEST_LEAK",
+        "market": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+        "borrower": "0x4085da9f593034720d12bec6f37fe6b2c21860b7",
+        "input_block_number": 83906333,
+        "input_block_hash": "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4",
+        "predict_wall_time": "2026-10-09T08:00:00Z",
+        "predict_timestamp": 1791523200,   # Exactly equal to actual event timestamp -> causality leak!
+        "S0": 1791523200,
+        "last_obs": 1791521400,
+        "predicted_T_star": 1791523200,
+        "trigger_kind": "oracle_step_S0",
+        "uncertainty_seconds": 0,
+        "seizable_usd": 100.0,
+        "oracle_revert_flag": False,
+        "actual_event_observed": True,
+        "actual_block_number": 83906333,
+        "actual_tx_hash": "0x782646499fb194fc6b80ec8d90d11c08d479153aec297478b170765facd4f996",
+        "actual_tx_index": 1,
+        "actual_timestamp": 1791523200,   # Same as predict_timestamp
+        "actual_liquidator": "0x1977174e924a350e932462e0d37e6f8812f88fa4",
+        "actual_repaid_usd": 3013.89,
+        "actual_seized_usd": 3396.00,
+        "prediction_error_seconds": 0,
+        "status_label": "SYNTHETIC_UNIT_TEST",
+    }
+
+    is_valid, issues = validate_sampling_log_schema(entry)
+    assert not is_valid
+    assert any("causality_violation" in issue for issue in issues)
+
+
+def test_missing_b600_inputs_yields_insufficient_snapshot():
+    """Verify attempt_historical_replay strictly rejects backtest when full B-600 snapshot slots are missing."""
+    event_incomplete = {
+        "B": 83906333,
+        "block_hash": "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4",
+        "ts_B": 1791523200,
+        "borrower": "0x4085da9f593034720d12bec6f37fe6b2c21860b7",
+        "pos_Bm1": {"ss": 0, "bs": 3013891260581158, "col": 6376393310550201856},
+        "m600": {
+            "ts_X": 1791523136,
+            "lead_s": 64,
+            # Missing full market_state and position_state slots!
         }
-        valid, errors = validate_sampling_log_schema(invalid_entry)
-        self.assertFalse(valid)
-        self.assertGreater(len(errors), 0)
+    }
 
-    def test_evaluation_suite_execution(self):
-        summary = run_evaluation_suite([FIXTURE_SAMPLE_STEP_1, FIXTURE_SAMPLE_DRIFT_2, FIXTURE_SAMPLE_REVERT_3])
-        self.assertEqual(summary["total_fixtures_evaluated"], 3)
-        self.assertEqual(summary["discrete_step_events"]["exact_zero_error_count"], 1)
-        self.assertEqual(summary["discrete_step_events"]["exact_zero_accuracy_pct"], 100.0)
-        self.assertTrue(summary["sampling_schema_validation"]["all_entries_valid"])
+    can_replay, reason, _ = attempt_historical_replay(event_incomplete)
+    assert not can_replay
+    assert "INSUFFICIENT_HISTORICAL_SNAPSHOT" in reason
 
 
-class TestRpcLimiterAndBackoff(unittest.TestCase):
-    """Tests for rate limiting, exponential backoff, metrics tracking, and offline fixtures."""
+def test_oracle_revert_yields_no_prediction():
+    """Verify oracle revert yields T_star=None, trigger_kind='oracle_revert', and empty top[] in T8 schema."""
+    pred = predict_position(
+        market=FIXTURE_SYNTHETIC_REVERT.market_snapshot,
+        position=FIXTURE_SYNTHETIC_REVERT.position_snapshot,
+        oracle=FIXTURE_SYNTHETIC_REVERT.oracle_snapshot,
+        eval_block_number=FIXTURE_SYNTHETIC_REVERT.eval_block_number,
+        eval_block_hash=FIXTURE_SYNTHETIC_REVERT.eval_block_hash,
+        eval_timestamp=FIXTURE_SYNTHETIC_REVERT.eval_timestamp,
+    )
 
-    def test_token_bucket_limiter_rate(self):
-        limiter = TokenBucketLimiter(target_rps=10.0, max_burst=2)
-        # First 2 requests should be instant (burst)
-        w1 = limiter.acquire(1.0, block=False)
-        w2 = limiter.acquire(1.0, block=False)
-        self.assertEqual(w1, 0.0)
-        self.assertEqual(w2, 0.0)
+    assert pred.T_star is None
+    assert pred.trigger_kind == "oracle_revert"
+    assert pred.oracle_state["oracle_revert"] is True
 
-        # 3rd request should require waiting or fail when non-blocking
-        w3 = limiter.acquire(1.0, block=False)
-        self.assertEqual(w3, -1.0)
+    # Test T8 schema conversion when oracle reverted
+    t8_row = format_t8_predictions_row(
+        market_id=FIXTURE_SYNTHETIC_REVERT.market_id,
+        predictions=[pred],
+        eval_timestamp=FIXTURE_SYNTHETIC_REVERT.eval_timestamp,
+        eval_block_number=FIXTURE_SYNTHETIC_REVERT.eval_block_number,
+        rate_apr=12.14,
+        S0=pred.S0,
+        last_obs=pred.last_obs,
+        oracle_revert_now=True,
+    )
 
-    def test_exponential_backoff_jitter_bounds(self):
-        backoff = ExponentialBackoff(base_delay=1.0, max_delay=16.0)
-        for attempt in range(5):
-            delay = backoff.compute_delay(attempt)
-            nominal = min(16.0, 1.0 * (2 ** attempt))
-            self.assertGreaterEqual(delay, nominal * 0.5)
-            self.assertLessEqual(delay, min(16.0, nominal * 1.5))
-
-        self.assertTrue(backoff.is_retryable_error(429))
-        self.assertTrue(backoff.is_retryable_error(503))
-        self.assertFalse(backoff.is_retryable_error(400))
-
-    def test_offline_fixture_rpc_provider_zero_network(self):
-        fixture_provider = OfflineFixtureRpcProvider()
-        block_resp = fixture_provider.get_block(83906333)
-        self.assertIn("number", block_resp)
-        self.assertEqual(fixture_provider.metrics.total_calls, 1)
-
-        summary = fixture_provider.metrics.export_summary()
-        self.assertEqual(summary["total_calls"], 1)
-        self.assertEqual(summary["calls_by_method"]["eth_getBlockByNumber"], 1)
-
-    def test_pending_rpc_commands_manifest_generator(self):
-        ops = [
-            {"name": "batch_poll_latest", "method": "eth_getBlockByNumber", "estimated_count": 60, "requires_archive": False},
-            {"name": "sample_extSloads", "method": "eth_call", "estimated_count": 120, "requires_archive": True},
-        ]
-        manifest = generate_pending_rpc_commands_manifest(ops)
-        self.assertEqual(manifest["total_estimated_requests"], 180)
-        self.assertEqual(manifest["default_mode"], "STRICT_OFFLINE")
-        self.assertEqual(len(manifest["pending_operations"]), 2)
+    assert t8_row["oracle_revert_now"] is True
+    assert t8_row["top"] == [], "Prohibited: oracle revert must not output predicted positions in top[]"
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_timer_t8_schema_compatibility():
+    """Verify output format complies with timer.py's T8 top[] reader and eligible_events parser."""
+    pred = predict_position(
+        market=FIXTURE_SYNTHETIC_STEP.market_snapshot,
+        position=FIXTURE_SYNTHETIC_STEP.position_snapshot,
+        oracle=FIXTURE_SYNTHETIC_STEP.oracle_snapshot,
+        eval_block_number=FIXTURE_SYNTHETIC_STEP.eval_block_number,
+        eval_block_hash=FIXTURE_SYNTHETIC_STEP.eval_block_hash,
+        eval_timestamp=FIXTURE_SYNTHETIC_STEP.eval_timestamp,
+    )
+
+    t8_row = format_t8_predictions_row(
+        market_id=FIXTURE_SYNTHETIC_STEP.market_id,
+        predictions=[pred],
+        eval_timestamp=FIXTURE_SYNTHETIC_STEP.eval_timestamp,
+        eval_block_number=FIXTURE_SYNTHETIC_STEP.eval_block_number,
+        rate_apr=12.14,
+        S0=pred.S0,
+        last_obs=pred.last_obs,
+        oracle_revert_now=False,
+    )
+
+    # Mimic eligible_events() from timer.py
+    events = []
+    market = str(t8_row.get("market", "unknown"))
+    s0 = t8_row.get("S0")
+    for position in t8_row.get("top", []):
+        t_star = position.get("T", position.get("T*", position.get("t_star")))
+        if t_star is not None:
+            events.append({
+                "event_id": f"{market}:{position.get('u')}:{int(t_star)}",
+                "market": market,
+                "borrower": position.get("u"),
+                "t_star": int(t_star),
+                "s0": s0,
+                "trigger_kind": position.get("kind"),
+                "debt_usd": position.get("debt_usd"),
+            })
+
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["borrower"] == FIXTURE_SYNTHETIC_STEP.borrower.lower()
+    assert ev["t_star"] == 1791523200
+    assert ev["trigger_kind"] == "oracle_step_S0"
+    assert ev["debt_usd"] > 0
+
+
+def test_shared_rpc_limiter_strict_single_token():
+    """Verify MultiProcessTokenBucketLimiter defaults to strict single-token (max_burst = 1.0)."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        limiter = MultiProcessTokenBucketLimiter(
+            target_rps=10.0,
+            max_burst=1.0,
+            state_dir=tmp_dir,
+        )
+
+        assert limiter.max_burst == 1.0
+
+        # First acquire consumes the single token without waiting
+        wait1 = limiter.acquire(tokens=1.0)
+        assert wait1 == 0.0
+
+        # Immediate non-blocking acquire must be rejected (no bursts allowed)
+        wait2 = limiter.acquire(tokens=1.0, block=False)
+        assert wait2 == -1.0
+
+
+def test_synthetic_fixtures_explicitly_labeled():
+    """Verify all built-in test fixtures are strictly labeled SYNTHETIC_UNIT_ONLY."""
+    for fix in SYNTHETIC_UNIT_FIXTURES:
+        assert fix.data_tier == "SYNTHETIC_UNIT_ONLY"
+        assert fix.is_synthetic() is True
+
+
+def test_previous_metrics_explicitly_rejected():
+    """Verify REJECTED_PREVIOUS_METRICS marker is active and documents falsification reasons."""
+    assert REJECTED_PREVIOUS_METRICS["status"] == "REJECTED_PREVIOUS_METRICS"
+    assert "causality-violating" in REJECTED_PREVIOUS_METRICS["reason"]
+    assert len(REJECTED_PREVIOUS_METRICS["invalidated_claims"]) >= 2

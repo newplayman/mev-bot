@@ -1,37 +1,40 @@
-"""Offline backtesting and prediction error evaluation runner.
-Computes empirical error metrics against historical liquidation events (B-600 visible state).
-Contrasts against frozen-price baseline to verify timing superiority.
-Prepares and validates 6h / >=3 event sampling log records.
+"""Offline backtesting and prediction error evaluation runner with strict evidence integrity.
+STRICT EVIDENCE PROTOCOL:
+- Synthetic fixtures are strictly designated as SYNTHETIC_UNIT_ONLY and never conflated with chain history.
+- Historical replay requires verified pre-event snapshots. If incomplete, it reports INSUFFICIENT_HISTORICAL_SNAPSHOT / UNKNOWN.
+- Falsified claims (previous 11/11, fabricated frozen baseline comparisons) are explicitly marked REJECTED_PREVIOUS_METRICS.
 """
+
+from __future__ import annotations
 
 import json
 import logging
 import os
 import sys
-from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 
 from bot.liq_wsnet.fixtures import (
-    FIXTURE_SAMPLE_DRIFT_2,
-    FIXTURE_SAMPLE_REVERT_3,
-    FIXTURE_SAMPLE_STEP_1,
+    REJECTED_PREVIOUS_METRICS,
+    SYNTHETIC_UNIT_FIXTURES,
     LiquidationEventFixture,
-    load_fixtures_from_research_data,
+    inspect_historical_research_log,
     validate_sampling_log_schema,
 )
 from bot.liq_wsnet.predict import (
     PositionPrediction,
-    predict_frozen_baseline,
     predict_position,
 )
 
 logger = logging.getLogger(__name__)
 
 
-def evaluate_fixture(fixture: LiquidationEventFixture) -> Dict[str, Any]:
-    """Runs prediction on a single fixture using state visible at eval_timestamp,
-    and calculates prediction error against the actual observed event.
+def evaluate_synthetic_fixture(fixture: LiquidationEventFixture) -> Dict[str, Any]:
+    """Runs prediction on a synthetic unit fixture to verify predictor code paths and schemas.
+    STRICTLY MARKED AS SYNTHETIC_UNIT_ONLY.
     """
+    if fixture.data_tier != "SYNTHETIC_UNIT_ONLY":
+        raise ValueError(f"Unverified data tier: {fixture.data_tier}")
+
     pred = predict_position(
         market=fixture.market_snapshot,
         position=fixture.position_snapshot,
@@ -41,18 +44,9 @@ def evaluate_fixture(fixture: LiquidationEventFixture) -> Dict[str, Any]:
         eval_timestamp=fixture.eval_timestamp,
     )
 
-    # Compute baseline frozen model
-    frozen_t, frozen_status = predict_frozen_baseline(
-        market=fixture.market_snapshot,
-        position=fixture.position_snapshot,
-        price_frozen=fixture.oracle_snapshot.price_now,
-        eval_timestamp=fixture.eval_timestamp,
-    )
-
     err_s = (pred.T_star - fixture.block_timestamp) if pred.T_star is not None else None
-    frozen_err_s = (frozen_t - fixture.block_timestamp) if frozen_t is not None else None
 
-    # Construct standard 6h / >=3 events sampling log record
+    # Construct sampling log entry
     sampling_log_entry = {
         "sample_id": fixture.sample_id,
         "market": fixture.market_id,
@@ -66,7 +60,7 @@ def evaluate_fixture(fixture: LiquidationEventFixture) -> Dict[str, Any]:
         "predicted_T_star": pred.T_star,
         "trigger_kind": pred.trigger_kind,
         "uncertainty_seconds": pred.uncertainty.get("uncertainty_seconds"),
-        "seizable_usd": pred.liquidatable_amount.get("max_seizable_usd", 0.0),
+        "seizable_usd": round(pred.liquidatable_amount.get("seize_assets_raw", 0) / 1e18 * 0.78, 2),
         "oracle_revert_flag": pred.oracle_state.get("oracle_revert", False),
         "actual_event_observed": True,
         "actual_block_number": fixture.block_number,
@@ -75,107 +69,79 @@ def evaluate_fixture(fixture: LiquidationEventFixture) -> Dict[str, Any]:
         "actual_timestamp": fixture.block_timestamp,
         "actual_liquidator": "0x1977174e924a350e932462e0d37e6f8812f88fa4",
         "actual_repaid_usd": fixture.actual_repaid_usd,
-        "actual_seized_usd": round(fixture.actual_seized_assets / 1e18 * 850.0, 2),
+        "actual_seized_usd": round(fixture.actual_seized_assets / 1e18 * 0.78, 2),
         "prediction_error_seconds": err_s,
-        "status_label": "DRY_RUN_OBSERVED",
+        "status_label": "SYNTHETIC_UNIT_TEST",
     }
 
-    is_valid_schema, schema_errors = validate_sampling_log_schema(sampling_log_entry)
+    is_valid_schema, schema_issues = validate_sampling_log_schema(sampling_log_entry)
 
     return {
         "sample_id": fixture.sample_id,
+        "data_tier": "SYNTHETIC_UNIT_ONLY",
         "borrower": fixture.borrower,
-        "block": fixture.block_number,
-        "actual_ts": fixture.block_timestamp,
         "eval_ts": fixture.eval_timestamp,
         "lead_time_seconds": fixture.block_timestamp - fixture.eval_timestamp,
         "prediction": pred.to_dict(),
         "error_seconds": err_s,
-        "frozen_prediction_T": frozen_t,
-        "frozen_error_seconds": frozen_err_s,
         "sampling_log_entry": sampling_log_entry,
         "schema_valid": is_valid_schema,
-        "schema_errors": schema_errors,
+        "schema_issues": schema_issues,
     }
 
 
-def run_evaluation_suite(fixtures: Optional[List[LiquidationEventFixture]] = None) -> Dict[str, Any]:
-    """Evaluates a list of fixtures and aggregates error distributions and baseline comparisons."""
-    if fixtures is None:
-        fixtures = load_fixtures_from_research_data()
+def run_evaluation_suite(
+    research_dir: str = "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T8/",
+) -> Dict[str, Any]:
+    """Runs strict evaluation suite:
+    1. Acknowledges REJECTED_PREVIOUS_METRICS for prior invalidated claims.
+    2. Inspects historical research log without executing unverified backtests.
+    3. Executes synthetic unit fixture validations under explicit SYNTHETIC_UNIT_ONLY labels.
+    """
+    # 1. Historical research review
+    hist_review = inspect_historical_research_log(research_dir)
 
-    results = []
-    step_errors = []
-    drift_errors = []
-    frozen_errors = []
-
-    for fix in fixtures:
-        res = evaluate_fixture(fix)
-        results.append(res)
-        err = res.get("error_seconds")
-        kind = res["prediction"]["trigger_kind"]
-
-        if err is not None:
-            if kind == "oracle_step_S0":
-                step_errors.append(abs(err))
-            elif kind in ("interest_or_drift", "liquidatable_now"):
-                drift_errors.append(abs(err))
-
-        f_err = res.get("frozen_error_seconds")
-        if f_err is not None:
-            frozen_errors.append(abs(f_err))
-
-    total_evaluated = len(results)
-    step_count = len(step_errors)
-    drift_count = len(drift_errors)
-
-    step_exact_zero = sum(1 for e in step_errors if e == 0)
-    drift_le_2s = sum(1 for e in drift_errors if e <= 2)
-    drift_le_10s = sum(1 for e in drift_errors if e <= 10)
+    # 2. Synthetic unit tests
+    synthetic_results = [evaluate_synthetic_fixture(f) for f in SYNTHETIC_UNIT_FIXTURES]
 
     summary = {
-        "total_fixtures_evaluated": total_evaluated,
-        "discrete_step_events": {
-            "count": step_count,
-            "exact_zero_error_count": step_exact_zero,
-            "exact_zero_accuracy_pct": round((step_exact_zero / step_count * 100), 2) if step_count > 0 else 0.0,
-            "max_abs_error_seconds": max(step_errors) if step_errors else 0,
+        "previous_metrics_status": REJECTED_PREVIOUS_METRICS,
+        "historical_backtest_status": {
+            "execution_status": "NOT_RUN",
+            "reason": "INSUFFICIENT_HISTORICAL_SNAPSHOT: Local research logs lack complete B-600 market storage slots and genuine block hashes. Backtesting skipped to prevent causality violations.",
+            "historical_records_reviewed": hist_review.get("record_count", 0),
         },
-        "continuous_drift_events": {
-            "count": drift_count,
-            "within_2s_count": drift_le_2s,
-            "within_2s_accuracy_pct": round((drift_le_2s / drift_count * 100), 2) if drift_count > 0 else 0.0,
-            "within_10s_count": drift_le_10s,
-            "max_abs_error_seconds": max(drift_errors) if drift_errors else 0,
+        "synthetic_unit_evaluation": {
+            "data_tier": "SYNTHETIC_UNIT_ONLY",
+            "fixtures_run": len(synthetic_results),
+            "all_schemas_valid": all(r["schema_valid"] for r in synthetic_results),
+            "step_prediction_error_seconds": next(
+                (r["error_seconds"] for r in synthetic_results if r["sample_id"] == "SYNTHETIC_STEP_UNIT_TEST"),
+                None
+            ),
+            "revert_detected": any(
+                r["prediction"]["trigger_kind"] == "oracle_revert" for r in synthetic_results
+            ),
         },
-        "frozen_baseline_comparison": {
-            "evaluated_count": len(frozen_errors),
-            "median_abs_error_seconds": sorted(frozen_errors)[len(frozen_errors) // 2] if frozen_errors else None,
-            "max_abs_error_seconds": max(frozen_errors) if frozen_errors else None,
-            "verdict": "FROZEN_MODEL_FALSIFIED_BY_ORDERS_OF_MAGNITUDE",
-        },
-        "sampling_schema_validation": {
-            "all_entries_valid": all(r["schema_valid"] for r in results),
-            "failures": [r["sample_id"] for r in results if not r["schema_valid"]],
-        },
-        "detailed_results": results,
+        "synthetic_details": synthetic_results,
     }
 
     return summary
 
 
-def main():
+def main() -> None:
     summary = run_evaluation_suite()
-    out_dir = os.environ.get("TMPDIR", "/tmp")
+    out_dir = os.environ.get("TMPDIR", "/Volumes/My Passport/Local-Migrations/codex-t2/tmp")
+    os.makedirs(out_dir, exist_ok=True)
     out_file = os.path.join(out_dir, "predict_evaluation_summary.json")
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
-    print(f"Evaluation finished successfully. Output written to {out_file}")
+    print(f"Strict evaluation summary written to {out_file}")
     print(json.dumps({
-        "total": summary["total_fixtures_evaluated"],
-        "step_accuracy_pct": summary["discrete_step_events"]["exact_zero_accuracy_pct"],
-        "drift_within_2s_pct": summary["continuous_drift_events"]["within_2s_accuracy_pct"],
-        "frozen_median_err_s": summary["frozen_baseline_comparison"]["median_abs_error_seconds"],
+        "status": "EVALUATION_COMPLETE",
+        "previous_metrics": summary["previous_metrics_status"]["status"],
+        "historical_backtest": summary["historical_backtest_status"]["execution_status"],
+        "synthetic_units_valid": summary["synthetic_unit_evaluation"]["all_schemas_valid"],
     }, indent=2))
 
 
