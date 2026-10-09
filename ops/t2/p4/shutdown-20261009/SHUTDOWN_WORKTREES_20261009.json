@@ -1,0 +1,375 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal",
+    "head": "332b31ee8d741fe759d23e3ffddcc977f64c6fdb",
+    "branch": "refs/heads/r20/rust-p4-blockfinal",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-blockfinal\norigin/r20/rust-p4-int5b\norigin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-fpcache",
+    "head": "9481bc13d60045f54c4c867e2f1c86373cda77a5",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-fpcache",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-replay",
+    "head": "200bb96932d89717163586bdf23ccee74437651c",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-replay",
+    "status": "",
+    "remote_contains": "",
+    "archive_previous_head": "64cb89ce7119e42151254cfd9245bbfe4632723a"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-runtime-final",
+    "head": "85d0a39864fa3e1944dd74f31828bc1ce72723fb",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-runtime-final",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018",
+    "head": "332b31ee8d741fe759d23e3ffddcc977f64c6fdb",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-blockfinal\norigin/r20/rust-p4-int5b\norigin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018-broadfilter",
+    "head": "9c6884f0f1c923ffa84c197da8913b9856125939",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018-broadfilter",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018-headproof",
+    "head": "a752be6a3e6cba5003f384077f4fd465226babb9",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018-headproof",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018-rpcbuf",
+    "head": "e3afd9063e9dc14ef904e5814e2ac833dc256c87",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018-rpcbuf",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018-runtime",
+    "head": "78336af31fa548ebf770ab9490ea35c4213c7d35",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018-runtime",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-t018-shadow",
+    "head": "fcc86b744ed6fd82dd16198e4c721d3955275bc2",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-t018-shadow",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-blockfinal-v3test",
+    "head": "5b9bb09ea6ba1b1086c61099910e3891ab81c3db",
+    "branch": "refs/heads/r20/rust-p4-blockfinal-v3tests",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-int5",
+    "head": "b56d907503084faf38385ce893b8ceb151789ef3",
+    "branch": "refs/heads/r20/rust-p4-int5",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5\norigin/r20/rust-p4-int5b\norigin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-int5-shadow-t018",
+    "head": "dfbb7b5ed9ceffa5707a10bc894df05893e05de3",
+    "branch": "refs/heads/r20/rust-p4-int5-shadow-t018",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-int5b",
+    "head": "204974c20bf1009dafe64e42277142f018c8ce74",
+    "branch": "refs/heads/r20/rust-p4-int5b",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5b"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-int5c",
+    "head": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "branch": "refs/heads/r20/rust-p4-int5c",
+    "status": "",
+    "remote_contains": "origin/r20/rust-p4-int5c\norigin/r20/rust-p4-send-multi"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-paired-1718-new",
+    "head": "557e1ace873a6bca7558dc47505bc877799a4004",
+    "branch": "DETACHED",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-paired-1718-old",
+    "head": "565b53d66524041e02ae4175a53c1daec14d2bd3",
+    "branch": "DETACHED",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t019-prefetch",
+    "head": "5acab43aed75b11ef894239c889ba544c5f7a38b",
+    "branch": "refs/heads/r20/rust-p4-t019-prefetch",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t019-profile",
+    "head": "d062c387b281f63cbede6287c4c249b4c14b6803",
+    "branch": "refs/heads/r20/rust-p4-t019-profile",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023-pipeline",
+    "head": "932f935f40388609a215d3c3d00bfca04b9c2fac",
+    "branch": "refs/heads/r20/rust-p4-t023-pipeline",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023-sender",
+    "head": "800076e8d4fb3fc602137a00d4bede8c46028923",
+    "branch": "refs/heads/r20/rust-p4-t023-sender",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023b-dirty",
+    "head": "a5681a43f0a45fb98e95478bdc9a1fe1ce85e4c3",
+    "branch": "refs/heads/r20/rust-p4-t023b-dirty",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-acceptance",
+    "head": "721c165a5b60b26deed0a9199dee802ba9554513",
+    "branch": "refs/heads/r20/rust-p4-t023c-acceptance",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-baseline",
+    "head": "800076e8d4fb3fc602137a00d4bede8c46028923",
+    "branch": "DETACHED",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-core",
+    "head": "2aaba43e8c44821db10b5922c655646db95c4bd1",
+    "branch": "refs/heads/r20/rust-p4-t023c-core",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-fingerprint",
+    "head": "48fe018b9bd477db7e60de21c9cc9e9e145ba280",
+    "branch": "refs/heads/r20/rust-p4-t023c-fingerprint",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-fp-profile-new",
+    "head": "0348dfc34667cf4e56c5433bbf6567ec81f5da2e",
+    "branch": "refs/heads/r20/rust-p4-t023c-fp-profile-new",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-fp-profile-old",
+    "head": "328d93b26a05b4095a577358a81649c41c8db8cf",
+    "branch": "refs/heads/r20/rust-p4-t023c-fp-profile-old",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-index",
+    "head": "6baec04911f9559256f2c7a61bd04cac6395ee5f",
+    "branch": "refs/heads/r20/rust-p4-t023c-index",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-index-review",
+    "head": "6baec04911f9559256f2c7a61bd04cac6395ee5f",
+    "branch": "refs/heads/r20/rust-p4-t023c-index-review",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-obs-acceptance",
+    "head": "8e9d4b0814f93b3ab0db750db37d355db6969df8",
+    "branch": "refs/heads/r20/rust-p4-t023c-obs-acceptance",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-observe",
+    "head": "8e9d4b0814f93b3ab0db750db37d355db6969df8",
+    "branch": "refs/heads/r20/rust-p4-t023c-observe",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-offline-tail-candidate",
+    "head": "7d2dccd3453483c56430e1aaf85f27df1fe1ea76",
+    "branch": "refs/heads/r20/rust-p4-t023c-offline-tail-candidate",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-offline-tail-next",
+    "head": "c39224ef653828f51b4d37b80e3d7f8894794ee4",
+    "branch": "refs/heads/r20/rust-p4-t023c-offline-tail-next",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-phaseobs-1711",
+    "head": "374357afd9707a86eb3f6294dbf769d11130a9c3",
+    "branch": "refs/heads/r20/rust-p4-t023c-phaseobs-1711",
+    "status": "",
+    "remote_contains": "",
+    "archive_previous_head": "39f4ec21bab404af5c1d7ce4f164229f2a235252"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-phaseobs-1753-retry",
+    "head": "ec9c9f5dc46be6d64bb0fd40029413e13a47635e",
+    "branch": "refs/heads/r20/rust-p4-t023c-phaseobs-1753-retry",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-poolprofile-1831",
+    "head": "593d94961f157f4a35da052b72725226724f2563",
+    "branch": "refs/heads/r20/rust-p4-t023c-poolprofile-1831",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-prune-agy-1412",
+    "head": "53d64ff45010a59eb295d08097278962bc5342cd",
+    "branch": "refs/heads/r20/rust-p4-t023c-prune-agy-1412",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-quote-reuse",
+    "head": "60a9e2836fe5a50e101f4c28dde67bbc5176b7a7",
+    "branch": "refs/heads/r20/rust-p4-t023c-quote-reuse",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-quote-review",
+    "head": "01315050c833baebc3188be3f64a01df1e7a9a2e",
+    "branch": "refs/heads/r20/rust-p4-t023c-quote-review",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-review-6e",
+    "head": "32bcb5aa34713a305341b9ba79cfa4b3971fbe50",
+    "branch": "refs/heads/r20/rust-p4-t023c-review-6e",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-review-acf",
+    "head": "c95d3c120c5fc02e3d8e3b16b54c5b4cb4059c79",
+    "branch": "refs/heads/r20/rust-p4-t023c-review-acf",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-safe-fp-1938",
+    "head": "09a314d01824f7218340e7f9be3ae24850ff0bcb",
+    "branch": "refs/heads/r20/rust-p4-t023c-safe-fp-1938",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-tail",
+    "head": "1ac31ec2e572e3e3f5c1c9f5fba9ec8f81d155a8",
+    "branch": "refs/heads/r20/rust-p4-t023c-tail",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-tail2",
+    "head": "39f4ec21bab404af5c1d7ce4f164229f2a235252",
+    "branch": "refs/heads/r20/rust-p4-t023c-tail2",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-tail3",
+    "head": "4e8c79831d90517a13c5cc1d3c4a9d69b32faf86",
+    "branch": "refs/heads/r20/rust-p4-t023c-tail3",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-tail3-acceptance",
+    "head": "f7b0a8363780a619e4659638079ae29e9370543d",
+    "branch": "refs/heads/r20/rust-p4-t023c-tail3-acceptance",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-windowborrow-1753",
+    "head": "a836304439b53c8ab452ab2e3ab80fcee9019241",
+    "branch": "refs/heads/r20/rust-p4-t023c-windowborrow-1753",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t023c-worker",
+    "head": "03f70ff4fb7c653eecec35434786242954b1e018",
+    "branch": "refs/heads/r20/rust-p4-t023c-worker",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t025-context-2157",
+    "head": "a1cbb9c05c1b2984ff40545779aaa9c058591c43",
+    "branch": "refs/heads/r20/rust-p4-t025-context-2157",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t025-joint-fix-2253",
+    "head": "d527e808a4a062e9f58d7beb3c5d03f9e074048c",
+    "branch": "refs/heads/r20/rust-p4-t025-joint-fix-2253",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t025-overflow-agy-1412",
+    "head": "81765675d829d300fb6d2d348dbc58c1b25ff38e",
+    "branch": "refs/heads/r20/rust-p4-t025-overflow-agy-1412",
+    "status": "",
+    "remote_contains": ""
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-p4-t032-fault-harness-0136",
+    "head": "652ca45186cb2a5d1220e380159920471051e6df",
+    "branch": "refs/heads/r20/p4-t032-fault-harness-0136",
+    "status": "",
+    "remote_contains": ""
+  }
+]
