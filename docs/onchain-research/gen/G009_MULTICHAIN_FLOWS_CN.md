@@ -30,6 +30,6 @@
 - **最便宜下一步（$0）**：对 HyperEVM 与 Monad 的 Top1 样例 tx 发起只读 debug_traceTransaction / eth_getTransactionReceipt 深入内部解析，验证其是否包含清算或套利触发逻辑。
 - **关键文件 SHA-256**：
   * `candidates_evidence.json`: `e4c9fff9c861aff725928fb1f42902eeb974885651f613fc69c1569d7c2eb204`
-  * HyperEVM `analysis.json`: `d567b20fefdeae413fadeb264f3936c27790a521928ec3ee3ad1a61fd5cdf393`
+  * HyperEVM `analysis.json`: `fbf93bd168dae61efa2bbf039bff5d33be10a0a123dec75f80e2c034888b01ee`
   * Sonic `analysis.json`: `8791ab3a236aaf3d36dff3990cca80bc3939bd444e1299f18a8f6f812ac83cad`
   * Monad `analysis.json`: `77965fe921958cd153dbc54b4eb9b077526014e961a592d689780bbeac411026`
