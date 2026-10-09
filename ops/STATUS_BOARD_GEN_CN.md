@@ -63,3 +63,5 @@
 | 2026-10-09T15:14:19Z | t2-gen | [DONE] 续作持续：G002b最新28.2147%/PID50368；G008正routegross样本实为链上已填后API-open迟报，已排除可执行机会、net仍UNKNOWN；三线三级自主监督与核算，详REPORT-T010。 |
 
 | 2026-10-09T16:47:04Z | t2-gen | [DONE] T-011 G012采集agy4851、净利Luna-medium4808与G013 agy4852独立并行；各新采集≤0.5rps、禁RH新RPC，旧三线继续监督。仅派发完成、研究进行中，详REPORT-T011-G012-G013-DISPATCH.md。 |
+
+| 2026-10-09T18:05:11Z | t2-gen | [DONE] T-012成本纪律已下达：现有G008/G009 Luna监督当前步骤后交脚本watcher，交接待notify；G002b已partial退出，真实leaf覆盖72.1173%/241 gaps（更正旧guard误计）。默认编码/会计agy flash-high、独审≤2轮；二级结束本轮不轮询。 |

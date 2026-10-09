@@ -75,3 +75,12 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | G012采集 | 进行中 | agy gemini-3.8-flash-medium（第1次） | wt-gen-g012 / gen/g012-base-feed-liq | 外置gen/g012/agy-20261009T1645Z.log；14705/PID4851 | 真实raw/schema/DATA_READY；40min有界，≤0.5rps |
 | G012净利 | 进行中（先离线准备、采集依赖） | Luna medium（INBOX明确直接指定） | wt-gen-g012-net / gen/g012-net-attribution | 外置gen/g012/luna-medium-20261009T1645Z.log；32568/PID4808 | 历史价/DEX/gas可证性；不发网络请求 |
 | G013 | 进行中 | agy gemini-3.8-flash-medium（第1次） | wt-gen-g013 / gen/g013-interest-countdown | 外置gen/g013/agy-20261009T1645Z.log；3315/PID4852 | 当前HF/LIF/条件小时预测；40min有界，≤0.5rps |
+
+2026-10-09T18:05:11Z T-012成本纪律切换（一级18:20Z最新指令，覆盖旧执行器路由）：
+
+| 任务 | 状态 | 执行器/模型档位与理由 | 后续方式 |
+|---|---|---|---|
+| G002b监督 | 模型会话已结束；原collector partial退出 | 不再模型监督；未来编码/会计默认agy flash-high | 真实leaf coverage72.1173%/241 gaps；无重启，后续有界接续另记 |
+| G008监督 | 当前步骤后交接已下达 | 现Luna medium仅收尾，不延续监督 | 脚本watcher；保留原12h/一次有界补采，notify唤醒；路径/PID待交接通知 |
+| G009监督 | 当前步骤后交接已下达 | 现Luna medium仅收尾，不延续监督 | 复用原总控/55087/58133，补完成/异常notify；20:50:05Z/40GiB不变 |
+| G012净利 / G013后续 | 有界交付待验收 | 后续会计/编码agy flash-high；其他agy medium，旧Luna直派授权不延续 | 独立审最多2轮；二级不轮询 |

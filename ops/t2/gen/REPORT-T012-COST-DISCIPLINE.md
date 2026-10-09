@@ -1,0 +1,14 @@
+[DONE] T-012 成本纪律切换指令已下达；watcher交接结果待完成通知。
+- 已读本仓ops/t2/PROTOCOL_CN.md新增“执行器成本纪律”；用户18:20Z指令优先旧路由。
+- 后续默认agy；编码/会计gemini-3.8-flash-high，其他flash-medium；两次真实失败才升Luna medium，再两败才high。
+- Luna直派仅限真实交易/动资金路径及最终独审；原G012会计直派旧授权不再作为后续直派理由。安全硬线仍不允许本线真实交易。
+- 独立复审上限2轮，第三轮不自行派发；未通过列分歧交一级。
+- 已向g008_observe、g009_calc送达：当前步骤结束后退出模型监督，交已有/收尾脚本watcher，异常/完成t2-notify。
+- G008原PID49838/12h deadline及一次有界补足条件保持；交接待三级报告路径/PID/log，不宣称已落地。
+- G009原总控及watcher55087/58133可复用；当前PID50957/58022仍在，原20:50:05Z/40GiB保持，交接待完成通知。
+- G002b三级已结束：17:53:02Z exit2，真实leaf_success覆盖4273661/5925985=72.1173%、241 gaps，无worker错误，无collector。
+- 纠正此前ok=true误计guard造成覆盖虚高；以后成功覆盖必须leaf_success=true。partial未作全范围收益结论。
+- G012采集/净利和G013先前执行器PID4851/4808/4852已不在；代码交付待有界验收，本轮不新增审查循环。
+- 当前仅核对交接必要PID和分支：G012采集仍基线4b347995；净利2f57f058；G013 fbc2d34e。SHA存在不代表验收通过。
+- 二级派发与记录后结束本轮，不等待、不轮询；后续由notify/一级消息唤醒。
+- 证据：cost-control message已送g008_observe/g009_calc；ps输出确认现有collector/watchers；本报告时间：2026-10-09T18:05:11Z。
