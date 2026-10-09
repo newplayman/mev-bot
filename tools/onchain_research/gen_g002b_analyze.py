@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
 
 ZERO = "0x" + "0" * 40
+MORPHO = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+LIQUIDATE = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
 
 
 def as_int(value: Any) -> int:
@@ -42,6 +44,75 @@ def contains_block(pieces: List[Tuple[int, int]], block: int) -> bool:
     return any(lo <= block <= hi for lo, hi in pieces)
 
 
+def summarize_morpho_events(events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    seen, callers, txs, samples = set(), set(), set(), []
+    caller_counts: Dict[str, int] = {}
+    for event in events:
+        topics = event.get("topics", [])
+        if event.get("address", "").lower() != MORPHO or len(topics) != 4 or topics[0].lower() != LIQUIDATE:
+            continue
+        if any(not isinstance(t, str) or len(t) != 66 or t[2:26].lower() != "0" * 24 for t in topics[2:4]):
+            continue
+        key = (event.get("blockHash", "").lower(), as_int(event.get("logIndex", "0x0")))
+        if key in seen: continue
+        seen.add(key)
+        caller = "0x" + topics[2][-40:].lower()
+        borrower = "0x" + topics[3][-40:].lower()
+        tx = event.get("transactionHash", "").lower()
+        callers.add(caller); txs.add(tx); caller_counts[caller] = caller_counts.get(caller, 0) + 1
+        if tx and len(samples) < 5: samples.append({"tx_hash": tx, "caller": caller, "borrower": borrower,
+                                                        "block_number": as_int(event["blockNumber"])})
+    return {"status": "raw_verified", "emitter": MORPHO, "topic0": LIQUIDATE,
+            "caller_topic_index": 2, "borrower_topic_index": 3, "liquidation_events": len(seen),
+            "transactions": len(txs), "unique_callers_competitors": len(callers),
+            "unique_caller_addresses": sorted(callers),
+            "caller_event_counts_top20": sorted(caller_counts.items(), key=lambda x: (-x[1], x[0]))[:20],
+            "sample_transactions": samples}
+
+
+def analyze_morpho_events(event_dir: Path | None) -> Dict[str, Any]:
+    if event_dir is None:
+        return {"status": "not_collected", "unique_callers": None, "events": None, "transactions": None}
+    manifest = [json.loads(x) for x in (event_dir / "manifest.jsonl").read_text().splitlines() if x.strip()]
+    leaves = [r for r in manifest if r.get("ok") and r.get("leaf_success")]
+    events = []
+    for row in leaves:
+        with gzip.open(row["raw_path"], "rt", encoding="utf-8") as stream:
+            payload = json.load(stream)
+        events.extend(payload.get("response", {}).get("result", []))
+    result = summarize_morpho_events(events)
+    window = json.loads((event_dir / "window.json").read_text())
+    lo, hi = int(window["start_block"]), int(window["head_block"])
+    merged: List[List[int]] = []
+    for row in sorted(leaves, key=lambda r: (r["from_block"], r["to_block"])):
+        a, b = max(lo, int(row["from_block"])), min(hi, int(row["to_block"]))
+        if a > b: continue
+        if not merged or a > merged[-1][1] + 1: merged.append([a, b])
+        else: merged[-1][1] = max(merged[-1][1], b)
+    gaps=[]; cursor=lo
+    for a,b in merged:
+        if a>cursor:gaps.append([cursor,a-1])
+        cursor=max(cursor,b+1)
+    if cursor<=hi:gaps.append([cursor,hi])
+    result.update({"covered_blocks":sum(b-a+1 for a,b in merged),"total_blocks":hi-lo+1,
+                   "full_window_complete":not gaps,"gap_ranges":gaps,"manifest_rows":len(manifest)})
+    return result
+
+
+def price_metadata_from_data(quote_data: Dict[str, Any]) -> Tuple[Dict[str, str], Dict[str, int], Dict[str, Dict[str, Any]]]:
+    symbols: Dict[str, str] = {}
+    decimals: Dict[str, int] = {}
+    prices: Dict[str, Dict[str, Any]] = {}
+    for row in quote_data.get("tokens", []):
+        address = row["address"].lower()
+        if row.get("metadata_consistent_across_returned_markets") and row.get("decimals") is not None:
+            symbols[address] = row.get("symbol") or "UNKNOWN"
+            decimals[address] = int(row["decimals"])
+            if row.get("price_usd") is not None:
+                prices[address] = row
+    return symbols, decimals, prices
+
+
 def _apply_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
     cur = conn.cursor()
     def big_add(a, b): return str(int(a or 0) + int(b or 0))
@@ -61,11 +132,32 @@ def _apply_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str], Dict[st
     conn.commit()
 
 
-def analyze(run_dir: Path, out_dir: Path) -> Dict[str, Any]:
+def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
+            event_dir: Path | None = None, price_file: Path | None = None) -> Dict[str, Any]:
     window = json.loads((run_dir / "window.json").read_text())
     token_meta = json.loads((run_dir / "tokens.json").read_text())
     manifest = [json.loads(line) for line in (run_dir / "manifest.jsonl").read_text().splitlines() if line.strip()]
     selected = owned_pieces(manifest)
+    coverage_ranges = [span for _, spans in selected for span in spans]
+    start_block, head_block = int(window["start_block"]), int(window["head_block"])
+    merged_coverage: List[List[int]] = []
+    for lo, hi in sorted(coverage_ranges):
+        if not merged_coverage or lo > merged_coverage[-1][1] + 1:
+            merged_coverage.append([lo, hi])
+        else:
+            merged_coverage[-1][1] = max(merged_coverage[-1][1], hi)
+    gaps = []
+    cursor = start_block
+    for lo, hi in merged_coverage:
+        lo, hi = max(lo, start_block), min(hi, head_block)
+        if lo > cursor:
+            gaps.append([cursor, lo - 1])
+        cursor = max(cursor, hi + 1)
+    if cursor <= head_block:
+        gaps.append([cursor, head_block])
+    covered_blocks = sum(max(0, min(hi, head_block) - max(lo, start_block) + 1) for lo, hi in merged_coverage)
+    total_blocks = head_block - start_block + 1
+    full_window_complete = covered_blocks == total_blocks and not gaps
     out_dir.mkdir(parents=True, exist_ok=False)
     db = sqlite3.connect(out_dir / "balances.sqlite3")
     db.execute("CREATE TABLE asset_net(token TEXT,address TEXT,delta TEXT,gross_in TEXT,gross_out TEXT,sample_amount TEXT,sample_tx TEXT,PRIMARY KEY(token,address))")
@@ -113,36 +205,80 @@ def analyze(run_dir: Path, out_dir: Path) -> Dict[str, Any]:
                 if amount > row["sample_amount"]:
                     row["sample_amount"], row["sample_tx"] = amount, tx_hash
         _apply_chunk(db, local)
-    token_events = json.loads(Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002/last7d_morpho_liq_events.json").read_text())
     symbols, decimals = {}, {}
-    for event in token_events:
-        for item in (event["market"]["loanAsset"], event["market"]["collateralAsset"]):
-            address = item["address"].lower()
-            symbols[address], decimals[address] = item.get("symbol", "UNKNOWN"), int(item.get("decimals", 18))
-    symbols.update({"0x2c03d64e101735a703bc7d7f7fa083ee91e5d326": "USDC", "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "WETH"})
-    decimals.update({"0x2c03d64e101735a703bc7d7f7fa083ee91e5d326": 6, "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18})
+    if decimals_file is not None:
+        evidence = json.loads(decimals_file.read_text())
+        for row in evidence.get("rows", []):
+            result = row.get("response", {}).get("result")
+            if row.get("error") is None and isinstance(result, str) and result.startswith("0x") and len(result) >= 4:
+                decimals[row["address"].lower()] = int(result, 16)
+    prices: Dict[str, Dict[str, Any]] = {}
+    if price_file is not None:
+        quote_data = json.loads(price_file.read_text())
+        api_symbols, api_decimals, prices = price_metadata_from_data(quote_data)
+        symbols.update(api_symbols)
+        decimals.update(api_decimals)
     rows = db.execute("SELECT token,address,delta,gross_in,gross_out,sample_amount,sample_tx FROM asset_net").fetchall()
     by_address: Dict[str, Dict[str, Any]] = {}
     participants: Dict[str, int] = {}
+    per_token: Dict[str, List[Dict[str, Any]]] = {}
     for token, address, delta, gross_in, gross_out, sample_amount, sample_tx in rows:
         participants[token] = participants.get(token, 0) + (int(delta) != 0)
+        if int(delta) > 0:
+            token_decimals = decimals.get(token)
+            per_token.setdefault(token, []).append({"address": address, "net_raw": delta,
+                "net_units": str(Decimal(delta) / Decimal(10 ** token_decimals)) if token_decimals is not None else None,
+                "decimals": token_decimals, "gross_in_raw": gross_in, "gross_out_raw": gross_out,
+                "largest_inflow_tx": sample_tx})
         if int(delta) != 0:
-            item = by_address.setdefault(address, {"address": address, "assets": {}, "nominal_stable_net": 0, "sample_tx": sample_tx})
-            item["assets"][symbols.get(token, "UNKNOWN")] = {"token": token, "net_raw": delta, "net_units": str(Decimal(delta) / Decimal(10 ** decimals.get(token, 18))),
-                                                             "gross_in_raw": gross_in, "gross_out_raw": gross_out,
-                                                             "largest_inflow_tx": sample_tx}
-            if token in {"0x5fc5360d0400a0fd4f2af552add042d716f1d168", "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326"}:
-                item["nominal_stable_net"] += Decimal(delta) / Decimal(10**6)
+            item = by_address.setdefault(address, {"address": address, "assets": {}, "sample_tx": sample_tx,
+                                                    "priceable_transfer_delta_usd_snapshot": Decimal(0),
+                                                    "priced_assets": [], "unpriced_assets": []})
+            token_decimals = decimals.get(token)
+            quote = prices.get(token)
+            item["assets"][token] = {"symbol": symbols.get(token, "UNKNOWN"), "decimals": token_decimals,
+                                     "net_raw": delta,
+                                     "net_units": (str(Decimal(delta) / Decimal(10 ** token_decimals)) if token_decimals is not None else None),
+                                     "gross_in_raw": gross_in, "gross_out_raw": gross_out,
+                                     "largest_inflow_tx": sample_tx,
+                                     "quote_price_usd": quote.get("price_usd") if quote else None,
+                                     "quote_state_utc": quote.get("quote_state_utc") if quote else None}
+            if quote:
+                value = Decimal(delta) / Decimal(10 ** token_decimals) * Decimal(str(quote["price_usd"]))
+                item["priceable_transfer_delta_usd_snapshot"] += value
+                item["priced_assets"].append(token)
+            else:
+                item["unpriced_assets"].append(token)
             if not item["sample_tx"]: item["sample_tx"] = sample_tx
-    ranked = sorted((r for r in by_address.values() if r["nominal_stable_net"] > 0), key=lambda r: r["nominal_stable_net"], reverse=True)[:20]
-    for item in ranked:
-        item["nominal_stable_net"] = str(item["nominal_stable_net"])
+    for token in per_token:
+        per_token[token].sort(key=lambda r: int(r["net_raw"]), reverse=True)
+        per_token[token] = per_token[token][:20]
+    morpho_census = analyze_morpho_events(event_dir)
+    morpho_callers = set(morpho_census.get("unique_caller_addresses", []))
+    for item in by_address.values():
+        item["observed_morpho_liquidation_caller"] = item["address"] in morpho_callers
+    usd_rank = sorted((r for r in by_address.values() if r["priceable_transfer_delta_usd_snapshot"] > 0),
+                      key=lambda r: r["priceable_transfer_delta_usd_snapshot"], reverse=True)[:20]
+    for item in by_address.values():
+        item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
+    for item in usd_rank:
+        item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     summary = {"window": window, "token_scope": token_meta, "coverage_records": len(manifest),
                "successful_leaf_files": len(selected), "deduplicated_by_nonoverlap_block_ranges": True,
+               "covered_blocks": min(covered_blocks, total_blocks), "total_blocks": total_blocks,
+               "coverage_fraction": (covered_blocks / total_blocks if total_blocks else 0),
+               "full_window_complete": full_window_complete, "gap_ranges": gaps,
                "transfer_logs_analyzed": logs_count, "distinct_nonzero_delta_addresses_per_token": participants,
-               "ranking_basis": "USDG+USDC net token units divided by decimals, at conditional 1 USD/token nominal peg; not independently priced USD or profit",
-               "priceable_usd": None, "ranked_addresses": ranked,
-               "unknown_mechanisms": ["reward/bounty", "rebate", "airdrop", "market-making", "bridge/custody/treasury"]}
+               "decimals_evidence_file": str(decimals_file) if decimals_file else None,
+               "price_evidence_file": str(price_file) if price_file else None,
+               "ranking_basis": "partial cross-asset Top20 by priceable net Transfer delta at each token's latest Morpho market-state quote; unpriced legs omitted and ranking is incomplete, not profit",
+               "price_valuation_semantics": "USD value of seven-day net Transfer delta at latest returned Morpho market state priceUsd per token; not historical per-transfer valuation, omits unpriced token legs and all gas/cost basis/liabilities",
+               "priceable_usd": "partial; see top20 rows; incomplete token coverage is explicit",
+               "top20_addresses_by_priceable_transfer_delta_usd_snapshot": usd_rank,
+               "per_token_top20_positive_net_transfer_delta": per_token,
+               "mechanisms": {"verified_morpho_liquidations": "see separately captured event corpus; Transfer legs are cashflow corroboration only",
+                              "reward_bounty_rebate_airdrop_market_making_bridge_custody_treasury": "UNKNOWN; no event/address proof in this scope"},
+               "morpho_liquidation_census": morpho_census}
     (out_dir / "analysis.json").write_text(json.dumps(summary, indent=2) + "\n")
     db.close()
     return summary
@@ -152,9 +288,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--decimals-file")
+    ap.add_argument("--event-dir")
+    ap.add_argument("--price-file")
     args = ap.parse_args()
-    result = analyze(Path(args.run_dir), Path(args.out_dir))
-    print(json.dumps({"analyzed_logs": result["transfer_logs_analyzed"], "address_rows": len(result["ranked_addresses"]),
+    result = analyze(Path(args.run_dir), Path(args.out_dir), Path(args.decimals_file) if args.decimals_file else None,
+                     Path(args.event_dir) if args.event_dir else None,
+                     Path(args.price_file) if args.price_file else None)
+    print(json.dumps({"analyzed_logs": result["transfer_logs_analyzed"], "tokens_with_positive_net_delta": len(result["per_token_top20_positive_net_transfer_delta"]),
                       "successful_leaf_files": result["successful_leaf_files"], "output": str(Path(args.out_dir) / "analysis.json")}, sort_keys=True))
 
 if __name__ == "__main__":

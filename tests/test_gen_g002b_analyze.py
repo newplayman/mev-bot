@@ -1,4 +1,4 @@
-from tools.onchain_research.gen_g002b_analyze import owned_pieces, contains_block
+from tools.onchain_research.gen_g002b_analyze import owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data
 
 
 def test_overlapping_resume_ranges_are_owned_once():
@@ -24,3 +24,29 @@ def test_nonleaf_or_failed_ranges_are_not_analyzed():
     assert pieces == [(records[1], [(1, 49)])]
     assert contains_block(pieces[0][1], 49)
     assert not contains_block(pieces[0][1], 50)
+
+
+def test_morpho_competitors_are_distinct_verified_callers_and_deduped_logs():
+    from tools.onchain_research.gen_g002b_analyze import MORPHO, LIQUIDATE
+    def topic(address): return "0x" + "0" * 24 + address[2:].rjust(40, "0")
+    e = {"address": MORPHO, "topics": [LIQUIDATE, "0x"+"1"*64, topic("0x"+"a"*40), topic("0x"+"b"*40)],
+         "blockHash": "0xabc", "logIndex": "0x1", "transactionHash": "0xtx", "blockNumber": "0x10"}
+    bad = dict(e, topics=[LIQUIDATE, "0x"+"1"*64, "0x1"+"0"*63, topic("0x"+"b"*40)])
+    result = summarize_morpho_events([e, e, bad])
+    assert result["liquidation_events"] == 1
+    assert result["transactions"] == 1
+    assert result["unique_callers_competitors"] == 1
+    assert result["sample_transactions"][0]["caller"] == "0x"+"a"*40
+
+
+def test_price_metadata_is_address_keyed_and_missing_values_stay_unknown():
+    data = {"tokens": [
+        {"address": "0x"+"1"*40, "symbol": "SAME", "decimals": 6, "price_usd": 1.02,
+         "metadata_consistent_across_returned_markets": True},
+        {"address": "0x"+"2"*40, "symbol": "SAME", "decimals": None, "price_usd": 1,
+         "metadata_consistent_across_returned_markets": False},
+    ]}
+    symbols, decimals, prices = price_metadata_from_data(data)
+    assert symbols == {"0x"+"1"*40: "SAME"}
+    assert decimals == {"0x"+"1"*40: 6}
+    assert set(prices) == {"0x"+"1"*40}
