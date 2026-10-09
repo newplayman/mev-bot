@@ -26,11 +26,12 @@ FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD"
 TIERS = (500, 3000, 10000)
 MAX_BEGINS = 400
 MAX_BYTES = 100 * 1024 * 1024
+VALIDATION_MANIFEST = Path("/Volumes/My Passport/Local-Migrations/base-research-data/T-008/R018/market_input_validation.json")
 
 MARKETS = [
     {"marketId": "0x669b68ae003954dde5b2be025fa373bfc6b6134fc3180ea746c31e892243ae81", "collateral": "0xa6F0A4D18B6f6DdD408936e81b7b3A8BEFA18e77", "collateral_symbol": "PT-USR-25SEP2025", "collateral_decimals": 18, "loan": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "loan_symbol": "USDC", "loan_decimals": 6},
     {"marketId": "0x1478d70d1fde3fd5b8eb5766e82b03aa56a1df72a54fc8cd33aad666b0bd5008", "collateral": "0xC31389794Ffac23331E0D9F611b7953f90AA5fDC", "collateral_symbol": "RLP", "collateral_decimals": 18, "loan": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "loan_symbol": "USDC", "loan_decimals": 6},
-    {"marketId": "0x5b347b3dcfed096f09040cd30a174ae354ecc0a35c996493b8fa490d6d3e79d7", "collateral": "0x940181a94a35a4569e4529a3cdfb74e38fd98631", "collateral_symbol": "sAMM-USDC/cUSDO", "collateral_decimals": 18, "loan": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "loan_symbol": "USDC", "loan_decimals": 6},
+    {"marketId": "0x5b347b3dcfed096f09040cd30a174ae354ecc0a35c996493b8fa490d6d3e79d7", "collateral": "0x5fede9d65714907381a76aa9bf949219dd1c5023", "collateral_symbol": "sAMM-USDC/cUSDO", "collateral_decimals": 18, "loan": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "loan_symbol": "USDC", "loan_decimals": 6},
 ]
 
 
@@ -106,6 +107,12 @@ def main() -> int:
     selected = [m for m in MARKETS if not args.market or m["marketId"] in args.market]
     if len(selected) > 3:
         raise SystemExit("market cap exceeded")
+    manifest = json.loads(VALIDATION_MANIFEST.read_text())
+    validated = {row["marketId"].lower(): row for row in manifest["markets"] if row.get("status") == "verified" and row.get("api_collateral", "").lower() == row.get("chain_collateral", "").lower()}
+    for market in selected:
+        row = validated.get(market["marketId"].lower())
+        if not row or row["chain_collateral"].lower() != market["collateral"].lower():
+            raise SystemExit(f"market collateral input not validated: {market["marketId"]}")
     OUT.mkdir(parents=True, exist_ok=True)
     baseline = begins()
     pool = RpcPool.from_env(start_rps=0.5)
