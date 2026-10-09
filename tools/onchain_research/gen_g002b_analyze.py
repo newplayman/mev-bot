@@ -11,6 +11,12 @@ import sqlite3
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Tuple
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 from tools.onchain_research.gen_g002b_collect import is_standard_erc20_transfer
 
 ZERO = "0x" + "0" * 40
