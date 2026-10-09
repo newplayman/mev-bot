@@ -1,16 +1,14 @@
-[BLOCKED] T-001进行中：C1已通过，C3离线交付已合入，C2与L2连续样本待验收；未放行真钱。
-- 核对UTC 2026-10-09 12:03Z；本线HEAD 60c9365b4d9a6395b6a7ac298184521b078a788c；共享树仍含他线改动，不宣称整树clean。
-- C1：R005接受最终060d五笔真实fork；runtime不改。真实健康早退287472gas/Oracle230769，50k目标已获一级豁免，日$2/跳变≤4/漂移≤15。
-- C2：唯一window-4 10:37:16Z→16:37:16Z，收尾≤16:38:16Z；还需≥3真实wsNET事件，当前真实source事件0，事件到达UTC UNKNOWN。
-- C2 12:02Z四Ohio PID存活、source fresh、838 clock样本LEARNED/uncertainty29.539ms、broadcasts=0。timer events_seen=11是预测，不计真实事件。
-- C2镜像失鲜10:57:07Z→11:34:58Z，已恢复且窗口未重启；失鲜不计有效事件覆盖。见REPORT-T001-M11.md与T001/C2-window-START-REPORT.md。
-- C3：冻结f093d798集成持续runner/共享预算nonce/route审批/时钟与报价producer/限流后发送门；76离线PASS、独立7 PASS、父定向通过、本地Anvil deploy/fund/runtime彩排通过；已合入07857348。
-- C3最终READY UTC UNKNOWN：需C2通过、一级外部pins与用户runtime配置；离线交付不能作为真钱授权。证据REPORT-T001-M12.md、T001/c3-readiness-REPORT.md。
-- L2：PID3666539，12h窗口09:06:30Z→21:06:30Z。12:01Z父实核56轮完成、2100只读请求、429=0、disk guard=false；实际净收益UNKNOWN。
-- 最早交用户部署：条件估计16:50Z以后，须完整C2/C3和一级审核通过；实际UTC UNKNOWN。
-- 待用户执行：最终部署/充值/continuous启动命令已离线生成且本地零真钱彩排；待一级确认实际owner/executors、route审批与外部SHA后由用户执行，当前NOT_READY。
-- 一级本会话R-001要求继续，已恢复推进；12:06:55Z核C2/L2全部alive、clock887样本、真实事件0、广播0。原预测器及有界窗口继续，见REPORT-T001-R001-CONTINUE.md。
-
-- R004官方send接线缺口已由三级修复0d5831f，经独立复核与父零发送抽核后合入1455f1ba；研究pool与批准官方send静态profile分离。生产仍NOT_READY，见REPORT-T001-R004-POOL.md。
-
-- 13:01Z一级恢复T001并要求R007；三路三级已派。C2缺实时事件时按≥5历史时序零发送回放替代，六小时窗保持；条件门与wsNET流量监测实现中，见REPORT-T001-R007.md。
+[BLOCKED] T001验收窗口进行中：R007三项已落实；C2现场待收尾，生产NOT_READY。
+- UTC 2026-10-09 13:59Z；代码HEAD1cae12fe；共享树有他线和本线报告改动，不声称整树clean。
+- C1：R005接受冻结060d五笔真实fork5/5、50k豁免；日$2/跳变≤4/漂移≤15，runtime未改。
+- C2：原window4 10:37:16Z→16:37:16Z，16:38:16Z后自动实际auditor，有界监督至16:45Z。
+- C2最近13:45:42Z四PIDalive/sourcefresh/clock LEARNED/广播0；真实事件0、timer-events缺失，37m52s source镜像失鲜不抹除。
+- R007事件样本替代已交：五真实历史事件B−600独立重建、误差0s；五operator完整二次门后0网络停止。独立复跑PASS，104作者/父2PASS，合1cae12fe。
+- 替代历史不是C2整体PASS；15计划仅模拟/5代表offset0实际operator路径，Ohio现场时钟与六小时/覆盖仍独立审计。
+- 条件门已合d064426d，作者102/独立7/父2PASS；流量监控已合10c28a49，作者13/独立边界/父2PASS，生产仍NOT_READY。
+- wsNET首watch13:33:57Z：asof13:32:41Z利用率90.47%/APR49.00%；本地观测0、全窗链上数UNKNOWN。下一约19:34Z，watch硬截止21:10Z。
+- C3：离线持续runner/用户命令工具已交；待一级审批外部pins/实际owner-executors-routes-runtime及C2分项确认，真实nonce/quote/route仍UNKNOWN。
+- 实际可交用户部署UTC UNKNOWN；原16:50Z仅条件估计。没有授权或执行任何真钱动作。
+- L2：原12h09:06:30Z→21:06:30Z，13:27Z进程alive/84轮/3131请求/429=0；净收益与终态样本待审。
+- 当前监督PID26456/session17578，流量watch27887/session74810，父实际核存活；未改原source/C2/L2进程。
+- 完整本轮证据与限制：REPORT-T001-R007.md、T001/r007-replay-independent-REVIEW.md、T001/r007-monitor-final-REVIEW.md；TASKS已记执行器和两败升级依据。

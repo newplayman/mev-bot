@@ -1,0 +1,13 @@
+[DONE] R007历史回放独立审查完成；仅替代样本数，不代表C2整体通过
+审查冻结：writer `liq/r007-timing` HEAD `d1b4f99a71b14374cb28c6d376574652871816a1`，父提交 `02661d33fc02b775366317f38340ae7dc9106697`；`git cat-file -e`通过，writer树clean。脚本变更由该冻结SHA固定。
+原始事件源 `q1_events.json` SHA `00b8c59842bba467ba900a981f3e0fc983624bb1d1659c8d9b903201c3cf6028`；`q2b_pred.jsonl` 仅作比较（SHA `e82443556742926cc8f5efe68848c11384adae7644466124e0cbdd742d521056`），五样本均标记未用作预测输入。
+冻结五样本：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007/reconstructed-five.json` SHA `836c812dc4e3b756371e2d186be8dd8a77b335813d8429999dd30eeb518abff3`；五个不同tx均与receipt、唯一主市场Morpho Liquidate日志（borrower/market/logIndex/txIndex）同源匹配。
+逐笔B与X=B−600 header参数、timestamp/hash、B−600 `idToMarketParams/market/position`调用参数及decoded值可对上；X前后canonical hash一致。五笔`position_B600`均来自原始X状态。
+物理RPC原始`rpc-events.jsonl`/`rpc-responses.jsonl`各147行，SHA `29081a2033cff5931cbd14605bbc289c94772307c3b4e8d29cbf19b98a213df6` / `ed1514b1a346b9b2a09957bd829898b787fd6fb64d47081de1b078cd26e60762`。
+request_index 84–108重复25项；原文件未改写，按147条物理行映射，覆盖260预算的147次；物理时间排序最小间隔10.00017s，无<10s项。映射SHA：ledger序列 `7ae1947c95af09e6acd4c006e1b0bb18e54b2f97c3affefd3ddde4c4d1ca242`，样本请求绑定 `c400895b0d2437e83aef28cb8465dd7c59f8eea4612015074e0014565ac36d07`。74个样本调用逐项对回物理请求/响应/result SHA；无result SHA错配。未绑定的历史额外请求原样保留；物理行93不归入样本。
+另独立重算五笔关键调用参数SHA及decoded状态（每笔pre-header、market params/state、position、TWAP last、`oracle.price`的X+T时间覆盖，共30项）均通过；五笔用捕获的oracle价格及X状态计算，T−1不清算、T清算。误差均0秒。模型固定B−600存储态、以blockOverrides.time查询未来oracle，并用X处borrowRateView常数累息，明确为HISTORICAL_SIMULATION；这不是Ohio实时钟观察。
+五笔R007条件门结果为3笔`S0正翻转`、2笔`10分钟内drift`；真实timer计划每例3个offset、共15个，均DISABLED、仅作为计划回放。五笔operator路径各执行一个代表性offset=0，非15个发送尝试。
+最终operator完整stdout `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007/operator-five-freeze-v4.stdout` SHA `326594b36e743c79c0d0e306c774be227bad9d2ff95f59bd3e5581ac4ef09943`。我在冻结d1b4代码上独立复跑，exit 0；stdout `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007/operator-independent-review-rerun-20261009.stdout` SHA `8a40b03818ebc2d6507fa74ebb856ffd32e29c75d92253ef53005dd37c629ddc`，stderr空SHA `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`。
+复跑五笔均完成`operator.prepare → Account.create一次性签名 → operator.dispatch → pre_send_check返回 → dispatch_guard完整返回`；guard pass各1，CANCELLED日志前为RESERVED/SIGNED/SEND_STARTED。每笔stub调用1、network opener 0、transport 0、network_attempted=false、broadcast=false；临时审批与签名为本地合成，不读取用户key，也不构成production route READY。
+作者既有定向验证stdout SHA `d495940b1c1917e0f4047c989cc631fdf6b247ffc8104f06b2ea100839dfe413`：104 passed；本审查未重跑全套，只复跑上述离线hard-stop路径。
+结论边界：R007的≥5历史样本及零发送替代证据可采；C2六小时window仍待window auditor独立完结，37m52s失鲜段未消除。本报告不授权部署、真钱或发送。

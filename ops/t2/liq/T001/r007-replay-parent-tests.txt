@@ -1,0 +1,6 @@
+$ python3 -m pytest -q -p no:cacheprovider tests/test_liq_wsnet_timer.py::test_morpho_provider_reads_raw_position_and_market_params_at_one_block_hash tests/test_liq_wsnet_timer.py::test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_send
+..                                                                       [100%]
+2 passed in 0.23s
+exit_code=0
+worktree=wt-liq-r007-timing
+freeze=d1b4f99a71b14374cb28c6d376574652871816a1
