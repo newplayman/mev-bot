@@ -19,3 +19,5 @@ R-G02 followup：Luna high独立gen/rg02-fallback-fix，worker7630fd7b验收至�
 G002b范围修正：离线证实8资产遗漏64有价market资产；无address 100块probe成功且与原8内键一致。旧98853只本任务停止、raw与冻结SHA保留，Luna medium准备all_transfer模式同冻结window新run，未启动前不声称Top20完成。
 
 G002b最新：all_transfer迁移代码f61b6ec8/5bb7b7e0已验收，真实PID3227，full7d_all_transfer_20261009T1235Z，无address实际RPC及window SHA核实；旧8进程停止/raw保留。Luna medium持续完整窗口扫描，最终Top20未完成。
+
+| G-008 | RH UniswapX ≥12h 多输出开放订单只读观测 | 采集新agy flash；报价/归因Luna medium /root/g008_luna | INBOX明确指定执行器 | gen/g008-uniswapx / wt-gen-g008 | 已派发，先交代码抽验后启动观测；G002b不停 |

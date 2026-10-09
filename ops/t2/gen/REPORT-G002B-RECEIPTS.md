@@ -1,4 +1,4 @@
-[ESCALATE]
+[DONE] 清算 receipt 阶段核验完成；G002b全链Top20仍进行中。
 # G-002b：Morpho 清算 receipt 阶段证据
 
 - 范围：Robinhood Mainnet，2026-10-02 11:05:38Z 至 2026-10-09 11:05:38Z；本报告仅覆盖全窗 61 个 Morpho Liquidate 事件所属的 48 笔交易，不代表全链资产榜。
@@ -13,7 +13,9 @@
 - Liquidate caller 地址同 tx 可定价 Transfer 净变化约 `+$676.385687023615791025636` snapshot；事件金额、Swap 换币腿、负债/本金、gas及资产历史价格不完整，不能解释为收益或 PNL。
 - 每日 Liquidate event 数为 17/17/1/8/3/3/11/1（10-02 至 10-09 UTC）；receipt 交易数为 12/12/1/8/3/3/8/1。它只证明机制事件发生，不证明某地址持续获利。
 - 样例/Top20 仅限这 48 笔事件 receipt 的同 tx Transfer 现金流，详见同目录 `top20_same_tx_liquidation_snapshot_flow.json`；全链 Transfer 扫描仍不完整，禁止用此替代全链 Top20。
-- 全链 Transfer run `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/full7d_all_transfer_20261009T1235Z` 当前由 PID 7883 按 frozen window 续采；覆盖和缺口应以其最新 manifest union 重算。冻结 window SHA 前后均为 `40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1`。
+- 全链 Transfer run `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/full7d_all_transfer_20261009T1235Z` 按 frozen window 续采（最新PID见全scope报告）；覆盖和缺口应以其最新 manifest union 重算。冻结 window SHA 前后均为 `40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1`。
 - 采集 800-block 试验的 48 父窗中 28 个触发 official 9,000-log guard split，故已按批准恢复 500-block 初始窗；旧 800 raw 保留，不再调参。
 - 代码提交：`c8c696ee`、`923e626e`、`8e951c6c`、`2664f142`；定向测试最新实际结果 `19 passed`，CLI `--help`、`py_compile`、`git diff --check` 均通过。
 - 状态：清算机制样本已逐 receipt 对账；全链排名、全资产估值与净利润结论仍证据不足，需等待全 Transfer 覆盖并保留未定价项。
+- 二级独立逐48份原receipt核交易hash/status/block，重算全部participant×token signed delta与join一致；不是仅采信三级布尔结论。
+- 两个相关净收地址分别在4/6个UTC日期出现：0x2206…49a为8tx、快照$12,172.318674728785560639904；0xafc9…a43fd为18tx、$1,306.174014134076115365988。仅同清算tx现金流，非因果收益或利润。
