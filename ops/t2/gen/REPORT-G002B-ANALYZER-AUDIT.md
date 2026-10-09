@@ -9,3 +9,4 @@
 - 日价内delta逐日合计 `$180.000000000000000014`，与窗口汇总相等；但gap日期零值是漏数伪零，不能当作观测结果。
 - 修复建议：逐日由 covered block union 计算覆盖数/完整性；未完整覆盖日将 `active` 与净额标为 UNKNOWN/null，或显式附 `day_coverage_complete=false`，禁止归为inactive zero。
 - 无RPC、无源码修改。fixture JSON/输出可复核：`run/manifest.jsonl`、`daily.json`、`out/analysis.json`。
+- 后续已解决：worker1b9ff464合入b332e6ed；二级2项日分区/覆盖抽测通过，并实际复跑同夹具：gap日期active/USD=null、active_days=null、价内180.000000000000000014；输出root_verified_20261009T115752992482Z。本首标签保留首次审计历史。

@@ -18,3 +18,4 @@
 - 已验收Pocket guard优化557d119c/00ae046c与7实际tests；32767边界仍split，最小span触上限明确留gap，官方9000不变。
 - 同冻结窗恢复Transfer PID98853，前后window/tokens SHA不变、raw保留；日界PID98457正读取真实headers，既有缓存继续。
 - 真实UTC日界二级已核7个午夜前后14原header timestamp、8日期切片合5925985块；SHA854fc3ca4fc3fe4bf96a6335a45804c5f10c28d2b904482b80ff69df35e0b366。
+- analyzer/event/daily指定新代码链已合入至b332e6ed；跳过旧错误G002代码和旧文档。二级实际fixture复跑确认未覆盖日UNKNOWN、跨token负值扣减、大整数精度、重叠去重，完整Top20仍待全窗。
