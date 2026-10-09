@@ -154,3 +154,11 @@
 ## R017 收口验收（2026-10-09T01:46Z）
 
 成本/延迟/奖励/离线审计已合并；root checkpoint helper 2tests passed in0.21s，数据及覆盖限制见本次补充记录[ACCEPTANCE_LOG.md](ACCEPTANCE_LOG.md)与[REPORT-R017.md](REPORT-R017.md)。80receipt/30delay齐，79条target DEX后净额未知，一次未落盘交付缺失；限定小额样本延迟中位上界1块，未达2块，不进shadow。
+
+## R018 T009 cap二次验收拒绝（2026-10-09T02:29Z）
+
+e611edb5简化floor cap不符合Morpho清算逐步取整；3d7743f8所谓精确双分支取整方向与官方Morpho.sol相反、min shares掩盖无效输入。root实际2tests通过0.005s，但测试镜像错误，正确性拒绝。按协议二次正式交付缺失，[ESCALATE] cap子项，不升级模型/再派修复；183source positions/37markets与4完整health样本独立保留，所有cap/reward值撤回，原始摘要标被拒草案。
+
+## R018 首版收口（2026-10-09T02:36Z）
+
+T008 c34574d2/32f8ab4f与T0093d7743f8已合并；root实际T0082testsOK(0.000s)，T0092testsOK(0.005s)但cap算法对官方源码不符，测试正确性证据拒绝。单例params原始ABI查证sAMM coll5fede9...，旧940181报价撤回；RLP官方链接web复核404/无本地源码，断言撤回。cap两次失败详前升级记录，不再派修/升级。最终175IDs=126success49error0pending，纯离线冻结hash已报告，ps采集匹配为空。分层/快照可交；净利/日均不可估，不强宣称Morpho全市场证伪。

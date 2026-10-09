@@ -47,3 +47,7 @@
 
 | T-008 / R018市场分层 | 已派发 | luna-medium / t008_markets | wt-base-T008 / SPEC-R018_CN.md | 2026-10-09T02:08Z | 30分钟离线候选；08Z/100API+400RPCbegin/100MB | 复用90d3224事件，≤2清算者或≥3块延迟，特殊资产需证据 |
 | T-009 / R018不健康仓位 | 已派发 | luna-medium / t009_unhealthy | wt-base-T009 / SPEC-R018_CN.md | 2026-10-09T02:08Z | 30分钟schema/首分页；08Z/200API+300RPCbegin/150MB | Base源内全部HF<1，索引时点/坏账分列，时长不可得记未知 |
+
+| T-008 / R018交付 | [DONE] 市场分层与有限接口证据交付；未证实联合可达条件 | luna-medium / t008_markets | REPORT-T008.md / c34574d2 + 32f8ab4f | 2026-10-09T02:08Z | 已停止，等待一级裁决；不进shadow | 78/52低地址/26近期，sAMM旧quote错币排除；PT退出余额/USDC未知，RLP来源未复核撤回；阶段12>10偏差保留 |
+| T-009 / R018快照 | [DONE] 源内183仓/37市场及4健康抽核 | luna-medium / t009_unhealthy | REPORT-T009.md / 3d7743f8 | 2026-10-09T02:08Z | 已停止，时长unknown | 两页100+83非原子；1params本地guard；183非零raw，USD49/13缺失 |
+| R018精确cap子项 | [ESCALATE] 同一子项两次正式验收未通过 | luna-medium / t009_unhealthy | e611edb5 / 3d7743f8 / REPORT-R018.md | 2026-10-09T02:08Z | 等一级裁决，不再修/不升级模型 | 首floor简化，二稿取整方向反/掩盖invalid；cap和奖励撤回，原始快照有效 |

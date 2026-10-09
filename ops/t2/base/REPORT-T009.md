@@ -1,3 +1,13 @@
+[ESCALATE] T-009 清算cap子项两次正式验收未通过，相关分支偿还额/奖励数字全部撤回。
+183仓位/37市场快照与4完整健康抽核保留；两项原始覆盖未因cap错误失效。
+第二稿collateral分支down/down及shares分支up/up与官方up/up和down/down相反，min shares还掩盖无效输入。
+离线测试虽通过，但镜像错误计算，不能证明清算cap正确；不重派修复或升级模型，等待一级裁决。
+PT/RLP可执行净额与日均可得净利未知；以下为交付历史，所有精确双分支表格及其奖励均已撤回。
+
+官方依据：https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol 。两次交付：e611edb596e8af2db9a35379b1d96bf4ce320d1f（简化floor代理不可执行）、3d7743f8e09a4b770031a32be7d575c3263eaf75（方向错误）。二级实际复跑2tests通过0.005秒后逐分支源码验收发现反向取整；这是测试无效，不宣称通过正确性验收。保留原始外盘snapshot_summary为被拒草案，不覆盖raw；未来analyzer函数说明已标REJECTED但算法尚未修复，禁止把其生成cap作研究结论。
+
+## 已撤回计算的交付历史（快照覆盖信息仍有效）
+
 [DONE] T-009
 本任务在 Morpho 官方免费 GraphQL API 捕获 Base（chainId 8453）HF<1 的源内结果；最终两页共 183 个唯一仓位、37 个市场，页内 `count` 与实际行数一致。
 API 分页采集于 2026-10-09 02:09:30–02:09:35Z，非原子快照；不健康持续时长均记 unknown。链上最多核对 4 个完整市场样本，1 个因参数调用失败未完成且未重试；无证据支持日均净利结论。

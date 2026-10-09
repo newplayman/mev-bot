@@ -32,3 +32,7 @@ R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一req
 ## R017 最终冻结（2026-10-09）
 
 首API00:37:09.387885Z至最后begin01:39:00.116620Z：1205唯一begin=961success+243error+1pending，全部R017并发共享，不是成本独占，不混OP/R015/R016。6Morpho POST全成功；00:37:45起保守预算窗1201begin，public934/publicnode49/developer81/tenderly51/Alchemy84/Morpho2；前4API另计。Alchemy计attempt包含健康/失败，不是成功quote数；公共失败后兜底。免费额度/CU百分比无可靠服务商账单数据，未知，不按请求数臆推。未决6efd887fa833487db4ea08ec6b22d874保留，进程已停；80receipt已留存、87receipt-methodbegin含7错误。详见REPORT-T004-R017-AUDIT.md。批次无逐笔写盘导致177内存事件丢失，未恢复或重采。
+
+## R018 最终冻结（2026-10-09T02:36Z）
+
+02:08:04.338216Z至02:28:04.593107Z：175唯一begin，126success/49error/0pending，lastcompletion02:28:05.535036Z；RPC161(113/48)、Morpho GraphQL14(13/1)。provider success/error：base_public53/8，publicnode28/8，developer14/12，tenderly6/12，Alchemy12/8，Morpho13/1。公共优先失败后Alchemy兜底；attempt不等成功quote，20Alchemy含8error。错误HTTP400=1/503=10/URLError=10/rpc_error_code3=28。cap本地guard无begin不计provider；T00925为子集不重复相加，T008三窗129不覆盖阶段间全部health。冻结meta/r018_ledger_freeze.json SHA a5b901bc864636d5aa7c1fb213c7b7d2cc103888b8d0a5c0fa896efa4430ac6c。套餐/CU用量百分比无服务商账单，未知，不臆推；总任务预算未达，PT阶段12call>10超2已记偏差停止。全部进程退出。

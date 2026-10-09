@@ -34,7 +34,11 @@ def ceil_div(n: int, d: int) -> int:
 
 
 def morpho_repay_seize_branches(DATA: Path, check: dict[str, Any]) -> dict[str, Any]:
-    """Reproduce Morpho Blue integer rounding from the pinned raw market/position calls.
+    """REJECTED arithmetic draft: do not use these branches as Morpho cap evidence.
+
+    R018 acceptance found the seized-input and shares-input rounding directions
+    disagree with the official Morpho.sol. Outputs from this function are
+    withdrawn; raw snapshot and health checks remain separate evidence.
 
     The snapshot contains debt shares, market borrow totals, oracle price, collateral,
     rate and LLTV. It does not contain route execution or token behavior evidence.
@@ -127,7 +131,7 @@ def morpho_repay_seize_branches(DATA: Path, check: dict[str, Any]) -> dict[str, 
             'oracle_seized_value_loan_raw': str(shares_branch_seized_value),
             'oracle_reward_estimate_loan_raw': str(shares_branch_reward),
             'rounding_path': 'repaidShares toAssetsUp; loanAssets*LIF up; loanValue/oraclePrice up'},
-        'cap_semantics': 'Exact pinned-state arithmetic for the two Morpho liquidation input branches; oracle reward is not a sale quote or net profit.'}
+        'cap_semantics': 'REJECTED R018 draft: rounding differs from official Morpho.sol; no exact cap or reward evidence.'}
 
 
 def load_positions() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
