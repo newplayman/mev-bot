@@ -33,3 +33,8 @@
 | T-004 / R015 Base历史 | 最高优先运行 | luna-medium / t005_pool | wt-base-T005 / T-004/BASE-r015 | 2026-10-08T23:06Z | 首30min100begin；总2000begin/300MB/3全池失败/06Z | 实测Morpho topic过滤500/1000/2000/5000均成功；公共优先，BasePRO不碰 |
 | T-004 / R015 跨线与净利 | 最高优先运行 | luna-medium / t004_morpho | wt-base-T004 / 既有seed+R015 | 2026-10-08T23:06Z | 首30min种子复核/跨线probe；200begin/30MB/3全池失败；01Z进度、06Z首版 | 同块position/market/利息/oracle/LLTV，时点区间不冒认首次跨线；139USDC代理归属需核 |
 | T-004 / R015完整首版 | [DONE] 三条采集/分析线收口，结论证据不足 | luna-medium / t003b_blockscout + t004_morpho + t005_pool | REPORT-R015.md及五份R015专项报告 | 2026-10-08T23:06Z | 2026-10-09T00:10Z已提前交01Z进度与06Z首版，无活跃采集 | Base按允许已有段；OP源分页跨下界，严格收益/总体完备性未知，不正式shadow |
+| T-004 / R016 API | 已派发 | luna-medium / t005_pool | wt-base-T005 | 2026-10-09T00:13Z | 06:00Z首版/3连续源失败停止 | query-only RpcPool POST adapter/schema，20 discovery/20MB，OP规模≤2query；外置T-004/R016，只读 |
+| T-004 / R016 CENSUS | 已派发 | luna-medium / t003b_blockscout | wt-base-T003b | 2026-10-09T00:13Z | 06:00Z首版/3连续源失败停止 | Base90天官方API全Liquidation/同时分30天，400共享POST/200MB/.2RPS；外置T-004/R016，只读 |
+| T-004 / R016 VERIFY | 已派发 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-09T00:13Z | 06:00Z首版/3连续源失败停止 | ≤10distinct tx链上抽核/80begin，离线集中度+净利分桶；延迟缺字段留二版；外置T-004/R016，只读 |
+| T-004 / R016阶段 | [DONE] API/CENSUS/AUDIT已验收；抽核继续 | luna-medium / t005_pool + t003b_blockscout + t004_morpho | ac033476 / 074352 / REPORT-T004-R016-* | 2026-10-09T00:13Z | 10distinct tx抽核、规模代理桶、06Z首版 | 正式17页3224、30d2384；≤5新增POST当前价只作采集时重估，历史净利unknown |
+| T-004 / R016首版 | [DONE] 官方全集/10tx抽核/分桶已验收 | luna-medium / t003b_blockscout + t005_pool + t004_morpho | REPORT-R016.md / 5a1ba171 | 2026-10-09T00:13Z | 00:30Z提前交06Z首版，全部新采集收口；等待INBOX | API源内3224/30d2384，12event核验PASS；历史净利/延迟unknown留二版，OP停止追采 |
