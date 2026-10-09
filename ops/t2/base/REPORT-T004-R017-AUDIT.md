@@ -1,8 +1,8 @@
-[DONE] R017 audit checkpoint（离线；报价/延迟仍在推进，不宣称最终审计完成）
-80 个冻结成本样本各有一个成功 receipt；抽查并批量校验了 tx、区块、Liquidate 原始金额与 marketId。
+[DONE] R017 离线审计收口：成本线停止；177/210 quote events 只留内存，没有逐笔checkpoint，不能验收。
+80 个冻结成本样本各有一个成功 receipt；已知L2+L1费用和四桶分布均复核，operatorFee仍未见。
 receipt 提供的 L2 gas 与 L1 fee 可计算；80/80 未包含 operatorFee 字段，因此总费未闭合。
-当前 quote checkpoint 仅 3 笔：其中 1 笔 WETH→USDC 同块末态报价扣已知 L2+L1 费后约 +$0.563 代理值，不是可执行或已实现利润。
-历史价格 nearest-prior 无未来点；两侧 stale sensitivity 已复核。延迟线已完成30/30；截至01:30Z成本报价仍仅有3个target，因此此报告是部分审计checkpoint。
+仅 1/80 target 有可复核指定路由报价；其 WETH→USDC block-end quote 扣已知L2+L1费后约 +$0.563 代理值，不是交易前可执行或已实现利润。
+历史价格 nearest-prior 无未来点；30/30 延迟快照已核。未保存的177条不计入证据，其余目标净额unknown；本报告不宣称净利或采集完整。
 
 ## 样本与 receipt 实核
 
@@ -38,14 +38,39 @@ receipt 汇总 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R
 - 同 receipt 已知 L2 fee `559371 × 6926392 = 3874422819432 wei`，L1 fee `46738244193 wei`，共 `3921161063625 wei`。按该事件前最近历史小时点（WETH `$2434.6460248`、USDC `$0.9996080354`，两者 age 均 3,427 秒）换算：L2+L1 已知费用约 `$0.00954664`，quoted gross 约 `$0.57267344`，扣已知两项后约 `$0.56312681`。此估值假设历史 USD 点可作计价近似；operator fee 仍未知，USDC 不强行按 1 美元固定。
 - 这是事件所在 block 的 block-end Quoter 状态，可能已受本交易及同块其他交易影响；不能称交易前可执行报价、成交净利或机会证明。另一个 cbADA→USDC target 的 fee 10000 pool 存在但 Quoter 失败，probe 没有 request_id/attempt_id，不能与 ledger 请求逐项关联；JitoSOL→USDC 三个测试 fee pool 均不存在，故二者输出 unknown，不当 0。
 
-## 历史价格、GraphQL 发现来源与 worker checkpoint
+## 成本与历史价格审计
 
-R017 价格点原始文件为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/rewards/raw/asset_history_30d_hourly.json`，SHA-256 `217b41d6d693b1d229bbd5ca64daca8f10a0bdd2049a59f388868ef01bcdcbe3`，1,564,023 bytes。该任务的历史价格 discovery 共识别 6 个 Morpho GraphQL POST（不含旧 R016 的 28 个请求）：schema 3、WETH hourly/day 探测 2、60 asset hourly 批量 1。首个 begin `dbc87aa5c6ff401c9c74a20be848e092` 于 00:37:09.387885Z，最后成功 `8d54e855db09419e8c2fa58659834c20` 于 00:40:05.949944Z；6/6 success，全部 SHA/attempt 在同目录 schema、history_probe、meta 文件保存。六份原始 GraphQL body 总计 1,599,313 bytes。60/60 asset series 返回 43,072 点。事件估值 2,384 行中 2,108 行两资产均有价，276 unknown；逐行 loan/collateral price timestamp 均不晚于事件时间，检查 future=0、negative age=0。按两侧最旧 age=max(loan,collateral)，>1h 20 行、>6h 1 行；同时两侧≤1h 的 gross 子集 n=2,088，中位 `$14.2625` / P90 `$584.0452`；同时≤6h n=2,107，中位 `$13.7444` / P90 `$578.0113`。上述均为历史价格代理，不是块内 oracle/DEX 执行价。
+## 成本线最终停止与报价覆盖
 
-截至 01:12:53Z，R017 delay 修正版已处理固定 manifest 30/30 targets（T004确认完成；checkpoint的`stop_reason`仍为null），53/53 block snapshots 为 success；checkpoint `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/delay/meta/checkpoint_20261009T010150Z.json` (10,597,487 bytes, SHA-256 `5c7764b2c0ccaac677c2cf002d4d0c90ad3bf44d809df7ba3bb2fb05cd85b345`) 和同批 observations (4,876,316 bytes, SHA-256 `f2b4dbd42a9a900f1282b3c491231ed46df5327c63351a21d1beb1bcac08785b`) 保存了实际字段。离线核验 53/53 header number 与请求 block 相符、timestamp 存在且 `market.lastUpdate ≤ header.timestamp`；checkpoint计406个success、7个error。36 个需要计息的 borrowRateView 均成功、有 request_id 并使用相同 block tag，另 17 个 rate 调用按 timestamp==lastUpdate 合理跳过。顶层保留 7 个无 request_id 的 rate error 记录；对每个失败 block，均存在同 market / 同 block 的成功 rate snapshot，未把 error 视为 0。旧 run_1 的 1 target 失败仍记录作关联异常，不视作正确 rate 结果。R017 门槛以区块计：要求至少 2 blocks（约 4 秒），不能写成“至少 2 秒”；19/30 个 N−1 healthy 样本的 median bracket upper 为 2 秒（≤1 block），因此未证明跨过 2-block 门槛，但也不能据此排除恰好 2 秒边界。采样仅覆盖稀疏的 1/2/4/8/16 block-end 点，不能证明精确 16-block latency。
+成本线停止证据见 T005 的 `REPORT-T004-R017-COSTS.md` 及外置汇总 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/costs/analysis_summary.json`（SHA-256 `d7f4c42a5cdab24291a5be0efec1a50c359a3dfdac86ba1fd77a7c76787dbf86`，96,104 bytes）。停止 stdout 为 `events_progress=177/210, eth_calls=293, ok=176, errors=117`；对 session 18058 的 Ctrl-C 在 RpcPool endpoint cooldown sleep 中收到 `KeyboardInterrupt`，其后没有发下一次网络请求。177条结果仅在内存，没有逐条raw/meta/checkpoint，`selected_batch_event_quotes.json` 不存在，故全部排除而记 unknown；这是一轮未持久化交付缺口，不能把它计为第二次失败，也不能宣称可从该进度恢复。新增 quote 脚本只是离线草案：预算前检查不等价于 pool 内多个物理 begin 的硬限制，resume 也不能精确匹配所有子请求/块许可；未经联网验证，不构成177条恢复或采集保证。
+
+已落盘汇总的历史小时价 gross 与已知 L2+L1 fee（历史价为nearest-prior代理，fee按整笔receipt归目标事件；operator fee仍未知）如下。此列 gross−fee 不扣DEX兑换成本，绝非净利；79/80个 target 无可复核指定路由quote。
+
+| 冻结现价桶 | 样本tx | 历史gross已知 / unknown | 收据L2+L1 fee USD median / P90 | gross USD median / P90 | gross−整笔fee median / P90（无DEX） | 可复核路线quote |
+|---|---:|---:|---:|---:|---:|---:|
+| <$100 | 20 | 15 / 5 | $0.1278 / $1.2004 | $2.5902 / $11.7325 | $1.3434 / $9.5583 | 1；其余19 unknown |
+| $100–<$1k | 20 | 20 / 0 | $0.1785 / $3.6251 | $40.0992 / $121.5785 | $39.7846 / $121.1453 | 0；20 unknown |
+| $1k–<$10k | 20 | 20 / 0 | $0.1288 / $38.5612 | $448.9966 / $616.8718 | $424.3292 / $609.3315 | 0；20 unknown |
+| ≥$10k | 20 | 20 / 0 | $0.9812 / $261.5084 | $6,039.6973 / $14,236.2615 | $5,964.3192 / $14,235.9488 | 0；20 unknown |
+
+唯一完整可复核的 target 为事件 `0x763f…:249`（block 52344640，WETH seized 输入→USDC repaid 输出）；三种 V3 fee quote 取最好值后 gross `$0.57267344`，该tx已知 L2+L1 fee `$0.00954664`，目标事件粗差 `$0.56312681`。这是 block-end Quoter 状态，不是prestate可执行报价；该tx单事件，未涉及batch分摊。其余历史gross为历史小时价代理，不能代替逐事件真实路由或已实现收入。80/80 receipt 的 operatorFee均缺失，不把缺字段当0。
+
+### 统一共享 ledger 冻结
+
+共享 canonical ledger `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl` 离线按首个 R017 API begin `2026-10-09T00:37:09.387885Z` 至停止前最后 begin `2026-10-09T01:39:00.116620Z` 冻结；共1205 begins/unique request IDs，关联 outcomes 为961 success、243 error、1 pending（`6efd887fa833487db4ea08ec6b22d874`，attempt `a4dadf645d504d8e8b63e8afbc0702ef`，`base_public eth_call` begin 01:01:37.877Z）。1201 的保守共享上限计数从 00:37:45Z 开始，故比“首个API begin”窗口少4个先行请求。汇总区间仍包括共享RpcPool中的其他并发R017 worker，不能精确归属为成本独占请求数；不混入OP历史采集。
+
+该保守共享窗口1201 begins 的 provider 分布：`base_public`934、`base_publicnode`49、`base_developer_access`81、`base_tenderly`51、`alchemy_base`84、`morpho_graphql`2。method分布：`eth_call`782、`eth_chainId`119、`eth_getBlockByNumber`108、`eth_blockNumber`99、`eth_getTransactionReceipt`87、`eth_getCode`4、`morpho_graphql_query`2。chain为Base 1199、multichain GraphQL 2，未计入OP链请求。receipt子集可精确映射87个唯一ID：80个base_public成功、6个base_publicnode 403、1个base_tenderly传输错误；已落盘80个成功receipt ID。GraphQL discovery有6个独立成功POST ID（其中4个早于00:37:45保守窗口）。`probe_results.json` 19行中15个有request ID、4行无ID；ID行中15个唯一，可作为quote调用已留痕下界，不能据此推断所有177个内存结果的链请求数。其余调用仅以共享时段数作为上界，不将服务商attempt臆算为同一target或worker。
+
+delay报告的稀疏筛查与最终追加快照边界见下一节；以上 ledger 计数均为请求尝试(begin)口径，pending不伪造outcome。
+
+## 延迟复核与两条独立快照
+
+R017 价格点原始文件为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/rewards/raw/asset_history_30d_hourly.json`，SHA-256 `217b41d6d693b1d229bbd5ca64daca8f10a0bdd2049a59f388868ef01bcdcbe3`，1,564,023 bytes。该任务的历史价格 discovery 共识别 6 个 Morpho GraphQL POST（不含旧 R016 的 28 个请求）：schema 3、WETH hourly/day 探测 2、60 asset hourly 批量 1。首个 begin `dbc87aa5c6ff401c9c74a20be848e092` 于 00:37:09.387885Z，最后成功 `8d54e855db09419e8c2fa58659834c20` 于 00:40:05.949944Z；6/6 success，全部 SHA/attempt 在同目录 schema、history_probe、meta 文件保存。六份原始 GraphQL body 总计 1,599,313 bytes。60/60 asset series 返回 43,072 点。事件估值 2,384 行中 2,108 行两资产均有价，276 unknown；逐行 loan/collateral price timestamp 均不晚于事件时间，检查 future=0、negative age=0。按两侧最旧 age=max(loan,collateral)，>1h 20 行、>6h 1 行；同时两侧≤1h 的 gross 子集 n=2,088，中位 `$14.2625` / P90 `$584.0452`；同时两侧≤6h n=2,107，中位 `$13.7444` / P90 `$578.0113`。上述均为历史价格代理，不是块内 oracle/DEX 执行价。
+
+截至 01:12:53Z，R017 delay 修正版已处理固定 manifest 30/30 targets（T004确认完成；checkpoint的`stop_reason`仍为null），53/53 block snapshots 为 success；checkpoint `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R017/delay/meta/checkpoint_20261009T010150Z.json` (10,597,487 bytes, SHA-256 `5c7764b2c0ccaac677c2cf002d4d0c90ad3bf44d809df7ba3bb2fb05cd85b345`) 和同批 observations (4,876,316 bytes, SHA-256 `f2b4dbd42a9a900f1282b3c491231ed46df5327c63351a21d1beb1bcac08785b`) 保存了实际字段。离线核验 53/53 header number 与请求 block 相符、timestamp 存在且 `market.lastUpdate ≤ header.timestamp`；checkpoint计406个success、7个error。36 个需要计息的 borrowRateView 均成功、有 request_id 并使用相同 block tag，另 17 个 rate 调用按 timestamp==lastUpdate 合理跳过。顶层保留 7 个无 request_id 的 rate error 记录；对每个失败 block，均存在同 market / 同 block 的成功 rate snapshot，未把 error 视为 0。旧 run_1 的 1 target 失败仍记录作关联异常，不视作正确 rate 结果。R017 门槛以区块计：要求至少 2 blocks（约 4 秒），不能写成“至少 2 秒”；19/30 个 N−1 healthy 样本的 median bracket upper 为 2 秒（≤1 block），因此未证明跨过 2-block 门槛，但也不能据此排除恰好 2 秒边界。延迟抽样先按 1/2/4/8/16 block-end 做稀疏初筛，之后补了与候选跨线相邻的 block 快照；它仍不能把区块末观察等同于交易内部首次跨线时间，也未证明精确16-block latency。
 
 对两条快照另做独立整数复算（直接使用保存的 market/position/oracle/rate 原始字段，未调用 delay worker 的计算函数）：elapsed=0 的 `0xd82eea…ad68:175` 在 N−1 block 52342203，rate=0，市场借款资产 `56681851796619`、借款份额 `54159346860896214962`，账户 borrowShares `21757209500500`，抵押 `27061574`、oracle `1354830000000000000000000000000000000`、LLTV `625000000000000000`。零 elapsed 时 accrued assets 不变；按 Morpho 虚拟份额换算 `ceil(shares×(assets+1)/(totalShares+1e6))` 得 debt `22770565`，collateral value `36663832`，max borrow `22914895`，healthy=true，与快照一致。elapsed>0 的 `0xe2fb4d…05ae:564` 在 N−1 block 51891380，rate `252290460688`/s、elapsed `238614`；按 WAD 整数 Taylor 三项 `first + floor(first²/(2WAD)) + floor(second×first/(3WAD))` 得 interest factor `62048419419542608`，accrued assets `12351269907051583831`；虚拟份额向上换算 debt `9010694550524118162`。抵押价值 `10296831690037734669`、LLTV `860000000000000000` 得 max borrow `8855275253432451815`，healthy=false；均与快照字段逐项相符。这两点只验证公式实现，不代表延迟分布。
 
-截至 2026-10-09T01:30Z，成本报价文件仍只有 3 个 target（probe raw SHA-256 `8253e51b6a3f844577ce14e1a23206c09dc85802184b2156a8b01b6499ede73d`，文件mtime 00:43:39Z）；本次审计未观察到新的 quote 产物，故 80 个样本的逐笔历史报价/成本对账未完成，不宣称 R017 成本审计终态。延迟线30/30已完成并在上文核算。本独立审计不改 cost/delay worker 文件。
+停止后quote raw仍只有19条调用结果/15个唯一 request IDs及3个target摘要，其中summary计1个target有可复核指定路线quote；177/210 in-memory quotes不属于持久证据。costs summary SHA和停止 stdout、未落盘限制已在本报告注明。延迟线30/30已完成并在上文核算。本独立审计不改 cost/delay worker 文件。
 
 操作记录：此前一次极小型测试 stdout 曾写入 `/tmp/r017.out`；非密钥且非数据页，未清理。外置 R017 raw 保留原状。本报告只增加离线审计摘要。
