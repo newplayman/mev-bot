@@ -109,6 +109,11 @@ def owner(args: argparse.Namespace) -> int:
         "gate_argv": ["nice", "-n", "19", *gate_cmd], "collector_pid": None,
         "collector_argv": None, "collector_started_epoch": None,
         "collector_valid_start_rule": "collector internal clock begins only after first full canonical block is evaluated and JSONL flushed",
+        "feed_regime": "DELAYED_FEED_ONLY",
+        "feed_regime_event_utc": "2026-10-09T00:16:00Z",
+        "feed_lag_ms_user_reported": 500,
+        "feed_regime_evidence": "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
+        "official_main_feed_restored": None,
         "status": "WAITING_FOR_GATE_READINESS", "exit_reason": None,
     }
     atomic_json(root / "owner_state.json", record)
@@ -143,7 +148,7 @@ def owner(args: argparse.Namespace) -> int:
                         "--preload-max-ticks", "16",
                         "--quote-preload-max-eth-calls-per-block", "64",
                         "--feed-regime", "DELAYED_FEED_ONLY",
-                        "--feed-evidence-event-utc", "00:16Z",
+                        "--feed-evidence-event-utc", "2026-10-09T00:16:00Z",
                         "--feed-evidence-lag-ms", "500",
                         "--feed-evidence-note", "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
                         "--start-authorization-file", str(auth)]

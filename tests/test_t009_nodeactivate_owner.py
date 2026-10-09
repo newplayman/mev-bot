@@ -144,6 +144,15 @@ def test_packaged_owner_waits_for_gate_then_starts_and_stops_only_its_children(t
     assert "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50" in argv
     assert "feed.mainnet.chain.robinhood.com" not in " ".join(argv)
     assert argv[argv.index("--duration") + 1] == "11100"
+    assert argv[argv.index("--feed-regime") + 1] == "DELAYED_FEED_ONLY"
+    assert argv[argv.index("--feed-evidence-event-utc") + 1] == "2026-10-09T00:16:00Z"
+    assert argv[argv.index("--feed-evidence-lag-ms") + 1] == "500"
+    assert argv[argv.index("--feed-evidence-note") + 1] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
+    assert state["feed_regime"] == "DELAYED_FEED_ONLY"
+    assert state["feed_regime_event_utc"] == "2026-10-09T00:16:00Z"
+    assert state["feed_lag_ms_user_reported"] == 500
+    assert state["feed_regime_evidence"] == "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
+    assert state["official_main_feed_restored"] is None
 
 
 def test_malicious_env_clock_cannot_bypass_expired_deadline_cli(tmp_path):

@@ -120,6 +120,108 @@ DEFAULT_NODE_RPC_URL = "http://127.0.0.1:18600"
 DEFAULT_NODE_WS_URL = "ws://127.0.0.1:8548"
 START_AUTHORIZATION_SENTINEL = "T009_SHADOWFILL_START_AUTHORIZED"
 
+# Feed regime and mismatch constants
+FEED_REGIME_DELAYED_ONLY = "DELAYED_FEED_ONLY"
+FEED_REGIME_UNKNOWN = "UNKNOWN"
+DEFAULT_FEED_REGIME_EVENT_UTC = "2026-10-09T00:16:00Z"
+DEFAULT_FEED_LAG_MS_USER_REPORTED = 500
+DEFAULT_FEED_REGIME_EVIDENCE = "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED"
+
+TYPED_PERIOD_MISMATCH = "TYPED_PERIOD_MISMATCH"
+
+
+class TypedPeriodMismatchError(RuntimeError):
+    """Raised when comparing, aggregating, or blending records across distinct feed regimes or events."""
+    pass
+
+
+def normalize_feed_regime_metadata(meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Standardize feed regime metadata across owner, CLI, runtime, footer, API, Fill, and summary.
+    Maintains full backwards compatibility with legacy fields without replacing raw records.
+    """
+    res = dict(meta or {})
+    regime = res.get("feed_regime") or res.get("regime") or FEED_REGIME_UNKNOWN
+    event_utc = res.get("feed_regime_event_utc") or res.get("event_utc")
+    if regime == FEED_REGIME_DELAYED_ONLY and not event_utc:
+        event_utc = DEFAULT_FEED_REGIME_EVENT_UTC
+
+    if "feed_lag_ms_user_reported" in res and res["feed_lag_ms_user_reported"] is not None:
+        lag_ms = res["feed_lag_ms_user_reported"]
+    elif "reported_lag_ms" in res and res["reported_lag_ms"] is not None:
+        lag_ms = res["reported_lag_ms"]
+    elif regime == FEED_REGIME_DELAYED_ONLY:
+        lag_ms = DEFAULT_FEED_LAG_MS_USER_REPORTED
+    else:
+        lag_ms = None
+
+    evidence = res.get("feed_regime_evidence") or res.get("user_reported_event") or res.get("evidence_source")
+    if regime == FEED_REGIME_DELAYED_ONLY and not evidence:
+        evidence = DEFAULT_FEED_REGIME_EVIDENCE
+
+    unified = {
+        "schema_version": "t009-feed-regime-v1",
+        "feed_regime": regime,
+        "feed_regime_event_utc": event_utc,
+        "feed_lag_ms_user_reported": lag_ms,
+        "feed_regime_evidence": evidence,
+        "official_main_feed_restored": None,
+        "regime": regime,
+        "event_utc": event_utc,
+        "reported_lag_ms": lag_ms,
+        "evidence_source": res.get("evidence_source") or ("USER_REPORT" if regime == FEED_REGIME_DELAYED_ONLY else "UNKNOWN"),
+        "user_reported_event": res.get("user_reported_event") or evidence,
+        "collector_measured": False,
+        "status": res.get("status", "UNKNOWN"),
+        "reason": res.get("reason", "USER_REPORTED_REGIME; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED"),
+        "healthy_ws_alone_proves_restore": False,
+    }
+    if "reported_at_utc" in res:
+        unified["reported_at_utc"] = res["reported_at_utc"]
+    return unified
+
+
+def validate_records_feed_regime_consistency(
+    records: List[Any],
+    expected_regime: Optional[str] = None,
+    expected_event_utc: Optional[str] = None,
+) -> Tuple[bool, Optional[str]]:
+    """
+    Validate that records cannot bridge across different events or regimes.
+    Unknown regime cannot be treated as pre-event normal feed.
+    Data spanning across different events or regimes must split or STOP as TYPED_PERIOD_MISMATCH.
+    """
+    if not records:
+        return True, None
+
+    observed_regimes = set()
+    observed_events = set()
+
+    for r in records:
+        if isinstance(r, dict):
+            reg = r.get("feed_regime") or r.get("regime")
+            ev = r.get("feed_regime_event_utc") or r.get("event_utc")
+        else:
+            reg = getattr(r, "feed_regime", None) or getattr(r, "regime", None)
+            ev = getattr(r, "feed_regime_event_utc", None) or getattr(r, "event_utc", None)
+
+        if reg:
+            observed_regimes.add(reg)
+        if ev:
+            observed_events.add(ev)
+
+    if expected_regime is not None:
+        observed_regimes.add(expected_regime)
+    if expected_event_utc is not None:
+        observed_events.add(expected_event_utc)
+
+    if len(observed_regimes) > 1:
+        return False, f"{TYPED_PERIOD_MISMATCH}:mixed_regimes:{sorted(observed_regimes)}"
+    if len(observed_events) > 1:
+        return False, f"{TYPED_PERIOD_MISMATCH}:mixed_event_utc:{sorted(observed_events)}"
+
+    return True, None
+
 
 class OrderDomainUnsupported(Exception):
     def __init__(self, reason: str, *, api_metadata_status: str = "API_METADATA_UNKNOWN"):
@@ -1937,6 +2039,13 @@ def assemble_shadowfill_verdicts(
     open_eligibility_status = "KNOWN" if open_eligibility_denominator is not None else "Unknown"
     is_degenerate = (n_records < 5 or (identity_valid_count == 0 if identity_valid_count is not None else total_orders_seen == 0))
 
+    norm_feed = normalize_feed_regime_metadata(feed_regime_metadata)
+    valid_homogeneity, mismatch_reason = validate_records_feed_regime_consistency(
+        records,
+        expected_regime=norm_feed["feed_regime"],
+        expected_event_utc=norm_feed["feed_regime_event_utc"],
+    )
+
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
     unmeasured_gas_count = sum(1 for r in records if r.gas_status != "EXACTCALL_MEASURED_SAME_WEI_UNIT")
@@ -1947,13 +2056,20 @@ def assemble_shadowfill_verdicts(
     dynamic_verdicts: List[str] = []
 
     # Dynamic sentence assembly strictly based on variables
+    if not valid_homogeneity:
+        is_degenerate = True
+        dynamic_verdicts.append(
+            f"跨Event或混合Feed时期数据聚合被拦截 ({mismatch_reason})；"
+            f"未知regime禁止自动当作pre正常feed，禁止跨事件拼凑3h窗口与正机会/capture$/h。"
+        )
+
     if is_degenerate:
-        status_label = "NOT_RUN" if (identity_valid_count in (None, 0) and total_orders_seen == 0) else "DEGENERATE"
+        status_label = TYPED_PERIOD_MISMATCH if not valid_homogeneity else ("NOT_RUN" if (identity_valid_count in (None, 0) and total_orders_seen == 0) else "DEGENERATE")
         dynamic_verdicts.append(
             f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
             f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
             f"开放资格分母 {open_eligibility_status}，"
-            f"样本档 n < 5 触发判据退化标 DEGENERATE ({status_label})。"
+            f"样本档 n < 5 或时期不合触发判据退化标 DEGENERATE ({status_label})。"
         )
     else:
         dynamic_verdicts.append(
@@ -2012,21 +2128,28 @@ def assemble_shadowfill_verdicts(
         )
 
     dynamic_verdicts.append(
+        f"Feed时期状态: feed_regime={norm_feed['feed_regime']} (event_utc={norm_feed['feed_regime_event_utc']}, "
+        f"feed_lag_ms_user_reported={norm_feed['feed_lag_ms_user_reported']}, "
+        f"evidence={norm_feed['feed_regime_evidence']})；"
+        f"官方主Feed恢复判定 (official_main_feed_restored)=null/UNKNOWN；"
+        f"本机WS连接新鲜度 (healthy_ws) 不证明官方Feed恢复或抢块成功。"
+    )
+
+    dynamic_verdicts.append(
         f"机器监督器判定结果: passed={supervisor_passed}, 理由={supervisor_reason}。"
     )
 
     verdict_dict: Dict[str, Any] = {
         "schema_version": "t009-shadowfill-evidence-v1",
         "candidate_accepted": False,
-        "feed_regime_metadata": {
-            "schema_version": "t009-feed-regime-v1",
-            "status": "UNKNOWN",
-            "reason": "NO_AUTHORIZED_FEED_PROBE",
-            "official_main_feed_restored": None,
-            "healthy_ws_alone_proves_restore": False,
-            **(feed_regime_metadata or {}),
-        },
-        "status": "DEGENERATE" if is_degenerate else "VALID_SAMPLE",
+        "feed_regime": norm_feed["feed_regime"],
+        "feed_regime_event_utc": norm_feed["feed_regime_event_utc"],
+        "feed_lag_ms_user_reported": norm_feed["feed_lag_ms_user_reported"],
+        "feed_regime_evidence": norm_feed["feed_regime_evidence"],
+        "official_main_feed_restored": None,
+        "feed_regime_metadata": norm_feed,
+        "typed_period_mismatch": not valid_homogeneity,
+        "status": TYPED_PERIOD_MISMATCH if not valid_homogeneity else ("DEGENERATE" if is_degenerate else "VALID_SAMPLE"),
         "degenerate": is_degenerate,
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
@@ -2397,7 +2520,7 @@ class ShadowFillerRuntime:
         self.health_file = health_file
         self.p4_marker = p4_marker
         self.head_stream = head_stream or NodeHeadStream()
-        self.feed_regime_metadata = dict(feed_regime_metadata or {})
+        self.feed_regime_metadata = normalize_feed_regime_metadata(feed_regime_metadata)
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
@@ -2864,6 +2987,11 @@ class ShadowFillerRuntime:
                 "current_evaluation_ordering_status": "ORDERING_UNKNOWN",
                 "prior_evaluation_block_numbers": prior_eval_blocks,
                 "receipt_node_epoch": t_query_end,
+                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                "official_main_feed_restored": None,
             }
             fills[order_hash] = fill_entry
             if f_fill_log is not None:
@@ -3002,10 +3130,17 @@ class ShadowFillerRuntime:
                         response_id = api_response_count
                         response_metadata = api_result.get("metadata", {})
                         query_order_status = response_metadata.get("query_order_status")
-                        f_api.write(json.dumps({"type": "api_response", "response_id": response_id,
+                        f_api.write(json.dumps({
+                            "type": "api_response", "response_id": response_id,
                             "requested_epoch": api_result["requested_epoch"],
-                            "received_epoch": api_result["received_epoch"], "metadata": response_metadata},
-                            ensure_ascii=False) + "\n")
+                            "received_epoch": api_result["received_epoch"],
+                            "metadata": response_metadata,
+                            "feed_regime": self.feed_regime_metadata["feed_regime"],
+                            "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                            "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                            "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                            "official_main_feed_restored": None,
+                        }, ensure_ascii=False) + "\n")
                         for idx, raw_o in enumerate(api_result.get("orders", [])):
                             order_hash = None
                             req_id = None
@@ -3108,6 +3243,11 @@ class ShadowFillerRuntime:
                                 "is_supported": is_supported,
                                 "support_reason": support_reason,
                                 "raw_order_redacted": sanitized_order,
+                                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "official_main_feed_restored": None,
                             }
                             f_api.write(json.dumps(order_entry, ensure_ascii=False) + "\n")
 
@@ -3152,9 +3292,16 @@ class ShadowFillerRuntime:
                     if not isinstance(base_fee_raw, str):
                         raise RuntimeError("BASE_FEE_MISSING")
                     base_fee = int(base_fee_raw, 16)
-                    f_evidence.write(json.dumps({"type": "head", "number": b_num, "hash": b_hash,
+                    f_evidence.write(json.dumps({
+                        "type": "head", "number": b_num, "hash": b_hash,
                         "parent_hash": parent_hash,
-                        "timestamp": b_ts, "received_epoch": now}, ensure_ascii=False) + "\n")
+                        "timestamp": b_ts, "received_epoch": now,
+                        "feed_regime": self.feed_regime_metadata["feed_regime"],
+                        "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                        "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                        "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "official_main_feed_restored": None,
+                    }, ensure_ascii=False) + "\n")
                     # Reset per-block quote preload budget
                     self.quote_preload_eth_calls_used = 0
                     self.current_block_rpc_footprint = 0
@@ -3193,6 +3340,11 @@ class ShadowFillerRuntime:
                                 "api_metadata_status": getattr(exc, "api_metadata_status", "API_METADATA_UNKNOWN"),
                                 "quote_status": "Unknown",
                                 "net_profit_status": "Unknown",
+                                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
                                 "type": "order_classification", **classification,
@@ -3214,6 +3366,11 @@ class ShadowFillerRuntime:
                                 "api_metadata_status": getattr(exc, "api_metadata_status", "API_METADATA_UNKNOWN"),
                                 "quote_status": "Unknown",
                                 "net_profit_status": "Unknown",
+                                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
                                 "type": "order_classification", **classification,
@@ -3233,6 +3390,11 @@ class ShadowFillerRuntime:
                                 "reason": str(exc),
                                 "quote_status": "Unknown",
                                 "net_profit_status": "Unknown",
+                                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "official_main_feed_restored": None,
                             }
                             f_evidence.write(json.dumps({
                                 "type": "order_classification", **classification,
@@ -3365,6 +3527,11 @@ class ShadowFillerRuntime:
                                 "net_profit_raw": None,
                                 "quote_status": "Unknown",
                                 "net_profit_status": "Unknown",
+                                "feed_regime": self.feed_regime_metadata["feed_regime"],
+                                "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                                "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                                "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                                "official_main_feed_restored": None,
                             }, ensure_ascii=False) + "\n")
                         quote_records.append(record)
                         obj = asdict(record)
@@ -3379,6 +3546,11 @@ class ShadowFillerRuntime:
                         obj["pool_state_failures"] = pool_failures
                         obj["net_profit_status"] = ("Unknown" if record.status == "QUOTE_UNSUPPORTED"
                                                      else "UNMEASURED_NO_CALLBACK_EXACTCALL")
+                        obj["feed_regime"] = self.feed_regime_metadata["feed_regime"]
+                        obj["feed_regime_event_utc"] = self.feed_regime_metadata["feed_regime_event_utc"]
+                        obj["feed_lag_ms_user_reported"] = self.feed_regime_metadata["feed_lag_ms_user_reported"]
+                        obj["feed_regime_evidence"] = self.feed_regime_metadata["feed_regime_evidence"]
+                        obj["official_main_feed_restored"] = None
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
 
                     self.eval_records.extend(quote_records)
@@ -3392,6 +3564,11 @@ class ShadowFillerRuntime:
                         "active_order_count": len(active),
                         "pool_failure_count": len(pool_failures),
                         "epoch": footer_epoch,
+                        "feed_regime": self.feed_regime_metadata["feed_regime"],
+                        "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                        "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                        "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "official_main_feed_restored": None,
                     }
                     f_evidence.write(json.dumps(footer_record, ensure_ascii=False) + "\n")
 
@@ -3404,6 +3581,11 @@ class ShadowFillerRuntime:
                         "type": "block_footer",
                         "status": "COMPLETE",
                         "fsync_completed": True,
+                        "feed_regime": self.feed_regime_metadata["feed_regime"],
+                        "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                        "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                        "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "official_main_feed_restored": None,
                     }
                     f_evidence.write(json.dumps(footer_record, ensure_ascii=False) + "\n")
                     _flush_fsync(f_evidence, "complete_footer")
@@ -3416,6 +3598,11 @@ class ShadowFillerRuntime:
                         "parent_hash": parent_hash,
                         "durability_epoch": footer_record["durability_epoch"],
                         "fsync_completed": True,
+                        "feed_regime": self.feed_regime_metadata["feed_regime"],
+                        "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                        "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                        "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                        "official_main_feed_restored": None,
                     }
                     f_evidence.write(json.dumps(durable_marker, ensure_ascii=False) + "\n")
                     _flush_fsync(f_evidence, "complete_footer_durability_marker")
@@ -3436,6 +3623,11 @@ class ShadowFillerRuntime:
                             "fsync_completed": True,
                             "time_delta_after_firstfooter_s": actual_valid_start - footer_epoch,
                             "epoch": actual_valid_start,
+                            "feed_regime": self.feed_regime_metadata["feed_regime"],
+                            "feed_regime_event_utc": self.feed_regime_metadata["feed_regime_event_utc"],
+                            "feed_lag_ms_user_reported": self.feed_regime_metadata["feed_lag_ms_user_reported"],
+                            "feed_regime_evidence": self.feed_regime_metadata["feed_regime_evidence"],
+                            "official_main_feed_restored": None,
                         }
                         f_evidence.write(json.dumps(valid_start_record, ensure_ascii=False) + "\n")
                         _flush_fsync(f_evidence, "valid_window_start_record")
@@ -3674,10 +3866,14 @@ def main():
         cat = CatalogProvider(Path(args.catalog_file))
         sup = NodeSupervisor(target_duration_seconds=args.duration)
         feed_metadata = {
+            "feed_regime": args.feed_regime,
+            "feed_regime_event_utc": args.feed_evidence_event_utc,
+            "feed_lag_ms_user_reported": args.feed_evidence_lag_ms,
+            "feed_regime_evidence": args.feed_evidence_note or DEFAULT_FEED_REGIME_EVIDENCE,
+            "official_main_feed_restored": None,
             "regime": args.feed_regime,
             "status": "UNKNOWN",
             "reason": "USER_REPORTED_REGIME; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED",
-            "official_main_feed_restored": None,
             "healthy_ws_alone_proves_restore": False,
         }
         if args.feed_regime == "DELAYED_FEED_ONLY":
@@ -3691,6 +3887,7 @@ def main():
                 feed_metadata["reported_at_utc"] = args.feed_evidence_reported_at_utc
             if args.feed_evidence_note:
                 feed_metadata["user_reported_event"] = args.feed_evidence_note
+        feed_metadata = normalize_feed_regime_metadata(feed_metadata)
         runtime = ShadowFillerRuntime(
             api_transport=api,
             rpc_transport=rpc,
