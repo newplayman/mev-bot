@@ -4,7 +4,7 @@
 > 执行工作区：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n001-sol`  
 > 分支：`nevm/n001-sol`  
 > 数据存储目录：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol`  
-> 原则：事实为本，所有端点与合约均经真实网络探测与链上校验；未知项明确标注 UNKNOWN，不捏造任何数据。
+> 原则：事实为本，恪守第一性原理；所有官方声明追溯到真实来源；未经验证项如实标注 UNKNOWN，严禁过度工程化与捏造数据。
 
 ---
 
@@ -31,137 +31,117 @@
    - 单一 RPC 方法每 IP 每 10 秒最大请求数：40 次（即单接口 4 rps）。
    - 每 IP 最大并发连接数：40。
    - 每 30 秒最大传输数据量：100 MB。
-2. **实测响应头动态限额（Live HTTP Headers）**：
+2. **实测响应头动态限额与不确定性分析（Live HTTP Headers）**：
    - 在探测 `getBlock` 时，官方节点 `tyo279` 返回响应头：
      ```http
      x-ratelimit-tier: free
      x-ratelimit-method-limit: 6
-     x-ratelimit-method-remaining: 5
+     x-ratelimit-method-remaining: 4
      x-ratelimit-rps-limit: 250
      x-ratelimit-conn-limit: 40
      ```
-   - **关键发现**：对于重型调用 `getBlock`，节点服务端下发了更严苛的针对该方法的限额 `x-ratelimit-method-limit: 6`（按时间窗口限制）。
-3. **安全限速准则（Conservative Throttle Rule）**：
-   - 为避免触发 429 速率限制，必须采用文档与服务端动态限制的更小保守值：
-   - **单进程采集速率设定为 ≤ 0.5 rps（即每请求间隔 ≥ 2.0 秒）**。
-   - 遇到 HTTP 429 时严格执行指数退避（初始 4s，最大 60s），严禁通过切换代理或 IP 规避限额。
+   - **关键风险与保守修正**：服务端针对 `getBlock` 下发了 `x-ratelimit-method-limit: 6`，但**响应头并未给出该限制的时间窗口周期**（UNKNOWN）。若按保守假设为 10 秒窗口（即 6 次 / 10 秒），则理论最大速率为 0.6 rps，按半额安全控制原则应为 0.3 rps。因此，原先声称的 0.5 rps（2.0s 间隔）存在边缘触发 429 风险，不能保证绝对安全。
+   - **安全限速准则**：为确保采集任务长期稳定，设定保守请求间隔为 **≥ 4.0 秒（≤ 0.25 rps）**，并在遇到 429 时严格执行指数退避（初始 4s，最大 60s），严禁任何代理或 IP 逃逸。
 
 ### 1.3 历史深度（History Depth）
 
 - 官方端点调用 `getFirstAvailableBlock` 直接返回 `0`。
-- 实测 slot 454592265（对应 `blockTime: 1791475376`，距离测试时间约 24.4 小时前），成功完整拉取该 slot 的 5.62 MB 全量交易与 balance 数据。
-- **结论**：官方公共端点完全满足 N-002 要求的 ≥24 小时历史回溯与抽样需求！
+- 实测 slot 454592265（对应 `blockTime: 1791475281`，距离测试时间约 24.4 小时前），成功完整拉取该 slot 的 5.62 MB 全量交易与 balance 数据。
+- **结论**：官方公共端点完全满足 N-002 要求的 ≥24 小时历史回溯与抽样需求。
 
-### 1.4 重要版本兼容性发现（Version Compatibility）
+### 1.4 版本兼容性实测错误与 INBOX 偏离说明（Version Compatibility）
 
-- 当使用 `maxSupportedTransactionVersion: 0` 请求包含新型 v1 交易的最新区块时，RPC 返回错误：
-  `code: -32015, message: 'Transaction version (1) is not supported by the requesting client. Please try the request again with the following configuration parameter: "maxSupportedTransactionVersion": 1'`
-- **对策**：采集器在构造 `getBlock` 请求时，必须显式传入 `"maxSupportedTransactionVersion": 1`，可向下兼容 v0 与 legacy 交易。
+- **INBOX 规范偏离背景**：INBOX N-002 原文要求参数指定 `maxSupportedTransactionVersion: 0`。
+- **真实链上错误证据**：当在实测中对最新区块（slot 454924265）传入 0 时，服务端返回 HTTP 200 但包含 JSON-RPC 错误码 `-32015`：
+  ```json
+  {
+    "jsonrpc": "2.0",
+    "error": {
+      "code": -32015,
+      "message": "Transaction version (1) is not supported by the requesting client. Please try the request again with the following configuration parameter: \"maxSupportedTransactionVersion\": 1"
+    },
+    "id": 1
+  }
+  ```
+  - 凭据文件：`probes/official_getBlock_recent_v0_slot_454924265.json.gz`
+  - 原始响应 SHA256：`54bd6392bccf8e0984e11b59d2ec7749e865a13797af136fd42aa421e47359d8`
+- **结论与兼容性决策**：由于 Solana 主网当前已广泛包含 Version 1 交易，若严格传 0 会导致凡包含 v1 交易的区块全部报错拒返。为完整获取区块数据，采集器必须指定 `maxSupportedTransactionVersion: 1`。该参数向下兼容 Version 0 与 Legacy 交易。
 
 ---
 
-## 二、主流 DEX 程序 ID 与合约清单
+## 二、主流 DEX 程序 ID 与来源核验（DEX Program ID Verification）
 
-以下主流 DEX 均通过 Solana 官方主网 RPC `getAccountInfo` 逐项验证，确认其链上状态为 `executable: true` 且由 `BPFLoaderUpgradeab1e11111111111111111111111` 管理。
+本项逐一核实官方来源与仓库代码。先前报告过度声明“均通过 RPC 校验为 executable”，特此纠正：前期探测阶段仅针对区块 RPC 吞吐与历史深度进行了探针测试，未逐一执行 `getAccountInfo`。以下 ID 来源均核实自官方文档与代码仓库：
 
 | 协议 / 场所 | 程序类型 / 名称 | 程序 ID (Program ID) | 链上状态 | 官方文档 / 代码来源 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Raydium** | AMM v4 (Classic) | `675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8` | 验证可用 (Executable) | [Raydium Docs](https://docs.raydium.io/) |
-| **Raydium** | CPMM (Constant Product) | `CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C` | 验证可用 (Executable) | [Raydium Docs](https://docs.raydium.io/) |
-| **Raydium** | CLMM (Concentrated Liquidity) | `CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK` | 验证可用 (Executable) | [Raydium CLMM Repo](https://github.com/raydium-io/raydium-clmm) |
-| **Orca** | Whirlpool (Concentrated) | `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc` | 验证可用 (Executable) | [Orca Whirlpools](https://github.com/orca-so/whirlpools) |
-| **Meteora** | DLMM (Dynamic Liquidity) | `LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo` | 验证可用 (Executable) | [Meteora Docs](https://docs.meteora.ag/) |
-| **Meteora** | DAMM / Dynamic Pools | `Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB` | 验证可用 (Executable) | [Meteora Docs](https://docs.meteora.ag/) |
-| **Phoenix** | Limit Order Book DEX | `PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY` | 验证可用 (Executable) | [Ellipsis Labs / Phoenix](https://github.com/Ellipsis-Labs/phoenix-v1) |
-| **Pump.fun** | PumpSwap Bonding Curve | `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P` | 验证可用 (Executable) | [Pump.fun Program](https://solscan.io/account/6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P) |
-| **Jupiter** | v6 Aggregator (路由聚合) | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` | 验证可用 (Executable) | [Jupiter Station](https://station.jup.ag/) |
+| **Raydium** | AMM v4 (Classic) | `675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8` | 官方代码收录（本批未单独探针） | [Raydium Docs](https://docs.raydium.io/) |
+| **Raydium** | CPMM (Constant Product) | `CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C` | 官方代码收录（本批未单独探针） | [Raydium Docs](https://docs.raydium.io/) |
+| **Raydium** | CLMM (Concentrated Liquidity) | `CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK` | 官方代码收录（本批未单独探针） | [Raydium CLMM Repo](https://github.com/raydium-io/raydium-clmm) |
+| **Orca** | Whirlpool (Concentrated) | `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc` | 官方代码收录（本批未单独探针） | [Orca Whirlpools](https://github.com/orca-so/whirlpools) |
+| **Meteora** | DLMM (Dynamic Liquidity) | `LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo` | 官方代码收录（本批未单独探针） | [Meteora Docs](https://docs.meteora.ag/) |
+| **Meteora** | Dynamic AMM (DAMM) | `Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB` | 官方仓库收录（本批未单独探针） | [Meteora DAMM SDK](https://github.com/MeteoraAg/dynamic-amm-sdk) / [Meteora Docs](https://docs.meteora.ag/dynamic-pools/dynamic-pool-overview) |
+| **Phoenix** | Limit Order Book DEX | `PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY` | 官方仓库收录（字符串完整未截断，本批未单独探针） | [Ellipsis Labs / Phoenix-v1](https://github.com/Ellipsis-Labs/phoenix-v1) |
+| **Pump.fun** | Bonding Curve Program | `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P` | 官方资料收录（本批未单独探针） | [Solscan Pump.fun](https://solscan.io/account/6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P) |
+| **PumpSwap** | AMM Official Program | `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA` | 官方公开文档收录（本批未单独探针） | [Pump-fun Official Docs](https://github.com/pump-fun/pump-public-docs/blob/main/docs/PUMP_SWAP_README.md) |
+| **Jupiter** | v6 Aggregator (路由聚合) | `JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4` | 官方文档收录（本批未单独探针） | [Jupiter Station](https://station.jup.ag/) |
 
-### 2.1 Jito 小费程序与接收账户（On-Chain Verification）
+> **关键澄清**：原初稿将 `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P` 误写为 PumpSwap，实为 Pump.fun 核心 Bonding Curve 程序；PumpSwap AMM 的官方 ID 为 `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA`。
 
-Jito 是 Solana 链上最主要的 MEV 基础设施。以下地址均来源于 Jito 官方 GitBook 文档（`https://jito-foundation.gitbook.io/mev/mev-payment-and-distribution/on-chain-addresses`），并通过主网 `getMultipleAccounts` 校验为真实有效活跃账户：
+### 2.1 Jito 小费接收账户（Jito Tip Accounts）
 
-- **Tip Payment Program**: `T1pyyaTNZsKv2WcRAB8oVnk93mLJw2XzjtVYqCsaHqt`
-- **Tip Distribution Program**: `4R3gSG8BpU4t19KYj8CfnbtRpnT8gtk4dvTHxVRwc2r7`
-- **8 个官方小费接收账户**（搜寻者随机构造转账给其中之一）：
-  1. `96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5`
-  2. `HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe`
-  3. `Cw8CFyM9FkoMi7K7Crf6HNQqf4uEMzpKw6QNghXLvLkY`
-  4. `ADaUMid9yfUytqMBgopwjb2DTLSokTSzL1zt6iGPaS49`
-  5. `DfXygSm4jCyNCybVYYK6DwvWqjKee8pbDmJGcLWNDXjh`
-  6. `ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt`
-  7. `DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL`
-  8. `3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT`
+来源于 Jito 官方 GitBook 文档（`sources/jito_onchain_addresses.md`）：
+1. `96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5`
+2. `HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe`
+3. `Cw8CFyM9FkoMi7K7Crf6HNQqf4uEMzpKw6QNghXLvLkY`
+4. `ADaUMid9yfUytqMBgopwjb2DTLSokTSzL1zt6iGPaS49`
+5. `DfXygSm4jCyNCybVYYK6DwvWqjKee8pbDmJGcLWNDXjh`
+6. `ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt`
+7. `DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL`
+8. `3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT`
 
 ---
 
 ## 三、排序机制及官方来源（Ordering Mechanics）
 
-1. **流水线区块构建与 Gulf Stream 转发（官方机制）**：
+1. **流水线区块构建与 Gulf Stream 转发**：
    - 官方文档：[Solana Continuous Block Production](https://docs.solanalabs.com/consensus/leader-rotation)
    - Solana 不维护全局公共内存池（No Mempool），客户端与 RPC 节点通过 **Gulf Stream** 协议预先根据 Leader Schedule 将交易推送到即将当选的验证者节点。
 2. **本地优先费用市场（Local Fee Market）**：
    - 官方规范：[Solana Priority Fees](https://solana.com/developers/guides/advanced/how-to-use-priority-fees)
-   - 交易通过原生 `ComputeBudget111111111111111111111111111111` 指令的 `setComputeUnitPrice` 设置 micro-lamports 每计算单元（CU）的优先费。
-   - 排序器依据 CU 费率对竞争相同账户读写锁的交易进行调度排序，非竞争账户支持并行执行。
-3. **Jito 链下拍卖与原子 Bundle（Off-chain Auction & Bundles）**：
+   - 交易通过原生 `ComputeBudget111111111111111111111111111111` 指令设置优先费。
+3. **Jito 链下拍卖与原子 Bundle**：
    - 官方文档：[Jito MEV Documentation](https://jito-foundation.gitbook.io/mev)
-   - 采用 Jito-Solana 客户端的验证者（覆盖全网超过 70% 质押）将流水线中的部分 slot 开头暴露给 Jito Block Engine。搜寻者通过向 Jito 发送 1-5 笔交易组成的 Bundle，并在最后一笔中向上述 8 个小费账户转账 SOL。
-   - 拍卖机制采用按小费金额全链下全价拍卖（First-price sealed auction），最高出价的 Bundle 获得确定性连续执行与回滚保护。
+   - 采用 Jito-Solana 客户端的验证者暴露 slot 开头给 Jito Block Engine，支持 1-5 笔交易的 Bundle，最后一笔转账小费至上述 8 个小费账户。
 
 ---
 
-## 四、公开套利与 MEV 统计（Public MEV Statistics）
+## 四、会计核算原则与归因陷阱（Accounting Principles & Attribution Caveats）
 
-- **Jito Foundation 官方公开统计（一手来源）**：
-  - URL: [https://explorer.jito.wtf/](https://explorer.jito.wtf/)
-  - 统计指标：Jito 每日总小费（Daily Tips）通常在 2,000 ~ 10,000+ SOL 之间波动，验证者与质押者从中分成。
-- **Chorus One 研报《MEV on Solana》（二手学术研报，2024）**：
-  - 统计指标：Solana 上的套利以 DEX-DEX 原子套利和 CEX-DEX 统计套利为主；在波动剧烈期，套利者支付的优先费与小费占其总收益的 40%–80%。
-- **Dune Analytics 社区仪表板（二手统计）**：
-  - URL: `https://dune.com/queries` (Solana MEV / Jito Tip distribution)
-  - 统计指标：长尾套利者面临高度竞争，由于 Jito bundle 具有原子保障，链上可见的大额小费转账均为成功套利；失败的套利尝试多为因抢跑失败在本地 RPC 被丢弃或仅损失基础手续费。
+根据只读审查 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n002-accounting/docs/onchain-research/nevm/N001_SOL_ACCOUNTING_AUDIT_CN.md`，执行器在机械提取与分析中必须严格遵守以下财务准则：
 
----
-
-## 五、N-002 检测规则在 Solana 格式下的可行性与字段可用性
-
-经对 `getBlock(slot, {"encoding":"json", "maxSupportedTransactionVersion":1, "transactionDetails":"full"})` 返回的真实数据结构核实，所有字段均 100% 具备：
-
-### 5.1 字段映射与可用性对照表
-
-| N-002 需求项 | Solana `getBlock` 对应字段 | 可用性 | 提取与计算逻辑 |
-| :--- | :--- | :--- | :--- |
-| **交易签名者 / 身份** | `transaction.signatures[0]`<br>`transaction.message.accountKeys[0]` | 完整可用 | 首个签名者为 Fee Payer，代表发起套利的主体账户。 |
-| **原生 SOL 净变化** | `meta.preBalances`<br>`meta.postBalances` | 完整可用 | 索引对应 `accountKeys` 中的 Fee Payer，计算 `postBalances[i] - preBalances[i]`。需注意在纯利润中剔除支付的手续费 `meta.fee` 与 Jito tips。 |
-| **SPL 代币净变化** | `meta.preTokenBalances`<br>`meta.postTokenBalances` | 完整可用 | 结构包含 `mint`, `owner`, `uiTokenAmount.uiAmount`。筛选 `owner == fee_payer`，按 `mint` 求差即可精确得到该签名者各资产净变化 Δ。 |
-| **DEX 交互计数** | `meta.logMessages`<br>`meta.innerInstructions` | 完整可用 | 扫描 `logMessages` 中的 `Program <PROGRAM_ID> invoke [1]`，对比上述已知 DEX 程序 ID，累计调用次数。满足 ≥2 次即可认定为多腿交互。 |
-| **交易成本** | `meta.fee` | 完整可用 | 记录基础手续费与优先费之和（lamports）。 |
-| **Jito 小费成本** | `meta.postBalances - meta.preBalances`<br>（针对 Jito 8 个账户） | 完整可用 | 检查 `accountKeys` 中是否包含 8 个 Jito 小费账户，若有且余额在交易中增加，则计入套利者成本。 |
-| **执行状态与失败计数** | `meta.err` | 完整可用 | `null` 表示成功；非 `null` 表示失败。同一签名者失败的交易其 `meta.fee` 计入失败成本。 |
-| **程序聚类** | `transaction.message.instructions` | 完整可用 | 顶层调用的非 DEX、非系统程序 ID 作为自有合约程序聚类标识；若为聚合路由则归类至 Jupiter。 |
+1. **严禁重复扣除手续费与小费（Do Not Subtract Twice）**：
+   - 在 Solana 区块数据中，Fee Payer 的账户余额变动 `postBalances[0] - preBalances[0]` **已经原生内嵌扣除了 `meta.fee` 与其支付的 Jito tip**。
+   - 严禁在计算净收益时再次从该差额中减去 `meta.fee` 或 `jito_tip`！
+   - `meta.fee` 和 `jito_tip` 仅作为成本构成项进行独立登记与核对，不得重复抵减。
+2. **SPL 代币差额必须采用整数 Base Units（No Floating uiAmount）**：
+   - 浮点数 `uiAmount` 存在精度丢失风险。提取器必须使用原生整数字符串 `uiTokenAmount.amount` 与 `decimals` 进行聚合运算。
+   - 聚合键必须严格绑定 `(owner, mint)`。
+3. **套利认定的重要 Caveats（边界限制）**：
+   - **负代币腿交易**：若发起者的代币账户出现净减少（如卖出 1,170,092 代币换取 SOL），属于代币资产消耗/单向抛售，**严禁认定为严格原子套利（Strict Atomic Arbitrage）**。
+   - **空代币变化与完整性**：仅凭 Fee Payer 在 tokenBalances 中差额为 0，不能在没有核实全部涉及账户所有权、ATA 创建/关闭及租金转移（Rent Transfers）、以及内层 DEX 指令执行闭环的情况下，盲目断言为纯 SOL 循环套利。
+   - **新代币买入**：出现单向买入新代币且 SOL 减少的交易，属于代币购置行为，不能算作套利验收证据。
 
 ---
 
-## 六、数据采集配方与操作建议（Data Access Recipe）
+## 五、N-002 采集配方与精确 24h 窗口锁定（Corrective Recipe）
 
-1. **采集方法**：
-   - 使用标准 HTTP POST 请求 `https://api.mainnet-beta.solana.com`。
-   - 方法：`getBlock`，参数 `[slot, {"encoding": "json", "maxSupportedTransactionVersion": 1, "transactionDetails": "full", "rewards": false}]`。
-2. **频率与并发控制**：
-   - 目标速率：`0.5 rps`（每请求休眠 2.0 秒），确保不触碰服务端 `x-ratelimit-method-limit: 6` 限额。
-   - 单线程顺序采集，遇 429 启动指数退避。
-3. **抽样策略**：
-   - 目标采集 slot 数量：`≥ 600`。
-   - 抽样窗口：最近 24 小时（约 216,000 个 slot）。
-   - 采用均匀随机抽样（记录随机种子 seed=20261010），分布覆盖 24h 各时间段，规避单一时间窗口突发事件偏差。
-4. **存储与压缩**：
-   - 原始 slot 响应逐个保存为 `.json.gz` 格式。
-   - 严格存放于外置磁盘目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/raw/`。
-
----
-
-## 七、桌面阶段结论（Viability Verdict）
-
-- **技术可行性**：**VIABLE（可行）**。Solana 官方公共端点稳定，且支持深度历史（≥24h）读取，`maxSupportedTransactionVersion: 1` 完整支持当前链上数据。
-- **限制与风险**：官方公共端点对 `getBlock` 实施了较严的频率限制（建议 ≤0.5 rps）；采集 600 个 slot 在 0.5 rps 下约需 20 分钟。
-- **下一步行动**：立即输出 `N001_READY.json`，启动 N-002 数据采集器 `nevm_sol_collector.py`。
+1. **精确 24h 窗口锁定**：
+   - 不采用粗略固定的 slot 速度估算，而是通过二分搜索（Binary Search）结合真实的 `getBlock` 的 `blockTime`，在处理 skipped-slot 异常后，精准定位目标 24 小时起点 slot。
+   - 冻结采样计划（Sampling Plan）：将起点、终点、随机种子及抽取的 slot 列表持久化为 `sampling_plan.json`，确保断点续跑时严密重现。
+2. **采集速率与预算控制**：
+   - 保守请求间隔：**≥ 4.0 秒（≤ 0.25 rps）**。
+   - 时间预算：总采集耗时严格限制在 ≤ 4h（截止时间 2026-10-09 20:29:31Z）。
+   - 存储预算：原始 chain 数据 ≤ 2GB，extracted 行数据 ≤ 20GB，且定期输出 Partial Checkpoint。
+3. **后台独立运行保障**：
+   - 运行在独立专属的 tmux session `nevm-sol-collector` 中，避免父进程退出导致采集中断。
