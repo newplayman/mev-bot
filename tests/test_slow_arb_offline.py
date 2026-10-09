@@ -225,6 +225,28 @@ def test_rate_limiter_shared_instance_and_zero_burst() -> None:
     assert limiter.stats.consecutive_backoffs == 0
 
 
+def test_rate_limiter_real_clock_records_post_sleep_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real-clock waits are counted once, preserving the configured 5s cadence."""
+    clock = {"now": 100.0, "sleeps": []}
+
+    def fake_time() -> float:
+        return clock["now"]
+
+    def fake_sleep(seconds: float) -> None:
+        clock["sleeps"].append(seconds)
+        clock["now"] += seconds
+
+    monkeypatch.setattr("bot.slow_arb.rate_limiter.time.time", fake_time)
+    monkeypatch.setattr("bot.slow_arb.rate_limiter.time.sleep", fake_sleep)
+    limiter = RpcRateLimiter(max_rps=0.2)
+
+    assert limiter.acquire() == 0.0
+    assert limiter.acquire() == pytest.approx(5.0)
+    assert limiter.last_request_time == pytest.approx(105.0)
+    assert limiter.acquire() == pytest.approx(5.0)
+    assert clock["sleeps"] == pytest.approx([5.0, 5.0])
+
+
 def test_transport_security_and_readonly_allowlist() -> None:
     """Verifies forbidden node blocking and read-only allowlist enforcement."""
     limiter = RpcRateLimiter(max_rps=0.2)
@@ -417,4 +439,6 @@ def test_shadow_poller_e2e_fake_transport() -> None:
         assert all(q["eligible_status"] == "UNKNOWN_COSTS_MODEL_ONLY" for q in r["quote_records"] if q["gross_positive"] and not q["is_cache_only"])
         assert all(q["raw_response"].startswith("0x") for q in r["quote_records"] if q["raw_response"])
         assert all(q["raw_response_bytes"] == 224 and q["abi_decode_success"] for q in r["quote_records"] if q["raw_response"])
-        assert all(track["attribution"] == "UNKNOWN" for track in r["gross_positive_tracks"].values())
+        assert all(track["attribution"] == "UNKNOWN" for track in r["gross_positive_track_summary"].values())
+        assert all("positive_samples" in track and "last_sampled_block_gap" in track for track in r["gross_positive_track_summary"].values())
+        assert all("positive_sample_blocks" not in track for track in r["gross_positive_track_summary"].values())

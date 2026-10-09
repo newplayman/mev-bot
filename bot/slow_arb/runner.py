@@ -7,7 +7,7 @@ Usage:
   python3 -m bot.slow_arb.runner --offline --max-loops 5
 
   # Online read-only mode (when explicitly authorized, default 0.2 rps cap <= 2.0 rps)
-  python3 -m bot.slow_arb.runner --no-offline --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 0.2 --duration-seconds 172800
+  python3 -m bot.slow_arb.runner --no-offline --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 0.2 --duration-seconds 43200
 
 Hard Constraints:
 - Default: Offline mode (FakeRpcTransport), completely hermetic with zero network traffic.
@@ -77,13 +77,13 @@ def parse_args() -> argparse.Namespace:
         "--duration-seconds",
         type=int,
         default=None,
-        help="Hard deadline in seconds (e.g. 172800 for 48h). Exits gracefully when reached.",
+        help="Hard deadline in seconds (e.g. 43200 for 12h). Exits gracefully when reached.",
     )
     parser.add_argument(
         "--max-log-bytes",
         type=int,
-        default=10 * 1024 * 1024,
-        help="Maximum observation log size in bytes before tripping disk guard (default: 10MB)",
+        default=256 * 1024 * 1024,
+        help="Maximum observation log size in bytes before tripping disk guard (default: 256MiB)",
     )
     parser.add_argument(
         "--min-disk-avail-mb",

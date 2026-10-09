@@ -67,8 +67,8 @@ class RpcRateLimiter:
         if sleep_needed > 0 and mock_time is None:
             time.sleep(sleep_needed)
 
-        # Update last request time based on when the request actually occurs
-        self.last_request_time = (time.time() if mock_time is None else mock_time) + sleep_needed
+        # Record the actual request time; don't add the already-waited interval twice.
+        self.last_request_time = time.time() if mock_time is None else mock_time + sleep_needed
         self.stats.total_requests += 1
 
         # Clear one-shot backoff delay after waiting it out
