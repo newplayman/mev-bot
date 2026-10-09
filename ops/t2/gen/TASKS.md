@@ -34,3 +34,19 @@ R05代码62723ad2→主53e7e190已审：27mock tests，父4参数case；仅HEAD�
 G009-G011核算 owner=/root/g009_g011_dispatch Luna medium（INBOX显式授权），三AGY原wrapper回收不计失败；parent实际ps/spec/log核验见REPORT-G009-G011-DISPATCH.md。
 
 | R-G06 | nodeflare/routeme两免key候选实测后按能力加入池 | agy gemini-3.8-flash-medium | 一级R-G06明确，只读有限probe；不读Alchemy、不重启collector | gen/rg06-endpoints / wt-gen-rg06 | RUNNING session95106；spec/log DATA/gen/rg06；每endpoint2rps，共享pacer |
+
+## 2026-10-09T14:30:00Z T-005 轮换续作（以本节替代旧PID/session快照）
+| ID | 执行器 | 状态/下一检查点 |
+|---|---|---|
+| G002b | Luna medium /root/g002b_resume | PID22557继续；23.2662%真实union，25%再核/fullscope再分析 |
+| G008 | Luna medium /root/g008_verify | edf8a8b3父抽验通过；有界12h启动已授权，待PID/首样本 |
+| G009 | agy flash session7894 | 首稿不通过；repair1准备完整采集/修正无证机制；数据核算后续Luna medium |
+| G010 | agy flash session26227 | repair2同规格恢复，旧0字节日志留存；待实交付 |
+| G011 | Luna high /root/g011_repair | agy两失败391fe5fc/db31747a升级，日志gen/g011/agy.log及repair1/agy.log |
+| R-G06 | agy flash session32654 | 初稿原telemetry/报告不符；离线repair1，不追加RPC |
+
+G008最新：PID43798 / open_12h_20261009T1429Z，deadline 2026-10-10T02:29:36Z，首API成功但全filled，公开期样本待证；候选验收合入e9f47687，主树抽2passed。
+
+2026-10-09T14:33:41Z G008更正：旧PID43798为newest50/全filled诊断，不计目标12h；官方open过滤采集修复agy flash session54067，spec/log gen/g008/open-discovery-repair，父审后新run；Luna负责复核归因。
+
+G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两primary HTML日期/机制/SHA抽核符合；仅4候选且非全市场覆盖/无已证净PnL。最终报告导入主树，旧agy代码不合入。

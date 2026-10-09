@@ -41,3 +41,11 @@
 | 2026-10-09T13:56:16Z | G009-G011 | DONE派发阶段：三真实agy PID31436/31478/31518各独立wt/session/spec，数据核算Luna medium；研究未完成 | ops/t2/gen/REPORT-G009-G011-DISPATCH.md |
 
 | 2026-10-09T14:06:23Z | HANDOFF | DONE交接：上下文64.7%触发轮换；G002b约19.89%继续/G008未12h/G010-G011修订/G005证据不足收尾 | ops/t2/gen/HANDOFF_20261009T140623Z_CN.md / REPORT-HANDOFF-20261009T140623Z.md |
+
+| 2026-10-09T14:25:46Z | t2-gen | [DONE] T-000 轮换接手对账：HEAD daaa5823；G001 PID84700/G002b PID22557存活，旧三级PID已退出、替代UNKNOWN；G010 repair2/R-G06待验；REPORT-T000.md与实命令证据已写，按本轮用户要求等待INBOX。 |
+
+| 2026-10-09T14:30:00Z | t2-gen | [DONE] T-005按14:25Z续作：G002b原PID继续23.27%；G008代码验收授权12h待PID；G009/G010/RG06同级agy修订已运行，G011两失败升Luna high；研究未完，REPORT-T005-RESUME.md。 |
+
+| 2026-10-09T14:31:11Z | t2-gen | [DONE] G008代码验收合入e9f47687，父合后2抽测通过；12h真实PID43798，截止10-10 02:29:36Z，首API成功但暂无公开期quote，不作收益结论。 |
+
+| 2026-10-09T14:33:41Z | t2-gen | [BLOCKED] G008目标12h尚未有效启动：newest50实run全filled暴露scope缺口；PID43798降为诊断保留，open过滤修复agy session54067已派，验收后新run。 |

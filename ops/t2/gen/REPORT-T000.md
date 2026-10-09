@@ -1,13 +1,15 @@
-[DONE] T-000 接手对账完成；等待 INBOX 指令。
-- UTC：2026-10-09T08:36:33Z；T2_NAME=gen。
-- 已读本仓库 ops/t2/PROTOCOL_CN.md、ops/t2/gen/ROLE_CN.md 及总纲指定的 artifacts/ops/t2/PROTOCOL_CN.md。
-- 当前分支：claude/onchain-arbitrage-research-b5afe3，与本仓库协议所列分支一致。
-- HEAD / 分支 ref 均为 f22fe992d8a065a1146df730a2401bebb466e42b。
-- tip：2026-10-09 16:34:01 +0800，ops(gen): scaffold t2-gen read-only branch-research line。
-- 证据命令：git branch --show-current；git rev-parse HEAD；git rev-parse refs/heads/claude/onchain-arbitrage-research-b5afe3；git log -1。
-- git diff --stat 与 git diff --cached --stat 均为空；接手前已有 5 个未跟踪文件，工作树并非全净。
-- 未跟踪：ops/t2/gen/SESSION_ID；ops/t2/liq/T001/l2-smoke-REPORT.md；tools/onchain_research/t10_{agg,fetch,fill}.py；均未改动。
-- 协议版本范围不同（本仓库 liq / 外置 artifacts 总协议）；本次仅对账，不派三级、不运行研究或测试。
-- gen 只读研究边界及用户安全硬线已确认；后续执行器冲突在实际派活前核对最新裁决。
-- 已追加 ops/STATUS_BOARD_GEN_CN.md；t2-notify 不在 PATH，完成标签由 TUI 回报。
-- 待批事项：无。按用户要求停下，等待 INBOX 指令，不自行开工。
+[DONE] T-000 接手对账完成；按本轮用户要求停下等待 INBOX 指令。
+- UTC：2026-10-09T14:25:46Z；T2_NAME=gen；已读本仓库协议、gen角色卡及总纲指定artifacts总协议。
+- 最新交接：HANDOFF_20261009T140623Z_CN.md；已核对INBOX、MSGLOG及TASKS更新，不重派旧任务。
+- 分支：claude/onchain-arbitrage-research-b5afe3；HEAD/ref同为daaa582383961b93b7c47b2cb40b1edc8fad81c5。
+- 相对交接45e00f4878690257b229e816fe9311755a173ed3，tip已前进；当前tip为角色卡续作规则提交。
+- 工作树非净：既有gen/liq修改及liq未跟踪文件完整列于证据；未改动这些既有文件。
+- G001 PID84700、G002b PID22557存活且脚本身份匹配；heartbeat与manifest末条已实读，未重算全窗覆盖。
+- G002b全链Top20仍未完成；G008候选edf8a8b3c837065f8d8a6f14caa3c87ba201e7ab且子树干净，待验收、12h未确认启动。
+- G003/G004/G006按交接收尾；G005证据不足不续投；R05仅HEAD能力，bulk运行加载情况未复核。
+- G009/G011及G010旧PID31436/34445/37135已退出，替代进程UNKNOWN；TASKS称G010 repair2/session82557待验。
+- 最新提醒：MSGLOG 13:42:29Z R-G06；INBOX末项R-G06；TASKS称session95106运行，spec/log存在，未验能力。
+- 命令与实输出：ops/t2/gen/T000-RECONCILE-20261009T1424Z.txt；研究完成状态不因旧执行器退出而改变。
+- 原T000为08:36:33Z初始对账（tip f22fe992）；本报告按用户本轮要求更新，历史状态板原行保留。
+- 角色卡/交接要求续作与本轮等待指示冲突，以本轮用户为准；不派活、不启停、不运行RPC或测试。
+- 状态板追加一行；t2-notify不在PATH，TUI标签回报；待批事项无。

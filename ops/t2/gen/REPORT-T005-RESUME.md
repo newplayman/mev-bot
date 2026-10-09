@@ -1,0 +1,19 @@
+[DONE] T-005 接续已启动；研究任务仍进行中。
+- UTC：2026-10-09T14:30:00Z；依据本会话用户/MSGLOG 14:25:30Z续作，替代T000等待状态。
+- G001 PID84700/G002b PID22557存活、脚本身份核实；保持进程，无重启/重复采集。
+- G002b三级Luna medium /root/g002b_resume：14:28:30Z成功叶union 1378751/5925985=23.2662%，缺口4547234块；Top20未完成。
+- G002b冻结窗SHA保持40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1；细证据在任务树REPORT-G002B-CHECKPOINT-20261009T1427Z.md，父待抽核。
+- G008候选edf8a8b3 SHA存在/子树clean；三级独立77passed，父实际抽2关键用例2passed/0.16s。
+- G008五缺口通过代码阶段验收，已授权Luna medium /root/g008_verify 从候选树启动有界12h单进程；已实际启动PID43798，UTC14:29:36至10-10 02:29:36，首2poll/2HTTP200；raw含50filled，尚无本run公开报价。
+- R-G06初稿0137040b：父抽2离线测试2passed/0.01s；routeme原telemetry488ms与报告3021ms不符，原文件hash/状态标签有误，拒收待同级修订。
+- R-G06修订agy flash前台session32654，外置gen/rg06/repair1/spec.md及agy.log；仅离线，不重复RPC探测。
+- G009初稿fc279187：仅300/3000/300块样本，跨token raw排序/补位/机制硬猜；拒收。同级agy修订session7894，外置gen/g009/repair1。
+- G010旧repair2无活动进程且日志0字节；保留旧日志、同规格同级agy恢复session26227，gen/g010/repair2/agy-resume-1429Z.log；不计新普通失败。
+- G011两次agy未达要求：391fe5fc/db31747a与gen/g011/agy.log、repair1/agy.log；按协议升Luna high /root/g011_repair，非另开研究。
+- 执行器实际启动session输出已得；PID身份后续抽核。未合入任何尚未验收交付，未推送。
+- 本轮研究报告不将净流入当利润，不将采样当全窗，不将超时/429当永久证伪；未知费用/负债UNKNOWN。
+- 安全边界遵守用户硬线；无待批动作；采集/修订自主推进，后续结果单独回报。
+- G008验收合入e9f4768790af3f546b1158d9f84c587486b667a0；共享池自动合并后父再抽2用例实际2passed/1.56s；运行仍用候选树，不重启。
+- G008实run暴露discovery缺口：默认newest50全filled，官方无cursor；旧PID43798仅diagnostic，不计目标12h。agy flash session54067修open过滤/安全headers/scope，未热改或重复启动。
+- 旧五缺口离线验收不足以验证接口全订单覆盖；报告中“12h观测已启动”现仅指有界诊断启动，目标12h尚未开始；非收益证伪。
+- G011有限普查4候选通过父来源抽验，worker f57fb87e/9962853f；最终报告导入主树，未合旧agy硬编码检查脚本。Term/Morpho两primary HTML日期/机制/SHA实读符合，报告25行/非全市场覆盖。
