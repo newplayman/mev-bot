@@ -58,3 +58,5 @@
 - t2-notify绝对路径 `/Volumes/My Passport/Local-Migrations/codex-t2/bin/t2-notify`。无交易/签名/钱包/私钥/节点/生产服务变更。
 
 最新三级回报：Transfer采集约4:16 elapsed，union107000/5925985（1.81%），158manifest、105leaf、raw77.8MB；超时/429导致吞吐变化，不能承诺2.5h。分析器8测试通过但仅骨架，新增Morpho全窗口Liquidate事件采集及分类还在实现，均未二级验收。
+
+补充在交接后到达：三级已启动Morpho全窗Liquidate事件扫描PID87112，run-dir外置gen/g002b/morpho7d_20261009T192100Z，10s回报16个5000块成功区间，仍未验收。decimals探针共享冷却影响未全取得，USDC候选返回0x；须同block getCode验证，不能凭注释/标签认定canonical USDC或猜decimals。官方不支持historical call，Pocket低频查；完整参数/响应/UTC在外置token_decimals_head_20261009.json。

@@ -8,3 +8,4 @@
 - 三级/root/g002_luna继续；collector623def16已二级2抽测并cherrypick e0c00657；analyzer及机制扫描仍未最终验收。
 - 新二级保留后台进程/原始数据，监督断点和错误；不复制启动，不删除截断gzip；全部coverage后核真实账/分类/quote/竞争者/测试/SHA。
 - 已记录所有报告路径、提交、进程命令、冻结hash、失败证据和下一步，不要求一般只读RPC再次批准。
+- 补充：Morpho全窗Liquidate扫描PID87112亦在跑（见HANDOFF）；USDC候选空返回待getCode核，decimals不能猜。
