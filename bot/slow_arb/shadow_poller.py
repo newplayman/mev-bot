@@ -225,7 +225,7 @@ class SlowArbShadowPoller:
         rate_limiter: Optional[RpcRateLimiter] = None,
         max_rps: float = 0.2,
         quoter: Optional[PrecisionQuoter] = None,
-        max_log_bytes: int = 10 * 1024 * 1024,  # 10 MB limit
+        max_log_bytes: int = 256 * 1024 * 1024,  # 256 MiB limit
         min_disk_avail_mb: int = 500,           # 500 MB disk guard
         duration_seconds: Optional[int] = None, # hard deadline
         eth_price_usd: Optional[float] = None,
@@ -264,11 +264,17 @@ class SlowArbShadowPoller:
         self.observations_log = self.output_dir / "shadow_observations.jsonl"
         self.start_time = time.time()
         self.loop_count = 0
+        self.completed_loops = 0
+        self.progress_phase = "INITIALIZED"
+        self.last_progress_timestamp = self.start_time
+        self.last_sampled_rank: Optional[int] = None
+        self.current_loop_started_at: Optional[float] = None
         self.active_trackers: Dict[str, OpportunityTracker] = {}
         self.closed_trackers: List[OpportunityTracker] = []
         self.gross_positive_tracks: Dict[str, Dict[str, Any]] = {}
         self.gross_positive_sample_total = 0
         self.model_positive_sample_total = 0
+        self.update_heartbeat(latest_block=None)
 
     def is_duration_expired(self) -> bool:
         if self.duration_seconds and (time.time() - self.start_time) >= self.duration_seconds:
@@ -292,10 +298,18 @@ class SlowArbShadowPoller:
             pass
         return True
 
-    def update_heartbeat(self, latest_block: int) -> None:
+    def update_heartbeat(self, latest_block: Optional[int]) -> None:
+        self.last_progress_timestamp = time.time()
         hb_data = {
             "t": int(time.time()),
             "loops": self.loop_count,
+            "loops_started": self.loop_count,
+            "loops_completed": self.completed_loops,
+            "progress_phase": self.progress_phase,
+            "last_progress_timestamp": self.last_progress_timestamp,
+            "last_sampled_rank": self.last_sampled_rank,
+            "current_loop_started_at": self.current_loop_started_at,
+            "rpc_requests_total": self.rate_limiter.get_stats_dict().get("total_requests", 0),
             "pid": os.getpid(),
             "started": int(self.start_time),
             "elapsed_seconds": int(time.time() - self.start_time),
@@ -316,9 +330,35 @@ class SlowArbShadowPoller:
         with open(self.heartbeat_path, "w", encoding="utf-8") as f:
             json.dump(hb_data, f, indent=2)
 
+    def summarize_gross_positive_tracks(self) -> Dict[str, Dict[str, Any]]:
+        """Return bounded per-track summaries; quote JSONL records retain reconstructable samples."""
+        summaries: Dict[str, Dict[str, Any]] = {}
+        for opp_id, track in self.gross_positive_tracks.items():
+            gaps = track.get("sampled_block_gaps", [])
+            summaries[opp_id] = {
+                "track_status": track.get("track_status"),
+                "attribution": "UNKNOWN",
+                "first_positive_block": track.get("first_positive_block"),
+                "last_positive_block": track.get("last_positive_block"),
+                "positive_block_span": track.get("positive_block_span"),
+                "positive_samples": track.get("positive_samples", 0),
+                "positive_sample_blocks_count": len(track.get("positive_sample_blocks", [])),
+                "successful_observed_blocks_count": len(track.get("successful_observed_blocks", [])),
+                "sampled_block_gap_count": len(gaps),
+                "last_sampled_block_gap": gaps[-1] if gaps else None,
+                "disappearance_observed_block": track.get("disappearance_observed_block"),
+                "last_unknown_observation_block": track.get("last_unknown_observation_block"),
+                "last_unknown_reason": track.get("last_unknown_reason"),
+            }
+        return summaries
+
     def poll_once(self) -> Dict[str, Any]:
         self.loop_count += 1
         poll_started = time.time()
+        self.current_loop_started_at = poll_started
+        self.progress_phase = "FETCH_BLOCK_METADATA"
+        self.last_sampled_rank = None
+        self.update_heartbeat(latest_block=None)
         errors: List[Dict[str, str]] = []
         quote_records: List[Dict[str, Any]] = []
         block_requested_at = time.time()
@@ -335,6 +375,8 @@ class SlowArbShadowPoller:
             self.latest_block_hash = None
             self.latest_block_timestamp = None
             errors.append({"stage": "latest_block", "error": str(exc)})
+        self.progress_phase = "FETCH_GAS_PRICE"
+        self.update_heartbeat(latest_block=current_block)
 
         gas_price_wei: Optional[int] = None
         gas_started = time.time()
@@ -346,6 +388,8 @@ class SlowArbShadowPoller:
             gas_returned_at = time.time()
             gas_timing = {"request_time": gas_started, "return_time": gas_returned_at, "latency_seconds": None}
             errors.append({"stage": "gas_price", "error": str(exc)})
+        self.progress_phase = "QUOTING"
+        self.update_heartbeat(latest_block=current_block)
 
         positive_quotes = []
         gross_positive_quotes = []
@@ -387,6 +431,9 @@ class SlowArbShadowPoller:
                     token_base=item["base_token"] or WETH_ADDR, amounts_in=test_amounts,
                 )
                 requested_at = time.time()
+                self.progress_phase = "QUOTE_REQUEST"
+                self.last_sampled_rank = int(item["rank"])
+                self.update_heartbeat(latest_block=current_block)
                 raw_hex = None
                 error_text = None
                 try:
@@ -410,6 +457,8 @@ class SlowArbShadowPoller:
                     error_text = str(exc)
                     errors.append({"stage": "quote", "opp_id": opp_id, "error": error_text})
                     eval_q = None
+                self.progress_phase = "QUOTE_RECORDED"
+                self.update_heartbeat(latest_block=current_block)
                 quote_age = returned_at - self.latest_block_timestamp if self.latest_block_timestamp is not None else None
                 gas_price_age = returned_at - gas_returned_at
                 fresh = quote_age is not None and 0 <= quote_age <= self.max_quote_age_seconds
@@ -533,10 +582,13 @@ class SlowArbShadowPoller:
                     "gross_positive_count": len(gross_positive_quotes), "gross_positive_quotes": gross_positive_quotes,
                     "model_positive_count": len(model_positive_quotes), "model_positive_quotes": model_positive_quotes,
                     "eligible_unknown_count": len(eligible_unknown_quotes), "eligible_unknown_quotes": eligible_unknown_quotes,
-                    "gross_positive_tracks": self.gross_positive_tracks,
+                    "gross_positive_track_summary": self.summarize_gross_positive_tracks(),
                     "quote_records": quote_records, "skipped_unquotable_count": skipped_quotes,
                     "coverage": {"configured_quotable": sum(1 for x in self.whitelist_entries if x.get("can_quote", True) and (self.only_rank is None or int(x["rank"]) == self.only_rank)), "sampled": len(quote_records), "errors": len(errors), "skipped_unquotable": skipped_quotes, "quote_latency_mean_seconds": sum(latencies) / len(latencies) if latencies else None, "quote_latency_max_seconds": max(latencies) if latencies else None},
                     "errors": errors,
                 }) + "\n")
+        self.completed_loops += 1
+        self.progress_phase = "IDLE"
+        self.current_loop_started_at = None
         self.update_heartbeat(latest_block=current_block)
         return {"block": current_block, "loop": self.loop_count, "positive_count": len(positive_quotes), "gross_positive_count": len(gross_positive_quotes), "model_positive_count": len(model_positive_quotes), "eligible_unknown_count": len(eligible_unknown_quotes), "active_runs": len(self.active_trackers), "skipped_unquotable_count": skipped_quotes, "disk_guard_tripped": self.disk_guard_tripped, "errors": len(errors), "quote_count": len(quote_records)}

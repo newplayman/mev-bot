@@ -1,6 +1,6 @@
-# Ohio 独立研究目录部署与 48 小时运行方案（L2 Slow Arb 影子模式返工版）
+# Ohio 独立研究目录部署与 12 小时运行方案（L2 Slow Arb 影子模式返工版）
 
-> **状态**：完全离线准备就绪，提交父代理验收。线上 48h 本批 **NOT_RUN**。未在远端启动任何服务，未改动任何系统/cron，未连接任何非授权节点（严禁连接 18.191.158.48），零触碰 `~/rh`。
+> **状态**：完全离线准备就绪，提交父代理验收。线上 12h 运行已由父代理授权，执行证据记录于 T001/l2-REPORT.md。未改动任何系统服务，未改动任何系统/cron，未连接任何非授权节点（严禁连接 18.191.158.48），零触碰 `~/rh`。
 
 ---
 
@@ -23,11 +23,11 @@
 
 ---
 
-## 2. 48 小时运行容量、限流配额与安全保护闸
+## 2. 12 小时运行容量、限流配额与安全保护闸
 
 ### 2.1 硬截止时间与磁盘/日志双门限闸（保留归档，绝不删除）
-- **时间硬截止**：设置 `--duration-seconds 172800`（48 小时整）。进程内部基于单调时钟轮询，超时自动优雅退出，无需依赖系统 cron 或人工 kill。
-- **日志体积上限闸**：`--max-log-bytes 10485760`（10 MB）。`shadow_observations.jsonl` 文件达到 10MB 时，自动熔断停止追加，保留已有日志文件并归档，**严禁执行任何文件删除**。
+- **时间硬截止**：设置 `--duration-seconds 43200`（12 小时整）。进程内部基于单调时钟轮询，超时自动优雅退出，无需依赖系统 cron 或人工 kill。
+- **日志体积上限闸**：`--max-log-bytes 268435456`（256 MiB）。`shadow_observations.jsonl` 文件达到 256MiB 时，自动熔断停止追加，保留已有日志文件并归档，**严禁执行任何文件删除**。
 - **磁盘剩余空间闸**：`--min-disk-avail-mb 500`。每轮通过 `shutil.disk_usage` 检测输出盘符可用空间，低于 500MB 时立刻触发熔断并停止写盘。
 
 ### 2.2 RPC 请求配额与共享协调（影子研究上限 0.2 rps 无突发，总父配额 ≤ 2.0 rps）
@@ -56,16 +56,16 @@
 │       ├── attribution.py                           # 严格 UNKNOWN 归因与缺块/重复块追踪
 │       ├── shadow_poller.py                         # 只读心跳与双门限保护驱动
 │       └── runner.py                                # CLI 入口 (支持 --no-offline, --duration-seconds)
-└── data/                                            # 运行产物目录 (保留上限 10MB)
+└── data/                                            # 运行产物目录 (保留上限 256MiB)
     ├── heartbeat.json                               # 实时心跳
     └── shadow_observations.jsonl                    # 机会日志
 ```
 
 ---
 
-## 4. 待用户/父代理执行命令（待授权，本批完全离线未执行）
+## 4. 部署与只读冒烟命令（仅限父代理明确授权的独立研究目录）
 
-所有远端网络命令均待父代理统一裁决及用户授权，不在此子任务内自行发起：
+远端命令仅可在父代理明确授权的独立研究目录与窗口执行；不得访问生产目录或运行写 RPC。
 
 ### 4.1 目录初始化与代码同步（本地执行，保持 package 层级）
 ```bash
@@ -87,15 +87,15 @@ cd /home/ubuntu/ohio_research && python3 -m bot.slow_arb.runner \
 ```
 预期输出：`Exit code: 0`，`heartbeat.json` 写入，最多3次请求（`eth_getBlockByNumber` + `eth_gasPrice` + 一次 `eth_call`），无任何签名与写入。rank 15 的 whitelist 与代码 hash 需父代理先核验。
 
-### 4.3 48 小时只读影子启动命令（用户执行，带硬截止与磁盘闸）
+### 4.3 12 小时只读影子启动命令（独立研究目录，带硬截止与磁盘闸）
 ```bash
 cd /home/ubuntu/ohio_research && nohup python3 -m bot.slow_arb.runner \
   --no-offline \
   --rpc-url https://rpc.mainnet.chain.robinhood.com \
   --max-rps 0.2 \
   --max-loops 0 \
-  --duration-seconds 172800 \
-  --max-log-bytes 10485760 \
+  --duration-seconds 43200 \
+  --max-log-bytes 268435456 \
   --min-disk-avail-mb 500 \
   --output-dir /home/ubuntu/ohio_research/data \
   > /home/ubuntu/ohio_research/run.log 2>&1 &
@@ -105,8 +105,8 @@ cd /home/ubuntu/ohio_research && nohup python3 -m bot.slow_arb.runner \
 ```bash
 # 查看心跳与限流器统计
 cat /home/ubuntu/ohio_research/data/heartbeat.json
-# 优雅停止 (进程亦会在 172800s 到达后自动退出)
-kill $(pgrep -f "bot.slow_arb.runner")
+# 优雅停止 (进程亦会在 43200s 到达后自动退出)
+# 仅在核对精确 PID 与命令行后，对本次研究进程发送 TERM；禁止宽泛匹配停止进程
 ```
 
 
@@ -115,4 +115,4 @@ kill $(pgrep -f "bot.slow_arb.runner")
 - `gross_profit_token` 是报价器给出的毛值；缺失 `eth_gasPrice` 时 native net 为 `UNKNOWN`。
 - 当前 GasUsed 只有 `MODEL_GAS_USED_RANGE`，结合 eth_gasPrice 得到的数值只能显示为 native/model net 区间，不能变成 `eligible` 或统计净利。USDG/USD 与 ETH/USD 只能由显式 CLI 参数及来源标签注入；USDG $1 仅可作为明确模型假设。
 - 报价年龄按本轮 input block timestamp 到 quote 返回时间计算；超过 180 秒不计新鲜样本。每条 quote 记录 block hash、时间戳、请求/返回时间、latency、响应 SHA256 或错误与其 SHA256。
-- online smoke/deployment 命令均仅备忘，必须等待父代理单独授权后执行。本任务没有调用 RPC、SSH 或启动研究进程。
+- 线上 smoke 与研究部署均须具备父代理明确授权；实际结果、启动时间、PID 与证据摘要见 T001/l2-REPORT.md。
