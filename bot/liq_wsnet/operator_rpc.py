@@ -23,6 +23,8 @@ READ_METHODS = frozenset({
     "eth_getTransactionByHash", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs",
 })
 _TX_HASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
+OFFICIAL_SEND_ALIAS = "rh_official"
+OFFICIAL_SEND_URL = "https://rpc.mainnet.chain.robinhood.com"
 _REQUIRED = READ_METHODS | {"eth_sendRawTransaction"}
 
 
@@ -648,11 +650,20 @@ class PublicRpcAdapter:
             raise OperatorRpcError("only a validated, operator-dispatched official RPC send is allowed")
         if not isinstance(raw_transaction, bytes) or not raw_transaction:
             raise OperatorRpcError("signed transaction bytes are required")
-        candidates = [ep for ep in self._available("eth_sendRawTransaction") if not ep.fallback]
-        if not candidates:
-            raise OperatorRpcError("no verified primary endpoint supports transaction send")
+        # Send authorization is a separate, code-reviewed route profile. The raw
+        # generated-pool probes prove read methods only and must never grant send.
+        clock_source = authorization.document.get("clock_source")
+        if (not isinstance(clock_source, dict)
+                or clock_source.get("rpc_endpoint_alias") != OFFICIAL_SEND_ALIAS):
+            raise OperatorRpcError("official send manifest must pin the rh_official endpoint alias")
+        endpoint = next((ep for ep in self.endpoints
+                         if ep.name == OFFICIAL_SEND_ALIAS and not ep.fallback
+                         and _canonical_public_url(ep.url) == OFFICIAL_SEND_URL), None)
+        if endpoint is None:
+            raise OperatorRpcError("externally pinned pool lacks the exact official RH send profile")
+        if endpoint.name in self._disabled or self.backoff.blocked(endpoint.name):
+            raise OperatorRpcError("official send endpoint is disabled or cooling down; outcome not retried")
         # Never rotate/retry a send: a transport/429 response can leave outcome uncertain.
-        endpoint = candidates[0]
         if not self.usage.claim(fallback=False):
             raise OperatorRpcError("RPC usage ledger rejected primary endpoint call")
         try:
