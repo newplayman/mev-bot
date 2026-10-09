@@ -101,6 +101,17 @@ pub struct OrderSent {
     pub classification: Option<String>,
 }
 
+/// Durable pre-send dedup ticket payload stored in presend_intent.bin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DedupTicketRecord {
+    pub order_id: String,
+    pub pool_a: String,
+    pub pool_b: String,
+    pub fee: u64,
+    pub fingerprint: String,
+    pub block: u64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum IntentClassification {

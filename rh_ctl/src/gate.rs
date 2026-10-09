@@ -645,6 +645,14 @@ impl Gate {
         self.journal.recover_open_orders()
     }
 
+    pub fn append_dedup_ticket(&self, ticket: &crate::types::DedupTicketRecord) -> Result<u64, CtlError> {
+        self.journal.append_dedup_ticket(ticket)
+    }
+
+    pub fn recover_dedup_tickets_from_journal(&self) -> Result<Vec<crate::types::DedupTicketRecord>, CtlError> {
+        self.journal.recover_dedup_tickets()
+    }
+
     pub fn is_state_flock_held(&self) -> bool {
         self.state_flock.is_held()
     }
@@ -1640,20 +1648,34 @@ impl Gate {
 
     pub fn process_outcome_ack(&self, ack: &OutcomeAck) {
         let last_id = self.last_sent_order_id.lock().unwrap();
-        if let Some(ref expected_id) = *last_id {
-            if expected_id == &ack.order_id {
-                if !ack.governor_ok {
-                    self.halt("outcome_ack governor_ok = false");
-                } else {
-                    self.outcome_ack_pending.store(false, Ordering::Release);
+        let matches_last = match *last_id {
+            Some(ref expected_id) => expected_id == &ack.order_id,
+            None => false,
+        };
+
+        let ts_ms = self.clock.wall_now_ms();
+        if matches_last {
+            if !ack.governor_ok {
+                self.halt("outcome_ack governor_ok = false");
+            } else {
+                // Must durably append outcome_ack before releasing pending in memory.
+                // If append fails, latch halted with JOURNAL_WRITE_FAILED and keep pending.
+                match self.journal.append_outcome_ack(&ack.order_id) {
+                    Ok(_) => {
+                        self.outcome_ack_pending.store(false, Ordering::Release);
+                    }
+                    Err(e) => {
+                        self.events.log(
+                            ts_ms,
+                            "outcome_ack_journal_failed",
+                            &format!("{}: {}", ack.order_id, e),
+                        );
+                        self.halt(&format!("JOURNAL_WRITE_FAILED: outcome_ack append failed: {}", e));
+                    }
                 }
             }
-        }
-
-        // Durable ACK record (item 5): only a governor_ok ack counts as delivered. Idempotent:
-        // duplicate / unknown acks append nothing. A write failure only means a harmless resend later.
-        let ts_ms = self.clock.wall_now_ms();
-        if ack.governor_ok {
+        } else if ack.governor_ok {
+            // Unmatched / out-of-order ACK does not clear memory pending for current expected order.
             if let Err(e) = self.journal.append_outcome_ack(&ack.order_id) {
                 self.events.log(
                     ts_ms,

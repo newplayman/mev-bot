@@ -191,11 +191,15 @@ mod timing_observation_tests {
 
 trait Local2DedupCommit {
     fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket);
+    fn advance_sent_generation(&mut self);
 }
 
 impl Local2DedupCommit for Pipeline<'_> {
     fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
         Pipeline::record_local2_order_sent(self, ticket);
+    }
+    fn advance_sent_generation(&mut self) {
+        Pipeline::advance_sent_generation(self);
     }
 }
 
@@ -207,6 +211,8 @@ fn commit_local2_ticket_if_sent<P: Local2DedupCommit>(
     if matches!(result, crate::order_flow::OrderResult::Sent { .. }) {
         if let Some(ticket) = ticket {
             pipeline.record_local2_order_sent(ticket);
+        } else {
+            pipeline.advance_sent_generation();
         }
     }
 }
@@ -219,7 +225,34 @@ fn handle_order_and_commit_sent(
     head: u64,
     ticket: Option<Local2DedupTicket>,
 ) -> crate::order_flow::OrderResult {
+    let order_id = order
+        .get("order_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unknown")
+        .to_string();
+
+    // 1. Pre-send Durable Intent: persist conservative dedup ticket to PresendJournal BEFORE send.
+    // If append fails, refuse order and fail-closed (NEVER send to network).
+    if let Some(ref t) = ticket {
+        let record = rh_ctl::types::DedupTicketRecord {
+            order_id: order_id.clone(),
+            pool_a: t.dk.0.clone(),
+            pool_b: t.dk.1.clone(),
+            fee: t.dk.2,
+            fingerprint: t.fingerprint.clone(),
+            block: t.block,
+        };
+        if let Err(e) = order_path.gate.append_dedup_ticket(&record) {
+            return crate::order_flow::OrderResult::Error(format!(
+                "FATAL: presend dedup ticket journal write failure: {}", e
+            ));
+        }
+    }
+
+    // 2. Submit order to network
     let result = order_path.handle_order(order, stamps, head);
+
+    // 3. Commit to memory pipeline if Sent; advance generation
     commit_local2_ticket_if_sent(pipeline, ticket, &result);
     result
 }
@@ -239,6 +272,7 @@ mod local2_sent_ticket_tests {
             fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
                 self.0.borrow_mut().push(ticket);
             }
+            fn advance_sent_generation(&mut self) {}
         }
         let mut pipeline = CommitLog::default();
         let ticket = Local2DedupTicket {
@@ -270,6 +304,51 @@ mod local2_sent_ticket_tests {
         );
         assert_eq!(&*pipeline.0.borrow(), &[ticket]);
         println!("ORDER_RESULT_TICKET_BRANCH refused_by_mode/refused/error=unmarked sent=marked");
+    }
+
+    #[test]
+    fn test_presend_dedup_ticket_fail_closed_and_crash_recovery() {
+        use rh_ctl::types::DedupTicketRecord;
+        use rh_ctl::journal::PresendJournal;
+        use std::os::unix::fs::PermissionsExt;
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _ = std::fs::set_permissions(temp_dir.path(), std::fs::Permissions::from_mode(0o700));
+        let journal_path = temp_dir.path().join("presend_intent.bin");
+
+        // 1. Open PresendJournal
+        let journal = PresendJournal::open(&journal_path).expect("open journal");
+        let ticket_rec = DedupTicketRecord {
+            order_id: "lr-test-1".into(),
+            pool_a: "tokenA".into(),
+            pool_b: "tokenB".into(),
+            fee: 300,
+            fingerprint: "fp_test_100".into(),
+            block: 100,
+        };
+
+        // 2. Pre-send append succeeds
+        journal.append_dedup_ticket(&ticket_rec).expect("append ticket");
+
+        // 3. Inject fault into sync (fail-closed)
+        journal.sync_fault_hook().fail_sync.store(true, std::sync::atomic::Ordering::SeqCst);
+        let ticket_fail = DedupTicketRecord {
+            order_id: "lr-test-2".into(),
+            pool_a: "tokenC".into(),
+            pool_b: "tokenD".into(),
+            fee: 300,
+            fingerprint: "fp_test_101".into(),
+            block: 101,
+        };
+        assert!(journal.append_dedup_ticket(&ticket_fail).is_err(), "must fail-closed on sync failure");
+        journal.sync_fault_hook().fail_sync.store(false, std::sync::atomic::Ordering::SeqCst);
+
+        // 4. Simulate crash and recovery from durable journal
+        drop(journal);
+        let reopened_journal = PresendJournal::open(&journal_path).expect("reopen");
+        let recovered = reopened_journal.recover_dedup_tickets().expect("recover");
+        assert_eq!(recovered.len(), 1, "only durable ticket must be recovered");
+        assert_eq!(recovered[0].order_id, "lr-test-1");
+        assert_eq!(recovered[0].fingerprint, "fp_test_100");
     }
 }
 
@@ -817,9 +896,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
         "--shadow-candidates-out and --shadow-owner-address must be supplied together"
     );
-    anyhow::ensure!(!args.t023c_split_scan || (mode==EngineMode::Shadow
-        && args.quote_mode==rh_replay::config::QuoteMode::BlockFinal),
-        "--t023c-split-scan requires --mode shadow --quote-mode block-final");
+    anyhow::ensure!(
+        !args.t023c_split_scan
+            || (mode == EngineMode::Shadow && args.quote_mode == rh_replay::config::QuoteMode::BlockFinal),
+        "--t023c-split-scan requires --mode shadow --quote-mode block-final"
+    );
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
     let head_stale_halt_ms = args
         .head_stale_halt_ms
@@ -1936,6 +2017,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         args.eth_price_usd,
     );
 
+    let recovered_tickets = gate.recover_dedup_tickets_from_journal()?;
+    if !recovered_tickets.is_empty() {
+        eprintln!(
+            "Recovered {} local2 dedup tickets from presend journal {:?}",
+            recovered_tickets.len(), journal_path
+        );
+        for r in recovered_tickets {
+            pl.record_local2_order_sent(rh_replay::compare::Local2DedupTicket {
+                dk: (r.pool_a, r.pool_b, r.fee),
+                fingerprint: r.fingerprint,
+                block: r.block,
+            });
+        }
+    }
+
     if canonical_worker.is_some() || test_batch_injection {
         pl.enable_block_final_runtime(initial_head);
     }
@@ -2712,7 +2808,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                                     "source_ready_ns":source_ready,"emitted_ns":rh_hotpath::clock::mono_ns(),
                                                     "plan_bytes_hex":hex::encode(serde_json::to_vec(&order).expect("order JSON"))}));
                                             }
-                                            let _=handle_order_and_commit_sent(&mut order_path,&mut pl,&order,&stamps,current_head,signal.local2_dedup_ticket);
+                                            let _=handle_order_and_commit_sent(&mut order_path,&mut pl,&order,&stamps,source_block,signal.local2_dedup_ticket);
                                             dispatched+=1;
                                         }
                                     }
@@ -3416,4 +3512,44 @@ mod ingested_head_tests {
         rh_hotpath::node::report_latest_node_head(124);
         assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
     }
+
+    #[test]
+    fn test_t023c_split_scan_cli_flag_rules() {
+        use rh_replay::config::QuoteMode;
+
+        let check = |split_scan: bool, mode: EngineMode, qm: QuoteMode| -> bool {
+            !split_scan || (mode == EngineMode::Shadow && qm == QuoteMode::BlockFinal)
+        };
+
+        // 1. Default OFF: always passes for any mode / quote_mode
+        for mode in [
+            EngineMode::Refuse,
+            EngineMode::Shadow,
+            EngineMode::MockLive,
+            #[cfg(feature = "live")]
+            EngineMode::Live,
+        ] {
+            for qm in [QuoteMode::Legacy, QuoteMode::BlockFinal] {
+                assert!(check(false, mode, qm), "default OFF must always be valid");
+            }
+        }
+
+        // 2. Explicit ON with Shadow + BlockFinal: PASS
+        assert!(check(true, EngineMode::Shadow, QuoteMode::BlockFinal));
+
+        // 3. Explicit ON with Live + BlockFinal: MUST FAIL until all 4 gaps have production wiring & proof
+        #[cfg(feature = "live")]
+        assert!(!check(true, EngineMode::Live, QuoteMode::BlockFinal), "Live split-scan must remain disabled (Shadow-only)");
+
+        // 4. Explicit ON with non-shadow (e.g. Refuse or MockLive): FAIL
+        assert!(!check(true, EngineMode::Refuse, QuoteMode::BlockFinal));
+        assert!(!check(true, EngineMode::MockLive, QuoteMode::BlockFinal));
+
+        // 5. Explicit ON with wrong quote-mode (Legacy): FAIL
+        assert!(!check(true, EngineMode::Shadow, QuoteMode::Legacy));
+        #[cfg(feature = "live")]
+        assert!(!check(true, EngineMode::Live, QuoteMode::Legacy));
+    }
+
 }
+

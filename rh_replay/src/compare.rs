@@ -4,7 +4,7 @@ use crate::types::{
 use rh_core::amm_state::PoolState;
 use rh_core::detect::MispriceSignal;
 use rh_core::types::parse_hex_float;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub const RAMSES_V3_FEE_ADJUSTMENT_TOPIC: [u8; 32] = [
@@ -416,7 +416,7 @@ impl ReplaySignal {
 
 /// Exact local2 dedup identity carried from the estimate that built an order.
 /// This is process-local metadata, never part of any external schema.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Local2DedupTicket {
     pub dk: (String, String, u64),
     pub fingerprint: String,

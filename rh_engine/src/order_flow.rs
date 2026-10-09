@@ -564,6 +564,18 @@ impl OrderPath {
             return self.refuse(&tmp_id, "head_stale", "node head is stale or websocket is down".to_string());
         }
 
+        if self.is_live_mode && (rh_hotpath::node::node_source_invalid() || rh_hotpath::node::latest_node_head() > head) {
+            return self.refuse(
+                &tmp_id,
+                "source_advanced",
+                format!(
+                    "node head {} advanced past candidate block {}",
+                    rh_hotpath::node::latest_node_head(),
+                    head
+                ),
+            );
+        }
+
         let nonce = self.gate.local_nonce();
         let inp = AdapterInput {
             order,
@@ -802,6 +814,50 @@ mod head_prebuild_tests {
         let lines = std::fs::read_to_string(diag_dir.join("engine_diag.jsonl")).unwrap();
         assert!(lines.lines().filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok()).any(|v|
             v["order_id"] == "adapter-no-arb" && v["tag"] == "rejected_plan" && v["plan_reject_code"] == "PLAN_NO_ARB_PLAN"));
+    }
+
+    #[test]
+    fn test_gap3_orderflow_source_advanced_refusal() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let clock = Arc::new(MockClock::new(1_700_000_000_000));
+        let block_clock = Arc::new(MockBlockClock::new(1000));
+        let state_file = tmp.path().join("state.json");
+        let journal = Arc::new(PresendJournal::open(&tmp.path().join("journal.bin")).unwrap());
+        let events = Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap());
+        let gate = Arc::new(Gate::new(
+            clock,
+            GateConfig {
+                mode: "refuse".into(), armed: false, cli_confirmed: false,
+                max_quote_lag_blocks: 10, max_head_age_ms: 300, initial_nonce: 0,
+                executor: "0x0000000000000000000000000000000000000001".into(),
+                require_nonce_snapshot: false, nonce_ahead_grace_ns: 0,
+                poller_stale_bound_ns: 0, poller_continuous_stale_halt_ns: 0,
+            },
+            StateFlock::acquire(&state_file),
+            KillFileChecker::new(tmp.path().join("LIVE_STOP")),
+            journal,
+            events,
+            Arc::new(OutcomeTracker::new()),
+        ).with_block_clock(block_clock.clone()));
+        let submitter = Submitter::new_unsigned(gate.clone(), None, block_clock.clone(), SubmitMode::Refuse).unwrap();
+        let diag_dir = tmp.path().join("diag");
+        let diag = Arc::new(crate::diag_writer::AuxDiagWriter::spawn(&diag_dir, &tmp.path().join("journal-dir"), 1, 64).unwrap());
+        let gas = Arc::new(GasPriceCache::default());
+        gas.set(1_000_000_000);
+        let (aux_tx, _aux_rx) = std::sync::mpsc::channel();
+        let nonce_cache = Arc::new(super::NonceCache::new());
+        nonce_cache.set(0);
+        let mut path = OrderPath::new(gate, submitter, None, Default::default(), Arc::new(LivePlanConfig::default()), json!({}), diag, gas, 2_000, aux_tx, Duration::ZERO)
+            .with_nonce_cache(Some(nonce_cache), true);
+        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0 };
+
+        block_clock.set_head_status(Some(0), true);
+        rh_hotpath::node::reset_latest_node_head(1005);
+        let r = path.handle_order(&json!({"order_id": "stale-candidate"}), &stamps, 1000);
+        assert!(matches!(r, OrderResult::Refused { ref code, .. } if code == "source_advanced"));
+
+        rh_hotpath::node::reset_latest_node_head(0);
     }
 }
 

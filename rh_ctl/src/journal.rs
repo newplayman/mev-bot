@@ -1,5 +1,5 @@
 use crate::error::CtlError;
-use crate::types::OrderSent;
+use crate::types::{DedupTicketRecord, OrderSent};
 use crc32fast::Hasher as Crc32FastHasher;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -40,6 +40,8 @@ pub enum RecordType {
     Correction = 0x20,
     /// P4j: outcome ACK (0x21).
     OutcomeAck = 0x21,
+    /// P4c/T032: durable pre-send dedup ticket (0x22).
+    DedupTicket = 0x22,
 }
 
 impl RecordType {
@@ -51,6 +53,7 @@ impl RecordType {
             4 => Some(RecordType::Audit),
             0x20 => Some(RecordType::Correction),
             0x21 => Some(RecordType::OutcomeAck),
+            0x22 => Some(RecordType::DedupTicket),
             _ => None,
         }
     }
@@ -62,7 +65,8 @@ impl RecordType {
             | RecordType::Aborted
             | RecordType::Audit
             | RecordType::Correction
-            | RecordType::OutcomeAck => true,
+            | RecordType::OutcomeAck
+            | RecordType::DedupTicket => true,
         }
     }
 }
@@ -736,6 +740,69 @@ impl PresendJournal {
         Ok(r)
     }
 
+    /// Durable pre-send dedup ticket record (CRC32C + 512-byte alignment + fdatasync).
+    /// Persisted BEFORE send to prevent duplicate entry even if crash occurs before/during send.
+    pub fn append_dedup_ticket(&self, ticket: &DedupTicketRecord) -> Result<u64, CtlError> {
+        let payload = serde_json::to_vec(ticket)?;
+        let mut inner = self.inner.lock().unwrap();
+        let r = inner.write_v2_payload_record(RecordType::DedupTicket, &payload)?;
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
+        Ok(r)
+    }
+
+    /// Recovers all durable pre-send dedup tickets from the journal.
+    pub fn recover_dedup_tickets(&self) -> Result<Vec<DedupTicketRecord>, CtlError> {
+        let inner = self.inner.lock().unwrap();
+        let wp = inner.write_pos;
+        let mut tickets = Vec::new();
+        let mut offset = 0u64;
+        let file = &self.read_file;
+        while offset < wp {
+            let remaining = wp - offset;
+            if remaining < 8 {
+                break;
+            }
+            let mut magic_buf = [0u8; 8];
+            file.read_exact_at(&mut magic_buf, offset)?;
+            if magic_buf[0..4] != MAGIC {
+                break;
+            }
+            let version = magic_buf[4];
+            let rec_type = RecordType::from_u8(magic_buf[5]);
+            if version == VERSION_V2 {
+                match rec_type {
+                    Some(RecordType::Intent) => {
+                        offset += INTENT_V2_SLOT_SIZE as u64;
+                    }
+                    Some(RecordType::DedupTicket) => {
+                        let mut header_buf = [0u8; V1_HEADER_LEN];
+                        file.read_exact_at(&mut header_buf, offset)?;
+                        let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                        let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
+                        let mut payload = vec![0u8; payload_len as usize];
+                        file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+                        let ticket: DedupTicketRecord = serde_json::from_slice(&payload).map_err(|e| {
+                            CtlError::JournalCorrupt(format!("Corrupt DedupTicket at offset {}: {}", offset, e))
+                        })?;
+                        tickets.push(ticket);
+                        offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
+                    }
+                    Some(_) => {
+                        let mut header_buf = [0u8; V1_HEADER_LEN];
+                        file.read_exact_at(&mut header_buf, offset)?;
+                        let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                        let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
+                        offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
+                    }
+                    None => break,
+                }
+            } else {
+                break;
+            }
+        }
+        Ok(tickets)
+    }
+
     /// Recovers all durable settlement correction records from the journal.
     pub fn recover_corrections(&self) -> Result<Vec<SettlementCorrection>, CtlError> {
         let inner = self.inner.lock().unwrap();
@@ -941,7 +1008,11 @@ impl JournalInner {
         self.file.write_all_at(&buf, self.write_pos)?;
 
         if !self.use_odsync {
-            self.sync_data_checked()?;
+            if let Err(e) = self.sync_data_checked() {
+                // Best effort: do not leave a CRC-valid, non-durable payload record in the slot.
+                let _ = self.file.write_all_at(&vec![0u8; total_bytes as usize], self.write_pos);
+                return Err(e.into());
+            }
         }
 
         self.write_pos += total_bytes;
@@ -1176,8 +1247,9 @@ impl JournalInner {
                     | RecordType::Aborted
                     | RecordType::Audit
                     | RecordType::Correction
-                    | RecordType::OutcomeAck => {
-                        // v2 payload record (Outcome, Aborted, Audit, Correction, OutcomeAck)
+                    | RecordType::OutcomeAck
+                    | RecordType::DedupTicket => {
+                        // v2 payload record (Outcome, Aborted, Audit, Correction, OutcomeAck, DedupTicket)
                         if remaining < V1_HEADER_LEN as u64 {
                             return Err(CtlError::JournalCorrupt(format!(
                                 "Truncated v2 payload record header at offset {}",
@@ -1240,8 +1312,8 @@ impl JournalInner {
                                 })?;
                                 completed.insert(aborted.order_id);
                             }
-                            RecordType::Audit => {
-                                // Audit record: audit action (e.g. nonce reset), does not mark order completed
+                            RecordType::Audit | RecordType::DedupTicket => {
+                                // Audit / DedupTicket record: does not mark order completed
                             }
                             RecordType::Correction => {
                                 let correction = serde_json::from_slice::<SettlementCorrection>(&payload).map_err(|e| {
@@ -1431,7 +1503,8 @@ pub fn scan_corrections_file(file: &File, file_len: u64) -> Result<Vec<Settlemen
                 | RecordType::Aborted
                 | RecordType::Audit
                 | RecordType::Correction
-                | RecordType::OutcomeAck => {
+                | RecordType::OutcomeAck
+                | RecordType::DedupTicket => {
                     if remaining < V1_HEADER_LEN as u64 {
                         return Err(CtlError::JournalCorrupt(format!(
                             "Truncated v2 payload record header at offset {}",
@@ -1793,7 +1866,8 @@ fn scan_records_range_impl(
                 | RecordType::Aborted
                 | RecordType::Audit
                 | RecordType::Correction
-                | RecordType::OutcomeAck => {
+                | RecordType::OutcomeAck
+                | RecordType::DedupTicket => {
                     if remaining < V1_HEADER_LEN as u64 {
                         return Err(CtlError::JournalCorrupt(format!(
                             "Truncated v2 payload record header at offset {}",
@@ -1878,8 +1952,8 @@ fn scan_records_range_impl(
                                 order.worst_case_wei = order.worst_case_wei.min(correction.corrected_gas_wei); // decrease-only on replay
                             }
                         }
-                        RecordType::Audit => {
-                            // Audit record: audit action (e.g. nonce reset), does not mark order completed
+                        RecordType::Audit | RecordType::DedupTicket => {
+                            // Audit / DedupTicket record: does not mark order completed
                         }
                         RecordType::Intent => unreachable!(),
                     }

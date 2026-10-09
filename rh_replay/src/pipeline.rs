@@ -545,6 +545,7 @@ pub struct BackgroundPairSnapshot {
     dependencies: Arc<BackgroundDependencies>,
     captured_real_ns: u64,
     audit_bucket: (i64,u64),
+    pub sent_generation: u64,
 }
 pub struct BackgroundPairResult {
     pub group_id: usize,
@@ -557,6 +558,7 @@ pub struct BackgroundPairResult {
     suppressed: Vec<Local2DedupTicket>,
     captured_real_ns: u64,
     audit_charge: u64,
+    pub sent_generation: u64,
 }
 
 fn float_bits_eq(a:Option<f64>,b:Option<f64>)->bool {a.map(f64::to_bits)==b.map(f64::to_bits)}
@@ -628,7 +630,8 @@ impl BackgroundPairSnapshot {
             }
         }
         BackgroundPairResult {group_id:self.group_id,job_id:self.job_id,fence:self.fence,pairs:self.pairs,source_ready_ns:deps.now_ns,
-            dependencies:self.dependencies,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count.saturating_sub(initial_count)}
+            dependencies:self.dependencies,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count.saturating_sub(initial_count),
+            sent_generation: self.sent_generation}
     }
 }
 
@@ -761,7 +764,7 @@ pub struct Pipeline<'w> {
     /// Replay and shadow retain their deterministic simulated-order behavior.
     dedup_winner_on_sent: bool,
     dedup_rule: DedupRule,
-
+    pub sent_generation: u64,
 }
 
 /// Context required to finalize and build a shadow order for a candidate signal.
@@ -1048,7 +1051,7 @@ impl<'w> Pipeline<'w> {
             background_admission_reader: None,
             dedup_winner_on_sent: false,
             dedup_rule: DedupRule::BPrime,
-
+            sent_generation: 0,
         }
     }
 
@@ -1260,6 +1263,7 @@ impl<'w> Pipeline<'w> {
                     quote_clock_ns:self.clock.quote_clock.ns.load(std::sync::atomic::Ordering::Relaxed),
                     cfg_identity:self.cfg as *const Config as usize,wl_identity:self.wl as *const RuntimeWatchlist as usize,dedup_entries,dedup_keys,clock_mode:self.clock.mode,
                 }),captured_real_ns:rh_hotpath::clock::mono_ns(),audit_bucket:(self.audit_bucket_sec,self.audit_bucket_count),
+                sent_generation: self.sent_generation,
             });
         }
         None
@@ -1269,11 +1273,12 @@ impl<'w> Pipeline<'w> {
         self.background_admission_reader=Some(ready);
     }
 
-    fn background_tail_guard(&self,fence:&crate::background_scan::WorkerFence,captured_real_ns:u64)
+    fn background_tail_guard(&self,fence:&crate::background_scan::WorkerFence,captured_real_ns:u64,sent_generation:u64)
         -> Result<(), &'static str> {
         let current=self.last_verified_batch.map(|(epoch,block,block_hash,_,_)|
             crate::background_scan::WorkerFence{epoch,block,block_hash});
         if self.background_revoked || current.as_ref().is_none_or(|current|!fence.matches(current)){return Err("background frame revoked after verification");}
+        if sent_generation != self.sent_generation {return Err("background invalidated: order sent during compute");}
         if self.live_mode && (rh_hotpath::node::node_source_invalid()||rh_hotpath::node::latest_node_head()>fence.block){return Err("background source advanced after verification");}
         if rh_hotpath::clock::mono_ns().saturating_sub(captured_real_ns)>50_000_000{return Err("background result TTL exceeded");}
         if self.gate_in_flight_reader.as_ref().is_some_and(|gate|gate()){return Err("background Gate in flight");}
@@ -1285,6 +1290,7 @@ impl<'w> Pipeline<'w> {
     /// Current-frame-only is intentionally conservative: old-block results are dropped.
     pub fn admit_background_pair(&mut self, result:BackgroundPairResult) -> Result<Vec<ReplaySignal>, &'static str> {
         if !self.split_scan_enabled || self.background_revoked{return Err("background source revoked");}
+        if result.sent_generation != self.sent_generation {return Err("background invalidated: order sent during compute");}
         let Some((epoch,block,hash,_,_))=self.last_verified_batch else{return Err("no canonical frame");};
         if !result.fence.matches(&crate::background_scan::WorkerFence{epoch,block,block_hash:hash}){return Err("stale background frame");}
         if self.live_mode && (rh_hotpath::node::node_source_invalid() || rh_hotpath::node::latest_node_head()>block){return Err("background source/head advanced");}
@@ -1312,7 +1318,7 @@ impl<'w> Pipeline<'w> {
         }
         // Dependency/coverage/dedup work can be expensive; never commit on only the earlier
         // entry probe. Recheck the authoritative owner and live clock immediately before writes.
-        self.background_tail_guard(&result.fence,result.captured_real_ns)?;
+        self.background_tail_guard(&result.fence,result.captured_real_ns,result.sent_generation)?;
         let final_receipt_ns=if self.live_mode{rh_hotpath::clock::mono_ns()}else{
             self.now_ns.saturating_add(rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns))};
         for pid in result.pairs.iter().flat_map(|(a,b)|[*a,*b]).collect::<std::collections::BTreeSet<_>>() {
@@ -1322,7 +1328,7 @@ impl<'w> Pipeline<'w> {
                 return Err("background fee freshness expired");
             }
         }
-        self.background_tail_guard(&result.fence,result.captured_real_ns)?;
+        self.background_tail_guard(&result.fence,result.captured_real_ns,result.sent_generation)?;
         for signal in &mut signals {
             if !self.dedup_winner_on_sent {
                 if let Some(ticket)=signal.local2_dedup_ticket.take(){self.record_local2_order_sent(ticket);}
@@ -1351,8 +1357,17 @@ impl<'w> Pipeline<'w> {
         self.dedup_winner_on_sent = enabled;
     }
 
-    /// Record the exact opportunity carried from estimate entry after OrderPath returned Sent.
+    pub fn current_sent_generation(&self) -> u64 {
+        self.sent_generation
+    }
+
+    pub fn advance_sent_generation(&mut self) {
+        self.sent_generation = self.sent_generation.saturating_add(1);
+    }
+
+    /// Record the exact opportunity carried from estimate entry after OrderPath confirmed Sent.
     pub fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        self.sent_generation = self.sent_generation.saturating_add(1);
         mark_local2_dedup(
             &mut self.local2_last_quoted,
             &ticket.dk,
@@ -4433,7 +4448,7 @@ mod block_final_tests {
             let dependency_bytes=0; // Typed frame; no owner serialization.
             // Empty result isolates owner fence cost from the arbitrage solver. It is not
             // an execution/coverage test and never becomes an order.
-            let result=BackgroundPairResult{group_id:snapshot.group_id,job_id:snapshot.job_id,fence:snapshot.fence,pairs:snapshot.pairs.clone(),source_ready_ns:2000,dependencies:Arc::clone(&snapshot.dependencies),signals:vec![],suppressed:vec![],captured_real_ns:rh_hotpath::clock::mono_ns(),audit_charge:0};
+            let result=BackgroundPairResult{group_id:snapshot.group_id,job_id:snapshot.job_id,fence:snapshot.fence,pairs:snapshot.pairs.clone(),source_ready_ns:2000,dependencies:Arc::clone(&snapshot.dependencies),signals:vec![],suppressed:vec![],captured_real_ns:rh_hotpath::clock::mono_ns(),audit_charge:0,sent_generation:snapshot.sent_generation};
             let drop_start=std::time::Instant::now();drop(snapshot);let drop_us=drop_start.elapsed().as_micros();
             let admit_start=std::time::Instant::now();let status=p.admit_background_pair(result);let admit_us=admit_start.elapsed().as_micros();
             rows.push(serde_json::json!({"trial":trial,"capture_us":capture_us,"drop_us":drop_us,"admit_us":admit_us,"whole_capture_admit_drop_us":whole_started.elapsed().as_micros(),"status":format!("{:?}",status.as_ref().map(|v|v.len())),"dependency_bytes":dependency_bytes}));
@@ -4675,6 +4690,61 @@ mod block_final_tests {
         assert_eq!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").count(),result.suppressed_best1);
         assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),1,"only the real winner carries a deferred exact ticket");
         assert!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").all(|s|s.local2_dedup_ticket.is_none()));
+    }
+
+    #[test]
+    fn test_sent_generation_invalidates_stale_background_result() {
+        let cfg = Config::default();
+        let wl = watchlist();
+        let mut tax = TaxCache::default();
+        let weth = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"), serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+        }
+        let make = || {
+            let mut p = Pipeline::new(&cfg, &wl, None, tax.clone(), PairPersistenceTable::default(), Some(3000.0));
+            p.enable_block_final_runtime(99);
+            p.set_split_scan_enabled(true);
+            p.apply_log_state(&sync_wide(0xaa, 1, 10_000_000_000_000_000_000, 30_000_000_000));
+            p.apply_log_state(&sync_wide(0xbb, 2, 10_000_000_000_000_000_000, 30_450_000_000));
+            p
+        };
+        let anchor = sync_wide(0xcc, 3, 10_000_000_000_000_000_000, 30_000_000_000);
+        let mut p = make();
+        let hot = p.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()], 100, 2000)).unwrap();
+        let snapshot = p.prepare_background_pair(&anchor, &hot).expect("snapshot");
+        assert_eq!(snapshot.sent_generation, 0, "initial generation must be 0");
+
+        // Case 1: Hot candidate is Refused or Not Sent -> sent_generation must NOT advance!
+        assert_eq!(p.current_sent_generation(), 0);
+
+        // Case 2: Hot candidate produces Sent -> advances sent_generation
+        let hot_ticket = Local2DedupTicket {
+            dk: ("pool1".into(), "pool2".into(), 100),
+            fingerprint: "fp_hot_sent".into(),
+            block: 100,
+        };
+        p.record_local2_order_sent(hot_ticket);
+        assert_eq!(p.current_sent_generation(), 1, "sent order must advance generation");
+
+        // Worker finishes background calculation (built with generation 0)
+        let background_result = snapshot.evaluate(&cfg, &wl);
+        assert_eq!(background_result.sent_generation, 0);
+
+        // Simulate Gate clearing in-flight and pending ACK after Sent order finishes
+        p.set_gate_in_flight_reader(Arc::new(|| false));
+        p.set_background_admission_reader(Arc::new(|| true));
+
+        // When stale background result returns, owner admission MUST reject it!
+        let admit_err = p.admit_background_pair(background_result);
+        assert_eq!(admit_err.err(), Some("background invalidated: order sent during compute"));
+
+        // Case 3: Fresh snapshot captured AFTER the sent order has matching generation 1 and CAN be admitted
+        let fresh_snapshot = p.prepare_background_pair(&anchor, &hot).expect("fresh snapshot");
+        assert_eq!(fresh_snapshot.sent_generation, 1);
+        let fresh_result = fresh_snapshot.evaluate(&cfg, &wl);
+        let admit_ok = p.admit_background_pair(fresh_result);
+        assert!(admit_ok.is_ok(), "fresh background calculation with matching generation must be admitted: {:?}", admit_ok.err());
     }
 }
 #[cfg(test)]
