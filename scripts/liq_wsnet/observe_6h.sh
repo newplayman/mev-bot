@@ -9,36 +9,43 @@ SHADOW_EVENTS="${LIQ_SHADOW_EVENTS:-${OBS_DIR}/events.jsonl}"
 SOURCE_HB="${LIQ_SOURCE_HEARTBEAT:-${OBS_DIR}/heartbeat.json}"
 QUOTES="${LIQ_GAS_ETH_QUOTES:-${OBS_DIR}/gas-eth-quotes.json}"
 CALL_ARGS=()
-RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-0}")
+RPC_ARGS=(--rpc-budget-rps "${LIQ_RPC_BUDGET_RPS:-0.3}")
 CALLS="${LIQ_CALLS_JSONL:-${OBS_DIR}/calls.jsonl}"
+CALL_ARGS+=(--rpc-gate-path "${OBS_DIR}/rpc-rate.lock")
 if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
   : "${LIQ_ETH_CALL_RPS:?set LIQ_ETH_CALL_RPS within the parent-approved RPC budget}"
-  : "${LIQ_EXPECTED_RUNTIME_CODE_HASH:?set the independently reviewed runtime hash}"
-  : "${LIQ_EXPECTED_OWNER_ADDRESS:?set the independently reviewed owner address}"
+  : "${LIQ_RUNTIME_ARTIFACT:?set the reviewed LiqWsNet Foundry artifact path}"
   RPC_ARGS+=(--enable-eth-call --eth-call-rps "${LIQ_ETH_CALL_RPS}")
-  CALL_ARGS+=(--expected-runtime-code-hash "${LIQ_EXPECTED_RUNTIME_CODE_HASH}"
-              --expected-owner-address "${LIQ_EXPECTED_OWNER_ADDRESS}")
+  CALL_ARGS+=(--runtime-artifact "${LIQ_RUNTIME_ARTIFACT}")
 fi
 mkdir -p "${OBS_DIR}"
+: "${LIQ_GAS_LIMIT:=1200000}"
+[[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
+LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
+[[ "${LIQ_GAS_CALIBRATION_STATUS}" == "CALIBRATION_PENDING" || "${LIQ_GAS_CALIBRATION_STATUS}" == "REVIEWED" ]] || { echo "invalid LIQ_GAS_CALIBRATION_STATUS" >&2; exit 2; }
+: "${LIQ_MIN_PROFIT_USDG:?set the reviewed minimum profit in raw USDG units}"
+: "${LIQ_CONTRACT_ADDRESS:?set the reviewed executor/state-override address}"
 python3 -m bot.liq_wsnet.adapter \
   --predictions "${PREDICTIONS}" \
+  --rpc-rps "${LIQ_RPC_BUDGET_RPS:-0.3}" \
+  --rpc-gate-path "${OBS_DIR}/rpc-rate.lock" \
   --source-heartbeat "${SOURCE_HB}" \
   --source-events "${SHADOW_EVENTS}" \
   --quotes "${QUOTES}" \
   --calls "${CALLS}" \
   --events "${OBS_DIR}/adapter-events.jsonl" \
   --heartbeat "${OBS_DIR}/adapter-heartbeat.jsonl" \
-  --contract-address "${LIQ_CONTRACT_ADDRESS:-}" \
-  --min-profit-usdg "${LIQ_MIN_PROFIT_USDG:-0}" \
+  --contract-address "${LIQ_CONTRACT_ADDRESS}" \
+  --min-profit-usdg "${LIQ_MIN_PROFIT_USDG}" \
+  --gas-limit "${LIQ_GAS_LIMIT}" \
+  --gas-calibration-status "${LIQ_GAS_CALIBRATION_STATUS}" \
   --duration-seconds 21600 \
   --poll-seconds 1 \
   > "${OBS_DIR}/adapter.stdout.log" 2>&1 &
 ADAPTER_PID=$!
 trap 'kill "$ADAPTER_PID" 2>/dev/null || true; wait "$ADAPTER_PID" 2>/dev/null || true' INT TERM
 CALL_ARGS+=(--calls "${CALLS}")
-if [[ -n "${LIQ_CONTRACT_ADDRESS:-}" ]]; then
-  CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
-fi
+CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
 python3 -m bot.liq_wsnet.cli \
   --predictions "${PREDICTIONS}" \
   "${CALL_ARGS[@]}" \
@@ -51,8 +58,8 @@ python3 -m bot.liq_wsnet.cli \
   --daily-gas-budget-usd 2 \
   --event-limit 3 \
   --failure-limit 3 \
-  --nonce-accounts 2 \
-  --quote-max-age-seconds 5 \
+  --nonce-accounts "${LIQ_NONCE_ACCOUNTS:-1}" \
+  --quote-max-age-seconds 60 \
   "${RPC_ARGS[@]}"
 wait "$ADAPTER_PID"
 python3 -m bot.liq_wsnet.audit accept-observation \

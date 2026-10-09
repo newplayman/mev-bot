@@ -24,6 +24,7 @@ class Guard:
     max_event_attempts: int = 3
     max_consecutive_failures: int = 3
     spent_by_day: dict[str, float] | None = None
+    budget_basis_by_day: dict[str, str] | None = None
     attempts_by_event: dict[str, int] | None = None
     consecutive_failures: int = 0
     halted: bool = False
@@ -39,6 +40,7 @@ class Guard:
 
     def __post_init__(self) -> None:
         self.spent_by_day = self.spent_by_day or {}
+        self.budget_basis_by_day = self.budget_basis_by_day or {}
         self.attempts_by_event = self.attempts_by_event or {}
         self.nonce_by_slot = self.nonce_by_slot or {}
         self.seen_events = self.seen_events or []
@@ -58,14 +60,24 @@ class Guard:
         self.attempts_by_event[event_id] = count + 1
 
     def reserve_worst_case_gas(self, event_id: str, usd: float,
-                               now: datetime | None = None) -> None:
+                               now: datetime | None = None,
+                               budget_basis: str = "USD_REFERENCE") -> None:
         if usd <= 0:
             raise SafetyStop("unknown or nonpositive worst-case gas budget")
         day = (now or datetime.now(timezone.utc)).date().isoformat()
-        total = self.spent_by_day.get(day, 0.0) + usd
+        if budget_basis not in {"USD_REFERENCE", "MODEL_USDG_USD_1"}:
+            raise SafetyStop("unknown daily budget valuation basis")
+        prior_basis = self.budget_basis_by_day.get(day)
+        existing_spend = self.spent_by_day.get(day, 0.0)
+        if existing_spend > 0 and prior_basis is None:
+            raise SafetyStop("existing daily paper budget has unknown valuation basis")
+        if prior_basis and prior_basis != budget_basis:
+            raise SafetyStop("cannot mix real-reference and model gas budgets in one paper day")
+        total = existing_spend + usd
         if total > self.daily_gas_budget_usd:
-            raise SafetyStop("worst-case gas reserve would exceed daily budget")
+            raise SafetyStop("worst-case gas reserve would exceed daily paper budget")
         self.spent_by_day[day] = total
+        self.budget_basis_by_day[day] = budget_basis
 
     def record_outcome(self, category: str) -> None:
         if category == "KNOWN_FAILURE":
@@ -87,8 +99,8 @@ class Guard:
         """Compatibility helper; callers should prefer explicit outcome categories."""
         self.record_outcome("SUCCESS" if success else "KNOWN_FAILURE")
 
-    def next_nonce(self, slot: int, initial_nonce: int) -> int:
-        key = str(slot)
+    def next_nonce(self, slot: int, initial_nonce: int, account_key: str | None = None) -> int:
+        key = str(slot) if account_key is None else f"{slot}:{account_key.lower()}"
         nonce = self.nonce_by_slot.get(key, int(initial_nonce))
         self.nonce_by_slot[key] = nonce + 1
         return nonce
@@ -124,6 +136,7 @@ class Guard:
                    unknown_outcomes=int(data.get("unknown_outcomes", 0)),
                    skipped_attempts=int(data.get("skipped_attempts", 0)),
                    successful_receipts=int(data.get("successful_receipts", 0)),
+                   budget_basis_by_day=data.get("budget_basis_by_day", {}),
                    nonce_by_slot=data.get("nonce_by_slot", {}),
                    prediction_offset=int(data.get("prediction_offset", 0)),
                    seen_events=data.get("seen_events", []),
@@ -135,6 +148,7 @@ class Guard:
         self.save_sequence += 1
         snapshot = {"schema": 1, "save_sequence": self.save_sequence,
                     "spent_by_day": self.spent_by_day,
+                    "budget_basis_by_day": self.budget_basis_by_day,
                     "attempts_by_event": self.attempts_by_event,
                     "consecutive_failures": self.consecutive_failures,
                     "known_failures": self.known_failures,
