@@ -13,3 +13,5 @@
 更新10:50Z：G006 followup56dede8f已合入47f92f26并R-G03收尾；R-G02 f5871ad0技术合入d1d616e3，禁删事故ESCALATE。G002两次agy失败后Luna medium接续发生禁删，停止代码变更，仅新增只读结论；G005第二交付bf57502c内部数字矛盾，Luna medium仅只读审计/新报告。G001落实R-G03按实例70%阈值，补RH/Monad覆盖边界。
 
 | G-002b | 持续完成7日可定价净流入Top20/机制/竞争者 | codex gpt-6-luna medium + 只读机制协助medium | 最新INBOX明确要求，使用共享RH池；禁删用户硬线仍生效 | gen/g002-money-fix | 采集PID86658/87112实核存活，Transfer union126500/5925985（11:18Z），仅8资产候选；collector e0c00657已验收，最终Top20/机制仍进行中 |
+
+R-G02 followup：Luna high独立gen/rg02-fallback-fix，worker7630fd7b验收至主树1b6365d2；20tests/二级4抽测通过。Alchemy官方已documented支持RHmainnet，当前缺RPC_RH_ALCHEMY_HTTP引用，disabled，等待用户仅提供引用。公共池继续。

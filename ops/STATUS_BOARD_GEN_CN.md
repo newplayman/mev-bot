@@ -19,3 +19,4 @@
 | 2026-10-09T11:16:38Z | t2-gen | [DONE] HANDOFF自包含已写：G006完成、G001 PID84700；G002b PID86658约1.81%采集，未完成，三级继续推进；新二级依HANDOFF_CN.md接续验收。 |
 | 2026-10-09T11:18:58Z | t2-gen | [DONE] 一级09:23Z执行通知对账：G001完成、G003/4交付、G005最新指令收尾；G002b继续，PID86658/87112存活、126500块覆盖，避免重复派发。REPORT-T002-DISPATCH-RECONCILE.md。 |
 | 2026-10-09T11:19:42Z | t2-gen | [DONE] R-G01重复通知已复核：09:50Z五项全部并行派发，五独立树/日志存在；G002b继续双进程，其他任务依已交付及最新收尾状态执行。REPORT-RG01-DISPATCH.md。 |
+| 2026-10-09T11:34:21Z | t2-gen | [BLOCKED] R-G02公共池已交付，Alchemy支持RHmainnet但凭据引用缺失；补丁1b6365d2合入，20suite/4抽验通过，optin已授权但当前disabled/0probe。REPORT-RG02-FOLLOWUP.md。 |

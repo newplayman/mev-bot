@@ -60,3 +60,6 @@
 最新三级回报：Transfer采集约4:16 elapsed，union107000/5925985（1.81%），158manifest、105leaf、raw77.8MB；超时/429导致吞吐变化，不能承诺2.5h。分析器8测试通过但仅骨架，新增Morpho全窗口Liquidate事件采集及分类还在实现，均未二级验收。
 
 补充在交接后到达：三级已启动Morpho全窗Liquidate事件扫描PID87112，run-dir外置gen/g002b/morpho7d_20261009T192100Z，10s回报16个5000块成功区间，仍未验收。decimals探针共享冷却影响未全取得，USDC候选返回0x；须同block getCode验证，不能凭注释/标签认定canonical USDC或猜decimals。官方不支持historical call，Pocket低频查；完整参数/响应/UTC在外置token_decimals_head_20261009.json。
+
+R-G02后续已验收：worker8d64105d/ffd92cd4/7630fd7b，主树aa3af102/1574957c/1b6365d2；20tests、二级4抽测通过。Alchemy支持官方文档已核实，opt_in=true但env引用缺失因此disabled/probe0，已向用户仅询问引用。UNKNOWN strict gate、probe shared cooldown/429及构造错误脱敏、Alchemy实际路由计数均修。原G002b已加载旧pool，不为补丁重启。
+G002b后续worker57216f7c及d8c8857f/36c7584e分析改进、09aed963旧文档历史标记仍未全部父验收合入；8token真实Morpho API报价+decimals原响应已留（7token有quote，USDC候选UNKNOWN），按quote快照估值非逐笔历史USD或利润。新UTC边界header扫描PID92026使用实际块timestamp/原header、共享冷却恢复；后台Transfer86658与Morpho87112继续，11:32Z约3.86%/52.65%覆盖，最终Top20/分类/每日证据仍未完成。
