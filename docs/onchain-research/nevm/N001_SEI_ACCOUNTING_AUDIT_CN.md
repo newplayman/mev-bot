@@ -1,0 +1,12 @@
+# N-001 SEI 会计归因抽样审计
+
+- 范围：只读 N001 报告、指定源码与已落盘 preflight/census 快照；未发 RPC、未全量重算。census 仍在写入，以下进度是 2026-10-09 16:49:24 UTC 快照。
+- detector `evm_arb_census.py` 当前 SHA256=`419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227`，与指定 stock SHA 一致。N-001 的“100% 兼容 N-000”不成立：T2c 主体为 `{tx.from, tx.to}`，从 ERC20 Transfer/Wrap 事件取 Δ，dust 为相对 gross flow 的 `1e-6`；N-000 要求签名主体完整账户全部资产 Δ 与预先固定 dust。合约地址并入 actor、原生 gas 不在 ERC20 Δ 中，故只能作 T2c detector 口径，不等价 N-000；不建议据此改 detector。
+- 预检结果 `preflight_test/result.json`：121 秒、267 blocks、11 Swap logs、4 个 swap tx、1 笔 ≥2-Swap candidate、0 cyclic。只有 1 份 candidate receipt，严格 arb 样本不足 3 笔；不能由多条 Swap logs 推出套利。
+- 抽样交易 `0x2e6f3b157b6bd8837c8c8b9b53cc69838b3236bb15b8d280e03b31e5de72fc07`，signer/from `0xda355644f094d9f16ca8584b0749093a1bc09149`，to `0x51e3a8bd6037da180f2b75094cdd4aaee9f50e9f`，receipt status `0x1`。该交易有 8 个匹配的 v3like Swap logs，来自同一 pool `0x3e00dd875fef6ce2209007c1e625d9a656e32556`；detector 逐事件分析结果 `cyclic=false, pos={}, neg={}`，不合格套利。Account actor 的事件 Δ 为空；tx by hash 缓存为空，nonce/value UNKNOWN。
+- gas：`gasUsed=1,086,162`；`effectiveGasPrice=51,000,000,000 wei`；实付 `55,394,262,000,000,000 wei = 0.055394262 SEI`。该值是 gas 费用；若从 ERC20 毛额折净额只扣一次。原生账户净变化未由本缓存证明。
+- 原始证据：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/preflight_test/raw/receipts.jsonl` SHA256 `adc84967d2e9c1e631d603cab29f6b2d186e408c2dfda956a61df23c1593ccbc`；`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/preflight_test/raw/swap_logs/236638343_236638609.json.gz` SHA256 `bc4975cfe3eeaa27360b2e61f2dc8dd7a0d1757d9df10d29eb98049922ce6d3c`。浏览器：[SeiTrace 交易](https://seitrace.com/tx/0x2e6f3b157b6bd8837c8c8b9b53cc69838b3236bb15b8d280e03b31e5de72fc07?chain=pacific-1)。
+- `--no-competition` 预检不提供失败交易归因；失败手续费、额外 tip/竞争成本总体 UNKNOWN，不能称 headline 净利已含这些成本。receipt 的 `effectiveGasPrice × gasUsed` 仅覆盖此笔上链交易 gas（含 priority fee 反映在 effective price 中）。
+- 聚类边界：`from` 是 signer 代理、`to` 是调用目标；不能证明合约所有权/代理控制关系。preflight 的 `raw/txs.jsonl` 为 0 bytes（SHA256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`），故 nonce、tx.value 未核验，不能断言已排除原生币腿。
+- 六小时 census 窗口 `236591359..236638834` 共 47,476 blocks，12 个日志分块。截至快照 `collector.log` 到 chunk 8/12、累计 2,848 Swap logs；已见 8 个 gzip 分块。`census_6h/raw` 尚无 receipts/result 文件，receipt 进度 UNKNOWN/未见启动。采集仍运行，刚写入的 gzip 暂不判为损坏，需等写入完成后再作完整性结论。
+- 文档端点限额为 UNKNOWN。N-001 曾称 Swiftnodes 1.0 rps；当前 `rpc_pools.json` 已改为 0.5 rps（该文件在 agy 工作树有未提交修改）。本审计不触碰工作树、不改采集配置；以配置变更完成与否为准，不能把实测吞吐写成服务商限额。
