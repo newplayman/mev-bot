@@ -185,6 +185,60 @@ class TestSuiCollector(unittest.TestCase):
         self.assertEqual(parsed["dex_call_count"], 1)
         self.assertEqual(parsed["dex_calls"][0]["dex"], "Cetus")
 
+    def test_graphql_address_missing_costs_and_sponsored_payer(self):
+        tx = {
+            "digest": "fixture-digest", "sender": {"address": "0xSender"},
+            "gasInput": {"gasPrice": "7"},
+            "effects": {"gasEffects": {"gasSummary": {"computationCost": "9"}},
+                "balanceChangesJson": [
+                    {"address": "0xSender", "coinType": "SUI", "amount": "-12"},
+                    {"address": "0xOther", "coinType": "SUI", "amount": "12"},
+                    {"address": "0xSender", "coinType": "BAD", "amount": None}]},
+            "transactionJson": {"sender": "0xSender", "gasPayment": {"owner": "0xSponsor"}}
+        }
+        parsed = parse_tx(tx, {"sequenceNumber": 1, "timestamp": "t"})
+        self.assertEqual(parsed["sender_deltas"], {"SUI": -12})
+        self.assertEqual(parsed["owner_deltas"]["0xOther"]["SUI"], 12)
+        self.assertEqual(parsed["gas_payer"], "0xSponsor")
+        self.assertIsNone(parsed["reference_gas_price"])
+        self.assertIsNone(parsed["gas_price_ratio"])
+        self.assertIsNone(parsed["net_fee_mist"])
+        self.assertTrue(parsed["balance_changes_unknown"])
+        self.assertIn("reference_gas_price", parsed["gas_missing_flags"])
+
+    def test_swap_classification_does_not_promote_order_calls(self):
+        tx = {"digest": "d", "sender": {"address": "0x1"}, "effects": {},
+              "transactionJson": {"kind": {"programmableTransaction": {"commands": [
+                  {"moveCall": {"package": "0xdee9", "module": "clob", "function": "place_order"}},
+                  {"moveCall": {"package": "0xdee9", "module": "clob", "function": "swap"}}
+              ]}}}}
+        parsed = parse_tx(tx, {"sequenceNumber": 1, "timestamp": "t"})
+        self.assertEqual(parsed["dex_calls"][0]["role"], "order_or_management_invocation")
+        self.assertEqual(parsed["dex_calls"][1]["role"], "swap_like_invocation")
+
+    def test_real_checkpoint_fixture_sender_sui_deltas(self):
+        fixture = "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/raw_checkpoints/checkpoint_331737320.json.gz"
+        if not os.path.exists(fixture):
+            self.skipTest("offline Sui raw fixture is not installed")
+        with gzip.open(fixture, "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        cp = data["data"]["checkpoint"]
+        meta = {"sequenceNumber": cp["sequenceNumber"], "timestamp": cp["timestamp"],
+                "epochId": (cp.get("epoch") or {}).get("epochId"),
+                "referenceGasPrice": (cp.get("epoch") or {}).get("referenceGasPrice")}
+        expected = {
+            "7HtUd4RreWC3mHyoroanRWgGATeY2cLJ8B2WPtenzAKJ": ("0x0feb54a725aa357ff2f5bc6bb023c05b310285bd861275a30521f339a434ebb3", -4814604),
+            "3Cu3CK6aqHaU2Fbz4vbkv6UFrBme3UcoG88ePQxLBWLT": ("0x0feb54a725aa357ff2f5bc6bb023c05b310285bd861275a30521f339a434ebb3", -1874280),
+            "FJ3nFy6KrPDV6Yfxhw4CbwAzv1VAmFFUZgGoZXCUoUvZ": ("0x3fc614bbd33a8c0f996f70db8c8c1e64d0ae3f6b36b31fb3f083d81c1f8228f5", -447688),
+        }
+        found = {}
+        for tx in cp["transactions"]["nodes"]:
+            parsed = parse_tx(tx, meta)
+            if parsed["digest"] in expected:
+                coin = "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI"
+                found[parsed["digest"]] = (parsed["sender"], parsed["sender_deltas"].get(coin))
+        self.assertEqual(found, expected)
+
     def test_frozen_sample_determinism(self):
         """Test frozen sample generation is perfectly deterministic with seed 20261010."""
         s1 = generate_frozen_sample(331737229, 332115000, 2500, 20261010)

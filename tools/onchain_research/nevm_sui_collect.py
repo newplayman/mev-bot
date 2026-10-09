@@ -185,35 +185,52 @@ def parse_tx(tx, cp_meta):
     
     gas_input = tx.get("gasInput") or {}
     gas_price_val = gas_input.get("gasPrice")
-    gas_price = int(gas_price_val) if gas_price_val is not None else 0
+    gas_price = _known_int(gas_price_val)
     gas_budget_val = gas_input.get("gasBudget")
-    gas_budget = int(gas_budget_val) if gas_budget_val is not None else 0
+    gas_budget = _known_int(gas_budget_val)
     
     gas_summary = (effects.get("gasEffects") or {}).get("gasSummary") or {}
-    comp_cost = int(gas_summary.get("computationCost") or 0)
-    storage_cost = int(gas_summary.get("storageCost") or 0)
-    storage_rebate = int(gas_summary.get("storageRebate") or 0)
-    non_refundable = int(gas_summary.get("nonRefundableStorageFee") or 0)
-    net_fee = comp_cost + storage_cost - storage_rebate
+    comp_cost = _known_int(gas_summary.get("computationCost"))
+    storage_cost = _known_int(gas_summary.get("storageCost"))
+    storage_rebate = _known_int(gas_summary.get("storageRebate"))
+    non_refundable = _known_int(gas_summary.get("nonRefundableStorageFee"))
+    net_fee = (comp_cost + storage_cost - storage_rebate
+               if all(v is not None for v in (comp_cost, storage_cost, storage_rebate)) else None)
     
-    rgp = int(cp_meta.get("referenceGasPrice") or 100)
-    gas_ratio = round(gas_price / rgp, 4) if rgp > 0 else 1.0
+    rgp = _known_int(cp_meta.get("referenceGasPrice"))
+    gas_ratio = round(gas_price / rgp, 4) if gas_price is not None and rgp else None
     
     # Balance changes reflect actual net coin deltas for the sender.
     # Note: net_fee must NOT be subtracted again from balance_changes.
     balance_changes = effects.get("balanceChangesJson") or []
     sender_deltas = {}
+    all_owner_deltas = {}
+    balance_changes_unknown = not isinstance(balance_changes, list) or not bool(sender)
     if sender and isinstance(balance_changes, list):
         for bc in balance_changes:
-            owner = bc.get("owner", {})
-            owner_addr = owner.get("AddressOwner")
-            if owner_addr and owner_addr.lower() == sender.lower():
-                coin = bc.get("coinType")
-                amt = int(bc.get("amount") or 0)
+            if not isinstance(bc, dict) or bc.get("amount") is None:
+                balance_changes_unknown = True
+                continue
+            owner_addr = bc.get("address")
+            if not owner_addr:
+                owner_addr = (bc.get("owner") or {}).get("AddressOwner")
+            coin = bc.get("coinType")
+            try:
+                amt = int(bc["amount"])
+            except (TypeError, ValueError):
+                balance_changes_unknown = True
+                continue
+            if not owner_addr or not coin:
+                balance_changes_unknown = True
+                continue
+            all_owner_deltas.setdefault(owner_addr, {})[coin] = all_owner_deltas.setdefault(owner_addr, {}).get(coin, 0) + amt
+            if owner_addr.lower() == sender.lower():
                 sender_deltas[coin] = sender_deltas.get(coin, 0) + amt
                 
     # Parse PTB commands
     t_json = tx.get("transactionJson") or {}
+    gas_payment = t_json.get("gasPayment") or {}
+    gas_payer = gas_payment.get("owner")
     pt = t_json.get("kind", {}).get("programmableTransaction") or {}
     commands = pt.get("commands") or []
     
@@ -232,7 +249,9 @@ def parse_tx(tx, cp_meta):
                     matched_dex = name
                     break
             if matched_dex:
-                dex_calls.append({"dex": matched_dex, "module": mod, "function": fn})
+                dex_calls.append({"dex": matched_dex, "module": mod, "function": fn,
+                                  "classification": "known_package_invocation",
+                                  "role": _classify_call(mod, fn)})
             elif pkg not in STANDARD_PACKAGES and not pkg.startswith("0x000000000000000000000000000000000000000000000000000000000000000"):
                 custom_packages.add(pkg)
                 
@@ -247,17 +266,46 @@ def parse_tx(tx, cp_meta):
         "gas_price": gas_price,
         "gas_budget": gas_budget,
         "gas_price_ratio": gas_ratio,
+        "gas_missing_flags": [k for k, v in (("gas_price", gas_price), ("gas_budget", gas_budget),
+            ("reference_gas_price", rgp), ("computation_cost", comp_cost),
+            ("storage_cost", storage_cost), ("storage_rebate", storage_rebate),
+            ("non_refundable_storage_fee", non_refundable), ("gas_payer", gas_payer)) if v is None],
+        "gas_payer": gas_payer,
         "computation_cost": comp_cost,
         "storage_cost": storage_cost,
         "storage_rebate": storage_rebate,
         "non_refundable_storage_fee": non_refundable,
         "net_fee_mist": net_fee,
         "sender_deltas": sender_deltas,
+        "owner_deltas": all_owner_deltas,
+        "balance_changes_unknown": balance_changes_unknown,
         "dex_call_count": len(dex_calls),
         "dex_calls": dex_calls,
-        "custom_packages": list(custom_packages),
+        "custom_packages": sorted(custom_packages),
+        "raw_move_calls": [{"package": (c.get("moveCall") or {}).get("package"),
+                             "module": (c.get("moveCall") or {}).get("module"),
+                             "function": (c.get("moveCall") or {}).get("function"),
+                             "classification": "known_package_invocation" if any(
+                                 (c.get("moveCall") or {}).get("package", "").lower() == p.lower() for p in DEX_PACKAGES
+                             ) else "unknown_package_invocation"} for c in commands if "moveCall" in c],
         "is_ptb": bool(pt)
     }
+
+def _known_int(value):
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+def _classify_call(module, function):
+    name = f"{module or ''}::{function or ''}".lower()
+    if any(x in name for x in ("swap", "flash_swap", "swap_exact")):
+        return "swap_like_invocation"
+    if any(x in name for x in ("order", "cancel", "place", "manage")):
+        return "order_or_management_invocation"
+    return "unknown_invocation"
 
 def get_dir_size(path):
     total = 0
