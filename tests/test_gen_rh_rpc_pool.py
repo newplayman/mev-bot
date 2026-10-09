@@ -15,6 +15,7 @@ import pytest
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "onchain_research"))
 
+import gen_rh_rpc_pool as pool_module
 from gen_rh_rpc_pool import (
     ALLOWED_METHODS,
     DEFAULT_CONFIG_PATH,
@@ -425,6 +426,7 @@ def test_alchemy_opt_in_and_unsupported_chain_gating():
             assert alchemy_ep.get("status") == "HEAD_VERIFIED"
             assert alchemy_ep["capabilities"]["head_state"] is True
             assert alchemy_ep["capabilities"]["archive_state"] is False
+            assert alchemy_ep["capabilities"]["eth_call"] is False
             assert alchemy_ep["capabilities"]["eth_getLogs"] is False
             assert pool_verified.stats["alchemy_probe_attempts"] == 2
             assert pool_verified.stats["alchemy_probe_successes"] == 2
@@ -646,6 +648,213 @@ def test_request_construction_failure_does_not_echo_endpoint_secret():
     assert secret not in str(exc.value)
     assert secret not in str(pool.stats)
     assert "ValueError:bad_public_endpoint" in str(pool.stats["fallback_reasons"])
+
+
+def _alchemy_config(*, opted_in=False, capabilities=None):
+    return {
+        "chain_id": 4663,
+        "chain_id_hex": "0x1237",
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [{
+            "alias": "rh_alchemy_lastresort", "tier": 2, "priority": 99,
+            "env": "RPC_RH_ALCHEMY_HTTP", "opt_in": opted_in, "enabled": False,
+            "capabilities": capabilities or {
+                "head_state": "UNKNOWN", "archive_state": "UNKNOWN",
+                "eth_call": "UNKNOWN", "eth_getLogs": "UNKNOWN",
+            },
+        }],
+    }
+
+
+def _alchemy_json_result(result):
+    response = MagicMock()
+    response.read.return_value = json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}).encode()
+    response.__enter__.return_value = response
+    return response
+
+
+@pytest.mark.parametrize(
+    ("initial_capability", "expected_capability"),
+    [("UNKNOWN", False), (True, True)],
+    ids=["unknown-fails-closed", "independently-verified-true-preserved"],
+)
+def test_alchemy_startup_preserves_only_literal_true_capabilities(
+    initial_capability, expected_capability
+):
+    if initial_capability == "UNKNOWN":
+        with open(DEFAULT_CONFIG_PATH, "r", encoding="utf-8") as stream:
+            config = json.load(stream)
+    else:
+        config = _alchemy_config(capabilities={
+            "head_state": "UNKNOWN", "eth_chainId": "UNKNOWN",
+            "archive_state": initial_capability, "eth_call": initial_capability,
+            "eth_getLogs": initial_capability, "max_getlogs_span": 100,
+        })
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.test/mock-rpc"}):
+        with patch("urllib.request.urlopen", side_effect=[
+            _alchemy_json_result("0x1237"), _alchemy_json_result("0x5049f6c")
+        ]):
+            pool = RhRpcPool(config_dict=config, pacing_db=None, opt_in_alchemy=True)
+
+    endpoint = next(ep for ep in pool.endpoints if ep["alias"] == "rh_alchemy_lastresort")
+    assert endpoint["capabilities"]["head_state"] is True
+    assert endpoint["capabilities"]["eth_chainId"] is True
+    assert endpoint["capabilities"]["archive_state"] is expected_capability
+    assert endpoint["capabilities"]["eth_call"] is expected_capability
+    assert endpoint["capabilities"]["eth_getLogs"] is expected_capability
+    _, latest_calls = pool.get_candidate_endpoints("eth_call")
+    _, historical_calls = pool.get_candidate_endpoints("eth_call", block_param="0x1")
+    _, logs = pool.get_candidate_endpoints("eth_getLogs", span_blocks=1)
+    if expected_capability:
+        assert endpoint in latest_calls and endpoint in historical_calls and endpoint in logs
+    else:
+        assert endpoint not in latest_calls and endpoint not in historical_calls and endpoint not in logs
+
+
+def test_alchemy_designated_env_file_uses_shared_pacer_and_head_only_caps(monkeypatch, capsys):
+    test_dir = create_dedicated_test_dir("alchemy_env_file_success")
+    env_file = os.path.join(test_dir, "rpc.env")
+    db_path = os.path.join(test_dir, "shared_pacer.db")
+    unrelated_value = "UNRELATED_FAKE_SECRET_SHOULD_NOT_APPEAR"
+    endpoint_url = "https://example.test/fake-rpc-path"
+    with open(env_file, "w", encoding="utf-8") as stream:
+        stream.write(f"OTHER_RPC_TOKEN={unrelated_value}\n")
+        stream.write(f"export RPC_RH_ALCHEMY_HTTP='{endpoint_url}'\n")
+    monkeypatch.delenv("RPC_RH_ALCHEMY_HTTP", raising=False)
+
+    config = _alchemy_config(opted_in=False, capabilities={
+        "head_state": "UNKNOWN", "archive_state": "UNKNOWN",
+        "eth_call": "UNKNOWN", "eth_getLogs": "UNKNOWN",
+        "eth_chainId": "UNKNOWN",
+    })
+    config["endpoints"][0]["env_file"] = env_file
+    with patch("urllib.request.urlopen", side_effect=[
+        _alchemy_json_result("0x1237"), _alchemy_json_result("0x5049f6c")
+    ]) as mock_url:
+        pool = RhRpcPool(
+            config_dict=config, pacing_db=db_path, opt_in_alchemy=True,
+        )
+
+    alchemy = pool.endpoints[0]
+    assert mock_url.call_count == 2
+    assert [call.args[0].full_url for call in mock_url.call_args_list] == [endpoint_url, endpoint_url]
+    assert alchemy["enabled"] is True
+    assert alchemy["status"] == "HEAD_VERIFIED"
+    assert alchemy["capabilities"]["head_state"] is True
+    assert alchemy["capabilities"]["eth_chainId"] is True
+    assert alchemy["capabilities"]["archive_state"] is False
+    assert alchemy["capabilities"]["eth_call"] is False
+    assert alchemy["capabilities"]["eth_getLogs"] is False
+    assert pool.stats["alchemy_probe_attempts"] == 2
+    assert pool.stats["alchemy_attempts"] == 0
+    assert pool.get_alchemy_attempt_share() == 0.0
+    assert pool.pacer.get_cooldown_until(alchemy["alias"]) == 0.0
+    with sqlite3.connect(db_path) as conn:
+        last_request = conn.execute(
+            "SELECT last_request_time FROM endpoint_state WHERE alias=?", (alchemy["alias"],)
+        ).fetchone()[0]
+    assert last_request > 0
+    captured = capsys.readouterr()
+    assert unrelated_value not in captured.out + captured.err + str(pool.stats)
+
+
+def test_alchemy_environment_value_has_priority_over_env_file(monkeypatch):
+    test_dir = create_dedicated_test_dir("alchemy_env_priority")
+    env_file = os.path.join(test_dir, "rpc.env")
+    env_url = "https://example.test/environment-value"
+    file_url = "https://example.test/file-value"
+    with open(env_file, "w", encoding="utf-8") as stream:
+        stream.write(f"RPC_RH_ALCHEMY_HTTP={file_url}\n")
+    monkeypatch.setenv("RPC_RH_ALCHEMY_HTTP", env_url)
+    with patch("urllib.request.urlopen", side_effect=[
+        _alchemy_json_result("0x1237"), _alchemy_json_result("0x123")
+    ]) as mock_url:
+        pool = RhRpcPool(
+            config_dict=_alchemy_config(), pacing_db=None, opt_in_alchemy=True,
+            alchemy_env_file=env_file,
+        )
+    assert pool.endpoints[0]["status"] == "HEAD_VERIFIED"
+    assert all(call.args[0].full_url == env_url for call in mock_url.call_args_list)
+
+
+@pytest.mark.parametrize(
+    ("contents", "reason"),
+    [
+        (
+            "RPC_RH_ALCHEMY_HTTP=https://example.test/FAKE_SECRET_ONE\n"
+            "export RPC_RH_ALCHEMY_HTTP=https://example.test/FAKE_SECRET_TWO\n",
+            "target_duplicate",
+        ),
+        (
+            "RPC_RH_ALCHEMY_HTTP=\"https://example.test/FAKE_SECRET_MULTILINE\n"
+            "continued\"\n",
+            "target_value_ambiguous",
+        ),
+    ],
+    ids=["duplicate-key", "multiline-target"],
+)
+def test_alchemy_env_file_ambiguity_fails_closed_without_secret_output(
+    contents, reason, monkeypatch, capsys
+):
+    test_dir = create_dedicated_test_dir("alchemy_env_file_rejected")
+    env_file = os.path.join(test_dir, "rpc.env")
+    with open(env_file, "w", encoding="utf-8") as stream:
+        stream.write(contents)
+    monkeypatch.delenv("RPC_RH_ALCHEMY_HTTP", raising=False)
+    with patch("urllib.request.urlopen") as mock_url:
+        pool = RhRpcPool(
+            config_dict=_alchemy_config(), pacing_db=None, opt_in_alchemy=True,
+            alchemy_env_file=env_file,
+        )
+    captured = capsys.readouterr()
+    alchemy = pool.endpoints[0]
+    assert mock_url.call_count == 0
+    assert alchemy["enabled"] is False
+    assert alchemy["status"] == "UNKNOWN"
+    assert pool.stats["alchemy_probe_attempts"] == 0
+    assert pool.stats["alchemy_source_failures"] == {reason: 1}
+    rendered = captured.out + captured.err + str(pool.stats)
+    assert "FAKE_SECRET" not in rendered
+    assert "example.test" not in rendered
+
+
+def test_alchemy_disabled_optin_does_not_read_file_or_probe(monkeypatch):
+    test_dir = create_dedicated_test_dir("alchemy_disabled_optin")
+    env_file = os.path.join(test_dir, "rpc.env")
+    with open(env_file, "w", encoding="utf-8") as stream:
+        stream.write("RPC_RH_ALCHEMY_HTTP=https://example.test/no-probe\n")
+    monkeypatch.delenv("RPC_RH_ALCHEMY_HTTP", raising=False)
+    with patch.object(pool_module, "read_single_env_value") as mock_reader:
+        with patch("urllib.request.urlopen") as mock_url:
+            pool = RhRpcPool(
+                config_dict=_alchemy_config(opted_in=False), pacing_db=None,
+                opt_in_alchemy=False, alchemy_env_file=env_file,
+            )
+    assert mock_reader.call_count == 0
+    assert mock_url.call_count == 0
+    assert pool.stats["alchemy_probe_attempts"] == 0
+    assert pool.stats["alchemy_attempts"] == 0
+    assert pool.endpoints[0]["enabled"] is False
+
+
+def test_alchemy_http_error_telemetry_never_contains_endpoint_url(monkeypatch):
+    test_dir = create_dedicated_test_dir("alchemy_http_error_sanitized")
+    env_file = os.path.join(test_dir, "rpc.env")
+    fake_url = "https://example.test/FAKE_HTTP_SECRET"
+    with open(env_file, "w", encoding="utf-8") as stream:
+        stream.write(f"RPC_RH_ALCHEMY_HTTP=\"{fake_url}\"\n")
+    monkeypatch.delenv("RPC_RH_ALCHEMY_HTTP", raising=False)
+    failure = urllib.error.HTTPError(fake_url, 403, "Forbidden", None, None)
+    with patch("urllib.request.urlopen", side_effect=failure):
+        pool = RhRpcPool(
+            config_dict=_alchemy_config(), pacing_db=None, opt_in_alchemy=True,
+            alchemy_env_file=env_file,
+        )
+    rendered = str(pool.stats)
+    assert pool.stats["alchemy_probe_attempts"] == 1
+    assert pool.stats["alchemy_probe_failures"] == {"eth_chainId:HTTPError_403": 1}
+    assert "FAKE_HTTP_SECRET" not in rendered
+    assert "example.test" not in rendered
 
 
 def test_bounded_live_smoke():
