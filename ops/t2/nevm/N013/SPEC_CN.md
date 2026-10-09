@@ -1,0 +1,2 @@
+unattended, do not ask Proceed
+N013用户指定SOL唯一深挖，luna medium60min，只用冻结600slots及N012严格285候选，不新增RPC。新独立WT/branch nevm/n013-sol，硬线只读无交易签名钱包资金私钥付费注册RHSSH节点系统删改重置等。按84signer输出样本+日化gross、successfee、Jitotip、全部同sender失败笔数fee、net及10–300/>300分布；tip/gross p50/p90不可clamp；token/DEX组合/hops分类，newpool24h缺创建证据UNKNOWN；每类gross/net/数量/簇top1及top3浏览器rawSHA，Jito由tip_presence作代理不当bundle确认，原块txindex非candidateindex。只得已检出子集收益，不当我方可达；报告N013_SOL_DEEPDIVE_CN.md<=60行，附件全84sender与类表。3raw金额/tipfee/txindex及失败fee实际复跑，结论负可接受；时间到部分交付不延长，不派subagent/独立审/模型监督。五链无额外模型投入。

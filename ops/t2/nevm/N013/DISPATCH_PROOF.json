@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-09T20:57:31.487121+00:00",
+  "agent": "/root/n013_sol_deepdive",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "budget_minutes": 60,
+  "authorization": "User N013 explicit single SOL deep dive; five other chains no extra model tonight",
+  "source_head": "ed677435a33c61eb9d3b41abe181e2d28e44849d",
+  "scope": "frozen600slots, strict285 candidates, signer net+failedcost/tips/categories/Jitoproxy/txposition/top3 each",
+  "deadline": "worker STARTED.json authoritative; 60min from task start"
+}

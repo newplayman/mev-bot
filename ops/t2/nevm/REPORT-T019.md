@@ -1,0 +1,13 @@
+[DONE] N013单一SOL深挖已派；五链按一级待命停止模型投入
+- 已读INBOX N013：五链XRPL/XLM/SEI/SUI/STRK暂定低成本待命，今晚不追加模型。
+- SOL唯一深挖执行器 /root/n013_sol_deepdive，gpt-6-luna medium，用户明确授权60min。
+- STARTED实际UTC2026-10-09T20:56:39Z；截止2026-10-09T21:56:39Z，WT wt-nevm-n013-sol，branch nevm/n013-sol。
+- 只用600冻结slots和N012严格285候选；不新RPC/不改变数据集/不派子代理或模型监督。
+- 按signer gross/successfee/Jitotips/全部同actor失败费/net；net10–300及>300人数、tips比例p50/p90。
+- token/DEX组合/hops、类别gross/net/笔数/signer数/top1，每类top3 Solscan/rawSHA；新池年龄无据UNKNOWN。
+- Jito tip_presence为使用代理，不当真实bundle确认；块内txindex来自全原块非候选表序号。
+- 可达净利不能由在位者子集额冒充；归因缺口与未知费用保持UNKNOWN。
+- 五链各保留一个N011-reader低频观察shell入口，每UTC日最多一次单次快照；未启动后台/cron/模型/RPC。
+- 观察原脚本复用不新增研究模型；五shell sh -n全部exit0，缓存external独立目录不覆盖N011。
+- N003最新裁决、TASKS、状态板和HANDOFF已更新；报告N013_SOL_DEEPDIVE_CN.md<=60行待通知验收。
+- 本轮派完结束，不轮询；全线只读无签名交易钱包资金注册付费节点系统动作。

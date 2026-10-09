@@ -1,0 +1,9 @@
+{
+  "task": "N013_SOL_DEEPDIVE",
+  "started_utc": "2026-10-09T20:56:39Z",
+  "deadline_utc": "2026-10-09T21:56:39Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n013-sol",
+  "branch": "nevm/n013-sol",
+  "base_head": "ed677435a33c61eb9d3b41abe181e2d28e44849d",
+  "frozen_data_only": true
+}
