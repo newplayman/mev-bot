@@ -4,12 +4,13 @@
 |---|---|---|---|---|---|
 | L1-01 | Morpho 清算合约、回调、即时解包、V2/V4 卖出、隔离失败与利润保护 | luna-high | 本线 SPEC 明定资金路径由 luna high；须核验 NET 5% 税对实际卖出影响 | liq/l1-contract | R002+virtual shares+V4guard已冻结060d0fd4，12mock通过；独立资金路径review抽2PASS，已合入；T001/contract-REPORT.md |
 | L1-02 | 预测集合、S0/T*、只读日志与历史事件夹具 | agy flash | 有边界的数据脚本，复用 t8_shadow；原始输出必须可抽查 | liq/l1-predict | 两次agy失败后luna-high修复0598df5；父抽2PASS，集成eeaea28已合入151d58d；真实历史预测精度NOT_RUN |
-| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 进行中：同 l1_contract，先离线准备；只读RPC≤1rps已分配，fork须限速代理 |
+| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 最终060d真实回调成功2/5；B83906333气耗729077、B83578664气耗705807，USDG对账/在位者误差已存；只读归档≤1.2rps继续 |
 | L1-04 | 参数化定时器、预算/失败/LIVE_STOP 闸门、零发送路径及首日对账 | luna-medium | 本线 SPEC 的时序/安全闸建议；只接受密钥文件引用，测试仅进程内一次性测试密钥 | liq/l1-timer | 850979f接线已合入baac5336；34测试，父抽2PASS；最终060d runtime已核；luna-medium执行只读smoke/Ohio6h部署 |
 | L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | l1_timer执行实际RPC→Ohio6h零发送/mirror；尚未启动证据，C3真钱仅用户 |
+| L1-06 | C3用户部署/充值/启动草稿与零发送计划、真实现金流对账缺口 | luna-high | 资金/放行路径；复用资金审查执行器，禁止解封真钱；并行离线准备 | liq/l1-c3 | l1_contract_review已派，SPEC C3-READINESS；目标10:30Z可审查稿，真正部署依C1/C2与一级审核 |
 | L2-01 | T9 REAL 白名单、税/陈旧状态排除、已部署合约池型兼容核对 | luna-medium | 路径兼容核实；先读交接与状态板，禁止访问 ~/rh，守卫信息用现有证据 | liq/l2-paths（计划） | 兼容性静态核对完成：l2_compat luna-medium；运行地址/资金可用性UNKNOWN，脚本agy继续 |
 | L2-02 | 独立目录只读报价、心跳、机会消失/被吃归因、限流退避 | agy flash | 有边界的轮询/日志脚本；不签名不广播，与 L1 合计 ≤2 rps，L1 优先 | liq/l2-shadow | 两次agy失败后luna-high修复a0489f4；父抽2PASS8deselected，合入fe9acac4；真实smoke进行中 |
-| L2-03 | Ohio 48h 影子采样及可追溯净利/持续性报告 | agy flash | 仅采样与数据报告；依赖 L2-01/02，远端启动权限先裁决，不作收益外推 | liq/l2-observe（计划） | l2_fix luna-high已真实Ohio三请求smoke成功：块84032063、无error/429、非空ABI；继续启动48h |
+| L2-03 | Ohio 12h 影子采样及可追溯净利/持续性报告 | agy flash | 仅采样与数据报告；依赖 L2-01/02，远端启动权限先裁决，不作收益外推 | liq/l2-observe（计划） | d2696500已合入a01c1a61；PID3666539在Ohio09:06:30Z启动12h，deadline21:06:30Z；首轮35quote/37RPC/0error/73821B，研究继续 |
 
 用户【一级07:48Z】已恢复并明确执行 T-001，四条三级任务并行启动；L1优先。合约资金路径直用luna-high依据本线协议/SPEC及用户本轮指令，不适用一般agy升级顺序。
 实际spec/日志/报告目录：`ops/t2/liq/T001/`；开始时间：2026-10-09 07:51–07:52Z（以日志为准）；下一检查点：三级实际SHA/干净状态/测试抽查，之后统一RPC配额及Ohio研究采样。
@@ -39,3 +40,7 @@ L2失败2：REPORT-T001-L2-REJECT2.md + T001/l2-smoke-REPORT.md + T001/l2-shadow
 08:49Z M3：本线HEAD fe9acac4；L1首笔B83906333本地历史fork receipt成功但尚待父原始对账，C1≥5笔未完成；L2允许最多3请求0.2rps真实smoke，成功后Ohio独立研究目录48h。配额：既有T8约0.3rps+contract≤1.5rps+L2≤0.2rps=2；timer真实RPC启动前回收contract额度，禁止叠加。研究部署属T001授权，不涉及生产服务/真钱。
 
 09:02Z M4准备：预算固定既有T8.3+contract≤1.2+timer共享≤.3+L2≤.2总≤2rps；最终guard060d0fd4尚无≥5fork证据，904222旧runtime1笔回放不冒充最终版。Ohio L2 smoke父核真实3请求、块84032063、ABI224bytes毛值-0.164385 USDG，单样本不能推论整条路线。
+
+R-003已读并传达三级：L2改12小时；C1/C2并行，C2≥6h且≥3真实事件即可提交；每份总REPORT须有C1/C2/C3及最早用户部署UTC预测。预计值须区分硬截止与事件样本UNKNOWN，不许造PASS。
+
+09:11Z L2三级完成本轮交付并释放slot，12h有界研究进程自身继续；复用slot给L1 C3离线准备，保持L1优先。L1源当前wsoracle_revert/top空，要求启动零发送采样并真实记录SKIP，而非等fake候选；最终C2样本条件不放宽。
