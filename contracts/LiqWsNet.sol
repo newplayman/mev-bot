@@ -417,6 +417,7 @@ contract LiqWsNet is IMorphoLiquidateCallback {
 
         uint256 amountToPay = uint256(uint128(-delta1));
         uint256 amountToTake = uint256(uint128(delta0));
+        if (amountToPay > amountIn) revert InvalidV4Delta();
         IWsNetPoolManager(POOL_MANAGER).sync(NET);
         _safeTransfer(NET, POOL_MANAGER, amountToPay);
         if (IWsNetPoolManager(POOL_MANAGER).settle() != amountToPay) revert InvalidV4Delta();
