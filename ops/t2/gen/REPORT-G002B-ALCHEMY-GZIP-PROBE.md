@@ -14,3 +14,4 @@ Pocket 对同一个近头 10 块窗口重复 `eth_getLogs`（USDG/USDC/WETH 与�
 - Pocket 对照：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b_alchemy_gzip_probe/pocket_identity_gzip_20261009T115029Z.json`；SHA-256 `e91190ac21c9d8ae586b76fe551b7e9e60f3e8dc362c76c776e6ad71c3b946e2`。
 
 执行记录：第一组 Pocket 对照请求已完成，但因输出目录路径拼错未落盘；随后用相同窗口重新请求并保存了上列配对证据。因此 Pocket 共发出两组 identity/gzip 对照、共 4 个只读请求，均由共享 pacer 限速。没有改代码、配置或运行中进程。
+- 审计补充：隔离子进程变量提取方式/原命令未留在交付中，执行器无法可靠还原，方式UNKNOWN；不以此报告声称dotenv解析或未执行source/eval。未为追溯重读凭据或重复RPC；后续须仅解析指定变量并留非敏感代码/命令证据。
