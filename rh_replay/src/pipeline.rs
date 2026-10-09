@@ -4214,6 +4214,291 @@ mod block_final_tests {
     }
 
     #[test]
+    fn t031_q3_mock_scenario_a_hot_priority_gate_states_and_dedup() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let cfg = Config::default();
+        let mut raw: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg = "0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            raw["pools"][address]["token0"] = weth.into();
+            raw["pools"][address]["token1"] = usdg.into();
+            raw["pools"][address]["factory"] = factory.into();
+            raw["pools"][address]["usd_volume"] = 500000.0.into();
+            raw["pools"][address]["fee_bps"] = 30.0.into();
+            raw["pools"][address]["fee_ok"] = true.into();
+        }
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"] = false.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"] = "uniswap_v2".into();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"] = "uniswap_v2".into();
+        raw["pair_index"][0]["pair"] = serde_json::json!([weth, usdg]);
+        let extra = "0xcccccccccccccccccccccccccccccccccccccccc";
+        raw["pools"][extra] = raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"].clone();
+        raw["pools"][extra]["pool"] = extra.into();
+        let wl = RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax = TaxCache::default();
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"), serde_json::json!({"rule_version": 1, "deficit_bps": 0.0}));
+        }
+        let make = || {
+            let mut p = Pipeline::new(&cfg, &wl, None, tax.clone(), PairPersistenceTable::default(), Some(3000.0));
+            p.enable_block_final_runtime(99);
+            p.set_split_scan_enabled(true);
+            p.apply_log_state(&sync_wide(0xaa, 1, 10_000_000_000_000_000_000, 30_000_000_000));
+            p.apply_log_state(&sync_wide(0xbb, 2, 10_000_000_000_000_000_000, 30_450_000_000));
+            p
+        };
+        let anchor = sync_wide(0xcc, 3, 10_000_000_000_000_000_000, 30_000_000_000);
+        let capture = |p: &mut Pipeline| {
+            let hot = p.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()], 100, 2000)).unwrap();
+            assert!(hot.evaluated_pairs.is_empty());
+            p.prepare_background_pair(&anchor, &hot).expect("real cold pair snapshot")
+        };
+
+        // 1. 同 frame hot 候选插入：设置 last_hot_candidate_frame 后，后台准入必须拒绝，且 dedup 绝不提交
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let suppressed_tickets = computed.suppressed.clone();
+
+            let (epoch, block, hash, _, _) = p.last_verified_batch.unwrap();
+            p.last_hot_candidate_frame = Some((epoch, block, hash));
+
+            let res = p.admit_background_pair(computed);
+            assert_eq!(res.err(), Some("hot candidate has priority"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint), "hot candidate refusal must not commit winner ticket");
+            for ticket in &suppressed_tickets {
+                assert!(!p.local2_dedup_blocks(&ticket.dk, &ticket.fingerprint), "hot candidate refusal must not commit suppressed ticket");
+            }
+        }
+
+        // 2. Gate 状态变化模拟（in-flight, ACK pending, halt）
+        // 2.1 Gate in-flight
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            p.set_gate_in_flight_reader(Arc::new(|| true));
+            assert_eq!(p.admit_background_pair(computed).err(), Some("background Gate in flight"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 2.2 Gate ACK pending 阻断
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let ack_pending = Arc::new(AtomicBool::new(true));
+            let r = ack_pending.clone();
+            p.set_background_admission_reader(Arc::new(move || !r.load(Ordering::SeqCst)));
+            assert_eq!(p.admit_background_pair(computed).err(), Some("background owner source/Gate unavailable"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 2.3 Gate halt 阻断
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let halted = Arc::new(AtomicBool::new(true));
+            let r = halted.clone();
+            p.set_background_admission_reader(Arc::new(move || !r.load(Ordering::SeqCst)));
+            assert_eq!(p.admit_background_pair(computed).err(), Some("background owner source/Gate unavailable"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 2.4 模拟已 send + ACK 解除场景（B′3 反转场景）：
+        // 在 worker 计算期间，owner 已发送相同 candidate 并记录 sent，随后 ACK 解除（Gate 恢复 idle，ACK pending 清空）
+        // 旧后台计算结果送达 owner 进行 admission，验证必须被拦截，防止重复提交
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+
+            p.set_gate_in_flight_reader(Arc::new(|| false));
+            p.set_background_admission_reader(Arc::new(|| true));
+            p.record_local2_order_sent(winner_ticket.clone());
+            assert!(p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+
+            // 防线 1: worker 计算期间 owner dedup 发生改变，被 background_dependencies_match 直接拦截
+            let res = p.admit_background_pair(computed);
+            assert_eq!(res.err(), Some("background dependency changed"), "mutated central dedup during worker execution must be rejected at dependency match");
+
+            // 防线 2: 验证 local2_dedup_blocks 在底层拦截已提交的票据（例如通过 suppressed 包含已 sent 票据），杜绝重复提交
+            let mut p2 = make();
+            let snapshot2 = capture(&mut p2);
+            let mut computed2 = snapshot2.evaluate(&cfg, &wl);
+            let mock_ticket = Local2DedupTicket {
+                dk: ("mock_pool_a".into(), "mock_pool_b".into(), 100),
+                fingerprint: "mock_sent_fingerprint".into(),
+                block: 100,
+            };
+            p2.record_local2_order_sent(mock_ticket.clone());
+            computed2.suppressed.push(mock_ticket);
+            let res2 = p2.admit_background_pair(computed2);
+            assert_eq!(res2.err(), Some("background dedup unchanged"), "sent ticket in central dedup must block admission via local2_dedup_blocks");
+        }
+    }
+
+    #[test]
+    fn t031_q3_mock_scenario_b_fence_progression_ttl_boundary_and_tail_guard() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let cfg = Config::default();
+        let mut raw: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg = "0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            raw["pools"][address]["token0"] = weth.into();
+            raw["pools"][address]["token1"] = usdg.into();
+            raw["pools"][address]["factory"] = factory.into();
+            raw["pools"][address]["usd_volume"] = 500000.0.into();
+            raw["pools"][address]["fee_bps"] = 30.0.into();
+            raw["pools"][address]["fee_ok"] = true.into();
+        }
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"] = false.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"] = "uniswap_v2".into();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"] = "uniswap_v2".into();
+        raw["pair_index"][0]["pair"] = serde_json::json!([weth, usdg]);
+        let extra = "0xcccccccccccccccccccccccccccccccccccccccc";
+        raw["pools"][extra] = raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"].clone();
+        raw["pools"][extra]["pool"] = extra.into();
+        let wl = RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax = TaxCache::default();
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"), serde_json::json!({"rule_version": 1, "deficit_bps": 0.0}));
+        }
+        let make = || {
+            let mut p = Pipeline::new(&cfg, &wl, None, tax.clone(), PairPersistenceTable::default(), Some(3000.0));
+            p.enable_block_final_runtime(99);
+            p.set_split_scan_enabled(true);
+            p.apply_log_state(&sync_wide(0xaa, 1, 10_000_000_000_000_000_000, 30_000_000_000));
+            p.apply_log_state(&sync_wide(0xbb, 2, 10_000_000_000_000_000_000, 30_450_000_000));
+            p
+        };
+        let anchor = sync_wide(0xcc, 3, 10_000_000_000_000_000_000, 30_000_000_000);
+        let capture = |p: &mut Pipeline| {
+            let hot = p.evaluate_verified_batch(canonical_with_logs(vec![anchor.clone()], 100, 2000)).unwrap();
+            assert!(hot.evaluated_pairs.is_empty());
+            p.prepare_background_pair(&anchor, &hot).expect("real cold pair snapshot")
+        };
+
+        // 1. WorkerFence 推进（epoch / block / hash）
+        // 1.1 推进 epoch
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let mut computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            computed.fence.epoch += 1;
+            assert_eq!(p.admit_background_pair(computed).err(), Some("stale background frame"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 1.2 推进 block
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let mut computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            computed.fence.block += 1;
+            assert_eq!(p.admit_background_pair(computed).err(), Some("stale background frame"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 1.3 推进 hash
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let mut computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            computed.fence.block_hash[31] ^= 0x01;
+            assert_eq!(p.admit_background_pair(computed).err(), Some("stale background frame"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 1.4 owner 端新区块推进（owner 的 batch 推进到新高度，旧 fence 结果送达）
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let (epoch, block, hash, a, b) = p.last_verified_batch.unwrap();
+            p.last_verified_batch = Some((epoch, block + 1, hash, a, b));
+            assert_eq!(p.admit_background_pair(computed).err(), Some("stale background frame"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 2. revoked 状态验证
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            p.revoke_background_frame();
+            assert_eq!(p.admit_background_pair(computed).err(), Some("background source revoked"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 3. 50ms TTL 边界验证：
+        // 源码逻辑：mono_ns().saturating_sub(captured_real_ns) > 50_000_000
+        // 3.1 49ms 处于 50ms 内：放行
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let mut computed = snapshot.evaluate(&cfg, &wl);
+            let now = rh_hotpath::clock::mono_ns();
+            computed.captured_real_ns = now.saturating_sub(49_000_000);
+            let res = p.admit_background_pair(computed);
+            assert!(res.is_ok(), "age within 50ms should pass TTL check");
+        }
+
+        // 3.2 55ms 超过 50ms：拒绝
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let mut computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let now = rh_hotpath::clock::mono_ns();
+            computed.captured_real_ns = now.saturating_sub(55_000_000);
+            assert_eq!(p.admit_background_pair(computed).err(), Some("background result TTL exceeded"));
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint));
+        }
+
+        // 4. background_tail_guard 独立拦截测试：
+        // 模拟 entry guard 检查时 Gate 尚未在途，但随后在 tail guard 处 Gate 变为 in flight：
+        // 验证 tail guard 能独立拦截，并且 suppressed 票据也未被写入 owner dedup map
+        {
+            let mut p = make();
+            let snapshot = capture(&mut p);
+            let computed = snapshot.evaluate(&cfg, &wl);
+            let winner_ticket = computed.signals.iter().find_map(|s| s.local2_dedup_ticket.as_ref()).cloned().unwrap();
+            let suppressed_tickets = computed.suppressed.clone();
+
+            let call_count = Arc::new(AtomicUsize::new(0));
+            let cc = call_count.clone();
+            p.set_gate_in_flight_reader(Arc::new(move || {
+                let n = cc.fetch_add(1, Ordering::SeqCst);
+                n > 0
+            }));
+
+            let res = p.admit_background_pair(computed);
+            assert_eq!(res.err(), Some("background Gate in flight"), "tail guard must abort when gate becomes in flight");
+            assert!(!p.local2_dedup_blocks(&winner_ticket.dk, &winner_ticket.fingerprint), "tail guard abortion must not commit winner ticket");
+            for ticket in &suppressed_tickets {
+                assert!(!p.local2_dedup_blocks(&ticket.dk, &ticket.fingerprint), "tail guard abortion must not commit suppressed tickets");
+            }
+        }
+    }
+
+    #[test]
     fn shared_audit_budget_uses_mono_seconds_across_wall_clock_jumps() {
         let cfg=Config::default();let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
