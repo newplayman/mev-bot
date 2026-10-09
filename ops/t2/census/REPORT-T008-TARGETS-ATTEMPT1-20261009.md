@@ -1,0 +1,5 @@
+[BLOCKED] T008 五目标输入首轮：ABI认证写死、persistence仍存根，未准运行
+
+标准agy PID84039自然done0，actualae7c905e5cd25d3722836ba62aa939e730f6f832/clean。原8PASS0.03s为三级证据，父关键源码抽查 tools/t008_targets_current.py:200 has_nonstandard_abi=False、214 all_abi_standard=True、215固定STANDARD_ABI_CONFIRMED。不从真实ABI证据得出判词，不能据venue=uniswap_v3认所有factory通用。route3/4分别存在fee3180/2930与factory0x548186...，本次未独立认定其ABI。
+
+实际pair_persistence.json仍REFERENCE_STUB_CANNOT_RUN_DIRECTLY，加载会FAIL_SERDE_DESERIALIZATION。四静态文件/路由过滤/元数据及税键有审阅价值，但不满足完整可运行输入；必须绑定真实原件SHA、engine实际消费filter和双方向证据。当前拒认证ready/节点运行，记录同任务首有效未交1，同级第二标准agy补修，不跳级。全原件保留。

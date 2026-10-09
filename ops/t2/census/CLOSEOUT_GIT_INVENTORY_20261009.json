@@ -1,0 +1,2841 @@
+{
+  "scope": "census worktrees only; local metadata; no fetch/push; not code acceptance",
+  "worktrees": [
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-agg",
+      "HEAD": "94352497f7977c2a694b70558d728d5a20af0920",
+      "branch": "refs/heads/r20/census-p3-agg",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "94352497f7977c2a694b70558d728d5a20af0920",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-eng",
+      "HEAD": "d791b7f2f25f1d5ee0c5feaed55c96838768573f",
+      "branch": "refs/heads/r20/census-engine-recordall",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d791b7f2f25f1d5ee0c5feaed55c96838768573f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-nodeonly-gate-luna",
+      "HEAD": "999f729d14159937cb965a15f49011e9134763b7",
+      "branch": "refs/heads/r20/census-nodeonly-gate-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "999f729d14159937cb965a15f49011e9134763b7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-oq",
+      "HEAD": "8b5ec6d949f3053dc56d2db0769ffcd853481d36",
+      "branch": "refs/heads/r20/census-integrated",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8b5ec6d949f3053dc56d2db0769ffcd853481d36",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-events",
+      "HEAD": "86cc2486697f523dd7fe811154ef6763968fad30",
+      "branch": "refs/heads/r20/census-t005-events",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "86cc2486697f523dd7fe811154ef6763968fad30",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-health",
+      "HEAD": "3b35241e9ac31ef754d8607f2c681c3bf93ebd76",
+      "branch": "refs/heads/r20/census-t005-health",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3b35241e9ac31ef754d8607f2c681c3bf93ebd76",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-hooked",
+      "HEAD": "c8072f5cfd60ec2dd304596c06f575150c7538b7",
+      "branch": "refs/heads/r20/census-t005-hooked",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c8072f5cfd60ec2dd304596c06f575150c7538b7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-newclasses",
+      "HEAD": "67f1e45974b9cac383e8dcf216c0fbf9e81aa138",
+      "branch": "refs/heads/r20/census-t005-newclasses",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "67f1e45974b9cac383e8dcf216c0fbf9e81aa138",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-profiles",
+      "HEAD": "cea36b81db078b16699a5c6e62e7f9da934bda55",
+      "branch": "refs/heads/r20/census-t005-profiles",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cea36b81db078b16699a5c6e62e7f9da934bda55",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-reach",
+      "HEAD": "1169b3a627ce7c93ce5d1069cc82e8d35917e49a",
+      "branch": "refs/heads/r20/census-t005-reach",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1169b3a627ce7c93ce5d1069cc82e8d35917e49a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-state",
+      "HEAD": "594385c7e497c959bda6ee2ec048047125298bef",
+      "branch": "refs/heads/r20/census-t005-state",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "594385c7e497c959bda6ee2ec048047125298bef",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006-hooks",
+      "HEAD": "6d0d3d62be6c297b28148b6aeae519e12bf8e10c",
+      "branch": "refs/heads/r20/census-t006-hooks",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6d0d3d62be6c297b28148b6aeae519e12bf8e10c",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006-labels",
+      "HEAD": "6d2b00c0579c13246eea1fa3a39c0c09d96f64af",
+      "branch": "refs/heads/r20/census-t006-labels",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6d2b00c0579c13246eea1fa3a39c0c09d96f64af",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006-newpools",
+      "HEAD": "d61e182aaec817c774b37c736e52cb461a6c6470",
+      "branch": "refs/heads/r20/census-t006-newpools",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d61e182aaec817c774b37c736e52cb461a6c6470",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006-qb",
+      "HEAD": "a7471f5be0ed031835bc0b86342529e9aa5c96fe",
+      "branch": "refs/heads/r20/census-t006-qb",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a7471f5be0ed031835bc0b86342529e9aa5c96fe",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006e-cost",
+      "HEAD": "af2ec46a3d23a3cf67d256bc819bed7795cbce3d",
+      "branch": "refs/heads/r20/census-t006e-cost",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "af2ec46a3d23a3cf67d256bc819bed7795cbce3d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006e-identity",
+      "HEAD": "b7b1c2ef9e83731ab7e9514d82d1c4c07119971d",
+      "branch": "refs/heads/r20/census-t006e-identity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b7b1c2ef9e83731ab7e9514d82d1c4c07119971d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006e-spray",
+      "HEAD": "8e46733556259138bdb32ccc0d16b4faec6c0062",
+      "branch": "refs/heads/r20/census-t006e-spray",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3b35241e9ac31ef754d8607f2c681c3bf93ebd76",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-activation-luna",
+      "HEAD": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "branch": "refs/heads/r20/census-t007-activation-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-bootstrap",
+      "HEAD": "f3f0ddc4327d1997596f399f41e97e06bc87cb0e",
+      "branch": "refs/heads/r20/census-t007-bootstrap",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f3f0ddc4327d1997596f399f41e97e06bc87cb0e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-endstate",
+      "HEAD": "c44cf64f369a065f716f4475590cc8dbbafd23a6",
+      "branch": "refs/heads/r20/census-t007-endstate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c44cf64f369a065f716f4475590cc8dbbafd23a6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-luna-closure",
+      "HEAD": "21afb419beeaf5f6982fcad163107fe66340ac60",
+      "branch": "refs/heads/r20/census-t007-luna-closure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "21afb419beeaf5f6982fcad163107fe66340ac60",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-newflows",
+      "HEAD": "a16c2d4eea5fa508cd75bc2ea677e5e906591931",
+      "branch": "refs/heads/r20/census-t007-newflows",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a16c2d4eea5fa508cd75bc2ea677e5e906591931",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007-sourcemodels",
+      "HEAD": "482aae2fc604bfa035c50eae78ef8fc8fa32a2b8",
+      "branch": "refs/heads/r20/census-t007-sourcemodels",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "482aae2fc604bfa035c50eae78ef8fc8fa32a2b8",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007a-shadowgroup",
+      "HEAD": "a2d3627f0d078182ca9884f3735b8f40b5070ed4",
+      "branch": "refs/heads/r20/census-t007a-shadowgroup",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a2d3627f0d078182ca9884f3735b8f40b5070ed4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007b-shadowinputs",
+      "HEAD": "9194e5176c3816de6f2c617a66fe636099a9fd1d",
+      "branch": "refs/heads/r20/census-t007b-shadowinputs",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9194e5176c3816de6f2c617a66fe636099a9fd1d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007c-tracegas",
+      "HEAD": "7c3d2875bc4ad7ec1df2ef311ed3ae3e74254369",
+      "branch": "refs/heads/r20/census-t007c-tracegas",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7c3d2875bc4ad7ec1df2ef311ed3ae3e74254369",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007d-expansionmetrics",
+      "HEAD": "8a9e92e3870ad8df3159646bfb5fa8157da5aef7",
+      "branch": "refs/heads/r20/census-t007d-expansionmetrics",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8a9e92e3870ad8df3159646bfb5fa8157da5aef7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007e-diagnosticplan",
+      "HEAD": "95c75a022d5462581c60035e87bcb7089da88675",
+      "branch": "refs/heads/r20/census-t007e-diagnosticplan",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "95c75a022d5462581c60035e87bcb7089da88675",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007f-wideinputs",
+      "HEAD": "47d731c2b07466dea02ca9b2ba5e34f7e93342a1",
+      "branch": "refs/heads/r20/census-t007f-wideinputs",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "47d731c2b07466dea02ca9b2ba5e34f7e93342a1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007g-fillsimlatency",
+      "HEAD": "4a0ba33766540b76445f1689725d7956412a0944",
+      "branch": "refs/heads/r20/census-t007g-fillsimlatency",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4a0ba33766540b76445f1689725d7956412a0944",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007h-offsetsurvival",
+      "HEAD": "4851ddff1ee52da9343e922875c26882805a43b1",
+      "branch": "refs/heads/r20/census-t007h-offsetsurvival",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4851ddff1ee52da9343e922875c26882805a43b1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007i-fillconcentration",
+      "HEAD": "5a0947ebac98e416ee87a75ac5dcda7d57db3309",
+      "branch": "refs/heads/r20/census-t007i-fillconcentration",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5a0947ebac98e416ee87a75ac5dcda7d57db3309",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007j-candidatecoverage",
+      "HEAD": "93d8f5a600486aefb833b88c92dd608b1c06bf29",
+      "branch": "refs/heads/r20/census-t007j-candidatecoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "93d8f5a600486aefb833b88c92dd608b1c06bf29",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007k-partialfees",
+      "HEAD": "374e944ac7c5f6c60a69abdd1940bbaf245cae4b",
+      "branch": "refs/heads/r20/census-t007k-partialfees",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "374e944ac7c5f6c60a69abdd1940bbaf245cae4b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007l-skipguards",
+      "HEAD": "c6a39cde8d5a9813d63b145601af3b7fa352a422",
+      "branch": "refs/heads/r20/census-t007l-skipguards",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c6a39cde8d5a9813d63b145601af3b7fa352a422",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007m-cleanupsignals",
+      "HEAD": "e962f3aa0610e306ba1f85691413022ab9417f83",
+      "branch": "refs/heads/r20/census-t007m-cleanupsignals",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e962f3aa0610e306ba1f85691413022ab9417f83",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007n-quoteversusfill",
+      "HEAD": "2bb5ff4721cfe7dcf129c0846e0be479a7a83b1f",
+      "branch": "refs/heads/r20/census-t007n-quoteversusfill",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2bb5ff4721cfe7dcf129c0846e0be479a7a83b1f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007o-poolcohorts",
+      "HEAD": "58034de57d01972ef641b55bd1e0fd28bb25c0fd",
+      "branch": "refs/heads/r20/census-t007o-poolcohorts",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "58034de57d01972ef641b55bd1e0fd28bb25c0fd",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007p-preplanattrition",
+      "HEAD": "2d7671bdc63dc063a3ccb0009e324b8c2875aaa6",
+      "branch": "refs/heads/r20/census-t007p-preplanattrition",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2d7671bdc63dc063a3ccb0009e324b8c2875aaa6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007q-windowrefresh",
+      "HEAD": "6596bbc51d9bba1704fc27be48bb837a94e8ac95",
+      "branch": "refs/heads/r20/census-t007q-windowrefresh",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6596bbc51d9bba1704fc27be48bb837a94e8ac95",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007r-opportunityarrival",
+      "HEAD": "a6d998f2da1816084e0751561b09e37fc299cd5f",
+      "branch": "refs/heads/r20/census-t007r-opportunityarrival",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a6d998f2da1816084e0751561b09e37fc299cd5f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007s-gasbudget",
+      "HEAD": "045b9b4d109ffadfde898ea860acbfd5215f6d82",
+      "branch": "refs/heads/r20/census-t007s-gasbudget",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cee43af5a9ee12074971213a52ad5b610352dd19",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007t-sameblockguards",
+      "HEAD": "67df7dce7c1fc597108c0eb5ebd3f75f9f5304ab",
+      "branch": "refs/heads/r20/census-t007t-sameblockguards",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "67df7dce7c1fc597108c0eb5ebd3f75f9f5304ab",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-attemptcost",
+      "HEAD": "396e482e04e1ec30a58a56ab378b0f2dfda8e2fa",
+      "branch": "refs/heads/r20/census-t008-attemptcost",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "396e482e04e1ec30a58a56ab378b0f2dfda8e2fa",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-baselinecapital",
+      "HEAD": "2a1d562f66a4ccca58b801c96a5eb18be5f1c6e2",
+      "branch": "refs/heads/r20/census-t008-baselinecapital",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2a1d562f66a4ccca58b801c96a5eb18be5f1c6e2",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-baselineclusters",
+      "HEAD": "a7cfd64cda3ae0105c27e23b154d7732e8a69655",
+      "branch": "refs/heads/r20/census-t008-baselineclusters",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a7cfd64cda3ae0105c27e23b154d7732e8a69655",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-baselinepaired",
+      "HEAD": "d2f5d142d170bd4c070fb7a144707e8538488de4",
+      "branch": "refs/heads/r20/census-t008-baselinepaired",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d2f5d142d170bd4c070fb7a144707e8538488de4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-callercontractmap",
+      "HEAD": "e6a6efd993f808f05bc71c585338d9539966497b",
+      "branch": "refs/heads/r20/census-t008-callercontractmap",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e6a6efd993f808f05bc71c585338d9539966497b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-cashunknownledger",
+      "HEAD": "5f92b41308659b7cda2d319101cb6875dbdd17ea",
+      "branch": "refs/heads/r20/census-t008-cashunknownledger",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5f92b41308659b7cda2d319101cb6875dbdd17ea",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-cohortreach",
+      "HEAD": "3852671c97b5e83be6ab6666f6624684c2e300b0",
+      "branch": "refs/heads/r20/census-t008-offline-cohortreach",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3852671c97b5e83be6ab6666f6624684c2e300b0",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-config-luna",
+      "HEAD": "8e34a78a70cc674284760a38b3d827ad0a5dcbe5",
+      "branch": "refs/heads/r20/census-t008-config-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8e34a78a70cc674284760a38b3d827ad0a5dcbe5",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-costheadroom",
+      "HEAD": "aed13c710dbb050aa51e9652052f8dcb0a843651",
+      "branch": "refs/heads/r20/census-t008-offline-costheadroom",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "aed13c710dbb050aa51e9652052f8dcb0a843651",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-coverage",
+      "HEAD": "ae4625425014284a5beeca20aab49839b5adb0e9",
+      "branch": "refs/heads/r20/census-t008-offline-coverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ae4625425014284a5beeca20aab49839b5adb0e9",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-crosssize",
+      "HEAD": "1942d748c7ccd53bd7872ac7377ae3bd24f8bb10",
+      "branch": "refs/heads/r20/census-t008-offline-crosssize",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1942d748c7ccd53bd7872ac7377ae3bd24f8bb10",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-cyclecashrobustness",
+      "HEAD": "22fe362b0997b401c47f5f5e460f57979997e96d",
+      "branch": "refs/heads/r20/census-t008-cyclecashrobustness",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fe0aa9a0ba7d47381d7dd6f3c07fe31d62060c42",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-cyclefeatures",
+      "HEAD": "58ef24929bcd47fd2dd5dff67bed892dcf6a3802",
+      "branch": "refs/heads/r20/census-t008-cyclefeatures",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "58ef24929bcd47fd2dd5dff67bed892dcf6a3802",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-desert",
+      "HEAD": "8c891cfcc720d144d07b9b3741b8b9560c02ff7f",
+      "branch": "refs/heads/r20/census-t008-offline-desert",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d4190dc6829f34a90410190fc64d0a64bb992fe3",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-feeparameters",
+      "HEAD": "1169b3a627ce7c93ce5d1069cc82e8d35917e49a",
+      "branch": "refs/heads/r20/census-t008-feeparameters",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1169b3a627ce7c93ce5d1069cc82e8d35917e49a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-finitebounds",
+      "HEAD": "85dac9f605a1ed0a997cd615eec4c0adcc493012",
+      "branch": "refs/heads/r20/census-t008-finitebounds",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "85dac9f605a1ed0a997cd615eec4c0adcc493012",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-focusedinputs",
+      "HEAD": "2145d9f9de1bf0a37ae845852e1ce8fd535cc2d1",
+      "branch": "refs/heads/r20/census-t008-focusedinputs",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2145d9f9de1bf0a37ae845852e1ce8fd535cc2d1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-forwardadmission",
+      "HEAD": "9cfca377c7fac9ecbd58eeb808c42784784f4382",
+      "branch": "refs/heads/r20/census-t008-forwardadmission",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": null,
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-forwardmetrics",
+      "HEAD": "5bee0ffea61b203f1435d53f906ddc62837bc6d3",
+      "branch": "refs/heads/r20/census-t008-forwardmetrics",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d95cdf60bc5156e3ee8459e48a7653ee9f8fdc98",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-forwardpackets",
+      "HEAD": "9f6e9f06d422e8c54b230461eb76928e1ad0496f",
+      "branch": "refs/heads/r20/census-t008-forwardpackets",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9f6e9f06d422e8c54b230461eb76928e1ad0496f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-fullparallelfrontier",
+      "HEAD": "1b92c2e79c267dff58f04366f733d75b1e00b870",
+      "branch": "refs/heads/r20/census-t008-fullparallelfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1b92c2e79c267dff58f04366f733d75b1e00b870",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-guardgeometry",
+      "HEAD": "432550b272f530e116dd1abae8001ed88fa58ad2",
+      "branch": "refs/heads/r20/census-t008-guardgeometry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "432550b272f530e116dd1abae8001ed88fa58ad2",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-incumbentdiversity",
+      "HEAD": "cf400e3aae00d13f8c6ce1357293b56a44789de4",
+      "branch": "refs/heads/r20/census-t008-incumbentdiversity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cf400e3aae00d13f8c6ce1357293b56a44789de4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-inputclosure",
+      "HEAD": "154b48763af0d69445a54109f84426a9ea0c1e39",
+      "branch": "refs/heads/r20/census-t008-inputclosure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "154b48763af0d69445a54109f84426a9ea0c1e39",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-lowcohorttopology",
+      "HEAD": "8ccf19b66e2d8c7c24e1a8aa3f91b52f2d926957",
+      "branch": "refs/heads/r20/census-t008-lowcohorttopology",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8ccf19b66e2d8c7c24e1a8aa3f91b52f2d926957",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-lowtailconcentration",
+      "HEAD": "5e6d16b2975ca0bc6ac08c6279b58bef8ec27cad",
+      "branch": "refs/heads/r20/census-t008-lowtailconcentration",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5e6d16b2975ca0bc6ac08c6279b58bef8ec27cad",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-lstproof",
+      "HEAD": "221412028db94f32679ad8ff7c07e18169b944de",
+      "branch": "refs/heads/r20/census-t008-lstproof",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "221412028db94f32679ad8ff7c07e18169b944de",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-metadatagapfrontier",
+      "HEAD": "7cf6710213a7ef9c42c52704b7b2a4de2dae8cf0",
+      "branch": "refs/heads/r20/census-t008-metadatagapfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7cf6710213a7ef9c42c52704b7b2a4de2dae8cf0",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-nearstate",
+      "HEAD": "2cf3302904185190b2293507a12ec75bfcd0e88b",
+      "branch": "refs/heads/r20/census-t008-nearstate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2cf3302904185190b2293507a12ec75bfcd0e88b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-offlineexperimentmanifest",
+      "HEAD": "5e1393700570afada30295d615cb707ae9035cd3",
+      "branch": "refs/heads/r20/census-t008-offlineexperimentmanifest",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5e1393700570afada30295d615cb707ae9035cd3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-poolcontext",
+      "HEAD": "041737eaa2a44c0bd7ff18ec8abe34d4f158098e",
+      "branch": "refs/heads/r20/census-t008-poolcontext",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "041737eaa2a44c0bd7ff18ec8abe34d4f158098e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-reach",
+      "HEAD": "cff2d3bf0d5d83fa7401aec7208e54c107eec730",
+      "branch": "refs/heads/r20/census-t008-offline-reach",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cff2d3bf0d5d83fa7401aec7208e54c107eec730",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-recurrence",
+      "HEAD": "b2f50a8f511e06577dd83c472d9495c96e2dd636",
+      "branch": "refs/heads/r20/census-t008-offline-recurrence",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b2f50a8f511e06577dd83c472d9495c96e2dd636",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-residualdirection",
+      "HEAD": "3ada35a9e27c5772c2a2855f3b2bb47ad7c183d6",
+      "branch": "refs/heads/r20/census-t008-residualdirection",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3ada35a9e27c5772c2a2855f3b2bb47ad7c183d6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-residualepisodes",
+      "HEAD": "c34b7146740be75bafe5f2d6f0e5cb027e2b1c46",
+      "branch": "refs/heads/r20/census-t008-residualepisodes",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c34b7146740be75bafe5f2d6f0e5cb027e2b1c46",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-residualspot",
+      "HEAD": "d98dd14ac796c464689ee977c8b5b2a34c9dd322",
+      "branch": "refs/heads/r20/census-t008-offline-residualspot",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d98dd14ac796c464689ee977c8b5b2a34c9dd322",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-residualtaxbudget",
+      "HEAD": "1722f3f913e19db2fd15e760da60f4b8503f4e20",
+      "branch": "refs/heads/r20/census-t008-residualtaxbudget",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1722f3f913e19db2fd15e760da60f4b8503f4e20",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-samplemissingness",
+      "HEAD": "550de4f1af657f844efa1badf837facf74b568a3",
+      "branch": "refs/heads/r20/census-t008-samplemissingness",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "550de4f1af657f844efa1badf837facf74b568a3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-sparsepairdossiers",
+      "HEAD": "07f82c3f7d9461e5f752c1b0cd8651304becdad4",
+      "branch": "refs/heads/r20/census-t008-sparsepairdossiers",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c06488eb04d028c96dc53af037265da2159e70a0",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-sparsepairlogcoverage",
+      "HEAD": "79d9e04bde58ed6c52ac59e53f2586a70ffab619",
+      "branch": "refs/heads/r20/census-t008-sparsepairlogcoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f88087c8475e439051d3fad5f610283d02017f66",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-sparsepairtaxkeys",
+      "HEAD": "259f0dbb3e602ed05988d4df18f6665e65ef0baa",
+      "branch": "refs/heads/r20/census-t008-sparsepairtaxkeys",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "259f0dbb3e602ed05988d4df18f6665e65ef0baa",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-statealternatives",
+      "HEAD": "a751926dff927296582a81f2ed2a531169a68abf",
+      "branch": "refs/heads/r20/census-t008-statealternatives",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a751926dff927296582a81f2ed2a531169a68abf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-tri3inputfrontier",
+      "HEAD": "1be165e16e2428c2c1cbe3d3d9aed2334e159acf",
+      "branch": "refs/heads/r20/census-t008-tri3inputfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1be165e16e2428c2c1cbe3d3d9aed2334e159acf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-trialvariants",
+      "HEAD": "7d363a610da57b35cbf5936e4a700da3712f18a1",
+      "branch": "refs/heads/r20/census-t008-trialvariants",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7d363a610da57b35cbf5936e4a700da3712f18a1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-wholecycleinventory",
+      "HEAD": "0b1efbe8cb14fd5cc4384510038dbd2d5b199428",
+      "branch": "refs/heads/r20/census-t008-wholecycleinventory",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0b1efbe8cb14fd5cc4384510038dbd2d5b199428",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-access",
+      "HEAD": "9c3182b7ef5a924aa29e72a3d5c0ec7e11b1bef4",
+      "branch": "refs/heads/r20/census-t009-access",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9c3182b7ef5a924aa29e72a3d5c0ec7e11b1bef4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-compilerclosure-luna",
+      "HEAD": "39b8603250621e704e85af95de65cfff34dbb98e",
+      "branch": "refs/heads/r20/census-t009-compilerclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "39b8603250621e704e85af95de65cfff34dbb98e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-currentwindowfollow-luna",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-currentwindowfollow-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-evidenceclosure-luna",
+      "HEAD": "b099adba859af37115955a02a6967e10263b0c44",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b099adba859af37115955a02a6967e10263b0c44",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-evidenceclosure-luna2",
+      "HEAD": "6bcb39f2c6e7b95dff956ea0ba3ed66a5573c4a1",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure-luna2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6bcb39f2c6e7b95dff956ea0ba3ed66a5573c4a1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-feedregimeclosure-luna",
+      "HEAD": "dc43732fbca2abca3913c7bcb6ad77762c3a20ea",
+      "branch": "refs/heads/r20/census-t009-feedregimeclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "dc43732fbca2abca3913c7bcb6ad77762c3a20ea",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-finalev-luna",
+      "HEAD": "9827338369d97a8b2c9fc9e6aad7f95a0046e01b",
+      "branch": "refs/heads/r20/census-t009-finalev-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9827338369d97a8b2c9fc9e6aad7f95a0046e01b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-forwardquoteclosure-luna",
+      "HEAD": "803069930f08aef21aceec508bf196fa4052eb79",
+      "branch": "refs/heads/r20/census-t009-forwardquoteclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "803069930f08aef21aceec508bf196fa4052eb79",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-freshness",
+      "HEAD": "1d36c404ce21e38c01c86d3caeddd1c6216d56fc",
+      "branch": "refs/heads/r20/census-t009-freshness",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1d36c404ce21e38c01c86d3caeddd1c6216d56fc",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-keccak-luna",
+      "HEAD": "9cb35c6c452c5b0ed6f3f7f217fb9e1914c10f1e",
+      "branch": "refs/heads/r20/census-t009-keccak-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9cb35c6c452c5b0ed6f3f7f217fb9e1914c10f1e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-liquidity",
+      "HEAD": "f1a8d7c80ad5968dcf6128376420613843c275f0",
+      "branch": "refs/heads/r20/census-t009-liquidity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f1a8d7c80ad5968dcf6128376420613843c275f0",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-luna-shadowfill",
+      "HEAD": "3cbb012b07b991807adb01553ab5cf497960c1dc",
+      "branch": "refs/heads/r20/census-t009-luna-shadowfill",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3cbb012b07b991807adb01553ab5cf497960c1dc",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-monitor-clockfix",
+      "HEAD": "df00918439357e5bb465c7d31271382cbb478037",
+      "branch": "refs/heads/r20/census-t009-monitor-clockfix",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "df00918439357e5bb465c7d31271382cbb478037",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-monitor-luna",
+      "HEAD": "e6638ff945a5b289ef820596299655b61d640679",
+      "branch": "refs/heads/r20/census-t009monitor-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e6638ff945a5b289ef820596299655b61d640679",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nativeproof-luna",
+      "HEAD": "860aa1167707f0c2aacf5425d92327b8782740a9",
+      "branch": "refs/heads/r20/census-t009-nativeproof-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "860aa1167707f0c2aacf5425d92327b8782740a9",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-newwindowclosure-luna",
+      "HEAD": "5a34f01c51bc9148239c2eb44905d04ec6a5930e",
+      "branch": "refs/heads/r20/census-t009-newwindowclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5a34f01c51bc9148239c2eb44905d04ec6a5930e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna",
+      "HEAD": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
+      "branch": "refs/heads/r20/census-t009-nodeactivate-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodepairedcapture",
+      "HEAD": "4efba8a53f140c361a5504b56d965e9d3132b764",
+      "branch": "refs/heads/r20/census-t009-nodepairedcapture",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4efba8a53f140c361a5504b56d965e9d3132b764",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodepairedremnant",
+      "HEAD": "95a1be0256716999479e67b8a8c0ad4b685c382c",
+      "branch": "refs/heads/r20/census-t009-nodepairedremnant",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "95a1be0256716999479e67b8a8c0ad4b685c382c",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-orderdomainclosure-luna",
+      "HEAD": "850c08663f4ade0999c7e2909b43e835696dce25",
+      "branch": "refs/heads/r20/census-t009-orderdomainclosure-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "850c08663f4ade0999c7e2909b43e835696dce25",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-orderdomainclosure-luna2",
+      "HEAD": "892a51c9df636e62dc0dd6d5564bc38389ad2325",
+      "branch": "refs/heads/r20/census-t009-orderdomainclosure-luna2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "892a51c9df636e62dc0dd6d5564bc38389ad2325",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-ownerbudget-luna",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-ownerbudget-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-terminalev-luna1",
+      "HEAD": "4c0c7849ac690e5120b1993fed86c73d42a6d768",
+      "branch": "refs/heads/r20/census-t009-terminalev-luna1",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4c0c7849ac690e5120b1993fed86c73d42a6d768",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxauctioncurve",
+      "HEAD": "5c63308bc67b65020b6a3a7ffb84fd8ef4af58d1",
+      "branch": "refs/heads/r20/census-t009-uniswapxauctioncurve",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5c63308bc67b65020b6a3a7ffb84fd8ef4af58d1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcachecause",
+      "HEAD": "d01d17aa20868e7a23b7ed521955e70ae4b1efda",
+      "branch": "refs/heads/r20/census-t009-uniswapxcachecause",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d01d17aa20868e7a23b7ed521955e70ae4b1efda",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcallbackaccounting",
+      "HEAD": "8a83d38d9a350ded74c6801eab4afb58642a73e7",
+      "branch": "refs/heads/r20/census-t009-uniswapxcallbackaccounting",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8a83d38d9a350ded74c6801eab4afb58642a73e7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcallbackplan",
+      "HEAD": "38c200b532b5978b0b9a42b8db44fab103330a74",
+      "branch": "refs/heads/r20/census-t009-uniswapxcallbackplan",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "38c200b532b5978b0b9a42b8db44fab103330a74",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxdecode",
+      "HEAD": "1de6a3b756230cf45330c6b2d7e7b8154110d4f4",
+      "branch": "refs/heads/r20/census-t009-uniswapxdecode",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1de6a3b756230cf45330c6b2d7e7b8154110d4f4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfillledger",
+      "HEAD": "d6806607a1f8801d2c2329d2766b3a675d1263d3",
+      "branch": "refs/heads/r20/census-t009-uniswapxfillledger",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d6806607a1f8801d2c2329d2766b3a675d1263d3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfillvenues",
+      "HEAD": "5c656d21f8e710ca1463ed658edf0e99895c1b66",
+      "branch": "refs/heads/r20/census-t009-uniswapxfillvenues",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "80ffe3f98f5ec2ae3427d1df289ce4f3b08c06be",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxforwardeval",
+      "HEAD": "d91a3b04fa19d97eaac4f7ec180d80e7441cbe6e",
+      "branch": "refs/heads/r20/census-t009-uniswapxforwardeval",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d91a3b04fa19d97eaac4f7ec180d80e7441cbe6e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfreshammplan",
+      "HEAD": "854f72f6a6f622e34d36a260ff15419e76f9b889",
+      "branch": "refs/heads/r20/census-t009-uniswapxfreshammplan",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "854f72f6a6f622e34d36a260ff15419e76f9b889",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfreshchronology",
+      "HEAD": "b4171c97382f96a10dbf96504c31b1d7f111534b",
+      "branch": "refs/heads/r20/census-t009-uniswapxfreshchronology",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b4171c97382f96a10dbf96504c31b1d7f111534b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfresheligiblecoverage",
+      "HEAD": "5c96d1cfb3b150ee58129f4f762534a55d0bdcab",
+      "branch": "refs/heads/r20/census-t009-uniswapxfresheligiblecoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5c96d1cfb3b150ee58129f4f762534a55d0bdcab",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfreshtaxsupport",
+      "HEAD": "8afd5e1c29ed230fc78860d470e4c56589290ef5",
+      "branch": "refs/heads/r20/census-t009-uniswapxfreshtaxsupport",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8afd5e1c29ed230fc78860d470e4c56589290ef5",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxgasfrontier",
+      "HEAD": "b5b875aaafa5e61613165633ca14e9ecc0c8a986",
+      "branch": "refs/heads/r20/census-t009-uniswapxgasfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b5b875aaafa5e61613165633ca14e9ecc0c8a986",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxnativefunding",
+      "HEAD": "d8fda75174ad88a4b04b6c15fd4f42c2ca056ef1",
+      "branch": "refs/heads/r20/census-t009-uniswapxnativefunding",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d8fda75174ad88a4b04b6c15fd4f42c2ca056ef1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxnoncegate",
+      "HEAD": "c881d94012157d6b1f76796023536cc7959df7bd",
+      "branch": "refs/heads/r20/census-t009-uniswapxnoncegate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c881d94012157d6b1f76796023536cc7959df7bd",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxprospective",
+      "HEAD": "5ef8f08d13c4bbbeb7ac575ab736959a55d84b89",
+      "branch": "refs/heads/r20/census-t009-uniswapxprospective",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5ef8f08d13c4bbbeb7ac575ab736959a55d84b89",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxquotemap",
+      "HEAD": "06f9cd9626b03d7e0a84f2945c90d654d92a0053",
+      "branch": "refs/heads/r20/census-t009-uniswapxquotemap",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ffef9a37213e31ca3c44f43a43f4894ab24729fd",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxquoter",
+      "HEAD": "119de454c475331ab9d42dc253f89da8d784c27d",
+      "branch": "refs/heads/r20/census-t009-uniswapxquoter",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "119de454c475331ab9d42dc253f89da8d784c27d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxquoterattest",
+      "HEAD": "eff6fc7a7a1b3cce7ace38141b45834cd23b1830",
+      "branch": "refs/heads/r20/census-t009-uniswapxquoterattest",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "eff6fc7a7a1b3cce7ace38141b45834cd23b1830",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxreceipts",
+      "HEAD": "0b9311ca61e7ec9b712c4d04f05d7b125bef9b68",
+      "branch": "refs/heads/r20/census-t009-uniswapxreceipts",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0b9311ca61e7ec9b712c4d04f05d7b125bef9b68",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxsingleleg",
+      "HEAD": "ce6597a95c3980fa2e0533bca9fdf8fb940a24cf",
+      "branch": "refs/heads/r20/census-t009-uniswapxsingleleg",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ce6597a95c3980fa2e0533bca9fdf8fb940a24cf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxtickladder",
+      "HEAD": "131f1fa4d05b005a73ff3ed09d6cfd4eb284acf5",
+      "branch": "refs/heads/r20/census-t009-uniswapxtickladder",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "131f1fa4d05b005a73ff3ed09d6cfd4eb284acf5",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxtwohop",
+      "HEAD": "bc1684a35ff3676ae3b3e71114ee0a8311215f08",
+      "branch": "refs/heads/r20/census-t009-uniswapxtwohop",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "bc1684a35ff3676ae3b3e71114ee0a8311215f08",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxvisibility",
+      "HEAD": "344bbf6f6f0c8eebefc369becb0f6d04c871efca",
+      "branch": "refs/heads/r20/census-t009-uniswapxvisibility",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "344bbf6f6f0c8eebefc369becb0f6d04c871efca",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxwethproxy",
+      "HEAD": "12621b96cbc01b216ee65148b518ced2826878ff",
+      "branch": "refs/heads/r20/census-t009-uniswapxwethproxy",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "12621b96cbc01b216ee65148b518ced2826878ff",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxwindowfinal",
+      "HEAD": "bb3bec4c23f8cd4c56d98c34cee4d912ff8f8659",
+      "branch": "refs/heads/r20/census-t009-uniswapxwindowfinal",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "bb3bec4c23f8cd4c56d98c34cee4d912ff8f8659",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-actualtickcoverage",
+      "HEAD": "59674e449ed86925de199906b7dd0a8a31d25952",
+      "branch": "refs/heads/r20/census-t010-actualtickcoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "59674e449ed86925de199906b7dd0a8a31d25952",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-censusdiskdiscipline",
+      "HEAD": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "branch": "refs/heads/r20/census-diskdiscipline",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-coherent",
+      "HEAD": "0fe70cf5a95313386b79c765e27e47a101a91a37",
+      "branch": "refs/heads/r20/census-t010-coherent",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0fe70cf5a95313386b79c765e27e47a101a91a37",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-feedzero",
+      "HEAD": "7060b94aef3809b34aee9b4f8684fb46aa85a348",
+      "branch": "refs/heads/r20/census-feedzero-20261008",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7060b94aef3809b34aee9b4f8684fb46aa85a348",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-fillcashflows",
+      "HEAD": "a45024914ff49d61fafd699644f63745c5f4fc4b",
+      "branch": "refs/heads/r20/census-t010-fillcashflows",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a45024914ff49d61fafd699644f63745c5f4fc4b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-forkabiboundary",
+      "HEAD": "3bb9fc02500a7efadf5ccdaf6f7f072644373353",
+      "branch": "refs/heads/r20/census-t010-forkabiboundary",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3bb9fc02500a7efadf5ccdaf6f7f072644373353",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-live-marker-bridge-luna",
+      "HEAD": "4546ccf294387c9828a850b2f1d38720d9d83b88",
+      "branch": "refs/heads/r20/census-t010-live-marker-bridge-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4546ccf294387c9828a850b2f1d38720d9d83b88",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-longerwindow-prepare-luna",
+      "HEAD": "3dae9f9be8962401f0e48c60a2d0f18009d079ce",
+      "branch": "refs/heads/r20/census-t010-longerwindow-prepare-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3dae9f9be8962401f0e48c60a2d0f18009d079ce",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-nodeonlygate",
+      "HEAD": "7ae45889198b154f52410bb8c6165197387a9c1f",
+      "branch": "refs/heads/r20/census-nodeonly-gate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7ae45889198b154f52410bb8c6165197387a9c1f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-nodeonlygate_retry",
+      "HEAD": "5cf0e400e3d3374df4db5dd7af9040d0d2952c0e",
+      "branch": "refs/heads/r20/census-nodeonly-gate-attempt2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5cf0e400e3d3374df4db5dd7af9040d0d2952c0e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-nodewindowtiming",
+      "HEAD": "a0d4ee5e7772ff1c0071db7612b701389f357081",
+      "branch": "refs/heads/r20/census-t010-nodewindowtiming",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a0d4ee5e7772ff1c0071db7612b701389f357081",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-p4preclose",
+      "HEAD": "c377dd94cac3c2452eb40e7afad42b3f57b87b86",
+      "branch": "refs/heads/r20/census-p4-preclose",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c377dd94cac3c2452eb40e7afad42b3f57b87b86",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-postdecayeligibility",
+      "HEAD": "3d9b2e7baa7b95287b21c866bde644cf6c363d03",
+      "branch": "refs/heads/r20/census-t010-postdecayeligibility",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3d9b2e7baa7b95287b21c866bde644cf6c363d03",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-ramsesswapclosure",
+      "HEAD": "11170027455d9af9ca221f220425b37b4d52ec80",
+      "branch": "refs/heads/r20/census-t010-ramsesswapclosure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "11170027455d9af9ca221f220425b37b4d52ec80",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-ramsestriclosure",
+      "HEAD": "cb18485f93c1751285e0bb4c4a75b1ddae3865dd",
+      "branch": "refs/heads/r20/census-t010-ramsestriclosure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cb18485f93c1751285e0bb4c4a75b1ddae3865dd",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-runtimebinding-luna",
+      "HEAD": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "branch": "refs/heads/r20/census-t010-runtimebinding-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-runtimeguard-prepare1-luna",
+      "HEAD": "17a556d66a8631d4b5e243de8093671042fca591",
+      "branch": "refs/heads/r20/census-t010-runtimeguard-prepare1-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "17a556d66a8631d4b5e243de8093671042fca591",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-runtimequeue-prepare1-luna",
+      "HEAD": "7f5db5f32e70acfc1b9e5aedf6b27fc0e5f49c26",
+      "branch": "refs/heads/r20/census-t010-runtimequeue-prepare1-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7f5db5f32e70acfc1b9e5aedf6b27fc0e5f49c26",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-runtimequeue-prepare2-luna",
+      "HEAD": "afc0fec2bf6ebf447f45785f2ab719ec2a5f3496",
+      "branch": "refs/heads/r20/census-t010-runtimequeue-prepare2-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "afc0fec2bf6ebf447f45785f2ab719ec2a5f3496",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-standardcoverage",
+      "HEAD": "1de0f05780a69b81e2a363cd98f128e73856ed79",
+      "branch": "refs/heads/r20/census-t010-standardcoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1de0f05780a69b81e2a363cd98f128e73856ed79",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007activateprep",
+      "HEAD": "a48c95ae8f049df13fff6b17b0591d0945bf0198",
+      "branch": "refs/heads/r20/census-t007activateprep",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a48c95ae8f049df13fff6b17b0591d0945bf0198",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007netmetrics",
+      "HEAD": "1f1d6c24f2358f2bbc48573fc5d93b8c30620f2b",
+      "branch": "refs/heads/r20/census-t007-netmetrics",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": null,
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007nodepacket",
+      "HEAD": "a9f3d11931950bbf6893838346ae84ec754fb13b",
+      "branch": "refs/heads/r20/census-t007nodepacket",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a9f3d11931950bbf6893838346ae84ec754fb13b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007preflight",
+      "HEAD": "34e09a07802b3917e0eafd7daf766856eaa75035",
+      "branch": "refs/heads/r20/census-t007-preflight",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "34e09a07802b3917e0eafd7daf766856eaa75035",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007readybind",
+      "HEAD": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "branch": "refs/heads/r20/census-t007readybind",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007shadowintegration",
+      "HEAD": "1edecef478124d37e271213a38cf82656a95b3e9",
+      "branch": "refs/heads/r20/census-t007-shadowintegration",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1edecef478124d37e271213a38cf82656a95b3e9",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007shadowprep",
+      "HEAD": "6a77702311378ed2f90939d738984005d8e91a91",
+      "branch": "refs/heads/r20/census-t007-shadowprep",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6a77702311378ed2f90939d738984005d8e91a91",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007stageprepare",
+      "HEAD": "305a71db5948583c1b63e9c061ec188625f6038e",
+      "branch": "refs/heads/r20/census-t007-stage-prepare",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "305a71db5948583c1b63e9c061ec188625f6038e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007stageprepare_retry",
+      "HEAD": "24ce57c8e8d1d10667287d242c99fc1d99df3a94",
+      "branch": "refs/heads/r20/census-t007stageprepare-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "24ce57c8e8d1d10667287d242c99fc1d99df3a94",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007stopidentity",
+      "HEAD": "f8750702d8ee703e60165464b80d97e4b4940d6f",
+      "branch": "refs/heads/r20/census-t007stopidentity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f8750702d8ee703e60165464b80d97e4b4940d6f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008competitionrank",
+      "HEAD": "93909f0038e27ae275e6abaa2326c3bed7976ac6",
+      "branch": "refs/heads/r20/census-t008competitionrank",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "93909f0038e27ae275e6abaa2326c3bed7976ac6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008configaudit",
+      "HEAD": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "branch": "refs/heads/r20/census-t008configaudit",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "09ee61dc24b47372ec46d1a281f2d3101ee37ca6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentcoverage",
+      "HEAD": "2d90a44a55aa798ca936c75c73b86c60d21f12ae",
+      "branch": "refs/heads/r20/census-t008-current-coverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2d90a44a55aa798ca936c75c73b86c60d21f12ae",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentdesert",
+      "HEAD": "6a5f45ed48c2969e82ed3eea39284baf310b0816",
+      "branch": "refs/heads/r20/census-t008-current-desert",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6a5f45ed48c2969e82ed3eea39284baf310b0816",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentdesert_retry",
+      "HEAD": "2627e1702d45773cf658f3390c506b4db3d97e5d",
+      "branch": "refs/heads/r20/census-t008-desert-attempt2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2627e1702d45773cf658f3390c506b4db3d97e5d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentreach",
+      "HEAD": "76009c3131ed186fa08eeb4efda2f6c3dc64c971",
+      "branch": "refs/heads/r20/census-t008-current-reach",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "76009c3131ed186fa08eeb4efda2f6c3dc64c971",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentreach_retry",
+      "HEAD": "d8453e1704942497e99ebcf1651ff233fea7e9f7",
+      "branch": "refs/heads/r20/census-t008currentreach-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d8453e1704942497e99ebcf1651ff233fea7e9f7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008liveconfig",
+      "HEAD": "5f1e310bbffbf9980114ff5f8927d42f46dd6b6e",
+      "branch": "refs/heads/r20/census-t008liveconfig",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5f1e310bbffbf9980114ff5f8927d42f46dd6b6e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008restore_current",
+      "HEAD": "3c7eae6e54e48ccda3ecd213bb8c1e303e90bdc2",
+      "branch": "refs/heads/r20/census-t008-restore-current",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3c7eae6e54e48ccda3ecd213bb8c1e303e90bdc2",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008shadow_current",
+      "HEAD": "98dd312d586a30aa07801812613516f5b44e32cf",
+      "branch": "refs/heads/r20/census-t008-shadow-current",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "98dd312d586a30aa07801812613516f5b44e32cf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008shadow_retry",
+      "HEAD": "a3d36ebad4aa3fbd5e205516172925fa64307000",
+      "branch": "refs/heads/r20/census-t008-shadow-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "98dd312d586a30aa07801812613516f5b44e32cf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008targetaudit",
+      "HEAD": "93909f0038e27ae275e6abaa2326c3bed7976ac6",
+      "branch": "refs/heads/r20/census-t008targetaudit",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "93909f0038e27ae275e6abaa2326c3bed7976ac6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008targets_current",
+      "HEAD": "ae7c905e5cd25d3722836ba62aa939e730f6f832",
+      "branch": "refs/heads/r20/census-t008-targets-current",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ae7c905e5cd25d3722836ba62aa939e730f6f832",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008targets_retry",
+      "HEAD": "ce47e4d50675ae8648f00e63a3f8eabee9ed98f5",
+      "branch": "refs/heads/r20/census-t008-targets-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ce47e4d50675ae8648f00e63a3f8eabee9ed98f5",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009callbackconcrete",
+      "HEAD": "38c200b532b5978b0b9a42b8db44fab103330a74",
+      "branch": "refs/heads/r20/census-t009-callbackconcrete",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "38c200b532b5978b0b9a42b8db44fab103330a74",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009callbackconcrete_corrected",
+      "HEAD": "6239ed25b0b7939639e27d3c845e52780e1e04db",
+      "branch": "refs/heads/r20/census-t009-callbackconcrete-corrected",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6239ed25b0b7939639e27d3c845e52780e1e04db",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009callbackconcrete_retry",
+      "HEAD": "c3d9dcc20dd56f5f26d05cff95dbe47805695baf",
+      "branch": "refs/heads/r20/census-t009-callbackconcrete-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c3d9dcc20dd56f5f26d05cff95dbe47805695baf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009compilerproof",
+      "HEAD": "c97dfa187b884175d78fc9e2e6ead96352b68058",
+      "branch": "refs/heads/r20/census-t009-compilerproof",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c97dfa187b884175d78fc9e2e6ead96352b68058",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009compilerproof_corrected",
+      "HEAD": "aed8a030ac28cb6f4a471c85ad43a2eda02338ea",
+      "branch": "refs/heads/r20/census-t009-compilerproof-corrected",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "aed8a030ac28cb6f4a471c85ad43a2eda02338ea",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009compilerproof_retry",
+      "HEAD": "e0576fd886155a0ee94e6f00a481c6d49c34c282",
+      "branch": "refs/heads/r20/census-t009-compilerproof-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009currentwindowfollow",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-currentwindow-follow",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009currentwindowfollow_retry",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-currentwindow-follow-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009domainforwardintegrate",
+      "HEAD": "7205e802e6f0736095ce650663230205b07c4370",
+      "branch": "refs/heads/r20/census-t009-domainforwardintegrate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7205e802e6f0736095ce650663230205b07c4370",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009evidenceclosure",
+      "HEAD": "a5ee6b7f3bbb3e343d07a235c2a07f88e30c69fb",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure",
+      "status_short": "?? evidence/test_run_artifacts/run_1791500447_58872/\n?? pytest_basetemp/\n",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009evidenceclosure_retry",
+      "HEAD": "2ac97449aa84ab51399ed05ad31951b890f9893d",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure-retry",
+      "status_short": "?? pytest_basetemp_r2/\n",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009feedregime_closure",
+      "HEAD": "7d8ef5e67002c50da8cca6f1c7f1888c4997f64e",
+      "branch": "refs/heads/r20/census-t009-feedregime-closure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7d8ef5e67002c50da8cca6f1c7f1888c4997f64e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009feedregime_closure_retry",
+      "HEAD": "cdd28ee3b2bf0e1d679781cb845bd1d0f0febb17",
+      "branch": "refs/heads/r20/census-t009-feedregime-closure-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "cdd28ee3b2bf0e1d679781cb845bd1d0f0febb17",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009filltiming",
+      "HEAD": "a0df8886be93bb272b96004c8760309172817928",
+      "branch": "refs/heads/r20/census-t009-filltiming",
+      "status_short": "?? evidence/test_run_artifacts/run_1791510240_10176/\n",
+      "status_exit": 0,
+      "cached_origin_sha": "a0df8886be93bb272b96004c8760309172817928",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009filltiming_retry",
+      "HEAD": "6b0b0a7a688d15ea7fff5e66fd1b1dfb1a3b1634",
+      "branch": "refs/heads/r20/census-t009-filltiming-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6b0b0a7a688d15ea7fff5e66fd1b1dfb1a3b1634",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009finalev",
+      "HEAD": "f834f17dfb0ce21c5bb3fd57ac56b22cf71564b7",
+      "branch": "refs/heads/r20/census-t009finalev",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9dd138525fa676d12092cba8a284148c4f4f8bde",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009finalpipeline_integrate",
+      "HEAD": "9876525dbeaaeefcd7fbaffba995c400e44c28ff",
+      "branch": "refs/heads/r20/census-t009-finalpipeline-integrate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9876525dbeaaeefcd7fbaffba995c400e44c28ff",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009forwardquote",
+      "HEAD": "634e9c875affb273ab9244d97d63d0189ae9f639",
+      "branch": "refs/heads/r20/census-t009-forwardquote",
+      "status_short": "?? build/\n",
+      "status_exit": 0,
+      "cached_origin_sha": "634e9c875affb273ab9244d97d63d0189ae9f639",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009forwardquote_retry",
+      "HEAD": "438a6a95c45ff7b7467d4f9c5f4a4f644debe4cf",
+      "branch": "refs/heads/r20/census-t009-forwardquote-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "438a6a95c45ff7b7467d4f9c5f4a4f644debe4cf",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009fullpipeline",
+      "HEAD": "781c0f8f5e3a00720fb91b7b6718aa68fd93ae2a",
+      "branch": "refs/heads/r20/census-t009-fullpipeline",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "781c0f8f5e3a00720fb91b7b6718aa68fd93ae2a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009fullpipeline_retry",
+      "HEAD": "7d8ef5e67002c50da8cca6f1c7f1888c4997f64e",
+      "branch": "refs/heads/r20/census-t009-fullpipeline-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7d8ef5e67002c50da8cca6f1c7f1888c4997f64e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009fulltiming_integrate",
+      "HEAD": "4402ae1920512354b14cce82c02de204b273afeb",
+      "branch": "refs/heads/r20/census-t009-fulltiming-integrate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4402ae1920512354b14cce82c02de204b273afeb",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009inputcapture",
+      "HEAD": "f314739ef98cc261a5e76307071c5c9a430d27e3",
+      "branch": "refs/heads/r20/census-t009inputcapture",
+      "status_short": "?? evidence/sample_witness_capture/\n",
+      "status_exit": 0,
+      "cached_origin_sha": "f314739ef98cc261a5e76307071c5c9a430d27e3",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009inputcapture_retry",
+      "HEAD": "6bda784d4d87f3976d7e49390cfff47f96e70b7d",
+      "branch": "refs/heads/r20/census-t009inputcapture-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6bda784d4d87f3976d7e49390cfff47f96e70b7d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009lagrepair",
+      "HEAD": "21d51181f197551becbd0b92fdbcc1604288fd92",
+      "branch": "refs/heads/r20/census-t009lagrepair",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "21d51181f197551becbd0b92fdbcc1604288fd92",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009nativegross",
+      "HEAD": "ce646c17ee97b714aa4fce0a18188335296aba08",
+      "branch": "refs/heads/r20/census-t009nativegross",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ce646c17ee97b714aa4fce0a18188335296aba08",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009nativeproof",
+      "HEAD": "d4e454c7d0c5994da0af044060d1826dfe4e46f6",
+      "branch": "refs/heads/r20/census-t009nativeproof",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d4e454c7d0c5994da0af044060d1826dfe4e46f6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009newruntime_owner",
+      "HEAD": "7b037640f41cc37d4b04ae3aa195e07a321d6e41",
+      "branch": "refs/heads/r20/census-t009-newruntime-owner",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7b037640f41cc37d4b04ae3aa195e07a321d6e41",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009newwindow_contract",
+      "HEAD": "00b31525626385210311af909981db5b027b56cd",
+      "branch": "refs/heads/r20/census-t009-newwindow-contract",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "00b31525626385210311af909981db5b027b56cd",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009newwindow_contract_retry",
+      "HEAD": "7d61745179ec496b6b9b44562576780b84ce886d",
+      "branch": "refs/heads/r20/census-t009-newwindow-contract-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7d61745179ec496b6b9b44562576780b84ce886d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009nodeactivate",
+      "HEAD": "8340c847e6556dfb9a92b6199ae6bdc86e7e47d4",
+      "branch": "refs/heads/r20/census-t009-nodeactivate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8340c847e6556dfb9a92b6199ae6bdc86e7e47d4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009nodeactivate_retry",
+      "HEAD": "8340c847e6556dfb9a92b6199ae6bdc86e7e47d4",
+      "branch": "refs/heads/r20/census-t009-nodeactivate-attempt2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8340c847e6556dfb9a92b6199ae6bdc86e7e47d4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009orderdomainfix",
+      "HEAD": "e02bee2364c4433d50ff5eb1aa1b837ae412ea1c",
+      "branch": "refs/heads/r20/census-t009-orderdomainfix",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009orderdomainfix_retry",
+      "HEAD": "e02bee2364c4433d50ff5eb1aa1b837ae412ea1c",
+      "branch": "refs/heads/r20/census-t009-orderdomainfix-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009quoteaudit",
+      "HEAD": "f2d0fd952a2dbb42a3d51f18c976b54a0cf9f01c",
+      "branch": "refs/heads/r20/census-t009quoteaudit",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f2d0fd952a2dbb42a3d51f18c976b54a0cf9f01c",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009realbackpressure",
+      "HEAD": "f5992b700fe5809e29f883e0fb376b5bc8a9b307",
+      "branch": "refs/heads/r20/census-t009-realbackpressure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f5992b700fe5809e29f883e0fb376b5bc8a9b307",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009restartwindow",
+      "HEAD": "44be206ecac9142dd35b2040dff4c45d587457f9",
+      "branch": "refs/heads/r20/census-t009restartwindow",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fd50b0b7c1a728fd849fb285b6ba5a612f28000a",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009routecoverage",
+      "HEAD": "9c6884f0f1c923ffa84c197da8913b9856125939",
+      "branch": "refs/heads/r20/census-t009-routecoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": null,
+      "push_status": "LOCAL_COMMIT_REMOTE_CURRENT_UNKNOWN_NO_FETCH"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009routecoverage_retry",
+      "HEAD": "91c402b68d44684a715b5b8cb33559d8e85a0da5",
+      "branch": "refs/heads/r20/census-t009-routecoverage-attempt2",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "91c402b68d44684a715b5b8cb33559d8e85a0da5",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009runningmonitor",
+      "HEAD": "f660a36681b26f73ddc9f23b9508e719bfe46ed8",
+      "branch": "refs/heads/r20/census-t009runningmonitor",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f660a36681b26f73ddc9f23b9508e719bfe46ed8",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009runtimefollow",
+      "HEAD": "bea75a5cbafd003f2ba6564b19d5c464a196b823",
+      "branch": "refs/heads/r20/census-t009-runtimefollow",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e6638ff945a5b289ef820596299655b61d640679",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009shadowfillprep",
+      "HEAD": "9a01330598514f90f72d2b39720fbfb13b41627e",
+      "branch": "refs/heads/r20/census-t009-shadowfillprep",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9a01330598514f90f72d2b39720fbfb13b41627e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009shadowfillruntime",
+      "HEAD": "35887ded63344c9922a40d56b036c5e157c9c22b",
+      "branch": "refs/heads/r20/census-t009-shadowfillruntime",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "35887ded63344c9922a40d56b036c5e157c9c22b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009stagebackpressure",
+      "HEAD": "f5992b700fe5809e29f883e0fb376b5bc8a9b307",
+      "branch": "refs/heads/r20/census-t009-stagebackpressure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f5992b700fe5809e29f883e0fb376b5bc8a9b307",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009stagebackpressure_retry",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-stagebackpressure-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009startapproved",
+      "HEAD": "74e9aa4c9baed2784390fad6900ef6bbf666a6d6",
+      "branch": "refs/heads/r20/census-t009-startapproved",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "74e9aa4c9baed2784390fad6900ef6bbf666a6d6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009stoppedfreezerun",
+      "HEAD": "df00918439357e5bb465c7d31271382cbb478037",
+      "branch": "refs/heads/r20/census-t009-stoppedfreeze-run",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "df00918439357e5bb465c7d31271382cbb478037",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009terminalevprepare",
+      "HEAD": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "branch": "refs/heads/r20/census-t009-terminalev-prepare1",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "507e7690a8015534ffad58e56f1e3156eee97f18",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009terminalevprepare_retry",
+      "HEAD": "0c1a4cd0d1960b5ad433d1430a3abff92d27331a",
+      "branch": "refs/heads/r20/census-t009-terminalev-prepare1-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0c1a4cd0d1960b5ad433d1430a3abff92d27331a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009validatedpacket",
+      "HEAD": "74e9aa4c9baed2784390fad6900ef6bbf666a6d6",
+      "branch": "refs/heads/r20/census-t009validatedpacket",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "74e9aa4c9baed2784390fad6900ef6bbf666a6d6",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009windowops",
+      "HEAD": "e6638ff945a5b289ef820596299655b61d640679",
+      "branch": "refs/heads/r20/census-t009windowops",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e6638ff945a5b289ef820596299655b61d640679",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009windowops_retry",
+      "HEAD": "bad5419aba9db62933f7e8c2a5d0c274e4eb252f",
+      "branch": "refs/heads/r20/census-t009windowops-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "bad5419aba9db62933f7e8c2a5d0c274e4eb252f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010conditional_ev",
+      "HEAD": "1e25fcfe1b7a980b8380c173867934c192a40f28",
+      "branch": "refs/heads/r20/census-t010-conditional-ev",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1e25fcfe1b7a980b8380c173867934c192a40f28",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010multitarget",
+      "HEAD": "513de4bcee77b43aacb664720af7d10a145f3017",
+      "branch": "refs/heads/r20/census-t010-multitarget",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "513de4bcee77b43aacb664720af7d10a145f3017",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010multitarget_contract",
+      "HEAD": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "branch": "refs/heads/r20/census-t010-multitarget-contract",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010multitarget_contract_retry",
+      "HEAD": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "branch": "refs/heads/r20/census-t010-multitarget-contract-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010multitarget_retry",
+      "HEAD": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "branch": "refs/heads/r20/census-t010-multitarget-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0ce9d1b94c777e1d8d3c80b1b15d5b3a504147b3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010resumefeed",
+      "HEAD": "fa3c291ed01f709f61e4194f8c5692c965000d26",
+      "branch": "refs/heads/r20/census-t010resumefeed",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fa3c291ed01f709f61e4194f8c5692c965000d26",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010runtimebinding",
+      "HEAD": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "branch": "refs/heads/r20/census-t010-runtimebinding",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010runtimebinding_retry",
+      "HEAD": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "branch": "refs/heads/r20/census-t010-runtimebinding-retry",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010triobserver",
+      "HEAD": "fe28f2399f1dd8f99d3f195bc0cf1122e7b5a594",
+      "branch": "refs/heads/r20/census-t010triobserver",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fe28f2399f1dd8f99d3f195bc0cf1122e7b5a594",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t010triobserverfix",
+      "HEAD": "2268f3b538ff8e0abda4ecf48676cb05a9e5e549",
+      "branch": "refs/heads/r20/census-t010-triobserver-fix",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2268f3b538ff8e0abda4ecf48676cb05a9e5e549",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-tricentre",
+      "HEAD": "074714894b42111bac3887d89154ea4e1d8a11f4",
+      "branch": "refs/heads/r20/census-t010-tricentre",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "074714894b42111bac3887d89154ea4e1d8a11f4",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-trifinitequote",
+      "HEAD": "91c0ac0c1e50f1fa1cd9f73433d5974ea4aa238e",
+      "branch": "refs/heads/r20/census-t010-trifinitequote",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "91c0ac0c1e50f1fa1cd9f73433d5974ea4aa238e",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-trigasvenue",
+      "HEAD": "67156e325dd9c2f8f230e7ad418f2539ddfb13da",
+      "branch": "refs/heads/r20/census-t010-trigasvenue",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "67156e325dd9c2f8f230e7ad418f2539ddfb13da",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-triobserver-luna",
+      "HEAD": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "branch": "refs/heads/r20/census-t010-triobserver-luna",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e61af39d2ba260d797c898eb636f727f9489fc90",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-tripackets",
+      "HEAD": "33b98ce31c10113c963d467371ea9d8ae5c0e2fe",
+      "branch": "refs/heads/r20/census-t010-tripackets",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "33b98ce31c10113c963d467371ea9d8ae5c0e2fe",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-tripersistence",
+      "HEAD": "999eb702ea68220c4504b01560c1520259826b52",
+      "branch": "refs/heads/r20/census-t010-tripersistence",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "999eb702ea68220c4504b01560c1520259826b52",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-windowclose",
+      "HEAD": "6ae3b0717b3871c03b4c754ebeda97a7cf696445",
+      "branch": "refs/heads/r20/census-t010-windowclose",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "8e20ab9b14415eef8be9dbbcc15c761f16929e68",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t011-fables",
+      "HEAD": "98a3be38901d854ad8ea089717868c7758adbf92",
+      "branch": "refs/heads/r20/census-t011-fables",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "98a3be38901d854ad8ea089717868c7758adbf92",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t011-launch",
+      "HEAD": "e21d590c3be083963ddcfaf5287ff778e6aa53ec",
+      "branch": "refs/heads/r20/census-t011-launch",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e21d590c3be083963ddcfaf5287ff778e6aa53ec",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t013-finaltri",
+      "HEAD": "2fbbaa5cf505de4dcc251a6c19b2599d00225165",
+      "branch": "refs/heads/r20/census-t013-finaltri",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2fbbaa5cf505de4dcc251a6c19b2599d00225165",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t013-ledger",
+      "HEAD": "ecbf8372fe1a66f37e173c0372d1ec97c7111f62",
+      "branch": "refs/heads/r20/census-t013-ledger",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ecbf8372fe1a66f37e173c0372d1ec97c7111f62",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t013-livebounds",
+      "HEAD": "46df43dfe85c1e15907853772d97e94e715be9a2",
+      "branch": "refs/heads/r20/census-t013-livebounds",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "46df43dfe85c1e15907853772d97e94e715be9a2",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t014-gate",
+      "HEAD": "58c10779c8e3a7fd16eeec26b35dce9e144e9a7b",
+      "branch": "refs/heads/r20/census-t014-gate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "58c10779c8e3a7fd16eeec26b35dce9e144e9a7b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t016-bytecode",
+      "HEAD": "5aed954299cc3a736ae49f05c3ee452bf93da8da",
+      "branch": "refs/heads/r20/census-t016-bytecode",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "5aed954299cc3a736ae49f05c3ee452bf93da8da",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t016-cadence",
+      "HEAD": "638abcfc11cf0047b8aab1b3175b2a6e5e728786",
+      "branch": "refs/heads/r20/census-t016-cadence",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "638abcfc11cf0047b8aab1b3175b2a6e5e728786",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t016-unwrap",
+      "HEAD": "b8d92d4d1c12cbb319035ef605bd618f3a82d1dc",
+      "branch": "refs/heads/r20/census-t016-unwrap",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "b8d92d4d1c12cbb319035ef605bd618f3a82d1dc",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t017-causalinput",
+      "HEAD": "4cb1979aa887ba31c674aaeea40459f85688a573",
+      "branch": "refs/heads/r20/census-t017-causalinput",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4cb1979aa887ba31c674aaeea40459f85688a573",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t018-windowcompare",
+      "HEAD": "34510931c6934ca12ed73d16e75769a624c40b75",
+      "branch": "refs/heads/r20/census-t018-windowcompare",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "34510931c6934ca12ed73d16e75769a624c40b75",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t019-assetpaths",
+      "HEAD": "f9918fb0bebb674f211f415b50d09c8193d05055",
+      "branch": "refs/heads/r20/census-t019-assetpaths",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f9918fb0bebb674f211f415b50d09c8193d05055",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t020-jointblocks",
+      "HEAD": "4a94b14948c2d7771b033e502ee97afca784df31",
+      "branch": "refs/heads/r20/census-t020-jointblocks",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "4a94b14948c2d7771b033e502ee97afca784df31",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t021-sourceanchors",
+      "HEAD": "d85ea9575215abfd3c049f8650054f3a384f39da",
+      "branch": "refs/heads/r20/census-t021-sourceanchors",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d85ea9575215abfd3c049f8650054f3a384f39da",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t022-poolfootprint",
+      "HEAD": "3b305663842817f7b414e8f04f2728bd71966540",
+      "branch": "refs/heads/r20/census-t022-poolfootprint",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3b305663842817f7b414e8f04f2728bd71966540",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t023-paircohort",
+      "HEAD": "afaeb076e210fb98b903ea13de22c15c53b9cbd3",
+      "branch": "refs/heads/r20/census-t023-paircohort",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "afaeb076e210fb98b903ea13de22c15c53b9cbd3",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t024-tickbundle",
+      "HEAD": "f63977437f1a5c19e86408e01afb62ef874eca02",
+      "branch": "refs/heads/r20/census-t024-tickbundle",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f63977437f1a5c19e86408e01afb62ef874eca02",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t025-tristages",
+      "HEAD": "2070b39aec93538eb20cce2be45aab1825dd271b",
+      "branch": "refs/heads/r20/census-t025-tristages",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2070b39aec93538eb20cce2be45aab1825dd271b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t026-cohortprofiles",
+      "HEAD": "e20a32281074e7de472f12e760e7a5ad2d7fa7a7",
+      "branch": "refs/heads/r20/census-t026-cohortprofiles",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e20a32281074e7de472f12e760e7a5ad2d7fa7a7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t027-wrapperproxy",
+      "HEAD": "01bfb8012f98de04a649c993c7e82ada0d5c5d29",
+      "branch": "refs/heads/r20/census-t027-wrapperproxy",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "01bfb8012f98de04a649c993c7e82ada0d5c5d29",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t028-pinnedage",
+      "HEAD": "7b5f99a622886521562f5a7bf7dd877e4e54590a",
+      "branch": "refs/heads/r20/census-t028-pinnedage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "7b5f99a622886521562f5a7bf7dd877e4e54590a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t029-payoutsource",
+      "HEAD": "36ac0da3a878d63c3248cb8b803d28bda05373aa",
+      "branch": "refs/heads/r20/census-t029-payoutsource",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "36ac0da3a878d63c3248cb8b803d28bda05373aa",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t031-focuscoverage",
+      "HEAD": "0a2f325dcad1785b493ca8e59823c8cd66997e66",
+      "branch": "refs/heads/r20/census-t031-focuscoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0a2f325dcad1785b493ca8e59823c8cd66997e66",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t032-tickquotes",
+      "HEAD": "a3efc89bd1856c7d0b65c9fba93d9f583581d39a",
+      "branch": "refs/heads/r20/census-t032-tickquotes",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a3efc89bd1856c7d0b65c9fba93d9f583581d39a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t033-breakeven",
+      "HEAD": "e0865cbeaba48eb10c45df39e9ef5e89915b708f",
+      "branch": "refs/heads/r20/census-t033-breakeven",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e0865cbeaba48eb10c45df39e9ef5e89915b708f",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t034-bootstraprefs",
+      "HEAD": "ab9c34a288ecc577f3a116854fdc1c828728a06b",
+      "branch": "refs/heads/r20/census-t034-bootstraprefs",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "ab9c34a288ecc577f3a116854fdc1c828728a06b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t035-assetidentity",
+      "HEAD": "43314507b8905d797db5380d1eaec8028adf952c",
+      "branch": "refs/heads/r20/census-t035-assetidentity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "43314507b8905d797db5380d1eaec8028adf952c",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t036-persistencegate",
+      "HEAD": "557e367c00076b69d4bd28aeb9de0210744f867d",
+      "branch": "refs/heads/r20/census-t036-persistencegate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": null,
+      "push_status": "LOCAL_COMMIT_REMOTE_CURRENT_UNKNOWN_NO_FETCH"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t038-cachevalidity",
+      "HEAD": "3e4c33ab3808c7c6bce3f02172be47d4ec112c49",
+      "branch": "refs/heads/r20/census-t038-cachevalidity",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3e4c33ab3808c7c6bce3f02172be47d4ec112c49",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t039-routeexposure",
+      "HEAD": "daefb560e16bae8dc1b0e9e2145e3a24cd96d37a",
+      "branch": "refs/heads/r20/census-t039-routeexposure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "daefb560e16bae8dc1b0e9e2145e3a24cd96d37a",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t041-healthadmission",
+      "HEAD": "634526ed2d76a102bea8ebcb9d5ae1ff98cc9d3f",
+      "branch": "refs/heads/r20/census-t041-healthadmission",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9839a73279abd2b73704da0ce8f41fb9bab020a8",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t042-quotefailures",
+      "HEAD": "fdb8ea429e7242b74bbf58ede87c70d7b814c527",
+      "branch": "refs/heads/r20/census-t042-quotefailures",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "fdb8ea429e7242b74bbf58ede87c70d7b814c527",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t043-sentinelaudit",
+      "HEAD": "d66297df4b290a31468103d557f2de1fad2b2c97",
+      "branch": "refs/heads/r20/census-t043-sentinelaudit",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "d66297df4b290a31468103d557f2de1fad2b2c97",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t044-stepconservation",
+      "HEAD": "965193b30fc763543af56cf412273889ff19f2e7",
+      "branch": "refs/heads/r20/census-t044-stepconservation",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "965193b30fc763543af56cf412273889ff19f2e7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t045-sizefix",
+      "HEAD": "69d66545fabb423d8e57d7b2ad4230a91f9210dd",
+      "branch": "refs/heads/r20/census-t045-sizefix",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "89e7d705eda24e551e93f2f9085338542ab29054",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t046-quoteprovenance",
+      "HEAD": "0226803982a89aa410bfce0582aa3ca6b916f7f7",
+      "branch": "refs/heads/r20/census-t046-quoteprovenance",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0226803982a89aa410bfce0582aa3ca6b916f7f7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t047-cashring",
+      "HEAD": "73b885db09d9e87f5c557050be3b874664d5ec70",
+      "branch": "refs/heads/r20/census-t047-cashring",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "73b885db09d9e87f5c557050be3b874664d5ec70",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t048-feemath",
+      "HEAD": "89207bf8acd6a2322be36bc109507881ab63867b",
+      "branch": "refs/heads/r20/census-t048-feemath",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "89207bf8acd6a2322be36bc109507881ab63867b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t049-apicompat",
+      "HEAD": "6a24a29efe7a07baaed237607f1aba729558cd45",
+      "branch": "refs/heads/r20/census-t049-apicompat",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "6a24a29efe7a07baaed237607f1aba729558cd45",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t050-temporaljoin",
+      "HEAD": "9ea09c862bd4fb6ea6d05fbadbc8f7b929791597",
+      "branch": "refs/heads/r20/census-t050-temporaljoin",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9ea09c862bd4fb6ea6d05fbadbc8f7b929791597",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t051-cratecheck",
+      "HEAD": "c31b2f74c6c8b17cdaf625bbf838ae9467edae56",
+      "branch": "refs/heads/r20/census-t051-cratecheck",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c31b2f74c6c8b17cdaf625bbf838ae9467edae56",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t052-widegraph",
+      "HEAD": "afb8f88664aebf5464f6c124c003daca44c5c94b",
+      "branch": "refs/heads/r20/census-t052-widegraph",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "afb8f88664aebf5464f6c124c003daca44c5c94b",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t053-v4feeproof",
+      "HEAD": "fc5c11c5b36539679667240abf283f421caf847f",
+      "branch": "refs/heads/r20/census-t053-v4feeproof",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3fbb1d18697e0e960b989c35e38782dc1f92d78d",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t054-graphcuts",
+      "HEAD": "89f28edbc1a902159c25e446bbd8e43ef381831d",
+      "branch": "refs/heads/r20/census-t054-graphcuts",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "89f28edbc1a902159c25e446bbd8e43ef381831d",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t055-sourceclosure",
+      "HEAD": "2e5c25ef0e888acf648428b250f7fd2bf45f06c1",
+      "branch": "refs/heads/r20/census-t055-sourceclosure",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "2e5c25ef0e888acf648428b250f7fd2bf45f06c1",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t056-poolkeyid",
+      "HEAD": "f0308307e5ff8399fe23b6732ece1360a22b8f7e",
+      "branch": "refs/heads/r20/census-t056-poolkeyid",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "190ff2a576fd753d26ee775dfe1c605bda80177f",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t057-valuation",
+      "HEAD": "0d872a1f4aa4e8963d1fc381db7b0ce568809fab",
+      "branch": "refs/heads/r20/census-t057-valuation",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0d872a1f4aa4e8963d1fc381db7b0ce568809fab",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t058-recordselection",
+      "HEAD": "1532a57f13f50ef089e73e21d2ad8d8f7c0e3d16",
+      "branch": "refs/heads/r20/census-t058-recordselection",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1532a57f13f50ef089e73e21d2ad8d8f7c0e3d16",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t059-adaptercoverage",
+      "HEAD": "3866c091bdd0fce10abe8927f851ff4ab0f95292",
+      "branch": "refs/heads/r20/census-t059-adaptercoverage",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3866c091bdd0fce10abe8927f851ff4ab0f95292",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t060-hookfrontier",
+      "HEAD": "c237d1cb995b40a904149cf0b2cf7b8e5911a90c",
+      "branch": "refs/heads/r20/census-t060-hookfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "c237d1cb995b40a904149cf0b2cf7b8e5911a90c",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t061-opportunityfrontier",
+      "HEAD": "57444becc273845678af5d182d0621f730c09c61",
+      "branch": "refs/heads/r20/census-t061-opportunityfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "57444becc273845678af5d182d0621f730c09c61",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t062-nativecurrency",
+      "HEAD": "cc3ed6ce8f9dddef8e08c6b021df5860d856ad8e",
+      "branch": "refs/heads/r20/census-t062-nativecurrency",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "91e892a084ba3e1ca7656ed9ecdff79039a251a2",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t063-pairfrontier",
+      "HEAD": "e0efdf2654e00ed679ade471b3a1752dd8d005c0",
+      "branch": "refs/heads/r20/census-t063-pairfrontier",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "60b1e2d11048d8ae2d34c77d0710896347a4e548",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t064-bootstrapabi",
+      "HEAD": "557e367c00076b69d4bd28aeb9de0210744f867d",
+      "branch": "refs/heads/r20/census-t064-bootstrapabi",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": null,
+      "push_status": "LOCAL_COMMIT_REMOTE_CURRENT_UNKNOWN_NO_FETCH"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t065-variantrules",
+      "HEAD": "f22a4710f5d1f027a12d6b3d16eb762b98ee2959",
+      "branch": "refs/heads/r20/census-t065-variantrules",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "9b7da8d7f988c0fb7cbf0bd316af494dbeb5e5fe",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t066-lendingtopics",
+      "HEAD": "edbbb6727a56041b3e14806d0eeb82bc61418daa",
+      "branch": "refs/heads/r20/census-t066-lendingtopics",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "edbbb6727a56041b3e14806d0eeb82bc61418daa",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t067-stateoverride",
+      "HEAD": "f7f1e3909e21e5bfce90c5b384049804fa5183a7",
+      "branch": "refs/heads/r20/census-t067-stateoverride",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "f7f1e3909e21e5bfce90c5b384049804fa5183a7",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t068-transfersemantics",
+      "HEAD": "0b938454e2cd006cedb28fc690f4bb618c457dbc",
+      "branch": "refs/heads/r20/census-t068-transfersemantics",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "0b938454e2cd006cedb28fc690f4bb618c457dbc",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t070-healthdwell",
+      "HEAD": "fc87b82f9629303247a467c75c08e97dac612958",
+      "branch": "refs/heads/r20/census-t070-healthdwell",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "a2b4d87193dca25173600abbddef07d7e69110bc",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t071-adjacentstate",
+      "HEAD": "74d8575df4fc300b2e647741addff87a93b72054",
+      "branch": "refs/heads/r20/census-t071-adjacentstate",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1695f7ef40e613491f686e3c544fb8ba49e92300",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t072-v4cashledger",
+      "HEAD": "48b9e2df144d90c9e308d82e5a5d232fab9245be",
+      "branch": "refs/heads/r20/census-t072-v4cashledger",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "48b9e2df144d90c9e308d82e5a5d232fab9245be",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t073-selectorcohorts",
+      "HEAD": "3b3c999c122c8fc2dda6a22d12d521baa5b6f002",
+      "branch": "refs/heads/r20/census-t073-selectorcohorts",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "3b3c999c122c8fc2dda6a22d12d521baa5b6f002",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t074-v4eventfees",
+      "HEAD": "4c0c8423bcabbe9359229721b03f5e5b22454382",
+      "branch": "refs/heads/r20/census-t074-v4eventfees",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "e2c042e5d5bbab4c4383ee0e6159a5ab95d82e7e",
+      "push_status": "LOCAL_ARCHIVE_COMMIT_NOT_PUSHED_BY_THIS_SESSION_REMOTE_CURRENT_UNKNOWN"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-tri",
+      "HEAD": "1df7a54153aad474427821f60b40b1d4a33ad2d2",
+      "branch": "refs/heads/r20/census-tri",
+      "status_short": "",
+      "status_exit": 0,
+      "cached_origin_sha": "1df7a54153aad474427821f60b40b1d4a33ad2d2",
+      "push_status": "CACHED_ORIGIN_EXACT_MATCH_NOT_LIVE_VERIFIED"
+    }
+  ],
+  "observed_utc": "2026-10-09T03:43:28.877196+00:00"
+}

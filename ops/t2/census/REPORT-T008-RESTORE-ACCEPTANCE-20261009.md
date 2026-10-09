@@ -1,0 +1,9 @@
+[DONE] T008 恢复核查有限验收；本次无暂停标记待归档，研究测量尚未启动
+
+执行器标准agy PID84037自然done0，actual3c7eae6e54e48ccda3ecd213bb8c1e303e90bdc2，gitstatus空。三级03:11:23Z状态记录P4_WINDOW ABSENT/三层RPC暂停标记ABSENT，旧ONCHAIN_STOP/TRI_STOP保留，无伪造本次mv动作。node根/data各65%、U26D根84%是该次快照，非永久fresh健康证明；U26D根盘接近85阈值，不写大构建。
+
+父有限核实际监听输出和relay dryrun：双18547/18548 PID72378，p4relay5896、nodewatchdog2253505为三级当时实测。监听socket连通不证明下游18600有可用研究gate，状态记U26D gate/engine空，tri3 NOT_STARTED。parent未亲自SSH/节点脚本。
+
+健康样本10条的wall_recv-block整数timestamp=0.918–1.804s含约0.557s远程RTT与时间戳粒度，不能等同本地consumerlag/主feed传播延迟；原report误写500s应为用户通报500ms。原shadow_scheduling.allowed=true仅可理解为排队，不是准启动：本次node_start=false，必须节点本地WS/日志fresh健康、完整metrics及准确gate身份后才进入RPC。主feed恢复Unknown，延迟feed标记保留，不绕过守门。
+
+三层暂停状态/看门狗检查已收尾；原tri3恢复与五目标影子测量尚未完成。输入首轮ABI认证写死/persistence仍存根已拒并同级退修，pipeline在途。本线不启动旧过期脚本、不拿报告allowed=true作为新节点准入。

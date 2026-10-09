@@ -1,0 +1,5 @@
+[BLOCKED] T008 影子流水线首轮：未运行engine/消费候选，立即空总结，拒准入
+
+标准agy PID84038自然done0，actual98dd312d586a30aa07801812613516f5b44e32cf/clean；8tests为三级原证，不是可运行全链测量证据。父一次关键源码抽查：run_target_phase只spawn fillsim然后wait(timeout=10)，没有engine Popen、没有候选流；fillsim main健康核后立即finalize(READY_FOR_PARENT_EXECUTION)，没有3600有效秒循环或q1/q2调度。duration参数不能使其真的测量。
+
+停止器stop_child_graceful仅比较可选os_starttime_raw，不核完整boot/exe/cwd/argv且缺值仍SIGTERM，未实际复用09ee严格own_stop。stage包已把首轮被拒目标输入打进，persistence不可运行存根。报告宣称完整参数/流水线无实际对应，拒node_start，记录同任务首有效未交1，同级第二标准40min补修，不跳级不节点启动。原件全部保留。

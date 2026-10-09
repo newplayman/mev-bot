@@ -1,0 +1,9 @@
+[DONE] T008 五目标输入第二轮有限验收；仅准备包，尚未运行就绪
+
+标准agy PID87930，自然done0；actualce47e4d50675ae8648f00e63a3f8eabee9ed98f5，gitstatus空。三级原9PASS0.05s；父一次 test_abi_three_state_evaluation_and_factory548186_unknown 与 test_five_files_sha_mutation_rejection：2PASS0.02s/exit0。
+
+首轮固定all_abi_standard已改三态，路线1–4均REQUIRES_RUNTIME_ABI_PROBE，路线5非hook V4/V4仅数学/元数据静态supports，不代表当前链上核验。全部输入明确4fileprepared/EXTERNAL_INPUT_NOT_BOUND，runtime NOT_RUN。54MB persistence仅引用ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61的实际节点原件，未Mac绑定；启动时必须实核SHA/engine schema/路线索引，不能喂存根。
+
+单独route_filter不是engine实际CLI参数；真实隔离仍需watchlist/whitelist联动启动后核候选pool归属。双向VERIFIED仅离线结构检查、不是成交模拟。税rawOK/0deficit只冻结静态观察，不保证未来税率。已有样本n3/1/2/1/0全部DEGENERATE；父只做上述两测，未全量数值复算/链上核ABI。
+
+接收为待stage实时核验的精确五路线准备资料，无node_start准入。pipeline同级第二在途；P4/健康/gate/二进制实际SHA缺口必须真实闭合后启动，不能为了达到前3–5自动造支持。

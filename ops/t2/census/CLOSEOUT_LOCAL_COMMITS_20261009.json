@@ -1,0 +1,299 @@
+{
+  "scope": "local WIP archive only; no push; no source acceptance; raw test artifacts retained outside git",
+  "commits": [
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t006e-spray",
+      "branch": "refs/heads/r20/census-t006e-spray",
+      "exit": 0,
+      "stdout": "[r20/census-t006e-spray 8e467335] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 1054 insertions(+)\n create mode 100644 test_t006e_spray.py\n create mode 100644 tools/chain_census/t006e_spray.py\n",
+      "stderr": "",
+      "head": "8e46733556259138bdb32ccc0d16b4faec6c0062",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007s-gasbudget",
+      "branch": "refs/heads/r20/census-t007s-gasbudget",
+      "exit": 0,
+      "stdout": "[r20/census-t007s-gasbudget 045b9b4d] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 618 insertions(+), 189 deletions(-)\n",
+      "stderr": "",
+      "head": "045b9b4d109ffadfde898ea860acbfd5215f6d82",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-cyclecashrobustness",
+      "branch": "refs/heads/r20/census-t008-cyclecashrobustness",
+      "exit": 0,
+      "stdout": "[r20/census-t008-cyclecashrobustness 22fe362b] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 363 insertions(+), 81 deletions(-)\n",
+      "stderr": "",
+      "head": "22fe362b0997b401c47f5f5e460f57979997e96d",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-desert",
+      "branch": "refs/heads/r20/census-t008-offline-desert",
+      "exit": 0,
+      "stdout": "[r20/census-t008-offline-desert 8c891cfc] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 3 files changed, 557 insertions(+), 277 deletions(-)\n",
+      "stderr": "",
+      "head": "8c891cfcc720d144d07b9b3741b8b9560c02ff7f",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-forwardadmission",
+      "branch": "refs/heads/r20/census-t008-forwardadmission",
+      "exit": 0,
+      "stdout": "[r20/census-t008-forwardadmission 9cfca377] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 3 files changed, 1137 insertions(+)\n create mode 100644 ops/tri3/T008_FORWARDADMISSION_CN.md\n create mode 100644 tools/chain_census/t008_forwardadmission.py\n create mode 100644 tools/chain_census/test_t008_forwardadmission.py\n",
+      "stderr": "",
+      "head": "9cfca377c7fac9ecbd58eeb808c42784784f4382",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-forwardmetrics",
+      "branch": "refs/heads/r20/census-t008-forwardmetrics",
+      "exit": 0,
+      "stdout": "[r20/census-t008-forwardmetrics 5bee0ffe] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 592 insertions(+), 288 deletions(-)\n",
+      "stderr": "",
+      "head": "5bee0ffea61b203f1435d53f906ddc62837bc6d3",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-sparsepairdossiers",
+      "branch": "refs/heads/r20/census-t008-sparsepairdossiers",
+      "exit": 0,
+      "stdout": "[r20/census-t008-sparsepairdossiers 07f82c3f] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 752 insertions(+), 324 deletions(-)\n",
+      "stderr": "",
+      "head": "07f82c3f7d9461e5f752c1b0cd8651304becdad4",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t008-sparsepairlogcoverage",
+      "branch": "refs/heads/r20/census-t008-sparsepairlogcoverage",
+      "exit": 0,
+      "stdout": "[r20/census-t008-sparsepairlogcoverage 79d9e04b] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 659 insertions(+), 90 deletions(-)\n",
+      "stderr": "",
+      "head": "79d9e04bde58ed6c52ac59e53f2586a70ffab619",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxfillvenues",
+      "branch": "refs/heads/r20/census-t009-uniswapxfillvenues",
+      "exit": 0,
+      "stdout": "[r20/census-t009-uniswapxfillvenues 5c656d21] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 357 insertions(+), 134 deletions(-)\n",
+      "stderr": "",
+      "head": "5c656d21f8e710ca1463ed658edf0e99895c1b66",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxquotemap",
+      "branch": "refs/heads/r20/census-t009-uniswapxquotemap",
+      "exit": 0,
+      "stdout": "[r20/census-t009-uniswapxquotemap 06f9cd96] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 330 insertions(+)\n create mode 100644 tests/test_t009_uniswapx_quote_map.py\n",
+      "stderr": "",
+      "head": "06f9cd9626b03d7e0a84f2945c90d654d92a0053",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007netmetrics",
+      "branch": "refs/heads/r20/census-t007-netmetrics",
+      "exit": 0,
+      "stdout": "[r20/census-t007-netmetrics 1f1d6c24] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 11 files changed, 1874 insertions(+)\n create mode 100644 docs/TASK_STATUS.md\n create mode 100644 docs/integration.md\n create mode 100644 tests/test_t007_netmetrics_cli.py\n create mode 100644 tests/test_t007_netmetrics_collector_adapter.py\n create mode 100644 tests/test_t007_netmetrics_observability.py\n create mode 100644 tests/test_t007_netmetrics_reducer.py\n create mode 100644 tools/chain_census/__init__.py\n create mode 100644 tools/chain_census/t007_netmetrics_cli.py\n create mode 100644 tools/chain_census/t007_netmetrics_collector_adapter.py\n create mode 100644 tools/chain_census/t007_netmetrics_observability.py\n create mode 100644 tools/chain_census/t007_netmetrics_reducer.py\n",
+      "stderr": "",
+      "head": "1f1d6c24f2358f2bbc48573fc5d93b8c30620f2b",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009compilerproof_retry",
+      "branch": "refs/heads/r20/census-t009-compilerproof-retry",
+      "exit": 0,
+      "stdout": "[r20/census-t009-compilerproof-retry e0576fd8] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 1072 insertions(+)\n create mode 100755 scripts/compilerproof/run_compiler_proof.py\n",
+      "stderr": "",
+      "head": "e0576fd886155a0ee94e6f00a481c6d49c34c282",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009evidenceclosure",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure",
+      "exit": 0,
+      "stdout": "[r20/census-t009-evidenceclosure a5ee6b7f] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 385 insertions(+), 50 deletions(-)\n",
+      "stderr": "",
+      "head": "a5ee6b7f3bbb3e343d07a235c2a07f88e30c69fb",
+      "remaining_status": "?? evidence/test_run_artifacts/run_1791500447_58872/\n?? pytest_basetemp/\n"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009evidenceclosure_retry",
+      "branch": "refs/heads/r20/census-t009-evidenceclosure-retry",
+      "exit": 0,
+      "stdout": "[r20/census-t009-evidenceclosure-retry 2ac97449] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 3 files changed, 913 insertions(+), 55 deletions(-)\n create mode 100644 tests/test_t009_evidence_closure.py\n",
+      "stderr": "",
+      "head": "2ac97449aa84ab51399ed05ad31951b890f9893d",
+      "remaining_status": "?? pytest_basetemp_r2/\n"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009filltiming",
+      "branch": "refs/heads/r20/census-t009-filltiming",
+      "exit": 0,
+      "no_source_change_to_commit": true,
+      "head": "a0df8886be93bb272b96004c8760309172817928",
+      "remaining_status": "?? evidence/test_run_artifacts/run_1791510240_10176/\n"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009finalev",
+      "branch": "refs/heads/r20/census-t009finalev",
+      "exit": 0,
+      "stdout": "[r20/census-t009finalev f834f17d] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 577 insertions(+), 86 deletions(-)\n",
+      "stderr": "",
+      "head": "f834f17dfb0ce21c5bb3fd57ac56b22cf71564b7",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009forwardquote",
+      "branch": "refs/heads/r20/census-t009-forwardquote",
+      "exit": 0,
+      "no_source_change_to_commit": true,
+      "head": "634e9c875affb273ab9244d97d63d0189ae9f639",
+      "remaining_status": "?? build/\n"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009inputcapture",
+      "branch": "refs/heads/r20/census-t009inputcapture",
+      "exit": 0,
+      "no_source_change_to_commit": true,
+      "head": "f314739ef98cc261a5e76307071c5c9a430d27e3",
+      "remaining_status": "?? evidence/sample_witness_capture/\n"
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009orderdomainfix",
+      "branch": "refs/heads/r20/census-t009-orderdomainfix",
+      "exit": 0,
+      "stdout": "[r20/census-t009-orderdomainfix e02bee23] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 598 insertions(+), 29 deletions(-)\n",
+      "stderr": "",
+      "head": "e02bee2364c4433d50ff5eb1aa1b837ae412ea1c",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009orderdomainfix_retry",
+      "branch": "refs/heads/r20/census-t009-orderdomainfix-retry",
+      "exit": 0,
+      "stdout": "[r20/census-t009-orderdomainfix-retry e02bee23] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 598 insertions(+), 29 deletions(-)\n",
+      "stderr": "",
+      "head": "e02bee2364c4433d50ff5eb1aa1b837ae412ea1c",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009restartwindow",
+      "branch": "refs/heads/r20/census-t009restartwindow",
+      "exit": 0,
+      "stdout": "[r20/census-t009restartwindow 44be206e] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 1 insertion(+)\n create mode 100644 docs/PARENT_DISK_DISCIPLINE_CN.md\n",
+      "stderr": "",
+      "head": "44be206ecac9142dd35b2040dff4c45d587457f9",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009runtimefollow",
+      "branch": "refs/heads/r20/census-t009-runtimefollow",
+      "exit": 0,
+      "stdout": "[r20/census-t009-runtimefollow bea75a5c] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 1 insertion(+)\n create mode 100644 docs/PARENT_MONITOR_CLOCK_BUG_CN.md\n",
+      "stderr": "",
+      "head": "bea75a5cbafd003f2ba6564b19d5c464a196b823",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-windowclose",
+      "branch": "refs/heads/r20/census-t010-windowclose",
+      "exit": 0,
+      "stdout": "[r20/census-t010-windowclose 6ae3b071] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 102 insertions(+)\n create mode 100644 fetch_windowclose_reports.py\n",
+      "stderr": "",
+      "head": "6ae3b0717b3871c03b4c754ebeda97a7cf696445",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t041-healthadmission",
+      "branch": "refs/heads/r20/census-t041-healthadmission",
+      "exit": 0,
+      "stdout": "[r20/census-t041-healthadmission 634526ed] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 589 insertions(+), 173 deletions(-)\n",
+      "stderr": "",
+      "head": "634526ed2d76a102bea8ebcb9d5ae1ff98cc9d3f",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t045-sizefix",
+      "branch": "refs/heads/r20/census-t045-sizefix",
+      "exit": 0,
+      "stdout": "[r20/census-t045-sizefix 69d66545] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 4 files changed, 610 insertions(+), 179 deletions(-)\n",
+      "stderr": "",
+      "head": "69d66545fabb423d8e57d7b2ad4230a91f9210dd",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t053-v4feeproof",
+      "branch": "refs/heads/r20/census-t053-v4feeproof",
+      "exit": 0,
+      "stdout": "[r20/census-t053-v4feeproof fc5c11c5] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 8 insertions(+), 4 deletions(-)\n",
+      "stderr": "",
+      "head": "fc5c11c5b36539679667240abf283f421caf847f",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t056-poolkeyid",
+      "branch": "refs/heads/r20/census-t056-poolkeyid",
+      "exit": 0,
+      "stdout": "[r20/census-t056-poolkeyid f0308307] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 236 insertions(+), 45 deletions(-)\n",
+      "stderr": "",
+      "head": "f0308307e5ff8399fe23b6732ece1360a22b8f7e",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t062-nativecurrency",
+      "branch": "refs/heads/r20/census-t062-nativecurrency",
+      "exit": 0,
+      "stdout": "[r20/census-t062-nativecurrency cc3ed6ce] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 3 files changed, 520 insertions(+), 193 deletions(-)\n",
+      "stderr": "",
+      "head": "cc3ed6ce8f9dddef8e08c6b021df5860d856ad8e",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t063-pairfrontier",
+      "branch": "refs/heads/r20/census-t063-pairfrontier",
+      "exit": 0,
+      "stdout": "[r20/census-t063-pairfrontier e0efdf26] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 3 files changed, 739 insertions(+), 384 deletions(-)\n",
+      "stderr": "",
+      "head": "e0efdf2654e00ed679ade471b3a1752dd8d005c0",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t065-variantrules",
+      "branch": "refs/heads/r20/census-t065-variantrules",
+      "exit": 0,
+      "stdout": "[r20/census-t065-variantrules f22a4710] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 228 insertions(+), 101 deletions(-)\n",
+      "stderr": "",
+      "head": "f22a4710f5d1f027a12d6b3d16eb762b98ee2959",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t070-healthdwell",
+      "branch": "refs/heads/r20/census-t070-healthdwell",
+      "exit": 0,
+      "stdout": "[r20/census-t070-healthdwell fc87b82f] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 137 insertions(+), 32 deletions(-)\n",
+      "stderr": "",
+      "head": "fc87b82f9629303247a467c75c08e97dac612958",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t071-adjacentstate",
+      "branch": "refs/heads/r20/census-t071-adjacentstate",
+      "exit": 0,
+      "stdout": "[r20/census-t071-adjacentstate 74d8575d] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 451 insertions(+), 70 deletions(-)\n",
+      "stderr": "",
+      "head": "74d8575df4fc300b2e647741addff87a93b72054",
+      "remaining_status": ""
+    },
+    {
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t074-v4eventfees",
+      "branch": "refs/heads/r20/census-t074-v4eventfees",
+      "exit": 0,
+      "stdout": "[r20/census-t074-v4eventfees 4c0c8423] chore(census): archive unreviewed research changes for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 0 insertions(+), 0 deletions(-)\n create mode 100644 tools/__init__.py\n create mode 100644 tools/chain_census/__init__.py\n",
+      "stderr": "",
+      "head": "4c0c8423bcabbe9359229721b03f5e5b22454382",
+      "remaining_status": ""
+    }
+  ]
+}
