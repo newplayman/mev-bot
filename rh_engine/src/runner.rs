@@ -189,11 +189,13 @@ mod timing_observation_tests {
     }
 }
 
+#[cfg(all(test, feature = "test-mock"))]
 trait Local2DedupCommit {
     fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket);
     fn advance_sent_generation(&mut self);
 }
 
+#[cfg(all(test, feature = "test-mock"))]
 impl Local2DedupCommit for Pipeline<'_> {
     fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
         Pipeline::record_local2_order_sent(self, ticket);
@@ -203,6 +205,7 @@ impl Local2DedupCommit for Pipeline<'_> {
     }
 }
 
+#[cfg(all(test, feature = "test-mock"))]
 fn commit_local2_ticket_if_sent<P: Local2DedupCommit>(
     pipeline: &mut P,
     ticket: Option<Local2DedupTicket>,
@@ -247,21 +250,31 @@ fn handle_order_and_commit_sent(
                 "FATAL: presend dedup ticket journal write failure: {}", e
             ));
         }
+        // The durable ticket is deliberately conservative: once an attempt is durably recorded,
+        // this process must reject the same opportunity even when later Gate/adapter checks refuse it.
+        pipeline.record_local2_order_attempt(t.clone());
     }
 
     // 2. Submit order to network
     let result = order_path.handle_order(order, stamps, head);
 
     // 3. Commit to memory pipeline if Sent; advance generation
-    commit_local2_ticket_if_sent(pipeline, ticket, &result);
+    if matches!(result, crate::order_flow::OrderResult::Sent { .. }) {
+        if let Some(ticket) = ticket {
+            pipeline.record_local2_order_sent(ticket);
+        } else {
+            pipeline.advance_sent_generation();
+        }
+    }
     result
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "test-mock"))]
 mod local2_sent_ticket_tests {
     use super::commit_local2_ticket_if_sent;
     use crate::order_flow::OrderResult;
     use rh_replay::compare::Local2DedupTicket;
+    use rh_replay::pipeline::Pipeline;
     use std::cell::RefCell;
 
     #[test]
@@ -349,6 +362,33 @@ mod local2_sent_ticket_tests {
         assert_eq!(recovered.len(), 1, "only durable ticket must be recovered");
         assert_eq!(recovered[0].order_id, "lr-test-1");
         assert_eq!(recovered[0].fingerprint, "fp_test_100");
+
+        // Restore through the same Pipeline API used at engine startup and prove the exact
+        // opportunity is rejected by the production dedup predicate after journal reopen.
+        let cfg = rh_replay::config::Config::default();
+        let wl = rh_replay::types::RuntimeWatchlist {
+            pool_meta: Default::default(),
+            pool_props: Default::default(),
+            pair_index: Vec::new(),
+            pair_to_pools: Default::default(),
+            v3_onchain_venues: Default::default(),
+        };
+        let mut pipeline = Pipeline::new(
+            &cfg,
+            &wl,
+            None,
+            rh_replay::types::TaxCache::default(),
+            rh_replay::types::PairPersistenceTable::default(),
+            None,
+        );
+        let recovered_ticket = rh_replay::compare::Local2DedupTicket {
+            dk: (recovered[0].pool_a.clone(), recovered[0].pool_b.clone(), recovered[0].fee),
+            fingerprint: recovered[0].fingerprint.clone(),
+            block: recovered[0].block,
+        };
+        pipeline.record_local2_order_attempt(recovered_ticket.clone());
+        assert!(pipeline.local2_ticket_blocks_candidate(&recovered_ticket),
+            "journal-recovered ticket must block the same opportunity in the restarted Pipeline");
     }
 }
 
@@ -689,6 +729,8 @@ pub enum TestBatchDispatchEvent {
         result_kind: String,
         gate_in_flight_after: bool,
         committed_after_send: bool,
+        sent_generation_before: u64,
+        sent_generation_after: u64,
     },
 }
 
@@ -709,6 +751,21 @@ pub enum EngineMode {
     MockLive,
     #[cfg(feature = "live")]
     Live,
+}
+
+fn split_scan_mode_allowed(mode: EngineMode) -> bool {
+    if mode == EngineMode::Shadow {
+        return true;
+    }
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        return true;
+    }
+    #[cfg(feature = "test-mock")]
+    if mode == EngineMode::MockLive {
+        return true;
+    }
+    false
 }
 
 impl EngineMode {
@@ -898,8 +955,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     );
     anyhow::ensure!(
         !args.t023c_split_scan
-            || (mode == EngineMode::Shadow && args.quote_mode == rh_replay::config::QuoteMode::BlockFinal),
-        "--t023c-split-scan requires --mode shadow --quote-mode block-final"
+            || (split_scan_mode_allowed(mode)
+                && args.quote_mode == rh_replay::config::QuoteMode::BlockFinal),
+        "--t023c-split-scan requires --mode shadow|live --quote-mode block-final (mock-live only in test builds)"
     );
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
     let head_stale_halt_ms = args
@@ -2133,7 +2191,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             None
         },
         is_live_mode,
-    );
+    )
+    .with_source_fence_required(args.t023c_split_scan && mode != EngineMode::MockLive);
     let mut shadow_candidate_writer = if let Some(path) = &args.shadow_candidates_out {
         let owner = args
             .shadow_owner_address
@@ -2437,6 +2496,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                                 .unwrap_or(eval_end_ns),
                                             t_feed_arrival: None,
                                             detected_at_utc,
+                                            owner_source_epoch: Some(source_epoch),
+                                            owner_source_hash: Some(hash),
                                         };
                                         let _result = handle_order_and_commit_sent(
                                             &mut order_path,
@@ -2506,6 +2567,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         #[cfg(all(feature = "test-mock", debug_assertions))]
         if let Some(batch_rx) = &args.test_verified_batch_rx {
             if let Ok(verified) = batch_rx.try_recv() {
+                let owner_source_epoch = verified.epoch();
+                let owner_source_hash = verified.block_hash();
+                if args.t023c_split_scan {
+                    rh_hotpath::node::publish_owner_canonical_frame(
+                        owner_source_epoch,
+                        verified.block(),
+                        owner_source_hash,
+                    );
+                }
                 let receive_ns = verified
                     .first_observed_ns()
                     .unwrap_or(verified.verification_started_ns());
@@ -2559,6 +2629,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     t_order_built: completed_ns,
                                     t_feed_arrival: None,
                                     detected_at_utc: receive_wall,
+                                    owner_source_epoch: None,
+                                    owner_source_hash: None,
                                 };
                                 let blocker_result = handle_order_and_commit_sent(
                                     &mut order_path,
@@ -2587,7 +2659,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         t_order_built: signal.order_built_ns.unwrap_or(completed_ns),
                         t_feed_arrival: None,
                         detected_at_utc: receive_wall,
+                        owner_source_epoch: Some(owner_source_epoch),
+                        owner_source_hash: Some(owner_source_hash),
                     };
+                    let sent_generation_before_dispatch = pl.current_sent_generation();
                     let result = handle_order_and_commit_sent(
                         &mut order_path,
                         &mut pl,
@@ -2596,11 +2671,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         current_head,
                         Some(ticket.clone()),
                     );
+                    let sent_generation_after = pl.current_sent_generation();
                     if let Some(tx) = &args.test_batch_event_tx {
                         tx.send(TestBatchDispatchEvent::CandidateDispatched {
                             result_kind: test_order_result_kind(&result),
                             gate_in_flight_after: gate.has_in_flight(),
                             committed_after_send: pl.local2_ticket_is_committed(&ticket),
+                            sent_generation_before: sent_generation_before_dispatch,
+                            sent_generation_after,
                         })
                         .map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
                     }
@@ -2679,6 +2757,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_order_built: t,
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
+                owner_source_epoch: None,
+                owner_source_hash: None,
             };
             // The hidden ticket field is accepted only by the test-mock injection hook. It lets the
             // offline E2E feed a real Pipeline-produced winner through the same result/commit wrapper
@@ -2800,7 +2880,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             let stamps=OrderStamps{t_log_recv:source_ready,
                                                 t_pipeline_done:rh_hotpath::clock::mono_ns(),
                                                 t_order_built:signal.order_built_ns.unwrap_or(admission_started),
-                                                t_feed_arrival:None,detected_at_utc:pl.now_wall};
+                                                t_feed_arrival:None,detected_at_utc:pl.now_wall,
+                                                owner_source_epoch:Some(source_epoch),owner_source_hash:Some(source_hash)};
                                             if let Some(writer)=&blockfinal_timing_writer {
                                                 writer.record(json!({"record":"t023c_background_plan","schema_version":2,"lane":"background",
                                                     "group_id":group_id,"job_id":job_id,"epoch":source_epoch,
@@ -2936,6 +3017,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         t_order_built: s.order_built_ns.unwrap_or(t_pipeline_done),
                                         t_feed_arrival: feed_arrivals.get(&log.tx_hash),
                                         detected_at_utc,
+                                        owner_source_epoch: None,
+                                        owner_source_hash: None,
                                     };
                                     let _ = handle_order_and_commit_sent(
                                         &mut order_path,
@@ -3518,7 +3601,7 @@ mod ingested_head_tests {
         use rh_replay::config::QuoteMode;
 
         let check = |split_scan: bool, mode: EngineMode, qm: QuoteMode| -> bool {
-            !split_scan || (mode == EngineMode::Shadow && qm == QuoteMode::BlockFinal)
+            !split_scan || (split_scan_mode_allowed(mode) && qm == QuoteMode::BlockFinal)
         };
 
         // 1. Default OFF: always passes for any mode / quote_mode
@@ -3537,13 +3620,16 @@ mod ingested_head_tests {
         // 2. Explicit ON with Shadow + BlockFinal: PASS
         assert!(check(true, EngineMode::Shadow, QuoteMode::BlockFinal));
 
-        // 3. Explicit ON with Live + BlockFinal: MUST FAIL until all 4 gaps have production wiring & proof
+        // 3. Live can opt in only with the explicit split flag and BlockFinal; default remains off.
         #[cfg(feature = "live")]
-        assert!(!check(true, EngineMode::Live, QuoteMode::BlockFinal), "Live split-scan must remain disabled (Shadow-only)");
+        assert!(check(true, EngineMode::Live, QuoteMode::BlockFinal));
 
-        // 4. Explicit ON with non-shadow (e.g. Refuse or MockLive): FAIL
+        // 4. Explicit ON with Refuse is rejected; MockLive is allowed only in test-mock builds.
         assert!(!check(true, EngineMode::Refuse, QuoteMode::BlockFinal));
+        #[cfg(not(feature = "test-mock"))]
         assert!(!check(true, EngineMode::MockLive, QuoteMode::BlockFinal));
+        #[cfg(feature = "test-mock")]
+        assert!(check(true, EngineMode::MockLive, QuoteMode::BlockFinal));
 
         // 5. Explicit ON with wrong quote-mode (Legacy): FAIL
         assert!(!check(true, EngineMode::Shadow, QuoteMode::Legacy));

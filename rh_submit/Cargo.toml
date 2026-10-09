@@ -14,6 +14,7 @@ rh_ctl = { path = "../rh_ctl" }
 rh_sender = { path = "../rh_sender" }
 rh_plan = { path = "../rh_plan" }
 rh_signer = { path = "../rh_signer" }
+rh_hotpath = { package = "rh-hotpath", path = "../rh_hotpath" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 thiserror = "2.0"

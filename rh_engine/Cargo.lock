@@ -2990,6 +2990,7 @@ dependencies = [
  "hex",
  "libc",
  "reqwest",
+ "rh-hotpath",
  "rh_ctl",
  "rh_plan",
  "rh_sender",

@@ -402,6 +402,23 @@ impl Submitter {
     ///
     /// Any failure before `send_raw` results in `gate.abort(permit, reason)` with zero bytes written.
     pub fn submit_order(&mut self, input: &SubmitInput) -> Result<SubmitOutcome, SubmitError> {
+        self.submit_order_inner(input, None)
+    }
+
+    /// Live engine entrypoint that linearizes the node source fence with durable intent commit.
+    pub fn submit_order_with_source_fence(
+        &mut self,
+        input: &SubmitInput,
+        fence: rh_hotpath::node::NodeSourceFence,
+    ) -> Result<SubmitOutcome, SubmitError> {
+        self.submit_order_inner(input, Some(fence))
+    }
+
+    fn submit_order_inner(
+        &mut self,
+        input: &SubmitInput,
+        source_fence: Option<rh_hotpath::node::NodeSourceFence>,
+    ) -> Result<SubmitOutcome, SubmitError> {
         let t_total_start = Instant::now();
         let shadow_candidate_id = if self.mode == SubmitMode::Shadow {
             self.shadow_candidate_observer.as_ref().map(ShadowCandidateObserver::next_candidate_id)
@@ -708,6 +725,13 @@ impl Submitter {
             }
         }
 
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_ADVANCE_SOURCE_BEFORE_COMMIT").is_ok()
+            && let Some(fence) = source_fence.as_ref()
+        {
+            rh_hotpath::node::report_latest_node_head(fence.candidate_head.saturating_add(1));
+        }
+
         if self.is_halted() || self.gate.is_kill_file_present() {
             let stop_reason = if self.gate.is_kill_file_present() {
                 "LIVE_STOP_PRESENT".to_string()
@@ -730,6 +754,19 @@ impl Submitter {
         {
             raw_keccak.copy_from_slice(&bytes);
         }
+        let source_commit_guard = match source_fence.as_ref() {
+            Some(fence) => match rh_hotpath::node::acquire_node_source_commit(
+                fence,
+                rh_hotpath::node::NodeSourceFencePhase::Intent,
+            ) {
+                Ok(guard) => Some(guard),
+                Err(reason) => {
+                    let _ = self.gate.abort(permit, reason);
+                    return Err(SubmitError::Halted(reason.to_string()));
+                }
+            },
+            None => None,
+        };
         if let Err(e) = self.gate.commit_sent_with_raw(
             &mut permit,
             signed.tx_hash.clone(),
@@ -755,6 +792,8 @@ impl Submitter {
             return Err(SubmitError::GateCommitError(e));
         }
         let commit_fdatasync_ns = t_commit.elapsed().as_nanos() as u64;
+        // The durable Gate intent is the source-fence linearization point. Release before any send/network wait.
+        drop(source_commit_guard);
 
         #[cfg(feature = "test-mock")]
         if std::env::var("RH_TEST_HOOK_AFTER_COMMIT_BEFORE_SEND").is_ok() {
@@ -765,6 +804,13 @@ impl Submitter {
                 let ms = pause_ms.parse::<u64>().unwrap_or(200);
                 std::thread::sleep(std::time::Duration::from_millis(ms));
             }
+        }
+
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_ADVANCE_SOURCE_AFTER_COMMIT_BEFORE_SEND").is_ok()
+            && let Some(fence) = source_fence.as_ref()
+        {
+            rh_hotpath::node::report_latest_node_head(fence.candidate_head.saturating_add(1));
         }
 
         // Post-commit halt / kill-file check: if LIVE_STOP appeared between commit and send
@@ -811,6 +857,24 @@ impl Submitter {
             timestamp_max: None,
         };
 
+        // Recheck at the dispatch-grant point. A source change after durable intent but before
+        // this point emits zero bytes; the nonce stays consumed/unknown and the Gate halts.
+        let source_dispatch_guard = match source_fence.as_ref() {
+            Some(fence) => match rh_hotpath::node::acquire_node_source_commit(
+                fence,
+                rh_hotpath::node::NodeSourceFencePhase::Dispatch,
+            ) {
+                Ok(guard) => Some(guard),
+                Err(reason) => {
+                    let fatal = format!("SOURCE_ADVANCED_AFTER_DURABLE_INTENT_BEFORE_DISPATCH: {reason}");
+                    self.gate.halt(&fatal);
+                    self.halt_after_outcome(&fatal);
+                    return Err(SubmitError::Halted(fatal));
+                }
+            },
+            None => None,
+        };
+
         let sender = match self.sender.as_mut() {
             Some(s) => s,
             None => {
@@ -829,6 +893,9 @@ impl Submitter {
             }
         };
 
+        // This short critical section is the dispatch-grant linearization point; never hold the
+        // source lock during Sender's network wait.
+        drop(source_dispatch_guard);
         let t_send = Instant::now();
         let send_res = sender.send_raw(
             &raw_tx,

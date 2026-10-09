@@ -16,6 +16,89 @@ static LATEST_NODE_HEAD: AtomicU64 = AtomicU64::new(0);
 static LAST_HEAD_UPDATE_MONO_NS: AtomicU64 = AtomicU64::new(0);
 static NODE_WS_UP: AtomicBool = AtomicBool::new(false);
 static NODE_SOURCE_INVALID: AtomicBool = AtomicBool::new(false);
+static NODE_SOURCE_EPOCH: AtomicU64 = AtomicU64::new(0);
+static NODE_SOURCE_COMMIT_LOCK: Mutex<()> = Mutex::new(());
+static NODE_SOURCE_HEAD_HASH: Mutex<Option<(u64, [u8; 32])>> = Mutex::new(None);
+static NODE_OWNER_CANONICAL_FRAME: Mutex<Option<(u64, u64, [u8; 32])>> = Mutex::new(None);
+
+/// Fence captured from the shared node source publisher and checked at the durable intent point.
+#[derive(Debug)]
+pub struct NodeSourceFence {
+    pub epoch: u64,
+    pub candidate_head: u64,
+    pub owner_epoch: u64,
+    pub owner_hash: [u8; 32],
+    state: std::sync::atomic::AtomicU8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NodeSourceFencePhase {
+    Intent,
+    Dispatch,
+}
+
+/// Held only while validating the source fence and durably committing the order intent.
+pub struct NodeSourceCommitGuard {
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+pub fn node_source_fence(
+    candidate_head: u64,
+    owner_epoch: u64,
+    owner_hash: [u8; 32],
+) -> Result<NodeSourceFence, &'static str> {
+    let _guard = NODE_SOURCE_COMMIT_LOCK.lock().map_err(|_| "node source lock poisoned")?;
+    if NODE_SOURCE_INVALID.load(Ordering::SeqCst) || LATEST_NODE_HEAD.load(Ordering::SeqCst) > candidate_head {
+        return Err("node source advanced or invalid");
+    }
+    if NODE_SOURCE_HEAD_HASH.lock().map_err(|_| "node source hash lock poisoned")?.as_ref()
+        != Some(&(candidate_head, owner_hash)) {
+        return Err("owner canonical hash does not match published node source hash");
+    }
+    if NODE_OWNER_CANONICAL_FRAME.lock().map_err(|_| "owner canonical frame lock poisoned")?.as_ref()
+        != Some(&(owner_epoch, candidate_head, owner_hash)) {
+        return Err("owner canonical epoch/head/hash is no longer current");
+    }
+    Ok(NodeSourceFence {
+        epoch: NODE_SOURCE_EPOCH.load(Ordering::SeqCst),
+        candidate_head,
+        owner_epoch,
+        owner_hash,
+        state: std::sync::atomic::AtomicU8::new(0),
+    })
+}
+
+pub fn acquire_node_source_commit(
+    fence: &NodeSourceFence,
+    phase: NodeSourceFencePhase,
+) -> Result<NodeSourceCommitGuard, &'static str> {
+    let guard = NODE_SOURCE_COMMIT_LOCK.lock().map_err(|_| "node source lock poisoned")?;
+    let (expected_state, next_state) = match phase {
+        NodeSourceFencePhase::Intent => (0, 1),
+        NodeSourceFencePhase::Dispatch => (1, 2),
+    };
+    fence.state.compare_exchange(expected_state, next_state, Ordering::SeqCst, Ordering::SeqCst)
+        .map_err(|_| "node source fence token already consumed or used out of order")?;
+    let source_hash = NODE_SOURCE_HEAD_HASH.lock().map_err(|_| "node source hash lock poisoned")?;
+    let owner_frame = NODE_OWNER_CANONICAL_FRAME.lock().map_err(|_| "owner canonical frame lock poisoned")?;
+    if NODE_SOURCE_INVALID.load(Ordering::SeqCst)
+        || NODE_SOURCE_EPOCH.load(Ordering::SeqCst) != fence.epoch
+        || LATEST_NODE_HEAD.load(Ordering::SeqCst) > fence.candidate_head
+        || source_hash.as_ref() != Some(&(fence.candidate_head, fence.owner_hash))
+        || owner_frame.as_ref() != Some(&(fence.owner_epoch, fence.candidate_head, fence.owner_hash))
+    {
+        return Err("node source fence changed before durable intent");
+    }
+    Ok(NodeSourceCommitGuard { _lock: guard })
+}
+
+/// Publish the verified canonical owner frame under the same lock writers use for node head/hash
+/// and invalidation. A same-height epoch or hash replacement invalidates all prior fences.
+pub fn publish_owner_canonical_frame(epoch: u64, head: u64, hash: [u8; 32]) {
+    let _guard = NODE_SOURCE_COMMIT_LOCK.lock().unwrap();
+    *NODE_OWNER_CANONICAL_FRAME.lock().unwrap() = Some((epoch, head, hash));
+    NODE_SOURCE_EPOCH.fetch_add(1, Ordering::SeqCst);
+}
 
 const MAX_CACHED_HEAD_PROOFS: usize = 512;
 
@@ -150,7 +233,11 @@ impl CanonicalHeadProofCache {
 }
 
 pub fn node_source_invalid() -> bool { NODE_SOURCE_INVALID.load(Ordering::SeqCst) }
-fn invalidate_node_source() { NODE_SOURCE_INVALID.store(true, Ordering::SeqCst); }
+fn invalidate_node_source() {
+    let _guard = NODE_SOURCE_COMMIT_LOCK.lock().unwrap();
+    NODE_SOURCE_INVALID.store(true, Ordering::SeqCst);
+    NODE_SOURCE_EPOCH.fetch_add(1, Ordering::SeqCst);
+}
 fn revoke_on_unstable_full_log(removed: bool, has_block_hash: bool) {
     if removed || !has_block_hash { invalidate_node_source(); }
 }
@@ -167,10 +254,14 @@ pub fn report_node_ws_down() { NODE_WS_UP.store(false, Ordering::SeqCst); }
 
 /// Resets the process-local head before an engine run starts ingesting its configured node.
 pub fn reset_latest_node_head(head: u64) {
+    let _guard = NODE_SOURCE_COMMIT_LOCK.lock().unwrap();
     LATEST_NODE_HEAD.store(head, Ordering::SeqCst);
     LAST_HEAD_UPDATE_MONO_NS.store(0, Ordering::SeqCst);
     NODE_WS_UP.store(false, Ordering::SeqCst);
     NODE_SOURCE_INVALID.store(false, Ordering::SeqCst);
+    NODE_SOURCE_EPOCH.fetch_add(1, Ordering::SeqCst);
+    *NODE_SOURCE_HEAD_HASH.lock().unwrap() = None;
+    *NODE_OWNER_CANONICAL_FRAME.lock().unwrap() = None;
 }
 
 /// Returns the latest head published by the node ingest thread.
@@ -179,9 +270,18 @@ pub fn latest_node_head() -> u64 {
 }
 
 pub fn report_latest_node_head(head: u64) {
+    report_latest_node_head_with_hash(head, None);
+}
+
+pub fn report_latest_node_head_with_hash(head: u64, head_hash: Option<[u8; 32]>) {
+    let _guard = NODE_SOURCE_COMMIT_LOCK.lock().unwrap();
     LATEST_NODE_HEAD.fetch_max(head, Ordering::SeqCst);
     LAST_HEAD_UPDATE_MONO_NS.store(mono_ns().max(1), Ordering::SeqCst);
     NODE_WS_UP.store(true, Ordering::SeqCst);
+    if let Some(hash) = head_hash {
+        *NODE_SOURCE_HEAD_HASH.lock().unwrap() = Some((head, hash));
+    }
+    NODE_SOURCE_EPOCH.fetch_add(1, Ordering::SeqCst);
 }
 
 #[derive(Serialize)]
@@ -300,7 +400,11 @@ fn publish_frame_head(frame: &NodeParsedFrame) -> Option<u64> {
         NodeParsedFrame::HeadAt { block, .. } => *block,
         NodeParsedFrame::Ack(_) | NodeParsedFrame::HeadSubscriptionAck { .. } | NodeParsedFrame::Ignored => return None,
     };
-    report_latest_node_head(head);
+    let head_hash = match frame {
+        NodeParsedFrame::HeadAt { head_hash: Some(hash), .. } => decode_hex_exact::<32>(hash).ok(),
+        _ => None,
+    };
+    report_latest_node_head_with_hash(head, head_hash);
     Some(head)
 }
 
@@ -1174,7 +1278,7 @@ mod tests {
 // These tests reset and publish the process-global LATEST_NODE_HEAD; run this
 // test binary with `--test-threads=1` to avoid cross-test interference.
 mod publish_head_tests {
-    use super::{node_source_invalid, publish_frame_head, reset_latest_node_head, run_node_ingest, CanonicalHeadProofCache, NodeIngestConfig, NodeParsedFrame};
+    use super::{acquire_node_source_commit, node_source_fence, node_source_invalid, publish_frame_head, publish_owner_canonical_frame, report_latest_node_head, report_latest_node_head_with_hash, reset_latest_node_head, run_node_ingest, CanonicalHeadProofCache, NodeIngestConfig, NodeParsedFrame, NodeSourceFencePhase};
     use crate::event::{HotpathEvent, NodeFullLogEvent, NodeLogEvent};
     use std::net::TcpListener;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -1452,5 +1556,53 @@ mod publish_head_tests {
         stop_flag.store(true, Ordering::Relaxed);
         ingest.join().unwrap();
         server.join().unwrap();
+    }
+
+    #[test]
+    fn source_update_serializes_after_durable_commit_linearization() {
+        reset_latest_node_head(100);
+        let hash = [0x55; 32];
+        report_latest_node_head_with_hash(100, Some(hash));
+        publish_owner_canonical_frame(9, 100, hash);
+        let fence = node_source_fence(100, 9, hash).expect("capture source fence");
+        let commit_guard = acquire_node_source_commit(&fence, NodeSourceFencePhase::Intent).expect("unchanged source admits intent");
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let update = std::thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            report_latest_node_head(101);
+            done_tx.send(()).unwrap();
+        });
+        started_rx.recv().unwrap();
+        assert!(done_rx.recv_timeout(Duration::from_millis(20)).is_err(), "source writer must wait through the durable commit point");
+        drop(commit_guard);
+        done_rx.recv_timeout(Duration::from_secs(1)).expect("source update proceeds after commit point");
+        update.join().unwrap();
+        assert!(acquire_node_source_commit(&fence, NodeSourceFencePhase::Dispatch).is_err(), "old source fence cannot grant dispatch after a head update");
+        assert!(acquire_node_source_commit(&fence, NodeSourceFencePhase::Intent).is_err(), "the one-shot fence cannot be replayed");
+    }
+
+    #[test]
+    fn same_height_owner_epoch_or_hash_change_invalidates_dispatch_fence() {
+        reset_latest_node_head(100);
+        let original_hash = [0x11; 32];
+        report_latest_node_head_with_hash(100, Some(original_hash));
+        publish_owner_canonical_frame(4, 100, original_hash);
+        let epoch_fence = node_source_fence(100, 4, original_hash).unwrap();
+        acquire_node_source_commit(&epoch_fence, NodeSourceFencePhase::Intent).unwrap();
+        publish_owner_canonical_frame(5, 100, original_hash);
+        assert!(acquire_node_source_commit(&epoch_fence, NodeSourceFencePhase::Dispatch).is_err(),
+            "same head/hash with a newer canonical owner epoch must invalidate the dispatch grant");
+
+        reset_latest_node_head(100);
+        report_latest_node_head_with_hash(100, Some(original_hash));
+        publish_owner_canonical_frame(4, 100, original_hash);
+        let hash_fence = node_source_fence(100, 4, original_hash).unwrap();
+        acquire_node_source_commit(&hash_fence, NodeSourceFencePhase::Intent).unwrap();
+        let replacement_hash = [0x22; 32];
+        report_latest_node_head_with_hash(100, Some(replacement_hash));
+        publish_owner_canonical_frame(5, 100, replacement_hash);
+        assert!(acquire_node_source_commit(&hash_fence, NodeSourceFencePhase::Dispatch).is_err(),
+            "same-height canonical hash replacement must invalidate the dispatch grant");
     }
 }

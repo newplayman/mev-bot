@@ -60,6 +60,26 @@ fn sealed_runner_candidate_batch(block: u64) -> VerifiedBlockBatch {
     }, logs).expect("checked local canonical seal")
 }
 
+fn sealed_runner_no_candidate_batch(block: u64) -> VerifiedBlockBatch {
+    let mono = rh_hotpath::clock::mono_ns();
+    let wall = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs_f64();
+    let block_hash = [0x78; 32];
+    let mut raw = common::sync_log("0x9999999999999999999999999999999999999999", block, 1,
+        10_000_000_000_000_000_000, 30_000_000_000, 0x33);
+    raw.recv_ns = Some(mono);
+    raw.recv_wall = Some(wall);
+    let decoded = raw.decode().expect("fixture anchor decode");
+    let logs = vec![BufferedLog { log: decoded, block_hash, epoch: 1, applied_jobs: vec![] }];
+    let filter = "offline-checked-e2e-fixture-filter".to_string();
+    let mut buffer = BlockBatchBuffer::new(block, block_hash, 1, filter.clone(), 8, mono + 10_000_000_000);
+    for entry in &logs { buffer.push(entry.clone()).expect("fixture log admitted"); }
+    buffer.seal_canonical(CanonicalLogsSeal {
+        epoch: 1, block, canonical_hash_before: block_hash, canonical_hash_after: block_hash,
+        filter_fingerprint: filter, response_complete: true, started_ns: mono,
+        completed_ns: mono + 2, completed_wall: wall + 0.001,
+    }, logs).expect("checked local canonical seal")
+}
+
 #[cfg(debug_assertions)]
 fn configure_block_final_fixture(env: &mut Env) {
     let wl = env.tmp.path().join("same-runner-pipeline-watchlist.json");
@@ -76,6 +96,7 @@ fn configure_block_final_fixture(env: &mut Env) {
     env.set_arg("--synthetic-outcome-delay-ms", "200");
 }
 
+#[cfg(debug_assertions)]
 #[cfg(debug_assertions)]
 fn ack_outcome(client: &mut Client, outcome: &Value, seq: u64) {
     client.send(json!({"type":"outcome_ack", "seq":seq,
@@ -635,7 +656,7 @@ fn review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket() {
         assert_eq!(sum["orders_refused"], 0, "{sum}");
         let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
         assert_eq!(observation["order_result"]["kind"], "sent", "{observation}");
-        assert_eq!(observation["local2_ticket_committed"], true, "exact real Pipeline ticket must be recorded only after OrderPath::Sent: {observation}");
+        assert_eq!(observation["local2_ticket_committed"], true, "exact real Pipeline ticket must be durably recorded before attempting OrderPath: {observation}");
         assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
 
         let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
@@ -648,7 +669,7 @@ fn review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket() {
     });
 }
 
-/// A real OrderPath Gate in-flight refusal must leave a false-at-estimate winner ticket uncommitted.
+/// A real OrderPath Gate in-flight refusal retains the durable dedup attempt without counting it as Sent.
 #[test]
 fn review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket() {
     run_with_watchdog("review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket", Duration::from_secs(20), |_wd| {
@@ -684,7 +705,7 @@ fn review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket() {
         assert_eq!(sum["refused_in_flight"], 1, "{sum}");
         let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
         assert_eq!(observation["order_result"]["kind"], "refused", "{observation}");
-        assert_eq!(observation["local2_ticket_committed"], false, "failed candidate ticket must remain uncommitted: {observation}");
+        assert_eq!(observation["local2_ticket_committed"], true, "durable ticket attempt must block duplicate attempts: {observation}");
         assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
     });
 }
@@ -730,8 +751,10 @@ fn review_same_pipeline_gate_true_to_false_after_outcome_ack_sent_commits_ticket
             gate_in_flight: false, outcome_ack_pending: false }), "{released:?}");
         let dispatched = event_rx.recv_timeout(Duration::from_secs(10)).expect("candidate OrderPath result");
         assert!(matches!(dispatched,
-            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched { ref result_kind, gate_in_flight_after: true, committed_after_send: true }
-                if result_kind == "sent"), "{dispatched:?}");
+            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched {
+                ref result_kind, gate_in_flight_after: true, committed_after_send: true,
+                sent_generation_before, sent_generation_after, ..
+            } if result_kind == "sent" && sent_generation_after == sent_generation_before + 1), "{dispatched:?}");
         let candidate_sent = client.expect("order_sent", 10_000);
         let candidate_outcome = client.expect("order_outcome", 10_000);
         assert_eq!(candidate_outcome["order_id"], candidate_sent["order_id"]);
@@ -741,6 +764,87 @@ fn review_same_pipeline_gate_true_to_false_after_outcome_ack_sent_commits_ticket
         assert_eq!(sum["mock_sequencer_received_hex"].as_array().unwrap().len(), 2, "{sum}");
         assert_eq!(ticket.block, HEAD);
     });
+}
+
+/// Deterministic local integration of real Pipeline background admission with real Gate state
+/// transitions. No submitter, signer or transport participates; commit_sent uses a test hash.
+#[cfg(debug_assertions)]
+#[test]
+fn review_gate_sent_ack_invalidates_background_generation_and_fresh_result_admits() {
+    use rh_ctl::gate::CheckOrder;
+    use rh_ctl::test_helpers::TestGateEnv;
+    use rh_ctl::Clock;
+    use rh_replay::compare::Local2DedupTicket;
+    use rh_replay::config::Config;
+    use rh_replay::pipeline::Pipeline;
+    use rh_replay::types::{PairPersistenceTable, RuntimeWatchlist, TaxCache};
+    use std::sync::Arc;
+
+    let cfg = Config::default();
+    let exported = serde_json::from_value(common::watchlist_json()).unwrap();
+    let wl = RuntimeWatchlist::from_exported(exported).unwrap();
+    let mut tax = TaxCache::default();
+    for pool in [common::POOL_A, common::POOL_B] {
+        tax.tax_results.insert(format!("{}|V2_PAIR|{pool}", common::WETH), json!({"rule_version":1,"deficit_bps":0.0}));
+    }
+    let mut pipeline = Pipeline::new(&cfg, &wl, None, tax, PairPersistenceTable::default(), Some(3000.0));
+    pipeline.enable_block_final_runtime(99);
+    pipeline.set_split_scan_enabled(true);
+    pipeline.set_winner_dedup_on_sent(true);
+    for raw in [
+        common::sync_log(common::POOL_A, 99, 1, 10_000_000_000_000_000_000, 30_000_000_000, 0x11),
+        common::sync_log(common::POOL_B, 99, 2, 10_000_000_000_000_000_000, 30_450_000_000, 0x22),
+    ] {
+        pipeline.apply_log_state(&raw.decode().unwrap());
+    }
+
+    let verified = sealed_runner_no_candidate_batch(100);
+    let anchor = verified.logs()[0].log.clone();
+    let hot = pipeline.evaluate_verified_batch(verified).unwrap();
+    assert_eq!(hot.candidate_count, 0);
+    assert!(hot.evaluated_pairs.is_empty());
+    let stale_snapshot = pipeline.prepare_background_pair(&anchor, &hot).expect("nonempty cold-group snapshot");
+    assert!(stale_snapshot.pair_count() > 0);
+    assert_eq!(stale_snapshot.sent_generation, 0);
+    let stale_result = stale_snapshot.evaluate(&cfg, &wl);
+    assert!(stale_result.pair_count() > 0);
+
+    let gate_env = TestGateEnv::new(0);
+    let gate = gate_env.gate.clone();
+    pipeline.set_gate_in_flight_reader(Arc::new({ let gate = gate.clone(); move || gate.has_in_flight() }));
+    pipeline.set_background_admission_reader(Arc::new({
+        let gate = gate.clone();
+        move || !gate.has_in_flight() && !gate.is_outcome_ack_pending() && !gate.is_halted()
+    }));
+    let order_id = "local-gate-bg-generation";
+    let order = CheckOrder {
+        order_id: order_id.to_string(), quote_block: 100, head_block: 100,
+        now_unix: gate_env.clock.wall_now_ms() as f64 / 1000.0,
+        nonce: 0, worst_case_wei: 1_000,
+    };
+    let mut permit = gate.check_and_reserve(&order).expect("real Gate reservation");
+    gate.commit_sent(&mut permit, format!("0x{:064x}", 0x1234_u64), 2_000)
+        .expect("real Gate durable Sent transition");
+    assert!(gate.has_in_flight());
+    assert!(gate.is_outcome_ack_pending());
+
+    let sent_ticket = Local2DedupTicket {
+        dk: (common::POOL_A.to_string(), common::POOL_B.to_string(), 30),
+        fingerprint: "fp_gate_sent_bg".to_string(), block: 100,
+    };
+    pipeline.record_local2_order_sent(sent_ticket);
+    assert_eq!(pipeline.current_sent_generation(), 1);
+
+    gate_env.complete_order(order_id);
+    assert!(!gate.has_in_flight());
+    assert!(!gate.is_outcome_ack_pending());
+    assert_eq!(pipeline.admit_background_pair(stale_result).err(),
+        Some("background invalidated: order sent during compute"));
+
+    let fresh_snapshot = pipeline.prepare_background_pair(&anchor, &hot).expect("fresh snapshot after Gate ACK");
+    assert_eq!(fresh_snapshot.sent_generation, 1);
+    let fresh_result = fresh_snapshot.evaluate(&cfg, &wl);
+    assert!(pipeline.admit_background_pair(fresh_result).is_ok(), "fresh same-frame result should be admitted after ACK");
 }
 
 /// False-at-entry snapshot followed by a real Gate-accepted blocker must hit the Gate's
@@ -771,8 +875,10 @@ fn review_same_pipeline_gate_false_to_true_refusal_does_not_commit_ticket() {
                 if result_kind == "sent"), "{interposed:?}");
         let dispatched = event_rx.recv_timeout(Duration::from_secs(10)).expect("candidate refusal result");
         assert!(matches!(dispatched,
-            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched { ref result_kind, committed_after_send: false, .. }
-                if result_kind == "refused:gate_InFlightFull"), "{dispatched:?}");
+            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched {
+                ref result_kind, committed_after_send: true,
+                sent_generation_before, sent_generation_after, ..
+            } if result_kind == "refused:gate_InFlightFull" && sent_generation_before == sent_generation_after), "{dispatched:?}");
         let blocker_sent = client.expect("order_sent", 10_000);
         let outcome = client.expect("order_outcome", 10_000);
         assert_eq!(outcome["order_id"], blocker_sent["order_id"]);

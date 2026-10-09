@@ -583,10 +583,12 @@ fn persistence_bits_eq(a:Option<&crate::types::PairPersistenceEntry>,b:Option<&c
 }
 impl BackgroundPairResult {
     pub fn signals(&self) -> &[ReplaySignal] { &self.signals }
+    pub fn pair_count(&self) -> usize { self.pairs.len() }
 }
 
 impl BackgroundPairSnapshot {
     pub fn fence(&self) -> crate::background_scan::WorkerFence { self.fence }
+    pub fn pair_count(&self) -> usize { self.pairs.len() }
 
     /// Runs only on the detached low-priority worker. Plans are built against this owned
     /// frame; its private dedup map is not authority and cannot commit production winners.
@@ -1365,9 +1367,9 @@ impl<'w> Pipeline<'w> {
         self.sent_generation = self.sent_generation.saturating_add(1);
     }
 
-    /// Record the exact opportunity carried from estimate entry after OrderPath confirmed Sent.
-    pub fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
-        self.sent_generation = self.sent_generation.saturating_add(1);
+    /// Record a conservative exact opportunity ticket before a send attempt, or when recovered from journal.
+    /// A rejected attempt does not advance `sent_generation`.
+    pub fn record_local2_order_attempt(&mut self, ticket: Local2DedupTicket) {
         mark_local2_dedup(
             &mut self.local2_last_quoted,
             &ticket.dk,
@@ -1376,6 +1378,12 @@ impl<'w> Pipeline<'w> {
             false,
             self.dedup_rule,
         );
+    }
+
+    /// Record the exact opportunity after OrderPath confirms Sent.
+    pub fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        self.sent_generation = self.sent_generation.saturating_add(1);
+        self.record_local2_order_attempt(ticket);
     }
 
     #[cfg(test)]
@@ -1391,6 +1399,11 @@ impl<'w> Pipeline<'w> {
     #[cfg(all(feature = "test-mock", debug_assertions))]
     pub fn local2_ticket_is_committed(&self, ticket: &Local2DedupTicket) -> bool {
         self.local2_last_quoted.get(&ticket.dk) == Some(&ticket.fingerprint)
+    }
+
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    pub fn local2_ticket_blocks_candidate(&self, ticket: &Local2DedupTicket) -> bool {
+        self.local2_dedup_blocks(&ticket.dk, &ticket.fingerprint)
     }
 
     /// `time.monotonic()` under the clock.

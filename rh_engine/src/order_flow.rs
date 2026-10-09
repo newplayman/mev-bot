@@ -417,6 +417,9 @@ pub struct OrderStamps {
     pub t_feed_arrival: Option<u64>,
     /// Wall time (unix s) when the triggering log was received.
     pub detected_at_utc: f64,
+    /// Exact canonical owner identity carried to the source commit fence for split-scan dispatch.
+    pub owner_source_epoch: Option<u64>,
+    pub owner_source_hash: Option<[u8; 32]>,
 }
 
 pub struct OrderPath {
@@ -433,6 +436,7 @@ pub struct OrderPath {
     pub synthetic_outcome_delay: Duration,
     pub nonce_cache: Option<Arc<NonceCache>>,
     pub is_live_mode: bool,
+    pub source_fence_required: bool,
     pub metrics: Metrics,
     seen_ids: HashSet<String>,
     /// TEST-MOCK ONLY: what was signed and handed to the sender, for comparison with the mock sequencer's receipt.
@@ -469,6 +473,7 @@ impl OrderPath {
             synthetic_outcome_delay,
             nonce_cache: None,
             is_live_mode: false,
+            source_fence_required: false,
             metrics: Metrics::default(),
             seen_ids: HashSet::new(),
             #[cfg(feature = "test-mock")]
@@ -480,6 +485,11 @@ impl OrderPath {
     pub fn with_nonce_cache(mut self, cache: Option<Arc<NonceCache>>, is_live_mode: bool) -> Self {
         self.nonce_cache = cache;
         self.is_live_mode = is_live_mode;
+        self
+    }
+
+    pub fn with_source_fence_required(mut self, required: bool) -> Self {
+        self.source_fence_required = required;
         self
     }
 
@@ -564,16 +574,21 @@ impl OrderPath {
             return self.refuse(&tmp_id, "head_stale", "node head is stale or websocket is down".to_string());
         }
 
-        if self.is_live_mode && (rh_hotpath::node::node_source_invalid() || rh_hotpath::node::latest_node_head() > head) {
-            return self.refuse(
-                &tmp_id,
-                "source_advanced",
-                format!(
-                    "node head {} advanced past candidate block {}",
-                    rh_hotpath::node::latest_node_head(),
-                    head
-                ),
-            );
+        let source_fence = if self.is_live_mode && self.source_fence_required {
+            let (Some(owner_epoch), Some(owner_hash)) = (st.owner_source_epoch, st.owner_source_hash) else {
+                return self.refuse(&tmp_id, "source_fence_missing", "split-scan dispatch lacks owner epoch/hash".to_string());
+            };
+            match rh_hotpath::node::node_source_fence(head, owner_epoch, owner_hash) {
+                Ok(fence) => Some(fence),
+                Err(reason) => return self.refuse(&tmp_id, "source_advanced", reason.to_string()),
+            }
+        } else {
+            None
+        };
+        if self.is_live_mode && !self.source_fence_required
+            && (rh_hotpath::node::node_source_invalid() || rh_hotpath::node::latest_node_head() > head)
+        {
+            return self.refuse(&tmp_id, "source_advanced", "node source advanced past candidate".to_string());
         }
 
         let nonce = self.gate.local_nonce();
@@ -603,7 +618,10 @@ impl OrderPath {
         }
         let t_plan_built = rh_hotpath::clock::mono_ns();
 
-        let res = self.submitter.submit_order(&sub_input);
+        let res = match source_fence {
+            Some(fence) => self.submitter.submit_order_with_source_fence(&sub_input, fence),
+            None => self.submitter.submit_order(&sub_input),
+        };
         let t_end = rh_hotpath::clock::mono_ns();
 
         match res {
@@ -788,7 +806,7 @@ mod head_prebuild_tests {
         gas.set(1_000_000_000);
         let (aux_tx, _aux_rx) = std::sync::mpsc::channel();
         let mut path = OrderPath::new(gate, submitter, None, Default::default(), Arc::new(LivePlanConfig::default()), json!({}), diag, gas, 2_000, aux_tx, Duration::ZERO);
-        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0 };
+        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0, owner_source_epoch: None, owner_source_hash: None };
 
         for (id, age_ms, ws_up) in [("down", Some(0), false), ("never", None, true), ("old", Some(301), true)] {
             block_clock.set_head_status(age_ms, ws_up);
@@ -850,7 +868,7 @@ mod head_prebuild_tests {
         nonce_cache.set(0);
         let mut path = OrderPath::new(gate, submitter, None, Default::default(), Arc::new(LivePlanConfig::default()), json!({}), diag, gas, 2_000, aux_tx, Duration::ZERO)
             .with_nonce_cache(Some(nonce_cache), true);
-        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0 };
+        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0, owner_source_epoch: None, owner_source_hash: None };
 
         block_clock.set_head_status(Some(0), true);
         rh_hotpath::node::reset_latest_node_head(1005);

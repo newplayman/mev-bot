@@ -405,6 +405,14 @@ impl CanonicalBatchWorker {
                                     response_bytes: rpc_timings.response_bytes,
                                     local_filter_ns: rpc_timings.local_filter_ns,
                                 };
+                                // Publish at verification production time, before the result enters
+                                // the owner queue. A newer same-height frame therefore invalidates
+                                // an old candidate even while the owner thread is still consuming it.
+                                rh_hotpath::node::publish_owner_canonical_frame(
+                                    result.verified.epoch(),
+                                    result.verified.block(),
+                                    result.verified.block_hash(),
+                                );
                                 if result_tx.send(Ok(result)).is_err() {
                                     return;
                                 }

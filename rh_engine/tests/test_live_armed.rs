@@ -1273,6 +1273,8 @@ fn test_live_order_refused_when_nonce_poller_missing() {
         t_feed_arrival: None,
         t_pipeline_done: 0,
         t_order_built: 0,
+        owner_source_epoch: None,
+        owner_source_hash: None,
     };
     let res = order_path.handle_order(&order, &stamps, 100);
     match res {
@@ -1329,6 +1331,8 @@ fn test_live_order_refused_when_nonce_poller_stale() {
         t_feed_arrival: None,
         t_pipeline_done: 0,
         t_order_built: 0,
+        owner_source_epoch: None,
+        owner_source_hash: None,
     };
     let res = order_path.handle_order(&order, &stamps, 100);
     match res {
@@ -1385,6 +1389,8 @@ fn test_live_order_not_refused_by_nonce_poller_when_fresh() {
         t_feed_arrival: None,
         t_pipeline_done: 0,
         t_order_built: 0,
+        owner_source_epoch: None,
+        owner_source_hash: None,
     };
     let res = order_path.handle_order(&order, &stamps, 100);
     if let OrderResult::Refused { code, .. } = res {
@@ -1442,6 +1448,8 @@ fn test_non_live_mode_ignores_missing_nonce_poller() {
         t_feed_arrival: None,
         t_pipeline_done: 0,
         t_order_built: 0,
+        owner_source_epoch: None,
+        owner_source_hash: None,
     };
     let res = order_path.handle_order(&order, &stamps, 100);
     if let OrderResult::Refused { code, .. } = res {

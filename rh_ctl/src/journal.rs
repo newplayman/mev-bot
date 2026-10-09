@@ -759,46 +759,59 @@ impl PresendJournal {
         let file = &self.read_file;
         while offset < wp {
             let remaining = wp - offset;
-            if remaining < 8 {
-                break;
+            if remaining < V1_HEADER_LEN as u64 {
+                return Err(CtlError::JournalCorrupt(format!("Truncated journal header at offset {}", offset)));
             }
-            let mut magic_buf = [0u8; 8];
-            file.read_exact_at(&mut magic_buf, offset)?;
-            if magic_buf[0..4] != MAGIC {
-                break;
+            let mut header = [0u8; V1_HEADER_LEN];
+            file.read_exact_at(&mut header, offset)?;
+            if header[0..4] != MAGIC {
+                return Err(CtlError::JournalCorrupt(format!("Bad journal magic at offset {}", offset)));
             }
-            let version = magic_buf[4];
-            let rec_type = RecordType::from_u8(magic_buf[5]);
-            if version == VERSION_V2 {
-                match rec_type {
-                    Some(RecordType::Intent) => {
-                        offset += INTENT_V2_SLOT_SIZE as u64;
-                    }
-                    Some(RecordType::DedupTicket) => {
-                        let mut header_buf = [0u8; V1_HEADER_LEN];
-                        file.read_exact_at(&mut header_buf, offset)?;
-                        let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
-                        let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
-                        let mut payload = vec![0u8; payload_len as usize];
-                        file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
-                        let ticket: DedupTicketRecord = serde_json::from_slice(&payload).map_err(|e| {
-                            CtlError::JournalCorrupt(format!("Corrupt DedupTicket at offset {}: {}", offset, e))
-                        })?;
-                        tickets.push(ticket);
-                        offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
-                    }
-                    Some(_) => {
-                        let mut header_buf = [0u8; V1_HEADER_LEN];
-                        file.read_exact_at(&mut header_buf, offset)?;
-                        let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
-                        let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
-                        offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
-                    }
-                    None => break,
+            let version = header[4];
+            if version == VERSION_V2 && header[5] == RecordType::Intent as u8 {
+                if remaining < INTENT_V2_SLOT_SIZE as u64 {
+                    return Err(CtlError::JournalCorrupt(format!("Truncated intent slot at offset {}", offset)));
                 }
-            } else {
-                break;
+                let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
+                file.read_exact_at(&mut slot, offset)?;
+                if crc32c(&slot[0..508]) != u32::from_le_bytes(slot[508..512].try_into().unwrap()) {
+                    return Err(CtlError::JournalCorrupt(format!("Intent CRC mismatch at offset {}", offset)));
+                }
+                offset += INTENT_V2_SLOT_SIZE as u64;
+                continue;
             }
+
+            let payload_len = u32::from_le_bytes(header[8..12].try_into().unwrap()) as u64;
+            let pad_len = if version == VERSION_V2 {
+                u16::from_le_bytes(header[6..8].try_into().unwrap()) as u64
+            } else { 0 };
+            let total = V1_HEADER_LEN as u64 + payload_len + pad_len;
+            if total > remaining {
+                return Err(CtlError::JournalCorrupt(format!("Truncated journal payload at offset {}", offset)));
+            }
+            if version == VERSION_V2 {
+                if crc32c(&header[0..16]) != u32::from_le_bytes(header[16..20].try_into().unwrap()) {
+                    return Err(CtlError::JournalCorrupt(format!("Payload header CRC mismatch at offset {}", offset)));
+                }
+            } else if version != VERSION_V1 {
+                return Err(CtlError::JournalCorrupt(format!("Unsupported journal version {} at offset {}", version, offset)));
+            }
+            let mut payload = vec![0u8; payload_len as usize];
+            file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+            let stored_crc = u32::from_le_bytes(header[12..16].try_into().unwrap());
+            if crc32c(&payload) != stored_crc {
+                return Err(CtlError::JournalCorrupt(format!("Payload CRC mismatch at offset {}", offset)));
+            }
+            if version == VERSION_V2 && header[5] == RecordType::DedupTicket as u8 {
+                let ticket: DedupTicketRecord = serde_json::from_slice(&payload).map_err(|e| {
+                    CtlError::JournalCorrupt(format!("Corrupt DedupTicket at offset {}: {}", offset, e))
+                })?;
+                tickets.push(ticket);
+            }
+            offset += total;
+        }
+        if offset != wp {
+            return Err(CtlError::JournalCorrupt(format!("Journal scan ended at {} before write_pos {}", offset, wp)));
         }
         Ok(tickets)
     }
