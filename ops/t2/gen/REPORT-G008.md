@@ -11,7 +11,7 @@
 - **覆盖核算**：有效 wall-clock 仅计不超过 10 秒的成功观测间隔；429、HTTP错误和超 gap 记不可用；deadline 无效/过期/naive 在联网前 fail-closed。单次成功只有 0 秒有效覆盖。
 
 ## 2. 离线定向测试验证
-- **测试结果**：三套定向测试 `77 passed in 29.73s`：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_route_quote_fill.py tests/test_gen_g008_uniswapx_collect.py tests/test_gen_rh_rpc_pool.py -q`。独立真实header probe与API秒值相同；完整证据在外置目录。
+- **测试结果**：三套定向测试 `77 passed in 31.95s`：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_route_quote_fill.py tests/test_gen_g008_uniswapx_collect.py tests/test_gen_rh_rpc_pool.py -q`。独立真实header probe与API秒值相同；完整证据在外置目录。
 
 ## 3. 已知未完成事项 (Known Incompleteness)
 1. **12 小时有效覆盖未采集**：待上级审阅代码与worker关闭边界后启动；deadline 为实际 UTC 启动时刻 +12h。中断/超 gap 后有效时间不足12h时明确补采，不宣称完成。
