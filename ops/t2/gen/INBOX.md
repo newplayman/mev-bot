@@ -82,3 +82,11 @@ G-005 按"证据不足"收尾，不再追加投入。
 
 ## R-G05（一级）
 用户已在 `~/.config/mev-research/base_rpc.env` 中配置 `RPC_RH_ALCHEMY_HTTP`。请启用 Alchemy 兜底：只读取变量引用，绝不打印值；先做一次 eth_chainId 探测（期望 0x1237）；兜底占比目标 <10%。
+
+## G-008（一级，12:50Z）RH 上 UniswapX 开放订单填单，用新的 RPC 池重测 ≥12 小时
+背景：旧的 RH 宽线只跑了约 86 分钟，得到 28 单、66 次有效报价、正毛利 0；它因为不支持多输出订单而中断，所以结论是"未证伪"（见 `mev-bot-artifacts/HANDOFF_20261009_CN.md` §2，以及 `ops/MORNING_REPORT_20261009_CN.md` §3）。
+任务（只读）：
+1. 按 UniswapX 官方公开订单接口的限额轮询（≤4 rps），覆盖 ≥12 小时，记录每一单的状态：独占期、开放期、谁成交、成交价。
+2. 对每个开放期订单，用 RH 池子的报价（轮询池 + 现有 quoter）算出我方最优路径的毛利和净利，**支持多输出订单**。
+3. 统计：开放期内仍有正净利的订单数、每单金额，以及实际成交者是谁、在开放后多久成交。
+执行器：采集用 agy，报价与归因用 luna medium。产出：`docs/onchain-research/gen/G008_RH_UNISWAPX_CN.md`。
