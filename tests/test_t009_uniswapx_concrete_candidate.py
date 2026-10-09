@@ -34,6 +34,10 @@ VALID_RECIPIENT = "0xeb1aa0beaacb1afe87a98049618790801e4f9688"
 USDC_TOKEN = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
 WETH_TOKEN = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1"
 USDT_TOKEN = "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9"
+UNKNOWN_TOKEN = "0x5555555555555555555555555555555555555555"
+
+CANONICAL_V3_FACTORY = "0x1F98431c8aD98523631AE4a59f267346ea31F984"
+UNKNOWN_FACTORY = "0x7777777777777777777777777777777777777777"
 
 POOL_V3_WETH_USDC = "0x111111125421ca6dc452d289314280a0f8842a65"
 POOL_V3_USDC_USDT = "0x222222225421ca6dc452d289314280a0f8842a66"
@@ -46,6 +50,24 @@ def concrete_emulator():
     emu = UniswapXConcreteCallbackEmulator(OPERATOR_ADDR, TRUSTED_REACTOR, AEWETH_ADDR)
     emu.set_swap_target_whitelist(OPERATOR_ADDR, POOL_V3_WETH_USDC, True)
     emu.set_swap_target_whitelist(OPERATOR_ADDR, POOL_V3_USDC_USDT, True)
+    emu.set_token_support(WETH_TOKEN, True)
+    emu.set_token_support(USDC_TOKEN, True)
+    emu.set_token_support(USDT_TOKEN, True)
+    emu.set_factory_support(CANONICAL_V3_FACTORY, True)
+    emu.register_pool_identity(
+        pool=POOL_V3_WETH_USDC,
+        token0=WETH_TOKEN,
+        token1=USDC_TOKEN,
+        fee=500,
+        factory=CANONICAL_V3_FACTORY
+    )
+    emu.register_pool_identity(
+        pool=POOL_V3_USDC_USDT,
+        token0=USDC_TOKEN,
+        token1=USDT_TOKEN,
+        fee=100,
+        factory=CANONICAL_V3_FACTORY
+    )
     emu.mark_hooked_pool(HOOKED_POOL)
     emu.mark_fee_on_transfer_token(FEE_TOKEN_TAX)
     return emu
@@ -55,6 +77,7 @@ def test_solidity_concrete_vs_abstract_compilation():
     """
     Verifies that solc 0.8.26 compiles UniswapXCallbackConcreteCandidate into real
     non-empty runtime bytecode, whereas UniswapXCallbackResearchPrototype remains abstract.
+    Verifies all Solidity protection features are present in source code.
     """
     repo_root = Path(__file__).resolve().parent.parent
     proto_path = repo_root / "contracts/UniswapXCallbackResearchPrototype.sol"
@@ -75,6 +98,10 @@ def test_solidity_concrete_vs_abstract_compilation():
     assert concrete_audit["supports_v3_two_hop"] is True
     assert concrete_audit["has_v3_swap_callbacks"] is True
     assert concrete_audit["has_reentrancy_protection"] is True
+    assert concrete_audit["has_pool_identity_verification"] is True
+    assert concrete_audit["has_amount_in_overflow_guard"] is True
+    assert concrete_audit["has_exact_callback_count_guard"] is True
+    assert concrete_audit["has_balance_delta_tax_guard"] is True
 
 
 def test_concrete_route_payload_encoding_roundtrip():
@@ -206,6 +233,201 @@ def test_emulator_concrete_happy_path(concrete_emulator):
     )
     assert ok is True
     assert concrete_emulator.state == FillLifecycleState.IDLE
+
+
+def test_emulator_amount_in_overflow_int256_rejected(concrete_emulator):
+    """Verifies that amountIn > int256.max reverts with AmountInOverflowInt256."""
+    overflow_amount = 2**255  # Exceeds int256.max
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": WETH_TOKEN,
+        "input_amount": overflow_amount,
+        "deadline": 1800000000,
+        "outputs": [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "amount": 2400 * 10**6}]
+    }
+    output_caps = [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 2500 * 10**6, "is_native": False}]
+
+    hop0 = {"pool": POOL_V3_WETH_USDC, "zero_for_one": True, "token_in": WETH_TOKEN, "token_out": USDC_TOKEN, "amount_in": overflow_amount, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=2400 * 10**6)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=USDC_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "AmountInOverflowInt256"
+
+
+def test_emulator_token_direction_mismatch_rejected(concrete_emulator):
+    """Verifies that zeroForOne direction mismatch against pool token0/token1 reverts."""
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": USDC_TOKEN,
+        "input_amount": 1000 * 10**6,
+        "deadline": 1800000000,
+        "outputs": [{"token": WETH_TOKEN, "recipient": VALID_RECIPIENT, "amount": 10**17}]
+    }
+    output_caps = [{"token": WETH_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 10**18, "is_native": False}]
+
+    # POOL_V3_WETH_USDC has token0=WETH, token1=USDC.
+    # Claiming zero_for_one=True when token_in=USDC and token_out=WETH is an invalid direction!
+    hop0 = {"pool": POOL_V3_WETH_USDC, "zero_for_one": True, "token_in": USDC_TOKEN, "token_out": WETH_TOKEN, "amount_in": 1000 * 10**6, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=10**17)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=WETH_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "TokenDirectionMismatch"
+
+
+def test_emulator_unsupported_token_rejected(concrete_emulator):
+    """Verifies that unknown/unsupported token reverts with TokenNotSupported."""
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": UNKNOWN_TOKEN,
+        "input_amount": 10**18,
+        "deadline": 1800000000,
+        "outputs": [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "amount": 2400 * 10**6}]
+    }
+    output_caps = [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 2500 * 10**6, "is_native": False}]
+
+    hop0 = {"pool": POOL_V3_WETH_USDC, "zero_for_one": True, "token_in": UNKNOWN_TOKEN, "token_out": USDC_TOKEN, "amount_in": 10**18, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=2400 * 10**6)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=USDC_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "TokenNotSupported"
+
+
+def test_emulator_unsupported_factory_rejected(concrete_emulator):
+    """Verifies that pool originating from untrusted/unregistered factory reverts with FactoryNotSupported."""
+    untrusted_pool = "0x8888888888888888888888888888888888888888"
+    concrete_emulator.set_swap_target_whitelist(OPERATOR_ADDR, untrusted_pool, True)
+    concrete_emulator.register_pool_identity(
+        pool=untrusted_pool,
+        token0=WETH_TOKEN,
+        token1=USDC_TOKEN,
+        fee=500,
+        factory=UNKNOWN_FACTORY
+    )
+
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": WETH_TOKEN,
+        "input_amount": 10**18,
+        "deadline": 1800000000,
+        "outputs": [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "amount": 2400 * 10**6}]
+    }
+    output_caps = [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 2500 * 10**6, "is_native": False}]
+
+    hop0 = {"pool": untrusted_pool, "zero_for_one": True, "token_in": WETH_TOKEN, "token_out": USDC_TOKEN, "amount_in": 10**18, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=2400 * 10**6)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=USDC_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "FactoryNotSupported"
+
+
+def test_emulator_skip_callback_rejected(concrete_emulator):
+    """Verifies that a pool which skips callback execution reverts with CallbackNotReceivedOrMultiple."""
+    concrete_emulator.simulated_skip_callback = True
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": WETH_TOKEN,
+        "input_amount": 10**18,
+        "deadline": 1800000000,
+        "outputs": [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "amount": 2400 * 10**6}]
+    }
+    output_caps = [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 2500 * 10**6, "is_native": False}]
+
+    hop0 = {"pool": POOL_V3_WETH_USDC, "zero_for_one": True, "token_in": WETH_TOKEN, "token_out": USDC_TOKEN, "amount_in": 10**18, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=2400 * 10**6)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=USDC_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "CallbackNotReceivedOrMultiple"
+
+
+def test_emulator_double_callback_rejected(concrete_emulator):
+    """Verifies that an attempt to invoke callback twice during swap reverts with ReentrantCallbackAttempt."""
+    concrete_emulator.simulated_double_callback = True
+    expected_order = {
+        "reactor": TRUSTED_REACTOR,
+        "hash": VALID_ORDER_HASH,
+        "swapper": VALID_SWAPPER,
+        "input_token": WETH_TOKEN,
+        "input_amount": 10**18,
+        "deadline": 1800000000,
+        "outputs": [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "amount": 2400 * 10**6}]
+    }
+    output_caps = [{"token": USDC_TOKEN, "recipient": VALID_RECIPIENT, "max_amount": 2500 * 10**6, "is_native": False}]
+
+    hop0 = {"pool": POOL_V3_WETH_USDC, "zero_for_one": True, "token_in": WETH_TOKEN, "token_out": USDC_TOKEN, "amount_in": 10**18, "sqrt_price_limit_x96": 0}
+    calldata = encode_concrete_route_payload(ConcreteRouteType.V3_SINGLE_HOP, hop0=hop0, min_amount_out=2400 * 10**6)
+
+    with pytest.raises(CallbackStateError) as exc:
+        concrete_emulator.execute_fill(
+            caller=OPERATOR_ADDR,
+            expected_order=expected_order,
+            expected_caps=output_caps,
+            token_to_check=USDC_TOKEN,
+            minimum_expected_balance=1000,
+            callback_data=calldata,
+            simulated_balance=5000,
+            current_timestamp=1700000000
+        )
+    assert exc.value.error_code == "ReentrantCallbackAttempt"
 
 
 def test_emulator_unsupported_route_type_rejected(concrete_emulator):

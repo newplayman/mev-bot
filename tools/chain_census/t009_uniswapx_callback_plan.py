@@ -877,19 +877,48 @@ def decode_concrete_route_payload(calldata: bytes) -> Dict[str, Any]:
 class UniswapXConcreteCallbackEmulator(UniswapXCallbackEmulator):
     """
     Concrete emulator implementing exact V3 single-hop and two-hop execution logic,
-    path verification, whitelist checking, and unsupported tokens/pools detection.
+    path verification, whitelist checking, factory provenance, and unsupported tokens/pools detection.
     Inherits base prototype emulator while isolating concrete research extensions.
     """
+    INT256_MAX = (1 << 255) - 1
+
     def __init__(self, operator: str, trusted_reactor: str, aeweth_address: str):
         super().__init__(operator, trusted_reactor, aeweth_address)
         self.known_fee_on_transfer_tokens = set()
         self.known_hooked_pools = set()
+        self.supported_tokens = set()
+        self.supported_factories = set()
+        self.pool_metadata = {}  # pool -> {token0, token1, fee, factory}
+        self.simulated_skip_callback = False
+        self.simulated_double_callback = False
 
     def mark_fee_on_transfer_token(self, token: str):
         self.known_fee_on_transfer_tokens.add(token.lower())
 
     def mark_hooked_pool(self, pool: str):
         self.known_hooked_pools.add(pool.lower())
+
+    def set_token_support(self, token: str, supported: bool):
+        t = token.lower()
+        if supported:
+            self.supported_tokens.add(t)
+        else:
+            self.supported_tokens.discard(t)
+
+    def set_factory_support(self, factory: str, supported: bool):
+        f = factory.lower()
+        if supported:
+            self.supported_factories.add(f)
+        else:
+            self.supported_factories.discard(f)
+
+    def register_pool_identity(self, pool: str, token0: str, token1: str, fee: int, factory: str):
+        self.pool_metadata[pool.lower()] = {
+            "token0": token0.lower(),
+            "token1": token1.lower(),
+            "fee": fee,
+            "factory": factory.lower()
+        }
 
     def reactor_callback(
         self,
@@ -917,12 +946,10 @@ class UniswapXConcreteCallbackEmulator(UniswapXCallbackEmulator):
                 f"Route type {rtype} is unsupported (must be 1 for single-hop or 2 for two-hop)"
             )
 
-    def _execute_single_hop_emulator(self, hop: Dict[str, Any], min_amount_out: int):
+    def _verify_pool_identity_emulator(self, hop: Dict[str, Any]):
         pool = hop["pool"].lower()
         if pool == self.NATIVE_SENTINEL.lower():
             raise CallbackStateError("ZeroAddressPool", "Pool cannot be zero address")
-        if hop["amount_in"] == 0:
-            raise CallbackStateError("ZeroInputAmount", "Input amount must be non-zero")
         if pool not in self.whitelisted_targets:
             raise CallbackStateError("TargetNotWhitelisted", f"Pool {pool} not in whitelist")
         if pool in self.known_hooked_pools:
@@ -930,37 +957,77 @@ class UniswapXConcreteCallbackEmulator(UniswapXCallbackEmulator):
 
         token_in = hop["token_in"].lower()
         token_out = hop["token_out"].lower()
+
         if token_in in self.known_fee_on_transfer_tokens or token_out in self.known_fee_on_transfer_tokens:
             raise CallbackStateError("FeeOnTransferUnsupported", "Token tax or fee-on-transfer unsupported")
 
+        # Reject unknown tokens by default if supported_tokens set is populated
+        if self.supported_tokens and (token_in not in self.supported_tokens or token_out not in self.supported_tokens):
+            raise CallbackStateError("TokenNotSupported", f"Token {token_in} or {token_out} not in supported list")
+
+        # Verify pool identity & factory if metadata registered
+        meta = self.pool_metadata.get(pool)
+        if meta:
+            t0 = meta["token0"]
+            t1 = meta["token1"]
+            zero_for_one = hop.get("zero_for_one", True)
+            if zero_for_one:
+                if token_in != t0 or token_out != t1:
+                    raise CallbackStateError("TokenDirectionMismatch", "zeroForOne direction mismatch with pool token0/token1")
+            else:
+                if token_in != t1 or token_out != t0:
+                    raise CallbackStateError("TokenDirectionMismatch", "oneForZero direction mismatch with pool token0/token1")
+
+            fact = meta["factory"]
+            if self.supported_factories and fact not in self.supported_factories:
+                raise CallbackStateError("FactoryNotSupported", f"Factory {fact} not supported")
+
+    def _execute_single_hop_emulator(self, hop: Dict[str, Any], min_amount_out: int):
+        amt_in = hop["amount_in"]
+        if amt_in == 0:
+            raise CallbackStateError("ZeroInputAmount", "Input amount must be non-zero")
+        if amt_in > self.INT256_MAX:
+            raise CallbackStateError("AmountInOverflowInt256", f"Amount {amt_in} exceeds int256.max")
+
+        self._verify_pool_identity_emulator(hop)
+
+        token_in = hop["token_in"].lower()
         if token_in != self.active_context["expected_input_token"]:
             raise CallbackStateError("InputTokenMismatch", f"Token {token_in} != {self.active_context['expected_input_token']}")
-        if hop["amount_in"] != self.active_context["expected_input_amount"]:
-            raise CallbackStateError("InputAmountMismatch", f"Amount {hop['amount_in']} != {self.active_context['expected_input_amount']}")
+        if amt_in != self.active_context["expected_input_amount"]:
+            raise CallbackStateError("InputAmountMismatch", f"Amount {amt_in} != {self.active_context['expected_input_amount']}")
+
+        if self.simulated_skip_callback:
+            raise CallbackStateError("CallbackNotReceivedOrMultiple", "Pool failed to invoke callback")
+        if self.simulated_double_callback:
+            raise CallbackStateError("ReentrantCallbackAttempt", "Pool attempted reentrant callback")
 
     def _execute_two_hop_emulator(self, hop0: Dict[str, Any], hop1: Dict[str, Any], min_amount_out: int):
-        pool0 = hop0["pool"].lower()
-        pool1 = hop1["pool"].lower()
-        if pool0 == self.NATIVE_SENTINEL.lower() or pool1 == self.NATIVE_SENTINEL.lower():
-            raise CallbackStateError("ZeroAddressPool", "Pool cannot be zero address")
-        if hop0["amount_in"] == 0:
+        amt0 = hop0["amount_in"]
+        if amt0 == 0:
             raise CallbackStateError("ZeroInputAmount", "Hop 0 amount must be non-zero")
-        if pool0 not in self.whitelisted_targets or pool1 not in self.whitelisted_targets:
-            raise CallbackStateError("TargetNotWhitelisted", "One or more pools not in whitelist")
-        if pool0 in self.known_hooked_pools or pool1 in self.known_hooked_pools:
-            raise CallbackStateError("HookNotSupported", "Hooked pools unsupported")
+        if amt0 > self.INT256_MAX:
+            raise CallbackStateError("AmountInOverflowInt256", f"Hop 0 amount {amt0} exceeds int256.max")
 
         if hop0["token_in"].lower() != self.active_context["expected_input_token"]:
             raise CallbackStateError("InputTokenMismatch", "Hop 0 input token mismatch")
-        if hop0["amount_in"] != self.active_context["expected_input_amount"]:
+        if amt0 != self.active_context["expected_input_amount"]:
             raise CallbackStateError("InputAmountMismatch", "Hop 0 input amount mismatch")
 
-        # Continuity check
+        # Continuity check before executing legs
         if hop0["token_out"].lower() != hop1["token_in"].lower():
             raise CallbackStateError(
                 "IntermediateTokenMismatch",
                 f"Hop 0 output {hop0['token_out']} does not match Hop 1 input {hop1['token_in']}"
             )
+
+        self._verify_pool_identity_emulator(hop0)
+        self._verify_pool_identity_emulator(hop1)
+
+        if self.simulated_skip_callback:
+            raise CallbackStateError("CallbackNotReceivedOrMultiple", "Pool failed to invoke callback")
+        if self.simulated_double_callback:
+            raise CallbackStateError("ReentrantCallbackAttempt", "Pool attempted reentrant callback")
 
 
 def build_candidate_execution_interface(
@@ -1064,7 +1131,11 @@ def analyze_concrete_solidity(concrete_path: Path) -> Dict[str, Any]:
         "supports_v3_single_hop": "function _executeSingleHop" in content,
         "supports_v3_two_hop": "function _executeTwoHop" in content,
         "has_v3_swap_callbacks": "function uniswapV3SwapCallback" in content,
-        "has_reentrancy_protection": "_expectedV3MaxPay = 0;" in content
+        "has_reentrancy_protection": "_expectedV3MaxPay = 0;" in content,
+        "has_pool_identity_verification": "function _verifyPoolAndToken" in content,
+        "has_amount_in_overflow_guard": "type(int256).max" in content,
+        "has_exact_callback_count_guard": "_v3CallbackCount" in content,
+        "has_balance_delta_tax_guard": "actualReceived != expectedOut" in content
     }
 
 

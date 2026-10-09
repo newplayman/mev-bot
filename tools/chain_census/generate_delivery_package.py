@@ -3,7 +3,7 @@
 tools/chain_census/generate_delivery_package.py
 
 Generates the full artifact manifest, tar archive, and SHA256SUMS for:
-B/ops/t2/census/T009_shadowfill/callbackconcrete_corrected_agy1
+B/ops/t2/census/T009_shadowfill/callbackconcrete_agy2
 
 Strictly follows t2-census standards:
 - node0
@@ -20,8 +20,8 @@ import tarfile
 import subprocess
 from pathlib import Path
 
-OUT_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/callbackconcrete_corrected_agy1")
-REPO_ROOT = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009callbackconcrete_corrected")
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+OUT_DIR = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/callbackconcrete_agy2")
 
 
 def sha256_file(path: Path) -> str:
@@ -30,8 +30,7 @@ def sha256_file(path: Path) -> str:
 
 def main():
     if not OUT_DIR.exists():
-        print(f"Error: {OUT_DIR} does not exist", file=sys.stderr)
-        sys.exit(1)
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Get git commit SHA
     git_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT)).decode().strip()
@@ -43,20 +42,22 @@ def main():
         "contracts/UniswapXCallbackResearchPrototype.sol": sha256_file(REPO_ROOT / "contracts/UniswapXCallbackResearchPrototype.sol"),
         "tools/chain_census/t009_uniswapx_callback_plan.py": sha256_file(REPO_ROOT / "tools/chain_census/t009_uniswapx_callback_plan.py"),
         "tools/chain_census/compile_concrete_candidate.py": sha256_file(REPO_ROOT / "tools/chain_census/compile_concrete_candidate.py"),
+        "tools/chain_census/generate_delivery_package.py": sha256_file(REPO_ROOT / "tools/chain_census/generate_delivery_package.py"),
         "tests/test_t009_uniswapx_callback_plan.py": sha256_file(REPO_ROOT / "tests/test_t009_uniswapx_callback_plan.py"),
         "tests/test_t009_uniswapx_concrete_candidate.py": sha256_file(REPO_ROOT / "tests/test_t009_uniswapx_concrete_candidate.py")
     }
     (OUT_DIR / "source_sha256.json").write_text(json.dumps(sources, indent=2))
 
     # 3. Read compiler verification
-    comp_ver = json.loads((OUT_DIR / "compiler_verification.json").read_text())
+    comp_ver_path = OUT_DIR / "compiler_verification.json"
+    comp_ver = json.loads(comp_ver_path.read_text()) if comp_ver_path.exists() else {}
 
     # 4. Delivery JSON
     delivery = {
-        "task": "T009_callbackconcrete_corrected",
+        "task": "T009_callbackconcrete_retry",
         "author": "worker",
         "worktree": str(REPO_ROOT),
-        "branch": "r20/census-t009-callbackconcrete-corrected",
+        "branch": "r20/census-t009-callbackconcrete-retry",
         "git_commit": git_commit,
         "git_status_clean": (len(git_status) == 0),
         "node_execution": False,
@@ -68,6 +69,15 @@ def main():
         "settlement_proof_status": "UNKNOWN",
         "permission_status": "UNKNOWN",
         "net_ev_status": "UNKNOWN",
+        "solidity_protection_features": [
+            "token0/token1/fee and zeroForOne route direction verified against pool",
+            "pool authentic factory check via getPool(tokenA, tokenB, fee)",
+            "amountIn bounded by type(int256).max to prevent uintwrap",
+            "strict single callback execution check (callbackCount == 1 && _expectedV3Paid)",
+            "dual balanceDelta check verifying input deduction and output token arrival",
+            "explicit HookNotSupported and FeeOnTransferUnsupported reverts",
+            "default rejection for unregistered tokens and factories"
+        ],
         "compiler": {
             "version": comp_ver.get("compiler_version_stdout"),
             "binary_sha256": comp_ver.get("compiler_binary_sha256"),
@@ -79,7 +89,7 @@ def main():
             "is_abstract": False
         },
         "tests": {
-            "total_passed": 22,
+            "total_passed": 28,
             "stdout_file": "tests.stdout.txt",
             "evm_dynamic_proof_claimed": False
         },
@@ -94,10 +104,10 @@ def main():
     # 5. Manifest
     manifest = {
         "manifest_version": "1.0",
-        "delivery_package": "callbackconcrete_corrected_agy1",
+        "delivery_package": "callbackconcrete_agy2",
         "files": [
             "REPORT.md",
-            "REPORT-T009-CALLBACKCONCRETE-CORRECTED-AGY1.md",
+            "REPORT-T009-CALLBACKCONCRETE-AGY2.md",
             "delivery.json",
             "source_sha256.json",
             "compiler_verification.json",
@@ -115,7 +125,7 @@ def main():
     (OUT_DIR / "PACKAGE_MANIFEST.json").write_text(json.dumps(manifest, indent=2))
 
     # 6. Build tar.gz
-    tar_path = OUT_DIR / "callbackconcrete_corrected_agy1.tar.gz"
+    tar_path = OUT_DIR / "callbackconcrete_agy2.tar.gz"
     with tarfile.open(tar_path, "w:gz") as tar:
         for fname in manifest["files"]:
             fpath = OUT_DIR / fname

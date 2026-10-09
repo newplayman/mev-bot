@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 
 SOLC_PATH = Path("/Users/bendu/.local/bin/solc")
-REPO_ROOT = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009callbackconcrete_corrected")
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 CONTRACTS_DIR = REPO_ROOT / "contracts"
 
 CONCRETE_SOL = CONTRACTS_DIR / "UniswapXCallbackConcreteCandidate.sol"
@@ -163,7 +163,16 @@ def main():
             "runtime_bytecode_sha256": sha256_bytes(bytes.fromhex(runtime_bytecode)) if runtime_bytecode else "NONE",
             "link_references": link_references,
             "unlinked_libraries_count": len(link_references),
-            "abi_items_count": len(abi)
+            "abi_items_count": len(abi),
+            "solidity_protection_features": [
+                "token0/token1/fee and zeroForOne route direction verified against pool",
+                "pool authentic factory check via getPool(tokenA, tokenB, fee)",
+                "amountIn bounded by type(int256).max to prevent uintwrap",
+                "strict single callback execution check (callbackCount == 1 && _expectedV3Paid)",
+                "dual balanceDelta check verifying input deduction and output token arrival",
+                "explicit HookNotSupported and FeeOnTransferUnsupported reverts",
+                "default rejection for unregistered tokens and factories"
+            ]
         },
         "base_prototype_contract": {
             "name": "UniswapXCallbackResearchPrototype",
@@ -177,7 +186,7 @@ def main():
             "candidate_accepted": False,
             "remaining_gaps": [
                 "No live chain deployment or private key generation performed.",
-                "Pool whitelist must be explicitly maintained on-chain by authorized operator.",
+                "Pool whitelist, supported factories, and supported tokens must be explicitly maintained on-chain by operator.",
                 "Robinhood chain (4663) specific gas overhead / intrinsic gas not measured in real call context.",
                 "Fee-on-transfer tokens, rebasing tokens, and V3 hooks are strictly unsupported and revert.",
                 "Native aeWETH wrapper swap/unwrap multi-step accounting requires real traceCall evidence.",
@@ -187,7 +196,7 @@ def main():
     }
 
     # Save to scratch/artifacts
-    out_dir = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/callbackconcrete_corrected_agy1")
+    out_dir = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/callbackconcrete_agy2")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     (out_dir / "compiler_verification.json").write_text(json.dumps(report_summary, indent=2))
