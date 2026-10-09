@@ -7,7 +7,7 @@
   "priced_gross_usd": "UNKNOWN",
   "fee_tip_failure_cost_usd": "UNKNOWN",
   "priced_net_usd": "UNKNOWN",
-  "net_usd_per_day_ci95": "UNKNOWN",
+  "net_usd_per_day_ci95": "UNKNOWN（执行器返回0及退化[0,0]，覆盖/机械证明仍未通过）",
   "unpriced_count": "UNKNOWN",
   "signers": "UNKNOWN",
   "owned_program_clusters": "UNKNOWN",
@@ -28,11 +28,17 @@
     "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/verify_samples.py",
     "verify_output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/verify_samples_output.txt"
   },
-  "limitations": "一级闸门待裁决；三笔样本检查不代表汇总程序正确，见 N007_T2_REVIEW_CN.md。",
-  "status": "ROUND1_AGGREGATE_REJECTED_CORRECTION_DISPATCHED",
+  "limitations": [
+    "第2轮已到上限；不再派第3轮，交一级裁决。",
+    "仅3笔排除案例金额通过；整样本零合格仍无可靠机械覆盖证明。",
+    "Deleted Offer未校验是否实际吃单，AMM节点触碰被计为swap；found_account_root未进入资格条件，未知余额字段覆盖不足。",
+    "价格末bar收盘超过窗口；价格函数不检查传入UTC，直接采用manifest.average_price_usd。"
+  ],
+  "status": "ROUND2_ESCALATED_AGGREGATE_UNVERIFIED",
   "top1_usd": "UNKNOWN",
   "top1_txshares": "UNKNOWN",
-  "review_round": 1,
-  "review_utc": "2026-10-09T19:39:02.210137+00:00",
-  "verified_examples": "已复核3笔排除样本，合格案例不足3笔；不能据有缺陷解析器的0结果关闭路线。"
+  "review_round": 2,
+  "review_utc": "2026-10-09T19:46:24.393117+00:00",
+  "verified_examples": "3笔排除案例原金额和账户复核一致；非3笔合格套利。",
+  "proposed_source_sha": "d1176f28c0ab2df1891ad1204b53b0500f1666ed"
 }

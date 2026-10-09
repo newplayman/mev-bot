@@ -1,0 +1,57 @@
+{
+  "chain": "xrpl",
+  "window": "2026-10-08 16:27:42Z..2026-10-09 16:27:42Z (24h / 86400s, ledgers 107520192..107542549)",
+  "sampling": "1200 / 22358 ledgers (rate 5.3672%, seed 20261010, uniform PSU sample)",
+  "strict_success_count": 0,
+  "qualified_actor_failed_count": 0,
+  "priced_gross_usd": 0.0,
+  "fee_tip_failure_cost_usd": 0.0,
+  "priced_net_usd": 0.0,
+  "net_usd_per_day_ci95": {
+    "measured_sample_net_usd": 0.0,
+    "ht_estimated_daily_net_usd": 0.0,
+    "ht_estimated_daily_ci95": [
+      0.0,
+      0.0
+    ],
+    "sample_degeneracy": true,
+    "distinction_note": "1200 个抽样账本中严格合格原子套利观测值为 0，Bootstrap 产生退化样本区间 [0.0, 0.0]；样本退化并不在数学上构成总体为 0 的证明，根表 N003 总体原子净利规模置为 UNKNOWN 等待校正后的机械证明"
+  },
+  "unpriced_count": 0,
+  "unsupported_field_tx_count": 3,
+  "signers": 0,
+  "owned_program_clusters": 0,
+  "top1_usd_share": "UNKNOWN",
+  "top1_tx_share": "UNKNOWN",
+  "clusters_ge10_usd_per_day": 0,
+  "median_tx_net_usd": "UNKNOWN",
+  "systemwide_failures": {
+    "total_tec_failures_count": 46873,
+    "total_tec_failures_fees_usd": 1.0832,
+    "path_failures_count": 19459,
+    "path_failures_fees_usd": 0.5491,
+    "qualified_actor_failures_cost_usd": 0.0,
+    "separation_note": "由于严格合格闭环主体未识别，合格主体失败费在样本内归属为 0.0；全网 tec 失败及 tecPATH 失败成本独立如实列示"
+  },
+  "ordering": "XRPL 账本共识验证 + 规范哈希排序（canonical order）；内置确定性排序，无优先费或私有 mempool 竞价拍卖",
+  "data_cost": "$0 (完全使用官方免费公共端点 s2.ripple.com JSON-RPC)",
+  "tool_difficulty": "MEDIUM (需解析 AffectedNodes 差分、RippleState low/high 方向反转、DeletedNode 历史余额前置清零、Offer 对手方消耗 fills 证据以及 AccountRoot XRP 余额变化)",
+  "proofpaths": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/pertx_ledger.jsonl",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/summary.json",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/cluster_distribution.json",
+    "psu_bootstrap": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/psu_bootstrap.json",
+    "audit_samples": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/audit_samples.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/verify_samples.py",
+    "verify_output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T193705Z/verify_samples_output.txt"
+  },
+  "limitations": [
+    "在审查的 1,200 个 PSU 样本（125,863 笔交易）中，观测到的严格合格原子循环套利笔数为 0",
+    "样本内观测值退化导致 Bootstrap 区间为 [0.0, 0.0]，但样本 0 退化不构成全链总体为 0 的绝对证明",
+    "XRPL 原生支持跨币种 Payment 路径撮合，但样本内跨币种交易均为单向代币兑换或清仓，资产流出大幅超过 dust",
+    "样本内 OfferCreate 挂单主要是做市商撤旧建新或单笔吃单，对手方成交未达 >= 2 次独立 DEX 执行标准",
+    "未识别的跨链/链下 CEX-DEX 统计套利按 N-000 严格定义被排除在外"
+  ],
+  "status": "PENDING_T2_SAMPLE_CHECK"
+}
