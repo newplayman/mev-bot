@@ -27,7 +27,7 @@ PREDICTION_OFFSET="$(wc -c < "${PREDICTIONS}" | tr -d " ")"
 EVENT_OFFSET="$(wc -c < "${SHADOW_EVENTS}" | tr -d " ")"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 export RUN_STARTED PREDICTION_OFFSET EVENT_OFFSET OBS_DIR
-"${PYTHON}" -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
+"${PYTHON}" -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS","clock_offset_ms":0.0,"clock_offset_calibration_status":"CALIBRATION_PENDING"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
 : "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
 LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"

@@ -505,7 +505,18 @@ def test_observation_acceptance_matches_actual_t8_event_fields():
         "top": [{"u": borrower, "T": 102 + i, "kind": "interest_or_drift"}]}) + "\n" for i in range(3)))
     events.write_text("".join(json.dumps({"market": market, "borrower": borrower,
         "block": 200 + i, "ts": 100 + i, "txIndex": i}) + "\n" for i in range(3)))
-    result = accept_observation(events, predictions)
+    timer = TEST_ROOT / "observed-timer-events.jsonl"
+    timer.write_text(json.dumps({"event_id": f"{market}:{borrower}:oracle_step_S0",
+        "phase": "intent", "signed_tx_hash": "0x" + "01" * 32,
+        "dispatch": "DISABLED", "attempted_at_ns": 95_000_000_000}) + "\n")
+    heartbeat = TEST_ROOT / "observed-timer-heartbeat.jsonl"
+    heartbeat.write_text("\n".join(json.dumps({"at_ns": ts * 1_000_000_000, "broadcasts": 0})
+        for ts in (90, 21_690)) + "\n")
+    baseline = TEST_ROOT / "observed-run-start.json"
+    baseline.write_text(json.dumps({"started_utc": "1970-01-01T00:01:29Z",
+        "acceptance_window_seconds": 21_600, "event_offset_bytes": 0,
+        "prediction_offset_bytes": 0, "clock_offset_calibration_status": "REVIEWED"}))
+    result = accept_observation(events, predictions, 3, timer, baseline, heartbeat)
     assert result["matched_predictions"] == 3
     assert result["median_prediction_error_s"] == 3
 
@@ -530,7 +541,7 @@ def test_optional_transport_can_only_issue_eth_call(monkeypatch):
     monkeypatch.setenv("LIQ_READ_RPC_URL", "http://local.invalid")
     monkeypatch.setattr(simulation, "urlopen", fake_urlopen)
     client = EthCallOnly("LIQ_READ_RPC_URL", 2)
-    assert client.call({"to": "0x" + "22" * 20, "data": "0x12345678"})["status"] == "EMPTY_RETURN_UNVERIFIED"
+    assert client.call({"to": "0x" + "22" * 20, "data": "0x12345678"})["status"] == "EXECUTION_NO_REVERT_OUTCOME_UNKNOWN"
     assert captured["request"]["method"] == "eth_call"
     with pytest.raises(SimulationError, match="unsupported fields"):
         client.call({"to": "0x" + "22" * 20, "method": "eth_sendRawTransaction"})

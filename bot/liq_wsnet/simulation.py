@@ -100,8 +100,8 @@ class EthCallOnly:
             return result
         value = str(result)
         if value in {"0x", "0x0", "0x00"}:
-            return {"status": "EMPTY_RETURN_UNVERIFIED", "result": value}
-        return {"status": "RETURN_UNVERIFIED", "result": value}
+            return {"status": "EXECUTION_NO_REVERT_OUTCOME_UNKNOWN", "result": value}
+        return {"status": "EXECUTION_NO_REVERT_OUTCOME_UNKNOWN", "result": value}
 
     def get_code(self, address: str, block: Any = "latest") -> str:
         result = self._request("eth_getCode", [address, block])
