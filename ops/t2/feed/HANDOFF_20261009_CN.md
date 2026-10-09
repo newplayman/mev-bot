@@ -27,6 +27,37 @@
 
 |分支|本地HEAD|upstream|push证据边界|
 |---|---|---|---|
+|r20/feed-observe|bd66623a79fb2ec7d8c1096adda616aba3cbb04c|origin/r20/feed-observe|origin缓存含该提交，远端未联网确认|
+|r20/feed-order|50d73c86c5bc042217a78b1643cb5bb07884e176|origin/r20/feed-order|origin缓存含该提交，远端未联网确认|
+|r20/feed-stage0|f6049ee896268117faacf387689c0b28207afbf1|origin/r20/feed-stage0|origin缓存含该提交，远端未联网确认|
+|r20/feed-stage1|db2db13d51e569592d3fb5126c634df93f95e254|无 upstream|origin缓存含该提交，远端未联网确认|
+|r20/feed-t008-closeout-a|fe43b3b57208b7e1e6d255081b1f2ff64ee278ef|无 upstream|origin缓存含该提交，远端未联网确认|
+|r20/feed-t008-closeout-b|fe43b3b57208b7e1e6d255081b1f2ff64ee278ef|无 upstream|origin缓存含该提交，远端未联网确认|
+|r20/feed-t008-closeout-c|fe43b3b57208b7e1e6d255081b1f2ff64ee278ef|无 upstream|origin缓存含该提交，远端未联网确认|
+|r20/feed-t009-a|95af98b99ed3be9b6d340b5d2ed6578ec0c4000b|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-a3|30644e2ec588c91fc1db6562e34764b8897cf6b0|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-b|0b947621095d2a27dca68ef8ebd7749cb6ddf13d|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-b2|04aa0088e5e4a7712542ca2350eea114e8aee581|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-b3|438cc7a71d1b90c2658f528e9a67386af3db9959|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-c|e2da33f0f9b22a983f3878be362f8609f5a44f40|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-c3|279dde9601a6fbdd177579234ba7393cf490ebaa|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-finalguard-b|a8f0f2536be04810c3938b6e6f244ea28b59d24c|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-t009-finalguard-c|0886c15b9528ba9e8e60ddca968e5e527fc21209|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-bverify|0cfff32e27c7c1388450588c0772bbbb0f055f4f|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-bverify-sha-pin-only|5b672d9b01498723bba6aeab63c251a57c055625|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-cli-fix|22da7d832d025df6fa8a5f03a7eea5002268493a|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-design|2c4e8ee9d1cef7471955c529c51a96c1f19b46ad|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-engine|7ead458bcfd1d7ca345fdeba8f40d45bda9d91af|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-head-order|a1c01448f0f6a66caafda38795657b17add8a4c3|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-int|a05c7e4d94485c565dbd8df04f425bf64c6c5952|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-node-prep|59fb72d524f72a012d29f567dd3ad0184fcbbb76|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-ramses-quote|9105cc300829ea5b5466eb25cf7ed729ff8dde41|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-replay|c914a8021cf0c12ee4ec95f10f86383a2ec558c3|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-runtime-fix|69e8cdf1beb548f40a38179de73115d85b61f1fc|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-safe|f65ed889f68b704ad4f6dc3db19c463fcb9dc2ad|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-sampling-prep|51cc0df5d0c68b58891f501cfc7f3afa9d6c8559|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-state|b380ff97ed9fd630f9eb1e6877a5b820b4027243|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
+|r20/feed-w3leg-v4-wire|29526cdf7801f3bf222a928a925c2f6a17b9d438|无 upstream|origin缓存未见，远端UNKNOWN；本轮未push|
 
 
 所有本线r20/feed-*登记工作树收尾status均clean。六处存档新增commit见T010W-logs/SHUTDOWN_LOCAL_COMMITS_20261009_CN.log；四处旧T009源码仅保存未完成状态，不测试/不合主线；head-order仅存报告与pytest链接（不保证链接目标可重建）；safe仅存stage4日志。当前W3LEG主源码int收尾前8ba5be924d83587bbfca26faabd62432f77d1f4f，V4主源码29526cdf…未变；交接副本随后在int分支单独docs commit，实际SHA另记本入口末尾。
@@ -51,3 +82,5 @@ Mac构建与证据根：
 - TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp；PYTHONPYCACHEPREFIX=/Volumes/My Passport/Local-Migrations/codex-t2/pycache-feed。禁新建target-*，日志/样本保留，不在Mac主盘写大文件。
 
 纪律：用户收工/停机高于历史窗口授权，交接不构成继续工作的授权。没有production/node启停、资金/钱包/私钥/签名/桥/LIVE_STOP/RH_LIVE_ARMED或~/rh操作。推送由主脑统一安排。
+
+交接副本本地提交：r20/feed-w3leg-int a05c7e4d94485c565dbd8df04f425bf64c6c5952，未push；Git副本正文表格为提交前核验SHA，此行记录提交后HEAD。
