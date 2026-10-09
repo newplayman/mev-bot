@@ -1,0 +1,59 @@
+{
+  "status": "DONE",
+  "task": "N014_SOL_SIGNER_PROFILES",
+  "started_utc": "2026-10-09T22:10:00Z",
+  "completed_utc": "2026-10-09T22:12:00Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n014-sol-profiles",
+  "branch": "nevm/n014-sol-profiles",
+  "cohort_size": 14,
+  "cohort14_sha256": "5225c0c878f7e619b8c57b544018eb454888b90b6015113d972fa65102507073",
+  "sample": {
+    "frozen_slots": 600,
+    "expansion_factor": 545.55,
+    "strict_candidates_across_14": 92,
+    "positive_sum_daily_usd": 21717.8314,
+    "negative_sum_daily_usd": -20620.9494,
+    "total_known_net_daily_usd": 1096.882
+  },
+  "net_daily_bins": {
+    "10_300": 5,
+    "gt_300": 9,
+    "0_10": 30,
+    "le_0": 40
+  },
+  "filter_counts": {
+    "0_fail_count": 4,
+    "0_tip_count": 6,
+    "small_capital_p90_le_300_count": 10,
+    "strict_intersection_count": 1,
+    "sensitivity_intersection_count": 2
+  },
+  "strict_passing_signers": [
+    "AXmnRBrNtYYyyo82cLBBhnWJ7o1iqNLZbuEVpDB3V666"
+  ],
+  "sensitivity_passing_signers": [
+    "AXmnRBrNtYYyyo82cLBBhnWJ7o1iqNLZbuEVpDB3V666",
+    "CzYQ2kFnBxsNEt9Zy34vQ3n5fSDhvA4o4XaTnq1rLvyr"
+  ],
+  "verdict": "ONE_OBSERVED_STRICT_PASS_BUT_NOT_AUTHORIZATION",
+  "verdict_rationale": "AXmnRBrNtY passes 0fail/0tip/smallcap in frozen sample (n=6 candidates), but executes 3,531 non-candidate transactions via proprietary contract HVi6Vyy...; small sample, uncaptured strategies, fee competition and our capture UNKNOWN. Zero-fail does not prove future zero-fail or absence of junk tx. SOL maintains low-cost standby; no execution investment.",
+  "validation": {
+    "three_raw_samples": "PASS (cCWqDX... 0tip/0fail, 9XxgFX... tip/0fail, JLp4Aw... 664fails)",
+    "fourteen_signer_reconciliation": "PASS (Exact match with N013 failed count and fee lamports)",
+    "test_exit_code": 0
+  },
+  "artifacts": {
+    "derived_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n014_20261009T221115Z",
+    "docs": "docs/onchain-research/nevm/N014_SOL_SIGNER_PROFILES_CN.md",
+    "script": "tools/onchain_research/n014_sol_signer_profiles.py",
+    "sha256": {
+      "RESULT.json": "95fdc5490ea686c68b8cb48236cd3aaff6c15db5e66c36c7a7aa294660857811",
+      "raw-recheck.json": "730b04fde036a75c5334305c16692d2f15c22e7c8c0db0aad26a01a91d6eb4ec",
+      "signer-profiles.csv": "fffa18ac8aeb74645271d4ca2bcfa736714aae0e37730eaf034db8f38f3773a1",
+      "signer-profiles.csv.gz": "9645472acedf842850132226622ffe69c257aff2dab970df4db2341cc53e8340",
+      "signer-profiles.json.gz": "64439429550cb77dea41c4059ec6e4d0ab669925285851fbbb6fa1696555dce4"
+    }
+  },
+  "commit": "49d3c729e075fd79b58ef4466f2dd6c66305b750",
+  "branch_tip_status": "clean"
+}
