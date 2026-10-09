@@ -49,6 +49,8 @@ def main() -> None:
     parser.add_argument("--source-window-file", required=True,
                         help="Existing frozen window.json copied from the stopped 8-token scan")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--base-span", type=int, default=ALL_SCOPE_BASE_SPAN,
+                        help=f"Initial block chunk size (default: {ALL_SCOPE_BASE_SPAN}); RPC guard splits remain active")
     args = parser.parse_args()
     run_dir, source_window_path = Path(args.run_dir), Path(args.source_window_file)
     source_window = json.loads(source_window_path.read_text())
@@ -60,9 +62,9 @@ def main() -> None:
         print(json.dumps({"resume": args.resume, "scope_kind": SCOPE_KIND,
                           "address_filter": None, "window": window}, sort_keys=True), flush=True)
         summary = CheckpointScan(run_dir, window, None, resume=args.resume,
-                                 base_span=ALL_SCOPE_BASE_SPAN).run()
+                                 base_span=args.base_span).run()
         summary.update({"scope_kind": SCOPE_KIND, "address_filter": None,
-                        "base_span": ALL_SCOPE_BASE_SPAN,
+                        "base_span": args.base_span,
                         "token_semantics": "standard ERC20 Transfer-topic log candidates; not profit or complete cross-asset value"})
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps({"FINAL": summary}, sort_keys=True), flush=True)

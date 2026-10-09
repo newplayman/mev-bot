@@ -45,3 +45,9 @@ def test_all_transfer_uses_500_block_initial_chunks_and_keeps_coverage_union():
     assert _covered(scan.covered, 1, 500)
     assert _covered(scan.covered, 501, 1000)
     assert _covered(scan.covered, 1, 1000)
+    optimized = CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
+                               None, resume=True, base_span=800)
+    assert optimized.base_span == 800
+    with pytest.raises(ValueError, match="minimum split span"):
+        CheckpointScan(Path("/tmp/not-used"), {"start_block": 1, "head_block": 1000},
+                       None, base_span=63)
