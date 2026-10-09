@@ -1,0 +1,59 @@
+{
+  "chain": "sei",
+  "chain_id": 1329,
+  "window": "2026-10-09 10:38:52Z..16:38:51Z (6h / 21599s, blocks 236591359..236638834)",
+  "sampling": "100% full coverage (47476 blocks, 0 sampling bias)",
+  "strict_success_count": "UNKNOWN",
+  "qualified_actor_failed_count": "UNKNOWN",
+  "priced_gross_usd": "UNKNOWN（T2c候选0.20989953）",
+  "fee_tip_failure_cost_usd": "UNKNOWN（T2c成功gas 0.08978041；失败/小费未知）",
+  "priced_net_usd": "UNKNOWN（T2c成功减gas 0.12011913，6h）",
+  "net_usd_per_day_ci95": "UNKNOWN；T2c活动敏感度附录非总体/未来收益CI",
+  "unpriced_count": "UNKNOWN（T2c已价子集0）",
+  "signers": "UNKNOWN（T2c 10 EOA）",
+  "owned_program_clusters": "UNKNOWN (观测到10个EOA交互3个顶层合约地址，合约所有权归属UNKNOWN)",
+  "top1_usd": "70.33896% (仅限T2c成功交易/地址组，非全量净利份额)",
+  "top1_txshares": "47.916667% (23/48, 仅限T2c成功交易)",
+  "clusters_ge10_usd_per_day": "UNKNOWN（T2c交互地址组按6h比例标度为0；不作经济闸门）",
+  "median_tx_net_usd": "UNKNOWN（T2c成功候选中位0.0006959018）",
+  "ordering": "Sei EVM / CometBFT 确定性排序机制 (Priority fee 有效 gas price 竞价，无公共 mempool 竞争小费可见性)",
+  "data_cost": "0 USD (使用 SwiftNodes, Official, Stakeme 等免费公共端点; 付费基础设施未知 UNKNOWN)",
+  "tool_difficulty": "LOW-MEDIUM (标准 EVM JSON-RPC，直接兼容 evm_arb_census.py，唯缺少 native balance diffs 与失败交易追踪)",
+  "proofpaths": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z",
+    "ledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z/ledger.json",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z/cluster_distribution.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z/summary.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z/verify_samples.py",
+    "verify_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T193627Z/verify_samples.log"
+  },
+  "t2c_appendix": {
+    "success_tx_count": 48,
+    "priced_gross_usd": 0.20989953,
+    "fee_gas_usd": 0.08978041,
+    "priced_net_usd": 0.12011913,
+    "normalized_daily_gross_usd": 0.839634,
+    "normalized_daily_fee_usd": 0.359135,
+    "normalized_daily_net_usd": 0.480499,
+    "median_tx_net_usd": 0.0006959,
+    "top1_cluster_net_share": 0.7033896,
+    "block_bootstrap_6h_ci95_activity_sensitivity": [
+      0.03957,
+      0.259893
+    ],
+    "trimmed_1pct_net_usd": 0.064474,
+    "note": "T2c合并EOA与被调用合约之成功交易指标，参与者合约所有权UNKNOWN"
+  },
+  "limitations": [
+    "标准 EVM receipt 缺失原生 SEI 余额变动快照，属于观测覆盖度缺口 (coverage gap)，而非已证实的套利路径失败；无 trace 无法推断 EOA 原生资产是否获得未记录的内部转账补偿，全资产严格闭环判定为 UNKNOWN",
+    "采集器运行带有 --no-competition，套利候选参与者失败交易与 gas 磨损未采集，相关失败成本记录为 UNKNOWN",
+    "链上未观察到直接 tip 优先费转账，tips 成本记录为 UNKNOWN，因此整体 group/actor 净利润判定为 UNKNOWN",
+    "3 个顶层交互合约地址涉及 10 个签名者，缺乏源码/控制权及资金归集审计证据，合约所有权归属判定为 UNKNOWN",
+    "全量 6 小时观测样本为固定已实现现金流事实；区块重抽样 Bootstrap [0.03957, 0.259893] USD 仅反映窗口内区块活动敏度，不能作为固定历史收益置信区间，亦不可外推为未来 24 小时真实市场收益预测或 G1 关闭依据",
+    "公共免费节点数据采集花费为 0 USD，付费基础设施开销为 UNKNOWN"
+  ],
+  "status": "ROUND2_T2C_APPENDIX_VERIFIED_STRICT_UNKNOWN",
+  "review_round": 2,
+  "review_utc": "2026-10-09T19:44:11.015241+00:00",
+  "accepted_source_sha": "0acafeae35a245528899b2011488846b9172a576"
+}

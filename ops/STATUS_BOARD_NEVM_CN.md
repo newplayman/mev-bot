@@ -11,3 +11,4 @@
 | 2026-10-09T18:06:49.278759+00:00 | N005执行器成本纪律 | [DONE] 新规则已落实派工；统一脚本watcher待交付，二级不轮询 | REPORT-T005.md；N005/SPEC.md；tmux nevm-cost-watcher-build |
 | 2026-10-09T19:13:02.933910+00:00 | N006逐链会计/N003 | [DONE] 派工：SOL/XRPL/SEI+已完成XLM flash-high运行，SUI/STRK脚本接续；逐链行待三笔抽查 | REPORT-T006.md；N006/DISPATCH_PROOF.txt；N003_CENSUS_CN.md |
 | 2026-10-09T19:39:02.210137+00:00 | N007 / N003四链 | [ESCALATE] 第一轮raw抽查完成，四行保守填入；整表四链并行退修，G1–G4待证 | REPORT-T007.md；N007_T2_REVIEW_CN.md；N007/*-STARTED.json |
+| 2026-10-09T19:44:11.015241+00:00 | N007-SEI第二轮 | [DONE] 有限T2c附录验收：6h成功减gas0.12011913USD；严格净利/闸门待证 | REPORT-T008.md；SEI-T2-ROUND2-original.log；源0acafeae |

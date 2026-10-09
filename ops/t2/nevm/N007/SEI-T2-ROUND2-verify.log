@@ -1,0 +1,76 @@
+=== SEI N007 Independent Sample Verification & First-Principles Rederivation ===
+
+[ORIGINAL ARCHIVE] Checking /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/census_6h/raw/receipts.jsonl...
+  [PASS] Original receipts.jsonl SHA256 verified: b2876950b53f655f39e854e82d348499a5b5ea98e038905e61e101d8327c8994
+  [PASS] Found 3/3 sample receipts directly in original receipts.jsonl
+
+------------------------------------------------------------
+Verifying Sample 1: 0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482
+------------------------------------------------------------
+  [PASS] Archive file SHA256 matches: 51ba289d25231d87a5c15e4da18146a41b5db5b1fc01582eaaf589ec613d1038
+  [PASS] Receipt Transaction Hash matches: 0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482
+  [PASS] Matches ORIGINAL receipts.jsonl fields exactly
+  [PASS] Execution Status is SUCCESS (status=0x1)
+  [PASS] Signer=0x89ea65043d2eb7e44a641eaf2b326737585481f4, Contract=0x3205212cdf8076ba93642d7fb7474c08589cd67a verified
+  [GAS] gasUsed=252865, effectiveGasPrice=50528639911 wei
+  [GAS] Total Fee = 12776924531095015 wei (0.01277692 SEI) = $0.00084309 USD
+  [LOGS] Parsed 6 ERC20 Transfer events. Net token balances for 0x89ea6504 / 0x3205212c:
+    - UNPRICED TOKEN: 0x0a526e425809aea71eb279d24ae22dee6c92a4fe raw_delta=0
+    - USDC (0xe15fc38f...): raw_delta=0 (+0.000000), price=$0.999667 -> $+0.00000000 USD
+    - wSEI (0xe30fedd1...): raw_delta=119343560482757070 (+0.119344), price=$0.065985 -> $+0.00787494 USD
+  [RESULT] Re-derived Gross = $0.007874941364852742 USD
+  [RESULT] Re-derived Gas   = $0.000843091416901871 USD
+  [RESULT] Re-derived Net   = $0.007031849947950870 USD
+  [PASS] Matches T2 benchmark exactly (tolerances < 1e-9)!
+  [INFO] Browser URL: https://seitrace.com/tx/0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: UNKNOWN
+  [INFO] N000 Strict Status Note: coverage_gap: standard EVM receipt lacks pre/post native balance state and internal traces
+
+------------------------------------------------------------
+Verifying Sample 2: 0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12
+------------------------------------------------------------
+  [PASS] Archive file SHA256 matches: 52114dc0668a2b4d4c6d466ddfa8bb960c7ac369e61f7efbe62c62dd597f4419
+  [PASS] Receipt Transaction Hash matches: 0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12
+  [PASS] Matches ORIGINAL receipts.jsonl fields exactly
+  [PASS] Execution Status is SUCCESS (status=0x1)
+  [PASS] Signer=0x7eb99570d3e7f48588c371d1feb159cab1830939, Contract=0xe1accd81f4071f6cde57faa59d42d5a26f6f08c3 verified
+  [GAS] gasUsed=831312, effectiveGasPrice=50000000000 wei
+  [GAS] Total Fee = 41565600000000000 wei (0.04156560 SEI) = $0.00274273 USD
+  [LOGS] Parsed 10 ERC20 Transfer events. Net token balances for 0x7eb99570 / 0xe1accd81:
+    - wSEI (0xe30fedd1...): raw_delta=152523341824830198 (+0.152523), price=$0.065985 -> $+0.01006432 USD
+    - UNPRICED TOKEN: 0x0555e30da8f98308edb960aa94c0db47230d2b9c raw_delta=0
+    - USDC (0xe15fc38f...): raw_delta=0 (+0.000000), price=$0.999667 -> $+0.00000000 USD
+    - UNPRICED TOKEN: 0x9151434b16b9763660705744891fa906f660ecc5 raw_delta=0
+  [RESULT] Re-derived Gross = $0.010064324952123983 USD
+  [RESULT] Re-derived Gas   = $0.002742725803309813 USD
+  [RESULT] Re-derived Net   = $0.007321599148814171 USD
+  [PASS] Matches T2 benchmark exactly (tolerances < 1e-9)!
+  [INFO] Browser URL: https://seitrace.com/tx/0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: UNKNOWN
+  [INFO] N000 Strict Status Note: coverage_gap: standard EVM receipt lacks pre/post native balance state and internal traces
+
+------------------------------------------------------------
+Verifying Sample 3: 0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b
+------------------------------------------------------------
+  [PASS] Archive file SHA256 matches: e1c543d1b8c8757537b766e751b8f0a9fd12a659c4ece39401ce42c51bb7c589
+  [PASS] Receipt Transaction Hash matches: 0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b
+  [PASS] Matches ORIGINAL receipts.jsonl fields exactly
+  [PASS] Execution Status is SUCCESS (status=0x1)
+  [PASS] Signer=0x6175f77689efcb5148f4ed47e01fff77c75fc056, Contract=0x3205212cdf8076ba93642d7fb7474c08589cd67a verified
+  [GAS] gasUsed=379664, effectiveGasPrice=50089611505 wei
+  [GAS] Total Fee = 19017222262434320 wei (0.01901722 SEI) = $0.00125486 USD
+  [LOGS] Parsed 8 ERC20 Transfer events. Net token balances for 0x6175f776 / 0x3205212c:
+    - UNPRICED TOKEN: 0x0a526e425809aea71eb279d24ae22dee6c92a4fe raw_delta=0
+    - USDC (0xe15fc38f...): raw_delta=0 (+0.000000), price=$0.999667 -> $+0.00000000 USD
+    - UNPRICED TOKEN: 0x9151434b16b9763660705744891fa906f660ecc5 raw_delta=0
+    - wSEI (0xe30fedd1...): raw_delta=862314575520770810 (+0.862315), price=$0.065985 -> $+0.05690024 USD
+  [RESULT] Re-derived Gross = $0.056900235696127718 USD
+  [RESULT] Re-derived Gas   = $0.001254860418385791 USD
+  [RESULT] Re-derived Net   = $0.055645375277741931 USD
+  [PASS] Matches T2 benchmark exactly (tolerances < 1e-9)!
+  [INFO] Browser URL: https://seitrace.com/tx/0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: UNKNOWN
+  [INFO] N000 Strict Status Note: coverage_gap: standard EVM receipt lacks pre/post native balance state and internal traces
+
+============================================================
+ALL 3 SAMPLES INDEPENDENTLY RE-DERIVED & VERIFIED SUCCESSFULLY!

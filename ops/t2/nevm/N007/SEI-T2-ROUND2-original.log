@@ -1,0 +1,6 @@
+3-sample entire original receipt + cached prices equality PASS 0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482 0x89ea65043d2eb7e44a641eaf2b326737585481f4
+3-sample entire original receipt + cached prices equality PASS 0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12 0x7eb99570d3e7f48588c371d1feb159cab1830939
+3-sample entire original receipt + cached prices equality PASS 0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b 0x6175f77689efcb5148f4ed47e01fff77c75fc056
+48 bounded T2c receipts independently reconciled PASS
+gross 0.20989953456108215 gas 0.08978040739574705 successMinusGas 0.1201191271653351 median 0.000695901796866689 trim1 0.06447375188759316 top1AddressShare 0.7033896022782791
+Strict asset proof / failures / tips / ownership remain UNKNOWN; no whole-chain gate verdict
