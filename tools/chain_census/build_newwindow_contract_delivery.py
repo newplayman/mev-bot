@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """tools/chain_census/build_newwindow_contract_delivery.py
 
-Generate complete delivery bundle and structured artifacts for T009 newwindow_contract_agy1.
+Generate complete delivery bundle and structured artifacts for T009 newwindow_contract_agy2.
 Adheres strictly to discipline:
 - Mac-only, no node execution, no EVM creation, no wallet/key, no live admission.
-- Generates candidate contract with accepted=false, candidate=true, node_runs=0.
+- Generates candidate contract with accepted=false, candidate=true, node_runs=0, node_action_permitted=false.
+- Re-verifies external 7d8 pipeline reference package but marks NOT_APPROVED due to absence of authentic parent admission.
 - Runs offline adversarial test suite into isolated external temp/cache.
 - Captures authentic test stdout, exit code, git commit SHA, worktree clean status, source SHA256 closure.
-- Populates B/ops/t2/census/T009_shadowfill/newwindow_contract_agy1.
+- Populates B/ops/t2/census/T009_shadowfill/newwindow_contract_agy2 without contaminating newwindow_contract_agy1.
 """
 
 from __future__ import annotations
@@ -23,7 +24,6 @@ import subprocess
 import sys
 import tarfile
 from typing import Any, Dict, List
-from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent.parent
 if str(repo_root) not in sys.path:
@@ -32,7 +32,7 @@ if str(repo_root) not in sys.path:
 from tools.chain_census.t009_newwindow_contract_preparer import (
     generate_candidate_contract,
     compute_sha256,
-    REQUIRED_SOURCE_FILES,
+    STANDARD_CLOSURE_FILES,
 )
 
 
@@ -61,20 +61,19 @@ def get_git_info(repo_root: Path) -> Dict[str, Any]:
         check=True,
     ).stdout.strip()
 
-    # Determine if untracked files are only our newly added scripts
     clean_lines = [l for l in status_out.splitlines() if l.strip()]
 
     return {
         "head_commit": head_sha,
         "branch": branch_name,
         "status_porcelain": status_out,
-        "clean_except_new_tools": len(clean_lines) <= 4,
+        "is_clean": len(clean_lines) == 0,
     }
 
 
 def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]:
-    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_contract_delivery")
-    cache_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/cache/pytest_cache_contract_delivery")
+    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_contract_delivery_retry")
+    cache_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/cache/pytest_cache_contract_delivery_retry")
     tmp_base.mkdir(parents=True, exist_ok=True)
     cache_base.mkdir(parents=True, exist_ok=True)
 
@@ -111,20 +110,26 @@ def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]
 
 
 def main() -> int:
-    repo_root = Path(__file__).resolve().parent.parent.parent
     b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindow_contract_agy1"
+    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindow_contract_agy2"
     delivery_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Generate candidate contract using preparer
+    # Load 7d8 reference manifest if available
+    ref_7d8_manifest_path = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "fullpipeline_integrate_agy2" / "manifest.json"
+    ref_7d8_manifest = None
+    if ref_7d8_manifest_path.is_file():
+        ref_7d8_manifest = json.loads(ref_7d8_manifest_path.read_text(encoding="utf-8"))
+
+    # 1. Generate candidate contract using Attempt 2 preparer
     contract_data = generate_candidate_contract(
         repo_root=repo_root,
         output_dir=delivery_dir,
-        requested_duration=10800.0,
-        prep_margin=180.0,
-        cleanup_margin=120.0,
+        expected_manifest=ref_7d8_manifest,
+        expected_commit="7d8ef5e67002c50da8cca6f1c7f1888c4997f64e" if ref_7d8_manifest else None,
+        parent_approval=None,  # Crucial discipline: No authentic parent admission material present!
         preflight_evidence=None,  # No authentic fresh node preflight run yet
-        target_run_dir="/data/census_work/t009_shadowfill_run_newwindow",
+        data_sample=None,  # No synthetic dummy data injected!
+        target_run_dir="/data/census_work/t009_shadowfill_run_newwindow_retry",
     )
 
     # 2. Package package directory with tools & tests
@@ -138,15 +143,13 @@ def main() -> int:
     files_to_package = [
         "tools/chain_census/t009_newwindow_contract_preparer.py",
         "tools/chain_census/build_newwindow_contract_delivery.py",
-        "tools/chain_census/t009_shadowfiller.py",
-        "tools/chain_census/t009_nodeactivate_owner.py",
-        "tools/chain_census/nodeonly_supervisor.py",
-        "tools/chain_census/nodeonly_rpc_gate.py",
-        "tools/chain_census/nodeonly_health_watch.py",
-        "tools/chain_census/nodeonly_log_summary.py",
-        "tools/chain_census/nodeonly_stop.py",
         "tests/test_t009_newwindow_contract.py",
     ]
+
+    # Include existing closure files if present in worktree
+    for rel_f in STANDARD_CLOSURE_FILES:
+        if (repo_root / rel_f).is_file() and rel_f not in files_to_package:
+            files_to_package.append(rel_f)
 
     package_sha256_map = {}
     for rel_f in files_to_package:
@@ -164,11 +167,16 @@ def main() -> int:
     # 3. Run adversarial tests and capture authentic stdout
     test_results = run_tests_and_capture(repo_root=repo_root, delivery_dir=delivery_dir)
 
+    # Copy report to delivery directory if present
+    report_file = repo_root / "REPORT-T009-NEWWINDOW-CONTRACT.md"
+    if report_file.is_file():
+        shutil.copy2(report_file, delivery_dir / "REPORT-T009-NEWWINDOW-CONTRACT.md")
+
     # 4. Git status and provenance
     git_info = get_git_info(repo_root)
 
     delivery_manifest = {
-        "artifact_package": "newwindow_contract_agy1",
+        "artifact_package": "newwindow_contract_agy2",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "git": git_info,
         "candidate": contract_data["candidate"],
@@ -178,14 +186,17 @@ def main() -> int:
         "global_stop_asserted": contract_data["global_stop_asserted"],
         "unfreeze_round_status": contract_data["unfreeze_round_status"],
         "official_feed_restore_status": contract_data["feed_metadata"]["official_feed_restore_status"],
+        "parent_approval_status": contract_data["parent_approval_status"],
         "test_results": test_results,
         "packaged_files_sha256": package_sha256_map,
         "tarball_sha256": compute_sha256(tar_path),
         "notes": [
-            "Current base 781c envclock defect in production t009_nodeactivate_owner.py rejected by parent",
-            "This package serves as offline candidate contract preparer and specification only",
-            "Zero node execution, zero RPC, zero key, zero EVM modification",
-            "Requires future parent-accepted commit before binding to node execution",
+            "Attempt 2 candidate newwindow contract preparer and full specification package",
+            "Referenced external 7d8 pipeline candidate without declaring full parent approval",
+            "Strict 5-process tuple bindings specified (owner/launcher/gate/health/log)",
+            "Strict path isolation enforced under /data/census_work without parent directory escaping",
+            "Strict timing budget >= 11100s enforced against unmanipulated time.time()",
+            "Zero node execution, zero RPC, zero key, zero EVM modification, global STOP asserted",
         ],
     }
 
