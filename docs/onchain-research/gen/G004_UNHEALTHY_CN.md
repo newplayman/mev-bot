@@ -1,8 +1,8 @@
 # G-004：长期不健康未清算 Morpho 仓位普查与可实现性评估
 
-- 判定：**证据不足（INSUFFICIENT_EVIDENCE）**。单快照 HF<1.0 仅证明瞬间状态，建仓账龄与历史清算断点不等于持续不健康时长；名义债务主要由未列入市场虚高标价构成，且在缺乏多场所可执行深度报价前，无法断言全局净收益必然为负或商业不可行。
+- 判定：**证据不足（INSUFFICIENT_EVIDENCE）**。单快照 HF<1.0 仅证明瞬间状态，建仓账龄与历史清算断点不等于持续不健康时长；API 名义债务尚未逐市场对照链上资产单位及可回收现金，缺乏多场所可执行深度报价，不能断言全局净收益必然为负。
 - 覆盖率分母：T10 快照（2026-10-09 08:34:20 UTC）捕获 14 条 API 链中 13 条的仓位（4217 Tempo 缺失 pos 快照，捕获率 13/14=92.9%）；非 API 链（Pharos）为 UNKNOWN。
-- 规模与名义债务：全网单快照 HF<1.0 仓位 4,736 个，API 名义债务标价 $19.82B（稳定币 $19.82B，原生资产占比极低），抵押品名义价值 $916.8k。其中 95.96% 名义债务集中于 2 个未列入（UNLISTED）市场（Arbitrum K/USDC $14.23B、Ethereum BONDUSD/USR $4.79B），系链下索引器名义乘积，非真实可变现坏账。
+- 规模与名义债务：快照捕获 HF<1.0 仓位 4,736 个，API 名义债务标价 $19.82B，抵押品名义价值 $916.8k。其中 95.96% 集中于 2 个未列入（UNLISTED）市场（Arbitrum K/USDC $14.23B、Ethereum BONDUSD/USR $4.79B）；这些账面标价不能等同于可回收现金或实际可变现收益，原因尚未逐笔核实。
 
 ## 1. 核心未清算市场清单与地址（时长证据状态：duration UNKNOWN）
 1. Arbitrum K/USDC（UNLISTED, LLTV 62.5%）：Market `0xfdb8221edcae73f73485d55c30e706906114bc2ff4634870c5c57e8fb83eae6a`，Loan: USDC `0xaf88d065e77c8cC2239327C5EDb3A432268e5831`，Col: K `0x010700AB046Dd8e92b0e3587842080Df36364ed3`，Oracle: `0x2964aB84637d4c3CAF0Fd968be1c97D9990de925`。94 仓位，名义债务 $14.23B，抵押 $0；建仓距今 514.5 天，持续不健康时长 UNKNOWN。
@@ -13,11 +13,11 @@
 - **数据证据路径**：全链汇总 `summary_all_chains.json`；HyperEVM 原始调用 `fix1/hyperevm_dex_raw.json`；时长存证 `duration_evidence.json`。
 - **DEX 深度排查严格范围**：只读检查 Uniswap V3 工厂（`0x2dc0ec0f0db8baf250ecccf268d7dfbf59346e5e`）AVLT/USD₮0 与 AVLT/WHYPE 全部 4 档费率（100/500/3000/10000）`getPool` 均返回 `0x0`。仅证明该特定工厂无对应池，不代表 HyperEVM 全生态 DEX 深度为 0。
 - **代币与预言机状态**：AVLT 合约 `paused()=false`（仅代表 Pausable 未激活，不等于可无限制转让）；预言机最新 `price()=1.094e36` 正常（仅代表当前块未 revert，不证明历史从未 revert）。
-- **协议源码核验**：Morpho Blue 核心合约（`Morpho.sol:397-408`）具备坏账核销逻辑（`badDebtShares`/`badDebtAssets`），当清算将抵押扣至 0 时会自动核销剩余借款；但若仓位抵押已为 0，直接 `liquidate` 会因下溢回滚（除非先补入微量抵押品）。
+- **协议源码核验**：[官方 Morpho.sol](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol) 含抵押归零时的坏账核销分支（`badDebtShares`/`badDebtAssets`）；各链部署对应版本及零抵押仓位具体参数/舍入路径是否可执行尚未验证，不能断言所有直接清算均下溢回滚。
 
 ## 3. 敏感性清算收益评估（非一刀切否定）
 - 理论激励（LLTV 91.5%）：LIF = 1.0262，理论毛利 2.62%。分批多笔交易不能直接将单池深度作为总变现额。
-- 假设情境敏感性（真实费率与报价 UNKNOWN）：
+- 每 100 USD 偿付的假设情境敏感性（真实费率与报价 UNKNOWN）：
   - 情境 A（低成本：申赎费 0.5%，资金成本 0.2%）：单笔净利 +$1.86（毛利可实现）；
   - 情境 B（中成本：申赎费 1.5%，资金成本 0.5%）：单笔净利 +$0.53（测试用例 +$0.48 成立）；
   - 情境 C（高成本：申赎费 2.5%，资金成本 1.0%）：单笔净利 -$1.00（毛利被侵蚀）。
