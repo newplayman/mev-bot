@@ -4,6 +4,8 @@ set -euo pipefail
 # Run only after the user/operator has placed this package and selected a local
 # predictions.jsonl source on the Ohio host. No remote action is performed here.
 OBS_DIR="${LIQ_OBSERVE_DIR:-/home/ubuntu/ohio_research/liq-l1-T001-final/data}"
+PYTHON="${LIQ_PYTHON:-${OBS_DIR}/../.venv/bin/python}"
+[[ -x "${PYTHON}" ]] || { echo "LIQ_PYTHON virtualenv interpreter is unavailable" >&2; exit 2; }
 PREDICTIONS="${LIQ_PREDICTIONS:-${OBS_DIR}/predictions.jsonl}"
 SHADOW_EVENTS="${LIQ_SHADOW_EVENTS:-${OBS_DIR}/events.jsonl}"
 SOURCE_HB="${LIQ_SOURCE_HEARTBEAT:-${OBS_DIR}/heartbeat.json}"
@@ -25,14 +27,14 @@ PREDICTION_OFFSET="$(wc -c < "${PREDICTIONS}" | tr -d " ")"
 EVENT_OFFSET="$(wc -c < "${SHADOW_EVENTS}" | tr -d " ")"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 export RUN_STARTED PREDICTION_OFFSET EVENT_OFFSET OBS_DIR
-python3 -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
+"${PYTHON}" -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
 : "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
 LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
 [[ "${LIQ_GAS_CALIBRATION_STATUS}" == "CALIBRATION_PENDING" || "${LIQ_GAS_CALIBRATION_STATUS}" == "REVIEWED" ]] || { echo "invalid LIQ_GAS_CALIBRATION_STATUS" >&2; exit 2; }
 : "${LIQ_MIN_PROFIT_USDG:?set the reviewed minimum profit in raw USDG units}"
 : "${LIQ_CONTRACT_ADDRESS:?set the reviewed executor/state-override address}"
-python3 -m bot.liq_wsnet.adapter \
+"${PYTHON}" -m bot.liq_wsnet.adapter \
   --predictions "${PREDICTIONS}" \
   --rpc-rps "${LIQ_RPC_BUDGET_RPS:-0.3}" \
   --rpc-gate-path "${OBS_DIR}/rpc-rate.lock" \
@@ -55,7 +57,7 @@ ADAPTER_PID=$!
 trap 'kill "$ADAPTER_PID" 2>/dev/null || true; wait "$ADAPTER_PID" 2>/dev/null || true' INT TERM
 CALL_ARGS+=(--calls "${CALLS}")
 CALL_ARGS+=(--contract-address "${LIQ_CONTRACT_ADDRESS}")
-python3 -m bot.liq_wsnet.cli \
+"${PYTHON}" -m bot.liq_wsnet.cli \
   --predictions "${PREDICTIONS}" \
   "${CALL_ARGS[@]}" \
   --events "${OBS_DIR}/timer-events.jsonl" \
@@ -74,7 +76,7 @@ python3 -m bot.liq_wsnet.cli \
   > "${OBS_DIR}/timer.stdout.log" 2>&1 &
 TIMER_PID=$!
 export ADAPTER_PID TIMER_PID
-python3 -c 'import json,os; row={"adapter_pid":int(os.environ["ADAPTER_PID"]),"timer_pid":int(os.environ["TIMER_PID"]),"coordinator_pid":os.getppid(),"duration_seconds":21600,"command":"python -m bot.liq_wsnet.adapter + python -m bot.liq_wsnet.cli (zero-send; dispatch disabled)"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-processes.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()'
+"${PYTHON}" -c 'import json,os; row={"adapter_pid":int(os.environ["ADAPTER_PID"]),"timer_pid":int(os.environ["TIMER_PID"]),"coordinator_pid":os.getppid(),"duration_seconds":21600,"command":"python -m bot.liq_wsnet.adapter + python -m bot.liq_wsnet.cli (zero-send; dispatch disabled)"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-processes.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()'
 wait "$TIMER_PID"
 wait "$ADAPTER_PID"
 echo "C2_AUDIT_STATUS=NOT_RUN_WINDOW_AUDITOR_REQUIRED"
