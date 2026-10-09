@@ -8,3 +8,5 @@
 | 2026-10-09 17:12Z | N-004 SOL版本 | [DONE] 单一v1请求数据集；169/600-slot快照版本分布已复跑；N-002继续 | REPORT-T004.md；81772077；enriched_v1_corrected_20261009_165914/summary.json |
 | 2026-10-09 17:16Z | N-001 / N-002 | [DONE] 桌面汇总35fd69b9；N-002继续，XLM24PSU采集完成待净额审计，其余采集中 | REPORT-T001.md；N001_DESK_CN.md；各chain N002_STARTED修订marker |
 | 2026-10-09T17:25:17Z | N-002 / HANDOFF | [ESCALATE] 轮换交接；后台5链有界采集继续，XLM3账户级正净例已复核但群体收益未完成 | REPORT-T002.md；HANDOFF_20261009T1722Z.md；STATE_20261009T1722Z.json；8a5d2e48 |
+| 2026-10-09T18:06:49.278759+00:00 | N005执行器成本纪律 | [DONE] 新规则已落实派工；统一脚本watcher待交付，二级不轮询 | REPORT-T005.md；N005/SPEC.md；tmux nevm-cost-watcher-build |
+| 2026-10-09T19:13:02.933910+00:00 | N006逐链会计/N003 | [DONE] 派工：SOL/XRPL/SEI+已完成XLM flash-high运行，SUI/STRK脚本接续；逐链行待三笔抽查 | REPORT-T006.md；N006/DISPATCH_PROOF.txt；N003_CENSUS_CN.md |

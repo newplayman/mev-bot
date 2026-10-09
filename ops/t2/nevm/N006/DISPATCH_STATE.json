@@ -1,0 +1,59 @@
+{
+  "utc": "2026-10-09T19:13:02.933910+00:00",
+  "states": {
+    "SOL": {
+      "chain": "SOL",
+      "utc": "2026-10-09T19:11:21.726735+00:00",
+      "phase": "ACCOUNTING_RUNNING",
+      "model_pid": 65209,
+      "watcher_pid": 65190,
+      "attempt": 1,
+      "log": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/SOL-agy-high-1.log",
+      "model": "gemini-3.8-flash-high"
+    },
+    "XRPL": {
+      "chain": "XRPL",
+      "utc": "2026-10-09T19:11:21.733537+00:00",
+      "phase": "ACCOUNTING_RUNNING",
+      "model_pid": 65212,
+      "watcher_pid": 65193,
+      "attempt": 1,
+      "log": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/XRPL-agy-high-1.log",
+      "model": "gemini-3.8-flash-high"
+    },
+    "SEI": {
+      "chain": "SEI",
+      "utc": "2026-10-09T19:11:21.751040+00:00",
+      "phase": "ACCOUNTING_RUNNING",
+      "model_pid": 65220,
+      "watcher_pid": 65196,
+      "attempt": 1,
+      "log": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/SEI-agy-high-1.log",
+      "model": "gemini-3.8-flash-high"
+    },
+    "SUI": {
+      "chain": "SUI",
+      "utc": "2026-10-09T19:11:21.723467+00:00",
+      "phase": "SCRIPT_WAITING",
+      "watcher_pid": 65200,
+      "model": "gemini-3.8-flash-high"
+    },
+    "STRK": {
+      "chain": "STRK",
+      "utc": "2026-10-09T19:11:21.739922+00:00",
+      "phase": "SCRIPT_WAITING",
+      "watcher_pid": 65204,
+      "model": "gemini-3.8-flash-high"
+    },
+    "XLM": {
+      "chain": "XLM",
+      "utc": "2026-10-09T19:11:21.784678+00:00",
+      "phase": "ACCOUNTING_RUNNING",
+      "model_pid": 65227,
+      "watcher_pid": 65208,
+      "attempt": 1,
+      "log": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/XLM-agy-high-1.log",
+      "model": "gemini-3.8-flash-high"
+    }
+  }
+}

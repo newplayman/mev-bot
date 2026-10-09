@@ -46,3 +46,13 @@ N004验收通过：d5a0f9f源 / 81772077主线；二级2项测试OK；169-slot�
 N001汇总验收：主线35fd69b9 / REPORT-T001；完成UTC17:14Z。STRK第二次agyQA失败后luna795b8b7a主线e33edc0e，二级2项定向OK+3原始receipt sender/fee/gzipSHA复核；旧parser raw最终重放。XLM初次luna会计误分类tx/pay和next.href完整性，二级独立6375/4805数核对后退回修正；原会计目录final_accounting_20261010T171329Z无效不能引用最终结果。N002各采集未重置deadline，N003未完成。
 
 XLM最终luna子集会计final_accounting_20261009T172009Z，二级3RPCgzip+effects/fee bump实际复核；3同actor-feepayernet492/419/862stroops，不外推。文档8a5d2e48。全部三级已结束；N002五链后台独立有界采集继续，N003未完成；下一接手HANDOFF_20261009T1722Z.md+STATE快照，不能重置deadline。
+
+| 2026-10-09T18:06:49.278759+00:00 | N005 成本纪律/watcher | agy gemini-3.8-flash-high | nevm/cost-watcher / wt-nevm-cost-watcher | 已派、待notify | 编码第一手按新PROTOCOL默认；不启luna、不用模型监督；独立复审最多2轮 |
+
+N006最新裁决：N005远端断连未交付已纠正，实际调度脚本N006/runner.py负责通知+自动接续，不再让已有完结采集无人处理。
+| 2026-10-09T19:13:02.933910+00:00 | N006-SOL会计/归因 | agy gemini-3.8-flash-high | nevm/n006-sol / wt-nevm-n006-sol | ACCOUNTING_RUNNING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
+| 2026-10-09T19:13:02.933910+00:00 | N006-XRPL会计/归因 | agy gemini-3.8-flash-high | nevm/n006-xrpl / wt-nevm-n006-xrpl | ACCOUNTING_RUNNING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
+| 2026-10-09T19:13:02.933910+00:00 | N006-SEI会计/归因 | agy gemini-3.8-flash-high | nevm/n006-sei / wt-nevm-n006-sei | ACCOUNTING_RUNNING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
+| 2026-10-09T19:13:02.933910+00:00 | N006-SUI会计/归因 | agy gemini-3.8-flash-high | nevm/n006-sui / wt-nevm-n006-sui | SCRIPT_WAITING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
+| 2026-10-09T19:13:02.933910+00:00 | N006-STRK会计/归因 | agy gemini-3.8-flash-high | nevm/n006-strk / wt-nevm-n006-strk | SCRIPT_WAITING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
+| 2026-10-09T19:13:02.933910+00:00 | N006-XLM会计/归因 | agy gemini-3.8-flash-high | nevm/n006-xlm / wt-nevm-n006-xlm | ACCOUNTING_RUNNING | 会计第一手按用户新成本纪律；完整数据立即开工，未结束采集由脚本接续，非模型监督 |
