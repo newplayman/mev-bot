@@ -1,0 +1,307 @@
+"""Prediction-driven, zero-broadcast runner for LiqWsNet intents."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+import json
+import sys
+import time
+from decimal import Decimal, InvalidOperation
+from Crypto.Hash import keccak
+
+from eth_account import Account
+
+from .intent import CHAIN_ID, USDG, WSNET, ORACLE, IRM, LLTV, build_calldata, sign_and_preflight
+from .safety import Guard, SafetyStop, broadcast, check_live_stop
+from .simulation import EthCallOnly, SimulationError
+from .timer import (TimerConfig, eligible_events, make_event_record, plan_attempts,
+                    read_predictions, scheduled_epoch, is_stale_schedule)
+
+
+def append_jsonl(path: Path, obj: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(obj, sort_keys=True) + "\n")
+
+
+def load_intents(path: Path | None) -> dict[str, dict[str, Any]]:
+    if path is None or not path.exists():
+        return {}
+    result = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if isinstance(row, dict) and isinstance(row.get("event_id"), str):
+            result[row["event_id"]] = row
+    return result
+
+
+def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict[str, Any],
+                    signer: Any, nonce: int, guard: Guard, config: TimerConfig,
+                    events_path: Path, simulator: EthCallOnly | None,
+                    state_path: Path | None = None) -> str:
+    check_live_stop(config.live_stop)
+    if config.approved_contract_address is None or call_spec.get("contract_address", "").lower() != config.approved_contract_address.lower():
+        raise SafetyStop("destination does not match approved LiqWsNet executor")
+    if call_spec.get("event_id") != event.get("event_id") or str(call_spec.get("market", "")).lower() != str(event.get("market", "")).lower():
+        raise SafetyStop("contract intent does not match prediction event")
+    requests = call_spec.get("requests")
+    if not isinstance(requests, list) or len(requests) != 1 or str(requests[0].get("borrower", "")).lower() != str(event.get("borrower", "")).lower():
+        raise SafetyStop("request borrower does not match prediction event")
+    market_params = requests[0].get("market_params", {})
+    if (str(market_params.get("loan_token", USDG)).lower() != USDG.lower()
+            or str(market_params.get("collateral_token", WSNET)).lower() != WSNET.lower()
+            or str(market_params.get("oracle", ORACLE)).lower() != ORACLE.lower()
+            or str(market_params.get("irm", IRM)).lower() != IRM.lower()
+            or int(market_params.get("lltv", LLTV)) not in {LLTV, 385000000000000000}):
+        raise SafetyStop("request market parameters are outside configured wsNET/USDG markets")
+    if not call_spec.get("worst_case_gas_usd") or not call_spec.get("eth_usd"):
+        raise SafetyStop("worst-case gas cost or ETH/USD reference missing; refusing to sign")
+    try:
+        gas_budget = Decimal(str(call_spec["worst_case_gas_usd"]))
+        eth_usd = Decimal(str(call_spec["eth_usd"]))
+        gas_limit = int(call_spec["gas_limit"])
+        gas_price_wei = int(call_spec["gas_price_wei"])
+        calculated_worst_case = Decimal(gas_limit * gas_price_wei) / Decimal(10**18) * eth_usd
+    except (InvalidOperation, ValueError, KeyError, TypeError) as exc:
+        raise SafetyStop("invalid gas reserve inputs") from exc
+    if gas_budget <= 0 or eth_usd <= 0 or gas_limit <= 0 or gas_price_wei <= 0 or gas_budget < calculated_worst_case:
+        raise SafetyStop("worst-case gas reserve is absent or below configured upper bound")
+    gas_budget_float = float(gas_budget)
+    guard.authorize_attempt(event["event_id"])
+    guard.reserve_worst_case_gas(event["event_id"], gas_budget_float)
+    if state_path is not None:
+        guard.save(state_path)
+    calldata = build_calldata(call_spec["requests"])
+    intent = {"chain_id": CHAIN_ID, "to": call_spec["contract_address"],
+              "data": calldata, "gas_limit": gas_limit,
+              "gas_price_wei": gas_price_wei, "value": 0,
+              "nonce": nonce}
+    raw, tx_hash = sign_and_preflight(intent, signer)
+    check_live_stop(config.live_stop)
+    record = make_event_record(event, attempted_ns=time.time_ns(), simulation="SIMULATED")
+    record.update({"signed_tx_hash": tx_hash, "tx_index": None, "counterparty": None,
+                   "fee_usd": None, "worst_case_gas_reserve_usd": gas_budget_float,
+                   "gas_upper_bound_usd": float(calculated_worst_case), "eth_usd_reference": str(eth_usd),
+                   "from": signer.address,
+                   "nonce_slot": plan["nonce_slot"], "nonce": nonce,
+                   "attempt": plan["attempt"], "scheduled_offset_ms": plan["offset_ms"],
+                   "scheduled_endpoint": plan["endpoint"], "dispatch": "DISABLED",
+                   "rpc_result": None, "simulation_result": "NOT_RUN_OFFLINE",
+                   "call_count": 0, "chain_id": CHAIN_ID, "to": intent["to"],
+                   "selector": calldata[:10]})
+    # Persist a reviewable intent before reaching the hard blocked broadcast boundary.
+    append_jsonl(events_path, record)
+    try:
+        broadcast(raw)
+    except SafetyStop as exc:
+        if str(exc) != "broadcast transport is not implemented":
+            raise
+    else:
+        raise SafetyStop("broadcast boundary unexpectedly returned")
+    if simulator is not None:
+        target = call_spec.get("simulation_target", {})
+        mode = target.get("mode")
+        owner = str(target.get("owner_address", ""))
+        expected_hash = str(target.get("runtime_code_hash", "")).lower()
+        if (mode not in {"local_fork", "state_override"}
+                or target.get("runtime_code_hash_verified") is not True
+                or target.get("owner_verified") is not True
+                or len(owner) != 42 or not owner.startswith("0x")
+                or len(expected_hash) != 66 or not expected_hash.startswith("0x")):
+            append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                       "mode": "SIMULATED", "simulation_result": "NOT_RUN_SIMULATION_DEPENDENCY",
+                                       "reason": "verified local-fork/state-override code and owner evidence required",
+                                       "call_count": 0, "dispatch": "DISABLED"})
+            return "NOT_RUN_SIMULATION_DEPENDENCY"
+        state_override = None
+        if mode == "local_fork" and simulator.host not in {"localhost", "127.0.0.1", "::1"}:
+            append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                       "mode": "SIMULATED", "simulation_result": "NOT_RUN_SIMULATION_DEPENDENCY",
+                                       "reason": "local_fork mode requires loopback RPC endpoint",
+                                       "call_count": 0, "dispatch": "DISABLED"})
+            return "NOT_RUN_SIMULATION_DEPENDENCY"
+        if mode == "state_override":
+            state_override = target.get("state_override")
+            account_override = state_override.get(intent["to"], state_override.get(intent["to"].lower(), {})) if isinstance(state_override, dict) else {}
+            runtime_code = account_override.get("code") if isinstance(account_override, dict) else None
+            if not (isinstance(runtime_code, str) and runtime_code.startswith("0x")):
+                return "NOT_RUN_SIMULATION_DEPENDENCY"
+            digest = keccak.new(digest_bits=256, data=bytes.fromhex(runtime_code[2:])).digest().hex()
+            if "0x" + digest != expected_hash:
+                return "NOT_RUN_SIMULATION_DEPENDENCY"
+        result = simulator.call({"from": owner, "to": intent["to"],
+                                 "gas": hex(intent["gas_limit"]), "value": "0x0",
+                                 "data": calldata}, state_override=state_override)
+        record.update({"simulation_result": result["status"], "rpc_result": result,
+                       "simulation_from": owner, "call_count": 1})
+        guard.record_result(False)
+        if state_path is not None:
+            guard.save(state_path)
+        # Replace only this row's status evidence with a linked result record.
+        append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                   "mode": "SIMULATED", "simulation_result": result["status"],
+                                   "rpc_result": result, "call_count": 1,
+                                   "simulation_from": owner,
+                                   "signed_tx_hash": tx_hash, "attempted_at_ns": record["attempted_at_ns"]})
+        return result["status"]
+    _ = raw  # Raw signed bytes remain process-local and are never logged or transmitted.
+    return "NOT_RUN_OFFLINE"
+
+
+def run(args: argparse.Namespace) -> int:
+    if args.real:
+        if not args.key_file:
+            print("NOT_RUN: --real requires a key-file reference; no key was opened", file=sys.stderr)
+            return 2
+        print("NOT_RUN: real mode is disabled pending user authorization; no key was opened")
+        return 2
+    config = TimerConfig(live_stop=args.live_stop, daily_gas_budget_usd=args.daily_gas_budget_usd,
+                         event_attempt_limit=args.event_limit,
+                         consecutive_failure_limit=args.failure_limit,
+                         nonce_accounts=args.nonce_accounts,
+                         wall_clock_offset_ms=args.clock_offset_ms,
+                         rpc_budget_rps=args.rpc_budget_rps,
+                         first_send_offset_ms=args.first_send_offset_ms,
+                         retry_delays_ms=tuple(int(v) for v in args.retry_delays_ms.split(",") if v),
+                         drift_window_ms=args.drift_window_ms,
+                         block_interval_ms=args.block_interval_ms,
+                         approved_contract_address=args.contract_address)
+    check_live_stop(config.live_stop)
+    guard = Guard.load(args.guard_state,
+                       daily_gas_budget_usd=config.daily_gas_budget_usd,
+                       max_event_attempts=config.event_attempt_limit,
+                       max_consecutive_failures=config.consecutive_failure_limit)
+    call_specs = load_intents(args.calls)
+    simulator = None
+    if args.enable_eth_call:
+        if args.eth_call_rps <= 0 or args.eth_call_rps > config.rpc_budget_rps:
+            raise ValueError("eth_call rate must be positive and within --rpc-budget-rps")
+        simulator = EthCallOnly(args.rpc_url_env, args.eth_call_rps)
+    signers = [Account.create() for _ in range(config.nonce_accounts)]
+    offset = guard.prediction_offset or args.offset
+    deadline = time.monotonic() + args.duration_seconds
+    pending: dict[tuple[str, int], tuple[dict[str, Any], dict[str, Any], float]] = {}
+    for serialized in guard.pending_attempts.values():
+        pending[(serialized["event"]["event_id"], int(serialized["plan"]["attempt"]))] = (
+            serialized["event"], serialized["plan"], float(serialized["due"]))
+    seen: set[str] = set(guard.seen_events)
+    rpc_calls = 0
+    signed_intents = 0
+    while True:
+        check_live_stop(config.live_stop)
+        rows, offset = read_predictions(args.predictions, offset)
+        guard.prediction_offset = offset
+        now_epoch = time.time()
+        for prediction in rows:
+            for event in eligible_events(prediction):
+                event_id = event["event_id"]
+                if event_id in seen:
+                    continue
+                seen.add(event_id)
+                guard.seen_events.append(event_id)
+                plans = plan_attempts(event, config)
+                t_star = int(event["t_star"])
+                for plan in plans:
+                    due = scheduled_epoch(t_star, plan["offset_ms"], config.wall_clock_offset_ms)
+                    key = (event_id, int(plan["attempt"]))
+                    if due <= now_epoch:
+                        append_jsonl(args.events, {"event_id": event_id, "attempt": plan["attempt"],
+                                                   "mode": "SIMULATED", "status": "STALE_PREDICTION",
+                                                   "t_star": t_star, "scheduled_at_ns": int(due * 1e9),
+                                                   "observed_at_ns": time.time_ns(), "dispatch": "DISABLED"})
+                    else:
+                        pending[key] = (event, plan, due)
+                        guard.pending_attempts[f"{event_id}:{plan['attempt']}"] = {
+                            "event": event, "plan": plan, "due": due}
+        due_keys = sorted((key for key, (_, _, due) in pending.items() if due <= time.time()),
+                          key=lambda key: (pending[key][2], key))
+        for key in due_keys:
+            event, plan, due = pending.pop(key)
+            guard.pending_attempts.pop(f"{event['event_id']}:{plan['attempt']}", None)
+            guard.save(args.guard_state)
+            if is_stale_schedule(time.time(), due, args.max_lateness_ms):
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                           "mode": "SIMULATED", "status": "STALE_SCHEDULER",
+                                           "t_star": event["t_star"], "scheduled_at_ns": int(due * 1e9),
+                                           "observed_at_ns": time.time_ns(), "dispatch": "DISABLED"})
+                continue
+            call_spec = call_specs.get(event["event_id"])
+            if call_spec is None:
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                           "mode": "SIMULATED", "status": "NOT_RUN_NO_CALLDATA",
+                                           "t_star": event["t_star"], "dispatch": "DISABLED"})
+                continue
+            slot = int(plan["nonce_slot"])
+            signer = signers[slot]
+            nonce_array = call_spec.get("nonce_by_slot")
+            if not isinstance(nonce_array, list) or slot >= len(nonce_array):
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                           "mode": "SIMULATED", "status": "NOT_RUN_NO_NONCE_STATE",
+                                           "dispatch": "DISABLED"})
+                continue
+            nonce = guard.next_nonce(slot, int(nonce_array[slot]))
+            guard.save(args.guard_state)
+            try:
+                result = process_attempt(event, plan, call_spec, signer, nonce, guard, config,
+                                         args.events, simulator, args.guard_state)
+                signed_intents += 1
+            except (SafetyStop, SimulationError, ValueError, KeyError) as exc:
+                guard.record_result(False)
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                                           "mode": "SIMULATED", "status": "REFUSED",
+                                           "reason": str(exc), "dispatch": "DISABLED"})
+            if simulator is not None:
+                rpc_calls = simulator.calls_made
+        guard.save(args.guard_state)
+        append_jsonl(args.heartbeat, {"at_ns": time.time_ns(), "events_seen": len(seen),
+                                      "pending_attempts": len(pending), "mode": "DRY_RUN",
+                                      "rpc_calls": rpc_calls, "broadcasts": 0,
+                                      "clock_offset_ms": config.wall_clock_offset_ms})
+        if args.once or time.monotonic() >= deadline:
+            break
+        waits = [args.poll_seconds, max(0.0, deadline - time.monotonic())]
+        if pending:
+            waits.append(max(0.0, min(item[2] for item in pending.values()) - time.time()))
+        time.sleep(min(waits))
+    print(json.dumps({"mode": "DRY_RUN", "events_seen": len(seen), "pending_attempts": len(pending),
+                      "rpc_calls": rpc_calls, "signed_intents": signed_intents, "broadcasts": 0,
+                      "stopped_at": datetime.now(timezone.utc).isoformat()}, sort_keys=True))
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="wsNET timing safety gate (zero-send)")
+    p.add_argument("--predictions", type=Path, required=True)
+    p.add_argument("--calls", type=Path, help="JSONL intents from the contract/predictor adapter")
+    p.add_argument("--events", type=Path, required=True)
+    p.add_argument("--heartbeat", type=Path, required=True)
+    p.add_argument("--guard-state", type=Path, required=True)
+    p.add_argument("--live-stop", type=Path, default=Path("LIVE_STOP"))
+    p.add_argument("--once", action="store_true")
+    p.add_argument("--duration-seconds", type=float, default=21_600)
+    p.add_argument("--poll-seconds", type=float, default=1)
+    p.add_argument("--daily-gas-budget-usd", type=float, default=2.0)
+    p.add_argument("--event-limit", type=int, default=3)
+    p.add_argument("--failure-limit", type=int, default=3)
+    p.add_argument("--nonce-accounts", type=int, default=2)
+    p.add_argument("--clock-offset-ms", type=float, default=0.0)
+    p.add_argument("--rpc-budget-rps", type=float, default=0.0)
+    p.add_argument("--first-send-offset-ms", type=float, default=0.0)
+    p.add_argument("--retry-delays-ms", default="100,200,300")
+    p.add_argument("--drift-window-ms", type=int, default=2500)
+    p.add_argument("--block-interval-ms", type=int, default=1000)
+    p.add_argument("--max-lateness-ms", type=float, default=250)
+    p.add_argument("--contract-address", help="approved LiqWsNet executor address")
+    p.add_argument("--offset", type=int, default=0)
+    p.add_argument("--enable-eth-call", action="store_true")
+    p.add_argument("--rpc-url-env", default="LIQ_READ_RPC_URL")
+    p.add_argument("--eth-call-rps", type=float, default=0.0)
+    p.add_argument("--real", action="store_true", help="disabled; accepts only a key-file path reference")
+    p.add_argument("--key-file", type=Path, help="path reference only; this CLI never opens it")
+    return run(p.parse_args())
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
