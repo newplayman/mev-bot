@@ -1,0 +1,13 @@
+[DONE] R018 / R017 / R028 三项已并行派发；本轮按一级要求结束，不轮询等待。
+- 基线 a2753bf68c5abb609657e201b78f706017810284，三项独立工作树/分支，spec位于T001。
+- R018：agy gemini-3.8-flash-high，liq/r018-feed-fix，前台child94645/session49967；45min预算，离线修复+Ohio单feed10min现场验收，gzip≤500MB。
+- R017：agy gemini-3.8-flash-medium（用户flash档），liq/r017-onchain-flow，前台child94646/session79055；30min实现预算，既有traffic_monitor改参数、真实getLogs/HF样本≤0.1rps。
+- R028阶段2/3：新luna-medium /root/r028_e2e_prototype，liq/r028-e2e-prototype，60min预算，阶段2以R018验收为先决，阶段3先Python原型diff交一级审。
+- R017补令从MSGLOG 19:35Z读取；链上覆盖不完整/HF未知必须UNKNOWN，不以本地事件0替代链上0。
+- feed全机器同时只1条，统一锁+已有连接预检；4xx停告警，重连≥60s/最多3次，不重启nitro/live引擎。
+- R017持续daemon尚未启动：作者交脚本/一次真样本/启动命令并notify READY后，根安全抽查后启动至10/16，非模型常驻。
+- 阶段3遵守探针EOA/零值自转账/日$1累计$3、预飞PASS、审过SHA、UNKNOWN停；未经新diff接受，本任务不真钱签名发送。
+- 原agy-task nohup启动94198/94197立即消失、日志0B；已改前台有界会话，94645/94646由实际ps输出核活；未把原握手当运行证据。
+- 日志TMPDIR/r018-feed-agy-high-front.log与r017-onchain-agy-flash-front.log；CLI指定模型已记录，实际服务模型身份未独立核实。
+- 任务spec含反造假三禁令、冻结SHA/commit/clean/原stdout要求；各路完成或阻塞自动notify，不提前验收。
+- 派发完成 2026-10-09 20:13:12Z；L1冻结仍保留，R011C按R027收口不追加样本。

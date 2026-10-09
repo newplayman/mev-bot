@@ -169,3 +169,8 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 2026-10-09 19:14:56Z R026完成：一级接受R025，4文件合入c5577013；runner cc904c3e…102f971b/config c2a0ef0c…7339de2逐字节对已审候选一致；本线2PASS，包同步接受状态，未现场/真钱。
 
 2026-10-09 19:24:33Z PROBE-AUTH-20261009完成：二级登记用户直接授权，小幅权限矩阵编辑与逐条核验，无代码或重活；仅Ohio探针零值自转账、日$1/累计$3、预飞PASS/UNKNOWN停/对账notify，未执行测试。
+
+2026-10-09 20:13:12Z 一级20:10Z并行派发（三项均当前新任务，不复用旧agent）：
+| R018-FEED-FIX | agy gemini-3.8-flash-high | 用户指定high/协议默认agy；feed解码与pong离线修复 | liq/r018-feed-fix | 进行中 | child94645/session49967；45min，现场单连接10min |
+| R017-ONCHAIN-FLOW | agy gemini-3.8-flash-medium | 用户flash/协议默认；既有traffic_monitor只读采样参数 | liq/r017-onchain-flow | 进行中 | child94646/session79055；30min实现，daemon待根启动，不宣称持续监控已跑 |
+| R028-E2E | 新codex gpt-6-luna medium | 用户R028资金路径指定luna，直接用例外符合成本规则 | liq/r028-e2e-prototype | 进行中 | /root/r028_e2e_prototype；60min，阶段2依赖R018，阶段3diff待一级审再真钱 |
