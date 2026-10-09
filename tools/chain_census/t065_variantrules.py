@@ -96,77 +96,133 @@ def read_source_snapshot_in_memory(
     return file_contents, file_shas, file_stats
 
 
+def find_balanced_block(
+    lines: List[str],
+    pattern: str,
+    expected_start: Optional[int] = None,
+    expected_end: Optional[int] = None,
+    expected_body_sha: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Finds a block starting with `pattern` and balances curly braces.
+    Detects line drift and body sha drift without generic Rust parser complexity.
+    """
+    start_line = None
+    balance = 0
+    found_first_brace = False
+    end_line = None
+
+    for idx, line in enumerate(lines):
+        lineno = idx + 1
+        if start_line is None:
+            if pattern in line:
+                start_line = lineno
+        if start_line is not None:
+            for ch in line:
+                if ch == "{":
+                    balance += 1
+                    found_first_brace = True
+                elif ch == "}":
+                    balance -= 1
+            if found_first_brace and balance == 0:
+                end_line = lineno
+                break
+
+    if start_line is not None and end_line is not None:
+        snippet = "\n".join(lines[start_line - 1 : end_line])
+        body_sha = compute_bytes_sha256(snippet.encode("utf-8"))
+        drift_detected = False
+        drift_reasons = []
+        if expected_start is not None and start_line != expected_start:
+            drift_detected = True
+            drift_reasons.append(f"start_line drift: expected {expected_start}, actual {start_line}")
+        if expected_end is not None and end_line != expected_end:
+            drift_detected = True
+            drift_reasons.append(f"end_line drift: expected {expected_end}, actual {end_line}")
+        if expected_body_sha is not None and body_sha != expected_body_sha:
+            drift_detected = True
+            drift_reasons.append(f"body_sha drift: expected {expected_body_sha}, actual {body_sha}")
+
+        return {
+            "start_line": start_line,
+            "end_line": end_line,
+            "total_lines": end_line - start_line + 1,
+            "body_sha256": body_sha,
+            "drift_detected": drift_detected,
+            "drift_reasons": drift_reasons,
+            "snippet": snippet,
+        }
+    else:
+        return {
+            "start_line": None,
+            "end_line": None,
+            "total_lines": 0,
+            "body_sha256": None,
+            "drift_detected": True,
+            "drift_reasons": ["block not found or unmatched braces"],
+            "snippet": "",
+        }
+
+
 def extract_source_anchors(file_contents: Dict[str, str]) -> Dict[str, Any]:
     """
-    Extracts line numbers and text snippets for unsupported V3 variant logic.
+    Extracts complete known functions/caller balanced bodies, body sha256,
+    and detects line/body drift.
     """
     unsupported_rs = file_contents.get("rh_quote/src/unsupported.rs", "").splitlines()
     prescreen_rs = file_contents.get("rh_quote/src/prescreen.rs", "").splitlines()
 
-    # Locate struct UnsupportedV3Variants
-    struct_start, struct_end = None, None
-    match_start, match_end = None, None
-    load_start, load_end = None, None
-    default_start, default_end = None, None
-
-    for idx, line in enumerate(unsupported_rs):
-        lineno = idx + 1
-        if "pub struct UnsupportedV3Variants" in line:
-            struct_start = lineno
-        if struct_start and lineno > struct_start and struct_end is None and line.strip() == "}":
-            struct_end = lineno
-
-        if "pub fn match_meta(" in line:
-            match_start = lineno
-        if match_start and lineno > match_start and match_end is None and line.strip() == "}":
-            match_end = lineno
-
-        if "pub fn load_from_str(" in line:
-            load_start = lineno
-        if load_start and lineno > load_start and load_end is None and line.strip() == "}":
-            load_end = lineno
-
-        if "pub fn default_config(" in line:
-            default_start = lineno
-        if default_start and lineno > default_start and default_end is None and line.strip() == "}":
-            default_end = lineno
-
-    # Locate prescreen call to unsupported_v3_variants
-    ps_call_start, ps_call_end = None, None
-    for idx, line in enumerate(prescreen_rs):
-        lineno = idx + 1
-        if "if let Some(uv3) = unsupported_v3_variants" in line:
-            ps_call_start = lineno
-        if ps_call_start and lineno > ps_call_start and ps_call_end is None and line.strip() == "}":
-            ps_call_end = lineno
-
-    return {
-        "unsupported_rs_struct": {
-            "start_line": struct_start,
-            "end_line": struct_end,
-            "snippet": "\n".join(unsupported_rs[struct_start - 1 : struct_end]) if struct_start and struct_end else "",
-        },
-        "unsupported_rs_match_meta": {
-            "start_line": match_start,
-            "end_line": match_end,
-            "snippet": "\n".join(unsupported_rs[match_start - 1 : match_end]) if match_start and match_end else "",
-        },
-        "unsupported_rs_load_from_str": {
-            "start_line": load_start,
-            "end_line": load_end,
-            "snippet": "\n".join(unsupported_rs[load_start - 1 : load_end]) if load_start and load_end else "",
-        },
-        "unsupported_rs_default_config": {
-            "start_line": default_start,
-            "end_line": default_end,
-            "snippet": "\n".join(unsupported_rs[default_start - 1 : default_end]) if default_start and default_end else "",
-        },
-        "prescreen_rs_call": {
-            "start_line": ps_call_start,
-            "end_line": ps_call_end,
-            "snippet": "\n".join(prescreen_rs[ps_call_start - 1 : ps_call_end]) if ps_call_start and ps_call_end else "",
-        },
+    anchors = {
+        "unsupported_rs_struct": find_balanced_block(
+            unsupported_rs,
+            "pub struct UnsupportedV3Variants",
+            expected_start=10,
+            expected_end=13,
+            expected_body_sha="aedb747ae5458733230d8103b0765363ce05b92d7a5095b35e1e969826a16bfa",
+        ),
+        "unsupported_rs_load_from_str": find_balanced_block(
+            unsupported_rs,
+            "pub fn load_from_str(",
+            expected_start=26,
+            expected_end=43,
+            expected_body_sha="9cf89ba715a7712bcdf30b07bd56f40c891d77198b6b0f450c6a4afe797803e7",
+        ),
+        "unsupported_rs_default_config": find_balanced_block(
+            unsupported_rs,
+            "pub fn default_config(",
+            expected_start=50,
+            expected_end=53,
+            expected_body_sha="ed4e5ff95c87f6b6e282e9b79413de970ce03bd7e9e6af6646f2f0221476729f",
+        ),
+        "unsupported_rs_match_meta": find_balanced_block(
+            unsupported_rs,
+            "pub fn match_meta(",
+            expected_start=55,
+            expected_end=70,
+            expected_body_sha="3b2dd1ee7685182055536a53f1a47211938eb87be9565b09be4a5c809885ba9f",
+        ),
+        "prescreen_rs_call": find_balanced_block(
+            prescreen_rs,
+            "if let Some(uv3) = unsupported_v3_variants",
+            expected_start=665,
+            expected_end=678,
+            expected_body_sha="411f45bb7877e506609260b3eaf3006469d5619702904e600e2f8906272b9475",
+        ),
     }
+
+    # Add core matching branch metadata (lines 55-67 in unsupported.rs)
+    match_meta_info = anchors["unsupported_rs_match_meta"]
+    if match_meta_info["start_line"] == 55 and len(unsupported_rs) >= 67:
+        core_snippet = "\n".join(unsupported_rs[54:67])
+        anchors["unsupported_rs_match_meta_core_branches"] = {
+            "start_line": 55,
+            "end_line": 67,
+            "total_lines": 13,
+            "body_sha256": compute_bytes_sha256(core_snippet.encode("utf-8")),
+            "snippet": core_snippet,
+        }
+
+    return anchors
 
 
 def parse_authentic_config_schema(
@@ -249,32 +305,56 @@ def parse_authentic_config_schema(
 
 def validate_strict_pool_record(pool_id: str, pool: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """
-    Validates pool record typing strictly.
-    Rejects malformed addresses, string bools, negative/invalid fees.
+    Validates pool record typing strictly and fails closed on invalid types/conflicts.
+    Rejects malformed addresses, missing flags, string bools, negative/invalid/boolean fees,
+    and conflict flags.
     """
     errors: List[str] = []
-    is_valid_id = bool(ADDR20_RE.match(pool_id) or ID32_RE.match(pool_id))
+    pid = str(pool_id).strip().lower()
+    is_valid_id = bool(ADDR20_RE.match(pid) or ID32_RE.match(pid))
     if not is_valid_id:
         errors.append(f"Invalid pool_id format: {pool_id}")
 
-    is_v3 = pool.get("is_v3")
-    is_v4 = pool.get("is_v4")
-    if not isinstance(is_v3, bool):
-        errors.append(f"is_v3 not boolean: {type(is_v3).__name__}={is_v3!r}")
-    if not isinstance(is_v4, bool):
-        errors.append(f"is_v4 not boolean: {type(is_v4).__name__}={is_v4!r}")
+    # is_v3 validation: must exist and be strictly bool
+    if "is_v3" not in pool:
+        errors.append("missing is_v3 flag")
+    else:
+        v3_val = pool.get("is_v3")
+        if type(v3_val) is not bool:
+            errors.append(f"is_v3 not boolean: {type(v3_val).__name__}={v3_val!r}")
 
-    fee = pool.get("fee")
-    if fee is not None:
-        if isinstance(fee, bool) or not isinstance(fee, int):
+    # is_v4 validation: must exist and be strictly bool
+    if "is_v4" not in pool:
+        errors.append("missing is_v4 flag")
+    else:
+        v4_val = pool.get("is_v4")
+        if type(v4_val) is not bool:
+            errors.append(f"is_v4 not boolean: {type(v4_val).__name__}={v4_val!r}")
+
+    # fee validation: if present, must be strictly int (not bool) and in uint32 bounds
+    if "fee" in pool and pool.get("fee") is not None:
+        fee = pool.get("fee")
+        if type(fee) is not int:  # excludes bool since type(True) is bool, not int
             errors.append(f"fee is not integer: {type(fee).__name__}={fee!r}")
         elif fee < 0 or fee > 0xFFFFFFFF:
             errors.append(f"fee out of u32 bounds: {fee}")
 
+    # factory address validation
     factory = pool.get("factory")
     if factory is not None:
-        if not (isinstance(factory, str) and ADDR20_RE.match(factory)):
+        if not (isinstance(factory, str) and ADDR20_RE.match(factory.strip().lower())):
             errors.append(f"factory malformed: {factory!r}")
+
+    # token0 / token1 address validation (if present)
+    for t_name in ("token0", "token1"):
+        tok = pool.get(t_name)
+        if tok is not None:
+            if not (isinstance(tok, str) and (ADDR20_RE.match(tok.strip().lower()) or ID32_RE.match(tok.strip().lower()))):
+                errors.append(f"{t_name} malformed: {tok!r}")
+
+    # Conflict flag validation
+    if pool.get("has_conflict", False) is True:
+        errors.append("has_conflict flag is True (record field conflict across catalogs)")
 
     return len(errors) == 0, errors
 
@@ -285,33 +365,53 @@ def match_unsupported_variant_rule(
     pool_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Projects Rust UnsupportedV3Variants::match_meta branching precedence.
-    Precedence:
-    1. If !is_v3 or is_v4 -> None (not unsupported variant).
-    2. If factory in policy.factories -> Some(factory) (MATCHED_FACTORY).
-    3. If pool in policy.pools -> Some(pool) (MATCHED_POOL).
-    4. Else -> None.
+    Projects Rust UnsupportedV3Variants::match_meta branching precedence fail-closed.
+
+    Fail-closed behavior:
+    1. If pool record fails strict typing/validation or has conflict -> returns UNKNOWN.
+    2. If !is_v3 or is_v4 -> NOT_APPLICABLE_NON_V3 (matched=False).
+    3. If factory in policy.factories and pool in policy.pools -> MATCHED_BOTH (matched=True, prefers factory).
+    4. If factory in policy.factories -> MATCHED_FACTORY (matched=True).
+    5. If pool in policy.pools -> MATCHED_POOL (matched=True).
+    6. Else -> UNMATCHED (matched=False, only UNMATCHED, never claimed as supported ABI).
 
     If criteria evaluation requires bytecode hash or getter data -> UNKNOWN.
     """
-    is_v3 = pool_meta.get("is_v3")
-    is_v4 = pool_meta.get("is_v4")
+    pid = str(pool_id or pool_meta.get("pool") or pool_meta.get("address") or "").strip().lower()
 
-    # If flags missing or invalid, evaluation defaults
+    # 1. Fail-closed strict validation
+    is_valid, validation_errors = validate_strict_pool_record(pid, pool_meta)
+    if not is_valid:
+        return {
+            "matched": False,
+            "match_tier": "UNKNOWN",
+            "status": "UNKNOWN",
+            "matched_by": None,
+            "matched_target": None,
+            "reason_code": "UNKNOWN:INVALID_RECORD_OR_CONFLICT",
+            "validation_errors": validation_errors,
+            "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
+            "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
+        }
+
+    is_v3 = pool_meta["is_v3"]
+    is_v4 = pool_meta["is_v4"]
+
+    # 2. Rust precedence: !meta.is_v3 || meta.is_v4 -> None
     if not is_v3 or is_v4:
         return {
             "matched": False,
             "match_tier": "NOT_APPLICABLE_NON_V3",
+            "status": "VALID",
             "matched_by": None,
             "matched_target": None,
             "reason_code": None,
+            "validation_errors": [],
             "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
             "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
         }
 
     factory = str(pool_meta.get("factory") or "").strip().lower()
-    pid = str(pool_id or pool_meta.get("pool") or pool_meta.get("address") or "").strip().lower()
-
     factories_set: Set[str] = policy["factories"]
     pools_set: Set[str] = policy["pools"]
 
@@ -322,10 +422,12 @@ def match_unsupported_variant_rule(
         return {
             "matched": True,
             "match_tier": "MATCHED_BOTH",
+            "status": "VALID",
             "matched_by": "factory",  # Rust precedence prefers factory
             "matched_target": factory,
             "pool_target": pid,
             "reason_code": f"UNSUPPORTED_V3_VARIANT:side:{factory}",
+            "validation_errors": [],
             "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
             "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
         }
@@ -333,10 +435,12 @@ def match_unsupported_variant_rule(
         return {
             "matched": True,
             "match_tier": "MATCHED_FACTORY",
+            "status": "VALID",
             "matched_by": "factory",
             "matched_target": factory,
             "pool_target": None,
             "reason_code": f"UNSUPPORTED_V3_VARIANT:side:{factory}",
+            "validation_errors": [],
             "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
             "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
         }
@@ -344,20 +448,24 @@ def match_unsupported_variant_rule(
         return {
             "matched": True,
             "match_tier": "MATCHED_POOL",
+            "status": "VALID",
             "matched_by": "pool",
             "matched_target": pid,
             "pool_target": pid,
             "reason_code": f"UNSUPPORTED_V3_VARIANT:side:{pid}",
+            "validation_errors": [],
             "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
             "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
         }
     else:
         return {
             "matched": False,
-            "match_tier": "SUPPORTED_OR_UNMATCHED_V3",
+            "match_tier": "UNMATCHED",
+            "status": "VALID",
             "matched_by": None,
             "matched_target": None,
             "reason_code": None,
+            "validation_errors": [],
             "bytecode_hash_status": "UNKNOWN (bytecode not supplied in offline inputs)",
             "getter_data_status": "UNKNOWN (slot0/globalState RPC not supplied)",
         }
@@ -468,13 +576,22 @@ def analyze_cohort_projection(
     cohort_name: str,
     pools: Dict[str, Any],
     policy: Dict[str, Any],
+    is_deterministic: bool = False,
 ) -> Dict[str, Any]:
     """
-    Projects unsupported V3 variant rules across a pool cohort.
-    Tracks degeneracy (n < 5 or empty) and records exact counts.
+    Projects unsupported V3 variant rules across a pool cohort fail-closed.
+    Tracks degeneracy (empty or small non-deterministic cohort) and records exact counts.
+    Deterministic n1 pool must NOT degenerate.
+    Invalid records and conflict flags return UNKNOWN and are excluded from matching aggregation,
+    preserving typed denominators.
     """
     total_pools = len(pools)
-    degenerate = total_pools < 5 or total_pools == 0
+    if is_deterministic or (total_pools == 1 and ("deterministic" in cohort_name or "n1" in cohort_name)):
+        degenerate = False
+    elif total_pools < 5 or total_pools == 0:
+        degenerate = True
+    else:
+        degenerate = False
 
     tier_counts = Counter()
     matched_factories = Counter()
@@ -490,11 +607,20 @@ def analyze_cohort_projection(
     v2_total = 0
 
     validation_errors = 0
+    unknown_records_count = 0
 
     for pid, pool in pools.items():
-        is_val, errs = validate_strict_pool_record(pid, pool)
-        if not is_val:
-            validation_errors += 1
+        res = match_unsupported_variant_rule(pool, policy, pid)
+        tier = res["match_tier"]
+        tier_counts[tier] += 1
+
+        if res.get("status") == "UNKNOWN" or tier == "UNKNOWN":
+            errs = res.get("validation_errors", [])
+            validation_errors += len(errs) if errs else 1
+            unknown_records_count += 1
+            # Fail closed: exclude invalid records/conflicts from matching aggregation,
+            # while preserving total_pools denominator.
+            continue
 
         is_v3 = pool.get("is_v3")
         is_v4 = pool.get("is_v4")
@@ -504,10 +630,6 @@ def analyze_cohort_projection(
             v3_total += 1
         else:
             v2_total += 1
-
-        res = match_unsupported_variant_rule(pool, policy, pid)
-        tier = res["match_tier"]
-        tier_counts[tier] += 1
 
         if res["matched"]:
             matched_pids.append(pid)
@@ -534,7 +656,9 @@ def analyze_cohort_projection(
         "cohort_name": cohort_name,
         "total_pools": total_pools,
         "degenerate": degenerate,
+        "is_deterministic": is_deterministic,
         "validation_errors": validation_errors,
+        "unknown_records_count": unknown_records_count,
         "pool_type_distribution": {
             "v4": v4_total,
             "v3": v3_total,
@@ -614,14 +738,15 @@ def generate_dynamically_assembled_verdicts(
     fac_only = union_analysis["match_tiers"].get("MATCHED_FACTORY", 0)
     pool_only = union_analysis["match_tiers"].get("MATCHED_POOL", 0)
     not_v3 = union_analysis["match_tiers"].get("NOT_APPLICABLE_NON_V3", 0)
-    supp_v3 = union_analysis["match_tiers"].get("SUPPORTED_OR_UNMATCHED_V3", 0)
+    unmatched_v3 = union_analysis["match_tiers"].get("UNMATCHED", 0)
+    unknown_count = union_analysis["match_tiers"].get("UNKNOWN", 0)
     active_factories = len(union_analysis["matched_factories"])
 
     verdict_projection = (
         f"Status=PROJECTION_COMPLETED|"
         f"UnionPools={u_tot}|MatchedVariants={m_u} ({union_analysis['matched_percentage']:.2f}%)|"
         f"MatchedBoth={both_count}|MatchedFactoryOnly={fac_only}|MatchedPoolOnly={pool_only}|"
-        f"SupportedOrUnmatchedV3={supp_v3}|NotApplicableNonV3={not_v3}|"
+        f"UnmatchedV3={unmatched_v3}|NotApplicableNonV3={not_v3}|UnknownRecords={unknown_count}|"
         f"ActiveMatchedFactoriesCount={active_factories}|"
         f"ExposureDeduplication={'UNIQUE_DEDUP_CONFIRMED' if (fac_only + both_count + pool_only == m_u) else 'EXPOSURE_OVERLAP'}; "
         f"Intersections: Native0={union_analysis['native0_intersections']}|Hooks={union_analysis['hook_intersections']}"
@@ -787,8 +912,10 @@ def main() -> None:
         "matched_both_factory_and_pool": union_analysis["match_tiers"].get("MATCHED_BOTH", 0),
         "matched_factory_only": union_analysis["match_tiers"].get("MATCHED_FACTORY", 0),
         "matched_pool_only": union_analysis["match_tiers"].get("MATCHED_POOL", 0),
-        "supported_or_unmatched_v3": union_analysis["match_tiers"].get("SUPPORTED_OR_UNMATCHED_V3", 0),
+        "unmatched_v3": union_analysis["match_tiers"].get("UNMATCHED", 0),
+        "supported_or_unmatched_v3": union_analysis["match_tiers"].get("UNMATCHED", 0),
         "not_applicable_non_v3": union_analysis["match_tiers"].get("NOT_APPLICABLE_NON_V3", 0),
+        "unknown_records": union_analysis["match_tiers"].get("UNKNOWN", 0),
         "native0_intersections": union_analysis["native0_intersections"],
         "hook_intersections": union_analysis["hook_intersections"],
         "verdicts": verdicts,
