@@ -63,6 +63,19 @@ def fresh_readiness(path: Path, now: float, max_age: float = 1.0) -> dict[str, A
     return None
 
 
+def current_time() -> float:
+    controlled = os.environ.get("CENSUS_CONTROLLED_CLOCK_EPOCH")
+    if controlled is not None:
+        try:
+            base = float(controlled)
+            if not hasattr(current_time, "_start_real"):
+                current_time._start_real = time.time()
+            return base + (time.time() - current_time._start_real)
+        except ValueError:
+            pass
+    return time.time()
+
+
 def startup_budget_available(now: float) -> bool:
     """Require the full gate reservation and explicit prep margin before starting."""
     return now + GATE_SECONDS + PREP_MARGIN_SECONDS < HARD_DEADLINE
@@ -78,7 +91,7 @@ def owner(args: argparse.Namespace) -> int:
     auth = root / "T009_SHADOWFILL_START_AUTHORIZED"
     if not root.is_dir() or not all(p.is_file() for p in (gate, collector, package / "feed_source_proof.json")):
         raise RuntimeError("PACKAGE_OR_RUN_DIRECTORY_MISSING")
-    if not startup_budget_available(time.time()):
+    if not startup_budget_available(current_time()):
         raise RuntimeError("INSUFFICIENT_TIME_TO_HARD_DEADLINE")
     if p4.exists():
         raise RuntimeError("P4_WINDOW_EXISTS")
@@ -99,7 +112,7 @@ def owner(args: argparse.Namespace) -> int:
                                  stdin=subprocess.DEVNULL, stdout=gate_log,
                                  stderr=subprocess.STDOUT, env=env, start_new_session=True)
     record: dict[str, Any] = {
-        "owner_pid": os.getpid(), "owner_started_epoch": time.time(),
+        "owner_pid": os.getpid(), "owner_started_epoch": current_time(),
         "hard_deadline_epoch": HARD_DEADLINE, "collector_target_valid_seconds": COLLECTOR_SECONDS,
         "gate_target_seconds": GATE_SECONDS, "gate_pid": gate_proc.pid,
         "gate_argv": ["nice", "-n", "19", *gate_cmd], "collector_pid": None,
@@ -112,8 +125,8 @@ def owner(args: argparse.Namespace) -> int:
     collector_log = None
     reason = "OWNER_STOPPED"
     try:
-        while time.time() < HARD_DEADLINE:
-            now = time.time()
+        while current_time() < HARD_DEADLINE:
+            now = current_time()
             if p4.exists():
                 reason = "P4_WINDOW_DETECTED"
                 break
@@ -135,6 +148,13 @@ def owner(args: argparse.Namespace) -> int:
                         "--catalog-file", str(package / "config" / "primary_explicit_standard_v3_catalog.json"),
                         "--out-dir", str(root / "collector"), "--health-file", str(root / "health.json"),
                         "--p4-marker", str(p4), "--duration", str(COLLECTOR_SECONDS),
+                        "--preload-max-words", "8",
+                        "--preload-max-ticks", "16",
+                        "--quote-preload-max-eth-calls-per-block", "64",
+                        "--feed-regime", "DELAYED_FEED_ONLY",
+                        "--feed-evidence-event-utc", "00:16Z",
+                        "--feed-evidence-lag-ms", "500",
+                        "--feed-evidence-note", "USER_REPORTED_NOT_INDEPENDENTLY_MEASURED",
                         "--start-authorization-file", str(auth)]
                 collector_log = (root / "collector_owner.stdout.log").open("ab", buffering=0)
                 collector_proc = subprocess.Popen(["nice", "-n", "19", *argv], cwd=package,
@@ -176,9 +196,18 @@ def owner(args: argparse.Namespace) -> int:
         if collector_log:
             collector_log.close()
         gate_log.close()
+        valid_start_file = root / "collector" / "valid_window_start.json"
+        actual_valid_start = None
+        if valid_start_file.is_file():
+            try:
+                start_data = json.loads(valid_start_file.read_text(encoding="utf-8"))
+                actual_valid_start = start_data.get("valid_start_epoch")
+            except Exception:
+                pass
         record.update(status="STOPPED", exit_reason=reason, owner_finished_epoch=time.time(),
                       collector_exit_code=c_code, gate_supervisor_exit_code=g_code,
-                      p4_present_at_stop=p4.exists())
+                      p4_present_at_stop=p4.exists(),
+                      collector_valid_start_epoch=actual_valid_start)
         atomic_json(root / "owner_state.json", record)
     print(json.dumps(record, sort_keys=True))
     return 0 if reason in ("COLLECTOR_EXIT_0", "HARD_DEADLINE_REACHED") else 1

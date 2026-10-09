@@ -38,6 +38,7 @@ def test_owner_rejects_zero_start_budget_and_p4_without_authorization(tmp_path, 
         owner_module.owner(args)
     assert not (run / owner_module.AUTH_SENTINEL).exists()
 
+    monkeypatch.setenv("CENSUS_CONTROLLED_CLOCK_EPOCH", "1791490000.0")
     monkeypatch.setattr(owner_module, "HARD_DEADLINE", 1791505800.0)
     Path(args.p4_marker).touch()
     with pytest.raises(RuntimeError, match="P4_WINDOW_EXISTS"):
@@ -60,12 +61,14 @@ def test_owner_hard_deadline_terminates_only_started_children(tmp_path, monkeypa
     )
     collector = scripts / "t009_shadowfiller.py"
     collector.write_text(
-        "import json,time,sys\n"
+        "import json,time,sys,os\n"
         "from pathlib import Path\n"
         "args=sys.argv; health=Path(args[args.index('--health-file')+1])\n"
+        "tmp=health.with_name(health.name + '.tmp')\n"
         "while True:\n"
-        " health.write_text(json.dumps({'healthy':True,'timestamp_wall':time.time(),'raw_metrics':{'disk_avail_ratio':0.5},'mode':'NODE_ONLY_WITH_LOG_GUARD','feed_relative_lag':None}))\n"
-        " time.sleep(.1)\n"
+        " tmp.write_text(json.dumps({'healthy':True,'timestamp_wall':time.time(),'raw_metrics':{'disk_avail_ratio':0.5},'mode':'NODE_ONLY_WITH_LOG_GUARD','feed_relative_lag':None}))\n"
+        " os.replace(tmp, health)\n"
+        " time.sleep(.05)\n"
     )
     run = tmp_path / "run"
     run.mkdir()
@@ -108,11 +111,12 @@ def test_packaged_owner_waits_for_gate_then_starts_and_stops_only_its_children(t
     (package / "feed_source_proof.json").write_text("{}\n")
     gate = scripts / "nodeonly_supervisor.py"
     gate.write_text(
-        "import argparse,json,time\n"
+        "import argparse,json,time,os\n"
         "from pathlib import Path\n"
         "p=argparse.ArgumentParser();p.add_argument('--work-dir');p.add_argument('--duration-s');p.add_argument('--prep-margin-s');a,_=p.parse_known_args()\n"
         "d=Path(a.work_dir);(d/'gate_args.json').write_text(json.dumps({'duration_s':int(a.duration_s),'prep_margin_s':int(a.prep_margin_s)}))\n"
-        "(d/'gate_readiness.json').write_text(json.dumps({'verified_epoch':time.time(),'gate_bound':True,'healthy_observed':True,'gate_port':18600}))\n"
+        "t=float(os.environ.get('CENSUS_CONTROLLED_CLOCK_EPOCH', time.time()))\n"
+        "(d/'gate_readiness.json').write_text(json.dumps({'verified_epoch':t,'gate_bound':True,'healthy_observed':True,'gate_port':18600}))\n"
         "while True: time.sleep(.1)\n"
     )
     collector = scripts / "t009_shadowfiller.py"
@@ -123,7 +127,9 @@ def test_packaged_owner_waits_for_gate_then_starts_and_stops_only_its_children(t
     command = [sys.executable, str(Path(__file__).parents[1] / "tools/chain_census/t009_nodeactivate_owner.py"),
                "run", "--work-dir", str(run), "--package-root", str(package), "--deps", str(tmp_path),
                "--p4-marker", str(p4), "--docker-container", "nitro"]
-    result = subprocess.run(command, cwd=tmp_path, text=True, capture_output=True, timeout=15)
+    env = os.environ.copy()
+    env["CENSUS_CONTROLLED_CLOCK_EPOCH"] = "1791490000.0"
+    result = subprocess.run(command, cwd=tmp_path, text=True, capture_output=True, timeout=15, env=env)
     assert result.returncode == 0, result.stderr + result.stdout
     state = json.loads((run / "owner_state.json").read_text())
     assert state["exit_reason"] == "COLLECTOR_EXIT_0"

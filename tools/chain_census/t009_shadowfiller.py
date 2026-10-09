@@ -120,6 +120,23 @@ DEFAULT_NODE_RPC_URL = "http://127.0.0.1:18600"
 DEFAULT_NODE_WS_URL = "ws://127.0.0.1:8548"
 START_AUTHORIZATION_SENTINEL = "T009_SHADOWFILL_START_AUTHORIZED"
 
+
+class OrderDomainUnsupported(Exception):
+    def __init__(self, reason: str, *, api_metadata_status: str = "API_METADATA_UNKNOWN"):
+        super().__init__(reason)
+        self.api_metadata_status = api_metadata_status
+
+
+class OrderApiMetadataUnknown(ValueError):
+    """API metadata was insufficient to finish the order-level cross-check."""
+    pass
+
+
+class OrderBadAbi(ValueError):
+    """API payload or ABI decode failed."""
+    pass
+
+
 # Allowed RPC methods (read-only research subset)
 ALLOWED_RPC_METHODS = {
     "eth_chainId",
@@ -279,72 +296,115 @@ def _typed_order_hash(info: tuple, signer: str, starting_base_fee: int, base_inp
 def decode_and_verify_api_order(raw_order: Dict[str, Any]) -> OrderMetadata:
     """Decode only canonical, correctly hashed, correctly cosigned encodedOrder payloads."""
     if _abi_decode is None or _abi_encode is None or _EthAccount is None:
-        raise ValueError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
-    if int(raw_order.get("chainId", -1)) != CHAIN_ID_ROBINHOOD:
-        raise ValueError("CHAIN_ID_MISMATCH")
+        raise RuntimeError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
+    try:
+        api_chain_id = int(raw_order.get("chainId", -1))
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("ORDER_CHAIN_ID_MISSING_OR_MALFORMED") from exc
+    if api_chain_id != CHAIN_ID_ROBINHOOD:
+        raise OrderBadAbi("ORDER_CHAIN_ID_MISMATCH")
     encoded = raw_order.get("encodedOrder")
     api_hash = raw_order.get("orderHash")
     signature = raw_order.get("signature")
     if not isinstance(encoded, str) or not encoded.startswith("0x") or len(encoded) <= 2:
-        raise ValueError("ENCODED_ORDER_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ENCODED_ORDER_MISSING_OR_MALFORMED")
     if not isinstance(api_hash, str) or len(api_hash) != 66 or not api_hash.startswith("0x"):
-        raise ValueError("ORDER_HASH_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ORDER_HASH_MISSING_OR_MALFORMED")
     if not isinstance(signature, str) or not signature.startswith("0x"):
-        raise ValueError("COSIGNATURE_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("COSIGNATURE_MISSING_OR_MALFORMED")
     request_id = raw_order.get("requestId")
     try:
         if not isinstance(request_id, str):
             raise ValueError("missing")
         uuid.UUID(request_id)
     except (ValueError, AttributeError) as exc:
-        raise ValueError("API_REQUEST_ID_MISSING_OR_INVALID") from exc
-    raw = bytes.fromhex(encoded[2:])
-    sig = bytes.fromhex(signature[2:])
+        raise OrderBadAbi("API_REQUEST_ID_MISSING_OR_INVALID") from exc
+    try:
+        raw = bytes.fromhex(encoded[2:])
+        sig = bytes.fromhex(signature[2:])
+    except ValueError as exc:
+        raise OrderBadAbi("ORDER_HEX_ENCODING_INVALID") from exc
     if len(sig) not in (64, 65):
-        raise ValueError(f"COSIGNATURE_WIDTH:{len(sig)}")
-    decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
-    if _abi_encode([ORDER_ABI], [decoded]) != raw:
-        raise ValueError("NONCANONICAL_ORDER_ABI")
+        raise OrderBadAbi(f"COSIGNATURE_WIDTH:{len(sig)}")
+    try:
+        decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_ABI_DECODE_FAILED:{type(exc).__name__}:{exc}") from exc
+    try:
+        canonical_raw = _abi_encode([ORDER_ABI], [decoded])
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_ABI_CANONICAL_ENCODE_FAILED:{type(exc).__name__}:{exc}") from exc
+    if canonical_raw != raw:
+        raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
     info, signer, starting_fee, base_input, base_outputs, cosigner_data, cosig = decoded
-    if info[0].lower() != REACTOR_ADDR:
-        raise ValueError("REACTOR_MISMATCH")
+    try:
+        reactor = normalize_address(info[0])
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("ORDER_REACTOR_ADDRESS_INVALID") from exc
+    if reactor != REACTOR_ADDR:
+        raise OrderBadAbi("REACTOR_MISMATCH")
     api_cosig = raw_order.get("cosignature")
-    if api_cosig is not None and (not isinstance(api_cosig, str) or bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
-        raise ValueError("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
-    computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
+    try:
+        if api_cosig is not None and (not isinstance(api_cosig, str) or
+                bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
+            raise OrderBadAbi("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
+    except ValueError as exc:
+        if isinstance(exc, OrderBadAbi):
+            raise
+        raise OrderBadAbi("API_COSIGNATURE_HEX_INVALID") from exc
+    try:
+        computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_HASH_COMPUTATION_FAILED:{type(exc).__name__}:{exc}") from exc
     if "0x" + computed.hex() != api_hash.lower():
-        raise ValueError("EIP712_ORDER_HASH_MISMATCH")
-    digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
-                         _abi_encode([COSIGNER_ABI], [cosigner_data]))
+        raise OrderBadAbi("EIP712_ORDER_HASH_MISMATCH")
+    try:
+        digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
+                             _abi_encode([COSIGNER_ABI], [cosigner_data]))
+    except Exception as exc:
+        raise OrderBadAbi(f"COSIGNER_DIGEST_COMPUTATION_FAILED:{type(exc).__name__}:{exc}") from exc
     if len(cosig) not in (64, 65):
-        raise ValueError(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
-    recovered = _EthAccount._recover_hash(digest, signature=cosig)
-    if recovered.lower() != signer.lower():
-        raise ValueError("COSIGNER_RECOVERY_MISMATCH")
+        raise OrderBadAbi(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
+    try:
+        recovered = _EthAccount._recover_hash(digest, signature=cosig)
+    except Exception as exc:
+        raise OrderBadAbi(f"COSIGNER_RECOVERY_FAILED:{type(exc).__name__}:{exc}") from exc
+    try:
+        signer_recovered = normalize_address(recovered)
+        signer_expected = normalize_address(signer)
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("COSIGNER_RECOVERY_ADDRESS_INVALID") from exc
+    if signer_recovered != signer_expected:
+        raise OrderBadAbi("COSIGNER_RECOVERY_MISMATCH")
     if len(base_outputs) != 1:
-        raise ValueError(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
+        raise OrderDomainUnsupported(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
     output = base_outputs[0]
     api_swapper = raw_order.get("swapper")
-    if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
-        raise ValueError("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+    try:
+        if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
+            raise OrderBadAbi("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, OrderBadAbi):
+            raise
+        raise OrderBadAbi("API_SWAPPER_MALFORMED") from exc
     try:
         if int(raw_order.get("nonce", -1)) != int(info[2]):
-            raise ValueError("API_NONCE_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_NONCE_ENCODED_ORDER_MISMATCH")
         api_input = raw_order["input"]
         api_outputs = raw_order["outputs"]
         if normalize_address(api_input["token"]) != normalize_address(base_input[0]) or int(api_input["startAmount"]) != int(base_input[1]):
-            raise ValueError("API_INPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_INPUT_ENCODED_ORDER_MISMATCH")
         if len(api_outputs) != 1 or normalize_address(api_outputs[0]["token"]) != normalize_address(output[0]) or int(api_outputs[0]["startAmount"]) != int(output[1]):
-            raise ValueError("API_OUTPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_OUTPUT_ENCODED_ORDER_MISMATCH")
         api_cosigner = raw_order["cosignerData"]
         if int(api_cosigner["decayStartBlock"]) != int(cosigner_data[0]) or normalize_address(api_cosigner["exclusiveFiller"]) != normalize_address(cosigner_data[1]) or int(api_cosigner["inputOverride"]) != int(cosigner_data[3]):
-            raise ValueError("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
         if [int(v) for v in api_cosigner["outputOverrides"]] != [int(v) for v in cosigner_data[4]]:
-            raise ValueError("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
     except (KeyError, TypeError, ValueError) as exc:
-        if isinstance(exc, ValueError) and str(exc).startswith("API_"):
+        if isinstance(exc, (OrderBadAbi, OrderApiMetadataUnknown)):
             raise
-        raise ValueError(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
+        raise OrderBadAbi(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
     return OrderMetadata(
         order_hash=api_hash.lower(), swapper=normalize_address(info[1]), nonce=int(info[2]),
         input_token=normalize_address(base_input[0]), input_amount=int(base_input[1]),
@@ -578,6 +638,84 @@ def compute_swap_step(
     return sqrt_ratio_next, amount_in, amount_out, fee_amount
 
 
+def _sol_div(a: int, b: int) -> int:
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def _sol_mod(a: int, b: int) -> int:
+    return a - _sol_div(a, b) * b
+
+
+def compress_tick(tick: int, spacing: int) -> int:
+    c = _sol_div(tick, spacing)
+    if tick < 0 and _sol_mod(tick, spacing) != 0:
+        c -= 1
+    return c
+
+
+def tick_position(compressed: int) -> Tuple[int, int]:
+    word_pos = compressed >> 8
+    bit_pos = compressed & 0xFF
+    return word_pos, bit_pos
+
+
+def next_initialized_tick_within_one_word(
+    bitmap: int, tick: int, spacing: int, lte: bool
+) -> Tuple[int, bool]:
+    compressed = compress_tick(tick, spacing)
+    if lte:
+        word_pos, bit_pos = tick_position(compressed)
+        mask = ((1 << bit_pos) - 1) | (1 << bit_pos)
+        masked = bitmap & mask
+        initialized = (masked != 0)
+        if initialized:
+            msb = masked.bit_length() - 1
+            nxt = (compressed - (bit_pos - msb)) * spacing
+        else:
+            nxt = (compressed - bit_pos) * spacing
+    else:
+        c_next = compressed + 1
+        word_pos, bit_pos = tick_position(c_next)
+        mask = (~((1 << bit_pos) - 1)) & ((1 << 256) - 1)
+        masked = bitmap & mask
+        initialized = (masked != 0)
+        if initialized:
+            lsb = (masked & -masked).bit_length() - 1
+            nxt = (c_next + (lsb - bit_pos)) * spacing
+        else:
+            nxt = (c_next + (255 - bit_pos)) * spacing
+    return nxt, initialized
+
+
+def encode_int16(val: int) -> str:
+    if _abi_encode is not None:
+        return _abi_encode(["int16"], [val]).hex()
+    return f"{(val & ((1 << 256) - 1)):064x}"
+
+
+def encode_int24(val: int) -> str:
+    if _abi_encode is not None:
+        return _abi_encode(["int24"], [val]).hex()
+    return f"{(val & ((1 << 256) - 1)):064x}"
+
+
+def decode_ticks_liquidity_net(tick_raw: str) -> int:
+    if not isinstance(tick_raw, str) or not tick_raw.startswith("0x"):
+        raise ValueError(f"INVALID_TICK_RAW_HEX:{tick_raw!r}")
+    raw = bytes.fromhex(tick_raw[2:])
+    if len(raw) != 8 * 32:
+        raise ValueError(f"TICK_GETTER_WORD_COUNT:{len(raw) // 32}")
+    word = int.from_bytes(raw[32:64], "big")
+    sign = (word >> 127) & 1
+    if sign and (word >> 128) != (1 << 128) - 1:
+        raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+    if not sign and (word >> 128) != 0:
+        raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
+    low_128 = word & ((1 << 128) - 1)
+    return low_128 - (1 << 128) if sign else low_128
+
+
 # ==============================================================================
 # 4. Pool Catalog & Bounded Quotes (Single-Hop & Two-Hop)
 # ==============================================================================
@@ -594,7 +732,9 @@ class PoolState:
     liquidity: int
     unlocked: bool
     ticks_net: Dict[int, int] = field(default_factory=dict)
+    tick_bitmap: Dict[int, int] = field(default_factory=dict)
     block_hash: Optional[str] = None
+    preload_failure_reason: Optional[str] = None
 
 
 @dataclass
@@ -704,6 +844,7 @@ def quote_single_hop_bounded(
     token_in: str,
     token_out: str,
     amount_in: int,
+    max_steps: int = 64,
 ) -> QuoteResult:
     t_in = normalize_address(token_in)
     t_out = normalize_address(token_out)
@@ -713,6 +854,15 @@ def quote_single_hop_bounded(
     if (t_in, t_out) != (t0, t1) and (t_in, t_out) != (t1, t0):
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
                            typed_failure_reason="TOKEN_PAIR_MISMATCH", hops=1)
+
+    preload_failure = getattr(pool, "preload_failure_reason", None)
+    if preload_failure:
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
+                           typed_failure_reason=preload_failure, hops=1)
+
+    if amount_in <= 0:
+        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
+                           typed_failure_reason="INVALID_INPUT_AMOUNT", hops=1)
 
     zero_for_one = (t_in == t0)
 
@@ -726,44 +876,189 @@ def quote_single_hop_bounded(
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
                            typed_failure_reason="ZERO_LIQUIDITY_OR_PRICE", hops=1)
 
-    # Current tick spacing boundaries
-    tick_spacing = pool.tick_spacing
-    tick_lower = (pool.current_tick // tick_spacing) * tick_spacing
-    tick_upper = tick_lower + tick_spacing
-
-    if zero_for_one:
-        target_tick = tick_lower if pool.sqrt_price > get_sqrt_ratio_at_tick(tick_lower) else (tick_lower - tick_spacing)
-    else:
-        target_tick = tick_upper if pool.sqrt_price < get_sqrt_ratio_at_tick(tick_upper) else (tick_upper + tick_spacing)
-    target_sqrt = get_sqrt_ratio_at_tick(target_tick)
-
-    try:
-        next_sqrt, in_used, out_amt, fee_amt = compute_swap_step(
-            pool.sqrt_price, target_sqrt, pool.liquidity, amount_in, pool.fee_pips
-        )
-    except Exception as e:
+    spacing = pool.tick_spacing
+    if spacing <= 0:
         return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, 0,
-                           typed_failure_reason=f"SWAP_STEP_ERROR: {str(e)}", hops=1)
+                           typed_failure_reason="INVALID_TICK_SPACING", hops=1)
 
-    hit_boundary = (next_sqrt == target_sqrt)
-    if hit_boundary:
-        if target_tick not in pool.ticks_net:
-            return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
-                               crossed_tick=True, typed_failure_reason="INSUFFICIENT_TICK_NET_DATA", hops=1)
-        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], amount_in, 0, fee_amt,
-                           crossed_tick=True, typed_failure_reason="MULTI_TICK_QUOTE_UNSUPPORTED", hops=1)
-    if in_used + fee_amt != amount_in:
-        return QuoteResult("SINGLE_HOP", [t_in, t_out], [pool.pool_address], in_used, 0, fee_amt,
-                           typed_failure_reason="PARTIAL_INPUT_QUOTE", hops=1)
+    # Initialize exact multi-tick swap state
+    sqrt_price_current = pool.sqrt_price
+    current_tick = pool.current_tick
+    current_liquidity = pool.liquidity
+    amount_remaining = amount_in
+    amount_out_total = 0
+    total_fee_estimate = 0
+    ticks_crossed = False
+    steps = 0
+
+    price_limit = MIN_SQRT_RATIO + 1 if zero_for_one else MAX_SQRT_RATIO - 1
+
+    while amount_remaining > 0 and sqrt_price_current != price_limit:
+        steps += 1
+        if steps > max_steps:
+            return QuoteResult(
+                route_type="SINGLE_HOP",
+                path_tokens=[t_in, t_out],
+                pools=[pool.pool_address],
+                amount_in=amount_in - amount_remaining,
+                _amount_out=0,
+                total_fee_estimate=total_fee_estimate,
+                crossed_tick=ticks_crossed,
+                typed_failure_reason="BUDGET_EXHAUSTED",
+                hops=1,
+            )
+
+        compressed = compress_tick(current_tick, spacing)
+        cur_target_c = compressed if zero_for_one else (compressed + 1)
+        word_pos = cur_target_c >> 8
+        has_bitmap = (word_pos in pool.tick_bitmap)
+        if has_bitmap:
+            bm = pool.tick_bitmap[word_pos]
+            next_tick, step_initialized = next_initialized_tick_within_one_word(
+                bm, current_tick, spacing, zero_for_one
+            )
+        else:
+            lower = (current_tick // spacing) * spacing
+            upper = lower + spacing
+            if zero_for_one:
+                next_tick = lower if sqrt_price_current > get_sqrt_ratio_at_tick(lower) else (lower - spacing)
+            else:
+                next_tick = upper if sqrt_price_current < get_sqrt_ratio_at_tick(upper) else (upper + spacing)
+            step_initialized = False
+
+        if next_tick < MIN_TICK:
+            next_tick = MIN_TICK
+            step_initialized = False
+        elif next_tick > MAX_TICK:
+            next_tick = MAX_TICK
+            step_initialized = False
+
+        target_sqrt = get_sqrt_ratio_at_tick(next_tick)
+        step_target = max(target_sqrt, price_limit) if zero_for_one else min(target_sqrt, price_limit)
+
+        if current_liquidity <= 0:
+            if step_target == target_sqrt and step_initialized:
+                if next_tick not in pool.ticks_net:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                        hops=1,
+                    )
+                net = pool.ticks_net[next_tick]
+                current_liquidity = (current_liquidity - net) if zero_for_one else (current_liquidity + net)
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+                sqrt_price_current = target_sqrt
+                ticks_crossed = True
+                continue
+            else:
+                return QuoteResult(
+                    route_type="SINGLE_HOP",
+                    path_tokens=[t_in, t_out],
+                    pools=[pool.pool_address],
+                    amount_in=amount_in - amount_remaining,
+                    _amount_out=0,
+                    total_fee_estimate=total_fee_estimate,
+                    crossed_tick=ticks_crossed,
+                    typed_failure_reason="ZERO_LIQUIDITY",
+                    hops=1,
+                )
+
+        try:
+            sqrt_price_next, in_used, out_amt, fee_amt = compute_swap_step(
+                sqrt_price_current, step_target, current_liquidity, amount_remaining, pool.fee_pips
+            )
+        except Exception as e:
+            return QuoteResult(
+                route_type="SINGLE_HOP",
+                path_tokens=[t_in, t_out],
+                pools=[pool.pool_address],
+                amount_in=amount_in - amount_remaining,
+                _amount_out=0,
+                total_fee_estimate=total_fee_estimate,
+                crossed_tick=ticks_crossed,
+                typed_failure_reason=f"SWAP_STEP_ERROR: {str(e)}",
+                hops=1,
+            )
+
+        amount_remaining -= (in_used + fee_amt)
+        amount_out_total += out_amt
+        total_fee_estimate += fee_amt
+        sqrt_price_current = sqrt_price_next
+
+        if sqrt_price_next == target_sqrt:
+            if not has_bitmap:
+                return QuoteResult(
+                    route_type="SINGLE_HOP",
+                    path_tokens=[t_in, t_out],
+                    pools=[pool.pool_address],
+                    amount_in=amount_in - amount_remaining,
+                    _amount_out=0,
+                    total_fee_estimate=total_fee_estimate,
+                    crossed_tick=True,
+                    typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                    hops=1,
+                )
+            if step_initialized:
+                if next_tick not in pool.ticks_net:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+                        hops=1,
+                    )
+                net = pool.ticks_net[next_tick]
+                current_liquidity = (current_liquidity - net) if zero_for_one else (current_liquidity + net)
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+                ticks_crossed = True
+                if current_liquidity < 0:
+                    return QuoteResult(
+                        route_type="SINGLE_HOP",
+                        path_tokens=[t_in, t_out],
+                        pools=[pool.pool_address],
+                        amount_in=amount_in - amount_remaining,
+                        _amount_out=0,
+                        total_fee_estimate=total_fee_estimate,
+                        crossed_tick=True,
+                        typed_failure_reason="NEGATIVE_LIQUIDITY_AFTER_CROSS",
+                        hops=1,
+                    )
+            else:
+                current_tick = (next_tick - 1) if zero_for_one else next_tick
+        elif sqrt_price_current != step_target:
+            pass
+
+    if amount_remaining > 0:
+        return QuoteResult(
+            route_type="SINGLE_HOP",
+            path_tokens=[t_in, t_out],
+            pools=[pool.pool_address],
+            amount_in=amount_in - amount_remaining,
+            _amount_out=0,
+            total_fee_estimate=total_fee_estimate,
+            crossed_tick=ticks_crossed,
+            typed_failure_reason="PARTIAL_INPUT_QUOTE",
+            hops=1,
+        )
 
     return QuoteResult(
         route_type="SINGLE_HOP",
         path_tokens=[t_in, t_out],
         pools=[pool.pool_address],
-        amount_in=in_used,
-        _amount_out=out_amt,
-        total_fee_estimate=fee_amt,
-        crossed_tick=hit_boundary,
+        amount_in=amount_in,
+        _amount_out=amount_out_total,
+        total_fee_estimate=total_fee_estimate,
+        crossed_tick=ticks_crossed,
         typed_failure_reason=None,
         hops=1,
     )
@@ -1064,6 +1359,10 @@ class BlockEvaluationRecord:
     fill_query_start_clock: Optional[float] = None
     fill_query_end_clock: Optional[float] = None
     fill_source: Optional[str] = None
+    status: str = "EVALUATED"
+    api_metadata_status: str = "API_METADATA_VERIFIED"
+    quote_status: str = "Unknown"
+    quote_budget_status: str = "Unknown"
 
 
 
@@ -1609,11 +1908,34 @@ def assemble_shadowfill_verdicts(
     complete_footer_span: Optional[Dict[str, Any]] = None,
     api_universe_meta: Optional[Dict[str, Any]] = None,
     feed_regime_metadata: Optional[Dict[str, Any]] = None,
+    *,
+    api_identity_syntax_valid_count: Optional[int] = None,
+    eligible_orders: Optional[int] = None,
+    open_eligibility_denominator: Optional[int] = None,
+    domain_unsupported_count: int = 0,
+    quote_unsupported_count: int = 0,
+    api_metadata_unknown_count: int = 0,
+    bad_order_count: int = 0,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
     n_records = len(records)
-    is_degenerate = (n_records < 5 or total_orders_seen == 0)
+    if api_universe_meta is not None:
+        if api_identity_syntax_valid_count is None and eligible_orders is None:
+            identity_valid_count = api_universe_meta.get("api_eligible_orders_count")
+        else:
+            identity_valid_count = (api_identity_syntax_valid_count if api_identity_syntax_valid_count is not None
+                                    else eligible_orders)
+        if domain_unsupported_count == 0:
+            domain_unsupported_count = api_universe_meta.get("api_unsupported_orders_count", 0)
+        if bad_order_count == 0:
+            bad_order_count = api_universe_meta.get("api_bad_orders_count", 0)
+    else:
+        identity_valid_count = (api_identity_syntax_valid_count if api_identity_syntax_valid_count is not None
+                                else eligible_orders)
+
+    open_eligibility_status = "KNOWN" if open_eligibility_denominator is not None else "Unknown"
+    is_degenerate = (n_records < 5 or (identity_valid_count == 0 if identity_valid_count is not None else total_orders_seen == 0))
 
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
@@ -1626,16 +1948,35 @@ def assemble_shadowfill_verdicts(
 
     # Dynamic sentence assembly strictly based on variables
     if is_degenerate:
-        status_label = "NOT_RUN" if total_orders_seen == 0 else "DEGENERATE"
+        status_label = "NOT_RUN" if (identity_valid_count in (None, 0) and total_orders_seen == 0) else "DEGENERATE"
         dynamic_verdicts.append(
-            f"评估订单样本数 {n_records} / 观测总数 {total_orders_seen}，"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}，"
             f"样本档 n < 5 触发判据退化标 DEGENERATE ({status_label})。"
         )
-
     else:
         dynamic_verdicts.append(
-            f"有效完成连续评估记录 {n_records} 条，涵盖观测订单 {total_orders_seen} 笔。"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}。"
         )
+
+    if domain_unsupported_count:
+        dynamic_verdicts.append(
+            f"DOMAIN_UNSUPPORTED {domain_unsupported_count} / API身份语法有效订单 "
+            f"{identity_valid_count if identity_valid_count is not None else 'Unknown'}：报价与净利为 Unknown。"
+        )
+    if quote_unsupported_count:
+        dynamic_verdicts.append(
+            f"QUOTE_UNSUPPORTED 逐块记录数 {quote_unsupported_count}；这些记录报价与净利保持 Unknown，订单继续逐块评估。"
+        )
+    if api_metadata_unknown_count:
+        dynamic_verdicts.append(
+            f"API_METADATA_UNKNOWN {api_metadata_unknown_count} 笔；这些订单没有被判为完整协议/API验证通过。"
+        )
+    if bad_order_count:
+        dynamic_verdicts.append(f"BAD_ORDER {bad_order_count} 笔，按订单逐项隔离。")
 
     dynamic_verdicts.append(
         f"毛利大于零判定次数: {gross_positive_count} / {n_records}；"
@@ -1690,6 +2031,17 @@ def assemble_shadowfill_verdicts(
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
         "total_orders_seen": total_orders_seen,
+        "api_identity_syntax_valid_count": identity_valid_count,
+        "eligible_orders": identity_valid_count,
+        "eligible_orders_compatibility_alias": "API identity syntax valid count; not open eligibility",
+        "open_eligibility_denominator": open_eligibility_denominator,
+        "open_eligibility_status": open_eligibility_status,
+        "open_eligibility_unknown_reason": "eligibility evidence is not available from API identity syntax alone",
+        "domain_unsupported_count": domain_unsupported_count,
+        "quote_unsupported_count": quote_unsupported_count,
+        "api_metadata_unknown_count": api_metadata_unknown_count,
+        "bad_order_count": bad_order_count,
+        "quote_budget_status": "Unknown",
         "gross_positive_count": gross_positive_count,
         "net_positive_count": net_positive_count,
         "unmeasured_gas_count": unmeasured_gas_count,
@@ -2033,6 +2385,9 @@ class ShadowFillerRuntime:
         p4_marker: Path,
         head_stream: Optional[NodeHeadStream] = None,
         feed_regime_metadata: Optional[Dict[str, Any]] = None,
+        preload_max_words: int = 8,
+        preload_max_ticks: int = 16,
+        quote_preload_max_eth_calls_per_block: int = 64,
     ):
         self.api = api_transport
         self.rpc = rpc_transport
@@ -2047,6 +2402,20 @@ class ShadowFillerRuntime:
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
         self.total_orders_seen = 0
+        self.api_identity_syntax_valid_count = 0
+        self.domain_unsupported_count = 0
+        self.domain_unsupported_order_hashes: Set[str] = set()
+        self.quote_unsupported_count = 0
+        self.api_metadata_unknown_count = 0
+        self.bad_order_count = 0
+        if preload_max_words < 1 or preload_max_ticks < 1 or quote_preload_max_eth_calls_per_block < 1:
+            raise ValueError("PRELOAD_LIMITS_MUST_BE_POSITIVE")
+        self.preload_max_words = preload_max_words
+        self.preload_max_ticks = preload_max_ticks
+        self.quote_preload_max_eth_calls_per_block = quote_preload_max_eth_calls_per_block
+        self.quote_preload_eth_calls_used = 0
+        self.max_rpc_calls_per_block: int = 64
+        self.current_block_rpc_footprint: int = 0
         self.raw_orders_by_hash: Dict[str, Dict[str, Any]] = {}
         self.orders_by_hash: Dict[str, OrderMetadata] = {}
         self.resolved_verified_hashes: Set[str] = set()
@@ -2215,44 +2584,99 @@ class ShadowFillerRuntime:
                          sqrt_price=sqrt_price, current_tick=tick,
                          liquidity=liquidity, unlocked=unlocked, ticks_net={})
 
+    def _quote_preload_pinned_call(self, to: str, data: str, block_hash: str) -> str:
+        """Apply the per-block tick-loader eth_call budget before each network request."""
+        key = (to.lower(), data.lower(), block_hash.lower())
+        cache = getattr(self, "_pinned_call_cache", {})
+        if key in cache:
+            return cache[key]
+        max_calls = getattr(self, "quote_preload_max_eth_calls_per_block", 64)
+        used = getattr(self, "quote_preload_eth_calls_used", 0)
+        if used >= max_calls:
+            raise RuntimeError("BUDGET_EXHAUSTED:QUOTE_PRELOAD_ETH_CALLS")
+        # Reserve immediately before the uncached request so adjacent bitmap
+        # and tick calls cannot both pass a stale loop-header check.
+        self.quote_preload_eth_calls_used = used + 1
+        return self._pinned_call(to, data, block_hash)
+
     def _load_boundary_tick_net(self, pool: PoolState, token_in: str, token_out: str,
-                                block_hash: str) -> Optional[int]:
-        """Fetch the one directional initialized boundary tick at this canonical hash."""
-        zero_for_one = normalize_address(token_in) == normalize_address(pool.token0)
-        if not zero_for_one and normalize_address(token_in) != normalize_address(pool.token1):
+                                block_hash: str, max_words: int = 1, max_ticks: int = 1) -> Optional[int]:
+        """Fetch directional initialized ticks up to bounded limits at this canonical hash."""
+        if max_words < 1 or max_ticks < 1:
+            raise ValueError("PRELOAD_LIMITS_MUST_BE_POSITIVE")
+        b_hash_norm = block_hash.lower()
+        if pool.block_hash is not None and pool.block_hash.lower() != b_hash_norm:
+            raise RuntimeError(f"SOURCE_BLOCK_HASH_MISMATCH:pool={pool.block_hash}:request={b_hash_norm}")
+        pool.block_hash = b_hash_norm
+
+        norm_in = normalize_address(token_in)
+        norm_out = normalize_address(token_out)
+        t0 = normalize_address(pool.token0)
+        t1 = normalize_address(pool.token1)
+        if (norm_in, norm_out) != (t0, t1) and (norm_in, norm_out) != (t1, t0):
             raise ValueError("TICK_TOKEN_PAIR_MISMATCH")
+
+        zero_for_one = (norm_in == t0)
         spacing = pool.tick_spacing
-        lower = (pool.current_tick // spacing) * spacing
-        upper = lower + spacing
-        if zero_for_one:
-            target_tick = lower if pool.sqrt_price > get_sqrt_ratio_at_tick(lower) else lower - spacing
-        else:
-            target_tick = upper if pool.sqrt_price < get_sqrt_ratio_at_tick(upper) else upper + spacing
-        if target_tick < MIN_TICK or target_tick > MAX_TICK:
+        if spacing <= 0:
+            raise ValueError(f"INVALID_TICK_SPACING:{spacing}")
+
+        if pool.current_tick < MIN_TICK or pool.current_tick > MAX_TICK:
             return None
-        compressed = target_tick // spacing
-        word_pos = compressed >> 8
-        bit_pos = compressed & 255
-        bitmap_call = TICK_BITMAP_SELECTOR + _abi_encode(["int16"], [word_pos]).hex()
-        bitmap_raw = self._pinned_call(pool.pool_address, bitmap_call, block_hash)
-        bitmap = decode_uint(bitmap_raw, 256)
-        if not ((bitmap >> bit_pos) & 1):
-            return None
-        tick_call = TICKS_SELECTOR + _abi_encode(["int24"], [target_tick]).hex()
-        tick_raw = self._pinned_call(pool.pool_address, tick_call, block_hash)
-        raw = bytes.fromhex(tick_raw[2:])
-        if len(raw) != 8 * 32:
-            raise ValueError(f"TICK_GETTER_WORD_COUNT:{len(raw) // 32}")
-        word = int.from_bytes(raw[32:64], "big")
-        sign = (word >> 127) & 1
-        if sign and word >> 128 != (1 << 128) - 1:
-            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
-        if not sign and word >> 128:
-            raise ValueError("TICK_LIQUIDITY_NET_SIGN_EXTENSION_INVALID")
-        low_128 = word & ((1 << 128) - 1)
-        net = low_128 - (1 << 128) if sign else low_128
-        pool.ticks_net[target_tick] = net
-        return target_tick
+
+        first_loaded_tick: Optional[int] = None
+        curr_tick = pool.current_tick
+        words_scanned = 0
+        ticks_loaded = 0
+
+        while words_scanned < max_words and ticks_loaded < max_ticks:
+            compressed = compress_tick(curr_tick, spacing)
+            target_compressed = compressed if zero_for_one else (compressed + 1)
+            target_word_pos = target_compressed >> 8
+
+            if target_word_pos not in pool.tick_bitmap:
+                words_scanned += 1
+                bitmap_call = TICK_BITMAP_SELECTOR + encode_int16(target_word_pos)
+                bitmap_raw = self._quote_preload_pinned_call(pool.pool_address, bitmap_call, b_hash_norm)
+                bitmap = decode_uint(bitmap_raw, 256)
+                pool.tick_bitmap[target_word_pos] = bitmap
+            else:
+                bitmap = pool.tick_bitmap[target_word_pos]
+
+            next_tick, initialized = next_initialized_tick_within_one_word(
+                bitmap, curr_tick, spacing, zero_for_one
+            )
+            if next_tick < MIN_TICK:
+                next_tick = MIN_TICK
+                initialized = False
+            elif next_tick > MAX_TICK:
+                next_tick = MAX_TICK
+                initialized = False
+
+            if initialized:
+                if next_tick not in pool.ticks_net:
+                    ticks_loaded += 1
+                    tick_call = TICKS_SELECTOR + encode_int24(next_tick)
+                    tick_raw = self._quote_preload_pinned_call(pool.pool_address, tick_call, b_hash_norm)
+                    net = decode_ticks_liquidity_net(tick_raw)
+                    pool.ticks_net[next_tick] = net
+
+                if first_loaded_tick is None:
+                    first_loaded_tick = next_tick
+
+                if ticks_loaded >= max_ticks:
+                    break
+
+            if zero_for_one:
+                next_curr = next_tick - 1
+            else:
+                next_curr = next_tick
+
+            if next_curr < MIN_TICK or next_curr > MAX_TICK or next_curr == curr_tick:
+                break
+            curr_tick = next_curr
+
+        return first_loaded_tick if first_loaded_tick is not None else pool.current_tick
 
     def _preload_block_state(self, orders: List[OrderMetadata], block_number: int, block_hash: str) -> None:
         """Batches dynamic pool state, nonce bitmaps and fill logs for the canonical block."""
@@ -2343,8 +2767,17 @@ class ShadowFillerRuntime:
                         if {o.input_token, o_out} != {state.token0, state.token1}:
                             continue
                         try:
-                            self._load_boundary_tick_net(state, o.input_token, o_out, block_hash)
+                            self._load_boundary_tick_net(
+                                state,
+                                o.input_token,
+                                o_out,
+                                block_hash,
+                                max_words=getattr(self, "preload_max_words", 8),
+                                max_ticks=getattr(self, "preload_max_ticks", 16),
+                            )
                         except Exception as tick_exc:
+                            if str(tick_exc).startswith("BUDGET_EXHAUSTED:"):
+                                state.preload_failure_reason = "BUDGET_EXHAUSTED"
                             failures[f"{addr}:tick:{o.input_token}>{o_out}"] = \
                                 f"{type(tick_exc).__name__}:{tick_exc}"
                 except Exception as exc:
@@ -2601,16 +3034,28 @@ class ShadowFillerRuntime:
                                 eligibility_source = "API_STATUS_OR_OPEN_PERIOD_UNKNOWN"
 
                             if not isinstance(raw_o, dict):
+                                self.bad_order_count += 1
                                 is_supported = False
                                 support_source = "BAD_ORDER_NOT_A_DICT"
                                 support_reason = "RECORD_NOT_A_JSON_OBJECT"
                                 api_bad_orders[order_id] = support_reason
                             else:
                                 if not isinstance(order_hash, str) or len(order_hash) != 66 or not order_hash.startswith("0x"):
+                                    self.bad_order_count += 1
                                     is_supported = False
                                     support_source = "BAD_ORDER_MISSING_OR_INVALID_ORDER_HASH"
                                     support_reason = "MISSING_ORDER_HASH" if not order_hash else "ORDER_HASH_MALFORMED"
                                     api_bad_orders[order_id] = support_reason
+                                else:
+                                    try:
+                                        int(order_hash[2:], 16)
+                                        self.api_identity_syntax_valid_count += 1
+                                    except ValueError:
+                                        self.bad_order_count += 1
+                                        is_supported = False
+                                        support_source = "BAD_ORDER_MISSING_OR_INVALID_ORDER_HASH"
+                                        support_reason = "ORDER_HASH_MALFORMED"
+                                        api_bad_orders[order_id] = support_reason
                                 cid = raw_o.get("chainId")
                                 if cid is not None and str(cid) not in ("4663", "0x1237", hex(4663)):
                                     is_supported = False
@@ -2710,6 +3155,10 @@ class ShadowFillerRuntime:
                     f_evidence.write(json.dumps({"type": "head", "number": b_num, "hash": b_hash,
                         "parent_hash": parent_hash,
                         "timestamp": b_ts, "received_epoch": now}, ensure_ascii=False) + "\n")
+                    # Reset per-block quote preload budget
+                    self.quote_preload_eth_calls_used = 0
+                    self.current_block_rpc_footprint = 0
+
                     # Resolve strict API orders at this exact canonical hash.
                     for order_hash, pending_item in list(pending_api_orders.items()):
                         if pending_item["api_response_epoch"] > now:
@@ -2732,6 +3181,66 @@ class ShadowFillerRuntime:
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
                                 "parent_hash": parent_hash, **ev_sanitized}, ensure_ascii=False) + "\n")
+                        except OrderBadAbi as exc:
+                            self.bad_order_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "parent_hash": parent_hash,
+                                "status": "BAD_ORDER",
+                                "reason": str(exc),
+                                "api_metadata_status": getattr(exc, "api_metadata_status", "API_METADATA_UNKNOWN"),
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
+                        except OrderDomainUnsupported as exc:
+                            self.domain_unsupported_count += 1
+                            self.api_metadata_unknown_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "parent_hash": parent_hash,
+                                "status": "DOMAIN_UNSUPPORTED",
+                                "reason": str(exc),
+                                "api_metadata_status": getattr(exc, "api_metadata_status", "API_METADATA_UNKNOWN"),
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
+                        except OrderApiMetadataUnknown as exc:
+                            self.api_metadata_unknown_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "parent_hash": parent_hash,
+                                "status": "API_METADATA_UNKNOWN",
+                                "reason": str(exc),
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
                         except ValueError as exc:
                             if str(exc) == "NONCE_ALREADY_USED":
                                 f_evidence.write(json.dumps({"type": "order_rejected", "order_hash": order_hash,
@@ -2743,7 +3252,7 @@ class ShadowFillerRuntime:
                                     ensure_ascii=False) + "\n")
                                 pending_api_orders.pop(order_hash, None)
                                 continue
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            failure_reason = f"ORDER_RESOLUTION_VALIDATION_GAP:{type(exc).__name__}:{exc}"
                             sanitized_o = _redact_api_order_for_evidence(raw_order)
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
@@ -2752,7 +3261,7 @@ class ShadowFillerRuntime:
                                 "reason": failure_reason, "raw_order": sanitized_o}, ensure_ascii=False) + "\n")
                             break
                         except Exception as exc:
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            failure_reason = f"ORDER_RESOLUTION_SYSTEM_GAP:{type(exc).__name__}:{exc}"
                             sanitized_o = _redact_api_order_for_evidence(raw_order)
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
@@ -2825,7 +3334,39 @@ class ShadowFillerRuntime:
                         used_nonces=used_nonces, fill_events=f_events,
                         is_offline_replay=False, parent_hash=parent_hash)
 
+                    quote_records = []
                     for record in records:
+                        if record.status == "EVALUATED" and record.best_quote_out_raw is not None:
+                            record.quote_status = "QUOTED"
+                        if record.typed_failure_reason in ("MULTI_TICK_QUOTE_UNSUPPORTED", "BUDGET_EXHAUSTED", "INSUFFICIENT_TICK_NET_DATA"):
+                            self.quote_unsupported_count += 1
+                            record.status = "QUOTE_UNSUPPORTED"
+                            record.api_metadata_status = "API_METADATA_VERIFIED"
+                            record.best_quote_out_raw = None
+                            record.gross_spread_raw = None
+                            record.amm_quote_output_raw = None
+                            record.net_profit_raw = None
+                            record.is_gross_positive = False
+                            record.can_claim_net_positive = False
+                            record.quote_status = "Unknown"
+                            record.net_profit_status = "Unknown"
+                            record.typed_failure_reason = f"QUOTE_UNSUPPORTED:{record.typed_failure_reason}"
+                            record.missing_quote_reason = record.typed_failure_reason
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification",
+                                "order_hash": record.order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "parent_hash": parent_hash,
+                                "status": "QUOTE_UNSUPPORTED",
+                                "reason": record.typed_failure_reason,
+                                "api_metadata_status": "API_METADATA_VERIFIED",
+                                "best_quote_out_raw": None,
+                                "net_profit_raw": None,
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }, ensure_ascii=False) + "\n")
+                        quote_records.append(record)
                         obj = asdict(record)
                         order_metadata = self.orders_by_hash.get(record.order_hash)
                         obj["input_token"] = order_metadata.input_token if order_metadata else None
@@ -2836,10 +3377,11 @@ class ShadowFillerRuntime:
                         obj["output_token_decimals"] = None
                         obj["currency_conversion_status"] = "NO_PRICE_OR_DECIMALS_PROOF"
                         obj["pool_state_failures"] = pool_failures
-                        obj["net_profit_status"] = "UNMEASURED_NO_CALLBACK_EXACTCALL"
+                        obj["net_profit_status"] = ("Unknown" if record.status == "QUOTE_UNSUPPORTED"
+                                                     else "UNMEASURED_NO_CALLBACK_EXACTCALL")
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
 
-                    self.eval_records.extend(records)
+                    self.eval_records.extend(quote_records)
                     current_block_context["complete"] = True
                     footer_epoch = time.time()
                     footer_record = {
@@ -2972,6 +3514,11 @@ class ShadowFillerRuntime:
             complete_footer_span=cf_span,
             api_universe_meta=api_meta,
             feed_regime_metadata=self.feed_regime_metadata,
+            api_identity_syntax_valid_count=self.api_identity_syntax_valid_count,
+            domain_unsupported_count=self.domain_unsupported_count,
+            quote_unsupported_count=self.quote_unsupported_count,
+            api_metadata_unknown_count=self.api_metadata_unknown_count,
+            bad_order_count=self.bad_order_count,
         )
         verdict["process_started_epoch"] = start_time
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
@@ -3089,6 +3636,12 @@ def main():
     p_run.add_argument("--health-file", type=str, default="/data/census_work/health.json")
     p_run.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
     p_run.add_argument("--duration", type=int, default=WINDOW_TARGET_DURATION_SECONDS)
+    p_run.add_argument("--preload-max-words", type=int, default=8,
+        help="Max tick bitmap words to preload around current tick")
+    p_run.add_argument("--preload-max-ticks", type=int, default=16,
+        help="Max initialized ticks to preload")
+    p_run.add_argument("--quote-preload-max-eth-calls-per-block", type=int, default=64,
+        help="Max pinned tick eth_call requests per block")
     p_run.add_argument("--feed-regime", choices=("UNKNOWN", "DELAYED_FEED_ONLY"), default="UNKNOWN",
         help="Explicit user-supplied feed regime for this new run; does not establish official-feed restoration")
     p_run.add_argument("--feed-evidence-event-utc", type=str,
@@ -3148,6 +3701,9 @@ def main():
             p4_marker=Path(args.p4_marker),
             head_stream=NodeHeadStream(DEFAULT_NODE_WS_URL),
             feed_regime_metadata=feed_metadata,
+            preload_max_words=args.preload_max_words,
+            preload_max_ticks=args.preload_max_ticks,
+            quote_preload_max_eth_calls_per_block=args.quote_preload_max_eth_calls_per_block,
         )
         res = runtime.start()
         print("RUNTIME_EXIT:", json.dumps(res["dynamic_verdicts"], ensure_ascii=False, indent=2))
