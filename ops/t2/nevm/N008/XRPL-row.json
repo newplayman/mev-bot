@@ -1,0 +1,94 @@
+{
+  "chain": "xrpl",
+  "window": "2026-10-08 16:27:42Z..2026-10-09 16:27:42Z (24h / 86400s, ledgers 107520192..107542549)",
+  "sampling": "1200 / 22358 ledgers (rate 5.3672%, seed 20261010, uniform PSU sample)",
+  "analysis_type": "N008_FIRST_HAND_UPPER_SCREEN",
+  "total_transactions_seen": 125863,
+  "successful_transactions": 78990,
+  "failed_transactions": 46873,
+  "missing_field_tx_count": 3,
+  "missing_field_note": "3 transactions touched unsupported MPToken ledger entries for the signer Account; tracked explicitly rather than silently assumed 0.",
+  "observed_sample_usd": {
+    "primary_with_verified_stables": 448590.68,
+    "xrp_only_baseline": 257284.94
+  },
+  "expanded_daily_usd": {
+    "primary_with_verified_stables": 8357991.95,
+    "xrp_only_baseline": 4793647.31
+  },
+  "unpriced_tx_count": {
+    "primary_with_verified_stables": 4125,
+    "xrp_only_baseline": 4737
+  },
+  "threshold_usd_per_day": 100.0,
+  "is_degenerate": false,
+  "status": "PRECISION_REQUIRED",
+  "status_reason": "Expanded daily upper screen ($8,357,991.95/day) >= $100/day threshold. Broad upper bound screen exceeds threshold; precision accounting required.",
+  "operational_interpretation": "The sample expanded positive metric is an operational screen per user directive, not a mathematically rigorous population bound nor future forecast. Normal transfers, order book bid fills, and cross-currency path payments inflate this upper screen because all negative legs and fees are intentionally ignored. This is NOT realized profit.",
+  "price_sources": {
+    "xrp_usdt_vwap": 1.37842478,
+    "price_source_raw_sha256": "a508d06d7d19b6d162f2b5745e96f338dfeee382bc70c56931af4a05d0afe09a",
+    "price_source_gz_sha256": "5c411a6b57a1f26134f51648976abfeced27a2a9209fd62b0d2a61eda17a46d6",
+    "inside_kline_bars": 23,
+    "discarded_bars": 1,
+    "discard_reason": "Bar 23 ends at 16:59:59.999Z, exceeding window end 16:27:42Z",
+    "verified_stablecoins": [
+      {
+        "symbol": "RLUSD",
+        "issuer": "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USDC",
+        "issuer": "rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "USD",
+        "issuer": "rKiCet8SdvWxPXnAgYarFUXMh1zCPz432Y",
+        "price_usd": 1.0
+      }
+    ]
+  },
+  "ordering": "XRPL 账本共识验证 + 规范哈希排序（canonical order）；内置确定性排序，无优先费或私有 mempool 竞价拍卖",
+  "data_cost": "$0 (完全使用官方免费公共端点 s2.ripple.com JSON-RPC)",
+  "tool_difficulty": "MEDIUM (需解析 AffectedNodes 差分、RippleState low/high 方向反转、DeletedNode 历史余额前置清零、Offer 对手方消耗 fills 证据以及 AccountRoot XRP 余额变化)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n008_upper_20261009T195652Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n008_upper_20261009T195652Z/summary.json",
+    "psuledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n008_upper_20261009T195652Z/psuledger.json",
+    "intdeltas_jsonl": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n008_upper_20261009T195652Z/intdeltas.jsonl",
+    "prices_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n008_upper_20261009T195652Z/prices"
+  },
+  "verified_examples": [
+    {
+      "hash": "015B2DB5BA0A7C59E6958F4C1C41B256123C217CF39C0721B76D88220F471BD4",
+      "signer": "r3ASEe1LLnhfCwrHKr4Cg6YS15t52S1MK5",
+      "type": "Payment",
+      "n008_positive_usd": 29.98116568785788
+    },
+    {
+      "hash": "FD15D0F23B1EB42E52868EB106EEF4FFF205C683890E9D6D41FC3DD2DA6E8899",
+      "signer": "r3ASEe1LLnhfCwrHKr4Cg6YS15t52S1MK5",
+      "type": "Payment",
+      "n008_positive_usd": 3.44125785501865
+    },
+    {
+      "hash": "5052F523EEBA722C6340004E24912C5751607129A5C7B345673108FF137A246D",
+      "signer": "r3wKiNh21bQ4rw4LNHLm85WFNsK5kfnVrj",
+      "type": "OfferCreate",
+      "n008_positive_usd": 0.00073470040713
+    }
+  ],
+  "proposed_source_sha": "ef5fa5d659a5a4da8a9039546f2266a05ae66563"
+}

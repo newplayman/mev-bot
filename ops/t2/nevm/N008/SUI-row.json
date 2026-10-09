@@ -1,0 +1,86 @@
+{
+  "chain": "sui",
+  "window": "2026-10-08 16:20:22Z..2026-10-09 16:19:42Z (24h / 86400s, checkpoints 331737229..332115000)",
+  "sampling": "2500 / 377772 checkpoints (rate 0.6618%, frozen deterministic seed 20261010, uniform PSU sample)",
+  "analysis_type": "N008_FIRST_HAND_UPPER_SCREEN",
+  "total_transactions_seen": 65903,
+  "successful_transactions": 61754,
+  "failed_transactions": 4149,
+  "system_transactions": 24932,
+  "positive_signer_tx_count": 7204,
+  "missing_field_tx_count": 0,
+  "missing_field_note": "0 transactions with missing fields; all balanceChanges owner and amount fields verified explicitly.",
+  "observed_sample_usd": {
+    "primary_with_verified_stables": 6123776.39,
+    "sui_only_baseline": 3707084.73
+  },
+  "expanded_daily_usd": {
+    "primary_with_verified_stables": 925356501.78,
+    "sui_only_baseline": 560173079.8
+  },
+  "unpriced_tx_count": {
+    "primary_with_verified_stables": 645,
+    "sui_only_baseline": 657
+  },
+  "threshold_usd_per_day": 100.0,
+  "is_degenerate": false,
+  "status": "PRECISION_REQUIRED",
+  "status_reason": "Expanded daily upper screen ($925,356,501.78/day) >= $100/day threshold (+925,356,401.78 USD/day diff). Broad upper bound screen exceeds threshold; precision accounting required.",
+  "operational_interpretation": "The sample expanded positive metric is an operational screen per user directive, not a mathematically rigorous population bound nor future forecast. Normal transfers, CEX withdrawals, and single-direction DEX swaps inflate this upper screen because all negative legs and fees are intentionally ignored. This is NOT realized profit.",
+  "price_sources": {
+    "binance_suiusdt_1h_avg": 1.0538769230769232,
+    "price_source_raw_sha256": "7bb565abecbc95299efb1b0bb8ecdad049c051a28558a8dcb5a6cbe59093fef3",
+    "price_source_gz_sha256": "72bff86b46831adeaeb15640f9e896cdc0413bedc794533e4caeaadcd77fe1ab",
+    "kline_count": 26,
+    "verified_stablecoins": [
+      {
+        "symbol": "USDC (Native)",
+        "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "price_usd": 1.0
+      },
+      {
+        "symbol": "wUSDC (Wormhole)",
+        "coinType": "0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN",
+        "price_usd": 1.0
+      }
+    ]
+  },
+  "ordering": "Sui Mysticeti/Bullshark 共识 + SIP-45 交易 Gas Price 优先排序 (无全局公共 mempool)",
+  "data_cost": "$0 (完全使用官方免费公共 GraphQL API: https://graphql.mainnet.sui.io/graphql)",
+  "tool_difficulty": "MEDIUM-HIGH (GraphQL 分页、PTB 复杂命令解析、balanceChangesJson 格式转换与多 entry 预求和正向 clip、gasSummary 对账)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z/summary.json",
+    "psuledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z/psu_ledger.json",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z/pertx_ledger.jsonl.gz",
+    "prices_metadata": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z/prices/price_metadata.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui/n008_upper_20261009T195720Z/verify_samples.py"
+  },
+  "verified_examples": [
+    {
+      "digest": "G8Rj9LtCUgPjuDenUBV4BaVAVP6unNEWTGJfbVQ5TC9Q",
+      "checkpoint_sn": 331737320,
+      "signer": "0x5e95981b1a4c62082ffb1093b899d642e83238a8aa7822f8de7d3052efd4e6b5",
+      "status": "SUCCESS",
+      "positive_sui_mist": 9797330,
+      "n008_positive_usd": 0.010041
+    },
+    {
+      "digest": "2ogY1NxVWXpBRxE48pmVYDosBbQRXq85kM2FrW4qa3vD",
+      "checkpoint_sn": 331737847,
+      "signer": "0xffd4f043057226453aeba59732d41c6093516f54823ebc3a16d17f8a77d2f0ad",
+      "status": "SUCCESS",
+      "positive_sui_mist": 389972,
+      "n008_positive_usd": 0.000399
+    },
+    {
+      "digest": "HNWoz4PtsHSDnScZia7WSd5JVLRzoRNguUeXbeQ9qYQN",
+      "checkpoint_sn": 331737847,
+      "signer": "0xffd4f043057226453aeba59732d41c6093516f54823ebc3a16d17f8a77d2f0ad",
+      "status": "SUCCESS",
+      "positive_sui_mist": 320964,
+      "n008_positive_usd": 0.000329
+    }
+  ],
+  "proposed_source_sha": "c6fd56d356d30cade2935f9262a32b5acbc57055"
+}

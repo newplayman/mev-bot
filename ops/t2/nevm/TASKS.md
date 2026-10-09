@@ -72,3 +72,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T19:49:38.407920+00:00 | N008-XLM正向已定价上界 | agy gemini-3.8-flash-high | nevm/n008-xlm | 已派（STRK脚本接续） | 用户明确六链上界优先，会计默认high；XRPL30min一次终裁，不再独立复审；无模型监督 |
 | 2026-10-09T19:49:38.407920+00:00 | N008-SUI正向已定价上界 | agy gemini-3.8-flash-high | nevm/n008-sui | 已派（STRK脚本接续） | 用户明确六链上界优先，会计默认high；XRPL30min一次终裁，不再独立复审；无模型监督 |
 | 2026-10-09T19:49:38.407920+00:00 | N008-STRK正向已定价上界 | agy gemini-3.8-flash-high | nevm/n008-strk | 已派（STRK脚本接续） | 用户明确六链上界优先，会计默认high；XRPL30min一次终裁，不再独立复审；无模型监督 |
+| 2026-10-09T20:01:38.539666+00:00 | N008-XRPL交付登记 | agy flash-high；二级JSON/权重对账 | nevm/n008-xrpl | PRECISION_REQUIRED_FINAL_SCREEN_NO_REVIEW | 上界8357991.95USD/day≥100不能判关；XRPL依裁决不再复审；SUI沿用既有N006第2次会计 |
+| 2026-10-09T20:01:38.539666+00:00 | N008-SUI交付登记 | agy flash-high；二级JSON/权重对账 | nevm/n008-sui | PRECISION_REQUIRED_EXISTING_ACCOUNTING_RUNNING | 上界925356501.78USD/day≥100不能判关；XRPL依裁决不再复审；SUI沿用既有N006第2次会计 |
