@@ -1,0 +1,11 @@
+[DONE] R-G06候选端点实测与校对验收完成；没有新增合格端点。
+- UTC 2026-10-09T14:37:38Z；用户R-G06两个候选，各原始eth_chainId请求1次，共2次。
+- nodeflare SSL握手超时：telemetry10020ms，无HTTP响应；routeme HTTP429/-32029，telemetry488ms/198B。
+- 链ID均未验证；head/call/archive/logs未测，全部UNKNOWN，不把查询失败说链ID不匹配。
+- 原始raw保持未改；两全文件SHA与HTTP响应SHA已区分，父test_raw_telemetry_reconciliation_table实核通过。
+- 首0137040b报告延迟误写3021ms、状态标签/自引用hash有误；同级agy d7c96123/bb0c1005修正，无新增RPC。
+- 父实际抽测：test_chain_id_query_failure_no_mismatch_tag、test_raw_telemetry_reconciliation_table，任务树2passed/0.01s，合主后2passed/0.04s。
+- 代码验收合入ef2539e576cc74459f2a3ccfd0f7d9c882e59191；两候选只记rejected_candidates，未启用，不改既有pool cap/rps/Alchemy。
+- raw及summary：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rg06/；详细SHA在REPORT-RG06.md。
+- 本次超时/429不永久证伪端点可用性；无后续重探，现有采集进程不重启。
+- t2-notify已找到外置盘绝对路径，后续按协议标签回报；待批事项无。

@@ -50,3 +50,16 @@ G008最新：PID43798 / open_12h_20261009T1429Z，deadline 2026-10-10T02:29:36Z�
 2026-10-09T14:33:41Z G008更正：旧PID43798为newest50/全filled诊断，不计目标12h；官方open过滤采集修复agy flash session54067，spec/log gen/g008/open-discovery-repair，父审后新run；Luna负责复核归因。
 
 G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两primary HTML日期/机制/SHA抽核符合；仅4候选且非全市场覆盖/无已证净PnL。最终报告导入主树，旧agy代码不合入。
+
+2026-10-09T14:37:38Z R-G06完成：bb0c1005/d7c96123修订验收→主ef2539e5；两个chainId失败后未测，无新增可用端点，原始telemetry父2抽测通过。
+
+## 2026-10-09T14:50:55Z T-008 最新接续状态
+| ID | 执行器 | 状态/实际证据 |
+|---|---|---|
+| G002b | Luna medium /root/g002b_resume | 原PID退出partial；worker5f7370a6→主928bc357闸门抽测通过，现PID50368唯一resume继续原scope |
+| G008 | agy采集修复+Luna验收已结束 | 现PID49838 open-filter12h，到10-10 02:45:55Z；旧43798诊断已停/raw保留；effective12h待累积 |
+| G009 | agy代码d790c60f+Luna medium核算监督 | 首轮3链各5成功batch；完整有界6h已授权，等实际PID；fixture小修agy86337 |
+| G010 | 新Luna high /root/g010_repair_high | agy首稿/repair1未过+repair2 Remote end closed；升级接续，场景未删 |
+| G011/R-G06 | 已验收有界结果 | G011仅4候选/无净PnL；RG06两个无合格endpoint，不长期证伪 |
+
+2026-10-09T14:59:20Z最新：G002b PID50368成功union25.1047%；G009 supervisor50954/Monad50957/Sonic50958继续，Hyper50956遇JSONrate身份核停，修复agy15319+watcher55087同20:50:05Z截止；fixture d9d221ef通过2父抽测；G010838eca14代码需data-driven同级修订。

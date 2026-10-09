@@ -1,0 +1,23 @@
+[DONE] T-008 续作恢复与开放订单采集启动；研究未完成。
+- UTC 2026-10-09T14:50:55Z；依据本会话14:25Z续作；无实盘/资金/节点动作。
+- G002b原PID22557已于14:36:37Z写partial summary后退出，覆盖1401351/5925985=23.6476%，非完成；根因UNKNOWN。
+- 三级核last raw完整901logs、manifest SHA1ce8c7c…/summary SHA921b16a6…；RunLock acquire/release实成功且无残留collector。
+- 最小worker异常/全覆盖gate修复：worker5f7370a6→主928bc357；父两意义测试2passed/0.03s，三级21passed/0.11s。
+- 新唯一resume Python PID50368/supervisor50366/session4314；原scope/window SHA40ead38b…/ae3acd92…不变，base500/dRPC4/sharedalias不变。
+- 从主树已验脚本启动，外置resume_20261009T1449Z.log持久；首新leaf块78957379..78957478/1129logs，union已增100块，父ps实核PID存活。
+- G002b只有union5925985/gaps0/无worker异常才READY；partial写明理由并exit2；目前仍未具备全链Top20。
+- G008open过滤修复9ff07d1f通过：三级56passed/2.48s；父default-open/known-terminal2passed/0.13s，代码合入7363f1ca。
+- 旧mixed诊断PID43798身份核后SIGTERM退出，raw保留、约16min不计目标；APImixed页动态变化非永久静态。
+- 新G008单进程PID49838，2026-10-09T14:45:55Z至10-10T02:45:55Z；首5HTTP200空页不解释为机会0。
+- run外置gen/g008/open_filtered_12h_20261009T1445Z；query_filter明确open/4663/Dutch_V3/50，scope仅最新open单页、全集UNKNOWN。
+- 首非空open样本14:47:10Z仍exclusive；knownhash终态和链上Fill核成，非公开竞争；Date头已见，其余未返回UNKNOWN。
+- metadata两限制留明：response_time_ms为TTFB；knownhash event需按query_filter区分；空页header未耐久保存，缓存新鲜度UNKNOWN。
+- G009采集修订d790c60f+Luna核算，通过父采集2/核算2抽测；3链首轮5batch各全成功，授权完整同窗有界采集6h/单链40GiB停止，PID待核。
+- G009旧依赖生产manifest的300blocks测试随补采失败，agy session86337修为冻结fixture；不再复跑无关全仓测试。
+- G010 repair2真实Remote end closed（gen/g010/repair2/agy-resume-1429Z.log）；此前首稿/repair1验收不通过，按协议升新Luna high /root/g010_repair_high，旧dirty/scratch留存。
+- R-G06已验收合ef2539e5、未启用候选；G011有限4候选已导入aa8d96a2；详独立报告。无待批动作，后台采集持续。
+- 最新14:58:21Z三级G002b成功叶union1487700/5925985=25.1047%，34gaps/4438285块；唯一PID50368存活，父未以此称完整。
+- G009实际supervisor50954、Hyper50956/Monad50957/Sonic50958在14:50:05Z启动；Hyper遇JSON-RPC rate limited后身份核停-15，raw保留；另两链无错误继续。
+- Hyper JSON-RPC限流未触发旧客户端cooldown：agy flash15319修复，父审后才同窗恢复；现watcher55087限流停机卫兵，同原20:50:05Z截止，无额外RPC。
+- G009fixture修复d9d221ef，父新fixture/HTTP有界2抽测实际2passed/0.02s；分析器4例三级通过，原data-dependent失败已解。
+- G010首Luna838eca14同块事实通过父源码/raw抽核、check2 exit0；通用--sample深度0仍硬编码拒收，要求同级数据驱动/未知费netUNKNOWN修订中。

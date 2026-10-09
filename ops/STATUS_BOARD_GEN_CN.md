@@ -49,3 +49,9 @@
 | 2026-10-09T14:31:11Z | t2-gen | [DONE] G008代码验收合入e9f47687，父合后2抽测通过；12h真实PID43798，截止10-10 02:29:36Z，首API成功但暂无公开期quote，不作收益结论。 |
 
 | 2026-10-09T14:33:41Z | t2-gen | [BLOCKED] G008目标12h尚未有效启动：newest50实run全filled暴露scope缺口；PID43798降为诊断保留，open过滤修复agy session54067已派，验收后新run。 |
+
+| 2026-10-09T14:37:38Z | t2-gen | [DONE] R-G06修订验收合ef2539e5，父2抽测通过；两候选timeout/429未验证chainId，未启用且不永久证伪；REPORT-T007-RG06-ACCEPT.md。 |
+
+| 2026-10-09T14:50:55Z | t2-gen | [DONE] T-008恢复：G002b闸门修复→主928bc357，新PID50368原冻结窗续采；G008 PID49838显式open12h至10-10 02:45:55Z；G009完整有界采集已授权；G010远端错误升Luna high；研究未完。 |
+
+| 2026-10-09T14:59:20Z | t2-gen | [DONE] G002b实际续采25.1047%/PID50368；G008 open12h/PID49838继续；G009 Monad/Sonic继续，Hyper JSONrate已停待agy修复；G010通用硬编码判定退回同级修订；REPORT-T008更新，研究未完。 |

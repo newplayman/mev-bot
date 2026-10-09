@@ -17,3 +17,5 @@
 - G008实run暴露discovery缺口：默认newest50全filled，官方无cursor；旧PID43798仅diagnostic，不计目标12h。agy flash session54067修open过滤/安全headers/scope，未热改或重复启动。
 - 旧五缺口离线验收不足以验证接口全订单覆盖；报告中“12h观测已启动”现仅指有界诊断启动，目标12h尚未开始；非收益证伪。
 - G011有限普查4候选通过父来源抽验，worker f57fb87e/9962853f；最终报告导入主树，未合旧agy硬编码检查脚本。Term/Morpho两primary HTML日期/机制/SHA实读符合，报告25行/非全市场覆盖。
+- R-G06离线修订验收合ef2539e5，父合后2passed/0.04s；完成详REPORT-T007-RG06-ACCEPT.md。
+- G008旧诊断14:35:46Z出现真实open但exclusive样本，4秒后filled/receipt证明；不是公开竞争证据，缓存因缺header仍UNKNOWN，修open过滤继续。
