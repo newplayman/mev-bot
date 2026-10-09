@@ -1,0 +1,57 @@
+[
+  {
+    "path": "feed.stdout.log",
+    "sha256": "dd714d808f0d57664a70ebe2ab0d9f5026438a1c6926d10967d1d0370877e667",
+    "passed": true
+  },
+  {
+    "path": "feed_metrics.json",
+    "sha256": "d7435f6fa6f953d5e297b44f544424310e5ab8f985977f208208ff48e24b7035",
+    "passed": true
+  },
+  {
+    "path": "feed_rpc_alignment.json",
+    "sha256": "0ccd80cfddf42edb68487ca5d39f58528ed6cc1f201032827fa855583c799500",
+    "passed": true
+  },
+  {
+    "path": "feed_summary.jsonl",
+    "sha256": "7b3c907cc81576664d7605b5c5d3721fdacc718042746be6700516e7730dc092",
+    "passed": true
+  },
+  {
+    "path": "rpc.stdout.log",
+    "sha256": "af4a386d91394ef66aec6be71cd26186242384b484ab2bf18552b568e11cdb41",
+    "passed": true
+  },
+  {
+    "path": "rpc_raw/alchemy.jsonl",
+    "sha256": "660838a9f433e4e613ef266a09efb8f1e7fd8e2145115978c0b36cb38051bf5d",
+    "passed": true
+  },
+  {
+    "path": "rpc_raw/chainstack_main.jsonl",
+    "sha256": "9237a617cfbb9ea7c35444053141ea9769eb685c8fb6eee7d5c0d8d28240e1d1",
+    "passed": true
+  },
+  {
+    "path": "rpc_raw/chainstack_shadow.jsonl",
+    "sha256": "7184944aff5f0ab460de209e69bf544ed208d14a747ca51ebc812f5adb762d70",
+    "passed": true
+  },
+  {
+    "path": "rpc_raw/official.jsonl",
+    "sha256": "62df772a48e457f670aa3039269d1104cd0dce16d8d0bfb90fd415f4ac5c7bcc",
+    "passed": true
+  },
+  {
+    "path": "rpc_raw/summary.json",
+    "sha256": "b57a6497a22f7c4089be3e222d81d7d568cc2b76a6325f261752502f25699794",
+    "passed": true
+  },
+  {
+    "path": "feed_raw/feed_20261009_21.raw.gz",
+    "sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
+    "passed": true
+  }
+]

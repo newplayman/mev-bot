@@ -1,0 +1,7 @@
+{
+  "case": "mismatched_summary_frame_sha_must_not_join",
+  "expected_sha": "0000000000000000000000000000000000000000000000000000000000000000",
+  "actual_sha": "4b2d569813e4d5a0d522fa788a1526bcdf9a67fd225fb7c2d57ce39b92f2a76d",
+  "observed_verified_matches": 1,
+  "passed": false
+}

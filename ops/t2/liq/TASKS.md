@@ -186,3 +186,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 2026-10-09 21:14:44Z R017锁告警：7001已退flock曾AVAILABLE→7542实际持锁（返修5562子进程/--onchain once/no-watch），非持续daemon。锁不删不改，不起重复实例；旧状态notify已纠正，待样本退出与作者冻结后根验收启动。
 
 2026-10-09 22:11:39Z R029离线：agy-flash-high PID10958/58348，35min；R017已合c732bb45并根启动11640持锁、首轮204s覆盖UNKNOWN；R030候选81a65e5f作者33PASS，但根CLI反例exit2/无签发UNKNOWN，未合待一级裁决。详见REPORT-2205-STATUS.md。
+
+2026-10-09 22:19:55Z R029离线4a363a47首次验收BLOCKED：父2PASS但SHA绑定反例FAIL，decoder错误分母/vector/相位需修；同档agy-high12567/session22572预算内15min返修，未合。

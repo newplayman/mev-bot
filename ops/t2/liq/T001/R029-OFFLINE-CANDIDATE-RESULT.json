@@ -1,0 +1,365 @@
+{
+  "schema": "r029-feed-rpc-alignment/2",
+  "feed_records": 17509,
+  "unusable_sequence_records": 0,
+  "decode_stats": {
+    "total_frames": 17509,
+    "total_messages": 17509,
+    "frames_multi_msg": 0,
+    "frames_multi_tx": 14645,
+    "total_txs_extracted": 82818,
+    "unique_txs_extracted": 82818,
+    "decode_success_count": 17478,
+    "decode_failure_count": 0,
+    "decode_failures_by_category": {},
+    "kind_counts": {
+      "3": 15893,
+      "4": 82818,
+      "0": 34,
+      "228": 1,
+      "92": 1,
+      "75": 1,
+      "120": 1,
+      "41": 1,
+      "100": 1,
+      "48": 1
+    },
+    "unsupported_kinds": {
+      "0": 34,
+      "228": 1,
+      "92": 1,
+      "75": 1,
+      "120": 1,
+      "41": 1,
+      "100": 1,
+      "48": 1
+    }
+  },
+  "verified_exact_tx_seq_block_samples": 2574,
+  "status": "SAMPLED",
+  "degenerate_excluded_from_total_judgment": false,
+  "seq_minus_block_offset_blocks": {
+    "n": 2574,
+    "min": 0,
+    "p50": 0.0,
+    "p90": 0.0,
+    "p99": 0.0,
+    "max": 0
+  },
+  "block_level_metrics_by_source": {
+    "official": {
+      "n_unique_blocks": 495,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_first_tx_ms": {
+        "n": 495,
+        "min": 526.595,
+        "p50": 1338.522,
+        "p90": 1777.887,
+        "p99": 2019.426,
+        "max": 2739.295
+      },
+      "rpc_fullbody_minus_feed_last_tx_ms": {
+        "n": 495,
+        "min": 526.595,
+        "p50": 1338.522,
+        "p90": 1777.887,
+        "p99": 2019.426,
+        "max": 2739.295
+      },
+      "rpc_head_minus_feed_first_tx_ms": {
+        "n": 494,
+        "min": 2676.683,
+        "p50": 3496.792,
+        "p90": 3939.176,
+        "p99": 4549.1,
+        "max": 6998.539
+      },
+      "rpc_fullbody_minus_head_extra_ms": {
+        "n": 494,
+        "min": -5436.848,
+        "p50": -2149.401,
+        "p90": -2146.43,
+        "p99": -2144.198,
+        "max": -2143.785
+      },
+      "quantized_sample_phase_interval_ms": {
+        "n_intervals": 150,
+        "p50": 1074.195,
+        "p90": 1081.156,
+        "p99": 1157.492,
+        "left_censored": 345
+      }
+    },
+    "chainstack_main": {
+      "n_unique_blocks": 493,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_first_tx_ms": {
+        "n": 493,
+        "min": 81.327,
+        "p50": 566.016,
+        "p90": 1118.579,
+        "p99": 1379.522,
+        "max": 1662.936
+      },
+      "rpc_fullbody_minus_feed_last_tx_ms": {
+        "n": 493,
+        "min": 81.327,
+        "p50": 566.016,
+        "p90": 1118.579,
+        "p99": 1379.522,
+        "max": 1662.936
+      },
+      "rpc_head_minus_feed_first_tx_ms": {
+        "n": 493,
+        "min": 2339.332,
+        "p50": 2923.238,
+        "p90": 3374.044,
+        "p99": 3727.419,
+        "max": 8091.886
+      },
+      "rpc_fullbody_minus_head_extra_ms": {
+        "n": 493,
+        "min": -7744.096,
+        "p50": -2239.536,
+        "p90": -2233.46,
+        "p99": -2231.878,
+        "max": -2231.238
+      },
+      "quantized_sample_phase_interval_ms": {
+        "n_intervals": 40,
+        "p50": 1122.575,
+        "p90": 1296.331,
+        "p99": 1504.969,
+        "left_censored": 453
+      }
+    },
+    "chainstack_shadow": {
+      "n_unique_blocks": 497,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_first_tx_ms": {
+        "n": 497,
+        "min": 82.22,
+        "p50": 556.975,
+        "p90": 1091.308,
+        "p99": 1321.141,
+        "max": 1668.129
+      },
+      "rpc_fullbody_minus_feed_last_tx_ms": {
+        "n": 497,
+        "min": 82.22,
+        "p50": 556.975,
+        "p90": 1091.308,
+        "p99": 1321.141,
+        "max": 1668.129
+      },
+      "rpc_head_minus_feed_first_tx_ms": {
+        "n": 497,
+        "min": 2342.302,
+        "p50": 2913.311,
+        "p90": 3380.838,
+        "p99": 4986.494,
+        "max": 8968.249
+      },
+      "rpc_fullbody_minus_head_extra_ms": {
+        "n": 497,
+        "min": -8306.491,
+        "p50": -2239.697,
+        "p90": -2233.085,
+        "p99": -2231.943,
+        "max": -2231.265
+      },
+      "quantized_sample_phase_interval_ms": {
+        "n_intervals": 47,
+        "p50": 1122.606,
+        "p90": 1263.64,
+        "p99": 1488.501,
+        "left_censored": 450
+      }
+    },
+    "alchemy": {
+      "n_unique_blocks": 497,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_first_tx_ms": {
+        "n": 497,
+        "min": 331.555,
+        "p50": 1015.668,
+        "p90": 1201.185,
+        "p99": 1331.652,
+        "max": 1729.183
+      },
+      "rpc_fullbody_minus_feed_last_tx_ms": {
+        "n": 497,
+        "min": 331.555,
+        "p50": 1015.668,
+        "p90": 1201.185,
+        "p99": 1331.652,
+        "max": 1729.183
+      },
+      "rpc_head_minus_feed_first_tx_ms": {
+        "n": 497,
+        "min": 2757.469,
+        "p50": 3401.327,
+        "p90": 3605.72,
+        "p99": 4938.8,
+        "max": 7030.08
+      },
+      "rpc_fullbody_minus_head_extra_ms": {
+        "n": 497,
+        "min": -6041.038,
+        "p50": -2361.715,
+        "p90": -2268.783,
+        "p99": -2257.989,
+        "max": -2249.59
+      },
+      "quantized_sample_phase_interval_ms": {
+        "n_intervals": 4,
+        "p50": 1125.615,
+        "p90": 1160.723,
+        "p99": 1173.517,
+        "left_censored": 493
+      }
+    }
+  },
+  "tx_level_metrics_by_source": {
+    "official": {
+      "n_unique_txs": 2569,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_recv_ms": {
+        "n": 2569,
+        "min": 526.595,
+        "p50": 1370.997,
+        "p90": 1713.595,
+        "p99": 2008.946,
+        "max": 2739.295
+      }
+    },
+    "chainstack_main": {
+      "n_unique_txs": 2564,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_recv_ms": {
+        "n": 2564,
+        "min": 81.327,
+        "p50": 711.27,
+        "p90": 1237.708,
+        "p99": 1402.381,
+        "max": 1662.936
+      }
+    },
+    "chainstack_shadow": {
+      "n_unique_txs": 2574,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_recv_ms": {
+        "n": 2574,
+        "min": 82.22,
+        "p50": 707.869,
+        "p90": 1232.067,
+        "p99": 1329.003,
+        "max": 1668.129
+      }
+    },
+    "alchemy": {
+      "n_unique_txs": 2574,
+      "is_n_ge_100": true,
+      "rpc_fullbody_minus_feed_recv_ms": {
+        "n": 2574,
+        "min": 331.555,
+        "p50": 993.803,
+        "p90": 1187.465,
+        "p99": 1271.824,
+        "max": 1729.183
+      }
+    }
+  },
+  "delta_ms_rpc_minus_feed_by_source": {
+    "official": {
+      "n": 495,
+      "min": 526.595,
+      "p50": 1338.522,
+      "p90": 1777.887,
+      "p99": 2019.426,
+      "max": 2739.295
+    },
+    "chainstack_main": {
+      "n": 493,
+      "min": 81.327,
+      "p50": 566.016,
+      "p90": 1118.579,
+      "p99": 1379.522,
+      "max": 1662.936
+    },
+    "chainstack_shadow": {
+      "n": 497,
+      "min": 82.22,
+      "p50": 556.975,
+      "p90": 1091.308,
+      "p99": 1321.141,
+      "max": 1668.129
+    },
+    "alchemy": {
+      "n": 497,
+      "min": 331.555,
+      "p50": 1015.668,
+      "p90": 1201.185,
+      "p99": 1331.652,
+      "max": 1729.183
+    }
+  },
+  "feed_minus_rpc_first_seen_ms_by_source": {
+    "official": {
+      "n": 495,
+      "p50": -1338.522,
+      "p90": -907.046,
+      "p99": -659.516
+    },
+    "chainstack_main": {
+      "n": 493,
+      "p50": -566.016,
+      "p90": -239.83,
+      "p99": -115.991
+    },
+    "chainstack_shadow": {
+      "n": 497,
+      "p50": -556.975,
+      "p90": -226.715,
+      "p99": -105.968
+    },
+    "alchemy": {
+      "n": 497,
+      "p50": -1015.668,
+      "p90": -904.93,
+      "p99": -685.355
+    }
+  },
+  "quantized_sample_phase_interval_ms_by_source": {
+    "official": {
+      "n": 150,
+      "p50": 1074.195,
+      "p90": 1081.156,
+      "p99": 1157.492,
+      "left_censored": 345
+    },
+    "chainstack_main": {
+      "n": 40,
+      "p50": 1122.575,
+      "p90": 1296.331,
+      "p99": 1504.969,
+      "left_censored": 453
+    },
+    "chainstack_shadow": {
+      "n": 47,
+      "p50": 1122.606,
+      "p90": 1263.64,
+      "p99": 1488.501,
+      "left_censored": 450
+    },
+    "alchemy": {
+      "n": 4,
+      "p50": 1125.615,
+      "p90": 1160.723,
+      "p99": 1173.517,
+      "left_censored": 493
+    }
+  },
+  "dynamic_conclusion": "完成有效样本 n=2574，seq与L2块差值 p50=0.0块；feed相对RPC首见延迟（正值代表RPC晚于feed）: [official: 块p50=1338.522ms, 交易p50=1370.997ms, 独立块n=495; chainstack_main: 块p50=566.016ms, 交易p50=711.27ms, 独立块n=493; chainstack_shadow: 块p50=556.975ms, 交易p50=707.869ms, 独立块n=497; alchemy: 块p50=1015.668ms, 交易p50=993.803ms, 独立块n=497]",
+  "interpretation": "Latency is RPC completion monotonic ms minus feed arrival monotonic ms on same Ohio host clock. Positive delta_ms indicates RPC observed the block/tx later than feed. Block-level metrics evaluate each (block, source) once; tx-level metrics listed separately."
+}
