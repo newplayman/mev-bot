@@ -1,4 +1,4 @@
-[DONE] R008-M1公开语义与C3离线边界评估完成；公开证据返修待核，生产NOT_READY。
+[DONE] R008公开语义、C3离线边界与证据修复已验收；生产NOT_READY。
 - UTC 2026-10-09 14:25Z；作者冻结9f196ee81e69fc5bd29455c7736729a11f5a91ba，父rev-parse匹配、status为空；代码仍只在独立liq/r008-eira-boundary分支，主树仅收规格/报告。
 - 交付T001/R008-EIRA-SEND-BOUNDARY.md与r008-eira-boundary-REPORT.md；9项mock测试作者/独立复跑PASS，文档末次修改无代码diff，未重复全测。
 - 独立最终验收T001/r008-independent-REVIEW.md（e94701051a0423133657cc9f6740867fc678661981900a5ce446ada593bfc710）。
@@ -10,8 +10,9 @@
 - 同入口30s去重；跨入口-32006/uncertain-32000保留UNKNOWN，不自动重发/换route、不释放nonce预算。HTTP403 keyblocked亦可为-32003，不能按code声称未提交或nonce可复用。
 - EIRA公开限额free2/s、burst5/1s、20/10s、20000/day，IP20req/s；固定az3、header凭据、单body32KB/no batch。依据https://eiranodes.dev/docs/send-http及独立报告固定源码链接。
 - 一级所述az3/TCP1.2–1.7ms/chainId0x1237仅一级输入，本轮未现场实测。现C3 continuous attempt offset>=1000ms；R007的100ms timer模拟不是生产路线计划。
-- AGY初版62b15b75失败1：语义过度、nonce释放错误及所称scratch证据不存在；原日志/commit保留，第二次agy PID39352/session41742返修中，不合初版。
+- AGY62b15b75/f1bb8454两败：初语义/不存在证据，二源码行号错/缺原获取body；升级新luna-medium e4186cd9修复。父实核七份HTTP200响应SHA/bytes及L33/L737，PASS，主树只收文档和公开raw。
 - C1仍通过runtime不变；C2原window4监督至16:38后实际审计，16:45截止，37m52s失鲜未豁免；最新14:15Z四PIDalive、sourcefresh、实际事件0、广播0、timer-events缺失。
 - Ohio盘78%/6.3GB余、guard-state1.236GB仅stat不拷；C2健康监督与19:34Z第二流量watch保持。部署READY UTC UNKNOWN。
 - 待批[NEED-APPROVAL]：任何依赖禁触~/rh的现场凭据/认证需本会话用户明确授权或非禁触引用；EIRA route pins/ACK及实际runtime/owner/executors/nonce/quote/限额仍未验证。INBOX不能解除本会话硬线。
 - 本轮未读真实key/token、未调用发送端点、未做交易/ARMED/LIVE_STOP/生产服务动作；当前无需用户执行真钱命令。
+- 最终公开获取证据scratch/r008-source-fetch/manifest.json SHA29348b71cedd3e411eac245e5e4871d985480724560758a06f57d635b0498e8a；T001/r008-doc-repair-REPORT.md。旧失败历史保留，根源码并未接EIRA。

@@ -1,0 +1,85 @@
+# R008 Eira Send & Arbitrum Nitro Public Source Evidence Snippets
+# Generated for verification: UTC 2026-10-09
+
+=== 1. Eira Send over HTTP Docs (https://eiranodes.dev/docs/limits-and-errors.md) ===
+| Limit | Free key | Key with a paid plan | Paid plan's address, no key |
+| Sustained rate | 2 per second, 20 per 10 s | 5 per second, 50 per 10 s | 20 per second, 200 per 10 s |
+| Burst | up to 5 in one second | up to 10 in one second | up to 40 in one second |
+| Daily | 20,000 per 24 hours | 200,000 per 24 hours | 200,000 per 24 hours |
+| Per source IP, all requests | 20 per second | 20 per second | none |
+| Request body | 32 KB | 32 KB | 32 KB |
+
+=== 2. Eira Deduplication & Error Codes (https://eiranodes.dev/docs/send-http.md) ===
+- Key blocked: HTTP 403, code -32003, msg "API key blocked"
+- Rate limit reached: HTTP 429, Retry-After 1 or 5, code -32005, msg "rate limited"
+- Free tier capacity full: HTTP 429, Retry-After 1, code -32005, msg "free tier busy, retry"
+- Short burst upstream lack: HTTP 200, code -32005, msg "no idle upstream connection; not sent, retry"
+- Outcome unknown: HTTP 200, code -32000, msg "one or more routes have an uncertain outcome; reconcile hash, no automatic retry"
+- Cross-entry dedup: HTTP 200, code -32006, msg "already submitted through another Eira Send entry; not sent again"
+- Same-entry dedup: The same signed transaction sent twice to one entry within 30 s is submitted once, and both calls get the same answer.
+
+=== 3. OffchainLabs/go-ethereum@51d716ccf8293072077feb9764d63d73f5e4ff20 ===
+--- arbitrum/conditionaltx.go#L33-L49 ---
+func SubmitConditionalTransaction(ctx context.Context, b *APIBackend, tx *types.Transaction, options *arbitrum_types.ConditionalOptions) (common.Hash, error) {
+	if err := ethapi.CheckTxFee(tx.GasPrice(), tx.Gas(), b.RPCTxFeeCap()); err != nil {
+		return common.Hash{}, err
+	}
+	if !b.UnprotectedAllowed() && !tx.Protected() {
+		return common.Hash{}, errors.New("only replay-protected (EIP-155) transactions allowed over RPC")
+	}
+	if err := b.SendConditionalTx(ctx, tx, options); err != nil {
+		return common.Hash{}, err
+	}
+...
+--- arbitrum/apibackend.go#L737-L739 ---
+func (a *APIBackend) SendConditionalTx(ctx context.Context, signedTx *types.Transaction, options *arbitrum_types.ConditionalOptions) error {
+	return a.b.EnqueueL2Message(ctx, signedTx, options)
+}
+--- arbitrum/backend.go#L114-L116 ---
+func (b *Backend) EnqueueL2Message(ctx context.Context, tx *types.Transaction, options *arbitrum_types.ConditionalOptions) error {
+	return b.arb.PublishTransaction(ctx, tx, options)
+}
+--- arbitrum_types/txoptions.go#L79-L91 ---
+func (o *ConditionalOptions) Check(l1BlockNumber uint64, l2Timestamp uint64, statedb *state.StateDB) error {
+	if o.BlockNumberMin != nil && l1BlockNumber < uint64(*o.BlockNumberMin) {
+		return NewRejectedError("BlockNumberMin condition not met")
+	}
+	if o.BlockNumberMax != nil && l1BlockNumber > uint64(*o.BlockNumberMax) {
+		return NewRejectedError("BlockNumberMax condition not met")
+	}
+	if o.TimestampMin != nil && l2Timestamp < uint64(*o.TimestampMin) {
+		return NewRejectedError("TimestampMin condition not met")
+	}
+	if o.TimestampMax != nil && l2Timestamp > uint64(*o.TimestampMax) {
+		return NewRejectedError("TimestampMax condition not met")
+	}
+
+=== 4. OffchainLabs/nitro@ccc5c828d9ea22f161efc784bac4d4a6559b7e59 ===
+--- execution/gethexec/sequencer.go#L614-L633 ---
+func (s *Sequencer) PublishTransaction(parentCtx context.Context, tx *types.Transaction, options *arbitrum_types.ConditionalOptions) error {
+	forwarder := s.getForwarder()
+	if forwarder != nil {
+		err := forwarder.PublishTransaction(parentCtx, tx, options)
+		if !errors.Is(err, ErrNoSequencer) {
+			return err
+		}
+	}
+...
+	err := s.publishTransactionToQueue(queueCtx, tx, options, resultChan, false)
+--- execution/gethexec/sequencer.go#L789-L805 ---
+func (s *Sequencer) PreTxFilter(_ *params.ChainConfig, header *types.Header, statedb *state.StateDB, _ *arbosState.ArbosState, tx *types.Transaction, options *arbitrum_types.ConditionalOptions, sender common.Address, l1Info *arbos.L1Info, positionInBlock int) error {
+...
+	if options != nil {
+		err := options.Check(l1Info.L1BlockNumber(), header.Time, statedb)
+		if err != nil {
+			conditionalTxRejectedBySequencerCounter.Inc(1)
+			return err
+		}
+		conditionalTxAcceptedBySequencerCounter.Inc(1)
+	}
+
+
+=== 5. Raw acquisition evidence (2026-10-09 UTC) ===
+Exact response bodies, per-fetch UTC/status/URL/bytes/SHA256, and saved curl output: scratch/r008-source-fetch/
+Manifest: scratch/r008-source-fetch/manifest.json
+The official send-http text at L156-L158 explicitly says same-entry repeats within 30 s do not count against limits.

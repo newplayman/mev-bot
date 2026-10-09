@@ -56,3 +56,7 @@
 | 2026-10-09 14:06Z | t2-liq | [BLOCKED] R008评估已派：primary语义agy/C3离线边界luna-high；EIRA条件不是提前hold假设，认证key在禁触~/rh未访问，C2监督保持、生产NOT_READY |
 
 | 2026-10-09 14:25Z | t2-liq | [DONE] R008-M1边界评估9f196ee81与9mock已独立验收；当前headwait原型不能首块，暂不EIRA主臂，文档证据返修继续；C2/6h流量监督保持、生产NOT_READY（REPORT-T001-R008.md） |
+
+| 2026-10-09 14:27Z | t2-liq | [BLOCKED] R009按本会话用户授权派新luna-medium：Ohio严格单feed只读延迟、4xx立即停/30min上限；protected凭据未访问，C2/R008验收继续 |
+
+| 2026-10-09 14:36Z | t2-liq | [ESCALATE] R009初轮双socket/HTTP超限已停、原raw保留；修订9mock/父2PASS后仅剩2尝试与原截止。R008 e4186证据修复已验收，C2保持（REPORT-R009-LATENCY.md） |

@@ -1,1 +1,68 @@
 I will wait for the documentation download task to finish and check the full contents.
+### R008 公开文档与条件发送机制二次交付总结
+
+依据父初审对初版（`62b15b75`）过度 claim 的审核意见，本次已在独立工作树 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc` 的分支 `liq/r008-eira-doc` 上完成 5 项修正并提交（新 Commit：`f1bb8454`，原报告完整保留于 Git 历史）：
+
+---
+
+#### 1. 规范首行标签与 Nonce / 对账核心语义修正
+- **报告格式**：报告首行已严格规范为 `[DONE]`，全文严格控制为 26 行（满足 `<= 40 行` 约束）。
+- **废除“条件拒绝后 Nonce 安全可复用”**：
+  - **反例 1（同一错误码多义性冲突）**：EIRA 的限额与错误规范中，HTTP 403（`API key blocked`）返回的错误码同为 `-32003`。若仅凭错误码 `-32003` 自动释放 Nonce/预算并重发，在遭遇 Key 封禁或网关异常时将引发 Nonce 乱序与账本冲突。
+  - **反例 2（多 Entry 聚合与未知 Outcome）**：EIRA 具有多 Entry 聚合路由机制，若请求出现网络超时、路由截断或返回 `-32000`（`outcome uncertain`），原始交易可能已被下游接纳进入出块管线。在未通过只读账本确认前，状态必须判定为 `UNKNOWN`，严禁自动释放或重发。
+- **实测与授权边界**：真实发送路线目前完全未做链上实测；本报告仅陈述协议逻辑推论，严格不评定资金动作授权。
+
+---
+
+#### 2. 追溯完整接纳路径与时钟门控限定推论
+- **完整调用路径**：
+  1. RPC 层入库：[`arbitrum/conditionaltx.go#L37-L49`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L23-L33) (`SubmitConditionalTransaction` 调用 `b.SendConditionalTx`)
+  2. Backend 转发：[`arbitrum/apibackend.go#L716-L718`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L34-L37) (`SendConditionalTx` 调 `EnqueueL2Message`)
+  3. 排队接纳：[`arbitrum/backend.go#L114-L116`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L38-L41) (`EnqueueL2Message` 调 `PublishTransaction`)
+  4. Sequencer 入队：Nitro [`execution/gethexec/sequencer.go#L614-L652, L780-L786`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L57-L69)（非转发模式下打包入队 `s.txQueue`）
+  5. 区块预过滤校验：Nitro [`execution/gethexec/sequencer.go#L789-L805`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L70-L79) (`PreTxFilter` 执行 `options.Check`)
+- **时序限定推论**：
+  - Nitro 原生 Sequencer 是在构建区块的 `PreTxFilter` 阶段以待出块的 `header.Time` 进行判定（[`arbitrum_types/txoptions.go#L79`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L42-L55)）。
+  - 但若生产环境前置 RPC / 网关以后端最新已落链区块 `CurrentBlock().Time` 预先过滤，当 `latest.Time < S0` 时会在入口被直接拒绝，必须等到首个 S0 区块产生落链后才能被接纳，从而**极可能损害第一 S0 块（idx 1）的争夺优势**。
+  - 此推论严格限定于开源逻辑推演，RH/EIRA 生产后端真实内部过滤机制实际为 **UNKNOWN**。
+
+---
+
+#### 3. 纠正绝对化词汇与对账独立性
+- 纠正了“条件成立上链时间必满足 / 零 gas / nonce 可复用”等绝对化断言。
+- 确认 `PreTxFilter` 通过仅代表进入候选构建，不保证最终打包上链成功（仍受链上重组、并发排队、抢跑与执行 revert 影响）。
+- 协议层拒绝（RPC error）不是交易 receipt，对账状态必须严格独立维护；系统不得承诺可提前 hold 等待。
+
+---
+
+#### 4. 补充免费限额、完整官方链接及字段含义厘清
+- **免费限额规范**（来源：[limits-and-errors.md](https://eiranodes.dev/docs/limits-and-errors.md)）：
+  - `Sustained rate`: 2/s (20 per 10s)
+  - `Burst`: 5/s
+  - `Daily`: 20,000 / 24h
+  - `Per source IP`: 20/s（包含 ping 及链查询全请求）
+  - `Body`: 最大 32 KB
+  - 满载状态：HTTP 429 (`-32005 free tier busy, retry`)
+- **去重机制与限制**（来源：[send-http.md](https://eiranodes.dev/docs/send-http.md)）：
+  - **同 Entry 去重**：30s 内重发相同 Signed Tx 幂等返回相同结果，不重复提交，不计限额。
+  - **跨 Entry 去重**：30s 内向另一 Entry 重发返回 `-32006` (`already submitted through another Eira Send entry`)。
+  - **Outcome Unknown 约束**：返回 `-32000` 时，严禁自动重试或切换 region 绕限，必须提取 hash 执行只读节点对账。
+- **BlockNumber 字段明确**：
+  - 源码 [`txoptions.go#L79-L84`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt#L42-L48) 及 `nitro-reth/conditional_tx.rs` 明确入参为 `l1BlockNumber uint64`，比对的是 Arbitrum 关联的 **L1 Block Number**，切勿硬映射为 RH L2 区块。
+
+---
+
+#### 5. 公开 Source 输出与证据 SHA256 校验
+- **官方来源与 Commit 引用**：
+  - Eira Docs: `https://eiranodes.dev/docs/send-http.md` 与 `https://eiranodes.dev/docs/limits-and-errors.md`
+  - OffchainLabs/go-ethereum Commit: `51d716ccf8293072077feb9764d63d73f5e4ff20`
+  - OffchainLabs/nitro Commit: `ccc5c828d9ea22f161efc784bac4d4a6559b7e59`
+- **外置证据片段文件**：
+  - 路径：[`scratch/r008-evidence-snippets.txt`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/scratch/r008-evidence-snippets.txt)
+  - SHA256：`a91f2ef24c183ec7d646d88c433a167de28ab2e54581ec6ab11de3a8e64f0c12`
+- **修订报告文件**：
+  - 路径：[`ops/t2/liq/T001/r008-eira-doc-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/ops/t2/liq/T001/r008-eira-doc-REPORT.md)（共 26 行）
+- **Git 状态**：
+  - 分支：`liq/r008-eira-doc`
+  - Commit：`f1bb8454 docs: deliver round 2 Eira Send and Nitro conditional tx report with tightened claims`
+  - 状态：工作区干净（clean），无任何共享树修改或外置 tmp 污染。已准备好配合父节点及 `luna-high` 进行交叉审查。

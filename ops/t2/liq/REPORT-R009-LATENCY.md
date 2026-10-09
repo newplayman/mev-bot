@@ -1,0 +1,12 @@
+[ESCALATE] R009首次采样违反单连接/HTTP限额，已停止保留证据；修订版验收后有界续测。
+- 用户本会话14:25Z授权Ohio单feed只读；新luna-medium r009_latency执行，独立liq/r009-latency。
+- 已知起始UTC14:28:23.784Z，硬截止14:58:23.784Z；Ohio root /home/ubuntu/ohio_research/liq-r009-latency-20261009T142755Z。
+- 启动前ss仅三条SSH入站、无feed/443。PID3860688，WS首次14:28:24.026Z握手成功后ConnectionResetError。
+- 第二次14:29:24.755Z握手时旧socket仍LAST-ACK，未满足任何时刻一条连接硬约束；原样本不能验收。已TERM自身PID，ps确认退出，raw保留无删。
+- 父源码抽查另见poller提前结束0.25s等待、normalEOF立即无限重连、退避先于close、远端Mac通知path错误。三级同任务离线修复/测试中，父审通过前不再开连接；原30min截止不延。
+- 官方RPC按R004最高2rps；原采样间隔缺陷将实测审计，不把原数据称合规。HTTP可用源仅公开官方；其他凭据在仍禁触~/rh，未读取，分布UNKNOWN。
+- feed序号与block偏移、匹配数及p50/p90/p99均UNKNOWN；不得从短握手/TCPRTT臆测延迟结论。
+- C2/L2/source未改，未nitro/真实交易/签名/资金/ARMED/STOP操作；[ALERT]已t2-notify。
+- 修订版9项mock PASS；父实际403终止/prior_connections累计两项PASS(0.001s)。只在无既往4xx、旧socket归零且冻结后续测，最多再2连接、原deadline不延。旧HTTP超限准确分布由原raw待核。
+- 初轮准确HTTP核：316行=316 unique request_id/status200；first14:28:23.785108Z→last14:29:50.221100Z，86.435992s、3.656rps；start间隔min/p50/max=0.270053/0.273337/0.426842s，最多4starts/1s。11frames均sequence0，不可靠对齐。
+- 续测冻结1c72ef6c4ccc1648c459fcb8b6d949c4926a0253，父HEAD/status/SHA已核；启动前再次ss归零，累计prior2、最多总4连接、截止14:58:23.784162Z。

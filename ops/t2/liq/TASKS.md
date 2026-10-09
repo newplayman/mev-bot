@@ -88,3 +88,10 @@ R007回放预算更新：实际最多260/.1rps/429停，支持五笔完整独立
 R008-DOC失败1：62b15b初报告过度宣称conditional拒绝nonce可安全复用、只PreTxFilter阶段、上链时间必满足，且首行DONE未规范；EIRA -32003同keyblocked，须更严UNKNOWN。父同级agy返修，spec=T001/R008-EIRA-DOC-FIX-SPEC.md，log=T001/r008-eira-doc-agy-fix.log。
 
 14:25Z R008-C3-BOUNDARY验收：最终9f196ee81，9mock作者/独立PASS、修订文档独立PASS；主树仅复制规格/报告，原型未接线。generic入队候选时间检查与当前headwait限制已区分，暂不L1主臂。R008-DOC第二次agy39352仍在运行。
+
+| R009-LATENCY | Ohio严格单feed只读首见延迟基准 | 新luna-medium | 用户14:25Z明确执行器/单feed授权；凭据禁触~/rh未解除，缺认证源标UNKNOWN | liq/r009-latency | 新三级r009_latency已派；ss零既有连接、4xx停、<=30min、最多3次>=60s重连；C2/L2保持 |
+
+R008-DOC失败2：f1bb8454证据SHA可核但geth51d716函数行号33/737误标37/716、原获取response未留；独立bfcd21c9。升级新luna-medium r008_doc_repair/liq/r008-doc-repair，限定docs真实获取与行号修正15min。
+R009失败1：PID3860688两次握手，第一次reset后sleep早于finallyclose导致第二次旧socketLAST-ACK潜在/实际双TCP；父另查normalEOF无限即时重连、pollwait0.25违0.5、远端Macnotify失效。已停自身进程，raw保留，离线修复+mock后父验收再续，原截止14:58:23Z不延。
+
+14:36Z R008-DOC修复e4186cd9已父核七原body SHA/status/bytes与geth行号33/737PASS，收docs/publicraw，不收生产code；R009修复9mock/父2PASS，原feed双socket及HTTP超限ESCALATE、精确raw计数待核。
