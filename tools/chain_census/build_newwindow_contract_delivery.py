@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""tools/chain_census/build_newwindow_contract_delivery.py
-
-Generate complete delivery bundle and structured artifacts for T009 newwindow_contract_agy2.
-Adheres strictly to discipline:
-- Mac-only, no node execution, no EVM creation, no wallet/key, no live admission.
-- Generates candidate contract with accepted=false, candidate=true, node_runs=0, node_action_permitted=false.
-- Re-verifies external 7d8 pipeline reference package but marks NOT_APPROVED due to absence of authentic parent admission.
-- Runs offline adversarial test suite into isolated external temp/cache.
-- Captures authentic test stdout, exit code, git commit SHA, worktree clean status, source SHA256 closure.
-- Populates B/ops/t2/census/T009_shadowfill/newwindow_contract_agy2 without contaminating newwindow_contract_agy1.
-"""
+"""Create the offline T009 new window closure delivery from the current checkout."""
 
 from __future__ import annotations
 
@@ -17,12 +7,12 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tarfile
+import uuid
 from typing import Any, Dict, List
 
 repo_root = Path(__file__).resolve().parent.parent.parent
@@ -72,22 +62,24 @@ def get_git_info(repo_root: Path) -> Dict[str, Any]:
 
 
 def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]:
-    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_contract_delivery_retry")
-    cache_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/cache/pytest_cache_contract_delivery_retry")
+    tmp_base = Path("/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest_t009_newwindowclosure_luna1")
     tmp_base.mkdir(parents=True, exist_ok=True)
-    cache_base.mkdir(parents=True, exist_ok=True)
 
     cmd = [
         sys.executable,
         "-m",
         "pytest",
         "tests/test_t009_newwindow_contract.py",
+        "tests/test_t009_evidence_closure.py",
+        "tests/test_t009_forwardquote.py",
+        "tests/test_t009_nodeactivate_owner.py",
+        "tests/test_t009_shadowfiller.py",
         "-v",
-        f"--basetemp={tmp_base}",
-        "-o",
-        f"cache_dir={cache_base}",
+        f"--basetemp={tmp_base / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '_' + uuid.uuid4().hex)}",
         "-p",
         "no:cacheprovider",
+        "-o", "tmp_path_retention_count=1000000",
+        "-o", "tmp_path_retention_policy=all",
     ]
 
     start_time = datetime.now(timezone.utc).isoformat()
@@ -111,25 +103,45 @@ def run_tests_and_capture(repo_root: Path, delivery_dir: Path) -> Dict[str, Any]
 
 def main() -> int:
     b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindow_contract_agy2"
+    delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "newwindowclosure_luna1"
     delivery_dir.mkdir(parents=True, exist_ok=True)
 
     # Load 7d8 reference manifest if available
-    ref_7d8_manifest_path = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "fullpipeline_integrate_agy2" / "manifest.json"
+    ref_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "fullpipeline_integrate_agy2"
+    ref_7d8_manifest_path = ref_dir / "manifest.json"
+    ref_7d8_sha_path = ref_dir / "source_sha256.json"
+    ref_7d8_package = ref_dir / "package"
+    ref_7d8_archive = ref_dir / "t009_fullpipeline_bundle.tar.gz"
     ref_7d8_manifest = None
     if ref_7d8_manifest_path.is_file():
         ref_7d8_manifest = json.loads(ref_7d8_manifest_path.read_text(encoding="utf-8"))
+    ref_7d8_sha_manifest = json.loads(ref_7d8_sha_path.read_text(encoding="utf-8")) if ref_7d8_sha_path.is_file() else None
 
-    # 1. Generate candidate contract using Attempt 2 preparer
+    reference_map_consistent = False
+    if ref_7d8_manifest and ref_7d8_sha_manifest:
+        outer_files = ref_7d8_manifest.get("files", {}) if isinstance(ref_7d8_manifest.get("files"), dict) else {}
+        inner_files = ref_7d8_sha_manifest.get("files", {}) if isinstance(ref_7d8_sha_manifest.get("files"), dict) else {}
+        reference_map_consistent = (
+            set(outer_files) == set(STANDARD_CLOSURE_FILES)
+            and set(inner_files) == set(STANDARD_CLOSURE_FILES)
+            and all(outer_files.get(path) == inner_files.get(path) for path in set(outer_files) - {"source_manifest.json"})
+            and ref_7d8_manifest.get("commit") == ref_7d8_sha_manifest.get("commit")
+        )
+
+    # Build the current offline candidate against the real reference package.
     contract_data = generate_candidate_contract(
-        repo_root=repo_root,
+        repo_root=ref_7d8_package if ref_7d8_package.is_dir() else repo_root,
+        preparer_root=repo_root,
         output_dir=delivery_dir,
         expected_manifest=ref_7d8_manifest,
-        expected_commit="7d8ef5e67002c50da8cca6f1c7f1888c4997f64e" if ref_7d8_manifest else None,
-        parent_approval=None,  # Crucial discipline: No authentic parent admission material present!
+        expected_manifest_sha256=hashlib.sha256(json.dumps(ref_7d8_manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest() if ref_7d8_manifest else None,
+        expected_commit=ref_7d8_manifest.get("commit") if ref_7d8_manifest else None,
+        package_file_sha_map=ref_7d8_manifest.get("files") if ref_7d8_manifest else None,
+        package_sha256=compute_sha256(ref_7d8_archive) if ref_7d8_archive.is_file() else None,
+        actual_package_path=ref_7d8_archive if ref_7d8_archive.is_file() else None,
+        parent_approval=None,
         preflight_evidence=None,  # No authentic fresh node preflight run yet
         data_sample=None,  # No synthetic dummy data injected!
-        target_run_dir="/data/census_work/t009_shadowfill_run_newwindow_retry",
     )
 
     # 2. Package package directory with tools & tests
@@ -153,7 +165,7 @@ def main() -> int:
 
     package_sha256_map = {}
     for rel_f in files_to_package:
-        src = repo_root / rel_f
+        src = ref_7d8_package / rel_f if rel_f in STANDARD_CLOSURE_FILES and (ref_7d8_package / rel_f).is_file() else repo_root / rel_f
         dest = pkg_dir / rel_f
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
@@ -167,16 +179,11 @@ def main() -> int:
     # 3. Run adversarial tests and capture authentic stdout
     test_results = run_tests_and_capture(repo_root=repo_root, delivery_dir=delivery_dir)
 
-    # Copy report to delivery directory if present
-    report_file = repo_root / "REPORT-T009-NEWWINDOW-CONTRACT.md"
-    if report_file.is_file():
-        shutil.copy2(report_file, delivery_dir / "REPORT-T009-NEWWINDOW-CONTRACT.md")
-
     # 4. Git status and provenance
     git_info = get_git_info(repo_root)
 
     delivery_manifest = {
-        "artifact_package": "newwindow_contract_agy2",
+        "artifact_package": "newwindowclosure_luna1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "git": git_info,
         "candidate": contract_data["candidate"],
@@ -187,16 +194,22 @@ def main() -> int:
         "unfreeze_round_status": contract_data["unfreeze_round_status"],
         "official_feed_restore_status": contract_data["feed_metadata"]["official_feed_restore_status"],
         "parent_approval_status": contract_data["parent_approval_status"],
+        "reference_package_validation": {
+            "manifest_path": str(ref_7d8_manifest_path),
+            "source_sha256_path": str(ref_7d8_sha_path),
+            "archive_path": str(ref_7d8_archive),
+            "archive_sha256_observed_locally": compute_sha256(ref_7d8_archive) if ref_7d8_archive.is_file() else None,
+            "outer_inner_sha_maps_consistent_except_internal_self_entry": reference_map_consistent,
+            "validated_package_closure": contract_data["source_manifest_closure"],
+            "parent_approval_present": contract_data["source_manifest_closure"]["parent_approved"],
+        },
         "test_results": test_results,
         "packaged_files_sha256": package_sha256_map,
         "tarball_sha256": compute_sha256(tar_path),
         "notes": [
-            "Attempt 2 candidate newwindow contract preparer and full specification package",
-            "Referenced external 7d8 pipeline candidate without declaring full parent approval",
-            "Strict 5-process tuple bindings specified (owner/launcher/gate/health/log)",
-            "Strict path isolation enforced under /data/census_work without parent directory escaping",
-            "Strict timing budget >= 11100s enforced against unmanipulated time.time()",
-            "Zero node execution, zero RPC, zero key, zero EVM modification, global STOP asserted",
+            "Candidate/source admission remains not approved without complete parent-bound material",
+            "Offline test suite uses fresh external basetemp, disabled cache and retained fixtures",
+            "No node execution, RPC, key, wallet, EVM, or deployment action was performed",
         ],
     }
 
@@ -211,7 +224,7 @@ def main() -> int:
         "tarball_sha256": delivery_manifest["tarball_sha256"],
     }, indent=2))
 
-    return 0
+    return test_results["exit_code"]
 
 
 if __name__ == "__main__":
