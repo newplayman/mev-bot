@@ -1,0 +1,28 @@
+[BLOCKED] T-001/R007进行中：三级三路已启动；C2六小时窗未结束，生产NOT_READY。
+- 一级13:01Z本会话恢复T001、执行R007；覆盖T000的停止等待。
+- 已读最新HANDOFF与INBOX至R007；C1按R005已通过，冻结runtime不改。
+- R007将不足3实时事件的替代验收改为≥5真实历史事件时序零发送回放；不代表缩短六小时窗。
+- 历史时序回放派新luna-high r007_timing（资金发送前/时序安全），分支liq/r007-timing。
+- 条件触发门派新luna-high r007_gate（复杂发送门），分支liq/r007-gate；S0翻转>0或未来10min漂移，否则休眠，发送前复核。
+- wsNET流量/健康检查派agy gemini-3.8-flash-medium，分支liq/r007-monitor；标准agy-task PID20040，40min监督session60429。
+- agy spec/log：T001/R007-MONITOR-SPEC.md、T001/r007-monitor-agy.log、r007-monitor-launch.txt；执行器理由和检查点已写TASKS。
+- 三级初查：真实T8事件存在，但旧m600日志缺完整事前状态与链hash；不能以旧失效预测/后验shadow伪装回放。
+- 已要求三级准备归档RPC有界重建方案、请求数量和预算，已核方案并授权公共rh_pocket≤0.1rps/260请求、429停、无重试；三级开始有界补数，实际请求统计待交。
+- C2：13:08:55Z raw实核四PID alive/source_fresh/clock1498 LEARNED/广播0/真实source事件0；原window4至16:37:16Z、收尾≤16:38:16Z保持。
+- 旧失鲜10:57:07Z→11:34:58Z不抹除，最终验收须说明有效覆盖和缺证。
+- C3生产仍NOT_READY；R007门未交付、C2未验收，部署条件实际UTC UNKNOWN；原16:50Z仅条件估计。
+- L2 13:08:55Z raw实核alive/78轮完成/2909请求/429=0；12h截至21:06:30Z保持。
+- wsNET流量监测：13:10:40Z源snapshot利用率92.29%/APR72.40%；可见日志窗内0条，完整六小时链计数UNKNOWN，初版代码误将coverage不足当0，已同级agy返修。
+- 无真实广播、无真实key/token读取、无部署/充值/实盘启动。
+- 健康raw路径：/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r007-health-raw-20261009T1309Z.json，SHA b5ac659995166038b23f98ca2e2945f5cf89881dee60135f9a71930f83c87109。
+- monitor初版862d7e独立反例未过，未合入；返修PID22009/session31588。原始反例外置r007-review-monitor-initial-counterexamples-20261009.txt，SHA0c8b12c7f2738cc5a70513e3ff21e66fb348e7cece8caa8524498a85b49fd094。
+- 回放预检6请求：历史hash/time覆盖可用；EIP1898+time组合失败，区块号参数+前后canonical hash一致可用，继续有界重建。
+- R007条件门27164212/报告075c独立审7PASS+两组独立边界PASS、父抽2PASS（0.19s），已合入本线d064426d/d75ba582；旧C3 schema兼容，生产NOT_READY。
+- monitor第二次d085595b独立反例未过：txIndex冒logIndex、FULL_COVERAGE无连续扫描证明、watch永远一次；按协议升新luna-high，未合入。
+- C2监督/收尾实际auditor已派r007_window_audit（luna-high），有界至16:45Z；只读PID/HB/磁盘/结果，不新增RPC或改窗口。
+- 监控升级luna-high6f7901a已独立PASS/作者13PASS/父2PASS（0.01s），仅三新文件合10c28a49；无旧错误snapshot夹带。
+- 当前真实流量snapshot13:29:28Z（source13:29:25Z）：利用率90.47%/APR49.00%，本地观测0、全窗链数UNKNOWN；raw9c0c500d见monitor-fix-REPORT。
+- 六小时本地watch实际PID27887/session74810，父ps核存活；13:33:57Z首snapshot、约19:33:57Z第二次，两次/21:10Z截止，不新增RPC。
+- C2监督最新PID26456/session17578，脚本f940afcf/commitbb868ae8父核存活；16:38:16Z自动采raw+actual auditor，硬截止16:45Z。
+- watch证据：wt-liq-r007-window/ops/t2/liq/T001/r007-window/traffic-watch-session.txt（HEAD0777c157）；首JSONL SHA c7d22791269b9d1eaf9fd7d6f8985ad50d73594018234d62572a8501974bfa3c。
+- 历史回放94/260次RPC时4/5独立重建完成，原raw离线恢复前三笔；已对齐R007 gate e69c18ba；逐笔operator路径正在完成，新luna-high独立审已派。

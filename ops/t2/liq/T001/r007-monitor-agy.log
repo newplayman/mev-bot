@@ -1,0 +1,125 @@
+# 实施方案 (Implementation Plan) & 任务清单 (Task List)
+
+## 思考过程 (Thought)
+根据协议 `ops/t2/PROTOCOL_CN.md`、`ops/t2/liq/INBOX.md`（特别是 R-007 指令）及用户指示，本任务为三级 agy flash 的有界只读数据监控与脚本实现任务。
+
+1. **第一性原理与只读原则**：
+   - 严禁对 Ohio 服务器 `3.18.104.246` 做出任何写操作、重启或停止正在运行的 C2（4个 PID）和 L2（1个 PID）进程。严格只读探测进程状态、心跳和数据文件元数据。
+   - 严禁调用真实 RPC 端点或订阅 websocket feed，杜绝产生额外网络请求、付费或凭证读取。
+   - 必须通过解析本地 T8 原始数据文件（`shadow/heartbeat.json`、`shadow/predictions.jsonl`、`shadow/events.jsonl`，以及 T8 目录历史清算记录）获取 wsNET 市场的指标。
+
+2. **市场与指标定义清晰性**：
+   - 目标市场：明确为 `0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589`（wsNET 主借贷市场，抵押品 wsNET，借出 USDG）。
+   - 严格隔离 PONS 市场（`kind == "pons"`，包含 `0xaba3ac...`、`0x1a31d1...`、`0x0b6969...`、`0x8b5bc0...` 等）以及非目标 wsNET 市场（如 `0xf47c7a...`）。
+   - 指标来源明确：
+     - `utilization`: 来源于 Morpho 市场状态的 `totalBorrowAssets / totalSupplyAssets`（在 `predictions.jsonl` 中字段名为 `util`，范围 0~1）。
+     - `borrow_apr`: 来源于借贷利率模型的每秒利率折算年化 APR（在 `predictions.jsonl` 中字段名为 `rate_apr`，对应 `rate / 1e18 * 31536000`，如 0.7238 表示 72.38%）。
+     - `actual_liquidations_6h`: 来源于真实的 Liquidate 日志事件（`events.jsonl`，若无事件则为 0；若日志不完整则标记 `UNKNOWN`；严禁把模拟或预测的 `pending_attempts` / `events_seen` 误计为实际清算）。
+     - `source_observed_utc` 与 `age_seconds`: 来源于 T8 原始记录的 `t` / `ts` 时间戳。
+
+3. **脚本设计与边界支持**：
+   - 编写 `bot/liq_wsnet/traffic_monitor.py` 及 CLI 入口。
+   - 支持单次快照模式 `--once` 输出小尺寸 JSON。
+   - 支持每 6 小时快照有界巡检模式（带 `--watch-interval`、`--until-utc` 或 `--max-iterations` 参数，但本任务默认单次，不挂后台守护）。
+   - 健壮性：处理坏行（malformed JSON）、字段缺失、空文件、市场过滤隔离、6 小时窗口边界计算。
+
+4. **测试与报告**：
+   - 编写单元测试 `tests/test_wsnet_traffic_monitor.py`，完整覆盖字段缺失、坏行、市场隔离、窗口边界，并输出原文。
+   - 输出健康快照原始 JSON 至指定路径（外置或指定目录），计算 SHA256。
+   - 撰写报告 `ops/t2/liq/T001/r007-monitor-REPORT.md`（≤40 行，中文），列出 SHA、git status、实际命令输出、数据快照、UNKNOWN，明确仅只读健康检查而非 C2 最终验收通过。
+
+---
+
+## 任务清单 (Task List)
+- [x] **任务 1**：只读核对 Mac 原 T8 进程（PID 24301 / 92879 / 92878）与 Ohio 进程（C2: 3684436/3684439/3684453/3684454, L2: 3666539），收集实际心跳与元数据，保存 raw JSON + UTC + SHA。
+- [x] **任务 2**：实现 `bot/liq_wsnet/traffic_monitor.py` 监控快照工具，支持 T8 日志解析、市场隔离（0xaa586d26）、借款 APR 与 utilization 抽取、6 小时真实清算统计及有界定期快照接口。
+- [x] **任务 3**：执行一次真实快照，生成小尺寸 JSON 快照结果，记录原始文件路径与 SHA256。
+- [x] **任务 4**：针对坏行、缺失字段、市场隔离和时间窗口边界编写自动化测试并运行，展示实际测试结果。
+- [x] **任务 5**：提交分支，生成 `ops/t2/liq/T001/r007-monitor-REPORT.md`（≤40 行中文规范报告）。
+
+---
+
+现在开始推进任务 1。
+已完成有边界只读数据监控脚本任务与健康审计，并已提交到分支 `liq/r007-monitor`。以下为 5 项任务的具体执行结果与审计证据：
+
+---
+
+### 1. 进程健康与环境只读核对
+- **Mac 本地进程**：
+  - 原 T8 源 PID `24301`：**alive**（`t8_shadow.py`，heartbeat loops: 182，t: 1791551390）
+  - 镜像 PID `92879` 与监督 PID `92878`：**alive**（`mirror_t8_inputs.sh` 持续同步）
+- **Ohio 远端进程**（只读 SSH `ubuntu@3.18.104.246`，无重启/无中断）：
+  - C2 四 PID：`3684436` (timeout)、`3684439` (observe_6h)、`3684453` (adapter)、`3684454` (timer cli) 均 **alive**
+  - C2 运行状态：`source_fresh=true`，`clock_observation_count=1512`（LEARNED），`broadcasts=0`，`events_seen=14`（仅计划预测，真实事件为 0）
+  - L2 PID：`3666539` **alive**（loops_completed: 78，429 次数: 0，disk_guard_tripped: false）
+- **健康巡检原始数据归档**：
+  - 路径：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r007-health-raw-20261009T1309Z.json`
+  - 观察时间：`2026-10-09T13:08:55.243251+00:00`
+  - SHA256：`b5ac659995166038b23f98ca2e2945f5cf89881dee60135f9a71930f83c87109`
+
+---
+
+### 2. wsNET 流量监测快照工具实现
+在 [bot/liq_wsnet/traffic_monitor.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/bot/liq_wsnet/traffic_monitor.py) 实现：
+- **纯本地只读解析**：禁止 RPC、websocket feed，不读取私钥与 token。
+- **市场精确隔离**：核对目标市场前缀 `0xaa586d26`（全称 `0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589` wsNET/USDG），严格排除 PONS 及非目标市场。
+- **指标明确定义**：
+  - `borrow_apr`: 来源于借贷利率模型每秒利率折算年化 APR（`rate / 1e18 * 31536000`）。
+  - `utilization`: 来源于 Morpho 市场资金利用率（`totalBorrowAssets / totalSupplyAssets`）。
+  - `actual_liquidations_6h`: 严格统计 6 小时窗口内真实链上 `Liquidate` 事件，排除任何预测计划或模拟计数。
+  - 数据缺口自动降级并标记 `UNKNOWN`，不造数据。
+- **支持 6 小时有界轮巡**：支持 `--watch`、`--interval`、`--max-iterations`、`--duration` 显式截止，默认单次快照模式，不留后台长进程。
+
+---
+
+### 3. 真实快照执行结果
+当前执行单次真实快照，输出已保存至 [ops/t2/liq/T001/wsnet-traffic-snapshot.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/ops/t2/liq/T001/wsnet-traffic-snapshot.json)（小尺寸 2155 字节）：
+- **快照时间**：`2026-10-09T13:10:56+00:00`
+- **目标市场**：`0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589`（wsNET/USDG）
+- **最近 6 小时真实清算笔数**：`0` 笔（`actual_liquidations_6h: 0`）
+- **资金利用率 (utilization)**：`0.9229`（`92.29%`）
+- **借款年化 APR (borrow_apr)**：`0.7240`（`72.40%`）
+- **来源观察时间与延迟**：`2026-10-09T13:10:40+00:00`（区块 `84180926`，age: `16` 秒）
+- **原始来源文件与 SHA256**：
+  - `predictions.jsonl`: `7465548b0d9360b7d2289be509a5e1d4bba1dee3cc2e522eb97528590eeb8baf`（320487 字节）
+  - `heartbeat.json`: `7fe44764b62155529f2aa7b1f2744a5dc661b1de63abfacc2d5275f289311e59`（91 字节）
+  - `events.jsonl`: 0 字节（暂无新真实清算事件产生）
+  - `all_ws_events.json`: `079f9093d7a1afe24a79abe11b289c3ebb474614037987b1827e50968a811f56`（52476 字节）
+  - 快照产物 SHA256：`7ded120fe9270dfa397041f6cfcea3a5167ace2b8a39f70b6e466b0ad5d665eb`
+
+---
+
+### 4. 自动化测试原文
+在 [tests/test_wsnet_traffic_monitor.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/tests/test_wsnet_traffic_monitor.py) 编写 5 组针对性测试（坏行容错、字段缺失优雅降级为 UNKNOWN、PONS/ws 市场严格隔离、6 小时窗口边界与真实清算过滤、完整快照集成）。
+
+**测试命令与实际输出**：
+```
+$ pytest tests/test_wsnet_traffic_monitor.py -v -s
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 5 items
+
+tests/test_wsnet_traffic_monitor.py::test_malformed_lines_and_partial_writes PASSED
+tests/test_wsnet_traffic_monitor.py::test_missing_fields_graceful_degradation PASSED
+tests/test_wsnet_traffic_monitor.py::test_market_isolation PASSED
+tests/test_wsnet_traffic_monitor.py::test_window_boundary_and_real_liquidation_filter PASSED
+tests/test_wsnet_traffic_monitor.py::test_full_snapshot_healthy_and_incomplete PASSED
+
+============================== 5 passed in 0.02s ===============================
+```
+
+---
+
+### 5. 分支提交与中文报告
+- **分支提交**：
+  - 分支：`liq/r007-monitor`
+  - Commit SHA：`862d7e305a43733182ae8a015f92bafc56bf39ad`
+  - Git Status：干净（`nothing to commit, working tree clean`）
+- **报告文件**：
+  - 路径：[ops/t2/liq/T001/r007-monitor-REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/ops/t2/liq/T001/r007-monitor-REPORT.md)
+  - 行数：28 行（严格满足 `≤40` 行）
+  - 已注明本报告仅反映只读健康检查与监测工具状态，**非 C2 最终验收 PASS**。L1 优先，L2 仅巡检健康，无任何重启。真实事件到达时间与最终部署时间保持为 `UNKNOWN`。

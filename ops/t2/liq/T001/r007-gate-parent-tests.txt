@@ -1,0 +1,6 @@
+$ python3 -m pytest -q -p no:cacheprovider tests/test_liq_wsnet_continuous_runner.py::test_r007_latest_empty_prediction_cancels_and_releases_prepared tests/test_liq_wsnet_continuous_runner.py::test_r007_only_prearmed_attempt_finishes_through_approved_due_plus_250ms
+..                                                                       [100%]
+2 passed in 0.19s
+exit_code=0
+worktree=wt-liq-r007-gate
+code_sha=27164212af1607d03236f5f16892d26d64dae6f5

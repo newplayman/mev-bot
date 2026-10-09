@@ -1,0 +1,28 @@
+[DONE] R-007 wsNET 流量监测与健康核验第2次交付报告（非 C2 最终 PASS）
+
+1. 核心修订与结论纠正
+- 彻底纠正初版“最近6h真实清算0笔”错误结论：因本地 events.jsonl 缺失/为空，本地日志窗观测数为 0（[observed_count](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/ops/t2/liq/T001/wsnet-traffic-snapshot.json#L25)=0），全窗真实链上清算总数判定为 UNKNOWN，状态为 PARTIAL_EVENTS_UNKNOWN。
+- T8 heartbeat 仅证明采集轮询存活，不证明全窗链上事件完整覆盖；保留旧 C2 失鲜记录（historical_quote_fresh: false）。
+- 严格隔离目标市场完整哈希（[TARGET_MARKET_ID](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/bot/liq_wsnet/traffic_monitor.py#L20)=0xaa586d26...589），废止 prefix 匹配；aux 缺 market 拒绝；按真实 T8 Liquidate 结构与 (txhash, log_index) 去重。
+- 拒绝 bool/NaN/Inf/未来时间戳（不将 future 变 0）；实现有界重试稳定读取，快照 source SHA256 与读取内容完全绑定。
+
+2. 真实流量快照数据（执行时间：2026-10-09T13:20:29Z）
+- 目标市场：0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589 (wsNET/USDG, chain 4663)
+- 借款年化 APR (borrow_apr)：0.7240（72.40%，定义：rate / 1e18 * 31536000）
+- 资金利用率 (utilization)：0.9229（92.29%，定义：totalBorrowAssets / totalSupplyAssets）
+- 本地日志观测数：0 笔；全窗链上真实清算总数：UNKNOWN（覆盖状态：SOURCE_MISSING，gaps 明确记录缺口）
+- 来源观察时间：2026-10-09T13:17:38+00:00（区块 84185009，age: 171s）
+
+3. 证据路径与 SHA256
+- 独立健康巡检 raw：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq-r007-health-raw-20261009T1309Z.json`
+  (核验 SHA: `b5ac659995166038b23f98ca2e2945f5cf89881dee60135f9a71930f83c87109`，UTC: 2026-10-09T13:08:55.243251+00:00)
+- 外置真实快照副本：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-wsnet-snapshot-20261009.json`
+- 外置反例测试输出：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-pytest-output-20261009.txt`（9 passed in 0.02s）
+- 库内快照：[wsnet-traffic-snapshot.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/ops/t2/liq/T001/wsnet-traffic-snapshot.json)
+- 报告文档：[r007-monitor-REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/ops/t2/liq/T001/r007-monitor-REPORT.md)
+- 监控工具：[traffic_monitor.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/bot/liq_wsnet/traffic_monitor.py)
+- 测试套件：[test_wsnet_traffic_monitor.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor/tests/test_wsnet_traffic_monitor.py)
+
+4. Git 状态与局限性 (Limitations)
+- 分支与新 SHA：`liq/r007-monitor` @ `d085595b84f95e9ac365026581f98a36e405b8e7`，工作树 clean，未动共享主树。
+- 局限性说明：本地当前未采集到最近 6h events.jsonl，全窗真实链上清算需等待独立链上索引或历史日志补全，不能判定链上 0 笔；本交付非 C2 最终 PASS，待独立审查人 r007_review 交叉审核。

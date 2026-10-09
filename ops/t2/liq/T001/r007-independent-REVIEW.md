@@ -1,0 +1,20 @@
+[BLOCKED] T001/R007 独立验收：Gate PASS；Monitor 第二次 REJECT，等独立作者修订
+- Gate冻结代码SHA `27164212af1607d03236f5f16892d26d64dae6f5` 存在；报告提交 `075c23646a227ac5cc820e0fe57e906e2b7c4cbb` 后工作树clean。
+- T8实样字段核对：market/t/S0/usd_flip_at_S0/top[u,T,kind]存在；S0门正usd_flip且T=S0，漂移T未来≤600s；过期/坏字段闭门。
+- source按完整market分状态、event_id含market；双市场同borrower/T*反例通过，另一市场flip不能激活/覆盖wsNET信号。
+- preflight与签名前重验条件；只允许已prepared候选在审批attempt_plan最大due offset+250ms内完成；新空prediction即撤销。
+- opener前取消走`network_attempted=false`并释放未发reserve/nonce；opener后传输失败标UNKNOWN且锁住attempt/nonce；STOP/clock/quote/route/预算逻辑未改，runtime/合约冻结未改。
+- 独立抽测7项通过：R007边界、prepared撤销、before-preflight闭门、approved due+250ms、pre-send零I/O取消、owned reservation释放、opener后UNKNOWN锁定；`7 passed in 0.26s`，均mock RPC。
+- 抽测stdout SHA256 `0b4ee79f9bf46eb04f8e667bed861f3912ac537a49fd8b21aea15f7f49430f1a`：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-gate-independent-tests-20261009.txt`。
+- 独立边界raw SHA `f70cd1202b4c04f9f634eefc20c6f402a9fd536a672df3ecd2c360e89f670adb`；双市场raw SHA `718c18c14dbc0a4c7aff0f24edabdf30fd48fb31cef4484847b47d77c4b1a587`，均在`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/`。
+- Gate结论PASS；无真实RPC、SSH、token/key、真实发送或部署。
+- Monitor第二版SHA `d085595b84f95e9ac365026581f98a36e405b8e7`，树clean；自带9测试PASS，但独立审计发现3项反例，不能合入/宣称全窗总数。
+- 真实`tools/onchain_research/t8_shadow.py`事件行含block/ts/tx/txIndex/market/caller/borrower/repaid/seized/bad；txIndex来自transactionIndex，不是logIndex，文件没有logIndex。
+- 反例1：同tx、同txIndex、不同borrower两条Liquidate行被去重成1；不可把txIndex冒充logIndex，缺logIndex应按事件身份fingerprint区分或UNKNOWN。
+- 反例2：仅窗前一条旧事件加一条窗内记录即被标FULL_COVERAGE、actual=1；T8 heartbeat无扫描区块/连续coverage证明，旧事件不能证明全窗已扫，应UNKNOWN。
+- 反例3：901s旧util/APR仍返回数值且整体status仍PARTIAL_EVENTS_UNKNOWN；过期指标须明确STALE/UNKNOWN，不能伪装当前快照。
+- watch实跑`--watch --interval 1 --max-iterations 2`仅产1个snapshot：`--once store_true default=True`使once_mode恒真，需修正为真正有界多轮。
+- 反例stdout SHA256 `8b44da1a93d7b785cbf57e934017c5959134a8164793a338cab63c68575038d7`：`/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-monitor-v2-independent-boundaries-20261009.txt`。
+- Monitor独立测试原文`9 passed in 0.01s`；测试未覆盖上述边界，不能抵消反例。实际health raw仅能证明本地events缺失/观察0、全窗链上数UNKNOWN。
+- 初版反例stdout SHA `0c8b12c7f2738cc5a70513e3ff21e66fb348e7cece8caa8524498a85b49fd094`；Gate及其独立测试/边界证据见本报告以上条目。
+- 无RPC/feed、真实token/key、SSH、资金或发送操作；主树仅本独立报告由本审查写入。

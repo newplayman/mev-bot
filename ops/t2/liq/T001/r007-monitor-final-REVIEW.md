@@ -1,0 +1,11 @@
+[DONE] PASS | freeze SHA `6f7901aad591558b18e732c243821ca6d3dd7df7` | watch stdout `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-monitor-fix/independent-review-watch.stdout.txt` SHA256 `e46a7096bd970963e7671c18aee1c4188f95f26292d1c72d9a221967f9770505`
+- 冻结提交与 branch `liq/r007-monitor-fix` 核验一致，`git status --short --branch` 仅显示分支，无未提交改动。
+- T8 `events()` 实际字段为 block/ts/tx/txIndex/market/caller/borrower/repaid/seized/bad；没有 logIndex，txIndex 是 transactionIndex。
+- 独立3项：同 tx/txIndex 不同 borrower 分开计数；同指纹重复报告 identity ambiguity；窗前旧行不证明全窗 coverage。`3 passed in 0.01s`，stdout SHA256 `e0a6ea218ea5d725ce7272da8d68d45a029e489423e03af6960c7bff0f7fe414`。
+- 指标抽测 finite/bool/NaN/Inf、future、901s stale/asof：`3 passed in 0.01s`，stdout同上 SHA。
+- 外置控制源修改后预测源 hash 随内容变化；摘要 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r007-monitor-fix/independent-review-hash-binding.txt` SHA256 `b2dc3a04b5fc094e8a5efb2e1ae6a8d8e94b231c04ab709df881e8dd95f50e88`。
+- 支持入口 `python3 -m bot.liq_wsnet.traffic_monitor --watch --interval 1 --max-iterations 2` 实跑2快照；两条均为 `SOURCE_MISSING`、实际全窗计数 `UNKNOWN`。JSONL SHA256 `4121f1b7d88956a1b42107f93a197c46905cfd794f7bc0c3ebc710d48dc32a21`。
+- 作者13项测试原 stdout 文件 SHA256 与 fix REPORT 一致：`8d34dce37c27a3c4769b56bc43d98ab45ce99d5cdba361ac49363da850458329`；外置真实快照/health raw 均存在且 SHA 与报告一致。
+- 合入 patch 仅含 `traffic_monitor.py`、`tests/test_wsnet_traffic_monitor.py`、`r007-monitor-fix-REPORT.md`；不含旧 monitor report 或快照交付夹带。
+- 监控实现验收 PASS；本地 events 缺失且无逐块扫描证明，实际全窗链上数仍 UNKNOWN；不得表述为 C2 通过。
+- 全程只读本地文件与 mock/临时样例；无 RPC、SSH、token/key、feed、交易或 `~/rh` 操作。

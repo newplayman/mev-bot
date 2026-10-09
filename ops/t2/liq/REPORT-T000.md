@@ -1,19 +1,23 @@
-[DONE] T-000 接手对账完成；按用户本轮要求停止等待。
+[DONE] T-000 接手对账刷新完成；停止等待 INBOX 指令。
 
-- 分支：`claude/onchain-arbitrage-research-b5afe3`；tip `2894abdf30bb682db739b96084a6c1ef51c630fa`。
-- 初始 git status：仅 `?? ops/t2/liq/SESSION_ID`；保留原状，未改代码、未提交。
-- 影子 PID 24301 存活（SN，运行 48:48）；heartbeat `loops=23, pid=24301`。
-- 心跳最新时间：2026-10-09 07:45:35Z；核对时间 07:47:22Z，相差 107 秒；仅此快照，不宣称持续健康。
-- Ohio SSH exit 0：`ip-172-31-33-161`；uptime 13 days, 14:06；load 0.00/0.00/0.00；远端仅 hostname、uptime。
-- Foundry：forge 1.7.1，SHA `4072e48705af9d93e3c0f6e29e93b5e9a40caed8`，dist。
-- 实际命令与输出：`ops/t2/liq/T000-EVIDENCE.md`。
-- 已读本线协议、角色卡、两份规格与所引研究的结论/指定章节；通用协议亦已核对。
-- L1：T8 支持 TWAP 定时/漂移预测，最终仍是首块排序竞争；我方可获份额 UNKNOWN，NET 衰退与预言机 revert 风险未消除。
-- L2：T9 的 37 REAL 簇仅理论报价；22.64h 样本约 $0.34–1.17/h，未验证成交；排除 NET V2 5% 税伪影，不外推。
-- T5 的现货定价描述已被 T8 TWAP 深潜细化；L1 须在 fork 实测税、解包与 V4 深度。
-- L1 拆 5 项、L2 拆 3 项，执行器及理由见 `TASKS.md`；均排队，未派发。
-- 后续限流采用本线协议更严的合计 ≤2 rps；禁止官方 feed 直连；不读取私钥、不访问 ~/rh。
-- 未运行构建/全量测试；共享 cargo-target-liq 尚不存在；TMPDIR 在外置盘。
-- INBOX 已含 T-001；本轮用户要求“然后停下等待”优先，故不自动启动，等待用户恢复并重新核对最新 INBOX。
-- 待用户执行：本接手任务无；后续真实部署、充值、实盘启动必须先零发送彩排并由用户执行。
-- 状态板：`ops/STATUS_BOARD_LIQ_CN.md` 追加 T-000 里程碑。
+- 本次核对：2026-10-09 13:01Z；T2_NAME=liq。
+- 已读本线 PROTOCOL、ROLE、最新 HANDOFF_20261009T1204Z.md；通用 artifacts 协议已核对，本线角色卡在当前工作树。
+- 分支 claude/onchain-arbitrage-research-b5afe3；tip 27723e52d1b82f69398bdbf2a6c0e9ffb4b2cdd0。
+- 初始 git status 仅 M ops/t2/liq/SESSION_ID；保留未改，未提交、未改代码。
+- ps 实核 PID24301=SN（06:02:26）、镜像92879=S（01:26:11），均存活。
+- heartbeat 原值 t=1791550700、loops=177、pid=24301，即12:58:20Z；13:01:00Z检查时超过60s，心跳新鲜性不通过，不据存活宣称持续健康。
+- Ohio SSH exit0：ip-172-31-33-161；13:01:03 uptime13 days19:19，load0.17/0.13/0.10；远端仅hostname、uptime。
+- forge1.7.1，SHA4072e48705af9d93e3c0f6e29e93b5e9a40caed8，dist。
+- 实际命令/输出见 T000-EVIDENCE.md 本次追加段；原07:47Z证据保留。
+- 已读两份SPEC所引T8/T5/T9/T6结论及指定章节；T8细化TWAP跳变/漂移，首块排序优势仍UNKNOWN，市场衰退风险持续。
+- T9慢桶仅历史理论报价、未经成交验证，不外推收益；NET V2税伪影须排除。
+- TASKS.md已有L1七项、L2三项，保留执行器/理由/升级证据；追加本次接手检查点，不重派已完成任务。
+- C1：交接及R005记载5/5通过、50k豁免；本轮未复跑，不改变冻结runtime。
+- C2：交接记载window4起10:37:16Z、最早16:37:16Z；本轮未查远端PID/事件数，当前状态UNKNOWN。
+- C3：交接记载离线软件已交、生产NOT_READY；本轮无放行或启动。
+- 最新INBOX裁决R-007（12:50Z）：不足3真实事件可用≥5历史事件时序零发送回放替代；本轮只记录，未执行。
+- wsNET流量监测：R007记载06:58Z后0清算、利用率0.92/APR73%；这是一级历史快照，本次未复核，当前值UNKNOWN。
+- L2：交接记载12h窗09:06:30Z→21:06:30Z；本轮不变更进程，远端当前状态UNKNOWN。
+- 未运行构建/全套测试；TMPDIR外置盘，后续构建显式设置共享cargo-target-liq。
+- 待批/待用户执行：无。本轮未派三级、未访问RPC/feed、未变更远端进程。
+- 本轮用户要求停止等待优先于旧继续指令；状态板追加本次里程碑后停止。

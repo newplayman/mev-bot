@@ -1,0 +1,1 @@
+agy-task started pid=20040 wt=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r007-monitor log=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/r007-monitor-agy.log

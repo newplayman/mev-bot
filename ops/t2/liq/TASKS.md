@@ -57,3 +57,24 @@ C2失败2证据 REPORT-T001-C2-REJECT2.md + T001/timer-timing-review-REPORT.md�
 | L1-R004-SEND | luna high writer+独立high review | liq/r004-official-send-fix | 已验收合入1455f1ba | 模块19/独立2/父2 PASS，旧generic误route 0opener拒绝，未真钱发送 |
 
 12:15Z 一级本会话明确R006：后续允许本任务独立工作树内自建文件完整Delete+Add重写且diff可审计，不判违规/弃成果；任务外文件、原始数据、分支/工作树删除与rm-rf仍禁止。已同步writer/reviewer。
+
+2026-10-09 13:02Z T000接手刷新：既有L1七项/L2三项执行器和理由保留，不重派；C1按R005通过，C2等待窗口且R007已改替代验收标准，C3生产NOT_READY；当前远端状态未复核。用户本轮明确停止等待，下一检查点为新的INBOX指令。详见REPORT-T000.md。
+
+| R007-C2-REPLAY | ≥5真实历史事件时序零发送替代验收 | luna-high | 复杂时序/发送前安全；本线协议允许 | liq/r007-timing | 13:03Z已派新三级r007_timing；下一检查点来源因果性与真实输出 |
+| R007-CONDITIONAL | 只有S0翻转或未来10分钟漂移才允许尝试 | luna-high | 资金发送门/并发复验；本线协议允许 | liq/r007-gate | 13:03Z已派新三级r007_gate；下一检查点实际入口及fail-closed测试 |
+| R007-FLOW | 六小时wsNET流量快照及C2/L2实际健康 | agy flash | 有边界数据脚本/只读检查，标准agy-task | liq/r007-monitor | 13:04Z准备派发；spec=T001/R007-MONITOR-SPEC.md，log=T001/r007-monitor-agy.log |
+
+13:01Z一级本会话明确恢复T001且执行R007，覆盖T000停止等待。L1优先，C2原window4保持；C1已通过不重跑，C3仍生产NOT_READY。R007历史回放不能替代六小时运行证明，真实流量不够以UNKNOWN记录。
+
+13:07Z R007-C2-REPLAY：已父核SHA2eac1185与clean、缺证报告/2定向测试原文；继续同任务授权rh_pocket公共归档≤0.1rps、≤185请求、无重试、429停，总本线预算≤1.9rps。新报告不是替代验收PASS；实际重建/签名前路径仍待交付。
+
+13:15Z R007-FLOW失败1：862d7e初版独立真实反例prefix_spoof=1/duplicate_logs=2/missing和坏源回0无gap/unbound_aux=1/nonfinite崩溃；证据原log=T001/r007-monitor-agy.log，独立审查r007_review，初报告wt-liq-r007-monitor/ops/t2/liq/T001/r007-monitor-REPORT.md；修spec=T001/R007-MONITOR-FIX-SPEC.md，同级agy第2次返修。健康raw可用，代码/全窗0结论不合入。
+
+13:21Z R007-CONDITIONAL：27164212与报告075c已父验并cherry-pick d064426d/d75ba582；作者102/独立7/父抽2PASS，边界与双市场raw存在，见T001/r007-independent-REVIEW.md。R007-C2-REPLAY继续补数，R007-FLOW第二次agy继续，生产NOT_READY。
+
+R007-FLOW失败2：d085595b冻结第二版独立验收发现txIndex冒logIndex（同tx不同Liquidate误去重）、早期事件冒FULL_COVERAGE、--watch永远once；证据T001/r007-monitor-agy-fix.log+T001/r007-independent-REVIEW.md，按两次失败规则升级新luna-high，待独立工作树修正。
+| R007-WINDOW | C2有界监督/16:38收尾实际auditor | luna-high | 复杂时序/clock签名证据；只读Ohio文件，不新RPC | liq/r007-window | 已派新三级r007_window_audit，当前健康检查→16:45Z硬截止报告 |
+
+2026-10-09 13:33Z R007-FLOW最终：agy两败升级新luna-high6f7901a，作者13/独立6+短watch/父2PASS，补丁sha1c3fda90仅三新文件合10c28a49；次任务有界两次6h本地watch由window三级启动，记录流量asof，不能推完整链计数。
+
+R007回放预算更新：实际最多260/.1rps/429停，支持五笔完整独立重建而不回用旧已废预测。C2监督父实核PID26456/session17578；流量watch父实核27887/session74810，首13:33:57Z、下次19:33:57Z，最多2次/21:10Z截止；见window分支0777c157的session证据。
