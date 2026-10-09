@@ -305,3 +305,113 @@ def test_anti_fraud_rules_and_reversibility():
     # No subjective hype words without numbers
     assert "优于" not in c_pos and "稳健" not in c_pos and "充裕" not in c_pos
 
+
+def test_chain_id_query_failure_no_mismatch_tag():
+    """Verify that when chainId query fails (timeout or 429), rejection_reason must NOT state CHAIN_ID_MISMATCH."""
+    def mock_timeout_execute(url, method, params, alias, pacer=None, timeout_s=10.0, target_rps=2.0):
+        return {
+            "alias": alias, "method": method, "start_utc": "2026-10-09T14:00:00Z",
+            "request": {"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+            "status_code": 0, "latency_ms": 10000, "response_bytes_len": 0,
+            "response_sha256": None, "response_json": None,
+            "error_class": "URLError", "error_message": "<urlopen error timed out>",
+            "end_utc": "2026-10-09T14:00:10Z", "raw_response_str": None,
+        }
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        with patch("tools.onchain_research.gen_rg06_probe.execute_single_rpc_request", side_effect=mock_timeout_execute):
+            summary = evaluate_endpoint_capabilities(
+                alias="rh_mock_timeout",
+                url="https://mock.timeout.test",
+                pacer=None,
+                output_raw_dir=tmp_dir,
+            )
+
+    assert summary["chain_id_verified"] is False
+    assert summary["chain_id_observed"] is None
+    assert summary["status"] == "REJECTED"
+    # Crucial assertion: unseen chainId cannot assert mismatch
+    assert "CHAIN_ID_MISMATCH" not in summary["rejection_reason"]
+    assert "CHAIN_ID_QUERY_FAILED" in summary["rejection_reason"]
+
+
+def test_raw_telemetry_reconciliation_table():
+    """Offline reconciliation test verifying frozen raw telemetry files and SHA integrity."""
+    import hashlib
+
+    raw_dir = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rg06"
+    nodeflare_raw = os.path.join(raw_dir, "probe_raw_rh_nodeflare.json")
+    routeme_raw = os.path.join(raw_dir, "probe_raw_rh_routeme.json")
+    summary_raw = os.path.join(raw_dir, "rg06_probe_summary.json")
+
+    # 1. File existence
+    assert os.path.exists(nodeflare_raw), f"Missing {nodeflare_raw}"
+    assert os.path.exists(routeme_raw), f"Missing {routeme_raw}"
+    assert os.path.exists(summary_raw), f"Missing {summary_raw}"
+
+    # 2. File whole-bytes SHA256 integrity
+    def file_sha256(path: str) -> str:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+
+    nodeflare_file_sha = file_sha256(nodeflare_raw)
+    routeme_file_sha = file_sha256(routeme_raw)
+    summary_file_sha = file_sha256(summary_raw)
+
+    assert nodeflare_file_sha == "93260ba2c96869d99ffd1305a691960a61d9440137eacda9628c747b91087777"
+    assert routeme_file_sha == "f5d8b1084c5531833672a397b604f01d67cd443ef25b42aa4cf2ea655e1e9933"
+    assert summary_file_sha == "0b95816d0642f9cae1091490393d88d44095ae28bc79a67ef02830a433dc0719"
+
+    # 3. Read and reconcile telemetry fields
+    with open(nodeflare_raw, "r", encoding="utf-8") as f:
+        data_nodeflare = json.load(f)
+    with open(routeme_raw, "r", encoding="utf-8") as f:
+        data_routeme = json.load(f)
+
+    # Self-reference embedded hash is NOT file whole-bytes hash
+    assert data_nodeflare["raw_file_sha256"] != nodeflare_file_sha
+    assert data_routeme["raw_file_sha256"] != routeme_file_sha
+
+    # Exactly 1 request each
+    assert data_nodeflare["total_requests"] == 1
+    assert data_routeme["total_requests"] == 1
+    assert len(data_nodeflare["telemetry_requests"]) == 1
+    assert len(data_routeme["telemetry_requests"]) == 1
+    assert data_nodeflare["telemetry_requests"][0]["method"] == "eth_chainId"
+    assert data_routeme["telemetry_requests"][0]["method"] == "eth_chainId"
+
+    # Telemetry latency check: routeme is strictly 488ms (not 3021ms)
+    assert data_routeme["telemetry_requests"][0]["latency_ms"] == 488
+    assert data_nodeflare["telemetry_requests"][0]["latency_ms"] == 10020
+
+    # Response bytes SHA check
+    assert data_nodeflare["telemetry_requests"][0]["response_sha256"] is None
+    assert data_routeme["telemetry_requests"][0]["response_sha256"] == (
+        "9926889e7012d39c9313b7f767f6d45deb0bb1f4e8728b90a7b0d050b03b4c15"
+    )
+    assert data_routeme["telemetry_requests"][0]["response_bytes_len"] == 198
+
+    # Capabilities: unprobed / degenerate (not 0, not confirmed capable)
+    assert data_nodeflare["capabilities"]["head_state"] is False
+    assert data_routeme["capabilities"]["head_state"] is False
+
+    # 4. rh_rpc_pool.json integrity check
+    pool_file = os.path.join(REPO_ROOT, "tools", "onchain_research", "rh_rpc_pool.json")
+    with open(pool_file, "r", encoding="utf-8") as f:
+        pool = json.load(f)
+
+    # Existing endpoints cap/rps/Alchemy unchanged
+    pocket = next(ep for ep in pool["endpoints"] if ep["alias"] == "rh_pocket")
+    assert pocket["rps"] == 2.0 and pocket["enabled"] is True
+    alchemy = next(ep for ep in pool["endpoints"] if ep["alias"] == "rh_alchemy_lastresort")
+    assert alchemy["tier"] == 2 and alchemy["enabled"] is False and alchemy["priority"] == 100
+
+    # Rejection reasons clean
+    rej_nodeflare = next(r for r in pool["rejected_candidates"] if "nodeflare" in r["url"])
+    rej_routeme = next(r for r in pool["rejected_candidates"] if "routeme" in r["url"])
+    assert "CHAIN_ID_MISMATCH" not in rej_nodeflare["reason"]
+    assert "CHAIN_ID_MISMATCH" not in rej_routeme["reason"]
+    assert "timeout" in rej_nodeflare["reason"]
+    assert "429" in rej_routeme["reason"]
+
+

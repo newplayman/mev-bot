@@ -290,7 +290,7 @@ def evaluate_endpoint_capabilities(
             err_details = req_chain.get("error_class") or "NO_RESULT"
             if req_chain.get("error_message"):
                 err_details += f" ({req_chain.get('error_message')})"
-            summary["rejection_reason"] = f"CHAIN_ID_QUERY_FAILED: {err_details} (CHAIN_ID_MISMATCH)"
+            summary["rejection_reason"] = f"CHAIN_ID_QUERY_FAILED: {err_details}"
         else:
             summary["rejection_reason"] = f"CHAIN_ID_MISMATCH_EXPECTED_{TARGET_CHAIN_ID_HEX}_GOT_{chain_id_val}"
         _save_raw_telemetry(alias, summary, output_raw_dir)
@@ -586,6 +586,10 @@ def update_rpc_pool_json(
         else:
             # Add to rejected_candidates if not already there
             reason_str = rejection_reason or "Verification failed during R-G06 probe"
+            if "HTTPError_429" in reason_str:
+                reason_str = "HTTP 429 Too Many Requests (public rate limit exceeded)"
+            elif "timed out" in reason_str or "URLError" in reason_str:
+                reason_str = "Query failed: timeout (SSL handshake timed out)"
             if url not in rejected_urls:
                 existing_rejected.append({
                     "url": url,
