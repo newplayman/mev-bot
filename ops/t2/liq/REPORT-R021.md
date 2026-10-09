@@ -1,0 +1,18 @@
+[DONE] R021 用户预飞包已交付，20min期限内完成；真钱命令另列待一级审，未执行。
+- 包：ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md；配置：同目录r011c-live-config.json，仅凭据路径、动态值UNSET。
+- 作者冻结79a64680573b05797f06f547751dab1dccdf60f4 clean；新独立6edb27b0e053284ba04489b66c366bc6b5a1cc58 clean/PASS。
+- runner固定1bef0802，SHA242c7106eea38d8c57d83be9a6f76a4ebdfea2613b307ee6df2f3dc7402db0fa，未改。
+- pack SHAa4327fd8baa46dca4558343fff4f354ae784336016c2e6346017e34da48d04ff；config SHA3f2a70915252ed3adc8f26e606e60b7a02711c257984273e2c6559cd41f9fda0。
+- checker SHAbd25f18bc44c043028f54b4d0de2d9cb27034c7a9dbfed0fdca6351e3b2c8e18；根合入副本逐SHA核对相符。
+- 三步：Mac复制/核SHA；Ohio现取Coinbase报价+nonce生成配置；timeout120运行preflight-only并硬核输出。
+- dRPC canonical auth none且host独立；EIRA header_file/BR bearer_file/官方none，均按R021配置，key仅路径引用。
+- starting_nonce现取且latest=pending；ETH证据sha256sum字段与raw复核，upper=spot×1.1，fresh≤3600s；不写死202/实际报价。
+- 显式60000 gas cap、margin8000、fee0.05/priority0.001、[5,5,5]、reserve1.2、budget$1；配置预算超限即STOP。
+- 根抽复跑python3 ops/t2/liq/T001/r011c_preflight_offline_check.py：OFFLINE_FAKE_PASS，reserve_usd=0.356400。
+- 上述仅合成ETHUSD3000/bound3300/nonce731；8 fake只读calls，credential/key/sign/send=0，send_support UNKNOWN，非市场数据。
+- 独立过时报价/超预算/nonce mismatch反例STOP；5命令块bash-n通过；T001/R021-PACK-REVIEW.md。
+- 用户预飞会读取API credential引用，不读probe_key；路由identity PASS不证明发送能力；fake命中凭据路径立即拒读。
+- 待审真钱命令在包最后：timeout900+固定跨run journal+unique task-run-id；只限一级审预飞输出后用户亲自执行。
+- R020 receipt-gas不合法会锁nonce需人工对账；timeout/UNKNOWN保留journal，不自动重试/换nonce/清账。
+- 本轮未执行用户命令、未访问任何真实端点或凭据、未做真实签名/发送；C2/L1仍冻结。
+- 实际交付UTC：2026-10-09 18:03:39Z；后续：一级审核包并转交用户，现时真钱未授权。

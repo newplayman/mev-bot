@@ -150,3 +150,7 @@ R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery 
 2026-10-09 17:32:02Z R011B磁盘阻塞：独立3feaa3c4 clean，真实gate SSHexit1/root90%/无data，根已读原stdoutTMPDIR/r011b-ohio-df-gate-20261010.txt；0上传/无engine执行，PXX UNKNOWN。不清理、不自行扩权。
 
 2026-10-09 17:35:16Z 本轮监督采样16416/session14848、发布26644/session45618实际存活；代码334cfd4c clean，fake坏源/SSH/schema已根核BLOCKED/UNKNOWN；19:34与21:07自动report+status+notify，21:10硬止，详REPORT-T001-SUPERVISION.md，时点结果尚待产生。
+
+| R021-PREFLIGHT-PACK | 新luna-high r021_preflight_pack | 资金路径用户预飞/待审live命令，用户R021明确包授权；冻结runner不改 | liq/r021-preflight | 进行中 | 2026-10-09 17:56:38Z开始，20min总交付；只offline fake，无真实端点/凭据访问 |
+
+2026-10-09 18:03:39Z R021完成：作者79a64680/独立6edb27b0 clean+PASS，根checker抽验OFFLINE_FAKE_PASS/reserve.356400合成值/凭据key签发全0；包/config/checker+独立report已核SHA合本线。预飞/真钱用户命令未执行，真钱另列待一级审。

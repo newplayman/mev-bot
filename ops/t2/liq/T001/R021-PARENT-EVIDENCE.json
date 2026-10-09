@@ -1,0 +1,24 @@
+{
+  "utc": "2026-10-09 18:03:39Z",
+  "command": "python3 ops/t2/liq/T001/r011c_preflight_offline_check.py",
+  "cwd": "/Volumes/My Passport/Local-Migrations/wt-liq-r021-preflight",
+  "exit_code": 0,
+  "output": {
+    "status": "OFFLINE_FAKE_PASS",
+    "fixture": "SYNTHETIC ONLY; no market quote, nonce, credentials, or network",
+    "reserve_usd": "0.356400",
+    "calls": 8,
+    "key_reads": 0,
+    "credential_reads": 0,
+    "sign_calls": 0,
+    "send_calls": 0,
+    "send_capability": "UNKNOWN"
+  },
+  "copied_hashes_verified": {
+    "R011C-PREFLIGHT-PACK_CN.md": "a4327fd8baa46dca4558343fff4f354ae784336016c2e6346017e34da48d04ff",
+    "r011c-live-config.json": "3f2a70915252ed3adc8f26e606e60b7a02711c257984273e2c6559cd41f9fda0",
+    "r011c_preflight_offline_check.py": "bd25f18bc44c043028f54b4d0de2d9cb27034c7a9dbfed0fdca6351e3b2c8e18",
+    "R021-PACK-REVIEW.md": "5257ea3ae280180cbbd53638246f56ee2055099139b1e5a1c572f7ccb6972d77"
+  },
+  "runner_sha256": "242c7106eea38d8c57d83be9a6f76a4ebdfea2613b307ee6df2f3dc7402db0fa"
+}
