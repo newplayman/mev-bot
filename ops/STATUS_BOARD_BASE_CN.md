@@ -49,3 +49,4 @@
 | t2-base | 2026-10-09T00:23Z | R016官方API90天采集及审计已交，10tx抽核继续 | 3224事件/1841tx/78市场；30d2384，event top5 43.54%；26API begin全成功，2.79MB正式raw | API分页非全链独立完备，历史净利/延迟待证；≤5POST当前价仅作规模代理，OP停止追采 |
 | t2-base | 2026-10-09T00:30Z | [DONE] R016首版已验收交付：Morpho证据不足 | Base90d3224/1841tx、30d2384/1249；10tx12event全符；偿还额现价<$100 n1787，历史净利/延迟unknown | 28API成功+20公共抽核begin含2恢复error，Alchemy0；OP停止追采，延迟留二版，REPORT-R016 |
 | t2-base | 2026-10-09T00:41Z | R017已读并三线开工：小额Morpho是否进入shadow准备 | 4桶各20独立tx费用/DEX、共用小额30仓跨线、历史奖励/分桶竞争 | 06Z；公共优先Alchemy末兜底，2384是event非tx；净利>0且延迟median≥2须有证据，未知不0 |
+| t2-base | 2026-10-09T00:53Z | R017进度：历史毛奖励/分桶竞争完成，80receipt齐 | <$100 historicalgross median$2.00；100–1k$38.66；price有效2108/2384，unknown276；30delay与成本对齐 | BaseV3历史quote已成功代表点；长尾无池/回退与历史state一致性换源继续；06Z首判shadow |

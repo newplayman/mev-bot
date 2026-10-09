@@ -41,3 +41,4 @@
 | T-004 / R017 COSTS | 已派发 | luna-medium / t005_pool | wt-base-T005 / T-004/R017/costs | 2026-10-09T00:41Z | 30min/200begin首检；06Z/1200begin/200MB/3全池失败 | 统一4桶×20distinct tx manifest；80receipt复用优先；Base官方DEX历史规模quote，fee tx一次，未知不0 |
 | T-004 / R017 DELAY | 已派发 | luna-medium / t004_morpho | wt-base-T004 / T-004/R017/delay | 2026-10-09T00:41Z | 30min/300begin先5仓；06Z/2400begin/200MB/3全池失败 | 共用manifest小额30仓，oracle+position+利息/LLTV逐块健康，局部跨线区间不冒称全史首次 |
 | T-004 / R017 REWARDS/COMPETITION | 已派发 | luna-medium / t003b_blockscout | wt-base-T003b / T-004/R017/rewards | 2026-10-09T00:41Z | 30min/10POST首检；06Z/100POST/100MB/3源失败 | 官方历史USD参数先≤8发现；毛奖励与每桶清算者top1/3/小单专注；历史价与currentproxy分离 |
+| T-004 / R017进度 | [DONE] 00:53Z检查点；第二版继续 | luna-medium / 三线原执行器 | REPORT-R017-PROGRESS.md / f16ec531 | 2026-10-09T00:41Z | 80收据已齐，历史quote/30仓跨线与离线审计继续，06Z总报告 | historicalhourly毛奖励/竞争已验；净利/延迟pending，未进shadow |
