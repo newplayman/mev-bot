@@ -10,6 +10,8 @@
 - **新run启动**：PID 49838，start `2026-10-09T14:45:55Z`，deadline `2026-10-10T02:45:55Z`，独立目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/open_filtered_12h_20261009T1445Z`；CLI使用`--duration-seconds 43200 --deadline-utc 2026-10-10T02:45:55Z --quote-fill-hook --max-gap-seconds 10`，未启Alchemy fallback。确认仅一个G008 collector。
 - **首样例**：首个raw `raw_20261009T144557_903Z_200_e031acd7d2.json` SHA256 `e031acd7d2a0a13081112896146071e885399a95d98315a55efcd0d0e1817b10`，body为`{"orders":[]}`；5 polls全HTTP200、0错误；checkpoint `14:46:03.483Z` query_filter含`orderStatus=open`，scope latest_page_count=0、full universe UNKNOWN，valid 4.533s / wall 5.581s。空页是有效观察，不代表机会为零。
 - **空页响应头限制**：headers仅随订单event写出；空页无order events，raw只保留body、checkpoint未保留headers。因此当前Date/Age/ETag/Cache-Control无持久证据，cache freshness UNKNOWN；已获二级指令不为此低影响metadata缺口重启。
+- **首个非空open-filter样例**：2026-10-09T14:47:10Z raw `raw_20261009T144710_466Z_200_dc87774a0f.json` 含order `0x88f15e…bb9590`，event query_filter为open/4663/Dutch_V3/limit50，Date header `Fri, 09 Oct 2026 14:47:11 GMT`；Age/ETag/Cache-Control未返回。该单先后在head 84238066/84238086处仍属exclusive（decay 84238103），随后known-hash query无open filter发现filled，receipt Fill proven且filler匹配exclusive filler；不是public competition。
+- **覆盖解释**：首个空页是有效HTTP200采集；订单样本出现后，open filtered页面与known-hash terminal状态跟踪均有raw/event。单页旧单、更多open订单及未返回范围继续UNKNOWN；Date/Age缓存新鲜度证据不全时也保持UNKNOWN。
 
 ## 2. 离线测试实测输出
 - **独立复核命令**：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_uniswapx_collect.py tests/test_gen_g008_route_quote_fill.py -q`
