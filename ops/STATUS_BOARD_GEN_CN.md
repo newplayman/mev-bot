@@ -85,3 +85,5 @@
 | 2026-10-09T23:10:14Z | t2-gen | [DONE] T-022 G017新agy flash-high32270已派45min离线分析（先核R029原帧/SHA，recv差非真实反应，同帧不当0ms）；G012repair已HTTP502退出，两真实失败后按成本纪律升Luna medium新g012_repair_medium，纯离线40min。研究进行中，REPORT-T022，二级结束不轮询。 |
 
 | 2026-10-09T23:13:48Z | t2-gen | [DONE] T-023 G01231a3a6b5 receipt-audited离线修订已验收导入，2父抽测OK/rawSHA保持；1258logs/616tx、基线差1未解，320估算锚点全部排除，真实延迟/net/执行成本UNKNOWN，低成本待命待补证。G017原预算继续，REPORT-T023。 |
+
+| 2026-10-09T23:31:36Z | t2-gen | [BLOCKED] T-024 G017首验6efe970c未过：RH池部署未证、seq当block、bot重复计数及无依据60ms目标；已agy flash-high78036原预算内修订，23:54Z截止，第2轮最终复审，不新feed/RPC。REPORT-T024。 |

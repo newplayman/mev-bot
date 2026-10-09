@@ -1,0 +1,15 @@
+[BLOCKED] T-024 G017 首轮验收未过，已派原预算内修订
+- 首验提交：6efe970c，wt-gen-g017-reaction / gen/g017-reaction；git status --short 无输出。
+- 文件实际存在于该工作树 gen/g017/result；不是预期独立数据目录，修订要求给绝对路径与 SHA。
+- analyzer.py:41-43 使用 Arbitrum factory/initcode；报告称 Arbitrum。缺 RH 部署/池证据，CREATE2 不能证明实际触同池。
+- analyzer.py:488 把 same_seq 写为 is_same_block，未提供 seq→block 证据；同块比例应 UNKNOWN。
+- 全体后继 actor 进入 bot 统计，重复阈值按 pair 数；多触发配对会虚增单 bot tx 次数。需以 distinct tx 识别重复者。
+- 未见文档声称的实际 tx 去重/同 nonce 抑制；缺每 bot Δseq 分位数。
+- 5+10+15+30=60ms 的第一档目标无测量依据，且不满足 <50ms 档定义；到达差不能证明因果反应或设施。
+- 父抽测：python3 -m unittest tests.test_gen_g017_reaction.TestG017CompetitorReaction.test_pool_vs_router_distinction tests.test_gen_g017_reaction.TestG017CompetitorReaction.test_standard_txhash_independent_vector → Ran 2 tests / OK。
+- 但上述期望复用了相同 hash/CREATE2 实现；同帧/负差测试只本地算术，不能验真上述统计。
+- 处理：第1次实质失败，继续 agy gemini-3.8-flash-high；spec/log=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g017/g017-repair1-{spec.md,agy.log}。
+- 活启动证据：PTY session78036；ps 显示 agy PID18011、PPID18005。Python launcher enforce 原总45min截止 2026-10-09T23:54:00Z。
+- 仅离线、不新RPC/feed；修订独立复审为第2轮，仍不过交一级裁决，不开第3轮。
+- G012 已有31a3a6b5有界验收，净利/真实时延/成本UNKNOWN；G008仍由原单行shell等待，不改watcher。
+- 二级派完结束本轮，等完成通知；首验数字暂不采信、不导入主仓。

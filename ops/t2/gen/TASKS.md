@@ -115,3 +115,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | G012修订升级 | 已派进行中 | gpt-6-luna medium（新成本纪律两败：9d856ed3实质验收拒绝+repair1 22:22 HTTP502，log gen/g018/g012-account-repair1-agy.log） | fresh wt-gen-g022-g012-repair / gen/g022-g012-repair；/root/g012_repair_medium | 离线40min有界；保留旧schema dirty，不新增RPC/采集，完成notify |
 
 2026-10-09T23:13:48Z T-023：G012 Luna-medium31a3a6b5有界离线修订验收并导入4任务文件；原rawSHA保持、父2 unittest OK；1258receipt Liquidate logs vs1257baseline差1尚未核齐，320估算锚点已拒绝、真实反应/net/执行成本UNKNOWN，低成本待命(待补证)。原G012全题非完整census，G017按原45min继续。
+
+2026-10-09T23:31:36Z T-024：G0176efe970c首次实质验收拒绝（未经RH验证factory、same_seq冒充same_block、pair重复数虚增bot、无依据60ms预算）；agy gemini-3.8-flash-high同档修订，session78036/PID18011，gen/g017/g017-repair1-spec.md与agy.log，原截止23:54Z不重置；第2轮最终独立复审仍不通过升级一级裁决。G012既有验收/G008原shell保持。
