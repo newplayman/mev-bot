@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 COMPONENTS = Path(__file__).resolve().parent / "nodeonly_components"
 OWNER_SOURCE = Path(__file__).resolve().parent / "t010_tri_observer.py"
 BRIDGE_SOURCE = Path(__file__).resolve().parent / "t010_live_marker_bridge.py"
-SOURCE_SHA = "5f720d71c99c533bdbcd4d5e86beedb214973ddcf37811dc97ce100d37508b0d"
+SOURCE_SHA = "02efb663fb0386150334f7e3b3b9e909dc8c10c4017bc5c9342a0e443a1dec14"
 HELPER_SHA = "0d4d48e9669a1c943c48fc07fbd29c32f8741f0b213624959c430607e97ecc62"
 APPROVED_COMPONENTS = {
     "nodeonly_health_watch.py": "023e52eb6b0da8002997183a8ef8e1938ba0959a46a3b9c3986c51ae021a4105",

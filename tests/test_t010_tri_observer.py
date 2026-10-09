@@ -57,6 +57,12 @@ from tools.chain_census.t010_tri_observer import (
     ResourceGuardError,
     compute_sha256,
     compute_helper_bundle_sha,
+    TargetConfigError,
+    TargetPoolSpec,
+    TargetRouteSpec,
+    MAX_TARGET_ROUTES,
+    load_and_validate_target_config,
+    validate_target_config_sha,
 )
 
 
@@ -2124,3 +2130,315 @@ def test_gross_opportunity_persistence_does_not_bridge_a_parent_gap(monkeypatch)
     assert result["chain_audit"]["is_continuous"] is False
     assert persistence["adjacent_positive_pair_count"] == 0
     assert [item["longest_consecutive_positive_blocks"] for item in persistence["longest_positive_runs"]] == [1, 1]
+
+
+# ---------------------------------------------------------------------------
+# Multi-Target Route Configuration Tests (TEST_ONLY)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def valid_target_config_dict():
+    """构造一个标准合规的 3-route 目标配置字典"""
+    std_factory = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
+    t0 = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    t1 = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    t2 = "0x61a10e8556bed032ea176330e7f17d6a12a10000"
+
+    route1 = {
+        "route_id": "univ3_consecutive_candidate",
+        "alias": "route_consec",
+        "token_loop": [t0, t1, t2],
+        "pools": [
+            {
+                "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "token0": t1,
+                "token1": t0,
+                "fee": 100,
+                "tick_spacing": 1,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+            {
+                "address": "0x815628e8efaa05ac097aeb72ca2aa434d453df85",
+                "token0": t1,
+                "token1": t2,
+                "fee": 500,
+                "tick_spacing": 10,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+            {
+                "address": "0xd8d602562902ddc5a253f894db006e1f0091ba31",
+                "token0": t0,
+                "token1": t2,
+                "fee": 100,
+                "tick_spacing": 1,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+        ],
+    }
+
+    t3 = "0xcec185eb182c47d1ba1efc84e6959e18cd620be4"
+    route2 = {
+        "route_id": "univ3_top1_freq_candidate",
+        "alias": "route_top1_freq",
+        "token_loop": [t1, t3, t0],
+        "pools": [
+            {
+                "address": "0xd30e44aae604b42a63f6f9a8109fd0408f35b9fb",
+                "token0": t1,
+                "token1": t3,
+                "fee": 3000,
+                "tick_spacing": 60,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+            {
+                "address": "0x9664d869540e9d0a76f12c6623946c6d5d201e09",
+                "token0": t0,
+                "token1": t3,
+                "fee": 500,
+                "tick_spacing": 10,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+            {
+                "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "token0": t1,
+                "token1": t0,
+                "fee": 100,
+                "tick_spacing": 1,
+                "factory": std_factory,
+                "abi_type": "standard_v3",
+            },
+        ],
+    }
+
+    return {
+        "version": "1.0.0",
+        "target_routes": [route1, route2],
+    }
+
+
+def test_target_config_valid_three_token_loop(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证合规的多目标配置文件加载成功，且三 token 连续闭环正确识别"""
+    cfg_file = tmp_path / "valid_targets.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    routes, actual_sha = load_and_validate_target_config(cfg_file)
+    assert len(routes) == 2
+    assert routes[0].route_id == "univ3_consecutive_candidate"
+    assert routes[0].alias == "route_consec"
+    assert len(routes[0].pools) == 3
+    assert len(routes[0].token_loop) == 3
+    assert len(actual_sha) == 64
+
+    # 验证传入匹配的 expected_config_sha 成功
+    routes2, sha2 = load_and_validate_target_config(cfg_file, expected_config_sha=actual_sha)
+    assert sha2 == actual_sha
+
+
+def test_target_config_broken_token_loop_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证代币环路断裂（三池无法闭合）时严格抛出 TOKEN_LOOP_NOT_CLOSED"""
+    # 将第三个池的代币修改为不闭环的代币对 (t1, t2)，导致缺少 (t0, t2) 边
+    t1 = valid_target_config_dict["target_routes"][0]["token_loop"][1]
+    t2 = valid_target_config_dict["target_routes"][0]["token_loop"][2]
+    valid_target_config_dict["target_routes"][0]["pools"][2]["token0"] = t1
+    valid_target_config_dict["target_routes"][0]["pools"][2]["token1"] = t2
+
+    cfg_file = tmp_path / "broken_loop.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TOKEN_LOOP_NOT_CLOSED" in str(exc_info.value)
+
+
+def test_target_config_wrong_token_direction_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证池中包含不属于 token_loop 的代币（错 token）时抛出 INVALID_TOKEN_DIRECTION"""
+    foreign_token = "0x9b23573b156b52565012f5ce02cdf60afbaa70be"
+    valid_target_config_dict["target_routes"][0]["pools"][0]["token0"] = foreign_token
+
+    cfg_file = tmp_path / "wrong_token.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "INVALID_TOKEN_DIRECTION" in str(exc_info.value)
+
+
+def test_target_config_duplicate_pool_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证同一 route 内存在重复 pool 地址时抛出 DUPLICATE_POOL_ADDRESS_IN_ROUTE"""
+    p0_addr = valid_target_config_dict["target_routes"][0]["pools"][0]["address"]
+    valid_target_config_dict["target_routes"][0]["pools"][1]["address"] = p0_addr
+
+    cfg_file = tmp_path / "dup_pool.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "DUPLICATE_POOL_ADDRESS_IN_ROUTE" in str(exc_info.value)
+
+
+def test_target_config_unknown_factory_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证未知或伪造 factory 地址抛出 UNKNOWN_FACTORY"""
+    valid_target_config_dict["target_routes"][0]["pools"][0]["factory"] = "0x1111111111111111111111111111111111111111"
+
+    cfg_file = tmp_path / "unknown_factory.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "UNKNOWN_FACTORY" in str(exc_info.value)
+
+
+def test_target_config_invalid_fee_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证 fee 非整数、为 0、负数或超范围抛出 INVALID_POOL_FEE"""
+    cfg_file = tmp_path / "invalid_fee.json"
+
+    # 测试 fee 为 bool
+    valid_target_config_dict["target_routes"][0]["pools"][0]["fee"] = True
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "INVALID_POOL_FEE" in str(exc_info.value)
+
+    # 测试 fee 为 0
+    valid_target_config_dict["target_routes"][0]["pools"][0]["fee"] = 0
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "INVALID_POOL_FEE" in str(exc_info.value)
+
+    # 测试 fee > 1000000
+    valid_target_config_dict["target_routes"][0]["pools"][0]["fee"] = 1_000_001
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "INVALID_POOL_FEE" in str(exc_info.value)
+
+
+def test_target_config_typed_unsupported_missing_fields(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证缺少必填字段时严格抛出 TYPED_UNSUPPORTED"""
+    cfg_file = tmp_path / "missing_fields.json"
+
+    # 缺少 target_routes
+    cfg_file.write_text(json.dumps({"version": "1.0.0"}), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
+
+    # 缺少 route_id
+    bad_dict = json.loads(json.dumps(valid_target_config_dict))
+    del bad_dict["target_routes"][0]["route_id"]
+    cfg_file.write_text(json.dumps(bad_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
+
+    # 缺少 pool token0
+    bad_dict2 = json.loads(json.dumps(valid_target_config_dict))
+    del bad_dict2["target_routes"][0]["pools"][0]["token0"]
+    cfg_file.write_text(json.dumps(bad_dict2), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "TYPED_UNSUPPORTED" in str(exc_info.value)
+
+
+def test_target_config_route_limit_exceeded_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证超过 3 条 routes (ROUTE_COUNT_OUT_OF_BOUNDS) 严格拒绝"""
+    r1 = valid_target_config_dict["target_routes"][0]
+    # 构造 4 条 routes
+    routes_4 = []
+    for i in range(4):
+        rcopy = json.loads(json.dumps(r1))
+        rcopy["route_id"] = f"route_{i}"
+        rcopy["alias"] = f"alias_{i}"
+        routes_4.append(rcopy)
+
+    cfg_file = tmp_path / "too_many_routes.json"
+    cfg_file.write_text(json.dumps({"target_routes": routes_4}), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "ROUTE_COUNT_OUT_OF_BOUNDS" in str(exc_info.value)
+
+
+def test_target_config_duplicate_alias_or_id_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证 route_id 或 alias 重复碰撞时拒绝"""
+    cfg_file = tmp_path / "dup_id.json"
+    r0 = valid_target_config_dict["target_routes"][0]
+    r1 = valid_target_config_dict["target_routes"][1]
+
+    # 重复 route_id
+    r1["route_id"] = r0["route_id"]
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "DUPLICATE_ROUTE_ID" in str(exc_info.value)
+
+    # alias 碰撞
+    r1["route_id"] = "unique_id_2"
+    r1["alias"] = r0["alias"]
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file)
+    assert "DUPLICATE_ALIAS_OR_ID" in str(exc_info.value)
+
+
+def test_target_config_sha_mismatch_and_mutation_rejected(tmp_path, valid_target_config_dict):
+    """测试 TEST_ONLY: 验证 SHA 不匹配或运行时文件篡改被实时守卫拦截"""
+    cfg_file = tmp_path / "targets.json"
+    cfg_file.write_text(json.dumps(valid_target_config_dict), encoding="utf-8")
+
+    routes, original_sha = load_and_validate_target_config(cfg_file)
+
+    # 错误 SHA 加载拒绝
+    bad_sha = "f" * 64
+    with pytest.raises(TargetConfigError) as exc_info:
+        load_and_validate_target_config(cfg_file, expected_config_sha=bad_sha)
+    assert "TARGET_CONFIG_SHA_MISMATCH" in str(exc_info.value)
+
+    # 篡改文件后 validate_target_config_sha 抛出 ResourceGuardError
+    cfg_file.write_text(json.dumps(valid_target_config_dict) + "\n// modified", encoding="utf-8")
+    with pytest.raises(ResourceGuardError) as exc_info:
+        validate_target_config_sha(cfg_file, original_sha)
+    assert "TARGET_CONFIG_MUTATED_OR_SHA_MISMATCH" in str(exc_info.value)
+
+
+def test_default_triplet_unaffected():
+    """测试 TEST_ONLY: 验证不指定 targets 文件时，默认使用旧单 triplet (RAMSES_TOP1_POOLS) 不变"""
+    # 验证 RAMSES_TOP1_POOLS 结构未被破坏
+    assert len(RAMSES_TOP1_POOLS) == 3
+    assert TOKEN_A in [m["token0"] for m in RAMSES_TOP1_POOLS.values()]
+    assert TOKEN_B in [m["token1"] for m in RAMSES_TOP1_POOLS.values()]
+    assert TOKEN_C in [m["token0"] for m in RAMSES_TOP1_POOLS.values()] + [m["token1"] for m in RAMSES_TOP1_POOLS.values()]
+
+
+def test_quote_three_pool_cycle_with_custom_route_spec(mock_pool_states):
+    """测试 TEST_ONLY: 验证 quote_three_pool_cycle 支持传入自定义 TargetRouteSpec 并执行双向有界报价"""
+    # 构造与 mock_pool_states 对应的 TargetRouteSpec
+    p1_addr = "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0"
+    p2_addr = "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3"
+    p3_addr = "0x9b977d504d94cf1efbee30531392545fa55349ab"
+
+    route = TargetRouteSpec(
+        route_id="custom_ramses_route",
+        token_loop=[TOKEN_A, TOKEN_B, TOKEN_C],
+        pools=[
+            TargetPoolSpec(p1_addr, TOKEN_A, TOKEN_B, 10000, 100, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p2_addr, TOKEN_C, TOKEN_B, 10000, 500, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+            TargetPoolSpec(p3_addr, TOKEN_A, TOKEN_C, 10000, 200, "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8", "ramses_uint24"),
+        ],
+    )
+
+    fwd = quote_three_pool_cycle(mock_pool_states, "FORWARD", 1000, route_spec=route)
+    rev = quote_three_pool_cycle(mock_pool_states, "REVERSE", 1000, route_spec=route)
+
+    assert fwd.direction == "FORWARD"
+    assert rev.direction == "REVERSE"
+    assert len(fwd.legs) == 3
+    assert len(rev.legs) == 3
+    assert fwd.status == "SUCCESS"
+    assert rev.status == "SUCCESS"
+

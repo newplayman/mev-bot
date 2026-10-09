@@ -1,0 +1,165 @@
+{
+  "version": "1.0.0",
+  "created_at_utc": "2026-10-09T00:35:00Z",
+  "target_routes": [
+    {
+      "route_id": "univ3_std_consecutive_82390072_82390073",
+      "engineering_priority": 1,
+      "selection_rational": "Only standard V3 triplet candidate with proven consecutive block execution (diff=1, blocks 82390072 and 82390073).",
+      "token_loop": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x61a10e8556bed032ea176330e7f17d6a12a10000"
+      ],
+      "pools": [
+        {
+          "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "fee": 100,
+          "tick_spacing": 1,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0x815628e8efaa05ac097aeb72ca2aa434d453df85",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x61a10e8556bed032ea176330e7f17d6a12a10000",
+          "fee": 500,
+          "tick_spacing": 10,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0xd8d602562902ddc5a253f894db006e1f0091ba31",
+          "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token1": "0x61a10e8556bed032ea176330e7f17d6a12a10000",
+          "fee": 100,
+          "tick_spacing": 1,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        }
+      ],
+      "historical_competitor_coverage": {
+        "tx_count": 8,
+        "block_count": 8,
+        "min_block_diff": 1,
+        "has_consecutive_blocks": true,
+        "consecutive_block_numbers": [
+          82390072,
+          82390073
+        ],
+        "historical_competitor_net_usd_sum": -0.015888,
+        "our_expected_ev": "Unknown",
+        "capture_100_250ms": "CIUnknown"
+      }
+    },
+    {
+      "route_id": "univ3_std_top1_freq_25tx",
+      "engineering_priority": 2,
+      "selection_rational": "Highest historical transaction frequency standard Uniswap V3 triplet (25 txs across 25 blocks).",
+      "token_loop": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "pools": [
+        {
+          "address": "0xd30e44aae604b42a63f6f9a8109fd0408f35b9fb",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+          "fee": 3000,
+          "tick_spacing": 60,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0x9664d869540e9d0a76f12c6623946c6d5d201e09",
+          "token0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "token1": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+          "fee": 500,
+          "tick_spacing": 10,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "fee": 100,
+          "tick_spacing": 1,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        }
+      ],
+      "historical_competitor_coverage": {
+        "tx_count": 25,
+        "block_count": 25,
+        "min_block_diff": 2,
+        "has_consecutive_blocks": false,
+        "consecutive_block_numbers": [],
+        "historical_competitor_net_usd_sum": 1.879102,
+        "our_expected_ev": "Unknown",
+        "capture_100_250ms": "CIUnknown"
+      }
+    },
+    {
+      "route_id": "univ3_std_dense_10tx_gap3",
+      "engineering_priority": 3,
+      "selection_rational": "High density standard V3 triplet (10 txs across 10 blocks, minimum block diff=3).",
+      "token_loop": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "pools": [
+        {
+          "address": "0xc6bcc95043dc48c204bb2d57fb264a10efe0a607",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+          "fee": 500,
+          "tick_spacing": 10,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
+          "token0": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+          "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "fee": 500,
+          "tick_spacing": 10,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        },
+        {
+          "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "fee": 100,
+          "tick_spacing": 1,
+          "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "venue": "uniswap_v3",
+          "abi_type": "standard_v3"
+        }
+      ],
+      "historical_competitor_coverage": {
+        "tx_count": 10,
+        "block_count": 10,
+        "min_block_diff": 3,
+        "has_consecutive_blocks": false,
+        "consecutive_block_numbers": [],
+        "historical_competitor_net_usd_sum": 0.741029,
+        "our_expected_ev": "Unknown",
+        "capture_100_250ms": "CIUnknown"
+      }
+    }
+  ]
+}

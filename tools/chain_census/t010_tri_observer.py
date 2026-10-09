@@ -343,6 +343,259 @@ def counterexample_standard_v3_uint8_truncation(fee_protocol_ramses: int = 50000
 
 
 # ---------------------------------------------------------------------------
+# Multi-Target Route Configuration and Validation (Max 3 Routes)
+# ---------------------------------------------------------------------------
+
+MAX_TARGET_ROUTES = 3
+KNOWN_EXPLICIT_FACTORIES = frozenset({
+    "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",  # Explicit Standard Uniswap V3 Factory
+    "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",  # Ramses V3 Factory
+})
+
+
+class TargetConfigError(ValueError):
+    """Raised when target configuration is missing, malformed, or violates invariants."""
+    pass
+
+
+@dataclass
+class TargetPoolSpec:
+    address: str
+    token0: str
+    token1: str
+    fee: int
+    tick_spacing: int
+    factory: str
+    abi_type: str = "standard_v3"
+    leg: Optional[str] = None
+    venue: Optional[str] = None
+
+
+@dataclass
+class TargetRouteSpec:
+    route_id: str
+    token_loop: List[str]
+    pools: List[TargetPoolSpec]
+    alias: Optional[str] = None
+
+
+def load_and_validate_target_config(
+    config_path: Path | str,
+    expected_config_sha: Optional[str] = None,
+) -> Tuple[List[TargetRouteSpec], str]:
+    """
+    加载并严格验证离线可审 target 配置文件。
+    返回: (routes: List[TargetRouteSpec], actual_sha256: str)
+
+    严格验证准则：
+    1. 配置文件必须存在且非空；
+    2. 计算文件实际 SHA256，若提供 expected_config_sha 必须严格匹配；
+    3. JSON 格式正确，根为字典对象，包含 'target_routes' 列表；
+    4. 单次最多 3 routes (1 <= len <= MAX_TARGET_ROUTES=3)；
+    5. route_id 唯一非空，alias 若存在必须唯一且不与任何 route_id / alias 碰撞；
+    6. 缺少任何必选字段严格抛出包含 'TYPED_UNSUPPORTED' 的 TargetConfigError；
+    7. 每条 route 必须恰好包含 3 个 pools；
+    8. 同一 route 内 3 个 pool 地址互不相同（无重复 pool）；
+    9. 每个 pool 的 fee 必须为合理整数 (0 < fee <= 1,000,000)；
+    10. 每个 pool 的 factory 必须属于明确已知的 KNOWN_EXPLICIT_FACTORIES，拒绝伪造与未知；
+    11. token_loop 必须包含恰好 3 个互不相同的合法 EVM 地址；
+    12. 3 pool 的代币对必须与 token_loop 严格形成闭环覆盖 (A-B, B-C, C-A)，错方向或断裂抛异常。
+    """
+    p = Path(config_path)
+    if not p.is_file():
+        raise TargetConfigError(f"TYPED_UNSUPPORTED: target config file not found: {config_path}")
+
+    actual_sha = compute_sha256(p)
+    if expected_config_sha is not None and actual_sha.lower() != expected_config_sha.lower():
+        raise TargetConfigError(
+            f"TARGET_CONFIG_SHA_MISMATCH: expected {expected_config_sha.lower()}, got {actual_sha.lower()}"
+        )
+
+    try:
+        content = p.read_text(encoding="utf-8")
+        data = json.loads(content)
+    except Exception as exc:
+        raise TargetConfigError(f"TYPED_UNSUPPORTED: config json parse error: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise TargetConfigError("TYPED_UNSUPPORTED: target config root must be a JSON object")
+
+    if "target_routes" not in data:
+        raise TargetConfigError("TYPED_UNSUPPORTED: missing 'target_routes' in config")
+
+    raw_routes = data["target_routes"]
+    if not isinstance(raw_routes, list):
+        raise TargetConfigError("TYPED_UNSUPPORTED: 'target_routes' must be a list")
+
+    if len(raw_routes) == 0 or len(raw_routes) > MAX_TARGET_ROUTES:
+        raise TargetConfigError(
+            f"ROUTE_COUNT_OUT_OF_BOUNDS: got {len(raw_routes)} routes; allowed 1..{MAX_TARGET_ROUTES}"
+        )
+
+    seen_ids = set()
+    seen_aliases = set()
+    for r in raw_routes:
+        if not isinstance(r, dict):
+            raise TargetConfigError("TYPED_UNSUPPORTED: route entry must be a dictionary")
+        if "route_id" not in r or not r["route_id"]:
+            raise TargetConfigError("TYPED_UNSUPPORTED: missing or empty 'route_id'")
+        rid = str(r["route_id"]).strip()
+        if rid in seen_ids:
+            raise TargetConfigError(f"DUPLICATE_ROUTE_ID: duplicate route_id '{rid}'")
+        if rid in seen_aliases:
+            raise TargetConfigError(f"DUPLICATE_ALIAS_OR_ID: route_id '{rid}' collides with existing alias")
+        seen_ids.add(rid)
+
+        alias = r.get("alias")
+        if alias is not None:
+            alias = str(alias).strip()
+            if not alias:
+                raise TargetConfigError("TYPED_UNSUPPORTED: alias if present must be non-empty")
+            if alias in seen_ids:
+                raise TargetConfigError(f"DUPLICATE_ALIAS_OR_ID: alias '{alias}' collides with route_id")
+            if alias in seen_aliases:
+                raise TargetConfigError(f"DUPLICATE_ALIAS_OR_ID: duplicate alias '{alias}'")
+            seen_aliases.add(alias)
+
+    routes: List[TargetRouteSpec] = []
+    for r in raw_routes:
+        rid = str(r["route_id"]).strip()
+        if "token_loop" not in r:
+            raise TargetConfigError(f"TYPED_UNSUPPORTED: route '{rid}' missing 'token_loop'")
+        raw_tokens = r["token_loop"]
+        if not isinstance(raw_tokens, list) or len(raw_tokens) != 3:
+            raise TargetConfigError(
+                f"TYPED_UNSUPPORTED: route '{rid}' token_loop must contain exactly 3 tokens"
+            )
+
+        token_loop = []
+        for t in raw_tokens:
+            if not isinstance(t, str) or not t.startswith("0x") or len(t) != 42:
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid token address '{t}' in route '{rid}'")
+            token_loop.append(t.lower())
+
+        if len(set(token_loop)) != 3:
+            raise TargetConfigError(
+                f"TYPED_UNSUPPORTED: token_loop in route '{rid}' must have 3 distinct tokens, got {token_loop}"
+            )
+
+        if "pools" not in r:
+            raise TargetConfigError(f"TYPED_UNSUPPORTED: route '{rid}' missing 'pools'")
+        raw_pools = r["pools"]
+        if not isinstance(raw_pools, list) or len(raw_pools) != 3:
+            raise TargetConfigError(
+                f"TYPED_UNSUPPORTED: route '{rid}' pools must contain exactly 3 pools"
+            )
+
+        pool_specs: List[TargetPoolSpec] = []
+        seen_pools_in_route = set()
+        for p_idx, p_raw in enumerate(raw_pools):
+            if not isinstance(p_raw, dict):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: pool {p_idx} in route '{rid}' must be a dict")
+            for required_f in ("address", "token0", "token1", "fee", "factory"):
+                if required_f not in p_raw:
+                    raise TargetConfigError(
+                        f"TYPED_UNSUPPORTED: pool {p_idx} in route '{rid}' missing '{required_f}'"
+                    )
+
+            p_addr = str(p_raw["address"]).lower()
+            if not p_addr.startswith("0x") or len(p_addr) != 42:
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid pool address '{p_addr}'")
+            if p_addr in seen_pools_in_route:
+                raise TargetConfigError(
+                    f"DUPLICATE_POOL_ADDRESS_IN_ROUTE: pool '{p_addr}' duplicated in route '{rid}'"
+                )
+            seen_pools_in_route.add(p_addr)
+
+            t0 = str(p_raw["token0"]).lower()
+            t1 = str(p_raw["token1"]).lower()
+            if not (t0.startswith("0x") and len(t0) == 42 and t1.startswith("0x") and len(t1) == 42):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid token0/token1 address in pool '{p_addr}'")
+            if t0 == t1:
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: pool '{p_addr}' token0 == token1")
+
+            fee = p_raw["fee"]
+            if isinstance(fee, bool) or not isinstance(fee, int):
+                raise TargetConfigError(
+                    f"INVALID_POOL_FEE: fee in pool '{p_addr}' must be integer, got {type(fee).__name__}"
+                )
+            if not (0 < fee <= 1_000_000):
+                raise TargetConfigError(f"INVALID_POOL_FEE: fee {fee} in pool '{p_addr}' out of bounds (0, 1000000]")
+
+            factory = str(p_raw["factory"]).lower()
+            if not (factory.startswith("0x") and len(factory) == 42):
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: invalid factory address in pool '{p_addr}'")
+            if factory not in KNOWN_EXPLICIT_FACTORIES:
+                raise TargetConfigError(f"UNKNOWN_FACTORY: pool '{p_addr}' has unknown factory '{factory}'")
+
+            ts = p_raw.get("tick_spacing")
+            if ts is not None:
+                if isinstance(ts, bool) or not isinstance(ts, int) or ts <= 0:
+                    raise TargetConfigError(f"TYPED_UNSUPPORTED: tick_spacing in pool '{p_addr}' must be positive int")
+            else:
+                fee_to_ts = {100: 1, 500: 10, 3000: 60, 10000: 200}
+                ts = fee_to_ts.get(fee, 60)
+
+            abi_type = str(p_raw.get("abi_type", "standard_v3")).lower()
+            if abi_type not in {"standard_v3", "ramses_uint24"}:
+                raise TargetConfigError(f"TYPED_UNSUPPORTED: unsupported abi_type '{abi_type}' in pool '{p_addr}'")
+
+            pool_specs.append(TargetPoolSpec(
+                address=p_addr,
+                token0=t0,
+                token1=t1,
+                fee=fee,
+                tick_spacing=ts,
+                factory=factory,
+                abi_type=abi_type,
+                leg=p_raw.get("leg"),
+                venue=p_raw.get("venue"),
+            ))
+
+        # 验证 3 pool 与 token_loop 连续闭环
+        expected_edges = [
+            frozenset({token_loop[0], token_loop[1]}),
+            frozenset({token_loop[1], token_loop[2]}),
+            frozenset({token_loop[2], token_loop[0]}),
+        ]
+        actual_edges = [
+            frozenset({ps.token0, ps.token1}) for ps in pool_specs
+        ]
+        for ps in pool_specs:
+            if ps.token0 not in token_loop or ps.token1 not in token_loop:
+                raise TargetConfigError(
+                    f"INVALID_TOKEN_DIRECTION: pool '{ps.address}' tokens [{ps.token0}, {ps.token1}] not in route token_loop"
+                )
+
+        from collections import Counter
+        if Counter(actual_edges) != Counter(expected_edges):
+            raise TargetConfigError(
+                f"TOKEN_LOOP_NOT_CLOSED: pools do not form continuous closed loop covering token_loop {token_loop}"
+            )
+
+        routes.append(TargetRouteSpec(
+            route_id=rid,
+            token_loop=token_loop,
+            pools=pool_specs,
+            alias=r.get("alias"),
+        ))
+
+    return routes, actual_sha
+
+
+def validate_target_config_sha(config_path: Path | str, expected_sha: str) -> None:
+    """验证目标配置文件在运行期间未被篡改"""
+    p = Path(config_path)
+    if not p.is_file():
+        raise ResourceGuardError(f"TARGET_CONFIG_FILE_MISSING: {config_path}")
+    actual_sha = compute_sha256(p)
+    if actual_sha.lower() != expected_sha.lower():
+        raise ResourceGuardError(
+            f"TARGET_CONFIG_MUTATED_OR_SHA_MISMATCH: expected {expected_sha.lower()}, got {actual_sha.lower()}"
+        )
+
+
+# ---------------------------------------------------------------------------
 # Data Structures
 # ---------------------------------------------------------------------------
 
@@ -573,57 +826,108 @@ def quote_three_pool_cycle(
     pools: Dict[str, PoolState],
     direction: str,
     amount_in: int,
+    route_spec: Optional[TargetRouteSpec] = None,
 ) -> DirectionQuote:
     """
     执行三池闭合环路有界报价。
-    拓扑结构：
+    默认旧单 triplet:
       Pool 1 (0x6bbaaa...): Token A <-> Token B
       Pool 2 (0xcec34d...): Token C <-> Token B
       Pool 3 (0x9b977d...): Token A <-> Token C
 
-    正向 (FORWARD):
-      Leg 1: Token A -> Token B (Pool 1)
-      Leg 2: Token B -> Token C (Pool 2)
-      Leg 3: Token C -> Token A (Pool 3)
-
-    反向 (REVERSE):
-      Leg 1: Token A -> Token C (Pool 3)
-      Leg 2: Token C -> Token B (Pool 2)
-      Leg 3: Token B -> Token A (Pool 1)
+    若提供 route_spec:
+      依据 route_spec.token_loop = [T0, T1, T2] 与其 3 pools 确定拓扑。
+      FORWARD:  T0 -> T1 (pool_01), T1 -> T2 (pool_12), T2 -> T0 (pool_20)
+      REVERSE:  T0 -> T2 (pool_20), T2 -> T1 (pool_12), T1 -> T0 (pool_01)
 
     规则：任何一腿超出单区间边界，整个环路严格返回 TYPED_UNKNOWN，output_amount=None，拒绝假 0。
     """
-    p1_addr = "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0"
-    p2_addr = "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3"
-    p3_addr = "0x9b977d504d94cf1efbee30531392545fa55349ab"
+    dir_upper = direction.upper()
+    if dir_upper not in ("FORWARD", "REVERSE"):
+        raise ValueError(f"INVALID_DIRECTION: {direction}")
 
-    for p_addr in (p1_addr, p2_addr, p3_addr):
-        if p_addr not in pools:
+    if route_spec is None:
+        p1_addr = "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0"
+        p2_addr = "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3"
+        p3_addr = "0x9b977d504d94cf1efbee30531392545fa55349ab"
+
+        for p_addr in (p1_addr, p2_addr, p3_addr):
+            if p_addr not in pools:
+                return DirectionQuote(
+                    direction=direction,
+                    input_amount=amount_in,
+                    output_amount=None,
+                    gross_profit=None,
+                    status="TYPED_UNKNOWN",
+                    rejection_reason=f"MISSING_REQUIRED_POOL: {p_addr}",
+                    legs=[],
+                )
+
+        if dir_upper == "FORWARD":
+            legs_plan = [
+                (1, pools[p1_addr], TOKEN_A),
+                (2, pools[p2_addr], TOKEN_B),
+                (3, pools[p3_addr], TOKEN_C),
+            ]
+        else:
+            legs_plan = [
+                (1, pools[p3_addr], TOKEN_A),
+                (2, pools[p2_addr], TOKEN_C),
+                (3, pools[p1_addr], TOKEN_B),
+            ]
+    else:
+        # 基于 route_spec 解析
+        t_loop = [t.lower() for t in route_spec.token_loop]
+        t0, t1, t2 = t_loop[0], t_loop[1], t_loop[2]
+
+        edge_map: Dict[frozenset, TargetPoolSpec] = {}
+        for ps in route_spec.pools:
+            edge = frozenset({ps.token0.lower(), ps.token1.lower()})
+            edge_map[edge] = ps
+
+        e01 = frozenset({t0, t1})
+        e12 = frozenset({t1, t2})
+        e20 = frozenset({t2, t0})
+
+        if e01 not in edge_map or e12 not in edge_map or e20 not in edge_map:
             return DirectionQuote(
                 direction=direction,
                 input_amount=amount_in,
                 output_amount=None,
                 gross_profit=None,
                 status="TYPED_UNKNOWN",
-                rejection_reason=f"MISSING_REQUIRED_POOL: {p_addr}",
+                rejection_reason="ROUTE_SPEC_EDGES_INCOMPLETE",
                 legs=[],
             )
 
-    legs_plan = []
-    if direction.upper() == "FORWARD":
-        legs_plan = [
-            (1, pools[p1_addr], TOKEN_A),
-            (2, pools[p2_addr], TOKEN_B),
-            (3, pools[p3_addr], TOKEN_C),
-        ]
-    elif direction.upper() == "REVERSE":
-        legs_plan = [
-            (1, pools[p3_addr], TOKEN_A),
-            (2, pools[p2_addr], TOKEN_C),
-            (3, pools[p1_addr], TOKEN_B),
-        ]
-    else:
-        raise ValueError(f"INVALID_DIRECTION: {direction}")
+        p01_spec = edge_map[e01]
+        p12_spec = edge_map[e12]
+        p20_spec = edge_map[e20]
+
+        for ps in (p01_spec, p12_spec, p20_spec):
+            if ps.address.lower() not in pools:
+                return DirectionQuote(
+                    direction=direction,
+                    input_amount=amount_in,
+                    output_amount=None,
+                    gross_profit=None,
+                    status="TYPED_UNKNOWN",
+                    rejection_reason=f"MISSING_REQUIRED_POOL: {ps.address}",
+                    legs=[],
+                )
+
+        if dir_upper == "FORWARD":
+            legs_plan = [
+                (1, pools[p01_spec.address.lower()], t0),
+                (2, pools[p12_spec.address.lower()], t1),
+                (3, pools[p20_spec.address.lower()], t2),
+            ]
+        else:
+            legs_plan = [
+                (1, pools[p20_spec.address.lower()], t0),
+                (2, pools[p12_spec.address.lower()], t2),
+                (3, pools[p01_spec.address.lower()], t1),
+            ]
 
     curr_amount = amount_in
     leg_quotes: List[LegQuote] = []
@@ -1231,6 +1535,8 @@ def check_gate_and_p4_guards(
     expected_run: Optional[str] = None,
     identity_provider=None,
     max_health_age_s: float = 1.0,
+    targets_config_path: Optional[Path] = None,
+    expected_targets_sha: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     检查已批准的只读 gate 与严格 Fail-Closed 门禁：
@@ -1239,6 +1545,7 @@ def check_gate_and_p4_guards(
     3. health_path 缺失或文件不存在，严格 0 网络请求 (HEALTH_FILE_MISSING_FAIL_CLOSED，禁止 fail-open)
     4. 真实 health 内容验证：healthy == True, fail_closed == False, 0 <= now - timestamp_wall <= max_health_age_s
     5. marker 精确字段验证：sourceSHA, run, gatePID, ticks, boot, argv, owner
+    6. targets_config_path 及其 SHA 若指定，每请求重验文件完整性；若与预期或 marker["targetsSHA"] 不符，立即拒绝。
     """
     if not math.isfinite(float(max_health_age_s)) or float(max_health_age_s) <= 0:
         raise ResourceGuardError("HEALTH_MAX_AGE_MUST_BE_FINITE_POSITIVE")
@@ -1302,6 +1609,41 @@ def check_gate_and_p4_guards(
         }
     if marker.get("run") != expected_run:
         return {"gate_bound": False, "network_allowed": False, "reason": "GATE_MARKER_RUN_MISMATCH"}
+
+    # 验证 target config SHA 约束 (若存在 targets_config_path 或 expected_targets_sha)
+    if targets_config_path is not None or expected_targets_sha is not None:
+        if targets_config_path is None or expected_targets_sha is None:
+            return {
+                "gate_bound": False,
+                "network_allowed": False,
+                "reason": "TARGETS_CONFIG_AND_SHA_BOTH_REQUIRED",
+            }
+        p_cfg = Path(targets_config_path)
+        if not p_cfg.exists():
+            return {
+                "gate_bound": False,
+                "network_allowed": False,
+                "reason": "TARGETS_CONFIG_FILE_NOT_FOUND",
+            }
+        actual_cfg_sha = compute_sha256(p_cfg)
+        if actual_cfg_sha.lower() != expected_targets_sha.lower():
+            return {
+                "gate_bound": False,
+                "network_allowed": False,
+                "reason": "TARGET_CONFIG_OR_SELF_SHA_MISMATCH",
+            }
+        if "targetsSHA" in marker and str(marker["targetsSHA"]).lower() != expected_targets_sha.lower():
+            return {
+                "gate_bound": False,
+                "network_allowed": False,
+                "reason": "GATE_MARKER_TARGETS_SHA_MISMATCH",
+            }
+    elif "targetsSHA" in marker:
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": "GATE_MARKER_HAS_TARGETS_SHA_BUT_OBSERVER_UNSPECIFIED",
+        }
     gate = marker.get("gate")
     owner = marker.get("owner")
     required_identity = {"pid", "start_ticks", "boot_id", "argv", "exe", "cwd"}
@@ -1458,6 +1800,8 @@ def make_safe_rpc_call(
     own_stop_path: Optional[Path] = None,
     request_deadline_epoch: Optional[float] = None,
     additional_stop_check=None,
+    targets_config_path: Optional[Path] = None,
+    expected_targets_sha: Optional[str] = None,
 ) -> Tuple[Any, Dict[str, Any]]:
     """
     执行安全只读 JSON-RPC 调用：
@@ -1498,7 +1842,7 @@ def make_safe_rpc_call(
         if not math.isfinite(remaining_s) or remaining_s <= 0:
             raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
 
-    # 1. 守卫重验：P4, gate marker, health；并单独记录守卫成本。
+    # 1. 守卫重验：P4, gate marker, health, targets SHA；并单独记录守卫成本。
     guard_started_monotonic = time.monotonic()
     guard_res = check_gate_and_p4_guards(
         gate_path=gate_path,
@@ -1509,6 +1853,8 @@ def make_safe_rpc_call(
         expected_helper_sha=expected_helper_sha,
         expected_run=expected_run,
         identity_provider=identity_provider,
+        targets_config_path=targets_config_path,
+        expected_targets_sha=expected_targets_sha,
     )
     if not guard_res["network_allowed"]:
         raise ResourceGuardError(f"NETWORK_BLOCKED_BY_GUARD: {guard_res['reason']}")
@@ -1698,6 +2044,7 @@ def make_safe_rpc_call(
 
 def parse_and_validate_samehash_block(
     data: Dict[str, Any],
+    target_routes: Optional[List[TargetRouteSpec]] = None,
 ) -> Tuple[BlockState, Dict[str, Any]]:
     """
     解析并验证同 hash 状态采样包：
@@ -1758,9 +2105,16 @@ def parse_and_validate_samehash_block(
 
     meta_info["is_same_hash"] = (head_hash == post_hash and head_hash != "")
 
-    # 4. 解析三池状态 (必须全部包含 POOL_1, POOL_2, POOL_3)
+    # 4. 解析池状态
     pools_dict: Dict[str, PoolState] = {}
-    target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
+    pool_spec_map: Dict[str, TargetPoolSpec] = {}
+    if target_routes:
+        for r in target_routes:
+            for ps in r.pools:
+                pool_spec_map[ps.address.lower()] = ps
+        target_pool_addrs = list(pool_spec_map.keys())
+    else:
+        target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
 
     if "pools" in data and isinstance(data["pools"], list) and len(data["pools"]) == 3 and isinstance(data["pools"][0], dict) and "address" in data["pools"][0]:
         for p_info in data["pools"]:
@@ -1820,7 +2174,11 @@ def parse_and_validate_samehash_block(
                 meta_info["errors"].append(f"INCOMPLETE_GETTERS_FOR_POOL_{addr}: got {len(getters)}/6")
                 continue
             try:
-                sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
+                ps_spec = pool_spec_map.get(addr)
+                if ps_spec and ps_spec.abi_type == "standard_v3":
+                    sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_standard_v3_slot0(getters["slot0"])
+                else:
+                    sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
                 liq = decode_uint(getters["liquidity"], 128)
                 fee = decode_uint(getters["fee"], 24)
                 ts = decode_signed_int24(getters["tickSpacing"])
@@ -1857,8 +2215,9 @@ def parse_and_validate_samehash_block(
                 meta_info["errors"].append(f"DECODE_ERROR_FOR_{addr}: {e}")
 
     meta_info["pool_coverage"] = list(pools_dict.keys())
-    if len(pools_dict) != 3:
-        meta_info["errors"].append(f"TRI_POOL_INCOMPLETE: expected 3 pools, decoded {len(pools_dict)}")
+    expected_pool_count = len(target_pool_addrs)
+    if len(pools_dict) < expected_pool_count:
+        meta_info["errors"].append(f"TRI_POOL_INCOMPLETE: expected {expected_pool_count} pools, decoded {len(pools_dict)}")
 
     # 5. 时间戳与因果消费滞后
     head_received = data.get("head_received_epoch", data.get("arrived_epoch", time.time()))
@@ -1905,6 +2264,9 @@ def sample_three_pools_samehash(
     observed_head: Optional[Tuple[Dict[str, Any], Dict[str, Any]]] = None,
     request_deadline_epoch: Optional[float] = None,
     additional_stop_check=None,
+    target_routes: Optional[List[TargetRouteSpec]] = None,
+    targets_config_path: Optional[Path] = None,
+    expected_targets_sha: Optional[str] = None,
 ) -> Tuple[BlockState, BlockQuoteResult, Dict[str, Any]]:
     """
     真实采样当前最新区块的三池同 hash 状态：
@@ -2010,8 +2372,16 @@ def sample_three_pools_samehash(
     if chain_id != CHAIN_ID_EXPECTED:
         raise ValueError(f"CHAIN_ID_MISMATCH: expected {CHAIN_ID_EXPECTED}, got {chain_id}")
 
-    # 3. 采样 3 个池的 6 个 getters
-    target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
+    # 3. 采样池的 6 个 getters
+    if target_routes:
+        pool_spec_map: Dict[str, TargetPoolSpec] = {}
+        for r in target_routes:
+            for ps in r.pools:
+                pool_spec_map[ps.address.lower()] = ps
+        target_pool_addrs = list(pool_spec_map.keys())
+    else:
+        pool_spec_map = None
+        target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
     pool_raw_map: Dict[str, Dict[str, str]] = {addr: {} for addr in target_pool_addrs}
 
     getter_abort = threading.Event()
@@ -2156,18 +2526,35 @@ def sample_three_pools_samehash(
     # 6. 解码三池状态
     pools_dict: Dict[str, PoolState] = {}
     for p_addr, getters in pool_raw_map.items():
-        sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
-        liq = decode_uint(getters["liquidity"], 128)
-        fee = decode_uint(getters["fee"], 24)
-        ts = decode_signed_int24(getters["tickSpacing"])
-        t0 = decode_address_word(getters["token0"])
-        t1 = decode_address_word(getters["token1"])
-        expected_pool = RAMSES_TOP1_POOLS[p_addr]
-        if (t0 != expected_pool["token0"] or t1 != expected_pool["token1"]
-                or fee != expected_pool["fee"] or ts != expected_pool["tick_spacing"] or not unl):
-            raise RuntimeError(
-                f"POOL_IDENTITY_MISMATCH: pool={p_addr} token0={t0} token1={t1} fee={fee} spacing={ts} unlocked={unl}"
-            )
+        if pool_spec_map and p_addr in pool_spec_map:
+            spec = pool_spec_map[p_addr]
+            if spec.abi_type == "standard_v3":
+                sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_standard_v3_slot0(getters["slot0"])
+            else:
+                sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
+            liq = decode_uint(getters["liquidity"], 128)
+            fee = decode_uint(getters["fee"], 24)
+            ts = decode_signed_int24(getters["tickSpacing"])
+            t0 = decode_address_word(getters["token0"])
+            t1 = decode_address_word(getters["token1"])
+            if (t0 != spec.token0 or t1 != spec.token1
+                    or fee != spec.fee or ts != spec.tick_spacing or not unl):
+                raise RuntimeError(
+                    f"POOL_IDENTITY_MISMATCH: pool={p_addr} token0={t0} token1={t1} fee={fee} spacing={ts} unlocked={unl}"
+                )
+        else:
+            sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
+            liq = decode_uint(getters["liquidity"], 128)
+            fee = decode_uint(getters["fee"], 24)
+            ts = decode_signed_int24(getters["tickSpacing"])
+            t0 = decode_address_word(getters["token0"])
+            t1 = decode_address_word(getters["token1"])
+            expected_pool = RAMSES_TOP1_POOLS[p_addr]
+            if (t0 != expected_pool["token0"] or t1 != expected_pool["token1"]
+                    or fee != expected_pool["fee"] or ts != expected_pool["tick_spacing"] or not unl):
+                raise RuntimeError(
+                    f"POOL_IDENTITY_MISMATCH: pool={p_addr} token0={t0} token1={t1} fee={fee} spacing={ts} unlocked={unl}"
+                )
 
         raw_obj = PoolRawGetters(
             pool_address=p_addr,
@@ -2219,9 +2606,10 @@ def sample_three_pools_samehash(
 
     # 7. 执行单区间 bounded math 报价
     size_quotes = []
+    primary_route = target_routes[0] if target_routes else None
     for s in test_sizes:
-        fwd = quote_three_pool_cycle(pools_dict, "FORWARD", s)
-        rev = quote_three_pool_cycle(pools_dict, "REVERSE", s)
+        fwd = quote_three_pool_cycle(pools_dict, "FORWARD", s, route_spec=primary_route)
+        rev = quote_three_pool_cycle(pools_dict, "REVERSE", s, route_spec=primary_route)
         size_quotes.append(SizeQuoteResult(
             size_input=s,
             forward_quote=fwd,
@@ -2280,6 +2668,8 @@ def run_observer_loop(
     out_dir: Optional[Path] = None,
     allow_loopback_test_port: bool = False,
     head_provider: Optional[Any] = None,
+    targets_file: Optional[Path | str] = None,
+    expected_targets_sha: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Observer 运行循环：
@@ -2305,6 +2695,17 @@ def run_observer_loop(
         if not math.isfinite(utc_epoch) or utc_epoch <= start_wall:
             raise ValueError("DEADLINE_MUST_BE_FUTURE_FINITE")
         deadline_epoch = min(deadline_epoch, utc_epoch)
+
+    # 加载与严格验证 target routes 配置 (若指定)
+    target_routes: Optional[List[TargetRouteSpec]] = None
+    target_config_sha: Optional[str] = None
+    targets_path_obj: Optional[Path] = None
+    if targets_file is not None:
+        targets_path_obj = Path(targets_file)
+        target_routes, target_config_sha = load_and_validate_target_config(
+            targets_path_obj,
+            expected_config_sha=expected_targets_sha,
+        )
 
     sampled_blocks: List[BlockState] = []
     quote_results: List[BlockQuoteResult] = []
@@ -2341,8 +2742,8 @@ def run_observer_loop(
             stop_halted = True
             break
 
-        # 每次循环前，重验守卫（P4/health/owner/root）
-        # 一旦 health 缺失/失效/超时，或 P4 出现，立即退出循环，0 下一请求！
+        # 每次循环前，重验守卫（P4/health/owner/root/targetSHA）
+        # 一旦 health 缺失/失效/超时，或 P4 出现，或 targetSHA 变化，立即退出循环，0 下一请求！
         try:
             guard_check = check_gate_and_p4_guards(
                 gate_path=gate_marker_file,
@@ -2353,6 +2754,8 @@ def run_observer_loop(
                 expected_helper_sha=expected_helper_sha,
                 expected_run=expected_run,
                 identity_provider=identity_provider,
+                targets_config_path=targets_path_obj,
+                expected_targets_sha=target_config_sha,
             )
             if not guard_check["network_allowed"]:
                 exit_reason = f"GUARD_FAIL_CLOSED: {guard_check['reason']}"
@@ -2474,6 +2877,9 @@ def run_observer_loop(
                     test_sizes=test_sizes,
                     observed_head=(head_block, head_record),
                     additional_stop_check=(head_provider.raise_if_failed if head_provider is not None else None),
+                    target_routes=target_routes,
+                    targets_config_path=targets_path_obj,
+                    expected_targets_sha=target_config_sha,
                 )
             except Exception as exc:
                 if head_provider is not None:
@@ -2605,6 +3011,12 @@ def run_observer_loop(
             }
             for b in sampled_blocks
         ],
+        "target_config": {
+            "targets_file": str(targets_file) if targets_file else None,
+            "target_config_sha": target_config_sha,
+            "routes_count": len(target_routes) if target_routes else 1,
+            "routes": [asdict(r) for r in target_routes] if target_routes else "DEFAULT_RAMSES_TOP1",
+        },
         "resource_guard_last": locals().get("loop_resource_status"),
         "verdict": verdict_summary,
     }
@@ -3114,6 +3526,10 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
                         help="owner-run no-network wait for parent binding, bounded to 1..300 seconds")
     parser.add_argument("--expected-source-sha", required=True, help="Expected SHA256 of this exact source file")
     parser.add_argument("--expected-helper-sha", required=True, help="Expected SHA256 of reviewed helper")
+    parser.add_argument("--targets-file", default=None,
+                        help="Path to offline audited target routes configuration file")
+    parser.add_argument("--expected-targets-sha", default=None,
+                        help="Expected SHA256 of the target configuration file")
     parser.add_argument("--own-stop-file", default=None, help="Optional file whose presence stops this process before any next RPC")
     parser.add_argument("--out-dir", default=None, help="Output directory for results")
     parser.add_argument("--artifact-base", default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
@@ -3206,6 +3622,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
             allow_loopback_test_port=allow_loopback_test_port,
             out_dir=out_dir,
             head_provider=head_provider,
+            targets_file=args.targets_file,
+            expected_targets_sha=args.expected_targets_sha,
         )
 
     out_json = json.dumps(res, indent=2)
