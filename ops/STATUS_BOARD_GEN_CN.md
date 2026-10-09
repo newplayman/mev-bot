@@ -33,3 +33,5 @@
 | 2026-10-09T12:55:17Z | G002b | RUNNING：PID15709双dRPC共享pacer，二级抽原raw与SHA；全链union180250/5925985=3.04%，Top20未完成 | ops/t2/gen/REPORT-G002b-ALL-SCOPE.md |
 
 | 2026-10-09T13:12:24Z | G008 | RUNNING修正：首版eaefebb4未通过（无真实报价/Fill集成与raw/page状态闭环），未启动12h；G002b保持采集 | ops/t2/gen/REPORT-G008-REVIEW1.md |
+
+| 2026-10-09T13:23:09Z | G002b/RG05 | PID22557四dRPC共享alias/2rps，Top20采集继续；按MSGLOG13:01Z有限Alchemy重探新派发，未宣布启用 | ops/t2/gen/HANDOFF_CN.md |
