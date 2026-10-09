@@ -1,0 +1,58 @@
+{
+  "chain": "sei",
+  "chain_id": 1329,
+  "window": "2026-10-09 10:38:52Z..16:38:51Z (6h / 21599s, blocks 236591359..236638834)",
+  "sampling": "100% full coverage (47476 blocks, 0 sampling bias)",
+  "strict_success_count": 0,
+  "t2c_detector_success_count": 48,
+  "qualified_actor_failed_count": "UNKNOWN",
+  "priced_gross_usd": 0.20989953,
+  "fee_tip_failure_cost_usd": 0.08978041,
+  "priced_net_usd": 0.12011913,
+  "net_usd_per_day_ci95": {
+    "measured_6h_ci95": [
+      0.03957,
+      0.259893
+    ],
+    "estimated_normalized_daily_ci95": [
+      0.158285,
+      1.039621
+    ],
+    "trimmed_1pct_measured_6h_ci95": [
+      0.032567,
+      0.103459
+    ],
+    "trimmed_1pct_estimated_normalized_daily_ci95": [
+      0.130274,
+      0.413857
+    ],
+    "distinction_note": "6h 窗口实测外推至 24h 仅为比例标度估计，未来实际波动率及外推不确定性为 UNKNOWN"
+  },
+  "unpriced_count": 0,
+  "signers": 10,
+  "owned_program_clusters": 3,
+  "top1_usd_gross_share": 0.51990467,
+  "top1_usd_net_share": 0.7033896,
+  "top1_tx_share": 0.47916667,
+  "clusters_ge10_usd_per_day": 0,
+  "median_tx_net_usd": 0.0006959,
+  "ordering": "Sei EVM / CometBFT 确定性排序机制 (Priority fee 有效 gas price 竞价，无公共 mempool 竞争小费可见性)",
+  "data_cost": "zsh (使用 SwiftNodes, Official, Stakeme 等免费公共端点)",
+  "tool_difficulty": "LOW-MEDIUM (标准 EVM JSON-RPC，直接兼容 evm_arb_census.py，唯缺少 native balance diffs 与失败交易追踪)",
+  "proofpaths": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z",
+    "ledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z/ledger.json",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z/cluster_distribution.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z/summary.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z/verify_samples.py",
+    "verify_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n006_accounting_20261009T191509Z/verify_samples.log"
+  },
+  "limitations": [
+    "标准 EVM receipt 不含原生 SEI 余额变动，无法证明 EOA 全资产收支闭环",
+    "运行参数带有 --no-competition，套利者上链失败交易与费用未采集，记为 UNKNOWN",
+    "未观察到链上直接 tip 转账，tips 成本记为 UNKNOWN",
+    "Bot 合约地址仅为顶层交互地址，缺乏合约部署与控制人证明，所有权归属为 UNKNOWN",
+    "6h 观察窗口总净利极低（全链 6h 仅 zsh.12 USD，折合 ~zsh.48 USD/天），远低于 G1 闸门（/天），且 Top 1 单笔交易占据近 50% 利润，极度贫瘠"
+  ],
+  "status": "PENDING_T2_SAMPLE_CHECK"
+}

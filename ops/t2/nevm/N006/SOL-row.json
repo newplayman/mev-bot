@@ -1,0 +1,41 @@
+{
+  "chain": "SOL",
+  "window": "2026-10-08T16:29:26Z..2026-10-09T16:29:24Z (24h, slots 454598482..454925811)",
+  "sampling": "600/327330 (0.1833%, Horvitz-Thompson PSU=slot)",
+  "strict_success_count": "UNKNOWN",
+  "qualified_actor_failed_count": "UNKNOWN",
+  "priced_gross_usd": "UNKNOWN",
+  "fee_tip_failure_cost_usd": "UNKNOWN",
+  "priced_net_usd": "UNKNOWN",
+  "net_usd_per_day_ci95": "UNKNOWN",
+  "unpriced_count": "UNKNOWN",
+  "signers": "UNKNOWN",
+  "owned_program_clusters": "UNKNOWN",
+  "top1_usd": "UNKNOWN",
+  "top1_txshares": "UNKNOWN",
+  "clusters_ge10_usd_per_day": "UNKNOWN",
+  "median_tx_net_usd": "UNKNOWN",
+  "ordering": "Gulf Stream pipeline + Local Priority Fees + Jito Auction (No global public mempool)",
+  "data_cost": "$0.00 (Public mainnet-beta official cluster)",
+  "tool_difficulty": "HIGH (Parsed loadedAddresses, raw token balances, depth-tracked call stack, WSOL unwraps, Jito tips)",
+  "status": "ROUND1_AGGREGATE_REJECTED_CORRECTION_DISPATCHED",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/pertx_ledger.jsonl.gz",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/cluster_distribution.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/summary.json",
+    "prices_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/prices/manifest.json",
+    "verify_samples_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/verify_samples.py",
+    "verify_samples_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n006_accounting_20261009_192132Z/verify_samples.log"
+  },
+  "limitations": "一级闸门待裁决；三笔样本检查不代表汇总程序正确，见 N007_T2_REVIEW_CN.md。",
+  "review_round": 1,
+  "review_utc": "2026-10-09T19:39:02.210137+00:00",
+  "verified_examples": "3笔金额和payer已核对；净变化13934/15882/13272 lamports；自有程序未证。",
+  "version_distribution_proposed": {
+    "legacy": 475996,
+    "v0": 114541,
+    "v1": 119526,
+    "total": 710063
+  }
+}

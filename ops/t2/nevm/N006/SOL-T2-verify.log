@@ -1,0 +1,39 @@
+=== Independently Verifying 3 Sample Qualifying Transactions ===
+[OK] Sample #1 Verified:
+  - Signature: wHyPCKv31pEA61SfQwiTZNzVDjTCdg8Ziou1iFRX9XW9sMQs8uqiupbLgQUWKNVe5UE3g1BFSa192SaHCYx3FKV
+  - Signer (Fee Payer): NALUnJA2AJUYa6xJL1HsorEeFgxxDsfUgYBCX8Pp2zD
+  - Success: True (meta.err is None)
+  - Raw Slot File: slot_454599270.json.gz (SHA256: 5d8d4e65a7f03ee1...)
+  - Endpoint URL: https://api.mainnet-beta.solana.com
+  - Native SOL Delta: -17808 lamports
+  - WSOL Delta: 31742 base units
+  - Net SOL Delta: 13934 lamports
+  - Net USD (at $109.3950/SOL): $0.001524 USD
+  - DEX Execution Legs: ['PumpSwap AMM', 'Orca Whirlpool', 'Orca Whirlpool', 'Raydium CLMM']
+  - Custom Bot Program: NALUwTD4pYHBJcsHbhu4ypbJRv428aq1JL97YBLTrnE
+[OK] Sample #2 Verified:
+  - Signature: 2zBzGt1jaAZhfDSVLnpBJFxf9t9JXJLHUeSogVNHGLSr2iwvmwyU3FqDN9XLUXZwTuNTbr4wjFMbKi5XGYhixbyg
+  - Signer (Fee Payer): HuTshmtwcQkWBLzgW3m4uwcmik7Lmz4YFpYcTqMJpXiP
+  - Success: True (meta.err is None)
+  - Raw Slot File: slot_454599270.json.gz (SHA256: 5d8d4e65a7f03ee1...)
+  - Endpoint URL: https://api.mainnet-beta.solana.com
+  - Native SOL Delta: 15882 lamports
+  - WSOL Delta: 0 base units
+  - Net SOL Delta: 15882 lamports
+  - Net USD (at $109.3950/SOL): $0.001737 USD
+  - DEX Execution Legs: ['PumpSwap AMM', 'Orca Whirlpool']
+  - Custom Bot Program: 3s1rAymURnacreXreMy718GfqW6kygQsLNka1xDyW8pC
+[OK] Sample #3 Verified:
+  - Signature: 5RatKv7zHRC1JXxxPdGsRYKEFcMeXyxiNmxijEsBJZRfXBEHVCDh7xrnABSXPQeeVAQyCbmHgEx5aeKJjQeULq4C
+  - Signer (Fee Payer): BXEHNbKPGeUHaqpaiHR6hc9mQkTZ2WFCXh6kkHkhFnCY
+  - Success: True (meta.err is None)
+  - Raw Slot File: slot_454599828.json.gz (SHA256: d61ac9de9a36a803...)
+  - Endpoint URL: https://api.mainnet-beta.solana.com
+  - Native SOL Delta: 13272 lamports
+  - WSOL Delta: 0 base units
+  - Net SOL Delta: 13272 lamports
+  - Net USD (at $109.3950/SOL): $0.001452 USD
+  - DEX Execution Legs: ['Meteora DLMM', 'Raydium CLMM']
+  - Custom Bot Program: proVF4pMXVaYqmy4NjniPh4pqKNfMmsihgd4wdkCX3u
+
+Successfully verified 3 / 3 sample transactions independently!

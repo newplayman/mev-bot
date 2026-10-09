@@ -1,0 +1,34 @@
+=== SEI N006 Independent Sample Verification ===
+
+--- Verifying Sample 1: 0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482 ---
+  [PASS] Archive SHA256 matches: b032661f84575ddd6e07dbfc9906855c251a8aec769daf6d577e3cad74b14183
+  [PASS] Receipt Transaction Hash matches: 0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482
+  [PASS] Status is SUCCESS (status=0x1)
+  [PASS] Fee matches: 12776924531095015 wei (0.01277692 SEI)
+  [PASS] Signer=0x89ea65043d2eb7e44a641eaf2b326737585481f4, Contract=0x3205212cdf8076ba93642d7fb7474c08589cd67a verified
+  [INFO] Browser URL: https://seitrace.com/tx/0x00ca3c676214788a90248447ff6074583582be6af24f38cea6249128b3b5b482?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: False
+  [INFO] N000 Strict Shortage: ['signer_has_no_positive_asset_delta_profit_held_in_contract', 'lack_of_pre_post_native_balances_in_standard_evm_receipt']
+
+--- Verifying Sample 2: 0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12 ---
+  [PASS] Archive SHA256 matches: 359d91a6d0a1ddd1e79dcaa6e57e684556183c4db80886bafd7a9911a926d4a9
+  [PASS] Receipt Transaction Hash matches: 0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12
+  [PASS] Status is SUCCESS (status=0x1)
+  [PASS] Fee matches: 41565600000000000 wei (0.04156560 SEI)
+  [PASS] Signer=0x7eb99570d3e7f48588c371d1feb159cab1830939, Contract=0xe1accd81f4071f6cde57faa59d42d5a26f6f08c3 verified
+  [INFO] Browser URL: https://seitrace.com/tx/0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: False
+  [INFO] N000 Strict Shortage: ['signer_native_gas_deficit_uncompensated_in_native_asset', 'lack_of_pre_post_native_balances_in_standard_evm_receipt']
+
+--- Verifying Sample 3: 0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b ---
+  [PASS] Archive SHA256 matches: 85c403a0f84aa18585d4ab59341afab305c40e90e207f05ce14f868fe4fee3a3
+  [PASS] Receipt Transaction Hash matches: 0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b
+  [PASS] Status is SUCCESS (status=0x1)
+  [PASS] Fee matches: 19017222262434320 wei (0.01901722 SEI)
+  [PASS] Signer=0x6175f77689efcb5148f4ed47e01fff77c75fc056, Contract=0x3205212cdf8076ba93642d7fb7474c08589cd67a verified
+  [INFO] Browser URL: https://seitrace.com/tx/0x0d13842531242a2060cfcf5d46e2fddbf451c137ba96c199271ccd4566a7db3b?chain=pacific-1
+  [INFO] T2c Qualify: True, N000 Strict Qualify: False
+  [INFO] N000 Strict Shortage: ['signer_has_no_positive_asset_delta_profit_held_in_contract', 'lack_of_pre_post_native_balances_in_standard_evm_receipt']
+
+==================================================
+ALL 3 SAMPLES INDEPENDENTLY VERIFIED SUCCESSFULLY!

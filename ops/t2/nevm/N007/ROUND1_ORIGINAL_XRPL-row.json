@@ -1,0 +1,48 @@
+{
+  "chain": "xrpl",
+  "window": "2026-10-08 16:27:42Z..2026-10-09 16:27:42Z (24h / 86400s, ledgers 107520192..107542549)",
+  "sampling": "1200 / 22358 ledgers (rate 5.3672%, seed 20261010, uniform PSU sample)",
+  "strict_success_count": 0,
+  "qualified_actor_failed_count": 0,
+  "priced_gross_usd": 0.0,
+  "fee_tip_failure_cost_usd": 0.0,
+  "priced_net_usd": 0.0,
+  "net_usd_per_day_ci95": {
+    "measured_sample_net_usd": 0.0,
+    "ht_estimated_daily_net_usd": 0.0,
+    "ht_estimated_daily_ci95": [
+      0.0,
+      0.0
+    ],
+    "trimmed_1pct_ht_daily_net_usd": 0.0,
+    "distinction_note": "1200 个抽样账本中严格合格原子套利观测值均为 0，Horvitz-Thompson 点估计与 10,000 次 Bootstrap 95% 置信区间均为 0.0 USD/天"
+  },
+  "unpriced_count": 0,
+  "signers": 0,
+  "owned_program_clusters": 0,
+  "top1_usd_share": 0.0,
+  "top1_tx_share": 0.0,
+  "clusters_ge10_usd_per_day": 0,
+  "median_tx_net_usd": 0.0,
+  "ordering": "XRPL 账本共识验证 + 规范哈希排序（canonical order）；内置确定性排序，无优先费或私有 mempool 竞价拍卖",
+  "data_cost": "$0 (完全使用官方免费公共端点 s2.ripple.com JSON-RPC)",
+  "tool_difficulty": "MEDIUM (需解析 AffectedNodes 差分、RippleState low/high 方向反转、Offer/AMM 节点变动以及 AccountRoot XRP 余额变化)",
+  "proofpaths": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/pertx_ledger.jsonl",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/summary.json",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/cluster_distribution.json",
+    "psu_bootstrap": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/psu_bootstrap.json",
+    "audit_samples": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/audit_samples.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/verify_samples.py",
+    "verify_output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/n006_accounting_20261009T191413Z/verify_samples_output.txt"
+  },
+  "limitations": [
+    "XRPL 缺乏图灵完备智能合约环境，无法在单一交易内执行自定义回调逻辑与多跳编排",
+    "样本内 4816 笔自支付 Payment 实为单向跨币兑换（买入代币或变现代币），主体资产消耗大幅超过 dust，不构成闭环",
+    "OfferCreate 挂单中多为做市商撤旧建新，对手方撮合仅 1 次，不满足 >= 2 次已知 DEX 独立执行要求",
+    "真实 XRPL 套利生态由链下 CEX-DEX 搬砖与跨账本统计套利主导，按 N-000 严格规则均被排除",
+    "全网观察到 46,873 笔失败交易（主要为 tecUNFUNDED_OFFER 和 tecPATH_DRY/PARTIAL），但因无合格闭环主体，全网失败成本归属标为 UNKNOWN"
+  ],
+  "status": "PENDING_T2_SAMPLE_CHECK"
+}
