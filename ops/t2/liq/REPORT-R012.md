@@ -1,4 +1,4 @@
-[BLOCKED] R012首独立审未通过；同级返修ee99e1c9已交，新的独立luna-medium复审中。
+[BLOCKED] R012第二独立审正式未通过B4/M1；按两败规则升级新luna-high离线返修。
 - code 0df3cfb6d9b0b657f3ca558a07acef7daa96445e；report HEAD17f539a8 clean；下列每B/M代码均在同commit，不代表现场READY。
 - B1：estimateGas+margin/hardcap、L/L+1、扣L1分量验gas；test_b1_estimated_gas_margin_is_bounded_and_receipt_accounts_l1。
 - B2：窄LOSS_ACK/其他UNKNOWN；test_b2_only_explicit_deduplication_errors_are_loss_ack、test_b2_ambiguous_and_unlisted_errors_remain_unknown。
@@ -10,7 +10,7 @@
 - M3：缺receipt字段受控UNKNOWN+journal；test_m3_missing_required_receipt_fields_are_gate_errors、test_missing_receipt_block_hash_is_controlled_unknown_with_journal。
 - 作者限定4测试文件44 passed，stdout SHA c7665ea7ababfe3fe49bc5230aaf2822cbfa229f4d9b4d72d339fb8824dbf184；全仓仅7%中止，不算全仓通过。
 - runner SHA0258e89b21795c6f8c08fbbc0e9585be80778df83c4716e29883c522bb7c9d92；父核HEAD/clean/SHA以及上述2tests→2 passed in 0.18s。
-- 首审B3/B4/B5/M1不足；父实证否定“未SETTLED可重开”的误报，确认败方route未计参与数；返修须逐项复验。
-- 返修HEAD ae4f8ec4 clean、runner SHA d5f0caabada0b384a7f4b0463f52835b691ff82355ed19c6fb4c8689ab186c14；作者38项3模块PASS，旧44项4模块回归由新审者核实。
-- 新独立CLI luna-medium PID5117/session83176，liq/r012-review-final；T001/R012-REVIEW-FINAL-SPEC.md，≤15min，尚未合入。
-- R015已冻结L1/C2；本项0网络/0真钥签名/0现场预飞，不生成用户live命令。
+- 第二审f41e3387 clean：四限定模块52 passed（旧44全部保留），stdout SHA5b6f0213ea4617290a596e9f25a70430c812a662088fa1c522a83eb06b4d4e83。
+- B4实际反例INTENT+SIGNED重开ALLOWED；这不是已证资金损失。M1 HTTPS对象复用未察底层隐式重连；T001/r012-second-independent-REVIEW.md。
+- 新CLI luna-high PID6390/session13668，liq/r012-final；T001/R012-FINAL-SPEC.md，≤20min，冻结后必须另开新独立审；未合入代码。
+- R015冻结L1/C2；本项0现场网络/0真钥签名/0现场预飞，不生成用户live命令。

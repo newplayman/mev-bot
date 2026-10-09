@@ -125,3 +125,5 @@ R011A：b4c0fc9e clean，父19HTTP200 bodySHA全match，原稿hostname/IP与RH�
 R012冻结17f539a8/code0df3cfb6：作者44modulePASS、全repo仅7%中止不算PASS；父真实HEAD/clean/source0258和2tests PASS。新独立CLI luna-medium PID97086/session12867/liq/r012-review，≤15min只offline mock，不生成live命令，复核B/M及公平warm/invalid/跨run预算；C2优先。
 
 R012首独立FAIL后同级返修：ee99e1c9/ae4f8ec4 clean，作者38小suitePASS；新独立luna-medium PID5117/session83176，liq/r012-review-final，核旧44项与新增反例，≤15min/零网络。R015冻结C2/L1，R014收口A不采购。
+
+R012第二正式独立FAIL f41e3387：52限定PASS但B4 INTENT/SIGNED未结重开及M1底层连接隐式重连阻断；按两败升级新CLI luna-high PID6390/session13668/liq/r012-final，≤20min，只offline mock，完成后新独立审。
