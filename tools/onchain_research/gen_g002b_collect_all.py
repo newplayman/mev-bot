@@ -52,6 +52,8 @@ def main() -> None:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--base-span", type=int, default=ALL_SCOPE_BASE_SPAN,
                         help=f"Initial block chunk size, 64..{MAX_ALL_SCOPE_BASE_SPAN} (default: {ALL_SCOPE_BASE_SPAN}); RPC guard splits remain active")
+    parser.add_argument("--include-drpc", action="store_true",
+                        help="Enable a third worker using shared-pacer dRPC requests capped to 100-block leaves")
     args = parser.parse_args()
     if not MIN_SPLIT_SPAN <= args.base_span <= MAX_ALL_SCOPE_BASE_SPAN:
         parser.error(f"--base-span must be between 64 and {MAX_ALL_SCOPE_BASE_SPAN}")
@@ -65,9 +67,11 @@ def main() -> None:
         print(json.dumps({"resume": args.resume, "scope_kind": SCOPE_KIND,
                           "address_filter": None, "window": window}, sort_keys=True), flush=True)
         summary = CheckpointScan(run_dir, window, None, resume=args.resume,
-                                 base_span=args.base_span).run()
+                                 base_span=args.base_span, include_drpc=args.include_drpc).run()
         summary.update({"scope_kind": SCOPE_KIND, "address_filter": None,
                         "base_span": args.base_span,
+                        "drpc_enabled": args.include_drpc,
+                        "drpc_leaf_span": 100 if args.include_drpc else None,
                         "token_semantics": "standard ERC20 Transfer-topic log candidates; not profit or complete cross-asset value"})
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps({"FINAL": summary}, sort_keys=True), flush=True)

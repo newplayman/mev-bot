@@ -6,6 +6,7 @@ from tools.onchain_research.gen_g002b_collect import (
     _topic_address,
     is_standard_erc20_transfer,
     log_response_disposition,
+    partition_ranges,
 )
 
 TOKEN = "0x1111111111111111111111111111111111111111"
@@ -91,6 +92,20 @@ def test_topic_address_rejects_malformed_topic():
         pass
     else:
         raise AssertionError("malformed address topic must fail closed")
+
+
+def test_drpc_guard_is_conservative_and_leaves_minimum_span_uncovered():
+    assert log_response_disposition("rh_drpc", 1999, 100) == "accept"
+    assert log_response_disposition("rh_drpc", 2000, 100) == "split"
+    assert log_response_disposition("rh_drpc", 2000, 64) == "uncovered_at_limit"
+
+
+def test_drpc_partition_is_exact_nonoverlapping_and_never_over_100_blocks():
+    ranges = partition_ranges(1000, 1499, 100)
+    assert ranges == [(1000, 1099), (1100, 1199), (1200, 1299),
+                      (1300, 1399), (1400, 1499)]
+    assert all(b - a + 1 <= 100 for a, b in ranges)
+    assert sum(b - a + 1 for a, b in ranges) == 500
 
 
 def test_endpoint_split_guards_match_verified_result_boundaries():

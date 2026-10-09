@@ -30,9 +30,11 @@ TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 ZERO = "0x" + "0" * 40
 MAX_SAFE_POCKET_LOGS = 32767
 MAX_SAFE_OFFICIAL_LOGS = 9000
+MAX_SAFE_DRPC_LOGS = 2000
 BASE_SPAN = 2000
 MAX_BASE_SPAN = 5000
 MIN_SPLIT_SPAN = 64
+DRPC_LEAF_SPAN = 100
 RPC_CAPTURE = threading.local()
 _URL_OPEN = None
 
@@ -87,10 +89,18 @@ def is_standard_erc20_transfer(log: Dict[str, Any]) -> bool:
 
 def log_response_disposition(alias: str, log_count: int, span_blocks: int) -> str:
     """Classify endpoint-threshold responses without treating a guard hit as coverage."""
-    cap = MAX_SAFE_OFFICIAL_LOGS if alias == "rh_official" else MAX_SAFE_POCKET_LOGS
+    cap = {"rh_official": MAX_SAFE_OFFICIAL_LOGS,
+           "rh_drpc": MAX_SAFE_DRPC_LOGS}.get(alias, MAX_SAFE_POCKET_LOGS)
     if log_count < cap:
         return "accept"
     return "split" if span_blocks > MIN_SPLIT_SPAN else "uncovered_at_limit"
+
+
+def partition_ranges(lo: int, hi: int, max_span: int) -> List[Tuple[int, int]]:
+    if lo > hi or max_span < 1:
+        raise ValueError("invalid block range partition")
+    return [(start, min(hi, start + max_span - 1))
+            for start in range(lo, hi + 1, max_span)]
 
 
 def coverage_metrics(intervals: Iterable[Tuple[int, int]], start: int, end: int) -> Dict[str, Any]:
@@ -334,11 +344,12 @@ def _covered(intervals: List[Tuple[int, int]], lo: int, hi: int) -> bool:
 
 class CheckpointScan:
     def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str] | None, resume: bool = False,
-                 base_span: int = BASE_SPAN):
+                 base_span: int = BASE_SPAN, include_drpc: bool = False):
         self.run_dir, self.window, self.tokens = run_dir, window, tokens
         if not MIN_SPLIT_SPAN <= base_span <= MAX_BASE_SPAN:
             raise ValueError(f"base span must be between {MIN_SPLIT_SPAN} and {MAX_BASE_SPAN}")
         self.base_span = base_span
+        self.include_drpc = include_drpc
         self.raw_dir = run_dir / "raw"
         self.manifest_path = run_dir / "manifest.jsonl"
         self.lock = threading.Lock()
@@ -352,7 +363,8 @@ class CheckpointScan:
                         self.covered.append((int(record["from_block"]), int(record["to_block"])))
                 except Exception:
                     continue
-        self.clients = {a: _make_client(a, POOL_DB) for a in ("rh_pocket", "rh_official")}
+        aliases = ("rh_pocket", "rh_official", "rh_drpc") if include_drpc else ("rh_pocket", "rh_official")
+        self.clients = {a: _make_client(a, POOL_DB) for a in aliases}
         self.started = time.monotonic()
 
     def _append(self, record: Dict[str, Any]) -> None:
@@ -366,7 +378,8 @@ class CheckpointScan:
         record_base = {"from_block": lo, "to_block": hi, "span_blocks": hi - lo + 1, "request_utc": utc_now()}
         response, used, err = None, None, None
         attempts = []
-        for alias in (preferred, "rh_official" if preferred == "rh_pocket" else "rh_pocket"):
+        fallback = "rh_official" if preferred in ("rh_pocket", "rh_drpc") else "rh_pocket"
+        for alias in (preferred, fallback):
             client = self.clients[alias]
             sent = utc_now()
             _install_error_capture()
@@ -401,7 +414,7 @@ class CheckpointScan:
             if hi - lo + 1 > MIN_SPLIT_SPAN:
                 mid = (lo + hi) // 2
                 self.fetch(preferred, lo, mid)
-                self.fetch("rh_official" if preferred == "rh_pocket" else "rh_pocket", mid + 1, hi)
+                self.fetch(fallback, mid + 1, hi)
             else:
                 with self.lock:
                     self.counts["failures"] += 1
@@ -415,7 +428,8 @@ class CheckpointScan:
             self._append(dict(record_base, endpoint_alias=used, ok=True, leaf_success=False, split=True, log_count=len(logs), raw_path=raw, endpoint_attempts=attempts))
             mid = (lo + hi) // 2
             self.fetch(used, lo, mid)
-            self.fetch("rh_official" if used == "rh_pocket" else "rh_pocket", mid + 1, hi)
+            split_fallback = "rh_official" if used in ("rh_pocket", "rh_drpc") else "rh_pocket"
+            self.fetch(split_fallback, mid + 1, hi)
             with self.lock:
                 self.counts["range_attempts"] += 1
                 self.counts["rpc_http_attempts"] += sum(len(x.get("http_attempts", [])) for x in attempts)
@@ -455,7 +469,11 @@ class CheckpointScan:
                     if not pending:
                         return
                     idx, lo, hi = pending.pop(0)
-                self.fetch(alias, lo, hi)
+                if alias == "rh_drpc":
+                    for leaf_lo, leaf_hi in partition_ranges(lo, hi, DRPC_LEAF_SPAN):
+                        self.fetch(alias, leaf_lo, leaf_hi)
+                else:
+                    self.fetch(alias, lo, hi)
                 with self.lock:
                     self.counts["completed_base"] += 1
                     n = self.counts["completed_base"]
@@ -463,12 +481,15 @@ class CheckpointScan:
                 if n % 25 == 0:
                     print(json.dumps({"progress_base_chunks": n, "total_base_chunks": len(bases), **snap,
                                       "elapsed_s": round(time.monotonic() - self.started, 1)}, sort_keys=True), flush=True)
-        threads = [threading.Thread(target=runner, args=(a,), daemon=False) for a in ("rh_pocket", "rh_official")]
+        aliases = ("rh_pocket", "rh_official", "rh_drpc") if self.include_drpc else ("rh_pocket", "rh_official")
+        threads = [threading.Thread(target=runner, args=(a,), daemon=False) for a in aliases]
         for thread in threads: thread.start()
         for thread in threads: thread.join()
         coverage = coverage_metrics(self.covered, start, end)
         return {"start_block": start, "head_block": end, "total_blocks": end - start + 1,
                 **coverage, "base_chunks": len(bases),
+                "drpc_enabled": self.include_drpc,
+                "drpc_leaf_span": DRPC_LEAF_SPAN if self.include_drpc else None,
                 "completed_this_run": len(todo), **self.counts,
                 "elapsed_s": round(time.monotonic() - self.started, 1)}
 
