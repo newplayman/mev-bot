@@ -37,24 +37,23 @@
 
 ## 2. 主流 DEX 合约与程序清单
 
-所有合约均核实官方代码与文档，对未经即时链上实测交易佐证的激活状态标为 `UNKNOWN`：
+下列为待核验候选地址与项目来源。项目主页/通用文档不足以证明精确主网地址、部署归属或当前激活；在取得官方精确地址证据或链上证据前，相关字段均为 `UNKNOWN`：
 
 | DEX 名称 | 官方 URL / 代码仓 | 核心合约 / 架构组件 | 主网合约地址 | 激活状态 | 事件与机制特征 |
 |---|---|---|---|---|---|
-| **Ekubo** | [ekubo.org](https://ekubo.org) / [Ekubo Docs](https://docs.ekubo.org) / [Ekubo GitHub](https://github.com/EkuboProtocol/starknet-contracts) | Core Market 合约（集中流动性单例池架构） | `0x00000005dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b`<br>(简记 `0x05dd...`) | **已验证活跃** | 单合约单例架构，所有 Pool 与 Swap 均通过 Core 合约调度。每个 Swap 事件只能计为 1 次 DEX Swap 动作，禁止合约与 selector 重复计数。 |
-| **JediSwap** | [jediswap.xyz](https://jediswap.xyz) / [JediSwap Docs](https://docs.jediswap.xyz) | V1 Factory<br>V1 Router<br>V2 Factory | V1 Factory: `0x0dad44c139a476c7a17fc8141e6db680e9abc9f56fe249a105094c44382c2fd`<br>V1 Router: `0x041fd22b238fa21cfcf5dd45a8548974d8263b3a531a60388411c5e230f97023`<br>V2 Factory: `0x01aa950c9b974294787de8df8880ecf668840a6ab8fa8290bf2952212b375148` | **已验证活跃** | Uniswap v2/v3 机制，Pair 合约触发标准 `Swap` 事件（`0xe316f0d9...`）。 |
+| **Ekubo** | [ekubo.org](https://ekubo.org) / [Ekubo Docs](https://docs.ekubo.org) / [Ekubo GitHub](https://github.com/EkuboProtocol/starknet-contracts) | Core Market 候选 | `0x00000005dd3d2f4429af886cd1a3b08289dbcea99a294197e9eb43b0e0325b4b`（候选，精确地址证据 UNKNOWN） | **UNKNOWN** | 项目来源不能单独验证地址或活跃状态；事件计数需精确合约与 selector 同时匹配。 |
+| **JediSwap** | [jediswap.xyz](https://jediswap.xyz) / [JediSwap Docs](https://docs.jediswap.xyz) | Factory/Router 候选 | 上述地址均为候选，精确部署证据 UNKNOWN | **UNKNOWN** | 需官方精确部署来源及链上交易证据。 |
 | **10KSwap** | [10kswap.com](https://10kswap.com) / [10KSwap GitHub](https://github.com/10kswap) | Factory<br>Router | Factory: `0x01c0a36e26a8f822e0d81f20a5a562b16a8f8a3dfd99801367dd2aea8f1a87a2`<br>Router: `0x07a6f98c03379b9513ca039021ec87dbfa0ac3053c45d88ecd5b504539b2d3c2` | **UNKNOWN**（待采样证实） | Uniswap v2 机制，Pair 合约触发 Swap 事件。若窗口内无实测事件则维持 UNKNOWN。 |
-| **Nostra** | [nostra.finance](https://nostra.finance) / [Nostra Docs](https://docs.nostra.finance) | Nostra Pools Factory<br>Nostra Money Market | Pools Factory: `0x02a93ef8c7679a5f9b1fcf7286a6e1cadf2e9192be4bcb5cb2d1b39062697527`<br>Lending: `0x04287c2ced065067b52473d405a16aa1307d34b3fb11c362d297f04008248a79` | **已验证活跃** | 原生集成 DEX 与借贷。注意借贷/闪电贷转入资产不可直接记为自有多头利润。 |
-| **Haiko** | [haiko.xyz](https://haiko.xyz) / [Haiko GitHub](https://github.com/haiko-xyz) | MarketManager<br>Strategy | MarketManager: `0x038925b0bcf4dce081042ca26a96300d9e181b910328db54a6c89e5451503f5` | **SUNSETTED** | 已于 2025 年 5 月宣布项目下线（Sunsetted），线上无活跃流动性。 |
+| **Nostra** | [nostra.finance](https://nostra.finance) / [Nostra Docs](https://docs.nostra.finance) | Pools/Lending 候选 | 上述地址为候选，精确部署证据 UNKNOWN | **UNKNOWN** | 需官方精确部署来源及链上交易证据。 |
+| **Haiko** | [haiko.xyz](https://haiko.xyz) / [Haiko GitHub](https://github.com/haiko-xyz) | MarketManager 候选 | `0x038925b0bcf4dce081042ca26a96300d9e181b910328db54a6c89e5451503f5`（候选） | **UNKNOWN** | 下线日期与当前活跃状态缺少可核对的一手证据。 |
 
 ---
 
 ## 3. 排序机制与网络结构（更正版）
 
-- **排序器（Sequencer）**：Starknet 主网由 StarkWare 运营集中式排序器（块头确认 `sequencer_address = 0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8`）。
+- **排序器（Sequencer）**：缓存块头记录 `sequencer_address = 0x1176a1bd84444c89232ec27754698e5d2e7e1a7f1539f12027f28b23ec9f3d8`；仅凭此字段不能证明运营方或排序架构，故运营方与集中化结论为 `UNKNOWN`。
 - **排序规则**：
-  - 排序器内部原则上按到达时间（FCFS）进入待处理队列。
-  - 在升级 Cairo v0.13+ 及相关费用机制后，支持优先费（`tip` / `max_fee`），排序器在网络拥堵时优先打包高费率交易。
+  - FCFS 排队及按费率优先打包的规则：`UNKNOWN`，当前材料没有对应官方机制证据。
 - **Mempool 与可见性特征（纠正过度断言）**：
   - **有限的可见性（Limited Visibility）**：Starknet 缺少类似以太坊的去中心化 P2P 公开 Mempool，普通外部节点无法直接监听全网未确认交易广播。
   - **纠正过度宣称**：禁止断言“无公开 Mempool 则绝无可能发生三明治攻击”。排序器网关排队、RPC 节点可见性及延迟差仍可能为具备特权或网关低延迟视角的参与者提供前置交易空间。因此，官方排序机制具备中心化调度特征，但外部套利者目前主要进行 **跨池价差反应套利（DEX-DEX）**。

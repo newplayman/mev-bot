@@ -316,9 +316,11 @@ def analyze_receipt(receipt: dict, sender_address: str):
             if selector in KNOWN_SWAP_SELECTORS:
                 venue_label = KNOWN_SWAP_SELECTORS[selector]
                 
-                # Check contract identity
+                # A selector alone is not proof of a DEX: require an allowlisted contract.
                 contract_meta = NORMALIZED_DEX_MAP.get(from_addr)
-                contract_venue = contract_meta["venue"] if contract_meta else "UNKNOWN_PAIR"
+                if not contract_meta:
+                    continue
+                contract_venue = contract_meta["venue"]
 
                 # Ekubo singleton core event
                 if venue_label == "Ekubo" or (contract_meta and contract_meta["venue"] == "Ekubo"):
@@ -361,21 +363,26 @@ def analyze_receipt(receipt: dict, sender_address: str):
     # Fee analysis
     actual_fee = receipt.get("actual_fee", {})
     fee_unit = actual_fee.get("unit", "UNKNOWN") if isinstance(actual_fee, dict) else "UNKNOWN"
-    fee_amount_hex = actual_fee.get("amount", "0x0") if isinstance(actual_fee, dict) else "0x0"
-    fee_amount = int(fee_amount_hex, 16) if isinstance(fee_amount_hex, str) and fee_amount_hex.startswith("0x") else 0
+    fee_amount_hex = actual_fee.get("amount") if isinstance(actual_fee, dict) else None
+    try:
+        fee_amount = int(fee_amount_hex, 16) if fee_unit in ("FRI", "WEI") and isinstance(fee_amount_hex, str) and fee_amount_hex.startswith("0x") else None
+    except ValueError:
+        fee_amount = None
+        fee_unit = "UNKNOWN"
 
     # Conservative candidate classification
     # If transfer layout unknown or no positive balance delta or negative delta > dust -> false
-    dust_limit = 1000
-    has_positive = any(d > dust_limit for d in transfer_deltas.values())
-    has_negative = any(d < -dust_limit for d in transfer_deltas.values())
+    # No verified token-address-to-symbol registry is available here; dust is UNKNOWN.
+    dust_limit = None
+    has_positive = any(d > 0 for d in transfer_deltas.values())
+    has_negative = any(d < 0 for d in transfer_deltas.values())
 
     candidate_status = "FALSE"
     if has_two_swaps and has_positive and not has_negative:
         if has_unknown_transfer_layout:
             candidate_status = "CONSERVATIVE_UNKNOWN"
         else:
-            candidate_status = "ARBITRAGE_CANDIDATE"
+            candidate_status = "CANDIDATE_UNVERIFIED"
 
     return {
         "decoded_swaps": decoded_swaps,
@@ -389,7 +396,8 @@ def analyze_receipt(receipt: dict, sender_address: str):
         "fee_unit": fee_unit,
         "fee_amount": fee_amount,
         "candidate_status": candidate_status,
-        "is_atomic_arb": candidate_status == "ARBITRAGE_CANDIDATE"
+        "dust_limit_raw": dust_limit,
+        "is_atomic_arb": False
     }
 
 def get_directory_size_bytes(dir_path: str) -> int:
@@ -640,7 +648,7 @@ def run_collection(args):
             }
             collected_records.append(rec)
 
-            if analysis["candidate_status"] in ("ARBITRAGE_CANDIDATE", "CONSERVATIVE_UNKNOWN"):
+            if analysis["candidate_status"] in ("CANDIDATE_UNVERIFIED", "CONSERVATIVE_UNKNOWN"):
                 candidates.append(rec)
                 print(f"Qualified Candidate! tx={tx_hash} swaps={analysis['swap_count']} venues={analysis['swap_venues']} status={analysis['candidate_status']}")
 

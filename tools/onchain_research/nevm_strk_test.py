@@ -154,8 +154,17 @@ class TestStarknetCorrectedCollector(unittest.TestCase):
         self.assertEqual(res["swap_count"], 2)
         self.assertTrue(res["is_multi_venue"])
         self.assertTrue(res["has_two_swaps"])
-        self.assertEqual(res["candidate_status"], "ARBITRAGE_CANDIDATE")
-        self.assertTrue(res["is_atomic_arb"])
+        self.assertEqual(res["candidate_status"], "CANDIDATE_UNVERIFIED")
+        self.assertFalse(res["is_atomic_arb"])
+        self.assertIsNone(res["dust_limit_raw"])
+
+    def test_unknown_contract_selector_and_missing_fee_are_not_proof(self):
+        receipt = {"events": [{"from_address": "0xdead", "keys": [next(iter(KNOWN_SWAP_SELECTORS))], "data": []}]}
+        res = analyze_receipt(receipt, sender_address="0x1")
+        self.assertEqual(res["swap_count"], 0)
+        self.assertEqual(res["fee_unit"], "UNKNOWN")
+        self.assertIsNone(res["fee_amount"])
+        self.assertFalse(res["is_atomic_arb"])
 
     def test_06_two_swaps_same_venue_independent_events(self):
         """Two legitimate swaps within Ekubo multi-hop"""
