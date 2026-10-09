@@ -67,3 +67,16 @@ Build Profile: dist
 $ printenv TMPDIR CARGO_TARGET_DIR
 /Volumes/My Passport/Local-Migrations/codex-t2/tmp
 ```
+
+## 2026-10-09 17:08–17:10Z 本轮刷新
+- `git branch --show-current` → claude/onchain-arbitrage-research-b5afe3
+- `git rev-parse HEAD` → 9f3b63a13e2b6b7c6ec68108d4d30820f9228436
+- `ps -p 6390,9038,24301,27887 -o pid,etime,stat,comm` → 仅24301 10:10:10 SN（其余未出现在输出）。
+- `cat .../T8/shadow/heartbeat.json` → {"t":1791565715,"loops":287,"pid":24301,"started":1791529114,"expires":1792133914}
+- `ssh -o BatchMode=yes -o ConnectTimeout=10 -i ~/.ssh/aws-rh.pem ubuntu@3.18.104.246 'hostname; uptime'` exit0 → ip-172-31-33-161；17:09:56 up13days23:28,5users,load0.03,0.03,0.02。
+- `forge --version` → forge1.7.1 / Commit SHA4072e48705af9d93e3c0f6e29e93b5e9a40caed8 / dist。
+- `git -C .../wt-liq-r012-audit-final status --short` → 空输出；HEAD696852f363415cf78b36c4b964511b584be21556。
+- `git cat-file -e 65941316fd54a4c555c52e21de6af0dec4a5f0ec` exit0。
+- `rg -n '^56 passed' .../tmp/r012-third-independent-20261010/pytest.out` → 2:56 passed in2.47s。
+- 独立报告T001/r012-third-independent-REVIEW.md，B2/M1 FAIL，不合入。
+- 以上为根本轮工具实际输出摘录；三级后续监督数字另存其原始日志，不冒充根复跑。

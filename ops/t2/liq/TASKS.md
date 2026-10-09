@@ -129,3 +129,18 @@ R012首独立FAIL后同级返修：ee99e1c9/ae4f8ec4 clean，作者38小suitePAS
 R012第二正式独立FAIL f41e3387：52限定PASS但B4 INTENT/SIGNED未结重开及M1底层连接隐式重连阻断；按两败升级新CLI luna-high PID6390/session13668/liq/r012-final，≤20min，只offline mock，完成后新独立审。
 
 R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery invariants PASS；新独立luna-medium PID9038/session42048/liq/r012-audit-final，≤15min、offline逐B/M，未合入。
+
+2026-10-09 17:10:39Z 接手：R015冻结C2/L1；旧6390已冻结/9038独立B2+M1 FAIL，未合入。
+| R012-B2M1 | 新luna-high r012_repair | 两次medium失败后high续修；第三独立B2/M1反例 | liq/r012-b2m1-fix | 进行中 | 20min离线fake冻结后新独立复审 |
+| FLOW-L2-SUPERVISION | 新luna-medium flow_l2_supervision | 用户指定延时监督、只读文件与进程核实 | liq/flow-l2-supervision | 进行中 | 19:34Z流量、21:07–21:10Z L2终态，0新增RPC |
+
+2026-10-09 17:15:03Z R012 high续修c990ce16 clean/作者59PASS/父B2 ambiguous+fake DNS 2 passed .25s；新独立r012_independent_fourth luna-medium liq/r012-fourth-audit，15min，待逐B/M审核，未合入。
+监督已改前台session35948/PID15548（根ps实核Ss），日志TMPDIR/liq-flow-l2-supervision-20261009-v2/supervision.jsonl，19:34/21:07调度、21:10截止；旧nohup15140退出证据保留。
+
+2026-10-09 17:18:03Z 第四独立77494246 clean/59PASS但M1重复DNS超时8残留线程阻断，c990不合入。新luna-high r012_dns_bound/liq/r012-dns-bound，15min修固定进程级resolver资源上界，保持已通过B1-B5，冻结后新独立复审。
+
+2026-10-09 17:23:34Z R012 DNS续修6b72aaae clean/61作者PASS，固定2slot跨域名/实例资源上界。第五新独立luna-medium r012_fifth_audit/liq/r012-fifth-audit 15min零网络全B/M复核中。
+
+2026-10-09 17:26:49Z 第五独立9b3dd62a clean/61PASS/全B-M通过；1个fake DNS cleanup semaphore warning，新luna-medium r012_test_sync仅测试同步，10min，生产SHA不变，warnings-as-error复验。
+
+2026-10-09 17:29:11Z R012完成：全B/M第五独立PASS，测试同步61(-Werror)无warning/父本线2PASS，仅7文件合入1bef0802；代码交付不等于liveREADY，R015冻结保持。

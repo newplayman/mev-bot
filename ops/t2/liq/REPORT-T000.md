@@ -1,23 +1,17 @@
-[DONE] T-000 接手对账刷新完成；停止等待 INBOX 指令。
-
-- 本次核对：2026-10-09 13:01Z；T2_NAME=liq。
-- 已读本线 PROTOCOL、ROLE、最新 HANDOFF_20261009T1204Z.md；通用 artifacts 协议已核对，本线角色卡在当前工作树。
-- 分支 claude/onchain-arbitrage-research-b5afe3；tip 27723e52d1b82f69398bdbf2a6c0e9ffb4b2cdd0。
-- 初始 git status 仅 M ops/t2/liq/SESSION_ID；保留未改，未提交、未改代码。
-- ps 实核 PID24301=SN（06:02:26）、镜像92879=S（01:26:11），均存活。
-- heartbeat 原值 t=1791550700、loops=177、pid=24301，即12:58:20Z；13:01:00Z检查时超过60s，心跳新鲜性不通过，不据存活宣称持续健康。
-- Ohio SSH exit0：ip-172-31-33-161；13:01:03 uptime13 days19:19，load0.17/0.13/0.10；远端仅hostname、uptime。
-- forge1.7.1，SHA4072e48705af9d93e3c0f6e29e93b5e9a40caed8，dist。
-- 实际命令/输出见 T000-EVIDENCE.md 本次追加段；原07:47Z证据保留。
-- 已读两份SPEC所引T8/T5/T9/T6结论及指定章节；T8细化TWAP跳变/漂移，首块排序优势仍UNKNOWN，市场衰退风险持续。
-- T9慢桶仅历史理论报价、未经成交验证，不外推收益；NET V2税伪影须排除。
-- TASKS.md已有L1七项、L2三项，保留执行器/理由/升级证据；追加本次接手检查点，不重派已完成任务。
-- C1：交接及R005记载5/5通过、50k豁免；本轮未复跑，不改变冻结runtime。
-- C2：交接记载window4起10:37:16Z、最早16:37:16Z；本轮未查远端PID/事件数，当前状态UNKNOWN。
-- C3：交接记载离线软件已交、生产NOT_READY；本轮无放行或启动。
-- 最新INBOX裁决R-007（12:50Z）：不足3真实事件可用≥5历史事件时序零发送回放替代；本轮只记录，未执行。
-- wsNET流量监测：R007记载06:58Z后0清算、利用率0.92/APR73%；这是一级历史快照，本次未复核，当前值UNKNOWN。
-- L2：交接记载12h窗09:06:30Z→21:06:30Z；本轮不变更进程，远端当前状态UNKNOWN。
-- 未运行构建/全套测试；TMPDIR外置盘，后续构建显式设置共享cargo-target-liq。
-- 待批/待用户执行：无。本轮未派三级、未访问RPC/feed、未变更远端进程。
-- 本轮用户要求停止等待优先于旧继续指令；状态板追加本次里程碑后停止。
+[DONE] T-000 接手对账刷新；按一级17:08Z继续监督，不停止等待。
+- 核对UTC：2026-10-09 17:10:39Z；T2_NAME=liq；已读本线PROTOCOL/ROLE及最新HANDOFF_20261009T1652Z.md。
+- 最新INBOX R-015及16:55补记生效；不重跑C2、不续传，L1冻结NOT_READY。
+- 分支claude/onchain-arbitrage-research-b5afe3；tip9f3b63a13e2b6b7c6ec68108d4d30820f9228436。
+- git status存在其他线通信及既有产物dirty，保留、不add all。
+- ps PID24301=SN/10:10:10；heartbeat原t1791565715/loops287/pid24301，即17:08:35Z。
+- Ohio仅hostname/uptime：SSH exit0，ip-172-31-33-161，17:09:56 up13days23:28，load0.03/0.03/0.02。
+- forge1.7.1，4072e48705af9d93e3c0f6e29e93b5e9a40caed8，dist；未构建。
+- 已读两SPEC引用研究结论；T8定时机制可预测但首块优势UNKNOWN；T9理论报价不等于已成交净收益。
+- 已有L1/L2拆任务、执行器与升级理由保留，本轮不重派已完成任务。
+- C1按R005接受5/5及50k豁免（交接证据，本轮不复跑）；C2 NOT_ACCEPTED，真实events0。
+- C3/生产NOT_READY；没有现场预飞、真钥签名、广播或用户live命令。
+- 6390返修已冻结65941316；9038独立复审HEAD696852f3 clean，56 passed in2.47s原stdout实际命中。
+- 独立B2/M1 FAIL，禁止合入；新luna-high r012_repair已派，新独立tree，20min离线修复。
+- 流量旧watch27887未出现在ps输出，原因待三级核；新luna-medium监督19:34Z本地只读及L2 21:07收口。
+- 流量两点不证明连续24h；达到R015条件先报告一级，不自动重开。
+- 待批/待用户执行：无；本轮监督硬截止21:10Z，不重启旧进程、不新增RPC/feed。
