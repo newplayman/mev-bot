@@ -505,6 +505,101 @@ def test_alchemy_metrics_count_only_actual_alchemy_use():
     assert pool2.get_alchemy_attempt_share() == 0.0
 
 
+@pytest.mark.parametrize("rpc_429", [False, True], ids=["http-429", "rpc-429"])
+def test_alchemy_startup_429_uses_shared_cooldown_across_clients(rpc_429):
+    """A startup 429 cools the shared alias; another client does not issue HTTP."""
+    test_dir = create_dedicated_test_dir("alchemy_startup_429")
+    db_path = os.path.join(test_dir, "shared_pacer.db")
+    config = {
+        "chain_id": 4663,
+        "chain_id_hex": "0x1237",
+        "defaults": {
+            "hard_cap_rps": 5.0, "default_rps": 2.0,
+            "cooldown_base_s": 0.01, "cooldown_multiplier": 2.0,
+        },
+        "endpoints": [{
+            "alias": "rh_alchemy_lastresort", "tier": 2, "priority": 99,
+            "env": "RPC_RH_ALCHEMY_HTTP", "opt_in": False, "enabled": False,
+            "capabilities": {
+                "head_state": "UNKNOWN", "archive_state": "UNKNOWN",
+                "eth_call": "UNKNOWN", "eth_getLogs": "UNKNOWN",
+            },
+        }],
+    }
+    if rpc_429:
+        response = MagicMock()
+        response.read.return_value = b'{"jsonrpc":"2.0","id":1,"error":{"code":429,"message":"rate limited"}}'
+        response.__enter__.return_value = response
+        mocked_outcome = response
+        expected_reason = "eth_chainId:rpc_error_429"
+    else:
+        mocked_outcome = urllib.error.HTTPError(
+            "https://example.com/mock-alchemy", 429, "Too Many Requests", None, None
+        )
+        expected_reason = "eth_chainId:HTTPError_429"
+
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        with patch("urllib.request.urlopen", side_effect=[mocked_outcome]) as mock_url:
+            first = RhRpcPool(config_dict=config, pacing_db=db_path, opt_in_alchemy=True)
+            first_ep = next(ep for ep in first.endpoints if ep["tier"] == 2)
+            assert first_ep["enabled"] is False
+            assert first.stats["alchemy_probe_failures"][expected_reason] == 1
+            assert first.pacer.get_cooldown_until(first_ep["alias"]) > time.time()
+
+            second = RhRpcPool(config_dict=config, pacing_db=db_path, opt_in_alchemy=True)
+            second_ep = next(ep for ep in second.endpoints if ep["tier"] == 2)
+            assert second_ep["enabled"] is False
+            assert second.stats["alchemy_probe_attempts"] == 0
+            assert second.stats["alchemy_probe_failures"]["shared_cooldown_skip"] == 1
+            assert mock_url.call_count == 1
+
+
+def test_alchemy_head_probe_failure_does_not_enable_capabilities():
+    """A valid chain identity without a successful head probe leaves Alchemy disabled."""
+    chain = MagicMock()
+    chain.read.return_value = b'{"jsonrpc":"2.0","id":1,"result":"0x1237"}'
+    chain.__enter__.return_value = chain
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        with patch("urllib.request.urlopen", side_effect=[chain, urllib.error.URLError("offline")]):
+            pool = RhRpcPool(pacing_db=None, opt_in_alchemy=True)
+    alchemy = next(ep for ep in pool.endpoints if ep["tier"] == 2)
+    assert alchemy["enabled"] is False
+    assert alchemy["status"] == "UNKNOWN"
+    assert alchemy["capabilities"]["head_state"] == "UNKNOWN"
+    assert pool.stats["alchemy_probe_failures"]["eth_blockNumber:URLError_str:rh_alchemy_lastresort"] == 1
+    assert pool.pacer.get_cooldown_until(alchemy["alias"]) > time.time()
+
+
+def test_alchemy_startup_probe_rechecks_cooldown_after_pacing():
+    """A peer's cooldown recorded during slot wait prevents the startup HTTP call."""
+    config = {
+        "chain_id": 4663,
+        "chain_id_hex": "0x1237",
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [{
+            "alias": "rh_alchemy_lastresort", "tier": 2, "priority": 99,
+            "env": "RPC_RH_ALCHEMY_HTTP", "opt_in": False, "enabled": False,
+            "capabilities": {"head_state": "UNKNOWN"},
+        }],
+    }
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        pool = RhRpcPool(config_dict=config, pacing_db=None, opt_in_alchemy=False)
+        original_wait = pool.pacer.wait_and_mark
+
+        def wait_then_cool(alias, target_rps):
+            original_wait(alias, target_rps)
+            pool.pacer.record_cooldown(alias, is_429=True)
+
+        pool.pacer.wait_and_mark = wait_then_cool
+        with patch("urllib.request.urlopen") as mock_url:
+            pool._init_alchemy_endpoint(opt_in=True)
+            assert mock_url.call_count == 0
+    alchemy = next(ep for ep in pool.endpoints if ep["tier"] == 2)
+    assert alchemy["enabled"] is False
+    assert pool.stats["alchemy_probe_attempts"] == 0
+    assert pool.stats["alchemy_probe_failures"]["shared_cooldown_skip"] == 1
+
+
 def test_bounded_live_smoke():
     """Fast bounded live smoke test against live public RH endpoints."""
     pool = RhRpcPool(pacing_db=None)

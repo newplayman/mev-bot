@@ -5,5 +5,6 @@
 - 启用前必须实际读得 `eth_chainId=0x1237` 和 `eth_blockNumber`；两次探测都经过共享 pacing。
 - 探测仅开放已成功验证的 `eth_chainId` 与 `eth_blockNumber`。归档状态、`eth_call`、`eth_getLogs` 和交易查询保持关闭，须各有真实成功探测证据才可配置为布尔 `true`；字符串 `UNKNOWN` 不通过门控。
 - `alchemy_attempts`、`alchemy_successes`、`alchemy_attempt_reasons` 记录请求路由；`alchemy_probe_attempts` / `alchemy_probe_reasons` 单列启动时真实探测；`get_alchemy_attempt_share()` 是路由尝试数/逻辑请求数。
+- 启动探测先查共享 cooldown，pacing 后再查一次；仅显式配置有界等待时才等。HTTP 429、JSON-RPC 429 及其他失败均写共享指数退避，失败遥测只留脱敏类别。
 - 旧 `fallback_events` / `get_fallback_share()` 是通用端点错误事件，可能每请求多次，不能解释为 Alchemy 用量。
 - 验证：离线回归覆盖缺凭据、错误 chainId、head 探测、未知能力 fail-closed、公共端点失败不计 Alchemy；目标测试输出存放于外置 `gen/rpc_pool/fallback_fix1/`。

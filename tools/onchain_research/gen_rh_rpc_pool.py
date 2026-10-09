@@ -366,6 +366,7 @@ class RhRpcPool:
             "alchemy_probe_attempts": 0,
             "alchemy_probe_successes": 0,
             "alchemy_probe_reasons": {},  # startup capability probe -> count
+            "alchemy_probe_failures": {},  # sanitized failure category -> count
         }
 
         # Check Alchemy configuration (explicit opt-in only)
@@ -414,10 +415,38 @@ class RhRpcPool:
                     ep["enabled"] = False
                     ep["status"] = "UNKNOWN"
 
+    def _record_alchemy_probe_failure(self, alias: str, reason: str, is_429: bool = False) -> None:
+        self.pacer.record_cooldown(
+            alias=alias,
+            base_s=self.cooldown_base_s,
+            multiplier=self.cooldown_multiplier,
+            is_429=is_429,
+        )
+        failures = self.stats["alchemy_probe_failures"]
+        failures[reason] = failures.get(reason, 0) + 1
+
+    def _probe_cooldown_ready(self, alias: str) -> bool:
+        """Honor shared cooldown; optional waits are always bounded by caller policy."""
+        cooldown_until = self.pacer.get_cooldown_until(alias)
+        wait_s = cooldown_until - time.time()
+        if wait_s <= 0:
+            return True
+        if not self.wait_for_cooldown or wait_s > self.max_cooldown_wait_s:
+            failures = self.stats["alchemy_probe_failures"]
+            failures["shared_cooldown_skip"] = failures.get("shared_cooldown_skip", 0) + 1
+            return False
+        time.sleep(wait_s)
+        return self.pacer.get_cooldown_until(alias) <= time.time()
+
     def _alchemy_probe(self, url: str, alias: str, method: str) -> Optional[str]:
-        """Run one paced read-only Alchemy probe; return only a result string."""
+        """Run one shared-paced read-only probe and honor cross-process backoff."""
+        if not self._probe_cooldown_ready(alias):
+            return None
         probe_reason = f"startup_capability_probe:{method}"
         self.pacer.wait_and_mark(alias, self.default_rps)
+        # A peer may have recorded a cooldown while this process waited for its slot.
+        if not self._probe_cooldown_ready(alias):
+            return None
         self.stats["alchemy_probe_attempts"] += 1
         probe_reasons = self.stats["alchemy_probe_reasons"]
         probe_reasons[probe_reason] = probe_reasons.get(probe_reason, 0) + 1
@@ -430,21 +459,41 @@ class RhRpcPool:
         try:
             with urllib.request.urlopen(req, timeout=5.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(data, dict):
+                self._record_alchemy_probe_failure(alias, f"{method}:invalid_response")
+                return None
+            if "error" in data:
+                raw_code = data["error"].get("code") if isinstance(data["error"], dict) else None
+                code = raw_code if isinstance(raw_code, int) and not isinstance(raw_code, bool) else "unknown"
+                is_429 = code == 429
+                self._record_alchemy_probe_failure(alias, f"{method}:rpc_error_{code}", is_429=is_429)
+                return None
             result = data.get("result")
             if isinstance(result, str):
                 self.stats["alchemy_probe_successes"] += 1
                 return result
+            self._record_alchemy_probe_failure(alias, f"{method}:missing_result")
             return None
-        except Exception:
+        except urllib.error.HTTPError as e:
+            self._record_alchemy_probe_failure(alias, f"{method}:HTTPError_{e.code}", is_429=e.code == 429)
+            return None
+        except Exception as e:
+            self._record_alchemy_probe_failure(alias, f"{method}:{sanitize_exception(e, alias)}")
             return None
 
     def _verify_alchemy_chain(self, url: str, alias: str) -> bool:
         """Require chain identity and an actual head read; never infer archive/log support."""
         chain_id = self._alchemy_probe(url, alias, "eth_chainId")
-        if not chain_id or chain_id.lower() != self.chain_id_hex:
+        if not chain_id:
+            return False
+        if chain_id.lower() != self.chain_id_hex:
+            self._record_alchemy_probe_failure(alias, "eth_chainId:wrong_chain_id")
             return False
         block_number = self._alchemy_probe(url, alias, "eth_blockNumber")
-        if not block_number or not re.fullmatch(r"0x[0-9a-fA-F]+", block_number):
+        if not block_number:
+            return False
+        if not re.fullmatch(r"0x[0-9a-fA-F]+", block_number):
+            self._record_alchemy_probe_failure(alias, "eth_blockNumber:invalid_result")
             return False
         return True
 
