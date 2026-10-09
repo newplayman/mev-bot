@@ -21,3 +21,5 @@
 | 2026-10-09T11:19:42Z | t2-gen | [DONE] R-G01重复通知已复核：09:50Z五项全部并行派发，五独立树/日志存在；G002b继续双进程，其他任务依已交付及最新收尾状态执行。REPORT-RG01-DISPATCH.md。 |
 | 2026-10-09T11:34:21Z | t2-gen | [BLOCKED] R-G02公共池已交付，Alchemy支持RHmainnet但凭据引用缺失；补丁1b6365d2合入，20suite/4抽验通过，optin已授权但当前disabled/0probe。REPORT-RG02-FOLLOWUP.md。 |
 | 2026-10-09T11:37:03Z | t2-gen | [DONE] R-G03复核：G001 PID84700实际70%实例门槛告警，Polygon0.445842%/threshold0.5%通知成功且非deviant；G00620行预案已收尾。REPORT-T003-RG03-RECONCILE.md。 |
+
+| 2026-10-09 | R-G04/G002b/G005 | R-G04本会话授权生效；G005证据不足收尾；G002b完整清算事件扫描已完成、Transfer继续，Top20未完成 | ops/t2/gen/REPORT-T004-RG04.md |

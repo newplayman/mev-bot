@@ -9,7 +9,7 @@
 - 分类依据事件emitter+Transfer legs，含Swap的清算/奖励保留，Swap变现腿单列、全tx净变化只算一次。
 - 执行器/root/g002_luna，wt-gen-g002-fix，先Add新g002b脚本，当前旧G002脚本modified不得运行/提交。
 - 只读分类协助/root/g002b_mechanisms已完成；外置gen/g002b/mechanism_hints.json及audit已修整tx排除错误。
-- 文件R-G04不能解除本会话用户禁删硬线；继续覆盖编辑/只Add新文件，不因该限制停止采集。
+- 用户本会话10:52Z明确授权R-G04：本任务自己的工作树与新建文件可完整可审计Delete+Add；其他任务、raw/数据、分支、工作树及rm -rf仍禁。历史事故保留。
 - 实际采集PID86658（修正版恢复，替换86140）；外置full7d_20261009T111300Z；二级11:06Z抽查23成功叶窗/38000块/171039logs，两份gzip response计数匹配manifest。未声称研究完成。
 - 正式冻结window为2026-10-02T11:05:38Z至10-09T11:05:38Z，块78181879..84107863（5925985含首尾）；预计约4小时，初期吞吐变化待持续测。
 - 初版仅成功RPC原响应完整，失败只sanitized error；三级正修freeze恢复/OS锁/union coverage/错误原文及SQLite流式账，旧版本raw缺陷将保留标注。
