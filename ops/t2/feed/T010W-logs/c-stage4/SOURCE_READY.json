@@ -1,0 +1,20 @@
+{
+  "stage": "T010W-C4",
+  "branch": "r20/feed-w3leg-safe",
+  "commit_sha": "8a32fbb318b220b7ea599438ff41ffc5e809b9a1",
+  "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/release/rh-w3leg-shadow",
+  "binary_sha256": "9bfa78c9a9723e81ec1003db4bc7fd07b62767b0136610e26cc00f6643233327",
+  "frozen_c2_binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+  "frozen_c2_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+  "frozen_c2_unmodified": true,
+  "adapter_changes": {
+    "timing_metrics": "Added actual nanosecond tracking fields: enum_nanos, eval_nanos, total_eval_nanos, batch_total_nanos to replace 0us mock placeholders for missing states.",
+    "budget_isolation": "Separated candidate_budget (default 32) and work_budget (default 50000 steps). When work budget is exhausted, enumeration halts with is_exact_total_count=false, treating total_enumerated as a certified lower bound.",
+    "canonical_anchor_and_inheritance": "Pipeline enforces canonical context when provided: future block_number (> current) fails closed with STATE_FUTURE_BLOCK_VIOLATION; block hash mismatch fails closed with CANONICAL_HASH_MISMATCH. Unchanged pool states (<= current) are legally inherited without false rejection; if all pools match current block, marked CANONICAL_BLOCK_FINAL; if pools are inherited, marked INHERITED_CANONICAL.",
+    "cli_direct_input": "CLI DIRECT_INPUT marked as DIRECT_INPUT_UNVERIFIED_ANCHOR, preventing fake BLOCK_FINAL claims. Qualified candidates downgraded to CONDITIONAL_DIRECT_INPUT_CANDIDATE with is_sendable_net_qualified=false.",
+    "tax_ttl_and_failclosed": "All 3-leg hops execute 6 directional input/output tax checks against token/pool tax registries. Any non-OK status, rule_version != 1, non-zero deficit_bps, or expired tax record (expired=true or ttl_seconds=0) triggers immediate rejection.",
+    "cold_topology_retention": "Pairs with STATE_UNAVAILABLE retain valid topological routes in candidate summaries while marking quotes unavailable and candidate unqualified."
+  },
+  "ready_for_ab_testing": true,
+  "timestamp_utc": "2026-10-08T17:03:00Z"
+}

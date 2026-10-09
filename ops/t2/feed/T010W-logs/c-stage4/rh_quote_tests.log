@@ -1,0 +1,49 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running unittests src/lib.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/debug/deps/rh_quote-30952e7cd62b5a3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/leg_vectors.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/debug/deps/leg_vectors-9cf4d11289918f45)
+
+running 1 test
+test test_leg_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running tests/prescreen_vectors.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/debug/deps/prescreen_vectors-65ed9ff30a92d012)
+
+running 1 test
+test test_prescreen_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/two_leg_vectors.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/debug/deps/two_leg_vectors-d89e43fdc186ee83)
+
+running 1 test
+test test_two_leg_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/unit_tests.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/debug/deps/unit_tests-115ccd4a0f4bed0d)
+
+running 9 tests
+test test_direction_constant ... ok
+test test_prescreen_margin_usd ... ok
+test test_clamp_tick_window ... ok
+test test_search_optimal_size_all_infeasible_reports_sentinel ... ok
+test test_prescreen_drop_bucket ... ok
+test test_partial_grid_reason ... ok
+test test_search_optimal_size_handles_infeasible_region ... ok
+test test_two_leg_v2_to_v3_ok ... ok
+test test_search_optimal_size_finds_peak_of_concave_profit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests rh_quote
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

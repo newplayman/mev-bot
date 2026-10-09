@@ -1,0 +1,67 @@
+{
+  "stage": "T010W-C4",
+  "branch": "r20/feed-w3leg-safe",
+  "commit_sha": "8a32fbb318b220b7ea599438ff41ffc5e809b9a1",
+  "release_build": {
+    "target": "rh-w3leg-shadow",
+    "exit_code": 0,
+    "build_duration_seconds": 80,
+    "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-safe/release/rh-w3leg-shadow",
+    "binary_size_bytes": 2936012,
+    "binary_sha256": "9bfa78c9a9723e81ec1003db4bc7fd07b62767b0136610e26cc00f6643233327"
+  },
+  "c2_frozen_check": {
+    "c2_binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "c2_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "expected_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "is_unmodified": true
+  },
+  "test_metrics": {
+    "three_leg_meaning_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "duration_seconds": 0.01,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/c-stage4/three_leg_meaning_tests.log"
+    },
+    "rh_quote_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "duration_seconds": 1.85,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/c-stage4/rh_quote_tests.log"
+    },
+    "rh_replay_lib_tests_regression": {
+      "passed": 68,
+      "failed": 0,
+      "ignored": 2,
+      "duration_seconds": 134.66,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/c-stage4/rh_replay_lib_tests.log"
+    },
+    "total_tests_passed": 92,
+    "total_tests_failed": 0
+  },
+  "safety_checks_status": {
+    "canonical_anchor_enforced": true,
+    "future_block_rejected": true,
+    "hash_mismatch_rejected": true,
+    "unmutated_pool_inheritance_allowed": true,
+    "tax_ttl_and_deficit_failclosed": true,
+    "work_budget_isolated_with_lower_bound": true,
+    "cli_direct_input_downgraded_conditional": true,
+    "real_nanosecond_timing_recorded": true
+  },
+  "ab_comparison_status": {
+    "sample_count": 0,
+    "status": "DEGENERATE",
+    "reason": "A/B live comparison evaluation sample count n = 0 prior to A/B execution; excluded from overall decision verdict."
+  },
+  "overall_verdict": {
+    "code_compiles_release": true,
+    "tests_pass_rate_percent": 100.0,
+    "gate_passed": true
+  }
+}

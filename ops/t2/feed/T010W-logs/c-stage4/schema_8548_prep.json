@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "port": 8548,
+  "service": "rh-node-8548-feed-adapter",
+  "execution_status": "OFFLINE_PREPARED_ONLY",
+  "is_running": false,
+  "forbidden_actions_enforced": {
+    "network_connections": "DISABLED",
+    "rpc_calls": "DISABLED",
+    "ssh_remote_access": "DISABLED",
+    "systemd_service_operations": "DISABLED",
+    "docker_operations": "DISABLED",
+    "nitro_enclave_operations": "DISABLED"
+  },
+  "endpoint_definitions": [
+    {
+      "method": "rh_getCanonicalBlockContext",
+      "params": [],
+      "returns": {
+        "block_number": "uint64",
+        "block_hash": "bytes32 (hex)",
+        "epoch": "uint64",
+        "timestamp_ns": "uint64"
+      }
+    },
+    {
+      "method": "rh_getPoolStateBatch",
+      "params": [
+        {
+          "pool_addresses": "array of address"
+        }
+      ],
+      "returns": {
+        "pools": "array of object: { address, pool_type, reserve0, reserve1, fee_bps, block_number, block_hash }"
+      }
+    },
+    {
+      "method": "rh_getTokenTaxRegistry",
+      "params": [
+        {
+          "tokens": "array of address"
+        }
+      ],
+      "returns": {
+        "tax_records": "array of object: { token, buy_tax_bps, sell_tax_bps, status, rule_version, deficit_bps, ttl_seconds, expired }"
+      }
+    }
+  ],
+  "validation_rules": {
+    "block_alignment": "reject if pool.block_number > context.block_number (STATE_FUTURE_BLOCK_VIOLATION)",
+    "hash_integrity": "reject if context.block_hash is zero or mismatches canonical log",
+    "tax_freshness": "reject if tax_record.expired == true or tax_record.ttl_seconds == 0"
+  }
+}
