@@ -53,3 +53,5 @@
 | R018精确cap子项 | [ESCALATE] 同一子项两次正式验收未通过 | luna-medium / t009_unhealthy | e611edb5 / 3d7743f8 / REPORT-R018.md | 2026-10-09T02:08Z | 等一级裁决，不再修/不升级模型 | 首floor简化，二稿取整方向反/掩盖invalid；cap和奖励撤回，原始快照有效 |
 
 | T-010 / R019 | 已派发，唯一三级 | luna-medium / t010_pt_rlp | wt-base-T010 / SPEC-R019_CN.md | 2026-10-09T02:52Z | 20min override首结果；06Z/150RPCbegin/10API/30MB | 仅PT/RLP；cap走eth_call+override不手算；其余Morpho停；报告短、不二次验收循环 |
+
+| T-010 / R019首版 | [DONE] 2代表仓state override合约返回已验，路径结论有限 | luna-medium / t010_pt_rlp | REPORT-T010.md / REPORT-R019.md / 220e0169 | 2026-10-09T02:52Z | 全采集停止，等待INBOX；不进shadow | PT单规模fee500减偿还未扣gas−7.370741USDC；RLP出口unknown；8源内候选清单/96begin含错目标16，不扣额度 |

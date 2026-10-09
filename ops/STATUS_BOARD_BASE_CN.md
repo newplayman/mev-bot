@@ -59,3 +59,5 @@
 | 2026-10-09T02:36Z | t2-base | [ESCALATE] R018首版提前交付 | 市场78/低地址52/近期26，当前183仓37市场；未证联合机会，不进shadow。cap子项二次错误撤回，净额/日均unknown；175begin/0pending采集停，REPORT-R018.md，等待裁决 |
 
 | 2026-10-09T02:52Z | t2-base | R019唯一T010开工 | PT/RLP state override清算+兑现有限验证；1条luna-medium，其余Morpho停止，06Z从简交付 |
+
+| 2026-10-09T03:09Z | t2-base | [DONE] R019/T010首版 | PT/RLP合约清算数额返回成功；PT被测退出减偿还未扣gas−7.370741USDC，RLP净利unknown；96/150begin含16错误样本，0pending，全部停，等待INBOX |

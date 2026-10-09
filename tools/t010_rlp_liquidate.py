@@ -87,7 +87,7 @@ def main():
             print(f'RLP_return_bytes=64 seized_raw={seized} repaid_USDC_raw={repaid}')
         else: print(f'RLP_return_bytes={(len(ret)-2)//2} return={ret}')
     except Exception as exc:
-        persist('rlp_liquidate_state_override',req,error=str(exc))
+        persist('rlp_liquidate_state_override',req,error=type(exc).__name__)
         print('RLP_liquidate_error='+str(exc)+'; do not infer asset non-transferability without decoded revert reason')
     finally: pool.close()
     print(f'physical_begin_total={count_begins()} reserve_after_attempt={150-count_begins()}')

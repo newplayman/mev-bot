@@ -36,3 +36,5 @@ R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一req
 ## R018 最终冻结（2026-10-09T02:36Z）
 
 02:08:04.338216Z至02:28:04.593107Z：175唯一begin，126success/49error/0pending，lastcompletion02:28:05.535036Z；RPC161(113/48)、Morpho GraphQL14(13/1)。provider success/error：base_public53/8，publicnode28/8，developer14/12，tenderly6/12，Alchemy12/8，Morpho13/1。公共优先失败后Alchemy兜底；attempt不等成功quote，20Alchemy含8error。错误HTTP400=1/503=10/URLError=10/rpc_error_code3=28。cap本地guard无begin不计provider；T00925为子集不重复相加，T008三窗129不覆盖阶段间全部health。冻结meta/r018_ledger_freeze.json SHA a5b901bc864636d5aa7c1fb213c7b7d2cc103888b8d0a5c0fa896efa4430ac6c。套餐/CU用量百分比无服务商账单，未知，不臆推；总任务预算未达，PT阶段12call>10超2已记偏差停止。全部进程退出。
+
+| 2026-10-09 / T010-R019 | 免费公共RPC | 96物理begin，90success/6error/0pending；public32/publicnode37/developer23/tenderly4；Alchemy0 | 任务150begin预算64%，服务商CU占比未知 | 含错误目标16次均耗额度，不因样本作废扣减；freeze文件usage_counted80口径错误已在报告与本账纠正，所有96ID保留；无新增GraphQL，无活跃采集 |
