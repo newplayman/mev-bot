@@ -1,0 +1,15 @@
+# G-010 即时铸造/赎回价与 DEX 偏离
+- 判定：证据不足以证明可执行原子净正机会；仅覆盖 Ethereum 已测合约/池和 8 个历史点，不能外推全链或持续时间。
+- 时间范围：2026-10-02 13:25:35Z 至 2026-10-09 14:02:35Z，8 个约 24h 间隔点（7.03d，区间截尾；非连续观测）。
+- PSM 部署 `0x89B78…93cC5A` 在 [Etherscan](https://etherscan.io/address/0x89b78cfa322f6c5de0abceecab66aee45393cc5a) 验证为 DssPsm；`buyGem/sellGem` 顺序见 [官方 dss-psm 源码](https://github.com/sky-ecosystem/dss-psm/blob/master/src/psm.sol)，Vat 算术/债务上限见 [dss Vat](https://github.com/sky-ecosystem/dss/blob/master/src/vat.sol)。
+- 同块 26155564（2026-10-09 14:50:59Z，hash `0x4ab3c262dc364cbad7d75f422cf67162031fa6b43ac07654444913fc6c46cca1`）：GemJoin 外部 USDC custody=99.328577；Vat.dai(PSM)=0、urn ink/art=0、ilk.line/Art=0；tin/tout=0。
+- PSM `buyGem` 先收 DAI（调用方须先 approve PSM），再 `daiJoin.join`、负 `Vat.frob`、最后才 `gemJoin.exit`；空 urn 负 dart/dink 下溢，非变更同块 `eth_call` 回滚，故赎回 quote depth=0；99.328577 USDC 不是可提取深度。
+- PSM `sellGem` 要先向 GemJoin 授权 USDC；正 frob 需 Vat debt ceiling。line=0 时同块 `eth_call` 回滚 `Vat/ceiling-exceeded`，铸造深度=0。
+- 同块 Uniswap V3 DAI/USDC Quoter（1/10/100 DAI）：0.999838 / 9.998386 / 99.983861 USDC；相对 par 的 8 点偏离 min -0.9193、max +0.6523、mean -0.0725 bps。
+- wstETH 官方率 1.245938079126728715 stETH/wstETH；同池 Quoter（1/10/100 wstETH）：1.245614963054498963 / 12.456138729337311750 / 124.560297183099649183 WETH；8 点偏离 -4.1059 至 -0.9487 bps，均值 -2.5279。
+- Curve stETH→ETH `get_dy`（1/10/100 stETH）：0.999761455336312374 / 9.997609276596308047 / 99.975564412347387444 ETH；8 点相对 1:1 min -4.9723、max -2.1201、mean -3.3645 bps。
+- 新报价来自同一块；V3 超出实测金额的多 tick 深度 UNKNOWN。报价包含池费/价格影响；gas 与交易级净收益未测，不能视为净利润。
+- 程序仅在完整同块状态与匹配的 Vat.frob 回滚证明同时成立时输出 PSM 深度 0；缺字段、块号不符或其他状态均为 UNKNOWN。
+- sDAI 无独立 DEX 时间序列，排除偏离统计；Lido stETH 官方赎回经异步 WithdrawalQueue，不能据此称可原子闭环。
+- 其他链/协议、连续偏离时长、其他池深度均 UNKNOWN。最便宜后续：按相同块哈希取官方合约状态，并对候选 ERC-4626/LST 池增加小额 raw quote 与 gas 估算，再判断净值。
+- 原始 8 点 SHA256 `804364eab55d2835d5af3a0a7a89568c934bfbd5b8b77d353dd0227f106d1b77`；repair2 同块 raw SHA256 见交付报告。

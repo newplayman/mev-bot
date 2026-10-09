@@ -1,0 +1,12 @@
+[DONE] G-010 repair2：已按源码与同块 Vat 状态修正 PSM 铸赎结论；范围仍为证据不足。
+- 升级依据：agy 首交付 `067a07e8` 将 GemJoin 99.328577 USDC custody 误作零深度；repair1 `e9d7278b` 又称 <=99.328577 可赎，但未闭合 Vat.dai=0、urn ink/art=0、line=0 的状态约束。repair2 agy 恢复日志 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g010/repair2/agy-resume-1429Z.log` 实际报 `Remote end closed connection without response`（error_id `85a917ac-d2fd-40b3-8dc8-6db58c1dae7e-70`，session 26227），故升级 Luna high。
+- 初始状态：branch `gen/g010-mint-redeem`，HEAD `e9d7278b6bffd233230bb65b5e3ecf309e3317bc`；`M tools/onchain_research/gen_g010_mint_redeem.py`、`?? scratch_psm.sol`、`?? scratch_vat.sol`。scratch 均保留；只提交 G010 脚本、报告与本 REPORT。
+- 修订证据：Etherscan 已验证部署为 DssPsm；公开源码 `buyGem` 在 `daiJoin.join` 后调用负 `Vat.frob`，`sellGem` 调用正 frob。块 26155564/hash `0x4ab3c262dc364cbad7d75f422cf67162031fa6b43ac07654444913fc6c46cca1`：custody 99.328577 USDC，Vat.dai=0、urn ink/art=0、line/Art=0、tin/tout=0。
+- CLI 样本成功：`python3 tools/onchain_research/gen_g010_mint_redeem.py --sample`；产物 `repair2/sample_block_26155564.json`，raw SHA256 `a2e51d78813f6f1166b563813aa3ee84cb4dc8492ea064b3acf8bda8cce29375`。
+- 首次交付后实跑的 check1 同块 proof：负 frob `execution reverted`、正 frob `Vat/ceiling-exceeded`。本次 follow-up 未发 live RPC；新增逻辑仅在同块完整状态和匹配 revert 均成立时输出 0，其他情况为 UNKNOWN。
+- 父抽核发现并修复：原字段硬编码 0 且不随 sample 状态变化；check2 把 wstETH 写成净负、队列写死 1–5 天。现改为状态+同块 proof 派生，净 edge UNKNOWN，Lido 仅描述异步队列；本次作为同一 Luna high 任务内修复，未再次升级执行器。
+- 离线 targeted tests：`python3 -m unittest tests/test_gen_g010_mint_redeem.py -v` → 7 tests OK，覆盖 zero proof、nonzero/missing/mismatched state、旧硬编码字段不能覆盖新状态、unknown fee 不强推净负。`--check2` 重跑 PASSED；本次无新增 live RPC。
+- targeted check2：`python3 tools/onchain_research/gen_g010_mint_redeem.py --check2` → PASSED；8 个唯一 block hash、严格时间顺序、3 组各 8 点、正的 1/10/100 quote raw 值均断言通过。DAI/USDC 偏离 min/max/mean=-0.9193/+0.6523/-0.0725 bps；wstETH=-4.1059/-0.9487/-2.5279；stETH=-4.9723/-2.1201/-3.3645。
+- 新块 quote：DAI→USDC 1/10/100=0.999838/9.998386/99.983861；wstETH→WETH=1.245614963054498963/12.456138729337311750/124.560297183099649183；Curve stETH→ETH=0.999761455336312374/9.997609276596308047/99.975564412347387444。V3 更大深度、gas/净收益、连续持续时间、其他链/协议均 UNKNOWN；sDAI 无 DEX series 排除。
+- 原始历史样本保留且 SHA256 未变：`804364eab55d2835d5af3a0a7a89568c934bfbd5b8b77d353dd0227f106d1b77`。结论不把 custody 当可赎深度，不宣称全链持续性或净利润。
+- 报告 `docs/onchain-research/gen/G010_MINT_REDEEM_CN.md` ≤40 行；下一步最低成本为候选池同块 quote + gas 估算。
