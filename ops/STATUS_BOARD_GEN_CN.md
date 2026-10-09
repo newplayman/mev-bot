@@ -31,3 +31,5 @@
 | 2026-10-09T12:53:27Z | G002b/G008 | 清算48原receipt二级独立核验完成，主全链Top20进行中；G008按指定执行器新派发、未启动12h观测 | ops/t2/gen/REPORT-G002B-RECEIPTS.md / REPORT-G008-DISPATCH.md |
 
 | 2026-10-09T12:55:17Z | G002b | RUNNING：PID15709双dRPC共享pacer，二级抽原raw与SHA；全链union180250/5925985=3.04%，Top20未完成 | ops/t2/gen/REPORT-G002b-ALL-SCOPE.md |
+
+| 2026-10-09T13:12:24Z | G008 | RUNNING修正：首版eaefebb4未通过（无真实报价/Fill集成与raw/page状态闭环），未启动12h；G002b保持采集 | ops/t2/gen/REPORT-G008-REVIEW1.md |
