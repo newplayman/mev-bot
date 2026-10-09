@@ -4,26 +4,32 @@
 
 本普查针对 Uniswap v4 代币图中原生代币（`0x0000000000000000000000000000000000000000`，即 `address(0)` / `ETH_ZERO_ADDR`）与封装代币 WETH（`0x0bd7d308f8e1639fab988df18a8011f41eacad73`）在池元数据、图构建、三腿套利环路闭环（Ring Closure）、报价基准代币识别以及物理结算语义进行了严格第一性原理审查。
 
-所有结论由数据判据动态拼装，严格遵守无形容词替代计算原则与退化检测规范。
+所有结论由数据判据动态拼装，严禁预先写死静态结论句，能随输入数据翻转。明确遵从：结论为负是客观事实；禁止以形容词替代数值与差值计算；严格区分快照确定性事实与统计学退化指标；拒绝任何未获证实的主观推断。
 
 ### 核心结论表
 
-| 维度 / 判据项 | 判定值 / 状态 | 数值与差值说明 | 退化标记 (Degeneracy) |
+| 维度 / 判据项 | 判定值 / 状态 | 数值与差值说明 | 性质与退化标记 |
 | :--- | :--- | :--- | :--- |
-| **原生 0 代币池总数** | 744 / 3413 (21.80%) | 全量 Union 3413 中 744 个池含 address(0)，全部分布于 `uniswap_v4` | 充足 (n=744 >= 5) |
-| **原生 0-WETH 直连池** | 1 / 3413 | 池 ID `0x207783b4...`，费率 5 bps，tick_spacing 1，无 Hook | **DEGENERATE** (n=1 < 5，样本过小排除出总判) |
-| **原生 0-USDG 池** | 31 / 3413 | 费率与 Hook 各异，USDG 地址 `0x5fc5360d...` | 充足 (n=31 >= 5) |
-| **实际图拓扑三角形数** | 605 个 | 实际后端未别名（Unaliased）图，Base = `[USDG, WETH]` | 充足 (n=605 >= 5) |
-| **注入别名图三角形数** | 416 个 | 注入别名（0x0 -> WETH），差值：`416 - 605 = -189` 个 | 充足 (n=416 >= 5) |
-| **实际图候选三腿环路数** | 14,528 条 | 包含 6,692 条原生 0 作为中间跳（Intermediate Hop）的环路 | 充足 (n=14528 >= 5) |
-| **注入别名图候选环路数** | 15,780 条 | 注入别名仿真后环路差值：`15780 - 14528 = +1252` 条 | 充足 (n=15780 >= 5) |
-| **Base 报价代币包含原生 0** | 否 (`False`) | `tri_runner.rs:136` 仅配置 `[USDG, WETH]`，原生 0 无法作为始末 Base | 离散判定 (布尔值) |
-| **价格等价 vs 物理闭环** | 物理不闭环 | 1 ETH = 1 WETH 仅为会计估值等价，EVM 资产底层指令不同 | 离散判定 (语义区分) |
-| **执行器 / 存管证明** | `UNKNOWN` | 离线元数据无执行器字节码与链上执行收据，拒标合成 `VERIFIED` | 证明缺失，客观标留 |
+| **原生 0 代币池总数** | 744 / 3413 (21.80%) | 全量 Union 3413 中 744 个池含 address(0)，100% 分布于 `uniswap_v4`（V2/V3 为 0） | 确定性快照全集 (744/3413) |
+| **原生 0-WETH 直连池** | 1 / 3413 | 池 ID `0x207783b4...`，费率 5 bps，tick_spacing 1，无 Hook (0x0) | **DETERMINISTIC_SNAPSHOT_FACT (n=1)** (快照确定性客观事实，非统计样本，严禁弃置) |
+| **原生 0-USDG 池数** | 31 / 3413 | 费率与 Hook 各异，USDG 地址 `0x5fc5360d...` | 确定性计数 (n=31) |
+| **全量未过滤规范原生三角形** | 344 个 | 全量元数据未过滤拓扑，原生代币度数 252，池组合积 166,505 | 纯元数据拓扑基准 |
+| **条件 T054 规范代币三角形** | 457 个 | 触达 Base 的规范三角形 457 个，独立池组合积 5,296 | 拓扑子图规范计数 |
+| **双 Base 重叠三角形 (Overlap)** | 148 个 | 同时包含 USDG 与 WETH 的规范三角形 148 个，重叠池积 1,968 | 双重基准重叠项 |
+| **条件未别名图定向三角形** | 605 个 | `COND_GRAPH_UNALIASED` 仿真，计算式：`148*2 + 172 + 137 = 605` | 条件图定向仿真 (非真实引擎执行) |
+| **注入别名图定向三角形** | 416 个 | `INJECTED_ALIAS` 仿真（0x0 强制并入 WETH），差值：`416 - 605 = -189` | 注入别名仿真对比 |
+| **条件未别名图候选环路** | 14,528 条 | 计算式：`(5296 + 1968) * 2 = 14528`；含 6,692 条原生 0 作为中间跳的候选路径 | 候选拓扑路径 (非链上成交 Fills) |
+| **注入别名图候选环路** | 15,780 条 | 注入别名仿真后环路差值：`15780 - 14528 = +1252` 条 | 别名膨胀伪路径 |
+| **历史决策数据集原生 0 表现** | 56,354 行中 8,301 笔提及 | 仅 14 笔为 `state_complete == True`，8,287 笔未完成（状态缺失等） | 元数据提及不等于链上执行 |
+| **Base 报价代币配置** | 严格未包含原生 0 | `tri_runner.rs:136` 字面量 `bases: vec![USDG_ADDRESS, WETH_ADDRESS],` | 源码字面量事实 |
+| **0x0bd7 资产真实身份** | aeWETH / 代理合约 | PRIMARY REPORT-T027/T029 确认为 TransparentUpgradeableProxy，非规范 WETH9 | 事实依据修正 (源码实测) |
+| **价格等价 vs 物理闭环** | 物理不闭环 | 1 ETH = 1 WETH 仅为会计定价等价；EVM 转账底层指令严格隔离 | 核心物理语义边界 |
+| **原生 ETH STATICCALL 结算** | **绝对不存在 (EVM REVERT)** | EVM 规定 STATICCALL 携带 value 立即非法 revert，无法用于原生 ETH 结算 | 严正修正虚构 EVM 证明 |
+| **链上原生结算证明** | `UNPROVEN` / `UNKNOWN` | 离线元数据无执行器字节码与执行收据；严禁将字段存在标记为 `VERIFIED` | 事实边界严正留白 |
 
 ---
 
-## 2. 源代码静态证据与 SHA256 锚点
+## 2. 源代码静态证据、精确字面量与 SHA256 锚点
 
 所有源码基于内存只读加载自 `T051_build_inputs/source_snapshot.tar` 及 `T028_engine_source/tri_runner.rs`，未解压至磁盘污染工作区。
 
@@ -42,10 +48,19 @@
 
 > **校验确认**：`T028_engine_source/tri_runner.rs` 与 tarball 内 `rh_engine/src/tri_runner.rs` 的 SHA256 完全一致（数值差值 = 0 字节）。
 
-### 源码精确锚点 (Code Anchors)
+### 源码精确锚点与字面量验证 (Literal Anchors)
 
-1. **原生零地址与 WETH 定义及归一化函数**：
-   - 文件：`rh_core/src/types.rs:9-23`
+1. **执行器 Base 代币配置精确字面量**：
+   - 文件：`rh_engine/src/tri_runner.rs:136`
+   - 精确源码行：
+     ```rust
+     bases: vec![USDG_ADDRESS, WETH_ADDRESS],
+     ```
+   - 引用导入：`rh_engine/src/tri_runner.rs:13` 为 `use rh_replay::types::{RuntimeWatchlist, USDG_ADDRESS, WETH_ADDRESS};`。
+   - 原生 0（`ETH_ZERO_ADDR`）**绝对未在 bases 列表中注册**。
+
+2. **原生零地址与 WETH 定义及归一化辅助函数**：
+   - 文件：`rh_core/src/types.rs:9-23, 58-64`
    ```rust
    pub const ETH_ZERO_ADDR: [u8; 20] = [0u8; 20];
    pub const WETH_ADDR: [u8; 20] = [
@@ -64,20 +79,21 @@
    }
    ```
 
-2. **状态更新中的归一化使用范围**：
-   - 文件：`rh_core/src/amm_state.rs:208-211, 384-385`
-   - `normalize_token_addr` 仅在 `amm_state.rs` 中用于将事件配对解析为标准定价对（价格字典键索引），**并不**在代币图构建与环路搜索中替换节点。
+3. **归一化辅助函数的被调用方（Callee）使用分析**：
+   - 文件：`rh_core/src/amm_state.rs:208, 384`
+   - `normalize_token_addr` 仅在 `amm_state.rs` 中用于将事件池的代币地址归一化，以便在内部价格字典中查找参考定价对（Price Map Lookup Key）。
+   - **关键事实**：在代币图构建 `rh_tri/src/graph.rs` 和环路枚举 `rh_tri/src/cycle.rs` 中，**完全未调用** `normalize_token_addr`！图构建保留原始地址。
 
-3. **代币图严格隔离原生代币与 WETH 节点**：
+4. **代币图严格隔离原生代币与 WETH 节点**：
    - 文件：`rh_tri/src/graph.rs:30, 86`
-   - 注释与实现明确声明：
+   - 源码注释与实现明确声明：
      ```rust
      /// Native ETH (`[0u8; 20]`) and WETH are strictly treated as distinct nodes.
      /// Preserves native ETH ([0u8; 20]) and WETH as completely distinct nodes.
      ```
-   - 边建图采用规范对：`let pair = TokenGraph::canonical_pair(meta.token0, meta.token1);`，保留 `[0u8; 20]` 为独立地址节点。
+   - 边构建采用规范对：`let pair = TokenGraph::canonical_pair(meta.token0, meta.token1);`，保留 `[0u8; 20]` 为独立地址节点。
 
-4. **三腿环路闭环与不相交性判据**：
+5. **三腿环路闭环与不相交性判据**：
    - 文件：`rh_tri/src/cycle.rs:28-40`
    ```rust
    let b = tokens[0];
@@ -93,14 +109,7 @@
        return None;
    }
    ```
-   - 规则要求始末代币完全恒等：`tokens[0] == tokens[3]`。若以 WETH 出发而停在 原生 0，因 `b != b_end` 直接返回 `None`。
-
-5. **执行器 Base 代币配置**：
-   - 文件：`rh_engine/src/tri_runner.rs:136`
-   ```rust
-   bases: vec![USDG_ADDRESS, WETH_ADDRESS],
-   ```
-   - 原生 0 (`ETH_ZERO_ADDR`) **未**包含在 `bases` 中。
+   - 要求始末代币完全恒等：`tokens[0] == tokens[3]`。若以 WETH 出发而停在 原生 0，因 `b != b_end` 直接返回 `None`。
 
 ---
 
@@ -121,9 +130,9 @@
 | **原生 0 - WETH 池数** | 0 | 1 | 1 | Focus 与 Union 独有该池 |
 | **原生 0 - USDG 池数** | 27 | 22 | 31 | 差值：Focus 涵盖 22，Union 净增 9 个 |
 
-### 原生 0 - WETH 唯一池明细
+### 原生 0 - WETH 唯一池明细与快照确定性事实
 
-在全量 Union 3413 中，仅存在 1 个原生 0 与 WETH 的直接流动性池：
+在全量 Union 3413 中，存在且仅存在 1 个原生 0 与 WETH 的直接流动性池：
 - **池 ID**：`0x207783b44fcb4359b281e8040bf476b69cfebf1c93021a11923277ced238d1bc`
 - **Venue**：`uniswap_v4`
 - **Token 0**：`0x0000000000000000000000000000000000000000` (Native ETH)
@@ -132,95 +141,113 @@
 - **Tick Spacing**：`1`
 - **Hooks**：`0x0000000000000000000000000000000000000000` (无 Hook，合法未挂载)
 - **USD Volume**：`$768,137.18`
-- **样本充分性评估**：n=1 < 5，标记为 **DEGENERATE**，不能作为通用全链规律的充分大样本。
+- **快照确定性评估**：
+  - 此池在 3,413 个池的离线快照中是**唯一的确定性存在事实**（`DETERMINISTIC_SNAPSHOT_FACT, n=1`）。
+  - **严正纠正**：它不是统计分布抽样中的随机观测值，严禁因 `n=1 < 5` 将其标记为统计学 DEGENERATE 而弃置！该池在真实元数据中确凿存在。
 
 ---
 
-## 4. Direct AMM Swap 边与 Wrap/Unwrap 转换的严格语义区别
+## 4. 0x0bd7 资产真实身份澄清与 EVM 结算语义第一性原理
 
-在 MEV 与套利图语义中，必须严格区分以下两类操作：
+### 1. 0x0bd7 真实身份：aeWETH / 代理合约（非规范 WETH9）
+- 依据 `PRIMARY REPORT-T027` 与 `PRIMARY REPORT-T029`：
+  - 目标地址 `0x0bd7d308f8e1639fab988df18a8011f41eacad73` 为 `TransparentUpgradeableProxy` 代理合约。
+  - 其实现合约涉及 `aeWETH`（包含 `withdrawTo`、`bridgeBurn`、`bridgeMint` 等特定网关逻辑），**不是标准规范的 Canonical WETH9 合约**。
+  - 通用的 `deposit{value: amount}()` / `withdraw(amount)` 1:1 转换假设，在无当前链上实现槽（Implementation Slot）状态、调用方权限及受款人凭证的情况下，**无法证明其实际具备无摩擦 1:1 兑换能力**。
+  - 当前链上实现地址、权限状态及原生受益人均标记为 **`UNKNOWN`**。
 
-### 1. Direct AMM Swap 边
-- **代表实体**：池 `0x207783b4...`。
-- **机制**：调用 Uniswap v4 `PoolManager.swap(...)`。
-- **代币损耗与滑点**：必须支付池费率（5 bps = 0.05%），受池内恒定乘积/集中流动性价格曲线与 tick 深度约束，存在价格滑点。
-- **图表示**：在代币图中属于标准的有向交易边 `(Native0 <-> WETH)`。
-
-### 2. Wrap / Unwrap 转换
-- **代表实体**：Canonical WETH9 合约（`0x0bd7d3...`）。
-- **机制**：
-  - Wrap：向 WETH9 合约发送 ETH 原生值并调用 `deposit{value: amount}()`。
-  - Unwrap：调用 WETH9 合约 `withdraw(amount)`，接收原生 ETH 返回。
-- **代币损耗与滑点**：恒定 1:1 兑换，无 AMM 流动性费用（Fee = 0 bps），无价格滑点。
-- **系统要求**：需要执行器（Executor）具备专门的合约适配逻辑、显式提供 `msg.value` 并在执行步骤中处理 `address(this)` 的原生余额变动。
-- **图状态**：在标准的 AMM 流动性池图中**不存在**所谓的 WETH9 Wrap/Unwrap 池。若在图中虚拟插入 0 费率的 Wrap 边，必须将其明确标为**注入仿真（Injected Synthetic Edge）**，绝不可假定后端自动化具备该通路。
-
----
-
-## 5. 环路闭环物理语义 vs 法币价格等价
-
-### 1. 法币/价格等价 (Fiat Parity)
-- 在会计核算与链外估值中，$1 价值的 Native ETH 恒等于 $1 价值的 WETH（`1 ETH = 1 WETH`）。
-- 这种价格等价性用于折算估值与美元计价。
-
-### 2. 物理现金闭环 (Physical Cash Closure)
-- EVM 运行时对于 `0x0` 与 `WETH` 的转账机制存在底层物理隔离：
-  - 原生 ETH 结算依赖 EVM 基础指令 `CALL / STATICCALL / CREATE` 并携带 `msg.value`。
-  - WETH 结算依赖 ERC-20 字节码指令 `CALL` 触发 `transfer(address,uint256)` 或 `transferFrom`。
-  - WETH 合约的 ERC-20 `balanceOf` 无法查询到原生 ETH；向接收方调用 ERC-20 transfer 也无法履约原生 ETH 债务。
-- **结论**：若套利初始借入资产为 WETH，最终产出必须精确为 WETH；若始于 WETH 而终于 Native ETH，在未执行物理 unwrap/swap 前，该现金环路在 EVM 内存与金库层面**处于未闭合（Open Loop）状态**。
+### 2. EVM 结算底层指令与 STATICCALL 虚构证明纠正
+- 原生 ETH（`address(0)`）与 WETH 的 EVM 转账机制存在绝对的底层物理隔离：
+  - 原生 ETH 转移必须使用 EVM 基础指令 `CALL` 并携带非零 `msg.value`（或通过自毁 `SELFDESTRUCT`，或区块出块奖励）。
+  - **纠正严重错误**：`STATICCALL` 指令在 EVM 规范中被严格限定为只读状态调用，**绝对禁止携带 value**（若携带 value > 0 则 EVM 解释器直接抛出异常 Revert）。声称可以通过 STATICCALL 结算原生 ETH 纯属虚构！
+  - WETH 的转移则依赖标准 ERC-20 `CALL` 指令调用 `transfer(address,uint256)` 或 `transferFrom`。
+- **物理现金闭环判定**：
+  - 在会计上，$1 价值的 Native ETH 等价于 $1 价值的 WETH（价格等价性）。
+  - 但在 EVM 资产金库中，以 WETH 借入必须以 WETH 偿还。始于 WETH 终于 Native ETH 的路径在物理上属于**未闭合环路（Open Loop）**。
 
 ---
 
-## 6. 拓扑乘度对比：实际后端未别名 vs 注入别名仿真
+## 5. 拓扑乘度严格推导：全量元数据 vs 条件 T054 cap 3 vs 注入别名
 
-按照 `rh_tri/src/graph.rs`（排除非零 Hook、排除自环、Top-K=3）和 `rh_tri/src/cycle.rs` 规则，在 Base 设为 `[USDG, WETH]` 下对比分析：
+### 1. 全量无过滤元数据拓扑（Full Metadata No Filters）
+在 Union 3,413 个池的全量元数据中（不进行任何 Top-K 截断、不排除 Hook）：
+- 原生 0 代币流动性池总数：**744 个**
+- 与原生 0 配对的去重代币度数（Native Currency Degree）：**252 个**
+- 包含原生 0 的未过滤规范代币三角形（Canonical Native Triangles）：**344 个**
+- 原始池组合乘积（Raw Pool Products）：**166,505 个**
 
-| 拓扑指标 | 实际后端未别名 (Unaliased) | 注入别名仿真 (0x0->WETH) | 数值差值 (Aliased - Unaliased) |
+### 2. 条件 T054 cap 3 规范代币拓扑（Conditional T054 Cap 3）
+按照 T054 规范（排除非零 Hook、排除自环、按 usd_volume 截断 Top-K=3）：
+- 图中独立代币节点数：563 个；采纳池子数：1,940 个。
+- 触达 Base（USDG 或 WETH）的规范无向代币三角形（Canonical Triangles）：**457 个**。
+- 对应的规范独立池组合乘积（Unique Products）：**5,296 个**。
+- **双 Base 重叠分解（Double-Base Overlap Breakdown）**：
+  - 同时包含 USDG 与 WETH 的代币三角形：**148 个**（重叠池组合乘积：**1,968 个**）。
+  - 仅包含 USDG 的代币三角形：**172 个**。
+  - 仅包含 WETH 的代币三角形：**137 个**。
+  - **数学守恒校验**：`148 + 172 + 137 = 457 个`（完全守恒，差值 = 0）。
+
+### 3. Base 定向候选环路仿真 vs 注入别名对比
+
+在此必须严格声明：以下环路数为**离线图模型条件仿真（Conditional Simulation）**，绝非 Rust 后端 `enumerate_cycles` 的实际执行结果（真实引擎存在 2000us 单块时间预算中断、max_z3 截断、cap 12 限制以及剪枝排序）。
+
+| 拓扑指标 | 条件未别名仿真 (`COND_GRAPH_UNALIASED`) | 注入别名仿真 (`INJECTED_ALIAS`, 0x0->WETH) | 数值差值 (Aliased - Unaliased) |
 | :--- | :--- | :--- | :--- |
 | **采纳池子数 (Top-K=3)** | 1,940 | 1,829 | `-111` (池 `0x2077...` 退化为自环被剔除，同 pair 竞争截断) |
-| **图中独立代币节点数** | 563 | 562 | `-1` (原生 0 节点被合并消除) |
-| **原生 0 节点度数** | 426 条池边 | 0 | `-426` |
-| **WETH 节点度数** | 308 条池边 | 644 条池边 | `+336` (原生 0 的邻居强行合并至 WETH) |
-| **代币三角形数 (Triangles)** | 605 个 | 416 个 | `-189` (拓扑三角形减少 31.24%) |
-| **三腿候选环路数 (Cycles)** | 14,528 条 | 15,780 条 | `+1,252` (环路数人为虚增 8.62%) |
-| **原生 0 充当中间跳环路数** | 6,692 条 | 0 (已全部并入 WETH) | `-6,692` |
+| **代币节点数** | 563 | 562 | `-1` (原生 0 节点被强行消除) |
+| **Base 定向三角形计数** | **605 个** (`148*2 + 172 + 137`) | **416 个** | `-189` (拓扑三角形虚减 31.24%) |
+| **Base 定向候选三腿环路** | **14,528 条** (`(5296 + 1968) * 2`) | **15,780 条** | `+1,252` (环路数人为虚增 8.62%) |
+| **含原生 0 中间跳候选环路** | **6,692 条** | 0 (已并入 WETH) | `-6,692` |
 
-> **关键发现**：
-> 1. 在未别名的实际后端中，原生 0 拥有 426 条池边，并且参与了 **6,692 条合法三腿环路**（例如 `WETH -> Native0 -> TokenX -> WETH`，通过池 `0x2077...` 真实完成了 AMM 兑换）。
-> 2. 若粗暴地将原生 0 别名化（Aliased）为 WETH：
->    - 唯一的原生 0-WETH 直连池 `0x207783b4...` 变成了 `WETH-WETH` 自环（Self-pair），根据 `graph.rs:101-104` 被直接**排除**！
->    - 拓扑三角形从 605 减少至 416（减少 189 个）；
->    - 候选环路数由于池组合碰撞，虚增为 15,780 条（虚增 1,252 条）。这些虚增环路在链上无法物理闭环。
+> **关键物理事实**：
+> 1. 条件未别名图中存在的 6,692 条含原生 0 中间跳的候选环路，依赖直连池 `0x2077...`。这些路径是**元数据候选路径，未被证实能在链上成交（All Native Settlement UNPROVEN）**。
+> 2. 注入别名不仅消除了直连池，还将原生 0 的流动性池强行嫁接到 WETH 上，产生 1,252 条虚假候选环路，造成严重的链下别名失真。
+
+---
+
+## 6. 历史决策数据集（T025 56,354 笔）原生 0 普查与状态审计
+
+对离线提供的历史决策数据集 `T025_run4_tri_decisions.jsonl`（SHA256: `2a71313fd9894bf90b7db54d16baa5bc5b2eb926d3721d41d2aff232a4d0f1df`）进行逐行流式普查：
+
+### 数据集审计表
+
+| 审计维度 | 统计数值 | 占比 / 说明 |
+| :--- | :--- | :--- |
+| **总决策记录行数** | 56,354 行 | 离线记录全量 |
+| **提及原生 0 代币记录数** | 8,301 笔 | 占比 8,301 / 56,354 = 14.73% |
+| **声明完整决策 (`state_complete == True`)** | **14 笔** | 占比 14 / 8,301 = 0.1687% |
+| **声明未完整决策 (`state_complete == False`)** | **8,287 笔** | 占比 8,287 / 8,301 = 99.8313% |
+| **Top 未完成原因: V4 状态槽提取失败** | 1,030 笔 | `LOCAL_STATE_NOT_INITIALIZED: V4_SLOT0_EXTSLOAD_FAILED` |
+| **Top 未完成原因: TickSpacing 调用失败** | 553 笔 | `LOCAL_STATE_NOT_INITIALIZED: TICKSPACING_CALL_FAILED` |
+| **历史实际执行收据 (Execution Receipts)** | **0 笔** | 数据集中不包含任何链上交易回执 |
+| **原生 0 历史链上结算结论** | **`UNPROVEN`** | 元数据提及不等于链上执行，收益与可行性未知 |
 
 ---
 
 ## 7. 执行器 Base 代币识别与 Net Gas 折算语义
 
 ### 1. Base 代币识别
-- `rh_engine/src/tri_runner.rs:136` 仅指定了：
+- `rh_engine/src/tri_runner.rs:136` 精确配置：
   ```rust
-  bases: vec![USDG_ADDRESS, WETH_ADDRESS]
+  bases: vec![USDG_ADDRESS, WETH_ADDRESS],
   ```
 - 原生 0 代币**不是**配置的 Base 代币。
-- 因此，任何以原生 0 作为起始和结算代币的环路（例如 `Native0 -> X -> Y -> Native0`），在 `tri_runner.rs` 中**根本不会被触发和枚举**。
-- 原生 0 仅能作为两端为 USDG/WETH 的中间跳出现。
+- 任何以原生 0 作为起始和结算代币的环路，在 `tri_runner.rs` 中**根本不会被触发和枚举**。原生 0 仅能在中间跳出现。
 
 ### 2. 金额单位与 Net Gas 扣减
 - 在 `tri_runner.rs:284-330` 中：
   - 若 `base == USDG_ADDRESS`：按 6 位小数计算，Gas 费用按 ETH 价格换算为 USD 后转为 USDG 计价。
-  - 若 `base == WETH_ADDRESS`：按 18 位小数计算，Gas 费用直接按 wei 计价（`median_gas_3leg * base_fee_wei`）。
-- 若假设原生 0 为 Base：因其同为 18 位小数，Gas wei 计价公式形式相同，但由于其未在 `bases` 注册，代码中无此分支。
-- **边界声明**：离线元数据中不计算任何虚构的机会 EV 或交易填充率。
+  - 若 `base == WETH_ADDRESS`：按 18 位小数计算，Gas 费用直接按 wei 计价。
+- **边界声明**：离线元数据中不包含任何虚构的机会 EV 或交易填充率。
 
 ---
 
 ## 8. 执行器字节码与存管证明边界
 
 1. **执行器绑定状态**：`UNKNOWN`。
-   当前离线输入（`formal-inputs.jsonl`, `tri3_focus_watchlist.json`, `source_snapshot.tar`）中，**未提供**链上执行合约字节码，亦未提供具备执行 Native ETH 存管/转账能力的合约 ABI 证明。
-2. **拒绝合成 VERIFIED**：
-   严格遵从原则，不可仅因元数据中包含字段名称就认定 EVM 具备该能力。在无链上存管与执行证明前，全部判定为 `UNKNOWN`。
+   当前离线输入中，未提供链上执行合约字节码，亦未提供具备执行 Native ETH 存管/转账能力的合约 ABI 证明。
+2. **严拒合成 VERIFIED**：
+   不可仅因元数据或测试用例中包含字段名称就认定 EVM 具备该能力。在无链上存管与执行证明前，全部判定为 `UNKNOWN`。
 
 ---
 
@@ -231,20 +258,22 @@
 ### 测试覆盖范围
 1. `test_native0_valid_vs_missing_none_bool`：严格校验地址类型，阻断 None、布尔型、非法字符串。
 2. `test_token_ring_identity_rejects_weth_as_native_without_conversion`：校验代币环路恒等性，拒认 WETH 为 Native 0。
-3. `test_explicit_conversion_edge_requires_proof_fields_and_unknown_if_missing`：校验转换边证明字段，拒标合成 VERIFIED。
+3. `test_explicit_conversion_edge_arbitrary_fields_rejected_status_unknown`：任意字段存在不构成真实 EVM 执行证明，全局状态保持 UNKNOWN，拒标合成 VERIFIED。
 4. `test_cycle_multiplicity_exact_count_conservation`：校验全量 3413 池子集合的数学守恒。
-5. `test_scenario_flip_alias_vs_noalias`：校验未别名（605 三角形/14528 环路）与别名（416 三角形/15780 环路）的翻转。
-6. `test_degenerate_detection`：校验 n=1（原生 0-WETH 池）触发 DEGENERATE 标记。
-7. `test_source_anchors_and_integrity`：校验内存读取与源码锚点完整性。
-8. `test_dynamic_verdicts_no_hardcoded_conclusions`：校验判据字符串动态装配。
+5. `test_scenario_flip_and_labels`：校验 `COND_GRAPH_UNALIASED`（605 三角形/14528 环路）与 `INJECTED_ALIAS`（416 三角形/15780 环路）标签与数值翻转。
+6. `test_canonical_topology_math`：校验全量无过滤（344 三角形/166505 积）与条件 T054 cap 3（457 规范三角形/5296 积，148 双 Base 重叠项）。
+7. `test_historical_decisions_census`：校验 56,354 笔记录中 8,301 笔原生 0 提及与 14 笔完整声明。
+8. `test_deterministic_snapshot_existence_not_sample_degenerate`：校验直连池 n=1 为快照确定性事实而非退化样本；验证分母接近 0 正确触发 DEGENERATE。
+9. `test_source_anchors_exact_literals`：校验内存读取与 `bases: vec![USDG_ADDRESS, WETH_ADDRESS],` 精确字面量。
+10. `test_dynamic_verdicts_no_hardcoded_conclusions`：校验判据字符串动态装配与负结论适应能力。
 
 ### 运行输出
 ```text
 $ python3 test_t062_nativecurrency.py
-........
+..........
 ----------------------------------------------------------------------
-Ran 8 tests in 0.049s
+Ran 10 tests in 0.150s
 
 OK
 ```
-测试结果：8/8 全部通过，执行耗时 0.049 秒。
+测试结果：10/10 全部通过，执行耗时 0.150 秒。
