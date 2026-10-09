@@ -258,13 +258,20 @@ def analyze_route_robustness(
         "orig_known_subtotal": Decimal("0"),
         "single_drop_subtotal": Decimal("0"),
         "segment_drop_subtotal": Decimal("0"),
-        "routes_with_unknown": 0,
+        "routes_with_unknown_before": 0,
+        "routes_with_unknown_after_single": 0,
+        "routes_with_unknown_after_segment": 0,
+        "clean_routes_count": 0,
         "routes_degen_near_zero_denom": 0,
         "routes_degen_negative_denom": 0,
-        "single_positive_count": 0,
-        "single_nonpositive_count": 0,
-        "segment_positive_count": 0,
-        "segment_nonpositive_count": 0,
+        "single_known_positive_count": 0,
+        "single_known_nonpositive_count": 0,
+        "segment_known_positive_count": 0,
+        "segment_known_nonpositive_count": 0,
+        "single_clean_positive_count": 0,
+        "single_clean_nonpositive_count": 0,
+        "segment_clean_positive_count": 0,
+        "segment_clean_nonpositive_count": 0,
         "single_actor_routes_count": 0,  # from_count == 1
     }
 
@@ -289,7 +296,8 @@ def analyze_route_robustness(
         known_txs = [tx for tx in txs if tx["net_usd"] is not None]
         known_nets = [tx["net_usd"] for tx in known_txs]
         unknown_txs = [tx for tx in txs if tx["net_usd"] is None]
-        unknown_count = len(unknown_txs)
+        unknown_count_before = len(unknown_txs)
+        has_unknown_cash = unknown_count_before > 0
         negative_nets = [net for net in known_nets if net < Decimal("0")]
         negative_count = len(negative_nets)
 
@@ -299,86 +307,162 @@ def analyze_route_robustness(
         if from_count == 1:
             overall_stats["single_actor_routes_count"] += 1
 
-        if unknown_count > 0:
-            overall_stats["routes_with_unknown"] += 1
+        if has_unknown_cash:
+            overall_stats["routes_with_unknown_before"] += 1
+            overall_stats["routes_with_unknown_after_single"] += 1
 
         # Denominator degeneracy check
         is_near_zero_denom = abs(known_subtotal_before) < NEAR_ZERO_DENOM_THRESHOLD
         is_negative_denom = known_subtotal_before < Decimal("0")
+        is_low_n = n < 5
 
         if is_near_zero_denom:
             overall_stats["routes_degen_near_zero_denom"] += 1
         if is_negative_denom:
             overall_stats["routes_degen_negative_denom"] += 1
 
-        # Scenario A: Drop own maximum KNOWN single transaction
-        if known_nets:
-            max_single_net = max(known_nets)
-            # Find tx_hash of max single
-            max_single_tx = next(tx for tx in known_txs if tx["net_usd"] == max_single_net)
-            max_single_hash = max_single_tx["tx_hash"]
-            subtotal_after_single = known_subtotal_before - max_single_net
-            single_drop_diff = subtotal_after_single - known_subtotal_before
-            if is_near_zero_denom or is_negative_denom:
-                single_retention_ratio = None
-                single_retention_status = "DEGENERATE_DENOM"
-            else:
-                single_retention_ratio = subtotal_after_single / known_subtotal_before
-                single_retention_status = "VALID"
+        # Clean non-degenerate status: strictly excludes degenerate denominator, low-n, and unknown-bearing routes
+        is_clean = (not is_near_zero_denom) and (not is_negative_denom) and (not is_low_n) and (not has_unknown_cash)
+        is_degenerate = not is_clean
+        if is_near_zero_denom:
+            degen_reason = "NEAR_ZERO_DENOM"
+        elif is_negative_denom:
+            degen_reason = "NEGATIVE_DENOM"
+        elif is_low_n:
+            degen_reason = "LOW_N"
+        elif has_unknown_cash:
+            degen_reason = "HAS_UNKNOWN_CASH"
         else:
-            max_single_net = None
+            degen_reason = "NONE"
+
+        # Scenario A: Drop own maximum KNOWN single transaction
+        unknown_count_after_single = unknown_count_before
+        if known_nets:
+            max_single_known_net = max(known_nets)
+            max_single_tx = next(tx for tx in known_txs if tx["net_usd"] == max_single_known_net)
+            max_single_hash = max_single_tx["tx_hash"]
+            subtotal_after_single = known_subtotal_before - max_single_known_net
+            single_drop_diff = subtotal_after_single - known_subtotal_before
+
+            if is_near_zero_denom or is_negative_denom:
+                single_diag_ratio = None
+                single_retention_status = "DEGENERATE_DENOM"
+            elif has_unknown_cash:
+                single_diag_ratio = subtotal_after_single / known_subtotal_before
+                single_retention_status = "UNKNOWN_CASH"
+            else:
+                single_diag_ratio = subtotal_after_single / known_subtotal_before
+                single_retention_status = "VALID"
+
+            if has_unknown_cash:
+                actual_max_single = "UNKNOWN"
+                single_complete_ratio = "UNKNOWN"
+                single_complete_positive = "UNKNOWN"
+            elif is_near_zero_denom or is_negative_denom:
+                actual_max_single = str(max_single_known_net)
+                single_complete_ratio = None
+                single_complete_positive = False if subtotal_after_single <= Decimal("0") else True
+            else:
+                actual_max_single = str(max_single_known_net)
+                single_complete_ratio = single_diag_ratio
+                single_complete_positive = subtotal_after_single > Decimal("0")
+        else:
+            max_single_known_net = None
             max_single_hash = None
+            actual_max_single = "UNKNOWN"
             subtotal_after_single = Decimal("0")
             single_drop_diff = Decimal("0")
-            single_retention_ratio = None
+            single_diag_ratio = None
+            single_complete_ratio = "UNKNOWN"
+            single_complete_positive = "UNKNOWN"
             single_retention_status = "DEGENERATE_ALL_UNKNOWN"
 
         overall_stats["single_drop_subtotal"] += subtotal_after_single
         if subtotal_after_single > Decimal("0"):
-            overall_stats["single_positive_count"] += 1
+            overall_stats["single_known_positive_count"] += 1
         else:
-            overall_stats["single_nonpositive_count"] += 1
+            overall_stats["single_known_nonpositive_count"] += 1
 
         # Scenario B: Drop own maximum 4h segment
-        # Group by segment
         segment_known_nets: Dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
         segment_tx_counts: Dict[str, int] = Counter()
+        segment_unknown_counts: Dict[str, int] = Counter()
         for tx in txs:
             seg = tx.get("segment", "UNKNOWN")
             segment_tx_counts[seg] += 1
             if tx["net_usd"] is not None:
                 segment_known_nets[seg] += tx["net_usd"]
+            else:
+                segment_unknown_counts[seg] += 1
 
         if segment_known_nets:
-            # Sort to handle ties deterministically: max value first, then segment name
             sorted_segs = sorted(segment_known_nets.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)
-            max_seg_name, max_seg_net = sorted_segs[0]
-            # Check for ties
-            ties = [k for k, v in segment_known_nets.items() if v == max_seg_net]
+            max_seg_name, max_seg_known_net = sorted_segs[0]
+            ties = [k for k, v in segment_known_nets.items() if v == max_seg_known_net]
             has_seg_ties = len(ties) > 1
 
-            subtotal_after_seg = known_subtotal_before - max_seg_net
+            unknown_in_max_seg = segment_unknown_counts.get(max_seg_name, 0)
+            unknown_count_after_segment = unknown_count_before - unknown_in_max_seg
+
+            subtotal_after_seg = known_subtotal_before - max_seg_known_net
             seg_drop_diff = subtotal_after_seg - known_subtotal_before
+
             if is_near_zero_denom or is_negative_denom:
-                seg_retention_ratio = None
+                seg_diag_ratio = None
                 seg_retention_status = "DEGENERATE_DENOM"
+            elif has_unknown_cash:
+                seg_diag_ratio = subtotal_after_seg / known_subtotal_before
+                seg_retention_status = "UNKNOWN_CASH"
             else:
-                seg_retention_ratio = subtotal_after_seg / known_subtotal_before
+                seg_diag_ratio = subtotal_after_seg / known_subtotal_before
                 seg_retention_status = "VALID"
+
+            if has_unknown_cash:
+                actual_max_segment = "UNKNOWN"
+                seg_complete_ratio = "UNKNOWN"
+                seg_complete_positive = "UNKNOWN"
+            elif is_near_zero_denom or is_negative_denom:
+                actual_max_segment = max_seg_name
+                seg_complete_ratio = None
+                seg_complete_positive = False if subtotal_after_seg <= Decimal("0") else True
+            else:
+                actual_max_segment = max_seg_name
+                seg_complete_ratio = seg_diag_ratio
+                seg_complete_positive = subtotal_after_seg > Decimal("0")
         else:
             max_seg_name = None
-            max_seg_net = None
+            max_seg_known_net = None
+            actual_max_segment = "UNKNOWN"
             has_seg_ties = False
+            unknown_in_max_seg = 0
+            unknown_count_after_segment = unknown_count_before
             subtotal_after_seg = Decimal("0")
             seg_drop_diff = Decimal("0")
-            seg_retention_ratio = None
+            seg_diag_ratio = None
+            seg_complete_ratio = "UNKNOWN"
+            seg_complete_positive = "UNKNOWN"
             seg_retention_status = "DEGENERATE_ALL_UNKNOWN"
+
+        if unknown_count_after_segment > 0:
+            overall_stats["routes_with_unknown_after_segment"] += 1
 
         overall_stats["segment_drop_subtotal"] += subtotal_after_seg
         if subtotal_after_seg > Decimal("0"):
-            overall_stats["segment_positive_count"] += 1
+            overall_stats["segment_known_positive_count"] += 1
         else:
-            overall_stats["segment_nonpositive_count"] += 1
+            overall_stats["segment_known_nonpositive_count"] += 1
+
+        if is_clean:
+            overall_stats["clean_routes_count"] += 1
+            if subtotal_after_single > Decimal("0"):
+                overall_stats["single_clean_positive_count"] += 1
+            else:
+                overall_stats["single_clean_nonpositive_count"] += 1
+
+            if subtotal_after_seg > Decimal("0"):
+                overall_stats["segment_clean_positive_count"] += 1
+            else:
+                overall_stats["segment_clean_nonpositive_count"] += 1
 
         # Pool context from
         # Retrieve from context map or compute from pool_to_froms
@@ -404,9 +488,6 @@ def analyze_route_robustness(
         touches_hooked = any(tx.get("touches_hooked", False) for tx in txs)
         venues = sorted(list(set(tx.get("venue_combo", "UNKNOWN") for tx in txs)))
 
-        # Degenerate classification for this route
-        is_degenerate = is_near_zero_denom or is_negative_denom or (n < 5)
-
         route_record = {
             "route_index": idx,
             "pool_edges": r.get("pool_edges", []),
@@ -423,29 +504,47 @@ def analyze_route_robustness(
             "touches_hooked": touches_hooked,
             "venues": venues,
             "known_subtotal_before": known_subtotal_before,
-            "unknown_count": unknown_count,
+            "unknown_count": unknown_count_before,
+            "unknown_count_before": unknown_count_before,
+            "has_unknown_cash": has_unknown_cash,
             "negative_count": negative_count,
+            "is_clean": is_clean,
             "is_degenerate": is_degenerate,
-            "degen_reason": "NEAR_ZERO_DENOM" if is_near_zero_denom else ("NEGATIVE_DENOM" if is_negative_denom else ("LOW_N" if n < 5 else "NONE")),
+            "degen_reason": degen_reason,
             # Scenario A
             "scenario_single": {
-                "max_single_known_net": max_single_net,
+                "max_single_known_net": max_single_known_net,
                 "max_single_tx_hash": max_single_hash,
+                "actual_max_single": actual_max_single,
+                "unknown_count_before": unknown_count_before,
+                "unknown_count_after": unknown_count_after_single,
                 "subtotal_after": subtotal_after_single,
                 "difference": single_drop_diff,
-                "retention_ratio": single_retention_ratio,
+                "diagnostic_known_retention_ratio": single_diag_ratio,
+                "complete_cash_retention_ratio": single_complete_ratio,
+                "retention_ratio": single_diag_ratio,
                 "status": single_retention_status,
+                "diagnostic_known_is_positive": subtotal_after_single > Decimal("0"),
+                "complete_is_positive": single_complete_positive,
                 "is_positive_after": subtotal_after_single > Decimal("0"),
             },
             # Scenario B
             "scenario_segment": {
                 "max_segment_name": max_seg_name,
-                "max_segment_known_net": max_seg_net,
+                "max_segment_known_net": max_seg_known_net,
+                "actual_max_segment": actual_max_segment,
                 "has_segment_ties": has_seg_ties,
+                "unknown_in_removed_segment": unknown_in_max_seg if segment_known_nets else 0,
+                "unknown_count_before": unknown_count_before,
+                "unknown_count_after": unknown_count_after_segment,
                 "subtotal_after": subtotal_after_seg,
                 "difference": seg_drop_diff,
-                "retention_ratio": seg_retention_ratio,
+                "diagnostic_known_retention_ratio": seg_diag_ratio,
+                "complete_cash_retention_ratio": seg_complete_ratio,
+                "retention_ratio": seg_diag_ratio,
                 "status": seg_retention_status,
+                "diagnostic_known_is_positive": subtotal_after_seg > Decimal("0"),
+                "complete_is_positive": seg_complete_positive,
                 "is_positive_after": subtotal_after_seg > Decimal("0"),
                 "segment_breakdown": {k: str(v) for k, v in segment_known_nets.items()},
                 "segment_tx_counts": dict(segment_tx_counts),
@@ -570,11 +669,13 @@ def build_dynamic_verdicts(
     segment_subtotal = overall_stats["segment_drop_subtotal"]
     segment_loss = segment_subtotal - orig_subtotal
 
-    single_pos = overall_stats["single_positive_count"]
-    single_nonpos = overall_stats["single_nonpositive_count"]
-    seg_pos = overall_stats["segment_positive_count"]
-    seg_nonpos = overall_stats["segment_nonpositive_count"]
+    single_known_pos = overall_stats["single_known_positive_count"]
+    single_known_nonpos = overall_stats["single_known_nonpositive_count"]
+    seg_known_pos = overall_stats["segment_known_positive_count"]
+    seg_known_nonpos = overall_stats["segment_known_nonpositive_count"]
     single_actor_cnt = overall_stats["single_actor_routes_count"]
+    unknown_routes_cnt = overall_stats["routes_with_unknown_before"]
+    clean_routes_cnt = overall_stats["clean_routes_count"]
 
     # Calculate overall retention percentages if denom non-zero
     single_pct = ((single_subtotal / orig_subtotal) * Decimal("100")) if orig_subtotal > Decimal("0") else Decimal("0")
@@ -584,31 +685,34 @@ def build_dynamic_verdicts(
 
     gt20_bin = bin_results[">20"]
     gt20_orig = gt20_bin["orig_known_subtotal"]
-    gt20_single = gt20_bin["single_drop_subtotal"]
-    gt20_seg = gt20_bin["segment_drop_subtotal"]
-    gt20_single_pct = ((gt20_single / gt20_orig) * Decimal("100")) if gt20_orig > Decimal("0") else Decimal("0")
-    gt20_seg_pct = ((gt20_seg / gt20_orig) * Decimal("100")) if gt20_orig > Decimal("0") else Decimal("0")
+    gt20_clean_orig = gt20_bin.get("clean_orig_subtotal", gt20_orig)
+    gt20_clean_single_ret = gt20_bin.get("single_clean_retention")
+    gt20_clean_seg_ret = gt20_bin.get("segment_clean_retention")
+    gt20_clean_single_pct = (gt20_clean_single_ret * Decimal("100")) if gt20_clean_single_ret is not None else Decimal("0")
+    gt20_clean_seg_pct = (gt20_clean_seg_ret * Decimal("100")) if gt20_clean_seg_ret is not None else Decimal("0")
 
     # Dynamic verdict assembling
     classification_single = "TAIL_CONCENTRATION_OBSERVED" if single_pct < Decimal("70") else "MODERATELY_DISTRIBUTED"
     classification_segment = "HIGH_SEGMENT_CONCENTRATION" if segment_pct < Decimal("50") else "DISTRIBUTED_ACROSS_SEGMENTS"
 
     v_scenario_single = (
-        f"SCENARIO_A_VERDICT: Evaluated {total_routes} closed routes. Baseline known net is {orig_subtotal:.4f} USD. "
-        f"After removing each route's single largest known transaction, aggregate known net is {single_subtotal:.4f} USD "
-        f"(difference: {single_loss:.4f} USD, dropped by {single_drop_pct:.2f}%, retention: {single_pct:.2f}%). "
-        f"Routes remaining positive: {single_pos}/{total_routes} ({Decimal(single_pos)/Decimal(total_routes)*100:.2f}%), "
-        f"non-positive: {single_nonpos}/{total_routes} ({Decimal(single_nonpos)/Decimal(total_routes)*100:.2f}%). "
-        f"Negative finding accepted: {classification_single} (significant profit relies on isolated single-transaction spikes)."
+        f"SCENARIO_A_VERDICT: Evaluated {total_routes} closed routes ({clean_routes_cnt} clean, {unknown_routes_cnt} unknown-bearing excluded from clean). "
+        f"Baseline known subtotal is {orig_subtotal:.4f} USD. "
+        f"After removing each route's single largest known transaction, aggregate known subtotal is {single_subtotal:.4f} USD "
+        f"(difference: {single_loss:.4f} USD, dropped by {single_drop_pct:.2f}%, diagnostic retention: {single_pct:.2f}%, complete retention: UNKNOWN due to {unknown_routes_cnt} unknown routes). "
+        f"Routes with positive known subtotal sign: {single_known_pos}/{total_routes} ({Decimal(single_known_pos)/Decimal(total_routes)*100:.2f}%), "
+        f"non-positive known subtotal sign: {single_known_nonpos}/{total_routes} ({Decimal(single_known_nonpos)/Decimal(total_routes)*100:.2f}%). "
+        f"Negative finding accepted: {classification_single} (historical known profits decrease significantly upon removing single-transaction maxima)."
     )
 
     v_scenario_segment = (
-        f"SCENARIO_B_VERDICT: Evaluated {total_routes} closed routes across actual 4h segments. Baseline known net is {orig_subtotal:.4f} USD. "
-        f"After removing each route's single largest 4h segment, aggregate known net is {segment_subtotal:.4f} USD "
-        f"(difference: {segment_loss:.4f} USD, dropped by {segment_drop_pct:.2f}%, retention: {segment_pct:.2f}%). "
-        f"Routes remaining positive: {seg_pos}/{total_routes} ({Decimal(seg_pos)/Decimal(total_routes)*100:.2f}%), "
-        f"non-positive: {seg_nonpos}/{total_routes} ({Decimal(seg_nonpos)/Decimal(total_routes)*100:.2f}%). "
-        f"Negative finding accepted: {classification_segment} (profits are heavily concentrated in specific 4h temporal bursts)."
+        f"SCENARIO_B_VERDICT: Evaluated {total_routes} closed routes across actual 4h segments ({clean_routes_cnt} clean). "
+        f"Baseline known subtotal is {orig_subtotal:.4f} USD. "
+        f"After removing each route's single largest 4h segment, aggregate known subtotal is {segment_subtotal:.4f} USD "
+        f"(difference: {segment_loss:.4f} USD, dropped by {segment_drop_pct:.2f}%, diagnostic retention: {segment_pct:.2f}%, complete retention: UNKNOWN due to {unknown_routes_cnt} unknown routes). "
+        f"Routes with positive known subtotal sign: {seg_known_pos}/{total_routes} ({Decimal(seg_known_pos)/Decimal(total_routes)*100:.2f}%), "
+        f"non-positive known subtotal sign: {seg_known_nonpos}/{total_routes} ({Decimal(seg_known_nonpos)/Decimal(total_routes)*100:.2f}%). "
+        f"Negative finding accepted: {classification_segment} (historical known profits decrease significantly upon removing single-segment maxima)."
     )
 
     v_bins = (
@@ -617,15 +721,15 @@ def build_dynamic_verdicts(
         f"Bin '6..10' (n={bin_results['6..10']['route_count']}): {bin_results['6..10']['degen_code']} (sample size < 5 routes). "
         f"Bin '11..20' (n={bin_results['11..20']['route_count']}): {bin_results['11..20']['degen_code']}. "
         f"Bin '>20' (n={bin_results['>20']['route_count']}, clean_n={bin_results['>20']['clean_route_count']}): VALID_COHORT. "
-        f"In '>20' cohort, baseline is {gt20_orig:.4f} USD, drop-single retention is {gt20_single_pct:.2f}%, "
-        f"drop-segment retention is {gt20_seg_pct:.2f}%. Degenerate bins excluded from primary solvency verdict."
+        f"In '>20' clean cohort, clean baseline is {gt20_clean_orig:.4f} USD, drop-single clean retention is {gt20_clean_single_pct:.2f}%, "
+        f"drop-segment clean retention is {gt20_clean_seg_pct:.2f}%. Degenerate and unknown-bearing bins/routes excluded from primary clean solvency verdict."
     )
 
     v_single_actor = (
         f"ACTOR_DIVERSITY_VERDICT: Exactly {single_actor_cnt}/{total_routes} routes exhibit observed_from == 1 "
-        f"(historical execution from a single caller address). Crucial factual note: repeated calls by a single caller "
-        f"represent historical transaction observations, NOT an economic monopoly or barrier to entry. "
-        f"Caller address rotation or bot private scheduling does not establish market exclusive rights."
+        f"(historical execution from a single caller address). Crucial factual note: repeated calls by a single caller address "
+        f"represent historical transaction observations within the sample window, NOT an economic monopoly or barrier to entry. "
+        f"Address identity does not establish market exclusivity or capital durability."
     )
 
     v_method_decision = (
@@ -677,11 +781,14 @@ def run_pipeline(
     # 5. Shared pool context bins aggregation
     bin_results = aggregate_by_pool_context_bins(route_details)
 
-    # 6. Rank non-degenerate routes by Scenario A retention
-    nondegen_routes = [r for r in route_details if not r["is_degenerate"] and r["scenario_single"]["retention_ratio"] is not None]
+    # 6. Rank non-degenerate clean routes by Scenario A retention
+    clean_nondegen_routes = [
+        r for r in route_details
+        if r["is_clean"] and r["scenario_single"]["diagnostic_known_retention_ratio"] is not None
+    ]
     ranked_routes = sorted(
-        nondegen_routes,
-        key=lambda r: (r["scenario_single"]["retention_ratio"], r["known_subtotal_before"]),
+        clean_nondegen_routes,
+        key=lambda r: (r["scenario_single"]["diagnostic_known_retention_ratio"], r["known_subtotal_before"]),
         reverse=True,
     )
 
@@ -706,27 +813,44 @@ def run_pipeline(
             "rejected_status_txs": basis_stats["rejected_status"],
             "duplicate_conflicts": basis_stats["duplicate_conflicts_count"],
             "total_qualified_routes": len(candidate_routes),
+            "clean_nondegen_routes_count": overall_stats["clean_routes_count"],
             "total_assigned_txs": overall_stats["total_assigned_txs"],
             "total_unassigned_txs": overall_stats["total_unassigned_txs"],
             "observation_window": window_desc,
             "orig_known_subtotal_usd": str(overall_stats["orig_known_subtotal"]),
             "single_drop_subtotal_usd": str(overall_stats["single_drop_subtotal"]),
             "single_drop_diff_usd": str(overall_stats["single_drop_subtotal"] - overall_stats["orig_known_subtotal"]),
+            "single_diagnostic_retention_ratio": str(overall_stats["single_drop_subtotal"] / overall_stats["orig_known_subtotal"]) if overall_stats["orig_known_subtotal"] > Decimal("0") else "UNKNOWN",
+            "single_complete_retention_ratio": "UNKNOWN",
             "single_drop_retention_ratio": str(overall_stats["single_drop_subtotal"] / overall_stats["orig_known_subtotal"]) if overall_stats["orig_known_subtotal"] > Decimal("0") else "UNKNOWN",
-            "single_positive_count": overall_stats["single_positive_count"],
-            "single_nonpositive_count": overall_stats["single_nonpositive_count"],
+            "single_known_positive_count": overall_stats["single_known_positive_count"],
+            "single_known_nonpositive_count": overall_stats["single_known_nonpositive_count"],
+            "single_clean_positive_count": overall_stats["single_clean_positive_count"],
+            "single_clean_nonpositive_count": overall_stats["single_clean_nonpositive_count"],
+            "single_positive_count": overall_stats["single_known_positive_count"],
+            "single_nonpositive_count": overall_stats["single_known_nonpositive_count"],
             "segment_drop_subtotal_usd": str(overall_stats["segment_drop_subtotal"]),
             "segment_drop_diff_usd": str(overall_stats["segment_drop_subtotal"] - overall_stats["orig_known_subtotal"]),
+            "segment_diagnostic_retention_ratio": str(overall_stats["segment_drop_subtotal"] / overall_stats["orig_known_subtotal"]) if overall_stats["orig_known_subtotal"] > Decimal("0") else "UNKNOWN",
+            "segment_complete_retention_ratio": "UNKNOWN",
             "segment_drop_retention_ratio": str(overall_stats["segment_drop_subtotal"] / overall_stats["orig_known_subtotal"]) if overall_stats["orig_known_subtotal"] > Decimal("0") else "UNKNOWN",
-            "segment_positive_count": overall_stats["segment_positive_count"],
-            "segment_nonpositive_count": overall_stats["segment_nonpositive_count"],
-            "routes_with_unknown_cash": overall_stats["routes_with_unknown"],
+            "segment_known_positive_count": overall_stats["segment_known_positive_count"],
+            "segment_known_nonpositive_count": overall_stats["segment_known_nonpositive_count"],
+            "segment_clean_positive_count": overall_stats["segment_clean_positive_count"],
+            "segment_clean_nonpositive_count": overall_stats["segment_clean_nonpositive_count"],
+            "segment_positive_count": overall_stats["segment_known_positive_count"],
+            "segment_nonpositive_count": overall_stats["segment_known_nonpositive_count"],
+            "routes_with_unknown_cash": overall_stats["routes_with_unknown_before"],
+            "routes_with_unknown_cash_before": overall_stats["routes_with_unknown_before"],
+            "routes_with_unknown_cash_after_single": overall_stats["routes_with_unknown_after_single"],
+            "routes_with_unknown_cash_after_segment": overall_stats["routes_with_unknown_after_segment"],
             "routes_degen_negative_denom": overall_stats["routes_degen_negative_denom"],
             "routes_degen_near_zero_denom": overall_stats["routes_degen_near_zero_denom"],
             "single_actor_routes_count": overall_stats["single_actor_routes_count"],
         },
         "pool_context_bins": {
             b: {
+                "bin_name": b,
                 "route_count": bin_results[b]["route_count"],
                 "clean_route_count": bin_results[b].get("clean_route_count", 0),
                 "is_degenerate": bin_results[b]["is_degenerate"],
@@ -763,6 +887,7 @@ def run_pipeline(
         json.dump({
             "author": "worker",
             "total_routes": len(route_details),
+            "clean_routes_count": overall_stats["clean_routes_count"],
             "routes": route_details,
             "ranked_nondegen_by_single_retention": [
                 {
@@ -772,9 +897,13 @@ def run_pipeline(
                     "from_count": r["from_count"],
                     "pool_context_from": r["pool_context_from"],
                     "known_subtotal_before": str(r["known_subtotal_before"]),
-                    "single_retention_ratio": str(r["scenario_single"]["retention_ratio"]),
+                    "diagnostic_known_single_retention_ratio": str(r["scenario_single"]["diagnostic_known_retention_ratio"]),
+                    "complete_single_retention_ratio": str(r["scenario_single"]["complete_cash_retention_ratio"]),
+                    "single_retention_ratio": str(r["scenario_single"]["diagnostic_known_retention_ratio"]),
                     "single_diff": str(r["scenario_single"]["difference"]),
-                    "segment_retention_ratio": str(r["scenario_segment"]["retention_ratio"]),
+                    "diagnostic_known_segment_retention_ratio": str(r["scenario_segment"]["diagnostic_known_retention_ratio"]),
+                    "complete_segment_retention_ratio": str(r["scenario_segment"]["complete_cash_retention_ratio"]),
+                    "segment_retention_ratio": str(r["scenario_segment"]["diagnostic_known_retention_ratio"]),
                     "segment_diff": str(r["scenario_segment"]["difference"]),
                     "touches_hooked": r["touches_hooked"],
                     "venues": r["venues"],
