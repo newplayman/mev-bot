@@ -20,7 +20,7 @@ import threading
 
 from .intent import CHAIN_ID, IRM, LLTV, ORACLE, USDG, WSNET
 from .safety import check_live_stop
-from .timer import eligible_events
+from .timer import eligible_r007_events, r007_trigger_eligible
 
 _ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _HASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
@@ -60,6 +60,7 @@ class SourcePolicy:
     prediction_max_age_s: float = 180.0
     call_max_age_s: float = 60.0
     position_max_age_s: float = 60.0
+    max_due_offset_ms: int = 0
 
     def __post_init__(self) -> None:
         paths = (self.predictions_path, self.calls_path, self.source_heartbeat_path, self.adapter_heartbeat_path)
@@ -67,6 +68,7 @@ class SourcePolicy:
             raise ValueError("all candidate source paths must be canonical absolute references")
         if (not _ADDRESS.fullmatch(self.contract_address) or self.chain_id != CHAIN_ID
                 or type(self.expected_source_pid) is not int or self.expected_source_pid <= 1
+                or type(self.max_due_offset_ms) is not int or not -10_000 <= self.max_due_offset_ms <= 10_000
                 or type(self.min_profit_usdg) is not int
                 or self.min_profit_usdg <= 0
                 or any(not 0 < age <= 180 for age in (self.heartbeat_max_age_s, self.prediction_max_age_s,
@@ -74,7 +76,8 @@ class SourcePolicy:
             raise ValueError("candidate source policy is outside the reviewed T8/LiqWsNet bounds")
 
     def approval_binding(self) -> dict[str, Any]:
-        # This exact object is L1-bound at candidate_source in every route manifest.
+        # Source identity and freshness are L1-bound. The send-window end is
+        # separately derived from the already L1-bound attempt_plan.
         return {"predictions_path": str(self.predictions_path), "calls_path": str(self.calls_path),
                 "source_heartbeat_path": str(self.source_heartbeat_path),
                 "adapter_heartbeat_path": str(self.adapter_heartbeat_path),
@@ -87,7 +90,7 @@ class SourcePolicy:
 class T8JsonlCandidateSource:
     """Read-only incremental join of T8 prediction JSONL and adapter call JSONL.
 
-    Prediction T* is taken only from timer.eligible_events(); it is never parsed from
+    Prediction T* is taken only from the source T8 top[] row; it is never parsed from
     event_id. The adapter call is accepted only when its exact event/market/borrower,
     raw units, approved route contract, chain and block-pinned position provenance match.
     """
@@ -97,6 +100,7 @@ class T8JsonlCandidateSource:
         self.prediction_offset = 0
         self.calls_offset = 0
         self.pending_predictions: dict[str, dict[str, Any]] = {}
+        self.latest_prediction_by_market: dict[str, tuple[dict[str, Any], float]] = {}
         self.latest_calls: dict[str, dict[str, Any]] = {}
         self._candidates: dict[str, Candidate] = {}
         self.issues: list[tuple[str, str]] = []
@@ -169,7 +173,7 @@ class T8JsonlCandidateSource:
         raise RunnerInputError(f"{label} must be a nonnegative raw integer")
 
     def _validate_call(self, event: dict[str, Any], row: dict[str, Any], now_s: float,
-                        prediction_time_s: float) -> Candidate:
+                        prediction_time_s: float, *, allow_due_window: bool = False) -> Candidate:
         event_id = str(event["event_id"])
         market = str(event["market"]).lower()
         borrower = str(event["borrower"]).lower()
@@ -187,11 +191,27 @@ class T8JsonlCandidateSource:
         except (KeyError, TypeError, ValueError) as exc:
             raise RunnerInputError("prediction T* or adapter build time is absent") from exc
         # Chain block time is second-quantized and can differ from host by the reviewed <=2s bound.
-        source_expiry_s = t_star + 2.0 + 0.250
+        source_expiry_s = t_star + (self.policy.max_due_offset_ms + 250) / 1000
+        if source_expiry_s < now_s:
+            raise RunnerInputError("approved event window expired")
         if (not math.isfinite(built_at) or not 0 <= now_s - built_at <= self.policy.call_max_age_s
-                or not 0 <= now_s - prediction_time_s <= self.policy.prediction_max_age_s
-                or source_expiry_s <= now_s):
+                or not 0 <= now_s - prediction_time_s <= self.policy.prediction_max_age_s):
             raise RunnerInputError("prediction/call is stale or T* has passed")
+        prediction_state = self.latest_prediction_by_market.get(market)
+        if prediction_state is None:
+            raise RunnerInputError("current market prediction is unavailable")
+        prediction, prediction_time = prediction_state
+        position = next((item for item in prediction.get("top", [])
+                         if isinstance(item, dict)
+                         and str(item.get("u", "")).lower() == borrower
+                         and item.get("T", item.get("T*", item.get("t_star"))) == t_star), None)
+        if position is None:
+            raise RunnerInputError("current T8 prediction no longer contains this borrower/T*")
+        eligible, reason = r007_trigger_eligible(
+            prediction, position, now_s=now_s, max_age_s=self.policy.prediction_max_age_s,
+            allow_due_window=allow_due_window)
+        if not eligible or prediction_time != prediction_time_s:
+            raise RunnerInputError(f"R007 condition gate closed: {reason}")
         requests = row.get("requests")
         if not isinstance(requests, list) or len(requests) != 1 or not isinstance(requests[0], dict):
             raise RunnerInputError("adapter must supply exactly one request")
@@ -241,29 +261,43 @@ class T8JsonlCandidateSource:
                          dict(request), f"{self.prediction_offset}:{self.calls_offset}",
                          hashlib.sha256(canonical).hexdigest())
 
-    def poll(self, *, now_s: float | None = None) -> list[Candidate]:
+    def poll(self, *, now_s: float | None = None,
+             allow_due_event_ids: set[str] | None = None) -> list[Candidate]:
         now = self.clock() if now_s is None else now_s
         self._assert_heartbeats(now)
         predictions, self.prediction_offset = self._read_jsonl(self.policy.predictions_path, self.prediction_offset)
         calls, self.calls_offset = self._read_jsonl(self.policy.calls_path, self.calls_offset)
+        self.issues = []
         for row, cursor in predictions:
+            raw_market = row.get("market")
+            if not isinstance(raw_market, str) or not _HASH.fullmatch(raw_market):
+                raise RunnerInputError("T8 prediction market is missing or malformed")
+            market_key = raw_market.lower()
             stamp_value = row.get("t", row.get("ts"))
             try:
                 prediction_time = float(stamp_value)
             except (TypeError, ValueError):
-                continue
-            for event in eligible_events(row):
+                prediction_time = float("nan")
+            self.latest_prediction_by_market[market_key] = (row, prediction_time)
+            eligible = list(eligible_r007_events(row, now_s=now,
+                max_age_s=self.policy.prediction_max_age_s,
+                allow_due_event_ids=allow_due_event_ids))
+            current_ids = {str(event["event_id"]) for event in eligible}
+            for event_id, pending in list(self.pending_predictions.items()):
+                if str(pending["event"].get("market", "")).lower() == market_key and event_id not in current_ids:
+                    self.issues.append((event_id, "R007 condition gate closed by latest prediction"))
+                    self.acknowledge(event_id)
+            for event in eligible:
                 event_id = str(event["event_id"])
                 previous = self.pending_predictions.get(event_id)
                 if previous is None or prediction_time >= previous["prediction_time_s"]:
                     self.pending_predictions[event_id] = {"event": event, "prediction_time_s": prediction_time,
-                                                          "cursor": cursor}
+                                                          "cursor": cursor, "prediction": row}
         for row, _cursor in calls:
             event_id = row.get("event_id")
             if isinstance(event_id, str):
                 self.latest_calls[event_id] = row
         candidates: list[Candidate] = []
-        self.issues = []
         for event_id, pending in list(self.pending_predictions.items()):
             row = self.latest_calls.get(event_id)
             if row is None:
@@ -277,7 +311,9 @@ class T8JsonlCandidateSource:
                     self.acknowledge(event_id)
                 continue
             try:
-                candidate = self._validate_call(pending["event"], row, now, pending["prediction_time_s"])
+                candidate = self._validate_call(pending["event"], row, now,
+                    pending["prediction_time_s"],
+                    allow_due_window=str(event_id) in (allow_due_event_ids or set()))
             except RunnerInputError as exc:
                 self.issues.append((event_id, str(exc)))
                 self.acknowledge(event_id)
@@ -636,7 +672,7 @@ class ContinuousRunner:
         # Read-only RPC and live quote refresh must complete before the fixed 25-second
         # signer window. A 60-second snapshot TTL plus 25-second signer lead gives 85s;
         # start at first observation inside that bound, never sign from a stale snapshot.
-        for item in self._scheduled.values():
+        for key, item in self._scheduled.items():
             if self._stopped:
                 break
             if item.terminal or item.preflight is not None or item.preflight_future is not None:
@@ -651,6 +687,16 @@ class ContinuousRunner:
             if now_ns >= item.candidate.expiry_ns:
                 continue
             check_live_stop(item.operator.live_stop)
+            try:
+                self._assert_candidate_current(item)
+            except Exception as exc:
+                item.terminal = True
+                self._seen.add(key)
+                self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                             executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                             status="CANCELLED_R007_BEFORE_PREFLIGHT", error_type=type(exc).__name__,
+                             candidate_sha256=item.candidate.candidate_sha256)
+                continue
             item.preflight_future = self._make_preflight_executor().submit(
                 item.operator.preflight, item.candidate.event_id, item.candidate.request,
                 item.executor, chain_tstar_ns=item.candidate.chain_tstar_ns,
@@ -756,10 +802,11 @@ class ContinuousRunner:
                              route=item.route, offset_ms=item.offset_ms, status="CANCELLED_SOURCE_INVALID",
                              reason=reason[:160], candidate_sha256=item.candidate.candidate_sha256)
 
-    def _assert_candidate_current(self, item: _Scheduled) -> None:
-        # Called from core's pre_send_check after the route-specific pacing gate and before HTTP I/O.
+    def _assert_candidate_current(self, item: _Scheduled, *, allow_due_window: bool = False) -> None:
+        # Revalidate source at preflight/sign/send boundaries; only a prepared send may finish its pinned window.
         with self._source_lock:
-            candidates = self.source.poll()
+            allowed = {item.candidate.event_id} if allow_due_window and item.prepared is not None else set()
+            candidates = self.source.poll(allow_due_event_ids=allowed)
             if any(event_id == item.candidate.event_id for event_id, _reason in self.source.issues):
                 raise RunnerInputError("T8/adapter source became stale or invalid before dispatch")
             current = next((candidate for candidate in candidates
@@ -786,7 +833,8 @@ class ContinuousRunner:
                 continue
             item.dispatch_future = self._make_executor().submit(
                 item.operator.dispatch, item.prepared, wait_for_receipt=False,
-                pre_send_check=lambda current=item: self._assert_candidate_current(current))
+                pre_send_check=lambda current=item: self._assert_candidate_current(
+                    current, allow_due_window=True))
 
     def _collect_dispatch(self) -> None:
         for item in self._scheduled.values():
@@ -876,8 +924,10 @@ class ContinuousRunner:
         try:
             check_live_stop(self.live_stop)
             offset_ms, _uncertainty = self._proof()
+            allowed_due_event_ids = {item.candidate.event_id for item in self._scheduled.values()
+                                     if item.prepared is not None and not item.terminal}
             with self._source_lock:
-                candidates = self.source.poll()
+                candidates = self.source.poll(allow_due_event_ids=allowed_due_event_ids)
             for event_id, reason in self.source.issues:
                 self._append("RUNNER_EVENT_SEEN", event_id=event_id, status="REJECTED_SOURCE",
                              reason=reason[:160])

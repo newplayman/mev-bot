@@ -43,7 +43,7 @@ def _route_specs(a: argparse.Namespace) -> list[tuple[str, Path, Path, str]]:
     return specs
 
 
-def _source_policy(approval: Any):
+def _source_policy(approval: Any, max_due_offset_ms: int = 0):
     from .continuous_runner import SourcePolicy
     doc = approval.document
     source = doc["candidate_source"]
@@ -58,7 +58,8 @@ def _source_policy(approval: Any):
         heartbeat_max_age_s=source["heartbeat_max_age_s"],
         prediction_max_age_s=source["prediction_max_age_s"],
         call_max_age_s=source["call_max_age_s"],
-        position_max_age_s=source["position_max_age_s"])
+        position_max_age_s=source["position_max_age_s"],
+        max_due_offset_ms=max_due_offset_ms)
 
 
 def _adapter_command(a: argparse.Namespace, policy: Any, approval: Any) -> list[str]:
@@ -216,7 +217,13 @@ def run_continuous_start(a: argparse.Namespace, *, popen: Any = subprocess.Popen
         raise ContinuousStartError("official and BlockRazor manifests must pin the same USD quote source and bounds")
     from .continuous_runner import (ContinuousRunner, RunnerPolicy, T8JsonlCandidateSource)
     first = next(iter(operators.values()))
-    policy = _source_policy(first.approval)
+    max_due_offset_ms = max(int(entry["offset_ms"])
+        for operator in operators.values()
+        for entry in operator.approval.document["attempt_plan"])
+    policy = _source_policy(first.approval, max_due_offset_ms)
+    if any(op.approval.document.get("candidate_source") != policy.approval_binding()
+           for op in operators.values()):
+        raise ContinuousStartError("route manifests must pin the same source and maximum approved due window")
     journal_path = Path(first.approval.document["operator_journal_path"]).resolve(strict=False)
     requested_journal = Path(a.journal).resolve(strict=False)
     if requested_journal != journal_path:

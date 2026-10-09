@@ -10,6 +10,7 @@ from bot.liq_wsnet.continuous_runner import (
     ContinuousRunner, RunnerInputError, RunnerPolicy, SourcePolicy, T8JsonlCandidateSource,
 )
 from bot.liq_wsnet.intent import IRM, ORACLE, USDG, WSNET
+from bot.liq_wsnet.timer import r007_trigger_eligible
 
 MARKET = "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589"
 BORROWER = "0x" + "44" * 20
@@ -24,7 +25,8 @@ def _inputs(tmp_path: Path, now: float, *, corrupt: str | None = None):
     source_hb = tmp_path / "source.json"
     adapter_hb = tmp_path / "adapter.jsonl"
     event_id = f"{MARKET}:{BORROWER}:1030"
-    prediction = {"market": MARKET, "t": 1000, "S0": 1,
+    prediction = {"market": MARKET, "t": 1000, "S0": 1030,
+                  "n_flip_at_S0": 1, "usd_flip_at_S0": 12.5,
                   "top": [{"u": BORROWER, "T": 1030, "kind": "oracle_step_S0"}]}
     params = {"loan_token": USDG, "collateral_token": WSNET, "oracle": ORACLE,
               "irm": IRM, "lltv": 625000000000000000}
@@ -68,6 +70,111 @@ def test_t8_source_rejects_mismatched_market_profit_and_ambiguous_raw_amounts(tm
         source = T8JsonlCandidateSource(policy, clock=lambda: 1005.0)
         assert source.poll() == []
         assert source.issues and source.issues[0][1]
+
+
+def test_r007_market_flip_and_candidate_timing_boundaries():
+    market = {"t": 1000, "S0": 1030, "n_flip_at_S0": 1, "usd_flip_at_S0": 12.5}
+    jump = {"T": 1030, "kind": "oracle_step_S0", "debt_usd": 500.0}
+    assert r007_trigger_eligible(market, jump, now_s=1000) == (True, "s0_positive_usd_flip")
+    assert not r007_trigger_eligible({**market, "usd_flip_at_S0": 0}, jump, now_s=1000)[0]
+    assert r007_trigger_eligible({"t": 1000, "S0": 1030, "usd_flip_at_S0": 12.5},
+                                 jump, now_s=1000)[0]
+    assert not r007_trigger_eligible({"t": 1000, "S0": 1030}, jump, now_s=1000)[0]
+    assert not r007_trigger_eligible(market, {**jump, "T": 1029}, now_s=1000)[0]
+    assert not r007_trigger_eligible(market, jump, now_s=1030)[0]
+    assert r007_trigger_eligible(market, jump, now_s=1030,
+                                 allow_due_window=True)[0]
+    assert not r007_trigger_eligible(market, jump, now_s=1031)[0]
+
+    drift = {"T": 1600, "kind": "interest_or_drift"}
+    mapped_drift = {"T": 1600, "kind": "interest_tick"}
+    assert r007_trigger_eligible({"t": 1000}, drift, now_s=1000)[0]
+    assert r007_trigger_eligible({"t": 1000}, mapped_drift, now_s=1000)[0]
+    assert not r007_trigger_eligible({"t": 1000}, {**drift, "T": 1000}, now_s=1000)[0]
+    assert not r007_trigger_eligible({"t": 1000}, {**drift, "T": 1601}, now_s=1000)[0]
+    assert not r007_trigger_eligible({"t": 1000}, {**drift, "T": 999}, now_s=1000)[0]
+    assert not r007_trigger_eligible({"t": 819}, drift, now_s=1000)[0]
+
+
+def test_r007_latest_empty_prediction_cancels_and_releases_prepared(tmp_path):
+    now = [1000.0]
+    policy, event_id = _inputs(tmp_path, now[0])
+    source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
+    operator = _Operator(tmp_path, policy)
+    runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
+        signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
+        wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
+    try:
+        runner.tick()
+        now[0] = 1005.0
+        for _ in range(20):
+            runner.tick()
+            if operator.prepared:
+                break
+            time.sleep(0.005)
+        assert operator.prepared
+        assert not operator.cancelled
+        policy.predictions_path.open("a").write(json.dumps(
+            {"market": MARKET, "t": 1006, "S0": 1030, "n_flip_at_S0": 0,
+             "usd_flip_at_S0": 0.0, "top": []}) + "\n")
+        policy.source_heartbeat_path.write_text(json.dumps({"pid": 24301, "t": 1006.0}))
+        policy.adapter_heartbeat_path.write_text(json.dumps({"heartbeat": "RUNNING",
+            "source_fresh": True, "at_ns": 1006_000_000_000}) + "\n")
+        now[0] = 1006.0
+        runner.tick()
+        assert operator.cancelled
+        assert runner._scheduled == {}
+    finally:
+        runner.close()
+
+
+def test_r007_closed_gate_before_preflight_marks_attempt_without_key_error(tmp_path):
+    now = [1000.0]
+    policy, _ = _inputs(tmp_path, now[0])
+    source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
+    operator = _Operator(tmp_path, policy)
+    runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
+        signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
+        wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
+    try:
+        candidate = source.poll()[0]
+        runner._schedule_candidate(candidate, 0.0)
+        policy.predictions_path.open("a").write(json.dumps(
+            {"market": MARKET, "t": 1000, "S0": 1030, "usd_flip_at_S0": 0.0,
+             "top": []}) + "\n")
+        runner._preflight_due(1_000_000_000_000, 0.0)
+        item = next(iter(runner._scheduled.values()))
+        assert item.terminal
+        assert operator.preflights == []
+        assert runner._seen
+    finally:
+        runner.close()
+
+
+def test_r007_only_prearmed_attempt_finishes_through_approved_due_plus_250ms(tmp_path):
+    base_policy, event_id = _inputs(tmp_path, 1000.0)
+    policy = SourcePolicy(base_policy.predictions_path, base_policy.calls_path,
+        base_policy.source_heartbeat_path, base_policy.adapter_heartbeat_path,
+        CONTRACT, 17, max_due_offset_ms=2500)
+    now = [1000.0]
+    source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
+    assert [candidate.event_id for candidate in source.poll()] == [event_id]
+    now[0] = 1032.75
+    assert [candidate.event_id for candidate in source.poll(
+        allow_due_event_ids={event_id})] == [event_id]
+
+    (tmp_path / "no-early-arm").mkdir()
+    no_early_arm_policy, _ = _inputs(tmp_path / "no-early-arm", 1000.0)
+    no_early_arm = T8JsonlCandidateSource(no_early_arm_policy, clock=lambda: 1030.1)
+    assert no_early_arm.poll() == []
+
+    expired = T8JsonlCandidateSource(policy, clock=lambda: 1032.751)
+    assert expired.poll(allow_due_event_ids={event_id}) == []
+    assert expired.issues and "event window" in expired.issues[0][1]
 
 
 class _Journal:
@@ -140,9 +247,13 @@ class _Operator:
 
 def test_runner_prepares_at_chain_adjusted_lead_and_dispatches_nonblocking(tmp_path):
     now = [1000.0]
-    policy, _ = _inputs(tmp_path, now[0])
+    base_policy, _ = _inputs(tmp_path, now[0])
+    policy = SourcePolicy(base_policy.predictions_path, base_policy.calls_path,
+        base_policy.source_heartbeat_path, base_policy.adapter_heartbeat_path,
+        CONTRACT, 17, max_due_offset_ms=2500)
     source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
     operator = _Operator(tmp_path, policy)
+    operator.approval.document["attempt_plan"][0]["offset_ms"] = 2500
     runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
         signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
         clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0,
@@ -165,11 +276,11 @@ def test_runner_prepares_at_chain_adjusted_lead_and_dispatches_nonblocking(tmp_p
             time.sleep(0.005)
             runner.tick()
         assert len(operator.prepared) == 0
-        now[0] = 1005.0
+        now[0] = 1007.5
         runner.tick()
         assert len(operator.prepared) == 1
         assert operator.prepared[0].chain_tstar_ns == 1030 * 1_000_000_000
-        now[0] = 1030.0
+        now[0] = 1032.75
         _append_fresh_call(policy, now[0], block_number=1001, block_hash="0x" + "77" * 32)
         runner.tick()
         time.sleep(0.02)
@@ -344,7 +455,13 @@ def test_source_change_during_dispatch_future_does_not_race_cancel(tmp_path):
         assert not operator.cancelled
         assert item.prepared is operator.prepared[0]
         assert not item.terminal
-        with pytest.raises(RunnerInputError, match="digest differs"):
+        policy.predictions_path.open("a").write(json.dumps(
+            {"market": MARKET, "t": 1006, "S0": 1030, "n_flip_at_S0": 0,
+             "usd_flip_at_S0": 0.0, "top": []}) + "\n")
+        policy.source_heartbeat_path.write_text(json.dumps({"pid": 24301, "t": 1006.0}))
+        policy.adapter_heartbeat_path.write_text(json.dumps({"heartbeat": "RUNNING",
+            "source_fresh": True, "at_ns": 1006_000_000_000}) + "\n")
+        with pytest.raises(RunnerInputError, match="source became stale or invalid"):
             runner._assert_candidate_current(item)
     finally:
         runner.close()
@@ -376,7 +493,8 @@ def test_three_eoa_preflight_survives_shared_two_rps_reads_and_staggers_sign_due
     source_hb = tmp_path / "source.json"
     adapter_hb = tmp_path / "adapter.jsonl"
     event_id = f"{MARKET}:{BORROWER}:{t_star}"
-    prediction = {"market": MARKET, "t": base, "S0": 1,
+    prediction = {"market": MARKET, "t": base, "S0": t_star,
+                  "n_flip_at_S0": 1, "usd_flip_at_S0": 12.5,
                   "top": [{"u": BORROWER, "T": t_star, "kind": "oracle_step_S0"}]}
     params = {"loan_token": USDG, "collateral_token": WSNET, "oracle": ORACLE,
               "irm": IRM, "lltv": 625000000000000000}
@@ -392,7 +510,8 @@ def test_three_eoa_preflight_survives_shared_two_rps_reads_and_staggers_sign_due
     source_hb.write_text(json.dumps({"pid": 24301, "t": float(base)}))
     adapter_hb.write_text(json.dumps({"heartbeat": "RUNNING", "source_fresh": True,
                                       "at_ns": base * 1_000_000_000}) + "\n")
-    policy = SourcePolicy(predictions, calls, source_hb, adapter_hb, CONTRACT, 17)
+    policy = SourcePolicy(predictions, calls, source_hb, adapter_hb, CONTRACT, 17,
+                          max_due_offset_ms=2000)
     e1, e2, e3 = "0x" + "22" * 20, "0x" + "23" * 20, "0x" + "24" * 20
     plan = [{"executor": e1, "route": "blockrazor", "offset_ms": 0},
             {"executor": e2, "route": "official_rpc", "offset_ms": 1000},

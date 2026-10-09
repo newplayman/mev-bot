@@ -12,7 +12,7 @@ import tomllib
 
 from .cli import append_jsonl, load_intents
 from .intent import CHAIN_ID
-from .timer import eligible_events, read_predictions
+from .timer import eligible_r007_events, read_predictions
 from .morpho import GasEthQuoteProvider, MorphoReadProvider
 from .clock_calibration import ClockCalibrationObserver
 from .rpc import ReadOnlyRpc, RpcError
@@ -266,7 +266,15 @@ class Adapter:
         built = skipped = 0
         for prediction in rows:
             positions = {str(row.get("u", "")).lower(): row for row in prediction.get("top", [])}
-            for event in eligible_events(prediction):
+            eligible = list(eligible_r007_events(prediction, now_s=time.time(),
+                                                   max_age_s=self.heartbeat_max_age_s))
+            current_ids = {str(event["event_id"]) for event in eligible}
+            market = str(prediction.get("market", "")).lower()
+            for event_id, (previous, _position, _prediction_time) in list(self.pending_events.items()):
+                if (str(previous.get("market", "")).lower() == market
+                        and event_id not in current_ids):
+                    self.pending_events.pop(event_id, None)
+            for event in eligible:
                 self.pending_events[event["event_id"]] = (
                     event, positions.get(str(event.get("borrower", "")).lower(), {}),
                     int(prediction.get("t", prediction.get("ts", 0)) or 0))

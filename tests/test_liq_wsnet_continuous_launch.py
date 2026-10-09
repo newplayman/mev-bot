@@ -190,7 +190,9 @@ def test_continuous_start_orchestrates_fake_adapter_clock_and_bounded_runner(tmp
         "calls_path":str(calls),"source_heartbeat_path":str(source_hb),
         "adapter_heartbeat_path":str(adapter_hb),"expected_source_pid":99,
         "heartbeat_max_age_s":30,"prediction_max_age_s":30,"call_max_age_s":30,
-        "position_max_age_s":30},"contract_address":"0x"+"12"*20,"min_profit_usdg":432,
+        "position_max_age_s":30},"contract_address":"0x"+"12"*20,
+        "attempt_plan":[{"executor":"0x"+"34"*20,"route":"official_rpc","offset_ms":0}],
+        "min_profit_usdg":432,
         "rpc_limiter_state_path":str((tmp_path/"limiter").resolve()),
         "operator_journal_path":str(journal.resolve()),"live_stop_path":str(tmp_path/"LIVE_STOP"),
         "eth_usd_quote_source":{"provider":"coinbase_app_spot","source_id":"coinbase_app_spot:ETH-USD",
@@ -228,11 +230,12 @@ def test_continuous_start_orchestrates_fake_adapter_clock_and_bounded_runner(tmp
             "latest_valid_observation_ns":__import__("time").time_ns()})
     monkeypatch.setenv("LIQ_LIVE_RUNTIME_ACK","AUTHORIZE_LIQ_WSNET_LIVE_SEND")
     monkeypatch.setattr(continuous,"_load_operator",lambda *args,**kwargs:op)
-    monkeypatch.setattr(continuous,"_source_policy",lambda _approval:SimpleNamespace(
+    monkeypatch.setattr(continuous,"_source_policy",lambda _approval, _max_due_offset_ms=0:SimpleNamespace(
         predictions_path=prediction,calls_path=calls,source_heartbeat_path=source_hb,
         adapter_heartbeat_path=adapter_hb,contract_address=doc["contract_address"],
         min_profit_usdg=432,expected_source_pid=99,heartbeat_max_age_s=30,
-        prediction_max_age_s=30,call_max_age_s=30,position_max_age_s=30))
+        prediction_max_age_s=30,call_max_age_s=30,position_max_age_s=30,
+        max_due_offset_ms=0,approval_binding=lambda:doc["candidate_source"]))
     monkeypatch.setattr(continuous,"_adapter_ready",lambda _policy:True)
     monkeypatch.setattr(continuous,"_fresh_clock_proof",lambda _op:True)
     monkeypatch.setattr(continuous,"_fresh_usd_quote",lambda _approval:True)

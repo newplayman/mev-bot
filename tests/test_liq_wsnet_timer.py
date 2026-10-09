@@ -742,9 +742,11 @@ def test_live_t8_adapter_skips_predictor_rows_without_raw_token_units_and_keeps_
     root.mkdir(parents=True, exist_ok=True)
     market = next(iter(LLTV_BY_MARKET))
     borrower = "0x" + "11" * 20
-    prediction = {"market": market, "ts": int(time.time()), "S0": int(time.time()) + 300,
-                  "top": [{"u": borrower, "T": int(time.time()) + 10,
-                           "kind": "oracle_step_S0", "debt_usd": 1.25}]}
+    t_star = int(time.time()) + 10
+    prediction = {"market": market, "ts": int(time.time()), "S0": t_star,
+                  "n_flip_at_S0": 1, "usd_flip_at_S0": 1.25,
+                  "top": [{"u": borrower, "T": t_star,
+                               "kind": "oracle_step_S0", "debt_usd": 1.25}]}
     (root / "predictions.jsonl").write_text(json.dumps(prediction) + "\n")
     (root / "source-events.jsonl").write_text("")
     (root / "source-heartbeat.json").write_text(json.dumps({"t": time.time(), "pid": 24301}))
@@ -767,8 +769,10 @@ def test_live_t8_adapter_uses_raw_amounts_and_refuses_missing_quotes_without_sto
     root.mkdir(parents=True, exist_ok=True)
     market = next(iter(LLTV_BY_MARKET))
     borrower = "0x" + "11" * 20
-    prediction = {"market": market, "ts": int(time.time()), "S0": int(time.time()) + 300,
-                  "top": [{"u": borrower, "T": int(time.time()) + 10,
+    t_star = int(time.time()) + 10
+    prediction = {"market": market, "ts": int(time.time()), "S0": t_star,
+                  "n_flip_at_S0": 1, "usd_flip_at_S0": 1.25,
+                  "top": [{"u": borrower, "T": t_star,
                            "kind": "oracle_step_S0", "debt_usd": 1.25,
                            "seized_assets_raw": "1234567890123456789"}]}
     (root / "predictions.jsonl").write_text(json.dumps(prediction) + "\n")
