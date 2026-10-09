@@ -188,3 +188,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 2026-10-09 22:11:39Z R029离线：agy-flash-high PID10958/58348，35min；R017已合c732bb45并根启动11640持锁、首轮204s覆盖UNKNOWN；R030候选81a65e5f作者33PASS，但根CLI反例exit2/无签发UNKNOWN，未合待一级裁决。详见REPORT-2205-STATUS.md。
 
 2026-10-09 22:19:55Z R029离线4a363a47首次验收BLOCKED：父2PASS但SHA绑定反例FAIL，decoder错误分母/vector/相位需修；同档agy-high12567/session22572预算内15min返修，未合。
+
+| R031-FEED-PROVIDER | gpt-6-luna medium | 一级明确同档第二次资金路径返修45min | liq/r031-feed-provider | 已派 | /root/r031_feed_provider；实际2026-10-09 23:08:16Z，约23:52Z截止；main进程内feed+B4+fake E2E，diff待一级审 |
