@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared verified public HTTP RPC pool for Robinhood Chain (chainId 4663). Tier 0 = verified free public, Tier 1 = user key (env reference only), Tier 2 = last-resort fallback (Alchemy, unconfigured/unknown). Hard cap <=5 rps per endpoint. Research priority prefers non-official endpoints (Pocket, dRPC) over official to preserve production quota.",
+  "_doc": "Shared verified public HTTP RPC pool for Robinhood Chain (chainId 4663). Tier 0 = verified free public, Tier 1 = user key (env reference only), Tier 2 = last-resort fallback (Alchemy, explicit opt-in gated by chainId, currently UNKNOWN). Default rate is a conservative budget <=2.0 rps (hard cap <=5.0 rps). Research priority prefers Pocket/dRPC over official node to preserve production quota.",
   "chain_id": 4663,
   "chain_id_hex": "0x1237",
   "name": "robinhood",
@@ -9,7 +9,7 @@
     "hard_cap_rps": 5.0,
     "default_rps": 2.0,
     "timeout_s": 10.0,
-    "max_retries": 3,
+    "max_retries": 0,
     "cooldown_base_s": 5.0,
     "cooldown_multiplier": 2.0
   },
@@ -22,16 +22,16 @@
       "priority": 1,
       "rps": 2.0,
       "enabled": true,
-      "observed_latency_ms": 650,
+      "observed_latency_ms": 625,
       "capabilities": {
         "head_state": true,
         "archive_state": true,
         "eth_call": true,
         "eth_getLogs": true,
-        "max_getlogs_span": 20000,
+        "max_getlogs_span": 5000,
         "addressless_getlogs": false
       },
-      "notes": "Archive capable. Preferred for research and historical state (tested at blocks 10M & 83M). Address-filtered getLogs supported."
+      "notes": "Single-probe median 625 ms over six standard checks (includes history calls); eth_call name() and eth_getCode on WETH at block 83,000,000 succeeded. Address-filtered getLogs verified at 5,000 block span; 10,000 returned -32000."
     },
     {
       "alias": "rh_drpc",
@@ -41,7 +41,7 @@
       "priority": 2,
       "rps": 2.0,
       "enabled": true,
-      "observed_latency_ms": 650,
+      "observed_latency_ms": 791,
       "capabilities": {
         "head_state": true,
         "archive_state": true,
@@ -50,7 +50,7 @@
         "max_getlogs_span": 100,
         "addressless_getlogs": true
       },
-      "notes": "Archive capable for eth_call and getBalance. Free tier strictly limits getLogs to <=100 blocks (exceeding returns HTTP 400 code 35)."
+      "notes": "Single-probe median 791 ms over six standard checks; eth_call and eth_getCode on WETH at block 83,000,000 succeeded. getLogs 100 succeeded; 1,000 returned HTTP 400 code 35 ('ranges over 10000 blocks are not supported on free plan')."
     },
     {
       "alias": "rh_official",
@@ -60,17 +60,17 @@
       "priority": 3,
       "rps": 2.0,
       "enabled": true,
-      "observed_latency_ms": 650,
+      "observed_latency_ms": 675,
       "capabilities": {
         "head_state": true,
         "archive_state": false,
         "eth_call": true,
         "eth_getLogs": true,
-        "max_getlogs_span": 50000,
+        "max_getlogs_span": 5000,
         "addressless_getlogs": true,
         "max_matched_logs": 10000
       },
-      "notes": "Pruned full node (historical state before ~128 blocks not available). High capacity getLogs up to 10000 matched logs. Deprioritized to avoid rate-limiting."
+      "notes": "Single-probe median 675 ms over six standard checks; historical state at block 83,000,000 returned -32000. getLogs 5,000 span succeeded with 9,139 matches; 10,000 returned -32000."
     },
     {
       "alias": "rh_blxr",
@@ -80,7 +80,7 @@
       "priority": 4,
       "rps": 2.0,
       "enabled": true,
-      "observed_latency_ms": 780,
+      "observed_latency_ms": 776,
       "capabilities": {
         "head_state": true,
         "archive_state": false,
@@ -89,7 +89,7 @@
         "max_getlogs_span": 0,
         "addressless_getlogs": false
       },
-      "notes": "Pruned node. Supports eth_blockNumber, eth_getCode, eth_call at head. eth_getLogs returns HTTP 403 Forbidden."
+      "notes": "Single-probe median 776 ms over six standard checks; latest state queries succeeded, historical state returned -32000, and eth_getLogs returned HTTP 403."
     },
     {
       "alias": "rh_publicnode",
@@ -98,7 +98,7 @@
       "role": "restricted_token_required",
       "priority": 99,
       "enabled": false,
-      "observed_latency_ms": 330,
+      "observed_latency_ms": 666,
       "capabilities": {
         "head_state": true,
         "archive_state": false,
@@ -107,17 +107,17 @@
         "max_getlogs_span": 0,
         "addressless_getlogs": false
       },
-      "notes": "Explicit block queries and multi-block getLogs require personal token (HTTP 403 -32602). Disabled for keyless pool."
+      "notes": "Single-probe median 666 ms over six standard checks; latest calls succeeded, while historical calls and getLogs returned HTTP 403 code -32602. Disabled for keyless pool."
     },
     {
       "alias": "rh_alchemy_lastresort",
       "env": "RPC_RH_ALCHEMY_HTTP",
-      "key_file_ref": "~/.config/mev-research/base_rpc.env",
       "tier": 2,
       "role": "last_resort",
       "priority": 100,
+      "opt_in": false,
       "enabled": false,
-      "status": "UNCONFIGURED",
+      "status": "UNKNOWN",
       "observed_latency_ms": null,
       "capabilities": {
         "head_state": "UNKNOWN",
@@ -125,7 +125,7 @@
         "eth_call": "UNKNOWN",
         "eth_getLogs": "UNKNOWN"
       },
-      "notes": "No RH Alchemy key configured in env or base_rpc.env. Kept unconfigured/disabled until credentials are provided."
+      "notes": "Alchemy RH support remains UNKNOWN. Requires explicit opt_in=true and chainId 4663 verification. Never auto-enabled by env existence. No secret files inspected."
     }
   ],
   "rejected_candidates": [

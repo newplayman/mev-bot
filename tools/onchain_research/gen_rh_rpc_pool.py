@@ -4,14 +4,19 @@
 Features:
 - Pure Python standard library (urllib, sqlite3, json, time).
 - Method allowlist for safe read-only operations.
-- Cross-process endpoint rate pacing via SQLite (or in-process fallback).
-  NOTE: Concurrency safety across processes requires SQLite pacing enabled.
-  In-process pacing is NOT concurrency-safe across multiple processes.
-- Capability-aware routing (archive state vs head state vs getLogs block span).
+- Cross-process endpoint rate pacing via SQLite:
+  * Timestamps captured AFTER acquiring exclusive lock.
+  * Future slot reservation coordinates exact spacing across multiple processes.
+  * Fails closed on SQLite errors (no silent degradation to in-process memory).
+  * In-process pacing only when db_path is explicitly None (not concurrency-safe).
+- Cross-process cooldown & 429 exponential backoff tracking in SQLite.
+- Strict capability-aware routing (historical state, getLogs span).
+  * Never bypasses capabilities or cooldown on empty candidates.
+  * Explicitly waits for earliest capable cooled endpoint or raises clear error without RPC.
 - Research priority: prefers Pocket and dRPC over official production RPC.
-- Safe provider fallback with exponential backoff and 429 cooldown.
-- Alchemy last-resort credential check with strict secret redaction.
-- Hard cap <= 5.0 rps per endpoint.
+- Alchemy explicit opt-in and chainId verification (never auto-enabled by env existence).
+- Strict secret redaction on URLs and exceptions (sanitizes urllib errors to type/alias/code).
+- Conservative rate limits: <= 2.0 rps default budget, hard cap <= 5.0 rps.
 """
 
 import json
@@ -39,97 +44,273 @@ DEFAULT_CONFIG_PATH = os.path.join(os.path.dirname(__file__), "rh_rpc_pool.json"
 DEFAULT_PACING_DB = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db"
 
 
+class PacerError(RuntimeError):
+    """Raised when SQLite pacer fails closed."""
+    pass
+
+
+class NoCapableEndpointError(RuntimeError):
+    """Raised when no enabled endpoint matches required capabilities."""
+    pass
+
+
+class AllEndpointsInCooldownError(RuntimeError):
+    """Raised when all capable endpoints are currently in cooldown."""
+    pass
+
+
 def redact_secret_url(url: Optional[str]) -> str:
-    """Redact sensitive API keys or tokens from URL strings."""
+    """Redact sensitive API keys, tokens, or credentials from URL strings."""
     if not url:
         return ""
-    # Redact path segments like /v2/<key> or /v3/<key>
-    redacted = re.sub(r"(/(?:v2|v3)/)[a-zA-Z0-9_\-]+", r"\1<REDACTED>", url)
-    # Redact query params like ?key=... or ?apiKey=... or ?token=...
-    redacted = re.sub(r"([?&](?:key|apiKey|token|secret)=)[^&]+", r"\1<REDACTED>", redacted)
+    # Redact user:pass@ credentials
+    redacted = re.sub(r"(https?://)[^:@/]+:[^@/]+@", r"\1<REDACTED>@", url)
+    # Redact path segments like /v2/<key> or /v3/<key> or /api/<key>
+    redacted = re.sub(r"(/(?:v2|v3|api)/)[a-zA-Z0-9_\-]+", r"\1<REDACTED>", redacted)
+    # Redact query params like ?key=... or ?apiKey=... or ?token=... or ?secret=...
+    redacted = re.sub(r"([?&](?:key|apiKey|token|secret|auth)=)[^&]+", r"\1<REDACTED>", redacted, flags=re.IGNORECASE)
     return redacted
 
 
+def sanitize_exception(e: Exception, alias: str) -> str:
+    """Sanitize exception representation to type/alias/code without secret URLs."""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTPError_{e.code}:{alias}"
+    elif isinstance(e, urllib.error.URLError):
+        reason_type = type(e.reason).__name__ if hasattr(e, "reason") and e.reason else "UnknownReason"
+        return f"URLError_{reason_type}:{alias}"
+    else:
+        return f"{type(e).__name__}:{alias}"
+
+
 class EndpointPacer:
-    """Pacer that coordinates request timing per endpoint.
-    
-    If db_path is provided, coordinates across processes using SQLite transactions.
-    If db_path is None, falls back to in-process memory only.
-    NOTE: In-process pacing is NOT concurrency-safe across multiple processes!
+    """Cross-process rate pacer coordinating endpoint pacing and cooldown in SQLite.
+
+    Fail-closed policy:
+    If db_path is configured, all operations MUST succeed against SQLite.
+    If a database error occurs (lock failure, busy timeout, disk error), it fails closed
+    by raising PacerError. It NEVER secretly degrades to in-process memory.
     """
 
-    def __init__(self, db_path: Optional[str] = DEFAULT_PACING_DB, hard_cap_rps: float = 5.0):
+    def __init__(
+        self,
+        db_path: Optional[str] = DEFAULT_PACING_DB,
+        hard_cap_rps: float = 5.0,
+        timeout_s: float = 5.0,
+    ):
         self.db_path = db_path
         self.hard_cap_rps = min(float(hard_cap_rps), 5.0)
+        self.timeout_s = float(timeout_s)
         self._in_process_timestamps: Dict[str, float] = {}
-        self.is_cross_process_safe = False
+        self._in_process_cooldown: Dict[str, float] = {}
+        self._in_process_errors: Dict[str, int] = {}
+        self.is_cross_process_safe = (db_path is not None)
 
         if self.db_path:
-            try:
-                os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
-                with sqlite3.connect(self.db_path, timeout=10.0) as conn:
-                    conn.execute("PRAGMA journal_mode=WAL;")
-                    conn.execute("""
-                        CREATE TABLE IF NOT EXISTS endpoint_pacing (
-                            alias TEXT PRIMARY KEY,
-                            last_request_time REAL
-                        );
-                    """)
-                    conn.commit()
-                self.is_cross_process_safe = True
-            except Exception:
-                # Fall back to in-process if database initialization fails
-                self.is_cross_process_safe = False
+            self._init_sqlite()
+
+    def _init_sqlite(self) -> None:
+        """Initialize SQLite schema. Avoid changing journal mode on every process start."""
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+            with sqlite3.connect(self.db_path, timeout=self.timeout_s) as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS endpoint_state (
+                        alias TEXT PRIMARY KEY,
+                        last_request_time REAL NOT NULL,
+                        cooldown_until REAL NOT NULL DEFAULT 0.0,
+                        consecutive_errors INTEGER NOT NULL DEFAULT 0
+                    );
+                """)
+                conn.commit()
+        except Exception as e:
+            raise PacerError(f"EndpointPacer failed to initialize SQLite DB at '{self.db_path}': {type(e).__name__}") from e
 
     def wait_and_mark(self, alias: str, target_rps: float) -> float:
-        """Enforces rate limit by sleeping if needed, then records request timestamp."""
+        """Enforces rate limit gap. Timestamps captured AFTER acquiring lock.
+
+        Schedules next slot to enforce inter-request gap across multiple processes.
+        Fails closed on SQLite errors.
+        """
         effective_rps = min(float(target_rps), self.hard_cap_rps)
         if effective_rps <= 0:
             effective_rps = 1.0
         gap_s = 1.0 / effective_rps
 
-        if self.is_cross_process_safe and self.db_path:
+        if self.db_path:
             return self._wait_sqlite(alias, gap_s)
         else:
             return self._wait_in_process(alias, gap_s)
 
     def _wait_sqlite(self, alias: str, gap_s: float) -> float:
-        max_attempts = 10
-        for _ in range(max_attempts):
-            try:
-                now = time.time()
-                with sqlite3.connect(self.db_path, timeout=10.0) as conn:
-                    conn.isolation_level = "EXCLUSIVE"
-                    cursor = conn.cursor()
-                    cursor.execute("BEGIN EXCLUSIVE")
-                    cursor.execute("SELECT last_request_time FROM endpoint_pacing WHERE alias = ?", (alias,))
-                    row = cursor.fetchone()
-                    last_time = row[0] if row else 0.0
-                    wait_time = gap_s - (now - last_time)
-                    if wait_time > 0:
-                        time.sleep(wait_time)
-                        now = time.time()
-                    cursor.execute("""
-                        INSERT INTO endpoint_pacing (alias, last_request_time)
-                        VALUES (?, ?)
-                        ON CONFLICT(alias) DO UPDATE SET last_request_time = excluded.last_request_time
-                    """, (alias, now))
-                    conn.commit()
-                    return now
-            except sqlite3.OperationalError:
-                time.sleep(0.05)
-        # Fallback to in-process if SQLite lock times out repeatedly
-        return self._wait_in_process(alias, gap_s)
+        """Reserve slot under EXCLUSIVE lock, commit slot, and sleep outside DB lock."""
+        conn = None
+        scheduled_time = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=self.timeout_s)
+            conn.isolation_level = None  # Autocommit mode to manage BEGIN EXCLUSIVE manually
+            cursor = conn.cursor()
+            cursor.execute("BEGIN EXCLUSIVE")
+
+            # Timestamp captured AFTER lock acquisition
+            now = time.time()
+            cursor.execute("SELECT last_request_time FROM endpoint_state WHERE alias = ?", (alias,))
+            row = cursor.fetchone()
+            if row:
+                last_time = float(row[0])
+                scheduled_time = max(now, last_time + gap_s)
+            else:
+                scheduled_time = now
+
+            cursor.execute("""
+                INSERT INTO endpoint_state (alias, last_request_time, cooldown_until, consecutive_errors)
+                VALUES (?, ?, 0.0, 0)
+                ON CONFLICT(alias) DO UPDATE SET last_request_time = excluded.last_request_time
+            """, (alias, scheduled_time))
+            cursor.execute("COMMIT")
+        except sqlite3.OperationalError as e:
+            if conn:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            # FAIL CLOSED: Never fall back to in-process memory when db_path is specified!
+            raise PacerError(f"EndpointPacer fail-closed: SQLite lock error on '{alias}': {type(e).__name__}") from e
+        except Exception as e:
+            if conn:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            raise PacerError(f"EndpointPacer fail-closed: SQLite error on '{alias}': {type(e).__name__}") from e
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+        # Sleep outside DB lock until scheduled time
+        now_after_commit = time.time()
+        sleep_duration = scheduled_time - now_after_commit
+        if sleep_duration > 0:
+            time.sleep(sleep_duration)
+
+        return scheduled_time
 
     def _wait_in_process(self, alias: str, gap_s: float) -> float:
         now = time.time()
         last_time = self._in_process_timestamps.get(alias, 0.0)
-        wait_time = gap_s - (now - last_time)
-        if wait_time > 0:
-            time.sleep(wait_time)
+        scheduled_time = max(now, last_time + gap_s)
+        self._in_process_timestamps[alias] = scheduled_time
+        sleep_duration = scheduled_time - now
+        if sleep_duration > 0:
+            time.sleep(sleep_duration)
+        return scheduled_time
+
+    def get_cooldown_until(self, alias: str) -> float:
+        """Get expiration timestamp of endpoint cooldown. Fails closed on DB error."""
+        if not self.db_path:
+            return self._in_process_cooldown.get(alias, 0.0)
+
+        try:
+            with sqlite3.connect(self.db_path, timeout=self.timeout_s) as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT cooldown_until FROM endpoint_state WHERE alias = ?", (alias,))
+                row = cursor.fetchone()
+                return float(row[0]) if row else 0.0
+        except Exception as e:
+            raise PacerError(f"EndpointPacer fail-closed: get_cooldown error on '{alias}': {type(e).__name__}") from e
+
+    def record_cooldown(
+        self,
+        alias: str,
+        base_s: float = 5.0,
+        multiplier: float = 2.0,
+        is_429: bool = False,
+    ) -> float:
+        """Record failure and advance exponential cooldown. Coordinates cross-process."""
+        if not self.db_path:
+            err_count = self._in_process_errors.get(alias, 0) + 1
+            self._in_process_errors[alias] = err_count
+            backoff = base_s * (multiplier ** min(err_count - 1, 4))
+            if is_429:
+                backoff = max(backoff, 10.0)
+            until = time.time() + backoff
+            self._in_process_cooldown[alias] = until
+            return until
+
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=self.timeout_s)
+            conn.isolation_level = None
+            cursor = conn.cursor()
+            cursor.execute("BEGIN EXCLUSIVE")
+
             now = time.time()
-        self._in_process_timestamps[alias] = now
-        return now
+            cursor.execute("SELECT consecutive_errors FROM endpoint_state WHERE alias = ?", (alias,))
+            row = cursor.fetchone()
+            err_count = (int(row[0]) if row else 0) + 1
+
+            backoff = base_s * (multiplier ** min(err_count - 1, 4))
+            if is_429:
+                backoff = max(backoff, 10.0)
+            until = now + backoff
+
+            cursor.execute("""
+                INSERT INTO endpoint_state (alias, last_request_time, cooldown_until, consecutive_errors)
+                VALUES (?, 0.0, ?, ?)
+                ON CONFLICT(alias) DO UPDATE SET
+                    cooldown_until = excluded.cooldown_until,
+                    consecutive_errors = excluded.consecutive_errors
+            """, (alias, until, err_count))
+            cursor.execute("COMMIT")
+            return until
+        except Exception as e:
+            if conn:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            raise PacerError(f"EndpointPacer fail-closed: record_cooldown error on '{alias}': {type(e).__name__}") from e
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def record_success(self, alias: str) -> None:
+        """Reset consecutive errors count upon successful response."""
+        if not self.db_path:
+            self._in_process_errors[alias] = 0
+            return
+
+        conn = None
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=self.timeout_s)
+            conn.isolation_level = None
+            cursor = conn.cursor()
+            cursor.execute("BEGIN EXCLUSIVE")
+            cursor.execute("""
+                INSERT INTO endpoint_state (alias, last_request_time, cooldown_until, consecutive_errors)
+                VALUES (?, 0.0, 0.0, 0)
+                ON CONFLICT(alias) DO UPDATE SET consecutive_errors = 0
+            """, (alias,))
+            cursor.execute("COMMIT")
+        except Exception as e:
+            if conn:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+            raise PacerError(f"EndpointPacer fail-closed: record_success error on '{alias}': {type(e).__name__}") from e
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
 
 class RhRpcPool:
@@ -140,16 +321,20 @@ class RhRpcPool:
         config_path: Optional[str] = None,
         config_dict: Optional[Dict[str, Any]] = None,
         pacing_db: Optional[str] = DEFAULT_PACING_DB,
+        opt_in_alchemy: bool = False,
+        wait_for_cooldown: bool = False,
+        max_cooldown_wait_s: float = 30.0,
     ):
         if config_dict:
-            self.config = config_dict
+            # Deepcopy-like dictionary
+            self.config = json.loads(json.dumps(config_dict))
         else:
             path = config_path or DEFAULT_CONFIG_PATH
             with open(path, "r", encoding="utf-8") as f:
                 self.config = json.load(f)
 
         self.chain_id = int(self.config.get("chain_id", 4663))
-        self.chain_id_hex = self.config.get("chain_id_hex", "0x1237")
+        self.chain_id_hex = self.config.get("chain_id_hex", "0x1237").lower()
         self.defaults = self.config.get("defaults", {})
         self.hard_cap_rps = min(float(self.defaults.get("hard_cap_rps", 5.0)), 5.0)
         self.default_rps = float(self.defaults.get("default_rps", 2.0))
@@ -159,13 +344,14 @@ class RhRpcPool:
         self.cooldown_multiplier = float(self.defaults.get("cooldown_multiplier", 2.0))
         self.user_agent = self.config.get("user_agent", "mev-research-rg02/1.0 (read-only)")
 
+        self.wait_for_cooldown = wait_for_cooldown
+        self.max_cooldown_wait_s = max_cooldown_wait_s
+
         self.pacer = EndpointPacer(db_path=pacing_db, hard_cap_rps=self.hard_cap_rps)
 
         # Internal state tracking
         self.endpoints = list(self.config.get("endpoints", []))
-        self.cooldown_until: Dict[str, float] = {}
-        self.consecutive_errors: Dict[str, int] = {}
-        
+
         # Telemetry / metrics tracking
         self.stats = {
             "total_requests": 0,
@@ -176,41 +362,58 @@ class RhRpcPool:
             "endpoint_successes": {},  # alias -> count
         }
 
-        # Check Alchemy configuration
-        self._init_alchemy_endpoint()
+        # Check Alchemy configuration (explicit opt-in only)
+        self._init_alchemy_endpoint(opt_in=opt_in_alchemy)
 
-    def _init_alchemy_endpoint(self) -> None:
-        """Inspect environment and key-file reference for Alchemy credentials.
-        
-        Secrets are NEVER stored or printed in logs/dumps.
+    def _init_alchemy_endpoint(self, opt_in: bool = False) -> None:
+        """Inspect environment for Alchemy ONLY if explicitly opted in.
+
+        Never auto-enables based solely on env existence.
+        Never inspects arbitrary secret files.
+        Gated by chainId verification; unsupported/unavailable stays UNKNOWN.
         """
         for ep in self.endpoints:
             if ep.get("tier") == 2 and "alchemy" in ep.get("alias", "").lower():
-                env_var = ep.get("env", "RPC_RH_ALCHEMY_HTTP")
-                key_url = os.environ.get(env_var)
-                
-                # Check ~/.config/mev-research/base_rpc.env if not in os.environ
-                if not key_url and ep.get("key_file_ref"):
-                    conf_path = os.path.expanduser(ep["key_file_ref"])
-                    if os.path.exists(conf_path):
-                        try:
-                            with open(conf_path, "r", encoding="utf-8") as f:
-                                for line in f:
-                                    line = line.strip()
-                                    if line.startswith(f"{env_var}="):
-                                        key_url = line.split("=", 1)[1].strip()
-                                        break
-                        except Exception:
-                            pass
+                is_opted_in = opt_in or ep.get("opt_in", False)
+                if not is_opted_in:
+                    ep["_resolved_url"] = None
+                    ep["enabled"] = False
+                    ep["status"] = "UNKNOWN"
+                    continue
 
-                if key_url and key_url.strip():
-                    ep["_resolved_url"] = key_url.strip()
+                env_var = ep.get("env", "RPC_RH_ALCHEMY_HTTP")
+                key_url = os.environ.get(env_var, "").strip()
+
+                if not key_url:
+                    ep["_resolved_url"] = None
+                    ep["enabled"] = False
+                    ep["status"] = "UNKNOWN"
+                    continue
+
+                # Verify chainId before enabling
+                if self._verify_alchemy_chain(key_url):
+                    ep["_resolved_url"] = key_url
                     ep["enabled"] = True
-                    ep["status"] = "CONFIGURED"
+                    ep["status"] = "VERIFIED"
                 else:
                     ep["_resolved_url"] = None
                     ep["enabled"] = False
-                    ep["status"] = "UNCONFIGURED"
+                    ep["status"] = "UNKNOWN"
+
+    def _verify_alchemy_chain(self, url: str) -> bool:
+        """Verify chainId for Alchemy endpoint. Sanitizes errors."""
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_chainId", "params": []}).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            return str(data.get("result", "")).lower() == self.chain_id_hex
+        except Exception:
+            return False
 
     def is_method_allowed(self, method: str) -> bool:
         return method in ALLOWED_METHODS
@@ -221,9 +424,12 @@ class RhRpcPool:
         params: Optional[List[Any]] = None,
         block_param: Optional[Any] = None,
         span_blocks: Optional[int] = None,
-    ) -> List[Dict[str, Any]]:
-        """Filter and rank eligible endpoints by capability and research priority."""
-        candidates = []
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Filter eligible endpoints by capability, returning (capable_endpoints, active_candidates).
+
+        capable_endpoints: all enabled endpoints supporting required capabilities.
+        active_candidates: capable endpoints not currently in cooldown, sorted by priority.
+        """
         now = time.time()
 
         # Determine required capabilities
@@ -233,7 +439,6 @@ class RhRpcPool:
             if target_block is None and params and len(params) > 1:
                 target_block = params[1]
             if target_block and isinstance(target_block, str) and target_block not in ("latest", "pending"):
-                # Treat numeric block as historical if not latest
                 is_historical = True
             elif isinstance(target_block, int):
                 is_historical = True
@@ -250,22 +455,20 @@ class RhRpcPool:
                 except ValueError:
                     pass
 
+        capable_endpoints = []
+        active_candidates = []
+
         for ep in self.endpoints:
             if not ep.get("enabled", True):
-                continue
-            
-            # Check 429 / error cooldown
-            alias = ep["alias"]
-            if now < self.cooldown_until.get(alias, 0.0):
                 continue
 
             caps = ep.get("capabilities", {})
 
-            # If historical state is required, must support archive_state
+            # Historical state check
             if is_historical and not caps.get("archive_state", False):
                 continue
 
-            # If getLogs is required, must support eth_getLogs and max span
+            # getLogs check
             if is_getlogs:
                 if not caps.get("eth_getLogs", False):
                     continue
@@ -273,28 +476,32 @@ class RhRpcPool:
                 if req_span > max_span and max_span > 0:
                     continue
 
-            candidates.append(ep)
+            capable_endpoints.append(ep)
 
-        # Sort by priority ascending (1 = highest priority, e.g. Pocket > dRPC > official > blxr > tier 2)
-        candidates.sort(key=lambda x: (x.get("tier", 0), x.get("priority", 999)))
-        return candidates
+            # Check cooldown via pacer (cross-process or in-process)
+            alias = ep["alias"]
+            cd_until = self.pacer.get_cooldown_until(alias)
+            if now >= cd_until:
+                active_candidates.append(ep)
+
+        # Sort active candidates by priority ascending
+        active_candidates.sort(key=lambda x: (x.get("tier", 0), x.get("priority", 999)))
+        return capable_endpoints, active_candidates
 
     def record_cooldown(self, alias: str, error_reason: str, is_429: bool = False) -> None:
-        """Apply exponential cooldown on error or rate-limiting."""
-        err_count = self.consecutive_errors.get(alias, 0) + 1
-        self.consecutive_errors[alias] = err_count
-
-        backoff = self.cooldown_base_s * (self.cooldown_multiplier ** min(err_count - 1, 4))
-        if is_429:
-            backoff = max(backoff, 10.0)
-
-        self.cooldown_until[alias] = time.time() + backoff
+        """Apply exponential cooldown on error or rate-limiting via pacer."""
+        self.pacer.record_cooldown(
+            alias=alias,
+            base_s=self.cooldown_base_s,
+            multiplier=self.cooldown_multiplier,
+            is_429=is_429,
+        )
         self.stats["fallback_events"] += 1
         self.stats["fallback_reasons"][error_reason] = self.stats["fallback_reasons"].get(error_reason, 0) + 1
 
     def record_success(self, alias: str) -> None:
-        """Reset consecutive error count on successful query."""
-        self.consecutive_errors[alias] = 0
+        """Reset consecutive error count on successful query via pacer."""
+        self.pacer.record_success(alias)
         self.stats["endpoint_successes"][alias] = self.stats["endpoint_successes"].get(alias, 0) + 1
 
     def request(
@@ -304,22 +511,44 @@ class RhRpcPool:
         block_param: Optional[Any] = None,
         span_blocks: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Perform a safe read-only RPC call with allowlisting, pacing, and fallback."""
+        """Perform a safe read-only RPC call with allowlisting, pacing, and fallback.
+
+        Strict safety:
+        - NEVER bypasses capabilities or cooldown on empty candidates.
+        - Raises NoCapableEndpointError if no endpoint matches capabilities.
+        - Waits explicitly or raises AllEndpointsInCooldownError if all capable are cooled.
+        - Sanitizes all exceptions to avoid secret leaks.
+        """
         if not self.is_method_allowed(method):
             raise ValueError(f"Method '{method}' is not in allowed read-only RPC methods.")
 
         params = params or []
         self.stats["total_requests"] += 1
 
-        candidates = self.get_candidate_endpoints(method, params, block_param, span_blocks)
+        capable_endpoints, candidates = self.get_candidate_endpoints(method, params, block_param, span_blocks)
+
+        if not capable_endpoints:
+            raise NoCapableEndpointError(
+                f"No capable RPC endpoint available for '{method}' (archive_state or getLogs span mismatch)."
+            )
+
         if not candidates:
-            # If all are in cooldown, pick the candidate whose cooldown expires earliest
-            all_active = [ep for ep in self.endpoints if ep.get("enabled", True)]
-            if not all_active:
-                raise RuntimeError("No enabled RPC endpoints available for Robinhood Chain.")
-            candidates = sorted(all_active, key=lambda x: self.cooldown_until.get(x["alias"], 0.0))[:2]
+            # All capable endpoints are in cooldown
+            earliest_time = min(self.pacer.get_cooldown_until(ep["alias"]) for ep in capable_endpoints)
+            now = time.time()
+            wait_time = earliest_time - now
+            if self.wait_for_cooldown and 0 < wait_time <= self.max_cooldown_wait_s:
+                time.sleep(wait_time)
+                # Re-fetch active candidates
+                _, candidates = self.get_candidate_endpoints(method, params, block_param, span_blocks)
+
+            if not candidates:
+                raise AllEndpointsInCooldownError(
+                    f"All capable endpoints for '{method}' are currently in cooldown until {earliest_time:.2f} (now={now:.2f})."
+                )
 
         last_error = None
+        cooldown_skipped_until = 0.0
         for ep in candidates:
             alias = ep["alias"]
             url = ep.get("_resolved_url") or ep.get("url")
@@ -329,8 +558,15 @@ class RhRpcPool:
             self.stats["endpoint_attempts"][alias] = self.stats["endpoint_attempts"].get(alias, 0) + 1
             rps = ep.get("rps", self.default_rps)
 
-            # Pacing
+            # Cross-process pacing (fails closed if SQLite errors)
             self.pacer.wait_and_mark(alias, rps)
+            # Another process may have recorded a 429 while this process was
+            # waiting for its shared request slot. Recheck immediately before
+            # opening the socket so a stale candidate cannot bypass cooldown.
+            cooldown_until = self.pacer.get_cooldown_until(alias)
+            if cooldown_until > time.time():
+                cooldown_skipped_until = max(cooldown_skipped_until, cooldown_until)
+                continue
 
             body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
             req = urllib.request.Request(
@@ -345,13 +581,12 @@ class RhRpcPool:
                     data = json.loads(raw_data)
 
                 if "error" in data:
-                    err_msg = json.dumps(data["error"])
-                    # If it's a historical state error, mark as pruned error
-                    if "historical state" in err_msg:
-                        self.record_cooldown(alias, f"historical_state_missing:{alias}")
-                    else:
-                        self.record_cooldown(alias, f"rpc_error:{alias}")
-                    last_error = f"RPC error on {alias}: {err_msg[:200]}"
+                    raw_err_code = data["error"].get("code")
+                    err_code = raw_err_code if isinstance(raw_err_code, int) and not isinstance(raw_err_code, bool) else "unknown"
+                    sanitized_reason = f"rpc_error_{err_code}:{alias}"
+                    self.record_cooldown(alias, sanitized_reason)
+                    # Provider messages may echo credential-bearing URLs or request data.
+                    last_error = f"RPC error {err_code} on {alias}"
                     continue
 
                 self.record_success(alias)
@@ -365,10 +600,16 @@ class RhRpcPool:
                 last_error = f"HTTP {e.code} on {alias}"
                 continue
             except Exception as e:
-                self.record_cooldown(alias, f"{type(e).__name__}:{alias}")
-                last_error = f"{type(e).__name__} on {alias}: {str(e)[:150]}"
+                reason = sanitize_exception(e, alias)
+                self.record_cooldown(alias, reason)
+                last_error = reason
                 continue
 
+        if last_error is None and cooldown_skipped_until:
+            raise AllEndpointsInCooldownError(
+                f"All remaining candidates for '{method}' entered cooldown before request; "
+                f"earliest retry at {cooldown_skipped_until:.2f}."
+            )
         raise RuntimeError(f"All candidate endpoints failed for {method}. Last error: {last_error}")
 
     def get_fallback_share(self) -> float:
@@ -385,8 +626,7 @@ def main():
     print(f"RhRpcPool initialized. Chain ID: {pool.chain_id} ({pool.chain_id_hex})")
     print(f"Cross-process SQLite safe: {pool.pacer.is_cross_process_safe}")
     print(f"Active endpoints: {[ep['alias'] for ep in pool.endpoints if ep.get('enabled')]}")
-    
-    # Simple blockNumber call
+
     try:
         res = pool.request("eth_blockNumber")
         bn = int(res["result"], 16)
