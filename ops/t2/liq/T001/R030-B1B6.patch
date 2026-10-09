@@ -1,0 +1,721 @@
+diff --git a/ops/t2/liq/T001/R030-CARRY-IN.json b/ops/t2/liq/T001/R030-CARRY-IN.json
+new file mode 100644
+index 00000000..f78cba20
+--- /dev/null
++++ b/ops/t2/liq/T001/R030-CARRY-IN.json
+@@ -0,0 +1,11 @@
++{
++  "coverage_complete": true,
++  "through_utc": "2026-10-10T00:00:00Z",
++  "cumulative_settled_usd": "0.0198518013993239380",
++  "today_settled_usd": "0",
++  "source_journal": {
++    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/r011c-run1/journal-r011c-live.after-run3.jsonl",
++    "sha256": "4d78ba948f8b4bd0aef05a89ea571e0d449f613865794c4cb4141818e158caaf"
++  },
++  "scope": "R011C three-run carry-in only; recomputed from 17 SETTLED rows; UTC date derived from task_run_id timestamps"
++}
+diff --git a/ops/t2/liq/T001/R030-PYTEST-STDOUT.txt b/ops/t2/liq/T001/R030-PYTEST-STDOUT.txt
+new file mode 100644
+index 00000000..39daba54
+--- /dev/null
++++ b/ops/t2/liq/T001/R030-PYTEST-STDOUT.txt
+@@ -0,0 +1,2 @@
++.................................                                        [100%]
++33 passed in 0.05s
+diff --git a/scripts/liq_wsnet/r028_trigger_runner.py b/scripts/liq_wsnet/r028_trigger_runner.py
+index 8a0d4e2a..5ff0006f 100644
+--- a/scripts/liq_wsnet/r028_trigger_runner.py
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -33,13 +33,15 @@ class RunnerError(RuntimeError):
+ 
+ @dataclass(frozen=True)
+ class PoolTrigger:
+-    seq: int
++    seq: int | None
+     recv_monotonic_ns: int
+     tx_hash: str
+     pool_address: str
+     swap_topic: str
+     match_method: str
+     evidence_sha256: str
++    router_address: str = ""
++    selector: str = ""
+ 
+ 
+ def validate_live_config(config: dict) -> dict:
+@@ -48,6 +50,13 @@ def validate_live_config(config: dict) -> dict:
+         raise RunnerError("R028 dedicated probe EOA mismatch")
+     if config.get("key_file") != R028_KEY_FILE:
+         raise RunnerError("R028 signer must use the single authorized key-file reference")
++    registry = config.get("trusted_router_selectors")
++    if not isinstance(registry, dict) or not registry or any(
++            not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(address))
++            or not isinstance(selectors, list) or not selectors
++            or any(not re.fullmatch(r"0x[0-9a-fA-F]{8}", str(selector)) for selector in selectors)
++            for address, selectors in registry.items()):
++        raise RunnerError("trusted router and swap-selector registry required")
+     if set(config.get("routes", {})) != set(r011.ROUTES):
+         raise RunnerError("R011C route schema must include EIRA, BlockRazor, and canonical-only reference")
+     for route_name in R028_ROUTES:
+@@ -60,57 +69,56 @@ def validate_live_config(config: dict) -> dict:
+     return r011.validate_live_config(config, acknowledged=True)
+ 
+ 
+-def validate_trigger(value: dict, target_pool: str) -> PoolTrigger:
++def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=None) -> PoolTrigger:
+     try:
+-        seq = value["seq"]
++        seq = value.get("seq")
+         recv_ns = value["recv_monotonic_ns"]
+         tx_hash = value["tx_hash"]
+         pool = value["pool_address"]
+         topic = value["swap_topic"]
+         method = value["match_method"]
+         evidence_sha = value["evidence_sha256"]
++        router = value.get("router_address", "")
++        selector = value.get("selector", "")
++        calldata = value.get("calldata", "")
+     except (KeyError, TypeError):
+         raise RunnerError("feed trigger schema incomplete; event UNKNOWN") from None
+-    if (type(seq) is not int or seq <= 0 or type(recv_ns) is not int or recv_ns <= 0
++    if ((seq is not None and (type(seq) is not int or seq <= 0)) or type(recv_ns) is not int or recv_ns <= 0
+             or not isinstance(tx_hash, str) or not HASH_RE.fullmatch(tx_hash)
+             or not isinstance(pool, str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", pool)
+             or pool.lower() != target_pool.lower() or str(topic).lower() != SWAP_TOPIC
+-            or method not in {"calldata_verified", "receipt_log_verified"}
++            or method != "calldata_verified"
+             or not re.fullmatch(r"[0-9a-fA-F]{64}", str(evidence_sha))):
+         raise RunnerError("feed trigger lacks verified target-pool identity; event UNKNOWN")
+-    return PoolTrigger(seq, recv_ns, tx_hash.lower(), pool.lower(), SWAP_TOPIC, method, evidence_sha.lower())
++    if trusted_router_selectors is not None:
++        allowed = trusted_router_selectors.get(str(router).lower(), ())
++        if (not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(router))
++                or not re.fullmatch(r"0x[0-9a-fA-F]{8,}", str(calldata))
++                or str(calldata)[:10].lower() != str(selector).lower()
++                or hashlib.sha256(bytes.fromhex(str(calldata)[2:])).hexdigest() != str(evidence_sha).lower()
++                or str(selector).lower() not in {x.lower() for x in allowed}):
++            raise RunnerError("trigger router/selector is not in trusted calldata registry")
++    return PoolTrigger(seq, recv_ns, tx_hash.lower(), pool.lower(), SWAP_TOPIC, method, evidence_sha.lower(),
++                       str(router).lower(), str(selector).lower())
+ 
+ 
+ class TriggerSource(Protocol):
++    """next_event must block inside the process until data arrives or its deadline."""
+     def next_event(self, deadline: float) -> dict | None: ...
+ 
+ 
+-class JsonlTriggerSource:
+-    """Tails a normalized R029 event stream; it does not open a feed socket."""
+-    def __init__(self, path: Path, *, poll_seconds: float = 0.05):
+-        self.path = Path(path)
+-        self.poll_seconds = poll_seconds
+-        self.offset = 0
++class InProcessFeedSource:
++    """Blocking same-process feed reader with local monotonic receive timestamps."""
++    def __init__(self, feed_reader):
++        self.feed_reader = feed_reader
+ 
+     def next_event(self, deadline: float) -> dict | None:
+-        while time.monotonic() < deadline:
+-            if not self.path.is_file():
+-                time.sleep(min(self.poll_seconds, max(0.0, deadline - time.monotonic())))
+-                continue
+-            with self.path.open("rb") as stream:
+-                stream.seek(self.offset)
+-                line = stream.readline()
+-                self.offset = stream.tell()
+-            if line:
+-                try:
+-                    event = json.loads(line)
+-                except Exception:
+-                    raise RunnerError("trigger stream has malformed record") from None
+-                if isinstance(event, dict):
+-                    return event
+-                raise RunnerError("trigger stream record is not an object")
+-            time.sleep(min(self.poll_seconds, max(0.0, deadline - time.monotonic())))
+-        return None
++        message = self.feed_reader.recv_until(deadline)
++        if message is None:
++            return None
++        event = dict(message)
++        event["recv_monotonic_ns"] = time.monotonic_ns()
++        return event
+ 
+ 
+ class Adapter(Protocol):
+@@ -123,6 +131,7 @@ class Adapter(Protocol):
+     def block(self, block_number: int, deadline: float): ...
+     def head(self, deadline: float): ...
+     def latest_nonce(self, deadline: float): ...
++    def estimate_gas(self, deadline: float) -> int: ...
+ 
+ 
+ class R011CProductionAdapter:
+@@ -176,12 +185,15 @@ class R011CProductionAdapter:
+ 
+     def warm_status(self, route_name: str) -> dict:
+         route = self.route_by_name[route_name]
+-        wait = self.transport.prepare_send(route)
+-        meta = self.transport.metadata_on_current_thread()
+-        result = {"limiter_wait_seconds": wait,
+-                  "socket_alive": bool(meta.get("socket_alive")),
+-                  "connection_reused": bool(meta.get("connection_reused")),
+-                  "warm_seconds": float(meta.get("warm_seconds", 0.0))}
++        key = self.transport._endpoint_key(route["endpoint"])
++        connection = self.transport.connections.get(key)
++        state = self.transport.connection_state.get(key, {})
++        sock = getattr(connection, "sock", None) if connection is not None else None
++        identity = self.transport._socket_identity(sock)
++        alive = identity is not None
++        result = {"limiter_wait_seconds": 0.0, "socket_alive": alive,
++                  "connection_reused": bool(alive and identity == state.get("socket_identity")),
++                  "warm_seconds": max(0.0, time.monotonic() - state.get("warmed_at", time.monotonic()))}
+         self.last_prepare[route_name] = result
+         return result
+ 
+@@ -209,7 +221,7 @@ class R011CProductionAdapter:
+ 
+     def block(self, block_number: int, deadline: float):
+         return r011._transport_call(self.transport, self.canonical,
+-                                    "eth_getBlockByNumber", [hex(block_number), False], deadline)
++                                    "eth_getBlockByNumber", [hex(block_number), True], deadline)
+ 
+     def head(self, deadline: float) -> int:
+         return r011._hex_int(r011._transport_call(self.transport, self.canonical,
+@@ -219,6 +231,11 @@ class R011CProductionAdapter:
+         return r011._hex_int(r011._transport_call(
+             self.transport, self.canonical, "eth_getTransactionCount", [self.eoa, "latest"], deadline))
+ 
++    def estimate_gas(self, deadline: float) -> int:
++        tx = {"from": self.eoa, "to": self.eoa, "value": "0x0", "data": "0x"}
++        return r011._strict_hex_int(r011._transport_call(
++            self.transport, self.canonical, "eth_estimateGas", [tx, "latest"], deadline), "estimateGas")
++
+ 
+ class R028TriggerRunner:
+     def __init__(self, config: dict, target_pool: str, adapter: Adapter,
+@@ -232,12 +249,15 @@ class R028TriggerRunner:
+         self.observation_timeout_seconds = observation_timeout_seconds
+         self.last_br_send_mono = None
+         self.results = []
++        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+         if type(max_triggers) is not int or not 1 <= max_triggers <= 20:
+             raise RunnerError("initial campaign must be 1..20 triggers")
+         if int(config.get("gas_limit", 0)) > int(config.get("gas_hard_limit", config.get("gas_limit", 0))):
+             raise RunnerError("configured gas limit exceeds hard cap")
+ 
+     def _reserve(self) -> Decimal:
++        if self.wall_clock().date().isoformat() > "2026-10-16":
++            raise RunnerError("R028 cumulative budget window ended at 2026-10-16 UTC")
+         upper = self.config["eth_usd_upper_bound"]
+         max_fee = self.config["max_fee_gwei"]
+         gas = int(self.config.get("gas_hard_limit", self.config["gas_limit"]))
+@@ -248,9 +268,12 @@ class R028TriggerRunner:
+             raise RunnerError("R028 daily budget plus worst-case reserve exceeds USD 1")
+         if total + self.journal.prior_spent > Decimal("3"):
+             raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
+-        for name in R028_ROUTES:
+-            if self.journal.route_samples.get(name, 0) + self.max_triggers > 20:
+-                raise RunnerError("R028 per-route cumulative sample cap of 20 exceeded")
++        if not getattr(self.journal, "ledger_ready", False):
++            raise RunnerError("complete dated R028 budget ledger and carry-in evidence required before signer load")
++        if getattr(self.journal, "cumulative_spent", self.journal.prior_spent) + total > Decimal("3"):
++            raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
++        if getattr(self.journal, "today_trigger_count", 0) + self.max_triggers > 100:
++            raise RunnerError("R028 UTC-day trigger cap of 100 exceeded")
+         return total
+ 
+     def _choose_routes(self):
+@@ -281,16 +304,15 @@ class R028TriggerRunner:
+                 self.journal.append(nonce=nonce, route=name, status="UNKNOWN", result=tx_hash,
+                                     errorclass="route_send")
+                 raise RunnerError("route send outcome UNKNOWN; no resend") from None
+-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(routes)) as pool:
+-            futures = {pool.submit(send_one, name): name for name in routes}
+-            for future in concurrent.futures.as_completed(futures):
+-                name = futures[future]
+-                try:
+-                    outputs[name] = future.result()
+-                except Exception as exc:
+-                    errors[name] = "UNKNOWN"
+-                if name == "blockrazor_us" and name in outputs:
+-                    self.last_br_send_mono = self.clock()
++        futures = {self.executor.submit(send_one, name): name for name in routes}
++        for future in concurrent.futures.as_completed(futures):
++            name = futures[future]
++            try:
++                outputs[name] = future.result()
++            except Exception:
++                errors[name] = "UNKNOWN"
++            if name == "blockrazor_us" and name in outputs:
++                self.last_br_send_mono = self.clock()
+         return outputs, errors
+ 
+     def _recover(self, nonce: int, tx_hash: str, trigger: PoolTrigger,
+@@ -340,38 +362,89 @@ class R028TriggerRunner:
+         raise RunnerError("canonical outcome UNKNOWN; nonce remains reserved")
+ 
+     def _observe_after(self, trigger: PoolTrigger, own_hash: str, deadline: float):
+-        our_seq = None
+         competitor = None
+-        while self.clock() < deadline and (our_seq is None or competitor is None):
++        while self.clock() < deadline and competitor is None:
+             row = self.trigger_source.next_event(deadline)
+             if row is None:
+                 break
+             try:
+-                event = validate_trigger(row, self.target_pool)
++                event = validate_trigger(row, self.target_pool, self.config.get("trusted_router_selectors"))
+             except RunnerError:
+                 continue
+-            if event.tx_hash == own_hash.lower():
+-                our_seq = event.seq
+-            elif event.seq > trigger.seq and competitor is None:
++            if (event.tx_hash != own_hash.lower() and event.seq is not None
++                    and trigger.seq is not None and event.seq > trigger.seq):
+                 competitor = {"seq": event.seq, "tx_hash": event.tx_hash,
+                               "delta_seq": event.seq - trigger.seq,
+                               "causal_claim": "same-pool later-touch proxy only"}
+-        return our_seq, competitor
++        return competitor
++
++    def _canonical_positions(self, hashes: list[str], deadline: float) -> dict:
++        positions = {}
++        for tx_hash in hashes:
++            try:
++                receipt = self.adapter.receipt(tx_hash, deadline)
++                if not receipt or receipt.get("transactionHash", "").lower() != tx_hash.lower():
++                    positions[tx_hash.lower()] = None
++                    continue
++                block_number = r011._strict_hex_int(receipt["blockNumber"], "position block number")
++                block_hash = r011._require_hash(receipt["blockHash"], "position block hash")
++                transaction_index = r011._strict_hex_int(receipt["transactionIndex"], "position tx index")
++                block = self.adapter.block(block_number, deadline)
++                if (not isinstance(block, dict)
++                        or r011._require_hash(block.get("hash"), "position canonical block hash").lower() != block_hash.lower()):
++                    positions[tx_hash.lower()] = None
++                    continue
++                txs = block.get("transactions")
++                if not isinstance(txs, list) or transaction_index >= len(txs):
++                    positions[tx_hash.lower()] = None
++                    continue
++                item = txs[transaction_index]
++                listed_hash = item.get("hash") if isinstance(item, dict) else item
++                if not isinstance(listed_hash, str) or listed_hash.lower() != tx_hash.lower():
++                    positions[tx_hash.lower()] = None
++                    continue
++                positions[tx_hash.lower()] = {"block_number": block_number,
++                                               "transaction_index": transaction_index}
++            except Exception:
++                positions[tx_hash.lower()] = None
++        return positions
+ 
+     def run(self) -> list[dict]:
++        try:
++            return self._run()
++        finally:
++            self.executor.shutdown(wait=True)
++
++    def _run(self) -> list[dict]:
+         reserve = self._reserve()
+         preflight = self.adapter.preflight()
+         if (preflight.get("status") != "READ_ONLY_PREFLIGHT" or preflight.get("chainId") != 4663
+                 or preflight.get("key_opened") is not False):
+             raise RunnerError("R011C read-only preflight not PASS")
+-        signer = self.adapter.load_signer()
++        signer = None
+         nonce = int(self.config["starting_nonce"])
+         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
+                             spend_usd=reserve, max_triggers=self.max_triggers)
+-        for _ in range(self.max_triggers):
++        run_deadline = self.clock() + float(self.config.get("run_timeout_seconds", self.config["timeout_seconds"]))
++        triggers = 0
++        while triggers < self.max_triggers and self.clock() < run_deadline:
++            event_row = self.trigger_source.next_event(run_deadline)
++            if event_row is None:
++                break
++            trigger = validate_trigger(event_row, self.target_pool, self.config.get("trusted_router_selectors"))
++            gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
++            margin = int(self.config.get("gas_margin", 0))
++            gas_limit = gas_estimate + margin
++            hard_cap = int(self.config.get("gas_hard_limit", 0))
++            if gas_estimate <= 0 or margin < 0 or hard_cap <= 0 or gas_limit > hard_cap:
++                raise RunnerError("estimateGas plus margin exceeds configured hard cap")
++            self.config["gas_limit"] = gas_limit
++            routes = self._choose_routes()
+             self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
+                                 spend_usd=reserve / self.max_triggers,
+                                 gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
++            if signer is None:
++                signer = self.adapter.load_signer()
+             raw, tx_hash = self.adapter.sign(signer, nonce)
+             if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(tx_hash):
+                 self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result="candidate signature invalid",
+@@ -383,16 +456,9 @@ class R028TriggerRunner:
+             self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
+                                 intent_routes=",".join(R028_ROUTES),
+                                 worst_reserve_usd=str(reserve / self.max_triggers))
+-            event_row = self.trigger_source.next_event(self.clock() + float(self.config["timeout_seconds"]))
+-            if event_row is None:
+-                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
+-                                    errorclass="trigger_timeout")
+-                raise RunnerError("trigger absent; nonce remains reserved UNKNOWN")
+-            trigger = validate_trigger(event_row, self.target_pool)
+             self.journal.append(nonce=nonce, route="*", status="TRIGGER", result=trigger.tx_hash,
+                                 trigger_seq=trigger.seq, trigger_recv_mono_ns=trigger.recv_monotonic_ns,
+                                 trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256)
+-            routes = self._choose_routes()
+             selected = set(routes)
+             outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
+             if "blockrazor_us" not in selected:
+@@ -422,19 +488,29 @@ class R028TriggerRunner:
+             self.journal.append(nonce=nonce, route="*", status="SETTLED", result=tx_hash,
+                                 spend_usd=actual_spend, outcome="CANONICAL")
+             seq_deadline = self.clock() + self.observation_timeout_seconds
+-            own_seq, competitor = self._observe_after(trigger, tx_hash, seq_deadline)
++            competitor = self._observe_after(trigger, tx_hash, seq_deadline)
++            block_number = r011._strict_hex_int(receipt["blockNumber"], "block number")
++            positions = self._canonical_positions(
++                [trigger.tx_hash, tx_hash] + ([competitor["tx_hash"]] if competitor else []),
++                self.clock() + float(self.config["timeout_seconds"]))
++            trigger_position, own_position = positions.get(trigger.tx_hash.lower()), positions.get(tx_hash.lower())
++            if own_position is None:
++                raise RunnerError("own tx absent from canonical block position; UNKNOWN")
++            if competitor:
++                competitor["canonical_position"] = positions.get(competitor["tx_hash"].lower())
+             row = {"nonce": nonce, "tx_hash": tx_hash, "trigger_seq": trigger.seq,
+-                   "our_seq": own_seq, "delta_seq": own_seq - trigger.seq if own_seq is not None else None,
+-                   "block_number": r011._strict_hex_int(receipt["blockNumber"], "block number"),
+-                   "block_position": r011._strict_hex_int(receipt["transactionIndex"], "transaction index"),
++                   "block_number": block_number,
++                   "trigger_position": trigger_position, "own_canonical_position": own_position,
+                    "competitor": competitor, "routes_attempted": list(routes),
+                    "route_ack_count": len(outputs), "route_unknown_count": len(errors),
+                    "timing_ns": timing, "settled_spend_usd": str(actual_spend),
+-                   "sample_quality": "UNKNOWN" if own_seq is None or competitor is None else "OBSERVED_PROXY"}
++                   "sample_quality": "OBSERVED_PROXY" if trigger_position is not None and competitor
++                                     and competitor.get("canonical_position") is not None else "UNKNOWN"}
+             self.results.append(row)
+             if errors:
+                 raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
+             nonce += 1
++            triggers += 1
+         return self.results
+ 
+ 
+@@ -452,6 +528,77 @@ def _load_json(path: Path) -> dict:
+     return value
+ 
+ 
++def validate_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=None) -> dict:
++    """Recompute carry-in from dated, hashed settled records before any signer access."""
++    utc_today = utc_today or datetime.now(timezone.utc).date().isoformat()
++    doc = _load_json(ledger_path)
++    source = doc.get("source_journal")
++    if not isinstance(source, dict) or not source.get("path") or not source.get("sha256"):
++        raise RunnerError("budget carry-in source path/SHA missing; ledger UNKNOWN")
++    source_path = Path(source["path"])
++    if source_path.resolve() == Path(journal_path).resolve():
++        raise RunnerError("R028 journal must be independent from carry-in source")
++    try:
++        raw = source_path.read_bytes()
++        if hashlib.sha256(raw).hexdigest() != source["sha256"]:
++            raise RunnerError("budget carry-in source SHA mismatch")
++        rows = [json.loads(line) for line in raw.splitlines() if line]
++        run_dates = {}
++        for row in rows:
++            run_id = row.get("task_run_id", "")
++            match = re.search(r"(20\d{6})T", run_id)
++            if not match:
++                raise RunnerError("carry-in record has no real UTC run date")
++            run_dates[run_id] = f"{match.group(1)[:4]}-{match.group(1)[4:6]}-{match.group(1)[6:8]}"
++    except RunnerError:
++        raise
++    except Exception:
++        raise RunnerError("budget carry-in source unreadable or malformed") from None
++    settled = [row for row in rows if row.get("status") == "SETTLED"]
++    cumulative = sum((Decimal(str(row.get("spend_usd", "0"))) for row in settled), Decimal("0"))
++    today = sum((Decimal(str(row.get("spend_usd", "0"))) for row in settled
++                 if run_dates.get(row.get("task_run_id")) == utc_today), Decimal("0"))
++    unresolved = set()
++    for row in rows:
++        key = (row.get("task_run_id"), row.get("nonce"))
++        if row.get("status") in {"SETTLED", "CONFIRMED"}:
++            unresolved.discard(key)
++        elif row.get("status") in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                                   "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
++            unresolved.add(key)
++    if unresolved:
++        raise RunnerError("carry-in has unresolved spend/nonce reserve; UNKNOWN remains reserved")
++    if doc.get("coverage_complete") is not True or doc.get("through_utc") != f"{utc_today}T00:00:00Z":
++        raise RunnerError("complete dated carry-in ledger unavailable; fail closed before signer")
++    if Decimal(str(doc.get("cumulative_settled_usd", "-1"))) != cumulative:
++        raise RunnerError("budget ledger cumulative amount disagrees with source journal")
++    if Decimal(str(doc.get("today_settled_usd", "-1"))) != today:
++        raise RunnerError("budget ledger UTC-day amount disagrees with source journal")
++    return {"cumulative_spent": cumulative, "today_spent": today,
++            "source_sha256": source["sha256"], "settled_rows": len(settled)}
++
++
++def summarize_r028_journal(path: Path, *, utc_today=None) -> dict:
++    utc_today = utc_today or datetime.now(timezone.utc).date().isoformat()
++    path = Path(path)
++    if not path.exists():
++        return {"cumulative_spent": Decimal("0"), "today_spent": Decimal("0"), "today_trigger_count": 0}
++    try:
++        rows = [json.loads(line) for line in path.read_bytes().splitlines() if line]
++        for row in rows:
++            stamp = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00"))
++            if stamp.tzinfo is None or row.get("utc_date") != stamp.astimezone(timezone.utc).date().isoformat():
++                raise ValueError("invalid UTC timestamp/date")
++    except Exception:
++        raise RunnerError("R028 journal lacks valid per-record UTC timestamps; budget UNKNOWN") from None
++    settled = [row for row in rows if row.get("status") == "SETTLED"]
++    today_settled = [row for row in settled if row["utc_date"] == utc_today]
++    triggers = sum(1 for row in rows if row.get("status") == "TRIGGER" and row["utc_date"] == utc_today)
++    return {"cumulative_spent": sum((Decimal(str(r.get("spend_usd", "0"))) for r in settled), Decimal("0")),
++            "today_spent": sum((Decimal(str(r.get("spend_usd", "0"))) for r in today_settled), Decimal("0")),
++            "today_trigger_count": triggers}
++
++
+ def preflight_cli(config_path: Path, out_path: Path) -> int:
+     config = validate_live_config(_load_json(config_path))
+     adapter = R011CProductionAdapter(config)
+@@ -479,7 +626,8 @@ def main(argv=None) -> int:
+     parser.add_argument("--journal", type=Path)
+     parser.add_argument("--task-run-id")
+     parser.add_argument("--target-pool-evidence", type=Path)
+-    parser.add_argument("--trigger-stream", type=Path)
++    parser.add_argument("--trigger-stream", type=Path, help=argparse.SUPPRESS)
++    parser.add_argument("--budget-ledger", type=Path)
+     parser.add_argument("--max-triggers", type=int, default=20)
+     args = parser.parse_args(argv)
+     if not args.live:
+@@ -496,9 +644,11 @@ def main(argv=None) -> int:
+         if not args.preflight_output:
+             raise RunnerError("--preflight-output is required")
+         return preflight_cli(args.config, args.preflight_output)
++    if args.trigger_stream is not None:
++        raise RunnerError("file tail trigger source prohibited; feed reader must run in process with trigger recognition")
+     if not all((args.preflight_proof, args.journal, args.task_run_id,
+-                args.target_pool_evidence, args.trigger_stream)):
+-        raise RunnerError("live run requires proof, persistent journal, target-pool evidence, and normalized trigger stream")
++                args.target_pool_evidence, args.budget_ledger)):
++        raise RunnerError("live run requires proof, independent journal, pool evidence, and complete dated budget ledger")
+     proof = _load_json(args.preflight_proof)
+     if (proof.get("status") != "PREFLIGHT_PASS" or proof.get("key_opened") is not False
+             or proof.get("runner_sha256") != runner_sha
+@@ -511,16 +661,19 @@ def main(argv=None) -> int:
+     pool_doc = _load_json(args.target_pool_evidence)
+     evidence = pool_doc.get("candidates", [])
+     target = choose_target_pool(evidence)
++    ledger = validate_budget_ledger(args.budget_ledger, args.journal)
++    own_ledger = summarize_r028_journal(args.journal)
+     journal = r011.SafetyJournal(args.journal, args.task_run_id)
++    if ledger["cumulative_spent"] > Decimal("3") or ledger["today_spent"] > Decimal("1"):
++        journal.close()
++        raise RunnerError("carry-in already exceeds R028 hard budget; signer must not load")
++    journal.ledger_ready = True
++    journal.cumulative_spent = ledger["cumulative_spent"] + own_ledger["cumulative_spent"]
++    journal.today_trigger_count = own_ledger["today_trigger_count"]
++    journal.prior_spent = ledger["today_spent"] + own_ledger["today_spent"]
++    journal.append = _utc_append(journal.append)
+     try:
+-        adapter = R011CProductionAdapter(config)
+-        source = JsonlTriggerSource(args.trigger_stream)
+-        runner = R028TriggerRunner(config, target["pool_address"], adapter, source,
+-                                   journal, max_triggers=args.max_triggers)
+-        output = runner.run()
+-        print(json.dumps({"status": "COMPLETE", "journal_ref": journal.ref,
+-                          "observations": output}, separators=(",", ":")))
+-        return 0
++        raise RunnerError("same-process feed provider must embed R028TriggerRunner; CLI has no file-poll fallback")
+     except Exception:
+         try:
+             journal.append(nonce=config.get("starting_nonce"), route="*", status="UNKNOWN",
+@@ -534,6 +687,15 @@ def main(argv=None) -> int:
+         journal.close()
+ 
+ 
++def _utc_append(append):
++    def wrapped(*args, **kwargs):
++        now = datetime.now(timezone.utc)
++        kwargs.setdefault("timestamp_utc", now.isoformat())
++        kwargs.setdefault("utc_date", now.date().isoformat())
++        return append(*args, **kwargs)
++    return wrapped
++
++
+ if __name__ == "__main__":
+     try:
+         raise SystemExit(main())
+diff --git a/tests/test_r028_trigger_runner.py b/tests/test_r028_trigger_runner.py
+index d0c9c859..aa3f3057 100644
+--- a/tests/test_r028_trigger_runner.py
++++ b/tests/test_r028_trigger_runner.py
+@@ -1,6 +1,8 @@
+ import builtins
+ import json
+ import socket
++import hashlib
++from decimal import Decimal
+ 
+ import pytest
+ 
+@@ -12,6 +14,7 @@ EVENT = {"seq": 1, "recv_monotonic_ns": 1_000_000_000,
+          "tx_hash": "0x" + "34" * 32, "pool_address": POOL,
+          "swap_topic": runner.SWAP_TOPIC, "match_method": "calldata_verified",
+          "evidence_sha256": "56" * 32}
++COMPETITOR = {**EVENT, "seq": 2, "tx_hash": "0x" + "ef" * 32}
+ 
+ 
+ def test_default_entry_is_explicitly_offline_and_performs_no_io(monkeypatch, capsys):
+@@ -31,6 +34,30 @@ def test_normalized_trigger_requires_target_and_verified_evidence():
+         runner.validate_trigger({**EVENT, "evidence_sha256": "bad"}, POOL)
+ 
+ 
++def test_receipt_log_cannot_enter_trigger_path_and_calldata_registry_is_checked():
++    with pytest.raises(runner.RunnerError):
++        runner.validate_trigger({**EVENT, "match_method": "receipt_log_verified"}, POOL)
++    calldata = "0x12345678" + "ab" * 24
++    digest = hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
++    config = {"0x" + "99" * 20: ["0x12345678"]}
++    event = {**EVENT, "router_address": "0x" + "99" * 20,
++             "selector": "0x12345678", "calldata": calldata, "evidence_sha256": digest}
++    assert runner.validate_trigger(event, POOL, config).selector == "0x12345678"
++    with pytest.raises(runner.RunnerError, match="trusted calldata"):
++        runner.validate_trigger({**event, "selector": "0x87654321"}, POOL, config)
++    with pytest.raises(runner.RunnerError, match="registry"):
++        runner.validate_live_config({"eoa": runner.R028_EOA, "key_file": runner.R028_KEY_FILE,
++                                     "routes": {}})
++
++
++def test_in_process_feed_source_blocks_and_stamps_local_monotonic_time():
++    class Feed:
++        def recv_until(self, deadline):
++            return {**EVENT, "recv_monotonic_ns": 1}
++    got = runner.InProcessFeedSource(Feed()).next_event(runner.time.monotonic() + 1)
++    assert got["recv_monotonic_ns"] > 1
++
++
+ def test_br_throttle_uses_eira_only_below_six_seconds():
+     class FakeAdapter:
+         def warm_status(self, name):
+@@ -54,3 +81,116 @@ def test_initial_campaign_bounds_are_fail_closed():
+         pass
+     with pytest.raises(runner.RunnerError, match="1..20"):
+         runner.R028TriggerRunner({}, POOL, FakeAdapter(), None, Journal(), max_triggers=21)
++
++
++class FakeJournal:
++    prior_spent = Decimal("0")
++    cumulative_spent = Decimal("0.02")
++    today_trigger_count = 0
++    route_samples = {}
++    ledger_ready = True
++    def __init__(self): self.rows = []
++    def append(self, **row): self.rows.append(row)
++
++
++class FakeSource:
++    def __init__(self, rows): self.rows = list(rows)
++    def next_event(self, deadline): return self.rows.pop(0) if self.rows else None
++
++
++class FakeAdapter:
++    def __init__(self, send_error=False): self.send_error, self.loaded = send_error, False
++    def preflight(self): return {"status": "READ_ONLY_PREFLIGHT", "chainId": 4663, "key_opened": False}
++    def load_signer(self): self.loaded = True; return object()
++    def estimate_gas(self, deadline): return 60000
++    def sign(self, signer, nonce): return b"fake-raw", "0x" + "ab" * 32
++    def warm_status(self, name): return {"socket_alive": True, "connection_reused": True,
++                                         "warm_seconds": 2, "limiter_wait_seconds": 0}
++    def send(self, route, raw, expected, nonce):
++        if self.send_error and route == "blockrazor_us": raise TimeoutError("fake send timeout")
++        return {"send_start_ns": runner.time.monotonic_ns(), "send_end_ns": runner.time.monotonic_ns()}
++    def receipt(self, tx_hash, deadline): return {"transactionHash": tx_hash, "blockHash": "0x"+"cd"*32,
++        "blockNumber":"0x64", "status":"0x1", "gasUsed":"0x5208", "gasUsedForL1":"0x0",
++        "transactionIndex":hex({EVENT["tx_hash"]:0, "0x"+"ab"*32:1, "0x"+"ef"*32:2}.get(tx_hash, 1)), "effectiveGasPrice":"0x3b9aca00", "from":runner.R028_EOA,
++        "to":runner.R028_EOA}
++    def block(self, number, deadline): return {"hash":"0x"+"cd"*32,"number":"0x64",
++        "transactions":[{"hash":EVENT["tx_hash"]},{"hash":"0x"+"ab"*32},{"hash":"0x"+"ef"*32}]}
++    def head(self, deadline): return 100
++    def latest_nonce(self, deadline): return 6
++
++
++def full_config():
++    return {"gas_limit": 21000, "gas_hard_limit": 70000, "gas_margin": 1000,
++        "eth_usd_upper_bound": Decimal("2500"), "max_fee_gwei": Decimal("1"),
++        "reserve_factor": Decimal("1"), "timeout_seconds": 1, "confirmations": 1,
++        "eoa": runner.R028_EOA, "starting_nonce": 5}
++
++
++def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas():
++    journal = FakeJournal()
++    adapter = FakeAdapter()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT, COMPETITOR]),
++                                      journal, max_triggers=1).run()
++    assert adapter.loaded and result[0]["own_canonical_position"] == {"block_number":100,"transaction_index":1}
++    assert result[0]["trigger_position"] == {"block_number":100,"transaction_index":0}
++    assert result[0]["competitor"]["canonical_position"] == {"block_number":100,"transaction_index":2}
++    assert result[0]["sample_quality"] == "OBSERVED_PROXY"
++    assert any(row.get("status") == "SETTLED" for row in journal.rows)
++    assert any(row.get("gas_limit") == 61000 for row in journal.rows)
++
++
++def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
++    journal = FakeJournal()
++    runner_obj = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(True), FakeSource([EVENT]),
++                                          journal, max_triggers=1)
++    with pytest.raises(runner.RunnerError, match="UNKNOWN; stop"):
++        runner_obj.run()
++    assert any(row.get("status") == "SETTLED" for row in journal.rows)
++    assert any(row.get("status") == "UNKNOWN" for row in journal.rows)
++
++
++def test_no_trigger_times_out_without_signing_or_reserving_nonce():
++    journal, adapter = FakeJournal(), FakeAdapter()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([]),
++                                      journal, max_triggers=1).run()
++    assert result == []
++    assert adapter.loaded is False
++    assert not any(row.get("status") in {"SIGNED", "PENDING", "UNKNOWN"} for row in journal.rows)
++
++
++def test_missing_budget_ledger_fails_before_signer_load():
++    class Missing(FakeJournal): ledger_ready = False
++    adapter, journal = FakeAdapter(), Missing()
++    with pytest.raises(runner.RunnerError, match="complete dated"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]), journal, max_triggers=1).run()
++    assert adapter.loaded is False
++
++
++def test_dated_budget_ledger_recomputes_real_settled_source_and_detects_sha_change(tmp_path):
++    import json
++    source = tmp_path / "prior.jsonl"
++    source.write_text(json.dumps({"task_run_id":"r011c-20261009T184759Z", "nonce":202,
++        "status":"SETTLED", "spend_usd":"0.02"}) + "\n")
++    sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    ledger = tmp_path / "budget.json"
++    ledger.write_text(json.dumps({"coverage_complete":True, "through_utc":"2026-10-10T00:00:00Z",
++        "cumulative_settled_usd":"0.02", "today_settled_usd":"0",
++        "source_journal":{"path":str(source), "sha256":sha}}))
++    got = runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")
++    assert got["cumulative_spent"] == Decimal("0.02") and got["settled_rows"] == 1
++    source.write_text(source.read_text() + "\n")
++    with pytest.raises(runner.RunnerError, match="SHA mismatch"):
++        runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")
++
++
++def test_unsettled_carry_in_is_not_released_by_budget_ledger(tmp_path):
++    source = tmp_path / "prior.jsonl"
++    source.write_text(json.dumps({"task_run_id":"r011c-20261009T184759Z", "nonce":202,
++        "status":"UNKNOWN", "spend_usd":"0"}) + "\n")
++    sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    ledger = tmp_path / "budget.json"
++    ledger.write_text(json.dumps({"coverage_complete":True, "through_utc":"2026-10-10T00:00:00Z",
++        "cumulative_settled_usd":"0", "today_settled_usd":"0",
++        "source_journal":{"path":str(source), "sha256":sha}}))
++    with pytest.raises(runner.RunnerError, match="unresolved"):
++        runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")

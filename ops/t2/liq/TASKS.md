@@ -184,3 +184,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 | R030-B1B6 | 新codex gpt-6-luna medium | 用户R030明确40min资金路径返修；新任务/隔离树 | liq/r030-b1b6-repair | 返修中 | /root/r030_b1b6_repair；T001/R030-B1B6-SPEC.md，全fake，新diff交一级审；阶段2不受影响 |
 
 2026-10-09 21:14:44Z R017锁告警：7001已退flock曾AVAILABLE→7542实际持锁（返修5562子进程/--onchain once/no-watch），非持续daemon。锁不删不改，不起重复实例；旧状态notify已纠正，待样本退出与作者冻结后根验收启动。
+
+2026-10-09 22:11:39Z R029离线：agy-flash-high PID10958/58348，35min；R017已合c732bb45并根启动11640持锁、首轮204s覆盖UNKNOWN；R030候选81a65e5f作者33PASS，但根CLI反例exit2/无签发UNKNOWN，未合待一级裁决。详见REPORT-2205-STATUS.md。

@@ -1,0 +1,370 @@
+{
+  "observed_utc": "2026-10-09T22:11:39.497629+00:00",
+  "pid": 11640,
+  "ps": "11640 11639 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n",
+  "lock_fd": "COMMAND   PID  USER   FD   TYPE DEVICE SIZE/OFF     NODE NAME\nPython  11640 bendu    3u   REG   1,29        6 14793250 /Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_daemon.lock\n",
+  "snapshot_sha256": "59f2a9b5aaa3452cfe1e705dad71fe83dfa144b694b12e85c9046f8ef99e2bd0",
+  "snapshot": {
+    "accounts_provenance": {
+      "error": null,
+      "file_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T5/raw/positions_rh.json",
+      "sha256": "c70a6da7ed10c001ecdae3b75c52314f71c786d7f6c9acbb76d40e10670e074e",
+      "status": "LOADED",
+      "total_accounts": 181
+    },
+    "events_coverage": {
+      "covered_duration_seconds": 204,
+      "covered_ranges": [
+        [
+          84494582,
+          84496581
+        ],
+        [
+          84496582,
+          84496582
+        ]
+      ],
+      "deduped_events_count": 0,
+      "from_block": 84494582,
+      "from_timestamp": 1791583449,
+      "pagination_errors": [],
+      "reason": "Covered duration 204s < 86400s (24h). Initial bounded scan or gap requires 30min cadence accumulation to reach 24h. Zero liquidations in incomplete window CANNOT be reported as 24h=0.",
+      "status": "INCOMPLETE_WINDOW",
+      "to_block": 84496582,
+      "to_timestamp": 1791583653,
+      "total_logs_fetched": 0,
+      "window_full_24h_coverage": false
+    },
+    "flow_verdict": {
+      "criterion_a": {
+        "delta": "无法折算，原因是 24h 区块覆盖未达到 86400s (liquidations_24h=UNKNOWN)",
+        "liquidations_24h": "UNKNOWN",
+        "status": "DEGENERATE",
+        "threshold": 3,
+        "triggered": false
+      },
+      "criterion_b": {
+        "delta": "无法折算，原因是 缺少 TWAP 跳变证据 (twap_jump_detected=False)",
+        "new_hf_users_count": 0,
+        "observed_hf_lt1_count": 0,
+        "reappearance_detected": false,
+        "status": "NOT_TRIGGERED",
+        "threshold": 1,
+        "triggered": false,
+        "twap_jump_detected": false
+      },
+      "degenerate_factors": [
+        "判据A退化: 24h 区块时间覆盖不足或存在缺口，标记 DEGENERATE 并排除出总判"
+      ],
+      "flow_alert_triggered": false,
+      "is_degenerate": true,
+      "status_code": "NO_FLOW",
+      "total_active_borrowers": 180,
+      "verdict": "NO_FLOW: 判据A: 覆盖不足24h (DEGENERATE，排除); 判据B未触发: 静态观测HF<1数=0, 无法折算，原因是 缺少 TWAP 跳变证据 (twap_jump_detected=False)。结论为负是可接受、甚至预期的结果，不要粉饰。"
+    },
+    "head_block": 84496582,
+    "head_hash": "0xb3016a3cc3550ff471e02b4d125e1eba3f6a1db0420d67a78019cc8895f43de0",
+    "head_timestamp": 1791583653,
+    "onchain_liquidations": {
+      "events_count": 0,
+      "observed_in_window": "UNKNOWN",
+      "window_end_utc": "2026-10-09T22:07:33+00:00",
+      "window_hours": 24,
+      "window_start_utc": "2026-10-08T22:07:33+00:00"
+    },
+    "positions_evaluation": {
+      "active_borrowers": 180,
+      "dust_positions": [
+        {
+          "borrow_shares": 509951,
+          "collateral": 618666286875923,
+          "debt_assets": 1,
+          "health_factor": 309041.0,
+          "health_ratio": 3e-06,
+          "is_dust": true,
+          "max_borrow_assets": 309041,
+          "user": "0x1646ebD6A46400BE64230a88eEeB5440FaC72788"
+        },
+        {
+          "borrow_shares": 22626829,
+          "collateral": 28738051491563263,
+          "debt_assets": 24,
+          "health_factor": 598145.791667,
+          "health_ratio": 2e-06,
+          "is_dust": true,
+          "max_borrow_assets": 14355499,
+          "user": "0x1951CA3Dfe6e51E391CFDe736B7948917439a36C"
+        },
+        {
+          "borrow_shares": 1010535,
+          "collateral": 29935506580353416,
+          "debt_assets": 2,
+          "health_factor": 7476831.5,
+          "health_ratio": 0.0,
+          "is_dust": true,
+          "max_borrow_assets": 14953663,
+          "user": "0x25453AaaFDcFe3c46824eEE5F621f56E2dB639B9"
+        },
+        {
+          "borrow_shares": 386462920,
+          "collateral": 1522356480584,
+          "debt_assets": 408,
+          "health_factor": 1.862745,
+          "health_ratio": 0.536842,
+          "is_dust": true,
+          "max_borrow_assets": 760,
+          "user": "0x2A315c59a6a95AEEec085c73Badac801C2F4209F"
+        },
+        {
+          "borrow_shares": 573130,
+          "collateral": 1381167328,
+          "debt_assets": 1,
+          "health_factor": 0.0,
+          "health_ratio": null,
+          "is_dust": true,
+          "max_borrow_assets": 0,
+          "user": "0x316731DCED1da84A57686C7541b60DA76e150b7C"
+        },
+        {
+          "borrow_shares": 1456923047,
+          "collateral": 109166688043226,
+          "debt_assets": 1538,
+          "health_factor": 35.455787,
+          "health_ratio": 0.028204,
+          "is_dust": true,
+          "max_borrow_assets": 54531,
+          "user": "0x505BD4496939C8763Ad84717305E71EB1fF9D472"
+        },
+        {
+          "borrow_shares": 2526984433,
+          "collateral": 211175533674860804,
+          "debt_assets": 2668,
+          "health_factor": 39538.37069,
+          "health_ratio": 2.5e-05,
+          "is_dust": true,
+          "max_borrow_assets": 105488373,
+          "user": "0x5D55fCD39aadF150794cCd2b6DC0CC2C97715db6"
+        },
+        {
+          "borrow_shares": 2792410047,
+          "collateral": 237767446791874647,
+          "debt_assets": 2948,
+          "health_factor": 40288.946404,
+          "health_ratio": 2.5e-05,
+          "is_dust": true,
+          "max_borrow_assets": 118771814,
+          "user": "0x812E1CfDd31D8678800e99b6851119b9788e2203"
+        },
+        {
+          "borrow_shares": 1522308,
+          "collateral": 2216998581,
+          "debt_assets": 2,
+          "health_factor": 0.0,
+          "health_ratio": null,
+          "is_dust": true,
+          "max_borrow_assets": 0,
+          "user": "0xB852E17f4b73954aE0FDBaD84Fa69693cd3fC968"
+        },
+        {
+          "borrow_shares": 2659870,
+          "collateral": 2732784144105083,
+          "debt_assets": 3,
+          "health_factor": 455035.0,
+          "health_ratio": 2e-06,
+          "is_dust": true,
+          "max_borrow_assets": 1365105,
+          "user": "0xecAF401a100ff4e390075a5D45f7dB021F90a0E4"
+        }
+      ],
+      "dust_positions_count": 10,
+      "failed_subcalls": [],
+      "failed_subcalls_count": 0,
+      "fee_free_read_evidence": {
+        "gas_cost": 0,
+        "is_state_modifying": false,
+        "method": "eth_call via Multicall3/Morpho"
+      },
+      "full_inventory_hf_lt1_count": "UNKNOWN",
+      "inventory_complete": false,
+      "inventory_reason": "T5 historical positions sample (181 accounts), not full onchain borrower discovery",
+      "inventory_status": "HISTORICAL_T5_SAMPLE_ONLY",
+      "market_params": {
+        "collateral_token": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+        "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+        "lltv": 625000000000000000,
+        "loan_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+        "total_borrow_assets": 823998657902,
+        "total_supply_assets": 1056850572883
+      },
+      "observed_hf_lt1_count": 0,
+      "observed_hf_lt1_positions": [],
+      "oracle_address": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+      "oracle_price_raw": "799246936543856762531000000",
+      "status": "VALID",
+      "top_risk_positions": [
+        {
+          "borrow_shares": 573130,
+          "collateral": 1381167328,
+          "debt_assets": 1,
+          "health_factor": 0.0,
+          "health_ratio": null,
+          "is_dust": true,
+          "max_borrow_assets": 0,
+          "user": "0x316731DCED1da84A57686C7541b60DA76e150b7C"
+        },
+        {
+          "borrow_shares": 1522308,
+          "collateral": 2216998581,
+          "debt_assets": 2,
+          "health_factor": 0.0,
+          "health_ratio": null,
+          "is_dust": true,
+          "max_borrow_assets": 0,
+          "user": "0xB852E17f4b73954aE0FDBaD84Fa69693cd3fC968"
+        },
+        {
+          "borrow_shares": 40096697418824,
+          "collateral": 89308280332898040,
+          "debt_assets": 42321615,
+          "health_factor": 1.054121,
+          "health_ratio": 0.948658,
+          "is_dust": false,
+          "max_borrow_assets": 44612105,
+          "user": "0x221E395aD317Aa8CBa51C15fE6721FFB6C01d10C"
+        },
+        {
+          "borrow_shares": 2187111227090,
+          "collateral": 4908369245054609,
+          "debt_assets": 2308472,
+          "health_factor": 1.06212,
+          "health_ratio": 0.941513,
+          "is_dust": false,
+          "max_borrow_assets": 2451874,
+          "user": "0xf31Fd28AE652e995F2e5d3AcC58d281518072a93"
+        },
+        {
+          "borrow_shares": 279755832596927,
+          "collateral": 632780203780713984,
+          "debt_assets": 295279142,
+          "health_factor": 1.070486,
+          "health_ratio": 0.934155,
+          "is_dust": false,
+          "max_borrow_assets": 316092274,
+          "user": "0xD6A1AAd516ef6CA10654dd3dB032696051EC611B"
+        },
+        {
+          "borrow_shares": 38990799831277,
+          "collateral": 88504516480874712,
+          "debt_assets": 41154352,
+          "health_factor": 1.074263,
+          "health_ratio": 0.930871,
+          "is_dust": false,
+          "max_borrow_assets": 44210601,
+          "user": "0x68236E5032c51022fc73D607Ff5B81b969A95de1"
+        },
+        {
+          "borrow_shares": 1814305868198227,
+          "collateral": 4120759031817118144,
+          "debt_assets": 1914979481,
+          "health_factor": 1.074915,
+          "health_ratio": 0.930306,
+          "is_dust": false,
+          "max_borrow_assets": 2058440020,
+          "user": "0xB32842F73c26ad9837F2E4bc7871e0d8e6dB80f5"
+        },
+        {
+          "borrow_shares": 10887759115194,
+          "collateral": 24892204931834584,
+          "debt_assets": 11491908,
+          "health_factor": 1.082012,
+          "health_ratio": 0.924204,
+          "is_dust": false,
+          "max_borrow_assets": 12434386,
+          "user": "0xE1E50421ee8f1fC7231E8B5788eE8d27B3c8Fd0f"
+        },
+        {
+          "borrow_shares": 1771407062931231,
+          "collateral": 4079887241158014980,
+          "debt_assets": 1869700274,
+          "health_factor": 1.090027,
+          "health_ratio": 0.917409,
+          "is_dust": false,
+          "max_borrow_assets": 2038023361,
+          "user": "0x9901D56fB10977DeEd32d23134d5A6Db67A03683"
+        },
+        {
+          "borrow_shares": 192956849109802,
+          "collateral": 444753151913739822,
+          "debt_assets": 203663789,
+          "health_factor": 1.090853,
+          "health_ratio": 0.916714,
+          "is_dust": false,
+          "max_borrow_assets": 222167246,
+          "user": "0x847fA60a65BE94E90DAFF670D69588BF9f2d42f3"
+        }
+      ],
+      "total_accounts_checked": 181,
+      "utilization": 0.779674,
+      "utilization_pct": "77.97%"
+    },
+    "reorg_check": {
+      "checked": false,
+      "reason": "no previous checkpoint",
+      "reorg_detected": false
+    },
+    "rpc_metrics": {
+      "effective_mean_rps": 0.1,
+      "interval_violations_count": 0,
+      "max_configured_rps": 0.1,
+      "min_interval_seconds": 10.0,
+      "request_timestamps_count": 7,
+      "total_requests": 7
+    },
+    "snapshot_utc": "2026-10-09T22:07:33+00:00",
+    "target_market": {
+      "chain_id": 4663,
+      "id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+      "isolation_rule": "STRICT_EXACT_EQUALITY_NO_PREFIX",
+      "protocol": "Morpho Blue",
+      "symbol": "wsNET/USDG"
+    },
+    "twap_jump_check": {
+      "current_oracle_price": "799246936543856762531000000",
+      "price_change_ratio": "无法折算，原因是 缺少历史对比价格",
+      "prior_oracle_price": null,
+      "twap_jump_detected": false
+    }
+  },
+  "launch": {
+    "pid": 11640,
+    "command": [
+      "python3",
+      "-u",
+      "-m",
+      "bot.liq_wsnet.traffic_monitor",
+      "--onchain",
+      "--watch",
+      "--interval",
+      "1800",
+      "--until",
+      "2026-10-16T23:59:59Z",
+      "--rpc-url",
+      "https://rpc.mainnet.chain.robinhood.com",
+      "--rpc-rps",
+      "0.1",
+      "--accounts-file",
+      "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T5/raw/positions_rh.json",
+      "--lock-file",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_daemon.lock",
+      "--state-file",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_state.json",
+      "--output",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r017_evidence/daemon_snapshots.jsonl",
+      "--notify-bin",
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t2tools/bin/t2-notify"
+    ],
+    "launched_at_utc": "2026-10-09T22:07:33.392603+00:00",
+    "source_commit": "c732bb45"
+  }
+}
