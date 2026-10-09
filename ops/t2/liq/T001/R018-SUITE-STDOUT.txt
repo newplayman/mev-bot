@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r018-feed-fix
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 16 items
+
+tools/test_feed_recorder.py::test_handshake_request_offers_permessage_deflate PASSED [  6%]
+tools/test_feed_recorder.py::test_parse_permessage_deflate_negotiation_accepted PASSED [ 12%]
+tools/test_feed_recorder.py::test_parse_permessage_deflate_negotiation_absent PASSED [ 18%]
+tools/test_feed_recorder.py::test_read_frame_inflates_rsv1_compressed_frame PASSED [ 25%]
+tools/test_feed_recorder.py::test_read_frame_passes_through_uncompressed_frame_unchanged PASSED [ 31%]
+tools/test_feed_recorder.py::test_inflate_permessage_deflate_message_roundtrip PASSED [ 37%]
+tools/test_feed_recorder.py::test_correlate_reports_degenerate_when_under_100_real_samples PASSED [ 43%]
+tools/test_feed_recorder.py::test_correlate_empirical_samples_no_fabricated_tx_fields PASSED [ 50%]
+tools/test_feed_recorder.py::test_build_pong_frame_rfc6455_compliant PASSED [ 56%]
+tools/test_feed_recorder.py::test_offline_reproduce_049s_reset_root_cause_with_fixture PASSED [ 62%]
+tools/test_feed_recorder.py::test_arbitrum_feed_schema_decoding PASSED   [ 68%]
+tools/test_feed_recorder.py::test_raw_bin_fixture_sequence_continuity_and_zero_gaps PASSED [ 75%]
+tools/test_feed_recorder.py::test_sequence_tracker_dedup_and_gap_detection PASSED [ 81%]
+tools/test_feed_recorder.py::test_feed_recorder_async_worker_and_timestamps PASSED [ 87%]
+tools/test_feed_recorder.py::test_http_4xx_detection_raises_feed_http4xx_error PASSED [ 93%]
+tools/test_feed_recorder.py::test_feed_lock_exclusivity PASSED           [100%]
+
+============================== 16 passed in 0.09s ==============================

@@ -1,0 +1,45 @@
+{
+  "start_utc": "2026-10-09T20:26:01.368263+00:00",
+  "url": "wss://feed.mainnet.chain.robinhood.com",
+  "attempts": [
+    {
+      "attempt": 1,
+      "start_monotonic": 1219495.302031804,
+      "handshake_headers": {
+        "date": "Fri, 09 Oct 2026 20:26:01 GMT",
+        "connection": "upgrade",
+        "upgrade": "websocket",
+        "sec-websocket-accept": "5o2krNH4m8+1ADHRYguDC/XAdVA=",
+        "x-backend-service": "arb-relay",
+        "sec-websocket-extensions": "permessage-deflate; server_no_context_takeover; client_no_context_takeover",
+        "cf-cache-status": "DYNAMIC",
+        "server-timing": "cfCacheStatus;desc=\"DYNAMIC\", cfEdge;dur=7,cfOrigin;dur=154",
+        "set-cookie": "__cflb=02DiuJ4sK723JTf1BpD2qK81aQAZ5urc1qkNpd4VfaXPA; HttpOnly; SameSite=None; Secure; Path=/; Expires=Sat, 10 Oct 2026 19:26:01 GMT",
+        "server": "cloudflare",
+        "cf-ray": "a4801e2f29158305-CMH"
+      },
+      "deflate_negotiated": true,
+      "frames": 5880,
+      "bytes": 58592082,
+      "pings_received": 300,
+      "pongs_sent": 300,
+      "exit_reason": "DURATION_REACHED",
+      "duration_seconds": 600.02
+    }
+  ],
+  "overall_status": "COMPLETED",
+  "end_utc": "2026-10-09T20:36:01.392772+00:00",
+  "total_duration_seconds": 600.02,
+  "total_frames": 5880,
+  "total_bytes": 58592082,
+  "sequence_tracker": {
+    "first_seq": 84437341,
+    "last_seq": 84443206,
+    "total_received": 5866,
+    "unique_count": 5866,
+    "duplicate_count": 0,
+    "gap_count": 0,
+    "missing_seq_count": 0,
+    "gaps": []
+  }
+}

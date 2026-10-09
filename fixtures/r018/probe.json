@@ -1,0 +1,46 @@
+{
+ "start_utc": "2026-10-09T17:29:23Z",
+ "events": [
+  {
+   "peer": "('104.20.46.209', 443)",
+   "kind": "tcp",
+   "t": 0.0075
+  },
+  {
+   "ver": "TLSv1.3",
+   "kind": "tls",
+   "t": 0.0491
+  },
+  {
+   "status": "HTTP/1.1 101 Switching Protocols",
+   "headers": [
+    "Date: Fri, 09 Oct 2026 17:29:23 GMT",
+    "Connection: upgrade",
+    "upgrade: websocket",
+    "sec-websocket-accept: LeRV/I+JwvYyAKLjOuIUHpWtXGo=",
+    "x-backend-service: arb-relay",
+    "sec-websocket-extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover",
+    "cf-cache-status: DYNAMIC",
+    "Server-Timing: cfCacheStatus;desc=\"DYNAMIC\"",
+    "Server-Timing: cfEdge;dur=7,cfOrigin;dur=151",
+    "set-cookie: __cflb=0H28vuXLJ6LQPaB5R1EAZ6wwgrK14bbjZC1m1Ehz7MW; HttpOnly; SameSite=None; Secure; Path=/; Expires=Sat, 10 Oct 2026 16:29:23 GMT",
+    "Server: cloudflare",
+    "CF-RAY: a47f1b6fb975d319-CMH"
+   ],
+   "kind": "handshake",
+   "t": 0.2557
+  },
+  {
+   "kind": "eof",
+   "t": 60.6889
+  },
+  {
+   "kind": "client_close",
+   "t": 60.689
+  }
+ ],
+ "recv_count": 627,
+ "recv_bytes": 1279704,
+ "first_recv_t": 0.2557,
+ "last_recv_t": 60.654
+}
