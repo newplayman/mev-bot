@@ -94,3 +94,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | G002b/G009收口及G008通知 | 编码/部署watcher进行中 | agy gemini-3.8-flash-high（脚本/最终会计） | wt-gen-g014-close；28462；gen/g014/close-watchers-agy.log | 模型40min；G00920:50Z原预算；G002确认无活collector后同freeze一次gap恢复22:00Z截止；整体watcher03:00Z退出 |
 
 2026-10-09T19:42:00Z T-015：G014 watcher545a0480首验未过（zombie未回收/重复启动/无PID身份/通知路由/UNKNOWN浓度gate/叶union与schema）；父抽2passed不能替代这些闸门。agy gemini-3.8-flash-high同级修订session45360，spec/log=gen/g014/close-watchers-repair1-*，第1真实验收失败；保留75428采集与所有原截止，不升Luna，不轮询。
+
+2026-10-09T20:05:52Z T-016/G015最新经济判定覆盖旧绝对额闸门：推进/低成本待命/放弃，net/设施成本≥1+爆发期权，免费档日几十美元保留；证据不全与放弃分开。核算与生成器适配agy gemini-3.8-flash-high（编码/会计理由），wt-gen-g014-close，session22920，spec/log gen/g014/g015-policy-update-*；40min有界、既有collector/watcher截止不改，待notify验收。
