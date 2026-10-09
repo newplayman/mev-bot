@@ -1,0 +1,3 @@
+"""
+bot top-level package.
+"""
