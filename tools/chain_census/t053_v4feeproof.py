@@ -67,8 +67,10 @@ def resolve_v4_effective_fee(
     分支 3: REGISTRY (回退至 pool_meta.fee.unwrap_or(0))
     """
     if strict_guards:
-        if not isinstance(zero_for_one, bool):
-            raise TypeError(f"zero_for_one 必须为布尔值，收到 {type(zero_for_one)}")
+        if type(zero_for_one) is not bool:
+            raise TypeError(f"zero_for_one 必须为 exact bool，收到 {type(zero_for_one)}")
+        if type(has_window) is not bool:
+            raise TypeError(f"has_window 必须为 exact bool，收到 {type(has_window)}")
         for name, val in [
             ("meta_fee", meta_fee),
             ("state_swap_fee_zfo", state_swap_fee_zfo),
@@ -77,8 +79,10 @@ def resolve_v4_effective_fee(
             ("win_lp_fee", win_lp_fee),
         ]:
             if val is not None:
-                if not isinstance(val, int) or val < 0:
-                    raise ValueError(f"{name} 必须为非负整数，收到 {val}")
+                if type(val) is not int:
+                    raise TypeError(f"{name} 必须为 int (禁止 bool 或其他类型)，收到 {type(val)}")
+                if not (0 <= val <= 0xFFFFFFFF):
+                    raise ValueError(f"{name} 必须在 u32 范围 [0, 2^32-1] 内，收到 {val}")
 
     # 分支 1: SWAP_LOG
     logged = state_swap_fee_zfo if zero_for_one else state_swap_fee_ofz
