@@ -101,3 +101,12 @@ R009失败1：PID3860688两次握手，第一次reset后sleep早于finallyclose�
 | R010-RPC | Ohio四源纯HTTP新区块首见/eth_call延迟 | 新luna-medium | 四源共享方法节流、凭据隔离与有界线程收尾属复杂并发；用户授权source仅三指定env | liq/r010-rpc-compare | 新三级r010_rpc_compare；先fixtures冻结父审，再30min、每源全部methods合计<=2rps；feed禁止，C2/L2不变 |
 
 R010预审（未冻结不计交付失败）：父发现每20轮才head刷新会测旧块、未核number、error冒null及disabled续发；独立review预查slot非网络start/慢滴读与Future.wait超截止/路径白名单与no-proxy/输出目录覆盖风险。作者正修，现场未启动，预计freeze后独立反例复核。
+
+R010正式验收失败1：99edda5a作者9fixtures/父2PASS，但独立review6009f078复现slow response.read超deadline、同endpoint别名403后续发。尚未现场，不升级执行器；同任务返修total-timeout/共享disabled并新冻结后复核。
+
+R010正式验收失败2：d475a29 loader "chainstack" in host接受not-chainstack.attacker.invalid（独立da68a87d，12mock虽PASS反例FAIL）；按两败规则interrupt旧luna-medium，升级新luna-high r010_rpc_final/liq/r010-rpc-final，仅修strictdomain suffix再测并继续四源30min。首次sourcebootstrap失败0RPC、shadow唯一RH_SHADOW_RPC_HTTP_URL已安全确认，不扩大三file权限。
+
+15:42Z R010正式采样：luna-high修复strictsuffix，父2fixtures/独立SSH3SHA PASS；15:39:16Z→16:09:16Z PID3931239，仅HTTP，四源chainId均0x1237。
+| R011-A | 第三方RH feed公开文档对照 | 新agy flash-medium | 用户明确A执行器；有界primary文档，不连接feed | liq/r011-feed-doc | PID69325/session49420，SPEC=T001/R011-FEED-DOC-SPEC.md，≤40min监督 |
+| R011-B | Ohio离线实际engine帧→quote/decision基准 | 新codex CLI luna-medium | 用户明确B执行器；协作工具thread limit reached，改全新CLI进程，非复用旧线程 | liq/r011-compute-offline | PID69772/session55444，本地预飞≤45min；C2 16:45收尾前禁止Ohio重活，远端须父gate |
+| R011-C | 三路同nonce自转账比较脚本/零发送彩排 | 新codex CLI luna-medium | 用户明确C执行器；真实交易只能用户执行，本轮仅脚本和mock零IO | liq/r011-send-prepare | PID69773/session55444，≤45min，真实wallet/key/~/rh/RPC禁触 |

@@ -1,0 +1,53 @@
+[STAGED] R010 runner staged for review; sampling not started
+
+UTC run id: 20261009T152100Z
+Source branch: liq/r010-rpc-compare
+Source commit: a649f75c5b140c47468887a65fbc725077835d67
+Correct absolute task root: /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z
+
+Source SHA256, matched by remote sha256sum:
+- r010_rpc_compare.py: 0586d16e052c3af8c84dfc214544dbd741dbf39488a5d4190edf9a5977e183f9
+- keccak_topic.py: b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e
+- run_r010_rpc_compare_ohio.sh: 67ed12ac59d7ffcd7a676a29bb9ba683c72f10e835edb8e71f5310f71e2fb670
+
+Remote checks:
+- `stat -c "path=%n type=%F mode=%a" /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z` => directory, mode 775.
+- Three expected files exist; `raw` is absent; all three remote SHA256 values match source.
+- No sampling started; no source environment file was read; no RPC/feed request was made.
+
+Correct staging commands (SSH key referenced by file path only):
+1. `ssh -i ~/.ssh/aws-rh.pem -o BatchMode=yes ubuntu@3.18.104.246 'set -e; test -d /home/ubuntu/ohio_research; mkdir /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z; stat -c "path=%n type=%F mode=%a" /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z'`
+2. `scp -i ~/.ssh/aws-rh.pem -o BatchMode=yes tools/onchain_research/r010_rpc_compare.py tools/onchain_research/keccak_topic.py tools/onchain_research/run_r010_rpc_compare_ohio.sh ubuntu@3.18.104.246:/home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z/`
+3. `ssh -i ~/.ssh/aws-rh.pem -o BatchMode=yes ubuntu@3.18.104.246 'set -e; cd /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z; sha256sum r010_rpc_compare.py keccak_topic.py run_r010_rpc_compare_ohio.sh; test -f r010_rpc_compare.py; test -f keccak_topic.py; test -f run_r010_rpc_compare_ohio.sh; test ! -e raw'`
+
+Correction disclosure: an earlier stage attempt mistakenly created `/home/ubuntu/ubuntu/ohio_research/liq-r010-rpc-20261009T151811Z`. It contains only three staged code files; its `raw` directory is absent. It is left untouched and will not be used. The mistake came from expanding `~/ubuntu/ohio_research` under `/home/ubuntu`; the runner and wrapper are now corrected to the required absolute root.
+
+Prepared launch command (not executed; waiting for independent review and parent gate):
+`ssh -i ~/.ssh/aws-rh.pem -o BatchMode=yes ubuntu@3.18.104.246 'bash /home/ubuntu/ohio_research/liq-r010-rpc-20261009T152100Z/run_r010_rpc_compare_ohio.sh 20261009T152100Z'`
+
+Offline verification on this source: 11 fixture tests PASS; Python compile PASS; Bash syntax PASS; `git diff --check` PASS. GNU timeout 9.4 was verified by parent on Ohio. Wrapper source references only the three authorized env files. No launch pending reviewer and parent gate.
+
+Synthetic ignored `.env` fixtures remain intact under the no-delete rule; current tests use tracked non-secret `.fixture` data.
+
+Bootstrap failure and corrected shadow lookup:
+- First launch against the 20261009T152100Z task root exited 1 during credential bootstrap before any RPC method call. Safe error: `credential-source-failed`; no URL or value was printed.
+- A controlled source probe of only the already-authorized shadow file returned shell status 0 and one eligible variable name: `RH_SHADOW_RPC_HTTP_URL`. The endpoint value stayed in the Python subprocess pipe and was never displayed. Its in-memory hostname check matched the Chainstack gateway suffix `.p2pify.com`.
+- The failed task root and its raw directory are retained untouched; do not reuse that unique root.
+- Updated source commit: d475a29caf4b48636fa0728aac5bd803a239dd20. Runner SHA256: a621723add1c166328ffb5a03eea7d893f8bca2d5199c676cca888a7e8330638; keccak and wrapper SHA256 unchanged from above.
+- New task root `/home/ubuntu/ohio_research/liq-r010-rpc-20261009T152600Z` contains the three files with exact source-matching SHA256; `raw` is absent. No sample has started in this root.
+- Added offline fixtures for shadow candidate name, same-value alias deduplication, different-value ambiguity fail-closed, and rejection of WSS/unrelated providers. All 12 tests pass; compile, shell syntax and diff checks pass.
+- Independent incremental review is pending for this newest commit. Do not launch until it and the parent gate pass.
+
+Final host-filter repair freeze (2026-10-09):
+- Source worktree: `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r010-rpc-final`; branch `liq/r010-rpc-final`; commit `d8bace42cb470224fa85508839ea94ab90cd3adc` based on d475.
+- Runner SHA256: `fd7fc9509035c37a12b7cb00ac4c505e657c0ae66acc97e8d3cc6391c5d4e119`; keccak `b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e`; wrapper `67ed12ac59d7ffcd7a676a29bb9ba683c72f10e835edb8e71f5310f71e2fb670`.
+- The loader now permits only HTTPS hosts exactly matching or dotted below `p2pify.com`, `chainstack.com`, or `chainstacklabs.com`, and rejects userinfo. Added fixtures reject attacker lookalikes/userinfo and exercise all allowlist domains; existing alias deduplication and ambiguity fixtures remain.
+- Actual offline output: source `ops/t2/liq/T001/r010-rpc-final-fixtures.txt` in the final worktree; 12 fixture cases PASS, plus py_compile, bash -n, and diff check.
+- This freeze has not been staged remotely and has not made any HTTP/feed request. Independent incremental review and parent stage/SHA gate remain required before sampling.
+
+Final repair staged for parent SHA gate (sampling not started):
+- Unique absolute task root: `/home/ubuntu/ohio_research/liq-r010-rpc-20261009T153442Z`.
+- Source commit: `d8bace42cb470224fa85508839ea94ab90cd3adc`; local worktree clean on `liq/r010-rpc-final`.
+- Remote `sha256sum` output matched all three files: runner `fd7fc9509035c37a12b7cb00ac4c505e657c0ae66acc97e8d3cc6391c5d4e119`, keccak `b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e`, wrapper `67ed12ac59d7ffcd7a676a29bb9ba683c72f10e835edb8e71f5310f71e2fb670`.
+- Remote stat confirmed the three regular files; `test ! -e raw` passed. Runner has not launched; no env source or RPC request performed during staging.
+- Correct launch command after parent gate: `ssh -i ~/.ssh/aws-rh.pem -o BatchMode=yes ubuntu@3.18.104.246 'bash /home/ubuntu/ohio_research/liq-r010-rpc-20261009T153442Z/run_r010_rpc_compare_ohio.sh 20261009T153442Z'`.
