@@ -13,6 +13,7 @@ import gzip
 import heapq
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -194,6 +195,91 @@ class SharedEndpointPacer:
             pass
 
 
+RATE_LIMIT_PATTERN = re.compile(
+    r"\b(?:rate[- ]?limits?|rate[- ]?limited|too many requests|request rate)\b",
+    re.IGNORECASE
+)
+
+
+class RpcRateLimitError(RuntimeError):
+    """Exception raised when an RPC endpoint returns a rate limit response (HTTP 429 or JSON-RPC -32005 rate limited)."""
+
+    def __init__(
+        self,
+        message: str,
+        code: Optional[int] = None,
+        rpc_message: Optional[str] = None,
+        raw_body: Optional[str] = None,
+        response_utc: Optional[str] = None,
+        attempt: int = 1,
+        max_retries: int = 3,
+        alias: Optional[str] = None,
+    ):
+        super().__init__(message)
+        self.code = code
+        self.rpc_message = rpc_message
+        self.raw_body = raw_body
+        self.response_utc = response_utc
+        self.attempt = attempt
+        self.max_retries = max_retries
+        self.alias = alias
+
+    def to_audit_dict(self) -> Dict[str, Any]:
+        return {
+            "error_type": "RpcRateLimitError",
+            "code": self.code,
+            "message": self.rpc_message,
+            "raw_body": self.raw_body,
+            "response_utc": self.response_utc,
+            "attempt": self.attempt,
+            "max_retries": self.max_retries,
+            "alias": self.alias,
+        }
+
+
+def is_rpc_rate_limit_error(error_val: Any) -> bool:
+    """Classify whether a JSON-RPC error indicates rate limiting.
+
+    Identifies HTTP 200 JSON-RPC rate limits (e.g., -32005 'rate limited')
+    strictly based on code and explicit word boundaries ('rate limited', 'too many requests',
+    'request rate'), strictly distinguishing from query range limits (-32005 with
+    'block range limit exceeded' or 'query returned more than 10000 results'),
+    timeouts, and unauthorized errors.
+    """
+    if not error_val:
+        return False
+
+    code = None
+    msg_parts = []
+    if isinstance(error_val, dict):
+        code = error_val.get("code")
+        if "message" in error_val:
+            msg_parts.append(str(error_val["message"]))
+        if "data" in error_val:
+            msg_parts.append(str(error_val["data"]))
+    else:
+        msg_parts.append(str(error_val))
+
+    full_text = " ".join(msg_parts)
+    text_lower = full_text.lower()
+
+    # Negative exclusion: log count or block range limits are query-size errors, not rate limits
+    if any(q in text_lower for q in ["block range", "response size", "too many results", "more than", "maximum block"]):
+        return False
+
+    # Negative exclusion: auth / timeout / revert
+    if any(q in text_lower for q in ["unauthorized", "timed out", "timeout", "execution reverted", "forbidden"]):
+        return False
+
+    if code == 429:
+        return True
+
+    if RATE_LIMIT_PATTERN.search(full_text):
+        return True
+
+    return False
+
+
 class MultichainRpcClient:
     def __init__(self, chain_key: str, pacer: SharedEndpointPacer):
         if chain_key not in CHAINS_CONFIG:
@@ -205,7 +291,7 @@ class MultichainRpcClient:
 
     def call(self, method: str, params: List[Any], max_retries: int = 3) -> Dict[str, Any]:
         req_body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params, "id": 1}).encode("utf-8")
-        last_exc = None
+        last_exc: Optional[Exception] = None
         for attempt in range(max_retries):
             self.pacer.wait_and_mark(self.alias, target_rps=1.8)
             req = urllib.request.Request(
@@ -218,12 +304,51 @@ class MultichainRpcClient:
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     t1 = utc_now()
                     body = resp.read()
-                    payload = json.loads(body.decode("utf-8"))
+                    raw_text = body.decode("utf-8")
+                    payload = json.loads(raw_text)
+
+                    # Check for HTTP 200 JSON-RPC rate limit error
+                    if isinstance(payload, dict) and "error" in payload:
+                        rpc_err = payload["error"]
+                        if is_rpc_rate_limit_error(rpc_err):
+                            self.pacer.record_error(self.alias, is_429=True)
+                            err_code = rpc_err.get("code") if isinstance(rpc_err, dict) else None
+                            err_msg = rpc_err.get("message") if isinstance(rpc_err, dict) else str(rpc_err)
+                            last_exc = RpcRateLimitError(
+                                f"RPC rate limited: code={err_code}, message={err_msg}, attempt={attempt + 1}/{max_retries}",
+                                code=err_code,
+                                rpc_message=err_msg,
+                                raw_body=raw_text,
+                                response_utc=t1,
+                                attempt=attempt + 1,
+                                max_retries=max_retries,
+                                alias=self.alias
+                            )
+                            if attempt < max_retries - 1:
+                                time.sleep(2.0 * (attempt + 1))
+                            continue
+
                     return {"request_utc": t0, "response_utc": t1, "payload": payload}
             except urllib.error.HTTPError as he:
                 is_429 = (he.code == 429)
                 self.pacer.record_error(self.alias, is_429=is_429)
-                last_exc = he
+                try:
+                    raw_err_body = he.read().decode("utf-8")
+                except Exception:
+                    raw_err_body = str(he)
+                if is_429:
+                    last_exc = RpcRateLimitError(
+                        f"HTTP 429 Too Many Requests: attempt={attempt + 1}/{max_retries}",
+                        code=429,
+                        rpc_message="Too Many Requests",
+                        raw_body=raw_err_body,
+                        response_utc=utc_now(),
+                        attempt=attempt + 1,
+                        max_retries=max_retries,
+                        alias=self.alias
+                    )
+                else:
+                    last_exc = he
                 if attempt < max_retries - 1:
                     time.sleep(2.0 * (attempt + 1))
             except Exception as exc:
@@ -231,6 +356,9 @@ class MultichainRpcClient:
                 last_exc = exc
                 if attempt < max_retries - 1:
                     time.sleep(1.0 * (attempt + 1))
+
+        if isinstance(last_exc, RpcRateLimitError):
+            raise last_exc
         raise RuntimeError(f"RPC call failed after {max_retries} attempts: {last_exc}") from last_exc
 
 
@@ -425,9 +553,11 @@ def compute_union_coverage(spans: List[Tuple[int, int]], start_block: int, head_
         "merged_covered_ranges": merged
     }
 def is_query_size_exceeded_error(err_msg: str) -> bool:
-    """Detect RPC errors caused by log count or block range limits, strictly excluding HTTP 429 rate limit errors."""
+    """Detect RPC errors caused by log count or block range limits, strictly excluding rate limit errors."""
+    if is_rpc_rate_limit_error(err_msg):
+        return False
     msg = str(err_msg).lower()
-    if "429" in msg or "too many requests" in msg:
+    if "429" in msg or "too many requests" in msg or "rate limited" in msg or "rate limit" in msg or "request rate" in msg:
         return False
     return any(p in msg for p in ["too many results", "too big", "limit exceeded", "exceed", "block range", "response size", "more than", "maximum"])
 
