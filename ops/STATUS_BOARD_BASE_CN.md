@@ -48,3 +48,4 @@
 | t2-base | 2026-10-09T00:13Z | R016已读并开工：官方免费Morpho GraphQL替代Base扫描 | 三条luna medium：API schema/adapter、90d全取分30d、10tx链上抽核+分桶；OP只核规模不追历史 | 06Z首版，400共享POST/.2RPS/200MB，80RPC/10tx；不以现价冒充历史价，缺延迟留二版 |
 | t2-base | 2026-10-09T00:23Z | R016官方API90天采集及审计已交，10tx抽核继续 | 3224事件/1841tx/78市场；30d2384，event top5 43.54%；26API begin全成功，2.79MB正式raw | API分页非全链独立完备，历史净利/延迟待证；≤5POST当前价仅作规模代理，OP停止追采 |
 | t2-base | 2026-10-09T00:30Z | [DONE] R016首版已验收交付：Morpho证据不足 | Base90d3224/1841tx、30d2384/1249；10tx12event全符；偿还额现价<$100 n1787，历史净利/延迟unknown | 28API成功+20公共抽核begin含2恢复error，Alchemy0；OP停止追采，延迟留二版，REPORT-R016 |
+| t2-base | 2026-10-09T00:41Z | R017已读并三线开工：小额Morpho是否进入shadow准备 | 4桶各20独立tx费用/DEX、共用小额30仓跨线、历史奖励/分桶竞争 | 06Z；公共优先Alchemy末兜底，2384是event非tx；净利>0且延迟median≥2须有证据，未知不0 |

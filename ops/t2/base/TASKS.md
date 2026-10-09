@@ -38,3 +38,6 @@
 | T-004 / R016 VERIFY | 已派发 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-09T00:13Z | 06:00Z首版/3连续源失败停止 | ≤10distinct tx链上抽核/80begin，离线集中度+净利分桶；延迟缺字段留二版；外置T-004/R016，只读 |
 | T-004 / R016阶段 | [DONE] API/CENSUS/AUDIT已验收；抽核继续 | luna-medium / t005_pool + t003b_blockscout + t004_morpho | ac033476 / 074352 / REPORT-T004-R016-* | 2026-10-09T00:13Z | 10distinct tx抽核、规模代理桶、06Z首版 | 正式17页3224、30d2384；≤5新增POST当前价只作采集时重估，历史净利unknown |
 | T-004 / R016首版 | [DONE] 官方全集/10tx抽核/分桶已验收 | luna-medium / t003b_blockscout + t005_pool + t004_morpho | REPORT-R016.md / 5a1ba171 | 2026-10-09T00:13Z | 00:30Z提前交06Z首版，全部新采集收口；等待INBOX | API源内3224/30d2384，12event核验PASS；历史净利/延迟unknown留二版，OP停止追采 |
+| T-004 / R017 COSTS | 已派发 | luna-medium / t005_pool | wt-base-T005 / T-004/R017/costs | 2026-10-09T00:41Z | 30min/200begin首检；06Z/1200begin/200MB/3全池失败 | 统一4桶×20distinct tx manifest；80receipt复用优先；Base官方DEX历史规模quote，fee tx一次，未知不0 |
+| T-004 / R017 DELAY | 已派发 | luna-medium / t004_morpho | wt-base-T004 / T-004/R017/delay | 2026-10-09T00:41Z | 30min/300begin先5仓；06Z/2400begin/200MB/3全池失败 | 共用manifest小额30仓，oracle+position+利息/LLTV逐块健康，局部跨线区间不冒称全史首次 |
+| T-004 / R017 REWARDS/COMPETITION | 已派发 | luna-medium / t003b_blockscout | wt-base-T003b / T-004/R017/rewards | 2026-10-09T00:41Z | 30min/10POST首检；06Z/100POST/100MB/3源失败 | 官方历史USD参数先≤8发现；毛奖励与每桶清算者top1/3/小单专注；历史价与currentproxy分离 |
