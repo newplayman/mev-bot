@@ -598,6 +598,19 @@ def _contains_raw_tx(template):
     return False
 
 
+def _send_diagnostic(exc):
+    chain, seen = [], set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc)); chain.append(exc); exc = exc.__cause__ or exc.__context__
+    return type(chain[-1]).__name__, next((item.code for item in chain
+        if isinstance(item, urllib.error.HTTPError)), None)
+
+
+def _classify_send_exception(exc):
+    return (classify_send_error(exc.args[0]) if type(exc) is GateError and exc.args
+            and type(exc.args[0]) is str else "UNKNOWN")
+
+
 def load_live_config(path):
     """Read an explicit live-only JSON configuration; callers must gate before calling."""
     try:
@@ -612,6 +625,9 @@ def validate_live_config(config, acknowledged):
         raise GateError("live path requires explicit --ack-live-risk")
     if not isinstance(config, dict):
         raise GateError("live config must be a JSON object")
+    interval = config.get("min_round_interval_seconds", 0)
+    if type(interval) not in (int, float) or not math.isfinite(interval) or interval < 0:
+        raise GateError("minimum round interval must be a finite nonnegative number")
     required = ("eoa", "key_file", "starting_nonce", "gas_limit", "max_fee_gwei",
                 "max_priority_fee_gwei", "eth_usd", "usd_source", "fee_semantics_confirmed",
                 "canonical_rpc", "confirmations", "timeout_seconds", "reorg_policy",
@@ -725,7 +741,7 @@ def validate_live_config(config, acknowledged):
     return config
 
 
-def _run_live_benchmark(config, transport, signer, sleep, journal):
+def _run_live_benchmark(config, transport, signer, sleep, journal, clock):
     """Execute gated pairs through an injected transport. Never retries an ambiguous round."""
     if config.get("_ready_validated") is not True:
         raise GateError("live configuration has not passed READY validation")
@@ -796,7 +812,12 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
     schedule = make_schedule(pair_counts=config["pair_counts"])
     observations = []
     spent_usd = Decimal("0")
+    previous_send_start = None
     for index, row in enumerate(schedule):
+        if previous_send_start is not None:
+            remaining = float(config.get("min_round_interval_seconds", 0)) - (clock() - previous_send_start)
+            if remaining > 0:
+                sleep(remaining)
         quote_time = datetime.fromisoformat(config["eth_usd_asof_utc"].replace("Z", "+00:00"))
         if ((datetime.now(timezone.utc) - quote_time).total_seconds() >
                 float(config["eth_usd_max_age_seconds"])):
@@ -834,6 +855,7 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
                            spend_usd=pair_reserve, result=contenders[route_name]["hash"])
         send_deadline = time.monotonic() + float(config["timeout_seconds"])
         send_started = []
+        send_start_times = []
         send_started_lock = threading.Lock()
         def send(route_name):
             route = config["routes"][route_name]
@@ -845,52 +867,63 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
                             else (prepare_send(route) if callable(prepare_send) else 0.0))
             if limiter_wait > 0.005:
                 journal.append(nonce=nonce, route=route_name, status="INVALID", result=expected,
-                               errorclass="limiter_wait_invalid", limiter_wait_ms=limiter_wait * 1000)
+                               errorclass="limiter_wait_invalid", exc_class="RateLimitError",
+                               http_status=None, limiter_wait_ms=limiter_wait * 1000)
                 raise GateError("limiter wait exceeded 5ms; round INVALID and nonce requires reconciliation")
             send_barrier.wait(timeout=5)
             wall_start = datetime.now(timezone.utc).isoformat()
-            mono_start = time.monotonic_ns()
+            mono_start = clock()
+            mono_start_ns = int(mono_start * 1_000_000_000)
             journal.append(nonce=nonce, route=route_name, status="SEND_START", result=expected,
-                           send_start_utc=wall_start, send_start_mono_ns=mono_start,
+                           send_start_utc=wall_start, send_start_mono_ns=mono_start_ns,
                            limiter_wait_ms=limiter_wait * 1000,
                            connection_reused=bool(getattr(transport, "metadata_on_current_thread", lambda: {})().get("connection_reused", False)))
             with send_started_lock:
                 send_started.append(route_name)
+                send_start_times.append(mono_start)
             try:
                 result = (transport.call(route, route["send_method"], params, deadline=send_deadline)
                           if isinstance(transport, JsonRpcTransport)
                           else transport.call(route, route["send_method"], params))
             except Exception as exc:
-                classification = classify_send_error(exc)
+                classification = _classify_send_exception(exc)
+                exc_class, http_status = _send_diagnostic(exc)
                 if classification == "LOSS_ACK":
+                    send_end_ns = int(clock() * 1_000_000_000)
                     journal.append(nonce=nonce, route=route_name, status="LOSS_ACK",
                                    spend_usd=pair_reserve, result=expected,
                                    errorclass="nonce_deduplication", ack_class="LOSS_ACK",
-                                   ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
+                                   exc_class=exc_class, http_status=http_status,
+                                   ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
                                    send_end_utc=datetime.now(timezone.utc).isoformat(),
-                                   send_end_mono_ns=time.monotonic_ns())
+                                   send_end_mono_ns=send_end_ns)
                     return classification
                 journal.append(nonce=nonce, route=route_name, status="UNKNOWN",
-                               spend_usd=pair_reserve, result=expected, errorclass="route_send")
+                               spend_usd=pair_reserve, result=expected, errorclass="route_send",
+                               exc_class=exc_class, http_status=http_status)
                 raise GateError("route send outcome UNKNOWN") from None
             metadata = getattr(transport, "metadata_on_current_thread", lambda: {})()
             reused_check = getattr(transport, "reused_on_current_thread", None)
             if callable(reused_check) and (not reused_check() or metadata.get("reconnected") or
                                            not metadata.get("socket_alive") or
                                            metadata.get("warm_seconds", 0) < 1.0):
+                send_end_ns = int(clock() * 1_000_000_000)
                 journal.append(nonce=nonce, route=route_name, status="INVALID", result=expected,
                                errorclass="unexpected_reconnect", send_end_utc=datetime.now(timezone.utc).isoformat(),
-                               send_end_mono_ns=time.monotonic_ns())
+                               send_end_mono_ns=send_end_ns, exc_class="ConnectionReuseError",
+                               http_status=None)
                 raise GateError("persistent route socket changed or was not warm; round INVALID")
             if not isinstance(result, str) or not re.fullmatch(r"0x[0-9a-fA-F]{64}", result) or result.lower() != expected.lower():
                 journal.append(nonce=nonce, route=route_name, status="UNKNOWN",
-                               spend_usd=pair_reserve, result=expected, errorclass="send_ack")
+                               spend_usd=pair_reserve, result=expected, errorclass="send_ack",
+                               exc_class="SendAckError", http_status=None)
                 raise GateError("send ACK empty, invalid, or mismatched; outcome UNKNOWN")
+            send_end_ns = int(clock() * 1_000_000_000)
             journal.append(nonce=nonce, route=route_name, status="ACK",
                            spend_usd=pair_reserve, result=expected, ack_class="ACK",
-                           ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
+                           ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
                            send_end_utc=datetime.now(timezone.utc).isoformat(),
-                           send_end_mono_ns=time.monotonic_ns())
+                           send_end_mono_ns=send_end_ns)
             return result
         # Start both contenders concurrently; ACKs are advisory only.
         send_barrier = threading.Barrier(2)
@@ -901,8 +934,10 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
             try:
                 future.result()
             except Exception as exc:
-                send_failures.append(str(exc))
+                send_failures.append(exc)
         fatal_send_failure = bool(send_failures)
+        if send_start_times:
+            previous_send_start = max(send_start_times)
         if send_failures:
             # A route may already have broadcast before its peer detects a socket
             # replacement. Keep the nonce reserved and inspect only canonical receipts.
@@ -910,9 +945,9 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
                 raise GateError("send rejected before either route crossed the barrier; outcome UNKNOWN; nonce remains reserved", journal.ref)
             journal.append(nonce=nonce, route="*", status="UNKNOWN", spend_usd=pair_reserve,
                            result="pair send incomplete", errorclass="send_failure")
-        reconnect_failure = any("socket" in message.lower() and
-                                ("changed" in message.lower() or "reconnected" in message.lower())
-                                for message in send_failures)
+        reconnect_failure = any(type(exc) is GateError and exc.args and
+                                exc.args[0] == "persistent route socket changed or was not warm; round INVALID"
+                                for exc in send_failures)
         invalid_round = reconnect_failure
         # Canonical recovery receives its own bounded window after the send window.
         deadline = time.monotonic() + float(config["timeout_seconds"])
@@ -1016,12 +1051,12 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
 
 
 def run_live_benchmark(config, transport=None, signer=None, sleep=time.sleep,
-                       journal_path=None, task_run_id=None):
+                       journal_path=None, task_run_id=None, clock=time.monotonic):
     if not journal_path or not task_run_id:
         raise GateError("an exclusive journal path and task run id are required")
     journal = SafetyJournal(journal_path, task_run_id)
     try:
-        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal)
+        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal, clock)
     except GateError as exc:
         if not exc.settled:
             try:

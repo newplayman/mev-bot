@@ -10,6 +10,7 @@
   "max_priority_fee_gwei": "0.001",
   "confirmations": 1,
   "timeout_seconds": 30,
+  "min_round_interval_seconds": 6,
   "reserve_factor": "1.2",
   "budget_usd": "1",
   "pair_counts": [5, 5, 5],

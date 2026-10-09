@@ -1,5 +1,7 @@
 # R011C 预飞包（供用户执行）
 
+R025 候选更新（待一级审）：runner SHA-256 `cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b`，配置 SHA-256 `c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2`。配置新增 `min_round_interval_seconds=6`；间隔从上一轮两路实际 `SEND_START` 的较晚时间起算，睡眠后重新检查 quote 时效。一级审查通过前，这两个候选 SHA 不作为部署或运行依据。
+
 runner 固定为 `scripts/liq_wsnet/r011_send_prepare.py`，其 SHA-256 由本轮交付报告给出。配置模板 `r011c-live-config.json` 仅含 credential 路径，不含任何 key/token。三路 HTTP schema：`header_file` / `bearer_file`，`send_method=eth_sendRawTransaction`，`send_params=["$raw_tx"]`；canonical dRPC 为 auth none，且与三路发送 host 不同。BlockRazor 配置 `read_methods:false`：跳过其 chainId 身份校验，仍用真实 transport 发一次只读 warm 请求；仅 HTTP 400 且响应体为 `Invalid JSON request method`、socket 持续复用时接受为预期探测结果。此状态不证明 send 支持，`send_support` 仍为 `UNKNOWN`。预飞仍会读取 EIRA 和 BlockRazor 路由 credential 文件以发出对应 HTTP 请求，`key_opened:false` 只证明 runner 未读取 `probe_key`。配置中的 `fee_semantics_confirmed=true` 是 runner schema 必需项，表示操作者确认字段，不能当作本轮链费语义的实测证据；`reorg_policy`、`usd_source` 和 `chain_id=4663` 也都是必需字段。
 
 ## 步骤 1：Mac 本机复制；Ohio 只做接收和 SHA 校验
@@ -13,7 +15,7 @@ scp -i ~/.ssh/aws-rh.pem scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/
 shasum -a 256 scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/r011c-live-config.json
 ```
 
-随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 必须为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。
+随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。当前已审版 runner SHA 为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。R025 候选 SHA 仅在一级审通过后替换这里的部署版本。
 
 ```bash
 cd /home/ubuntu/ohio_research/r011c

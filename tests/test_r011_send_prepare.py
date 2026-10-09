@@ -247,6 +247,146 @@ def test_live_config_fails_closed_when_economics_or_quote_evidence_missing():
         validate_live_config(cfg, acknowledged=True)
 
 
+@pytest.mark.parametrize("value", [-1, float("nan"), float("inf"), True, "6"])
+def test_min_round_interval_rejects_invalid_values(value):
+    cfg = live_config(FakeSigner())
+    cfg["min_round_interval_seconds"] = value
+    with pytest.raises(GateError, match="minimum round interval"):
+        validate_live_config(cfg, acknowledged=True)
+
+
+def test_round_interval_anchors_later_send_start_and_zero_is_unthrottled(tmp_path):
+    from scripts.liq_wsnet import r011_send_prepare as runner
+    class FakeClock:
+        def __init__(self): self.value = 0.0; self.lock = threading.Lock()
+        def __call__(self):
+            with self.lock:
+                current = self.value
+                self.value += 0.1  # deterministic thread scheduling skew
+                return current
+        def sleep(self, delay):
+            with self.lock: self.value += delay
+
+    signer = FakeSigner()
+    cfg = validate_live_config(live_config(signer), acknowledged=True)
+    cfg["min_round_interval_seconds"] = 6
+    clock = FakeClock()
+    sleeps = []
+    def sleep(delay): sleeps.append(delay); clock.sleep(delay)
+    journal = tmp_path / "interval.jsonl"
+    run_live_benchmark(cfg, transport=MockTransport(signer), signer=signer, sleep=sleep,
+                       journal_path=journal, task_run_id="interval", clock=clock)
+    starts = [json.loads(line) for line in journal.read_text().splitlines()
+              if json.loads(line).get("status") == "SEND_START"]
+    rows = [json.loads(line) for line in journal.read_text().splitlines()]
+    by_nonce = {}
+    for item in starts: by_nonce.setdefault(item["nonce"], []).append(item["send_start_mono_ns"])
+    assert all(min(by_nonce[n + 1]) - max(by_nonce[n]) >= 6_000_000_000
+               for n in (5, 6))
+    assert sum(delay >= 5 for delay in sleeps) == 2
+    for ack in (row for row in rows if row.get("status") == "ACK"):
+        start = next(row for row in starts if row["nonce"] == ack["nonce"] and row["route"] == ack["route"])
+        assert 0 <= ack["ack_latency_ms"] < 1000
+        assert ack["send_end_mono_ns"] - start["send_start_mono_ns"] == pytest.approx(ack["ack_latency_ms"] * 1_000_000)
+
+    zero_signer = FakeSigner()
+    zero = live_config(zero_signer)
+    zero = validate_live_config(zero, acknowledged=True)
+    zero_sleeps = []
+    run_live_benchmark(zero, transport=MockTransport(zero_signer), signer=zero_signer,
+                       sleep=zero_sleeps.append, journal_path=tmp_path / "zero.jsonl",
+                       task_run_id="zero")
+    assert not any(delay >= 5 for delay in zero_sleeps)
+
+
+def test_send_exception_diagnostics_never_stringify_untrusted_exceptions():
+    from scripts.liq_wsnet.r011_send_prepare import _classify_send_exception, _send_diagnostic
+    class SecretException(Exception):
+        def __str__(self): raise AssertionError("exception text must not be read")
+    exc = SecretException("PRIVATE_MARKER")
+    assert _classify_send_exception(exc) == "UNKNOWN"
+    assert _send_diagnostic(exc) == ("SecretException", None)
+    assert _classify_send_exception(GateError("already known")) == "LOSS_ACK"
+    assert _classify_send_exception(SecretException("already known")) == "UNKNOWN"
+
+
+def test_loss_ack_latency_uses_send_start_monotonic_nanoseconds(tmp_path):
+    class FakeClock:
+        def __init__(self): self.value = 100.0; self.lock = threading.Lock()
+        def __call__(self):
+            with self.lock:
+                current = self.value; self.value += 0.01; return current
+    class LossAckTransport(MockTransport):
+        def call(self, route, method, params):
+            result = super().call(route, method, params)
+            if method == "eth_sendRawTransaction" and route["endpoint"].startswith("https://blockrazor_us."):
+                raise GateError("already known")
+            return result
+    signer = FakeSigner()
+    cfg = validate_live_config(live_config(signer), acknowledged=True)
+    journal = tmp_path / "loss-ack.jsonl"
+    run_live_benchmark(cfg, transport=LossAckTransport(signer), signer=signer, sleep=lambda _: None,
+                       journal_path=journal, task_run_id="loss-ack", clock=FakeClock())
+    rows = [json.loads(line) for line in journal.read_text().splitlines()]
+    starts = {(row["nonce"], row["route"]): row["send_start_mono_ns"] for row in rows
+              if row.get("status") == "SEND_START"}
+    losses = [row for row in rows if row.get("status") == "LOSS_ACK"]
+    assert losses
+    for row in losses:
+        delta_ns = row["send_end_mono_ns"] - starts[(row["nonce"], row["route"])]
+        assert 0 <= row["ack_latency_ms"] < 1000
+        assert delta_ns == pytest.approx(row["ack_latency_ms"] * 1_000_000)
+
+
+def test_send_http_error_journals_root_class_and_status_without_text(tmp_path):
+    import urllib.error
+    class HTTPFailTransport(MockTransport):
+        def call(self, route, method, params):
+            result = super().call(route, method, params)
+            if method == "eth_sendRawTransaction" and route["endpoint"].startswith("https://blockrazor_us."):
+                try:
+                    raise urllib.error.HTTPError(route["endpoint"], 429, "PRIVATE_MARKER", {}, io.BytesIO(b"TOKEN_MARKER"))
+                except urllib.error.HTTPError:
+                    raise GateError("route HTTP request failed; diagnostic redacted") from None
+            return result
+
+    signer = FakeSigner()
+    cfg = validate_live_config(live_config(signer), acknowledged=True)
+    journal = tmp_path / "http-error.jsonl"
+    with pytest.raises(GateError, match="UNKNOWN"):
+        run_live_benchmark(cfg, transport=HTTPFailTransport(signer), signer=signer,
+                           sleep=lambda _: None, journal_path=journal, task_run_id="http-error")
+    rows = [json.loads(line) for line in journal.read_text().splitlines()]
+    failure = next(row for row in rows if row.get("status") == "UNKNOWN" and row.get("route") == "blockrazor_us")
+    assert failure["exc_class"] == "HTTPError" and failure["http_status"] == 429
+    assert "PRIVATE_MARKER" not in journal.read_text() and "TOKEN_MARKER" not in journal.read_text()
+
+
+def test_quote_freshness_is_checked_after_round_interval_sleep(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from scripts.liq_wsnet import r011_send_prepare as runner
+    class FakeDateTime(datetime):
+        current = datetime(2026, 10, 10, tzinfo=timezone.utc)
+        @classmethod
+        def now(cls, tz=None): return cls.current
+    monkeypatch.setattr(runner, "datetime", FakeDateTime)
+    signer = FakeSigner()
+    cfg = live_config(signer)
+    cfg["eth_usd_asof_utc"] = FakeDateTime.current.isoformat()
+    cfg["eth_usd_max_age_seconds"] = 2
+    cfg["min_round_interval_seconds"] = 6
+    cfg = validate_live_config(cfg, acknowledged=True)
+    class AdvancingTransport(MockTransport):
+        pass
+    def sleep(delay): FakeDateTime.current += timedelta(seconds=delay)
+    # One interval is applied between rounds, and the stale quote must stop before the second signature.
+    with pytest.raises(GateError, match="quote became stale"):
+        run_live_benchmark(cfg, transport=AdvancingTransport(signer), signer=signer,
+                           sleep=sleep, journal_path=tmp_path / "stale.jsonl", task_run_id="stale",
+                           clock=lambda: 10.0)
+    assert len(signer.signed) == 2
+
+
 def test_global_rate_limiter_allows_two_call_burst_but_caps_later_calls():
     now = [0.0]
     sleeps = []
