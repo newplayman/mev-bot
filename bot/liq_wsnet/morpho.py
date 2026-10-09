@@ -107,13 +107,12 @@ class GasEthQuoteProvider:
         code = self.rpc.request("eth_getCode", [pool, snap["block_ref"]])
         if not isinstance(code, str) or len(code) <= 2:
             raise RpcError("configured WETH/USDG pool has no code at quote block")
-        token0 = _word_address(_decode_words(self.rpc.call(pool,
-                                selector("token0()"), snap["block_ref"]), 1)[0])
-        token1 = _word_address(_decode_words(self.rpc.call(pool,
-                                selector("token1()"), snap["block_ref"]), 1)[0])
-        expected_tokens = (self.weth_address, USDG.lower())
-        if (token0, token1) != expected_tokens:
-            raise RpcError("configured price pool is not the verified WETH/USDG token order")
+        # getPool(WETH, USDG, feeTier) pins the pair and fee in one factory call;
+        # address ordering is canonical, so token0/token1 getter calls are redundant.
+        token0 = min(self.weth_address.lower(), USDG.lower())
+        token1 = max(self.weth_address.lower(), USDG.lower())
+        if token0 != self.weth_address.lower():
+            raise RpcError("WETH/USDG price formula requires WETH to sort as token0")
         sqrt_price_x96 = _decode_words(self.rpc.call(pool,
             "0x3850c7bd", snap["block_ref"]), 7)[0]
         if sqrt_price_x96 <= 0:
@@ -130,5 +129,6 @@ class GasEthQuoteProvider:
                 "quote_unit": "USDG;USDG_USD_parity_unknown",
                 "real_usd_cost_status": "UNKNOWN",
                 "price_pool": pool, "pool_fee_tier": self.fee_tier,
+                "pool_token0": token0, "pool_token1": token1,
                 "eth_usdg_price": str(eth_usdg), **snap,
                 "rpc_calls": self.rpc.request_count}

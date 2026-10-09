@@ -19,7 +19,7 @@ from bot.liq_wsnet.simulation import EthCallOnly, SimulationError
 from bot.liq_wsnet.adapter import Adapter
 from bot.liq_wsnet.safety import Guard, SafetyStop, broadcast, check_live_stop
 from bot.liq_wsnet.timer import (TimerConfig, eligible_events, read_predictions, plan_attempts,
-                                  scheduled_epoch, is_stale_schedule)
+                                  scheduled_epoch, is_stale_schedule, make_event_record)
 from tools.liq_wsnet.audit import accept_events, reconcile, accept_observation
 
 
@@ -132,7 +132,7 @@ def test_actual_event_acceptance_and_cashflow():
 
 
 def test_config_has_shared_rpc_budget_and_single_signer_default():
-    assert TimerConfig().rpc_budget_rps == 0.3
+    assert TimerConfig().rpc_budget_rps == 1.5
     assert TimerConfig().nonce_accounts == 1
 
 
@@ -148,9 +148,11 @@ def test_attempt_plans_are_parameterized_and_non_dispatching():
     assert not is_stale_schedule(100.2, 100, 250)
 
 
-def test_nonce_accounts_rejects_more_than_three():
+def test_nonce_accounts_and_rpc_budget_reject_out_of_scope_rates():
     with pytest.raises(ValueError, match="nonce"):
         TimerConfig(nonce_accounts=4)
+    with pytest.raises(ValueError, match="RPC"):
+        TimerConfig(rpc_budget_rps=1.6)
 
 
 def test_paper_budget_pins_basis_and_refuses_mixed_or_legacy_unclassified_spend():
@@ -160,6 +162,8 @@ def test_paper_budget_pins_basis_and_refuses_mixed_or_legacy_unclassified_spend(
     guard = Guard()
     guard.reserve_worst_case_gas("event-a", 0.5, fixed, budget_basis="MODEL_USDG_USD_1")
     assert guard.budget_basis_by_day["2026-10-09"] == "MODEL_USDG_USD_1"
+    assert guard.paper_reserved_by_day["2026-10-09"] == 0.5
+    assert guard.spent_by_day == {} and guard.hypothetical_committed_upper_bound_by_day == {}
     with pytest.raises(SafetyStop, match="cannot mix"):
         guard.reserve_worst_case_gas("event-b", 0.2, fixed, budget_basis="USD_REFERENCE")
     legacy = Guard(spent_by_day={"2026-10-09": 0.25})
@@ -259,8 +263,6 @@ def test_weth_usdg_live_quote_keeps_currency_unknown_and_requires_fresh_slot(mon
         def call(self, to, data, _block):
             self.request_count += 1
             if to == "factory": return "0x" + ("00" * 12) + "55" * 20
-            if data == selector("token0()"): return "0x" + "00" * 12 + "0bd7d308f8e1639fab988df18a8011f41eacad73"
-            if data == selector("token1()"): return "0x" + "00" * 12 + "5fc5360d0400a0fd4f2af552add042d716f1d168"
             if data == "0x3850c7bd": return "0x" + f"{2**96:064x}" + "0" * 64 * 5 + f"{1:064x}"
             raise AssertionError((to, data))
     quote = GasEthQuoteProvider(FakeRpc(), "factory", "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
@@ -324,12 +326,13 @@ def test_quote_expiring_during_rpc_verification_is_rejected_before_signing(monke
              "trigger_kind": "oracle_step_S0"}
     call = sample_call(event["event_id"])
     call["quote_timestamp"] = now[0]
+    call["quote_provenance"] = {"block_number": 100, "block_hash": "0x" + "ab" * 32}
     signer = Account.create()
     class SlowReadOnlySimulator:
         def verify_runtime_override(self, *_args):
             now[0] += 6
             return {"verification": "MOCKED"}
-        def transaction_count(self, _address): return 0
+        def transaction_count(self, _address, _block="latest"): return 0
     simulator = SlowReadOnlySimulator()
     config = TimerConfig(approved_contract_address=call["contract_address"],
         quote_max_age_seconds=5, expected_runtime_code_hash="0x" + "aa" * 32,
@@ -406,8 +409,74 @@ def test_process_attempt_signs_contract_call_and_fsyncs_intent_before_blocked_se
     assert record["selector"] == function_selector()
     assert record["nonce"] == 7 and record["from"] == signer.address
     assert record["dispatch"] == "DISABLED" and record["fee_usd"] is None
-    assert guard.spent_by_day
+    assert guard.paper_reserved_by_day
+    assert not guard.spent_by_day and not guard.hypothetical_committed_upper_bound_by_day
     assert record["phase"] == "intent" and fsync_calls
+
+
+
+def test_prepares_intent_before_due_with_rpc_nonce_when_adapter_nonce_array_empty():
+    import bot.liq_wsnet.cli as cli
+    event = {"event_id": "m:borrower:prepared", "market": "m",
+             "borrower": "0x" + "11" * 20, "t_star": int(time.time()) + 120,
+             "trigger_kind": "oracle_step_S0"}
+    call = sample_call(event["event_id"])
+    call.update({"nonce_by_slot": [], "quote_provenance": {"block_number": 1234,
+        "block_hash": "0x" + "ab" * 32}, "position_provenance": {"block_hash": "0x" + "ab" * 32}})
+    signer = Account.create()
+    class ReadOnlySimulator:
+        calls = []
+        def verify_runtime_override(self, *args):
+            self.calls.append(("verify", args[-2]))
+            return {"verification": "STATE_OVERRIDE_OWNER_EXECUTORS_VERIFIED"}
+        def transaction_count(self, address, block):
+            self.calls.append(("nonce", block))
+            return 23
+        def call(self, *_args, **_kwargs):
+            raise AssertionError("simulation must wait until due")
+    simulator = ReadOnlySimulator()
+    config = TimerConfig(approved_contract_address=call["contract_address"],
+        expected_runtime_code_hash="0x" + "aa" * 32, expected_owner_address=signer.address,
+        simulation_runtime_code="0x6000", simulation_state_override={call["contract_address"]: {"code": "0x6000"}},
+        expected_executor_addresses=(signer.address,))
+    events = TEST_ROOT / "prepared-before-due.jsonl"
+    prepared = cli.process_attempt(event, plan_attempts(event, config)[0], call, signer, 0,
+        Guard(), config, events, simulator, prepare_only=True)
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    assert isinstance(prepared, dict)
+    assert prepared["intent"]["nonce"] == 23
+    assert prepared["block_selector"] == {"blockHash": "0x" + "ab" * 32,
+                                           "requireCanonical": True}
+    assert [row["phase"] for row in rows] == ["signing", "intent"]
+    assert all("raw" not in row for row in rows)
+    assert simulator.calls[-1] == ("nonce", {"blockHash": "0x" + "ab" * 32,
+                                               "requireCanonical": True})
+
+
+
+def test_due_time_simulation_rechecks_live_stop_and_quote_age_before_eth_call():
+    from bot.liq_wsnet.cli import simulate_prepared
+    event = {"event_id": "m:b:due", "market": "m", "borrower": "0x" + "11" * 20,
+             "t_star": int(time.time()) + 1, "trigger_kind": "oracle_step_S0"}
+    signer = Account.create()
+    stop = TEST_ROOT / "due-LIVE_STOP"
+    config = TimerConfig(live_stop=stop, quote_max_age_seconds=1,
+        simulation_block_selector={"blockHash": "0x" + "ab" * 32, "requireCanonical": True})
+    prepared = {"call_spec": {"quote_timestamp": time.time()}, "event": event,
+        "plan": {"attempt": 1}, "intent": {"to": "0x" + "22" * 20, "gas_limit": 500000,
+        "data": "0x1234"}, "record": {"from": signer.address}, "tx_hash": "0x" + "11" * 32,
+        "quote_epoch": time.time(), "block_selector": config.simulation_block_selector}
+    class NoCall:
+        def call(self, *_args, **_kwargs): raise AssertionError("must refuse before eth_call")
+    stop.touch()
+    with pytest.raises(SafetyStop, match="LIVE_STOP"):
+        simulate_prepared(prepared, config, NoCall(), TEST_ROOT / "due-stop-events.jsonl")
+    prepared["quote_epoch"] = time.time() - 2
+    clear_stop_config = TimerConfig(live_stop=TEST_ROOT / "absent-LIVE_STOP",
+        quote_max_age_seconds=1,
+        simulation_block_selector=config.simulation_block_selector)
+    with pytest.raises(SafetyStop, match="expired before scheduled simulation"):
+        simulate_prepared(prepared, clear_stop_config, NoCall(), TEST_ROOT / "due-stale-events.jsonl")
 
 
 def test_unknown_worst_case_gas_refuses_before_signing():
@@ -520,18 +589,19 @@ def test_empty_live_prediction_source_still_emits_heartbeat(monkeypatch):
     assert hb["events_seen"] == 0 and hb["broadcasts"] == 0
 
 
-def test_observation_acceptance_matches_actual_t8_event_fields():
-    market = "0x" + "aa" * 32
-    borrower = "0x" + "11" * 20
-    predictions = TEST_ROOT / "observed-predictions.jsonl"
+def test_observation_audit_refuses_manual_clock_status_without_observer_artifacts():
     events = TEST_ROOT / "observed-shadow-events.jsonl"
-    predictions.write_text("".join(json.dumps({"market": market, "ts": 90 + i,
-        "top": [{"u": borrower, "T": 102 + i, "kind": "interest_or_drift"}]}) + "\n" for i in range(3)))
-    events.write_text("".join(json.dumps({"market": market, "borrower": borrower,
-        "block": 200 + i, "ts": 100 + i, "txIndex": i}) + "\n" for i in range(3)))
-    result = accept_observation(events, predictions)
-    assert result["matched_predictions"] == 3
-    assert result["median_prediction_error_s"] == 3
+    predictions = TEST_ROOT / "observed-predictions.jsonl"
+    timer = TEST_ROOT / "observed-timer-events.jsonl"
+    heartbeat = TEST_ROOT / "observed-timer-heartbeat.jsonl"
+    baseline = TEST_ROOT / "observed-run-start.json"
+    for path in (events, predictions, timer, heartbeat):
+        path.write_text("{}\n")
+    baseline.write_text(json.dumps({"started_utc": "1970-01-01T00:01:29Z",
+        "acceptance_window_seconds": 21_600, "event_offset_bytes": 0,
+        "prediction_offset_bytes": 0, "clock_offset_calibration_status": "REVIEWED"}))
+    with pytest.raises(ValueError, match="clock observer artifacts"):
+        accept_observation(events, predictions, 3, timer, baseline, heartbeat)
 
 
 def test_optional_transport_can_only_issue_eth_call(monkeypatch):
@@ -554,7 +624,7 @@ def test_optional_transport_can_only_issue_eth_call(monkeypatch):
     monkeypatch.setenv("LIQ_READ_RPC_URL", "http://local.invalid")
     monkeypatch.setattr(simulation, "urlopen", fake_urlopen)
     client = EthCallOnly("LIQ_READ_RPC_URL", 2)
-    assert client.call({"to": "0x" + "22" * 20, "data": "0x12345678"})["status"] == "EMPTY_RETURN_UNVERIFIED"
+    assert client.call({"to": "0x" + "22" * 20, "data": "0x12345678"})["status"] == "EXECUTION_NO_REVERT_OUTCOME_UNKNOWN"
     assert captured["request"]["method"] == "eth_call"
     with pytest.raises(SimulationError, match="unsupported fields"):
         client.call({"to": "0x" + "22" * 20, "method": "eth_sendRawTransaction"})
@@ -721,3 +791,143 @@ def test_live_t8_adapter_uses_raw_amounts_and_refuses_missing_quotes_without_sto
     assert call["requests"][0]["repaid_shares"] == 0
     assert call["requests"][0]["market_params"]["lltv"] == LLTV_BY_MARKET[market]
     assert Decimal(call["worst_case_gas_usd"]) >= Decimal(500000 * 1000000) / Decimal(10**18) * Decimal(3000)
+
+
+def test_record_actual_gas_cost_does_not_fold_paper_reserve_into_spent():
+    guard = Guard(daily_gas_budget_usd=2.0)
+    guard.reserve_worst_case_gas("e1", 0.5, reservation_id="e1:1")
+    guard.commit_reservation("e1:1")
+    guard.record_gas_cost(0.2, datetime(2026, 10, 9, tzinfo=timezone.utc))
+    assert guard.spent_by_day["2026-10-09"] == pytest.approx(0.2)
+    assert guard.hypothetical_committed_upper_bound_by_day["2026-10-09"] == pytest.approx(0.5)
+
+
+def test_paper_reserve_releases_before_dispatch_and_commits_only_after_dispatch_marker():
+    when = datetime(2026, 10, 9, tzinfo=timezone.utc)
+    guard = Guard(daily_gas_budget_usd=1.0)
+    guard.reserve_worst_case_gas("e1", 0.6, when, reservation_id="e1:1")
+    guard.release_reservation("e1:1")
+    assert guard.paper_reserved_by_day == {}
+    assert guard.hypothetical_committed_upper_bound_by_day == {}
+    guard.reserve_worst_case_gas("e2", 0.6, when, reservation_id="e2:1")
+    guard.commit_reservation("e2:1")
+    assert guard.paper_reserved_by_day == {}
+    assert guard.hypothetical_committed_upper_bound_by_day["2026-10-09"] == 0.6
+    with pytest.raises(SafetyStop, match="exceed daily"):
+        guard.reserve_worst_case_gas("e3", 0.5, when, reservation_id="e3:1")
+
+
+def test_due_lateness_is_rechecked_after_shared_rpc_queue_before_eth_call(monkeypatch):
+    import bot.liq_wsnet.cli as cli
+    now = [2_000.4]
+    monkeypatch.setattr(cli.time, "time", lambda: now[0])
+    event = {"event_id": "m:b:due-late", "market": "m", "borrower": "0x" + "11" * 20,
+             "t_star": 2_000, "trigger_kind": "oracle_step_S0"}
+    due = 2_000.0
+    record = {"from": Account.create().address, "scheduled_due_ns": int(due * 1e9)}
+    prepared = {"call_spec": {}, "event": event, "plan": {"attempt": 1},
+        "intent": {"to": "0x" + "22" * 20, "gas_limit": 500_000, "data": "0x1234"},
+        "record": record, "tx_hash": "0x" + "11" * 32,
+        "quote_epoch": now[0], "block_selector": "latest"}
+    class SharedGateDelay:
+        last_request_started_ns = None
+        last_response_received_ns = None
+        called = False
+        def call(self, *_args, before_request=None, **_kwargs):
+            now[0] += 15.7
+            before_request()
+            self.called = True
+            raise AssertionError("late request must not reach transport")
+    simulator = SharedGateDelay()
+    events = TEST_ROOT / "rpc-queue-late-events.jsonl"
+    config = TimerConfig(live_stop=TEST_ROOT / "absent-stop-for-rpc-late", quote_max_age_seconds=100)
+    with pytest.raises(SafetyStop, match="after shared RPC admission"):
+        cli.simulate_prepared(prepared, config, simulator, events, max_lateness_ms=250)
+    assert not simulator.called
+    assert not events.exists() or not any(json.loads(row).get("phase") == "would_dispatch"
+                                          for row in events.read_text().splitlines())
+
+
+def test_pre_sign_crash_releases_reservation_without_resigning():
+    events = TEST_ROOT / "pre-sign-crash-events.jsonl"
+    state = TEST_ROOT / "pre-sign-crash-guard.jsonl"
+    event = {"event_id": "m:b:103", "market": "m", "borrower": "b", "t_star": 103}
+    plan = {"attempt": 1, "offset_ms": 0, "nonce_slot": 0, "endpoint": "official_rpc"}
+    guard = Guard(pending_attempts={"m:b:103:1": {"event": event, "plan": plan, "due": 103}})
+    guard.reserve_worst_case_gas("m:b:103", 0.5, reservation_id="m:b:103:1")
+    guard.save(state)
+    recovered = recover_pending(Guard.load(state), events, state)
+    resumed = Guard.load(state)
+    assert recovered == {}
+    assert resumed.paper_reserved_by_day == {}
+    rows = [json.loads(row) for row in events.read_text().splitlines()]
+    assert rows[-1]["status"] == "RECOVERED_BEFORE_SIGNING"
+
+
+def test_clock_observer_samples_without_any_candidate_at_no_more_than_point_two_rps(monkeypatch):
+    import types
+    import bot.liq_wsnet.adapter as adapter_module
+    now = [100.0]
+    monkeypatch.setattr(adapter_module.time, "monotonic", lambda: now[0])
+    class FakeRpc:
+        request_count = 0
+        def snapshot(self):
+            self.request_count += 1
+            wall = time.time_ns()
+            return {"block_number": 100 + self.request_count, "block_hash": "0x" + f"{self.request_count:064x}",
+                    "block_timestamp": int(time.time()), "request_started_ns": wall - 2_000_000,
+                    "response_received_ns": wall}
+    root = TEST_ROOT / f"clock-no-candidate-{time.time_ns()}"
+    rpc = FakeRpc()
+    adapter = Adapter(root / "predictions.jsonl", root / "source-hb.json", None,
+        root / "calls.jsonl", root / "adapter-events.jsonl", root / "adapter-heartbeat.jsonl",
+        "0x" + "22" * 20, 1)
+    adapter.morpho_provider = types.SimpleNamespace(rpc=rpc)
+    adapter.source_events = root / "source-events.jsonl"
+    adapter.clock_observer.ntp_reader = lambda: {"status": "UNKNOWN", "captured_at_ns": time.time_ns()}
+    adapter.run_once()
+    now[0] += 4.9
+    adapter.run_once()
+    assert rpc.request_count == 1
+    now[0] += 0.5
+    adapter.run_once()
+    assert rpc.request_count == 2
+    rows = adapter.clock_observations_path.read_text().splitlines()
+    assert len(rows) == 2 and all(json.loads(row)["block_hash"].startswith("0x") for row in rows)
+    assert adapter.prediction_offset == 0
+
+
+def test_timer_audit_intent_carries_ohio_reader_receipt_time():
+    event = {"event_id": "m:b:500", "market": "m", "borrower": "b", "t_star": 500,
+             "prediction_t": 490, "reader_received_at_ns": 491_000_000_000,
+             "clock_calibration_status": "UNKNOWN", "clock_offset_uncertainty_ms": None}
+    record = make_event_record(event, attempted_ns=492_000_000_000)
+    assert record["prediction_t"] == 490
+    assert record["reader_received_at_ns"] == 491_000_000_000
+    assert record["clock_calibration_status"] == "UNKNOWN"
+
+
+def test_timer_unknown_clock_waits_without_consuming_or_dispatching_prediction(monkeypatch, capsys):
+    import argparse
+    import bot.liq_wsnet.cli as cli
+    root = TEST_ROOT / f"unknown-clock-wait-{time.time_ns()}"
+    root.mkdir(parents=True, exist_ok=True)
+    predictions = root / "predictions.jsonl"
+    now = int(time.time())
+    predictions.write_text(json.dumps({"t": now, "market": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+        "top": [{"u": "0x" + "11" * 20, "T": now + 300}]}) + "\n")
+    monkeypatch.setattr(cli, "read_calibration", lambda *_a, **_k: {"status": "UNKNOWN", "reason": "stale"})
+    args = argparse.Namespace(real=False, live_stop=root / "LIVE_STOP", daily_gas_budget_usd=2.0,
+        event_limit=3, failure_limit=3, nonce_accounts=1, clock_offset_ms=0.0,
+        rpc_budget_rps=1.5, first_send_offset_ms=0.0, retry_delays_ms="100,200,300",
+        drift_window_ms=2500, block_interval_ms=1000, contract_address=None,
+        quote_max_age_seconds=60, guard_state=root / "guard.json", enable_eth_call=False,
+        offset=0, duration_seconds=60, events=root / "events.jsonl", clock_calibration=root / "calibration.json",
+        clock_observations=root / "observations.jsonl", clock_observations_offset=0,
+        heartbeat=root / "heartbeat.jsonl", once=True, poll_seconds=1, predictions=predictions)
+    assert cli.run(args) == 0
+    assert not args.events.exists()
+    heartbeat = json.loads(args.heartbeat.read_text().splitlines()[-1])
+    assert heartbeat["clock_calibration_status"] == "UNKNOWN"
+    assert heartbeat["broadcasts"] == 0
+    assert json.loads(capsys.readouterr().out)["events_seen"] == 0

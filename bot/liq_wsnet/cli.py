@@ -17,6 +17,7 @@ from eth_account import Account
 from .intent import CHAIN_ID, USDG, WSNET, ORACLE, IRM, LLTV, build_calldata, sign_and_preflight
 from .safety import Guard, SafetyStop, broadcast, check_live_stop
 from .simulation import EthCallOnly, SimulationError
+from .clock_calibration import read_calibration
 from .state_override import build_state_override, StateOverrideError
 from .timer import (TimerConfig, eligible_events, make_event_record, plan_attempts,
                     read_predictions, scheduled_epoch, is_stale_schedule)
@@ -57,6 +58,7 @@ def finish_pending(key: tuple[str, int], event: dict[str, Any], plan: dict[str, 
                                "phase": "terminal", "terminal": True,
                                "mode": "SIMULATED", "status": status,
                                "reason": reason, "dispatch": "DISABLED"})
+    guard.release_reservation(attempt_key(event["event_id"], int(plan["attempt"])))
     if outcome:
         guard.record_outcome(outcome)
     pending.pop(key, None)
@@ -69,10 +71,11 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
     for serialized in guard.pending_attempts.values():
         event, plan, due = serialized["event"], serialized["plan"], float(serialized["due"])
         pending[(event["event_id"], int(plan["attempt"]))] = (event, plan, due)
-    if not events_path.exists():
+    if not events_path.exists() and not guard.reservation_records:
         return pending
-    terminal, intents, simulations = set(), set(), {}
-    for line in events_path.read_text(encoding="utf-8").splitlines():
+    terminal, intents, dispatches, simulations = set(), set(), set(), {}
+    event_lines = events_path.read_text(encoding="utf-8").splitlines() if events_path.exists() else []
+    for line in event_lines:
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
@@ -91,11 +94,17 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
                 simulations[key] = {"recovered_category": "UNKNOWN"}
         elif row.get("phase") in {"signing", "intent"}:
             intents.add(key)
+        elif row.get("phase") == "would_dispatch":
+            dispatches.add(key)
         elif row.get("phase") == "simulation":
             simulations[key] = row
     changed = False
     for key, (event, plan, _due) in list(pending.items()):
         if key in terminal:
+            if key in dispatches:
+                guard.commit_reservation(attempt_key(*key))
+            else:
+                guard.release_reservation(attempt_key(*key))
             guard.record_outcome(simulations.get(key, {}).get("recovered_category", "UNKNOWN"))
             pending.pop(key)
             guard.pending_attempts.pop(attempt_key(*key), None)
@@ -104,12 +113,27 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
             sim = simulations.get(key)
             status = sim.get("simulation_result") if sim else "UNKNOWN_RECOVERED_AFTER_INTENT"
             outcome = "KNOWN_FAILURE" if status == "REVERT" else "UNKNOWN"
+            if key in dispatches:
+                guard.commit_reservation(attempt_key(*key))
+            else:
+                guard.release_reservation(attempt_key(*key))
             append_jsonl(events_path, {"event_id": key[0], "attempt": key[1],
                                        "phase": "terminal", "terminal": True,
                                        "mode": "SIMULATED", "status": status,
                                        "reason": "recovered unfinished intent; never replayed",
                                        "dispatch": "DISABLED"})
             guard.record_outcome(outcome)
+            pending.pop(key)
+            guard.pending_attempts.pop(attempt_key(*key), None)
+            changed = True
+        elif attempt_key(key[0], key[1]) in guard.reservation_records:
+            guard.release_reservation(attempt_key(key[0], key[1]))
+            append_jsonl(events_path, {"event_id": key[0], "attempt": key[1],
+                                       "phase": "terminal", "terminal": True,
+                                       "mode": "SIMULATED", "status": "RECOVERED_BEFORE_SIGNING",
+                                       "reason": "reserved attempt has no durable signing marker",
+                                       "dispatch": "DISABLED"})
+            guard.record_outcome("SKIPPED")
             pending.pop(key)
             guard.pending_attempts.pop(attempt_key(*key), None)
             changed = True
@@ -121,7 +145,7 @@ def recover_pending(guard: Guard, events_path: Path, state_path: Path) -> dict[t
 def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict[str, Any],
                     signer: Any, initial_nonce: int, guard: Guard, config: TimerConfig,
                     events_path: Path, simulator: EthCallOnly | None,
-                    state_path: Path | None = None) -> str:
+                    state_path: Path | None = None, prepare_only: bool = False) -> str | dict[str, Any]:
     check_live_stop(config.live_stop)
     if config.approved_contract_address is None or call_spec.get("contract_address", "").lower() != config.approved_contract_address.lower():
         raise SafetyStop("destination does not match approved LiqWsNet executor")
@@ -199,27 +223,53 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         if (not expected_hash or not expected_owner or not config.simulation_runtime_code
                 or not config.simulation_state_override or not config.expected_executor_addresses):
             raise SimulationDependencyError("reviewed runtime artifact/state layout or temporary owner/executor set missing")
+        quote_block = call_spec.get("quote_provenance", {}).get("block_number")
+        if quote_block is None:
+            raise SafetyStop("runtime and nonce verification require quote block provenance")
+        quote_hash = str(call_spec.get("quote_provenance", {}).get("block_hash", "")).lower()
+        if len(quote_hash) != 66:
+            raise SafetyStop("runtime and nonce verification require quote block hash")
+        config = replace(config, simulation_block_selector={"blockHash": quote_hash,
+                                                              "requireCanonical": True})
         runtime_verification = simulator.verify_runtime_override(
             call_spec["contract_address"], config.simulation_runtime_code, expected_hash,
             expected_owner, list(config.expected_executor_addresses),
-            config.simulation_state_override)
+            config.simulation_state_override,
+            config.simulation_block_selector or "latest",
+            config.simulation_verify_executor_count)
     gas_budget_float = float(gas_budget)
-    guard.authorize_attempt(event["event_id"])
-    guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
-                                 budget_basis=budget_basis)
     if simulator is not None:
-        initial_nonce = max(int(initial_nonce), simulator.transaction_count(signer.address))
+        initial_nonce = max(int(initial_nonce), simulator.transaction_count(
+            signer.address, config.simulation_block_selector))
+    calldata = build_calldata(call_spec["requests"])
+    check_live_stop(config.live_stop)
+    if time.time() - quote_epoch > config.quote_max_age_seconds:
+        raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
+    if event.get("_require_clock_proof"):
+        proof = event.get("clock_calibration_proof") or {}
+        now_ns = time.time_ns()
+        latest_ns = proof.get("latest_valid_observation_ns")
+        computed_ns = proof.get("computed_at_ns")
+        if (event.get("clock_calibration_status") != "LEARNED"
+                or proof.get("status") != "LEARNED"
+                or not isinstance(computed_ns, int) or not isinstance(latest_ns, int)
+                or computed_ns > now_ns or latest_ns > now_ns
+                or now_ns - computed_ns > 20_000_000_000
+                or now_ns - latest_ns > 20_000_000_000
+                or not isinstance(proof.get("uncertainty_ms"), (int, float))
+                or proof["uncertainty_ms"] > 1000):
+            raise SafetyStop("fresh learned raw clock proof required before signing")
+    guard.authorize_attempt(event["event_id"])
+    reservation_id = attempt_key(event["event_id"], int(plan["attempt"]))
+    guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
+                                 budget_basis=budget_basis, reservation_id=reservation_id)
     nonce = guard.next_nonce(int(plan["nonce_slot"]), int(initial_nonce), signer.address)
     if state_path is not None:
         guard.save(state_path)
-    calldata = build_calldata(call_spec["requests"])
     intent = {"chain_id": CHAIN_ID, "to": call_spec["contract_address"],
               "data": calldata, "gas_limit": gas_limit,
               "gas_price_wei": gas_price_wei, "value": 0,
               "nonce": nonce}
-    check_live_stop(config.live_stop)
-    if time.time() - quote_epoch > config.quote_max_age_seconds:
-        raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
     # A durable marker before signing prevents a restart from re-signing an attempt
     # if the process dies between signing and writing the final intent record.
     append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
@@ -229,6 +279,7 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     check_live_stop(config.live_stop)
     record = make_event_record(event, attempted_ns=time.time_ns(), simulation="SIMULATED")
     record["phase"] = "intent"
+    record["signed_at_ns"] = time.time_ns()
     record.update({"signed_tx_hash": tx_hash, "tx_index": None, "counterparty": None,
                    "fee_usd": None,
                    "worst_case_gas_reserve_usd": gas_budget_float if budget_basis == "USD_REFERENCE" else None,
@@ -250,6 +301,11 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
                    "selector": calldata[:10], "runtime_verification": runtime_verification})
     # Persist a reviewable intent before reaching the hard blocked broadcast boundary.
     append_jsonl(events_path, record)
+    if prepare_only:
+        return {"raw": raw, "tx_hash": tx_hash, "intent": intent, "record": record,
+                "call_spec": call_spec, "event": event, "plan": plan,
+                "runtime_verification": runtime_verification, "quote_epoch": quote_epoch,
+                "block_selector": config.simulation_block_selector}
     try:
         broadcast(raw)
     except SafetyStop as exc:
@@ -260,7 +316,9 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     if simulator is not None:
         result = simulator.call({"from": signer.address, "to": intent["to"],
                                  "gas": hex(intent["gas_limit"]), "value": "0x0",
-                                 "data": calldata}, state_override=config.simulation_state_override)
+                                 "data": calldata},
+                                block=config.simulation_block_selector or "latest",
+                                state_override=config.simulation_state_override)
         record.update({"simulation_result": result["status"], "rpc_result": result,
                        "simulation_from": signer.address, "call_count": 1})
         if state_path is not None:
@@ -274,6 +332,69 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
         return result["status"]
     _ = raw  # Raw signed bytes remain process-local and are never logged or transmitted.
     return "NOT_RUN_OFFLINE"
+
+
+
+def simulate_prepared(prepared: dict[str, Any], config: TimerConfig,
+                      simulator: EthCallOnly, events_path: Path,
+                      guard: Guard | None = None, state_path: Path | None = None,
+                      max_lateness_ms: float = 250.0) -> str:
+    """At due time, check timing after shared RPC admission, then make read-only eth_call."""
+    check_live_stop(config.live_stop)
+    quote_epoch = float(prepared["quote_epoch"])
+    if time.time() - quote_epoch > config.quote_max_age_seconds:
+        raise SafetyStop("gas/ETH quote expired before scheduled simulation")
+    event = prepared["event"]
+    plan = prepared["plan"]
+    transaction = prepared["intent"]
+    due = float(prepared["record"]["scheduled_due_ns"]) / 1e9
+    marker: dict[str, int] = {}
+
+    def mark_ready() -> None:
+        check_live_stop(config.live_stop)
+        if time.time() - quote_epoch > config.quote_max_age_seconds:
+            raise SafetyStop("gas/ETH quote expired before scheduled simulation")
+        now = time.time()
+        if now < due:
+            raise SafetyStop("scheduled simulation reached RPC admission before due time")
+        if is_stale_schedule(now, due, max_lateness_ms):
+            raise SafetyStop("past maximum lateness after shared RPC admission")
+        would_dispatch_ns = time.time_ns()
+        append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+            "phase": "would_dispatch", "mode": "SIMULATED", "dispatch": "DISABLED",
+            "would_dispatch_ns": would_dispatch_ns, "scheduled_due_ns": int(due * 1e9),
+            "signed_tx_hash": prepared["tx_hash"]})
+        if guard is not None:
+            guard.commit_reservation(attempt_key(event["event_id"], int(plan["attempt"])))
+            if state_path is not None:
+                guard.save(state_path)
+        marker["would_dispatch_ns"] = would_dispatch_ns
+
+    try:
+        result = simulator.call({"from": prepared["record"]["from"], "to": transaction["to"],
+                                 "gas": hex(transaction["gas_limit"]), "value": "0x0",
+                                 "data": transaction["data"]},
+                                block=prepared["block_selector"],
+                                state_override=config.simulation_state_override,
+                                before_request=mark_ready)
+    except SimulationError as exc:
+        append_jsonl(events_path, {"event_id": event["event_id"], "attempt": plan["attempt"],
+            "phase": "simulation_error", "mode": "SIMULATED", "error_type": type(exc).__name__,
+            "simulation_request_started_ns": simulator.last_request_started_ns,
+            "simulation_response_received_ns": simulator.last_response_received_ns,
+            "would_dispatch_ns": marker.get("would_dispatch_ns"), "dispatch": "DISABLED"})
+        raise
+    if not marker:
+        raise SafetyStop("simulation transport did not confirm RPC admission marker")
+    append_jsonl(events_path, {"event_id": event["event_id"],
+        "attempt": plan["attempt"], "phase": "simulation", "mode": "SIMULATED",
+        "simulation_result": result["status"], "rpc_result": result, "call_count": 1,
+        "simulation_from": prepared["record"]["from"], "signed_tx_hash": prepared["tx_hash"],
+        "would_dispatch_ns": marker["would_dispatch_ns"],
+        "simulation_request_started_ns": simulator.last_request_started_ns,
+        "simulation_response_received_ns": simulator.last_response_received_ns,
+        "dispatch": "DISABLED"})
+    return result["status"]
 
 
 def run(args: argparse.Namespace) -> int:
@@ -332,14 +453,59 @@ def run(args: argparse.Namespace) -> int:
     seen: set[str] = set(guard.seen_events)
     rpc_calls = 0
     signed_intents = 0
+    prepared_attempts: dict[tuple[str, int], dict[str, Any]] = {}
+    prepare_retry_after: dict[tuple[str, int], float] = {}
     while True:
+        calibration = read_calibration(args.clock_calibration, args.clock_observations,
+                                       expected_offset_bytes=args.clock_observations_offset)
+        if calibration.get("status") == "LEARNED":
+            config = replace(config, wall_clock_offset_ms=float(calibration["clock_offset_ms"]),
+                             clock_calibration_status="LEARNED",
+                             clock_offset_uncertainty_ms=float(calibration["uncertainty_ms"]))
+        else:
+            config = replace(config, wall_clock_offset_ms=args.clock_offset_ms,
+                             clock_calibration_status="UNKNOWN",
+                             clock_offset_uncertainty_ms=calibration.get("uncertainty_ms"))
         check_live_stop(config.live_stop)
+        if calibration.get("status") != "LEARNED":
+            now_epoch = time.time()
+            for key, (event, plan, due) in list(pending.items()):
+                if due <= now_epoch:
+                    finish_pending(key, event, plan, "SKIPPED_CLOCK_CALIBRATION_UNKNOWN",
+                                   "fresh raw clock calibration unavailable at due time",
+                                   pending, guard, args, "SKIPPED")
+                    prepared_attempts.pop(key, None)
+            guard.save(args.guard_state)
+            append_jsonl(args.heartbeat, {"at_ns": time.time_ns(), "events_seen": len(seen),
+                "pending_attempts": len(pending), "mode": "DRY_RUN", "rpc_calls": rpc_calls,
+                "broadcasts": 0, "clock_offset_ms": None, "clock_calibration_status": "UNKNOWN",
+                "clock_offset_uncertainty_ms": calibration.get("uncertainty_ms"),
+                "clock_calibration_sha256": calibration.get("observations_sha256"),
+                "known_failures": guard.known_failures, "unknown_outcomes": guard.unknown_outcomes,
+                "skipped_attempts": guard.skipped_attempts, "consecutive_failures": guard.consecutive_failures,
+                "halted": guard.halted})
+            if args.once or time.monotonic() >= deadline:
+                break
+            time.sleep(min(args.poll_seconds, max(0.0, deadline - time.monotonic())))
+            continue
         call_specs = load_intents(args.calls)
         rows, offset = read_predictions(args.predictions, offset)
         guard.prediction_offset = offset
         now_epoch = time.time()
         for prediction in rows:
+            reader_received_at_ns = time.time_ns()
+            prediction_t = float(prediction.get("t", prediction.get("ts", 0)) or 0)
             for event in eligible_events(prediction):
+                event["prediction_t"] = prediction_t
+                event["reader_received_at_ns"] = reader_received_at_ns
+                event["clock_calibration_status"] = config.clock_calibration_status
+                event["clock_offset_ms"] = config.wall_clock_offset_ms
+                event["clock_offset_uncertainty_ms"] = config.clock_offset_uncertainty_ms
+                event["_require_clock_proof"] = True
+                event["clock_calibration_proof"] = {key: calibration.get(key) for key in (
+                    "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
+                    "sample_count", "computed_at_ns", "latest_valid_observation_ns",
+                    "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
                 event_id = event["event_id"]
                 if event_id in seen:
                     continue
@@ -363,6 +529,44 @@ def run(args: argparse.Namespace) -> int:
                         guard.pending_attempts[f"{event_id}:{plan['attempt']}"] = {
                             "event": event, "plan": plan, "due": due}
         guard.save(args.guard_state)
+        # Bind preparation to the current, freshly revalidated raw clock proof.
+        current_clock_proof = {key: calibration.get(key) for key in (
+            "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
+            "sample_count", "computed_at_ns", "latest_valid_observation_ns",
+            "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
+        for event, _plan, _due in pending.values():
+            event["clock_calibration_status"] = "LEARNED"
+            event["clock_offset_ms"] = config.wall_clock_offset_ms
+            event["clock_offset_uncertainty_ms"] = config.clock_offset_uncertainty_ms
+            event["clock_calibration_proof"] = current_clock_proof
+        # Perform owner/runtime/nonce reads and sign before the scheduled instant.
+        for key, (event, plan, due) in list(pending.items()):
+            if (key in prepared_attempts or due - time.time() > args.prepare_lead_seconds
+                    or time.time() < prepare_retry_after.get(key, 0.0)):
+                continue
+            call_spec = call_specs.get(event["event_id"])
+            if call_spec is None:
+                continue
+            slot = int(plan["nonce_slot"])
+            signer = signers[slot]
+            nonce_array = call_spec.get("nonce_by_slot")
+            if (not isinstance(nonce_array, list) or slot >= len(nonce_array)) and simulator is None:
+                continue
+            initial_nonce = int(nonce_array[slot]) if isinstance(nonce_array, list) and slot < len(nonce_array) else 0
+            try:
+                result = process_attempt(event, plan, call_spec, signer, initial_nonce, guard, config,
+                                         args.events, simulator, args.guard_state, prepare_only=True)
+                if not isinstance(result, dict):
+                    raise SafetyStop("preparation did not return a process-local signed intent")
+                prepared_attempts[key] = result
+                signed_intents += 1
+            except (SimulationDependencyError, SimulationError, SafetyStop, ValueError, KeyError) as exc:
+                prepare_retry_after[key] = time.time() + min(15.0, max(1.0, args.prepare_lead_seconds / 3))
+                append_jsonl(args.events, {"event_id": event["event_id"], "attempt": plan["attempt"],
+                    "phase": "prepare_skipped", "reason": str(exc), "dispatch": "DISABLED",
+                    "retry_after_ns": int(prepare_retry_after[key] * 1e9)})
+            if simulator is not None:
+                rpc_calls = simulator.calls_made
         due_keys = sorted((key for key, (_, _, due) in pending.items() if due <= time.time()),
                           key=lambda key: (pending[key][2], key))
         for key in due_keys:
@@ -378,17 +582,22 @@ def run(args: argparse.Namespace) -> int:
                 continue
             slot = int(plan["nonce_slot"])
             signer = signers[slot]
-            nonce_array = call_spec.get("nonce_by_slot")
-            if not isinstance(nonce_array, list) or slot >= len(nonce_array):
-                finish_pending(key, event, plan, "SKIPPED_NO_NONCE_STATE", "missing nonce state for signer slot",
-                               pending, guard, args, "SKIPPED")
+            prepared = prepared_attempts.get(key)
+            if prepared is None:
+                finish_pending(key, event, plan, "SKIPPED_UNPREPARED_AT_DUE",
+                               "no fresh pre-signed intent before deadline", pending, guard, args, "SKIPPED")
                 continue
             try:
-                result = process_attempt(event, plan, call_spec, signer, int(nonce_array[slot]), guard, config,
-                                         args.events, simulator, args.guard_state)
-                signed_intents += 1
+                check_live_stop(config.live_stop)
+                if is_stale_schedule(time.time(), due, args.max_lateness_ms):
+                    raise SafetyStop("past maximum lateness at simulated dispatch")
+                if simulator is None:
+                    result = "NOT_RUN_OFFLINE"
+                else:
+                    result = simulate_prepared(prepared, config, simulator, args.events, guard, args.guard_state, args.max_lateness_ms)
                 category = "KNOWN_FAILURE" if result == "REVERT" else "UNKNOWN"
                 finish_pending(key, event, plan, result, None, pending, guard, args, category)
+                prepared_attempts.pop(key, None)
             except SimulationDependencyError as exc:
                 finish_pending(key, event, plan, "NOT_RUN_SIMULATION_DEPENDENCY", str(exc),
                                pending, guard, args, "SKIPPED")
@@ -404,9 +613,16 @@ def run(args: argparse.Namespace) -> int:
         append_jsonl(args.heartbeat, {"at_ns": time.time_ns(), "events_seen": len(seen),
                                       "pending_attempts": len(pending), "mode": "DRY_RUN",
                                       "rpc_calls": rpc_calls, "broadcasts": 0,
-                                      "clock_offset_ms": config.wall_clock_offset_ms,
+                                      "clock_offset_ms": (config.wall_clock_offset_ms if config.clock_calibration_status == "LEARNED" else None),
+                                      "clock_calibration_status": config.clock_calibration_status,
+                                      "clock_offset_uncertainty_ms": config.clock_offset_uncertainty_ms,
+                                      "clock_calibration_sha256": calibration.get("observations_sha256"),
                                       "paper_budget_basis": guard.budget_basis_by_day.get(
                                           datetime.now(timezone.utc).date().isoformat(), "UNSPENT"),
+                                      "paper_reserved_usd": guard.paper_reserved_by_day.get(
+                                          datetime.now(timezone.utc).date().isoformat(), 0.0),
+                                      "hypothetical_committed_upper_bound_usd": guard.hypothetical_committed_upper_bound_by_day.get(
+                                          datetime.now(timezone.utc).date().isoformat(), 0.0),
                                       "known_failures": guard.known_failures,
                                       "unknown_outcomes": guard.unknown_outcomes,
                                       "skipped_attempts": guard.skipped_attempts,
@@ -416,7 +632,10 @@ def run(args: argparse.Namespace) -> int:
             break
         waits = [args.poll_seconds, max(0.0, deadline - time.monotonic())]
         if pending:
-            waits.append(max(0.0, min(item[2] for item in pending.values()) - time.time()))
+            next_due = min(item[2] for item in pending.values())
+            until_prepare = next_due - args.prepare_lead_seconds - time.time()
+            if until_prepare > 0:
+                waits.append(until_prepare)
         time.sleep(min(waits))
     print(json.dumps({"mode": "DRY_RUN", "events_seen": len(seen), "pending_attempts": len(pending),
                       "rpc_calls": rpc_calls, "signed_intents": signed_intents, "broadcasts": 0,
@@ -440,14 +659,19 @@ def main() -> int:
     p.add_argument("--event-limit", type=int, default=3)
     p.add_argument("--failure-limit", type=int, default=3)
     p.add_argument("--nonce-accounts", type=int, choices=(1, 2, 3), default=1)
-    p.add_argument("--clock-offset-ms", type=float, default=0.0)
-    p.add_argument("--rpc-budget-rps", type=float, default=0.3)
+    p.add_argument("--clock-offset-ms", type=float, default=0.0,
+                   help="explicit provisional offset; does not establish calibration")
+    p.add_argument("--clock-calibration", type=Path)
+    p.add_argument("--clock-observations", type=Path)
+    p.add_argument("--clock-observations-offset", type=int, default=0)
+    p.add_argument("--rpc-budget-rps", type=float, default=1.5)
     p.add_argument("--first-send-offset-ms", type=float, default=0.0)
     p.add_argument("--retry-delays-ms", default="100,200,300")
     p.add_argument("--drift-window-ms", type=int, default=2500)
     p.add_argument("--block-interval-ms", type=int, default=1000)
     p.add_argument("--max-lateness-ms", type=float, default=250)
-    p.add_argument("--quote-max-age-seconds", type=float, default=5.0)
+    p.add_argument("--prepare-lead-seconds", type=float, default=25.0)
+    p.add_argument("--quote-max-age-seconds", type=float, default=60.0)
     p.add_argument("--contract-address", help="approved LiqWsNet executor address")
     p.add_argument("--offset", type=int, default=0)
     p.add_argument("--enable-eth-call", action="store_true")

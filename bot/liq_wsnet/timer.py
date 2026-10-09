@@ -19,7 +19,7 @@ class TimerConfig:
     consecutive_failure_limit: int = 3
     nonce_accounts: int = 1
     wall_clock_offset_ms: float = 0.0
-    rpc_budget_rps: float = 0.3
+    rpc_budget_rps: float = 1.5
     first_send_offset_ms: float = 0.0
     retry_delays_ms: tuple[int, ...] = (100, 200, 300)
     drift_window_ms: int = 2500
@@ -29,14 +29,18 @@ class TimerConfig:
     expected_owner_address: str | None = None
     simulation_runtime_code: str | None = None
     simulation_state_override: dict[str, Any] | None = None
+    simulation_block_selector: dict[str, Any] | str | None = None
+    simulation_verify_executor_count: bool = True
     expected_executor_addresses: tuple[str, ...] = ()
     simulation_required: bool = False
     simulation_dependency_reason: str | None = None
-    quote_max_age_seconds: float = 5.0
+    quote_max_age_seconds: float = 60.0
+    clock_calibration_status: str = "UNKNOWN"
+    clock_offset_uncertainty_ms: float | None = None
 
     def __post_init__(self) -> None:
-        if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.block_interval_ms < 1
-                or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
+        if (not 1 <= self.nonce_accounts <= 3 or self.rpc_budget_rps < 0 or self.rpc_budget_rps > 1.5
+                or self.block_interval_ms < 1 or self.drift_window_ms < 0 or self.quote_max_age_seconds <= 0):
             raise ValueError("invalid nonce, RPC, or timing configuration")
 
 
@@ -98,7 +102,14 @@ def make_event_record(event: dict[str, Any], *, attempted_ns: int,
             "borrower": event.get("borrower"), "t_star": event.get("t_star"),
             "attempted_at_ns": attempted_ns, "mode": simulation,
             "tx_index": tx_index, "counterparty": counterparty, "fee_usd": fee_usd,
-            "trigger_kind": event.get("trigger_kind"), "rpc_result": None,
+            "trigger_kind": event.get("trigger_kind"),
+            "prediction_t": event.get("prediction_t"),
+            "reader_received_at_ns": event.get("reader_received_at_ns"),
+            "clock_calibration_status": event.get("clock_calibration_status", "UNKNOWN"),
+            "clock_offset_ms": event.get("clock_offset_ms"),
+            "clock_offset_uncertainty_ms": event.get("clock_offset_uncertainty_ms"),
+            "clock_calibration_proof": event.get("clock_calibration_proof"),
+            "rpc_result": None,
             "included_block": None, "success": None, "reason": "dry_run_intent_only"}
 
 

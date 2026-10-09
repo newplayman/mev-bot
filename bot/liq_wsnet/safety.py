@@ -25,6 +25,9 @@ class Guard:
     max_consecutive_failures: int = 3
     spent_by_day: dict[str, float] | None = None
     budget_basis_by_day: dict[str, str] | None = None
+    paper_reserved_by_day: dict[str, float] | None = None
+    hypothetical_committed_upper_bound_by_day: dict[str, float] | None = None
+    reservation_records: dict[str, dict[str, Any]] | None = None
     attempts_by_event: dict[str, int] | None = None
     consecutive_failures: int = 0
     halted: bool = False
@@ -41,6 +44,9 @@ class Guard:
     def __post_init__(self) -> None:
         self.spent_by_day = self.spent_by_day or {}
         self.budget_basis_by_day = self.budget_basis_by_day or {}
+        self.paper_reserved_by_day = self.paper_reserved_by_day or {}
+        self.hypothetical_committed_upper_bound_by_day = self.hypothetical_committed_upper_bound_by_day or {}
+        self.reservation_records = self.reservation_records or {}
         self.attempts_by_event = self.attempts_by_event or {}
         self.nonce_by_slot = self.nonce_by_slot or {}
         self.seen_events = self.seen_events or []
@@ -61,23 +67,58 @@ class Guard:
 
     def reserve_worst_case_gas(self, event_id: str, usd: float,
                                now: datetime | None = None,
-                               budget_basis: str = "USD_REFERENCE") -> None:
+                               budget_basis: str = "USD_REFERENCE",
+                               reservation_id: str | None = None) -> None:
         if usd <= 0:
             raise SafetyStop("unknown or nonpositive worst-case gas budget")
         day = (now or datetime.now(timezone.utc)).date().isoformat()
         if budget_basis not in {"USD_REFERENCE", "MODEL_USDG_USD_1"}:
             raise SafetyStop("unknown daily budget valuation basis")
-        prior_basis = self.budget_basis_by_day.get(day)
+        reservation_id = reservation_id or event_id
         existing_spend = self.spent_by_day.get(day, 0.0)
+        prior_basis = self.budget_basis_by_day.get(day)
         if existing_spend > 0 and prior_basis is None:
-            raise SafetyStop("existing daily paper budget has unknown valuation basis")
+            raise SafetyStop("existing daily spend has unknown valuation basis")
         if prior_basis and prior_basis != budget_basis:
             raise SafetyStop("cannot mix real-reference and model gas budgets in one paper day")
-        total = existing_spend + usd
-        if total > self.daily_gas_budget_usd:
+        old = self.reservation_records.get(reservation_id)
+        if old:
+            if old.get("status") in {"RESERVED", "COMMITTED"}:
+                raise SafetyStop("attempt already has a durable gas reservation")
+        reserved = self.paper_reserved_by_day.get(day, 0.0)
+        committed = self.hypothetical_committed_upper_bound_by_day.get(day, 0.0)
+        if existing_spend + reserved + committed + usd > self.daily_gas_budget_usd:
             raise SafetyStop("worst-case gas reserve would exceed daily paper budget")
-        self.spent_by_day[day] = total
+        self.paper_reserved_by_day[day] = reserved + usd
         self.budget_basis_by_day[day] = budget_basis
+        self.reservation_records[reservation_id] = {
+            "day": day, "usd": usd, "basis": budget_basis, "status": "RESERVED"}
+
+    def commit_reservation(self, reservation_id: str) -> None:
+        record = self.reservation_records.get(reservation_id)
+        if not record:
+            raise SafetyStop("durable dispatch has no gas reservation")
+        if record["status"] == "COMMITTED":
+            return
+        if record["status"] != "RESERVED":
+            raise SafetyStop("gas reservation is not commit eligible")
+        day, usd = record["day"], float(record["usd"])
+        self.paper_reserved_by_day[day] = max(0.0, self.paper_reserved_by_day.get(day, 0.0) - usd)
+        if not self.paper_reserved_by_day[day]:
+            self.paper_reserved_by_day.pop(day, None)
+        self.hypothetical_committed_upper_bound_by_day[day] = (
+            self.hypothetical_committed_upper_bound_by_day.get(day, 0.0) + usd)
+        record["status"] = "COMMITTED"
+
+    def release_reservation(self, reservation_id: str) -> None:
+        record = self.reservation_records.get(reservation_id)
+        if not record or record.get("status") != "RESERVED":
+            return
+        day, usd = record["day"], float(record["usd"])
+        self.paper_reserved_by_day[day] = max(0.0, self.paper_reserved_by_day.get(day, 0.0) - usd)
+        if not self.paper_reserved_by_day[day]:
+            self.paper_reserved_by_day.pop(day, None)
+        record["status"] = "RELEASED_NEVER_DISPATCHED"
 
     def record_outcome(self, category: str) -> None:
         if category == "KNOWN_FAILURE":
@@ -109,10 +150,12 @@ class Guard:
         if usd < 0:
             raise ValueError("gas cost cannot be negative")
         day = (now or datetime.now(timezone.utc)).date().isoformat()
-        total = self.spent_by_day.get(day, 0.0) + usd
-        if total > self.daily_gas_budget_usd:
+        actual_total = self.spent_by_day.get(day, 0.0) + usd
+        budget_occupancy = (actual_total + self.paper_reserved_by_day.get(day, 0.0)
+                            + self.hypothetical_committed_upper_bound_by_day.get(day, 0.0))
+        if budget_occupancy > self.daily_gas_budget_usd:
             raise SafetyStop("gas cost would exceed daily budget")
-        self.spent_by_day[day] = total
+        self.spent_by_day[day] = actual_total
 
     @classmethod
     def load(cls, path: Path, **limits: Any) -> "Guard":
@@ -137,6 +180,9 @@ class Guard:
                    skipped_attempts=int(data.get("skipped_attempts", 0)),
                    successful_receipts=int(data.get("successful_receipts", 0)),
                    budget_basis_by_day=data.get("budget_basis_by_day", {}),
+                   paper_reserved_by_day=data.get("paper_reserved_by_day", {}),
+                   hypothetical_committed_upper_bound_by_day=data.get("hypothetical_committed_upper_bound_by_day", {}),
+                   reservation_records=data.get("reservation_records", {}),
                    nonce_by_slot=data.get("nonce_by_slot", {}),
                    prediction_offset=int(data.get("prediction_offset", 0)),
                    seen_events=data.get("seen_events", []),
@@ -149,6 +195,9 @@ class Guard:
         snapshot = {"schema": 1, "save_sequence": self.save_sequence,
                     "spent_by_day": self.spent_by_day,
                     "budget_basis_by_day": self.budget_basis_by_day,
+                    "paper_reserved_by_day": self.paper_reserved_by_day,
+                    "hypothetical_committed_upper_bound_by_day": self.hypothetical_committed_upper_bound_by_day,
+                    "reservation_records": self.reservation_records,
                     "attempts_by_event": self.attempts_by_event,
                     "consecutive_failures": self.consecutive_failures,
                     "known_failures": self.known_failures,

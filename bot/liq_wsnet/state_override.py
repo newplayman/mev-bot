@@ -9,7 +9,7 @@ from typing import Any
 from Crypto.Hash import keccak
 from .intent import FUNCTION_SIGNATURE, function_selector
 
-PINNED_ARTIFACT_SHA256 = "7472d66e845ec441801835dd40c8af9dc5bb70943424058f40a7be84a5ab5fa9"
+PINNED_ARTIFACT_SHA256 = "a33792c06602d0c53558125a107a5db9a41b0a1fe0f91c76af906dcfa085ddaa"
 
 
 class StateOverrideError(RuntimeError):
