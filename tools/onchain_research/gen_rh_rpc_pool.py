@@ -26,6 +26,7 @@ import sqlite3
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ALLOWED_METHODS = frozenset({
@@ -57,6 +58,67 @@ class NoCapableEndpointError(RuntimeError):
 class AllEndpointsInCooldownError(RuntimeError):
     """Raised when all capable endpoints are currently in cooldown."""
     pass
+
+
+class AlchemyEnvFileError(ValueError):
+    """A designated plain-text env file did not contain one safe target value."""
+
+    def __init__(self, reason_code: str):
+        super().__init__(reason_code)
+        self.reason_code = reason_code
+
+
+def read_single_env_value(env_file: str, variable: str) -> str:
+    """Read one simple assignment without evaluating any env-file content.
+
+    Other lines and values are ignored. The target must occur exactly once and
+    have a single-line URL value, optionally wrapped in one matching quote pair.
+    """
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable):
+        raise AlchemyEnvFileError("invalid_variable_name")
+    try:
+        lines = Path(env_file).expanduser().read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        raise AlchemyEnvFileError("env_file_unreadable") from None
+
+    values: List[str] = []
+    target_prefix = re.compile(rf"^(?:export[ \t]+)?{re.escape(variable)}(?=$|[ \t=])")
+    for line in lines:
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        match = re.fullmatch(r"(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=(.*)", text)
+        if not match:
+            if target_prefix.match(text):
+                raise AlchemyEnvFileError("target_assignment_ambiguous")
+            # This is not shell input: unrelated or malformed lines are never executed.
+            continue
+        if match.group(1) != variable:
+            continue
+
+        rhs = match.group(2).strip()
+        if not rhs:
+            raise AlchemyEnvFileError("target_value_empty")
+        if rhs[0] in "'\"":
+            quote = rhs[0]
+            if len(rhs) < 2 or rhs[-1] != quote or quote in rhs[1:-1]:
+                raise AlchemyEnvFileError("target_value_ambiguous")
+            value = rhs[1:-1]
+            if any(ch.isspace() for ch in value) or any(ch in value for ch in "\\$`"):
+                raise AlchemyEnvFileError("target_value_ambiguous")
+        else:
+            if (any(ch.isspace() for ch in rhs) or any(ch in rhs for ch in "'\"\\$`")):
+                raise AlchemyEnvFileError("target_value_ambiguous")
+            value = rhs
+        if not value.startswith(("https://", "http://")):
+            raise AlchemyEnvFileError("target_value_invalid_scheme")
+        values.append(value)
+
+    if not values:
+        raise AlchemyEnvFileError("target_missing")
+    if len(values) != 1:
+        raise AlchemyEnvFileError("target_duplicate")
+    return values[0]
 
 
 def redact_secret_url(url: Optional[str]) -> str:
@@ -322,6 +384,7 @@ class RhRpcPool:
         config_dict: Optional[Dict[str, Any]] = None,
         pacing_db: Optional[str] = DEFAULT_PACING_DB,
         opt_in_alchemy: bool = False,
+        alchemy_env_file: Optional[str] = None,
         wait_for_cooldown: bool = False,
         max_cooldown_wait_s: float = 30.0,
     ):
@@ -346,6 +409,7 @@ class RhRpcPool:
 
         self.wait_for_cooldown = wait_for_cooldown
         self.max_cooldown_wait_s = max_cooldown_wait_s
+        self.alchemy_env_file = alchemy_env_file
 
         self.pacer = EndpointPacer(db_path=pacing_db, hard_cap_rps=self.hard_cap_rps)
 
@@ -367,6 +431,7 @@ class RhRpcPool:
             "alchemy_probe_successes": 0,
             "alchemy_probe_reasons": {},  # startup capability probe -> count
             "alchemy_probe_failures": {},  # sanitized failure category -> count
+            "alchemy_source_failures": {},  # sanitized env/config source failure -> count
         }
 
         # Check Alchemy configuration (explicit opt-in only)
@@ -376,7 +441,7 @@ class RhRpcPool:
         """Inspect environment for Alchemy ONLY if explicitly opted in.
 
         Never auto-enables based solely on env existence.
-        Never inspects arbitrary secret files.
+        Reads only a configured env variable or one explicitly designated env file.
         Gated by chainId verification; unsupported/unavailable stays UNKNOWN.
         """
         for ep in self.endpoints:
@@ -390,6 +455,14 @@ class RhRpcPool:
 
                 env_var = ep.get("env", "RPC_RH_ALCHEMY_HTTP")
                 key_url = os.environ.get(env_var, "").strip()
+                if not key_url and env_var not in os.environ:
+                    env_file = self.alchemy_env_file or ep.get("env_file")
+                    if env_file:
+                        try:
+                            key_url = read_single_env_value(env_file, env_var)
+                        except AlchemyEnvFileError as exc:
+                            failures = self.stats["alchemy_source_failures"]
+                            failures[exc.reason_code] = failures.get(exc.reason_code, 0) + 1
 
                 if not key_url:
                     ep["_resolved_url"] = None
@@ -403,10 +476,11 @@ class RhRpcPool:
                     ep["enabled"] = True
                     ep["status"] = "HEAD_VERIFIED"
                     caps = ep.setdefault("capabilities", {})
-                    # Only the methods actually probed here are enabled. UNKNOWN
-                    # strings and other truthy values never grant capabilities.
+                    # Startup verifies only chain identity and current head.
                     caps["head_state"] = True
                     caps["eth_chainId"] = True
+                    # Preserve independently verified capabilities only when
+                    # they are literal True; UNKNOWN and other values fail closed.
                     caps["archive_state"] = caps.get("archive_state") is True
                     caps["eth_call"] = caps.get("eth_call") is True
                     caps["eth_getLogs"] = caps.get("eth_getLogs") is True
@@ -470,6 +544,7 @@ class RhRpcPool:
                 return None
             result = data.get("result")
             if isinstance(result, str):
+                self.pacer.record_success(alias)
                 self.stats["alchemy_probe_successes"] += 1
                 return result
             self._record_alchemy_probe_failure(alias, f"{method}:missing_result")

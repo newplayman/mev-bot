@@ -112,6 +112,7 @@
     {
       "alias": "rh_alchemy_lastresort",
       "env": "RPC_RH_ALCHEMY_HTTP",
+      "env_file": "~/.config/mev-research/base_rpc.env",
       "tier": 2,
       "role": "last_resort",
       "priority": 100,
@@ -127,7 +128,7 @@
       },
       "support_document": "https://www.alchemy.com/docs/reference/node-supported-chains",
       "support_status": "DOCUMENTED_ROBINHOOD_MAINNET",
-      "notes": "Explicit fallback authorization is configured, but missing env keeps this disabled. Runtime requires chainId 4663 plus eth_blockNumber success. Archive state, eth_call, and getLogs remain unavailable until each capability has a real successful probe. Never scans secret files."
+      "notes": "Explicit fallback authorization is configured. An explicitly set environment variable has priority; otherwise only this designated env file and variable are parsed as plain text (never evaluated). Runtime requires chainId 4663 plus eth_blockNumber success. Archive state, eth_call, and getLogs remain unavailable unless separately verified true."
     }
   ],
   "rejected_candidates": [
