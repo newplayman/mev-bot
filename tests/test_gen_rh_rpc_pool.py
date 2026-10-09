@@ -1,0 +1,433 @@
+import datetime
+import json
+import multiprocessing
+import os
+import sqlite3
+import sys
+import time
+import urllib.error
+import uuid
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+# Ensure tools/onchain_research is on path
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools", "onchain_research"))
+
+from gen_rh_rpc_pool import (
+    ALLOWED_METHODS,
+    DEFAULT_CONFIG_PATH,
+    AllEndpointsInCooldownError,
+    EndpointPacer,
+    NoCapableEndpointError,
+    PacerError,
+    RhRpcPool,
+    redact_secret_url,
+    sanitize_exception,
+)
+
+# Dedicated external test directories (never deleted/cleaned up per safety requirements)
+EXTERNAL_TEST_BASE = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/fix1/test_runs"
+
+
+def create_dedicated_test_dir(prefix: str) -> str:
+    """Create a dedicated unique external directory without deleting existing artifacts."""
+    unique_name = f"{prefix}_{os.getpid()}_{uuid.uuid4().hex[:8]}"
+    dir_path = os.path.join(EXTERNAL_TEST_BASE, unique_name)
+    os.makedirs(dir_path, exist_ok=True)
+    return dir_path
+
+
+def test_pool_json_structure_and_chain_id():
+    """Verify rh_rpc_pool.json loads with correct RH chain ID, defaults, and no secrets."""
+    assert os.path.exists(DEFAULT_CONFIG_PATH)
+    with open(DEFAULT_CONFIG_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert data["chain_id"] == 4663
+    assert data["chain_id_hex"].lower() == "0x1237"
+    assert data["defaults"]["hard_cap_rps"] <= 5.0
+    assert data["defaults"]["default_rps"] <= 2.0
+
+    # Ensure no API keys or token strings in URLs
+    for ep in data["endpoints"]:
+        url = ep.get("url", "")
+        assert "key=" not in url.lower()
+        assert "token=" not in url.lower()
+        assert "secret=" not in url.lower()
+
+    # Ensure Alchemy has explicit opt_in=False and status UNKNOWN
+    alchemy = next(ep for ep in data["endpoints"] if ep.get("tier") == 2)
+    assert alchemy.get("opt_in") is False
+    assert alchemy.get("status") == "UNKNOWN"
+    assert "key_file_ref" not in alchemy
+
+
+def test_method_allowlist():
+    """Verify method allowlist accepts safe read-only methods and rejects non-whitelisted."""
+    pool = RhRpcPool(pacing_db=None)
+
+    for method in ["eth_blockNumber", "eth_call", "eth_getCode", "eth_getLogs", "eth_chainId"]:
+        assert pool.is_method_allowed(method) is True
+
+    disallowed = ["eth_sendRawTransaction", "personal_sign", "debug_traceTransaction", "admin_nodeInfo"]
+    for method in disallowed:
+        assert pool.is_method_allowed(method) is False
+        with pytest.raises(ValueError, match="not in allowed read-only RPC methods"):
+            pool.request(method)
+
+
+def test_capability_filtering_and_priority():
+    """Verify routing matches capabilities (archive vs head vs log span) and priority."""
+    pool = RhRpcPool(pacing_db=None)
+
+    # 1. Historical request must filter to archive-capable endpoints (Pocket, dRPC)
+    capable_hist, active_hist = pool.get_candidate_endpoints("eth_call", block_param=hex(83000000))
+    hist_aliases = [ep["alias"] for ep in active_hist]
+    assert "rh_pocket" in hist_aliases
+    assert "rh_drpc" in hist_aliases
+    assert "rh_official" not in hist_aliases
+    assert "rh_blxr" not in hist_aliases
+    assert hist_aliases.index("rh_pocket") < hist_aliases.index("rh_drpc")
+
+    # 2. Latest head request allows official and blxr
+    capable_head, active_head = pool.get_candidate_endpoints("eth_blockNumber")
+    head_aliases = [ep["alias"] for ep in active_head]
+    assert "rh_pocket" in head_aliases
+    assert "rh_drpc" in head_aliases
+    assert "rh_official" in head_aliases
+    assert "rh_blxr" in head_aliases
+    # Research priority: non-official before official
+    assert head_aliases.index("rh_pocket") < head_aliases.index("rh_official")
+    assert head_aliases.index("rh_drpc") < head_aliases.index("rh_official")
+
+    # 3. Log span of 500 blocks filters out dRPC (free limit <= 100) and blxr (no getLogs)
+    capable_logs, active_logs = pool.get_candidate_endpoints("eth_getLogs", span_blocks=500)
+    log_aliases = [ep["alias"] for ep in active_logs]
+    assert "rh_pocket" in log_aliases
+    assert "rh_official" in log_aliases
+    assert "rh_drpc" not in log_aliases
+    assert "rh_blxr" not in log_aliases
+
+
+def test_no_capable_endpoint_raises_without_rpc():
+    """Verify request raises NoCapableEndpointError immediately if capabilities mismatch."""
+    pool = RhRpcPool(pacing_db=None)
+
+    # Disable pocket and drpc, leaving only head-only endpoints (official, blxr)
+    for ep in pool.endpoints:
+        if ep["alias"] in ("rh_pocket", "rh_drpc"):
+            ep["enabled"] = False
+
+    # Historical call should raise NoCapableEndpointError without attempting any RPC
+    with patch("urllib.request.urlopen") as mock_url:
+        with pytest.raises(NoCapableEndpointError, match="archive_state or getLogs span mismatch"):
+            pool.request("eth_call", block_param=hex(83000000))
+        assert mock_url.call_count == 0
+
+
+def test_all_endpoints_in_cooldown_raises_or_waits():
+    """Verify pool raises AllEndpointsInCooldownError or waits if configured."""
+    pool = RhRpcPool(pacing_db=None, wait_for_cooldown=False)
+
+    # Put all endpoints in cooldown
+    future_time = time.time() + 15.0
+    for ep in pool.endpoints:
+        pool.pacer._in_process_cooldown[ep["alias"]] = future_time
+
+    with patch("urllib.request.urlopen") as mock_url:
+        with pytest.raises(AllEndpointsInCooldownError, match="currently in cooldown"):
+            pool.request("eth_blockNumber")
+        assert mock_url.call_count == 0
+
+    # With wait_for_cooldown=True and short wait, it waits and succeeds
+    pool_wait = RhRpcPool(pacing_db=None, wait_for_cooldown=True, max_cooldown_wait_s=2.0)
+    now = time.time()
+    for ep in pool_wait.endpoints:
+        pool_wait.pacer._in_process_cooldown[ep["alias"]] = now + 0.15
+
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = b'{"jsonrpc": "2.0", "id": 1, "result": "0x502d000"}'
+    mock_resp.__enter__.return_value = mock_resp
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        t0 = time.time()
+        res = pool_wait.request("eth_blockNumber")
+        elapsed = time.time() - t0
+        assert elapsed >= 0.14
+        assert res["result"] == "0x502d000"
+
+
+def _worker_pace(db_path: str, alias: str, target_rps: float, result_queue: multiprocessing.Queue):
+    """Subprocess worker function for multiprocess pacing test."""
+    pacer = EndpointPacer(db_path=db_path, hard_cap_rps=5.0)
+    scheduled_ts = pacer.wait_and_mark(alias, target_rps)
+    actual_ts = time.time()
+    result_queue.put((scheduled_ts, actual_ts))
+
+
+def test_multiprocess_actual_spacing():
+    """Verify that multiple processes sharing SQLite DB strictly enforce global request gap."""
+    test_dir = create_dedicated_test_dir("multiprocess_spacing")
+    db_path = os.path.join(test_dir, "shared_pacer.db")
+
+    alias = "shared_multiprocess_endpoint"
+    target_rps = 4.0  # gap = 0.25s
+    num_processes = 4
+
+    q = multiprocessing.Queue()
+    processes = []
+    for _ in range(num_processes):
+        p = multiprocessing.Process(target=_worker_pace, args=(db_path, alias, target_rps, q))
+        processes.append(p)
+
+    # Launch all concurrently
+    for p in processes:
+        p.start()
+
+    for p in processes:
+        p.join(timeout=10.0)
+
+    results = [q.get(timeout=5.0) for _ in range(num_processes)]
+
+    assert len(results) == num_processes, f"Expected {num_processes} results, got {len(results)}"
+    assert all(p.exitcode == 0 for p in processes)
+
+    # Check actual inter-process handoff times, not only reserved timestamps.
+    results.sort(key=lambda x: x[1])
+
+    # Check spacing between consecutive executions
+    expected_gap = 1.0 / target_rps  # 0.25s
+    for i in range(len(results) - 1):
+        diff = results[i + 1][1] - results[i][1]
+        # Should be at least expected_gap (allowing small floating point epsilon)
+        assert diff >= expected_gap - 0.03, f"Gap between process {i} and {i+1} was {diff:.4f}s < {expected_gap}s"
+
+
+def test_forced_db_lock_failure_fail_closed():
+    """Verify pacer fails closed with PacerError when SQLite lock cannot be acquired."""
+    test_dir = create_dedicated_test_dir("lock_failure")
+    db_path = os.path.join(test_dir, "locked_pacer.db")
+
+    # Initialize pacer with very short timeout
+    pacer = EndpointPacer(db_path=db_path, hard_cap_rps=5.0, timeout_s=0.2)
+
+    # In a separate connection, hold an exclusive transaction lock
+    blocker_conn = sqlite3.connect(db_path)
+    blocker_conn.isolation_level = None
+    blocker_conn.execute("BEGIN EXCLUSIVE")
+
+    try:
+        # Pacer must fail closed by raising PacerError, NOT fall back to in-process memory
+        with pytest.raises(PacerError, match="fail-closed"):
+            pacer.wait_and_mark("test_endpoint", target_rps=2.0)
+    finally:
+        blocker_conn.execute("ROLLBACK")
+        blocker_conn.close()
+
+
+def _worker_record_429(db_path: str, alias: str, result_queue: multiprocessing.Queue):
+    """Subprocess worker that triggers a 429 on the shared SQLite database."""
+    pacer = EndpointPacer(db_path=db_path, timeout_s=5.0)
+    until = pacer.record_cooldown(alias, base_s=5.0, multiplier=2.0, is_429=True)
+    result_queue.put(until)
+
+
+def _worker_record_cooldowns(db_path: str, aliases: list, result_queue: multiprocessing.Queue):
+    """Subprocess that records shared cooldowns after a caller selected candidates."""
+    pacer = EndpointPacer(db_path=db_path, timeout_s=5.0)
+    expirations = [pacer.record_cooldown(alias, is_429=True) for alias in aliases]
+    result_queue.put(max(expirations))
+
+
+def test_cross_process_cooldown_during_pacing_prevents_rpc():
+    """A candidate cooled by another process during pacing must not reach urlopen."""
+    test_dir = create_dedicated_test_dir("cooldown_during_pacing")
+    db_path = os.path.join(test_dir, "shared_cooldown.db")
+    pool = RhRpcPool(pacing_db=db_path)
+    _, initial_candidates = pool.get_candidate_endpoints("eth_blockNumber")
+    assert initial_candidates
+
+    original_wait = pool.pacer.wait_and_mark
+    race_started = False
+
+    def wait_after_cross_process_cooldown(alias: str, target_rps: float):
+        nonlocal race_started
+        if not race_started:
+            race_started = True
+            q = multiprocessing.Queue()
+            aliases = [ep["alias"] for ep in pool.endpoints if ep.get("enabled", True)]
+            worker = multiprocessing.Process(
+                target=_worker_record_cooldowns, args=(db_path, aliases, q)
+            )
+            worker.start()
+            worker.join(timeout=10.0)
+            assert worker.exitcode == 0
+            assert q.get(timeout=5.0) > time.time()
+        return original_wait(alias, target_rps)
+
+    pool.pacer.wait_and_mark = wait_after_cross_process_cooldown
+    with patch("urllib.request.urlopen") as mock_url:
+        with pytest.raises(AllEndpointsInCooldownError, match="entered cooldown before request"):
+            pool.request("eth_blockNumber")
+        assert mock_url.call_count == 0
+
+
+def test_cross_process_429_exponential_progression():
+    """Verify 429 exponential cooldown increases consecutively across distinct processes."""
+    test_dir = create_dedicated_test_dir("cooldown_progression")
+    db_path = os.path.join(test_dir, "cooldown_shared.db")
+
+    alias = "shared_429_endpoint"
+    q = multiprocessing.Queue()
+
+    # Step 1: Process 1 encounters 429 (error count 1 -> backoff = max(5 * 2^0, 10.0) = 10s)
+    p1 = multiprocessing.Process(target=_worker_record_429, args=(db_path, alias, q))
+    p1.start()
+    p1.join(timeout=5.0)
+    until_1 = q.get()
+
+    # Step 2: Process 2 encounters 429 (error count 2 -> backoff = max(5 * 2^1, 10.0) = 10s or 20s if multiplier applies)
+    p2 = multiprocessing.Process(target=_worker_record_429, args=(db_path, alias, q))
+    p2.start()
+    p2.join(timeout=5.0)
+    until_2 = q.get()
+
+    # Step 3: Process 3 encounters 429 (error count 3 -> backoff = 5 * 2^2 = 20s or 40s)
+    p3 = multiprocessing.Process(target=_worker_record_429, args=(db_path, alias, q))
+    p3.start()
+    p3.join(timeout=5.0)
+    until_3 = q.get()
+
+    # Verify consecutive error count and increasing cooldown duration across processes
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT consecutive_errors FROM endpoint_state WHERE alias = ?", (alias,))
+        err_count = cursor.fetchone()[0]
+        assert err_count == 3
+
+    assert until_2 > until_1
+    assert until_3 > until_2
+
+
+def test_secret_url_failure_sanitization():
+    """Verify secret URLs and credentials are never exposed in exceptions, stats, or logs."""
+    secret_key = "SECRET_KEY_NEVER_LEAK_12345"
+    secret_url = f"https://rpc.example.com/v2/{secret_key}?apiKey=TOP_SECRET_TOKEN_999"
+
+    # 1. URL redaction utility
+    redacted = redact_secret_url(secret_url)
+    assert secret_key not in redacted
+    assert "TOP_SECRET_TOKEN_999" not in redacted
+    assert "<REDACTED>" in redacted
+
+    # 2. Pool execution failure with secret URL
+    config = {
+        "chain_id": 4663,
+        "defaults": {"hard_cap_rps": 5.0, "default_rps": 2.0},
+        "endpoints": [
+            {
+                "alias": "secret_ep",
+                "url": secret_url,
+                "tier": 0,
+                "priority": 1,
+                "enabled": True,
+                "capabilities": {"head_state": True},
+            }
+        ],
+    }
+
+    pool = RhRpcPool(config_dict=config, pacing_db=None)
+
+    def mock_urlopen_secret(req, timeout=10.0):
+        # Simulate URLError containing the full URL
+        raise urllib.error.URLError(f"Connection refused to {secret_url}")
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen_secret):
+        with pytest.raises(RuntimeError) as exc_info:
+            pool.request("eth_blockNumber")
+
+        err_str = str(exc_info.value)
+        assert secret_key not in err_str
+        assert "TOP_SECRET_TOKEN_999" not in err_str
+        assert "secret_ep" in err_str
+
+    # 3. Verify stats do not contain secrets
+    for reason in pool.stats["fallback_reasons"]:
+        assert secret_key not in reason
+
+    # Provider JSON errors can echo the credential URL too; expose only code/alias.
+    provider_message = f"request to {secret_url} failed"
+    mock_error_resp = MagicMock()
+    mock_error_resp.read.return_value = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {"code": -32000, "message": provider_message},
+    }).encode("utf-8")
+    mock_error_resp.__enter__.return_value = mock_error_resp
+    pool.pacer._in_process_cooldown.clear()
+    with patch("urllib.request.urlopen", return_value=mock_error_resp):
+        with pytest.raises(RuntimeError) as provider_exc:
+            pool.request("eth_blockNumber")
+    assert secret_key not in str(provider_exc.value)
+    assert "TOP_SECRET_TOKEN_999" not in str(provider_exc.value)
+    assert "-32000" in str(provider_exc.value)
+
+    # Malformed provider error codes are not trusted as output text either.
+    mock_error_resp.read.return_value = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {"code": secret_url, "message": provider_message},
+    }).encode("utf-8")
+    pool.pacer._in_process_cooldown.clear()
+    with patch("urllib.request.urlopen", return_value=mock_error_resp):
+        with pytest.raises(RuntimeError) as malformed_code_exc:
+            pool.request("eth_blockNumber")
+    assert secret_key not in str(malformed_code_exc.value)
+    assert "TOP_SECRET_TOKEN_999" not in str(malformed_code_exc.value)
+
+
+def test_alchemy_opt_in_and_unsupported_chain_gating():
+    """Verify Alchemy endpoint requires explicit opt-in and chainId verification."""
+    # Case A: Env var is set, but opt_in is False (default) -> must stay UNKNOWN and disabled
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        pool = RhRpcPool(pacing_db=None, opt_in_alchemy=False)
+        alchemy_ep = next(ep for ep in pool.endpoints if ep.get("tier") == 2)
+        assert alchemy_ep.get("enabled") is False
+        assert alchemy_ep.get("status") == "UNKNOWN"
+
+    # Case B: opt_in is True, but endpoint returns unsupported chain (e.g. Ethereum 0x1) -> must NOT enable
+    mock_wrong_chain_resp = MagicMock()
+    mock_wrong_chain_resp.read.return_value = b'{"jsonrpc": "2.0", "id": 1, "result": "0x1"}'
+    mock_wrong_chain_resp.__enter__.return_value = mock_wrong_chain_resp
+
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        with patch("urllib.request.urlopen", return_value=mock_wrong_chain_resp):
+            pool_optin = RhRpcPool(pacing_db=None, opt_in_alchemy=True)
+            alchemy_ep = next(ep for ep in pool_optin.endpoints if ep.get("tier") == 2)
+            assert alchemy_ep.get("enabled") is False
+            assert alchemy_ep.get("status") == "UNKNOWN"
+
+    # Case C: opt_in is True, endpoint returns correct chain 0x1237 -> verified and enabled
+    mock_right_chain_resp = MagicMock()
+    mock_right_chain_resp.read.return_value = b'{"jsonrpc": "2.0", "id": 1, "result": "0x1237"}'
+    mock_right_chain_resp.__enter__.return_value = mock_right_chain_resp
+
+    with patch.dict(os.environ, {"RPC_RH_ALCHEMY_HTTP": "https://example.com/mock-alchemy"}):
+        with patch("urllib.request.urlopen", return_value=mock_right_chain_resp):
+            pool_verified = RhRpcPool(pacing_db=None, opt_in_alchemy=True)
+            alchemy_ep = next(ep for ep in pool_verified.endpoints if ep.get("tier") == 2)
+            assert alchemy_ep.get("enabled") is True
+            assert alchemy_ep.get("status") == "VERIFIED"
+
+
+def test_bounded_live_smoke():
+    """Fast bounded live smoke test against live public RH endpoints."""
+    pool = RhRpcPool(pacing_db=None)
+    res = pool.request("eth_chainId")
+    assert res.get("result") == "0x1237"
+
+    bn_res = pool.request("eth_blockNumber")
+    bn = int(bn_res["result"], 16)
+    assert bn > 80_000_000
