@@ -2,16 +2,17 @@
 bot/slow_arb/attribution.py -- Opportunity Lifecycle Tracking and Attribution.
 
 Classifies why an arbitrage opportunity closed:
-- TAKEN_BY_OTHER: An on-chain swap event occurred in the pool, consumed the spread.
-- EXPIRED_NATURALLY: Spread dissipated due to external quote shift or block progression without competitor swap.
+- TAKEN_BY_OTHER: An on-chain swap event occurred in the pool, consumed the spread (requires receipt/log evidence).
 - UNKNOWN: Inconclusive state, missing block logs, or unresolvable RPC failure.
+           Strictly assigned when no logs/receipts are present, even if quote turned negative.
+- EXPIRED_NATURALLY: Only when exhaustive block receipts/logs confirm zero pool swap activity.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class AttributionVerdict(str, Enum):
@@ -31,6 +32,8 @@ class OpportunityTracker:
     first_seen_block: int
     last_positive_block: int
     consecutive_positive_blocks: int = 1
+    duplicate_block_samples: int = 0
+    coverage_gaps: List[Tuple[int, int]] = field(default_factory=list)
     peak_gross_profit_usd: float = 0.0
     peak_net_profit_usd: float = 0.0
     recommended_size_usd: float = 0.0
@@ -46,10 +49,17 @@ class OpportunityTracker:
         net_profit_usd: float,
         size_usd: float,
     ) -> None:
-        if block_number == self.last_positive_block + 1:
+        if block_number == self.last_positive_block:
+            # Duplicate block sampled in successive poll loops -- do NOT increment consecutive count
+            self.duplicate_block_samples += 1
+        elif block_number == self.last_positive_block + 1:
+            # Exactly consecutive block
             self.consecutive_positive_blocks += 1
         elif block_number > self.last_positive_block + 1:
-            # Gap in detection
+            # Gap in detection: missing blocks between last_positive and current
+            gap_range = (self.last_positive_block + 1, block_number - 1)
+            self.coverage_gaps.append(gap_range)
+            # Reset consecutive count back to 1
             self.consecutive_positive_blocks = 1
 
         self.last_positive_block = block_number
@@ -63,12 +73,18 @@ class OpportunityTracker:
         self,
         current_block: int,
         pool_events_in_gap: List[Dict[str, Any]],
-        has_negative_quote: bool,
+        has_negative_quote: bool = False,
+        exhaustive_receipts_checked: bool = False,
     ) -> AttributionVerdict:
-        """Determines the cause of opportunity disappearance."""
+        """
+        Determines the cause of opportunity disappearance.
+        STRICT RULE: In the absence of receipt/log/pool event evidence,
+        verdict MUST be UNKNOWN. Do not assume EXPIRED_NATURALLY simply because
+        quote turned negative.
+        """
         self.verdict_block = current_block
 
-        # Check for swap events in either pool
+        # Check for verified swap events in either pool
         competitor_swaps = [
             ev for ev in pool_events_in_gap
             if ev.get("is_swap", False) and ev.get("pool") in (self.pool_a, self.pool_b)
@@ -82,15 +98,19 @@ class OpportunityTracker:
                 f"Competitor swap detected at block {current_block} "
                 f"in pools [{self.pool_a[:10]}/{self.pool_b[:10]}]. Tx: {tx_hashes}"
             )
-        elif has_negative_quote:
+        elif exhaustive_receipts_checked and has_negative_quote:
+            # Only when exhaustive logs confirm NO swap took place in the block interval
             self.verdict = AttributionVerdict.EXPIRED_NATURALLY
             self.attribution_reason = (
-                f"Opportunity dissipated naturally without pool swap at block {current_block}."
+                f"Exhaustive receipts verified: zero pool swaps in gap, "
+                f"quote dissipated naturally at block {current_block}."
             )
         else:
+            # Default when no receipt / log / pool event evidence is provided
             self.verdict = AttributionVerdict.UNKNOWN
             self.attribution_reason = (
-                f"Inconclusive data or RPC gap at block {current_block}; cannot attribute conclusively."
+                f"UNKNOWN: No on-chain swap receipt or event logs observed at block {current_block}; "
+                f"cannot distinguish competitor swap from natural dissipation without eth_getLogs."
             )
 
         return self.verdict
@@ -105,6 +125,8 @@ class OpportunityTracker:
             "first_seen_block": self.first_seen_block,
             "last_positive_block": self.last_positive_block,
             "consecutive_positive_blocks": self.consecutive_positive_blocks,
+            "duplicate_block_samples": self.duplicate_block_samples,
+            "coverage_gaps": self.coverage_gaps,
             "peak_gross_profit_usd": self.peak_gross_profit_usd,
             "peak_net_profit_usd": self.peak_net_profit_usd,
             "recommended_size_usd": self.recommended_size_usd,

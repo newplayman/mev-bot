@@ -1,17 +1,26 @@
 {
   "source_classified_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T9/b_classified.json",
+  "source_manifest_hashes": {
+    "b_classified.json": "10bd98da185a924a77488821e0c1b635c953af37925ffbad4bd0271c32df2f88",
+    "pool_meta.json": "b71b91b58660a8defe45825a0a8da7e9bb5796e52fcb2ef49251297bf8813f7a",
+    "b_raw.jsonl": "4c76dffa6e78a412934a5e49721e6d4e7a3c69fea595a7b4fe6b2e32c9e13612",
+    "b_raw2.jsonl": "547cb417bde1981b67350f459d843a1c25b05955b63eb8ad7393ef450d9ed9e6",
+    "b_raw3.jsonl": "cdeec516679af1d83867bba999a7a082d97e278e2cbfbb645b6fb33c5490955f"
+  },
   "total_analyzed_clusters": 70,
   "excluded_tax_artifact_count": 16,
   "excluded_stale_or_bad_count": 17,
   "included_real_count": 37,
   "insufficient_evidence_cache_only_count": 5,
   "confirmed_evidence_count": 32,
+  "executable_eligible_count": 31,
   "entries": [
     {
       "rank": 4,
       "cid": "census_p3as1:0x1f00bab0dfb60102287e2508b7d41a0a97a9dec2c9317bc9c81a4fb91a731be3|0xd8235f1e02fe382e7a62e2e9ac29aa4b7a2b627a|81835852",
       "token_symbol": "Liluni",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4a6eec8a30b49d289b9fc865fd374b4d61eab8fb",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x1f00bab0dfb60102287e2508b7d41a0a97a9dec2c9317bc9c81a4fb91a731be3",
@@ -22,23 +31,25 @@
       "pool_a_meta": {
         "pool": "0x1f00bab0dfb60102287e2508b7d41a0a97a9dec2c9317bc9c81a4fb91a731be3",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x4a6eec8a30b49d289b9fc865fd374b4d61eab8fb",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x4a6eec8a30b49d289b9fc865fd374b4d61eab8fb",
+        "native0": true,
+        "native1": false,
         "fee": 3000,
         "ts": 60,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
       "pool_b_meta": {
         "pool": "0xd8235f1e02fe382e7a62e2e9ac29aa4b7a2b627a",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4a6eec8a30b49d289b9fc865fd374b4d61eab8fb",
         "fee": 10000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 8.788203924774846,
       "t9_best_net_usd": 11.22650102177923,
       "persistence_blocks": 3,
@@ -46,9 +57,10 @@
       "tax_evidence_status": "INSUFFICIENT_EVIDENCE",
       "tax_evidence_note": "OK_CACHE_ONLY: transfer probe balance-slot not found; verified only in engine cache",
       "is_cache_only": true,
-      "amounts_tested": [
-        24.95608016984463,
-        199.64864135875703
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        18520414020710300,
+        37040828041420600
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK_CACHE_ONLY(\u63a2\u9488slot\u672a\u627e\u5230\uff0c\u4ec5\u5f15\u64ce\u7a0e\u7f13\u5b58OK)"
     },
@@ -57,6 +69,7 @@
       "cid": "census_p3as3:0x008d840b94c02cd33de9346fff07e2d810789791|0x93cc54eb4e1928e841cb8b2e488bd82e8d97d56e0aab16cf078ef71c576dcded|82116123",
       "token_symbol": "musebook",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x008d840b94c02cd33de9346fff07e2d810789791",
@@ -67,7 +80,6 @@
       "pool_a_meta": {
         "pool": "0x008d840b94c02cd33de9346fff07e2d810789791",
         "venue": "v3",
-        "factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
         "fee": 2210
@@ -75,15 +87,18 @@
       "pool_b_meta": {
         "pool": "0x93cc54eb4e1928e841cb8b2e488bd82e8d97d56e0aab16cf078ef71c576dcded",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0x91a2dae9699f0b82540b5886b0d8759c22820ba3",
+        "native0": false,
+        "native1": false,
         "fee": 7500,
         "ts": 75,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 2.956370174247036,
       "t9_best_net_usd": 2.954364174247036,
       "persistence_blocks": 3,
@@ -91,9 +106,10 @@
       "tax_evidence_status": "INSUFFICIENT_EVIDENCE",
       "tax_evidence_note": "OK_CACHE_ONLY: transfer probe balance-slot not found; verified only in engine cache",
       "is_cache_only": true,
-      "amounts_tested": [
-        25.0,
-        100.0
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        100000000,
+        25000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK_CACHE_ONLY(\u63a2\u9488slot\u672a\u627e\u5230\uff0c\u4ec5\u5f15\u64ce\u7a0e\u7f13\u5b58OK)"
     },
@@ -102,6 +118,7 @@
       "cid": "census_p3as3:0x2a1187f5144f81c3e15d98157e6741ffc74cb183|0xcad2c1fbcd29985d991eedd54a32622ad42b306dbcbae257e5d86b2d16dd96bb|81998415",
       "token_symbol": "wtFGI",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x685dfd386968b58d895f934485820c479c79a8bb",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x2a1187f5144f81c3e15d98157e6741ffc74cb183",
@@ -112,7 +129,6 @@
       "pool_a_meta": {
         "pool": "0x2a1187f5144f81c3e15d98157e6741ffc74cb183",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0x685dfd386968b58d895f934485820c479c79a8bb",
         "fee": 3000
@@ -120,15 +136,18 @@
       "pool_b_meta": {
         "pool": "0xcad2c1fbcd29985d991eedd54a32622ad42b306dbcbae257e5d86b2d16dd96bb",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0x685dfd386968b58d895f934485820c479c79a8bb",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0x685dfd386968b58d895f934485820c479c79a8bb",
+        "native0": false,
+        "native1": false,
         "fee": 31000,
         "ts": 310,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 1.5178233383395987,
       "t9_best_net_usd": 1.5178233383395987,
       "persistence_blocks": 5,
@@ -136,9 +155,9 @@
       "tax_evidence_status": "INSUFFICIENT_EVIDENCE",
       "tax_evidence_note": "OK_CACHE_ONLY: transfer probe balance-slot not found; verified only in engine cache",
       "is_cache_only": true,
-      "amounts_tested": [
-        100.0,
-        100.0
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        100000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK_CACHE_ONLY(\u63a2\u9488slot\u672a\u627e\u5230\uff0c\u4ec5\u5f15\u64ce\u7a0e\u7f13\u5b58OK)"
     },
@@ -147,6 +166,7 @@
       "cid": "census_p3as1:0xd42a491087a15e5afd51feb3606066cc152d2b09|0x1b619a121d6c5bfd10d149e7246da3c838a66b48|81770544",
       "token_symbol": "CASHCAT",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
@@ -157,7 +177,6 @@
       "pool_a_meta": {
         "pool": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
         "t1": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "fee": 3000
@@ -165,11 +184,12 @@
       "pool_b_meta": {
         "pool": "0x1b619a121d6c5bfd10d149e7246da3c838a66b48",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
         "t1": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 1.381268988052769,
       "t9_best_net_usd": 1.375640730793241,
       "persistence_blocks": 3,
@@ -177,9 +197,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        149.40004974507374,
-        298.8000994901475
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        55436405820992896,
+        110872811641985792
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -188,6 +209,7 @@
       "cid": "census_p3as2:0x38453c115607463ac284820ce959831042f3df4e|0xabe817af4fe3420152ab1464a45dc971e7eaaeae|81943572",
       "token_symbol": "SPY",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x38453c115607463ac284820ce959831042f3df4e",
@@ -198,7 +220,6 @@
       "pool_a_meta": {
         "pool": "0x38453c115607463ac284820ce959831042f3df4e",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 100
@@ -206,11 +227,12 @@
       "pool_b_meta": {
         "pool": "0xabe817af4fe3420152ab1464a45dc971e7eaaeae",
         "venue": "v3",
-        "factory": "0xece6ecd61177336ea6fb9b17937ac439d85ee20b",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 50
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 1.2864465803357106,
       "t9_best_net_usd": 1.3982905803357106,
       "persistence_blocks": 3,
@@ -218,9 +240,11 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        500.0,
-        2000.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        1000000000,
+        500000000,
+        2000000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -229,6 +253,7 @@
       "cid": "census_p3as4:0xd29893ffac8b29ec4db2cfe0cdb3fe1377c028ff|0x9015929ae7cd72f0ded1d11b4b0723e1dea3b34aa77bb80f29d7e1d021ddb3be|82229492",
       "token_symbol": "Index",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xd29893ffac8b29ec4db2cfe0cdb3fe1377c028ff",
@@ -239,7 +264,6 @@
       "pool_a_meta": {
         "pool": "0xd29893ffac8b29ec4db2cfe0cdb3fe1377c028ff",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
         "fee": 10000
@@ -247,15 +271,18 @@
       "pool_b_meta": {
         "pool": "0x9015929ae7cd72f0ded1d11b4b0723e1dea3b34aa77bb80f29d7e1d021ddb3be",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x56910d4409f3a0c78c64dd8d0545ff0705389870",
+        "native0": true,
+        "native1": false,
         "fee": 375,
         "ts": 4,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.6640341477399809,
       "t9_best_net_usd": 0.6966733169441848,
       "persistence_blocks": 3,
@@ -263,9 +290,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        50.04261368441694,
-        50.04261368441694
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        19113052784361864,
+        38226105568723728
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -274,6 +302,7 @@
       "cid": "census_p3as2:0x3e1afde90341f843c941ff4077d915bde3008c7e|0xddcbba3666f578e3f09516f21ff85bfee859ab5e|81944479",
       "token_symbol": "SPY",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x3e1afde90341f843c941ff4077d915bde3008c7e",
@@ -284,7 +313,6 @@
       "pool_a_meta": {
         "pool": "0x3e1afde90341f843c941ff4077d915bde3008c7e",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "fee": 100
@@ -292,11 +320,12 @@
       "pool_b_meta": {
         "pool": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "fee": 500
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.6325802698846692,
       "t9_best_net_usd": 0.6329034594322117,
       "persistence_blocks": 3,
@@ -304,9 +333,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        1000.4910192443057,
-        1000.4910192443057
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        185533019171525344,
+        371066038343050688
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -315,6 +345,7 @@
       "cid": "census_p3as6:0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df|0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995|82474955",
       "token_symbol": "AI",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
@@ -325,7 +356,6 @@
       "pool_a_meta": {
         "pool": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
         "venue": "v3",
-        "factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3",
         "t0": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 2010
@@ -333,15 +363,18 @@
       "pool_b_meta": {
         "pool": "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
-        "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency0": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "currency1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "native0": false,
+        "native1": false,
         "fee": 2300,
         "ts": 23,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.5574568548104337,
       "t9_best_net_usd": 0.6947338548104337,
       "persistence_blocks": 3,
@@ -349,9 +382,11 @@
       "tax_evidence_status": "INSUFFICIENT_EVIDENCE",
       "tax_evidence_note": "OK_CACHE_ONLY: transfer probe balance-slot not found; verified only in engine cache",
       "is_cache_only": true,
-      "amounts_tested": [
-        12.5,
-        50.0
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        25000000,
+        12500000,
+        50000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK_CACHE_ONLY(\u63a2\u9488slot\u672a\u627e\u5230\uff0c\u4ec5\u5f15\u64ce\u7a0e\u7f13\u5b58OK)"
     },
@@ -360,6 +395,7 @@
       "cid": "census_p3as6:0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e|0x39910df82a4009ea98d01e9df0b9f1b5b01583cc62ea5889c6c8a8e41fbef470|82492635",
       "token_symbol": "SPCX",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e",
@@ -370,7 +406,6 @@
       "pool_a_meta": {
         "pool": "0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
         "fee": 500
@@ -378,15 +413,18 @@
       "pool_b_meta": {
         "pool": "0x39910df82a4009ea98d01e9df0b9f1b5b01583cc62ea5889c6c8a8e41fbef470",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+        "native0": true,
+        "native1": false,
         "fee": 10000,
         "ts": 200,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.485065325555937,
       "t9_best_net_usd": 0.7677621559926218,
       "persistence_blocks": 6,
@@ -394,9 +432,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        601.2369981914098,
-        601.2369981914098
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        58603706260782568,
+        117207412521565136
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -405,6 +444,7 @@
       "cid": "census_p3as5:0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3|0x3fc401b25334a14afc1834851eb157fcaf9263b6|82389989",
       "token_symbol": "ZZZ",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3",
@@ -415,23 +455,25 @@
       "pool_a_meta": {
         "pool": "0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+        "native0": false,
+        "native1": false,
         "fee": 6940,
         "ts": 69,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
       "pool_b_meta": {
         "pool": "0x3fc401b25334a14afc1834851eb157fcaf9263b6",
         "venue": "v3",
-        "factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
         "fee": 2330
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.44733514237917404,
       "t9_best_net_usd": 0.44355014237917406,
       "persistence_blocks": 3,
@@ -439,9 +481,9 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        25.0,
-        25.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        25000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -450,6 +492,7 @@
       "cid": "census_p3as2:0x40521592c1698c730b85f2e0f3c1a59b33ae2f98|0xea9f200e13055b82f175f44f592c4c13dd8c9d9320a66487d3c5cd90d68550ef|81863912",
       "token_symbol": "ORBIO",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
@@ -460,7 +503,6 @@
       "pool_a_meta": {
         "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
         "fee": 2500
@@ -468,15 +510,18 @@
       "pool_b_meta": {
         "pool": "0xea9f200e13055b82f175f44f592c4c13dd8c9d9320a66487d3c5cd90d68550ef",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+        "native0": false,
+        "native1": false,
         "fee": 8000,
         "ts": 80,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.4454901752864899,
       "t9_best_net_usd": 0.4454901752864899,
       "persistence_blocks": 5,
@@ -484,9 +529,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        75.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000,
+        75000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -495,6 +541,7 @@
       "cid": "census_p3as2:0x647d6b700c120398dbbff556abce98c35c192e77|0xb35bad578b6a8396f54c2aadc78d8b08461d5597cccaef02618cbbfad32f68b4|81897580",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x647d6b700c120398dbbff556abce98c35c192e77",
@@ -505,7 +552,6 @@
       "pool_a_meta": {
         "pool": "0x647d6b700c120398dbbff556abce98c35c192e77",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
         "fee": 3000
@@ -513,15 +559,18 @@
       "pool_b_meta": {
         "pool": "0xb35bad578b6a8396f54c2aadc78d8b08461d5597cccaef02618cbbfad32f68b4",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0xc60ba256b44334a0cd2c7242e98b88f031abb006",
+        "native0": true,
+        "native1": false,
         "fee": 50000,
         "ts": 500,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.44351418387545805,
       "t9_best_net_usd": 0.4443366391155779,
       "persistence_blocks": 4,
@@ -529,9 +578,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        100.17525154398102,
-        100.17525154398102
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        18576695350309200,
+        37153390700618400
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -540,6 +590,7 @@
       "cid": "census_p3as3:0xd78480cafef722d75519e13b9f516e5704d0d659|0x4c84f2cf264d561b8441c14ec2306e1bcea6cfba|82104952",
       "token_symbol": "AI",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xd78480cafef722d75519e13b9f516e5704d0d659",
@@ -550,7 +601,6 @@
       "pool_a_meta": {
         "pool": "0xd78480cafef722d75519e13b9f516e5704d0d659",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
         "fee": 3000
@@ -558,12 +608,14 @@
       "pool_b_meta": {
         "pool": "0x4c84f2cf264d561b8441c14ec2306e1bcea6cfba",
         "venue": "v2",
-        "factory": "0xc802a440559cee8a66e2023403d34be9084a720e",
+        "fee_bps": 30,
+        "fee_source": "ASSUMED30",
+        "has_verified_fee": false,
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
-        "feeBps": 30,
-        "fee_src": "ASSUMED30"
+        "t1": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18"
       },
+      "can_quote": false,
+      "quote_block_reason": "PoolB (V2) has unverified fee source: ASSUMED30",
       "t9_theoretical_usd": 0.40935647860387475,
       "t9_best_net_usd": 0.3258912305411777,
       "persistence_blocks": 4,
@@ -571,9 +623,10 @@
       "tax_evidence_status": "INSUFFICIENT_EVIDENCE",
       "tax_evidence_note": "OK_CACHE_ONLY: transfer probe balance-slot not found; verified only in engine cache",
       "is_cache_only": true,
-      "amounts_tested": [
-        12.222937820772469,
-        24.445875641544937
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        4670384674941672,
+        9340769349883344
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK_CACHE_ONLY(\u63a2\u9488slot\u672a\u627e\u5230\uff0c\u4ec5\u5f15\u64ce\u7a0e\u7f13\u5b58OK)"
     },
@@ -582,6 +635,7 @@
       "cid": "census_p3as6:0xe2b46c905e12ab8e2f864e4821a4325884c1b126|0x0a0675689c2ad2a3ade86539bcbd27b6c0764e9d|82508772",
       "token_symbol": "GME",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
@@ -592,7 +646,6 @@
       "pool_a_meta": {
         "pool": "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 500
@@ -600,11 +653,12 @@
       "pool_b_meta": {
         "pool": "0x0a0675689c2ad2a3ade86539bcbd27b6c0764e9d",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.38275302335584416,
       "t9_best_net_usd": 0.38275302335584416,
       "persistence_blocks": 3,
@@ -612,9 +666,9 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        300.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -623,6 +677,7 @@
       "cid": "census_p3as2:0x38453c115607463ac284820ce959831042f3df4e|0xabe817af4fe3420152ab1464a45dc971e7eaaeae|81943934",
       "token_symbol": "SPY",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x38453c115607463ac284820ce959831042f3df4e",
@@ -633,7 +688,6 @@
       "pool_a_meta": {
         "pool": "0x38453c115607463ac284820ce959831042f3df4e",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 100
@@ -641,11 +695,12 @@
       "pool_b_meta": {
         "pool": "0xabe817af4fe3420152ab1464a45dc971e7eaaeae",
         "venue": "v3",
-        "factory": "0xece6ecd61177336ea6fb9b17937ac439d85ee20b",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 50
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.38201997903983465,
       "t9_best_net_usd": 0.38201997903983465,
       "persistence_blocks": 6,
@@ -653,9 +708,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        250.0,
-        1000.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        1000000000,
+        250000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -664,6 +720,7 @@
       "cid": "census_p3as4:0xa953ca88ff430e9487c60ca34d757414f4efda07|0xc3f6f18693c15a5b8314c5f3f1691d984483c5339fa30ddf4cb3996f0764562c|82245344",
       "token_symbol": "TSLA",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xa953ca88ff430e9487c60ca34d757414f4efda07",
@@ -674,7 +731,6 @@
       "pool_a_meta": {
         "pool": "0xa953ca88ff430e9487c60ca34d757414f4efda07",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
         "fee": 3000
@@ -682,15 +738,18 @@
       "pool_b_meta": {
         "pool": "0xc3f6f18693c15a5b8314c5f3f1691d984483c5339fa30ddf4cb3996f0764562c",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x322f0929c4625ed5bad873c95208d54e1c003b2d",
+        "native0": true,
+        "native1": false,
         "fee": 2500,
         "ts": 25,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.35995865982600184,
       "t9_best_net_usd": 0.3595407524966807,
       "persistence_blocks": 3,
@@ -698,9 +757,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        99.891410419853,
-        99.891410419853
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        19076039993625784,
+        38152079987251568
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -709,6 +769,7 @@
       "cid": "census_p3as2:0x425c43d331921953901f455b30b5a39f8e403b7f|0xd60a5d14db690b7afad71f76b108071d7175597d|81944479",
       "token_symbol": "QQQ",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x425c43d331921953901f455b30b5a39f8e403b7f",
@@ -719,7 +780,6 @@
       "pool_a_meta": {
         "pool": "0x425c43d331921953901f455b30b5a39f8e403b7f",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
         "fee": 500
@@ -727,11 +787,12 @@
       "pool_b_meta": {
         "pool": "0xd60a5d14db690b7afad71f76b108071d7175597d",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68",
         "fee": 500
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.2701778830946295,
       "t9_best_net_usd": 0.2701778830946295,
       "persistence_blocks": 4,
@@ -739,9 +800,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        150.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000,
+        150000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -750,6 +812,7 @@
       "cid": "census_p3as3:0xae71c955c00d86eef306618f6d727b9a1a47f227|0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|82112650",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
@@ -760,7 +823,6 @@
       "pool_a_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
@@ -768,11 +830,12 @@
       "pool_b_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.17457626505567647,
       "t9_best_net_usd": 0.2602373618395488,
       "persistence_blocks": 2726,
@@ -780,9 +843,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        49.81341152762997,
-        49.81341152762997
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4758426272320325,
+        9516852544640650
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -791,6 +855,7 @@
       "cid": "census_p3as2:0x5ad1a528cd9de3962cb6c75ff250e434887479c1|0xabe817af4fe3420152ab1464a45dc971e7eaaeae|81943946",
       "token_symbol": "SPY",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x5ad1a528cd9de3962cb6c75ff250e434887479c1",
@@ -801,7 +866,6 @@
       "pool_a_meta": {
         "pool": "0x5ad1a528cd9de3962cb6c75ff250e434887479c1",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 50
@@ -809,11 +873,12 @@
       "pool_b_meta": {
         "pool": "0xabe817af4fe3420152ab1464a45dc971e7eaaeae",
         "venue": "v3",
-        "factory": "0xece6ecd61177336ea6fb9b17937ac439d85ee20b",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 50
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.1730759790398346,
       "t9_best_net_usd": 0.1730759790398346,
       "persistence_blocks": 3,
@@ -821,9 +886,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        150.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000,
+        150000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -832,6 +898,7 @@
       "cid": "census_p3as1:0xae71c955c00d86eef306618f6d727b9a1a47f227|0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|81810926",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
@@ -842,7 +909,6 @@
       "pool_a_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
@@ -850,11 +916,12 @@
       "pool_b_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.15316017518681924,
       "t9_best_net_usd": 0.15303455727484297,
       "persistence_blocks": 13,
@@ -862,9 +929,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        24.982491865797318,
-        24.982491865797318
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4635003669192755,
+        9270007338385510
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -873,6 +941,7 @@
       "cid": "census_p3as2:0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|0xae71c955c00d86eef306618f6d727b9a1a47f227|81919085",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
@@ -883,7 +952,6 @@
       "pool_a_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
@@ -891,11 +959,12 @@
       "pool_b_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.14500367466234507,
       "t9_best_net_usd": 0.20773579858618915,
       "persistence_blocks": 11,
@@ -903,9 +972,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        49.98511573117227,
-        49.98511573117227
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4634669005948342,
+        9269338011896684
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -914,6 +984,7 @@
       "cid": "census_p3as4:0x40521592c1698c730b85f2e0f3c1a59b33ae2f98|0x2201331156e62457bae56ed6664aaae51276088b|82189649",
       "token_symbol": "ORBIO",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
@@ -924,7 +995,6 @@
       "pool_a_meta": {
         "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
         "fee": 2500
@@ -932,11 +1002,12 @@
       "pool_b_meta": {
         "pool": "0x2201331156e62457bae56ed6664aaae51276088b",
         "venue": "v3",
-        "factory": "0x5481864ddd46a2d798df0925c23b7846e776e5e3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
         "fee": 2880
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.1376228929490698,
       "t9_best_net_usd": 0.1376228929490698,
       "persistence_blocks": 3,
@@ -944,9 +1015,9 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        25.0,
-        25.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        25000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -955,6 +1026,7 @@
       "cid": "census_p3as2:0x38453c115607463ac284820ce959831042f3df4e|0x5ad1a528cd9de3962cb6c75ff250e434887479c1|81943583",
       "token_symbol": "SPY",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x38453c115607463ac284820ce959831042f3df4e",
@@ -965,7 +1037,6 @@
       "pool_a_meta": {
         "pool": "0x38453c115607463ac284820ce959831042f3df4e",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 100
@@ -973,11 +1044,12 @@
       "pool_b_meta": {
         "pool": "0x5ad1a528cd9de3962cb6c75ff250e434887479c1",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 50
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.12823258033571067,
       "t9_best_net_usd": 0.12823258033571067,
       "persistence_blocks": 3,
@@ -985,9 +1057,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        150.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000,
+        150000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -996,6 +1069,7 @@
       "cid": "census_p3as6:0xae71c955c00d86eef306618f6d727b9a1a47f227|0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|82429521",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
@@ -1006,7 +1080,6 @@
       "pool_a_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
@@ -1014,11 +1087,12 @@
       "pool_b_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.10520258360497071,
       "t9_best_net_usd": 0.1324395317849269,
       "persistence_blocks": 107,
@@ -1026,9 +1100,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        49.66626162792424,
-        49.66626162792424
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4841064366081180,
+        9682128732162360
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -1037,6 +1112,7 @@
       "cid": "census_p3as2:0x16679e2ac1a798865ecf1c1639e67693ddb1c220|0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca|81944487",
       "token_symbol": "WETH",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
@@ -1047,7 +1123,6 @@
       "pool_a_meta": {
         "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 83
@@ -1055,11 +1130,12 @@
       "pool_b_meta": {
         "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 100
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.10404388309462949,
       "t9_best_net_usd": 0.10425388309462948,
       "persistence_blocks": 6,
@@ -1067,9 +1143,9 @@
       "tax_evidence_status": "CONFIRMED_BASE",
       "tax_evidence_note": "Base token transfer verified zero fee",
       "is_cache_only": false,
-      "amounts_tested": [
-        1000.0,
-        1000.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        1000000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK_BASE"
     },
@@ -1078,6 +1154,7 @@
       "cid": "census_p3as3:0x62ab521f71431f78ac374cdbadc6cda3c8916b6c|0xaa8039d8e39d2bbcae23762e71f5a12162875a61848f0d96914c827f61877ef6|82106880",
       "token_symbol": "NVDA",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x62ab521f71431f78ac374cdbadc6cda3c8916b6c",
@@ -1088,7 +1165,6 @@
       "pool_a_meta": {
         "pool": "0x62ab521f71431f78ac374cdbadc6cda3c8916b6c",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
         "fee": 500
@@ -1096,15 +1172,18 @@
       "pool_b_meta": {
         "pool": "0xaa8039d8e39d2bbcae23762e71f5a12162875a61848f0d96914c827f61877ef6",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "native0": true,
+        "native1": false,
         "fee": 50000,
         "ts": 1000,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.10309229731269806,
       "t9_best_net_usd": 0.10114202997206118,
       "persistence_blocks": 5,
@@ -1112,9 +1191,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        295.52174315444665,
-        295.52174315444665
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        56459430645019440,
+        112918861290038880
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -1123,6 +1203,7 @@
       "cid": "census_p3as1:0x9990de5a2eadfa50112077dae6630864d29ac309|0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116|81797119",
       "token_symbol": "PONS",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x9990de5a2eadfa50112077dae6630864d29ac309",
@@ -1133,7 +1214,6 @@
       "pool_a_meta": {
         "pool": "0x9990de5a2eadfa50112077dae6630864d29ac309",
         "venue": "v3",
-        "factory": "0xaa5865dc3a60b25d305226d66fd573021f0d8ffb",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
         "fee": 310
@@ -1141,12 +1221,14 @@
       "pool_b_meta": {
         "pool": "0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116",
         "venue": "v2",
-        "factory": "0xc802a440559cee8a66e2023403d34be9084a720e",
+        "fee_bps": 30,
+        "fee_source": "ASSUMED30",
+        "has_verified_fee": false,
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
-        "feeBps": 30,
-        "fee_src": "ASSUMED30"
+        "t1": "0x39dbed3a2bd333467115de45665cc57f813c4571"
       },
+      "can_quote": false,
+      "quote_block_reason": "PoolB (V2) has unverified fee source: ASSUMED30",
       "t9_theoretical_usd": 0.08362643021152266,
       "t9_best_net_usd": 0.05629214226303067,
       "persistence_blocks": 3,
@@ -1154,9 +1236,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        12.489355826410184,
-        12.489355826410184
+      "executable_eligible": false,
+      "raw_amounts_in": [
+        4634302325983575,
+        9268604651967150
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -1165,6 +1248,7 @@
       "cid": "census_p3as1:0xae71c955c00d86eef306618f6d727b9a1a47f227|0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|81740267",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
@@ -1175,7 +1259,6 @@
       "pool_a_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
@@ -1183,11 +1266,12 @@
       "pool_b_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.08143725864613409,
       "t9_best_net_usd": 0.08046346508303773,
       "persistence_blocks": 55,
@@ -1195,9 +1279,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        24.774012302639548,
-        24.774012302639548
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4596324439539492,
+        9192648879078984
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -1206,6 +1291,7 @@
       "cid": "census_p3as1:0x3e1afde90341f843c941ff4077d915bde3008c7e|0xddcbba3666f578e3f09516f21ff85bfee859ab5e|81772419",
       "token_symbol": "SPY",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x3e1afde90341f843c941ff4077d915bde3008c7e",
@@ -1216,7 +1302,6 @@
       "pool_a_meta": {
         "pool": "0x3e1afde90341f843c941ff4077d915bde3008c7e",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "fee": 150
@@ -1224,11 +1309,12 @@
       "pool_b_meta": {
         "pool": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
         "fee": 500
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.07979672187273412,
       "t9_best_net_usd": 0.07944866980092921,
       "persistence_blocks": 3,
@@ -1236,9 +1322,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        299.0123726309451,
-        299.0123726309451
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        55475788873402288,
+        110951577746804576
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -1247,6 +1334,7 @@
       "cid": "census_p3as5:0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f|0x41242819331898fd61aa85a9dc36fe2072baee15778b9f640c31ac1dcefe1c4a|82389984",
       "token_symbol": "AAPL",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f",
@@ -1257,7 +1345,6 @@
       "pool_a_meta": {
         "pool": "0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
         "fee": 500
@@ -1265,15 +1352,18 @@
       "pool_b_meta": {
         "pool": "0x41242819331898fd61aa85a9dc36fe2072baee15778b9f640c31ac1dcefe1c4a",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+        "native0": true,
+        "native1": false,
         "fee": 800,
         "ts": 8,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.07002450572780586,
       "t9_best_net_usd": 0.19489583649681613,
       "persistence_blocks": 5,
@@ -1281,9 +1371,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        99.49573249984451,
-        198.99146499968901
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        19268625713225412,
+        38537251426450824
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -1292,6 +1383,7 @@
       "cid": "census_p3as1:0xd313d79d9d6a714e7bdf02fc42a2c27ede7e51928ffd605126fe9e1192630cf8|0x16679e2ac1a798865ecf1c1639e67693ddb1c220|81719814",
       "token_symbol": "WETH",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0xd313d79d9d6a714e7bdf02fc42a2c27ede7e51928ffd605126fe9e1192630cf8",
@@ -1302,23 +1394,25 @@
       "pool_a_meta": {
         "pool": "0xd313d79d9d6a714e7bdf02fc42a2c27ede7e51928ffd605126fe9e1192630cf8",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "native0": true,
+        "native1": false,
         "fee": 3000,
         "ts": 60,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
       "pool_b_meta": {
         "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "fee": 98
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.06864650705570158,
       "t9_best_net_usd": 0.06864650705570158,
       "persistence_blocks": 3,
@@ -1326,9 +1420,9 @@
       "tax_evidence_status": "CONFIRMED_BASE",
       "tax_evidence_note": "Base token transfer verified zero fee",
       "is_cache_only": false,
-      "amounts_tested": [
-        300.0,
-        300.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        300000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK_BASE"
     },
@@ -1337,6 +1431,7 @@
       "cid": "census_p3as6:0xae71c955c00d86eef306618f6d727b9a1a47f227|0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|82429416",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
@@ -1347,7 +1442,6 @@
       "pool_a_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
@@ -1355,11 +1449,12 @@
       "pool_b_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.06389990415975137,
       "t9_best_net_usd": 0.06330971413870636,
       "persistence_blocks": 14,
@@ -1367,9 +1462,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        24.83313081396212,
-        24.83313081396212
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4841064366081180,
+        9682128732162360
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -1378,6 +1474,7 @@
       "cid": "census_p3as3:0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f|0x41242819331898fd61aa85a9dc36fe2072baee15778b9f640c31ac1dcefe1c4a|82106953",
       "token_symbol": "AAPL",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f",
@@ -1388,7 +1485,6 @@
       "pool_a_meta": {
         "pool": "0x8bb3514e2204e1cdf3ac149efee7ff04d91b719f",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
         "fee": 500
@@ -1396,15 +1492,18 @@
       "pool_b_meta": {
         "pool": "0x41242819331898fd61aa85a9dc36fe2072baee15778b9f640c31ac1dcefe1c4a",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-        "t1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+        "native0": true,
+        "native1": false,
         "fee": 800,
         "ts": 8,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": true,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.06085836847928626,
       "t9_best_net_usd": 0.06064128285810745,
       "persistence_blocks": 7,
@@ -1412,9 +1511,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        197.01449543629778,
-        197.01449543629778
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        18819810215006480,
+        37639620430012960
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -1423,6 +1523,7 @@
       "cid": "census_p3as5:0xef9bf4e9987ee6b354b4da01bc3c6175320145fc|0xae71c955c00d86eef306618f6d727b9a1a47f227|82393566",
       "token_symbol": null,
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x4db7374e966097be94c6680d49156d580f097bbf",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
@@ -1433,7 +1534,6 @@
       "pool_a_meta": {
         "pool": "0xef9bf4e9987ee6b354b4da01bc3c6175320145fc",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 3000
@@ -1441,11 +1541,12 @@
       "pool_b_meta": {
         "pool": "0xae71c955c00d86eef306618f6d727b9a1a47f227",
         "venue": "v3",
-        "factory": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x4db7374e966097be94c6680d49156d580f097bbf",
         "fee": 10000
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.05720746980601066,
       "t9_best_net_usd": 0.05699676700766722,
       "persistence_blocks": 270,
@@ -1453,9 +1554,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        24.9356674092487,
-        24.9356674092487
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4829112064872102,
+        9658224129744204
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u686311+)\uff1b\u7a0e:OK"
     },
@@ -1464,6 +1566,7 @@
       "cid": "census_p3as3:0xcb401d23495bd2bfa5005c55abf87e95e26eb3c8387bcb748227db4ff6d7488a|0x983fd86a92e206112a1e6937d39f7b44a141c1d4|82106965",
       "token_symbol": "MSTR",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0xec262a75e413fafd0df80480274532c79d42da09",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0xcb401d23495bd2bfa5005c55abf87e95e26eb3c8387bcb748227db4ff6d7488a",
@@ -1474,23 +1577,25 @@
       "pool_a_meta": {
         "pool": "0xcb401d23495bd2bfa5005c55abf87e95e26eb3c8387bcb748227db4ff6d7488a",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0xec262a75e413fafd0df80480274532c79d42da09",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0xec262a75e413fafd0df80480274532c79d42da09",
+        "native0": false,
+        "native1": false,
         "fee": 2005,
         "ts": 1,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
       "pool_b_meta": {
         "pool": "0x983fd86a92e206112a1e6937d39f7b44a141c1d4",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xec262a75e413fafd0df80480274532c79d42da09",
         "fee": 500
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.056782202727598735,
       "t9_best_net_usd": 0.09587420272759874,
       "persistence_blocks": 9,
@@ -1498,9 +1603,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        50.0,
-        50.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        25000000,
+        50000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68634+)\uff1b\u7a0e:OK"
     },
@@ -1509,6 +1615,7 @@
       "cid": "census_p3as2:0x9990de5a2eadfa50112077dae6630864d29ac309|0x51b6ca77deae9f17c1d89edfb301ae50053c57a5|81934696",
       "token_symbol": "PONS",
       "quote_symbol": "WETH",
+      "quote_decimals": 18,
       "base_token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
       "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
       "pool_a": "0x9990de5a2eadfa50112077dae6630864d29ac309",
@@ -1519,7 +1626,6 @@
       "pool_a_meta": {
         "pool": "0x9990de5a2eadfa50112077dae6630864d29ac309",
         "venue": "v3",
-        "factory": "0xaa5865dc3a60b25d305226d66fd573021f0d8ffb",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
         "fee": 500
@@ -1527,11 +1633,12 @@
       "pool_b_meta": {
         "pool": "0x51b6ca77deae9f17c1d89edfb301ae50053c57a5",
         "venue": "v3",
-        "factory": "0xe0c4ceb92d08ca985bb70fe0a22feb121a9854a8",
         "t0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
         "t1": "0x39dbed3a2bd333467115de45665cc57f813c4571",
         "fee": 1100
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.04858670673140726,
       "t9_best_net_usd": 0.048559063335671115,
       "persistence_blocks": 3,
@@ -1539,9 +1646,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        24.990704698826686,
-        24.990704698826686
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        4634325351065593,
+        9268650702131186
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     },
@@ -1550,6 +1658,7 @@
       "cid": "census_p3as5:0x6d772a02e4db5db3d4de33f1e014eb67ae8cb88eea1f32dbf8e4f765d6947007|0x983fd86a92e206112a1e6937d39f7b44a141c1d4|82389989",
       "token_symbol": "MSTR",
       "quote_symbol": "USDG",
+      "quote_decimals": 6,
       "base_token": "0xec262a75e413fafd0df80480274532c79d42da09",
       "quote_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
       "pool_a": "0x6d772a02e4db5db3d4de33f1e014eb67ae8cb88eea1f32dbf8e4f765d6947007",
@@ -1560,23 +1669,25 @@
       "pool_a_meta": {
         "pool": "0x6d772a02e4db5db3d4de33f1e014eb67ae8cb88eea1f32dbf8e4f765d6947007",
         "venue": "v4",
-        "factory": "v4pm",
-        "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-        "t1": "0xec262a75e413fafd0df80480274532c79d42da09",
+        "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "currency1": "0xec262a75e413fafd0df80480274532c79d42da09",
+        "native0": false,
+        "native1": false,
         "fee": 30000,
         "ts": 600,
         "hooks": "0x0000000000000000000000000000000000000000",
-        "native0": false,
-        "hooked": false
+        "hooked": false,
+        "has_valid_key": true
       },
       "pool_b_meta": {
         "pool": "0x983fd86a92e206112a1e6937d39f7b44a141c1d4",
         "venue": "v3",
-        "factory": "0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3",
         "t0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
         "t1": "0xec262a75e413fafd0df80480274532c79d42da09",
         "fee": 500
       },
+      "can_quote": true,
+      "quote_block_reason": "",
       "t9_theoretical_usd": 0.04843814237917403,
       "t9_best_net_usd": 0.08116114237917403,
       "persistence_blocks": 3,
@@ -1584,9 +1695,10 @@
       "tax_evidence_status": "CONFIRMED_REAL_PROBE",
       "tax_evidence_note": "Slot override balance probe verified authentic 0-deficit transfer",
       "is_cache_only": false,
-      "amounts_tested": [
-        50.0,
-        50.0
+      "executable_eligible": true,
+      "raw_amounts_in": [
+        25000000,
+        50000000
       ],
       "t9_reason": "\u7cbe\u786e\u62a5\u4ef7\u8fde\u7eed\u22653\u5757\u4e3a\u6b63(\u6301\u7eed\u68633)\uff1b\u7a0e:OK"
     }

@@ -2,9 +2,10 @@
 bot/slow_arb/rate_limiter.py -- Rate Limiter and 429 Exponential Backoff Controller.
 
 Guarantees:
-- Total RPC budget strictly <= 2.0 requests per second (default 1.0 rps to leave room for L1 predictor).
-- Exponential backoff on HTTP 429 / Rate Limit errors.
-- Explicit backoff event logging and stats tracking.
+- Default budget 0.3 rps with zero burst (strict leaky-bucket spacing min_interval = 3.33s).
+- Total RPC budget strictly <= 2.0 requests per second (hard cap).
+- Exponential backoff on HTTP 429 / Rate Limit errors without double counting.
+- Shared single instance across transport, poller, and heartbeat reporting.
 """
 
 from __future__ import annotations
@@ -25,11 +26,11 @@ class BackoffStats:
 
 
 class RpcRateLimiter:
-    """Token bucket / leaky bucket style rate limiter coupled with exponential backoff."""
+    """Strict leaky-bucket rate limiter coupled with exponential backoff (zero burst)."""
 
     def __init__(
         self,
-        max_rps: float = 1.0,
+        max_rps: float = 0.3,
         initial_backoff_sec: float = 1.0,
         backoff_multiplier: float = 2.0,
         max_backoff_sec: float = 16.0,
@@ -37,7 +38,8 @@ class RpcRateLimiter:
         if max_rps > 2.0:
             raise ValueError(f"Hard safety constraint: max_rps ({max_rps}) cannot exceed 2.0 rps.")
         self.max_rps = max_rps
-        self.min_interval = 1.0 / max_rps if max_rps > 0 else 1.0
+        # Strict spacing: zero burst allowed
+        self.min_interval = 1.0 / max_rps if max_rps > 0 else 3.3333333333333335
         self.last_request_time: float = 0.0
 
         self.initial_backoff_sec = initial_backoff_sec
@@ -56,7 +58,7 @@ class RpcRateLimiter:
         if self.stats.current_backoff_delay_sec > 0:
             sleep_needed = max(sleep_needed, self.stats.current_backoff_delay_sec)
 
-        # Spacing check
+        # Strict spacing check: enforce minimum interval from last request (no burst)
         elapsed = now - self.last_request_time
         if elapsed < self.min_interval:
             interval_wait = self.min_interval - elapsed
@@ -65,7 +67,7 @@ class RpcRateLimiter:
         if sleep_needed > 0 and mock_time is None:
             time.sleep(sleep_needed)
 
-        # Update last request time
+        # Update last request time based on when the request actually occurs
         self.last_request_time = (time.time() if mock_time is None else mock_time) + sleep_needed
         self.stats.total_requests += 1
 
@@ -111,6 +113,7 @@ class RpcRateLimiter:
     def get_stats_dict(self) -> Dict[str, Any]:
         return {
             "max_rps": self.max_rps,
+            "min_interval_sec": self.min_interval,
             "total_requests": self.stats.total_requests,
             "total_429_hits": self.stats.total_429_hits,
             "current_backoff_sec": self.stats.current_backoff_delay_sec,
