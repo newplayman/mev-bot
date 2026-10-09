@@ -51,3 +51,5 @@
 | T-008 / R018交付 | [DONE] 市场分层与有限接口证据交付；未证实联合可达条件 | luna-medium / t008_markets | REPORT-T008.md / c34574d2 + 32f8ab4f | 2026-10-09T02:08Z | 已停止，等待一级裁决；不进shadow | 78/52低地址/26近期，sAMM旧quote错币排除；PT退出余额/USDC未知，RLP来源未复核撤回；阶段12>10偏差保留 |
 | T-009 / R018快照 | [DONE] 源内183仓/37市场及4健康抽核 | luna-medium / t009_unhealthy | REPORT-T009.md / 3d7743f8 | 2026-10-09T02:08Z | 已停止，时长unknown | 两页100+83非原子；1params本地guard；183非零raw，USD49/13缺失 |
 | R018精确cap子项 | [ESCALATE] 同一子项两次正式验收未通过 | luna-medium / t009_unhealthy | e611edb5 / 3d7743f8 / REPORT-R018.md | 2026-10-09T02:08Z | 等一级裁决，不再修/不升级模型 | 首floor简化，二稿取整方向反/掩盖invalid；cap和奖励撤回，原始快照有效 |
+
+| T-010 / R019 | 已派发，唯一三级 | luna-medium / t010_pt_rlp | wt-base-T010 / SPEC-R019_CN.md | 2026-10-09T02:52Z | 20min override首结果；06Z/150RPCbegin/10API/30MB | 仅PT/RLP；cap走eth_call+override不手算；其余Morpho停；报告短、不二次验收循环 |
