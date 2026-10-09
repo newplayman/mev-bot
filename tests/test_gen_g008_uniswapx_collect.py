@@ -12,7 +12,9 @@ Tests cover:
 import hashlib
 import json
 import time
+import urllib.error
 from pathlib import Path
+from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 import pytest
 from tools.onchain_research.gen_g008_uniswapx_collect import (
@@ -33,6 +35,7 @@ from tools.onchain_research.gen_g008_uniswapx_collect import (
     parse_api_order_record,
     parse_order_outputs,
     reconcile_fill_evidence,
+    utc_iso_now,
 )
 
 # Test Fixtures
@@ -805,20 +808,58 @@ def test_429_cooldown_excludes_valid_coverage():
 
 
 def test_utc_deadline_graceful_stop_and_effective_coverage(tmp_path):
-    """run_bounded stops gracefully when requested UTC deadline is reached."""
+    """run_bounded stops gracefully when requested UTC deadline is reached and calculates valid walltime only to last observation."""
     collector = UniswapXResearchCollector(
         data_dir=str(tmp_path),
         dry_run=False,
     )
-    # Deadline already in past
-    res = collector.run_bounded(
-        deadline_utc_iso="2026-10-09T10:00:00.000Z",
-        max_polls=10,
-    )
+
+    cur_time = [1000.0]
+    deadline_t = 1010.0
+    deadline_iso = "2026-10-09T10:16:50.000Z"
+
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = json.dumps({"orders": []}).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    def mock_time():
+        return cur_time[0]
+
+    def fake_urlopen(req, timeout=10.0):
+        # Advance time by 2 seconds per poll
+        cur_time[0] += 2.0
+        return mock_resp
+
+    orig_save_ckpt = collector.save_checkpoint
+    save_count = [0]
+    def hook_save_ckpt(extra_meta=None):
+        orig_save_ckpt(extra_meta=extra_meta)
+        save_count[0] += 1
+        if save_count[0] == 2:
+            # Poll 2 completely finished; advance time past deadline before next iteration
+            cur_time[0] = deadline_t + 5.0
+
+    collector.save_checkpoint = hook_save_ckpt
+
+    with patch("tools.onchain_research.gen_g008_uniswapx_collect.parse_and_validate_utc_deadline", return_value=deadline_t), \
+         patch("time.time", side_effect=mock_time), \
+         patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        res = collector.run_bounded(
+            deadline_utc_iso=deadline_iso,
+            poll_known_hashes=False,
+        )
+
     assert res["completed"] is True
-    assert res["polls_run"] == 0
+    assert res["polls_run"] == 2
     assert "coverage_accounting" in res
-    assert res["coverage_accounting"]["deadline_iso"] == "2026-10-09T10:00:00.000Z"
+    cov = res["coverage_accounting"]
+    assert cov["deadline_iso"] == deadline_iso
+    # 2 observations with 2s elapsed between them => valid interval is 2.0s
+    assert cov["valid_observation_seconds"] == 2.0
+    # Stop is at deadline_t + 5.0, so wall clock is > 2.0s and only valid up to last observation
+    assert cov["valid_observation_seconds"] < cov["total_wall_clock_seconds"]
 
 
 def test_luna_hook_and_rpc_pool_boundary():
@@ -864,10 +905,188 @@ def test_luna_hook_and_rpc_pool_boundary():
     assert len(updated_calls) == 1
     assert updated_calls[0] == DUMMY_ORDER_HASH
 
-    # Mock RPC pool test
-    mock_pool = MagicMock()
-    mock_pool.call.return_value = "0x5048f8f"  # 84184975
+    # Mock RPC pool test via standard request API (no call method)
+    mock_pool = MagicMock(spec=["request"])
+    mock_pool.request.return_value = {"jsonrpc": "2.0", "id": 1, "result": "0x5048f8f"}  # 84184975
     collector.rpc_pool = mock_pool
     assert collector.get_chain_head_block() == 84184975
+    mock_pool.request.assert_called_once_with("eth_blockNumber")
+    assert not hasattr(mock_pool, "call")
+
+
+# ==============================================================================
+# 8. Mandatory Regression Tests for Hard Correctness Fixes
+# ==============================================================================
+
+def test_fake_rpc_pool_parses_hex_head_and_has_no_call_attribute():
+    """Hard Fix 1: get_chain_head_block uses RhRpcPool.request('eth_blockNumber') and parses result dict; no call attribute."""
+    class FakeRhRpcPool:
+        def __init__(self, hex_val: str):
+            self.hex_val = hex_val
+            self.calls_received = []
+
+        def request(self, method: str, params: Optional[List[Any]] = None) -> Dict[str, Any]:
+            self.calls_received.append((method, params))
+            return {"jsonrpc": "2.0", "id": 1, "result": self.hex_val}
+
+    fake_pool = FakeRhRpcPool("0x1237")
+    assert not hasattr(fake_pool, "call")
+
+    collector = UniswapXResearchCollector(rpc_pool=fake_pool)
+    head_block = collector.get_chain_head_block()
+
+    assert head_block == 4663  # 0x1237
+    assert len(fake_pool.calls_received) == 1
+    assert fake_pool.calls_received[0] == ("eth_blockNumber", None)
+
+    # Test high block number: 85000000 is 0x510ffc0
+    fake_pool.hex_val = hex(85000000)
+    assert collector.get_chain_head_block() == 85000000
+
+
+def test_deterministic_wall_clock_coverage_and_interval_accounting():
+    """Hard Fix 2: 200 at t=0 then 200 at t=3 => 3 valid seconds; 429 at t=3 to t=303 => cooldown excluded;
+
+    First successful response after cooldown starts new interval; gap > max gap becomes explicit unavailable gap.
+    """
+    tracker = ValidCoverageAccounting(
+        start_iso="2026-10-09T00:00:00.000Z",
+        start_epoch=0.0,
+        max_observation_gap_s=10.0,
+    )
+
+    # 1. First observation at t=0: observation instant (0 valid seconds coverage)
+    tracker.record_poll_completion(status=200, finish_epoch=0.0, request_type="DISCOVERY")
+    assert tracker.valid_observation_seconds == 0.0
+    assert tracker.last_successful_observation_epoch == 0.0
+
+    # 2. Second observation at t=3: gap is 3.0s <= 10.0s max_gap => 3 valid seconds
+    tracker.record_poll_completion(status=200, finish_epoch=3.0, request_type="DISCOVERY")
+    assert tracker.valid_observation_seconds == 3.0
+    assert tracker.last_successful_observation_epoch == 3.0
+
+    # 3. HTTP 429 at t=3 with 300s cooldown (from t=3 to t=303)
+    tracker.record_poll_completion(status=429, finish_epoch=3.0, request_type="DISCOVERY")
+    tracker.record_cooldown_interval(start_epoch=3.0, end_epoch=303.0, reason="COOLDOWN_429")
+    # Cooldown interval is counted in cooldown_seconds, NOT in valid_observation_seconds
+    assert tracker.valid_observation_seconds == 3.0
+    assert tracker.cooldown_seconds == 300.0
+    assert tracker.last_successful_observation_epoch is None
+
+    # 4. First successful response after cooldown at t=303: starts a new interval (0s incremental coverage)
+    tracker.record_poll_completion(status=200, finish_epoch=303.0, request_type="DISCOVERY")
+    assert tracker.valid_observation_seconds == 3.0
+    assert tracker.last_successful_observation_epoch == 303.0
+
+    # 5. Gap > max observation gap (t=303 to t=320 is 17s > 10.0s):
+    # Becomes explicit unavailable gap, NOT valid
+    tracker.record_poll_completion(status=200, finish_epoch=320.0, request_type="DISCOVERY")
+    assert tracker.valid_observation_seconds == 3.0  # Not increased
+    assert tracker.last_successful_observation_epoch == 320.0  # Reset to t=320 as new interval start
+
+    # Check that the 17s gap is recorded in unavailable_intervals
+    gap_intervals = [i for i in tracker.unavailable_intervals if i.get("reason") == "MAX_GAP_EXCEEDED"]
+    assert len(gap_intervals) == 1
+    assert gap_intervals[0]["start_epoch"] == 303.0
+    assert gap_intervals[0]["end_epoch"] == 320.0
+    assert gap_intervals[0]["duration_s"] == 17.0
+
+    # 6. Subsequent timely observation at t=324 (gap = 4.0s <= 10.0s):
+    tracker.record_poll_completion(status=200, finish_epoch=324.0, request_type="DISCOVERY")
+    assert tracker.valid_observation_seconds == 7.0  # 3.0 + 4.0
+
+    # Finalize at t=330
+    summary = tracker.finalize(end_epoch=330.0)
+    assert summary["max_observation_gap_s"] == 10.0
+    assert summary["valid_observation_seconds"] == 7.0
+    assert summary["cooldown_seconds"] == 300.0
+    assert summary["total_wall_clock_seconds"] == 330.0
+
+
+def test_deadline_validation_fail_closed_before_network(tmp_path):
+    """Hard Fix 3: Invalid, naive, or past deadline raises ValueError before starting network; never silently set deadline=None."""
+    collector = UniswapXResearchCollector(data_dir=str(tmp_path))
+
+    with patch("urllib.request.urlopen") as mock_urlopen:
+        # 1. Invalid string format
+        with pytest.raises(ValueError, match="Invalid deadline_utc_iso format"):
+            collector.run_bounded(deadline_utc_iso="not-a-date")
+
+        # 2. Timezone-naive string
+        with pytest.raises(ValueError, match="must be timezone-aware"):
+            collector.run_bounded(deadline_utc_iso="2026-10-09T12:00:00")
+
+        # 3. Past deadline
+        past_iso = "2020-01-01T00:00:00.000Z"
+        with pytest.raises(ValueError, match="is in the past or equal to current time"):
+            collector.run_bounded(deadline_utc_iso=past_iso)
+
+        # 4. Equal deadline
+        now_iso = utc_iso_now()
+        with pytest.raises(ValueError, match="is in the past or equal to current time"):
+            collector.run_bounded(deadline_utc_iso=now_iso)
+
+        # Network MUST NOT have been invoked on any failed validation
+        assert not mock_urlopen.called
+
+
+def test_malformed_http200_body_persisted_verbatim_with_status_200(tmp_path):
+    """Hard Fix 4: Malformed HTTP 200 body lands byte-identically in raw dir with status 200 and parse_error;
+
+    Does not replace body with exception text; preserves error bodies on HTTP errors.
+    """
+    raw_dir = tmp_path / "raw"
+    collector = UniswapXResearchCollector(
+        data_dir=str(tmp_path),
+        raw_dir=str(raw_dir),
+    )
+
+    malformed_bytes = b"<html><head><title>502 Bad Gateway HTML Body</title></head><body>Bad JSON</body></html>"
+
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = malformed_bytes
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        status, data, meta = collector.poll_api_url("https://api.uniswap.org/v2/orders")
+
+    # Status must remain 200
+    assert status == 200
+    # Data is None because JSON parse failed
+    assert data is None
+    # Parse error recorded in metadata
+    assert "parse_error" in meta
+    assert "JSONDecodeError" in meta["parse_error"]
+
+    # Verify byte-identical verbatim persistence in raw dir
+    raw_file = Path(meta["raw_path"])
+    assert raw_file.exists()
+    assert raw_file.read_bytes() == malformed_bytes
+    assert "status_200" in raw_file.name or "_200_" in raw_file.name
+    # Must NOT contain exception text
+    assert b"JSONDecodeError" not in raw_file.read_bytes()
+
+    # Test HTTP Error keeps provided error body
+    error_body = b'{"error": "Too Many Requests Rate Limited"}'
+    http_err = urllib.error.HTTPError(
+        url="https://api.uniswap.org/v2/orders",
+        code=429,
+        msg="Too Many Requests",
+        hdrs={"Retry-After": "60"},
+        fp=None,
+    )
+    http_err.read = MagicMock(return_value=error_body)
+
+    with patch("urllib.request.urlopen", side_effect=http_err):
+        err_status, err_data, err_meta = collector.poll_api_url("https://api.uniswap.org/v2/orders")
+
+    assert err_status == 429
+    assert err_data is None
+    err_file = Path(err_meta["raw_path"])
+    assert err_file.exists()
+    assert err_file.read_bytes() == error_body
+
 
 

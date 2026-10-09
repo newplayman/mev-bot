@@ -613,6 +613,39 @@ class RouteQuoteEvidence:
     detail: str = "AMM_ROUTE_QUOTING_NOT_IMPLEMENTED"
 
 
+def parse_and_validate_utc_deadline(deadline_utc_iso: Optional[str], current_epoch: Optional[float] = None) -> Optional[float]:
+    """Parses and strictly validates UTC deadline ISO string.
+
+    Fails closed:
+    - If deadline_utc_iso is None or empty, returns None.
+    - If unparseable ISO format, raises ValueError.
+    - If timezone-naive (no tz offset), raises ValueError.
+    - If deadline <= current_epoch (past or equal), raises ValueError.
+    """
+    if not deadline_utc_iso:
+        return None
+
+    now_epoch = time.time() if current_epoch is None else float(current_epoch)
+    s = deadline_utc_iso.strip()
+    iso_str = (s[:-1] + "+00:00") if s.endswith("Z") else s
+
+    try:
+        parsed_dt = dt.datetime.fromisoformat(iso_str)
+    except Exception as exc:
+        raise ValueError(f"Invalid deadline_utc_iso format {deadline_utc_iso!r}: {exc}") from exc
+
+    if parsed_dt.tzinfo is None or parsed_dt.utcoffset() is None:
+        raise ValueError(f"deadline_utc_iso {deadline_utc_iso!r} must be timezone-aware (e.g. UTC 'Z' or '+00:00')")
+
+    deadline_epoch = parsed_dt.timestamp()
+    if deadline_epoch <= now_epoch:
+        raise ValueError(
+            f"deadline_utc_iso {deadline_utc_iso!r} (epoch {deadline_epoch}) is in the past or equal to current time ({now_epoch})"
+        )
+
+    return deadline_epoch
+
+
 # ==============================================================================
 # 6. Optional Downstream Integration Hook & Coverage Accounting
 # ==============================================================================
@@ -635,9 +668,22 @@ class LunaIntegrationHook(Protocol):
 
 @dataclass
 class ValidCoverageAccounting:
-    """Per-interval valid observation accounting excluding HTTP 429 cooldowns and errors."""
+    """Per-interval valid observation accounting measuring continuous wall-clock intervals.
+
+    Rules:
+    - Measures wall-clock intervals between timely successful HTTP 200 observations,
+      NOT only request latency.
+    - Configurable maximum observation gap (default 10.0s).
+    - A single successful response is an observation instant (0s coverage).
+    - Continuous wall time is VALID only between timely successful HTTP 200 observations
+      where gap <= max_observation_gap_s and uninterrupted by errors / 429.
+    - Rate limiter sleeps inside a valid max-gap are counted as wall time in the surrounding valid interval.
+    - Intervals across errors, 429 cooldown, missing polls, or gap > max_gap are split/rejected as unavailable.
+    - On deadline stop, valid walltime includes only up to the last successful observation.
+    """
     start_iso: str
     start_epoch: float
+    max_observation_gap_s: float = 10.0
     deadline_iso: Optional[str] = None
     deadline_epoch: Optional[float] = None
     end_iso: Optional[str] = None
@@ -647,34 +693,143 @@ class ValidCoverageAccounting:
     error_seconds: float = 0.0
     total_wall_clock_seconds: float = 0.0
     intervals_recorded: int = 0
+    last_successful_observation_epoch: Optional[float] = None
+    last_successful_observation_iso: Optional[str] = None
+    first_successful_observation_epoch: Optional[float] = None
+    first_successful_observation_iso: Optional[str] = None
+    unavailable_intervals: List[Dict[str, Any]] = field(default_factory=list)
+    poll_completion_timestamps: List[Dict[str, Any]] = field(default_factory=list)
+
+    def record_poll_completion(
+        self,
+        status: int,
+        finish_epoch: float,
+        request_type: str = "DISCOVERY",
+        error_detail: Optional[str] = None,
+        duration_s: float = 0.0,
+    ) -> None:
+        """Records discovery/status poll completion timestamp and updates continuous wall time."""
+        finish_iso = dt.datetime.fromtimestamp(finish_epoch, tz=dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        self.poll_completion_timestamps.append({
+            "epoch": finish_epoch,
+            "iso": finish_iso,
+            "request_type": request_type,
+            "status": status,
+            "duration_s": round(duration_s, 4),
+        })
+        self.intervals_recorded += 1
+
+        if status == 200 and not error_detail:
+            if self.last_successful_observation_epoch is None:
+                # First observation or restart after interruption:
+                # A single successful response is an observation instant (0s coverage)
+                self.last_successful_observation_epoch = finish_epoch
+                self.last_successful_observation_iso = finish_iso
+                if self.first_successful_observation_epoch is None:
+                    self.first_successful_observation_epoch = finish_epoch
+                    self.first_successful_observation_iso = finish_iso
+            else:
+                gap = finish_epoch - self.last_successful_observation_epoch
+                if gap < 0:
+                    gap = 0.0
+                if gap <= self.max_observation_gap_s:
+                    # Continuous wall time within timely observation gap is VALID
+                    self.valid_observation_seconds += gap
+                    self.last_successful_observation_epoch = finish_epoch
+                    self.last_successful_observation_iso = finish_iso
+                else:
+                    # Gap exceeds max_observation_gap_s: split/reject interval
+                    # Becomes explicit unavailable gap, not VALID
+                    self.unavailable_intervals.append({
+                        "start_epoch": self.last_successful_observation_epoch,
+                        "end_epoch": finish_epoch,
+                        "duration_s": round(gap, 3),
+                        "reason": "MAX_GAP_EXCEEDED",
+                    })
+                    # First successful response after gap starts a new interval
+                    self.last_successful_observation_epoch = finish_epoch
+                    self.last_successful_observation_iso = finish_iso
+        elif status == 429:
+            # 429 interrupts valid observation sequence
+            self.last_successful_observation_epoch = None
+        else:
+            # Errors also interrupt valid observation sequence
+            self.last_successful_observation_epoch = None
+            if duration_s > 0:
+                self.error_seconds += duration_s
+                self.unavailable_intervals.append({
+                    "start_epoch": max(self.start_epoch, finish_epoch - duration_s),
+                    "end_epoch": finish_epoch,
+                    "duration_s": round(duration_s, 3),
+                    "reason": f"HTTP_ERROR_{status}" if status > 0 else f"ERROR_{error_detail or 'UNKNOWN'}",
+                })
+
+    def record_cooldown_interval(self, start_epoch: float, end_epoch: float, reason: str = "COOLDOWN_429") -> None:
+        """Records complete cooldown wait interval as unavailable."""
+        dur = max(0.0, end_epoch - start_epoch)
+        self.cooldown_seconds += dur
+        self.unavailable_intervals.append({
+            "start_epoch": start_epoch,
+            "end_epoch": end_epoch,
+            "duration_s": round(dur, 3),
+            "reason": reason,
+        })
+        self.last_successful_observation_epoch = None
 
     def record_interval(self, duration_s: float, status_category: str) -> None:
-        """Records an elapsed interval duration into valid, cooldown, or error accounting."""
+        """Compatibility helper for direct interval accounting."""
         self.intervals_recorded += 1
         d = max(0.0, float(duration_s))
         if status_category == "VALID":
             self.valid_observation_seconds += d
         elif status_category == "COOLDOWN_429":
             self.cooldown_seconds += d
+            self.unavailable_intervals.append({
+                "duration_s": round(d, 3),
+                "reason": "COOLDOWN_429",
+            })
+            self.last_successful_observation_epoch = None
         else:
             self.error_seconds += d
+            self.unavailable_intervals.append({
+                "duration_s": round(d, 3),
+                "reason": status_category,
+            })
+            self.last_successful_observation_epoch = None
 
     def finalize(self, end_epoch: Optional[float] = None) -> Dict[str, Any]:
         now = end_epoch or time.time()
         self.end_epoch = now
         self.end_iso = dt.datetime.fromtimestamp(now, tz=dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         self.total_wall_clock_seconds = max(0.0, self.end_epoch - self.start_epoch)
+
+        # On deadline stop, valid walltime includes only up to the last successful observation.
+        # Check trailing gap between last observation and stop
+        if self.last_successful_observation_epoch is not None:
+            trailing_gap = self.end_epoch - self.last_successful_observation_epoch
+            if trailing_gap > self.max_observation_gap_s:
+                self.unavailable_intervals.append({
+                    "start_epoch": self.last_successful_observation_epoch,
+                    "end_epoch": self.end_epoch,
+                    "duration_s": round(trailing_gap, 3),
+                    "reason": "TRAILING_GAP_EXCEEDED",
+                })
+
         ratio = (self.valid_observation_seconds / self.total_wall_clock_seconds) if self.total_wall_clock_seconds > 0 else 0.0
         return {
             "start_iso": self.start_iso,
             "end_iso": self.end_iso,
             "deadline_iso": self.deadline_iso,
+            "max_observation_gap_s": self.max_observation_gap_s,
             "total_wall_clock_seconds": round(self.total_wall_clock_seconds, 3),
             "valid_observation_seconds": round(self.valid_observation_seconds, 3),
             "cooldown_seconds": round(self.cooldown_seconds, 3),
             "error_seconds": round(self.error_seconds, 3),
             "coverage_ratio": round(ratio, 4),
             "intervals_recorded": self.intervals_recorded,
+            "last_successful_observation_iso": self.last_successful_observation_iso,
+            "unavailable_intervals": self.unavailable_intervals,
+            "poll_completions_count": len(self.poll_completion_timestamps),
         }
 
 
@@ -709,6 +864,7 @@ class UniswapXResearchCollector:
         discovery_rps: float = MAX_DISCOVERY_RPS,
         known_poll_rps: float = DEFAULT_KNOWN_POLL_RPS,
         throttle_cooldown_s: float = DEFAULT_THROTTLE_COOLDOWN_S,
+        max_observation_gap_s: float = 10.0,
         dry_run: bool = False,
         luna_hook: Optional[LunaIntegrationHook] = None,
         rpc_pool: Optional[Any] = None,
@@ -719,6 +875,7 @@ class UniswapXResearchCollector:
         self.raw_dir = Path(raw_dir) if raw_dir else (self.data_dir / "raw")
         self.pacing_db = pacing_db
         self.chain_id = ROBINHOOD_CHAIN_ID
+        self.max_observation_gap_s = float(max_observation_gap_s)
 
         # Pacing: total limiter <= 4.0, discovery <= 1.0, known poll <= 2.0
         self.max_total_rps = min(float(max_rps), MAX_API_RPS)
@@ -756,6 +913,7 @@ class UniswapXResearchCollector:
         self.coverage_tracker = ValidCoverageAccounting(
             start_iso=utc_iso_now(),
             start_epoch=time.time(),
+            max_observation_gap_s=self.max_observation_gap_s,
         )
 
     def _ensure_dirs(self) -> None:
@@ -782,7 +940,9 @@ class UniswapXResearchCollector:
         if self.rpc_pool is None:
             return None
         try:
-            res = self.rpc_pool.call("eth_blockNumber", [])
+            res = self.rpc_pool.request("eth_blockNumber")
+            if isinstance(res, dict):
+                return parse_strict_int(res.get("result"))
             return parse_strict_int(res)
         except Exception:
             return None
@@ -837,7 +997,6 @@ class UniswapXResearchCollector:
             return 429, None, {
                 "cooldown_remaining_s": rem,
                 "skipped": True,
-                "request_type": request_type,
                 "url": url,
             }
 
@@ -850,50 +1009,62 @@ class UniswapXResearchCollector:
         )
         started_epoch = time.time()
         started_iso = utc_iso_now()
+
+        status: int = 0
+        body_bytes: bytes = b""
+
         try:
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 finished_epoch = time.time()
                 finished_iso = utc_iso_now()
-                status = resp.status
+                status = getattr(resp, "status", 200)
                 body_bytes = resp.read()
-                data = json.loads(body_bytes.decode("utf-8"))
-                self.http_200_count += 1
+
+                parse_error = None
+                data = None
+                try:
+                    data = json.loads(body_bytes.decode("utf-8"))
+                except Exception as je:
+                    parse_error = f"{type(je).__name__}: {je}"
+
+                if status == 200 and parse_error is None:
+                    self.http_200_count += 1
+                else:
+                    self.http_other_errors += 1
                 self.total_polls += 1
+
+                extra_meta = {
+                    "started_epoch": started_epoch,
+                    "finished_epoch": finished_epoch,
+                    "request_type": request_type,
+                }
+                if parse_error is not None:
+                    extra_meta["parse_error"] = parse_error
+
                 meta = self._save_raw_response(
                     url=url,
                     status=status,
                     body_bytes=body_bytes,
                     started_iso=started_iso,
                     finished_iso=finished_iso,
-                    extra_meta={
-                        "started_epoch": started_epoch,
-                        "finished_epoch": finished_epoch,
-                        "request_type": request_type,
-                    },
+                    extra_meta=extra_meta,
                 )
                 return status, data, meta
         except urllib.error.HTTPError as e:
             finished_epoch = time.time()
             finished_iso = utc_iso_now()
-            self.total_polls += 1
-            body_bytes = b""
+            status = e.code
             try:
                 body_bytes = e.read()
             except Exception:
-                pass
+                body_bytes = b""
 
-            meta = self._save_raw_response(
-                url=url,
-                status=e.code,
-                body_bytes=body_bytes,
-                started_iso=started_iso,
-                finished_iso=finished_iso,
-                extra_meta={
-                    "started_epoch": started_epoch,
-                    "finished_epoch": finished_epoch,
-                    "request_type": request_type,
-                },
-            )
+            self.total_polls += 1
+            extra_meta = {
+                "started_epoch": started_epoch,
+                "finished_epoch": finished_epoch,
+                "request_type": request_type,
+            }
 
             retry_after = e.headers.get("Retry-After") if e.headers else None
             parsed_ra = None
@@ -905,13 +1076,21 @@ class UniswapXResearchCollector:
 
             if e.code == 429:
                 cd = self.record_429_backoff(retry_after_s=parsed_ra)
-                meta["error"] = "HTTPError_429"
-                meta["cooldown_applied_s"] = cd
-                return 429, None, meta
+                extra_meta["error"] = "HTTPError_429"
+                extra_meta["cooldown_applied_s"] = cd
+            else:
+                self.http_other_errors += 1
+                extra_meta["error"] = f"HTTPError_{e.code}"
 
-            self.http_other_errors += 1
-            meta["error"] = f"HTTPError_{e.code}"
-            return e.code, None, meta
+            meta = self._save_raw_response(
+                url=url,
+                status=status,
+                body_bytes=body_bytes,
+                started_iso=started_iso,
+                finished_iso=finished_iso,
+                extra_meta=extra_meta,
+            )
+            return status, None, meta
         except Exception as exc:
             finished_epoch = time.time()
             finished_iso = utc_iso_now()
@@ -919,8 +1098,8 @@ class UniswapXResearchCollector:
             self.http_other_errors += 1
             meta = self._save_raw_response(
                 url=url,
-                status=0,
-                body_bytes=str(exc).encode("utf-8"),
+                status=status,
+                body_bytes=body_bytes,
                 started_iso=started_iso,
                 finished_iso=finished_iso,
                 extra_meta={
@@ -928,9 +1107,10 @@ class UniswapXResearchCollector:
                     "finished_epoch": finished_epoch,
                     "request_type": request_type,
                     "error": type(exc).__name__,
+                    "error_detail": str(exc),
                 },
             )
-            return 0, None, meta
+            return status, None, meta
 
     def poll_orders_api(self) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
         """Performs a single discovery poll (rate paced <= 1.0 rps)."""
@@ -1031,6 +1211,7 @@ class UniswapXResearchCollector:
             "http_429_count": self.http_429_count,
             "http_other_errors": self.http_other_errors,
             "unique_orders_discovered": len(self.discovered_orders),
+            "max_observation_gap_s": self.max_observation_gap_s,
             "coverage_accounting": cov,
             "dry_run": self.dry_run,
         }
@@ -1052,19 +1233,13 @@ class UniswapXResearchCollector:
         start_epoch = time.time()
         start_iso = utc_iso_now()
 
-        deadline_epoch = None
-        if deadline_utc_iso:
-            try:
-                # Handle Z / ISO format
-                d_str = deadline_utc_iso.replace("Z", "+00:00")
-                dt_obj = dt.datetime.fromisoformat(d_str)
-                deadline_epoch = dt_obj.timestamp()
-            except Exception:
-                deadline_epoch = None
+        # Fail closed on invalid/naive/past deadline BEFORE network or collector loops
+        deadline_epoch = parse_and_validate_utc_deadline(deadline_utc_iso, current_epoch=start_epoch)
 
         self.coverage_tracker = ValidCoverageAccounting(
             start_iso=start_iso,
             start_epoch=start_epoch,
+            max_observation_gap_s=self.max_observation_gap_s,
             deadline_iso=deadline_utc_iso,
             deadline_epoch=deadline_epoch,
         )
@@ -1084,12 +1259,21 @@ class UniswapXResearchCollector:
                 # In dry-run mode, simulate single pass without network
                 break
 
-            # 2. Check 429 throttling
+            # 2. Check 429 throttling: stop all API calls until cooldown clears
             throttled, rem = self.is_throttled()
             if throttled:
-                # Record skipped cooldown interval into coverage tracker as COOLDOWN_429
-                self.coverage_tracker.record_interval(min(rem, 1.0), "COOLDOWN_429")
-                time.sleep(min(rem, 0.1))
+                cd_start_epoch = time.time()
+                cd_end_epoch = cd_start_epoch + rem
+                self.coverage_tracker.record_cooldown_interval(cd_start_epoch, cd_end_epoch)
+                while True:
+                    now_mono = time.monotonic()
+                    if now_mono >= self.cooldown_until_monotonic:
+                        break
+                    if deadline_epoch is not None and time.time() >= deadline_epoch:
+                        break
+                    if max_duration_s is not None and (now_mono - start_mono) >= max_duration_s:
+                        break
+                    time.sleep(min(1.0, max(0.01, self.cooldown_until_monotonic - now_mono)))
                 continue
 
             # 3. Discovery request (<= 1.0 rps)
@@ -1097,16 +1281,36 @@ class UniswapXResearchCollector:
             status, payload, meta = self.poll_orders_api()
             t_disc_elapsed = time.monotonic() - t_disc_start
             poll_count += 1
+            finish_epoch = float(meta.get("finished_epoch", time.time()))
 
-            if status == 200:
-                self.coverage_tracker.record_interval(t_disc_elapsed, "VALID")
+            parse_err = meta.get("parse_error")
+            self.coverage_tracker.record_poll_completion(
+                status=status,
+                finish_epoch=finish_epoch,
+                request_type="DISCOVERY",
+                error_detail=parse_err or meta.get("error"),
+                duration_s=t_disc_elapsed,
+            )
+
+            if status == 200 and not parse_err:
                 if payload:
                     events = self.process_api_response(payload, meta)
                     self.append_events(events)
             elif status == 429:
-                self.coverage_tracker.record_interval(t_disc_elapsed, "COOLDOWN_429")
-            else:
-                self.coverage_tracker.record_interval(t_disc_elapsed, "ERROR")
+                rem = meta.get("cooldown_applied_s") or (self.cooldown_until_monotonic - time.monotonic())
+                if rem > 0:
+                    cd_start_epoch = time.time()
+                    cd_end_epoch = cd_start_epoch + rem
+                    self.coverage_tracker.record_cooldown_interval(cd_start_epoch, cd_end_epoch)
+                    while True:
+                        now_mono = time.monotonic()
+                        if now_mono >= self.cooldown_until_monotonic:
+                            break
+                        if deadline_epoch is not None and time.time() >= deadline_epoch:
+                            break
+                        if max_duration_s is not None and (now_mono - start_mono) >= max_duration_s:
+                            break
+                        time.sleep(min(1.0, max(0.01, self.cooldown_until_monotonic - now_mono)))
 
             # 4. Known order hashes polling (<= 2.0 rps)
             if poll_known_hashes and self.discovered_orders:
@@ -1126,17 +1330,37 @@ class UniswapXResearchCollector:
                     k_status, k_payload, k_meta = self.poll_order_by_hash(ohash)
                     t_k_elapsed = time.monotonic() - t_k_start
                     poll_count += 1
+                    k_finish_epoch = float(k_meta.get("finished_epoch", time.time()))
 
-                    if k_status == 200:
-                        self.coverage_tracker.record_interval(t_k_elapsed, "VALID")
+                    k_parse_err = k_meta.get("parse_error")
+                    self.coverage_tracker.record_poll_completion(
+                        status=k_status,
+                        finish_epoch=k_finish_epoch,
+                        request_type="KNOWN_HASH_POLL",
+                        error_detail=k_parse_err or k_meta.get("error"),
+                        duration_s=t_k_elapsed,
+                    )
+
+                    if k_status == 200 and not k_parse_err:
                         if k_payload:
                             events = self.process_api_response(k_payload, k_meta)
                             self.append_events(events)
                     elif k_status == 429:
-                        self.coverage_tracker.record_interval(t_k_elapsed, "COOLDOWN_429")
+                        rem = k_meta.get("cooldown_applied_s") or (self.cooldown_until_monotonic - time.monotonic())
+                        if rem > 0:
+                            cd_start_epoch = time.time()
+                            cd_end_epoch = cd_start_epoch + rem
+                            self.coverage_tracker.record_cooldown_interval(cd_start_epoch, cd_end_epoch)
+                            while True:
+                                now_mono = time.monotonic()
+                                if now_mono >= self.cooldown_until_monotonic:
+                                    break
+                                if deadline_epoch is not None and time.time() >= deadline_epoch:
+                                    break
+                                if max_duration_s is not None and (now_mono - start_mono) >= max_duration_s:
+                                    break
+                                time.sleep(min(1.0, max(0.01, self.cooldown_until_monotonic - now_mono)))
                         break
-                    else:
-                        self.coverage_tracker.record_interval(t_k_elapsed, "ERROR")
 
             self.save_checkpoint()
 
@@ -1148,6 +1372,7 @@ class UniswapXResearchCollector:
             "polls_run": poll_count,
             "duration_s": time.monotonic() - start_mono,
             "unique_orders": len(self.discovered_orders),
+            "max_observation_gap_s": self.max_observation_gap_s,
             "coverage_accounting": final_cov,
         }
 
@@ -1158,6 +1383,7 @@ def main() -> None:
     parser.add_argument("--max-polls", type=int, default=None, help="Stop after N polls")
     parser.add_argument("--duration-seconds", type=float, default=None, help="Stop after N seconds")
     parser.add_argument("--deadline-utc", default=None, help="Requested UTC stop deadline ISO string")
+    parser.add_argument("--max-gap-seconds", type=float, default=10.0, help="Maximum observation gap seconds")
     parser.add_argument("--data-dir", default=DEFAULT_DATA_DIR, help="External data directory")
     parser.add_argument("--raw-dir", default=None, help="External raw responses directory")
     args = parser.parse_args()
@@ -1165,6 +1391,7 @@ def main() -> None:
     collector = UniswapXResearchCollector(
         data_dir=args.data_dir,
         raw_dir=args.raw_dir,
+        max_observation_gap_s=args.max_gap_seconds,
         dry_run=args.dry_run,
     )
     result = collector.run_bounded(

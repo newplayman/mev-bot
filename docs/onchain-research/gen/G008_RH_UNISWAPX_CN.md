@@ -5,8 +5,8 @@
 - **两组独立实测证据 (Probe Evidence)**：已由上级完成两组离线探测：探测 1 (`orderStatus=open`) 返空 `{"orders":[]}`；探测 2 (无状态过滤) 返 3 笔 filled 订单，且均满足 `fillBlock < decayStartBlock`（属独占期成交，排除在公开竞争分母外）。不假定 API 支持分页。
 - **原始响应落盘与事件关联**：所有 HTTP 响应原文逐字节落盘至外部 `raw/` 目录，生成唯一时间戳、状态与哈希，并在 JSONL 事件中严格关联引用。杜绝仓内落盘。
 - **速率与退避规范**：发现请求 `<= 1.0 rps`（不硬编码 open 状态），已知订单哈希轮询 `<= 2.0 rps`，总上限 `<= 4.0 rps` (burst=1.0)；遇 429 立即停轮询冷却。
-- **有效覆盖率核算 (Valid Coverage)**：严格将 429 冷却与错误区间剔除在有效覆盖时长之外；支持请求 UTC 截止时间并记录实际有效观察时长。
-- **下游 Luna 模块与 RPC 池边界**：通过 typed Protocol (`LunaIntegrationHook`) 提供解耦接口，不捏造任何报价或虚假 PnL；使用共享 `RhRpcPool(pacing_db=..., opt_in_alchemy=False)` 仅作链头高度比对；绝不修改 RPC 池或配置。
+- **有效覆盖率核算 (Valid Coverage)**：以真实连续 wall-clock 观察区间核算有效时长，引入可配置 `max_observation_gap_s`；单次成功为瞬时点 (0s)，超过最大间隔、429 冷却与错误显式切分并记入不可用区间；支持 UTC 截止时间 fail-closed 预检，正常截止仅计至最后一次成功观察点。
+- **下游 Luna 模块与 RPC 池边界**：通过 typed Protocol (`LunaIntegrationHook`) 提供解耦接口，不捏造任何报价或虚假 PnL；使用共享 `RhRpcPool(pacing_db=..., opt_in_alchemy=False)` 仅通过标准 `request("eth_blockNumber")` 查询链头高度比对；绝不修改 RPC 池或配置。
 - **运行就绪状态 (NOT READY)**：AMM 报价与链上对账由 Luna 模块与上级后续推进，当前 >=12h 长跑采集**未就绪 (NOT READY)**，严禁私自启动。
 
 ## 2. 官方来源链接与合约基准
