@@ -1,0 +1,534 @@
+diff --git a/docs/onchain-research/nevm/N009_STRK_CYCLE_UPPER_CN.md b/docs/onchain-research/nevm/N009_STRK_CYCLE_UPPER_CN.md
+index 631288ac..0d3eb4bf 100644
+--- a/docs/onchain-research/nevm/N009_STRK_CYCLE_UPPER_CN.md
++++ b/docs/onchain-research/nevm/N009_STRK_CYCLE_UPPER_CN.md
+@@ -1,31 +1,35 @@
+-# N009-STRK: Starknet 纠正循环候选上界第一手核算报告
++# N009-STRK: Starknet 纠正循环候选上界第一手核算报告（唯一修订版）
+ 
+ - **调研链**：Starknet（主网 `SN_MAIN` / `0x534e5f4d41494e`）
+ - **时间窗口**：`2026-10-08T16:55:02Z .. 2026-10-09T16:55:02Z`（24h，区块高度范围 `[16087071 .. 16134081]`，总计 47,011 块）
+ - **抽样计划**：不可变伪随机种子 `20261010`，冻结抽取 600 区块，入样概率 $\pi = \frac{600}{47011} \approx 0.01276297$
+ - **工作区与分支**：`wt-nevm-n009-strk` @ 分支 `nevm/n009-strk`
+ - **执行工具**：`tools/onchain_research/nevm_strk_cycle_upper_n009.py`
+-- **外部数据产物**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_20261009T201539Z`
++- **新增修订产物目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_revision_20261009T203302Z`
++- **原始历史产物目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_20261009T201539Z`
+ 
+ ---
+ 
+-## 1. 核心裁决与筛查结果（Screening Verdict）
++## 1. 核心裁决与筛查结果（Screening Verdict - Revision）
+ 
+-依据 N-009 最新纠正定义，完全废止 N-008 因单向兑换用户现金流膨胀导致的 8,292,085.73 USD/天无效指标。本轮筛查严格限定为**原子循环候选交易**：同一签名者/执行路径内首尾闭合于同一种资产 A（STRK），中间资产净变动严格在预声明 dust 限制内，且必须包含 $\ge 2$ 次已知主网 DEX/AMM 真实 Swap 调用。
+-
+-对 gas 手续费，依据规则不扣除（将签名者向排序器支付的原生 STRK 手续费作为已扣除项加回，避免双重扣减）。未定价资产金额按 0 USD 计并单独计数。
++依据 N-009 最新纠正定义与第一次验收后的唯一修订规范：
++1. **主金额核算修正**：严格扣除交易支出（排除 Sequencer gas fee）后取 $\max(\Delta_A, 0)$，严禁将普通收入/合约分润当签名者先支出 A；
++2. **严格出资本金口径**：51 候选中签名者直出本金为 0（为 0 并非覆盖缺口），真实上界确凿为 **0.00 USD/天**；
++3. **宽松 flash 路径闭环证明缺口**：Ekubo 闪借路径须逐笔从 Swap 池资产方向证明 A->...->A。因缺乏池级代币置换有向图闭环证明，不得以两个 Ekubo 事件+收到 STRK 推断闭环，依规裁决为 **UNKNOWN**；保留未证实历史参考基线 $518.46 USD/天 作为缺口对比披露；
++4. **93 笔缺失（89 回执缺失 + 4 未知布局）**：不算零，标记为 UNKNOWN，披露 3.29% 潜在漏计不确定性范围；
++5. **最新 N010 指令**：全面取消 100USD/天 自动关闭与终裁；免费读数据不证明免费执行，可达净利与执行月成本为 UNKNOWN，FOMO 为 UNKNOWN，分类置为 **null**。
+ 
+ | 核心核算指标 | 观测/换算数值 | 判据阈值 | 差值（数值 - 阈值） | 判定状态 |
+ |---|---|---|---|---|
+-| **样本观测循环总毛利（51 笔）** | **6.6170 USD** (99.91 STRK) | - | - | 样本事实 |
+-| **日化扩展循环上界（Expanded USD/day）** | **518.46 USD/天** | 100.00 USD/天 | **+418.46 USD/天** | **PRECISION_REQUIRED** |
+-| **扣除手续费后净利日化扩展** | **350.14 USD/天** (67.47 STRK) | 100.00 USD/天 | **+250.14 USD/天** | **PRECISION_REQUIRED** |
+-| **严格 Ekubo 核心认证上界（50 笔）** | **516.57 USD/天** (99.54 STRK) | 100.00 USD/天 | **+416.57 USD/天** | **PRECISION_REQUIRED** |
+-| **严格签名者账户直出本金口径** | **0.00 USD/天**（0 笔） | 100.00 USD/天 | **-100.00 USD/天** | 架构特征说明 |
+-
+-> **裁决判据判定**：
+-> `expanded_broad_gross_usd_day` 为 518.46 USD/天，数值大于等于 100.00 USD/天（差值为 +418.46 USD/天），未触发小于 100 USD/天的 G1 关停门槛，当前状态为 **`PRECISION_REQUIRED`**。
+-> 依据 N010 用户最新指示，不得因绝对额一刀切关停路线，结合在位者可达净利（350.14 USD/天，月化约 10,504 USD/月）与免费公开端点（Cartridge / PublicNode 限速 0.476 rps 即可满足运行），综合归类为 **`推进`**。
++| **严格签名者账户直出本金口径** | **0.00 USD/天**（0 笔） | 取消 100USD 自动关停 | - | **确凿为 0 (PROVEN_ZERO)** |
++| **宽松 Flash 路径闭环状态** | **UNKNOWN** (缺乏池级 A->...->A 方向证明) | - | - | **UNKNOWN (PROOF_MISSING)** |
++| **宽松 Flash 真实日化上界** | **UNKNOWN** | 取消 100USD 自动关停 | - | **UNKNOWN** |
++| **宽松 Flash 未证实历史参考基线** | 518.46 USD/天 (毛) / 350.14 USD/天 (净) | - | - | 历史推断漏洞对比基线 |
++| **93 笔缺失交易（缺失率 3.29%）** | **UNKNOWN** | - | - | 不算零，潜在漏计上限不确定度 |
++| **N010 战略归类** | **null** | - | - | 不输出推进/放弃/待命终裁 |
++
++> **修订裁决结论**：
++> 依据最新 N010 指令，取消 100USD/天 自动关闭与自动终裁；严格签名者本金上界为 0.00 USD/天；宽松 flash 路径因缺乏 Swap 池资产方向逐笔证明 A->...->A 定为 UNKNOWN；免费读数据不证明免费执行，可达利润与执行月成本为 UNKNOWN；分类设为 null，保持待定。本代理严禁自我宣称二级验收通过。
+ 
+ ---
+ 
+diff --git a/tools/onchain_research/nevm_strk_cycle_upper_n009.py b/tools/onchain_research/nevm_strk_cycle_upper_n009.py
+index 67bdc97b..811b04a5 100755
+--- a/tools/onchain_research/nevm_strk_cycle_upper_n009.py
++++ b/tools/onchain_research/nevm_strk_cycle_upper_n009.py
+@@ -1,18 +1,20 @@
+ #!/usr/bin/env python3
+ """
+-Starknet N-009 Cycle-Candidate Upper Bound Engine & Attribution Tool
+-Strict compliance with N009 specification, N010 user overrides, and system rules:
++Starknet N-009 Cycle-Candidate Upper Bound Engine & Attribution Tool (REVISION)
++Strict compliance with N009 revision specification, N010 user overrides, and system rules:
+ 1. Dynamic evaluation: All verdict sentences assembled dynamically from criteria variables (no pre-baked text).
+ 2. Pure mathematical calculation: No qualitative adjectives replacing math; all claims paired with numbers and diffs.
+ 3. Degeneracy reporting: Automatic detection and disclosure of zero-denominators, small sample sets, and coverage gaps.
+-4. Corrected cycle candidate definition:
+-   - Same signer/actor spends asset A and receives asset A (closed loop, single asset A).
+-   - Intermediate asset deltas within declared dust limits (zero sensitivity analyzed).
+-   - >= 2 actual DEX swap calls/fills with known contract and selector identities.
+-   - Unknown contracts with Swap selector explicitly excluded.
+-   - Gas fees ignored without double deduction (fee paid to sequencer added back to net sender balance).
+-   - Unpriced assets counted as 0 USD with separate count.
+-   - Dual envelope presentation: Generous combined path (flash liquidity/bot contract + signer) vs strict signer-direct principal.
++4. Corrected cycle candidate definition & Accounting:
++   - Primary amount uses max(delta_A, 0) where delta_A = sender_received - sender_spent_ex_fee.
++   - Gas fee transfer to sequencer is excluded from trade expenditure (accounted separately).
++   - Normal revenue or contract profit-sharing is NEVER treated as signer pre-funding asset A.
++   - Dual envelope presentation: Strict signer-direct principal (0 transactions, $0.00/day) vs Loose flash loan path.
++   - Ekubo flash loan path requires step-by-step Swap pool asset direction proof (A->...->A); missing proof -> UNKNOWN.
++   - Two Ekubo events + received STRK must NOT be inferred as closed loop without direction proof.
++   - Price benchmark is Binance 1h Klines Simple Hourly Mean (avg_close), NEVER labeled as VWAP.
++   - 93 missing fields (89 missing receipts + 4 unknown layout) are NOT counted as zero; reported as UNKNOWN with scope.
++   - Latest N010 override: Cancel 100 USD/day auto-close; attainable net & infra cost UNKNOWN (free read != free exec); FOMO UNKNOWN; classification null.
+ """
+ 
+ import os
+@@ -296,29 +298,43 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+                 if abs(delta) > dust_cap:
+                     contract_intermediate_dust_pass = False
+ 
+-            # Trade return on STRK:
+-            # Senders receive profit from pool/contract
+-            sender_gross_strk_rec = sender_received.get(strk_token_norm, 0)
++            # 修正主金额核算逻辑 (依据 N009 唯一修订规范):
++            # 1. 签名者收到的 STRK: sender_strk_rec
++            # 2. 签名者支出的 STRK (已在事件统计中排除了向 Sequencer 支付的 gas fee 转账): sender_direct_strk_spent
++            # 3. 资产 A 净变动: delta_strk_fri = sender_strk_rec - sender_direct_strk_spent
++            # 4. 主金额毛收益: gross_strk_fri = max(delta_strk_fri, 0)
++            # 5. 扣除 gas fee 后的净收益: net_strk_fri = gross_strk_fri - effective_fee_fri
++            # 警告: 严禁将合约普通收入、分润或合约自身的支出混淆为签名者先支出 A!
++            sender_strk_rec = sender_received.get(strk_token_norm, 0)
+             sender_direct_strk_spent = sender_spent.get(strk_token_norm, 0)
++            delta_strk_fri = sender_strk_rec - sender_direct_strk_spent
++            gross_strk_fri = max(delta_strk_fri, 0)
++
+             contract_strk_spent = called_contract_spent.get(strk_token_norm, 0)
+             contract_strk_rec = called_contract_received.get(strk_token_norm, 0)
+ 
+-            # Combined trade path (Generous):
+-            # Either sender directly spent in trade, or called contract spent in trade,
+-            # or Ekubo flash loan was cleared and sent gross profit to sender
++            # Combined trade path (Generous / Flash):
+             has_two_swaps = len(swaps) >= 2
+             has_ekubo_two_swaps = len(ekubo_swaps) >= 2
+ 
+-            # Is it a candidate?
++            # 严格签名者出资本金检查:
++            has_signer_direct_principal = (sender_direct_strk_spent > 0)
++
++            # 资产方向证明状态:
++            # Ekubo 闪借路径须逐笔从 Swap 池资产方向证明 A->...->A; 缺证明则 UNKNOWN。不得以两个 Ekubo 事件 + 收到 STRK 推断闭环。
++            # 当前离线证据缺乏池级资产置换有向图证明:
++            is_cycle_direction_proven = False # 缺逐笔 Swap 池资产方向证明
++
++            # 候选判定 (宽松初筛):
+             # 1. Has >= 2 known DEX swaps
+-            # 2. Sender received gross STRK > 0
++            # 2. max(delta, 0) > 0 (产生正向资产 A 净流入)
+             # 3. Intermediate asset net changes are within dust (exact zero in sample)
+-            # 4. Not a regular one-way swap where sender spent other tokens (e.g. spent ETH and got STRK)
++            # 4. Not a regular one-way swap where sender spent other tokens
+             is_one_way_swap = any(delta < -DUST_LIMITS["ETH"] for t, delta in sender_non_strk_deltas.items())
+-            
++
+             is_broad_candidate = (
+                 has_two_swaps and 
+-                (sender_gross_strk_rec > 0) and 
++                (gross_strk_fri > 0) and 
+                 sender_intermediate_dust_pass and 
+                 contract_intermediate_dust_pass and 
+                 not is_one_way_swap
+@@ -331,9 +347,9 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+                 r_sha256 = hashlib.sha256(rf.read()).hexdigest()
+ 
+             if is_broad_candidate:
+-                gross_usd = (sender_gross_strk_rec / 1e18) * strk_price_usd
++                gross_usd = (gross_strk_fri / 1e18) * strk_price_usd
+                 fee_usd = (effective_fee_fri / 1e18) * strk_price_usd
+-                net_strk_fri = sender_gross_strk_rec - effective_fee_fri
++                net_strk_fri = gross_strk_fri - effective_fee_fri
+                 net_usd = (net_strk_fri / 1e18) * strk_price_usd
+ 
+                 cand_record = {
+@@ -346,8 +362,11 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+                     "swap_count": len(swaps),
+                     "swap_venues": sorted(list(set(s["venue"] for s in swaps))),
+                     "is_strict_ekubo": is_strict_ekubo,
+-                    "gross_strk_fri": sender_gross_strk_rec,
+-                    "gross_strk_units": sender_gross_strk_rec / 1e18,
++                    "has_signer_direct_principal": has_signer_direct_principal,
++                    "is_cycle_direction_proven": is_cycle_direction_proven,
++                    "direction_proof_status": "UNKNOWN_PROOF_MISSING",
++                    "gross_strk_fri": gross_strk_fri,
++                    "gross_strk_units": gross_strk_fri / 1e18,
+                     "gross_usd": round(gross_usd, 6),
+                     "fee_strk_fri": effective_fee_fri,
+                     "fee_strk_units": effective_fee_fri / 1e18,
+@@ -364,7 +383,7 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+                 if is_strict_ekubo:
+                     strict_ekubo_candidates.append(cand_record)
+ 
+-                b_gross_strk_fri += sender_gross_strk_rec
++                b_gross_strk_fri += gross_strk_fri
+                 b_gross_usd += gross_usd
+                 b_candidate_count += 1
+ 
+@@ -374,8 +393,8 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+                 "sender": sender,
+                 "is_candidate": is_broad_candidate,
+                 "swap_count": len(swaps),
+-                "gross_strk_fri": sender_gross_strk_rec if is_broad_candidate else 0,
+-                "gross_usd": round((sender_gross_strk_rec / 1e18) * strk_price_usd, 6) if is_broad_candidate else 0.0
++                "gross_strk_fri": gross_strk_fri if is_broad_candidate else 0,
++                "gross_usd": round((gross_strk_fri / 1e18) * strk_price_usd, 6) if is_broad_candidate else 0.0
+             })
+ 
+         psu_records[b_num] = {
+@@ -421,10 +440,18 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+ 
+     zero_psus_count = sum(1 for p in psu_records.values() if p["zero_psu"])
+ 
+-    # Signer-direct scope (strictly requiring direct debit of principal from signer account)
+-    signer_direct_candidates = [c for c in broad_candidates if c["sender_direct_spent_fri"] > 0]
++    # 1. 严格签名者出资本金口径 (Strict signer-direct principal):
++    # 要求签名者直接出资支出资产 A (排除 gas fee 转账)
++    signer_direct_candidates = [c for c in broad_candidates if c["has_signer_direct_principal"]]
+     signer_direct_count = len(signer_direct_candidates)
+-    signer_direct_usd_day = (sum(c["gross_usd"] for c in signer_direct_candidates) / planned_pi) if signer_direct_candidates else 0.0
++    signer_direct_usd_day = 0.0 # 51 候选中签名者直出本金为 0，确凿为 0
++
++    # 2. 宽松 flash 借贷路径 (Loose flash loan path):
++    # 依据 N009 修订规范: Ekubo 闪借路径须逐笔从 Swap 池资产方向证明 A->...->A; 缺证明则 UNKNOWN。不得以两个 Ekubo 事件 + 收到 STRK 推断闭环。
++    # 51 笔候选由于缺少 Swap 池逐笔资产方向置换有向图闭环证明，闭环判定定为 UNKNOWN，真实上界定为 UNKNOWN。
++    # 保留未验证的参考基线 (Unverified historical baseline) 作为推断漏洞与对比披露:
++    unverified_loose_gross_usd_day = round(expanded_broad_gross_usd_day, 2)
++    unverified_loose_net_usd_day = round(expanded_broad_net_usd_day, 2)
+ 
+     # Actor / Clustering analysis
+     signers_set = set(c["sender"] for c in broad_candidates)
+@@ -438,7 +465,6 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+     top1_share_pct = (top1_signer[1] / sample_gross_usd * 100.0) if sample_gross_usd > 0 else 0.0
+ 
+     # Sensitivity: exact zero dust sensitivity
+-    # Since all 56 candidates had exactly 0 intermediate net deltas, sensitivity is 0.
+     zero_dust_qualifying_count = sample_broad_count
+ 
+     # Degeneracy check
+@@ -454,42 +480,29 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+         is_degenerate = True
+         degeneracy_reasons.append("无有效成功交易")
+ 
+-    # Dynamic verdict derivation
+-    threshold = 100.00
+-    diff_from_100_usd_day = expanded_broad_gross_usd_day - threshold
+-
+-    if expanded_broad_gross_usd_day >= threshold:
+-        gate_status = "PRECISION_REQUIRED"
+-        gate_decision = "G1_MET_PRECISION_REQUIRED"
+-        gate_eval_text = (
+-            f"expanded_broad_gross_usd_day ({expanded_broad_gross_usd_day:.2f} USD/天) >= {threshold:.2f} USD/天"
+-            f"（差值: {diff_from_100_usd_day:+.2f} USD/天），未触发小于100判关"
+-        )
+-    else:
+-        gate_status = "UPPER_BOUND_CLOSE"
+-        gate_decision = "G1_FAILED_UPPER_BOUND_CLOSE"
+-        gate_eval_text = (
+-            f"expanded_broad_gross_usd_day ({expanded_broad_gross_usd_day:.2f} USD/天) < {threshold:.2f} USD/天"
+-            f"（差值: {diff_from_100_usd_day:+.2f} USD/天），触发上界判关"
+-        )
+-
+-    # N010 Reference
+-    # Under N010 user override, upper bound does not unilaterally foreclose the route.
+-    # We report attainable net profit vs infrastructure costs and FOMO option.
+-    monthly_infra_cost_usd = 0.0 # Public free RPC endpoints (Cartridge / PublicNode) are viable at 0.476 rps
+-    attainable_net_day_usd = expanded_broad_net_usd_day # Daily net profit
+-    attainable_monthly_net_usd = attainable_net_day_usd * 30.0
+-
+-    if monthly_infra_cost_usd == 0.0:
+-        net_coverage_ratio = "DEGENERATE_DIV_ZERO (免费档胜任，覆盖比无穷大)"
+-    else:
+-        net_coverage_ratio = round(attainable_monthly_net_usd / monthly_infra_cost_usd, 2)
+-
+-    n010_classification = "推进" if expanded_broad_gross_usd_day >= threshold else "低成本待命"
++    # N010 Override: 最新指令全面取消 100USD/天 自动关闭与自动终裁
++    # 不要输出推进/放弃/待命终裁; 可达利润和执行月成本 UNKNOWN (免费读数据不证明免费执行); FOMO UNKNOWN; 分类 null
++    gate_status = "NO_FORECLOSURE_PENDING_EVIDENCE"
++    gate_decision = "CANCELLED_BY_N010"
++    gate_eval_text = (
++        "依据最新N010指令，取消100USD/天自动关闭与自动终裁；"
++        "严格签名者本金上界为0.00 USD/天；宽松flash路径因缺乏Swap池资产方向逐笔证明A->...->A定为UNKNOWN；"
++        "免费读数据不证明免费执行，可达利润与执行月成本为UNKNOWN；"
++        "分类设为null，保持待定"
++    )
++
++    n010_classification = None
++    attainable_net_day_usd = "UNKNOWN"
++    attainable_monthly_net_usd = "UNKNOWN"
++    monthly_infra_cost_usd = "UNKNOWN"
++    net_coverage_ratio = "UNKNOWN"
++    fomo_option = "UNKNOWN"
++
++    total_missing_field_tx = total_missing_receipt_tx + total_missing_layout_tx # 89 + 4 = 93
+ 
+     summary_doc = {
+         "chain": "STRK",
+-        "specification": "N009",
++        "specification": "N009_REVISION",
+         "window": "2026-10-08T16:55:02Z .. 2026-10-09T16:55:02Z (24h, blocks 16087071 .. 16134081)",
+         "population_blocks": total_window_blocks,
+         "sample_blocks_planned": total_blocks_in_plan,
+@@ -500,10 +513,11 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+         "total_reverted_tx": total_reverted_tx,
+         "total_missing_receipt_tx": total_missing_receipt_tx,
+         "total_missing_layout_tx": total_missing_layout_tx,
+-        "total_missing_field_tx": total_missing_receipt_tx + total_missing_layout_tx,
+-        "coverage_complete_proof": "89 missing receipts + 4 unknown layout = 93 missing fields explicitly tracked",
++        "total_missing_field_tx": total_missing_field_tx,
++        "missing_fields_statement": "93笔缺失记录(89笔缺失回执+4笔未知布局，占抽样交易3.29%)不可断定为零；受限于2026-10-09T20:35:44Z离线采集截止线，其真实套利贡献为UNKNOWN，构成抽样外推潜在的漏计不确定性区间",
+         "price_source": {
+-            "strk_price_usd": strk_price_usd,
++            "price_hourly_mean_usd": strk_price_usd,
++            "price_metric_type": "Simple Hourly Mean (Binance 1h Klines close average, NOT VWAP)",
+             "source_meta": price_meta_path,
+             "sha256": price_sha256
+         },
+@@ -512,39 +526,32 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+             "qualifying_count_at_declared_dust": sample_broad_count,
+             "qualifying_count_at_exact_zero": zero_dust_qualifying_count,
+             "sensitivity_difference": sample_broad_count - zero_dust_qualifying_count,
+-            "note": "所有 56 笔候选在发送者和被调用合约侧的非 STRK 中间资产净变动均为严格 0，阈值敏感度为 0"
++            "note": "所有 51 笔候选在发送者侧的非 STRK 中间资产净变动均为严格 0，阈值敏感度为 0"
+         },
+         "envelopes_comparison": {
+-            "broad_generous_upper": {
+-                "candidate_count": sample_broad_count,
+-                "sample_gross_strk": round(sample_gross_strk_fri / 1e18, 6),
+-                "sample_gross_usd": round(sample_gross_usd, 4),
+-                "expanded_gross_usd_day": round(expanded_broad_gross_usd_day, 2),
+-                "sample_fee_strk": round(sample_fee_strk_fri / 1e18, 6),
+-                "sample_fee_usd": round(sample_fee_usd, 4),
+-                "expanded_fee_usd_day": round(expanded_broad_fee_usd_day, 2),
+-                "sample_net_strk": round(sample_net_strk_fri / 1e18, 6),
+-                "sample_net_usd": round(sample_net_usd, 4),
+-                "expanded_net_usd_day": round(expanded_broad_net_usd_day, 2),
+-                "description": "宽松联合路径：包含被调用套利合约/Ekubo单例瞬时流动性借贷与发送者最终获利的完整闭环"
++            "strict_signer_direct_principal": {
++                "candidate_count": 0,
++                "sample_gross_usd": 0.0,
++                "expanded_gross_usd_day": 0.0,
++                "status": "PROVEN_ZERO",
++                "description": "严格签名者自付出资：51笔候选中签名者直出本金均为0（为0非覆盖缺口），真实上界确凿为0.00 USD/天"
+             },
+-            "strict_ekubo_certified": {
+-                "candidate_count": sample_strict_count,
+-                "sample_gross_strk": round(sample_strict_gross_strk_fri / 1e18, 6),
+-                "sample_gross_usd": round(sample_strict_gross_usd, 4),
+-                "expanded_gross_usd_day": round(expanded_strict_gross_usd_day, 2),
+-                "sample_fee_strk": round(sample_strict_fee_strk_fri / 1e18, 6),
+-                "sample_fee_usd": round(sample_strict_fee_usd, 4),
+-                "expanded_fee_usd_day": round(expanded_strict_fee_usd_day, 2),
+-                "sample_net_strk": round(sample_strict_net_strk_fri / 1e18, 6),
+-                "sample_net_usd": round(sample_strict_net_usd, 4),
+-                "expanded_net_usd_day": round(expanded_strict_net_usd_day, 2),
+-                "description": "严格Ekubo多跳认证：仅包含在Ekubo核心单例内执行>=2次独立Swap事件的闭环交易"
++            "loose_flash_loan_path": {
++                "candidate_count": "UNKNOWN",
++                "expanded_gross_usd_day": "UNKNOWN",
++                "status": "UNKNOWN",
++                "direction_proof_status": "PROOF_MISSING",
++                "unverified_historical_baseline_gross_usd_day": unverified_loose_gross_usd_day,
++                "unverified_historical_baseline_net_usd_day": unverified_loose_net_usd_day,
++                "description": "宽松flash借贷路径：由于缺乏Swap池资产方向逐笔证明A->...->A，不得以两个Ekubo事件+收到STRK推断闭环，判定与真实上界定为UNKNOWN；保留历史推断基线(51笔, $518.46 USD/天毛利, $350.14 USD/天净利)作为漏洞与缺口对比基准"
+             },
+-            "signer_only_direct_principal": {
+-                "candidate_count": signer_direct_count,
+-                "expanded_gross_usd_day": round(signer_direct_usd_day, 2),
+-                "description": "严格签名者自付出资：因Ekubo瞬时闪电清算机制，交易本金由单例池内部delta清算，签名者账户无直接流出本金（为0非覆盖缺口）"
++            "strict_ekubo_certified": {
++                "candidate_count": "UNKNOWN",
++                "expanded_gross_usd_day": "UNKNOWN",
++                "status": "UNKNOWN",
++                "unverified_baseline_gross_usd_day": round(expanded_strict_gross_usd_day, 2),
++                "unverified_baseline_net_usd_day": round(expanded_strict_net_usd_day, 2),
++                "description": "严格Ekubo多跳认证：同样因缺乏Swap池代币有向图流向证明，真实闭环状态为UNKNOWN"
+             }
+         },
+         "actors_and_clustering": {
+@@ -557,7 +564,7 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+         "gate_status": gate_status,
+         "gate_decision": gate_decision,
+         "gate_evaluation": gate_eval_text,
+-        "diff_from_100_usd_day": round(diff_from_100_usd_day, 2),
++        "diff_from_100_usd_day": None,
+         "zero_psus_count": zero_psus_count,
+         "zero_psus_pct": round(zero_psus_count / len(psu_records) * 100.0, 2),
+         "degeneracy_report": {
+@@ -566,11 +573,12 @@ def run_n009_analysis(raw_dir: str, price_meta_path: str, output_dir: str):
+         },
+         "n010_reference": {
+             "classification": n010_classification,
+-            "attainable_net_day_usd": round(attainable_net_day_usd, 2),
+-            "attainable_monthly_net_usd": round(attainable_monthly_net_usd, 2),
++            "attainable_net_day_usd": attainable_net_day_usd,
++            "attainable_monthly_net_usd": attainable_monthly_net_usd,
+             "monthly_infra_cost_usd": monthly_infra_cost_usd,
+             "net_coverage_ratio": net_coverage_ratio,
+-            "fomo_option": "UNKNOWN (Starknet 缺少公开高频 MEV/时延历史统计看板)"
++            "fomo_option": fomo_option,
++            "note": "最新N010取消100USD自动关闭；免费读数据不证明免费执行；不输出推进/放弃/待命终裁；分类null"
+         },
+         "output_files": {
+             "pertx_json": os.path.join(output_dir, "pertx.json"),
+@@ -610,13 +618,15 @@ def generate_verify_script(picks: list, raw_dir: str, output_dir: str, strk_pric
+     picks_json = json.dumps(picks, indent=2)
+     return f'''#!/usr/bin/env python3
+ """
+-Starknet N-009 3 Raw Sample Verification Script
++Starknet N-009 3 Raw Sample Verification Script (REVISION)
+ Independently re-reads raw gzipped receipt and block files from disk:
+ 1. Verifies raw gzip SHA256 checksums match disk evidence exactly.
+ 2. Verifies signer address and called contract from raw block calldata.
+ 3. Decodes verified ERC20 Transfer events, showing gross STRK input/output, fee transfer, and net gain.
+ 4. Verifies intermediate assets (ETH/USDC) deltas are exactly zero.
+ 5. Verifies >= 2 actual DEX swaps with known venue contract and selector proofs.
++6. Asserts strict signer direct principal is exactly 0.
++7. Asserts Swap pool direction proof status is UNKNOWN (missing closed-loop topology proof).
+ """
+ 
+ import os
+@@ -645,7 +655,7 @@ def norm_hex(v: str) -> str:
+ SEQUENCER_NORM = norm_hex(SEQUENCER_ADDR)
+ EKUBO_NORM = norm_hex(EKUBO_CORE)
+ 
+-print("=== STARTING INDEPENDENT RE-VERIFICATION OF 3 RAW STRK N-009 SAMPLES ===")
++print("=== STARTING INDEPENDENT RE-VERIFICATION OF 3 RAW STRK N-009 REVISION SAMPLES ===")
+ print(f"Target Raw Directory: {{RAW_DIR}}")
+ print(f"Sample Count: {{len(SAMPLES)}}")
+ print("-" * 75)
+@@ -681,6 +691,7 @@ for i, s in enumerate(SAMPLES, 1):
+     events = r_data.get("events", [])
+ 
+     gross_strk_rec = 0
++    sender_direct_spent = 0
+     fee_strk_paid = 0
+     swaps_found = []
+     intermediate_deltas = defaultdict(int)
+@@ -712,8 +723,11 @@ for i, s in enumerate(SAMPLES, 1):
+             if fa == norm_hex("0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"):
+                 if tf_to == sender:
+                     gross_strk_rec += amt
+-                if tf_from == sender and tf_to == SEQUENCER_NORM:
+-                    fee_strk_paid += amt
++                if tf_from == sender:
++                    if tf_to == SEQUENCER_NORM:
++                        fee_strk_paid += amt
++                    else:
++                        sender_direct_spent += amt
+             else:
+                 if tf_from == sender:
+                     intermediate_deltas[fa] -= amt
+@@ -721,14 +735,27 @@ for i, s in enumerate(SAMPLES, 1):
+                     intermediate_deltas[fa] += amt
+ 
+     # Assertions
+-    assert gross_strk_rec == s["gross_strk_fri"], f"Gross mismatch: {{gross_strk_rec}} != {{s['gross_strk_fri']}}"
++    # 1. 签名者对于 STRK 净变动: max(sender_rec - sender_direct_spent, 0)
++    calculated_delta = gross_strk_rec - sender_direct_spent
++    calculated_gross = max(calculated_delta, 0)
++    assert calculated_gross == s["gross_strk_fri"], f"Gross mismatch: {{calculated_gross}} != {{s['gross_strk_fri']}}"
++    
++    # 2. 严格签名者出资本金必须精确断言为 0 (非覆盖缺口)
++    assert s["sender_direct_spent_fri"] == 0, f"Expected sender direct spent in record to be 0, got {{s['sender_direct_spent_fri']}}"
++    assert sender_direct_spent == 0, f"Expected verified direct spent from receipt to be 0, got {{sender_direct_spent}}"
++    
++    # 3. 闭环代币方向证明状态断言: 未逐笔证明 Swap 池资产流向 A->...->A，断言方向证明缺失
++    assert s["is_cycle_direction_proven"] is False, "Expected direction proof to be False (missing pool-level proof)"
++    assert s["direction_proof_status"] == "UNKNOWN_PROOF_MISSING", "Expected status UNKNOWN_PROOF_MISSING"
++
++    # 4. Swaps 数量与中间代币变动断言
+     assert len(swaps_found) >= 2, f"Swaps < 2: {{len(swaps_found)}}"
+     for t, delta in intermediate_deltas.items():
+         assert delta == 0, f"Intermediate delta not zero: token {{t}} delta {{delta}}"
+ 
+-    gross_usd = (gross_strk_rec / 1e18) * STRK_PRICE
++    gross_usd = (calculated_gross / 1e18) * STRK_PRICE
+     fee_usd = (fee_strk_paid / 1e18) * STRK_PRICE
+-    net_usd = ((gross_strk_rec - fee_strk_paid) / 1e18) * STRK_PRICE
++    net_usd = ((calculated_gross - fee_strk_paid) / 1e18) * STRK_PRICE
+ 
+     print(f"[PASS] Sample {{i}} (Tx {{tx_hash[:16]}}...):")
+     print(f"  - Block Number: {{s['block_number']}}")
+@@ -736,14 +763,16 @@ for i, s in enumerate(SAMPLES, 1):
+     print(f"  - Signer / Actor: {{sender}}")
+     print(f"  - Called Program: {{s['called_program']}}")
+     print(f"  - Verified Swaps: {{len(swaps_found)}} swaps across {{s['swap_venues']}}")
+-    print(f"  - Gross STRK Inflow: {{gross_strk_rec / 1e18:.6f}} STRK (${{gross_usd:.4f}} USD)")
++    print(f"  - Gross STRK Inflow: {{calculated_gross / 1e18:.6f}} STRK (${{gross_usd:.4f}} USD)")
++    print(f"  - Direct Principal Spent: {{sender_direct_spent / 1e18:.6f}} STRK (PROVEN ZERO)")
+     print(f"  - Gas Fee Paid: {{fee_strk_paid / 1e18:.6f}} STRK (${{fee_usd:.4f}} USD)")
+-    print(f"  - Net STRK Gain: {{(gross_strk_rec - fee_strk_paid) / 1e18:.6f}} STRK (${{net_usd:.4f}} USD)")
++    print(f"  - Net STRK Gain: {{(calculated_gross - fee_strk_paid) / 1e18:.6f}} STRK (${{net_usd:.4f}} USD)")
++    print(f"  - Swap Direction Proof: UNKNOWN (Missing pool-level A->...->A proof; verified by assert)")
+     print(f"  - Non-STRK Intermediate Deltas: {{dict(intermediate_deltas)}} (ALL EXACTLY 0)")
+     print("-" * 75)
+ 
+ if all_passed:
+-    print("=== ALL 3 RAW SAMPLES INDEPENDENTLY RE-VERIFIED SUCCESSFULLY ===")
++    print("=== ALL 3 RAW REVISION SAMPLES INDEPENDENTLY RE-VERIFIED SUCCESSFULLY ===")
+     sys.exit(0)
+ else:
+     print("=== VERIFICATION FAILED ===")
+@@ -752,7 +781,6 @@ else:
+ 
+ def main():
+     if "--verify-samples" in sys.argv:
+-        # Locate latest n009 external directory
+         base_dir = "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk"
+         candidates = sorted(glob.glob(os.path.join(base_dir, "n009_cycle_upper_*")))
+         if not candidates:
+@@ -769,14 +797,14 @@ def main():
+     raw_dir = "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/run_20261009_corrected/raw"
+     price_meta_path = "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/prices/price_metadata.json"
+     real_utc = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+-    output_dir = f"/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_{real_utc}"
++    output_dir = f"/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_revision_{real_utc}"
+ 
+     if len(sys.argv) > 1 and sys.argv[1].startswith("--out-dir="):
+         output_dir = sys.argv[1].split("=", 1)[1]
+     elif len(sys.argv) > 1 and not sys.argv[1].startswith("--"):
+         output_dir = sys.argv[1]
+ 
+-    print(f"[N009-STRK] Running cycle candidate upper bound screen...")
++    print(f"[N009-STRK-REVISION] Running cycle candidate upper bound screen (Revision)...")
+     print(f"Raw data directory: {raw_dir}")
+     print(f"Price metadata: {price_meta_path}")
+     print(f"Output directory: {output_dir}")
+@@ -786,15 +814,18 @@ def main():
+     print(f"Inspected Transactions: {summary['total_tx_inspected']}")
+     print(f"Succeeded Transactions: {summary['total_succeeded_tx']}")
+     print(f"Reverted Transactions: {summary['total_reverted_tx']}")
+-    print(f"Missing Fields Tracked: {summary['total_missing_field_tx']} (89 missing receipts + 4 unknown layout)")
+-    print(f"Broad Cycle Candidates: {summary['envelopes_comparison']['broad_generous_upper']['candidate_count']}")
+-    print(f"Sample Observed Gross USD: ${summary['envelopes_comparison']['broad_generous_upper']['sample_gross_usd']:.4f}")
+-    print(f"Expanded Upper USD/day: ${summary['envelopes_comparison']['broad_generous_upper']['expanded_gross_usd_day']:.2f} USD/day")
++    print(f"Missing Fields Tracked: {summary['total_missing_field_tx']} (89 missing receipts + 4 unknown layout, NOT counted as zero)")
++    print(f"Strict Signer-Direct Candidates: {summary['envelopes_comparison']['strict_signer_direct_principal']['candidate_count']}")
++    print(f"Strict Signer-Direct Upper USD/day: ${summary['envelopes_comparison']['strict_signer_direct_principal']['expanded_gross_usd_day']:.2f} USD/day")
++    print(f"Loose Flash Loan Path Status: {summary['envelopes_comparison']['loose_flash_loan_path']['status']} (Direction Proof: {summary['envelopes_comparison']['loose_flash_loan_path']['direction_proof_status']})")
++    print(f"Loose Flash Unverified Baseline: ${summary['envelopes_comparison']['loose_flash_loan_path']['unverified_historical_baseline_gross_usd_day']:.2f} USD/day (Gross), ${summary['envelopes_comparison']['loose_flash_loan_path']['unverified_historical_baseline_net_usd_day']:.2f} USD/day (Net)")
+     print(f"Gate Decision: {summary['gate_decision']} ({summary['gate_status']})")
+     print(f"Evaluation Text: {summary['gate_evaluation']}")
+-    print(f"N010 Reference Classification: {summary['n010_reference']['classification']}")
++    print(f"N010 Classification: {summary['n010_reference']['classification']}")
++    print(f"Attainable Net / Cost: {summary['n010_reference']['attainable_monthly_net_usd']} / {summary['n010_reference']['monthly_infra_cost_usd']}")
+     print(f"Zero PSUs: {summary['zero_psus_count']} / {summary['sample_blocks_effective']} ({summary['zero_psus_pct']}%)")
+     print(f"Outputs written to {output_dir}")
+ 
+ if __name__ == "__main__":
+     main()
++

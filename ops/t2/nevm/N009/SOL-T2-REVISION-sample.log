@@ -1,0 +1,53 @@
+outer_exit_code=0
+================================================================================
+=== N-009 Cryptographic, Instruction Callframe & Path Closure Rebuilding Verification ===
+================================================================================
+
+--------------------------------------------------------------------------------
+--- Rebuilding Sample 1 (Verified True Closed Cycle) ---
+Signature: 24UhB9PT3Lyp5JhAFh9gZSvGFz1jjp17QWVf1V6HFpsoxYoch8iUKbcFwgGwxhEsx3qskhWDwtgpFJauRdNfzjpM
+Raw Block File: slot_454598573.json.gz
+[Assert 1] Raw Block SHA-256 verified: fa2b32aba2b89102c011e1b1143d1ea745dc5e4daf796a8ef3924ecc14b85e33
+[Assert 2] Signer verified: FUEL3Te8gvaohxwQMapfMTeJVHh2z1BL9fvTCcHZeYEh
+[Assert 3] Fee verified: 5000 lamports
+[Assert 4] Jito Tip verified: 1000 lamports
+[Assert 5] Inner transfers extracted: 9 transfers, CloseAccount detected: False
+[Assert 6] A-Outflow verified: 400000 lamports WSOL
+[Assert 7] A-Inflow verified: 406012 lamports WSOL
+[Assert 8] Gross Cycle Profit (fee+tip added back, PRIMARY): 6012 lamports
+[Assert 9] Net Trader Profit: 12 lamports
+-> Topology: 100% Closed Loop Verified (3 hops).
+
+--------------------------------------------------------------------------------
+--- Rebuilding Sample 2 (Verified True Closed Cycle) ---
+Signature: wHyPCKv31pEA61SfQwiTZNzVDjTCdg8Ziou1iFRX9XW9sMQs8uqiupbLgQUWKNVe5UE3g1BFSa192SaHCYx3FKV
+Raw Block File: slot_454599270.json.gz
+[Assert 1] Raw Block SHA-256 verified: 5d8d4e65a7f03ee11a2c1ce072909be6c6fef1755458ef1839c12f5488052754
+[Assert 2] Signer verified: NALUnJA2AJUYa6xJL1HsorEeFgxxDsfUgYBCX8Pp2zD
+[Assert 3] Fee verified: 5000 lamports
+[Assert 4] Jito Tip verified: 12808 lamports
+[Assert 5] Inner transfers extracted: 11 transfers, CloseAccount detected: False
+[Assert 6] A-Outflow verified: 27828817 lamports WSOL
+[Assert 7] A-Inflow verified: 27860559 lamports WSOL
+[Assert 8] Gross Cycle Profit (fee+tip added back, PRIMARY): 31742 lamports
+[Assert 9] Net Trader Profit: 13934 lamports
+-> Topology: 100% Closed Loop Verified (4 hops).
+
+--------------------------------------------------------------------------------
+--- Rebuilding Sample 3 (Exposed Single-Way Cross-Pair Confusion) ---
+Signature: 2zBzGt1jaAZhfDSVLnpBJFxf9t9JXJLHUeSogVNHGLSr2iwvmwyU3FqDN9XLUXZwTuNTbr4wjFMbKi5XGYhixbyg
+Raw Block File: slot_454599270.json.gz
+[Assert 1] Raw Block SHA-256 verified: 5d8d4e65a7f03ee11a2c1ce072909be6c6fef1755458ef1839c12f5488052754
+[Assert 2] Signer verified: HuTshmtwcQkWBLzgW3m4uwcmik7Lmz4YFpYcTqMJpXiP
+[Assert 3] Fee verified: 5645 lamports
+[Assert 4] Jito Tip verified: 0 lamports
+[Assert 5] Inner transfers extracted: 7 transfers, CloseAccount detected: False
+[Assert 6 - Broken Flow] WSOL Outflow to PumpSwap: 5579450 lamports
+[Assert 7 - Broken Flow] WSOL Inflow from DEX: 0 lamports (ZERO return!)
+[Assert 8 - Broken Flow] Unclosed Terminal Asset: 614189 USDC units retained
+[Assert 9 - Rebate Audit] Signer native gain (+15,882 lamports) arose from internal rebate (+21,527 - 5,645 fee), not DEX trade closure.
+-> Topology: Broken Cycle / Non-Cycle Confusion Confirmed. Correctly excluded under N-009 revision.
+
+================================================================================
+=== ALL 3 ORIGINAL SAMPLES RECONSTRUCTED & CRYPTOGRAPHICALLY ASSERTED ===
+================================================================================

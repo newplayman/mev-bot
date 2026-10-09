@@ -1,0 +1,50 @@
+outer_exit_code=0
+/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_revision_20261009T203302Z
+exists True
+verify_exists True
+=== STARTING INDEPENDENT RE-VERIFICATION OF 3 RAW STRK N-009 REVISION SAMPLES ===
+Target Raw Directory: /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/run_20261009_corrected/raw
+Sample Count: 3
+---------------------------------------------------------------------------
+[PASS] Sample 1 (Tx 0x67c8dcb78b6d29...):
+  - Block Number: 16106767
+  - Raw Receipt SHA256: d608ef472bed374431a582c689fa1de62a7311d85c83dbc1cb05ee3e29c60a62 (MATCHED)
+  - Signer / Actor: 0x5d02a2253c53b5f50de386a08d9b5be3139c40dc326f3ad09f37ea3609d7f58
+  - Called Program: 0x6c77f1b24165522c127aa771c3de240bf229933c687c7e286459f54e402daec
+  - Verified Swaps: 3 swaps across ['Ekubo']
+  - Gross STRK Inflow: 53.924111 STRK ($3.5716 USD)
+  - Direct Principal Spent: 0.000000 STRK (PROVEN ZERO)
+  - Gas Fee Paid: 13.360836 STRK ($0.8849 USD)
+  - Net STRK Gain: 40.563276 STRK ($2.6866 USD)
+  - Swap Direction Proof: UNKNOWN (Missing pool-level A->...->A proof; verified by assert)
+  - Non-STRK Intermediate Deltas: {} (ALL EXACTLY 0)
+---------------------------------------------------------------------------
+[PASS] Sample 2 (Tx 0x17078e2bcb7b84...):
+  - Block Number: 16118902
+  - Raw Receipt SHA256: 710d53a4d9ce37acf7b760d22979c64bca89e6ed2fbfd26132a11d089eb332d5 (MATCHED)
+  - Signer / Actor: 0x2d0cea67f49265cba6d8c37b665d70094568ab54b4d956cb222bc7f01115725
+  - Called Program: 0x168f8d17a5c5756bc17b6440e9812d45b6385dd31a2306c84eb66e442128e2e
+  - Verified Swaps: 3 swaps across ['Ekubo']
+  - Gross STRK Inflow: 8.445870 STRK ($0.5594 USD)
+  - Direct Principal Spent: 0.000000 STRK (PROVEN ZERO)
+  - Gas Fee Paid: 2.524817 STRK ($0.1672 USD)
+  - Net STRK Gain: 5.921053 STRK ($0.3922 USD)
+  - Swap Direction Proof: UNKNOWN (Missing pool-level A->...->A proof; verified by assert)
+  - Non-STRK Intermediate Deltas: {} (ALL EXACTLY 0)
+---------------------------------------------------------------------------
+[PASS] Sample 3 (Tx 0x6977d6f5092408...):
+  - Block Number: 16094389
+  - Raw Receipt SHA256: 9b574cf4179bdb097bb960600a75c717c7d642a2953173873f5da476119c6341 (MATCHED)
+  - Signer / Actor: 0x74c419c93e6483646cff8ca0d0be1415a4810b87ce1eb860907d42db1432452
+  - Called Program: 0x2384b02e542f5d8fdc7c4fc4e622223b4c8cf0c002de1a9abf7695ed2f2a19b
+  - Verified Swaps: 3 swaps across ['Ekubo']
+  - Gross STRK Inflow: 5.905877 STRK ($0.3912 USD)
+  - Direct Principal Spent: 0.000000 STRK (PROVEN ZERO)
+  - Gas Fee Paid: 0.714878 STRK ($0.0473 USD)
+  - Net STRK Gain: 5.191000 STRK ($0.3438 USD)
+  - Swap Direction Proof: UNKNOWN (Missing pool-level A->...->A proof; verified by assert)
+  - Non-STRK Intermediate Deltas: {} (ALL EXACTLY 0)
+---------------------------------------------------------------------------
+=== ALL 3 RAW REVISION SAMPLES INDEPENDENTLY RE-VERIFIED SUCCESSFULLY ===
+ 
+ACTUAL_VERIFIER_EXIT 0

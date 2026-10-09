@@ -1,0 +1,17 @@
+{
+  "chain": "STRK",
+  "status": "LIMITED_RAW_EVIDENCE_ACCEPTED_CYCLE_UPPER_UNKNOWN",
+  "cycle_upper_usd_day": "UNKNOWN",
+  "direct_principal_zero_scope": "51 proposed candidates only; not all-network zero and not upper including missing93",
+  "missing_receipts": 89,
+  "unknown_layout_transactions": 4,
+  "missing_profit_upper": "UNKNOWN_UNBOUNDED_BY_TRANSACTION_FRACTION",
+  "price_metric": "hourly_close_simple_mean; not VWAP",
+  "loose_flash_path": "UNKNOWN_PROOF_MISSING",
+  "legacy_518_46": "unverified historical reference only",
+  "attainable_net_day_usd": "UNKNOWN",
+  "classification": null,
+  "actual_raw_sample_verifier_exit": 0,
+  "source_base_sha": "ac9eda950a4eb0e096f530f2254573e3c77595b1",
+  "uncommitted_patch_sha256": "69260a2f759583b0cfa5cd2f8106630fd316351ee9605cfe0215461b7d56b19d"
+}

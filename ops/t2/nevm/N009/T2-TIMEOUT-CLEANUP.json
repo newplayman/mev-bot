@@ -1,0 +1,36 @@
+{
+  "utc": "2026-10-09T20:36:55.892943+00:00",
+  "scope": "only three original correction executor descendants; unrelated N011 untouched",
+  "actions": [
+    {
+      "pid": 97636,
+      "comm": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 97627,
+      "comm": "/Users/bendu/.local/bin/agy",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 97635,
+      "comm": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 97629,
+      "comm": "/Users/bendu/.local/bin/agy",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 97637,
+      "comm": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "signal": "SIGTERM"
+    },
+    {
+      "pid": 97630,
+      "comm": "/Users/bendu/.local/bin/agy",
+      "signal": "SIGTERM"
+    }
+  ]
+}

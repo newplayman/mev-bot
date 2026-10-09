@@ -1,0 +1,14 @@
+[ESCALATE] N009三修订rc124；STRK部分证据接受，SOL/SUI总体未验收
+- 原20:35:44Z截止保持，未重启或延长；通知[DONE]不代表验收通过。
+- 三工作树均仍未提交；baseSHA/status/完整差异快照SHA见N009/T2-TIMEOUT-AUDIT.json。
+- STRK有REVISION与row，实际verify_samples.py exit0；三例Transfer/费用/本金0核实。
+- STRK接受“flash方向缺证明、循环上界UNKNOWN”；本金0限51候选，不认总体0。
+- 缺89receipt+4布局不当零；3.29%是缺失笔数比例，不能当利润漏计上限。
+- SOL有partial row/code，三原例金额复跑exit0，其中旧第三例为USDC终结单向交易；撤回旧闭环认证。
+- SOL部分90,587.26聚合不验收：任意非signer owner的A出入可通过，池账户可能误判。
+- SOL缺完整交付/commit，修订目录UTC硬编码；数据仅保留追溯，不作已证上界。
+- SUI仅未提交代码，缺revision row/delivery；原8399.22仍未验收。
+- 本目标两次抽查已用，不派第三轮；证据不足交一级裁决。
+- 截止runner仅停wrapper，遗留agy97627/97629/97630及其子进程已SIGTERM；操作证据N009/T2-TIMEOUT-CLEANUP.json。
+- N011未触碰，原20:57:06Z截止继续；等待其自动通知补代理/报价三列，不轮询。
+- N003、TASKS、状态板、HANDOFF已更新；无交易/资金/钱包/节点/生产动作。

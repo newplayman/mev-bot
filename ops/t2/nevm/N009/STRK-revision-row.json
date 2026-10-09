@@ -1,0 +1,51 @@
+{
+  "chain": "STRK",
+  "specification": "N009_REVISION",
+  "window": "2026-10-08T16:55:02Z..2026-10-09T16:55:02Z (24h, blocks 16087071..16134081)",
+  "gate_status": "NO_FORECLOSURE_PENDING_EVIDENCE",
+  "gate_decision": "CANCELLED_BY_N010",
+  "diff_from_100_usd_day": null,
+  "observed_positive_usd": 6.6170,
+  "unpriced_tx_count": 0,
+  "missing_fields_coverage_count": 93,
+  "missing_fields_status": "UNKNOWN (NOT_COUNTED_AS_ZERO; represents potential undercount scope of up to 3.29% sampled txs)",
+  "price_hourly_mean_usd": 0.06623296296296297,
+  "price_metric_type": "Simple Hourly Mean (Binance 1h Klines close average, NOT VWAP)",
+  "window_price_sha256": "6177653ed8b58f62365106db46fbca3ef739951f36b764e9b30b51fa8319df61",
+  "coverage": {
+    "population_units": 47011,
+    "sampled_psus": 600,
+    "zero_psus": 563,
+    "total_tx_inspected": 2828,
+    "succeeded_tx_count": 2168,
+    "reverted_tx_count": 571,
+    "missing_receipt_count": 89,
+    "unknown_layout_count": 4,
+    "cycle_candidates_total": 51,
+    "distinct_signers": 41,
+    "distinct_called_programs": 6,
+    "top1_signer_share_pct": 53.98
+  },
+  "envelopes_comparison": {
+    "strict_signer_direct_principal_usd_day": 0.0,
+    "strict_signer_direct_candidates_count": 0,
+    "strict_signer_direct_status": "PROVEN_ZERO (所有 51 笔候选交易签名者直出本金均为 0，无直接出资闭环)",
+    "loose_flash_loan_path_status": "UNKNOWN",
+    "loose_flash_direction_proof": "UNKNOWN_PROOF_MISSING (缺少 Swap 池资产方向逐笔证明 A->...->A；不得以两个 Ekubo 事件+收到 STRK 推断闭环)",
+    "loose_flash_upper_usd_day": "UNKNOWN",
+    "loose_flash_unverified_baseline_gross_usd_day": 518.46,
+    "loose_flash_unverified_baseline_net_usd_day": 350.14
+  },
+  "n010_reference": {
+    "classification": null,
+    "attainable_net_day_usd": "UNKNOWN",
+    "attainable_monthly_net_usd": "UNKNOWN",
+    "monthly_infra_cost_usd": "UNKNOWN",
+    "net_coverage_ratio": "UNKNOWN",
+    "fomo_option": "UNKNOWN",
+    "note": "最新 N010 取消 100USD/天 自动关闭；免费读数据不证明免费执行；不输出推进/放弃/待命终裁；分类 null"
+  },
+  "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_revision_20261009T203302Z",
+  "previous_unrevised_output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n009_cycle_upper_20261009T201539Z",
+  "audit_status": "REVISION_SUBMITTED_FOR_REVIEW (等待二级验收，自测严禁自宣通过)"
+}

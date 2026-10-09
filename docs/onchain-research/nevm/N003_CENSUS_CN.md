@@ -4,12 +4,12 @@
 
 | 链 | N009参考USD/天 | 我方可达净利USD/天 | 必需执行设施USD/月 | 免费数据 / 抢到收益 | 同期净覆盖比 | 90天DEX量代理峰值/中位、p90/中位 | 三档分类 | 当前状态 |
 |---|---|---|---|---|---|---|---|---|
-| SOL | 未验收：执行器67,212.92；加回fee+tip候选91,058.76 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 修订中：路径证明、tip、dust |
+| SOL | UNKNOWN；旧提案67,212.92/91,058.76未验收 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 修订超时；任意路由账户出入仍非闭环证明 |
 | XRPL | 检测器0.00；总体上界未证 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 限定登记：1200/22358账本；不再复审 |
 | SEI | 签名者0.6220；总体上界未证 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 限定登记：ERC20缓存范围；native/归属未知 |
 | XLM | 候选包络8.227469；已证3笔子集0.032826 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 限定登记：24/17281账本，54笔effects缺失 |
-| SUI | 未验收：执行器8,399.22 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 修订中：还款误计swap、闭环待证 |
-| STRK | 未验收：执行器518.46 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 修订中：收款总额非A净额、flash路径待证 |
+| SUI | 未验收：执行器8,399.22 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 修订超时、完整交付缺失；总体UNKNOWN |
+| STRK | UNKNOWN；旧518.46仅未证基线 | UNKNOWN | UNKNOWN | 只读实测可用 / UNKNOWN | UNKNOWN | UNKNOWN | —（证据待齐） | 部分修订验收：三例金额过、flash方向UNKNOWN |
 
 最终分类仅推进、低成本待命、放弃；证据待齐是处理状态。不能以在位者利润、免费读RPC或高候选上界直接判推进；不能以低绝对金额直接放弃。六链保留研究，不发布缺证三档终裁。
 
@@ -24,10 +24,18 @@
 - SUI三样本脚本exit0只验证有限字段；调用识别按名字含swap，把还款辅助调用计入；2500/377772 checkpoint，候选聚合8399.22未验收。
 - STRK三原始receipt样本SHA/Transfer/费用/已知Ekubo事件复跑exit0；600/47011块，缺89receipt+4布局，51候选518.46未验收，收款总额与净额/闪借闭环仍待修。
 
-SOL/SUI/STRK各一次agy flash-high修订，原截止20:35:44Z不变，无新增采集、无模型监督；届时有限runner通知。XRPL不再独立复审；SEI/XLM仅限定登记，完整性缺口交一级裁决，不额外开模型精修。
+SOL/SUI/STRK各一次agy flash-high修订已于20:35:44Z截止，三个runner均rc124；未重启。STRK部分原始金额证据接受，flash上界UNKNOWN；SOL聚合未验收，SUI完整交付缺失。XRPL不再独立复审；SEI/XLM仅限定登记，完整性缺口交一级裁决，不额外开模型精修。
 
 证据：ops/t2/nevm/N009/T2-SOURCE-REGISTER.json、T2-REFERENCE-RECONCILE.log、六链T2样本日志；N010/T2_ACCEPTED_RESULT.json、T2-PROBE-VERIFY.log。全线只读。
 
 ## N011 接续（20:27Z）
 
 一个agy flash-medium六链公开资料任务已启动，30min有限runner。收集DefiLlama90天日DEX量、免费RPC/WS限额与付费起步报价，按明确工作负载估免费档长尾可行性。覆盖比、代理双倍率、三档分类三列待交付后逐项验收填写；可达净利未知时不把候选上界替作可达利润。此前“成交量不可作为爆发代理”的约束由N011取代。
+
+## N009 截止后部分结果（T016）
+
+- 三修订均rc124，不能把runner的[DONE]通知当任务通过。三个独立WT仍未提交；差异快照/SHA已保存N009/*-TIMEOUT-PARTIAL.patch，不合入工具。已停止各自遗留agy及其子进程，未影响N011或其他研究进程。
+- STRK实际三样本再次核对Transfer净额/费用/直出本金0，exit0；51候选本金0仅限定候选框，不等于整个窗口上界0，89回执+4布局缺失仍UNKNOWN。修订文本所谓“漏计上限3.29%”作废：3.29%是缺失笔数占比，利润漏计无已证上限。
+- SOL修订样本两正例加一排除例exit0；旧第三例事实上终结于USDC，无WSOL返还，旧三笔闭环声称撤回。部分提案90,587.26未验收：新代码任意非签名者owner的A出入即可通过，池账户也可能命中，不能当我方程序/真实循环；缺完整交付与提交。目录名字20261010T042500Z硬编码，不作为真实UTC证据。
+- SUI只有未提交代码差异，没有完整修订row/delivery，包身份与真实成交口径未验收。
+- SOL已完成两次本目标抽查，不再派第三轮；超时/证据缺口汇总升级一级。N011代理/报价任务继续，收到交付后接续三列，不轮询。

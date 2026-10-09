@@ -1,0 +1,54 @@
+[
+  {
+    "chain": "SOL",
+    "exit": 124,
+    "committed_base_sha": "5b7b7c81ce53c204f3fd1c8d059e5e7257b5844a",
+    "status": " M tools/onchain_research/nevm_sol_cycle_upper_n009.py\n?? N010_LATEST_DIRECTIVE_CN.md\n",
+    "uncommitted_patch": "ops/t2/nevm/N009/SOL-TIMEOUT-PARTIAL.patch",
+    "patch_sha256": "b9963ce9250d59f8b62e7007610c1f963b1e54eeef8c58cd6c4cb4c53ed9fa49",
+    "acceptance": "NOT_MERGED_PARTIAL_TIMEOUT"
+  },
+  {
+    "chain": "SUI",
+    "exit": 124,
+    "committed_base_sha": "27378f381e72f685f48f6e8c768fe571b9afa319",
+    "status": " M tools/onchain_research/nevm_sui_cycle_upper_n009.py\n?? N010_LATEST_DIRECTIVE_CN.md\n",
+    "uncommitted_patch": "ops/t2/nevm/N009/SUI-TIMEOUT-PARTIAL.patch",
+    "patch_sha256": "47f35d44ace85c5e06b04ce1b509fa03be043bf19b0b756a48a89c140305d500",
+    "acceptance": "NOT_MERGED_PARTIAL_TIMEOUT"
+  },
+  {
+    "chain": "STRK",
+    "exit": 124,
+    "committed_base_sha": "ac9eda950a4eb0e096f530f2254573e3c77595b1",
+    "status": " M docs/onchain-research/nevm/N009_STRK_CYCLE_UPPER_CN.md\n M tools/onchain_research/nevm_strk_cycle_upper_n009.py\n?? N010_LATEST_DIRECTIVE_CN.md\n",
+    "uncommitted_patch": "ops/t2/nevm/N009/STRK-TIMEOUT-PARTIAL.patch",
+    "patch_sha256": "69260a2f759583b0cfa5cd2f8106630fd316351ee9605cfe0215461b7d56b19d",
+    "acceptance": "NOT_MERGED_PARTIAL_TIMEOUT"
+  },
+  {
+    "SOL_revision_artifact_checks": {
+      "output_dir": {
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_revision_20261010T042500Z",
+        "exists": true
+      },
+      "summary_json": {
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_revision_20261010T042500Z/summary.json",
+        "exists": true,
+        "sha256": "917df5611be716c334644581749dd755e8d935871b2eda4744310e851351141c"
+      },
+      "psu.json": {
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_revision_20261010T042500Z/psu.json",
+        "exists": true
+      },
+      "pertx_json": {
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_revision_20261010T042500Z/pertx.json",
+        "exists": true
+      },
+      "legacy_unmodified_dir": {
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n009_cycle_upper_20261009T201545Z",
+        "exists": true
+      }
+    }
+  }
+]
