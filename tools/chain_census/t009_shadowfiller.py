@@ -187,8 +187,7 @@ def normalize_feed_regime_metadata(meta: Optional[Dict[str, Any]] = None) -> Dic
             regime != FEED_REGIME_UNKNOWN
             and _strict_utc_event_epoch(event_utc) is not None
             and isinstance(evidence, str) and bool(evidence.strip())
-            and not isinstance(lag_ms, bool) and isinstance(lag_ms, (int, float))
-            and math.isfinite(float(lag_ms)) and float(lag_ms) >= 0
+            and _finite_nonnegative_number(lag_ms)
         ),
     }
     if "reported_at_utc" in res:
@@ -202,18 +201,32 @@ def _strict_utc_event_epoch(value: Any) -> Optional[float]:
         return None
     try:
         parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
-    except ValueError:
+        timestamp = parsed.timestamp()
+    except (OverflowError, OSError, ValueError):
         return None
     if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
         return None
-    return parsed.timestamp()
+    return timestamp
 
 
 def _finite_epoch(value: Any) -> Optional[float]:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    epoch = float(value)
+    try:
+        epoch = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
     return epoch if math.isfinite(epoch) and epoch > 0 else None
+
+
+def _finite_nonnegative_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+    return math.isfinite(number) and number >= 0
 
 
 def validate_records_feed_regime_consistency(

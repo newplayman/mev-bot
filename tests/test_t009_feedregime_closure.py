@@ -138,6 +138,12 @@ def test_period_validation_rejects_invalid_observation_epochs(clock):
     assert reason.startswith("UNKNOWN_PERIOD_EVIDENCE:")
 
 
+def test_period_validation_rejects_unrepresentable_epoch_integer():
+    ok, reason = validate_records_feed_regime_consistency([_period_row(10 ** 1000)])
+    assert ok is False
+    assert reason.startswith("UNKNOWN_PERIOD_EVIDENCE:")
+
+
 def test_period_validation_does_not_fill_missing_metadata_from_expected_values():
     ok, reason = validate_records_feed_regime_consistency(
         [{"evaluation_node_epoch": 1791504970.0, "run_id": "run-a", "source_identity": "source-a"}],

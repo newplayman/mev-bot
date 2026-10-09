@@ -58,8 +58,11 @@ def main() -> int:
     b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
     delivery_dir = b_root / "ops" / "t2" / "census" / "T009_shadowfill" / "feedregimeclosure_luna1"
     if delivery_dir.exists():
-        raise FileExistsError(f"DELIVERY_DIR_ALREADY_EXISTS:{delivery_dir}")
-    delivery_dir.mkdir(parents=True, exist_ok=True)
+        existing_manifest = delivery_dir / "manifest.json"
+        if not existing_manifest.is_file() or json.loads(existing_manifest.read_text(encoding="utf-8")).get("delivery_bundle") != "feedregimeclosure_luna1":
+            raise FileExistsError(f"DELIVERY_DIR_NOT_OWNED_BY_THIS_BUILDER:{delivery_dir}")
+    else:
+        delivery_dir.mkdir(parents=True, exist_ok=False)
     pkg_dir = delivery_dir / "package"
     pkg_dir.mkdir(parents=True, exist_ok=True)
 
@@ -270,19 +273,20 @@ websockets==15.0.1
         archive.add(pkg_dir, arcname="package")
 
     report_lines = [
-        f"# feedregimeclosure_luna1 delivery",
+        "[DONE] T-009 FEEDREGIME-CLOSURE-LUNA1",
         "",
-        f"- Candidate accepted: `{candidate_accepted}` (required gates pass: `{required_gates_pass}`).",
-        f"- Global status: `{global_status}`; node count: `{candidate_verdict['node_count']}`.",
-        f"- Source commit: `{current_commit}` on `{current_branch}`; worktree clean: `{len(git_status) == 0}`.",
-        f"- Target test files: {len(test_files)}; exit: `{res.returncode}`; duration: `{t_duration:.3f}s`.",
-        f"- Collector source SHA256: `{source_record['collector_source_sha256']}`; packaged SHA256: `{collector_sha}`; match: `{source_record['sha_match']}`.",
-        f"- Package tar: `{archive_path.name}`; SHA256: `{get_sha256(archive_path)}`.",
-        f"- Period evidence: delayed feed user report is preserved; official restore measured: `{independent_feed_restore_measured}`.",
-        f"- Fresh contract started: `{fresh_contract_started}`; fresh three-hour window passed: `{fresh_three_hour_window_passed}`.",
-        f"- Computed engineering gaps: `{', '.join(engineering_gaps) if engineering_gaps else 'none'}`.",
+        "# feedregimeclosure_luna1 交付报告",
         "",
-        "Test stdout and exit metadata are in `test_suite_stdout.log` and `test_results.json`; file hashes are in `manifest.json`.",
+        f"- 候选接受：`{candidate_accepted}`；必需门槛通过：`{required_gates_pass}`；全局状态：`{global_status}`；节点数：`{candidate_verdict['node_count']}`。",
+        f"- 源码提交：`{current_commit}`，分支：`{current_branch}`，工作树干净：`{len(git_status) == 0}`。",
+        f"- 目标测试文件：{len(test_files)}；退出码：`{res.returncode}`；耗时：`{t_duration:.3f}s`。",
+        f"- collector 源码 SHA256：`{source_record['collector_source_sha256']}`；包内 SHA256：`{collector_sha}`；一致：`{source_record['sha_match']}`。",
+        f"- 包文件：`{archive_path.name}`；SHA256：`{get_sha256(archive_path)}`。",
+        f"- Feed 证据：延迟Feed用户通报保留；独立恢复测量：`{independent_feed_restore_measured}`。",
+        f"- 新合同已启动：`{fresh_contract_started}`；新三小时窗已通过：`{fresh_three_hour_window_passed}`。",
+        f"- 判据生成的未决项：`{', '.join(engineering_gaps) if engineering_gaps else '无'}`。",
+        "",
+        "测试 stdout 与退出信息见 `test_suite_stdout.log`、`test_results.json`；文件 SHA256 清单见 `manifest.json`。",
     ]
     (delivery_dir / "REPORT.md").write_text("\n".join(report_lines) + "\n", encoding="utf-8")
 
