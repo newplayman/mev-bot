@@ -97,16 +97,38 @@ def test_prediction_reader_and_normalizer():
 
 
 def test_actual_event_acceptance_and_cashflow():
+    from bot.liq_wsnet.cashflow import candidate_attempt_topic
     path = TEST_ROOT / "events.jsonl"
-    rows = [{"mode": "REAL", "included_block": i, "t_star": 10, "attempted_at_ns": i,
-             "tx_index": i, "counterparty": "bot", "fee_usd": 0.1, "success": i == 0,
-             "reason": "included", "gross_profit_usd": 0.5 if i == 0 else 0}
-            for i in range(3)]
+    executor = "0x" + "22" * 20
+    borrower = "0x" + "11" * 20
+    rows = []
+    for i in range(3):
+        tx_hash = "0x" + f"{i + 1:064x}"
+        block_hash = "0x" + f"{i + 10:064x}"
+        block = 100 + i
+        success = i == 0
+        log = {"address": executor, "transactionHash": tx_hash,
+               "blockNumber": hex(block), "blockHash": block_hash,
+               "topics": [candidate_attempt_topic(), "0x" + borrower[2:].rjust(64, "0")],
+               "data": "0x" + f"{int(success):064x}{1:064x}{10:064x}"}
+        rows.append({"mode": "REAL", "included_block": block, "t_star": 10,
+                     "attempted_at_ns": i, "tx_index": i, "counterparty": "bot",
+                     "fee_usd": 0.1, "success": success, "reason": "included",
+                     "gross_profit_usd": 0.5 if success else 0,
+                     "budget_basis": "MODEL_USDG_USD_1", "tx_hash": tx_hash,
+                     "to": executor, "borrower": borrower,
+                     "receipt": {"to": executor, "transactionHash": tx_hash, "blockNumber": hex(block),
+                                 "blockHash": block_hash, "status": "0x1",
+                                 "gasUsed": "0x5208", "effectiveGasPrice": "0x3b9aca00",
+                                 "logs": [log]}})
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     assert accept_events(path)["actual_events"] == 3
-    result = reconcile(path)
-    assert result["successes"] == 1 and result["gas_usd"] == 0.3
-    assert result["net_profit_usd"] == 0.2
+    result = reconcile(path, expected_executor=executor)
+    assert result["successes"] == 1 and result["failures"] == 2 and result["unknowns"] == 0
+    assert result["gas_paid_wei_known_subtotal"] == 3 * 21_000 * 1_000_000_000
+    assert result["gas_usd"] is None and result["gross_profit_usd"] is None
+    assert result["net_profit_usd"] is None and result["actual_usd_cost_status"] == "UNKNOWN"
+    assert result["reported_or_model_values"][0]["fee_usd"] == 0.1
 
 
 def test_config_has_shared_rpc_budget_and_single_signer_default():
