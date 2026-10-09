@@ -380,6 +380,7 @@ class ContinuousRunner:
         self._failure_streak = 0
         self._last_reconcile = 0.0
         self._last_heartbeat = 0.0
+        self._last_clock_proof: dict[str, Any] = {}
         self._stopped = False
         self.broadcasts = 0
         self.send_outcomes_unknown = 0
@@ -545,6 +546,7 @@ class ContinuousRunner:
                      stopped=self._stopped, confirmed_submissions=self.broadcasts,
                      unknown_send_outcomes=self.send_outcomes_unknown,
                      skipped_receipts=self.skipped_receipts, unknown_receipts=self.unknown_receipts,
+                     chain_clock_proof=dict(self._last_clock_proof),
                      runner_scope="continuous_candidate_scheduler")
         self._last_heartbeat = now
 
@@ -564,6 +566,11 @@ class ContinuousRunner:
             raise RunnerInputError("chain-clock proof has invalid offset/uncertainty")
         if uncertainty > self.policy.pre_sign_tolerance_ms:
             raise RunnerInputError("chain-clock uncertainty exceeds pre-sign tolerance")
+        self._last_clock_proof = {key: proof[key] for key in (
+            "source", "observations_sha256", "calibration_sha256",
+            "latest_valid_observation_ns", "computed_at_ns") if key in proof}
+        self._last_clock_proof.update({"status": "LEARNED", "clock_offset_ms": offset,
+                                       "uncertainty_ms": uncertainty})
         return offset, uncertainty
 
     def _schedule_candidate(self, candidate: Candidate, offset_ms: float) -> None:

@@ -145,12 +145,19 @@ def test_runner_prepares_at_chain_adjusted_lead_and_dispatches_nonblocking(tmp_p
     operator = _Operator(tmp_path, policy)
     runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
         signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
-        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0,
+            "source": "f09", "observations_sha256": "obs", "calibration_sha256": "cal",
+            "latest_valid_observation_ns": 999_000_000_000, "computed_at_ns": 1000_000_000_000},
         live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
         wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
     try:
         first = runner.tick()
         assert first["status"] == "RUNNING"
+        hb = next(row for row in reversed(operator.journal.rows) if row["phase"] == "RUNNER_HEARTBEAT")
+        assert hb["chain_clock_proof"] == {"source": "f09", "observations_sha256": "obs",
+            "calibration_sha256": "cal", "latest_valid_observation_ns": 999_000_000_000,
+            "computed_at_ns": 1000_000_000_000, "status": "LEARNED",
+            "clock_offset_ms": 0.0, "uncertainty_ms": 1.0}
         assert len(operator.preflights) == 1
         for _ in range(20):
             if next(iter(runner._scheduled.values())).preflight is not None:
