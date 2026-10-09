@@ -87,16 +87,29 @@ def test_drpc_worker_is_opt_in_and_capability_failure_uses_shared_pool_fallback(
     disabled = CheckpointScan(base / f'drpc_off_{uuid.uuid4().hex}',
                               {"start_block": 1000, "head_block": 1499}, None)
     assert disabled.include_drpc is False
+    assert disabled.drpc_workers == 0
     assert set(disabled.clients) == {"rh_pocket", "rh_official"}
+    with pytest.raises(ValueError, match="requires include_drpc"):
+        CheckpointScan(base / f'drpc_off_invalid_{uuid.uuid4().hex}',
+                       {"start_block": 1000, "head_block": 1499}, None, drpc_workers=2)
+    with pytest.raises(ValueError, match="between 1 and 2"):
+        CheckpointScan(base / f'drpc_invalid_{uuid.uuid4().hex}',
+                       {"start_block": 1000, "head_block": 1499}, None,
+                       include_drpc=True, drpc_workers=3)
 
     run = base / f'drpc_fallback_{uuid.uuid4().hex}'
     run.mkdir(parents=True)
     scan = CheckpointScan(run, {"start_block": 1000, "head_block": 1499}, None,
                           base_span=500, include_drpc=True)
     assert set(scan.clients) == {"rh_pocket", "rh_official", "rh_drpc"}
-    scan.fetch("rh_drpc", 1000, 1099)
+    worker = threading.Thread(target=scan.fetch, args=("rh_drpc", 1000, 1099),
+                               name="worker-rh_drpc-1")
+    worker.start()
+    worker.join(timeout=3)
+    assert not worker.is_alive()
     assert [c[0] for c in calls] == ["rh_drpc", "rh_official"]
     manifest = [json.loads(x) for x in (run / 'manifest.jsonl').read_text().splitlines()]
+    assert manifest[0]['worker_thread'] == 'worker-rh_drpc-1'
     assert manifest[0]['endpoint_attempts'][0]['error'].startswith('NoCapableEndpointError:')
     assert manifest[0]['endpoint_attempts'][1]['ok'] is True
     assert manifest[0]['leaf_success'] is True
@@ -141,3 +154,77 @@ def test_three_worker_run_assigns_disjoint_500_base_ranges_and_drpc_leaves(monke
         assert ranges[0][0] == expected_lo and ranges[-1][1] == expected_hi
         assert all(ranges[i][1] + 1 == ranges[i + 1][0] for i in range(len(ranges) - 1))
         assert len(ranges) == (5 if owner == "rh_drpc" else 1)
+
+
+def test_four_worker_run_shares_one_drpc_pool_client_and_records_thread_identity(monkeypatch):
+    created = []
+    monkeypatch.setattr(collect, "_make_client",
+                        lambda alias, db: created.append((alias, Path(db))) or object())
+    scan = CheckpointScan(Path('/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/test_runs/no_io'),
+                          {"start_block": 3000, "head_block": 4999}, None,
+                          base_span=500, include_drpc=True, drpc_workers=2)
+    assert scan.drpc_workers == 2
+    assert sum(alias == "rh_drpc" for alias, _ in created) == 1
+    assert all(db == collect.POOL_DB for _, db in created)
+    barrier = threading.Barrier(4)
+    first_threads = set()
+    first_lock = threading.Lock()
+    assignments = []
+    assignments_lock = threading.Lock()
+
+    def fake_fetch(alias, lo, hi):
+        thread = threading.current_thread().name
+        with first_lock:
+            first = thread not in first_threads
+            first_threads.add(thread)
+        if first:
+            barrier.wait(timeout=3)
+        with assignments_lock:
+            assignments.append((alias, thread, lo, hi))
+
+    scan.fetch = fake_fetch
+    scan.run()
+    assert len(assignments) == 12
+    drpc_threads = {thread for alias, thread, _, _ in assignments if alias == "rh_drpc"}
+    assert drpc_threads == {"worker-rh_drpc-1", "worker-rh_drpc-2"}
+    assert all(hi - lo + 1 <= 100 for alias, _, lo, hi in assignments if alias == "rh_drpc")
+    by_base = {}
+    for alias, thread, lo, hi in assignments:
+        base_id = (lo - 3000) // 500
+        assert (hi - 3000) // 500 == base_id
+        owner, ranges = by_base.setdefault(base_id, (thread, []))
+        assert owner == thread
+        ranges.append((lo, hi))
+    assert set(by_base) == {0, 1, 2, 3}
+    for base_id, (owner, ranges) in by_base.items():
+        start = 3000 + base_id * 500
+        ordered = sorted(ranges)
+        assert ordered[0][0] == start and ordered[-1][1] == start + 499
+        assert all(ordered[i][1] + 1 == ordered[i + 1][0] for i in range(len(ordered) - 1))
+        assert len(ordered) == (5 if owner.startswith("worker-rh_drpc-") else 1)
+
+
+def test_parallel_drpc_http_attempts_are_counted_from_threadlocal_context(monkeypatch):
+    class FakePoolClient:
+        def request(self, method, params, span_blocks=None):
+            context = collect.RPC_CAPTURE.context
+            context['http_attempts'].append({'alias': 'rh_drpc', 'status': 200})
+            return {'result': []}
+
+    pool_client = FakePoolClient()
+    monkeypatch.setattr(collect, "_make_client", lambda alias, db: pool_client)
+    run = Path('/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/test_runs') / f'drpc_http_{uuid.uuid4().hex}'
+    run.mkdir(parents=True)
+    scan = CheckpointScan(run, {"start_block": 1000, "head_block": 1499}, None,
+                          include_drpc=True, drpc_workers=2)
+    threads = [threading.Thread(target=scan.fetch, args=("rh_drpc", lo, lo + 49),
+                                name=f"worker-rh_drpc-{idx}")
+               for idx, lo in enumerate((1000, 1050), start=1)]
+    for thread in threads: thread.start()
+    for thread in threads: thread.join(timeout=3)
+    assert all(not thread.is_alive() for thread in threads)
+    rows = [json.loads(x) for x in (run / 'manifest.jsonl').read_text().splitlines()]
+    assert {row['worker_thread'] for row in rows} == {"worker-rh_drpc-1", "worker-rh_drpc-2"}
+    assert all(len(row['endpoint_attempts'][0]['http_attempts']) == 1 for row in rows)
+    assert scan.counts['rpc_http_attempts'] == 2
+    assert scan.counts['successes'] == 2

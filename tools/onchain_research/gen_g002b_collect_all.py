@@ -12,7 +12,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.onchain_research.gen_g002b_collect import CheckpointScan, MAX_BASE_SPAN, MIN_SPLIT_SPAN, RunLock
+from tools.onchain_research.gen_g002b_collect import (
+    CheckpointScan, MAX_BASE_SPAN, MAX_DRPC_WORKERS, MIN_SPLIT_SPAN, RunLock,
+)
 
 SCOPE_KIND = "all_erc20_transfer_topic_logs"
 ALL_SCOPE_BASE_SPAN = 500
@@ -54,9 +56,15 @@ def main() -> None:
                         help=f"Initial block chunk size, 64..{MAX_ALL_SCOPE_BASE_SPAN} (default: {ALL_SCOPE_BASE_SPAN}); RPC guard splits remain active")
     parser.add_argument("--include-drpc", action="store_true",
                         help="Enable a third worker using shared-pacer dRPC requests capped to 100-block leaves")
+    parser.add_argument("--drpc-workers", type=int, default=1,
+                        help=f"dRPC worker threads when enabled (1..{MAX_DRPC_WORKERS}; default: 1)")
     args = parser.parse_args()
     if not MIN_SPLIT_SPAN <= args.base_span <= MAX_ALL_SCOPE_BASE_SPAN:
         parser.error(f"--base-span must be between 64 and {MAX_ALL_SCOPE_BASE_SPAN}")
+    if not 1 <= args.drpc_workers <= MAX_DRPC_WORKERS:
+        parser.error(f"--drpc-workers must be between 1 and {MAX_DRPC_WORKERS}")
+    if not args.include_drpc and args.drpc_workers != 1:
+        parser.error("--drpc-workers greater than one requires --include-drpc")
     run_dir, source_window_path = Path(args.run_dir), Path(args.source_window_file)
     source_window = json.loads(source_window_path.read_text())
     if args.resume:
@@ -67,11 +75,13 @@ def main() -> None:
         print(json.dumps({"resume": args.resume, "scope_kind": SCOPE_KIND,
                           "address_filter": None, "window": window}, sort_keys=True), flush=True)
         summary = CheckpointScan(run_dir, window, None, resume=args.resume,
-                                 base_span=args.base_span, include_drpc=args.include_drpc).run()
+                                 base_span=args.base_span, include_drpc=args.include_drpc,
+                                 drpc_workers=args.drpc_workers).run()
         summary.update({"scope_kind": SCOPE_KIND, "address_filter": None,
                         "base_span": args.base_span,
                         "drpc_enabled": args.include_drpc,
                         "drpc_leaf_span": 100 if args.include_drpc else None,
+                        "drpc_workers": args.drpc_workers if args.include_drpc else 0,
                         "token_semantics": "standard ERC20 Transfer-topic log candidates; not profit or complete cross-asset value"})
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps({"FINAL": summary}, sort_keys=True), flush=True)

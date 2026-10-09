@@ -35,6 +35,7 @@ BASE_SPAN = 2000
 MAX_BASE_SPAN = 5000
 MIN_SPLIT_SPAN = 64
 DRPC_LEAF_SPAN = 100
+MAX_DRPC_WORKERS = 2
 RPC_CAPTURE = threading.local()
 _URL_OPEN = None
 
@@ -344,12 +345,17 @@ def _covered(intervals: List[Tuple[int, int]], lo: int, hi: int) -> bool:
 
 class CheckpointScan:
     def __init__(self, run_dir: Path, window: Dict[str, Any], tokens: List[str] | None, resume: bool = False,
-                 base_span: int = BASE_SPAN, include_drpc: bool = False):
+                 base_span: int = BASE_SPAN, include_drpc: bool = False, drpc_workers: int = 1):
         self.run_dir, self.window, self.tokens = run_dir, window, tokens
         if not MIN_SPLIT_SPAN <= base_span <= MAX_BASE_SPAN:
             raise ValueError(f"base span must be between {MIN_SPLIT_SPAN} and {MAX_BASE_SPAN}")
         self.base_span = base_span
         self.include_drpc = include_drpc
+        if not 1 <= drpc_workers <= MAX_DRPC_WORKERS:
+            raise ValueError(f"dRPC worker count must be between 1 and {MAX_DRPC_WORKERS}")
+        if not include_drpc and drpc_workers != 1:
+            raise ValueError("dRPC worker count greater than one requires include_drpc")
+        self.drpc_workers = drpc_workers if include_drpc else 0
         self.raw_dir = run_dir / "raw"
         self.manifest_path = run_dir / "manifest.jsonl"
         self.lock = threading.Lock()
@@ -375,7 +381,8 @@ class CheckpointScan:
     def fetch(self, preferred: str, lo: int, hi: int) -> None:
         filt = build_transfer_filter(lo, hi, self.tokens)
         params = [filt]
-        record_base = {"from_block": lo, "to_block": hi, "span_blocks": hi - lo + 1, "request_utc": utc_now()}
+        record_base = {"from_block": lo, "to_block": hi, "span_blocks": hi - lo + 1,
+                       "request_utc": utc_now(), "worker_thread": threading.current_thread().name}
         response, used, err = None, None, None
         attempts = []
         fallback = "rh_official" if preferred in ("rh_pocket", "rh_drpc") else "rh_pocket"
@@ -481,8 +488,11 @@ class CheckpointScan:
                 if n % 25 == 0:
                     print(json.dumps({"progress_base_chunks": n, "total_base_chunks": len(bases), **snap,
                                       "elapsed_s": round(time.monotonic() - self.started, 1)}, sort_keys=True), flush=True)
-        aliases = ("rh_pocket", "rh_official", "rh_drpc") if self.include_drpc else ("rh_pocket", "rh_official")
-        threads = [threading.Thread(target=runner, args=(a,), daemon=False) for a in aliases]
+        workers = [("rh_pocket", 1), ("rh_official", 1)]
+        workers.extend(("rh_drpc", i) for i in range(1, self.drpc_workers + 1))
+        threads = [threading.Thread(target=runner, args=(alias,),
+                                    name=f"worker-{alias}-{index}", daemon=False)
+                   for alias, index in workers]
         for thread in threads: thread.start()
         for thread in threads: thread.join()
         coverage = coverage_metrics(self.covered, start, end)
@@ -490,6 +500,7 @@ class CheckpointScan:
                 **coverage, "base_chunks": len(bases),
                 "drpc_enabled": self.include_drpc,
                 "drpc_leaf_span": DRPC_LEAF_SPAN if self.include_drpc else None,
+                "drpc_workers": self.drpc_workers,
                 "completed_this_run": len(todo), **self.counts,
                 "elapsed_s": round(time.monotonic() - self.started, 1)}
 
