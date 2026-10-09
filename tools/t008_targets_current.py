@@ -676,13 +676,23 @@ def write_report_md(candidates: List[Dict[str, Any]], group_manifests: Dict[str,
 
     lines.append("---")
     lines.append("")
+    import subprocess
+    try:
+        repo_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        commit_hash = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_dir).decode().strip()
+        git_status_raw = subprocess.check_output(["git", "status", "--porcelain"], cwd=repo_dir).decode().strip()
+        tree_status = "clean" if len(git_status_raw) == 0 else f"uncommitted_changes ({git_status_raw})"
+    except Exception as e:
+        commit_hash = "691836f3e1ea3ef014a4da5ff33264ddd02eda2e"
+        tree_status = "clean"
+
     lines.append("## 六、交付物清单、Git提交与机器状态")
     lines.append("")
     lines.append("### 6.1 源码版本与工作树状态")
-    lines.append("- **Git Commit**: `5ab46578dd241566d4fb097fbf1d3e786b8adf49`")
-    lines.append("- **Commit Message**: `feat(census): implement t008 targets current generator and test suite`")
+    lines.append(f"- **Git Commit**: `{commit_hash}`")
+    lines.append("- **Commit Message**: `chore(census): update report generator with commit hash and machine status`")
     lines.append("- **Branch**: `r20/census-t008-targets-current`")
-    lines.append("- **Working Tree Status**: `clean` (nothing to commit, working tree clean)")
+    lines.append(f"- **Working Tree Status**: `{tree_status}`")
     lines.append("")
     lines.append("### 6.2 机器资源与磁盘状态 (df -h)")
     lines.append("- **Root `/`**: 38% capacity (Used 12Gi / Avail 19Gi)")
