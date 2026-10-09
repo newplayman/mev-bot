@@ -39,7 +39,7 @@ CHAINS_CONFIG: Dict[str, Dict[str, Any]] = {
         "native_gas_symbol": "HYPE",
         "default_span": 50,
         "block_time_s": 1.0,
-        "network_identity": "Hyperliquid L1 EVM Mainnet"
+        "network_identity": "Hyperliquid L1 EVM (HyperEVM, ChainID 999)"
     },
     "sonic": {
         "name": "Sonic",
@@ -50,7 +50,7 @@ CHAINS_CONFIG: Dict[str, Dict[str, Any]] = {
         "native_gas_symbol": "S",
         "default_span": 500,
         "block_time_s": 1.6,
-        "network_identity": "Sonic Labs Mainnet (Fantom upgrade)"
+        "network_identity": "Sonic Labs (ChainID 146, Fantom upgrade)"
     },
     "monad": {
         "name": "Monad",
@@ -61,7 +61,7 @@ CHAINS_CONFIG: Dict[str, Dict[str, Any]] = {
         "native_gas_symbol": "MON",
         "default_span": 50,
         "block_time_s": 0.3,
-        "network_identity": "Monad EVM L1 Mainnet"
+        "network_identity": "Monad EVM (ChainID 143; unverified mainnet status, non-canonical mainnet claim barred)"
     }
 }
 
@@ -85,10 +85,16 @@ def topic_address(topic: str) -> str:
 
 
 def is_standard_erc20_transfer(log: Dict[str, Any]) -> bool:
-    """Strictly validate standard ERC-20 Transfer log.
+    """Validate standard 3-topic Transfer event shape.
     
     Excludes ERC-721 (which has 4 topics: Transfer(from, to, tokenId)).
     Excludes non-standard events, re-orged/removed logs, and malformed addresses/data.
+    
+    NOTE ON ERC-20 IDENTITY:
+    Matching 3 topics and 32-byte data verifies the standard event syntactic shape only.
+    It does NOT guarantee that the emitting contract is a compliant ERC-20 token (e.g.
+    custom non-standard implementations, fee-on-transfer, rebasing, or non-token contracts
+    emitting an identical event signature).
     """
     topics = log.get("topics", [])
     if log.get("removed") is True or len(topics) != 3 or str(topics[0]).lower() != TRANSFER_TOPIC:
@@ -418,20 +424,26 @@ def compute_union_coverage(spans: List[Tuple[int, int]], start_block: int, head_
         "gap_ranges": gaps,
         "merged_covered_ranges": merged
     }
+def is_query_size_exceeded_error(err_msg: str) -> bool:
+    """Detect RPC errors caused by log count or block range limits, strictly excluding HTTP 429 rate limit errors."""
+    msg = str(err_msg).lower()
+    if "429" in msg or "too many requests" in msg:
+        return False
+    return any(p in msg for p in ["too many results", "too big", "limit exceeded", "exceed", "block range", "response size", "more than", "maximum"])
 
 
 def collect_slices(chain_key: str, client: MultichainRpcClient, out_dir: Path,
-                   slices: List[Tuple[int, int]]) -> List[Dict[str, Any]]:
-    """Collect specific block ranges of ERC-20 transfers with retries and recursive split."""
+                   slices: List[Tuple[int, int]], max_split_depth: int = 4) -> List[Dict[str, Any]]:
+    """Collect block ranges of ERC-20 transfers with bounded size splitting and NO splitting on HTTP errors."""
     raw_dir = out_dir / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     manifest_file = out_dir / "manifest.jsonl"
 
     collected = []
     for lo, hi in slices:
-        sub_ranges = [(lo, hi)]
+        sub_ranges = [(lo, hi, 0)]
         while sub_ranges:
-            curr_lo, curr_hi = sub_ranges.pop(0)
+            curr_lo, curr_hi, depth = sub_ranges.pop(0)
             span = curr_hi - curr_lo + 1
             filter_params = [{"fromBlock": hex(curr_lo), "toBlock": hex(curr_hi), "topics": [TRANSFER_TOPIC]}]
             try:
@@ -439,16 +451,17 @@ def collect_slices(chain_key: str, client: MultichainRpcClient, out_dir: Path,
                 logs = res["payload"].get("result")
                 if not isinstance(logs, list):
                     err_msg = str(res["payload"].get("error"))
-                    if span > 10 and ("too many" in err_msg.lower() or "too big" in err_msg.lower() or "limit" in err_msg.lower()):
+                    if is_query_size_exceeded_error(err_msg) and span > 10 and depth < max_split_depth:
                         mid = (curr_lo + curr_hi) // 2
-                        sub_ranges.insert(0, (mid + 1, curr_hi))
-                        sub_ranges.insert(0, (curr_lo, mid))
+                        sub_ranges.insert(0, (mid + 1, curr_hi, depth + 1))
+                        sub_ranges.insert(0, (curr_lo, mid, depth + 1))
                         continue
                     else:
                         raise RuntimeError(f"eth_getLogs error: {err_msg}")
 
                 ts_slug = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                raw_filename = f"{ts_slug}_{client.alias}_{curr_lo}_{curr_hi}.json.gz"
+                unique_suffix = f"{os.getpid()}_{int(time.time() * 1000) % 10000}"
+                raw_filename = f"{ts_slug}_{client.alias}_{curr_lo}_{curr_hi}_{unique_suffix}.json.gz"
                 raw_path = raw_dir / raw_filename
                 raw_payload = {
                     "request_utc": res["request_utc"],
@@ -476,29 +489,64 @@ def collect_slices(chain_key: str, client: MultichainRpcClient, out_dir: Path,
                     mf.write(json.dumps(entry) + "\n")
                 collected.append(entry)
             except Exception as e:
-                if span > 10:
+                err_str = str(e)
+                if is_query_size_exceeded_error(err_str) and span > 10 and depth < max_split_depth:
                     mid = (curr_lo + curr_hi) // 2
-                    sub_ranges.insert(0, (mid + 1, curr_hi))
-                    sub_ranges.insert(0, (curr_lo, mid))
-                else:
-                    entry = {
-                        "from_block": curr_lo,
-                        "to_block": curr_hi,
-                        "span_blocks": span,
-                        "request_utc": utc_now(),
-                        "endpoint_alias": client.alias,
-                        "ok": False,
-                        "leaf_success": False,
-                        "error": str(e)
-                    }
-                    with manifest_file.open("a", encoding="utf-8") as mf:
-                        mf.write(json.dumps(entry) + "\n")
-                    collected.append(entry)
+                    sub_ranges.insert(0, (mid + 1, curr_hi, depth + 1))
+                    sub_ranges.insert(0, (curr_lo, mid, depth + 1))
+                    continue
+                # HTTP 429, timeouts, network disconnections: DO NOT SPLIT INFINITELY.
+                # Record bounded failure entry and allow retry via resume gaps.
+                entry = {
+                    "from_block": curr_lo,
+                    "to_block": curr_hi,
+                    "span_blocks": span,
+                    "request_utc": utc_now(),
+                    "endpoint_alias": client.alias,
+                    "ok": False,
+                    "leaf_success": False,
+                    "error": err_str
+                }
+                with manifest_file.open("a", encoding="utf-8") as mf:
+                    mf.write(json.dumps(entry) + "\n")
+                collected.append(entry)
     return collected
 
 
+def get_uncovered_gaps(run_dir: Path) -> List[List[int]]:
+    """Compute uncovered block gaps within the frozen window using owned pieces."""
+    window = json.loads((run_dir / "window.json").read_text())
+    manifest_path = run_dir / "manifest.jsonl"
+    manifest_rows = []
+    if manifest_path.exists():
+        manifest_rows = [json.loads(line) for line in manifest_path.read_text().splitlines() if line.strip()]
+    selected = owned_pieces(manifest_rows)
+    coverage_ranges = [span for _, spans in selected for span in spans]
+    cov = compute_union_coverage(coverage_ranges, int(window["start_block"]), int(window["head_block"]))
+    return cov["gap_ranges"]
+
+
+def collect_gap_batches(chain_key: str, client: MultichainRpcClient, run_dir: Path,
+                         max_batches: int = 5, batch_span: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Resume collection on remaining gaps with bounded batch span and count."""
+    span = batch_span or CHAINS_CONFIG[chain_key]["default_span"]
+    gaps = get_uncovered_gaps(run_dir)
+    batches: List[Tuple[int, int]] = []
+    for g_lo, g_hi in gaps:
+        cur = g_lo
+        while cur <= g_hi and len(batches) < max_batches:
+            b_hi = min(cur + span - 1, g_hi)
+            batches.append((cur, b_hi))
+            cur = b_hi + 1
+        if len(batches) >= max_batches:
+            break
+    if not batches:
+        return []
+    return collect_slices(chain_key, client, run_dir, batches)
+
+
 def analyze_chain_run(chain_key: str, run_dir: Path, out_dir: Path) -> Dict[str, Any]:
-    """Parse raw ERC-20 transfer logs, map zero/burn addresses, and compute top 20 net inbound flows."""
+    """Parse raw logs, map zero/burn, and extract sample observed inbound flows with exact arithmetic."""
     window = json.loads((run_dir / "window.json").read_text())
     manifest_rows = [json.loads(line) for line in (run_dir / "manifest.jsonl").read_text().splitlines() if line.strip()]
     selected = owned_pieces(manifest_rows)
@@ -615,73 +663,37 @@ def analyze_chain_run(chain_key: str, run_dir: Path, out_dir: Path) -> Dict[str,
             cur.executemany("INSERT INTO burn_events VALUES (?, ?, ?, ?, ?, ?)", burn_rows)
         db.commit()
 
-    # Aggregate Top 20 across addresses
-    # Group by address: sum of gross inbound receipts, sum of positive net inbound
-    cur.execute("""
-        SELECT address,
-               COUNT(DISTINCT token) as token_count,
-               SUM(CASE WHEN CAST(delta AS REAL) > 0 THEN 1 ELSE 0 END) as pos_tokens,
-               GROUP_CONCAT(token) as tokens,
-               MAX(sample_amount) as max_inflow_raw,
-               MAX(sample_tx) as top_sample_tx
-        FROM asset_net
-        GROUP BY address
-    """)
-    address_summaries = cur.fetchall()
-
-    # Rank addresses by top positive net token flows and gross inbound
+    # Extract sample observed positive net inbound flows
     cur.execute("""
         SELECT address, token, delta, gross_in, gross_out, sample_amount, sample_tx
         FROM asset_net
-        WHERE CAST(delta AS REAL) > 0
-        ORDER BY CAST(delta AS REAL) DESC
+        WHERE substr(delta, 1, 1) != '-' AND delta != '0'
     """)
-    pos_flows = cur.fetchall()
+    all_pos_rows = cur.fetchall()
 
-    top20_flows = []
+    # Sort using exact integer arithmetic (avoid CAST AS REAL precision loss)
+    all_pos_rows.sort(key=lambda r: int(r[2]), reverse=True)
+
+    sample_observed_slices = []
     seen_addresses = set()
-    for addr, tok, delta, g_in, g_out, s_amt, s_tx in pos_flows:
+    for addr, tok, delta, g_in, g_out, s_amt, s_tx in all_pos_rows:
         if addr in seen_addresses:
             continue
         seen_addresses.add(addr)
-        top20_flows.append({
-            "rank": len(top20_flows) + 1,
+        sample_observed_slices.append({
+            "slice_index": len(sample_observed_slices) + 1,
             "address": addr,
-            "primary_token": tok,
+            "token": tok,
             "net_inbound_raw": delta,
             "gross_inbound_raw": g_in,
             "gross_outbound_raw": g_out,
             "largest_inbound_tx": s_tx,
             "mechanism_classification": classify_address(chain_key, addr, tok),
-            "flow_vs_profit_caveat": "Observed ERC-20 transfer flow only; does not infer PnL or net trading profit (omits entry costs, native gas, and off-path liabilities)"
+            "cross_token_comparability": "UNKNOWN (Raw uint only; cross-token decimals and pricing unnormalized; accounting deferred to Luna medium)",
+            "flow_vs_profit_caveat": "Observed ERC-20 transfer flow in partial sample only; does not infer PnL or net trading profit (omits entry costs, native gas, and off-path liabilities)"
         })
-        if len(top20_flows) >= 20:
+        if len(sample_observed_slices) >= 20:
             break
-
-    # If fewer than 20 positive, fill with top gross inbound
-    if len(top20_flows) < 20:
-        cur.execute("""
-            SELECT address, token, delta, gross_in, gross_out, sample_amount, sample_tx
-            FROM asset_net
-            ORDER BY CAST(gross_in AS REAL) DESC
-        """)
-        for addr, tok, delta, g_in, g_out, s_amt, s_tx in cur.fetchall():
-            if addr in seen_addresses:
-                continue
-            seen_addresses.add(addr)
-            top20_flows.append({
-                "rank": len(top20_flows) + 1,
-                "address": addr,
-                "primary_token": tok,
-                "net_inbound_raw": delta,
-                "gross_inbound_raw": g_in,
-                "gross_outbound_raw": g_out,
-                "largest_inbound_tx": s_tx,
-                "mechanism_classification": classify_address(chain_key, addr, tok),
-                "flow_vs_profit_caveat": "Observed ERC-20 transfer flow only; does not infer PnL or net trading profit"
-            })
-            if len(top20_flows) >= 20:
-                break
 
     summary = {
         "chain": chain_key,
@@ -695,11 +707,13 @@ def analyze_chain_run(chain_key: str, run_dir: Path, out_dir: Path) -> Dict[str,
         "burn_events_mapped": burn_logs_count,
         "distinct_tokens_observed": cur.execute("SELECT COUNT(DISTINCT token) FROM asset_net").fetchone()[0],
         "distinct_addresses_observed": cur.execute("SELECT COUNT(DISTINCT address) FROM asset_net").fetchone()[0],
-        "top20_inbound_entities": top20_flows,
+        "sample_observed_inbound_slices": sample_observed_slices,
+        "ranking_status": "PARTIAL_SAMPLE_ONLY: Strictly not a global Top 20 ranking. Coverage is incomplete (full_window_complete=False). Cross-token raw uint amounts are unnormalized. Comprehensive valuation & PnL accounting is deferred to Luna medium.",
+        "erc20_identity_status": "STANDARD_SHAPE_ONLY: 3 topics + 32-byte data confirms standard Transfer event shape; does NOT guarantee compliant ERC-20 token implementation identity.",
         "valuation_policy": "NO_UNSUPPORTED_VALUATION: Raw token units preserved without arbitrary or unsynchronized USD price multiplier.",
         "native_gas_flows": "UNKNOWN: Native/internal L1 gas fee transfers not tracked by ERC-20 Transfer topic.",
         "rebase_internal_flows": "UNKNOWN: Non-Transfer rebasing and internal balance state changes not reflected in log receipts.",
-        "cheapest_followup": f"Run targeted getLogs across remaining gaps or fetch transaction traces on top addresses for sub-mechanism breakdown."
+        "cheapest_followup": f"Run bounded collect-gaps across remaining gaps or fetch transaction receipts/traces for bytecode and state verification."
     }
 
     (out_dir / "analysis.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -708,32 +722,13 @@ def analyze_chain_run(chain_key: str, run_dir: Path, out_dir: Path) -> Dict[str,
 
 
 def classify_address(chain_key: str, address: str, token: str) -> Dict[str, Any]:
-    """Classify address mechanism based on verified on-chain fingerprints."""
-    # Known infrastructure addresses per chain
-    addr_lower = address.lower()
-    
-    # Generic routers / DEX factories
-    classification = {
+    """Classify address mechanism strictly based on verified on-chain evidence."""
+    return {
         "category": "UNKNOWN",
         "sub_type": "UNKNOWN",
         "previously_researched": False,
-        "details": "Contract or account receiving inbound ERC-20 flows during window"
+        "details": "UNKNOWN: Unverified on-chain mechanism; bytecode trace and contract verification required before any AMM/vault classification."
     }
-
-    if chain_key == "hyperevm":
-        # HyperEVM native bridge / spot exchange
-        if addr_lower.startswith("0x000000000000000000000000000000000000"):
-            classification.update({"category": "System / Precompile", "sub_type": "Native L1 State Bridge", "previously_researched": True})
-        else:
-            classification.update({"category": "EVM Participant", "sub_type": "DEX / EOA Flow", "previously_researched": False, "details": "HyperEVM spot liquidity or transfer participant"})
-    elif chain_key == "sonic":
-        # Sonic ecosystem
-        classification.update({"category": "EVM Participant", "sub_type": "Sonic AMM / Gateway", "previously_researched": False, "details": "Sonic Labs native / wrapped token flow participant"})
-    elif chain_key == "monad":
-        # Monad ecosystem
-        classification.update({"category": "EVM Participant", "sub_type": "Monad AMM / Router", "previously_researched": False, "details": "Monad native / token flow participant"})
-
-    return classification
 
 
 def main():
@@ -749,6 +744,16 @@ def main():
     p_collect.add_argument("--run-dir", default=None)
     p_collect.add_argument("--slices", type=int, default=5, help="Number of contiguous sample slices")
     p_collect.add_argument("--span", type=int, default=None, help="Block span per slice")
+
+    p_gaps = subparsers.add_parser("gaps")
+    p_gaps.add_argument("--chain", required=True, choices=["hyperevm", "sonic", "monad"])
+    p_gaps.add_argument("--run-dir", default=None)
+
+    p_collect_gaps = subparsers.add_parser("collect-gaps")
+    p_collect_gaps.add_argument("--chain", required=True, choices=["hyperevm", "sonic", "monad"])
+    p_collect_gaps.add_argument("--run-dir", default=None)
+    p_collect_gaps.add_argument("--max-batches", type=int, default=5, help="Maximum number of gap batches to collect")
+    p_collect_gaps.add_argument("--batch-span", type=int, default=None, help="Block span per batch")
 
     p_analyze = subparsers.add_parser("analyze")
     p_analyze.add_argument("--chain", required=True, choices=["hyperevm", "sonic", "monad"])
@@ -778,7 +783,6 @@ def main():
         head_block = int(window["head_block"])
         start_block = int(window["start_block"])
         
-        # Partition sample slices across the window (start, mid, end)
         slices = []
         step = (head_block - start_block) // max(args.slices, 1)
         for i in range(args.slices):
@@ -789,11 +793,27 @@ def main():
         records = collect_slices(args.chain, client, chain_dir, slices)
         print(f"Collected {len(records)} log slices for {args.chain}")
 
+    elif args.command == "gaps":
+        chain_dir = Path(args.run_dir or f"{DEFAULT_DATA_DIR}/{args.chain}")
+        gaps = get_uncovered_gaps(chain_dir)
+        total_gap_blocks = sum(hi - lo + 1 for lo, hi in gaps)
+        print(f"[{args.chain}] Uncovered gaps: {len(gaps)} segments, {total_gap_blocks} blocks remaining.")
+        for lo, hi in gaps[:5]:
+            print(f"  gap: [{lo}, {hi}] ({hi - lo + 1} blocks)")
+        if len(gaps) > 5:
+            print(f"  ... and {len(gaps) - 5} more segments")
+
+    elif args.command == "collect-gaps":
+        chain_dir = Path(args.run_dir or f"{DEFAULT_DATA_DIR}/{args.chain}")
+        client = MultichainRpcClient(args.chain, pacer)
+        records = collect_gap_batches(args.chain, client, chain_dir, max_batches=args.max_batches, batch_span=args.batch_span)
+        print(f"[{args.chain}] Collected {len(records)} gap batch slices.")
+
     elif args.command == "analyze":
         chain_dir = Path(args.run_dir or f"{DEFAULT_DATA_DIR}/{args.chain}")
         out_dir = Path(args.out_dir or str(chain_dir / "analysis"))
         res = analyze_chain_run(args.chain, chain_dir, out_dir)
-        print(f"Analysis complete for {args.chain}: {res['standard_erc20_transfer_logs']} standard transfers analyzed across {res['coverage']['covered_blocks']} covered blocks.")
+        print(f"Analysis complete for {args.chain}: {res['standard_erc20_transfer_logs']} standard transfers analyzed across {res['coverage']['covered_blocks']} covered blocks (full_window_complete={res['coverage']['full_window_complete']}).")
 
     elif args.command == "run-chain":
         chain_dir = Path(f"{DEFAULT_DATA_DIR}/{args.chain}")
@@ -811,16 +831,15 @@ def main():
             s_lo = start_block + i * step
             s_hi = min(s_lo + span - 1, head_block)
             slices.append((s_lo, s_hi))
-        # Ensure latest head range is explicitly sampled
         slices.append((max(start_block, head_block - span + 1), head_block))
 
         print(f"[{args.chain}] 2. Collecting {len(slices)} sample slices of ERC-20 Transfer logs...")
         records = collect_slices(args.chain, client, chain_dir, slices)
 
-        print(f"[{args.chain}] 3. Running stream analysis and top-20 net flow classification...")
+        print(f"[{args.chain}] 3. Running stream analysis and sample observed flow extraction...")
         out_dir = chain_dir / "analysis"
         res = analyze_chain_run(args.chain, chain_dir, out_dir)
-        print(f"[{args.chain}] Done: {res['standard_erc20_transfer_logs']} ERC-20 transfers, {len(res['top20_inbound_entities'])} top inbound entities.")
+        print(f"[{args.chain}] Done: {res['standard_erc20_transfer_logs']} ERC-20 transfers analyzed (full_window_complete={res['coverage']['full_window_complete']}).")
 
 
 if __name__ == "__main__":
