@@ -1417,8 +1417,11 @@ pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<
         let batch = buffer.seal_offline(OfflineCorpusSeal { epoch: 1, input_fingerprint: input_sha.into(), completed_ns, completed_wall })
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
         let eval_started = std::time::Instant::now();
-        let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
-        eval_durations_ns.push(eval_started.elapsed().as_nanos());
+        let (result, stage_stats) = crate::acceptance_stages::measure(||pl.evaluate_verified_batch(batch));
+        let ev = result.map_err(|e| format!("block {block} evaluate: {e}"))?;
+        let whole_ns=eval_started.elapsed().as_nanos();
+        eval_durations_ns.push(whole_ns);
+        if stage_stats.is_some() { let mut file=std::fs::OpenOptions::new().create(true).append(true).open(config.out.join("acceptance_stages.jsonl")).map_err(|e|e.to_string())?; writeln!(file,"{}",serde_json::json!({"block":block,"pipeline_whole_ns":whole_ns,"paired_stages":stage_stats,"evaluated_pairs":ev.evaluated_pairs.len()})).map_err(|e|e.to_string())?; }
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};
