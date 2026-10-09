@@ -2,7 +2,7 @@
 bot/slow_arb/rate_limiter.py -- Rate Limiter and 429 Exponential Backoff Controller.
 
 Guarantees:
-- Default budget 0.3 rps with zero burst (strict leaky-bucket spacing min_interval = 3.33s).
+- Default budget 0.2 rps with zero burst (strict leaky-bucket spacing min_interval = 5s).
 - Total RPC budget strictly <= 2.0 requests per second (hard cap).
 - Exponential backoff on HTTP 429 / Rate Limit errors without double counting.
 - Shared single instance across transport, poller, and heartbeat reporting.
@@ -30,7 +30,7 @@ class RpcRateLimiter:
 
     def __init__(
         self,
-        max_rps: float = 0.3,
+        max_rps: float = 0.2,
         initial_backoff_sec: float = 1.0,
         backoff_multiplier: float = 2.0,
         max_backoff_sec: float = 16.0,
@@ -39,7 +39,7 @@ class RpcRateLimiter:
             raise ValueError(f"Hard safety constraint: max_rps ({max_rps}) cannot exceed 2.0 rps.")
         self.max_rps = max_rps
         # Strict spacing: zero burst allowed
-        self.min_interval = 1.0 / max_rps if max_rps > 0 else 3.3333333333333335
+        self.min_interval = 1.0 / max_rps if max_rps > 0 else 5.0
         self.last_request_time: float = 0.0
 
         self.initial_backoff_sec = initial_backoff_sec

@@ -6,12 +6,12 @@ Usage:
   # Fully offline hermetic mode (default)
   python3 -m bot.slow_arb.runner --offline --max-loops 5
 
-  # Online read-only mode (when explicitly authorized, default 0.3 rps cap <= 2.0 rps)
-  python3 -m bot.slow_arb.runner --no-offline --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 0.3 --duration-seconds 172800
+  # Online read-only mode (when explicitly authorized, default 0.2 rps cap <= 2.0 rps)
+  python3 -m bot.slow_arb.runner --no-offline --rpc-url https://rpc.mainnet.chain.robinhood.com --max-rps 0.2 --duration-seconds 172800
 
 Hard Constraints:
 - Default: Offline mode (FakeRpcTransport), completely hermetic with zero network traffic.
-- Online mode: Read-only HTTP eth_call only, strictly rate-limited <= 2.0 rps (default 0.3 rps).
+- Online mode: Read-only HTTP block metadata, gasPrice, and eth_call only, strictly rate-limited <= 2.0 rps (default 0.2 rps).
 - Forbidden node blocklist (18.191.158.48).
 - Shared strict rate limiter between transport and poller for accurate heartbeat metrics.
 - Hard deadline support via --duration-seconds.
@@ -64,8 +64,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--max-rps",
         type=float,
-        default=0.3,
-        help="Maximum requests per second allowed (default: 0.3 rps, hard cap: 2.0 rps)",
+        default=0.2,
+        help="Maximum requests per second allowed (default: 0.2 rps, hard cap: 2.0 rps)",
     )
     parser.add_argument(
         "--max-loops",
@@ -91,6 +91,12 @@ def parse_args() -> argparse.Namespace:
         default=500,
         help="Minimum available disk space in MB required on output volume (default: 500MB)",
     )
+    parser.add_argument("--eth-usd-price", type=float, default=None, help="Explicit ETH/USD valuation input; requires provenance label")
+    parser.add_argument("--eth-usd-source", type=str, default=None, help="Provenance label for --eth-usd-price")
+    parser.add_argument("--usdg-usd-price", type=float, default=None, help="Explicit USDG/USD valuation input; $1 peg is not assumed")
+    parser.add_argument("--usdg-usd-source", type=str, default=None, help="Provenance label for --usdg-usd-price")
+    parser.add_argument("--max-quote-age-seconds", type=int, default=180, help="Maximum input block age for fresh quote records")
+    parser.add_argument("--only-rank", type=int, default=None, help="Limit each poll to one whitelist rank; useful for a three-request smoke")
     parser.add_argument(
         "--whitelist-path",
         type=Path,
@@ -119,9 +125,22 @@ def calculate_file_hash(path: Path) -> str:
 def main() -> None:
     args = parse_args()
 
+    if args.max_quote_age_seconds <= 0:
+        print("[!] ERROR: max-quote-age-seconds must be positive.", file=sys.stderr)
+        sys.exit(2)
+    if args.only_rank is not None and args.only_rank <= 0:
+        print("[!] ERROR: only-rank must be positive.", file=sys.stderr)
+        sys.exit(2)
+    if args.max_rps <= 0:
+        print("[!] ERROR: max-rps must be positive.", file=sys.stderr)
+        sys.exit(2)
     if args.max_rps > 2.0:
         print(f"[!] ERROR: Requested max-rps {args.max_rps} exceeds hard safety constraint (2.0 rps).", file=sys.stderr)
         sys.exit(2)
+    for value, source, label in ((args.eth_usd_price, args.eth_usd_source, "ETH/USD"), (args.usdg_usd_price, args.usdg_usd_source, "USDG/USD")):
+        if value is not None and (value <= 0 or not source):
+            print(f"[!] ERROR: {label} input must be positive and include a provenance label.", file=sys.stderr)
+            sys.exit(2)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -160,6 +179,12 @@ def main() -> None:
         max_log_bytes=args.max_log_bytes,
         min_disk_avail_mb=args.min_disk_avail_mb,
         duration_seconds=args.duration_seconds,
+        eth_price_usd=args.eth_usd_price,
+        eth_price_source=args.eth_usd_source,
+        usdg_price_usd=args.usdg_usd_price,
+        usdg_price_source=args.usdg_usd_source,
+        max_quote_age_seconds=args.max_quote_age_seconds,
+        only_rank=args.only_rank,
     )
 
     loop = 0
@@ -175,7 +200,8 @@ def main() -> None:
             print(
                 f"[{transport.get_transport_tag()}] Loop {res['loop']}: "
                 f"Block {res['block']}, Positive: {res['positive_count']}, "
-                f"Active Tracks: {res['active_runs']}, Skipped (Unverified): {res['skipped_unquotable_count']}"
+                f"Active Tracks: {res['active_runs']}, Sampled: {res['quote_count']}, "
+                f"Errors: {res['errors']}, Skipped (Unverified): {res['skipped_unquotable_count']}"
             )
             if res.get("disk_guard_tripped"):
                 print("[!] Disk guard tripped: reached max log size or low disk space. Halting.")

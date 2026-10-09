@@ -58,35 +58,50 @@ class EvaluatedQuote:
     quote_symbol: str
     size_token: float
     gross_profit_token: float
-    estimated_gas_used: int
+    estimated_gas_used_low: int
+    estimated_gas_used_high: int
+    gas_price_wei: Optional[int]
     gas_source: str
-    net_profit_token: float
-    net_profit_usd: Optional[float]
+    model_net_native_low: Optional[float]
+    model_net_native_high: Optional[float]
+    model_net_profit_usd_low: Optional[float]
+    model_net_profit_usd_high: Optional[float]
+    valuation_source: str
     net_profit_status: str
-    is_positive: bool
+    eligible: bool
     direction: int
     model_family_a: int
     model_family_b: int
     raw_result: Optional[RawQuoteResult] = None
 
-    # Backward compatibility properties
     @property
-    def size_usd(self) -> float:
-        if self.quote_symbol == "USDG":
-            return self.size_token
-        elif self.net_profit_usd is not None and self.gross_profit_token > 0:
-            return self.size_token * (self.net_profit_usd / max(self.gross_profit_token, 1e-12))
-        return self.size_token
+    def is_positive(self) -> bool:
+        """Only a cost-complete eligible quote can be positive for tracking."""
+        return self.eligible
 
     @property
-    def gross_profit_usd(self) -> float:
-        if self.quote_symbol == "USDG":
-            return self.gross_profit_token
-        return self.net_profit_usd if self.net_profit_usd is not None else 0.0
+    def net_profit_token(self) -> Optional[float]:
+        return None
 
     @property
-    def estimated_gas_cost_usd(self) -> float:
-        return 0.02  # nominal floor reference, marked in gas_source
+    def native_net_profit_token(self) -> Optional[float]:
+        return None
+
+    @property
+    def net_profit_usd(self) -> Optional[float]:
+        return None
+
+    @property
+    def size_usd(self) -> Optional[float]:
+        return None
+
+    @property
+    def gross_profit_usd(self) -> Optional[float]:
+        return None
+
+    @property
+    def estimated_gas_used(self) -> int:
+        return (self.estimated_gas_used_low + self.estimated_gas_used_high) // 2
 
 
 class PrecisionQuoter:
@@ -96,14 +111,8 @@ class PrecisionQuoter:
         self,
         quoter_code_path: Path = BYTECODE_PATH,
         override_address: str = DEFAULT_QUOTER_OVERRIDE_ADDR,
-        eth_price_usd: Optional[float] = None,
-        eth_price_source: str = "UNAVAILABLE",
-        gas_price_gwei: Optional[float] = None,
     ) -> None:
         self.override_address = to_checksum_address(override_address)
-        self.eth_price_usd = eth_price_usd
-        self.eth_price_source = eth_price_source
-        self.gas_price_gwei = gas_price_gwei
 
         if quoter_code_path.exists():
             code_str = quoter_code_path.read_text(encoding="utf-8").strip()
@@ -196,82 +205,69 @@ class PrecisionQuoter:
         venue_b: str = "v4",
         eth_price_usd: Optional[float] = None,
         eth_price_source: Optional[str] = None,
+        usdg_price_usd: Optional[float] = None,
+        usdg_price_source: Optional[str] = None,
+        gas_price_wei: Optional[int] = None,
     ) -> EvaluatedQuote:
-        """
-        Converts raw outputs to token units.
-        If real ETH price with block hash is unavailable, net_profit_usd is strictly None / UNKNOWN.
-        Gas is marked as model range unless real estimate is injected.
-        """
+        """Keep gross token output separate from model-only costs and USD conversions."""
         scale = 10 ** quote_decimals
         size_token = raw.size_raw / scale
         gross_profit_token = raw.gross_profit_raw / scale
 
-        # Gas model range estimation based on venue combination
         v_pair = {venue_a.lower(), venue_b.lower()}
         if "v4" in v_pair and "v3" in v_pair:
-            est_gas = 175000
-            gas_model_tag = "OFFLINE_MODEL_RANGE:150k-200k"
+            gas_low, gas_high = 150000, 200000
         elif "v3" in v_pair and "v2" in v_pair:
-            est_gas = 135000
-            gas_model_tag = "OFFLINE_MODEL_RANGE:120k-150k"
+            gas_low, gas_high = 120000, 150000
         elif "v3" in v_pair:
-            est_gas = 145000
-            gas_model_tag = "OFFLINE_MODEL_RANGE:130k-160k"
+            gas_low, gas_high = 130000, 160000
         else:
-            est_gas = 160000
-            gas_model_tag = "OFFLINE_MODEL_RANGE:140k-180k"
+            gas_low, gas_high = 140000, 180000
+        gas_tag = f"MODEL_GAS_USED_RANGE:{gas_low}-{gas_high}"
 
-        # Gas cost deduction
-        # In offline shadow mode without real gas price oracle, we do not fake net USD.
-        effective_eth_price = eth_price_usd if eth_price_usd is not None else self.eth_price_usd
-        effective_price_source = eth_price_source if eth_price_source is not None else self.eth_price_source
-
-        # Native token profitability
-        if quote_symbol == "WETH":
-            # For WETH, gas is directly in ETH (18 decimals).
-            # Model gas cost in ETH = est_gas * gas_price_gwei * 1e-9 (if provided) or approximate 0.000008 ETH
-            gas_eth = est_gas * (self.gas_price_gwei * 1e-9) if self.gas_price_gwei else 0.000008
-            net_profit_token = gross_profit_token - gas_eth
-            is_positive = net_profit_token > 0
-
-            if effective_eth_price is not None and effective_price_source != "UNAVAILABLE":
-                net_profit_usd = net_profit_token * effective_eth_price
-                net_status = f"REAL_PRICE_CONVERTED:{effective_price_source}"
-            else:
-                net_profit_usd = None
-                net_status = "UNKNOWN_NO_REAL_PRICE"
+        native_low = native_high = None
+        model_usd_low = model_usd_high = None
+        valuation_source = "UNKNOWN"
+        net_status = "UNKNOWN_GAS_USED_MODEL"
+        if gas_price_wei is not None and gas_price_wei >= 0:
+            gas_tag += f";RPC_ETH_GASPRICE_WEI:{gas_price_wei}"
+            native_fee_high = gas_high * gas_price_wei / 10**18
+            native_fee_low = gas_low * gas_price_wei / 10**18
+            if quote_symbol == "WETH":
+                native_low = gross_profit_token - native_fee_high
+                native_high = gross_profit_token - native_fee_low
+                valuation_source = "RPC_GASPRICE_PLUS_MODEL_GASUSED"
+                net_status = "MODEL_NET_NATIVE_GASUSED_RANGE"
+            elif quote_symbol == "USDG":
+                if eth_price_usd is not None and usdg_price_usd is not None and eth_price_usd > 0 and usdg_price_usd > 0:
+                    cost_low_usd = native_fee_low * eth_price_usd
+                    cost_high_usd = native_fee_high * eth_price_usd
+                    model_usd_low = (gross_profit_token * usdg_price_usd - cost_high_usd) / usdg_price_usd
+                    model_usd_high = (gross_profit_token * usdg_price_usd - cost_low_usd) / usdg_price_usd
+                    valuation_source = f"MODEL_USDG_USD:{usdg_price_source or 'UNSPECIFIED'};ETH_USD:{eth_price_source or 'UNSPECIFIED'}"
+                    net_status = "MODEL_NET_USDG_PEG_AND_GASUSED_RANGE"
+        elif quote_symbol == "WETH":
+            valuation_source = "UNKNOWN_GASPRICE"
+            net_status = "UNKNOWN_GASPRICE"
         elif quote_symbol == "USDG":
-            # USDG (6 decimals) is a 1:1 USD-pegged stablecoin.
-            # Gas cost in USD requires ETH price. Without real ETH price, we cannot assert true net USD.
-            net_profit_token = gross_profit_token  # nominal USDG before gas
-            if effective_eth_price is not None and effective_price_source != "UNAVAILABLE":
-                gas_usd = est_gas * (self.gas_price_gwei or 0.05) * 1e-9 * effective_eth_price
-                net_profit_usd = gross_profit_token - max(gas_usd, 0.02)
-                net_profit_token = net_profit_usd
-                net_status = f"REAL_PRICE_CONVERTED:{effective_price_source}"
-                is_positive = net_profit_usd > 0.01
-            else:
-                # In absence of real ETH price, mark net USD as UNKNOWN
-                net_profit_usd = None
-                net_status = "UNKNOWN_NO_REAL_PRICE"
-                # Positive in gross token terms (> 0.01 USDG)
-                is_positive = gross_profit_token > 0.02
-        else:
-            net_profit_token = gross_profit_token
-            net_profit_usd = None
-            net_status = "UNKNOWN_TOKEN_TYPE"
-            is_positive = gross_profit_token > 0
+            valuation_source = "UNKNOWN_GASPRICE_OR_USD_PRICE"
+            net_status = "UNKNOWN_GASPRICE_OR_USD_PRICE"
 
         return EvaluatedQuote(
             quote_symbol=quote_symbol,
             size_token=size_token,
             gross_profit_token=gross_profit_token,
-            estimated_gas_used=est_gas,
-            gas_source=gas_model_tag,
-            net_profit_token=net_profit_token,
-            net_profit_usd=net_profit_usd,
+            estimated_gas_used_low=gas_low,
+            estimated_gas_used_high=gas_high,
+            gas_price_wei=gas_price_wei,
+            gas_source=gas_tag,
+            model_net_native_low=native_low,
+            model_net_native_high=native_high,
+            model_net_profit_usd_low=model_usd_low,
+            model_net_profit_usd_high=model_usd_high,
+            valuation_source=valuation_source,
             net_profit_status=net_status,
-            is_positive=is_positive,
+            eligible=False,
             direction=raw.direction,
             model_family_a=raw.model_family_a,
             model_family_b=raw.model_family_b,

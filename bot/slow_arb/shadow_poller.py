@@ -3,9 +3,9 @@ bot/slow_arb/shadow_poller.py -- Read-only Shadow Poller and Heartbeat Driver.
 
 Hard Boundaries:
 - READ-ONLY ONLY: Zero signing, zero transaction submission, zero private keys.
-- Read-only method allowlist (eth_blockNumber, eth_call only).
+- Read-only RPC allowlist includes block metadata, gas price, and eth_call only.
 - Forbidden node blocklist (18.191.158.48 strictly prohibited).
-- Rate-limited to shared strict limiter (default 0.3 rps, <= 2.0 rps total budget) with 429 backoff.
+- Rate-limited to shared strict limiter (default 0.2 rps, <= 2.0 rps total budget) with 429 backoff.
 - Shared limiter instance between transport and poller for accurate heartbeat stats.
 - Token-native decimal precision (USDG 6, WETH 18).
 - V4 PoolKey native currency0 address(0) normalization.
@@ -19,6 +19,7 @@ Hard Boundaries:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -42,15 +43,21 @@ from bot.slow_arb.quoter import (
 from bot.slow_arb.rate_limiter import RpcRateLimiter
 
 FORBIDDEN_HOSTS = {"18.191.158.48"}
-READONLY_RPC_ALLOWLIST = {"eth_blockNumber", "eth_call"}
+READONLY_RPC_ALLOWLIST = {"eth_getBlockByNumber", "eth_gasPrice", "eth_call"}
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 
 class BaseTransport:
-    def eth_call(self, to: str, data: str, block: str, state_override: Optional[Dict[str, Any]] = None) -> str:
+    def eth_call(self, to: str, data: str, block: Any, state_override: Optional[Dict[str, Any]] = None) -> str:
         raise NotImplementedError
 
     def eth_block_number(self) -> int:
+        raise NotImplementedError
+
+    def latest_block_metadata(self) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def eth_gas_price_wei(self) -> int:
         raise NotImplementedError
 
     def get_transport_tag(self) -> str:
@@ -76,7 +83,15 @@ class FakeRpcTransport(BaseTransport):
         self.call_count += 1
         return self.current_block
 
-    def eth_call(self, to: str, data: str, block: str, state_override: Optional[Dict[str, Any]] = None) -> str:
+    def latest_block_metadata(self) -> Dict[str, Any]:
+        self.call_count += 1
+        return {"number": self.current_block, "hash": "0x" + format(self.current_block, "064x"), "timestamp": int(time.time())}
+
+    def eth_gas_price_wei(self) -> int:
+        self.call_count += 1
+        return 1_000_000_000
+
+    def eth_call(self, to: str, data: str, block: Any, state_override: Optional[Dict[str, Any]] = None) -> str:
         self.call_count += 1
         if self.current_block in self.simulated_429_blocks:
             raise RuntimeError("HTTP 429 Too Many Requests (Simulated)")
@@ -120,7 +135,7 @@ class FakeRpcTransport(BaseTransport):
 class RealHttpJsonRpcTransport(BaseTransport):
     """
     Read-only JSON-RPC transport with strict security boundaries:
-    - Only allowed read-only methods: eth_blockNumber, eth_call.
+    - Only allowed read-only methods: eth_getBlockByNumber, eth_gasPrice, eth_call.
     - Prohibited IP blocklist: 18.191.158.48.
     - Shared strict rate limiter without double-counting 429s.
     """
@@ -176,7 +191,19 @@ class RealHttpJsonRpcTransport(BaseTransport):
         res = self._post("eth_blockNumber", [])
         return int(res, 16)
 
-    def eth_call(self, to: str, data: str, block: str, state_override: Optional[Dict[str, Any]] = None) -> str:
+    def latest_block_metadata(self) -> Dict[str, Any]:
+        block = self._post("eth_getBlockByNumber", ["latest", False])
+        if not isinstance(block, dict) or not block.get("number") or not block.get("hash") or not block.get("timestamp"):
+            raise RuntimeError("RPC_ERROR_INVALID_BLOCK_METADATA")
+        return {"number": int(block["number"], 16), "hash": block["hash"], "timestamp": int(block["timestamp"], 16)}
+
+    def eth_gas_price_wei(self) -> int:
+        result = self._post("eth_gasPrice", [])
+        if not isinstance(result, str) or not result.startswith("0x"):
+            raise RuntimeError("RPC_ERROR_INVALID_GASPRICE")
+        return int(result, 16)
+
+    def eth_call(self, to: str, data: str, block: Any, state_override: Optional[Dict[str, Any]] = None) -> str:
         params = [{"to": to, "data": data}, block]
         if state_override:
             params.append(state_override)
@@ -193,22 +220,36 @@ class SlowArbShadowPoller:
         output_dir: Path,
         transport: BaseTransport,
         rate_limiter: Optional[RpcRateLimiter] = None,
-        max_rps: float = 0.3,
+        max_rps: float = 0.2,
         quoter: Optional[PrecisionQuoter] = None,
         max_log_bytes: int = 10 * 1024 * 1024,  # 10 MB limit
         min_disk_avail_mb: int = 500,           # 500 MB disk guard
         duration_seconds: Optional[int] = None, # hard deadline
+        eth_price_usd: Optional[float] = None,
+        eth_price_source: Optional[str] = None,
+        usdg_price_usd: Optional[float] = None,
+        usdg_price_source: Optional[str] = None,
+        max_quote_age_seconds: int = 180,
+        only_rank: Optional[int] = None,
     ) -> None:
         self.output_dir = output_dir
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.transport = transport
-        # Use shared rate limiter if provided, otherwise create with default 0.3 rps
+        # Use shared rate limiter if provided, otherwise create with default 0.2 rps
         self.rate_limiter = rate_limiter or RpcRateLimiter(max_rps=max_rps)
         self.quoter = quoter or PrecisionQuoter()
 
         self.max_log_bytes = max_log_bytes
         self.min_disk_avail_mb = min_disk_avail_mb
         self.duration_seconds = duration_seconds
+        self.eth_price_usd = eth_price_usd
+        self.eth_price_source = eth_price_source
+        self.usdg_price_usd = usdg_price_usd
+        self.usdg_price_source = usdg_price_source
+        self.max_quote_age_seconds = max_quote_age_seconds
+        self.only_rank = only_rank
+        self.latest_block_hash: Optional[str] = None
+        self.latest_block_timestamp: Optional[int] = None
         self.disk_guard_tripped = False
 
         with open(whitelist_path, "r", encoding="utf-8") as f:
@@ -254,6 +295,8 @@ class SlowArbShadowPoller:
             "elapsed_seconds": int(time.time() - self.start_time),
             "duration_limit_seconds": self.duration_seconds,
             "latest_block": latest_block,
+            "latest_block_hash": self.latest_block_hash,
+            "latest_block_timestamp": self.latest_block_timestamp,
             "transport_tag": self.transport.get_transport_tag(),
             "budget_rps": self.rate_limiter.max_rps,
             "active_positive_runs": len(self.active_trackers),
@@ -266,174 +309,145 @@ class SlowArbShadowPoller:
 
     def poll_once(self) -> Dict[str, Any]:
         self.loop_count += 1
-        current_block = self.transport.eth_block_number()
+        poll_started = time.time()
+        errors: List[Dict[str, str]] = []
+        quote_records: List[Dict[str, Any]] = []
+        block_requested_at = time.time()
+        try:
+            block_meta = self.transport.latest_block_metadata()
+            block_returned_at = time.time()
+            current_block = int(block_meta["number"])
+            self.latest_block_hash = str(block_meta["hash"])
+            self.latest_block_timestamp = int(block_meta["timestamp"])
+        except Exception as exc:
+            block_returned_at = time.time()
+            current_block = None
+            block_meta = {}
+            self.latest_block_hash = None
+            self.latest_block_timestamp = None
+            errors.append({"stage": "latest_block", "error": str(exc)})
+
+        gas_price_wei: Optional[int] = None
+        gas_started = time.time()
+        try:
+            gas_price_wei = self.transport.eth_gas_price_wei()
+            gas_returned_at = time.time()
+            gas_timing = {"request_time": gas_started, "return_time": gas_returned_at, "latency_seconds": gas_returned_at - gas_started}
+        except Exception as exc:
+            gas_returned_at = time.time()
+            gas_timing = {"request_time": gas_started, "return_time": gas_returned_at, "latency_seconds": None}
+            errors.append({"stage": "gas_price", "error": str(exc)})
 
         positive_quotes = []
         skipped_quotes = 0
-
-        # Check each whitelisted opportunity
-        for item in self.whitelist_entries:
-            opp_id = f"rank{item['rank']}_{item['token_symbol']}_{item['pool_pair_type']}"
-            p_a_meta = item.get("pool_a_meta", {})
-            p_b_meta = item.get("pool_b_meta", {})
-
-            # Rule: Pool must be capable of quoting (verified fee, complete key)
-            if not item.get("can_quote", True):
-                skipped_quotes += 1
-                continue
-
-            v_a = item["venue_a"].lower()
-            v_b = item["venue_b"].lower()
-
-            # Encode keybytes with address(0) for native V4 currencies
-            from eth_abi import encode
-            if v_a == "v4":
-                key_a = encode(
-                    ["address", "address", "uint24", "int24", "address"],
-                    [
-                        p_a_meta.get("currency0", ZERO_ADDRESS),
-                        p_a_meta.get("currency1", ZERO_ADDRESS),
-                        p_a_meta.get("fee", 3000),
-                        p_a_meta.get("ts", 60),
-                        p_a_meta.get("hooks", ZERO_ADDRESS),
-                    ],
-                )
-            elif v_a == "v2":
-                key_a = encode(["uint24"], [p_a_meta.get("fee_bps", 30)])
-            else:
-                key_a = b""
-
-            if v_b == "v4":
-                key_b = encode(
-                    ["address", "address", "uint24", "int24", "address"],
-                    [
-                        p_b_meta.get("currency0", ZERO_ADDRESS),
-                        p_b_meta.get("currency1", ZERO_ADDRESS),
-                        p_b_meta.get("fee", 3000),
-                        p_b_meta.get("ts", 60),
-                        p_b_meta.get("hooks", ZERO_ADDRESS),
-                    ],
-                )
-            elif v_b == "v2":
-                key_b = encode(["uint24"], [p_b_meta.get("fee_bps", 30)])
-            else:
-                key_b = b""
-
-            # Input amounts respecting native token decimals
-            test_amounts = item.get("raw_amounts_in", [])
-            if not test_amounts:
-                scale = 10 ** item.get("quote_decimals", 6)
-                test_amounts = [int(100 * scale)]
-
-            calldata = self.quoter.build_quote_calldata(
-                pool_a=item["pool_a"] or ZERO_ADDRESS,
-                pool_a_keybytes=key_a,
-                pool_b=item["pool_b"] or ZERO_ADDRESS,
-                pool_b_keybytes=key_b,
-                token_quote=item["quote_token"] or (WETH_ADDR if item["quote_symbol"] == "WETH" else USDG_ADDR),
-                token_base=item["base_token"] or WETH_ADDR,
-                amounts_in=test_amounts,
-            )
-
-            try:
-                raw_hex = self.transport.eth_call(
-                    to=self.quoter.override_address,
-                    data=calldata,
-                    block=hex(current_block),
-                    state_override=self.quoter.get_state_override(),
-                )
-                raw_quote = self.quoter.decode_quote_response(raw_hex)
-                if raw_quote:
-                    eval_q = self.quoter.evaluate_quote(
-                        raw=raw_quote,
-                        quote_symbol=item["quote_symbol"],
-                        quote_decimals=item["quote_decimals"],
-                        venue_a=item["venue_a"],
-                        venue_b=item["venue_b"],
-                    )
+        if current_block is not None:
+            for item in self.whitelist_entries:
+                if self.only_rank is not None and int(item["rank"]) != self.only_rank:
+                    continue
+                opp_id = f"rank{item['rank']}_{item['token_symbol']}_{item['pool_pair_type']}"
+                p_a_meta = item.get("pool_a_meta", {})
+                p_b_meta = item.get("pool_b_meta", {})
+                if not item.get("can_quote", True):
+                    skipped_quotes += 1
+                    continue
+                v_a = item["venue_a"].lower()
+                v_b = item["venue_b"].lower()
+                from eth_abi import encode
+                if v_a == "v4":
+                    key_a = encode(["address", "address", "uint24", "int24", "address"], [p_a_meta.get("currency0", ZERO_ADDRESS), p_a_meta.get("currency1", ZERO_ADDRESS), p_a_meta.get("fee", 3000), p_a_meta.get("ts", 60), p_a_meta.get("hooks", ZERO_ADDRESS)])
+                elif v_a == "v2":
+                    key_a = encode(["uint24"], [p_a_meta.get("fee_bps", 30)])
                 else:
+                    key_a = b""
+                if v_b == "v4":
+                    key_b = encode(["address", "address", "uint24", "int24", "address"], [p_b_meta.get("currency0", ZERO_ADDRESS), p_b_meta.get("currency1", ZERO_ADDRESS), p_b_meta.get("fee", 3000), p_b_meta.get("ts", 60), p_b_meta.get("hooks", ZERO_ADDRESS)])
+                elif v_b == "v2":
+                    key_b = encode(["uint24"], [p_b_meta.get("fee_bps", 30)])
+                else:
+                    key_b = b""
+                test_amounts = item.get("raw_amounts_in", [])
+                if not test_amounts:
+                    test_amounts = [int(100 * 10 ** item.get("quote_decimals", 6))]
+                calldata = self.quoter.build_quote_calldata(
+                    pool_a=item["pool_a"] or ZERO_ADDRESS, pool_a_keybytes=key_a,
+                    pool_b=item["pool_b"] or ZERO_ADDRESS, pool_b_keybytes=key_b,
+                    token_quote=item["quote_token"] or (WETH_ADDR if item["quote_symbol"] == "WETH" else USDG_ADDR),
+                    token_base=item["base_token"] or WETH_ADDR, amounts_in=test_amounts,
+                )
+                requested_at = time.time()
+                raw_hex = None
+                error_text = None
+                try:
+                    raw_hex = self.transport.eth_call(to=self.quoter.override_address, data=calldata, block={"blockHash": self.latest_block_hash, "requireCanonical": True}, state_override=self.quoter.get_state_override())
+                    returned_at = time.time()
+                    gas_price_age = returned_at - gas_returned_at
+                    gas_price_fresh = gas_price_wei is not None and 0 <= gas_price_age <= self.max_quote_age_seconds
+                    raw_quote = self.quoter.decode_quote_response(raw_hex)
+                    if raw_quote is None:
+                        error_text = "RPC_RESPONSE_UNDECODABLE_OR_EMPTY"
+                        eval_q = None
+                    else:
+                        eval_q = self.quoter.evaluate_quote(
+                            raw=raw_quote, quote_symbol=item["quote_symbol"], quote_decimals=item["quote_decimals"],
+                            venue_a=item["venue_a"], venue_b=item["venue_b"], eth_price_usd=self.eth_price_usd,
+                            eth_price_source=self.eth_price_source, usdg_price_usd=self.usdg_price_usd,
+                            usdg_price_source=self.usdg_price_source, gas_price_wei=gas_price_wei if gas_price_fresh else None,
+                        )
+                except Exception as exc:
+                    returned_at = time.time()
+                    error_text = str(exc)
+                    errors.append({"stage": "quote", "opp_id": opp_id, "error": error_text})
                     eval_q = None
-            except Exception as e:
-                eval_q = None
-
-            # OK_CACHE_ONLY guard: default disabled for execution/positive observation
-            is_cache_only = item.get("is_cache_only", False)
-            if is_cache_only:
-                # Do not register as active opportunity
-                continue
-
-            # Track lifecycle for confirmed evidence clusters
-            if eval_q and eval_q.is_positive:
-                if opp_id not in self.active_trackers:
-                    tracker = OpportunityTracker(
-                        opportunity_id=opp_id,
-                        token_symbol=item["token_symbol"],
-                        quote_symbol=item["quote_symbol"],
-                        pool_a=item["pool_a"] or "",
-                        pool_b=item["pool_b"] or "",
-                        first_seen_block=current_block,
-                        last_positive_block=current_block,
-                        peak_gross_profit_usd=eval_q.gross_profit_usd,
-                        peak_net_profit_usd=eval_q.net_profit_usd if eval_q.net_profit_usd is not None else 0.0,
-                        recommended_size_usd=eval_q.size_usd,
-                    )
-                    self.active_trackers[opp_id] = tracker
-                else:
-                    self.active_trackers[opp_id].record_positive_block(
-                        block_number=current_block,
-                        gross_profit_usd=eval_q.gross_profit_usd,
-                        net_profit_usd=eval_q.net_profit_usd if eval_q.net_profit_usd is not None else 0.0,
-                        size_usd=eval_q.size_usd,
-                    )
-
-                positive_record = {
-                    "block": current_block,
-                    "opp_id": opp_id,
-                    "symbol": item["token_symbol"],
-                    "pairs": item["pool_pair_type"],
-                    "quote_symbol": item["quote_symbol"],
-                    "consecutive_blocks": self.active_trackers[opp_id].consecutive_positive_blocks,
-                    "coverage_gaps": self.active_trackers[opp_id].coverage_gaps,
-                    "size_token": eval_q.size_token,
-                    "gross_profit_token": eval_q.gross_profit_token,
-                    "net_profit_token": eval_q.net_profit_token,
-                    "net_profit_usd": eval_q.net_profit_usd,
-                    "net_profit_status": eval_q.net_profit_status,
-                    "gas_source": eval_q.gas_source,
-                    "evidence_status": item["tax_evidence_status"],
-                }
-                positive_quotes.append(positive_record)
-            else:
-                # Opportunity dissipated or negative: close with attribution
-                if opp_id in self.active_trackers:
+                quote_age = returned_at - self.latest_block_timestamp if self.latest_block_timestamp is not None else None
+                gas_price_age = returned_at - gas_returned_at
+                fresh = quote_age is not None and 0 <= quote_age <= self.max_quote_age_seconds
+                gas_price_fresh = gas_price_wei is not None and 0 <= gas_price_age <= self.max_quote_age_seconds
+                if eval_q and not item.get("is_cache_only", False) and eval_q.eligible and fresh:
+                    positive_record = {
+                        "block": current_block, "opp_id": opp_id, "symbol": item["token_symbol"],
+                        "pairs": item["pool_pair_type"], "quote_symbol": item["quote_symbol"],
+                        "gross_profit_token": eval_q.gross_profit_token, "eligible": True,
+                    }
+                    positive_quotes.append(positive_record)
+                quote_records.append({
+                    "opp_id": opp_id, "block": current_block, "input_block_hash": self.latest_block_hash,
+                    "rpc_block_identifier": {"blockHash": self.latest_block_hash, "requireCanonical": True},
+                    "input_block_timestamp": self.latest_block_timestamp, "quote_requested_at": requested_at,
+                    "quote_returned_at": returned_at, "quote_latency_seconds": returned_at - requested_at,
+                    "quote_age_seconds": quote_age, "quote_fresh": fresh, "gas_price_age_seconds": gas_price_age, "gas_price_fresh": gas_price_fresh, "raw_response_sha256": hashlib.sha256((raw_hex or "").encode()).hexdigest() if raw_hex is not None else None,
+                    "error": error_text, "gross_profit_token": eval_q.gross_profit_token if eval_q else None,
+                    "model_net_native_low": eval_q.model_net_native_low if eval_q else None,
+                    "model_net_native_high": eval_q.model_net_native_high if eval_q else None,
+                    "model_net_profit_usd_low": eval_q.model_net_profit_usd_low if eval_q else None,
+                    "model_net_profit_usd_high": eval_q.model_net_profit_usd_high if eval_q else None,
+                    "gas_price_wei": gas_price_wei, "gas_source": eval_q.gas_source if eval_q else "UNKNOWN",
+                    "valuation_source": eval_q.valuation_source if eval_q else "UNKNOWN", "eligible": bool(eval_q and eval_q.eligible and fresh),
+                    "eth_usd_input": self.eth_price_usd, "eth_usd_source": self.eth_price_source,
+                    "usdg_usd_input": self.usdg_price_usd, "usdg_usd_source": self.usdg_price_source,
+                    "valuation_input_block_hash": self.latest_block_hash, "valuation_input_block_timestamp": self.latest_block_timestamp,
+                    "error_sha256": hashlib.sha256(error_text.encode()).hexdigest() if error_text else None,
+                    "net_profit_status": eval_q.net_profit_status if eval_q else "UNKNOWN_QUOTE_ERROR",
+                })
+                if (eval_q is None or not fresh) and opp_id in self.active_trackers:
                     tracker = self.active_trackers.pop(opp_id)
-                    tracker.close_with_attribution(
-                        current_block=current_block,
-                        pool_events_in_gap=[],
-                        has_negative_quote=(eval_q is not None and not eval_q.is_positive),
-                        exhaustive_receipts_checked=False,  # strictly False in shadow mode without getLogs
-                    )
+                    tracker.close_with_attribution(current_block=current_block, pool_events_in_gap=[], exhaustive_receipts_checked=False)
                     self.closed_trackers.append(tracker)
 
-        # Log observations to JSONL guarded by disk/log limits
         if self.check_disk_and_log_guard():
+            completed = time.time()
+            latencies = [float(record["quote_latency_seconds"]) for record in quote_records]
             with open(self.observations_log, "a", encoding="utf-8") as f:
-                record = {
-                    "timestamp": int(time.time()),
-                    "block": current_block,
-                    "loop": self.loop_count,
-                    "transport": self.transport.get_transport_tag(),
-                    "positive_quotes": positive_quotes,
+                f.write(json.dumps({
+                    "timestamp": completed, "poll_started_at": poll_started, "poll_returned_at": completed,
+                    "poll_latency_seconds": completed - poll_started, "block": current_block,
+                    "block_hash": self.latest_block_hash, "block_timestamp": self.latest_block_timestamp,
+                    "block_request": {"request_time": block_requested_at, "return_time": block_returned_at, "latency_seconds": block_returned_at - block_requested_at},
+                    "gas_price_request": gas_timing, "gas_price_wei": gas_price_wei,
+                    "loop": self.loop_count, "transport": self.transport.get_transport_tag(),
+                    "positive_quotes": positive_quotes, "quote_records": quote_records,
                     "skipped_unquotable_count": skipped_quotes,
-                }
-                f.write(json.dumps(record) + "\n")
-
+                    "coverage": {"configured_quotable": sum(1 for x in self.whitelist_entries if x.get("can_quote", True) and (self.only_rank is None or int(x["rank"]) == self.only_rank)), "sampled": len(quote_records), "errors": len(errors), "skipped_unquotable": skipped_quotes, "quote_latency_mean_seconds": sum(latencies) / len(latencies) if latencies else None, "quote_latency_max_seconds": max(latencies) if latencies else None},
+                    "errors": errors,
+                }) + "\n")
         self.update_heartbeat(latest_block=current_block)
-        return {
-            "block": current_block,
-            "loop": self.loop_count,
-            "positive_count": len(positive_quotes),
-            "active_runs": len(self.active_trackers),
-            "skipped_unquotable_count": skipped_quotes,
-            "disk_guard_tripped": self.disk_guard_tripped,
-        }
+        return {"block": current_block, "loop": self.loop_count, "positive_count": len(positive_quotes), "active_runs": len(self.active_trackers), "skipped_unquotable_count": skipped_quotes, "disk_guard_tripped": self.disk_guard_tripped, "errors": len(errors), "quote_count": len(quote_records)}

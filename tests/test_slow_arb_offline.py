@@ -9,7 +9,7 @@ Guarantees:
 - Tests V4 native currency address(0) normalization and V2 unverified fee blocking.
 - Tests UNKNOWN net USD when real ETH price is absent.
 - Tests attribution strict UNKNOWN on missing logs and coverage gap tracking.
-- Tests shared rate limiter (default 0.3 rps, zero burst) and single 429 accounting.
+- Tests shared rate limiter (default 0.2 rps, zero burst) and single 429 accounting.
 - Tests transport read-only allowlist and forbidden node protection.
 - Tests duration hard deadline and disk/log safety guards.
 """
@@ -113,48 +113,38 @@ def test_whitelist_provenance_and_native_amounts() -> None:
     assert "unverified fee source: ASSUMED30" in rank53["quote_block_reason"]
 
 
-def test_quoter_token_native_and_unknown_net_usd() -> None:
-    """Verifies token-native accounting and UNKNOWN net USD when real price is absent."""
+def test_quoter_unknown_cost_native_and_model_valuation() -> None:
+    """Positive gross remains ineligible when fee data is incomplete or gas use is modeled."""
     quoter = PrecisionQuoter()
-
-    # Raw mock quote for WETH (qdec=18): size=0.037 WETH, gp=0.00012 WETH
     raw_weth = RawQuoteResult(
-        size_raw=37_000_000_000_000_000,
-        direction=1,
-        leg1_out=100_000_000,
-        leg2_out=37_120_000_000_000_000,
-        gross_profit_raw=120_000_000_000_000,
-        model_family_a=1,
-        model_family_b=3,
-        raw_hex_response="0x",
+        size_raw=37_000_000_000_000_000, direction=1, leg1_out=100_000_000,
+        leg2_out=37_120_000_000_000_000, gross_profit_raw=120_000_000_000_000,
+        model_family_a=1, model_family_b=3, raw_hex_response="0x",
     )
-    eval_weth_no_price = quoter.evaluate_quote(
-        raw=raw_weth,
-        quote_symbol="WETH",
-        quote_decimals=18,
-        venue_a="v3",
-        venue_b="v4",
-    )
-    # Token units
-    assert eval_weth_no_price.size_token == pytest.approx(0.037)
-    assert eval_weth_no_price.gross_profit_token == pytest.approx(0.00012)
-    # Net USD must strictly be None / UNKNOWN
-    assert eval_weth_no_price.net_profit_usd is None
-    assert eval_weth_no_price.net_profit_status == "UNKNOWN_NO_REAL_PRICE"
-    assert "OFFLINE_MODEL_RANGE" in eval_weth_no_price.gas_source
+    unknown = quoter.evaluate_quote(raw_weth, quote_symbol="WETH", quote_decimals=18)
+    assert unknown.gross_profit_token == pytest.approx(0.00012)
+    assert unknown.model_net_native_low is None
+    assert unknown.net_profit_status == "UNKNOWN_GASPRICE"
+    assert unknown.eligible is False
 
-    # When real price with block hash is supplied
-    eval_weth_with_price = quoter.evaluate_quote(
-        raw=raw_weth,
-        quote_symbol="WETH",
-        quote_decimals=18,
-        venue_a="v3",
-        venue_b="v4",
-        eth_price_usd=2500.0,
-        eth_price_source="BLOCK_81835852_HASH_0xabc",
+    priced = quoter.evaluate_quote(raw_weth, quote_symbol="WETH", quote_decimals=18, gas_price_wei=1_000_000_000)
+    assert priced.gas_price_wei == 1_000_000_000
+    assert priced.model_net_native_low == pytest.approx(-0.00008)
+    assert priced.model_net_native_high == pytest.approx(-0.00003)
+    assert "MODEL_GAS_USED_RANGE:150000-200000" in priced.gas_source
+    assert priced.eligible is False
+
+    raw_usdg = RawQuoteResult(10_000_000, 1, 11_000_000, 10_100_000, 100_000, 1, 3, "0x")
+    model = quoter.evaluate_quote(
+        raw_usdg, quote_symbol="USDG", quote_decimals=6, gas_price_wei=1_000_000_000,
+        eth_price_usd=2500.0, eth_price_source="cli:eth-price-file#sha256=abc",
+        usdg_price_usd=1.0, usdg_price_source="explicit-peg-model",
     )
-    assert eval_weth_with_price.net_profit_usd is not None
-    assert eval_weth_with_price.net_profit_status == "REAL_PRICE_CONVERTED:BLOCK_81835852_HASH_0xabc"
+    assert model.model_net_profit_usd_low is not None
+    assert model.model_net_profit_usd_high is not None
+    assert model.net_profit_usd is None
+    assert "MODEL_USDG_USD:explicit-peg-model" in model.valuation_source
+    assert model.eligible is False
 
 
 def test_attribution_strict_unknown_and_gap_tracking() -> None:
@@ -213,17 +203,17 @@ def test_attribution_strict_unknown_and_gap_tracking() -> None:
 
 
 def test_rate_limiter_shared_instance_and_zero_burst() -> None:
-    """Verifies default 0.3 rps zero-burst rate limiter and single 429 accounting."""
-    limiter = RpcRateLimiter(max_rps=0.3)
-    assert limiter.max_rps == 0.3
-    assert limiter.min_interval == pytest.approx(3.3333333333333335)
+    """Verifies default 0.2 rps zero-burst rate limiter and single 429 accounting."""
+    limiter = RpcRateLimiter(max_rps=0.2)
+    assert limiter.max_rps == 0.2
+    assert limiter.min_interval == pytest.approx(5.0)
 
     # Spacing enforcement: second acquire must wait min_interval
     sleep1 = limiter.acquire(mock_time=1000.0)
     assert sleep1 == 0.0
 
     sleep2 = limiter.acquire(mock_time=1001.0)
-    assert sleep2 == pytest.approx(2.3333333333333335)
+    assert sleep2 == pytest.approx(4.0)
 
     # 429 backoff
     d1 = limiter.handle_rate_limit_error("HTTP 429", timestamp=1004.0)
@@ -237,7 +227,7 @@ def test_rate_limiter_shared_instance_and_zero_burst() -> None:
 
 def test_transport_security_and_readonly_allowlist() -> None:
     """Verifies forbidden node blocking and read-only allowlist enforcement."""
-    limiter = RpcRateLimiter(max_rps=0.3)
+    limiter = RpcRateLimiter(max_rps=0.2)
 
     # Forbidden IP blocklist
     with pytest.raises(PermissionError, match="Target RPC URL contains forbidden host"):
@@ -278,6 +268,40 @@ def test_duration_and_disk_guards() -> None:
     assert poller.disk_guard_tripped is True
 
 
+
+def test_stale_quote_and_partial_rpc_error_still_write_heartbeat() -> None:
+    """Stale input is not positive coverage, and gas-price failure still emits heartbeat."""
+    class StaleGasFailureTransport(FakeRpcTransport):
+        def latest_block_metadata(self) -> Dict[str, Any]:
+            self.call_count += 1
+            return {"number": self.current_block, "hash": "0x" + format(self.current_block, "064x"), "timestamp": int(time.time()) - 240}
+
+        def eth_gas_price_wei(self) -> int:
+            self.call_count += 1
+            raise RuntimeError("simulated gasPrice failure")
+
+    TMPDIR_BASE.mkdir(parents=True, exist_ok=True)
+    test_dir = TMPDIR_BASE / f"test_stale_partial_{os.getpid()}_{time.time_ns()}"
+    test_dir.mkdir(parents=True, exist_ok=True)
+    poller = SlowArbShadowPoller(
+        whitelist_path=ROOT / "bot" / "slow_arb" / "whitelist.json",
+        output_dir=test_dir,
+        transport=StaleGasFailureTransport(),
+        max_quote_age_seconds=180,
+    )
+    result = poller.poll_once()
+    assert result["errors"] >= 1
+    assert result["positive_count"] == 0
+    assert poller.heartbeat_path.exists()
+    with open(poller.observations_log, "r", encoding="utf-8") as f:
+        record = json.loads(f.readline())
+    assert record["block_hash"] is not None
+    assert record["quote_records"][0]["rpc_block_identifier"]["blockHash"] == record["block_hash"]
+    assert len(record["quote_records"][0]["raw_response_sha256"]) == 64
+    assert record["coverage"]["sampled"] > 0
+    assert record["coverage"]["errors"] > 0
+    assert all(not quote["quote_fresh"] for quote in record["quote_records"])
+
 def test_shadow_poller_e2e_fake_transport() -> None:
     """Runs a 3-loop hermetic end-to-end poller with FakeRpcTransport, checking shared limiter and guards."""
     TMPDIR_BASE.mkdir(parents=True, exist_ok=True)
@@ -286,14 +310,14 @@ def test_shadow_poller_e2e_fake_transport() -> None:
 
     whitelist_path = ROOT / "bot" / "slow_arb" / "whitelist.json"
     transport = FakeRpcTransport(start_block=82100000)
-    shared_limiter = RpcRateLimiter(max_rps=0.3)
+    shared_limiter = RpcRateLimiter(max_rps=0.2)
 
     poller = SlowArbShadowPoller(
         whitelist_path=whitelist_path,
         output_dir=test_dir,
         transport=transport,
         rate_limiter=shared_limiter,
-        max_rps=0.3,
+        max_rps=0.2,
     )
 
     # Loop 1
@@ -310,8 +334,8 @@ def test_shadow_poller_e2e_fake_transport() -> None:
     with open(poller.heartbeat_path, "r", encoding="utf-8") as f:
         hb = json.load(f)
     assert hb["loops"] == 2
-    assert hb["budget_rps"] == 0.3
-    assert hb["rate_limiter_stats"]["max_rps"] == 0.3
+    assert hb["budget_rps"] == 0.2
+    assert hb["rate_limiter_stats"]["max_rps"] == 0.2
 
     # Observations verification
     with open(poller.observations_log, "r", encoding="utf-8") as f:
