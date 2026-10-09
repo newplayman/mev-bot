@@ -49,10 +49,10 @@
 - 实测 slot 454592265（对应 `blockTime: 1791475281`，距离测试时间约 24.4 小时前），成功完整拉取该 slot 的 5.62 MB 全量交易与 balance 数据。
 - **结论**：官方公共端点完全满足 N-002 要求的 ≥24 小时历史回溯与抽样需求。
 
-### 1.4 版本兼容性实测错误与 INBOX 偏离说明（Version Compatibility）
+### 1.4 版本兼容性实测错误与 N-004 一级裁决（Version Compatibility & N-004 Directive）
 
-- **INBOX 规范偏离背景**：INBOX N-002 原文要求参数指定 `maxSupportedTransactionVersion: 0`。
-- **真实链上错误证据**：当在实测中对最新区块（slot 454924265）传入 0 时，服务端返回 HTTP 200 但包含 JSON-RPC 错误码 `-32015`：
+- **INBOX 示例值与历史偏离**：INBOX N-002 初版提及参数 `maxSupportedTransactionVersion: 0`。
+- **真实链上错误证据**：当在实测中对包含 v1 交易的区块（如 slot 454924265）传入 0 时，服务端返回 HTTP 200 但包含 JSON-RPC 错误码 `-32015`：
   ```json
   {
     "jsonrpc": "2.0",
@@ -63,9 +63,15 @@
     "id": 1
   }
   ```
-  - 凭据文件：`probes/official_getBlock_recent_v0_slot_454924265.json.gz`
-  - 原始响应 SHA256：`54bd6392bccf8e0984e11b59d2ec7749e865a13797af136fd42aa421e47359d8`
-- **结论与兼容性决策**：由于 Solana 主网当前已广泛包含 Version 1 交易，若严格传 0 会导致凡包含 v1 交易的区块全部报错拒返。为完整获取区块数据，采集器必须指定 `maxSupportedTransactionVersion: 1`。该参数向下兼容 Version 0 与 Legacy 交易。
+  - 凭据文件：`probes/official_getBlock_recent_v0_slot_454924265.json.gz`（SHA256: `54bd6392bccf8e0984e11b59d2ec7749e865a13797af136fd42aa421e47359d8`）。
+  - **重要定位**：前期 v0 探测仅作为客户端兼容性诊断凭据（Diagnostic Probes），**绝不混入**后续统计抽样数据集。
+- **N-004 一级裁决（正式替代旧示例 0）**：
+  1. `maxSupportedTransactionVersion` 是客户端声明“本客户端能解析的最高版本”，而非抽样过滤条件。原 INBOX 传 `:0` 属一级初版示例值写错，以 N-004 裁决为准。
+  2. **唯一权威数据集**：一律使用 RPC 接受的最高版本（当前为 1）请求，作为全量分析的唯一数据集。**严禁另做严格 v0 数据集**（因为含 v1 交易的块用 v0 请求会整块失败报错，人为剔除这些块会造成灾难性的抽样系统偏差）。
+  3. **单笔交易版本分类**：每笔交易解析出真实的 `version` 字段（明确区分 `legacy`、`0`、`1`、`UNKNOWN`），严禁将所有交易假定为 1。
+  4. 冻结的 600 slot 抽样计划保持不变，已用 v0 失败的 slot 一律用 v1 重取，归入同一随机抽样集，抽样率按实际成功的 slot 数量计算。
+- **离线版本丰富机制（N-004 Helper）**：
+  已部署离线只读工具 `tools/onchain_research/nevm_sol_versions.py`，从已保存的 raw gzip 块中逐笔提取真实版本与会计字段，去重 signature，输出至专属子目录 `enriched_v1/`，严格遵循存储上限并生成真实的直方图分布报告。
 
 ---
 
@@ -145,3 +151,27 @@
    - 存储预算：原始 chain 数据 ≤ 2GB，extracted 行数据 ≤ 20GB，且定期输出 Partial Checkpoint。
 3. **后台独立运行保障**：
    - 运行在独立专属的 tmux session `nevm-sol-collector` 中，避免父进程退出导致采集中断。
+
+---
+
+## 六、N-004 交易版本分布统计与阶段性交付（N-004 Version Histogram & Partial Progress）
+
+依据 N-004 指令，基于已闭合落地的 raw 区块数据执行只读离线重构（`tools/onchain_research/nevm_sol_versions.py`），生成不冲突的 `enriched_v1` 数据集与阶段性版本分布统计：
+
+- **阶段状态**：`PARTIAL (Collection in progress)`（PID 1981 在独立 tmux 会话中持续按 ≥4.0s 间隔稳定拉取，不抢占、不重启、不发起任何额外 RPC）。
+- **当前抽样覆盖**：已完整解析 117 / 600 个有效 slot（覆盖率 19.5%）。
+- **去重交易总数**：152,878 笔。
+- **候选多 DEX 交互数**：11,832 笔。
+
+### 6.1 阶段性版本分布直方图（Partial Histogram）
+
+| 交易版本分类 | 笔数 | 占比 (%) | 说明 |
+| :--- | :--- | :--- | :--- |
+| `legacy` | 94,766 | 61.988% | 经典 Solana 交易格式（无地址查找表） |
+| `0` (v0) | 27,330 | 17.877% | Version 0 交易（支持 Address Lookup Tables） |
+| `1` (v1) | 30,782 | 20.135% | Version 1 交易（支持高级特性及交易配置） |
+| `UNKNOWN` | 0 | 0.000% | 未识别或异常版本 |
+| **总计** | **152,878** | **100.0%** | **唯一权威数据集**（maxSupportedTransactionVersion=1） |
+
+> **关键证据验证**：离线测试证实，真实主网区块中 v1 交易占比超过 20%。若如初版示例仅请求 `:0`，包含这 20.1% 交易的区块将被服务端彻底整块拒绝（报错 -32015），从而产生严重的样本抽样偏差。N-004 确立的“最高版本 1 唯一数据集 + 记录单笔交易 version 字段”裁决完全符合链上客观事实。
+

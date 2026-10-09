@@ -106,6 +106,9 @@ def extract_slot_transactions(slot, block_data):
       DO NOT subtract fee or Jito tip twice!
     - SPL Token deltas tracked in integer base units (amount/decimals), owner-keyed.
     - Preserves raw mechanical indicators without inventing profit classification.
+    - N-004 directive: extract record version ('legacy', '0', '1', 'UNKNOWN').
+      Note: This field change is for future resume only; the running background
+      collector PID 1981 uses pre-existing code and does not output this field.
     """
     txs = block_data.get("transactions", [])
     block_time = block_data.get("blockTime")
@@ -121,6 +124,22 @@ def extract_slot_transactions(slot, block_data):
         if sig in seen_signatures:
             continue
         seen_signatures.add(sig)
+
+        # N-004 directive: extract record version from raw transaction.version.
+        # RPC requests maxSupportedTransactionVersion=1, but returned transactions
+        # can be 'legacy', 0, 1, or UNKNOWN. Never assume 1 for all transactions!
+        raw_v = tx.get("version")
+        if raw_v is None and isinstance(transaction, dict):
+            raw_v = transaction.get("version")
+
+        if raw_v == "legacy" or raw_v is None:
+            tx_version = "legacy"
+        elif raw_v == 0 or raw_v == "0":
+            tx_version = "0"
+        elif raw_v == 1 or raw_v == "1":
+            tx_version = "1"
+        else:
+            tx_version = "UNKNOWN"
 
         message = transaction.get("message", {})
         account_keys = message.get("accountKeys", [])
@@ -236,6 +255,7 @@ def extract_slot_transactions(slot, block_data):
             "slot": slot,
             "block_time": block_time,
             "signature": sig,
+            "version": tx_version,
             "signer": signer,
             "err": err,
             "is_success": is_success,
