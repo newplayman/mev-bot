@@ -165,7 +165,9 @@ class ClockCalibrationObserver:
         result = calibrate_observations(observations, max_uncertainty_ms=self.max_uncertainty_ms)
         result.update({"computed_at_ns": time.time_ns(),
                        "observations_sha256": hashlib.sha256(raw).hexdigest(),
-                       "observations_offset_bytes": self.initial_offset_bytes})
+                       "observations_offset_bytes": self.initial_offset_bytes,
+                       "observations_end_bytes": self.initial_offset_bytes + len(raw),
+                       "latest_observation_ns": max((int(row.get("response_received_ns", 0)) for row in observations), default=0)})
         with self.calibration_path.open("w", encoding="utf-8") as stream:
             json.dump(result, stream, sort_keys=True)
             stream.write("\n")
@@ -203,9 +205,43 @@ def read_calibration(path: Path | None, observations_path: Path | None = None,
             or not isinstance(data.get("uncertainty_ms"), (int, float))
             or data["uncertainty_ms"] > max_uncertainty_ms
             or data.get("observations_sha256") != evidence_hash
+            or data.get("observations_end_bytes") != offset + len(window)
+            or data.get("latest_observation_ns") != max((int(row.get("response_received_ns", 0)) for row in rows), default=0)
             or data.get("clock_offset_ms") != computed.get("clock_offset_ms")
             or data.get("uncertainty_ms") != computed.get("uncertainty_ms")
             or (expected_offset_bytes is not None and offset != expected_offset_bytes)):
         return {"status": "UNKNOWN", "reason": data.get("reason", "clock calibration evidence failed validation"),
                 "uncertainty_ms": data.get("uncertainty_ms")}
     return data
+
+
+def verify_calibration_proof(proof: dict[str, Any], observation_raw: bytes,
+                             expected_offset_bytes: int, signed_at_ns: int,
+                             max_age_seconds: float = 20.0,
+                             max_uncertainty_ms: float = 1000.0) -> bool:
+    try:
+        start = int(proof["observations_offset_bytes"])
+        end = int(proof["observations_end_bytes"])
+        computed_at = int(proof["computed_at_ns"])
+        latest = int(proof["latest_observation_ns"])
+        if start != expected_offset_bytes or not start <= end <= len(observation_raw):
+            return False
+        if computed_at < latest or computed_at > signed_at_ns or signed_at_ns - computed_at > max_age_seconds * 1e9:
+            return False
+        if latest > signed_at_ns or signed_at_ns - latest > max_age_seconds * 1e9:
+            return False
+        window = observation_raw[start:end]
+        if not window.endswith(b"\n") or hashlib.sha256(window).hexdigest() != proof["observations_sha256"]:
+            return False
+        rows = [json.loads(line) for line in window.decode("utf-8").splitlines() if line.strip()]
+        learned = calibrate_observations(rows, max_uncertainty_ms=max_uncertainty_ms)
+        return (proof.get("status") == "LEARNED"
+                and proof.get("method") == "pooled_latest_block_plus_chrony_tracking"
+                and learned.get("status") == "LEARNED"
+                and int(proof.get("sample_count", -1)) == learned.get("sample_count")
+                and proof.get("clock_offset_ms") == learned.get("clock_offset_ms")
+                and proof.get("uncertainty_ms") == learned.get("uncertainty_ms")
+                and proof.get("offset_interval_ms") == learned.get("offset_interval_ms")
+                and float(proof["uncertainty_ms"]) <= max_uncertainty_ms)
+    except (KeyError, TypeError, ValueError, OverflowError, UnicodeDecodeError, json.JSONDecodeError):
+        return False

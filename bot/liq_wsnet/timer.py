@@ -106,7 +106,9 @@ def make_event_record(event: dict[str, Any], *, attempted_ns: int,
             "prediction_t": event.get("prediction_t"),
             "reader_received_at_ns": event.get("reader_received_at_ns"),
             "clock_calibration_status": event.get("clock_calibration_status", "UNKNOWN"),
+            "clock_offset_ms": event.get("clock_offset_ms"),
             "clock_offset_uncertainty_ms": event.get("clock_offset_uncertainty_ms"),
+            "clock_calibration_proof": event.get("clock_calibration_proof"),
             "rpc_result": None,
             "included_block": None, "success": None, "reason": "dry_run_intent_only"}
 

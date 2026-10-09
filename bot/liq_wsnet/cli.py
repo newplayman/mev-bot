@@ -245,6 +245,20 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     check_live_stop(config.live_stop)
     if time.time() - quote_epoch > config.quote_max_age_seconds:
         raise SafetyStop("gas/ETH quote expired during runtime/nonce verification; refusing to sign")
+    if event.get("_require_clock_proof"):
+        proof = event.get("clock_calibration_proof") or {}
+        now_ns = time.time_ns()
+        latest_ns = proof.get("latest_observation_ns")
+        computed_ns = proof.get("computed_at_ns")
+        if (event.get("clock_calibration_status") != "LEARNED"
+                or proof.get("status") != "LEARNED"
+                or not isinstance(computed_ns, int) or not isinstance(latest_ns, int)
+                or computed_ns > now_ns or latest_ns > now_ns
+                or now_ns - computed_ns > 20_000_000_000
+                or now_ns - latest_ns > 20_000_000_000
+                or not isinstance(proof.get("uncertainty_ms"), (int, float))
+                or proof["uncertainty_ms"] > 1000):
+            raise SafetyStop("fresh learned raw clock proof required before signing")
     guard.authorize_attempt(event["event_id"])
     reservation_id = attempt_key(event["event_id"], int(plan["attempt"]))
     guard.reserve_worst_case_gas(event["event_id"], gas_budget_float,
@@ -453,6 +467,27 @@ def run(args: argparse.Namespace) -> int:
                              clock_calibration_status="UNKNOWN",
                              clock_offset_uncertainty_ms=calibration.get("uncertainty_ms"))
         check_live_stop(config.live_stop)
+        if calibration.get("status") != "LEARNED":
+            now_epoch = time.time()
+            for key, (event, plan, due) in list(pending.items()):
+                if due <= now_epoch:
+                    finish_pending(key, event, plan, "SKIPPED_CLOCK_CALIBRATION_UNKNOWN",
+                                   "fresh raw clock calibration unavailable at due time",
+                                   pending, guard, args, "SKIPPED")
+                    prepared_attempts.pop(key, None)
+            guard.save(args.guard_state)
+            append_jsonl(args.heartbeat, {"at_ns": time.time_ns(), "events_seen": len(seen),
+                "pending_attempts": len(pending), "mode": "DRY_RUN", "rpc_calls": rpc_calls,
+                "broadcasts": 0, "clock_offset_ms": None, "clock_calibration_status": "UNKNOWN",
+                "clock_offset_uncertainty_ms": calibration.get("uncertainty_ms"),
+                "clock_calibration_sha256": calibration.get("observations_sha256"),
+                "known_failures": guard.known_failures, "unknown_outcomes": guard.unknown_outcomes,
+                "skipped_attempts": guard.skipped_attempts, "consecutive_failures": guard.consecutive_failures,
+                "halted": guard.halted})
+            if args.once or time.monotonic() >= deadline:
+                break
+            time.sleep(min(args.poll_seconds, max(0.0, deadline - time.monotonic())))
+            continue
         call_specs = load_intents(args.calls)
         rows, offset = read_predictions(args.predictions, offset)
         guard.prediction_offset = offset
@@ -464,7 +499,13 @@ def run(args: argparse.Namespace) -> int:
                 event["prediction_t"] = prediction_t
                 event["reader_received_at_ns"] = reader_received_at_ns
                 event["clock_calibration_status"] = config.clock_calibration_status
+                event["clock_offset_ms"] = config.wall_clock_offset_ms
                 event["clock_offset_uncertainty_ms"] = config.clock_offset_uncertainty_ms
+                event["_require_clock_proof"] = True
+                event["clock_calibration_proof"] = {key: calibration.get(key) for key in (
+                    "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
+                    "sample_count", "computed_at_ns", "latest_observation_ns",
+                    "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
                 event_id = event["event_id"]
                 if event_id in seen:
                     continue
@@ -488,6 +529,16 @@ def run(args: argparse.Namespace) -> int:
                         guard.pending_attempts[f"{event_id}:{plan['attempt']}"] = {
                             "event": event, "plan": plan, "due": due}
         guard.save(args.guard_state)
+        # Bind preparation to the current, freshly revalidated raw clock proof.
+        current_clock_proof = {key: calibration.get(key) for key in (
+            "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
+            "sample_count", "computed_at_ns", "latest_observation_ns",
+            "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
+        for event, _plan, _due in pending.values():
+            event["clock_calibration_status"] = "LEARNED"
+            event["clock_offset_ms"] = config.wall_clock_offset_ms
+            event["clock_offset_uncertainty_ms"] = config.clock_offset_uncertainty_ms
+            event["clock_calibration_proof"] = current_clock_proof
         # Perform owner/runtime/nonce reads and sign before the scheduled instant.
         for key, (event, plan, due) in list(pending.items()):
             if (key in prepared_attempts or due - time.time() > args.prepare_lead_seconds

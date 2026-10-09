@@ -104,6 +104,8 @@ def test_timer_recomputes_calibration_from_observation_bytes_and_rejects_hand_fi
     observations_path.write_bytes(raw)
     summary = calibrate_observations(rows, min_samples=30, min_span_seconds=60)
     summary.update({"computed_at_ns": time.time_ns(), "observations_offset_bytes": 0,
+                    "observations_end_bytes": len(raw),
+                    "latest_observation_ns": max(row["response_received_ns"] for row in rows),
                     "observations_sha256": __import__("hashlib").sha256(raw).hexdigest()})
     calibration_path.write_text(json.dumps(summary))
     assert summary["status"] == "LEARNED"

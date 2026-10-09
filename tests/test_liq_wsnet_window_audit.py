@@ -32,6 +32,21 @@ def sample_inputs(with_intents=True):
     prediction_prefix = line({"old": "prediction must be excluded"})
     predictions = [prediction_prefix]
     timer = []
+    observations = []
+    sample_times = [float(start)]
+    for index in range(61):
+        sample_times.append(sample_times[-1] + 5.37 + (index % 5) * 0.01)
+    sample_times.extend(start + index * 600.13 for index in range(1, 37))
+    for index, wall in enumerate(sample_times):
+        midpoint_ns = round(wall * 1_000_000_000)
+        observations.append({"observed_at_ns": midpoint_ns,
+            "block_number": 100_000 + round((wall - start) * 10),
+            "block_hash": "0x" + f"{index + 1:064x}",
+            "block_timestamp": int(wall - 0.4),
+            "request_started_ns": midpoint_ns - 5_000_000,
+            "response_received_ns": midpoint_ns + 5_000_000,
+            "ntp": {"status": "SYNCED", "stratum": 3, "leap_status": "Normal",
+                    "ntp_adjustment_ms": 0, "root_dispersion_ms": 5}})
     for index, borrower in enumerate(borrowers):
         pred_ts, event_ts = start + 100 + index, start + 200 + index
         t_star = event_ts + 5
@@ -43,12 +58,32 @@ def sample_inputs(with_intents=True):
         if with_intents:
             event_id = f"{market}:{borrower}:{t_star}"
             due_ns = t_star * 1_000_000_000
+            signed_at_ns = (start + 180 + index) * 1_000_000_000
+            proof_rows = [row for row in observations
+                          if row["response_received_ns"] <= signed_at_ns]
+            proof_raw = "".join(line(row) for row in proof_rows).encode()
+            proof_calibration = calibrate_observations(proof_rows)
+            proof = {"status": proof_calibration["status"],
+                     "method": proof_calibration["method"],
+                     "clock_offset_ms": proof_calibration["clock_offset_ms"],
+                     "uncertainty_ms": proof_calibration["uncertainty_ms"],
+                     "offset_interval_ms": proof_calibration["offset_interval_ms"],
+                     "sample_count": proof_calibration["sample_count"],
+                     "computed_at_ns": signed_at_ns - 1_000_000_000,
+                     "latest_observation_ns": max(row["response_received_ns"] for row in proof_rows),
+                     "observations_sha256": hashlib.sha256(proof_raw).hexdigest(),
+                     "observations_offset_bytes": 0,
+                     "observations_end_bytes": len(proof_raw)}
             timer.extend([
                 line({"event_id": event_id, "attempt": 1, "phase": "intent",
                       "signed_tx_hash": tx_hash, "dispatch": "DISABLED",
-                      "signed_at_ns": (start + 150 + index) * 1_000_000_000,
+                      "signed_at_ns": signed_at_ns,
                       "prediction_t": pred_ts,
-                      "reader_received_at_ns": (start + 110 + index) * 1_000_000_000}),
+                      "reader_received_at_ns": (start + 110 + index) * 1_000_000_000,
+                      "clock_calibration_status": "LEARNED",
+                      "clock_offset_ms": proof["clock_offset_ms"],
+                      "clock_offset_uncertainty_ms": proof["uncertainty_ms"],
+                      "clock_calibration_proof": proof}),
                 line({"event_id": event_id, "attempt": 1, "phase": "would_dispatch",
                       "dispatch": "DISABLED", "scheduled_due_ns": due_ns,
                       "would_dispatch_ns": due_ns + 100_000_000,
@@ -57,18 +92,6 @@ def sample_inputs(with_intents=True):
     beats = "".join(line({"at_ns": (start + i) * 1_000_000_000, "broadcasts": 0})
                     for i in range(1, 21_602, 60))
     beats += line({"at_ns": (start + 21_601) * 1_000_000_000, "broadcasts": 0})
-    observations = []
-    for index in range(37):
-        wall = start + index * 600.13
-        midpoint_ns = round(wall * 1_000_000_000)
-        observations.append({"observed_at_ns": midpoint_ns,
-            "block_number": 100_000 + round(index * 6001.3),
-            "block_hash": "0x" + f"{index + 1:064x}",
-            "block_timestamp": int(wall - 0.4),
-            "request_started_ns": midpoint_ns - 5_000_000,
-            "response_received_ns": midpoint_ns + 5_000_000,
-            "ntp": {"status": "SYNCED", "stratum": 3, "leap_status": "Normal",
-                    "ntp_adjustment_ms": 0, "root_dispersion_ms": 5}})
     observations_text = "".join(line(row) for row in observations)
     summary = calibrate_observations(observations, max_uncertainty_ms=1000,
                                      min_samples=30, min_span_seconds=21_540)
@@ -180,4 +203,26 @@ def test_window_requires_continuous_heartbeats():
     data["heartbeat"] = MemoryInput(line({"at_ns": start * 1_000_000_000, "broadcasts": 0})
         + line({"at_ns": (start + 21_600) * 1_000_000_000, "broadcasts": 0}))
     with pytest.raises(ValueError, match="gap exceeds 60"):
+        run_accept(data)
+
+
+def test_window_rejects_intent_with_forged_or_missing_signature_time_clockproof():
+    data = sample_inputs()
+    rows = data["timer"].value.splitlines()
+    intent = json.loads(rows[0])
+    intent["clock_calibration_proof"]["observations_sha256"] = "0" * 64
+    rows[0] = line(intent).rstrip("\n")
+    data["timer"].value = "\n".join(rows) + "\n"
+    with pytest.raises(ValueError, match="need 3"):
+        run_accept(data)
+
+
+def test_window_rejects_stale_clockproof_at_the_intent_signature_time():
+    data = sample_inputs()
+    rows = data["timer"].value.splitlines()
+    intent = json.loads(rows[0])
+    intent["clock_calibration_proof"]["computed_at_ns"] = intent["signed_at_ns"] - 21_000_000_000
+    rows[0] = line(intent).rstrip("\n")
+    data["timer"].value = "\n".join(rows) + "\n"
+    with pytest.raises(ValueError, match="need 3"):
         run_accept(data)

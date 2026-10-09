@@ -66,15 +66,15 @@ class Adapter:
         self.clock_calibration_path = clock_calibration_path or heartbeat.with_name("clock-calibration.json")
         self.clock_observer = ClockCalibrationObserver(self.clock_observations_path,
             self.clock_calibration_path, clock_observations_offset, max_uncertainty_ms=1000.0)
-        self.clock_snapshot_interval_s = 5.0
+        self.clock_snapshot_interval_s = 5.37
         self.last_clock_snapshot_monotonic = 0.0
         self.clock_calibration: dict[str, Any] = {"status": "UNKNOWN", "reason": "no observer sample yet"}
 
     def _observe_clock(self) -> None:
         now = time.monotonic()
-        # Small deterministic interval variation breaks integer-second block timestamp
-        # phase aliasing while keeping every interval >= 5 s (<= 0.2 snapshot rps).
-        interval = self.clock_snapshot_interval_s + 0.1 * (self.cycle % 10)
+        # A non-integer deterministic cadence breaks second-timestamp phase aliasing;
+        # all intervals remain >=5 s (<=0.2 snapshot rps).
+        interval = self.clock_snapshot_interval_s + 0.01 * (self.cycle % 5)
         if now - self.last_clock_snapshot_monotonic < interval:
             return
         self.last_clock_snapshot_monotonic = now

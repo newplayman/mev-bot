@@ -141,7 +141,7 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
         raise ValueError("run-start baseline is incomplete or invalid") from exc
     if duration < 21_600:
         raise ValueError("C2 observation window must be at least 21600 seconds")
-    from .clock_calibration import calibrate_observations
+    from .clock_calibration import calibrate_observations, verify_calibration_proof
     try:
         observation_raw = clock_observations_path.read_bytes()
         if not 0 <= clock_observation_offset <= len(observation_raw):
@@ -257,8 +257,15 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
                   and row.get("phase") == "intent" and _valid_tx_hash(row.get("signed_tx_hash"))
                   and isinstance(row.get("attempt"), int)
                   and row.get("dispatch") == "DISABLED"
+                  and row.get("clock_calibration_status") == "LEARNED"
+                  and isinstance(row.get("clock_offset_uncertainty_ms"), (int, float))
                   and isinstance(row.get("signed_at_ns"), (int, float))
-                  and started <= int(row["signed_at_ns"]) / 1e9 <= window_end]
+                  and started <= int(row["signed_at_ns"]) / 1e9 <= window_end
+                  and isinstance(row.get("clock_calibration_proof"), dict)
+                  and row["clock_calibration_proof"].get("clock_offset_ms") == row.get("clock_offset_ms")
+                  and row["clock_calibration_proof"].get("uncertainty_ms") == row.get("clock_offset_uncertainty_ms")
+                  and verify_calibration_proof(row["clock_calibration_proof"], observation_raw,
+                      clock_observation_offset, int(row["signed_at_ns"]))]
         dispatched = []
         for intent in signed:
             for row in timeline_rows:

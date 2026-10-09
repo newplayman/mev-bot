@@ -889,7 +889,7 @@ def test_clock_observer_samples_without_any_candidate_at_no_more_than_point_two_
     now[0] += 4.9
     adapter.run_once()
     assert rpc.request_count == 1
-    now[0] += 0.3
+    now[0] += 0.5
     adapter.run_once()
     assert rpc.request_count == 2
     rows = adapter.clock_observations_path.read_text().splitlines()
@@ -905,3 +905,29 @@ def test_timer_audit_intent_carries_ohio_reader_receipt_time():
     assert record["prediction_t"] == 490
     assert record["reader_received_at_ns"] == 491_000_000_000
     assert record["clock_calibration_status"] == "UNKNOWN"
+
+
+def test_timer_unknown_clock_waits_without_consuming_or_dispatching_prediction(monkeypatch, capsys):
+    import argparse
+    import bot.liq_wsnet.cli as cli
+    root = TEST_ROOT / f"unknown-clock-wait-{time.time_ns()}"
+    root.mkdir(parents=True, exist_ok=True)
+    predictions = root / "predictions.jsonl"
+    now = int(time.time())
+    predictions.write_text(json.dumps({"t": now, "market": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+        "top": [{"u": "0x" + "11" * 20, "T": now + 300}]}) + "\n")
+    monkeypatch.setattr(cli, "read_calibration", lambda *_a, **_k: {"status": "UNKNOWN", "reason": "stale"})
+    args = argparse.Namespace(real=False, live_stop=root / "LIVE_STOP", daily_gas_budget_usd=2.0,
+        event_limit=3, failure_limit=3, nonce_accounts=1, clock_offset_ms=0.0,
+        rpc_budget_rps=1.5, first_send_offset_ms=0.0, retry_delays_ms="100,200,300",
+        drift_window_ms=2500, block_interval_ms=1000, contract_address=None,
+        quote_max_age_seconds=60, guard_state=root / "guard.json", enable_eth_call=False,
+        offset=0, duration_seconds=60, events=root / "events.jsonl", clock_calibration=root / "calibration.json",
+        clock_observations=root / "observations.jsonl", clock_observations_offset=0,
+        heartbeat=root / "heartbeat.jsonl", once=True, poll_seconds=1, predictions=predictions)
+    assert cli.run(args) == 0
+    assert not args.events.exists()
+    heartbeat = json.loads(args.heartbeat.read_text().splitlines()[-1])
+    assert heartbeat["clock_calibration_status"] == "UNKNOWN"
+    assert heartbeat["broadcasts"] == 0
+    assert json.loads(capsys.readouterr().out)["events_seen"] == 0
