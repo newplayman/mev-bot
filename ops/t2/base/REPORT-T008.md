@@ -1,8 +1,8 @@
 [DONE] T-008
 结论：离线分层完成，78 个市场里 47 个近 30 天有清算；26 个近 30 天活跃市场的 API 清算者地址数 ≤2，但通常只有 1–3 笔事件，不能据此认定竞争弱。
 机会证据：R017 30 笔最终样本有 1 笔相邻健康状态在清算前 6–7 块跨线；该市场共 57 笔/90天、15 个清算者地址，样本不足以推断普遍延迟。
-有限验证：PT-USR、RLP、sAMM 三个市场均与 T009 当前不健康仓位重叠且为 ChainlinkOracleV2。先前 sAMM 1-token quote 使用错误抵押 token，全部作废；PT/RLP 的即时赎回/变现路径尚未得到肯定证据，净收益未知。
-待批：无；PT/RLP 的适配路径仍待合约级证据；目前没有候选同时证明可即时变现、净利大于 gas、竞争者 ≤2。证据不足，不据此转对象。
+有限验证：三个市场均与 T009 当前不健康仓位重叠且为 ChainlinkOracleV2。PT 按正确 Pendle ABI 验证到期后可将 8.2343584847 PT 预览兑换为同量 SY 与 USR；从 USR 到 USDC、可执行性与净收益仍未知。RLP 未证明 Base 上存在同链即时赎回路线；sAMM 旧错误 collateral quote 全部作废。
+待批：无；PT 的 PT→SY→USR 官方适配/只读预览成立，但最终 USDC 变现、真实 SY backing 和净现金流未验证；RLP 只见官方主网（Ethereum）请求式赎回资料，不外推到 Base。当前没有候选证明净利大于 gas 与竞争者 ≤2。
 
 ## 分层结果
 
@@ -32,7 +32,7 @@ T009 当前快照共有 183 个 `healthFactor < 1` position、分布于 37 市�
 
 | 市场 | 已有健康 / 市场证据 | 直接兑换检查（当前状态，单个完整抵押 token） | 结论 |
 |---|---|---|---|
-| PT-USR-25SEP2025 / USDC，`0x669b68…243ae81` | Oracle `0x6Ade…D9085`，`ChainlinkOracleV2`；T009 chain HF 约 0.058513，API 约 0.058520；20 个当前不健康仓位 | Uniswap V3 factory 对 fee 500/3000/10000 均返回零池；未尝试 quoter。 | 名称含 PT、到期日为 2025-09-25，但成熟赎回/解包路径未验证；直接池证据缺失。 |
+| PT-USR-25SEP2025 / USDC，`0x669b68…243ae81` | Oracle `0x6Ade…D9085`，`ChainlinkOracleV2`；T009 chain HF 约 0.058513，API 约 0.058520；20 个当前不健康仓位 | Uniswap V3 factory 对 fee 500/3000/10000 均返回零池；官方 Pendle ABI 已验证 post-expiry 路径，详见补证段。 | 当前 PT 实际余额 8,234,358,484,719,378,740 raw；正确 ABI `expiry()`=1,758,758,400、`isExpired()`=true、YT=`0x61468e…661f`。YT `pyIndexStored` 与 `getPostExpiryData.firstPYIndex` 均为 1e18；SY `getTokensOut()` 仅列 USR `0x35e5…a4b9`，`assetInfo` 为 ERC20 同地址、18 decimals，`exchangeRate`=1e18。SY `previewRedeem(USR, PT-sized SY amount)` raw returns 8,234,358,484,719,378,740；USDC preview revert。官方合约文档规定过期后 PT 可单独通过 YT `redeemPY` 换 SY，再由 SY 兑换支持 token。结果支持 PT→SY→USR 的适配，不表示原子清算已执行，也不支持直接 USDC 可兑；SY 实际 underlying backing 余额未核。 |
 | RLP / USDC，`0x1478d7…b0bd5008` | Oracle `0x3B55…6730`，`ChainlinkOracleV2`；T009 chain HF 约 0.028271，API 约 0.028274；8 个当前不健康仓位 | fee 500 与 3000 返回池 `0xf21c…11e` / `0xfc9c…99ff`；1 RLP 的两次 quoter 均以 RPC revert code 3 失败；fee 10000 无池。 | 有池不等于可兑换；未得到成交报价。T009 所抽单仓约 14,632 RLP、债务约 573,053 USDC，市场 API bad debt 约 555,266 USD；不把全仓债务当清算资金或收益。 |
 | sAMM-USDC/cUSDO / USDC，`0x5b347b…d3e79d7` | Oracle `0x4e01…f6f9`，`ChainlinkOracleV2`；T009 chain HF 约 0.048387，API 约 0.065341；1 个当前仓位 | 旧探测误用 AERO `0x940181…`；链上 `idToMarketParams` 与 API 均确认真实 collateral 为 `0x5fede9d65714907381a76aa9bf949219dd1c5023`。 | 旧 3 个报价全部作废，不重采 tiny 仓报价。当前仓仅 2,262,838 raw collateral、借款链上计息上取整 62 raw USDC（API state 61）；不据错误输入估算路线或净收益。 |
 
@@ -87,6 +87,14 @@ OK
 
 提交后再核对 clean status 与 commit SHA，并回报一级。
 
+
+## Pendle 与 RLP 专用接口补证
+
+Pendle 官方 PT 源码定义 `expiry`、`SY`、`YT` 与 `isExpired()`；SY 官方接口定义 `getTokensOut`、`assetInfo`、`exchangeRate` 与 `previewRedeem(tokenOut, amountShares)`。官方文档说明到期后仅需 PT，YT `redeemPY(receiver)` 将 PT 兑换为 SY，之后可由 SY 兑换其支持的 underlying token；PY index 影响 PT→SY 数量，指数非增且负收益可能使赎回价值低于此前估计。源码和文档：[PT 源码](https://github.com/pendle-finance/pendle-core-v2-public/blob/main/contracts/core/YieldContracts/PendlePrincipalToken.sol)、[SY 接口](https://github.com/pendle-finance/pendle-core-v2-public/blob/main/contracts/interfaces/IStandardizedYield.sol)、[官方 Yield Tokenization 文档](https://docs.pendle.finance/pendle-v2-dev/Contracts/YieldTokenization)。
+
+在市场 `0x669b68…243ae81`、T009 position `0x0bD4…4530`、PT raw amount `8234358484719378740` 上，正确 ABI 只读调用确认已过期；PY index 与 post-expiry first index 均为 1e18。SY 的唯一输出 token 是 USR，USDC preview revert；PT 尺寸 preview 对 USR 返回同 amount raw。证据支持过期 PT→SY→USR 的即时合约接口适配，但没有核验 SY 合约当前实际 USR 余额，也没验证 USR→USDC 的交易路径/滑点/gas。调用 raw/meta 外置于 `T-008/R018/pendle/`，逐请求 SHA 在相邻 meta，汇总 SHA-256 `004ef0297a184a45638956b250b427bd64b469d3609fb801e64b9b5d460dc857`。**本轮限制为至多 10 次 RPC 调用，实际发生 12 次（10 成功、2 revert）；重复 PT 尺寸 USR preview 两次返回相同结果，故比上限多 2 次，后续未再调用。** revert 没有 RpcPool 成功 request ID/raw response，错误 meta 已落盘。
+
+RLP 官方公开仓库 README 列出的 RLP 与 requests manager 部署是 Etherscan Ethereum 地址；公开 `LPExternalRequestsManager` 源码接口使用 `requestBurn`，随后由 service-role `processBurns/completeBurns` 并提取 collateral，带白名单/异步处理环节；[官方部署 README](https://github.com/resolv-im/resolv-contracts-public/blob/main/README.md)、[官方 manager 源码](https://github.com/resolv-im/resolv-contracts/blob/65f664227802dfe3fd112cee9fb307c2c9113f20/contracts/LPExternalRequestsManager.sol)。这些材料不能证明 Base 上有同链 manager、无队列的原子赎回或当前白名单状态；也不把 Ethereum 上的合约或跨链桥作为 Base 清算路径。RLP 的 Base 同链即时可赎回路径继续标为未知。
 
 ## 关键输入纠正与赎回路径检查
 
