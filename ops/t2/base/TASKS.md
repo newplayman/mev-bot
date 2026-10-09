@@ -44,3 +44,6 @@
 | T-004 / R017进度 | [DONE] 00:53Z检查点；第二版继续 | luna-medium / 三线原执行器 | REPORT-R017-PROGRESS.md / f16ec531 | 2026-10-09T00:41Z | 80收据已齐，历史quote/30仓跨线与离线审计继续，06Z总报告 | historicalhourly毛奖励/竞争已验；净利/延迟pending，未进shadow |
 
 | T-004 / R017收口 | [DONE] 有限证据报告；成本DEX净利分布不足 | luna-medium / t005_pool + t004_morpho + t003b_blockscout | REPORT-R017.md / be6cca47 / 157aa423 / 755193c9 | 2026-10-09T00:41Z | 已停止全部采集，等待INBOX；不进shadow | 80receipt/30delay完成，1route可估/79未知；177内存结果未落盘，一次交付缺失，不升级或重采 |
+
+| T-008 / R018市场分层 | 已派发 | luna-medium / t008_markets | wt-base-T008 / SPEC-R018_CN.md | 2026-10-09T02:08Z | 30分钟离线候选；08Z/100API+400RPCbegin/100MB | 复用90d3224事件，≤2清算者或≥3块延迟，特殊资产需证据 |
+| T-009 / R018不健康仓位 | 已派发 | luna-medium / t009_unhealthy | wt-base-T009 / SPEC-R018_CN.md | 2026-10-09T02:08Z | 30分钟schema/首分页；08Z/200API+300RPCbegin/150MB | Base源内全部HF<1，索引时点/坏账分列，时长不可得记未知 |
