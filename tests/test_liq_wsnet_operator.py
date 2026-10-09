@@ -68,15 +68,18 @@ def _receipt(success=True):
 
 
 class Rpc:
-    def __init__(self, receipt):
+    def __init__(self, receipt, stop_path=None):
         self.receipt = receipt
         self.sent = 0
+        self.stop_path = stop_path
     def submit_raw_transaction(self, raw, *, authorization, dispatch_permit=None):
         self.sent += 1
         tx_hash = "0x" + keccak.new(digest_bits=256, data=raw).hexdigest()
         self.receipt["transactionHash"] = tx_hash
         for log in self.receipt.get("logs", []):
             log["transactionHash"] = tx_hash
+        if self.stop_path is not None:
+            self.stop_path.write_text("LIVE_STOP")
         return tx_hash
     def read(self, method, params):
         if method == "eth_getTransactionReceipt":
@@ -173,3 +176,37 @@ def test_preflight_pins_chain_runtime_owner_and_each_executor():
     assert result.runtime_sha256 == runtime_hash
     assert result.executors == (EOA.lower(),)
     assert result.pending_nonces[EOA.lower()] == 4
+
+
+def test_live_stop_before_and_after_send_is_observed(tmp_path, monkeypatch):
+    approval = _approval(tmp_path)
+    stop_path = Path(approval.document["live_stop_path"])
+    monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",
+        lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
+            PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
+    # LIVE_STOP created after preparation prevents the send call.
+    pre_rpc = Rpc(_receipt())
+    pre_op = LiqWsNetOperator(approval, pre_rpc, OperatorJournal(tmp_path / "pre.jsonl"), stop_path)
+    now_ns = __import__("time").time_ns()
+    prepped = pre_op.prepare("pre", {"borrower": BORROWER, "seized_assets": 1,
+        "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
+    stop_path.write_text("LIVE_STOP")
+    with pytest.raises(Exception, match="LIVE_STOP"):
+        pre_op.dispatch(prepped, now_ns)
+    assert pre_rpc.sent == 0
+
+    # A stop arriving during a fake send is observed immediately after send; recovery owns outcome.
+    post_tmp = tmp_path / "postcase"
+    post_tmp.mkdir()
+    post_approval = _approval(post_tmp)
+    post_stop_path = Path(post_approval.document["live_stop_path"])
+    post_rpc = Rpc(_receipt(), stop_path=post_stop_path)
+    post_op = LiqWsNetOperator(post_approval, post_rpc,
+                               OperatorJournal(post_tmp / "post.jsonl"), post_stop_path)
+    now_ns = __import__("time").time_ns()
+    prepped = post_op.prepare("post", {"borrower": BORROWER, "seized_assets": 1,
+        "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
+    with pytest.raises(Exception, match="LIVE_STOP"):
+        post_op.dispatch(prepped, now_ns)
+    assert post_rpc.sent == 1
+    assert [json.loads(line)["phase"] for line in (post_tmp / "post.jsonl").read_text().splitlines()] == ["RESERVED", "SIGNED", "SEND_STARTED", "SUBMITTED"]
