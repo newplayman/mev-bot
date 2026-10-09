@@ -1,6 +1,6 @@
 # N-002 六链会计与归因验收清单
 
-日期：2026-10-10。范围：按 INBOX N-000/N-002 验收原子循环套利的可执行会计口径；这是方法说明，不含收益结果。采集数据目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/` 在本次检查时尚不存在，因此没有任何真实交易收益或置信区间可报告。不得把 UNKNOWN 写成 0。
+日期：2026-10-10。范围：按 INBOX N-000/N-002 验收原子循环套利的可执行会计口径；这是方法说明，不含收益结果。本任务未验收采集交易，不提供收益或置信区间。不得把 UNKNOWN 写成 0。
 
 ## 共用判定和记账约定
 
@@ -61,8 +61,8 @@
 ### SEI
 
 - 原始字段：按 N-002 复用 EVM census，补记 Sei chainId=1329、窗口/区块、tx hash/from/to/value/input、receipt status/gasUsed/effectiveGasPrice/logs、Transfer 和 Swap topics、合约/DEX registry、native asset price。`rpc_pools.json` 只使用批准的免费公共 Sei RPC；本任务没有更改端点或逻辑。
-- 现有 detector 边界：`evm_arb_census.py::analyze` 以 `{tx.from, tx.to}` 为资产账户集合，聚合 ERC-20 Transfer 和 wrapped-native Deposit/Withdraw，并对 venues 做资金闭合检查；判定 `cyclic` 的 token delta 使用相对 `gross_flow` 的 dust (`1e-6`)。另一个汇总阶段计算 `gasUsed * effectiveGasPrice + l1Fee` 后从已定价 gross 扣费。它不是 N-000 的签名者全部资产 `Δ >= -dust` 规则：包含 `tx.to` 合约账户、使用 token flow 推断，且 detector 的 dust 定义与 N-000 尚未对齐。因此其输出只能按 N-002 指定的 T2c 口径报告，不能称为通过 N-000 严格全资产净变化验收。
-- 费用避免重复：分析器 ERC-20 event 余额不含 EOA 原生 SEI gas；`gasUsed*effectiveGasPrice` 从毛利扣一次是当前 detector 计算 net 的必要步骤。若额外用 sender pre/post native balance 作为净 Δ，则该差额已包括 gas 与 `tx.value`，应改作交叉核对，不能再从 net 减 gas。取舍必须在最终 Sei 表注明。native `tx.value` 转账/调用 value 目前有 `native-in filter` 相关逻辑，但无完整 call trace 时 native 循环腿归属只能按 detector 自身限制说明。
+- 现有 detector 边界：`tools/onchain_research/evm_arb_census.py:455-459` 的 `analyze` 将 `A={tx.from, tx.to}` 作为资产账户集合（第 459 行），聚合 ERC-20 Transfer 和 wrapped-native Deposit/Withdraw，并对 venues 做资金闭合检查；`cyclic` 的 token delta 以相对 `gross_flow` 的 dust (`1e-6`) 分类（第 455、542-552 行）。费用计算在第 742 行使用 `gasUsed * effectiveGasPrice + l1Fee`；第 774-777 行将其换算为 gas/native USD 并从 gross 得出 net。它不是 N-000 的签名者全部资产 `Δ >= -dust` 规则：包含 `tx.to` 合约账户、使用 token flow 推断，且 detector 的 dust 定义与 N-000 尚未对齐。因此按 INBOX 原要求报告 T2c 口径，并与 N-000 严格候选/净额分开；不应据此称其违反 SEI 的 6h 窗口要求。
+- 费用避免重复：分析器 ERC-20 event 余额不含 EOA 原生 SEI gas；第 742、774-777 行从 gross 得 net 时扣 gas 一次是当前 detector 的既有口径。若额外用 sender pre/post native balance 作为净 Δ，则该差额已包括 gas 与 `tx.value`，应改作交叉核对，不能再从 net 减 gas。两套口径需在最终 Sei 表注明。native `tx.value` 转账/调用 value 目前有第 750-754 行 `native-in filter` 相关逻辑，但无完整 call trace 时 native 循环腿归属只能按 detector 自身限制说明。
 - 成功失败：gas cost 由 receipt 字段求实际值；成功/失败都单列。revert 的 EVM logs 通常不代表已提交 swap，不能把失败事件计成成功套利；失败费用进签名者成本。费用以原生 SEI 计价，若价格缺失则保留 native 单位且 USD UNKNOWN。
 - 归因和结构：按 detector 当前 top-level `to`/bot 聚类，与 INBOX 要求“自有程序归属”语义不等价；EOA 调 router、delegatecall、代理升级、共享 aggregator/多 bot 共用代码都会造成漏归或误归。自有程序/合约控制权若无法由公开字节码、创建者与资金关系证据确认，只能报地址聚类，不能宣称自有归属。
 
@@ -77,21 +77,21 @@
 ## 抽样估计与 95% 区间（仅真实观察数据）
 
 1. 先冻结 UTC 起止、抽样框和纳入概率。若全量，直接汇总观察到的样本下界。若均匀抽 slot/checkpoint/ledger/block，记录抽取单元、种子、抽样率、空单元和未完成覆盖；不能把“均匀抓到的 tx”误称概率抽样。分层设计需保留每笔 inclusion probability `π_i`。
-2. 先以每笔已定价合格 tx 的净 USD `x_i`（费用只扣一次）形成真实观察样本。对全量 24h，bootstrap 以 block/slot/checkpoint/ledger 为 cluster 重抽，保留同一单元内交易的相关性；抽样场景按原分层重抽 primary sampling units，并使用 Horvitz–Thompson 权重 `x_i/π_i` 估计窗口净总额。每天值仅在有效窗口长度/覆盖率可解释时按窗口小时线性换算；不得将样本笔均值直接冒充全链日收益。
-3. 至少 10,000 次有放回 bootstrap，固定并报告随机种子。95% CI 用 bootstrap 分布 2.5% 和 97.5% 分位数，注明估计对象（样本均值、24h加权总额、日化估计）和层级。若窗口实际只有 6h（SEI），先报告 6h 观察总额和覆盖，不宣称完整 24h；日化只能作为明确标记的比例估计，不满足 N-002 24h 主窗口。
+2. 以 PSU（slot/checkpoint/ledger/block）为观测单位，完整覆盖的 PSU 全部保留，包括没有套利的空 PSU。每个 PSU 的观测净贡献是该 PSU 内合格成功套利净收益合计，减去该 PSU 内已识别归属账户的失败交易实际费用；费用只扣一次。完整观察的 PSU 没有合格套利且已识别成本为零时，其贡献为 0。对抽样 PSU，按抽样设计/包含概率加权估计窗口总额（如 Horvitz–Thompson）；不完整覆盖、缺失价格或未知成本的 PSU 标 UNKNOWN，不补零。bootstrap 按原分层重抽 PSU，保留 PSU 内交易相关性。
+3. 至少 10,000 次有放回 bootstrap，固定并报告随机种子。95% CI 用 bootstrap 分布 2.5% 和 97.5% 分位数，注明估计对象（窗口总额、日化估计）和 PSU 层级。若窗口实际只有 6h（SEI），这是 INBOX 对 SEI 的显式例外：按其要求报告 6h 窗口、T2c 口径及覆盖；不应说它违反 N-002 主窗口。日化只能作为明确标记的比例估计，不能替代 6h 原始数值。T2c 检测口径与 N-000 严格全资产 Δ 判定不同，应并列说明。
 4. “去掉最大 1% 交易”：只在完成候选分类和 USD 定价后，按单笔**净利润**从高到低排序，从原始交易样本移除 `ceil(0.01*n)` 笔最大值（n 太小时报告 n 和实际移除数，不能虚构 1% 精度），对剩余集合重新计算目标统计；同样重新做 cluster/bootstrap 95% CI。若估计总额有抽样权重，要报告“去掉观察样本最大 1%”的敏感性，不把它冒称总体 99% winsorized/trimmed 总额；抽样概率不等时列明排序和权重处理。保留并列规则（hash 字典序打破并列）。
-5. bootstrap 输出不能制造不存在的收益。合格笔数为零、没有价格或无采样交易时，净利为 UNKNOWN；样本不足以形成区间时报告“不可估”及 n。不得以 0 填充 UNKNOWN、未定价币或未覆盖交易，也不得把所有非套利交易补成零收益来拉低/稳定区间。
+5. bootstrap 输出不能制造不存在的收益。全样本完整覆盖且确无合格套利时，可报告观测合格笔数 0、观测毛利 0；总体净收益仍需考虑窗口外推和未知成本，相关总体估计/未知成本标 UNKNOWN。若费用也完整识别，可报告有限样本已观测净额，但不能冒称总体收益。没有任何采样 PSU、未定价或未覆盖 PSU 均为 UNKNOWN。样本没有候选成功交易并不自动令净利 UNKNOWN：以所有完整 PSU 的零成功收益减已识别失败成本计算，并注明覆盖和成本可见性。不能把未知费用或未覆盖数据填 0。
 
 ## 明确需一级裁决的接口冲突
 
-N-000 定义所有资产净变化闭环且至少两次 DEX 调用；N-002 的 XLM `source==to` path_payment、XRPL 跨币 Payment、STRK Transfer-event detector 的字段本身未必能证明完整主体资产 Δ 或实际两个 DEX 调用。按上文保守标 UNKNOWN/候选并且不入严格套利净利；若一级要求这些 detector 的候选数直接计入合格数，需要先裁决是否放宽 N-000 判定证据，执行器不得自行改规则。
+N-000 定义所有资产净变化闭环且至少两次 DEX 调用；N-002 的 XLM `source==to` path_payment、XRPL 跨币 Payment、STRK Transfer-event detector 的字段本身未必能证明完整主体资产 Δ 或实际两个 DEX 调用。采集应继续，保守候选独立拆列并保留原始证据；字段不足只限制“严格合格套利”判定，不作为停止采集的理由。按上文标 UNKNOWN/候选且不入严格套利净利；若一级要求这些 detector 的候选数直接计入合格数，需要先裁决是否放宽 N-000 判定证据，执行器不得自行改规则。
 
 ## 官方一手资料
 
 - Solana RPC JSON 结构（pre/post balances、owner、mint、fee）：https://solana.com/docs/rpc/json-structures
 - Solana 费用、失败仍收费、priority fee：https://solana.com/docs/core/fees/fee-structure
 - Jito bundle tip 必须通过转账至 tip account：https://docs.jito.wtf/lowlatencytxnsend/
-- Sui tokenomics/storage rebate：https://docs.sui.io/paper/tokenomics.pdf
+- Sui 官方 tokenomics/storage rebate 资料入口（本任务未核验其中的具体返还公式）：https://docs.sui.io/paper/tokenomics.pdf
 - XRPL transaction metadata、AffectedNodes、delivered_amount：https://xrpl.org/docs/references/protocol/transactions/metadata
 - XRPL RippleState low/high 方向：https://xrpl.org/docs/references/protocol/ledger-data/ledger-entry-types/ripplestate
 - Stellar Path Payments 以及同账户结算说明：https://developers.stellar.org/docs/build/guides/transactions/path-payments
@@ -100,4 +100,4 @@ N-000 定义所有资产净变化闭环且至少两次 DEX 调用；N-002 的 XL
 - Sei 官方 EVM 交易/费用字段：https://www.docs.sei.io/evm/transactions
 - Sei 主网 EVM chain ID 与 RPC：https://www.docs.sei.io/evm/networks
 
-本节引用支持字段语义，不代表对当前采集端点、窗口覆盖或交易收益做过实测。
+本节引用用于定位官方字段/机制资料，不代表对每一份来源中的公式、当前采集端点、窗口覆盖或交易收益做过实测。
