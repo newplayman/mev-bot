@@ -1,7 +1,10 @@
-import json,time,datetime,urllib.request,urllib.error
+import json,time,datetime,urllib.request,urllib.error,sys
+from decimal import Decimal, getcontext
+getcontext().prec=60
 from eth_utils import keccak
 from eth_abi import encode,decode
-URL='https://eth.drpc.org'; MULTI='0xca11bde05977b3631167028862be2a173976ca11'; BASE=26154254
+import sys
+URL='https://eth.drpc.org'; MULTI='0xca11bde05977b3631167028862be2a173976ca11'; BASE=26154311
 ADDR=['0x9F983115741D0F7F2EAE07831415057AD3de34d2','0xD08d519D6e91575C4e7AE1e49bd54da369521c0e','0xecE51FE8f29a514441fB5D414faD449482eAA3c1']; FUN=['primaryPrice()','backupPrice()','getDeviation()','isChallenged()','isPrimary()','challengeExpiresAt()','deviationThreshold()']
 def post(obj):
  q=urllib.request.Request(URL,data=json.dumps(obj).encode(),headers={'Content-Type':'application/json','User-Agent':'Mozilla/5.0 g006-readonly-research'})
@@ -30,12 +33,17 @@ for label,secs in [('1h',3600),('1d',86400),('1w',604800)]:
     for (a,f),(ok,b) in zip(meta,vals):
      typ='bool' if f in ['isChallenged()','isPrimary()'] else 'uint256';v=decode([typ],b)[0];d.append({'address':a,'function':f,'ok':ok,'value':bool(v) if typ=='bool' else int(v)})
     row['decoded']=d
+    by={a.lower():{z['function']:z['value'] for z in d if z['address'].lower()==a.lower()} for a in ADDR}
+    basis={'0x9f983115741d0f7f2eae07831415057ad3de34d2':'backupPrice','0xd08d519d6e91575c4e7ae1e49bd54da369521c0e':'backupPrice','0xece51fe8f29a514441fb5d414fad449482eaa3c1':'arithmeticMean(primaryPrice,backupPrice)'}
+    row['deviation_metrics']=[]
+    for a in ADDR:
+     z=by[a.lower()];p1=z['primaryPrice()'];b1=z['backupPrice()'];dd=Decimal(z['getDeviation()'])*100/Decimal(10**18);bb=basis[a.lower()]
+     row['deviation_metrics'].append({'address':a,'onchain_getDeviation_percent':str(dd),'source_denominator':bb,'backup_denominator_percent':str(Decimal(abs(p1-b1))*100/Decimal(b1)) if b1 else None,'midpoint_denominator_percent':str(Decimal(abs(p1-b1))*200/Decimal(p1+b1)) if p1+b1 else '0','is_challenged':z['isChallenged()'],'threshold_percent':str(Decimal(z['deviationThreshold()'])/Decimal(10**16))})
    except Exception as e:row['decode_error']=str(e)
   allrows.append(row);rid+=1
-out={'created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'base_block':BASE,'base_utc':'2026-10-09T10:28:23Z','endpoint':URL,'results':allrows}
-p='/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/history.json';json.dump(out,open(p,'w'),indent=2)
+out={'created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'base_block':BASE,'base_utc':'2026-10-09T10:39:47Z','endpoint':URL,'results':allrows}
+p=sys.argv[1] if len(sys.argv)>1 else '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/history_rerun.json';json.dump(out,open(p,'w'),indent=2)
 for x in allrows:
  print(x['label'],x['kind'],'block',x['target_block'],'timestamp',x.get('actual_timestamp'),'error',x.get('response',{}).get('error'), 'rpc_error',x.get('response',{}).get('body',{}).get('error'))
  if x.get('decoded'):
-  for a in ADDR:
-   d={z['function']:z['value'] for z in x['decoded'] if z['address'].lower()==a.lower()};p1=d.get('primaryPrice()');b=d.get('backupPrice()');print(a,'dev_pct',abs(p1-b)/b*100 if p1 is not None and b else None,'challenged',d.get('isChallenged()'),'threshold_pct',d.get('deviationThreshold()/',d.get('deviationThreshold()'))/1e16 if d else None)
+  for m in x.get('deviation_metrics',[]):print(m['address'],'onchain_getDeviation_pct',m['onchain_getDeviation_percent'],'denominator',m['source_denominator'],'backup_pct',m['backup_denominator_percent'],'midpoint_pct',m['midpoint_denominator_percent'],'challenged',m['is_challenged'],'threshold_pct',m['threshold_percent'])

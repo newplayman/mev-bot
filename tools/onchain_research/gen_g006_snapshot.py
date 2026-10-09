@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Pinned-block, read-only Ethereum MODT snapshot through Multicall3."""
 import json,time,datetime,urllib.request,hashlib,sys
+from decimal import Decimal, getcontext
+getcontext().prec=60
 from eth_utils import keccak
 from eth_abi import encode,decode
 ENDPOINT='https://eth.drpc.org'; MULTICALL='0xca11bde05977b3631167028862be2a173976ca11'
@@ -28,14 +30,15 @@ for (a,f,d),(ok,b) in zip(meta,outs):
 by={}
 for x in decoded:by.setdefault(x['address'].lower(),{})[x['function']]=x['value']
 summary=[]
+DEVIATION_DENOMINATOR={'0x9f983115741d0f7f2eae07831415057ad3de34d2':'backupPrice','0xd08d519d6e91575c4e7ae1e49bd54da369521c0e':'backupPrice','0xece51fe8f29a514441fb5d414fad449482eaa3c1':'arithmeticMean(primaryPrice,backupPrice)'}
 for a in ORACLES:
- d=by[a.lower()];p=d['primaryPrice()'];b=d['backupPrice()'];dev=d['getDeviation()']/1e18
- summary.append({'address':a,'primary_raw':p,'backup_raw':b,'getDeviation_fraction':dev,'deviation_percent_backup_denominator':dev*100,'direction':'primary_above_backup' if p>b else 'primary_below_backup' if p<b else 'equal','is_challenged':d['isChallenged()'],'is_primary':d['isPrimary()'],'is_backup':d['isBackup()'],'challenge_expires_at':d['challengeExpiresAt()'],'challenge_timelock_seconds':d['challengeTimelockDuration()'],'healing_expires_at':d['healingExpiresAt()'],'healing_timelock_seconds':d['healingTimelockDuration()'],'threshold_fraction':d['deviationThreshold()']/1e18,'is_deviant':d['isDeviant()'],'can_accept_challenge':d['canAcceptChallenge()'],'can_accept_healing':d['canAcceptHealing()'],'primary_oracle':d['primaryOracle()'],'backup_oracle':d['backupOracle()'],'current_oracle':d['currentOracle()'],'effective_price_raw':d['price()']})
+ d=by[a.lower()];p=d['primaryPrice()'];b=d['backupPrice()'];raw_dev=d['getDeviation()'];diff=abs(p-b);backup_pct=Decimal(diff)*100/Decimal(b) if b else None;mid_pct=Decimal(diff)*200/Decimal(p+b) if p+b else Decimal(0);basis=DEVIATION_DENOMINATOR[a.lower()];denom=b if basis=='backupPrice' else (p+b)//2;expected_raw=diff*10**18//denom if denom else 0
+ summary.append({'address':a,'primary_raw':p,'backup_raw':b,'getDeviation_raw':raw_dev,'getDeviation_fraction':str(Decimal(raw_dev)/Decimal(10**18)),'onchain_getDeviation_percent':str(Decimal(raw_dev)*100/Decimal(10**18)),'source_formula_denominator':basis,'deviation_percent_by_source_formula':str(backup_pct if basis=='backupPrice' else mid_pct),'deviation_percent_backup_denominator':str(backup_pct) if backup_pct is not None else None,'deviation_percent_midpoint_denominator':str(mid_pct),'expected_getDeviation_raw_from_formula':expected_raw,'getDeviation_formula_matches_raw':expected_raw==raw_dev,'direction':'primary_above_backup' if p>b else 'primary_below_backup' if p<b else 'equal','is_challenged':d['isChallenged()'],'is_primary':d['isPrimary()'],'is_backup':d['isBackup()'],'challenge_expires_at':d['challengeExpiresAt()'],'challenge_timelock_seconds':d['challengeTimelockDuration()'],'healing_expires_at':d['healingExpiresAt()'],'healing_timelock_seconds':d['healingTimelockDuration()'],'threshold_raw':d['deviationThreshold()'],'threshold_percent':str(Decimal(d['deviationThreshold()'])/Decimal(10**16)),'is_deviant':d['isDeviant()'],'can_accept_challenge':d['canAcceptChallenge()'],'can_accept_healing':d['canAcceptHealing()'],'primary_oracle':d['primaryOracle()'],'backup_oracle':d['backupOracle()'],'current_oracle':d['currentOracle()'],'effective_price_raw':d['price()']})
 # Read block header in same pinned single HTTP request after 4s wait.
 time.sleep(4.2); breq={'jsonrpc':'2.0','id':3,'method':'eth_getBlockByNumber','params':[tag,False]};br=post(breq);h=br['result']
 obj={'created_utc_start':start,'created_utc_end':utc(),'chain_id':1,'endpoint':ENDPOINT,'multicall3':MULTICALL,'block_number':bn,'block_tag':tag,'block_timestamp':int(h['timestamp'],16),'block_utc':datetime.datetime.fromtimestamp(int(h['timestamp'],16),datetime.timezone.utc).isoformat(),'block_hash':h['hash'],'block_number_request':nreq,'block_number_response':nr,'multicall_request':req,'multicall_response':resp,'raw_calls':raw,'summary':summary,'timestamp_request':breq,'timestamp_response':br}
 out=sys.argv[1] if len(sys.argv)>1 else '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g006/snapshot.json'
 with open(out,'w') as f:json.dump(obj,f,indent=2)
 print(out);print('block',bn,obj['block_utc'],obj['block_hash'])
-for x in summary:print(x['address'],'deviation_pct',x['deviation_percent_backup_denominator'],'direction',x['direction'],'challenged',x['is_challenged'],'primary',x['is_primary'],'expires',x['challenge_expires_at'],'threshold_pct',x['threshold_fraction']*100)
+for x in summary:print(x['address'],'getDeviation_pct',x['onchain_getDeviation_percent'],'source_denominator',x['source_formula_denominator'],'backup_denominator_pct',x['deviation_percent_backup_denominator'],'direction',x['direction'],'challenged',x['is_challenged'],'primary',x['is_primary'],'expires',x['challenge_expires_at'],'threshold_pct',x['threshold_percent'])
 print('sha256',hashlib.sha256(open(out,'rb').read()).hexdigest())
