@@ -10,6 +10,7 @@ from uuid import uuid4
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -80,6 +81,57 @@ def _receipt_fields(receipt: dict[str, Any], tx_hash: str,
     return status, gas_used, effective_price, block
 
 
+def _check_canonical_confirmations(rpc: Any, receipt: dict[str, Any],
+                                   required_confirmations: int) -> tuple[str, int]:
+    block_number = _quantity(receipt.get("blockNumber"))
+    block_hash = receipt.get("blockHash")
+    if block_number is None or not isinstance(block_hash, str) or not _HASH.fullmatch(block_hash):
+        return "UNKNOWN_RECEIPT_BLOCK", 0
+    try:
+        first = rpc.read("eth_getBlockByNumber", [hex(block_number), False])
+        if not isinstance(first, dict) or str(first.get("hash", "")).lower() != block_hash.lower():
+            return "UNKNOWN_REORG", 0
+        head = _quantity(rpc.read("eth_blockNumber", []))
+        if head is None or head < block_number:
+            return "UNKNOWN_CHAIN_HEAD", 0
+        depth = head - block_number + 1
+        second = rpc.read("eth_getBlockByNumber", [hex(block_number), False])
+        if not isinstance(second, dict) or str(second.get("hash", "")).lower() != block_hash.lower():
+            return "UNKNOWN_REORG", depth
+        if depth < required_confirmations:
+            return "UNKNOWN_CONFIRMATIONS", depth
+        return "CONFIRMED_CANONICAL", depth
+    except Exception:
+        return "UNKNOWN_CANONICAL_CHECK", 0
+
+
+def plan_presign_window(target_at_ns: int, now_ns: int, clock_offset_ms: float,
+                        max_clock_offset_ms: float, lead_ms: int = 25_000,
+                        tolerance_ms: int = 250) -> dict[str, Any]:
+    if type(target_at_ns) is not int or type(now_ns) is not int:
+        raise OperatorStop("presign target and wall clock must be integer nanoseconds")
+    if (not math.isfinite(float(clock_offset_ms)) or not math.isfinite(float(max_clock_offset_ms))
+            or lead_ms != 25_000 or tolerance_ms < 0 or tolerance_ms > 1_000):
+        raise OperatorStop("operator pre-sign window or clock-offset input is invalid")
+    if abs(clock_offset_ms) > max_clock_offset_ms:
+        raise OperatorStop("runtime clock offset exceeds reviewed limit")
+    sign_at_ns = target_at_ns - lead_ms * 1_000_000
+    delta_ms = (target_at_ns - now_ns) / 1_000_000
+    if delta_ms <= 0:
+        raise OperatorStop("target time already passed; do not prepare or dispatch")
+    if delta_ms > lead_ms + tolerance_ms:
+        return {"status": "WAIT_UNTIL_PRESIGN_WINDOW", "target_at_ns": target_at_ns,
+                "sign_at_ns": sign_at_ns, "dispatch_due_at_ns": target_at_ns,
+                "lead_ms": lead_ms, "clock_offset_ms": clock_offset_ms,
+                "broadcast": False, "network_access": False}
+    if delta_ms < lead_ms - tolerance_ms:
+        raise OperatorStop("missed the 25-second pre-sign window")
+    return {"status": "SIGN_NOW", "target_at_ns": target_at_ns,
+            "sign_at_ns": sign_at_ns, "dispatch_due_at_ns": target_at_ns,
+            "lead_ms": lead_ms, "clock_offset_ms": clock_offset_ms,
+            "broadcast": False, "network_access": False}
+
+
 def _utc_day(now: datetime) -> str:
     return now.astimezone(timezone.utc).date().isoformat()
 
@@ -102,17 +154,57 @@ def _sanitize(value: Any, key: str = "") -> Any:
 class LiveAuthorization:
     document: dict[str, Any] = field(repr=False)
     sha256: str
+    _authorized: bool = field(default=False, init=False, repr=False)
+    _trusted_approval_path: Path | None = field(default=None, init=False, repr=False)
+    _trusted_approval_sha256: str | None = field(default=None, init=False, repr=False)
 
     @property
     def network_send_authorized(self) -> bool:
-        return True
+        return self._authorized and self.assert_integrity()
+
+    def assert_integrity(self) -> bool:
+        try:
+            canonical = json.dumps(self.document, sort_keys=True, separators=(",", ":")).encode()
+            if hashlib.sha256(canonical).hexdigest() != self.sha256:
+                return False
+            if self._trusted_approval_path is None or self._trusted_approval_sha256 is None:
+                return False
+            raw = self._trusted_approval_path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != self._trusted_approval_sha256.removeprefix("0x"):
+                return False
+            sections = [("level1_approval", self.document["level1_approval"]),
+                        ("C1", self.document["C1"]), ("C2", self.document["C2"])]
+            for _label, section in sections:
+                data = Path(section["evidence_path"]).read_bytes()
+                if hashlib.sha256(data).hexdigest() != section["evidence_sha256"].removeprefix("0x"):
+                    return False
+            return True
+        except (OSError, KeyError, TypeError, ValueError):
+            return False
 
     @property
     def route(self) -> str:
         return str(self.document["route"])
 
     @classmethod
-    def from_document(cls, document: dict[str, Any]) -> "LiveAuthorization":
+    def from_document(cls, document: dict[str, Any], *,
+                      trusted_approval_path: Path | None = None,
+                      trusted_approval_sha256: str | None = None,
+                      runtime_ack: str | None = None) -> "LiveAuthorization":
+        if runtime_ack != "AUTHORIZE_LIQ_WSNET_LIVE_SEND":
+            raise OperatorStop("explicit user runtime acknowledgement phrase is required")
+        if trusted_approval_path is None or trusted_approval_sha256 is None:
+            raise OperatorStop("trusted external level-1 approval reference/hash is required")
+        expected_record_hash = _required_hash(trusted_approval_sha256, "trusted approval record SHA-256")
+        try:
+            record_raw = trusted_approval_path.read_bytes()
+            record = json.loads(record_raw)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise OperatorStop("trusted external level-1 approval record is unavailable") from exc
+        if hashlib.sha256(record_raw).hexdigest() != expected_record_hash.removeprefix("0x"):
+            raise OperatorStop("trusted external approval record hash mismatch")
+        if not isinstance(record, dict) or record.get("schema") != "liq-level1-approval-v1" or record.get("status") != "APPROVED":
+            raise OperatorStop("trusted external level-1 approval record is not approved")
         if document.get("schema") != "liq-operator-approval-v1":
             raise OperatorStop("approval manifest schema is missing")
         if document.get("user_live_authorized") is not True:
@@ -166,6 +258,17 @@ class LiveAuthorization:
             raise OperatorStop("LIVE_STOP path reference is required")
         if document.get("budget_basis") != "USD_REFERENCE":
             raise OperatorStop("live operation requires a real USD_REFERENCE budget; model USD is not accepted")
+        confirmations = document.get("receipt_confirmations")
+        if type(confirmations) is not int or not 1 <= confirmations <= 256:
+            raise OperatorStop("receipt_confirmations must be a reviewed integer in 1..256")
+        if document.get("pre_sign_lead_ms") != 25_000:
+            raise OperatorStop("pre_sign_lead_ms must be reviewed and fixed at 25000")
+        tolerance = document.get("pre_sign_tolerance_ms")
+        max_clock_offset = document.get("max_clock_offset_ms")
+        if type(tolerance) is not int or not 0 <= tolerance <= 1_000:
+            raise OperatorStop("pre_sign_tolerance_ms must be a reviewed integer in 0..1000")
+        if type(max_clock_offset) not in (int, float) or not 0 < max_clock_offset <= 100:
+            raise OperatorStop("max_clock_offset_ms must be reviewed in (0, 100]")
         limits = document.get("limits", {})
         for name in ("gas_limit", "max_gas_price_wei", "max_native_wei_per_tx",
                      "max_native_wei_per_day", "max_attempts_per_event"):
@@ -199,7 +302,18 @@ class LiveAuthorization:
         if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
             raise OperatorStop("approval manifest is expired or has no timezone")
         canonical = json.dumps(document, sort_keys=True, separators=(",", ":")).encode()
-        return cls(document=document, sha256=hashlib.sha256(canonical).hexdigest())
+        manifest_hash = hashlib.sha256(canonical).hexdigest()
+        if record.get("manifest_sha256") != "0x" + manifest_hash:
+            raise OperatorStop("external level-1 record is not bound to this approval manifest")
+        if record.get("approval_ref") != level1.get("approval_ref"):
+            raise OperatorStop("external level-1 approval reference mismatch")
+        if record.get("C1_evidence_sha256") != document["C1"]["evidence_sha256"] or record.get("C2_evidence_sha256") != document["C2"]["evidence_sha256"]:
+            raise OperatorStop("external level-1 record does not bind C1/C2 evidence hashes")
+        authorization = cls(document=document, sha256=manifest_hash)
+        object.__setattr__(authorization, "_trusted_approval_path", trusted_approval_path)
+        object.__setattr__(authorization, "_trusted_approval_sha256", expected_record_hash)
+        object.__setattr__(authorization, "_authorized", True)
+        return authorization
 
     def assert_fresh_quote(self, now_s: float | None = None) -> Decimal:
         quote = self.document["eth_usd_quote"]
@@ -209,18 +323,25 @@ class LiveAuthorization:
         return Decimal(str(quote["price"]))
 
 
-def load_live_authorization(path: Path) -> LiveAuthorization:
-    """Read an explicit approval manifest only; never reads private keys or RPC config."""
+def load_live_authorization(path: Path, *, trusted_approval_path: Path | None = None,
+                            trusted_approval_sha256: str | None = None,
+                            runtime_ack: str | None = None) -> LiveAuthorization:
+    """Load user manifest plus separately pinned Level-1 record; never reads private keys."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise OperatorStop("approval manifest cannot be loaded") from exc
     if not isinstance(document, dict):
         raise OperatorStop("approval manifest must be a JSON object")
-    return LiveAuthorization.from_document(document)
+    return LiveAuthorization.from_document(document,
+        trusted_approval_path=trusted_approval_path,
+        trusted_approval_sha256=trusted_approval_sha256,
+        runtime_ack=runtime_ack)
 
 
 def _assert_approval_current(approval: LiveAuthorization, now: datetime) -> None:
+    if not approval.network_send_authorized:
+        raise OperatorStop("trusted approval/manifest evidence changed after runtime acknowledgement")
     expiry = datetime.fromisoformat(approval.document["expires_at"].replace("Z", "+00:00"))
     if expiry <= now.astimezone(timezone.utc):
         raise OperatorStop("level-1 approval manifest expired; refusing operation")
@@ -413,9 +534,12 @@ class LiqWsNetOperator:
     """No constructor side effects; user explicitly calls prepare/dispatch at runtime."""
     def __init__(self, approval: LiveAuthorization, rpc: Any, journal: OperatorJournal,
                  live_stop: Path, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-                 wall_time: Callable[[], float] = time.time):
+                 wall_time: Callable[[], float] = time.time,
+                 wall_time_ns: Callable[[], int] = time.time_ns,
+                 clock_offset_reader: Callable[[], float] | None = None):
         self.approval, self.rpc, self.journal = approval, rpc, journal
         self.live_stop, self.clock, self.wall_time = live_stop, clock, wall_time
+        self.wall_time_ns, self.clock_offset_reader = wall_time_ns, clock_offset_reader
         self._prepared: dict[str, PreparedAttempt] = {}
 
     def prepare(self, event_id: str, request: dict[str, Any], executor: str,
@@ -426,6 +550,14 @@ class LiqWsNetOperator:
         if approval.route != "official_rpc" or not approval.network_send_authorized:
             raise OperatorStop("explicit approved official RPC gate required")
         check_live_stop(self.live_stop)
+        if self.clock_offset_reader is None:
+            raise OperatorStop("independent read-only runtime clock-offset source is required")
+        clock_offset_ms = float(self.clock_offset_reader())
+        schedule = plan_presign_window(due_at_ns, self.wall_time_ns(), clock_offset_ms,
+            float(doc["max_clock_offset_ms"]), int(doc["pre_sign_lead_ms"]),
+            int(doc["pre_sign_tolerance_ms"]))
+        if schedule["status"] != "SIGN_NOW":
+            raise OperatorStop("pre-sign target is not in the 25-second signing window")
         quote_now = self.wall_time()
         native_usd = approval.assert_fresh_quote(quote_now)
         snapshot = verify_preflight(self.rpc, approval)
@@ -476,11 +608,18 @@ class LiqWsNetOperator:
                                  "event_id": event_id, "reason": "pre-send preparation failed"})
             raise
 
-    def dispatch(self, prepared: PreparedAttempt, now_ns: int | None = None) -> dict[str, Any]:
+    def dispatch(self, prepared: PreparedAttempt) -> dict[str, Any]:
         if prepared.approval is not self.approval or self._prepared.get(prepared.attempt_id) is not prepared:
             raise OperatorStop("prepared intent is not an in-memory operator-prepared attempt")
         _assert_approval_current(self.approval, self.clock())
-        now_ns = time.time_ns() if now_ns is None else now_ns
+        check_live_stop(self.live_stop)
+        if self.clock_offset_reader is None:
+            raise OperatorStop("independent runtime clock-offset source is unavailable")
+        current_offset = float(self.clock_offset_reader())
+        if (not math.isfinite(current_offset)
+                or abs(current_offset) > float(self.approval.document["max_clock_offset_ms"])):
+            raise OperatorStop("runtime clock offset exceeds reviewed limit at dispatch")
+        now_ns = self.wall_time_ns()
         if now_ns < prepared.due_at_ns:
             return {"status": "WAIT_DUE", "broadcast": False, "tx_hash": prepared.tx_hash}
         late_ms = (now_ns - prepared.due_at_ns) / 1_000_000
@@ -534,6 +673,14 @@ class LiqWsNetOperator:
             return {"status": "UNKNOWN_RECEIPT_SHAPE", "broadcast": True,
                     "tx_hash": prepared.tx_hash}
         status, gas_used, effective_price, receipt_block = receipt_values
+        finality, observed_depth = _check_canonical_confirmations(
+            self.rpc, receipt, self.approval.document["receipt_confirmations"])
+        if finality != "CONFIRMED_CANONICAL":
+            self.journal.append({"phase": "UNKNOWN", "attempt_id": prepared.attempt_id,
+                                 "event_id": prepared.event_id, "tx_hash": prepared.tx_hash,
+                                 "reason": finality, "observed_confirmations": observed_depth})
+            return {"status": finality, "broadcast": True, "tx_hash": prepared.tx_hash,
+                    "observed_confirmations": observed_depth, "resend": False}
         actual_native = gas_used * effective_price
         event_row = {"mode": "REAL", "tx_hash": prepared.tx_hash,
                      "included_block": receipt_block,
@@ -594,6 +741,16 @@ class LiqWsNetOperator:
                                      "reason": "recovery receipt shape/hash mismatch"})
                 recovered.append({"attempt_id": attempt_id, "tx_hash": tx_hash,
                                   "status": "UNKNOWN_RECEIPT_SHAPE", "resend": False})
+                continue
+            finality, observed_depth = _check_canonical_confirmations(
+                self.rpc, receipt, self.approval.document["receipt_confirmations"])
+            if finality != "CONFIRMED_CANONICAL":
+                self.journal.append({"phase": "UNKNOWN", "attempt_id": attempt_id,
+                                     "event_id": reservation.get("event_id"), "tx_hash": tx_hash,
+                                     "reason": finality, "observed_confirmations": observed_depth})
+                recovered.append({"attempt_id": attempt_id, "tx_hash": tx_hash,
+                                  "status": finality, "observed_confirmations": observed_depth,
+                                  "resend": False})
                 continue
             actual_native = gas_used * price
             event_row = {"mode": "REAL", "tx_hash": tx_hash, "included_block": block,

@@ -51,8 +51,20 @@ def _approval(tmp_path):
                "max_attempts_per_event": 2, "daily_gas_budget_usd": 1.0},
            "eth_usd_quote": {"price": "3000", "timestamp": now.timestamp(),
                              "basis": "USD_REFERENCE", "max_age_s": 60},
-           "expires_at": (now + timedelta(hours=1)).isoformat()}
-    return LiveAuthorization.from_document(doc)
+           "expires_at": (now + timedelta(hours=1)).isoformat(),
+           "receipt_confirmations": 12, "pre_sign_lead_ms": 25000,
+           "pre_sign_tolerance_ms": 250, "max_clock_offset_ms": 50}
+    canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    record = {"schema": "liq-level1-approval-v1", "status": "APPROVED",
+              "approval_ref": "review-ticket",
+              "manifest_sha256": "0x" + hashlib.sha256(canonical).hexdigest(),
+              "C1_evidence_sha256": evidence["C1"]["evidence_sha256"],
+              "C2_evidence_sha256": evidence["C2"]["evidence_sha256"]}
+    trusted_path = tmp_path / "trusted-level1-record.json"
+    record_raw = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    trusted_path.write_bytes(record_raw)
+    return LiveAuthorization.from_document(doc, trusted_approval_path=trusted_path,
+        trusted_approval_sha256="0x" + hashlib.sha256(record_raw).hexdigest(), runtime_ack="AUTHORIZE_LIQ_WSNET_LIVE_SEND")
 
 
 def _receipt(success=True):
@@ -68,10 +80,12 @@ def _receipt(success=True):
 
 
 class Rpc:
-    def __init__(self, receipt, stop_path=None):
+    def __init__(self, receipt, stop_path=None, canonical_hash=BLOCK_HASH, head="0x12"):
         self.receipt = receipt
         self.sent = 0
         self.stop_path = stop_path
+        self.canonical_hash = canonical_hash
+        self.head = head
     def submit_raw_transaction(self, raw, *, authorization, dispatch_permit=None):
         self.sent += 1
         tx_hash = "0x" + keccak.new(digest_bits=256, data=raw).hexdigest()
@@ -88,6 +102,10 @@ class Rpc:
             return "0x3b9aca00"
         if method == "eth_estimateGas":
             return "0x5208"
+        if method == "eth_getBlockByNumber":
+            return {"number": params[0], "hash": self.canonical_hash}
+        if method == "eth_blockNumber":
+            return self.head
         raise AssertionError("unexpected fake RPC method")
 
 
@@ -98,20 +116,23 @@ def test_dispatch_requires_due_and_matches_contract_event_emitter(tmp_path, monk
     monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",
         lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
             PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
-    operator = LiqWsNetOperator(approval, rpc, journal, Path(approval.document["live_stop_path"]))
-    due_at = __import__("time").time_ns()
+    clock = [__import__("time").time_ns()]
+    operator = LiqWsNetOperator(approval, rpc, journal, Path(approval.document["live_stop_path"]),
+        wall_time_ns=lambda: clock[0], clock_offset_reader=lambda: 0.0)
+    due_at = clock[0] + 25_000_000_000
     attempt = operator.prepare("evt1", {"borrower": BORROWER, "seized_assets": 1,
                                          "min_profit_usdg": 0}, EOA,
                                lambda: _TEST_SIGNER, due_at_ns=due_at)
-    assert operator.dispatch(attempt, now_ns=due_at - 1)["status"] == "WAIT_DUE"
+    assert operator.dispatch(attempt)["status"] == "WAIT_DUE"
     assert rpc.sent == 0
-    result = operator.dispatch(attempt, now_ns=due_at)
+    clock[0] = due_at
+    result = operator.dispatch(attempt)
     assert rpc.sent == 1
     assert result["status"] == "SUCCESS"
     assert result["actual_gross_profit_usd"] is None
     assert result["verification_scope"].startswith("receipt/log structural")
     with pytest.raises(Exception, match="in-memory operator-prepared"):
-        operator.dispatch(attempt, now_ns=due_at + 1)
+        operator.dispatch(attempt)
 
 
 def test_recovery_closes_receipt_without_resending(tmp_path):
@@ -186,13 +207,15 @@ def test_live_stop_before_and_after_send_is_observed(tmp_path, monkeypatch):
             PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
     # LIVE_STOP created after preparation prevents the send call.
     pre_rpc = Rpc(_receipt())
-    pre_op = LiqWsNetOperator(approval, pre_rpc, OperatorJournal(tmp_path / "pre.jsonl"), stop_path)
-    now_ns = __import__("time").time_ns()
+    pre_clock = [__import__("time").time_ns()]
+    pre_op = LiqWsNetOperator(approval, pre_rpc, OperatorJournal(tmp_path / "pre.jsonl"), stop_path,
+        wall_time_ns=lambda: pre_clock[0], clock_offset_reader=lambda: 0.0)
+    now_ns = pre_clock[0] + 25_000_000_000
     prepped = pre_op.prepare("pre", {"borrower": BORROWER, "seized_assets": 1,
         "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
     stop_path.write_text("LIVE_STOP")
     with pytest.raises(Exception, match="LIVE_STOP"):
-        pre_op.dispatch(prepped, now_ns)
+        pre_op.dispatch(prepped)
     assert pre_rpc.sent == 0
 
     # A stop arriving during a fake send is observed immediately after send; recovery owns outcome.
@@ -201,12 +224,106 @@ def test_live_stop_before_and_after_send_is_observed(tmp_path, monkeypatch):
     post_approval = _approval(post_tmp)
     post_stop_path = Path(post_approval.document["live_stop_path"])
     post_rpc = Rpc(_receipt(), stop_path=post_stop_path)
+    post_clock = [__import__("time").time_ns()]
     post_op = LiqWsNetOperator(post_approval, post_rpc,
-                               OperatorJournal(post_tmp / "post.jsonl"), post_stop_path)
-    now_ns = __import__("time").time_ns()
+        OperatorJournal(post_tmp / "post.jsonl"), post_stop_path,
+        wall_time_ns=lambda: post_clock[0], clock_offset_reader=lambda: 0.0)
+    now_ns = post_clock[0] + 25_000_000_000
     prepped = post_op.prepare("post", {"borrower": BORROWER, "seized_assets": 1,
         "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
+    post_clock[0] = now_ns
     with pytest.raises(Exception, match="LIVE_STOP"):
-        post_op.dispatch(prepped, now_ns)
+        post_op.dispatch(prepped)
     assert post_rpc.sent == 1
     assert [json.loads(line)["phase"] for line in (post_tmp / "post.jsonl").read_text().splitlines()] == ["RESERVED", "SIGNED", "SEND_STARTED", "SUBMITTED"]
+
+
+def test_authorization_defaults_deny_and_requires_external_binding(tmp_path):
+    denied = LiveAuthorization(document={}, sha256="0x" + "00" * 32)
+    assert denied.network_send_authorized is False
+    with pytest.raises(Exception, match="runtime acknowledgement"):
+        LiveAuthorization.from_document({}, runtime_ack="")
+    with pytest.raises(Exception, match="trusted external"):
+        LiveAuthorization.from_document({}, runtime_ack="AUTHORIZE_LIQ_WSNET_LIVE_SEND")
+
+
+def test_receipt_requires_canonical_block_and_confirmation_depth(tmp_path, monkeypatch):
+    approval = _approval(tmp_path)
+    journal = OperatorJournal(tmp_path / "journal.jsonl")
+    monkeypatch.setattr("bot.liq_wsnet.operator.verify_preflight",
+        lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
+            PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
+    due_at = __import__("time").time_ns() + 25_000_000_000
+    request = {"borrower": BORROWER, "seized_assets": 1, "min_profit_usdg": 0}
+    reorg_rpc = Rpc(_receipt(), canonical_hash="0x" + "99" * 32)
+    reorg_clock = [due_at - 25_000_000_000]
+    reorg_op = LiqWsNetOperator(approval, reorg_rpc, journal, Path(approval.document["live_stop_path"]),
+        wall_time_ns=lambda: reorg_clock[0], clock_offset_reader=lambda: 0.0)
+    reorg_attempt = reorg_op.prepare("reorg", request, EOA, lambda: _TEST_SIGNER, due_at)
+    reorg_clock[0] = due_at
+    result = reorg_op.dispatch(reorg_attempt)
+    assert result["status"] == "UNKNOWN_REORG" and result["resend"] is False
+    assert reorg_rpc.sent == 1
+    assert json.loads(journal.path.read_text().splitlines()[-1])["phase"] == "UNKNOWN"
+    with pytest.raises(Exception, match="in-memory operator-prepared"):
+        reorg_op.dispatch(reorg_attempt)
+    assert reorg_rpc.sent == 1
+
+    shallow_dir = tmp_path / "shallow"
+    shallow_dir.mkdir()
+    shallow_approval = _approval(shallow_dir)
+    shallow_rpc = Rpc(_receipt(), head="0xa")  # only four confirmations
+    shallow_journal = OperatorJournal(shallow_dir / "journal.jsonl")
+    shallow_clock = [due_at - 25_000_000_000]
+    shallow_op = LiqWsNetOperator(shallow_approval, shallow_rpc, shallow_journal,
+        Path(shallow_approval.document["live_stop_path"]), wall_time_ns=lambda: shallow_clock[0],
+        clock_offset_reader=lambda: 0.0)
+    shallow_attempt = shallow_op.prepare("shallow", request, EOA, lambda: _TEST_SIGNER, due_at)
+    shallow_clock[0] = due_at
+    result = shallow_op.dispatch(shallow_attempt)
+    assert result["status"] == "UNKNOWN_CONFIRMATIONS" and result["resend"] is False
+    assert json.loads(shallow_journal.path.read_text().splitlines()[-1])["phase"] == "UNKNOWN"
+
+
+def test_authorization_is_revoked_if_manifest_mutates_after_ack(tmp_path):
+    approval = _approval(tmp_path)
+    assert approval.network_send_authorized is True
+    approval.document["route"] = "blockrazor"
+    assert approval.network_send_authorized is False
+
+
+def test_25_second_presign_window_and_clock_gate():
+    from bot.liq_wsnet.operator import plan_presign_window
+    now = 1_000_000_000_000
+    due = now + 25_000_000_000
+    plan = plan_presign_window(due, now, 12.5, 50)
+    assert plan["status"] == "SIGN_NOW"
+    assert plan["sign_at_ns"] == now
+    assert plan["broadcast"] is False and plan["network_access"] is False
+    waiting = plan_presign_window(due, now - 5_000_000_000, 0, 50)
+    assert waiting["status"] == "WAIT_UNTIL_PRESIGN_WINDOW"
+    with pytest.raises(Exception, match="missed the 25-second"):
+        plan_presign_window(due, now + 500_000_000, 0, 50)
+    with pytest.raises(Exception, match="clock offset"):
+        plan_presign_window(due, now, 51, 50)
+
+
+def test_zero_send_schedule_cli_reports_wait_only(monkeypatch, capsys):
+    import time
+    from bot.liq_wsnet import operator_plan
+    now = 1_000_000_000_000
+    monkeypatch.setattr(operator_plan.time, "time_ns", lambda: now)
+    result = operator_plan.main(["--target-time-ns", str(now + 30_000_000_000),
+        "--clock-offset-ms", "0", "--max-clock-offset-ms", "50"])
+    output = json.loads(capsys.readouterr().out)
+    assert result == 0
+    assert output["status"] == "WAIT_UNTIL_PRESIGN_WINDOW"
+    assert output["broadcast"] is False and output["network_access"] is False
+    assert output["live_readiness"] == "NOT_READY" and output["operator_started"] is False
+
+
+def test_external_level1_pin_change_revokes_runtime_authorization(tmp_path):
+    approval = _approval(tmp_path)
+    assert approval.network_send_authorized is True
+    approval._trusted_approval_path.write_text("changed approval record")
+    assert approval.network_send_authorized is False

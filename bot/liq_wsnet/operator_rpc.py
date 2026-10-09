@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -69,6 +70,79 @@ class FileRateGate:
             fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+class FileBackoffLedger:
+    """Persistent exponential cooldown per endpoint; read requests may rotate elsewhere."""
+    def __init__(self, path: Path, clock: Callable[[], float] = time.time,
+                 base_s: float = 1.0, max_s: float = 60.0):
+        self.path, self.clock = path, clock
+        self.base_s, self.max_s = base_s, max_s
+
+    def _locked(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        stream = self.path.open("a+", encoding="utf-8")
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        stream.seek(0)
+        try:
+            state = json.loads(stream.read() or "{}")
+        except json.JSONDecodeError as exc:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+            raise OperatorRpcError("RPC backoff ledger is corrupt; fail closed") from exc
+        if not isinstance(state, dict):
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+            raise OperatorRpcError("RPC backoff ledger schema is corrupt; fail closed")
+        return stream, state
+
+    def blocked(self, endpoint: str) -> bool:
+        stream, state = self._locked()
+        try:
+            row = state.get(endpoint, {})
+            return float(row.get("retry_at", 0)) > self.clock()
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
+    def record_429(self, endpoint: str) -> float:
+        stream, state = self._locked()
+        try:
+            prior = state.get(endpoint, {})
+            failures = int(prior.get("failures", 0)) + 1
+            delay = min(self.base_s * (2 ** (failures - 1)), self.max_s)
+            state[endpoint] = {"failures": failures, "retry_at": self.clock() + delay}
+            stream.seek(0)
+            stream.truncate()
+            stream.write(json.dumps(state, sort_keys=True))
+            stream.flush()
+            os.fsync(stream.fileno())
+            return delay
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
+    def record_success(self, endpoint: str) -> None:
+        stream, state = self._locked()
+        try:
+            if endpoint in state:
+                state[endpoint] = {"failures": 0, "retry_at": 0}
+                stream.seek(0)
+                stream.truncate()
+                stream.write(json.dumps(state, sort_keys=True))
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
+    def snapshot(self, endpoint: str) -> dict[str, Any]:
+        stream, state = self._locked()
+        try:
+            return dict(state.get(endpoint, {"failures": 0, "retry_at": 0}))
+        finally:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            stream.close()
+
+
 class UsageLedger:
     """Durable process-shared counters; the fallback share is an observed target unless configured as a circuit breaker."""
     def __init__(self, path: Path):
@@ -125,17 +199,53 @@ class UsageLedger:
                 "target_exceeded": exceeded}
 
 
-def load_verified_pool(path: Path, environ: dict[str, str] | None = None) -> tuple[list[Endpoint], Path]:
-    """Load only explicit, verified endpoint metadata; never accepts inline URL/token values."""
+def _valid_hash(value: Any) -> str | None:
+    if not isinstance(value, str) or not _TX_HASH.fullmatch(value):
+        return None
+    return value.lower()
+
+
+def load_verified_pool(path: Path, *, trusted_pool_sha256: str | None = None,
+                       trusted_measurement_sha256: str | None = None,
+                       expected_chain_id: int = CHAIN_ID,
+                       expected_providers: frozenset[str] = frozenset({"robinhood_public_rpc", "alchemy"}),
+                       environ: dict[str, str] | None = None) -> tuple[list[Endpoint], Path]:
+    """Load a separately hash-pinned RH pool plus reviewed method/rate measurement evidence."""
     env = os.environ if environ is None else environ
+    expected_pool_hash = _valid_hash(trusted_pool_sha256)
+    expected_measurement_hash = _valid_hash(trusted_measurement_sha256)
+    if expected_pool_hash is None or expected_measurement_hash is None:
+        raise OperatorRpcError("pool and measurement hashes must come from trusted external runtime config")
     try:
-        config = json.loads(path.read_text(encoding="utf-8"))
+        pool_raw = path.read_bytes()
+        config = json.loads(pool_raw)
     except (OSError, json.JSONDecodeError) as exc:
         raise OperatorRpcError("verified RH RPC pool config is unavailable") from exc
+    if hashlib.sha256(pool_raw).hexdigest() != expected_pool_hash.removeprefix("0x"):
+        raise OperatorRpcError("RPC pool file does not match externally pinned SHA-256")
     if (not isinstance(config, dict) or config.get("schema") != "rh-rpc-pool-v1"
             or config.get("verification_status") != "VERIFIED"
-            or config.get("chain_id") != CHAIN_ID):
-        raise OperatorRpcError("RH RPC pool must be independently verified for chain 4663")
+            or config.get("chain_id") != expected_chain_id
+            or expected_chain_id != CHAIN_ID):
+        raise OperatorRpcError("RH RPC pool must be externally approved for chain 4663")
+    evidence_path = config.get("measurement_evidence_path")
+    config_evidence_hash = _valid_hash(config.get("measurement_evidence_sha256"))
+    if not isinstance(evidence_path, str) or not Path(evidence_path).is_absolute() or not config_evidence_hash:
+        raise OperatorRpcError("pool measurement evidence path/hash is required")
+    try:
+        evidence_raw = Path(evidence_path).read_bytes()
+        measurement = json.loads(evidence_raw)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise OperatorRpcError("RPC pool measurement evidence is unavailable") from exc
+    observed_evidence_hash = hashlib.sha256(evidence_raw).hexdigest()
+    if (observed_evidence_hash != expected_measurement_hash.removeprefix("0x")
+            or observed_evidence_hash != config_evidence_hash.removeprefix("0x")):
+        raise OperatorRpcError("RPC measurement evidence is not externally hash-bound")
+    if (not isinstance(measurement, dict) or measurement.get("schema") != "rh-rpc-pool-measurements-v1"
+            or measurement.get("chain_id") != expected_chain_id
+            or not isinstance(measurement.get("endpoints"), list)):
+        raise OperatorRpcError("RPC pool measurement evidence schema/chain mismatch")
+    measured = {str(row.get("name")): row for row in measurement["endpoints"] if isinstance(row, dict)}
     state_ref = config.get("limiter_state_path")
     if not isinstance(state_ref, str) or not state_ref or not Path(state_ref).is_absolute():
         raise OperatorRpcError("pool limiter_state_path must be an absolute operator-owned file reference")
@@ -152,8 +262,8 @@ def load_verified_pool(path: Path, environ: dict[str, str] | None = None) -> tup
         if provider == "blockrazor":
             # Official RH endpoint/auth/rate profile is not verified; fail closed.
             continue
-        if provider not in {"robinhood_public_rpc", "alchemy"}:
-            continue
+        if provider not in expected_providers:
+            raise OperatorRpcError("pool provider is outside the externally approved provider set")
         env_ref = row.get("url_env")
         if not isinstance(env_ref, str) or not env_ref or "URL" not in env_ref.upper():
             raise OperatorRpcError("RPC URL must be referenced by environment variable name")
@@ -162,29 +272,34 @@ def load_verified_pool(path: Path, environ: dict[str, str] | None = None) -> tup
             raise OperatorRpcError("pool endpoint names and URL environment references must be unique")
         endpoint_names.add(name)
         endpoint_env_refs.add(env_ref)
+        capabilities = row.get("capabilities")
+        if not isinstance(capabilities, list) or not capabilities or not set(capabilities) <= READ_METHODS | {"eth_sendRawTransaction"}:
+            raise OperatorRpcError("endpoint capabilities contain unsupported methods")
+        evidence_row = measured.get(name)
+        if (not isinstance(evidence_row, dict) or evidence_row.get("provider") != provider
+                or evidence_row.get("chain_id") != expected_chain_id
+                or not set(capabilities) <= set(evidence_row.get("methods_supported", []))):
+            raise OperatorRpcError("configured RPC methods/provider are not bound to measurement evidence")
+        max_rps = row.get("max_rps")
+        measured_rps = evidence_row.get("safe_max_rps")
+        if (type(max_rps) not in (int, float) or not 0 < max_rps <= 5
+                or type(measured_rps) not in (int, float) or not max_rps <= measured_rps <= 5):
+            raise OperatorRpcError("endpoint max_rps exceeds measured and R-004 limits")
+        is_fallback = provider == "alchemy"
+        if is_fallback:
+            if (row.get("rh_support_verified") is not True or evidence_row.get("rh_support_verified") is not True
+                    or type(row.get("max_share")) not in (int, float) or not 0 < row["max_share"] < 0.10):
+                continue
+            if "fallback_circuit_breaker" in row and type(row["fallback_circuit_breaker"]) is not bool:
+                raise OperatorRpcError("fallback_circuit_breaker must be a JSON boolean")
         url = env.get(env_ref)
         if not url:
             continue
         parsed = urlparse(url)
         if parsed.scheme != "https" or not parsed.hostname:
             raise OperatorRpcError("configured operator endpoints must use HTTPS")
-        capabilities = row.get("capabilities")
-        if not isinstance(capabilities, list) or not set(capabilities) <= READ_METHODS | {"eth_sendRawTransaction"}:
-            raise OperatorRpcError("endpoint capabilities contain unsupported methods")
-        caps = frozenset(capabilities)
-        if "eth_chainId" not in caps:
-            continue
-        max_rps = row.get("max_rps")
-        if type(max_rps) not in (int, float) or not 0 < max_rps <= 5:
-            raise OperatorRpcError("each endpoint must declare verified max_rps in (0, 5]")
-        is_fallback = provider == "alchemy"
-        if is_fallback:
-            if row.get("rh_support_verified") is not True or type(row.get("max_share")) not in (int, float) or not 0 < row["max_share"] < 0.10:
-                continue
-            if "fallback_circuit_breaker" in row and type(row["fallback_circuit_breaker"]) is not bool:
-                raise OperatorRpcError("fallback_circuit_breaker must be a JSON boolean")
-        endpoints.append(Endpoint(str(row.get("name", provider)), provider, url,
-                                  caps, float(max_rps), is_fallback,
+        endpoints.append(Endpoint(str(name), provider, url, frozenset(capabilities),
+                                  float(max_rps), is_fallback,
                                   float(row.get("max_share", 0.0)) if is_fallback else 0.0,
                                   bool(row.get("fallback_circuit_breaker", False)) if is_fallback else False))
     if not endpoints:
@@ -196,23 +311,29 @@ class PublicRpcAdapter:
     """Verified public/Alchemy pool; HTTP 429 rotates reads, send outcomes never retry."""
     provider = "robinhood_rpc_pool"
 
-    def __init__(self, pool_path: Path, timeout_s: float = 10.0,
-                 opener: Callable[..., Any] = urlopen,
+    def __init__(self, pool_path: Path, *, trusted_pool_sha256: str,
+                 trusted_measurement_sha256: str, expected_chain_id: int = CHAIN_ID,
+                 expected_providers: frozenset[str] = frozenset({"robinhood_public_rpc", "alchemy"}),
+                 timeout_s: float = 10.0, opener: Callable[..., Any] = urlopen,
                  gate_factory: Callable[[Endpoint, Path], Any] | None = None,
-                 sleeper: Callable[[float], None] = time.sleep):
-        self.endpoints, state_path = load_verified_pool(pool_path)
+                 sleeper: Callable[[float], None] = time.sleep,
+                 wall_clock: Callable[[], float] = time.time):
+        self.endpoints, state_path = load_verified_pool(
+            pool_path, trusted_pool_sha256=trusted_pool_sha256,
+            trusted_measurement_sha256=trusted_measurement_sha256,
+            expected_chain_id=expected_chain_id, expected_providers=expected_providers)
         self.timeout_s, self.opener, self.sleeper = timeout_s, opener, sleeper
+        self.wall_clock = wall_clock
         self.gate_factory = gate_factory or (lambda ep, base: FileRateGate(base.with_name(base.name + "." + ep.name), ep.max_rps))
         self.gates = {ep.name: self.gate_factory(ep, state_path) for ep in self.endpoints}
         self.usage = UsageLedger(state_path.with_name(state_path.name + ".usage.json"))
+        self.backoff = FileBackoffLedger(state_path.with_name(state_path.name + ".backoff.json"), wall_clock)
         self.request_id = 0
         self._disabled: set[str] = set()
-        self._cooldown: dict[str, float] = {}
 
     def _available(self, method: str) -> list[Endpoint]:
-        now = time.monotonic()
         result = [ep for ep in self.endpoints if ep.name not in self._disabled
-                  and self._cooldown.get(ep.name, 0) <= now and method in ep.capabilities]
+                  and not self.backoff.blocked(ep.name) and method in ep.capabilities]
         normals = [ep for ep in result if not ep.fallback]
         fallbacks = [ep for ep in result if ep.fallback]
         if normals:
@@ -232,7 +353,7 @@ class PublicRpcAdapter:
                 body = json.loads(response.read())
         except HTTPError as exc:
             if exc.code == 429:
-                self._cooldown[endpoint.name] = time.monotonic() + 1.0
+                self.backoff.record_429(endpoint.name)
                 raise
             raise OperatorRpcError(f"{endpoint.name} HTTP failure {exc.code}") from None
         except Exception as exc:
@@ -248,6 +369,7 @@ class PublicRpcAdapter:
             raise OperatorRpcError(f"{endpoint.name} RPC error code={code}")
         if "result" not in body:
             raise OperatorRpcError("RPC response missing result")
+        self.backoff.record_success(endpoint.name)
         return body["result"]
 
     def _request(self, method: str, params: list[Any], *, allow_rotate: bool) -> Any:
