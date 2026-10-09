@@ -1,0 +1,276 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-r20-rust-sender-observation-runner-20261008-202637z",
+    "head": "752e6d348e5bd6b02720afc123c1381fe6ff34c7",
+    "branch": "r20/rust-sender-observation-runner-20261008-202637z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-r20-rust-sender-observation-summary-20261008-212413z",
+    "head": "4f9fe87ed82f7e35fcdc041938d3631dab00efbe",
+    "branch": "r20/rust-sender-observation-summary-20261008-212413z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-int6-q3-ack-20261009",
+    "head": "d83d8b6451af206b76db93e4da5f0fa6f70e1a1a",
+    "branch": "r20/rust-int6-q3-ack-20261009",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-int6-q3-mock-20261009-0030z",
+    "head": "c45ebc8e985c2ffca69e416df77f97b3d012add6",
+    "branch": "r20/rust-int6-q3-mock-20261009-0030z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-int6-tax-entry-20261008-180845z",
+    "head": "516a697aa59d8bf63178d06748d2fabefc1958db",
+    "branch": "r20/rust-int6-tax-entry-20261008-180845z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-int61-t032-final-20261009",
+    "head": "da242df21c25fa71830171b806fa617927b38014",
+    "branch": "r20/rust-int61-t032-final-20261009",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-int61-t032-node-20261009",
+    "head": "40f788fab951d2df972fde2f200addde3bcb59b2",
+    "branch": "r20/rust-int61-t032-node-20261009",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-p4-int6-t031-20261008-222514z",
+    "head": "7212295799e82c098afa77e8daa623efa905bc27",
+    "branch": "r20/rust-p4-int6-t031-20261008-222514z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-tax-cache-compat-20261008-193803z",
+    "head": "5b0988f43969e655315fad428e728a36b5837478",
+    "branch": "r20/rust-tax-cache-compat-20261008-193803z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-rust-tax-memory-refresh-20261008-191600z",
+    "head": "5406a97fe8fd67bad4a61e1ea0b3afedb16b0209",
+    "branch": "r20/rust-tax-memory-refresh-20261008-191600z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t016-lprobe-ab",
+    "head": "75db3a0ad1c22758d64a028705fb6c93c62d3aa0",
+    "branch": "r20/rust-lprobe-endpoint-ab",
+    "status": "M rh_lprobe/Cargo.lock\n M rh_lprobe/Cargo.toml",
+    "remote_tracking_contains": [
+      "origin/r20/rust-lprobe-endpoint-ab"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t016-lprobe-tls",
+    "head": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "branch": "r20/rust-lprobe-ab-tls",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t016-send-multi",
+    "head": "834b5105a45639a9259691e0a6c4735ef7f321c8",
+    "branch": "r20/rust-p4-send-multi",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t017-feed-monitor",
+    "head": "660d1de3485e2e7ace85f569f5c749e6df567e49",
+    "branch": "r20/rust-t017-feed-monitor",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-fix-off593",
+    "head": "b4976e5384f26e32d653dab380ea950f69d241be",
+    "branch": "r20/taxcache-refresh-d-off593",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d",
+    "head": "beb0b45b7980825caa55427ba0be97a6a1416996",
+    "branch": "r20/taxcache-refresh-d",
+    "status": "?? tools/run_tax_refresh_d.py",
+    "remote_tracking_contains": [
+      "origin/r20/taxcache-trace-stackwords"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-a2",
+    "head": "beb0b45b7980825caa55427ba0be97a6a1416996",
+    "branch": "r20/taxcache-refresh-d-a2",
+    "status": "?? tools/run_tax_refresh_d.py",
+    "remote_tracking_contains": [
+      "origin/r20/taxcache-trace-stackwords"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-final",
+    "head": "59368ee993b67fb653971e141f2aac6013335c8d",
+    "branch": "r20/taxcache-refresh-d-final",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-luna-final",
+    "head": "6ff4f6fdcdb5d812999a20152ceb983f1ae5b947",
+    "branch": "r20/taxcache-refresh-d-luna-final",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-prefx-control",
+    "head": "59368ee993b67fb653971e141f2aac6013335c8d",
+    "branch": "(detached)",
+    "status": "M tools/tests/test_tax_refresh_d.py",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-stale44-agy40",
+    "head": "79c99277a9add549dc85898b5f39f7bde5eb3e02",
+    "branch": "r20/tax-stale44-20261008t171526z",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028-compare",
+    "head": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "branch": "r20/rust-t028-compare",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028-compare-a2",
+    "head": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "branch": "r20/rust-t028-compare-a2",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028-compare-final",
+    "head": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "branch": "r20/rust-t028-compare-final",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028-obs-final",
+    "head": "618a4fbdb1e65cb0756098b5e576fd164dd5feeb",
+    "branch": "r20/rust-t028-obs-final",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028-sender-obs",
+    "head": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "branch": "r20/rust-t028-sender-obs",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028b-final",
+    "head": "d9ad85a4f6ea571de558c3ca448a3d5493faf190",
+    "branch": "r20/rust-t028b-final",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028b-rehearse",
+    "head": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "branch": "r20/rust-t028b-rehearse",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t028b-rehearse-a2",
+    "head": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "branch": "r20/rust-t028b-rehearse-a2",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-acceptance-agy40",
+    "head": "2bcadb23293ddf5838fee8be54d656e2a3e5be71",
+    "branch": "(detached)",
+    "status": "?? artifacts/",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-int6-final",
+    "head": "2bcadb23293ddf5838fee8be54d656e2a3e5be71",
+    "branch": "r20/rust-p4-int6-pre",
+    "status": "clean",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-int6-pre",
+    "head": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "branch": "r20/rust-p4-int6-pre-agy1",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-int6-pre-agy2",
+    "head": "618a4fbdb1e65cb0756098b5e576fd164dd5feeb",
+    "branch": "r20/rust-p4-int6-pre-agy2",
+    "status": "M  rh_engine/Cargo.lock\nM  rh_engine/src/runner.rs\nM  rh_engine/tests/test_live_armed.rs\nM  rh_sender/Cargo.lock\nM  rh_sender/Cargo.toml\nA  rh_sender/src/broadcast.rs\nM  rh_sender/src/classify.rs\nUU rh_sender/src/lib.rs\nUU rh_sender/src/mock_server.rs\nUU rh_sender/src/sender.rs\nM  rh_sender/src/tests/benchmark.rs\nM  rh_sender/src/tests/maintenance.rs\nM  rh_sender/src/tests/safety.rs\nM  rh_sender/src/types.rs\nM  rh_submit/Cargo.lock",
+    "remote_tracking_contains": []
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-replay-baseline",
+    "head": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "branch": "(detached)",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-taxcache-slot-trace",
+    "head": "b5c03d6aa9cb26ca823a12be9be17269ce890944",
+    "branch": "r20/taxcache-slot-trace",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/taxcache-slot-trace",
+      "origin/r20/taxcache-trace-stackwords"
+    ]
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-taxcache-trace-stackwords",
+    "head": "beb0b45b7980825caa55427ba0be97a6a1416996",
+    "branch": "r20/taxcache-trace-stackwords",
+    "status": "clean",
+    "remote_tracking_contains": [
+      "origin/r20/taxcache-trace-stackwords"
+    ]
+  }
+]

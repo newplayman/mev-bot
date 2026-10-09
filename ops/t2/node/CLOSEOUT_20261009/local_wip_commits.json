@@ -1,0 +1,62 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t016-lprobe-ab",
+    "branch": "r20/rust-lprobe-endpoint-ab",
+    "previous_head": "75db3a0ad1c22758d64a028705fb6c93c62d3aa0",
+    "head": "c24106f11b5b8324e9711a522b169fadd7ae6ce2",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "LOCAL_WIP_CHECKPOINT",
+    "output": "[r20/rust-lprobe-endpoint-ab c24106f1] chore: checkpoint node work before shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 246 insertions(+), 1 deletion(-)\n"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d",
+    "branch": "r20/taxcache-refresh-d",
+    "previous_head": "beb0b45b7980825caa55427ba0be97a6a1416996",
+    "head": "458d28021941128a0400b86b0fb7a77e7556da35",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "LOCAL_WIP_CHECKPOINT",
+    "output": "[r20/taxcache-refresh-d 458d2802] chore: checkpoint node work before shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 651 insertions(+)\n create mode 100644 tools/run_tax_refresh_d.py\n"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-a2",
+    "branch": "r20/taxcache-refresh-d-a2",
+    "previous_head": "beb0b45b7980825caa55427ba0be97a6a1416996",
+    "head": "458d28021941128a0400b86b0fb7a77e7556da35",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "LOCAL_WIP_CHECKPOINT",
+    "output": "[r20/taxcache-refresh-d-a2 458d2802] chore: checkpoint node work before shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 651 insertions(+)\n create mode 100644 tools/run_tax_refresh_d.py\n"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t026-refresh-d-prefx-control",
+    "branch": "r20/t2-node-closeout-t026-refresh-d-prefx-control-20261009",
+    "previous_head": "59368ee993b67fb653971e141f2aac6013335c8d",
+    "head": "50245ac8dcf70130154589017e777a5241acc4d4",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "LOCAL_WIP_CHECKPOINT",
+    "output": "[r20/t2-node-closeout-t026-refresh-d-prefx-control-20261009 50245ac8] chore: checkpoint node work before shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 1 file changed, 204 insertions(+)\n"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-acceptance-agy40",
+    "branch": "r20/t2-node-closeout-t029-acceptance-agy40-20261009",
+    "previous_head": "2bcadb23293ddf5838fee8be54d656e2a3e5be71",
+    "head": "5ef319e6fb2c0af74b24caf24beb7821e052ea44",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "LOCAL_WIP_CHECKPOINT",
+    "output": "[r20/t2-node-closeout-t029-acceptance-agy40-20261009 5ef319e6] chore: checkpoint node work before shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n 2 files changed, 141 insertions(+)\n create mode 100644 artifacts/ops/t2/node/T017-logs/emergency-feed-stop-agy40/STOP_DONE_CN.md\n create mode 100644 artifacts/ops/t2/node/T017-logs/emergency-feed-stop-agy40/stop-evidence.json\n"
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t029-int6-pre-agy2",
+    "branch": "r20/rust-p4-int6-pre-agy2",
+    "previous_head": "618a4fbdb1e65cb0756098b5e576fd164dd5feeb",
+    "head": "061556f15e61dab507d2e8030bcef147bcc955c1",
+    "status": "clean",
+    "push": "NOT_PUSHED",
+    "kind": "UNRESOLVED_MERGE_MARKERS_ARCHIVE_NOT_A_CANDIDATE",
+    "output": "[r20/rust-p4-int6-pre-agy2 061556f1] chore: preserve unresolved int6 merge for shutdown\n Committer: Ben <bendu@Mac-mini.local>\nYour name and email address were configured automatically based\non your username and hostname. Please check that they are accurate.\nYou can suppress this message by setting them explicitly:\n\n    git config --global user.name \"Your Name\"\n    git config --global user.email you@example.com\n\nAfter doing this, you may fix the identity used for this commit with:\n\n    git commit --amend --reset-author\n\n"
+  }
+]

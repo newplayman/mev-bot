@@ -1,0 +1,193 @@
+[
+  {
+    "branch": "r20/rust-int6-q3-ack-20261009",
+    "sha": "d83d8b6451af206b76db93e4da5f0fa6f70e1a1a",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-int6-q3-mock-20261009-0030z",
+    "sha": "c45ebc8e985c2ffca69e416df77f97b3d012add6",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-int6-tax-entry-20261008-180845z",
+    "sha": "516a697aa59d8bf63178d06748d2fabefc1958db",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-int61-t032-final-20261009",
+    "sha": "da242df21c25fa71830171b806fa617927b38014",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-int61-t032-node-20261009",
+    "sha": "40f788fab951d2df972fde2f200addde3bcb59b2",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-lprobe-ab-tls",
+    "sha": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-p4-int4",
+    "sha": "0fc5d5d2e2a819f8b7b88efa66cfa79c4c5507fe",
+    "remote_tracking_contains": [
+      "origin/r20/census-diskdiscipline",
+      "origin/r20/census-nodeonly-gate",
+      "origin/r20/census-nodeonly-gate-attempt2",
+      "origin/r20/census-nodeonly-gate-luna",
+      "origin/r20/census-p4-preclose",
+      "origin/r20/census-t007-activation-luna",
+      "origin/r20/census-t007-luna-closure",
+      "origin/r20/census-t007-preflight",
+      "origin/r20/census-t007-shadowintegration",
+      "origin/r20/census-t007-shadowprep",
+      "origin/r20/census-t007-stage-prepare",
+      "origin/r20/census-t007activateprep",
+      "origin/r20/census-t007nodepacket",
+      "origin/r20/census-t007readybind",
+      "origin/r20/census-t007stageprepare-retry",
+      "origin/r20/census-t007stopidentity",
+      "origin/r20/census-t008-config-luna",
+      "origin/r20/census-t008-current-coverage",
+      "origin/r20/census-t008-current-desert",
+      "origin/r20/census-t008-current-reach",
+      "origin/r20/census-t008-desert-attempt2",
+      "origin/r20/census-t008-restore-current",
+      "origin/r20/census-t008-shadow-current",
+      "origin/r20/census-t008-shadow-retry",
+      "origin/r20/feed-stage0",
+      "origin/r20/feed-stage1",
+      "origin/r20/rust-p4-blockfinal",
+      "origin/r20/rust-p4-int4",
+      "origin/r20/rust-p4-int5",
+      "origin/r20/rust-p4-int5b",
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-p4-int5",
+    "sha": "b56d907503084faf38385ce893b8ceb151789ef3",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5",
+      "origin/r20/rust-p4-int5b",
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-p4-int5-shadow-t018",
+    "sha": "dfbb7b5ed9ceffa5707a10bc894df05893e05de3",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-p4-int5b",
+    "sha": "204974c20bf1009dafe64e42277142f018c8ce74",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5b"
+    ]
+  },
+  {
+    "branch": "r20/rust-p4-int5c",
+    "sha": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-p4-int6-pre",
+    "sha": "2bcadb23293ddf5838fee8be54d656e2a3e5be71",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-p4-int6-pre-agy1",
+    "sha": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-p4-int6-pre-agy2",
+    "sha": "061556f15e61dab507d2e8030bcef147bcc955c1",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-p4-int6-t031-20261008-222514z",
+    "sha": "7212295799e82c098afa77e8daa623efa905bc27",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-p4-send-multi",
+    "sha": "834b5105a45639a9259691e0a6c4735ef7f321c8",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-sender-observation-runner-20261008-202637z",
+    "sha": "752e6d348e5bd6b02720afc123c1381fe6ff34c7",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-sender-observation-summary-20261008-212413z",
+    "sha": "4f9fe87ed82f7e35fcdc041938d3631dab00efbe",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028-compare",
+    "sha": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028-compare-a2",
+    "sha": "7e123500096feb42bcf0c676876a9fb10661f7f9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028-compare-final",
+    "sha": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028-obs-final",
+    "sha": "618a4fbdb1e65cb0756098b5e576fd164dd5feeb",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028-sender-obs",
+    "sha": "0a743b4fa408249318db0f7a686658772be7f79e",
+    "remote_tracking_contains": [
+      "origin/r20/rust-p4-int5c",
+      "origin/r20/rust-p4-send-multi"
+    ]
+  },
+  {
+    "branch": "r20/rust-t028b-final",
+    "sha": "d9ad85a4f6ea571de558c3ca448a3d5493faf190",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028b-rehearse",
+    "sha": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/rust-t028b-rehearse-a2",
+    "sha": "442c038b6a255813ef561b951bc4f0bdd28a6ca9",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/tax-stale44-20261008t171526z",
+    "sha": "79c99277a9add549dc85898b5f39f7bde5eb3e02",
+    "remote_tracking_contains": []
+  },
+  {
+    "branch": "r20/taxcache-refresh-d-luna-final",
+    "sha": "6ff4f6fdcdb5d812999a20152ceb983f1ae5b947",
+    "remote_tracking_contains": []
+  }
+]

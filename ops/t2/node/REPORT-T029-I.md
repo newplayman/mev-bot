@@ -1,0 +1,15 @@
+[DONE] T029-I离线组合候选a1416b36已交；10项目标测试及二级负例抽查通过，不合正式、不部署
+
+候选SHA a1416b36f85861ff4004786885564dda90225914，独占branch r20/rust-p4-int6-review-20261008-214030z。二级实际git log/status/diff核对clean；直接父0f428f3de83f3aa88bc4d030f1a21190b29da29a，祖先a065a539dd647ead2a18944ba685a1d2f0bd9d29→4f9fe87ed82f7e35fcdc041938d3631dab00efbe。5406与5b税测试来源接在4f之后，516未重复引入。正式int6-pre及旧候选未改，T023c未合。
+
+AGY标准gemini-3.8-flash-medium前台40min实际CLI0，未升级执行器。只由三级创建新分支/cherry-pick/测试路径小修/构建与测试；二级做规格、源码与Git抽查、单项负例复跑、报告。相对4f实际仅3测试文件新增1016行（common fixture、税内存回归、e兼容输出参数化），生产差异0；相对formal2bc实际13文件3593增/28删，包含先前TTL/status/live时钟与观察runner/摘要生产候选，不把完整候选泛称零生产变化。
+
+兼容测试新增T026_COMPAT_OUTPUT_DIR明确选择本任务output/cache-compat/，旧硬编码输出目标移除；e输入可选env引用、SHA固定只读。当前显式输出新目录，默认临时目录清理分支本轮未跑；默认路径时间/PID命名+create_dir_all不具有原子排他创建证明，本轮未执行任何旧目录删除。旧兼容产物不作为本轮输出目录。
+
+实际rawlogs：税内存回归2通过、e兼容1通过、formatter5通过、blockedwriter1通过、CLI默认None1通过，共10条（不是10组全套）。三个profile locked check各exit0；限定clippy default与test-mock两项exit0，未live clippy，不泛报全部profile clippy。CLI例只验证观察Option None，广播Option默认None另外源码确认，不冒充完整engine生命周期。二级抽跑test_regression_order_adapter_tax_gate_blocks_stale_memory_passes_fresh：1passed/0failed/1filtered、0.01s、exit0（chunk1eb947），实际旧内存拒绝/新加载通过。
+
+新cache-compat/summary实测当前及计划10/9 01Z均1517有效/0拒绝，1508零/9非零；计划最小TTL余量56999秒。eSHA817363d0ef468637afdb851c3664a1be7f28b0bcc58aa0d813c660c139c0b538匹配旧冻结只读输入。该离线预测不替代未来启动时cache时钟/加载对象预检，也不代表9非零条目可交易。相同池两腿兼容测试仍不是真实套利E2E。
+
+元数据偏差：作者manifest两个local_commit_sha后半段写错，作者报告首行未带标签。二级实际git输出记录到output/PARENT_VERIFIED_GIT.json与PARENT_REVIEW_CN.md，错误字段不采信，原件保留不覆盖。candidateSHA、diff统计和测试数与实际匹配；真实可复审来源以父级核验为准，不用作者PASS文字替代证据。
+
+交付ops/t2/node/T029-integrated-candidate/output/（report/manifest/commands.txt/两范围diff/rawlogs/cache-compat/父核记录）。Shared target实际11869684KiB（manifest generated21:48:30Z，具体du独立时间未记录，不冒充精确测量时刻）<41943040KiB；TMPDIR8996588KiB。无新target、Node/RPC/feed/真实交易或生产启动。Node门NOT_RUN、f1f2 NOT_RUN；默认两个开关OFF，完整候选待主脑复审、集成回放与节点门另排，不可据本报告放行实盘。
