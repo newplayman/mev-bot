@@ -95,11 +95,29 @@ class _Operator:
                     "limits": {"max_attempts_per_event": 1}, "asset": "same-global-pins"}
         self.approval = SimpleNamespace(route="official_rpc", document=document)
         self.prepared = []
+        self.preflights = []
+        self.preflight_gate = None
+        self.preflight_read_count = 0
+        self.prepare_times = []
         self.cancelled = []
         self.dispatched = []
+        self.dispatch_times = []
         self.recoveries = 0
 
-    def prepare(self, event_id, request, executor, signer_loader, due_at_ns, *, chain_tstar_ns):
+    def preflight(self, event_id, request, executor, *, chain_tstar_ns, due_at_ns, candidate_sha256):
+        if self.preflight_gate is not None:
+            for _ in range(3):
+                self.preflight_gate.read()
+                self.preflight_read_count += 1
+        snapshot = SimpleNamespace(event_id=event_id, request=request, executor=executor,
+            due_at_ns=due_at_ns, chain_tstar_ns=chain_tstar_ns, candidate_sha256=candidate_sha256)
+        self.preflights.append(snapshot)
+        return snapshot
+
+    def prepare(self, event_id, request, executor, signer_loader, due_at_ns, *, chain_tstar_ns,
+                preflight, candidate_sha256):
+        assert preflight.event_id == event_id and preflight.candidate_sha256 == candidate_sha256
+        self.prepare_times.append(getattr(self, "test_clock", time.time)())
         prepared = SimpleNamespace(event_id=event_id, request=request, executor=executor,
                                    due_at_ns=due_at_ns, chain_tstar_ns=chain_tstar_ns)
         self.prepared.append(prepared)
@@ -111,6 +129,7 @@ class _Operator:
 
     def dispatch(self, prepared, *, wait_for_receipt, pre_send_check):
         pre_send_check()
+        self.dispatch_times.append(getattr(self, "test_clock", time.time)())
         self.dispatched.append((prepared, wait_for_receipt))
         return {"status": "SUBMITTED_PENDING_RECEIPT", "broadcast": True}
 
@@ -120,7 +139,7 @@ class _Operator:
 
 
 def test_runner_prepares_at_chain_adjusted_lead_and_dispatches_nonblocking(tmp_path):
-    now = [1005.0]
+    now = [1000.0]
     policy, _ = _inputs(tmp_path, now[0])
     source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
     operator = _Operator(tmp_path, policy)
@@ -132,6 +151,15 @@ def test_runner_prepares_at_chain_adjusted_lead_and_dispatches_nonblocking(tmp_p
     try:
         first = runner.tick()
         assert first["status"] == "RUNNING"
+        assert len(operator.preflights) == 1
+        for _ in range(20):
+            if next(iter(runner._scheduled.values())).preflight is not None:
+                break
+            time.sleep(0.005)
+            runner.tick()
+        assert len(operator.prepared) == 0
+        now[0] = 1005.0
+        runner.tick()
         assert len(operator.prepared) == 1
         assert operator.prepared[0].chain_tstar_ns == 1030 * 1_000_000_000
         now[0] = 1030.0
@@ -195,7 +223,7 @@ def test_fresh_position_block_change_preserves_material_candidate_digest(tmp_pat
 
 
 def test_changed_raw_amount_cancels_prepared_without_resigning(tmp_path):
-    now = [1005.0]
+    now = [1000.0]
     policy, _ = _inputs(tmp_path, now[0])
     source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
     operator = _Operator(tmp_path, policy)
@@ -205,6 +233,13 @@ def test_changed_raw_amount_cancels_prepared_without_resigning(tmp_path):
         live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
         wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
     try:
+        runner.tick()
+        for _ in range(20):
+            if next(iter(runner._scheduled.values())).preflight is not None:
+                break
+            time.sleep(0.005)
+            runner.tick()
+        now[0] = 1005.0
         runner.tick()
         assert len(operator.prepared) == 1
         now[0] = 1006.0
@@ -274,7 +309,7 @@ def test_source_pid_is_manifest_pinned_not_a_frozen_observation_pid(tmp_path):
 
 
 def test_source_change_during_dispatch_future_does_not_race_cancel(tmp_path):
-    now = [1005.0]
+    now = [1000.0]
     policy, _ = _inputs(tmp_path, now[0])
     source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
     operator = _Operator(tmp_path, policy)
@@ -284,6 +319,13 @@ def test_source_change_during_dispatch_future_does_not_race_cancel(tmp_path):
         live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
         wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
     try:
+        runner.tick()
+        for _ in range(20):
+            if next(iter(runner._scheduled.values())).preflight is not None:
+                break
+            time.sleep(0.005)
+            runner.tick()
+        now[0] = 1005.0
         runner.tick()
         item = next(iter(runner._scheduled.values()))
         active_dispatch = Future()  # models a route gate wait already owned by core
@@ -297,5 +339,142 @@ def test_source_change_during_dispatch_future_does_not_race_cancel(tmp_path):
         assert not item.terminal
         with pytest.raises(RunnerInputError, match="digest differs"):
             runner._assert_candidate_current(item)
+    finally:
+        runner.close()
+
+
+class _TwoRpsReadGate:
+    def __init__(self):
+        import threading
+        self.lock = threading.Lock()
+        self.next_at = time.monotonic()
+        self.starts = []
+
+    def read(self):
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_at)
+            self.next_at = start + 0.5
+            delay = max(0.0, start - now)
+        if delay:
+            time.sleep(delay)
+        self.starts.append(time.monotonic())
+
+
+def test_three_eoa_preflight_survives_shared_two_rps_reads_and_staggers_sign_due(tmp_path):
+    base = int(time.time())
+    t_star = base + 30
+    predictions = tmp_path / "predictions.jsonl"
+    calls = tmp_path / "calls.jsonl"
+    source_hb = tmp_path / "source.json"
+    adapter_hb = tmp_path / "adapter.jsonl"
+    event_id = f"{MARKET}:{BORROWER}:{t_star}"
+    prediction = {"market": MARKET, "t": base, "S0": 1,
+                  "top": [{"u": BORROWER, "T": t_star, "kind": "oracle_step_S0"}]}
+    params = {"loan_token": USDG, "collateral_token": WSNET, "oracle": ORACLE,
+              "irm": IRM, "lltv": 625000000000000000}
+    request = {"borrower": BORROWER, "seized_assets": 0, "repaid_shares": 123456,
+               "min_profit_usdg": 17, "market_params": params}
+    row = {"event_id": event_id, "market": MARKET, "contract_address": CONTRACT,
+           "chain_id": 4663, "requests": [request], "adapter_built_at": float(base),
+           "position_provenance": {"provenance": "morpho_position_eth_call_blockhash",
+               "block_hash": "0x" + "66" * 32, "block_number": 999,
+               "block_timestamp": float(base)}}
+    predictions.write_text(json.dumps(prediction) + "\n")
+    calls.write_text(json.dumps(row) + "\n")
+    source_hb.write_text(json.dumps({"pid": 24301, "t": float(base)}))
+    adapter_hb.write_text(json.dumps({"heartbeat": "RUNNING", "source_fresh": True,
+                                      "at_ns": base * 1_000_000_000}) + "\n")
+    policy = SourcePolicy(predictions, calls, source_hb, adapter_hb, CONTRACT, 17)
+    e1, e2, e3 = "0x" + "22" * 20, "0x" + "23" * 20, "0x" + "24" * 20
+    plan = [{"executor": e1, "route": "blockrazor", "offset_ms": 0},
+            {"executor": e2, "route": "official_rpc", "offset_ms": 1000},
+            {"executor": e3, "route": "official_rpc", "offset_ms": 2000}]
+    op_official = _Operator(tmp_path, policy)
+    op_br = _Operator(tmp_path, policy)
+    op_br.approval.route = "blockrazor"
+    shared_journal = op_official.journal
+    op_br.journal = shared_journal
+    for op, route_executors in ((op_official, [e1, e2, e3]), (op_br, [e1, e2, e3])):
+        op.approval.document["attempt_plan"] = plan
+        op.approval.document["executors"] = route_executors
+        op.approval.document["limits"]["max_attempts_per_event"] = 3
+        op.approval.document["operator_journal_path"] = str(shared_journal.path.resolve())
+        op.journal = shared_journal
+    gate = _TwoRpsReadGate()
+    op_official.preflight_gate = gate
+    op_br.preflight_gate = gate
+    now = time.time
+    sim_clock = [float(base)]
+    op_br.test_clock = lambda: sim_clock[0]
+    op_official.test_clock = lambda: sim_clock[0]
+    runner = ContinuousRunner(operators_by_route={"blockrazor": op_br, "official_rpc": op_official},
+        signer_loaders={e1: lambda: object(), e2: lambda: object(), e3: lambda: object()},
+        source=T8JsonlCandidateSource(policy, clock=now), journal=shared_journal,
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        live_stop=tmp_path / "LIVE_STOP", policy=RunnerPolicy(max_duration_s=45.0),
+        wall_time_ns=lambda: int(sim_clock[0] * 1e9), sleep=time.sleep)
+    try:
+        runner.tick()
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            runner.tick()
+            if all(item.preflight is not None for item in runner._scheduled.values()):
+                break
+            time.sleep(0.025)
+        assert sum(op.preflight_read_count for op in (op_br, op_official)) == 9
+        assert len(gate.starts) == 9
+        assert all(b - a >= 0.49 for a, b in zip(gate.starts, gate.starts[1:]))
+        assert all(item.preflight is not None for item in runner._scheduled.values()),             "3 read-heavy preflights must finish before their staggered 25s signing windows"
+        # The fake two-rps gate above consumed real wall time; move only the scheduler clock
+        # to the due windows so this remains a fast deterministic test, not a 30-second wait.
+        expected = [t_star - 25, t_star - 24, t_star - 23]
+        for due in expected:
+            sim_clock[0] = float(due)
+            runner.tick()
+        prepared_times = sorted(op_br.prepare_times + op_official.prepare_times)
+        assert len(prepared_times) == 3
+        assert all(abs(actual - due) <= 0.30 for actual, due in zip(prepared_times, expected))
+        for due in [t_star, t_star + 1, t_star + 2]:
+            sim_clock[0] = float(due)
+            runner.tick()
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline and len(op_br.dispatch_times) + len(op_official.dispatch_times) < due - t_star + 1:
+                time.sleep(0.01)
+                runner.tick()
+        dispatch_times = sorted(op_br.dispatch_times + op_official.dispatch_times)
+        assert len(dispatch_times) == 3
+        assert all(abs(actual - due) <= 0.30 for actual, due in
+                   zip(dispatch_times, [t_star, t_star + 1, t_star + 2]))
+    finally:
+        runner.close()
+
+
+def test_material_request_change_after_preflight_never_repreflights_or_signs(tmp_path):
+    now = [1000.0]
+    policy, _ = _inputs(tmp_path, now[0])
+    source = T8JsonlCandidateSource(policy, clock=lambda: now[0])
+    operator = _Operator(tmp_path, policy)
+    runner = ContinuousRunner(operators_by_route={"official_rpc": operator},
+        signer_loaders={EXECUTOR: lambda: object()}, source=source, journal=operator.journal,
+        clock_proof_reader=lambda: {"status": "LEARNED", "clock_offset_ms": 0.0, "uncertainty_ms": 1.0},
+        live_stop=operator.live_stop, policy=RunnerPolicy(max_duration_s=1.0),
+        wall_time_ns=lambda: int(now[0] * 1e9), sleep=lambda _s: None)
+    try:
+        runner.tick()
+        item = next(iter(runner._scheduled.values()))
+        for _ in range(20):
+            if item.preflight is not None:
+                break
+            time.sleep(0.005)
+            runner.tick()
+        assert item.preflight is not None and not operator.prepared
+        now[0] = 1001.0
+        _append_fresh_call(policy, now[0], block_number=1000, block_hash="0x" + "77" * 32,
+                           repaid_shares=123457)
+        runner.tick()
+        assert item.terminal
+        assert len(operator.preflights) == 1
+        assert not operator.prepared and not operator.cancelled
     finally:
         runner.close()

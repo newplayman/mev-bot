@@ -344,6 +344,8 @@ class _Scheduled:
     operator: Any
     signer_loader: Callable[[], Any]
     host_due_ns: int
+    preflight: Any = None
+    preflight_future: Any = None
     prepared: Any = None
     dispatch_future: Any = None
     terminal: bool = False
@@ -369,6 +371,7 @@ class ContinuousRunner:
         self.monotonic, self.wall_time_ns, self.sleep = monotonic, wall_time_ns, sleep
         self._executor_factory = executor_factory
         self._future_pool = None
+        self._preflight_pool = None
         self._reconcile_pool = None
         self._reconcile_future = None
         self._source_lock = threading.RLock()
@@ -540,27 +543,32 @@ class ContinuousRunner:
                 scheduled = self._scheduled[key]
                 if scheduled.terminal:
                     continue
-                if scheduled.prepared is None:
-                    # Refresh raw request and position provenance from the latest adapter row.
-                    scheduled.candidate = candidate
-                    scheduled.host_due_ns = host_due_ns
-                elif (scheduled.candidate.candidate_sha256 != candidate.candidate_sha256
-                      and scheduled.dispatch_future is None):
-                    # Cancel only a known-unsent reservation. If dispatch has entered its
-                    # route pacing wait, leave ownership to the core's adjacent pre-send
-                    # digest guard; cancelling here would race SEND_STARTED/reservation pop.
-                    scheduled.operator.cancel_prepared(scheduled.prepared, "candidate source digest changed")
+                changed = scheduled.candidate.candidate_sha256 != candidate.candidate_sha256
+                if changed and scheduled.dispatch_future is None and (scheduled.prepared is not None or scheduled.preflight is not None or scheduled.preflight_future is not None):
+                    # Read-only preflight snapshots and unsent signatures are both invalidated
+                    # by a material intent change. No second signing attempt is made.
+                    if scheduled.prepared is not None:
+                        scheduled.operator.cancel_prepared(scheduled.prepared, "candidate source digest changed")
                     scheduled.prepared = None
+                    scheduled.preflight = None
                     scheduled.terminal = True
                     self._append("RUNNER_EVENT_SEEN", event_id=candidate.event_id, executor=executor,
                                  route=scheduled.route, offset_ms=scheduled.offset_ms,
                                  status="CANCELLED_SOURCE_CHANGED",
                                  candidate_sha256=candidate.candidate_sha256)
-                elif scheduled.candidate.candidate_sha256 != candidate.candidate_sha256:
-                    # A live dispatch future is responsible for the final no-I/O source
-                    # check after pacing; do not mutate or release its prepared object.
+                elif scheduled.prepared is None and scheduled.preflight is None and scheduled.preflight_future is None:
+                    # Refresh raw request and position provenance before any preflight.
+                    scheduled.candidate = candidate
+                    scheduled.host_due_ns = host_due_ns
+                elif changed and scheduled.dispatch_future is not None:
+                    # Active dispatch owns the final zero-I/O source check after pacing.
                     continue
-                else:
+                elif changed:
+                    continue
+                elif scheduled.prepared is None and scheduled.dispatch_future is None:
+                    # Same economic input with fresh position provenance remains valid.
+                    scheduled.candidate = candidate
+                elif scheduled.prepared is not None:
                     # Keep current validated block provenance while preserving the already
                     # prepared economic request and due time.
                     scheduled.candidate = candidate
@@ -576,6 +584,56 @@ class ContinuousRunner:
                                             for row in self._plan):
             self.source.acknowledge(candidate.event_id)
 
+    def _make_preflight_executor(self):
+        if self._preflight_pool is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self._preflight_pool = ThreadPoolExecutor(max_workers=self.policy.max_outstanding,
+                                                       thread_name_prefix="liq-preflight")
+        return self._preflight_pool
+
+    def _preflight_due(self, now_ns: int, offset_ms: float) -> None:
+        # Read-only RPC and live quote refresh must complete before the fixed 25-second
+        # signer window. A 60-second snapshot TTL plus 25-second signer lead gives 85s;
+        # start at first observation inside that bound, never sign from a stale snapshot.
+        for item in self._scheduled.values():
+            if self._stopped:
+                break
+            if item.terminal or item.preflight is not None or item.preflight_future is not None:
+                continue
+            if item.prepared is not None:
+                continue
+            item.host_due_ns = item.candidate.chain_tstar_ns + int(item.offset_ms * 1_000_000)
+            item.host_due_ns -= int(offset_ms * 1_000_000)
+            lead_ms = (item.host_due_ns - now_ns) / 1_000_000
+            if lead_ms > self.policy.pre_sign_lead_ms + 60_000:
+                continue
+            if now_ns >= item.candidate.expiry_ns:
+                continue
+            check_live_stop(item.operator.live_stop)
+            item.preflight_future = self._make_preflight_executor().submit(
+                item.operator.preflight, item.candidate.event_id, item.candidate.request,
+                item.executor, chain_tstar_ns=item.candidate.chain_tstar_ns,
+                due_at_ns=item.host_due_ns, candidate_sha256=item.candidate.candidate_sha256)
+
+    def _collect_preflights(self) -> None:
+        for key, item in list(self._scheduled.items()):
+            future = item.preflight_future
+            if future is None or not future.done():
+                continue
+            item.preflight_future = None
+            if item.terminal:
+                continue
+            try:
+                item.preflight = future.result()
+            except Exception as exc:
+                item.terminal = True
+                self._seen.add(key)
+                self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                             executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                             status="PREFLIGHT_FAILED", error_type=type(exc).__name__,
+                             candidate_sha256=item.candidate.candidate_sha256)
+                self._record_failure(type(exc).__name__, item.candidate.event_id)
+
     def _prepare_due(self, now_ns: int, offset_ms: float) -> None:
         for key, item in list(self._scheduled.items()):
             if self._stopped:
@@ -588,10 +646,15 @@ class ContinuousRunner:
                              candidate_sha256=item.candidate.candidate_sha256)
                 self._seen.add(key); item.terminal = True
                 continue
-            # Recompute host due using each fresh proof; never derive timing from event_id.
-            item.host_due_ns = item.candidate.chain_tstar_ns + int(item.offset_ms * 1_000_000)
-            item.host_due_ns -= int(offset_ms * 1_000_000)
             lead_ms = (item.host_due_ns - now_ns) / 1_000_000
+            if item.preflight is None:
+                if lead_ms < self.policy.pre_sign_lead_ms - self.policy.pre_sign_tolerance_ms:
+                    self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id, executor=item.executor,
+                                 route=item.route, offset_ms=item.offset_ms, status="PREFLIGHT_WINDOW_MISSED",
+                                 candidate_sha256=item.candidate.candidate_sha256)
+                    self._seen.add(key); item.terminal = True
+                    self._record_failure("preflight_window_missed", item.candidate.event_id)
+                continue
             if lead_ms > self.policy.pre_sign_lead_ms + self.policy.pre_sign_tolerance_ms:
                 continue
             if lead_ms < self.policy.pre_sign_lead_ms - self.policy.pre_sign_tolerance_ms:
@@ -599,9 +662,19 @@ class ContinuousRunner:
                              route=item.route, offset_ms=item.offset_ms, status="MISSED_PRESIGN_WINDOW",
                              candidate_sha256=item.candidate.candidate_sha256)
                 self._seen.add(key); item.terminal = True
+                self._record_failure("missed_presign_window", item.candidate.event_id)
                 continue
             check_live_stop(item.operator.live_stop)
-            # Write-ahead consume marker prevents a crash from signing the same event/EOA twice.
+            # Final source revalidation before core consumes one-time preflight and signs.
+            try:
+                self._assert_candidate_current(item)
+            except Exception as exc:
+                item.terminal = True; self._seen.add(key)
+                self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id,
+                             executor=item.executor, route=item.route, offset_ms=item.offset_ms,
+                             status="CANCELLED_SOURCE_CHANGED", error_type=type(exc).__name__,
+                             candidate_sha256=item.candidate.candidate_sha256)
+                continue
             self._append("RUNNER_EVENT_SEEN", event_id=item.candidate.event_id, executor=item.executor,
                          route=item.route, offset_ms=item.offset_ms, status="PREPARE_STARTED",
                          candidate_sha256=item.candidate.candidate_sha256)
@@ -609,8 +682,11 @@ class ContinuousRunner:
             try:
                 item.prepared = item.operator.prepare(item.candidate.event_id, item.candidate.request,
                     item.executor, item.signer_loader, item.host_due_ns,
-                    chain_tstar_ns=item.candidate.chain_tstar_ns)
+                    chain_tstar_ns=item.candidate.chain_tstar_ns, preflight=item.preflight,
+                    candidate_sha256=item.candidate.candidate_sha256)
+                item.preflight = None
             except Exception as exc:
+                item.preflight = None
                 item.terminal = True
                 self._record_failure(type(exc).__name__, item.candidate.event_id)
 
@@ -756,6 +832,8 @@ class ContinuousRunner:
             for candidate in candidates:
                 self._schedule_candidate(candidate, offset_ms)
             now_ns = self.wall_time_ns()
+            self._preflight_due(now_ns, offset_ms)
+            self._collect_preflights()
             self._prepare_due(now_ns, offset_ms)
             self._dispatch_due(now_ns)
             self._collect_dispatch()
@@ -792,6 +870,9 @@ class ContinuousRunner:
                     "skipped_receipts": self.skipped_receipts, "unknown_receipts": self.unknown_receipts}
 
     def close(self) -> None:
+        if self._preflight_pool is not None:
+            self._preflight_pool.shutdown(wait=True, cancel_futures=False)
+            self._preflight_pool = None
         if self._future_pool is not None:
             self._future_pool.shutdown(wait=True, cancel_futures=False)
             self._future_pool = None
