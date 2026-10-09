@@ -1,0 +1,15 @@
+[DONE] R029 已合入 R018，阶段2执行器已启动；现场采集开始尚待实际PID证据。
+- R018代码合入9c559088，冻结作者c14a4849；feed_recorder.py SHA256 38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27。
+- 根SSH只读实核Ohio metrics SHA 8f73e9ed29029616326d4c7d6a447f9e348e0d3da0af225390020e9e08bddc85，与本地一致；600.02s/5866seq/0gap/0duplicate。
+- 根抽maskedpong及历史raw夹具：2 passed in0.06s；作者16PASS stdout已随修复归档，未重开10min feed验证。
+- 新阶段2 agy gemini-3.8-flash-high，liq/r029-phase2，PID5193/session51451实核存活；准备≤15min、采集1800s、总60min硬截止。
+- 采集只Ohio、全机器单feed、共享锁、四源各≤2rps、recv首见、gzip总≤500MB，4xx停/重连≥60s最多3次；启动时立即notify [STARTED]含Ohio PID与截止。
+- 根21:00:54Z实核Ohio r029目录尚不存在且无相关feed采集进程；只确认执行器启动，不声称现场采集已开始。残留锁PID4104396由worker先核退出再flock覆盖，不删除。
+- R017 a638d4b9交付未接受/未合/daemon未启动：2001块扫描冒充24h完整；静态HF>0直接触发缺TWAP重新出现条件；真实rate .1184 vs作者 .088不符。
+- R017旧账户181个非完整当前库存，partial查询漏报及Infinity需修；原始拒收样本T001/R017-REJECTED-SAMPLE.json，链上24h完整数仍UNKNOWN。
+- 已派同档agy第一次返工20min：liq/r017-onchain-repair，PID5555/session76533；修后交原证据/反例，根验收再启动持续daemon。
+- R028候选90d6ce5c离线作者69PASS/原stdout SHA8ffe8d25c623c3a498c34b2d2fc4ad8dde43b4ca0822ab894af4072d26f7483d；根实核stdout及候选diff。
+- 完整待审diff T001/R028-PENDING-FULL-DIFF.patch，1194行，SHA01f192e4127edb97c962bab0d3dea61dd2cc5d43a72767f4e947b3eb41008256；原报告R028-AUTHOR-REPORT.md。
+- 阶段3当前main只输出offline_prototype，尚非可运行真钱runner；已让luna-medium在原隔离树继续30min接可运行adapter入口，仍只fake，完整新diff待一级审。
+- 阶段2占feed时阶段3不得新连，现场结束确认释放后再接手；未访问私钥、签名或交易，无资金动作。
+- 总证据T001/R029-PARENT-EVIDENCE.json；实际更新 2026-10-09 21:02:37Z，本轮不靠模型常驻监督。

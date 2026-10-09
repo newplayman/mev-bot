@@ -174,3 +174,8 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 | R018-FEED-FIX | agy gemini-3.8-flash-high | 用户指定high/协议默认agy；feed解码与pong离线修复 | liq/r018-feed-fix | 进行中 | child94645/session49967；45min，现场单连接10min |
 | R017-ONCHAIN-FLOW | agy gemini-3.8-flash-medium | 用户flash/协议默认；既有traffic_monitor只读采样参数 | liq/r017-onchain-flow | 进行中 | child94646/session79055；30min实现，daemon待根启动，不宣称持续监控已跑 |
 | R028-E2E | 新codex gpt-6-luna medium | 用户R028资金路径指定luna，直接用例外符合成本规则 | liq/r028-e2e-prototype | 进行中 | /root/r028_e2e_prototype；60min，阶段2依赖R018，阶段3diff待一级审再真钱 |
+
+2026-10-09 21:02:37Z R029接受R018并合9c559088；Ohio真metrics SHA/600.02s/5866seq/0gap根复核，父2PASS。
+| R029-PHASE2 | 新agy gemini-3.8-flash-high | 用户R029明确指定；只读阶段2，按先决依赖R018已接受 | liq/r029-phase2 | 准备/启动中 | PID5193/session51451，60min总/1800s采集；Ohio采样PID尚未产生，STARTED自动notify |
+| R017-REPAIR | 新agy gemini-3.8-flash-medium | 同档首次验收返工，未升级；真coverage/trigger/rps矛盾 | liq/r017-onchain-repair | 返工中 | PID5555/session76533；20min，旧daemon未启动 |
+| R028-LIVE-ADAPTER | luna-medium r028_e2e_prototype | 同一资金路径任务继续；原prototype69PASS但main无运行环 | liq/r028-e2e-prototype | 继续开发 | 30min，真实签发全禁止，新diff待一级审；不占feed |

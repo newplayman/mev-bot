@@ -1,0 +1,205 @@
+{
+  "accounts_provenance": {
+    "error": null,
+    "file_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T5/raw/positions_rh.json",
+    "sha256": "c70a6da7ed10c001ecdae3b75c52314f71c786d7f6c9acbb76d40e10670e074e",
+    "status": "LOADED",
+    "total_accounts": 181
+  },
+  "events_coverage": {
+    "covered_ranges": [
+      [
+        84432666,
+        84434665
+      ],
+      [
+        84434666,
+        84434666
+      ]
+    ],
+    "deduped_events_count": 0,
+    "from_block": 84432666,
+    "full_coverage": true,
+    "pagination_errors": [],
+    "to_block": 84434666,
+    "total_logs_fetched": 0
+  },
+  "flow_verdict": {
+    "degenerate_factors": [],
+    "flow_alert_triggered": true,
+    "hf_delta": 2,
+    "hf_less_than_1_count": 2,
+    "hf_threshold": 0,
+    "is_degenerate": false,
+    "liq_delta": -3,
+    "liq_threshold": 3,
+    "liquidations_24h": 0,
+    "status_code": "FLOW_DETECTED",
+    "total_active_borrowers": 180,
+    "verdict": "FLOW_DETECTED: liquidations_24h=0 (threshold=3, delta=-3), hf_less_than_1_count=2 (threshold=0, delta=2)"
+  },
+  "head_block": 84434666,
+  "head_hash": "0x08b35bec1abaf06d20e24241b8ca6c25a4394ba079615740219d34172cec0620",
+  "onchain_liquidations": {
+    "events_count": 0,
+    "observed_in_window": 0,
+    "window_end_utc": "2026-10-09T20:21:27+00:00",
+    "window_hours": 24,
+    "window_start_utc": "2026-10-08T20:21:27+00:00"
+  },
+  "positions_evaluation": {
+    "active_borrowers": 180,
+    "fee_free_read_evidence": {
+      "gas_cost": 0,
+      "is_state_modifying": false,
+      "method": "eth_call via Multicall3/Morpho"
+    },
+    "hf_inventory_status": "CURRENT",
+    "hf_less_than_1_count": 2,
+    "hf_less_than_1_positions": [
+      {
+        "borrow_shares": 573130,
+        "collateral": 1381167328,
+        "debt_assets": 1,
+        "health_factor": 0.0,
+        "health_ratio": Infinity,
+        "max_borrow_assets": 0,
+        "user": "0x316731DCED1da84A57686C7541b60DA76e150b7C"
+      },
+      {
+        "borrow_shares": 1522308,
+        "collateral": 2216998581,
+        "debt_assets": 2,
+        "health_factor": 0.0,
+        "health_ratio": Infinity,
+        "max_borrow_assets": 0,
+        "user": "0xB852E17f4b73954aE0FDBaD84Fa69693cd3fC968"
+      }
+    ],
+    "market_params": {
+      "collateral_token": "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",
+      "irm": "0x2bd3d5965b26b51814ac95127b2b80dd6ccc0fa1",
+      "lltv": 625000000000000000,
+      "loan_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "oracle": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+      "total_borrow_assets": 824110870034,
+      "total_supply_assets": 1053783587833
+    },
+    "oracle_address": "0xcde9599059f8ae6d6b9f33a0af7877827ec75f16",
+    "oracle_price_raw": "807286073891430609553000000",
+    "status": "VALID",
+    "top_risk_positions": [
+      {
+        "borrow_shares": 573130,
+        "collateral": 1381167328,
+        "debt_assets": 1,
+        "health_factor": 0.0,
+        "health_ratio": Infinity,
+        "max_borrow_assets": 0,
+        "user": "0x316731DCED1da84A57686C7541b60DA76e150b7C"
+      },
+      {
+        "borrow_shares": 1522308,
+        "collateral": 2216998581,
+        "debt_assets": 2,
+        "health_factor": 0.0,
+        "health_ratio": Infinity,
+        "max_borrow_assets": 0,
+        "user": "0xB852E17f4b73954aE0FDBaD84Fa69693cd3fC968"
+      },
+      {
+        "borrow_shares": 896069368005377,
+        "collateral": 1978118866833642356,
+        "debt_assets": 945713070,
+        "health_factor": 1.05536,
+        "health_ratio": 0.947544,
+        "max_borrow_assets": 998067383,
+        "user": "0x31a16c9d3A30334CA002dA04F38ee9688EcFA40a"
+      },
+      {
+        "borrow_shares": 40096697418824,
+        "collateral": 89308280332898040,
+        "debt_assets": 42318120,
+        "health_factor": 1.064812,
+        "health_ratio": 0.939133,
+        "max_borrow_assets": 45060831,
+        "user": "0x221E395aD317Aa8CBa51C15fE6721FFB6C01d10C"
+      },
+      {
+        "borrow_shares": 2187111227090,
+        "collateral": 4908369245054609,
+        "debt_assets": 2308281,
+        "health_factor": 1.072892,
+        "health_ratio": 0.93206,
+        "max_borrow_assets": 2476536,
+        "user": "0xf31Fd28AE652e995F2e5d3AcC58d281518072a93"
+      },
+      {
+        "borrow_shares": 279755832596927,
+        "collateral": 632780203780713984,
+        "debt_assets": 295254762,
+        "health_factor": 1.081343,
+        "health_ratio": 0.924776,
+        "max_borrow_assets": 319271653,
+        "user": "0xD6A1AAd516ef6CA10654dd3dB032696051EC611B"
+      },
+      {
+        "borrow_shares": 38990799831277,
+        "collateral": 88504516480874712,
+        "debt_assets": 41150954,
+        "health_factor": 1.085158,
+        "health_ratio": 0.921525,
+        "max_borrow_assets": 44655289,
+        "user": "0x68236E5032c51022fc73D607Ff5B81b969A95de1"
+      },
+      {
+        "borrow_shares": 1814305868198227,
+        "collateral": 4120759031817118144,
+        "debt_assets": 1914821367,
+        "health_factor": 1.085816,
+        "health_ratio": 0.920966,
+        "max_borrow_assets": 2079144612,
+        "user": "0xB32842F73c26ad9837F2E4bc7871e0d8e6dB80f5"
+      },
+      {
+        "borrow_shares": 10887759115194,
+        "collateral": 24892204931834584,
+        "debt_assets": 11490959,
+        "health_factor": 1.092986,
+        "health_ratio": 0.914925,
+        "max_borrow_assets": 12559456,
+        "user": "0xE1E50421ee8f1fC7231E8B5788eE8d27B3c8Fd0f"
+      },
+      {
+        "borrow_shares": 1771407062931231,
+        "collateral": 4079887241158014980,
+        "debt_assets": 1869545899,
+        "health_factor": 1.101082,
+        "health_ratio": 0.908198,
+        "max_borrow_assets": 2058522595,
+        "user": "0x9901D56fB10977DeEd32d23134d5A6Db67A03683"
+      }
+    ],
+    "total_accounts_checked": 181,
+    "utilization": 0.7820494450181191,
+    "utilization_pct": "78.20%"
+  },
+  "reorg_check": {
+    "checked": false,
+    "reason": "no previous checkpoint",
+    "reorg_detected": false
+  },
+  "rpc_metrics": {
+    "effective_mean_rps": 0.1184,
+    "max_configured_rps": 0.1,
+    "total_requests": 6
+  },
+  "snapshot_utc": "2026-10-09T20:21:27+00:00",
+  "target_market": {
+    "chain_id": 4663,
+    "id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+    "isolation_rule": "STRICT_EXACT_EQUALITY_NO_PREFIX",
+    "protocol": "Morpho Blue",
+    "symbol": "wsNET/USDG"
+  }
+}

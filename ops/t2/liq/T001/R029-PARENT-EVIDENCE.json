@@ -1,0 +1,39 @@
+{
+  "R018": {
+    "merged": "9c559088",
+    "candidate": "c14a4849",
+    "source_sha256": "38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+    "ohio_metrics_sha256": "8f73e9ed29029616326d4c7d6a447f9e348e0d3da0af225390020e9e08bddc85",
+    "duration_seconds": 600.02,
+    "unique_seq": 5866,
+    "gaps": 0,
+    "duplicate": 0,
+    "parent_tests": "2 passed in 0.06s"
+  },
+  "R017": {
+    "candidate": "a638d4b9",
+    "accepted": false,
+    "daemon_started": false,
+    "sample_sha256": "0c887e6c028c476a974c85d19bb2e3f7cde2872195599682594d8a0dac4d3055",
+    "observed_scan_blocks": 2001,
+    "observed_rpc_rate": 0.1184,
+    "author_claim_rpc_rate": 0.088,
+    "repair_pid": 5555,
+    "session_id": 76533
+  },
+  "R028": {
+    "candidate": "90d6ce5c07512e2901120232648cd7194eda2393",
+    "author_tests": "69 passed in 2.55s",
+    "funds_entrypoint": "offline_prototype only",
+    "new_live_adapter_work": "r028_e2e_prototype followup active; no true signing/broadcast",
+    "patch_lines": 1194,
+    "patch_sha256": "01f192e4127edb97c962bab0d3dea61dd2cc5d43a72767f4e947b3eb41008256"
+  },
+  "R029_PHASE2": {
+    "agy_pid": 5193,
+    "session_id": 51451,
+    "model_requested": "gemini-3.8-flash-high",
+    "sampling_started": false,
+    "latest_ohio_check": "r029-phase2 dir absent; shared lock contains exited R018 PID 4104396; no matching feed process"
+  }
+}

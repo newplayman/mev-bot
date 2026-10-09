@@ -1,0 +1,1194 @@
+diff --git a/ops/t2/liq/T001/R028-POOL-SELECTION.md b/ops/t2/liq/T001/R028-POOL-SELECTION.md
+new file mode 100644
+index 00000000..c08569be
+--- /dev/null
++++ b/ops/t2/liq/T001/R028-POOL-SELECTION.md
+@@ -0,0 +1,7 @@
++# R028 池候选选择证据
++
++初始目标候选为 Uniswap V3 WETH/USDG 0.01% 池 `0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca`。`reports/audit8/NON_ATOMIC_DETECTION.json` 将其列为真实日志统计 rank 1，`swap_count=100162`；同资产的 0.05% 池 `0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a` 为 `swap_count=8766`，差 `91396` 笔，前者计数为后者 `11.43x`。输入 SHA256：`cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900`。
++
++协议事件 topic 在 `tools/pool_registry.py` 和 `tools/m1_quote_pipeline.py` 中均登记为 Uniswap V3 Swap：`0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67`，源文件 SHA256 `5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738`。独立逐条解析历史只读文件 `reports/m0_real_capture/m1-live/segment_000000.jsonl`：93 条 topic 匹配日志中，目标池 71 条、0.05% 池 7 条，差 64 条；该单段 SHA256 `c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df`。
++
++这只支持把目标池作为 R028 阶段2的初始候选，不证明当前 30 分钟窗口的频率仍最高，也不证明任何交易的因果 backrun。阶段2必须用新 feed/RPC 精确哈希交叉证据重算；若当前样本排名不同，则按实际排名更新。没有证据映射的 feed seq、block、我方交易位置或同池竞争者留作 UNKNOWN。
+diff --git a/scripts/liq_wsnet/r028_funds_path.py b/scripts/liq_wsnet/r028_funds_path.py
+new file mode 100644
+index 00000000..4d61bf31
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_funds_path.py
+@@ -0,0 +1,332 @@
++#!/usr/bin/env python3
++"""R028 offline-only funds-path prototype. No key loading or network transport."""
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++import re
++import fcntl
++from dataclasses import dataclass
++from decimal import Decimal
++from pathlib import Path
++from typing import Iterable
++
++SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
++SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
++
++
++class GateError(RuntimeError):
++    pass
++
++
++def choose_target_pool(evidence: Iterable[dict]) -> dict:
++    """Choose only among evidence rows with authentic count/address/topic provenance."""
++    valid = []
++    for row in evidence:
++        address = row.get("pool_address", "")
++        if (isinstance(address, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", address)
++                and row.get("pair") == "WETH/USDG" and row.get("swap_topic", "").lower() == SWAP_TOPIC
++                and type(row.get("swap_count")) is int and row["swap_count"] > 0
++                and type(row.get("sample_topic_count")) is int and row["sample_topic_count"] > 0
++                and row.get("source_sha256") and row.get("sample_sha256") and row.get("source_path")):
++            valid.append(row)
++    if not valid:
++        raise GateError("pool target UNKNOWN: no address/topic/count evidence")
++    return max(valid, key=lambda row: row["swap_count"])
++
++
++def build_pool_evidence(report_path: Path, topic_registry_path: Path, sample_capture_path: Path) -> list[dict]:
++    report_path, topic_registry_path, sample_capture_path = map(Path, (report_path, topic_registry_path, sample_capture_path))
++    report_raw = report_path.read_bytes()
++    topic_raw = topic_registry_path.read_bytes()
++    sample_raw = sample_capture_path.read_bytes()
++    report = json.loads(report_raw)
++    if report.get("lp_top20_fees_and_lvr", {}).get("status") != "COMPUTED_FROM_AUTHENTIC_LOGS":
++        raise GateError("pool frequency report lacks authentic-log status")
++    if SWAP_TOPIC.encode() not in topic_raw.lower():
++        raise GateError("Swap topic absent from registry source")
++    pools = report["lp_top20_fees_and_lvr"].get("ranked_top20_pools", [])
++    allowed = {str(row.get("pool_address", "")).lower(): row for row in pools
++               if row.get("pair") == "WETH/USDG" and type(row.get("swap_count")) is int}
++    topic_hits = {}
++    for line in sample_raw.splitlines():
++        if not line:
++            continue
++        frame = json.loads(line)
++        payload = frame.get("payload_json") or {}
++        result = payload.get("result") if isinstance(payload, dict) else None
++        if not isinstance(result, list):
++            continue
++        for log in result:
++            if (isinstance(log, dict) and isinstance(log.get("topics"), list) and log["topics"]
++                    and str(log["topics"][0]).lower() == SWAP_TOPIC):
++                address = str(log.get("address", "")).lower()
++                topic_hits[address] = topic_hits.get(address, 0) + 1
++    return [{"pool_address": address, "pair": "WETH/USDG", "swap_count": row["swap_count"],
++             "swap_topic": SWAP_TOPIC, "sample_topic_count": topic_hits.get(address, 0),
++             "source_path": str(report_path), "source_sha256": hashlib.sha256(report_raw).hexdigest(),
++             "topic_source_path": str(topic_registry_path),
++             "topic_source_sha256": hashlib.sha256(topic_raw).hexdigest(),
++             "sample_path": str(sample_capture_path), "sample_sha256": hashlib.sha256(sample_raw).hexdigest()}
++            for address, row in allowed.items() if topic_hits.get(address, 0) > 0]
++
++
++@dataclass(frozen=True)
++class SeqBlockEvidence:
++    seq: int
++    block: int
++    source: str
++    tx_hash: str | None = None
++
++
++class SeqBlockMapper:
++    """Use only observed exact pairs; never assume one feed sequence per block."""
++    def __init__(self, pairs: Iterable[SeqBlockEvidence]):
++        self.pairs = {p.seq: p for p in pairs}
++        self.block_to_seqs: dict[int, list[int]] = {}
++        for p in self.pairs.values():
++            self.block_to_seqs.setdefault(p.block, []).append(p.seq)
++
++    def map(self, seq: int) -> int:
++        if seq not in self.pairs:
++            raise GateError("sequence-to-block mapping UNKNOWN")
++        return self.pairs[seq].block
++
++
++def recv_to_send_ns(recv_ns: int, decision_ns: int, sign_ns: int, send_ns: int) -> dict:
++    if not (recv_ns <= decision_ns <= sign_ns <= send_ns):
++        raise GateError("monotonic timing order invalid")
++    return {"recv_to_decision_ns": decision_ns - recv_ns,
++            "decision_to_sign_ns": sign_ns - decision_ns,
++            "sign_to_send_ns": send_ns - sign_ns,
++            "recv_to_send_ns": send_ns - recv_ns}
++
++
++def plan_routes(*, eira_warm: bool, blockrazor_warm: bool, br_last_send_ns: int | None,
++                now_ns: int, route_budget_ok: bool) -> tuple[str, ...]:
++    if not route_budget_ok:
++        raise GateError("budget or cumulative ledger UNKNOWN/over limit")
++    if not eira_warm:
++        raise GateError("EIRA socket is not warm")
++    if not blockrazor_warm:
++        raise GateError("BlockRazor socket is not warm")
++    if br_last_send_ns is not None and now_ns - br_last_send_ns < 6_000_000_000:
++        return ("eira_az3",)
++    return ("eira_az3", "blockrazor_us")
++
++
++class AppendOnlyJournal:
++    """Durable audit facts only; does not accept signed bytes or credentials."""
++    ALLOWED = {"RUN_PREFLIGHT", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
++               "SETTLED", "COMPETITOR", "STOP"}
++
++    def __init__(self, path: Path, run_id: str):
++        if not SAFE_ID.fullmatch(run_id):
++            raise GateError("unsafe run id")
++        self.path, self.run_id = Path(path), run_id
++        self.path.parent.mkdir(parents=True, exist_ok=True)
++        flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
++        try:
++            self.fd = os.open(self.path, flags, 0o600)
++            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            self._validate_existing()
++        except GateError:
++            if getattr(self, "fd", None) is not None:
++                os.close(self.fd)
++                self.fd = None
++            raise
++        except Exception:
++            if getattr(self, "fd", None) is not None:
++                os.close(self.fd)
++                self.fd = None
++            raise GateError("journal cannot be opened exclusively and safely") from None
++        os.fsync(self.fd)
++        dfd = os.open(self.path.parent, os.O_RDONLY)
++        try:
++            os.fsync(dfd)
++        finally:
++            os.close(dfd)
++
++    def _validate_existing(self):
++        unresolved = set()
++        try:
++            os.lseek(self.fd, 0, os.SEEK_SET)
++            data = bytearray()
++            while True:
++                chunk = os.read(self.fd, 1024 * 1024)
++                if not chunk:
++                    break
++                data.extend(chunk)
++            records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
++            for row in records:
++                key = (row["run_id"], row["nonce"])
++                if row["status"] == "SETTLED":
++                    unresolved.discard(key)
++                elif row["status"] in {"PENDING", "UNKNOWN", "CANONICAL_WINNER"}:
++                    unresolved.add(key)
++        except Exception:
++            raise GateError("journal malformed; manual reconciliation required") from None
++        finally:
++            os.lseek(self.fd, 0, os.SEEK_END)
++        if unresolved:
++            raise GateError("journal has unresolved nonce/reservation; manual reconciliation required")
++
++    def append(self, status: str, *, nonce: int, route: str = "*", tx_hash: str = "",
++               spend_usd: str = "0", errorclass: str = "", **fields):
++        if status not in self.ALLOWED:
++            raise GateError("journal status not allowed")
++        if any(k.lower() in {"raw", "raw_tx", "signature", "private_key", "token", "authorization"}
++               for k in fields):
++            raise GateError("sensitive journal field rejected")
++        row = {"run_id": self.run_id, "status": status, "nonce": nonce, "route": route,
++               "tx_hash": tx_hash, "spend_usd": str(spend_usd), "errorclass": errorclass, **fields}
++        try:
++            payload = (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
++            view = memoryview(payload)
++            while view:
++                view = view[os.write(self.fd, view):]
++            os.fsync(self.fd)
++        except Exception:
++            raise GateError("journal durable flush failed; fail closed") from None
++
++    def close(self):
++        if self.fd is not None:
++            fcntl.flock(self.fd, fcntl.LOCK_UN)
++            os.close(self.fd)
++            self.fd = None
++
++
++def campaign_budget(prior_settled: Decimal, prior_unknown_reserve: Decimal,
++                    today_spend: Decimal, new_reserve: Decimal) -> None:
++    if min(prior_settled, prior_unknown_reserve, today_spend, new_reserve) < 0:
++        raise GateError("invalid budget ledger")
++    if prior_unknown_reserve > 0:
++        raise GateError("prior UNKNOWN reservation requires manual reconciliation")
++    if today_spend + new_reserve > Decimal("1"):
++        raise GateError("daily gas budget exceeds USD 1")
++    if prior_settled + today_spend + new_reserve > Decimal("3"):
++        raise GateError("cumulative budget through 2026-10-16 exceeds USD 3")
++
++
++class PairLedgerMachine:
++    """Offline reducer for mocked route outcomes; intentionally has no signer/transport."""
++    def __init__(self, journal: AppendOnlyJournal):
++        self.journal = journal
++
++    def apply_mock_outcomes(self, nonce: int, route_hashes: dict[str, str], outcomes: dict[str, str],
++                            spend_usd: str = "0") -> str:
++        routes = tuple(route_hashes)
++        if not routes or set(routes) != set(outcomes):
++            raise GateError("mock outcome routes and hashes must match")
++        if any(not re.fullmatch(r"0x[0-9a-fA-F]{64}", h) for h in route_hashes.values()):
++            raise GateError("transaction hash schema invalid")
++        if len(set(route_hashes.values())) != 1:
++            raise GateError("paired routes must share one signed transaction hash")
++        tx_hash = next(iter(route_hashes.values()))
++        # This durable marker models the mandatory flush before any route send.
++        self.journal.append("PENDING", nonce=nonce, route="*", tx_hash=tx_hash,
++                            worst_reserve_usd=str(spend_usd))
++        for route in routes:
++            outcome = outcomes[route]
++            if outcome not in {"ACK", "UNKNOWN", "CANONICAL", "LOSS_ACK"}:
++                raise GateError("mock route outcome schema invalid")
++            self.journal.append("ROUTE_RESULT", nonce=nonce, route=route, tx_hash=tx_hash,
++                                result=outcome, spend_usd=spend_usd if outcome == "CANONICAL" else "0",
++                                errorclass="timeout" if outcome == "UNKNOWN" else "")
++        canonical = [route for route, value in outcomes.items() if value == "CANONICAL"]
++        if len(canonical) > 1:
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="multiple_canonical_receipts")
++            return "UNKNOWN"
++        if any(value == "UNKNOWN" for value in outcomes.values()):
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="route_outcome_unknown")
++            if canonical:
++                self.journal.append("CANONICAL_WINNER", nonce=nonce, route=canonical[0], tx_hash=tx_hash)
++            return "UNKNOWN"
++        if len(canonical) != 1:
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="canonical_winner_missing")
++            return "UNKNOWN"
++        self.journal.append("CANONICAL_WINNER", nonce=nonce, route=canonical[0], tx_hash=tx_hash)
++        self.journal.append("SETTLED", nonce=nonce, route="*", tx_hash=tx_hash, spend_usd=spend_usd)
++        return "SETTLED"
++
++
++def next_nonce_after(nonce: int, pair_status: str) -> int:
++    if pair_status != "SETTLED":
++        raise GateError("unsettled nonce cannot advance")
++    return nonce + 1
++
++
++def qualify_competitor(trigger_seq: int, observed: list[dict]) -> dict:
++    later = [x for x in observed if type(x.get("seq")) is int and x["seq"] > trigger_seq
++             and x.get("pool_touch") is True]
++    if not later:
++        raise GateError("same-pool competitor missing; outcome UNKNOWN")
++    first = min(later, key=lambda x: x["seq"])
++    return {"competitor_seq": first["seq"], "delta_seq": first["seq"] - trigger_seq,
++            "causal_claim": "proxy_only"}
++
++
++def sequence_for_transaction(tx_hash: str, feed_records: Iterable[dict]) -> int:
++    matches = set()
++    for row in feed_records:
++        for tx in row.get("transactions") or []:
++            if str(tx.get("tx_hash", "")).lower() == tx_hash.lower():
++                seq = row.get("sequence")
++                if type(seq) is int and seq > 0:
++                    matches.add(seq)
++    if len(matches) != 1:
++        raise GateError("transaction-to-feed-sequence mapping UNKNOWN or ambiguous")
++    return next(iter(matches))
++
++
++def trigger_from_swap_log(log: dict, pool_address: str, feed_records: Iterable[dict]) -> dict:
++    tx_hash = str(log.get("transactionHash", "")).lower()
++    topics = log.get("topics")
++    if (str(log.get("address", "")).lower() != pool_address.lower()
++            or not isinstance(topics, list) or not topics
++            or str(topics[0]).lower() != SWAP_TOPIC
++            or not re.fullmatch(r"0x[0-9a-f]{64}", tx_hash)):
++        raise GateError("trigger swap log lacks pool/address/topic/hash evidence")
++    return {"trigger_seq": sequence_for_transaction(tx_hash, feed_records), "trigger_tx_hash": tx_hash,
++            "pool_address": pool_address.lower(), "topic0": SWAP_TOPIC,
++            "claim": "pool_swap_trigger_proxy"}
++
++
++def block_position(block: dict, tx_hash: str) -> dict:
++    txs = block.get("transactions")
++    if not isinstance(txs, list):
++        raise GateError("block transactions unavailable")
++    matches = [(idx, tx) for idx, tx in enumerate(txs)
++               if isinstance(tx, dict) and str(tx.get("hash", "")).lower() == tx_hash.lower()]
++    if len(matches) != 1:
++        raise GateError("transaction block position missing or ambiguous")
++    idx, tx = matches[0]
++    tx_index = tx.get("transactionIndex")
++    try:
++        canonical_index = int(tx_index, 16) if isinstance(tx_index, str) else int(tx_index)
++    except (TypeError, ValueError):
++        raise GateError("transactionIndex unavailable") from None
++    if canonical_index != idx:
++        raise GateError("transactionIndex disagrees with block ordering")
++    return {"block_number": int(block["number"], 16), "block_hash": block["hash"].lower(),
++            "transaction_index": canonical_index}
++
++
++def sequence_delta(trigger_seq: int, our_seq: int) -> int:
++    if min(trigger_seq, our_seq) <= 0:
++        raise GateError("sequence delta requires positive observed values")
++    return our_seq - trigger_seq
++
++
++def main() -> int:
++    print(json.dumps({"mode": "offline_prototype", "network": False, "key_read": False,
++                      "signing": False, "broadcast": False, "pool_target": "requires evidence"}))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/liq_wsnet/r028_phase2.py b/scripts/liq_wsnet/r028_phase2.py
+new file mode 100644
+index 00000000..f5967d90
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_phase2.py
+@@ -0,0 +1,259 @@
++#!/usr/bin/env python3
++"""R028 gated single-feed/RPC capture launcher. Live capture is opt-in and fail-closed."""
++from __future__ import annotations
++
++import argparse
++import fcntl
++import hashlib
++import json
++import os
++import re
++import shutil
++import socket
++import subprocess
++import sys
++import time
++from datetime import datetime, timezone
++from pathlib import Path
++
++FEED_HOST = "feed.mainnet.chain.robinhood.com"
++LOCK_PATH = Path("/home/ubuntu/ohio_research/liq-feed.lock")
++ROOT = Path(__file__).resolve().parents[2]
++
++
++def contains_feed_4xx(text: str) -> bool:
++    return bool(re.search(r"\b(?:HTTP/1\.[01]\s+)?4\d\d\b|http_4xx=True", text))
++
++
++def tree_bytes(path: Path) -> int:
++    total = 0
++    for root, _, files in os.walk(path):
++        for name in files:
++            try:
++                total += (Path(root) / name).stat().st_size
++            except OSError:
++                pass
++    return total
++
++
++def connection_has_feed_peer(ss_output: str, ips: set[str]) -> bool:
++    for line in ss_output.splitlines():
++        fields = line.split()
++        if len(fields) >= 5:
++            peer = fields[4].rsplit(":", 1)[0].strip("[]")
++            if peer in ips:
++                return True
++    return False
++
++
++def hash_outputs(out_dir: Path) -> tuple[list[dict], int]:
++    rows, total = [], 0
++    for root, _, files in os.walk(out_dir):
++        for name in sorted(files):
++            path = Path(root) / name
++            if path.name == "capture-manifest.json":
++                continue
++            digest = hashlib.sha256()
++            size = 0
++            with path.open("rb") as f:
++                while chunk := f.read(1024 * 1024):
++                    size += len(chunk)
++                    digest.update(chunk)
++            rows.append({"path": str(path.relative_to(out_dir)), "bytes": size, "sha256": digest.hexdigest()})
++            total += size
++    return rows, total
++
++
++def notify_feed_4xx(run_id: str) -> None:
++    notify = Path(os.environ.get(
++        "T2_NOTIFY", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t2tools/bin/t2-notify"))
++    if not notify.is_file():
++        return
++    payload = json.dumps({"type": "alert", "cwd": str(ROOT),
++                          "msg": f"[ALERT] feed 4xx [ESCALATE] R028 stopped immediately; run_id={run_id}"})
++    subprocess.run([str(notify), payload], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
++
++
++def _read_gate(path: Path, role: str) -> dict:
++    try:
++        doc = json.loads(path.read_text(encoding="utf-8"))
++    except Exception:
++        raise RuntimeError(f"{role} manifest unreadable") from None
++    if not isinstance(doc, dict):
++        raise RuntimeError(f"{role} manifest malformed")
++    return doc
++
++
++def validate_gates(phase1: dict, r018: dict) -> None:
++    if phase1.get("status") != "PASS" or not re.fullmatch(r"[0-9a-f]{64}", str(phase1.get("accepted_sha256", ""))):
++        raise RuntimeError("phase1 acceptance missing; no capture started")
++    if (r018.get("status") != "EXITED" or r018.get("ten_min_pass") is not True
++            or type(r018.get("validation_duration_seconds")) not in (int, float)
++            or r018.get("validation_duration_seconds", 0) < 600
++            or r018.get("feed_processes") != 0
++            or r018.get("feed_connections") != 0 or r018.get("tests_status") != "PASS"
++            or not re.fullmatch(r"[0-9a-f]{64}", str(r018.get("accepted_sha256", "")))):
++        raise RuntimeError("R018 exit/SHA/tests/zero-connection gate missing; no capture started")
++    source_path = Path(str(r018.get("source_path", "")))
++    if not source_path.is_file():
++        raise RuntimeError("R018 source file missing; no capture started")
++    digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
++    if digest != r018.get("accepted_sha256"):
++        raise RuntimeError("R018 source SHA mismatch; no capture started")
++    test_path = Path(str(r018.get("tests_stdout_path", "")))
++    if not test_path.is_file():
++        raise RuntimeError("R018 test stdout missing; no capture started")
++    test_digest = hashlib.sha256(test_path.read_bytes()).hexdigest()
++    if (test_digest != r018.get("tests_stdout_sha256")
++            or not re.search(rb"\bpassed\b|\bOK\b", test_path.read_bytes(), re.IGNORECASE)):
++        raise RuntimeError("R018 test stdout SHA/result mismatch; no capture started")
++
++
++def assert_no_existing_feed_connection() -> None:
++    ips = {x[4][0] for x in socket.getaddrinfo(FEED_HOST, 443, type=socket.SOCK_STREAM)}
++    if not shutil.which("ss"):
++        raise RuntimeError("ss unavailable; cannot exclude existing feed connection")
++    result = subprocess.run(["ss", "-Htn", "state", "established"], check=False,
++                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
++    if result.returncode != 0:
++        raise RuntimeError("ss connection inventory failed")
++    if connection_has_feed_peer(result.stdout, ips):
++        raise RuntimeError("existing feed connection detected; no capture started")
++
++
++def run_capture(run_id: str, out_dir: Path) -> int:
++    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", run_id):
++        raise RuntimeError("run id must be UTC YYYYMMDDTHHMMSSZ")
++    if out_dir.exists():
++        raise RuntimeError("output directory exists; refusing overwrite")
++    out_dir.mkdir(parents=True, mode=0o700)
++    usage = shutil.disk_usage(out_dir.parent)
++    if usage.total and usage.used / usage.total >= 0.90:
++        raise RuntimeError("Ohio output filesystem at or above 90% used")
++    raw_dir = out_dir / "feed_raw"
++    summary = out_dir / "feed_summary.jsonl"
++    mapping = out_dir / "feed_mapping.json"
++    rpc_raw = out_dir / "rpc_raw"
++    rpc_raw.mkdir(mode=0o700)
++    feed_log = out_dir / "feed.stdout.log"
++    rpc_log = out_dir / "rpc.stdout.log"
++    feed_cmd = [sys.executable, str(ROOT / "tools" / "r028_feed_capture.py"),
++                "--raw-dir", str(raw_dir), "--summary-file", str(summary),
++                "--mapping-report", str(mapping), "--duration-seconds", "1800"]
++    rpc_cmd = [sys.executable, str(ROOT / "tools" / "onchain_research" / "r028_rpc_capture.py"),
++               "--main-file", "/home/ubuntu/rh/secrets.env",
++               "--shadow-file", "/home/ubuntu/rh/rh_shadow_secrets.env",
++               "--alchemy-file", "/home/ubuntu/rh/secrets/rpc_bench.env",
++               "--raw-dir", str(rpc_raw), "--duration-seconds", "1800"]
++    start = datetime.now(timezone.utc).isoformat()
++    with feed_log.open("x", encoding="utf-8") as ffeed, rpc_log.open("x", encoding="utf-8") as frpc:
++        rpc = subprocess.Popen(rpc_cmd, cwd=ROOT, stdout=frpc, stderr=subprocess.STDOUT,
++                               start_new_session=True)
++        feed = subprocess.Popen(feed_cmd, cwd=ROOT, stdout=ffeed, stderr=subprocess.STDOUT,
++                                start_new_session=True)
++        capture_deadline = time.monotonic() + 1800.0
++        feed_stop_sent = False
++        cap_hit = False
++        status4xx = False
++        while feed.poll() is None or rpc.poll() is None:
++            if time.monotonic() >= capture_deadline and feed.poll() is None and not feed_stop_sent:
++                os.killpg(feed.pid, 2)
++                feed_stop_sent = True
++            if tree_bytes(out_dir) > 450 * 1024 * 1024:
++                cap_hit = True
++                if feed.poll() is None:
++                    os.killpg(feed.pid, 2)
++                if rpc.poll() is None:
++                    os.killpg(rpc.pid, 15)
++                break
++            if feed.poll() is not None:
++                try:
++                    status4xx = contains_feed_4xx(feed_log.read_text(encoding="utf-8", errors="replace"))
++                except OSError:
++                    status4xx = False
++                if status4xx and rpc.poll() is None:
++                    os.killpg(rpc.pid, 15)
++            time.sleep(1.0)
++        feed_rc = feed.wait()
++    feed_text = feed_log.read_text(encoding="utf-8", errors="replace")
++    status4xx = status4xx or contains_feed_4xx(feed_text) or feed_rc == 2
++    if status4xx and rpc.poll() is None:
++        os.killpg(rpc.pid, 15)
++    rpc_rc = rpc.wait()
++    alignment_path = out_dir / "feed_rpc_alignment.json"
++    alignment_rc = 1
++    required_rpc = [rpc_raw / f"{source}.jsonl" for source in
++                    ("official", "chainstack_main", "chainstack_shadow", "alchemy")]
++    if summary.exists() and all(p.exists() for p in required_rpc):
++        alignment_cmd = [sys.executable, str(ROOT / "tools" / "r028_align_feed_rpc.py"),
++                         "--feed-summary", str(summary), "--rpc-raw-dir", str(rpc_raw),
++                         "--output", str(alignment_path)]
++        aligned = subprocess.run(alignment_cmd, cwd=ROOT, stdout=subprocess.PIPE,
++                                 stderr=subprocess.DEVNULL, text=True, check=False)
++        alignment_rc = aligned.returncode
++    file_manifest, total_bytes = hash_outputs(out_dir)
++    summary_doc = {"run_id": run_id, "started_utc": start, "ended_utc": datetime.now(timezone.utc).isoformat(),
++                   "feed_exit": feed_rc, "rpc_exit": rpc_rc,
++                   "feed_4xx_detected": status4xx,
++                   "uncompressed_output_bytes": tree_bytes(out_dir),
++                   "output_cap_bytes": 500 * 1024 * 1024,
++                   "output_cap_hit": cap_hit,
++                   "artifact_total_bytes_before_manifest": total_bytes,
++                   "artifact_files": file_manifest,
++                   "feed_summary_sha256": hashlib.sha256(summary.read_bytes()).hexdigest() if summary.exists() else None,
++                   "rpc_summary_sha256": hashlib.sha256((rpc_raw / "summary.json").read_bytes()).hexdigest()
++                       if (rpc_raw / "summary.json").exists() else None,
++                   "alignment_sha256": hashlib.sha256(alignment_path.read_bytes()).hexdigest()
++                       if alignment_path.exists() else None,
++                   "alignment_exit": alignment_rc,
++                   "capture_result": ("STOP_4XX" if status4xx else
++                                      "STOP_OUTPUT_CAP" if cap_hit else
++                                      "COLLECTED_REQUIRES_OFFLINE_RECONCILIATION")}
++    (out_dir / "capture-manifest.json").write_text(json.dumps(summary_doc, indent=2) + "\n", encoding="utf-8")
++    if status4xx:
++        notify_feed_4xx(run_id)
++    return 2 if status4xx or cap_hit else (0 if feed_rc == 0 and rpc_rc == 0 else 1)
++
++
++def main() -> int:
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--phase1-manifest", type=Path, required=True)
++    parser.add_argument("--r018-manifest", type=Path, required=True)
++    parser.add_argument("--run-id", required=True)
++    parser.add_argument("--out-dir", type=Path, required=True)
++    parser.add_argument("--start-capture", action="store_true")
++    args = parser.parse_args()
++    if not args.start_capture:
++        print(json.dumps({"status": "READY_CHECK_ONLY", "network": False, "feed_connection": False,
++                          "requires": ["phase1 PASS manifest", "R018 exited + tests PASS + zero connections",
++                                       "explicit --start-capture", "shared Ohio feed lock"]}))
++        return 0
++    validate_gates(_read_gate(args.phase1_manifest, "phase1"), _read_gate(args.r018_manifest, "R018"))
++    out_dir = args.out_dir.resolve()
++    expected_parent = Path("/home/ubuntu/ohio_research/liq-r028-e2e").resolve()
++    if out_dir.parent != expected_parent or not out_dir.name.startswith("run-"):
++        raise RuntimeError("output path outside authorized task directory")
++    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
++    fd = os.open(LOCK_PATH, os.O_CREAT | os.O_RDWR, 0o600)
++    try:
++        try:
++            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except BlockingIOError:
++            raise RuntimeError("shared feed lock held; no capture started") from None
++        assert_no_existing_feed_connection()
++        print(json.dumps({"status": "GATES_PASS", "feed_lock": "held", "existing_feed_connections": 0}), flush=True)
++        if out_dir.name != f"run-{args.run_id}":
++            raise RuntimeError("output folder name must match run id")
++        return run_capture(args.run_id, out_dir)
++    finally:
++        fcntl.flock(fd, fcntl.LOCK_UN)
++        os.close(fd)
++
++
++if __name__ == "__main__":
++    try:
++        raise SystemExit(main())
++    except Exception as exc:
++        # Deliberately report only a safe class, never exception contents (URLs may carry credentials).
++        print(json.dumps({"status": "STOP", "error_class": type(exc).__name__, "detail": "gate or capture failed closed"}), file=sys.stderr)
++        raise SystemExit(2)
+diff --git a/tests/test_r028_funds_path.py b/tests/test_r028_funds_path.py
+new file mode 100644
+index 00000000..d794b0e9
+--- /dev/null
++++ b/tests/test_r028_funds_path.py
+@@ -0,0 +1,165 @@
++import json
++from decimal import Decimal
++
++import pytest
++
++from scripts.liq_wsnet.r028_funds_path import (
++    AppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
++    build_pool_evidence, campaign_budget, choose_target_pool, plan_routes, qualify_competitor,
++    recv_to_send_ns, sequence_delta, sequence_for_transaction, trigger_from_swap_log,
++    block_position, next_nonce_after, SWAP_TOPIC,
++)
++
++
++def test_selects_highest_observed_weth_usdg_swap_pool_with_address_topic_and_hash():
++    base = {"pair": "WETH/USDG", "swap_topic": SWAP_TOPIC,
++            "source_sha256": "a" * 64, "sample_sha256": "b" * 64, "sample_topic_count": 1,
++            "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json"}
++    rows = [dict(base, pool_address="0x" + "1" * 40, swap_count=100),
++            dict(base, pool_address="0x" + "2" * 40, swap_count=200)]
++    assert choose_target_pool(rows)["pool_address"] == "0x" + "2" * 40
++    with pytest.raises(GateError, match="UNKNOWN"):
++        choose_target_pool([dict(base, pool_address="unknown", swap_count=999)])
++
++
++def test_authentic_readonly_evidence_selects_highest_pool_and_topic_hit():
++    from pathlib import Path
++    root = Path(__file__).resolve().parents[1]
++    evidence = build_pool_evidence(root / "reports/audit8/NON_ATOMIC_DETECTION.json",
++                                   root / "tools/pool_registry.py",
++                                   root / "reports/m0_real_capture/m1-live/segment_000000.jsonl")
++    chosen = choose_target_pool(evidence)
++    assert chosen["pool_address"] == "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
++    assert chosen["swap_count"] == 100162 and chosen["sample_topic_count"] == 71
++
++
++def test_sequence_block_mapping_uses_observed_pairs_and_allows_many_sequences_per_block():
++    mapper = SeqBlockMapper([SeqBlockEvidence(101, 10, "matched_tx"),
++                             SeqBlockEvidence(105, 10, "matched_tx"),
++                             SeqBlockEvidence(109, 11, "matched_tx")])
++    assert mapper.map(105) == 10
++    assert sorted(mapper.block_to_seqs[10]) == [101, 105]
++    with pytest.raises(GateError, match="UNKNOWN"):
++        mapper.map(106)
++
++
++@pytest.mark.parametrize("eira,br", [(False, True), (True, False)])
++def test_unwarmed_socket_stops_without_route_plan(eira, br):
++    with pytest.raises(GateError, match="warm"):
++        plan_routes(eira_warm=eira, blockrazor_warm=br, br_last_send_ns=None,
++                    now_ns=9_000_000_000, route_budget_ok=True)
++
++
++def test_br_throttle_sends_eira_only_before_six_seconds_then_both():
++    args = dict(eira_warm=True, blockrazor_warm=True, now_ns=10_000_000_000,
++                route_budget_ok=True)
++    assert plan_routes(**args, br_last_send_ns=4_000_000_001) == ("eira_az3",)
++    assert plan_routes(**args, br_last_send_ns=4_000_000_000) == ("eira_az3", "blockrazor_us")
++
++
++def test_budget_rejects_daily_cap_unknown_reserve_and_total_cap():
++    with pytest.raises(GateError, match="UNKNOWN"):
++        campaign_budget(Decimal("0.1"), Decimal("0.001"), Decimal("0"), Decimal("0.1"))
++    with pytest.raises(GateError, match="daily"):
++        campaign_budget(Decimal("0"), Decimal("0"), Decimal("0.9"), Decimal("0.11"))
++    with pytest.raises(GateError, match="cumulative"):
++        campaign_budget(Decimal("2.95"), Decimal("0"), Decimal("0"), Decimal("0.06"))
++
++
++def test_journal_is_append_only_and_refuses_unsettled_nonce_and_sensitive_fields(tmp_path):
++    path = tmp_path / "ledger.jsonl"
++    journal = AppendOnlyJournal(path, "unit-run")
++    with pytest.raises(GateError, match="exclusively"):
++        AppendOnlyJournal(path, "concurrent-run")
++    journal.append("PENDING", nonce=7, route="*", tx_hash="0x" + "a" * 64, worst_reserve_usd="0.02")
++    journal.close()
++    first = path.read_bytes()
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "next-run")
++    assert path.read_bytes() == first
++    fresh = AppendOnlyJournal(tmp_path / "fresh.jsonl", "safe-run")
++    with pytest.raises(GateError, match="sensitive"):
++        fresh.append("PENDING", nonce=1, raw_tx="secret")
++    fresh.close()
++
++
++def test_unknown_reconciliation_preserves_hash_and_nonce_until_settled(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    j = AppendOnlyJournal(path, "run-a")
++    txhash = "0x" + "b" * 64
++    j.append("PENDING", nonce=4, tx_hash=txhash, worst_reserve_usd="0.01")
++    j.append("UNKNOWN", nonce=4, route="eira_az3", tx_hash=txhash, errorclass="timeout")
++    j.close()
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "run-b")
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert [(row["nonce"], row["tx_hash"]) for row in rows] == [(4, txhash), (4, txhash)]
++
++
++def test_journal_new_run_does_not_hide_prior_winner_and_spend(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    j = AppendOnlyJournal(path, "first")
++    j.append("CANONICAL_WINNER", nonce=2, route="eira_az3", tx_hash="0x" + "c" * 64)
++    j.append("SETTLED", nonce=2, route="*", tx_hash="0x" + "c" * 64, spend_usd="0.018")
++    j.close()
++    reopened = AppendOnlyJournal(path, "second")
++    reopened.append("RUN_PREFLIGHT", nonce=3, prior_ledger_sha256="a" * 64)
++    reopened.close()
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert rows[0]["run_id"] == "first" and rows[1]["spend_usd"] == "0.018"
++
++
++def test_two_pair_mock_preserves_first_winner_and_second_unknown_hash(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    journal = AppendOnlyJournal(path, "two-pairs")
++    machine = PairLedgerMachine(journal)
++    h1, h2 = "0x" + "d" * 64, "0x" + "e" * 64
++    assert machine.apply_mock_outcomes(10, {"eira_az3": h1, "blockrazor_us": h1},
++                                       {"eira_az3": "CANONICAL", "blockrazor_us": "LOSS_ACK"}, "0.01") == "SETTLED"
++    assert machine.apply_mock_outcomes(11, {"eira_az3": h2, "blockrazor_us": h2},
++                                       {"eira_az3": "UNKNOWN", "blockrazor_us": "CANONICAL"}, "0.02") == "UNKNOWN"
++    assert next_nonce_after(10, "SETTLED") == 11
++    with pytest.raises(GateError, match="unsettled"):
++        next_nonce_after(11, "UNKNOWN")
++    journal.close()
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert any(row["nonce"] == 10 and row["status"] == "CANONICAL_WINNER" for row in rows)
++    assert any(row["nonce"] == 10 and row["status"] == "SETTLED" and row["spend_usd"] == "0.01" for row in rows)
++    assert any(row["nonce"] == 11 and row["status"] == "UNKNOWN" and row["tx_hash"] == h2 for row in rows)
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "new-run")
++
++
++def test_competitor_is_first_later_same_pool_proxy_only():
++    got = qualify_competitor(20, [{"seq": 23, "pool_touch": True},
++                                  {"seq": 21, "pool_touch": False},
++                                  {"seq": 24, "pool_touch": True}])
++    assert got == {"competitor_seq": 23, "delta_seq": 3, "causal_claim": "proxy_only"}
++    with pytest.raises(GateError, match="missing"):
++        qualify_competitor(20, [{"seq": 21, "pool_touch": False}])
++
++
++def test_trigger_tx_sequence_and_our_block_position_require_evidence():
++    txh = "0x" + "f" * 64
++    feeds = [{"sequence": 33, "transactions": [{"tx_hash": txh}]}]
++    log = {"address": "0x" + "1" * 40, "topics": [SWAP_TOPIC], "transactionHash": txh}
++    trigger = trigger_from_swap_log(log, "0x" + "1" * 40, feeds)
++    assert trigger["trigger_seq"] == 33
++    assert sequence_delta(33, 38) == 5
++    block = {"number": "0x10", "hash": "0x" + "a" * 64,
++             "transactions": [{"hash": "0x" + "2" * 64, "transactionIndex": "0x0"},
++                             {"hash": txh, "transactionIndex": "0x1"}]}
++    assert block_position(block, txh)["transaction_index"] == 1
++    with pytest.raises(GateError, match="UNKNOWN"):
++        sequence_for_transaction("0x" + "9" * 64, feeds)
++    with pytest.raises(GateError, match="disagrees"):
++        block_position({"number": "0x10", "hash": "0x" + "a" * 64,
++                        "transactions": [{"hash": txh, "transactionIndex": "0x1"}]}, txh)
++
++
++def test_timing_requires_monotonic_order_and_reports_components():
++    got = recv_to_send_ns(100, 150, 170, 230)
++    assert got == {"recv_to_decision_ns": 50, "decision_to_sign_ns": 20,
++                   "sign_to_send_ns": 60, "recv_to_send_ns": 130}
++    with pytest.raises(GateError, match="order"):
++        recv_to_send_ns(100, 150, 120, 230)
+diff --git a/tests/test_r028_phase2.py b/tests/test_r028_phase2.py
+new file mode 100644
+index 00000000..c4208935
+--- /dev/null
++++ b/tests/test_r028_phase2.py
+@@ -0,0 +1,124 @@
++import json
++import hashlib
++
++from scripts.liq_wsnet.r028_phase2 import contains_feed_4xx, connection_has_feed_peer, validate_gates
++from tools.onchain_research.r028_rpc_capture import _full_block_rpc
++
++
++def test_phase2_requires_phase1_and_r018_clean_exit_manifests(tmp_path):
++    good_sha = "a" * 64
++    source = tmp_path / "r018.py"
++    source.write_text("# approved R018 source\n")
++    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    test_output = tmp_path / "r018-tests.stdout"
++    test_output.write_text("20 passed in 0.03s\n")
++    test_sha = hashlib.sha256(test_output.read_bytes()).hexdigest()
++    validate_gates({"status": "PASS", "accepted_sha256": good_sha},
++                   {"status": "EXITED", "ten_min_pass": True, "validation_duration_seconds": 600,
++                    "feed_processes": 0, "feed_connections": 0, "tests_status": "PASS",
++                    "accepted_sha256": source_sha, "source_path": str(source),
++                    "tests_stdout_path": str(test_output), "tests_stdout_sha256": test_sha})
++    for bad in ({"status": "PENDING"}, {"status": "PASS", "accepted_sha256": "bad"}):
++        try:
++            validate_gates(bad, {})
++        except RuntimeError as exc:
++            assert "phase1" in str(exc)
++        else:
++            raise AssertionError("phase1 fail-open")
++    try:
++        validate_gates({"status": "PASS", "accepted_sha256": good_sha},
++                       {"status": "EXITED", "ten_min_pass": True, "validation_duration_seconds": 600,
++                        "feed_processes": 1, "feed_connections": 0, "tests_status": "PASS",
++                        "accepted_sha256": source_sha, "source_path": str(source),
++                        "tests_stdout_path": str(test_output), "tests_stdout_sha256": test_sha})
++    except RuntimeError as exc:
++        assert "R018" in str(exc)
++    else:
++        raise AssertionError("R018 process fail-open")
++
++
++def test_feed_http_4xx_detection_is_status_driven():
++    assert contains_feed_4xx("WebSocket upgrade rejected: HTTP/1.1 403 forbidden")
++    assert contains_feed_4xx("request failed status 429")
++    assert not contains_feed_4xx("HTTP/1.1 101 Switching Protocols")
++    assert not contains_feed_4xx("socket closed after 60 seconds")
++
++
++def test_ss_check_reads_peer_column_for_v4_and_v6():
++    assert connection_has_feed_peer("ESTAB 0 0 10.0.0.2:40000 192.0.2.8:443 users:(\"x\",pid=1)", {"192.0.2.8"})
++    assert connection_has_feed_peer("ESTAB 0 0 [::1]:40000 [2001:db8::8]:443", {"2001:db8::8"})
++    assert not connection_has_feed_peer("ESTAB 0 0 192.0.2.8:443 10.0.0.2:40000", {"192.0.2.8"})
++
++
++def test_rpc_capture_uses_one_r010_rpc_call_but_requests_full_block_transactions():
++    class Provider:
++        pass
++    seen = {}
++    def original(self, method, params, deadline, stop=lambda: False):
++        seen.update(method=method, params=params)
++        return {"ok": True}
++    old_rpc = _full_block_rpc.__globals__["_rpc"]
++    try:
++        _full_block_rpc.__globals__["_rpc"] = original
++        provider = Provider()
++        result = _full_block_rpc(provider, "eth_getBlockByNumber", ["0x10", False], 99)
++    finally:
++        _full_block_rpc.__globals__["_rpc"] = old_rpc
++    assert result == {"ok": True}
++    assert seen == {"method": "eth_getBlockByNumber", "params": ["0x10", True]}
++
++
++def test_feed_recorder_preserves_raw_capture_instead_of_r009_rm_compression(tmp_path):
++    from tools.r028_feed_capture import PreserveRawRecorder
++    raw = tmp_path / "feed.raw"
++    raw.write_text("owned test evidence")
++    PreserveRawRecorder(raw_dir=tmp_path / "raw", summary_path=tmp_path / "summary.jsonl").compress_file_zstd(raw)
++    assert raw.read_text() == "owned test evidence"
++    assert not raw.with_suffix(".raw.zst").exists()
++
++
++def test_analyzer_keeps_low_sample_count_degenerate_and_no_claimed_lead(tmp_path):
++    from tools.r028_align_feed_rpc import analyze
++    feed = tmp_path / "feed.jsonl"
++    feed.write_text(json.dumps({"sequence": 500, "first_arrival_monotonic_ns": 1_000_000_000,
++                                "transactions": [{"tx_hash": "0x" + "a" * 64}]}) + "\n")
++    rpc = tmp_path / "rpc"
++    rpc.mkdir()
++    for source in ("official", "chainstack_main", "chainstack_shadow", "alchemy"):
++        (rpc / f"{source}.jsonl").write_text("")
++    result = analyze(feed, rpc)
++    assert result["status"] == "DEGENERATE"
++    assert result["verified_exact_tx_seq_block_samples"] == 0
++    assert result["seq_minus_block_offset_blocks"]["p50"] is None
++
++
++def test_analyzer_quantifies_exact_seq_block_offsets_and_sampling_phase(tmp_path):
++    from tools.r028_align_feed_rpc import analyze
++    feed = tmp_path / "feed.jsonl"
++    rpc = tmp_path / "rpc"
++    rpc.mkdir()
++    feed_rows = []
++    by_source = {s: [] for s in ("official", "chainstack_main", "chainstack_shadow", "alchemy")}
++    for height in range(100, 200):
++        txh = "0x" + f"{height:064x}"
++        recv_s = 10_000.0 + height
++        feed_rows.append({"sequence": height + 10, "first_arrival_monotonic_ns": int(recv_s * 1e9),
++                          "transactions": [{"tx_hash": txh}]})
++        for source in by_source:
++            common = {"method": "eth_getBlockByNumber", "params": [hex(height), True],
++                      "http_status": 200, "valid_jsonrpc": True}
++            by_source[source].append(dict(common, result=None, result_is_null=True,
++                                          end_mono=recv_s - 1.0, start_mono=recv_s - 1.1))
++            block = {"number": hex(height), "hash": "0x" + f"{height:064x}",
++                     "transactions": [{"hash": txh, "transactionIndex": "0x0"}]}
++            by_source[source].append(dict(common, result=block, result_is_null=False,
++                                          end_mono=recv_s - 0.1, start_mono=recv_s - 0.2))
++    feed.write_text("".join(json.dumps(row) + "\n" for row in feed_rows))
++    for source, rows in by_source.items():
++        (rpc / f"{source}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
++    result = analyze(feed, rpc)
++    assert result["status"] == "SAMPLED"
++    assert result["verified_exact_tx_seq_block_samples"] == 100
++    assert result["seq_minus_block_offset_blocks"]["p50"] == 10
++    assert result["feed_minus_rpc_first_seen_ms_by_source"]["official"]["p50"] == 100.0
++    assert abs(result["quantized_sample_phase_interval_ms_by_source"]["official"]["p50"] - 900.0) < 1e-6
+diff --git a/tools/onchain_research/r028_rpc_capture.py b/tools/onchain_research/r028_rpc_capture.py
+new file mode 100644
+index 00000000..fcfbe7aa
+--- /dev/null
++++ b/tools/onchain_research/r028_rpc_capture.py
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++"""R028 adapter: reuse R010 gates/rate limit while retaining block transactions for exact joins."""
++from __future__ import annotations
++
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(ROOT))
++from tools.onchain_research import r010_rpc_compare as r010
++
++_rpc = r010.Provider.rpc
++
++
++def _full_block_rpc(self, method, params, deadline, stop=lambda: False):
++    if method == "eth_getBlockByNumber" and len(params) == 2:
++        params = [params[0], True]
++    return _rpc(self, method, params, deadline, stop)
++
++
++r010.Provider.rpc = _full_block_rpc
++
++if __name__ == "__main__":
++    r010.main()
+diff --git a/tools/r028_align_feed_rpc.py b/tools/r028_align_feed_rpc.py
+new file mode 100644
+index 00000000..224e1f3d
+--- /dev/null
++++ b/tools/r028_align_feed_rpc.py
+@@ -0,0 +1,152 @@
++#!/usr/bin/env python3
++"""Offline R028 alignment of exact feed transaction hashes to four RPC block observations."""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import math
++import statistics
++from pathlib import Path
++
++SOURCES = ("official", "chainstack_main", "chainstack_shadow", "alchemy")
++
++
++def pct(values, q):
++    xs = sorted(values)
++    if not xs:
++        return None
++    pos = (len(xs) - 1) * q
++    low, high = math.floor(pos), math.ceil(pos)
++    return xs[low] + (xs[high] - xs[low]) * (pos - low)
++
++
++def load_jsonl(path):
++    with Path(path).open(encoding="utf-8") as f:
++        for line in f:
++            if line.strip():
++                yield json.loads(line)
++
++
++def analyze(feed_summary: Path, rpc_raw: Path) -> dict:
++    feeds = list(load_jsonl(feed_summary))
++    source_blocks = {}
++    source_obs = {}
++    for source in SOURCES:
++        rows = list(load_jsonl(rpc_raw / f"{source}.jsonl"))
++        by_height = {}
++        event_rows = {}
++        for row in rows:
++            if row.get("method") != "eth_getBlockByNumber":
++                continue
++            params = row.get("params") or []
++            try:
++                height = int(params[0], 16)
++            except (IndexError, TypeError, ValueError):
++                continue
++            result = row.get("result")
++            if isinstance(result, dict) and result.get("hash"):
++                try:
++                    if int(result.get("number", ""), 16) != height or not isinstance(result.get("transactions"), list):
++                        continue
++                except (TypeError, ValueError):
++                    continue
++                by_height[height] = result
++                event_rows.setdefault(height, []).append({"end": row.get("end_mono"), "start": row.get("start_mono"), "null": False})
++            elif row.get("http_status") == 200 and row.get("result_is_null"):
++                event_rows.setdefault(height, []).append({"end": row.get("end_mono"), "start": row.get("start_mono"), "null": True})
++        source_blocks[source] = by_height
++        source_obs[source] = event_rows
++
++    feed_tx = {}
++    bad_seq = 0
++    for row in feeds:
++        seq = row.get("sequence")
++        try:
++            seq = int(seq)
++            recv_ns = int(row["first_arrival_monotonic_ns"])
++        except (KeyError, TypeError, ValueError):
++            bad_seq += 1
++            continue
++        if seq <= 0:
++            bad_seq += 1
++            continue
++        for tx in row.get("transactions") or []:
++            txh = str(tx.get("tx_hash", "")).lower()
++            if txh.startswith("0x") and len(txh) == 66:
++                feed_tx.setdefault(txh, []).append({"seq": seq, "recv_ns": recv_ns})
++
++    joined = []
++    for source in SOURCES:
++        for height, block in source_blocks[source].items():
++            txs = block.get("transactions") or []
++            if not txs or not isinstance(txs[0], dict):
++                continue
++            for tx in txs:
++                txh = str(tx.get("hash", "")).lower()
++                if txh in feed_tx:
++                    for f in feed_tx[txh]:
++                        joined.append({"seq": f["seq"], "block": height, "recv_ns": f["recv_ns"],
++                                       "tx_hash": txh, "source": source, "block_hash": block["hash"].lower()})
++    # Retain only exact sequence/block pairs corroborated by at least two RPC sources
++    # and requiring one consistent block hash. Multiple seqs per block are allowed.
++    by_pair = {}
++    for item in joined:
++        by_pair.setdefault((item["seq"], item["block"], item["tx_hash"]), []).append(item)
++    verified = []
++    for key, group in by_pair.items():
++        sources = {x["source"] for x in group}
++        hashes = {x["block_hash"] for x in group}
++        if len(sources) >= 2 and len(hashes) == 1:
++            verified.append(group[0] | {"sources": sorted(sources)})
++
++    offsets = [x["seq"] - x["block"] for x in verified]
++    latency = {s: [] for s in SOURCES}
++    phase = {s: [] for s in SOURCES}
++    censored = {s: 0 for s in SOURCES}
++    for item in verified:
++        for source in SOURCES:
++            matches = [x for x in joined if x["seq"] == item["seq"] and x["block"] == item["block"]
++                       and x["tx_hash"] == item["tx_hash"] and x["source"] == source]
++            if not matches:
++                continue
++            feed_ms = item["recv_ns"] / 1e6
++            obs = source_obs[source].get(item["block"], [])
++            success = next((r for r in obs if not r["null"] and r["end"] is not None), None)
++            if success is None:
++                continue
++            # positive means this RPC source's first returned block was before feed receive.
++            latency[source].append(feed_ms - success["end"] * 1000)
++            prior_nulls = [r for r in obs if r["null"] and r["end"] is not None and r["end"] <= success["end"]]
++            if prior_nulls:
++                phase[source].append((success["end"] - prior_nulls[-1]["end"]) * 1000)
++            else:
++                censored[source] += 1
++
++    return {
++        "schema": "r028-feed-rpc-alignment/1",
++        "feed_records": len(feeds), "unusable_sequence_records": bad_seq,
++        "verified_exact_tx_seq_block_samples": len(verified),
++        "status": "DEGENERATE" if len(verified) < 100 else "SAMPLED",
++        "degenerate_excluded_from_total_judgment": len(verified) < 100,
++        "seq_minus_block_offset_blocks": {"n": len(offsets), "min": min(offsets) if offsets else None,
++            "p50": pct(offsets, .5), "p90": pct(offsets, .9), "p99": pct(offsets, .99), "max": max(offsets) if offsets else None},
++        "feed_minus_rpc_first_seen_ms_by_source": {s: {"n": len(v), "p50": pct(v, .5), "p90": pct(v, .9), "p99": pct(v, .99)} for s, v in latency.items()},
++        "quantized_sample_phase_interval_ms_by_source": {s: {"n": len(v), "p50": pct(v, .5), "p90": pct(v, .9), "p99": pct(v, .99), "left_censored": censored[s]} for s, v in phase.items()},
++        "interpretation": "Latency is feed receive minus first RPC response completion on the same host clock; RPC response time bounds sampling and is not pure network latency.",
++    }
++
++
++def main():
++    p = argparse.ArgumentParser()
++    p.add_argument("--feed-summary", type=Path, required=True)
++    p.add_argument("--rpc-raw-dir", type=Path, required=True)
++    p.add_argument("--output", type=Path, required=True)
++    a = p.parse_args()
++    result = analyze(a.feed_summary, a.rpc_raw_dir)
++    a.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
++    print(json.dumps(result, separators=(",", ":")))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/r028_feed_capture.py b/tools/r028_feed_capture.py
+new file mode 100644
+index 00000000..86a82327
+--- /dev/null
++++ b/tools/r028_feed_capture.py
+@@ -0,0 +1,83 @@
++#!/usr/bin/env python3
++"""Timed R028 feed recorder preserving raw frames; no deletion/compression side effects."""
++from __future__ import annotations
++
++import argparse
++import re
++import sys
++import time
++from pathlib import Path
++
++import tools.feed_recorder as fr
++
++
++class PreserveRawRecorder(fr.FeedRecorder):
++    def compress_file_zstd(self, file_path: Path):
++        # R009 found the upstream --rm behavior deleted this run's raw source.
++        # Keep the owned raw evidence intact; launcher enforces a 500 MiB total cap.
++        return None
++
++
++def run(raw_dir: Path, summary: Path, mapping: Path, duration: int) -> int:
++    recorder = PreserveRawRecorder(raw_dir, summary)
++    client = None
++    count = 0
++    seen_4xx = False
++    started = time.monotonic()
++    retries = 0
++    print("R028 feed capture start; raw preservation enabled", flush=True)
++    try:
++        while time.monotonic() - started < duration:
++            client = fr.FeedWebSocketClient()
++            try:
++                headers = client.connect()
++                print(f"feed connected; attempt={retries + 1}; negotiated_header_names={sorted(headers)}", flush=True)
++                while time.monotonic() - started < duration:
++                    frame = client.read_frame()
++                    if not frame:
++                        raise ConnectionError("feed closed")
++                    opcode, payload = frame
++                    if opcode in (1, 2):
++                        recorder.record_frame(payload)
++                        count += 1
++                break
++            except KeyboardInterrupt:
++                raise
++            except Exception as exc:
++                message = str(exc)
++                seen_4xx = bool(re.search(r"\b(?:HTTP/1\.[01]\s+)?4\d\d\b", message))
++                print(f"feed attempt stopped; error_class={type(exc).__name__}; http_4xx={seen_4xx}", file=sys.stderr, flush=True)
++                client.close()
++                if seen_4xx or retries >= 3 or time.monotonic() - started + 60 >= duration:
++                    break
++                retries += 1
++                time.sleep(60.0)
++    except KeyboardInterrupt:
++        print("R028 feed capture interrupted", flush=True)
++    except Exception as exc:
++        message = str(exc)
++        seen_4xx = bool(re.search(r"\b(?:HTTP/1\.[01]\s+)?4\d\d\b", message))
++        print(f"feed capture stopped; error_class={type(exc).__name__}; http_4xx={seen_4xx}", file=sys.stderr, flush=True)
++    finally:
++        recorder.close()
++        if client is not None:
++            client.close()
++        report = fr.correlate_feed_with_l2_blocks(summary, output_report_path=mapping)
++        print(f"feed frames={count}; mapping_samples={report['verified_sample_count']}; mapping_status={report['status']}", flush=True)
++    return 2 if seen_4xx else 0
++
++
++def main():
++    p = argparse.ArgumentParser()
++    p.add_argument("--raw-dir", type=Path, required=True)
++    p.add_argument("--summary-file", type=Path, required=True)
++    p.add_argument("--mapping-report", type=Path, required=True)
++    p.add_argument("--duration-seconds", type=int, default=1800)
++    a = p.parse_args()
++    if not 1 <= a.duration_seconds <= 1800:
++        raise SystemExit("duration out of bounds")
++    return run(a.raw_dir, a.summary_file, a.mapping_report, a.duration_seconds)
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
