@@ -1550,6 +1550,56 @@ def read_health_status(health_file: Path, p4_marker: Path, root_path: str = "/")
 # 8. Dynamic Verdict Assembler (Zero Hardcoded Sentences)
 # ==============================================================================
 
+def _durable_complete_span(footers: List[Dict[str, Any]], valid_start_epoch: Optional[float]) -> Tuple[float, bool]:
+    """Return the fsynced complete-footer window and whether its chain is continuous."""
+    if not footers or valid_start_epoch is None:
+        return 0.0, False
+    previous: Optional[Dict[str, Any]] = None
+    previous_durability_epoch: Optional[float] = None
+    for footer in footers:
+        if footer.get("status") != "COMPLETE" or footer.get("fsync_completed") is not True:
+            return 0.0, False
+        try:
+            number = int(footer["block_number"])
+            block_hash = str(footer["block_hash"]).lower()
+            parent_hash = str(footer["parent_hash"]).lower()
+            durability_epoch = float(footer["durability_epoch"])
+        except (KeyError, TypeError, ValueError):
+            return 0.0, False
+        if not block_hash or not parent_hash or not math.isfinite(durability_epoch):
+            return 0.0, False
+        if previous_durability_epoch is not None and durability_epoch < previous_durability_epoch:
+            return 0.0, False
+        if previous is not None:
+            try:
+                prev_number = int(previous["block_number"])
+                prev_hash = str(previous["block_hash"]).lower()
+            except (KeyError, TypeError, ValueError):
+                return 0.0, False
+            if number != prev_number + 1 or parent_hash != prev_hash:
+                return 0.0, False
+        previous = footer
+        previous_durability_epoch = durability_epoch
+    try:
+        start_epoch = float(valid_start_epoch)
+        first_epoch = float(footers[0]["durability_epoch"])
+        end_epoch = float(footers[-1]["durability_epoch"])
+        if start_epoch != first_epoch:
+            return 0.0, False
+        seconds = max(0.0, end_epoch - start_epoch)
+    except (KeyError, TypeError, ValueError):
+        return 0.0, False
+    return seconds, True
+
+
+def _supervisor_window_passes(
+    failure_reason: Optional[str], api_poller_stopped: bool,
+    valid_window_seconds: float, continuous_complete_span: bool,
+    target_duration_seconds: float,
+) -> bool:
+    return (failure_reason is None and api_poller_stopped and continuous_complete_span
+            and valid_window_seconds >= target_duration_seconds)
+
 def assemble_shadowfill_verdicts(
     total_orders_seen: int,
     records: List[BlockEvaluationRecord],
@@ -1558,6 +1608,7 @@ def assemble_shadowfill_verdicts(
     supervisor_reason: Optional[str] = None,
     complete_footer_span: Optional[Dict[str, Any]] = None,
     api_universe_meta: Optional[Dict[str, Any]] = None,
+    feed_regime_metadata: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
@@ -1632,6 +1683,7 @@ def assemble_shadowfill_verdicts(
             "reason": "NO_AUTHORIZED_FEED_PROBE",
             "official_main_feed_restored": None,
             "healthy_ws_alone_proves_restore": False,
+            **(feed_regime_metadata or {}),
         },
         "status": "DEGENERATE" if is_degenerate else "VALID_SAMPLE",
         "degenerate": is_degenerate,
@@ -1980,6 +2032,7 @@ class ShadowFillerRuntime:
         health_file: Path,
         p4_marker: Path,
         head_stream: Optional[NodeHeadStream] = None,
+        feed_regime_metadata: Optional[Dict[str, Any]] = None,
     ):
         self.api = api_transport
         self.rpc = rpc_transport
@@ -1989,6 +2042,7 @@ class ShadowFillerRuntime:
         self.health_file = health_file
         self.p4_marker = p4_marker
         self.head_stream = head_stream or NodeHeadStream()
+        self.feed_regime_metadata = dict(feed_regime_metadata or {})
         self.queue = ActivePendingOrdersQueue()
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
@@ -2423,7 +2477,8 @@ class ShadowFillerRuntime:
                 "api_unsupported_orders_count": 0, "api_bad_orders_count": 0,
                 "api_unsupported_reasons": {}, "api_bad_reasons": {}
             }
-            verdict = assemble_shadowfill_verdicts(0, [], self.queue.exit_reasons, False, reason, cf_empty, api_empty)
+            verdict = assemble_shadowfill_verdicts(0, [], self.queue.exit_reasons, False, reason,
+                cf_empty, api_empty, feed_regime_metadata=self.feed_regime_metadata)
             verdict.update({"owner_pid": os.getpid(), "collector_pid": os.getpid(),
                 "owner_terminal_status": "COLLECTOR_STOPPED", "collector_terminal_status": "COLLECTOR_STOPPED",
                 "collector_terminal_reason": reason, "collector_terminal_epoch": time.time(),
@@ -2807,17 +2862,28 @@ class ShadowFillerRuntime:
                         "type": "block_footer",
                         "status": "COMPLETE",
                         "fsync_completed": True,
-                        "durability_epoch": time.time(),
                     }
                     f_evidence.write(json.dumps(footer_record, ensure_ascii=False) + "\n")
                     _flush_fsync(f_evidence, "complete_footer")
+                    # Sample the durability boundary only after the COMPLETE footer fsync returned.
+                    footer_record["durability_epoch"] = time.time()
+                    durable_marker = {
+                        "type": "complete_footer_durability",
+                        "block_number": b_num,
+                        "block_hash": b_hash,
+                        "parent_hash": parent_hash,
+                        "durability_epoch": footer_record["durability_epoch"],
+                        "fsync_completed": True,
+                    }
+                    f_evidence.write(json.dumps(durable_marker, ensure_ascii=False) + "\n")
+                    _flush_fsync(f_evidence, "complete_footer_durability_marker")
                     complete_footers.append(footer_record)
                     last_block_number = b_num
                     last_block_hash = b_hash
 
                     # Persist valid_start AFTER first complete canonical block flush/fsync
                     if valid_window_start_epoch is None:
-                        actual_valid_start = time.time()
+                        actual_valid_start = footer_record["durability_epoch"]
                         valid_start_record = {
                             "type": "valid_window_start",
                             "valid_start_epoch": actual_valid_start,
@@ -2854,10 +2920,11 @@ class ShadowFillerRuntime:
             self.head_stream.close()
         except Exception:
             pass
-        valid_window_seconds = (max(0.0, time.time() - valid_window_start_epoch)
-            if valid_window_start_epoch is not None else 0.0)
-        sup_passed = (failure_reason is None and api_poller_stopped and
-            valid_window_seconds >= self.supervisor.target_duration_seconds)
+        valid_window_seconds, continuous_complete_span = _durable_complete_span(
+            complete_footers, valid_window_start_epoch)
+        sup_passed = _supervisor_window_passes(
+            failure_reason, api_poller_stopped, valid_window_seconds,
+            continuous_complete_span, self.supervisor.target_duration_seconds)
         if not api_poller_stopped and failure_reason is None:
             failure_reason = "API_POLLER_TERMINAL_STATE_UNKNOWN"
         sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
@@ -2868,11 +2935,14 @@ class ShadowFillerRuntime:
             c_last = complete_footers[-1]
             cf_span = {
                 "first_complete_block_number": c_first["block_number"],
-                "first_complete_epoch": c_first["epoch"],
+                "first_complete_epoch": c_first["durability_epoch"],
+                "first_complete_durability_epoch": c_first["durability_epoch"],
                 "last_complete_block_number": c_last["block_number"],
-                "last_complete_epoch": c_last["epoch"],
+                "last_complete_epoch": c_last["durability_epoch"],
+                "last_complete_durability_epoch": c_last["durability_epoch"],
                 "complete_footer_count": len(complete_footers),
-                "complete_span_seconds": (c_last["epoch"] - c_first["epoch"]) if len(complete_footers) > 1 else 0.0,
+                "complete_span_seconds": (c_last["durability_epoch"] - c_first["durability_epoch"]) if len(complete_footers) > 1 else 0.0,
+                "continuous_parent_hash_chain": continuous_complete_span,
             }
         else:
             cf_span = {
@@ -2901,10 +2971,12 @@ class ShadowFillerRuntime:
             supervisor_reason=sup_reason,
             complete_footer_span=cf_span,
             api_universe_meta=api_meta,
+            feed_regime_metadata=self.feed_regime_metadata,
         )
         verdict["process_started_epoch"] = start_time
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
         verdict["valid_window_seconds"] = valid_window_seconds
+        verdict["continuous_complete_footer_chain"] = continuous_complete_span
         verdict["valid_window_target_seconds"] = self.supervisor.target_duration_seconds
         verdict["owner_pid"] = os.getpid()
         verdict["collector_pid"] = os.getpid()
@@ -3017,12 +3089,25 @@ def main():
     p_run.add_argument("--health-file", type=str, default="/data/census_work/health.json")
     p_run.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
     p_run.add_argument("--duration", type=int, default=WINDOW_TARGET_DURATION_SECONDS)
+    p_run.add_argument("--feed-regime", choices=("UNKNOWN", "DELAYED_FEED_ONLY"), default="UNKNOWN",
+        help="Explicit user-supplied feed regime for this new run; does not establish official-feed restoration")
+    p_run.add_argument("--feed-evidence-event-utc", type=str,
+        help="User-reported event time, required for DELAYED_FEED_ONLY")
+    p_run.add_argument("--feed-evidence-lag-ms", type=int,
+        help="User-reported delayed-feed lag in milliseconds, required for DELAYED_FEED_ONLY")
+    p_run.add_argument("--feed-evidence-reported-at-utc", type=str,
+        help="UTC time when the user reported the feed regime")
+    p_run.add_argument("--feed-evidence-note", type=str,
+        help="User-reported event context; stored as attribution, not collector measurement")
     p_run.add_argument("--start-authorization-file", type=str, required=True,
         help="Must contain the explicit authorization sentinel provisioned after separate user approval")
 
     args = parser.parse_args()
 
     if args.subcommand == "run":
+        if args.feed_regime == "DELAYED_FEED_ONLY" and (
+                not args.feed_evidence_event_utc or args.feed_evidence_lag_ms is None):
+            parser.error("DELAYED_FEED_ONLY requires user-reported event UTC and lag milliseconds")
         require_explicit_start_authorization(Path(args.start_authorization_file))
         assert_no_forbidden_feed(args.api_url)
         assert_no_forbidden_feed(args.rpc_url)
@@ -3035,6 +3120,24 @@ def main():
         rpc = NodeRpcTransport(args.rpc_url)
         cat = CatalogProvider(Path(args.catalog_file))
         sup = NodeSupervisor(target_duration_seconds=args.duration)
+        feed_metadata = {
+            "regime": args.feed_regime,
+            "status": "UNKNOWN",
+            "reason": "USER_REPORTED_REGIME; OFFICIAL_MAIN_FEED_RESTORE_NOT_MEASURED",
+            "official_main_feed_restored": None,
+            "healthy_ws_alone_proves_restore": False,
+        }
+        if args.feed_regime == "DELAYED_FEED_ONLY":
+            feed_metadata.update({
+                "evidence_source": "USER_REPORT",
+                "event_utc": args.feed_evidence_event_utc,
+                "reported_lag_ms": args.feed_evidence_lag_ms,
+                "collector_measured": False,
+            })
+            if args.feed_evidence_reported_at_utc:
+                feed_metadata["reported_at_utc"] = args.feed_evidence_reported_at_utc
+            if args.feed_evidence_note:
+                feed_metadata["user_reported_event"] = args.feed_evidence_note
         runtime = ShadowFillerRuntime(
             api_transport=api,
             rpc_transport=rpc,
@@ -3044,6 +3147,7 @@ def main():
             health_file=Path(args.health_file),
             p4_marker=Path(args.p4_marker),
             head_stream=NodeHeadStream(DEFAULT_NODE_WS_URL),
+            feed_regime_metadata=feed_metadata,
         )
         res = runtime.start()
         print("RUNTIME_EXIT:", json.dumps(res["dynamic_verdicts"], ensure_ascii=False, indent=2))

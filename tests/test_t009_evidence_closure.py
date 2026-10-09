@@ -17,6 +17,8 @@ from tools.chain_census.t009_shadowfiller import (
     ShadowFillerRuntime,
     CatalogProvider,
     assemble_shadowfill_verdicts,
+    _durable_complete_span,
+    _supervisor_window_passes,
 )
 
 
@@ -362,7 +364,70 @@ def test_incomplete_tail_footer_excluded_from_complete_span(tmp_path, monkeypatc
     assert cf_span["first_complete_block_number"] == 100
     assert cf_span["last_complete_block_number"] == 100
     assert cf_span["complete_span_seconds"] == 0.0
+    assert verdict["valid_window_seconds"] == 0.0
     assert verdict["supervisor_passed"] is False
+
+
+def test_durable_window_uses_last_complete_fsync_not_late_wall_or_gap_clock():
+    """A later close/deadline clock and an incomplete tail cannot extend durable coverage."""
+    complete = [
+        {"block_number": 100, "block_hash": "0x" + "11" * 32,
+         "parent_hash": "0x" + "00" * 32, "status": "COMPLETE",
+         "fsync_completed": True, "durability_epoch": 1001.0},
+        {"block_number": 101, "block_hash": "0x" + "22" * 32,
+         "parent_hash": "0x" + "11" * 32, "status": "COMPLETE",
+         "fsync_completed": True, "durability_epoch": 1004.0},
+    ]
+    # Controlled clock models API close / wall time well after a 10-second target.
+    controlled_close_epoch = 1100.0
+    trailing_incomplete_footer = {"block_number": 102, "status": "SAMPLING_GAP",
+                                  "epoch": controlled_close_epoch}
+    pre_fsync_start_seconds, pre_fsync_start_valid = _durable_complete_span(complete, 1000.0)
+    assert pre_fsync_start_valid is False
+    assert pre_fsync_start_seconds == 0.0
+    # The valid window starts only at the first COMPLETE footer's post-fsync durability epoch.
+    valid_start = 1001.0
+    assert controlled_close_epoch - valid_start >= 10.0
+    assert trailing_incomplete_footer["epoch"] > complete[-1]["durability_epoch"]
+
+    seconds, continuous = _durable_complete_span(complete, valid_start)
+    assert continuous is True
+    assert seconds == 3.0
+    assert seconds < 10.0
+    assert _supervisor_window_passes(None, True, seconds, continuous, 10.0) is False
+
+    bad_link = [*complete, {
+        "block_number": 102, "block_hash": "0x" + "33" * 32,
+        "parent_hash": "0x" + "ff" * 32, "status": "COMPLETE",
+        "fsync_completed": True, "durability_epoch": 1200.0,
+    }]
+    bad_seconds, bad_continuity = _durable_complete_span(bad_link, valid_start)
+    assert bad_continuity is False
+    assert bad_seconds == 0.0
+
+
+def test_user_delayed_feed_regime_is_explicit_but_restore_stays_unknown():
+    metadata = {
+        "regime": "DELAYED_FEED_ONLY",
+        "evidence_source": "USER_REPORT",
+        "event_utc": "00:16Z",
+        "reported_lag_ms": 500,
+        "reported_at_utc": "00:20Z",
+        "user_reported_event": "main feed disconnect/reconnect HTTP 403; delayed feed only",
+        "collector_measured": False,
+        "status": "UNKNOWN",
+        "official_main_feed_restored": None,
+        "healthy_ws_alone_proves_restore": False,
+    }
+    verdict = assemble_shadowfill_verdicts(0, [], {}, feed_regime_metadata=metadata)
+    assert verdict["feed_regime_metadata"]["regime"] == "DELAYED_FEED_ONLY"
+    assert verdict["feed_regime_metadata"]["event_utc"] == "00:16Z"
+    assert verdict["feed_regime_metadata"]["reported_lag_ms"] == 500
+    assert verdict["feed_regime_metadata"]["reported_at_utc"] == "00:20Z"
+    assert "HTTP 403" in verdict["feed_regime_metadata"]["user_reported_event"]
+    assert verdict["feed_regime_metadata"]["collector_measured"] is False
+    assert verdict["feed_regime_metadata"]["status"] == "UNKNOWN"
+    assert verdict["feed_regime_metadata"]["official_main_feed_restored"] is None
 
 
 def test_api_universe_independent_denominator_and_redaction(tmp_path, monkeypatch):
