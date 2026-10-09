@@ -19,6 +19,10 @@ path = "src/main.rs"
 name = "rh-w3leg-shadow"
 path = "src/bin/w3leg_shadow.rs"
 
+[[bin]]
+name = "rh-v4-offline-cli"
+path = "src/bin/v4_offline_cli.rs"
+
 [dependencies]
 rh_core = { path = "../rh_core" }
 rh_quote = { path = "../rh_quote" }
