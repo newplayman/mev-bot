@@ -1,0 +1,149 @@
+{
+  "_doc": "Shared verified public HTTP RPC pool for Robinhood Chain (chainId 4663). Tier 0 = verified free public, Tier 1 = user key (env reference only), Tier 2 = last-resort fallback (Alchemy, unconfigured/unknown). Hard cap <=5 rps per endpoint. Research priority prefers non-official endpoints (Pocket, dRPC) over official to preserve production quota.",
+  "chain_id": 4663,
+  "chain_id_hex": "0x1237",
+  "name": "robinhood",
+  "native_symbol": "ETH",
+  "user_agent": "mev-research-rg02/1.0 (read-only)",
+  "defaults": {
+    "hard_cap_rps": 5.0,
+    "default_rps": 2.0,
+    "timeout_s": 10.0,
+    "max_retries": 3,
+    "cooldown_base_s": 5.0,
+    "cooldown_multiplier": 2.0
+  },
+  "endpoints": [
+    {
+      "alias": "rh_pocket",
+      "url": "https://robinhood.api.pocket.network",
+      "tier": 0,
+      "role": "research_primary",
+      "priority": 1,
+      "rps": 2.0,
+      "enabled": true,
+      "observed_latency_ms": 650,
+      "capabilities": {
+        "head_state": true,
+        "archive_state": true,
+        "eth_call": true,
+        "eth_getLogs": true,
+        "max_getlogs_span": 20000,
+        "addressless_getlogs": false
+      },
+      "notes": "Archive capable. Preferred for research and historical state (tested at blocks 10M & 83M). Address-filtered getLogs supported."
+    },
+    {
+      "alias": "rh_drpc",
+      "url": "https://robinhood.drpc.org",
+      "tier": 0,
+      "role": "research_secondary",
+      "priority": 2,
+      "rps": 2.0,
+      "enabled": true,
+      "observed_latency_ms": 650,
+      "capabilities": {
+        "head_state": true,
+        "archive_state": true,
+        "eth_call": true,
+        "eth_getLogs": true,
+        "max_getlogs_span": 100,
+        "addressless_getlogs": true
+      },
+      "notes": "Archive capable for eth_call and getBalance. Free tier strictly limits getLogs to <=100 blocks (exceeding returns HTTP 400 code 35)."
+    },
+    {
+      "alias": "rh_official",
+      "url": "https://rpc.mainnet.chain.robinhood.com",
+      "tier": 0,
+      "role": "official_fallback",
+      "priority": 3,
+      "rps": 2.0,
+      "enabled": true,
+      "observed_latency_ms": 650,
+      "capabilities": {
+        "head_state": true,
+        "archive_state": false,
+        "eth_call": true,
+        "eth_getLogs": true,
+        "max_getlogs_span": 50000,
+        "addressless_getlogs": true,
+        "max_matched_logs": 10000
+      },
+      "notes": "Pruned full node (historical state before ~128 blocks not available). High capacity getLogs up to 10000 matched logs. Deprioritized to avoid rate-limiting."
+    },
+    {
+      "alias": "rh_blxr",
+      "url": "https://robinhood.rpc.blxrbdn.com",
+      "tier": 0,
+      "role": "head_only_fallback",
+      "priority": 4,
+      "rps": 2.0,
+      "enabled": true,
+      "observed_latency_ms": 780,
+      "capabilities": {
+        "head_state": true,
+        "archive_state": false,
+        "eth_call": true,
+        "eth_getLogs": false,
+        "max_getlogs_span": 0,
+        "addressless_getlogs": false
+      },
+      "notes": "Pruned node. Supports eth_blockNumber, eth_getCode, eth_call at head. eth_getLogs returns HTTP 403 Forbidden."
+    },
+    {
+      "alias": "rh_publicnode",
+      "url": "https://robinhood-rpc.publicnode.com",
+      "tier": 0,
+      "role": "restricted_token_required",
+      "priority": 99,
+      "enabled": false,
+      "observed_latency_ms": 330,
+      "capabilities": {
+        "head_state": true,
+        "archive_state": false,
+        "eth_call": true,
+        "eth_getLogs": false,
+        "max_getlogs_span": 0,
+        "addressless_getlogs": false
+      },
+      "notes": "Explicit block queries and multi-block getLogs require personal token (HTTP 403 -32602). Disabled for keyless pool."
+    },
+    {
+      "alias": "rh_alchemy_lastresort",
+      "env": "RPC_RH_ALCHEMY_HTTP",
+      "key_file_ref": "~/.config/mev-research/base_rpc.env",
+      "tier": 2,
+      "role": "last_resort",
+      "priority": 100,
+      "enabled": false,
+      "status": "UNCONFIGURED",
+      "observed_latency_ms": null,
+      "capabilities": {
+        "head_state": "UNKNOWN",
+        "archive_state": "UNKNOWN",
+        "eth_call": "UNKNOWN",
+        "eth_getLogs": "UNKNOWN"
+      },
+      "notes": "No RH Alchemy key configured in env or base_rpc.env. Kept unconfigured/disabled until credentials are provided."
+    }
+  ],
+  "rejected_candidates": [
+    {
+      "url": "https://rpc.ankr.com/robinhood",
+      "reason": "HTTP 403 Forbidden (requires paid key)"
+    },
+    {
+      "url": "https://1rpc.io/robinhood",
+      "reason": "HTTP 502 Bad Gateway / unsupported"
+    },
+    {
+      "url": "https://robinhood-mainnet.dwellir.com",
+      "reason": "Timeout / requires API key"
+    },
+    {
+      "url": "https://robinhood.tenderly.co",
+      "reason": "Timeout / requires API key"
+    }
+  ]
+}
