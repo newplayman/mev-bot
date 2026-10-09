@@ -52,11 +52,15 @@ def read_chrony_tracking(runner=subprocess.run) -> dict[str, Any]:
     return parse_chrony_tracking(result.stdout, captured)
 
 
-def calibrate_observations(observations: list[dict[str, Any]], *, max_uncertainty_ms: float = 1000.0,
-                           min_samples: int = 30, min_span_seconds: float = 60.0) -> dict[str, Any]:
+def valid_clock_observations(observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return the single validated sample set used by every calibration consumer."""
     valid = []
     for row in observations:
+        if not isinstance(row, dict):
+            continue
         ntp = row.get("ntp") or {}
+        if not isinstance(ntp, dict):
+            continue
         try:
             block = int(row["block_number"])
             block_ts = int(row["block_timestamp"])
@@ -75,17 +79,27 @@ def calibrate_observations(observations: list[dict[str, Any]], *, max_uncertaint
             midpoint_ns = (start + end) / 2
             wall_epoch = midpoint_ns / 1e9 + correction / 1000
             rtt_ms = (end - start) / 1e6
+            if not math.isfinite(correction) or not math.isfinite(dispersion):
+                continue
             valid.append({"block": block, "block_ts": block_ts, "wall": wall_epoch,
-                          "rtt_ms": rtt_ms, "dispersion_ms": dispersion,
+                          "response_ns": end, "rtt_ms": rtt_ms, "dispersion_ms": dispersion,
                           "phase": wall_epoch % 1.0})
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
+    return sorted(valid, key=lambda row: row["wall"])
+
+
+def calibrate_observations(observations: list[dict[str, Any]], *, max_uncertainty_ms: float = 1000.0,
+                           min_samples: int = 30, min_span_seconds: float = 60.0) -> dict[str, Any]:
+    valid = valid_clock_observations(observations)
+    latest_valid_ns = max((row["response_ns"] for row in valid), default=None)
     valid.sort(key=lambda row: row["wall"])
     if len(valid) < 2:
         return {"status": "UNKNOWN", "reason": "insufficient synchronized block snapshots",
                 "sample_count": len(valid), "resolution_ms": 1000,
                 "clock_offset_ms": None, "offset_estimate_ms": None,
-                "offset_interval_ms": None, "uncertainty_ms": None}
+                "offset_interval_ms": None, "uncertainty_ms": None,
+                "latest_valid_observation_ns": latest_valid_ns}
     cadence = []
     for before, after in zip(valid, valid[1:]):
         elapsed = after["wall"] - before["wall"]
@@ -125,6 +139,7 @@ def calibrate_observations(observations: list[dict[str, Any]], *, max_uncertaint
             "offset_interval_ms": [round(offset_ms - uncertainty, 3), round(offset_ms + uncertainty, 3)],
             "uncertainty_ms": round(uncertainty, 3), "max_uncertainty_ms": max_uncertainty_ms,
             "timestamp_resolution_ms": 1000, "sample_count": n,
+            "latest_valid_observation_ns": latest_valid_ns,
             "span_seconds": round(span, 3), "phase_bins": phase_bins,
             "estimated_block_interval_ms": round((cadence_s or 0) * 1000, 3),
             "ntp_status": "SYNCED", "ntp_max_root_dispersion_ms": round(ntp_term_ms, 3),
@@ -163,11 +178,17 @@ class ClockCalibrationObserver:
             if isinstance(candidate, dict):
                 observations.append(candidate)
         result = calibrate_observations(observations, max_uncertainty_ms=self.max_uncertainty_ms)
-        result.update({"computed_at_ns": time.time_ns(),
+        computed_at_ns = time.time_ns()
+        latest_valid_ns = result.get("latest_valid_observation_ns")
+        if (result.get("status") == "LEARNED" and
+                (not isinstance(latest_valid_ns, int) or computed_at_ns < latest_valid_ns
+                 or computed_at_ns - latest_valid_ns > 20_000_000_000)):
+            result.update({"status": "UNKNOWN", "reason": "latest valid synchronized sample is stale",
+                           "clock_offset_ms": None})
+        result.update({"computed_at_ns": computed_at_ns,
                        "observations_sha256": hashlib.sha256(raw).hexdigest(),
                        "observations_offset_bytes": self.initial_offset_bytes,
-                       "observations_end_bytes": self.initial_offset_bytes + len(raw),
-                       "latest_observation_ns": max((int(row.get("response_received_ns", 0)) for row in observations), default=0)})
+                       "observations_end_bytes": self.initial_offset_bytes + len(raw)})
         with self.calibration_path.open("w", encoding="utf-8") as stream:
             json.dump(result, stream, sort_keys=True)
             stream.write("\n")
@@ -197,16 +218,20 @@ def read_calibration(path: Path | None, observations_path: Path | None = None,
     computed_at_ns = data.get("computed_at_ns")
     age_seconds = (time.time_ns() - int(computed_at_ns)) / 1e9 if isinstance(computed_at_ns, (int, float)) else float("inf")
     evidence_hash = hashlib.sha256(window).hexdigest()
+    latest_valid_ns = computed.get("latest_valid_observation_ns")
+    latest_age_seconds = ((time.time_ns() - int(latest_valid_ns)) / 1e9
+                          if isinstance(latest_valid_ns, int) else float("inf"))
     if (data.get("method") != "pooled_latest_block_plus_chrony_tracking"
             or data.get("status") != "LEARNED"
             or computed.get("status") != "LEARNED"
             or age_seconds < 0 or age_seconds > max_age_seconds
+            or latest_age_seconds < 0 or latest_age_seconds > max_age_seconds
             or not isinstance(data.get("clock_offset_ms"), (int, float))
             or not isinstance(data.get("uncertainty_ms"), (int, float))
             or data["uncertainty_ms"] > max_uncertainty_ms
             or data.get("observations_sha256") != evidence_hash
             or data.get("observations_end_bytes") != offset + len(window)
-            or data.get("latest_observation_ns") != max((int(row.get("response_received_ns", 0)) for row in rows), default=0)
+            or data.get("latest_valid_observation_ns") != computed.get("latest_valid_observation_ns")
             or data.get("clock_offset_ms") != computed.get("clock_offset_ms")
             or data.get("uncertainty_ms") != computed.get("uncertainty_ms")
             or (expected_offset_bytes is not None and offset != expected_offset_bytes)):
@@ -223,7 +248,7 @@ def verify_calibration_proof(proof: dict[str, Any], observation_raw: bytes,
         start = int(proof["observations_offset_bytes"])
         end = int(proof["observations_end_bytes"])
         computed_at = int(proof["computed_at_ns"])
-        latest = int(proof["latest_observation_ns"])
+        latest = int(proof["latest_valid_observation_ns"])
         if start != expected_offset_bytes or not start <= end <= len(observation_raw):
             return False
         if computed_at < latest or computed_at > signed_at_ns or signed_at_ns - computed_at > max_age_seconds * 1e9:
@@ -234,14 +259,12 @@ def verify_calibration_proof(proof: dict[str, Any], observation_raw: bytes,
         if not window.endswith(b"\n") or hashlib.sha256(window).hexdigest() != proof["observations_sha256"]:
             return False
         rows = [json.loads(line) for line in window.decode("utf-8").splitlines() if line.strip()]
-        raw_latest = max((int(row["response_received_ns"]) for row in rows
-                          if isinstance(row, dict) and type(row.get("response_received_ns")) is int),
-                         default=0)
-        if latest != raw_latest:
+        learned = calibrate_observations(rows, max_uncertainty_ms=max_uncertainty_ms)
+        raw_latest = learned.get("latest_valid_observation_ns")
+        if not isinstance(raw_latest, int) or latest != raw_latest:
             return False
         if computed_at < raw_latest or signed_at_ns - raw_latest < 0 or signed_at_ns - raw_latest > max_age_seconds * 1e9:
             return False
-        learned = calibrate_observations(rows, max_uncertainty_ms=max_uncertainty_ms)
         return (proof.get("status") == "LEARNED"
                 and proof.get("method") == "pooled_latest_block_plus_chrony_tracking"
                 and learned.get("status") == "LEARNED"

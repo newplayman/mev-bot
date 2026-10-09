@@ -248,7 +248,7 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     if event.get("_require_clock_proof"):
         proof = event.get("clock_calibration_proof") or {}
         now_ns = time.time_ns()
-        latest_ns = proof.get("latest_observation_ns")
+        latest_ns = proof.get("latest_valid_observation_ns")
         computed_ns = proof.get("computed_at_ns")
         if (event.get("clock_calibration_status") != "LEARNED"
                 or proof.get("status") != "LEARNED"
@@ -504,7 +504,7 @@ def run(args: argparse.Namespace) -> int:
                 event["_require_clock_proof"] = True
                 event["clock_calibration_proof"] = {key: calibration.get(key) for key in (
                     "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
-                    "sample_count", "computed_at_ns", "latest_observation_ns",
+                    "sample_count", "computed_at_ns", "latest_valid_observation_ns",
                     "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
                 event_id = event["event_id"]
                 if event_id in seen:
@@ -532,7 +532,7 @@ def run(args: argparse.Namespace) -> int:
         # Bind preparation to the current, freshly revalidated raw clock proof.
         current_clock_proof = {key: calibration.get(key) for key in (
             "status", "method", "clock_offset_ms", "uncertainty_ms", "offset_interval_ms",
-            "sample_count", "computed_at_ns", "latest_observation_ns",
+            "sample_count", "computed_at_ns", "latest_valid_observation_ns",
             "observations_sha256", "observations_offset_bytes", "observations_end_bytes")}
         for event, _plan, _due in pending.values():
             event["clock_calibration_status"] = "LEARNED"

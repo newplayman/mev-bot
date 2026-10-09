@@ -159,8 +159,7 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
                                          min_samples=30, min_span_seconds=max(60, duration - 60))
         import hashlib
         observer_hash = hashlib.sha256(observation_window).hexdigest()
-        observed_ns = [int(row.get("response_received_ns", 0)) for row in clock_rows
-                       if isinstance(row.get("response_received_ns"), (int, float))]
+        latest_valid_ns = learned.get("latest_valid_observation_ns")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
         raise ValueError("clock observer evidence is missing or invalid") from exc
     if (learned.get("status") != "LEARNED" or producer_summary.get("status") != "LEARNED"
@@ -169,9 +168,10 @@ def accept_observation(events_path: Path, predictions_path: Path, minimum: int =
             or producer_summary.get("observations_offset_bytes") != clock_observation_offset
             or producer_summary.get("clock_offset_ms") != learned.get("clock_offset_ms")
             or producer_summary.get("uncertainty_ms") != learned.get("uncertainty_ms")
+            or producer_summary.get("latest_valid_observation_ns") != latest_valid_ns
             or learned.get("uncertainty_ms", float("inf")) > 1000.0):
         raise ValueError("observer-derived chain clock calibration is UNKNOWN or exceeds 1000 ms")
-    if not observed_ns or max(observed_ns) / 1e9 < started + duration - 60:
+    if not isinstance(latest_valid_ns, int) or latest_valid_ns / 1e9 < started + duration - 60:
         raise ValueError("clock observer samples do not cover the six-hour C2 window")
     clock_status = "LEARNED"
     end_required = started + duration

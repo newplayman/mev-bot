@@ -70,7 +70,7 @@ def sample_inputs(with_intents=True):
                      "offset_interval_ms": proof_calibration["offset_interval_ms"],
                      "sample_count": proof_calibration["sample_count"],
                      "computed_at_ns": signed_at_ns - 1_000_000_000,
-                     "latest_observation_ns": max(row["response_received_ns"] for row in proof_rows),
+                     "latest_valid_observation_ns": proof_calibration["latest_valid_observation_ns"],
                      "observations_sha256": hashlib.sha256(proof_raw).hexdigest(),
                      "observations_offset_bytes": 0,
                      "observations_end_bytes": len(proof_raw)}
@@ -97,6 +97,7 @@ def sample_inputs(with_intents=True):
                                      min_samples=30, min_span_seconds=21_540)
     summary.update({"computed_at_ns": (start + 21_605) * 1_000_000_000,
                     "observations_offset_bytes": 0,
+                    "observations_end_bytes": len(observations_text.encode()),
                     "observations_sha256": hashlib.sha256(observations_text.encode()).hexdigest()})
     baseline = line({"started_utc": "2026-10-09T00:00:00Z", "acceptance_window_seconds": 21_600,
                      "event_offset_bytes": len(events_prefix.encode()),
@@ -233,9 +234,52 @@ def test_window_rejects_old_raw_prefix_with_forged_fresh_latest_time():
     rows = data["timer"].value.splitlines()
     intent = json.loads(rows[0])
     proof = intent["clock_calibration_proof"]
-    proof["latest_observation_ns"] = intent["signed_at_ns"] - 1_000_000_000
+    proof["latest_valid_observation_ns"] = intent["signed_at_ns"] - 1_000_000_000
     proof["computed_at_ns"] = intent["signed_at_ns"] - 500_000_000
     rows[0] = line(intent).rstrip("\n")
     data["timer"].value = "\n".join(rows) + "\n"
+    with pytest.raises(ValueError, match="need 3"):
+        run_accept(data)
+
+
+def test_window_rejects_fresh_invalid_ntp_row_when_last_valid_clock_sample_is_stale():
+    data = sample_inputs()
+    raw = data["observations"].value.encode()
+    timer_rows = [json.loads(row) for row in data["timer"].value.splitlines()]
+    intent = timer_rows[0]
+    proof = intent["clock_calibration_proof"]
+    start, end = proof["observations_offset_bytes"], proof["observations_end_bytes"]
+    prefix, suffix = raw[start:end], raw[end:]
+    proof_rows = [json.loads(row) for row in prefix.decode().splitlines()]
+    latest = proof_rows[-1]["response_received_ns"]
+    signed_at = intent["signed_at_ns"] + 20_000_000_000
+    intent["signed_at_ns"] = signed_at
+    invalid_ns = signed_at - 1_000_000_000
+    stale_row = dict(proof_rows[-1])
+    stale_row.update({"block_number": proof_rows[-1]["block_number"] + 100,
+        "block_hash": "0x" + "fe" * 32, "block_timestamp": invalid_ns // 1_000_000_000,
+        "request_started_ns": invalid_ns - 5_000_000,
+        "response_received_ns": invalid_ns,
+        "ntp": {**stale_row["ntp"], "status": "UNKNOWN"}})
+    inserted = line(stale_row).encode()
+    new_prefix = prefix + inserted
+    all_raw = prefix + inserted + suffix
+    proof_rows.append(stale_row)
+    proof_calibration = calibrate_observations(proof_rows)
+    assert proof_calibration["status"] == "LEARNED"
+    assert proof_calibration["latest_valid_observation_ns"] == latest
+    proof.update({"observations_end_bytes": start + len(new_prefix),
+        "observations_sha256": hashlib.sha256(new_prefix).hexdigest(),
+        "latest_valid_observation_ns": latest,
+        "computed_at_ns": signed_at - 500_000_000})
+    timer_rows[0] = intent
+    data["timer"].value = "".join(line(row) for row in timer_rows)
+    data["observations"].value = all_raw.decode()
+    all_rows = [json.loads(row) for row in all_raw.decode().splitlines()]
+    summary = calibrate_observations(all_rows, min_samples=30, min_span_seconds=21_540)
+    summary.update({"computed_at_ns": signed_at, "observations_offset_bytes": 0,
+        "observations_end_bytes": len(all_raw),
+        "observations_sha256": hashlib.sha256(all_raw).hexdigest()})
+    data["calibration"].value = json.dumps(summary, sort_keys=True)
     with pytest.raises(ValueError, match="need 3"):
         run_accept(data)

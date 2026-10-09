@@ -91,7 +91,7 @@ def test_timer_recomputes_calibration_from_observation_bytes_and_rejects_hand_fi
     root = Path(os.environ.get("TMPDIR", "/Volumes/My Passport/Local-Migrations/codex-t2/tmp")) / f"clock-cal-validation-{time.time_ns()}"
     root.mkdir(parents=True, exist_ok=True)
     observations_path, calibration_path = root / "observations.jsonl", root / "calibration.json"
-    base = int(time.time()) - 120
+    base = int(time.time()) - 77
     rows = []
     for index in range(37):
         wall = base + index * 2.13
@@ -105,10 +105,41 @@ def test_timer_recomputes_calibration_from_observation_bytes_and_rejects_hand_fi
     summary = calibrate_observations(rows, min_samples=30, min_span_seconds=60)
     summary.update({"computed_at_ns": time.time_ns(), "observations_offset_bytes": 0,
                     "observations_end_bytes": len(raw),
-                    "latest_observation_ns": max(row["response_received_ns"] for row in rows),
+                    "latest_valid_observation_ns": max(row["response_received_ns"] for row in rows),
                     "observations_sha256": __import__("hashlib").sha256(raw).hexdigest()})
     calibration_path.write_text(json.dumps(summary))
     assert summary["status"] == "LEARNED"
     assert read_calibration(calibration_path, observations_path, expected_offset_bytes=0)["status"] == "LEARNED"
     calibration_path.write_text(json.dumps({**summary, "clock_offset_ms": 0.0, "status": "LEARNED"}))
+    assert read_calibration(calibration_path, observations_path, expected_offset_bytes=0)["status"] == "UNKNOWN"
+
+
+def test_fresh_unknown_ntp_row_does_not_refresh_last_valid_sample():
+    root = Path(os.environ.get("TMPDIR", "/Volumes/My Passport/Local-Migrations/codex-t2/tmp")) / f"clock-invalid-fresh-{time.time_ns()}"
+    root.mkdir(parents=True, exist_ok=True)
+    observations_path, calibration_path = root / "observations.jsonl", root / "calibration.json"
+    base = int(time.time()) - 200
+    rows = []
+    for index in range(37):
+        wall = base + index * 2.13
+        midpoint = round(wall * 1e9)
+        rows.append({"block_number": 1000 + round(index * 21.3),
+            "block_hash": "0x" + f"{index + 1:064x}", "block_timestamp": int(wall - 0.4),
+            "request_started_ns": midpoint - 5_000_000, "response_received_ns": midpoint + 5_000_000,
+            "ntp": healthy_ntp()})
+    old_valid_ns = rows[-1]["response_received_ns"]
+    now_ns = time.time_ns()
+    invalid = {**rows[-1], "block_number": rows[-1]["block_number"] + 21,
+        "block_hash": "0x" + "ee" * 32, "block_timestamp": int(now_ns / 1e9),
+        "request_started_ns": now_ns - 5_000_000, "response_received_ns": now_ns,
+        "ntp": {**healthy_ntp(), "status": "UNKNOWN"}}
+    rows.append(invalid)
+    result = calibrate_observations(rows, min_samples=30, min_span_seconds=60)
+    assert result["status"] == "LEARNED"
+    assert result["latest_valid_observation_ns"] == old_valid_ns
+    raw = "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows).encode()
+    observations_path.write_bytes(raw)
+    result.update({"computed_at_ns": time.time_ns(), "observations_offset_bytes": 0,
+        "observations_end_bytes": len(raw), "observations_sha256": __import__("hashlib").sha256(raw).hexdigest()})
+    calibration_path.write_text(json.dumps(result))
     assert read_calibration(calibration_path, observations_path, expected_offset_bytes=0)["status"] == "UNKNOWN"
