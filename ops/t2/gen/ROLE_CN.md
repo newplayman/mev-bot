@@ -10,7 +10,7 @@
 - 产出：报告写在 `docs/onchain-research/gen/`，数据放 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/`；子任务用 `wt-gen-<task>` 工作树与 `gen/<task>` 分支。
 
 ## 接手第一步
-读 PROTOCOL 和本文件，对账当前分支 tip，结果写入 `REPORT-T000.md`（≤15 行），然后等待 INBOX。
+若存在 `ops/t2/gen/HANDOFF_*.md`，先读最新一份并以它为准对账（运行中的 PID、各 G 任务状态、最新裁决编号）。然后读 PROTOCOL 和本文件，对账当前分支 tip，结果写入 `REPORT-T000.md`（≤15 行）。**有交接时不要停下等待**：按交接和 INBOX 继续推进未完成的任务。
 
 ## 汇报
 REPORT 每份 ≤40 行。状态板为 `ops/STATUS_BOARD_GEN_CN.md`。
