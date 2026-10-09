@@ -1,0 +1,1148 @@
+{
+  "schema_version": 1,
+  "generated_utc": "2026-10-09T10:16:38.636501Z",
+  "source_scan_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/modt/blockscout_scan_results.json",
+  "source_t10_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T10",
+  "discovery": {
+    "blockscout_candidates_by_chain": {
+      "1": {
+        "candidate_unknown_oracles": 48,
+        "modt": 29,
+        "other": 19,
+        "errors": 0
+      },
+      "137": {
+        "candidate_unknown_oracles": 6,
+        "modt": 1,
+        "other": 5,
+        "errors": 0
+      },
+      "143": {
+        "candidate_unknown_oracles": 2,
+        "modt": 0,
+        "other": 2,
+        "errors": 0
+      },
+      "42161": {
+        "candidate_unknown_oracles": 7,
+        "modt": 5,
+        "other": 2,
+        "errors": 0
+      },
+      "4663": {
+        "candidate_unknown_oracles": 17,
+        "modt": 0,
+        "other": 17,
+        "errors": 0
+      },
+      "8453": {
+        "candidate_unknown_oracles": 55,
+        "modt": 5,
+        "other": 50,
+        "errors": 0
+      },
+      "999": {
+        "candidate_unknown_oracles": 1,
+        "modt": 0,
+        "other": 1,
+        "errors": 0
+      }
+    },
+    "limitations": [
+      "Candidates originate from T10 markets and their Unknown oracle addresses; inactive/unlisted markets included.",
+      "Blockscout scan output covers only chain IDs present in all_scanned; entries omitted by the existing scanner or failed network calls remain UNKNOWN.",
+      "Scan results are not an exhaustive chain-wide contract enumeration."
+    ],
+    "t10_unknown_candidates_by_chain": {
+      "1": 48,
+      "137": 6,
+      "143": 2,
+      "999": 1,
+      "4663": 17,
+      "8453": 55,
+      "42161": 7
+    },
+    "total_t10_unknown_candidate_oracles": 136,
+    "scan_candidate_coverage": "136/136 distinct T10 Unknown oracle addresses appear in blockscout_scan_results.json all_scanned; classification yielded 40 MODT, 96 other, 0 recorded errors."
+  },
+  "chains": [
+    {
+      "chain_id": 1,
+      "name": "Ethereum",
+      "endpoint": "https://ethereum-rpc.publicnode.com"
+    },
+    {
+      "chain_id": 137,
+      "name": "Polygon",
+      "endpoint": "https://polygon-bor-rpc.publicnode.com"
+    },
+    {
+      "chain_id": 8453,
+      "name": "Base",
+      "endpoint": "https://base-rpc.publicnode.com"
+    },
+    {
+      "chain_id": 42161,
+      "name": "Arbitrum One",
+      "endpoint": "https://arbitrum-one-rpc.publicnode.com"
+    }
+  ],
+  "oracles": [
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x9F983115741D0F7F2EAE07831415057AD3de34d2",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 18934240.04967077,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x4fe72543c5c95cd6b5f3cb516cd235ba882e2e705fe3424db6f99dfe5811d0d3",
+          "borrow_usd": 18095121.69723634,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "USDT"
+        },
+        {
+          "market_id": "0xbc99de6a88904cd0e69042ad6f266e63182801f030c636507c3caf590ffd84fe",
+          "borrow_usd": 839118.3524344357,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x3464a61A68C486241FE07201C913F055Bdce35BF",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 16977528.06368703,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x22fe4c688161863c73571a2b8db65cc11a4a6bceee4f0dea4aa83e4b784f1bd9",
+          "borrow_usd": 12677282.038357016,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-sUSDS-26NOV2026",
+          "loan": "USDC"
+        },
+        {
+          "market_id": "0x0367161b7cb23dfd03747dd3815d1c445b0437b648a6d50346249c6e7b92ff1b",
+          "borrow_usd": 4300246.025330016,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-sUSDS-26NOV2026",
+          "loan": "USDT"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x938D2eDb20425cF80F008E7ec314Eb456940Da15",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 10704411.30899547,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x1590cb22d797e226df92ebc6e0153427e207299916e7e4e53461389ad68272fb",
+          "borrow_usd": 10704403.759002205,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "wsrUSD",
+          "loan": "USDC"
+        },
+        {
+          "market_id": "0x08bd0186c5d6ee272f973a307815ac9a8f5ed42bc8308d4b109f254011776c34",
+          "borrow_usd": 7.549993269700772,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "wsrUSD",
+          "loan": "AUSD"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xF8b29e7E9c00CE531434775f7923CC9fbCa01b08",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 6990389.83355314,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x5613b170ded221c588b6e9637b910f49e5508680ceede207f44aa72e5c46cb05",
+          "borrow_usd": 6990389.833553135,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-sUSDE-26NOV2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xf1561bC4b3D1bA49053986Fb9ee88D4fE22d0Cf4",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 7004993.45801742,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x3c5a244b778095e1e1b2e44b7c2ecc9bf4fda9cd85cc22740e09205a7a4bf510",
+          "borrow_usd": 5646089.6093793465,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "WBTC",
+          "loan": "USDT"
+        },
+        {
+          "market_id": "0x09dc9e7eb5d8fc54b2bc41d1135fd4e99057a580f680321faeb90c7a21e631c1",
+          "borrow_usd": 1358903.8486380717,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "WBTC",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xD08d519D6e91575C4e7AE1e49bd54da369521c0e",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 3096582.35448527,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xb5f8d5554d85b782d7080314bba3544983755a75eb5c432f5eae1c47c6af4da4",
+          "borrow_usd": 3096582.354485268,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "EURCV"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xecE51FE8f29a514441fB5D414faD449482eAA3c1",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 2486715.31896385,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x51c6fa2e3ab990af15e95a8c91e93482d7a87068c60133e1c7e8000f91ec7618",
+          "borrow_usd": 2486715.318963851,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "mHyperBTC",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xd9547692d9a01cB10D9CF4Bf41381355A6570415",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 1867958.1369869,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x80c97dd236bafc6c5e41e84797efea2853511455f189525a8df70826a38cb282",
+          "borrow_usd": 1867958.1369868964,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "WBTC",
+          "loan": "EURCV"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x034f45AcCB8949e55366BEc6d4023d1C1E372Dad",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 1463154.19334019,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xc7e49dd404825da16988955201ed22ecf8a7b25f0337db8a698d70d7a9f343ea",
+          "borrow_usd": 1463154.1933401867,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDat-14JAN2027",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x5228F1C53475EC7a7Be9099B5bC549268016461d",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 971250.34239294,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x3c4a46caa1a56d375228b3bac4c744ff858e387c78e59c54ccfb32e251d00320",
+          "borrow_usd": 971250.3423929407,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "sUSDat",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xcD4A69D460Ac1Bd79DEe5859b034BbA9143a6B46",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 696905.24877562,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xfa7453a6a9112c96e71e2042fbdc84d537fc8f4ac0ca11e8b0c31b17eacd56bc",
+          "borrow_usd": 696905.2487756234,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-sUSDD-26NOV2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x74eC54c1FE39a7A2299C77Dd0F2D3Cb458BB44c2",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 693099.19263637,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xf135feb27b5f2bd2d54f344fd38dbb5161ff7f0ef4494901fb23f2fe8e58145a",
+          "borrow_usd": 693099.1926363744,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "steakUSDC",
+          "loan": "EURCV"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xf8D5E47A54DA277F3D6b8946D8D87969469CDC4D",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 131340.73330987,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x7fb1a1db36cc77c1488cd79915ce05ee56c8d256515c20caae926ba74edc4687",
+          "borrow_usd": 131340.7333098725,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-sUSDat-14JAN2027",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xB8e05308cAB856Da6aaD922860cf9cE87Be2413a",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 111252.58379571,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xce68c7aa336675e42bbc8eaa8b5ecc7ebd816bf8625b5316330c6ac2dabc4cf2",
+          "borrow_usd": 111252.58379570916,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "SolvBTC",
+          "loan": "WBTC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xb78CDdA14f87Cd27E91bF62aC4f32413ADed4Cc8",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 104791.42854037,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x38db4aa4aaced737f63444a47ffa150b0cd62d4d92d2eb1809da8e9b62b50738",
+          "borrow_usd": 104791.42854036523,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "tGBP"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xA2eDAA8FBd476f740a912112471C7df61187FfcF",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 103930.99641614,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x9d1d0c9b76eefefc881db90f4f646dcc088121451616634544ce8129c4e574b1",
+          "borrow_usd": 103930.99641613856,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "WBTC",
+          "loan": "tGBP"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x998Eaa364282Ad9Ac33F934e97bef3d660389366",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 57915.87789499,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x12dbf4937132ff2c6445212519295ce9afbee3c765ba626af5b197fe6c3941a0",
+          "borrow_usd": 57915.87789499015,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "WETH"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xC7cD76010D7D41506faB468A99EDAe654b94fD0B",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 48582.66844063,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xefcd445941835ff675c7fb5a7ef7ef9a0fae020950dec5cd46ffbaea13dde382",
+          "borrow_usd": 48582.66844062852,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "EURC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x0ed0e2A4CFA1d969dDf85dC05a5597cbc6448844",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 31259.30536471,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xdf9ba95a4db27532ded6d5ca5c6085c95bf1cdc748aeae3d933fbca1b579c9a8",
+          "borrow_usd": 31259.3053647099,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-srUSDat-14JAN2027",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x954f55c1278e3Ff5cC0a20cA4cE10c1863e5f230",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 28488.63355791,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x09cf702bb8b6fe8c6effb6021744e365f598b89bc28f3ea7cd6c55115af825df",
+          "borrow_usd": 28488.633557907964,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "sUSDS",
+          "loan": "AUSD"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xDA25BFf53bF9E12c728Cd83Ff9Fc22c581f564CD",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 5356.33516077,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x69ef7fd17b42cd7df6d885aee1b11380837afbc1664b25587041cf193b31617b",
+          "borrow_usd": 5356.335160766096,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDat-27AUG2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x32966C34D92BA0d7E34206E4674b12460CeD32D7",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 3956.45470098,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x42c2b592fc759fad461fb5c80d5ea214a496f70d8594398d69af68c2f3798de6",
+          "borrow_usd": 3956.4547009766816,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-srUSDat-27AUG2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xEA268c588072e2639448E3a9433AB92E871335E2",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 1270.1758717,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x5cebfae10f5e88d33df2421923f3d9f32359429fda2f78edacc9b4fdb09b0553",
+          "borrow_usd": 1266.8281930860583,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDG-28MAY2026",
+          "loan": "USDC"
+        },
+        {
+          "market_id": "0x16f269c5cc745b486060d42e21aef2f33edfe4b8cf6dce95e518a789469aae78",
+          "borrow_usd": 3.3476786120059576,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDG-28MAY2026",
+          "loan": "AUSD"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x9E1031D287416b45C89d62780768d35dF24DF4Be",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 408.31393949,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x0ff9c1f2b9cb037ecb14029cbacd3a94470458cf5c6884f09c46ae354765d789",
+          "borrow_usd": 408.3139394939774,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "srNUSD",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x8B417d1e0C08d8005B7Ca1d5ebbc72Ea877DB391",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 15.03303665,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x27b9a0a5bfee98a31eb51e3850250d103a9f8e41673c782defc66aa943af0e65",
+          "borrow_usd": 15.03303665393649,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-srUSDe-2APR2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x29CE518f4449f1dEe2EAA6d32621987Dcc18e29d",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 2.71730384,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xc3a8c2088e2474829088ed5496cc832fc0ecf582df34a14e353b607034d0376d",
+          "borrow_usd": 2.717303838033422,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "PT-cUSD-29JAN2026",
+          "loan": "AUSD"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xe8465B52E106d98157d82b46cA566CB9d09482A9",
+      "implementation": "0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "borrow_usd": 1.21142824,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x2a9a5c436719badcfadbad3ad8e8179a160ded758603eaa03a883f922a1790d3",
+          "borrow_usd": 1.2114282385696253,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "PT-sNUSD-5MAR2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x46D18c1240dbC050d5e1224663EA22037df3A009",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 1.00233843,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x62aad0b7cfadc9d66eafe559ecd2a084f74062f396c193973b124db9fee481c4",
+          "borrow_usd": 1.0023384315800357,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "WBTC",
+          "loan": "WETH"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xFAfb71F2fe9a4330c34a192812F36D8d6f07f095",
+      "implementation": "0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "proxy_type": "eip1167",
+      "source_status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "borrow_usd": 3e-06,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xd174bb7b8dd6ef16b116753b56679932ee13382b94f81bf66a2b37962cb41f56",
+          "borrow_usd": 2.9988074326549626e-06,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "PT-sUSDE-5FEB2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock.sol",
+      "deviation_formula": "abs(primary-backup)/backup"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0xEF51e2D173F88E7D3eD419eb264e71e0fFF1A261",
+      "implementation": "0x6923bb338301147703242177Ca4FEcd7af6B1694",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 10875.65107407,
+      "snapshot_epoch": 1791534860,
+      "snapshot_utc": "2026-10-09T08:34:20Z",
+      "markets": [
+        {
+          "market_id": "0x143f51acfd1b92013cd3c934281f28dec24658e680595de223c6f6835f3de6f1",
+          "borrow_usd": 10875.651074072357,
+          "snapshot_epoch": 1791534860,
+          "snapshot_utc": "2026-10-09T08:34:20Z",
+          "listed": false,
+          "collateral": "WBTC",
+          "loan": "JPYC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_6923bb.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xF4b17C79492d68775e22e8Dd0a2Bb22854A39A47",
+      "implementation": "0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 352197175.4594471,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x54cf9be57fdfa6457a660991907434ff9d295c465a603a50126ff647d50b7354",
+          "borrow_usd": 351873032.016464,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "USDe",
+          "loan": "USDC"
+        },
+        {
+          "market_id": "0x1dcd83ecf78e8edd76648c59201b3641e1f87860f7a2bbeab8a1171f99aeb87f",
+          "borrow_usd": 324143.4429830851,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "kk",
+          "loan": "USDC"
+        }
+      ],
+      "deviation_formula": "abs(primary-backup)/backup",
+      "source_evidence": "source/MetaOracleDeviationTimelock_846e72.sol"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x78F772F5Fcc03256260cC1165e34Da9bb3f9BE1C",
+      "implementation": "0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 3377429.88267337,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x09276541cfecb6920a80679a1deced4dde3ae64bf5fc2c9c1f9c21e0c152e1a5",
+          "borrow_usd": 3377429.882673368,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "JitoSOL",
+          "loan": "USDC"
+        }
+      ],
+      "deviation_formula": "abs(primary-backup)/backup",
+      "source_evidence": "source/MetaOracleDeviationTimelock_846e72.sol"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x14a816839B69b38C91Ddf918A00BFD9E3F09292d",
+      "implementation": "0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 159748.09384606,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xd5d7156a4dabe0e49ea638f4daa2fecfe90204c99099d417744134c8488d3b27",
+          "borrow_usd": 159748.09384606424,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbBTC",
+          "loan": "XSGD"
+        }
+      ],
+      "deviation_formula": "abs(primary-backup)/backup",
+      "source_evidence": "source/MetaOracleDeviationTimelock_846e72.sol"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xb9812592279b8D354Ec48DB39C58d7E778590E5A",
+      "implementation": "0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 6394.98438975,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xb4a08db3b6a3acd884c853a4dabbc71659c9af1065afd2a9a8f201f29a4ad31c",
+          "borrow_usd": 6394.984389748723,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "cbETH",
+          "loan": "XSGD"
+        }
+      ],
+      "deviation_formula": "abs(primary-backup)/backup",
+      "source_evidence": "source/MetaOracleDeviationTimelock_846e72.sol"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x15af6e452Fe5C4B78c45f9DE02842a52E600A1cA",
+      "implementation": "0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 0.90335975,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xafa2d80fcc3aa58419dd8c62b57087384bc35de27d70de9c91525276f2b2fd6e",
+          "borrow_usd": 0.9033597514105034,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "PT-USDe-11DEC2025",
+          "loan": "USDC"
+        }
+      ],
+      "deviation_formula": "abs(primary-backup)/backup",
+      "source_evidence": "source/MetaOracleDeviationTimelock_846e72.sol"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0xaAe5194036306A14B6bFE51A255001bd75F315b1",
+      "implementation": "0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 2466653.76853896,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x97cb4b88a7a5e8e9c039b106374124e642395437ffc0ef93f2799343ad022985",
+          "borrow_usd": 2466653.7685389626,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDai-15OCT2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0x061126ba5a62DdF6dfFBA635AAEF64671f5251d7",
+      "implementation": "0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 151756.41914187,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xde895fd4a9d1ca693485fcfc2ee47d8c3b47f810bbce3c965c60d97b855d4ed2",
+          "borrow_usd": 151756.41914186598,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "sUSDS",
+          "loan": "USDT0"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0xff135c74798c432B3172501a54fd56F85aA60A8A",
+      "implementation": "0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 14675.05828262,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0xe0432ceb599fbe41defbd62fe8e914824af9d891a0a92c39de7063176c8e480b",
+          "borrow_usd": 14675.058282621616,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "weETH",
+          "loan": "USDT0"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0x2252b2910f2A584C66E6215f31DBEDcC37b32AA9",
+      "implementation": "0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 283.60908019,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x958b40fcd0df023c156ec4a7eb8ffd47985b19d8bb02a36fb0af1bfc837fd605",
+          "borrow_usd": 283.6090801891784,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": true,
+          "collateral": "PT-USDai-18JUN2026",
+          "loan": "USDC"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0x5E41400Ea3B718163cbA67f17AC9a5117468680E",
+      "implementation": "0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43",
+      "proxy_type": "eip1167",
+      "source_status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "borrow_usd": 6.00501626,
+      "snapshot_epoch": 1791534734,
+      "snapshot_utc": "2026-10-09T08:32:14Z",
+      "markets": [
+        {
+          "market_id": "0x090ff0cd57a258b342c870691a180bb79691e97b31ddda2b7cdd4b5a362c3cca",
+          "borrow_usd": 6.005016257891024,
+          "snapshot_epoch": 1791534734,
+          "snapshot_utc": "2026-10-09T08:32:14Z",
+          "listed": false,
+          "collateral": "PT-USDai-19FEB2026",
+          "loan": "USDT0"
+        }
+      ],
+      "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    }
+  ],
+  "source_evidence": {
+    "0x9b4655239e91dc9e1f7599bb88fba41b4542de5b": {
+      "status": "Blockscout verified=true; source byte-for-byte matches local checked source",
+      "provider": "Blockscout v2 API",
+      "url": "https://eth.blockscout.com/api/v2/smart-contracts/0x9B4655239E91dc9E1f7599bB88FBA41B4542de5B",
+      "fetched_utc": "2026-10-09T10:33:12.488Z",
+      "source_file": "source/MetaOracleDeviationTimelock.sol",
+      "formula": "abs(primary-backup)/backup"
+    },
+    "0xcc319ef091bc520cf6835565826212024b2d25ec": {
+      "status": "Blockscout verified=true; source independently reviewed; differs from generic 9B source",
+      "provider": "Blockscout v2 API",
+      "url": "https://eth.blockscout.com/api/v2/smart-contracts/0xcC319eF091BC520cf6835565826212024B2D25EC",
+      "fetched_utc": "2026-10-09T10:33:16.130Z",
+      "source_file": "source/MetaOracleDeviationTimelock_cc319.sol",
+      "formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    "0x6923bb338301147703242177ca4fecd7af6b1694": {
+      "status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "provider": "Sourcify API v2",
+      "url": "https://sourcify.dev/server/v2/contract/137/0x6923bb338301147703242177Ca4FEcd7af6B1694?fields=all",
+      "fetched_utc": "2026-10-09T10:34:59.048Z",
+      "source_file": "source/MetaOracleDeviationTimelock_6923bb.sol",
+      "formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    "0x0ee1ecac4767c0cd32883728e54d2cce8996dd43": {
+      "status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "provider": "Sourcify API v2",
+      "url": "https://sourcify.dev/server/v2/contract/42161/0x0ee1eCaC4767c0cD32883728e54D2CCE8996dD43?fields=all",
+      "fetched_utc": "2026-10-09T10:35:08.806Z",
+      "source_file": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
+      "formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    "0x846e726a1bf5fd5cbe08c179ee491b085b1cac3e": {
+      "status": "Sourcify runtimeMatch=exact_match; source reviewed",
+      "provider": "Sourcify API v2",
+      "url": "https://sourcify.dev/server/v2/contract/8453/0x846e726A1bF5FD5CbE08C179Ee491B085b1CaC3e?fields=all",
+      "fetched_utc": "2026-10-09T10:35:03.984Z",
+      "source_file": "source/MetaOracleDeviationTimelock_846e72.sol",
+      "formula": "abs(primary-backup)/backup"
+    }
+  }
+}
