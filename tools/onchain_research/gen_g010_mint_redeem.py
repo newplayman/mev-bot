@@ -352,13 +352,14 @@ def sample_block(block_number, pacer, calldata_hex):
                 "vat_psm_urn_art_wad": vat_urn_art,
                 "debt_ceiling_line_raw": psm_line,
                 "current_art_raw": psm_art,
-                "is_mint_executable": False,
-                "executable_mint_quote_depth": "0.0",
-                "mint_failure_reason": "Vat ceiling-exceeded: ilk.line=0 strictly enforces that any dart>0 causes Art*rate > line, reverting 'Vat/ceiling-exceeded'",
-                "is_redeem_executable": False,
-                "executable_redeem_quote_depth": "0.0",
-                "redeem_failure_reason": "Vat frob underflow: PSM urn art=0 and ink=0 means negative dart/dink repayment causes Vat._add uint underflow require(y>=0 || z<=x), reverting execution immediately",
-                "custody_vs_depth_distinction": "GemJoin's 99.328577 USDC balance is protocol-custodied token reserve, NOT executable PSM redeemable depth. Executable redeem depth is strictly 0.",
+                "vat_rate_raw": psm_rate,
+                "is_mint_executable": None,
+                "executable_mint_quote_depth": "UNKNOWN",
+                "mint_failure_reason": "UNKNOWN until a same-block Vat.frob proof is attached",
+                "is_redeem_executable": None,
+                "executable_redeem_quote_depth": "UNKNOWN",
+                "redeem_failure_reason": "UNKNOWN until a same-block Vat.frob proof is attached",
+                "custody_vs_depth_distinction": "GemJoin USDC balance is external token custody; it is not a PSM executable quote.",
                 "prerequisites_and_gates": "Mint requires USDC approval to GemJoin and line>0 gate; Redeem requires DAI approval to PSM (transferFrom) and non-empty PSM urn debt/collateral to repay.",
                 "dex_marginal_price_usdc_per_dai": uni_dai_usdc_price,
                 "dex_active_tick_liquidity": uni_dai_usdc_liq,
@@ -492,9 +493,59 @@ def verify_psm_call_proof(pacer, block_number):
     res_pos = json.loads(urllib.request.urlopen(req2).read().decode())
 
     return {
+        "block_number": block_number,
         "buyGem_frob_neg_result": res_neg,
         "sellGem_frob_pos_result": res_pos,
     }
+
+
+def psm_execution_assessment(sample, proofs):
+    """Return zero only when same-block state and expected Vat failure are proven."""
+    metrics = sample.get("metrics", {}).get("psm_usdc", {})
+    block_number = sample.get("block_number")
+    state = {
+        "line": metrics.get("debt_ceiling_line_raw"),
+        "art": metrics.get("current_art_raw"),
+        "ink": metrics.get("vat_psm_urn_ink_wad"),
+        "urn_art": metrics.get("vat_psm_urn_art_wad"),
+        "rate": metrics.get("vat_rate_raw"),
+        "vat_dai": metrics.get("vat_psm_dai_rad"),
+    }
+    if not isinstance(state["rate"], int):
+        for call in sample.get("raw_calls", []):
+            if call.get("name") == "vat_psm_ilk" and call.get("success"):
+                try:
+                    state["rate"] = int(clean_val(call.get("decoded", "").strip("() ").split(", ")[1]))
+                except (IndexError, TypeError, ValueError):
+                    pass
+                break
+    same_block = block_number is not None and proofs.get("block_number") == block_number
+    mint_error = proofs.get("sellGem_frob_pos_result", {}).get("error", {}).get("message", "")
+    # This specific Vat error occurs only after Vat/live and ilk/rate checks pass.
+    state_complete = all(isinstance(value, int) for value in state.values())
+    proof_base_valid = (same_block and state_complete and state["rate"] > 0
+                        and "Vat/ceiling-exceeded" in mint_error)
+    if (proof_base_valid and state["line"] == 0 and state["art"] == 0
+            and "Vat/ceiling-exceeded" in mint_error):
+        mint = {"is_executable": False, "quote_depth": "0.0", "failure_reason": "Same-block Vat.frob proof reverted: Vat/ceiling-exceeded (ilk.line=0)."}
+    else:
+        mint = {"is_executable": None, "quote_depth": "UNKNOWN", "failure_reason": "UNKNOWN: complete state and matching same-block ceiling proof required."}
+
+    redeem_error = proofs.get("buyGem_frob_neg_result", {}).get("error", {}).get("message", "")
+    if (proof_base_valid and state["vat_dai"] == 0 and state["ink"] == 0 and state["urn_art"] == 0
+            and "revert" in redeem_error.lower()):
+        redeem = {"is_executable": False, "quote_depth": "0.0", "failure_reason": "Same-block Vat.frob proof reverted with empty PSM urn (ink=art=0)."}
+    else:
+        redeem = {"is_executable": None, "quote_depth": "UNKNOWN", "failure_reason": "UNKNOWN: complete state and matching same-block empty-urn proof required."}
+
+    return {"mint": mint, "redeem": redeem}
+
+
+def net_edge_assessment(gross_spread_bps, total_cost_bps):
+    """Do not infer net profitability without a measured all-in cost."""
+    if gross_spread_bps is None or total_cost_bps is None:
+        return "UNKNOWN"
+    return "POSITIVE" if gross_spread_bps > total_cost_bps else "NON_POSITIVE"
 
 
 def main():
@@ -516,6 +567,15 @@ def main():
         head_bn = int(head_hex, 16)
         print(f"[CLI SAMPLE - REPAIR2] Head block: {head_bn}")
         data = sample_block(head_bn, pacer, calldata_hex)
+        proofs = verify_psm_call_proof(pacer, head_bn)
+        data["raw_psm_frob_proofs"] = proofs
+        psm_status = psm_execution_assessment(data, proofs)
+        data["metrics"]["psm_usdc"]["is_mint_executable"] = psm_status["mint"]["is_executable"]
+        data["metrics"]["psm_usdc"]["executable_mint_quote_depth"] = psm_status["mint"]["quote_depth"]
+        data["metrics"]["psm_usdc"]["mint_failure_reason"] = psm_status["mint"]["failure_reason"]
+        data["metrics"]["psm_usdc"]["is_redeem_executable"] = psm_status["redeem"]["is_executable"]
+        data["metrics"]["psm_usdc"]["executable_redeem_quote_depth"] = psm_status["redeem"]["quote_depth"]
+        data["metrics"]["psm_usdc"]["redeem_failure_reason"] = psm_status["redeem"]["failure_reason"]
         out_file = os.path.join(REPAIR2_DIR, f"sample_block_{head_bn}.json")
         latest_file = os.path.join(REPAIR2_DIR, "sample_latest.json")
         with open(out_file, "w") as f:
@@ -533,8 +593,8 @@ def main():
         print(f"   GemJoin USDC balance = {m['psm_usdc']['gemjoin_usdc_raw']} raw = {m['psm_usdc']['gemjoin_usdc_custody_balance']} USDC (EXTERNAL CUSTODY ONLY)")
         print(f"   Vat.dai(PSM) = {m['psm_usdc']['vat_psm_dai_rad']} rad | Vat.urns(PSM) = ink:{m['psm_usdc']['vat_psm_urn_ink_wad']}, art:{m['psm_usdc']['vat_psm_urn_art_wad']}")
         print(f"   Vat debt ceiling line = {m['psm_usdc']['debt_ceiling_line_raw']} | current Art = {m['psm_usdc']['current_art_raw']}")
-        print(f"   Executable Mint Depth = {m['psm_usdc']['executable_mint_quote_depth']} USDC ({m['psm_usdc']['mint_failure_reason']})")
-        print(f"   Executable Redeem Depth = {m['psm_usdc']['executable_redeem_quote_depth']} USDC ({m['psm_usdc']['redeem_failure_reason']})")
+        print(f"   Executable Mint = {m['psm_usdc']['is_mint_executable']} | depth={m['psm_usdc']['executable_mint_quote_depth']} USDC ({m['psm_usdc']['mint_failure_reason']})")
+        print(f"   Executable Redeem = {m['psm_usdc']['is_redeem_executable']} | depth={m['psm_usdc']['executable_redeem_quote_depth']} USDC ({m['psm_usdc']['redeem_failure_reason']})")
         print(f"   Custody vs Depth Distinction: {m['psm_usdc']['custody_vs_depth_distinction']}")
         print(f"   Quoter DAI -> USDC Quotes:")
         for amt_k, q_info in m['psm_usdc']['target_quoter_quotes'].items():
@@ -590,8 +650,6 @@ def main():
             print(f"   - GemJoin USDC: {lm['gemjoin_usdc_raw']} raw ({lm['gemjoin_usdc_custody_balance']} USDC) [EXTERNAL CUSTODY ONLY]")
             print(f"   - Vat.urns(PSM): ink = {lm['vat_psm_urn_ink_wad']}, art = {lm['vat_psm_urn_art_wad']}")
             print(f"   - Vat.ilks(PSM): line = {lm['debt_ceiling_line_raw']}, Art = {lm['current_art_raw']}")
-            print(f"   - Executable Mint Depth: {lm['executable_mint_quote_depth']} USDC")
-            print(f"   - Executable Redeem Depth: {lm['executable_redeem_quote_depth']} USDC")
 
         print("\n3. Executing Real Non-Mutating RPC Call Proofs on Current Block State...")
         if latest_sample is None:
@@ -600,6 +658,9 @@ def main():
         lm = latest_sample["metrics"]["psm_usdc"]
         assert (lm["vat_psm_urn_ink_wad"], lm["vat_psm_urn_art_wad"], lm["debt_ceiling_line_raw"], lm["current_art_raw"]) == (0, 0, 0, 0)
         proofs = verify_psm_call_proof(pacer, latest_sample["block_number"])
+        assessment = psm_execution_assessment(latest_sample, proofs)
+        assert assessment["mint"]["is_executable"] is False and assessment["mint"]["quote_depth"] == "0.0"
+        assert assessment["redeem"]["is_executable"] is False and assessment["redeem"]["quote_depth"] == "0.0"
         print(f"   A. PSM buyGem (negative dart/dink repayment) Proof:")
         print(f"      Call: Vat.frob(PSM_ILK, PSM, PSM, PSM, -1e18, -1e18), from=PSM, block={latest_sample['block_number']} ({latest_sample['block_hash']})")
         print(f"      RPC Result: {proofs['buyGem_frob_neg_result']}")
@@ -607,7 +668,7 @@ def main():
         print(f"      Code Semantics: In Vat.frob, urn.ink=_add(urn.ink, dink) and urn.art=_add(urn.art, dart).")
         print(f"      Because urn.ink=0 and urn.art=0, _add(0, -y) evaluates 0 + (2^256 - y) which violates require(y>=0 || z<=x).")
         print(f"      EVMS uint underflow occurs deterministically; execution reverts without string error.")
-        print(f"      CONCLUSION: PSM executable redeem depth is strictly 0.0 USDC. GemJoin custody balance cannot be drawn.")
+        print(f"      Derived result: executable={assessment['redeem']['is_executable']} depth={assessment['redeem']['quote_depth']} USDC ({assessment['redeem']['failure_reason']})")
 
         print(f"\n   B. PSM sellGem (positive dart minting) Proof:")
         print(f"      Call: Vat.frob(PSM_ILK, PSM, PSM, PSM, +1, +1), from=PSM, block={latest_sample['block_number']} ({latest_sample['block_hash']})")
@@ -615,7 +676,7 @@ def main():
         assert "Vat/ceiling-exceeded" in proofs["sellGem_frob_pos_result"].get("error", {}).get("message", "")
         print(f"      Code Semantics: In Vat.frob, require(either(dart<=0, both(Art*rate<=ilk.line, debt<=Line)), 'Vat/ceiling-exceeded').")
         print(f"      Because ilk.line=0 and dart>0, Art*rate<=0 fails, reverting 'Vat/ceiling-exceeded'.")
-        print(f"      CONCLUSION: PSM executable mint depth is strictly 0.0 USDC.")
+        print(f"      Derived result: executable={assessment['mint']['is_executable']} depth={assessment['mint']['quote_depth']} USDC ({assessment['mint']['failure_reason']})")
 
         print(f"\n   C. Gate & Transfer Prerequisites:")
         print(f"      - sellGem requires caller to approve USDC to GemJoin, plus non-zero ilk.line ceiling gate.")
@@ -682,6 +743,7 @@ def main():
 
         stats(psm_devs, "1. DAI/USDC DEX vs PSM $1.00 Par")
         stats(wsteth_devs, "2. wstETH/WETH Uniswap vs Official Exchange Rate")
+        print(f"   wstETH all-in net edge: {net_edge_assessment(None, None)} (direction-specific fees/gas not measured)")
         stats(steth_discounts, "3. Curve stETH vs Lido 1.0 Mint")
         print("4. sDAI: EXCLUDED from DEX deviation claims (no secondary DEX series in dataset)")
 
@@ -705,10 +767,10 @@ def main():
         print("\n--- Scope Boundary & Final Decision Gate ---")
         print("Scope: Claims strictly restricted to the 8 measured Ethereum blocks and target pools. All other chains/protocols are UNENUMERATED / UNKNOWN.")
         print("Decision Gate (Measured Assets):")
-        print("1. Maker PSM-USDC: Mint capacity=0 (line=0). Executable redeem capacity=0 (Vat underflow on empty urn art=0, ink=0). GemJoin $99.33 USDC is protocol custody, NOT executable depth.")
-        print("2. wstETH: Wrap/unwrap is atomic, but cycle back to ETH requires DEX swap incurring fees and price impact. Net edge after costs is negative.")
-        print("3. Lido stETH: 1.0 official mint is immediate, but redemption is locked in asynchronous queue (1-5 days). Secondary DEX discount (~3.36 bps) cannot be closed atomically.")
-        print("DECISION: No proven atomic net-positive arbitrage edge exists for the measured assets. Model theoretical spreads must NOT be promoted to realized PnL.")
+        print("1. Maker PSM-USDC: custody balance is not executable depth; check1 derives mint/redeem status only from complete same-block state plus matching Vat.frob proof.")
+        print("2. wstETH: observed spot/quote spread is reported above; total transaction costs and net edge are UNKNOWN.")
+        print("3. Lido stETH: official mint is immediate; redemption uses an asynchronous WithdrawalQueue, so it is not an immediate atomic redeem path.")
+        print("DECISION: No atomic net-positive result is proven by this bounded sample; unknown costs and depths remain UNKNOWN, not assumed negative.")
         print("\nRESULT: Check 2 PASSED.")
         return
 
