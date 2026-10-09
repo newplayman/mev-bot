@@ -49,9 +49,10 @@
       }
     },
     "limitations": [
-      "Candidates originate from T10 markets and their Unknown oracle addresses; inactive/unlisted markets included.",
-      "Blockscout scan output covers only chain IDs present in all_scanned; entries omitted by the existing scanner or failed network calls remain UNKNOWN.",
-      "Scan results are not an exhaustive chain-wide contract enumeration."
+      "Candidate universe is the existing T10 Unknown oracle inventory, not an exhaustive chain-wide enumeration.",
+      "40 instances have verified/exact-match implementation source; 3 supplemental instances are watched only from read-only MODT-compatible views with source UNKNOWN.",
+      "The remaining T10 Unknown oracle candidates are included under coverage_unknown and excluded from watcher until implementation/source identity is verified.",
+      "Other chains or contracts omitted by T10 inventory remain outside scope and UNKNOWN."
     ],
     "t10_unknown_candidates_by_chain": {
       "1": 48,
@@ -63,7 +64,14 @@
       "42161": 7
     },
     "total_t10_unknown_candidate_oracles": 136,
-    "scan_candidate_coverage": "136/136 distinct T10 Unknown oracle addresses appear in blockscout_scan_results.json all_scanned; classification yielded 40 MODT, 96 other, 0 recorded errors."
+    "scan_candidate_coverage": "Original Blockscout scan: 136/136 T10 candidate addresses appear in all_scanned; it identified 40 verified-source MODT matches and no MODT match for 96. Supplemental T5/read-only evidence promoted 1 RH oracle; 2 Monad candidates expose all allowlisted views but source remains UNKNOWN. The other 93 candidates are retained as coverage_unknown, not classified as definitely non-MODT.",
+    "coverage_reconciliation": {
+      "t10_unique_unknown_oracles": 136,
+      "blockscout_verified_source_modt_instances": 40,
+      "supplemental_modt_compatible_source_unknown_monitored": 3,
+      "remaining_unknown_candidates_excluded_from_watcher": 93,
+      "reconciliation": "Blockscout scan had a known false negative for RH USDe/USDG (verified by prior T5 plus read-only calls); two Monad candidates expose the complete MODT read-only selector set but have no verified source (Sourcify 404). All other candidates remain UNKNOWN and are included in coverage_unknown, not labeled non-MODT."
+    }
   },
   "chains": [
     {
@@ -85,6 +93,20 @@
       "chain_id": 42161,
       "name": "Arbitrum One",
       "endpoint": "https://arbitrum-one-rpc.publicnode.com"
+    },
+    {
+      "chain_id": 143,
+      "name": "Monad",
+      "endpoint": "https://rpc.monad.xyz",
+      "chain_id_verified_utc": "2026-10-09T10:43:04.252Z",
+      "multicall3_runtime_sha256": "2756d7c52baee85cacb504f6ee1df7aad6809ac8d94a4a111d76991f90d36d6e"
+    },
+    {
+      "chain_id": 4663,
+      "name": "Robinhood Chain",
+      "endpoint": "https://robinhood-rpc.publicnode.com",
+      "chain_id_verified_utc": "2026-10-09T10:43:01.456Z",
+      "multicall3_runtime_sha256": "2756d7c52baee85cacb504f6ee1df7aad6809ac8d94a4a111d76991f90d36d6e"
     }
   ],
   "oracles": [
@@ -1101,6 +1123,141 @@
       ],
       "source_evidence": "source/MetaOracleDeviationTimelock_0ee1ec.sol",
       "deviation_formula": "abs(primary-backup)/floor((primary+backup)/2)"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xE64849bd4AD03DfaBbe02bb521de19997a19055f",
+      "implementation": "0x6a16d6fe1ba26e6ba52fda03972b1fe2e31ca729",
+      "proxy_type": "eip1167",
+      "source_status": "UNKNOWN: implementation source independently unverified",
+      "classification": "T5-reported MODT; all allowlisted views succeed; implementation source UNKNOWN",
+      "source_evidence": "T5 report + raw_inventory_calls.jsonl + rh_e648_direct_sample_20261009.jsonl + supplemental_candidates_sameblock_20261009.jsonl",
+      "deviation_formula": "UNKNOWN (getDeviation() is sampled directly)",
+      "borrow_usd": 319848750.53715163,
+      "snapshot_epoch": 1791534860,
+      "snapshot_utc": "2026-10-09T08:34:20Z",
+      "markets": [
+        {
+          "marketId": "0xc845da65a020ddca5f132efa8fea79676d8edfdea504226a4c01e7a9e34cddd6",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0xE64849bd4AD03DfaBbe02bb521de19997a19055f",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",
+            "symbol": "USDe",
+            "decimals": 18,
+            "priceUsd": 0.9992845282109558
+          },
+          "state": {
+            "supplyAssetsUsd": 354593106.0843291,
+            "borrowAssetsUsd": 319848750.53715163,
+            "utilization": 0.9020162689262361
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ]
+    },
+    {
+      "chain_id": 143,
+      "chain": "Monad",
+      "address": "0x597921a5b5aD74A0Bf573fD7B58F80c383DCdAB2",
+      "implementation": "0x2fb531f44409359144fac6e43b8c913a8098265c",
+      "proxy_type": "eip1167",
+      "source_status": "UNKNOWN: implementation source independently unverified",
+      "classification": "MODT-compatible view surface; implementation source UNKNOWN",
+      "source_evidence": "supplemental_candidates_sameblock_20261009.jsonl + supplemental_code_20261009.jsonl; Sourcify HTTP 404",
+      "deviation_formula": "UNKNOWN (getDeviation() is sampled directly)",
+      "borrow_usd": 22187650.439679414,
+      "snapshot_epoch": 1791534860,
+      "snapshot_utc": "2026-10-09T08:34:20Z",
+      "markets": [
+        {
+          "marketId": "0x093bd94086b08a013c96dc0776ebf663e9300e742a2c14479211cc35da6c3439",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x597921a5b5aD74A0Bf573fD7B58F80c383DCdAB2",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xa08A69aB9Dd3B04D0992BC7aFb2c0b907bbdc147",
+            "symbol": "PT-USDat-14JAN2027",
+            "decimals": 6,
+            "priceUsd": 0.9768244406548029
+          },
+          "state": {
+            "supplyAssetsUsd": 24439836.60175192,
+            "borrowAssetsUsd": 22187650.439679414,
+            "utilization": 0.9078477406059637
+          },
+          "chainId": 143,
+          "snap_time": 1791534860
+        }
+      ]
+    },
+    {
+      "chain_id": 143,
+      "chain": "Monad",
+      "address": "0x9aD7E43f19ddDEa40CA7dF3673f34569DB8c619c",
+      "implementation": "0x2fb531f44409359144fac6e43b8c913a8098265c",
+      "proxy_type": "eip1167",
+      "source_status": "UNKNOWN: implementation source independently unverified",
+      "classification": "MODT-compatible view surface; implementation source UNKNOWN",
+      "source_evidence": "supplemental_candidates_sameblock_20261009.jsonl + supplemental_code_20261009.jsonl; Sourcify HTTP 404",
+      "deviation_formula": "UNKNOWN (getDeviation() is sampled directly)",
+      "borrow_usd": 299270.4229030247,
+      "snapshot_epoch": 1791534860,
+      "snapshot_utc": "2026-10-09T08:34:20Z",
+      "markets": [
+        {
+          "marketId": "0x08d20c5fcb86795781fd940cdc6e7fac864e9b0318d91d73b3ca360844378651",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x9aD7E43f19ddDEa40CA7dF3673f34569DB8c619c",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x355E82C60D51D6942BDFD0f2b95A204acd068963",
+            "symbol": "PT-srUSDat-14JAN2027",
+            "decimals": 6,
+            "priceUsd": 0.9720612281569587
+          },
+          "state": {
+            "supplyAssetsUsd": 328058.97425651236,
+            "borrowAssetsUsd": 299270.4229030247,
+            "utilization": 0.912245804527275
+          },
+          "chainId": 143,
+          "snap_time": 1791534860
+        }
+      ]
     }
   ],
   "source_evidence": {
@@ -1144,5 +1301,3794 @@
       "source_file": "source/MetaOracleDeviationTimelock_846e72.sol",
       "formula": "abs(primary-backup)/backup"
     }
+  },
+  "coverage_unknown": [
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x0c63A83a404AE7FA679A35F98C38C05A60Aa820C",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x4fbdeb7979204a25b8dec7e4ed65998d358d32debee19ae738202becc52ec4b8",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x0c63A83a404AE7FA679A35F98C38C05A60Aa820C",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29",
+            "symbol": "frxUSD",
+            "decimals": 18,
+            "priceUsd": 0.999755406773045
+          },
+          "collateralAsset": {
+            "address": "0x12D706F0aDFF3BE5d9Fa119424A85388FeCD6960",
+            "symbol": "stakedao-frxUsDOLA",
+            "decimals": 18,
+            "priceUsd": 1.0333032999281802
+          },
+          "state": {
+            "supplyAssetsUsd": 250042.65923103702,
+            "borrowAssetsUsd": 216955.05244020373,
+            "utilization": 0.8676721528534831
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 216955.05244020373,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x15D5bFb9Db8C195826d079991780F64F3DeDF2Ee",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x7f2e2623ef8ee4b649fa9aa92762b889b6a6af74be25d0a7b08b42e7a21e903a",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x15D5bFb9Db8C195826d079991780F64F3DeDF2Ee",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x14d60E7FDC0D71d8611742720E4C50E7a974020c",
+            "symbol": "USCC",
+            "decimals": 6,
+            "priceUsd": 11.787655000000003
+          },
+          "state": {
+            "supplyAssetsUsd": 19.992073541492545,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x1D8Cbc63Ee5eF7B33cB1eE7b32ad90d619e4D3cF",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x746235dba016c0e25b9d91051f4883719d4a863eb3ebfb546912e09611214535",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1D8Cbc63Ee5eF7B33cB1eE7b32ad90d619e4D3cF",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xF8F226dA66244F89e70C5B5D1a5C5b0d505Eb1d8",
+            "symbol": "bdUSD",
+            "decimals": 8,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 87926.6220338837,
+            "borrowAssetsUsd": 77460.96822069422,
+            "utilization": 0.8809728661115132
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 77460.96822069422,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x24CC84c52f15c06170c1b7cBfaeD4b9D1D1FDd55",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xb74aae3bada73b0bd1087bd110d35afaa390de0451e5745091fbb5d296684e1c",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x24CC84c52f15c06170c1b7cBfaeD4b9D1D1FDd55",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+            "symbol": "USDT",
+            "decimals": 6,
+            "priceUsd": 0.9992386054652528
+          },
+          "collateralAsset": {
+            "address": "0x3D4762b4bB4B4C922377Fe5b887E900D7fB64cDf",
+            "symbol": "USDT",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 316236142.1234415,
+            "borrowAssetsUsd": 316236142.1234415,
+            "utilization": 1
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        },
+        {
+          "marketId": "0xa23d5a03779d1b54b2ea1f9224f9a5567594cf43916257514bda4344ec83466d",
+          "lltv": "945000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x24CC84c52f15c06170c1b7cBfaeD4b9D1D1FDd55",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+            "symbol": "USDT",
+            "decimals": 6,
+            "priceUsd": 0.9992386054652528
+          },
+          "collateralAsset": {
+            "address": "0x3D4762b4bB4B4C922377Fe5b887E900D7fB64cDf",
+            "symbol": "USDT",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 55521181.07248114,
+            "borrowAssetsUsd": 55521181.07248114,
+            "utilization": 1
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 371757323.1959227,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x2B816cecb2ccF258426d8d5699DB697FD9279bC5",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xc48fbb6ac634123f64461e546a6e5bd06bbfa65adae19e9172a8bb4456b932ca",
+          "lltv": "945000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x2B816cecb2ccF258426d8d5699DB697FD9279bC5",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x677ddbd918637E5F2c79e164D402454dE7dA8619",
+            "symbol": "VUSD",
+            "decimals": 18,
+            "priceUsd": 0.999713855444805
+          },
+          "collateralAsset": {
+            "address": "0x06ea695B91700071B161A434fED42D1DcbAD9f00",
+            "symbol": "hemiBTC",
+            "decimals": 8,
+            "priceUsd": 82587.55066705124
+          },
+          "state": {
+            "supplyAssetsUsd": 99.96554253343855,
+            "borrowAssetsUsd": 9.11806059236604,
+            "utilization": 0.0912120352802171
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 9.11806059236604,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x3ce04FFcFa90653e932578345e70905D4768112C",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x8126619a27fb94ca660e86b9efd4c068545c652a677b2f2423b93ed4d7940042",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x3ce04FFcFa90653e932578345e70905D4768112C",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x0d438F3b5175Bebc262bF23753C1E53d03432bDE",
+            "symbol": "wNXM",
+            "decimals": 18,
+            "priceUsd": 64.47842833245359
+          },
+          "collateralAsset": {
+            "address": "0x5B423e07dFBA087D72840851F63A51CBe1967CdA",
+            "symbol": "stNXM",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 270.73402314994985,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x50ca523eEB5aED11C3A74F730dE82Aea9bD04d78",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xa7ed1d25d22232695244bf63fdee33688d6d3540e569dd3d88919a7982ed1d7a",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x50ca523eEB5aED11C3A74F730dE82Aea9bD04d78",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9994939159359082
+          },
+          "collateralAsset": {
+            "address": "0xdd3B11eF34cd511a2DA159034a05fcb94D806686",
+            "symbol": "REKT",
+            "decimals": 18,
+            "priceUsd": 8.6430610783e-08
+          },
+          "state": {
+            "supplyAssetsUsd": 20.822513238227238,
+            "borrowAssetsUsd": 20.75610260700437,
+            "utilization": 0.9968106332572312
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 20.75610260700437,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x70E0B687b85A79Aa8d936AFFc8BA6F9a1Fb7beFE",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xddac43c721a67ea9f19b1c57d2de12039c99f3f271c90123f7d8fc9edb591ee6",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x70E0B687b85A79Aa8d936AFFc8BA6F9a1Fb7beFE",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2498.3115745438895
+          },
+          "state": {
+            "supplyAssetsUsd": 101941683.63980618,
+            "borrowAssetsUsd": 101941683.63980618,
+            "utilization": 1
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 101941683.63980618,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x7bEc5E135845B37136167ea62Bd8C0354b1Ef246",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x864c9b82eb066ae2c038ba763dfc0221001e62fc40925530056349633eb0a259",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x7bEc5E135845B37136167ea62Bd8C0354b1Ef246",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x1d08E7adC263CfC70b1BaBe6dC5Bb339c16Eec52",
+            "symbol": "USD0USD0++",
+            "decimals": 18,
+            "priceUsd": 0.9893636415769415
+          },
+          "state": {
+            "supplyAssetsUsd": 1509.7383144589644,
+            "borrowAssetsUsd": 1282.9950298497602,
+            "utilization": 0.8498128566800924
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 1282.9950298497602,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x853a46E9B2a81D66Fe5e902AF771879B70933446",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xce3a5f1bd26a980be6db1b7acc1a082413bb948d9b19fb4a92cfe5108ff2f275",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x853a46E9B2a81D66Fe5e902AF771879B70933446",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9994939159359082
+          },
+          "collateralAsset": {
+            "address": "0x8eD97a637A790Be1feff5e888d43629dc05408F6",
+            "symbol": "NPC",
+            "decimals": 18,
+            "priceUsd": 0.02161138510749301
+          },
+          "state": {
+            "supplyAssetsUsd": 10.003769532310415,
+            "borrowAssetsUsd": 0.343647827222995,
+            "utilization": 0.03435183368759876
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.343647827222995,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x871B119C40d512AD3839c7F15456d4717be8F12C",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x3eb3899b02600e4c5c626a1dc3f9167c08d0675b7adbdd0daf78111574234f8b",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x871B119C40d512AD3839c7F15456d4717be8F12C",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9995326296229395
+          },
+          "collateralAsset": {
+            "address": "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
+            "symbol": "wstETH",
+            "decimals": 18,
+            "priceUsd": 3116.2471879634404
+          },
+          "state": {
+            "supplyAssetsUsd": 22542.896115296084,
+            "borrowAssetsUsd": 20543.830856050205,
+            "utilization": 0.911321719755012
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 20543.830856050205,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x9223b246e1b80beCCD027bB7eB085087283C73a6",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x35c92b233f962d894b5558063c926aa44fab0a5178a176211543a63039edd328",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x9223b246e1b80beCCD027bB7eB085087283C73a6",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29",
+            "symbol": "frxUSD",
+            "decimals": 18,
+            "priceUsd": 0.999755406773045
+          },
+          "collateralAsset": {
+            "address": "0x728c3B9Eb722F7aFC17F0D26A80d625C53059086",
+            "symbol": "stakedao-crvfrxUSD",
+            "decimals": 18,
+            "priceUsd": 1.0051064012455533
+          },
+          "state": {
+            "supplyAssetsUsd": 45872.253150539946,
+            "borrowAssetsUsd": 40584.99742882093,
+            "utilization": 0.88473956785232
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 40584.99742882093,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x9aA3BFB984f520Eb18A34030110010509A985B52",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x328aadb887d060f3d03727f6baaee56ed88570a97dc2ab49b2064a9410ccfd06",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x9aA3BFB984f520Eb18A34030110010509A985B52",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29",
+            "symbol": "frxUSD",
+            "decimals": 18,
+            "priceUsd": 0.999755406773045
+          },
+          "collateralAsset": {
+            "address": "0xA31b5941F2e74d89bDC66632959FE6A152692920",
+            "symbol": "stakedao-FrxMsUSD",
+            "decimals": 18,
+            "priceUsd": 0.9147150770696052
+          },
+          "state": {
+            "supplyAssetsUsd": 14159.962517079006,
+            "borrowAssetsUsd": 12680.132173656426,
+            "utilization": 0.8954919307422117
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 12680.132173656426,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0x9eD400f338d82f8095b3cf00fC92Ef931DC1C185",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x1f10c0899fdab5d90b11fd830d52c0c468ba8a7cde67deaa37bebbf512ac47ca",
+          "lltv": "915000000000000000",
+          "listed": true,
+          "oracle": {
+            "address": "0x9eD400f338d82f8095b3cf00fC92Ef931DC1C185",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29",
+            "symbol": "frxUSD",
+            "decimals": 18,
+            "priceUsd": 0.999755406773045
+          },
+          "collateralAsset": {
+            "address": "0x62923a64D7940be920FD5cdc27873Ab8eEc59F9F",
+            "symbol": "stakedao-frxsUSDS",
+            "decimals": 18,
+            "priceUsd": 1.0435603393399593
+          },
+          "state": {
+            "supplyAssetsUsd": 395512.3551863295,
+            "borrowAssetsUsd": 344207.8833206015,
+            "utilization": 0.8702835165754607
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 344207.8833206015,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xa022aDB8C6bD4c25325A662cB928570a8e3966b4",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x44f51e6b7356132597872e40c8d4a5bb2f1fc2c99e7292ee3b3953d9074086b6",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xa022aDB8C6bD4c25325A662cB928570a8e3966b4",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9994939159359082
+          },
+          "collateralAsset": {
+            "address": "0xaaeE1A9723aaDB7afA2810263653A34bA2C21C7a",
+            "symbol": "Mog",
+            "decimals": 18,
+            "priceUsd": 1.10050025472e-07
+          },
+          "state": {
+            "supplyAssetsUsd": 10.070346228068079,
+            "borrowAssetsUsd": 10.068965530994875,
+            "utilization": 0.9998628947762136
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 10.068965530994875,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xbB4C55D68E8D39666BC1FC388c98341acB77a588",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x83dfc8c6f626e74cdbf7d718648030601467b4e0fe9016f90068449afd7cbc44",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xbB4C55D68E8D39666BC1FC388c98341acB77a588",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xe687787e9A7D17cbc6125772E55EFA7471cC44eE",
+            "symbol": "v1rRLP",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 2032.8048410826668,
+            "borrowAssetsUsd": 2032.8048410826668,
+            "utilization": 1
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 2032.8048410826668,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xD4F41C6DF780bb143Ec5b4B02ffc5fAC73d764b1",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x78e99fb97b709b77bf76ac955212bbaab9e19ee44799c8fe4826bb129cabae09",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xD4F41C6DF780bb143Ec5b4B02ffc5fAC73d764b1",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x64688b6E895a64C3584FF1420d4119342558A504",
+            "symbol": "rRLP",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 4336870.024132338,
+            "borrowAssetsUsd": 4336870.024132338,
+            "utilization": 1
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 4336870.024132338,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xdCCf36f650e56e498025c324b57dB8293019564c",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x4c65e07315031031d8f4613aa7bafb7deef08474a4d998d7192796fb9171e795",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xdCCf36f650e56e498025c324b57dB8293019564c",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x3B790d651e950497c7723D47B24E6f61534f7969",
+            "symbol": "sPOL",
+            "decimals": 18,
+            "priceUsd": 0.10153108655719774
+          },
+          "state": {
+            "supplyAssetsUsd": 9998.65983760364,
+            "borrowAssetsUsd": 4374.347265238033,
+            "utilization": 0.4374933577384732
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 4374.347265238033,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 1,
+      "chain": "Ethereum",
+      "address": "0xeE670B56030Ab39D7C81866Df6E94990Bc4e5657",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xc89db30f2cf64a953e99eff269246cb5454e7b023ca21db2edfa69abac08c988",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xeE670B56030Ab39D7C81866Df6E94990Bc4e5657",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+            "symbol": "WBTC",
+            "decimals": 8,
+            "priceUsd": 82388.76197746236
+          },
+          "collateralAsset": {
+            "address": "0x7548CDDb59182bC536E79496Ee9cC35b6d5627B8",
+            "symbol": "wsBTCD",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 825805.6326251219,
+            "borrowAssetsUsd": 734972.0151299809,
+            "utilization": 0.8900060572287533
+          },
+          "chainId": 1,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 734972.0151299809,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0x1372bfF9E1daDca34844e5B41c5cF58a881bfEa3",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x2ddafa67fb474cd4efd847b2fa5c38ccb28ee8521bc751dc64e1e184aa5c396c",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1372bfF9E1daDca34844e5B41c5cF58a881bfEa3",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x84d01F6B32874588186c81a5Fa02fd402a45a187",
+            "symbol": "vREPVANCEYES",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 5580.463274377902,
+            "borrowAssetsUsd": 5580.463274377902,
+            "utilization": 1
+          },
+          "chainId": 137,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 5580.463274377902,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0x776A9022BB72bdB41d2BA752A1Bb639f29634EB8",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x7e475774eca0651f0aa07534eedf61629453dfe75c96d58928ee5571268d2553",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x776A9022BB72bdB41d2BA752A1Bb639f29634EB8",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x01107558718F81E150884e9E2dD5a24857f2b06A",
+            "symbol": "vVANCENO",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 1065.8447772784405,
+            "borrowAssetsUsd": 1065.8447772784405,
+            "utilization": 1
+          },
+          "chainId": 137,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 1065.8447772784405,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0xaB0DBBBD1417B8eEAfcd4E6e413Ee055D8a127F1",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x236bff06cb70efe6c03080ec158a55ba87557eec145450bfa8082265585b51f6",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xaB0DBBBD1417B8eEAfcd4E6e413Ee055D8a127F1",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x110392D5a8766D9e6A1ae6B2158f1a6CdeBc2173",
+            "symbol": "vQATCHNO",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 4.998012387758271e-06,
+            "borrowAssetsUsd": 2.9988074326549626e-06,
+            "utilization": 0.6
+          },
+          "chainId": 137,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 2.9988074326549626e-06,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0xb28219738D8D3a06e400c19Ec43CF6F2Ce4c7dE8",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x1766b737d71746684f677859f8e1e12f2d5b77771dd85b24011c0bcb31d113e4",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xb28219738D8D3a06e400c19Ec43CF6F2Ce4c7dE8",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9995834409872673
+          },
+          "collateralAsset": {
+            "address": "0x357661f96D9Dc3Ab583f751fa2490aBC0D86D057",
+            "symbol": "",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 50.1821619278442,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 137,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 137,
+      "chain": "Polygon",
+      "address": "0xD186Dc3e6660a96E8db07495E0931bBC310D1E03",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xa91edd2b22681aabab959b93d46392297e71c4bd454d1cee67ced49cf3cfc814",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xD186Dc3e6660a96E8db07495E0931bBC310D1E03",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9995834409872673
+          },
+          "collateralAsset": {
+            "address": "0xc8852B9cFB0D14e1FD5Bb6a4003367F8b75E92Ed",
+            "symbol": "",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 50.26659122519766,
+            "borrowAssetsUsd": 15.835666811137381,
+            "utilization": 0.3150336321831044
+          },
+          "chainId": 137,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 15.835666811137381,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 999,
+      "chain": "HyperEVM",
+      "address": "0xDef381eFDc705ebBF2A6Dc7Fd1882cA7Da2645e9",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x44c7a91521e2a740e99246f214185ad0fd967b2ebdd79c0b5c52c4b15c0c08a9",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xDef381eFDc705ebBF2A6Dc7Fd1882cA7Da2645e9",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5",
+            "symbol": "wNVDAx",
+            "decimals": 18,
+            "priceUsd": 234.11259521036303
+          },
+          "state": {
+            "supplyAssetsUsd": 0,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 999,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x07a8b7c2efe8cb37b4a3FE01f87d711B205c5aFf",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x0b6969a5312a72617720a9c992760b12884a6faab277ce8f410b939b17ce52d5",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x07a8b7c2efe8cb37b4a3FE01f87d711B205c5aFf",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0x39dBED3a2bd333467115dE45665cC57F813C4571",
+            "symbol": "PONS",
+            "decimals": 18,
+            "priceUsd": 0.35826896378528345
+          },
+          "state": {
+            "supplyAssetsUsd": 11391.439569035181,
+            "borrowAssetsUsd": 4908.302549032787,
+            "utilization": 0.43087640673394756
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 4908.302549032787,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x0F932e0fE68B0219820ffcB4C2B1906E29BedacC",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x071fb8a90e74f8b3ff3f517f581db96875f3b609a4f0f42efa5c158da9f4b0be",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x0F932e0fE68B0219820ffcB4C2B1906E29BedacC",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998628251720019
+          },
+          "collateralAsset": {
+            "address": "0x9B52d1C25c002BA6Ff5b68E8F9Ff4f2A27099e8f",
+            "symbol": "NOTHING",
+            "decimals": 18,
+            "priceUsd": 0.5898253645945651
+          },
+          "state": {
+            "supplyAssetsUsd": 226.83528579792488,
+            "borrowAssetsUsd": 123.89336487980407,
+            "utilization": 0.5461820652990199
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 123.89336487980407,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x12Ec3474D1e321e0aAB065278B97FBC7eDa5F424",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x7fa81b10e5d21b2e4c571f862442bc11aff2ed14f02335868d0ff933fd40d0ba",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x12Ec3474D1e321e0aAB065278B97FBC7eDa5F424",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3",
+            "symbol": "GOOGL",
+            "decimals": 18,
+            "priceUsd": 350.645
+          },
+          "state": {
+            "supplyAssetsUsd": 278956.6987607616,
+            "borrowAssetsUsd": 260001.6595847255,
+            "utilization": 0.9320502455748794
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 260001.6595847255,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x13EA8d095c99C3fbd58612DE04c045b2Dc45133F",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x6c023a6871279d92be2d7bd8877f7b40f5926acbe05f1a80f7dba7199d81fbc0",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x13EA8d095c99C3fbd58612DE04c045b2Dc45133F",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998628251720019
+          },
+          "collateralAsset": {
+            "address": "0xde770c84FE66E063336b31737cFE9790f18c4087",
+            "symbol": "spUSDG",
+            "decimals": 6,
+            "priceUsd": 1.0102197710748875
+          },
+          "state": {
+            "supplyAssetsUsd": 2.7104871964785633,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        },
+        {
+          "marketId": "0xc8b1407706f7ef44050faf5de114c17cde41c4c164587c5a63576b6e44aeb0d8",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x13EA8d095c99C3fbd58612DE04c045b2Dc45133F",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998628251720019
+          },
+          "collateralAsset": {
+            "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.7142706803716
+          },
+          "state": {
+            "supplyAssetsUsd": 1.4168413987836983,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x17C387B17209C2E556D215C1dFb59617ff7DF00a",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x45cac3271bc6e316dd71220a9592e9d109159e2c926f1617cce04b1ecf76e575",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x17C387B17209C2E556D215C1dFb59617ff7DF00a",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0.18676623701704256,
+            "borrowAssetsUsd": 0.18676623701704256,
+            "utilization": 1
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        },
+        {
+          "marketId": "0x6955094172d5677991f38390ff2271e4298705f39770a72020fae235e7a4dc32",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x17C387B17209C2E556D215C1dFb59617ff7DF00a",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0.016669833390019834,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.18676623701704256,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x267dd757Fbb8B4c064a6Bcf6a1CcCd5014C39b1B",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x9eb061674020355c26a343c01eacf31b39a1dbb79f35a0596412bb7f14e33cee",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x267dd757Fbb8B4c064a6Bcf6a1CcCd5014C39b1B",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0xd51f5D3Bb4AC528F58B08E574dAA56E9bF58C230",
+            "symbol": "STEERUV417",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 7206.9065130957415,
+            "borrowAssetsUsd": 7206.9065130957415,
+            "utilization": 1
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 7206.9065130957415,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x3ebD3088b69A5eeC3bDF03B82CcF19c3Bc1fa894",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x3ebd43d91c3960a9fac32bedd5c60428e0e414de5bdd67fda770207afb0eb615",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x3ebD3088b69A5eeC3bDF03B82CcF19c3Bc1fa894",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998628251720019
+          },
+          "collateralAsset": {
+            "address": "0x6330D8C3178a418788dF01a47479c0ce7CCF450b",
+            "symbol": "COIN",
+            "decimals": 18,
+            "priceUsd": 176.005
+          },
+          "state": {
+            "supplyAssetsUsd": 3.414709022960089,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x496178E222A6915Ef72911a5e7F0E2838572e8a5",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x449450db3fd05fae5a7c00a46d68eb3679334d3962d1fa978f7138cae8bb1d8a",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x496178E222A6915Ef72911a5e7F0E2838572e8a5",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x104D8f490916146F9654D161892eDcC718410000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 10635.728252489738,
+            "borrowAssetsUsd": 10635.728252489738,
+            "utilization": 1
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 10635.728252489738,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x501d37BA2e304a1f0Ec02AD36f56E50BC3B840A9",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x58b028b9bcfc71908e758cbda275b480611c4b8fe37ac5c1cf2bbf1c35d69e88",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x501d37BA2e304a1f0Ec02AD36f56E50BC3B840A9",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0.016669833390011168,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x637d549068C710C785a8D4c8AC6959fBE1453b3f",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xcdf90684ec73e9d541ae15221e73e6ff634571487263464f2010b43ba22dfce7",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x637d549068C710C785a8D4c8AC6959fBE1453b3f",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0.016669833390365728,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0x872F9D8955B34e841227a92dE755cd63042Ab7A5",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x9b4b47cdf7e295341c6c6cdfd3efb9805c4a5b3d580dba0c0c39d3a4232b297b",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x872F9D8955B34e841227a92dE755cd63042Ab7A5",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "state": {
+            "supplyAssetsUsd": 553210.8199220567,
+            "borrowAssetsUsd": 516213.3163425487,
+            "utilization": 0.9331222343324364
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 516213.3163425487,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xbCdFa190ca410A8D5B71569A535E443cA9a5EC46",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x0cb0e9f9b4cd699d5150daa3639954e88fd9c5fb8e2a38200c4235bb2620c0c9",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xbCdFa190ca410A8D5B71569A535E443cA9a5EC46",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 1.6669514102396998e-07,
+            "borrowAssetsUsd": 2.0710686884999998e-11,
+            "utilization": 0.00012424289489051
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 2.0710686884999998e-11,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA",
+            "symbol": "wsNET",
+            "decimals": 18,
+            "priceUsd": 879.1425100236505
+          },
+          "state": {
+            "supplyAssetsUsd": 862979.4969868601,
+            "borrowAssetsUsd": 822185.2575290117,
+            "utilization": 0.9527286110501075
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        },
+        {
+          "marketId": "0xf47c7a7a1ff6c7444e6fcfa20a71f439e4525f4f9640fe6ba5c080f6f2a9d33f",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xCDE9599059f8Ae6D6B9F33A0aF7877827ec75F16",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998628251720019
+          },
+          "collateralAsset": {
+            "address": "0x63C12667638f2Ae6fC6ae09B43D98Ec84a8586eA",
+            "symbol": "wsNET",
+            "decimals": 18,
+            "priceUsd": 879.1425100236505
+          },
+          "state": {
+            "supplyAssetsUsd": 1601.8831483268973,
+            "borrowAssetsUsd": 170.09583967215158,
+            "utilization": 0.10618492356936889
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 822355.3533686838,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xD625d488D552775D2867194C618B945E5dDfE097",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xdeb4782d012d5fd3b24962538c2f6559049d70bda4dabd2e4212dacb96c28d45",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xD625d488D552775D2867194C618B945E5dDfE097",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9",
+            "symbol": "AAPL",
+            "decimals": 18,
+            "priceUsd": 334.265
+          },
+          "state": {
+            "supplyAssetsUsd": 210739.94989137302,
+            "borrowAssetsUsd": 197576.46890066308,
+            "utilization": 0.9375368505236187
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 197576.46890066308,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xE1964Ba4BFCA591D5F9595eE9285524147F2ef53",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x132199a4b13054ef54ec5c145c6bb2124bfdb0d65e696421f07478226e24ccb0",
+          "lltv": "915000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xE1964Ba4BFCA591D5F9595eE9285524147F2ef53",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+            "symbol": "SPCX",
+            "decimals": 18,
+            "priceUsd": 166.695
+          },
+          "collateralAsset": {
+            "address": "0x1373d1B2f086a873fD5E40Eb89Db11c3700B0000",
+            "symbol": "ORBIT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0.5249273702458429,
+            "borrowAssetsUsd": 0.5249272218872929,
+            "utilization": 0.9999997173731865
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 0.5249272218872929,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 4663,
+      "chain": "Robinhood Chain",
+      "address": "0xED29D310cfa91778A5850538DA28ed42234Cb78c",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x8b16891f032a93b771347c9cb470a780e6699dd701553d3402aa3cdba6189c3e",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xED29D310cfa91778A5850538DA28ed42234Cb78c",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+            "symbol": "USDG",
+            "decimals": 6,
+            "priceUsd": 0.9998506751573147
+          },
+          "collateralAsset": {
+            "address": "0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC",
+            "symbol": "NVDA",
+            "decimals": 18,
+            "priceUsd": 234.58499999999998
+          },
+          "state": {
+            "supplyAssetsUsd": 746973.4685848798,
+            "borrowAssetsUsd": 687102.4175703526,
+            "utilization": 0.9198484905656004
+          },
+          "chainId": 4663,
+          "snap_time": 1791534860
+        }
+      ],
+      "borrow_usd": 687102.4175703526,
+      "snapshot_utc": "2026-10-09T08:34:20Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x026106797BCc624C3D1daFd19e1faf71f63C318A",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xc005e686f1ddc1b6b35115bc49eb8f026485f1246b08d40367e1b8cfce6cf224",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x026106797BCc624C3D1daFd19e1faf71f63C318A",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728699.24961205,
+            "borrowAssetsUsd": 85728699.24961205,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728699.24961205,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x07b59BaB43fA0D465F3078F4628a3Ddd1c8a0e62",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xd119d5d4d5c725c6304b233fdc7e64492dbfb515046cdce1dd6724be32dcd45e",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x07b59BaB43fA0D465F3078F4628a3Ddd1c8a0e62",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729869.65936889,
+            "borrowAssetsUsd": 85729869.65936889,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729869.65936889,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x0b60faFc79761a28dB657707BaEbb34Fc6589B73",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x5ace18c584c917acc8aff241976e43e1df172aba4e4074f3a2290fe3ed588a5f",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x0b60faFc79761a28dB657707BaEbb34Fc6589B73",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xf016413834E6D1A14F3D628B11D6Ef725a6bdbDD",
+            "symbol": "ARGt",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "collateralAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "state": {
+            "supplyAssetsUsd": null,
+            "borrowAssetsUsd": null,
+            "utilization": 0.003990896364710957
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x0cb75bc572887a399eFD55A8004C1a1a793c6780",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x14e52bfc7b0af05e7886954adb76790d7df16994789f527cf813ec15e2d3920f",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x0cb75bc572887a399eFD55A8004C1a1a793c6780",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729155.50969431,
+            "borrowAssetsUsd": 85729155.50969431,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729155.50969431,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x1c1E58D096DFff526B8ab1fEcA4FdF204b4d2012",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x85bafa417a3db994ec4204791e20fa31177b945304975f95e6d91dd58b2bacff",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1c1E58D096DFff526B8ab1fEcA4FdF204b4d2012",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x3e31966d4f81C72D2a55310A6365A56A4393E98D",
+            "symbol": "WMTX",
+            "decimals": 6,
+            "priceUsd": 0.02394986908354703
+          },
+          "state": {
+            "supplyAssetsUsd": 1225.79609175408,
+            "borrowAssetsUsd": 3.331723038598586,
+            "utilization": 0.002718007555262297
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 3.331723038598586,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x1E999B5Cc9a8453fd071C872A62F9eF5B6e58E3E",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xf8c7456ba569730162a499aa3cbc8023a23d619863d7ccb5a64a0b48730a5561",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1E999B5Cc9a8453fd071C872A62F9eF5B6e58E3E",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x02acc74c0Ce367a7C289387f0b2457DAf6C2cEd2",
+            "symbol": "eqBLOCK-SLOBR12",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 23509.337415112543,
+            "borrowAssetsUsd": 21218.672049141445,
+            "utilization": 0.902563593115194
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 21218.672049141445,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x22a5f13244D36151c32313840f79A0c78f577DE9",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x3df6f44a6c5ff603f00de0c8106252fd5aadd79918ab7662717b851082d2f90c",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x22a5f13244D36151c32313840f79A0c78f577DE9",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x6985884C4392D348587B19cb9eAAf157F13271cd",
+            "symbol": "ZRO",
+            "decimals": 18,
+            "priceUsd": 2.145960542452103
+          },
+          "state": {
+            "supplyAssetsUsd": 0.8670262005564559,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x22E2F66a26eA8d01E0Bb4154ef4DfB0304a34f2d",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x1293c4e7708c2fd0239b093a9f43ef7792d66691c1216b106f6cfc270edb2f7b",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x22E2F66a26eA8d01E0Bb4154ef4DfB0304a34f2d",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x7a305D07B537359cf468eAea9bb176E5308bC337",
+            "symbol": "RSS",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 3004849.440157185,
+            "borrowAssetsUsd": 3004849.440157185,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 3004849.440157185,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x284EC3A9674e6C62ea552Bf75BDeE9B799627D2e",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x40ac09f34c5bc0b0b6d9b5f1ec1b97a6a149ff6278104797c9cb740453a2b794",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x284EC3A9674e6C62ea552Bf75BDeE9B799627D2e",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x7a305D07B537359cf468eAea9bb176E5308bC337",
+            "symbol": "RSS",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 2566799.463869237,
+            "borrowAssetsUsd": 2566799.4631785117,
+            "utilization": 0.9999999997309001
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 2566799.4631785117,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x2870bAc4f7292a520335bA044bBfab35eb1c180d",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xcbaf950a0ba12f0cbe6e645772f978f868b2677d9cb35b3adf5926a250b478e5",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x2870bAc4f7292a520335bA044bBfab35eb1c180d",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729294.37180054,
+            "borrowAssetsUsd": 85729294.37180054,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729294.37180054,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x2C84800590e05d7608D942a43cef5cd29052c17A",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x491ceb59aa75ca607ac3a04f588c52f3d5f8bcb782a43a5615ba23409712c39b",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x2C84800590e05d7608D942a43cef5cd29052c17A",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 17146755.54396686,
+            "borrowAssetsUsd": 17146755.54396686,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 17146755.54396686,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x304e80A11B6296958895fbb5ABDDf6C7952CE797",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x124d76e138d7cbabd169de44e1f3c011d4e3e0ee7062642f69c071fa3dfd57d6",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x304e80A11B6296958895fbb5ABDDf6C7952CE797",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x6c230D1E6703C9BB6F30D61f794A54d14b67104d",
+            "symbol": "FUSD",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 1964392.2950915766,
+            "borrowAssetsUsd": 1964387.7968804277,
+            "utilization": 0.9999977101258439
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 1964387.7968804277,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x313DEA3662Ebe741518F0b80CDedB70C5af95f07",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xec8f703608706128baf101d3c3358550a42f6c3f886136e1792ade4ad2eaf6f4",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x313DEA3662Ebe741518F0b80CDedB70C5af95f07",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+            "symbol": "cbBTC",
+            "decimals": 8,
+            "priceUsd": 82445.19714796272
+          },
+          "state": {
+            "supplyAssetsUsd": 9.996024775516543e-07,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x3378E48fF1e6bEf07d4d7F6Bb1e87C38A58D2619",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xf6f43f1660f1f4779e92a2e21086f4ab49a3fc0cae8a17992808e6a6db488c16",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x3378E48fF1e6bEf07d4d7F6Bb1e87C38A58D2619",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x532f27101965dd16442E59d40670FaF5eBB142E4",
+            "symbol": "BRETT",
+            "decimals": 18,
+            "priceUsd": 0.005311741201395725
+          },
+          "state": {
+            "supplyAssetsUsd": 9.996024775516543e-07,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x34C201E807FBe94A6cE5B348450E8aA738E3328d",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x9941872115a1be9b9b9d8cb4c8e1ef0b7836516018342bdcca952cd3f8b843c7",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x34C201E807FBe94A6cE5B348450E8aA738E3328d",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728699.24961205,
+            "borrowAssetsUsd": 85728699.24961205,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728699.24961205,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x3e7e2cA274C74afbB3c06fc11019414FbD99Ad8a",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x0ccbb1270451e6a7b9a9904cefe0da750a7f800cb2144b2c04c4d958437f3e41",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x3e7e2cA274C74afbB3c06fc11019414FbD99Ad8a",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729215.02200541,
+            "borrowAssetsUsd": 85729215.02200541,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729215.02200541,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x434afb48A62b85C3969a91ebe84b2bDFDfaE5220",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x918015b2549bd1c094e7cab39682d07fb14625fdc808ce670fb81f3cfcaf44c7",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x434afb48A62b85C3969a91ebe84b2bDFDfaE5220",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 17146822.99391133,
+            "borrowAssetsUsd": 17146822.99391133,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 17146822.99391133,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x4490497FB4f49061FB99F3E4De0bC4D182377cAA",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xa8835b567d1808f1fc9970d635b374d0f376b9f74e4b5840b2c74c5597cac88a",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x4490497FB4f49061FB99F3E4De0bC4D182377cAA",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xb2000000000000000000008bC8786B856E61707C",
+            "symbol": "METAc",
+            "decimals": 8,
+            "priceUsd": 723.6482215902134
+          },
+          "state": {
+            "supplyAssetsUsd": 2.9988074326549627,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x4a73Ed4D1D03a549B42C3962eB9A4b406eA7B5F5",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x9197544ad59609e7b6c00b441b2f1fd7e0bf11fc6ea234642b6434949cf14df6",
+          "lltv": "385000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x4a73Ed4D1D03a549B42C3962eB9A4b406eA7B5F5",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "collateralAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "state": {
+            "supplyAssetsUsd": 2.4983115745438896e-15,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x4AAEF7f29116b2791DbE49a00bb2F46a142690e2",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xed83a5d173a4434d64581e81be23bf4b86595aacfc33766eeb48ab5e0764c02e",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x4AAEF7f29116b2791DbE49a00bb2F46a142690e2",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 17146850.767472327,
+            "borrowAssetsUsd": 17146850.767472327,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 17146850.767472327,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x4d3FA4411a1288fCBAD123D9cc956965f548eaB9",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x64fc8c1bad8f4bdc3f94b4f4f3865d66fbd69f7d5ee28dc0c0f809f882fb51d9",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x4d3FA4411a1288fCBAD123D9cc956965f548eaB9",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 17146751.576328713,
+            "borrowAssetsUsd": 17146751.576328713,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 17146751.576328713,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x535BeD796890e17445542d3365ddF444E014daa2",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x171d5a09ac5ba88b623bdff785c0534094c7c94ff63d84f7c65dcb973afb4f06",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x535BeD796890e17445542d3365ddF444E014daa2",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729869.65936889,
+            "borrowAssetsUsd": 85729869.65936889,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729869.65936889,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x550eFC70B2d683FE8981224395B8989a452D1384",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x6b52694164c1c86d6e834b05b8d35eb5d178ca2587a059143ac8b159a4dcf225",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x550eFC70B2d683FE8981224395B8989a452D1384",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xc0634090F2Fe6c6d75e61Be2b949464aBB498973",
+            "symbol": "KTA",
+            "decimals": 18,
+            "priceUsd": 0.06641188150667374
+          },
+          "state": {
+            "supplyAssetsUsd": 7512.89199209104,
+            "borrowAssetsUsd": 5808.5874308412485,
+            "utilization": 0.7731493327677351
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 5808.5874308412485,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x61092DEB63EA7Ebff61229506CF0AcFC00C035b4",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x3bd6ad3c84176a3224b33397d277a54a128d938bec19adf6ee1f22cc8859c342",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x61092DEB63EA7Ebff61229506CF0AcFC00C035b4",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728857.94857557,
+            "borrowAssetsUsd": 85728857.94857557,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728857.94857557,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x679E946316ab59b7af482a35f6f1B129b52D1231",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x9bd75c5551e05eb11e8642fc3bc6df49c513bbb7b592482102ef0b79c13a14a3",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x679E946316ab59b7af482a35f6f1B129b52D1231",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728798.43643938,
+            "borrowAssetsUsd": 85728798.43643938,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728798.43643938,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x68a8F1f81F74F4d77e8E329C059171476a2e879a",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xf4254bb9db550a5e61302b0db6d90f29ceda324496e9783b93d7da054bb33635",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x68a8F1f81F74F4d77e8E329C059171476a2e879a",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x6921B130D297cc43754afba22e5EAc0FBf8Db75b",
+            "symbol": "doginme",
+            "decimals": 18,
+            "priceUsd": 6.9073945608979e-05
+          },
+          "state": {
+            "supplyAssetsUsd": 3628.7683984408795,
+            "borrowAssetsUsd": 2955.363937287455,
+            "utilization": 0.8144261668937713
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 2955.363937287455,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x6Aa800b2235aDdc849c150e03Ba84cC659Cf8D7F",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xdd7b21be447900cc2340ab1674690717d66321aef611dc47534f81d6117690f3",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x6Aa800b2235aDdc849c150e03Ba84cC659Cf8D7F",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729512.58400379,
+            "borrowAssetsUsd": 85729512.58400379,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729512.58400379,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x798658F1339baC49537c30A86eb7cDE2a6a356b2",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xf6bbfcc1acfbda9d4cbeb02ad7ba34d5c0daeba3b2f357d97fbf5482bb06e4d1",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x798658F1339baC49537c30A86eb7cDE2a6a356b2",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728738.9243332,
+            "borrowAssetsUsd": 85728738.9243332,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728738.9243332,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x79Ba9768e2f2fb4921f1D6dB3Bb2699fd27C2800",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x4457d35bf7f6746a5a39c1ec42d451f12707c0fee263571cbe0ff6dda261529e",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x79Ba9768e2f2fb4921f1D6dB3Bb2699fd27C2800",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "state": {
+            "supplyAssetsUsd": 0,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x7ade20d576849C47bf04cEA0c9DAE551b129B6BA",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xc623a8d40e3163178a090da7eb86b6072f1cc499fc2fad6d8aeca1691d73e6d0",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x7ade20d576849C47bf04cEA0c9DAE551b129B6BA",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x7133aEBcb9c9b5b45195C5b29C06a5f52E9F7333",
+            "symbol": "vintMezoTestNo1",
+            "decimals": 6,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 0,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x8071DC65C60eC8018db6c0Ae1213016D9b5Cc83e",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x482b79373e56cc2ebb41fac67218eb48058561145c6fd09c399dd4e50f4fed1a",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x8071DC65C60eC8018db6c0Ae1213016D9b5Cc83e",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729829.98427589,
+            "borrowAssetsUsd": 85729829.98427589,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729829.98427589,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x830aF61716777A735978e51Ee7393a37cb20587a",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x758ac82c95ef3ac936a812b5f4433f7eb14803dbe8d6d8534fd17215ede99bb1",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x830aF61716777A735978e51Ee7393a37cb20587a",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xAC1Bd2486aAf3B5C0fc3Fd868558b082a531B2B4",
+            "symbol": "TOSHI",
+            "decimals": 18,
+            "priceUsd": 0.000112295829539517
+          },
+          "state": {
+            "supplyAssetsUsd": 5103.745428785917,
+            "borrowAssetsUsd": 3783.4528174583243,
+            "utilization": 0.7413090778625169
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 3783.4528174583243,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x83Ea4F286A8Eb97DD122c399Ca0CBE219Fffe81e",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xe1986e80099257c65dd18091ec7e34752ae2336870a5649f20c450c9c4931fb8",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x83Ea4F286A8Eb97DD122c399Ca0CBE219Fffe81e",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 238173926.70841047,
+            "borrowAssetsUsd": 238173885.1598845,
+            "utilization": 0.999999825553844
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 238173885.1598845,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x87487892C97094e370A0d4331be99696408c4DD2",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x32ab655391459b885cee183e15edd2572064f01c8b8d62b0817bfe9c9fa371db",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x87487892C97094e370A0d4331be99696408c4DD2",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x768BE13e1680b5ebE0024C42c896E3dB59ec0149",
+            "symbol": "SKI",
+            "decimals": 9,
+            "priceUsd": 0.002970267560004866
+          },
+          "state": {
+            "supplyAssetsUsd": 102.85454175077997,
+            "borrowAssetsUsd": 0.0504869223337014,
+            "utilization": 0.000490857491310718
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0504869223337014,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x91059fbA4B45aCc20baba66b6e1B4dD7a97c4272",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x2c533b38481cdbb0f56f467c5558f5e198817ac3bbfc0362ff00a038b1e70333",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x91059fbA4B45aCc20baba66b6e1B4dD7a97c4272",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x820C137fa70C8691f0e44Dc420a5e53c168921Dc",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9994939159359082
+          },
+          "state": {
+            "supplyAssetsUsd": 0.011744329508754385,
+            "borrowAssetsUsd": 9.996024775516543e-07,
+            "utilization": 8.5113626691633e-05
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 9.996024775516543e-07,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x934C431c406066224d697a43A018ebe92e6a50Cf",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xf0b0922f2634c8d75c92d95097fbc718d37c1efe534b258eb0ab8cd1191b1e8a",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x934C431c406066224d697a43A018ebe92e6a50Cf",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 1714728.324561019,
+            "borrowAssetsUsd": 1714728.324561019,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 1714728.324561019,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x9A31B26b605D3126ed4A667fbE1c18D768Cc3067",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x69a25d6c5dc10dbacf440629664cd3d18bfbd9fa08ed594671332189c282c773",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x9A31B26b605D3126ed4A667fbE1c18D768Cc3067",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 17146822.99391133,
+            "borrowAssetsUsd": 17146822.99391133,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 17146822.99391133,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x9e77E29388F075A3b7E2065E05D86d9Bc08C932e",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xd64cfd519dc2164b269589a37721b3bd8ea3540be9ed8b6985a9169ec1d99b43",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x9e77E29388F075A3b7E2065E05D86d9Bc08C932e",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "state": {
+            "supplyAssetsUsd": 9.996024775516543e-07,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0x9F4D61c4320481291e2DDF11561276FC717b9da1",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x6a2d168c1538f881a46ebeda99ac7f3b5f7131d9af2a6e9b0b51d17a06a5dd3a",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x9F4D61c4320481291e2DDF11561276FC717b9da1",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729155.50969431,
+            "borrowAssetsUsd": 85729155.50969431,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729155.50969431,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xa4CB3d8E4f9791ea5BC408DDf93C0a5c446372dD",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x1daadd2c05d51846ce8f974fc228e8b97c4c82f352f4e7e5800311bbce3b9f55",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xa4CB3d8E4f9791ea5BC408DDf93C0a5c446372dD",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729532.42149682,
+            "borrowAssetsUsd": 85729532.42149682,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729532.42149682,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xB591eFEC2eE96652A0Dd51a43D7C01Bf52779Cbb",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xb2d1ee708fac379a89f53d77c781cf06db228e30bbb838b7adb969d653ab5baa",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xB591eFEC2eE96652A0Dd51a43D7C01Bf52779Cbb",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85729691.12155388,
+            "borrowAssetsUsd": 85729691.12155388,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85729691.12155388,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xbf3d2baCCaC8F8872d0ef5d24517EE5B1d3Df5DE",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x308c06f557e1598dd165a6e58697714257c6b8afbf6e80d15679b001f1f92eb9",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xbf3d2baCCaC8F8872d0ef5d24517EE5B1d3Df5DE",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xa1F72459dfA10BAD200Ac160eCd78C6b77a747be",
+            "symbol": "CLAWNCH",
+            "decimals": 18,
+            "priceUsd": 6.33045123072e-07
+          },
+          "state": {
+            "supplyAssetsUsd": 2.9929457637266,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xc2099e7B7A6e572A695304D008cf5d78048c5208",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xdc0d7ca7438bc13dea6c8f602b355caae93a0838a0d297c98f0ccc9367ee00f7",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xc2099e7B7A6e572A695304D008cf5d78048c5208",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85730068.03502774,
+            "borrowAssetsUsd": 85730068.03502774,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85730068.03502774,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xC3dFAd9198C26a460eeF2337f071aA34e6E51f74",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x762376c358d07868a09e04a77fc5a5adc739fb1018636cb90c92d62c6f30b355",
+          "lltv": "945000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xC3dFAd9198C26a460eeF2337f071aA34e6E51f74",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "collateralAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "state": {
+            "supplyAssetsUsd": 2.4983115745438896e-15,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xcf1ec30e7F75856199f96384E6925C4c8EFE1566",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x0068a56453f6b3f0a184bc17aab1b21eaa53cd817b7c4bd36dbf396e34b271b0",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xcf1ec30e7F75856199f96384E6925C4c8EFE1566",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x820C137fa70C8691f0e44Dc420a5e53c168921Dc",
+            "symbol": "USDS",
+            "decimals": 18,
+            "priceUsd": 0.9994939159359082
+          },
+          "state": {
+            "supplyAssetsUsd": 0.003316681020516389,
+            "borrowAssetsUsd": 0.0022481059720136703,
+            "utilization": 0.6778179626280892
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0022481059720136703,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xD4f1D3E6394d3c90c545e0B09684669e7DA6Ae0d",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x4b18b6847eca450fc40306e398d78af415686f645e8e8d346d40b0d9150b2841",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xD4f1D3E6394d3c90c545e0B09684669e7DA6Ae0d",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728798.43643938,
+            "borrowAssetsUsd": 85728798.43643938,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728798.43643938,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xdb45C254233d0ac0C2da371F384fBED63eb0698E",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x51aaa099691db8140cc2610b45af4d42d4853bd66edc59a54546165d5d0e8777",
+          "lltv": "860000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xdb45C254233d0ac0C2da371F384fBED63eb0698E",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "symbol": "WETH",
+            "decimals": 18,
+            "priceUsd": 2497.4619992002504
+          },
+          "state": {
+            "supplyAssetsUsd": 0,
+            "borrowAssetsUsd": 0,
+            "utilization": 0
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.0,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xeF6878Fd6c3507b55AC97e86713DBd84119c9e0B",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x925742619ea4e62f0e00863f18dec7f71203720f2de1675e7fbb46355b581224",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xeF6878Fd6c3507b55AC97e86713DBd84119c9e0B",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xcb585250f852C6c6bf90434AB21A00f02833a4af",
+            "symbol": "cbXRP",
+            "decimals": 6,
+            "priceUsd": 1.4024949065559849
+          },
+          "state": {
+            "supplyAssetsUsd": 1.6295069767932169,
+            "borrowAssetsUsd": 0.007679945835029359,
+            "utilization": 0.004713048759167073
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 0.007679945835029359,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xf3f45b2fBC704c2C16BC215EF6285Efa14ee1Bb3",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0xa76a6374ecf479215385f26c3c928f7802c12268b6346cd645fcd1bb1a353894",
+          "lltv": "980000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xf3f45b2fBC704c2C16BC215EF6285Efa14ee1Bb3",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x4bcaf180df5b13c0441FE41A66e9638A2a410C6D",
+            "symbol": "HERMES",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 85728897.62334868,
+            "borrowAssetsUsd": 85728897.62334868,
+            "utilization": 1
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 85728897.62334868,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 8453,
+      "chain": "Base",
+      "address": "0xF4e20ff5a1a3B6251b2c460c6b221a52bED85aA9",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x31d65cadef8eb085dd3bead61b987b3f86a7ac7d3e1f4763f6d4ec6a477d345a",
+          "lltv": "770000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xF4e20ff5a1a3B6251b2c460c6b221a52bED85aA9",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996275659628657
+          },
+          "collateralAsset": {
+            "address": "0xF5cA55f3ea5Bcd180aEa6dF9E05a0E63A66f5608",
+            "symbol": "efixDI",
+            "decimals": 18,
+            "priceUsd": 0.1989879043990807
+          },
+          "state": {
+            "supplyAssetsUsd": 34.387014953486414,
+            "borrowAssetsUsd": 31.48280590089703,
+            "utilization": 0.9155434382275471
+          },
+          "chainId": 8453,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 31.48280590089703,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0x1104D3cd2cfa891964eF88BDE9F5d1DBe4947101",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x5dd281933e74e576825deda2f28764f1ad3818faa485cbefc808bef0fc1518e5",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1104D3cd2cfa891964eF88BDE9F5d1DBe4947101",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0xF24e1f3a17200a7C8ff8F61BD7a65745AD42D8dd",
+            "symbol": "GVLT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 55485033.69487287,
+            "borrowAssetsUsd": 55485028.45235571,
+            "utilization": 0.9999999055147523
+          },
+          "chainId": 42161,
+          "snap_time": 1791534734
+        },
+        {
+          "marketId": "0x344f54c0341644a5a8c3f93300bf716031998b46b18b24e4dc67d92434ca6d36",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0x1104D3cd2cfa891964eF88BDE9F5d1DBe4947101",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+            "symbol": "USDC",
+            "decimals": 6,
+            "priceUsd": 0.9996024775516542
+          },
+          "collateralAsset": {
+            "address": "0x57587e47A0aF9d1BB93c0D4B3df671B053aB4366",
+            "symbol": "GVLT",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 1423.415835228712,
+            "borrowAssetsUsd": 1423.415835228712,
+            "utilization": 1
+          },
+          "chainId": 42161,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 55486451.868190944,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    },
+    {
+      "chain_id": 42161,
+      "chain": "Arbitrum One",
+      "address": "0xac22A3BB7edbe5769a467682AE68F3CAdE5c39a7",
+      "classification": "UNKNOWN: T10 Unknown oracle not independently identified as MODT; excluded from watcher until verified",
+      "t10_markets": [
+        {
+          "marketId": "0x660547e9ec397830795f76d7242254fba2a79b30fbc8886f849c9e159a5d8316",
+          "lltv": "625000000000000000",
+          "listed": false,
+          "oracle": {
+            "address": "0xac22A3BB7edbe5769a467682AE68F3CAdE5c39a7",
+            "type": "Unknown",
+            "data": null
+          },
+          "loanAsset": {
+            "address": "0x211Cc4DD073734dA055fbF44a2b4667d5E5fE5d2",
+            "symbol": "sUSDe",
+            "decimals": 18,
+            "priceUsd": 1.2514315854153086
+          },
+          "collateralAsset": {
+            "address": "0xA1082BDFC6f21cD71073FFeE2823139D67878aaE",
+            "symbol": "MUX3LP-sUSDe-1",
+            "decimals": 18,
+            "priceUsd": null
+          },
+          "state": {
+            "supplyAssetsUsd": 24032.753982826813,
+            "borrowAssetsUsd": 24032.753982826813,
+            "utilization": 1
+          },
+          "chainId": 42161,
+          "snap_time": 1791534734
+        }
+      ],
+      "borrow_usd": 24032.753982826813,
+      "snapshot_utc": "2026-10-09T08:32:14Z"
+    }
+  ],
+  "multicall3_runtime_verification": {
+    "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+    "reference_chain_id": 1,
+    "reference_source": "official Multicall3 deployment/source checked for Ethereum",
+    "runtime_sha256": "2756d7c52baee85cacb504f6ee1df7aad6809ac8d94a4a111d76991f90d36d6e",
+    "observed_matching_chain_ids": [
+      1,
+      137,
+      8453,
+      42161,
+      4663,
+      143
+    ],
+    "evidence": "raw_rpc.jsonl eth_getCode responses; code hash equality checked before aggregate3 use"
   }
 }

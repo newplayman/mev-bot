@@ -1,12 +1,14 @@
 # G-001 MODT 只读监视
 
-- 清单：`configs/onchain_research/gen_modt_manifest.json`；40 个实例、46 个 T10 市场、借款约 `$430,900,800.81`。T10 多数快照为 `2026-10-09T08:32:14Z`，Polygon 为 `08:34:20Z`。
-- 覆盖限定：复用 T10 的 136 个 Unknown oracle 地址及已有 Blockscout 扫描；分类 40 MODT、96 其他、扫描错误 0。不是全链枚举。
-- 40 个实现均有独立源码证据：Ethereum 由 Blockscout `verified=true`；Polygon/Base/Arbitrum 由 Sourcify `runtimeMatch=exact_match`。阈值判定统一读合约 `getDeviation()` 与 `deviationThreshold()`。
-- 已核源码公式：9B 与 Base 用 `abs(primary-backup)/backup`；cC319、Polygon、Arbitrum 用 `abs(primary-backup)/floor((primary+backup)/2)`。Challenge 到期后仍须 `isDeviant()` 且有人调用 `acceptChallenge()` 才切换，非自动。
-- 真实同状态 ecE51（`2026-10-09T10:37:17.519Z`）：selector `0x89ab3532` 返回 raw `15595778009709824`（1.55957780097098%）；primary `84852041627945619668800000000`，backup `83538947386195603480487268217`；阈值 5%、`isDeviant=false`、未 challenge、expiry 0、timelock 10800s。
-- 最新全量只读周期（`10:38:12.964Z`–`10:39:52.129Z`，99.165s）：40 sampled、39 complete；仅 `0x9E1031D287416b45C89d62780768d35dF24DF4Be` 的 `backupPrice/getDeviation/isDeviant` 三个 view 失败，原始错误保留。
-- 所有 4 链 Multicall3 `eth_getCode` 非空。48 外部 RPC 请求，最小间隔 2.100185s；aggregate3 仅含固定只读 selector。
-- 6 个实际 `>0.003` 偏离通知已送达，消息带链上阈值与 `isDeviant`；这不代表可 challenge。Mock 测试不通知。
-- 原始响应/样本/错误/告警/通知/心跳：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/modt/`；ecE51 同状态专项响应为 `ecE51_sameblock_multicall_corrected_20261009.jsonl`。
-- 离线验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tests.test_gen_modt_watch`（7 tests pass）。不在交付中启动常驻进程。
+- 清单：`configs/onchain_research/gen_modt_manifest.json`；监视43个 T10 MODT / MODT-compatible 实例、49个市场、借款约 `$773,236,472.21`。
+- 覆盖边界：T10 的136个 Unknown oracle 地址均可追溯；40个源码已验证，补入 RH USDe/USDG 和2个 Monad view-compatible 实例（源状态 UNKNOWN）；另93个保留在 `coverage_unknown`，不推断为非 MODT。不是全链枚举。
+- 40个实现有独立源码证据：Ethereum Blockscout `verified=true`；Polygon/Base/Arbitrum Sourcify `runtimeMatch=exact_match`。RH/Monad源码未验证，样本明确标 UNKNOWN。
+- 已核源码公式：9B 与 Base 用 `abs(primary-backup)/backup`；cC319、Polygon、Arbitrum 用 `abs(primary-backup)/floor((primary+backup)/2)`。其余实例只报告链上 `getDeviation()`，不推断未验证公式。
+- 告警为 `getDeviation >= 0.70 * deviationThreshold`，threshold 与 timelock 每实例读取；消息还带 `isDeviant`，不把提醒等同 challenge 资格。
+- RH USDe/USDG（`0xE64849bd4AD03DfaBbe02bb521de19997a19055f`）同状态样本：primary `1e24`、backup `999762480000000000000000`、getDeviation raw `237548211225565`、阈值0.5%、isDeviant=false、未 challenge、lock57600s。
+- Monad 两个源 UNKNOWN 实例阈值均1%、timelock14400s；采样时均未 challenge、isDeviant=false，精确返回值及原始响应保存在外置样本。
+- 最新周期 `10:48:27.302Z`–`10:50:21.537Z`（114.233s）：43 sampled，42 complete；仅 Ethereum `0x9E1031D287416b45C89d62780768d35dF24DF4Be` 的3个依赖 view 失败，原始错误保留。55请求，最小间距2.100301s。
+- 六链 Multicall3 运行时代码 SHA256 均与已核 Ethereum 参考一致；单 outer `eth_call aggregate3` 采同一状态。若hash不匹配，计算全周期预算后才启用单次只读call fallback。
+- 最新周期无实例达到各自阈值70%告警线或发生状态变化，因此未发通知。mock 测试不通知。
+- Raw RPC、样本、覆盖错误、告警、通知、心跳：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/modt/`。ecE51专项同状态取样为 `ecE51_sameblock_multicall_corrected_20261009.jsonl`。
+- 离线验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tests.test_gen_modt_watch`（8 tests pass）。未启动常驻监视。

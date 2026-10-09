@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import fcntl
 import json
 import os
@@ -23,8 +24,9 @@ DEFAULT_DATA = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data
 NOTIFIER = "/Volumes/My Passport/Local-Migrations/codex-t2/bin/t2-notify"
 MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11"
 MULTICALL3_AGGREGATE_SELECTOR = "0x82ad56cb"  # aggregate3((address,bool,bytes)[])
+MULTICALL3_RUNTIME_SHA256 = "2756d7c52baee85cacb504f6ee1df7aad6809ac8d94a4a111d76991f90d36d6e"
 PACER_SECONDS = 2.1
-THRESHOLD = Decimal("0.003")
+ALERT_THRESHOLD_FRACTION = Decimal("0.70")
 
 # Selectors are grounded in the independently checked Ethereum implementation ABI;
 # per-instance request/response evidence is retained separately. Other implementations
@@ -83,6 +85,7 @@ class RpcClient:
         if parsed.scheme != "https" or parsed.hostname not in {
             "ethereum-rpc.publicnode.com", "polygon-bor-rpc.publicnode.com",
             "base-rpc.publicnode.com", "arbitrum-one-rpc.publicnode.com",
+            "robinhood-rpc.publicnode.com", "rpc.monad.xyz",
         }:
             raise ValueError("endpoint must be an approved free public HTTPS endpoint")
         self.endpoint, self.expected_chain, self.raw_path = endpoint, expected_chain, raw_path
@@ -269,6 +272,8 @@ def poll_oracle(oracle: dict[str, Any], rpc: RpcClient, use_multicall: bool = Fa
             "values": values, "deviation": str(dev) if dev is not None else None,
             "deviation_raw_1e18": deviation_raw, "deviation_source": "getDeviation()" if deviation_raw is not None else "UNKNOWN",
             "deviation_formula": oracle.get("deviation_formula", "UNKNOWN"),
+            "source_status": oracle.get("source_status", "UNKNOWN"),
+            "classification": oracle.get("classification", "MODT source verified"),
             "complete": complete, "errors": errors}
 
 
@@ -283,8 +288,11 @@ def evaluate_alert(sample: dict[str, Any], prior: dict[str, Any] | None) -> list
     if prior is not None and "isPrimary" in values and values["isPrimary"] != prior.get("is_primary"):
         reasons.append("primary_state_change")
     dev = sample.get("deviation")
-    if dev is not None and Decimal(dev) > THRESHOLD:
-        reasons.append("deviation_above_0.003")
+    threshold_raw = values.get("deviationThreshold")
+    if dev is not None and isinstance(threshold_raw, int):
+        threshold = Decimal(threshold_raw) / Decimal(10**18)
+        if Decimal(dev) >= threshold * ALERT_THRESHOLD_FRACTION:
+            reasons.append("deviation_at_or_above_70pct_of_onchain_threshold")
     return reasons
 
 
@@ -319,12 +327,26 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
             chains[cid] = client
             if use_multicall:
                 code = client.get_code(MULTICALL3)
-                multicall_ready[cid] = isinstance(code, str) and code.startswith("0x") and len(code) > 2
+                code_hash = hashlib.sha256(bytes.fromhex(code[2:])).hexdigest() if isinstance(code, str) and code.startswith("0x") else ""
+                multicall_ready[cid] = code_hash == MULTICALL3_RUNTIME_SHA256
                 if not multicall_ready[cid]:
-                    heartbeat["errors"].append({"chain_id": cid, "error": "Multicall3 code missing; direct fallback exceeds 300s cycle budget"})
+                    heartbeat["errors"].append({"chain_id": cid,
+                        "error": f"Multicall3 runtime mismatch: sha256={code_hash or 'NO_CODE'}"})
         except Exception as exc:
             chain_errors[cid] = f"{type(exc).__name__}: {exc}"
             heartbeat["errors"].append({"chain_id": cid, "error": chain_errors[cid]})
+    fallback_ready: dict[int, bool] = {}
+    if use_multicall:
+        completed_calls = len(pacer.actual_gaps) + (1 if pacer.last is not None else 0)
+        future_calls = sum(1 if multicall_ready.get(int(o["chain_id"]), False) else len(VIEWS)
+                           for o in manifest["oracles"] if int(o["chain_id"]) in chains)
+        fallback_budget_ok = (completed_calls + future_calls) * PACER_SECONDS <= interval_s
+        for cid in chains:
+            if not multicall_ready.get(cid, False):
+                fallback_ready[cid] = fallback_budget_ok
+                if not fallback_budget_ok:
+                    heartbeat["errors"].append({"chain_id": cid,
+                        "error": "Multicall3 unavailable and paced direct fallback exceeds interval budget"})
     new_state = dict(prior_state)
     samples: list[dict[str, Any]] = []
     alerts_n = 0
@@ -336,7 +358,7 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
                       "snapshot_utc": oracle.get("snapshot_utc"), "sample_utc": utc_now(),
                       "values": {}, "deviation": None, "complete": False,
                       "errors": {"endpoint": chain_errors.get(cid, "not configured")}}
-        elif use_multicall and not multicall_ready.get(cid, False):
+        elif use_multicall and not multicall_ready.get(cid, False) and not fallback_ready.get(cid, False):
             sample = {"chain_id": cid, "chain": oracle["chain"], "address": oracle["address"],
                       "markets": oracle["markets"], "borrow_usd": oracle["borrow_usd"],
                       "snapshot_utc": oracle.get("snapshot_utc"), "sample_utc": utc_now(),
@@ -356,6 +378,7 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
         if reasons:
             alert = {"ts_utc": sample["sample_utc"], "chain_id": cid, "chain": oracle["chain"],
                      "address": oracle["address"], "deviation": sample["deviation"],
+                     "source_status": sample["source_status"],
                      "deviation_raw_1e18": sample["deviation_raw_1e18"],
                      "deviation_formula": sample["deviation_formula"],
                      "deviation_threshold_1e18": sample["values"].get("deviationThreshold"),
@@ -364,7 +387,7 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
             threshold_raw = sample["values"].get("deviationThreshold")
             threshold = str(Decimal(threshold_raw) / Decimal(10**18)) if isinstance(threshold_raw, int) else "UNKNOWN"
             deviant = sample["values"].get("isDeviant", "UNKNOWN")
-            msg = f"[ALERT] MODT chain={cid} oracle={oracle['address']} reasons={','.join(reasons)} deviation={sample['deviation']} threshold={threshold} isDeviant={deviant} [ESCALATE]"
+            msg = f"[ALERT] MODT chain={cid} oracle={oracle['address']} reasons={','.join(reasons)} deviation={sample['deviation']} alertFloor=0.70x_threshold threshold={threshold} isDeviant={deviant} sourceStatus={sample['source_status']} [ESCALATE]"
             delivered, delivery_error = notifier(msg)
             append_jsonl(data_dir / "notifications.jsonl", {"ts_utc": utc_now(), "message": msg,
                          "delivered": delivered, "error": delivery_error})
@@ -390,6 +413,7 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
                               "rpc_calls": len(pacer.actual_gaps) + (1 if pacer.last is not None else 0),
                               "min_rpc_gap_s": min(pacer.actual_gaps) if pacer.actual_gaps else None}
     heartbeat["multicall3_code_verified"] = {str(cid): ready for cid, ready in multicall_ready.items()}
+    heartbeat["direct_fallback_chains"] = sorted(cid for cid, ready in fallback_ready.items() if ready)
     with heartbeat_path.open("w", encoding="utf-8") as f:
         json.dump(heartbeat, f, sort_keys=True, indent=2)
         f.write("\n")

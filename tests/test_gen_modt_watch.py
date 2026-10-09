@@ -82,10 +82,12 @@ class GenModtWatchTests(unittest.TestCase):
         self.assertEqual(watch.deviation_from_contract(3_000_000_000_000_000), watch.Decimal("0.003"))
         self.assertIsNone(watch.deviation(1, 0))
         self.assertEqual(watch.deviation(0, 0), watch.Decimal(0))
-        self.assertNotIn("deviation_above_0.003", watch.evaluate_alert(
-            {"values": {}, "deviation": "0.003"}, None))
-        self.assertIn("deviation_above_0.003", watch.evaluate_alert(
-            {"values": {}, "deviation": "0.0030001"}, None))
+        self.assertNotIn("deviation_at_or_above_70pct_of_onchain_threshold", watch.evaluate_alert(
+            {"values": {"deviationThreshold": 10**16}, "deviation": "0.006999"}, None))
+        self.assertIn("deviation_at_or_above_70pct_of_onchain_threshold", watch.evaluate_alert(
+            {"values": {"deviationThreshold": 10**16}, "deviation": "0.007"}, None))
+        self.assertNotIn("deviation_at_or_above_70pct_of_onchain_threshold", watch.evaluate_alert(
+            {"values": {"deviationThreshold": 5 * 10**16}, "deviation": "0.015595"}, None))
 
     def test_decode_selectors_and_integer_values(self):
         signatures = {
@@ -135,6 +137,18 @@ class GenModtWatchTests(unittest.TestCase):
         pacer = watch.GlobalPacer(clock=lambda: now[0], sleeper=sleep)
         pacer.wait(); pacer.wait(); pacer.wait()
         self.assertEqual(pacer.actual_gaps, [2.1, 2.1])
+
+    def test_unverified_multicall_runtime_uses_cadence_budgeted_direct_fallback(self):
+        root = fresh_dir()
+        calls = []
+        FakeClient.data = fake_data(primary_price=1000, backup_price=1000)
+        result = watch.run_cycle(one_manifest(), root, watch.GlobalPacer(interval=0),
+                                 FakeClient, lambda msg: (calls.append(msg) or True, None), interval_s=300,
+                                 use_multicall=True)
+        self.assertEqual(result["heartbeat"]["direct_fallback_chains"], [1])
+        self.assertTrue(result["samples"][0]["complete"])
+        self.assertEqual(result["alerts"], 0)
+        self.assertEqual(calls, [])
 
     def test_initial_challenge_and_restart_baseline_survives_failed_sample(self):
         root = fresh_dir()
