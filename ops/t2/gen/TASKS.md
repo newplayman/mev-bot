@@ -92,3 +92,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | G012恢复 | 已重派；旧采集真实失败1次 | agy gemini-3.8-flash-high（编码/采集恢复） | wt-gen-g014-g012；51616；gen/g014/g012-recover-agy.log | 模型40min；脚本02:00Z/10GiB/≤0.5rps；不碰旧树/nevm |
 | G013验收 | 第1轮独立复核进行中；未验收通过 | agy gemini-3.8-flash-high（独立3笔会计复核） | wt-gen-g014-g013；34622；gen/g014/g013-review-agy.log | 模型40min；完成notify后父抽查导入；独立审≤2 |
 | G002b/G009收口及G008通知 | 编码/部署watcher进行中 | agy gemini-3.8-flash-high（脚本/最终会计） | wt-gen-g014-close；28462；gen/g014/close-watchers-agy.log | 模型40min；G00920:50Z原预算；G002确认无活collector后同freeze一次gap恢复22:00Z截止；整体watcher03:00Z退出 |
+
+2026-10-09T19:42:00Z T-015：G014 watcher545a0480首验未过（zombie未回收/重复启动/无PID身份/通知路由/UNKNOWN浓度gate/叶union与schema）；父抽2passed不能替代这些闸门。agy gemini-3.8-flash-high同级修订session45360，spec/log=gen/g014/close-watchers-repair1-*，第1真实验收失败；保留75428采集与所有原截止，不升Luna，不轮询。

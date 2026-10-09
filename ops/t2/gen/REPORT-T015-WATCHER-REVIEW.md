@@ -1,0 +1,16 @@
+[BLOCKED] T-015 G014 watcher交付545a0480首次验收未通过；同级修订已派，采集继续。
+- 三级SHA545a0480f23b6ae577cd62d38b8c3874235f1b8e存在，任务树git status干净；声称文件均实际存在。
+- 实际ps：G002watcher75418及collector75428、G009watcher75421、G008watcher75424均存活；PID文件有对应3行。
+- G002本次同freeze补gap恢复已经启动；原summary暂为4273661/5925985 partial，不能当新采集最终结果。
+- UTC截止常数核对：G00222:00Z、G00920:50:05Z、G00802:45:55Z/总03:00Z，时间值正确。
+- 父抽测：test_reconcile_g002b_partial、test_evaluate_pass_criteria_pass → 2 passed in0.01s；两项通过不覆盖以下真实问题。
+- 拒绝1：G002 watcher亲生Popen从不poll/wait，仅kill(pid,0)，子退出成为zombie后可能持续误判活到截止，不能完成即收口。
+- 拒绝2：统一启动脚本遇现存PID只warning仍启动全部、truncate PID文件，无唯一锁/一次resume marker；SIGTERM/SIGKILL前未验证完整PID身份。
+- 拒绝3：通知T2_NAME写g014_close/g009_watcher/g008_watcher，须gen路由；分析异常catch后仍无条件DONE，notify exit0不证明实际转发。
+- 拒绝4：top1=None仍可能PASS；G002reconcile仅trust summary不计算manifest叶union；固定window/scope SHA常数未核验。
+- 拒绝5：G009收口只分析Monad遗漏Hyper、mtime选择旧analysis风险；G008有效coverage字段未核真实嵌套schema；缺field默认0不可作为真实值。
+- 已同级重派agy gemini-3.8-flash-high（编码/会计成本路由），原wt-gen-g014-close，session45360。
+- spec外置gen/g014/close-watchers-repair1-spec.md；log gen/g014/close-watchers-repair1-agy.log；本次算第1真实验收失败，尚不升Luna。
+- 修订要求：先预备安全接手截止，再仅身份核准替换自己的watcher；不停止/重启任何collector、不额外RPC、G002接手只watch-only。
+- 原采集与资源截止保持；回归须覆盖zombie/复用PID/重复启动/UNKNOWN浓度/guard叶/通知路由/错误DONE/真实schema。
+- 尚不合入545a0480，不称最终分析已完成；下一完成通知直接验收，独立审最多2轮，二级本轮结束不轮询。

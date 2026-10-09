@@ -67,3 +67,5 @@
 | 2026-10-09T18:05:11Z | t2-gen | [DONE] T-012成本纪律已下达：现有G008/G009 Luna监督当前步骤后交脚本watcher，交接待notify；G002b已partial退出，真实leaf覆盖72.1173%/241 gaps（更正旧guard误计）。默认编码/会计agy flash-high、独审≤2轮；二级结束本轮不轮询。 |
 
 | 2026-10-09T19:30:03Z | t2-gen | [DONE] T-014三路agy flash-high已派：G012新树恢复（旧Remote end closed真实失败1次、无证nevm侵占）；G013 fbc2d34e三笔独立核验；G002b/G009完成自动收口与notify，原G00920:50Z保持。研究/验收进行中，二级结束本轮不轮询。 |
+
+| 2026-10-09T19:42:00Z | t2-gen | [BLOCKED] T-015 G014 watcher首次验收拒绝（进程退出/zombie、重复启动、通知gen路由、UNKNOWN gate及覆盖证据缺口）；已agy flash-high45360同级修订，G002补采75428继续，原截止保持。未合入/未称收口完成，详REPORT-T015。 |
