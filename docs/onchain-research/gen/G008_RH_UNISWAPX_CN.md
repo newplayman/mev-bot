@@ -1,31 +1,22 @@
-# G-008 Robinhood Chain UniswapX 开放订单采集研究规范
+# G-008 Robinhood Chain UniswapX 开放订单采集研究规范 (Phase 2)
 
-## 1. 定位与范围边界
-- **当前定位**：仅为针对 Robinhood Chain (chainId 4663) UniswapX Dutch_V3 订单的**公开 Orders API 观察采集器骨架**（Public Orders API Observation Collector Skeleton）。
-- **采集方案**：通过公开订单 API（`<= 4.0 rps`，基于 `time.monotonic()` 严格令牌桶）轮询未结订单，杜绝私钥、私有凭据与非官方流。
-- **关键架构澄清与 AMM 路由报价边界 (NOT IMPLEMENTED)**：
-  - UniswapX 的 `OrderQuoter` (`0x00000000a3db63Df9078cBF3dF88B4CAdD5a7F58`) 的作用仅是**解析与验证订单**（resolves/validates order），**绝不提供 AMM 执行路由报价**。
-  - Robinhood 链上白名单内的 `QuoterV2` 才是后续阶段唯一的 AMM 路径报价目标；该路由报价模块在当前采集骨架中**未实现 (NOT IMPLEMENTED)**，由上级在后续工作阶段统一部署接入。
-  - 本次清理已移除所有误导性 OrderQuoter 报价与假定 `gross=0.0` 逻辑，严禁捏造任何毛利或净利数值。
-- **链上成交核验边界 (NOT IMPLEMENTED IN LOOP)**：
-  - API 状态 `filled` 仅作为 API 端观察记录，不作为真实成交依据。
-  - 代码提供了离线辅助函数 `reconcile_fill_evidence`，用于严格匹配链上 Reactor `Fill` 事件日志并拒绝脏 padding / 不匹配 Nonce；但**轮询主循环内的实时链上成交/回执对账尚未实现**，留待后续由上级接入。
-- **运行就绪状态 (NOT READY)**：
-  - 由于 AMM 路径报价与循环内链上回执对账尚未实现，**>=12 小时长跑采集未准备就绪 (NOT READY)**，绝对不可启动。
+## 1. 定位与边界 (Bounded Mechanics Only)
+- **当前定位**：仅为 Robinhood Chain (chainId 4663) UniswapX Dutch_V3 公开 Orders API 的受控采集机制；无私钥、无交易、无长跑。
+- **两组独立实测证据 (Probe Evidence)**：已由上级完成两组离线探测：探测 1 (`orderStatus=open`) 返空 `{"orders":[]}`；探测 2 (无状态过滤) 返 3 笔 filled 订单，且均满足 `fillBlock < decayStartBlock`（属独占期成交，排除在公开竞争分母外）。不假定 API 支持分页。
+- **原始响应落盘与事件关联**：所有 HTTP 响应原文逐字节落盘至外部 `raw/` 目录，生成唯一时间戳、状态与哈希，并在 JSONL 事件中严格关联引用。杜绝仓内落盘。
+- **速率与退避规范**：发现请求 `<= 1.0 rps`（不硬编码 open 状态），已知订单哈希轮询 `<= 2.0 rps`，总上限 `<= 4.0 rps` (burst=1.0)；遇 429 立即停轮询冷却。
+- **有效覆盖率核算 (Valid Coverage)**：严格将 429 冷却与错误区间剔除在有效覆盖时长之外；支持请求 UTC 截止时间并记录实际有效观察时长。
+- **下游 Luna 模块与 RPC 池边界**：通过 typed Protocol (`LunaIntegrationHook`) 提供解耦接口，不捏造任何报价或虚假 PnL；使用共享 `RhRpcPool(pacing_db=..., opt_in_alchemy=False)` 仅作链头高度比对；绝不修改 RPC 池或配置。
+- **运行就绪状态 (NOT READY)**：AMM 报价与链上对账由 Luna 模块与上级后续推进，当前 >=12h 长跑采集**未就绪 (NOT READY)**，严禁私自启动。
 
-## 2. 官方来源链接
-- 官方部署规范：`https://developers.uniswap.org/docs/liquidity/uniswapx/deployments#robinhood-chain`
+## 2. 官方来源链接与合约基准
+- 官方部署：`https://developers.uniswap.org/docs/liquidity/uniswapx/deployments#robinhood-chain`
 - 官方 Filler FAQ：`https://developers.uniswap.org/docs/liquidity/uniswapx/filling/faq`
-- 官方 Dutch V3 拍卖指南：`https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains`
-- 官方 Orders API Swagger：`https://api.uniswap.org/v2/uniswapx/docs`
-
-## 3. 部署合约基准
+- 官方 Dutch V3 指南：`https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains`
 - `V3DutchOrderReactor`: `0x000000007A1C8e570011EeDF86A2A35593013cBA`
 - `OrderQuoter` (仅用于订单验证/解析，非 AMM 报价): `0x00000000a3db63Df9078cBF3dF88B4CAdD5a7F58`
 - `Permit2`: `0x000000000022D473030F116dDEE9F6B43aC78BA3`
 
-## 4. 关键规则与保留机制
-- **429 退避策略**：遭遇 HTTP 429 立即依据官方 FAQ 停止轮询并进入冷却，禁止在节流窗口期重试以免延长 5 分钟滑动限制窗口。
-- **多输出腿模型**：每条输出腿（Token、数量、接收方）独立入库，严禁异种代币无折算求和。
-- **独占与开放窗口**：依据区块高度与 `decayStartBlock` 严格切分，无独占 Filler 订单直接入开放期；缺少区块高度信息时显式标记 `UNKNOWN`。
-- **禁止捏造报价与归因**：报价证据缺失时明确标记为缺失，不假定覆盖率；未获真实链上事件支持前绝不声称成交归因。
+## 3. 核心字段与状态更新规则
+- **多输出腿无损隔离**：按输出腿独立保留 Token、数量与接收者，严禁跨币种混同求和。
+- **动态字段全量刷新**：已知订单按哈希轮询更新时，全量刷新 status、input、outputs、cosigner、tx/fill 字段，严格保留首次发现时间戳与标识，并递增观察计数。

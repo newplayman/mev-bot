@@ -9,19 +9,26 @@ Tests cover:
 5. Typed route quote evidence interface boundary (quote unimplemented, no fabricated amounts).
 6. Collector bounded run and external event logging.
 """
+import hashlib
 import json
 import time
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 import pytest
 from tools.onchain_research.gen_g008_uniswapx_collect import (
     CANONICAL_REACTOR,
+    DEFAULT_KNOWN_POLL_RPS,
     FILL_EVENT_TOPIC0,
     MAX_API_RPS,
+    MAX_DISCOVERY_RPS,
     ZERO_ADDRESS,
+    LunaIntegrationHook,
     OutputLeg,
     ParsedOrder,
     RouteQuoteEvidence,
     TokenBucketLimiter,
     UniswapXResearchCollector,
+    ValidCoverageAccounting,
     classify_order_window,
     parse_api_order_record,
     parse_order_outputs,
@@ -520,4 +527,347 @@ def test_collector_bounded_run_and_event_logging(tmp_path):
         ckpt_data = json.load(f)
         assert ckpt_data["unique_orders_discovered"] == 1
         assert ckpt_data["dry_run"] is True
+
+
+# ==============================================================================
+# 7. Phase 2 Collector & Raw Persistence Tests
+# ==============================================================================
+
+def test_raw_response_persistence_and_linkage(tmp_path):
+    """Raw HTTP responses must be persisted verbatim and linked to observation events."""
+    raw_dir = tmp_path / "raw"
+    collector = UniswapXResearchCollector(
+        data_dir=str(tmp_path),
+        raw_dir=str(raw_dir),
+        dry_run=True,
+    )
+
+    test_payload_bytes = json.dumps({
+        "orders": [
+            {
+                "orderHash": DUMMY_ORDER_HASH,
+                "chainId": 4663,
+                "type": "Dutch_V3",
+                "orderStatus": "open",
+                "swapper": SWAPPER_ADDR,
+                "nonce": 10,
+                "input": {"token": TOKEN_IN, "amount": "1000"},
+                "outputs": [{"token": TOKEN_OUT_1, "amount": "2000", "recipient": RECIPIENT_1}],
+            }
+        ]
+    }).encode("utf-8")
+
+    meta = collector._save_raw_response(
+        url="https://api.uniswap.org/v2/orders?chainId=4663&limit=50&orderType=Dutch_V3",
+        status=200,
+        body_bytes=test_payload_bytes,
+        started_iso="2026-10-09T13:00:00.000Z",
+        finished_iso="2026-10-09T13:00:00.100Z",
+    )
+
+    assert Path(meta["raw_path"]).exists()
+    assert meta["content_length"] == len(test_payload_bytes)
+    assert meta["sha256"] == hashlib.sha256(test_payload_bytes).hexdigest()
+
+    # Verify verbatim content read from disk
+    with open(meta["raw_path"], "rb") as f:
+        disk_bytes = f.read()
+    assert disk_bytes == test_payload_bytes
+
+    # Process into observation event and verify linkage
+    payload_dict = json.loads(test_payload_bytes.decode("utf-8"))
+    events = collector.process_api_response(payload_dict, meta)
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["raw_response_path"] == meta["raw_path"]
+    assert ev["raw_http_status"] == 200
+    assert ev["raw_sha256"] == meta["sha256"]
+    assert ev["raw_content_length"] == len(test_payload_bytes)
+
+    collector.append_events(events)
+    events_file = tmp_path / "events.jsonl"
+    with open(events_file, "r") as f:
+        ev_disk = json.loads(f.readline())
+    assert ev_disk["raw_response_path"] == meta["raw_path"]
+    assert ev_disk["raw_sha256"] == meta["sha256"]
+
+
+def test_two_probes_not_conflated():
+    """Actual probe 1 (open-filter empty) and probe 2 (3 filled orders) are isolated."""
+    collector = UniswapXResearchCollector(dry_run=True)
+
+    probe1_payload = {"orders": []}
+    probe1_meta = {"status": 200, "finished_epoch": 1700000000.0, "raw_path": "/path/probe1.json"}
+    events1 = collector.process_api_response(probe1_payload, probe1_meta)
+    assert len(events1) == 0
+    assert len(collector.discovered_orders) == 0
+
+    order_hash_1 = "0x4f2cfa1777acc8a36fe13b13974a9887893290aca5ce963672ceab400414a14e"
+    order_hash_2 = "0x191ffd7937487e2389afcf1abe8679505fb1d8ebaaca123b5884729130d84147"
+    order_hash_3 = "0xdbf22d68af2fdf3e455dc35a548d4b9915237e7b43d33659639560ae9a9f591f"
+
+    probe2_payload = {
+        "orders": [
+            {
+                "orderHash": order_hash_1,
+                "chainId": 4663,
+                "type": "Dutch_V3",
+                "orderStatus": "filled",
+                "swapper": SWAPPER_ADDR,
+                "nonce": 1,
+                "fillBlock": 84184928,
+                "fillTimestamp": 1791551803,
+                "cosignerData": {"decayStartBlock": 84184975, "exclusiveFiller": FILLER_ADDR},
+            },
+            {
+                "orderHash": order_hash_2,
+                "chainId": 4663,
+                "type": "Dutch_V3",
+                "orderStatus": "filled",
+                "swapper": SWAPPER_ADDR,
+                "nonce": 2,
+                "fillBlock": 84183610,
+                "fillTimestamp": 1791551668,
+                "cosignerData": {"decayStartBlock": 84183656, "exclusiveFiller": FILLER_ADDR},
+            },
+            {
+                "orderHash": order_hash_3,
+                "chainId": 4663,
+                "type": "Dutch_V3",
+                "orderStatus": "filled",
+                "swapper": SWAPPER_ADDR,
+                "nonce": 3,
+                "fillBlock": 84182068,
+                "fillTimestamp": 1791551509,
+                "cosignerData": {"decayStartBlock": 84182109, "exclusiveFiller": FILLER_ADDR},
+            },
+        ]
+    }
+    probe2_meta = {"status": 200, "finished_epoch": 1700000010.0, "raw_path": "/path/probe2.json"}
+    events2 = collector.process_api_response(probe2_payload, probe2_meta)
+    assert len(events2) == 3
+    assert len(collector.discovered_orders) == 3
+
+    # Re-running empty probe1 must NOT erase or overwrite discovered orders
+    events1_again = collector.process_api_response(probe1_payload, probe1_meta)
+    assert len(events1_again) == 0
+    assert len(collector.discovered_orders) == 3
+    assert order_hash_1 in collector.discovered_orders
+
+
+def test_probe2_three_fills_exclusive_by_block_comparison():
+    """All 3 probe 2 records have fillBlock < decayStartBlock -> excluded from open competition."""
+    probe_records = [
+        {"fillBlock": 84184928, "decayStartBlock": 84184975},
+        {"fillBlock": 84183610, "decayStartBlock": 84183656},
+        {"fillBlock": 84182068, "decayStartBlock": 84182109},
+    ]
+
+    for i, rec in enumerate(probe_records):
+        ohash = "0x" + format(i + 1, "064x")
+        raw_order = {
+            "orderHash": ohash,
+            "chainId": 4663,
+            "type": "Dutch_V3",
+            "orderStatus": "filled",
+            "swapper": SWAPPER_ADDR,
+            "nonce": i + 1,
+            "fillBlock": rec["fillBlock"],
+            "fillTimestamp": 1791550000 + i,
+            "txHash": "0x" + "c" * 64,
+            "cosignerData": {
+                "decayStartBlock": rec["decayStartBlock"],
+                "exclusiveFiller": FILLER_ADDR,
+            },
+        }
+        parsed = parse_api_order_record(raw_order, seen_epoch=1700000000.0)
+        assert parsed is not None
+        assert parsed.fill_block < parsed.cosigner_decay_start_block
+        assert parsed.is_exclusive_fill() is True
+        # Excluded from open competition denominator
+        assert parsed.is_open_competition_eligible() is False
+
+
+def test_filled_order_dynamic_field_updates_preserving_identity():
+    """Updating an existing order must update all dynamic API fields while preserving first-seen epoch and identity."""
+    first_seen_epoch = 1700000000.0
+    initial_order_dict = {
+        "orderHash": DUMMY_ORDER_HASH,
+        "chainId": 4663,
+        "type": "Dutch_V3",
+        "orderStatus": "open",
+        "swapper": SWAPPER_ADDR,
+        "nonce": 5,
+        "input": {"token": TOKEN_IN, "amount": "1000"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "2000", "recipient": RECIPIENT_1}],
+        "cosignerData": {"decayStartBlock": 84200000, "exclusiveFiller": FILLER_ADDR},
+    }
+    order = parse_api_order_record(initial_order_dict, seen_epoch=first_seen_epoch)
+    assert order is not None
+    assert order.order_status == "open"
+    assert order.seen_count == 1
+    assert order.first_seen_epoch == first_seen_epoch
+    assert order.last_seen_epoch == first_seen_epoch
+    assert order.tx_hash is None
+    assert order.fill_block is None
+
+    # Later observation: order transitioned to filled with txHash and settlement details
+    second_seen_epoch = 1700000050.0
+    tx_hash = "0x" + "d" * 64
+    settled = [{"tokenOut": TOKEN_OUT_1, "amountIn": "1000", "amountOut": "2050", "tokenIn": TOKEN_IN}]
+    updated_order_dict = {
+        "orderHash": DUMMY_ORDER_HASH,
+        "chainId": 4663,
+        "type": "Dutch_V3",
+        "orderStatus": "filled",
+        "swapper": SWAPPER_ADDR,
+        "nonce": 5,
+        "input": {"token": TOKEN_IN, "amount": "1000"},
+        "outputs": [{"token": TOKEN_OUT_1, "amount": "2050", "recipient": RECIPIENT_1}],
+        "cosignerData": {"decayStartBlock": 84200000, "exclusiveFiller": FILLER_ADDR},
+        "txHash": tx_hash,
+        "fillBlock": 84199990,
+        "fillTimestamp": 1791560000,
+        "settledAmounts": settled,
+    }
+    new_order = parse_api_order_record(updated_order_dict, seen_epoch=second_seen_epoch)
+    assert new_order is not None
+
+    order.update_dynamic_fields(new_order)
+    # First-seen epoch and order identity are preserved
+    assert order.first_seen_epoch == first_seen_epoch
+    assert order.seen_count == 2
+    assert order.last_seen_epoch == second_seen_epoch
+
+    # Dynamic fields are updated
+    assert order.order_status == "filled"
+    assert order.tx_hash == tx_hash.lower()
+    assert order.fill_block == 84199990
+    assert order.fill_timestamp == 1791560000
+    assert order.settled_amounts == settled
+    assert order.output_legs[0].amount == 2050
+    assert order.is_exclusive_fill() is True
+
+
+def test_known_hash_polling_and_dual_limiter():
+    """Known hash query must use orderHash query parameter and honor <= 2.0 rps pacing."""
+    collector = UniswapXResearchCollector(dry_run=True)
+    assert collector.discovery_limiter.rate <= 1.0
+    assert collector.known_poll_limiter.rate <= 2.0
+    assert collector.total_limiter.rate <= 4.0
+
+    mock_resp = MagicMock()
+    mock_resp.status = 200
+    mock_resp.read.return_value = json.dumps({"orders": []}).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+
+    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
+        status, payload, meta = collector.poll_order_by_hash(DUMMY_ORDER_HASH)
+        assert status == 200
+        assert mock_urlopen.called
+        req_arg = mock_urlopen.call_args[0][0]
+        assert f"orderHash={DUMMY_ORDER_HASH}" in req_arg.full_url
+        assert "chainId=4663" in req_arg.full_url
+
+
+def test_rate_limiter_invariants_and_token_bucket():
+    """Token limiter invariants: discovery <= 1.0 rps, known poll <= 2.0 rps, total <= 4.0 rps, burst=1."""
+    collector = UniswapXResearchCollector()
+    assert collector.discovery_limiter.rate == 1.0
+    assert collector.known_poll_limiter.rate == 2.0
+    assert collector.total_limiter.rate == 4.0
+    assert collector.discovery_limiter.burst == 1.0
+    assert collector.known_poll_limiter.burst == 1.0
+    assert collector.total_limiter.burst == 1.0
+
+
+def test_429_cooldown_excludes_valid_coverage():
+    """HTTP 429 cooldown intervals must be strictly excluded from valid observation coverage."""
+    tracker = ValidCoverageAccounting(
+        start_iso="2026-10-09T12:00:00.000Z",
+        start_epoch=1000.0,
+    )
+    # 5 seconds of valid polling
+    tracker.record_interval(5.0, "VALID")
+    # 10 seconds of 429 cooldown wait / skip
+    tracker.record_interval(10.0, "COOLDOWN_429")
+    # 2 seconds of network error
+    tracker.record_interval(2.0, "ERROR")
+
+    summary = tracker.finalize(end_epoch=1017.0)
+    assert summary["valid_observation_seconds"] == 5.0
+    assert summary["cooldown_seconds"] == 10.0
+    assert summary["error_seconds"] == 2.0
+    assert summary["total_wall_clock_seconds"] == 17.0
+    # Valid coverage ratio: 5 / 17 = ~0.2941, not 1.0
+    assert 0.29 <= summary["coverage_ratio"] <= 0.30
+
+
+def test_utc_deadline_graceful_stop_and_effective_coverage(tmp_path):
+    """run_bounded stops gracefully when requested UTC deadline is reached."""
+    collector = UniswapXResearchCollector(
+        data_dir=str(tmp_path),
+        dry_run=False,
+    )
+    # Deadline already in past
+    res = collector.run_bounded(
+        deadline_utc_iso="2026-10-09T10:00:00.000Z",
+        max_polls=10,
+    )
+    assert res["completed"] is True
+    assert res["polls_run"] == 0
+    assert "coverage_accounting" in res
+    assert res["coverage_accounting"]["deadline_iso"] == "2026-10-09T10:00:00.000Z"
+
+
+def test_luna_hook_and_rpc_pool_boundary():
+    """Optional Luna hook receives order notifications; RPC pool is None by default without network calls."""
+    observed_calls = []
+    updated_calls = []
+
+    class DummyLunaHook:
+        def on_order_observed(self, order, meta):
+            observed_calls.append(order.order_hash)
+
+        def on_order_updated(self, order, meta):
+            updated_calls.append(order.order_hash)
+
+    hook = DummyLunaHook()
+    collector = UniswapXResearchCollector(
+        luna_hook=hook,
+        dry_run=True,
+    )
+    # Safe boundary: no RPC pool open by default
+    assert collector.rpc_pool is None
+    assert collector.get_chain_head_block() is None
+
+    # Test hook invocation on observation
+    payload = {
+        "orders": [
+            {
+                "orderHash": DUMMY_ORDER_HASH,
+                "chainId": 4663,
+                "type": "Dutch_V3",
+                "orderStatus": "open",
+                "swapper": SWAPPER_ADDR,
+                "nonce": 1,
+            }
+        ]
+    }
+    collector.process_api_response(payload, {"finished_epoch": 1000.0})
+    assert len(observed_calls) == 1
+    assert observed_calls[0] == DUMMY_ORDER_HASH
+
+    # Second pass: trigger on_order_updated
+    collector.process_api_response(payload, {"finished_epoch": 1001.0})
+    assert len(updated_calls) == 1
+    assert updated_calls[0] == DUMMY_ORDER_HASH
+
+    # Mock RPC pool test
+    mock_pool = MagicMock()
+    mock_pool.call.return_value = "0x5048f8f"  # 84184975
+    collector.rpc_pool = mock_pool
+    assert collector.get_chain_head_block() == 84184975
+
 

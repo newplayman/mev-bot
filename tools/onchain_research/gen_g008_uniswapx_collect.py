@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -32,7 +33,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Union, runtime_checkable
 
 try:
     import eth_abi
@@ -61,10 +62,15 @@ ZERO_ADDRESS = "0x" + "0" * 40
 FILL_EVENT_TOPIC0 = "0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66".lower()
 
 # Default API endpoint and pacing constants
-DEFAULT_ORDERS_API_URL = "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&limit=50&orderType=Dutch_V3"
+# Official discovery query: newest Dutch_V3 on chain 4663 without hardcoded orderStatus=open
+DEFAULT_ORDERS_API_URL = "https://api.uniswap.org/v2/orders?chainId=4663&limit=50&orderType=Dutch_V3"
+DEFAULT_DISCOVERY_API_URL = DEFAULT_ORDERS_API_URL
 DEFAULT_PACING_DB = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db"
 DEFAULT_DATA_DIR = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008"
+DEFAULT_RAW_DIR = "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/raw"
 MAX_API_RPS = 4.0
+MAX_DISCOVERY_RPS = 1.0
+DEFAULT_KNOWN_POLL_RPS = 2.0
 MIN_INTERVAL_S = 1.0 / MAX_API_RPS  # 0.25s
 DEFAULT_THROTTLE_COOLDOWN_S = 300.0  # 5 minutes default for 429 block window
 
@@ -188,6 +194,57 @@ class ParsedOrder:
     first_seen_epoch: float
     last_seen_epoch: float
     seen_count: int = 1
+    # Phase 2 dynamic fields:
+    tx_hash: Optional[str] = None
+    fill_block: Optional[int] = None
+    fill_timestamp: Optional[int] = None
+    settled_amounts: List[Dict[str, Any]] = field(default_factory=list)
+    raw_input: Optional[Dict[str, Any]] = None
+    raw_outputs: List[Dict[str, Any]] = field(default_factory=list)
+    raw_cosigner_data: Optional[Dict[str, Any]] = None
+
+    def is_exclusive_fill(self) -> Optional[bool]:
+        """Returns True if fill occurred during exclusive window (fillBlock < decayStartBlock)."""
+        if self.fill_block is None or self.cosigner_decay_start_block is None:
+            return None
+        return self.fill_block < self.cosigner_decay_start_block
+
+    def is_open_competition_eligible(self) -> bool:
+        """Determines if the order belongs in the open competition denominator.
+
+        Orders filled during the exclusive window (fillBlock < decayStartBlock) are excluded.
+        """
+        excl = self.is_exclusive_fill()
+        if excl is True:
+            return False
+        return True
+
+    def update_dynamic_fields(self, new_order: ParsedOrder) -> None:
+        """Updates dynamic API fields while preserving first-seen identity and epoch."""
+        self.seen_count += 1
+        self.last_seen_epoch = new_order.last_seen_epoch
+        self.order_status = new_order.order_status
+        self.input_token = new_order.input_token
+        self.input_amount = new_order.input_amount
+        self.output_legs = new_order.output_legs
+        self.cosigner_exclusive_filler = new_order.cosigner_exclusive_filler
+        self.cosigner_decay_start_block = new_order.cosigner_decay_start_block
+        self.cosigner_input_override = new_order.cosigner_input_override
+        self.cosigner_output_overrides = new_order.cosigner_output_overrides
+        self.tx_hash = new_order.tx_hash
+        self.fill_block = new_order.fill_block
+        self.fill_timestamp = new_order.fill_timestamp
+        self.settled_amounts = new_order.settled_amounts
+        if new_order.encoded_order:
+            self.encoded_order = new_order.encoded_order
+        if new_order.signature:
+            self.signature = new_order.signature
+        if new_order.raw_input:
+            self.raw_input = new_order.raw_input
+        if new_order.raw_outputs:
+            self.raw_outputs = new_order.raw_outputs
+        if new_order.raw_cosigner_data:
+            self.raw_cosigner_data = new_order.raw_cosigner_data
 
 
 def parse_order_outputs(order_dict: Dict[str, Any]) -> Tuple[str, Optional[int], List[OutputLeg]]:
@@ -283,6 +340,11 @@ def parse_api_order_record(order_dict: Dict[str, Any], seen_epoch: float) -> Opt
 
     inp_tok, inp_amt, out_legs = parse_order_outputs(order_dict)
 
+    tx_hash = clean_hex(order_dict.get("txHash") or "")
+    fill_block = parse_strict_int(order_dict.get("fillBlock"))
+    fill_timestamp = parse_strict_int(order_dict.get("fillTimestamp"))
+    settled_amounts = order_dict.get("settledAmounts") if isinstance(order_dict.get("settledAmounts"), list) else []
+
     return ParsedOrder(
         order_hash=ohash,
         chain_id=chain_id,
@@ -305,6 +367,13 @@ def parse_api_order_record(order_dict: Dict[str, Any], seen_epoch: float) -> Opt
         first_seen_epoch=seen_epoch,
         last_seen_epoch=seen_epoch,
         seen_count=1,
+        tx_hash=tx_hash if is_valid_hex_hash(tx_hash) else None,
+        fill_block=fill_block,
+        fill_timestamp=fill_timestamp,
+        settled_amounts=settled_amounts,
+        raw_input=order_dict.get("input") if isinstance(order_dict.get("input"), dict) else None,
+        raw_outputs=order_dict.get("outputs") if isinstance(order_dict.get("outputs"), list) else [],
+        raw_cosigner_data=cosigner_data if isinstance(cosigner_data, dict) else None,
     )
 
 
@@ -545,35 +614,137 @@ class RouteQuoteEvidence:
 
 
 # ==============================================================================
-# 6. Main Bounded Collector Engine
+# 6. Optional Downstream Integration Hook & Coverage Accounting
+# ==============================================================================
+
+@runtime_checkable
+class LunaIntegrationHook(Protocol):
+    """Optional typed callback interface for Luna's downstream quote/fill module.
+
+    CRITICAL SCOPE BOUNDARY:
+    - Avoids fake quote values or UNKNOWN-as-success.
+    - Pure notification interface: Luna processes quotes/fills separately.
+    """
+
+    def on_order_observed(self, order: ParsedOrder, event_meta: Dict[str, Any]) -> None:
+        ...
+
+    def on_order_updated(self, order: ParsedOrder, event_meta: Dict[str, Any]) -> None:
+        ...
+
+
+@dataclass
+class ValidCoverageAccounting:
+    """Per-interval valid observation accounting excluding HTTP 429 cooldowns and errors."""
+    start_iso: str
+    start_epoch: float
+    deadline_iso: Optional[str] = None
+    deadline_epoch: Optional[float] = None
+    end_iso: Optional[str] = None
+    end_epoch: Optional[float] = None
+    valid_observation_seconds: float = 0.0
+    cooldown_seconds: float = 0.0
+    error_seconds: float = 0.0
+    total_wall_clock_seconds: float = 0.0
+    intervals_recorded: int = 0
+
+    def record_interval(self, duration_s: float, status_category: str) -> None:
+        """Records an elapsed interval duration into valid, cooldown, or error accounting."""
+        self.intervals_recorded += 1
+        d = max(0.0, float(duration_s))
+        if status_category == "VALID":
+            self.valid_observation_seconds += d
+        elif status_category == "COOLDOWN_429":
+            self.cooldown_seconds += d
+        else:
+            self.error_seconds += d
+
+    def finalize(self, end_epoch: Optional[float] = None) -> Dict[str, Any]:
+        now = end_epoch or time.time()
+        self.end_epoch = now
+        self.end_iso = dt.datetime.fromtimestamp(now, tz=dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        self.total_wall_clock_seconds = max(0.0, self.end_epoch - self.start_epoch)
+        ratio = (self.valid_observation_seconds / self.total_wall_clock_seconds) if self.total_wall_clock_seconds > 0 else 0.0
+        return {
+            "start_iso": self.start_iso,
+            "end_iso": self.end_iso,
+            "deadline_iso": self.deadline_iso,
+            "total_wall_clock_seconds": round(self.total_wall_clock_seconds, 3),
+            "valid_observation_seconds": round(self.valid_observation_seconds, 3),
+            "cooldown_seconds": round(self.cooldown_seconds, 3),
+            "error_seconds": round(self.error_seconds, 3),
+            "coverage_ratio": round(ratio, 4),
+            "intervals_recorded": self.intervals_recorded,
+        }
+
+
+# ==============================================================================
+# 7. Main Bounded Collector Engine
 # ==============================================================================
 
 class UniswapXResearchCollector:
     """Bounded, read-only UniswapX public Orders API observation collector for Robinhood chain.
 
     Features:
-    - Monotonic token bucket rate limiter (<= 4.0 rps).
-    - Conservative HTTP 429 backoff tracking rolling block window.
+    - Monotonic token bucket rate limiter:
+      * Discovery requests <= 1.0 rps
+      * Known order hash polling <= 2.0 rps
+      * Overall cap <= 4.0 rps total with burst 1.0.
+    - Conservative HTTP 429 backoff tracking rolling block window (stops polling until cleared).
+    - Verbatim raw response body persistence under external data dir raw/ with unique UTC filename,
+      hash, and linkage to observation events.
     - Multi-output leg preservation without summing unlike tokens.
-    - Append-only external storage.
-    - Note: AMM route quoting via QuoterV2 and in-loop on-chain Fill receipt verification remain NOT IMPLEMENTED.
+    - Valid coverage accounting strictly excluding 429 cooldown and error intervals.
+    - Integration hook interface for Luna module without fake quote values.
+    - Shared RhRpcPool client integration using pacing DB for chain head provenance without pool edits.
     """
 
     def __init__(
         self,
-        orders_api_url: str = DEFAULT_ORDERS_API_URL,
+        orders_api_url: str = DEFAULT_DISCOVERY_API_URL,
         data_dir: str = DEFAULT_DATA_DIR,
+        raw_dir: Optional[str] = None,
         pacing_db: str = DEFAULT_PACING_DB,
         max_rps: float = MAX_API_RPS,
+        discovery_rps: float = MAX_DISCOVERY_RPS,
+        known_poll_rps: float = DEFAULT_KNOWN_POLL_RPS,
         throttle_cooldown_s: float = DEFAULT_THROTTLE_COOLDOWN_S,
         dry_run: bool = False,
+        luna_hook: Optional[LunaIntegrationHook] = None,
+        rpc_pool: Optional[Any] = None,
+        enable_rpc_pool: bool = False,
     ):
         self.orders_api_url = orders_api_url
         self.data_dir = Path(data_dir)
+        self.raw_dir = Path(raw_dir) if raw_dir else (self.data_dir / "raw")
         self.pacing_db = pacing_db
-        self.limiter = TokenBucketLimiter(max_rps=max_rps)
+        self.chain_id = ROBINHOOD_CHAIN_ID
+
+        # Pacing: total limiter <= 4.0, discovery <= 1.0, known poll <= 2.0
+        self.max_total_rps = min(float(max_rps), MAX_API_RPS)
+        self.discovery_rps = min(float(discovery_rps), MAX_DISCOVERY_RPS)
+        self.known_poll_rps = min(float(known_poll_rps), DEFAULT_KNOWN_POLL_RPS)
+
+        self.total_limiter = TokenBucketLimiter(max_rps=self.max_total_rps, burst=1.0)
+        self.discovery_limiter = TokenBucketLimiter(max_rps=self.discovery_rps, burst=1.0)
+        self.known_poll_limiter = TokenBucketLimiter(max_rps=self.known_poll_rps, burst=1.0)
+        # Compatibility alias
+        self.limiter = self.total_limiter
+
         self.throttle_cooldown_s = throttle_cooldown_s
         self.dry_run = dry_run
+        self.luna_hook = luna_hook
+
+        # RhRpcPool setup: only opt_in_alchemy=False with configured pacing DB
+        if rpc_pool is not None:
+            self.rpc_pool = rpc_pool
+        elif enable_rpc_pool and poolmod is not None:
+            self.rpc_pool = poolmod.RhRpcPool(
+                pacing_db=self.pacing_db,
+                opt_in_alchemy=False,
+            )
+        else:
+            self.rpc_pool = None
 
         self.cooldown_until_monotonic = 0.0
         self.total_polls = 0
@@ -582,11 +753,17 @@ class UniswapXResearchCollector:
         self.http_other_errors = 0
         self.discovered_orders: Dict[str, ParsedOrder] = {}
 
-        # AMM route quoting via QuoterV2 and shared RPC pool is deferred to parent's routing stage.
-        self.rpc_pool = None
+        self.coverage_tracker = ValidCoverageAccounting(
+            start_iso=utc_iso_now(),
+            start_epoch=time.time(),
+        )
+
+    def _ensure_dirs(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.raw_dir.mkdir(parents=True, exist_ok=True)
 
     def _ensure_data_dir(self) -> None:
-        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self._ensure_dirs()
 
     def is_throttled(self) -> Tuple[bool, float]:
         now = time.monotonic()
@@ -600,37 +777,124 @@ class UniswapXResearchCollector:
         self.http_429_count += 1
         return cd
 
-    def poll_orders_api(self) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
-        """Performs a single rate-paced poll to the public orders API."""
-        self.limiter.acquire()
+    def get_chain_head_block(self) -> Optional[int]:
+        """Fetches current block height via shared RPC pool if configured."""
+        if self.rpc_pool is None:
+            return None
+        try:
+            res = self.rpc_pool.call("eth_blockNumber", [])
+            return parse_strict_int(res)
+        except Exception:
+            return None
+
+    def _save_raw_response(
+        self,
+        url: str,
+        status: int,
+        body_bytes: bytes,
+        started_iso: str,
+        finished_iso: str,
+        extra_meta: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Saves complete verbatim response body to external raw directory."""
+        self._ensure_dirs()
+        body_sha256 = hashlib.sha256(body_bytes).hexdigest()
+        ts_clean = started_iso.replace("-", "").replace(":", "").replace(".", "_")
+        fname = f"raw_{ts_clean}_{status}_{body_sha256[:10]}.json"
+        raw_path = self.raw_dir / fname
+        with open(raw_path, "wb") as f:
+            f.write(body_bytes)
+
+        meta = {
+            "url": url,
+            "status": status,
+            "started_iso": started_iso,
+            "finished_iso": finished_iso,
+            "content_length": len(body_bytes),
+            "sha256": body_sha256,
+            "raw_path": str(raw_path),
+        }
+        if extra_meta:
+            meta.update(extra_meta)
+        return meta
+
+    def poll_api_url(
+        self,
+        url: str,
+        request_type: str = "DISCOVERY",
+        timeout_s: float = 10.0,
+    ) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
+        """Paces and performs a GET request, persisting verbatim raw response body."""
+        # Dual-limiter acquire: total <= 4.0 rps and per-stream limit
+        self.total_limiter.acquire()
+        if request_type == "DISCOVERY":
+            self.discovery_limiter.acquire()
+        else:
+            self.known_poll_limiter.acquire()
+
         throttled, rem = self.is_throttled()
         if throttled:
-            return 429, None, {"cooldown_remaining_s": rem, "skipped": True}
+            return 429, None, {
+                "cooldown_remaining_s": rem,
+                "skipped": True,
+                "request_type": request_type,
+                "url": url,
+            }
 
         req = urllib.request.Request(
-            self.orders_api_url,
+            url,
             headers={
                 "User-Agent": "g008-uniswapx-research/1.0 (read-only)",
                 "Accept": "application/json",
             },
         )
         started_epoch = time.time()
+        started_iso = utc_iso_now()
         try:
-            with urllib.request.urlopen(req, timeout=10.0) as resp:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 finished_epoch = time.time()
+                finished_iso = utc_iso_now()
                 status = resp.status
-                body = resp.read()
-                data = json.loads(body.decode("utf-8"))
+                body_bytes = resp.read()
+                data = json.loads(body_bytes.decode("utf-8"))
                 self.http_200_count += 1
                 self.total_polls += 1
-                return status, data, {
-                    "started_epoch": started_epoch,
-                    "finished_epoch": finished_epoch,
-                    "raw_bytes_len": len(body),
-                }
+                meta = self._save_raw_response(
+                    url=url,
+                    status=status,
+                    body_bytes=body_bytes,
+                    started_iso=started_iso,
+                    finished_iso=finished_iso,
+                    extra_meta={
+                        "started_epoch": started_epoch,
+                        "finished_epoch": finished_epoch,
+                        "request_type": request_type,
+                    },
+                )
+                return status, data, meta
         except urllib.error.HTTPError as e:
             finished_epoch = time.time()
+            finished_iso = utc_iso_now()
             self.total_polls += 1
+            body_bytes = b""
+            try:
+                body_bytes = e.read()
+            except Exception:
+                pass
+
+            meta = self._save_raw_response(
+                url=url,
+                status=e.code,
+                body_bytes=body_bytes,
+                started_iso=started_iso,
+                finished_iso=finished_iso,
+                extra_meta={
+                    "started_epoch": started_epoch,
+                    "finished_epoch": finished_epoch,
+                    "request_type": request_type,
+                },
+            )
+
             retry_after = e.headers.get("Retry-After") if e.headers else None
             parsed_ra = None
             if retry_after:
@@ -641,33 +905,49 @@ class UniswapXResearchCollector:
 
             if e.code == 429:
                 cd = self.record_429_backoff(retry_after_s=parsed_ra)
-                return 429, None, {
-                    "started_epoch": started_epoch,
-                    "finished_epoch": finished_epoch,
-                    "error": "HTTPError_429",
-                    "cooldown_applied_s": cd,
-                }
+                meta["error"] = "HTTPError_429"
+                meta["cooldown_applied_s"] = cd
+                return 429, None, meta
+
             self.http_other_errors += 1
-            return e.code, None, {
-                "started_epoch": started_epoch,
-                "finished_epoch": finished_epoch,
-                "error": f"HTTPError_{e.code}",
-            }
+            meta["error"] = f"HTTPError_{e.code}"
+            return e.code, None, meta
         except Exception as exc:
+            finished_epoch = time.time()
+            finished_iso = utc_iso_now()
             self.total_polls += 1
             self.http_other_errors += 1
-            return 0, None, {
-                "started_epoch": started_epoch,
-                "finished_epoch": time.time(),
-                "error": f"{type(exc).__name__}",
-            }
+            meta = self._save_raw_response(
+                url=url,
+                status=0,
+                body_bytes=str(exc).encode("utf-8"),
+                started_iso=started_iso,
+                finished_iso=finished_iso,
+                extra_meta={
+                    "started_epoch": started_epoch,
+                    "finished_epoch": finished_epoch,
+                    "request_type": request_type,
+                    "error": type(exc).__name__,
+                },
+            )
+            return 0, None, meta
+
+    def poll_orders_api(self) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
+        """Performs a single discovery poll (rate paced <= 1.0 rps)."""
+        return self.poll_api_url(self.orders_api_url, request_type="DISCOVERY")
+
+    def poll_order_by_hash(self, order_hash: str) -> Tuple[int, Optional[Dict[str, Any]], Dict[str, Any]]:
+        """Polls status transition of a known orderHash (rate paced <= 2.0 rps)."""
+        ohash = clean_hex(order_hash)
+        url = f"https://api.uniswap.org/v2/orders?orderHash={ohash}&chainId={self.chain_id}"
+        return self.poll_api_url(url, request_type="KNOWN_HASH_POLL")
 
     def process_api_response(
         self,
         orders_payload: Dict[str, Any],
         poll_meta: Dict[str, Any],
     ) -> List[Dict[str, Any]]:
-        """Processes raw orders list and updates discovered orders."""
+        """Processes raw orders list, updates discovered orders, links raw body, and triggers hooks."""
         raw_orders = orders_payload.get("orders", []) if isinstance(orders_payload, dict) else []
         seen_epoch = float(poll_meta.get("finished_epoch", time.time()))
         events = []
@@ -681,29 +961,50 @@ class UniswapXResearchCollector:
             is_new = ohash not in self.discovered_orders
             if is_new:
                 self.discovered_orders[ohash] = parsed
+                order_target = parsed
             else:
                 existing = self.discovered_orders[ohash]
-                existing.last_seen_epoch = seen_epoch
-                existing.seen_count += 1
-                existing.order_status = parsed.order_status
+                existing.update_dynamic_fields(parsed)
+                order_target = existing
 
-            events.append({
-                "event_type": "ORDER_OBSERVED",
+            ev = {
+                "event_type": "ORDER_OBSERVED" if is_new else "ORDER_UPDATED",
                 "order_hash": ohash,
                 "is_new": is_new,
-                "chain_id": parsed.chain_id,
-                "order_status": parsed.order_status,
-                "swapper": parsed.swapper,
-                "nonce": parsed.nonce,
-                "input_token": parsed.input_token,
-                "input_amount": str(parsed.input_amount) if parsed.input_amount is not None else None,
-                "output_count": len(parsed.output_legs),
-                "output_legs": [l.to_dict() for l in parsed.output_legs],
-                "exclusive_filler": parsed.cosigner_exclusive_filler,
-                "decay_start_block": parsed.cosigner_decay_start_block,
+                "seen_count": order_target.seen_count,
+                "chain_id": order_target.chain_id,
+                "order_status": order_target.order_status,
+                "swapper": order_target.swapper,
+                "nonce": order_target.nonce,
+                "input_token": order_target.input_token,
+                "input_amount": str(order_target.input_amount) if order_target.input_amount is not None else None,
+                "output_count": len(order_target.output_legs),
+                "output_legs": [l.to_dict() for l in order_target.output_legs],
+                "exclusive_filler": order_target.cosigner_exclusive_filler,
+                "decay_start_block": order_target.cosigner_decay_start_block,
+                "tx_hash": order_target.tx_hash,
+                "fill_block": order_target.fill_block,
+                "fill_timestamp": order_target.fill_timestamp,
+                "is_exclusive_fill": order_target.is_exclusive_fill(),
+                "is_open_competition_eligible": order_target.is_open_competition_eligible(),
+                "raw_response_path": poll_meta.get("raw_path"),
+                "raw_http_status": poll_meta.get("status"),
+                "raw_sha256": poll_meta.get("sha256"),
+                "raw_content_length": poll_meta.get("content_length"),
                 "observation_epoch": seen_epoch,
                 "observation_iso": utc_iso_now(),
-            })
+            }
+            events.append(ev)
+
+            # Optional typed Luna hook notification
+            if self.luna_hook is not None:
+                try:
+                    if is_new:
+                        self.luna_hook.on_order_observed(order_target, ev)
+                    else:
+                        self.luna_hook.on_order_updated(order_target, ev)
+                except Exception:
+                    pass
 
         return events
 
@@ -711,16 +1012,17 @@ class UniswapXResearchCollector:
         """Appends events to JSONL in external data directory."""
         if not events:
             return
-        self._ensure_data_dir()
+        self._ensure_dirs()
         events_file = self.data_dir / "events.jsonl"
         with open(events_file, "a", encoding="utf-8") as f:
             for ev in events:
                 f.write(json.dumps(ev) + "\n")
 
     def save_checkpoint(self, extra_meta: Optional[Dict[str, Any]] = None) -> None:
-        """Writes current collector checkpoint state externally."""
-        self._ensure_data_dir()
+        """Writes current collector checkpoint state externally including valid coverage accounting."""
+        self._ensure_dirs()
         ckpt_file = self.data_dir / "checkpoint.json"
+        cov = self.coverage_tracker.finalize()
         state = {
             "checkpoint_time_iso": utc_iso_now(),
             "checkpoint_epoch": time.time(),
@@ -729,6 +1031,7 @@ class UniswapXResearchCollector:
             "http_429_count": self.http_429_count,
             "http_other_errors": self.http_other_errors,
             "unique_orders_discovered": len(self.discovered_orders),
+            "coverage_accounting": cov,
             "dry_run": self.dry_run,
         }
         if extra_meta:
@@ -736,35 +1039,116 @@ class UniswapXResearchCollector:
         with open(ckpt_file, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
 
-    def run_bounded(self, max_polls: Optional[int] = None, max_duration_s: Optional[float] = None) -> Dict[str, Any]:
-        """Runs a bounded collection cycle."""
+    def run_bounded(
+        self,
+        max_polls: Optional[int] = None,
+        max_duration_s: Optional[float] = None,
+        deadline_utc_iso: Optional[str] = None,
+        poll_known_hashes: bool = True,
+        max_known_polls_per_cycle: int = 10,
+    ) -> Dict[str, Any]:
+        """Runs a bounded collection cycle respecting UTC deadline, rate limits, and valid coverage."""
         start_mono = time.monotonic()
+        start_epoch = time.time()
+        start_iso = utc_iso_now()
+
+        deadline_epoch = None
+        if deadline_utc_iso:
+            try:
+                # Handle Z / ISO format
+                d_str = deadline_utc_iso.replace("Z", "+00:00")
+                dt_obj = dt.datetime.fromisoformat(d_str)
+                deadline_epoch = dt_obj.timestamp()
+            except Exception:
+                deadline_epoch = None
+
+        self.coverage_tracker = ValidCoverageAccounting(
+            start_iso=start_iso,
+            start_epoch=start_epoch,
+            deadline_iso=deadline_utc_iso,
+            deadline_epoch=deadline_epoch,
+        )
+
         poll_count = 0
 
         while True:
+            # 1. Stop conditions: max polls, duration, deadline
             if max_polls is not None and poll_count >= max_polls:
                 break
             if max_duration_s is not None and (time.monotonic() - start_mono) >= max_duration_s:
                 break
-
-            if self.dry_run:
-                # In dry-run mode, simulate single loop pass without network
+            if deadline_epoch is not None and time.time() >= deadline_epoch:
                 break
 
+            if self.dry_run:
+                # In dry-run mode, simulate single pass without network
+                break
+
+            # 2. Check 429 throttling
+            throttled, rem = self.is_throttled()
+            if throttled:
+                # Record skipped cooldown interval into coverage tracker as COOLDOWN_429
+                self.coverage_tracker.record_interval(min(rem, 1.0), "COOLDOWN_429")
+                time.sleep(min(rem, 0.1))
+                continue
+
+            # 3. Discovery request (<= 1.0 rps)
+            t_disc_start = time.monotonic()
             status, payload, meta = self.poll_orders_api()
+            t_disc_elapsed = time.monotonic() - t_disc_start
             poll_count += 1
 
-            if status == 200 and payload:
-                events = self.process_api_response(payload, meta)
-                self.append_events(events)
+            if status == 200:
+                self.coverage_tracker.record_interval(t_disc_elapsed, "VALID")
+                if payload:
+                    events = self.process_api_response(payload, meta)
+                    self.append_events(events)
+            elif status == 429:
+                self.coverage_tracker.record_interval(t_disc_elapsed, "COOLDOWN_429")
+            else:
+                self.coverage_tracker.record_interval(t_disc_elapsed, "ERROR")
+
+            # 4. Known order hashes polling (<= 2.0 rps)
+            if poll_known_hashes and self.discovered_orders:
+                known_hashes = list(self.discovered_orders.keys())[-max_known_polls_per_cycle:]
+                for ohash in known_hashes:
+                    if max_polls is not None and poll_count >= max_polls:
+                        break
+                    if max_duration_s is not None and (time.monotonic() - start_mono) >= max_duration_s:
+                        break
+                    if deadline_epoch is not None and time.time() >= deadline_epoch:
+                        break
+                    throttled, rem = self.is_throttled()
+                    if throttled:
+                        break
+
+                    t_k_start = time.monotonic()
+                    k_status, k_payload, k_meta = self.poll_order_by_hash(ohash)
+                    t_k_elapsed = time.monotonic() - t_k_start
+                    poll_count += 1
+
+                    if k_status == 200:
+                        self.coverage_tracker.record_interval(t_k_elapsed, "VALID")
+                        if k_payload:
+                            events = self.process_api_response(k_payload, k_meta)
+                            self.append_events(events)
+                    elif k_status == 429:
+                        self.coverage_tracker.record_interval(t_k_elapsed, "COOLDOWN_429")
+                        break
+                    else:
+                        self.coverage_tracker.record_interval(t_k_elapsed, "ERROR")
 
             self.save_checkpoint()
+
+        final_cov = self.coverage_tracker.finalize()
+        self.save_checkpoint()
 
         return {
             "completed": True,
             "polls_run": poll_count,
             "duration_s": time.monotonic() - start_mono,
             "unique_orders": len(self.discovered_orders),
+            "coverage_accounting": final_cov,
         }
 
 
@@ -773,14 +1157,21 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Run without performing live network calls")
     parser.add_argument("--max-polls", type=int, default=None, help="Stop after N polls")
     parser.add_argument("--duration-seconds", type=float, default=None, help="Stop after N seconds")
+    parser.add_argument("--deadline-utc", default=None, help="Requested UTC stop deadline ISO string")
     parser.add_argument("--data-dir", default=DEFAULT_DATA_DIR, help="External data directory")
+    parser.add_argument("--raw-dir", default=None, help="External raw responses directory")
     args = parser.parse_args()
 
     collector = UniswapXResearchCollector(
         data_dir=args.data_dir,
+        raw_dir=args.raw_dir,
         dry_run=args.dry_run,
     )
-    result = collector.run_bounded(max_polls=args.max_polls, max_duration_s=args.duration_seconds)
+    result = collector.run_bounded(
+        max_polls=args.max_polls,
+        max_duration_s=args.duration_seconds,
+        deadline_utc_iso=args.deadline_utc,
+    )
     print(json.dumps(result, indent=2))
 
 
