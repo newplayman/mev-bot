@@ -1,6 +1,6 @@
 # R011C 预飞包（供用户执行）
 
-runner 固定为 `scripts/liq_wsnet/r011_send_prepare.py`，git commit `1bef0802bdf39f87e3c3cfc57947f3988d1239a4`，SHA-256 `242c7106eea38d8c57d83be9a6f76a4ebdfea2613b307ee6df2f3dc7402db0fa`。配置模板 `r011c-live-config.json` 仅含 credential 路径，不含任何 key/token。三路 HTTP schema 按该 runner：`header_file` / `bearer_file`，`send_method=eth_sendRawTransaction`，`send_params=["$raw_tx"]`；canonical dRPC 为 auth none，且与三路发送 host 不同。配置中的 `fee_semantics_confirmed=true` 是 runner schema 必需项，表示操作者确认字段，不能当作本轮链费语义的实测证据；`reorg_policy`、`usd_source` 和 `chain_id=4663` 也都是必需字段。BlockRazor schema 来源为 R021 指定官方文档 `docs.blockrazor.io/transaction-submission/transaction-sending/robinhood-chain/eth_sendrawtransaction.md`；本轮不请求该网页。预飞的路由 `eth_chainId` 会读取 EIRA / BlockRazor 的 API credential 文件并只用于只读 RPC 请求；`key_opened:false` 只证明 runner 未读取 `probe_key`，不代表未读取这些路由凭据。
+runner 固定为 `scripts/liq_wsnet/r011_send_prepare.py`，其 SHA-256 由本轮交付报告给出。配置模板 `r011c-live-config.json` 仅含 credential 路径，不含任何 key/token。三路 HTTP schema：`header_file` / `bearer_file`，`send_method=eth_sendRawTransaction`，`send_params=["$raw_tx"]`；canonical dRPC 为 auth none，且与三路发送 host 不同。BlockRazor 配置 `read_methods:false`：跳过其 chainId 身份校验，仍用真实 transport 发一次只读 warm 请求；仅 HTTP 400 且响应体为 `Invalid JSON request method`、socket 持续复用时接受为预期探测结果。此状态不证明 send 支持，`send_support` 仍为 `UNKNOWN`。预飞仍会读取 EIRA 和 BlockRazor 路由 credential 文件以发出对应 HTTP 请求，`key_opened:false` 只证明 runner 未读取 `probe_key`。配置中的 `fee_semantics_confirmed=true` 是 runner schema 必需项，表示操作者确认字段，不能当作本轮链费语义的实测证据；`reorg_policy`、`usd_source` 和 `chain_id=4663` 也都是必需字段。
 
 ## 步骤 1：Mac 本机复制；Ohio 只做接收和 SHA 校验
 
@@ -13,7 +13,7 @@ scp -i ~/.ssh/aws-rh.pem scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/
 shasum -a 256 scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/r011c-live-config.json
 ```
 
-随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须等于上文固定值；配置模板 SHA 必须为 `3f2a70915252ed3adc8f26e606e60b7a02711c257984273e2c6559cd41f9fda0`。
+随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 必须为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。
 
 ```bash
 cd /home/ubuntu/ohio_research/r011c
@@ -81,7 +81,7 @@ ETH 报价上界为 spot × 1.1；以 15 对、每对两笔、`gas_hard_limit=60
 
 ## 步骤 3：只读预飞
 
-在 **Ohio** 确认步骤 2 刚生成的报价仍在 3600 秒有效期内，然后运行。runner 的 `--preflight-only` 只查 canonical endpoint 的 chainId、空 code、pending nonce、最新块 base fee、estimateGas 和三路 endpoint chainId，并在读取 signer key 之前返回；它不签名、不发送。runner 自身即使 pending nonce 与配置不符也可能正常返回，因此下面的本地结果核对是硬闸门：若任何条件不满足，必须 STOP 并把输出交一级，不能执行后面的真钱命令。逐项核对输出 `key_opened:false`、回显 `nonce` 等于刚生成配置的 `starting_nonce`、每个 route 的 `identity=PASS` 和 `readonly_reachability=PASS`。latest/pending 相等以及 chainId=4663 已由步骤 2 单独检查。`identity=PASS` 只表示 endpoint chainId 相符，`readonly_reachability=PASS` 只表示只读请求可达；`send_support` 必须保持 `UNKNOWN`，不构成发送能力证明。保存完整 stdout/stderr，交一级审阅。
+在 **Ohio** 确认步骤 2 刚生成的报价仍在 3600 秒有效期内，然后运行。runner 的 `--preflight-only` 查 canonical endpoint 的 chainId、空 code、pending nonce、最新块 base fee、estimateGas，并探测三路 endpoint；它在读取 signer key 之前返回，不签名、不发送。runner 自身即使 pending nonce 与配置不符也可能正常返回，因此下面的本地结果核对是硬闸门：若任何条件不满足，必须 STOP 并把输出交一级，不能执行后面的真钱命令。核对 `key_opened:false`、回显 `nonce` 等于 `starting_nonce`、EIRA 和 rh_official 均为 `identity=PASS` / `readonly_reachability=PASS`，BlockRazor 必须为 `identity=SKIPPED_SEND_ONLY` / `readonly_reachability=HTTP400_EXPECTED`；三路 `send_support` 均保持 `UNKNOWN`。BlockRazor 状态只表示特定只读方法拒绝并保持 warm socket，不构成发送能力证明。保存完整 stdout/stderr，交一级审阅。
 
 预飞会向 EIRA 与 BlockRazor 发送只读 `eth_chainId` 请求，因此会按路径读取这两份 API credential；它不会读取 signer 的 `probe_key`。标准库满足预飞依赖；后续真钱运行的 `eth_account` / `eth_utils` 依赖应由用户先检查是否已安装，不要在预飞步骤擅自安装。
 
@@ -100,9 +100,12 @@ if (out.get('status') != 'READ_ONLY_PREFLIGHT' or out.get('chainId') != 4663
         or out.get('key_opened') is not False
         or out.get('nonce') != cfg.get('starting_nonce')
         or set(routes) != {'eira_az3', 'blockrazor_us', 'rh_official'}
-        or any(not isinstance(r, dict) or r.get('identity') != 'PASS'
-               or r.get('readonly_reachability') != 'PASS'
-               or r.get('send_support') != 'UNKNOWN' for r in routes.values())):
+        or any(not isinstance(r, dict) or r.get('send_support') != 'UNKNOWN'
+               for r in routes.values())
+        or any(routes[n].get('identity') != 'PASS' or routes[n].get('readonly_reachability') != 'PASS'
+               for n in ('eira_az3', 'rh_official'))
+        or routes['blockrazor_us'].get('identity') != 'SKIPPED_SEND_ONLY'
+        or routes['blockrazor_us'].get('readonly_reachability') != 'HTTP400_EXPECTED'):
     raise SystemExit('STOP: preflight result mismatch; do not run live command')
 print('preflight_gate=PASS; send_support remains UNKNOWN')
 PY

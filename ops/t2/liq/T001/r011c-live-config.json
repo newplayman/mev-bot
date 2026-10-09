@@ -40,6 +40,7 @@
     "blockrazor_us": {
       "endpoint": "https://robinhood.blockrazor.io",
       "http_method": "POST",
+      "read_methods": false,
       "send_method": "eth_sendRawTransaction",
       "send_params": ["$raw_tx"],
       "auth": {

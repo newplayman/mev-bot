@@ -32,6 +32,8 @@ class FakeTransport:
     def call(self, route, method, params):
         self.calls.append((route["endpoint"], method, params))
         if method == "eth_chainId":
+            if route.get("read_methods") is False:
+                return runner._EXPECTED_SEND_ONLY_400
             return "0x1237"
         if method == "eth_getCode":
             return "0x"
@@ -62,6 +64,12 @@ assert result["key_opened"] is False
 assert credential_reads == [], credential_reads
 assert all(route_result["send_support"] == "UNKNOWN"
            for route_result in result["routes"].values())
+assert result["routes"]["blockrazor_us"] == {
+    "identity": "SKIPPED_SEND_ONLY", "readonly_reachability": "HTTP400_EXPECTED",
+    "send_support": "UNKNOWN"}
+assert all(result["routes"][name]["identity"] == "PASS"
+           and result["routes"][name]["readonly_reachability"] == "PASS"
+           for name in ("eira_az3", "rh_official"))
 assert len(transport.calls) == 8  # 5 canonical reads + 3 route identity reads
 assert not any(method == "eth_sendRawTransaction" for _, method, _ in transport.calls)
 print(json.dumps({

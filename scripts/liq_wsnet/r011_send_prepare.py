@@ -32,6 +32,7 @@ REDACT = re.compile(r"(?i)(api[-_]?key|token|authorization|secret|private[-_]?ke
 # DNS calls cannot be cancelled portably. Keep their process-wide footprint fixed;
 # a timed-out resolver retains its slot until the underlying lookup actually exits.
 _DNS_RESOLVER_SLOTS = threading.BoundedSemaphore(2)
+_EXPECTED_SEND_ONLY_400 = object()
 
 
 class GateError(ValueError):
@@ -395,6 +396,21 @@ class JsonRpcTransport:
                 connection.request(route.get("http_method", "POST"), path, body=body, headers=headers)
                 response = connection.getresponse()
                 if response.status >= 400:
+                    if (response.status == 400 and method == "eth_chainId" and
+                            route.get("read_methods") is False):
+                        body_text = self._read_bounded(response, response_deadline).decode("utf-8", "replace")
+                        identity = self._socket_identity(getattr(connection, "sock", None))
+                        if ("invalid json request method" in body_text.lower() and identity is not None
+                                and not response.will_close):
+                            with self._connections_lock:
+                                self.connection_state[key] = {"socket_identity": identity,
+                                                               "warmed_at": self.clock()}
+                            self._set_metadata({"route": route.get("name", ""),
+                                "thread_id": threading.get_ident(), "connection_id": id(connection),
+                                "socket_identity": identity, "socket_alive": True,
+                                "connection_reused": False, "reconnected": False,
+                                "warm_seconds": 0.0, "limiter_wait": limiter_wait})
+                            return _EXPECTED_SEND_ONLY_400
                     raise urllib.error.HTTPError(endpoint, response.status, "HTTP error", response.headers, None)
                 payload = json.loads(self._read_bounded(response, response_deadline))
                 after_identity = self._socket_identity(getattr(connection, "sock", None))
@@ -489,6 +505,15 @@ def run_preflight(config, transport):
         route_results = {}
         for name, route in config["routes"].items():
             try:
+                if route.get("read_methods") is False:
+                    result = transport.call(route, "eth_chainId", [])
+                    if result is _EXPECTED_SEND_ONLY_400:
+                        route_results[name] = {"identity": "SKIPPED_SEND_ONLY",
+                                               "readonly_reachability": "HTTP400_EXPECTED",
+                                               "send_support": "UNKNOWN"}
+                    else:
+                        route_results[name] = "UNKNOWN"
+                    continue
                 route_chain = _strict_hex_int(transport.call(route, "eth_chainId", []), "route chainId")
                 route_results[name] = {"identity": "PASS" if route_chain == CHAIN_ID else "FAIL",
                                        "readonly_reachability": "PASS", "send_support": "UNKNOWN"}
@@ -605,6 +630,8 @@ def validate_live_config(config, acknowledged):
     for name, route in config["routes"].items():
         if not isinstance(route, dict):
             raise GateError("route configuration must be an object")
+        if "read_methods" in route and type(route["read_methods"]) is not bool:
+            raise GateError("route read_methods must be a boolean")
         auth = route.get("auth", {})
         if not isinstance(auth, dict):
             raise GateError("route auth configuration must be an object")
@@ -708,7 +735,13 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
     # or invoking signer.sign_transaction.
     endpoints = [("canonical", canonical)] + list(config["routes"].items())
     for name, endpoint in endpoints:
-        if _hex_int(transport.call(endpoint, "eth_chainId", [])) != CHAIN_ID:
+        route_send_only = name != "canonical" and endpoint.get("read_methods") is False
+        route_chain = transport.call(endpoint, "eth_chainId", [])
+        if route_send_only and route_chain is _EXPECTED_SEND_ONLY_400:
+            continue
+        if route_send_only:
+            raise GateError(f"{name} send-only warm probe was not HTTP400_EXPECTED; stop UNKNOWN")
+        if _hex_int(route_chain) != CHAIN_ID:
             raise GateError(f"{name} RPC chainId mismatch; stop UNKNOWN")
     code = transport.call(canonical, "eth_getCode", [config["eoa"], "latest"])
     if not isinstance(code, str) or code.lower() != "0x":
