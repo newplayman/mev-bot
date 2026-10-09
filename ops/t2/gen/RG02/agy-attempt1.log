@@ -1,0 +1,76 @@
+### 任务完成概报：R-004 / R-G02 Robinhood Chain (RH) 公共 HTTP RPC 资源池构建
+
+本次任务在隔离工作树 `wt-gen-rg02` 的分支 `gen/rg02-rpc-pool` 上直接执行完成，无任何遗留后台任务。严格遵守只读 HTTP、硬上限 ≤5.0 rps（实测 ≤2.0 rps）、敏感信息完全脱敏与无凭证禁用规则。
+
+---
+
+### 1. 发现候选端点与 Chain ID 验证 (<=5 Outputs §1)
+- **Chain ID**：实测所有响应端点均返回 `0x1237`（4663）。
+- **可用候选端点**：
+  1. `rh_pocket` (`https://robinhood.api.pocket.network`)：科研主选 (P1)。
+  2. `rh_drpc` (`https://robinhood.drpc.org`)：科研备选 (P2)。
+  3. `rh_official` (`https://rpc.mainnet.chain.robinhood.com`)：官方备选 (P3)。
+  4. `rh_blxr` (`https://robinhood.rpc.blxrbdn.com`)：块头只读备选 (P4)。
+- **拒绝/受限候选**：
+  - `rh_publicnode` (`https://robinhood-rpc.publicnode.com`)：非 latest 请求报 HTTP 403（`-32602: Archive requests require a personal token`），从免密池中禁用。
+  - Ankr (`https://rpc.ankr.com/robinhood`)：返回 HTTP 403 Forbidden（需付费 Token）。
+  - 1rpc (`https://1rpc.io/robinhood`)：返回 HTTP 502 Bad Gateway。
+  - Dwellir / Tenderly：握手超时或仅支持付费 Key。
+
+---
+
+### 2. 深度能力探针与实测限制 (§2)
+实测数据保存于外部目录：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/live_probe_raw.json`。
+- **归档深度**：
+  - 在历史块 `83,000,000`（~10天前）及 `10,000,000` 进行 `eth_call`（Morpho Blue 合约 `0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010` 的 `owner()`）及 `eth_getBalance` 验证：
+  - **Pocket & dRPC**：完全支持历史深度状态读取（返回正确数值）。
+  - **Official & bloXroute**：均为修剪节点，历史块调用返回 `-32000: historical state ... is not available`。
+- **`eth_getLogs` 跨度限制**：
+  - **Official**：支持大跨度（实测 ≥50,000 块），但总量受限（超过 10,000 条匹配日志返回 `-32000: logs matched by query exceeds limit of 10000`）。
+  - **Pocket**：支持地址过滤查询（实测跨度 ≥20,000 块）。
+  - **dRPC**：免费层严格限制单次跨度 ≤100 块（>100 块返回 `HTTP 400: ranges over 10000 blocks are not supported on free plan (code 35)`）。
+  - **bloXroute**：全跨度均返回 HTTP 403 Forbidden（不开放日志查询）。
+- **实测延迟与速率**：各有效端点往返延迟约 650–780ms；在 2.5 rps（间隔 0.4s）测试下全部返回 200 OK，未产生 429。
+
+---
+
+### 3. 共享客户端与跨进程 SQLite 节流机制 (§3)
+- **只读白名单**：强制仅放行 `eth_chainId`, `eth_blockNumber`, `eth_call`, `eth_getCode`, `eth_getLogs`, `eth_getBalance`, `eth_getTransactionReceipt`, `eth_getTransactionByHash`, `eth_estimateGas` 9 类安全方法。
+- **并发与节流**：
+  - 默认外部 SQLite 路径：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db`。
+  - 使用 SQLite WAL 与独占锁事务协调跨进程请求间隔（`is_cross_process_safe = True`）。
+  - 代码中明确声明：若仅使用内存字典（`pacing_db=None`），**绝不声称跨进程并发安全**。
+- **回退与科研优先**：按 `pocket (P1) -> drpc (P2) -> official (P3) -> blxr (P4)` 优先级调度，遇到异常记录指数退避冷却（底数 5s，429 至少 10s），优先保护官方生产配额。
+
+---
+
+### 4. Alchemy 凭证隔离与回退验证 (§4)
+- 检查环境变量及 `~/.config/mev-research/base_rpc.env`，确认当前**未配置任何 Robinhood Alchemy 密钥**（`RPC_RH_ALCHEMY_HTTP` 未配置）。
+- 端点标记为 `UNCONFIGURED` 并默认禁用。任何日志、报错或字符串表示中严禁输出真实秘钥或带 Key 的 URL（由 `redact_secret_url` 过滤）。
+- 记录回退原因与分母统计（`pool.get_fallback_share()`）。
+
+---
+
+### 5. 测试套件与提交记录 (§5)
+- **单元测试**（7 项全部通过）：
+  - `test_pool_json_structure_and_chain_id`
+  - `test_method_allowlist`
+  - `test_endpoint_filtering_and_priority`
+  - `test_offline_pacing_sqlite_and_in_process`
+  - `test_offline_fallback_and_429_cooldown`
+  - `test_alchemy_verification_and_secret_redaction`
+  - `test_bounded_live_smoke`
+- **验证命令**：
+  ```bash
+  PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/test_gen_rh_rpc_pool.py -v
+  ```
+- **代码提交**：
+  - **Commit SHA**：[`c53367ee19e89a76bebfda3d22b9e4896fd1e5a7`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02)
+  - **提交信息**：`feat(rh-rpc): add verified public HTTP RH RPC pool and client`
+  - **Git 状态**：Working tree clean，无父分支合并。
+- **交付文档与代码**：
+  1. [`rh_rpc_pool.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02/tools/onchain_research/rh_rpc_pool.json)
+  2. [`gen_rh_rpc_pool.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02/tools/onchain_research/gen_rh_rpc_pool.py)
+  3. [`test_gen_rh_rpc_pool.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02/tests/test_gen_rh_rpc_pool.py)
+  4. [`RG02_RPC_POOL_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02/docs/onchain-research/gen/RG02_RPC_POOL_CN.md)（严格 22 行，≤40 行）
+  5. [`RG02_WORKER_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg02/docs/onchain-research/gen/RG02_WORKER_CN.md)

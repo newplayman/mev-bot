@@ -1,0 +1,94 @@
+### G-004 研究执行总结：长期不健康未清算 Morpho 仓位普查与可实现性评估
+
+**核心判定**：**证伪（falsified）**。
+这些长期不健康的仓位绝非“未被发现的链上清算肥肉”，而是已被吃净抵押的坏账死头寸、或完全缺乏二级市场 DEX 承接能力的死资产。**正的理论激励（Positive theoretical incentive != realizable net profit）完全不等于可实现净收益**，链上分批清算在滑点与手续费扣除后净收益严格为负。
+
+---
+
+### 一、全网 14 条 API 链不健康仓位普查与时长取证
+
+- **覆盖分母**：Morpho 官方 GraphQL 支持的全部 14 条链已 100% 覆盖并取证完成，0 接口失败：
+  - Ethereum(1)、Optimism(10)、Unichain(130)、Polygon(137)、Monad(143)、Arbitrum(42161)、Tempo(4217)、Robinhood(4663)、World(480)、Arc(5042)、Katana(747474)、Base(8453)、Stable(988)、HyperEVM(999)。
+  - 非 API 覆盖链（如 Pharos）标记为 `UNKNOWN`。
+- **全网总体数据**：
+  - 全网 `healthFactor < 1.0` 仓位：4,736 个；
+  - 债务 ≥ $1 仓位：2,075 个；债务 ≥ $100 仓位：561 个；
+  - 全网名义借款总额：**$19,821,691,098.62（约 $19.82B）**；
+  - 全网抵押品名义总价值：仅 **$916,846.54**；
+  - 全网综合抵押率：**0.0046%**（发生了全额事实性坏账）。
+
+| 链 | 链 ID | 总借款仓位数 | HF < 1.0 仓位数 | 债务 ≥ $1 仓位数 | 名义债务总额 (USD) | 抵押品价值 (USD) | 综合抵押率 |
+|---|---|---|---|---|---|---|---|
+| **Arbitrum** | 42161 | 413 | 351 | 110 | $14,441,296,744.40 | $6,076.01 | 0.00004% |
+| **Ethereum** | 1 | 2508 | 1,756 | 1,574 | $5,282,399,028.36 | $777,685.25 | 0.0147% |
+| **World** | 480 | 2626 | 2,403 | 3 | $47,656,749.60 | $1.48 | 0.000003% |
+| **Base** | 8453 | 1417 | 183 | 141 | $41,193,147.93 | $118,706.48 | 0.2882% |
+| **HyperEVM** | 999 | 526 | 331 | 228 | $9,006,228.07 | $14,182.09 | 0.1574% |
+| **Katana** | 747474 | 367 | 40 | 19 | $30,163.97 | $0.69 | 0.0023% |
+| **Unichain** | 130 | 5 | 3 | 1 | $187.88 | $31.92 | 16.98% |
+| **Polygon** | 137 | 26 | 11 | 4 | $214.25 | $0.01 | 0.0046% |
+| **Stable** | 988 | 5 | 3 | 2 | $4.65 | $2.40 | 51.6% |
+| **Monad** | 143 | 54 | 6 | 0 | $0.17 | $0.18 | >100% (dust) |
+| **Optimism** | 10 | 5 | 1 | 0 | $0.01 | $0.01 | >100% (dust) |
+| **Robinhood** | 4663 | 106 | 1 | 0 | $0.00 | $0.00 | dust |
+| **Arc** | 5042 | 7 | 0 | 0 | $0.00 | $0.00 | — |
+| **Tempo** | 4217 | 0 | 0 | 0 | $0.00 | $0.00 | — |
+
+- **历史时长核验证据（证实全部核心未清算市场时长 >10 天）**：
+  1. **HyperEVM AVLT/USD₮0**（Market [`0x8eecdd03...`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g004/duration_evidence.json)）：
+     - 头部借款人建仓距今 **126.0 天**（2026-06-05）；
+     - 市场全史清算 660 笔，最后一笔清算发生在 **14.9 天前**（区块 46,780,546，ts 1790270095）；
+     - T5 回溯测试证明在清算前已不健康超过 90 万个区块（>10 天），当前已停滞清算半个月。时长判定：**>10 天**。
+  2. **Arbitrum K/USDC**（Market `0xfdb8221e...`）：头部借款人建仓距今 **514.5 天**（2025-05-12），时长判定：**>10 天**。
+  3. **Ethereum BONDUSD/USR**（Market `0x1dca6989...`）：头部借款人建仓距今 **556.2 天**（2025-04-01），时长判定：**>10 天**。
+  4. **Ethereum wstUSR/USDC**（Market `0xd9e34b1e...`）：头部借款人建仓距今 **201.3 天**（2026-03-22），时长判定：**>10 天**。
+  5. **Base USR/USDC**（Market `0xff0f2bd5...`）：头部借款人建仓距今 **201.0 天**（2026-03-22），时长判定：**>10 天**。
+  6. **World sdeUSD/USDC**（Market `0x5a96ea60...`）：头部借款人建仓距今 **352.0 天**（2025-10-22），时长判定：**>10 天**。
+
+---
+
+### 二、无人清算的原因深度排查（确定性代码/链上证据）
+
+1. **退出流动性证明（Exit Liquidity Proof）**：
+   - 在 HyperEVM 上直接调用 Uniswap V3 工厂（`0x2dc0ec0f0db8baf250ecccf268d7dfbf59346e5e`）的 [`getPool(AVLT, USD₮0, fee)`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_markets.py) 以及 `getPool(AVLT, WHYPE, fee)`，覆盖 100/500/3000/10000 全部费率档，返回值全为 `0x0000000000000000000000000000000000000000`。
+   - **结论**：链上 DEX 退出深度严格为 **$0.00**。历史样本清算交易（如 `0x040292a54a088de925a31dce243a062895f44a60ff4ceecbd205dfe0367cd4d9`）日志证明，清算人（`0xa3f5...`）清算后全部将抵押品转至 EOA，通过发行方线下承兑渠道赎回，从未发生过链上原子 Swap。
+2. **预言机未 revert 但市场脱节（Oracle Proof）**：
+   - 链上只读调用 HyperEVM AVLT 预言机（`0xf3fAf23D8485bC0B37e15E3CF28E178330F05b0a`）的 `price()`，正常返回 `1094492930000000000000000000000000000`（未 revert）。
+   - 但预言机报价无法反映二级市场完全丧失流动性及坏账现状。
+3. **协议坏账与零抵押锁定（Amounts & Bad Debt Proof）**：
+   - Morpho Blue 核心不变式要求：`require(seizedAssets <= userCollateral, ErrorsLib.INSUFFICIENT_COLLATERAL)`。
+   - 在 Arbitrum K/USDC、Ethereum BONDUSD/USR 等市场中，抵押品已完全降为 0（`collateral = 0`），合约强制禁止清算人扣划 0 抵押，坏账已成定局；
+   - 在 AVLT 市场中，249 个仓位总名义债务高达 $9.006M，但剩余抵押品总计仅 $14,179.66（单仓中位抵押仅几美分至几美元）。例如头部违约人 `0x490f76f8...` 债务 $1,207,094 USD₮0，抵押仅 271.2 AVLT（名义价值 $5.96）。清算该头寸的理论奖金仅 $0.15，甚至不能覆盖单笔 Gas。
+4. **转让限制排查（Transfer Restrictions Proof）**：
+   - AVLT 代币合约（`0xd0Ee0CF300DFB598270cd7F4D0c6E0D8F6e13f29`）`paused()` 显式返回 `0`（未暂停）；USD₮0 合约亦未冻结。无人清算的核心根源在于退出无流动性与无利可图，而非代币转账机制被 block。
+
+---
+
+### 三、分批清算与卖出评估（仅限研究计算）
+
+构建参数化评估模型 [`gen_g004_eval.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_eval.py) 并通过单元测试验证：
+- **理论清算毛利（LLTV 91.5%）**：`LIF = min(1.15, 1 / (1 - 0.3 * (1 - 0.915))) = 1.026167`，理论奖金仅为清偿额的 **2.62%**；
+- **链上 DEX 卖出路径**：
+  - 实际 DEX 深度 = $0，价格滑点 = 100%；
+  - 净利润 = 实际收入 ($0) - 清偿支出 ($5.81) - Gas ($0.03) = **-$5.84（亏损 100%）**。
+- **协议/线下申赎路径**：
+  - 即使假设发行方按预言机面值承兑，申赎摩擦费（1%~2%）+ 资金占用成本（0.5%~1%）合计 1.5%~3.0%，已完全侵蚀 2.62% 的理论毛利；
+  - 链上数据显示最后一次成功清算在 15 天前，说明即便是最深度的在位清算人（`0xa3f5...`），其线下承兑渠道也已关闭或不敷成本。
+
+---
+
+### 四、交付物与提交记录
+
+1. **核心报告（严格 ≤40 行）**：[`docs/onchain-research/gen/G004_UNHEALTHY_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/docs/onchain-research/gen/G004_UNHEALTHY_CN.md)（实计 27 行）
+2. **工作执行报告**：[`G004_WORKER_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/G004_WORKER_CN.md)
+3. **扫描与评估工具**：
+   - [`tools/onchain_research/gen_g004_markets.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_markets.py)
+   - [`tools/onchain_research/gen_g004_duration.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_duration.py)
+   - [`tools/onchain_research/gen_g004_tokens.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_tokens.py)
+   - [`tools/onchain_research/gen_g004_eval.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tools/onchain_research/gen_g004_eval.py)
+4. **单元测试**：[`tests/test_gen_g004.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004/tests/test_gen_g004.py)（3 passed）
+5. **原始证据与缓存目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/`
+6. **Git 提交**：
+   - 分支：`gen/g004-unhealthy`
+   - Commit SHA：`0f1c87eb` (`feat(research): census and economics evaluation of persistent unhealthy Morpho positions across all API chains (G-004)`)
+   - 状态：`working tree clean`，未向父分支合并。无任何后台进程残留。

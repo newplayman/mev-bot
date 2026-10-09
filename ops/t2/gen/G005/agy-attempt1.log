@@ -1,0 +1,8 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+The command is running in the background to test the RPC range limits for `eth_getLogs`. I will wait for the output to determine the optimal batch size.
+I will wait for the Official RPC check to complete.
+I will wait for the receipts check to complete.
+I will wait for the V2 PairCreated logs query to complete.
+I will wait for the query to complete.
+I will wait for the query to complete.
+I will wait for the pool age check to complete.

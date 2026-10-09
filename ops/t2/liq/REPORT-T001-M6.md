@@ -1,4 +1,5 @@
-[DONE] T-001-M6 L1真实输入零发送6h窗口已启动；C1/C3并行
+[BLOCKED] T-001-M6 历史启动记录；该窗口不满足C2，须新版本重开
+09:57Z更正：后续独立审查发现nonce/预签/预算/clock/audit接线缺口；下列09:18:58窗口及旧ETA仅保留历史证据，当前状态以REPORT-T001-ETA.md为准。
 Ohio正式窗口开始2026-10-09 09:18:58Z，最早六小时结束15:18:58Z；验收还必须≥3真实Liquidate事件+ prior T*与实际签名时间线，不足记INSUFFICIENT。
 专用最小root：/home/ubuntu/ohio_research/liq-l1-T001-final/minimal-final（700）；仅contracts.toml配置与已核最终artifact/包，先前过宽准备包保留且不执行。
 进程：coordinator3669268、adapter3669278、timer3669279；Mac mirror49637/session54923，21600s硬窗口；既有影子PID24301未停改。

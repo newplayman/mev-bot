@@ -1,0 +1,66 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+已启动获取合约字节码任务（严格限制 RPC 速率 ≤0.2 rps，使用 Pocket 端点）。正在等待任务执行完成以分析函数签名与机制。
+已启动获取 TWAP 与 Oracle 代码的只读查询任务，正在等待返回。
+已启动查询 Distributor 和 Epoch 信息的只读任务，正在等待返回。
+已启动获取 TWAP 与 Staking 近期事件日志的查询任务，正在等待返回。
+已启动拉取 TWAP 和 Staking 示例交易与收据的查询任务，正在等待返回。
+已启动拉取 Rebase 交易详情和回执的查询任务，正在等待返回。
+已启动查找历史 propAMM 报告文件的指令，正在等待后台任务返回。
+### G-003 执行完成报告：RH 公开有偿函数与美股开盘价差核验
+
+- **执行分支与工作树**：`gen/g003-bounty`（工作树 `wt-gen-g003`）
+- **Commit SHA**：`2e4c121a81d57b651c770cec6506ce2c9267f304`
+- **工作区状态**：Clean，无遗留后台进程，严格遵循只读与 RPC ≤0.2 rps 规范。
+- **本地归档数据**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g003/`
+
+---
+
+### 五大核心产出逐项交付
+
+#### 1. 可被任何人调用的有偿函数（Anyone-Callable Reward Functions）核验
+通过底层 EVM 字节码反汇编与执行流静态分析（非盲猜 ABI）：
+1. **NET/sNET Staking `rebase()`**（[`0xb078cc304a0b264c5f3680dc0488954accd02e87`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g003/contract_codes.json)，选择器 `0xaf14052c`）：
+   - **调用条件与权限**：任何人可调用，需满足 `block.timestamp >= epoch.end`（8 小时周期，当前 epoch 252）。
+   - **奖励机制**：**调用者奖励为 0**。反汇编确认无任何向 `CALLER` 转账或铸币的操作；其作用为全局缩放 `sNET` 兑换指数，增发代币直接进入 Staking 合约质押池。
+2. **Distributor `distribute()`**（[`0x79e71f8a8a2912e40687a8820b2dc0fdd2f686b3`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g003/distributor_code.json)，选择器 `0xe4fc6b6d`）：
+   - **调用条件与权限**：**非任何人可调用**。字节码 `0x605-0x64c` 强制校验 `require(msg.sender == stakingContract)`，外部 EOA 或 bot 直接调用立即回滚（revert `0x4487f629`）。
+   - **奖励机制**：仅供 Staking 触发向其自身铸造 NET，**无任何 caller bounty**。
+3. **TWAP `checkpoint()`**（[`0x929631b33f4070d6f54477fba3fd27566567daca`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g003/twap_oracle_code.json)，选择器 `0xc2c4c5c1`）：
+   - **调用条件与权限**：任何人可调用，需满足 `block.timestamp - lastCheckpointAt >= 1800s`（30 分钟周期）。
+   - **奖励机制**：**调用者奖励为 0**。反汇编确认仅向存储环形缓冲区写入当前累计价格并触发 Log，无任何资产转移。
+4. **其他协议（Ramses / Steer / MetaMorpho）**：未发现任何向外部调用者直接发放可用资产的 harvest/poke bounty。
+
+#### 2. 真实奖励资产、调用历史与竞速时间（Caller Histories & Race Times）
+1. **`rebase()` 真实调用分析**：
+   - **链上证据交易**：[`0x924687e3d75f00ea4226ea60e679632b0818610f74e798ca68fc78a5b1b0fe7b`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g003/rebase_tx_detail.json)（区块 84018568，GasUsed 622,953）。
+   - **调用者与路径**：EOA `0x4f420164d86048db2b7392fc340803c3be3f6d52` 通过其路由合约 `0xbafb00427a63f04933240deac1d41db66812c546` 调用。
+   - **真实收益实质**：调用者获得协议可用奖励为 **0**；调用者真实行为是在触发 `rebase()` 使全网指数跳变的同一原子交易内，于 Uniswap V4 与 V3 之间执行现货价差套利。因此竞速性质为首块现货套利抢跑，而非协议 bounty 争抢。
+2. **`TWAP.checkpoint()` 真实调用分析**：
+   - **链上证据交易**：`0x7312cd22951a85bb19d9c18ef4adb3f3d04d4761ed26ae0d46e771f39043b1fe`（区块 84051802，GasUsed 48,490）。
+   - **调用者与成本**：EOA `0xc23b4daf3af253568b3e64eafff590950ea3ebde`，无任何 transfer 日志，调用者自费垫付约 $0.001 gas 成本，协议可用奖励为 **0**。
+   - **竞速延迟**：结合 T8 历史统计，keeper 或外部 bot 在可调用后 32~123 秒内触发，主要是为了维护预言机或为 30 分钟后的 Morpho 清算跳变预置窗口。
+
+#### 3. 美股开盘与周日重开预言机交易场所检索及跨市场价差
+1. **真实同期数据表现（复用 120 轮连续记录 `feed_nvda`，地址 `0x379ec4f7c378f34a1b47e4f3cbebcbac3e8e9f15`）**：
+   - **周末停牌期**：存在长达 52.1 小时（2026-09-28）与 54.9 小时（2026-10-05）的无更新空白期；首笔更新均发生于美东周日夜盘时段（UTC 周一 00:00:23 ~ 00:00:42），价格跳变幅度仅 0.08%~0.17%。
+   - **常规交易日开盘**：美东 09:30（UTC 13:30）开盘后约 30 秒至 1 分 35 秒内产生首次更新（例如 2026-10-08T13:30:30Z 从 $236.00 跳变至 $234.61，单跳 -0.59%）。
+2. **交易场所检索范围与结论（Searched Coverage）**：
+   - 覆盖 Uniswap V2/V3/V4、Ramses、Rialto Router（`0xc94135b63772b91d79d0a2daab2a8801f32359bd`）及关联的 propAMM 池。
+   - **结论**：**在上述搜索覆盖范围内未发现任何任何人可交易的按预言机报价的公开交易场所（not found within coverage rather than global nonexistent）**。propAMM 池具备底层白名单保护仅供官方路由撮合；公开 DEX 均为标准流动性池，不直接按外部预言机设定成交价。
+   - **套利可行性**：由于缺乏公开的 Oracle-priced 成交对手盘，无法利用预言机开盘延迟与 DEX 进行无滑点跨市场对冲套利。
+
+#### 4. 固化脚本与测试套件
+- **审计与分析工具**：[`tools/onchain_research/gen_g003_audit.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003/tools/onchain_research/gen_g003_audit.py)
+- **离线自动化测试**：[`tools/onchain_research/gen_g003_test.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003/tools/onchain_research/gen_g003_test.py)（2 个单元测试全部 PASS）
+
+#### 5. 最终判定与下一步测试（Verdict & Next Steps）
+- **核心判定**：**证伪（FALSIFIED）**。
+  - 公开有偿函数（bounty）假设证伪：无向调用者发放可用资产的逻辑。
+  - 开盘预言机无滑点套利假设证伪：链上不存在此类公开可交易场所。
+- **最便宜下一步测试**：$0 成本。继续复用现有 L1/T8 清算监控以及 SPEC L2 规划中的 V3/V4 纯 DEX 股票池慢速价差监控，停止对公共赏金函数与预言机 AMM 的探索。
+
+---
+
+### 交付文档索引
+- 简明结论报告（严格 24 行，≤40 行限制）：[`docs/onchain-research/gen/G003_BOUNTY_OPEN_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003/docs/onchain-research/gen/G003_BOUNTY_OPEN_CN.md)
+- 执行器复盘报告：[`docs/onchain-research/gen/G003_WORKER_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g003/docs/onchain-research/gen/G003_WORKER_CN.md)

@@ -1,0 +1,46 @@
+### G-002 Robinhood Chain "跟着钱走"（非Swap协议净流入）研究交付
+
+按照 `ops/t2/gen/INBOX.md` 与指令要求，已直接在独立分支 `gen/g002-money`（工作树 `wt-gen-g002`）中完成研究与对账，未遗留任何后台进程。
+
+---
+
+### 一、交付清单核对（<=5 Deliverables）
+
+1. **冻结最后 7 天 UTC 截止点与区块范围，核实覆盖度与缺口**：
+   - **时间冻结**：UTC `2026-10-02T05:20:00Z` 至 `2026-10-09T05:20:00Z`（全长 7.0 天，Unix 时间戳 `1790918400` ~ `1791523200`）。
+   - **区块范围**：Block `77,978,000` 至 `83,906,333`（跨度约 5,928,333 个区块）。
+   - **数据覆盖率**：Morpho 借贷清算全量 61 笔事件涉及 48 笔唯一交易回执（28 笔来自本地 T8 证据，20 笔通过 Pocket 归档节点补齐并落盘），**实现 100% 回执覆盖验证**。TWAP 预言机及核心协议合约完成字节码级扫描。
+
+2. **严格现金流与代币对账（杜绝将毛流入算作净利、无价代币保持 UNPRICED）**：
+   - 逐笔扣除偿还借款本息（`repaidAssets`）与交易 Gas 成本（按基准 WETH/USDG 池价格汇率折算）；
+   - 仅将同一交易内变现为稳定币的净增量计为已实现净利；
+   - 未在链上即时兑换为稳定币的长尾抵押代币（Index、CASHCAT 等）保留代币原始数量，标记为 `UNPRICED_COLLATERAL_RETAINED`，USD 净额保持 UNKNOWN 或负 gas，绝不使用虚构价格折算入账。
+
+3. **非 Swap 净流入 Top 20 实体清单与机制归类**：
+   - Top 1 实体 [`0x2206a5791be6a9c46fecb3604748aa412ae54a9a`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/docs/onchain-research/gen/G002_MONEY_CN.md#L18)：清算机制，7 天累计净赚 **$12,173.98 USDG**（8 笔全胜，样例 `0x0239ef38...`）；
+   - Top 2 实体 [`0xafc987783151bfa81a97d358145d0fce6a9a43fd`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/docs/onchain-research/gen/G002_MONEY_CN.md#L19)：清算机制（入口合约 `0x1977174e0f1fd81e67514019107dde0790028fa4`），净赚 **$1,305.88 USDG**（18 笔，样例 `0x22aa0869...`）；
+   - 完整 Top 20 包含完整 42 位小写地址、机制类型、金额与单位、USD 估值依据、样例交易哈希，未定价代币与协议国库等不完整样本已显式标注（完整数据见 [`top20_non_swap_entities.json`](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/gen/g002/top20_non_swap_entities.json)）。
+
+4. **原始数据与可运行脚本及测试保存**：
+   - 原始证据目录（外置磁盘）：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002/`
+     - `last7d_morpho_liq_events.json`（61 笔清算事件）
+     - `raw_receipts/*.json`（20 笔补齐的原始交易回执）
+     - `reconciled_morpho_liquidations.json`（48 笔对账明细）
+     - `top20_non_swap_entities.json`（Top 20 实体明细）
+     - `twap_oracle_code.json`（TWAP 预言机字节码）
+   - 可运行对账引擎：[`tools/onchain_research/gen_g002_follow_money.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/tools/onchain_research/gen_g002_follow_money.py)
+   - 单元测试：[`tests/test_gen_g002_accounting.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/tests/test_gen_g002_accounting.py)（4/4 测试通过，执行用时 0.01s）。
+
+5. **核心判定与下一步最便宜测试**：
+   - **借贷清算（Liquidation）：WORTH_SHADOW（值得进入影子）**。7 天总实现净利达 $16,929.58 USDG，单人最高超 $1.2 万，平均单笔 gas 仅 ~$0.024，且 T8 证明触发时刻高度可预知。
+   - **赏金机制（Reward / Bounty）：FALSIFIED（证伪）**。TWAP 预言机与 OHM 国库合约字节码确认无向 caller 转账的 bounty 逻辑。
+   - **返佣/做市（Rebate / Market-Making）：INSUFFICIENT_EVIDENCE（证据不足）**。公开节点抽样未见散户频繁提取，做市协议返利缺乏链上公开实证。
+   - **下一步最便宜测试**：复用 T8 影子预测器，只读监听 TWAP 跳变时刻（lastObs+1800s），提前 30 秒执行清算 quote 与健康度检查，并在本地记录理论捕获率（零上链成本、零资金风险）。
+
+---
+
+### 二、Git 变更与状态
+- 精简报告：[`docs/onchain-research/gen/G002_MONEY_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/docs/onchain-research/gen/G002_MONEY_CN.md)（严格控制在 38 行，满足 `<= 40 lines`）。
+- 执行报告：[`docs/onchain-research/gen/G002_WORKER_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g002/docs/onchain-research/gen/G002_WORKER_CN.md)
+- Commit SHA：`bbdeeba1`
+- 工作树状态：Clean（无未暂存文件、未合并父分支）。

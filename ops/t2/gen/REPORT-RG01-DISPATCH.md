@@ -1,0 +1,14 @@
+[DONE] R-G01 并行派发完成；研究与共享池仍进行中。
+- UTC 2026-10-09 09:50Z；已核对 INBOX 最新 R-G01/R-G02。
+- G-001 同级第2次，session 72244，gen/g001-modt，日志 G001/agy-attempt2.log。
+- G-002 session 40056，gen/g002-money，wt-gen-g002，日志 G002/agy-attempt1.log。
+- G-003 session 42566，gen/g003-bounty，wt-gen-g003，日志 G003/agy-attempt1.log。
+- G-004 session 22809，gen/g004-unhealthy，wt-gen-g004，日志 G004/agy-attempt1.log。
+- G-005 session 72922，gen/g005-newpools，wt-gen-g005，日志 G005/agy-attempt1.log。
+- R-G02 session 58712，gen/rg02-rpc-pool，wt-gen-rg02，日志 RG02/agy-attempt1.log。
+- 全部 agy gemini-3.8-flash-medium；标准 agy-cpa 持久会话，各独立工作树。
+- 证据：git worktree add 实际成功输出及6条 exec session；各 SPEC/TASKS 已写。
+- G-001 首次40分钟已有原始取数，仍缺监视器/报告/测试/提交；修正依据 G001/ATTEMPT1_CN.md，未提前升级。
+- 最新裁决取消 RH 合计2rps；各研究任务暂用0.2rps，G-001仍0.5rps，待池能力验证后提速。
+- 安全：只读 HTTP、不连feed/WS、不触钱包/节点/生产服务。报告不把未知成本当零。
+- 这是派发完成，不是研究完成；待各项原始证据、测试、SHA 抽验后分别报告。

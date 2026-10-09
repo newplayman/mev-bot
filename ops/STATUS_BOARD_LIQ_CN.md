@@ -11,3 +11,9 @@
 | 2026-10-09 09:03Z | t2-liq | [DONE] R-003执行：L2改12h；L1 C1/C2并行；ETA C1约09:45–10:15Z、C2最早启动+6h且≥3真实事件、用户部署条件预计15:30Z以后；均待实际证据更新（REPORT-T001-ETA.md） |
 | 2026-10-09 09:13Z | t2-liq | [DONE] T-001-M5 L2 PID3666539已09:06:30Z启动12h，截止21:06:30Z；父核实际心跳/命令，首轮35报价37RPC0错误；L1最终fork2/5，C2接线/C3离线计划并行继续，未放行真钱 |
 | 2026-10-09 09:24Z | t2-liq | [DONE] T-001-M6 L1 minimal Ohio零发送已09:18:58Z启动，父核adapter3669278/timer3669279与broadcast0心跳；C2最早15:18:58Z且≥3真实事件；C1最终fork3/5、C3离线计划继续；L2截止21:06:30Z |
+| 2026-10-09 09:29Z | t2-liq | [BLOCKED] C2签名时序验收：empty nonce与due后RPC预检已发现，本地修复提前签名；现有零发送观察保留不算C2通过，有效6h需新SHA重锚；C1/C3并行继续（REPORT-T001-C2-REJECT.md） |
+| 2026-10-09 09:35Z | t2-liq | [DONE] R-004已传达：按endpoint池取消总2rps，Pocket本线临时contract3/timer拟1.5/T8约.3；共享池待gen验证，feed禁令不变；C2新预签版本独立review、C3离线plan已合入cef535a8 |
+| 2026-10-09 09:41Z | t2-liq | [BLOCKED] C2接线第二次验收未过（预算预留/因果audit），按协议升级luna-high独立wt修复；旧观察不中断、不冒充新6h，目标新窗10:00–10:15Z（C2-REJECT2/ETA） |
+| 2026-10-09 09:57Z | t2-liq | [BLOCKED] C2高档初版独立review发现clock生产缺口，追加修复后重开6h；C3授权/回执/池退避review未过；C1最终3/5继续，最新ETA已更新，未放行真钱 |
+| 2026-10-09 10:04Z | t2-liq | [BLOCKED] M7最终合约第四receipt父核成功4/5；C2 20df父抽2PASS/独立3PASS，逐次clock绑定待补；C3离线授权/receipt修复中，L2实际16轮628请求0次429 |
+| 2026-10-09 10:06Z | t2-liq | [ESCALATE] C1最终060d五笔fork成功；真实healthy早退287472gas，Oracle单独230769已超50k目标，请一级裁决目标差距；runtime不改，C2/C3继续 |

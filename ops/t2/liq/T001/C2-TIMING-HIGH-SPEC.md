@@ -1,0 +1,15 @@
+# C2时序接线第二次验收失败后升级luna high
+语言简体中文；本线T001 L1优先；先读父PROTOCOL/ROLE/INBOX最新R003/R004及L1SPEC。只准自己worktree原位写，无删除、禁apply_patch工具。临时与build在外置盘。不真钱/部署合约/充值/用户key/节点~/rh/系统/服务/feed/websocket/代理绕限额。
+自己的wt：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-l1-timing-fix 分支liq/l1-timing-fix；父已从78f931c合入cef535a8，当前clean，集成现金流新模块与预测，别改其他worktree。
+父路径：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/；报告准确T001/timer-HIGH-REPORT.md ≤40行中文。
+当前Ohio旧观察：/home/ubuntu/ohio_research/liq-l1-T001-final/minimal-final，coordinator3669268/adapter3669278/timer3669279；Mac mirror49637/session54923。旧代码nonce[]/due后签名，不能C2通过，不覆盖旧运行代码/文件，不删除日志，父核后受控specific研究PID TERM再全新输出/包目录新6h。
+当前冻结78f931c修提前25sprepare签名+due时would_dispatch再ethcall；独立luna-medium review抽2PASS，但第二次验收不通过，证据timer-timing-review-REPORT / REPORT-T001-C2-REJECT。修以下真实缺陷：
+1) worst gas reserve写spent_by_day且prepare-only/STOP/expired neverdispatch无释放。拆paper_reserved与hypothetical_committed_upper_bound；只有durable would_dispatch后转commit，neverdispatch终态释放，crash UNKNOWN按durable记录恢复不能重签。actual fee/spend仍UNKNOWN，不能把paper当真。
+2) audit现用prediction.ts inputblocktimestamp当prior，可能到达t晚于真实事件仍验收。严格availability=max(prediction.t,mirror_received_at如存在) <event.ts，且pred.block<event.block（同block证据不足）；仅窗口offset后的新预测/真实事件，3个unique真实tx/log事件去重，不用预测次数/attempt数计三事件。
+3) matching必须有该event_id具体T*签名signed_at<=would_dispatch，would_dispatch相对scheduled_due在既定lateness容限且broadcast0；有intent但STOP/expired从没dispatch不可计。窗口至少21600s、持续heartbeat合理gap<=60s或可核phaseprogress，不仅首尾两点。PONS非准入/远未来T不误计wsNET真实事件。
+4) nonce[] provider走真实准备期nonce查询，按EOA/attempt持久独立分配；due关键路径不得RPC nonce/runtime检查，rawsigned仅内存不日志/网络；STOP与quoteexpiry/noncecache/restart边界必要测试。模拟“RPC若0.3rps16s”延迟fixture或新1.5rps现实共享计时，签名ahead与would_dispatch ns区别事后ethcall实际请求/返回时刻。
+5) R004取消总2rps，采用共享endpoint pool按实测default<=5；gen正在产tools/onchain_research/rh_rpc_pool.json。池没交先只公开Pocket已验证（或官方透明UA有证据），你新研究共享<=1.5rps，contract3+T8约.3+timer1.5<5；不把原.3硬cap卡死。L1真正live官方额度独立，程序无真钱broadcast。Alchemy仅如支持且ENV/file fallback记录，当前无key，不猜provider。
+6) 只读simulation liquidate ABIvoid，0x是NO_REVERT_OUTCOME_UNKNOWN，不是资金路径success；实际C1fork另证。事后ethcall引用post-due snapshot可记录而不把旧quote state当刚翻转结果；准确区分code/authoritypreflight与simulation outcome未知。
+先完成最小代码修/test+commit freeze，父抽1–2及独立审。不得全仓测试；40基础定向测试可全本线并补关键分支。SHA/status/原stdout外置hash都交。
+目前本批RPC/SSH=0，不默认重起；提交后父授权最多30readonlysmoke共享1.5rps→独立new Ohio researchroot+真实6h+Mac mirror。Ubuntu3.18.104.246 key ~/.ssh/aws-rh.pem仅ssh-i文件引用不可读/复制；公开RPC环境LIQ_READ_RPC_URL可自设PUBLIC值。源T8 /Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T8/shadow，PID24301不要停改。上传最小包config/contracts.toml不全config，无私钥/用户secret。最终artifact路径wt-liq-l1-contract/liq-foundry/build/LiqWsNet.sol/LiqWsNet.json，SHAa33792c06602d0c53558125a107a5db9a41b0a1fe0f91c76af906dcfa085ddaa/runtime raw3241ceb81bca02c006f73a94b5977600e69103bb8b08143d5654de2417bbbf8f、owner0/executors1/count2/lock3=1，其余callback4–7。temporaryoverride0x...9004，无真实合约部署。
+ETA：尽快<30min修完可核稿，真正C2最早final新启动+6h且≥3真实事件；事件当前source0，不能保证齐样本。少于3写INSUFFICIENT，不伪造PASS。每里程碑父写report/notify。

@@ -1,13 +1,10 @@
-[DONE] R-003 已下达；L1优先，C1/C2并行，L2改12小时
-核对时间：2026-10-09 09:03Z；以下为预计时间，未验收不称通过。
-C1：目标09:45–10:15Z，取决于最终060d runtime五笔归档fork冷加载与前序tx重放/误差核对；目前最终版未够五笔，不能保证该时间完成。
-C2：Ohio正式窗口已09:18:58Z启动；最早15:18:58Z满足≥6h，尚须≥3真实事件及合格零发送时间线。source当前actual events=0；事件到达时间UNKNOWN，不足不能通过。
-C3：零发送命令彩排/用户执行清单预计在C1通过后并行准备，目标10:30Z前形成可审查稿；最终放行依赖C1/C2全部通过、一级审阅和用户亲自部署/充值/实盘启动。
-最早交用户部署：预计15:30Z以后，仅在C1/C2验收与C3命令零发送彩排都通过时；当前没有可放行真钱命令。
-L2：新窗口已09:06:30Z启动，PID3666539；截止21:06:30Z（43200s）。父SSH已核实际cmdline/心跳，旧短窗口不计入12h。
-当前三级：contract luna-high做最终fork；timer luna-medium做readonlysmoke/Ohio6h；L2两次agy失败后luna-high做12h研究采样。预算总≤2rps。
-新的ETA取代旧48h计划；研究部署不触及~/rh/系统/服务/真实签名广播。事件不足与归档失败如实报告。
-
-实际修订：HTTP403在客户端加透明User-Agent后已完成只读接线；初次环境入口失败窗口9:16:52不计。正式最小包仅config/contracts.toml，adapter3669278/timer3669279/coordinator3669268、Mac镜像49637（session54923）均运行。父SSH核09:18:58 run-start与心跳broadcast0/sourcefreshtrue。
-
-C3软件限制：当前--real仍硬拒绝；10:30Z指完整离线计划/工程缺口可审稿，不能等同真钱已可启动。最早部署15:30Z以后仅条件估计，完整命令彩排或一级审查未通过时实际可部署时间UNKNOWN。
+[BLOCKED] T-001 最新 ETA：C1/C2/C3 尚未验收，未放行真钱
+核对UTC：2026-10-09 10:03Z；以下预计值不代表完成或放行，取代旧ETA。
+C1：最终060d五笔真实fork已完成；真实early-exit287472gas超50k目标、Oracle单独230769；完成测量10:06Z，C1是否接受需一级裁决，验收UTC UNKNOWN。
+C2：旧09:18:58观察仅保留输入/心跳证据，不算有效窗口。high已冻结20dfbecc、父抽2PASS；clock producer/接收时刻/签名hash修复正在独立审查，过审与真实只读smoke后才启动新6h。
+C2完成：新有效启动+6h且至少3次真实事件；若10:15Z启动则最早16:15Z，实际事件到达时间UNKNOWN。
+C3：离线部署与native ETH资金计划已合入cef535a8；operator独立审查发现自报授权、canonical receipt、池证据及429退避缺口，修复目标约10:50Z离线新冻结；完整CLI/用户命令零发送彩排仍待完成，就绪UTC UNKNOWN。
+最早交用户部署：条件估计16:30Z以后，必须C1/C2/C3及命令零发送彩排、一级审核均过；实际可部署UTC仍UNKNOWN。
+L2：Ohio PID3666539，09:06:30Z→21:06:30Z连续12h有界只读；最终取日志验收，不把首轮/模型利润叫实际净收益。
+R004共享池待gen实测配置；本线Pocket暂contract≤3/timer新研究≤1.5/T8约.3rps，跨线需协调；feed/ws禁令保持。
+证据：T001/{operator-review,timer-HIGH-review,timer-HIGH,l2}-REPORT.md、C2-REJECT2及原始receipt/heartbeat/run-start。
