@@ -1,0 +1,9 @@
+UTC 2026-10-09T16:47:04Z
+G012 spec=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g012/g012-spec-20261009T1645Z.md sha256=f88f226adb7a25c7c20524f3566c03c41e8bd40215101e227a347e4262446ffa
+G013 spec=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g013/g013-spec-20261009T1645Z.md sha256=39e52b7d3f5065db7736af8e2e625c52230f28120556e3298f08c2c2972c6963
+G012-net spec=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g012/g012-net-spec-20261009T1645Z.md sha256=290e27847eae1c1753b8596754a2e525829c829883e72c1a763f3964ade33c4f
+launch_sessions G012=14705 G013=3315 G012-net=32568
+log-open process evidence: G012 agy=4851 wrapper=4804/4812; G013 agy=4852 wrapper=4805/4816; G012-net codex=4808
+Luna log confirmed model=gpt-6-luna reasoning effort=medium session=01a1218e-953a-7273-8069-84ff4b0ce9cf
+G012 WT=wt-gen-g012 branch=gen/g012-base-feed-liq; G013 WT=wt-gen-g013 branch=gen/g013-interest-countdown; net WT=wt-gen-g012-net branch=gen/g012-net-attribution
+All WTs baseline=4b347995009b24a7da2d2b8e1183bb1a0c32ee80

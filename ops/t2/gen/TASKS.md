@@ -67,3 +67,11 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-09T15:05:10Z T-009：G010 fc437d37验收→主f850f5f7有界证据不足；G009 d790c60f+d9d221ef+fee4229e→主3d28d59d，Hyper同窗恢复已授权仍20:50Z截止；G008由新Luna medium g008_observe监督原PID49838；G002b原scope继续26.4699%。
 
 2026-10-09T15:11:17Z T-010接续已落实：G002b唯一50368/27.452%→g002b_resume；G00849838有效12h→g008_observe（一次有界补采预授权）；G009Monad50957/Sonic50958/Hyper58022→g009_calc（同20:50Z/40GiB预算）；G010/G011/RG06有限验收完成。详REPORT-T010-RUNNING.md。
+
+2026-10-09T16:47:04Z T-011（新任务并行；既有G002b/G008/G009不挤占）：
+
+| 任务 | 状态 | 执行器与依据 | 工作树/分支 | 日志/会话 | 下一检查点 |
+|---|---|---|---|---|---|
+| G012采集 | 进行中 | agy gemini-3.8-flash-medium（第1次） | wt-gen-g012 / gen/g012-base-feed-liq | 外置gen/g012/agy-20261009T1645Z.log；14705/PID4851 | 真实raw/schema/DATA_READY；40min有界，≤0.5rps |
+| G012净利 | 进行中（先离线准备、采集依赖） | Luna medium（INBOX明确直接指定） | wt-gen-g012-net / gen/g012-net-attribution | 外置gen/g012/luna-medium-20261009T1645Z.log；32568/PID4808 | 历史价/DEX/gas可证性；不发网络请求 |
+| G013 | 进行中 | agy gemini-3.8-flash-medium（第1次） | wt-gen-g013 / gen/g013-interest-countdown | 外置gen/g013/agy-20261009T1645Z.log；3315/PID4852 | 当前HF/LIF/条件小时预测；40min有界，≤0.5rps |

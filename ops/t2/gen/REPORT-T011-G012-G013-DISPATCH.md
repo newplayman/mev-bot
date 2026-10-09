@@ -1,0 +1,16 @@
+[DONE] T-011 G-012/G-013 并行派发已落实；研究仍进行中。
+- 一级16:45Z指令、INBOX最新G-012/G-013与T10已核对；不停止等待。
+- G012采集：agy gemini-3.8-flash-medium，独立wt-gen-g012 / gen/g012-base-feed-liq；session14705、agy PID4851。
+- G013：agy gemini-3.8-flash-medium，独立wt-gen-g013 / gen/g013-interest-countdown；session3315、agy PID4852。
+- G012净利归因：一级明确直接Luna medium；独立wt-gen-g012-net / gen/g012-net-attribution，session32568、codex PID4808；日志实证gpt-6-luna / medium。
+- 净利执行器先离线准备，等待采集DATA_READY.json；不占原三级并发槽、不发网络请求。
+- 两个新采集各全进程合计≤0.5rps、禁止RH新RPC，合计≤1rps；RH只用旧T10缓存，当前小时预测不可证则UNKNOWN。
+- G012按最近30d固定窗口、transmit±10块、txIndex/同头寸拆分与cbXRP HF错失N=1/3/6/10；gas含L1、历史DEX报价缺失UNKNOWN。
+- G013核验oracle/LLTV/LIF、当前链上HF与条件14d小时预测、逐市场管理/流动性证据；旧HF和变化利率不冒充精确当前倒计时。
+- 通过线：我方$200–300(只讨论flashloan)可达NET≥$10/day且top1<80%；gross不代替net，数据不足明确不足/关闭。
+- T10喂价100%仅约12–34h样本，API分页约2%缺口；两项必须披露coverage，40min本轮有界保存partial，不假称研究完成。
+- 旧G002b保持PID50368唯一collector，16:42:58Z union47.7703%；已有cooldown fanout失败日志保留，覆盖继续推进。
+- 旧G008 PID49838按原12h deadline继续，16:42:34Z有效6995.786s；8个正gross样本全STALE、net143条UNKNOWN。
+- 旧G009原20:50:05Z截止与40GiB预算；16:44Z Hyper2154、Monad2947新增成功/0失败；Sonic完整185470块，但USD排序UNKNOWN。
+- 证据：ops/t2/gen/T011-DISPATCH-EVIDENCE.txt（spec路径/SHA、session/PID、模型实证）；未运行新代码测试，新研究尚无验收结果。
+- 待批：无；继续原三级监督与新派发验收。
