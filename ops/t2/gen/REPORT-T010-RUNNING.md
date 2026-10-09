@@ -1,6 +1,6 @@
 [DONE] T-010 续作执行阶段已恢复；长周期研究由三级持续推进，未宣称全部完成。
 - UTC 2026-10-09T15:11:17Z；本轮按用户14:25Z命令取代T000等待状态，自主接续最新HANDOFF/INBOX。
-- G001 PID84700保持运行；G002b原PID退出partial已修闸门→主928bc357，唯一新PID50368保持原scope/window，最新成功叶union27.4520%，正式Top20未完成。
+- G001 PID84700保持运行；G002b原PID退出partial已修闸门→主928bc357，唯一新PID50368保持原scope/window，最新成功叶union28.2147%，正式Top20未完成。
 - G002b只READY union5925985/gaps0/无worker异常才最终分析，失败/未知负腿不当0；Luna medium g002b_resume持续监督。
 - G008open过滤修复9ff07d1f已验收：新PID49838，10-09 14:45:55Z至10-10 02:45:55Z，latest-open单页scope，全集UNKNOWN。
 - G008 15:07:47Z有效1308.060s/1121 HTTP200/0errors；未满12h。Luna medium g008_observe监督与截止后验收，已授权一次缺口+600s/最多2h补采，不无限重启。
@@ -15,3 +15,4 @@
 - 所有源始raw/场景/scratch保留；未碰其它分支/liq文件，未推送、未实盘/资金/节点操作；所有运行/数据在外置盘。
 - 父实命令输出：ops/t2/gen/T010-RUNNING-EVIDENCE.txt；分项验收详REPORT-T007/T008/T009及子任务报告，状态板已追加。
 - 待批事项无；恢复/采集/有界补采已明确授权，不再停下等待同范围INBOX批准。
+- G008新关键实证：order0xa4dafd…25dea1正routegross80739006585386823/netUNKNOWN，但已证明Fill在15:00:58Z/84246155，quote15:01:05.599Z/API仍open，属STALE已填，不计可执行机会；父原ledger字段实读，归因继续时间因果过滤。

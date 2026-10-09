@@ -13,6 +13,6 @@
 - 父classifier/shared实际cooldown2抽tests 2passed/5.02s；G009修订验收合主3d28d59daaf75a9b9f38c72dea01c048b7995d24。
 - 已授权Hyper按原冻结gaps/span50/rps/alias恢复且保留原20:50:05Z截止，实际新PID/首leaf待三级回证；watcher只读限流卫兵保持有界。
 - 审计限制：RpcRateLimitError异常对象含body/UTC/最后attempt，但manifest尚未耐久全部中途重试history；不得声称全attempt精确审计。raw/成功response和leaf union证据独立保留。
-- G008 PID49838 open过滤有效观测由新Luna medium /root/g008_observe监督至截止02:45:55Z，当前有效覆盖未滿12h。
+- G008 PID49838 open过滤有效观测由新Luna medium /root/g008_observe监督至截止02:45:55Z，当前有效覆盖未满12h。
 - G002b PID50368最近三级union26.4699%/33gaps，官方429按池退避；未全窗不出正式Top20，无净利润结论。
 - G011四候选有限普查/R-G06无合格新端点已交付；报告/状态板继续记录，不退回等待INBOX状态。
