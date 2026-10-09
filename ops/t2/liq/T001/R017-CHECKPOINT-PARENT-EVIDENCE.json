@@ -1,0 +1,7 @@
+{
+  "test": "failed_getLogs_page_keeps_prior_checkpoint",
+  "passed": true,
+  "real_rpc": false,
+  "state_unchanged": true,
+  "liquidations_24h": "UNKNOWN"
+}

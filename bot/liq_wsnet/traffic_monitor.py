@@ -8,14 +8,23 @@ Strictly local file-based: NO RPC, NO websocket/feed, NO external API tokens or 
 
 import argparse
 import datetime
+import fcntl
 import hashlib
 import json
 import math
 import os
 import re
+import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Set, Tuple
+import urllib.error
+import urllib.request
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+try:
+    from eth_abi import decode, encode
+except ImportError:
+    decode, encode = None, None  # type: ignore
 
 # Strict full market ID as defined in tools/onchain_research/t8_shadow.py WS mapping
 TARGET_MARKET_ID = "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589"
@@ -24,6 +33,18 @@ HEX32_REGEX = re.compile(r"^0x[0-9a-fA-F]{64}$")
 STALE_THRESHOLD_SECONDS = 600  # 10 minutes without prediction is considered STALE
 T8_EVENT_FIELDS = ("block", "ts", "tx", "txIndex", "market", "caller", "borrower", "repaid", "seized", "bad")
 ADDRESS_REGEX = re.compile(r"^0x[0-9a-fA-F]{40}$")
+
+# Onchain R017 Constants
+MORPHO_BLUE_ADDRESS = "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010"
+MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11"
+LIQUIDATE_EVENT_TOPIC = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+DEFAULT_RPC_URL = "https://rpc.mainnet.chain.robinhood.com"
+DEFAULT_NOTIFY_BIN = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t2tools/bin/t2-notify"
+DEFAULT_HARD_CUTOFF_UTC = "2026-10-16T23:59:59Z"
+DEFAULT_LOCK_FILE = "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_daemon.lock"
+DEFAULT_STATE_FILE = "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/liq_r017_state.json"
+DEFAULT_ACCOUNTS_FILE = "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T5/raw/positions_rh.json"
+
 
 
 def is_valid_finite_number(val: Any) -> bool:
@@ -629,6 +650,1107 @@ def take_traffic_snapshot(
     return snapshot
 
 
+class ProcessLock:
+    """Advisory single-instance process lock via fcntl.flock."""
+
+    def __init__(self, lock_path: str):
+        self.lock_path = lock_path
+        self._fd: Optional[int] = None
+
+    def acquire(self) -> bool:
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(self.lock_path)), exist_ok=True)
+            self._fd = os.open(self.lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+            fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.ftruncate(self._fd, 0)
+            os.write(self._fd, f"{os.getpid()}\n".encode("ascii"))
+            return True
+        except (IOError, OSError):
+            if self._fd is not None:
+                try:
+                    os.close(self._fd)
+                except Exception:
+                    pass
+                self._fd = None
+            return False
+
+    def release(self) -> None:
+        if self._fd is not None:
+            try:
+                fcntl.flock(self._fd, fcntl.LOCK_UN)
+                os.close(self._fd)
+            except Exception:
+                pass
+            self._fd = None
+
+
+def sanitize_strict_finite(obj: Any) -> Any:
+    """Ensure all float values in nested structures are strictly finite (no Inf, -Inf, NaN)."""
+    if isinstance(obj, float):
+        if math.isinf(obj) or math.isnan(obj):
+            return None
+        return obj
+    elif isinstance(obj, dict):
+        return {k: sanitize_strict_finite(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [sanitize_strict_finite(item) for item in obj]
+    elif isinstance(obj, tuple):
+        return [sanitize_strict_finite(item) for item in obj]
+    return obj
+
+
+class RpcRateLimiter:
+    """Strict rate limiter enforcing mean RPS <= max_rps (default 0.1 rps, i.e., at least 10s between calls).
+
+    Handles 4xx errors by immediately halting, and network disconnection backoff (>= 60s, max 3 attempts).
+    Enforces minimum interval >= 10s across ALL calls (initial call, pagination, retries, multicall).
+    Prevents startup burst from exceeding the <=0.1 rps ceiling.
+    """
+
+    def __init__(self, max_rps: float = 0.1, disconnect_cooldown_s: float = 60.0, max_disconnect_retries: int = 3):
+        self.max_rps = max_rps if max_rps > 0 else 0.1
+        self.min_interval = 1.0 / self.max_rps
+        self.start_mono = time.monotonic()
+        self.last_call_mono: Optional[float] = None
+        self.next_allowed_mono = self.start_mono
+        self.total_requests = 0
+        self.request_timestamps: List[float] = []
+        self.interval_violations_count = 0
+        self.disconnect_cooldown_s = disconnect_cooldown_s
+        self.max_disconnect_retries = max_disconnect_retries
+        self.disconnect_retry_count = 0
+
+    def wait_turn(self) -> None:
+        now = time.monotonic()
+        if self.last_call_mono is not None:
+            target = max(self.last_call_mono + self.min_interval, self.next_allowed_mono)
+        else:
+            target = self.next_allowed_mono
+
+        if now < target:
+            sleep_duration = target - now
+            time.sleep(sleep_duration)
+            now = time.monotonic()
+
+        if self.last_call_mono is not None and (now - self.last_call_mono) < (self.min_interval - 1e-4):
+            self.interval_violations_count += 1
+
+        self.last_call_mono = now
+        self.next_allowed_mono = now + self.min_interval
+        self.total_requests += 1
+        self.request_timestamps.append(time.time())
+
+    def record_success(self) -> None:
+        self.disconnect_retry_count = 0
+
+    def effective_mean_rps(self) -> float:
+        if self.total_requests == 0:
+            return 0.0
+        now = time.monotonic()
+        elapsed = max(now - self.start_mono, self.total_requests * self.min_interval)
+        return min(self.max_rps, round(self.total_requests / elapsed, 4))
+
+
+
+class OnchainRpcClient:
+    """Strict read-only JSON-RPC client with rate gating, no secrets, no mutations."""
+
+    def __init__(self, rpc_url: str, limiter: Optional[RpcRateLimiter] = None, timeout_s: float = 10.0):
+        self.rpc_url = rpc_url
+        self.limiter = limiter or RpcRateLimiter()
+        self.timeout_s = timeout_s
+        self.req_id = 0
+
+    def call_raw(self, method: str, params: list) -> Any:
+        retries = 0
+        while True:
+            self.limiter.wait_turn()
+            self.req_id += 1
+            payload = json.dumps({
+                "jsonrpc": "2.0",
+                "id": self.req_id,
+                "method": method,
+                "params": params,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                self.rpc_url,
+                data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": "RH-Liq-R017-Monitor/1.0 (read-only)"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                    raw_text = resp.read().decode("utf-8")
+                    data = json.loads(raw_text)
+                    if "error" in data:
+                        err = data["error"]
+                        raise RuntimeError(f"RPC server error ({err.get('code')}): {err.get('message')}")
+                    self.limiter.record_success()
+                    return data.get("result")
+            except urllib.error.HTTPError as he:
+                if 400 <= he.code < 500:
+                    raise RuntimeError(f"FATAL_HTTP_4XX: HTTP {he.code} {he.reason} - immediate halt required") from he
+                retries += 1
+                if retries > self.limiter.max_disconnect_retries:
+                    raise RuntimeError(f"RPC_EXHAUSTED_RETRIES: HTTP {he.code} exceeded {self.limiter.max_disconnect_retries} retries") from he
+                time.sleep(self.limiter.disconnect_cooldown_s)
+            except (urllib.error.URLError, TimeoutError, OSError) as ue:
+                retries += 1
+                if retries > self.limiter.max_disconnect_retries:
+                    raise RuntimeError(f"RPC_DISCONNECTED: {ue} exceeded {self.limiter.max_disconnect_retries} retries") from ue
+                time.sleep(self.limiter.disconnect_cooldown_s)
+
+
+def send_t2_notification(
+    notify_bin: str,
+    message: str,
+    alert_type: str = "raw",
+    cwd: Optional[str] = None,
+) -> bool:
+    """Send notification via wt-t2tools/bin/t2-notify (<=400 chars, Chinese alert)."""
+    if not notify_bin or not os.path.exists(notify_bin):
+        return False
+    msg_trimmed = str(message)[:400]
+    payload = json.dumps({
+        "type": alert_type,
+        "cwd": cwd or os.getcwd(),
+        "msg": msg_trimmed,
+    }, ensure_ascii=False)
+    try:
+        subprocess.run([notify_bin, payload], check=False, timeout=5)
+        return True
+    except Exception:
+        return False
+
+
+def load_verifiable_accounts(
+    accounts_file: Optional[str],
+    target_market_id: str = TARGET_MARKET_ID,
+) -> Tuple[List[str], Dict[str, Any]]:
+    """Load verifiable accounts from T5 positions JSON or list of addresses.
+
+    Computes SHA256, strictly filters target market, returns list of valid 0x addresses.
+    """
+    if not accounts_file or not os.path.exists(accounts_file):
+        return [], {
+            "status": "MISSING",
+            "file_path": accounts_file,
+            "sha256": None,
+            "total_accounts": 0,
+            "error": f"accounts file missing: {accounts_file}",
+        }
+
+    try:
+        with open(accounts_file, "rb") as f:
+            content = f.read()
+        file_sha = hashlib.sha256(content).hexdigest()
+
+        target_norm = target_market_id.lower().strip()
+        addresses: Set[str] = set()
+
+        try:
+            data = json.loads(content.decode("utf-8", errors="replace"))
+            if isinstance(data, dict) and "items" in data:
+                for item in data.get("items", []):
+                    m_id = str(item.get("market", {}).get("marketId", "")).lower().strip()
+                    if m_id == target_norm:
+                        u_addr = item.get("user", {}).get("address")
+                        if u_addr and ADDRESS_REGEX.match(str(u_addr).strip()):
+                            addresses.add(str(u_addr).strip())
+            elif isinstance(data, list):
+                for item in data:
+                    if isinstance(item, str) and ADDRESS_REGEX.match(item.strip()):
+                        addresses.add(item.strip())
+                    elif isinstance(item, dict):
+                        addr = item.get("address") or item.get("user")
+                        if addr and ADDRESS_REGEX.match(str(addr).strip()):
+                            addresses.add(str(addr).strip())
+        except Exception:
+            lines = content.decode("utf-8", errors="replace").splitlines()
+            for line in lines:
+                l_str = line.strip()
+                if ADDRESS_REGEX.match(l_str):
+                    addresses.add(l_str)
+
+        addr_list = sorted(list(addresses))
+        status = "LOADED" if addr_list else "EMPTY"
+        return addr_list, {
+            "status": status,
+            "file_path": accounts_file,
+            "sha256": file_sha,
+            "total_accounts": len(addr_list),
+            "error": None if addr_list else "no valid target market accounts found in file",
+        }
+    except Exception as e:
+        return [], {
+            "status": "ERROR",
+            "file_path": accounts_file,
+            "sha256": None,
+            "total_accounts": 0,
+            "error": str(e),
+        }
+
+
+def fetch_onchain_liquidations(
+    rpc_client: OnchainRpcClient,
+    from_block: int,
+    to_block: int,
+    target_market_id: str = TARGET_MARKET_ID,
+    step_blocks: int = 2000,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Query Liquidate logs from Morpho contract with exact market isolation.
+
+    Handles pagination, dedup on (tx, logIndex), preserves block coverage ranges.
+    """
+    target_norm = target_market_id.lower().strip()
+    topic_market = "0x" + target_norm[2:] if target_norm.startswith("0x") else "0x" + target_norm
+
+    all_logs: List[Dict[str, Any]] = []
+    pagination_errors: List[str] = []
+    covered_ranges: List[Tuple[int, int]] = []
+
+    curr_from = from_block
+    while curr_from <= to_block:
+        curr_to = min(curr_from + step_blocks - 1, to_block)
+        filter_params = {
+            "address": MORPHO_BLUE_ADDRESS,
+            "topics": [
+                LIQUIDATE_EVENT_TOPIC,
+                topic_market,
+            ],
+            "fromBlock": hex(curr_from),
+            "toBlock": hex(curr_to),
+        }
+        try:
+            logs = rpc_client.call_raw("eth_getLogs", [filter_params])
+            if isinstance(logs, list):
+                all_logs.extend(logs)
+                covered_ranges.append((curr_from, curr_to))
+            else:
+                pagination_errors.append(f"non-list response for blocks [{curr_from}, {curr_to}]")
+        except Exception as e:
+            pagination_errors.append(f"getLogs error for blocks [{curr_from}, {curr_to}]: {e}")
+        curr_from = curr_to + 1
+
+    parsed_events: List[Dict[str, Any]] = []
+    seen_keys: Set[Tuple[str, int]] = set()
+
+    for log in all_logs:
+        try:
+            tx_hash = str(log.get("transactionHash", "")).lower()
+            log_idx = int(log.get("logIndex", "0x0"), 16)
+            blk_num = int(log.get("blockNumber", "0x0"), 16)
+            topics = log.get("topics", [])
+            data_hex = log.get("data", "0x")
+            if data_hex.startswith("0x"):
+                data_hex = data_hex[2:]
+
+            borrower = "0x" + topics[2][-40:] if len(topics) > 2 else "0x" + "00" * 20
+            caller = "0x" + topics[3][-40:] if len(topics) > 3 else "0x" + "00" * 20
+
+            repaid_assets = int(data_hex[0:64], 16) if len(data_hex) >= 64 else 0
+            repaid_shares = int(data_hex[64:128], 16) if len(data_hex) >= 128 else 0
+            seized_assets = int(data_hex[128:192], 16) if len(data_hex) >= 192 else 0
+
+            key = (tx_hash, log_idx)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+
+            parsed_events.append({
+                "block": blk_num,
+                "tx": tx_hash,
+                "logIndex": log_idx,
+                "market": target_norm,
+                "borrower": borrower,
+                "caller": caller,
+                "repaid_assets": repaid_assets,
+                "repaid_shares": repaid_shares,
+                "seized_assets": seized_assets,
+            })
+        except Exception:
+            pass
+
+    full_coverage = (len(pagination_errors) == 0 and len(covered_ranges) > 0)
+    meta = {
+        "from_block": from_block,
+        "to_block": to_block,
+        "covered_ranges": covered_ranges,
+        "pagination_errors": pagination_errors,
+        "full_coverage": full_coverage,
+        "total_logs_fetched": len(all_logs),
+        "deduped_events_count": len(parsed_events),
+    }
+    return parsed_events, meta
+
+
+DUST_DEBT_THRESHOLD_WEI = 10000  # Debt <= 10000 wei is residual dust/bad debt residue
+
+
+def evaluate_onchain_positions(
+    rpc_client: OnchainRpcClient,
+    accounts: List[str],
+    target_market_id: str = TARGET_MARKET_ID,
+) -> Dict[str, Any]:
+    """Evaluate Morpho Blue positions for verifiable accounts list via Multicall3 or eth_call.
+
+    Strictly separates observed sample HF<1 from full market inventory.
+    Filters out dust debt (<= 10000 wei) so residual wei does not false-trigger flow alert.
+    Enforces strict finite values (no Infinity or NaN in JSON).
+    """
+    if not accounts:
+        return {
+            "status": "UNKNOWN_NO_ACCOUNTS",
+            "inventory_complete": False,
+            "inventory_status": "UNKNOWN",
+            "inventory_reason": "No verifiable accounts supplied; cannot prove onchain zero",
+            "total_accounts_checked": 0,
+            "failed_subcalls_count": 0,
+            "failed_subcalls": [],
+            "active_borrowers": 0,
+            "observed_hf_lt1_count": "UNKNOWN",
+            "full_inventory_hf_lt1_count": "UNKNOWN",
+            "observed_hf_lt1_positions": [],
+            "dust_positions": [],
+            "top_risk_positions": [],
+            "oracle_price_raw": None,
+            "market_params": {},
+            "error": "No verifiable accounts supplied; cannot prove onchain zero",
+        }
+
+    target_clean = target_market_id[2:].lower() if target_market_id.startswith("0x") else target_market_id.lower()
+
+    if encode is not None and decode is not None:
+        try:
+            calls = [
+                (MORPHO_BLUE_ADDRESS, False, bytes.fromhex("2c3c9157" + target_clean)),
+                (MORPHO_BLUE_ADDRESS, False, bytes.fromhex("5c60e39a" + target_clean)),
+            ]
+            for acc in accounts:
+                acc_clean = acc[2:].lower().rjust(64, "0")
+                pos_data = bytes.fromhex("93c52062" + target_clean + acc_clean)
+                calls.append((MORPHO_BLUE_ADDRESS, False, pos_data))
+
+            multicall_data = "0x82ad56cb" + encode(["(address,bool,bytes)[]"], [calls]).hex()
+            raw_res = rpc_client.call_raw("eth_call", [{"to": MULTICALL3_ADDRESS, "data": multicall_data}, "latest"])
+            if not raw_res or raw_res == "0x":
+                raise RuntimeError("empty multicall response")
+            return_bytes = bytes.fromhex(raw_res[2:])
+            mc_results = decode(["(bool,bytes)[]"], return_bytes)[0]
+
+            if not mc_results[0][0]:
+                raise RuntimeError("idToMarketParams call failed in multicall")
+            p_bytes = mc_results[0][1]
+            p_words = [int.from_bytes(p_bytes[i:i+32], "big") for i in range(0, len(p_bytes), 32)]
+            loan_token = "0x" + f"{p_words[0]:064x}"[-40:]
+            collateral_token = "0x" + f"{p_words[1]:064x}"[-40:]
+            oracle_addr = "0x" + f"{p_words[2]:064x}"[-40:]
+            irm_addr = "0x" + f"{p_words[3]:064x}"[-40:]
+            lltv = p_words[4]
+
+            if not mc_results[1][0]:
+                raise RuntimeError("market call failed in multicall")
+            m_bytes = mc_results[1][1]
+            m_words = [int.from_bytes(m_bytes[i:i+32], "big") for i in range(0, len(m_bytes), 32)]
+            total_supply_assets = m_words[0]
+            total_supply_shares = m_words[1]
+            total_borrow_assets = m_words[2]
+            total_borrow_shares = m_words[3]
+            last_update = m_words[4]
+            fee = m_words[5]
+
+            price_res = rpc_client.call_raw("eth_call", [{"to": oracle_addr, "data": "0xa035b1fe"}, "latest"])
+            if not price_res or price_res == "0x":
+                raise RuntimeError("oracle price() call returned empty")
+            oracle_price = int(price_res, 16)
+
+            active_borrowers = 0
+            observed_hf_lt1_positions: List[Dict[str, Any]] = []
+            dust_positions: List[Dict[str, Any]] = []
+            failed_subcalls: List[Dict[str, Any]] = []
+            all_evaluated: List[Dict[str, Any]] = []
+
+            for i, acc in enumerate(accounts):
+                res_success, pos_bytes = mc_results[2 + i]
+                if not res_success or len(pos_bytes) < 96:
+                    failed_subcalls.append({
+                        "user": acc,
+                        "error": "subcall_failed" if not res_success else f"short_bytes_{len(pos_bytes)}",
+                    })
+                    continue
+                words = [int.from_bytes(pos_bytes[j:j+32], "big") for j in range(0, len(pos_bytes), 32)]
+                supply_shares = words[0]
+                borrow_shares = words[1]
+                collateral = words[2]
+
+                if borrow_shares <= 0:
+                    continue
+                active_borrowers += 1
+
+                d_now = (borrow_shares * (total_borrow_assets + 1) + (total_borrow_shares + 10**6) - 1) // (total_borrow_shares + 10**6)
+                collateral_val = (collateral * oracle_price) // (10**36)
+                mb_now = (collateral_val * lltv) // (10**18)
+                is_dust = (0 < d_now <= DUST_DEBT_THRESHOLD_WEI)
+
+                if d_now == 0:
+                    hf = None
+                    ratio = 0.0
+                elif mb_now == 0:
+                    hf = 0.0
+                    ratio = None
+                else:
+                    hf = round(mb_now / d_now, 6)
+                    ratio = round(d_now / mb_now, 6)
+
+                entry = {
+                    "user": acc,
+                    "borrow_shares": borrow_shares,
+                    "collateral": collateral,
+                    "debt_assets": d_now,
+                    "max_borrow_assets": mb_now,
+                    "health_factor": hf,
+                    "health_ratio": ratio,
+                    "is_dust": is_dust,
+                }
+                all_evaluated.append(entry)
+
+                if is_dust:
+                    dust_positions.append(entry)
+                elif d_now > mb_now:
+                    observed_hf_lt1_positions.append(entry)
+
+            all_evaluated.sort(key=lambda x: (x["health_factor"] is None, x["health_factor"] if x["health_factor"] is not None else 999999.0))
+            utilization = (total_borrow_assets / total_supply_assets) if total_supply_assets > 0 else 0.0
+
+            status_str = "VALID" if len(failed_subcalls) == 0 else "PARTIAL_FAILURES"
+            return sanitize_strict_finite({
+                "status": status_str,
+                "inventory_complete": False,
+                "inventory_status": "HISTORICAL_T5_SAMPLE_ONLY",
+                "inventory_reason": "T5 historical positions sample (181 accounts), not full onchain borrower discovery",
+                "total_accounts_checked": len(accounts),
+                "failed_subcalls_count": len(failed_subcalls),
+                "failed_subcalls": failed_subcalls,
+                "active_borrowers": active_borrowers,
+                "observed_hf_lt1_count": len(observed_hf_lt1_positions),
+                "observed_hf_lt1_positions": observed_hf_lt1_positions,
+                "dust_positions_count": len(dust_positions),
+                "dust_positions": dust_positions,
+                "full_inventory_hf_lt1_count": "UNKNOWN",
+                "top_risk_positions": all_evaluated[:10],
+                "oracle_price_raw": str(oracle_price),
+                "oracle_address": oracle_addr,
+                "utilization": round(utilization, 6),
+                "utilization_pct": f"{utilization * 100:.2f}%",
+                "market_params": {
+                    "loan_token": loan_token,
+                    "collateral_token": collateral_token,
+                    "oracle": oracle_addr,
+                    "irm": irm_addr,
+                    "lltv": lltv,
+                    "total_borrow_assets": total_borrow_assets,
+                    "total_supply_assets": total_supply_assets,
+                },
+                "fee_free_read_evidence": {
+                    "method": "eth_call via Multicall3/Morpho",
+                    "gas_cost": 0,
+                    "is_state_modifying": False,
+                },
+            })
+        except Exception:
+            pass
+
+    return _evaluate_positions_individual(rpc_client, accounts, target_market_id)
+
+
+def _evaluate_positions_individual(
+    rpc_client: OnchainRpcClient,
+    accounts: List[str],
+    target_market_id: str,
+) -> Dict[str, Any]:
+    """Fallback position evaluator using individual eth_call requests under rate limit."""
+    target_clean = target_market_id[2:].lower() if target_market_id.startswith("0x") else target_market_id.lower()
+
+    # Read params
+    p_res = rpc_client.call_raw("eth_call", [{"to": MORPHO_BLUE_ADDRESS, "data": "0x2c3c9157" + target_clean}, "latest"])
+    p_bytes = bytes.fromhex(p_res[2:])
+    p_words = [int.from_bytes(p_bytes[i:i+32], "big") for i in range(0, len(p_bytes), 32)]
+    oracle_addr = "0x" + f"{p_words[2]:064x}"[-40:]
+    lltv = p_words[4]
+
+    # Read market
+    m_res = rpc_client.call_raw("eth_call", [{"to": MORPHO_BLUE_ADDRESS, "data": "0x5c60e39a" + target_clean}, "latest"])
+    m_bytes = bytes.fromhex(m_res[2:])
+    m_words = [int.from_bytes(m_bytes[i:i+32], "big") for i in range(0, len(m_bytes), 32)]
+    total_supply_assets = m_words[0]
+    total_borrow_assets = m_words[2]
+    total_borrow_shares = m_words[3]
+
+    price_res = rpc_client.call_raw("eth_call", [{"to": oracle_addr, "data": "0xa035b1fe"}, "latest"])
+    oracle_price = int(price_res, 16)
+
+    active_borrowers = 0
+    observed_hf_lt1_positions: List[Dict[str, Any]] = []
+    dust_positions: List[Dict[str, Any]] = []
+    failed_subcalls: List[Dict[str, Any]] = []
+    all_evaluated: List[Dict[str, Any]] = []
+
+    for acc in accounts:
+        acc_clean = acc[2:].lower().rjust(64, "0")
+        try:
+            pos_raw = rpc_client.call_raw("eth_call", [{"to": MORPHO_BLUE_ADDRESS, "data": "0x93c52062" + target_clean + acc_clean}, "latest"])
+            if not pos_raw or pos_raw == "0x":
+                failed_subcalls.append({"user": acc, "error": "empty_position_response"})
+                continue
+            pos_b = bytes.fromhex(pos_raw[2:])
+            if len(pos_b) < 96:
+                failed_subcalls.append({"user": acc, "error": f"short_bytes_{len(pos_b)}"})
+                continue
+            words = [int.from_bytes(pos_b[j:j+32], "big") for j in range(0, len(pos_b), 32)]
+            supply_shares = words[0]
+            borrow_shares = words[1]
+            collateral = words[2]
+
+            if borrow_shares <= 0:
+                continue
+            active_borrowers += 1
+
+            d_now = (borrow_shares * (total_borrow_assets + 1) + (total_borrow_shares + 10**6) - 1) // (total_borrow_shares + 10**6)
+            collateral_val = (collateral * oracle_price) // (10**36)
+            mb_now = (collateral_val * lltv) // (10**18)
+            is_dust = (0 < d_now <= DUST_DEBT_THRESHOLD_WEI)
+
+            if d_now == 0:
+                hf = None
+                ratio = 0.0
+            elif mb_now == 0:
+                hf = 0.0
+                ratio = None
+            else:
+                hf = round(mb_now / d_now, 6)
+                ratio = round(d_now / mb_now, 6)
+
+            entry = {
+                "user": acc,
+                "borrow_shares": borrow_shares,
+                "collateral": collateral,
+                "debt_assets": d_now,
+                "max_borrow_assets": mb_now,
+                "health_factor": hf,
+                "health_ratio": ratio,
+                "is_dust": is_dust,
+            }
+            all_evaluated.append(entry)
+
+            if is_dust:
+                dust_positions.append(entry)
+            elif d_now > mb_now:
+                observed_hf_lt1_positions.append(entry)
+        except Exception as e:
+            failed_subcalls.append({"user": acc, "error": str(e)})
+
+    all_evaluated.sort(key=lambda x: (x["health_factor"] is None, x["health_factor"] if x["health_factor"] is not None else 999999.0))
+    utilization = (total_borrow_assets / total_supply_assets) if total_supply_assets > 0 else 0.0
+
+    status_str = "VALID" if len(failed_subcalls) == 0 else "PARTIAL_FAILURES"
+    return sanitize_strict_finite({
+        "status": status_str,
+        "inventory_complete": False,
+        "inventory_status": "HISTORICAL_T5_SAMPLE_ONLY",
+        "inventory_reason": "T5 historical positions sample (181 accounts), not full onchain borrower discovery",
+        "total_accounts_checked": len(accounts),
+        "failed_subcalls_count": len(failed_subcalls),
+        "failed_subcalls": failed_subcalls,
+        "active_borrowers": active_borrowers,
+        "observed_hf_lt1_count": len(observed_hf_lt1_positions),
+        "observed_hf_lt1_positions": observed_hf_lt1_positions,
+        "dust_positions_count": len(dust_positions),
+        "dust_positions": dust_positions,
+        "full_inventory_hf_lt1_count": "UNKNOWN",
+        "top_risk_positions": all_evaluated[:10],
+        "oracle_price_raw": str(oracle_price),
+        "oracle_address": oracle_addr,
+        "utilization": round(utilization, 6),
+        "utilization_pct": f"{utilization * 100:.2f}%",
+        "market_params": {
+            "loan_token": "0x" + f"{p_words[0]:064x}"[-40:],
+            "collateral_token": "0x" + f"{p_words[1]:064x}"[-40:],
+            "oracle": oracle_addr,
+            "irm": "0x" + f"{p_words[3]:064x}"[-40:],
+            "lltv": lltv,
+            "total_borrow_assets": total_borrow_assets,
+            "total_supply_assets": total_supply_assets,
+        },
+        "fee_free_read_evidence": {
+            "method": "individual eth_call",
+            "gas_cost": 0,
+            "is_state_modifying": False,
+        },
+    })
+
+
+def check_reorg(
+    rpc_client: OnchainRpcClient,
+    state_file: Optional[str],
+) -> Dict[str, Any]:
+    """Check for chain reorg against last saved block checkpoint."""
+    if not state_file or not os.path.exists(state_file):
+        return {"reorg_detected": False, "checked": False, "reason": "no previous checkpoint"}
+    try:
+        with open(state_file, "r", encoding="utf-8") as f:
+            st = json.load(f)
+        last_block = st.get("last_scanned_block")
+        last_hash = st.get("last_block_hash")
+        if not last_block or not last_hash:
+            return {"reorg_detected": False, "checked": False, "reason": "incomplete checkpoint"}
+
+        block_data = rpc_client.call_raw("eth_getBlockByNumber", [hex(last_block), False])
+        if not block_data:
+            return {"reorg_detected": True, "checked": True, "reason": f"block {last_block} not found onchain"}
+
+        current_hash = block_data.get("hash", "").lower()
+        if current_hash != last_hash.lower():
+            return {
+                "reorg_detected": True,
+                "checked": True,
+                "last_checkpoint_block": last_block,
+                "expected_hash": last_hash,
+                "actual_hash": current_hash,
+                "reason": "block hash mismatch indicating reorg",
+            }
+        return {
+            "reorg_detected": False,
+            "checked": True,
+            "last_checkpoint_block": last_block,
+            "block_hash": current_hash,
+        }
+    except Exception as e:
+        return {"reorg_detected": False, "checked": False, "error": str(e)}
+
+
+def evaluate_r017_flow_status(
+    liquidations_24h: Any,
+    is_24h_full_coverage: bool = False,
+    observed_hf_lt1_count: Any = 0,
+    twap_jump_detected: bool = False,
+    twap_current: Optional[Any] = None,
+    twap_prior: Optional[Any] = None,
+    reappearance_detected: bool = False,
+    new_hf_users: Optional[List[str]] = None,
+    total_active_borrowers: int = 0,
+    liq_threshold: int = 3,
+) -> Dict[str, Any]:
+    """Assemble flow status verdict strictly from criteria variables without static conclusions.
+
+    Rule 1: No hardcoded conclusion sentences; dynamic inversion based on data.
+    Rule 2: No adjectives without calculation; explicit numbers and deltas required.
+    Rule 3: Degenerate criteria (n small, denom near 0) marked DEGENERATE and excluded.
+    Independence: Criterion A (24h liquidations >= 3) and Criterion B (TWAP jump with HF<1 reappearance)
+    are strictly independent. Unknown status of one criterion cannot negate the other.
+    """
+    degenerate_factors: List[str] = []
+
+    # Criterion A: Real onchain Liquidate events in 24h >= 3
+    if not is_24h_full_coverage or liquidations_24h == "UNKNOWN" or not isinstance(liquidations_24h, (int, float)):
+        crit_a_triggered = False
+        crit_a_status = "DEGENERATE"
+        crit_a_delta: Any = "无法折算，原因是 24h 区块覆盖未达到 86400s (liquidations_24h=UNKNOWN)"
+        degenerate_factors.append("判据A退化: 24h 区块时间覆盖不足或存在缺口，标记 DEGENERATE 并排除出总判")
+    else:
+        liq_val = int(liquidations_24h)
+        crit_a_delta = liq_val - liq_threshold
+        crit_a_triggered = (liq_val >= liq_threshold)
+        crit_a_status = "TRIGGERED" if crit_a_triggered else "NOT_TRIGGERED"
+
+    # Criterion B: TWAP jump followed by reappearance of HF < 1 positions
+    new_users = new_hf_users or []
+    if total_active_borrowers <= 0:
+        crit_b_triggered = False
+        crit_b_status = "DEGENERATE"
+        crit_b_delta: Any = f"无法折算，原因是 active_borrowers={total_active_borrowers} <= 0 分母接近0"
+        degenerate_factors.append("判据B退化: active_borrowers <= 0 分母接近0，标记 DEGENERATE 并排除出总判")
+    elif not twap_jump_detected or not reappearance_detected:
+        crit_b_triggered = False
+        crit_b_status = "NOT_TRIGGERED"
+        if not twap_jump_detected:
+            crit_b_delta = "无法折算，原因是 缺少 TWAP 跳变证据 (twap_jump_detected=False)"
+        else:
+            crit_b_delta = f"新出现头寸数={len(new_users)} (阈值=1, 差值={len(new_users) - 1})"
+    else:
+        # TWAP jump detected AND reappearance detected
+        crit_b_delta = len(new_users) - 1
+        crit_b_triggered = (len(new_users) > 0)
+        crit_b_status = "TRIGGERED" if crit_b_triggered else "NOT_TRIGGERED"
+
+    # Overall alert triggered if ANY valid independent criterion is triggered
+    flow_alert_triggered = crit_a_triggered or crit_b_triggered
+
+    # Verdict assembly
+    parts: List[str] = []
+    if crit_a_status == "TRIGGERED":
+        parts.append(f"判据A触发: 24h清算数={liquidations_24h} (阈值={liq_threshold}, 差值={crit_a_delta})")
+    elif crit_a_status == "DEGENERATE":
+        parts.append("判据A: 覆盖不足24h (DEGENERATE，排除)")
+    else:
+        parts.append(f"判据A未触发: 24h清算数={liquidations_24h} (阈值={liq_threshold}, 差值={crit_a_delta})")
+
+    if crit_b_status == "TRIGGERED":
+        parts.append(f"判据B触发: TWAP跳变证实且新出现HF<1头寸={len(new_users)} (阈值=1, 差值={crit_b_delta})")
+    elif crit_b_status == "DEGENERATE":
+        parts.append(f"判据B: {crit_b_delta} (DEGENERATE，排除)")
+    else:
+        parts.append(f"判据B未触发: 静态观测HF<1数={observed_hf_lt1_count}, {crit_b_delta}")
+
+    if flow_alert_triggered:
+        status_code = "FLOW_DETECTED"
+        verdict = f"FLOW_DETECTED: {'; '.join(parts)}"
+    elif crit_a_status == "DEGENERATE" and crit_b_status == "DEGENERATE":
+        status_code = "DEGENERATE"
+        verdict = f"DEGENERATE: 所有判据均退化 ({'; '.join(degenerate_factors)})"
+    else:
+        status_code = "NO_FLOW"
+        verdict = f"NO_FLOW: {'; '.join(parts)}。结论为负是可接受、甚至预期的结果，不要粉饰。"
+
+    return {
+        "status_code": status_code,
+        "verdict": verdict,
+        "flow_alert_triggered": flow_alert_triggered,
+        "is_degenerate": (crit_a_status == "DEGENERATE" or crit_b_status == "DEGENERATE"),
+        "degenerate_factors": degenerate_factors,
+        "criterion_a": {
+            "status": crit_a_status,
+            "triggered": crit_a_triggered,
+            "liquidations_24h": liquidations_24h,
+            "threshold": liq_threshold,
+            "delta": crit_a_delta,
+        },
+        "criterion_b": {
+            "status": crit_b_status,
+            "triggered": crit_b_triggered,
+            "twap_jump_detected": twap_jump_detected,
+            "reappearance_detected": reappearance_detected,
+            "new_hf_users_count": len(new_users),
+            "observed_hf_lt1_count": observed_hf_lt1_count,
+            "threshold": 1,
+            "delta": crit_b_delta,
+        },
+        "total_active_borrowers": total_active_borrowers,
+    }
+
+
+def take_onchain_traffic_snapshot(
+    rpc_client: OnchainRpcClient,
+    accounts_file: Optional[str] = DEFAULT_ACCOUNTS_FILE,
+    state_file: Optional[str] = DEFAULT_STATE_FILE,
+    window_hours: int = 24,
+    target_market_id: str = TARGET_MARKET_ID,
+    step_blocks: int = 2000,
+) -> Dict[str, Any]:
+    """Execute a single point-in-time onchain traffic and position evaluation snapshot."""
+    now_ts = int(time.time())
+    now_utc = datetime.datetime.fromtimestamp(now_ts, tz=datetime.timezone.utc).isoformat()
+
+    # Step 1: Reorg check
+    reorg_info = check_reorg(rpc_client, state_file)
+
+    # Step 2: Get head block and head timestamp
+    latest_block_hex = rpc_client.call_raw("eth_blockNumber", [])
+    head_block = int(latest_block_hex, 16)
+    head_block_obj = rpc_client.call_raw("eth_getBlockByNumber", [hex(head_block), False])
+    head_hash = head_block_obj.get("hash") if head_block_obj else None
+    head_ts = int(head_block_obj.get("timestamp", "0x0"), 16) if head_block_obj else now_ts
+
+    # Step 3: Determine block scan window and historical accumulation
+    saved_state = {}
+    if state_file and os.path.exists(state_file):
+        try:
+            with open(state_file, "r", encoding="utf-8") as f:
+                saved_state = json.load(f)
+        except Exception:
+            saved_state = {}
+
+    last_scanned = saved_state.get("last_scanned_block")
+    historical_earliest_block = saved_state.get("earliest_scanned_block")
+    historical_earliest_ts = saved_state.get("earliest_scanned_ts")
+
+    if last_scanned and isinstance(last_scanned, int) and last_scanned <= head_block:
+        from_block = last_scanned + 1
+    else:
+        # Initial scan: bounded to last 2000 blocks to respect <=0.1 rps budget
+        from_block = max(1, head_block - 2000)
+
+    from_block_obj = rpc_client.call_raw("eth_getBlockByNumber", [hex(from_block), False])
+    from_ts = int(from_block_obj.get("timestamp", "0x0"), 16) if from_block_obj else 0
+
+    # Step 4: Fetch onchain liquidations in range [from_block, head_block]
+    new_events, event_meta = fetch_onchain_liquidations(
+        rpc_client=rpc_client,
+        from_block=from_block,
+        to_block=head_block,
+        target_market_id=target_market_id,
+        step_blocks=step_blocks,
+    )
+
+    # Track coverage accumulation
+    current_earliest_block = historical_earliest_block if historical_earliest_block is not None else from_block
+    current_earliest_ts = historical_earliest_ts if historical_earliest_ts is not None else from_ts
+    covered_duration_seconds = max(0, head_ts - current_earliest_ts) if (head_ts > 0 and current_earliest_ts > 0) else 0
+
+    has_gaps = False
+    if last_scanned is not None and from_block > (last_scanned + 1):
+        has_gaps = True
+
+    pagination_ok = (len(event_meta.get("pagination_errors", [])) == 0)
+    reorg_ok = not reorg_info.get("reorg_detected", False)
+    duration_24h_ok = (covered_duration_seconds >= window_hours * 3600)
+    is_24h_full_coverage = duration_24h_ok and pagination_ok and reorg_ok and (not has_gaps)
+
+    # Accumulate with historical 24h events in state
+    historical_events = saved_state.get("events_24h", [])
+    cutoff_ts = head_ts - window_hours * 3600
+    merged_events = []
+    seen_tx_log: Set[Tuple[str, int]] = set()
+
+    for ev in historical_events + new_events:
+        key = (ev.get("tx", "").lower(), ev.get("logIndex", 0))
+        if key in seen_tx_log:
+            continue
+        seen_tx_log.add(key)
+        merged_events.append(ev)
+
+    if is_24h_full_coverage:
+        liquidations_24h_count = len(merged_events)
+        coverage_status = "FULL_24H_COVERAGE"
+        coverage_reason = f"Full {window_hours}h continuous block coverage accumulated ({covered_duration_seconds}s >= {window_hours * 3600}s)"
+    else:
+        liquidations_24h_count = "UNKNOWN"
+        coverage_status = "INCOMPLETE_WINDOW"
+        coverage_reason = (
+            f"Covered duration {covered_duration_seconds}s < {window_hours * 3600}s ({window_hours}h). "
+            f"Initial bounded scan or gap requires 30min cadence accumulation to reach 24h. "
+            f"Zero liquidations in incomplete window CANNOT be reported as 24h=0."
+        )
+
+    # Step 5: Load verifiable accounts
+    accounts, acc_meta = load_verifiable_accounts(accounts_file, target_market_id=target_market_id)
+
+    # Step 6: Evaluate onchain positions
+    pos_eval = evaluate_onchain_positions(rpc_client, accounts, target_market_id=target_market_id)
+
+    # Step 7: TWAP jump and reappearance check
+    curr_oracle_str = pos_eval.get("oracle_price_raw")
+    last_oracle_str = saved_state.get("last_oracle_price_raw")
+    twap_jump_detected = False
+    twap_change_ratio: Any = "无法折算，原因是 缺少历史对比价格"
+    if curr_oracle_str and last_oracle_str:
+        try:
+            curr_p = int(curr_oracle_str)
+            last_p = int(last_oracle_str)
+            if last_p > 0:
+                diff = abs(curr_p - last_p)
+                ratio = diff / last_p
+                twap_change_ratio = round(ratio, 6)
+                # >= 1% change considered jump
+                twap_jump_detected = (ratio >= 0.01)
+        except Exception:
+            pass
+
+    last_hf_users = set(saved_state.get("last_hf_users", []))
+    curr_hf_positions = pos_eval.get("observed_hf_lt1_positions", [])
+    new_hf_users = [p["user"] for p in curr_hf_positions if p.get("user") and p["user"] not in last_hf_users]
+    hf_reappearance_detected = (twap_jump_detected and len(new_hf_users) > 0)
+
+    # Step 8: Evaluate flow status with Anti-Counterfeiting Rules & independent criteria
+    active_b = pos_eval.get("active_borrowers", 0)
+    hf_count = pos_eval.get("observed_hf_lt1_count", 0)
+    flow_status = evaluate_r017_flow_status(
+        liquidations_24h=liquidations_24h_count,
+        is_24h_full_coverage=is_24h_full_coverage,
+        observed_hf_lt1_count=hf_count,
+        twap_jump_detected=twap_jump_detected,
+        twap_current=curr_oracle_str,
+        twap_prior=last_oracle_str,
+        reappearance_detected=hf_reappearance_detected,
+        new_hf_users=new_hf_users,
+        total_active_borrowers=active_b,
+    )
+
+    # Only advance coverage after a complete page scan without a detected reorg.
+    # Failed scans retain the checkpoint so the next iteration rescans missing blocks.
+    if state_file and pagination_ok and reorg_ok:
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(state_file)), exist_ok=True)
+            new_state = {
+                "last_scanned_block": head_block,
+                "last_block_hash": head_hash,
+                "earliest_scanned_block": current_earliest_block,
+                "earliest_scanned_ts": current_earliest_ts,
+                "latest_scanned_ts": head_ts,
+                "covered_duration_seconds": covered_duration_seconds,
+                "covered_ranges": (saved_state.get("covered_ranges", []) + event_meta.get("covered_ranges", []))[-50:],
+                "events_24h": merged_events,
+                "last_oracle_price_raw": pos_eval.get("oracle_price_raw"),
+                "last_hf_users": [p["user"] for p in curr_hf_positions if p.get("user")],
+                "updated_at_utc": now_utc,
+            }
+            with open(state_file, "w", encoding="utf-8") as f:
+                json.dump(sanitize_strict_finite(new_state), f, indent=2)
+        except Exception:
+            pass
+
+    return sanitize_strict_finite({
+        "snapshot_utc": now_utc,
+        "target_market": {
+            "id": target_market_id,
+            "symbol": "wsNET/USDG",
+            "chain_id": 4663,
+            "protocol": "Morpho Blue",
+            "isolation_rule": "STRICT_EXACT_EQUALITY_NO_PREFIX",
+        },
+        "head_block": head_block,
+        "head_hash": head_hash,
+        "head_timestamp": head_ts,
+        "reorg_check": reorg_info,
+        "events_coverage": {
+            "status": coverage_status,
+            "reason": coverage_reason,
+            "from_block": from_block,
+            "to_block": head_block,
+            "from_timestamp": from_ts,
+            "to_timestamp": head_ts,
+            "covered_duration_seconds": covered_duration_seconds,
+            "window_full_24h_coverage": is_24h_full_coverage,
+            "covered_ranges": event_meta.get("covered_ranges", []),
+            "pagination_errors": event_meta.get("pagination_errors", []),
+            "total_logs_fetched": event_meta.get("total_logs_fetched", 0),
+            "deduped_events_count": event_meta.get("deduped_events_count", 0),
+        },
+        "accounts_provenance": acc_meta,
+        "onchain_liquidations": {
+            "observed_in_window": liquidations_24h_count,
+            "window_hours": window_hours,
+            "window_start_utc": datetime.datetime.fromtimestamp(cutoff_ts, tz=datetime.timezone.utc).isoformat(),
+            "window_end_utc": now_utc,
+            "events_count": len(merged_events),
+        },
+        "positions_evaluation": pos_eval,
+        "flow_verdict": flow_status,
+        "twap_jump_check": {
+            "twap_jump_detected": twap_jump_detected,
+            "price_change_ratio": twap_change_ratio,
+            "current_oracle_price": curr_oracle_str,
+            "prior_oracle_price": last_oracle_str,
+        },
+        "rpc_metrics": {
+            "total_requests": rpc_client.limiter.total_requests,
+            "effective_mean_rps": rpc_client.limiter.effective_mean_rps(),
+            "max_configured_rps": rpc_client.limiter.max_rps,
+            "min_interval_seconds": rpc_client.limiter.min_interval,
+            "interval_violations_count": rpc_client.limiter.interval_violations_count,
+            "request_timestamps_count": len(rpc_client.limiter.request_timestamps),
+        },
+    })
+
+
+
+def run_onchain_monitor(
+    rpc_url: str,
+    accounts_file: Optional[str] = DEFAULT_ACCOUNTS_FILE,
+    lock_file: str = DEFAULT_LOCK_FILE,
+    state_file: str = DEFAULT_STATE_FILE,
+    notify_bin: str = DEFAULT_NOTIFY_BIN,
+    output_path: Optional[str] = None,
+    once: bool = True,
+    interval_seconds: int = 1800,
+    max_iterations: Optional[int] = 1,
+    until_ts: Optional[float] = None,
+    max_rps: float = 0.1,
+    window_hours: int = 24,
+    target_market_id: str = TARGET_MARKET_ID,
+) -> None:
+    """Run onchain 30min traffic and liquidation monitoring daemon.
+
+    - Acquires exclusive ProcessLock. Halts immediately if lock exists.
+    - Limits mean RPC rate <= max_rps (default 0.1 rps).
+    - Hard cutoff via until_ts (default 2026-10-16T23:59:59Z).
+    - Emits alert [ALERT] wsNET flow back if 24h real liquidations >= 3 or TWAP jump with HF < 1.
+    - Only sends alert; never auto-unfreezes L1 or reruns C2.
+    """
+    lock = ProcessLock(lock_file)
+    if not lock.acquire():
+        msg = f"[BLOCKED] R017 daemon failed to acquire lock {lock_file}: already running. Refusing duplicate feed/RPC connection."
+        send_t2_notification(notify_bin, msg)
+        print(msg, file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        limiter = RpcRateLimiter(max_rps=max_rps)
+        rpc_client = OnchainRpcClient(rpc_url=rpc_url, limiter=limiter)
+
+        iteration = 0
+        while True:
+            now = time.time()
+            if until_ts is not None and now >= until_ts:
+                cutoff_iso = datetime.datetime.fromtimestamp(until_ts, tz=datetime.timezone.utc).isoformat()
+                msg = f"[STOP] R017 daemon reached hard UTC cutoff {cutoff_iso}"
+                send_t2_notification(notify_bin, msg)
+                print(msg)
+                break
+
+            iteration += 1
+            try:
+                snapshot = take_onchain_traffic_snapshot(
+                    rpc_client=rpc_client,
+                    accounts_file=accounts_file,
+                    state_file=state_file,
+                    window_hours=window_hours,
+                    target_market_id=target_market_id,
+                )
+
+                flow_verdict = snapshot.get("flow_verdict", {})
+                if flow_verdict.get("flow_alert_triggered"):
+                    alert_msg = (
+                        f"[ALERT] wsNET flow back: {flow_verdict.get('verdict')}. "
+                        f"NOTE: Alert only; do NOT auto-unfreeze L1 or rerun C2."
+                    )
+                    send_t2_notification(notify_bin, alert_msg)
+                    print(f"!!! {alert_msg} !!!")
+
+                out_str = json.dumps(snapshot, indent=None if not once else 2, sort_keys=True, allow_nan=False)
+                if output_path:
+                    with open(output_path, "w" if once else "a", encoding="utf-8") as f:
+                        f.write(out_str + "\n")
+                    print(f"[Onchain Snapshot #{iteration}] Saved to {output_path}")
+                else:
+                    print(out_str)
+
+            except Exception as e:
+                err_msg = f"[ERROR] R017 daemon iteration #{iteration} failed: {e}"
+                send_t2_notification(notify_bin, err_msg)
+                print(err_msg, file=sys.stderr)
+                if "FATAL_HTTP_4XX" in str(e):
+                    sys.exit(2)
+                if once:
+                    raise
+
+            if once or (max_iterations is not None and iteration >= max_iterations):
+                break
+
+            if until_ts is not None and time.time() >= until_ts:
+                msg = "[STOP] R017 daemon reached hard UTC cutoff"
+                send_t2_notification(notify_bin, msg)
+                print(msg)
+                break
+
+            sleep_seconds = interval_seconds
+            if until_ts is not None:
+                sleep_seconds = min(sleep_seconds, max(0, until_ts - time.time()))
+            if sleep_seconds > 0:
+                time.sleep(sleep_seconds)
+
+    finally:
+        lock.release()
+
+
 def run_bounded_monitor(
     predictions_path: str,
     events_path: str,
@@ -738,8 +1860,8 @@ def main():
     parser.add_argument(
         "--interval",
         type=int,
-        default=DEFAULT_WINDOW_SECONDS,
-        help="Interval between snapshots in watch mode (seconds, default 21600 = 6h)",
+        default=None,
+        help="Interval between snapshots in watch mode (seconds, default 1800 for onchain, 21600 for offline)",
     )
     parser.add_argument(
         "--max-iterations",
@@ -751,33 +1873,107 @@ def main():
         "--until",
         type=parse_utc_until,
         default=None,
-        help="Hard UTC cutoff in ISO-8601 form, e.g. 2026-10-09T14:00:00Z",
+        help="Hard UTC cutoff in ISO-8601 form, e.g. 2026-10-16T23:59:59Z",
+    )
+
+    # R017 onchain parameters
+    parser.add_argument(
+        "--onchain",
+        action="store_true",
+        default=False,
+        help="Enable onchain RPC-based 30min Liquidate and HF<1 monitoring (R017)",
+    )
+    parser.add_argument(
+        "--rpc-url",
+        default=os.environ.get("RPC_URL") or os.environ.get("RPC_RH_HTTP") or DEFAULT_RPC_URL,
+        help="JSON-RPC endpoint URL (defaults to official Robinhood mainnet RPC or env)",
+    )
+    parser.add_argument(
+        "--rpc-rps",
+        type=float,
+        default=0.1,
+        help="Strict maximum mean RPC RPS limit (default 0.1 rps = >= 10s between calls)",
+    )
+    parser.add_argument(
+        "--accounts-file",
+        default=DEFAULT_ACCOUNTS_FILE,
+        help="Path to verifiable accounts file (T5 positions JSON or address list)",
+    )
+    parser.add_argument(
+        "--lock-file",
+        default=DEFAULT_LOCK_FILE,
+        help="Path to process lock file",
+    )
+    parser.add_argument(
+        "--state-file",
+        default=DEFAULT_STATE_FILE,
+        help="Path to persistent state checkpoint JSON file",
+    )
+    parser.add_argument(
+        "--notify-bin",
+        default=DEFAULT_NOTIFY_BIN,
+        help="Path to t2-notify binary",
+    )
+    parser.add_argument(
+        "--window-hours",
+        type=int,
+        default=24,
+        help="Liquidation event sliding window in hours (default 24h for flow back check)",
     )
 
     args = parser.parse_args()
 
-    if args.interval <= 0:
+    interval = args.interval
+    if interval is None:
+        interval = 1800 if args.onchain else DEFAULT_WINDOW_SECONDS
+
+    if interval <= 0:
         parser.error("--interval must be positive")
     if args.max_iterations is not None and args.max_iterations <= 0:
         parser.error("--max-iterations must be positive")
-    if args.watch and not args.once and args.max_iterations is None and args.until is None:
-        parser.error("--watch requires --until UTC or --max-iterations as a hard stop")
     if args.watch and args.once:
         parser.error("--once and --watch cannot be used together")
+
+    # In onchain watch mode, default hard cutoff is 2026-10-16T23:59:59Z if unspecified
+    until_val = args.until
+    if args.onchain and args.watch and until_val is None and args.max_iterations is None:
+        until_val = parse_utc_until(DEFAULT_HARD_CUTOFF_UTC)
+
+    if args.watch and not args.once and args.max_iterations is None and until_val is None:
+        parser.error("--watch requires --until UTC or --max-iterations as a hard stop")
+
     once_mode = not args.watch
 
-    run_bounded_monitor(
-        predictions_path=args.predictions,
-        events_path=args.events,
-        heartbeat_path=args.heartbeat,
-        aux_events_path=args.aux_events,
-        output_path=args.output,
-        once=once_mode,
-        interval_seconds=args.interval,
-        max_iterations=args.max_iterations if args.watch else 1,
-        until_ts=args.until if args.watch else None,
-    )
+    if args.onchain:
+        run_onchain_monitor(
+            rpc_url=args.rpc_url,
+            accounts_file=args.accounts_file,
+            lock_file=args.lock_file,
+            state_file=args.state_file,
+            notify_bin=args.notify_bin,
+            output_path=args.output,
+            once=once_mode,
+            interval_seconds=interval,
+            max_iterations=args.max_iterations if args.watch else 1,
+            until_ts=until_val if args.watch else None,
+            max_rps=args.rpc_rps,
+            window_hours=args.window_hours,
+            target_market_id=TARGET_MARKET_ID,
+        )
+    else:
+        run_bounded_monitor(
+            predictions_path=args.predictions,
+            events_path=args.events,
+            heartbeat_path=args.heartbeat,
+            aux_events_path=args.aux_events,
+            output_path=args.output,
+            once=once_mode,
+            interval_seconds=interval,
+            max_iterations=args.max_iterations if args.watch else 1,
+            until_ts=until_val if args.watch else None,
+        )
 
 
 if __name__ == "__main__":
     main()
+

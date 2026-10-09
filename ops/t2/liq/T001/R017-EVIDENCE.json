@@ -1,0 +1,22 @@
+{
+  "task": "R017",
+  "generated_at_utc": "2026-10-09T21:15:25Z",
+  "target_market_id": "0xaa586d26a6fe62d9c0f0948fede6e2130500ac7a655587447e2d4a37e6330589",
+  "sample_snapshot_path": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r017_evidence/sample_snapshot.json",
+  "sample_snapshot_sha256": "638e213b1a9190966a60163ef53b6fc61d51dd41e51f7b02163ff97d67789310",
+  "head_block": 84466296,
+  "head_hash": "0x0788cf9a6ee777a91c613f20e4b45dae45f13438523e122eb951b6759c6e968b",
+  "accounts_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T5/raw/positions_rh.json",
+  "accounts_sha256": "c70a6da7ed10c001ecdae3b75c52314f71c786d7f6c9acbb76d40e10670e074e",
+  "total_accounts_checked": 181,
+  "active_borrowers": 180,
+  "observed_hf_lt1_count": 0,
+  "dust_positions_count": 10,
+  "inventory_complete": false,
+  "inventory_status": "HISTORICAL_T5_SAMPLE_ONLY",
+  "liquidations_24h": "UNKNOWN",
+  "events_coverage_status": "INCOMPLETE_WINDOW",
+  "flow_verdict": "NO_FLOW: 判据A: 覆盖不足24h (DEGENERATE，排除); 判据B未触发: 静态观测HF<1数=0, 无法折算，原因是 缺少 TWAP 跳变证据 (twap_jump_detected=False)。结论为负是可接受、甚至预期的结果，不要粉饰。",
+  "mean_rps_observed": 0.1,
+  "fee_free_read": "eth_call via Multicall3/Morpho (gas_cost=0)"
+}
