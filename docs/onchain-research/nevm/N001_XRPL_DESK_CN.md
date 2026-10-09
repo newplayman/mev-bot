@@ -89,11 +89,11 @@
 ## 五、公开的套利与 MEV 统计
 
 1. **学术研究文献**：
-   - *Flash Boys in the Computer Age: High-Frequency Trading on Decentralized Exchanges*（arXiv:2106.16158，Daian, Zhou et al.）：详细分析了早期 XRPL 订单簿中的循环套利（Cyclic Arbitrage）。论文记录了在未引入 AMM 前，高频机器人通过跨货币 Payment 寻找路径中由于订单挂单错配产生的环路价差，在同笔交易中完成兑换。
+   - *Jack The Rippler: Arbitrage on the Decentralized Exchange of the XRP Ledger*（arXiv:2106.16158，作者 Gaspard Peduzzi, Jason James, Jiahua Xu, 2021）：详细分析了早期 XRPL 原生限价订单簿（CLOB）中的循环套利（Cyclic Arbitrage）。论文记录了在未引入 AMM 前，套利机器人通过跨货币 Payment 寻找订单挂单错配产生的环路价差，在同笔交易中完成兑换。佐证 URL：[https://arxiv.org/abs/2106.16158](https://arxiv.org/abs/2106.16158)
 2. **XLS-30d 官方规范与经济模型**：
-   - XLS-30d 白皮书阐明：AMM 价格与 CLOB/外部市场价差会被套利者立即填平；为了减小 MEV 对 LP 的无常损失，协议特设 `AMMBid` 拍卖槽位（Auction Slot），允许套利者缴纳竞拍费用以换取短期低费率，从而将套利价值留在池内。
-3. **社区/论坛次级来源（标注为二手）**：
-   - XRPL 社区技术讨论（XRP Ledger Developer Forum / GitHub Discussions）：多数套利交易以 `Account == Destination` 的跨货币路径支付出现；失败交易则产生大量的 `tecPATH_PARTIAL`（部分路径流动性不足）或 `tecPATH_DRY`（完全无可用流动性），这些交易仍需支付网络基础手续费。
+   - XLS-30d 官方 AMM 规范与讨论：AMM 价格与 CLOB/外部市场价差会被套利者立即填平；为了减小 MEV 对 LP 的无常损失，协议特设 `AMMBid` 拍卖槽位（Auction Slot），允许套利者缴纳竞拍费用以换取短期低费率，从而将套利价值留在池内。官方文档与规范 URL：[https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers](https://xrpl.org/docs/concepts/tokens/decentralized-exchange/automated-market-makers) 与 [XLS-30d Discussion](https://github.com/XRPLF/XRPL-Standards/discussions/67)
+3. **社区/论坛次级来源（标注为 UNKNOWN / 缺乏审计证据）**：
+   - 社区关于跨货币自循环套利频率及 tecPATH 失败率的讨论：状态为 **UNKNOWN**。虽然开发者论坛与讨论区提及多数套利尝试以 `Account == Destination` 的跨货币路径支付出现且失败交易产生 `tecPATH_PARTIAL` / `tecPATH_DRY`，但社区非正式讨论缺乏经过核验的统计 URL 与复现账本清单，不作为已证实的统计依据。
 
 ---
 
@@ -117,35 +117,49 @@
   ```
 - **返回字段**：
   - `result.ledger.ledger_index`: 账本序列号。
-  - `result.ledger.close_time_human`: 账本时间戳（UTC）。
+  - `result.ledger.close_time`: 账本时间戳（Ripple Epoch 秒数，+946684800 对应 Unix 时间戳）。
+  - `result.ledger.close_time_human`: 账本时间戳字符串（UTC）。
   - `result.ledger.transactions[]`: 交易对象列表。
 
-### 2. 核心字段与提取规则
+### 2. 核心字段与会计/提取规则
 
-| 检测需求 | XRPL 原始字段路径 | 说明与判断规则 |
+| 检测需求 | XRPL 原始字段路径 | 说明与判断规则（遵循 N-002 会计审计口径） |
 |---|---|---|
 | **签名者标识** | `tx.Account` | 发起该交易并支付手续费的签名者账户 |
-| **交易类型** | `tx.TransactionType` | 重点过滤 `Payment`（主要原子套利载体）及 `OfferCreate` |
-| **自循环判定** | `tx.Account == tx.Destination` | 发送方与接收方为同一地址，用于单笔自闭环交易 |
+| **交易类型** | `tx.TransactionType` | 过滤 `Payment`（主要路径支付载体）及 `OfferCreate` 等 |
+| **自循环判定** | `tx.Account == tx.Destination` | 发送方与接收方为同一地址（`is_self_payment`）。**注意**：自循环仅代表可能闭环的形式，并不自动等价于发生套利或套利盈利 |
 | **执行结果** | `tx.metaData.TransactionResult` | 成功为 `tesSUCCESS`；失败统计 `tecPATH_PARTIAL`、`tecPATH_DRY` 等 |
-| **手续费成本** | `tx.Fee` | 手续费（单位 drops，1 XRP = 1,000,000 drops） |
-| **资产与余额变动 (Δ)** | `tx.metaData.AffectedNodes[]` | 遍历节点：<br>1. 若 `LedgerEntryType == "AccountRoot"` 且地址为该账户：计算 `FinalFields.Balance - PreviousFields.Balance + Fee`（扣除手续费即为 XRP 净变化）；<br>2. 若 `LedgerEntryType == "RippleState"` 且涉及该账户：计算相应代币信用额度差值即为 IOU 资产变化。 |
-| **DEX 交换跳数** | `tx.metaData.AffectedNodes` 中类型为 `Offer` 或 `AMM` 的节点数，或 `tx.Paths` 的跳数 | 若消费/变动了 >= 2 个不同的订单簿/AMM 节点，即满足 >= 2 次 DEX 兑换 |
+| **手续费成本** | `tx.Fee` | 手续费（单位 drops，1 XRP = 1,000,000 drops）。**注意**：`Fee` 是交易消耗的显式成本，但 AccountRoot 前后余额差已直接包含手续费扣减 |
+| **原生 XRP 净变动** | `AccountRoot` 节点差值 | **核心会计规则**：直接计算 `FinalFields.Balance - PreviousFields.Balance`。该差值**已经是扣费后的净变动（fee-net）**。原先尝试 `+ Fee` 计算的是扣费前的变动，绝不能将 `+Fee` 计为净收益；Fee 仅作为成本解释项 |
+| **IOU 资产变动** | `RippleState` 节点差值 | **持有方向与限额**：RippleState 的 `Balance` 严格从 `LowLimit` 账户视角记录。若目标账户为 `HighLimit`，资产净变动符号必须**取反**。必须按 `(currency, issuer)` 严格区分资产，CreatedNode/DeletedNode 分别补零；不得将信任线限额（LimitAmount）误计为资产 |
+| **DEX 交换判定** | `tx.metaData.AffectedNodes` 与执行元数据 | **严禁虚构 DEX 调用**：`Offer`/`AMM` 节点数量、`RippleState` 节点数量及 `Paths` 跳数**绝不等于**实际 DEX 调用次数。单笔自循环交易即使包含多个 RippleState 变动，在没有可核实的多次撮合证据前，**不能推定满足 >= 2 次 DEX 兑换**，必须标为 **UNKNOWN / 候选** |
 
-### 3. 实测账本验证证据
+### 3. 实测账本验证证据（基于 N-001 审计抽样核验）
 
-在对历史账本 `107519919`（时间 2026-Oct-08 16:10:02 UTC）的解析实测中：
-- 该账本共 158 笔交易，其中：
-  - `Payment` 达 99 笔，其中 `Account == Destination` 的自循环交易多达 **80 笔**；
-  - 成功执行的自循环交易共 **11 笔**，例如签名者 `rVVaRnktKdWsT7ToPbbnfVuTWGSJAp5i9`（Hash: `2A65889FA627A33CBFE53CE3F6C53704C492BF62DC3F26572FC82BED9BF932E7`），消耗 XDC 并在单笔交易内净增 878,604 drops XRP；
-  - 失败交易（`TransactionResult` 为 `tecPATH_PARTIAL`）共 **75 笔**，全部扣除了基础手续费（如签名者 `rX7oR7Hxg3bVaSJaheFpFnmWu68LaGiSC`，费率 10 drops）。
-- **结论**：所有 N-002 所需字段均完备存在且可精确机械提取。
+根据审计报告 `wt-nevm-n002-xrpl-audit/docs/onchain-research/nevm/N001_XRPL_ACCOUNTING_AUDIT_CN.md` 对历史账本 `107519919`（时间 2026-Oct-08 16:10:02 UTC）的严格核算（解压 SHA256: `7b2cd1a60e5274936afc7cbb7fc7151375d28751cc4ae5313ae0e1933d0c396c`）：
+- 该账本共 158 笔交易，`Payment` 共 99 笔，其中 `Account == Destination` 的自循环交易 80 笔，成功执行（`tesSUCCESS`）的自循环交易共 **11 笔**。
+- 抽样核查其中 3 笔典型自循环交易：
+  1. `2A65889FA627A33CBFE53CE3F6C53704C492BF62DC3F26572FC82BED9BF932E7`（账户 `rVVaRnktKdWsT7ToPbbnfVuTWGSJAp5i9`，Fee: 12 drops）：
+     - XRP Δ = `+878,604 drops`（AccountRoot 原始差值已含 12 drops 手续费，为净变动，不得加回 Fee）；
+     - 但该账户在 `XDC/rL2mB7aK22Fdzvx7Hp277cJcvPNC2V3QeF` 上的资产变动为 **`-923335.0793124`**（净付出/消耗大量 XDC）；
+     - 且其 `AffectedNodes` 中无任何 `Offer` 或 `AMM` 节点，当前元数据无法证明 >= 2 次 DEX 调用；非全资产非负，判定为 **UNKNOWN / 不合格**。
+  2. `3FF3359111A95F99FD2BE30B7F1633A609B900D2B309E575FE1DD65389A051CD`（同账户，Fee: 12 drops）：
+     - XRP Δ = `-12 drops`；XDC Δ = `+923335.0793124`；但 `HBAR/rBWPqhs7YZdUN2CJcZPQTv4qAvqts3nkBw` Δ = **`-5414891.433765`**（净消耗大量 HBAR）；
+     - 4 个 RippleState 变动不等于 4 次 DEX 调用，无 Offer/AMM，>= 2 调用未证；由于单项资产严重负变动，绝不能计为闭环合格套利，判定为 **UNKNOWN / 不合格**。
+  3. `EA8650BF19FCAEE2156E37F5B52C13654E478BA6F02FADE9EBAAAB18E685B8AB`（账户 `r123QZphcAocEj6k9E3biWxcQACNKVHLz`，Fee: 12 drops）：
+     - XRP Δ = `-112 drops`；BEAR(`42454152`)/rBEAR... Δ = `+0.05647085894088377`；
+     - 仅有 1 个 Offer 节点变动，不能证明 >= 2 次 DEX 调用；由于未定义 dust 且净闭环未证，判定为 **UNKNOWN / 不合格**。
+- **审计结论与局限**：
+  - 抽查的 3 笔交易均无法由当前元数据证明至少 2 次 DEX 调用，0 笔可列为严格合格套利。
+  - 此结论并非证明 XRPL 不存在套利，而是本样本证据不足。缺乏证明即为 **UNKNOWN / 候选**。
+  - **纠正过度断言**：删除原报告中关于“所有字段均完备且可精确判定套利”的过度断言。底层字段可机械采集，但在缺乏更丰富账本数据与严格撮合路径证明前，不能武断裁定合格套利。原始数据采集工作应持续进行以获取充分证据。
 
-### 4. 采集 Recipe 与运行局限
+### 4. 采集规划与安全运行边界
 
 - **全量 vs 抽样**：
-  - XRPL 24 小时账本数量约为 22,500 个（每个账本 3.5~4 秒）。
-  - 在保守 <= 0.5 rps 限额下，采集 22,500 个账本需要约 45,000 秒（~12.5 小时），超过 4 小时墙钟上限。
-  - **解决方案**：采用严格记录种子（如 `seed=20261010`）的均匀随机抽样（Uniform Random Sampling），目标抽样率 10%（约 2,250 个账本），既能完整覆盖 24 小时全部时段分布，又完全符合 4 小时墙钟及 <= 0.5 rps 的公共服务器安全限额。
+  - XRPL 24 小时账本数量约为 22,500 个。
+  - 在保守 <= 0.5 rps 限制下，无法在 4 小时内抓取全部 22,500 个账本。
+  - **解决方案**：采用严格冻结的二分查找精确 UTC 窗口（24 小时）并固定随机种子（`seed=20261010`），目标抽取 1,200 个样本账本。
 - **磁盘与内存控制**：
-  - 原始账本响应以 `.json.gz` 格式直接流式持久化到外接盘目录，绝不存放在本地系统盘；每 100 个账本估算压缩体积约 5~10 MB，总抽样数据量 <= 200 MB，远低于 2 GB 单链限制和 20 GB 全线限制。
+  - 原始账本响应以 `.json.gz` 格式流式持久化至外接盘目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xrpl/raw_ledgers`；
+  - 严格限制单链磁盘使用量 <= 2 GB，全线 <= 20 GB；运行截止时间严格受控在启动后 4 小时内。
