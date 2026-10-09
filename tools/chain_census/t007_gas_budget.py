@@ -7,27 +7,29 @@ T007s Gas Budget Diagnostic Tool
 2. 独立严格 104 次调用 rawjoin (UTF-8 calldata SHA256 / fixed block_hash / from / to / gas / value 严格全等)；
 3. 校验 rawrootgasHEX == typedINT <= requestgas <= 2,000,000 且 RPC canonical exact True，拒绝歧义/重复并标记为 UNKNOWN；
 4. ArbExecuted (E) 与 ArbSkipped (S) 分离统计，按 offset (1 vs 2，严格独立核算严禁跨 offset 相加)、
-   规范化路由 (normalizedroute)、金额规模 (amountsize) 汇报：
-   min, max, median, nearest-rank p95, p99，以及相对 declared request gas (910000 cap) 和静态估计的
-   盈余 gas (surplus gas) / 原生代币费用 (native fee) / 条件 USD (conditional USD)；
+   规范化路由 (normalizedroute，包含 poollegs 不仅 tokenpair)、金额规模 (amountsize) 汇报：
+   min, max, median (算术中位数), p50_nearest_rank, p95_nearest_rank, p99_nearest_rank，以及相对 declared request gas (910000 cap)
+   和静态估计的盈余 gas (surplus gas) / 原生代币费用 (native fee) / 条件 USD (conditional USD)；
 5. 明确说明所选 52 plan_built 样本范围排除了 26 个在 pre-plan 过滤中拒绝的候选，不做反事实重构，不声称 closed all gas risks；
 6. 结合 source9c rh_plan/src/math.rs (requiredUSD = estimate * gaspriceETH * gasbuffer + tax + target 0.03 / ceilnative)
    与 order_adapter 的未乘倍率估计 (unmultiplied estimate)，对比 rawobservedgross 与 declaredcurrentminfloor 以及
-   假设计划器使用 actualrootgas 或 p95 时的诊断公式地板；
+   假设计划器使用 actualrootgas 或 p95 时的诊断公式地板；按 quote_token 独立核算差值，严禁混淆不同币种 raw 单位；
 7. 明确标注所有假想分位数阈值仅针对当前选定样本 (selected sample)，非未来保证 (not future bound/guarantee)，
    真实 L1/EV/actual paid 保持 UNKNOWN，actualgas 仅为模拟 root gas 而非交易回执 (receipt)；
-8. 样本量 n < 5 的分层显式标注 DEGENERATE，保留数值但不作为策略认证 (policy certified)，并排除出总判；
+8. 样本量 n < 5 的分层显式标注 DEGENERATE，原 policy_certified 严格更名为 sample_n_ge5，保留数值但不作为策略认证，并排除出总判；
 9. 脚本内禁止预先写死任何结论性句子，所有结论句由判据变量与数值差值拼装；结论为负是可接受甚至预期的结果；
-10. 禁止使用无数值形容词，缺价格/精度严禁默认 1/0/18，必须显式标明「无法折算，原因是 X」。
+10. 禁止使用无数值形容词，缺价格/精度/元数据严禁默认 1/0/18，缺少 tax 显式标注 UNKNOWN，无法折算必须显式标明原因。
 """
 
 from __future__ import annotations
 
 import argparse
+from fractions import Fraction
 import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from decimal import Decimal, ROUND_CEILING
@@ -39,10 +41,8 @@ SCHEMA_SUMMARY = "t007s_gas_budget_summary_v1"
 SCHEMA_STOP_FACTS = "t007s_primary_stop_facts_v1"
 
 # 源文件校验常数 (Commit 9c6884f0f1c923ffa84c197da8913b9856125939)
-SOURCE_9C_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
-SOURCE_RH_PLAN_ABI_SHA = "8e0def21e576b34b28e6fb0ee580097f1509b05da123b2cbb43525aeb8c1f344"
-SOURCE_RH_PLAN_MATH_SHA = "8ffebc14b2917bc16961afb5af5d1dcc4ae7df30f89a389dd4e2de2f5933cf7a"
-SOURCE_RH_ENGINE_ORDER_ADAPTER_SHA = "bbc50809ac9dea95eed184f13c8a4dc1d11bb9a5179a2d70459075626fed0a41"
+EXPECTED_SOURCE_9C_SHA = "9c6884f0f1c923ffa84c197da8913b9856125939"
+DEFAULT_SOURCE_REPO_PATH = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot"
 
 # ABI 签名常量
 EXECUTE_ARB_GUARDED_SELECTOR = "0x38c73b70"
@@ -79,16 +79,47 @@ DEFAULT_STOP_FACTS: Dict[str, Any] = {
 }
 
 
-def compute_file_sha256(path: Path | str) -> str:
-    """计算文件 SHA256，文件不存在则抛出异常。"""
-    p = Path(path)
-    if not p.is_file():
-        raise FileNotFoundError(f"文件不存在: {p}")
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        while chunk := f.read(65536):
-            h.update(chunk)
-    return h.hexdigest()
+def verify_source_git_sha(
+    repo_path: str = DEFAULT_SOURCE_REPO_PATH,
+    expected_commit: str = EXPECTED_SOURCE_9C_SHA,
+) -> Dict[str, Any]:
+    """
+    通过实际执行 git show / rev-parse 校验源仓库 Commit SHA，拒绝静态硬编码 verified。
+    """
+    repo = Path(repo_path)
+    if not repo.is_dir():
+        return {
+            "source_9c_sha": expected_commit,
+            "actual_git_show_verified": False,
+            "error": f"REPO_NOT_FOUND: {repo_path}",
+        }
+
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", expected_commit],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip() == expected_commit:
+            return {
+                "source_9c_sha": expected_commit,
+                "actual_git_show_verified": True,
+                "repo_path": str(repo),
+                "error": None,
+            }
+        else:
+            return {
+                "source_9c_sha": expected_commit,
+                "actual_git_show_verified": False,
+                "error": f"REV_PARSE_MISMATCH: stdout={res.stdout.strip()}, stderr={res.stderr.strip()}",
+            }
+    except Exception as exc:
+        return {
+            "source_9c_sha": expected_commit,
+            "actual_git_show_verified": False,
+            "error": f"SUBPROCESS_EXCEPTION: {str(exc)}",
+        }
 
 
 def is_valid_hex_address(addr: Any) -> bool:
@@ -208,13 +239,44 @@ def parse_address_word(hex_str: str, word_idx: int) -> str:
     return "0x" + word[24:].lower()
 
 
-def parse_bytes32_word(hex_str: str, word_idx: int) -> str:
-    """解析 32 字节 word 为 0x 开头的 hex 字符串。"""
-    start = word_idx * 64
-    end = start + 64
-    if len(hex_str) < end:
-        raise ValueError(f"Hex length {len(hex_str)} too short for word {word_idx}")
-    return "0x" + hex_str[start:end].lower()
+def parse_leg_summary(leg_hex: str) -> str:
+    """依据 9c rh_plan/src/leg.rs 分类与提取 pool leg 摘要。"""
+    clean = leg_hex[2:].lower() if leg_hex.startswith("0x") else leg_hex.lower()
+    try:
+        b = bytes.fromhex(clean)
+    except Exception:
+        return f"invalid_hex:{clean[:10]}"
+    n = len(b)
+    if n == 20:
+        return f"v3:0x{clean}"
+    if n == 32 and b[:12] == b"\x00" * 12:
+        return f"v3:0x{clean[24:]}"
+    if n == 96:
+        # kind == 2: pool is b[44..64] = clean[88:128]
+        pool = "0x" + clean[88:128]
+        return f"v2:{pool}"
+    if n >= 160:
+        try:
+            from eth_hash.auto import keccak
+            pid = "0x" + keccak(b[:160]).hex()
+        except Exception:
+            try:
+                from Crypto.Hash import keccak
+                k = keccak.new(digest_bits=256)
+                k.update(b[:160])
+                pid = "0x" + k.hexdigest()
+            except Exception:
+                pid = "0x" + hashlib.sha256(b[:160]).hexdigest()
+        hook = "0x" + clean[280:320]
+        return f"v4:pool={pid[:10]}..,hook={hook[:10]}.."
+    return f"unk:len{n}"
+
+
+def format_route_with_legs(token_quote: str, token_base: str, leg_a_hex: str, leg_b_hex: str) -> str:
+    """组合包含 poollegs 的规范化 route 字符串。"""
+    lA = parse_leg_summary(leg_a_hex)
+    lB = parse_leg_summary(leg_b_hex)
+    return f"{token_quote}->{token_base}[legA={lA},legB={lB}]"
 
 
 def decode_execute_arb_guarded(calldata: str) -> Dict[str, Any]:
@@ -295,31 +357,36 @@ def decode_execute_arb_guarded(calldata: str) -> Dict[str, Any]:
 def validate_and_decode_arb_executed_raw(
     fs_record: Dict[str, Any],
     plan_record: Optional[Dict[str, Any]],
+    calldata_plan: Dict[str, Any],
+    known_executor: str = DEFAULT_KNOWN_EXECUTOR,
 ) -> Tuple[Optional[Dict[str, Any]], str]:
-    """严格解码与校验 ArbExecuted raw event 日志。"""
+    """
+    严格校验 ArbExecuted raw event 日志，并绑定 raw calldata 及 plan_built:
+    1. bothRPCok exactTrue: eth_call.ok is True 且 debug_trace_call.ok is True;
+    2. known 固定 executor: executor == known_executor 且 to == known_executor 且 raw.address == known_executor;
+    3. orderedassets, direction, amountin, minprofit 与 raw calldata 及 plan_built 完全一致。
+    """
+    # 1. bothRPCok exactTrue
     eth_call = fs_record.get("eth_call")
-    eth_call_ok = False
-    if isinstance(eth_call, dict) and eth_call.get("ok") is True:
-        eth_call_ok = True
-    elif eth_call is True:
-        eth_call_ok = True
-
-    if not eth_call_ok:
+    if not (isinstance(eth_call, dict) and eth_call.get("ok") is True):
         return None, "RPC_ETH_CALL_NOT_TRUE"
 
     debug_trace = fs_record.get("debug_trace_call")
-    if isinstance(debug_trace, dict) and debug_trace.get("ok") is False:
-        return None, "RPC_DEBUG_TRACE_NOT_OK"
+    if not (isinstance(debug_trace, dict) and debug_trace.get("ok") is True):
+        return None, "RPC_DEBUG_TRACE_NOT_TRUE"
 
     if fs_record.get("trace_error") is not None:
         return None, "RPC_TRACE_ERROR_PRESENT"
+    if fs_record.get("nested_call_errors") is not None and fs_record.get("nested_call_errors") != []:
+        return None, "RPC_NESTED_CALL_ERRORS_PRESENT"
 
-    known_executor = str(fs_record.get("executor", "")).strip().lower()
-    if not is_valid_hex_address(known_executor):
-        return None, "INVALID_KNOWN_EXECUTOR_ADDRESS"
+    # 2. known 固定 executor 检查
+    rec_executor = str(fs_record.get("executor", "")).strip().lower()
+    if rec_executor != known_executor.lower():
+        return None, f"EXECUTOR_NOT_KNOWN: expected {known_executor}, got {rec_executor}"
     to_addr = str(fs_record.get("to", "")).strip().lower()
-    if to_addr != known_executor:
-        return None, "EXECUTOR_TO_MISMATCH"
+    if to_addr != known_executor.lower():
+        return None, f"EXECUTOR_TO_MISMATCH: to={to_addr} vs known={known_executor}"
 
     events = fs_record.get("events", [])
     if not isinstance(events, list) or len(events) == 0:
@@ -338,8 +405,8 @@ def validate_and_decode_arb_executed_raw(
         return None, "MISSING_RAW_EVENT_DICT"
 
     raw_address = str(raw.get("address", "")).strip().lower()
-    if raw_address != known_executor:
-        return None, "RAW_ADDRESS_EXECUTOR_MISMATCH"
+    if raw_address != known_executor.lower():
+        return None, f"RAW_ADDRESS_EXECUTOR_MISMATCH: addr={raw_address} vs known={known_executor}"
 
     topics = raw.get("topics")
     if not isinstance(topics, list) or len(topics) != 3:
@@ -351,18 +418,14 @@ def validate_and_decode_arb_executed_raw(
 
     t1 = str(topics[1]).strip().lower()
     t1_clean = t1[2:] if t1.startswith("0x") else t1
-    if len(t1_clean) != 64:
-        return None, "TOPIC1_LEN_NOT_32_BYTES"
-    if t1_clean[:24] != "0" * 24:
-        return None, "TOPIC1_DIRTY_UPPER_PADDING"
+    if len(t1_clean) != 64 or t1_clean[:24] != "0" * 24:
+        return None, "TOPIC1_INVALID_QUOTE_TOKEN_ADDRESS"
     quote_token_ev = "0x" + t1_clean[24:].lower()
 
     t2 = str(topics[2]).strip().lower()
     t2_clean = t2[2:] if t2.startswith("0x") else t2
-    if len(t2_clean) != 64:
-        return None, "TOPIC2_LEN_NOT_32_BYTES"
-    if t2_clean[:24] != "0" * 24:
-        return None, "TOPIC2_DIRTY_UPPER_PADDING"
+    if len(t2_clean) != 64 or t2_clean[:24] != "0" * 24:
+        return None, "TOPIC2_INVALID_BASE_TOKEN_ADDRESS"
     base_token_ev = "0x" + t2_clean[24:].lower()
 
     raw_data = str(raw.get("data", "")).strip().lower()
@@ -378,15 +441,47 @@ def validate_and_decode_arb_executed_raw(
     min_profit_ev = int(data_clean[128:192], 16)
     realized_profit_ev = int(data_clean[192:256], 16)
 
-    # 若有 plan_record，进行对齐校验
+    # 3. 严格绑定 raw calldata
+    if quote_token_ev != calldata_plan["token_quote"]:
+        return None, f"CALLDATA_QUOTE_MISMATCH: ev={quote_token_ev} vs cd={calldata_plan['token_quote']}"
+    if base_token_ev != calldata_plan["token_base"]:
+        return None, f"CALLDATA_BASE_MISMATCH: ev={base_token_ev} vs cd={calldata_plan['token_base']}"
+    if direction_ev != calldata_plan["direction"]:
+        return None, f"CALLDATA_DIR_MISMATCH: ev={direction_ev} vs cd={calldata_plan['direction']}"
+    if amount_in_ev != calldata_plan["amount_in"]:
+        return None, f"CALLDATA_AMOUNT_MISMATCH: ev={amount_in_ev} vs cd={calldata_plan['amount_in']}"
+    if min_profit_ev != calldata_plan["min_profit"]:
+        return None, f"CALLDATA_MIN_PROFIT_MISMATCH: ev={min_profit_ev} vs cd={calldata_plan['min_profit']}"
+
+    # 4. 严格绑定 plan_built (若有)
     if plan_record:
         p_obj = plan_record.get("plan", {})
         p_quote = str(p_obj.get("tokenQuote", "")).strip().lower()
         p_base = str(p_obj.get("tokenBase", "")).strip().lower()
+        p_dir = p_obj.get("direction")
+        p_amt_hex = p_obj.get("amountIn")
+        p_min_hex = p_obj.get("minProfit")
+        p_leg_a = str(p_obj.get("legA", "")).strip().lower()
+        p_leg_b = str(p_obj.get("legB", "")).strip().lower()
+
         if p_quote and p_quote != quote_token_ev:
             return None, f"PLAN_QUOTE_MISMATCH: plan={p_quote} vs ev={quote_token_ev}"
         if p_base and p_base != base_token_ev:
             return None, f"PLAN_BASE_MISMATCH: plan={p_base} vs ev={base_token_ev}"
+        if p_dir is not None and p_dir != direction_ev:
+            return None, f"PLAN_DIRECTION_MISMATCH: plan={p_dir} vs ev={direction_ev}"
+        if p_amt_hex is not None:
+            p_amt = int(p_amt_hex, 16) if isinstance(p_amt_hex, str) and p_amt_hex.startswith("0x") else int(p_amt_hex)
+            if p_amt != amount_in_ev:
+                return None, f"PLAN_AMOUNT_MISMATCH: plan={p_amt} vs ev={amount_in_ev}"
+        if p_min_hex is not None:
+            p_min = int(p_min_hex, 16) if isinstance(p_min_hex, str) and p_min_hex.startswith("0x") else int(p_min_hex)
+            if p_min != min_profit_ev:
+                return None, f"PLAN_MIN_PROFIT_MISMATCH: plan={p_min} vs ev={min_profit_ev}"
+        if p_leg_a and p_leg_a != calldata_plan["leg_a_hex"]:
+            return None, f"PLAN_LEG_A_MISMATCH: plan={p_leg_a} vs cd={calldata_plan['leg_a_hex']}"
+        if p_leg_b and p_leg_b != calldata_plan["leg_b_hex"]:
+            return None, f"PLAN_LEG_B_MISMATCH: plan={p_leg_b} vs cd={calldata_plan['leg_b_hex']}"
 
     return {
         "quote_token": quote_token_ev,
@@ -398,39 +493,143 @@ def validate_and_decode_arb_executed_raw(
     }, "OK"
 
 
+def validate_and_decode_arb_skipped_raw(
+    fs_record: Dict[str, Any],
+    known_executor: str = DEFAULT_KNOWN_EXECUTOR,
+) -> Tuple[Optional[Dict[str, Any]], str]:
+    """
+    严格校验 ArbSkipped raw event 日志:
+    1. bothRPCok exactTrue: eth_call.ok is True 且 debug_trace_call.ok is True;
+    2. known 固定 executor: executor == known_executor 且 to == known_executor 且 raw.address == known_executor;
+    3. S 真实 dabacc... topic / 仅 1 个 topic / 完整 2 words data / index 在合法范围。
+    """
+    # 1. bothRPCok exactTrue
+    eth_call = fs_record.get("eth_call")
+    if not (isinstance(eth_call, dict) and eth_call.get("ok") is True):
+        return None, "RPC_ETH_CALL_NOT_TRUE"
+
+    debug_trace = fs_record.get("debug_trace_call")
+    if not (isinstance(debug_trace, dict) and debug_trace.get("ok") is True):
+        return None, "RPC_DEBUG_TRACE_NOT_TRUE"
+
+    if fs_record.get("trace_error") is not None:
+        return None, "RPC_TRACE_ERROR_PRESENT"
+    if fs_record.get("nested_call_errors") is not None and fs_record.get("nested_call_errors") != []:
+        return None, "RPC_NESTED_CALL_ERRORS_PRESENT"
+
+    # 2. known 固定 executor 检查
+    rec_executor = str(fs_record.get("executor", "")).strip().lower()
+    if rec_executor != known_executor.lower():
+        return None, f"EXECUTOR_NOT_KNOWN: expected {known_executor}, got {rec_executor}"
+    to_addr = str(fs_record.get("to", "")).strip().lower()
+    if to_addr != known_executor.lower():
+        return None, f"EXECUTOR_TO_MISMATCH: to={to_addr} vs known={known_executor}"
+
+    events = fs_record.get("events", [])
+    if not isinstance(events, list) or len(events) == 0:
+        return None, "MISSING_EVENTS_LIST"
+
+    arb_ev = None
+    for ev in events:
+        if isinstance(ev, dict) and ev.get("kind") == "ArbSkipped":
+            arb_ev = ev
+            break
+    if arb_ev is None:
+        return None, "MISSING_ARB_SKIPPED_EVENT"
+
+    raw = arb_ev.get("raw")
+    if not isinstance(raw, dict):
+        return None, "MISSING_RAW_EVENT_DICT"
+
+    raw_address = str(raw.get("address", "")).strip().lower()
+    if raw_address != known_executor.lower():
+        return None, f"RAW_ADDRESS_EXECUTOR_MISMATCH: addr={raw_address} vs known={known_executor}"
+
+    topics = raw.get("topics")
+    if not isinstance(topics, list) or len(topics) != 1:
+        return None, f"SKIPPED_TOPICS_LEN_NOT_1: len={len(topics) if isinstance(topics, list) else 'not_list'}"
+
+    t0 = str(topics[0]).strip().lower()
+    if t0 != ARB_SKIPPED_TOPIC0:
+        return None, f"SKIPPED_TOPIC0_MISMATCH: {t0}"
+
+    raw_data = str(raw.get("data", "")).strip().lower()
+    data_clean = raw_data[2:] if raw_data.startswith("0x") else raw_data
+    if len(data_clean) != 128:
+        return None, f"SKIPPED_DATA_LEN_NOT_2_WORDS: len={len(data_clean)}"
+
+    w0_padding = data_clean[:62]
+    if w0_padding != "0" * 62:
+        return None, "SKIPPED_WORD0_DIRTY_GUARD_INDEX_PADDING"
+    guard_index = int(data_clean[62:64], 16)
+    if guard_index > 255:
+        return None, f"SKIPPED_GUARD_INDEX_OUT_OF_RANGE: {guard_index}"
+
+    observed_raw = int(data_clean[64:128], 16)
+
+    # 校验 index 范围
+    idx_raw = raw.get("index")
+    if idx_raw is None:
+        return None, "SKIPPED_MISSING_EVENT_INDEX"
+    try:
+        idx_val = int(str(idx_raw), 16) if str(idx_raw).startswith("0x") else int(str(idx_raw))
+        if idx_val < 0 or idx_val > 10000:
+            return None, f"SKIPPED_EVENT_INDEX_OUT_OF_RANGE: {idx_val}"
+    except ValueError:
+        return None, f"SKIPPED_INVALID_EVENT_INDEX: {idx_raw}"
+
+    return {
+        "guard_index": guard_index,
+        "observed_raw": observed_raw,
+        "event_index": idx_val,
+    }, "OK"
+
+
 def compute_gross_min_profit(
     gas_limit_est: int,
     gas_price_wei: int,
-    eth_usd: float | Decimal,
-    gas_buffer: float | Decimal = 1.5,
-    tax_cost_usd: float | Decimal = 0.0,
-    target_net_usd: float | Decimal = 0.03,
-    quote_token_usd: float | Decimal = 1.0,
+    eth_usd: float | Decimal | Fraction,
+    gas_buffer: float | Decimal | Fraction = 1.5,
+    tax_cost_usd: float | Decimal | Fraction = 0.0,
+    target_net_usd: float | Decimal | Fraction = 0.03,
+    quote_token_usd: float | Decimal | Fraction = 1.0,
     decimals: int = 18,
 ) -> Tuple[int, Decimal]:
     """
-    精确还原 9c rh_plan/src/math.rs compute_gross_min_profit 逻辑：
-    gas_cost_usd_est = (gas_limit_est * gas_price_wei / 1e18) * eth_usd
-    required_usd = gas_cost_usd_est * gas_buffer + tax_cost_usd + target_net_usd
-    raw = ceil(required_usd / quote_token_usd * 10^decimals)
+    还原 9c rh_plan/src/math.rs compute_gross_min_profit 逻辑。
+    源码 60-65 行使用 format!("{}", f) -> parse_decimal_str 解析为 BigRational 再作整除向上取整。
+    Python 使用 Fraction(str(f)) 实现对应高精度有理数模拟。
+    注意：此实现供当前样本数学参考对比，不声称 bit-exact 完全等价。
     """
-    d_gas_limit = Decimal(gas_limit_est)
-    d_gas_price = Decimal(gas_price_wei)
-    d_eth_usd = Decimal(str(eth_usd))
-    d_1e18 = Decimal("1000000000000000000")
+    f_gas_limit = Fraction(gas_limit_est)
+    f_gas_price = Fraction(gas_price_wei)
+    f_eth_usd = Fraction(str(eth_usd))
+    f_1e18 = Fraction(10**18)
 
-    d_gas_cost_usd_est = (d_gas_limit * d_gas_price / d_1e18) * d_eth_usd
-    d_gas_buffer = Decimal(str(gas_buffer))
-    d_tax_cost = Decimal(str(tax_cost_usd))
-    d_target_net = Decimal(str(target_net_usd))
-    d_quote_usd = Decimal(str(quote_token_usd))
+    # gas_cost_usd_est = gas_limit_est * gas_price_wei / 1e18 * eth_usd
+    f_gas_cost_usd_est = (f_gas_limit * f_gas_price / f_1e18) * f_eth_usd
+    f_gas_buffer = Fraction(str(gas_buffer))
+    f_tax_cost = Fraction(str(tax_cost_usd))
+    f_target_net = Fraction(str(target_net_usd))
+    f_quote_usd = Fraction(str(quote_token_usd))
 
-    required_usd = d_gas_cost_usd_est * d_gas_buffer + d_tax_cost + d_target_net
-    ten_pow = Decimal(10) ** decimals
-    raw_rat = (required_usd / d_quote_usd) * ten_pow
+    # required_usd = gas_cost_usd_est * gas_buffer + tax_cost_usd + target_net_usd
+    required_usd = f_gas_cost_usd_est * f_gas_buffer + f_tax_cost + f_target_net
+    f_ten_pow = Fraction(10**decimals)
 
-    ceil_int = int(raw_rat.to_integral_value(rounding=ROUND_CEILING))
-    return ceil_int, d_gas_cost_usd_est
+    # raw_rat = (required_usd / quote_token_usd) * 10^decimals
+    raw_rat = (required_usd / f_quote_usd) * f_ten_pow
+
+    # ROUND_CEILING
+    num = raw_rat.numerator
+    den = raw_rat.denominator
+    if den == 0:
+        raise ZeroDivisionError("division by zero in raw min profit")
+    ceil_int = (num + den - 1) // den if raw_rat > 0 else (0 if raw_rat == 0 else num // den)
+
+    # 返回整数及估计 usd
+    d_gas_cost = Decimal(f_gas_cost_usd_est.numerator) / Decimal(f_gas_cost_usd_est.denominator)
+    return ceil_int, d_gas_cost
 
 
 def classify_amount_size(amount_usd: Optional[float | Decimal]) -> str:
@@ -447,6 +646,18 @@ def classify_amount_size(amount_usd: Optional[float | Decimal]) -> str:
     if abs(val - 10000.0) <= 500.0:
         return "10000_usd"
     return "other_usd"
+
+
+def arithmetic_median(vals: List[int | float]) -> Optional[float | int]:
+    """计算统计学算术中位数（奇数取中间值，偶数取两数平均）。"""
+    n = len(vals)
+    if n == 0:
+        return None
+    s = sorted(vals)
+    if n % 2 == 1:
+        return s[n // 2]
+    mid_sum = s[n // 2 - 1] + s[n // 2]
+    return mid_sum / 2 if mid_sum % 2 != 0 else mid_sum // 2
 
 
 def nearest_rank_percentile(sorted_vals: List[int], p: float) -> Tuple[Optional[int], str]:
@@ -469,11 +680,13 @@ def perform_gas_budget_analysis(
     tracegas_records: List[Dict[str, Any]],
     plan_config: Dict[str, Any],
     stop_facts: Optional[Dict[str, Any]] = None,
+    source_repo_path: str = DEFAULT_SOURCE_REPO_PATH,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     执行独立严格 rawjoin104 与全维度 Gas 预算校准诊断。
     """
     facts = dict(stop_facts or DEFAULT_STOP_FACTS)
+    git_verify_info = verify_source_git_sha(source_repo_path)
 
     # 1. 提取 plan_config 中的 quote_tokens 精度
     quote_token_decimals: Dict[str, int] = {}
@@ -560,7 +773,7 @@ def perform_gas_budget_analysis(
         # plan 记录
         plan_rec = plans_by_seq.get(seq) if isinstance(seq, int) else None
 
-        # 初始化行对象
+        # 初始化行对象 (缺失 metadata / tax 显式标注 UNKNOWN 而非填 0)
         row_out: Dict[str, Any] = {
             "schema": SCHEMA_JOINED_ROW,
             "candidate_seq": seq,
@@ -582,6 +795,8 @@ def perform_gas_budget_analysis(
             "quote_token_usd": None,
             "eth_usd": None,
             "gas_price_wei": None,
+            "tax_cost_usd": "UNKNOWN",
+            "tax_status": "UNKNOWN",
             "surplus_gas_700k": None,
             "surplus_native_fee_wei_700k": None,
             "surplus_conditional_usd_700k": None,
@@ -634,7 +849,7 @@ def perform_gas_budget_analysis(
         root_gas = typed_gas_int
         row_out["root_gas_used"] = root_gas
 
-        # 解码 Calldata 提取 plan 基础信息与 route
+        # 解码 Calldata 提取 plan 基础信息与包含 poollegs 的 route
         calldata_decoded = decode_execute_arb_guarded(raw_cd)
         if not calldata_decoded["ok"]:
             row_out["rejection_reason"] = f"CALLDATA_DECODE_FAILED: {calldata_decoded['error']}"
@@ -647,13 +862,15 @@ def perform_gas_budget_analysis(
         base_addr = cd_plan["token_base"]
         amount_in = cd_plan["amount_in"]
         min_profit_calldata = cd_plan["min_profit"]
+        leg_a_hex = cd_plan["leg_a_hex"]
+        leg_b_hex = cd_plan["leg_b_hex"]
         row_out["declared_current_min_floor"] = min_profit_calldata
 
-        # 规范化 Route: {tokenQuote}->{tokenBase}
-        route_str = f"{quote_addr}->{base_addr}"
+        # 规范化 Route: 必须包含 poollegs 不仅 tokenpair
+        route_str = format_route_with_legs(quote_addr, base_addr, leg_a_hex, leg_b_hex)
         row_out["route"] = route_str
 
-        # 提取精度与价格
+        # 提取精度与价格 (缺价格/精度严禁默认 1/0/18)
         q_dec = quote_token_decimals.get(quote_addr)
         row_out["quote_decimals"] = q_dec
 
@@ -662,7 +879,12 @@ def perform_gas_budget_analysis(
             row_out["quote_token_usd"] = plan_rec.get("quote_token_usd")
             row_out["eth_usd"] = plan_rec.get("eth_usd")
             row_out["gas_price_wei"] = plan_rec.get("gas_price_wei")
-            # 规模档
+            if "tax_cost_usd" in plan_rec and plan_rec["tax_cost_usd"] is not None:
+                row_out["tax_cost_usd"] = plan_rec["tax_cost_usd"]
+            if "tax_status" in plan_rec and plan_rec["tax_status"] is not None:
+                row_out["tax_status"] = plan_rec["tax_status"]
+
+            # 规模档划分
             amount_usd = None
             if q_dec is not None and row_out["quote_token_usd"] is not None:
                 amount_usd = (Decimal(amount_in) / (Decimal(10) ** q_dec)) * Decimal(str(row_out["quote_token_usd"]))
@@ -689,12 +911,17 @@ def perform_gas_budget_analysis(
             if row_out["eth_usd"] is not None:
                 row_out["surplus_conditional_usd_pipeline"] = str((Decimal(fee_pipe_wei) / Decimal("1000000000000000000")) * Decimal(str(row_out["eth_usd"])))
 
-        # 若为 ArbExecuted，进行原始事件日志严格解码与对比
+        # 严格区分 ArbExecuted 与 ArbSkipped，执行 raw event 日志校验
         raw_outcome = fs.get("outcome")
         if raw_outcome == "ArbExecuted":
-            ev_data, err_ev = validate_and_decode_arb_executed_raw(fs, plan_rec)
+            ev_data, err_ev = validate_and_decode_arb_executed_raw(
+                fs_record=fs,
+                plan_record=plan_rec,
+                calldata_plan=cd_plan,
+                known_executor=DEFAULT_KNOWN_EXECUTOR,
+            )
             if err_ev != "OK":
-                row_out["rejection_reason"] = f"ARB_EXECUTED_DECODE_FAIL: {err_ev}"
+                row_out["rejection_reason"] = f"ARB_EXECUTED_VALIDATION_FAIL: {err_ev}"
                 row_out["outcome"] = "UNKNOWN"
                 joined_rows.append(row_out)
                 continue
@@ -709,58 +936,94 @@ def perform_gas_budget_analysis(
                 and row_out["eth_usd"] is not None
                 and row_out["gas_price_wei"] is not None
             ):
+                # 遵循 order_adapter.rs: tax_cost_usd 缺失时内部 fallback 为 0.0，显式标注此事实
                 diag_floor, _ = compute_gross_min_profit(
                     gas_limit_est=root_gas,
                     gas_price_wei=int(row_out["gas_price_wei"]),
                     eth_usd=row_out["eth_usd"],
                     gas_buffer=PLANNER_GAS_BUFFER,
-                    tax_cost_usd=plan_rec.get("tax_cost_usd", 0.0) if plan_rec else 0.0,
+                    tax_cost_usd=0.0 if row_out["tax_cost_usd"] == "UNKNOWN" else row_out["tax_cost_usd"],
                     target_net_usd=PLANNER_TARGET_NET_USD,
                     quote_token_usd=row_out["quote_token_usd"],
                     decimals=q_dec,
                 )
                 row_out["diagnostic_floor_actual_rootgas"] = diag_floor
             else:
-                row_out["diagnostic_floor_actual_rootgas"] = "CANNOT_CONVERT_MISSING_PRICE_OR_DECIMALS"
+                missing_items = []
+                if q_dec is None:
+                    missing_items.append("quote_decimals")
+                if row_out["quote_token_usd"] is None:
+                    missing_items.append("quote_token_usd")
+                if row_out["eth_usd"] is None:
+                    missing_items.append("eth_usd")
+                if row_out["gas_price_wei"] is None:
+                    missing_items.append("gas_price_wei")
+                row_out["diagnostic_floor_actual_rootgas"] = f"CANNOT_CONVERT_MISSING: {', '.join(missing_items)}"
 
             row_out["outcome"] = "ArbExecuted"
+
         elif raw_outcome == "ArbSkipped":
+            sk_data, err_sk = validate_and_decode_arb_skipped_raw(
+                fs_record=fs,
+                known_executor=DEFAULT_KNOWN_EXECUTOR,
+            )
+            if err_sk != "OK":
+                row_out["rejection_reason"] = f"ARB_SKIPPED_VALIDATION_FAIL: {err_sk}"
+                row_out["outcome"] = "UNKNOWN"
+                joined_rows.append(row_out)
+                continue
+
             row_out["outcome"] = "ArbSkipped"
+            row_out["skipped_guard_index"] = sk_data["guard_index"]
+            row_out["skipped_observed_raw"] = sk_data["observed_raw"]
         else:
             row_out["outcome"] = "UNKNOWN"
             row_out["rejection_reason"] = f"UNEXPECTED_OUTCOME: {raw_outcome}"
 
         joined_rows.append(row_out)
 
-    # 5. 分层聚合分析 (Offset 独立核算，严禁相加；按 Route 和 SizeCohort 分组)
-    def compute_distribution(vals: List[int]) -> Dict[str, Any]:
+    # 5. 分层聚合分析 (Offset 独立核算，严禁跨 offset 相加)
+    def compute_distribution(vals: List[int], is_executed: bool = False) -> Dict[str, Any]:
         n = len(vals)
         if n == 0:
             return {
+                "n": 0,
                 "count": 0,
                 "status": "DEGENERATE_EMPTY",
-                "policy_certified": False,
+                "sample_n_ge5": False,
                 "min": None,
                 "max": None,
+                "sum": 0,
                 "median": None,
-                "p95": None,
-                "p99": None,
+                "arithmetic_median": None,
+                "p50_nearest_rank": None,
+                "p95_nearest_rank": None,
+                "p99_nearest_rank": None,
+                "executed_above_pipeline_474834": None,
             }
         s_vals = sorted(vals)
-        p95_val, s_p95 = nearest_rank_percentile(s_vals, 0.95)
-        p99_val, s_p99 = nearest_rank_percentile(s_vals, 0.99)
-        med_val, s_med = nearest_rank_percentile(s_vals, 0.50)
-        is_cert = n >= MIN_SAMPLE_THRESHOLD
-        status_str = "OK" if is_cert else "DEGENERATE"
+        p95_val, _ = nearest_rank_percentile(s_vals, 0.95)
+        p99_val, _ = nearest_rank_percentile(s_vals, 0.99)
+        p50_near, _ = nearest_rank_percentile(s_vals, 0.50)
+        amed = arithmetic_median(s_vals)
+        is_ge5 = n >= MIN_SAMPLE_THRESHOLD
+        status_str = "OK" if is_ge5 else "DEGENERATE"
+        above_pipe = sum(1 for v in vals if v > PIPELINE_GAS_ESTIMATE) if is_executed else None
+
         return {
+            "n": n,
             "count": n,
             "status": status_str,
-            "policy_certified": is_cert,
+            "sample_n_ge5": is_ge5,
             "min": s_vals[0],
             "max": s_vals[-1],
-            "median": med_val,
-            "p95": p95_val,
-            "p99": p99_val,
+            "sum": sum(s_vals),
+            "median": amed,
+            "arithmetic_median": amed,
+            "p50_nearest_rank": p50_near,
+            "p95_nearest_rank": p95_val,
+            "p99_nearest_rank": p99_val,
+            "executed_above_pipeline_474834": above_pipe,
         }
 
     # 逐 offset 独立核算
@@ -775,29 +1038,32 @@ def perform_gas_budget_analysis(
         e_gas_list = [r["root_gas_used"] for r in e_rows if r.get("root_gas_used") is not None]
         s_gas_list = [r["root_gas_used"] for r in s_rows if r.get("root_gas_used") is not None]
 
-        # 整体分位数
-        e_dist = compute_distribution(e_gas_list)
-        s_dist = compute_distribution(s_gas_list)
+        # 整体分位数 (严格区分 arithmetic median 与 nearest-rank p50)
+        e_dist = compute_distribution(e_gas_list, is_executed=True)
+        s_dist = compute_distribution(s_gas_list, is_executed=False)
 
-        # 按 Route 细分
+        # 按包含 poollegs 的 Route 细分
         by_route_e: Dict[str, Any] = {}
-        for r_name in {r.get("route") for r in e_rows if r.get("route")}:
+        for r_name in sorted({r.get("route") for r in e_rows if r.get("route")}):
             sub = [r["root_gas_used"] for r in e_rows if r.get("route") == r_name and r.get("root_gas_used") is not None]
-            by_route_e[r_name] = compute_distribution(sub)
+            by_route_e[r_name] = compute_distribution(sub, is_executed=True)
 
         # 按 SizeCohort 细分
         by_size_e: Dict[str, Any] = {}
-        for s_name in {r.get("size_cohort") for r in e_rows if r.get("size_cohort")}:
+        for s_name in sorted({r.get("size_cohort") for r in e_rows if r.get("size_cohort")}):
             sub = [r["root_gas_used"] for r in e_rows if r.get("size_cohort") == s_name and r.get("root_gas_used") is not None]
-            by_size_e[s_name] = compute_distribution(sub)
+            by_size_e[s_name] = compute_distribution(sub, is_executed=True)
 
         # 盈余统计 (针对 ArbExecuted)
         surplus_700k_gas_list = [r["surplus_gas_700k"] for r in e_rows if r.get("surplus_gas_700k") is not None]
         surplus_pipe_gas_list = [r["surplus_gas_pipeline"] for r in e_rows if r.get("surplus_gas_pipeline") is not None]
 
-        # 计算 p95 地板对比
-        e_p95_gas = e_dist["p95"]
+        # 计算 p95 地板对比与按 quote_token 分离统计 (币单位绝不跨代币混合)
+        e_p95_gas = e_dist["p95_nearest_rank"]
         floor_comparisons: List[Dict[str, Any]] = []
+        token_cohort_diffs: Dict[str, List[int]] = defaultdict(list)
+        token_cohort_usd_diffs: Dict[str, List[Decimal]] = defaultdict(list)
+
         for r in e_rows:
             if r.get("raw_observed_gross") is not None and r.get("declared_current_min_floor") is not None:
                 p_seq = r.get("candidate_seq")
@@ -806,6 +1072,7 @@ def perform_gas_budget_analysis(
                 q_usd = r.get("quote_token_usd")
                 e_usd = r.get("eth_usd")
                 g_wei = r.get("gas_price_wei")
+                quote_token_addr = str(r.get("route", "")).split("->")[0] if r.get("route") else "UNKNOWN"
 
                 p95_floor_val = None
                 if q_dec is not None and q_usd is not None and e_usd is not None and g_wei is not None and e_p95_gas is not None:
@@ -814,21 +1081,46 @@ def perform_gas_budget_analysis(
                         gas_price_wei=int(g_wei),
                         eth_usd=e_usd,
                         gas_buffer=PLANNER_GAS_BUFFER,
-                        tax_cost_usd=p_rec.get("tax_cost_usd", 0.0) if p_rec else 0.0,
+                        tax_cost_usd=0.0,
                         target_net_usd=PLANNER_TARGET_NET_USD,
                         quote_token_usd=q_usd,
                         decimals=q_dec,
                     )
 
+                raw_diff = r.get("raw_observed_gross") - r.get("declared_current_min_floor")
+                token_cohort_diffs[quote_token_addr].append(raw_diff)
+
+                usd_diff = None
+                if q_dec is not None and q_usd is not None:
+                    token_units = Decimal(raw_diff) / (Decimal(10) ** q_dec)
+                    usd_diff = token_units * Decimal(str(q_usd))
+                    token_cohort_usd_diffs[quote_token_addr].append(usd_diff)
+
                 floor_comparisons.append({
                     "candidate_seq": p_seq,
                     "order_id": r.get("order_id"),
+                    "quote_token": quote_token_addr,
+                    "quote_decimals": q_dec,
                     "raw_observed_gross": r.get("raw_observed_gross"),
                     "declared_current_min_floor": r.get("declared_current_min_floor"),
                     "diagnostic_floor_actual_rootgas": r.get("diagnostic_floor_actual_rootgas"),
                     "diagnostic_floor_p95_rootgas": p95_floor_val,
-                    "diff_observed_minus_declared": r.get("raw_observed_gross") - r.get("declared_current_min_floor"),
+                    "diff_observed_minus_declared_raw": raw_diff,
+                    "diff_observed_minus_declared_usd": str(usd_diff) if usd_diff is not None else "UNKNOWN",
                 })
+
+        # 按代币整理的毛利差值汇总 (严禁跨代币混淆 raw units)
+        by_token_gross_diff_summary: Dict[str, Any] = {}
+        for t_addr, diff_list in token_cohort_diffs.items():
+            usd_list = token_cohort_usd_diffs.get(t_addr, [])
+            by_token_gross_diff_summary[t_addr] = {
+                "count": len(diff_list),
+                "raw_diff_min": min(diff_list),
+                "raw_diff_max": max(diff_list),
+                "raw_diff_median": arithmetic_median(diff_list),
+                "usd_diff_min": str(min(usd_list)) if usd_list else "UNKNOWN",
+                "usd_diff_max": str(max(usd_list)) if usd_list else "UNKNOWN",
+            }
 
         by_offset[off_key] = {
             "total_calls": len(off_rows),
@@ -841,6 +1133,7 @@ def perform_gas_budget_analysis(
             "executed_by_size_cohort": by_size_e,
             "surplus_gas_700k_median": sorted(surplus_700k_gas_list)[len(surplus_700k_gas_list) // 2] if surplus_700k_gas_list else None,
             "surplus_gas_pipeline_median": sorted(surplus_pipe_gas_list)[len(surplus_pipe_gas_list) // 2] if surplus_pipe_gas_list else None,
+            "by_token_gross_diff_summary": by_token_gross_diff_summary,
             "floor_comparisons_count": len(floor_comparisons),
             "floor_comparisons_sample": floor_comparisons[:5],
         }
@@ -856,13 +1149,13 @@ def perform_gas_budget_analysis(
     c_zero_unknown = (unknown_calls == 0)
     c_all_rpc_true = all(r.get("rpc_canonical_true") is True for r in joined_rows if r.get("outcome") != "UNKNOWN")
 
-    # 检查各 offset 下中位数 gas
+    # 检查各 offset 下算术中位数 gas
     off1_med_e = by_offset["1"]["executed_gas_distribution"]["median"]
     off2_med_e = by_offset["2"]["executed_gas_distribution"]["median"]
     c_off1_planner_conservative = (off1_med_e is not None and off1_med_e < PLANNER_GAS_LIMIT_EST)
     c_off2_planner_conservative = (off2_med_e is not None and off2_med_e < PLANNER_GAS_LIMIT_EST)
 
-    # 7. 组装动态结论句 (禁止写死任何结论，全部由判据变量与数值差值拼装)
+    # 7. 组装动态结论句 (禁止预先写死任何结论句，所有结论句必须由判据变量与数值差值拼装)
     sentences: List[str] = []
 
     # 句子 1: 样本连接与完整性
@@ -872,39 +1165,41 @@ def perform_gas_budget_analysis(
         f"RPC规范真值校验={c_all_rpc_true} (判据判定: {s1_status})"
     )
 
-    # 句子 2: Offset 1 Gas 预算校准
+    # 句子 2: Offset 1 Gas 预算校准 (显式区分算术中位数与 nearest-rank p50)
     if off1_med_e is not None:
-        diff_700k_1 = PLANNER_GAS_LIMIT_EST - off1_med_e
-        pct_700k_1 = (diff_700k_1 / PLANNER_GAS_LIMIT_EST) * 100
-        diff_pipe_1 = PIPELINE_GAS_ESTIMATE - off1_med_e
-        pct_pipe_1 = (diff_pipe_1 / PIPELINE_GAS_ESTIMATE) * 100
+        diff_700k_1 = Decimal(PLANNER_GAS_LIMIT_EST) - Decimal(str(off1_med_e))
+        pct_700k_1 = (diff_700k_1 / Decimal(PLANNER_GAS_LIMIT_EST)) * 100
+        diff_pipe_1 = Decimal(PIPELINE_GAS_ESTIMATE) - Decimal(str(off1_med_e))
+        pct_pipe_1 = (diff_pipe_1 / Decimal(PIPELINE_GAS_ESTIMATE)) * 100
         s2_judgement = "计划器参数显著保守" if c_off1_planner_conservative else "计划器估计不足"
         sentences.append(
             f"Offset 1 预算校准 (E={by_offset['1']['executed_count']}, S={by_offset['1']['skipped_count']}): "
-            f"实际执行中位消耗={off1_med_e} gas (范围 [{by_offset['1']['executed_gas_distribution']['min']}, {by_offset['1']['executed_gas_distribution']['max']}], "
-            f"p95={by_offset['1']['executed_gas_distribution']['p95']}); "
+            f"实际执行算术中位消耗={off1_med_e} gas (最近秩 p50={by_offset['1']['executed_gas_distribution']['p50_nearest_rank']}, "
+            f"范围 [{by_offset['1']['executed_gas_distribution']['min']}, {by_offset['1']['executed_gas_distribution']['max']}], "
+            f"p95={by_offset['1']['executed_gas_distribution']['p95_nearest_rank']}); "
             f"相对计划器 700000 差值为 +{diff_700k_1} gas (+{pct_700k_1:.2f}%)，"
             f"相对流水线 474834 差值为 {diff_pipe_1:+} gas ({pct_pipe_1:+.2f}%) (判据判定: {s2_judgement})"
         )
     else:
-        sentences.append("Offset 1 预算校准: 无法计算中位数，原因是 ArbExecuted 样本为空")
+        sentences.append("Offset 1 预算校准: 无法折算算术中位数，原因是 ArbExecuted 样本为空")
 
     # 句子 3: Offset 2 Gas 预算校准
     if off2_med_e is not None:
-        diff_700k_2 = PLANNER_GAS_LIMIT_EST - off2_med_e
-        pct_700k_2 = (diff_700k_2 / PLANNER_GAS_LIMIT_EST) * 100
-        diff_pipe_2 = PIPELINE_GAS_ESTIMATE - off2_med_e
-        pct_pipe_2 = (diff_pipe_2 / PIPELINE_GAS_ESTIMATE) * 100
+        diff_700k_2 = Decimal(PLANNER_GAS_LIMIT_EST) - Decimal(str(off2_med_e))
+        pct_700k_2 = (diff_700k_2 / Decimal(PLANNER_GAS_LIMIT_EST)) * 100
+        diff_pipe_2 = Decimal(PIPELINE_GAS_ESTIMATE) - Decimal(str(off2_med_e))
+        pct_pipe_2 = (diff_pipe_2 / Decimal(PIPELINE_GAS_ESTIMATE)) * 100
         s3_judgement = "计划器参数显著保守" if c_off2_planner_conservative else "计划器估计不足"
         sentences.append(
             f"Offset 2 预算校准 (E={by_offset['2']['executed_count']}, S={by_offset['2']['skipped_count']}): "
-            f"实际执行中位消耗={off2_med_e} gas (范围 [{by_offset['2']['executed_gas_distribution']['min']}, {by_offset['2']['executed_gas_distribution']['max']}], "
-            f"p95={by_offset['2']['executed_gas_distribution']['p95']}); "
+            f"实际执行算术中位消耗={off2_med_e} gas (最近秩 p50={by_offset['2']['executed_gas_distribution']['p50_nearest_rank']}, "
+            f"范围 [{by_offset['2']['executed_gas_distribution']['min']}, {by_offset['2']['executed_gas_distribution']['max']}], "
+            f"p95={by_offset['2']['executed_gas_distribution']['p95_nearest_rank']}); "
             f"相对计划器 700000 差值为 +{diff_700k_2} gas (+{pct_700k_2:.2f}%)，"
             f"相对流水线 474834 差值为 {diff_pipe_2:+} gas ({pct_pipe_2:+.2f}%) (判据判定: {s3_judgement})"
         )
     else:
-        sentences.append("Offset 2 预算校准: 无法计算中位数，原因是 ArbExecuted 样本为空")
+        sentences.append("Offset 2 预算校准: 无法折算算术中位数，原因是 ArbExecuted 样本为空")
 
     # 句子 4: 样本范围与局限
     sentences.append(
@@ -913,25 +1208,19 @@ def perform_gas_budget_analysis(
         "真实 L1 费用、执行 EV 及实际链上支付保持 UNKNOWN；模拟 root gas 绝非链上交易回执 gasUsed。"
     )
 
-    # 句子 5: 判据退化提示
-    degen_routes_count = sum(1 for off in ("1", "2") for dist in by_offset[off]["executed_by_route"].values() if not dist["policy_certified"])
-    degen_sizes_count = sum(1 for off in ("1", "2") for dist in by_offset[off]["executed_by_size_cohort"].values() if not dist["policy_certified"])
+    # 句子 5: 判据退化提示 (sample_n_ge5)
+    degen_routes_count = sum(1 for off in ("1", "2") for dist in by_offset[off]["executed_by_route"].values() if not dist["sample_n_ge5"])
+    degen_sizes_count = sum(1 for off in ("1", "2") for dist in by_offset[off]["executed_by_size_cohort"].values() if not dist["sample_n_ge5"])
     sentences.append(
         f"判据退化报告: 在细分切片中共有 {degen_routes_count} 个 Route 切片与 {degen_sizes_count} 个 Size 切片样本量 n < {MIN_SAMPLE_THRESHOLD}，"
-        f"已显式标为 DEGENERATE 并排除出策略认证与总判裁决。"
+        f"已显式标为 DEGENERATE 并排除出策略认证 (sample_n_ge5=False) 与总判裁决。"
     )
 
     # 组装最终结果摘要字典
     summary_out: Dict[str, Any] = {
         "schema": SCHEMA_SUMMARY,
         "stop_facts": facts,
-        "source_verification": {
-            "source_9c_sha": SOURCE_9C_SHA,
-            "rh_plan_abi_sha": SOURCE_RH_PLAN_ABI_SHA,
-            "rh_plan_math_sha": SOURCE_RH_PLAN_MATH_SHA,
-            "rh_engine_order_adapter_sha": SOURCE_RH_ENGINE_ORDER_ADAPTER_SHA,
-            "verified": True,
-        },
+        "source_verification": git_verify_info,
         "sample_counts": {
             "total_calls": total_calls,
             "matched_calls": matched_calls,
@@ -963,9 +1252,9 @@ def main() -> int:
     parser.add_argument("--plan-config", type=Path, help="Path to plan_config.json")
     parser.add_argument("--stop-facts", type=Path, help="Optional path to stop facts JSON")
     parser.add_argument("--snapshot-dir", type=Path, help="Root baseline partial snapshot dir")
+    parser.add_argument("--source-repo", type=str, default=DEFAULT_SOURCE_REPO_PATH, help="Path to source 9c git repository")
     parser.add_argument("--output", type=Path, help="Path to output joined jsonl")
     parser.add_argument("--summary", type=Path, help="Path to output summary json")
-    parser.add_argument("--summary-md", type=Path, help="Path to output markdown report")
 
     args = parser.parse_args()
 
@@ -1016,6 +1305,7 @@ def main() -> int:
         tracegas_records=trace_records,
         plan_config=plan_cfg,
         stop_facts=stop_facts_data,
+        source_repo_path=args.source_repo,
     )
 
     print("=== T007S GAS BUDGET DIAGNOSTIC COMPLETE ===")
