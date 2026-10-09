@@ -237,8 +237,6 @@ def test_weth_usdg_live_quote_keeps_currency_unknown_and_requires_fresh_slot(mon
         def call(self, to, data, _block):
             self.request_count += 1
             if to == "factory": return "0x" + ("00" * 12) + "55" * 20
-            if data == selector("token0()"): return "0x" + "00" * 12 + "0bd7d308f8e1639fab988df18a8011f41eacad73"
-            if data == selector("token1()"): return "0x" + "00" * 12 + "5fc5360d0400a0fd4f2af552add042d716f1d168"
             if data == "0x3850c7bd": return "0x" + f"{2**96:064x}" + "0" * 64 * 5 + f"{1:064x}"
             raise AssertionError((to, data))
     quote = GasEthQuoteProvider(FakeRpc(), "factory", "0x0bd7d308f8e1639fab988df18a8011f41eacad73",

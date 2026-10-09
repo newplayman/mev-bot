@@ -29,6 +29,8 @@ class TimerConfig:
     expected_owner_address: str | None = None
     simulation_runtime_code: str | None = None
     simulation_state_override: dict[str, Any] | None = None
+    simulation_block_selector: dict[str, Any] | str | None = None
+    simulation_verify_executor_count: bool = True
     expected_executor_addresses: tuple[str, ...] = ()
     simulation_required: bool = False
     simulation_dependency_reason: str | None = None

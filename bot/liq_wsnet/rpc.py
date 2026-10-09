@@ -73,6 +73,9 @@ class ReadOnlyRpc:
         self.gate = gate or SharedRateGate(gate_path, max_rps)
         self.request_count = 0
         self.request_id = 0
+        self.methods: list[str] = []
+        self.responses: list[dict[str, Any]] = []
+        self.trace_path: Path | None = None
 
     def request(self, method: str, params: list[Any]) -> Any:
         if method not in READ_METHODS:
@@ -84,11 +87,22 @@ class ReadOnlyRpc:
         req = Request(self._endpoint, data=payload,
                       headers={"Content-Type": "application/json"}, method="POST")
         self.request_count += 1
+        self.methods.append(method)
         try:
             with self.opener(req, timeout=self.timeout_s) as response:
                 body = json.loads(response.read())
         except Exception as exc:
+            record = {"method": method, "transport_error": type(exc).__name__}
+            self.responses.append(record)
+            if self.trace_path:
+                with self.trace_path.open("a", encoding="utf-8") as trace:
+                    trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
             raise RpcError(f"{method} transport failed ({type(exc).__name__})") from None
+        record = {"method": method, "response": body}
+        self.responses.append(record)
+        if self.trace_path:
+            with self.trace_path.open("a", encoding="utf-8") as trace:
+                trace.write(json.dumps(record, sort_keys=True) + "\n"); trace.flush(); os.fsync(trace.fileno())
         if not isinstance(body, dict) or body.get("id") != self.request_id:
             raise RpcError(f"{method} response id/schema mismatch")
         if body.get("error"):

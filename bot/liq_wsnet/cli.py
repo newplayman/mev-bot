@@ -260,7 +260,9 @@ def process_attempt(event: dict[str, Any], plan: dict[str, Any], call_spec: dict
     if simulator is not None:
         result = simulator.call({"from": signer.address, "to": intent["to"],
                                  "gas": hex(intent["gas_limit"]), "value": "0x0",
-                                 "data": calldata}, state_override=config.simulation_state_override)
+                                 "data": calldata},
+                                block=config.simulation_block_selector or "latest",
+                                state_override=config.simulation_state_override)
         record.update({"simulation_result": result["status"], "rpc_result": result,
                        "simulation_from": signer.address, "call_count": 1})
         if state_path is not None:

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Run only after the user/operator has placed this package and selected a local
 # predictions.jsonl source on the Ohio host. No remote action is performed here.
-OBS_DIR="${LIQ_OBSERVE_DIR:-/opt/liq-wsnet-observation}"
+OBS_DIR="${LIQ_OBSERVE_DIR:-/home/ubuntu/ohio_research/liq-l1-T001-final/data}"
 PREDICTIONS="${LIQ_PREDICTIONS:-${OBS_DIR}/predictions.jsonl}"
 SHADOW_EVENTS="${LIQ_SHADOW_EVENTS:-${OBS_DIR}/events.jsonl}"
 SOURCE_HB="${LIQ_SOURCE_HEARTBEAT:-${OBS_DIR}/heartbeat.json}"
@@ -19,6 +19,12 @@ if [[ "${LIQ_ENABLE_ETH_CALL:-0}" == "1" ]]; then
   CALL_ARGS+=(--runtime-artifact "${LIQ_RUNTIME_ARTIFACT}")
 fi
 mkdir -p "${OBS_DIR}"
+[[ -f "${PREDICTIONS}" ]] || { echo "fresh prediction input missing" >&2; exit 2; }
+[[ -f "${SHADOW_EVENTS}" ]] || : > "${SHADOW_EVENTS}"
+PREDICTION_OFFSET="$(wc -c < "${PREDICTIONS}" | tr -d " ")"
+EVENT_OFFSET="$(wc -c < "${SHADOW_EVENTS}" | tr -d " ")"
+RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+python3 -c 'import hashlib,json,os,sys; p,e=sys.argv[1:3]; row={"started_utc":os.environ["RUN_STARTED"],"prediction_offset_bytes":int(os.environ["PREDICTION_OFFSET"]),"event_offset_bytes":int(os.environ["EVENT_OFFSET"]),"prediction_sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"events_sha256":hashlib.sha256(open(e,"rb").read()).hexdigest(),"acceptance_window_seconds":21600,"mode":"ZERO_SEND_REAL_INPUTS"}; f=open(os.path.join(os.environ["OBS_DIR"],"run-start.json"),"x"); json.dump(row,f,sort_keys=True); f.write("\n"); f.close()' "${PREDICTIONS}" "${SHADOW_EVENTS}"
 : "${LIQ_GAS_LIMIT:=1200000}"
 [[ "${LIQ_GAS_LIMIT}" =~ ^[0-9]+$ ]] || { echo "LIQ_GAS_LIMIT must be an integer" >&2; exit 2; }
 LIQ_GAS_CALIBRATION_STATUS="${LIQ_GAS_CALIBRATION_STATUS:-CALIBRATION_PENDING}"
@@ -31,6 +37,8 @@ python3 -m bot.liq_wsnet.adapter \
   --rpc-gate-path "${OBS_DIR}/rpc-rate.lock" \
   --source-heartbeat "${SOURCE_HB}" \
   --source-events "${SHADOW_EVENTS}" \
+  --initial-prediction-offset "${PREDICTION_OFFSET}" \
+  --initial-event-offset "${EVENT_OFFSET}" \
   --quotes "${QUOTES}" \
   --calls "${CALLS}" \
   --events "${OBS_DIR}/adapter-events.jsonl" \
@@ -57,6 +65,7 @@ python3 -m bot.liq_wsnet.cli \
   --poll-seconds 1 \
   --daily-gas-budget-usd 2 \
   --event-limit 3 \
+  --offset "${PREDICTION_OFFSET}" \
   --failure-limit 3 \
   --nonce-accounts "${LIQ_NONCE_ACCOUNTS:-1}" \
   --quote-max-age-seconds 60 \

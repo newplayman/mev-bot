@@ -264,6 +264,8 @@ def main() -> int:
     parser.add_argument("--predictions", type=Path, required=True)
     parser.add_argument("--source-heartbeat", type=Path, required=True)
     parser.add_argument("--source-events", type=Path, required=True)
+    parser.add_argument("--initial-prediction-offset", type=int, default=0)
+    parser.add_argument("--initial-event-offset", type=int, default=0)
     parser.add_argument("--quotes", type=Path)
     parser.add_argument("--rpc-url-env", default="LIQ_READ_RPC_URL")
     parser.add_argument("--rpc-rps", type=float, default=0.3)
@@ -310,6 +312,10 @@ def main() -> int:
                       args.heartbeat_max_age_seconds, args.source_pid,
                       args.intent_lookahead_seconds, args.quote_refresh_seconds,
                       morpho_provider, quote_provider, args.gas_limit, True)
+    if args.initial_prediction_offset < 0 or args.initial_event_offset < 0:
+        parser.error("initial offsets must be nonnegative byte positions")
+    adapter.prediction_offset = args.initial_prediction_offset
+    adapter.event_offset = args.initial_event_offset
     adapter.rpc_setup_error = rpc_error
     adapter.gas_calibration_status = args.gas_calibration_status
     adapter.source_events = args.source_events
