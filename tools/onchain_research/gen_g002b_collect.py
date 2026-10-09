@@ -60,10 +60,46 @@ def _topic_address(topic: str) -> str:
     return "0x" + topic[-40:].lower()
 
 
-def should_split_log_response(alias: str, log_count: int, span_blocks: int) -> bool:
-    """Split at the endpoint-specific evidence threshold; equality is not accepted."""
+def log_response_disposition(alias: str, log_count: int, span_blocks: int) -> str:
+    """Classify endpoint-threshold responses without treating a guard hit as coverage."""
     cap = MAX_SAFE_OFFICIAL_LOGS if alias == "rh_official" else MAX_SAFE_POCKET_LOGS
-    return log_count >= cap and span_blocks > MIN_SPLIT_SPAN
+    if log_count < cap:
+        return "accept"
+    return "split" if span_blocks > MIN_SPLIT_SPAN else "uncovered_at_limit"
+
+
+def coverage_metrics(intervals: Iterable[Tuple[int, int]], start: int, end: int) -> Dict[str, Any]:
+    merged: List[List[int]] = []
+    for a, b in sorted(intervals):
+        if not merged or a > merged[-1][1] + 1:
+            merged.append([a, b])
+        else:
+            merged[-1][1] = max(merged[-1][1], b)
+    covered = sum(max(0, min(b, end) - max(a, start) + 1)
+                  for a, b in merged if b >= start and a <= end)
+    cursor = start
+    prefix = 0
+    for a, b in merged:
+        if b < cursor:
+            continue
+        if a > cursor:
+            break
+        prefix = min(b, end) - start + 1
+        cursor = max(cursor, b + 1)
+        if cursor > end:
+            break
+    gaps = []
+    cursor = start
+    for a, b in merged:
+        if b < start or a > end:
+            continue
+        if a > cursor:
+            gaps.append([cursor, min(a - 1, end)])
+        cursor = max(cursor, b + 1)
+    if cursor <= end:
+        gaps.append([cursor, end])
+    return {"covered_blocks": min(covered, end - start + 1),
+            "contiguous_prefix_blocks": max(0, prefix), "gap_ranges": gaps}
 
 
 def aggregate_transfer_logs(log_sets: Iterable[List[Dict[str, Any]]]) -> Dict[str, Dict[str, int]]:
@@ -345,7 +381,8 @@ class CheckpointScan:
         if not isinstance(logs, list):
             self._append(dict(record_base, endpoint_alias=used, ok=False, leaf_success=False, raw_path=raw, error="non-list result", endpoint_attempts=attempts))
             return
-        if should_split_log_response(used, len(logs), hi - lo + 1):
+        disposition = log_response_disposition(used, len(logs), hi - lo + 1)
+        if disposition == "split":
             self._append(dict(record_base, endpoint_alias=used, ok=True, leaf_success=False, split=True, log_count=len(logs), raw_path=raw, endpoint_attempts=attempts))
             mid = (lo + hi) // 2
             self.fetch(used, lo, mid)
@@ -353,6 +390,15 @@ class CheckpointScan:
             with self.lock:
                 self.counts["range_attempts"] += 1
                 self.counts["rpc_http_attempts"] += sum(len(x.get("http_attempts", [])) for x in attempts)
+            return
+        if disposition == "uncovered_at_limit":
+            self._append(dict(record_base, endpoint_alias=used, ok=True, leaf_success=False,
+                              split=False, log_count=len(logs), raw_path=raw,
+                              error="response at guard limit at minimum span", endpoint_attempts=attempts))
+            with self.lock:
+                self.counts["range_attempts"] += 1
+                self.counts["rpc_http_attempts"] += sum(len(x.get("http_attempts", [])) for x in attempts)
+                self.counts["failures"] += 1
             return
         rec = dict(record_base, endpoint_alias=used, ok=True, leaf_success=True, log_count=len(logs), raw_path=raw, endpoint_attempts=attempts)
         self._append(rec)
@@ -391,33 +437,9 @@ class CheckpointScan:
         threads = [threading.Thread(target=runner, args=(a,), daemon=False) for a in ("rh_pocket", "rh_official")]
         for thread in threads: thread.start()
         for thread in threads: thread.join()
-        covered_blocks = 0
-        ints = sorted(self.covered)
-        merged = []
-        for a, b in ints:
-            if not merged or a > merged[-1][1] + 1:
-                merged.append([a, b])
-            else:
-                merged[-1][1] = max(merged[-1][1], b)
-        covered_blocks = sum(max(0, min(b, end) - max(a, start) + 1) for a, b in merged if b >= start and a <= end)
-        contiguous_prefix = 0
-        cursor = start
-        for a, b in merged:
-            if b < cursor: continue
-            if a > cursor: break
-            contiguous_prefix = min(b, end) - start + 1
-            cursor = max(cursor, b + 1)
-            if cursor > end: break
-        gaps = []
-        cursor = start
-        for a, b in merged:
-            if b < start or a > end: continue
-            if a > cursor: gaps.append([cursor, min(a - 1, end)])
-            cursor = max(cursor, b + 1)
-        if cursor <= end: gaps.append([cursor, end])
+        coverage = coverage_metrics(self.covered, start, end)
         return {"start_block": start, "head_block": end, "total_blocks": end - start + 1,
-                "covered_blocks": min(covered_blocks, end - start + 1), "contiguous_prefix_blocks": max(0, contiguous_prefix),
-                "gap_ranges": gaps, "base_chunks": len(bases),
+                **coverage, "base_chunks": len(bases),
                 "completed_this_run": len(todo), **self.counts,
                 "elapsed_s": round(time.monotonic() - self.started, 1)}
 

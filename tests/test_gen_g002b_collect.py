@@ -1,8 +1,9 @@
 from tools.onchain_research.gen_g002b_collect import (
     TRANSFER_TOPIC,
     aggregate_transfer_logs,
+    coverage_metrics,
     _topic_address,
-    should_split_log_response,
+    log_response_disposition,
 )
 
 TOKEN = "0x1111111111111111111111111111111111111111"
@@ -66,15 +67,22 @@ def test_topic_address_rejects_malformed_topic():
 def test_endpoint_split_guards_match_verified_result_boundaries():
     # Pocket corpus showed exact parent/child log-key equality through 32767;
     # equality therefore still splits until a strictly smaller response is observed.
-    assert not should_split_log_response("rh_pocket", 32766, 2000)
-    assert should_split_log_response("rh_pocket", 32767, 2000)
+    assert log_response_disposition("rh_pocket", 32766, 2000) == "accept"
+    assert log_response_disposition("rh_pocket", 32767, 2000) == "split"
     # Official endpoint retains its separate conservative guard.
-    assert not should_split_log_response("rh_official", 8999, 2000)
-    assert should_split_log_response("rh_official", 9000, 2000)
-    # At the irreducible minimum span, preserve the leaf and expose any limit
-    # problem through RPC errors/raw evidence rather than recursing forever.
+    assert log_response_disposition("rh_official", 8999, 2000) == "accept"
+    assert log_response_disposition("rh_official", 9000, 2000) == "split"
+    # At the irreducible minimum span, a threshold response is explicitly
+    # uncovered rather than accepted or recursively split forever.
     from tools.onchain_research.gen_g002b_collect import MIN_SPLIT_SPAN
-    assert not should_split_log_response("rh_pocket", 32767, MIN_SPLIT_SPAN)
+    assert log_response_disposition("rh_pocket", 32767, MIN_SPLIT_SPAN) == "uncovered_at_limit"
+    # Because the capped minimum-span range never enters the covered interval set,
+    # the reported full-window coverage retains the exact gap.
+    assert coverage_metrics([(1, 63), (128, 200)], 1, 200) == {
+        "covered_blocks": 136,
+        "contiguous_prefix_blocks": 63,
+        "gap_ranges": [[64, 127]],
+    }
 
 
 def test_resume_uses_frozen_window_and_rejects_scope_drift():
