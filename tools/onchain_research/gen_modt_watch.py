@@ -314,6 +314,7 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
     state_path, sample_path, alert_path = data_dir / "state.json", data_dir / "samples.jsonl", data_dir / "alerts.jsonl"
     prior_state = json.loads(state_path.read_text()) if state_path.exists() else {}
     heartbeat_path = data_dir / "heartbeat.json"
+    # heartbeat.json is replaced at cycle end; a prior run's file stays visible while this cycle runs.
     heartbeat = {"cycle_start_utc": utc_now(), "cycle_end_utc": None, "last_success_utc": prior_state.get("last_success_utc"), "errors": [], "next_poll_utc": None}
     append_jsonl(data_dir / "watch.log.jsonl", {"event": "cycle_start", "ts_utc": heartbeat["cycle_start_utc"]})
     chains: dict[int, RpcClient] = {}
@@ -406,7 +407,15 @@ def run_cycle(manifest: dict[str, Any], data_dir: Path, pacer: GlobalPacer,
     state_path.write_text(json.dumps(new_state, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     heartbeat["cycle_end_utc"] = utc_now()
     heartbeat["cycle_elapsed_s"] = round(time.monotonic() - cycle_monotonic_start, 3)
-    heartbeat["next_poll_utc"] = (datetime.now(timezone.utc) + timedelta(seconds=interval_s)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    cycle_start_utc = datetime.fromisoformat(heartbeat["cycle_start_utc"].replace("Z", "+00:00"))
+    cycle_end_utc = datetime.fromisoformat(heartbeat["cycle_end_utc"].replace("Z", "+00:00"))
+    scheduled_next_poll = cycle_start_utc + timedelta(seconds=interval_s)
+    if scheduled_next_poll <= cycle_end_utc:
+        heartbeat["next_poll_utc"] = heartbeat["cycle_end_utc"]
+        heartbeat["next_poll_mode"] = "immediate_cycle_overrun"
+    else:
+        heartbeat["next_poll_utc"] = scheduled_next_poll.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        heartbeat["next_poll_mode"] = "cycle_start_plus_interval"
     heartbeat["last_success_utc"] = new_state.get("last_success_utc")
     heartbeat["coverage"] = {"oracles": len(samples), "complete": sum(1 for s in samples if s["complete"]),
                               "errors": sum(len(s["errors"]) for s in samples), "alerts": alerts_n,

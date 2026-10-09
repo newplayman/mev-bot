@@ -150,6 +150,28 @@ class GenModtWatchTests(unittest.TestCase):
         self.assertEqual(result["alerts"], 0)
         self.assertEqual(calls, [])
 
+    def test_next_poll_matches_cycle_start_schedule_and_reports_overrun(self):
+        normal_root = fresh_dir()
+        FakeClient.data = fake_data(primary_price=1000, backup_price=1000)
+        with mock.patch.object(watch, "utc_now", side_effect=[
+                "2026-10-09T10:00:00.000Z", "2026-10-09T10:00:20.000Z",
+                "2026-10-09T10:00:20.010Z",
+                "2026-10-09T10:01:00.000Z"]):
+            normal = watch.run_cycle(one_manifest(), normal_root, watch.GlobalPacer(interval=0),
+                                      FakeClient, lambda msg: (False, "unexpected"), interval_s=300)
+        self.assertEqual(normal["heartbeat"]["next_poll_utc"], "2026-10-09T10:05:00.000Z")
+        self.assertEqual(normal["heartbeat"]["next_poll_mode"], "cycle_start_plus_interval")
+
+        overrun_root = fresh_dir()
+        with mock.patch.object(watch, "utc_now", side_effect=[
+                "2026-10-09T10:00:00.000Z", "2026-10-09T10:04:20.000Z",
+                "2026-10-09T10:04:20.010Z",
+                "2026-10-09T10:07:00.000Z"]):
+            overrun = watch.run_cycle(one_manifest(), overrun_root, watch.GlobalPacer(interval=0),
+                                       FakeClient, lambda msg: (False, "unexpected"), interval_s=300)
+        self.assertEqual(overrun["heartbeat"]["next_poll_utc"], "2026-10-09T10:07:00.000Z")
+        self.assertEqual(overrun["heartbeat"]["next_poll_mode"], "immediate_cycle_overrun")
+
     def test_initial_challenge_and_restart_baseline_survives_failed_sample(self):
         root = fresh_dir()
         alerts = []
