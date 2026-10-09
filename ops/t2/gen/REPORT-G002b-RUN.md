@@ -14,3 +14,6 @@
 - 正式冻结window为2026-10-02T11:05:38Z至10-09T11:05:38Z，块78181879..84107863（5925985含首尾）；预计约4小时，初期吞吐变化待持续测。
 - 初版仅成功RPC原响应完整，失败只sanitized error；三级正修freeze恢复/OS锁/union coverage/错误原文及SQLite流式账，旧版本raw缺陷将保留标注。
 - 修正collector623def16已二级2抽测通过、合入e0c00657；同冻结hash恢复，新raw已保留RPC -32000及HTTP429原文。analyzer793c38ec待完善与验收。
+- 11:52Z更新：二级逐1254个Morpho原响应核union5925985全窗无缺口、61事件/48tx/18caller；不等于18独立操作者或净利。
+- 已验收Pocket guard优化557d119c/00ae046c与7实际tests；32767边界仍split，最小span触上限明确留gap，官方9000不变。
+- 同冻结窗恢复Transfer PID98853，前后window/tokens SHA不变、raw保留；日界PID98457正读取真实headers，既有缓存继续。
