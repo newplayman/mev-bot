@@ -17,3 +17,4 @@
 | 2026-10-09T11:03:30Z | t2-gen | [DONE] G001心跳小修19b91065生效，现PID84700；真实周期43/42完整，next_poll按start+300s，REPORT-G001.md。G002b继续数小时覆盖采集，见REPORT-G002b-RUN.md。 |
 | 2026-10-09T11:07:00Z | t2-gen | [ESCALATE] G002b正式7日8资产只读采集PID86140运行，38000块/171039logs已二级抽样验证；预计约4h，原目标仍进行中。REPORT-G002b-RUN.md。 |
 | 2026-10-09T11:16:38Z | t2-gen | [DONE] HANDOFF自包含已写：G006完成、G001 PID84700；G002b PID86658约1.81%采集，未完成，三级继续推进；新二级依HANDOFF_CN.md接续验收。 |
+| 2026-10-09T11:18:58Z | t2-gen | [DONE] 一级09:23Z执行通知对账：G001完成、G003/4交付、G005最新指令收尾；G002b继续，PID86658/87112存活、126500块覆盖，避免重复派发。REPORT-T002-DISPATCH-RECONCILE.md。 |

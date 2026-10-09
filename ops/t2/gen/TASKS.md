@@ -3,13 +3,13 @@
 | ID | 内容 | 执行器 | 理由/升级证据 | 分支 | 状态 |
 |---|---|---|---|---|---|
 | G-001 | MODT 实例/机制核实与只读监视器；验收后后台启动 | codex gpt-6-luna high | agy两次未达要求：40分钟交付不全、第二次Remote end closed明确错误；G001/ATTEMPT1_CN.md及ATTEMPT2_CN.md；按完整协议强制high | gen/g001-modt | 02c1829a验收合入64df25b0；43实例/93 UNKNOWN；8测试与二级2抽测通过，nohup首周期通过；小修19b91065后PID84700运行中 |
-| G-002 | RH 7日非swap净流入及机制 | agy gemini-3.8-flash-medium | 第一次bbdeeba1抽查未通过：选最大USDG收款者称净利/固定ETH价/样本榜补位；同级修正 | gen/g002-money-fix | 两次agy失败升Luna medium；禁删事故停止代码，仅文档24aab917合入fda175b9；全链Top20未完成，REPORT-G002.md |
+| G-002 | RH 7日非swap净流入及机制 | codex gpt-6-luna medium | 第一次bbdeeba1抽查未通过：选最大USDG收款者称净利/固定ETH价/样本榜补位；同级修正 | gen/g002-money-fix | 两次agy失败升Luna medium；禁删事故停止代码，仅文档24aab917合入fda175b9；全链Top20未完成，REPORT-G002.md |
 | G-003 | 有偿公开函数及股票开盘价差 | agy gemini-3.8-flash-medium | 初稿退回后同级修正7ac355e0，通过2项实际抽测；判定证据不足 | gen/g003-bounty-fix | 完成并合入；REPORT-G003.md；3函数/1feed，非穷尽；原始及抽测输出gen/g003/fix1 |
 | G-004 | 全API链长期不健康仓位 | agy gemini-3.8-flash-medium | 同级8df5094a修正，2项抽测实际通过；二级文档修正3611da7c，结论证据不足 | gen/g004-unhealthy-fix | 完成合入；REPORT-G004.md；13/14链文件快照，连续HF/多场所退出UNKNOWN |
-| G-005 | RH30日新池错误定价 | agy gemini-3.8-flash-medium | 第一次b18ce688抽查未通过：3窗口/Census当30日证伪、初始化零流动性当无机会、断言全局0套利；同级修正 | gen/g005-newpools-fix | bf57502c矛盾/硬编码再次退回；Luna medium只读审计4cbb85c0合入7b27b01b；30天统计未完成，REPORT-G005.md |
+| G-005 | RH30日新池错误定价 | agy gemini-3.8-flash-medium | 第一次b18ce688抽查未通过：3窗口/Census当30日证伪、初始化零流动性当无机会、断言全局0套利；同级修正 | gen/g005-newpools-fix | bf57502c矛盾/硬编码再次退回；Luna medium只读审计4cbb85c0合入7b27b01b；按最新INBOX证据不足收尾，不再投入；原30天统计未完成，REPORT-G005.md |
 | R-G02 | RH公共HTTP共享池与能力验证 | codex gpt-6-luna high | agy两次：c53367ee验收失败、修正Remote end closed明确错误；RG02/REVIEW1_CN.md及ATTEMPT2_CN.md；按完整协议high | gen/rg02-rpc-pool-fix | f5871ad0技术验收合入d1d616e3；二级2抽测通过；禁删事故ESCALATE，REPORT-RG02.md |
 | G-006 | ETH三MODT偏离加急核实/新增清算/挑战流程 | codex gpt-6-luna medium | 用户明文加急指定；e9e94bc3真实RPC/源码/历史及SHA抽查完成 | gen/g006-modt-eth | 初稿及56dede8f followup合入47f92f26；R-G03低成本预案收尾；第三实现verified均值分母，阈值2/2/5%，REPORT-G006.md |
 
 更新10:50Z：G006 followup56dede8f已合入47f92f26并R-G03收尾；R-G02 f5871ad0技术合入d1d616e3，禁删事故ESCALATE。G002两次agy失败后Luna medium接续发生禁删，停止代码变更，仅新增只读结论；G005第二交付bf57502c内部数字矛盾，Luna medium仅只读审计/新报告。G001落实R-G03按实例70%阈值，补RH/Monad覆盖边界。
 
-| G-002b | 持续完成7日可定价净流入Top20/机制/竞争者 | codex gpt-6-luna medium + 只读机制协助medium | 最新INBOX明确要求，使用共享RH池；禁删用户硬线仍生效 | gen/g002-money-fix | 新g002b数据/脚本采集计划已派，先真实probe测吞吐，逐区间coverage，不以草稿收尾 |
+| G-002b | 持续完成7日可定价净流入Top20/机制/竞争者 | codex gpt-6-luna medium + 只读机制协助medium | 最新INBOX明确要求，使用共享RH池；禁删用户硬线仍生效 | gen/g002-money-fix | 采集PID86658/87112实核存活，Transfer union126500/5925985（11:18Z），仅8资产候选；collector e0c00657已验收，最终Top20/机制仍进行中 |
