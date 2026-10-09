@@ -1,0 +1,32 @@
+{
+  "status": "LIMITED_KNOWN_ITEMS_COHORT_ACCEPTED",
+  "source_sha": "697bb2c36e17180641b75d11b247715ad4e90b15",
+  "source_git_status": "clean",
+  "committed_utc": "2026-10-10T05:02:15+08:00",
+  "before_deadline": true,
+  "gross_subset_daily_usd": 61357.26005725998,
+  "known_items_net_daily_usd": 1096.8820020815003,
+  "full_cost_net_and_reachable": "UNKNOWN",
+  "same_signer_failures": 9790,
+  "same_signer_fail_fee_lamports": 600447421,
+  "net_bins": {
+    "10_300": 5,
+    "gt_300": 9,
+    "0_10": 30,
+    "le_0": 40,
+    "unknown": 0
+  },
+  "positive_net_daily_sum_usd": 21717.83139653854,
+  "negative_net_daily_sum_usd": -20620.94939445704,
+  "top1_positive_net_usd_share": 0.20724439580507567,
+  "top1_signed_total_net_ratio": 4.103357368824534,
+  "signed_net_ratio_interpretation": "410.34% is algebraic ratio after losses cancel; not concentration share or monopoly proof",
+  "tips_per_tx_p50": 0.12695188523549575,
+  "tips_per_tx_p90": 0.5895614307042418,
+  "bundle_confirmed": "UNKNOWN",
+  "pool_age": "UNKNOWN",
+  "meme_type": "UNKNOWN",
+  "candidate_category_entry": "DLMM -> DLMM:11tx/10signers, top1gross41.54%, tipratio p50/p90=15.18%/50.62%, success-net median0.00006432USD; sparse/magnitude not our capture proof",
+  "raw_sample_test_exit": 0,
+  "five_chain_policy": "N013 standby/no further model tonight"
+}

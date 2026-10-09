@@ -4,7 +4,7 @@
 
 | 链 | N009参考USD/天 | 我方可达净利USD/天 | 必需执行设施USD/月 | 免费数据 / 抢到收益 | 同期净覆盖比 | 90天DEX量代理峰值/中位、p90/中位 | 三档分类 | 当前状态 |
 |---|---|---|---|---|---|---|---|---|
-| SOL | 已检出285子集61,357.26；总体UNKNOWN | UNKNOWN | API订阅0或49；总执行费UNKNOWN | 低频观察条件可行 / 可达UNKNOWN | UNKNOWN；49订阅保本1.6333/day | 1.9058 / 1.5366（量代理） | —（唯一深挖，待N013） | N013 luna medium60min，冻结数据净利/长尾归因 |
+| SOL | 已检出285子集61,357.26；总体UNKNOWN | UNKNOWN | API订阅0或49；总执行费UNKNOWN | 低频观察条件可行 / 可达UNKNOWN | UNKNOWN；49订阅保本1.6333/day | 1.9058 / 1.5366（量代理） | —（唯一深挖，待N013） | N013已验收：已知净额1096.88/day；我方可达UNKNOWN |
 | XRPL | 检测器0.00；总体上界未证 | UNKNOWN | API订阅0或49；总执行费UNKNOWN | 低频观察条件可行 / 可达UNKNOWN | UNKNOWN；49订阅保本1.6333/day | 8.7394 / 2.5276（量代理） | 低成本待命（一级N013暂定） | 今晚停止模型投入；仅保留每日量代理观察入口 |
 | SEI | 签名者0.6220；总体上界未证 | UNKNOWN | API订阅0或49；总执行费UNKNOWN | 低频观察条件可行 / 可达UNKNOWN | UNKNOWN；49订阅保本1.6333/day | 2.9691 / 1.7480（量代理） | 低成本待命（一级N013暂定） | 今晚停止模型投入；仅保留每日量代理观察入口 |
 | XLM | 候选包络8.227469；已证3笔子集0.032826 | UNKNOWN | API订阅0或49；总执行费UNKNOWN | 低频观察条件可行 / 可达UNKNOWN | UNKNOWN；49订阅保本1.6333/day | 6.9693 / 3.5025（量代理） | 低成本待命（一级N013暂定） | 今晚停止模型投入；仅保留每日量代理观察入口 |
@@ -66,3 +66,13 @@ SOL检测子集额按600/327330权重外推，不能因为被排除项归因未�
 ## 一级N013裁决（21:00Z，取代此前桌面初判）
 
 XRPL/XLM/SEI/SUI/STRK五链暂定低成本待命，今晚不追加模型。每链保留一个免费低频观察入口：ops/t2/nevm/N013/observers/*.sh，复用N011 DefiLlama reader，每UTC日最多一次单次快照，量代理不等于利润；本轮未启动RPC/后台服务。SOL唯一进入深挖；一个luna medium任务于2026-10-09T20:56:39Z启动，截止2026-10-09T21:56:39Z。按84signer成功gross/fee/tips和同actor全部失败成本算net，拆token/DEX/hops、tip占比、Jito tip代理和原块tx位置，每类top3。新池年龄/真实bundle/我方可达仍需证据；冻结数据不新增RPC。
+
+## N013 SOL深挖限定结果（REPORT-T020）
+
+285候选毛利61357.26/day不变；成功候选fee2655.57/day、Jito tip21769.84/day、同84signer全部失败9790笔fee35834.97/day，扣三项后已知净额1096.88/day（样本2.010598USD）。这是候选收入加全actor失败费压力口径，失败原因未全归套利，成功非候选成本未并入，整体与我方可达净利UNKNOWN。
+
+84signer的已知净额分布：10–300/day 5；>300/day 9；0–10/day 30；≤0/day 40。单笔tip/gross p50/p90=12.70%/58.96%；signer聚合=10.87%/53.02%。有tip169/285，原块位置中位60.15%，零tip中位52.71%；Jito tip代理不确认bundle或因果排序。
+
+DLMM→DLMM作为长尾人工复核入口：11笔/10signer、top1gross41.54%、tip占比p50/p90=15.18%/50.62%、成功fee/tip后单笔中位0.00006432USD。两条PumpSwap/DLMM方向路由参与者更多但top1gross56.9%–62.1%；具体每类top3 Solscan/rawSHA/金额/txindex见N013外置category-top3.json。meme分类、新池<24h、实际bundle、程序所有权及我方可达性UNKNOWN。
+
+N013报告<=60行已验收及交一级，源697bb2c3，实际样本证据N013/T2-VERIFY.log、T2_ACCEPTED_RESULT.json。截止前完整交付，无预算延长，无新增模型或RPC；五链待命政策继续。

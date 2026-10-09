@@ -1,0 +1,15 @@
+[DONE] N013 SOL截止前完整交付已验收，交一级
+- source697bb2c36e17180641b75d11b247715ad4e90b15、工作树clean；commit21:02:15Z<截止21:56:39Z。
+- 六derived附件SHA匹配；冻结600 raw文件集合=sampled_slots，84signer/285候选、金额/分桶实际对账。
+- 3raw高tip/零tip/3-hop A exactint/fee/tip/真实txindex/原SHA复跑exit0；失败账本sum9790/600447421lamports。
+- 毛利61357.26/day；成功fee2655.57、tip21769.84、同actor全部失败fee35834.97；已知项净额1096.88/day。
+- 全成本/全部套利归因与我方可达净利UNKNOWN，失败原因并非全部已证套利。
+- 净额分布10–300/day 5signer；>300 9；0–10 30；≤0 40。
+- 单笔tip/gross p50/p90 12.70%/58.96%；signer聚合10.87%/53.02%，未截断>100%。
+- signed净总额作分母top1比410.34%不当集中度；正净簇分母份额另列T2_ACCEPTED_RESULT。
+- tip169/285，原块百分位p50有tip60.15%/零tip52.71%；bundle确认与排序因果UNKNOWN。
+- DLMM→DLMM 11笔/10signer，top1gross41.54%，tip p50/p90 15.18%/50.62%，成功净中位0.00006432USD。
+- 该类只是分散小额复核入口；token类型/新池年龄未知，不能宣称我方可入或可达利润。
+- 主doc<=60行，84signer/285逐笔/每类top3浏览器+rawSHA/txindex外置附件完整保留。
+- 选入工具/报告，加二级限制；N003/TASKS/状态板/HANDOFF已更新。
+- 五链待命不追加模型；本轮无预算延长、重采、新RPC、交易资金私钥注册节点动作。

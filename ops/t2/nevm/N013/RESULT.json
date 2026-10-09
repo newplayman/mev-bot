@@ -1,0 +1,76 @@
+{
+  "status": "DONE",
+  "task": "N013_SOL_DEEPDIVE",
+  "started_utc": "2026-10-09T20:56:39Z",
+  "deadline_utc": "2026-10-09T21:56:39Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n013-sol",
+  "branch": "nevm/n013-sol",
+  "base_head": "ed677435a33c61eb9d3b41abe181e2d28e44849d",
+  "source_candidate_sha256": "9e91658245d299b073b7cadc0f1916e04b19e3e2ecacbc47b44ca789c87f543f",
+  "sample": {
+    "slots": 600,
+    "population_slots": 327330,
+    "transactions": 710063,
+    "candidates": 285,
+    "signers": 84,
+    "coverage": 0.0018330125561360096,
+    "expansion_factor": 545.55
+  },
+  "money": {
+    "observed_gross_usd": 112.46862809506,
+    "daily_gross_usd": 61357.26005725998,
+    "candidate_success_fee_sample_usd": 4.86769417992,
+    "candidate_tip_sample_usd": 39.90438981243,
+    "same_signer_failed_txs": 9790,
+    "same_signer_failed_fee_lamports": 600447421,
+    "same_signer_failed_fee_sample_usd": 65.685945620295,
+    "fullknownnet_daily_usd": 1096.8820020815003,
+    "full_cost_or_reachable_net": "UNKNOWN"
+  },
+  "net_bins": {
+    "10_300": 5,
+    "gt_300": 9,
+    "0_10": 30,
+    "le_0": 40,
+    "unknown": 0
+  },
+  "top1_after_net_share": 4.103357368824534,
+  "tips_gross_ratio": {
+    "per_tx_n": 285,
+    "per_tx_p50": 0.12695188523549575,
+    "per_tx_p90": 0.5895614307042418,
+    "per_signer_n": 84,
+    "per_signer_p50": 0.10874112053517213,
+    "per_signer_p90": 0.5301990322976299,
+    "excluded_zero_or_negative_gross_count": 0,
+    "tip_may_exceed_gross": true,
+    "unknown_tip_recipients": "not inferable beyond frozen N012 known Jito recipient list; unknown system transfer recipients were excluded by strict N012 ambiguity filter"
+  },
+  "bundle_confirmed": "UNKNOWN",
+  "pool_age": "UNKNOWN",
+  "ownership": "UNKNOWN",
+  "validation": {
+    "three_raw_candidates": "PASS high-tip, zero-tip, 3-hop; exact A/fee/tip/index/rawSHA asserted",
+    "failure_aggregation": "PASS 9,790 unique signatures; 600,447,421 fee lamports; no duplicate",
+    "candidate_gross_reconciliation": "PASS 285 / $112.46862809506"
+  },
+  "artifacts": {
+    "derived_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n013_20261009T205639Z",
+    "docs": "docs/onchain-research/nevm/N013_SOL_DEEPDIVE_CN.md",
+    "script": "tools/onchain_research/n013_sol_deepdive.py",
+    "sha256": {
+      "RESULT.json": "f43d9c035198956cd9591e4e18b0495f0133bbc8c61ae8cd09447b7a31ae273f",
+      "signer-ledger.jsonl.gz": "fecb7b854697d6d3c878a9e1799e82ad51dd1f5b31fce90e508809b34140e3cb",
+      "candidate-ledger.jsonl.gz": "d6b95f40a610e991cb44d827c434820646452259f2125da834df83e790104186",
+      "category-top3.json": "35732f06a3fdfafa2116428107b468905bdb7fb0246fbf7dc2eed15b87994edb",
+      "raw-recheck.json": "3ed2be589df200cf5ca9f7537df71a8c57d205e8572f6a3ed2e22d29872bc66f",
+      "SHA256SUMS.txt": "6706da8602081d879313446b9d16cc91d142ef96eea22a8303e35f52b543e008"
+    }
+  },
+  "verification_commands": [
+    "python3 -u tools/onchain_research/n013_sol_deepdive.py --data-root '/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol' --out-dir '/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n013_20261009T205639Z'",
+    "Offline raw audit: 600 frozen gzip blocks; asserted 3 candidate records and 9,790 unique same-actor failed signatures; see raw-recheck.json."
+  ],
+  "commit": "697bb2c36e17180641b75d11b247715ad4e90b15",
+  "branch_tip_status": "clean"
+}

@@ -1,0 +1,16 @@
+RESULT.json SHA MATCH
+signer-ledger.jsonl.gz SHA MATCH
+candidate-ledger.jsonl.gz SHA MATCH
+category-top3.json SHA MATCH
+raw-recheck.json SHA MATCH
+SHA256SUMS.txt SHA MATCH
+84 signer/285 candidate money, 9790 fail fee, net bins MATCH {'gt_300': 9, 'le_0': 40, '10_300': 5, '0_10': 30}
+known-items DAILY NET 1096.8820020815003 (not all-cost or reachable)
+per-tx tip/gross p50/p90 0.12695188523549575/0.5895614307042418
+4a8NegvRvoLPrhWL RAW SHA/A exactint/fee/tip/tx-index PASS 376/1056
+RmwC5svd1zgucibS RAW SHA/A exactint/fee/tip/tx-index PASS 585/1008
+5wiQifxCqMSELkkT RAW SHA/A exactint/fee/tip/tx-index PASS 62/1176
+source raw count / tx count 600/710063
+exit_code=0
+Frozen raw filenames match all600 sampled_slots PASS
+commit_utc=2026-10-09T21:02:15+00:00 before deadline PASS

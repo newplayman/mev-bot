@@ -96,3 +96,4 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T20:53:59.052669+00:00 | N012-SOL限定验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n012-sol d360474c | LIMITED_ACCEPTED | 实际样本exit0；总体未知缺口保留；六链初版交一级 |
 | 2026-10-09T20:53:59.052669+00:00 | N012-SUI限定验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n012-sui 8b9da236 | LIMITED_ACCEPTED | 实际样本exit0；总体未知缺口保留；六链初版交一级 |
 | 2026-10-09T20:58:10.528373+00:00 | N013 SOL净利/长尾 | codex gpt-6-luna medium | nevm/n013-sol | 已派60min至2026-10-09T21:56:39Z | 用户明确授权；单一编码/会计执行器，无模型监督；其余五链停止模型投入 |
+| 2026-10-09T22:04:42.273813+00:00 | N013 SOL验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n013-sol 697bb2c3 | LIMITED_DONE截止前交付 | 已知净额1096.88/day、5signer10–300；可达UNKNOWN，长尾复核建议交一级 |
