@@ -218,7 +218,7 @@ mod tests {
     use super::*;
     fn log(index: u64) -> BufferedLog {
         BufferedLog { log: DecodedLog { address: [1;20], topics: Default::default(), data: vec![index as u8], block: 10,
-            log_index: index, tx_index: index, removed: false, tx_hash: [index as u8;32], recv_ns: Some(10+index), recv_wall: Some(100.0) },
+            log_index: index, tx_index: index, removed: false, tx_hash: [index as u8;32], recv_ns: Some(10+index), recv_wall: Some(100.0), is_streamed: false },
             block_hash: [9;32], epoch: 1, applied_jobs: vec![] }
     }
     fn buffer() -> BlockBatchBuffer { BlockBatchBuffer::new(10,[9;32],1,"filter".into(),8,1000) }

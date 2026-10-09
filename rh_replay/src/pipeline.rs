@@ -357,6 +357,10 @@ pub struct BlockEvaluation {
     pub candidate_count: usize,
     pub suppressed_best1: usize,
     pub pair_traces: Vec<PairEvaluationTrace>,
+    pub frame_id: u64,
+    pub last_relevant_log_arrival_ns: Option<u64>,
+    pub eval_start_ns: Option<u64>,
+    pub eval_end_ns: Option<u64>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
@@ -685,6 +689,7 @@ pub struct Pipeline<'w> {
     /// `pump_bootstrap_results` call at the start of the last `handle_log`.
     pub last_pump_ns: u64,
     pub log_clock: Option<u64>,
+    pub frame_seq: u64,
 
     // scheduler
     rng: PyRandom,
@@ -3550,13 +3555,13 @@ mod block_final_tests {
         let topic: [u8;32] = hex::decode("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1").unwrap().try_into().unwrap();
         let mut data=vec![0;64]; data[24..32].copy_from_slice(&1000u64.to_be_bytes()); data[56..64].copy_from_slice(&reserve1.to_be_bytes());
         DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
-            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0),is_streamed:false}
     }
     fn sync_wide(address: u8, index: u64, reserve0: u128, reserve1: u128) -> DecodedLog {
         let topic: [u8;32] = hex::decode("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1").unwrap().try_into().unwrap();
         let mut data=vec![0;64]; data[16..32].copy_from_slice(&reserve0.to_be_bytes()); data[48..64].copy_from_slice(&reserve1.to_be_bytes());
         DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
-            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0),is_streamed:false}
     }
     fn v3_swap(address:u8,block:u64,index:u64,sqrt_price_x96:u128,liquidity:u128,tick:i32)->DecodedLog {
         let mut data=vec![0u8;160];
@@ -3564,7 +3569,7 @@ mod block_final_tests {
         data[96..128].copy_from_slice(&word_u128(liquidity));
         data[128..160].copy_from_slice(&word_i32(tick));
         DecodedLog{address:[address;20],topics:vec![rh_core::V3_SWAP_TOPICS[0]].into(),data,block,log_index:index,tx_index:index,
-            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0),is_streamed:false}
     }
     fn word_u128(value:u128)->[u8;32] { let mut out=[0u8;32];out[16..].copy_from_slice(&value.to_be_bytes());out }
     fn word_i32(value:i32)->[u8;32] { let mut out=[if value<0{0xff}else{0};32];out[28..].copy_from_slice(&value.to_be_bytes());out }
@@ -3575,7 +3580,7 @@ mod block_final_tests {
         let mut upper=[0u8;32];upper[28..].copy_from_slice(&(-196100i32).to_be_bytes());
         let mut data=vec![0u8;if mint{96}else{32}];let word=if mint{1}else{0};data[word*32+16..word*32+32].copy_from_slice(&amount.to_be_bytes());
         DecodedLog{address:[address;20],topics:vec![topic,[8;32],lower,upper].into(),data,block,log_index:index,tx_index:index,
-            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0),is_streamed:false}
     }
     fn batch(logs: Vec<DecodedLog>) -> crate::block_batch::VerifiedBlockBatch {
         let block = logs.first().map(|l| l.block).unwrap_or(100);

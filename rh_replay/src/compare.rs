@@ -385,6 +385,18 @@ pub struct ReplaySignal {
     pub t_after_prescreen: Option<u64>,
     #[serde(skip)]
     pub t_after_post_gates: Option<u64>,
+    #[serde(skip)]
+    pub frame_id: Option<u64>,
+    #[serde(skip)]
+    pub last_relevant_log_arrival_ns: Option<u64>,
+    #[serde(skip)]
+    pub eval_start_ns: Option<u64>,
+    #[serde(skip)]
+    pub eval_end_ns: Option<u64>,
+    #[serde(skip)]
+    pub epoch: Option<u64>,
+    #[serde(skip)]
+    pub block_hash: Option<[u8; 32]>,
 }
 
 impl ReplaySignal {
@@ -410,6 +422,12 @@ impl ReplaySignal {
             t_after_window_lookup: None,
             t_after_prescreen: None,
             t_after_post_gates: None,
+            frame_id: None,
+            last_relevant_log_arrival_ns: None,
+            eval_start_ns: None,
+            eval_end_ns: None,
+            epoch: None,
+            block_hash: None,
         }
     }
 }

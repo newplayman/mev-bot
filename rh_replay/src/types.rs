@@ -66,6 +66,8 @@ pub struct DecodedLog {
     /// Wall clock as f64 seconds since UNIX epoch: either reconstructed from recv_wall_bits
     /// (bit-exact) or parsed from recv_wall (JSON f64, may lose 1 ULP on old corpora).
     pub recv_wall: Option<f64>,
+    /// True when acquired via real-time WebSocket stream rather than synchronous RPC batch getLogs.
+    pub is_streamed: bool,
 }
 
 impl RawLog {
@@ -112,6 +114,7 @@ impl RawLog {
             tx_hash,
             recv_ns: self.recv_ns,
             recv_wall,
+            is_streamed: false,
         })
     }
 }

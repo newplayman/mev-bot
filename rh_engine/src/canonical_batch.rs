@@ -535,6 +535,7 @@ impl CanonicalBatchWorker {
             tx_hash: event.tx_hash,
             recv_ns: Some(event.recv_ns),
             recv_wall: Some(wall),
+            is_streamed: true,
         };
         let entry = BufferedLog {
             log,
