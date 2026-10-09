@@ -8,6 +8,7 @@
 | L1-04 | 参数化定时器、预算/失败/LIVE_STOP 闸门、零发送路径及首日对账 | luna-medium | 本线 SPEC 的时序/安全闸建议；只接受密钥文件引用，测试仅进程内一次性测试密钥 | liq/l1-timer | 850979基础已合入；C2接线两次验收失败（empty nonce/due后签，78f预算/因果audit）；按协议升级l1_timing_high luna-high，wt-liq-l1-timing-fix |
 | L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | 旧09:18:58真实观察保留但不能C2通过；f09离线clock最终独立3PASS/父2PASS、Ohio32真实clock样本smoke PASS；window-4实际10:37:16Z启动，最早16:37:16Z且≥3真实wsNET事件；父独立SSH确认clock LEARNED/广播0 |
 | L1-06 | C3用户部署/充值/启动草稿与零发送计划、真实现金流对账缺口 | luna-high | 资金/放行路径；复用资金审查执行器，禁止解封真钱；并行离线准备 | liq/l1-c3 | operator门85d经独立3/父2PASS合9962817c；b685完整CLI/BR/早退收据50项fake已交；父发现多EOA预签全event锁/K预留计数/早退终结问题，三级修复+独立high复审；gen f587实际pool对接中，C3未READY |
+| L1-07 | C3持续预测消费、三EOA预签/错峰、非阻塞恢复与N失败停机 | luna-high（l1_contract） | 独立资金review确认旧start仅单event；复用timing agent被threadlimit拒，复用现有高档并行新模块；作者交叉审runner，不自审通过 | liq/l1-runner | 已批准新隔离tree，以b685 base，仅新module/tests/真实JSONL source适配；预计45–60min，core由l1_contract_review继续 |
 | L2-01 | T9 REAL 白名单、税/陈旧状态排除、已部署合约池型兼容核对 | luna-medium | 路径兼容核实；先读交接与状态板，禁止访问 ~/rh，守卫信息用现有证据 | liq/l2-paths（计划） | 兼容性静态核对完成：l2_compat luna-medium；运行地址/资金可用性UNKNOWN，脚本agy继续 |
 | L2-02 | 独立目录只读报价、心跳、机会消失/被吃归因、限流退避 | agy flash | 有边界的轮询/日志脚本；不签名不广播，与 L1 合计 ≤2 rps，L1 优先 | liq/l2-shadow | 两次agy失败后luna-high最终d2696500；父抽2PASS，已合a01c1a61；Ohio12h正在运行 |
 | L2-03 | Ohio 12h 影子采样及可追溯净利/持续性报告 | agy flash | 仅采样与数据报告；依赖 L2-01/02，远端启动权限先裁决，不作收益外推 | liq/l2-observe（计划） | d2696500已合入a01c1a61；PID3666539在Ohio09:06:30Z启动12h，deadline21:06:30Z；首轮35quote/37RPC/0error/73821B，研究继续 |

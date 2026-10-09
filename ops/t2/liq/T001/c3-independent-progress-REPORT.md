@@ -1,0 +1,13 @@
+[BLOCKED] C3独立复审发现实际接线缺口，未合入b685，完整发送器尚未READY。
+- 审查基线：b685ee375a158d724a44bb37f9e491f8a2cd396f；作者修复中，脏树不当最终冻结。
+- 父抽查：operator.reserve同event全局锁、SKIP整event终结、K不计活跃RESERVED；已要求不同EOA预签/共享K占用，定向三项新测试已交。
+- 独立审查：任意CLI --journal与ENV limiter state path可分裂跨进程锁；作者正在绑定一级审批canonical路径并加异路径拒绝负例。
+- 实际配置：gen f587原始schema不同于C3旧fake pool；作者已加受外部SHA pin的真实schema/raw probe归一化，最终待独立复核。
+- 父/独立核：operator_cli start只单event执行后退出，没有持续预测接线/N失败停机；作者补有界tick runner，预签/dispatch/recovery避免receipt串行拖due。
+- 父时序抽查：prepare读RPC前检查25s，签前不复验，慢RPC会错过；作者补提前read预检缓存与实际sign前后窗口/clock/STOP/expiry重验、慢RPC负例。
+- 实际链钟门冲突：Ohio f09 offset约−779ms/uncertainty62ms，旧approval absolute offset≤100ms误把链秒量化偏移当NTP误差；作者区分offset/uncertainty/NTP同步，不能改节点对时。
+- 动态USD quote：旧manifest固定价仅60s有效，持续runner很快全拒；作者补绑定真实USD source与fresh provider，不把ETH/USDG模型称真实USD。
+- 新可审版预计11:55Z，准确READY UTC UNKNOWN；只做fake/localAnvil零发送，用户凭据/真钱send为0。
+- 不追加SPEC未要求的PKI门：trust anchor是一级最终审定用户命令中的外部SHA及用户runtime ACK，程序不独立认证文书签发身份。
+- 报价primary文档：https://docs.cdp.coinbase.com/coinbase-app/track-apis/prices；无认证spot仅USD reference，实际API未现场取得价格，不当实际feeUSD。
+- 交叉审0511：已有dispatch future时取消竞态已修，9项runner定向通过；但逐EOA同步preflight在2rps下不能兑现0/+1s/+2s计划，正做opaque TTL60s快照提前读取/签时纯本地复验，需慢RPC三计划正例；原冻结不当整C3通过。

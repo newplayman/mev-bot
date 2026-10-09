@@ -20,3 +20,5 @@
 检查命令：`ssh -i ~/.ssh/aws-rh.pem ubuntu@3.18.104.246 'ps -p 3666539 -o pid=,etime=,args=; cat /home/ubuntu/ohio_research/liq-l2-T001-a0489f4a/data/run-final-d2696500b029031494a7aa4cc453910d623d9701/heartbeat.json; stat -c "%n %s bytes" /home/ubuntu/ohio_research/liq-l2-T001-a0489f4a/data/run-final-d2696500b029031494a7aa4cc453910d623d9701/shadow_observations.jsonl'`。
 12h 尚未完成；按心跳采样与截止检查，结果未成熟前不得据 0-positive 宣称无机会。补充成本证据需有 ETH/USD、USDG/USD 及实际 gas-used 来源；不以硬编码补齐。
 09:58:45Z父独立SSH再核：PID3666539存活，loops_completed=16，RPC628/429=0，日志1185406bytes、disk_guard=false；12h未完成，不据当前0-positive作路线证伪。
+
+- 父11:15:02Z独立SSH健康抽查：PID3666539alive、41轮完成/1543RPC/429=0、raw约3MB，详细原始快照与SHA见T001/l2-shadow-REPORT.md；12h未完，不推断净利或路线证伪。

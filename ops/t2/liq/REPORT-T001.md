@@ -1,11 +1,11 @@
 [BLOCKED] T-001进行中：C1已通过，C2/C3与L2连续样本尚未验收；未放行真钱。
-- 核对UTC：2026-10-09 10:51Z；本线HEAD `7b27b01b312c10dbe0d20de406f69205c7916534`；共享工作树含其他线改动，未动他人文件。
+- 核对UTC：2026-10-09 11:01Z；本线HEAD `7b27b01b312c10dbe0d20de406f69205c7916534`；共享工作树含其他线改动，未动他人文件。
 - C1：最终runtime 060d，五笔真实fork回执/实际USDG流入减流出已逐笔抽核；R005一级接受5/5并豁免50k目标，runtime保持。
 - C1证据：T001/contract-REPORT.md、REPORT-R005.md、REPORT-T001-GAS.md；实际健康早退287472gas，Oracle230769，不报50k达成。
 - C2：f09已合ea061d6a；Ohio唯一有效window-4 10:37:16Z启动，≥6h最早16:37:16Z，收尾≤16:38:16Z；还需≥3真实wsNET事件，事件到达UTC UNKNOWN。
 - C2父命令证据：T001/C2-window-START-REPORT.md、REPORT-T001-M9.md、T001/clock-smoke-REPORT.md；真实clock32样本smoke与独立负/正测试通过，不能代替六小时真实事件验收。
 - C3：授权/receipt门85d已有限验收合9962817c；b685完整CLI/BlockRazor与早退回执50项fake测试已交，父核多EOA预签/K预约/早退计划问题正在修，独立high审查同步。
-- C3预计11:15Z新可审版，最终READY UTC UNKNOWN；T001/c3-readiness-REPORT.md仅阶段交付，不是放行凭证。
+- C3预计约12:00Z新可审版（提前RPC快照+持续runner集成），最终READY UTC UNKNOWN；T001/c3-readiness-REPORT.md仅阶段交付，不是放行凭证。
 - 共享RPC pool：gen f587最终配置已技术验收合入，C3正在适配实际schema与原始测量外部pins；feed/ws禁令保持。
 - L2：d269已合a01c1a61，Ohio只读PID3666539连续12h窗口09:06:30Z→21:06:30Z；结束后取raw验收，真实净收益UNKNOWN。
 - 最早交用户部署：条件估计16:50Z以后，需C2/C3与一级最终审核全部通过；实际UTC UNKNOWN。
