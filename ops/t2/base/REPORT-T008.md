@@ -2,7 +2,7 @@
 结论：离线分层完成，78 个市场里 47 个近 30 天有清算；26 个近 30 天活跃市场的 API 清算者地址数 ≤2，但通常只有 1–3 笔事件，不能据此认定竞争弱。
 机会证据：R017 30 笔最终样本有 1 笔相邻健康状态在清算前 6–7 块跨线；该市场共 57 笔/90天、15 个清算者地址，样本不足以推断普遍延迟。
 有限验证：三个市场均与 T009 当前不健康仓位重叠且为 ChainlinkOracleV2。PT 按正确 Pendle ABI 验证到期后可将 8.2343584847 PT 预览兑换为同量 SY 与 USR；从 USR 到 USDC、可执行性与净收益仍未知。RLP 未证明 Base 上存在同链即时赎回路线；sAMM 旧错误 collateral quote 全部作废。
-待批：无；PT 的 PT→SY→USR 官方适配/只读预览成立，但最终 USDC 变现、真实 SY backing 和净现金流未验证；RLP 只见官方主网（Ethereum）请求式赎回资料，不外推到 Base。当前没有候选证明净利大于 gas 与竞争者 ≤2。
+待批：无；PT 的 PT→SY→USR 官方适配/只读预览成立，但最终 USDC 变现、真实 SY backing 和净现金流未验证；RLP 的赎回路径未能复核，Base 同链适配未知。当前没有候选证明净利大于 gas 与竞争者 ≤2。
 
 ## 分层结果
 
@@ -71,7 +71,7 @@ OK
 
 测试名：`test_grouping_window_and_sparse_candidate`、`test_delay_probes_are_not_promoted_to_crossline_claim`。
 
-外置数据：`market_matrix.csv` SHA-256 `b6f42a450ee56ef841de45ad495358b84d8f03f3429504b3ad07f1601d6d4ad4`；`market_matrix.json` SHA-256 `21194891dcf8d323ded6db2b714bcdc3727a98d718c058d1bbecb56d87fedc75`；`manifest.json` SHA-256 `ff0627c7d82324f4fb3265c44e6e72b8f21766b7d2b19c3dd8f1452fe33e8391`；`quotes/summary.json` SHA-256 `e77383d3034761ebe7beb69629b2cde2446b92eb846c81f24c2f4f731d6b32ab`。脚本 SHA-256：`t008_market_strata.py` `da299d51134b6a1022bc0e78f6ce31b26e28642321a76500e2157ce3a0170d1a`；`t008_quote_probe.py` `686b3f68b0ba9018a6588694c9dafc3dc35d408a9c889b5d9798a7b3dabd4c84`；测试脚本 `t008_test_market_strata.py` `5b74fc95d906cdc64f3dded10f54c3c18a65b4a7f0360b180655a064addd0b8a`。
+外置数据：`market_matrix.csv` SHA-256 `b6f42a450ee56ef841de45ad495358b84d8f03f3429504b3ad07f1601d6d4ad4`；`market_matrix.json` SHA-256 `21194891dcf8d323ded6db2b714bcdc3727a98d718c058d1bbecb56d87fedc75`；`manifest.json` SHA-256 `ff0627c7d82324f4fb3265c44e6e72b8f21766b7d2b19c3dd8f1452fe33e8391`；`quotes/summary.json` SHA-256 `e77383d3034761ebe7beb69629b2cde2446b92eb846c81f24c2f4f731d6b32ab`。脚本 SHA-256：`t008_market_strata.py` `da299d51134b6a1022bc0e78f6ce31b26e28642321a76500e2157ce3a0170d1a`；`t008_quote_probe.py` `c6601f75ef6752f531901e2e2b7a31e9008b201d8c766e0477c102e93c52bd06`；测试脚本 `t008_test_market_strata.py` `5b74fc95d906cdc64f3dded10f54c3c18a65b4a7f0360b180655a064addd0b8a`。
 
 修正后校验命令 `python3 -m py_compile tools/t008_market_strata.py tools/t008_quote_probe.py tools/t008_test_market_strata.py` 成功；报价输入验证清单生成输出三个市场 status=verified，且 sAMM 旧地址被 mismatch 排除。
 
@@ -94,7 +94,13 @@ Pendle 官方 PT 源码定义 `expiry`、`SY`、`YT` 与 `isExpired()`；SY 官�
 
 在市场 `0x669b68…243ae81`、T009 position `0x0bD4…4530`、PT raw amount `8234358484719378740` 上，正确 ABI 只读调用确认已过期；PY index 与 post-expiry first index 均为 1e18。SY 的唯一输出 token 是 USR，USDC preview revert；PT 尺寸 preview 对 USR 返回同 amount raw。证据支持过期 PT→SY→USR 的即时合约接口适配，但没有核验 SY 合约当前实际 USR 余额，也没验证 USR→USDC 的交易路径/滑点/gas。调用 raw/meta 外置于 `T-008/R018/pendle/`，逐请求 SHA 在相邻 meta，汇总 SHA-256 `004ef0297a184a45638956b250b427bd64b469d3609fb801e64b9b5d460dc857`。**本轮限制为至多 10 次 RPC 调用，实际发生 12 次（10 成功、2 revert）；重复 PT 尺寸 USR preview 两次返回相同结果，故比上限多 2 次，后续未再调用。** revert 没有 RpcPool 成功 request ID/raw response，错误 meta 已落盘。
 
-RLP 官方公开仓库 README 列出的 RLP 与 requests manager 部署是 Etherscan Ethereum 地址；公开 `LPExternalRequestsManager` 源码接口使用 `requestBurn`，随后由 service-role `processBurns/completeBurns` 并提取 collateral，带白名单/异步处理环节；[官方部署 README](https://github.com/resolv-im/resolv-contracts-public/blob/main/README.md)、[官方 manager 源码](https://github.com/resolv-im/resolv-contracts/blob/65f664227802dfe3fd112cee9fb307c2c9113f20/contracts/LPExternalRequestsManager.sol)。这些材料不能证明 Base 上有同链 manager、无队列的原子赎回或当前白名单状态；也不把 Ethereum 上的合约或跨链桥作为 Base 清算路径。RLP 的 Base 同链即时可赎回路径继续标为未知。
+RLP 专用赎回接口未获可复核的官方源码证据。先前报告中的 requestBurn、service-role、processBurns/completeBurns 与白名单/异步流程断言撤回：我没有保存源码副本或文件 SHA，且 parent 对报告链接复验为 404。网页工具当时显示 README 摘要（`raw.githubusercontent.com/resolv-im/resolv-contracts-public/main/README.md`，web ref `turn231view0`；`github.com/resolv-im/resolv-contracts-public/blob/main/README.md`，ref `turn232view1`），但没有持久化文件或可复现源码证据，不能据此作事实结论。RLP 仅保留本任务已有的 Base market/API 与直接池报价结果；赎回入口、权限、队列、延迟、Base manager 部署状态全部标 unknown，不引用 Ethereum 部署或桥路径。
+
+## 全阶段 RPC 账本核对
+
+初批 40 次是 Uniswap quote 阶段单独统计，不包含后续 token-selector / Pendle 阶段。按各阶段第一条 T008 meta 的 `started_utc` 到最后一条 meta 的 `saved_utc`，查询 shared ledger 中 Base `begin` 事件；为保守上界，时间窗内所有 Base provider begin 都计入（包括 endpoint fallback、chain/head preflight 与可能的同时段请求）。quotes 窗口 40；adapters 33；Pendle 正确 ABI 补证 56；合计窗口上界 129 次，低于本任务 400 begin 上限。其间 31 个逻辑 eth_call meta 为 quotes 14（12 success/2 error）、adapters 5（1/4）、Pendle 12（10/2）。raw 共 23 个文件、4,786 bytes（quotes 1,404；adapters 256；Pendle 3,126），低于 100 MB。
+
+各窗口 begin provider 计数：`base_public` 37、`base_publicnode` 32、`base_developer_access` 23、`base_tenderly` 17、`alchemy_base` 20；method 计数 `eth_call` 63、`eth_chainId` 47、`eth_blockNumber` 19。每个 physical request/attempt 的 requestId、attemptId、provider、method 与 ledger terminal outcomes 已汇总于外置 `T-008/R018/rpc_accounting.json`，SHA-256 `a359eceb8c845de1ceb4ecb3302db9a1988d85d2e10bb9a2e87e4863be77ee9b`。
 
 ## 关键输入纠正与赎回路径检查
 
