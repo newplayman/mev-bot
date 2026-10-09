@@ -1,12 +1,14 @@
-[BLOCKED] G-002b 部分覆盖快照收口；G015初判：低成本待命（待补证）。
-- 原7日冻结范围78181879..84107863，共5925985区块，window SHA 40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1。
-- 4488373是旧检查点；三级20:15:23Z离线结果已更新为manifest叶成功并集5032860/5925985，不能称最终覆盖。
-- 旧summary仍为4273661且与manifest不一致；事实闸门PARTIAL，禁止全范围Top20与全窗口收益结论。
-- 本轮20:48Z实际核实collector75428/watcher83348仍存活，按既有22:00Z截止补gap；“部分收口”不等于采集结束。
-- 已实现/我方可达净利UNKNOWN；Transfer净流不等于利润，缺逐笔gas/receipt/负债/历史变现定价。
-- 公开免费RPC可做只读采集；套利执行所需延迟、节点/服务和必要总运维成本UNKNOWN，不能由免费采集推断免费执行。
-- 覆盖比UNKNOWN；不除零、不按旧≥$10/天或top1<80%硬关闭。
-- 初判低成本待命（待补证），保持当前有限只读采集；推进需完整覆盖及真实净利/所需设施成本证据。
-- 爆发期权UNKNOWN；Morpho清算样本需逐笔锚点/历史爆发规模与可达份额，不把市场gross外推稳定日收益。
-- 触发/补证：gap归零、窗口一致、priced token与receipt归因、我方小本金/flashloan及竞争延迟可达证据；放弃需具体证伪。
-- 外置证据：gen/g002b/full7d_all_transfer_20261009T1235Z/g014_accounting_result.json；本报告为父审限定快照。
+[BLOCKED] G-002b 全窗口采集与G015经济学收口报告
+
+- 任务与窗口：Robinhood (chainId 4663)，7日窗口 78181879..84107863（5925985 blocks）。
+- 采集器状态：PID75428与watcher83348已退出；watcher stop_reason=normal、is_full=false；亲生退出码不可知（UNKNOWN），不等于采集成功。
+- 采样时间戳：2026-10-09T20:58:54Z；当前 Manifest 去重覆盖 5917648/5925985 blocks (99.8593%)。
+- 窗口SHA校验：40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1 (匹配原scope：True)。
+- Summary核验：summary一致=True，worker errors=0。
+- 事实闸门状态：PARTIAL (存在缺口，严禁假fullTop20)。
+- 会计纪律：Transfer仅作资金流动凭证，gross!=net，跨token原始整数严禁混加；净利为 UNKNOWN。
+- 基础设施成本：公共免费端点可作只读采集；执行所需设施及必要总运维成本UNKNOWN，覆盖比UNKNOWN（不除零）。
+- 机制实据路径：Morpho清算样本=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/sample_liquidation_receipt.json，事件=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/morpho_liquidate_event_amounts_20261009.json。
+- G015初判（按净利/成本比率与期权）：STANDBY（低成本待命（待补证））。
+- 待命触发与补证条件：按G016接受部分收口，不再自动补采；重新评估需完整覆盖证据或明确限定可用样本，并补逐笔receipt/gas/负债/变现价格与执行成本。
+- 政策依据：G015最新判定口径 (policy_hash: edc6ed6e2e686de6...)，交二级验收。

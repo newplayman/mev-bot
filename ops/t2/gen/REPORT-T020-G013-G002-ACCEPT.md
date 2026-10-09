@@ -1,0 +1,15 @@
+[DONE] T-020 G013有界三样本条件研究与G002b终态部分收口已验收导入；均为低成本待命（待补证）。
+- G013 worker6a258b57 commit存在、status干净；仅文档变化。父核raw_responses_full与verified_3samples实际文件/SHA，和提交报告一致。
+- G013三样本清单有完整account/market/blockhash/rate/elapsed/Taylor债务/HF/LIF：Base319h、ETH USDe/DAI14d不越线、ynETHx固定oracle57h但未来vault增长UNKNOWN。
+- 父抽测：test_taylor_compounding与test_lif_calculation_and_cap → 2 passed in0.01s；未跑全仓suite。
+- raw SHA496f5cafa57579709ae01aa2f642a4dd4b9796406fd2e36f9e88e6d5f76c5be8；三样本SHA161c986262cf262a6ff3cc6af2bce19282682d0e4bc426a4a5f9ee9db4e4e456。
+- 小幅限定措辞后导入主仓G013_INTEREST_COUNTDOWN_CN.md：预测明确条件，激励数值仅快照理论估计，不冒充越线可得净利；ETH~433h超出验证范围不报精确UTC。
+- 去掉“滑点<2.5%即可盈利”及“免费采集即免费执行”无证断言；2factory无池不是全DEX无深度；实际net/执行设施仍UNKNOWN。
+- G013验收范围：有界三样本/机制与条件倒计时，非全市场完整覆盖，不声称已完成越线时实际清算激励或可达净利核算。
+- G002b实际终态summary与accounting都5917648/5925985，summary_manifest_match=True、worker_errors=[]、full_window_complete=false；保持PARTIAL。
+- watcher exit stop_reason=normal、is_full=false、accounting_success=True、exit_returncode=None；ps75428/83348不在，不能把normal解释为采集成功。
+- window SHA40ead38b3bd56d52acad2352ee5cd23a52246565593f351405b654c3f50684b1核匹配；最终summary SHA50ec245f0eeb31d54dd4dd72117c2589113612838c8b2862e2483c543544a30d。
+- accounting SHAde3e3019758b4f58da83ff5b6d9776329f489fd349b1a7c79e68ff3df02fa563；exit SHA21034982e90dd574f461690bfe319d1ad5b478cac6424b8a1f4d51ea1e9c5a3f。
+- G002_FINAL_CN.md已更新为实际退出/partial/低成本待命；按G016接受不自动补采，无全范围Top20或收益证据，net/执行成本/覆盖比UNKNOWN。
+- 未新开独审/模型监督/采集/付费服务；仅限定导入文档，原源码未当实盘实现验收。
+- 两项报告均≤40行；其余已派G009/G012离线任务按原有界spec继续，本轮结束不轮询。

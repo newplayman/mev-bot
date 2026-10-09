@@ -102,3 +102,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-09T20:50:23Z T-018逐项父验：G002partial三档初判低成本待命(待补证)，旧4488373被20:15 snapshot5032860替代、collector75428仍在；G0156c504290首验未过→agy gemini-3.8-flash-high会计修订+G009截止后fresh离线收口session50030；d04a2873第二轮独审仍身份/旧Hyper分析缺口→一级裁决，无第3独审。G012616tx partial已结束→agy flash-high离线会计session55664；G013ae7934e8文件存在、旧门槛/流动性断言待修，尚未最终接受。两spec/log=gen/g018，40min有界不增RPC。
 
 2026-10-09T20:52:11Z T-019/G016最新：watcher开发停止、d04分歧不再修/第三审不启动；G009 shell确认50954/50957退出及三链raw存在，复用agy flash-high50030纯离线收口，Hyper缺口不补；G008旧watcher82475身份核实后停止，shell until PID49838退出通知session63327；G002低成本待命接受。G012会计flash-high55664继续；G013同交付最终收尾flash-high25470（会计/文档理由），spec/log gen/g018/g013-final-*，40min有界完成notify。
+
+2026-10-09T21:00:59Z T-020：G0136a258b57有界3样本/条件倒计时验收，2父抽测passed，主仓文档限定了激励估计/执行成本/滑点不能保证利润；三档低成本待命(待补证)。G002b终态5917648/5925985 partial、summary一致、0workererror、PID75428/83348均结束；按G016接受部分收口低成本待命，不自动再采集，net/设施/覆盖比UNKNOWN。见REPORT-T020。
