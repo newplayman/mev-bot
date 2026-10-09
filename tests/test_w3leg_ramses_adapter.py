@@ -38,11 +38,64 @@ from tools.shadow.w3leg_ramses_adapter import (
     encode_signed_int24,
     encode_uint,
     load_ramses_pools_from_state_json,
+    load_qualified_ramses_pools_from_state_json,
+    qualify_ramses_snapshot_scope,
     quote_tri_route,
     simulate_single_leg,
 )
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "ramses"
+
+
+def test_qualified_loader_requires_chain_canonical_headers_and_same_hash_getters(tmp_path):
+    source_path = FIXTURES_DIR / "T010_primary_current_tri_state_actual.json"
+    data = json.loads(source_path.read_text())
+
+    # This historical same-hash fixture has a post-header by hash only. It remains
+    # valid math evidence, but cannot establish that the sampled head stayed canonical.
+    with pytest.raises(ValueError, match="QUOTE_NOT_READY_POST_HEADER_NOT_CANONICAL_BY_NUMBER"):
+        qualify_ramses_snapshot_scope(data)
+
+    pre = data["head"]
+    new_id = max(row["request"]["id"] for row in data["requests"]) + 1
+    data["requests"].append({
+        "label": "canonical_post_header",
+        "request": {
+            "jsonrpc": "2.0", "id": new_id, "method": "eth_getBlockByNumber",
+            "params": [pre["number"], False],
+        },
+        "response": {"jsonrpc": "2.0", "id": new_id, "result": pre},
+    })
+    data["samehash_post_header"] = pre
+    scope = qualify_ramses_snapshot_scope(data)
+    assert scope["status"] == "SCOPE_QUALIFIED_FOR_OFFLINE_QUOTE_INPUT"
+    assert scope["chain_id"] == 4663
+    assert scope["block_hash"] == pre["hash"].lower()
+    assert len(scope["pool_addresses"]) == 3
+
+    qualified_path = tmp_path / "qualified.json"
+    qualified_path.write_text(json.dumps(data))
+    loaded_scope, pools = load_qualified_ramses_pools_from_state_json(qualified_path)
+    assert loaded_scope == scope
+    assert len(pools) == 3
+
+    bad_chain = json.loads(json.dumps(data))
+    next(row for row in bad_chain["requests"] if row["label"] == "chain")["response"]["result"] = "0x1"
+    with pytest.raises(ValueError, match="QUOTE_NOT_READY_WRONG_CHAIN"):
+        qualify_ramses_snapshot_scope(bad_chain)
+
+    bad_pin = json.loads(json.dumps(data))
+    getter = next(row for row in bad_pin["requests"] if row["label"].startswith("slot0:"))
+    getter["request"]["params"][1]["blockHash"] = "0x" + "00" * 32
+    with pytest.raises(ValueError, match="QUOTE_NOT_READY_GETTER_BLOCK_PIN_MISMATCH"):
+        qualify_ramses_snapshot_scope(bad_pin)
+
+    bad_post = json.loads(json.dumps(data))
+    post = next(row for row in bad_post["requests"] if row["label"] == "canonical_post_header")
+    post["response"]["result"]["parentHash"] = "0x" + "00" * 32
+    bad_post["samehash_post_header"] = post["response"]["result"]
+    with pytest.raises(ValueError, match="QUOTE_NOT_READY_CANONICAL_HEADER_CHANGED"):
+        qualify_ramses_snapshot_scope(bad_post)
 
 
 def test_ramses_slot0_abi_uint24_and_std_v3_rejection():

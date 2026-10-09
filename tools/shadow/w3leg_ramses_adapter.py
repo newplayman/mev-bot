@@ -511,6 +511,158 @@ def quote_tri_route(
 # State Loader from Census JSON
 # ---------------------------------------------------------------------------
 
+_RAMSES_GETTER_SELECTORS = {
+    "slot0": "0x3850c7bd",
+    "liquidity": "0x1a686502",
+    "fee": "0xddca3f43",
+    "tickSpacing": "0xd0c93a7c",
+    "token0": "0x0dfe1681",
+    "token1": "0xd21220a7",
+}
+
+
+def qualify_ramses_snapshot_scope(
+    data: Dict[str, Any], expected_chain_id: int = 4663,
+) -> Dict[str, Any]:
+    """Fail closed unless pool getter/code calls are pinned to one stable canonical head.
+
+    The legacy state loader below remains useful for reproducing finite-quote math from
+    census fixtures. It is not a live-input qualification gate. Callers that want to
+    label an input quote-ready must pass this stronger scope check first.
+    """
+    requests = data.get("requests")
+    if not isinstance(requests, list) or not requests:
+        raise ValueError("QUOTE_NOT_READY_MISSING_REQUESTS")
+
+    by_label: Dict[str, Dict[str, Any]] = {}
+    seen_ids = set()
+    for row in requests:
+        if not isinstance(row, dict):
+            raise ValueError("QUOTE_NOT_READY_MALFORMED_REQUEST_ROW")
+        label, request, response = row.get("label"), row.get("request"), row.get("response")
+        if not isinstance(label, str) or not isinstance(request, dict) or not isinstance(response, dict):
+            raise ValueError("QUOTE_NOT_READY_MISSING_REQUEST_RESPONSE")
+        req_id = request.get("id")
+        if req_id is None or req_id in seen_ids or response.get("id") != req_id:
+            raise ValueError(f"QUOTE_NOT_READY_REQUEST_ID_MISMATCH:{label}")
+        seen_ids.add(req_id)
+        if response.get("error") is not None or "result" not in response:
+            raise ValueError(f"QUOTE_NOT_READY_RPC_ERROR:{label}")
+        if label in by_label:
+            raise ValueError(f"QUOTE_NOT_READY_DUPLICATE_LABEL:{label}")
+        by_label[label] = row
+
+    def required(label: str) -> Dict[str, Any]:
+        row = by_label.get(label)
+        if row is None:
+            raise ValueError(f"QUOTE_NOT_READY_MISSING_LABEL:{label}")
+        return row
+
+    chain = required("chain")
+    if chain["request"].get("method") != "eth_chainId":
+        raise ValueError("QUOTE_NOT_READY_CHAIN_METHOD")
+    try:
+        chain_id = int(chain["response"]["result"], 16)
+    except (TypeError, ValueError):
+        raise ValueError("QUOTE_NOT_READY_INVALID_CHAIN_ID") from None
+    if chain_id != expected_chain_id:
+        raise ValueError(f"QUOTE_NOT_READY_WRONG_CHAIN:{chain_id}")
+    if data.get("chain_id") is not None:
+        try:
+            manifest_chain_id = int(str(data["chain_id"]), 0)
+        except ValueError:
+            raise ValueError("QUOTE_NOT_READY_INVALID_MANIFEST_CHAIN_ID") from None
+        if manifest_chain_id != expected_chain_id:
+            raise ValueError(f"QUOTE_NOT_READY_MANIFEST_CHAIN_MISMATCH:{manifest_chain_id}")
+
+    pre_row = required("header")
+    pre_req = pre_row["request"]
+    pre_params = pre_req.get("params")
+    pre = pre_row["response"]["result"]
+    if pre_req.get("method") != "eth_getBlockByNumber" or pre_params != ["latest", False]:
+        raise ValueError("QUOTE_NOT_READY_INVALID_PRE_CANONICAL_HEADER_REQUEST")
+    if not isinstance(pre, dict) or not all(pre.get(k) for k in ("number", "hash", "parentHash")):
+        raise ValueError("QUOTE_NOT_READY_INCOMPLETE_PRE_HEADER")
+    if data.get("head") != pre:
+        raise ValueError("QUOTE_NOT_READY_PRE_HEADER_MANIFEST_MISMATCH")
+    block_number, block_hash, parent_hash = pre["number"], pre["hash"].lower(), pre["parentHash"].lower()
+
+    post_row = by_label.get("canonical_post_header") or by_label.get("post_header")
+    if post_row is None:
+        raise ValueError("QUOTE_NOT_READY_MISSING_CANONICAL_POST_HEADER")
+    post_req = post_row["request"]
+    post_params = post_req.get("params")
+    post = post_row["response"]["result"]
+    if post_req.get("method") != "eth_getBlockByNumber" or not isinstance(post_params, list) or len(post_params) != 2:
+        raise ValueError("QUOTE_NOT_READY_POST_HEADER_NOT_CANONICAL_BY_NUMBER")
+    try:
+        post_number_matches = int(str(post_params[0]), 0) == int(str(block_number), 0)
+    except ValueError:
+        post_number_matches = False
+    if not post_number_matches or post_params[1] is not False:
+        raise ValueError("QUOTE_NOT_READY_POST_HEADER_NUMBER_MISMATCH")
+    if not isinstance(post, dict) or data.get("samehash_post_header") != post:
+        raise ValueError("QUOTE_NOT_READY_POST_HEADER_MANIFEST_MISMATCH")
+    if (str(post.get("number", "")).lower() != str(block_number).lower()
+            or str(post.get("hash", "")).lower() != block_hash
+            or str(post.get("parentHash", "")).lower() != parent_hash):
+        raise ValueError("QUOTE_NOT_READY_CANONICAL_HEADER_CHANGED")
+
+    pool_list = data.get("pools")
+    if not isinstance(pool_list, list) or not pool_list:
+        raise ValueError("QUOTE_NOT_READY_MISSING_POOL_SCOPE")
+    pool_addresses = [str(p).lower() for p in pool_list]
+    if len(set(pool_addresses)) != len(pool_addresses):
+        raise ValueError("QUOTE_NOT_READY_DUPLICATE_POOL_SCOPE")
+    pinned = {"blockHash": block_hash, "requireCanonical": True}
+    selectors = {"code": None, **_RAMSES_GETTER_SELECTORS}
+    for address in pool_addresses:
+        for getter, selector in selectors.items():
+            label = f"{getter}:{address}"
+            row = required(label)
+            req = row["request"]
+            params = req.get("params")
+            expected_method = "eth_getCode" if getter == "code" else "eth_call"
+            if req.get("method") != expected_method or not isinstance(params, list) or len(params) != 2:
+                raise ValueError(f"QUOTE_NOT_READY_INVALID_GETTER_REQUEST:{label}")
+            call_target = params[0]
+            if getter == "code":
+                if str(call_target).lower() != address:
+                    raise ValueError(f"QUOTE_NOT_READY_CODE_TARGET_MISMATCH:{label}")
+                if not isinstance(row["response"].get("result"), str) or row["response"]["result"] in ("0x", "0x0"):
+                    raise ValueError(f"QUOTE_NOT_READY_EMPTY_RUNTIME_CODE:{address}")
+            else:
+                if not isinstance(call_target, dict) or str(call_target.get("to", "")).lower() != address:
+                    raise ValueError(f"QUOTE_NOT_READY_GETTER_TARGET_MISMATCH:{label}")
+                if str(call_target.get("data", "")).lower() != selector:
+                    raise ValueError(f"QUOTE_NOT_READY_GETTER_SELECTOR_MISMATCH:{label}")
+            if params[1] != pinned:
+                raise ValueError(f"QUOTE_NOT_READY_GETTER_BLOCK_PIN_MISMATCH:{label}")
+
+    return {
+        "status": "SCOPE_QUALIFIED_FOR_OFFLINE_QUOTE_INPUT",
+        "chain_id": chain_id,
+        "block_number": block_number,
+        "block_hash": block_hash,
+        "parent_hash": parent_hash,
+        "pool_addresses": sorted(pool_addresses),
+        "request_count": len(requests),
+        "qualification_scope": "same-hash state input only; not a production fill or candidate verdict",
+    }
+
+
+def load_qualified_ramses_pools_from_state_json(
+    state_json_path: Path, expected_chain_id: int = 4663,
+) -> Tuple[Dict[str, Any], List[RamsesPoolState]]:
+    """Load pool states only after strict chain/head/request-reference qualification."""
+    data = json.loads(state_json_path.read_text())
+    scope = qualify_ramses_snapshot_scope(data, expected_chain_id=expected_chain_id)
+    pools = load_ramses_pools_from_state_json(state_json_path)
+    loaded = sorted(p.pool_address.lower() for p in pools)
+    if loaded != scope["pool_addresses"]:
+        raise ValueError("QUOTE_NOT_READY_LOADED_POOL_SCOPE_MISMATCH")
+    return scope, pools
+
 def load_ramses_pools_from_state_json(state_json_path: Path) -> List[RamsesPoolState]:
     """
     Loads and decodes 3 Ramses pools from authentic RPC responses in state JSON.
