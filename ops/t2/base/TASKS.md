@@ -55,3 +55,5 @@
 | T-010 / R019 | 已派发，唯一三级 | luna-medium / t010_pt_rlp | wt-base-T010 / SPEC-R019_CN.md | 2026-10-09T02:52Z | 20min override首结果；06Z/150RPCbegin/10API/30MB | 仅PT/RLP；cap走eth_call+override不手算；其余Morpho停；报告短、不二次验收循环 |
 
 | T-010 / R019首版 | [DONE] 2代表仓state override合约返回已验，路径结论有限 | luna-medium / t010_pt_rlp | REPORT-T010.md / REPORT-R019.md / 220e0169 | 2026-10-09T02:52Z | 全采集停止，等待INBOX；不进shadow | PT单规模fee500减偿还未扣gas−7.370741USDC；RLP出口unknown；8源内候选清单/96begin含错目标16，不扣额度 |
+
+| R-020 CLOSEOUT | [DONE] 研究线收尾 | t2-base / 文档与合并核验 | docs/base/CLOSEOUT_20261009_CN.md / REPORT-R020.md | 2026-10-09T03:11Z | 已停止，不开新任务 | 12已验收任务分支均合入主线；03:13Z本线采集进程0；未决证据封存 |
