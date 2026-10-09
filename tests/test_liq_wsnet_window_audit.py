@@ -226,3 +226,16 @@ def test_window_rejects_stale_clockproof_at_the_intent_signature_time():
     data["timer"].value = "\n".join(rows) + "\n"
     with pytest.raises(ValueError, match="need 3"):
         run_accept(data)
+
+
+def test_window_rejects_old_raw_prefix_with_forged_fresh_latest_time():
+    data = sample_inputs()
+    rows = data["timer"].value.splitlines()
+    intent = json.loads(rows[0])
+    proof = intent["clock_calibration_proof"]
+    proof["latest_observation_ns"] = intent["signed_at_ns"] - 1_000_000_000
+    proof["computed_at_ns"] = intent["signed_at_ns"] - 500_000_000
+    rows[0] = line(intent).rstrip("\n")
+    data["timer"].value = "\n".join(rows) + "\n"
+    with pytest.raises(ValueError, match="need 3"):
+        run_accept(data)

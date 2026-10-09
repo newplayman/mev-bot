@@ -234,6 +234,13 @@ def verify_calibration_proof(proof: dict[str, Any], observation_raw: bytes,
         if not window.endswith(b"\n") or hashlib.sha256(window).hexdigest() != proof["observations_sha256"]:
             return False
         rows = [json.loads(line) for line in window.decode("utf-8").splitlines() if line.strip()]
+        raw_latest = max((int(row["response_received_ns"]) for row in rows
+                          if isinstance(row, dict) and type(row.get("response_received_ns")) is int),
+                         default=0)
+        if latest != raw_latest:
+            return False
+        if computed_at < raw_latest or signed_at_ns - raw_latest < 0 or signed_at_ns - raw_latest > max_age_seconds * 1e9:
+            return False
         learned = calibrate_observations(rows, max_uncertainty_ms=max_uncertainty_ms)
         return (proof.get("status") == "LEARNED"
                 and proof.get("method") == "pooled_latest_block_plus_chrony_tracking"
