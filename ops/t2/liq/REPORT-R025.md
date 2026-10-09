@@ -1,0 +1,16 @@
+[DONE] R025 完整候选diff已交付，待一级审；未合入运行版。
+- 三级 luna-medium 最终 `ebb5ef0968f57dbb066c84c9cd3dbae3812dbd07`，基线48c84ac9；冻结工作树 clean，代码对象/SHA已实核。
+- 核心完整diff：T001/R025-PRODUCTION-DIFF.patch，共107行（runner+config，无截断）；SHA 0d1e9c1705545519d5842b2ca6eb265fd1dfd14714dc4e5b875985929be6f786。
+- 全审查补丁：T001/R025-FULL-REVIEW.patch，共262行；含全部核心、测试及预飞包SHA更新；SHA 833b40248402c526be0f844d9701cf650b6541bb3cae98e711d09b41e7e5c9df。
+- min_round_interval_seconds 缺省0，候选模板6；每轮签名前等待，以上一轮两路较晚SEND_START为锚；首轮不等，锚仅当前run。
+- 等待后重验报价freshness，过期则下一轮签名前停机；R024每轮重新预热已取消，本会话未派该任务、无该进程。
+- journal仅新增exc_class/http_status，HTTPError cause可取状态码，未记录异常或响应正文；现有窄LOSS_ACK与B2恢复保留。
+- 抽验发现ACK秒/纳秒混用，已返修为同一monotonic时钟；ACK/LOSS_ACK有界延迟与journal时间差测试通过。
+- 作者限定七模块77 passed in3.31s，完整命令见T001/R025-AUTHOR-REPORT.md；原stdout已核SHA b3ee9320d870b8a53f3bf2aac5b67021caa87360d1319f9f3e8a923c4fd82976，副本R025-SUITE-STDOUT.txt。
+- 根抽复跑间隔锚/默认0/ACK延迟、HTTP429类名状态且正文排除：2 passed in0.24s，R025-PARENT-STDOUT.txt与R025-PARENT-EVIDENCE.json。
+- 候选runner SHA256 cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b。
+- 候选config SHA256 c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2；待审无密钥完整配置R025-PENDING-CONFIG.json。
+- 根运行版仍R023：runner ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99 / config da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f，SHA复核未变。
+- BR约5秒限速仍是假设，未验证；仅本地fake/mock，无真实端点、密钥、签名发送；待一级审过再合入。
+- 流量/L2原监督PID16416/26644实核Ss；19:34Z与21:07–21:10Z安排继续。
+- 实际交付 2026-10-09 19:12:40Z，15min窗口内；未执行任何用户预飞或真钱命令。

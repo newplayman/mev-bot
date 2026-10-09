@@ -1,0 +1,107 @@
+diff --git a/ops/t2/liq/T001/r011c-live-config.json b/ops/t2/liq/T001/r011c-live-config.json
+index d0ed786c..df2d7b65 100644
+--- a/ops/t2/liq/T001/r011c-live-config.json
++++ b/ops/t2/liq/T001/r011c-live-config.json
+@@ -12,0 +13 @@
++  "min_round_interval_seconds": 6,
+diff --git a/scripts/liq_wsnet/r011_send_prepare.py b/scripts/liq_wsnet/r011_send_prepare.py
+index ef92e368..3aae885a 100644
+--- a/scripts/liq_wsnet/r011_send_prepare.py
++++ b/scripts/liq_wsnet/r011_send_prepare.py
+@@ -600,0 +601,13 @@ def _contains_raw_tx(template):
++def _send_diagnostic(exc):
++    chain, seen = [], set()
++    while exc is not None and id(exc) not in seen:
++        seen.add(id(exc)); chain.append(exc); exc = exc.__cause__ or exc.__context__
++    return type(chain[-1]).__name__, next((item.code for item in chain
++        if isinstance(item, urllib.error.HTTPError)), None)
++
++
++def _classify_send_exception(exc):
++    return (classify_send_error(exc.args[0]) if type(exc) is GateError and exc.args
++            and type(exc.args[0]) is str else "UNKNOWN")
++
++
+@@ -614,0 +628,3 @@ def validate_live_config(config, acknowledged):
++    interval = config.get("min_round_interval_seconds", 0)
++    if type(interval) not in (int, float) or not math.isfinite(interval) or interval < 0:
++        raise GateError("minimum round interval must be a finite nonnegative number")
+@@ -728 +744 @@ def validate_live_config(config, acknowledged):
+-def _run_live_benchmark(config, transport, signer, sleep, journal):
++def _run_live_benchmark(config, transport, signer, sleep, journal, clock):
+@@ -798,0 +815 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++    previous_send_start = None
+@@ -799,0 +817,4 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        if previous_send_start is not None:
++            remaining = float(config.get("min_round_interval_seconds", 0)) - (clock() - previous_send_start)
++            if remaining > 0:
++                sleep(remaining)
+@@ -836,0 +858 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        send_start_times = []
+@@ -848 +870,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               errorclass="limiter_wait_invalid", limiter_wait_ms=limiter_wait * 1000)
++                               errorclass="limiter_wait_invalid", exc_class="RateLimitError",
++                               http_status=None, limiter_wait_ms=limiter_wait * 1000)
+@@ -852 +875,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-            mono_start = time.monotonic_ns()
++            mono_start = clock()
++            mono_start_ns = int(mono_start * 1_000_000_000)
+@@ -854 +878 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           send_start_utc=wall_start, send_start_mono_ns=mono_start,
++                           send_start_utc=wall_start, send_start_mono_ns=mono_start_ns,
+@@ -858,0 +883 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                send_start_times.append(mono_start)
+@@ -864 +889,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                classification = classify_send_error(exc)
++                classification = _classify_send_exception(exc)
++                exc_class, http_status = _send_diagnostic(exc)
+@@ -865,0 +892 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                    send_end_ns = int(clock() * 1_000_000_000)
+@@ -869 +896,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                                   ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
++                                   exc_class=exc_class, http_status=http_status,
++                                   ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
+@@ -871 +899 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                                   send_end_mono_ns=time.monotonic_ns())
++                                   send_end_mono_ns=send_end_ns)
+@@ -874 +902,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               spend_usd=pair_reserve, result=expected, errorclass="route_send")
++                               spend_usd=pair_reserve, result=expected, errorclass="route_send",
++                               exc_class=exc_class, http_status=http_status)
+@@ -880,0 +910 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                send_end_ns = int(clock() * 1_000_000_000)
+@@ -883 +913,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               send_end_mono_ns=time.monotonic_ns())
++                               send_end_mono_ns=send_end_ns, exc_class="ConnectionReuseError",
++                               http_status=None)
+@@ -887 +918,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               spend_usd=pair_reserve, result=expected, errorclass="send_ack")
++                               spend_usd=pair_reserve, result=expected, errorclass="send_ack",
++                               exc_class="SendAckError", http_status=None)
+@@ -888,0 +921 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++            send_end_ns = int(clock() * 1_000_000_000)
+@@ -891 +924 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
++                           ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
+@@ -893 +926 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           send_end_mono_ns=time.monotonic_ns())
++                           send_end_mono_ns=send_end_ns)
+@@ -904 +937 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                send_failures.append(str(exc))
++                send_failures.append(exc)
+@@ -905,0 +939,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        if send_start_times:
++            previous_send_start = max(send_start_times)
+@@ -913,3 +948,3 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-        reconnect_failure = any("socket" in message.lower() and
+-                                ("changed" in message.lower() or "reconnected" in message.lower())
+-                                for message in send_failures)
++        reconnect_failure = any(type(exc) is GateError and exc.args and
++                                exc.args[0] == "persistent route socket changed or was not warm; round INVALID"
++                                for exc in send_failures)
+@@ -1019 +1054 @@ def run_live_benchmark(config, transport=None, signer=None, sleep=time.sleep,
+-                       journal_path=None, task_run_id=None):
++                       journal_path=None, task_run_id=None, clock=time.monotonic):
+@@ -1024 +1059 @@ def run_live_benchmark(config, transport=None, signer=None, sleep=time.sleep,
+-        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal)
++        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal, clock)

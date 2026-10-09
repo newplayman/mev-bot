@@ -1,0 +1,29 @@
+{
+  "base": "48c84ac9e1c1a8652f747e2b0f83cfd09b44a8a2",
+  "candidate": "ebb5ef0968f57dbb066c84c9cd3dbae3812dbd07",
+  "candidate_sha256": {
+    "scripts/liq_wsnet/r011_send_prepare.py": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+    "ops/t2/liq/T001/r011c-live-config.json": "c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2"
+  },
+  "unchanged_runtime_sha256": {
+    "scripts/liq_wsnet/r011_send_prepare.py": "ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99",
+    "ops/t2/liq/T001/r011c-live-config.json": "da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f"
+  },
+  "patches": {
+    "R025-PRODUCTION-DIFF.patch": {
+      "lines": 107,
+      "sha256": "0d1e9c1705545519d5842b2ca6eb265fd1dfd14714dc4e5b875985929be6f786"
+    },
+    "R025-FULL-REVIEW.patch": {
+      "lines": 262,
+      "sha256": "833b40248402c526be0f844d9701cf650b6541bb3cae98e711d09b41e7e5c9df"
+    }
+  },
+  "suite": "77 passed in 3.31s",
+  "parent": "2 passed in 0.24s",
+  "parent_tests": [
+    "test_round_interval_anchors_later_send_start_and_zero_is_unthrottled",
+    "test_send_http_error_journals_root_class_and_status_without_text"
+  ],
+  "verified_utc": "2026-10-09T19:12:01.886307+00:00"
+}

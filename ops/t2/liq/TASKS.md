@@ -160,3 +160,8 @@ R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery 
 2026-10-09 18:20:16Z R022 diff交付完成待一级审：作者78f8985e/finalad9889ad clean，67限定PASS/父2PASS，完整core50行已归档+全补充patch+无密钥pending config；按令不独立review、不合runtime、不现场。
 
 2026-10-09 18:23:30Z R023完成：一级接受R022，5文件已合ba6133e0，runner ea6adb1f…e5b18e99/config da499e3c…b8f40a4f；hash对已审值一致/父1PASS+offlinefakePASS，未现场/未真钱，idle-close INVALID限制保留。
+
+| R025-ROUND-INTERVAL | 新luna-medium r025_round_interval | 用户加急15min/只min_round_interval与异常诊断/一级审diff | liq/r025-round-interval | 进行中 | 2026-10-09 19:03:21Z；以48c84ac9/R023为基线，仅fake，未合入，不独立复审 |
+R024替代停用：本会话未派R024，当前agent列表无R024，根runner/config无未提交改动；不实施每轮重热，也不停止其他会话/研究进程。
+
+2026-10-09 19:12:40Z R025完整diff交审完成：luna-medium ebb5ef09 clean，作者77PASS/父2PASS；core107行/full262行，ACK单位错误已修。R024替代停用，运行版仍R023，候选未合入/无现场；REPORT-R025.md。

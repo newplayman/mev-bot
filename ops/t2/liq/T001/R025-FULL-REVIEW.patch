@@ -1,0 +1,262 @@
+diff --git a/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md b/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
+index be71f363..bcac9ea2 100644
+--- a/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
++++ b/ops/t2/liq/T001/R011C-PREFLIGHT-PACK_CN.md
+@@ -2,0 +3,2 @@
++R025 候选更新（待一级审）：runner SHA-256 `cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b`，配置 SHA-256 `c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2`。配置新增 `min_round_interval_seconds=6`；间隔从上一轮两路实际 `SEND_START` 的较晚时间起算，睡眠后重新检查 quote 时效。一级审查通过前，这两个候选 SHA 不作为部署或运行依据。
++
+@@ -16 +18 @@ shasum -a 256 scripts/liq_wsnet/r011_send_prepare.py ops/t2/liq/T001/r011c-live-
+-随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。runner SHA 必须为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 必须为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。
++随后在 **Ohio** 执行并逐项核对本机 SHA 与上一步 Mac 输出。当前已审版 runner SHA 为 `ea6adb1fa40e2aa29f2862d33dbf306fc4b2d58175c7c81dc55a59cee5b18e99`；配置模板 SHA 为 `da499e3c41ded95cb7c626f82c366680b70b945a2eab3782a3ca087fb8f40a4f`。R025 候选 SHA 仅在一级审通过后替换这里的部署版本。
+diff --git a/ops/t2/liq/T001/r011c-live-config.json b/ops/t2/liq/T001/r011c-live-config.json
+index d0ed786c..df2d7b65 100644
+--- a/ops/t2/liq/T001/r011c-live-config.json
++++ b/ops/t2/liq/T001/r011c-live-config.json
+@@ -12,0 +13 @@
++  "min_round_interval_seconds": 6,
+diff --git a/scripts/liq_wsnet/r011_send_prepare.py b/scripts/liq_wsnet/r011_send_prepare.py
+index ef92e368..3aae885a 100644
+--- a/scripts/liq_wsnet/r011_send_prepare.py
++++ b/scripts/liq_wsnet/r011_send_prepare.py
+@@ -600,0 +601,13 @@ def _contains_raw_tx(template):
++def _send_diagnostic(exc):
++    chain, seen = [], set()
++    while exc is not None and id(exc) not in seen:
++        seen.add(id(exc)); chain.append(exc); exc = exc.__cause__ or exc.__context__
++    return type(chain[-1]).__name__, next((item.code for item in chain
++        if isinstance(item, urllib.error.HTTPError)), None)
++
++
++def _classify_send_exception(exc):
++    return (classify_send_error(exc.args[0]) if type(exc) is GateError and exc.args
++            and type(exc.args[0]) is str else "UNKNOWN")
++
++
+@@ -614,0 +628,3 @@ def validate_live_config(config, acknowledged):
++    interval = config.get("min_round_interval_seconds", 0)
++    if type(interval) not in (int, float) or not math.isfinite(interval) or interval < 0:
++        raise GateError("minimum round interval must be a finite nonnegative number")
+@@ -728 +744 @@ def validate_live_config(config, acknowledged):
+-def _run_live_benchmark(config, transport, signer, sleep, journal):
++def _run_live_benchmark(config, transport, signer, sleep, journal, clock):
+@@ -798,0 +815 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++    previous_send_start = None
+@@ -799,0 +817,4 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        if previous_send_start is not None:
++            remaining = float(config.get("min_round_interval_seconds", 0)) - (clock() - previous_send_start)
++            if remaining > 0:
++                sleep(remaining)
+@@ -836,0 +858 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        send_start_times = []
+@@ -848 +870,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               errorclass="limiter_wait_invalid", limiter_wait_ms=limiter_wait * 1000)
++                               errorclass="limiter_wait_invalid", exc_class="RateLimitError",
++                               http_status=None, limiter_wait_ms=limiter_wait * 1000)
+@@ -852 +875,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-            mono_start = time.monotonic_ns()
++            mono_start = clock()
++            mono_start_ns = int(mono_start * 1_000_000_000)
+@@ -854 +878 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           send_start_utc=wall_start, send_start_mono_ns=mono_start,
++                           send_start_utc=wall_start, send_start_mono_ns=mono_start_ns,
+@@ -858,0 +883 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                send_start_times.append(mono_start)
+@@ -864 +889,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                classification = classify_send_error(exc)
++                classification = _classify_send_exception(exc)
++                exc_class, http_status = _send_diagnostic(exc)
+@@ -865,0 +892 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                    send_end_ns = int(clock() * 1_000_000_000)
+@@ -869 +896,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                                   ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
++                                   exc_class=exc_class, http_status=http_status,
++                                   ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
+@@ -871 +899 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                                   send_end_mono_ns=time.monotonic_ns())
++                                   send_end_mono_ns=send_end_ns)
+@@ -874 +902,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               spend_usd=pair_reserve, result=expected, errorclass="route_send")
++                               spend_usd=pair_reserve, result=expected, errorclass="route_send",
++                               exc_class=exc_class, http_status=http_status)
+@@ -880,0 +910 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++                send_end_ns = int(clock() * 1_000_000_000)
+@@ -883 +913,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               send_end_mono_ns=time.monotonic_ns())
++                               send_end_mono_ns=send_end_ns, exc_class="ConnectionReuseError",
++                               http_status=None)
+@@ -887 +918,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                               spend_usd=pair_reserve, result=expected, errorclass="send_ack")
++                               spend_usd=pair_reserve, result=expected, errorclass="send_ack",
++                               exc_class="SendAckError", http_status=None)
+@@ -888,0 +921 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++            send_end_ns = int(clock() * 1_000_000_000)
+@@ -891 +924 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           ack_latency_ms=(time.monotonic_ns() - mono_start) / 1_000_000,
++                           ack_latency_ms=(send_end_ns - mono_start_ns) / 1_000_000,
+@@ -893 +926 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                           send_end_mono_ns=time.monotonic_ns())
++                           send_end_mono_ns=send_end_ns)
+@@ -904 +937 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-                send_failures.append(str(exc))
++                send_failures.append(exc)
+@@ -905,0 +939,2 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
++        if send_start_times:
++            previous_send_start = max(send_start_times)
+@@ -913,3 +948,3 @@ def _run_live_benchmark(config, transport, signer, sleep, journal):
+-        reconnect_failure = any("socket" in message.lower() and
+-                                ("changed" in message.lower() or "reconnected" in message.lower())
+-                                for message in send_failures)
++        reconnect_failure = any(type(exc) is GateError and exc.args and
++                                exc.args[0] == "persistent route socket changed or was not warm; round INVALID"
++                                for exc in send_failures)
+@@ -1019 +1054 @@ def run_live_benchmark(config, transport=None, signer=None, sleep=time.sleep,
+-                       journal_path=None, task_run_id=None):
++                       journal_path=None, task_run_id=None, clock=time.monotonic):
+@@ -1024 +1059 @@ def run_live_benchmark(config, transport=None, signer=None, sleep=time.sleep,
+-        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal)
++        return _run_live_benchmark(config, transport or JsonRpcTransport(), signer, sleep, journal, clock)
+diff --git a/tests/test_r011_send_prepare.py b/tests/test_r011_send_prepare.py
+index 2ad3d860..366ad166 100644
+--- a/tests/test_r011_send_prepare.py
++++ b/tests/test_r011_send_prepare.py
+@@ -249,0 +250,140 @@ def test_live_config_fails_closed_when_economics_or_quote_evidence_missing():
++@pytest.mark.parametrize("value", [-1, float("nan"), float("inf"), True, "6"])
++def test_min_round_interval_rejects_invalid_values(value):
++    cfg = live_config(FakeSigner())
++    cfg["min_round_interval_seconds"] = value
++    with pytest.raises(GateError, match="minimum round interval"):
++        validate_live_config(cfg, acknowledged=True)
++
++
++def test_round_interval_anchors_later_send_start_and_zero_is_unthrottled(tmp_path):
++    from scripts.liq_wsnet import r011_send_prepare as runner
++    class FakeClock:
++        def __init__(self): self.value = 0.0; self.lock = threading.Lock()
++        def __call__(self):
++            with self.lock:
++                current = self.value
++                self.value += 0.1  # deterministic thread scheduling skew
++                return current
++        def sleep(self, delay):
++            with self.lock: self.value += delay
++
++    signer = FakeSigner()
++    cfg = validate_live_config(live_config(signer), acknowledged=True)
++    cfg["min_round_interval_seconds"] = 6
++    clock = FakeClock()
++    sleeps = []
++    def sleep(delay): sleeps.append(delay); clock.sleep(delay)
++    journal = tmp_path / "interval.jsonl"
++    run_live_benchmark(cfg, transport=MockTransport(signer), signer=signer, sleep=sleep,
++                       journal_path=journal, task_run_id="interval", clock=clock)
++    starts = [json.loads(line) for line in journal.read_text().splitlines()
++              if json.loads(line).get("status") == "SEND_START"]
++    rows = [json.loads(line) for line in journal.read_text().splitlines()]
++    by_nonce = {}
++    for item in starts: by_nonce.setdefault(item["nonce"], []).append(item["send_start_mono_ns"])
++    assert all(min(by_nonce[n + 1]) - max(by_nonce[n]) >= 6_000_000_000
++               for n in (5, 6))
++    assert sum(delay >= 5 for delay in sleeps) == 2
++    for ack in (row for row in rows if row.get("status") == "ACK"):
++        start = next(row for row in starts if row["nonce"] == ack["nonce"] and row["route"] == ack["route"])
++        assert 0 <= ack["ack_latency_ms"] < 1000
++        assert ack["send_end_mono_ns"] - start["send_start_mono_ns"] == pytest.approx(ack["ack_latency_ms"] * 1_000_000)
++
++    zero_signer = FakeSigner()
++    zero = live_config(zero_signer)
++    zero = validate_live_config(zero, acknowledged=True)
++    zero_sleeps = []
++    run_live_benchmark(zero, transport=MockTransport(zero_signer), signer=zero_signer,
++                       sleep=zero_sleeps.append, journal_path=tmp_path / "zero.jsonl",
++                       task_run_id="zero")
++    assert not any(delay >= 5 for delay in zero_sleeps)
++
++
++def test_send_exception_diagnostics_never_stringify_untrusted_exceptions():
++    from scripts.liq_wsnet.r011_send_prepare import _classify_send_exception, _send_diagnostic
++    class SecretException(Exception):
++        def __str__(self): raise AssertionError("exception text must not be read")
++    exc = SecretException("PRIVATE_MARKER")
++    assert _classify_send_exception(exc) == "UNKNOWN"
++    assert _send_diagnostic(exc) == ("SecretException", None)
++    assert _classify_send_exception(GateError("already known")) == "LOSS_ACK"
++    assert _classify_send_exception(SecretException("already known")) == "UNKNOWN"
++
++
++def test_loss_ack_latency_uses_send_start_monotonic_nanoseconds(tmp_path):
++    class FakeClock:
++        def __init__(self): self.value = 100.0; self.lock = threading.Lock()
++        def __call__(self):
++            with self.lock:
++                current = self.value; self.value += 0.01; return current
++    class LossAckTransport(MockTransport):
++        def call(self, route, method, params):
++            result = super().call(route, method, params)
++            if method == "eth_sendRawTransaction" and route["endpoint"].startswith("https://blockrazor_us."):
++                raise GateError("already known")
++            return result
++    signer = FakeSigner()
++    cfg = validate_live_config(live_config(signer), acknowledged=True)
++    journal = tmp_path / "loss-ack.jsonl"
++    run_live_benchmark(cfg, transport=LossAckTransport(signer), signer=signer, sleep=lambda _: None,
++                       journal_path=journal, task_run_id="loss-ack", clock=FakeClock())
++    rows = [json.loads(line) for line in journal.read_text().splitlines()]
++    starts = {(row["nonce"], row["route"]): row["send_start_mono_ns"] for row in rows
++              if row.get("status") == "SEND_START"}
++    losses = [row for row in rows if row.get("status") == "LOSS_ACK"]
++    assert losses
++    for row in losses:
++        delta_ns = row["send_end_mono_ns"] - starts[(row["nonce"], row["route"])]
++        assert 0 <= row["ack_latency_ms"] < 1000
++        assert delta_ns == pytest.approx(row["ack_latency_ms"] * 1_000_000)
++
++
++def test_send_http_error_journals_root_class_and_status_without_text(tmp_path):
++    import urllib.error
++    class HTTPFailTransport(MockTransport):
++        def call(self, route, method, params):
++            result = super().call(route, method, params)
++            if method == "eth_sendRawTransaction" and route["endpoint"].startswith("https://blockrazor_us."):
++                try:
++                    raise urllib.error.HTTPError(route["endpoint"], 429, "PRIVATE_MARKER", {}, io.BytesIO(b"TOKEN_MARKER"))
++                except urllib.error.HTTPError:
++                    raise GateError("route HTTP request failed; diagnostic redacted") from None
++            return result
++
++    signer = FakeSigner()
++    cfg = validate_live_config(live_config(signer), acknowledged=True)
++    journal = tmp_path / "http-error.jsonl"
++    with pytest.raises(GateError, match="UNKNOWN"):
++        run_live_benchmark(cfg, transport=HTTPFailTransport(signer), signer=signer,
++                           sleep=lambda _: None, journal_path=journal, task_run_id="http-error")
++    rows = [json.loads(line) for line in journal.read_text().splitlines()]
++    failure = next(row for row in rows if row.get("status") == "UNKNOWN" and row.get("route") == "blockrazor_us")
++    assert failure["exc_class"] == "HTTPError" and failure["http_status"] == 429
++    assert "PRIVATE_MARKER" not in journal.read_text() and "TOKEN_MARKER" not in journal.read_text()
++
++
++def test_quote_freshness_is_checked_after_round_interval_sleep(monkeypatch, tmp_path):
++    from datetime import datetime, timedelta, timezone
++    from scripts.liq_wsnet import r011_send_prepare as runner
++    class FakeDateTime(datetime):
++        current = datetime(2026, 10, 10, tzinfo=timezone.utc)
++        @classmethod
++        def now(cls, tz=None): return cls.current
++    monkeypatch.setattr(runner, "datetime", FakeDateTime)
++    signer = FakeSigner()
++    cfg = live_config(signer)
++    cfg["eth_usd_asof_utc"] = FakeDateTime.current.isoformat()
++    cfg["eth_usd_max_age_seconds"] = 2
++    cfg["min_round_interval_seconds"] = 6
++    cfg = validate_live_config(cfg, acknowledged=True)
++    class AdvancingTransport(MockTransport):
++        pass
++    def sleep(delay): FakeDateTime.current += timedelta(seconds=delay)
++    # One interval is applied between rounds, and the stale quote must stop before the second signature.
++    with pytest.raises(GateError, match="quote became stale"):
++        run_live_benchmark(cfg, transport=AdvancingTransport(signer), signer=signer,
++                           sleep=sleep, journal_path=tmp_path / "stale.jsonl", task_run_id="stale",
++                           clock=lambda: 10.0)
++    assert len(signer.signed) == 2
++
++
