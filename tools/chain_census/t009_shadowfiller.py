@@ -111,6 +111,21 @@ ALLOWED_RPC_METHODS = {
 
 # Selectors
 QUOTE_SELECTOR = "0x41d88d69"          # quote(bytes,bytes)
+
+
+class OrderBadAbi(ValueError):
+    """Order-local ABI, hash, signature, or API-field integrity failure."""
+
+
+class OrderDomainUnsupported(ValueError):
+    """Order cannot be quoted by the currently supported evaluator domain."""
+    def __init__(self, reason: str, *, api_metadata_status: str = "API_METADATA_UNKNOWN"):
+        super().__init__(reason)
+        self.api_metadata_status = api_metadata_status
+
+
+class OrderApiMetadataUnknown(ValueError):
+    """API metadata was insufficient to finish the order-level cross-check."""
 NONCE_BITMAP_SELECTOR = "0x4fe02b44"   # nonceBitmap(address,uint256)
 BALANCE_OF_SELECTOR = "0x70a08231"     # balanceOf(address)
 ALLOWANCE_SELECTOR = "0xdd62ed3e"      # allowance(address,address)
@@ -256,72 +271,115 @@ def _typed_order_hash(info: tuple, signer: str, starting_base_fee: int, base_inp
 def decode_and_verify_api_order(raw_order: Dict[str, Any]) -> OrderMetadata:
     """Decode only canonical, correctly hashed, correctly cosigned encodedOrder payloads."""
     if _abi_decode is None or _abi_encode is None or _EthAccount is None:
-        raise ValueError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
-    if int(raw_order.get("chainId", -1)) != CHAIN_ID_ROBINHOOD:
-        raise ValueError("CHAIN_ID_MISMATCH")
+        raise RuntimeError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
+    try:
+        api_chain_id = int(raw_order.get("chainId", -1))
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("ORDER_CHAIN_ID_MISSING_OR_MALFORMED") from exc
+    if api_chain_id != CHAIN_ID_ROBINHOOD:
+        raise OrderBadAbi("ORDER_CHAIN_ID_MISMATCH")
     encoded = raw_order.get("encodedOrder")
     api_hash = raw_order.get("orderHash")
     signature = raw_order.get("signature")
     if not isinstance(encoded, str) or not encoded.startswith("0x") or len(encoded) <= 2:
-        raise ValueError("ENCODED_ORDER_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ENCODED_ORDER_MISSING_OR_MALFORMED")
     if not isinstance(api_hash, str) or len(api_hash) != 66 or not api_hash.startswith("0x"):
-        raise ValueError("ORDER_HASH_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ORDER_HASH_MISSING_OR_MALFORMED")
     if not isinstance(signature, str) or not signature.startswith("0x"):
-        raise ValueError("COSIGNATURE_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("COSIGNATURE_MISSING_OR_MALFORMED")
     request_id = raw_order.get("requestId")
     try:
         if not isinstance(request_id, str):
             raise ValueError("missing")
         uuid.UUID(request_id)
     except (ValueError, AttributeError) as exc:
-        raise ValueError("API_REQUEST_ID_MISSING_OR_INVALID") from exc
-    raw = bytes.fromhex(encoded[2:])
-    sig = bytes.fromhex(signature[2:])
+        raise OrderBadAbi("API_REQUEST_ID_MISSING_OR_INVALID") from exc
+    try:
+        raw = bytes.fromhex(encoded[2:])
+        sig = bytes.fromhex(signature[2:])
+    except ValueError as exc:
+        raise OrderBadAbi("ORDER_HEX_ENCODING_INVALID") from exc
     if len(sig) not in (64, 65):
-        raise ValueError(f"COSIGNATURE_WIDTH:{len(sig)}")
-    decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
-    if _abi_encode([ORDER_ABI], [decoded]) != raw:
-        raise ValueError("NONCANONICAL_ORDER_ABI")
+        raise OrderBadAbi(f"COSIGNATURE_WIDTH:{len(sig)}")
+    try:
+        decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_ABI_DECODE_FAILED:{type(exc).__name__}:{exc}") from exc
+    try:
+        canonical_raw = _abi_encode([ORDER_ABI], [decoded])
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_ABI_CANONICAL_ENCODE_FAILED:{type(exc).__name__}:{exc}") from exc
+    if canonical_raw != raw:
+        raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
     info, signer, starting_fee, base_input, base_outputs, cosigner_data, cosig = decoded
-    if info[0].lower() != REACTOR_ADDR:
-        raise ValueError("REACTOR_MISMATCH")
+    try:
+        reactor = normalize_address(info[0])
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("ORDER_REACTOR_ADDRESS_INVALID") from exc
+    if reactor != REACTOR_ADDR:
+        raise OrderBadAbi("REACTOR_MISMATCH")
     api_cosig = raw_order.get("cosignature")
-    if api_cosig is not None and (not isinstance(api_cosig, str) or bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
-        raise ValueError("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
-    computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
+    try:
+        if api_cosig is not None and (not isinstance(api_cosig, str) or
+                bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
+            raise OrderBadAbi("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
+    except ValueError as exc:
+        if isinstance(exc, OrderBadAbi):
+            raise
+        raise OrderBadAbi("API_COSIGNATURE_HEX_INVALID") from exc
+    try:
+        computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
+    except Exception as exc:
+        raise OrderBadAbi(f"ORDER_HASH_COMPUTATION_FAILED:{type(exc).__name__}:{exc}") from exc
     if "0x" + computed.hex() != api_hash.lower():
-        raise ValueError("EIP712_ORDER_HASH_MISMATCH")
-    digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
-                         _abi_encode([COSIGNER_ABI], [cosigner_data]))
+        raise OrderBadAbi("EIP712_ORDER_HASH_MISMATCH")
+    try:
+        digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
+                             _abi_encode([COSIGNER_ABI], [cosigner_data]))
+    except Exception as exc:
+        raise OrderBadAbi(f"COSIGNER_DIGEST_COMPUTATION_FAILED:{type(exc).__name__}:{exc}") from exc
     if len(cosig) not in (64, 65):
-        raise ValueError(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
-    recovered = _EthAccount._recover_hash(digest, signature=cosig)
-    if recovered.lower() != signer.lower():
-        raise ValueError("COSIGNER_RECOVERY_MISMATCH")
+        raise OrderBadAbi(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
+    try:
+        recovered = _EthAccount._recover_hash(digest, signature=cosig)
+    except Exception as exc:
+        raise OrderBadAbi(f"COSIGNER_RECOVERY_FAILED:{type(exc).__name__}:{exc}") from exc
+    try:
+        signer_recovered = normalize_address(recovered)
+        signer_expected = normalize_address(signer)
+    except (TypeError, ValueError) as exc:
+        raise OrderBadAbi("COSIGNER_RECOVERY_ADDRESS_INVALID") from exc
+    if signer_recovered != signer_expected:
+        raise OrderBadAbi("COSIGNER_RECOVERY_MISMATCH")
     if len(base_outputs) != 1:
-        raise ValueError(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
+        raise OrderDomainUnsupported(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
     output = base_outputs[0]
     api_swapper = raw_order.get("swapper")
-    if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
-        raise ValueError("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+    try:
+        if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
+            raise OrderBadAbi("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, OrderBadAbi):
+            raise
+        raise OrderBadAbi("API_SWAPPER_MALFORMED") from exc
     try:
         if int(raw_order.get("nonce", -1)) != int(info[2]):
-            raise ValueError("API_NONCE_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_NONCE_ENCODED_ORDER_MISMATCH")
         api_input = raw_order["input"]
         api_outputs = raw_order["outputs"]
         if normalize_address(api_input["token"]) != normalize_address(base_input[0]) or int(api_input["startAmount"]) != int(base_input[1]):
-            raise ValueError("API_INPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_INPUT_ENCODED_ORDER_MISMATCH")
         if len(api_outputs) != 1 or normalize_address(api_outputs[0]["token"]) != normalize_address(output[0]) or int(api_outputs[0]["startAmount"]) != int(output[1]):
-            raise ValueError("API_OUTPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_OUTPUT_ENCODED_ORDER_MISMATCH")
         api_cosigner = raw_order["cosignerData"]
         if int(api_cosigner["decayStartBlock"]) != int(cosigner_data[0]) or normalize_address(api_cosigner["exclusiveFiller"]) != normalize_address(cosigner_data[1]) or int(api_cosigner["inputOverride"]) != int(cosigner_data[3]):
-            raise ValueError("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
         if [int(v) for v in api_cosigner["outputOverrides"]] != [int(v) for v in cosigner_data[4]]:
-            raise ValueError("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
     except (KeyError, TypeError, ValueError) as exc:
-        if isinstance(exc, ValueError) and str(exc).startswith("API_"):
+        if isinstance(exc, (OrderBadAbi, OrderApiMetadataUnknown)):
             raise
-        raise ValueError(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
+        raise OrderBadAbi(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
     return OrderMetadata(
         order_hash=api_hash.lower(), swapper=normalize_address(info[1]), nonce=int(info[2]),
         input_token=normalize_address(base_input[0]), input_amount=int(base_input[1]),
@@ -1269,6 +1327,9 @@ class BlockEvaluationRecord:
     missing_quote_reason: Optional[str] = None
     would_discover_first: bool = False
     is_late_evaluation: bool = False
+    status: str = "EVALUATED"
+    api_metadata_status: str = "API_METADATA_VERIFIED"
+    quote_status: str = "Unknown"
 
 
 
@@ -1712,11 +1773,22 @@ def assemble_shadowfill_verdicts(
     exit_reasons: Dict[str, Any],
     supervisor_passed: bool = False,
     supervisor_reason: Optional[str] = None,
+    *,
+    api_identity_syntax_valid_count: Optional[int] = None,
+    eligible_orders: Optional[int] = None,
+    open_eligibility_denominator: Optional[int] = None,
+    domain_unsupported_count: int = 0,
+    quote_unsupported_count: int = 0,
+    api_metadata_unknown_count: int = 0,
+    bad_order_count: int = 0,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
     n_records = len(records)
-    is_degenerate = (n_records < 5 or total_orders_seen == 0)
+    identity_valid_count = (api_identity_syntax_valid_count if api_identity_syntax_valid_count is not None
+                            else eligible_orders)
+    open_eligibility_status = "KNOWN" if open_eligibility_denominator is not None else "Unknown"
+    is_degenerate = (n_records < 5 or identity_valid_count == 0)
 
     gross_positive_count = sum(1 for r in records if r.is_gross_positive)
     net_positive_count = sum(1 for r in records if r.can_claim_net_positive)
@@ -1729,16 +1801,36 @@ def assemble_shadowfill_verdicts(
 
     # Dynamic sentence assembly strictly based on variables
     if is_degenerate:
-        status_label = "NOT_RUN" if total_orders_seen == 0 else "DEGENERATE"
+        status_label = "NOT_RUN" if identity_valid_count in (None, 0) else "DEGENERATE"
         dynamic_verdicts.append(
-            f"评估订单样本数 {n_records} / 观测总数 {total_orders_seen}，"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}，"
             f"样本档 n < 5 触发判据退化标 DEGENERATE ({status_label})。"
         )
 
     else:
         dynamic_verdicts.append(
-            f"有效完成连续评估记录 {n_records} 条，涵盖观测订单 {total_orders_seen} 笔。"
+            f"评估记录 {n_records} / 去重来源订单行 {total_orders_seen} / "
+            f"API身份语法有效订单 {identity_valid_count if identity_valid_count is not None else 'Unknown'}，"
+            f"开放资格分母 {open_eligibility_status}。"
         )
+
+    if domain_unsupported_count:
+        dynamic_verdicts.append(
+            f"DOMAIN_UNSUPPORTED {domain_unsupported_count} / API身份语法有效订单 "
+            f"{identity_valid_count if identity_valid_count is not None else 'Unknown'}：报价与净利为 Unknown。"
+        )
+    if quote_unsupported_count:
+        dynamic_verdicts.append(
+            f"QUOTE_UNSUPPORTED 逐块记录数 {quote_unsupported_count}；这些记录报价与净利保持 Unknown，订单继续逐块评估。"
+        )
+    if api_metadata_unknown_count:
+        dynamic_verdicts.append(
+            f"API_METADATA_UNKNOWN {api_metadata_unknown_count} 笔；这些订单没有被判为完整协议/API验证通过。"
+        )
+    if bad_order_count:
+        dynamic_verdicts.append(f"BAD_ORDER {bad_order_count} 笔，按订单逐项隔离。")
 
     dynamic_verdicts.append(
         f"毛利大于零判定次数: {gross_positive_count} / {n_records}；"
@@ -1762,6 +1854,16 @@ def assemble_shadowfill_verdicts(
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
         "total_orders_seen": total_orders_seen,
+        "api_identity_syntax_valid_count": identity_valid_count,
+        "eligible_orders": identity_valid_count,
+        "eligible_orders_compatibility_alias": "API identity syntax valid count; not open eligibility",
+        "open_eligibility_denominator": open_eligibility_denominator,
+        "open_eligibility_status": open_eligibility_status,
+        "open_eligibility_unknown_reason": "eligibility evidence is not available from API identity syntax alone",
+        "domain_unsupported_count": domain_unsupported_count,
+        "quote_unsupported_count": quote_unsupported_count,
+        "api_metadata_unknown_count": api_metadata_unknown_count,
+        "bad_order_count": bad_order_count,
         "gross_positive_count": gross_positive_count,
         "net_positive_count": net_positive_count,
         "unmeasured_gas_count": unmeasured_gas_count,
@@ -2096,6 +2198,13 @@ class ShadowFillerRuntime:
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
         self.total_orders_seen = 0
+        self.api_identity_syntax_valid_count = 0
+        self.domain_unsupported_count = 0
+        self.domain_unsupported_order_hashes: Set[str] = set()
+        self.quote_unsupported_count = 0
+        self.api_metadata_unknown_count = 0
+        self.bad_order_count = 0
+        self.api_order_keys: Set[str] = set()
         self.raw_orders_by_hash: Dict[str, Dict[str, Any]] = {}
         self.orders_by_hash: Dict[str, OrderMetadata] = {}
         self.resolved_verified_hashes: Set[str] = set()
@@ -2597,7 +2706,44 @@ class ShadowFillerRuntime:
                             ensure_ascii=False) + "\n")
                         for raw_o in api_result.get("orders", []):
                             h = raw_o.get("orderHash") if isinstance(raw_o, dict) else None
-                            if isinstance(h, str) and h.lower() not in self.queue.orders:
+                            row_digest = hashlib.sha256(json.dumps(
+                                raw_o, sort_keys=True, separators=(",", ":"), default=str
+                            ).encode("utf-8")).hexdigest()
+                            identity = h.lower() if isinstance(h, str) and h else f"api-row-sha256:{row_digest}"
+                            if identity in self.api_order_keys:
+                                continue
+                            self.api_order_keys.add(identity)
+                            self.total_orders_seen += 1
+                            hash_is_valid = (isinstance(h, str) and len(h) == 66 and h.startswith("0x")
+                                             and all(c in "0123456789abcdefABCDEF" for c in h[2:]))
+                            if not isinstance(raw_o, dict) or not hash_is_valid:
+                                self.bad_order_count += 1
+                                f_evidence.write(json.dumps({
+                                    "type": "order_classification",
+                                    "order_id": identity,
+                                    "block_number": b_num,
+                                    "block_hash": b_hash,
+                                    "status": "BAD_ORDER",
+                                    "reason": "ORDER_HASH_MISSING_OR_MALFORMED" if isinstance(raw_o, dict)
+                                    else "API_ORDER_ROW_NOT_OBJECT",
+                                    "api_metadata_status": "API_METADATA_UNKNOWN",
+                                    "quote_status": "Unknown",
+                                    "net_profit_status": "Unknown",
+                                }, ensure_ascii=False) + "\n")
+                                f_out.write(json.dumps({
+                                    "order_id": identity,
+                                    "block_number": b_num,
+                                    "block_hash": b_hash,
+                                    "status": "BAD_ORDER",
+                                    "reason": "ORDER_HASH_MISSING_OR_MALFORMED" if isinstance(raw_o, dict)
+                                    else "API_ORDER_ROW_NOT_OBJECT",
+                                    "api_metadata_status": "API_METADATA_UNKNOWN",
+                                    "quote_status": "Unknown",
+                                    "net_profit_status": "Unknown",
+                                }, ensure_ascii=False) + "\n")
+                                continue
+                            self.api_identity_syntax_valid_count += 1
+                            if h.lower() not in self.queue.orders:
                                 request_id = raw_o.get("requestId")
                                 if isinstance(request_id, str):
                                     prior_hash = self.request_id_to_hash.get(request_id)
@@ -2634,7 +2780,6 @@ class ShadowFillerRuntime:
                         if pending_item["api_response_epoch"] > now:
                             continue
                         raw_order = pending_item["raw_order"]
-                        self.total_orders_seen += 1
                         try:
                             metadata, ev = self._resolve_order(raw_order, verified_head)
                             metadata.first_seen_block = b_num
@@ -2647,6 +2792,67 @@ class ShadowFillerRuntime:
                             f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                        except OrderDomainUnsupported as exc:
+                            self.domain_unsupported_count += 1
+                            self.domain_unsupported_order_hashes.add(order_hash)
+                            if exc.api_metadata_status == "API_METADATA_UNKNOWN":
+                                self.api_metadata_unknown_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "DOMAIN_UNSUPPORTED",
+                                "reason": str(exc),
+                                "protocol_validation_status": "ENCODED_ABI_HASH_SIGNATURE_CHECKS_PASSED",
+                                "api_metadata_status": exc.api_metadata_status,
+                                "full_order_verification_status": "INCOMPLETE_API_METADATA",
+                                "best_quote_out_raw": None,
+                                "net_profit_raw": None,
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
+                        except OrderBadAbi as exc:
+                            self.bad_order_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "BAD_ORDER",
+                                "reason": f"{type(exc).__name__}:{exc}",
+                                "api_metadata_status": "INVALID_OR_MISMATCHED",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
+                        except OrderApiMetadataUnknown as exc:
+                            self.api_metadata_unknown_count += 1
+                            classification = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "API_METADATA_UNKNOWN",
+                                "reason": str(exc),
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification", **classification,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                            }, ensure_ascii=False) + "\n")
+                            f_out.write(json.dumps(classification, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
                         except ValueError as exc:
                             if str(exc) == "NONCE_ALREADY_USED":
                                 f_evidence.write(json.dumps({"type": "order_rejected", "order_hash": order_hash,
@@ -2657,14 +2863,14 @@ class ShadowFillerRuntime:
                                     ensure_ascii=False) + "\n")
                                 pending_api_orders.pop(order_hash, None)
                                 continue
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            failure_reason = f"ORDER_RESOLUTION_VALIDATION_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
                                 "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
                             break
                         except Exception as exc:
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            failure_reason = f"ORDER_RESOLUTION_SYSTEM_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
@@ -2737,7 +2943,46 @@ class ShadowFillerRuntime:
                         used_nonces=used_nonces, fill_events=f_events,
                         is_offline_replay=False)
 
+                    quote_records = []
                     for record in records:
+                        if record.status == "EVALUATED" and record.best_quote_out_raw is not None:
+                            record.quote_status = "QUOTED"
+                        reason_str = str(record.typed_failure_reason or "")
+                        is_unsupported_quote = (
+                            record.typed_failure_reason == "MULTI_TICK_QUOTE_UNSUPPORTED"
+                            or "INSUFFICIENT_TICK_NET_DATA" in reason_str
+                            or "BUDGET_EXHAUSTED" in reason_str
+                            or reason_str.startswith("QUOTE_UNSUPPORTED:")
+                        )
+                        if is_unsupported_quote:
+                            self.quote_unsupported_count += 1
+                            record.status = "QUOTE_UNSUPPORTED"
+                            record.api_metadata_status = "API_METADATA_VERIFIED"
+                            record.best_quote_out_raw = None
+                            record.gross_spread_raw = None
+                            record.amm_quote_output_raw = None
+                            record.net_profit_raw = None
+                            record.is_gross_positive = False
+                            record.can_claim_net_positive = False
+                            record.quote_status = "Unknown"
+                            record.net_profit_status = "Unknown"
+                            if not reason_str.startswith("QUOTE_UNSUPPORTED:"):
+                                record.typed_failure_reason = f"QUOTE_UNSUPPORTED:{record.typed_failure_reason}"
+                            record.missing_quote_reason = record.typed_failure_reason
+                            f_evidence.write(json.dumps({
+                                "type": "order_classification",
+                                "order_hash": record.order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "QUOTE_UNSUPPORTED",
+                                "reason": record.typed_failure_reason,
+                                "api_metadata_status": "API_METADATA_VERIFIED",
+                                "best_quote_out_raw": None,
+                                "net_profit_raw": None,
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }, ensure_ascii=False) + "\n")
+                        quote_records.append(record)
                         obj = asdict(record)
                         order_metadata = self.orders_by_hash.get(record.order_hash)
                         obj["input_token"] = order_metadata.input_token if order_metadata else None
@@ -2748,10 +2993,11 @@ class ShadowFillerRuntime:
                         obj["output_token_decimals"] = None
                         obj["currency_conversion_status"] = "NO_PRICE_OR_DECIMALS_PROOF"
                         obj["pool_state_failures"] = pool_failures
-                        obj["net_profit_status"] = "UNMEASURED_NO_CALLBACK_EXACTCALL"
+                        obj["net_profit_status"] = ("Unknown" if record.status == "QUOTE_UNSUPPORTED"
+                                                     else "UNMEASURED_NO_CALLBACK_EXACTCALL")
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
                     f_out.flush(); f_evidence.flush()
-                    self.eval_records.extend(records)
+                    self.eval_records.extend(quote_records)
                     current_block_context["complete"] = True
                     f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
                         "status": "COMPLETE", "evaluation_count": len(records),
@@ -2781,8 +3027,15 @@ class ShadowFillerRuntime:
             if valid_window_start_epoch is not None else 0.0)
         sup_passed = (failure_reason is None and valid_window_seconds >= self.supervisor.target_duration_seconds)
         sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
-        verdict = assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
-            self.queue.exit_reasons, sup_passed, sup_reason)
+        verdict = assemble_shadowfill_verdicts(
+            self.total_orders_seen, self.eval_records, self.queue.exit_reasons,
+            sup_passed, sup_reason,
+            api_identity_syntax_valid_count=self.api_identity_syntax_valid_count,
+            domain_unsupported_count=self.domain_unsupported_count,
+            quote_unsupported_count=self.quote_unsupported_count,
+            api_metadata_unknown_count=self.api_metadata_unknown_count,
+            bad_order_count=self.bad_order_count,
+        )
         verdict["process_started_epoch"] = start_time
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
         verdict["valid_window_seconds"] = valid_window_seconds

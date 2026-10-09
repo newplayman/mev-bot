@@ -48,10 +48,622 @@ from tools.chain_census.t009_shadowfiller import (
     ShadowFillerRuntime,
     CatalogProvider,
     decode_and_verify_api_order,
+    OrderDomainUnsupported,
+    OrderBadAbi,
     require_explicit_start_authorization,
     START_AUTHORIZATION_SENTINEL,
 )
 import tools.chain_census.t009_shadowfiller as shadowfill_module
+
+
+def _run_static_order_batch(tmp_path, monkeypatch, exception_type, *, chain_result=CHAIN_ID_HEX, head_age=0,
+                            quote_failure=None):
+    """Run one deterministic decoded-order batch without HTTP/RPC/signature creation."""
+    now = int(time.time())
+    head_hash = "0x" + "ab" * 32
+    head = {"number": hex(100), "hash": head_hash, "timestamp": hex(now - head_age), "baseFeePerGas": hex(1)}
+    unsupported_hash = "0x" + "11" * 32
+    valid_hash = "0x" + "22" * 32
+    order_rows = [
+        {"orderHash": unsupported_hash, "requestId": "static-unsupported"},
+        {"orderHash": valid_hash, "requestId": "static-valid"},
+        {"orderHash": "malformed-hash", "requestId": "static-bad-hash"},
+    ]
+
+    class StaticApiWorker:
+        def __init__(self, _api): self.delivered = False
+        def start(self): pass
+        def drain(self):
+            if self.delivered: return []
+            self.delivered = True
+            return [{"requested_epoch": time.time() - 2, "received_epoch": time.time() - 1,
+                     "orders": order_rows, "metadata": {"order_count": len(order_rows)}}]
+        def close(self): pass
+
+    class StaticHeads:
+        def __init__(self): self.sent = False; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if not self.sent:
+                self.sent = True
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": chain_result}
+            if method == "eth_getBlockByHash": return {"result": head}
+            raise AssertionError(f"unexpected RPC method in static test: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", StaticApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(True, 0.1, 0.1, 0, 0.5, False))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 5.0)
+    def evaluate_static(self, **_kwargs):
+        if not self.orders:
+            return []
+        return [BlockEvaluationRecord(
+            order_hash=valid_hash,
+            best_quote_out_raw=None if quote_failure else 120,
+            required_output_raw=100,
+            gross_spread_raw=None if quote_failure else 20,
+            is_gross_positive=False if quote_failure else True,
+            typed_failure_reason=quote_failure,
+        )]
+    monkeypatch.setattr(ActivePendingOrdersQueue, "evaluate_block", evaluate_static)
+
+    heads = StaticHeads()
+    runtime = ShadowFillerRuntime(
+        api_transport=object(), rpc_transport=StaticRpc(), catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 50000,
+                                  root_path=str(tmp_path)),
+        out_dir=tmp_path / "batch_out", health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW", head_stream=heads,
+    )
+    heads.runtime = runtime
+
+    def resolve(raw_order, _head):
+        if raw_order["orderHash"] == unsupported_hash:
+            if exception_type is OrderDomainUnsupported:
+                raise OrderDomainUnsupported("MULTI_OUTPUT_UNSUPPORTED:2")
+            raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
+        return OrderMetadata(
+            order_hash=valid_hash, swapper="0x" + "33" * 20, nonce=1,
+            input_token="0x" + "44" * 20, output_token="0x" + "55" * 20,
+        ), {"resolved_status": "VERIFIED"}
+
+    runtime._resolve_order = resolve
+    runtime._preload_block_state = lambda *_a, **_k: None
+    runtime._state_for_orders = lambda *_a, **_k: ({}, {})
+    runtime._fill_events = lambda *_a, **_k: {}
+    result = runtime.start()
+    evidence = [json.loads(line) for line in (tmp_path / "batch_out" / "runtime_evidence.jsonl").read_text().splitlines()]
+    evaluations = [json.loads(line) for line in (tmp_path / "batch_out" / "evaluations.jsonl").read_text().splitlines()]
+    return runtime, result, evidence, evaluations, unsupported_hash, valid_hash
+
+
+@pytest.mark.parametrize("exception_type,expected_status", [
+    (OrderDomainUnsupported, "DOMAIN_UNSUPPORTED"),
+    (OrderBadAbi, "BAD_ORDER"),
+])
+def test_static_mixed_order_batch_isolated_and_preserves_denominators(
+    tmp_path, monkeypatch, exception_type, expected_status,
+):
+    runtime, result, evidence, evaluations, unsupported_hash, valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, exception_type)
+    assert result["supervisor_passed"] is False
+    assert result["total_orders_seen"] == 3
+    assert result["eligible_orders"] == 2
+    assert result["api_identity_syntax_valid_count"] == 2
+    assert result["open_eligibility_denominator"] is None
+    assert result["open_eligibility_status"] == "Unknown"
+    quoted = [row for row in evaluations if row.get("status") == "EVALUATED"]
+    assert len(quoted) == 1 and quoted[0]["order_hash"] == valid_hash
+    assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+    classified = next(row for row in evidence if row.get("type") == "order_classification"
+                      and row.get("order_hash") == unsupported_hash)
+    assert classified["order_hash"] == unsupported_hash
+    assert classified["status"] == expected_status
+    if expected_status == "DOMAIN_UNSUPPORTED":
+        assert classified["api_metadata_status"] == "API_METADATA_UNKNOWN"
+        assert classified["quote_status"] == "Unknown"
+        assert classified["net_profit_status"] == "Unknown"
+        assert result["domain_unsupported_count"] == 1
+        assert result["api_metadata_unknown_count"] == 1
+    else:
+        assert result["bad_order_count"] == 2
+
+
+def test_supervisor_deadline_precondition_remains_a_stop():
+    supervisor = NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=1000)
+    passed, reason = supervisor.validate_deadline_precondition(1000)
+    assert passed is False
+    assert "HARD_DEADLINE_EXCEEDED" in reason
+
+
+def test_decoded_test_only_multi_output_is_typed_unknown_without_crypto_generation(monkeypatch):
+    """Decoded static mock exercises the multi-output branch without creating a signature."""
+    info = (shadowfill_module.REACTOR_ADDR, "0x" + "11" * 20, 7, 9999999999, 0, b"")
+    signer = "0x" + "22" * 20
+    base_input = ("0x" + "33" * 20, 100, (0, []), 100, 0)
+    outputs = [
+        ("0x" + "44" * 20, 50, (0, []), signer, 0, 0),
+        ("0x" + "55" * 20, 50, (0, []), signer, 0, 0),
+    ]
+    cosigner = (0, NATIVE_TOKEN_ZERO, 0, 0, [0, 0])
+    decoded = (info, signer, 1, base_input, outputs, cosigner, b"\x00" * 65)
+
+    def mock_encode(types, values):
+        if types == [shadowfill_module.ORDER_ABI]:
+            return b"\x01"
+        if types == ["uint256"]:
+            return b"\x00" * 32
+        if types == [shadowfill_module.COSIGNER_ABI]:
+            return b"\x00" * 32
+        raise AssertionError(f"unexpected test-only encode request: {types!r}")
+
+    class StaticAccount:
+        @staticmethod
+        def _recover_hash(_digest, signature):
+            assert signature == b"\x00" * 65
+            return signer
+
+    monkeypatch.setattr(shadowfill_module, "_abi_decode", lambda *_a, **_k: (decoded,))
+    monkeypatch.setattr(shadowfill_module, "_abi_encode", mock_encode)
+    monkeypatch.setattr(shadowfill_module, "_typed_order_hash", lambda *_a: b"\x00" * 32)
+    monkeypatch.setattr(shadowfill_module, "_eth_keccak", lambda _data: b"\x00" * 32)
+    monkeypatch.setattr(shadowfill_module, "_EthAccount", StaticAccount)
+    raw = {
+        "chainId": shadowfill_module.CHAIN_ID_ROBINHOOD,
+        "encodedOrder": "0x01",
+        "orderHash": "0x" + "00" * 32,
+        "signature": "0x" + "00" * 65,
+        "requestId": "00000000-0000-0000-0000-000000000001",
+    }
+    with pytest.raises(OrderDomainUnsupported, match="MULTI_OUTPUT_UNSUPPORTED:2") as exc:
+        decode_and_verify_api_order(raw)
+    assert exc.value.api_metadata_status == "API_METADATA_UNKNOWN"
+
+
+def test_static_valid_order_outside_quote_domain_is_unknown_and_window_continues(tmp_path, monkeypatch):
+    _runtime, result, evidence, evaluations, _unsupported_hash, valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, quote_failure="MULTI_TICK_QUOTE_UNSUPPORTED")
+    row = next(row for row in evaluations if row.get("order_hash") == valid_hash)
+    assert row["status"] == "QUOTE_UNSUPPORTED"
+    assert row["quote_status"] == "Unknown"
+    assert row["best_quote_out_raw"] is None
+    assert row["net_profit_raw"] is None
+    assert row["net_profit_status"] == "Unknown"
+    assert result["domain_unsupported_count"] == 1
+    assert result["quote_unsupported_count"] == 1
+    assert any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_state_dependent_quote_unsupported_retries_next_block_without_net_claim(tmp_path, monkeypatch):
+    now = int(time.time())
+    order_hash = "0x" + "77" * 32
+    heads_data = [
+        {"number": hex(201), "hash": "0x" + "ab" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+        {"number": hex(202), "hash": "0x" + "cd" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+    ]
+    order_rows = [{"orderHash": order_hash, "requestId": "static-retry-order"}]
+    evaluations_seen = []
+
+    class StaticApiWorker:
+        def __init__(self, _api): self.delivered = False
+        def start(self): pass
+        def drain(self):
+            if self.delivered: return []
+            self.delivered = True
+            return [{"requested_epoch": time.time() - 2, "received_epoch": time.time() - 1,
+                     "orders": order_rows, "metadata": {"order_count": 1}}]
+        def close(self): pass
+
+    class StaticHeads:
+        def __init__(self): self.index = 0; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if self.index < len(heads_data):
+                head = heads_data[self.index]
+                self.index += 1
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash":
+                return {"result": next(h for h in heads_data if h["hash"] == params[0])}
+            raise AssertionError(f"unexpected RPC method in static test: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", StaticApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(True, 0.1, 0.1, 0, 0.5, False))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 5.0)
+
+    def evaluate_two_blocks(self, *, block_number, **_kwargs):
+        evaluations_seen.append((block_number, list(self.orders)))
+        if block_number == 201:
+            return [BlockEvaluationRecord(
+                order_hash=order_hash, required_output_raw=100,
+                best_quote_out_raw=None, gross_spread_raw=None,
+                is_gross_positive=False, net_profit_raw=None,
+                can_claim_net_positive=False,
+                typed_failure_reason="MULTI_TICK_QUOTE_UNSUPPORTED",
+            )]
+        return [BlockEvaluationRecord(
+            order_hash=order_hash, required_output_raw=100,
+            best_quote_out_raw=120, gross_spread_raw=20,
+            is_gross_positive=True, net_profit_raw=None,
+            can_claim_net_positive=False,
+        )]
+
+    monkeypatch.setattr(ActivePendingOrdersQueue, "evaluate_block", evaluate_two_blocks)
+    heads = StaticHeads()
+    runtime = ShadowFillerRuntime(
+        api_transport=object(), rpc_transport=StaticRpc(), catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 50000,
+                                  root_path=str(tmp_path)),
+        out_dir=tmp_path / "two_block_out", health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW", head_stream=heads,
+    )
+    heads.runtime = runtime
+    runtime._resolve_order = lambda *_a, **_k: (
+        OrderMetadata(order_hash=order_hash, swapper="0x" + "33" * 20, nonce=1,
+                      input_token="0x" + "44" * 20, output_token="0x" + "55" * 20),
+        {"resolved_status": "VERIFIED"},
+    )
+    runtime._preload_block_state = lambda *_a, **_k: None
+    runtime._state_for_orders = lambda *_a, **_k: ({}, {})
+    runtime._fill_events = lambda *_a, **_k: {}
+    result = runtime.start()
+
+    rows = [json.loads(line) for line in (tmp_path / "two_block_out" / "evaluations.jsonl").read_text().splitlines()]
+    assert [(block, orders) for block, orders in evaluations_seen] == [(201, [order_hash]), (202, [order_hash])]
+    assert len(rows) == 2
+    assert rows[0]["status"] == "QUOTE_UNSUPPORTED"
+    assert rows[0]["best_quote_out_raw"] is None and rows[0]["net_profit_raw"] is None
+    assert rows[0]["quote_status"] == "Unknown" and rows[0]["net_profit_status"] == "Unknown"
+    assert rows[1]["status"] == "EVALUATED" and rows[1]["best_quote_out_raw"] == 120
+    assert rows[1]["net_profit_raw"] is None and rows[1]["net_profit_status"] == "UNMEASURED_NO_CALLBACK_EXACTCALL"
+    assert result["quote_unsupported_count"] == 1
+    assert result["domain_unsupported_count"] == 0
+    assert result["net_positive_count"] == 0 and result["profitable_steps"] == 0
+    assert order_hash in runtime.queue.orders
+    evidence = [json.loads(line) for line in (tmp_path / "two_block_out" / "runtime_evidence.jsonl").read_text().splitlines()]
+    assert len([row for row in evidence if row.get("type") == "block_footer" and row.get("status") == "COMPLETE"]) == 2
+
+
+def test_static_runtime_chain_mismatch_remains_a_stop(tmp_path, monkeypatch):
+    runtime, result, evidence, _evaluations, _unsupported_hash, _valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, chain_result="0x1")
+    assert result["supervisor_passed"] is False
+    assert "CHAIN_MISMATCH" in result["supervisor_reason"]
+    assert not any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_static_runtime_consumer_lag_remains_a_stop(tmp_path, monkeypatch):
+    runtime, result, evidence, _evaluations, _unsupported_hash, _valid_hash = _run_static_order_batch(
+        tmp_path, monkeypatch, OrderDomainUnsupported, head_age=10)
+    assert result["supervisor_passed"] is False
+    assert "NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE" in result["supervisor_reason"]
+    assert not any(row.get("type") == "block_footer" and row.get("status") == "COMPLETE" for row in evidence)
+
+
+def test_production_stub_mixed_batch_multi_tick_recovery_and_guard_stop(tmp_path, monkeypatch):
+    """End-to-end proof under production stub:
+    - Same API batch contains bad / multioutput / singleoutput missing tick.
+    - Production config (8 words, 16 ticks, 64 eth_calls) loads multiple ticks in next block.
+    - Budget is not exceeded (calls <= 64).
+    - Clear unsupported classification for bad and multioutput; singleoutput recovers on next block.
+    - callbackgas / net remains Unknown, never treating gross spread as net EV.
+    """
+    now = int(time.time())
+    heads_data = [
+        {"number": hex(301), "hash": "0x" + "a1" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+        {"number": hex(302), "hash": "0x" + "a2" * 32, "timestamp": hex(now), "baseFeePerGas": hex(1)},
+    ]
+    bad_hash = "0x" + "ba" * 32
+    multi_hash = "0x" + "bb" * 32
+    single_recover_hash = "0x" + "cc" * 32
+    malformed_hash = "malformed-hash-123"
+
+    order_rows = [
+        {"orderHash": bad_hash, "requestId": "static-bad"},
+        {"orderHash": multi_hash, "requestId": "static-multi"},
+        {"orderHash": single_recover_hash, "requestId": "static-recover"},
+        {"orderHash": malformed_hash, "requestId": "static-malformed"},
+    ]
+
+    class BatchApiWorker:
+        def __init__(self, _api): self.delivered = False
+        def start(self): pass
+        def drain(self):
+            if self.delivered: return []
+            self.delivered = True
+            return [{"requested_epoch": time.time() - 2, "received_epoch": time.time() - 1,
+                     "orders": order_rows, "metadata": {"order_count": len(order_rows)}}]
+        def close(self): pass
+
+    class TwoHeadsStream:
+        def __init__(self): self.index = 0; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if self.index < len(heads_data):
+                head = heads_data[self.index]
+                self.index += 1
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash":
+                return {"result": next(h for h in heads_data if h["hash"] == params[0])}
+            raise AssertionError(f"unexpected RPC method in static test: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    preload_calls = []
+
+    def mock_pinned(to, data, block_hash):
+        preload_calls.append((to, data, block_hash))
+        if data.startswith(shadowfill_module.TICK_BITMAP_SELECTOR):
+            return "0x" + "00" * 31 + "03"  # bits 0 and 1 set
+        if data.startswith(shadowfill_module.TICKS_SELECTOR):
+            return "0x" + "00" * 256  # 8 words (256 bytes) expected by decode_ticks_liquidity_net
+        return "0x" + "00" * 32
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", BatchApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(True, 0.1, 0.1, 0, 0.5, False))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 5.0)
+
+    heads = TwoHeadsStream()
+    out_dir = tmp_path / "prod_stub_out"
+    runtime = ShadowFillerRuntime(
+        api_transport=object(),
+        rpc_transport=StaticRpc(),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 50000,
+                                  root_path=str(tmp_path)),
+        out_dir=out_dir,
+        health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=heads,
+        preload_max_words=8,
+        preload_max_ticks=16,
+        quote_preload_max_eth_calls_per_block=64,
+    )
+    heads.runtime = runtime
+    runtime._pinned_call = mock_pinned
+
+    def resolve(raw_order, _head):
+        h = raw_order["orderHash"]
+        if h == bad_hash:
+            raise OrderBadAbi("ORDER_CHAIN_ID_MISMATCH")
+        if h == multi_hash:
+            raise OrderDomainUnsupported("MULTI_OUTPUT_UNSUPPORTED:2")
+        if h == single_recover_hash:
+            return OrderMetadata(
+                order_hash=single_recover_hash,
+                swapper="0x" + "33" * 20,
+                nonce=1,
+                input_token="0x" + "44" * 20,
+                output_token="0x" + "55" * 20,
+            ), {"resolved_status": "VERIFIED"}
+        raise OrderBadAbi("MALFORMED")
+
+    runtime._resolve_order = resolve
+
+    # Block 301: missing tick in pool state -> INSUFFICIENT_TICK_NET_DATA
+    # Block 302: multi-tick loaded -> QUOTED with gross positive, but net profit remains Unknown
+    def evaluate_block_stub(self, *, block_number, **_kwargs):
+        if block_number == 301:
+            return [BlockEvaluationRecord(
+                block_number=301,
+                block_hash=heads_data[0]["hash"],
+                order_hash=single_recover_hash,
+                required_output_raw=100,
+                best_quote_out_raw=None,
+                gross_spread_raw=None,
+                is_gross_positive=False,
+                net_profit_raw=None,
+                can_claim_net_positive=False,
+                typed_failure_reason="INSUFFICIENT_TICK_NET_DATA",
+            )]
+        return [BlockEvaluationRecord(
+            block_number=302,
+            block_hash=heads_data[1]["hash"],
+            order_hash=single_recover_hash,
+            required_output_raw=100,
+            best_quote_out_raw=160,
+            gross_spread_raw=60,
+            is_gross_positive=True,
+            net_profit_raw=None,
+            can_claim_net_positive=False,
+        )]
+
+    monkeypatch.setattr(ActivePendingOrdersQueue, "evaluate_block", evaluate_block_stub)
+
+    # In block 302, simulate real multi-tick load via _load_boundary_tick_net
+    def preload_with_multitick(candidates, b_num, b_hash):
+        if b_num == 302:
+            test_pool = PoolState(
+                pool_address="0x" + "99" * 20,
+                token0="0x" + "44" * 20,
+                token1="0x" + "55" * 20,
+                fee_pips=3000,
+                tick_spacing=60,
+                sqrt_price=79228162514264337593543950336,
+                current_tick=0,
+                liquidity=10**18,
+                unlocked=True,
+                block_hash=b_hash,
+            )
+            runtime._load_boundary_tick_net(test_pool, "0x" + "44" * 20, "0x" + "55" * 20,
+                                            b_hash, max_words=runtime.preload_max_words,
+                                            max_ticks=runtime.preload_max_ticks)
+    runtime._preload_block_state = preload_with_multitick
+    runtime._state_for_orders = lambda *_a, **_k: ({}, {})
+    runtime._fill_events = lambda *_a, **_k: {}
+
+    result = runtime.start()
+
+    # 1. Verification of orders counting & verdicts
+    assert result["total_orders_seen"] == 4
+    assert result["api_identity_syntax_valid_count"] == 3  # bad_hash, multi_hash, single_recover_hash
+    assert result["eligible_orders"] == 3
+    assert result["open_eligibility_denominator"] is None
+    assert result["open_eligibility_status"] == "Unknown"
+    assert result["bad_order_count"] == 2  # bad_hash and malformed_hash
+    assert result["domain_unsupported_count"] == 1  # multi_hash
+    assert result["quote_unsupported_count"] == 1  # single_recover_hash in block 301
+    assert result["net_positive_count"] == 0
+    assert result["profitable_steps"] == 0
+
+    # 2. Check runtime evidence & evaluations logs
+    evidence = [json.loads(line) for line in (out_dir / "runtime_evidence.jsonl").read_text().splitlines()]
+    evaluations = [json.loads(line) for line in (out_dir / "evaluations.jsonl").read_text().splitlines()]
+
+    # Verify classifications in evidence
+    bad_class = next(r for r in evidence if r.get("type") == "order_classification" and r.get("order_hash") == bad_hash)
+    assert bad_class["status"] == "BAD_ORDER"
+    multi_class = next(r for r in evidence if r.get("type") == "order_classification" and r.get("order_hash") == multi_hash)
+    assert multi_class["status"] == "DOMAIN_UNSUPPORTED"
+    assert multi_class["quote_status"] == "Unknown"
+    assert multi_class["net_profit_status"] == "Unknown"
+
+    # Verify single_recover_hash in block 301: quote unsupported, order remains in queue
+    block301_eval = next(r for r in evaluations if r.get("block_number") == 301 and r.get("order_hash") == single_recover_hash)
+    assert block301_eval["status"] == "QUOTE_UNSUPPORTED"
+    assert block301_eval["quote_status"] == "Unknown"
+    assert block301_eval["best_quote_out_raw"] is None
+    assert block301_eval["net_profit_status"] == "Unknown"
+
+    # Verify single_recover_hash in block 302: evaluated with multi-tick recovery!
+    block302_eval = next(r for r in evaluations if r.get("block_number") == 302 and r.get("order_hash") == single_recover_hash)
+    assert block302_eval["status"] == "EVALUATED"
+    assert block302_eval["quote_status"] == "QUOTED"
+    assert block302_eval["best_quote_out_raw"] == 160
+    assert block302_eval["gross_spread_raw"] == 60
+    assert block302_eval["is_gross_positive"] is True
+    # Crucial safety: callbackgas/net remains UNMEASURED_NO_CALLBACK_EXACTCALL and net_profit is None!
+    assert block302_eval["net_profit_raw"] is None
+    assert block302_eval["net_profit_status"] == "UNMEASURED_NO_CALLBACK_EXACTCALL"
+    assert block302_eval["can_claim_net_positive"] is False
+
+    # 3. Verify production config multi-tick calls and budget limit
+    assert runtime.preload_max_words == 8
+    assert runtime.preload_max_ticks == 16
+    assert runtime.quote_preload_max_eth_calls_per_block == 64
+    assert len(preload_calls) > 1  # Loaded multiple ticks/words
+    assert runtime.quote_preload_eth_calls_used <= runtime.quote_preload_max_eth_calls_per_block
+    assert len(preload_calls) <= 64
+
+    # Both blocks have COMPLETE footers
+    complete_footers = [r for r in evidence if r.get("type") == "block_footer" and r.get("status") == "COMPLETE"]
+    assert len(complete_footers) == 2
+
+
+@pytest.mark.parametrize("guard_trigger,expected_reason_substr", [
+    ("freshhealth1", "HEALTH_GUARD_STALE_AGE"),
+    ("consumer2", "NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE"),
+    ("p4", "P4"),
+    ("root_disk", "HEALTH_GUARD_ROOT_DISK_EXHAUSTED"),
+    ("deadline", "HARD_DEADLINE_EXCEEDED"),
+])
+def test_production_stub_all_guards_remain_strict_stops(tmp_path, monkeypatch, guard_trigger, expected_reason_substr):
+    now = int(time.time())
+    head_age = 10 if guard_trigger == "consumer2" else 0
+    head = {"number": hex(100), "hash": "0x" + "aa" * 32, "timestamp": hex(now - head_age), "baseFeePerGas": hex(1)}
+
+    class OneHeadStream:
+        def __init__(self): self.sent = False; self.runtime = None
+        def next_head(self, timeout=1.0):
+            if not self.sent:
+                self.sent = True
+                return head
+            self.runtime.running = False
+            return None
+        def close(self): pass
+
+    class StaticRpc:
+        def call(self, method, params):
+            if method == "eth_chainId": return {"result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash": return {"result": head}
+            raise AssertionError(f"unexpected RPC method: {method}")
+        def get_permit2_nonce_bitmap(self, *_args): return 0
+
+    class StaticApiWorker:
+        def __init__(self, _api): pass
+        def start(self): pass
+        def drain(self): return []
+        def close(self): pass
+
+    health_age = 5.0 if guard_trigger == "freshhealth1" else 0.1
+    p4_active = True if guard_trigger == "p4" else False
+    root_ratio = 0.05 if guard_trigger == "root_disk" else 0.50
+
+    monkeypatch.setattr(shadowfill_module, "ApiPollWorker", StaticApiWorker)
+    monkeypatch.setattr(shadowfill_module, "read_health_status", lambda *_a, **_k:
+        HealthStatus(
+            is_healthy=not p4_active,
+            health_age_seconds=health_age,
+            feed_lag_seconds=0.1,
+            backlog_count=0,
+            root_free_ratio=root_ratio,
+            p4_process_active=p4_active,
+            error_message="P4_ACTIVE" if p4_active else None,
+        ))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", 2.0)
+
+    hard_deadline = (time.time() - 100) if guard_trigger == "deadline" else (time.time() + 50000)
+
+    heads = OneHeadStream()
+    runtime = ShadowFillerRuntime(
+        api_transport=object(),
+        rpc_transport=StaticRpc(),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=hard_deadline,
+                                  root_path=str(tmp_path)),
+        out_dir=tmp_path / f"guard_out_{guard_trigger}",
+        health_file=tmp_path / "health.json",
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=heads,
+    )
+    heads.runtime = runtime
+    result = runtime.start()
+
+    assert result["supervisor_passed"] is False
+    assert expected_reason_substr in result["supervisor_reason"]
+
+
+def test_production_stub_data85_disk_guard(tmp_path):
+    health_file = tmp_path / "health.json"
+    p4_marker = tmp_path / "P4_WINDOW"
+    payload = {
+        "timestamp_wall": time.time(),
+        "mode": "NODE_ONLY_WITH_LOG_GUARD",
+        "healthy": True,
+        "fail_closed": False,
+        "feed_relative_lag": None,
+        "raw_metrics": {
+            "node_arrival_age_s": 0.1,
+            "disk_usage_ratio": 0.88,  # > 0.85
+        },
+        "log_guard": {"healthy": True},
+        "p4_pause_detected": False,
+    }
+    health_file.write_text(json.dumps(payload))
+    st = shadowfill_module.read_health_status(health_file, p4_marker, root_path=str(tmp_path))
+    assert st.is_healthy is False
+    assert "NODE_ROOT_DISK_USAGE_OVER_85_PERCENT" in (st.error_message or "")
+
 
 
 
@@ -533,6 +1145,7 @@ def test_dynamic_verdict_assembler_degeneracy():
         records=rec_sample,
         exit_reasons={},
         supervisor_passed=True,
+        api_identity_syntax_valid_count=10,
     )
     assert v_valid["status"] == "VALID_SAMPLE"
     assert v_valid["degenerate"] is False
