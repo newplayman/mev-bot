@@ -15,6 +15,10 @@ path = "src/lib.rs"
 name = "rh-replay"
 path = "src/main.rs"
 
+[[test]]
+name = "test_t032_dedup_crash_recovery_harness"
+required-features = ["test-mock"]
+
 [dependencies]
 rh_core = { path = "../rh_core" }
 rh_quote = { path = "../rh_quote" }

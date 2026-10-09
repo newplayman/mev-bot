@@ -29,6 +29,10 @@ required-features = ["test-helpers"]
 name = "test_p4c2_nonce_ahead_refine"
 required-features = ["test-helpers"]
 
+[[test]]
+name = "test_t032_ack_fault_harness"
+required-features = ["test-helpers"]
+
 [dependencies]
 crc32fast = "1.4"
 crossbeam-queue = "0.3"
