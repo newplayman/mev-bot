@@ -132,3 +132,9 @@ PRO 日额度快照（API响应未提供 `credits_used`；used 为 `100,000 - cr
 | 2026-10-09T00:05:13.252399Z（午夜后） | 99,040 / 100,000 | 960（0.96%） | `eafb3beba43142d8b7a3b1dc45c72424` |
 
 UTC 午夜额度快照回升不重置 23:06 起的任务统计：共享窗口仍为 598 begins，OP-r015 扫描器 checkpoint 为 322 页尝试。80% 守卫是 `credits_remaining <= 20,000`（已用至少 80,000），两个实测快照均未触发；PRO adapter 限速维持 0.1 RPS。OP 状态页累计 raw `38,508,853` 字节；外置目录 `T-004/OP-r015` 的 `du -sk` 为 39,588 KiB、文件字节和 38,848,569（包含 raw 与 metadata）。本线 `T-004/BASE-r015` 目录 `du -sk` 为 84 KiB、文件字节和 28,896；本次纯离线报告追加未产生 raw/API 数据。此节没有改 canonical ledger 或请求网络。
+
+### Ledger pending 与余额时间点更正
+
+冻结窗口唯一未收尾 begin 为 request ID `bba15c3e9819499395ffe4f99a8cc774`，attempt ID `1ab7dc71f98f45b99799e952ecba32be`，provider `blockscout_pro`、method `blockscout_pro_address_logs`、chain `optimism`，begin UTC `2026-10-08T23:22:08.650950Z`（ledger 行 5297）。canonical ledger 中该 ID 只有 begin，没有后续 outcome；外置 `T-004/OP-r015` 中未找到对应 raw/meta 映射。因此它应记作 ledger 未收尾/pending，不能推定成功或失败。扫描状态已记录 `30day_lower_boundary_reached`；当前定向进程查询未发现匹配的 R015 scanner/blockscout 采集进程。这只能说明当前没有发现活进程，不能回溯判断该 begin 当时是否仍在执行。
+
+前表 `2026-10-08T23:59:51.486729Z`、余额 `71,360` 的 request ID `9c6bcf38276747ff9f4784f242f1ecbf` 是共享 PRO 的午夜前额度抽样，不是 OP 扫描器页 291 的响应。OP 页 291 实际响应为 `2026-10-09T00:00:01.521532Z`、余额 `71,330`，request ID `0dc1ff959e6749c9869dcd8b6964a9f1`；页 292 于 `2026-10-09T00:00:12.391988Z` 返回午夜后余额 `99,940`，request ID `a146289c9170442cb7fd0c6f102177b8`。页 322 最终余额仍为 `99,040`。这些时间点及额度重置与任务窗口的累计 begin 相互独立。
