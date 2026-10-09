@@ -12,6 +12,7 @@ Strictly conforms to:
 import json
 from pathlib import Path
 import sys
+import threading
 import time
 import pytest
 
@@ -782,7 +783,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
         out_dir = tmp_path / "runtime_out"
         runtime = ShadowFillerRuntime(UniswapXApiTransport(f"http://127.0.0.1:{api_server.server_port}/"),
             NodeRpcTransport(f"http://127.0.0.1:{rpc_server.server_port}/"), CatalogProvider(),
-            NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)), out_dir,
+            NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 20000, root_path=str(tmp_path)), out_dir,
             health_file, tmp_path / "P4_WINDOW", head_stream=MockHeads())
         threading.Thread(target=lambda: (time.sleep(0.2), setattr(runtime, "running", False)), daemon=True).start()
         result = runtime.start()
@@ -1105,7 +1106,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         api_transport=MockApi(),
         rpc_transport=FailingRpcTransport("http://127.0.0.1:8545"),
         catalog_provider=CatalogProvider(),
-        supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 20000, root_path=str(tmp_path)),
         out_dir=out_dir,
         health_file=health_file,
         p4_marker=tmp_path / "P4_WINDOW",
@@ -1139,5 +1140,446 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR" in gaps[0]["reason"]
     assert verdict["supervisor_passed"] is False
     assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE" in verdict["supervisor_reason"]
+
+
+# ==============================================================================
+# 11. Multi-Output Domain Unsupported & Bad ABI Separation Tests
+# ==============================================================================
+
+def test_decode_and_verify_order_domain_and_bad_abi_types():
+    """Verify OrderDomainUnsupported and OrderBadAbi subclasses and behavior."""
+    from tools.chain_census.t009_shadowfiller import OrderDomainUnsupported, OrderBadAbi
+
+    fixture = json.loads((Path(__file__).parent / "test_t009_shadowfiller_capture.json").read_text())
+    raw = dict(fixture["raw_order"])
+
+    # 1. Tampered hash triggers OrderBadAbi
+    tampered_hash = dict(raw)
+    tampered_hash["orderHash"] = "0x" + "99" * 32
+    with pytest.raises(OrderBadAbi, match="EIP712_ORDER_HASH_MISMATCH"):
+        decode_and_verify_api_order(tampered_hash)
+
+    # 2. Subclasses inherit from ValueError for backwards compatibility
+    assert issubclass(OrderDomainUnsupported, ValueError)
+    assert issubclass(OrderBadAbi, ValueError)
+
+
+def test_batch_multi_output_unsupported_allows_valid_quote_and_tracks_denominator(tmp_path, monkeypatch):
+    """
+    Test requirement 1 & 3:
+    In the same block batch:
+    - Order 1 has MULTI_OUTPUT_UNSUPPORTED (domain unsupported)
+    - Order 2 is a valid single-output order that quotes successfully
+    Results:
+    - Order 1 logged as DOMAIN_UNSUPPORTED with quote/profit as Unknown (None, not 0/negative)
+    - Order 2 evaluated normally with valid gross quote
+    - Both orders counted in total_orders_seen (explicit denominator = 2, not dropped)
+    - Block completes with status COMPLETE (sampling gap NOT falsely triggered)
+    - No private keys, Account.create, or signature generation used (pure TEST_ONLY mock structure).
+    """
+    from tools.chain_census.t009_shadowfiller import OrderDomainUnsupported
+
+    b_hash = "0x" + "12" * 32
+    now_wall = int(time.time())
+    head = {
+        "number": "0x100",
+        "hash": b_hash,
+        "timestamp": hex(now_wall),
+        "baseFeePerGas": "0x3b9aca00",  # 1 gwei
+    }
+    api_request_seen = threading.Event()
+
+    class MockHeadStream:
+        def __init__(self):
+            self.delivered = 0
+            self.last_received_epoch = now_wall
+        def next_head(self, timeout=1.0):
+            if self.delivered == 0:
+                if not api_request_seen.wait(timeout):
+                    return None
+                time.sleep(0.05)
+                self.delivered += 1
+                return head
+            time.sleep(0.05)
+            return None
+        def close(self): pass
+
+    class MockRpc(NodeRpcTransport):
+        def call(self, method, params, timeout=5.0):
+            if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": head}
+            if method == "eth_call":
+                # Nonce bitmap: all 0 (unused)
+                return {"jsonrpc": "2.0", "id": 3, "result": "0x" + "00" * 32}
+            if method == "eth_getLogs":
+                return {"jsonrpc": "2.0", "id": 4, "result": []}
+            return {"jsonrpc": "2.0", "id": 5, "result": None}
+
+        def call_batch(self, calls, timeout=5.0):
+            return [{"jsonrpc": "2.0", "id": i, "result": "0x" + "00" * 32} for i, _ in enumerate(calls)]
+
+    # Pool catalog with a single pool for TokenA -> WETH
+    token_a = "0x00000000000000000000000000000000000000aa"
+    pool_state = PoolState(
+        pool_address="0x" + "33" * 20,
+        token0=min(token_a, WETH_ADDR),
+        token1=max(token_a, WETH_ADDR),
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(200000),
+        current_tick=200000,
+        liquidity=10_000_000_000,
+        unlocked=True,
+        ticks_net={200010: 10_000_000, 199990: -10_000_000},
+    )
+
+    class MockCatalogProvider:
+        def find_two_hop_candidates(self, t_in, t_out):
+            return []
+
+    # Valid Order 2 (TEST_ONLY structure, unexpired deadline, valid amounts)
+    valid_order = OrderMetadata(
+        order_hash="0x" + "22" * 32,
+        swapper="0x0000000000000000000000000000000000000001",
+        nonce=101,
+        deadline=now_wall + 7200,
+        input_token=token_a,
+        input_amount=1000,
+        output_token=WETH_ADDR,
+        starting_base_fee=1000000000,
+        decay_start_block=200,
+        exclusive_filler=NATIVE_TOKEN_ZERO,
+        override_bps=0,
+        cosigner_data=(200, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=(token_a, 1000, (0, []), 0, 0),
+        base_output=(WETH_ADDR, 500, (0, []), "0x0000000000000000000000000000000000000001", 0, 0),
+    )
+
+    order1_hash = "0x" + "11" * 32
+    raw_order_multi_out = {"orderHash": order1_hash, "requestId": "11111111-1111-1111-1111-111111111111"}
+    raw_order_valid = {"orderHash": valid_order.order_hash, "requestId": "22222222-2222-2222-2222-222222222222"}
+
+    class MockApi:
+        def poll_orders(self, timeout=3.0):
+            api_request_seen.set()
+            return [
+                {"received_epoch": time.time() - 0.1, "orders": [raw_order_multi_out, raw_order_valid]}
+            ]
+        def get_open_orders(self, chain_id=None, timeout=2.0):
+            return [raw_order_multi_out, raw_order_valid]
+
+    out_dir = tmp_path / "multi_out_test_dir"
+    health_file = tmp_path / "health.json"
+    health_file.write_text(json.dumps({
+        "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
+        "timestamp_wall": time.time(), "feed_relative_lag": None,
+        "raw_metrics": {"node_arrival_age_s": 0.05, "disk_usage_ratio": 0.40},
+        "log_guard": {"healthy": True}, "p4_pause_detected": False,
+    }))
+
+    runtime = ShadowFillerRuntime(
+        api_transport=MockApi(),
+        rpc_transport=MockRpc("http://127.0.0.1:8545"),
+        catalog_provider=MockCatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 20000, root_path=str(tmp_path)),
+        out_dir=out_dir,
+        health_file=health_file,
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=MockHeadStream(),
+    )
+    monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", float("inf"))
+    monkeypatch.setattr(runtime, "_state_for_orders", lambda active, bh: ({pool_state.pool_address: pool_state}, {}))
+
+    def mock_resolve_order(raw_o, head_obj):
+        h = raw_o.get("orderHash")
+        if h == order1_hash:
+            raise OrderDomainUnsupported("MULTI_OUTPUT_UNSUPPORTED:2")
+        return valid_order, {"resolved_status": "VERIFIED"}
+
+    monkeypatch.setattr(runtime, "_resolve_order", mock_resolve_order)
+
+    # Let runtime process 1 head then terminate cleanly
+    threading.Thread(target=lambda: (time.sleep(0.3), setattr(runtime, "running", False)), daemon=True).start()
+    verdict = runtime.start()
+
+    # 1. Denominator check: both orders seen, total_orders_seen == 2
+    assert runtime.total_orders_seen == 2
+    assert verdict["total_orders_seen"] == 2
+    assert verdict["domain_unsupported_count"] == 1
+    assert verdict["bad_abi_count"] == 0
+
+    # 2. Block evaluation record check
+    evals = [json.loads(l) for l in (out_dir / "evaluations.jsonl").read_text().splitlines() if l.strip()]
+    assert len(evals) >= 2
+    unsupported_rec = next(r for r in evals if r["order_hash"] == order1_hash)
+    assert unsupported_rec["status"] == "DOMAIN_UNSUPPORTED"
+    assert unsupported_rec["typed_failure_reason"] == "DOMAIN_UNSUPPORTED"
+    assert unsupported_rec["missing_quote_reason"] == "MULTI_OUTPUT_UNSUPPORTED:2"
+    assert unsupported_rec["best_quote_out_raw"] is None  # NOT 0, NOT negative
+    assert unsupported_rec["net_profit_raw"] is None
+    assert unsupported_rec["quote_status"] == "Unknown"
+    assert unsupported_rec["net_profit_status"] == "Unknown"
+
+    valid_rec = next(r for r in evals if r["order_hash"] == valid_order.order_hash)
+    assert valid_rec["order_hash"] == valid_order.order_hash
+    assert valid_rec["required_output_raw"] == 500
+    assert valid_rec["best_quote_out_raw"] is not None
+    assert valid_rec["best_quote_out_raw"] > 0
+
+    # 3. Evidence check: order_domain_unsupported emitted and block_footer is COMPLETE
+    evidences = [json.loads(l) for l in (out_dir / "runtime_evidence.jsonl").read_text().splitlines() if l.strip()]
+    domain_evs = [e for e in evidences if e.get("type") == "order_domain_unsupported"]
+    assert len(domain_evs) == 1
+    assert domain_evs[0]["order_hash"] == order1_hash
+    assert domain_evs[0]["reason"] == "MULTI_OUTPUT_UNSUPPORTED:2"
+    assert domain_evs[0]["quote_status"] == "Unknown"
+
+    footers = [e for e in evidences if e.get("type") == "block_footer"]
+    assert len(footers) == 1
+    assert footers[0]["status"] == "COMPLETE"
+
+    # 4. Sampling gaps file should be empty: NO SAMPLING_GAP falsely triggered
+    gaps_file = out_dir / "sampling_gaps.jsonl"
+    assert not gaps_file.read_text().strip()
+
+
+def test_batch_bad_abi_order_split_and_counted_separately(tmp_path, monkeypatch):
+    """
+    Test requirement 3:
+    In the same block batch:
+    - Order 1 has BAD_ABI (e.g. NONCANONICAL_ORDER_ABI)
+    - Order 2 is a valid single-output order
+    Results:
+    - Order 1 recorded as BAD_ABI under order_rejected, categorized separately from DOMAIN_UNSUPPORTED
+    - Denominator explicitly preserved
+    - Bad ABI does NOT trigger SAMPLING_GAP stop; valid order continues.
+    """
+    from tools.chain_census.t009_shadowfiller import OrderBadAbi
+
+    b_hash = "0x" + "45" * 32
+    now_wall = int(time.time())
+    head = {
+        "number": "0x101",
+        "hash": b_hash,
+        "timestamp": hex(now_wall),
+        "baseFeePerGas": "0x3b9aca00",
+    }
+    api_request_seen = threading.Event()
+
+    class MockHeadStream:
+        def __init__(self):
+            self.delivered = 0
+            self.last_received_epoch = now_wall
+        def next_head(self, timeout=1.0):
+            if self.delivered == 0:
+                if not api_request_seen.wait(timeout):
+                    return None
+                time.sleep(0.05)
+                self.delivered += 1
+                return head
+            time.sleep(0.05)
+            return None
+        def close(self): pass
+
+    class MockRpc(NodeRpcTransport):
+        def call(self, method, params, timeout=5.0):
+            if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": head}
+            if method == "eth_call": return {"jsonrpc": "2.0", "id": 3, "result": "0x" + "00" * 32}
+            if method == "eth_getLogs": return {"jsonrpc": "2.0", "id": 4, "result": []}
+            return {"jsonrpc": "2.0", "id": 5, "result": None}
+
+        def call_batch(self, calls, timeout=5.0):
+            return [{"jsonrpc": "2.0", "id": i, "result": "0x" + "00" * 32} for i, _ in enumerate(calls)]
+
+    token_a = "0x00000000000000000000000000000000000000aa"
+    pool_state = PoolState(
+        pool_address="0x" + "33" * 20,
+        token0=min(token_a, WETH_ADDR),
+        token1=max(token_a, WETH_ADDR),
+        fee_pips=500,
+        tick_spacing=10,
+        sqrt_price=get_sqrt_ratio_at_tick(200000),
+        current_tick=200000,
+        liquidity=10_000_000_000,
+        unlocked=True,
+        ticks_net={200010: 10_000_000, 199990: -10_000_000},
+    )
+
+    valid_order = OrderMetadata(
+        order_hash="0x" + "66" * 32,
+        swapper="0x0000000000000000000000000000000000000002",
+        nonce=102,
+        deadline=now_wall + 7200,
+        input_token=token_a,
+        input_amount=1000,
+        output_token=WETH_ADDR,
+        starting_base_fee=1000000000,
+        decay_start_block=200,
+        exclusive_filler=NATIVE_TOKEN_ZERO,
+        override_bps=0,
+        cosigner_data=(200, NATIVE_TOKEN_ZERO, 0, 0, [500]),
+        base_input=(token_a, 1000, (0, []), 0, 0),
+        base_output=(WETH_ADDR, 500, (0, []), "0x0000000000000000000000000000000000000002", 0, 0),
+    )
+
+    bad_order_hash = "0x" + "55" * 32
+    raw_order_bad_abi = {"orderHash": bad_order_hash, "requestId": "33333333-3333-3333-3333-333333333333"}
+    raw_order_valid = {"orderHash": valid_order.order_hash, "requestId": "44444444-4444-4444-4444-444444444444"}
+
+    class MockApi:
+        def poll_orders(self, timeout=3.0):
+            api_request_seen.set()
+            return [
+                {"received_epoch": time.time() - 0.1, "orders": [raw_order_bad_abi, raw_order_valid]}
+            ]
+        def get_open_orders(self, chain_id=None, timeout=2.0):
+            return [raw_order_bad_abi, raw_order_valid]
+
+    out_dir = tmp_path / "bad_abi_test_dir"
+    health_file = tmp_path / "health.json"
+    health_file.write_text(json.dumps({
+        "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
+        "timestamp_wall": time.time(), "feed_relative_lag": None,
+        "raw_metrics": {"node_arrival_age_s": 0.05, "disk_usage_ratio": 0.40},
+        "log_guard": {"healthy": True}, "p4_pause_detected": False,
+    }))
+
+    runtime = ShadowFillerRuntime(
+        api_transport=MockApi(),
+        rpc_transport=MockRpc("http://127.0.0.1:8545"),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 20000, root_path=str(tmp_path)),
+        out_dir=out_dir,
+        health_file=health_file,
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=MockHeadStream(),
+    )
+    monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", float("inf"))
+    monkeypatch.setattr(runtime, "_state_for_orders", lambda active, bh: ({pool_state.pool_address: pool_state}, {}))
+
+    def mock_resolve_order(raw_o, head_obj):
+        h = raw_o.get("orderHash")
+        if h == bad_order_hash:
+            raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
+        return valid_order, {"resolved_status": "VERIFIED"}
+
+    monkeypatch.setattr(runtime, "_resolve_order", mock_resolve_order)
+
+    threading.Thread(target=lambda: (time.sleep(0.3), setattr(runtime, "running", False)), daemon=True).start()
+    verdict = runtime.start()
+
+    assert runtime.total_orders_seen == 2
+    assert verdict["total_orders_seen"] == 2
+    assert verdict["bad_abi_count"] == 1
+    assert verdict["domain_unsupported_count"] == 0
+
+    evidences = [json.loads(l) for l in (out_dir / "runtime_evidence.jsonl").read_text().splitlines() if l.strip()]
+    bad_abi_evs = [e for e in evidences if e.get("status") == "BAD_ABI"]
+    assert len(bad_abi_evs) == 1
+    assert bad_abi_evs[0]["order_hash"] == bad_order_hash
+    assert "BAD_ORDER_ABI:OrderBadAbi:NONCANONICAL_ORDER_ABI" in bad_abi_evs[0]["reason"]
+
+    footers = [e for e in evidences if e.get("type") == "block_footer"]
+    assert len(footers) == 1
+    assert footers[0]["status"] == "COMPLETE"
+    assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
+
+
+def test_real_chain_rpc_gap_strictly_preserves_stop(tmp_path, monkeypatch):
+    """
+    Test requirement 2:
+    Genuine chain/RPC gap during order resolution (e.g. pinned call network failure)
+    must NOT be swallowed. It must strictly trigger ORDER_RESOLUTION_RPC_GAP, log to sampling_gaps,
+    mark block_footer as SAMPLING_GAP, and STOP the runtime.
+    """
+    b_hash = "0x" + "77" * 32
+    now_wall = int(time.time())
+    head = {
+        "number": "0x102",
+        "hash": b_hash,
+        "timestamp": hex(now_wall),
+        "baseFeePerGas": "0x3b9aca00",
+    }
+    api_request_seen = threading.Event()
+
+    class MockHeadStream:
+        def __init__(self):
+            self.delivered = 0
+            self.last_received_epoch = now_wall
+        def next_head(self, timeout=1.0):
+            if self.delivered == 0:
+                if not api_request_seen.wait(timeout):
+                    return None
+                time.sleep(0.05)
+                self.delivered += 1
+                return head
+            time.sleep(0.05)
+            return None
+        def close(self): pass
+
+    class MockRpc(NodeRpcTransport):
+        def call(self, method, params, timeout=5.0):
+            if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
+            if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": head}
+            if method == "eth_getLogs": return {"jsonrpc": "2.0", "id": 3, "result": []}
+            return {"jsonrpc": "2.0", "id": 4, "result": None}
+
+    order_hash = "0x" + "88" * 32
+    raw_order = {"orderHash": order_hash, "requestId": "55555555-5555-5555-5555-555555555555"}
+
+    class MockApi:
+        def poll_orders(self, timeout=3.0):
+            api_request_seen.set()
+            return [{"received_epoch": time.time() - 0.1, "orders": [raw_order]}]
+        def get_open_orders(self, chain_id=None, timeout=2.0):
+            return [raw_order]
+
+    out_dir = tmp_path / "rpc_gap_test_dir"
+    health_file = tmp_path / "health.json"
+    health_file.write_text(json.dumps({
+        "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
+        "timestamp_wall": time.time(), "feed_relative_lag": None,
+        "raw_metrics": {"node_arrival_age_s": 0.05, "disk_usage_ratio": 0.40},
+        "log_guard": {"healthy": True}, "p4_pause_detected": False,
+    }))
+
+    runtime = ShadowFillerRuntime(
+        api_transport=MockApi(),
+        rpc_transport=MockRpc("http://127.0.0.1:8545"),
+        catalog_provider=CatalogProvider(),
+        supervisor=NodeSupervisor(target_duration_seconds=10800, hard_deadline_epoch=time.time() + 20000, root_path=str(tmp_path)),
+        out_dir=out_dir,
+        health_file=health_file,
+        p4_marker=tmp_path / "P4_WINDOW",
+        head_stream=MockHeadStream(),
+    )
+    monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", float("inf"))
+
+    def mock_resolve_rpc_failure(raw_o, head_obj):
+        raise RuntimeError("NONCE_BITMAP_CALL_FAILED:to=0x000000000022d473030f116ddee9f6b43ac78ba3:selector=0x4fe02b44:connection refused")
+
+    monkeypatch.setattr(runtime, "_resolve_order", mock_resolve_rpc_failure)
+
+    verdict = runtime.start()
+
+    # The runtime MUST stop and report SAMPLING_GAP
+    assert verdict["supervisor_passed"] is False
+    assert "ORDER_RESOLUTION_RPC_GAP" in verdict["supervisor_reason"]
+    gaps_file = out_dir / "sampling_gaps.jsonl"
+    assert gaps_file.exists()
+    gaps = [json.loads(l) for l in gaps_file.read_text().splitlines() if l.strip()]
+    assert len(gaps) == 1
+    assert "ORDER_RESOLUTION_RPC_GAP:RuntimeError:NONCE_BITMAP_CALL_FAILED" in gaps[0]["reason"]
+
+    evidences = [json.loads(l) for l in (out_dir / "runtime_evidence.jsonl").read_text().splitlines() if l.strip()]
+    footers = [e for e in evidences if e.get("type") == "block_footer"]
+    assert len(footers) == 1
+    assert footers[0]["status"] == "SAMPLING_GAP"
+
+
 
 

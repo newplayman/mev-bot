@@ -111,6 +111,17 @@ ALLOWED_RPC_METHODS = {
 
 # Selectors
 QUOTE_SELECTOR = "0x41d88d69"          # quote(bytes,bytes)
+
+
+class OrderDomainUnsupported(ValueError):
+    """Raised when an order is valid per protocol but outside shadowfiller's single-output quote domain."""
+    pass
+
+
+class OrderBadAbi(ValueError):
+    """Raised when an order has invalid ABI encoding, mismatching hashes, or corrupt signatures."""
+    pass
+
 NONCE_BITMAP_SELECTOR = "0x4fe02b44"   # nonceBitmap(address,uint256)
 BALANCE_OF_SELECTOR = "0x70a08231"     # balanceOf(address)
 ALLOWANCE_SELECTOR = "0xdd62ed3e"      # allowance(address,address)
@@ -258,70 +269,73 @@ def decode_and_verify_api_order(raw_order: Dict[str, Any]) -> OrderMetadata:
     if _abi_decode is None or _abi_encode is None or _EthAccount is None:
         raise ValueError("ABI_VERIFIER_DEPENDENCY_MISSING: strict order verification unavailable")
     if int(raw_order.get("chainId", -1)) != CHAIN_ID_ROBINHOOD:
-        raise ValueError("CHAIN_ID_MISMATCH")
+        raise OrderBadAbi("CHAIN_ID_MISMATCH")
     encoded = raw_order.get("encodedOrder")
     api_hash = raw_order.get("orderHash")
     signature = raw_order.get("signature")
     if not isinstance(encoded, str) or not encoded.startswith("0x") or len(encoded) <= 2:
-        raise ValueError("ENCODED_ORDER_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ENCODED_ORDER_MISSING_OR_MALFORMED")
     if not isinstance(api_hash, str) or len(api_hash) != 66 or not api_hash.startswith("0x"):
-        raise ValueError("ORDER_HASH_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("ORDER_HASH_MISSING_OR_MALFORMED")
     if not isinstance(signature, str) or not signature.startswith("0x"):
-        raise ValueError("COSIGNATURE_MISSING_OR_MALFORMED")
+        raise OrderBadAbi("COSIGNATURE_MISSING_OR_MALFORMED")
     request_id = raw_order.get("requestId")
     try:
         if not isinstance(request_id, str):
             raise ValueError("missing")
         uuid.UUID(request_id)
     except (ValueError, AttributeError) as exc:
-        raise ValueError("API_REQUEST_ID_MISSING_OR_INVALID") from exc
+        raise OrderBadAbi("API_REQUEST_ID_MISSING_OR_INVALID") from exc
     raw = bytes.fromhex(encoded[2:])
     sig = bytes.fromhex(signature[2:])
     if len(sig) not in (64, 65):
-        raise ValueError(f"COSIGNATURE_WIDTH:{len(sig)}")
-    decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
+        raise OrderBadAbi(f"COSIGNATURE_WIDTH:{len(sig)}")
+    try:
+        decoded = _abi_decode([ORDER_ABI], raw, strict=True)[0]
+    except Exception as exc:
+        raise OrderBadAbi(f"NONCANONICAL_ORDER_ABI_DECODE_FAILED:{exc}") from exc
     if _abi_encode([ORDER_ABI], [decoded]) != raw:
-        raise ValueError("NONCANONICAL_ORDER_ABI")
+        raise OrderBadAbi("NONCANONICAL_ORDER_ABI")
     info, signer, starting_fee, base_input, base_outputs, cosigner_data, cosig = decoded
     if info[0].lower() != REACTOR_ADDR:
-        raise ValueError("REACTOR_MISMATCH")
+        raise OrderBadAbi("REACTOR_MISMATCH")
     api_cosig = raw_order.get("cosignature")
     if api_cosig is not None and (not isinstance(api_cosig, str) or bytes.fromhex(api_cosig.removeprefix("0x")) != cosig):
-        raise ValueError("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
+        raise OrderBadAbi("API_COSIGNATURE_ENCODED_ORDER_MISMATCH")
     computed = _typed_order_hash(info, signer, starting_fee, base_input, base_outputs, cosigner_data)
     if "0x" + computed.hex() != api_hash.lower():
-        raise ValueError("EIP712_ORDER_HASH_MISMATCH")
+        raise OrderBadAbi("EIP712_ORDER_HASH_MISMATCH")
     digest = _eth_keccak(computed + _abi_encode(["uint256"], [CHAIN_ID_ROBINHOOD]) +
                          _abi_encode([COSIGNER_ABI], [cosigner_data]))
     if len(cosig) not in (64, 65):
-        raise ValueError(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
+        raise OrderBadAbi(f"ENCODED_COSIGNATURE_WIDTH:{len(cosig)}")
     recovered = _EthAccount._recover_hash(digest, signature=cosig)
     if recovered.lower() != signer.lower():
-        raise ValueError("COSIGNER_RECOVERY_MISMATCH")
+        raise OrderBadAbi("COSIGNER_RECOVERY_MISMATCH")
     if len(base_outputs) != 1:
-        raise ValueError(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
+        raise OrderDomainUnsupported(f"MULTI_OUTPUT_UNSUPPORTED:{len(base_outputs)}")
     output = base_outputs[0]
     api_swapper = raw_order.get("swapper")
     if not isinstance(api_swapper, str) or normalize_address(api_swapper) != normalize_address(info[1]):
-        raise ValueError("API_SWAPPER_ENCODED_ORDER_MISMATCH")
+        raise OrderBadAbi("API_SWAPPER_ENCODED_ORDER_MISMATCH")
     try:
         if int(raw_order.get("nonce", -1)) != int(info[2]):
-            raise ValueError("API_NONCE_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_NONCE_ENCODED_ORDER_MISMATCH")
         api_input = raw_order["input"]
         api_outputs = raw_order["outputs"]
         if normalize_address(api_input["token"]) != normalize_address(base_input[0]) or int(api_input["startAmount"]) != int(base_input[1]):
-            raise ValueError("API_INPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_INPUT_ENCODED_ORDER_MISMATCH")
         if len(api_outputs) != 1 or normalize_address(api_outputs[0]["token"]) != normalize_address(output[0]) or int(api_outputs[0]["startAmount"]) != int(output[1]):
-            raise ValueError("API_OUTPUT_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_OUTPUT_ENCODED_ORDER_MISMATCH")
         api_cosigner = raw_order["cosignerData"]
         if int(api_cosigner["decayStartBlock"]) != int(cosigner_data[0]) or normalize_address(api_cosigner["exclusiveFiller"]) != normalize_address(cosigner_data[1]) or int(api_cosigner["inputOverride"]) != int(cosigner_data[3]):
-            raise ValueError("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_DATA_ENCODED_ORDER_MISMATCH")
         if [int(v) for v in api_cosigner["outputOverrides"]] != [int(v) for v in cosigner_data[4]]:
-            raise ValueError("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
+            raise OrderBadAbi("API_COSIGNER_OUTPUTS_ENCODED_ORDER_MISMATCH")
     except (KeyError, TypeError, ValueError) as exc:
-        if isinstance(exc, ValueError) and str(exc).startswith("API_"):
+        if isinstance(exc, OrderBadAbi):
             raise
-        raise ValueError(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
+        raise OrderBadAbi(f"API_ORDER_FIELDS_INVALID:{type(exc).__name__}:{exc}") from exc
     return OrderMetadata(
         order_hash=api_hash.lower(), swapper=normalize_address(info[1]), nonce=int(info[2]),
         input_token=normalize_address(base_input[0]), input_amount=int(base_input[1]),
@@ -1179,7 +1193,7 @@ class ActivePendingOrdersQueue:
                         order_hash=o_hash,
                         exclusivity_status=decay_res["exclusivity_status"],
                         required_output_raw=req_out,
-                        best_quote_out_raw=0,
+                        best_quote_out_raw=None,
                         gross_spread_raw=None,
                         is_gross_positive=False,
                         proven_gas_cost_wei=None,
@@ -1473,6 +1487,8 @@ def assemble_shadowfill_verdicts(
     exit_reasons: Dict[str, Any],
     supervisor_passed: bool = False,
     supervisor_reason: Optional[str] = None,
+    domain_unsupported_count: int = 0,
+    bad_abi_count: int = 0,
 ) -> Dict[str, Any]:
     supervisor_reason = supervisor_reason or ("SUPERVISOR_OK" if supervisor_passed else "SUPERVISOR_STOPPED")
 
@@ -1501,6 +1517,17 @@ def assemble_shadowfill_verdicts(
             f"有效完成连续评估记录 {n_records} 条，涵盖观测订单 {total_orders_seen} 笔。"
         )
 
+    if domain_unsupported_count > 0:
+        dynamic_verdicts.append(
+            f"领域不受支持订单 (DOMAIN_UNSUPPORTED): {domain_unsupported_count} 笔，"
+            f"因多输出或未支持代币无法精确计算单跳/双跳流动性净额，报价与净利保持 Unknown。"
+        )
+
+    if bad_abi_count > 0:
+        dynamic_verdicts.append(
+            f"坏 ABI/校验失败订单 (BAD_ABI): {bad_abi_count} 笔，已分列记录且未计入有效评估。"
+        )
+
     dynamic_verdicts.append(
         f"毛利大于零判定次数: {gross_positive_count} / {n_records}；"
         f"未测算Gas标记次数 (GAS_UNMEASURED): {unmeasured_gas_count} / {n_records}；"
@@ -1523,6 +1550,8 @@ def assemble_shadowfill_verdicts(
         "is_degenerate": is_degenerate,
         "sample_count": n_records,
         "total_orders_seen": total_orders_seen,
+        "domain_unsupported_count": domain_unsupported_count,
+        "bad_abi_count": bad_abi_count,
         "gross_positive_count": gross_positive_count,
         "net_positive_count": net_positive_count,
         "unmeasured_gas_count": unmeasured_gas_count,
@@ -1854,6 +1883,8 @@ class ShadowFillerRuntime:
         self.running = False
         self.eval_records: List[BlockEvaluationRecord] = []
         self.total_orders_seen = 0
+        self.domain_unsupported_count = 0
+        self.bad_abi_count = 0
         self.raw_orders_by_hash: Dict[str, Dict[str, Any]] = {}
         self.orders_by_hash: Dict[str, OrderMetadata] = {}
         self.resolved_verified_hashes: Set[str] = set()
@@ -2328,6 +2359,44 @@ class ShadowFillerRuntime:
                             f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
+                        except OrderDomainUnsupported as exc:
+                            self.domain_unsupported_count += 1
+                            reason_str = str(exc)
+                            f_evidence.write(json.dumps({
+                                "type": "order_domain_unsupported",
+                                "order_hash": order_hash,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "DOMAIN_UNSUPPORTED",
+                                "reason": reason_str,
+                                "best_quote_out_raw": None,
+                                "net_profit_raw": None,
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }, ensure_ascii=False) + "\n")
+                            eval_record = {
+                                "order_hash": order_hash,
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "block_timestamp": b_ts,
+                                "evaluation_node_epoch": now,
+                                "status": "DOMAIN_UNSUPPORTED",
+                                "typed_failure_reason": "DOMAIN_UNSUPPORTED",
+                                "missing_quote_reason": reason_str,
+                                "required_output_raw": None,
+                                "best_quote_out_raw": None,
+                                "gross_spread_raw": None,
+                                "is_gross_positive": False,
+                                "gas_status": "GAS_UNMEASURED",
+                                "net_profit_raw": None,
+                                "can_claim_net_positive": False,
+                                "quote_status": "Unknown",
+                                "net_profit_status": "Unknown",
+                            }
+                            f_out.write(json.dumps(eval_record, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
                         except ValueError as exc:
                             if str(exc) == "NONCE_ALREADY_USED":
                                 f_evidence.write(json.dumps({"type": "order_rejected", "order_hash": order_hash,
@@ -2338,14 +2407,68 @@ class ShadowFillerRuntime:
                                     ensure_ascii=False) + "\n")
                                 pending_api_orders.pop(order_hash, None)
                                 continue
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            if str(exc).startswith("MULTI_OUTPUT_UNSUPPORTED"):
+                                self.domain_unsupported_count += 1
+                                reason_str = str(exc)
+                                f_evidence.write(json.dumps({
+                                    "type": "order_domain_unsupported",
+                                    "order_hash": order_hash,
+                                    "api_response_epoch": pending_item["api_response_epoch"],
+                                    "block_number": b_num,
+                                    "block_hash": b_hash,
+                                    "status": "DOMAIN_UNSUPPORTED",
+                                    "reason": reason_str,
+                                    "best_quote_out_raw": None,
+                                    "net_profit_raw": None,
+                                    "quote_status": "Unknown",
+                                    "net_profit_status": "Unknown",
+                                }, ensure_ascii=False) + "\n")
+                                eval_record = {
+                                    "order_hash": order_hash,
+                                    "block_number": b_num,
+                                    "block_hash": b_hash,
+                                    "block_timestamp": b_ts,
+                                    "evaluation_node_epoch": now,
+                                    "status": "DOMAIN_UNSUPPORTED",
+                                    "typed_failure_reason": "DOMAIN_UNSUPPORTED",
+                                    "missing_quote_reason": reason_str,
+                                    "required_output_raw": None,
+                                    "best_quote_out_raw": None,
+                                    "gross_spread_raw": None,
+                                    "is_gross_positive": False,
+                                    "gas_status": "GAS_UNMEASURED",
+                                    "net_profit_raw": None,
+                                    "can_claim_net_positive": False,
+                                    "quote_status": "Unknown",
+                                    "net_profit_status": "Unknown",
+                                }
+                                f_out.write(json.dumps(eval_record, ensure_ascii=False) + "\n")
+                                pending_api_orders.pop(order_hash, None)
+                                continue
+                            # 坏 ABI 分列：记录为 BAD_ABI，不中断本区块，同批其余有效订单继续
+                            self.bad_abi_count += 1
+                            f_evidence.write(json.dumps({
+                                "type": "order_rejected",
+                                "order_hash": order_hash,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                                "block_number": b_num,
+                                "block_hash": b_hash,
+                                "status": "BAD_ABI",
+                                "reason": f"BAD_ORDER_ABI:{type(exc).__name__}:{exc}",
+                            }, ensure_ascii=False) + "\n")
+                            pending_api_orders.pop(order_hash, None)
+                            continue
+                        except RuntimeError as exc:
+                            # 真实 RPC/链缺口，严格保留 STOP
+                            failure_reason = f"ORDER_RESOLUTION_RPC_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
                                 "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
                             break
                         except Exception as exc:
-                            failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
+                            # 其他不可预期的底层异常，严格保留 STOP
+                            failure_reason = f"ORDER_VALIDATION_SYSTEM_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash,
@@ -2457,8 +2580,12 @@ class ShadowFillerRuntime:
             if valid_window_start_epoch is not None else 0.0)
         sup_passed = (failure_reason is None and valid_window_seconds >= self.supervisor.target_duration_seconds)
         sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
-        verdict = assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
-            self.queue.exit_reasons, sup_passed, sup_reason)
+        verdict = assemble_shadowfill_verdicts(
+            self.total_orders_seen, self.eval_records,
+            self.queue.exit_reasons, sup_passed, sup_reason,
+            domain_unsupported_count=self.domain_unsupported_count,
+            bad_abi_count=self.bad_abi_count,
+        )
         verdict["process_started_epoch"] = start_time
         verdict["valid_window_started_epoch"] = valid_window_start_epoch
         verdict["valid_window_seconds"] = valid_window_seconds
