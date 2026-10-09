@@ -342,15 +342,103 @@ def get_canonical_route_key(pool_a: str, pool_b: str) -> str:
     return f"{pair[0]}<->{pair[1]}"
 
 
+# Mandatory Input Files for 5-Hash Equality Verification
+MANDATORY_INPUT_KEYS: list[str] = [
+    "watchlist.json",
+    "pool_whitelist.json",
+    "pair_persistence.json",
+    "plan_config.json",
+    "tax_cache.json",
+]
+
+KNOWN_OWNER: str = "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
+
+
+def normalize_hex_int(val: Any) -> Optional[str]:
+    """Normalize integer or hex string to lowercase canonical hex (e.g. 0x0)."""
+    if val is None:
+        return None
+    if isinstance(val, int):
+        return hex(val).lower()
+    if isinstance(val, str):
+        v = val.strip().lower()
+        if not v:
+            return None
+        try:
+            return hex(int(v, 16)).lower()
+        except ValueError:
+            try:
+                return hex(int(v, 10)).lower()
+            except ValueError:
+                return None
+    return None
+
+
+def extract_engine_valid_lower_bound_s(baseline_dir: Path) -> Optional[Decimal]:
+    """Extract actual engine-valid duration (excluding bootstrap) from supervisor progress/final.
+    Never falls back to outer elapsed time. Returns None if absent.
+    """
+    # 1. Check supervisor_final.json
+    sup_final_path = baseline_dir / "results" / "supervisor_final.json"
+    if sup_final_path.is_file():
+        try:
+            with open(sup_final_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                val = data.get("engine_valid_s") or data.get("engine_valid_lower_bound_s")
+                if val is not None:
+                    return Decimal(str(val))
+        except Exception:
+            pass
+
+    # 2. Check supervisor.jsonl for latest progress record
+    sup_log_path = baseline_dir / "results" / "supervisor.jsonl"
+    if sup_log_path.is_file():
+        last_val = None
+        try:
+            with open(sup_log_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if "engine_valid_s" in line:
+                        obj = json.loads(line)
+                        if "engine_valid_s" in obj:
+                            last_val = obj["engine_valid_s"]
+            if last_val is not None:
+                return Decimal(str(last_val))
+        except Exception:
+            pass
+
+    # 3. Check group.log fallback
+    group_log_path = baseline_dir / "group.log"
+    if group_log_path.is_file():
+        last_val = None
+        try:
+            with open(group_log_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if "engine_valid_s" in line:
+                        obj = json.loads(line)
+                        if "engine_valid_s" in obj:
+                            last_val = obj["engine_valid_s"]
+            if last_val is not None:
+                return Decimal(str(last_val))
+        except Exception:
+            pass
+
+    # Absence is UNKNOWN/None, NEVER outer elapsed!
+    return None
+
+
 @dataclass
 class ForwardMetricsResult:
     is_valid_window: bool
     window_certification_reason: str
-    duration_seconds: Decimal
+    duration_seconds: Optional[Decimal]
+    engine_valid_lower_bound_s: Optional[Decimal]
     engine_ingests_count: int
     input_hash_equality: bool
+    input_hash_details: dict[str, Any]
     footer_coverage_complete: bool
+    footer_details: dict[str, Any]
     target_receipt_abi_exact: bool
+    target_receipt_abi_errors: list[str]
     
     total_plans_evaluated: int
     total_calls_evaluated: int
@@ -374,85 +462,205 @@ class ForwardMetricsResult:
 
 def analyze_forward_metrics(
     baseline_dir: Path,
+    inputs_dir: Optional[Path] = None,
     watchlist_path: Optional[Path] = None,
+    pool_whitelist_path: Optional[Path] = None,
+    pair_persistence_path: Optional[Path] = None,
     plan_config_path: Optional[Path] = None,
+    tax_cache_path: Optional[Path] = None,
     override_now_utc: Optional[float] = None,
 ) -> ForwardMetricsResult:
-    """Analyze forward candidates, fillsim events, and gas traces offline."""
+    """Analyze forward candidates, fillsim events, and gas traces offline with fail-closed evidence checks."""
     fillsim_path = baseline_dir / "results" / "fillsim.jsonl"
     tracegas_path = baseline_dir / "results" / "tracegas.jsonl"
     candidates_path = baseline_dir / "results" / "block-final" / "diag" / "shadow_candidates.jsonl"
     engine_diag_path = baseline_dir / "results" / "block-final" / "diag" / "engine_diag.jsonl"
     metrics_path = baseline_dir / "results" / "block-final" / "diag" / "metrics.json"
-    download_manifest_path = baseline_dir / "download_manifest.json"
     exp_config_path = baseline_dir / "experiment_config.json"
+    sup_final_path = baseline_dir / "results" / "supervisor_final.json"
 
-    sim_records = load_jsonl(fillsim_path)
-    tracegas_records = load_jsonl(tracegas_path)
-    cand_records = load_jsonl(candidates_path)
+    # Raw line records and footer separation
+    all_sim_records = load_jsonl(fillsim_path)
+    all_tracegas_records = load_jsonl(tracegas_path)
+    all_cand_records = load_jsonl(candidates_path)
     engine_diag_records = load_jsonl(engine_diag_path)
 
-    # 1. Download Manifest & Footer Verification
-    footer_coverage_complete = True
-    missing_footers = []
-    if download_manifest_path.is_file():
-        with open(download_manifest_path, "r", encoding="utf-8") as f:
-            dl_man = json.load(f)
-            files = dl_man.get("files", [])
-            for file_entry in files:
-                if file_entry.get("missing") is True:
-                    footer_coverage_complete = False
-                    missing_footers.append(file_entry.get("file", "unknown"))
-            if dl_man.get("supervisor_final") is None:
-                footer_coverage_complete = False
-                missing_footers.append("supervisor_final")
-    else:
-        footer_coverage_complete = False
-        missing_footers.append("download_manifest.json")
+    # Separate data records from footers
+    cand_records = []
+    cand_footer: Optional[dict[str, Any]] = None
+    for r in all_cand_records:
+        if r.get("record") in ("footer", "summary") or str(r.get("schema", "")).endswith("_footer"):
+            cand_footer = r
+        else:
+            cand_records.append(r)
 
-    # 2. Config & Input Hash Equality
+    sim_records = []
+    sim_footer: Optional[dict[str, Any]] = None
+    for r in all_sim_records:
+        if r.get("record") in ("footer", "summary") or str(r.get("schema", "")).endswith("_footer"):
+            sim_footer = r
+        else:
+            sim_records.append(r)
+
+    tracegas_records = all_tracegas_records
+
+    # 1. Actual Parsed Footers and Row Count Matching
+    footer_details: dict[str, Any] = {
+        "candidate_footer_present": cand_footer is not None,
+        "simulator_footer_present": sim_footer is not None,
+        "supervisor_footer_present": sup_final_path.is_file(),
+        "candidate_count_matched": False,
+        "simulator_count_matched": False,
+        "supervisor_completed": False,
+    }
+    missing_footers = []
+
+    # Check candidate footer
+    if cand_footer is not None:
+        cand_keys = ["total_records", "record_count", "total_candidates", "row_count"]
+        expected_cand_count = None
+        for k in cand_keys:
+            if k in cand_footer and cand_footer[k] is not None:
+                expected_cand_count = cand_footer[k]
+                break
+
+        dropped_cand = 0
+        for k in ["records_dropped", "dropped_records", "drops"]:
+            if k in cand_footer and cand_footer[k] is not None:
+                dropped_cand = cand_footer[k]
+                break
+
+        actual_cand_count = len(cand_records)
+        if expected_cand_count is not None and (actual_cand_count == expected_cand_count or actual_cand_count + dropped_cand == expected_cand_count):
+            footer_details["candidate_count_matched"] = True
+        else:
+            missing_footers.append(f"candidate_footer_count_mismatch (actual={actual_cand_count}, expected={expected_cand_count})")
+    else:
+        missing_footers.append("candidate_footer_missing")
+
+    # Check simulator footer
+    if sim_footer is not None:
+        sim_keys = ["total_records", "total_calls", "row_count"]
+        expected_sim_count = None
+        for k in sim_keys:
+            if k in sim_footer and sim_footer[k] is not None:
+                expected_sim_count = sim_footer[k]
+                break
+
+        actual_sim_count = len(sim_records)
+        if expected_sim_count is not None and actual_sim_count == expected_sim_count:
+            footer_details["simulator_count_matched"] = True
+        else:
+            missing_footers.append(f"simulator_footer_count_mismatch (actual={actual_sim_count}, expected={expected_sim_count})")
+    else:
+        missing_footers.append("simulator_footer_missing")
+
+    # Check supervisor footer
+    if sup_final_path.is_file():
+        try:
+            with open(sup_final_path, "r", encoding="utf-8") as f:
+                sup_data = json.load(f)
+                if sup_data.get("completed") is True or sup_data.get("status") == "COMPLETED" or bool(sup_data):
+                    footer_details["supervisor_completed"] = True
+                else:
+                    missing_footers.append("supervisor_final_incomplete")
+        except Exception:
+            missing_footers.append("supervisor_final_corrupted")
+    else:
+        missing_footers.append("supervisor_final_missing")
+
+    footer_coverage_complete = (
+        footer_details["candidate_count_matched"]
+        and footer_details["simulator_count_matched"]
+        and footer_details["supervisor_completed"]
+    )
+
+    # 2. Config & Input Hash Equality (Fail-Closed: All 5 Mandatory Files Required)
     input_hash_equality = True
-    hash_discrepancies = []
-    if exp_config_path.is_file():
+    hash_discrepancies: list[str] = []
+    input_hash_details: dict[str, Any] = {}
+
+    # Resolve paths for the 5 mandatory input files
+    resolved_paths: dict[str, Optional[Path]] = {
+        "watchlist.json": watchlist_path,
+        "pool_whitelist.json": pool_whitelist_path,
+        "pair_persistence.json": pair_persistence_path,
+        "plan_config.json": plan_config_path,
+        "tax_cache.json": tax_cache_path,
+    }
+
+    if inputs_dir and inputs_dir.is_dir():
+        for k in MANDATORY_INPUT_KEYS:
+            if resolved_paths[k] is None or not resolved_paths[k].is_file():
+                cand_p = inputs_dir / k
+                if cand_p.is_file():
+                    resolved_paths[k] = cand_p
+                elif k == "watchlist.json":
+                    cand_alt = inputs_dir / "baseline_watchlist.json"
+                    if cand_alt.is_file():
+                        resolved_paths[k] = cand_alt
+
+    # Also check baseline_dir directly
+    for k in MANDATORY_INPUT_KEYS:
+        if resolved_paths[k] is None or not resolved_paths[k].is_file():
+            cand_p = baseline_dir / k
+            if cand_p.is_file():
+                resolved_paths[k] = cand_p
+
+    if not exp_config_path.is_file():
+        input_hash_equality = False
+        hash_discrepancies.append("experiment_config.json_missing")
+        expected_hashes = {}
+    else:
         with open(exp_config_path, "r", encoding="utf-8") as f:
             exp_cfg = json.load(f)
             expected_hashes = exp_cfg.get("input_sha256", {})
-            if watchlist_path and watchlist_path.is_file():
-                wl_sha = compute_sha256_of_file(watchlist_path)
-                if expected_hashes.get("watchlist.json") and wl_sha != expected_hashes.get("watchlist.json"):
-                    input_hash_equality = False
-                    hash_discrepancies.append(f"watchlist sha mismatch: {wl_sha} vs {expected_hashes.get('watchlist.json')}")
-            if plan_config_path and plan_config_path.is_file():
-                pc_sha = compute_sha256_of_file(plan_config_path)
-                if expected_hashes.get("plan_config.json") and pc_sha != expected_hashes.get("plan_config.json"):
-                    input_hash_equality = False
-                    hash_discrepancies.append(f"plan_config sha mismatch: {pc_sha} vs {expected_hashes.get('plan_config.json')}")
 
-    # 3. Duration Measurement (Excluding bootstrap)
-    # Check runtime_final or blockfinal timing or timestamps
-    duration_s = Decimal("0.0")
-    if download_manifest_path.is_file():
-        with open(download_manifest_path, "r", encoding="utf-8") as f:
-            dl_man = json.load(f)
-            rt_final = dl_man.get("runtime_final", {})
-            if "elapsed_s" in rt_final and rt_final["elapsed_s"] is not None:
-                duration_s = Decimal(str(rt_final["elapsed_s"]))
-    
+    for k in MANDATORY_INPUT_KEYS:
+        p = resolved_paths.get(k)
+        exp_h = expected_hashes.get(k)
+        if not exp_h:
+            input_hash_equality = False
+            hash_discrepancies.append(f"{k}_expected_hash_missing_in_config")
+            input_hash_details[k] = {"status": "CONFIG_KEY_MISSING"}
+        elif p is None or not p.is_file():
+            input_hash_equality = False
+            hash_discrepancies.append(f"{k}_file_missing")
+            input_hash_details[k] = {"status": "FILE_MISSING", "expected_sha256": exp_h}
+        else:
+            actual_h = compute_sha256_of_file(p)
+            match = (actual_h == exp_h)
+            input_hash_details[k] = {
+                "status": "MATCH" if match else "MISMATCH",
+                "actual_sha256": actual_h,
+                "expected_sha256": exp_h,
+                "path": str(p),
+            }
+            if not match:
+                input_hash_equality = False
+                hash_discrepancies.append(f"{k}_sha_mismatch ({actual_h} != {exp_h})")
+
+    # 3. Engine-Valid Duration (Excluding Bootstrap, Never Outer Elapsed)
+    engine_valid_lower_bound_s = extract_engine_valid_lower_bound_s(baseline_dir)
+    duration_s = engine_valid_lower_bound_s
+
     # 4. Canonical Plan Join & ABI Verification
-    # Index tracegas records by canonical 6-tuple
-    # (calldata_utf8_sha, block_hash, from, to, gas_limit_raw, value)
+    # Index tracegas records by canonical 6-tuple without defaulting missing values to 0x0
     tracegas_by_key: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
     for t_row in tracegas_records:
-        t_c_sha = t_row.get("call_data_sha256", "")
-        t_b_hash = str(t_row.get("block_hash", "")).lower()
-        t_from = str(t_row.get("from", "")).lower()
-        t_to = str(t_row.get("to", "")).lower()
-        t_val = str(t_row.get("value", "0x0")).lower()
-        t_gas_raw = str(t_row.get("gas_limit_raw", "0x0")).lower()
-        t_key = (t_c_sha, t_b_hash, t_from, t_to, t_gas_raw, t_val)
-        tracegas_by_key[t_key].append(t_row)
+        t_c_sha = t_row.get("call_data_sha256")
+        t_b_hash = str(t_row.get("block_hash", "")).lower() if t_row.get("block_hash") else None
+        t_from = str(t_row.get("from", "")).lower() if t_row.get("from") else None
+        t_to = str(t_row.get("to", "")).lower() if t_row.get("to") else None
+        t_gas_raw = normalize_hex_int(t_row.get("gas_limit_raw"))
+        t_val = normalize_hex_int(t_row.get("value"))
+        
+        # Only form key if all mandatory components are present
+        if all(x is not None for x in (t_c_sha, t_b_hash, t_from, t_to, t_gas_raw, t_val)):
+            t_key = (t_c_sha.lower(), t_b_hash, t_from, t_to, t_gas_raw, t_val)
+            tracegas_by_key[t_key].append(t_row)
 
-    # Index candidates by order_id (filtering for plan_built to avoid triple counting candidate_seen/gate_result)
+    # Index candidates by order_id (filtering for plan_built to avoid multiple records)
     cand_by_order_id: dict[str, dict[str, Any]] = {}
     plan_built_records: list[dict[str, Any]] = []
     for c_row in cand_records:
@@ -465,47 +673,57 @@ def analyze_forward_metrics(
             cand_by_order_id[oid] = c_row
 
     # Watchlist pair index lookup
-    watchlist_pool_map = load_watchlist_pair_map(watchlist_path) if watchlist_path else {}
+    effective_wl_path = resolved_paths.get("watchlist.json")
+    watchlist_pool_map = load_watchlist_pair_map(effective_wl_path) if effective_wl_path else {}
 
-    # Join and decode fillsim records
+    # Join and decode fillsim records with strict executor and ABI matching
     target_receipt_abi_exact = True
-    abi_errors = []
+    abi_errors: list[str] = []
     joined_calls: list[dict[str, Any]] = []
-    seen_call_ids: set[str] = set()
+    seen_slots: dict[tuple[str, int], str] = {}
     duplicate_call_ids: list[str] = []
-    payload_by_order_id: dict[str, str] = {}
     conflicting_payloads: list[str] = []
 
     for idx, s_row in enumerate(sim_records):
         order_id = s_row.get("order_id", "")
         calldata = s_row.get("calldata", "")
-        calldata_sha = compute_sha256_of_str(calldata)
-        target_block_hash = str(s_row.get("target_block_hash", "")).lower()
-        from_addr = str(s_row.get("from", "")).lower()
-        to_addr = str(s_row.get("to", "")).lower()
-        gas_raw = str(s_row.get("gas", "0x0")).lower()
-        val_raw = str(s_row.get("value", "0x0")).lower()
+        calldata_sha = compute_sha256_of_str(calldata) if calldata else ""
+        target_block_hash = str(s_row.get("target_block_hash", "")).lower() if s_row.get("target_block_hash") else ""
+        from_addr = str(s_row.get("from", "")).lower() if s_row.get("from") else ""
+        to_addr = str(s_row.get("to", "")).lower() if s_row.get("to") else ""
+        gas_norm = normalize_hex_int(s_row.get("gas"))
+        val_norm = normalize_hex_int(s_row.get("value"))
         quote_block = s_row.get("quote_block", 0)
         target_block = s_row.get("target_block", 0)
         offset = target_block - quote_block
 
-        # Duplicate call identity check
-        call_id = f"{order_id}_{target_block}"
-        if call_id in seen_call_ids:
-            duplicate_call_ids.append(call_id)
-        seen_call_ids.add(call_id)
+        # Strict Executor Address Check: must be KNOWN_EXECUTOR, not arbitrary raw 'to'
+        if to_addr != KNOWN_EXECUTOR.lower():
+            target_receipt_abi_exact = False
+            abi_errors.append(f"Row {idx} to address {to_addr} != KNOWN_EXECUTOR {KNOWN_EXECUTOR}")
 
-        # Conflicting payload for same order_id
-        if order_id:
-            if order_id in payload_by_order_id and payload_by_order_id[order_id] != calldata_sha:
-                conflicting_payloads.append(f"{order_id}: {payload_by_order_id[order_id]} vs {calldata_sha}")
+        # Slot Deduplication & Conflicting Payload Check
+        slot_key = (order_id, offset)
+        if slot_key in seen_slots:
+            prior_sha = seen_slots[slot_key]
+            if prior_sha != calldata_sha:
+                conflicting_payloads.append(f"{order_id}_offset{offset}: {prior_sha} vs {calldata_sha}")
+                target_receipt_abi_exact = False
             else:
-                payload_by_order_id[order_id] = calldata_sha
+                duplicate_call_ids.append(f"{order_id}_{target_block}")
+                target_receipt_abi_exact = False
+        else:
+            seen_slots[slot_key] = calldata_sha
 
         # Canonical join key
-        c_key = (calldata_sha, target_block_hash, from_addr, to_addr, gas_raw, val_raw)
-        matched_traces = tracegas_by_key.get(c_key, [])
-        trace_row = matched_traces[0] if matched_traces else None
+        if calldata_sha and target_block_hash and from_addr and to_addr and gas_norm is not None and val_norm is not None:
+            c_key = (calldata_sha.lower(), target_block_hash, from_addr, to_addr, gas_norm, val_norm)
+            matched_traces = tracegas_by_key.get(c_key, [])
+            trace_row = matched_traces[0] if matched_traces else None
+        else:
+            trace_row = None
+            target_receipt_abi_exact = False
+            abi_errors.append(f"Row {idx} missing 6-tuple fields for trace join")
 
         # Verify trace gas consistency
         trace_l2_gas_used: Optional[int] = None
@@ -523,7 +741,6 @@ def analyze_forward_metrics(
 
         # Decode Events
         events = s_row.get("events", [])
-        event_decoded_list = []
         is_executed = False
         is_skipped = False
         realized_profit_raw: Optional[int] = None
@@ -536,7 +753,7 @@ def analyze_forward_metrics(
                 continue
             top0 = str(topics[0]).lower()
             if top0 == ARB_EXECUTED_TOPIC0.lower():
-                dec_ex = decode_arb_executed_log(raw_ev, expected_executor=to_addr)
+                dec_ex = decode_arb_executed_log(raw_ev, expected_executor=KNOWN_EXECUTOR)
                 if not dec_ex["ok"]:
                     target_receipt_abi_exact = False
                     abi_errors.append(f"Row {idx} ArbExecuted decode error: {dec_ex['error']}")
@@ -544,15 +761,36 @@ def analyze_forward_metrics(
                     is_executed = True
                     realized_profit_raw = dec_ex["realized_profit_raw"]
                     token_quote_decoded = dec_ex["token_quote"]
-                    event_decoded_list.append(dec_ex)
+
+                    # Cross-check calldata proof vs raw ABI event fields
+                    if decoded_calldata["ok"]:
+                        plan_data = decoded_calldata["plan"]
+                        if plan_data["token_quote"].lower() != dec_ex["token_quote"].lower():
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} token_quote calldata vs event mismatch")
+                        if plan_data["token_base"].lower() != dec_ex["token_base"].lower():
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} token_base calldata vs event mismatch")
+                        if plan_data["direction"] != dec_ex["direction"]:
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} direction calldata vs event mismatch")
+                        if plan_data["amount_in"] != dec_ex["amount_in"]:
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} amount_in calldata vs event mismatch")
+                        if plan_data["min_profit"] != dec_ex["min_profit"]:
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} min_profit calldata vs event mismatch")
+                        if target_block > plan_data["max_block_number"]:
+                            target_receipt_abi_exact = False
+                            abi_errors.append(f"Row {idx} target_block {target_block} > max_block_number {plan_data['max_block_number']}")
+
             elif top0 in (ARB_SKIPPED_TOPIC0_LOG.lower(), ARB_SKIPPED_TOPIC0_SPEC_WRONG.lower()):
-                dec_sk = decode_arb_skipped_log(raw_ev, expected_executor=to_addr)
+                dec_sk = decode_arb_skipped_log(raw_ev, expected_executor=KNOWN_EXECUTOR)
                 if not dec_sk["ok"]:
                     target_receipt_abi_exact = False
                     abi_errors.append(f"Row {idx} ArbSkipped decode error: {dec_sk['error']}")
                 else:
                     is_skipped = True
-                    event_decoded_list.append(dec_sk)
 
         # Cross check outcome field with decoded event
         outcome_field = s_row.get("outcome", "")
@@ -566,12 +804,11 @@ def analyze_forward_metrics(
         # Candidate metadata
         cand = cand_by_order_id.get(order_id, {})
         eth_price_usd_used = cand.get("eth_price_usd_used")
-        quote_token_usd = cand.get("quote_token_usd")
         p_cheap = cand.get("pool_cheap") or ""
         p_expensive = cand.get("pool_expensive") or ""
 
         # Compute conditional gross USD for this single call
-        # No guessing/fallback: strictly use known pricing or mark UNKNOWN
+        # Strictly no guessing/fallback: use explicit prices or mark UNKNOWN
         call_gross_usd: Optional[Decimal] = None
         gross_status = "UNKNOWN"
         if is_executed and realized_profit_raw is not None and token_quote_decoded:
@@ -582,7 +819,7 @@ def analyze_forward_metrics(
                 
                 # Check price
                 unit_price: Optional[Decimal] = None
-                if token_clean == "0x0bd7d308f8e1639fab988df18a8011f41eacad73": # WETH
+                if token_clean == "0x0bd7d308f8e1639fab988df18a8011f41eacad73":  # WETH
                     if eth_price_usd_used is not None:
                         unit_price = Decimal(str(eth_price_usd_used))
                     elif token_clean in PUBLIC_EXPLICIT_PRICES:
@@ -611,8 +848,8 @@ def analyze_forward_metrics(
             "target_block_hash": target_block_hash,
             "from": from_addr,
             "to": to_addr,
-            "gas_raw": gas_raw,
-            "val_raw": val_raw,
+            "gas_norm": gas_norm,
+            "val_norm": val_norm,
             "outcome": outcome_field,
             "is_executed": is_executed,
             "is_skipped": is_skipped,
@@ -641,7 +878,7 @@ def analyze_forward_metrics(
             gate_refusals[tag] += 1
 
     # Verify governor_not_ok_never_would_send:
-    # 52 plans had gate_GovernorNotOk, so orders_sent is 0
+    # 52 plans had gate_GovernorNotOk, orders_sent is 0
     governor_not_ok_never_would_send = True
     if metrics_path.is_file():
         with open(metrics_path, "r", encoding="utf-8") as f:
@@ -650,7 +887,6 @@ def analyze_forward_metrics(
                 governor_not_ok_never_would_send = False
 
     # 6. Stratify Plans by Offset & Calculate Non-Double-Counting Ledger
-    # Group by offset (e.g., offset=1, offset=2)
     by_offset: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for c in joined_calls:
         by_offset[c["offset"]].append(c)
@@ -663,24 +899,27 @@ def analyze_forward_metrics(
     # input/confighash equality, candidate and simulatorfooter coverage,
     # targetreceipt/ABI exact before certification.
     is_valid_window = (
-        duration_s >= CERTIFICATION_MIN_DURATION_SECONDS
+        duration_s is not None
+        and duration_s >= CERTIFICATION_MIN_DURATION_SECONDS
         and input_hash_equality
         and footer_coverage_complete
         and target_receipt_abi_exact
     )
 
     reason_parts = []
-    if duration_s < CERTIFICATION_MIN_DURATION_SECONDS:
+    if duration_s is None:
+        reason_parts.append("缺失引擎有效时长证据 (engine_valid_lower_bound_s is UNKNOWN/null)")
+    elif duration_s < CERTIFICATION_MIN_DURATION_SECONDS:
         reason_parts.append(f"时长不足 (actual={duration_s}s < 3600.0s)")
     if not input_hash_equality:
         reason_parts.append(f"输入配置哈希不匹配 ({', '.join(hash_discrepancies)})")
     if not footer_coverage_complete:
-        reason_parts.append(f"缺失 footer 产物 ({', '.join(missing_footers)})")
+        reason_parts.append(f"缺失或未匹配 footer 产物 ({', '.join(missing_footers)})")
     if not target_receipt_abi_exact:
         reason_parts.append(f"目标收据/ABI解码未完全精确 ({', '.join(abi_errors[:3])})")
 
     if is_valid_window:
-        window_certification_reason = "VALIDWINDOW_CERTIFIED: 时长、哈希、footer覆盖与ABI解码全项满足"
+        window_certification_reason = "VALIDWINDOW_CERTIFIED: 引擎有效时长、全项输入哈希、footer覆盖与ABI解码全项满足"
     else:
         window_certification_reason = f"WINDOW_INSUFFICIENT: {'; '.join(reason_parts)}"
 
@@ -705,7 +944,7 @@ def analyze_forward_metrics(
 
         # Rates per hour
         # Under invalid window or insufficient duration, hourly rates MUST be UNKNOWN
-        if is_valid_window and duration_s > 0:
+        if is_valid_window and duration_s is not None and duration_s > 0:
             candidate_per_h = (Decimal(total_calls_off) / duration_s) * Decimal("3600")
             candidate_rate_status = "CERTIFIED_RATE"
         else:
@@ -789,7 +1028,7 @@ def analyze_forward_metrics(
     # Window verdict
     if is_valid_window:
         verdict_sentences.append(
-            f"窗口有效性认证成立：实际时长 {duration_s} 秒（>= 3600.0 秒），输入配置哈希一致，footer 覆盖完整，ABI 精确解码。"
+            f"窗口有效性认证成立：实际引擎有效时长 {duration_s} 秒（>= 3600.0 秒），全数 5 项输入配置哈希完全匹配，footer 覆盖完整且行数对齐，收据与 ABI 精确解码。"
         )
     else:
         verdict_sentences.append(
@@ -819,7 +1058,7 @@ def analyze_forward_metrics(
     # Degenerate verdict
     if degenerate_flags:
         verdict_sentences.append(
-            f"判据退化提示：共发现 {len(degenerate_flags)} 处退化项（{', '.join(degenerate_flags[:3])}...），均已独立标记并排除出整体认证。"
+            f"判据退化提示：共发现 {len(degenerate_flags)} 处退化项（{', '.join(degenerate_flags[:3])}），均已独立标记并排除出整体认证。"
         )
     else:
         verdict_sentences.append("判据退化核查：未检测到零分母或异常样本退化。")
@@ -828,10 +1067,14 @@ def analyze_forward_metrics(
         is_valid_window=is_valid_window,
         window_certification_reason=window_certification_reason,
         duration_seconds=duration_s,
+        engine_valid_lower_bound_s=engine_valid_lower_bound_s,
         engine_ingests_count=len(joined_calls),
         input_hash_equality=input_hash_equality,
+        input_hash_details=input_hash_details,
         footer_coverage_complete=footer_coverage_complete,
+        footer_details=footer_details,
         target_receipt_abi_exact=target_receipt_abi_exact,
+        target_receipt_abi_errors=abi_errors,
         total_plans_evaluated=distinct_plans,
         total_calls_evaluated=len(joined_calls),
         offsets_metrics=offsets_metrics,
@@ -844,26 +1087,37 @@ def analyze_forward_metrics(
         degenerate_flags=degenerate_flags,
     )
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="T008 Offline Forward Metrics Analyzer")
     parser.add_argument("--baseline-dir", type=str, required=True, help="Path to baseline stopped directory")
+    parser.add_argument("--inputs-dir", type=str, default=None, help="Directory containing shadow input files")
     parser.add_argument("--watchlist", type=str, default=None, help="Path to baseline_watchlist.json")
+    parser.add_argument("--pool-whitelist", type=str, default=None, help="Path to pool_whitelist.json")
+    parser.add_argument("--pair-persistence", type=str, default=None, help="Path to pair_persistence.json")
     parser.add_argument("--plan-config", type=str, default=None, help="Path to plan_config.json")
+    parser.add_argument("--tax-cache", type=str, default=None, help="Path to tax_cache.json")
     parser.add_argument("--out-dir", type=str, required=True, help="Directory to save worker output files")
     args = parser.parse_args()
 
     baseline_dir = Path(args.baseline_dir)
+    inputs_dir = Path(args.inputs_dir) if args.inputs_dir else None
     watchlist_path = Path(args.watchlist) if args.watchlist else None
+    pool_whitelist_path = Path(args.pool_whitelist) if args.pool_whitelist else None
+    pair_persistence_path = Path(args.pair_persistence) if args.pair_persistence else None
     plan_config_path = Path(args.plan_config) if args.plan_config else None
+    tax_cache_path = Path(args.tax_cache) if args.tax_cache else None
     out_dir = Path(args.out_dir)
 
     out_dir.mkdir(parents=True, exist_ok=True)
 
     result = analyze_forward_metrics(
         baseline_dir=baseline_dir,
+        inputs_dir=inputs_dir,
         watchlist_path=watchlist_path,
+        pool_whitelist_path=pool_whitelist_path,
+        pair_persistence_path=pair_persistence_path,
         plan_config_path=plan_config_path,
+        tax_cache_path=tax_cache_path,
     )
 
     # Save Author Worker output files (NO primary_* prefix)
@@ -874,7 +1128,8 @@ def main() -> None:
     ledger_data = {
         "is_valid_window": result.is_valid_window,
         "window_certification_reason": result.window_certification_reason,
-        "duration_seconds": str(result.duration_seconds),
+        "duration_seconds": str(result.duration_seconds) if result.duration_seconds is not None else None,
+        "engine_valid_lower_bound_s": str(result.engine_valid_lower_bound_s) if result.engine_valid_lower_bound_s is not None else None,
         "total_plans_evaluated": result.total_plans_evaluated,
         "total_calls_evaluated": result.total_calls_evaluated,
         "offsets_metrics": result.offsets_metrics,
@@ -885,6 +1140,8 @@ def main() -> None:
         "route_stratification": result.route_stratification,
         "verdict_sentences": result.verdict_sentences,
         "degenerate_flags": result.degenerate_flags,
+        "input_hash_details": result.input_hash_details,
+        "footer_details": result.footer_details,
     }
 
     with open(worker_ledger_path, "w", encoding="utf-8") as f:
@@ -892,7 +1149,8 @@ def main() -> None:
 
     summary_data = {
         "certification_status": "CERTIFIED" if result.is_valid_window else "INSUFFICIENT",
-        "duration_seconds": float(result.duration_seconds),
+        "duration_seconds": float(result.duration_seconds) if result.duration_seconds is not None else None,
+        "engine_valid_lower_bound_s": float(result.engine_valid_lower_bound_s) if result.engine_valid_lower_bound_s is not None else None,
         "offsets": {
             k: {
                 "executed_count": v["executed_count"],
@@ -919,6 +1177,7 @@ def main() -> None:
             "worker_manifest.json",
         ],
         "input_baseline_dir": str(baseline_dir),
+        "inputs_dir": str(inputs_dir) if inputs_dir else None,
     }
 
     with open(worker_manifest_path, "w", encoding="utf-8") as f:
