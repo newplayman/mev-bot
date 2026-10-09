@@ -10,6 +10,7 @@ import pytest
 from tools.onchain_research.gen_g002b_collect_all import (
     ALL_SCOPE_BASE_SPAN, MAX_ALL_SCOPE_BASE_SPAN, SCOPE_KIND, freeze_new_run, verify_frozen_inputs,
 )
+import tools.onchain_research.gen_g002b_collect_all as collect_all
 from tools.onchain_research.gen_g002b_collect import CheckpointScan
 from tools.onchain_research import gen_g002b_collect as collect
 
@@ -92,10 +93,10 @@ def test_drpc_worker_is_opt_in_and_capability_failure_uses_shared_pool_fallback(
     with pytest.raises(ValueError, match="requires include_drpc"):
         CheckpointScan(base / f'drpc_off_invalid_{uuid.uuid4().hex}',
                        {"start_block": 1000, "head_block": 1499}, None, drpc_workers=2)
-    with pytest.raises(ValueError, match="between 1 and 2"):
+    with pytest.raises(ValueError, match="between 1 and 4"):
         CheckpointScan(base / f'drpc_invalid_{uuid.uuid4().hex}',
                        {"start_block": 1000, "head_block": 1499}, None,
-                       include_drpc=True, drpc_workers=3)
+                       include_drpc=True, drpc_workers=5)
 
     run = base / f'drpc_fallback_{uuid.uuid4().hex}'
     run.mkdir(parents=True)
@@ -156,17 +157,17 @@ def test_three_worker_run_assigns_disjoint_500_base_ranges_and_drpc_leaves(monke
         assert len(ranges) == (5 if owner == "rh_drpc" else 1)
 
 
-def test_four_worker_run_shares_one_drpc_pool_client_and_records_thread_identity(monkeypatch):
+def test_six_worker_run_shares_one_drpc_pool_client_and_records_unique_base_ownership(monkeypatch):
     created = []
     monkeypatch.setattr(collect, "_make_client",
                         lambda alias, db: created.append((alias, Path(db))) or object())
     scan = CheckpointScan(Path('/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/test_runs/no_io'),
-                          {"start_block": 3000, "head_block": 4999}, None,
-                          base_span=500, include_drpc=True, drpc_workers=2)
-    assert scan.drpc_workers == 2
+                          {"start_block": 3000, "head_block": 5999}, None,
+                          base_span=500, include_drpc=True, drpc_workers=4)
+    assert scan.drpc_workers == 4
     assert sum(alias == "rh_drpc" for alias, _ in created) == 1
     assert all(db == collect.POOL_DB for _, db in created)
-    barrier = threading.Barrier(4)
+    barrier = threading.Barrier(6)
     first_threads = set()
     first_lock = threading.Lock()
     assignments = []
@@ -184,9 +185,9 @@ def test_four_worker_run_shares_one_drpc_pool_client_and_records_thread_identity
 
     scan.fetch = fake_fetch
     scan.run()
-    assert len(assignments) == 12
+    assert len(assignments) == 22
     drpc_threads = {thread for alias, thread, _, _ in assignments if alias == "rh_drpc"}
-    assert drpc_threads == {"worker-rh_drpc-1", "worker-rh_drpc-2"}
+    assert drpc_threads == {f"worker-rh_drpc-{idx}" for idx in range(1, 5)}
     assert all(hi - lo + 1 <= 100 for alias, _, lo, hi in assignments if alias == "rh_drpc")
     by_base = {}
     for alias, thread, lo, hi in assignments:
@@ -195,7 +196,7 @@ def test_four_worker_run_shares_one_drpc_pool_client_and_records_thread_identity
         owner, ranges = by_base.setdefault(base_id, (thread, []))
         assert owner == thread
         ranges.append((lo, hi))
-    assert set(by_base) == {0, 1, 2, 3}
+    assert set(by_base) == set(range(6))
     for base_id, (owner, ranges) in by_base.items():
         start = 3000 + base_id * 500
         ordered = sorted(ranges)
@@ -205,10 +206,13 @@ def test_four_worker_run_shares_one_drpc_pool_client_and_records_thread_identity
 
 
 def test_parallel_drpc_http_attempts_are_counted_from_threadlocal_context(monkeypatch):
+    barrier = threading.Barrier(4)
     class FakePoolClient:
         def request(self, method, params, span_blocks=None):
+            barrier.wait(timeout=3)
             context = collect.RPC_CAPTURE.context
-            context['http_attempts'].append({'alias': 'rh_drpc', 'status': 200})
+            context['http_attempts'].append({'alias': 'rh_drpc', 'status': 200,
+                                             'worker': threading.current_thread().name})
             return {'result': []}
 
     pool_client = FakePoolClient()
@@ -216,15 +220,50 @@ def test_parallel_drpc_http_attempts_are_counted_from_threadlocal_context(monkey
     run = Path('/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g002b/test_runs') / f'drpc_http_{uuid.uuid4().hex}'
     run.mkdir(parents=True)
     scan = CheckpointScan(run, {"start_block": 1000, "head_block": 1499}, None,
-                          include_drpc=True, drpc_workers=2)
+                          include_drpc=True, drpc_workers=4)
     threads = [threading.Thread(target=scan.fetch, args=("rh_drpc", lo, lo + 49),
                                 name=f"worker-rh_drpc-{idx}")
-               for idx, lo in enumerate((1000, 1050), start=1)]
+               for idx, lo in enumerate((1000, 1050, 1100, 1150), start=1)]
     for thread in threads: thread.start()
     for thread in threads: thread.join(timeout=3)
     assert all(not thread.is_alive() for thread in threads)
     rows = [json.loads(x) for x in (run / 'manifest.jsonl').read_text().splitlines()]
-    assert {row['worker_thread'] for row in rows} == {"worker-rh_drpc-1", "worker-rh_drpc-2"}
+    assert {row['worker_thread'] for row in rows} == {f"worker-rh_drpc-{i}" for i in range(1, 5)}
     assert all(len(row['endpoint_attempts'][0]['http_attempts']) == 1 for row in rows)
-    assert scan.counts['rpc_http_attempts'] == 2
-    assert scan.counts['successes'] == 2
+    assert all(row['endpoint_attempts'][0]['http_attempts'][0]['worker'] == row['worker_thread']
+               for row in rows)
+    assert scan.counts['rpc_http_attempts'] == 4
+    assert scan.counts['successes'] == 4
+
+
+def test_cli_accepts_four_drpc_workers_and_rejects_out_of_range(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "window.json"
+    source.write_text(json.dumps({"chain_id": 4663, "start_block": 10, "head_block": 20}))
+    run = tmp_path / "run"
+    seen = {}
+
+    class FakeLock:
+        def __init__(self, run_dir): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+
+    class FakeScan:
+        def __init__(self, *args, **kwargs): seen.update(kwargs)
+        def run(self): return {"covered_blocks": 0}
+
+    monkeypatch.setattr(collect_all, "RunLock", FakeLock)
+    monkeypatch.setattr(collect_all, "CheckpointScan", FakeScan)
+    monkeypatch.setattr("sys.argv", ["collector", "--run-dir", str(run),
+                                    "--source-window-file", str(source), "--include-drpc",
+                                    "--drpc-workers", "4"])
+    collect_all.main()
+    assert seen["drpc_workers"] == 4
+    assert json.loads((run / "summary.json").read_text())["drpc_workers"] == 4
+
+    monkeypatch.setattr("sys.argv", ["collector", "--run-dir", str(tmp_path / "invalid"),
+                                    "--source-window-file", str(source), "--include-drpc",
+                                    "--drpc-workers", "5"])
+    with pytest.raises(SystemExit) as exc:
+        collect_all.main()
+    assert exc.value.code == 2
+    assert "between 1 and 4" in capsys.readouterr().err
