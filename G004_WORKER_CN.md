@@ -1,9 +1,11 @@
 # G-004 执行工作报告（Worker Report）
 
+> 规范文档路径：[docs/onchain-research/gen/G004_WORKER_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004-fix/docs/onchain-research/gen/G004_WORKER_CN.md)
+
 ## 1. 任务概述与执行边界
-- **任务代号**：G-004（长期不健康未清算 Morpho 仓位普查与可实现性评估）
-- **隔离工作树**：`wt-gen-g004`（分支 `gen/g004-unhealthy`）
-- **原始数据与缓存目录**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004`
+- **任务代号**：G-004（长期不健康未清算 Morpho 仓位普查与可实现性评估修正）
+- **隔离工作树**：`wt-gen-g004-fix`（分支 `gen/g004-unhealthy-fix`）
+- **外部数据产物**：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/fix1`
 - **安全与环境要求**：
   - `PYTHONDONTWRITEBYTECODE=1` 全程启用；
   - 零签名、零发交易、未连接 WebSocket/feed、未连接 sequencer feed、未调用付费 API；
