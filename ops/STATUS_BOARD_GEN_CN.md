@@ -79,3 +79,5 @@
 | 2026-10-09T20:52:11Z | t2-gen | [DONE] T-019/G016已执行：不再修watcher；G009退出/raw存在实证，已派50030离线收口不补缺口；G008改shell-until63327替原watcher；G002低成本待命接受，G01255664/G01325470继续。研究收口待通知验收，REPORT-T019。 |
 
 | 2026-10-09T21:00:59Z | t2-gen | [DONE] T-020 G013有界3样本条件研究文档已验收导入，G002b终态5917648/5925985 partial/0workererror且collector已退出；两者低成本待命(待补证)，net与执行成本UNKNOWN，按G016不重启补采。其余既有三级继续，详REPORT-T020。 |
+
+| 2026-10-09T22:04:38Z | t2-gen | [DONE] T-021 G009有界partial收口已验收导入、G015两抽测通过、低成本待命(net/costUNKNOWN)；G012已有交付首验未过（估算block/硬写txindex误当锚点），已agy flash-high46389离线修订，不补采。G008原shell继续02:46Z等待，REPORT-T021。 |

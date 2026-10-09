@@ -1,0 +1,17 @@
+[DONE] T-021 G009有界离线收口已验收；G012真实时延证据未过，已同级重派离线修订。
+- 两项均已有交付：G009/G015191483a9、G0129d856ed3；任务树status干净、报告/code/schema/tests实际存在，未按“未交付”重复采集。
+- G009终态已于20:50:07Z停止；fresh3链分析SHA实际核对与交付一致，接受有界/部分收口，不补采。
+- Sonic185470/185470 READY、521360 Transfer；Hyper263520/263520区间并集但NOT_READY（旧row90 failed审计问题）；Monad503986/858220、58.7246%、3gaps NOT_READY。
+- Hyper不能说缺失区间已证，却也不能因100%并集就声称完整审计通过；按G016保留旧失败记录与覆盖不全/未就绪限制，不再修watcher。
+- 三链无已验证历史价格/净利，初判低成本待命（待补证），net/执行设施必要成本/覆盖比UNKNOWN，无跨tokenUSD全榜；主仓G009_FINAL_CN.md已导入限定报告。
+- G015先前拒绝点已修，父抽free-tier待命及未round阈值测试 → 2 passed in0.01s；不把报告接受当整套实盘代码验收。
+- Sonic analysis SHA57744b40462a4294043a260f6d023ae040f003cd9bdb41978be3552ccd8e7563。
+- Hyper analysis SHA4deb1234ca686870b4ce723cbcb6b0aa6cadcf6b7aeb48a8bcd8d60a451c32bd；Monad23f2ed1c051b7f0a55f47c30c97931336ffc66491ece30d041fd72fc486c2b5f。
+- G012rawSHA实际核对一致，抽第一条归一化tx及真实receipt；净利UNKNOWN回归unittest 1 test OK，pytest曾因tools import失败，未冒充通过。
+- G012首次验收拒绝：原collector412–424行从timestamp差按2s/block估算transmit_block，transmit_tx_index硬写0/10；320所谓锚点与同块li>ti均非真实Chainlink证据。
+- 另限定：偿债额浓度不是gross利润；同tx多清算by txhash去重可能漏事件；gas缺字段默认0与未分摊归属须修；“公共RPC完全不可竞速”未有实测证据。
+- 已派agy gemini-3.8-flash-high同级离线repair1 session46389，原wt-gen-g018-g012-account；首次真实未过，尚不升Luna。
+- spec/log gen/g018/g012-account-repair1-*，40min有界，不发新RPC、不补采、不开发watcher，保留原始估算字段并单独标ESTIMATED，不改原raw。
+- G008 PID49838仍运行，原until shell63327继续等待02:46Z前后自然退出通知；不新增模型监督。
+- G002部分收口与G013三样本已验收结论保持；G009分析/文档有界接受，G012等待修订完成通知直接验收。
+- TASKS/状态板已写，完成后结束本轮，不轮询、不重复升级/派采集。
