@@ -13,13 +13,14 @@ STRICT TEST REQUIREMENTS:
 """
 
 import os
-import tempfile
+from dataclasses import replace
 import pytest
 
 from bot.liq_wsnet.fixtures import (
     FIXTURE_SYNTHETIC_REVERT,
     FIXTURE_SYNTHETIC_STEP,
     REJECTED_PREVIOUS_METRICS,
+    REQUIRED_SAMPLING_FIELDS,
     SYNTHETIC_UNIT_FIXTURES,
     attempt_historical_replay,
     inspect_historical_research_log,
@@ -31,6 +32,7 @@ from bot.liq_wsnet.predict import (
     MarketSnapshot,
     OracleObservationSnapshot,
     OraclePriceTrajectory,
+    FuturePricePoint,
     PositionSnapshot,
     accrue_morpho,
     debt,
@@ -94,7 +96,7 @@ def test_morpho_accrue_pure_integer():
 
 
 def test_no_random_or_fabricated_drift():
-    """Verify OraclePriceTrajectory does NOT synthesize arbitrary linear decline (-0.000005)."""
+    """Verify an unobserved price beyond the last quote is unknown."""
     t0 = 1000
     S0 = 2800
     p_now = 800000000000000000000000000
@@ -102,14 +104,14 @@ def test_no_random_or_fabricated_drift():
 
     traj = OraclePriceTrajectory(t0=t0, S0=S0, price_now=p_now, price_S0=p_s0)
 
-    # Beyond S0, price must remain at the verified boundary, NOT arbitrarily decay with -0.000005*dt
+    # Beyond S0 there is no sampled point, so it cannot be frozen or extrapolated.
     p_at_s0 = traj.price_at(S0)
     p_at_s0_plus_100 = traj.price_at(S0 + 100)
     p_at_s0_plus_1000 = traj.price_at(S0 + 1000)
 
     assert p_at_s0 == p_s0
-    assert p_at_s0_plus_100 == p_s0, "Prohibited: unverified post-S0 negative drift slope detected"
-    assert p_at_s0_plus_1000 == p_s0, "Prohibited: unverified post-S0 negative drift slope detected"
+    assert p_at_s0_plus_100 is None
+    assert p_at_s0_plus_1000 is None
 
 
 def test_fake_block_hash_rejection():
@@ -134,11 +136,11 @@ def test_fake_block_hash_rejection():
     assert not is_ok
     assert reason == "INVALID_FORMAT_OR_LENGTH"
 
-    # 4. Valid random genuine block hash
-    genuine_hash = "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4"
-    is_ok, reason = validate_block_hash(block_num, genuine_hash)
+    # 4. Well-formed hash syntax (not chain membership verification)
+    well_formed_hash = "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4"
+    is_ok, reason = validate_block_hash(block_num, well_formed_hash)
     assert is_ok
-    assert reason == "VALID_BLOCK_HASH"
+    assert reason == "FORMAT_VALID_NOT_CHAIN_VERIFIED"
 
 
 def test_future_leak_detection():
@@ -175,6 +177,18 @@ def test_future_leak_detection():
     assert any("causality_violation" in issue for issue in issues)
 
 
+def test_hash_syntax_cannot_authorize_verified_chain_label():
+    entry = {field: None for field in REQUIRED_SAMPLING_FIELDS}
+    entry.update({
+        "status_label": "VERIFIED_CHAIN_EVENT",
+        "input_block_number": 83906333,
+        "input_block_hash": "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4",
+    })
+    valid, issues = validate_sampling_log_schema(entry)
+    assert not valid
+    assert any("invalid_status_label" in issue for issue in issues)
+
+
 def test_missing_b600_inputs_yields_insufficient_snapshot():
     """Verify attempt_historical_replay strictly rejects backtest when full B-600 snapshot slots are missing."""
     event_incomplete = {
@@ -185,7 +199,9 @@ def test_missing_b600_inputs_yields_insufficient_snapshot():
         "pos_Bm1": {"ss": 0, "bs": 3013891260581158, "col": 6376393310550201856},
         "m600": {
             "ts_X": 1791523136,
-            "lead_s": 64,
+            "block_number": 83905733,
+            "block_hash": "0x34567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12",
+            "ref_source": "synthetic-unit-fixture-only",
             # Missing full market_state and position_state slots!
         }
     }
@@ -193,6 +209,101 @@ def test_missing_b600_inputs_yields_insufficient_snapshot():
     can_replay, reason, _ = attempt_historical_replay(event_incomplete)
     assert not can_replay
     assert "INSUFFICIENT_HISTORICAL_SNAPSHOT" in reason
+
+
+def test_empty_m600_is_rejected_as_incomplete():
+    event = {"B": 83906333, "block_hash": "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4", "ts_B": 1791523200, "m600": {}}
+    accepted, reason, payload = attempt_historical_replay(event)
+    assert not accepted
+    assert payload is None
+    assert "INSUFFICIENT_HISTORICAL_SNAPSHOT" in reason
+
+
+def test_structural_replay_admission_does_not_claim_chain_verification():
+    event = {
+        "B": 1500,
+        "block_hash": "0x280e7552aa5dc3a88cb821cfdfc63e271cf0ca416554dfb9c02ff4b901e19eb4",
+        "ts_B": 5000,
+        "m600": {
+            "ts_X": 4400,
+            "block_number": 900,
+            "block_hash": "0x34567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12",
+            "ref_source": "synthetic unit test only",
+            "market_state": {
+                "market_id": "0xaa", "total_supply_assets": 10, "total_supply_shares": 10,
+                "total_borrow_assets": 5, "total_borrow_shares": 5, "last_update": 4300,
+                "fee": 0, "lltv": 1, "borrow_rate_per_sec": 0,
+            },
+            "position_state": {"user": "0xbb", "supply_shares": 0, "borrow_shares": 1, "collateral": 2},
+        },
+    }
+    accepted, reason, payload = attempt_historical_replay(event)
+    assert accepted
+    assert reason == "STRUCTURE_VALID_ONLY_NOT_CHAIN_VERIFIED"
+    assert payload == {"replay_status": "NOT_RUN"}
+    event["m600"]["block_number"] = 899
+    accepted, reason, _ = attempt_historical_replay(event)
+    assert not accepted
+    assert "B-600 block/time/reference mismatch" in reason
+
+
+def _future_point(ts, price, block=83905733, block_hash="0x34567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12", input_ts=1000):
+    return FuturePricePoint(
+        timestamp=ts,
+        price=price,
+        input_block_number=block,
+        input_block_hash=block_hash,
+        input_timestamp=input_ts,
+        method="eth_call_block_time_override",
+        request_parameters={"block_number": block, "block_hash": block_hash, "time": ts},
+        provenance="fixed input block time-override request fixture",
+    )
+
+
+def test_unbound_future_point_forces_no_prediction():
+    oracle = replace(
+        FIXTURE_SYNTHETIC_STEP.oracle_snapshot,
+        price_at_S0_minus_1=None,
+        price_at_S0=None,
+        future_points=[_future_point(1791524000, 700000000000000000000000000, block=1)],
+    )
+    pred = predict_position(FIXTURE_SYNTHETIC_STEP.market_snapshot, FIXTURE_SYNTHETIC_STEP.position_snapshot, oracle, 83905733, "0x34567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12", 1791523136)
+    assert pred.T_star is None
+    assert pred.trigger_kind == "NO_PREDICTION"
+
+
+def test_non_monotonic_curve_scans_each_segment_for_first_flip():
+    block_hash = "0x34567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12"
+    market = MarketSnapshot("m", 2_000_000_000_000, 2_000_000_000_000, 100_000_000_000, 100_000_000_000, 1000, 0, 625_000_000_000_000_000, 0)
+    position = PositionSnapshot("u", 0, 100_000_000_000, 2 * 10**18)
+    oracle = OracleObservationSnapshot(
+        oracle_address="o", last_obs_timestamp=1000, price_now=120 * 10**27,
+        price_at_S0_minus_1=120 * 10**27, price_at_S0=120 * 10**27,
+        future_points=[_future_point(1200, 70 * 10**27), _future_point(1500, 120 * 10**27)],
+        input_block_number=83905733, input_block_hash=block_hash, input_timestamp=1000,
+    )
+    pred = predict_position(market, position, oracle, 83905733, block_hash, 1000, horizon_seconds=500)
+    assert pred.T_star is not None and pred.T_star < 1200
+    assert pred.trigger_kind == "interest_tick"
+
+
+def test_missing_future_curve_never_reports_safe_horizon():
+    oracle = replace(
+        FIXTURE_SYNTHETIC_STEP.oracle_snapshot,
+        price_at_S0_minus_1=FIXTURE_SYNTHETIC_STEP.oracle_snapshot.price_now,
+        price_at_S0=FIXTURE_SYNTHETIC_STEP.oracle_snapshot.price_now,
+        future_points=[],
+    )
+    pred = predict_position(
+        FIXTURE_SYNTHETIC_STEP.market_snapshot,
+        FIXTURE_SYNTHETIC_STEP.position_snapshot,
+        oracle,
+        FIXTURE_SYNTHETIC_STEP.eval_block_number,
+        FIXTURE_SYNTHETIC_STEP.eval_block_hash,
+        FIXTURE_SYNTHETIC_STEP.eval_timestamp,
+    )
+    assert pred.T_star is None
+    assert pred.trigger_kind == "NO_PREDICTION"
 
 
 def test_oracle_revert_yields_no_prediction():
@@ -271,26 +382,28 @@ def test_timer_t8_schema_compatibility():
     assert ev["t_star"] == 1791523200
     assert ev["trigger_kind"] == "oracle_step_S0"
     assert ev["debt_usd"] > 0
+    assert "recommended_repay_assets" not in pred.liquidatable_amount
 
 
 def test_shared_rpc_limiter_strict_single_token():
     """Verify MultiProcessTokenBucketLimiter defaults to strict single-token (max_burst = 1.0)."""
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        limiter = MultiProcessTokenBucketLimiter(
-            target_rps=10.0,
-            max_burst=1.0,
-            state_dir=tmp_dir,
-        )
+    tmp_dir = os.path.join(os.environ.get("TMPDIR", "/tmp"), "l1-predict-limiter-test")
+    os.makedirs(tmp_dir, exist_ok=True)
+    limiter = MultiProcessTokenBucketLimiter(
+        target_rps=10.0,
+        max_burst=1.0,
+        state_dir=tmp_dir,
+    )
 
-        assert limiter.max_burst == 1.0
+    assert limiter.max_burst == 1.0
 
-        # First acquire consumes the single token without waiting
-        wait1 = limiter.acquire(tokens=1.0)
-        assert wait1 == 0.0
+    # First acquire consumes the single token without waiting
+    wait1 = limiter.acquire(tokens=1.0)
+    assert wait1 == 0.0
 
-        # Immediate non-blocking acquire must be rejected (no bursts allowed)
-        wait2 = limiter.acquire(tokens=1.0, block=False)
-        assert wait2 == -1.0
+    # Immediate non-blocking acquire must be rejected (no bursts allowed)
+    wait2 = limiter.acquire(tokens=1.0, block=False)
+    assert wait2 == -1.0
 
 
 def test_synthetic_fixtures_explicitly_labeled():

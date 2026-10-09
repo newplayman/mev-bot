@@ -28,14 +28,12 @@ REJECTED_PREVIOUS_METRICS = {
         "11/11 historical events evaluated with zero error",
         "frozen baseline falsified by orders of magnitude via synthetic inputs",
     ],
-    "corrective_action": "Strict snapshot verification enforced. Incomplete historical state yields INSUFFICIENT_HISTORICAL_SNAPSHOT instead of fabricated backtest.",
+    "corrective_action": "Strict snapshot structure checks reject incomplete input; chain membership and historical replay remain unverified and NOT_RUN.",
 }
 
 
 def validate_block_hash(block_number: int, block_hash: str) -> Tuple[bool, str]:
-    """Strictly validates a block hash for validity and anti-forgery.
-    Rejects trivial number paddings (e.g. 0x{B:064x}), repeated dummy bytes, or invalid hex formats.
-    """
+    """Checks hash syntax and obvious placeholders; it cannot verify chain membership."""
     if not isinstance(block_hash, str) or not block_hash.startswith("0x") or len(block_hash) != 66:
         return False, "INVALID_FORMAT_OR_LENGTH"
 
@@ -52,7 +50,9 @@ def validate_block_hash(block_number: int, block_hash: str) -> Tuple[bool, str]:
     if len(set(hex_part)) <= 2:
         return False, "FORGED_HASH_DUMMY_REPEATED_CHARS"
 
-    return True, "VALID_BLOCK_HASH"
+    # This is only syntax/anti-placeholder validation. It cannot establish that
+    # the hash belongs to this chain or block number.
+    return True, "FORMAT_VALID_NOT_CHAIN_VERIFIED"
 
 
 @dataclass
@@ -221,29 +221,46 @@ def inspect_historical_research_log(
 def attempt_historical_replay(
     event_dict: Dict[str, Any],
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
-    """Strictly checks if an event has complete historical B-600 snapshot data.
-    If missing full market state, genuine block hash, or genuine B-600 position state,
-    it strictly rejects replay rather than falling back to synthetic or future pos_Bm1 data.
-    """
-    # Verify block hash authenticity
+    """Validate B-600 replay input structure; never claims chain authenticity or replay."""
     block_num = event_dict.get("B")
     block_hash = event_dict.get("block_hash", "")
+    if type(block_num) is not int or block_num <= 0 or type(event_dict.get("ts_B")) is not int:
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: invalid event block/time", None
     is_valid_hash, hash_msg = validate_block_hash(block_num or 0, block_hash)
     if not is_valid_hash:
         return False, f"REJECTED_INPUT: {hash_msg}", None
 
-    # Check for presence of B-600 full state
     m600 = event_dict.get("m600")
-    if not m600 or "market_state" not in m600 or "position_state" not in m600:
-        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Missing complete B-600 market and position state slots", None
-
-    # Causality verification: ensure input state is strictly prior to event
-    eval_ts = m600.get("ts_X", 0)
+    required_meta = ("ts_X", "block_number", "block_hash", "ref_source", "market_state", "position_state")
+    if not isinstance(m600, dict) or any(key not in m600 for key in required_meta):
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Missing B-600 metadata or state", None
+    market_state = m600["market_state"]
+    position_state = m600["position_state"]
+    if not isinstance(market_state, dict) or not isinstance(position_state, dict) or not market_state or not position_state:
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Empty or invalid B-600 state", None
+    market_fields = ("market_id", "total_supply_assets", "total_supply_shares", "total_borrow_assets", "total_borrow_shares", "last_update", "fee", "lltv", "borrow_rate_per_sec")
+    position_fields = ("user", "supply_shares", "borrow_shares", "collateral")
+    if any(key not in market_state for key in market_fields) or any(key not in position_state for key in position_fields):
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Incomplete B-600 market or position fields", None
+    if any(type(market_state[key]) is not int or market_state[key] < 0 for key in market_fields[1:]) or any(type(position_state[key]) is not int or position_state[key] < 0 for key in position_fields[1:]):
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Invalid B-600 field type/value", None
+    if not isinstance(market_state["market_id"], str) or not market_state["market_id"] or not isinstance(position_state["user"], str) or not position_state["user"]:
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Empty B-600 market/user reference", None
+    if type(m600["ts_X"]) is not int or type(m600["block_number"]) is not int or m600["block_number"] <= 0:
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Invalid B-600 block/time types", None
+    if not isinstance(m600["block_hash"], str) or not isinstance(m600["ref_source"], str) or not m600["ref_source"].strip():
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Missing B-600 block reference/source", None
+    hash_ok, _ = validate_block_hash(m600["block_number"], m600["block_hash"])
+    if not hash_ok:
+        return False, "INSUFFICIENT_HISTORICAL_SNAPSHOT: Invalid B-600 block hash format", None
+    eval_ts = m600["ts_X"]
     event_ts = event_dict.get("ts_B", 0)
-    if eval_ts >= event_ts:
-        return False, "CAUSALITY_VIOLATION: eval_timestamp >= event_timestamp", None
+    if eval_ts <= 0 or eval_ts >= event_ts or m600["block_number"] != block_num - 600 or market_state["last_update"] > eval_ts:
+        return False, "CAUSALITY_VIOLATION: B-600 block/time/reference mismatch", None
 
-    return True, "SNAPSHOT_VERIFIED", {}
+    # A structurally complete fixture still needs independent chain verification
+    # before any historical replay can be called real.
+    return True, "STRUCTURE_VALID_ONLY_NOT_CHAIN_VERIFIED", {"replay_status": "NOT_RUN"}
 
 
 # -------------------------------------------------------------------------
@@ -285,7 +302,7 @@ def validate_sampling_log_schema(entry: Dict[str, Any]) -> Tuple[bool, List[str]
         if f_name not in entry:
             issues.append(f"missing:{f_name}")
 
-    if entry.get("status_label") not in ("READY_FOR_SAMPLE", "SYNTHETIC_UNIT_TEST", "VERIFIED_CHAIN_EVENT"):
+    if entry.get("status_label") not in ("READY_FOR_SAMPLE", "SYNTHETIC_UNIT_TEST"):
         issues.append(f"invalid_status_label:{entry.get('status_label')}")
 
     # Causality check: prediction timestamp must be strictly before actual event timestamp

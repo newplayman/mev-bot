@@ -91,12 +91,51 @@ class OracleObservationSnapshot:
     """Oracle state and TWAP curve points."""
     oracle_address: str
     last_obs_timestamp: int
-    price_now: int                  # Price at current block evaluation timestamp
+    price_now: Optional[int]        # Price at current block evaluation timestamp
     price_at_S0_minus_1: Optional[int] = None
     price_at_S0: Optional[int] = None          # Price immediately after window step at S0
-    future_points: List[Tuple[int, int]] = field(default_factory=list) # Additional verified (timestamp, price) points
+    # A future quote is usable only when it is explicitly tied to the fixed
+    # input block and records how the time override was requested.
+    future_points: List["FuturePricePoint"] = field(default_factory=list)
+    input_block_number: Optional[int] = None
+    input_block_hash: Optional[str] = None
+    input_timestamp: Optional[int] = None
     is_reverted: bool = False
     revert_reason: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class FuturePricePoint:
+    timestamp: int
+    price: int
+    input_block_number: int
+    input_block_hash: str
+    input_timestamp: int
+    method: str
+    request_parameters: Dict[str, Any]
+    provenance: str
+
+    def is_bound_to(self, block_number: int, block_hash: str, input_timestamp: int) -> bool:
+        return (
+            type(self.timestamp) is int
+            and type(self.price) is int and self.price > 0
+            and type(self.input_block_number) is int
+            and self.input_block_number == block_number
+            and isinstance(self.input_block_hash, str)
+            and self.input_block_hash.lower() == block_hash.lower()
+            and type(self.input_timestamp) is int
+            and self.input_timestamp == input_timestamp
+            and self.method == "eth_call_block_time_override"
+            and isinstance(self.request_parameters, dict)
+            and type(self.request_parameters.get("block_number")) is int
+            and self.request_parameters.get("block_number") == block_number
+            and isinstance(self.request_parameters.get("block_hash"), str)
+            and self.request_parameters.get("block_hash").lower() == block_hash.lower()
+            and type(self.request_parameters.get("time")) is int
+            and self.request_parameters.get("time") == self.timestamp
+            and isinstance(self.provenance, str)
+            and bool(self.provenance.strip())
+        )
 
 
 def accrue_morpho(market: MarketSnapshot, rate_per_sec_wad: int, to_timestamp: int) -> MarketSnapshot:
@@ -136,7 +175,7 @@ def accrue_morpho(market: MarketSnapshot, rate_per_sec_wad: int, to_timestamp: i
 
 
 class OraclePriceTrajectory:
-    """Piecewise-linear TWAP price curve constructed strictly from verified observation points.
+    """Piecewise-linear TWAP price curve constructed from the supplied observation points.
     Matches t8_shadow.py / t8_q2b_rev.py TWAP interpolation.
     NEVER FABRICATES UNVERIFIED LINEAR DRIFT (-0.000005) OR CONSTANT DECLINE SLOPES.
     """
@@ -148,23 +187,23 @@ class OraclePriceTrajectory:
         price_now: Optional[int],
         price_S0_m1: Optional[int] = None,
         price_S0: Optional[int] = None,
-        additional_points: Optional[List[Tuple[int, int]]] = None,
+        additional_points: Optional[List[FuturePricePoint]] = None,
     ):
         self.t0 = t0
         self.S0 = S0
-        self.is_valid = (price_now is not None and price_now > 0)
+        self.is_valid = (type(price_now) is int and price_now > 0)
         
         pts: List[Tuple[int, int]] = []
         if self.is_valid:
             pts.append((t0, price_now))
-            if price_S0_m1 is not None and S0 - 1 > t0:
+            if type(price_S0_m1) is int and price_S0_m1 > 0 and S0 - 1 > t0:
                 pts.append((S0 - 1, price_S0_m1))
-            if price_S0 is not None and S0 >= t0:
+            if type(price_S0) is int and price_S0 > 0 and S0 >= t0:
                 pts.append((S0, price_S0))
             if additional_points:
-                for pt_t, pt_p in additional_points:
-                    if pt_t > t0 and pt_p is not None and pt_p > 0:
-                        pts.append((pt_t, pt_p))
+                for point in additional_points:
+                    if isinstance(point, FuturePricePoint) and point.timestamp > t0 and point.price > 0:
+                        pts.append((point.timestamp, point.price))
         
         # Sort points by timestamp and eliminate duplicates
         sorted_dict = dict(sorted(pts, key=lambda x: x[0]))
@@ -172,7 +211,7 @@ class OraclePriceTrajectory:
 
     def price_at(self, t: int) -> Optional[int]:
         """Evaluate TWAP price at second t using observation piecewise linear interpolation.
-        If t is beyond the last verified observation point, returns the last verified boundary price.
+        If t is beyond the last sampled observation point, returns None (unknown).
         If oracle was reverted, returns None.
         """
         if not self.is_valid or not self.curve:
@@ -190,8 +229,7 @@ class OraclePriceTrajectory:
                     return pa
                 return pa + (pb - pa) * (t - ta) // (tb - ta)
 
-        # Beyond last verified point: boundary holding, strictly no made-up negative drift slope
-        return self.curve[-1][1]
+        return None
 
 
 @dataclass
@@ -302,7 +340,7 @@ def predict_position(
     ]
 
     # Handle Oracle Revert safeguard
-    if oracle.is_reverted or oracle.price_now <= 0:
+    if oracle.is_reverted or type(oracle.price_now) is not int or oracle.price_now <= 0:
         return PositionPrediction(
             market=market.market_id,
             borrower=position.user,
@@ -325,6 +363,8 @@ def predict_position(
                 "repay_assets_raw": 0,
                 "loan_asset": market.loan_token,
                 "collateral_asset": market.collateral_token,
+                "repay_assets_unit": "loan_token_base_units",
+                "seize_assets_unit": "collateral_token_base_units",
             },
             oracle_state={
                 "oracle_revert": True,
@@ -348,10 +388,14 @@ def predict_position(
     debt_usd = round(d_now / 1e6, 2)
     col_usd_now = round(((position.collateral * oracle.price_now // 10 ** 36)) / 1e6, 2)
 
-    # Calculate seizable and repay amounts in true assets
-    # Morpho Blue liquidation incentive factor (LIF) on wsNET LLTV=0.625 is 1 / (1 - 0.625 * (1 - 0.625) / ...) = ~1.1268
-    # max_seizable = min(collateral, (debt * 1e36 // price) * lif)
-    seize_assets_raw = min(position.collateral, (d_now * 10 ** 36 // oracle.price_now) * 11268 // 10000)
+    # Morpho Blue liquidation incentive factor: min(1/(1-CURSOR*(1-LLTV)), MAX_LIF).
+    # These are protocol constants; the result is calculated from this market's LLTV.
+    liquidation_cursor_wad = 300_000_000_000_000_000
+    max_lif_wad = 1_150_000_000_000_000_000
+    lif_denominator = WAD - w_mul_down(liquidation_cursor_wad, WAD - market.lltv)
+    lif_wad = min((WAD * WAD) // lif_denominator, max_lif_wad) if lif_denominator > 0 else max_lif_wad
+    # repay_assets_raw is the full current debt in loan-token base units; no pool-depth cap is assumed.
+    seize_assets_raw = min(position.collateral, (d_now * 10 ** 36 // oracle.price_now) * lif_wad // WAD)
     repay_assets_raw = d_now
 
     # Case 1: Already liquidatable at eval_timestamp
@@ -382,7 +426,10 @@ def predict_position(
                 "repay_assets_raw": repay_assets_raw,
                 "loan_asset": market.loan_token,
                 "collateral_asset": market.collateral_token,
-                "recommended_repay_assets": repay_assets_raw,
+                "liquidation_incentive_factor_wad": lif_wad,
+                "liquidation_incentive_factor_source": "Morpho.sol:384-387; ConstantsLib CURSOR=0.3e18, MAX_LIF=1.15e18",
+                "repay_assets_unit": "loan_token_base_units",
+                "seize_assets_unit": "collateral_token_base_units",
             },
             oracle_state={
                 "oracle_revert": False,
@@ -399,94 +446,96 @@ def predict_position(
         )
 
     # Trajectory forecasting strictly from observation points
+    invalid_future_points = any(
+        not isinstance(point, FuturePricePoint)
+        or not point.is_bound_to(eval_block_number, eval_block_hash, eval_timestamp)
+        for point in oracle.future_points
+    )
+    snapshot_bound = (
+        type(oracle.input_block_number) is int
+        and oracle.input_block_number == eval_block_number
+        and isinstance(oracle.input_block_hash, str)
+        and oracle.input_block_hash.lower() == eval_block_hash.lower()
+        and oracle.input_timestamp == eval_timestamp
+    )
+    if oracle.future_points and not snapshot_bound:
+        invalid_future_points = True
+    accepted_future_points = [
+        point for point in oracle.future_points
+        if snapshot_bound and isinstance(point, FuturePricePoint)
+        and point.is_bound_to(eval_block_number, eval_block_hash, eval_timestamp)
+    ]
+    required_point_cutoff = None
+    if eval_timestamp < S0:
+        if type(oracle.price_at_S0_minus_1) is not int or oracle.price_at_S0_minus_1 <= 0:
+            required_point_cutoff = S0 - 1
+        elif type(oracle.price_at_S0) is not int or oracle.price_at_S0 <= 0:
+            required_point_cutoff = S0
+    if required_point_cutoff is not None:
+        if any(point.timestamp >= required_point_cutoff for point in accepted_future_points):
+            invalid_future_points = True
+        accepted_future_points = [point for point in accepted_future_points if point.timestamp < required_point_cutoff]
+    price_s0_m1 = oracle.price_at_S0_minus_1
+    price_s0 = oracle.price_at_S0
+    if eval_timestamp < S0 and (type(price_s0_m1) is not int or price_s0_m1 <= 0):
+        price_s0 = None
     trajectory = OraclePriceTrajectory(
         t0=eval_timestamp,
         S0=S0,
         price_now=oracle.price_now,
-        price_S0_m1=oracle.price_at_S0_minus_1,
-        price_S0=oracle.price_at_S0,
-        additional_points=oracle.future_points,
+        price_S0_m1=price_s0_m1,
+        price_S0=price_s0,
+        additional_points=accepted_future_points,
     )
 
-    def is_liq_at(t: int) -> Tuple[bool, Optional[int]]:
+    def is_liq_at(t: int) -> Tuple[Optional[bool], Optional[int]]:
         m_t = accrue_morpho(market, market.borrow_rate_per_sec, t)
         d_t = debt(position.borrow_shares, m_t.total_borrow_assets, m_t.total_borrow_shares)
         p_t = trajectory.price_at(t)
         if p_t is None:
-            return False, None
+            return None, None
         mb_t = max_borrow(position.collateral, p_t, market.lltv)
         return (d_t > mb_t), p_t
 
-    # Trigger evaluation
+    # Search only the observed curve domain. A missing future quote cannot be
+    # converted into a frozen-price prediction or a safe-in-horizon claim.
     T_star = None
-    trigger_kind = "safe_in_horizon"
+    trigger_kind = "NO_PREDICTION"
     uncertainty_s: Optional[int] = None
-
-    # Step 1: Check prior to S0 step (interest tick under pre-step price)
-    liq_s0_m1, p_s0_m1 = is_liq_at(S0 - 1) if eval_timestamp < S0 - 1 else (False, None)
-    if eval_timestamp < S0 - 1 and liq_s0_m1:
-        lo = eval_timestamp
-        hi = S0 - 1
-        while hi - lo > 1:
-            mid = (lo + hi) // 2
-            is_l, _ = is_liq_at(mid)
-            if is_l:
-                hi = mid
-            else:
-                lo = mid
-        T_star = hi
-        trigger_kind = "interest_tick"
-        uncertainty_s = 1
-
-    # Step 2: Check precisely at discrete step S0
-    elif eval_timestamp <= S0:
-        liq_s0, _ = is_liq_at(S0)
-        if liq_s0:
-            T_star = S0
-            trigger_kind = "oracle_step_S0"
-            uncertainty_s = 0
-        else:
-            # Check horizon end
-            horizon_end = eval_timestamp + horizon_seconds
-            liq_end, _ = is_liq_at(horizon_end)
-            if liq_end:
-                lo = S0
-                hi = horizon_end
-                while hi - lo > 1:
-                    mid = (lo + hi) // 2
-                    is_l, _ = is_liq_at(mid)
-                    if is_l:
-                        hi = mid
-                    else:
-                        lo = mid
-                T_star = hi
-                trigger_kind = "interest_tick"
-                uncertainty_s = 2
-            else:
-                T_star = None
-                trigger_kind = "safe_in_horizon"
-                uncertainty_s = None
-    else:
-        # Already past S0
-        horizon_end = eval_timestamp + horizon_seconds
-        liq_end, _ = is_liq_at(horizon_end)
-        if liq_end:
-            lo = eval_timestamp
-            hi = horizon_end
+    requested_end = eval_timestamp + max(0, horizon_seconds)
+    curve_end = trajectory.curve[-1][0] if trajectory.curve else eval_timestamp
+    search_end = min(requested_end, curve_end)
+    scan_points = {t for t, _ in trajectory.curve if eval_timestamp < t <= search_end}
+    scan_points = sorted(scan_points)
+    previous_t = eval_timestamp
+    incomplete = invalid_future_points
+    for point_t in scan_points:
+        point_liq, _ = is_liq_at(point_t)
+        if point_liq is None:
+            incomplete = True
+            break
+        if point_liq:
+            lo, hi = previous_t, point_t
             while hi - lo > 1:
                 mid = (lo + hi) // 2
-                is_l, _ = is_liq_at(mid)
-                if is_l:
+                mid_liq, _ = is_liq_at(mid)
+                if mid_liq is None:
+                    incomplete = True
+                    break
+                if mid_liq:
                     hi = mid
                 else:
                     lo = mid
-            T_star = hi
-            trigger_kind = "interest_tick"
-            uncertainty_s = 2
-        else:
-            T_star = None
-            trigger_kind = "safe_in_horizon"
-            uncertainty_s = None
+            if not incomplete:
+                T_star = hi
+                trigger_kind = "oracle_step_S0" if hi == S0 else "interest_tick"
+                uncertainty_s = 0 if hi == S0 else 1
+            break
+        previous_t = point_t
+
+    horizon_covered = search_end >= requested_end and (requested_end == eval_timestamp or requested_end <= curve_end)
+    if T_star is None:
+        trigger_kind = "safe_in_horizon" if horizon_covered and not incomplete else "NO_PREDICTION"
 
     time_to_liq = (T_star - eval_timestamp) if T_star is not None else None
 
@@ -525,18 +574,27 @@ def predict_position(
             "repay_assets_raw": repay_assets_raw,
             "loan_asset": market.loan_token,
             "collateral_asset": market.collateral_token,
-            "recommended_repay_assets": repay_assets_raw,
+            "liquidation_incentive_factor_wad": lif_wad,
+            "liquidation_incentive_factor_source": "Morpho.sol:384-387; ConstantsLib CURSOR=0.3e18, MAX_LIF=1.15e18",
+            "repay_assets_unit": "loan_token_base_units",
+            "seize_assets_unit": "collateral_token_base_units",
         },
         oracle_state={
             "oracle_revert": False,
             "price_now": oracle.price_now,
             "price_at_S0": oracle.price_at_S0,
             "stale_oracle": S0 <= eval_timestamp,
+            "input_snapshot": {
+                "block_number": oracle.input_block_number,
+                "block_hash": oracle.input_block_hash,
+                "timestamp": oracle.input_timestamp,
+            },
+            "future_point_audit": [asdict(point) for point in accepted_future_points],
         },
         uncertainty={
             "uncertainty_seconds": uncertainty_s,
             "confidence_level": confidence,
-            "risk_factors": ["TWAP_OBSERVATION_STABILITY"] if trigger_kind == "interest_tick" else [],
+            "risk_factors": (["TWAP_OBSERVATION_STABILITY"] if trigger_kind == "interest_tick" else []) + (["ORACLE_POINT_UNAVAILABLE_OR_UNBOUND"] if incomplete or not horizon_covered else []),
         },
         assumptions=assumptions,
     )
