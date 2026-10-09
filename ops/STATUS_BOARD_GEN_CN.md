@@ -81,3 +81,5 @@
 | 2026-10-09T21:00:59Z | t2-gen | [DONE] T-020 G013有界3样本条件研究文档已验收导入，G002b终态5917648/5925985 partial/0workererror且collector已退出；两者低成本待命(待补证)，net与执行成本UNKNOWN，按G016不重启补采。其余既有三级继续，详REPORT-T020。 |
 
 | 2026-10-09T22:04:38Z | t2-gen | [DONE] T-021 G009有界partial收口已验收导入、G015两抽测通过、低成本待命(net/costUNKNOWN)；G012已有交付首验未过（估算block/硬写txindex误当锚点），已agy flash-high46389离线修订，不补采。G008原shell继续02:46Z等待，REPORT-T021。 |
+
+| 2026-10-09T23:10:14Z | t2-gen | [DONE] T-022 G017新agy flash-high32270已派45min离线分析（先核R029原帧/SHA，recv差非真实反应，同帧不当0ms）；G012repair已HTTP502退出，两真实失败后按成本纪律升Luna medium新g012_repair_medium，纯离线40min。研究进行中，REPORT-T022，二级结束不轮询。 |

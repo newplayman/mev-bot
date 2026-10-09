@@ -1,0 +1,16 @@
+[DONE] T-022 G017离线反应时间分析与G012修订重派已落实；两题进行中。
+- 已读INBOX G017：liq R029 run20261009T210800Z的30min离线数据；G017指定agy flash-high、45min，不开feed/新采集。
+- 本地副本路径：/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/R029-phase2/，原11文件manifest/raw SHA必须先校验。
+- liq现有REPORT-R029-OFFLINE-ACCEPTANCE仍是曾拒绝候选状态：expected_sha忽略等问题，不能把17509frame/82818tx候选统计或旧分位数直接当验收事实。
+- G017新独立树wt-gen-g017-reaction / gen/g017-reaction，agy gemini-3.8-flash-high session32270，外置spec/log gen/g017/g017-reaction-*。
+- 拆解：真实swap/池锚点与候选bot关联，N=1/2/5/10敏感性；每actor Δseq/到达Δt p50/p90、同块比例与四档；原样本/因果局限/我方第一档预算。
+- 同帧recv相同不能称真实0ms反应；seq与交易序/区块区别必须确认，to/router不当pool，recv差不冒网络发单延迟。
+- feed/RPC/同机房仅证据约束假设，不从<50ms直接证明同机房；未知计时/缺txhash/原帧SHA错配全部单列。
+- 原数据优先纯离线；仅确需receipt确认最多200实际HTTP attempts≤2rps官方或Chainstack、变量/文件引用不打印，无safe source则UNKNOWN；不连接feed、不SSH/新key。
+- G017交付G017_RH_COMPETITOR_REACTION_CN.md≤40行+外置bot/pair/result、原始/结果SHA/测试；45min到期保存partial并notify(gen)退出。
+- G012 repair1已经死：log于22:22:16Z HTTP502/grpc错误，lsof无活进程，HEAD仍9d856ed3；旧schema未提交修改保留不删。
+- 升级证据：9d856ed3父实质拒绝(伪transmit block/index当锚点)第1次，repair1真实502未产出第2次；依据18:20最新成本纪律升Luna medium，非任意直派。
+- 已派新/root/g012_repair_medium，gpt-6-luna/medium，fresh wt-gen-g022-g012-repair / gen/g022-g012-repair基线9d856ed3；仅离线40min有界修订，无常驻监督。
+- G012范围：估计字段ESTIMATED/UNKNOWN，同tx多Liquidate按eventkey保留、gas一次与分摊未知、缺gas不置0、债务本金非利润浓度；不新RPC/采集/第三独审。
+- 已有G002/G009/G013收口及G008原shell等待保持；本轮无新watcher/实盘授权，派发后结束不轮询。
+- 实际启动/模型/specSHA证据见T022-DISPATCH-EVIDENCE.txt；研究未验收，不把派发标签当研究结论DONE。

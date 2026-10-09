@@ -106,3 +106,10 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-09T21:00:59Z T-020：G0136a258b57有界3样本/条件倒计时验收，2父抽测passed，主仓文档限定了激励估计/执行成本/滑点不能保证利润；三档低成本待命(待补证)。G002b终态5917648/5925985 partial、summary一致、0workererror、PID75428/83348均结束；按G016接受部分收口低成本待命，不自动再采集，net/设施/覆盖比UNKNOWN。见REPORT-T020。
 
 2026-10-09T22:04:38Z T-021：G009/G015191483a9有界收口接受（Sonic READY；Hyper100%区间并集但旧failed审计NOT_READY；Monad58.72%partial），三档低成本待命、net/执行costUNKNOWN。G0129d856ed3首验未过，collector伪transmit_index0/10与估算block不能当锚点→agy gemini-3.8-flash-high离线repair1 session46389，gen/g018/g012-account-repair1-*，40min不新RPC/采集。G00849838+原shell63327继续，结束本轮。
+
+2026-10-09T23:10:14Z T-022最新并行：
+
+| 任务 | 状态 | 执行器/档位与依据 | 工作树/日志 | 截止与通知 |
+|---|---|---|---|---|
+| G017竞争反应 | 已派进行中 | agy gemini-3.8-flash-high（用户指定，离线解码/会计） | wt-gen-g017-reaction / gen/g017-reaction；32270；gen/g017/g017-reaction-agy.log | 45min实际启动起计；完成notify(gen)，不模型监督 |
+| G012修订升级 | 已派进行中 | gpt-6-luna medium（新成本纪律两败：9d856ed3实质验收拒绝+repair1 22:22 HTTP502，log gen/g018/g012-account-repair1-agy.log） | fresh wt-gen-g022-g012-repair / gen/g022-g012-repair；/root/g012_repair_medium | 离线40min有界；保留旧schema dirty，不新增RPC/采集，完成notify |
