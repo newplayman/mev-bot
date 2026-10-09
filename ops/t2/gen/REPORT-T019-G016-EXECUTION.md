@@ -1,0 +1,14 @@
+[DONE] T-019 G016裁决已执行：停止watcher开发，改直接shell与有界离线会计。
+- 已读INBOX G016；d04a2873分歧按一级裁决不再修，旧待批开发事项关闭，不开第三轮独审。
+- 一条shell实际确认G009总控50954/Monad50957退出，三链window.json和manifest.jsonl存在且非空。
+- G009 gzip raw文件存在：Sonic382、Hyper5279、Monad10084；文件数只是存在证据，不证明完整覆盖/成功请求数。
+- 已有agy flash-high session50030正在做G015修订+G009最终收口，复用此已派任务避免重复；纯离线，不补Hyper缺口、不扩采集。
+- G016最新控制要求写在外置gen/g018/G016-CONTROL_CN.md；G009缺口写覆盖不全，net/cost/三档必须按事实。
+- G008原82475 watcher已ps核实完整脚本路径后SIGTERM，只停本任务watcher；collector49838保持。
+- 已启动一行shell until ! kill -0 49838; sleep60; done 后绝对t2-notify，T2_NAME=gen，session63327；无新代码、无模型监督。
+- G002b部分收口三档低成本待命，一级已接受；原collector75428与22Z截止未改，不再追加watcher开发。
+- G012离线会计agy flash-high session55664照常推进，已结束616tx partial的net/时延/浓度按raw核验，不虚称全覆盖。
+- G013最终同交付收尾已派agy flash-high session25470，wt-gen-g014-g013；不追加独立审轮次，不新增RPC/脚本watcher。
+- G013收尾修旧绝对通过线、319h属于14d内、两factory无pool不能推全DEX零深度，并补条件越线/可清算gross或明确UNKNOWN。
+- G013 spec/log=gen/g018/g013-final-*；40min有界，完成notify(gen)后退出。
+- 本轮未声称G009最终离线分析或G012/G013验收已完成；三级通知到达直接验收，本轮结束不轮询。
