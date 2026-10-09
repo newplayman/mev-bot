@@ -1,19 +1,14 @@
-[REPORT_META] Task=R-G06 Model=gemini-3.8-flash-medium Branch=gen/rg06-endpoints CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg06
-[AUTH_SCOPE] TargetEndpoints=https://rpc.nodeflare.app/robinhood/public,https://lb.routeme.sh/rpc/evm/4663 ExpectedChainId=0x1237(4663) FrozenWindow=78181879..84107863
-[PACING_POLICY] Pacer=EndpointPacer SharedDB=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rpc_pool/pacing.db HardCap=5.0rps RateLimit=2.0rps Timeout=10.0s Retries=0
-[ANTI_FRAUD_RULE] 1.无预设写死结论句(变量拼装可翻转); 2.无主观形容词(紧跟实测差值); 3.退化样本(n=0)显式标DEGENERATE排除出总判
-[TIME_START_UTC] 2026-10-09T14:21:16.107862Z
-[TIME_END_UTC] 2026-10-09T14:21:34.425816Z
-[DATA_TABLE_HEADER] | alias | chain | head | call | archive | log | span | rtt | rawSHA | 状态/失败原因 |
-[DATA_TABLE_ROW_1] | rh_nodeflare | 失败(None) | 未测 | 未测 | 未测 | 未测 | 0 | 无法折算(超时) | 93260ba2c96869d99ffd1305a691960a61d9440137eacda9628c747b91087777 | REJECTED: URLError (SSL handshake timed out 15292ms) |
-[DATA_TABLE_ROW_2] | rh_routeme | 失败(None) | 未测 | 未测 | 未测 | 未测 | 0 | 3021ms | f5d8b1084c5531833672a397b604f01d67cd443ef25b42aa4cf2ea655e1e9933 | REJECTED: HTTP 429 (-32029 public rate limit exceeded sign-up required) |
-[DEGENERATE_AUDIT] nodeflare_head_archive_log=DEGENERATE(n=0,chain_failed); routeme_head_archive_log=DEGENERATE(n=0,chain_failed); 均排除出总判
-[POOL_PATCH_ACTION] 更新 tools/onchain_research/rh_rpc_pool.json: 拒绝候选追加上述2端点; 现有Tier0(5端点)/Tier2(Alchemy)配置与cap/rps完全未变
-[TEST_SUITE_1] tests/test_gen_rg06_probe.py (4 passed): test_chain_id_mismatch_halts_immediately, test_zero_hex_and_empty_not_assigned_archive_or_logs, test_pool_json_patching_preserves_existing_endpoints, test_anti_fraud_rules_and_reversibility
-[TEST_SUITE_2] tests/test_gen_rh_rpc_pool.py (28 passed): Regression verified, 0 broken
-[RAW_PATHS] Summary=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rg06/rg06_probe_summary.json (SHA256: 0b95816d0642f9cae1091490393d88d44095ae28bc79a67ef02830a433dc0719)
-[RAW_PATHS] Nodeflare=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rg06/probe_raw_rh_nodeflare.json
-[RAW_PATHS] Routeme=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/rg06/probe_raw_rh_routeme.json
-[SAFE_AUDIT] 无删改非许可文件目录, 无交易/私钥/资金, 未读取Alchemy凭据, 未启停G001/G002b进程
-[GIT_STATUS] Clean working tree upon commit, no uncommitted files
-[COMMIT_SHA] PENDING_COMMIT
+[DONE] R-G06 候选端点离线校对审计完成；修正拒绝原因与延迟对账，不改既有池配置
+- 任务范围与授权：CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-rg06，分支 gen/rg06-endpoints；无新增RPC，保留原raw不改。
+- 代码提交SHA：d7c96123fa3f5218571901a39543e951f0588571 (已固化提交，不填将来commitSHA)。
+- 真实请求核对：nodeflare与routeme各自仅发1次eth_chainId(共2次)，无后续head/call/logs请求外溢；其余cap全为UNKNOWN/未测(n=0退化)。
+- 可用性与拒绝原因判定：本次实测没有合格端点，但因限流与握手超时不可永久证伪可用性；未观察到chainId严禁标CHAIN_ID_MISMATCH。
+- 拒绝原因修正：nodeflare修正为"Query failed: timeout (SSL handshake timed out)"；routeme修正为"HTTP 429 Too Many Requests (public rate limit exceeded)"。
+- 延迟与响应体校对：routeme真实telemetry延迟为488ms(纠正原3021ms笔误)，响应体198B；nodeflare延迟10020ms(握手超时，0B无响应体)。
+- SHA对象严格区分：
+  * 原文件完整bytes SHA256: probe_raw_rh_nodeflare.json=93260ba2c96869d99ffd1305a691960a61d9440137eacda9628c747b91087777; probe_raw_rh_routeme.json=f5d8b1084c5531833672a397b604f01d67cd443ef25b42aa4cf2ea655e1e9933; rg06_probe_summary.json=0b95816d0642f9cae1091490393d88d44095ae28bc79a67ef02830a433dc0719
+  * HTTP响应体bytes SHA256: nodeflare=无(None); routeme=9926889e7012d39c9313b7f767f6d45deb0bb1f4e8728b90a7b0d050b03b4c15
+  * raw自引用内嵌哈希: 仅为序列化中间字段(c96211f2...与6a33fb2a...)，非文件完整bytes SHA
+- 既有池保护：tools/onchain_research/rh_rpc_pool.json 中 Tier 0 五端点与 Tier 2 Alchemy 的 priority/cap/rps 完全零改动。
+- 离线测试验证：pytest tests/test_gen_rg06_probe.py tests/test_gen_rh_rpc_pool.py (34 passed in 19s)，涵盖原始telemetry对账与无误标mismatch验证。
+- 审计合规：未启停G001/G002b，无交易/私钥/签名/资金，无外网额外探测，工作树状态干净。

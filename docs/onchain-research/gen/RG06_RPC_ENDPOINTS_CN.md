@@ -1,34 +1,33 @@
-# Robinhood Chain (4663) RPC 端点实测评估报告 (R-G06)
+# Robinhood Chain (4663) RPC 端点实测评估报告 (R-G06 离线审计与校对修订)
 
 ## 1. 任务背景与授权
-依据 R-G06 用户授权，对两个新增候选免费公有 HTTP RPC 端点执行只读能力实测与配置归档：
+依据 R-G06 授权，对两个新增候选免费公有 HTTP RPC 端点执行只读能力实测数据对账与配置归档：
 1. `rh_nodeflare`: `https://rpc.nodeflare.app/robinhood/public`
 2. `rh_routeme`: `https://lb.routeme.sh/rpc/evm/4663`
+对应代码与离线校验实现已提交至代码 commit: `d7c96123fa3f5218571901a39543e951f0588571`。
 
 ## 2. 评测标准与硬性约束
-- **chainId 验证**：严格期望 `0x1237` (4663)。不符或查询失败立即拒绝并终止后续请求。
-- **状态验证**：
-  - `head_state`：`eth_blockNumber` 成功返回正整数块高。
-  - `eth_call`：WETH (`0x0bd7d308f8e1639fab988df18a8011f41eacad73`) `name()` (`0x06fdde03`) 返回有效 ABI 字符串 "WETH"；空 "0x" 判定为失败。
-  - `archive_state`：在历史高度 83,000,000 (`0x4f26ca0`) 实测 `eth_getCode` 与 `eth_call` 均成功返回有效非空字节码与 ABI 字符串。
-- **日志验证 (`eth_getLogs`)**：
-  - 冻结窗 `78181879..84107863` 内部已知非空 100 block 窗口（基准 84,000,000）。
-  - 标准 Transfer topic (`0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef`)，无 address 过滤 (`addressless=True`)。
-  - 阶梯跨度：100 -> 500 -> 1000 -> 5000，首次 range fail 立即终止。
-- **并发与安全**：接入共享 SQLite Pacer (`pacing.db`)，每端点硬上限 2.0 rps，429 指数退避，零重试，超时 10s。
+- **chainId 验证**：严格期望 `0x1237` (4663)。未返回有效 chainId 或查询失败立即阻断，不发出后续请求。
+- **状态与日志能力**：首步失败端点后续能力（head_state / archive_state / eth_call / eth_getLogs）样本量为 0，属于 UNKNOWN / 未测状态；UNKNOWN 不当作 0，亦不永久证伪可用性。
+- **拒绝原因界定**：未观察到 chainId（因网络握手超时或 HTTP 429）严格归因于查询失败/超时或限流，禁止标注为 `CHAIN_ID_MISMATCH`。
 
-## 3. 实测数据与结果矩阵
+## 3. 实测数据与原始 Telemetry 校对矩阵
 
-| Alias | URL | chainId | head | eth_call | archive | logs | span | median RTT | 裁决状态 | 失败原因 / 观测详情 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `rh_nodeflare` | `https://rpc.nodeflare.app/robinhood/public` | 失败 (None) | 未测 | 未测 | 未测 | 未测 | 0 | 无法折算 (超时) | **REJECTED** | `URLError: SSL handshake timed out (15.29s)` |
-| `rh_routeme` | `https://lb.routeme.sh/rpc/evm/4663` | 失败 (None) | 未测 | 未测 | 未测 | 未测 | 0 | 3021 ms | **REJECTED** | `HTTP 429: code -32029 (public rate limit exceeded — sign up required)` |
+| Alias | URL | chainId | head | call | archive | logs | span | 真实 RTT | HTTP 响应体 bytes SHA256 | 磁盘文件完整 bytes SHA256 | 裁决状态 | 拒绝原因 / 原始 Telemetry 详情 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rh_nodeflare` | `https://rpc.nodeflare.app/robinhood/public` | 未返回 (None) | 未测 | 未测 | 未测 | 未测 | 0 | 10020ms (超时) | 无 (None, 0B) | `93260ba2c96869d99ffd1305a691960a61d9440137eacda9628c747b91087777` | **REJECTED** | Query failed: timeout (SSL handshake timed out) |
+| `rh_routeme` | `https://lb.routeme.sh/rpc/evm/4663` | 未返回 (None) | 未测 | 未测 | 未测 | 未测 | 0 | 488ms | `9926889e7012d39c9313b7f767f6d45deb0bb1f4e8728b90a7b0d050b03b4c15` (198B) | `f5d8b1084c5531833672a397b604f01d67cd443ef25b42aa4cf2ea655e1e9933` | **REJECTED** | HTTP 429 Too Many Requests (public rate limit exceeded) |
 
-## 4. 判据退化与反造假分析
-1. **反粉饰结论**：实测显示两个候选端点在第一步 `eth_chainId` 探测中即失败（分别由于 SSL 握手超时与公网未授权 429 拦截）。结论为全负，不予并入 Tier 0 生产/研究池。
-2. **零请求外溢**：严格遵守 chainId 失败阻断原则，两个端点各发起且仅发起 1 次 HTTP 请求即终止，无任何无效流量外溢。
-3. **退化标记 (DEGENERATE)**：由于首步 chainId 失败，后续 head/call/code/logs 样本量为 0，各档 n=0 自动标记退化排除，不以推测性数据混入决策。
+## 4. SHA 对象与 Telemetry 明确区分
+1. **原文件整个 bytes SHA256**：
+   - `probe_raw_rh_nodeflare.json`: `93260ba2c96869d99ffd1305a691960a61d9440137eacda9628c747b91087777`
+   - `probe_raw_rh_routeme.json`: `f5d8b1084c5531833672a397b604f01d67cd443ef25b42aa4cf2ea655e1e9933`
+   - `rg06_probe_summary.json`: `0b95816d0642f9cae1091490393d88d44095ae28bc79a67ef02830a433dc0719`
+2. **HTTP 响应体 response bytes SHA256**：
+   - nodeflare 无响应体；routeme 为 198 字节错误响应体之 SHA256 (`9926889e...`)。
+3. **自引用内嵌哈希**：原始 JSON 内部 `raw_file_sha256` 字段为写盘时生成的内部内嵌值（分别为 `c96211f2...` 和 `6a33fb2a...`），绝不代表文件最终完整 bytes SHA。
 
-## 5. 配置更新
-- 依据探测结果，已将 `rh_nodeflare` 与 `rh_routeme` 追加写入 `tools/onchain_research/rh_rpc_pool.json` 的 `rejected_candidates` 列表中。
-- 现有 Tier 0 端点（`rh_pocket`, `rh_drpc`, `rh_official`, `rh_blxr`, `rh_publicnode`）与 Tier 2 Alchemy 配置完全保持不变。
+## 5. 判据退化与反造假分析
+1. **无合格端点但不可永久证伪**：实测显示两个候选端点在公网无鉴权条件下无法直接使用（分别因握手超时与公共配额 429），故不并入 Tier 0 生产池。但其协议本身支持 Robinhood 链，限流或瞬时超时不能永久证伪其可用性。
+2. **真实单次请求与阻断**：两端点实际均且仅执行了 1 次 `eth_chainId` 请求，总请求数为 2。未发生任何 head/call/code/logs 外溢。
+3. **退化样本严格标 DEGENERATE**：n=0 后续能力标退化排除，UNKNOWN 不作 0，绝不捏造反事实探测数据。
