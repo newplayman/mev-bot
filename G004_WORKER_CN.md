@@ -94,3 +94,4 @@ tests/test_gen_g004.py ...                                               [100%]
 - 当前执行分支：`gen/g004-unhealthy`
 - 最终提交 SHA：`c51671ad`（或经 amend 后的最终 HEAD）
 - 状态：干净的工作目录（Clean status），无父分支合入（No parent merge）。
+# 历史三级初稿：已退回，不能作为验收结论；最终报告见 docs/onchain-research/gen/G004_UNHEALTHY_CN.md。
