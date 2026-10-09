@@ -1,0 +1,57 @@
+### 执行与修复报告（G-004 修正案）
+
+在独立工作树 `wt-gen-g004-fix` 与分支 `gen/g004-unhealthy-fix` 上已完成针对驳回提交（`0f1c87eb`）的 5 项核心缺陷修正。本次执行严格遵守安全规范（零签名/发交易/部署/删除文件/Feed连接，公共 RPC 限流 ≤1 rps），产物存储于外部 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/fix1/`，且无后台残留进程。
+
+---
+
+### 5 项核心修复对照
+
+1. **纠正过度断言，明确结论为证据不足（INSUFFICIENT_EVIDENCE）**
+   - **历史 HF 与时长界定**：彻底废除将建仓账龄（如 514.5 天）或上次清算断点（如 14.9 天前）贴签为“持续不健康时长”的做法。单快照 HF<1.0 仅代表快照瞬间状态，历史连续 HF 标定为 **historicalHF unavailable / duration UNKNOWN**。即便是两个采样端点，亦无法证明中间不存在间歇性恢复（intermittent recovery）。
+   - **分母与覆盖率验证**：Morpho 官方 API 目录共 14 条链，T10 批次快照（`2026-10-09 08:34:20 UTC`）实际抓取 13 条链仓位快照（Chain 4217 Tempo 缺失 `pos_4217.json`，实际有效仓位覆盖率为 13/14 = 92.9%），非 API 链（Pharos）标定为 UNKNOWN，杜绝盲目断言“100% 覆盖”。
+
+2. **严格限定 DEX 缺席范围，区分事实与假说**
+   - **精确排查范围**：明确仅对 HyperEVM 上 UniswapV3 工厂（`0x2dc0ec0f0db8baf250ecccf268d7dfbf59346e5e`）针对 AVLT/USDt0 及 AVLT/WHYPE 在 4 档费率（100, 500, 3000, 10000）发起 8 次 `getPool` 调用，全部返回 `0x0`（原始十六进制调用已保存在 `fix1/hyperevm_dex_raw.json`）。该证据仅证明该特定工厂无对应池，不能推广为全生态 DEX 深度为 0 或 100% 滑点。
+   - **合约与预言机局限**：AVLT 合约 `paused() == false` 仅证明 Pausable 标志未激活，不等于可无限制转让；最新一次 `price()` 调用成功返回 `1.094e36` 仅证明当前块未 revert，不能反推历史从未 revert。未经验证的归因一律标注为假说。
+
+3. **剔除臆造费率，建立多情境敏感性矩阵**
+   - **参数假设化**：剔除将申赎费 1%~2% 与资金成本 0.5%~1% 作为客观现实结论的表述，明确标注为假设情境输入，真实费率与报价标记为 **UNKNOWN**。
+   - **消除矛盾与敏感性分析**：解决前次报告声称“侵蚀全部毛利/商业不可行”与单元测试跑出 `+$0.4807` 的自相矛盾。敏感性分析矩阵证明：在低成本情境（费 0.5%，成本 0.2%）下净利为正（+$1.86），中成本情境下为正（+$0.53，测试 +$0.48），高成本情境下为负（-$1.00）。收益正负严格取决于假设条件，在未取得实盘可执行深度报价前不作一刀切否定。分步多笔交易亦不能直接以单池深度推算总变现额。
+
+4. **查验 Morpho Blue 源码坏账核销逻辑，界定名义债务属性**
+   - **协议源码查验**：核验官方核心合约 [`Morpho.sol#L397-L408`](https://raw.githubusercontent.com/morpho-org/morpho-blue/main/src/Morpho.sol)，协议在 `liquidate()` 中确实具备坏账清算机制：当扣划抵押使仓位抵押降为 0 时（`position.collateral == 0`），合约自动将剩余未偿借款转为坏账（`badDebtShares`/`badDebtAssets`）并从市场借贷总量中划销；但若抵押已完全为 0，直接调用 `liquidate` 会因下溢 `collateral -= seizedAssets` 而回滚（需先补入微量抵押品触发核销）。
+   - **名义债务 vs 可变现坏账**：单快照全网 $19.82B 名义债务中，95.96%（$19.02B）集中于 2 个未列入（UNLISTED）市场（Arbitrum K/USDC $14.23B、Ethereum BONDUSD/USR $4.79B）。此系链下索引器根据标价公式算出的名义乘积，在缺乏真实流动性的未列入市场中不能称作现实可实现的坏账。同时已完成稳定币债务与原生 Gas 债务的分开核算（$19.82B 几乎全为稳定币借贷）。
+
+5. **精简报告至 28 行，补齐规范文档与测试验证**
+   - **精简报告**：[`docs/onchain-research/gen/G004_UNHEALTHY_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004-fix/docs/onchain-research/gen/G004_UNHEALTHY_CN.md) 严格缩减至 28 行（≤40 行），判定明确为 **INSUFFICIENT_EVIDENCE**，包含完整地址、证据清单、已知/未知项及下一步最便宜核验建议。
+   - **补齐工作报告**：补齐规范路径 [`docs/onchain-research/gen/G004_WORKER_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004-fix/docs/onchain-research/gen/G004_WORKER_CN.md)（并同步根目录入口文档），包含完整复现命令、测试集、原始路径与 SHA。
+   - **测试验证**：运行 `pytest tests/test_gen_g004.py`，4 项针对性测试全部通过。
+
+---
+
+### 复现命令与验证产物
+
+```bash
+# 1. 运行全链市场覆盖、分母与债务分类扫描
+PYTHONDONTWRITEBYTECODE=1 python3 tools/onchain_research/gen_g004_markets.py
+
+# 2. 运行历史账龄与持续时长区分核验证据
+PYTHONDONTWRITEBYTECODE=1 python3 tools/onchain_research/gen_g004_duration.py
+
+# 3. 运行 HyperEVM 8 次 Uniswap V3 getPool 及代币/预言机状态原始抓取（RPC <=1 rps）
+PYTHONDONTWRITEBYTECODE=1 python3 tools/onchain_research/gen_g004_tokens.py
+
+# 4. 执行清算评估敏感性分析单元测试（4 passed）
+PYTHONDONTWRITEBYTECODE=1 pytest tests/test_gen_g004.py
+```
+
+### 外部数据产物路径
+- `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/fix1/summary_all_chains.json`
+- `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/fix1/duration_evidence.json`
+- `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g004/fix1/hyperevm_dex_raw.json`
+
+### Git 提交信息
+- **分支**：`gen/g004-unhealthy-fix`
+- **提交哈希**：[`8df5094a`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g004-fix)
+- **提交信息**：`fix(research): correct overclaims, scope DEX absence, add sensitivity analysis and verify Morpho bad debt behavior (G-004)`
+- **状态**：Working tree clean，无任何外部或父分支合并，无后台进程。

@@ -1,0 +1,12 @@
+[DONE] G-006 加急首轮独立状态复核完成；完整研究继续。
+- 证据：外置gen/g006/snapshot.json；block26154235，UTC2026-10-09T10:24:35Z，hash0xfaf592450967305d1ac950aa393a4bdd8e3d444c08369ca5f6e20ec6cd2f2103。
+- Luna medium，eth.drpc.org，chain1，same-block Multicall3；二级已抽查summary及原始threshold selector0xd94ad837返回。
+- 0x9F983115741D0F7F2EAE07831415057AD3de34d2：偏离1.5422529%，threshold2%，挑战时间锁7200s。
+- 0xD08d519D6e91575C4e7AE1e49bd54da369521c0e：偏离1.5422529%，threshold2%，挑战时间锁7200s。
+- 0xecE51FE8f29a514441fB5D414faD449482eAA3c1：偏离1.5595778%，threshold5%，挑战时间锁10800s。
+- 三者primary>backup，isChallenged=false，isPrimary=true，isDeviant=false，expires=0，canAcceptChallenge=false。
+- 偏离价格真实；“超过0.5%即可challenge”是实例阈值误读。家族时间锁也非统一57600s。
+- threshold原始返回两例0x470de4df820000、一例0xb1a2bc2ec50000（按1e18比例）。
+- 已同步G001监视器执行器，要求告警包含各实例实际threshold/isDeviant。
+- 市场/备价假设新增清算/历史持续时间/完整流程仍待12:20Z前交付；不据首轮价格宣称有利可图。
+- 只读，无挑战/接受/清算交易或资金动作。无待批事项。

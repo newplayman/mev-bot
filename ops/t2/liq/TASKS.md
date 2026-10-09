@@ -4,10 +4,10 @@
 |---|---|---|---|---|---|
 | L1-01 | Morpho 清算合约、回调、即时解包、V2/V4 卖出、隔离失败与利润保护 | luna-high | 本线 SPEC 明定资金路径由 luna high；须核验 NET 5% 税对实际卖出影响 | liq/l1-contract | R002+virtual shares+V4guard已冻结060d0fd4，12mock通过；独立资金路径review抽2PASS，已合入；T001/contract-REPORT.md |
 | L1-02 | 预测集合、S0/T*、只读日志与历史事件夹具 | agy flash | 有边界的数据脚本，复用 t8_shadow；原始输出必须可抽查 | liq/l1-predict | 两次agy失败后luna-high修复0598df5；父抽2PASS，集成eeaea28已合入151d58d；真实历史预测精度NOT_RUN |
-| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 最终060d 5/5真实回调，父独立核五receipt USDG净增；真实healthy287472gas，Oracle230769，50k目标未达已REPORT-T001-GAS升级，runtime保持 |
+| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 最终060d 5/5真实回调，父独立核五receipt USDG净增；真实healthy287472gas/Oracle230769；R005一级已豁免50k并通过C1 5/5，runtime保持 |
 | L1-04 | 参数化定时器、预算/失败/LIVE_STOP 闸门、零发送路径及首日对账 | luna-medium | 本线 SPEC 的时序/安全闸建议；只接受密钥文件引用，测试仅进程内一次性测试密钥 | liq/l1-timer | 850979基础已合入；C2接线两次验收失败（empty nonce/due后签，78f预算/因果audit）；按协议升级l1_timing_high luna-high，wt-liq-l1-timing-fix |
-| L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | 旧09:18:58真实观察保留但不能C2通过；high修复冻结核验后受控重起有效6h；预计新窗10:00–10:15Z，≥3事件仍UNKNOWN |
-| L1-06 | C3用户部署/充值/启动草稿与零发送计划、真实现金流对账缺口 | luna-high | 资金/放行路径；复用资金审查执行器，禁止解封真钱；并行离线准备 | liq/l1-c3 | 阶段二计划已合cef535a8；阶段三a306离线模块review未通过授权/receipt/池来源与429，l1_contract_review修复中；真实CLI/双路径仍未就绪 |
+| L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | 旧09:18:58真实观察保留但不能C2通过；f09离线clock最终独立3PASS/父2PASS、Ohio32真实clock样本smoke PASS；正在受控重开有效6h（实际UTC待runstart），≥3事件仍UNKNOWN |
+| L1-06 | C3用户部署/充值/启动草稿与零发送计划、真实现金流对账缺口 | luna-high | 资金/放行路径；复用资金审查执行器，禁止解封真钱；并行离线准备 | liq/l1-c3 | operator门85d经独立3/父2PASS合9962817c；12bd CLI初稿待补链钟proof/完整start与Cast parser零发送，BR/pool待证，C3未READY |
 | L2-01 | T9 REAL 白名单、税/陈旧状态排除、已部署合约池型兼容核对 | luna-medium | 路径兼容核实；先读交接与状态板，禁止访问 ~/rh，守卫信息用现有证据 | liq/l2-paths（计划） | 兼容性静态核对完成：l2_compat luna-medium；运行地址/资金可用性UNKNOWN，脚本agy继续 |
 | L2-02 | 独立目录只读报价、心跳、机会消失/被吃归因、限流退避 | agy flash | 有边界的轮询/日志脚本；不签名不广播，与 L1 合计 ≤2 rps，L1 优先 | liq/l2-shadow | 两次agy失败后luna-high最终d2696500；父抽2PASS，已合a01c1a61；Ohio12h正在运行 |
 | L2-03 | Ohio 12h 影子采样及可追溯净利/持续性报告 | agy flash | 仅采样与数据报告；依赖 L2-01/02，远端启动权限先裁决，不作收益外推 | liq/l2-observe（计划） | d2696500已合入a01c1a61；PID3666539在Ohio09:06:30Z启动12h，deadline21:06:30Z；首轮35quote/37RPC/0error/73821B，研究继续 |

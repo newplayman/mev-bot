@@ -1,0 +1,13 @@
+[DONE] G-004 限定快照研究交付并验收；判定证据不足。
+- worker SHA 8df5094a2a3d94614be0a13b989437ccec3020bd存在、git status为空；已合入本线。
+- 二级仅修文档证据边界：3611da7c0474a256b73c931c7d19b6571bb18438；未改变代码/计算。
+- 报告 docs/onchain-research/gen/G004_UNHEALTHY_CN.md（28行）；全清单/调用证据外置gen/g004/fix1。
+- 覆盖仅T10捕获13/14链仓位文件；API名义债务不等于可回收现金，尚未逐市场验证单位/链上金额。
+- continuous HF duration UNKNOWN；账龄和最近清算断点不作为持续不健康证据。
+- AVLT无池结论仅指定V3工厂/两个交易对/4费率；其他DEX深度/真实申赎费用UNKNOWN。
+- 官方Morpho源码坏账分支存在已核实；具体部署/零抵押参数与舍入是否可执行UNKNOWN，不给资金操作建议。
+- 二级实际复跑test_compute_lif与test_evaluate_with_hypothetical_otc_sensitivity：2passed in0.01s。
+- 抽测输出外置gen/g004/fix1/t2_spotcheck.stdout；实际原始hyperevm_dex_raw.json存在并抽查。
+- 费用敏感性为假设场景，真实净收益UNKNOWN；不作路线证伪。
+- 下一便宜测试：历史HF稀疏采样和其他工厂/可执行报价，不能把稀疏点当连续证明。
+- 无待批事项；无交易/新常驻/节点操作；旧root worker稿已标注退回历史记录。

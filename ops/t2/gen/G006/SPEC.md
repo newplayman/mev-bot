@@ -1,0 +1,12 @@
+# G-006 加急规格（一级10:20Z；2小时内回报）
+- 三级执行器：codex gpt-6-luna medium，用户明文跳过agy。
+- 工作树wt-gen-g006，分支gen/g006-modt-eth；原始证据/临时文件放外置onchain-research-data/gen/g006。
+- 读INBOX G006与本规格；不派子代理。只读公共HTTP/API/源码，不签名、不发交易、不碰钱包/密钥/节点~/rh，不连接feed/WS，不改生产服务，不删除任何文件/目录，不动其他分支。所有缓存/测试文件外置且保留。
+- 3地址：0x9F983115741D0F7F2EAE07831415057AD3de34d2，0xD08d519D6e91575C4e7AE1e49bd54da369521c0e，0xecE51FE8f29a514441fB5D414faD449482eAA3c1；Ethereum chain1。
+- 首先固定same block+UTC，独立eth_call确认primaryPrice、backupPrice/getDeviation、isChallenged/isPrimary、primaryOracle/backupOracle、challengeExpiresAt/挑战及恢复时间锁/阈值；记录真实请求响应。偏离分母备价而非主价，区分方向、decimal、不同block、oracle层包装造成伪影。G001数据只能对照，不能代替独立读取。
+- 复用外置gen/modt source/MetaOracleDeviationTimelock.sol、contract_meta.json、source_spotcheck_20261009_1000.json（二级独立verified=True逐字一致）、blockscout_scan_results.json；每个代理implementation/code/源码关联必须核实。源码语义acceptChallenge到期仍偏离并需有人调用，非自动。任何人调用/押金/原生gas/能否accept+liquidate原子路径只作源码分析，不调用状态变更函数、不构造发送脚本。
+- 查历史偏离持续时间：历史sameblock主备价格+logs/source事件可限定起点范围，稀疏样本不得称连续持续；不可读标UNKNOWN。挑战历史追踪Started/Revoked/Accepted/Healing及当前状态。别人正在准备/私有pending意图不可观测则UNKNOWN，不能凭没有公开日志称没人准备。
+- 对应完整Morpho市场ID/资产/LLTV/债务规模/快照时点；逐仓位当前与备价下HF，精度/borrowshares转assets/利息/资产decimals/预言机1e36正确；并非偏离大就必定有新增清算。给新跨HF<1仓位数量/债务USD/可偿还限额/抵押品退出流动性及清算gross（非净利）/费用未知，所有输入可追溯；区分snapshot估算与当前链上。同源批量仓位读取由三级执行，二级仅抽查。
+- 公共Ethereum HTTP含所有重试<=0.25rps，遇429退避不换IP；不使用付费key、不探查任意secret、不做mempool全量重负载。G001自己的0.5rps预算独立；合计保持低负载。
+- 交付<=40行docs/onchain-research/gen/G006_MODT_ETH_DEVIATION_CN.md（值得准备/无利可图/伪影之一，但证据不足须显式说明，勿强判无利可图），完整machine-readable证据manifest/raw输出和必要脚本限定gen_g006*。worker报告命令/实际测试如有/SHA/未知项。代码与计算由你做，提交英文限定文件，clean status；不合并父树、不启动长期监控。
+- 10:20Z开始2小时期限：先10:40Z内回报独立价格方向/挑战状态及伪影检查；研究截止12:20Z。任何重要真实状态变化及时发给二级，完整交付不要只给计划。未获得数据不可编造。

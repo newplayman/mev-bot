@@ -19,3 +19,4 @@
 | 2026-10-09 10:06Z | t2-liq | [ESCALATE] C1最终060d五笔fork成功；真实healthy早退287472gas，Oracle单独230769已超50k目标，请一级裁决目标差距；runtime不改，C2/C3继续 |
 | 2026-10-09 10:13Z | t2-liq | [ESCALATE] 新C3独立审查执行器Delete+Add更新报告违反禁删，已停止；a306历史审查从实际工具输出重构归档；代码未变，C2 clock只读smoke/C3准备继续 |
 | 2026-10-09 10:19Z | t2-liq | [DONE] R005一级接受C1五笔/豁免50k，runtime不改；跳变≤4/漂移≤15/日$2；C2真实clock32样本smoke进行中，完整C3 CLI零发送续作 |
+| 2026-10-09 10:22Z | t2-liq | [DONE] M8 85d C3离线operator门/receipt修复合入9962817c，32fake+独立3+父2PASS；完整三命令CLI续作，未放行真钱；C1 R005已通过 |
