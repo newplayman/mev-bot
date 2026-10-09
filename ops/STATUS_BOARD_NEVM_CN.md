@@ -13,3 +13,4 @@
 | 2026-10-09T19:39:02.210137+00:00 | N007 / N003四链 | [ESCALATE] 第一轮raw抽查完成，四行保守填入；整表四链并行退修，G1–G4待证 | REPORT-T007.md；N007_T2_REVIEW_CN.md；N007/*-STARTED.json |
 | 2026-10-09T19:44:11.015241+00:00 | N007-SEI第二轮 | [DONE] 有限T2c附录验收：6h成功减gas0.12011913USD；严格净利/闸门待证 | REPORT-T008.md；SEI-T2-ROUND2-original.log；源0acafeae |
 | 2026-10-09T19:46:24.393117+00:00 | N007-XRPL第二轮 | [ESCALATE] 三排除金额核实，成交/资产覆盖及价格窗口仍缺口；N003 UNKNOWN | REPORT-T009.md；N007_XRPL_ROUND2_REVIEW_CN.md；源d1176f28 |
+| 2026-10-09T19:50:21.835710+00:00 | N008六链上界优先 | [DONE] 五链agyhigh实跑，STRK脚本接续；XRPL30min一次终裁无复审，结果待通知 | REPORT-T010.md；N008/DISPATCH_PROOF.txt；N003最新上界表 |

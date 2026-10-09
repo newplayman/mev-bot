@@ -1,4 +1,4 @@
-# N-003 六链会计汇总（N007第一轮抽查）
+# N-003 六链汇总（N008上界优先；旧会计另列）
 
 四链各三笔原始数据抽查已执行；汇总有缺陷的字段保留 UNKNOWN。XLM 数值仅覆盖已证单账户子集。尚未完成六链最终验收，G1–G4均待一级裁决。
 
@@ -23,3 +23,18 @@
 SEI第二轮：三样本原receipt与缓存价格逐字段一致，另独立核对48笔T2c候选合计；有限附录已验收，源0acafeae。去最大1笔后成功减gas 0.06447375189 USD；总体日化和闸门仍待证。详 N002_SEI_FINAL_CN.md。
 
 XRPL第二轮：源d1176f28三排除案例原金额通过；整样本零合格/失败成本/定价未通过覆盖验收，保持UNKNOWN。已到两轮独立复审上限，交一级裁决，不派第三轮。详 N007_XRPL_ROUND2_REVIEW_CN.md。
+
+## N008 最新裁决：六链先算正向已定价上界
+
+本节优先于前文精确会计待证及旧G1叙述。只加签名者每笔交易各已定价资产正向净变动，不扣负腿或失败费用；未定价资产按0计并单列。上界<100美元/天按一级裁决关闭（上界判关），≥100才继续精确会计与G2–G4。XRPL一次重算终裁，不再独立复审。该上界限定于采集/定价/抽样框，缺字段和选择偏差另列，不称未来收益预测。
+
+| 链 | 正向已定价样本额USD | 折算USD/天 | 未定价笔数 | 覆盖缺口 | N008状态 |
+|---|---|---|---|---|---|
+| SOL | UNKNOWN | UNKNOWN | UNKNOWN | 待计算 | UPPER_RUNNING |
+| XRPL | UNKNOWN | UNKNOWN | UNKNOWN | 待计算 | UPPER_RUNNING_FINAL_ONCE |
+| SEI | UNKNOWN | UNKNOWN | UNKNOWN | 原生/完整缓存覆盖待列 | UPPER_RUNNING |
+| XLM | UNKNOWN | UNKNOWN | UNKNOWN | 包括赞助成功候选，不能仅3笔子集 | UPPER_RUNNING |
+| SUI | UNKNOWN | UNKNOWN | UNKNOWN | 关闭raw回放覆盖待列 | UPPER_RUNNING |
+| STRK | UNKNOWN | UNKNOWN | UNKNOWN | 原采集完成或原deadline后计算 | SCRIPT_WAITING |
+
+派工规格与真实启动证据：ops/t2/nevm/N008/*-SPEC.md、DISPATCH_PROOF.txt。数字交付后按最新阈值直接登记；不再开启XRPL独立复审。
