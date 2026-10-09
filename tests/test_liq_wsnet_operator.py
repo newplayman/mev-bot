@@ -121,7 +121,7 @@ def test_dispatch_requires_due_and_matches_contract_event_emitter(tmp_path, monk
         wall_time_ns=lambda: clock[0], clock_offset_reader=lambda: 0.0)
     due_at = clock[0] + 25_000_000_000
     attempt = operator.prepare("evt1", {"borrower": BORROWER, "seized_assets": 1,
-                                         "min_profit_usdg": 0}, EOA,
+                                         "min_profit_usdg": 1}, EOA,
                                lambda: _TEST_SIGNER, due_at_ns=due_at)
     assert operator.dispatch(attempt)["status"] == "WAIT_DUE"
     assert rpc.sent == 0
@@ -212,7 +212,7 @@ def test_live_stop_before_and_after_send_is_observed(tmp_path, monkeypatch):
         wall_time_ns=lambda: pre_clock[0], clock_offset_reader=lambda: 0.0)
     now_ns = pre_clock[0] + 25_000_000_000
     prepped = pre_op.prepare("pre", {"borrower": BORROWER, "seized_assets": 1,
-        "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
+        "min_profit_usdg": 1}, EOA, lambda: _TEST_SIGNER, now_ns)
     stop_path.write_text("LIVE_STOP")
     with pytest.raises(Exception, match="LIVE_STOP"):
         pre_op.dispatch(prepped)
@@ -230,7 +230,7 @@ def test_live_stop_before_and_after_send_is_observed(tmp_path, monkeypatch):
         wall_time_ns=lambda: post_clock[0], clock_offset_reader=lambda: 0.0)
     now_ns = post_clock[0] + 25_000_000_000
     prepped = post_op.prepare("post", {"borrower": BORROWER, "seized_assets": 1,
-        "min_profit_usdg": 0}, EOA, lambda: _TEST_SIGNER, now_ns)
+        "min_profit_usdg": 1}, EOA, lambda: _TEST_SIGNER, now_ns)
     post_clock[0] = now_ns
     with pytest.raises(Exception, match="LIVE_STOP"):
         post_op.dispatch(prepped)
@@ -254,7 +254,7 @@ def test_receipt_requires_canonical_block_and_confirmation_depth(tmp_path, monke
         lambda _rpc, _approval: PreflightSnapshot(1, CONTRACT,
             PINNED_RUNTIME_SHA256, OWNER, (EOA.lower(),), {EOA.lower(): 10**18}, {EOA.lower(): 0}))
     due_at = __import__("time").time_ns() + 25_000_000_000
-    request = {"borrower": BORROWER, "seized_assets": 1, "min_profit_usdg": 0}
+    request = {"borrower": BORROWER, "seized_assets": 1, "min_profit_usdg": 1}
     reorg_rpc = Rpc(_receipt(), canonical_hash="0x" + "99" * 32)
     reorg_clock = [due_at - 25_000_000_000]
     reorg_op = LiqWsNetOperator(approval, reorg_rpc, journal, Path(approval.document["live_stop_path"]),

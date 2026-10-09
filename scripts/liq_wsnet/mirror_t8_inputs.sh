@@ -20,14 +20,33 @@ esac
 for INPUT in predictions.jsonl heartbeat.json; do
   [[ -f "${SOURCE_DIR}/${INPUT}" ]] || { echo "missing T8 shadow input: ${INPUT}" >&2; exit 2; }
 done
-SSH_RSH="ssh -i ${IDENTITY} -o IdentitiesOnly=yes -o BatchMode=yes"
+SSH_RSH="ssh -i ${IDENTITY} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=1"
+BACKOFF_SECONDS=5
 while (( $(date +%s) - STARTED < DURATION_SECONDS )); do
-  rsync --archive -e "${SSH_RSH}" \
-    "${SOURCE_DIR}/predictions.jsonl" "${TARGET}:${REMOTE_DIR}/"
+  TRANSFER_OK=1
+  rsync --archive --inplace -e "${SSH_RSH}" \
+    "${SOURCE_DIR}/predictions.jsonl" "${TARGET}:${REMOTE_DIR}/" || TRANSFER_OK=0
   if [[ -f "${SOURCE_DIR}/events.jsonl" ]]; then
-    rsync --archive -e "${SSH_RSH}" \
-      "${SOURCE_DIR}/events.jsonl" "${TARGET}:${REMOTE_DIR}/"
+    rsync --archive --inplace -e "${SSH_RSH}" \
+      "${SOURCE_DIR}/events.jsonl" "${TARGET}:${REMOTE_DIR}/" || TRANSFER_OK=0
   fi
-  rsync --archive --inplace -e "${SSH_RSH}" "${SOURCE_DIR}/heartbeat.json" "${TARGET}:${REMOTE_DIR}/"
-  sleep 5
+  # Publish source liveness only after the matching data transfer succeeded.
+  if (( TRANSFER_OK )); then
+    rsync --archive --inplace -e "${SSH_RSH}" \
+      "${SOURCE_DIR}/heartbeat.json" "${TARGET}:${REMOTE_DIR}/" || TRANSFER_OK=0
+  fi
+  if (( TRANSFER_OK )); then
+    BACKOFF_SECONDS=5
+  else
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) mirror transfer failed; bounded retry in ${BACKOFF_SECONDS}s" >&2
+  fi
+  REMAINING_SECONDS=$((DURATION_SECONDS - ($(date +%s) - STARTED)))
+  (( REMAINING_SECONDS > 0 )) || break
+  DELAY_SECONDS=${BACKOFF_SECONDS}
+  (( DELAY_SECONDS <= REMAINING_SECONDS )) || DELAY_SECONDS=${REMAINING_SECONDS}
+  sleep "${DELAY_SECONDS}"
+  if (( ! TRANSFER_OK && BACKOFF_SECONDS < 60 )); then
+    BACKOFF_SECONDS=$((BACKOFF_SECONDS * 2))
+    (( BACKOFF_SECONDS <= 60 )) || BACKOFF_SECONDS=60
+  fi
 done

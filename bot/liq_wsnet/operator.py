@@ -23,6 +23,7 @@ from .cashflow import reconcile_cashflow_event
 from .intent import CHAIN_ID, build_calldata, sign_and_preflight
 from .plan import PINNED_ABI_SHA256, PINNED_ARTIFACT_SHA256, PINNED_RUNTIME_SHA256
 from .safety import SafetyStop, check_live_stop
+from .usd_quote import QuoteError
 
 _ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _HASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
@@ -287,8 +288,9 @@ class LiveAuthorization:
             timestamp = float(quote["timestamp"])
         except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
             raise OperatorStop("fresh ETH/USD reference quote is required; UNKNOWN cannot be treated as zero") from exc
-        if price <= 0 or quote.get("basis") != "USD_REFERENCE":
-            raise OperatorStop("ETH/USD quote must be positive and explicitly USD_REFERENCE")
+        if (not price.is_finite() or price <= 0 or not math.isfinite(timestamp)
+                or quote.get("basis") != "USD_REFERENCE"):
+            raise OperatorStop("ETH/USD quote must be finite, positive, and explicitly USD_REFERENCE")
         max_age = quote.get("max_age_s")
         if type(max_age) not in (int, float) or max_age <= 0 or max_age > 60:
             raise OperatorStop("ETH/USD max_age_s must be in (0, 60]")
