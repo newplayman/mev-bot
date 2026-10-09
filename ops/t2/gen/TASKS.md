@@ -28,7 +28,9 @@ G002b当前覆盖与PID以上述最新HANDOFF首段为准；双dRPC同alias同DB
 
 R05代码62723ad2→主53e7e190已审：27mock tests，父4参数case；仅HEAD兜底引用ready，既有22557不动。G009/10/11最新MSGLOG13:36Z已交fresh Luna medium /root/g009_g011_dispatch分别启动三新agy并行、采集/桌面agy、核算Luna，等待实际PID与spec/log确认。
 | G-009 | 多链近3天标准 Transfer 净流入榜/机制 | agy gemini-3.8-flash-medium | 一级 G-009 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g009-multichain / wt-gen-g009 | 进行中；session 7099；spec/log 在外置数据 gen/g009；2026-10-09 13:47Z 启动 |
-| G-010 | 稳定币/LST/4626 近7日官方价偏离与原子性 | agy gemini-3.8-flash-medium | 一级 G-010 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g010-mint-redeem / wt-gen-g010 | 进行中；session 43020；spec/log 在外置数据 gen/g010；2026-10-09 13:47Z 启动 |
-| G-011 | 近6月新 DeFi 协议/机制普查 | agy gemini-3.8-flash-medium | 一级 G-011 明确；直接 agy-task 的 nohup 进程被工具回收，已用同参数 agy-cpa 前台 session 持续执行（不是任务失败） | gen/g011-new-mechanisms / wt-gen-g011 | 进行中；session 16071；spec/log 在外置数据 gen/g011；2026-10-09 13:47Z 启动 |
+| G-010 | 稳定币/LST/4626 近7日官方价偏离与原子性 | agy gemini-3.8-flash-medium | 首交付未过：PSM被误报depth0；repair1又把GemJoin 99.328577USDC当可赎回但Vat.dai/urn ink/art均0；同级第2次修订，不升级Codex | gen/g010-mint-redeem / wt-gen-g010 | 修订中；session 82557；repair2 spec/log在外置数据gen/g010/repair2；2026-10-09 14:20Z |
+| G-011 | 近6月新 DeFi 协议/机制普查 | agy gemini-3.8-flash-medium | 首份报告验收未过：Morpho公开launch日期错，链上检查用adapter block+latest code、Theo launch硬编码；同级修订第1次（repair1），不计agytask wrapper消失 | gen/g011-new-mechanisms / wt-gen-g011 | 修订中；session 12050；repair1 spec/log在外置数据gen/g011/repair1；2026-10-09 13:57Z |
 
 G009-G011核算 owner=/root/g009_g011_dispatch Luna medium（INBOX显式授权），三AGY原wrapper回收不计失败；parent实际ps/spec/log核验见REPORT-G009-G011-DISPATCH.md。
+
+| R-G06 | nodeflare/routeme两免key候选实测后按能力加入池 | agy gemini-3.8-flash-medium | 一级R-G06明确，只读有限probe；不读Alchemy、不重启collector | gen/rg06-endpoints / wt-gen-rg06 | RUNNING session95106；spec/log DATA/gen/rg06；每endpoint2rps，共享pacer |

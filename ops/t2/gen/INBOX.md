@@ -101,3 +101,8 @@ G-005 按"证据不足"收尾，不再追加投入。
 共同要求：
 - 产出 `docs/onchain-research/gen/G00x_*.md`，每份 ≤40 行，并附判定。
 - 执行器按 PROTOCOL 路由表：桌面调研和数据采集交给 agy，数据核算交给 luna medium。
+
+## R-G06（一级）RH 轮询池新增两个候选端点
+- `https://rpc.nodeflare.app/robinhood/public`（免 key）
+- `https://lb.routeme.sh/rpc/evm/4663`（免 key，社区节点）
+请按 R-G02 的方法实测其能力，合格的加入池子。

@@ -1,0 +1,91 @@
+### 执行摘要与交付记录
+
+本阶段为三级执行器 `gemini-3.8-flash-medium` 承担的 **R008 公开文档与条件发送机制研究**。已严格遵循用户硬线及安全规范（无任何 send/ping/chainId 实际请求、无 SSH、不触碰私钥/禁触目录、只读公开文档与 GitHub 源码、不 clone 大仓库）。
+
+---
+
+### 1. Primary 文档实际获取与参数确认
+
+- **文档链接与读取 UTC**：
+  - `https://eiranodes.dev/docs/send-http`（获取时间：2026-10-09 14:05:36Z）
+  - `https://eiranodes.dev/docs/limits-and-errors`（获取时间：2026-10-09 14:06:06Z）
+- **Method 参数**：
+  - `eth_sendRawTransaction`: `[signedTxHex]`
+  - `eth_sendRawTransactionConditional`: `[signedTxHex, options]`，其中 `options` 支持字段：`knownAccounts`, `blockNumberMin`, `blockNumberMax`, `timestampMin`, `timestampMax`
+  - `eth_sendRawTransactionSync`: `[signedTxHex]` 或 `[signedTxHex, timeoutMs]`
+  - 辅助方法：`eth_chainId`, `eth_blockNumber`, `net_version`（其余均返回 `-32601` method not found）
+- **Conditional timestampMin/Max 格式**：
+  - 文档短引用（<=25词）：`"MAX_TS=$(printf '0x%x' $(( $(date +%s) + 10 ))) ... eth_sendRawTransactionConditional ... timestampMax"`
+  - 规格：单位为秒（UNIX timestamp in seconds），十六进制（0x 开头 hex 字符串）
+- **az3 端点与 Header Key 引用**：
+  - 端点：`https://send-use2-az3.eiranodes.dev`（对应 AWS Availability Zone ID `use2-az3`；全域入口 `https://send.eiranodes.dev`，响应头携带 `X-Eira-Entry: use2-az3`）
+  - API Key 格式：`es_` 紧跟 32 位字母数字
+  - 传递方式：URL path `POST https://send.eiranodes.dev/<API_KEY>` 或 HTTP Header `X-Api-Key: <API_KEY>`（付费计划绑定的 IPv4 地址免 key）
+- **32KB / No Batch**：
+  - 文档短引用（<=25词）：`"The body is one JSON-RPC 2.0 request, at most 32 KB. Batch requests, a JSON array, are refused with -32600."`
+- **去重（Dedup）同 Entry 与跨 Entry 差异**：
+  - **同 Entry**：短引用（<=25词）：`"The same signed transaction sent twice to one entry within 30 s is submitted once, and both calls get the same answer."`（30 秒内原样重发不递增限额计数）
+  - **跨 Entry**：短引用（<=25词）：`"once an entry has submitted a transaction, the other entries answer later copies of it with -32006 for 30 s"`（跨 entry 迟发拷贝直接报错 `-32006`，不重发）
+- **Rate Limits 与 Error 枚举**：
+  - 限速：单 IP 全 key 合计 20 rps；免费池满报 HTTP 429（`-32005` `"free tier busy, retry"`，`Retry-After: 1`）
+  - 错误码：`-32001` (missing/invalid API key), `-32003` (API key blocked), `-32005` (rate limited / daily limit reached / free tier busy / no idle upstream connection), `-32600` (request too large / batch refused), `-32601` (method not found), `-32000` (one or more routes have an uncertain outcome; reconcile hash, no automatic retry), `-32006` (already submitted through another entry)。
+
+---
+
+### 2. Arbitrum Nitro 官方文档与源码语义分析
+
+- **Primary 来源**：
+  - 官方文档：`https://docs.arbitrum.io/build-decentralized-apps/arbitrum-vs-ethereum/rpc-methods`（获取时间：2026-10-09 14:06:36Z）
+    - 短引用（<=25词）：`"eth_sendRawTransactionConditional submits a raw signed transaction with extra preconditions ... If any condition fails, the transaction is rejected with JSON-RPC error -32003"`
+  - 官方源码：[OffchainLabs/go-ethereum@51d716c `arbitrum_types/txoptions.go` L76-L87](https://github.com/OffchainLabs/go-ethereum/blob/51d716ccf8293072077feb9764d63d73f5e4ff20/arbitrum_types/txoptions.go#L76-L87)
+    - 判定实现：
+      ```go
+      if o.TimestampMin != nil && l2Timestamp < uint64(*o.TimestampMin) {
+          return NewRejectedError("TimestampMin condition not met")
+      }
+      ```
+    - 阶段定位：[OffchainLabs/nitro@master `execution/gethexec/sequencer.go` L782-L788](https://github.com/OffchainLabs/nitro/blob/master/execution/gethexec/sequencer.go#L782-L788)
+      - 在 Sequencer 当前组装区块交易执行前的 `PreTxFilter` 阶段调用 `options.Check(l1Info.L1BlockNumber(), header.Time, statedb)`。
+- **语义与状态判定**：
+  - **条件失败会立即拒绝还是等到未来？** **立即拒绝**。返回 JSON-RPC error `-32003`，**绝不挂起等待未来**。
+  - **检查阶段**：Sequencer admission / block assembly 流水线的 `PreTxFilter`。
+  - **最终包含时间是否保证？** **不保证**。通过条件检查仅表示获得入块执行准入许可，若 EVM 执行 revert（例如对手抢跑）或区块拥堵，不保证成功收录；但一旦收录，区块的 `block.timestamp` 必然满足范围。
+
+---
+
+### 3. C3 跳变 timestampMin=S0 机制影响与安全评估
+
+- **对提前无效 gas 尝试**：
+  - 若在 S0 之前触发发送，Sequencer 检查到 `header.Time < S0` 直接报错 `-32003: TimestampMin condition not met` 拒收，**交易完全不上链、不产生任何链上 gas 费用**（避免未翻转时合约执行 revert 烧掉 28.7 万 gas）。
+- **对 due + 250ms 热路径**：
+  - 到达 S0 时刻后条件成立，正常入块；若设置了 `timestampMax` 则超期会被拒收避免过期亏损；需特别注意本地 clock 与 Sequencer clock 的漂移。
+- **状态区分与 Nonce 安全（供资金 luna-high 评估）**：
+  1. **协议明确拒绝（-32003）**：交易未进池、链上无记录，nonce 未被占用，可安全复用，无需重发该 signed tx。
+  2. **网络 UNKNOWN / 超时 / -32000 uncertain outcome**：交易可能已被 Sequencer 接收并处于打包中，**绝对不可盲目递增 nonce 或新发**，必须以只读方式对账原 txHash。
+  3. **30s 同 entry 去重**：原样重试相同 signed tx 享受 30s 幂等去重保护；改动任何参数或 nonce 则失去该保护。
+  - *注意：未上链拒收省 gas 属于协议机制，实盘省 gas 金额尚未经链上实测验证；严禁将未测推论当实测。*
+
+---
+
+### 4. 报告交付与外置证据文件
+
+- **报告文件**：[`ops/t2/liq/T001/r008-eira-doc-REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r008-eira-doc/ops/t2/liq/T001/r008-eira-doc-REPORT.md)
+  - 首行状态：`DONE`
+  - 行数：36 行（严格 `<= 40` 行）
+- **外置证据提取文件**：
+  - 路径：`/Users/bendu/.gemini/antigravity-cli/brain/32f986a6-a0df-48f6-8aab-cf494d7af4d1/scratch/r008-evidence-snippets.txt`
+  - SHA256：`6f0c2feda34f32eb0a2875361b9f869a0fce24a80a27a5f787f54b13c4e8d88e`
+
+---
+
+### 5. Git 状态与提交抽核
+
+- **分支与提交**：
+  - Branch: `liq/r008-eira-doc`
+  - Commit SHA: `62b15b758f4f2ec827ce0cb35267769b44391262`
+- **命令输出验证**：
+  ```bash
+  $ git rev-parse HEAD && git status -b --porcelain
+  62b15b758f4f2ec827ce0cb35267769b44391262
+  ## liq/r008-eira-doc
+  ```

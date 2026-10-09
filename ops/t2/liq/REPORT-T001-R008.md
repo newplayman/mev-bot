@@ -1,0 +1,17 @@
+[DONE] R008-M1公开语义与C3离线边界评估完成；公开证据返修待核，生产NOT_READY。
+- UTC 2026-10-09 14:25Z；作者冻结9f196ee81e69fc5bd29455c7736729a11f5a91ba，父rev-parse匹配、status为空；代码仍只在独立liq/r008-eira-boundary分支，主树仅收规格/报告。
+- 交付T001/R008-EIRA-SEND-BOUNDARY.md与r008-eira-boundary-REPORT.md；9项mock测试作者/独立复跑PASS，文档末次修改无代码diff，未重复全测。
+- 独立最终验收T001/r008-independent-REVIEW.md（e94701051a0423133657cc9f6740867fc678661981900a5ce446ada593bfc710）。
+- 路线裁决：暂不推荐当前EIRA原型为L1首块主臂；BR/official维持既有批准计划，不根据1–3ms RTT推成交/收益。
+- 上游geth@260bc5dc的RPC入口将options传至backend；Nitro@ccc5c828入队后于候选块PreTxFilter检查candidate header.Time，故generic路径可能预提交争首个S0候选块；不保证可靠hold/排序/包含，EIRA与RH现场后端UNKNOWN。
+- 当前builder额外要求latest canonical head>=S0，必等观察S0后才构造请求，不能争首S0块；此限制不能外推成EIRA整体入口限制。
+- 最小后续提案：在预批准due点复用原due+250ms/clock/source/STOP/expiry/quote/manifest/nonce/预算门，附加S0条件，去掉额外latest-head wait；尚未接线，不放宽任何现有门。
+- 秒量化min=ceil(S0ns/1e9)、max=floor(planmaxns/1e9)，无整秒窗口关闭路线。原型无opener/limiter/C3 schema或route审批，不能视为生产工具。
+- 同入口30s去重；跨入口-32006/uncertain-32000保留UNKNOWN，不自动重发/换route、不释放nonce预算。HTTP403 keyblocked亦可为-32003，不能按code声称未提交或nonce可复用。
+- EIRA公开限额free2/s、burst5/1s、20/10s、20000/day，IP20req/s；固定az3、header凭据、单body32KB/no batch。依据https://eiranodes.dev/docs/send-http及独立报告固定源码链接。
+- 一级所述az3/TCP1.2–1.7ms/chainId0x1237仅一级输入，本轮未现场实测。现C3 continuous attempt offset>=1000ms；R007的100ms timer模拟不是生产路线计划。
+- AGY初版62b15b75失败1：语义过度、nonce释放错误及所称scratch证据不存在；原日志/commit保留，第二次agy PID39352/session41742返修中，不合初版。
+- C1仍通过runtime不变；C2原window4监督至16:38后实际审计，16:45截止，37m52s失鲜未豁免；最新14:15Z四PIDalive、sourcefresh、实际事件0、广播0、timer-events缺失。
+- Ohio盘78%/6.3GB余、guard-state1.236GB仅stat不拷；C2健康监督与19:34Z第二流量watch保持。部署READY UTC UNKNOWN。
+- 待批[NEED-APPROVAL]：任何依赖禁触~/rh的现场凭据/认证需本会话用户明确授权或非禁触引用；EIRA route pins/ACK及实际runtime/owner/executors/nonce/quote/限额仍未验证。INBOX不能解除本会话硬线。
+- 本轮未读真实key/token、未调用发送端点、未做交易/ARMED/LIVE_STOP/生产服务动作；当前无需用户执行真钱命令。

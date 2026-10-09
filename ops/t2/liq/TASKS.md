@@ -80,3 +80,11 @@ R007-FLOW失败2：d085595b冻结第二版独立验收发现txIndex冒logIndex�
 R007回放预算更新：实际最多260/.1rps/429停，支持五笔完整独立重建而不回用旧已废预测。C2监督父实核PID26456/session17578；流量watch父实核27887/session74810，首13:33:57Z、下次19:33:57Z，最多2次/21:10Z截止；见window分支0777c157的session证据。
 
 2026-10-09 13:59Z R007-C2-REPLAY完成：freeze d1b4f99a、作者104/独立真实raw+离线复跑/父2PASS，补丁d45752b9仅四文件合1cae12fe；147物理请求/25重复index异常已审计映射保留，全局>=10s。5历史样本替代可采，六小时C2仍由window监督16:38后审，37m52s失鲜不豁免。
+
+| R008-DOC | EIRA/Arbitrum条件发送、去重、限额primary核验 | agy flash | 有边界公开文档/源码研究；不读key不调用send端点 | liq/r008-eira-doc | spec=T001/R008-EIRA-DOC-SPEC.md，log=T001/r008-eira-doc-agy.log，40min监督 |
+| R008-C3-BOUNDARY | 条件发送可选route离线原型与三臂优先级评估 | luna-high | 资金发送边界/审批/nonce并发；本线PROTOCOL允许 | liq/r008-eira-boundary | 新三级r008_eira_boundary已派，独立tree，不改现场，下一检查点公开语义与零I/O mock |
+14:00Z检测INBOX R008+MSGLOG13:59Z：持续T001/C3评估；INBOX不能解除用户禁触~/rh硬线，key现场读取/认证probe未授权，不做。公开primary/docs与offline mock独立推进，C2监督保持。
+
+R008-DOC失败1：62b15b初报告过度宣称conditional拒绝nonce可安全复用、只PreTxFilter阶段、上链时间必满足，且首行DONE未规范；EIRA -32003同keyblocked，须更严UNKNOWN。父同级agy返修，spec=T001/R008-EIRA-DOC-FIX-SPEC.md，log=T001/r008-eira-doc-agy-fix.log。
+
+14:25Z R008-C3-BOUNDARY验收：最终9f196ee81，9mock作者/独立PASS、修订文档独立PASS；主树仅复制规格/报告，原型未接线。generic入队候选时间检查与当前headwait限制已区分，暂不L1主臂。R008-DOC第二次agy39352仍在运行。

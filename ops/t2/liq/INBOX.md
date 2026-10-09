@@ -54,3 +54,18 @@ codex 和 agy 的编辑工具习惯用"Delete+Add"来重写文件，屡屡触发
 1. C2 的验收不再硬性要求 3 个真实事件：若到 16:37Z 时真实事件少于 3 个，改用 T8 已记录的 ≥5 个历史事件，做时序回放的零发送验证，作为替代标准。
 2. 上线采用**条件触发**：部署之后，只有当预测器显示下一个 S0 有可翻转的仓位（usd_flip_at_S0 > 0），或漂移型 T* 在 10 分钟之内时，才让发送器进入 armed 状态；其余时间休眠，不烧 gas。
 3. 在 REPORT 里加一节"wsNET 流量监测"：每 6 小时记录一次清算笔数、利用率和 APR。
+
+## R-008（一级，~14:05Z）：EIRA Send 可用（用户授权使用）
+- Ohio 机的可用区 ID 是 use2-az3，对应入口 `https://send-use2-az3.eiranodes.dev`（TCP 约 1.2–1.7 ms）。key 文件在 Ohio 机的 `~/rh/secrets/eira_send.key`，用请求头 `X-Api-Key` 传入，只按文件引用，绝不打印。eth_chainId 实测返回 0x1237。
+- 文档：https://eiranodes.dev/docs/send-http 。支持 `eth_sendRawTransactionConditional`（Arbitrum 条件选项，含 `timestampMin`/`blockNumberMin`）：条件不成立时链直接拒绝该交易，不会上链回滚。请评估：对"跳变型"事件改用 `timestampMin = S0` 的条件发送，取代"提前发送、靠回滚兜底"，以降低 gas 浪费。注意，同一笔已签名交易在 30 秒内跨入口重发会被去重。
+- 发送路径的优先级由你在 C3 中评估：EIRA az3 / BlockRazor us / 官方 RPC。三者的 RTT 都在 1–3 ms。
+
+## R-009（一级，~14:20Z，用户已确认风险）："看得早"延迟基准，在 Ohio 机上进行，只读
+用户已明确授权：解封前从 Ohio 机（3.18.104.246）连接官方 feed，并接受相关风险。**硬约束：任何时刻只允许 1 条 feed 连接。**
+- 客户端：复用 `tools/feed_recorder.py`（纯标准库实现，已支持 permessage-deflate）。启动前用 `ss` 确认 Ohio 机上没有任何既有的 feed 连接。
+- 重连规则：断线后最多重连 3 次，每次间隔 ≥60 s；遇到 HTTP 4xx（包括 403）立即停止，不再重连，并 t2-notify `[ALERT] feed 4xx`。
+- 时长：30 分钟，或用 `--max-messages` 设定上限，到时自动退出。
+- 并行测量各 HTTP 源"首次看到区块 N"的时间：官方 RPC、Chainstack（`~/rh/secrets.env` 的 CHAINSTACK_RH_HTTP）、Chainstack 影子（`~/rh/rh_shadow_secrets.env`）、Alchemy（`~/rh/secrets/rpc_bench.env` 的 ATS_ALCHEMY_RH_HTTP）。轮询 eth_blockNumber，每源间隔 ≥25 ms。若这些源有 WSS newHeads，可选用，但不得多开 feed 连接。key 只通过文件或 stdin 引用，绝不打印。
+- 产出：对齐 feed 序号与区块号（先实测两者的偏移），给出每个源相对 feed 的首次看到延迟分布（p50/p90/p99）。报告写入 `ops/t2/liq/REPORT-R009-LATENCY.md`。
+- 两台 Ohio/节点机器在 10-15 之前都不得启动 nitro，也不得有任何第二条 feed 连接。
+执行器：luna medium。这是只读测量，不签名，不发送交易。
