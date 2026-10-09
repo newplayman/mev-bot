@@ -1,4 +1,4 @@
-[BLOCKED] G-008 open discovery 修复完成；目标 12h 观测等待新进程启动。
+[DONE] G-008 open-filter 12h 观测已启动；有效覆盖仍待累计满 12h。
 
 ## 1. 修订摘要与边界
 - **Discovery 修复**：默认 URL 严格增加 `orderStatus=open`（保留 chainId=4663, orderType=Dutch_V3, limit=50），禁止 cursor/假排序；修正 mixed-status newest-50 页里 open 单可能被大量 filled 项挤出的范围缺口。旧 raw 后续有真实 open 状态变化，不认定 API 长期静态或必为缓存。
@@ -6,7 +6,10 @@
 - **响应头与时延**：白名单严格仅保留 `Date`, `Age`, `ETag`, `Cache-Control`；剔除所有 cookie/token/敏感头；记录 `response_time_ms` 与原始 body sha256 链接。
 - **字段口径限制**：当前 `response_time_ms` 在 body read 前采样，应解释为响应头到达近似/TTFB，不能当完整body耗时；event的`order_scope_type`按实际`query_filter`/`orderHash`区分，known-hash跟踪不代表open universe页覆盖。两项仅metadata解释，不影响离线验收。
 - **Scope 与 Coverage 分离**：scope 严格限定为最新 open 单页（<=50）；满 50、更早 open、未采集全集明确标记 `UNKNOWN`；与有效时间网络观测 coverage 分开核算。
-- **进程状态**：PID 43798 持续运行中（只读 diagnostic，未热加载本次修复，不计入未来 12h 真正 open 观测）；不杀不启任何进程，待二级决策。
+- **旧进程收尾**：旧 mixed-status diagnostic PID 43798 在 2026-10-09T14:45:46Z 经核身份后 SIGTERM 并确认退出；原始数据保留，不计新run目标覆盖。最终 checkpoint：461 polls / 440 HTTP200 / 21 HTTP500 / 0 HTTP429；valid 899.346s / wall 968.481s，58 unique orders。
+- **新run启动**：PID 49838，start `2026-10-09T14:45:55Z`，deadline `2026-10-10T02:45:55Z`，独立目录 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/open_filtered_12h_20261009T1445Z`；CLI使用`--duration-seconds 43200 --deadline-utc 2026-10-10T02:45:55Z --quote-fill-hook --max-gap-seconds 10`，未启Alchemy fallback。确认仅一个G008 collector。
+- **首样例**：首个raw `raw_20261009T144557_903Z_200_e031acd7d2.json` SHA256 `e031acd7d2a0a13081112896146071e885399a95d98315a55efcd0d0e1817b10`，body为`{"orders":[]}`；5 polls全HTTP200、0错误；checkpoint `14:46:03.483Z` query_filter含`orderStatus=open`，scope latest_page_count=0、full universe UNKNOWN，valid 4.533s / wall 5.581s。空页是有效观察，不代表机会为零。
+- **空页响应头限制**：headers仅随订单event写出；空页无order events，raw只保留body、checkpoint未保留headers。因此当前Date/Age/ETag/Cache-Control无持久证据，cache freshness UNKNOWN；已获二级指令不为此低影响metadata缺口重启。
 
 ## 2. 离线测试实测输出
 - **独立复核命令**：`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -p no:cacheprovider tests/test_gen_g008_uniswapx_collect.py tests/test_gen_g008_route_quote_fill.py -q`
