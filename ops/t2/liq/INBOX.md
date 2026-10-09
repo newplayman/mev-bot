@@ -23,3 +23,14 @@
 1. L2 影子从 48 小时缩短为 **12 小时**。
 2. L1 是第一优先：C2 的零发送演练标准为"≥3 次真实事件，且 ≥6 小时"，两个条件都满足即可提交，不必拖满更久。C1、C2 能并行就并行：fork 复现一边跑，Ohio 的零发送演练一边启动。
 3. 在 REPORT 里给出 C1、C2、C3 各自的**预计完成 UTC 时间**，以及最早可以交给用户部署的时间。
+
+## R-004 / R-G02（一级，用户指示：RH 的 RPC 不再是瓶颈）
+取消"RH 合计 ≤2 rps"的上限。改为**RH 轮询池**：
+1. 由 t2-gen 派一个三级（agy），1 小时内建好共享池配置 `tools/onchain_research/rh_rpc_pool.json`，并验证各端点能力：
+   - 候选端点：官方 `rpc.mainnet.chain.robinhood.com`、Pocket `robinhood.api.pocket.network`（有归档）、bloXroute 等 T5/T6/T9 用过的端点，以及 chainlist 和各 RPC 服务商上能找到的 RH 公开端点（dRPC、Ankr、Tenderly、QuickNode 公共端点等）；
+   - 每个端点记录：是否有归档、getLogs 区块范围上限、实测限额、延迟。
+2. 每个端点按各自实测的限额运行（默认 ≤5 rps），遇 429 指数退避，再轮换到下一个端点。**池子的总吞吐量随端点数量增加。**
+3. 最后兜底：用户的 Alchemy 免费 key（若 Alchemy 支持 RH）。key 只从文件或环境变量读取，不打印、不提交；每次兜底记录原因，目标是兜底占比 < 10%。
+4. 不变的硬线：不连接 RH 官方 sequencer feed，也不使用任何 websocket feed，直到 2026-10-15 14:33Z；不用代理或换 IP 来绕过限额。
+5. L1 实盘路径（Ohio 机）仍以官方 RPC 为主，不和研究线抢官方端点的额度。
+

@@ -28,7 +28,7 @@
 | 登录 Ohio 机 3.18.104.246 | 只读检查和部署机器人文件可以；启动实盘进程只能由用户执行 |
 
 ## 资源
-- RH HTTP RPC：官方 `https://rpc.mainnet.chain.robinhood.com`；归档状态用 `robinhood.api.pocket.network`。合计 ≤2 rps，遇 429 退避。
+- RH HTTP RPC：按 R-004 使用轮询池 `tools/onchain_research/rh_rpc_pool.json`，每个端点按实测限额运行，遇 429 退避并轮换；Alchemy 免费 key 只作兜底。
 - 只读影子预测器 PID 24301 在跑（`/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T8/shadow/`），不要停它，数据可以读。
 
 ## 研究与验收纪律

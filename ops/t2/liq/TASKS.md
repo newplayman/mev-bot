@@ -4,9 +4,9 @@
 |---|---|---|---|---|---|
 | L1-01 | Morpho 清算合约、回调、即时解包、V2/V4 卖出、隔离失败与利润保护 | luna-high | 本线 SPEC 明定资金路径由 luna high；须核验 NET 5% 税对实际卖出影响 | liq/l1-contract | R002+virtual shares+V4guard已冻结060d0fd4，12mock通过；独立资金路径review抽2PASS，已合入；T001/contract-REPORT.md |
 | L1-02 | 预测集合、S0/T*、只读日志与历史事件夹具 | agy flash | 有边界的数据脚本，复用 t8_shadow；原始输出必须可抽查 | liq/l1-predict | 两次agy失败后luna-high修复0598df5；父抽2PASS，集成eeaea28已合入151d58d；真实历史预测精度NOT_RUN |
-| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 最终060d真实回调成功2/5；B83906333气耗729077、B83578664气耗705807，USDG对账/在位者误差已存；只读归档≤1.2rps继续 |
+| L1-03 | fork ≥5 笔历史复现、实际回执对账、早退出 gas ≤50k | luna-high | 资金路径及 fork 状态因果性验收；依赖 L1-01，C1 | liq/l1-fork（计划） | 最终060d真实回调成功3/5；B83906333气耗729077、B83578664气耗705807、B83560562气耗682220，USDG对账/在位者误差已存；只读归档≤1.2rps继续 |
 | L1-04 | 参数化定时器、预算/失败/LIVE_STOP 闸门、零发送路径及首日对账 | luna-medium | 本线 SPEC 的时序/安全闸建议；只接受密钥文件引用，测试仅进程内一次性测试密钥 | liq/l1-timer | 850979f接线已合入baac5336；34测试，父抽2PASS；最终060d runtime已核；luna-medium执行只读smoke/Ohio6h部署 |
-| L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | l1_timer执行实际RPC→Ohio6h零发送/mirror；尚未启动证据，C3真钱仅用户 |
+| L1-05 | Ohio ≥6h、≥3真实事件 dry-run 验收；用户命令零发送彩排证据 | luna-high | C2/C3 涉及发送前完整闸门；部署/充值/启动实盘仍仅用户执行，远端进程启动先裁决 | liq/l1-dryrun（计划） | l1_timer执行实际RPC→Ohio6h零发送/mirror；正式minimal窗口09:18:58Z启动，adapter3669278/timer3669279，最早15:18:58Z且≥3真实event；C3真钱仅用户 |
 | L1-06 | C3用户部署/充值/启动草稿与零发送计划、真实现金流对账缺口 | luna-high | 资金/放行路径；复用资金审查执行器，禁止解封真钱；并行离线准备 | liq/l1-c3 | l1_contract_review已派，SPEC C3-READINESS；目标10:30Z可审查稿，真正部署依C1/C2与一级审核 |
 | L2-01 | T9 REAL 白名单、税/陈旧状态排除、已部署合约池型兼容核对 | luna-medium | 路径兼容核实；先读交接与状态板，禁止访问 ~/rh，守卫信息用现有证据 | liq/l2-paths（计划） | 兼容性静态核对完成：l2_compat luna-medium；运行地址/资金可用性UNKNOWN，脚本agy继续 |
 | L2-02 | 独立目录只读报价、心跳、机会消失/被吃归因、限流退避 | agy flash | 有边界的轮询/日志脚本；不签名不广播，与 L1 合计 ≤2 rps，L1 优先 | liq/l2-shadow | 两次agy失败后luna-high修复a0489f4；父抽2PASS8deselected，合入fe9acac4；真实smoke进行中 |
