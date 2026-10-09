@@ -1,4 +1,7 @@
-from tools.onchain_research.gen_g002b_analyze import owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data, validate_daily_ranges
+from tools.onchain_research.gen_g002b_analyze import (
+    owned_pieces, contains_block, summarize_morpho_events, price_metadata_from_data,
+    validate_daily_ranges, daily_data_coverage,
+)
 
 
 def test_overlapping_resume_ranges_are_owned_once():
@@ -57,3 +60,15 @@ def test_daily_partition_requires_exact_complete_block_coverage():
     assert validate_daily_ranges(ranges, 10, 20)
     assert not validate_daily_ranges([ranges[0], {"from_block": 16, "to_block": 20}], 10, 20)
     assert not validate_daily_ranges(ranges, 9, 20)
+
+
+def test_daily_data_coverage_distinguishes_unscanned_blocks_from_zero_flow():
+    days = [
+        {"utc_date": "2026-10-02", "from_block": 1, "to_block": 3},
+        {"utc_date": "2026-10-03", "from_block": 4, "to_block": 6},
+        {"utc_date": "2026-10-04", "from_block": 7, "to_block": 9},
+    ]
+    coverage = daily_data_coverage(days, [(1, 3), (4, 4), (8, 9)])
+    assert coverage["2026-10-02"] == {"covered_blocks": 3, "total_blocks": 3, "day_coverage_complete": True}
+    assert coverage["2026-10-03"] == {"covered_blocks": 1, "total_blocks": 3, "day_coverage_complete": False}
+    assert coverage["2026-10-04"] == {"covered_blocks": 2, "total_blocks": 3, "day_coverage_complete": False}

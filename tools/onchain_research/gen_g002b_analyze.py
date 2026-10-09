@@ -123,6 +123,31 @@ def validate_daily_ranges(ranges: List[Dict[str, Any]], start: int, end: int) ->
     return cursor == end + 1
 
 
+def daily_data_coverage(daily_ranges: List[Dict[str, Any]], covered_ranges: List[Tuple[int, int]]) -> Dict[str, Dict[str, Any]]:
+    """Count scanned blocks inside each actual UTC day; header partition is not scan coverage."""
+    result = {}
+    ordered = sorted(covered_ranges)
+    for row in daily_ranges:
+        lo, hi = int(row["from_block"]), int(row["to_block"])
+        cursor = lo
+        covered = 0
+        for a, b in ordered:
+            if b < cursor:
+                continue
+            if a > hi:
+                break
+            a, b = max(a, lo), min(b, hi)
+            if b >= cursor:
+                covered += b - max(a, cursor) + 1
+                cursor = max(cursor, b + 1)
+            if cursor > hi:
+                break
+        total = hi - lo + 1
+        result[str(row["utc_date"])] = {"covered_blocks": covered, "total_blocks": total,
+                                        "day_coverage_complete": covered == total}
+    return result
+
+
 def _apply_chunk(conn: sqlite3.Connection, deltas: Dict[Tuple[str, str], Dict[str, Any]]) -> None:
     cur = conn.cursor()
     def big_add(a, b): return str(int(a or 0) + int(b or 0))
@@ -191,6 +216,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
     if daily_boundaries_file and not daily_partition_complete:
         raise ValueError("daily UTC ranges do not form a complete contiguous frozen-window partition")
     daily_starts = [int(row["from_block"]) for row in daily_ranges]
+    daily_coverage = daily_data_coverage(daily_ranges, coverage_ranges) if daily_ranges else {}
     out_dir.mkdir(parents=True, exist_ok=False)
     db = sqlite3.connect(out_dir / "balances.sqlite3")
     db.execute("CREATE TABLE asset_net(token TEXT,address TEXT,delta TEXT,gross_in TEXT,gross_out TEXT,sample_amount TEXT,sample_tx TEXT,PRIMARY KEY(token,address))")
@@ -333,16 +359,26 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                 entry = address_days[row["address"]].get(day, {"active": False, "signed_token_deltas": {},
                     "priceable_usd_delta_snapshot": Decimal(0), "unpriced_assets": []})
                 value = entry["priceable_usd_delta_snapshot"]
-                days.append({"utc_date": day, "active": entry["active"],
+                coverage = daily_coverage[day]
+                has_coverage = coverage["covered_blocks"] > 0
+                observed_active = entry["active"] if has_coverage else None
+                day_complete = coverage["day_coverage_complete"]
+                days.append({"utc_date": day, **coverage,
+                             "active": observed_active if day_complete else None,
+                             "observed_activity_in_covered_blocks": observed_active,
                              "signed_token_deltas": entry["signed_token_deltas"],
-                             "priceable_usd_delta_snapshot": str(value),
+                             "priceable_usd_delta_snapshot": str(value) if day_complete else None,
+                             "observed_partial_priceable_usd_delta_snapshot": str(value) if has_coverage and not day_complete else None,
                              "unpriced_assets": sorted(set(entry["unpriced_assets"]))})
             daily_rows.append({"rank": rank, "address": row["address"], "daily": days,
-                               "active_days": sum(x["active"] for x in days),
-                               "positive_token_days": sum(any(int(v["net_raw"]) > 0 for v in x["signed_token_deltas"].values()) for x in days),
-                               "negative_token_days": sum(any(int(v["net_raw"]) < 0 for v in x["signed_token_deltas"].values()) for x in days),
-                               "positive_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) > 0 for x in days),
-                               "negative_priceable_days": sum(Decimal(x["priceable_usd_delta_snapshot"]) < 0 for x in days)})
+                               "active_days": (sum(x["active"] is True for x in days)
+                                               if all(x["day_coverage_complete"] for x in days) else None),
+                               "active_days_lower_bound": sum(x["observed_activity_in_covered_blocks"] is True for x in days),
+                               "active_days_unknown": sum(not x["day_coverage_complete"] for x in days),
+                               "positive_token_days_complete_only": sum(x["day_coverage_complete"] and any(int(v["net_raw"]) > 0 for v in x["signed_token_deltas"].values()) for x in days),
+                               "negative_token_days_complete_only": sum(x["day_coverage_complete"] and any(int(v["net_raw"]) < 0 for v in x["signed_token_deltas"].values()) for x in days),
+                               "positive_priceable_days_complete_only": sum(x["day_coverage_complete"] and Decimal(x["priceable_usd_delta_snapshot"]) > 0 for x in days),
+                               "negative_priceable_days_complete_only": sum(x["day_coverage_complete"] and Decimal(x["priceable_usd_delta_snapshot"]) < 0 for x in days)})
     for item in by_address.values():
         item["priceable_transfer_delta_usd_snapshot"] = str(item["priceable_transfer_delta_usd_snapshot"])
     for item in usd_rank:
@@ -361,6 +397,7 @@ def analyze(run_dir: Path, out_dir: Path, decimals_file: Path | None = None,
                "daily_boundary_evidence_file": str(daily_boundaries_file) if daily_boundaries_file else None,
                "daily_flow_time_basis": "actual UTC midnight block-header boundaries" if daily_boundaries_file else "UNKNOWN; not computed",
                "daily_partition_complete": daily_partition_complete,
+               "daily_transfer_coverage_complete": bool(daily_coverage) and all(x["day_coverage_complete"] for x in daily_coverage.values()),
                "daily_top20_signed_flow": daily_rows,
                "ranking_basis": "partial cross-asset Top20 by priceable net Transfer delta at each token's latest Morpho market-state quote; unpriced legs omitted and ranking is incomplete, not profit",
                "price_valuation_semantics": "USD value of seven-day net Transfer delta at latest returned Morpho market state priceUsd per token; not historical per-transfer valuation, omits unpriced token legs and all gas/cost basis/liabilities",
