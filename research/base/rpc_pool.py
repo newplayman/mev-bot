@@ -689,7 +689,7 @@ class RpcPool:
             raise ValueError("GraphQL variables must be an object")
         endpoint = next((e for e in self.endpoints if e.alias == "morpho_graphql"), None)
         if endpoint is None:
-            endpoint = Endpoint("morpho_graphql", "base", "https://api.morpho.org/graphql",
+            endpoint = Endpoint("morpho_graphql", "multichain", "https://api.morpho.org/graphql",
                                 transport_kind="rest", monthly_cu_limit=None, rps=0.2,
                                 normal_rps=0.2)
             self.endpoints.append(endpoint)
@@ -699,6 +699,8 @@ class RpcPool:
             request_id, attempt_id = self._ledger_event(endpoint, "morpho_graphql_query", "begin")
             self._record_call(endpoint, "morpho_graphql_query")
             started = time.monotonic()
+            raw = None
+            status = None
             try:
                 status, headers, raw = self._morpho_graphql_post(payload, timeout)
                 if len(raw) > 20 * 1024 * 1024:
@@ -716,6 +718,18 @@ class RpcPool:
                     error.details = {"body": body, "provider": "morpho_graphql", "request_id": request_id,
                                      "attempt_id": attempt_id, "raw_sha256": digest,
                                      "http_status": status, "raw_text": raw.decode("utf-8", "replace")}
+                    raise error
+                if body.get("data") is None:
+                    digest = hashlib.sha256(raw).hexdigest()
+                    self._ledger_event(endpoint, "morpho_graphql_query", "error", "graphql_data_null",
+                                       request_id, attempt_id, (time.monotonic()-started)*1000,
+                                       details={"raw_sha256": digest, "http_status": status})
+                    self._write_ledger()
+                    error = RpcCallError("Morpho GraphQL returned null data")
+                    error.details = {"body": body, "provider": "morpho_graphql", "request_id": request_id,
+                                     "attempt_id": attempt_id, "raw_sha256": digest,
+                                     "http_status": status, "raw_text": raw.decode("utf-8", "replace"),
+                                     "error_type": "graphql_data_null"}
                     raise error
                 digest = hashlib.sha256(raw).hexdigest()
                 self._ledger_event(endpoint, "morpho_graphql_query", "success", request_id=request_id,
@@ -738,10 +752,18 @@ class RpcPool:
                     safe_reason = f"URLError_{type(exc.reason).__name__}"
                 else:
                     safe_reason = type(exc).__name__
+                digest = hashlib.sha256(raw).hexdigest() if isinstance(raw, bytes) else None
                 self._ledger_event(endpoint, "morpho_graphql_query", "error", safe_reason,
-                                   request_id, attempt_id, (time.monotonic()-started)*1000)
+                                   request_id, attempt_id, (time.monotonic()-started)*1000,
+                                   details={"raw_sha256": digest, "http_status": status})
                 self._write_ledger()
-                raise RpcCallError(f"Morpho GraphQL failed ({safe_reason})") from None
+                error = RpcCallError(f"Morpho GraphQL failed ({safe_reason})")
+                error.details = {"provider": "morpho_graphql", "request_id": request_id,
+                                 "attempt_id": attempt_id, "raw_sha256": digest,
+                                 "http_status": status, "error_type": safe_reason}
+                if isinstance(raw, bytes):
+                    error.details["raw_text"] = raw.decode("utf-8", "replace")
+                raise error from None
 
     get_morpho_graphql = query_morpho_graphql
 

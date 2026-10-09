@@ -212,9 +212,9 @@ class RpcPoolTests(unittest.TestCase):
 
     def test_morpho_graphql_errors_are_ledgered_without_raw_message(self):
         body=b'{"errors":[{"message":"diagnostic text with sensitive context"}]}'
+        null_body=b'{"data":null}'
         class Response(io.BytesIO):
-            status=200
-            headers={}
+            def __init__(self,content): super().__init__(content); self.status=200; self.headers={}
             def __enter__(self): return self
             def __exit__(self,*_): self.close()
         with RetainedTempDir() as tmp:
@@ -223,9 +223,15 @@ class RpcPoolTests(unittest.TestCase):
             with patch("urllib.request.urlopen",return_value=Response(body)):
                 with self.assertRaisesRegex(RpcCallError,"query returned errors"):
                     pool.query_morpho_graphql("query { __typename }")
+            with patch("urllib.request.urlopen",return_value=Response(null_body)):
+                with self.assertRaisesRegex(RpcCallError,"returned null data") as ctx:
+                    pool.query_morpho_graphql("query { __typename }")
+            self.assertEqual(ctx.exception.details["error_type"],"graphql_data_null")
+            self.assertEqual(ctx.exception.details["raw_text"],null_body.decode())
             rows=[json.loads(line) for line in ledger.with_suffix(".jsonl").read_text().splitlines()]
-            self.assertEqual([e["outcome"] for e in rows],["begin","error"])
-            self.assertEqual(rows[-1]["reason"],"graphql_errors")
+            self.assertEqual([e["outcome"] for e in rows],["begin","error","begin","error"])
+            self.assertEqual(rows[1]["reason"],"graphql_errors")
+            self.assertEqual(rows[3]["reason"],"graphql_data_null")
             self.assertNotIn("diagnostic text",ledger.with_suffix(".jsonl").read_text())
             pool.close()
 
