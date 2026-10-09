@@ -1,0 +1,15 @@
+{
+  "merge_commit": "c5577013",
+  "candidate": "ebb5ef0968f57dbb066c84c9cd3dbae3812dbd07",
+  "sha256": {
+    "scripts/liq_wsnet/r011_send_prepare.py": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+    "ops/t2/liq/T001/r011c-live-config.json": "c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2",
+    "tests/test_r011_send_prepare.py": "a58b58fd146cb67265f5cd0b1445c26562a6268f4e1743ac803bad946365c643"
+  },
+  "parent": "2 passed in 0.27s",
+  "tests": [
+    "test_round_interval_anchors_later_send_start_and_zero_is_unthrottled",
+    "test_send_http_error_journals_root_class_and_status_without_text"
+  ],
+  "verified_utc": "2026-10-09 19:14:56Z"
+}

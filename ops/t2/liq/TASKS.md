@@ -165,3 +165,5 @@ R012 high返修冻结65941316/3745763a clean，作者56限定PASS/父2 recovery 
 R024替代停用：本会话未派R024，当前agent列表无R024，根runner/config无未提交改动；不实施每轮重热，也不停止其他会话/研究进程。
 
 2026-10-09 19:12:40Z R025完整diff交审完成：luna-medium ebb5ef09 clean，作者77PASS/父2PASS；core107行/full262行，ACK单位错误已修。R024替代停用，运行版仍R023，候选未合入/无现场；REPORT-R025.md。
+
+2026-10-09 19:14:56Z R026完成：一级接受R025，4文件合入c5577013；runner cc904c3e…102f971b/config c2a0ef0c…7339de2逐字节对已审候选一致；本线2PASS，包同步接受状态，未现场/真钱。
