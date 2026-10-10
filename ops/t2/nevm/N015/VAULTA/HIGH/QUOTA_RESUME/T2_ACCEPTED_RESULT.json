@@ -1,0 +1,17 @@
+{
+  "status": "LIMITED_OUT_OF_WINDOW_TRANSFER_RESOURCE_ACCEPTED",
+  "source_sha": "c4e0bfadbb11f66d142dd79dd65a1a17de53b04c",
+  "samples": 3,
+  "window_candidate_count": "UNKNOWN",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "All3 anchors outside frozen window, cannot extrapolate",
+    "native resource cost not priced; CPU/NET not cash cost",
+    "float/dust decimal ratio not calibrated raw tolerance",
+    "worker test asserts RESULT values rather than independent raw business gate",
+    "delivery CPU110683/NET7652 vs RESULT165199/7531 conflict, neither adopted",
+    "no generalized detector import"
+  ],
+  "authority": "一级22:12Z自主部分接受"
+}

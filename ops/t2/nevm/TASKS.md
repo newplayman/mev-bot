@@ -201,3 +201,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:15:38.025246+00:00 | N015-WAVES未触达接续 | agy flash-medium首档45min | nevm/n015-waves | RUNNING截止2026-10-11T00:00:06.542593+00:00 | 用户广覆盖授权；Ride nested invokes或ErgoScript eUTXO不同执行模型，免key历史可得性先核，raw-only+UNKNOWN允许 |
 
 | 2026-10-10T23:15:38.025246+00:00 | N015-ERGO未触达接续 | agy flash-medium首档45min | nevm/n015-ergo | RUNNING截止2026-10-11T00:00:07.055252+00:00 | 用户广覆盖授权；Ride nested invokes或ErgoScript eUTXO不同执行模型，免key历史可得性先核，raw-only+UNKNOWN允许 |
+
+| 2026-10-10T23:17:16.661707+00:00 | N015-Vaulta high部分验收 | 原agy high；二级3raw/实际测试 | sourcec4e0bfad | LIMITED_OUT_OF_WINDOW_TRANSFER_RESOURCE_ACCEPTED | 三原始授权/转账/资源核实，A净5/3与EOS2raw全部窗口外；严格/日净UNKNOWN，不合检测器，接Zilliqa |
+| 2026-10-10T23:17:16.661707+00:00 | N015-Zilliqa未触达接续 | agy flash-medium首档45min | nevm/n015-zilliqa | RUNNING截止2026-10-11T00:01:43.133024+00:00 | 用户广覆盖；官方核升级后Scilla/EVM边界，实际免key历史可得性/不同原生执行模型，缺证UNKNOWN允许 |

@@ -1,0 +1,7 @@
+{
+  "chain": "ZILLIQA",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-zilliqa",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ZILLIQA/20261010T231643Z",
+  "result_path": "ops/t2/nevm/N015/ZILLIQA/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/ZILLIQA/DELIVERY_CN.md"
+}

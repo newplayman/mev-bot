@@ -163,3 +163,5 @@ N015 T048 Neo：high3raw SHA/HALT/signers/fee与四字段NFT owner转移1raw核�
 N015 T049 KADENA：8份原始HTTP SHA独立核实；3DoH返回Status3/NXDOMAIN；官方release/changelog缓存记录2025-11-15T23:26:15Z停块。无真实tx，3合成样本不计真实交易；6合成测试实跑OK。 有限接受原始可得性/字段证据，严格总体/日净/可达UNKNOWN，低成本待命研究建议；不合通用检测器。
 
 N015 T049 IOTA：三raw SHA/sender/status/净gas2000000/2000000/1000000与真实MoveCall/balanceChanges独立核实；verify实跑exit0。swap关键词筛选非实际成交证明，net balance非gross A出回；5864/100%完整覆盖与strict0不采。 有限接受原始可得性/字段证据，严格总体/日净/可达UNKNOWN，低成本待命研究建议；不合通用检测器。
+
+N015 T050 Vaulta：三raw gzip/bytes SHA/auth/executed/canonical transfer及CPU/NET字段独立核实，A净5/3raw、EOS2raw仅token差。三锚点全部声明窗口外，不采窗口3strict/日化；自报CPU/NET总量不一致拒收。部分接受历史raw，全链/实际资源成本/日净/可达UNKNOWN，低成本待命研究建议；Zilliqa未触达medium45min接续。

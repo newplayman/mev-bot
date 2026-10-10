@@ -1,0 +1,17 @@
+python3 tools/onchain_research/n015_vaulta_assert_test.py
+=== Test 1: Raw Files & SHA256 Integrity ===
+PASS: Verified 57 gzip raw files with zero SHA256 delta.
+
+=== Test 2: Independent Business Assertions on 3 Samples + 2 Excluded ===
+PASS: Sample 1 (Defibox + Alcor, A gross out 0.1302, in 0.1307, net +0.0005 A, 3 DEX swaps)
+PASS: Sample 2 (Alcor 4-Pool, A gross out 0.0400, in 0.0403, net +0.0003 A, 4 DEX swaps)
+PASS: Sample 3 (Defibox + Alcor, EOS gross out 0.0400, in 0.0402, net +0.0002 EOS, 4 DEX swaps)
+PASS: Excluded 1 (PowerUp Resource delegation, non-cyclical, rejected: 资产 eosio.token::EOS 净收益非正: 支出 5.0, 收回 5.0, 差值 0.000000)
+PASS: Excluded 2 (Single-way A -> EOS swap, rejected: 无同一资产闭环出入（未同时存在支出与收回）)
+
+=== Test 3: RESULT.json & PROPOSED_ROW.json Validation ===
+PASS: Schema, Degeneracy rules, and PROPOSED_ROW.json successfully validated.
+
+ALL 3 TEST SUITES PASSED (EXIT CODE 0).
+
+Parent3 raw gzip/bytes SHA/auth/canonical receiver transfer/receipt raw resources PASS; all3 outside declared window

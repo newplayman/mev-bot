@@ -1,0 +1,195 @@
+{
+  "source_sha": "c4e0bfadbb11f66d142dd79dd65a1a17de53b04c",
+  "samples": [
+    {
+      "txid": "8554c0838f317fe035d399e760481c98aa511d2ee0ecaee5bcfad8acafc6618b",
+      "raw_sha": "6ebe62cb2698c59821cc38e9a8b7971957db9ca6eb6a3071c21e9672c17e32b7",
+      "gz_sha": "cb9b3f923acd7ac3d27e2a6c039af479cb3e227d5978469004ff1b06dc6a117e",
+      "block": 524713704,
+      "time": "2026-10-10T21:32:06.000",
+      "in_declared_window": false,
+      "owner": "swapdogedoge",
+      "authorizers": [
+        "swap.alcor",
+        "swap.defi",
+        "swapdogedoge"
+      ],
+      "status": "executed",
+      "cpu_usage_us": 718,
+      "net_usage_words": 33,
+      "gross_raw": {
+        "core.vaulta::A:4": {
+          "in": 1307,
+          "out": 1302
+        },
+        "token.rms::V:0": {
+          "in": 585,
+          "out": 585
+        }
+      },
+      "A_net_raw": 5,
+      "canonical_transfer_actions": [
+        {
+          "ordinal": 1,
+          "contract": "core.vaulta",
+          "from": "swapdogedoge",
+          "to": "swap.defi",
+          "quantity": "0.1302 A"
+        },
+        {
+          "ordinal": 5,
+          "contract": "core.vaulta",
+          "from": "swap.defi",
+          "to": "fees.defi",
+          "quantity": "0.0001 A"
+        },
+        {
+          "ordinal": 8,
+          "contract": "token.rms",
+          "from": "swap.defi",
+          "to": "swapdogedoge",
+          "quantity": "585 V"
+        },
+        {
+          "ordinal": 2,
+          "contract": "token.rms",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "585 V"
+        },
+        {
+          "ordinal": 16,
+          "contract": "core.vaulta",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.1307 A"
+        }
+      ],
+      "scope": "outside-window anchors only; native token gross delta not full resource-cost net profit"
+    },
+    {
+      "txid": "dc404a55543fbe5f4f2644e1f8a16c3550dffea9e342ce1500fbacaeed7fe610",
+      "raw_sha": "e118770cf09b650fd6f48ca3f2bb3789517b66795d06f2828be570feb07b5f9b",
+      "gz_sha": "3323650aee2b29e5b2cce179ccecc11552c247b8d5edbf77c88fa82dcad2915c",
+      "block": 524703325,
+      "time": "2026-10-10T20:05:36.500",
+      "in_declared_window": false,
+      "owner": "swapdogedoge",
+      "authorizers": [
+        "swap.alcor",
+        "swapdogedoge"
+      ],
+      "status": "executed",
+      "cpu_usage_us": 1638,
+      "net_usage_words": 38,
+      "gross_raw": {
+        "core.vaulta::A:4": {
+          "in": 403,
+          "out": 400
+        },
+        "ba.ra::HU:6": {
+          "in": 44577,
+          "out": 44488
+        }
+      },
+      "A_net_raw": 3,
+      "canonical_transfer_actions": [
+        {
+          "ordinal": 1,
+          "contract": "core.vaulta",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.0400 A"
+        },
+        {
+          "ordinal": 7,
+          "contract": "ba.ra",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.044577 HU"
+        },
+        {
+          "ordinal": 2,
+          "contract": "ba.ra",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.044488 HU"
+        },
+        {
+          "ordinal": 13,
+          "contract": "core.vaulta",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.0403 A"
+        }
+      ],
+      "scope": "outside-window anchors only; native token gross delta not full resource-cost net profit"
+    },
+    {
+      "txid": "4607be4878dd3f5da2c1850a930ecb1bdff32b7faf9f64d9a962af086404c13d",
+      "raw_sha": "cb2694b17369e1f141eb33a4acb5391743af3b9b46751525a6ab1ac392410621",
+      "gz_sha": "70836894548bc4698e0d793e40d485b21374591d8f1261a34d3f0104d7834cac",
+      "block": 524703228,
+      "time": "2026-10-10T20:04:48.000",
+      "in_declared_window": false,
+      "owner": "swapdogedoge",
+      "authorizers": [
+        "swap.alcor",
+        "swap.defi",
+        "swapdogedoge"
+      ],
+      "status": "executed",
+      "cpu_usage_us": 635,
+      "net_usage_words": 34,
+      "gross_raw": {
+        "eosio.token::EOS:4": {
+          "in": 402,
+          "out": 400
+        },
+        "chexchexchex::CHEX:8": {
+          "in": 31432991,
+          "out": 31417218
+        }
+      },
+      "A_net_raw": 2,
+      "canonical_transfer_actions": [
+        {
+          "ordinal": 1,
+          "contract": "eosio.token",
+          "from": "swapdogedoge",
+          "to": "swap.defi",
+          "quantity": "0.0400 EOS"
+        },
+        {
+          "ordinal": 5,
+          "contract": "eosio.token",
+          "from": "swap.defi",
+          "to": "fees.defi",
+          "quantity": "0.0001 EOS"
+        },
+        {
+          "ordinal": 8,
+          "contract": "chexchexchex",
+          "from": "swap.defi",
+          "to": "swapdogedoge",
+          "quantity": "0.31432991 CHEX"
+        },
+        {
+          "ordinal": 2,
+          "contract": "chexchexchex",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.31417218 CHEX"
+        },
+        {
+          "ordinal": 17,
+          "contract": "eosio.token",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.0402 EOS"
+        }
+      ],
+      "scope": "outside-window anchors only; native token gross delta not full resource-cost net profit"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "chain": "VAULTA",
+  "n009_reference_usd_day": "检测器实测微正（+0.0005 A / +0.0002 EOS）；总体USD上界未证",
+  "attainable_net_usd_day": "UNKNOWN",
+  "required_infra_monthly_cost_usd": "API免鉴权0.00；节点自建成本UNKNOWN",
+  "free_data_or_capture_ratio": "免鉴权公开RPC完全可行 / 实际抢跑捕获率UNKNOWN",
+  "net_coverage_ratio": "无法折算（成本分母为0 DEGENERATE）",
+  "volume_proxy_peak_median_p90_median": "Defibox现货量代理集中 / 薄流动性",
+  "three_tier_classification": "低成本待命（建议，待一级裁决）",
+  "current_status": "首批实测完成；检出严格循环3笔，无key免费端点可用；待一级终裁"
+}

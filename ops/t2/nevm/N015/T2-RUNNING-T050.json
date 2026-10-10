@@ -1,0 +1,71 @@
+{
+  "utc": "2026-10-10T23:17:16.661707+00:00",
+  "actual_running_count": 5,
+  "tasks": [
+    {
+      "task": "STACKS/HIGH",
+      "started": {
+        "utc": "2026-10-10T23:08:49.161313+00:00",
+        "deadline_utc": "2026-10-10T23:53:49.161313+00:00",
+        "executor_pid": 31168,
+        "process_group": 31168,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "ICP",
+      "started": {
+        "utc": "2026-10-10T23:10:42.340752+00:00",
+        "deadline_utc": "2026-10-10T23:55:42.340752+00:00",
+        "executor_pid": 31492,
+        "process_group": 31492,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-icp"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "WAVES",
+      "started": {
+        "utc": "2026-10-10T23:15:06.542593+00:00",
+        "deadline_utc": "2026-10-11T00:00:06.542593+00:00",
+        "executor_pid": 32730,
+        "process_group": 32730,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-waves"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "ERGO",
+      "started": {
+        "utc": "2026-10-10T23:15:07.055252+00:00",
+        "deadline_utc": "2026-10-11T00:00:07.055252+00:00",
+        "executor_pid": 32749,
+        "process_group": 32749,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ergo"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "ZILLIQA",
+      "started": {
+        "utc": "2026-10-10T23:16:43.133024+00:00",
+        "deadline_utc": "2026-10-11T00:01:43.133024+00:00",
+        "executor_pid": 33480,
+        "process_group": 33480,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-zilliqa"
+      },
+      "alive": true,
+      "ended": false
+    }
+  ]
+}

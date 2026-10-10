@@ -1,0 +1,597 @@
+{
+  "chain": "VAULTA",
+  "underlying_network": "EOS Native Antelope Mainnet",
+  "chain_id": "aca376f206b8fc25a6ed44dbdc66547c36c6c33e3a119ffbeaef943642f0e906",
+  "token_identities": {
+    "VAULTA_A": {
+      "contract": "core.vaulta",
+      "symbol": "A",
+      "precision": 4
+    },
+    "EOS": {
+      "contract": "eosio.token",
+      "symbol": "EOS",
+      "precision": 4
+    },
+    "BOX": {
+      "contract": "token.defi",
+      "symbol": "BOX",
+      "precision": 6
+    },
+    "USDT": {
+      "contract": "tethertether",
+      "symbol": "USDT",
+      "precision": 4
+    }
+  },
+  "attainable_netUSD_day": "UNKNOWN",
+  "measured_incumbent_context": "N015 1小时等量窗口（Block 524717800..524725000，3600.5s，均匀抽样 51 区块覆盖率 0.71%）：定向审计 5 组 DEX 与资源交易，证实 3 笔真实严格循环套利（2 笔 core.vaulta::A，1 笔 eosio.token::EOS）；所有样本完成 receiver action inline 转账去重、owner gross 进出闭环核验、中间资产 raw dust <= 0.000158 近零验证及 >=2 实际 DEX 池成交证明。",
+  "cycle_upper_bound_context": "已证实微利存在（单笔净利 +0.0002 EOS ~ +0.0005 A）；宏观日化上界因缺少全网私有抢跑数据记为 UNKNOWN。",
+  "free_rpc_limits": "Greymass/EOSAmsterdam 官方公共集群：免注册/无 key，保守限额 <= 2 rps，实测 <= 0.6 rps 稳定无 429 报错。",
+  "free_can_measure": true,
+  "actual_capture_proven": "UNKNOWN",
+  "capture_unproven_reason": "EOS 采用 0.5s DPoS 共识出块，无公开私有出块 bundle 竞价机制，普通公开 RPC 端点在高频套利并发下的实际抢跑胜率未知 (UNKNOWN)。",
+  "required_infra_monthly_cost_usd": 0.0,
+  "official_cost_source": "Greymass/EOSAmsterdam 免鉴权公共节点 ($0.00/月)；自建 Leap 节点硬件成本根据各机房不同，无官方统一定价。",
+  "minimum_observed_measurement_cost_usd": 0.0,
+  "execution_cost_usd": "UNKNOWN",
+  "ratio_attainable_net_to_cost": "无法折算，原因是基础设施月成本分母为 0 (DEGENERATE)",
+  "volume_proxy_peak_median_p90_median": "Defibox 7日交易量代理（高波动 / 集中于EOS/USDT/BOX）",
+  "dex_volume_proxy_separate_note": "DEX 现货兑换量代理仅反映现货流动性，无法直接按比例折算为套利者净收益。",
+  "sample_size_n": 3,
+  "degeneration_status": "NORMAL",
+  "degeneration_details": "样本集合包含有效已证严格循环",
+  "classification": "低成本待命（建议，待一级裁决）",
+  "classification_reason": "实测检出严格循环样本 n=3 笔（包含代币 core.vaulta::A 与 eosio.token::EOS），官方/社区免鉴权公开RPC集群成本为 $0.00/月；基础设施月成本分母为 0 (DEGENERATE) 无法计算数学覆盖比；各笔套利毛利在 +0.0002 EOS 至 +0.0005 A 之间，未见跨数量级大额可达收益证明，裁定为低成本待命（建议，待一级裁决）。",
+  "missing_inputs": [
+    "全网历史高频节点在 0.5s 出块周期的微秒级交易广播胜率与丢包率",
+    "同签名者高频提交但被 Block Producer 回滚/丢弃的实际资源损耗",
+    "Vaulta 核心代币 A 与 USD 的独立权威撮合定价源（当前 DEX 池薄流动性，无 CEX 一手行情）"
+  ],
+  "probe_proof": {
+    "url": "https://eos.greymass.com/v1/chain/get_info",
+    "method": "GET",
+    "http_status": 200,
+    "latency_ms": 1494.26,
+    "utc_timestamp": "2026-10-10T23:11:39.061284+00:00",
+    "raw_sha256": "ad665a959ab94b0a727932ccfa41df7731b94ee3534423ba7f0f1805d64b3b17",
+    "gz_sha256": "46df5e6de0c51fb35326e1900eb5b7b6e41f5f4edcf2803705402e45af5229b0",
+    "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/probe_get_info.json.gz",
+    "raw_bytes_len": 964
+  },
+  "window_scope": {
+    "min_block": 524717800,
+    "max_block": 524725000,
+    "total_blocks": 7201,
+    "duration_seconds": 3600.5,
+    "utc_start": "2026-10-10T22:06:14.500Z",
+    "utc_end": "2026-10-10T23:06:14.500Z",
+    "sampled_blocks_count": 51,
+    "sampled_txns_count": 523,
+    "sampling_coverage": "0.71%",
+    "total_cpu_us": 165199,
+    "total_net_words": 7531
+  },
+  "formula_documentation": {
+    "annualized_extrapolation": "Daily_Extrapolation = (Sample_Net_Profit / Window_Duration_Seconds) * 86400 * (1 / Sampling_Coverage)",
+    "note": "由于 core.vaulta::A 缺少确凿的独立 USD 定价源，且单笔净额仅 +0.0005 A，不盲目进行 USD 虚构外推；可达净利保持 UNKNOWN。"
+  },
+  "strict_cycle_samples": [
+    {
+      "txid": "8554c0838f317fe035d399e760481c98aa511d2ee0ecaee5bcfad8acafc6618b",
+      "block_num": 524713704,
+      "block_time": "2026-10-10T21:32:06.000",
+      "primary_owner": "swapdogedoge",
+      "is_strict_cycle": true,
+      "cycle_asset": "core.vaulta::A",
+      "gross_paid": 0.1302,
+      "gross_received": 0.1307,
+      "net_profit": 0.0005000000000000004,
+      "intermediate_dust": {
+        "token.rms::V": 0.0
+      },
+      "dex_swaps_count": 3,
+      "dex_swaps": [
+        {
+          "dex_contract": "swap.defi",
+          "action_name": "swaplog",
+          "data": {
+            "fee": "0.0003 A",
+            "owner": "swapdogedoge",
+            "pair_id": 2574,
+            "quantity_in": "0.1302 A",
+            "quantity_out": "585 V",
+            "reserve0": "31519743 V",
+            "reserve1": "6990.4555 A",
+            "trade_price": 4496.541122213682
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 377484722,
+            "poolId": 634,
+            "recipient": "swap.alcor",
+            "reserveA": "8838.27725177 POW",
+            "reserveB": "161516 V",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x886bd3bcedff1b000000000000000000",
+            "tick": -155171,
+            "tokenA": "-32.05485155 POW",
+            "tokenB": "585 V"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 2243368192,
+            "poolId": 631,
+            "recipient": "swapdogedoge",
+            "reserveA": "147.0294 A",
+            "reserveB": "35922.94324076 POW",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x28a49aca624d3e491c06000000000000",
+            "tick": 147111,
+            "tokenA": "-0.1307 A",
+            "tokenB": "32.05485155 POW"
+          }
+        }
+      ],
+      "deduped_transfers": [
+        {
+          "contract": "core.vaulta",
+          "from": "swapdogedoge",
+          "to": "swap.defi",
+          "quantity": "0.1302 A",
+          "memo": "swap,585,2574"
+        },
+        {
+          "contract": "core.vaulta",
+          "from": "swap.defi",
+          "to": "fees.defi",
+          "quantity": "0.0001 A",
+          "memo": "Defibox: swap protocol fee"
+        },
+        {
+          "contract": "token.rms",
+          "from": "swap.defi",
+          "to": "swapdogedoge",
+          "quantity": "585 V",
+          "memo": "Defibox: swap token"
+        },
+        {
+          "contract": "token.rms",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "585 V",
+          "memo": "swapexactin#634,631#swapdogedoge#0.1304 A@core.vaulta#0"
+        },
+        {
+          "contract": "core.vaulta",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.1307 A",
+          "memo": "Swap tokenOut - Pool ID #631"
+        }
+      ],
+      "rejection_reasons": [],
+      "audit": {
+        "url": "https://eos.greymass.com/v1/history/get_transaction",
+        "method": "POST",
+        "http_status": 200,
+        "latency_ms": 6291.37,
+        "utc_timestamp": "2026-10-10T23:12:54.054866+00:00",
+        "raw_sha256": "6ebe62cb2698c59821cc38e9a8b7971957db9ca6eb6a3071c21e9672c17e32b7",
+        "gz_sha256": "cb9b3f923acd7ac3d27e2a6c039af479cb3e227d5978469004ff1b06dc6a117e",
+        "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/tx_strict_cycle_1_vaulta_a_8554c0838f317fe0.json.gz",
+        "raw_bytes_len": 30982
+      }
+    },
+    {
+      "txid": "dc404a55543fbe5f4f2644e1f8a16c3550dffea9e342ce1500fbacaeed7fe610",
+      "block_num": 524703325,
+      "block_time": "2026-10-10T20:05:36.500",
+      "primary_owner": "swapdogedoge",
+      "is_strict_cycle": true,
+      "cycle_asset": "core.vaulta::A",
+      "gross_paid": 0.04,
+      "gross_received": 0.0403,
+      "net_profit": 0.00030000000000000165,
+      "intermediate_dust": {
+        "ba.ra::HU": 8.89999999999988e-05
+      },
+      "dex_swaps_count": 4,
+      "dex_swaps": [
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 8528815,
+            "poolId": 633,
+            "recipient": "swap.alcor",
+            "reserveA": "491.6280 A",
+            "reserveB": "3076388 V",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x672b8de1fc34afab0000000000000000",
+            "tick": -7991,
+            "tokenA": "0.0400 A",
+            "tokenB": "-179 V"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 169245,
+            "poolId": 704,
+            "recipient": "swap.alcor",
+            "reserveA": "26.8157 USDT",
+            "reserveB": "106967 V",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x30497e8ea383a4a10000000000000000",
+            "tick": -9197,
+            "tokenA": "-0.0447 USDT",
+            "tokenB": "179 V"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": "301011714323",
+            "poolId": 667,
+            "recipient": "swapdogedoge",
+            "reserveA": "2999850.025016 HU",
+            "reserveB": "150.4321 USDT",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x71c627053d3d9b190000000000000000",
+            "tick": -46050,
+            "tokenA": "-0.044577 HU",
+            "tokenB": "0.0447 USDT"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 402677,
+            "poolId": 669,
+            "recipient": "swapdogedoge",
+            "reserveA": "64.840762 HU",
+            "reserveB": "4.1562 A",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x77099fff1df45e180000000000000000",
+            "tick": -47039,
+            "tokenA": "0.044488 HU",
+            "tokenB": "-0.0403 A"
+          }
+        }
+      ],
+      "deduped_transfers": [
+        {
+          "contract": "core.vaulta",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.0400 A",
+          "memo": "swapexactin#633,704,667#swapdogedoge#0.044488 HU@ba.ra#0"
+        },
+        {
+          "contract": "ba.ra",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.044577 HU",
+          "memo": "Swap tokenOut - Pool ID #667"
+        },
+        {
+          "contract": "ba.ra",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.044488 HU",
+          "memo": "swapexactin#669#swapdogedoge#0.0402 A@core.vaulta#0"
+        },
+        {
+          "contract": "core.vaulta",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.0403 A",
+          "memo": "Swap tokenOut - Pool ID #669"
+        }
+      ],
+      "rejection_reasons": [],
+      "audit": {
+        "url": "https://eos.greymass.com/v1/history/get_transaction",
+        "method": "POST",
+        "http_status": 200,
+        "latency_ms": 6828.77,
+        "utc_timestamp": "2026-10-10T23:13:00.957084+00:00",
+        "raw_sha256": "e118770cf09b650fd6f48ca3f2bb3789517b66795d06f2828be570feb07b5f9b",
+        "gz_sha256": "3323650aee2b29e5b2cce179ccecc11552c247b8d5edbf77c88fa82dcad2915c",
+        "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/tx_strict_cycle_2_vaulta_a_dc404a55543fbe5f.json.gz",
+        "raw_bytes_len": 27721
+      }
+    },
+    {
+      "txid": "4607be4878dd3f5da2c1850a930ecb1bdff32b7faf9f64d9a962af086404c13d",
+      "block_num": 524703228,
+      "block_time": "2026-10-10T20:04:48.000",
+      "primary_owner": "swapdogedoge",
+      "is_strict_cycle": true,
+      "cycle_asset": "eosio.token::EOS",
+      "gross_paid": 0.04,
+      "gross_received": 0.0402,
+      "net_profit": 0.0001999999999999988,
+      "intermediate_dust": {
+        "chexchexchex::CHEX": 0.00015772999999996706
+      },
+      "dex_swaps_count": 4,
+      "dex_swaps": [
+        {
+          "dex_contract": "swap.defi",
+          "action_name": "swaplog",
+          "data": {
+            "fee": "0.0001 EOS",
+            "owner": "swapdogedoge",
+            "pair_id": 28,
+            "quantity_in": "0.0400 EOS",
+            "quantity_out": "0.31432991 CHEX",
+            "reserve0": "7202.0419 EOS",
+            "reserve1": "56850.65973723 CHEX",
+            "trade_price": 7.8779426065162905
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": "6784237309",
+            "poolId": 690,
+            "recipient": "swap.alcor",
+            "reserveA": "196.20711422 CHEX",
+            "reserveB": "235904.4161 SVX",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x2d9d7fdfd2ffc7580000000000000000",
+            "tick": -21182,
+            "tokenA": "0.31417218 CHEX",
+            "tokenB": "-377.3300 SVX"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 22545400,
+            "poolId": 700,
+            "recipient": "swap.alcor",
+            "reserveA": "206504.6101 SVX",
+            "reserveB": "24.6362 USDT",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x7461227709a6cb020000000000000000",
+            "tick": -90348,
+            "tokenA": "377.3300 SVX",
+            "tokenB": "-0.0449 USDT"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 122673,
+            "poolId": 162,
+            "recipient": "swapdogedoge",
+            "reserveA": "13.7716 EOS",
+            "reserveB": "17.4004 USDT",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0x08727f806a3a890e0100000000000000",
+            "tick": 1104,
+            "tokenA": "-0.0402 EOS",
+            "tokenB": "0.0449 USDT"
+          }
+        }
+      ],
+      "deduped_transfers": [
+        {
+          "contract": "eosio.token",
+          "from": "swapdogedoge",
+          "to": "swap.defi",
+          "quantity": "0.0400 EOS",
+          "memo": "swap,31417218,28"
+        },
+        {
+          "contract": "eosio.token",
+          "from": "swap.defi",
+          "to": "fees.defi",
+          "quantity": "0.0001 EOS",
+          "memo": "Defibox: swap protocol fee"
+        },
+        {
+          "contract": "chexchexchex",
+          "from": "swap.defi",
+          "to": "swapdogedoge",
+          "quantity": "0.31432991 CHEX",
+          "memo": "Defibox: swap token"
+        },
+        {
+          "contract": "chexchexchex",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.31417218 CHEX",
+          "memo": "swapexactin#690,700,162#swapdogedoge#0.0401 EOS@eosio.token#0"
+        },
+        {
+          "contract": "eosio.token",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.0402 EOS",
+          "memo": "Swap tokenOut - Pool ID #162"
+        }
+      ],
+      "rejection_reasons": [],
+      "audit": {
+        "url": "https://eos.greymass.com/v1/history/get_transaction",
+        "method": "POST",
+        "http_status": 200,
+        "latency_ms": 1745.08,
+        "utc_timestamp": "2026-10-10T23:13:08.392429+00:00",
+        "raw_sha256": "cb2694b17369e1f141eb33a4acb5391743af3b9b46751525a6ab1ac392410621",
+        "gz_sha256": "70836894548bc4698e0d793e40d485b21374591d8f1261a34d3f0104d7834cac",
+        "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/tx_strict_cycle_3_eos_4607be4878dd3f5d.json.gz",
+        "raw_bytes_len": 33042
+      }
+    }
+  ],
+  "sample_candidates_excluded": [
+    {
+      "txid": "656eaa40c298a6a21611f52fd9b1988ec3bd098f28a1200940ce072184346851",
+      "block_num": 524724375,
+      "block_time": "2026-10-10T23:01:02.000",
+      "primary_owner": "xsat",
+      "is_strict_cycle": false,
+      "cycle_asset": null,
+      "gross_paid": 0.0,
+      "gross_received": 0.0,
+      "net_profit": 0.0,
+      "intermediate_dust": {},
+      "dex_swaps_count": 0,
+      "dex_swaps": [],
+      "deduped_transfers": [
+        {
+          "contract": "eosio.token",
+          "from": "core.vaulta",
+          "to": "xsat",
+          "quantity": "5.0000 EOS",
+          "memo": ""
+        },
+        {
+          "contract": "eosio.token",
+          "from": "xsat",
+          "to": "eosio.fees",
+          "quantity": "0.0002 EOS",
+          "memo": "transfer from xsat to eosio.fees"
+        },
+        {
+          "contract": "eosio.token",
+          "from": "xsat",
+          "to": "core.vaulta",
+          "quantity": "4.9998 EOS",
+          "memo": ""
+        },
+        {
+          "contract": "core.vaulta",
+          "from": "core.vaulta",
+          "to": "xsat",
+          "quantity": "4.9998 A",
+          "memo": ""
+        }
+      ],
+      "rejection_reasons": [
+        "资产 eosio.token::EOS 净收益非正: 支出 5.0, 收回 5.0, 差值 0.000000"
+      ],
+      "audit": {
+        "url": "https://eos.greymass.com/v1/history/get_transaction",
+        "method": "POST",
+        "http_status": 200,
+        "latency_ms": 963.71,
+        "utc_timestamp": "2026-10-10T23:13:10.747046+00:00",
+        "raw_sha256": "95a46933dd45fdfb37b681703d2fa4a46edb5eb1db3c39082dd208bc4c9e8445",
+        "gz_sha256": "41189d33a68b76cfb2055558947e292ae76efb448f829a4105d929928b46a3ad",
+        "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/tx_excluded_powerup_proxy_656eaa40c298a6a2.json.gz",
+        "raw_bytes_len": 24821
+      }
+    },
+    {
+      "txid": "bf9d13ebeb7e8e3fb3a582b5c5ea78b40f2ce339257d422d2df2c5b039cea1eb",
+      "block_num": 524708006,
+      "block_time": "2026-10-10T20:44:37.000",
+      "primary_owner": "swapdogedoge",
+      "is_strict_cycle": false,
+      "cycle_asset": null,
+      "gross_paid": 0.0,
+      "gross_received": 0.0,
+      "net_profit": 0.0,
+      "intermediate_dust": {},
+      "dex_swaps_count": 3,
+      "dex_swaps": [
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 646242,
+            "poolId": 427,
+            "recipient": "swap.alcor",
+            "reserveA": "3.2183 A",
+            "reserveB": "1369.7575 LYNX",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0xaa678bc15d2780eb1400000000000000",
+            "tick": 60817,
+            "tokenA": "0.0005 A",
+            "tokenB": "-0.1750 LYNX"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 1421402,
+            "poolId": 104,
+            "recipient": "swap.alcor",
+            "reserveA": "39.953804 PWOMBAT",
+            "reserveB": "8.2752 LYNX",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0xe0cdec88c656b0090000000000000000",
+            "tick": -65488,
+            "tokenA": "-1.258336 PWOMBAT",
+            "tokenB": "0.1750 LYNX"
+          }
+        },
+        {
+          "dex_contract": "swap.alcor",
+          "action_name": "logswap",
+          "data": {
+            "liquidity": 394012,
+            "poolId": 101,
+            "recipient": "swapdogedoge",
+            "reserveA": "0.7589 EOS",
+            "reserveB": "260.282132 PWOMBAT",
+            "sender": "swapdogedoge",
+            "sqrtPriceX64": "0xd7b360e99b0fb1581d01000000000000",
+            "tick": 113079,
+            "tokenA": "-0.0015 EOS",
+            "tokenB": "1.258336 PWOMBAT"
+          }
+        }
+      ],
+      "deduped_transfers": [
+        {
+          "contract": "core.vaulta",
+          "from": "swapdogedoge",
+          "to": "swap.alcor",
+          "quantity": "0.0005 A",
+          "memo": "swapexactin#427,104,101#swapdogedoge#0.0014 EOS@eosio.token#0"
+        },
+        {
+          "contract": "eosio.token",
+          "from": "swap.alcor",
+          "to": "swapdogedoge",
+          "quantity": "0.0015 EOS",
+          "memo": "Swap tokenOut - Pool ID #101"
+        }
+      ],
+      "rejection_reasons": [
+        "无同一资产闭环出入（未同时存在支出与收回）"
+      ],
+      "audit": {
+        "url": "https://eos.greymass.com/v1/history/get_transaction",
+        "method": "POST",
+        "http_status": 200,
+        "latency_ms": 2193.32,
+        "utc_timestamp": "2026-10-10T23:13:12.321373+00:00",
+        "raw_sha256": "969da9c8caba0b461ea6db3053652c7bfeb147899c46b170cf85a040816e9f8f",
+        "gz_sha256": "b5f637a9533f4dc0950cf6766685092779b14a730cf468a3c7b3297bbe1946c4",
+        "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VAULTA/20261010T221356Z-quota-resume-high/raw/tx_excluded_single_way_swap_bf9d13ebeb7e8e3f.json.gz",
+        "raw_bytes_len": 16369
+      }
+    }
+  ]
+}

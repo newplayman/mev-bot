@@ -61,3 +61,5 @@
 | 2026-10-10T23:11:13.490961+00:00 | t2-nevm | [DONE] T048 Neo high3raw NFT/owner/fee及6tests有限验收，全链UNKNOWN；ICP medium实派，5实际运行 | REPORT-T048.md |
 
 | 2026-10-10T23:15:38.025246+00:00 | t2-nevm | [DONE] T049 Kadena8HTTP/IOTA3raw gas+calls有限验收，全链UNKNOWN；Waves/Ergo medium实派，4实际运行 | REPORT-T049.md |
+
+| 2026-10-10T23:17:16.661707+00:00 | t2-nevm | [DONE] T050 Vaulta3raw历史锚点/授权/转账/资源有限验收，全部窗口外，窗口收益UNKNOWN；Zilliqa medium实派，5实际运行 | REPORT-T050.md |
