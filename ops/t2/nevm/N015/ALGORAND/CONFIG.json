@@ -1,0 +1,7 @@
+{
+  "chain": "ALGORAND",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-algorand",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z",
+  "result_path": "ops/t2/nevm/N015/ALGORAND/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/ALGORAND/DELIVERY_CN.md"
+}

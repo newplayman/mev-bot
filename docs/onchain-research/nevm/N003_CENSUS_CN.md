@@ -97,3 +97,10 @@ SOL初判低成本待命，不做执行投入；用户醒后终裁。最后一�
 | Aptos | 300版本抽样另57目标actor账本；3raw sender/status/gas已核，profit事件非资产闭环证据 | UNKNOWN（7所谓严格候选未验收；top1误用单笔份额） | UNKNOWN | medium FAIL；high冻结缓存会计重算，三档待一级 |
 
 HyperCore high更新：3receipt gas与流核实，但所有signer USDC out0（第一笔in48825，其余in0）；strict1宣称拒收。签名者循环/合约借款归属、净额/总体上界仍UNKNOWN；两agy档失败已按v2派luna medium45min冻结缓存重建，不新增网络。
+
+## N015接续限定验收（REPORT-T029）
+
+HyperCore luna三raw签名者/gas/Transfer及离线变异通过；3笔已证签名者循环0，第一笔只有48825 raw USDC利润入账，合约flash借還受益归属UNKNOWN。这只说明三个筛选例不满足同signer实际A出入，不表示HyperCore/HyperEVM全链零套利。总体/日净额/可达/设施覆盖比UNKNOWN，低成本待命为研究建议待一级；离线三例工具已修真实A总出入字段，不宣称通用detector正确。
+
+| NEAR | 声称35/6126块339tx，但原始RPC未落盘；2swap不足A闭环 | strict/日净额/同actor失败费UNKNOWN | medium FAIL；high45min取证运行，三档待一级 |
+| Algorand（第二批） | 未触达链，atomic group与单tx严格循环分开 | 候选/毛利/净额/覆盖比待实测 | medium45min已派，待交付验收 |

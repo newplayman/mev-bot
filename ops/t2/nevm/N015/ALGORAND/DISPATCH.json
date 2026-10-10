@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-10T21:16:49.867556+00:00",
+  "chain": "ALGORAND",
+  "stage": "",
+  "model": "gemini-3.8-flash-medium",
+  "runner_pid": 90076,
+  "watcher_pid": 90077,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-algorand",
+  "branch": "nevm/n015-algorand",
+  "reason": "HyperCore三缓存限定验收后立即补派未触达Algorand，原子group/低费机制适合广覆盖；v2首档"
+}

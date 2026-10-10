@@ -1,0 +1,15 @@
+{
+  "status": "FAIL_UNVERIFIABLE_CENSUS",
+  "source_sha": "13f771a45afc7a30fdfc425df8cc44f885817d8d",
+  "raw_listing": [
+    "detailed_candidates.json (derived only)"
+  ],
+  "reasons": [
+    "rpc_call calculates SHA but does not save raw responses; no 3sample original output can be replayed",
+    "strict detector only logs containing swap>=2 + success, no same-A/in-out/intermediate-dust",
+    "same_signer_failed_fee sums entire fee total for any signer with failure, including successful fees",
+    "tip0 hardcoded without transfer evidence",
+    "sample systematic stride not random seed; extra anchor samples mixed"
+  ],
+  "next": "flash-high once; raw capture and corrected strict/accounting"
+}

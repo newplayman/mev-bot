@@ -1,0 +1,29 @@
+{
+  "status": "LIMITED_ACCEPTED_FROZEN_THREE",
+  "source_sha": "8cd569146065d6366637c6463267e25585183740",
+  "signer_strict_proven": 0,
+  "screened": 3,
+  "whole_chain_cycle_count": "UNKNOWN",
+  "gross_net_daily_usd": "UNKNOWN",
+  "ownership_borrow_beneficiary": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "scope": "Only three screened receipt gas/Transfer ledgers and counterfactual test; not full census; contract dust check not generalized signer proof",
+  "parent_small_fix": "actual A-out and A-in sums replace net-derived labels (original three numerically unchanged)",
+  "raw_artifacts": [
+    {
+      "index": 1,
+      "tx_sha256": "2887d69f31f2f6d4cfbb8af658d14be142346281b8472eae3c1a9b04fe946ba5",
+      "receipt_sha256": "f6d6b79762eb6ca00e9e48381ceda868beac33ef8f25b2b592b4765b506f62ab"
+    },
+    {
+      "index": 2,
+      "tx_sha256": "884088c8539e61e8b1903d0a3435c5cb0276443d621a640cfdb56c569890abb9",
+      "receipt_sha256": "7331b7859027992bcf0bbb743a57837df18dc3cc8105190bfe2818a903864954"
+    },
+    {
+      "index": 3,
+      "tx_sha256": "419a14aadc144a6ee0e2c6352292c2f59004fd27adca347e4d07a118539f4fd6",
+      "receipt_sha256": "acbad3b54a23dc4b91dbe256b8f6a0b859b58b1c5e002832fe6e0a2b29c7b009"
+    }
+  ]
+}

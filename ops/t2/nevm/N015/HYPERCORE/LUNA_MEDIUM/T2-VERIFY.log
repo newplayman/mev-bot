@@ -1,0 +1,9 @@
+PASS tx1 SHA/signer/Aout=0/Ain=48825/feewei=154021352554377; strict not proven
+PASS tx2 SHA/signer/Aout=0/Ain=0/feewei=84468361310886; strict not proven
+PASS tx3 SHA/signer/Aout=0/Ain=0/feewei=52458004043079; strict not proven
+COUNTERFACTUAL_MUTATION candidate1_strict_before=False after=True => PASS (criterion flips; synthetic only)
+N015 FROZEN RECEIPT LEDGER
+tx1 signer_out=0 signer_in=48825 net=48825 swaps=3 gas_fee_wei=154021352554377 strict=False
+tx2 signer_out=0 signer_in=0 net=0 swaps=2 gas_fee_wei=84468361310886 strict=False
+tx3 signer_out=0 signer_in=0 net=0 swaps=2 gas_fee_wei=52458004043079 strict=False
+strict_proven=0/3; empty_set_degenerate=True; USD_net=UNKNOWN; ledger=/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high-luna/receipt_ledger.json

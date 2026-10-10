@@ -1,0 +1,10 @@
+{
+  "domain": "Hyperliquid HyperCore Spot / HyperEVM",
+  "scope": "Frozen cached receipt re-accounting only",
+  "candidate_hashes_screened": 3,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "cached receipts show signer USDC out=0 for each candidate; price is not window-aligned; full search coverage unknown",
+  "recommendation": "待一级裁决",
+  "sample_window": "UNKNOWN in this re-accounting; do not inherit prior stale window claim"
+}

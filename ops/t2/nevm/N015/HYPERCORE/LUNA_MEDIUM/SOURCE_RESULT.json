@@ -1,0 +1,125 @@
+{
+  "task": "N015-HYPERCORE v2 third-tier frozen-cache rework",
+  "status": "PARTIAL_FROZEN_CACHE_RECALCULATION",
+  "scope": "Only 3 cached EVM tx/receipt pairs were recalculated; no network requests. HyperCore spot and cross-domain cached snapshots are not promoted to realized arbitrage or current-window accounting.",
+  "frozen_cache_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high",
+  "sampled_candidate_count": 3,
+  "signer_strict_proven_count": 0,
+  "strict_empty_set_degenerate": true,
+  "ledger_rule": "receipt status success AND signer USDC out>0 AND signer USDC in>0 AND signer net>0 AND >=2 Swap events AND contract intermediate token net abs<=10 raw units; amounts are raw token units.",
+  "candidates": [
+    {
+      "index": 1,
+      "tx_hash": "0xf33d1b41c8b3d8b1e7fa4a4d100d3a230a93ac5aa0a04b2cf14f6d45a0c8137a",
+      "signer": "0x454c16ca9e6b817f4b6ff86292783c14db07a7e4",
+      "contract": "0x30e81e4d8790fd5203072ebba81f8e5d85f513a3",
+      "status": "0x1",
+      "swap_event_count": 3,
+      "usdc_signer_out_raw": 0,
+      "usdc_signer_in_raw": 48825,
+      "usdc_signer_net_raw": 48825,
+      "usdc_contract_net_raw": 1,
+      "intermediate_contract_net_raw": {
+        "0xd7a533a6f10e09548132316de3735b9957c987d1": 0,
+        "0x07c57e32a3c29d5659bda1d3efc2e7bf004e3035": 1,
+        "0xfd739d4e423301ce9385c1fb8850539d657c296d": 1,
+        "0x5555555555555555555555555555555555555555": 1
+      },
+      "dust_tolerance_raw_units": 10,
+      "dust_pass": true,
+      "strict_signer_cycle": false,
+      "gas_used": 800021,
+      "effective_gas_price_wei": 192521637,
+      "fee_wei": 154021352554377,
+      "usd_net": "UNKNOWN (window-aligned token pricing unavailable; cached snapshot is outside tx window)",
+      "tx_sha256": "2887d69f31f2f6d4cfbb8af658d14be142346281b8472eae3c1a9b04fe946ba5",
+      "receipt_sha256": "f6d6b79762eb6ca00e9e48381ceda868beac33ef8f25b2b592b4765b506f62ab",
+      "ownership_scope": "signer Transfer events only; contract inventory/borrow beneficial ownership UNKNOWN"
+    },
+    {
+      "index": 2,
+      "tx_hash": "0x75f6b0d52c5ed48ba0482fddd343b7bbdcc56adae76372bc3e86f6a01249c15e",
+      "signer": "0xf9f6f671f579f8d0b9108762a9d5b804678e4705",
+      "contract": "0xa3134403f9322685b088f57c4b08a20c00a90354",
+      "status": "0x1",
+      "swap_event_count": 2,
+      "usdc_signer_out_raw": 0,
+      "usdc_signer_in_raw": 0,
+      "usdc_signer_net_raw": 0,
+      "usdc_contract_net_raw": 0,
+      "intermediate_contract_net_raw": {
+        "0x8c6eb3c8d1fddc752684274fb4a3eb98dbe9cd26": 0,
+        "0x5555555555555555555555555555555555555555": 0
+      },
+      "dust_tolerance_raw_units": 10,
+      "dust_pass": true,
+      "strict_signer_cycle": false,
+      "gas_used": 447034,
+      "effective_gas_price_wei": 188952879,
+      "fee_wei": 84468361310886,
+      "usd_net": "UNKNOWN (window-aligned token pricing unavailable; cached snapshot is outside tx window)",
+      "tx_sha256": "884088c8539e61e8b1903d0a3435c5cb0276443d621a640cfdb56c569890abb9",
+      "receipt_sha256": "7331b7859027992bcf0bbb743a57837df18dc3cc8105190bfe2818a903864954",
+      "ownership_scope": "signer Transfer events only; contract inventory/borrow beneficial ownership UNKNOWN"
+    },
+    {
+      "index": 3,
+      "tx_hash": "0x6c574d1b14bf8253d15f07e2e0aa68f697d01cee64783c11c03f4e999a07c6e1",
+      "signer": "0xc875f2277a5112364cc1e5ee9d9247a5d37dcefb",
+      "contract": "0xcca84f3e9d409d2394659447853cf4c356d7415b",
+      "status": "0x1",
+      "swap_event_count": 2,
+      "usdc_signer_out_raw": 0,
+      "usdc_signer_in_raw": 0,
+      "usdc_signer_net_raw": 0,
+      "usdc_contract_net_raw": 6490,
+      "intermediate_contract_net_raw": {
+        "0xa8ddb5cd96b5222afe198316e9a57caa642850d5": 0,
+        "0x5555555555555555555555555555555555555555": 0
+      },
+      "dust_tolerance_raw_units": 10,
+      "dust_pass": true,
+      "strict_signer_cycle": false,
+      "gas_used": 498873,
+      "effective_gas_price_wei": 105153023,
+      "fee_wei": 52458004043079,
+      "usd_net": "UNKNOWN (window-aligned token pricing unavailable; cached snapshot is outside tx window)",
+      "tx_sha256": "419a14aadc144a6ee0e2c6352292c2f59004fd27adca347e4d07a118539f4fd6",
+      "receipt_sha256": "acbad3b54a23dc4b91dbe256b8f6a0b859b58b1c5e002832fe6e0a2b29c7b009",
+      "ownership_scope": "signer Transfer events only; contract inventory/borrow beneficial ownership UNKNOWN"
+    }
+  ],
+  "contract_borrow_repay": "Potential flash borrow/repay paths visible in cached logs, but responsible beneficiary ownership and attribution cannot be established from contract deltas alone; UNKNOWN.",
+  "accounting": {
+    "gross_profit_A": "UNKNOWN for signer; receiving-only transfer is not proof of signer cycle",
+    "fee": "gasUsed * effectiveGasPrice, computed in wei per candidate",
+    "tip": "UNKNOWN",
+    "failed_same_signer_count_and_fees": "UNKNOWN (cache does not establish complete signer history)",
+    "window_aligned_USD_net": "UNKNOWN (available price snapshot outside transaction window)",
+    "unpriced_count": 3
+  },
+  "statistics": {
+    "screened_hash_top1_share": "NOT COMPUTED; screened candidates are not strict signer set",
+    "strict_set_top1_share": "UNKNOWN / DEGENERATE (n=0)",
+    "daily_formula": "known strict net in window / (observed window seconds / 86400) / sampling_rate; unavailable because strict proven n=0 and sampling probability/window-to-candidate coverage unavailable",
+    "daily_value": "UNKNOWN"
+  },
+  "facility_and_reachability": {
+    "public_endpoint_fee": "FREE public endpoints; this is not total execution cost",
+    "our_reachable_net_per_day": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (execution-cost denominator missing)"
+  },
+  "recommendation": "待一级裁决：本次 strict signer proven set 为 0/3；仅凭此小且筛选过的集合，不能升级或因日收益阈值关闭。",
+  "source_urls": [
+    "https://api.hyperliquid.xyz/info",
+    "https://rpc.hyperliquid.xyz/evm",
+    "https://hypurrscan.io"
+  ],
+  "artifacts": {
+    "ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high-luna/receipt_ledger.json",
+    "raw_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high",
+    "audit_original_medium": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high-luna/audit_original_medium",
+    "verify_script": "tools/onchain_research/n015_verify_receipts.py",
+    "report": "docs/onchain-research/nevm/N015_HYPERCORE_CN.md"
+  }
+}

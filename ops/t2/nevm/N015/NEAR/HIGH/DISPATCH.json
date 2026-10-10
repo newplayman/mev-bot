@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-10T21:16:48.777224+00:00",
+  "chain": "NEAR",
+  "stage": "HIGH",
+  "model": "gemini-3.8-flash-high",
+  "runner_pid": 90047,
+  "watcher_pid": 90048,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-near",
+  "branch": "nevm/n015-near",
+  "reason": "medium FAIL raw未落盘/循环与失败费不成立，T2-MEDIUM-FAIL.json"
+}
