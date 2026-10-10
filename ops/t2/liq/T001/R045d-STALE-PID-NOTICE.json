@@ -1,0 +1,13 @@
+{
+  "notification_pid": 94128,
+  "notification_classification": "CANCELLED_STALE_NOTICE",
+  "old_worker_pid": 94128,
+  "old_alive": false,
+  "active_worker_pid": 95029,
+  "active_worker_alive": true,
+  "active_guard_pid": 95030,
+  "active_guard_alive": true,
+  "deadline_utc": "2026-10-10T22:07:11.357699+00:00",
+  "failure_count": 0,
+  "checked_utc": "2026-10-10T21:25:26.470964+00:00"
+}
