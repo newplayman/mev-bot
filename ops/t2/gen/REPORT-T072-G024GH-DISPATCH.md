@@ -1,0 +1,14 @@
+[DONE] T072 G/H新六链有界普查已并行派发
+- 时间2026-10-10T22:52:55Z；D7892c4e5第二最终部分接受收口，无第三审/后续采集。
+- 为维持≥3并扩大未测DEX范围，自拟G(Zora/Lisk/Mode)与H(Gnosis/opBNB/Manta Pacific)，先TASKS旧范围去重。
+- 各独立WT wt-gen-g024g-evm-cycles / wt-gen-g024h-evm-cycles，基线7892c4e5；不重复旧清算或已经完成的循环窗口。
+- G wrapper26513/PTY4994，guardian27056/PTY33184；H wrapper26514/PTY1015，guardian27055/PTY77169。
+- 各60min，开始22:52:05Z、截止23:52:05Z；spec/log/launch/dispatch/exit在外置gen/g024g与g024h。
+- v2每档一次；各模型worker独立shell守护；只有实际exit3+quota429自动切下一档，终止于luna medium、不自动high。
+- model worker/guardian/真实失败证据以launch与dispatch记录，禁止跳档、自用sol或转派下一级。
+- 每批累计4500/每链1500请求、chain1rps/总3rps，免费无key，不Alchemy/feed/交易/节点；429整task停。
+- 各链至多50候选receipt/20fullblock，窗口真实timestamps、累计ledger不可覆盖；missing字段UNKNOWN。
+- 同to目标取候选tx地址，匹配所有value交易实际status回执，不能用全链常见to代替；缺status未知不当失败0。
+- 只调用公共cycle_closure不自实现闭合；净利/完整费用/路线/身份未证不强G015定档，报告证据待齐。
+- 个别链端点不可得，实际错误raw与UNKNOWN可有界交付；不要长模型监督/全仓库大输出。
+- F/G/H本轮实际进程快照由ps输出留证，派完结束不轮询；其他已退出任务仍各自待验。

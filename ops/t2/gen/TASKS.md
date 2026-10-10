@@ -209,3 +209,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:45:48Z T070 G024D57176a7e首验失败1：12tests/376prepost/375rawSHA/Sonic3599s/2父样例过，feeTop3全链与candidateTop3无交集0，不能同to失败fee；Hyper rate limited真实，CeloTLS真实。v2→luna high25299/25301 guardian25482 PTY45892/4074原截止23:30:25Z，只离线freeze/fullblock/receipt同to重对账，新增RPC0，不构造missingtx字段。下一第二最终部分接受余UNKNOWN不第三审M，双退出去重；spec/父证据gen/g024d high-dispatch/parent-review1。
 
 2026-10-10T22:51:35Z T071 G024D58fefe50第二最终部分接受7taskfiles并收口；15tests/375rawSHA/8源SHA/同to2父真实fee/离线对象rerun一致、ledger前后不变、新增RPC0。Sonic2knownstatus=2success/0failure仅样本，closure/net/fullfailurefeeUNKNOWN，Celo无窗/Hyper仅锚日志未知，三链证据待齐不定档。父小修fullblock空块识别用manifest blocknums非硬coded IDs，输出一致；不第三审不再采，通用SUMMARY不合入。剩C/P/E/026/027待各通知对应验收。
+
+2026-10-10T22:52:55Z T072 D已部分收口后为≥3+未触达广覆盖自拟G(Zora/Lisk/Mode)26513 guard27056 PTY4994/33184与H(Gnosis/opBNB/Manta Pacific)26514 guard27055 PTY1015/77169；各60min deadline23:52:05Z基线7892c4e5。各档一次quota失败自动v2到medium，model worker/guardian/证据录launch/dispatch。只公共module、candidate同to真实receipt，有界50cand/20fullblock，4500/链1500、chain1rps、429全task停；绝对外置gen/g024g/h，无key/feed/真钱，无第三审M；先对旧链范围避免重复。
