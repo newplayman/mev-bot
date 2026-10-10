@@ -1,0 +1,48 @@
+{
+  "delivery": "d7134203c0c4835f246e04119c46db5a595e2190",
+  "root_tests": 15,
+  "real_counts_equal": true,
+  "three_old_counterexamples_fixed": true,
+  "pool_tx": 424,
+  "trusted_pool_tx": 328,
+  "unknown_pool_tx": 96,
+  "sync_all": 440,
+  "sync_trusted": 334,
+  "samples": [
+    {
+      "tx": "0x80d7f350355b822ede0a380be3d9ffee37a35d1f2def1fea6ced4c3cecee126f",
+      "gas": 3739659564000,
+      "transfer_sync_swap_raw_equal": true
+    },
+    {
+      "tx": "0xc06ef65d79b5048bbcfdcaace7d29270b1464e1be3ab8f1afa72a116a382c23b",
+      "gas": 2724682902000,
+      "transfer_sync_swap_raw_equal": true
+    },
+    {
+      "tx": "0xaf267e8e4c29e7630b27ac210bede2f4a7b667c31e326dea2ae928bc84086871",
+      "gas": 14052505110000,
+      "transfer_sync_swap_raw_equal": true
+    }
+  ],
+  "coverage": {
+    "min_block": 79012837,
+    "max_block": 79957614,
+    "total_complete_blocks": 3104,
+    "total_single_tx_blocks": 380,
+    "total_deduplicated_receipts": 40183,
+    "clean_receipts_count": 40183,
+    "successful_receipts_count": 24746,
+    "failed_receipts_count": 15437,
+    "v2_related_receipts_count": 400,
+    "total_pool_tx_count": 424,
+    "total_sync_events": 440,
+    "total_pools_interacted": 147
+  },
+  "limitations": [
+    "Malformed Sync warnings named sync_short_data/sync_malformed_data/sync_malformed_topics are not marked in invalid_blocks (code expects malformed_sync_abi). General reserve continuity remains NOT_ACCEPTED.",
+    "Report total Sync440 includes unknown pool Sync; trusted label is wrong. All-sync accompanies normal claim cannot be inferred from standalone-sync count only.",
+    "Registry metadata is frozen attribution, not verified contract ABI. Profit/economics UNKNOWN."
+  ],
+  "code_sha256": "082bb0bb667746a2a6e74cba7525e0699369dcc5034281a3c70d1f22b098764f"
+}

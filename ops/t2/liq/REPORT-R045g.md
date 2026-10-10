@@ -1,0 +1,14 @@
+[DONE] R045g 两轮后部分接受；已证统计合入，一般状态连续性和经济结论未验收。
+- 原交付 d7134203c0c4835f246e04119c46db5a595e2190；根15项测试PASS、全量计数一致、三笔Transfer/Sync/Swap/gas原始字节核对PASS。
+- RH采样区间79012837..79957614；完整块3104、单收据块380；40183去重无冲突收据中成功24746/失败15437。
+- 400个独立交易含424个pool-tx；冻结metadata内328个普通Swap结算、96个池归属UNKNOWN。
+- 全部Sync440次，其中metadata内334、未知池106；不得把440称可信Sync，不接受“所有Sync均为正常”泛化文字。
+- metadata内直接转账/转账Sync/独立Sync/未归属出库候选均0；仅此离散样本计数，不能说明全链没有机会。
+- 修复已核：冲突日志隔离、空Transfer不造候选、相邻单收据块前态UNKNOWN；严格ABI和边界测试通过。
+- 剩余限制：畸形Sync警告名称与invalid_blocks闸门不匹配，一般reserve连续性未验收；相关明细不能作为获利或余额超reserve证明。
+- 未知项：skim调用归因、真实balance超额、trace、净利与USD定价；经济DEGENERATE，低成本待命。
+- 本轮RPC0；算力/服务成本USD UNKNOWN；只读无发送。
+- 三笔tx：80d7f350…/79306711 idx3 gas3739659564000；c06ef65d…/79336927 idx13 gas2724682902000；af267e8e…/79885242 idx3 gas14052505110000（native_wei）。
+- 原报告保留在执行器树，本线采用本报告纠正分母；脚本保留原版并附未验收说明，不视为一般闸门放行。
+- 证据：T001/R045g-FINAL-PARTIAL-ACCEPTANCE.json；外置盘R045g/root-review-repair与原data。
+- 按一级22:12Z两轮规则，不做第三轮；继续R045h离线Flash借贷事件测量，R044C最高优先级不变。
