@@ -1,0 +1,15 @@
+{
+  "task": "R045a-high-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a-high",
+  "base_commit": "5108fcadfeed264adfc67c1692fccbf9683e15fa",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T21:12:32.554131+00:00",
+  "deadline_utc": "2026-10-10T21:45:13.483926+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a-high/ops/t2/liq/T001/R045a-HIGH-SMALL-REPAIR-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair",
+  "alias": "rh_pocket",
+  "small_repair_count": 1,
+  "worker_pid": 88317,
+  "wrapper_pid": 88316,
+  "independent_guard_pid": 88318
+}

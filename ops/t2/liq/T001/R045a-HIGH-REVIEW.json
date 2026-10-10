@@ -1,0 +1,17 @@
+{
+  "commit": "5108fcadfeed264adfc67c1692fccbf9683e15fa",
+  "root_tests": "10 PASS",
+  "real_atomic_events": 16,
+  "real_sample_checks": 3,
+  "fake_partial_burn_flags": [
+    false
+  ],
+  "fake_report_still_full_burn100": true,
+  "fake_invalid_swap_event_count": 1,
+  "remaining": [
+    "hardcoded full-burn100%",
+    "incomplete swap payload accepted",
+    "infrastructure cost hardcoded0",
+    "deleted original root report needs restore from commit7914fa89; original report remains rejected evidence"
+  ]
+}
