@@ -1,0 +1,19 @@
+{
+  "task": "R045e-high-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045e-high",
+  "base_commit": "43a166fd",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T21:52:40.367837+00:00",
+  "deadline_utc": "2026-10-10T22:27:46.598060+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045e-high/ops/t2/liq/T001/R045e-HIGH-SMALL-REPAIR-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045e-high-small-repair",
+  "alias": "NONE_OFFLINE_ONLY",
+  "failed_tiers": [
+    "flash-medium c56bef4f malformed/untrusted verified, fee0 unknown, coverage omission, zero UNKNOWN abandoned"
+  ],
+  "same_tier_small_repair": 1,
+  "original_deadline_unchanged": true,
+  "worker_pid": 11332,
+  "wrapper_pid": 11331,
+  "independent_guard_pid": 11333
+}

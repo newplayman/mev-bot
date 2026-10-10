@@ -1,0 +1,62 @@
+{
+  "delivery": "43a166fd",
+  "root_tests": "14 tests OK",
+  "real_metrics_reproduced": {
+    "candidate_current_verified": 175,
+    "exact_matches": 173,
+    "loader_audit": {
+      "key_forms": {
+        "eth_blockNumber": 2,
+        "eth_getBlockReceipts": 3104,
+        "eth_getBlockByNumber": 66,
+        "eth_getCode": 274,
+        "eth_getLogs": 258,
+        "eth_getTransactionReceipt": 430,
+        "eth_call": 128
+      },
+      "total_complete_blocks": 3104,
+      "empty_complete_blocks": 0,
+      "total_single_tx_blocks": 380,
+      "single_tx_blocks_outside_complete": 344,
+      "all_block_receipt_txs": 39801,
+      "all_single_tx_receipts": 430,
+      "overlap_txs": 48,
+      "receipt_conflicts_count": 0,
+      "total_deduplicated_receipts": 40183,
+      "min_complete_block": 79012837,
+      "max_complete_block": 79957614
+    }
+  },
+  "samples": [
+    {
+      "tx": "0xb87adb79b3a2d40627e60fe1eabfcfc9d82fdc6f226ea07c8f7f6be3506791ae",
+      "block": 79896792,
+      "idx": 5,
+      "gas_wei": 3050467488000,
+      "fee_sources_in_record": []
+    },
+    {
+      "tx": "0xe5fe1fdae6e1c28fdabd6bf5cd8529e4a2e40f49e1640f6cf50eb349dc4b98e6",
+      "block": 79895292,
+      "idx": 3,
+      "gas_wei": 4496150528000,
+      "fee_sources_in_record": []
+    },
+    {
+      "tx": "0x1aa22b22a0e72ea72a3329c9f2f7d9048b4bc729c60f4a136cc8be11858dbbe2",
+      "block": 79868542,
+      "idx": 2,
+      "gas_wei": 10331804352000,
+      "fee_sources_in_record": []
+    }
+  ],
+  "extra_malformed_v4_still_verified": 1,
+  "failed_getBlockReceipts_counted_complete": 1,
+  "remaining": [
+    "static fee trusted from unproven metadata integer, no proof source per pool; 175 must be CANDIDATE not VERIFIED absent primary source",
+    "parser warnings and receipt source conflict count not propagated to failclosed; malformed thirdswap suppressed",
+    "block coverage includes failed non-list responses",
+    "report starts # [DONE] instead of tag; no full case hashes/source proofs"
+  ],
+  "decision": "SMALL_REPAIR original high deadline: downgrade unproven candidates and close remaining failclosed gates, no new data collection"
+}
