@@ -1,0 +1,17 @@
+{
+  "task": "R044A",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-shadow-a-luna",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "budget_seconds": 2400,
+  "tier": 3,
+  "attempt": 1,
+  "counted_failures_before": 1,
+  "authorization": "INBOX R044 revision budget 2026-10-10T16:13Z",
+  "spec_sha256": "42e63f1cd7bb9367dadefe5dd33f790bee1895ca369bb3413ce8497d80d89d62",
+  "start_utc": "2026-10-10T16:14:52.981917+00:00",
+  "deadline_utc": "2026-10-10T16:54:52.981917+00:00",
+  "worker_pid": 37333,
+  "wrapper_pid": 37328,
+  "independent_guard_pid": 37334
+}
