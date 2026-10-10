@@ -1,0 +1,7 @@
+{
+  "chain": "KADENA",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-kadena",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/KADENA/20261010T221355Z-high",
+  "result_path": "ops/t2/nevm/N015/KADENA/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/KADENA/DELIVERY_CN.md"
+}

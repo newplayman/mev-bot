@@ -1,0 +1,31 @@
+n015_neo_test.py exit0
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+
+n015_neo_verify.py exit0
+=== 1. Checking File Existence ===
+[PASS] Found: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo/ops/t2/nevm/N015/NEO/RESULT.json
+[PASS] Found: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo/ops/t2/nevm/N015/NEO/PROPOSED_ROW.json
+[PASS] Found: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo/ops/t2/nevm/N015/NEO/DELIVERY_CN.md
+[PASS] Found: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo/docs/onchain-research/nevm/N015_NEO_CN.md
+
+=== 2. Checking N015_NEO_CN.md Line Count ===
+Report line count: 12
+[PASS] Report lines <= 40.
+
+=== 3. Checking RESULT.json Integrity ===
+[PASS] Candidates count: 4
+[PASS] Candidate 1 (0x86367a8c5aa78d...) raw file & SHA verified.
+[PASS] Candidate 2 (0x9fcf52ca6498a1...) raw file & SHA verified.
+[PASS] Candidate 3 (0xaeb5762e3d2936...) raw file & SHA verified.
+[PASS] Candidate 4 (0xbd1073747188cb...) raw file & SHA verified.
+
+=== 4. Checking PROPOSED_ROW.json Structure ===
+[PASS] PROPOSED_ROW.json schema verified.
+
+=== All Verifications Passed Successfully (Exit 0) ===
+
+Parent three raw SHA/fee/gross assertions PASS; strict detector NOT ACCEPTED

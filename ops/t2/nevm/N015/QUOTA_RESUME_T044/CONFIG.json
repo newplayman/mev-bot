@@ -1,0 +1,22 @@
+{
+  "not_before_utc": "2026-10-10T23:01:31+00:00",
+  "tasks": [
+    {
+      "task": "KADENA-HIGH-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/KADENA/HIGH/QUOTA_RESUME"
+    },
+    {
+      "task": "VAULTA-HIGH-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/VAULTA/HIGH/QUOTA_RESUME"
+    },
+    {
+      "task": "IOTA-HIGH-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/IOTA/HIGH/QUOTA_RESUME"
+    },
+    {
+      "task": "NEO-HIGH",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/NEO/HIGH"
+    }
+  ],
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3"
+}

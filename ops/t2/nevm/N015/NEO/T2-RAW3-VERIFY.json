@@ -1,0 +1,63 @@
+{
+  "source_sha": "430ce8526c259bf2c70d0b41cbffc09666c2dfbb",
+  "samples": [
+    {
+      "hash": "0x86367a8c5aa78d3ab555805619f3d4894645fb96eb4cd5f6a3506314e133253e",
+      "raw_sha": "4b259523ee37344e88fa87cfa29104c7d192aee9a7e86110b9707e639e25ca05",
+      "sender": "NWfQNiCVdiZP9qWJCfkyDck4qtPrS2xu5d",
+      "sysfee_raw": "2313020",
+      "netfee_raw": "38764",
+      "vmstate": "HALT",
+      "gross_in": {},
+      "gross_out": {},
+      "transfer_events": [
+        {
+          "contract": "0x341cbe084b3b15fccf15064c7b7790f5f0f659d2",
+          "from": "NT79q782Bj4GNv8SwP23ARRTDNjQUsQq8U",
+          "to": "NPiwNPA7KNi7YpRy2VoyqNccg13xduKhkF",
+          "amount": 1,
+          "value_type": "Integer"
+        }
+      ]
+    },
+    {
+      "hash": "0x9fcf52ca6498a16d4d503bff86d84c9f504a4bd672bebd8e1e1d532f3ec85b2f",
+      "raw_sha": "9eee67093a74631367929f0cd3d811178eccde503821b3db4d3bdf5bd431f875",
+      "sender": "NWfQNiCVdiZP9qWJCfkyDck4qtPrS2xu5d",
+      "sysfee_raw": "2313020",
+      "netfee_raw": "38764",
+      "vmstate": "HALT",
+      "gross_in": {},
+      "gross_out": {},
+      "transfer_events": [
+        {
+          "contract": "0x341cbe084b3b15fccf15064c7b7790f5f0f659d2",
+          "from": "NbuNSzL4KpALCVJ5Z8YnYWqwSoMQSuJQaW",
+          "to": "NNv7D4GNqnVuqXkiUE2JWptzvVqiD5pSym",
+          "amount": 1,
+          "value_type": "Integer"
+        }
+      ]
+    },
+    {
+      "hash": "0xaeb5762e3d293671d717ee12f73bcd8d296a5c2b8f3ac24d39e96e9c2bdd617e",
+      "raw_sha": "c41078f23c8fe2131b689189f7051fcd901fd6191237c06825bda1ed79416d00",
+      "sender": "NWfQNiCVdiZP9qWJCfkyDck4qtPrS2xu5d",
+      "sysfee_raw": "2313020",
+      "netfee_raw": "38764",
+      "vmstate": "HALT",
+      "gross_in": {},
+      "gross_out": {},
+      "transfer_events": [
+        {
+          "contract": "0x341cbe084b3b15fccf15064c7b7790f5f0f659d2",
+          "from": "NThTg64EmEEGt4eiYRhxFaEhuUsrusVdoV",
+          "to": "NUyAzAP3VHb3G7srXwvWCQ9Qq6MTweFbzS",
+          "amount": 1,
+          "value_type": "Integer"
+        }
+      ]
+    }
+  ],
+  "scope": "3 raw SHA/sender/status/rawfee/notifications; no overall cycle verdict"
+}

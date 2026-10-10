@@ -1,0 +1,8 @@
+{
+  "status": "FAIL_STRICT_DETECTOR",
+  "source_sha": "430ce8526c259bf2c70d0b41cbffc09666c2dfbb",
+  "raw3": "SHA/sender/status/fee and sender gross empty verified",
+  "evidence": "analyzer dex_invocations=max(0,len(transfers)//2); swaps/orders name heuristic; test copies gate not production",
+  "overall_strict_daily_net": "UNKNOWN",
+  "next": "flash-high once, queued until agy quota reset"
+}

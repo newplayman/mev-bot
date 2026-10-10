@@ -168,3 +168,11 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T22:14:29.987037+00:00 | N015-KADENA未触达接续 | agy flash-medium首档45min | nevm/n015-kadena | RUNNING截止2026-10-10T22:58:55.651798+00:00 | 用户广覆盖授权；不同原生执行账本/DEX生态，先官方协议与免key数据可得性，完整raw，UNKNOWN允许 |
 
 | 2026-10-10T22:14:29.987037+00:00 | N015-VAULTA未触达接续 | agy flash-medium首档45min | nevm/n015-vaulta | RUNNING截止2026-10-10T22:58:56.131300+00:00 | 用户广覆盖授权；不同原生执行账本/DEX生态，先官方协议与免key数据可得性，完整raw，UNKNOWN允许 |
+
+| 2026-10-10T22:21:32.096959+00:00 | N015-KADENA资源阻塞与接续 | agy medium rc3配额→误派high同配额；已纠正不计实现失败 | nevm/n015-kadena | BLOCKED_QUOTA / high queued 23:01:31Z | 两档429无交付，非grpc实现错误；不转luna绕过，HIGH/QUOTA_RESUME脚本定时一次，45min从实际启动计 |
+
+| 2026-10-10T22:21:32.096959+00:00 | N015-VAULTA资源阻塞与接续 | agy medium rc3配额→误派high同配额；已纠正不计实现失败 | nevm/n015-vaulta | BLOCKED_QUOTA / high queued 23:01:31Z | 两档429无交付，非grpc实现错误；不转luna绕过，HIGH/QUOTA_RESUME脚本定时一次，45min从实际启动计 |
+
+| 2026-10-10T22:21:32.096959+00:00 | N015-IOTA资源阻塞与接续 | agy medium rc3配额→误派high同配额；已纠正不计实现失败 | nevm/n015-iota | BLOCKED_QUOTA / high queued 23:01:31Z | 两档429无交付，非grpc实现错误；不转luna绕过，HIGH/QUOTA_RESUME脚本定时一次，45min从实际启动计 |
+
+| 2026-10-10T22:21:32.096959+00:00 | N015-Neo首次验收升级 | flash-medium strict detector FAIL→flash-high首档排队 | nevm/n015-neo source430ce852 | QUEUED23:01:31Z | 3raw账本核实/5tests+verify exit0；Transfer数除2估DEX不可用，先冻结修复；agy配额阻塞，不转luna |

@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-10T22:19:51.896306+00:00",
+  "deadline_utc": "2026-10-10T23:04:51.896306+00:00",
+  "executor_pid": 19523,
+  "process_group": 19523,
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-vaulta"
+}

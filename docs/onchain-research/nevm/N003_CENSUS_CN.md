@@ -143,3 +143,11 @@ N015 T042 Hydration：luna6标准化测试实跑OK，三冻结hex/block/index/�
 N015 T043 FLOW：三EVM receipt/tx SHA与sender Transfer gross重算；原始不同资产单向出入非同A循环。11测试OK；V2/V3事件topic只能给部分协议识别，不证完整DEX覆盖；Cadence全资源账本/原生fee缺证。 按22:12Z自主部分接受三raw账本，严格总体/日净/可达/覆盖比UNKNOWN，低成本待命研究建议。
 
 N015 T043 TEZOS：三raw精确operation IDs/token contract+tokenId gross独立重算A净4659/3102/2392raw；bakerFee10109/9308/7862mutez复算。7测试OK；gate仍凭entrypoint/alias认DEX，未强制成交transfer/官方pool证明；12strict/top1不采。 按22:12Z自主部分接受三raw账本，严格总体/日净/可达/覆盖比UNKNOWN，低成本待命研究建议。
+
+N015 T044 KADENA：medium/high实际429配额耗尽、rc3无RESULT/DELIVERY；全链普查/会计/可达及分类UNKNOWN。已纠正实现失败误分类，不转luna绕过；23:01:31Z后同agy high脚本恢复一次，当前排队不算运行。
+
+N015 T044 VAULTA：medium/high实际429配额耗尽、rc3无RESULT/DELIVERY；全链普查/会计/可达及分类UNKNOWN。已纠正实现失败误分类，不转luna绕过；23:01:31Z后同agy high脚本恢复一次，当前排队不算运行。
+
+N015 T044 IOTA：medium/high实际429配额耗尽、rc3无RESULT/DELIVERY；全链普查/会计/可达及分类UNKNOWN。已纠正实现失败误分类，不转luna绕过；23:01:31Z后同agy high脚本恢复一次，当前排队不算运行。
+
+N015 T044 Neo：3applicationlog SHA/status/rawfee/sender核实，sender gross为空、第三方Transfer每笔1raw；5合成测试及verify exit0不证生产gate。Transfer数量除2推DEX/事件名猜协议不可用，首次严格验收FAIL，旧0/日净/可达UNKNOWN；high首档等配额恢复23:01:31Z脚本启动。

@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-10T22:19:51.900433+00:00",
+  "deadline_utc": "2026-10-10T23:04:51.900433+00:00",
+  "executor_pid": 19526,
+  "process_group": 19526,
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-iota"
+}

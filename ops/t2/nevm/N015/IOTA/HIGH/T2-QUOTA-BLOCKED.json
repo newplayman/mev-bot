@@ -1,0 +1,12 @@
+{
+  "status": "BLOCKED_AGY_QUOTA",
+  "ended": {
+    "utc": "2026-10-10T22:19:54.419054+00:00",
+    "rc": 3,
+    "result_present": false,
+    "delivery_present": false
+  },
+  "count_as_implementation_failure": false,
+  "reset_utc": "2026-10-10T23:00:31Z",
+  "resume_not_before_utc": "2026-10-10T23:01:31Z"
+}

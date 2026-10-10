@@ -49,3 +49,5 @@
 | 2026-10-10T22:12:02.718148+00:00 | t2-nevm | [DONE] T042 Hydration三hex一致性有限验收/6tests OK，整体UNKNOWN；Stacks medium接续，实际3在跑；Flow/Tezos退出待下一批验收 | REPORT-T042.md |
 
 | 2026-10-10T22:14:29.987037+00:00 | t2-nevm | [DONE] T043 Flow/Tezos各3raw与11/7测试部分接受，全链UNKNOWN；Kadena/Vaulta medium实派，5实际运行 | REPORT-T043.md |
+
+| 2026-10-10T22:21:32.096959+00:00 | t2-nevm | [BLOCKED] T044 Neo3raw核实但strict gate拒收；Kadena/Vaulta/IOTA agy429无交付；仅Stacks运行，4high排队23:01:31Z脚本恢复，不转模型绕配额 | REPORT-T044.md |
