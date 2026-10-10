@@ -1,0 +1,141 @@
+diff --git a/ops/t2/liq/REPORT-T040.md b/ops/t2/liq/REPORT-T040.md
+index b76e046a..3a79b484 100644
+--- a/ops/t2/liq/REPORT-T040.md
++++ b/ops/t2/liq/REPORT-T040.md
+@@ -1,16 +1,18 @@
+-[DONE] R040b — Rust WebSocket feed sidecar 候选已冻结，交一级验收；未合根。
+-工作树/分支：`wt-liq-r040-rust-feed` / `liq/r040-rust-feed`；本次增量基于已接受的 `bfc3baec`，累计基于 `4cae121f`。
++[DONE] R040b2 — 已接受 commit `bb340baf` 后的额外 16MiB 解压上限补丁，待一级审查；未合根。
++工作树/分支：`wt-liq-r040-rust-feed` / `liq/r040-rust-feed`；本补丁diff基于bb340baf，完整R040候选累计基于4cae121f。性能线R040c独立。
+ Rust 新增 TLS WebSocket/deflate/pong/feed 路径；Python provider 可拉起与关闭 sidecar，并用独立有界 reader 更新 seq；EOF/队列满/协议错误终态优先清空并 fail-closed。
+ 本地 fake WS 覆盖 TLS 信任/拒绝、压缩分帧、ping/pong、断线；Python fake 覆盖真 Rust 子进程、锁释放≤2s、队列/EOF终态及 journal；无真实 feed、RPC、签名或发送。
+ decode 错误不隐藏：全帧 oracle 对照 17509 帧、82818 tx、eligible 13778；245错误分类一致（trailing RLP data 179；contract destination/calldata missing 66），事件 `(seq,tx_hash,to,selector)` 双向差0，排序 SHA `97d516c4…1e29`。
+ Rust feed transport 复用 `da242df2` 的 ws/feed/RLP实现；`rlp.rs` 有 rustfmt 排版变化，不声称字节原样；runner/funds 路径未改。
+ Ohio 新离线路径 `ohio_research/r040-offline/run-20261010T1213Z` 完成原始 schedule 1x（17509帧，跨度 1799704649329ns）；Rust/Python 退出码均0，normal replay END=true，未连接真实 feed。
+ Ohio 机型 Neoverse-N1，Linux `6.17.0-1017-aws`，Python 3.12.3；Rust 1.93.0/Zig 0.17.0 交叉构建 aarch64-musl。
+-Ohio 实测二进制 SHA `5c86afcb…51fcee3`；最终新构建 SHA `05c2c48b…958b01`。后者仅含额外协议版本校验/遥测及 feed 参数检查，未用于此轮1x测量。
++Ohio 实测二进制 SHA `5c86afcb…51fcee3`；本修补最终交叉构建 SHA `a0b2bd47…7326a33a`，本修补未做Ohio长跑。
+ Ohio raw 事件样本逐项关联 seq/hash：event 13778/13778，frame 17509/17509，与 Rust 输出集合相等；samples SHA `c7f33ea4…c0ffe9`，Rust结果 SHA `835047ec…fb0328`。
+-Python frame-arrival→consume n=13778，p50 736307ns / p99 19729376ns（目标1ms未达，完整保留）；p99中 match→Python接收 p50 528448ns / p99 17137260ns，其余为线程调度/传输/消费总延迟。
++Python frame-arrival→consume n=13778，p50 736307ns / p99 19729376ns（目标1ms未达，完整保留）；match→Python接收 p50 528448ns / p99 17137260ns。
++Python parse/after-parse原始计时字段在Ohio旧版provider样本中缺失；不能将剩余耗时可靠归因于JSON解析、队列调度或回调消费，性能原因交一级裁决。
+ Rust frame receive→decode p50 129468ns / p99 2584239ns；decode→match p50 62826ns / p99 248646ns；17509帧含零匹配帧的 receive→match p50 143868ns / p99 1777458ns。
+ 原始逐帧 schedule lateness p50 114790ns / p99 193253ns / max 11346869ns。原始样本与复算结果均留外置盘，不只保留分位数摘要。
+-验证：`cargo test` 14 passed；`tests/test_r040_sidecar_provider.py` 18 passed；原三套回归 60 passed。输出保存在外置 `R040/final/`。
++返修将permessage-deflate解压与累计消息均限制16MiB；Feed文本/二进制入口加同限检查；新增小压缩包膨胀超限mock测试，fail-closed，无真实feed。
++验证：`cargo test` 15 passed（含超限解压回归）；先前版本provider 18 passed、原三套回归 60 passed。输出保存在外置 `R040/final/`。
+ Ohio stdout、machine JSON、time-v、socket摘要、逐事件/帧 samples、Rust事件JSON、命令与 hash 在外置 `R040/ohio-run-1213/`；`analysis.json`由 `tools/r040_analyze_samples.py` 从 raw samples复算。
+ 冻结时记录相对 `bfc3baec` 完整 diff SHA、累计 diff SHA、commit、clean status 与所有证据 SHA；无节点/live服务改动。
+diff --git a/rust_liq_feed/src/main.rs b/rust_liq_feed/src/main.rs
+index a9007544..ac6ab917 100644
+--- a/rust_liq_feed/src/main.rs
++++ b/rust_liq_feed/src/main.rs
+@@ -451,22 +451,28 @@ impl FrameInput {
+             FrameInput::Feed(ws) => loop {
+                 match ws.read_message()? {
+                     ws::WsMessage::Text(s, m) => {
++                        if s.len() > MAX_FRAME {
++                            return Err("feed WebSocket message exceeds 16 MiB".into());
++                        }
+                         return Ok(Some((
+                             s.into_bytes(),
+                             m.recv_monotonic_ns,
+                             m.decode_monotonic_ns,
+                             None,
+                             None,
+-                        )))
++                        )));
+                     }
+                     ws::WsMessage::Binary(b, m) => {
++                        if b.len() > MAX_FRAME {
++                            return Err("feed WebSocket message exceeds 16 MiB".into());
++                        }
+                         return Ok(Some((
+                             b,
+                             m.recv_monotonic_ns,
+                             m.decode_monotonic_ns,
+                             None,
+                             None,
+-                        )))
++                        )));
+                     }
+                     ws::WsMessage::Ping(_) | ws::WsMessage::Pong(_) => continue,
+                     ws::WsMessage::Close(_) => {
+diff --git a/rust_liq_feed/src/ws.rs b/rust_liq_feed/src/ws.rs
+index d97bbaf3..719bb264 100644
+--- a/rust_liq_feed/src/ws.rs
++++ b/rust_liq_feed/src/ws.rs
+@@ -514,12 +514,19 @@ impl WebSocket {
+                 let decompressed = decoder.decompress(
+                     &payload,
+                     fin,
+-                    ws_pmd::DecompressedLimit::bytes(64 * 1024 * 1024),
++                    ws_pmd::DecompressedLimit::bytes(
++                        MAX_WS_MESSAGE_BYTES.saturating_sub(self.fragment_payload.len()),
++                    ),
+                 )?;
+                 self.fragment_payload.extend_from_slice(&decompressed);
+             } else {
+                 self.fragment_payload.extend_from_slice(&payload);
+             }
++            if self.fragment_payload.len() > MAX_WS_MESSAGE_BYTES {
++                return Err(WsError::Protocol(
++                    "WebSocket message exceeds 16 MiB after decompression".into(),
++                ));
++            }
+ 
+             if !fin {
+                 continue;
+@@ -619,11 +626,17 @@ mod tests {
+         base64::engine::general_purpose::STANDARD.encode(h.finalize())
+     }
+     fn frame<W: Write>(w: &mut W, fin: bool, rsv1: bool, op: u8, p: &[u8]) {
+-        w.write_all(&[
+-            (if fin { 0x80 } else { 0 }) | (if rsv1 { 0x40 } else { 0 }) | op,
+-            p.len() as u8,
+-        ])
+-        .unwrap();
++        w.write_all(&[(if fin { 0x80 } else { 0 }) | (if rsv1 { 0x40 } else { 0 }) | op])
++            .unwrap();
++        if p.len() <= 125 {
++            w.write_all(&[p.len() as u8]).unwrap();
++        } else if p.len() <= u16::MAX as usize {
++            w.write_all(&[126]).unwrap();
++            w.write_all(&(p.len() as u16).to_be_bytes()).unwrap();
++        } else {
++            w.write_all(&[127]).unwrap();
++            w.write_all(&(p.len() as u64).to_be_bytes()).unwrap();
++        }
+         w.write_all(p).unwrap();
+         w.flush().unwrap();
+     }
+@@ -725,6 +738,29 @@ mod tests {
+         server.join().unwrap();
+     }
+     #[test]
++    fn fake_ws_small_deflate_expansion_over_16_mib_fails_closed() {
++        let l = TcpListener::bind("127.0.0.1:0").unwrap();
++        let port = l.local_addr().unwrap().port();
++        let server = thread::spawn(move || {
++            let (mut s, _) = l.accept().unwrap();
++            let mut req = vec![0; 4096];
++            let n = s.read(&mut req).unwrap();
++            let req = String::from_utf8_lossy(&req[..n]);
++            let accept = accept_response(&req);
++            write!(s,"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\nSec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n\r\n").unwrap();
++            let zipped = compressed(&vec![b'x'; MAX_WS_MESSAGE_BYTES + 1]);
++            assert!(zipped.len() < 64 * 1024);
++            frame(&mut s, true, true, 1, &zipped);
++        });
++        let mut ws =
++            WebSocket::connect(&format!("ws://127.0.0.1:{port}/"), &[], None, true).unwrap();
++        assert!(matches!(
++            ws.read_message(),
++            Err(WsError::Deflate(_)) | Err(WsError::Protocol(_))
++        ));
++        server.join().unwrap();
++    }
++    #[test]
+     fn fake_tls_ws_uses_trusted_local_ca() {
+         use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+         use std::sync::Arc;

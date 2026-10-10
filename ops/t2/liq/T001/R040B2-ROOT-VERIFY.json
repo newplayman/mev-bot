@@ -1,0 +1,9 @@
+{
+  "commit": "ae23cb9384cb31252987639eed53966fde8eadf1",
+  "tier1_accepted_utc": "2026-10-10T12:58Z",
+  "incremental_diff_sha256": "600b94290ef437bf3e338ca1be21bbdd7fbe4d486d1ab56d2e129bd5b2d8bc58",
+  "linux_binary_sha256": "a0b2bd47c34542ece326b7d6fbe21a406c51135c88b2ffe1b22f6a987326a33a",
+  "parent_test": "ws::tests::fake_ws_small_deflate_expansion_over_16_mib_fails_closed",
+  "parent_output": "1 passed; 0 failed; 14 filtered out;0.31s",
+  "funds_actions": 0
+}

@@ -1,0 +1,12 @@
+{
+  "pid": 98560,
+  "model_argument": "gemini-3.8-flash-medium",
+  "base_commit": "ae23cb9384cb31252987639eed53966fde8eadf1",
+  "stage": 1,
+  "attempt": 1,
+  "started_utc": "2026-10-10T13:00:14.220883+00:00",
+  "deadline_utc": "2026-10-10T13:58:28.207984+00:00",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r040c-agy-flash-medium.log",
+  "original_nohup_pid_exited_before_execution": 98471,
+  "root_foreground_session": true
+}

@@ -1,4 +1,4 @@
-[BLOCKED] R040b bb340baf 初验：传输与生命周期抽测通过，压缩超限小返修已派原执行器；性能与最终版基准仍缺证据，未合根。
+[DONE] R040b bb340baf已一级ACCEPT；R040b2 ae23cb93解压上限修补也已一级12:58Z ACCEPT；性能未达另线R040c，不阻断。
 作者tree clean；增量diffSHA9684e0c92142b0238ff8705cbbd412c7f1c9579a318693c9fdcf9beb4c821ac6。
 累计diffSHA4de26c50298c9ceaf0c08dd70df7bc9a867503e1f7d28247b647a5548770182d；根独立实算两项一致。
 manifest11个实际文件SHA逐项PASS；代码冻结对象SHA/原回归60输出核对；runner/funds仍与base字节相同。
@@ -16,3 +16,4 @@ Ohio实际bench binary SHA5c86afcb3f74b7a4fe0dad5cdca8f8e14611b13538304259006a0f
 修稿完成后交一级决定性能诊断及最终精确SHA的基准下一步；原预算不擅自增加30min回放。
 证据T001/R040B-PARENT-VERIFY.json；待审增量/累计patch同目录；raw样本外置onchain-research-data/20261010/R040/ohio-run-1213/。
 本任务仍只离线/mock，不真实feed/RPC/签名/广播；未修改生产服务，R039暂停真钱持续生效。
+一级12:58Z确认R041待用户确认后改部署ae23cb93/a0b2bd47；根压缩膨胀反例新测1 passed，新增diff T001/R040B2-CAP-PATCH.patch。
