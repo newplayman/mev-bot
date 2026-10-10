@@ -1,0 +1,13 @@
+{
+  "frozen_commit": "3e58b79e",
+  "both_routes_warm": true,
+  "br_throttle_active": false,
+  "pool_count": 2,
+  "actual_routes": [
+    "eira_az3"
+  ],
+  "expected_routes": [
+    "eira_az3",
+    "blockrazor_us"
+  ]
+}
