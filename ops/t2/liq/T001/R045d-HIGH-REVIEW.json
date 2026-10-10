@@ -1,0 +1,84 @@
+{
+  "delivery": "535dbee1",
+  "root_tests": "15 tests passed",
+  "routes_and_netflows_exact_replay_equal": true,
+  "actual_receipts": 16,
+  "actual_conflicting_receipts": 0,
+  "summary": {
+    "task": "R045d",
+    "chain_id": 4663,
+    "input_pairs_count": 17,
+    "unique_back_tx_count": 16,
+    "receipts_found_count": 16,
+    "is_degenerate": false,
+    "graph_category_breakdown": {
+      "single_swap": 6,
+      "2_hop_cycle": 2,
+      "branch_or_mixed": 6,
+      "4_hop_cycle": 2
+    },
+    "ordered_category_breakdown": {
+      "single_swap": 6,
+      "2_hop_cycle": 2,
+      "branch_or_mixed": 8
+    },
+    "graph_four_hop_count": 2,
+    "graph_four_hop_txs": [
+      "0x57fa7d81bb1728942ad5da039b7be4b7ed0c5d57172110319a892d9bad515e4c",
+      "0xf6a4e9f7822cd6901a8db1c35bed0098fd2b4c0ca4814439972136ade742b2cb"
+    ],
+    "ordered_four_hop_count": 0,
+    "ordered_four_hop_txs": [],
+    "conclusion_tier": "\u4f4e\u6210\u672c\u5f85\u547d",
+    "conclusion_reason": "\u5728\u53bb\u91cd\u56de\u8865\u6837\u672c\u96c6 (n=16) \u4e2d\uff0c\u56fe\u62d3\u6251\u95ed\u73af\u68c0\u6d4b\u52304\u8df3\u73af\u8def 2 \u7b14\uff0c\u4f46\u771f\u5b9e\u65e5\u5fd7\u987a\u5e8f\u8fde\u7eed\u95ed\u73af\u4e3a 0 \u7b14\uff1b\u56e0\u7f3a\u5c11\u8282\u70b9 internal trace\uff0cflashswap \u5d4c\u5957\u6267\u884c\u673a\u5236\u4e0e\u53ef\u8fbe\u6027\u8bb0\u4e3a UNKNOWN\uff1b\u5206\u8d26\u6237 ERC20 \u4ec5\u53cd\u6620\u51c0\u6d41\u4ee3\u6570\u548c\uff0cnative \u4e0e USD \u51c0\u6536\u76ca\u53d7\u9650\u4e8e\u540c\u5757\u5b9a\u4ef7\u4e0e trace \u7f3a\u5931\u5747\u4e3a UNKNOWN\uff1b\u5f53\u524d\u79bb\u7ebf P3 \u672a\u4ea7\u751f\u589e\u91cf\u4ed8\u8d39\u8bbe\u65bd\u6210\u672c\uff0c\u4f9d\u636e G015 \u653f\u7b56\uff0c\u5728\u7f3a\u4e4f\u5168\u94fe\u8986\u76d6\u4e0e\u786e\u51ff\u8bc1\u4f2a\u524d\u4e0d\u653e\u5f03\uff0c\u8bc4\u5b9a\u4e3a\u300c\u4f4e\u6210\u672c\u5f85\u547d\u300d\u3002",
+    "generated_at_utc": "2026-10-10T21:45:48.478280+00:00"
+  },
+  "raw_samples": [
+    {
+      "tx": "0x57fa7d81bb1728942ad5da039b7be4b7ed0c5d57172110319a892d9bad515e4c",
+      "block": 79186697,
+      "idx": 103,
+      "gas_wei": 12439072984000,
+      "graph": "4_hop_cycle",
+      "ordered": "branch_or_mixed",
+      "logs": [
+        148,
+        153,
+        155,
+        157
+      ]
+    },
+    {
+      "tx": "0xf6a4e9f7822cd6901a8db1c35bed0098fd2b4c0ca4814439972136ade742b2cb",
+      "block": 79936563,
+      "idx": 91,
+      "gas_wei": 12246502240000,
+      "graph": "4_hop_cycle",
+      "ordered": "branch_or_mixed",
+      "logs": [
+        130,
+        136,
+        138,
+        140
+      ]
+    },
+    {
+      "tx": "0x003d3ed052fda21c753d858f93072830ed0becdf7e3e02de9c996e0bb117e9b9",
+      "block": 79505971,
+      "idx": 209,
+      "gas_wei": 11671182250000,
+      "graph": "single_swap",
+      "ordered": "single_swap",
+      "logs": [
+        276
+      ]
+    }
+  ],
+  "small_repair_needed": [
+    "Report first-line tag missing",
+    "generate_report hardcodes graph4=2 ordered4=0 and tx short ids even fake summary graph4=0",
+    "Report does not expose raw_units/gas samples or complete SHA/source limitations",
+    "new conflict behavior requested by spec absent; restrict accepted claims to frozen0conflicts or add guarded conflict detection"
+  ],
+  "decision": "CORE_REPLAY_PASS; original high budget one small repair"
+}
