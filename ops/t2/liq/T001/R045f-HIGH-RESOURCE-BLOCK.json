@@ -1,0 +1,30 @@
+{
+  "exit": {
+    "exit_code": 3,
+    "ended_utc": "2026-10-10T22:18:43.987326+00:00",
+    "worker_pid": 18780
+  },
+  "dispatch": {
+    "task": "R045f-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045f-high",
+    "base_commit": "44e8de52e82a4e9537794630bbc02810f89b9458",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T22:18:38.273717+00:00",
+    "deadline_utc": "2026-10-10T23:03:38.273717+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045f-high/ops/t2/liq/T001/R045f-HIGH-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045f-high",
+    "failure_evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/R045f-ROOT-REJECTION.json",
+    "worker_pid": 18780,
+    "wrapper_pid": 18779,
+    "independent_guard_pid": 18781
+  },
+  "head": "44e8de52e82a4e9537794630bbc02810f89b9458",
+  "tracked_diff": "",
+  "status": "?? ops/t2/liq/T001/R045f-HIGH-SPEC.md\n",
+  "executor_log_sha256": "49a3cbd75ae3ee0ceeb31811f0d87c3fc6a3b338fc6a69162abf655938baff74",
+  "cause": "Gemini model_cooldown / RESOURCE_EXHAUSTED HTTP429; no new delivery",
+  "classification": "RESOURCE_BLOCKED, not code failure; no automatic executor switch or retry",
+  "R044_local_process_evidence": "77116 01:26:32 Ss  \n77117 01:26:32 Ss  \n",
+  "skill": "/Users/bendu/.mirasim/skills/gemini-worker-delegation/SKILL.md",
+  "instruction": "权限拒绝、用户停止或预算耗尽不是普通失败，不换执行者绕过，也不循环重试。"
+}
