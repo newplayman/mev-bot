@@ -1,0 +1,46 @@
+### 构思方案与任务分解 (Implementation Plan)
+
+#### 1. 深度分析与事实核查
+
+1. **候选 Commit 核查与选定**：
+   - `da242df2` (当前 worktree HEAD，分支 `liq/r044-shadow-a`)：具备 `shadow` 运行架构，但未集成 `tri3`（无 Cargo feature、无 `rh_tri` 循环枚举管道）。
+   - `72122957`：包含 `shadow` 修复，但同样无 `tri3`。
+   - `ff85a942` (`origin/r20/tri3-engine`)：具备完整的 `rh-engine shadow` 与 `--features tri3`（命令行支持 `--enable-tri`，在 `rh_tri` 中实现 3 腿拓扑循环与本地报价，并与两腿引擎并行调度）。关于 `T5A`（Hooked V4 本地模型），其代码在 `22a6c0e7` 中作为独立模块开发，但依据 `T5A_RUST_HOOK_MODELS_CN.md` 文档第 30 行指引，参数动态 bootstrap 将在 T5b 集成，当前 `ff85a942` 引擎对 hooked 池遵循 fail-closed 排除策略。
+   - **决策**：选定 `ff85a942` 作为批准候选版本。由于当前分支 base `da242df2` 缺乏 `tri3`，遵循“在自己的树择取批准候选版本（不改他人分支、不 reset）”要求，在 `liq/r044-shadow-a` 上检出 `ff85a942` 代码，记录选定 commit 及最小差分。
+
+2. **构建与安全审查（调用图与零私钥）**：
+   - 在外置盘配置 `CARGO_TARGET_DIR` 与 `TMPDIR`，使用 `cargo` + `zig` (aarch64 musl 交叉编译) 构建带有 `--features tri3` 的 Linux aarch64 release 二进制。
+   - 静态与动态审计 `rh-engine shadow` 调用链：证明其仅读取本地状态与 RPC logs/newHeads，不初始化任何钱包私钥、无交易签名模块加载、无 `eth_sendRawTransaction` 调用路径。
+
+3. **全局只读安全 RPC Gate / Bridge（共用资源合同）**：
+   - 构建 `tools/r044_rpc_gate.py`：实现严格的 HTTP/WS 转发与审计代理。
+   - **安全策略**：严格只读方法白名单（`eth_chainId`, `eth_blockNumber`, `eth_getBlock*`, `eth_getLogs`, `eth_getTransactionReceipt`, `eth_call`, `eth_getCode`, `eth_getStorageAt`, `eth_feeHistory`, `eth_subscribe`）；拦截并报错拒绝任何账号/签名/发送类方法。
+   - **Gate 速率控制**：滚动 1000ms 窗口请求总量强制 $\le 9$（计入 batch 数组内的每一个子调用元素），单秒严格受限在 10rps 以内留出安全余量。遇到 429 或 quota/额度 JSON 响应立即写 hard-stop 标记并停止全任务。
+   - 提供单元测试脚本，严格验证 429 熔断、quota 捕获、batch 计数、rolling window $\le 9$ 以及写方法拦截。
+
+4. **输入归档与数据合约**：
+   - 提取并校验输入文件：`tri3_focus_watchlist.json`, `tri3_focus_pair_persistence.json`, `rh_tax_probe_cache.engine.20261008a.json` 等，记录 mtime/SHA256/条目数，执行 freshness 检查，缺失或过旧项 fail-closed。
+   - 编写 `R044-DATA-CONTRACT.json` 与 `RUN_PLAN.json`、`READY.json`，打包离线部署包。
+   - **严禁自跑**：仅交付可执行脚本与计划，长跑（900s 冒烟 / 7200s 正式）由根触发执行。
+
+---
+
+#### 2. 分解任务清单 (Task List)
+
+- [ ] **Task 1: 代码树同步与 Commit 选定核验**
+  - 在 `liq/r044-shadow-a` 上将 `ff85a942` 批准版本代码同步至树中。
+  - 验证 `rh_engine` 与 `rh_tri` 调用链，核实 `tri3` 与 `T5A` 覆盖边界。
+- [ ] **Task 2: Linux aarch64 静态交叉构建与影子调用图审计**
+  - 显式指定外置盘 `CARGO_TARGET_DIR` 和 `TMPDIR`，编译 `--features tri3` 二进制。
+  - 编写调用图与安全审查单元测试（验证无私钥、无签名、无发送路径）。
+- [ ] **Task 3: 全局只读安全 RPC Gate 与速率守护实现及测试**
+  - 编写 `tools/r044_rpc_gate.py`，支持 HTTP & WS 转发、滚动 1s $\le 9$ rps 统一计数（含 batch）、429/quota 立即锁存熔断、只读方法白名单。
+  - 编写并运行 `tools/test_r044_rpc_gate.py`，覆盖 429、quota、batch、rolling 9rps、拒绝写方法 5 项断言。
+- [ ] **Task 4: 输入归档冻结与 freshness 评估**
+  - 评估与校验 watchlist、pair_persistence、tax_cache（20261008a），生成 input manifest 与 SHA256。
+- [ ] **Task 5: 产物交付与合同签署 (READY.json, RUN_PLAN.json, R044-DATA-CONTRACT.json)**
+  - 生成 `READY.json`（含命令数组、SHA、超时设置，目标输出仅限 Ohio 新目录）。
+  - 生成 `RUN_PLAN.json` 与 `R044-DATA-CONTRACT.json`，准备自包含执行部署包。
+  - 提交本地修改（仅自己的路径），输出首行 `[DONE]` 的中文报告。
+
+请您审核该方案，若无异议，我将立即进入任务分解执行。

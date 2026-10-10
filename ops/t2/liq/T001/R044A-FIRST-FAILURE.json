@@ -1,0 +1,6 @@
+{
+  "exit_code": 0,
+  "ended_utc": "2026-10-10T15:08:54.317576+00:00",
+  "evidence": "A-agy-flash-medium.log; plan only, no binary/tests/READY",
+  "kind": "unusable_delivery_plan_only"
+}
