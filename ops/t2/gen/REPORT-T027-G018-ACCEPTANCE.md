@@ -1,0 +1,13 @@
+[DONE] T-027 G018 唯一一次验收通过，有界同池共现交付已导入
+- 三级交付00e2412940dd9292e5cd8113b731b148e5510af0，gen/g018-swap-logs clean；实施提交b6641600。
+- 只导入本任务 tools/gen_g018_swap_logs.py、tests/test_gen_g018_swap_logs.py、docs/onchain-research/gen/G018_RH_SWAP_LOG_REACTION_CN.md，不覆盖三级误用的旧REPORT-T007。
+- 父实际核查：18段连续覆盖84461901–84479378，每段≤1000块、全部completed；exact response-body摘要18/18一致，HTTP200/37,369logs、最小请求间距1.713537秒。
+- SHA复核：raw 171fef97f57bd325c0a31047e7849d8d1bb0d5969489155ad9c3a5a2f0ac8e0f；ledger4009bb953543caacda0805f6013d359c0eb19f3c9777564c565c84b1c513c0bf；result1fd2c8fa6bca38cd71e541eb731a49506623451980a1805e76c07e7d13819db6。
+- 父抽测 python3 -m unittest tests.test_gen_g018_swap_logs.G018Tests.test_raw_feed_hash_sender_are_recomputed tests.test_gen_g018_swap_logs.G018Tests.test_same_frame_censor_and_log_dedup_and_self_exclusion → Ran 2 tests / OK。
+- 真实案例抽核：V3池0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca，触发/候选tx均在raw响应+feed索引；实际日志block与报告一致，recv差579.650895ms一致。
+- 31,809唯一执行tx/37,369Swap日志，折叠36,887池内事件；重复地址1506个(≥3distinct成功Swap)，30,749候选对，非因果bot证明。
+- 文档小修分母：13.20%为全部498,520窗口共现对同块率；重复地址子集30,749对加权同块率14.65%。同帧删失65,782也是全部窗口基线，逐地址计数以JSON为准。
+- 高频样本跨帧dt p50约212–303ms、p90约1119–1355ms；仅为观测到达差，不代表主流竞争bot真正反应时延。
+- <50ms为观测第一档定义；同帧删失无法排名，feed/RPC/同机房/我方必要物理反应速度UNKNOWN，无虚构网络预算。
+- 原summary tx_count为0与raw解码82,817差异、unsupported41为交付注明；父未全量复解，decoder依赖保留旧外置工作树。
+- G015可达净利/设施成本/爆发期权未测，低成本待命待补证。无新feed、无交易；本轮不重派，不二次验收。

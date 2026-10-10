@@ -91,3 +91,5 @@
 | 2026-10-10T00:11:01Z | t2-gen | [ESCALATE] T-025 G0172eb61f92第二轮最终未过：标准ABI单跳解析出7伪route keys（正确key缺失），错误计数/真实同池未证；2抽测OK，保留交付不合入，交一级裁决，不第3审。REPORT-T025。 |
 
 | 2026-10-10T00:13:19Z | t2-gen | [DONE] T-026 G018已派luna medium g018_swap_logs，真实Swap日志池身份→txHash join feed，40min约00:53Z/≤2rps/1000块分段，不新feed；仅一次父验，seq/block以实际logs验证，REPORT-T026。 |
+
+| 2026-10-10T00:43:55Z | t2-gen | [DONE] T-027 G018日志法有界验收导入：18/18覆盖与bodySHA通过，2抽测+txHash/block/recv案例OK，31809tx/37369logs/1506重复地址候选；同块全部13.20%、候选子集14.65%，因果反应与设施UNKNOWN，低成本待命待补证。REPORT-T027。 |

@@ -121,3 +121,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T00:11:01Z T-025：G0172eb61f92第二轮最终父验未过，2生产配对抽测OK，但标准UniversalRouter ABI单跳反例expected1 actual7且无正确key，nested decode错误未计、真实池未证；不合入、不第3审/重派，分歧见REPORT-T025交一级。原结果保留，结论UNKNOWN/低成本待命待补证。
 
 2026-10-10T00:13:19Z T-026/G018：已派 /root/g018_swap_logs，gpt-6-luna medium（用户指定/G017 agy两败），wt-gen-g018-swap-logs / gen/g018-swap-logs baselinef200f604；真实Swap getLogs→txHash join feed，block84461901–84479378，40min约00:53Z、≤2rps、span≤1000、无feed；一次父验不过交一级。spec gen/g018/G018-SPEC_CN.md，REPORT-T026。
+
+2026-10-10T00:43:55Z T-027：G01800e24129唯一父验通过，18连续段/18rawbodydigest通过、2抽测OK、真实txHash/pool/block/recv案例通过；导入自身3文件，澄清同块ratio全部13.20%/重复地址子集14.65%，1506重复地址只是共现候选。第一档物理反应/设施UNKNOWN，G015低成本待命待补证；REPORT-T027。
