@@ -1,0 +1,16 @@
+[DONE] T061 G024B/G028部分接受；G024M已派
+- 时间：2026-10-10T22:13:40Z；按INBOX22:12Z常设裁决，本题不第三审、不再待一级裁决。
+- G024B来源27daa419，11个任务文件导入并加附注；333 raw SHA、7 tests、Berachain两笔失败费用样例为既有最终验收已证内容。
+- 导入后命令 python3 -m pytest -q tests/test_gen_g024b_evm_cycles.py：7 passed in 0.02s。
+- 六链状态证据待齐；真实闭合、全窗失败覆盖、完整费用、净利UNKNOWN；strict=0不证明市场不存在。
+- G028来源2369c7dd，只合入纠正口径的主文档；原5 tests、4官方快照和短时诊断证据保留。
+- Ink候选矩阵SHA映射不符部分排除；未导入原候选pipeline/原矩阵，避免重生未证断言。
+- 接收矩阵3行及新SHA manifest：外置gen/g028/tier1-accepted；三行源快照SHA实际重算匹配。
+- Powfi仅接受2026-09-22官方公告；独立部署、免费历史可用性、30日竞争/净利UNKNOWN或NOT_TESTED。
+- 常设规则登记：仅指令冲突、安全/资金或需key2额外额度才ESCALATE，其他部分交付自行接受后notify。
+- G024M按一级明确档位起luna medium，45min；独立分支gen/g024m-cycle-closure，非资金代码的明示例外。
+- wrapper16730/worker16731，PTY96912；guardian16982，PTY36399；shell until退出即notify。
+- 开始22:12:38Z，截止22:57:38Z；spec/log/launch/dispatch/exit在外置gen/g024m。
+- 公共cycle_closure模块+真实fixture测试；先离线重跑Arbitrum/Unichain/Ink/Berachain冻结raw，不新增RPC。
+- 既有C批继续原任务；新链续派待公共模块合入及旧四链重跑后。后续批必须调用公共模块。
+- 实际ps确认G024C6931/G027high15449/G024M16730三个wrapper在跑；G026high已22:12:15Z交394137b3，下一步最终验收。

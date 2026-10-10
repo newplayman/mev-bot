@@ -187,3 +187,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:01:01Z T057 G02637b3fe88首验实质失败1：79rawSHA/7tests过，报价actual时间差425/418s未检查、token参考价非DEX、2离散点冒持续1h、24h观测冒7d路径证伪、pool/bridgefee硬写。父证据gen/g026/parent-review1，不导入。medium已交付但idle wrapper8317/worker8348受控退役，旧通知去重非额外失败。v2→flash-high13465/13467 guard13508/19390，原22:45:06Z截止，HTTP79/RPC27已计余1121/373，下一第2最终审。现5运行G024B/C/G026/027/028均守护。
 
 2026-10-10T22:08:41Z T058 G024B27daa419第2最终ESCALATE：333bodySHA/7tests/2实失败fee父验通过，但真route未验证/全窗failure未全扫，建议部分诊断待一级，不合入不第三审。T059 G0278815ee1d首验失败1（180rawSHA/8tests过，但实181HTTP153RPC含429、sameblock/reference/eETH本位/duration/机制缺证），升high15449/15451 guardian15513/21742原22:45:19Z；恢复预算余1019/247，next最终审。T060 G0282369c7dd第2最终ESCALATE：4官方raw/5tests/候选与短时修辞部分有效，Ink矩阵SHA不符且免费历史不可取缺实际证明、新市场竞争未采；不合入不第三审，建议部分接受。三运行G024C/G026high/G027high均守护。
+
+2026-10-10T22:13:40Z T061 常设规则：两轮后自行部分接受并notify，余UNKNOWN/NOT_TESTED/证据待齐，不第三审；仅冲突/安全资金/key2额外额度升级。G024B27daa419诊断部分导入，G0282369c7dd主文档与三候选接收矩阵导入（排除Ink错误SHA，不导入原pipeline）。G024M一级明确luna medium45min例外；wrapper16730 worker16731 guardian16982 PTY96912/36399 deadline22:57:38Z，spec/log/dispatch外置gen/g024m；先旧四链离线重跑再新链。
