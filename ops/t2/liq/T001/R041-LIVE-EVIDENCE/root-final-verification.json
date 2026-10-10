@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "journal_counts": {
+    "RUN_START": 1,
+    "SIGNED": 20,
+    "ARMED": 20,
+    "TRIGGER_STALE": 258,
+    "INTENT": 20,
+    "PENDING": 40,
+    "TRIGGER": 20,
+    "SEND_START": 40,
+    "ACK": 40,
+    "CANONICAL_WINNER": 20,
+    "RECEIPT": 20,
+    "SETTLED": 20
+  },
+  "nonce": 256,
+  "unique_samples": 20,
+  "all_next_block": true,
+  "gas_fee_wei": "8442354052000",
+  "previous_error": "read-only archive transfer TimeoutExpired; actual live and accounting completed; no restart",
+  "utc": "2026-10-10T13:48:24.605640+00:00"
+}

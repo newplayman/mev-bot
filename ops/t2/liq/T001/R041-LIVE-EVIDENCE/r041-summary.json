@@ -1,0 +1,347 @@
+{
+  "reconciliation_closed": true,
+  "exit_code": 0,
+  "sent_hash_count": 20,
+  "canonical_receipt_count": 20,
+  "gas_fee_wei": "8442354052000",
+  "balance_delta_wei": "8442354052000",
+  "gas_usd_upper": "0.0231620077958335220",
+  "daily_budget_total_usd": "0.0429224228391423630",
+  "cumulative_budget_total_usd": "0.0627742242384663010",
+  "budget_within_limits": true,
+  "unknown_funds_count": 0,
+  "unresolved_nonce_count": 0,
+  "attribution_unknown_count": 1,
+  "no_swap_count": 0,
+  "stale_by_reason": {
+    "ARRIVED_BEFORE_ARMED": 258
+  },
+  "skip_counts": {},
+  "hotpath_fsync_values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "hotpath_all_zero": true,
+  "route_send_to_ack_ms": {
+    "blockrazor_us": {
+      "n": 20,
+      "p50": 3.4720364999999997,
+      "p90": 3.8017983000000006
+    },
+    "eira_az3": {
+      "n": 20,
+      "p50": 62.485213,
+      "p90": 75.82464200000008
+    }
+  },
+  "per_nonce_routes": {
+    "236": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "237": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "238": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "239": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "240": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "241": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "242": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "243": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "244": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "245": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "246": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "247": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "248": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "249": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "250": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "251": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "252": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "253": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "254": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "255": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    }
+  },
+  "nonce_cadence_seconds": [
+    34.017670349,
+    34.031582307,
+    33.966490096,
+    34.164603505,
+    34.425745509,
+    33.798899346,
+    34.21204982,
+    34.03025393,
+    34.008491749,
+    34.12672645,
+    34.113446632,
+    34.230466372,
+    34.118914418,
+    34.314236793,
+    34.103733192,
+    34.255951497,
+    33.895261568,
+    34.126464043,
+    34.171284912
+  ],
+  "cadence_all_at_least_30s": true,
+  "timing_ms": {
+    "recv_to_decode_ns": {
+      "n": 20,
+      "p50": 0.108902,
+      "p90": 0.19612700000000005
+    },
+    "decode_to_match_ns": {
+      "n": 20,
+      "p50": 0.064024,
+      "p90": 0.0812307
+    },
+    "queue_delay_ns": {
+      "n": 20,
+      "p50": 0.38318549999999996,
+      "p90": 0.6265262000000001
+    },
+    "match_to_send_start_ns": {
+      "n": 20,
+      "p50": 0.8824065,
+      "p90": 1.2371185000000002
+    },
+    "arrival_to_send_start_ns": {
+      "n": 20,
+      "p50": 1.0594355000000002,
+      "p90": 1.4656337000000002
+    }
+  },
+  "own_delta_block": {
+    "n": 25,
+    "p50": 1.0,
+    "p90": 1.0
+  },
+  "own_index": {
+    "n": 0,
+    "p50": null,
+    "p90": null
+  },
+  "competitor_delta_block": {
+    "n": 10,
+    "p50": 3.5,
+    "p90": 18.0
+  },
+  "competitor_index": {
+    "n": 1,
+    "p50": 4.0,
+    "p90": 4.0
+  },
+  "accounting_closed": true
+}

@@ -1,0 +1,1123 @@
+{
+  "samples": [
+    {
+      "nonce": 236,
+      "own_hash": "0x5ca498976a21b155c6317f576fa94a4ad3e81db29b90da6fa442b33901eb0e64",
+      "own_position": {
+        "block": 85023249,
+        "idx": 4
+      },
+      "trigger_position": {
+        "block": 85023248,
+        "idx": 3
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 237,
+      "own_hash": "0x30a6f7f393c9a8214b79483336131bb10f124eaf92c6db42a7c24eb002103f45",
+      "own_position": {
+        "block": 85023577,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85023576,
+        "idx": 2
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0xb9fa07db469138363d3631b328996ce0d492918f5d60479a4d81486192d67dac",
+        "position": {
+          "block": 85023594,
+          "idx": 2
+        },
+        "pool_identity": [
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x9af236d3eff9b3e8009c0a9b8dce1b290412cdb333909b5e2335c268f757bc08"
+        ],
+        "delta_block": 18
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 238,
+      "own_hash": "0x0087501e585e783e1bbfd6e0847e032b5d168123b45babf065f58f881c372f36",
+      "own_position": {
+        "block": 85023907,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85023906,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 239,
+      "own_hash": "0xbdc3004d24663be7e2aed1f3e7ca605c0b314197ecc9d4c18e886a1f6b5c3c66",
+      "own_position": {
+        "block": 85024236,
+        "idx": 1
+      },
+      "trigger_position": {
+        "block": 85024235,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 240,
+      "own_hash": "0xddcd75dc1750309657cb470bc7eb7595290bfcced0c94b6798db68edb49957d0",
+      "own_position": {
+        "block": 85024557,
+        "idx": 4
+      },
+      "trigger_position": {
+        "block": 85024556,
+        "idx": 6
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0xe1e1a8285ca4aca3cbd05de8bea1fa805abdb4dd72b0beb31c9e4275989cb40d",
+        "position": {
+          "block": 85024560,
+          "idx": 4
+        },
+        "pool_identity": [
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3"
+        ],
+        "delta_block": 4
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 241,
+      "own_hash": "0x804fda22ad3a48864c5f10c33b521c8410e08342b3cb78630a7efa89e73be332",
+      "own_position": {
+        "block": 85024893,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85024892,
+        "idx": 4
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 242,
+      "own_hash": "0x191354f51471340969302b85bc1c2626bdbd46ae15ef1cdf9e1d3836ea423bf1",
+      "own_position": {
+        "block": 85025219,
+        "idx": 5
+      },
+      "trigger_position": {
+        "block": 85025218,
+        "idx": 3
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 243,
+      "own_hash": "0x29891cf2f5b16f37ebd0dacb916c0bb7e80b422731ec0f3c0a5e2026a8ec74e2",
+      "own_position": {
+        "block": 85025551,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85025550,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0x0dba556b8d55f7dbd116d6f1d7ac91d7105589ee51ee84e6b9b10ead406c1f6b",
+        "position": {
+          "block": 85025551,
+          "idx": 4
+        },
+        "pool_identity": "0x89f229f58fdf13c74091675e742ac078de909ade",
+        "delta_block": 1
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 244,
+      "own_hash": "0xa3bfa75bcb3cb959f8ecd324e49289d07be9b364d3a000df48cff07ae2f5516f",
+      "own_position": {
+        "block": 85025881,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85025880,
+        "idx": 4
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0x17c5e50dd3afa7947755283cdedc30d58861c49f640ac0e4ecd45e86b2b25084",
+        "position": {
+          "block": 85025881,
+          "idx": 3
+        },
+        "pool_identity": "0x36dd4552b6dce71eb775e2c8024e791581d47cad",
+        "delta_block": 1
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 245,
+      "own_hash": "0xda10f18bd941984a0a9653abe9897553416ed3e72f8e2983121762b4ab613dc9",
+      "own_position": {
+        "block": 85026212,
+        "idx": 5
+      },
+      "trigger_position": {
+        "block": 85026211,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0xa0b4d4c130fae0687c2e5a4c3fa0e27e32aeca50c5336242d9a02c4438b3aea3",
+        "position": {
+          "block": 85026211,
+          "idx": 5
+        },
+        "pool_identity": "0x89f229f58fdf13c74091675e742ac078de909ade",
+        "delta_block": 0
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 246,
+      "own_hash": "0x134f77433997c75f4b190012f25a2a3b98016ee035479491c88bb7d23cf5073e",
+      "own_position": {
+        "block": 85026556,
+        "idx": 5
+      },
+      "trigger_position": {
+        "block": 85026555,
+        "idx": 4
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 247,
+      "own_hash": "0x1bc7a49e47fef54f00d03eb5f548429b5cddbf7e55913736d9988364c29c4b88",
+      "own_position": {
+        "block": 85026889,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85026888,
+        "idx": 6
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0x223bb6b843bcfd11386e0a7c2a1013dcdfaf3dfbcd7689f144c3b44ab820ffc8",
+        "position": {
+          "block": 85026906,
+          "idx": 1
+        },
+        "pool_identity": "0x89f229f58fdf13c74091675e742ac078de909ade",
+        "delta_block": 18
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 248,
+      "own_hash": "0xdcffc6f6baa16441f92fc64d7cf39b9beed5581173caebaff86b1dc0f05075af",
+      "own_position": {
+        "block": 85027223,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85027222,
+        "idx": 5
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 249,
+      "own_hash": "0xe06f2a928751b568daaf870b259c5319840ad0ca9ebcfe344977c8c031e016c8",
+      "own_position": {
+        "block": 85027557,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85027556,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 250,
+      "own_hash": "0x3968bb63f71b35a84751d6df48d144fe319e16886600e6e9ea0b54af5b11c0ff",
+      "own_position": {
+        "block": 85027892,
+        "idx": 4
+      },
+      "trigger_position": {
+        "block": 85027891,
+        "idx": 4
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 251,
+      "own_hash": "0x2efbb5fa35dc00f37d346df0b4698a296039091a35aaba2c8d04d2a3f584aa77",
+      "own_position": {
+        "block": 85028226,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85028225,
+        "idx": 6
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 252,
+      "own_hash": "0xfaff41d5481b9143be711d1a439665322702700eba095c88c146049d93d2b8f7",
+      "own_position": {
+        "block": 85028562,
+        "idx": 7
+      },
+      "trigger_position": {
+        "block": 85028561,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0x27092072e6bb449e6edc65045ed71049e1006106fa1cce949d8584eaabfc89e8",
+        "position": {
+          "block": 85028564,
+          "idx": 5
+        },
+        "pool_identity": [
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x21f3aebd80407bd6917948f85f1cdc0eb7af1805face62eabfb40130b2ab2c79"
+        ],
+        "delta_block": 3
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 253,
+      "own_hash": "0x6d7dff7564d15fdefb0c58ef653a93d73b7e602f0ac740afe8ca3485b93110cf",
+      "own_position": {
+        "block": 85028891,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85028890,
+        "idx": 1
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0xb8b89ad017515b1426ced78997dddb94c3a9f513447355ebbb32a2a2f72584b0",
+        "position": {
+          "block": 85028898,
+          "idx": 4
+        },
+        "pool_identity": [
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x9af236d3eff9b3e8009c0a9b8dce1b290412cdb333909b5e2335c268f757bc08"
+        ],
+        "delta_block": 8
+      },
+      "attribution_status": "ANALYZED"
+    },
+    {
+      "nonce": 254,
+      "own_hash": "0xe6752b1fb929f675122a007a3b2b30629f09f17897e3c04c11daea0605aa0816",
+      "own_position": {
+        "block": 85029224,
+        "idx": 2
+      },
+      "trigger_position": {
+        "block": 85029223,
+        "idx": 2
+      },
+      "own_delta_block": 1,
+      "first_competitor": null,
+      "attribution_status": "UNKNOWN_NO_ACTUAL_SWAP_POOL"
+    },
+    {
+      "nonce": 255,
+      "own_hash": "0x6c2d95dde249003e87c9a6bdf3ad30c26c53dda89df1bc4fb4817682a7581ab1",
+      "own_position": {
+        "block": 85029556,
+        "idx": 3
+      },
+      "trigger_position": {
+        "block": 85029555,
+        "idx": 2
+      },
+      "own_delta_block": 1,
+      "first_competitor": {
+        "tx_hash": "0x3e018813554c55d2534a35cc4aa6aeaa98ec4fb3054e91eac1f1279723a966ec",
+        "position": {
+          "block": 85029556,
+          "idx": 2
+        },
+        "pool_identity": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+        "delta_block": 1
+      },
+      "attribution_status": "ANALYZED"
+    }
+  ],
+  "chain_accounting_closed": true,
+  "journal_unknown_count": 0,
+  "own_delta_block": {
+    "n": 20,
+    "p50": 1.0,
+    "p90": 1.0,
+    "values": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "own_idx": {
+    "n": 20,
+    "p50": 3.0,
+    "p90": 5.0,
+    "values": [
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      7
+    ]
+  },
+  "competitor_delta_block": {
+    "n": 9,
+    "p50": 3.0,
+    "p90": 18.0,
+    "values": [
+      0,
+      1,
+      1,
+      1,
+      3,
+      4,
+      8,
+      18,
+      18
+    ]
+  },
+  "competitor_idx": {
+    "n": 9,
+    "p50": 4.0,
+    "p90": 5.0,
+    "values": [
+      1,
+      2,
+      2,
+      3,
+      4,
+      4,
+      4,
+      5,
+      5
+    ]
+  },
+  "timing_ms": {
+    "recv_to_decode_ns": {
+      "n": 20,
+      "p50": 0.108902,
+      "p90": 0.19612700000000005,
+      "values": [
+        0.062949,
+        0.064542,
+        0.07337,
+        0.080935,
+        0.081919,
+        0.08603,
+        0.09938,
+        0.103933,
+        0.104615,
+        0.106305,
+        0.111499,
+        0.112705,
+        0.114166,
+        0.121271,
+        0.13915,
+        0.142612,
+        0.163084,
+        0.193197,
+        0.222497,
+        0.708337
+      ]
+    },
+    "decode_to_match_ns": {
+      "n": 20,
+      "p50": 0.064024,
+      "p90": 0.0812307,
+      "values": [
+        0.057871,
+        0.05865,
+        0.059364,
+        0.061144,
+        0.061292,
+        0.061653,
+        0.062522,
+        0.063114,
+        0.06368,
+        0.063917,
+        0.064131,
+        0.064442,
+        0.064533,
+        0.064747,
+        0.066092,
+        0.067692,
+        0.07406,
+        0.080763,
+        0.08544,
+        0.103967
+      ]
+    },
+    "queue_delay_ns": {
+      "n": 20,
+      "p50": 0.38318549999999996,
+      "p90": 0.6265262000000001,
+      "values": [
+        0.316314,
+        0.325733,
+        0.326808,
+        0.332773,
+        0.342078,
+        0.348035,
+        0.362853,
+        0.366061,
+        0.367055,
+        0.379928,
+        0.386443,
+        0.391538,
+        0.391562,
+        0.396272,
+        0.41617,
+        0.462208,
+        0.481539,
+        0.614166,
+        0.737768,
+        1.08435
+      ]
+    },
+    "recv_to_send_ns": {
+      "n": 20,
+      "p50": 1.0594355000000002,
+      "p90": 1.4656337000000002,
+      "values": [
+        0.890375,
+        0.909024,
+        0.951125,
+        0.951822,
+        0.956876,
+        0.966583,
+        0.970135,
+        0.983239,
+        1.029861,
+        1.056264,
+        1.062607,
+        1.074496,
+        1.120666,
+        1.121389,
+        1.135025,
+        1.181499,
+        1.205154,
+        1.447631,
+        1.627658,
+        2.369086
+      ]
+    },
+    "queue_to_send_start_ns": {
+      "n": 20,
+      "p50": 0.487132,
+      "p90": 0.5556049000000001,
+      "values": [
+        0.363608,
+        0.441343,
+        0.44145,
+        0.456744,
+        0.459715,
+        0.475714,
+        0.476879,
+        0.482656,
+        0.485142,
+        0.486135,
+        0.488129,
+        0.488908,
+        0.490844,
+        0.503521,
+        0.506204,
+        0.508707,
+        0.550544,
+        0.554992,
+        0.561121,
+        0.716935
+      ]
+    }
+  },
+  "gas_usd_spot": "0.021056370723485020",
+  "baseline_r038": {
+    "canonical_samples": [
+      {
+        "nonce": 224,
+        "trigger_position": {
+          "block": 84915162,
+          "idx": 4
+        },
+        "own_position": {
+          "block": 84915163,
+          "idx": 2
+        },
+        "own_delta_block": 1,
+        "first_competitor": {
+          "hash": "0xfb4a3dc05323e940ca2002c67416bc6e0a82c324d49346fc9496d50abb1e496d",
+          "position": {
+            "block": 84915165,
+            "idx": 3
+          },
+          "delta_block": 3,
+          "pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece"
+          ]
+        },
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece"
+          ]
+        ]
+      },
+      {
+        "nonce": 225,
+        "trigger_position": {
+          "block": 84915552,
+          "idx": 4
+        },
+        "own_position": {
+          "block": 84915553,
+          "idx": 3
+        },
+        "own_delta_block": 1,
+        "first_competitor": {
+          "hash": "0xfc6d2475dac4b1f439b00ffb0c32dba3b08957c35b78585b3fb2e295e6a7f7ed",
+          "position": {
+            "block": 84915567,
+            "idx": 5
+          },
+          "delta_block": 15,
+          "pool_identity": "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6"
+        },
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V3",
+            "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6",
+            null
+          ]
+        ]
+      },
+      {
+        "nonce": 226,
+        "trigger_position": {
+          "block": 84916091,
+          "idx": 4
+        },
+        "own_position": {
+          "block": 84916092,
+          "idx": 2
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "UNKNOWN_NO_ACTUAL_SWAP_POOL",
+        "actual_pools": []
+      },
+      {
+        "nonce": 227,
+        "trigger_position": {
+          "block": 84916657,
+          "idx": 2
+        },
+        "own_position": {
+          "block": 84916658,
+          "idx": 3
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995"
+          ]
+        ]
+      },
+      {
+        "nonce": 228,
+        "trigger_position": {
+          "block": 84917010,
+          "idx": 1
+        },
+        "own_position": {
+          "block": 84917011,
+          "idx": 3
+        },
+        "own_delta_block": 1,
+        "first_competitor": {
+          "hash": "0xb4b119bddb78cced8167b14a862d985c364276cd8fd906262c945b30bbb7dc89",
+          "position": {
+            "block": 84917018,
+            "idx": 6
+          },
+          "delta_block": 8,
+          "pool_identity": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        },
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V3",
+            "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+            null
+          ],
+          [
+            "V3",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            null
+          ]
+        ]
+      },
+      {
+        "nonce": 229,
+        "trigger_position": {
+          "block": 84917395,
+          "idx": 1
+        },
+        "own_position": {
+          "block": 84917396,
+          "idx": 1
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ]
+        ]
+      },
+      {
+        "nonce": 230,
+        "trigger_position": {
+          "block": 84918110,
+          "idx": 3
+        },
+        "own_position": {
+          "block": 84918111,
+          "idx": 1
+        },
+        "own_delta_block": 1,
+        "first_competitor": {
+          "hash": "0x07240dcfd734576e85c8ee34a79d1bfe082c4a9f147b853ad41845213449c0f6",
+          "position": {
+            "block": 84918123,
+            "idx": 3
+          },
+          "delta_block": 13,
+          "pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ]
+        },
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ]
+        ]
+      },
+      {
+        "nonce": 231,
+        "trigger_position": {
+          "block": 84918541,
+          "idx": 2
+        },
+        "own_position": {
+          "block": 84918542,
+          "idx": 1
+        },
+        "own_delta_block": 1,
+        "first_competitor": {
+          "hash": "0xeca9140d5851d2a0799455846e920c682ee805fab7fa4de9162dad1a8ee609b5",
+          "position": {
+            "block": 84918543,
+            "idx": 6
+          },
+          "delta_block": 2,
+          "pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ]
+        },
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ]
+        ]
+      },
+      {
+        "nonce": 232,
+        "trigger_position": {
+          "block": 84918941,
+          "idx": 1
+        },
+        "own_position": {
+          "block": 84918942,
+          "idx": 1
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V3",
+            "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+            null
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x8493982435e4273028008cd181c84c0d6a548f96792fdb5acddcbb6a8c82d305"
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xc8e72e2d5965e801ad910bedbbf17f95c947587cac1ba1b3d55f675d28cee473"
+          ]
+        ]
+      },
+      {
+        "nonce": 233,
+        "trigger_position": {
+          "block": 84919287,
+          "idx": 1
+        },
+        "own_position": {
+          "block": 84919288,
+          "idx": 4
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V3",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            null
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x77ea11bbfb8f1259c702cb0ebc2105b7c007db89cf30c2f1a8776886a4467c07"
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+          ],
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xd57d26e798002ce15fda7a17d4a2d0107db0aebe6007ef7ad29c796730b64c81"
+          ]
+        ]
+      },
+      {
+        "nonce": 234,
+        "trigger_position": {
+          "block": 84919741,
+          "idx": 3
+        },
+        "own_position": {
+          "block": 84919742,
+          "idx": 1
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V3",
+            "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+            null
+          ]
+        ]
+      },
+      {
+        "nonce": 235,
+        "trigger_position": {
+          "block": 84920160,
+          "idx": 2
+        },
+        "own_position": {
+          "block": 84920161,
+          "idx": 7
+        },
+        "own_delta_block": 1,
+        "first_competitor": null,
+        "attribution_status": "ANALYZED",
+        "actual_pools": [
+          [
+            "V4",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x5ba8537c048244edcda222041405b417cf164cce1acef7089b521babde7d58ef"
+          ]
+        ]
+      }
+    ],
+    "own_delta_block": {
+      "n": 12,
+      "p50": 1.0,
+      "p90": 1.0,
+      "values": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "own_idx": {
+      "n": 12,
+      "p50": 2.0,
+      "p90": 3.9000000000000004,
+      "values": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4,
+        7
+      ]
+    },
+    "competitor_delta_block": {
+      "n": 5,
+      "p50": 8.0,
+      "p90": 14.2,
+      "values": [
+        2,
+        3,
+        8,
+        13,
+        15
+      ]
+    },
+    "competitor_idx": {
+      "n": 5,
+      "p50": 5.0,
+      "p90": 6.0,
+      "values": [
+        3,
+        3,
+        5,
+        6,
+        6
+      ]
+    },
+    "timing_ms": {
+      "recv_to_decode_ns": {
+        "n": 11,
+        "p50": 27.441748,
+        "p90": 43.091247,
+        "values": [
+          27.196081,
+          27.249504,
+          27.285473,
+          27.312281,
+          27.380316,
+          27.441748,
+          29.44531,
+          36.686773,
+          39.872526,
+          43.091247,
+          44.379154
+        ]
+      },
+      "decode_to_match_ns": {
+        "n": 11,
+        "p50": 0.058535,
+        "p90": 0.071589,
+        "values": [
+          0.032803,
+          0.041887,
+          0.043544,
+          0.046154,
+          0.047122,
+          0.058535,
+          0.063269,
+          0.070613,
+          0.070769,
+          0.071589,
+          0.084767
+        ]
+      },
+      "queue_delay_ns": {
+        "n": 11,
+        "p50": 0.115602,
+        "p90": 0.153755,
+        "values": [
+          0.084569,
+          0.086884,
+          0.096279,
+          0.102793,
+          0.108176,
+          0.115602,
+          0.127991,
+          0.139404,
+          0.14413,
+          0.153755,
+          0.177123
+        ]
+      },
+      "recv_to_send_ns": {
+        "n": 11,
+        "p50": 28.297259,
+        "p90": 43.78977,
+        "values": [
+          27.839392,
+          27.86582,
+          27.983044,
+          28.001729,
+          28.204222,
+          28.297259,
+          30.187082,
+          37.357694,
+          40.496604,
+          43.78977,
+          45.072762
+        ]
+      },
+      "queue_to_send_start_ns": {
+        "n": 11,
+        "p50": 0.51628,
+        "p90": 0.562007,
+        "values": [
+          0.46874,
+          0.476493,
+          0.482517,
+          0.49205,
+          0.499164,
+          0.51628,
+          0.536111,
+          0.548608,
+          0.550184,
+          0.562007,
+          0.655053
+        ]
+      }
+    },
+    "status_counts": {
+      "RUN_START": 1,
+      "SIGNED": 12,
+      "ARMED": 12,
+      "TRIGGER_STALE": 887,
+      "INTENT": 12,
+      "PENDING": 24,
+      "TRIGGER": 12,
+      "SEND_START": 24,
+      "ACK": 23,
+      "CANONICAL_WINNER": 11,
+      "RECEIPT": 11,
+      "SETTLED": 11,
+      "UNKNOWN": 1
+    },
+    "chain_accounting_closed": true,
+    "journal_unknown_unmodified": 1,
+    "onchain_pending_probe_count": 0,
+    "per_trigger_weighting": true
+  },
+  "comparison_limits": "ordinary router traffic; separate time windows, no bot causality or trading edge claim",
+  "feed_lock_available_after": true
+}

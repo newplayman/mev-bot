@@ -1,0 +1,23 @@
+{
+  "approved_commit": "ae23cb9384cb31252987639eed53966fde8eadf1",
+  "files": {
+    "scripts/liq_wsnet/r011_send_prepare.py": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "dd9c61f384ffc7ed578990bb2d5b147249219cca533a7b36c6e6916cb0824ca3",
+    "scripts/liq_wsnet/r028_feed_provider.py": "af5a2b90fcdbb81caf81899dded3d6235951f1999ff1c50932d8c4befc27ef3a",
+    "scripts/liq_wsnet/r028_funds_path.py": "927317f6cbcd1d818153e6798f3e478cf0d921f47bbdd9904365e14572ed5f55",
+    "scripts/liq_wsnet/r028_phase2.py": "d61a6314556e4e7010d8d485ce34030cba975bbd593b118e846f10adb9e4c131",
+    "tools/feed_recorder.py": "38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+    "tools/r029_offline_decoder.py": "1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de",
+    "tools/onchain_research/keccak_topic.py": "b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e",
+    "tools/r037_posthoc_attribution.py": "a999128c04106345bf99dbf15a0977380140457f4e231bbd01f466cdf734fe9e",
+    "tools/r037_offline_replay.py": "c186220db4ded6e417bec9971da3237f50d8d3ac444956232751fe46e60fef39",
+    "scripts/liq_wsnet/r040_sidecar_provider.py": "24fd8bcf765f9e2d41d35882fbe96cc723c71dc07244dc5f5478e491d3b831df",
+    "rust_liq_feed/Cargo.toml": "fa53030ed406ebc5bf990b7d520300a18377e336cfa1801f1bbe3e20fe443c47",
+    "rust_liq_feed/Cargo.lock": "a48e0b39ba536a42b5c40e76b8e4f7e41f99dcf65b0ac72eb8322a7ffe12ff1e",
+    "rust_liq_feed/src/main.rs": "e4bf9800279e67ed7af98a5940e4767f4f6f203a1c0a8e376c2adef675abed7b",
+    "rust_liq_feed/src/ws.rs": "9ffeb769aaa056f7849e844ee1d3a6e194f622ec88844b25ec6f23ece3d54830",
+    "rust_liq_feed/src/feed.rs": "f5d1302f20e73e9835dee680087194e76ac87ae0a9476a800d07bc05f02934ec",
+    "rust_liq_feed/src/rlp.rs": "578354c19392863ea79bdf5c838948609029ddfc3b105738804db8da40899ce0",
+    "bin/r040-rust-feed": "a0b2bd47c34542ece326b7d6fbe21a406c51135c88b2ffe1b22f6a987326a33a"
+  }
+}
