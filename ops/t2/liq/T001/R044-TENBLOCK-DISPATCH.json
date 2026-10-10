@@ -1,0 +1,14 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-tenblock",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T19:58:11.169584+00:00",
+  "deadline_utc": "2026-10-10T20:38:11.169584+00:00",
+  "tier": 2,
+  "failure_count": 1,
+  "spec_correction": true,
+  "authority": "tier1 19:56Z spec omission same-tier redo, <=10 blocks and no address upstream",
+  "base_commit": "4b58d6d8",
+  "worker_pid": 65471,
+  "wrapper_pid": 65470,
+  "independent_guard_pid": 65472
+}
