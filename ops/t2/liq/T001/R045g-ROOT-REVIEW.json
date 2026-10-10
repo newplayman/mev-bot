@@ -1,0 +1,97 @@
+{
+  "log_conflict": {
+    "warnings": [
+      {
+        "type": "log_conflicts",
+        "details": [
+          [
+            1,
+            "log_data_conflict",
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "topics": [
+                "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+              ],
+              "data": "0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002",
+              "logIndex": "0x1"
+            },
+            {
+              "address": "0x1111111111111111111111111111111111111111",
+              "topics": [
+                "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+              ],
+              "data": "0x00000000000000000000000000000000000000000000000000000000000000090000000000000000000000000000000000000000000000000000000000000002",
+              "logIndex": "0x1"
+            }
+          ]
+        ]
+      }
+    ],
+    "classification": "CANDIDATE_STANDALONE_SYNC"
+  },
+  "single_receipt_adjacent_state": {
+    "txHash": "11",
+    "blockNumber": 11,
+    "transactionIndex": 0,
+    "logIndex": 1,
+    "pool": "0x1111111111111111111111111111111111111111",
+    "reserve0": 11,
+    "reserve1": 1,
+    "prev_state": "KNOWN_CONTINUOUS",
+    "delta_r0": 1,
+    "delta_r1": 0,
+    "gap_detected": false,
+    "prev_txHash": "10",
+    "prev_block": 10
+  },
+  "empty_transfer": {
+    "warnings": [],
+    "classification": "CANDIDATE_DONATION_INFLOW"
+  },
+  "real_counts_equal": {
+    "coverage": true,
+    "audit": true,
+    "classifications": true,
+    "gaps_summary": true
+  },
+  "real_coverage": {
+    "min_block": 79012837,
+    "max_block": 79957614,
+    "total_complete_blocks": 3104,
+    "total_single_tx_blocks": 380,
+    "total_deduplicated_receipts": 40183,
+    "clean_receipts_count": 40183,
+    "v2_related_receipts_count": 400,
+    "total_sync_events": 440,
+    "total_pools_interacted": 147
+  },
+  "real_classifications": {
+    "FAILED_RECEIPT": 15437,
+    "NORMAL_SWAP_SETTLEMENT": 328,
+    "UNKNOWN_POOL": 96
+  },
+  "failed_receipts": 15437,
+  "raw_samples": [
+    {
+      "txHash": "0x80d7f350355b822ede0a380be3d9ffee37a35d1f2def1fea6ced4c3cecee126f",
+      "block": 79306711,
+      "idx": 3,
+      "gasCostWei": 3739659564000,
+      "raw_bytes_equal": true
+    },
+    {
+      "txHash": "0xc06ef65d79b5048bbcfdcaace7d29270b1464e1be3ab8f1afa72a116a382c23b",
+      "block": 79336927,
+      "idx": 13,
+      "gasCostWei": 2724682902000,
+      "raw_bytes_equal": true
+    },
+    {
+      "txHash": "0xaf267e8e4c29e7630b27ac210bede2f4a7b667c31e326dea2ae928bc84086871",
+      "block": 79885242,
+      "idx": 3,
+      "gasCostWei": 14052505110000,
+      "raw_bytes_equal": true
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "task": "R045g-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045g",
+  "base_commit": "8d9dea3b0a18ef67e57862734546c0fb3a423445",
+  "model": "gemini-3.8-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045g/ops/t2/liq/T001/R045g-SMALL-REPAIR-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045g-small-repair",
+  "start_utc": "2026-10-10T23:41:40.152861+00:00",
+  "deadline_utc": "2026-10-11T00:14:30.860848+00:00",
+  "rationale": "Original executor one bounded gate/report repair within original budget",
+  "original_deadline_preserved": true,
+  "worker_pid": 40191,
+  "wrapper_pid": 40189,
+  "independent_guard_pid": 40192
+}
