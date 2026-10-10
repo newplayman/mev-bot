@@ -1,0 +1,1068 @@
+{
+  "review_utc": "2026-10-10T17:17:20.204598+00:00",
+  "task_status": "PAUSED_BY_TIER1_20261010T1715Z",
+  "archive": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/3rps-run-20261010T165125Z-evidence.tar.gz",
+  "archive_bytes": 818470,
+  "archive_sha256": "ca8d9d07b3992a9a51ef296957e2c469e1274c4a6fed4c0d81b43f9600966e4a",
+  "raw_files": {
+    "ACCEPTANCE.json": {
+      "bytes": 1545,
+      "sha256": "1f8daa49ba9437154bbc5e5a67dac97039f4eba9e27d0d770e23bacca77c8bc9",
+      "data": {
+        "target_seconds": 900,
+        "minimum_elapsed_seconds": 850.0,
+        "elapsed_seconds": 933.608102987,
+        "engine_exit_code": 0,
+        "blocks_processed": 61,
+        "state_updates": 61,
+        "watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+        "binary_sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+        "tax_cache_freshness": {
+          "total_probed_entries": 1443,
+          "earliest_probed_utc": "2026-10-07T18:10:28.472655+00:00",
+          "latest_probed_utc": "2026-10-07T18:22:22.470732+00:00",
+          "age_hours_approx": 69.54,
+          "status": "HISTORICAL_CACHE",
+          "action": "Fail-closed on unknown/stale tax; no on-chain send probes"
+        },
+        "tax_semantics": "stale entries are UNKNOWN under engine 86400s lookup rule",
+        "latency_degenerate_excluded": {
+          "two_leg": "DEGENERATE",
+          "tri": "DEGENERATE"
+        },
+        "criteria": {
+          "engine_exit_zero": true,
+          "elapsed_minimum": true,
+          "engine_exit_record_matches": true,
+          "blocks_nonzero": true,
+          "state_updates_nonzero": true,
+          "chain_id_4663": true,
+          "blocked_methods_zero": true,
+          "quota_errors_zero": true,
+          "rolling_peak_bounded": true,
+          "resource_summary_present": true,
+          "no_overload": true,
+          "tri_enabled": true,
+          "two_leg_enabled": true,
+          "tri_state_complete": false,
+          "gap_policy_clear": true,
+          "bridge_errors_zero": false,
+          "engine_rpc_errors_zero": false,
+          "gate_exit_zero": true,
+          "bridge_exit_zero": true,
+          "no_reorg": true,
+          "engine_error_absent": true
+        },
+        "verdict": "FAIL"
+      }
+    },
+    "gate.metrics.json": {
+      "bytes": 587,
+      "sha256": "de5e6bb40e103a3355f012fa31c2736a8e65b8f230519c25f666d12d876a5922",
+      "data": {
+        "upstream_url": "https://rpc.mainnet.chain.robinhood.com",
+        "total_requests": 3829,
+        "total_batch_elements": 3829,
+        "blocked_methods": 0,
+        "quota_errors": 0,
+        "rolling_1s_peak": 3,
+        "hard_stop_latched": false,
+        "observed_chain_id": 4663,
+        "method_counts": {
+          "eth_chainId": 1,
+          "eth_blockNumber": 88,
+          "eth_getBlockByNumber": 98,
+          "eth_call": 3610,
+          "eth_getLogs": 28,
+          "eth_gasPrice": 4
+        },
+        "latency_ms": {
+          "count": 3829,
+          "p50": 105.74882104992867,
+          "p90": 123.48924297839403,
+          "p99": 158.68578315712512,
+          "max": 840.2216241229326
+        }
+      }
+    },
+    "engine.watchdog.json": {
+      "bytes": 85,
+      "sha256": "87accf5e3fad3670e58b8cad94717e7fea83972b7fc8fe828492a5be14961cd6",
+      "data": {
+        "pid": 508191,
+        "exit_code": 0,
+        "timed_out": false,
+        "elapsed_s": 1270.606
+      }
+    },
+    "bridge.metrics.json": {
+      "bytes": 10526,
+      "sha256": "73d50850a4d1789011224e5b26b5e0fa79a75ea9a4ec8ea07dbabda3d4618e1f",
+      "data": {
+        "chain_id": 4663,
+        "state_updates": 61,
+        "push_messages": 23,
+        "ws_requests": 2147,
+        "subscribe_requests": 1,
+        "unsubscribe_requests": 0,
+        "subscriptions": 1,
+        "gaps": [
+          {
+            "from": 85152318,
+            "to": 85152356,
+            "count": 39
+          },
+          {
+            "from": 85152324,
+            "to": 85152744,
+            "count": 421
+          },
+          {
+            "from": 85152327,
+            "to": 85152978,
+            "count": 652
+          },
+          {
+            "from": 85152330,
+            "to": 85153132,
+            "count": 803
+          },
+          {
+            "from": 85152330,
+            "to": 85153280,
+            "count": 951
+          },
+          {
+            "from": 85152331,
+            "to": 85153419,
+            "count": 1089
+          },
+          {
+            "from": 85152331,
+            "to": 85153606,
+            "count": 1276
+          },
+          {
+            "from": 85152338,
+            "to": 85154099,
+            "count": 1762
+          },
+          {
+            "from": 85152344,
+            "to": 85154567,
+            "count": 2224
+          },
+          {
+            "from": 85152344,
+            "to": 85154898,
+            "count": 2555
+          },
+          {
+            "from": 85152344,
+            "to": 85155057,
+            "count": 2714
+          },
+          {
+            "from": 85152347,
+            "to": 85155186,
+            "count": 2840
+          },
+          {
+            "from": 85152347,
+            "to": 85155406,
+            "count": 3060
+          },
+          {
+            "from": 85152349,
+            "to": 85155643,
+            "count": 3295
+          },
+          {
+            "from": 85152352,
+            "to": 85155892,
+            "count": 3541
+          },
+          {
+            "from": 85152353,
+            "to": 85156184,
+            "count": 3832
+          },
+          {
+            "from": 85152354,
+            "to": 85156686,
+            "count": 4333
+          },
+          {
+            "from": 85152354,
+            "to": 85156810,
+            "count": 4457
+          },
+          {
+            "from": 85152355,
+            "to": 85157218,
+            "count": 4864
+          },
+          {
+            "from": 85152355,
+            "to": 85157372,
+            "count": 5018
+          },
+          {
+            "from": 85152355,
+            "to": 85157495,
+            "count": 5141
+          },
+          {
+            "from": 85152356,
+            "to": 85157737,
+            "count": 5382
+          },
+          {
+            "from": 85152356,
+            "to": 85158176,
+            "count": 5821
+          },
+          {
+            "from": 85152357,
+            "to": 85158376,
+            "count": 6020
+          },
+          {
+            "from": 85152357,
+            "to": 85159196,
+            "count": 6840
+          },
+          {
+            "from": 85152357,
+            "to": 85159561,
+            "count": 7205
+          },
+          {
+            "from": 85152357,
+            "to": 85159825,
+            "count": 7469
+          },
+          {
+            "from": 85152357,
+            "to": 85160019,
+            "count": 7663
+          },
+          {
+            "from": 85152357,
+            "to": 85160255,
+            "count": 7899
+          },
+          {
+            "from": 85152357,
+            "to": 85160370,
+            "count": 8014
+          },
+          {
+            "from": 85152357,
+            "to": 85160765,
+            "count": 8409
+          },
+          {
+            "from": 85152357,
+            "to": 85160875,
+            "count": 8519
+          },
+          {
+            "from": 85152357,
+            "to": 85161012,
+            "count": 8656
+          },
+          {
+            "from": 85152357,
+            "to": 85161245,
+            "count": 8889
+          },
+          {
+            "from": 85152358,
+            "to": 85161392,
+            "count": 9035
+          },
+          {
+            "from": 85152358,
+            "to": 85161721,
+            "count": 9364
+          },
+          {
+            "from": 85152358,
+            "to": 85161989,
+            "count": 9632
+          },
+          {
+            "from": 85152358,
+            "to": 85162152,
+            "count": 9795
+          },
+          {
+            "from": 85152358,
+            "to": 85162415,
+            "count": 10058
+          },
+          {
+            "from": 85152358,
+            "to": 85162634,
+            "count": 10277
+          },
+          {
+            "from": 85152358,
+            "to": 85162860,
+            "count": 10503
+          },
+          {
+            "from": 85152358,
+            "to": 85163311,
+            "count": 10954
+          },
+          {
+            "from": 85152358,
+            "to": 85163421,
+            "count": 11064
+          },
+          {
+            "from": 85152358,
+            "to": 85163550,
+            "count": 11193
+          },
+          {
+            "from": 85152358,
+            "to": 85163709,
+            "count": 11352
+          },
+          {
+            "from": 85152358,
+            "to": 85163940,
+            "count": 11583
+          },
+          {
+            "from": 85152358,
+            "to": 85164156,
+            "count": 11799
+          },
+          {
+            "from": 85152366,
+            "to": 85164402,
+            "count": 12037
+          },
+          {
+            "from": 85152366,
+            "to": 85164755,
+            "count": 12390
+          }
+        ],
+        "backfilled_blocks": 140600,
+        "reorgs": [],
+        "gap_status": "backfilled",
+        "poll_errors": [
+          {
+            "type": "timed out",
+            "mono_ns": 1293129125250973
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293155208283337
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293174275180959
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293187274338308
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293204288942236
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293216299198575
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293263166198618
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293274178439135
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293308157131218
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293319168119295
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293333302645115
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293344310525329
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293355322181607
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293367167141594
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293385176858517
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293396325261645
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293407332116960
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293420318866686
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293431324258918
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293455393463032
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293475186211004
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293486196326015
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293510401268186
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293521411155855
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293532421159450
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293549303174465
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293566308120958
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293577317457667
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293588327179216
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293604313858135
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293620208534642
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293639451070859
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293656436308728
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293667440170758
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293678443762578
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293689453530571
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293710351188641
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293721476523096
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293732486165786
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293743496196446
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293754500939647
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293765511759515
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293776522379635
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293787525451132
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293805342160955
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293816349650167
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293827360150500
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293842483977962
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293853493759386
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293870240291188
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293889252748419
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293900262153613
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293913507145865
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293925245388343
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293936255684204
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293947266198534
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293965384163407
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293976515412471
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1293991245824389
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294002256641144
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294015413171054
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294028384159627
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294039391214233
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294050401382615
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294062400195638
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294073410409166
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294089525196769
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294110527157161
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294121537417999
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294137417350685
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294155454355511
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294166464135164
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294178301152335
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294189312152915
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294200322239636
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294211332708157
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294224314588730
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294235463131860
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294253309353363
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294270487823989
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294288466162028
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294299476154788
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294323761143327
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294341603354981
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294352615176100
+          },
+          {
+            "type": "timed out",
+            "mono_ns": 1294371979304461
+          }
+        ]
+      }
+    },
+    "RESOURCE_SUMMARY.json": {
+      "bytes": 925,
+      "sha256": "097dc7eece0c3c0bbd92bef7ea8b8f7f5078edf1545308efdbb6f5807e080e10",
+      "data": {
+        "monitored_pid": 508191,
+        "total_samples": 93,
+        "total_monitoring_s": 930.75,
+        "peak_proc_cpu_single_core_pct": 1.7,
+        "peak_proc_cpu_norm_2cpu_pct": 0.85,
+        "peak_rss_mb": 85.44,
+        "continuous_overload_latched": false,
+        "overload_criteria": "3 consecutive 10s samples with proc_cpu > 80.0%",
+        "latency_summary": {
+          "total_decisions": 12,
+          "p50_ms": 71905.81,
+          "p90_ms": 71905.83,
+          "p99_ms": 71905.83,
+          "max_ms": 71905.83,
+          "degenerate": true,
+          "status": "DEGENERATE",
+          "minimum_n": 30
+        },
+        "latency_by_pipeline": {
+          "two_leg": {
+            "n": 0,
+            "p50_ms": null,
+            "p90_ms": null,
+            "p99_ms": null,
+            "max_ms": null,
+            "minimum_n": 30,
+            "status": "DEGENERATE"
+          },
+          "tri": {
+            "n": 12,
+            "p50_ms": 71905.81,
+            "p90_ms": 71905.83,
+            "p99_ms": 71905.83,
+            "max_ms": 71905.83,
+            "minimum_n": 30,
+            "status": "DEGENERATE"
+          }
+        }
+      }
+    },
+    "metrics.json": {
+      "bytes": 7337,
+      "sha256": "8c6120f8a17f8df0364c0059a0e0f2a6e8024f107b595ad2938f44ca37203fe9",
+      "data": {
+        "T_int_distributions": {
+          "parsed_to_pipeline_done_us": {
+            "max_us": 9207,
+            "n": 23,
+            "p50_us": 3455,
+            "p90_us": 7383,
+            "p99_us": 9207,
+            "status": "DEGENERATE"
+          },
+          "recv_to_gate_decision_us": {
+            "max_us": null,
+            "n": 0,
+            "p50_us": null,
+            "p90_us": null,
+            "p99_us": null,
+            "status": "DEGENERATE"
+          },
+          "recv_to_order_built_us": {
+            "max_us": null,
+            "n": 0,
+            "p50_us": null,
+            "p90_us": null,
+            "p99_us": null,
+            "status": "DEGENERATE"
+          },
+          "recv_to_parsed_us": {
+            "max_us": 19,
+            "n": 23,
+            "p50_us": 7,
+            "p90_us": 17,
+            "p99_us": 19,
+            "status": "DEGENERATE"
+          }
+        },
+        "best1_max_candidates_per_log": 0,
+        "bootstrap_job_counts": {
+          "best1_max_candidates_per_log": 0,
+          "eager_attempted": 893,
+          "eager_completed_after_round1": 0,
+          "jobs_failed": 3409,
+          "jobs_ok": 13,
+          "local2_below_min_net_profit": 0,
+          "local2_orders_emitted": 0,
+          "no_estimate_by_reason": {},
+          "orders_suppressed_best1": 0,
+          "requests_by_status": {
+            "Cooldown": 912625,
+            "Queued": 2653
+          },
+          "skipped_cooldown": 912625,
+          "untrusted_by_reason": {},
+          "v3_fee_events_applied": 0,
+          "window_state_overrides": 0
+        },
+        "disk": {
+          "files": [
+            {
+              "bytes": 925,
+              "name": "RESOURCE_SUMMARY.json"
+            },
+            {
+              "bytes": 31414,
+              "name": "bridge.events.jsonl"
+            },
+            {
+              "bytes": 10452,
+              "name": "bridge.metrics.json"
+            },
+            {
+              "bytes": 1054,
+              "name": "bridge.stdout.log"
+            },
+            {
+              "bytes": 4532,
+              "name": "corpus.jsonl.gz"
+            },
+            {
+              "bytes": 43900,
+              "name": "cpu_rss_latency_10s.jsonl"
+            },
+            {
+              "bytes": 320869,
+              "name": "decisions.jsonl"
+            },
+            {
+              "bytes": 7,
+              "name": "engine.pid"
+            },
+            {
+              "bytes": 949,
+              "name": "engine.stdout.log"
+            },
+            {
+              "bytes": 142776,
+              "name": "gate.log"
+            },
+            {
+              "bytes": 3046709,
+              "name": "gate.stdout.log"
+            },
+            {
+              "bytes": 0,
+              "name": "metrics.json"
+            },
+            {
+              "bytes": 0,
+              "name": "orders_timing.jsonl"
+            },
+            {
+              "bytes": 1671416,
+              "name": "rpc.responses.jsonl"
+            },
+            {
+              "bytes": 415,
+              "name": "run_config.json"
+            },
+            {
+              "bytes": 1122,
+              "name": "run_invocation.json"
+            },
+            {
+              "bytes": 6583,
+              "name": "sampler.stdout.log"
+            },
+            {
+              "bytes": 586192,
+              "name": "tape.jsonl.gz"
+            },
+            {
+              "bytes": 21542,
+              "name": "tri_decisions.jsonl"
+            }
+          ],
+          "projected_60min_bytes": 22715189,
+          "projection_verdict": "run dir 5890857 B over 934 s; linear 60-min projection 22715189 B vs limit 2147483648 B: UNDER limit",
+          "run_dir_total_bytes": 5890857,
+          "tape_max_mb_per_part": 0,
+          "tape_parts": [
+            {
+              "bytes": 586192,
+              "path": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T165125Z/smoke/level_0/tape.jsonl.gz"
+            }
+          ],
+          "tape_total_bytes": 586192
+        },
+        "duration_s": 933.608102987,
+        "feed_counters": {
+          "dropped": 0,
+          "feed_decode_errors": 0,
+          "feed_frames": 0,
+          "feed_msgs": 0,
+          "parse_errors_feed": 0,
+          "reconnects_feed": 0
+        },
+        "feed_timing": {
+          "status": "NO_FEED_URL"
+        },
+        "gate_breakdown_us": {
+          "corpus_write_convert_decode": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "idle_pump_bootstrap_results": {
+            "calls": 88331,
+            "total_us": 2105375
+          },
+          "ingest_channel_wait": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "judge_and_pre_gates": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "local_prescreen_estimate": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "note": "phases are recorded only for signals that reached them; n differs per phase",
+          "post_gates_and_order_build": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "pump_bootstrap_results_in_handle_log": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          },
+          "top_20_slowest_signals_by_recv_to_gate": [],
+          "window_lookup_state_snapshot_dedup_fp": {
+            "min_n_for_ok": 30,
+            "n": 0,
+            "status": "DEGENERATE"
+          }
+        },
+        "hot_thread_rpc_count": 0,
+        "node_recv_to_order_built_per_order": {
+          "max_us": null,
+          "min_n_for_ok": 30,
+          "min_us": null,
+          "n": 0,
+          "p50_us": null,
+          "p90_us": null,
+          "p99_us": null,
+          "status": "DEGENERATE"
+        },
+        "order_accounting": {
+          "decisions_jsonl_recount": {
+            "decisions_jsonl_order_payload": 0,
+            "decisions_jsonl_outcome_order": 0,
+            "matches_in_memory_order_payload": true,
+            "matches_in_memory_outcome_order": true
+          },
+          "dedup_unchanged_state_signals": 0,
+          "diff_gate_outcome_order_minus_emitted": 0,
+          "diff_order_payload_minus_emitted": 0,
+          "gate_outcome_order": 0,
+          "gate_outcome_order_without_payload": 0,
+          "identity_outcome_eq_payload_plus_nopayload": true,
+          "local2_orders_emitted": 0,
+          "note": "an emitted order already passed the local2_last_quoted dedup (same pair+block+state fingerprint returns DEDUP_UNCHANGED_STATE before an order is built); quote_key_duplicates counts orders that repeat an earlier order's (pair, block, direction, amount_in)",
+          "order_payload_present": 0,
+          "orders_that_would_actually_be_emitted": 0,
+          "pair_blocks_with_multiple_orders": 0,
+          "quote_key_duplicates": 0,
+          "reconciliation": "signals with gate_outcome==\"order\": 0; of these with order payload: 0; without payload (post-estimate excess gate): 0; identity 0 == 0 + 0: true. pipeline local2_orders_emitted: 0; order payloads minus local2_orders_emitted = 0; gate_outcome==\"order\" minus local2_orders_emitted = 0.",
+          "signals_total": 0
+        },
+        "orders_suppressed_best1": 0,
+        "refused_in_flight": 0,
+        "rpc": {
+          "bytes_recv": 1423718,
+          "bytes_sent": 7740961,
+          "methods": {
+            "eth_call": {
+              "calls": 3955,
+              "errors": 3386,
+              "max_us": 1695743,
+              "p50_us": 1662975,
+              "p90_us": 1663999,
+              "p99_us": 1665023
+            },
+            "eth_gasPrice": {
+              "calls": 4,
+              "errors": 4,
+              "max_us": 1663999,
+              "p50_us": 1663999,
+              "p90_us": 1663999,
+              "p99_us": 1663999
+            }
+          },
+          "reconnects": 3628,
+          "total_calls": 3959,
+          "total_errors": 3390
+        },
+        "sanity": {
+          "max_gross_over_notional": 0.05,
+          "min_swaps_per_pool": 5,
+          "orders_flagged": 0,
+          "orders_total": 0,
+          "pools_with_swaps": 4
+        },
+        "tape_records_written": 3834,
+        "total_logs_captured": 23,
+        "tri": {
+          "block_duration_us": {
+            "max": 3119,
+            "n": 9,
+            "p50": 1659,
+            "p99": 3119
+          },
+          "blocks": 9,
+          "budget_truncated_blocks": 1,
+          "cycles_enumerated": 36,
+          "hooked_excluded": 152,
+          "hooked_skipped_runtime": 0,
+          "quotes_evaluated": 0,
+          "records_truncated": 0,
+          "state_incomplete_count": 24,
+          "state_incomplete_ratio": 0.6666666666666666,
+          "total_decisions_produced": 24,
+          "total_hooked_skipped": 152,
+          "total_truncated": 1
+        }
+      }
+    }
+  },
+  "summary": {
+    "gate_rps_peak": 3,
+    "gate_requests": 3829,
+    "quota_errors": 0,
+    "bridge_state_updates": 61,
+    "bridge_timeouts": 86,
+    "engine_logs": 23,
+    "engine_rpc_errors": 3390,
+    "engine_rpc_calls": 3959,
+    "jobs_failed": 3409,
+    "engine_duration_s": 933.608102987,
+    "wall_s": 1270.606,
+    "resource_monitor_s": 930.75,
+    "actionable_orders": 0,
+    "tri_state_incomplete": 24,
+    "tri_cycles": 36,
+    "local_processes_closed": true,
+    "research_ports_closed": true,
+    "formal_started": false,
+    "hook_models_included": false
+  }
+}
