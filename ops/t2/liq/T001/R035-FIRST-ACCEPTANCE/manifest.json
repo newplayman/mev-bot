@@ -1,0 +1,13 @@
+{
+  "frozen_commit": "041b3371c655f08ca7038fd910dfd569506efd7d",
+  "tree_status": "",
+  "diff_sha256": "3b08d1bfe8c9cfe20af1a2fa0ce3b4482d455ac06a0d8b8dc101386378fc0577",
+  "files": {
+    "scripts/liq_wsnet/r028_feed_provider.py": "a3bdedb3152ed9432a59e9c64461b1f82f0b66fa5e7c18e76ae1634a14d6cc30",
+    "scripts/liq_wsnet/r028_funds_path.py": "b26824517211ade463606ea603b1b86e981988dc3bdd88222b09ce911636138e",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "081f4d7f52e0de2906ec5fb55056298a755707ceb4bd843cb972790e9365ab47",
+    "tests/test_r028_funds_path.py": "d8d5e10f6d313b85d0943471070683f73a3b02db16cccc2b97bafe3c5ad776ae",
+    "tests/test_r028_trigger_runner.py": "d22ee64aec4edb9f18c1701353c1602a8a5d695874e36364e139176b4556b973",
+    "ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json": "ece7992a0ee79995cbfc7a3a98fac874ff30b034838a641d037b8f5452ae1460"
+  }
+}
