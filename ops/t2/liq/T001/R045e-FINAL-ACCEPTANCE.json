@@ -1,0 +1,94 @@
+{
+  "delivery": "b13b95ec5dc8d6d95d530502e8f5f2b92dac1c5b",
+  "root_tests": "19 passed in 0.03s",
+  "metrics_and_decision_replay_equal": true,
+  "candidate_csv_equal_by_tx_semantics": true,
+  "verified_csv_byte_equal": true,
+  "ordering_limitation": "Loader set iteration yields different row/sample ordering and equal-count top-contract ordering across processes; metrics and per-tx candidate rows unchanged. No byte-identical claim for candidate CSV or summary.",
+  "metrics": {
+    "total_receipts": 40183,
+    "success_receipts": 24746,
+    "tx_with_2plus_swaps": 2757,
+    "rejection_counters": {
+      "unclosed_or_multi_path": 1497,
+      "unknown_pool_or_fee": 218,
+      "unknown_parse_warning": 414,
+      "hook_or_dynamic": 371,
+      "v2_excluded_to_appendix": 151,
+      "same_fee": 42,
+      "different_pair": 295,
+      "same_direction": 8
+    },
+    "candidate_cross_fee_tx_count": 175,
+    "candidate_exact_amount_match_count": 173,
+    "verified_cross_fee_tx_count": 0,
+    "exact_amount_match_count": 0,
+    "economic_verified_count": 0,
+    "v2_candidate_appendix_count": 151,
+    "unknown_parse_tx_count": 414,
+    "distinct_eoa_count": 143,
+    "distinct_contract_count": 76,
+    "top1_contract_share": 0.17714285714285713,
+    "top_contracts": [
+      [
+        "0x076b36019cfb1604ae452a31fafda70dea87fbb0",
+        31
+      ],
+      [
+        "0x1521027b665fa38fa4a642991607ad708376dd7b",
+        9
+      ],
+      [
+        "0x28df563f52cd1e94c25cecb8947aed5ac091d181",
+        16
+      ],
+      [
+        "0x5f047a4c821a618a2a585568dfc3a7e926ae9fd5",
+        7
+      ],
+      [
+        "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        7
+      ]
+    ]
+  },
+  "decision": {
+    "tier": "\u4f4e\u6210\u672c\u5f85\u547d",
+    "narrative": "\u79bb\u7ebf\u8bed\u6599\u4e2d\u8bc6\u522b\u8de8\u8d39\u7387\u53cd\u5411\u6a21\u5f0f\u5019\u9009 n=175 \u7b14 (\u5176\u4e2d\u91d1\u989d\u5bf9\u6d88\u5b50\u96c6 n=173 \u7b14)\u3002\u56e0\u7f3a\u4e4f\u5408\u7ea6\u90e8\u7f72 Initialize \u539f\u59cb\u5b57\u8282 SHA256 \u8bc1\u636e\uff0c\u9759\u6001\u8d39\u7387\u5224\u5b9a\u4e3a UNKNOWN\uff0c\u4e25\u683c\u5df2\u9a8c\u8bc1\u6837\u672c\u964d\u7ea7\u4e3a n=0\u3002\u7ecf\u6d4e\u88c1\u51b3\u89e6\u53d1\u5224\u636e\u9000\u5316 (DEGENERATE=True)\uff1b\u4f9d\u636e G015 \u51c6\u5219\uff0c\u672a\u77e5\u4e0d\u4f5c 0\u3001\u7f3a\u8bc1\u7edd\u4e0d\u653e\u5f03\uff0c\u7ef4\u6301\u3010\u4f4e\u6210\u672c\u5f85\u547d\u3011\u3002",
+    "degenerate": true
+  },
+  "samples": [
+    {
+      "tx": "0xb87adb79b3a2d40627e60fe1eabfcfc9d82fdc6f226ea07c8f7f6be3506791ae",
+      "block": 79896792,
+      "idx": 5,
+      "gas_wei": 3050467488000,
+      "proof_status": "UNKNOWN"
+    },
+    {
+      "tx": "0xe5fe1fdae6e1c28fdabd6bf5cd8529e4a2e40f49e1640f6cf50eb349dc4b98e6",
+      "block": 79895292,
+      "idx": 3,
+      "gas_wei": 4496150528000,
+      "proof_status": "UNKNOWN"
+    },
+    {
+      "tx": "0x1aa22b22a0e72ea72a3329c9f2f7d9048b4bc729c60f4a136cc8be11858dbbe2",
+      "block": 79868542,
+      "idx": 2,
+      "gas_wei": 10331804352000,
+      "proof_status": "UNKNOWN"
+    }
+  ],
+  "failed_response_coverage_zero": true,
+  "source_outputs_sha256": {
+    "summary.json": "8683791a439ead13f565bba875783d1663270fb460ffe8bbb40ab8c09d3e4e40",
+    "r045e_verified_cross_fee.csv": "361f484d023f88dccae679a48f4f0ba74434b588b6a84b34114f5afea5fc2d68",
+    "gaps.json": "4cd04141175fa0f004a99c84278d45df494402dab197faf76be60314b23d2f2d",
+    "manifest.json": "c55ea105b7ebbf45ad577183b73f6d9169f8a6079cf89b85bbfefd6e429e3829",
+    "coverage.json": "913d7ee66409c4e3c535948b0fe2761e7dbc7e2d1be52c4bcee401b96a8fe548",
+    "commands.txt": "cd5e868253872ee0be5686657dc5c8e75bc18a591920a50fd1dcbdbf679885c3",
+    "r045e_candidate_cross_fee.csv": "e4354acaef0f135d74766167afa78935e18f0ba29ed97277dcc62e5b5835eca1"
+  },
+  "scope": "Bounded metadata-direction candidates only. 175 candidates/173 exact matches/0 primary fee-verified examples. Fee/pricing/native/attainability/cost UNKNOWN; economic DEGENERATE. Optional injected fee proof validator is not accepted as autonomous primary-source verification; using new proof inputs requires separate review."
+}

@@ -1,0 +1,19 @@
+[DONE] REPORT-R045e: RH 同币对跨费率池套利离线分析报告
+- **判定结论**：低成本待命（候选模式 n=175，严格已验证 n=0，经济DEGENERATE=True；缺证绝不放弃）。
+- **裁决判据**：候选跨费率闭环 n=175 笔（金额对消子集 n=173，V2排除至附录 n=151）；因缺乏Primary Source静态费率官方Initialize证据，严格已验证样本降级为 n=0；经济有效验证样本不足触发DEGENERATE=True；同块定价与trace均为UNKNOWN；维持低成本待命。
+- **观察窗口与覆盖**：ChainId 4663（RH）；采样区间 [79012837, 79957614]，完整块 3104 个（空块 0），单tx收据块 380 个（外部单块 344）。
+- **收据审计与过滤**：去重总收据 40183 笔（块收据tx 39801，单tx收据 430，重合 48，冲突 0）；成功收据 24746 笔；包含≥2 Swap 交易 2757 笔。
+- **排除原因明细**：多腿未闭合 1497 笔；Hook或动态费率 371 笔；不同代币对 295 笔；未知池或费率 218 笔；V2费率缺证排除 151 笔；同费率 42 笔；同向 8 笔；解析警告隔离 414 笔。
+- **模式分级统计**：候选模式 CANDIDATE_CROSS_FEE_METADATA_UNVERIFIED 共 175 笔（其中 173 笔金额对消）；已验证模式 VERIFIED_CROSS_FEE_PATTERN 为 0 笔（费率Primary证据缺失标UNKNOWN）。
+- **执行者分布**：独立 EOA 143 个；独立合约 76 个；Top1 合约 0x076b36019cfb1604ae452a31fafda70dea87fbb0 占比 17.71%。
+- **候选案例 1**：Tx 0xb87adb79b3a2d40627e60fe1eabfcfc9d82fdc6f226ea07c8f7f6be3506791ae | 块 79896792 idx 5 | EOA 0x9052db2917e175ae99467e95d05675af089248cd | 合约 0x6c9c7c9cb0995b018cb19065db44f85da39c16af
+  - 池1: 0xfa73458386e8b7d29d38a87be0c2cc545c0140dcb93fbc9f4a510b3b3e1f4256 (kind=V4, regFeeRaw=10000, execFeeRaw=10990, logIdx=46, dA_raw=-121922288980527, dB_raw=2253670019716008522618) | 池2: 0x3fd53f7232c97836355545280d4238434ac4336df2e4f6538384ed9ce32da6e9 (kind=V4, regFeeRaw=20000, execFeeRaw=20980, logIdx=47, dA_raw=125159498548914, dB_raw=-2253670019716008522618)
+  - 代币: A=0x0000000000000000000000000000000000000000 B=0x1bdaa4c99abf32f73d2a1d41063bb886d31afd74 | 金额对消: True (对消腿: 0x1bdaa4c99abf32f73d2a1d41063bb886d31afd74) | gasCostWei: 3050467488000 | Transfer raw_units: {"0x0bd7d308f8e1639fab988df18a8011f41eacad73": 3237209568387} | 静态费率证据: UNKNOWN
+- **候选案例 2**：Tx 0xe5fe1fdae6e1c28fdabd6bf5cd8529e4a2e40f49e1640f6cf50eb349dc4b98e6 | 块 79895292 idx 3 | EOA 0xc8c3c0b61b6a6ec0222f54e414c4ff4663f5a4be | 合约 0x6c9c7c9cb0995b018cb19065db44f85da39c16af
+  - 池1: 0x46525dc119850396470f132c4a989d7192cb692139db891b5a4cdcd684c11b17 (kind=V4, regFeeRaw=2969, execFeeRaw=3461, logIdx=3, dA_raw=123744297284185477681, dB_raw=-1758329) | 池2: 0x538557cb827c97b28f0733b097e8d5bce5f2d263 (kind=V3, regFeeRaw=10000, execFeeRaw=STATIC_OR_NA, logIdx=7, dA_raw=-123744297284185477681, dB_raw=1779925)
+  - 代币: A=0x385f4f8ae47651ce5f58f5265395a669f8281e18 B=0x5fc5360d0400a0fd4f2af552add042d716f1d168 | 金额对消: True (对消腿: 0x385f4f8ae47651ce5f58f5265395a669f8281e18) | gasCostWei: 4496150528000 | Transfer raw_units: {"0x385f4f8ae47651ce5f58f5265395a669f8281e18": 0, "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 21596} | 静态费率证据: UNKNOWN
+- **候选案例 3**（限制：金额不对消，仅graph方向模式）：Tx 0x1aa22b22a0e72ea72a3329c9f2f7d9048b4bc729c60f4a136cc8be11858dbbe2 | 块 79868542 idx 2 | EOA 0x15e1372395ec0f59d0734deaafbcb7501ecf5d08 | 合约 0xc57ef5a550c7bf533fe1c0e824e4bd40baf4a856
+  - 池1: 0x9b050cb1f265094b0977160a2bd7da8c9e529c3c (kind=V3, regFeeRaw=500, execFeeRaw=STATIC_OR_NA, logIdx=12, dA_raw=-308359425565007539, dB_raw=833401835) | 池2: 0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca (kind=V3, regFeeRaw=100, execFeeRaw=STATIC_OR_NA, logIdx=15, dA_raw=18035205044306, dB_raw=-48752)
+  - 代币: A=0x0bd7d308f8e1639fab988df18a8011f41eacad73 B=0x5fc5360d0400a0fd4f2af552add042d716f1d168 | 金额对消: False (对消腿: NONE) | gasCostWei: 10331804352000 | Transfer raw_units: {"0x5fc5360d0400a0fd4f2af552add042d716f1d168": 0, "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 0} | 静态费率证据: UNKNOWN
+- **经济性与证据缺失说明**：未包含同块全币种USD喂价及内部traceTransaction调用；代币净变化为raw_units不可跨币加总，单一代币正净流不可视为全交易利润；生产运维成本UNKNOWN，研究增量服务成本为0，不可混同。
+- **推进触发条件**：需获取全链连续归档、官方池创建Initialize字节SHA256、同块喂价与内部trace，方可验证静态费率并计算可达净利；当前维持低成本待命。

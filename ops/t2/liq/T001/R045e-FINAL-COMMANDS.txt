@@ -1,0 +1,35 @@
+=== Command 1: Pytest Test Suite Execution ===
+$ python3 -m pytest tests/test_r045e_fee_tier.py -v
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045e-high
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 19 items
+
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_cache_key_variants_and_empty_blocks PASSED [  5%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_counterexample_economic_decision_candidate_vs_verified_degenerate PASSED [ 10%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_counterexample_failclosed_malformed_third_swap PASSED [ 15%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_counterexample_fee_proof_gate_missing_downgraded_to_candidate PASSED [ 21%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_counterexample_receipt_source_conflict_isolated PASSED [ 26%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_counterexample_rpc_cache_error_dict_not_complete_block PASSED [ 31%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_duplicate_logs_and_conflict_handling PASSED [ 36%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_dynamic_fee_and_algebra_excluded PASSED [ 42%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_full_abi_v3_v4_positive_verified PASSED [ 47%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_missing_gas_kept_unknown PASSED [ 52%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_n1_small_sample_degenerate PASSED [ 57%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_none_hook_and_missing_hook_rejected PASSED [ 63%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_production_decoder_bidirectional PASSED [ 68%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_same_sign_assets_rejected PASSED [ 73%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_short_data_and_topics_rejected PASSED [ 78%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_token0_reverse_order_alignment PASSED [ 84%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_v2_fee0_unproven_excluded_to_appendix PASSED [ 89%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_wrong_manager_rejected PASSED [ 94%]
+tests/test_r045e_fee_tier.py::TestR045eFeeTierStrict::test_zero_sample_verdict_watch_not_abandon PASSED [100%]
+
+============================== 19 passed in 0.02s ==============================
+
+=== Command 2: Production Pipeline Execution on Real Data ===
+$ python3 tools/r045e_fee_tier_analysis.py "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045e-high-small-repair/data"
+R045e Pipeline completed. Candidates: 175, Exact matches: 173, Strict Verified: 0, Decision: 低成本待命, Degenerate: True
