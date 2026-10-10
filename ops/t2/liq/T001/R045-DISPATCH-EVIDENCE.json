@@ -1,0 +1,47 @@
+[
+  {
+    "task": "R045a",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a",
+    "base_commit": "31bfee96a1439c30e3a935188c87d36447568447",
+    "model": "gemini-3.8-flash-medium",
+    "start_utc": "2026-10-10T20:45:08.665528+00:00",
+    "deadline_utc": "2026-10-10T21:30:08.665528+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a/ops/t2/liq/T001/R045a-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a",
+    "alias": "rh_pocket",
+    "worker_pid": 73269,
+    "wrapper_pid": 73268,
+    "independent_guard_pid": 73270,
+    "spec_sha256": "876f4934571bc792a1026eebd2acdde8c87bbe525b575387495c8c6452576b86"
+  },
+  {
+    "task": "R045b",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b",
+    "base_commit": "31bfee96a1439c30e3a935188c87d36447568447",
+    "model": "gemini-3.8-flash-medium",
+    "start_utc": "2026-10-10T20:45:09.259127+00:00",
+    "deadline_utc": "2026-10-10T21:30:09.259127+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b/ops/t2/liq/T001/R045b-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045b",
+    "alias": "rh_drpc",
+    "worker_pid": 73279,
+    "wrapper_pid": 73278,
+    "independent_guard_pid": 73280,
+    "spec_sha256": "90aefda85d7e83c8780309b3a041cfa45abd61203d482cd542a3e9af7f679758"
+  },
+  {
+    "task": "R045c",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045c",
+    "base_commit": "31bfee96a1439c30e3a935188c87d36447568447",
+    "model": "gemini-3.8-flash-medium",
+    "start_utc": "2026-10-10T20:45:09.876739+00:00",
+    "deadline_utc": "2026-10-10T21:30:09.876739+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045c/ops/t2/liq/T001/R045c-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045c",
+    "alias": "rh_blxr",
+    "worker_pid": 73289,
+    "wrapper_pid": 73288,
+    "independent_guard_pid": 73290,
+    "spec_sha256": "fa5c8c4d8753bd6909f1e6a685dad042f436bcdf7b34ae8a111316bbaac3e0e3"
+  }
+]
