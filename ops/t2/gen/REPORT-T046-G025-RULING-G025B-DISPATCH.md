@@ -1,0 +1,13 @@
+[DONE] T-046 G025按一级裁决部分合入；G025b luna medium已派。
+- 一级21:25Z INBOX裁决已读；3822a1d2六个任务文件导入ec73b3a1，临时gittools symlink未带入，不改他人树。
+- 主文档顶部原样“一级裁决附注”：Aave事件数UNKNOWN(错误过滤保留)、Silo/Synthetix/Euler NOT_TESTED、未证部署/资金门槛UNKNOWN。
+- 文档36行、裁决字串与接受矩阵标志实际assert通过；33raw/19tx/7from/top1 57.89%/gas修正接受，未第三轮验收/补采。
+- G025-tier1-accepted矩阵及说明外置保存，原修订raw/错误topic/旧生成结果不覆盖；接受JSON SHAedb32f838f358ba3937915817e64e9095f8bcf33d22bbf61f07b1abd148c7388。
+- G025b新任务：用户特派gpt-6-luna medium，agy两次失败且伪造topic，沿阶梯续档，不用sol。
+- WT wt-gen-g025b-protocol-events/gen/g025b-protocol-events baselineec73b3a1；所有eventtopic runtime Keccak官方ABI，Aave canonical断言先通过。
+- 同Arb窗口正确topic事件/清算者/top1/bonus/gas；Maker bark/take与auth kick分离；Silo/Synthetix/Euler各有界首测，无法测NOT_TESTED原因。
+- 免费公开≤2rps/本任务≤3000尝试，无Alchemy/key2/no feed/no funds；官方ABI/source raw与RPC清单用于父抽查。
+- 启动21:23:05Z，45min截止22:08:05Z；wrapper95690/worker95691(codex)/PTY95497；model日志实际gpt-6-luna、medium、approval never。
+- guardian95969/PTY33541 until30s退出notify已挂，实际ps三PID存在；收到15min内验收通知一级。
+- spec/log/launch/dispatch外置gen/g025b；G025B主报告≤30行，不能以错误空结果当0。
+- G02390814/G02483927/G025b95690继续，至少3三级；G022high已21:21:19Z退出且HEAD无任务commit，紧接核实处理。

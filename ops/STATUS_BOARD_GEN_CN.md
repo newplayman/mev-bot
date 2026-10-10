@@ -129,3 +129,5 @@
 | 2026-10-10T21:18:12Z | t2-gen | [DONE] T-044 G023首档无交付拒绝，已升flash-high90814守护90884，原21:44Z截止，纯离线同步统计；G022/G024/G023共3运行，G025high待最终验。 |
 
 | 2026-10-10T21:20:11Z | t2-gen | [ESCALATE] T-045 G025第二最终验未过：33SHA/8tests/19from/费用已修，但Aave错误topic空结果无效、Kick权限入口未核；建议部分接受+UNKNOWN交一级，不第3审/重派，3三级继续。 |
+
+| 2026-10-10T21:23:57Z | t2-gen | [DONE] T-046 G025部分接受合入ec73b3a1+原样UNKNOWN/NOT_TESTED附注；另派G025b luna medium95690守护95969，22:08Z截止，runtime topic+断言；≥3运行，G022high退出待核。 |
