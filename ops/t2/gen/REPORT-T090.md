@@ -7,4 +7,4 @@
 - WT wt-gen-g024t-pool-index / branch gen/g024t-pool-index；数据/spec/log/动态证据绝对外置gen/g024t。
 - 起agy flash-medium44020/worker守护44021；wrapper44007/PTY9977，整体shell守护PTY3742。
 - deadline00:53:53Z；v2每档一次，模型监督等待禁止，完成15min内验收。
-- 收尾N/S/T实际PID核实；Ghigh与旧完成队列待验；派完结束，不模型轮询。
+- 收尾仅S/T仍跑，N已退出待验，原三路表述更正；T091补U，Ghigh与旧完成队列待验。
