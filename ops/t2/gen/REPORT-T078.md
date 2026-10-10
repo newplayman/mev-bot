@@ -1,0 +1,14 @@
+[DONE] T078 G024H 首验有界诊断接受并收口（2026-10-10T23:06:53Z）
+- source8b86bf5f，工作树整洁；worker26841/wrapper26514通知同交付去重；G旧退出与T076/T077不重复处理。
+- 导入collector/test/4文档；主线python3 -m pytest -q tests/test_gen_g024h_collector.py tests/test_cycle_closure.py：18 passed in 0.03s。
+- 305 PRE/305 POST唯一ID，302响应bodySHA通过；3无body错误保留，未造成功。
+- Gnosis154请求，真实3600s/615块，1540支持日志/434候选，确定性抽样50。
+- opBNB129累计请求（含旧端点受限），新3600s/14402块/89日志/19候选，全19抽测。
+- 父按原log重算候选与列表，真实边界时间/两tx+receipt block/index/gas均匹配。
+- 父独立复算candidate-derived top3 to+各20fullblock：Gnosis12匹配=9成功+3失败；执行费9669000000000 wei。
+- opBNB20块内0匹配，失败费UNKNOWN；两链全窗失败费/L1完整费/native币种/USD净利UNKNOWN。
+- Manta22请求：404/超时，未获得窗口或候选；不充0，不证全链无机会。
+- 只接受公共module诊断，真实closure/net/路线/基础设施/G015证据待齐，不强定档。
+- 原件保留；规范副本gen/g024h/accepted-source，父证据gen/g024h/parent-review1/evidence.json。
+- agy medium/high实际quota各败一次后luna medium交付；本次接受不再派修订/追加采集。
+- Ghigh/J/K现有守护照旧，积压C/P/E/F/G026/G027完成件待验；派完结束，不模型等待。
