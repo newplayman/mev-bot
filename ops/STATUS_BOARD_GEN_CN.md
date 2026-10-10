@@ -109,3 +109,5 @@
 | 2026-10-10T09:04:43Z | t2-gen | [ESCALATE] T-034 G020第二最终未过：SHA/raw/date修复2抽测OK，但Fables机制/收益和CoW角色放弃无对应一手支持；不合入不第3审，交一级裁决，REPORT-T034。 |
 
 | 2026-10-10T09:07:51Z | t2-gen | [DONE] T-035 G021裁决落盘并部分合入G020：Fables机制/收益UNKNOWN、CoW Searcher低成本待命，两条原样附注主文档/经济说明；11候选全部待命无推进，未第3审/补采，REPORT-T035。 |
+
+| 2026-10-10T11:34:59Z | t2-gen | [DONE] T-036 执行器阶梯v2已登记，下个新任务起medium→high→luna medium→luna high每档1次；spec歧义/小返修不计升级，high再败交一级，进行中不改。REPORT-T036。 |

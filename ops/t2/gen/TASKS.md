@@ -139,3 +139,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T09:04:43Z T-034：G020066a571a第二最终未过；SHA/raw/date首轮问题修复且2抽测OK，但Fablescalendar/收益/准入、CoWbatch/LVR角色ABANDON不受已存一手快照支持；不合入不第3审/重派，交一级裁决partial或另授权窄补证，REPORT-T034。
 
 2026-10-10T09:07:51Z T-035/G021裁决：G020066a571a任务文件+原样附注已导入，Fables具体机制/收益/准入UNKNOWN、CoW Searcher撤销ABANDON改待命；部分完成，全部11候选低成本待命无推进，净利/执行costUNKNOWN；G021-accepted矩阵/说明同步，未派活/第3审/补采。REPORT-T035。
+
+2026-10-10T11:34:59Z T-036规则生效：下一新任务flash-medium→flash-high→gpt-6-luna medium→luna high，每档1次实质失败，high再败交一级不得自用sol；spec歧义与小返修同档不计升级；资金/交易代码例外可luna medium，gen只读硬线仍在；每次TASKS记录档位与实际失败证据，进行中不改。REPORT-T036。
