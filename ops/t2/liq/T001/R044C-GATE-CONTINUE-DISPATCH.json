@@ -1,0 +1,20 @@
+{
+  "task": "R044C-luna-medium-gate-continue",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-luna-medium-gate-continue",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium/ops/t2/liq/T001/R044C-GATE-CONTINUE-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-10T23:53:11.782067+00:00",
+  "deadline_utc": "2026-10-11T00:33:48.687932+00:00",
+  "rationale": "Same-tier spec path/schema clarification; original deadline, same task quota",
+  "worker_pid": 43728,
+  "wrapper_pid": 43727,
+  "independent_guard_pid": 43729,
+  "gate_keeper_pid": 43731,
+  "remote_gate_pid": 819590,
+  "tunnel_pid": 43719,
+  "phase_baseline_elements": 52545,
+  "cumulative_before": 52546,
+  "task_remaining": 19999
+}

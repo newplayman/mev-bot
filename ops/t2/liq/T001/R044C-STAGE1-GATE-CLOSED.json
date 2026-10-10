@@ -1,0 +1,36 @@
+{
+  "reason": "WORKER_EXIT",
+  "utc": "2026-10-10T23:51:32.868725+00:00",
+  "remote_stop_returncode": 0,
+  "state": {
+    "total_elements_emitted": 52546,
+    "total_batch_elements": 52546,
+    "hard_stop_latched": false,
+    "max_total_elements": 72545,
+    "upstream_identity": "ALCHEMY_RH"
+  },
+  "metrics": {
+    "upstream_identity": "ALCHEMY_RH",
+    "upstream_url": "ALCHEMY_RH",
+    "total_requests": 1,
+    "total_batch_elements": 52546,
+    "total_elements_emitted": 52546,
+    "max_total_elements": 72545,
+    "blocked_methods": 0,
+    "quota_errors": 0,
+    "rolling_1s_peak": 1,
+    "hard_stop_latched": false,
+    "observed_chain_id": 4663,
+    "method_counts": {
+      "eth_chainId": 1
+    },
+    "latency_ms": {
+      "count": 1,
+      "p50": 102.76268399320543,
+      "p90": 102.76268399320543,
+      "p99": 102.76268399320543,
+      "max": 102.76268399320543
+    }
+  },
+  "R044C_elements": 1
+}

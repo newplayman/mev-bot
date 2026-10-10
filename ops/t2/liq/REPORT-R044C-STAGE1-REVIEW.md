@@ -1,0 +1,11 @@
+[BLOCKED] R044C 核心对照未完成；stage1已交，同档原预算续作已派。
+- c9cc0414d5d2ef312b311db4b6f64d50b2baddbd；根复跑10 unittest OK、git diff --check PASS；代码未合入。
+- 只交离线候选10260/有效order269及补采计划18927元素；尚无全集receipt/tx，Hit/FN/FP不验收。
+- 原READY路径和字段与collector约定不一致；spec歧义修正，不计升级失败。
+- 根旧keeper证据：累计52546=原52545+本题预飞1；429/额度/被拦方法0，旧gate/隧道已收尾。
+- 新READY已放worktree out/r044c并补endpoint/cap_elements；复用Ohio原formal/gate_state，不重置，仍硬上限72545/本题20000。
+- 根审发现stage2 batch响应按zip而非id、CSV写入在with外；续作必须修并加stage2 E2E，随后立即实际补采→对照→报告。
+- 同luna medium PID43728、独立PID守护43729；截止2026-10-11T00:33:48.687932Z不变。
+- gate独立cleanup 43731，仅本研究进程组819590；本机隧道43719；余19999元素。
+- 只读、无真钱、Mac不接触key；R044最高优先级；3x3 raw复核待真实阶段2，不收口。
+- 证据：T001/R044C-STAGE1-GATE-CLOSED.json、R044C-GATE-CONTINUE-DISPATCH.json。
