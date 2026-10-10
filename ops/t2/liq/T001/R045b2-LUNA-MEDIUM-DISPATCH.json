@@ -1,0 +1,20 @@
+{
+  "task": "R045b2-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b2-luna-medium",
+  "base_commit": "cc602e5d",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-10T21:57:36.678830+00:00",
+  "deadline_utc": "2026-10-10T22:42:36.678830+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b2-luna-medium/ops/t2/liq/T001/R045b2-LUNA-MEDIUM-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045b2-luna-medium",
+  "inherited_task_calls": 181,
+  "inherited_total_lower_bound": 202,
+  "remaining_task_elements": 1319,
+  "failed_tiers": [
+    "flash-high cc602e5d no raw response evidence/current summary schema mismatch/source ABI not derived"
+  ],
+  "worker_pid": 12544,
+  "wrapper_pid": 12543,
+  "independent_guard_pid": 12545
+}

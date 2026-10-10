@@ -1,0 +1,76 @@
+{
+  "delivery": "cc602e5d",
+  "root_tests": "9 tests OK",
+  "raw_rows": 191,
+  "distinct_call_counts": 181,
+  "method_counts": {
+    "eth_chainId": 1,
+    "eth_blockNumber": 1,
+    "eth_getBlockByNumber": 6,
+    "eth_getCode": 4,
+    "eth_getLogs": 179
+  },
+  "successful_raw_response_bodies": 0,
+  "durable_task_calls": 181,
+  "durable_total_lower_bound": 202,
+  "summary_schema": [
+    "total_events_found",
+    "liquidation_count",
+    "default_claim_count",
+    "auction_count",
+    "unknown_logs_count",
+    "unique_liquidators_count",
+    "top1_liquidator_share",
+    "raw_samples",
+    "cross_verified_samples",
+    "verified_liquidation_count",
+    "verified_default_claim_count",
+    "verified_auction_count",
+    "unverified_address_logs_retained"
+  ],
+  "reported_coverage": {
+    "covered_blocks": 790362,
+    "target_blocks": 840362,
+    "coverage_pct": 94.050183,
+    "gaps": [
+      [
+        84532201,
+        84537200
+      ],
+      [
+        84552201,
+        84557200
+      ],
+      [
+        84562201,
+        84572200
+      ],
+      [
+        84612201,
+        84617200
+      ],
+      [
+        84687201,
+        84697200
+      ],
+      [
+        84702201,
+        84712200
+      ],
+      [
+        84717201,
+        84722200
+      ]
+    ],
+    "status": "PARTIAL_INSUFFICIENT"
+  },
+  "blocking": [
+    "No successful response raw bytes or request params/time preserved: cannot verify four code snapshots, queried addresses/ranges/topics, successful union or 478 source logs",
+    "Frozen summary events schema differs from committed pipeline generated schema; report unmatched to actual current production replay",
+    "Runtime hashes take hardcoded signatures, no source ABI canonicalization/exact deployment mapping gate; local frozen Solidity declarations exist but not loaded by production",
+    "Failed receipt/event ABI topic lengths not gated before marking event verified; weak tests manually constructed coverage and arithmetic instead of real pipeline",
+    "Broad zero events infer initial liquidity without evidence; report wrong first tag"
+  ],
+  "decision": "FAIL high first tier (new b2 starts high by tier1); escalate luna medium with original181 calls carried forward, no quota reset",
+  "receipt_query_evidence": "No eth_getTransactionReceipt entries among 181 recorded calls; report sample statuses/gas unsupported by supplied durable RPC record"
+}
