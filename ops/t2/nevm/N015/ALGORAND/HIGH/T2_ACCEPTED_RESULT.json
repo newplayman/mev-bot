@@ -1,0 +1,22 @@
+{
+  "status": "LIMITED_RECURSIVE_GROUP_LEDGER_ACCEPTED",
+  "source_sha": "010cf33a67d83d9eb39c0c89bd5ec6a1ee766236",
+  "raw_groups_verified": 3,
+  "scope": "25 targeted cached groups, not unbiased rounds",
+  "vault": "6UQON4ISACLZPHXI5VCURUHXQUCO6NP4J47UEAK6IQQJBT4JFY5SM3UBSE",
+  "vault_USDC_raw_out": 746371,
+  "vault_USDC_raw_in": 749074,
+  "vault_USDC_raw_profit": 2703,
+  "group_fee_microalgo": 14000,
+  "external_signer_vault_ownership": "UNKNOWN",
+  "strict_overall_count": "UNKNOWN",
+  "net_daily_usd": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "no imported generalized strict engine",
+    "DEX heuristic may count method without fill or pool transfer without swap; owner/group pagination incomplete",
+    "clawback/close/rekey implementation completeness unproven",
+    "native fee-like trading outflow may be exempted although fee already tracked separately",
+    "USDC decimals/in-window pricing not independently established; no claim of micro-negative USDnet"
+  ]
+}

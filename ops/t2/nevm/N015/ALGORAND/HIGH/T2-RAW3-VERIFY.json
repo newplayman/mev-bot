@@ -1,0 +1,183 @@
+[
+  {
+    "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z-high/raw/group_SzYrYAvA7bTOkvwV7ikzg2NfOmweZEe-OeL9GjrS4R4.json.gz",
+    "raw_sha256": "433b1ef34553d863dd9e41e5f596b51548aac0ddc4fd5e20adc17bf198039736",
+    "gz_sha256": "3b4761d1a9899af4a0db53416ab6f66ab4ae398d2cf1f7e62ec4ca55e405f1ae",
+    "top_tx_count": 2,
+    "recursive_tx_count": 3,
+    "fees_by_account": {
+      "WARN666I6ITOTBIFMYOOYDAT2JA63QQO2Y6MJCNER5YAF4L6MQO7W6SCAM": 3000,
+      "TRCEY5UZGTATGTF5K3U42IMDT467D4EHV7S5MYJBMLMYARYJOZFATORMUM": 0
+    },
+    "all_account_gross_flows": {
+      "WARN666I6ITOTBIFMYOOYDAT2JA63QQO2Y6MJCNER5YAF4L6MQO7W6SCAM": {
+        "1284444444": {
+          "out": 13107200,
+          "in": 0
+        },
+        "ALGO": {
+          "out": 0,
+          "in": 28114
+        }
+      },
+      "TRCEY5UZGTATGTF5K3U42IMDT467D4EHV7S5MYJBMLMYARYJOZFATORMUM": {
+        "1284444444": {
+          "out": 0,
+          "in": 13107200
+        },
+        "ALGO": {
+          "out": 28114,
+          "in": 0
+        }
+      }
+    },
+    "pagination_next_token": "DfjsAwAAAAAQAAAA"
+  },
+  {
+    "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z-high/raw/group_Am0_tNWOFJLMPJXBRxc6pl05SJcZ2SWDnbXNPa2HkJU.json.gz",
+    "raw_sha256": "251c3954b3edcdde13229f9238f80ed8347d9f4e2c159e9cacaffbaa7caf0b31",
+    "gz_sha256": "49e41c1b1121f100a523a17b478bcc5c3082e8c88bc4ce5e128a118fcfe15a80",
+    "top_tx_count": 6,
+    "recursive_tx_count": 19,
+    "fees_by_account": {
+      "TIHLZFLQXMGX5Y6GBLJHKGHNCPZP4SMHQLRRS2DL327VIEK23PQSHR26S4": 20000,
+      "2GIZUPNYWOMLHAGNJ2E7RPNAYUG3FAZM3SJCMNJYFPUL5YMRHWBBVIIVLU": 0,
+      "NDQE23CVD5R2ZE3VKAZK6JEJUGYGM7A2VARYEOOWXOVA4GYAOV74PS7ALI": 0,
+      "VVBWRAJ3YSZGXBGJ2K654J3WA2VZOJW5U4SJCZWLM634H572WTGWTT53EE": 0,
+      "MFLU5YCQ7ETFGEFJGIA5KB2NU4USXMLGV2MRJMIAMZROGH3WKVJLNZJW4Y": 0,
+      "T7ZSLWI462QQCDAERZ4TEBL3U3WSA2R4WBVL62LQ33WV2XVYT2YEWN75Q4": 0
+    },
+    "all_account_gross_flows": {
+      "TIHLZFLQXMGX5Y6GBLJHKGHNCPZP4SMHQLRRS2DL327VIEK23PQSHR26S4": {
+        "31566704": {
+          "out": 10000000,
+          "in": 0
+        },
+        "3334160924": {
+          "out": 0,
+          "in": 10350712
+        }
+      },
+      "2GIZUPNYWOMLHAGNJ2E7RPNAYUG3FAZM3SJCMNJYFPUL5YMRHWBBVIIVLU": {
+        "31566704": {
+          "out": 10000000,
+          "in": 10000000
+        },
+        "3334160924": {
+          "out": 10350712,
+          "in": 10350712
+        },
+        "2537013734": {
+          "out": 8527668,
+          "in": 8527668
+        },
+        "386192725": {
+          "out": 1354,
+          "in": 1354
+        }
+      },
+      "NDQE23CVD5R2ZE3VKAZK6JEJUGYGM7A2VARYEOOWXOVA4GYAOV74PS7ALI": {
+        "31566704": {
+          "out": 0,
+          "in": 8884846
+        },
+        "3334160924": {
+          "out": 9196305,
+          "in": 0
+        }
+      },
+      "VVBWRAJ3YSZGXBGJ2K654J3WA2VZOJW5U4SJCZWLM634H572WTGWTT53EE": {
+        "31566704": {
+          "out": 0,
+          "in": 1115154
+        },
+        "2537013734": {
+          "out": 8527668,
+          "in": 0
+        }
+      },
+      "MFLU5YCQ7ETFGEFJGIA5KB2NU4USXMLGV2MRJMIAMZROGH3WKVJLNZJW4Y": {
+        "2537013734": {
+          "out": 0,
+          "in": 8527668
+        },
+        "386192725": {
+          "out": 1354,
+          "in": 0
+        }
+      },
+      "T7ZSLWI462QQCDAERZ4TEBL3U3WSA2R4WBVL62LQ33WV2XVYT2YEWN75Q4": {
+        "386192725": {
+          "out": 0,
+          "in": 1354
+        },
+        "3334160924": {
+          "out": 1154407,
+          "in": 0
+        }
+      }
+    },
+    "pagination_next_token": "G_jsAwAAAAASAAAA"
+  },
+  {
+    "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z-high/raw/group_mGyatoK30RV_a6TzhtRUcr8mWKqMenJseGv6nJVhx3s.json.gz",
+    "raw_sha256": "3a12b32fa6bd114430ae15ff94d1c0986622ec44aeff5e9d99fadfa9dda5076e",
+    "gz_sha256": "27a1a1581ca5dbf9dac97ce67066d18831ec192831d1b268a3fc1f816c15abc7",
+    "top_tx_count": 5,
+    "recursive_tx_count": 14,
+    "fees_by_account": {
+      "V6AOXWRKSLOQV2WCHFY4AYAO6LFXNLUT2WDGQNUMO4IBA3CD5EQUOSBSUQ": 14000,
+      "6UQON4ISACLZPHXI5VCURUHXQUCO6NP4J47UEAK6IQQJBT4JFY5SM3UBSE": 0,
+      "UC4AUDFKY7KMFWABG2F47WAS32MBDIJ4HJ6RDCJHSZBOVVWGANCWWOGWGQ": 0,
+      "A4B7M33TMDXN6CGK5GMU3UALZFFWYCG532UHY7PWL4FXMFW72VFULAPEQM": 0,
+      "NDQE23CVD5R2ZE3VKAZK6JEJUGYGM7A2VARYEOOWXOVA4GYAOV74PS7ALI": 0
+    },
+    "all_account_gross_flows": {
+      "6UQON4ISACLZPHXI5VCURUHXQUCO6NP4J47UEAK6IQQJBT4JFY5SM3UBSE": {
+        "31566704": {
+          "out": 746371,
+          "in": 749074
+        },
+        "2200000000": {
+          "out": 806447938,
+          "in": 806447938
+        },
+        "3334160924": {
+          "out": 780122,
+          "in": 780122
+        }
+      },
+      "UC4AUDFKY7KMFWABG2F47WAS32MBDIJ4HJ6RDCJHSZBOVVWGANCWWOGWGQ": {
+        "31566704": {
+          "out": 0,
+          "in": 746371
+        },
+        "2200000000": {
+          "out": 806447938,
+          "in": 0
+        }
+      },
+      "A4B7M33TMDXN6CGK5GMU3UALZFFWYCG532UHY7PWL4FXMFW72VFULAPEQM": {
+        "2200000000": {
+          "out": 0,
+          "in": 806447938
+        },
+        "3334160924": {
+          "out": 780122,
+          "in": 0
+        }
+      },
+      "NDQE23CVD5R2ZE3VKAZK6JEJUGYGM7A2VARYEOOWXOVA4GYAOV74PS7ALI": {
+        "3334160924": {
+          "out": 0,
+          "in": 780122
+        },
+        "31566704": {
+          "out": 749074,
+          "in": 0
+        }
+      }
+    },
+    "pagination_next_token": "G_jsAwAAAAA1AAAA"
+  }
+]

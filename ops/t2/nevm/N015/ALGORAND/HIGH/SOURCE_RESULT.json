@@ -1,0 +1,116 @@
+[
+  {
+    "chain": "ALGORAND",
+    "attainable_netUSD_day": "UNKNOWN",
+    "measured_incumbent_context": "N015 1小时等量窗口（Round 65861640..65862940，3576s，44984 笔总交易）：定向分析 25 个 DEX 交易组。经全递归 inner-txns 解析与 gross 出入严格拆分，样本内已证严格循环为 0 笔。由于样本为定向抽取且全网无偏 round 扫描未覆盖，全网总体严格循环数量与可达净利标记为 UNKNOWN（不粉饰为总体 0）。",
+    "cycle_upper_bound_context": "UNKNOWN；定向空检测集不作为总体 0 或已证上界。",
+    "strict_count": "UNKNOWN; 空检测集不作为总体 0 或已证上界",
+    "free_rpc_limits": "AlgoNode 官方免鉴权公共集群：建议调用速率 <= 5 rps，实测 <= 0.5 rps 无 429 报错。",
+    "free_can_measure": true,
+    "actual_capture_proven": "UNKNOWN",
+    "capture_unproven_reason": "Algorand PPoS 出块约 2.9s，区块由中继直接广播打包，无公开私有 Jito bundle 通道，免鉴权端点在并发抢跑下的捕获率未知 (UNKNOWN)。",
+    "required_infra_monthly_cost_usd": 0.0,
+    "official_cost_source": "AlgoNode 官方公共集群免鉴权 ($0.00/月，https://algonode.io/api/)；自建节点网络成本无官方统一定价。",
+    "minimum_observed_measurement_cost_usd": 0.0,
+    "execution_cost_usd": "UNKNOWN",
+    "ratio_attainable_net_to_cost": "无法折算，原因是基础设施月成本分母为 0 (DEGENERATE)；且可达净利未证实 (UNKNOWN)",
+    "fomo_peak_to_median_ratio": "7.4761 (量代理)",
+    "fomo_primary_source": "DefiLlama 近 90 完整 UTC 日 DEX 成交量一手时间序列统计 (峰值/中位: 7.4761, P90/中位: 2.2845)；仅作量代理，不直接等同套利利润爆发倍数。",
+    "dex_volume_proxy_separate_note": "DEX 交易量代理仅反映资金流动波动率，包含大额单向兑换，无法直接折算为套利者净收益。",
+    "sample_size_n": 25,
+    "sample_type": "TARGETED_DEX_GROUPS",
+    "unbiased_coverage": "UNKNOWN (未执行全网 round 级无偏扫描)",
+    "degeneration_status": "DEGENERATE",
+    "degeneration_details": "实际定向样本组数 n=25 偏小且非全网无偏覆盖；定向 DEX app 采样非均匀区块抽样，不可作为全网总体外推分母；免鉴权公共端点成本为 0 导致覆盖比数学除法分母为 0",
+    "classification": "待证 (PENDING_VERIFICATION / UNKNOWN)",
+    "classification_reason": "定向样本 n=25 触发退化判定（实际定向样本组数 n=25 偏小且非全网无偏覆盖；定向 DEX app 采样非均匀区块抽样，不可作为全网总体外推分母；免鉴权公共端点成本为 0 导致覆盖比数学除法分母为 0）；长尾可达净利未经实单竞价验证 (UNKNOWN)；基础设施月成本为 $0.00/月（AlgoNode 官方公共集群）；按规则对证据不足项标待一级裁决，建议维持低成本待命。",
+    "missing_inputs": [
+      "免鉴权端点在共识中继竞价下的实单提交成功率",
+      "全网 round 级原子组无偏普查及内部回执回放",
+      "同签名者全网提交但未达成共识的失败交易损耗（Public Indexer 仅收录 confirmed 区块）"
+    ],
+    "top1_signer": {
+      "address": "Q6WW3COZ5CIBLXF3F6ULOW3DTV3APR32FTSGGIXCSFIJRSDNFSU2P6PBP4",
+      "share_pct": "76.0%"
+    },
+    "synthetic_validation": {
+      "positive_asa_cycle_with_native_fee": true,
+      "negative_plain_gift_rejected": true,
+      "negative_wrong_owner_rejected": true,
+      "negative_leak_rejected": true,
+      "negative_single_dex_rejected": true
+    },
+    "probe_proof": {
+      "url": "https://mainnet-api.algonode.cloud/v2/status",
+      "method": "GET",
+      "http_status": 200,
+      "latency_ms": 2224.12,
+      "utc_timestamp": "2026-10-10T21:32:55.588807+00:00",
+      "raw_sha256": "d0bdbe535467bbd8babb570fa68c39a6eb283e018d03afce274ebeb9015e3b08",
+      "gz_sha256": "2cfaf58021b274cbb424ba1181dc098cedfdb6134f1df23a7404ae4981408758",
+      "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z/raw/probe_algod_status.json.gz",
+      "raw_bytes_len": 661
+    },
+    "window_scope": {
+      "min_round": 65861640,
+      "max_round": 65862940,
+      "total_rounds": 1301,
+      "duration_seconds": 3576,
+      "utc_start": "2026-10-10T20:18:35+00:00",
+      "utc_end": "2026-10-10T21:18:11+00:00",
+      "total_txns": 44984,
+      "actual_analyzed_groups": 25
+    },
+    "formula_documentation": {
+      "annualized_extrapolation": "Daily_Extrapolation = (Sample_Net_Profit / Window_Duration_Seconds) * 86400 * (1 / Sampling_Coverage)",
+      "note": "定向样本未测得无偏全网覆盖，不进行虚构外推；保持 UNKNOWN。"
+    },
+    "sample_candidates_excluded": [
+      {
+        "file": "group_8OSZUo6eDMj4ugI3rCmlOwagULsNT8wymhFkcOChkLs.json.gz",
+        "group_id": "8OSZUo6eDMj4ugI3rCmlOwagULsNT8wymhFkcOChkLs=",
+        "reasons": [
+          "DEX swap count 1 < 2",
+          "No account demonstrated same-asset gross spent > 0 and recovered > spent"
+        ],
+        "dex_swaps_count": 1
+      },
+      {
+        "file": "group_9W93c3h3DB_0ShFguHCTTPfzTZxmqyzNvb9jY1N3Rw0.json.gz",
+        "group_id": "9W93c3h3DB/0ShFguHCTTPfzTZxmqyzNvb9jY1N3Rw0=",
+        "reasons": [
+          "DEX swap count 1 < 2",
+          "Intermediate assets net delta non-zero: [('31566704', -11111111)]",
+          "Beneficiary 2RBURL3DE5WQ7FH2KPVKELW2RI5LBOCKAVCHTNPU7ZU4HLETXUGN62YEOU is distinct from initiator 5E3NEAMGIGPZIALOQRXG25CJSDZHBGPUL6IH245PQNK6WT3M3GDD5RCAUY and cross-account vault ownership not proven"
+        ],
+        "dex_swaps_count": 1
+      },
+      {
+        "file": "group_Am0_tNWOFJLMPJXBRxc6pl05SJcZ2SWDnbXNPa2HkJU.json.gz",
+        "group_id": "Am0/tNWOFJLMPJXBRxc6pl05SJcZ2SWDnbXNPa2HkJU=",
+        "reasons": [
+          "No account demonstrated same-asset gross spent > 0 and recovered > spent"
+        ],
+        "dex_swaps_count": 8
+      },
+      {
+        "file": "group_BqkJPaRt-jcek0Wh1z24aC2JDfnb__0hFoMTkLa-pFg.json.gz",
+        "group_id": "BqkJPaRt+jcek0Wh1z24aC2JDfnb//0hFoMTkLa+pFg=",
+        "reasons": [
+          "DEX swap count 1 < 2",
+          "No account demonstrated same-asset gross spent > 0 and recovered > spent"
+        ],
+        "dex_swaps_count": 1
+      },
+      {
+        "file": "group_Ev_4VFvRtldl9BY7AOpf3AOdJMkmZ09Z3JLK7jSC7ks.json.gz",
+        "group_id": "Ev/4VFvRtldl9BY7AOpf3AOdJMkmZ09Z3JLK7jSC7ks=",
+        "reasons": [
+          "DEX swap count 1 < 2",
+          "No account demonstrated same-asset gross spent > 0 and recovered > spent"
+        ],
+        "dex_swaps_count": 1
+      }
+    ]
+  }
+]

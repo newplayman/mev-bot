@@ -123,3 +123,5 @@ N015 Algorand T032：medium原始三tx局部证据/SHA已核；严格普查因AS
 N015 MultiversX T033：三tx真实对象与HTTP批次一致/hash/owner/status/费用/shard/SHA已核；严格普查因owner库存误判、collector/verify不一致、实际DEX/SCR完整性未证、背景100未采拒收。旧strict0/921及tip0不合入；候选/日净额/可达/覆盖比UNKNOWN，high45min优先离线修复，分类待证。
 
 N015 Cosmos T034：high补原始proof，3actor gross转账/fee/SHA已核；但未成交订单+单向赠款误判strict的反例复现，旧strict5与日化18066.4拒收。Osmosis第二例caller净A0/contract利润7925分开；全链严格/日净额/可达/覆盖比UNKNOWN。按v2 luna medium45min冻结数据离线实现；三档待证。
+
+N015 Algorand T035：high有限接受25定向缓存组账本；3组递归gross/fee/SHA已核，内部金库ASA31566704净2703 raw，外部组fee14000 microALGO。金库owner与窗口USD估值未证，不当签名者净利；总体strict/日净额/可达/覆盖比UNKNOWN，低成本待命为建议待一级。Flow未触达接续medium45min，两域分开，待交付。

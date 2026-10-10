@@ -1,0 +1,11 @@
+{
+  "chain": "ALGORAND",
+  "n009_reference_usd_day": "检测器UNKNOWN；总体上界未证",
+  "attainable_net_usd_day": "UNKNOWN",
+  "required_infra_monthly_cost_usd": "API订阅0或49；总执行费UNKNOWN",
+  "free_data_or_capture_ratio": "低频观察条件可行 / 可达UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN；49订阅保本1.6333/day",
+  "volume_proxy_peak_median_p90_median": "7.4761 / 2.2845（量代理）",
+  "three_tier_classification": "低成本待命（建议，待一级裁决）",
+  "current_status": "首批实测完成；定向样本严格套利未证实，全网维持UNKNOWN；待一级终裁"
+}

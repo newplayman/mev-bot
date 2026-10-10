@@ -1,9 +1,10 @@
-# N015 Algorand 当前验收状态
+# N015 Algorand 有限账本验收
 
-- [DONE] medium已验收，严格普查拒收；源b0b1d367，三raw局部字段与审计SHA核实。
-- ASA闭环与native手续费混在单资产判据，显式合成盈利例被误拒；A gross出/入未验证。
-- app出现未证明实际swap；inner仅一层，group首行sender未证明真实获益归属。
-- 理论53round不是实际采集覆盖；25定向group不能外推4.07%均匀样本。
-- strict数量/毛利日化/净额/可达/成本覆盖比UNKNOWN，旧零结果拒收。
-- flash-high45min已接续，优先原缓存离线修复；分类待证，不外推全链零。
-- 证据：N015/ALGORAND/T2-MEDIUM-FAIL.json、T2-RAW3-VERIFY.json、HIGH/STARTED.json。
+- [DONE] high源010cf33a；25定向缓存组，整体严格数量/日毛利/净额/可达/覆盖比UNKNOWN。
+- 实跑assert_test exit0（显式合成1正4负及3真实组），二级独立递归3组资产gross出入、账户费用和raw/gzip SHA。
+- 例1 ASA1284444444出13107200、ALGO回28114；例2 USDC出10000000、EURD回10350712，普通跨资产换汇。
+- 例3金库ASA31566704出746371、回749074，净2703 raw units；外部组fee14000 microALGO。
+- 内部金库所有权未证，不当签名者净利；币种单位/窗口价格未独立证，不采报告微负USD。
+- 仅有限接受原始递归组账本/手续费分列及UNKNOWN；不导入通用引擎、不宣称完整DEX/close/clawback/rekey/分页证明。
+- 三档建议低成本待命，待一级裁决；免费观察成本不代表执行总成本为0。
+- 证据：ALGORAND/HIGH/T2_ACCEPTED_RESULT.json、T2-RAW3-VERIFY.json、T2-VERIFY.log。
