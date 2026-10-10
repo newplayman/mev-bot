@@ -1,0 +1,11 @@
+[DONE] R045a返修验收并合入；R045e已按用户持续研究授权派发。
+- A交付5c571745，根合入aa291267；17测试PASS，全量回放JSON完全相等，历史误删报告已从7914fa89逐字节恢复。
+- 111596原始回执→76022去重tx；32207采样块/947315跨度，覆盖3.40%，其中分析器有效回执23480。
+- 多tx候选1、确认夹心JIT 0；同tx生命周期16（V4=15/V3=1），完全撤资16/16；owner10，top1占37.5%。
+- 根核3个原始案例的block/idx/logs与receipt gas；手续费/native完整现金流/净USD/生产成本UNKNOWN，低成本待命。
+- 验收范围仅本冻结语料的生命周期模式；不证明全链无JIT、低竞争或可获利。报告生成器对未来非零确认候选的措辞仍需重新验收。
+- 证据T001/R045a-FINAL-ACCEPTANCE.json及R045a-FINAL-COMMANDS.txt；未删除历史失败证据。
+- 下一项E：同币对不同静态费率池套利；区别于A流动性、C回补、D局部路径和G023腿数普查。
+- E仅P3离线零RPC，不用key3/Ohio/真钱；flash-medium45min，独立PID守护已挂。
+- E执行器PID 3509、守护 3510，截止 2026-10-10T22:16:10.173352+00:00；spec与dispatch见T001/R045e-*。
+- 既存本地进程核验：{"R044-controller": "ALIVE", "R045b-luna-medium": "EXITED", "R045d-corrected": "ALIVE"}；R044优先级不变，正式运行状态文件仍FORMAL_RUNNING。
