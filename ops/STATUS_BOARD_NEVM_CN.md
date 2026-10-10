@@ -45,3 +45,5 @@
 | 2026-10-10T22:01:15.384628+00:00 | N015-Flow/MultiversX/IOTA | [DONE] MultiversX3raw operations有限验收UNKNOWN2/失败1；Flow原AST gate误判拒收high接续；IOTA medium45min实派，5运行>=3 | REPORT-T039.md；两T2验收证据；T2-RUNNING-AFTER-T039.json |
 | 2026-10-10T22:04:50.905550+00:00 | N015-Tezos | [DONE] 3raw精确资产/operation账本核实；failed+dust1e9误判复现，medium拒收；high45min实派，4运行>=3 | REPORT-T040.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T040.json |
 | 2026-10-10T22:07:29.452252+00:00 | N015-Cardano/Hydration/Neo | [DONE] Cardano16SHA/3守恒有限验收；Hydration high rc3旧文件拒收luna接续；Neo medium45min实派，4运行>=3 | REPORT-T041.md；两验收证据；T2-RUNNING-AFTER-T041.json |
+
+| 2026-10-10T22:12:02.718148+00:00 | t2-nevm | [DONE] T042 Hydration三hex一致性有限验收/6tests OK，整体UNKNOWN；Stacks medium接续，实际3在跑；Flow/Tezos退出待下一批验收 | REPORT-T042.md |

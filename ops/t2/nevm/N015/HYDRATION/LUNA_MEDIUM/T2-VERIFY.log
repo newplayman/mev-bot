@@ -1,0 +1,4 @@
+python3 -m unittest tools.onchain_research.test_n015_hydration_triage -v exit0,Ran6tests OK
+Independent3 binary extrinsic SHA/index/blockhash consistency PASS
+All3 cache SHA and derived human fee/tip fields recomputed match; inclusion/raw proof UNKNOWN
+Sample strict3UNKNOWN; no overall0/1508coverage/netclaim accepted

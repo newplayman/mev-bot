@@ -1,0 +1,186 @@
+{
+  "task": "N015-HYDRATION offline v2 evidence audit",
+  "network_requests_this_run": 0,
+  "source_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYDRATION/20261010T212613Z",
+  "cache_sha256": {
+    "decoded_blocks.json": "bfe1fd436e6e5c5bf2b8f6043ead0a4c2055811c22a5319af83a85e45b58ae27",
+    "non_empty_blocks.json": "d9567751c68b2ed5fbee04c6a29e06c440c07dbff9d14698e1dadb7f8495e77f",
+    "three_raw_samples.json": "36ee4f5b7ec64cf51a625bc7b78b03058725a893bd5b26ce564be6f7806adefa"
+  },
+  "decoded_blocks_count": 41,
+  "non_empty_blocks_count": 41,
+  "sample_count": 3,
+  "samples": [
+    {
+      "block": 15643533,
+      "index": 2,
+      "signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+      "extrinsic_hex_sha256": "938132b881224f2ff88a9bc52981228a7818851ff34ef5bed9c10d7d83b86de3",
+      "extrinsic_hex_length": 394,
+      "call_human_decoded": {
+        "section": "router",
+        "method": "sell"
+      },
+      "route_hops_human_decoded": 4,
+      "route_assets_human_decoded": [
+        {
+          "in": "22",
+          "out": "1,003",
+          "pool": "Aave"
+        },
+        {
+          "in": "1,003",
+          "out": "222",
+          "pool": {
+            "Stableswap": "110"
+          }
+        },
+        {
+          "in": "222",
+          "out": "1,001",
+          "pool": "Omnipool"
+        },
+        {
+          "in": "1,001",
+          "out": "5",
+          "pool": "Aave"
+        }
+      ],
+      "actual_dex_pool_events_human_decoded": 2,
+      "router_executed_events_human_decoded": 1,
+      "router_executed_amounts_raw_human_event": {
+        "assetIn": "22",
+        "assetOut": "5",
+        "amountIn": "238,363,384",
+        "amountOut": "1,888,747,249,820"
+      },
+      "amount_decimals": "UNKNOWN: asset metadata/decimals not proven by cache",
+      "actual_fee_raw_human_event": 13299607002284,
+      "tip_raw_human_event": 12689613521948,
+      "actual_fee_includes_tip": "UNKNOWN",
+      "dispatch_success_human_event": true,
+      "dispatch_failed_human_event": false,
+      "gross_owner_asset_flows": "UNKNOWN: human events include temporary accounts; no SCALE metadata/event proof",
+      "strict_cycle_status": "UNKNOWN"
+    },
+    {
+      "block": 15643533,
+      "index": 3,
+      "signer": "1xqGHvwZrNY6Ybkmv9EJFb1vbr9cKUABKakpC38Fqfbotwr",
+      "extrinsic_hex_sha256": "c56dbe76fc042a793854f2379f5f9bf3b672bba125b1ba04a3e26d5b10e9d441",
+      "extrinsic_hex_length": 390,
+      "call_human_decoded": {
+        "section": "router",
+        "method": "sell"
+      },
+      "route_hops_human_decoded": 4,
+      "route_assets_human_decoded": [
+        {
+          "in": "10",
+          "out": "1,002",
+          "pool": "Aave"
+        },
+        {
+          "in": "1,002",
+          "out": "222",
+          "pool": {
+            "Stableswap": "111"
+          }
+        },
+        {
+          "in": "222",
+          "out": "1,001",
+          "pool": "Omnipool"
+        },
+        {
+          "in": "1,001",
+          "out": "5",
+          "pool": "Aave"
+        }
+      ],
+      "actual_dex_pool_events_human_decoded": 0,
+      "router_executed_events_human_decoded": 0,
+      "router_executed_amounts_raw_human_event": {
+        "assetIn": null,
+        "assetOut": null,
+        "amountIn": null,
+        "amountOut": null
+      },
+      "amount_decimals": "UNKNOWN: asset metadata/decimals not proven by cache",
+      "actual_fee_raw_human_event": 11771886201850,
+      "tip_raw_human_event": 11165226054846,
+      "actual_fee_includes_tip": "UNKNOWN",
+      "dispatch_success_human_event": false,
+      "dispatch_failed_human_event": true,
+      "gross_owner_asset_flows": "UNKNOWN: human events include temporary accounts; no SCALE metadata/event proof",
+      "strict_cycle_status": "UNKNOWN"
+    },
+    {
+      "block": 15643535,
+      "index": 2,
+      "signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+      "extrinsic_hex_sha256": "8a0ebc1581384d59a4a8c6aea6ef0688cb99443d19d21962507215e137f60cec",
+      "extrinsic_hex_length": 374,
+      "call_human_decoded": {
+        "section": "router",
+        "method": "sell"
+      },
+      "route_hops_human_decoded": 3,
+      "route_assets_human_decoded": [
+        {
+          "in": "1,000,624",
+          "out": "222",
+          "pool": "Omnipool"
+        },
+        {
+          "in": "222",
+          "out": "1,002",
+          "pool": {
+            "Stableswap": "111"
+          }
+        },
+        {
+          "in": "1,002",
+          "out": "10",
+          "pool": "Aave"
+        }
+      ],
+      "actual_dex_pool_events_human_decoded": 2,
+      "router_executed_events_human_decoded": 1,
+      "router_executed_amounts_raw_human_event": {
+        "assetIn": "1,000,624",
+        "assetOut": "10",
+        "amountIn": "706,088,909,171,900,186",
+        "amountOut": "120,132,202"
+      },
+      "amount_decimals": "UNKNOWN: asset metadata/decimals not proven by cache",
+      "actual_fee_raw_human_event": 640654408942,
+      "tip_raw_human_event": 50000000000,
+      "actual_fee_includes_tip": "UNKNOWN",
+      "dispatch_success_human_event": true,
+      "dispatch_failed_human_event": false,
+      "gross_owner_asset_flows": "UNKNOWN: human events include temporary accounts; no SCALE metadata/event proof",
+      "strict_cycle_status": "UNKNOWN"
+    }
+  ],
+  "source_urls": [
+    "https://rpc.hydradx.cloud",
+    "https://hydration.subscan.io/extrinsic/15643533-2",
+    "https://hydration.subscan.io/extrinsic/15643533-3",
+    "https://hydration.subscan.io/extrinsic/15643535-2"
+  ],
+  "window_coverage": "UNKNOWN: cached decoded files do not establish complete block/raw SCALE event coverage",
+  "all_actor_failure_cost": "UNKNOWN: incomplete raw/event proof and fee/tip inclusion unresolved",
+  "pricing_and_net": "UNKNOWN: no verified event completeness, owner attribution, decimals, or fee inclusion proof",
+  "strict_cycles_proven": "UNKNOWN",
+  "synthetic_gate_cases": {
+    "positive": "PROVEN",
+    "wrong_owner": "UNKNOWN",
+    "inventory_loss": "NO_CYCLE",
+    "single_dex": "UNKNOWN",
+    "fee_double_count_unproven": "UNKNOWN",
+    "missing_raw_proof": "UNKNOWN"
+  },
+  "synthetic_gate_cases_pass": true,
+  "formula": "net_A = gross_in_A - gross_out_A - dust_A - verified_fee_A - verified_tip_A; all non-A assets require abs(gross_in-gross_out)<=dust; >=2 proven DEX calls; same owner and complete raw proof required"
+}

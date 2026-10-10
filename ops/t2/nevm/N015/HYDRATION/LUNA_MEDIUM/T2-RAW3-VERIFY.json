@@ -1,0 +1,35 @@
+[
+  {
+    "block": 15643533,
+    "index": 2,
+    "hex_bytes_sha256": "938132b881224f2ff88a9bc52981228a7818851ff34ef5bed9c10d7d83b86de3",
+    "hex_matches_block": true,
+    "human_signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+    "derived_actual_fee_raw": 13299607002284,
+    "derived_tip_raw": 12689613521948,
+    "fee_tip_inclusion": "UNKNOWN",
+    "raw_event_metadata_proof": "MISSING/UNKNOWN"
+  },
+  {
+    "block": 15643533,
+    "index": 3,
+    "hex_bytes_sha256": "c56dbe76fc042a793854f2379f5f9bf3b672bba125b1ba04a3e26d5b10e9d441",
+    "hex_matches_block": true,
+    "human_signer": "1xqGHvwZrNY6Ybkmv9EJFb1vbr9cKUABKakpC38Fqfbotwr",
+    "derived_actual_fee_raw": 11771886201850,
+    "derived_tip_raw": 11165226054846,
+    "fee_tip_inclusion": "UNKNOWN",
+    "raw_event_metadata_proof": "MISSING/UNKNOWN"
+  },
+  {
+    "block": 15643535,
+    "index": 2,
+    "hex_bytes_sha256": "8a0ebc1581384d59a4a8c6aea6ef0688cb99443d19d21962507215e137f60cec",
+    "hex_matches_block": true,
+    "human_signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+    "derived_actual_fee_raw": 640654408942,
+    "derived_tip_raw": 50000000000,
+    "fee_tip_inclusion": "UNKNOWN",
+    "raw_event_metadata_proof": "MISSING/UNKNOWN"
+  }
+]

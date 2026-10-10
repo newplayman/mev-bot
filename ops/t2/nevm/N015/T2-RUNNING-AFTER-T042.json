@@ -1,0 +1,81 @@
+{
+  "utc": "2026-10-10T22:12:02.718148+00:00",
+  "tasks": [
+    {
+      "task": "STACKS",
+      "started": {
+        "utc": "2026-10-10T22:10:23.790501+00:00",
+        "deadline_utc": "2026-10-10T22:55:23.790501+00:00",
+        "executor_pid": 16256,
+        "process_group": 16256,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks"
+      },
+      "pid_alive": {
+        "executor_pid": true
+      },
+      "ended": false
+    },
+    {
+      "task": "NEO",
+      "started": {
+        "utc": "2026-10-10T22:06:25.294113+00:00",
+        "deadline_utc": "2026-10-10T22:51:25.294113+00:00",
+        "executor_pid": 14979,
+        "process_group": 14979,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo"
+      },
+      "pid_alive": {
+        "executor_pid": true
+      },
+      "ended": false
+    },
+    {
+      "task": "IOTA",
+      "started": {
+        "utc": "2026-10-10T22:00:37.354517+00:00",
+        "deadline_utc": "2026-10-10T22:45:37.354517+00:00",
+        "executor_pid": 13538,
+        "process_group": 13538,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-iota"
+      },
+      "pid_alive": {
+        "executor_pid": true
+      },
+      "ended": false
+    },
+    {
+      "task": "TEZOS/HIGH",
+      "started": {
+        "utc": "2026-10-10T22:04:21.625115+00:00",
+        "deadline_utc": "2026-10-10T22:49:21.625115+00:00",
+        "executor_pid": 14373,
+        "process_group": 14373,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tezos"
+      },
+      "pid_alive": {
+        "executor_pid": false
+      },
+      "ended": true
+    },
+    {
+      "task": "FLOW/HIGH",
+      "started": {
+        "utc": "2026-10-10T22:00:37.354539+00:00",
+        "deadline_utc": "2026-10-10T22:45:37.354539+00:00",
+        "executor_pid": 13537,
+        "process_group": 13537,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-flow"
+      },
+      "pid_alive": {
+        "executor_pid": false
+      },
+      "ended": true
+    }
+  ],
+  "actual_running_count": 3
+}

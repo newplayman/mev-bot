@@ -137,3 +137,5 @@ N015 T039 MultiversX：luna3raw operations/SHA/fee有限验收，UNKNOWN2/失败
 N015 Tezos T040：3raw精确operation IDs/token contract+tokenId gross/费用核实，A净4659/3102/2392raw重现；medium gate未用applied且dust1e9与报告<=1冲突，failed+大额库存亏损仍strict反例复现。旧strict14/top1/日净USD不合；全链/可达/成本比UNKNOWN，high45min接续，三档待证。
 
 N015 T041 Cardano：high16raw SHA/200UTXO+info/总fee39488964lovelace与3金额守恒核实，有限账本验收；ADA-only盈利/脚本出现不证全资产2DEX，整体strict/日净/可达UNKNOWN，低成本待命建议待一级。Hydration high rc3无新产物，旧medium文件不采→luna medium45min冻结离线；Neo未触达medium45min接续。
+
+N015 T042 Hydration：luna6标准化测试实跑OK，三冻结hex/block/index/缓存SHA一致性有限接受；派生fee/tip不证独立SCALE解码及包含关系，owner全账本/decimals缺证，3strict UNKNOWN，总体循环/日净/可达UNKNOWN。按22:12Z常设规则二级自主部分接受，低成本待命研究建议；Stacks未触达medium45min接续。

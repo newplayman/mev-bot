@@ -1,0 +1,20 @@
+{
+  "chain": "Hydration (Polkadot parachain)",
+  "scope": "Frozen cache audit only; no requests; window coverage UNKNOWN",
+  "candidate_hashes_screened": "UNKNOWN",
+  "raw_samples_audited": 3,
+  "strict_cycles_proven": "UNKNOWN",
+  "n009_reference_usd_day": "UNKNOWN",
+  "our_reachable_net_usd_day": "UNKNOWN",
+  "required_infra_usd_month": "UNKNOWN",
+  "free_data_feasibility": "UNKNOWN in this offline pass; inherited endpoint assertion not revalidated",
+  "coverage_ratio": "UNKNOWN",
+  "classification": "待一级裁决：raw SCALE event/metadata、全窗口覆盖与owner/fee证明缺失",
+  "status": "Strict-cycle status UNKNOWN; do not infer population zero from three anchored examples",
+  "source_urls": [
+    "https://rpc.hydradx.cloud",
+    "https://hydration.subscan.io/extrinsic/15643533-2",
+    "https://hydration.subscan.io/extrinsic/15643533-3",
+    "https://hydration.subscan.io/extrinsic/15643535-2"
+  ]
+}

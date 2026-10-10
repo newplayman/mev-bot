@@ -1,0 +1,22 @@
+{
+  "status": "LIMITED_FROZEN_HEX_DERIVED_FIELDS_UNKNOWN_ACCEPTED",
+  "source_sha": "a3ff042740c24ce95d3a03e9d2c999e0f4d566c2",
+  "real_samples": 3,
+  "all_cache_sha_verified": true,
+  "hex_bytes_sample_sha_and_block_consistency": "PASS",
+  "strict_states": [
+    "UNKNOWN",
+    "UNKNOWN",
+    "UNKNOWN"
+  ],
+  "overall_strict_daily_net_attainable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "derived human event fields not independent SCALE metadata decoding proof",
+    "fee/tip inclusion, owner gross asset ledger and decimals missing",
+    "41 nonempty blocks not complete1508 coverage",
+    "6normalized synthetic tests not complete raw detector or fee calculator",
+    "no import generalized gate/network collector"
+  ],
+  "partial_acceptance_authority": "一级2026-10-10T22:12Z常设规则：二级自主部分接受，其余UNKNOWN，不再独立复审"
+}
