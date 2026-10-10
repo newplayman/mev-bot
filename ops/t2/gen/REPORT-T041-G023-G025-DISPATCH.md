@@ -1,0 +1,16 @@
+[DONE] T-041 G023/G024/G025 已并行派发，含G022共4个三级运行。
+- 最新INBOX用户授权广覆盖已读；持续有积压保持≥3，交付立即验收/派下一项；清空后可写理由自拟免费只读任务。
+- 三个新任务均v2首档agy gemini-3.8-flash-medium，无失败证据；各本次尝试60min，不预先升级。
+- G023：wt-gen-g023-nhop/gen/g023-nhop；wrapper72680/worker72681，PTY78182；guardian72730/43775。
+- G023启动20:44:05Z，截止21:44:05Z；六段实际22.64h语料，2/3/4/5+循环与hook/签名者/集中度/去前5，严格不网络/RPC。
+- G024：wt-gen-g024-evm-cycles/gen/g024-evm-cycles；wrapper72749/worker72750，PTY46068；guardian72812/86255。
+- G024启动20:44:13Z，截止21:44:13Z；首批Arbitrum/Unichain/Ink，冻结约1h窗口，各链≤1rps/总≤3，每链≤2000尝试。
+- G024真实Swap→receipt循环/资产闭合→gas与失败成本，采不全PARTIAL、未知不填0；每链报告≤30行+汇总。
+- G025：wt-gen-g025-protocol-tasks/gen/g025-protocol-tasks；wrapper72823/worker72824，PTY25991；guardian72883/7173。
+- G025启动20:44:19Z，截止21:44:19Z；先核G002/G004/G005/G011/G013覆盖，再7天窗口Euler/Liquity/Sky/Silo/Fluid/非BaseAave/perp。
+- G025免费RPC/公开无keysubgraph合计≤2rps/≤2000尝试；每协议覆盖/事件/签名者/净额/资金门槛原件，未知不冒充零，≤40行报告。
+- 三树基线0549632e；各spec首行完整unattended；日志/spec/launch/dispatch在外置gen/g023、g024、g025。
+- 三新增launcher不传STATE_RPC_URL/RPC_RH_ALCHEMY_HTTP；G023禁网络，G024/G025禁Alchemy/付费/key2，不碰G022累计CU。
+- 实际ps核4组wrapper/worker以及守护PID存在；每个独立until30s退出notify，收到15min内验收并≤5行通知一级。
+- G022 flash-high70736/70737+守护70827继续，原截止21:40:24Z/固定300/CU累计250万不变，不重复派活。
+- G015三档/原始SHA/负值保留/抽2原件复算均写入spec；只读硬线保持，派完结束本轮、不模型轮询。

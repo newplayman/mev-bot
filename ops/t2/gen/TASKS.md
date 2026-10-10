@@ -149,3 +149,8 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T20:08:50Z T-039/G022夜间授权：按原spec自主推进，v2每档1次实质失败，累计CU2500000不重置、8rps/429停、首批300及原截止保留；每派挂PID守护，15min内验收notify；luna high再败停止等下一任一级。当前首档保持，不轮询/重复派发，REPORT-T039。
 
 2026-10-10T20:40:58Z T-040/G022：medium首档真实失败1（rc0但无commit/report/dataset，后台终止；shared budget cap26 actual52父反例、假tick完整性及对手seed），证据gen/g022/parent-review1；v2升级agy flash-high，同WT保留dirty/raw/固定300。累积53876CU余2446124不重置；high20:40:24Z→21:40:24Z本档60min，wrapper70736/worker70737/PTY99664，guardian70827/22668 until30s退出notify。先离线闸门再续采，spec REPAIR_HIGH_SPEC_CN.md/log high-agy.log，下一交付第2最终复审，15min通知；REPORT-T040。
+
+2026-10-10T20:44:58Z T-041持续授权：有积压≥3三级，完成立即有界验收/续派；积压清空可自拟免费只读下一批并记录理由。当前G022+G023/G024/G025共4运行。
+| G023 | RUNNING | agy gemini-3.8-flash-medium v2首档，失败0；用户并行授权 | wt-gen-g023-nhop/gen/g023-nhop baseline0549632e；wrapper72680/worker72681/PTY78182，guardian72730/PTY43775 until30s→notify | start2026-10-10T20:44:05.538704+00:00 deadline2026-10-10T21:44:05.538704+00:00 本档60min；gen/g023/SPEC_CN.md、agy.log、dispatch.json；收到15min内验收notify |
+| G024 | RUNNING | agy gemini-3.8-flash-medium v2首档，失败0；用户并行授权 | wt-gen-g024-evm-cycles/gen/g024-evm-cycles baseline0549632e；wrapper72749/worker72750/PTY46068，guardian72812/PTY86255 until30s→notify | start2026-10-10T20:44:13.156134+00:00 deadline2026-10-10T21:44:13.156134+00:00 本档60min；gen/g024/SPEC_CN.md、agy.log、dispatch.json；收到15min内验收notify |
+| G025 | RUNNING | agy gemini-3.8-flash-medium v2首档，失败0；用户并行授权 | wt-gen-g025-protocol-tasks/gen/g025-protocol-tasks baseline0549632e；wrapper72823/worker72824/PTY25991，guardian72883/PTY7173 until30s→notify | start2026-10-10T20:44:19.669248+00:00 deadline2026-10-10T21:44:19.669248+00:00 本档60min；gen/g025/SPEC_CN.md、agy.log、dispatch.json；收到15min内验收notify |
