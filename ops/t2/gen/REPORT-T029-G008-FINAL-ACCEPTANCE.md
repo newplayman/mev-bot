@@ -1,0 +1,15 @@
+[DONE] T-029 G008 常规有界验收通过，已导入并收口，不再采集
+- 源608c805446b40ab624242079aaa52f764e0a0e9c，wt-gen-g008-final-close clean；diff仅自身实现/测试/研究报告3文件。
+- stdout与checkpoint/ledger核实：原43178.498s有效（未达到12h）、补采597.808s、累计43776.306s；会话间gap327.498s，不称连续12h。
+- 原42940poll/42938HTTP200/2error；补采631poll、03:01:21.305Z终止，worker drained=true/queue0/active0；没有追加采集。
+- 原latest-open limit50单页428orders(last385filled43open)，全集/早期遗漏UNKNOWN；分布不是市场成交率或竞争集中度。
+- 父2抽测：pytest test_gen_g008_offline_finalize.py::test_actual_timestamp_and_block_stale_filter 与 ::test_coverage_disjoint_aggregation_no_false_full → 2 passed。
+- 数据SHA实核：coverage1fc3173dfb446255eaf537c57510bed40bfeb3c221e50212bf2afc94247dc7fc；summary2203df966cd8198e4d245a234d269fe3119589f8b48e7b5bd217754596215355。
+- 774报价记录/390Fill记录(388 is_proven)，不当唯一成交订单数；案例raw a4dafd…Fill84246155时间15:00:58Z早于quote84246241/15:01:05.599Z，通过。
+- 正gross21次的实际JSON分类：18 STALE_AFTER_PROVEN_FILL、2 STALE_DEADLINE、1 gross-only/netUNKNOWN；修正文档19STALE等旧摘要。
+- “0”仅为已证明因果可执行正净利样本数；可达净利/执行成本UNKNOWN，未证路线被永久证伪，不声称已实现净利0。
+- G015小修：免费采集不代表执行设施0/月；设施成本与覆盖比UNKNOWN，爆发期权未量化假说，LOW_COST_STANDBY待补证；删除385/428推断填单速度和竞争格局。
+- 同步政策测试零成本断言改为UNKNOWN；变更后 ::test_g015_tiers_evaluation → 1 passed，diff --check通过。
+- 父限定输出 gen/g008/final-close/G015_EVALUATION_ACCEPTED.json SHA29c86a12f3ddabab37a88e65a790f3ca3b6de874f945442b0b9e187e1dd71827；旧输出/原始raw保留不覆盖。
+- 数据根 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/final-close；父未全量重跑43kraw会计/覆盖重建，接受上述有界观察证据。
+- 自身3文件合入本线，报告≤25行，TASKS/状态板更新、notify一级；G008收口，既有工具保留，不新监控/实盘。

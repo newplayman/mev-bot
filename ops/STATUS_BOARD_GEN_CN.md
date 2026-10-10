@@ -95,3 +95,5 @@
 | 2026-10-10T00:43:55Z | t2-gen | [DONE] T-027 G018日志法有界验收导入：18/18覆盖与bodySHA通过，2抽测+txHash/block/recv案例OK，31809tx/37369logs/1506重复地址候选；同块全部13.20%、候选子集14.65%，因果反应与设施UNKNOWN，低成本待命待补证。REPORT-T027。 |
 
 | 2026-10-10T02:49:27Z | t2-gen | [DONE] T-028 G008原PID退出，有效43178.498s缺21.502s；已有一次授权派622s补采+离线收口agy flash-high94238(40min)，原与累计覆盖分开/不再补采，net待验，REPORT-T028。 |
+
+| 2026-10-10T03:45:33Z | t2-gen | [DONE] T-029 G008验收合入并收口：原有效43178.498s/补597.808s/累计43776.306s非连续；21正gross=18fillSTALE+2deadline+1netUNKNOWN，已证正net样本0/实际netUNKNOWN；低成本待命待补证，设施costUNKNOWN，不追加采集。REPORT-T029。 |

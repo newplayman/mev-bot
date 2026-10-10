@@ -1,24 +1,23 @@
-# G-008 RH UniswapX Dutch_V3 只读研究
+# G-008 RH UniswapX Dutch_V3 有界收口
 
-## 范围与限制
-- Robinhood Chain `chainId=4663`；只读公开 Orders API 与 allowlist QuoterV2/RPC；不含钱包、签名、交易、生产部署。
-- API 官方规则：最多 4 req/s；429 期间停止请求直至解除，重复请求会延长限制。[Filler FAQ](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/faq)
-- RH 支持 Dutch_V3；订单字段/状态以官方服务 schema 为准。[Filling overview](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/overview) · [API schema](https://github.com/Uniswap/uniswapx-service/blob/main/swagger.json)
-- 公开 API 样本：早先 open-filter 返回空；无状态查询返回 3 个 filled；后续一次 `open&limit=1` 返回一个真实开放订单。前 3 个 fill 均 `fillBlock < decayStartBlock`，归类 exclusive，不进入公开竞争分母。
-
-## 证据方法
-- 响应原始字节、状态码、UTC、SHA256 与观察事件关联，均写外置 `onchain-research-data/gen/g008/`；分页字段未从当前 API schema/探测确认，不声称覆盖分页。
-- 发现与已知哈希轮询分别限速；总 API 上限 4 req/s。有效覆盖只累计间隔不超过 10 秒的成功观察点之间的 wall-clock；429、错误、超间隔显式记为不可用。无效/naive/past deadline 在网络调用前拒绝。
-- Dutch_V3 曲线按相对区块与 cosigner overrides 用整数规则解析；非零 base-fee adjustments 无证据时 UNKNOWN。[V3 reactor](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/V3DutchOrderReactor.sol) · [decay library](https://github.com/Uniswap/UniswapX/blob/main/src/lib/NonlinearDutchDecayLib.sol)
-- 仅当 `orderStatus=open` 且 `exclusiveFiller=0` 或固定报价区块 `>=decayStartBlock` 才算 public-open 报价；exclusive/字段缺失且未过 start block 均不报价。
-- Route 枚举限定 T007b watchlist + verified pool whitelist + allowlisted V3 factory；native ETH/WETH按1:1 raw单位归一，但 wrap/unwrap执行成本 UNKNOWN。best 仅表示成功路线子集最小输入，不保证失败路线更差或全网最优。
-- 多输出按同 token/recipient raw obligation 聚合，不跨币种求和。同 input token 输出 raw 直接扣除；不同腿共享池时组合成本 UNKNOWN。`gross_input_raw` 是 input obligation 减直接输出及每腿成功候选最小成本的 `ROUTE_MODEL_ONLY` 值，可能为负；失败候选可能更优。Gas、税、回调和转账成本未知，net/realized PnL 始终 UNKNOWN。RPC QuoterV2 固定当前区块报价，不是成交前历史报价。
-- Hook 回调仅将语义版本加入容量有限的外置队列；独立 worker 做 RPC，producer 不等待 route/receipt。相同语义去重，filled/cancelled/expired 不重复查；queue full 与未排空写 `UNKNOWN`。记录 API observation、worker报价起止/延迟与 pinned block。
-- Fill需唯一匹配 BaseReactor receipt。允许 `eth_getBlockByNumber` 读取 receipt 对应 block header；指定历史高度只走 archive-capable endpoint，Alchemy能力仍 UNKNOWN。无法读到header时独立 timestamp 保持 UNKNOWN。
-- API `FILLED` 不等于 Fill 证明；仅唯一匹配 BaseReactor `Fill` receipt 可认定实际 filler。[BaseReactor](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/BaseReactor.sol) · [events](https://github.com/Uniswap/UniswapX/blob/main/src/reactors/ReactorEvents.sol)
-
-## 当前结果与状态
-- 真实 open 样本：5 条候选、1 条成功；best successful-route input raw曾为 `532087713563998864668833`；当前 hook记录 negative `gross_input_raw`（仅route model），净利 UNKNOWN。
-- 真实 filled 样本经 hook + receipt：`PROVEN_ONCHAIN`，receipt block `84182068`，filler 与 exclusive filler 相符。独立只读 block-header probe 与 API fillTimestamp 同为 `2026-10-09T13:11:49Z`；失败/暂不可读时 hook仍保留 UNKNOWN。
-- 7 条历史候选样本曾 4 成功/3 失败；best 只限成功子集。离线验证 77 tests pass。
-- 12 小时采集尚未启动；有效时长不足 12 小时或有超限 gap 时不得称完成。待上级 review 后按明确 UTC deadline 有界运行；中断则保留 raw 并报告补采。
+- 只读观察 latest-open 单页（limit50），早期订单与全市场订单全集 UNKNOWN。
+- 原窗口：2026-10-09T14:45:57.903Z–2026-10-10T02:45:55.024Z；有效43,178.498s，wall43,197.122s，少21.502s，原窗口未达到有效12h。
+- 原窗口42,940poll、42,938 HTTP200、2error；发现428订单，末状态385filled/43open。该比例不是全市场成交率或竞争集中度。
+- 一次授权补采：supplement_20261010T025059Z；有效597.808s，wall598.783s，631poll，队列已排空；实际首成功观测02:51:22.522Z，结束03:01:21.305Z。
+- 累计有效43,776.306s≥43,200s；两会话间隔327.498s，非连续12h、不是对原缺口的历史填补。补采已结束，不追加采集。
+- 774条报价记录、390条Fill记录（388带is_proven标记）；这些是记录条数，未声称唯一成交订单数。API filled不等于链上Fill证明。
+- 21次正ROUTE_MODEL_ONLY毛利报价：18次STALE_AFTER_PROVEN_FILL、2次STALE_DEADLINE、1次ROUTE_MODEL_GROSS_ONLY_NET_UNKNOWN。
+- 典型STALE：a4dafd…25dea1，Fill block84246155、quote pinned84246241；独立block-header时间15:00:58Z早于quote15:01:05.599Z。
+- 唯一未排除毛利候选8cbf…净利与链上执行状态UNKNOWN；RPC延迟和失败路线限制可执行性，不将route模型当真实利润。
+- 输出按token raw单位分开，不跨币求和；多输出、共享池、gas/tax/callback/wrap/失败路线成本尚不能给完整净利。
+- 已证明的因果可执行正净利样本数=0；可达净利、其他参与者已实现净利UNKNOWN，不将UNKNOWN当净利零。
+- G015定档 LOW_COST_STANDBY（低成本待命待补证）；免费API/RPC采集不代表免费执行，必要执行设施成本及覆盖比UNKNOWN。
+- 牛市订单溢出仅为爆发期权假说，未量化；留存工具，未来有未过期、非独占、真实可执行正净利与成本证据再重评。未启动新监控。
+- 三级交付608c8054（clean）；父抽测STALE时序与分段覆盖2 passed，补采stdout/台账/实际案例通过；文档与G015输出做了上述限定。
+- 原数据：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/open_filtered_12h_20261009T1445Z。
+- 收口数据：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/final-close；原始交付保留。
+- coverage_ledger.json SHA256 1fc3173dfb446255eaf537c57510bed40bfeb3c221e50212bf2afc94247dc7fc。
+- offline_accounting_summary.json SHA256 2203df966cd8198e4d245a234d269fe3119589f8b48e7b5bd217754596215355。
+- stale_and_gross_cases.json SHA256 5520a0a32e5a2c056c4b6d9a3cf912461978b0737350163c0144d924211bd5aa。
+- G015父限定输出G015_EVALUATION_ACCEPTED.json；旧G015_EVALUATION.json有零设施成本与竞争速度推断，非验收口径。
+- 实现 tools/onchain_research/gen_g008_offline_finalize.py；测试 tests/test_gen_g008_offline_finalize.py。
