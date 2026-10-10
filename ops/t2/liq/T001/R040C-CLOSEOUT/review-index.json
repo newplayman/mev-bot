@@ -1,0 +1,17 @@
+{
+  "status": "BLOCKED_NO_IMPLEMENTATION_OR_OHIO_1X",
+  "base": "ae23cb93",
+  "executor": "agy gemini-3.8-flash-medium",
+  "attempt": 1,
+  "exit_code": 3,
+  "ended_utc": "2026-10-10T13:52:44.660739+00:00",
+  "tracked_diff_bytes": 0,
+  "unvalidated_drafts": {
+    "scratch_test_e2e_bench.py": "6f105516e78c147a0feff1d75dc167a2c2f3d48cceec4c7736ef141827681447",
+    "scratch_test_e2e_replay.py": "b244561984dc5dfbba1258214f910956aaa1fbf925f2b204046d383b3fd302e0",
+    "scratch_test_fast.py": "920c85e4c23ebfb269200de2256a757babdece743dbf937cf611547d8c13d732",
+    "scratch_test_optim.py": "6f6bed0553b714f1ade410010be7dd70863378579028844a49380fb06af62d0d",
+    "scratch_test_timing_compare.py": "a96106a7cfac17ddc450995f28b289589da57eebff0893973693e171b811262a"
+  },
+  "next_action": "Submitted to tier1; stop per R043; no restart/no new live run"
+}

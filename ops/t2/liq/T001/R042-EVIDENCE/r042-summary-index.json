@@ -1,0 +1,270 @@
+{
+  "analysis_timestamp_utc": "2026-10-10T14:01:41.920559+00:00",
+  "total_sample_count": 32,
+  "r038_count": 12,
+  "r041_count": 20,
+  "two_round_comparison": {
+    "calendar_date_fact": "2026-10-10 (Saturday); US equity open hypothesis retracted/invalid",
+    "r038": {
+      "n": 12,
+      "mean_our_idx_in_n1": 2.417,
+      "mean_total_tx_in_n": 5.333,
+      "mean_total_tx_in_n1": 4.0,
+      "degenerate_blocks_count": 8,
+      "same_pool_preceding_count": 0
+    },
+    "r041": {
+      "n": 20,
+      "mean_our_idx_in_n1": 3.25,
+      "mean_total_tx_in_n": 5.4,
+      "mean_total_tx_in_n1": 6.2,
+      "degenerate_blocks_count": 4,
+      "same_pool_preceding_count": 1
+    },
+    "supported_facts": [
+      "Rust feed sidecar in R041 reduced engine internal latency from p50 28.162ms to 0.697ms (delta -27.465ms)",
+      "N+1 total txs increased moderately from mean 4.0 (R038) to 6.2 (R041)",
+      "Our tx index in N+1 shifted from mean 2.42 (R038) to 3.25 (R041)",
+      "Same pool preceding txs remain extremely sparse across both rounds (0/12 in R038, 1/20 in R041, overall 1/32)"
+    ],
+    "unsupported_conjectures": [
+      "Cannot attribute idx 2->3 shift to US market opening (date is Saturday)",
+      "Cannot claim subsecond block broadcast or feed propagation timing due to integer-second block timestamp quantization",
+      "Cannot determine whether BlockRazor or Eira route arrived first at sequencer from adapter ACK speed alone"
+    ]
+  },
+  "block_deltas_distribution": {
+    "R038": {
+      "N_minus_N_prev": {
+        "n": 12,
+        "p50_sec": 0.0,
+        "p90_sec": 0.0,
+        "values_counts": {
+          "0.0": 12
+        }
+      },
+      "N1_minus_N": {
+        "n": 12,
+        "p50_sec": 0.0,
+        "p90_sec": 0.0,
+        "values_counts": {
+          "0.0": 12
+        }
+      },
+      "N2_minus_N1": {
+        "n": 12,
+        "p50_sec": 0.0,
+        "p90_sec": 0.0,
+        "values_counts": {
+          "0.0": 11,
+          "1.0": 1
+        }
+      }
+    },
+    "R041": {
+      "N_minus_N_prev": {
+        "n": 20,
+        "p50_sec": 0.0,
+        "p90_sec": 0.1,
+        "values_counts": {
+          "0.0": 18,
+          "1.0": 2
+        }
+      },
+      "N1_minus_N": {
+        "n": 20,
+        "p50_sec": 0.0,
+        "p90_sec": 1.0,
+        "values_counts": {
+          "0.0": 17,
+          "1.0": 3
+        }
+      },
+      "N2_minus_N1": {
+        "n": 20,
+        "p50_sec": 0.0,
+        "p90_sec": 1.0,
+        "values_counts": {
+          "0.0": 16,
+          "1.0": 4
+        }
+      }
+    },
+    "ALL": {
+      "N_minus_N_prev": {
+        "n": 32,
+        "p50_sec": 0.0,
+        "p90_sec": 0.0,
+        "values_counts": {
+          "0.0": 30,
+          "1.0": 2
+        }
+      },
+      "N1_minus_N": {
+        "n": 32,
+        "p50_sec": 0.0,
+        "p90_sec": 0.0,
+        "values_counts": {
+          "0.0": 29,
+          "1.0": 3
+        }
+      },
+      "N2_minus_N1": {
+        "n": 32,
+        "p50_sec": 0.0,
+        "p90_sec": 1.0,
+        "values_counts": {
+          "0.0": 27,
+          "1.0": 5
+        }
+      }
+    }
+  },
+  "degenerate_blocks_count": 12,
+  "position_distribution": {
+    "norm_position_inclusive": {
+      "n": 32,
+      "p50": 0.5,
+      "p90": 0.7978
+    },
+    "norm_position_exclusive": {
+      "n": 20,
+      "excluded_degenerate_n": 12,
+      "p50": 0.3667,
+      "p90": 0.755
+    }
+  },
+  "same_pool_competition": {
+    "total_preceding_txs": 94,
+    "same_pool_preceding_tx_count": 1,
+    "distinct_candidate_bot_senders": 4,
+    "system_idx0_tx_count": 32
+  },
+  "engine_internal_latency_feed_to_send_ms": {
+    "r038": {
+      "n": 12,
+      "p50_ms": 28.162,
+      "p90_ms": 43.107
+    },
+    "r041": {
+      "n": 20,
+      "p50_ms": 0.697,
+      "p90_ms": 1.075
+    }
+  },
+  "ack_latency_by_route": {
+    "R038": {
+      "blockrazor_us": {
+        "n": 12,
+        "missing": 0,
+        "p50_ms": 4.057,
+        "p90_ms": 4.359
+      },
+      "eira_az3": {
+        "n": 11,
+        "missing": 1,
+        "p50_ms": 69.137,
+        "p90_ms": 73.666
+      }
+    },
+    "R041": {
+      "blockrazor_us": {
+        "n": 20,
+        "missing": 0,
+        "p50_ms": 4.177,
+        "p90_ms": 4.656
+      },
+      "eira_az3": {
+        "n": 20,
+        "missing": 0,
+        "p50_ms": 62.814,
+        "p90_ms": 76.252
+      }
+    },
+    "ALL": {
+      "blockrazor_us": {
+        "n": 32,
+        "missing": 0,
+        "p50_ms": 4.164,
+        "p90_ms": 4.604
+      },
+      "eira_az3": {
+        "n": 31,
+        "missing": 1,
+        "p50_ms": 62.901,
+        "p90_ms": 73.666
+      }
+    }
+  },
+  "timing_and_attribution_verdict": {
+    "clock_mapping_difference_between_routes_us": {
+      "mean_us": 394.06,
+      "system_utc_ntp_unknown_error": "SYSTEM_NTP_UNKNOWN_UNCERTAINTY_ESTIMATED_0_5_MS"
+    },
+    "canonical_winner_route_attribution_capability": "UNKNOWN",
+    "canonical_winner_route_attribution_reason": "CANONICAL_WINNER is logged upon first receipt confirmation from polling RPC, not upon sequencer entry; adapter ACK speed difference cannot prove sequencer ordering precedence",
+    "feed_propagation_capability": "UNKNOWN",
+    "feed_propagation_reason": "Block timestamps are quantized to integer seconds (e.g. 1791626790), preventing subsecond propagation measurement",
+    "sequencer_ingress_timing_capability": "UNKNOWN",
+    "sequencer_ingress_timing_reason": "No private sequencer arrival timestamp header or telemetry available in RPC receipts or blocks"
+  },
+  "external_artifacts_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R042",
+  "input_files_meta": {
+    "r038": {
+      "journal-r038-live.jsonl": {
+        "sha256": "29e445519b06bb0988e742292531ff5df01258e2a3a782ee4edbc6c6d446cc42",
+        "bytes": 446938
+      },
+      "results-r038.json": {
+        "sha256": "c1e00eff4d20199d16e8ec3ef57b23688a144813a77b93e848c9d6a87b88008b",
+        "bytes": 8716
+      },
+      "canonical-evidence.json": {
+        "sha256": "872a6ed75d70f3f899d35202da450402f740f99890fae3711d553030fa817030",
+        "bytes": 4874232
+      },
+      "reconciliation.json": {
+        "sha256": "1f70c4e26b7644f1f612bfdfc222ad573c59ce6c32b85fdbd7be377de7b99ce3",
+        "bytes": 4512
+      },
+      "posthoc-attribution.json": {
+        "sha256": "f80be4b517a608c6e64ae6d02bd1239611604c0def37522d026d7c635373c669",
+        "bytes": 32159
+      },
+      "r028-live-config.json": {
+        "sha256": "bc1dd16fe7100e2d7901c2b9a4481a92f363a1da40857e74971a27babe4ee1b9",
+        "bytes": 4119
+      }
+    },
+    "r041": {
+      "journal-r041-live.jsonl": {
+        "sha256": "fb9672ee4873d982af3832fddaafba0a423cee8006f68136cbd8115e48717c0c",
+        "bytes": 224583
+      },
+      "results-r041.json": {
+        "sha256": "94e77b317e90f399a0383bbfd76f8389a5d8433fa68ef8e2ca121dd265466ee1",
+        "bytes": 15679
+      },
+      "canonical-evidence.json": {
+        "sha256": "27751e1af29d12c3b5dea140a6c13eaffc16593410f0e5fe4d85603488134656",
+        "bytes": 7938094
+      },
+      "reconciliation.json": {
+        "sha256": "9f32c27c93b492262921f7f6d57adbaf307fe2b71addb2d9a7b69197acd36fb0",
+        "bytes": 6487
+      },
+      "posthoc-attribution.json": {
+        "sha256": "50a9dc65908e5be9a654e9e8ec11bd0ddbd83f58874dd00c3aed1734f9072572",
+        "bytes": 47031
+      },
+      "comparison-r038.json": {
+        "sha256": "eb8648589a434c4c886e4f0f1f2e6d65199e2ecacb439b8caa0431b97116c688",
+        "bytes": 26126
+      },
+      "r028-live-config.json": {
+        "sha256": "c92721a3396cca90249b4faddb048e12f51eae0bead138b94562c3ad1b1e2549",
+        "bytes": 4832
+      }
+    }
+  }
+}

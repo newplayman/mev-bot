@@ -1,0 +1,1 @@
+{"shell_syntax": "PASS", "dead_worker_pids": [98560, 4122], "notification_command_exit_codes": [0, 0], "independent_guard_path": "ops/t2/liq/bin/pid-guard.sh", "policy": "attach each dispatch; root acceptance and notify within 15 minutes after exit"}

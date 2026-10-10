@@ -1,0 +1,16 @@
+{
+  "source_commit": "d16b379cd90fdcf206145b463f3cdd0c955a2d36",
+  "sample_count": 32,
+  "preceding_count": 94,
+  "same_pool_preceding": 1,
+  "n1_mean_total_tx": {
+    "R038": 4,
+    "R041": 6.2
+  },
+  "all_next_block": true,
+  "normalized_idx_p50": 0.5,
+  "input_sha256": {
+    "per_nonce_32.json": "caecf5649261073e54971e1726552a315d8adc6c785e2db604d3fe33cc168514",
+    "preceding_txs_details.json": "2ff6df2785d0bc12b8f26cf075b9965519d649a71d9e83f951d83a690ff8e809"
+  }
+}
