@@ -1,0 +1,41 @@
+{
+  "commit": "68f10b51c2b6196033350722064de567bbd34966",
+  "root_tests": {
+    "acceptance_passed": 15,
+    "controller_passed": 4
+  },
+  "correct_real_stats": {
+    "ok": 13,
+    "failed": 3409,
+    "n": 3422,
+    "success_rate": 0.003798947983635301
+  },
+  "missing_failed_bug": {
+    "input_jobs_ok": 13,
+    "input_jobs_failed": "MISSING",
+    "observed_status": "COMPLETE",
+    "observed_failed": 0,
+    "expected_status": "UNKNOWN"
+  },
+  "coverage_limitation": {
+    "canonical_head_subscription": false,
+    "source": "rh_engine/src/main.rs:850",
+    "event_handler": "NodeFullLog",
+    "all_chain_processed_ack_available": false
+  },
+  "deployment_started": false,
+  "repair_dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-high",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T18:09:59.410209+00:00",
+    "deadline_utc": "2026-10-10T18:32:17.912262+00:00",
+    "tier": 2,
+    "failure_count": 1,
+    "authority": "protocol original-tier original-budget small repair; coverage spec escalation",
+    "previous_failed_commit": "68f10b51",
+    "small_repair": true,
+    "worker_pid": 53736,
+    "wrapper_pid": 53735,
+    "independent_guard_pid": 53737
+  }
+}
