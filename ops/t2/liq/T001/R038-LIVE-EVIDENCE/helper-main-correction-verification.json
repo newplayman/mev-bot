@@ -1,0 +1,11 @@
+{
+  "test": "main_stdout_uses_unknown_funds_count",
+  "result": "PASS",
+  "network_calls": 0,
+  "output": {
+    "reconciliation_closed": false,
+    "sent_hash_count": 12,
+    "unknown": 1,
+    "unresolved": 1
+  }
+}

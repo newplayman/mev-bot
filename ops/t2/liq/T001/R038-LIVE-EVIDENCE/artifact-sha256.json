@@ -10,6 +10,7 @@
   "deployment-manifest.json": "e2f30afd25a2ebec05f03d54e91b1199721aee6c910f7ac13a5426ee06b9905c",
   "eth-usd-coinbase.json": "94f3623c386d8e89ff0daa58aee8c38a8e74891fbbedfb79f7421c945f767ca6",
   "feed-before.json": "594d13954c54442dfd392a4b3f98922ac782e11ede1f1f3aa2724bdb8dee85db",
+  "helper-main-correction-verification.json": "68e167f8b0715bb88d87514b57f492457cdae5a5ac0d3da9f24760a03b44f366",
   "helper-main-correction.diff": "12c22974838c23de2dea1bb554385b8cb888ffe73f78806a985b5afa1bd3234f",
   "journal-r038-live.jsonl": "29e445519b06bb0988e742292531ff5df01258e2a3a782ee4edbc6c6d446cc42",
   "live-exit.json": "74d24f3311b9836a4075f7f4c92022c03ad32a170b7f31ee2fd56477053e317e",
