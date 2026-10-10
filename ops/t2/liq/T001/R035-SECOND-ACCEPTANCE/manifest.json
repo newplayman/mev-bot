@@ -1,0 +1,15 @@
+{
+  "reviewed_head": "4643368ee8fcef5cd68fe9e9c4f9f2870e939391",
+  "implementation": "3eea7832",
+  "base": "17aa2e84",
+  "diff_sha256": "d673a3ed1f61266c9e82a7beecde045cbfbf1235143c2de2a7f64ab108e2063d",
+  "files": {
+    "scripts/liq_wsnet/r028_feed_provider.py": "61e014271047db4684fd5a7eaa07735a9a5925bced7efaa07599ef6cb684bfd9",
+    "scripts/liq_wsnet/r028_funds_path.py": "a7eb956750882e9b33de2578b2151aea72d3dbac06c964124c56da6585c1c3ac",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "e58adf9f304353fdd94a9a0a7684d5882716499712e168642badb5306a63f58a",
+    "tests/test_r028_funds_path.py": "5e7c62934c24e154c4bc1957e92539fe6d50b565951f4f508884283d174aa0a2",
+    "tests/test_r028_trigger_runner.py": "b23f1471db676bd26ba62f7ddaac60a3da2fef1b94f4925fa2f45b4d0409d792",
+    "ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json": "27bf4e2099b1d041dd072729982a454fd495b546782639cece35adeb0a6f47c9",
+    "ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json": "4fb731ae02927b0557d3eaa41d5ae6fbb811428477a2865d75bf3ab8a58e8df8"
+  }
+}

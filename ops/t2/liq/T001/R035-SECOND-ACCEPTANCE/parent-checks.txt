@@ -1,0 +1,6 @@
+Observed at revision 3eea7832:
+python3 -m pytest -q -p no:cacheprovider tests/test_r028_trigger_runner.py::test_future_match_is_local_timing_unknown_but_never_funds_unknown_or_send tests/test_r028_trigger_runner.py::test_feed_close_keeps_exclusive_lock_if_reader_remains_alive
+.. [100%]
+2 passed in 0.03s; exit=0
+Independent counterexample: summarize_r028_journal on single ARMED row timestamp_utc=2026-10-10T03:55:00Z, utc_date=2026-10-10, task_run_id=r035-test, nonce=224, worst_reserve_usd=0.01
+Observed unresolved_nonce_count=0; expected=1. FAIL.

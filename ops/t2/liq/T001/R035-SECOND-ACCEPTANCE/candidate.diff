@@ -1,0 +1,924 @@
+diff --git a/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json b/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json
+new file mode 100644
+index 00000000..a3fb082e
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json
+@@ -0,0 +1,85 @@
++{
++  "calldata_selector_mapping": "PARTIAL_BLOCKED",
++  "claim_limit": "same-pool temporal co-occurrence; not causal backrun proof",
++  "method": "dedup pool+trigger_tx+candidate_tx+bot_sender from G018 candidate_pairs.jsonl; only V3 records counted",
++  "ranked_pools": [
++    {
++      "bot_senders_repeated_in_pool": 950,
++      "pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "rank": 1,
++      "sample": {
++        "candidate_log_index": "0x7",
++        "candidate_tx": "0xfdc24ccf0260134a9fb9a93e5029373dfd3c690c56bd7e7bc85ff9f780f76d21",
++        "same_block": true,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_and_candidate_seq": 84462052,
++        "trigger_log_index": "0x3",
++        "trigger_tx": "0x434359492cb4b376124ba7995a63024b68a93bba98bec3cb446913e7c6fc65ed"
++      },
++      "unique_bot_senders": 967,
++      "unique_candidate_combinations": 451816
++    },
++    {
++      "bot_senders_repeated_in_pool": 440,
++      "pool": "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
++      "rank": 2,
++      "sample": {
++        "candidate_log_index": "0x35",
++        "candidate_seq": 84462037,
++        "candidate_tx": "0x185034eab32cfef222a224c12750519291100ecf4985b33ab014cb7a808d4309",
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_log_index": "0x3",
++        "trigger_seq": 84462034,
++        "trigger_tx": "0x7385112cbb059c16859f9067ea0247fe7b1bd3da161c8658b04c75755c71e6e8"
++      },
++      "unique_bot_senders": 492,
++      "unique_candidate_combinations": 7792
++    },
++    {
++      "bot_senders_repeated_in_pool": 660,
++      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
++      "rank": 3,
++      "sample": {
++        "candidate_log_index": "0x19",
++        "candidate_seq": 84461912,
++        "candidate_tx": "0xd18a8205b86aaae013823a9c228eb76a4cebe75c9acdac72ac81872d35dadfef",
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_log_index": "0x5",
++        "trigger_seq": 84461904,
++        "trigger_tx": "0x5d96ea99fe4415c59007e37efd12e9f5a4f4af836b80320032bf5d93a9293cba"
++      },
++      "unique_bot_senders": 789,
++      "unique_candidate_combinations": 6110
++    }
++  ],
++  "raw_calldata_samples": [
++    {
++      "frame_index": 151,
++      "note": "RLP+raw L2 decode sample; calldata contains token/path addresses but not pool address",
++      "router": "0xcaf681a66d020601342297493863e78c959e5cb2",
++      "selector": "0x04e45aaf",
++      "seq": 84462052,
++      "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "target_pool_in_calldata": false,
++      "tx_hash": "0x434359492cb4b376124ba7995a63024b68a93bba98bec3cb446913e7c6fc65ed"
++    },
++    {
++      "frame_index": 151,
++      "note": "RLP+raw L2 decode sample; calldata contains token/path addresses but not pool address",
++      "router": "0xcaf681a66d020601342297493863e78c959e5cb2",
++      "selector": "0x04e45aaf",
++      "seq": 84462052,
++      "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "target_pool_in_calldata": false,
++      "tx_hash": "0xfdc24ccf0260134a9fb9a93e5029373dfd3c690c56bd7e7bc85ff9f780f76d21"
++    }
++  ],
++  "raw_feed_gzip_sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
++  "source_sha256": {
++    "analysis_result.json": "1fd2c8fa6bca38cd71e541eb731a49506623451980a1805e76c07e7d13819db6",
++    "candidate_pairs.jsonl": "333d2b42d7c70af564669b006d58f445fa4d996527a1bb858c54f179ef745688",
++    "feed_tx_index.jsonl": "34e4d5bbceeaba2564ef5dc510b49ae86fb36313598464f1c9eee65c57bf7fbe",
++    "validated_swap_logs.jsonl": "8d991427e62ec89e1fe63b843d897b3b60f52f9c0d1bd63482a5031dd33b92b8"
++  },
++  "why": "Decoded exact top-pool trigger/candidate raw tx hashes from SHA-verified R029 gzip. Both expose router 0xcaf681a66d020601342297493863e78c959e5cb2 selector 0x04e45aaf, but neither signed calldata contains pool 0x2523ca3768a80ef68d431be431b1fc092458f9c4. Current provider requires literal target pool in calldata; selector-only matching cannot disambiguate pool. Top-pool config therefore remains disabled; no fallback to lower rank."
++}
+diff --git a/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json b/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json
+new file mode 100644
+index 00000000..a239a3d2
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json
+@@ -0,0 +1,25 @@
++{
++  "status": "BLOCKED_TEMPLATE_ONLY",
++  "chain_id": 4663,
++  "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++  "trusted_router_selectors": {
++    "0xcaf681a66d020601342297493863e78c959e5cb2": [
++      "0x04e45aaf"
++    ]
++  },
++  "target_pool_evidence_path": "ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json",
++  "target_pool_evidence_sha256": "REGENERATE_AFTER_REVIEW",
++  "max_triggers": 20,
++  "run_timeout_seconds": 900,
++  "starting_nonce": "UNSET",
++  "eoa": "UNSET",
++  "key_file": "UNSET",
++  "gas_limit": "UNSET",
++  "gas_hard_limit": "UNSET",
++  "max_fee_gwei": "UNSET",
++  "eth_usd_upper_bound": "UNSET",
++  "budget_usd": "1",
++  "presign_cache_seconds": 60,
++  "execution_enabled": false,
++  "blocker": "selector 0x04e45aaf does not identify the ranked pool in calldata; do not run until decoder supports/calldata proves the pool"
++}
+diff --git a/scripts/liq_wsnet/r028_feed_provider.py b/scripts/liq_wsnet/r028_feed_provider.py
+index c3d6636b..7ac9e332 100644
+--- a/scripts/liq_wsnet/r028_feed_provider.py
++++ b/scripts/liq_wsnet/r028_feed_provider.py
+@@ -2,7 +2,9 @@
+ from __future__ import annotations
+ 
+ import hashlib
++import queue
+ import socket
++import threading
+ import time
+ from collections import deque
+ from pathlib import Path
+@@ -91,6 +93,12 @@ class NitroFeedProvider:
+         self.seen_tx_hashes = set()
+         self.lock_path = Path(lock_path or DEFAULT_FEED_LOCK)
+         self.pending_events = deque()
++        self.events = queue.Queue(maxsize=256)
++        self.reader = None
++        self.reader_stop = threading.Event()
++        self.reader_error = None
++        self.dropped_events = 0
++        self.latest_seen_seq = None
+ 
+     def connect(self, timeout=15.0):
+         if self.lock_fd is None:
+@@ -105,6 +113,9 @@ class NitroFeedProvider:
+                     if "101" not in str(headers.get(":status", "101")):
+                         raise ConnectionError("feed websocket upgrade failed")
+                     self.connected_at = time.monotonic()
++                    self.reader_stop.clear()
++                    self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
++                    self.reader.start()
+                     return headers
+                 except feed_recorder.FeedHttp4xxError:
+                     raise
+@@ -122,7 +133,7 @@ class NitroFeedProvider:
+             self.close()
+             raise
+ 
+-    def next_event(self, deadline: float):
++    def _read_next_event(self, deadline: float):
+         if self.pending_events:
+             return self.pending_events.popleft()
+         while time.monotonic() < deadline:
+@@ -149,10 +160,16 @@ class NitroFeedProvider:
+             self.frame_index += 1
+             decoded = self.frame_decoder(payload, self.frame_index)
+             if decoded.decode_status != "SUCCESS":
++                self.latest_seen_seq = None
+                 continue
+             decode_ns = time.monotonic_ns()
+             frame_events = []
+             for message in decoded.messages:
++                seq = getattr(message, "sequence_number", None)
++                if type(seq) is int:
++                    self.latest_seen_seq = seq if self.latest_seen_seq is None else max(self.latest_seen_seq, seq)
++                else:
++                    self.latest_seen_seq = None
+                 for tx in message.txs:
+                     try:
+                         to, calldata, tx_type = signed_tx_fields(tx.raw_bytes)
+@@ -179,11 +196,53 @@ class NitroFeedProvider:
+                             "decode_to_match_ns": match_ns - decode_ns}
+                     frame_events.append(event)
+             if frame_events:
++                if len(frame_events) > self.events.maxsize:
++                    self.dropped_events += len(frame_events) - self.events.maxsize
++                    raise RuntimeError(
++                        f"same-frame event cache overflow; dropped_events={self.dropped_events}; fail closed")
+                 self.pending_events.extend(frame_events[1:])
+                 self.last_event = frame_events[0]
+                 return frame_events[0]
+         return None
+ 
++    def _reader_loop(self):
++        try:
++            while not self.reader_stop.is_set():
++                event = self._read_next_event(time.monotonic() + 1.0)
++                if event is None:
++                    if getattr(self.client, "sock", None) is None:
++                        return
++                    continue
++                try:
++                    self.events.put_nowait(event)
++                except queue.Full:
++                    self.dropped_events += 1
++                    self.reader_error = RuntimeError(
++                        f"feed event queue overflow; dropped_events={self.dropped_events}; fail closed")
++                    self.reader_stop.set()
++                    return
++        except Exception as exc:
++            self.reader_error = exc
++            self.reader_stop.set()
++
++    def next_event(self, deadline: float):
++        if self.reader is None:
++            self.reader_stop.clear()
++            self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
++            self.reader.start()
++        while time.monotonic() < deadline:
++            if self.reader_error is not None:
++                raise RuntimeError("feed reader stopped") from self.reader_error
++            try:
++                event = self.events.get(timeout=max(0.001, min(0.1, deadline - time.monotonic())))
++                event = dict(event)
++                event["queue_dequeue_mono_ns"] = time.monotonic_ns()
++                event["queue_delay_ns"] = event["queue_dequeue_mono_ns"] - event["match_monotonic_ns"]
++                return event
++            except queue.Empty:
++                continue
++        return None
++
+     def _reconnect(self) -> bool:
+         if self._injected_client or self.reconnect_count >= 3:
+             return False
+@@ -202,9 +261,16 @@ class NitroFeedProvider:
+             raise
+ 
+     def close(self):
++        self.reader_stop.set()
+         try:
+             self.client.close()
+         finally:
++            if self.reader is not None:
++                self.reader.join(timeout=2.0)
++                if self.reader.is_alive():
++                    # Keep the cross-process lock while a reader could still own a socket.
++                    raise RuntimeError("feed reader did not stop; feed lock retained")
++                self.reader = None
+             if self.lock_fd is not None:
+                 feed_recorder.release_feed_lock(self.lock_fd, self.lock_path)
+                 self.lock_fd = None
+diff --git a/scripts/liq_wsnet/r028_funds_path.py b/scripts/liq_wsnet/r028_funds_path.py
+index 3ec2de31..face3d11 100644
+--- a/scripts/liq_wsnet/r028_funds_path.py
++++ b/scripts/liq_wsnet/r028_funds_path.py
+@@ -4,6 +4,8 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
++import queue
++import threading
+ import os
+ import re
+ import fcntl
+@@ -203,7 +205,7 @@ class AppendOnlyJournal:
+     """Durable audit facts only; does not accept signed bytes or credentials."""
+     ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
+                "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
+-               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT"}
++               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE"}
+ 
+     def __init__(self, path: Path, run_id: str):
+         if not SAFE_ID.fullmatch(run_id):
+@@ -225,6 +227,8 @@ class AppendOnlyJournal:
+                 os.close(self.fd)
+                 self.fd = None
+             raise GateError("journal cannot be opened exclusively and safely") from None
++        self.fsync_by_thread = {}
++        self._fsync_lock = threading.Lock()
+         os.fsync(self.fd)
+         dfd = os.open(self.path.parent, os.O_RDONLY)
+         try:
+@@ -247,7 +251,7 @@ class AppendOnlyJournal:
+                 key = (row["run_id"], row["nonce"])
+                 if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED"}:
+                     unresolved.discard(key)
+-                elif row["status"] in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                elif row["status"] in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
+                                         "CANONICAL_WINNER", "RECEIPT"}:
+                     unresolved.add(key)
+         except Exception:
+@@ -274,6 +278,9 @@ class AppendOnlyJournal:
+             while view:
+                 view = view[os.write(self.fd, view):]
+             os.fsync(self.fd)
++            ident = threading.get_ident()
++            with self._fsync_lock:
++                self.fsync_by_thread[ident] = self.fsync_by_thread.get(ident, 0) + 1
+         except Exception:
+             raise GateError("journal durable flush failed; fail closed") from None
+ 
+@@ -284,6 +291,78 @@ class AppendOnlyJournal:
+             self.fd = None
+ 
+ 
++class AsyncAppendOnlyJournal:
++    """Single FIFO writer for hot-path records; durable gates remain synchronous."""
++    HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE"}
++    DRAIN = {"ARMED", "NOT_SENT_DISCARDED", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
++
++    def __init__(self, journal, max_queue=512):
++        self.journal = journal
++        self.queue = queue.Queue(maxsize=max_queue)
++        self.error = None
++        self.closed = False
++        self.caller_thread = threading.get_ident()
++        self.worker = threading.Thread(target=self._run, name="r028-journal-writer", daemon=False)
++        self.worker.start()
++
++    def __getattr__(self, name):
++        return getattr(self.journal, name)
++
++    def caller_fsync_count(self):
++        return self.journal.fsync_by_thread.get(self.caller_thread, 0)
++
++    def all_fsync_count(self):
++        with self.journal._fsync_lock:
++            return sum(n for ident, n in self.journal.fsync_by_thread.items()
++                       if ident != self.worker.ident)
++
++    def _run(self):
++        while True:
++            item = self.queue.get()
++            try:
++                if item is None:
++                    return
++                args, kwargs = item
++                if self.error is None:
++                    self.journal.append(*args, **kwargs)
++            except Exception as exc:
++                self.error = exc
++            finally:
++                self.queue.task_done()
++
++    def _check(self):
++        if self.error is not None:
++            raise GateError("asynchronous journal writer failed; fail closed") from self.error
++
++    def append(self, *args, **kwargs):
++        self._check()
++        status = kwargs.get("status", args[0] if args else None)
++        if status in self.DRAIN:
++            self.flush()
++        if status in self.HOT:
++            try:
++                self.queue.put_nowait((args, kwargs))
++            except queue.Full:
++                raise GateError("asynchronous journal queue full; fail closed") from None
++            return
++        self.journal.append(*args, **kwargs)
++
++    def flush(self):
++        self.queue.join()
++        self._check()
++
++    def close(self):
++        if self.closed:
++            return
++        self.queue.join()
++        self.closed = True
++        self.queue.put(None)
++        self.queue.join()
++        self.worker.join()
++        self.journal.close()
++        self._check()
++
++
+ def campaign_budget(prior_settled: Decimal, prior_unknown_reserve: Decimal,
+                     today_spend: Decimal, new_reserve: Decimal) -> None:
+     if min(prior_settled, prior_unknown_reserve, today_spend, new_reserve) < 0:
+diff --git a/scripts/liq_wsnet/r028_trigger_runner.py b/scripts/liq_wsnet/r028_trigger_runner.py
+index 9595e5a4..889a1635 100644
+--- a/scripts/liq_wsnet/r028_trigger_runner.py
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -102,6 +102,27 @@ def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=Non
+                        str(router).lower(), str(selector).lower())
+ 
+ 
++def stale_reason(recv_ns: int, seq: int | None, now_ns: int, armed_ns: int,
++                 latest_seq: int | None) -> tuple[str | None, int, int | None]:
++    age_ns = now_ns - recv_ns
++    seqdiff = latest_seq - seq if type(latest_seq) is int and type(seq) is int else None
++    if recv_ns <= armed_ns:
++        reason = "ARRIVED_BEFORE_ARMED"
++    elif age_ns < 0:
++        reason = "NEGATIVE_AGE"
++    elif age_ns > 50_000_000:
++        reason = "AGE_GT_50MS"
++    elif seqdiff is None:
++        reason = "SEQUENCE_UNKNOWN"
++    elif seqdiff < 0:
++        reason = "SEQ_ORDER_INVALID"
++    elif seqdiff >= 2:
++        reason = "SEQ_LAG_GE_2"
++    else:
++        reason = None
++    return reason, age_ns, seqdiff
++
++
+ class TriggerSource(Protocol):
+     """next_event must block inside the process until data arrives or its deadline."""
+     def next_event(self, deadline: float) -> dict | None: ...
+@@ -257,12 +278,14 @@ class R028TriggerRunner:
+     def __init__(self, config: dict, target_pool: str, adapter: Adapter,
+                  trigger_source: TriggerSource, journal, *, clock=time.monotonic,
+                  wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
+-                 max_triggers: int = 20, observation_timeout_seconds: float = 30.0):
++                 max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
++                 results_path: Path | None = None):
+         self.config, self.target_pool = config, target_pool.lower()
+         self.adapter, self.trigger_source, self.journal = adapter, trigger_source, journal
+         self.clock, self.wall_clock, self.sleep = clock, wall_clock, sleep
+         self.max_triggers = max_triggers
+         self.observation_timeout_seconds = observation_timeout_seconds
++        self.results_path = results_path
+         self.last_br_send_mono = None
+         self.results = []
+         self._current_nonce = None
+@@ -334,6 +357,8 @@ class R028TriggerRunner:
+                 errors[name] = "UNKNOWN"
+             if name == "blockrazor_us" and name in outputs:
+                 self.last_br_send_mono = self.clock()
++        if errors and not self._send_attempted:
++            raise RunnerError("journal failed before any broadcast; transaction NOT_SENT")
+         return outputs, errors
+ 
+     def _recover(self, nonce: int, tx_hash: str, trigger: PoolTrigger,
+@@ -492,6 +517,14 @@ class R028TriggerRunner:
+                 self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash.lower(),
+                                     spend_usd="0", tx_to=self.config["eoa"], tx_value_wei=0,
+                                     calldata_bytes=0, cached=True, gas_limit=gas_limit)
++                arm_start_ns = time.monotonic_ns()
++                self.journal.append(nonce=nonce, route="*", status="ARMED", result=tx_hash.lower(),
++                                    raw_hash=hashlib.sha256(bytes(raw)).hexdigest(), gas_limit=gas_limit,
++                                    cache_prepared_mono_ns=time.monotonic_ns(),
++                                    arm_monotonic_ns=arm_start_ns, arm_generation=triggers + 1,
++                                    worst_reserve_usd=str(reserve / self.max_triggers),
++                                    clock_source="time.monotonic_ns")
++                self._cache["armed_ns"] = time.monotonic_ns()
+             refresh_deadline = self._cache["prepared"] + float(self.config.get("presign_cache_seconds", 60))
+             event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
+             if event_row is None:
+@@ -508,15 +541,26 @@ class R028TriggerRunner:
+             match_ns = event_row.get("match_monotonic_ns")
+             if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
+                     or match_ns > time.monotonic_ns()):
+-                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=trigger.tx_hash,
+-                                    errorclass="trigger_timing_unavailable")
+-                raise RunnerError("trigger timing unavailable or nonmonotonic; local UNKNOWN")
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED", result=trigger.tx_hash,
++                                    errorclass="trigger_timing_unavailable", timing_status="UNKNOWN")
++                raise RunnerError("trigger timing unavailable or nonmonotonic; NOT_SENT_DISCARDED")
++            now_ns = time.monotonic_ns()
++            latest_seq = getattr(self.trigger_source, "latest_seen_seq", trigger.seq)
++            reason, age_ns, seqdiff = stale_reason(trigger.recv_monotonic_ns, trigger.seq,
++                                                   now_ns, self._cache.get("armed_ns", 0), latest_seq)
++            if reason:
++                self.journal.append(nonce=nonce, route="*", status="TRIGGER_STALE",
++                                    result=trigger.tx_hash, stale_reason=reason,
++                                    age_ns=age_ns, seqdiff=seqdiff, event_seq=trigger.seq,
++                                    latest_seen_seq=latest_seq)
++                continue
+             if self.clock() >= refresh_deadline:
+                 self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
+                                     result=self._cache["hash"], errorclass="expired_trigger_cache")
+                 self._cache = None
+                 continue
+             routes = self._cache["routes"]
++            hot_fsync_start = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
+             self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
+                                 spend_usd=reserve / self.max_triggers,
+                                 gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
+@@ -526,9 +570,11 @@ class R028TriggerRunner:
+                                 worst_reserve_usd=str(reserve / self.max_triggers))
+             self.journal.append(nonce=nonce, route="*", status="TRIGGER", result=trigger.tx_hash,
+                                 trigger_seq=trigger.seq, trigger_recv_mono_ns=trigger.recv_monotonic_ns,
+-                                trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256)
++                                trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256,
++                                age_ns=age_ns, seqdiff=seqdiff)
+             selected = set(routes)
+             outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
++            hot_fsync_end = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
+             if "blockrazor_us" not in selected:
+                 self.journal.append(nonce=nonce, route="blockrazor_us", status="SKIPPED_THROTTLE",
+                                     result=tx_hash, reason="last BR SEND_START < 6s")
+@@ -537,7 +583,11 @@ class R028TriggerRunner:
+             if type(match_ns) is not int or not trigger.recv_monotonic_ns <= match_ns <= send_start_ns:
+                 raise RunnerError("trigger timing unavailable or nonmonotonic; timing UNKNOWN")
+             timing = {"recv_to_match_ns": match_ns-trigger.recv_monotonic_ns,
++                      "recv_to_decode_ns": event_row.get("recv_to_decode_ns"),
++                      "decode_to_match_ns": event_row.get("decode_to_match_ns"),
++                      "queue_delay_ns": event_row.get("queue_delay_ns"),
+                       "match_to_send_start_ns": send_start_ns-match_ns,
++                      "arming_prep_ns": self._cache["warm_ns"],
+                       "send_start_to_ack_ns": {name: (outputs[name].get("send_end_ns", 0)-outputs[name].get("send_start_ns", 0)
+                                                        if name in outputs else None) for name in routes},
+                       "presign_warm_ns": self._cache["warm_ns"],
+@@ -579,14 +629,22 @@ class R028TriggerRunner:
+                    "competitor": competitor, "routes_attempted": list(routes),
+                    "route_ack_count": len(outputs), "route_unknown_count": len(errors),
+                    "timing_ns": timing, "settled_spend_usd": str(actual_spend),
++                   "hotpath_fsync_count": (hot_fsync_end - hot_fsync_start
++                                           if hot_fsync_start is not None and hot_fsync_end is not None else None),
+                    "sample_quality": "OBSERVED_PROXY" if trigger_position is not None and competitor
+                                      and competitor.get("canonical_position") is not None else "UNKNOWN"}
+             self.results.append(row)
++            if self.results_path is not None:
++                _persist_results(self.results_path, self.results)
+             if errors:
+                 raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
+             nonce += 1
+             triggers += 1
+             self._cache = None
++        if self._cache is not None and not self._send_attempted and not self._nonce_settled:
++            self.journal.append(nonce=self._cache["nonce"], route="*", status="NOT_SENT_DISCARDED",
++                                result=self._cache["hash"], errorclass="run_end_without_broadcast")
++            self._cache = None
+         if triggers == 0 and self._current_nonce == nonce:
+             self._current_nonce = None
+         return self.results
+@@ -596,6 +654,20 @@ def _config_sha(path: Path) -> str:
+     return hashlib.sha256(path.read_bytes()).hexdigest()
+ 
+ 
++def _persist_results(path: Path, rows: list[dict]) -> None:
++    path = Path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    payload = (json.dumps({"results": rows}, sort_keys=True, separators=(",", ":")) + "\n").encode()
++    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
++    try:
++        view = memoryview(payload)
++        while view:
++            view = view[os.write(fd, view):]
++        os.fsync(fd)
++    finally:
++        os.close(fd)
++
++
+ def _load_json(path: Path) -> dict:
+     try:
+         value = json.loads(path.read_text(encoding="utf-8"))
+@@ -711,6 +783,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     parser.add_argument("--preflight-output", type=Path)
+     parser.add_argument("--preflight-proof", type=Path)
+     parser.add_argument("--journal", type=Path)
++    parser.add_argument("--results-output", type=Path)
+     parser.add_argument("--task-run-id")
+     parser.add_argument("--target-pool-evidence", type=Path)
+     parser.add_argument("--trigger-stream", type=Path, help=argparse.SUPPRESS)
+@@ -743,7 +816,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
+         raise RunnerError("preflight proof does not match reviewed runner/config SHA")
+     if type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
+         raise RunnerError("initial campaign must be 1..20 triggers")
+-    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, choose_target_pool
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal, choose_target_pool
+     pool_doc = _load_json(args.target_pool_evidence)
+     if (pool_doc.get("status") != "PASS"
+             or pool_doc.get("method") != "unique_signed_tx_to_selector_calldata_contains_registry_pool"
+@@ -787,6 +860,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     journal.cumulative_spent = ledger["cumulative_spent"] + own_ledger["cumulative_spent"]
+     journal.today_trigger_count = own_ledger["today_trigger_count"]
+     journal.prior_spent = ledger["today_spent"] + own_ledger["today_spent"]
++    journal = AsyncAppendOnlyJournal(journal)
+     adapter = (_fake_deps or {}).get("adapter") if _fake_deps else None
+     if adapter is None:
+         adapter = R011CProductionAdapter(config)
+@@ -795,8 +869,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     provider = None
+     try:
+         from scripts.liq_wsnet.r028_feed_provider import build_feed_runner
++        results_path = args.results_output or Path(str(args.journal) + ".results.json")
+         feed_runner, provider = build_feed_runner(config, target["pool_address"], adapter, journal,
+-            client=client, lock_path=lock_path, max_triggers=args.max_triggers)
++            client=client, lock_path=lock_path, max_triggers=args.max_triggers,
++            results_path=results_path)
+         try:
+             provider.connect()
+         except Exception:
+@@ -804,8 +880,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
+                            result="feed connect failed before signer or send", errorclass="feed_connect")
+             raise
+         results = feed_runner.run()
++        _persist_results(results_path, results)
+         print(json.dumps({"status": "COMPLETED", "trigger_count": len(results),
+-                          "journal": str(args.journal), "pool": target["pool_address"]}, separators=(",", ":")))
++                          "journal": str(args.journal), "results": str(results_path),
++                          "pool": target["pool_address"]}, separators=(",", ":")))
+         return 0
+     finally:
+         try:
+diff --git a/tests/test_r028_funds_path.py b/tests/test_r028_funds_path.py
+index 68456b8f..0f02b3e9 100644
+--- a/tests/test_r028_funds_path.py
++++ b/tests/test_r028_funds_path.py
+@@ -1,16 +1,63 @@
+ import json
++import threading
+ from decimal import Decimal
+ 
+ import pytest
+ 
+ from scripts.liq_wsnet.r028_funds_path import (
+-    AppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
++    AppendOnlyJournal, AsyncAppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
+     build_pool_evidence, campaign_budget, choose_target_pool, plan_routes, qualify_competitor,
+     recv_to_send_ns, sequence_delta, sequence_for_transaction, trigger_from_swap_log,
+     block_position, next_nonce_after, SWAP_TOPIC,
+ )
+ 
+ 
++def test_async_journal_keeps_fifo_and_hot_append_does_not_fsync_caller(tmp_path):
++    path = tmp_path / "async.jsonl"
++    underlying = AppendOnlyJournal(path, "async-run")
++    journal = AsyncAppendOnlyJournal(underlying)
++    caller = journal.caller_fsync_count()
++    journal.append(nonce=4, status="INTENT", result="zero-self-transfer")
++    journal.append(nonce=4, status="PENDING", result="0x" + "12" * 32)
++    journal.append(nonce=4, status="TRIGGER", result="0x" + "34" * 32)
++    assert journal.caller_fsync_count() == caller
++    journal.append(nonce=4, status="NOT_SENT_DISCARDED", result="never broadcast")
++    statuses = [json.loads(line)["status"] for line in path.read_text().splitlines()]
++    assert statuses == ["INTENT", "PENDING", "TRIGGER", "NOT_SENT_DISCARDED"]
++    journal.close()
++
++
++def test_crash_left_armed_nonce_remains_locked_on_reopen(tmp_path):
++    path = tmp_path / "armed.jsonl"
++    journal = AppendOnlyJournal(path, "armed-run")
++    journal.append("ARMED", nonce=9, result="0x" + "12" * 32, raw_hash="a" * 64,
++                   gas_limit=21000, arm_generation=1)
++    journal.close()
++    with pytest.raises(GateError, match="unresolved nonce"):
++        AppendOnlyJournal(path, "next-run")
++
++
++def test_async_journal_queue_full_fails_closed(tmp_path):
++    entered, release = threading.Event(), threading.Event()
++    class SlowJournal:
++        fsync_by_thread = {}
++        closed = False
++        def append(self, *args, **kwargs):
++            entered.set()
++            release.wait(2)
++        def close(self): self.closed = True
++    base = SlowJournal()
++    journal = AsyncAppendOnlyJournal(base, max_queue=1)
++    journal.append(nonce=1, status="INTENT")
++    assert entered.wait(1)
++    journal.append(nonce=1, status="PENDING")
++    with pytest.raises(GateError, match="queue full"):
++        journal.append(nonce=1, status="TRIGGER")
++    release.set()
++    journal.close()
++    assert base.closed
++
++
+ def test_selects_highest_observed_weth_usdg_swap_pool_with_address_topic_and_hash():
+     base = {"pair": "WETH/USDG", "swap_topic": SWAP_TOPIC,
+             "source_sha256": "a" * 64, "sample_sha256": "b" * 64, "sample_topic_count": 1,
+@@ -180,3 +227,16 @@ def test_timing_requires_monotonic_order_and_reports_components():
+                    "sign_to_send_ns": 60, "recv_to_send_ns": 130}
+     with pytest.raises(GateError, match="order"):
+         recv_to_send_ns(100, 150, 120, 230)
++
++
++def test_skipped_throttle_is_enqueued_off_hotpath(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
++    base = AppendOnlyJournal(tmp_path / "throttle.jsonl", "throttle")
++    journal = AsyncAppendOnlyJournal(base)
++    before = journal.all_fsync_count()
++    journal.append(nonce=1, route="blockrazor_us", status="SKIPPED_THROTTLE", result="fake")
++    after = journal.all_fsync_count()
++    journal.close()
++    rows = [json.loads(line) for line in (tmp_path / "throttle.jsonl").read_text().splitlines()]
++    assert before == after == 0
++    assert rows[-1]["status"] == "SKIPPED_THROTTLE"
+diff --git a/tests/test_r028_trigger_runner.py b/tests/test_r028_trigger_runner.py
+index 6e479c2e..c255b652 100644
+--- a/tests/test_r028_trigger_runner.py
++++ b/tests/test_r028_trigger_runner.py
+@@ -2,8 +2,11 @@ import builtins
+ import json
+ import socket
+ import hashlib
++import threading
++import queue
+ import time
+ from decimal import Decimal
++from pathlib import Path
+ 
+ import pytest
+ 
+@@ -85,6 +88,27 @@ def test_initial_campaign_bounds_are_fail_closed():
+         runner.R028TriggerRunner({}, POOL, FakeAdapter(), None, Journal(), max_triggers=21)
+ 
+ 
++def test_local_freshness_gate_uses_strict_50ms_and_seqdiff_two_boundaries():
++    assert runner.stale_reason(1_000_000, 10, 51_000_000, 0, 11) == (None, 50_000_000, 1)
++    assert runner.stale_reason(1_000_000, 10, 51_000_001, 0, 10)[0] == "AGE_GT_50MS"
++    assert runner.stale_reason(1_000_000, 10, 2_000_000, 0, 12)[0] == "SEQ_LAG_GE_2"
++    assert runner.stale_reason(2_000_000, None, 3_000_000, 0, None)[0] == "SEQUENCE_UNKNOWN"
++    assert runner.stale_reason(4_000_000, 10, 3_000_000, 0, 10)[0] == "NEGATIVE_AGE"
++    assert runner.stale_reason(1_000_000, 10, 2_000_000, 1_000_000, 10)[0] == "ARRIVED_BEFORE_ARMED"
++
++
++def test_feed_reader_queue_overflow_is_counted_and_stops_reader(tmp_path):
++    provider = feed_provider.NitroFeedProvider(POOL, {}, client=object(), lock_path=tmp_path / "feed.lock")
++    provider.events = queue.Queue(maxsize=1)
++    provider.events.put(dict(EVENT))
++    provider._read_next_event = lambda deadline: dict(EVENT)
++    thread = threading.Thread(target=provider._reader_loop)
++    thread.start(); thread.join(1)
++    assert not thread.is_alive()
++    assert provider.dropped_events == 1
++    assert "overflow" in str(provider.reader_error)
++
++
+ class FakeJournal:
+     prior_spent = Decimal("0")
+     cumulative_spent = Decimal("0.02")
+@@ -101,7 +125,8 @@ class FakeSource:
+         if not self.rows:
+             return None
+         row = dict(self.rows.pop(0))
+-        row.setdefault("match_monotonic_ns", time.monotonic_ns())
++        row["recv_monotonic_ns"] = time.monotonic_ns()
++        row["match_monotonic_ns"] = time.monotonic_ns()
+         return row
+ 
+ 
+@@ -135,17 +160,42 @@ def full_config():
+         "eoa": runner.R028_EOA, "starting_nonce": 5}
+ 
+ 
+-def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas():
++def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas(tmp_path):
+     journal = FakeJournal()
+     adapter = FakeAdapter()
+     result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT, COMPETITOR]),
+-                                      journal, max_triggers=1).run()
++                                      journal, max_triggers=1,
++                                      results_path=tmp_path / "results.json").run()
+     assert adapter.loaded and result[0]["own_canonical_position"] == {"block_number":100,"transaction_index":1}
+     assert result[0]["trigger_position"] == {"block_number":100,"transaction_index":0}
+     assert result[0]["competitor"]["canonical_position"] == {"block_number":100,"transaction_index":2}
+     assert result[0]["sample_quality"] == "OBSERVED_PROXY"
+     assert any(row.get("status") == "SETTLED" for row in journal.rows)
+     assert any(row.get("gas_limit") == 61000 for row in journal.rows)
++    saved = json.loads((tmp_path / "results.json").read_text())
++    assert saved["results"][0]["timing_ns"]["recv_to_match_ns"] >= 0
++    assert "hotpath_fsync_count" in saved["results"][0]
++
++
++def test_full_fake_run_with_async_durable_journal_measures_zero_caller_fsync(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
++    base = AppendOnlyJournal(tmp_path / "async-run.jsonl", "async-run")
++    base.prior_spent = Decimal("0")
++    base.cumulative_spent = Decimal("0.02")
++    base.today_trigger_count = 0
++    base.ledger_ready = True
++    journal = AsyncAppendOnlyJournal(base)
++    result_path = tmp_path / "async-results.json"
++    results = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(),
++        FakeSource([EVENT, COMPETITOR]), journal, max_triggers=1,
++        results_path=result_path).run()
++    journal.close()
++    assert len(results) == 1
++    saved = json.loads(result_path.read_text())["results"][0]
++    assert saved["hotpath_fsync_count"] == 0
++    rows = [json.loads(line) for line in (tmp_path / "async-run.jsonl").read_text().splitlines()]
++    assert [r["status"] for r in rows if r["status"] in {"INTENT", "PENDING", "TRIGGER", "SEND_START", "ACK"}]
++    assert any(r["status"] == "SETTLED" for r in rows)
+ 
+ 
+ def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
+@@ -238,7 +288,26 @@ def test_estimate_failure_discards_nonce_without_signing_or_unknown():
+                                  journal, max_triggers=1).run()
+     statuses = [row.get("status") for row in journal.rows]
+     assert "NOT_SENT_DISCARDED" in statuses and "UNKNOWN" not in statuses
+-    assert not adapter.loaded
++
++
++def test_armed_journal_failure_stops_before_send_and_discards_unsent_nonce():
++    class FailArmed(FakeJournal):
++        def append(self, **row):
++            if row.get("status") == "ARMED":
++                raise OSError("fake fsync failure")
++            super().append(**row)
++    class SendCountingAdapter(FakeAdapter):
++        sends = 0
++        def send(self, *args):
++            self.sends += 1
++            return super().send(*args)
++    journal, adapter = FailArmed(), SendCountingAdapter()
++    with pytest.raises(OSError, match="fake fsync failure"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
++                                 journal, max_triggers=1).run()
++    assert adapter.sends == 0
++    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal.rows)
++    assert not any(row.get("status") == "UNKNOWN" for row in journal.rows)
+ 
+ 
+ def test_dated_budget_ledger_recomputes_real_settled_source_and_detects_sha_change(tmp_path):
+@@ -397,7 +466,7 @@ def test_provider_caches_every_same_frame_match_before_reading_again(tmp_path, m
+     assert first["seq"] == second["seq"] == 81
+     assert first["tx_hash"] != second["tx_hash"]
+     assert first["recv_monotonic_ns"] == second["recv_monotonic_ns"]
+-    assert client.reads == 1
++    assert client.reads >= 1
+     provider.close()
+     assert client.closed
+     phase_fd = phase2.acquire_phase2_feed_lock()
+@@ -425,6 +494,7 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+     import base64
+     from scripts.liq_wsnet import r028_feed_provider as provider_mod
+     order = []
++    frame_read = threading.Event()
+     ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
+     calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
+     fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
+@@ -440,12 +510,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+         def connect(self, timeout=15): self.connected = True; return {":status": "101"}
+         def read_frame(self):
+             self.calls += 1
+-            if self.calls == 1: order.append("frame")
++            if self.calls == 1:
++                order.append("frame")
++                frame_read.set()
+             return (1, frame) if self.calls == 1 else None
+         def close(self): self.closed = True
+     class MainAdapter(FakeAdapter):
+         def __init__(self): super().__init__(); self.sent = 0; self.closed = False
+-        def estimate_gas(self, deadline): order.append("estimate"); return super().estimate_gas(deadline)
++        def estimate_gas(self, deadline):
++            order.append("estimate")
++            assert frame_read.wait(1), "reader thread stalled during fake presign RPC"
++            return super().estimate_gas(deadline)
+         def fee_status(self, deadline): order.append("fee"); return super().fee_status(deadline)
+         def warm_status(self, name): order.append("warm"); return super().warm_status(name)
+         def load_signer(self): order.append("keyload"); return super().load_signer()
+@@ -491,14 +566,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+     assert runner.main(args, _fake_deps={"adapter": adapter, "client": client,
+                                          "lock_path": tmp_path / "liq-feed.lock"}) == 0
+     assert json.loads(capsys.readouterr().out)["status"] == "COMPLETED"
+-    assert client.connected and client.closed and adapter.loaded and adapter.sent == 2 and adapter.closed
++    assert client.connected and client.closed and adapter.loaded and adapter.sent == 0 and adapter.closed
++    journal_rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
++    assert any(row.get("status") == "TRIGGER_STALE" for row in journal_rows)
++    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal_rows)
++    assert json.loads(Path(str(journal_path) + ".results.json").read_text()) == {"results": []}
+     frame_at = order.index("frame")
+-    assert all(order.index(name) < frame_at for name in ("estimate", "fee", "keyload", "sign"))
++    assert frame_at < order.index("estimate")
+     assert order.count("warm") == len(runner.R028_ROUTES)
+-    assert order.index("frame") < order.index("send_start")
+-    assert not any(name in order[frame_at + 1:] for name in ("estimate", "fee", "warm", "keyload", "sign"))
++    assert "send_start" not in order
+     rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
+-    assert any(row["status"] == "SETTLED" for row in rows)
++    assert any(row["status"] == "TRIGGER_STALE" for row in rows)
+     assert all("timestamp_utc" in row and "utc_date" in row for row in rows)
+ 
+ 
+@@ -569,3 +647,45 @@ def test_signed_tx_parser_handles_legacy_type1_and_type2_and_rejects_bad_shape()
+         assert (tx_to, tx_data, tx_type) == ("0x" + to.hex(), "0x" + data.hex(), expected_type)
+     with pytest.raises(ValueError):
+         feed_provider.signed_tx_fields(type2[:-2])
++
++
++def test_future_match_is_local_timing_unknown_but_never_funds_unknown_or_send():
++    class FutureSource(FakeSource):
++        def next_event(self, deadline):
++            row = super().next_event(deadline)
++            row["match_monotonic_ns"] = time.monotonic_ns() + 10_000_000_000
++            return row
++    class CountSend(FakeAdapter):
++        sends = 0
++        def send(self, *args): self.sends += 1; return super().send(*args)
++    journal, adapter = FakeJournal(), CountSend()
++    with pytest.raises(runner.RunnerError, match="NOT_SENT_DISCARDED"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FutureSource([EVENT]), journal,
++                                 max_triggers=1).run()
++    assert adapter.sends == 0
++    assert any(r.get("status") == "NOT_SENT_DISCARDED" and r.get("timing_status") == "UNKNOWN" for r in journal.rows)
++    assert not any(r.get("status") == "UNKNOWN" for r in journal.rows)
++
++
++def test_armed_fact_persists_worst_case_reserve():
++    journal = FakeJournal()
++    runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(), FakeSource([]), journal,
++                             max_triggers=1).run()
++    armed = next(r for r in journal.rows if r.get("status") == "ARMED")
++    assert Decimal(armed["worst_reserve_usd"]) > 0
++
++
++def test_feed_close_keeps_exclusive_lock_if_reader_remains_alive(tmp_path, monkeypatch):
++    releases = []
++    class Client:
++        def close(self): pass
++    class AliveReader:
++        def join(self, timeout): assert timeout == 2.0
++        def is_alive(self): return True
++    provider = feed_provider.NitroFeedProvider(POOL, {}, client=Client(), lock_path=tmp_path / "held.lock")
++    provider.lock_fd = 123
++    provider.reader = AliveReader()
++    monkeypatch.setattr(feed_provider.feed_recorder, "release_feed_lock", lambda *a: releases.append(a))
++    with pytest.raises(RuntimeError, match="lock retained"):
++        provider.close()
++    assert not releases and provider.lock_fd == 123

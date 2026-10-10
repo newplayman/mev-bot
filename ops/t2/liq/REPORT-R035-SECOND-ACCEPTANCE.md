@@ -1,0 +1,11 @@
+[BLOCKED] R035返修3eea7832仍不可放行；第二次父验收已继续原预算修正。
+核验最终记录HEAD 4643368ee8fcef5cd68fe9e9c4f9f2870e939391，代码3eea7832；作者49 fake PASS为三级声明，scope diff/SHA归档T001/R035-SECOND-ACCEPTANCE/。
+父独立抽测 future timing无广播且无资金UNKNOWN、reader存活保锁两项：实际2 passed in0.03s。
+首验fsync计数已改为汇总全部执行线程并排除writer，SKIPPED_THROTTLE已走async；ARMED已写worst_reserve_usd。
+剩余B3：load_budget_carry_in及summarize_r028_journal reducer仍未纳入ARMED；父实际单ARMED账本反例得到unresolved_nonce_count=0，预期1，FAIL。
+AppendOnlyJournal同文件reopen会锁ARMED，不能据此声称独立carry-in/summary也已覆盖；已交原writer修两处reducer及fake。
+竞争映射：原gzip SHA已核实，两笔top1样本router=0xcaf681a66d020601342297493863e78c959e5cb2/selector=0x04e45aaf，calldata不含pool。
+该两笔仅证明样本不适用当前pool-byte matcher，尚不能证明top1或top2全池均不可识别。已要求按G018候选hash集合完整扫top1+top2，报告恢复/解码/含池数及router-selector分布。
+若top2可证则交top2配置及top1 unsupported依据请一级裁定；不能猜tokenpair/factory映射、不能退回旧冷池。
+当前20模板BLOCKED_TEMPLATE_ONLY/execution_enabled=false；未合本线、未部署、未预飞、未真钱。
+仍原luna medium唯一writer、原30min硬截止04:08Z，无新派发成本；完成后继续父核验及交一级审。
