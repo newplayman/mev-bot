@@ -293,6 +293,23 @@ class NitroFeedProvider:
 def build_feed_runner(config, target_pool, adapter, journal, *, client=None, lock_path=None, **runner_options):
     """Production construction path shared by main and fake end-to-end coverage."""
     from scripts.liq_wsnet.r028_trigger_runner import R028TriggerRunner
-    provider = NitroFeedProvider(target_pool, config.get("trusted_router_selectors", {}),
-                                 client=client, lock_path=lock_path)
+    if config.get("feed_provider") == "rust_sidecar":
+        from scripts.liq_wsnet.r040_sidecar_provider import RustSidecarTriggerSource
+        socket_path = config.get("rust_sidecar_socket")
+        if not isinstance(socket_path, str) or not socket_path:
+            raise ValueError("rust_sidecar_socket is required when feed_provider=rust_sidecar")
+        if config.get('rust_sidecar_binary'):
+            for field in ('rust_sidecar_registry','rust_sidecar_runtime_config','rust_sidecar_lock_path'):
+                if not isinstance(config.get(field),str) or not config[field]:
+                    raise ValueError(f'{field} is required when launching the Rust sidecar')
+        provider = RustSidecarTriggerSource(socket_path, target_pool,
+            binary_path=config.get('rust_sidecar_binary'), feed_url_env=config.get('rust_feed_url_env','RUST_FEED_URL'),
+            offline_mock=bool(config.get('rust_sidecar_offline_mock', False)),
+            lock_path=config.get('rust_sidecar_lock_path'),
+            config_path={'registry':config.get('rust_sidecar_registry'), 'runtime':config.get('rust_sidecar_runtime_config')}
+                if config.get('rust_sidecar_binary') else None,
+            log_path=config.get('rust_sidecar_log'))
+    else:
+        provider = NitroFeedProvider(target_pool, config.get("trusted_router_selectors", {}),
+                                     client=client, lock_path=lock_path)
     return R028TriggerRunner(config, target_pool, adapter, provider, journal, **runner_options), provider
