@@ -1,0 +1,21 @@
+# G019 RH CEX-DEX 有界价格诊断与收口
+- 交付d1fe0f88；仅阶段2观测窗口2026-10-09T21:08:00Z–21:38:03Z、block84461901–84479378，不代表全天或全市场。
+- 主池0x52e65b17…71ca：WETH/USDG、1bps、1766 Swap；次级0x7a351689…1df0实际亦为WETH/USDG、0.6bps、69 Swap，不是USDC池。
+- 主池交易执行比值相对Binance ETHUSDT分钟open：p50 -8.6791bps，p10 -10.7663bps、p90 -7.0887bps；只接受报价单位诊断。
+- USDG与USDT/USD历史换算/兑回基准UNKNOWN，因此上述偏差不是美元利润或已证可套利空间。
+- 时钟用feed arrival_wall_ms观测时间，非链上执行UTC；分钟open是粗粒度历史基准，不是当时BBO/可成交对价。不得使用未来close作当时价格。
+- 核验本地T007b watchlist纠正pool/token/顺序/fee；原stock池被当token的错误已修复。RPC proofs仅存解码值与响应hash，没有完整原body，父不独立采信“RPC双重验证”。
+- NVDA池0xd4eb…14a3实际USDG(t0)/NVDA(t1)、5bps、82 Swap；SPY池0x38453…df4e为SPY/USDG、1bps、28 Swap。
+- 股票单位按配置18/6精度的候选诊断；真实股票权利、uiMultiplier、赎回和合规对冲关系未闭合，不把base token数量等同证券股数。
+- V3 liquidity为活跃区间L，不是美元深度；历史可执行深度、滑点、总成本以上机会频率/持续时间/可吃规模均UNKNOWN。
+- 30分钟不足外推全天可达净利；缺真实CEX成交价/深度、费用、gas、币种基差、库存回补与双腿资金约束，日净利UNKNOWN。
+- CEX taker10bps仅为三级未附原文的费率假设，非实测账户费用；不据此作已知总摩擦或收益结论。DEX执行比值不二次扣同一池费。
+- 高频地址为同池重复sender候选，非已认定CEX对冲bot；场外腿、触发因果、真实损益与基础设施路径均UNKNOWN。
+- G015：WETH、股票及长尾候选均LOW_COST_STANDBY（待补证）；免费数据读取不代表免费执行，必要执行/维护设施成本与覆盖比UNKNOWN。
+- 爆发期权仅为极端行情下价差走阔假说，未量化；不设无证据80/100bps收益阈值或零成本预算，不新开采集/监控。
+- 重评：补齐历史兑回基准、真实对价/深度、可执行费用和两腿库存，再以同尺度可达净利/设施成本判定；缺对照市场者先核资产权益与合法对冲渠道。
+- 父抽测生产pool/token/fee审计、NVDA反向单位2 tests OK；G015语义小修后成本未知边界验证通过。
+- 原始免费CEX响应4份SHA在首验核齐；修订analysis_result.json SHA3614b5d9eae38d6e533cc621ecb29da93fdf6a20aea54cdf5f32f1df41ed11b1。
+- 证据根 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g019/repair1-result；原result/raw_cex保留。
+- g015_evaluation_ACCEPTED.json为父限定口径；旧g015_evaluation.json含零设施成本，不能作为验收经济结论。
+- 实现tools/gen_g019_cex_dex.py；测试tests/test_gen_g019_cex_dex.py；离线复现默认不重新取CEX数据。

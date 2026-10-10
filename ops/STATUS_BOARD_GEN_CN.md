@@ -103,3 +103,7 @@
 | 2026-10-10T07:32:33Z | t2-gen | [BLOCKED] T-031 G020首验未过(matrix/rawSHA不符、上线日期误证、成本/放弃缺证)，已同级agy flash-high12813原预算修订至08:15:33Z，下一次最终第2验；G019原预算继续，REPORT-T031。 |
 
 | 2026-10-10T07:35:25Z | t2-gen | [BLOCKED] T-032 G019首验未过(pool/token/fee映射错误、时钟与numeraire/成本判定缺证)，CEX4rawSHA通过；同级agy flash-high98276原截止08:15:33Z修订，下次最终第2验；G020repair继续，REPORT-T032。 |
+
+| 2026-10-10T09:04:43Z | t2-gen | [DONE] T-033 G019第二最终有界诊断验收导入、2生产抽测OK；设施cost/ratioUNKNOWN，quoteunit偏差非美元利润，低成本待命待补证，REPORT-T033。 |
+
+| 2026-10-10T09:04:43Z | t2-gen | [ESCALATE] T-034 G020第二最终未过：SHA/raw/date修复2抽测OK，但Fables机制/收益和CoW角色放弃无对应一手支持；不合入不第3审，交一级裁决，REPORT-T034。 |

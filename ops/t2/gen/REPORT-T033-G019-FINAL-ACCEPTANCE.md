@@ -1,0 +1,13 @@
+[DONE] T-033 G019 第二轮最终有界验收通过，导入并定档低成本待命
+- d1fe0f88，wt-gen-g019-cex-dex / gen/g019-cex-dex clean；自身code/test/report3文件，原f80e877f/外置结果保留。
+- 关键映射已修：NVDA池token0 USDG/token1 NVDA、5bps，SPY1bps；原69swap次级池实际WETH/USDG 0.6bps，并非USDC。
+- 父命令 python3 -m unittest tests.test_gen_g019_cex_dex.G019Repair1Tests.test_production_pool_token_fee_audit tests.test_gen_g019_cex_dex.G019Repair1Tests.test_nvda_token_inversion_and_trade_size_normalization → Ran 2 tests / OK。
+- 实核analysis SHA3614b5d9eae38d6e533cc621ecb29da93fdf6a20aea54cdf5f32f1df41ed11b1、policy9668dbc9c439cf9c98872253f971b9af9ff145e47cf8a5595f22ae07e8ecf446、RPC摘要213e2c9651ac245f32ca6e3569b3dabaa04171a74d6111bcae77be5dc1bb1e94。
+- 1766主池/69次级swap的ETHUSDG vs ETHUSDT分钟open偏差，仅接收到达时钟的报价单位诊断；主池p50 -8.6791bps，不当美元收益。
+- USDG/USDT基差、原生gasFX、CEX历史可成交价/深度/费率、库存回补未闭合，超总成本频率/持续/可吃规模/日可达net均UNKNOWN。
+- RPC proofs只有解码字段及hash，无保存原response，父未独立验真；18/6股票单位与权益/股数multiplier仍受限，不宣称实际证券股数/1:1赎回。
+- 文档与政策小修执行设施0/月→UNKNOWN、覆盖比UNKNOWN，免费读取不是免费执行；未实证10bps费用不纳已知总成本。
+- 修后实际调用evaluate_g015_tiers({})验证全部候选infra/ratio UNKNOWN PASS；diff --check通过，不全量重跑研究。
+- G015所有候选低成本待命待补证，爆发假说未量化；重复地址不是已证CEX套利bot，无利润/设施因果推断。
+- 父policy另存repair1-result/g015_evaluation_ACCEPTED.json SHA15a75a74923b8fdc52db6ae7b73dae6ed42912d47ab6573c05521a3dd5ec6081，旧产物保留。
+- 合入自身3文件，≤40行主文档明确诊断范围；G019有界桌面收口，不声称已回答可达净利实测，不新增采集或第三轮复审。

@@ -1,0 +1,13 @@
+[ESCALATE] T-034 G020 第二轮最终验收未通过，交一级裁决，不合入
+- 066a571a，wt-gen-g020-mechanisms / gen/g020-mechanisms clean；SHA/日期/零成本首轮问题已有实质修复。
+- 11有界候选中官方确认窗口新上线0，日期UNKNOWN8、旧对照3；字节码存在不等身份/功能，未探测项UNKNOWN。
+- 父抽测 pytest tests/test_gen_g020_mechanisms.py::test_source_matrix_shas_match_actual_file_bytes tests/test_gen_g020_mechanisms.py::test_onchain_rpc_raw_bytes_and_unverified_discipline → 2 passed。
+- 7被列候选原始getCode响应实际存在；hash对应0x前缀hex字符串UTF8而非解码codebytes，约定需注明；无需因此否决raw响应本身。
+- 关键未解：Fables quoted excerpt声称calendar fees及volatility fees，实际fables_snapshot.raw中calendar=0、vefables=0；可见仅Dynamic fee ve(3,3) exchange on Uniswap v4标题，不支持具体费率/费用分配。
+- Fables source_matrix仍写veFABLES lockers fees/bribes及permissionless，缺已保存一手机制与准入证据，标题/bytecode不能补足。
+- CoW quoted excerpt称batch auctions/LVR；实际cow_protocol_snapshot.raw中batch/LVR/solver均0；主报告/经济矩阵仍放弃Searcher Atomic Arb角色，证据不能支持该角色永久否决。
+- Lode snapshot“no off-chain agreements, no exclusive routing, no privileged builders”实际匹配；Dinari hard-coded KYC句实际匹配。部分有效来源不证明其他机制已核完。
+- 当前tests核SHA/日期/经济标签，未证明每候选来源真的支持所称机制/参与角色；即使2抽测PASS也不能验收完整桌面结论。
+- 一级可裁决：接受已核SHA/字节码与候选清单partial，Fables/CoW等机制和角色定档UNKNOWN；或另授权只补一手机制/角色来源的窄任务。
+- 不合入066a571a，不开第三轮、不再派执行器；原raw/repair1-result保留，G020全题未宣称完成。
+- G015未核项暂低成本待命待补证；不认可未经支持的CoW角色ABANDON/爆发价值；net/执行设施成本UNKNOWN。
