@@ -1,0 +1,7 @@
+{
+  "chain": "WAVES",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-waves",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/WAVES/20261010T231506Z",
+  "result_path": "ops/t2/nevm/N015/WAVES/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/WAVES/DELIVERY_CN.md"
+}

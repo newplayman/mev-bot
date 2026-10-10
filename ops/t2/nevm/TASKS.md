@@ -193,3 +193,11 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:11:13.490961+00:00 | N015-Neo high有限验收 | 原agy high；二级3raw+6tests/verify | source7ac21891 | LIMITED_RAW_NFT_OWNER_FEE_ACCEPTED | 两轮后自主部分接受NFT/owner/fee；全链/日净UNKNOWN，不合通用检测器，接ICP |
 | 2026-10-10T23:11:13.490961+00:00 | N015-ICP未触达接续 | agy flash-medium首档45min | nevm/n015-icp | RUNNING截止2026-10-10T23:55:42.340752+00:00 | 用户广覆盖授权；ICRC ledger/principal+subaccount/异步canister不同生态，官方免keyread-only query可得性先核 |
+
+| 2026-10-10T23:15:38.025246+00:00 | N015-KADENA high有限验收 | 原agy high；二级raw/命令核验 | source8c9da699 | LIMITED_PUBLIC_AVAILABILITY_ACCEPTED | 8份原始HTTP SHA独立核实；3DoH返回Status3/NXDOMAIN；官方release/changelog缓存记录2025-11-15T23:26:15Z停块。无真实tx，3合成样本不计真实交易；6合成测试实跑OK。 全链/日净/可达UNKNOWN，接下一未触达链 |
+
+| 2026-10-10T23:15:38.025246+00:00 | N015-IOTA high有限验收 | 原agy high；二级raw/命令核验 | source1d427331 | LIMITED_RAW_GAS_CALL_LEDGER_ACCEPTED | 三raw SHA/sender/status/净gas2000000/2000000/1000000与真实MoveCall/balanceChanges独立核实；verify实跑exit0。swap关键词筛选非实际成交证明，net balance非gross A出回；5864/100%完整覆盖与strict0不采。 全链/日净/可达UNKNOWN，接下一未触达链 |
+
+| 2026-10-10T23:15:38.025246+00:00 | N015-WAVES未触达接续 | agy flash-medium首档45min | nevm/n015-waves | RUNNING截止2026-10-11T00:00:06.542593+00:00 | 用户广覆盖授权；Ride nested invokes或ErgoScript eUTXO不同执行模型，免key历史可得性先核，raw-only+UNKNOWN允许 |
+
+| 2026-10-10T23:15:38.025246+00:00 | N015-ERGO未触达接续 | agy flash-medium首档45min | nevm/n015-ergo | RUNNING截止2026-10-11T00:00:07.055252+00:00 | 用户广覆盖授权；Ride nested invokes或ErgoScript eUTXO不同执行模型，免key历史可得性先核，raw-only+UNKNOWN允许 |

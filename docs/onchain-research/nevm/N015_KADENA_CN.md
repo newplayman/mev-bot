@@ -1,8 +1,8 @@
-# N015 KADENA 配额阻塞
+# N015 KADENA 有限证据验收
 
-- [BLOCKED] medium rc3，RESULT/DELIVERY缺失；日志429 RESOURCE_EXHAUSTED/model_cooldown。
-- high误作实现失败升级后同样立即429无产物；现已纠正为全局资源阻塞，不计实现失败或升级luna。
-- 原始缓存保留；严格循环/毛利/日净/签名者/top1/可达/覆盖比/分类均UNKNOWN，没有实际普查交付。
-- 23:00:31Z为日志报告恢复时刻，脚本23:01:31Z后同agy high运行一次45min，仍429则退出通知。
-- 排队不等于运行；QUOTA_RESUME_T044/scheduler.py自动启动并挂watcher，不用模型监督。
-- 证据N015/KADENA/ENDED.json、HIGH/ENDED.json、T2-MEDIUM-FAIL.json、HIGH/T2-QUOTA-BLOCKED.json及执行器日志；REPORT-T044。
+- [DONE] high恢复rc0，source8c9da6992205769bcdcb46d20da7c73d2aef84a8，自有树干净。
+- 8份原始HTTP SHA独立核实；3DoH返回Status3/NXDOMAIN；官方release/changelog缓存记录2025-11-15T23:26:15Z停块。无真实tx，3合成样本不计真实交易；6合成测试实跑OK。
+- 仅接受可得性/原始字段证据，不合通用检测器；全链严格候选/日净/可达/设施覆盖比UNKNOWN。
+- Kadena探测不等于全部社区停运证明，population blocks/tx不可填实测0；manifest旧报告SHA与RESULT冲突，二级重算SHA为准。
+- 三档低成本待命为研究建议；不追加独立模型审，后续未触达任务已接续。
+- 证据N015/KADENA/HIGH/QUOTA_RESUME/T2-RAW-VERIFY.json、T2-VERIFY.log、T2_ACCEPTED_RESULT.json；REPORT-T049。

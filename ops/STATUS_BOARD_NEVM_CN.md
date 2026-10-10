@@ -59,3 +59,5 @@
 | 2026-10-10T23:09:22.922559+00:00 | t2-nevm | [DONE] T047 Stacks3raw已核但noDEX误判/13vs8/owner归属拒收；high45min冻结修复已实派，4实际运行 | REPORT-T047.md |
 
 | 2026-10-10T23:11:13.490961+00:00 | t2-nevm | [DONE] T048 Neo high3raw NFT/owner/fee及6tests有限验收，全链UNKNOWN；ICP medium实派，5实际运行 | REPORT-T048.md |
+
+| 2026-10-10T23:15:38.025246+00:00 | t2-nevm | [DONE] T049 Kadena8HTTP/IOTA3raw gas+calls有限验收，全链UNKNOWN；Waves/Ergo medium实派，4实际运行 | REPORT-T049.md |

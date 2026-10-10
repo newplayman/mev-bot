@@ -1,0 +1,71 @@
+{
+  "utc": "2026-10-10T23:15:38.025246+00:00",
+  "actual_running_count": 4,
+  "tasks": [
+    {
+      "task": "VAULTA/HIGH/QUOTA_RESUME",
+      "started": {
+        "utc": "2026-10-10T23:01:31.088840+00:00",
+        "deadline_utc": "2026-10-10T23:46:31.088840+00:00",
+        "executor_pid": 28716,
+        "process_group": 28716,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-vaulta"
+      },
+      "alive": false,
+      "ended": true
+    },
+    {
+      "task": "STACKS/HIGH",
+      "started": {
+        "utc": "2026-10-10T23:08:49.161313+00:00",
+        "deadline_utc": "2026-10-10T23:53:49.161313+00:00",
+        "executor_pid": 31168,
+        "process_group": 31168,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "ICP",
+      "started": {
+        "utc": "2026-10-10T23:10:42.340752+00:00",
+        "deadline_utc": "2026-10-10T23:55:42.340752+00:00",
+        "executor_pid": 31492,
+        "process_group": 31492,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-icp"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "WAVES",
+      "started": {
+        "utc": "2026-10-10T23:15:06.542593+00:00",
+        "deadline_utc": "2026-10-11T00:00:06.542593+00:00",
+        "executor_pid": 32730,
+        "process_group": 32730,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-waves"
+      },
+      "alive": true,
+      "ended": false
+    },
+    {
+      "task": "ERGO",
+      "started": {
+        "utc": "2026-10-10T23:15:07.055252+00:00",
+        "deadline_utc": "2026-10-11T00:00:07.055252+00:00",
+        "executor_pid": 32749,
+        "process_group": 32749,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ergo"
+      },
+      "alive": true,
+      "ended": false
+    }
+  ]
+}

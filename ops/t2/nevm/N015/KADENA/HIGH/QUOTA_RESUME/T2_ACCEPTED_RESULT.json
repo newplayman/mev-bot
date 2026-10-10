@@ -1,0 +1,13 @@
+{
+  "status": "LIMITED_PUBLIC_AVAILABILITY_ACCEPTED",
+  "source_sha": "8c9da6992205769bcdcb46d20da7c73d2aef84a8",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "8HTTP probes not all community availability",
+    "zero real tx; 3 synth explicitly excluded",
+    "population blocks/transactions UNKNOWN, not measured zero",
+    "delivery manifest SHA differs RESULT; recomputed SHA authoritative",
+    "no generalized detector import"
+  ]
+}

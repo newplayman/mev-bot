@@ -1,0 +1,124 @@
+{
+  "chain": "KADENA",
+  "specification": "N015 read-only census & strict cycle detection",
+  "status": "COMPLETED_READONLY_CENSUS",
+  "verdict_status": "DEGENERATE",
+  "is_degenerate": true,
+  "scope": "Kadena Chainweb braided 20-chain (chains 0-19) mainnet architecture; 1-hour frozen observation window targeted; official mainnet stopped at 2025-11-15T23:26:15Z cut 127147019",
+  "official_mainnet_stopped": true,
+  "official_cessation_timestamp": "2025-11-15T23:26:15Z",
+  "official_final_cut_height": 127147019,
+  "official_entity_status": "Kadena LLC ended business operations on October 21 2025",
+  "official_node_online_count": 0,
+  "official_api_endpoints_status": "OFFLINE (DNS NXDOMAIN for api.chainweb.com, explorer.chainweb.com, us-e1.chainweb.com)",
+  "window_utc": "2026-10-10T22:00:00Z..2026-10-10T23:00:00Z (frozen census target)",
+  "population_blocks": 0,
+  "population_transactions": 0,
+  "sampled_transactions": 0,
+  "strict_cycles_count": 0,
+  "strict_empty_set_degenerate": true,
+  "dynamic_conclusion": "OFFICIAL_MAINNET_STOPPED_AND_APIS_OFFLINE (Kadena mainnet permanently ceased block production on 2025-11-15T23:26:15Z at final cut height 127147019; Kadena LLC ended operations on 2025-10-21; official bootstrap nodes and api.chainweb.com removed/NXDOMAIN; online sample denominator n=0 triggered DEGENERATE; strict cycle candidates count 0; empty detected set must not be extrapolated as network total 0; all accounting metrics UNKNOWN)",
+  "pricing_source_utc": "UNKNOWN (no real-time swap cycle proven; official APIs offline)",
+  "gross_profit_usd": "UNKNOWN",
+  "gas_cost_usd": "UNKNOWN",
+  "net_profit_usd": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "recommendation": "低成本待命（研究建议，待一级裁决）",
+  "rule_summary": "Status == success AND same owner asset A gross_out > 0 AND gross_in > 0 AND gross_in - gross_out > 0 AND >= 2 DEX pool swaps AND intermediate dust <= 1e-6. Cross-chain async transfers excluded.",
+  "source_urls": [
+    "https://kadena.io",
+    "https://api.github.com/repos/kadena-io/chainweb-node/releases/tags/2.32.0",
+    "https://api.github.com/repos/kadena-io/chainweb-node/contents/CHANGELOG.md?ref=d82d11d6",
+    "https://cloudflare-dns.com/dns-query?name=api.chainweb.com&type=A",
+    "https://cloudflare-dns.com/dns-query?name=explorer.chainweb.com&type=A",
+    "https://cloudflare-dns.com/dns-query?name=us-e1.chainweb.com&type=A",
+    "https://balance.chainweb.com",
+    "https://wallet.ecko.finance"
+  ],
+  "cache_directory": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/KADENA/20261010T221355Z-quota-resume-high",
+  "manifest_sha256": "685bd3c3c5231dbdb2ba01768cca442a092bdc5c509cda057997b0626058b3a1",
+  "sample_assertions": [
+    {
+      "index": 1,
+      "sample_type": "KDA_Unidirectional_Token_Swap",
+      "tx_hash": "synth-kda-swap-unidirectional-001",
+      "sender": "k:4a2f8b9e6c1d7a0b8e2f4a6c8e0a2d4f6b8e0a2d4f6b8e0a2d4f6b8e0a2d4f6b",
+      "status": "success",
+      "gas_cost": 0.00045,
+      "classification_result": {
+        "strict_cycle": false,
+        "reason": "INSUFFICIENT_DEX_SWAPS (observed=1, required>=2)",
+        "swap_count": 1,
+        "profitable_assets": [],
+        "owned_tokens": {
+          "coin": {
+            "in": 0.0,
+            "out": 100.0,
+            "net": -100.0
+          },
+          "free.kapybara": {
+            "in": 0.0,
+            "out": 0.0,
+            "net": 0.0
+          }
+        }
+      },
+      "matches_expectation": true
+    },
+    {
+      "index": 2,
+      "sample_type": "KDA_Cross_Chain_Transfer",
+      "tx_hash": "synth-kda-xchain-transfer-002",
+      "sender": "k:8f1e2d3c4b5a60718293a4b5c6d7e8f0123456789abcdef0123456789abcdef0",
+      "status": "success",
+      "gas_cost": 0.00032,
+      "classification_result": {
+        "strict_cycle": false,
+        "reason": "CROSS_CHAIN_ASYNC_EXCLUDED (cross_chain_steps=1)",
+        "swap_count": 0,
+        "profitable_assets": [],
+        "owned_tokens": {
+          "coin": {
+            "in": 0.0,
+            "out": 50.0,
+            "net": -50.0
+          }
+        }
+      },
+      "matches_expectation": true
+    },
+    {
+      "index": 3,
+      "sample_type": "KDA_Synthetic_Two_Hop_Arbitrage_Valid",
+      "tx_hash": "synth-kda-two-hop-arb-003",
+      "sender": "k:1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff",
+      "status": "success",
+      "gas_cost": 0.0012,
+      "classification_result": {
+        "strict_cycle": true,
+        "reason": "STRICT_CYCLE_PROVEN (same_asset_gross_positive_net_and_intermediates_dust_zero)",
+        "swap_count": 2,
+        "primary_asset": "coin",
+        "gross_out": 200.0,
+        "gross_in": 208.5,
+        "net_gain": 8.5,
+        "intermediate_residuals": {
+          "free.kapybara": 0.0
+        },
+        "owned_tokens": {
+          "coin": {
+            "in": 208.5,
+            "out": 200.0,
+            "net": 8.5
+          },
+          "free.kapybara": {
+            "in": 1000.0,
+            "out": 1000.0,
+            "net": 0.0
+          }
+        }
+      },
+      "matches_expectation": true
+    }
+  ]
+}

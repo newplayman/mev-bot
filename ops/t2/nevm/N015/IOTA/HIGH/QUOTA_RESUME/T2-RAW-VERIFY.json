@@ -1,0 +1,236 @@
+{
+  "samples": [
+    {
+      "digest": "6y42eSTE26kcQ1GHvzWfu748LSGiANtuwwCPKsWTCTTu",
+      "sha": "2b0032300da1f1a604a619fb7735d2a11a50596ded5833afb43c56092b3676fa",
+      "sender": "0xb04f6437c865b08a6851e2ea4b5aa2bedf960469acb459e3668648fd1d2a1901",
+      "checkpoint": "202197038",
+      "status": "success",
+      "gas_net_raw": 2000000,
+      "balanceChanges": [
+        {
+          "owner": {
+            "AddressOwner": "0x1d236c9d37b82ab1039db24ede4d97640fe80472f2203fdd7611401abb6be8a7"
+          },
+          "coinType": "0x2::iota::IOTA",
+          "amount": "-2000000"
+        }
+      ],
+      "calls": [
+        {
+          "package": "0x9c697b1efdea285dcd3704b9b4b066734f7de322c8e8aef1ef7e27c445d4b9b3",
+          "module": "cross_rate",
+          "function": "price",
+          "arguments": [
+            {
+              "Input": 0
+            },
+            {
+              "Input": 1
+            }
+          ]
+        },
+        {
+          "package": "0x068c8e5b9eaadd04cb353c7c8757c231f3231f013e196393c7ff1aaec1673f43",
+          "module": "fixed18",
+          "function": "from_raw_u256",
+          "arguments": [
+            {
+              "Input": 2
+            }
+          ]
+        },
+        {
+          "package": "0x068c8e5b9eaadd04cb353c7c8757c231f3231f013e196393c7ff1aaec1673f43",
+          "module": "fixed18",
+          "function": "from_raw_u256",
+          "arguments": [
+            {
+              "Input": 3
+            }
+          ]
+        },
+        {
+          "package": "0xbbed9d7e7548a4830945c0880c872178d1e4130fd3b93d98f5a3b03d98a303b7",
+          "module": "v1",
+          "function": "crank",
+          "arguments": [
+            {
+              "Input": 4
+            },
+            {
+              "Input": 5
+            },
+            {
+              "Input": 1
+            },
+            {
+              "Result": 0
+            },
+            {
+              "Result": 1
+            },
+            {
+              "Result": 2
+            }
+          ]
+        },
+        {
+          "package": "0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8",
+          "module": "market_v2",
+          "function": "stage_funding",
+          "type_arguments": [
+            "0x25afeacdd3b0e757ae40aa4b9852261003e1dffeeb37d2c4f2904bb809807ac9::usdt0::USDT0"
+          ],
+          "arguments": [
+            {
+              "Input": 6
+            },
+            {
+              "Result": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "digest": "A2sPHNGUzUjsjT3bBq8T7fpChCBgWKrT733vujeV2b6R",
+      "sha": "4389be78fe487913edacbdf74adc12f3371f64f46918d04f7f594eeda6efc056",
+      "sender": "0x25850069e350d35f5212a55f2018f13e9c4cfef20ede6010e27ff94b2a25539a",
+      "checkpoint": "202197037",
+      "status": "success",
+      "gas_net_raw": 2000000,
+      "balanceChanges": [
+        {
+          "owner": {
+            "AddressOwner": "0x7f3a56d6dbd113161b4ac9f09c3b43861c1903585b669e430ce6010742b4745a"
+          },
+          "coinType": "0x2::iota::IOTA",
+          "amount": "-2000000"
+        }
+      ],
+      "calls": [
+        {
+          "package": "0xe92eb206a2a10973e0f29a094d7264de3b80a866d860a85e6ad4927686f61bc8",
+          "module": "account",
+          "function": "set_values_in_orders",
+          "type_arguments": [
+            "0x25afeacdd3b0e757ae40aa4b9852261003e1dffeeb37d2c4f2904bb809807ac9::usdt0::USDT0"
+          ],
+          "arguments": [
+            {
+              "Input": 0
+            },
+            {
+              "Input": 1
+            },
+            {
+              "Input": 2
+            },
+            {
+              "Input": 3
+            },
+            {
+              "Input": 4
+            },
+            {
+              "Input": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "digest": "8SX4YniqWr4WQwxpBeDDdoLG52ugzJH7ByAR1ReZBHAp",
+      "sha": "5447b7759873c3dad2981335ce036410cbcda314e0102a0626ee6d205f08d912",
+      "sender": "0x7b4a34f6a011794f0ecbe5e5beb96102d3eef6122eb929b9f50a8d757bfbdd67",
+      "checkpoint": "202196874",
+      "status": "success",
+      "gas_net_raw": 1000000,
+      "balanceChanges": [],
+      "calls": [
+        {
+          "package": "0x1b33a3cf7eb5dde04ed7ae571db1763006811ff6b7bb35b3d1c780de153af9dd",
+          "module": "anchor",
+          "function": "borrow_assets",
+          "arguments": [
+            {
+              "Input": 0
+            }
+          ]
+        },
+        {
+          "package": "0x1b33a3cf7eb5dde04ed7ae571db1763006811ff6b7bb35b3d1c780de153af9dd",
+          "module": "assets_bag",
+          "function": "take_coin_balance",
+          "type_arguments": [
+            "0x2::iota::IOTA"
+          ],
+          "arguments": [
+            {
+              "NestedResult": [
+                0,
+                0
+              ]
+            },
+            {
+              "Input": 1
+            }
+          ]
+        },
+        {
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "from_balance",
+          "type_arguments": [
+            "0x2::iota::IOTA"
+          ],
+          "arguments": [
+            {
+              "Result": 2
+            }
+          ]
+        },
+        {
+          "package": "0x1b33a3cf7eb5dde04ed7ae571db1763006811ff6b7bb35b3d1c780de153af9dd",
+          "module": "anchor",
+          "function": "return_assets_from_borrow",
+          "arguments": [
+            {
+              "Input": 0
+            },
+            {
+              "NestedResult": [
+                0,
+                0
+              ]
+            },
+            {
+              "NestedResult": [
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "package": "0x1b33a3cf7eb5dde04ed7ae571db1763006811ff6b7bb35b3d1c780de153af9dd",
+          "module": "anchor",
+          "function": "transition",
+          "arguments": [
+            {
+              "Input": 0
+            },
+            {
+              "Input": 2
+            },
+            {
+              "Result": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scope": "3raw gas/status/calls/balanceChanges; no grossA/full-window detector proof"
+}

@@ -1,0 +1,13 @@
+{
+  "status": "LIMITED_RAW_GAS_CALL_LEDGER_ACCEPTED",
+  "source_sha": "1d427331ae4465c231a0156b2ec6bd5b0cf81d96",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "swap/function keyword insufficient actual DEX execution",
+    "net balanceChanges not gross asset A out/in",
+    "whole-window/PTB selection completeness not proven",
+    "whole-chain strict0 and reachable not accepted",
+    "no generalized detector import"
+  ]
+}

@@ -159,3 +159,7 @@ N015 T046 2026-10-10T23:01:51.765843+00:00：Kadena/Vaulta/IOTA/Neo high及Stack
 N015 T047 Stacks：medium恢复3raw SHA/status/sponsor/vault账本核实，vault净397171/102218/865594microSTX不证signer收益；生产gate无>=2DEX、noDEX赠款误判且verifier13vsRESULT8。严格普查/旧日化拒收，owner/净额/可达UNKNOWN，v2 high首次45min冻结修复。
 
 N015 T048 Neo：high3raw SHA/HALT/signers/fee与四字段NFT owner转移1raw核实，sender gross空；6生产函数测试及verify实际exit0。部分接受NFT/owner/fee样本；allowlist+事件非完整实际成交/总体证明，全链strict/日净/可达UNKNOWN，低成本待命研究建议。不第三轮审，ICP未触达medium45min接续。
+
+N015 T049 KADENA：8份原始HTTP SHA独立核实；3DoH返回Status3/NXDOMAIN；官方release/changelog缓存记录2025-11-15T23:26:15Z停块。无真实tx，3合成样本不计真实交易；6合成测试实跑OK。 有限接受原始可得性/字段证据，严格总体/日净/可达UNKNOWN，低成本待命研究建议；不合通用检测器。
+
+N015 T049 IOTA：三raw SHA/sender/status/净gas2000000/2000000/1000000与真实MoveCall/balanceChanges独立核实；verify实跑exit0。swap关键词筛选非实际成交证明，net balance非gross A出回；5864/100%完整覆盖与strict0不采。 有限接受原始可得性/字段证据，严格总体/日净/可达UNKNOWN，低成本待命研究建议；不合通用检测器。

@@ -1,0 +1,13 @@
+{
+  "chain": "KADENA",
+  "domain": "Kadena (KDA) Chainweb / Pact / Kaddex / eckoDEX",
+  "scope": "1-hour window census attempt; Kadena mainnet stopped 2025-11-15T23:26:15Z; final cut height 127147019",
+  "candidate_hashes_screened": 0,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "OFFICIAL_MAINNET_STOPPED_AND_APIS_OFFLINE (Kadena mainnet permanently ceased block production on 2025-11-15T23:26:15Z at final cut height 127147019; Kadena LLC ended operations on 2025-10-21; official bootstrap nodes and api.chainweb.com removed/NXDOMAIN; online sample denominator n=0 triggered DEGENERATE; strict cycle candidates count 0; empty detected set must not be extrapolated as network total 0; all accounting metrics UNKNOWN)",
+  "recommendation": "待一级裁决",
+  "sample_window": "2026-10-10T22:00:00Z - 2026-10-10T23:00:00Z (target 3600s; official blocks produced: 0)",
+  "verdict_status": "DEGENERATE",
+  "manifest_sha256": "685bd3c3c5231dbdb2ba01768cca442a092bdc5c509cda057997b0626058b3a1"
+}

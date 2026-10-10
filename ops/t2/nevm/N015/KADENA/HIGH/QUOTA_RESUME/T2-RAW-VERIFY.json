@@ -1,0 +1,73 @@
+{
+  "raw_http": [
+    {
+      "url": "https://kadena.io",
+      "http_status": 200,
+      "sha": "f56f9904acefd4157f4ff5c547ad5b505cffc42d6c4f5866e83bfb3bd29c2bba",
+      "bytes": 11546
+    },
+    {
+      "url": "https://api.github.com/repos/kadena-io/chainweb-node/releases/tags/2.32.0",
+      "http_status": 200,
+      "sha": "8b348e77466c34e878d5c419b6faca93500f01cef888d82d4cd934407373f4b7",
+      "bytes": 7414
+    },
+    {
+      "url": "https://api.github.com/repos/kadena-io/chainweb-node/contents/CHANGELOG.md?ref=d82d11d6",
+      "http_status": 200,
+      "sha": "eed8bcde5d52207103b3bb782047d90b6c6ed1b1111c6d0abcc3ec4ded495e82",
+      "bytes": 108111
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=api.chainweb.com&type=A",
+      "http_status": 200,
+      "sha": "dd0a43e1e67b55679df7949de5fa1eca9c6bbd4bb77a1ec962837cef40de431e",
+      "bytes": 363
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=explorer.chainweb.com&type=A",
+      "http_status": 200,
+      "sha": "adb9e3c84689233f6ac0f7634eaafa9ea8a1fda87e4873a9c231e47f6837e8ce",
+      "bytes": 263
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=us-e1.chainweb.com&type=A",
+      "http_status": 200,
+      "sha": "2636d0d5c332e6d020473dd0ea3894ff6d75aa6809e9e77d78ece6705378e60a",
+      "bytes": 260
+    },
+    {
+      "url": "https://balance.chainweb.com",
+      "http_status": 200,
+      "sha": "b0dfdd060a03d9cf75a4e6702ef6ecdf4135fdae0265e57b1cb313c5cd057758",
+      "bytes": 11033
+    },
+    {
+      "url": "https://wallet.ecko.finance",
+      "http_status": 200,
+      "sha": "55ab1ad6efd508a79b6a7c95f1897444986d63d696094a62de0ec734ffab6cf3",
+      "bytes": 1713
+    }
+  ],
+  "dns": [
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=api.chainweb.com&type=A",
+      "dns_status": 3,
+      "answer": []
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=explorer.chainweb.com&type=A",
+      "dns_status": 3,
+      "answer": []
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query?name=us-e1.chainweb.com&type=A",
+      "dns_status": 3,
+      "answer": []
+    }
+  ],
+  "source_changelog_stop_statement": "2025-11-15T23:26:15Z",
+  "manifest_sha": "685bd3c3c5231dbdb2ba01768cca442a092bdc5c509cda057997b0626058b3a1",
+  "real_tx_samples": 0,
+  "synthetic_samples_not_counted": 3
+}

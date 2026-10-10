@@ -1,0 +1,10 @@
+{
+  "domain": "IOTA Rebased (Move / PTB)",
+  "scope": "1-hour window full census of 5864 ProgrammableTransactions across 17922 checkpoints",
+  "candidate_hashes_screened": 5864,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "100% census of 5864 PTB transactions yielded 0 strict same-asset cycles (traffic dominated by Pyth oracle updates, derivative crank/stage funding, and bridge anchors; DEX swap calls count 0); failed tx count 0; strict set empty (DEGENERATE)",
+  "recommendation": "待一级裁决",
+  "sample_window": "2026-10-10T22:03:24Z - 2026-10-10T23:03:24Z (3600s, 17922 checkpoints, 5864 PTB txs)"
+}
