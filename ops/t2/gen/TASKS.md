@@ -227,3 +227,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:17:19Z | G024J | 044d87b2首验拒绝：Polygon7月陈旧快照冒当前窗/UNKNOWN闭环充0/Rootstock锚与覆盖混淆；13tests/128SHA/2父例通过；flash-high33613/33616守护33617+PTY38989，纯离线原00:01Z截止 |
 
 | 2026-10-10T23:17:53Z | G024L | Ghigh退出后补未测Ronin/Chiliz/Kaia，起agy medium33794，wrapper33788/guard33795+PTY35113；00:17Z截止；免费只读，snapshot freshness硬要求 |
+
+| 2026-10-10T23:26:58Z | G024J | 293e8cea有界验收收口：15tests/128ledger/128SHA/2父样例/独立raw候选同to复算；Polygon99天陈旧快照当前窗UNKNOWN，Kava16候选/16闭环UNKNOWN；Rootstock3559s锚仅，日志受限。路线净利G015证据待齐 |
