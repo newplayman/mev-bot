@@ -145,3 +145,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T14:51:28Z T-037通知硬规则生效：每次三级派发/重派同时挂shell until PID退出(30s检查)→t2-notify，记录executorPID/guardianPID或session/spec/log/UTC截止及实际启动证据；收到后15min内有界验收并notify一级，过截止无交付立即通知。不只依赖三级自notify、不模型监督。REPORT-T037。
 
 2026-10-10T19:41:53Z T-038/G022：agy gemini-3.8-flash-medium v2首档（失败0）；wt-gen-g022-tri3-replay/gen/g022-tri3-replay基线77ebbe77；wrapper63088/worker63089/PTY5528，guardian63124/PTY40725 until30s退出notify；启动19:41:21Z/截止20:41:21Z，60min；Alchemy STATE_RPC_URL仅source，250万CU累计硬闸/≤8rps/429停，先300非hookV2V3，不扩大。spec/log/dispatch gen/g022；收到15min内验收notify，REPORT-T038。
+
+2026-10-10T20:08:50Z T-039/G022夜间授权：按原spec自主推进，v2每档1次实质失败，累计CU2500000不重置、8rps/429停、首批300及原截止保留；每派挂PID守护，15min内验收notify；luna high再败停止等下一任一级。当前首档保持，不轮询/重复派发，REPORT-T039。
