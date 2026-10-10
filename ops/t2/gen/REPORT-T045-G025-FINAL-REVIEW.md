@@ -1,0 +1,16 @@
+[ESCALATE] T-045 G025 3822a1d2 第二轮最终验收未过；建议有界部分接受，等待一级裁决。
+- 工树整洁，source3822a1d2；33/33原responses SHA通过，pytest8passed in0.01s，报告34行合规。
+- 2父raw复算block/fee_wei与新JSON精确一致；gas1000倍/tx2块号问题已修；净利/设施成本UNKNOWN合理。
+- 19/19 unique txHashes与41条赎回日志selected集合一致；真实from7个，Top1 11/19=57.89%，旧14from修正。
+- 已补4区块timestamp原件：ETH16.72h、Arb7.01d；这是实际给定区间，不是原冻结7day点全等。
+- Silo/Synthetix已改NOT_TESTED、Euler NOT_SCANNED_REGISTER_UNKNOWN，旧429伪证已撤销。
+- 致命未修：Aave请求/常量topic为0xe413a321e86e6605b3a8632f00ff03e8be9677b28f02fb5e70c78279a11a6a66。
+- 官方IPool.sol事件为LiquidationCall(address,address,address,uint256,uint256,address,bool)。
+- 实际Keccak应0xe413a321e8681d831f4dbccbca790d2952b56f977908e45be37335533e005286，父命令已输出；错误topic空结果不能证明0清算。
+- 一手来源：https://raw.githubusercontent.com/aave/aave-v3-core/master/contracts/interfaces/IPool.sol (event lines163+)。
+- Maker Kick/Take topics父按官方event重算一致，但clip.kick为external auth，报告无需许可Kick角色须区分实际keeper入口/权限，不能只取event。
+- Maker来源：https://raw.githubusercontent.com/makerdao/dss/master/src/clip.sol (kick lines211+)，未核部署版本/外部入口不作权限放行。
+- 建议一级裁决：接受33raw/窗口诊断/19from/2gas/纯利息纠错/G015待命；Aave事件数改UNKNOWN并保留错误过滤证据，其余部署/资金门槛未证改UNKNOWN。
+- 修订源未合入；无第三轮/新RPC/新执行器。v2 high第2失败已记，但独立复审上限2约束转一级裁决后续范围/是否再派luna。
+- 父证据gen/g025/parent-review2/evidence.json；net/成本/覆盖比UNKNOWN，全部低成本待命待证，非完整8协议7day清算普查。
+- G023已升high90814；G02270736/G02483927继续，至少3在跑，既有守护与原截止保持，结束本轮。

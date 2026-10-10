@@ -160,3 +160,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:06:48Z T-043/G025：fcc68a63首验拒绝（12rawSHA/2tests过但7day无block时间证据、gas报告1000倍、tx2block错、14from/Top1硬写、429无raw），实质失败1→v2 agy flash-high84965/84966/PTY87391，guardian85040/81574 until30s已挂，原21:44:19Z截止；优先离线修，最多200免费核验不Alchemy/key2，spec/log gen/g025/REPAIR_HIGH_SPEC_CN.md/high-agy.log，下一第2最终复审。当前G022/G023/G024/G0254运行，REPORT-T043。
 
 2026-10-10T21:18:12Z T-044/G023首档实际失败1：rc0但无commit/代码/report/data，stdout后台Task40搜索并终止，证据gen/g023/parent-review1；v2升agy flash-high90814/90815/PTY22415，guardian90884/46649直到退出notify，原21:44:05Z截止，同WT同步离线basis统计不无界搜索、不RPC。spec/log gen/g023/REPAIR_HIGH_SPEC_CN.md/high-agy.log，下次第2最终独立验收。当前G022/G024/G0233运行，G025high退出待验；REPORT-T044。
+
+2026-10-10T21:20:11Z T-045/G0253822a1d2第二最终父验未过：33SHA/8tests/19from/2gas抽测通过但Aave伪topic≠官方Keccak导致空结果无效；clip.kick auth与keeper入口未区分，部分roles缺一手。high真实失败2，按独立复审上限2升级一级裁决有界接受+UNKNOWN或另授权luna范围，不自第3审/重派/RPC、不合入。gen/g025/parent-review2/evidence.json，REPORT-T045。G022/G023/G0243运行。
