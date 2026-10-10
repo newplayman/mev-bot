@@ -1,0 +1,19 @@
+{
+  "start_utc": "2026-10-10T15:04:35.904820+00:00",
+  "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+  "task": "R044B",
+  "model": "gemini-3.8-flash-high",
+  "stage": 2,
+  "attempt": 1,
+  "failures": 1,
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b",
+  "prior_failure": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T15:11:15.197740+00:00",
+    "kind": "unusable_delivery_plan_only",
+    "evidence": "B-agy-flash-medium.log; no scripts/tests/READY/new commit"
+  },
+  "worker_pid": 14590,
+  "wrapper_pid": 14588,
+  "independent_guard_pid": 14591
+}

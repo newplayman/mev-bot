@@ -1,0 +1,100 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+我正在查找现有相关物料与证据目录（如 R038/R041/R042），稍后汇报结果。
+我已完成对 R044 任务要求、代码库基础、A 树数据合约接口及历史证据链（R038/R041/R042 及 ops/tri3 普查）的前期调研。现恪守结构化流程与反造假三原则，向您提请审核**R044-B 事后对照分析实现与预注册口径实施方案**。
+
+---
+
+# Implementation Plan: R044-B 事后对照分析与预注册口径准备
+
+## 1. 核心定位与反造假三原则执行标准
+1. **准备期与研究结果严格隔离**：当前 2h 影子长跑尚未由根启动，本阶段属于**离线准备（Preparation）**。`summary.json` 及报告中所有未采集样本的指标显式置为 `PENDING`，严禁虚构数值或预写零值成功。
+2. **反造假原则 1（无写死结论句）**：所有判定和总结文本由可测变量与状态码（如 `TP`, `FP`, `FN`, `UNKNOWN`, `DEGENERATE`, `PENDING`）动态装配，明确声明结论为负（如 0 正收益、漏报率高）属完全预期事实。
+3. **反造假原则 2（禁止形容词替代计算）**：所有比较紧跟确切数值差（如 `lag_blocks = 1`, `delta_usd = -0.15 USD`），无法折算处显式标明原因（如 `REASON_MISSING_GAS_OR_TOKEN_PRICE`）。
+4. **反造假原则 3（判据退化自动识别）**：样本量 $n < 5$ 或分母趋近于 0 时，指标标定为 `DEGENERATE`，自动排除出总判决池。
+
+---
+
+## 2. 核心架构设计
+
+### 模块一：输入与数据合约 (`R044-DATA-CONTRACT.json`)
+规范化 A 树影子运行输出接口与 B 树对照分析的消费合约：
+- **A 产物输入**：
+  - `decisions.jsonl`：两腿套利日志（`block`, `logIndex`, `recv_ns`, `signals` 含 `ShadowOrder`）。
+  - `tri_decisions.jsonl`：三腿套利日志（`block`, `cycle`, `best_in`, `legs_out`, `gross_raw`, `net_usd`, `state_complete`）。
+  - `metrics.json`：运行期统计。
+- **B 输出交付结构**：外置盘 `OUT_DIR=/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R044/B/`
+  - `decisions_normalized.jsonl` & `.csv`：规范化逐 decision 表。
+  - `reverse_census.jsonl` & `.csv`：universe 范围内反向普查独立对手套利记录。
+  - `groundtruth_matches.jsonl` & `.csv`：逐笔决策与链上事实匹配归因明细。
+  - `summary.json`：汇总统计（长跑前全填 `PENDING`）。
+  - `input_sha256.json`：输入源 SHA256 审计清单。
+  - repo 内索引：`ops/t2/liq/T001/R044B-EVIDENCE/r044-summary-index.json`。
+
+### 模块二：两腿与三腿决策规范化与去重 (`r044_match_analysis.py`)
+1. **环路闭合与身份标准化**：
+   - 两腿：`[tokenA -> pool1 -> tokenB -> pool2 -> tokenA]`，记录 `pool_cheap` 与 `pool_expensive`（V4 识别 `manager + poolId`，V3 识别 pool 合约地址）。
+   - 三腿：`cycle.tokens = [T0, T1, T2, T0]`，`cycle.pools = [P0, P1, P2]`，验证首尾代币相同，记录方向向量 `zero_for_one`。
+2. **块内与跨源去重**：按 `(block, normalized_cycle_signature, direction)` 唯一性去重，标记重复记录。
+3. **因果与时钟字段**：记录 `trigger_block N`、`detect_mono_ns`、`detect_utc`、`feed_arrival: UNKNOWN`（本轮默认未连真实 feed）、`estimated_net_usd`、`gas_estimate`、`state_block`。
+
+### 模块三：Ground Truth 与反向普查（Reverse Census）
+1. **链上事实采集覆盖**：分析 $N..N+3$ 区块的 `TransactionReceipt` 与 `Swap` 事件日志。
+2. **闭环真套利判据**：
+   - 必须在同一笔交易内形成闭合代币转移流（从输入代币始，最终返回净增加的原代币）；
+   - 区分普通路由用户的单一 Swap 或多跳单向 Swap 与对手闭环套利；
+   - 净利润计算：严格计算最终余额变化扣除实际消耗 Gas（`effectiveGasPrice * gasUsed`）与已知税费；缺价格或闪电贷成本标 `UNKNOWN`，不按 0 记。
+3. **同 Universe 反向普查**：
+   - 仅从 Watchlist 覆盖的池集合及同时窗独立普查链上所有 Swap；
+   - 排除 Hooked V4 / 缺状态 / 未遍历池（标为 `OUT_OF_SCOPE`），避免将受限候选集虚假放大为漏报分母。
+
+### 模块四：预注册预定义（Precision / Recall / Bounds）
+- **TP (True Positive)**：决策净利 > 0，且链上事实证实该套利可行或被成功抢跑。
+- **FP (False Positive)**：决策净利 > 0，但状态重放证实由于状态已失效、滑点过大或成本不足而不可行。未证实者标记为 `UNKNOWN`，不直接判为 FP。
+- **FN (False Negative)**：Universe 范围内对手已成功执行闭环套利，但我方无同环路决策。
+- **N+1 因果重放与净利上下界**：
+  - 上界：名义报价净利（理论无滑点）。
+  - 下界：基于已证实链上对手实际获得净利（或考虑最劣滑点与 Gas 上限）。
+- **年化/天外推警告**：严格标注为 `EXTRAPOLATED_NON_GUARANTEED_HYPOTHETICAL`，小样本标 `DEGENERATE`。
+
+### 模块五：安全采集器与统一 Gate 合同
+- `tools/r044_independent_collector.py`：仅连接 A 统一安全 Gate（HTTP/WS 代理），禁止直连 public RPC。
+- 实施滚动 1 秒 $\le 9$ rps 严格限速；遇到 HTTP 429 或 JSON quota 错误立即创建本地硬停止锁存标记，退出并上报。
+
+---
+
+# Task List: 具体任务分解
+
+- [ ] **Task 1: 制定数据合同与 Schema 定义**
+  - 创建 `R044-DATA-CONTRACT.json`
+  - 编写输入输出 JSON Schema（逐决策 normalized schema、reverse census schema、summary schema）
+- [ ] **Task 2: 实现核心对照分析引擎 `tools/r044_match_analysis.py`**
+  - 实现两腿与三腿闭环解析、归一化、去重
+  - 实现链上 Ground Truth 环路判定与 net 利润核算
+  - 实现 TP/FP/FN/Precision/Recall 预注册算子与 `DEGENERATE` 判定
+  - 实现可达净利上下界计算与外推说明
+  - 预设未采集模式（输出全量 `PENDING` 结构）
+- [ ] **Task 3: 实现安全只读 RPC 采集脚本 `tools/r044_independent_collector.py`**
+  - 接入 Gate，滚动 1 秒 $\le 9$ rps 令牌桶
+  - 429 / quota 错误锁存熔断
+  - 支持从历史归档与本地 fixture 离线重放
+- [ ] **Task 4: 构建完备测试套件 `tests/test_r044_match_analysis.py`**
+  - 测试用例：同池非环路不匹配
+  - 测试用例：三腿方向与代币闭合检验
+  - 测试用例：Hooked V4 poolId 识别与 OUT_OF_SCOPE 隔离
+  - 测试用例：重复决策去重（同 block 同 cycle）
+  - 测试用例：未观察池不算 FP/FN
+  - 测试用例：费用未知与 stale 状态处理
+  - 测试用例：N+1 因果时序与可达净利上下界
+  - 测试用例：DEGENERATE 边界判定与 PENDING 生成
+- [ ] **Task 5: 交付冻结包与就绪文件**
+  - 创建 `READY.json` 与 `RUN_PLAN.json`（供根在 2h 长跑结束后一键执行）
+  - 整理输入文件 SHA256 审计清单
+  - 生成 `ops/t2/liq/T001/R044B-EVIDENCE/` 索引
+- [ ] **Task 6: 编写首行 [DONE] 的中文报告并提交**
+  - 运行并通过所有测试，记录原始输出与 SHA
+  - 生成首行包含 `[DONE]` 的中文报告，明确说明“B 准备完成但尚无研究结果”
+  - 仅提交当前分支属于 B 路径的文件
+
+---
+
+请您审核该方案与任务分解。如无异议，我将立即进入 Task 1 开始执行。
