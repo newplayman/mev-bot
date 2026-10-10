@@ -1,0 +1,15 @@
+{
+  "task": "R045d",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045d",
+  "base_commit": "ec73b3a1bc364a2e0a0a39cd01a1de7c485fbad1",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-10T21:22:11.357699+00:00",
+  "deadline_utc": "2026-10-10T22:07:11.357699+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045d/ops/t2/liq/T001/R045d-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045d",
+  "alias": "NONE_OFFLINE_ONLY",
+  "same_tier_spec_correction": "restore mandatory verbatim anti-fraud clauses; neutral, original deadline unchanged",
+  "worker_pid": 95029,
+  "wrapper_pid": 95028,
+  "independent_guard_pid": 95030
+}

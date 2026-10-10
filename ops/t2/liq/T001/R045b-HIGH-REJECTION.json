@@ -1,0 +1,42 @@
+{
+  "commit": "eaad398899ef4612e6d292f1ef68d4bc10a671a1",
+  "root_tests": "8 PASS",
+  "unknown_net_full_coverage_fake_verdict": [
+    "ABANDON (\u653e\u5f03)",
+    "Full coverage (100.00%) proved zero positive net profit or negative yield."
+  ],
+  "benchmark_actual": {
+    "protocol_id": "morpho_blue",
+    "name": "Morpho Blue",
+    "category": "Lending",
+    "type": "Singleton Lending Protocol",
+    "primary_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+    "role": "BENCHMARK_REFERENCE",
+    "deployed_status": "CONFIRMED_DEPLOYED",
+    "deployed_reason": "Verified by official Morpho documentation and on-chain singleton registry.",
+    "official_source_tier": "OFFICIAL_PRIMARY",
+    "official_chain_confirmed": true,
+    "events_7d": 27,
+    "liquidators_count": 10,
+    "active_debt_usd": "UNKNOWN (lack of frozen live debt response; not hardcoded)",
+    "min_capital_required_usd": 0.0,
+    "net_cashflow_minus_gas_usd": {
+      "sample_count": 24,
+      "total_profit_usdg": 4056.8,
+      "median_profit_usdg": 6.49,
+      "min_profit_usdg": -0.08,
+      "max_profit_usdg": 1119.59
+    },
+    "data_coverage_pct": 100.0,
+    "coverage_status": "FULL_OFFLINE_VERIFIED",
+    "degen_flag": false
+  },
+  "blocking": [
+    "UNKNOWN net with100% coverage yields ABANDON",
+    "Morpho FULL_OFFLINE_VERIFIED100% and zero capital still unsupported",
+    "window/timestamps/100block limitation hardcoded no frozen evidence",
+    "report window head85296332 differs JSON85298663; firstline lacks status; completeness unsupported",
+    "unfrozen protocol source snippets no SHA provenance"
+  ],
+  "benchmark_aggregate_numeric_check": "27 events/10 liquidators/median6.49/max1119.59 match JSON, do not claim these aggregates mismatched"
+}
