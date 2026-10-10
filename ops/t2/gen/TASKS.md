@@ -215,3 +215,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:53:47Z T073 F收尾也退出待验，G/H在跑，为≥3补I(Moonbeam/Moonriver/Metis)27295 guardian27397 PTY68522/13166 deadline23:53:18Z。基线7892c4e5，先旧范围去重；免费每链50候选/20块，4500/链1500链1rps，candidate同to真status，missingUNKNOWN，全task429停；绝对外置gen/g024i，M模块只调用不第三审。模型阶梯一次quotafail才自动切档，真实PID/证据记launch/dispatch。G/H/I实3wrapper运行。
 
 | 2026-10-10T23:01:28Z | G024I | 05632f59首验有界诊断接受；12tests/114ledger/112bodySHA/184fileSHA/2父例；闭环净利G015证据待齐，收口 |
+
+| 2026-10-10T23:01:54Z | G024J | 起agy flash-medium，wrapper28758守护[29158, 28880]，deadline2026-10-11T00:01:31.736917+00:00；未覆盖zkEVM/Kava/Rootstock公共诊断，免费只读；各档证据见gen/g024j/launch.json |
