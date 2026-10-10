@@ -220,3 +220,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:38:44.494508+00:00 | N015-KOINOS有限raw验收 | 原agy flash-medium；二级3raw/独立全缓存统计/实际7tests | sourceb1b26bd7 | LIMITED_RAW_BLOCK_PAYER_RESOURCE_ACCEPTED | 1200block/8receipt/RC667219631/实际3482.09s；payer非owner，常量success与gas0不采，全链经济UNKNOWN |
 | 2026-10-10T23:38:44.494508+00:00 | N015-HEDERA未触达接续 | agy flash-medium首档45min | nevm/n015-hedera | RUNNING截止2026-10-11T00:21:47.763172+00:00 | 用户广覆盖授权；HTS/consensus/mirror不同模型，免费只读；实际executor39207，watcher39205 |
+
+| 2026-10-10T23:40:54.471150+00:00 | N015-ZILLIQA medium失败→high | agy flash-medium rc3 → flash-high一次45min | nevm/n015-zilliqa | RUNNING截止2026-10-11T00:25:32.541462+00:00 | grpc远端连接关闭，非配额；无RESULT/DELIVERY；34缓存/3raw SHA已核，partial固定延迟断言与实际冲突；T2-MEDIUM-FAIL.json |

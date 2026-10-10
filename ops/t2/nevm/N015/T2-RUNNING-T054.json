@@ -1,0 +1,116 @@
+{
+  "checked_utc": "2026-10-10T23:40:54.471150+00:00",
+  "active_executors": 5,
+  "tasks": [
+    {
+      "task": "WAVES",
+      "start": {
+        "utc": "2026-10-10T23:15:06.542593+00:00",
+        "deadline_utc": "2026-10-11T00:00:06.542593+00:00",
+        "executor_pid": 32730,
+        "process_group": 32730,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-waves"
+      },
+      "dispatch": {
+        "utc": "2026-10-10T23:15:06.522714+00:00",
+        "runner_pid": 32725,
+        "watcher_pid": 32726
+      },
+      "ended": false,
+      "alive": {
+        "executor": true,
+        "runner": true,
+        "watcher": true
+      }
+    },
+    {
+      "task": "RADIX",
+      "start": {
+        "utc": "2026-10-10T23:25:17.714345+00:00",
+        "deadline_utc": "2026-10-11T00:10:17.714345+00:00",
+        "executor_pid": 35353,
+        "process_group": 35353,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-radix"
+      },
+      "dispatch": {
+        "utc": "2026-10-10T23:25:17.692451+00:00",
+        "runner_pid": 35348,
+        "watcher_pid": 35349
+      },
+      "ended": false,
+      "alive": {
+        "executor": true,
+        "runner": true,
+        "watcher": true
+      }
+    },
+    {
+      "task": "MINA",
+      "start": {
+        "utc": "2026-10-10T23:28:40.239647+00:00",
+        "deadline_utc": "2026-10-11T00:13:40.239647+00:00",
+        "executor_pid": 36779,
+        "process_group": 36779,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-mina"
+      },
+      "dispatch": {
+        "utc": "2026-10-10T23:28:40.216549+00:00",
+        "runner_pid": 36776,
+        "watcher_pid": 36777
+      },
+      "ended": false,
+      "alive": {
+        "executor": true,
+        "runner": true,
+        "watcher": true
+      }
+    },
+    {
+      "task": "HEDERA",
+      "start": {
+        "utc": "2026-10-10T23:36:47.763172+00:00",
+        "deadline_utc": "2026-10-11T00:21:47.763172+00:00",
+        "executor_pid": 39207,
+        "process_group": 39207,
+        "model": "gemini-3.8-flash-medium",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hedera"
+      },
+      "dispatch": {
+        "utc": "2026-10-10T23:36:47.740460+00:00",
+        "runner_pid": 39204,
+        "watcher_pid": 39205
+      },
+      "ended": false,
+      "alive": {
+        "executor": true,
+        "runner": true,
+        "watcher": true
+      }
+    },
+    {
+      "task": "ZILLIQA/HIGH",
+      "start": {
+        "utc": "2026-10-10T23:40:32.541462+00:00",
+        "deadline_utc": "2026-10-11T00:25:32.541462+00:00",
+        "executor_pid": 39981,
+        "process_group": 39981,
+        "model": "gemini-3.8-flash-high",
+        "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-zilliqa"
+      },
+      "dispatch": {
+        "utc": "2026-10-10T23:40:32.520885+00:00",
+        "runner_pid": 39978,
+        "watcher_pid": 39979
+      },
+      "ended": false,
+      "alive": {
+        "executor": true,
+        "runner": true,
+        "watcher": true
+      }
+    }
+  ]
+}

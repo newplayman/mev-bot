@@ -69,3 +69,5 @@
 | 2026-10-10T23:29:13.176791+00:00 | t2-nevm | [DONE] T052 Stacks luna冻结raw/截断/owner缺口有限验收，实际6tests，全链UNKNOWN；Mina medium实派，5实际运行 | REPORT-T052.md |
 
 | 2026-10-10T23:38:44.494508+00:00 | NEVM T053 | [DONE] Koinos原始资源账本有限接受，全链经济UNKNOWN；Hedera medium实派，当前4个执行器在跑，watcher接续 | REPORT-T053.md |
+
+| 2026-10-10T23:40:54.471150+00:00 | NEVM T054 | [BLOCKED] Zilliqa medium rc3无交付，high已实派；原始3响应核实，全链经济UNKNOWN，当前5实际执行器 | REPORT-T054.md |

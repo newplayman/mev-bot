@@ -1,0 +1,92 @@
+{
+  "status": "NO_DELIVERY_REMOTE_CONNECTION_FAILURE",
+  "ended": {
+    "utc": "2026-10-10T23:38:29.895836+00:00",
+    "rc": 3,
+    "result_present": false,
+    "delivery_present": false
+  },
+  "source_sha": "97bfa1496f0bb6cd8c355c9861aba82a279d9db0",
+  "cache_files": 34,
+  "cache_bytes": 16485,
+  "raw3": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ZILLIQA/20261010T231643Z/eth_chainId_chain_id_24b2f5668d6b.json",
+      "sha256": "24b2f5668d6ba042437dea6574df511c9f6be4ad04f4da81cd6fb3e0564619f5",
+      "bytes": 51,
+      "method": "eth_chainId",
+      "http_status": 200,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "chain_id",
+        "result": "0x8001"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ZILLIQA/20261010T231643Z/GetTxBlock_blk_37835085_58863ca3dad1.json",
+      "sha256": "58863ca3dad1962df320d7093fe47863924ca65f1ec3252f00947c0b90eb1510",
+      "bytes": 835,
+      "method": "GetTxBlock",
+      "http_status": 200,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "blk_37835085",
+        "result": {
+          "header": {
+            "Version": 1,
+            "GasLimit": "200000",
+            "GasUsed": "0",
+            "Rewards": "0",
+            "TxnFees": "0",
+            "PrevBlockHash": "ceda0daf80cd97e2406c56d982ccf8ae95b908fdb9e2408febbf4a4e7c7e4c5d",
+            "BlockNum": "37835085",
+            "Timestamp": "1791674705241296",
+            "MbInfoHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "StateRootHash": "2738629eaf695063d81200f5ce3a021372c127e58de9984e0baa2c1a292fc775",
+            "StateDeltaHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "NumTxns": 0,
+            "NumPages": 0,
+            "NumMicroBlocks": 0,
+            "DSBlockNum": "378351"
+          },
+          "body": {
+            "HeaderSign": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "BlockHash": "55b51db8a53cc7e20c0042bf25f330289c056a398f08dc5f61bd74505faf7c0b",
+            "MicroBlockInfos": []
+          }
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ZILLIQA/20261010T231643Z/GetBlockchainInfo_bc_info_e460c2fd6ef1.json",
+      "sha256": "e460c2fd6ef1f37d0c434a1382f4a6a91f17ef7ccbaf4c4b25ca777d1e9be187",
+      "bytes": 354,
+      "method": "GetBlockchainInfo",
+      "http_status": 200,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "bc_info",
+        "result": {
+          "NumPeers": 81,
+          "NumTxBlocks": "37835085",
+          "NumDSBlocks": "378351",
+          "NumTransactions": "0",
+          "TransactionRate": 0.0,
+          "TxBlockRate": 0.5747859451387343,
+          "DSBlockRate": 0.0057478594513873426,
+          "CurrentMiniEpoch": "37835085",
+          "CurrentDSEpoch": "378351",
+          "NumTxnsDSEpoch": "1",
+          "NumTxnsTxEpoch": "0",
+          "ShardingStructure": {
+            "NumPeers": [
+              81
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "failure": "rc3 grpc remote end closed; no RESULT/DELIVERY; partial script literal latency/density claims rejected",
+  "economic_fields": "UNKNOWN"
+}
