@@ -10,4 +10,4 @@
 - high wrapper29815/worker29816/worker守护29817；整体shell守护PTY34440，wrapperPTY63955。
 - 原截止23:52:05Z不延长；纯离线不RPC，保留原件，修订输出规范外置gen/g024g/repair-offline。
 - spec/high-launch/high-dispatch/父evidence在外置gen/g024g；最终仅一验，部分已证可自行接受，无第三审M。
-- 收尾H/J/Ghigh进程核实，派完结束本轮，不模型等待。
+- 收尾ps仅J28758/Ghigh29815在跑；H已退出待验，T077补K。此前三路表述更正，不模型等待。
