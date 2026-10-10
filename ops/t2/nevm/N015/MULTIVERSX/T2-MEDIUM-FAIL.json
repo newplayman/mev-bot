@@ -1,0 +1,23 @@
+{
+  "status": "FAIL",
+  "source_sha": "83a364e6078df471f1d063b1cb2bb9ef628e9942",
+  "raw3_fields_batch_identity_sha": "PASS",
+  "original_self_test_exit": 0,
+  "failure_evidence": [
+    "verifier checks intermediate balances on receiver contract instead of signer/beneficiary: negative signer B inventory ignored",
+    "collector dust includes asset A profit at contract, unlike verifier excludes A; detector and verifier disagree",
+    "background100 random indices not downloaded: sampling coverage claim unsupported",
+    "main/results/event function counts not deduplicated or grounded in distinct executed swaps; no SCR completeness proof",
+    "tip0 unsupported; all SC failures not necessarily same arb actor fees"
+  ],
+  "synthetic_counterexample": {
+    "explicit_synthetic": true,
+    "A_out": 100,
+    "A_in": 110,
+    "signer_B_out": 2000001,
+    "verifier_strict": true,
+    "expected_strict": false
+  },
+  "overall_strict_count": "UNKNOWN; prior0/921 rejected",
+  "next_tier": "agy flash-high once"
+}

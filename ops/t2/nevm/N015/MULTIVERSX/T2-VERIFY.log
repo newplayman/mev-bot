@@ -1,0 +1,3 @@
+n015_multiversx_verify.py --self-test exit0; insufficient owner/dust/SCR proof
+Independent three tx hash/sender/status/fee/shards/SHA and exact original HTTP batch identity PASS
+Explicit synthetic A out100/in110 with signer B out2000001: verifier accepts; false positive reproduced

@@ -119,3 +119,5 @@ N015 TRON/TON/Aptos high最新验收：均不可作为严格普查。TRON入选�
 | Hydration / Cardano / MultiversX | 三个未触达生态flash-medium首档实跑 | UNKNOWN，待交付验收 | 第二批广覆盖45min |
 
 N015 Algorand T032：medium原始三tx局部证据/SHA已核；严格普查因ASA利润+ALGO手续费误拒、无A gross出入、理论53round覆盖不成立拒收。候选/日净额/可达/覆盖比UNKNOWN，旧0不合入。flash-high45min接续；分类待证（免费观察具备条件，待一级）。
+
+N015 MultiversX T033：三tx真实对象与HTTP批次一致/hash/owner/status/费用/shard/SHA已核；严格普查因owner库存误判、collector/verify不一致、实际DEX/SCR完整性未证、背景100未采拒收。旧strict0/921及tip0不合入；候选/日净额/可达/覆盖比UNKNOWN，high45min优先离线修复，分类待证。

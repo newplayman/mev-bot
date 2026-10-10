@@ -132,3 +132,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T21:30:02.375671+00:00 | N015-COSMOS medium拒收升级 | medium FAIL→agy flash-high一次 | nevm/n015-cosmos | HIGH_RUNNING | 只存meta未存RPC响应；借还/利润未断言，Injective字面量0；T2-MEDIUM-FAIL.json；补原始证据45min |
 
 | 2026-10-10T21:37:01.506185+00:00 | N015-Algorand验收升级 | agy flash-medium FAIL→flash-high一次 | nevm/n015-algorand sourceb0b1d367 | HIGH_RUNNING截止2026-10-10T22:21:32.342212+00:00 | 3raw字段/SHA已核；native fee混闭环判据、无gross出入/实际DEX/真实抽样覆盖；T2-MEDIUM-FAIL.json |
+
+| 2026-10-10T21:42:35.112952+00:00 | N015-MultiversX验收升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-multiversx source83a364e6 | HIGH_RUNNING截止2026-10-10T22:27:08.439581+00:00 | receiver dust替代owner误判复现；collector/verify不一致、100背景未采；3raw batch身份已核；T2-MEDIUM-FAIL.json |

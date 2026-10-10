@@ -1,0 +1,7 @@
+{
+  "chain": "MULTIVERSX",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-multiversx",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high",
+  "result_path": "ops/t2/nevm/N015/MULTIVERSX/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/MULTIVERSX/DELIVERY_CN.md"
+}

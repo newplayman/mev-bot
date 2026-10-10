@@ -1,0 +1,61 @@
+{
+  "utc": "2026-10-10T21:42:35.112952+00:00",
+  "running_count": 4,
+  "executors": [
+    {
+      "chain": "MULTIVERSX/HIGH",
+      "utc": "2026-10-10T21:42:08.439581+00:00",
+      "deadline_utc": "2026-10-10T22:27:08.439581+00:00",
+      "executor_pid": 7094,
+      "process_group": 7094,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-multiversx",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "ALGORAND/HIGH",
+      "utc": "2026-10-10T21:36:32.342212+00:00",
+      "deadline_utc": "2026-10-10T22:21:32.342212+00:00",
+      "executor_pid": 5419,
+      "process_group": 5419,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-algorand",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "COSMOS/HIGH",
+      "utc": "2026-10-10T21:29:26.828131+00:00",
+      "deadline_utc": "2026-10-10T22:14:26.828131+00:00",
+      "executor_pid": 2541,
+      "process_group": 2541,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos",
+      "alive": false,
+      "ended": true
+    },
+    {
+      "chain": "HYDRATION",
+      "utc": "2026-10-10T21:26:13.340311+00:00",
+      "deadline_utc": "2026-10-10T22:11:13.340311+00:00",
+      "executor_pid": 98787,
+      "process_group": 98787,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hydration",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "CARDANO",
+      "utc": "2026-10-10T21:26:13.897956+00:00",
+      "deadline_utc": "2026-10-10T22:11:13.897956+00:00",
+      "executor_pid": 98805,
+      "process_group": 98805,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cardano",
+      "alive": true,
+      "ended": false
+    }
+  ]
+}
