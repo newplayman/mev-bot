@@ -1,0 +1,88 @@
+{
+  "task": "N015-ZILLIQA",
+  "generated_utc": "2026-10-10T23:16:43+00:00",
+  "chain": {
+    "name": "Zilliqa Mainnet",
+    "network_id": "1",
+    "evm_chain_id": 32769,
+    "evm_chain_id_hex": "0x8001",
+    "protocol_architecture": "Scilla / EVM Dual Execution Layers (Zilliqa 2.0 compatible)",
+    "official_source_urls": [
+      "https://dev.zilliqa.com/zilliqa2/endpoints/",
+      "https://dev.zilliqa.com/zilliqa2/changes/"
+    ],
+    "official_explorers": [
+      "http://zilliqa.blockscout.com",
+      "https://otterscan.zilliqa.com",
+      "https://viewblock.io/zilliqa?network=mainnet"
+    ]
+  },
+  "rpc_probe": {
+    "endpoint": "https://api.zilliqa.com",
+    "auth_required": false,
+    "total_cached_files": 34,
+    "total_cached_bytes": 16485,
+    "latency_ms_measured": {
+      "min": 836.82,
+      "max": 2047.37,
+      "mean": 1382.6,
+      "median": 1041.55,
+      "samples_count": 17
+    },
+    "verified_raw3": {
+      "eth_chainId_chain_id_24b2f5668d6b.json": {
+        "sha256": "24b2f5668d6ba042437dea6574df511c9f6be4ad04f4da81cd6fb3e0564619f5",
+        "latency_ms": 1928.54
+      },
+      "GetTxBlock_blk_37835085_58863ca3dad1.json": {
+        "sha256": "58863ca3dad1962df320d7093fe47863924ca65f1ec3252f00947c0b90eb1510",
+        "latency_ms": 956.84
+      },
+      "GetBlockchainInfo_bc_info_e460c2fd6ef1.json": {
+        "sha256": "e460c2fd6ef1f37d0c434a1382f4a6a91f17ef7ccbaf4c4b25ca777d1e9be187",
+        "latency_ms": 884.37
+      }
+    }
+  },
+  "observation_window": {
+    "start_block": 37831802,
+    "end_block": 37835085,
+    "block_span": 3283,
+    "start_utc": "2026-10-10T22:25:09.409823+00:00",
+    "end_utc": "2026-10-10T23:25:05.241296+00:00",
+    "duration_seconds": 3595.83,
+    "sampled_blocks_count": 12,
+    "sample_rate": 0.003654
+  },
+  "sample_evaluation": {
+    "observed_transactions_n": 0,
+    "is_insufficient_sample": true,
+    "sample_insufficiency_statement": "实数不足声明：在当前冻结窗口 [37831802, 37835085] 内抽样的 12 个区块中，实测交易数 n = 0 < 3（NumTxns 均为 0）；有效 DEX 成交证明数 = 0；判据退化标为 DEGENERATE，排除出正向套利总裁决。RPC 抽样空块不外推全网为零，保留 raw-only + UNKNOWN。",
+    "dex_trade_proofs_count": 0,
+    "dex_trade_proofs_required": 2,
+    "strict_cycle_count": 0,
+    "accounting": {
+      "gross_profit_usd": "UNKNOWN",
+      "gas_native_fee_zil": "UNKNOWN",
+      "actor_failed_fees_zil": "UNKNOWN",
+      "miner_tip_usd": "UNKNOWN",
+      "pricing_source_utc": "无法折算，原因是当前冻结窗口内未检出价格喂价载荷，且无有效交易记录"
+    },
+    "criterion_degeneracy": {
+      "is_degenerate": true,
+      "denominator_state": "sampled_blocks_with_tx=0/12",
+      "status": "DEGENERATE",
+      "exclusion_rule": "DEGENERATE criterion excluded from positive arbitrage adjudication; empty sample does not imply whole network zero."
+    }
+  },
+  "annualized_projections": {
+    "attainable_net_usd_day": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN",
+    "facility_cost_usd_month": "公共只读API免费(0 USD)；自建节点/专用网络设施成本未知",
+    "calculation_note": "无法计算日化净利与覆盖比，原因是实际套利净额为 UNKNOWN 且严格循环样本数为 0 (DEGENERATE)"
+  },
+  "research_recommendation": {
+    "tier": "STANDBY",
+    "rationale": "实测公开 RPC 具备只读响应能力（测得中位延迟 1041.55ms），但冻结窗口抽样内交易样本数 n = 0 < 3，DEX 证明数 0 < 2，判据处于 DEGENERATE 状态。无套利证据支持推进，亦不因零收益关闭，建议保持低成本待命（STANDBY）观察。"
+  }
+}

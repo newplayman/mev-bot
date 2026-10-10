@@ -181,3 +181,5 @@ N015 T054 Zilliqa：medium rc3远端连接关闭，无RESULT/DELIVERY；34缓存
 N015 T055 Radix：medium sourcef32afdb1三原始回执SHA/fee/status/manifest核实，原4tests实跑通过。但foreign提款owner反例仍strictTrue，旧strict8/gross415.25/net398.14XRD拒收，payer不证signer、非XRD利润不能记负gas完整净亏；全链strict/日净/可达UNKNOWN，分类待核。按v2 high一次45min冻结离线修复。
 
 N015 T056 Waves：267HTTP SHA/61连续block/530tx/3raw核实，实际测试exit0；311非native feeAsset推翻源报告全native断言，完整费用UNKNOWN。仅原始Ride/Exchange账本有限接受；单层函数名检测0不采全链strict，日净/可达/成本比UNKNOWN，低成本待命研究建议。不追加模型修不采字段，接BCH/CashTokens首次medium45min。
+
+N015 T057 Zilliqa：high17HTTP SHA核实，12缓存块仅5在窗，旧12等距scope拒收；两轮后仅RPC可得性有限接受，全链经济UNKNOWN、低成本待命研究建议。Hedera175SHA/3raw gross/payer fee与3tests核实，但B库存损失+空delta反例仍True，owner未证、旧strict5/日化4.89/tips0拒收，全链经济UNKNOWN；high冻结修复，取消旧100USD门槛。接Polkadot Asset Hub未触达medium。

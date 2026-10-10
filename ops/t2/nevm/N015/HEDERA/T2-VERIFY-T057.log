@@ -1,0 +1,10 @@
+=== Test 1: Validate RESULT.json and PROPOSED_ROW.json ===
+PASS: RESULT.json and PROPOSED_ROW.json structure verified.
+=== Test 2: Independent Business Assertions on 3 Real Samples ===
+PASS: Sample 1 (3-hop arb: gross out=5737249067, gross in=5846364056, net gross=109114989)
+PASS: Sample 2 (5-hop arb: gross out=438708394, gross in=484283042, net gross=45574648)
+PASS: Sample 3 (3-hop arb: gross out=2246317697, gross in=2352358338, net gross=106040641)
+=== Test 3: Raw Cache Files Integrity ===
+PASS: All key raw cache files verified.
+
+ALL 3 TESTS PASSED (EXIT CODE 0).

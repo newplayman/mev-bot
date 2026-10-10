@@ -1,0 +1,12 @@
+{
+  "chain": "ZILLIQA",
+  "n009_ref_usd_day": "UNKNOWN",
+  "reachable_net_usd_day": "UNKNOWN",
+  "infra_cost_usd_month": "公共只读API 0 USD; 专用节点/执行设施成本未知; 总执行费 UNKNOWN",
+  "free_data_or_harvest": "官方免Key公开RPC可用 / 可达净额 UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "vol_proxy_peak_median": "UNKNOWN",
+  "vol_proxy_p90_median": "UNKNOWN",
+  "classification": "低成本待命（建议，待一级裁决）[STANDBY]",
+  "status": "已完成Zilliqa高保真普查；1h窗口(3283块/抽样12块)检出0笔交易(n=0 DEGENERATE)；3raw核验diff=0；待一级裁决"
+}

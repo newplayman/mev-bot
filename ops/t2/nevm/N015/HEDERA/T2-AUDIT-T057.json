@@ -1,0 +1,97 @@
+{
+  "status": "MEDIUM_STRICT_CYCLE_REJECTED",
+  "source_sha": "fa800ea9aff092caed0a78c119aa5886ca1b29c5",
+  "http_sha_verified": 175,
+  "raw3": [
+    {
+      "hash": "0x4d99e169698ab134cd0a5b39fa2e45173893e48ddf0a32295abd0bd9c980663c",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 5737249067,
+          "in": 5846364056
+        },
+        "0x00000000000000000000000000000000008ee1bf": {
+          "out": 0,
+          "in": 0
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 22038968,
+      "nonce": 0,
+      "contract_sha": "3b2498fb9158526c8d43b31bbafc86d2a91cc75e85714f65c4fd00b53a33de90",
+      "mirror_sha": "8f99c3317cc390a2e6a986ed866da93c5c4b78c6a45e2ba91b8584ea532e1b55"
+    },
+    {
+      "hash": "0x7c4df0e3332176d56e1aadaa08aaabbdc338dc920dfc526416a986abc8b5311a",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 438708394,
+          "in": 484283042
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        },
+        "0x000000000000000000000000000000000006f89a": {
+          "out": 0,
+          "in": 0
+        },
+        "0x00000000000000000000000000000000005aba41": {
+          "out": 0,
+          "in": 0
+        },
+        "0x00000000000000000000000000000000005c95e9": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 33664088,
+      "nonce": 0,
+      "contract_sha": "c64406a52650012a7173311ae81c769a2d3660f8a4db961b7de91addd4a35003",
+      "mirror_sha": "ad4733a77c822200655d03f37a5637bc0090fadecff4b26b0aeb93bdf128f2c7"
+    },
+    {
+      "hash": "0xb47c0102bb3a2fbf4fd1f7b3728a1f26abbc6648fe23d5c111673e437b15850e",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 2246317697,
+          "in": 2352358338
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        },
+        "0x000000000000000000000000000000000079add2": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 22771932,
+      "nonce": 0,
+      "contract_sha": "12d9fd89e5480672619c40242a90c5675695eaf1001348f40ca6f6ef8372b728",
+      "mirror_sha": "d0ade59f2b34a7354a62b06e20f42d56c126ed47110944020d94bd825c8bef2d"
+    }
+  ],
+  "synthetic_inventory_loss_with_empty_intermediate_deltas_passes": true,
+  "rejected": [
+    "strict5",
+    "net2.20689198HBAR",
+    "daily4.89USD",
+    "tips0",
+    "100USDclosure_threshold"
+  ],
+  "scope": "contract gross and payer fee raw only; common owner caller+payer not proven; DEX emitter identity/failure payer coverage pending",
+  "overall_economics": "UNKNOWN"
+}

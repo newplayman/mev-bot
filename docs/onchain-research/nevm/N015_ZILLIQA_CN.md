@@ -1,11 +1,12 @@
-[BLOCKED] Zilliqa N015：首档无完整交付，high接续
+[DONE] Zilliqa N015：两轮后原始RPC证据有限接受
 
-medium rc3 remote end closed；无RESULT/DELIVERY，source97bfa1496f0bb6cd8c355c9861aba82a279d9db0。
-保留34缓存文件16485bytes和partial脚本；三原始RPC响应SHA/bytes/HTTP200已独立核实。
-eth_chainId=0x8001；GetTxBlock37835085 NumTxns=0，仅该块字段，不推全网零。
-GetBlockchainInfo返回NumTransactions=0不能代替完整实际DEX普查。
-三响应latency 1928.54/956.84/884.37ms；旧静态<300ms结论拒收。
-尚无三笔真实交易验收、完整gross/owner/DEX/费用证据。
-全链严格候选、日净、可达、覆盖比UNKNOWN；分类待核。
-证据ops/t2/nevm/N015/ZILLIQA/T2-MEDIUM-FAIL.json。
-按v2 flash-high一次45min，保留旧缓存，免费只读，允许raw-only有限交付。
+sourced1452413e5e0aad18842f38f8db7ef5c09ddfb60，high rc0；verify实际exit0。
+17HTTP SHA/bytes独立核实，34文件16485bytes；eth_chainId0x8001。
+12唯一缓存块中5在声明窗口[37831802,37835085]，7为窗口外搜索锚点。
+源12在窗等距抽样/sample_rate/完整普查结论拒收，不重做第三轮审。
+原始空块和RPC字段不外推全链零；高保真普查标题不采。
+实测延迟median1041.55ms；此前静态<300ms已纠正。
+三原始RPC事实沿用T2-MEDIUM-FAIL.json；补充T2-AUDIT-T057.json。
+严格总体、日净、可达、设施成本覆盖比UNKNOWN。
+低成本待命（研究建议）；不合通用检测器。
+依22:12Z两轮部分交付常设规则自行接受已证部分。

@@ -1,0 +1,23 @@
+{
+  "status": "LIMITED_RAW_RPC_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "d1452413e5e0aad18842f38f8db7ef5c09ddfb60",
+  "http_records_verified": 17,
+  "unique_raw_block_heights": [
+    37831584,
+    37831709,
+    37831771,
+    37831786,
+    37831794,
+    37831798,
+    37831800,
+    37831802,
+    37831834,
+    37832084,
+    37833085,
+    37835085
+  ],
+  "in_declared_window_blocks": 5,
+  "rejected_scope": "claimed12 in-window/equidistant; actual5 in-window and7 search anchors outside; startUTC inferred? not globally exhaustive",
+  "overall_economics": "UNKNOWN",
+  "classification": "低成本待命（研究建议）"
+}

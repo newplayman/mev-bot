@@ -1,0 +1,16 @@
+{
+  "chain": "HEDERA",
+  "strict_loop_count": 5,
+  "total_swap_tx_count": 77,
+  "bot_actor_executions": 10,
+  "bot_failed_executions": 5,
+  "window_gross_profit_hbar": 3.772353,
+  "window_actor_fee_hbar": 1.565461,
+  "window_net_profit_hbar": 2.206892,
+  "window_net_usd_binance": 0.2037,
+  "extrapolated_24h_usd_binance": 4.8892,
+  "annualized_rate": "UNKNOWN",
+  "degeneracy": "VALID_NON_DEGENERATE",
+  "classification": "研究候选（低净额/待命）",
+  "basis": "5 verified atomic cyclic arbs on SaucerSwap V1/V2; net 1h profit 2.206892 HBAR (~$0.2037); actor failed fee deducted"
+}

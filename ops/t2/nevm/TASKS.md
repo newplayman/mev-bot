@@ -227,3 +227,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:49:09.731888+00:00 | N015-WAVES有限raw验收 | 原agy medium；二级267SHA/61block/3raw/实际测试 | source38c3f63d | LIMITED_RAW_RIDE_EXCHANGE_LEDGER_ACCEPTED | 530tx与311非native feeAsset核实，旧全native结论拒收；单层detector不采总体strict0，全链经济UNKNOWN |
 | 2026-10-10T23:49:09.731888+00:00 | N015-BCH未触达接续 | agy flash-medium首档45min | nevm/n015-bch | RUNNING截止2026-10-11T00:33:44.836357+00:00 | 用户广覆盖；CashTokens/UTXO/covenant不同模型，免keyprevout/gross/多池成交证据；不足UNKNOWN |
+
+| 2026-10-10T23:51:45.440821+00:00 | N015-ZILLIQA两轮有限接受 | medium rc3/high交付；二级17SHA/真实5在窗 | sourced1452413 | LIMITED_RAW_RPC_ACCEPTED | 旧12等距scope拒收，其余UNKNOWN；按22:12自行接受不第三审 |
+| 2026-10-10T23:51:45.440821+00:00 | N015-HEDERA首轮FAIL→high | medium→flash-high一次45min | nevm/n015-hedera | RUNNING截止2026-10-11T00:36:13.205273+00:00 | 175SHA/3raw/3tests已核，B库存损失+空delta仍True反例、payer-owner未证，旧净额拒收；冻结离线 |
+| 2026-10-10T23:51:45.440821+00:00 | N015-POLKADOT未触达接续 | flash-medium首档45min | nevm/n015-polkadot | RUNNING截止2026-10-11T00:36:14.341944+00:00 | Asset Hub原生asset-conversion/SCALE模型，区别Hydration；用户广覆盖，免费只读 |

@@ -1,0 +1,33 @@
+============================================================
+1. CACHE CRYPTOGRAPHIC & METRIC AUDIT
+============================================================
+PASS RAW3: GetBlockchainInfo_bc_info_e460c2fd6ef1.json (SHA256=e460c2fd6ef1f37d..., latency=884.37ms, diff=0.000000)
+PASS RAW3: GetTxBlock_blk_37835085_58863ca3dad1.json (SHA256=58863ca3dad1962d..., latency=956.84ms, diff=0.000000)
+PASS RAW3: eth_chainId_chain_id_24b2f5668d6b.json (SHA256=24b2f5668d6ba042..., latency=1928.54ms, diff=0.000000)
+PASS Cache Files: 34 files verified, total_bytes=16485 bytes (diff=0)
+PASS Measured Latency Stats: min=836.82ms, max=2047.37ms, mean=1382.6ms, median=1041.55ms across 17 requests
+
+============================================================
+2. SYNTHETIC STRICT-CYCLE CRITERION TESTS & COUNTEREXAMPLES
+============================================================
+PASS Synthetic Positive Test: verdict=True, reasons=['all-criterion-fields-satisfied']
+PASS Counterexample (Intermediate dust exceeded): verdict=False, reason=intermediate-asset-outside-dust:0x2222222222222222222222222222222222222222(delta=2.5,max_dust=0.001)
+PASS Counterexample (DEX invocation actor mismatch): verdict=False, reason=dex-invocation-actor-mismatch at index 0
+PASS Counterexample (Balance owner mismatch): verdict=False, reason=balance-ledger-owner-mismatch
+PASS Counterexample (Net return negative): verdict=False, reason=asset-A-not-paid-and-returned-with-positive-net
+PASS Counterexample (Fewer than 2 DEX swaps): verdict=False, reason=insufficient-dex-invocations:got 1,required >= 2
+
+============================================================
+3. REAL FROZEN DATASET EVALUATION & DEGENERACY DETECTION
+============================================================
+Window Start: Block 37831802 (2026-10-10T22:25:09.409823+00:00)
+Window End:   Block 37835085 (2026-10-10T23:25:05.241296+00:00)
+Duration:     3595.83s (59.93 mins, span=3283 blocks)
+Sampled:      12 blocks, 0 txs observed, sample_rate=0.003654
+
+Criterion Status: DEGENERATE
+Sample Statement: 实数不足声明：在当前冻结窗口 [37831802, 37835085] 内抽样的 12 个区块中，实测交易数 n = 0 < 3（NumTxns 均为 0）；有效 DEX 成交证明数 = 0；判据退化标为 DEGENERATE，排除出正向套利总裁决。RPC 抽样空块不外推全网为零，保留 raw-only + UNKNOWN。
+Recommendation:   STANDBY (实测公开 RPC 具备只读响应能力（测得中位延迟 1041.55ms），但冻结窗口抽样内交易样本数 n = 0 < 3，DEX 证明数 0 < 2，判据处于 DEGENERATE 状态。无套利证据支持推进，亦不因零收益关闭，建议保持低成本待命（STANDBY）观察。)
+
+Saved ops/t2/nevm/N015/ZILLIQA/RESULT.json
+Saved ops/t2/nevm/N015/ZILLIQA/PROPOSED_ROW.json
