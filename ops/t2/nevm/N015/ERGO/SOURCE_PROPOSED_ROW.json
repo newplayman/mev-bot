@@ -1,0 +1,42 @@
+{
+  "chain": "ERGO",
+  "specification": "N015 read-only census & strict cycle detection",
+  "window_utc": "2026-10-10T22:14:24.282000+00:00..2026-10-10T23:14:40.382000+00:00",
+  "frozen_block_range": [
+    1891831,
+    1891857
+  ],
+  "frozen_slot_range": "UNKNOWN (Ergo uses PoW block height / epoch, no slot index)",
+  "population_blocks": 27,
+  "population_transactions": 196,
+  "sampled_transactions": 196,
+  "sampling_rate": 1.0,
+  "sampling_seed": "FULL_POPULATION_100PCT",
+  "block_coverage": "COMPLETE (27 blocks across 3616.1s window; 100% tx hashes indexed)",
+  "strict_direct_cycle_candidates": 0,
+  "strict_direct_observed_a_usd": 0,
+  "strict_direct_expanded_usd_day": 0,
+  "strict_direct_metric_scope": "empty detected set only (n=0); DEGENERATE; not a valid total upper bound",
+  "known_dex_swap_calls_in_sample": 0,
+  "dex_scripts_monitored": [
+    "Spectrum AMM Pool (CFMM)",
+    "Spectrum Order Script (Swap / Deposit / Redeem)",
+    "ErgoDex Legacy Pool"
+  ],
+  "total_candidate_upper_usd_day": "UNKNOWN",
+  "fee_policy": "Ergo standard miner fee script; nanoERG conservation sum(in)==sum(out); avg fee 2916470.27 nanoERG (~0.002916 ERG / $0.000963); mined failed tx count 0",
+  "hourly_price_reference": "Gate.io ERG_USDT ticker 0.3303 USD",
+  "pricing_raw_sha256": "44950a0297d78f95529c16de73e9ba102ffe902fb48cbe924e604829cfa99c3e",
+  "n009_reference_usd_day": "UNKNOWN (initial survey; no historic N009 baseline)",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "required_facility_usd_month": "\u516c\u5f00API\u514d\u8d39(Ergo Platform 0USD)\uff1b\u4e13\u7528\u8282\u70b9/\u6267\u884c\u57fa\u7840\u8bbe\u65bdUNKNOWN",
+  "free_data_or_reachability": "\u5b98\u65b9Explorer/Node\u514d\u8d39\u53ea\u8bfb\u7aef\u70b9\u53ef\u7528\uff1b\u62a2\u5230\u6536\u76ca\u4e0e\u53ef\u8fbe\u6027UNKNOWN",
+  "coverage_ratio": "UNKNOWN (\u6267\u884c\u603b\u8d39\u7528\u7f3a\u9879\uff1b\u6570\u5b66\u9000\u5316)",
+  "defillama_90d_volume_proxy": "\u5f85DefiLlama\u8865\u9f50\uff0c\u5f53\u524dUNKNOWN",
+  "classification": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u5efa\u8bae\uff0c\u5f85\u4e00\u7ea7\u88c1\u51b3\uff09",
+  "current_status": "N015 1\u5c0f\u65f6\u7a97\u53e3\u666e\u67e5\u5b8c\u6210\uff1b\u4e25\u683c\u5faa\u73afn=0\u6807DEGENERATE\uff1b3\u7b14\u771f\u5b9e\u6392\u9664\u4f8b\u901a\u8fc7\u590d\u6838",
+  "derived_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ERGO/20261010T231507Z",
+  "manifest_sha256": "1754bd2a5485f7f1fcdd297490b387f8048d34548eb30e771a7194288337ee45",
+  "sample_assertions": "PASS: 3 raw transactions; exact address balances, nanoERG conservation sum(in)==sum(out), intermediate token residual gate, DEX swap count < 2 verified",
+  "self_test_exit_code": 0
+}

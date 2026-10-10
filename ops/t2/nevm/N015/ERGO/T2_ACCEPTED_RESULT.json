@@ -1,0 +1,14 @@
+{
+  "status": "LIMITED_RAW_BOX_CONSERVATION_ACCEPTED",
+  "source_sha": "9ed5b5d6e3229b5c94de8cb87c6d13c0a61583aa",
+  "samples": 3,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "First input address not owner cluster",
+    "Actual DEX pool state/script proof incomplete",
+    "whole-chain strict0/100% business analysis not adopted",
+    "not using outside-window ticker for profits",
+    "no generalized detector import"
+  ]
+}

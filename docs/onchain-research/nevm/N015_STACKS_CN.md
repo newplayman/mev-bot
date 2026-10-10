@@ -1,10 +1,8 @@
-# N015 Stacks 首次严格验收拒收
+# N015 Stacks 修复接续
 
-- [DONE] medium恢复rc0，源15c7156e73e4143be962a4264788c36cf24c1b33，子树干净；首档实际实现失败，high接续冻结修复。
-- 二级实跑verifier：17pages/209details SHA复核、3自测PASS、输出13cycles；RESULT记8，不一致。
-- 生产函数不检查至少2真实DEX；无DEX赠款出100/回110仍cycle反例复现，严格检测拒收，不合通用代码。
-- 三raw SHA/sender/success/fee_rate与vault gross独立重算：STX净397171/102218/865594micro，仅合约账本delta。
-- 三签名者gross空、三笔sponsored=true且同sponsor；vault所有权/beneficiary未证，不能把vault流量和fee归签名者。
-- 旧8strict/220464673.7microSTX日净/top1及设施报价不采；全链/实际DEX/owner归属/日净/可达UNKNOWN。
-- flash-high首次45min只用冻结数据，修唯一gate和13vs8、完整events/时间窗、失败成本与sponsor归属；允许raw-only+UNKNOWN交付。
-- 证据N015/STACKS/QUOTA_RESUME/T2-MEDIUM-FAIL.json、T2-RAW3-VERIFY.json、T2-VERIFY.log、HIGH/STARTED.json；REPORT-T047。
+- [DONE] high rc3 grpc Remote end closed，HEAD15c7156e仍旧medium，RESULT/DELIVERY陈旧，无high新交付，不采。
+- medium实际gate失败（noDEX赠款误判/13vs8/owner与sponsor归属缺证）与high无交付已记录，v2 luna medium一次45min冻结离线接续。
+- 原三raw vault净397171/102218/865594microSTX只为原始主体delta，不能归signer净利；签名者gross空且sponsored=true。
+- 全链严格循环/日净/可达/成本比UNKNOWN；新原始证明不足允许raw-only+UNKNOWN，不自动采旧8strict。
+- 独立wt-nevm-n015-stacks-luna/nevm/n015-stacks-luna，禁网络/交易/资金；watcher已挂。
+- 证据HIGH/T2-HIGH-FAIL.json、LUNA_MEDIUM/STARTED.json、原QUOTA_RESUME/T2-MEDIUM-FAIL.json；REPORT-T051。

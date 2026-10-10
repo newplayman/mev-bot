@@ -1,0 +1,25 @@
+# N015 Ergo 链上只读普查交付说明
+
+- **普查范围 (Scope)**: 冻结高度 1891831..1891857 共 27 区块 (时长 3616.1s，UTC 2026-10-10T22:14:24Z..23:14:40Z)，覆盖 196 笔全量交易 (100% 采样率，分母 196)。
+- **核心数据与指标**:
+  - 严格原子闭环套利样本数: 0 笔 (n=0，判据显式标记 DEGENERATE，不作为全网总量为 0 的上限证明)。
+  - 手续费总计与均值: 普查期总手续费 425,804,660 nanoERG (146 笔含费交易)，均费 2,916,470.27 nanoERG (~0.002916 ERG / $0.000963)。
+  - 链上打包执行失败数: 0 笔 (Ergo 链下验证拒绝非法输入，上链交易无执行失败)。
+  - ERG 定价源: Gate.io ERG_USDT 0.3303 USD (Raw SHA256: 44950a0297d78f95529c16de73e9ba102ffe902fb48cbe924e604829cfa99c3e)。
+- **缺证与 UNKNOWN 字段**:
+  - 总体日化上限: UNKNOWN (n=0 时数学公式退化，无法折算，原因是样本闭环数为零且缺乏更宽全网抽样)。
+  - 我方可达净利日化 / 成本覆盖比: UNKNOWN (执行总费用缺项；无法折算，原因是公共 API 免费 != 节点与 Bot 执行成本为零)。
+  - 90天 DefiLlama 成交量代理: UNKNOWN。
+- **计算与守恒公式**:
+  - 金额守恒: `sum(inputs.value) == sum(outputs.value)`，差值为 0，手续费为独立发往标准矿工费脚本地址 (2iHkR7CW...) 的 output。
+  - 日化公式: `Known_Window_Net_USD / (Window_Seconds / 86400) / Sampling_Rate` (n=0 时标 DEGENERATE)。
+- **哈希与数据源 (SHA & sourceURLs)**:
+  - 原始缓存目录: `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ERGO/20261010T231507Z` (31 份原始响应)。
+  - Manifest SHA256: `1754bd2a5485f7f1fcdd297490b387f8048d34548eb30e771a7194288337ee45`。
+  - 样本 1 原始区块 SHA256: `bc685d172873e6fb972ddf9ef44143619f74966ab527f1c22b66cd0c54fd1f6e` (高度 1891843)。
+  - 样本 2/3 原始区块 SHA256: `05f4e461b3ec28a0a9ece0f78fcb13601eeedfd0e5151c1089630d641a2df333` (高度 1891831)。
+  - 数据源: `https://api.ergoplatform.com/api/v1/blocks`、`https://explorer.ergoplatform.com`、`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=ERG_USDT`、`https://github.com/spectrum-finance/ergo-dex`。
+- **命令实际输出**:
+  - 自测命令: `python3 tools/onchain_research/n015_ergo_census.py --self-test` -> 输出 4 项通过，含内存反事实变异动态翻转 (False -> True)，exit 0。
+  - 样本独立复核: `python3 tools/onchain_research/n015_ergo_verify.py` -> 3 真实样本守恒与排除断言全部 PASS，exit 0。
+- **研究分类建议**: 低成本待命（建议，待一级裁决）。

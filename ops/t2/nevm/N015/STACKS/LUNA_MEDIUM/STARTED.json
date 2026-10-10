@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-10T23:24:35.571964+00:00",
+  "deadline_utc": "2026-10-11T00:09:35.571964+00:00",
+  "executor_pid": 34982,
+  "process_group": 34982,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks-luna"
+}

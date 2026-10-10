@@ -1,0 +1,197 @@
+{
+  "source_sha": "1e9d57baf36774e033ade56cd5c767438cd0028c",
+  "samples": [
+    {
+      "block": {
+        "index": 38989120,
+        "hash": "94a276e7802d6f9f5b0deda4fe725017f5b9a7727887e4bd10f01851b75e9259"
+      },
+      "tx": "d90e750631ef2628efa00a5ce6067b73a833fb92df2465ee23d5bb98e2c39df0",
+      "raw_sha": "5c5a93f026919754a7b057571af8458093a7682f352c3ce13318630256d60cd0",
+      "operations": [
+        {
+          "operation_identifier": {
+            "index": 0
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "5be8247603420534065b6bdef6714dbcb55e98ad6a5bc8991d69186dc1821d90"
+          },
+          "amount": {
+            "value": "-1510000000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 1
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "90fa7797e34c6d13c24045ccfcce4cf2d7116055694d324c3e016ea78215b1cd"
+          },
+          "amount": {
+            "value": "1510000000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 2
+          },
+          "type": "FEE",
+          "status": "COMPLETED",
+          "account": {
+            "address": "5be8247603420534065b6bdef6714dbcb55e98ad6a5bc8991d69186dc1821d90"
+          },
+          "amount": {
+            "value": "-10000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        }
+      ],
+      "amount_e8s": 1510000000,
+      "fee_e8s": 10000,
+      "scope": "Rosetta account identifiers, principal/subaccount owner mapping and DEX trace unproven"
+    },
+    {
+      "block": {
+        "index": 38989678,
+        "hash": "b4a32a880fed05bb338f710a615c9277cb711c4d151e6ca432804f077b05f026"
+      },
+      "tx": "73b93becc878209198134f16d8e551bc7e8de02d1bd201ed27daaa3e2c19b794",
+      "raw_sha": "5ec3108617ea5f7c3c150a14f2af3bf6c90cf1c15bc373b49d893b1e398fce27",
+      "operations": [
+        {
+          "operation_identifier": {
+            "index": 0
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "5efff196b194b017f55762e3155f3be9e3da38e3ae5685337b05ee3b884070d5"
+          },
+          "amount": {
+            "value": "-10000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 1
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "64f51de892f4aa96e185428a223e9c4544bee521bc1906e1d0ab58a78ba983f3"
+          },
+          "amount": {
+            "value": "10000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 2
+          },
+          "type": "FEE",
+          "status": "COMPLETED",
+          "account": {
+            "address": "5efff196b194b017f55762e3155f3be9e3da38e3ae5685337b05ee3b884070d5"
+          },
+          "amount": {
+            "value": "-10000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        }
+      ],
+      "amount_e8s": 10000,
+      "fee_e8s": 10000,
+      "scope": "Rosetta account identifiers, principal/subaccount owner mapping and DEX trace unproven"
+    },
+    {
+      "block": {
+        "index": 38990148,
+        "hash": "bd74e0fff25193a23774acc2f561b67a32777ba548b5c6ae3893808ae39d4221"
+      },
+      "tx": "35c8f7d575b6eeee3e4e7f35ad00dd461bfcbb7c371852fc5283bb54f2c80aba",
+      "raw_sha": "5552bbee3cb7bf162c472feed7f91c993ff37b1123b51172d9f2774959fbb354",
+      "operations": [
+        {
+          "operation_identifier": {
+            "index": 0
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "bad030b417484232fd2019cb89096feea3fdd3d9eb39e1d07bcb9a13c7673464"
+          },
+          "amount": {
+            "value": "-136035832390",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 1
+          },
+          "type": "TRANSACTION",
+          "status": "COMPLETED",
+          "account": {
+            "address": "0ef2280f48f9fbb9b69070b56b4d4361578fcb33d71129076ce0c5ed0e15f6bb"
+          },
+          "amount": {
+            "value": "136035832390",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        },
+        {
+          "operation_identifier": {
+            "index": 2
+          },
+          "type": "FEE",
+          "status": "COMPLETED",
+          "account": {
+            "address": "bad030b417484232fd2019cb89096feea3fdd3d9eb39e1d07bcb9a13c7673464"
+          },
+          "amount": {
+            "value": "-10000",
+            "currency": {
+              "symbol": "ICP",
+              "decimals": 8
+            }
+          }
+        }
+      ],
+      "amount_e8s": 136035832390,
+      "fee_e8s": 10000,
+      "scope": "Rosetta account identifiers, principal/subaccount owner mapping and DEX trace unproven"
+    }
+  ]
+}

@@ -165,3 +165,9 @@ N015 T049 KADENA：8份原始HTTP SHA独立核实；3DoH返回Status3/NXDOMAIN�
 N015 T049 IOTA：三raw SHA/sender/status/净gas2000000/2000000/1000000与真实MoveCall/balanceChanges独立核实；verify实跑exit0。swap关键词筛选非实际成交证明，net balance非gross A出回；5864/100%完整覆盖与strict0不采。 有限接受原始可得性/字段证据，严格总体/日净/可达UNKNOWN，低成本待命研究建议；不合通用检测器。
 
 N015 T050 Vaulta：三raw gzip/bytes SHA/auth/executed/canonical transfer及CPU/NET字段独立核实，A净5/3raw、EOS2raw仅token差。三锚点全部声明窗口外，不采窗口3strict/日化；自报CPU/NET总量不一致拒收。部分接受历史raw，全链/实际资源成本/日净/可达UNKNOWN，低成本待命研究建议；Zilliqa未触达medium45min接续。
+
+N015 T051 ICP：三Rosetta原始block SHA/account/COMPLETED/转账1510000000、10000、136035832390e8s与fee各10000e8s独立核实；account identifier不可倒推已证principal+subaccount/签名者归属。 原始账本有限接受，离线测试实跑通过但不证实际DEX/allowner，全链strict/日净/可达/成本比UNKNOWN；低成本待命研究建议，不合通用检测器。
+
+N015 T051 ERGO：三原始block SHA/实际box输入输出金额守恒1225697552、344002820367、832000000nanoERG及首输入地址净变化独立核实；首输入地址非完整策略owner。 原始账本有限接受，离线测试实跑通过但不证实际DEX/allowner，全链strict/日净/可达/成本比UNKNOWN；低成本待命研究建议，不合通用检测器。
+
+N015 T051 Stacks：high rc3 grpc、旧medium HEAD/RESULT陈旧，无新交付；原medium实际失败证据保留。v2 luna medium45min冻结离线修复，旧strict/日净拒收、总体UNKNOWN。ICP/Ergo有限接受后Radix/Koinos未触达medium接续。

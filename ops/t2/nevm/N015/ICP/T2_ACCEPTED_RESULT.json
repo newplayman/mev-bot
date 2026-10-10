@@ -1,0 +1,14 @@
+{
+  "status": "LIMITED_RAW_LEDGER_TRANSFER_FEE_ACCEPTED",
+  "source_sha": "1e9d57baf36774e033ade56cd5c767438cd0028c",
+  "samples": 3,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "Native ledger transfers only, no DEX sample",
+    "DEX URLs errors not proof no free canister queries",
+    "account identifiers not proven principal/subaccount mapping",
+    "not chainwide strict0; prices later than window not used",
+    "no generalized detector import"
+  ]
+}

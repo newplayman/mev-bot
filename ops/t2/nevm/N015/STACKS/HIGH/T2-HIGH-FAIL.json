@@ -1,0 +1,8 @@
+{
+  "status": "FAIL_NO_NEW_DELIVERY",
+  "rc": 3,
+  "error": "grpc Remote end closed connection without response",
+  "head": "15c7156e73e4143be962a4264788c36cf24c1b33",
+  "result_delivery": "stale medium not accepted",
+  "next": "luna medium once 45min frozen"
+}

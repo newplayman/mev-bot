@@ -204,3 +204,13 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:17:16.661707+00:00 | N015-Vaulta high部分验收 | 原agy high；二级3raw/实际测试 | sourcec4e0bfad | LIMITED_OUT_OF_WINDOW_TRANSFER_RESOURCE_ACCEPTED | 三原始授权/转账/资源核实，A净5/3与EOS2raw全部窗口外；严格/日净UNKNOWN，不合检测器，接Zilliqa |
 | 2026-10-10T23:17:16.661707+00:00 | N015-Zilliqa未触达接续 | agy flash-medium首档45min | nevm/n015-zilliqa | RUNNING截止2026-10-11T00:01:43.133024+00:00 | 用户广覆盖；官方核升级后Scilla/EVM边界，实际免key历史可得性/不同原生执行模型，缺证UNKNOWN允许 |
+
+| 2026-10-10T23:26:11.527878+00:00 | N015-ICP有限raw验收 | 原agy medium；二级3raw/离线命令 | source1e9d57ba | LIMITED_RAW_LEDGER_TRANSFER_FEE_ACCEPTED | 三Rosetta原始block SHA/account/COMPLETED/转账1510000000、10000、136035832390e8s与fee各10000e8s独立核实；account identifier不可倒推已证principal+subaccount/签名者归属。 严格总体/日净UNKNOWN；接未触达 |
+
+| 2026-10-10T23:26:11.527878+00:00 | N015-ERGO有限raw验收 | 原agy medium；二级3raw/离线命令 | source9ed5b5d6 | LIMITED_RAW_BOX_CONSERVATION_ACCEPTED | 三原始block SHA/实际box输入输出金额守恒1225697552、344002820367、832000000nanoERG及首输入地址净变化独立核实；首输入地址非完整策略owner。 严格总体/日净UNKNOWN；接未触达 |
+
+| 2026-10-10T23:26:11.527878+00:00 | N015-Stacks high无交付升级 | medium实际FAIL/high rc3→gpt-6-luna medium一次45min | nevm/n015-stacks-luna | RUNNING截止2026-10-11T00:09:35.571964+00:00 | grpc remote closed，HEAD15c7156e/medium报告陈旧，T2-HIGH-FAIL.json；非配额，冻结离线修复gate/owner/sponsor |
+
+| 2026-10-10T23:26:11.527878+00:00 | N015-RADIX未触达接续 | agy flash-medium首档45min | nevm/n015-radix | RUNNING截止2026-10-11T00:10:17.714345+00:00 | 用户广覆盖授权；resource/vault模型或WASM/mana不同账本，官方免keyread历史可得性先核，缺证UNKNOWN允许 |
+
+| 2026-10-10T23:26:11.527878+00:00 | N015-KOINOS未触达接续 | agy flash-medium首档45min | nevm/n015-koinos | RUNNING截止2026-10-11T00:10:18.224829+00:00 | 用户广覆盖授权；resource/vault模型或WASM/mana不同账本，官方免keyread历史可得性先核，缺证UNKNOWN允许 |

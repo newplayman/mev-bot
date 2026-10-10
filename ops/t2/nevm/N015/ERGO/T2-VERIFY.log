@@ -1,0 +1,31 @@
+python3 tools/onchain_research/n015_ergo_census.py --self-test
+=== RUNNING SELF-TEST WITH COUNTERFACTUAL MUTATION ===
+[PASS] Exact nanoERG conservation test passed (sum_in == sum_out).
+[PASS] Baseline criteria evaluation: False (correctly negative)
+[PASS] Counterfactual mutated criteria evaluation: True (criteria dynamically flipped False -> True)
+[PASS] Degeneracy status handling correctly marked DEGENERATE.
+=== SELF-TEST COMPLETED SUCCESSFULLY (EXIT 0) ===
+
+python3 tools/onchain_research/n015_ergo_verify.py
+Loaded 3 verified excluded sample transactions.
+--- Example 1: Simple Transfer (1 in, 2 out) (tx: 49fd8cf40f7f484f..., block: 1891843) ---
+Assertion Passed: Raw block file block_1891843_69b02099e0.json SHA256 verified (bc685d172873e6fb...)
+Assertion Passed: nanoERG exact conservation verified (sum_in 1225697552 == sum_out 1225697552)
+Assertion Passed: Standard miner fee script output verified (1100000 nanoERG)
+Assertion Passed: Primary sender net cash flow verified (-1225697552 nanoERG, -1.225698 ERG)
+Assertion Passed: Correctly excluded from cycle arbitrage (Non-arbitrage transaction; DEX pool swap count 0 (< 2 requir...)
+--- Example 2: Multi-Input Multi-Output Consolidation/Distribution (tx: e2dbf4806b6d1a73..., block: 1891831) ---
+Assertion Passed: Raw block file block_1891831_89ad3329f7.json SHA256 verified (05f4e461b3ec28a0...)
+Assertion Passed: nanoERG exact conservation verified (sum_in 344002820367 == sum_out 344002820367)
+Assertion Passed: Standard miner fee script output verified (1000000 nanoERG)
+Assertion Passed: Primary sender net cash flow verified (-342345527091 nanoERG, -342.345527 ERG)
+Assertion Passed: Correctly excluded from cycle arbitrage (Non-arbitrage transaction; DEX pool swap count 0 (< 2 requir...)
+--- Example 3: Multi-Asset Box Transfer (tx: a1089a965a09c648..., block: 1891831) ---
+Assertion Passed: Raw block file block_1891831_89ad3329f7.json SHA256 verified (05f4e461b3ec28a0...)
+Assertion Passed: nanoERG exact conservation verified (sum_in 832000000 == sum_out 832000000)
+Assertion Passed: Standard miner fee script output verified (1500000 nanoERG)
+Assertion Passed: Primary sender net cash flow verified (0 nanoERG, 0.000000 ERG)
+Assertion Passed: Correctly excluded from cycle arbitrage (Non-arbitrage transaction; DEX pool swap count 0 (< 2 requir...)
+=== All 3 Candidate Excluded Assertions PASSED (Exit 0) ===
+
+Parent independent3 raw SHA/amount/fee or conservation assertions PASS

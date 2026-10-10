@@ -1,0 +1,7 @@
+{
+  "chain": "KOINOS",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-koinos",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/KOINOS/20261010T232518Z",
+  "result_path": "ops/t2/nevm/N015/KOINOS/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/KOINOS/DELIVERY_CN.md"
+}

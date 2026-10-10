@@ -1,0 +1,32 @@
+{
+  "chain": "ICP",
+  "specification": "N015 read-only census & strict cycle detection",
+  "window_utc": "2026-10-10T22:10:56Z..2026-10-10T23:10:41Z",
+  "frozen_block_range": [
+    38989119,
+    38990148
+  ],
+  "population_blocks": 1030,
+  "population_transactions": 1030,
+  "sampled_transactions": 36,
+  "sampling_rate": 0.03495145631067961,
+  "strict_direct_cycle_candidates": 0,
+  "strict_direct_observed_a_usd": 0,
+  "strict_direct_expanded_usd_day": 0,
+  "strict_direct_metric_scope": "empty detected set only (n=0); DEGENERATE; not a valid total upper bound",
+  "known_dex_swap_calls_in_sample": 0,
+  "total_candidate_upper_usd_day": "UNKNOWN",
+  "fee_policy": "Deterministic 10,000 e8s (0.0001 ICP ~$0.000313 USD); cycles cost UNKNOWN; priority tip 0",
+  "hourly_price_reference": "Binance ICPUSDT 3.134 USD",
+  "pricing_raw_sha256": "89b0b390eb425cd5fc5373a7633411849da6d0b1922b264ee106961f31a243e1",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "required_facility_usd_month": "公开API免费(0 USD)；专用节点/Cycles计算/执行基础设施UNKNOWN",
+  "free_data_or_reachability": "官方Rosetta与网关公开免费可用；DEX无公有全量历史HTTP；可达性UNKNOWN",
+  "coverage_ratio": "UNKNOWN (执行总费用缺项；数学退化)",
+  "classification": "低成本待命（建议，待一级裁决）",
+  "current_status": "N015 1小时窗口普查完成；严格循环n=0标DEGENERATE；3笔真实排除例通过复核",
+  "derived_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICP/20261010T231042Z",
+  "manifest_sha256": "bfb2241b28121662af2beb4970556cefd1990bb0674661d002e242ccf803fed3",
+  "sample_assertions": "PASS: 3 raw transactions; exact account balances, fee conservation in-out==fee, DEX swap count < 2 verified",
+  "self_test_exit_code": 0
+}

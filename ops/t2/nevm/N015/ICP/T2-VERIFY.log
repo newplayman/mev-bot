@@ -1,0 +1,9 @@
+python3 tools/onchain_research/n015_icp_strict_gate.py
+Counterfactual gate tests: 1 positive passed, 6 negative controls rejected as expected.
+=== Strict Audit & Census Completed Successfully ===
+Strict candidates: 0 (DEGENERATE)
+Pricing: 3.134 USD (SHA: 89b0b390eb425cd5...)
+Sample assertions passed: 3/3
+RESULT.json, PROPOSED_ROW.json, DELIVERY_CN.md and N015_ICP_CN.md generated.
+
+Parent independent3 raw SHA/amount/fee or conservation assertions PASS
