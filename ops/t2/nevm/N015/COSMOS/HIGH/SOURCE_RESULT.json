@@ -1,0 +1,141 @@
+{
+  "status": "DONE",
+  "task": "N015_COSMOS_CENSUS",
+  "timestamp_utc": "2026-10-10T21:40:24.767115+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos",
+  "branch": "nevm/n015-cosmos",
+  "data_directory": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high",
+  "frozen_window": {
+    "osmosis": {
+      "start_height": 72287600,
+      "end_height": 72290300,
+      "start_time_utc": "2026-10-10T20:29:08.107775391Z",
+      "end_time_utc": "2026-10-10T21:29:22.657369474Z",
+      "duration_seconds": 3614.55,
+      "duration_hours": 1.004,
+      "total_blocks": 2701,
+      "endpoint_start_file": "endpoints/osmosis_block_start.json",
+      "endpoint_end_file": "endpoints/osmosis_block_end.json",
+      "random_sample_blocks_count": 40,
+      "random_sampling_rate": 0.014809,
+      "sampling_seed": 20261011,
+      "daily_expansion_factor": 1614.08,
+      "daily_expansion_formula": "24.0 / (duration_hours * (sampled_blocks / total_blocks))"
+    },
+    "injective": {
+      "start_height": 186731300,
+      "end_height": 186737330,
+      "start_time_utc": "2026-10-10T20:29:03.027637711Z",
+      "end_time_utc": "2026-10-10T21:29:08.321980569Z",
+      "duration_seconds": 3605.29,
+      "duration_hours": 1.0015,
+      "total_blocks": 6031,
+      "endpoint_start_file": "endpoints/injective_block_start.json",
+      "endpoint_end_file": "endpoints/injective_block_end.json",
+      "random_sample_blocks_count": 40,
+      "random_sampling_rate": 0.006632,
+      "sampling_seed": 20261011,
+      "daily_expansion_factor": 3613.29,
+      "daily_expansion_formula": "24.0 / (duration_hours * (sampled_blocks / total_blocks))"
+    }
+  },
+  "pricing": {
+    "source": "DefiLlama / CoinGecko",
+    "source_url": "https://coins.llama.fi/prices/current/coingecko:osmosis,coingecko:injective-protocol",
+    "raw_sha256": "d53e7dffa915dea29aa3a6486c27b092ccd3cafc2f5e3ecc1b5509ddd5b20ecc",
+    "osmosis_osmo_usd": 0.03480532609508104,
+    "injective_inj_usd": 7.619744351911081
+  },
+  "osmosis_metrics": {
+    "random_sample_tx_count": 83,
+    "protorev_in_protocol_backruns_count": 6,
+    "strict_cyclic_candidates_in_random_sample": 0,
+    "strict_cyclic_evaluation": "DEGENERATE (\u7eaf\u968f\u673a\u62bd\u683740\u5757\u4e2d\u672a\u53d1\u73b0\u5916\u90e8\u539f\u5b50\u5faa\u73af\u5957\u5229\uff1b\u6837\u672cn=83)",
+    "failed_tx_count": 51,
+    "failed_tx_rate": 0.6145,
+    "skip_auction_bids_observed": true,
+    "dex_volume_proxy_90d": {
+      "status": "OK",
+      "median_usd": 1182113,
+      "peak_usd": 6722496,
+      "p90_usd": 2950855,
+      "peak_median_ratio": 5.6868,
+      "p90_median_ratio": 2.4963,
+      "raw_sha256": "fb879b91ed03f92c9e52b24b12293c5ebf5a2ee75bd2c3ee20fa767a40a71d6b"
+    }
+  },
+  "injective_metrics": {
+    "random_sample_tx_count": 348,
+    "positive_detector_executed": true,
+    "strict_cyclic_candidates_in_random_sample": 5,
+    "strict_cyclic_evaluation": "OBSERVED (\u6b63\u5411\u68c0\u6d4b\u5668\u68c0\u51fa5\u7b14\u4e25\u683c\u591a\u8df3\u95ed\u73af\u5957\u5229\uff1b\u65e5\u5316\u63a8\u6f14\u7ea618066.4\u7b14/\u65e5\uff1b\u975e\u5957\u5229\u4ea4\u6613\u6392\u9664\u5206\u5e03\uff1a{'FEWER_THAN_2_TRADES': 288, 'ORDER_CANCEL_UPDATE_ONLY_NO_CYCLE': 54, 'TRADE_ACTIONS_EXIST_BUT_NO_CLOSED_ASSET_RETURN_CYCLE': 1})",
+    "exclusion_reasons_distribution": {
+      "FEWER_THAN_2_TRADES": 288,
+      "ORDER_CANCEL_UPDATE_ONLY_NO_CYCLE": 54,
+      "TRADE_ACTIONS_EXIST_BUT_NO_CLOSED_ASSET_RETURN_CYCLE": 1
+    },
+    "failed_tx_count": 18,
+    "failed_tx_rate": 0.0517,
+    "dex_volume_proxy_90d": {
+      "status": "OK",
+      "median_usd": 685559.55,
+      "peak_usd": 28918878.44,
+      "p90_usd": 17233641,
+      "peak_median_ratio": 42.1829,
+      "p90_median_ratio": 25.1381,
+      "raw_sha256": "c6dedec628a736c074011306351056fdf3a0018930cf9808f0b3e2aa4caed3d2"
+    }
+  },
+  "targeted_anchor_investigations": {
+    "osmosis_sample_1": {
+      "height": 72288001,
+      "txhash": "4F867DC0B272941BDAF81FEEE475FE0EC17BDEE1AAD21F92EA0EF35BAB24FB31",
+      "type": "3-hop cyclic DEX arbitrage (uusdc -> umilkTIA -> utia -> uusdc)",
+      "net_profit_uusdc": 12867,
+      "raw_proof_file": "proofs/osmosis_txs_h72288001.json"
+    },
+    "osmosis_sample_2": {
+      "height": 72288005,
+      "txhash": "451094AC2F3D627F013D947854FE779847B98DAE2A296DCFEB9A32FA3763DC55",
+      "type": "Wasm router 3-hop cyclic arbitrage with initial liquidity provision",
+      "initial_funds_usdc": 5617029,
+      "returned_funds_usdc": 5624954,
+      "caller_repaid_usdc": 5617029,
+      "contract_retained_profit_usdc": 7925,
+      "raw_proof_file": "proofs/osmosis_txs_h72288005.json"
+    },
+    "osmosis_sample_3": {
+      "height": 72288024,
+      "txhash": "6DC2F4251D927E9D91E6D576A50D2DBDBFAE1FDB479A16CACE83F8E512F1D85C",
+      "type": "Competitive arbitrage failure (slippage min_amount error code 7)",
+      "fee_uosmo": 122200,
+      "raw_proof_file": "proofs/osmosis_txs_h72288024.json"
+    },
+    "injective_sample_4": {
+      "height": 186731901,
+      "txhash": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+      "type": "Injective 3-hop cyclic arbitrage (USDT -> INJ -> USDC -> USDT)",
+      "net_profit_usdt": 10868,
+      "intermediate_dust": "INJ: 960158485055 (<1e-6 INJ), USDC: 1",
+      "fee_inj": 429967520000000,
+      "raw_proof_file": "proofs/injective_txs_h186731901.json"
+    },
+    "injective_sample_5": {
+      "height": 186731300,
+      "txhash": "228EBE4DDF0C232208FBE82F7FB3E09B28D42B8E59825704D565E94F7822602E",
+      "type": "Injective exclusion verification (order cancel strategy without swap cycle)",
+      "exclusion_reason": "ORDER_CANCEL_UPDATE_ONLY_NO_CYCLE",
+      "raw_proof_file": "proofs/injective_txs_h186731300.json"
+    }
+  },
+  "classification": {
+    "osmosis": {
+      "verdict": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u4e00\u7ea7\u88c1\u51b3\u5efa\u8bae\uff09",
+      "rationale": "\u534f\u8bae\u5185ProtoRev\u56de\u6eaf\u6a21\u5757\u6355\u83b76\u7b14\u5957\u5229\u5e76\u5185\u5316\u5165\u793e\u533a\u91d1\u5e93\uff1b\u5916\u90e8\u968f\u673a\u6837\u672c\u68c0\u51fa\u4e25\u683c\u5faa\u73af0\u7b14\uff08DEGENERATE (\u7eaf\u968f\u673a\u62bd\u683740\u5757\u4e2d\u672a\u53d1\u73b0\u5916\u90e8\u539f\u5b50\u5faa\u73af\u5957\u5229\uff1b\u6837\u672cn=83)\uff09\uff1b\u4ea4\u6613\u5931\u8d25\u738761.45%\uff0851/83\uff09\uff1b\u5916\u90e8\u5957\u5229\u9700\u901a\u8fc7Skip Auction\u7ade\u4ef7\u5305\u4e89\u593a\uff0c\u666e\u901a\u672a\u6388\u6743\u4ea4\u6613\u6613\u88ab\u534f\u8bae\u6216\u7ade\u4ef7\u5305\u622a\u80e1\uff1b\u6211\u65b9\u53ef\u8fbe\u51c0\u989d\u7ef4\u6301UNKNOWN\u3002"
+    },
+    "injective": {
+      "verdict": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u4e00\u7ea7\u88c1\u51b3\u5efa\u8bae\uff09",
+      "rationale": "\u6b63\u5411\u68c0\u6d4b\u5668\u5728348\u7b14\u62bd\u6837\u4ea4\u6613\u4e2d\u68c0\u51fa5\u7b14\u4e25\u683c\u591a\u8df3\u95ed\u73af\u5957\u5229\uff08MsgPrivilegedExecuteContract\u8de8AMM+\u8ba2\u5355\u7c3f+CLMM\u7ec4\u5408\uff09\uff1b\u65e5\u5316\u63a8\u6f14\u7ea618066.4\u7b14/\u65e5\uff1b\u975e\u5957\u5229\u4ea4\u6613\u6392\u9664\u5206\u5e03\uff1a{'FEWER_THAN_2_TRADES': 288, 'ORDER_CANCEL_UPDATE_ONLY_NO_CYCLE': 54, 'TRADE_ACTIONS_EXIST_BUT_NO_CLOSED_ASSET_RETURN_CYCLE': 1}\uff1b\u5931\u8d25\u73875.17%\uff1b\u7531\u7279\u6743\u5408\u7ea6/\u4e13\u4e1a\u8def\u7531\u5668\u4e3b\u5bfc\uff0c\u6211\u65b9\u5916\u90e8\u63a5\u5165\u53ef\u8fbe\u51c0\u989d\u7ef4\u6301UNKNOWN\u3002"
+    }
+  }
+}

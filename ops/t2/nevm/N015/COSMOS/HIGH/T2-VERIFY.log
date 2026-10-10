@@ -1,0 +1,3 @@
+Original n015_verify_samples.py exit0 (5 raw files loaded offline)
+Independent three actor gross transfer ledgers, native fee and proof SHA computed; see T2-RAW3-VERIFY.json
+Explicit SYNTHETIC two unfilled order-created events plus gift inflow A10 with no A out incorrectly classed arbitrage=True

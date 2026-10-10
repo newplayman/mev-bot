@@ -37,3 +37,4 @@
 | 2026-10-10T21:30:02.375671+00:00 | N015四链/第二批 | [DONE] TON/Aptos/NEAR/TRON限定raw验收；Cosmos medium拒收high接续；Hydration/Cardano/MultiversX medium首档实派，5运行>=3 | REPORT-T031.md；T2-RUNNING-AFTER-T031.json；四份T2_ACCEPTED_RESULT |
 | 2026-10-10T21:37:01.506185+00:00 | N015-Algorand | [DONE] medium严格普查拒收，3raw局部证据/SHA已核；ASA盈利+native手续费反例复现；high45min实派，5运行>=3 | REPORT-T032.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T032.json |
 | 2026-10-10T21:42:35.112952+00:00 | N015-MultiversX | [DONE] 三raw与原始批次核实；owner库存误判复现，medium拒收；high45min实派，4运行>=3 | REPORT-T033.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T033.json |
+| 2026-10-10T21:44:40.998529+00:00 | N015-Cosmos high | [DONE] 3raw actor gross/fee核实；未成交订单+无A出赠款误判复现，高档拒收；luna medium45min实派，4运行>=3 | REPORT-T034.md；HIGH/T2-HIGH-FAIL.json；T2-RUNNING-AFTER-T034.json |

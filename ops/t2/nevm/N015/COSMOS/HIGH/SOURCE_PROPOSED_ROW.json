@@ -1,0 +1,24 @@
+[
+  {
+    "chain": "OSMO",
+    "n009_ref_usd_day": "随机抽样n=83严格循环0笔(DEGENERATE)；ProtoRev协议内套利主导(6笔)；总体UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "API公开免鉴权0或自建节点；总执行设施UNKNOWN",
+    "free_data_captured_profit": "低频观察可行 / MEV被ProtoRev协议回溯及Skip Auction竞价垄断，我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "5.6868 / 2.4963（峰值/中位与p90/中位）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "N015普查完成；ProtoRev协议内套利与Skip拍卖主导，失败率61.45%，不作真钱执行投入，维持低频观察"
+  },
+  {
+    "chain": "INJ",
+    "n009_ref_usd_day": "正向检测器检出5笔严格多跳闭环；日化推演约18066.4笔/日；总体UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "API公开免鉴权0；总执行设施UNKNOWN",
+    "free_data_captured_profit": "低频观察可行 / 特权合约跨AMM+订单簿+CLMM组合闭环，我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "42.1829 / 25.1381（峰值/中位与p90/中位）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "N015普查完成；正向检测器检出5笔闭环+排除343笔，特权路由主导，失败率5.17%，维持低频观察"
+  }
+]

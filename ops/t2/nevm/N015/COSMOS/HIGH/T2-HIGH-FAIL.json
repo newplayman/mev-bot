@@ -1,0 +1,24 @@
+{
+  "status": "FAIL",
+  "source_sha": "f068fbd4965843b67c3c921916f24ff590fc9d4a",
+  "original_offline_verify_exit": 0,
+  "raw3_actor_transfer_ledgers": "independently recomputed; see T2-RAW3-VERIFY.json",
+  "failures": [
+    "Injective EventOrderCreated counts as execution, generic event/function count not distinct >=2 actual DEX fills",
+    "no A gross out/in requirement: inflow-only gift accepted with two order-created events",
+    "positive asset set excludes all positive tokens from dust, admits multiple unrelated positive inventories",
+    "native inj/uosmo entirely exempted, without distinguishing actual inventory changes from fees",
+    "Osmosis authz grantee vs inner sender/beneficiary and contract retained profit unresolved"
+  ],
+  "synthetic_false_positive": {
+    "explicit_synthetic": true,
+    "A_out": 0,
+    "A_in": 10,
+    "unfilled_order_created_events": 2,
+    "actual_DEX_swaps": 0,
+    "detector_accepts": true,
+    "expected": false
+  },
+  "old_strict_counts_and_daily_numbers_accepted": false,
+  "next_tier": "codex gpt-6-luna medium once; frozen cache only"
+}

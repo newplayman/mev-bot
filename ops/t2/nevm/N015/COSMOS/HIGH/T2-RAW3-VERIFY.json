@@ -1,0 +1,90 @@
+[
+  {
+    "chain": "osmosis",
+    "txhash": "4F867DC0B272941BDAF81FEEE475FE0EC17BDEE1AAD21F92EA0EF35BAB24FB31",
+    "actor": "osmo1ych3kkm5cw57w5kml5vvrmzueezvyrlpcfsrhc",
+    "code": 0,
+    "fee": [
+      {
+        "denom": "uosmo",
+        "amount": "97500"
+      }
+    ],
+    "gross_transfer_ledger": {
+      "ibc/498A0751C798A0D9A389AA3691123DADA57DAA4FE165D5C75894505B876BA6E4": {
+        "gross_out": 7622884,
+        "gross_in": 7635751,
+        "net": 12867
+      },
+      "factory/osmo1f5vfcph2dvfeqcqkhetwv75fda69z7e5c2dldm3kvgj23crkv6wqcn47a0/umilkTIA": {
+        "gross_out": 11010426,
+        "gross_in": 11010426,
+        "net": 0
+      },
+      "ibc/D79E7D83AB399BFFF93433E54FAA480C191248FC556924A2A8351AE2638B3877": {
+        "gross_out": 13410630,
+        "gross_in": 13410630,
+        "net": 0
+      }
+    },
+    "proof_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/proofs/osmosis_txs_h72288001.json",
+    "file_sha256": "e7b701d24830828127fc2317d3a6be6acbe48ed12ad03cd9fd667de664aa2956"
+  },
+  {
+    "chain": "osmosis",
+    "txhash": "451094AC2F3D627F013D947854FE779847B98DAE2A296DCFEB9A32FA3763DC55",
+    "actor": "osmo1zzzzzzzzzr6n4jzs7c2gfzwpr8qnms5m4hjgtf",
+    "code": 0,
+    "fee": [
+      {
+        "denom": "uosmo",
+        "amount": "41000"
+      }
+    ],
+    "gross_transfer_ledger": {
+      "uosmo": {
+        "gross_out": 41000,
+        "gross_in": 0,
+        "net": -41000
+      },
+      "ibc/498A0751C798A0D9A389AA3691123DADA57DAA4FE165D5C75894505B876BA6E4": {
+        "gross_out": 5617029,
+        "gross_in": 5617029,
+        "net": 0
+      }
+    },
+    "proof_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/proofs/osmosis_txs_h72288005.json",
+    "file_sha256": "4b30aac22da0be90039158e428c37e5a83ac12264de555d9aca4c11b3ede26d1"
+  },
+  {
+    "chain": "injective",
+    "txhash": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+    "actor": "inj1zzzzzzzzzzw0zv0auakdh0c73qvp542y0pmyjx",
+    "code": 0,
+    "fee": [
+      {
+        "denom": "inj",
+        "amount": "429967520000000"
+      }
+    ],
+    "gross_transfer_ledger": {
+      "inj": {
+        "gross_out": 429967520000000,
+        "gross_in": 960158485055,
+        "net": -429007361514945
+      },
+      "peggy0xdAC17F958D2ee523a2206206994597C13D831ec7": {
+        "gross_out": 18360090,
+        "gross_in": 18370958,
+        "net": 10868
+      },
+      "erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": {
+        "gross_out": 0,
+        "gross_in": 1,
+        "net": 1
+      }
+    },
+    "proof_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/proofs/injective_txs_h186731901.json",
+    "file_sha256": "553fb7164fb1297800c3b787fa183a824eeb0aaa644a2bf8712fc14da179aa7c"
+  }
+]
