@@ -12,4 +12,4 @@
 - 开始22:26:34Z，原截止22:41:54Z不变；REPAIR_SPEC_CN.md/luna.log/launch/dispatch/exit在外置gen/g024c。
 - 只离线对账、逐笔诊断、tx/receipt索引和≤30行链报告；零新增RPC/HTTP，原窗口与累计请求分开。
 - 公共G024M尚未验收，旧自实现VERIFIED_CYCLE撤销，闭合/路线/净利UNKNOWN，三链证据待齐不定档。
-- M high/MF/C三个执行器现均挂PID守护；本轮不续派新链采集，先公共模块与旧四链离线回放。
+- 收尾ps仅C20636仍运行；M high/MF已退出待各自验收，守护均已挂。本轮不续派新链采集，先公共模块与旧四链回放。
