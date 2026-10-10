@@ -1,0 +1,12 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-10T17:21:22.261584+00:00",
+  "deadline_utc": "2026-10-10T18:01:22.261584+00:00",
+  "tier": 1,
+  "failure_count": 0,
+  "authority": "INBOX R044 resume 17:20Z",
+  "worker_pid": 49909,
+  "wrapper_pid": 49908,
+  "independent_guard_pid": 49910
+}
