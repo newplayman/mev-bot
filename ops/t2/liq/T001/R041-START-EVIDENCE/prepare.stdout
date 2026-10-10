@@ -1,0 +1,2 @@
+APPROVED_DEPLOYMENT_ALL_SHA_PASS
+{"status": "PREPARED_READONLY", "config_sha256": "c92721a3396cca90249b4faddb048e12f51eae0bead138b94562c3ad1b1e2549", "nonce": 236, "budget_prior_day": "0.0197604150433088410", "budget_prior_cumulative": "0.0396122164426327790", "reserve20_upper_usd": "0.19753549200", "journal_count": 4, "unique_feed_available": true, "key_opened": false}
