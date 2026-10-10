@@ -1,0 +1,13 @@
+{
+  "task": "R045h",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045h",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045h",
+  "model": "gemini-3.8-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045h/ops/t2/liq/T001/R045h-SPEC.md",
+  "start_utc": "2026-10-10T23:55:39.334420+00:00",
+  "deadline_utc": "2026-10-11T00:40:39.334420+00:00",
+  "rationale": "Next distinct offline category: Flash borrowing and paid semantics, following partial G acceptance under R045 continuous scope",
+  "worker_pid": 45084,
+  "wrapper_pid": 45083,
+  "independent_guard_pid": 45085
+}
