@@ -1,0 +1,34 @@
+{
+  "status": "FAIL_UNUSABLE",
+  "source_sha": "895daedefae1074fcf095e46bcd7b14a94f3b63b",
+  "reasons": [
+    "candidate_samples static literal amounts/gas/signers lines217-289, not derived from receipt",
+    "no raw receipt/transaction/Transfer cache; strict signer A-in/out and intermediates unproven",
+    "top1 45.0% and DefiLlama stats literals; unequal sample gross implies top1 ~73.855% gross or ~86.479% candidate-net, not45%",
+    "contiguous tail151blocks is not uniform random sample of3674blocks; window provenance/actual timing unproven",
+    "tip=0 and sameactor failure cost omitted; net incompletely accounted"
+  ],
+  "cached_raw_checks": [
+    {
+      "tx_hash": "0xf33d1b41c8b3d8b1e7fa4a4d100d3a230a93ac5aa0a04b2cf14f6d45a0c8137a",
+      "cached_swap_logs": 3,
+      "raw_receipt_cached": false,
+      "strict_A_delta_verified": false
+    },
+    {
+      "tx_hash": "0x75f6b0d52c5ed48ba0482fddd343b7bbdcc56adae76372bc3e86f6a01249c15e",
+      "cached_swap_logs": 2,
+      "raw_receipt_cached": false,
+      "strict_A_delta_verified": false
+    },
+    {
+      "tx_hash": "0x6c574d1b14bf8253d15f07e2e0aa68f697d01cee64783c11c03f4e999a07c6e1",
+      "cached_swap_logs": 2,
+      "raw_receipt_cached": false,
+      "strict_A_delta_verified": false
+    }
+  ],
+  "raw_swap_logs_sha256": "0d5e6d5dd16f7336208faddfd72786b9f056dee71973c8f2f0cb5944bae9a889",
+  "medium_rc": 0,
+  "decision": "Upgrade once to flash-high per v2; no numeric/report merge"
+}

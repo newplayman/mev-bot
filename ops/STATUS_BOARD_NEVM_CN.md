@@ -28,3 +28,4 @@
 | 2026-10-09T22:19:57.680391+00:00 | N014/HANDOFF | [DONE] 14画像+3raw已验收；1样本0fail/0tip/小本金303.06day，可达UNKNOWN；六链待命今晚收工 | REPORT-T022.md；HANDOFF_20261009T2219Z.md；N014/T2-VERIFY.log |
 | 2026-10-10T11:35:00.800145+00:00 | 升级阶梯v2 | [DONE] PROTOCOL/INBOX已核对；下个新任务每档1次，失败证据登记；六链继续待命 | REPORT-T023.md；TASKS.md |
 | 2026-10-10T20:43:42.860593+00:00 | N015六链广覆盖 | [DONE] 六个flash-medium执行器实跑，各45min独立守护；交付待验收，按新授权持续补派>=3 | REPORT-T024.md；N015/T2-LAUNCH-VERIFY.json |
+| 2026-10-10T20:58:02.042217+00:00 | N015-HyperCore验收 | [DONE] medium因硬编码/缺raw receipt FAIL；high45min已接续，其余5项运行 | REPORT-T025.md；HYPERCORE/T2-MEDIUM-FAIL.json |

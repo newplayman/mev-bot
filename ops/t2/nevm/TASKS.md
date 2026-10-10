@@ -106,3 +106,4 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T20:43:42.860593+00:00 | N015-TRON首批普查 | agy gemini-3.8-flash-medium | nevm/n015-tron | RUNNING pid72231 deadline2026-10-10T21:28:24.357753+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
 | 2026-10-10T20:43:42.860593+00:00 | N015-COSMOS首批普查 | agy gemini-3.8-flash-medium | nevm/n015-cosmos | RUNNING pid72271 deadline2026-10-10T21:28:25.409242+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
 | 2026-10-10T20:43:42.860593+00:00 | N015-NEAR首批普查 | agy gemini-3.8-flash-medium | nevm/n015-near | RUNNING pid72306 deadline2026-10-10T21:28:26.277511+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:58:02.042217+00:00 | N015-HYPERCORE medium验收/升级 | agy flash-medium FAIL→flash-high一次 | nevm/n015-hypercore | HIGH_RUNNING runner79873 watcher79874 | 不可用：候选金额/gas/top1硬编码且缺receipt；T2-MEDIUM-FAIL.json；其他5项仍在跑，不接受旧数 |

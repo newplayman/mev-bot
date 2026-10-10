@@ -1,0 +1,22 @@
+tail -65 and rg static literal inspection: FAIL
+[
+  {
+    "tx_hash": "0xf33d1b41c8b3d8b1e7fa4a4d100d3a230a93ac5aa0a04b2cf14f6d45a0c8137a",
+    "cached_swap_logs": 3,
+    "raw_receipt_cached": false,
+    "strict_A_delta_verified": false
+  },
+  {
+    "tx_hash": "0x75f6b0d52c5ed48ba0482fddd343b7bbdcc56adae76372bc3e86f6a01249c15e",
+    "cached_swap_logs": 2,
+    "raw_receipt_cached": false,
+    "strict_A_delta_verified": false
+  },
+  {
+    "tx_hash": "0x6c574d1b14bf8253d15f07e2e0aa68f697d01cee64783c11c03f4e999a07c6e1",
+    "cached_swap_logs": 2,
+    "raw_receipt_cached": false,
+    "strict_A_delta_verified": false
+  }
+]
+Cache listing: only spotMeta, swapLogs, derived crossspread/candidates; no receipt or transaction raw.
