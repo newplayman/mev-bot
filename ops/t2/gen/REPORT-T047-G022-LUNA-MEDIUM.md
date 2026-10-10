@@ -1,0 +1,12 @@
+[DONE] T-047 G022 flash-high无交付失败，夜间授权v2续派luna medium。
+- high70736于21:21:19Z rc0退出；stdout“task126后台采集等待”后terminated，无报告/回放结果/commit，HEAD仍77ebbe77且7文件未提交。
+- 这是第2次执行失败(两档均无可提交交付)，不是第3轮审旧报告；不追加同一报告独立复审。
+- 启动快照真实journal4852预扣条：storage2071×20+call2781×26=113726CU，余2386274，累计账本/lock/停止标志绝不清零。
+- 143 checkpoint/1973去重raw只是采集partial未验完备；固定300manifest SHA301a6094cfc66cc3e1e5734200dea8c79ca603431c61de7f4648675f83246bb8不变。
+- 一级夜间授权v2：现派codex gpt-6-luna medium（两失败理由已记），header实际model/reasoning/approval never核实，不sol。
+- 同WT自身gen/g022-tri3-replay；source指定env只继承STATE_RPC_URL，不打印URL/秘密，禁止Alchemy额度扩样本或trace。
+- 先核budget共享/429sticky/真实状态checkpoint，再同步前台续300+Rust回放+逐笔表/报告/commit；缺因果图/实利保留UNKNOWN不伪称T4通过。
+- 本档启动21:25:04Z，60min截止22:25:04Z；wrapper97565/worker97566(codex)/PTY14209。
+- guardian97960/PTY57346 until30s退出notify已挂，实际ps三PID通过；收到15min内验收通知，不模型监督。
+- gen/g022/high-execution-failure/evidence.json、LUNA_MEDIUM_SPEC_CN.md/luna-medium-codex.log/luna-medium-dispatch.json。
+- 4三级G02297565/G02390814/G02483927/G025b95690在跑；v2后续luna high再败停等下一任一级，累计CU硬上限不变。

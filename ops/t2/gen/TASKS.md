@@ -164,3 +164,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:20:11Z T-045/G0253822a1d2第二最终父验未过：33SHA/8tests/19from/2gas抽测通过但Aave伪topic≠官方Keccak导致空结果无效；clip.kick auth与keeper入口未区分，部分roles缺一手。high真实失败2，按独立复审上限2升级一级裁决有界接受+UNKNOWN或另授权luna范围，不自第3审/重派/RPC、不合入。gen/g025/parent-review2/evidence.json，REPORT-T045。G022/G023/G0243运行。
 
 2026-10-10T21:23:57Z T-046：G025一级裁决部分导入ec73b3a1，6任务文件+原样附注(未知Aave/未测三协议/门槛未知)，不第3审；G025b新任务用户指定gpt-6-luna medium(agy两失败/伪topic)，wt-gen-g025b-protocol-events/gen/g025b-protocol-events，21:23:05Z→22:08:05Z45min，wrapper95690/worker95691/PTY95497 guardian95969/33541已核；runtime官方ABI keccak+canonical assert，免费2rps/3000 attempts不Alchemy/key2，spec/log gen/g025b/SPEC_CN.md/codex.log。≥3G023/G024/G025b，G022high新退出待续处理；REPORT-T046。
+
+2026-10-10T21:25:47Z T-047/G022 high无交付执行失败2：21:21:19Zrc0但后台126随退出终止，无report/结果/commit；两档都无交付不第3份独立审。按夜间授权v2升codex gpt-6-luna medium97565/97566/PTY14209 guardian97960/57346已核，21:25:04Z→22:25:04Z本档60min；初始累计113726CU余2386274，固定300/143checkpoint不重置，sourceSTATE_RPC_URL不泄密；spec/log gen/g022/LUNA_MEDIUM_SPEC_CN.md/luna-medium-codex.log，失败证据high-execution-failure；共4三级继续，REPORT-T047。

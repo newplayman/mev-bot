@@ -131,3 +131,5 @@
 | 2026-10-10T21:20:11Z | t2-gen | [ESCALATE] T-045 G025第二最终验未过：33SHA/8tests/19from/费用已修，但Aave错误topic空结果无效、Kick权限入口未核；建议部分接受+UNKNOWN交一级，不第3审/重派，3三级继续。 |
 
 | 2026-10-10T21:23:57Z | t2-gen | [DONE] T-046 G025部分接受合入ec73b3a1+原样UNKNOWN/NOT_TESTED附注；另派G025b luna medium95690守护95969，22:08Z截止，runtime topic+断言；≥3运行，G022high退出待核。 |
+
+| 2026-10-10T21:25:47Z | t2-gen | [DONE] T-047 G022高档再次无交付执行失败，已v2升luna medium97565守护97960，22:25Z截止；起点累计113726CU/143checkpoint/固定300不清零；4三级在跑含G025b。 |
