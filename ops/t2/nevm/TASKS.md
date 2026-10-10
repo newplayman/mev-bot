@@ -190,3 +190,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:01:51.765843+00:00 | N015-STACKS/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-medium，沿已登记队列 | wt-nevm-n015-stacks | RUNNING PID28708 截止2026-10-10T23:46:31.077232+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
 
 | 2026-10-10T23:09:22.922559+00:00 | N015-Stacks实现失败升级 | medium FAIL→agy flash-high一次45min | nevm/n015-stacks source15c7156e | HIGH_RUNNING截止2026-10-10T23:53:49.161313+00:00 | 3raw SHA/vault账本核实；noDEX赠款误判、13vs8、sponsor/owner缺证，T2-MEDIUM-FAIL.json；冻结修复 |
+
+| 2026-10-10T23:11:13.490961+00:00 | N015-Neo high有限验收 | 原agy high；二级3raw+6tests/verify | source7ac21891 | LIMITED_RAW_NFT_OWNER_FEE_ACCEPTED | 两轮后自主部分接受NFT/owner/fee；全链/日净UNKNOWN，不合通用检测器，接ICP |
+| 2026-10-10T23:11:13.490961+00:00 | N015-ICP未触达接续 | agy flash-medium首档45min | nevm/n015-icp | RUNNING截止2026-10-10T23:55:42.340752+00:00 | 用户广覆盖授权；ICRC ledger/principal+subaccount/异步canister不同生态，官方免keyread-only query可得性先核 |

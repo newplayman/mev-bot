@@ -1,0 +1,15 @@
+{
+  "status": "LIMITED_RAW_NFT_OWNER_FEE_ACCEPTED",
+  "source_sha": "7ac218915e7c850a8db52debc4c580128d76a84c",
+  "samples": 3,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "No import generalized detector",
+    "runtime raw sample subset not whole chain zero",
+    "allowlist swap event not complete actual pool trade proof",
+    "worker writes literal test PASS lines in delivery: parent rerun used instead",
+    "direct-path unittest ModuleNotFoundError; module invocation actual pass"
+  ],
+  "authority": "一级22:12Z两轮后自主部分接受"
+}

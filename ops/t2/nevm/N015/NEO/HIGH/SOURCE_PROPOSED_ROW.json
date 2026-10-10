@@ -1,0 +1,10 @@
+{
+  "domain": "Neo N3 (NEO) NeoVM / NEP-17 / Flamingo / DEX",
+  "scope": "1-hour window [2026-10-10T21:07:17.297Z - 2026-10-10T22:07:14.738Z], 1150 blocks (75 sampled, 42 txs screened)",
+  "candidate_hashes_screened": 42,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "STRICT_CANDIDATE_SET_EMPTY: Screened 42 transactions across 75 sampled blocks in frozen window; 0 strict same-asset cycles proven; observed token events are NEP-11 NFT transfers or oracle/game calls; arbitrage yield is DEGENERATE/UNKNOWN.",
+  "recommendation": "\u5f85\u4e00\u7ea7\u88c1\u51b3",
+  "sample_window": "2026-10-10T21:07:17.297Z - 2026-10-10T22:07:14.738Z (3597.441s, 1150 blocks)"
+}

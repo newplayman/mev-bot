@@ -1,9 +1,10 @@
-# N015 Neo N3 首档核验
+# N015 Neo N3 有限原始样本验收
 
-- [DONE] source430ce8526c259bf2c70d0b41cbffc09666c2dfbb，rc0；三applicationlog SHA/status/rawfee与sender独立核实。
-- 三例HALT；原始sysfee2313020、netfee38764各笔；sender均NWfQNiCVdiZP9qWJCfkyDck4qtPrS2xu5d。
-- 三例各一个第三方Transfer amount1，sender gross出/入均空；仅缓存样本证据，不证全部owner/循环总体0。
-- 实跑n015_neo_test.py（5 tests OK）、n015_neo_verify.py（4raw SHA/文件/schema核验exit0）；测试复制gate而非实际生产路径。
-- strict gate由len(transfers)//2估DEX次数和eventname swap/order猜协议，拒收严格检测器；旧0候选/全链/日净/可达UNKNOWN。
-- 首次验收失败后v2 flash-high首次排队，优先冻结数据；23:01:31Z配额恢复后由脚本启动，不用luna绕过。
-- 证据ops/t2/nevm/N015/NEO/T2-RAW3-VERIFY.json、T2-MEDIUM-FAIL.json、T2-VERIFY.log、REPORT-T044。
+- [DONE] high源7ac218915e7c850a8db52debc4c580128d76a84c，rc0、自有树干净；按22:12Z常设规则部分接受。
+- 三applicationlog SHA/HALT/sender/signers与rawfee核实；各sysfee2313020、netfee38764，合2351784raw。
+- 三个四参数Transfer含tokenId Xg8=/Jw8=/+g8=，第三方owner出入各1raw，sender gross空；仅NFT样本原始证据。
+- 实跑python3 -m tools.onchain_research.n015_neo_test：6 tests OK；verify实际exit0，四raw SHA/文件/schema核验。
+- 直接路径test启动ModuleNotFoundError，模块方式成功；报告代码预写测试PASS句不采信，二级实跑输出为据。
+- 严格检测仍缺完整实际pool成交证明；allowlist+eventname非全链证明，不合通用检测器。
+- 75块抽样/42tx为缓存范围；不将检测0等同全链0，严格总体/日净/可达/覆盖比UNKNOWN，低成本待命为研究建议。
+- 两轮后不追加独立审；证据N015/NEO/HIGH/T2-RAW3-VERIFY.json、T2-VERIFY.log、T2_ACCEPTED_RESULT.json；REPORT-T048。

@@ -157,3 +157,5 @@ N015 T045 Stacks：medium因429全局配额退出，无RESULT/DELIVERY；231文�
 N015 T046 2026-10-10T23:01:51.765843+00:00：Kadena/Vaulta/IOTA/Neo high及Stacks medium五执行器配额恢复实启，均截止23:46:31Z、watcher已核；只记录运行状态，各链候选/日净/可达尚未验收，维持UNKNOWN。
 
 N015 T047 Stacks：medium恢复3raw SHA/status/sponsor/vault账本核实，vault净397171/102218/865594microSTX不证signer收益；生产gate无>=2DEX、noDEX赠款误判且verifier13vsRESULT8。严格普查/旧日化拒收，owner/净额/可达UNKNOWN，v2 high首次45min冻结修复。
+
+N015 T048 Neo：high3raw SHA/HALT/signers/fee与四字段NFT owner转移1raw核实，sender gross空；6生产函数测试及verify实际exit0。部分接受NFT/owner/fee样本；allowlist+事件非完整实际成交/总体证明，全链strict/日净/可达UNKNOWN，低成本待命研究建议。不第三轮审，ICP未触达medium45min接续。
