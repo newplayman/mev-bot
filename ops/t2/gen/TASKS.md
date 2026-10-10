@@ -235,3 +235,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:27:42Z | G024N | J/K收口后補未统一诊断链批；起agy medium，wrapper36115/逐worker守护/整体PTY91530，deadline2026-10-11T00:27:12.494718+00:00；snapshot freshness与未知闭环口径硬要求 |
 
 | 2026-10-10T23:27:42Z | G024O | J/K收口后補未统一诊断链批；起agy medium，wrapper36242/逐worker守护/整体PTY97236，deadline2026-10-11T00:27:21.254184+00:00；snapshot freshness与未知闭环口径硬要求 |
+
+| 2026-10-10T23:30:45Z | G024L | 34757896首验有界接受：13tests/298ledger/298SHA/2父例+独立候选同to复算，66闭环UNKNOWN；三链G015证据待齐，收口 |

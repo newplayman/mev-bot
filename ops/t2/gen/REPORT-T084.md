@@ -1,0 +1,11 @@
+[DONE] T084 G024L 首验有界接受收口（2026-10-10T23:30:45Z）
+- source34757896，工作树清洁；worker33794/wrapper33788同交付去重。
+- python3 -m pytest -q tests/test_gen_g024l_collector.py tests/test_cycle_closure.py：13 passed in 0.02s。
+- 298 PRE/298 POST唯一请求，298bodySHA均通过：Ronin173/Chiliz44/Kaia81。
+- 父核真实边界时间与快照lag：三链3600s；lag1.002/0.734/-0.932s，未见陈旧快照。
+- 父从raw重算candidate101/0/16，确定性抽样50/0/16，Ronin/Kaia各1真实tx+receipt字段相等。
+- 各20fullblock candidate-derived top3 to父复算：匹配13/0/1，所有14receipt status1，样本无失败。
+- 全窗失败费/完整fee/native币种/真实闭环/路线/net/基础设施/G015证据待齐，不强定档。
+- 66候选closed_loop均None，父小文档修明确未知，不把true计数0当真实闭环0。
+- 导入6任务文件；外置gen/g024l/parent-review1/evidence.json含实际父复核，不追加采集、不第三审M。
+- N/O继续守护；补R纯离线汇总已接受证据，避免把候选数字当经济机会；Ghigh与旧完成队列仍待验。
