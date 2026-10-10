@@ -1,0 +1,15 @@
+{
+  "classification": "SUPERSEDED_EXIT_NOT_EXECUTOR_FAILURE",
+  "old_pid": 16465,
+  "old_exit": {
+    "exit_code": 1,
+    "ended_utc": "2026-10-10T15:21:53.447667+00:00",
+    "worker_pid": 16465
+  },
+  "replacement_reason": "tier115:20 resource/latency spec",
+  "effective_pid": 18309,
+  "effective_guard_pid": 18310,
+  "effective_alive": true,
+  "failure_count": 0,
+  "utc": "2026-10-10T15:23:25.250524+00:00"
+}
