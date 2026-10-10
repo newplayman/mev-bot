@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_trigger_runner.py", line 978, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_trigger_runner.py", line 958, in main
+    provider.close()
+  File "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_feed_provider.py", line 272, in close
+    raise RuntimeError("feed reader did not stop; feed lock retained")
+RuntimeError: feed reader did not stop; feed lock retained

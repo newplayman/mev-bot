@@ -1,0 +1,118 @@
+{
+  "utc": "2026-10-10T08:10:32.027986+00:00",
+  "live_exit": {
+    "started_utc": "2026-10-10T06:26:58.486184+00:00",
+    "ended_utc": "2026-10-10T07:57:58.540730+00:00",
+    "exit_code": 124,
+    "stop_reason": "EXIT",
+    "wall_seconds": 5460.055,
+    "runner_sha256": "5addbc717265df08e67d04a103e162cb3c4c03f0991e794d26ffdd7e8c52fe08",
+    "config_sha256": "9d3c38c9be23a931d2034a4fd303365069eb34f3312ceea183fccd38e7d77eaa"
+  },
+  "before": {
+    "chain_id": "0x1237",
+    "nonce_latest": "0xe0",
+    "nonce_pending": "0xe0",
+    "code": "0x",
+    "balance_wei": "1908279041287195"
+  },
+  "after": {
+    "nonce_latest": "0xe0",
+    "nonce_pending": "0xe0",
+    "balance_wei": "1908279041287195"
+  },
+  "canonical_samples": [],
+  "sent_count": 0,
+  "canonical_receipt_count": 0,
+  "settled_count": 0,
+  "journal_unknown_count": 0,
+  "unresolved_nonce_keys": [],
+  "gas_fee_wei": 0,
+  "balance_delta_wei": 0,
+  "balance_delta_matches_gas": true,
+  "gas_usd_spot": "0.00",
+  "gas_usd_upper": "0.000",
+  "today_gas_usd_upper": "0.0058315348815030010",
+  "cumulative_gas_usd_upper": "0.0256833362808269390",
+  "accounting_closed": true,
+  "results_count": 0,
+  "stale_by_reason": {},
+  "hotpath_fsync_values": [],
+  "hotpath_all_zero": false,
+  "own_delta_block_distribution": {
+    "n": 0,
+    "p50": null,
+    "p90": null,
+    "values": []
+  },
+  "own_idx_distribution": {
+    "n": 0,
+    "p50": null,
+    "p90": null,
+    "values": []
+  },
+  "competitor_delta_block_distribution": {
+    "n": 0,
+    "p50": null,
+    "p90": null,
+    "values": []
+  },
+  "competitor_idx_distribution": {
+    "n": 0,
+    "p50": null,
+    "p90": null,
+    "values": []
+  },
+  "timing_ms": {
+    "recv_to_decode_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "decode_to_match_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "queue_delay_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "match_to_send_start_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "recv_to_send_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "queue_to_send_start_ns": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "send_to_ack_eira_az3": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    },
+    "send_to_ack_blockrazor_us": {
+      "n": 0,
+      "p50": null,
+      "p90": null,
+      "values": []
+    }
+  },
+  "feed_flock_available_after": true,
+  "trigger_types": {}
+}

@@ -1,0 +1,32 @@
+{
+  "pid": 205782,
+  "started_utc": "2026-10-10T06:26:58.486184+00:00",
+  "command": [
+    "timeout",
+    "5460",
+    "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python",
+    "-m",
+    "scripts.liq_wsnet.r028_trigger_runner",
+    "--live",
+    "--ack-live-risk",
+    "--accepted-runner-sha256",
+    "5addbc717265df08e67d04a103e162cb3c4c03f0991e794d26ffdd7e8c52fe08",
+    "--config",
+    "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/r028-live-config.json",
+    "--preflight-proof",
+    "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/preflight-proof.json",
+    "--journal",
+    "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/journal-r036-live.jsonl",
+    "--task-run-id",
+    "r036-20261010T044056Z",
+    "--target-pool-evidence",
+    "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/target-pool-evidence.json",
+    "--budget-ledger",
+    "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/budget-ledger.json",
+    "--max-triggers",
+    "20"
+  ],
+  "outer_timeout_seconds": 5460,
+  "run_timeout_seconds": 5400,
+  "max_triggers": 20
+}

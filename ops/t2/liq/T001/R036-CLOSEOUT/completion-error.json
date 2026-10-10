@@ -1,0 +1,1 @@
+{"error_class": "CalledProcessError", "message": "Command '['ssh', '-i', '/Users/bendu/.ssh/aws-rh.pem', 'ubuntu@3.18.104.246', 'cd /home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z && python3 -c \\'import time;from pathlib import Path;t=time.monotonic();p=Path(\\'\"\\'\"\\'live-exit.json\\'\"\\'\"\\');\\nwhile not p.exists() and time.monotonic()-t<"}

@@ -1,0 +1,11 @@
+{"live_exit_exists": true, "statuses": {"RUN_START": 1, "SIGNED": 90, "ARMED": 90, "NOT_SENT_DISCARDED": 90}, "stdout": "", "stderr_tail": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_trigger_runner.py\", line 978, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_trigger_runner.py\", line 958, in main\n    provider.close()\n  File \"/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/scripts/liq_wsnet/r028_feed_provider.py\", line 272, in close\n    raise RuntimeError(\"feed reader did not stop; feed lock retained\")\nRuntimeError: feed reader did not stop; feed lock retained\n", "runner_sha": "5addbc717265df08e67d04a103e162cb3c4c03f0991e794d26ffdd7e8c52fe08"}
+{
+  "started_utc": "2026-10-10T06:26:58.486184+00:00",
+  "ended_utc": "2026-10-10T07:57:58.540730+00:00",
+  "exit_code": 124,
+  "stop_reason": "EXIT",
+  "wall_seconds": 5460.055,
+  "runner_sha256": "5addbc717265df08e67d04a103e162cb3c4c03f0991e794d26ffdd7e8c52fe08",
+  "config_sha256": "9d3c38c9be23a931d2034a4fd303365069eb34f3312ceea183fccd38e7d77eaa"
+}
+
