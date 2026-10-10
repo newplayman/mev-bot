@@ -1,0 +1,13 @@
+{
+  "task": "R044-B-formal-posthoc",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc",
+  "base_commit": "d07096357774a294eb9ec85a895786fc40f046fa",
+  "model": "gemini-3.8-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc/ops/t2/liq/T001/R044-B-FORMAL-POSTHOC-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc",
+  "start_utc": "2026-10-10T23:06:10.961300+00:00",
+  "deadline_utc": "2026-10-10T23:51:10.961300+00:00",
+  "worker_pid": 30538,
+  "wrapper_pid": 30537,
+  "independent_guard_pid": 30539
+}

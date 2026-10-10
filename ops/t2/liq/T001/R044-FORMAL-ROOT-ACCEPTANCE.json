@@ -1,0 +1,146 @@
+{
+  "verdict": "PASS",
+  "original_verdict": "FAIL",
+  "rule": "tier1 20:58Z shutdown tail<=20 and time>=window end",
+  "window": [
+    85297598,
+    85367609
+  ],
+  "covered": 69994,
+  "chain_blocks": 70012,
+  "coverage_ratio": 0.9997429012169342,
+  "merged_ranges": [
+    [
+      85297598,
+      85367591
+    ]
+  ],
+  "internal_gap": false,
+  "tail_blocks": 18,
+  "shutdown_pseudo_failure": true,
+  "failed_ranges": [
+    {
+      "from_block": 85367592,
+      "to_block": 85367594,
+      "fetch_success": true,
+      "delivery_completion": false,
+      "error": {
+        "message": "ws_send_failed"
+      },
+      "monotonic_timestamp": 1315162972095382
+    }
+  ],
+  "poll_errors": [
+    {
+      "type": "abnormal_ws_disconnect",
+      "close_code": 1006,
+      "mono_ns": 1315162771315263
+    }
+  ],
+  "window_end_mono_ns": 1315162771315263,
+  "gate": {
+    "upstream_identity": "ALCHEMY_RH",
+    "upstream_url": "ALCHEMY_RH",
+    "total_requests": 52509,
+    "total_batch_elements": 52509,
+    "total_elements_emitted": 52509,
+    "max_total_elements": 100000,
+    "blocked_methods": 0,
+    "quota_errors": 0,
+    "rolling_1s_peak": 12,
+    "hard_stop_latched": false,
+    "observed_chain_id": 4663,
+    "method_counts": {
+      "eth_chainId": 1,
+      "eth_blockNumber": 5561,
+      "eth_call": 36913,
+      "eth_getLogs": 9915,
+      "eth_gasPrice": 119
+    },
+    "latency_ms": {
+      "count": 10000,
+      "p50": 304.4122220017016,
+      "p90": 569.3369510117918,
+      "p99": 1281.2597639858723,
+      "max": 1740.8342310227454
+    }
+  },
+  "resource": {
+    "monitored_pid": 669714,
+    "total_samples": 759,
+    "total_monitoring_s": 7618.71,
+    "peak_proc_cpu_single_core_pct": 4.87,
+    "peak_proc_cpu_norm_2cpu_pct": 2.43,
+    "peak_rss_mb": 92.67,
+    "continuous_overload_latched": false,
+    "overload_criteria": "3 consecutive 10s samples with proc_cpu > 80.0%",
+    "latency_summary": {
+      "total_decisions": 108243,
+      "p50_ms": 9.02,
+      "p90_ms": 1049.0,
+      "p99_ms": 1691.64,
+      "max_ms": 12404.86,
+      "degenerate": false,
+      "status": "MEASURED",
+      "minimum_n": 30
+    },
+    "latency_by_pipeline": {
+      "two_leg": {
+        "n": 24876,
+        "p50_ms": 6.66,
+        "p90_ms": 19.39,
+        "p99_ms": 57.63,
+        "max_ms": 164.7,
+        "minimum_n": 30,
+        "status": "MEASURED"
+      },
+      "tri": {
+        "n": 83367,
+        "p50_ms": 10.28,
+        "p90_ms": 1113.1,
+        "p99_ms": 1813.86,
+        "max_ms": 12404.86,
+        "minimum_n": 30,
+        "status": "MEASURED"
+      }
+    }
+  },
+  "bootstrap": {
+    "ok": 10948,
+    "failed": 460,
+    "n": 11408,
+    "success_rate": 0.9596774193548387,
+    "initialized_windows": 845,
+    "status": "PARTIAL"
+  },
+  "event_integrity": {
+    "bridge_delivered_events": 43402,
+    "engine_processed_events": 43402,
+    "integrity_ratio": 1.0,
+    "signals_total": 150933,
+    "orders_emitted": 269,
+    "status": "MEASURED"
+  },
+  "tri_state_incomplete": 34308,
+  "archive_sha256": "26836cd6762c40ee6340a1db89096db5ad862cb3855be5554fa00662adae67ef",
+  "archive_bytes": 19145268,
+  "original_acceptance_sha256": "6dcafdaee0a36b6ffde54ed41cf87b3092a49881330f7e540734b8ad4dcf418d",
+  "binary_sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+  "watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+  "B_package_root_tests": "21 passed in 1.60s",
+  "raw_responses_compressed_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+  "raw_responses_compressed_bytes": 226103169,
+  "B_dispatch": {
+    "task": "R044-B-formal-posthoc",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc",
+    "base_commit": "d07096357774a294eb9ec85a895786fc40f046fa",
+    "model": "gemini-3.8-flash-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc/ops/t2/liq/T001/R044-B-FORMAL-POSTHOC-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc",
+    "start_utc": "2026-10-10T23:06:10.961300+00:00",
+    "deadline_utc": "2026-10-10T23:51:10.961300+00:00",
+    "worker_pid": 30538,
+    "wrapper_pid": 30537,
+    "independent_guard_pid": 30539
+  }
+}
