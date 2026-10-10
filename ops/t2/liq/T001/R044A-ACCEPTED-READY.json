@@ -1,0 +1,48 @@
+{
+  "ready_version": "2.0",
+  "generated_utc": "2026-10-10T16:40:00Z",
+  "status": "BUILT_NOT_SMOKED",
+  "branch": "liq/r044-shadow-a-luna",
+  "selected_commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+  "source_tree_status": "Code source commit 9c89292f; tracked source tree has no edits after commit. Untracked task specifications remain in worktree.",
+  "current_binary": {
+    "status": "BUILT",
+    "path": "bin/rh-engine-aarch64-unknown-linux-musl-tri3-9c89292",
+    "sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+    "size_bytes": 8254216,
+    "file_type": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped",
+    "expected_target": "aarch64-unknown-linux-musl",
+    "build_profile": "release static stripped",
+    "build_command": "RUSTC_BOOTSTRAP=1 CC_aarch64_unknown_linux_musl=tools/r044_zig_cc.sh AR_aarch64_unknown_linux_musl=tools/r044_zig_ar.sh CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=/Volumes/My\\ Passport/Local-Migrations/codex-t2/tmp/r040-zig-linker.sh CARGO_TARGET_DIR=/Volumes/My\\ Passport/Local-Migrations/codex-t2/cargo-target TMPDIR=/Volumes/My\\ Passport/Local-Migrations/codex-t2/tmp cargo -Z build-std=std,panic_abort build --release --target aarch64-unknown-linux-musl --manifest-path rh_engine/Cargo.toml --features tri3 --offline",
+    "exit_code": 0,
+    "log_path": "validation_logs/r044-build-std-tri3.log",
+    "log_sha256": "6a1bf7a18bb9da6568b0c69fac431724a1e28581f654cdaeb80371fa3bf96c5e"
+  },
+  "previous_pack_binary_reference": {
+    "path": "bin/rh-engine",
+    "sha256": "f076752d7682127b12769b7fc144dd8f17c1fe6834aafd17fae252b153d39d88",
+    "preserved": true,
+    "matches_current_timing_source": false
+  },
+  "input_manifest_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+  "pack_sha256": "c111a0f66b263dafa2c147f6e5443c9738c529731d35826284bba22bce0977a3",
+  "pack_hash_scope": "all pack files except READY.json and PACK_SHA256.json; PACK_SHA256.json entries cover all files except itself",
+  "validation_evidence": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R044/A/validation_logs/r044_validation.log",
+    "sha256": "85f70b8fcd39e504548f6106ffc1d2241389918dbea68429a33d5f6eb49d596b",
+    "commands": 8,
+    "exit_zero": 8,
+    "exit_nonzero": 0
+  },
+  "tests": [
+    "python3 tools/test_r044_gate.py",
+    "python3 tools/test_r044_acceptance.py",
+    "python3 tools/test_r044_fake_e2e.py",
+    "python3 tools/test_r044_timed_exec.py",
+    "cargo test --manifest-path rh_engine/Cargo.toml --features tri3 --test tri_engine_tests --test shadow_instr_smoke"
+  ],
+  "run_plan": "RUN_PLAN.json",
+  "data_contract": "R044-DATA-CONTRACT.json",
+  "negative_outcome": "acceptable and anticipated; do not reinterpret FAIL as PASS",
+  "build_status": "BUILT_NOT_SMOKED"
+}

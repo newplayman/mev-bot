@@ -1,0 +1,22 @@
+--- pack/tools/r044_run_smoke.sh
++++ runtime/tools/r044_run_smoke.sh
+@@ -56,7 +56,7 @@
+ python3 "$SCRIPT_DIR/r044_timed_exec.py" --timeout-s 960 --pid-file "$TARGET_DIR/engine.pid" --exit-file "$TARGET_DIR/engine.watchdog.json" -- "$ENGINE_BIN" shadow --rpc-url "http://127.0.0.1:${GATE_PORT:-8547}" --node-ws "ws://127.0.0.1:${BRIDGE_PORT:-8548}" \
+   --watchlist "$CURRENT_WATCHLIST" --tax-cache "$INPUTS_DIR/tax_cache.json" \
+   --pair-persistence "$INPUTS_DIR/pair_persistence.json" --out-dir "$TARGET_DIR" --duration-s 900 \
+-  --enable-tri --skip-hooked-signals=true --allow-remote-rpc=true >"$TARGET_DIR/engine.stdout.log" 2>&1 & WATCHDOG_PID=$!
++  --enable-tri --skip-hooked-signals --allow-remote-rpc >"$TARGET_DIR/engine.stdout.log" 2>&1 & WATCHDOG_PID=$!
+ for _ in $(seq 1 100); do [[ -s "$TARGET_DIR/engine.pid" ]] && break; sleep .05; done
+ [[ -s "$TARGET_DIR/engine.pid" ]]
+ ENGINE_PID="$(cat "$TARGET_DIR/engine.pid")"
+--- pack/tools/r044_run_2h.sh
++++ runtime/tools/r044_run_2h.sh
+@@ -47,7 +47,7 @@
+ BRIDGE_READY=0
+ for _ in $(seq 1 50); do if [[ -s "$TARGET_DIR/bridge.metrics.json" ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("chain_id")==4663 else 1)' "$TARGET_DIR/bridge.metrics.json"; then BRIDGE_READY=1; break; fi; sleep .1; done
+ [[ "$BRIDGE_READY" == 1 ]]
+-python3 "$SCRIPT_DIR/r044_timed_exec.py" --timeout-s 7260 --pid-file "$TARGET_DIR/engine.pid" --exit-file "$TARGET_DIR/engine.watchdog.json" -- "$ENGINE_BIN" shadow --rpc-url "http://127.0.0.1:${GATE_PORT:-8547}" --node-ws "ws://127.0.0.1:${BRIDGE_PORT:-8548}" --watchlist "$WATCHLIST" --tax-cache "$INPUTS_DIR/tax_cache.json" --pair-persistence "$INPUTS_DIR/pair_persistence.json" --out-dir "$TARGET_DIR" --duration-s 7200 --enable-tri --skip-hooked-signals=true --allow-remote-rpc=true >"$TARGET_DIR/engine.stdout.log" 2>&1 & WATCHDOG_PID=$!
++python3 "$SCRIPT_DIR/r044_timed_exec.py" --timeout-s 7260 --pid-file "$TARGET_DIR/engine.pid" --exit-file "$TARGET_DIR/engine.watchdog.json" -- "$ENGINE_BIN" shadow --rpc-url "http://127.0.0.1:${GATE_PORT:-8547}" --node-ws "ws://127.0.0.1:${BRIDGE_PORT:-8548}" --watchlist "$WATCHLIST" --tax-cache "$INPUTS_DIR/tax_cache.json" --pair-persistence "$INPUTS_DIR/pair_persistence.json" --out-dir "$TARGET_DIR" --duration-s 7200 --enable-tri --skip-hooked-signals --allow-remote-rpc >"$TARGET_DIR/engine.stdout.log" 2>&1 & WATCHDOG_PID=$!
+ for _ in $(seq 1 100); do [[ -s "$TARGET_DIR/engine.pid" ]] && break; sleep .05; done
+ [[ -s "$TARGET_DIR/engine.pid" ]]
+ ENGINE_PID="$(cat "$TARGET_DIR/engine.pid")"
