@@ -151,3 +151,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T22:01:15.384628+00:00 | N015-MultiversX luna有限验收 | 原luna medium；二级3raw核实 | sourceeadadb36 | LIMITED_RAW_OPERATIONS_UNKNOWN_GATE_ACCEPTED | UNKNOWN2/失败排除1；raw缺identifier不猜，成功/失败费用分列；全链/日净UNKNOWN，接IOTA |
 | 2026-10-10T22:01:15.384628+00:00 | N015-Flow medium验收升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-flow sourcec94417b3 | HIGH_RUNNING截止2026-10-10T22:45:37.354539+00:00 | 3raw receipt核实；原AST gate未用status/2DEX/dust误判复现，Cadence无执行账本；T2-MEDIUM-FAIL.json |
 | 2026-10-10T22:01:15.384628+00:00 | N015-IOTA未触达接续 | agy flash-medium首档 | nevm/n015-iota | RUNNING截止2026-10-10T22:45:37.354517+00:00 | 用户广覆盖授权；官方核当前协议/执行模型，免key公开数据/实际owner资产循环，45min有界 |
+
+| 2026-10-10T22:04:50.905550+00:00 | N015-Tezos medium验收升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-tezos sourcefc7a5dc8 | HIGH_RUNNING截止2026-10-10T22:49:21.625115+00:00 | 3raw精确operation/token账本重现；原AST failed+dust999999999仍strict，identity/actualDEX缺证；T2-MEDIUM-FAIL.json |

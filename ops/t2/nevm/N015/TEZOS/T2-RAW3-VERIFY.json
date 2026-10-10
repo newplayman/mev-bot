@@ -1,0 +1,205 @@
+[
+  {
+    "hash": "ooCRQxACqJqzveDe1DhdiR9fY8fF1bSxXeoqK1fyxDrPudf6MRQ",
+    "owner": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+    "status_set": [
+      "applied"
+    ],
+    "exact_group_operation_ids": [
+      2960516783800320,
+      2960516784848896,
+      2960516785897472,
+      2960516786946048,
+      2960516787994624,
+      2960516789043200,
+      2960516790091776,
+      2960516791140352,
+      2960516792188928,
+      2960516793237504,
+      2960516794286080,
+      2960516795334656
+    ],
+    "asset_key_contract_tokenid_gross": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "out": 1696305,
+        "in": 1700964,
+        "net": 4659
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "out": 1277599386156733740,
+        "in": 1277599386156733741,
+        "net": 1
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "out": 1700921,
+        "in": 1700921,
+        "net": 0
+      }
+    },
+    "token_metadata": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "symbol": "USDt",
+        "decimals": "6"
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "symbol": "kUSD",
+        "decimals": "18"
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "symbol": "USDC.e",
+        "decimals": "6"
+      }
+    },
+    "fee_raw": {
+      "bakerFee": 10109,
+      "storageFee": 0,
+      "allocationFee": 0,
+      "gasUsed": 48794
+    },
+    "group_sha256": "534c9e86bb3b485d65c8e82885f31fcf623e2b2b74eef4a86c868fbd9906fa88"
+  },
+  {
+    "hash": "onfPpRxWyvjmsdoMhPapBS3SgLcCpFEYTiSZLpD7SAWFkvdXgF9",
+    "owner": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+    "status_set": [
+      "applied"
+    ],
+    "exact_group_operation_ids": [
+      2960516941086720,
+      2960516942135296,
+      2960516943183872,
+      2960516944232448,
+      2960516945281024,
+      2960516946329600,
+      2960516947378176,
+      2960516948426752,
+      2960516949475328,
+      2960516950523904,
+      2960516951572480,
+      2960516952621056,
+      2960516953669632,
+      2960516954718208,
+      2960516955766784,
+      2960516956815360,
+      2960516957863936
+    ],
+    "asset_key_contract_tokenid_gross": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "out": 778593,
+        "in": 781695,
+        "net": 3102
+      },
+      "KT1XRPEPXbZK25r3Htzp2o1x7xdMMmfocKNW:0": {
+        "out": 777420298923,
+        "in": 777420298923,
+        "net": 0
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "out": 587485994975200208,
+        "in": 587485994975200208,
+        "net": 0
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "out": 781728,
+        "in": 781728,
+        "net": 0
+      }
+    },
+    "token_metadata": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "symbol": "USDt",
+        "decimals": "6"
+      },
+      "KT1XRPEPXbZK25r3Htzp2o1x7xdMMmfocKNW:0": {
+        "symbol": "uUSD",
+        "decimals": "12"
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "symbol": "kUSD",
+        "decimals": "18"
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "symbol": "USDC.e",
+        "decimals": "6"
+      }
+    },
+    "fee_raw": {
+      "bakerFee": 9308,
+      "storageFee": 0,
+      "allocationFee": 0,
+      "gasUsed": 60248
+    },
+    "group_sha256": "c22e47dfdfa1c41e5916d6317cd9d79856f6205d388e59e90d1cdfbe26988e2b"
+  },
+  {
+    "hash": "oowG5zkLSYszW5uFL1AKjdYvpwXxdgfSNkCaGauaTbsfwvpAQDW",
+    "owner": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+    "status_set": [
+      "applied"
+    ],
+    "exact_group_operation_ids": [
+      2960517112004608,
+      2960517113053184,
+      2960517114101760,
+      2960517115150336,
+      2960517116198912,
+      2960517117247488,
+      2960517118296064,
+      2960517119344640,
+      2960517120393216,
+      2960517121441792,
+      2960517122490368,
+      2960517123538944,
+      2960517124587520,
+      2960517125636096,
+      2960517126684672
+    ],
+    "asset_key_contract_tokenid_gross": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "out": 472685,
+        "in": 475077,
+        "net": 2392
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "out": 356788580887297521,
+        "in": 356788580887297521,
+        "net": 0
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "out": 474627,
+        "in": 474627,
+        "net": 0
+      },
+      "KT1LN4LPSqTMS7Sd2CJw4bbDGRkMv2t68Fy9:0": {
+        "out": 489581,
+        "in": 489581,
+        "net": 0
+      }
+    },
+    "token_metadata": {
+      "KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o:0": {
+        "symbol": "USDt",
+        "decimals": "6"
+      },
+      "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": {
+        "symbol": "kUSD",
+        "decimals": "18"
+      },
+      "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": {
+        "symbol": "USDC.e",
+        "decimals": "6"
+      },
+      "KT1LN4LPSqTMS7Sd2CJw4bbDGRkMv2t68Fy9:0": {
+        "symbol": "USDtz",
+        "decimals": "6"
+      }
+    },
+    "fee_raw": {
+      "bakerFee": 7862,
+      "storageFee": 0,
+      "allocationFee": 0,
+      "gasUsed": 59385
+    },
+    "group_sha256": "d72fb42173307390db1d1cf3605d68ce297883e9b381f5161180b102855775ca"
+  }
+]

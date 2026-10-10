@@ -1,0 +1,3 @@
+Independent3 group SHA/owner/exact transaction IDs/token contract+tokenId gross/declaredfee PASS
+Raw A deltas4659/3102/2392 reproduced, not USDnet/strict proof
+Original AST gate on explicit failed tx A100out110in/B loss999999999 accepts=True; false positive reproduced

@@ -43,3 +43,4 @@
 | 2026-10-10T21:51:08.786942+00:00 | N015-Cosmos/Cardano/Tezos | [DONE] Cosmos luna3raw ledger有限验收、净额UNKNOWN；Cardano rc3无交付high接续；Tezos medium45min实派，4运行>=3 | REPORT-T037.md；COSMOS/LUNA_MEDIUM/T2_ACCEPTED_RESULT.json；T2-RUNNING-AFTER-T037.json |
 | 2026-10-10T21:52:36.670180+00:00 | N015-MultiversX high | [DONE] 3冻结raw核实；跨shard空SCR+重复event仍strict反例复现，高档拒收；luna medium45min实派，5运行>=3 | REPORT-T038.md；HIGH/T2-HIGH-FAIL.json；T2-RUNNING-AFTER-T038.json |
 | 2026-10-10T22:01:15.384628+00:00 | N015-Flow/MultiversX/IOTA | [DONE] MultiversX3raw operations有限验收UNKNOWN2/失败1；Flow原AST gate误判拒收high接续；IOTA medium45min实派，5运行>=3 | REPORT-T039.md；两T2验收证据；T2-RUNNING-AFTER-T039.json |
+| 2026-10-10T22:04:50.905550+00:00 | N015-Tezos | [DONE] 3raw精确资产/operation账本核实；failed+dust1e9误判复现，medium拒收；high45min实派，4运行>=3 | REPORT-T040.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T040.json |

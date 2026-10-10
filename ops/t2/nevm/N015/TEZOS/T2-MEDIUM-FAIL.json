@@ -1,0 +1,23 @@
+{
+  "status": "FAIL",
+  "source_sha": "fc7a5dc8d5c2a601e0c7a817880d8c4cb3ecc19c",
+  "raw3_exact_operation_id_contract_tokenid_ledger_sha": "PASS",
+  "failures": [
+    "intermediate raw threshold1e9 while report says <=1; original AST failed/B-loss counterexample accepted",
+    "status variable not used by strict gate, need all relevant operation applied",
+    "token symbol used as identity merges different contracts/tokenids",
+    "transfer transactionId joined by min/max range instead of exact group IDs",
+    "DEX entrypoint or target alias substring counted without executed pool/amount proof",
+    "USDt/kUSD/USDC_e quotes fixed1; no verified window peg; no synthetic or independent sample test delivered"
+  ],
+  "counterexample": {
+    "explicit_synthetic": true,
+    "A_out": 100,
+    "A_in": 110,
+    "B_inventory_loss": 999999999,
+    "status": "failed",
+    "original_gate_accepts": true
+  },
+  "old_strict14_top1_daily_net": "REJECTED/UNKNOWN",
+  "next_tier": "agy flash-high once"
+}

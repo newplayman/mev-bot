@@ -133,3 +133,5 @@ N015 T037 Cosmos：luna有限接受3raw多币gross/fee/SHA及随机缓存83/348t
 N015 MultiversX T038：high自测exit0但distinct直接event长度、SCR缺失默认True；跨shard空SCR+重复同pool事件仍strict反例复现，严格普查拒收。3冻结raw hash/owner/status/费用/SHA核实；旧0/921不合、严格/日净/可达/覆盖比UNKNOWN。v2 luna medium45min冻结缓存接续，三档待证。
 
 N015 T039 MultiversX：luna3raw operations/SHA/fee有限验收，UNKNOWN2/失败排除1；原始两成功费1094410070000000 atto/失败429185000000000 atto非全部actor成本，全链/日净/可达UNKNOWN，待命建议待一级。Flow3raw receipt已核但源码gate无status/2DEX/dust，Cadence缺执行账本，medium严格普查拒收→high45min；IOTA新medium45min接续。
+
+N015 Tezos T040：3raw精确operation IDs/token contract+tokenId gross/费用核实，A净4659/3102/2392raw重现；medium gate未用applied且dust1e9与报告<=1冲突，failed+大额库存亏损仍strict反例复现。旧strict14/top1/日净USD不合；全链/可达/成本比UNKNOWN，high45min接续，三档待证。

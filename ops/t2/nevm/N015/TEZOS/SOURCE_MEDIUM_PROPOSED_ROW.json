@@ -1,0 +1,10 @@
+{
+  "domain": "Tezos (XTZ) Michelson / FA1.2 / FA2 DEXs (QuipuSwap, Plenty Network, FlatYouves)",
+  "scope": "1-hour window 100% full census of 989 transactions (247 operation groups) and 239 token transfers, 51 DEX groups screened",
+  "candidate_hashes_screened": 51,
+  "signer_strict_cycles_proven": 14,
+  "usd_net": "UNKNOWN (contains unpriced tokens; verified USDT cycles net +0.002002 USD/h)",
+  "reason": "14 strict cycles proven across 3/4 hops on Michelson DEXs (QuipuSwap/Plenty/Youves); top arbitrageur tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK holds 92.86% share; net per trade is tiny (<$0.002/tx); unpriced synthetic tokens prevent full USD aggregation",
+  "recommendation": "待一级裁决",
+  "sample_window": "2026-10-10T20:45:00Z - 2026-10-10T21:45:00Z (blocks 15317376 - 15317963, 588 blocks, 3600s)"
+}
