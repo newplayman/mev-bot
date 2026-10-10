@@ -1,0 +1,101 @@
+{
+  "incremental_diff_sha256": "9684e0c92142b0238ff8705cbbd412c7f1c9579a318693c9fdcf9beb4c821ac6",
+  "cumulative_diff_sha256": "4de26c50298c9ceaf0c08dd70df7bc9a867503e1f7d28247b647a5548770182d",
+  "manifest_checks": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/final/r040b-cargo-test.stdout.txt",
+      "sha256": "cc64bf10ad15dd23b6afc376f6b70702a1bd8191f5610ea0b0e14e36fa3b77f3"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/final/r040b-python-tests.stdout.txt",
+      "sha256": "89055449b9ee2b96c05f831148a1434e0df7a75ce824209be4a62847d5dfe5c7"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/final/r040b-original-regression.stdout.txt",
+      "sha256": "24835b731d81fbc6aa0d6ea2af5f03e73b34e669b4709a0373a945d2be907e1f"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/final/r040b-cross-build.stdout.txt",
+      "sha256": "130cd73ce7ede63eb2acad6e41a337cc494860f378fc912ca769cdb803887a6c"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/samples.jsonl",
+      "sha256": "c7f33ea4f35e5f60381e88609656b1f842c19c23199491a0c61c41abfbc0ffe9"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/rust-events.json",
+      "sha256": "835047ecb7ceee36f52c4a52bc2b46c338fa9e9863c195fd52240b6fbcfb0328"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/socket-bench.json",
+      "sha256": "282cce96646a8c54a17ac170f629f3f0df6db37032d8847c29636146b0a552da"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/machine.json",
+      "sha256": "d78bfabf79b3ea10b92c1a67e1498b89a62fe3a7649d2b3d796a5600a9672a42"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/analysis.json",
+      "sha256": "1e2e62cd4c901b36bd214cbd13274f9db7bf8760fc536f8776a0d510314b51e7"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/rust-time.txt",
+      "sha256": "94d45eb9f023e94c577ca28f293d22e72fa3211ae20d0fa0a6a5defc2e588bfa"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R040/ohio-run-1213/run.stdout.txt",
+      "sha256": "4fd2469e4b8808a355def30bd7d0c7bacae858377c60dcf6b267a8d6d366b90b"
+    }
+  ],
+  "raw_metrics_recomputed": {
+    "event_python_arrival_to_consume_p50_p99_ns": [
+      736307,
+      19729376
+    ],
+    "event_python_after_rust_match_p50_p99_ns": [
+      528448,
+      17137260
+    ],
+    "frame_rust_recv_to_match_p50_p99_ns": [
+      143868,
+      1777458
+    ],
+    "schedule_lateness_p50_p99_max_ns": [
+      114790,
+      193253,
+      11346869
+    ]
+  },
+  "schedule_offsets_all_match_original_summary": true,
+  "event_multiset_seq_hash_matches_rust": true,
+  "monotonic_event_timestamp_chains_all_valid": true,
+  "event_n": 13778,
+  "frame_n": 17509,
+  "schedule_span_ns": 1799704649329,
+  "json_parse_samples_missing": true,
+  "after_parse_samples_missing": true,
+  "benchmark_binary_sha256": "5c86afcb3f74b7a4fe0dad5cdca8f8e14611b13538304259006a0f76951fcee3",
+  "final_binary_sha256": "05c2c48b00be23b7dcca9ea7c480ce80515665a12c4b220edbb13adf2b958b01",
+  "benchmark_is_final_binary": false,
+  "python_target_1ms_met_p99": false,
+  "parent_tests": [
+    {
+      "test": "test_background_reader_advances_heartbeat_and_eof_invalidates_queued_event",
+      "status": "PASS",
+      "stdout": "1 passed, 1 skipped in 0.04s (Popen test first lacked binary env)"
+    },
+    {
+      "test": "test_python_launches_mock_feed_sidecar_and_close_releases_rust_lock",
+      "status": "PASS",
+      "binary": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target-feed/debug/r040-rust-feed",
+      "stdout": "1 passed in 0.46s"
+    }
+  ],
+  "parent_test_old_release_binary_failure": {
+    "log": "invalid number (old replay CLI cannot parse --config)",
+    "cause": "incorrect local binary chosen for first Popen run; corrected to current debug build"
+  },
+  "blocking_small_revision": "compressed data decompress limit64MiB vs declared16MiB; missing post-inflate accumulated size check; original executor budgeted repair requested",
+  "scripts/liq_wsnet/r028_trigger_runner.py_unchanged": true,
+  "scripts/liq_wsnet/r028_funds_path.py_unchanged": true
+}
