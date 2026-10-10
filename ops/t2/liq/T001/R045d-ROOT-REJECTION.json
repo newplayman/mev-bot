@@ -1,0 +1,52 @@
+{
+  "tests": "10 tests OK in 0.422s",
+  "delivery": "f7848814",
+  "v4_negative_input_expected": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "v4_positive_output_expected": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "production_decoder": {
+    "type": "V4",
+    "pool": "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "log_index": 1,
+    "token_in": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "token_out": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "amount_in": 99,
+    "amount_out": 100
+  },
+  "out_of_order_four_edges_production_classification": {
+    "swap_count": 4,
+    "category": "4_hop_cycle",
+    "cycle_length": 4,
+    "has_closed_cycle": true,
+    "has_unknown_token": false,
+    "is_true_four_hop": true,
+    "route_description": "\u8fde\u7eed4\u6761edges\u9996\u5c3e\u95ed\u5408\u7b80\u5355\u73af\u8def"
+  },
+  "raw_USDG_net_units": 205726,
+  "report_claim": "205,726 USDG profit without verified decimals or price/trace; raw-unit net flow is not token units or profit",
+  "decision": "FAIL: direction wrong and invented unit/profit; v2 upgrade flash-high",
+  "official_primary": [
+    "https://github.com/Uniswap/v4-core/blob/main/src/libraries/Pool.sol",
+    "https://github.com/Uniswap/v4-core/blob/main/src/PoolManager.sol"
+  ],
+  "root_bounded_v4_sign_only_recalculation": {
+    "counts": {
+      "single_swap": 6,
+      "2_hop_cycle": 2,
+      "branch_or_mixed": 6,
+      "4_hop_cycle": 2
+    },
+    "changed": [
+      {
+        "tx": "0x57fa7d81bb1728942ad5da039b7be4b7ed0c5d57172110319a892d9bad515e4c",
+        "old": "branch_or_mixed",
+        "corrected_v4_graph_only": "4_hop_cycle"
+      },
+      {
+        "tx": "0xf6a4e9f7822cd6901a8db1c35bed0098fd2b4c0ca4814439972136ade742b2cb",
+        "old": "branch_or_mixed",
+        "corrected_v4_graph_only": "4_hop_cycle"
+      }
+    ],
+    "scope": "Root audit graph only, still original permutation classifier; not acceptance of ordered execution/final report."
+  }
+}

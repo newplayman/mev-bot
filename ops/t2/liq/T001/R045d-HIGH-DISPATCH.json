@@ -1,0 +1,18 @@
+{
+  "task": "R045d-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045d-high",
+  "base_commit": "f7848814981e8cdfe462868a68faf75a4ccc25e6",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T21:36:49.196028+00:00",
+  "deadline_utc": "2026-10-10T22:21:49.196028+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045d-high/ops/t2/liq/T001/R045d-HIGH-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045d-high",
+  "alias": "NONE_OFFLINE_ONLY",
+  "failed_tiers": [
+    "flash-medium f7848814 wrong V4 direction and raw_units profit"
+  ],
+  "failure_evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/R045d-ROOT-REJECTION.json",
+  "worker_pid": 5531,
+  "wrapper_pid": 5530,
+  "independent_guard_pid": 5532
+}
