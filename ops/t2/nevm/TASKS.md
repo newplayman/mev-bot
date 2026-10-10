@@ -178,3 +178,13 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T22:21:32.096959+00:00 | N015-Neo首次验收升级 | flash-medium strict detector FAIL→flash-high首档排队 | nevm/n015-neo source430ce852 | QUEUED23:01:31Z | 3raw账本核实/5tests+verify exit0；Transfer数除2估DEX不可用，先冻结修复；agy配额阻塞，不转luna |
 
 | 2026-10-10T22:28:00.709995+00:00 | N015-Stacks配额退出恢复 | agy flash-medium同档资源恢复，不升级 | nevm/n015-stacks HEAD6409e553 | BLOCKED_QUOTA / QUEUED23:01:31Z | rc3/429无交付；231文件仅库存，2partial脚本保留；T045 scheduler PID21048一次45min，原四队列保留 |
+
+| 2026-10-10T23:01:51.765843+00:00 | N015-KADENA/HIGH/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-high，沿已登记队列 | wt-nevm-n015-kadena | RUNNING PID28707 截止2026-10-10T23:46:31.077214+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
+
+| 2026-10-10T23:01:51.765843+00:00 | N015-VAULTA/HIGH/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-high，沿已登记队列 | wt-nevm-n015-vaulta | RUNNING PID28716 截止2026-10-10T23:46:31.088840+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
+
+| 2026-10-10T23:01:51.765843+00:00 | N015-IOTA/HIGH/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-high，沿已登记队列 | wt-nevm-n015-iota | RUNNING PID28711 截止2026-10-10T23:46:31.086324+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
+
+| 2026-10-10T23:01:51.765843+00:00 | N015-NEO/HIGH配额恢复实启 | gemini-3.8-flash-high，沿已登记队列 | wt-nevm-n015-neo | RUNNING PID28714 截止2026-10-10T23:46:31.088307+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
+
+| 2026-10-10T23:01:51.765843+00:00 | N015-STACKS/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-medium，沿已登记队列 | wt-nevm-n015-stacks | RUNNING PID28708 截止2026-10-10T23:46:31.077232+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
