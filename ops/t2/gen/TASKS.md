@@ -195,3 +195,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:27:06Z T063 G024C medium6931 exit3 model429无commit/doc＝执行失败1；6tests过但ledger1733(summary1702)，重复ID28旧rawSHA不能对齐。parent-check1证据；只冻结已有数据，不补采，闭合待公共模块。v2 high20586 guardian20630再exit3 modelquota429＝失败2；升luna medium20636/20638 guardian20814 PTY14766/35957原截止22:41:54Z；REPAIR_SPEC_CN.md/luna-log/dispatch外置gen/g024c。交付有界诊断/账本与3链报告，UNKNOWN不充零，收尾ps仅C在跑，M/MF退出待验收。
 
 2026-10-10T22:29:24Z T064 G024M67e668da第2最终部分接受15任务文件：7tests/四fixture原tx&receipt对象/SHA/四链875输出SHA过；真实closure NOT_TESTED、native/WETH NOT_VALIDATED，证据待齐不定档。父2处门控小修加文档附注，无第三审。MF旧spec仍称agy导致luna转派等quota无索引；spec角色歧义→同luna medium rev1 21112/21113 guardian待record原22:48:38Z，禁止再转派/等待，直接离线执行。C high/T063通知去重。
+
+2026-10-10T22:31:31Z T065 公共M诊断1448c74b与旧四链回放已完成后派D(Celo/Sonic/HyperEVM)21635 guard21945 deadline23:30:25Z；medium21655/high21702 quota429各败一次→luna medium21746 guard21747。MF rev1退出，补E(zkSync/Scroll/Taiko)22022 guard22079 deadline23:31Z维持≥3广覆盖；各档实际失败/PID/modelguardian记launch/dispatch。spec必调用公共module、不自闭合，实现未知不强定档。免费只读每批4500/链1500，chain1rps，总3rps，各链独立端点，429停RPC；脚本只quota实际失败自动v2升级至medium，不自动high，不替代验收。C/D/E三运行。MF守护21469/21104确认。

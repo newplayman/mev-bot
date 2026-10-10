@@ -1,0 +1,16 @@
+[DONE] T065 公共模块诊断合入后，D/E两批并行已派
+- 时间2026-10-10T22:31:31Z；本线已完成G024M第二最终部分接受与旧四链875离线回放，不自做第三审。
+- G024D：Celo/Sonic/HyperEVM，WT wt-gen-g024d-evm-cycles，基线1448c74b；60min截止23:30:25Z。
+- D wrapper21635，overall guardian21945/PTY67327，wrapperPTY64740；每模型worker另有独立shell guardian。
+- D medium21655/high21702各实际exit3 quota429，证据medium.log/high.log；按v2升luna medium21746，守护21747。
+- G024MF rev1已退出待其独立通知验收；补未触达E批维持≥3运行，理由已记录，非重复D/C研究。
+- G024E：zkSync Era/Scroll/Taiko，WT wt-gen-g024e-evm-cycles，基线1448c74b；60min截止23:31:00Z。
+- E wrapper22022，overall guardian22079/PTY68279，wrapperPTY81267；model PID/守护/真实失败在外置launch/dispatch即时登记。
+- 两批按v2 medium→high→luna medium；脚本仅在实际exit3+quota429时切下一档，各一次，不自动升luna high或替代验收。
+- 每批≤4500请求，每链≤1500且≤1rps/总≤3rps；不同链不同免费端点，不用Alchemy/feed/key，RPC429即停。
+- 每链最多150候选receipt，真实窗口边界、完整tx/receipt、唯一ledger/rawSHA；同to失败仅有界样本不冒全窗。
+- 必须调用已合入cycle_closure，禁止自实现闭环；native/WETH未验证，完整closure/net UNKNOWN不得把诊断正值当套利证据。
+- 特殊L2费用/非标事件无支持则UNKNOWN；报告分开原窗口与累计计数，证据不足三链证据待齐不强定档。
+- 三级均自己直接执行，不转派，不模型监督；spec/log/launch/dispatch/exit在外置gen/g024d和g024e。
+- 本轮ps实际确认C20636/D21635/E22022三个wrapper运行；M最终已部分收口，MF rev1退出待验收。
+- C high/T063及M/MF旧通知均去重；MF修订守护21469已记录在rev1-dispatch。
