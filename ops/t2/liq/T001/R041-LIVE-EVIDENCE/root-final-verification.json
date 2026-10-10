@@ -19,5 +19,8 @@
   "all_next_block": true,
   "gas_fee_wei": "8442354052000",
   "previous_error": "read-only archive transfer TimeoutExpired; actual live and accounting completed; no restart",
-  "utc": "2026-10-10T13:48:24.605640+00:00"
+  "utc": "2026-10-10T13:48:24.605640+00:00",
+  "raw_receipts_checked": 20,
+  "raw_receipt_gas_sum_wei": 8442354052000,
+  "archive_sha_remote_local_equal": true
 }

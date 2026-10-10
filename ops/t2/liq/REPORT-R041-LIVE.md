@@ -18,4 +18,4 @@ stale原因 {"ARRIVED_BEFORE_ARMED": 258}；skip {}。
 nonce周期≥30s=True；最小33.798899346s；路由明细见r041-summary。
 journal计数 {"RUN_START": 1, "SIGNED": 20, "ARMED": 20, "TRIGGER_STALE": 258, "INTENT": 20, "PENDING": 40, "TRIGGER": 20, "SEND_START": 40, "ACK": 40, "CANONICAL_WINNER": 20, "RECEIPT": 20, "SETTLED": 20}；结束feed锁可取=True；UNKNOWN即停，不重试、不改journal或释放nonce。
 R038与本轮是不同时间窗的普通路由代理触发，性能和块位置对比不能证明比bot快或策略盈利。
-本地证据 T001/R041-LIVE-EVIDENCE/：原journal/results、comparison-r038、reconciliation；完整回执/Swap及配置等保留Ohio run-20261010T131121Z，批量归档连接超时。
+证据 T001/R041-LIVE-EVIDENCE/：原journal/results、canonical receipts/Swap、comparison-r038、配置/预飞/预算出处及SHA清单。
