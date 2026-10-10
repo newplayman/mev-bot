@@ -1,0 +1,16 @@
+[DONE] T062 G024M首验拒绝，已升luna high；离线fixture索引子任务已派
+- 时间2026-10-10T22:20:16Z；首验来源128844f/5092865e/be8d3516，medium exit0于22:16Z，原工作树git status干净。
+- 命令 python3 -m pytest -q tests/test_cycle_closure.py：5 passed in 0.01s；四fixture源raw及fixture SHA父重算全部PASS。
+- 实际父抽测：Sync(uint112,uint112)被纳入SWAP_TOPICS；失败status0时独立actors账本仍有transfer delta，与union矛盾。
+- WETH只计wrapped未记native、any配对会漏重数；伪Swap空data仍能闭合，日志顺序及完整native未知却允许true，公共模块尚不可用。
+- 原replay仅传hash导致875样本全部UNKNOWN，未搜既有完整tx；真实闭合/普通swap/失败三类测试未完成。
+- 已找到Berachain冻结call_00325完整块27326246含12真实tx及call_00329/00331两笔真实失败，已交给修订器；没有新增RPC。
+- 父证据外置gen/g024m/parent-review1/evidence.json；未合入模块或宣称闸门通过。
+- v2第1次实际交付失败→luna high18560/18562，guardian18760；PTY55757/98178；原截止22:57:38Z不变。
+- 修订spec/log/launch/exit在gen/g024m/REPAIR_HIGH_SPEC_CN.md与high-*；修正事件/账本/真实fixture及四链离线tx join。
+- 下一交付为第2最终验收：可证部分按常设规则自行接受；高档仍无可用交付则停下说明分歧，不开第三审或sol。
+- 新子任务G024MF：只索引已有冻结真实tx/receipt和SHA，为公共模块补fixture；独立目录/工作树，不评价M代码、不补采。
+- 自拟理由：公共模块缺真实fixture阻塞，做离线可审查输入索引并维持≥3三级，非新链采集；本任务不写M代码。
+- MF flash-medium18962、flash-high19097各一次exit3，实际429 model_cooldown RESOURCE_EXHAUSTED，两败证据agy.log/high-agy.log。
+- MF按v2升luna medium19148，守护19499，PTY34702/22185，截止22:48:38Z，spec/log/dispatch在gen/g024mf。
+- 实际ps确认C6931/M high18560/MF19148三个wrapper在跑，均挂shell退出notify。G026/G027已退出，分别待自己的最终验收。
