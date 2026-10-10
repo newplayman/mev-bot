@@ -1,0 +1,23 @@
+{
+  "review_utc": "2026-10-10T16:26:21.196012+00:00",
+  "candidate": "0be76a9fac8b077bd4d5b85a64f34b5cbd3cc465",
+  "tests_replayed": {
+    "command": "python3 -m pytest -q tests/test_r044_match_analysis.py -k \"receipt_transfer_net_flow_positive_negative_flashloan_and_unknown or causal_reachability_requires_pre_landing_n_plus_1_snapshot\"",
+    "passed": 2,
+    "deselected": 19
+  },
+  "unit_counterexample": {
+    "native_trace_delta_wei": "1000000000000000000",
+    "actual_net_profit_usd": "2e21",
+    "expected_net_profit_usd": "2001.948000",
+    "actual_status": "KNOWN"
+  },
+  "stale_metadata": {
+    "READY_generated_utc": "2026-10-10T15:49:43.227863+00:00",
+    "READY_tests": 19,
+    "READY_branch": "liq/r044-analysis-b-luna"
+  },
+  "status": "BLOCKED_CANDIDATE_ONE_ORIGINAL_SESSION_SMALL_REPAIR_WITHIN_ORIGINAL_BUDGET",
+  "a_pid": 37333,
+  "deadline_unchanged": "2026-10-10T16:54:52.981893+00:00"
+}

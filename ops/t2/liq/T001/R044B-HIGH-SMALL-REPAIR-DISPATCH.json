@@ -1,0 +1,23 @@
+{
+  "task": "R044B",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b-high",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "budget_seconds": 2400,
+  "tier": 4,
+  "attempt": 1,
+  "counted_failures_before": 2,
+  "authorization": "INBOX R044 revision budget 2026-10-10T16:13Z",
+  "spec_sha256": "9197d9f0f70e5a41b0e8cf9a1aa1b79b53c3416576556d6723e62aaeafc78737",
+  "start_utc": "2026-10-10T16:14:52.981893+00:00",
+  "deadline_utc": "2026-10-10T16:54:52.981893+00:00",
+  "worker_pid": 40936,
+  "wrapper_pid": 40935,
+  "independent_guard_pid": 40937,
+  "session_id": "01a12698-88a8-71c2-a441-8f39413b706f",
+  "repair_requested_utc": "2026-10-10T16:26:21.196012+00:00",
+  "repair_attempt": 1,
+  "upgrade": false,
+  "failure_count_increment": 0,
+  "original_spec_sha256": "1f40a4f20f0aff712a79f8126324ce46bcc6f8e892068fcd6b779227ad1496a5"
+}
