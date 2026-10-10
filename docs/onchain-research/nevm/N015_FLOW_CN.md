@@ -1,9 +1,8 @@
-# N015 Flow 当前验收状态
+# N015 FLOW 有限原始账本验收
 
-- [DONE] medium严格普查拒收；源c94417b3，原4结构测试exit0。
-- 三原始EVM receipt/tx SHA、sender、gross ERC20出入、status/gas独立匹配；普通单向换汇例可保留。
-- strict gate未用status/至少2实际DEX/中间库存；原源码AST显式失败/noDEX/库存流失例仍strict，误判复现。
-- Cadence仅scripts/collections，不证FT owner执行账本或实际DEX；script需解码且不能冒充执行。
-- 原strict0拒收；全链候选/日毛利/净额/可达/覆盖比UNKNOWN，两域继续分开。
-- v2 flash-high45min已实派，优先冻结离线修判据/少量必要read执行结果；不重跑大采集。
-- 证据：FLOW/T2-MEDIUM-FAIL.json、T2-RAW3-VERIFY.json、HIGH/STARTED.json。
+- [DONE] high source bd20daaaca703572a92211f30c0f9846d1f5a07e，rc0；自有提交干净。
+- 三EVM receipt/tx SHA与sender Transfer gross重算；原始不同资产单向出入非同A循环。11测试OK；V2/V3事件topic只能给部分协议识别，不证完整DEX覆盖；Cadence全资源账本/原生fee缺证。
+- 按一级22:12Z常设规则二级自主部分接受，仅合证实原始账本与费用字段，不合通用检测器。
+- 全链严格候选/完整owner与失败成本/日净USD/可达/基础设施覆盖比UNKNOWN，不把检测0当总体0。
+- 缺官方DEX成交/报价及全窗口完整性证据；低成本待命为研究建议，不追加第三轮独立审。
+- 证据ops/t2/nevm/N015/FLOW/HIGH/T2-RAW3-VERIFY.json、T2-VERIFY.log、T2_ACCEPTED_RESULT.json；REPORT-T043。

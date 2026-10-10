@@ -1,0 +1,50 @@
+{
+  "source_sha": "bd20daaaca703572a92211f30c0f9846d1f5a07e",
+  "samples": [
+    {
+      "hash": "0x3f3e90ad85dc416875e288efe51b43e98968f3fe1a4faed3b6139fda88cc0c04",
+      "owner": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "status": "0x1",
+      "gas_used": 129966,
+      "gross_in": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 5000000000000000000000
+      },
+      "gross_out": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 163701714
+      },
+      "receipt_sha": "d69d7ed4874769cba99ce0be686be6cfe93aaaf16806c3778f0dad8e3d15df28",
+      "tx_sha": "3d5810006e88d31760463263ccedede5a123a0daf87bcb2dc25365839982c9b6",
+      "scope": "Transfer-only real ledger; actual DEX protocol coverage UNKNOWN"
+    },
+    {
+      "hash": "0xbe4e7681c2d1a4bc5a60e4e6d001669c3d8cbe2c7a99ed5a9d68f3af601cdf0e",
+      "owner": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "status": "0x1",
+      "gas_used": 124074,
+      "gross_in": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 8000000000000000000000
+      },
+      "gross_out": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 261976411
+      },
+      "receipt_sha": "fce49a6b940bc60a3a665ebe876cc532868d9abd6d0d7b9b153be3f67fe7d0bc",
+      "tx_sha": "77211035c1fdfacc32174029b9062d696397e418a3b53a99d958f5053d83d6f9",
+      "scope": "Transfer-only real ledger; actual DEX protocol coverage UNKNOWN"
+    },
+    {
+      "hash": "0x8783265902044e04c8fd3c0b6429da0d3e88dc4d4d498204c134f4a682b7c177",
+      "owner": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "status": "0x1",
+      "gas_used": 124090,
+      "gross_in": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 12000000000000000000000
+      },
+      "gross_out": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 393088518
+      },
+      "receipt_sha": "d490dd38af2c61d969127fd580eb510ff29c8f9b5bec7ec4cbc4c98956a8d439",
+      "tx_sha": "8c674e44e8d582eccc796daa9e472ab4c3eda4f51664e0a9fb191497b2791a17",
+      "scope": "Transfer-only real ledger; actual DEX protocol coverage UNKNOWN"
+    }
+  ]
+}

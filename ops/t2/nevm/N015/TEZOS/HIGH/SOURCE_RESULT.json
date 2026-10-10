@@ -1,0 +1,163 @@
+{
+  "task": "N015-TEZOS read-only census (High-Evidence Gate Refined)",
+  "status": "COMPLETED_READONLY_CENSUS",
+  "scope": "1-hour frozen window [15317376, 15317963] (UTC 2026-10-10T20:45:00Z - 2026-10-10T21:45:00Z, 588 blocks, 3600 seconds), 100% census of 989 transactions and 239 FA1.2/FA2 token transfers, deep inspection of 51 DEX-related operation groups",
+  "frozen_cache_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high",
+  "window_seconds": 3600,
+  "total_window_txs": 989,
+  "total_window_groups": 247,
+  "dex_groups_screened": 51,
+  "sc_coverage_ratio": 1.0,
+  "signer_strict_proven_count": 12,
+  "strict_empty_set_degenerate": false,
+  "ledger_rule": "ALL external and internal operations status=='applied' AND initiator asset A gross outflow>0 AND gross inflow>outflow AND all intermediate non-A assets raw dust<=1 AND >=2 deduplicated verified DEX pool swaps AND exact op_id transfer matching AND fees separated from inventory.",
+  "pricing": {
+    "source": "https://api.tzkt.io/v1/quotes?level=15317376",
+    "timestamp_utc": "2026-10-10T20:45:01Z",
+    "XTZ_USD": 0.2988153212524028,
+    "stablecoin_peg_status": "UNVERIFIED_IN_WINDOW_QUOTES",
+    "stablecoin_usd_quotes": "UNKNOWN (no official FA1.2/FA2 spot quote in TzKT quotes endpoint)"
+  },
+  "candidates": [
+    {
+      "index": 1,
+      "tx_hash": "ooCRQxACqJqzveDe1DhdiR9fY8fF1bSxXeoqK1fyxDrPudf6MRQ",
+      "tzkt_url": "https://tzkt.io/ooCRQxACqJqzveDe1DhdiR9fY8fF1bSxXeoqK1fyxDrPudf6MRQ",
+      "sender": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+      "level": 15317702,
+      "timestamp_utc": "2026-10-10T21:18:31Z",
+      "hops": 3,
+      "route": "QuipuSwap kUSD/USDt Stableswap -> kUSD/USDC.e Plenty Network Stable Swap -> USDt/USDC.e Plenty Network Stable Swap",
+      "primary_asset": "USDt (KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o, tokenId=0)",
+      "gross_outflow_raw": 1696305,
+      "gross_inflow_raw": 1700964,
+      "gross_profit_raw": 4659,
+      "gross_profit_usd": "UNKNOWN (no verified window peg for stablecoin USDt)",
+      "intermediate_tokens": {
+        "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": 1,
+        "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": 0
+      },
+      "gas_used": 48794,
+      "baker_fee_mutez": 10109,
+      "baker_fee_usd": 0.003021,
+      "storage_fee_mutez": 0,
+      "net_profit_usd": "UNKNOWN (requires verified USDt/kUSD/USDC.e peg evidence)",
+      "cached_raw_file": "group_ooCRQxACqJqzveDe1DhdiR9fY8fF1bSxXeoqK1fyxDrPudf6MRQ.json",
+      "cached_raw_sha256": "534c9e86bb3b485d65c8e82885f31fcf623e2b2b74eef4a86c868fbd9906fa88"
+    },
+    {
+      "index": 2,
+      "tx_hash": "onfPpRxWyvjmsdoMhPapBS3SgLcCpFEYTiSZLpD7SAWFkvdXgF9",
+      "tzkt_url": "https://tzkt.io/onfPpRxWyvjmsdoMhPapBS3SgLcCpFEYTiSZLpD7SAWFkvdXgF9",
+      "sender": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+      "level": 15317703,
+      "timestamp_utc": "2026-10-10T21:18:37Z",
+      "hops": 4,
+      "route": "uUSD/USDT FlatYouves -> Alien's Exchange -> kUSD/USDC.e Plenty Network Stable Swap -> USDt/USDC.e Plenty Network Stable Swap",
+      "primary_asset": "USDt (KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o, tokenId=0)",
+      "gross_outflow_raw": 778593,
+      "gross_inflow_raw": 781695,
+      "gross_profit_raw": 3102,
+      "gross_profit_usd": "UNKNOWN (no verified window peg for stablecoin USDt)",
+      "intermediate_tokens": {
+        "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": 0,
+        "KT1XRPEPXbZK25r3Htzp2o1x7xdMMmfocKNW:0": 0,
+        "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": 0
+      },
+      "gas_used": 60248,
+      "baker_fee_mutez": 9308,
+      "baker_fee_usd": 0.002781,
+      "storage_fee_mutez": 0,
+      "net_profit_usd": "UNKNOWN (requires verified USDt/kUSD/USDC.e peg evidence)",
+      "cached_raw_file": "group_onfPpRxWyvjmsdoMhPapBS3SgLcCpFEYTiSZLpD7SAWFkvdXgF9.json",
+      "cached_raw_sha256": "c22e47dfdfa1c41e5916d6317cd9d79856f6205d388e59e90d1cdfbe26988e2b"
+    },
+    {
+      "index": 3,
+      "tx_hash": "oowG5zkLSYszW5uFL1AKjdYvpwXxdgfSNkCaGauaTbsfwvpAQDW",
+      "tzkt_url": "https://tzkt.io/oowG5zkLSYszW5uFL1AKjdYvpwXxdgfSNkCaGauaTbsfwvpAQDW",
+      "sender": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK",
+      "level": 15317704,
+      "timestamp_utc": "2026-10-10T21:18:43Z",
+      "hops": 4,
+      "route": "kUSD/USDt Plenty Network Stable Swap -> kUSD/USDC.e Plenty Network Stable Swap -> USDtz/USDC.e Plenty Network Stable Swap -> USDtz/USDT Plenty Network Stable Swap",
+      "primary_asset": "USDt (KT1XnTn74bUtxHfDtBmm2bGZAQfhPbvKWR8o, tokenId=0)",
+      "gross_outflow_raw": 472685,
+      "gross_inflow_raw": 475077,
+      "gross_profit_raw": 2392,
+      "gross_profit_usd": "UNKNOWN (no verified window peg for stablecoin USDt)",
+      "intermediate_tokens": {
+        "KT1UsSfaXyqcjSVPeiD7U1bWgKy3taYN7NWY:2": 0,
+        "KT1K9gCRgaLRFKTErYt1wVxA3Frb9FjasjTV:0": 0,
+        "KT1LN4LPSqTMS7Sd2CJw4bbDGRkMv2t68Fy9:0": 0
+      },
+      "gas_used": 59385,
+      "baker_fee_mutez": 7862,
+      "baker_fee_usd": 0.002349,
+      "storage_fee_mutez": 0,
+      "net_profit_usd": "UNKNOWN (requires verified USDt/kUSD/USDC.e peg evidence)",
+      "cached_raw_file": "group_oowG5zkLSYszW5uFL1AKjdYvpwXxdgfSNkCaGauaTbsfwvpAQDW.json",
+      "cached_raw_sha256": "d72fb42173307390db1d1cf3605d68ce297883e9b381f5161180b102855775ca"
+    }
+  ],
+  "accounting": {
+    "proven_strict_cycles_total": 12,
+    "top_arbitrageur": "tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK (Johnny Sins)",
+    "top1_share_percentage": 100.0,
+    "failed_same_signer_tx_count_in_window": 0,
+    "failed_same_signer_fees_in_window": 0,
+    "all_failed_tx_count_in_window": 1,
+    "all_failed_fees_mutez_in_window": 0,
+    "failed_actor_full_coverage": "UNKNOWN (requires mempool / dropped op history without private baker archives)",
+    "total_window_baker_fee_mutez": 664261,
+    "total_window_storage_fee_mutez": 4979000,
+    "total_window_allocation_fee_mutez": 128500,
+    "raw_three_verified_usdt_cycles": {
+      "gross_profits_raw": [
+        4659,
+        3102,
+        2392
+      ],
+      "total_gross_profit_raw": 10153,
+      "total_baker_fee_mutez": 27279,
+      "usd_net": "UNKNOWN (no window peg verified)"
+    }
+  },
+  "statistics": {
+    "window_seconds": 3600,
+    "sampling_rate": 1.0,
+    "daily_formula": "window_net_usd * (86400 / window_seconds) / sampling_rate",
+    "daily_extrapolated_usd": "UNKNOWN (stablecoin peg unverified; cannot extrapolate unverified USD net)",
+    "old_strict14_top1_daily_net_status": "REJECTED/UNKNOWN (previously reported 14 cycles, 92.86% share, and 0.048 USD/day rejected due to 1e9 dust bug and unverified peg assumptions)"
+  },
+  "facility_and_reachability": {
+    "public_endpoint_fee": "FREE public unauthenticated endpoints (https://api.tzkt.io / https://rpc.tzkt.io); free endpoint != zero bot execution cost",
+    "our_reachable_net_per_day": "UNKNOWN (requires dedicated Tezos baker priority relationship, node maintenance, and capital float)",
+    "coverage_ratio": "UNKNOWN (execution overhead denominator missing)"
+  },
+  "recommendation": "待一级裁决",
+  "recommendation_reasons": [
+    "Strict-gated arbitrage cycles proven on Tezos Michelson contracts (e.g. QuipuSwap, Plenty Network, FlatYouves), confirming atomic multi-hop routing exists on-chain",
+    "Raw profit per trade is small (USDT +4659, +3102, +2392 raw units; 6 decimals), and official window quotes lack FA1.2/FA2 peg proof to compute verified USD net",
+    "Old 14 cycles and $0.048/day extrapolation are formally REJECTED and marked UNKNOWN per strict gating",
+    "Single actor tz1dgVeTDwo5G9w9Ky6AUJGurTvDb1NNE5UK dominates strict arbitrage cycles",
+    "Free public endpoints do not equal zero operational cost; private baker relationships and node maintenance costs likely outweigh micro-yields, requiring tier-one ruling"
+  ],
+  "source_urls": [
+    "https://api.tzkt.io/v1/head",
+    "https://api.tzkt.io/v1/quotes",
+    "https://api.tzkt.io/v1/operations/transactions",
+    "https://api.tzkt.io/v1/tokens/transfers",
+    "https://rpc.tzkt.io/mainnet/chains/main/blocks/head/header",
+    "https://docs.tzkt.io",
+    "https://tezos.gitlab.io"
+  ],
+  "artifacts": [
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/transactions_page_0.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/transfers_page_0.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/quotes_window.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/group_ooCRQxACqJqzveDe1DhdiR9fY8fF1bSxXeoqK1fyxDrPudf6MRQ.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/group_onfPpRxWyvjmsdoMhPapBS3SgLcCpFEYTiSZLpD7SAWFkvdXgF9.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TEZOS/20261010T215007Z-high/group_oowG5zkLSYszW5uFL1AKjdYvpwXxdgfSNkCaGauaTbsfwvpAQDW.json"
+  ]
+}

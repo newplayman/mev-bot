@@ -160,3 +160,11 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T22:12:02.718148+00:00 | N015-Hydration luna有限验收 | 原luna medium；二级3hex/SHA+6tests核实 | sourcea3ff0427 | LIMITED_FROZEN_HEX_DERIVED_FIELDS_UNKNOWN_ACCEPTED | 两轮后自主部分接受；全链/会计UNKNOWN，不合检测器，接Stacks |
 | 2026-10-10T22:12:02.718148+00:00 | N015-Stacks未触达接续 | agy flash-medium首档 | nevm/n015-stacks | RUNNING截止2026-10-10T22:55:23.790501+00:00 | 用户广覆盖授权；Clarity/STX/FT不同执行模型，免keyread，45min；3实际运行 |
+
+| 2026-10-10T22:14:29.987037+00:00 | N015-FLOW high部分验收 | 原agy high；二级3raw与测试核实 | sourcebd20daaa | LIMITED_RAW_GROSS_LEDGER_ACCEPTED | 22:12Z自主部分接受；完整DEX/全链/日净UNKNOWN，不合检测器，下一未触达接续 |
+
+| 2026-10-10T22:14:29.987037+00:00 | N015-TEZOS high部分验收 | 原agy high；二级3raw与测试核实 | source479e5531 | LIMITED_RAW_GROSS_LEDGER_ACCEPTED | 22:12Z自主部分接受；完整DEX/全链/日净UNKNOWN，不合检测器，下一未触达接续 |
+
+| 2026-10-10T22:14:29.987037+00:00 | N015-KADENA未触达接续 | agy flash-medium首档45min | nevm/n015-kadena | RUNNING截止2026-10-10T22:58:55.651798+00:00 | 用户广覆盖授权；不同原生执行账本/DEX生态，先官方协议与免key数据可得性，完整raw，UNKNOWN允许 |
+
+| 2026-10-10T22:14:29.987037+00:00 | N015-VAULTA未触达接续 | agy flash-medium首档45min | nevm/n015-vaulta | RUNNING截止2026-10-10T22:58:56.131300+00:00 | 用户广覆盖授权；不同原生执行账本/DEX生态，先官方协议与免key数据可得性，完整raw，UNKNOWN允许 |

@@ -1,0 +1,272 @@
+{
+  "task": "N015-FLOW read-only census",
+  "status": "COMPLETED_READONLY_CENSUS",
+  "scope": "1-hour frozen window [2026-10-10T20:45:00Z - 2026-10-10T21:45:01Z] (3601s); Flow EVM blocks [81346465 - 81350965] (4501 blocks); Flow Cadence heights [167351627 - 167356126] (4500 heights)",
+  "frozen_cache_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high",
+  "old_cache_source_readonly": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z",
+  "window_seconds": 3601,
+  "evm_blocks_count": 4501,
+  "cadence_heights_count": 4500,
+  "total_evm_transfer_logs": 810,
+  "unique_evm_transfer_txs": 777,
+  "screened_multi_transfer_txs": 21,
+  "signer_strict_proven_count": 0,
+  "strict_overall": "UNKNOWN; old0 rejected",
+  "strict_empty_set_degenerate": true,
+  "dynamic_conclusion": "STRICT_CANDIDATE_SET_EMPTY: Screened 21 multi-transfer EVM candidates across 810 transfer logs; 0 strict cycles proven (all failed actual swaps>=2 or same-asset cycle); Cadence deep-dive sampled 7 sealed execution results with 0 DEX swaps; strict arbitrage yield is DEGENERATE",
+  "recommendation": "\u5f85\u4e00\u7ea7\u88c1\u51b3",
+  "pricing_source_utc": "UNKNOWN (No proven strict cycle; pricing conversion omitted)",
+  "gross_profit_usd": "UNKNOWN",
+  "gas_cost_usd": "UNKNOWN",
+  "native_gas_inventory_hole": "UNKNOWN (Flow native gas and validator/builder tip holes unproven in single RPC receipt)",
+  "beneficiary_tip_evidence": "UNKNOWN",
+  "same_actor_failed_tx_costs": "UNKNOWN (Global actor failed transaction history incomplete in window)",
+  "net_profit_usd": "UNKNOWN",
+  "annualized_rate_formula": "Annualized_Net_USD = (Proven_Net_USD / Window_Seconds) * 86400 * 365 / Sampling_Rate; Currently DEGENERATE / UNKNOWN due to empty proven set and unmeasured global gaps.",
+  "strict_criteria_engine": {
+    "status_code_rule": "receipt_status == 1 (successful execution required)",
+    "actual_dex_swaps_rule": "actual_dex_swaps >= 2 (at least 2 distinct DEX swap invocations required)",
+    "same_asset_rule": "sender asset A gross outflow > 0 AND gross inflow > outflow (net profit A > 0)",
+    "intermediate_inventory_rule": "abs(sender_inflow[B] - sender_outflow[B]) <= dust_threshold (no intermediate inventory loss/drain)",
+    "grant_mint_rejection": "inflows without prior sender outflow are rejected as non-cycle grants/mints"
+  },
+  "candidates": [
+    {
+      "index": 1,
+      "tx_hash": "0x3f3e90ad85dc416875e288efe51b43e98968f3fe1a4faed3b6139fda88cc0c04",
+      "sender": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "target": "0xeedc6ff75e1b10b903d9013c358e446a73d35341",
+      "gas_used": 129966,
+      "status": "success",
+      "receipt_status_code": 1,
+      "actual_dex_swaps": 0,
+      "sender_outflows": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 163701714
+      },
+      "sender_inflows": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 5000000000000000000000
+      },
+      "strict_cycle": false,
+      "net_profit_A": 0,
+      "asset_A": null,
+      "rcpt_sha256": "d69d7ed4874769cba99ce0be686be6cfe93aaaf16806c3778f0dad8e3d15df28",
+      "tx_sha256": "3d5810006e88d31760463263ccedede5a123a0daf87bcb2dc25365839982c9b6",
+      "raw_rcpt_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_rcpt_00.json",
+      "raw_tx_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_tx_00.json",
+      "explorer_url": "https://evm.flowscan.io/tx/0x3f3e90ad85dc416875e288efe51b43e98968f3fe1a4faed3b6139fda88cc0c04",
+      "exclusion_reason": "INSUFFICIENT_ACTUAL_DEX_SWAPS(count=0,required>=2); UNIDIRECTIONAL_SWAP_DIFFERENT_ASSETS"
+    },
+    {
+      "index": 2,
+      "tx_hash": "0xbe4e7681c2d1a4bc5a60e4e6d001669c3d8cbe2c7a99ed5a9d68f3af601cdf0e",
+      "sender": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "target": "0xeedc6ff75e1b10b903d9013c358e446a73d35341",
+      "gas_used": 124074,
+      "status": "success",
+      "receipt_status_code": 1,
+      "actual_dex_swaps": 0,
+      "sender_outflows": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 261976411
+      },
+      "sender_inflows": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 8000000000000000000000
+      },
+      "strict_cycle": false,
+      "net_profit_A": 0,
+      "asset_A": null,
+      "rcpt_sha256": "fce49a6b940bc60a3a665ebe876cc532868d9abd6d0d7b9b153be3f67fe7d0bc",
+      "tx_sha256": "77211035c1fdfacc32174029b9062d696397e418a3b53a99d958f5053d83d6f9",
+      "raw_rcpt_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_rcpt_01.json",
+      "raw_tx_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_tx_01.json",
+      "explorer_url": "https://evm.flowscan.io/tx/0xbe4e7681c2d1a4bc5a60e4e6d001669c3d8cbe2c7a99ed5a9d68f3af601cdf0e",
+      "exclusion_reason": "INSUFFICIENT_ACTUAL_DEX_SWAPS(count=0,required>=2); UNIDIRECTIONAL_SWAP_DIFFERENT_ASSETS"
+    },
+    {
+      "index": 3,
+      "tx_hash": "0x8783265902044e04c8fd3c0b6429da0d3e88dc4d4d498204c134f4a682b7c177",
+      "sender": "0x0000000000000000000000026a13ff48ae0b7fec",
+      "target": "0xeedc6ff75e1b10b903d9013c358e446a73d35341",
+      "gas_used": 124090,
+      "status": "success",
+      "receipt_status_code": 1,
+      "actual_dex_swaps": 0,
+      "sender_outflows": {
+        "0x99af3eea856556646c98c8b9b2548fe815240750": 393088518
+      },
+      "sender_inflows": {
+        "0xd3bf53dac106a0290b0483ecbc89d40fcc961f3e": 12000000000000000000000
+      },
+      "strict_cycle": false,
+      "net_profit_A": 0,
+      "asset_A": null,
+      "rcpt_sha256": "d490dd38af2c61d969127fd580eb510ff29c8f9b5bec7ec4cbc4c98956a8d439",
+      "tx_sha256": "8c674e44e8d582eccc796daa9e472ab4c3eda4f51664e0a9fb191497b2791a17",
+      "raw_rcpt_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_rcpt_02.json",
+      "raw_tx_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/evm_tx_02.json",
+      "explorer_url": "https://evm.flowscan.io/tx/0x8783265902044e04c8fd3c0b6429da0d3e88dc4d4d498204c134f4a682b7c177",
+      "exclusion_reason": "INSUFFICIENT_ACTUAL_DEX_SWAPS(count=0,required>=2); UNIDIRECTIONAL_SWAP_DIFFERENT_ASSETS"
+    }
+  ],
+  "cadence_execution_audit": [
+    {
+      "tx_id": "8a9ee3be6d37563a01e23f04aa31f4eedd31029b8d09beb921b2076032d72c5f",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "193",
+      "events_count": 7,
+      "event_types_sample": [
+        "A.e467b9dd11fa00df.EVM.TransactionExecuted",
+        "A.e467b9dd11fa00df.EVM.TransactionExecuted",
+        "A.1654653399040a61.FlowToken.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn",
+        "A.1654653399040a61.FlowToken.TokensDeposited",
+        "A.f233dcee88fe0abe.FungibleToken.Deposited"
+      ],
+      "has_evm_event": true,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_8a9ee3be6d37563a.json",
+      "result_sha256": "31401ed025403097aae6b56b8b08376edb5f51ce3125342cdbaf7a9fc4008d34",
+      "explorer_url": "https://flowview.app/tx/8a9ee3be6d37563a01e23f04aa31f4eedd31029b8d09beb921b2076032d72c5f"
+    },
+    {
+      "tx_id": "f4d9f86a7ca7ec608b43197adfe400cc92b0003fc220ebc1c282c1430bdace9b",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "240",
+      "events_count": 7,
+      "event_types_sample": [
+        "A.e467b9dd11fa00df.EVM.TransactionExecuted",
+        "A.e467b9dd11fa00df.EVM.TransactionExecuted",
+        "A.1654653399040a61.FlowToken.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn",
+        "A.1654653399040a61.FlowToken.TokensDeposited",
+        "A.f233dcee88fe0abe.FungibleToken.Deposited"
+      ],
+      "has_evm_event": true,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_f4d9f86a7ca7ec60.json",
+      "result_sha256": "32946c66bf86faa30cb54d8b7272d0545c730f3d655497c4d0d6562f2ebcdad8",
+      "explorer_url": "https://flowview.app/tx/f4d9f86a7ca7ec608b43197adfe400cc92b0003fc220ebc1c282c1430bdace9b"
+    },
+    {
+      "tx_id": "d9a057d37bfd80194f0d5f95e0cd7859362338de1e010ece57d773c3ce986b7d",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "815",
+      "events_count": 26,
+      "event_types_sample": [
+        "A.0b2a3299cc857e29.PackNFT.Opened",
+        "A.0b2a3299cc857e29.TopShot.Withdraw",
+        "A.1d7e57aa55817448.NonFungibleToken.Withdrawn",
+        "A.1d7e57aa55817448.NonFungibleToken.Deposited",
+        "A.0b2a3299cc857e29.TopShot.Deposit",
+        "A.0b2a3299cc857e29.TopShot.Withdraw"
+      ],
+      "has_evm_event": false,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_d9a057d37bfd8019.json",
+      "result_sha256": "98b80ab059dfb7558c27b38058df6404c296001dd40d5dea4834b2b4163d05c2",
+      "explorer_url": "https://flowview.app/tx/d9a057d37bfd80194f0d5f95e0cd7859362338de1e010ece57d773c3ce986b7d"
+    },
+    {
+      "tx_id": "b1135d6149281bdf1abb1f18687328e8e9fae08773cf0d0c818ae06feb6d3707",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "211",
+      "events_count": 7,
+      "event_types_sample": [
+        "A.b8ea91944fd51c43.OffersV2.OfferCompleted",
+        "A.b8ea91944fd51c43.OffersV2.Offer.ResourceDestroyed",
+        "A.1654653399040a61.FlowToken.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn",
+        "A.1654653399040a61.FlowToken.TokensDeposited",
+        "A.f233dcee88fe0abe.FungibleToken.Deposited"
+      ],
+      "has_evm_event": false,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_b1135d6149281bdf.json",
+      "result_sha256": "e4bd9d03e4f95f1693d6501294aaf6ac171e8951d751933d9f56429394d0d0a4",
+      "explorer_url": "https://flowview.app/tx/b1135d6149281bdf1abb1f18687328e8e9fae08773cf0d0c818ae06feb6d3707"
+    },
+    {
+      "tx_id": "7a92bb86ea8593ba43ee5c95fd18c01cce10997c35b0583bd3ad8a54006e9011",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "744",
+      "events_count": 23,
+      "event_types_sample": [
+        "A.0b2a3299cc857e29.TopShot.Withdraw",
+        "A.1d7e57aa55817448.NonFungibleToken.Withdrawn",
+        "A.1d7e57aa55817448.NonFungibleToken.Deposited",
+        "A.0b2a3299cc857e29.TopShot.Deposit",
+        "A.ead892083b3e2c6c.DapperUtilityCoin.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn"
+      ],
+      "has_evm_event": false,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_7a92bb86ea8593ba.json",
+      "result_sha256": "45ebcab2bbe9eef74c612ee64bae03c4451a558d9ec40a90f005ecbbf673a52d",
+      "explorer_url": "https://flowview.app/tx/7a92bb86ea8593ba43ee5c95fd18c01cce10997c35b0583bd3ad8a54006e9011"
+    },
+    {
+      "tx_id": "2193cb325f84aefa92fd85d37ea8c06cdd3ef3efe48f17b16912545fde317618",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "577",
+      "events_count": 29,
+      "event_types_sample": [
+        "A.ead892083b3e2c6c.DapperUtilityCoin.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn",
+        "A.0b2a3299cc857e29.TopShot.Withdraw",
+        "A.1d7e57aa55817448.NonFungibleToken.Withdrawn",
+        "A.ead892083b3e2c6c.DapperUtilityCoin.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn"
+      ],
+      "has_evm_event": false,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_2193cb325f84aefa.json",
+      "result_sha256": "a35b2c4bccd27282a751fa4e55cf1ccc3e9aaa16c969cfa884692ab01e2a5bc6",
+      "explorer_url": "https://flowview.app/tx/2193cb325f84aefa92fd85d37ea8c06cdd3ef3efe48f17b16912545fde317618"
+    },
+    {
+      "tx_id": "d73f8be704b08d084128509198c99a4b2088b5d94e7171c061ef1fd3af47f884",
+      "status": "Sealed",
+      "status_code": 0,
+      "computation_used": "168",
+      "events_count": 7,
+      "event_types_sample": [
+        "A.82ed1b9cba5bb1b3.JOSHIN.TokensMinted",
+        "A.f233dcee88fe0abe.FungibleToken.Deposited",
+        "A.1654653399040a61.FlowToken.TokensWithdrawn",
+        "A.f233dcee88fe0abe.FungibleToken.Withdrawn",
+        "A.1654653399040a61.FlowToken.TokensDeposited",
+        "A.f233dcee88fe0abe.FungibleToken.Deposited"
+      ],
+      "has_evm_event": false,
+      "has_ft_event": true,
+      "has_fee_event": true,
+      "has_dex_event": false,
+      "result_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high/cadence_tx_result_d73f8be704b08d08.json",
+      "result_sha256": "7124029ea8799afd72dc71829d265322a21c91590fc06ca53d023d8a8fb72589",
+      "explorer_url": "https://flowview.app/tx/d73f8be704b08d084128509198c99a4b2088b5d94e7171c061ef1fd3af47f884"
+    }
+  ],
+  "source_urls": {
+    "evm_rpc": "https://mainnet.evm.nodes.onflow.org",
+    "flow_rest": "https://rest-mainnet.onflow.org/v1",
+    "evm_explorer": "https://evm.flowscan.io",
+    "cadence_explorer": "https://flowview.app"
+  }
+}

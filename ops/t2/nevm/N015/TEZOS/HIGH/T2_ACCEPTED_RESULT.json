@@ -1,0 +1,15 @@
+{
+  "status": "LIMITED_RAW_GROSS_LEDGER_ACCEPTED",
+  "source_sha": "479e5531b32ee1bcac578f68f9c45bff28974dde",
+  "samples": 3,
+  "raw_verified": true,
+  "overall_strict_daily_net_attainable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "authority": "一级22:12Z常设规则，自主部分验收",
+  "limitations": [
+    "No generalized detector import",
+    "actual official DEX execution completeness UNKNOWN",
+    "whole-window coverage and same-actor all failed fee UNKNOWN",
+    "worker claimed strict count/top1 not accepted"
+  ]
+}

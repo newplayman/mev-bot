@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-10T22:13:55.651798+00:00",
+  "deadline_utc": "2026-10-10T22:58:55.651798+00:00",
+  "executor_pid": 17357,
+  "process_group": 17357,
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-kadena"
+}

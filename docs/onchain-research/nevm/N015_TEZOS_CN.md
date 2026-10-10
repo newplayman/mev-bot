@@ -1,9 +1,8 @@
-# N015 Tezos 当前验收状态
+# N015 TEZOS 有限原始账本验收
 
-- [DONE] medium严格普查拒收；源fc7a5dc8，产物存在且rc0。
-- 三group SHA/owner/exact transactionId/token contract+tokenId gross及declaredfee独立重算，A净4659/3102/2392 raw重现。
-- 原strict gate未用status，dust1e9而报告<=1；failed+A盈利但B损失999999999反例仍strict，已实际复现。
-- symbol合并资产、ID范围关联、entrypoint/alias当DEX、manager内容原子性未证，strict14及top1不合。
-- 稳定币价格硬设1无窗口peg证据，不采USD净额0.002002或日化0.048048。
-- 全链严格/日净/可达/成本覆盖比UNKNOWN；v2 high45min冻结优先修复，三档待证。
-- 证据：TEZOS/T2-MEDIUM-FAIL.json、T2-RAW3-VERIFY.json、T2-VERIFY.log、HIGH/STARTED.json。
+- [DONE] high source 479e5531b32ee1bcac578f68f9c45bff28974dde，rc0；自有提交干净。
+- 三raw精确operation IDs/token contract+tokenId gross独立重算A净4659/3102/2392raw；bakerFee10109/9308/7862mutez复算。7测试OK；gate仍凭entrypoint/alias认DEX，未强制成交transfer/官方pool证明；12strict/top1不采。
+- 按一级22:12Z常设规则二级自主部分接受，仅合证实原始账本与费用字段，不合通用检测器。
+- 全链严格候选/完整owner与失败成本/日净USD/可达/基础设施覆盖比UNKNOWN，不把检测0当总体0。
+- 缺官方DEX成交/报价及全窗口完整性证据；低成本待命为研究建议，不追加第三轮独立审。
+- 证据ops/t2/nevm/N015/TEZOS/HIGH/T2-RAW3-VERIFY.json、T2-VERIFY.log、T2_ACCEPTED_RESULT.json；REPORT-T043。

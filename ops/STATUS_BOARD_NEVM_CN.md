@@ -47,3 +47,5 @@
 | 2026-10-10T22:07:29.452252+00:00 | N015-Cardano/Hydration/Neo | [DONE] Cardano16SHA/3守恒有限验收；Hydration high rc3旧文件拒收luna接续；Neo medium45min实派，4运行>=3 | REPORT-T041.md；两验收证据；T2-RUNNING-AFTER-T041.json |
 
 | 2026-10-10T22:12:02.718148+00:00 | t2-nevm | [DONE] T042 Hydration三hex一致性有限验收/6tests OK，整体UNKNOWN；Stacks medium接续，实际3在跑；Flow/Tezos退出待下一批验收 | REPORT-T042.md |
+
+| 2026-10-10T22:14:29.987037+00:00 | t2-nevm | [DONE] T043 Flow/Tezos各3raw与11/7测试部分接受，全链UNKNOWN；Kadena/Vaulta medium实派，5实际运行 | REPORT-T043.md |

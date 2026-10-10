@@ -1,0 +1,16 @@
+python3 tools/onchain_research/n015_tezos_synthetic_test.py
+============================================================
+Running N015 Tezos Strict Gate Synthetic & Independent Verification Tests
+============================================================
+PASS: [1/7] Synthetic Positive (3-hop loop, gross profit +5000, dust 0, status applied)
+PASS: [2/7] Synthetic Negative 1 (User Counterexample rejected due to failed status)
+PASS: [3/7] Synthetic Negative 2 (Dust 1e9 / B-loss 999999999 rejected by strict dust <= 1 bound)
+PASS: [4/7] Synthetic Negative 3 (Symbol collision rejected; exact (contract, tokenId) enforced)
+PASS: [5/7] Synthetic Negative 4 (Single DEX swap rejected; >= 2 DEX swaps enforced)
+PASS: [6/7] Synthetic Negative 5 (Cross-group transfer 6002 strictly excluded by exact op ID matching)
+PASS: [7/7] Mainnet 3 Verified Raw Samples (SHA256, op IDs, exact profit +4659, +3102, +2392 confirmed)
+============================================================
+ALL 7 SYNTHETIC & INDEPENDENT VERIFICATION TESTS PASSED SUCCESSFULLY!
+============================================================
+
+Parent raw SHA/owner/gross ledger assertions: 3 samples PASS
