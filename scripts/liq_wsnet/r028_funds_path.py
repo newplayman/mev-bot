@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import queue
+import threading
 import os
 import re
 import fcntl
@@ -203,7 +205,7 @@ class AppendOnlyJournal:
     """Durable audit facts only; does not accept signed bytes or credentials."""
     ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
                "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
-               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT"}
+               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE"}
 
     def __init__(self, path: Path, run_id: str):
         if not SAFE_ID.fullmatch(run_id):
@@ -225,6 +227,8 @@ class AppendOnlyJournal:
                 os.close(self.fd)
                 self.fd = None
             raise GateError("journal cannot be opened exclusively and safely") from None
+        self.fsync_by_thread = {}
+        self._fsync_lock = threading.Lock()
         os.fsync(self.fd)
         dfd = os.open(self.path.parent, os.O_RDONLY)
         try:
@@ -247,7 +251,7 @@ class AppendOnlyJournal:
                 key = (row["run_id"], row["nonce"])
                 if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED"}:
                     unresolved.discard(key)
-                elif row["status"] in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
+                elif row["status"] in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                         "CANONICAL_WINNER", "RECEIPT"}:
                     unresolved.add(key)
         except Exception:
@@ -274,6 +278,9 @@ class AppendOnlyJournal:
             while view:
                 view = view[os.write(self.fd, view):]
             os.fsync(self.fd)
+            ident = threading.get_ident()
+            with self._fsync_lock:
+                self.fsync_by_thread[ident] = self.fsync_by_thread.get(ident, 0) + 1
         except Exception:
             raise GateError("journal durable flush failed; fail closed") from None
 
@@ -282,6 +289,78 @@ class AppendOnlyJournal:
             fcntl.flock(self.fd, fcntl.LOCK_UN)
             os.close(self.fd)
             self.fd = None
+
+
+class AsyncAppendOnlyJournal:
+    """Single FIFO writer for hot-path records; durable gates remain synchronous."""
+    HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE"}
+    DRAIN = {"ARMED", "NOT_SENT_DISCARDED", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
+
+    def __init__(self, journal, max_queue=512):
+        self.journal = journal
+        self.queue = queue.Queue(maxsize=max_queue)
+        self.error = None
+        self.closed = False
+        self.caller_thread = threading.get_ident()
+        self.worker = threading.Thread(target=self._run, name="r028-journal-writer", daemon=False)
+        self.worker.start()
+
+    def __getattr__(self, name):
+        return getattr(self.journal, name)
+
+    def caller_fsync_count(self):
+        return self.journal.fsync_by_thread.get(self.caller_thread, 0)
+
+    def all_fsync_count(self):
+        with self.journal._fsync_lock:
+            return sum(n for ident, n in self.journal.fsync_by_thread.items()
+                       if ident != self.worker.ident)
+
+    def _run(self):
+        while True:
+            item = self.queue.get()
+            try:
+                if item is None:
+                    return
+                args, kwargs = item
+                if self.error is None:
+                    self.journal.append(*args, **kwargs)
+            except Exception as exc:
+                self.error = exc
+            finally:
+                self.queue.task_done()
+
+    def _check(self):
+        if self.error is not None:
+            raise GateError("asynchronous journal writer failed; fail closed") from self.error
+
+    def append(self, *args, **kwargs):
+        self._check()
+        status = kwargs.get("status", args[0] if args else None)
+        if status in self.DRAIN:
+            self.flush()
+        if status in self.HOT:
+            try:
+                self.queue.put_nowait((args, kwargs))
+            except queue.Full:
+                raise GateError("asynchronous journal queue full; fail closed") from None
+            return
+        self.journal.append(*args, **kwargs)
+
+    def flush(self):
+        self.queue.join()
+        self._check()
+
+    def close(self):
+        if self.closed:
+            return
+        self.queue.join()
+        self.closed = True
+        self.queue.put(None)
+        self.queue.join()
+        self.worker.join()
+        self.journal.close()
+        self._check()
 
 
 def campaign_budget(prior_settled: Decimal, prior_unknown_reserve: Decimal,

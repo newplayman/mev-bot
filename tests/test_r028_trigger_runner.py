@@ -2,8 +2,11 @@ import builtins
 import json
 import socket
 import hashlib
+import threading
+import queue
 import time
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -85,6 +88,27 @@ def test_initial_campaign_bounds_are_fail_closed():
         runner.R028TriggerRunner({}, POOL, FakeAdapter(), None, Journal(), max_triggers=21)
 
 
+def test_local_freshness_gate_uses_strict_50ms_and_seqdiff_two_boundaries():
+    assert runner.stale_reason(1_000_000, 10, 51_000_000, 0, 11) == (None, 50_000_000, 1)
+    assert runner.stale_reason(1_000_000, 10, 51_000_001, 0, 10)[0] == "AGE_GT_50MS"
+    assert runner.stale_reason(1_000_000, 10, 2_000_000, 0, 12)[0] == "SEQ_LAG_GE_2"
+    assert runner.stale_reason(2_000_000, None, 3_000_000, 0, None)[0] == "SEQUENCE_UNKNOWN"
+    assert runner.stale_reason(4_000_000, 10, 3_000_000, 0, 10)[0] == "NEGATIVE_AGE"
+    assert runner.stale_reason(1_000_000, 10, 2_000_000, 1_000_000, 10)[0] == "ARRIVED_BEFORE_ARMED"
+
+
+def test_feed_reader_queue_overflow_is_counted_and_stops_reader(tmp_path):
+    provider = feed_provider.NitroFeedProvider(POOL, {}, client=object(), lock_path=tmp_path / "feed.lock")
+    provider.events = queue.Queue(maxsize=1)
+    provider.events.put(dict(EVENT))
+    provider._read_next_event = lambda deadline: dict(EVENT)
+    thread = threading.Thread(target=provider._reader_loop)
+    thread.start(); thread.join(1)
+    assert not thread.is_alive()
+    assert provider.dropped_events == 1
+    assert "overflow" in str(provider.reader_error)
+
+
 class FakeJournal:
     prior_spent = Decimal("0")
     cumulative_spent = Decimal("0.02")
@@ -101,7 +125,8 @@ class FakeSource:
         if not self.rows:
             return None
         row = dict(self.rows.pop(0))
-        row.setdefault("match_monotonic_ns", time.monotonic_ns())
+        row["recv_monotonic_ns"] = time.monotonic_ns()
+        row["match_monotonic_ns"] = time.monotonic_ns()
         return row
 
 
@@ -135,17 +160,42 @@ def full_config():
         "eoa": runner.R028_EOA, "starting_nonce": 5}
 
 
-def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas():
+def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas(tmp_path):
     journal = FakeJournal()
     adapter = FakeAdapter()
     result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT, COMPETITOR]),
-                                      journal, max_triggers=1).run()
+                                      journal, max_triggers=1,
+                                      results_path=tmp_path / "results.json").run()
     assert adapter.loaded and result[0]["own_canonical_position"] == {"block_number":100,"transaction_index":1}
     assert result[0]["trigger_position"] == {"block_number":100,"transaction_index":0}
     assert result[0]["competitor"]["canonical_position"] == {"block_number":100,"transaction_index":2}
     assert result[0]["sample_quality"] == "OBSERVED_PROXY"
     assert any(row.get("status") == "SETTLED" for row in journal.rows)
     assert any(row.get("gas_limit") == 61000 for row in journal.rows)
+    saved = json.loads((tmp_path / "results.json").read_text())
+    assert saved["results"][0]["timing_ns"]["recv_to_match_ns"] >= 0
+    assert "hotpath_fsync_count" in saved["results"][0]
+
+
+def test_full_fake_run_with_async_durable_journal_measures_zero_caller_fsync(tmp_path):
+    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
+    base = AppendOnlyJournal(tmp_path / "async-run.jsonl", "async-run")
+    base.prior_spent = Decimal("0")
+    base.cumulative_spent = Decimal("0.02")
+    base.today_trigger_count = 0
+    base.ledger_ready = True
+    journal = AsyncAppendOnlyJournal(base)
+    result_path = tmp_path / "async-results.json"
+    results = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(),
+        FakeSource([EVENT, COMPETITOR]), journal, max_triggers=1,
+        results_path=result_path).run()
+    journal.close()
+    assert len(results) == 1
+    saved = json.loads(result_path.read_text())["results"][0]
+    assert saved["hotpath_fsync_count"] == 0
+    rows = [json.loads(line) for line in (tmp_path / "async-run.jsonl").read_text().splitlines()]
+    assert [r["status"] for r in rows if r["status"] in {"INTENT", "PENDING", "TRIGGER", "SEND_START", "ACK"}]
+    assert any(r["status"] == "SETTLED" for r in rows)
 
 
 def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
@@ -238,7 +288,26 @@ def test_estimate_failure_discards_nonce_without_signing_or_unknown():
                                  journal, max_triggers=1).run()
     statuses = [row.get("status") for row in journal.rows]
     assert "NOT_SENT_DISCARDED" in statuses and "UNKNOWN" not in statuses
-    assert not adapter.loaded
+
+
+def test_armed_journal_failure_stops_before_send_and_discards_unsent_nonce():
+    class FailArmed(FakeJournal):
+        def append(self, **row):
+            if row.get("status") == "ARMED":
+                raise OSError("fake fsync failure")
+            super().append(**row)
+    class SendCountingAdapter(FakeAdapter):
+        sends = 0
+        def send(self, *args):
+            self.sends += 1
+            return super().send(*args)
+    journal, adapter = FailArmed(), SendCountingAdapter()
+    with pytest.raises(OSError, match="fake fsync failure"):
+        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
+                                 journal, max_triggers=1).run()
+    assert adapter.sends == 0
+    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal.rows)
+    assert not any(row.get("status") == "UNKNOWN" for row in journal.rows)
 
 
 def test_dated_budget_ledger_recomputes_real_settled_source_and_detects_sha_change(tmp_path):
@@ -397,7 +466,7 @@ def test_provider_caches_every_same_frame_match_before_reading_again(tmp_path, m
     assert first["seq"] == second["seq"] == 81
     assert first["tx_hash"] != second["tx_hash"]
     assert first["recv_monotonic_ns"] == second["recv_monotonic_ns"]
-    assert client.reads == 1
+    assert client.reads >= 1
     provider.close()
     assert client.closed
     phase_fd = phase2.acquire_phase2_feed_lock()
@@ -421,10 +490,33 @@ def test_provider_refresh_timeout_returns_no_event_without_reconnect(tmp_path, m
     provider.close()
 
 
+def _fake_g018_pool_evidence(pool, router, selector, calldata):
+    digest = hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
+    offset = calldata[2:].lower().find(pool[2:]) // 2
+    samples = []
+    for i in range(5):
+        tx = "0x" + f"{i+1:02x}" * 32
+        samples.append({"tx_hash":tx,"router":router,"selector":selector,"calldata":calldata,
+            "calldata_sha256":digest,"pool_byte_offset":offset,
+            "candidate_pair":{"pool_kind":"V3","pool_address":pool,"trigger_tx":tx,"bot_tx":"0x"+f"{i+6:02x}"*32,"bot_sender":"0x"+"55"*20},
+            "swap_log":{"transaction_hash":tx,"pool_address":pool,"kind":"V3","removed":False,
+                "topic0":runner.SWAP_TOPIC,"block_number":"0x100","block_hash":"0x"+"ab"*32,"log_index":hex(i)}})
+    return {"schema":"r035-g018-calldata-pool-evidence-v1","status":"PASS","target_pool":pool,
+        "pool_kind":"V3","swap_topic":runner.SWAP_TOPIC,"rank":1,
+        "rank_provenance":{"rank_metric":"unique_pool_trigger_candidate_sender_tuples","dedup_key":["pool_kind","pool_address","trigger_tx","bot_tx","bot_sender"],"ranked_top5":[{"rank":1,"pool_address":pool,"candidate_pair_rows":10,"unique_pool_trigger_candidate_sender_tuples":10}]},
+        "source_artifacts":{"candidate_pairs.jsonl":"a"*64,"validated_swap_logs.jsonl":"b"*64,
+            "analysis_result.json":"c"*64,"feed_raw_gzip":"d"*64},
+        "typed_counts":{"candidate_pair_rows":10,"unique_pair_tuples":10,"unique_candidate_tx_hashes":5,
+            "recovered_unique_candidate_tx_hashes":5,"literal_match_unique_tx_hashes":5,
+            "validated_same_pool_swap_join_count":5,"proxy_min_distinct_successful_swap_tx":5},
+        "proxy_threshold":{"minimum_distinct_tx":5,"basis":"distinct signed tx hashes each independently matched to a validated V3 Swap log at exact target pool with canonical topic0; proxy threshold only, not causal priority evidence"},"trusted_router_selectors":{router:[selector]},"samples":samples}
+
+
 def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_path, monkeypatch, capsys):
     import base64
     from scripts.liq_wsnet import r028_feed_provider as provider_mod
     order = []
+    frame_read = threading.Event()
     ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
     calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
     fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
@@ -440,12 +532,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
         def connect(self, timeout=15): self.connected = True; return {":status": "101"}
         def read_frame(self):
             self.calls += 1
-            if self.calls == 1: order.append("frame")
+            if self.calls == 1:
+                order.append("frame")
+                frame_read.set()
             return (1, frame) if self.calls == 1 else None
         def close(self): self.closed = True
     class MainAdapter(FakeAdapter):
         def __init__(self): super().__init__(); self.sent = 0; self.closed = False
-        def estimate_gas(self, deadline): order.append("estimate"); return super().estimate_gas(deadline)
+        def estimate_gas(self, deadline):
+            order.append("estimate")
+            assert frame_read.wait(1), "reader thread stalled during fake presign RPC"
+            return super().estimate_gas(deadline)
         def fee_status(self, deadline): order.append("fee"); return super().fee_status(deadline)
         def warm_status(self, name): order.append("warm"); return super().warm_status(name)
         def load_signer(self): order.append("keyload"); return super().load_signer()
@@ -462,15 +559,7 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
         ("config.json", "proof.json", "budget.json", "pool-evidence.json")]
     cfg["target_pool_evidence_path"] = str(evidence_path)
     config_path.write_text(json.dumps(cfg, default=str))
-    evidence_path.write_text(json.dumps({"status": "PASS", "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
-        "feed_raw_sha256": "c"*64, "minimum_unique_tx_required": 5,
-        "target_pool": POOL, "trusted_router_selectors": cfg["trusted_router_selectors"],
-        "top_candidates": [{"pool_address": POOL, "router_address": ROUTER, "selector": SELECTOR,
-            "unique_tx_count": 5, "pool_registry_basis": {"pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
-                                                               "sample_topic_count": 1}}],
-        "candidates": [{"pool_address": POOL, "pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
-                        "swap_count": 5, "sample_topic_count": 1, "source_sha256": "a"*64,
-                        "sample_sha256": "b"*64, "source_path": "offline"}]}))
+    evidence_path.write_text(json.dumps(_fake_g018_pool_evidence(POOL, ROUTER, SELECTOR, "0x12345678"+"00"*12+POOL[2:]+"00"*16)))
     proof_path.write_text(json.dumps({"status": "PREFLIGHT_PASS", "key_opened": False,
                                       "runner_sha256": "a"*64, "config_sha256": "a"*64}))
     ledger_path.write_text("{}")
@@ -491,14 +580,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
     assert runner.main(args, _fake_deps={"adapter": adapter, "client": client,
                                          "lock_path": tmp_path / "liq-feed.lock"}) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "COMPLETED"
-    assert client.connected and client.closed and adapter.loaded and adapter.sent == 2 and adapter.closed
+    assert client.connected and client.closed and adapter.loaded and adapter.sent == 0 and adapter.closed
+    journal_rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
+    assert any(row.get("status") == "TRIGGER_STALE" for row in journal_rows)
+    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal_rows)
+    assert json.loads(Path(str(journal_path) + ".results.json").read_text()) == {"results": []}
     frame_at = order.index("frame")
-    assert all(order.index(name) < frame_at for name in ("estimate", "fee", "keyload", "sign"))
+    assert frame_at < order.index("estimate")
     assert order.count("warm") == len(runner.R028_ROUTES)
-    assert order.index("frame") < order.index("send_start")
-    assert not any(name in order[frame_at + 1:] for name in ("estimate", "fee", "warm", "keyload", "sign"))
+    assert "send_start" not in order
     rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
-    assert any(row["status"] == "SETTLED" for row in rows)
+    assert any(row["status"] == "TRIGGER_STALE" for row in rows)
     assert all("timestamp_utc" in row and "utc_date" in row for row in rows)
 
 
@@ -569,3 +661,84 @@ def test_signed_tx_parser_handles_legacy_type1_and_type2_and_rejects_bad_shape()
         assert (tx_to, tx_data, tx_type) == ("0x" + to.hex(), "0x" + data.hex(), expected_type)
     with pytest.raises(ValueError):
         feed_provider.signed_tx_fields(type2[:-2])
+
+
+def test_future_match_is_local_timing_unknown_but_never_funds_unknown_or_send():
+    class FutureSource(FakeSource):
+        def next_event(self, deadline):
+            row = super().next_event(deadline)
+            row["match_monotonic_ns"] = time.monotonic_ns() + 10_000_000_000
+            return row
+    class CountSend(FakeAdapter):
+        sends = 0
+        def send(self, *args): self.sends += 1; return super().send(*args)
+    journal, adapter = FakeJournal(), CountSend()
+    with pytest.raises(runner.RunnerError, match="NOT_SENT_DISCARDED"):
+        runner.R028TriggerRunner(full_config(), POOL, adapter, FutureSource([EVENT]), journal,
+                                 max_triggers=1).run()
+    assert adapter.sends == 0
+    assert any(r.get("status") == "NOT_SENT_DISCARDED" and r.get("timing_status") == "UNKNOWN" for r in journal.rows)
+    assert not any(r.get("status") == "UNKNOWN" for r in journal.rows)
+
+
+def test_armed_fact_persists_worst_case_reserve():
+    journal = FakeJournal()
+    runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(), FakeSource([]), journal,
+                             max_triggers=1).run()
+    armed = next(r for r in journal.rows if r.get("status") == "ARMED")
+    assert Decimal(armed["worst_reserve_usd"]) > 0
+
+
+def test_feed_close_keeps_exclusive_lock_if_reader_remains_alive(tmp_path, monkeypatch):
+    releases = []
+    class Client:
+        def close(self): pass
+    class AliveReader:
+        def join(self, timeout): assert timeout == 2.0
+        def is_alive(self): return True
+    provider = feed_provider.NitroFeedProvider(POOL, {}, client=Client(), lock_path=tmp_path / "held.lock")
+    provider.lock_fd = 123
+    provider.reader = AliveReader()
+    monkeypatch.setattr(feed_provider.feed_recorder, "release_feed_lock", lambda *a: releases.append(a))
+    with pytest.raises(RuntimeError, match="lock retained"):
+        provider.close()
+    assert not releases and provider.lock_fd == 123
+
+
+def test_armed_reserve_is_locked_in_carryin_and_summary_until_not_sent(tmp_path):
+    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal
+    path = tmp_path / "carry-live.jsonl"
+    run_id = "r035-20261010T235900Z"
+    journal = AppendOnlyJournal(path, run_id)
+    journal.append("ARMED", nonce=31, spend_usd="0.125", worst_reserve_usd="0.125")
+    summary = runner.summarize_r028_journal(path, utc_today="2026-10-10")
+    assert summary["unresolved_nonce_count"] == 1
+    def ledger_doc(label):
+        raw = path.read_bytes(); source = tmp_path / f"{label}.jsonl"; source.write_bytes(raw)
+        doc = {"coverage_complete":True,"through_utc":"2026-10-10T00:00:00Z",
+               "cumulative_settled_usd":"0","today_settled_usd":"0",
+               "source_journal":{"path":str(source),"sha256":hashlib.sha256(raw).hexdigest()}}
+        ledger = tmp_path / f"{label}.json"; ledger.write_text(json.dumps(doc)); return ledger
+    with pytest.raises(runner.RunnerError, match="unresolved spend/nonce"):
+        runner.validate_budget_ledger(ledger_doc("armed"), tmp_path / "independent.jsonl", utc_today="2026-10-10")
+    journal.append("UNKNOWN", nonce=31, spend_usd="0.125")
+    with pytest.raises(runner.RunnerError, match="unresolved spend/nonce"):
+        runner.validate_budget_ledger(ledger_doc("unknown"), tmp_path / "independent.jsonl", utc_today="2026-10-10")
+    journal.append("NOT_SENT_DISCARDED", nonce=31, spend_usd="0", errorclass="never_broadcast")
+    journal.close()
+    assert runner.summarize_r028_journal(path, utc_today="2026-10-10")["unresolved_nonce_count"] == 0
+    assert runner.validate_budget_ledger(ledger_doc("discarded"), tmp_path / "independent.jsonl", utc_today="2026-10-10")["cumulative_spent"] == 0
+
+
+def test_real_g018_evidence_validates_and_tampers_fail_closed():
+    import copy
+    doc=json.loads(Path("ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json").read_text())
+    pool,trusted=runner._validate_g018_pool_evidence(doc)
+    assert pool==doc["target_pool"] and trusted==doc["trusted_router_selectors"]
+    mutants=[]
+    wrong=copy.deepcopy(doc); wrong["samples"][0]["swap_log"]["pool_address"]="0x"+"99"*20; mutants.append(wrong)
+    wrong=copy.deepcopy(doc); wrong["samples"][0]["selector"]="0x12345678"; mutants.append(wrong)
+    wrong=copy.deepcopy(doc); wrong["samples"][1]["tx_hash"]=wrong["samples"][0]["tx_hash"]; mutants.append(wrong)
+    wrong=copy.deepcopy(doc); wrong["samples"]=wrong["samples"][:4]; wrong["typed_counts"]["literal_match_unique_tx_hashes"]=4; wrong["typed_counts"]["validated_same_pool_swap_join_count"]=4; mutants.append(wrong)
+    for bad in mutants:
+        with pytest.raises(runner.RunnerError): runner._validate_g018_pool_evidence(bad)

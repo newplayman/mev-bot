@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import queue
 import socket
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -91,6 +93,12 @@ class NitroFeedProvider:
         self.seen_tx_hashes = set()
         self.lock_path = Path(lock_path or DEFAULT_FEED_LOCK)
         self.pending_events = deque()
+        self.events = queue.Queue(maxsize=256)
+        self.reader = None
+        self.reader_stop = threading.Event()
+        self.reader_error = None
+        self.dropped_events = 0
+        self.latest_seen_seq = None
 
     def connect(self, timeout=15.0):
         if self.lock_fd is None:
@@ -105,6 +113,9 @@ class NitroFeedProvider:
                     if "101" not in str(headers.get(":status", "101")):
                         raise ConnectionError("feed websocket upgrade failed")
                     self.connected_at = time.monotonic()
+                    self.reader_stop.clear()
+                    self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
+                    self.reader.start()
                     return headers
                 except feed_recorder.FeedHttp4xxError:
                     raise
@@ -122,7 +133,7 @@ class NitroFeedProvider:
             self.close()
             raise
 
-    def next_event(self, deadline: float):
+    def _read_next_event(self, deadline: float):
         if self.pending_events:
             return self.pending_events.popleft()
         while time.monotonic() < deadline:
@@ -149,10 +160,16 @@ class NitroFeedProvider:
             self.frame_index += 1
             decoded = self.frame_decoder(payload, self.frame_index)
             if decoded.decode_status != "SUCCESS":
+                self.latest_seen_seq = None
                 continue
             decode_ns = time.monotonic_ns()
             frame_events = []
             for message in decoded.messages:
+                seq = getattr(message, "sequence_number", None)
+                if type(seq) is int:
+                    self.latest_seen_seq = seq if self.latest_seen_seq is None else max(self.latest_seen_seq, seq)
+                else:
+                    self.latest_seen_seq = None
                 for tx in message.txs:
                     try:
                         to, calldata, tx_type = signed_tx_fields(tx.raw_bytes)
@@ -179,9 +196,51 @@ class NitroFeedProvider:
                             "decode_to_match_ns": match_ns - decode_ns}
                     frame_events.append(event)
             if frame_events:
+                if len(frame_events) > self.events.maxsize:
+                    self.dropped_events += len(frame_events) - self.events.maxsize
+                    raise RuntimeError(
+                        f"same-frame event cache overflow; dropped_events={self.dropped_events}; fail closed")
                 self.pending_events.extend(frame_events[1:])
                 self.last_event = frame_events[0]
                 return frame_events[0]
+        return None
+
+    def _reader_loop(self):
+        try:
+            while not self.reader_stop.is_set():
+                event = self._read_next_event(time.monotonic() + 1.0)
+                if event is None:
+                    if getattr(self.client, "sock", None) is None:
+                        return
+                    continue
+                try:
+                    self.events.put_nowait(event)
+                except queue.Full:
+                    self.dropped_events += 1
+                    self.reader_error = RuntimeError(
+                        f"feed event queue overflow; dropped_events={self.dropped_events}; fail closed")
+                    self.reader_stop.set()
+                    return
+        except Exception as exc:
+            self.reader_error = exc
+            self.reader_stop.set()
+
+    def next_event(self, deadline: float):
+        if self.reader is None:
+            self.reader_stop.clear()
+            self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
+            self.reader.start()
+        while time.monotonic() < deadline:
+            if self.reader_error is not None:
+                raise RuntimeError("feed reader stopped") from self.reader_error
+            try:
+                event = self.events.get(timeout=max(0.001, min(0.1, deadline - time.monotonic())))
+                event = dict(event)
+                event["queue_dequeue_mono_ns"] = time.monotonic_ns()
+                event["queue_delay_ns"] = event["queue_dequeue_mono_ns"] - event["match_monotonic_ns"]
+                return event
+            except queue.Empty:
+                continue
         return None
 
     def _reconnect(self) -> bool:
@@ -202,9 +261,16 @@ class NitroFeedProvider:
             raise
 
     def close(self):
+        self.reader_stop.set()
         try:
             self.client.close()
         finally:
+            if self.reader is not None:
+                self.reader.join(timeout=2.0)
+                if self.reader.is_alive():
+                    # Keep the cross-process lock while a reader could still own a socket.
+                    raise RuntimeError("feed reader did not stop; feed lock retained")
+                self.reader = None
             if self.lock_fd is not None:
                 feed_recorder.release_feed_lock(self.lock_fd, self.lock_path)
                 self.lock_fd = None

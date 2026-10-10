@@ -1,14 +1,61 @@
 import json
+import threading
 from decimal import Decimal
 
 import pytest
 
 from scripts.liq_wsnet.r028_funds_path import (
-    AppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
+    AppendOnlyJournal, AsyncAppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
     build_pool_evidence, campaign_budget, choose_target_pool, plan_routes, qualify_competitor,
     recv_to_send_ns, sequence_delta, sequence_for_transaction, trigger_from_swap_log,
     block_position, next_nonce_after, SWAP_TOPIC,
 )
+
+
+def test_async_journal_keeps_fifo_and_hot_append_does_not_fsync_caller(tmp_path):
+    path = tmp_path / "async.jsonl"
+    underlying = AppendOnlyJournal(path, "async-run")
+    journal = AsyncAppendOnlyJournal(underlying)
+    caller = journal.caller_fsync_count()
+    journal.append(nonce=4, status="INTENT", result="zero-self-transfer")
+    journal.append(nonce=4, status="PENDING", result="0x" + "12" * 32)
+    journal.append(nonce=4, status="TRIGGER", result="0x" + "34" * 32)
+    assert journal.caller_fsync_count() == caller
+    journal.append(nonce=4, status="NOT_SENT_DISCARDED", result="never broadcast")
+    statuses = [json.loads(line)["status"] for line in path.read_text().splitlines()]
+    assert statuses == ["INTENT", "PENDING", "TRIGGER", "NOT_SENT_DISCARDED"]
+    journal.close()
+
+
+def test_crash_left_armed_nonce_remains_locked_on_reopen(tmp_path):
+    path = tmp_path / "armed.jsonl"
+    journal = AppendOnlyJournal(path, "armed-run")
+    journal.append("ARMED", nonce=9, result="0x" + "12" * 32, raw_hash="a" * 64,
+                   gas_limit=21000, arm_generation=1)
+    journal.close()
+    with pytest.raises(GateError, match="unresolved nonce"):
+        AppendOnlyJournal(path, "next-run")
+
+
+def test_async_journal_queue_full_fails_closed(tmp_path):
+    entered, release = threading.Event(), threading.Event()
+    class SlowJournal:
+        fsync_by_thread = {}
+        closed = False
+        def append(self, *args, **kwargs):
+            entered.set()
+            release.wait(2)
+        def close(self): self.closed = True
+    base = SlowJournal()
+    journal = AsyncAppendOnlyJournal(base, max_queue=1)
+    journal.append(nonce=1, status="INTENT")
+    assert entered.wait(1)
+    journal.append(nonce=1, status="PENDING")
+    with pytest.raises(GateError, match="queue full"):
+        journal.append(nonce=1, status="TRIGGER")
+    release.set()
+    journal.close()
+    assert base.closed
 
 
 def test_selects_highest_observed_weth_usdg_swap_pool_with_address_topic_and_hash():
@@ -180,3 +227,16 @@ def test_timing_requires_monotonic_order_and_reports_components():
                    "sign_to_send_ns": 60, "recv_to_send_ns": 130}
     with pytest.raises(GateError, match="order"):
         recv_to_send_ns(100, 150, 120, 230)
+
+
+def test_skipped_throttle_is_enqueued_off_hotpath(tmp_path):
+    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
+    base = AppendOnlyJournal(tmp_path / "throttle.jsonl", "throttle")
+    journal = AsyncAppendOnlyJournal(base)
+    before = journal.all_fsync_count()
+    journal.append(nonce=1, route="blockrazor_us", status="SKIPPED_THROTTLE", result="fake")
+    after = journal.all_fsync_count()
+    journal.close()
+    rows = [json.loads(line) for line in (tmp_path / "throttle.jsonl").read_text().splitlines()]
+    assert before == after == 0
+    assert rows[-1]["status"] == "SKIPPED_THROTTLE"
