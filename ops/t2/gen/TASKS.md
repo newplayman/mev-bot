@@ -179,3 +179,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:45:04Z T053一级G025b裁决部分收口，今晚不再本题投入；G025系列证据待齐。新派理由：G026补跨链慢速可达价差、G027补G010之外LST/LRT/收益稳定币兑换偏离、G028补近30日真实新市场竞争轨迹，避免成熟清算低信息价值。三新任务flash-medium首档各60min/免费离线优先，shared HTTP总1rps、每任务1200attempts/RPC400，不RH/Alchemy/feed/钱包/桥执行。规格外置gen/g026,g027,g028；派后追加PID守护证据。
 
 2026-10-10T21:46:15Z T053 G025b一级部分接受并今晚收口，G025系列证据待齐，已合入高档文档附注；不第三审/再升级。新方向PID：G026 wrapper8317/worker8348/PTY47678 guardian8606/PTY1632, deadline2026-10-10T22:45:06.402682+00:00 | G027 wrapper8634/worker8637/PTY6880 guardian8715/PTY64768, deadline2026-10-10T22:45:19.970802+00:00 | G028 wrapper8723/worker8725/PTY98971 guardian8854/PTY3131, deadline2026-10-10T22:45:25.910947+00:00；均flash-medium首档60min，独立WT/branch+spec/dispatch外置，各挂until30s守护；当前6运行。G024后续排Celo/Sonic未覆盖，B中Linea/Mantle/Berachain不重复。
+
+2026-10-10T21:53:28Z T054 G024B529f7678首验实质失败1（spec修订同medium不升级）：280rawSHA/6outSHA/3tests/6raw样例过，但airdrop当strict闭环、malformed充0、同to失败费未执行、L1未知充已知total、ledger重启清零/RPCerror充空。父证据gen/g024b/parent-review1。v2→flash-high11454/11456 guard11490/41767，原deadline22:31:59Z，280已计余5720，下一第2最终审不过交一级；不合入。现6执行器均守护。

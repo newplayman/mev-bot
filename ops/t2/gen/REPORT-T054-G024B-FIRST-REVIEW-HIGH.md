@@ -1,0 +1,14 @@
+[DONE] G024B529f7678首验拒绝，v2升flash-high；六执行器继续
+- spec-rev1 medium6087于21:51:06Z正常退出，源529f7678，WT干净；规格重派不升级，当前首档第一次交付实质失败1。
+- 280 RPC raw body SHA、6新链case/CSV SHA、3tests及每新链2样例block/gas抽测PASS；ledger560行对应280次开始/完成。
+- 三新链真实块锚Linea3598s/Mantle3600s/Berachain3600s；旧无ledger采集尝试仍UNKNOWN不冒累计合规。
+- 父实际反例：仅pool→to转入100单位、无任何支出，仍is_strict_closed_loop=True及CLOSED_LOOP_SURPLUS；单资产净正≠同资产首尾闭合。
+- 报告所谓7/1/110/107/7/99“严格闭环”未由有序资产收支证实，route UNKNOWN不能用此标签兜底。
+- malformed Transfer data被吞异常变0；native/internal/EOA与合约结算冲突缺传播；TRANSFER_TOPIC还手写。
+- 失败费只统计成功Swap候选status0，未采同to窗口失败交易；要实际有界block→tx→receipt及覆盖分母，不接受只声明PARTIAL又未执行。
+- total_fee缺L1直接fallback execution_fee，费用规则未证不能称总费；LedgerClient重启/多实例计数与429/限速清零，RPCerror被result默认[]充空。
+- 不合入原交付；父验外置gen/g024b/parent-review1/evidence.json。原一级G024诊断及状态不受改动。
+- v2 flash-high11454/11456/PTY57162，guardian11490/PTY41767已核；21:52:55Z→原22:31:59Z，修同6链，不另开旧G024第三审。
+- high REPAIR_HIGH_SPEC_CN.md/high-agy.log/high-dispatch外置gen/g024b；冻结raw/ledger复用，本轮已280余5720请求，≤3rps总/链1、429停；不Alchemy/feed/RH/资金。
+- 下一交付第二最终审；不能证闭环的单资产净变动只诊断/证据待齐，不定档，失败费未全覆盖明列PARTIAL；仍失败交一级不第三审。
+- 已实测PID存在G02297565/G024C6931/G0268317/G0278634/G0288723/G024B11454共6运行，各shell守护；派完结束不轮询。
