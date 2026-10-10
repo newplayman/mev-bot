@@ -1,0 +1,14 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-range",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T18:58:03.091223+00:00",
+  "deadline_utc": "2026-10-10T19:38:03.091223+00:00",
+  "tier": 2,
+  "failure_count": 1,
+  "spec_correction": true,
+  "authority": "tier1 18:56Z same-tier redo interval getLogs; no failure escalation",
+  "base_commit": "bfc9c9e9",
+  "worker_pid": 58407,
+  "wrapper_pid": 58406,
+  "independent_guard_pid": 58408
+}

@@ -1,0 +1,244 @@
+{
+  "raw_metrics_path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T182357Z-alchemy-final-raw-metrics.json",
+  "root_review": {
+    "stop_marker": {
+      "timestamp": 1791658485.592321,
+      "reason": "TOTAL_UPSTREAM_ELEMENTS_EXCEEDED",
+      "upstream": "ALCHEMY_RH"
+    },
+    "ledger": {
+      "rows": 2164,
+      "start": 85212091,
+      "end": 85219969,
+      "chain_blocks": 7879,
+      "complete": 201,
+      "failed": 502,
+      "missing": 7678,
+      "coverage": 0.025510851630917628,
+      "window_wall_s": 807.263825855
+    },
+    "corpus_first_schema": {
+      "keys": [
+        "address",
+        "topics",
+        "data",
+        "blockNumber",
+        "logIndex",
+        "transactionIndex",
+        "transactionHash",
+        "removed",
+        "blockHash",
+        "_recv_ns",
+        "_parsed_ns",
+        "_recv_wall",
+        "_recv_wall_bits"
+      ],
+      "nested": {}
+    },
+    "engine_counts": {
+      "total_logs_captured": 2220,
+      "signals_total": null,
+      "order_accounting": {
+        "decisions_jsonl_recount": {
+          "decisions_jsonl_order_payload": 4,
+          "decisions_jsonl_outcome_order": 4,
+          "matches_in_memory_order_payload": true,
+          "matches_in_memory_outcome_order": true
+        },
+        "dedup_unchanged_state_signals": 0,
+        "diff_gate_outcome_order_minus_emitted": 0,
+        "diff_order_payload_minus_emitted": 0,
+        "gate_outcome_order": 4,
+        "gate_outcome_order_without_payload": 0,
+        "identity_outcome_eq_payload_plus_nopayload": true,
+        "local2_orders_emitted": 4,
+        "note": "an emitted order already passed the local2_last_quoted dedup (same pair+block+state fingerprint returns DEDUP_UNCHANGED_STATE before an order is built); quote_key_duplicates counts orders that repeat an earlier order's (pair, block, direction, amount_in)",
+        "order_payload_present": 4,
+        "orders_that_would_actually_be_emitted": 4,
+        "pair_blocks_with_multiple_orders": 0,
+        "quote_key_duplicates": 0,
+        "reconciliation": "signals with gate_outcome==\"order\": 4; of these with order payload: 4; without payload (post-estimate excess gate): 0; identity 4 == 4 + 0: true. pipeline local2_orders_emitted: 4; order payloads minus local2_orders_emitted = 0; gate_outcome==\"order\" minus local2_orders_emitted = 0.",
+        "signals_total": 227
+      },
+      "duration_seconds_actual": null,
+      "bootstrap_job_counts": {
+        "best1_max_candidates_per_log": 1,
+        "eager_attempted": 893,
+        "eager_completed_after_round1": 0,
+        "jobs_failed": 193,
+        "jobs_ok": 1029,
+        "local2_below_min_net_profit": 163,
+        "local2_orders_emitted": 4,
+        "no_estimate_by_reason": {
+          "LOCAL_STATE_NOT_INITIALIZED:cheap:SLOT0_CALL_FAILED: MULTICALL_SUBCALL_FAILED": 3,
+          "LOCAL_STATE_NOT_INITIALIZED:expensive:SLOT0_CALL_FAILED: MULTICALL_SUBCALL_FAILED": 11
+        },
+        "orders_suppressed_best1": 0,
+        "requests_by_status": {
+          "Cooldown": 5737,
+          "InFlight": 182,
+          "NotTickPool": 11,
+          "Queued": 329
+        },
+        "skipped_cooldown": 5737,
+        "untrusted_by_reason": {
+          "V3_ONCHAIN_FEE_STALE": 25
+        },
+        "v3_fee_events_applied": 4,
+        "window_state_overrides": 169
+      },
+      "rpc": {
+        "bytes_recv": 52347251,
+        "bytes_sent": 37014236,
+        "methods": {
+          "eth_call": {
+            "calls": 3357,
+            "errors": 0,
+            "max_us": 2455551,
+            "p50_us": 358911,
+            "p90_us": 771583,
+            "p99_us": 1257471
+          },
+          "eth_gasPrice": {
+            "calls": 13,
+            "errors": 0,
+            "max_us": 355071,
+            "p50_us": 260607,
+            "p90_us": 338943,
+            "p99_us": 355071
+          }
+        },
+        "reconnects": 3368,
+        "total_calls": 3370,
+        "total_errors": 0
+      }
+    },
+    "bridge_event_types": {
+      "startup_chain_check": 1,
+      "state_update": 6446,
+      "poll_cycle_complete": 6446,
+      "poll_gap": 16,
+      "observation_window_start": 1,
+      "subscription": 1,
+      "delivery_error": 502,
+      "poll_error": 1,
+      "shutdown": 1
+    },
+    "decisions.jsonl": {
+      "bytes": 732637
+    },
+    "tri_decisions.jsonl": {
+      "bytes": 2481390
+    },
+    "corpus.jsonl.gz": {
+      "bytes": 349364
+    },
+    "tape.jsonl.gz": {
+      "bytes": 9879597
+    },
+    "bridge.ledger.jsonl": {
+      "bytes": 1086977
+    },
+    "formal_exists": false,
+    "root_corpus_review": {
+      "counts": {
+        "total": 2220,
+        "outside_window": 2220
+      },
+      "min_block": 85210630,
+      "max_block": 85211971,
+      "delivery_error_samples": [
+        {
+          "mono_ns": 1300063227874902,
+          "block": 85212156,
+          "error": "no close frame received or sent"
+        },
+        {
+          "mono_ns": 1300065040226202,
+          "block": 85212158,
+          "error": "no close frame received or sent"
+        },
+        {
+          "mono_ns": 1300065732196886,
+          "block": 85212159,
+          "error": "no close frame received or sent"
+        }
+      ]
+    },
+    "archive": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T182357Z-alchemy-smoke-evidence.tar.gz",
+      "bytes": 20318251,
+      "sha256": "ee6972db8c36396153c3b27f20831dc11feec1c0faba78a327c695ab1421afc1"
+    },
+    "root_pids": {
+      "55549": "EXITED",
+      "55550": "EXITED"
+    },
+    "stopped_utc": "2026-10-10T18:54:46.315038+00:00"
+  },
+  "decision_counts": {
+    "decisions.jsonl": {
+      "rows": 2220,
+      "order_payload_rows": 0,
+      "min_block": 85210630,
+      "max_block": 85211971,
+      "schema_keys": [
+        "block",
+        "logIndex",
+        "recv_ns",
+        "block_arrival_mono_ns",
+        "decision_ready_mono_ns",
+        "block_arrival_to_decision_ms",
+        "arrival_source",
+        "applied",
+        "signals"
+      ]
+    },
+    "tri_decisions.jsonl": {
+      "rows": 2763,
+      "order_payload_rows": 0,
+      "min_block": 85210637,
+      "max_block": 85211971,
+      "schema_keys": [
+        "block",
+        "block_ts",
+        "trigger_pool",
+        "cycle",
+        "best_in",
+        "legs_out",
+        "gross_raw",
+        "gross_usd",
+        "net_usd",
+        "state_complete",
+        "state_incomplete_reason",
+        "hooked_skipped",
+        "gas_estimate",
+        "block_arrival_mono_ns",
+        "decision_ready_mono_ns",
+        "block_arrival_to_decision_ms",
+        "arrival_source"
+      ]
+    }
+  },
+  "new_dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-range",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T18:58:03.091223+00:00",
+    "deadline_utc": "2026-10-10T19:38:03.091223+00:00",
+    "tier": 2,
+    "failure_count": 1,
+    "spec_correction": true,
+    "authority": "tier1 18:56Z same-tier redo interval getLogs; no failure escalation",
+    "base_commit": "bfc9c9e9",
+    "worker_pid": 58407,
+    "wrapper_pid": 58406,
+    "independent_guard_pid": 58408
+  },
+  "failed_criteria": [
+    "quota_errors_zero",
+    "gap_policy_clear",
+    "bridge_errors_zero",
+    "coverage_ge_95"
+  ],
+  "authority": "tier1 18:56Z spec correction; same tier no failed increment"
+}
