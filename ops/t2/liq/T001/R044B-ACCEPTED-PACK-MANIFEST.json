@@ -1,0 +1,66 @@
+{
+  "review_utc": "2026-10-10T16:32:54.367503+00:00",
+  "accepted_scope": "MINIMAL_ANALYSIS_PACKAGE_ONLY_REAL_DATA_PENDING",
+  "source_commit": "d07096357774a294eb9ec85a895786fc40f046fa",
+  "implementation_commit": "7ed758db961ea7ed2801390968490e50cf9fef06",
+  "source_worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b-high",
+  "tracked_worktree_clean": true,
+  "untracked": [
+    "ops/t2/liq/T001/R044B-HIGH-SMALL-REPAIR-SPEC.md",
+    "ops/t2/liq/T001/R044B-REVISION-1613-SPEC.md"
+  ],
+  "files": {
+    "tools/r044_match_analysis.py": "c9481a4733e4d5100a665a449a068852b993b5de50542580d6512e0188c94889",
+    "tools/r044_rpc_collector.py": "ce7da91cac8519378ce63cebccdc51cbc0cc9d6fdc7fdcfb4fd2e219357b36f8",
+    "READY.json": "2d004bf65231949685b6b907ebeec1904c4e56b14a7478efd80da355e7fff8e1",
+    "schemas/r044_side_index.schema.json": "41795a6eb2293d356eac59fc912dbb4982e9767d54d3208592fa0dfe75ac13af",
+    "ops/t2/liq/T001/R044-B-RUN-PLAN.md": "b3b84290a4397d53b04c386013a805db5ad3a4a789df0f236077fd258a2cfaa2"
+  },
+  "root_replayed_tests": {
+    "passed": 2,
+    "deselected": 19,
+    "selection": [
+      "receipt_transfer_net_flow_positive_negative_flashloan_and_unknown",
+      "causal_reachability_requires_pre_landing_n_plus_1_snapshot"
+    ]
+  },
+  "worker_total_test_claim": 21,
+  "independent_native_counterexamples": [
+    {
+      "delta_wei": "1000000000000000000",
+      "actual_usd": "2001.948",
+      "expected_usd": "2001.948"
+    },
+    {
+      "delta_wei": "-1000000000000000000",
+      "actual_usd": "-1998.052",
+      "expected_usd": "-1998.052"
+    },
+    {
+      "delta_wei": null,
+      "actual_usd": null,
+      "status": "UNKNOWN_MISSING_EVIDENCE"
+    }
+  ],
+  "integration": {
+    "gate_host": "127.0.0.1",
+    "gate_port": 18600,
+    "bridge_port": 18601,
+    "expected_watchlist_count": "frozen_actual_smoke_PASS_count",
+    "run_window": "actual_observation_start_to_last_decision_N_plus_3",
+    "source_state": "third_party_RH4663_gate_only",
+    "native_trace": "pre_gas_internal_transfer_delta_wei",
+    "fees": "gas_plus_L1_separate_once"
+  },
+  "unknowns_allowed": [
+    "execution account not evidenced",
+    "missing native trace",
+    "same-block price absent",
+    "tax freshness unproven",
+    "N+1 pre-landing state/index absent",
+    "two-leg token/direction absent"
+  ],
+  "no_research_run_yet": true,
+  "a_active_pid": 37333,
+  "a_deadline_utc": "2026-10-10T16:54:52.981917+00:00"
+}

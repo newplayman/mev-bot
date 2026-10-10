@@ -1,0 +1,35 @@
+{
+  "task": "R044-B-OFFLINE-PREPARATION",
+  "status": "MINIMAL_PACKAGE_RUNNABLE_DATA_PENDING",
+  "timestamp_utc": "2026-10-10T16:29:37+00:00",
+  "branch": "liq/r044-analysis-b-high",
+  "base_commit": "0be76a9fac8b077bd4d5b85a64f34b5cbd3cc465",
+  "analysis_results": "PENDING_NO_REAL_RUN_DATA",
+  "test_command": "python3 -m pytest -q tests/test_r044_match_analysis.py",
+  "tests_passed": 21,
+  "collector": {
+    "entrypoint": "python3 tools/r044_rpc_collector.py",
+    "module_entrypoint": "python3 -m tools.r044_rpc_collector",
+    "gate": "A localhost 127.0.0.1:18600 only; proxies and redirects disabled",
+    "rate_policy_rolling_limit": 9,
+    "measured_peak_field": "measured_peak_rolling_1s_requests; fake-server only in this preparation",
+    "expected_watchlist_count": "Required configurable cardinality from frozen actual A PASS input; no fixed 1080 default"
+  },
+  "collector_gate_policy": "A localhost gate only; rolling-window client limit 9 requests/second; quota latches stopped",
+  "analysis": "tools/r044_match_analysis.py",
+  "run_plan": "ops/t2/liq/T001/R044-B-RUN-PLAN.md",
+  "data_contract": "ops/t2/liq/T001/R044-DATA-CONTRACT.md",
+  "report": "ops/t2/liq/REPORT-T005.md",
+  "unresolved": [
+    "No A-frozen PASS raw inputs or real runtime samples are present; analysis remains PENDING and feed arrival UNKNOWN.",
+    "Missing native trace, same-block prices, trace/state/index, or tax evidence yields UNKNOWN; no live collection was performed.",
+    "Trusted V4 manager and actual PASS watchlist cardinality must be frozen by root from A metadata before collector use."
+  ],
+  "actual_test_scope": [
+    "receipt extractor E2E: successful receipt, Transfer+Swap, execution account, +1 ETH native trace wei, same-block token/native prices and gas/L1 fee",
+    "receipt extractor E2E: -1 ETH native trace wei and missing native trace UNKNOWN",
+    "N+1: reachable positive bound, non-viable non-positive upper bound, zero-to-positive UNKNOWN interval, NaN/float-overflow bounds UNKNOWN, malformed index UNKNOWN",
+    "collector direct/module CLI and fake gate cases retained"
+  ],
+  "implementation_commit": "7ed758db961ea7ed2801390968490e50cf9fef06"
+}
