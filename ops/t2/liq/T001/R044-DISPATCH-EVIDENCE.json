@@ -1,0 +1,28 @@
+{
+  "A": {
+    "start_utc": "2026-10-10T15:04:35.904820+00:00",
+    "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+    "task": "R044A",
+    "model": "gemini-3.8-flash-medium",
+    "stage": 1,
+    "attempt": 1,
+    "failures": 0,
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-shadow-a",
+    "worker_pid": 11375,
+    "wrapper_pid": 11373,
+    "independent_guard_pid": 11376
+  },
+  "B": {
+    "start_utc": "2026-10-10T15:04:35.904820+00:00",
+    "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+    "task": "R044B",
+    "model": "gemini-3.8-flash-medium",
+    "stage": 1,
+    "attempt": 1,
+    "failures": 0,
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b",
+    "worker_pid": 11455,
+    "wrapper_pid": 11454,
+    "independent_guard_pid": 11456
+  }
+}
