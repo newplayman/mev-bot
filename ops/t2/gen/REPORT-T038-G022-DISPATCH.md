@@ -1,0 +1,12 @@
+[DONE] T-038 G022 已派三级；回放结果待验收。
+- 已读最新 G022/PROTOCOL/ROLE及T4相关材料；只做非hook V2/V3、先300样本，不扩大。
+- 档位v2首档：agy gemini-3.8-flash-medium；当前没有失败证据，不升级。
+- 工作树 wt-gen-g022-tri3-replay / gen/g022-tri3-replay，基线77ebbe77；代码源只读ff85a942，adapter在自身树。
+- 启动2026-10-10T19:41:21Z；60min截止20:41:21Z；wrapper63088、worker63089、PTY5528。
+- 独立until(30s)守护PID63124/PTY40725已启动；退出即t2-notify，15min内验收并通知一级。
+- 实际ps核实上述3PID存在；source指定env继承STATE_RPC_URL，未读取打印/复制凭据；端点可配置。
+- CU累计硬上限2500000、≤8rps、预扣持久化跨重启、429即停；规格要求真实RPC前离线验证闸门。
+- 原始历史响应/冻结样本/逐笔表/CU journal/SHA均外置gen/g022；spec首行完整unattended指令。
+- 验收将核qb历史状态、真实rh_tri枚举/报价、未知净利与旧估计分开、G015三档；未声称T4通过。
+- 规格/启动凭据：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g022/{SPEC_CN.md,launch.json,dispatch.json,agy.log}。
+- 已派完结束本轮，不模型轮询、不新feed、不交易。
