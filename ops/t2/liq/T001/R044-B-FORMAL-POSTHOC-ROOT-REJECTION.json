@@ -1,0 +1,40 @@
+{
+  "source_commit": "c9c0498b8dd0b53be8ddcf83ae6dc569165a7779",
+  "tests": "8 passed in 0.03s",
+  "counterexamples": {
+    "valid_V4_delta0_negative_expected_zero_for_one": true,
+    "actual_zero_for_one": false,
+    "truncated_ABI_missing_mapping_swap_count": 1,
+    "truncated_ABI_missing_mapping_match_status": "CANDIDATE_POOLSET_MATCH"
+  },
+  "full_replay_two_leg": {
+    "total_rows": 43402,
+    "empty_signal_rows": 18526,
+    "valid_signal_rows": 24876,
+    "total_signals": 150933,
+    "candidate_poolset_matches": 3545,
+    "match_rate": 0.1425
+  },
+  "full_replay_tri": {
+    "total_rows": 83367,
+    "state_complete_true": 49069,
+    "state_complete_false": 34298,
+    "candidate_poolset_matches": 5,
+    "match_rate": 0.0001
+  },
+  "unaccepted_candidates": {
+    "unique_candidate_tx_count": 838,
+    "total_match_events": 3906
+  },
+  "failures": [
+    "V4 caller direction reversed",
+    "no 2leg direction gate",
+    "truncated ABI and missingmapping admitted",
+    "signal matches / decision-row denominator mismatch",
+    "manifest FAIL does not stop pipeline",
+    "same-pool directions overwrite not ambiguity",
+    "fill tail range ends85367594 not window end85367609+3",
+    "economic verified n0 not DEGENERATE",
+    "report tag/25line/dynamic verdict requirements"
+  ]
+}

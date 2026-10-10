@@ -1,0 +1,14 @@
+{
+  "task": "R044-B-formal-posthoc-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc-high",
+  "base_commit": "c9c0498b8dd0b53be8ddcf83ae6dc569165a7779",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T23:15:18.949807+00:00",
+  "deadline_utc": "2026-10-11T00:00:18.949807+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-b-formal-posthoc-high/ops/t2/liq/T001/R044-B-FORMAL-POSTHOC-HIGH-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high",
+  "failure_evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/T001/R044-B-FORMAL-POSTHOC-ROOT-REJECTION.json",
+  "worker_pid": 32910,
+  "wrapper_pid": 32909,
+  "independent_guard_pid": 32911
+}
