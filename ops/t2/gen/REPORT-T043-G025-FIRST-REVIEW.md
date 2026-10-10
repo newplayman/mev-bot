@@ -1,0 +1,15 @@
+[DONE] T-043 G025 fcc68a63 首验拒绝，升级flash-high；当前4三级运行。
+- source工树整洁，原12responses SHA全部通过；pytest2passed in0.01s，但只验测试内复制parser非生产pipeline。
+- 原件Liquity redemption41 logs与Aave/Fluid/Maker空result均存在；空结果仅证明具体查询，不证明地址/ABI/窗口语义正确。
+- 无eth_getBlockByNumber原件；7day start/end硬写，end采集21:01Z head却报告冻结20:44Z，完整7天/16.6h口径缺证。
+- 父抽tx1 block26161792/gu1804274/eff64058183wei=0.064058183Gwei，fee0.000115578514074142ETH；报告gas夸大1000倍。
+- 父抽tx2 block26162638非26161821，gu1026114/eff73863624wei=0.073863624Gwei，fee0.000075792498677136ETH。
+- 原summary hardcode41/19Tx/14from/Top1地址；仅2receipt不能证明全集14签名者，Top1份额未算。
+- Silo/Synthetix没有保存429/request证据，ACCESS_BLOCKED不得当已实测；Euler未扫须UNKNOWN。
+- minDebt/赎回门槛、clip角色权限、抵押价冒ETHgas美元价等一手依据缺证；net/资金门槛不补0。
+- 多处实质交付失败1，非歧义/小返修；v2升级agy gemini-3.8-flash-high，原截止21:44:19Z保留。
+- high启动21:06:16Z，wrapper84965/worker84966/PTY87391；guardian85040/PTY81574 until30s→notify已挂，实际ps通过。
+- 同WT/raw保持；优先离线真实pipeline/精确单位/边界证据；最多200额外免费核验计原总2000，不整窗大补采、不Alchemy。
+- gen/g025/parent-review1/evidence.json，REPAIR_HIGH_SPEC_CN.md/high-agy.log/high-dispatch.json；下次第2轮最终复审。
+- 收到退出15min内验收并≤5行通知；净利/设施/覆盖比UNKNOWN，暂LOW_COST_STANDBY，不实盘放行。
+- 实际ps确认G02270736/G02372680/G02483927/G02584965共4执行器在跑；派完结束本轮、不模型监督。
