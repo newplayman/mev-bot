@@ -1,0 +1,20 @@
+[ESCALATE] R045b 有界借贷/CDP清算证据审计
+- 口径：RH chainId=4663；任务截止=2026-10-10T20:45:00Z；窗口=2026-10-03T20:45:00Z至2026-10-10T20:45:00Z。
+- 范围有限，不声称穷尽全链；本轮离线运行，RPC请求数=0，rh_drpc历史消耗≥21、实际值UNKNOWN。
+- 安全范围记录：一次初始宽域rg地址搜索读取并命中R029-phase2/rpc_raw/alchemy.jsonl；该内容未用于研究指标或证据，后续排除。
+- 官方候选地址与部署来源：4项；地址仅在官方原文含4663和地址时列为确认：
+  - LENDS: 0x1d8Ed34e0c8E98443a0839B38a43AE2A4E8EdBc6 / official chainId=4663 address=VERIFIED_IN_OFFICIAL_SOURCE / live=UNKNOWN_ONCHAIN_STATE_NOT_CHECKED / https://raw.githubusercontent.com/LendsProtocol/contracts/main/README.md / SHA256=86886a9c3e55016f5e08eb8cb0936650414ac7eae2a0245d44303f1f1019e507 / retrieved=2026-10-10T21:23:07.937418+00:00
+  - ArrowLend: 0x562ac0d6d140b6e285ACbe2ad642C8c32E1D7dA6 / official chainId=4663 address=VERIFIED_IN_OFFICIAL_SOURCE / live=UNKNOWN_ONCHAIN_STATE_NOT_CHECKED / https://raw.githubusercontent.com/Arrowlend/arrowlend/main/README.md / SHA256=0e9df277b8a36fbe73c90cad029088ac4fe125b81aee0cca5380619a6c30c734 / retrieved=2026-10-10T21:23:08.587693+00:00
+  - Liquidium WTF: 0x853918Ed9f97944ed50Dc50f3C9Fc50469ba7B02 / official chainId=4663 address=VERIFIED_IN_OFFICIAL_SOURCE / live=UNKNOWN_ONCHAIN_STATE_NOT_CHECKED / https://liquidium.wtf/contracts / SHA256=72be44529e2ada65a77ef3c238659728358b256bfeacff7444e5a0cbe0670070 / retrieved=2026-10-10T21:23:10.305915+00:00
+  - Gage: 0x3D979740785ABd8b7Dd5c2Ff7Bf100CBe86fcBDF / official chainId=4663 address=VERIFIED_IN_OFFICIAL_SOURCE / live=UNKNOWN_ONCHAIN_STATE_NOT_CHECKED / https://raw.githubusercontent.com/DebenLabs/gage-protocol/main/launch/live/4663.json / SHA256=4ae116648369db1496567bbde3ec6f64afbe3474fcc4bece51d3546910037611 / retrieved=2026-10-10T21:24:44.139468+00:00
+- 范围限制：LENDS=同一官方README列出Morpho vault地址；该Lending protocol与Morpho的执行关系未核清。；ArrowLend=官方README提及每市场清算阈值；未核验链上参数或事件。；Liquidium=官方资料描述到期违约claimDefault；未证实为抵押率触发式清算，事件数不纳入已验证样本。。
+- 非Morpho七日事件、清算者、净现金流减gas、最小资金、活跃负债：均UNKNOWN；真实样本=0，因此无txhash/block/log索引案例可列。
+- 覆盖ledger：实际区间=0；覆盖=0/UNKNOWN blocks；覆盖率=0.0%；状态=UNCOVERED_OR_UNKNOWN。跨度限额未测，UNKNOWN。
+- Morpho/wsNET仅对照既有机制与研究边界，未重算/未引作本次样本：docs/onchain-research/20261009/SPEC_L1_WSNET_LIQUIDATOR_CN.md, docs/onchain-research/20261009/T8_RH_WSNET_LIQ_DEEPDIVE_CN.md, docs/onchain-research/20261009/T5_MORPHO_LIQ_NEWCHAINS_CN.md；SHA见manifest。
+- Morpho归档输入时间戳范围（只核覆盖）：2026-10-02T13:43:39+00:00至2026-10-09T05:20:00+00:00；未覆盖本任务截止时的实时状态。
+- 经济比较：净利=UNKNOWN USD/day；基建成本=UNKNOWN USD/day；差额/比率UNKNOWN。
+- 判据退化=DEGENERATE：非Morpho事件样本数0；覆盖率及经济总判不满足判据。
+- G015裁决：STANDBY_LOW_COST (低成本待命)；coverage=0.0; net=UNKNOWN USD/day; infrastructure_cost=UNKNOWN USD/day; 缺项导致经济判据不可计算。
+- 补证条件：冻结任务窗口的非Morpho日志区间、债务语义读取与逐笔receipt现金流/gas；成本同按日折算后重判。
+- 可复跑：python3 tools/onchain_research/r045b_collector.py；单测：python3 -m unittest -v tools.onchain_research.test_r045b_collector。
+- manifest SHA256=822463ba5ff9a6e5f81399d6d461580c1368edc9d41e03237d16471f19311903; summary SHA256=970dbee54497e58ccbed87cd04d9ab7b442df91188203982c0967e7e58bf948b。

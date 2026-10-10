@@ -1,0 +1,12 @@
+{
+  "authority": "INBOX R045b tier1 2026-10-10T21:35Z",
+  "delivery": "031316d13a0571586dde53ec7661eb6395dfccd0",
+  "scope": "Desktop official-source candidates only; scanned intervals zero; on-chain state/economics UNKNOWN",
+  "root_tests": "python3 -m unittest -v tools.onchain_research.test_r045b_collector: 11 tests OK",
+  "tier1_security_adjudication": "No leakage verified by tier1; future searches exclude rpc_raw/, secrets/, *.env",
+  "files": {
+    "tools/onchain_research/r045b_collector.py": "9d94fae1ace3fea660d6a632cab608001674eaa0bcf9e9203f6fc4670bfedff8",
+    "tools/onchain_research/test_r045b_collector.py": "30f2d01592063cedd24163a09bd85ecc2cf83c36d56083305f160c3a62574995",
+    "ops/t2/liq/REPORT-R045b.md": "87e0125a1a8df533c8bde611a5aec9b638c93501088cf0ae3d68d16b2b3fdfed"
+  }
+}
