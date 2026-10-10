@@ -1,0 +1,28 @@
+{
+  "start_utc": "2026-10-10T15:04:35.904820+00:00",
+  "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+  "task": "R044A",
+  "model": "gemini-3.8-flash-high",
+  "stage": 2,
+  "attempt": 1,
+  "failures": 0,
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-shadow-a",
+  "prior_failure": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T15:08:54.317576+00:00",
+    "evidence": "A-agy-flash-medium.log; plan only, no binary/tests/READY",
+    "kind": "unusable_delivery_plan_only",
+    "counted_as_failure": false
+  },
+  "spec_correction_1515": true,
+  "prior_medium_failure_counted": false,
+  "prior_failure_reclassified": "SPEC_ISSUE_PLAN_ONLY_NOT_COUNTED_PER_TIER1_1515",
+  "superseded_pid": 16465,
+  "correction_utc": "2026-10-10T15:21:52.518687+00:00",
+  "resource_spec_reissue": true,
+  "reason": "tier1 15:20 CPU/RSS/latency and bounded CPU-triggered watchlist reduction",
+  "worker_pid": 18309,
+  "wrapper_pid": 18307,
+  "independent_guard_pid": 18310,
+  "spec_sha256": "24ad96705ab2fd690b0da31b89083828517d3b608968b2657ab723ad60d71b30"
+}
