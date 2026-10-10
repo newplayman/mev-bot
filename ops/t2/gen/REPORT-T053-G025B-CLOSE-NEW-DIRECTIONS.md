@@ -1,0 +1,16 @@
+[DONE] G025b按一级部分接受收口；G026/027/028新方向已并行派发
+- 按INBOX21:46裁决导入a0f19db0/b4c7b350已证文档内容，保留外置raw19SHA/官方权限/Keccak/测试/2时间锚；不导入三级自称二级最终审/TASKS历史。
+- G025B开头附注Maker真实keeper/take利润、Silo/Synthetix/Euler事件NOT_TESTED/UNKNOWN；G025系列处理状态证据待齐。
+- G025主文档亦追加21:46裁决、原表三档仅历史标签；今晚不第三轮、不升级、不再投入本题；外置gen/g025b/tier1-ruling.json。
+- 文档G025B16行/G02538行、git diff-check clean；既有最终父验与4tests证据有效，不新增独立复审。
+- G026跨链USDC/WETH/LST价差：Arb/OP/Base有界24h匹配时间/资产身份/桥费与慢速路径；不执行桥、不把异步当原子，不同币/时钟缺证UNKNOWN。
+- G027先核G010覆盖PSM/wstETH/stETH8点，聚焦未测LST/LRT/收益稳定币；区别conversion rate、即兑/queue、门槛/cap、同块DEX报价。
+- G028近30天真实新链/DEX上线及最多2候选早中晚竞争窗口；公告/listedAt非上线，重复地址非独立bot，Transfer闭环/失败费/ledger必核。
+- 三新任务用户授权自拟，理由和规格已先写TASKS，flash-medium首档，失败0，各60min；无RH RPC/Alchemy/feed/资金路径。
+- 规格要求各HTTP≤1200/RPC≤400，共用HTTP锁总≤1rps、429停、原始请求bodySHA；未证机制/闭环证据待齐不定档。
+- G026 wrapper8317/worker8348/PTY47678 guardian8606/PTY1632, deadline2026-10-10T22:45:06.402682+00:00
+- G027 wrapper8634/worker8637/PTY6880 guardian8715/PTY64768, deadline2026-10-10T22:45:19.970802+00:00
+- G028 wrapper8723/worker8725/PTY98971 guardian8854/PTY3131, deadline2026-10-10T22:45:25.910947+00:00
+- spec/log/launch/dispatch均外置gen/g026,g027,g028；工作树wt-gen-g026/g027/g028各独立分支，基线a7ceb76a。
+- 现6执行器G022/G024B/G024C/G026/G027/G028实际PID存在，各独立shell守护；完成15min内验收notify，派完结束本轮。
+- G024后续优先Celo/Sonic等未覆盖，Linea/Mantle/Berachain已在B批，不重复同窗口。

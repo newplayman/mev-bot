@@ -1,15 +1,16 @@
-# G-025b：运行时 topic 与 Aave 冻结窗口实测
+# G-025b：运行时 topic 与协议范围实测
 
-- **结论**：Aave v3 Arbitrum 原窗口完成正确 topic 扫描；其余协议及部署版本/准入资金仍 UNKNOWN/NOT_TESTED，不推断成零事件或可执行利润。
-- 官方 IPool Solidity 源快照：`gen/g025b/raw/aave_ipool_master.sol`；SHA-256 `d708ba2c3cf29fe81083b7b8127ef61b7d750dc017399ebaa2951d6f61a93dda`。
-- 运行时从官方声明生成 `LiquidationCall(address,address,address,uint256,uint256,address,bool)`；Ethereum Keccak-256 topic0 `0xe413a321e8681d831f4dbccbca790d2952b56f977908e45be37335533e005286`。测试在真实扫描前断言该值。
-- Arbitrum chainId 42161；地址 `0x794a61358D6845594F94dc1DB02A252b5b4814aD` 有代码。master 源与当前部署实现/版本的对应关系未经官方 registry/implementation 验证，版本 UNKNOWN。
-- 冻结原区间 511410201..513624752 连续覆盖（2,214,552 blocks）；57 logs / 52 unique tx / 22 observable `tx.from` signers。Top signer 14/52=26.92%；Top event liquidator 14/57。签名者与事件 liquidator 分列。
-- 52/52 交易取得 receipt；gasUsed 合计 77,031,617，`gasUsed × effectiveGasPrice` 合计 3,807,039,433,330,345 wei。响应未提供 Arb L1 fee；L1 成本/规则未核实，完整费用 UNKNOWN。
-- 每条债务/抵押数量保留 raw uint256；各 reserve decimals 未核验，跨资产数量不可相加。价格、滑点、融资、库存退出和净利润均 UNKNOWN；G015 维持 LOW_COST_STANDBY。
-- 331 HTTP 总尝试（329 扫描 + 2 个403诊断）；采集速率间隔至少 0.51s，单端点 429 即停，预算 3000。逐请求 body、状态及 SHA 位于外置 `gen/g025b/raw/requests.json`；原始 logs、逐笔 CSV/JSON、gas 与 summary 在外置 `gen/g025b/results/`。
-- Silo v2 / Synthetix v3 / Euler v2：NOT_TESTED；本轮未建立官方部署 registry 与真实 pool/market/vault，故没有发出猜测地址/topic 查询。资金门槛 UNKNOWN。
-- 验证：`python3 -m unittest tests.test_gen_g025b -v` → 4 tests OK；stdout 保存在外置 `gen/g025b/results/tests.stdout`。
-- 旧错误 topic 空响应仍在原 G025 外置证据中，本次正确结果独立存储，不覆盖父 accepted 数据。
+> 一级裁决附注（21:46Z）：部分接受并收口。Maker 实际 keeper 和 take 利润、Silo / Synthetix / Euler 事件 = NOT_TESTED / UNKNOWN；G-025 系列状态 = 证据待齐。今晚不再派第三轮，也不升级。
 
-- **二级有界验收**：331 SHA、222连续区间、2笔raw抽测、4 tests通过；仅接受Aave事件画像。Maker/Sky入口与keeper/take利润本轮 NOT_TESTED，另三协议未测试，G025b整体部分交付，缺项列入续作，不标全任务完成。
+- 结果 PARTIAL：Aave沿用已接受证据；Maker/Sky、Silo v2、Synthetix v3、Euler v2均未得到可配对的部署版本与清算 ABI，均不推断事件数为0。
+- Aave Arbitrum frozen 511410201..513624752：57 logs / 52 tx / 22 tx.from signers；不重采。gasUsed×effectiveGasPrice 3,807,039,433,330,345 wei；完整 Arbitrum L1 gas UNKNOWN。
+- Aave reserve decimals/bonus、价格、滑点、融资、库存退出及净利 UNKNOWN；状态证据待齐。
+- Maker官方dog.sol与clip.sol快照SHA分别 `274f7c5d…78671de`、`1ea897fc…0d167de`；从源声明运行时Keccak生成 Bark/Kick/Take topic，完整签名与topic见外置 high-result/maker_events.json。
+- Maker源码显示 dog.bark / clip.take 无 auth，clip.kick 有 auth；Kick事件recipient不能代替真实tx.from权限判断。部署registry候选返回404，官方release路径TLS EOF，地址/版本未核实，未发日志查询。
+- 旧Maker冻结窗26159592..26164592约16.72h；部署身份未证，事件数UNKNOWN。Take利润、gas及净额UNKNOWN。
+- Silo官方站当前页面为V3文档；v2 registry/event ABI未核验。Synthetix官方部署README给出系统registry入口，但清算市场ABI/实现版本未映射；注册router代码读取HTTP 403。Euler官方地址页响应未含静态地址，v2 vault/ABI未核验。三者事件数均UNKNOWN。
+- Ethereum公开时间锚：26164465 timestamp 1791664583 至26164765 timestamp 1791668183，精确3600秒/300块；raw body与响应SHA在high-result/raw。
+- 证据累计350次HTTP尝试（继承331，新19；未重采Aave），429=0；预算3000，所有新增body/status/request/SHA及累计manifest位于外置 `gen/g025b/high-result/`，旧raw未覆盖。
+- 至少两份旧raw样例可复核（Aave日志、receipt）；新增Maker官方源码body亦保留。没有新的协议事件raw样例，事件样本UNKNOWN。
+- 当前无新协议事件可计；价格、成本、资金需求/准入本金均UNKNOWN。仅在部署+ABI、receipt、同块价格与全成本/所需库存均可验证后补齐证据后再定档。
+- 离线测试输出与二级最终审报告：外置 `high-result/tests.stdout`、`ops/t2/gen/REPORT-T047-G025B-FINAL.md`。按UTC时钟于2026-10-10T21:38Z开始最终交付，原截止为22:08:05Z。

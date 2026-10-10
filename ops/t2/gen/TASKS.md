@@ -175,3 +175,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:39:15Z T051 G024一级21:40裁决部分合入e1db0cfb有界诊断，三链证据待齐、不定档，net/route UNKNOWN；不第三审。G024B并入旧三链补测，闭环Transfer净变动/同to失败费/逐RPC ledger；spec修订同flash-medium1次不升级、旧3988已终止无ledger旧尝试UNKNOWN，rev1 6087/6095 guardian6167/54567 deadline22:31:59Z。外置gen/g024b/SPEC_REV1_CN.md/rev1-dispatch.json；新6000attempts每链2000、总3rps/链1；三运行G022/G025bhigh/G024B。
 
 2026-10-10T21:42:42Z T052 G025b high a0f19db0/b4c7b350第2最终审ESCALATE：19rawSHA+官方入口/Keccak+2时间锚+4tests通过，但Maker keeper/take及三协议事件窗口未交、Aave bonus UNKNOWN；末档失败交一级，不第3审/sol，不导入high直到裁决。G024C未触达Plasma/World Chain/Soneium新批，用户持续免费只读授权，flash-medium6931/worker见dispatch guardian7104/80216，deadline22:41:54Z。统一闭环/失败费/ledger，6000attempt/链2000/总3rps链1，缺证不定档。
+
+2026-10-10T21:45:04Z T053一级G025b裁决部分收口，今晚不再本题投入；G025系列证据待齐。新派理由：G026补跨链慢速可达价差、G027补G010之外LST/LRT/收益稳定币兑换偏离、G028补近30日真实新市场竞争轨迹，避免成熟清算低信息价值。三新任务flash-medium首档各60min/免费离线优先，shared HTTP总1rps、每任务1200attempts/RPC400，不RH/Alchemy/feed/钱包/桥执行。规格外置gen/g026,g027,g028；派后追加PID守护证据。
+
+2026-10-10T21:46:15Z T053 G025b一级部分接受并今晚收口，G025系列证据待齐，已合入高档文档附注；不第三审/再升级。新方向PID：G026 wrapper8317/worker8348/PTY47678 guardian8606/PTY1632, deadline2026-10-10T22:45:06.402682+00:00 | G027 wrapper8634/worker8637/PTY6880 guardian8715/PTY64768, deadline2026-10-10T22:45:19.970802+00:00 | G028 wrapper8723/worker8725/PTY98971 guardian8854/PTY3131, deadline2026-10-10T22:45:25.910947+00:00；均flash-medium首档60min，独立WT/branch+spec/dispatch外置，各挂until30s守护；当前6运行。G024后续排Celo/Sonic未覆盖，B中Linea/Mantle/Berachain不重复。
