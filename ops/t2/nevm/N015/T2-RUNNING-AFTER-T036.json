@@ -1,0 +1,62 @@
+{
+  "utc": "2026-10-10T21:48:30.865115+00:00",
+  "running_count": 4,
+  "executors": [
+    {
+      "chain": "HYDRATION/HIGH",
+      "utc": "2026-10-10T21:48:04.424872+00:00",
+      "deadline_utc": "2026-10-10T22:33:04.424872+00:00",
+      "executor_pid": 9754,
+      "process_group": 9754,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hydration",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "FLOW",
+      "utc": "2026-10-10T21:46:02.555134+00:00",
+      "deadline_utc": "2026-10-10T22:31:02.555134+00:00",
+      "executor_pid": 9127,
+      "process_group": 9127,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-flow",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "COSMOS/LUNA_MEDIUM",
+      "utc": "2026-10-10T21:44:12.594204+00:00",
+      "deadline_utc": "2026-10-10T22:29:12.594204+00:00",
+      "executor_pid": 7938,
+      "process_group": 7938,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos-luna",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "MULTIVERSX/HIGH",
+      "utc": "2026-10-10T21:42:08.439581+00:00",
+      "deadline_utc": "2026-10-10T22:27:08.439581+00:00",
+      "executor_pid": 7094,
+      "process_group": 7094,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-multiversx",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "CARDANO",
+      "utc": "2026-10-10T21:26:13.897956+00:00",
+      "deadline_utc": "2026-10-10T22:11:13.897956+00:00",
+      "executor_pid": 98805,
+      "process_group": 98805,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cardano",
+      "alive": false,
+      "ended": true
+    }
+  ]
+}

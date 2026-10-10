@@ -1,0 +1,14 @@
+{
+  "status": "FAIL",
+  "source_sha": "9b65f39d8fd78a73d5659cdaec492d045b47e7ff",
+  "independent_raw3": "extrinsic hex/block hash consistency PASS; decoded fee fields only, raw SCALE events+metadata proof absent",
+  "failures": [
+    "strict_cycles_count=0 literal; no owner same-A gross or dust detector implemented",
+    "decoded_blocks and non_empty_blocks only41; no retained full1508 per-block request/empty evidence",
+    "total_extrinsics3058/price/90dayvolume numbers literal constants without retained primary source",
+    "rationale all18 direction-only is static sentence without asset-ledger checks",
+    "no standalone sample validation; failed_fee constant rather than recomputed; full user fees not arb actor fees"
+  ],
+  "overall_strict_count": "UNKNOWN; old0 rejected",
+  "next_tier": "agy flash-high once"
+}

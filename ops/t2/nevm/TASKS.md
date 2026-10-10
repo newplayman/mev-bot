@@ -139,3 +139,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T21:46:34.511077+00:00 | N015-Algorand high有限验收 | 原agy high；二级3raw递归ledger | source010cf33a | LIMITED_RECURSIVE_GROUP_LEDGER_ACCEPTED | 金库净2703raw/外部fee14000microALGO；ownership/USD/总体UNKNOWN；不合通用engine；立即接Flow |
 | 2026-10-10T21:46:34.511077+00:00 | N015-Flow未触达接续 | agy gemini-3.8-flash-medium首档 | nevm/n015-flow | RUNNING截止2026-10-10T22:31:02.555134+00:00 | 用户广覆盖授权；Cadence资源与EVM不同执行域/3四跳，免费可得性先核，45min有限runner+watcher |
+
+| 2026-10-10T21:48:30.865115+00:00 | N015-Hydration medium验收升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-hydration source9b65f39d | HIGH_RUNNING截止2026-10-10T22:33:04.424872+00:00 | strict0/量代理硬编码、41非空块不证1508全覆盖；3hex一致性过/解码UNKNOWN；T2-MEDIUM-FAIL.json |

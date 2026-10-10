@@ -1,0 +1,19 @@
+{
+  "chain": "Hydration (Polkadot Parachain)",
+  "scope": "Frozen 1h window (blocks 15642064..15643571, 1508 blocks, 100% census)",
+  "candidate_hashes_screened": 18,
+  "signer_strict_cycles_proven": 0,
+  "n009_reference_usd_day": "UNKNOWN",
+  "our_reachable_net_usd_day": "UNKNOWN",
+  "required_infra_usd_month": 0,
+  "free_data_feasibility": "公开免鉴权 RPC 可用 / 可达净利 UNKNOWN",
+  "coverage_ratio": "UNKNOWN (DEGENERATE)",
+  "volume_proxy_90d": "4.3557 / 2.3665",
+  "classification": "低成本待命（建议交一级裁决）",
+  "status": "N015 普查完成；全量1508块未见闭环原子套利，保留免鉴权低频观察",
+  "subscan_sample_links": [
+    "https://hydration.subscan.io/extrinsic/15643533-2",
+    "https://hydration.subscan.io/extrinsic/15643533-3",
+    "https://hydration.subscan.io/extrinsic/15643535-2"
+  ]
+}

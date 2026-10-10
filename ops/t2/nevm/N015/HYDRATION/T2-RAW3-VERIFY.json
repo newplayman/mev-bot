@@ -1,0 +1,102 @@
+[
+  {
+    "block": 15643533,
+    "index": 2,
+    "block_hash": "0x2b617208e80a55e7a7c013ea8d1ebd5c1c2e5f94747f498ee48ef94701f13a6e",
+    "extrinsic_hex_sha256": "e553f201060e7f3270c484b574224fb443a16f9e530bfd193296051cc870f674",
+    "hex_matches_nonempty_block": true,
+    "decoded_signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+    "decoded_fee_raw": 13299607002284,
+    "decoded_tip_raw": 12689613521948,
+    "decoded_route": [
+      {
+        "pool": "Aave",
+        "assetIn": "22",
+        "assetOut": "1,003"
+      },
+      {
+        "pool": {
+          "Stableswap": "110"
+        },
+        "assetIn": "1,003",
+        "assetOut": "222"
+      },
+      {
+        "pool": "Omnipool",
+        "assetIn": "222",
+        "assetOut": "1,001"
+      },
+      {
+        "pool": "Aave",
+        "assetIn": "1,001",
+        "assetOut": "5"
+      }
+    ],
+    "event_decoder_proof": "UNKNOWN metadata/raw events not retained"
+  },
+  {
+    "block": 15643533,
+    "index": 3,
+    "block_hash": "0x2b617208e80a55e7a7c013ea8d1ebd5c1c2e5f94747f498ee48ef94701f13a6e",
+    "extrinsic_hex_sha256": "acd22b048f84d4419c612e5fd2efa7e137f19ba4840de7267fb97917cb82bce6",
+    "hex_matches_nonempty_block": true,
+    "decoded_signer": "1xqGHvwZrNY6Ybkmv9EJFb1vbr9cKUABKakpC38Fqfbotwr",
+    "decoded_fee_raw": 11771886201850,
+    "decoded_tip_raw": 11165226054846,
+    "decoded_route": [
+      {
+        "pool": "Aave",
+        "assetIn": "10",
+        "assetOut": "1,002"
+      },
+      {
+        "pool": {
+          "Stableswap": "111"
+        },
+        "assetIn": "1,002",
+        "assetOut": "222"
+      },
+      {
+        "pool": "Omnipool",
+        "assetIn": "222",
+        "assetOut": "1,001"
+      },
+      {
+        "pool": "Aave",
+        "assetIn": "1,001",
+        "assetOut": "5"
+      }
+    ],
+    "event_decoder_proof": "UNKNOWN metadata/raw events not retained"
+  },
+  {
+    "block": 15643535,
+    "index": 2,
+    "block_hash": "0xbcc1109174cae3758f87d737cade7abc5e09acc5a43f7145d26c82b3ed2fecba",
+    "extrinsic_hex_sha256": "1e3ebc7ba12d6211cf3dbb9c5a9216f11f36b6bae69083146c6cac2298474660",
+    "hex_matches_nonempty_block": true,
+    "decoded_signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+    "decoded_fee_raw": 640654408942,
+    "decoded_tip_raw": 50000000000,
+    "decoded_route": [
+      {
+        "pool": "Omnipool",
+        "assetIn": "1,000,624",
+        "assetOut": "222"
+      },
+      {
+        "pool": {
+          "Stableswap": "111"
+        },
+        "assetIn": "222",
+        "assetOut": "1,002"
+      },
+      {
+        "pool": "Aave",
+        "assetIn": "1,002",
+        "assetOut": "10"
+      }
+    ],
+    "event_decoder_proof": "UNKNOWN metadata/raw events not retained"
+  }
+]

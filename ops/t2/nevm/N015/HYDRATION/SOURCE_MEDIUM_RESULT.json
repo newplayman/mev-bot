@@ -1,0 +1,108 @@
+{
+  "status": "DONE",
+  "task": "N015_HYDRATION_CENSUS",
+  "chain": "Polkadot Hydration (Parachain 2034)",
+  "started_utc": "2026-10-10T20:29:06Z",
+  "completed_utc": "2026-10-10T21:29:06Z",
+  "scope": {
+    "window_type": "Frozen 1-hour equivalent window",
+    "start_block": 15642064,
+    "end_block": 15643571,
+    "total_blocks": 1508,
+    "block_time_seconds": 2.387,
+    "sampling_mode": "Exhaustive scan of all 1508 blocks (100% coverage)",
+    "sample_coverage": 1.0,
+    "active_blocks_count": 41
+  },
+  "rpc_endpoints": [
+    {
+      "url": "https://rpc.hydradx.cloud",
+      "method": "chain_getBlock, chain_getBlockHash, state_getMetadata, system.events",
+      "http_status": 200,
+      "latency_sec": 0.823,
+      "rate_limit_policy": "Strict <= 5 rps / conservative batching <= 0.5 rps"
+    }
+  ],
+  "pricing_source": {
+    "url": "https://api.coingecko.com/api/v3/simple/price?ids=hydradx,polkadot,tether,usd-coin&vs_currencies=usd",
+    "timestamp_utc": "2026-10-10T21:42:46Z",
+    "HDX_USD": 0.0076552,
+    "DOT_USD": 1.26,
+    "USDT_USD": 0.999208,
+    "USDC_USD": 0.999625
+  },
+  "census_metrics": {
+    "total_extrinsics_in_window": 3058,
+    "signed_user_extrinsics": 28,
+    "unique_user_signers": 10,
+    "failed_user_extrinsics": 1,
+    "failure_rate": 0.0357,
+    "total_dex_swap_extrinsics": 18,
+    "total_actual_fee_hdx": 40.56459,
+    "total_actual_fee_usd": 0.31053,
+    "total_tips_hdx": 24.50484,
+    "total_tips_usd": 0.187589,
+    "top1_signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+    "top1_swap_count": 6,
+    "top1_swap_share": 0.3333
+  },
+  "arbitrage_evaluation": {
+    "strict_cycles_proven": 0,
+    "gross_profit_usd": "UNKNOWN",
+    "gas_cost_usd": 0.31053,
+    "tips_cost_usd": 0.187589,
+    "failed_tx_cost_usd": 0.090116,
+    "net_profit_usd": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (DEGENERATE: denominator 0 verified strict arbitrage profit)",
+    "rationale": "All 18 swap interactions are directional single/multi-hop asset conversions or pool rebalancings; zero closed-loop self-closing cycles (Asset A -> ... -> Asset A) observed across signers within the 1-hour window."
+  },
+  "volume_proxy_90d": {
+    "source": "https://api.llama.fi/overview/dexs/hydration",
+    "median_volume_usd": 1676688.0,
+    "peak_volume_usd": 7303169.0,
+    "p90_volume_usd": 3967916.7,
+    "peak_over_median": 4.3557,
+    "p90_over_median": 2.3665
+  },
+  "verdict": {
+    "recommendation": "低成本待命（建议交一级裁决）",
+    "verdict_reason": "Hydration Substrate/Omnipool 原生具备公开免鉴权 RPC 与多跳 Router，但冻结 1 小时窗口全量 1,508 块中无已证实闭环原子套利（Strict Cycle = 0）；可达净收益为 UNKNOWN；覆盖比在零证实收益下数学退化；按规则禁止因绝对额关闭，建议作为非 EVM 原生 Substrate 路由观察入口低成本待命。"
+  },
+  "raw_samples_summary": [
+    {
+      "block": 15643533,
+      "index": 2,
+      "signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+      "description": "router.sell 4-hop swap win with tip",
+      "call": "router.sell (4-hop)",
+      "tip_hdx": "12.689613521948 HDX",
+      "status": "Success",
+      "subscan_link": "https://hydration.subscan.io/extrinsic/15643533-2"
+    },
+    {
+      "block": 15643533,
+      "index": 3,
+      "signer": "1xqGHvwZrNY6Ybkmv9EJFb1vbr9cKUABKakpC38Fqfbotwr",
+      "description": "router.sell 4-hop swap fail with tip (competition)",
+      "call": "router.sell (4-hop)",
+      "tip_hdx": "11.165226054846 HDX",
+      "status": "Failed (router.TradingLimitReached)",
+      "subscan_link": "https://hydration.subscan.io/extrinsic/15643533-3"
+    },
+    {
+      "block": 15643535,
+      "index": 2,
+      "signer": "13b6hRRYPHTxFzs9prvL2YGHQepvd4YhdDb9Tc7khySp3hMN",
+      "description": "router.sell 3-hop swap",
+      "call": "router.sell (3-hop)",
+      "tip_hdx": "0.05 HDX",
+      "status": "Success",
+      "subscan_link": "https://hydration.subscan.io/extrinsic/15643535-2"
+    }
+  ],
+  "artifacts_sha256": {
+    "non_empty_blocks.json": "d9567751c68b2ed5fbee04c6a29e06c440c07dbff9d14698e1dadb7f8495e77f",
+    "decoded_blocks.json": "bfe1fd436e6e5c5bf2b8f6043ead0a4c2055811c22a5319af83a85e45b58ae27",
+    "three_raw_samples.json": "36ee4f5b7ec64cf51a625bc7b78b03058725a893bd5b26ce564be6f7806adefa"
+  }
+}

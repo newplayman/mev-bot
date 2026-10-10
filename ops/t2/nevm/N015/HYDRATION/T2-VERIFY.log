@@ -1,0 +1,4 @@
+Independent3 extrinsic hex/index/blockhash match saved nonempty block PASS
+Decoded native fee/tip extracted only, metadata/raw SCALE event correctness UNKNOWN
+Source literal strict_cycles_count=0; no implemented asset cycle detector
+Actual saved decoded/nonempty blocks41; full1508 coverage proof UNKNOWN

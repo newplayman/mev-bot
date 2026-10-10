@@ -39,3 +39,4 @@
 | 2026-10-10T21:42:35.112952+00:00 | N015-MultiversX | [DONE] 三raw与原始批次核实；owner库存误判复现，medium拒收；high45min实派，4运行>=3 | REPORT-T033.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T033.json |
 | 2026-10-10T21:44:40.998529+00:00 | N015-Cosmos high | [DONE] 3raw actor gross/fee核实；未成交订单+无A出赠款误判复现，高档拒收；luna medium45min实派，4运行>=3 | REPORT-T034.md；HIGH/T2-HIGH-FAIL.json；T2-RUNNING-AFTER-T034.json |
 | 2026-10-10T21:46:34.511077+00:00 | N015-Algorand/Flow | [DONE] high三组递归账本有限验收；内部金库净2703raw归属UNKNOWN，未合通用engine；Flow medium45min实派，4运行>=3 | REPORT-T035.md；HIGH/T2_ACCEPTED_RESULT.json；FLOW/STARTED.json |
+| 2026-10-10T21:48:30.865115+00:00 | N015-Hydration | [DONE] 3hex一致性核实/解码UNKNOWN；严格0等硬编码、1508覆盖未证，medium拒收；high45min实派，4运行>=3 | REPORT-T036.md；T2-MEDIUM-FAIL.json；T2-RUNNING-AFTER-T036.json |
