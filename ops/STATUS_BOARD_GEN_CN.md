@@ -189,3 +189,5 @@
 | 2026-10-10T23:06:53Z | gen T078 | H有界收口：Gnosis434/50+抽样3失败执行费已证，opBNB19/19，Manta窗口UNKNOWN；三链证据待齐 |
 
 | 2026-10-10T23:17:19Z | gen T079 | J首验拒绝→flash-high33613纯离线最终修订；Polygon当前窗UNKNOWN；Ghigh/K/Jhigh核实 |
+
+| 2026-10-10T23:17:53Z | gen T080 | 更正Ghigh已退出待最终验；补L33788，当前K/Jhigh/L三路 |

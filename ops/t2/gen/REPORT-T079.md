@@ -11,4 +11,4 @@
 - medium可用交付但本次验收失败，按v2升级agy flash-high一次：wrapper33613/worker33616/worker守护33617。
 - wrapperPTY54635，整体shell守护PTY38989；原截止00:01:31Z不变，纯离线零新RPC。
 - spec/high-launch/high-dispatch/父evidence均外置gen/g024j；原ledger/raw保持，修订输出repair-offline。
-- Ghigh/K/Jhigh收尾实际PID核实；不第三审M、不模型监督，派完结束本轮。
+- 收尾仅K/Jhigh在跑，Ghigh已退出待最终验；T080补L维持三路，不第三审M、不模型监督。
