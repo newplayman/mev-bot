@@ -1,9 +1,10 @@
-# N015 Cosmos 当前验收状态
+# N015 Cosmos 有限冻结账本验收
 
-- [DONE] high严格普查拒收，源f068fbd4；5例离线测试exit0，3原始actor gross出入/fee/SHA独立重算。
-- Osmosis例1 inner.sender A out7622884/in7635751，净12867；grantee/fee payer归属仍须区分。
-- Osmosis例2 caller本金5617029全回，caller A净0，7925利润留在合约；不当caller正净利。
-- Injective通用检测把未成交挂单+无A出赠款算循环，显式反例复现；缺gross/多个正库存/native库存保护。
-- 旧strict5/日化18066.4不合；全链严格、日净额、可达与成本覆盖比UNKNOWN，三档待证。
-- medium、高档各失败1次，按v2 luna medium45min冻结数据离线修复；独立worktree，无新增RPC。
-- 证据：COSMOS/HIGH/T2-HIGH-FAIL.json、T2-RAW3-VERIFY.json、LUNA_MEDIUM/STARTED.json。
+- [DONE] luna源58f93e46，五offline proof+合成防护测试exit0；3owner gross多币转账/declaredfee/SHA独立重算。
+- Osmosis定向例A净12867raw；另一caller本金5617029全回净A0，contract留7925，不当caller净利。
+- Injective两例转账A净10868raw USDT/359988836162100raw INJ；单位未独立定价，不称日收益或完整费后净。
+- 随机缓存Osmosis83/Injective348 tx实际复算；detector报0/2仅检测观察，不等于总体0/2或完整覆盖。
+- native fee payer、authz归属、借还/actual fill与完整actor失败费缺证，strict总体/日净额/可达/成本覆盖比UNKNOWN。
+- 有限接受原始转账账本与UNKNOWN；不导入网络普查/通用检测器，不增加独立复审。
+- 低成本待命为建议待一级，继续免费观察；本次完成后接Tezos广覆盖。
+- 证据：COSMOS/LUNA_MEDIUM/T2_ACCEPTED_RESULT.json、T2-RAW3-VERIFY.json、T2-VERIFY.log。

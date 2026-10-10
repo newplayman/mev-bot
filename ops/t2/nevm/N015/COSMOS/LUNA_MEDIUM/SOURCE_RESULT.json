@@ -1,0 +1,30 @@
+{
+  "status": "PARTIAL_OFFLINE_REVALIDATION",
+  "task": "N015-COSMOS-v2-luna",
+  "branch": "nevm/n015-cosmos-luna",
+  "source_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high",
+  "output_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high-luna",
+  "network_requests_this_round": 0,
+  "chain_results": {
+    "osmosis": {
+      "sampled_transactions_recounted": 83,
+      "strict_closed_loops": 0,
+      "scope": "40 frozen random blocks; no population estimate",
+      "raw_ledger_1": {"height": 72288001, "txhash": "4F867DC0B272941BDAF81FEEE475FE0EC17BDEE1AAD21F92EA0EF35BAB24FB31", "browser_url": "https://celatone.osmosis.zone/osmosis-1/txs/4F867DC0B272941BDAF81FEEE475FE0EC17BDEE1AAD21F92EA0EF35BAB24FB31", "owner": "inner MsgSwapExactAmountIn.sender", "gross_A_out": 7622884, "gross_A_in": 7635751, "net_A": 12867, "distinct_swap_events": 3, "fee": "see tx fee; not folded into A", "raw_sha256": "e7b701d24830828127fc2317d3a6be6acbe48ed12ad03cd9fd667de664aa2956", "classification": "strict loop ledger reproduced"},
+      "raw_ledger_2": {"height": 72288005, "txhash": "451094AC2F3D627F013D947854FE779847B98DAE2A296DCFEB9A32FA3763DC55", "caller_gross_A_out": 5617029, "caller_gross_A_in": 5617029, "caller_net_A": 0, "contract_retained_A": 7925, "classification": "not caller strict profit; beneficiary is contract", "raw_sha256": "4b30aac22da0be90039158e428c37e5a83ac12264de555d9aca4c11b3ede26d1"},
+      "unknown": ["population total", "daily rate", "USD net", "owner/beneficiary for unparsed messages", "complete costs"]
+    },
+    "injective": {
+      "sampled_transactions_recounted": 348,
+      "strict_closed_loops": 2,
+      "exclusion_counts": {"ORDER_CANCEL_UPDATE_ONLY_NO_CYCLE": 54, "UNKNOWN_ATTRIBUTION_OR_ACCOUNTING": 57, "NOT_STRICT_CLOSED_CYCLE": 235},
+      "raw_ledger_1": {"height": 186731901, "txhash": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3", "browser_url": "https://explorer.injective.network/transaction/0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3", "owner": "MsgPrivilegedExecuteContract.sender", "gross_A_out": 18360090, "gross_A_in": 18370958, "net_A": 10868, "verified_actual_swap_events": 2, "intermediate_dust_raw": {"inj": 960158485055, "erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": 1}, "fee_raw": {"inj": 429967520000000}, "raw_sha256": "553fb7164fb1297800c3b787fa183a824eeb0aaa644a2bf8712fc14da179aa7c", "note": "route describes 3 legs; only 2 distinct actual swap events were evidenced"},
+      "raw_ledger_2": {"height": 186733304, "txhash": "5BD9CF936B72A959C66C0A7759089CFC1549E0B47F4ECAB74D9E21EE3C4E3417", "browser_url": "https://explorer.injective.network/transaction/5BD9CF936B72A959C66C0A7759089CFC1549E0B47F4ECAB74D9E21EE3C4E3417", "owner": "MsgPrivilegedExecuteContract.sender", "asset_A": "inj", "gross_A_out": 878431354720673152, "gross_A_in": 878791343556835252, "net_A_after_fee": 359988836162100, "verified_actual_swap_events": 2, "dust_raw": {"erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": 1}, "fee_raw": {"inj": 430354720000000}, "raw_sha256": "a31554fa1ffe5b57de075813e1f0460642cefd05175993c133542bf3defdd1df"},
+      "unknown": ["population total", "daily rate", "USD net", "all 3-hop/4-hop classification", "CEX/async attribution"]
+    }
+  },
+  "accounting": {"fee_rule": "successful and failed fees remain separate; subtract exact declared fee from trading inventory only for intermediate-dust test; A net uses observed transfers including fee", "unpriced_assets": "count not fully rederived; USD net UNKNOWN", "daily_formula": "observed_count / sampled_blocks * total_blocks / window_hours * 24; not applied because detector coverage and sample are insufficient"},
+  "classification": {"osmosis": "低成本待命建议；证据不足待一级裁决", "injective": "低成本待命建议；证据不足待一级裁决", "basis": "只对已验证样本和实际成交证据负责；不以低于100 USD/day关闭"},
+  "source_urls": ["https://lcd.osmosis.zone/cosmos/tx/v1beta1/txs", "https://sentry.lcd.injective.network/cosmos/tx/v1beta1/txs", "https://celatone.osmosis.zone/osmosis-1/txs/4F867DC0B272941BDAF81FEEE475FE0EC17BDEE1AAD21F92EA0EF35BAB24FB31", "https://celatone.osmosis.zone/osmosis-1/txs/451094AC2F3D627F013D947854FE779847B98DAE2A296DCFEB9A32FA3763DC55", "https://explorer.injective.network/transaction/0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3"],
+  "artifacts": ["tools/onchain_research/n015_cosmos_census.py", "tools/onchain_research/n015_verify_samples.py", "docs/onchain-research/nevm/N015_COSMOS_CN.md", "ops/t2/nevm/N015/COSMOS/DELIVERY_CN.md"]
+}

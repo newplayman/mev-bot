@@ -1,0 +1,24 @@
+[
+  {
+    "chain": "OSMO",
+    "n009_ref_usd_day": "冻结随机样本40块/83笔，严格闭环0；总体UNKNOWN，不日化",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "UNKNOWN；免鉴权读取不代表总执行成本为0",
+    "free_data_captured_profit": "样本候选不足；我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "UNKNOWN（本轮未复核）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "离线复核：sample strict=0/83；合同留利7925归合约不归caller；失败/费用全量会计UNKNOWN；候选不足，不外推"
+  },
+  {
+    "chain": "INJ",
+    "n009_ref_usd_day": "冻结随机样本40块/348笔，严格闭环2；总体UNKNOWN，不日化",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "UNKNOWN；免鉴权读取不代表总执行成本为0",
+    "free_data_captured_profit": "2笔样本闭环已复核；美元净额及我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "UNKNOWN（本轮未复核）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "离线复核：严格闭环2/348；2个actual swap事件/例；失败费/tip/总成本UNKNOWN；日化UNKNOWN"
+  }
+]

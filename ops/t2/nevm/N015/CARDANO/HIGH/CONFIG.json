@@ -1,0 +1,7 @@
+{
+  "chain": "CARDANO",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cardano",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CARDANO/20261010T212613Z-high",
+  "result_path": "ops/t2/nevm/N015/CARDANO/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/CARDANO/DELIVERY_CN.md"
+}

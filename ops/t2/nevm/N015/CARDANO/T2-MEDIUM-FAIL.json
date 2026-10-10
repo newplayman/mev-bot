@@ -1,0 +1,9 @@
+{
+  "status": "FAIL",
+  "source_sha": "8f03d763b63e22869920d15e84add18ca55b2fcc",
+  "executor_rc": 3,
+  "failure": "AGY grpc Remote end closed connection without response; RESULT and DELIVERY absent",
+  "untracked_file_preserved": "tools/onchain_research/test_yaml.py",
+  "next_tier": "agy flash-high once",
+  "strict_net_daily": "UNKNOWN"
+}

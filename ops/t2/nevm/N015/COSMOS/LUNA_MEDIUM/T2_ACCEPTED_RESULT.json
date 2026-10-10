@@ -1,0 +1,34 @@
+{
+  "status": "LIMITED_FROZEN_ACTOR_TRANSFER_LEDGER_ACCEPTED",
+  "source_sha": "58f93e465e2c7e24ea6387132268e8faabf56355",
+  "cached_random_tx_counts": {
+    "osmosis": 83,
+    "injective": 348
+  },
+  "targeted_plus_random_real_samples_verified": 3,
+  "raw_A_deltas": [
+    12867,
+    10868,
+    359988836162100
+  ],
+  "delta_units": [
+    "raw USDC denom",
+    "raw USDT denom",
+    "raw INJ transfer net (not verified fee-adjusted complete net)"
+  ],
+  "strict_overall_count": "UNKNOWN",
+  "sample_detector_reported": {
+    "osmosis": 0,
+    "injective": 2
+  },
+  "detector_reported_not_general_proof": true,
+  "usd_net_daily_and_attainable": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "native fee added to owner inventory without independent fee payer proof; authz owner != grantee",
+    "execution event heuristic not complete invocation and borrow proof",
+    "positive native A requires cost/inventory separation, unpriced raw deltas not gross daily profit",
+    "random sample and targeted proof separate; population/daily estimate withheld",
+    "no import of network census or generalized detector"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "utc": "2026-10-10T21:51:08.786942+00:00",
+  "running_count": 4,
+  "executors": [
+    {
+      "chain": "CARDANO/HIGH",
+      "utc": "2026-10-10T21:50:06.674946+00:00",
+      "deadline_utc": "2026-10-10T22:35:06.674946+00:00",
+      "executor_pid": 10329,
+      "process_group": 10329,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cardano",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "TEZOS",
+      "utc": "2026-10-10T21:50:07.754777+00:00",
+      "deadline_utc": "2026-10-10T22:35:07.754777+00:00",
+      "executor_pid": 10353,
+      "process_group": 10353,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tezos",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "HYDRATION/HIGH",
+      "utc": "2026-10-10T21:48:04.424872+00:00",
+      "deadline_utc": "2026-10-10T22:33:04.424872+00:00",
+      "executor_pid": 9754,
+      "process_group": 9754,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hydration",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "FLOW",
+      "utc": "2026-10-10T21:46:02.555134+00:00",
+      "deadline_utc": "2026-10-10T22:31:02.555134+00:00",
+      "executor_pid": 9127,
+      "process_group": 9127,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-flow",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "MULTIVERSX/HIGH",
+      "utc": "2026-10-10T21:42:08.439581+00:00",
+      "deadline_utc": "2026-10-10T22:27:08.439581+00:00",
+      "executor_pid": 7094,
+      "process_group": 7094,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-multiversx",
+      "alive": false,
+      "ended": true
+    }
+  ]
+}
