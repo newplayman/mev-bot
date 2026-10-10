@@ -199,3 +199,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:31:31Z T065 公共M诊断1448c74b与旧四链回放已完成后派D(Celo/Sonic/HyperEVM)21635 guard21945 deadline23:30:25Z；medium21655/high21702 quota429各败一次→luna medium21746 guard21747。MF rev1退出，补E(zkSync/Scroll/Taiko)22022 guard22079 deadline23:31Z维持≥3广覆盖；各档实际失败/PID/modelguardian记launch/dispatch。spec必调用公共module、不自闭合，实现未知不强定档。免费只读每批4500/链1500，chain1rps，总3rps，各链独立端点，429停RPC；脚本只quota实际失败自动v2升级至medium，不自动high，不替代验收。C/D/E三运行。MF守护21469/21104确认。
 
 2026-10-10T22:32:50Z T066 G024MFc3a24159 rev1首验部分接受：3真实pair/6原副本SHA身份过；kind is None使候选不可达，父一行修正；OUT从工作树gen改外置。实际父重跑2182 files/41block/9joins/4pairs，8copiesSHA过；新Bera3a398be4…313051公共module2Swap但observed/fullclosure UNKNOWN，非经济闭环。不合入repo gen raw，只代码/docs。旧样例accepted-rev1，修后parent-replay；不第三审M，不补采，D/E各agy quota退出与T065去重。
+
+2026-10-10T22:34:14Z T067 C退出待验，补G024P独立纯离线池/未知事件证据表，理由MF双Swap候选身份缺口+≥3广覆盖，不第三审M，零RPC。wrapper22744 guard23096 PTY5243/59097 deadline23:08:37Z；medium22764/high22817各真实quota429 exit3→luna medium22858 guard22859，证据gen/g024p launch/dispatch/log。最多1000 ABI文件，只已有冻结raw与非敏感库，不猜token/factory/利润，直接执行不转派。D/E/P三运行；C待独立验收。

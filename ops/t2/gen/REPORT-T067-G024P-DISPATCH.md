@@ -1,0 +1,12 @@
+[DONE] T067 补位G024P纯离线池/事件证据目录已派
+- 时间2026-10-10T22:34:14Z；G024MF导航30d2d58c已部分接受，发现Bera双Swap真实候选，完整闭合/net仍UNKNOWN。
+- 收尾C20636已退出待其通知验收，D/E仍跑；为≥3并行补新独立证据任务，不继续M第三审。
+- G024P目标：冻结候选原log/emitter/ABI签名证据表，未知事件与pool身份仅找已有ABI/raw匹配，不能猜测。
+- 仅外置gen/g024mf/parent-replay与现有非敏感仓库ABI数据；零RPC/HTTP，不钱包/资金/节点/密钥，不删改旧raw。
+- 自己直接执行，最多1000 ABI/源文件，输出绝对外置gen/g024p/result；公共cycle_closure只调用不改不复审。
+- WT wt-gen-g024p-pool-evidence，branch gen/g024p-pool-evidence，基线30d2d58c。
+- wrapper22744，PTY5243；overall shell守护23096，PTY59097；各模型worker再挂自己的PID守护。
+- v2 medium22764/high22817各实际quota429 exit3，有各log/launch证据；升luna medium22858守护22859，未跳档。
+- 35min截止23:08:37Z；spec/log/launch/dispatch/exit在gen/g024p；无自动luna high/自用sol。
+- 证据不足仍UNKNOWN，报告≤25行，代码/docs两文件及实际stdout/SHA；不承诺可达净利或资金参与。
+- 实际ps21635/22022/22744三wrapper运行；原D/E截止不变，派完结束，不轮询模型。
