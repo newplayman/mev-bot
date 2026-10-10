@@ -1,0 +1,78 @@
+{
+  "package_source_commit": "bfc9c9e9f4b3e47558e045850b7e1de5a0a687a5",
+  "root_verified_tests": {
+    "gate": 15,
+    "acceptance": 17,
+    "bridge_e2e": 9,
+    "controller": 4
+  },
+  "deployment": {
+    "run_id": "20261010T182357Z-alchemy",
+    "remote_dir": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T182357Z-alchemy",
+    "archive": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T182357Z-alchemy-runtime.tar",
+    "archive_sha256": "0bed6622eb3225503f8e44c6b0c3291448177733a4fd963af434986520b11387",
+    "runtime_sha256": {
+      "tools/r044_acceptance.py": "15978eb2ad9f21ff8498916e589715c3668d3a69f1c683c2a947734ef5adf425",
+      "tools/r044_collect_validation.py": "32d356151a51a747904fce2ad0abcda18be05e82838baf1574031a5b60db0bff",
+      "tools/r044_finalize_pack.py": "99c6dea865e2540081b7cb2d12fd9ed1359685b68bbb94c3e7905e0f3af4695b",
+      "tools/r044_gate.py": "e953f6ec8732a0370dfa60e94dff5c9f6a24ea1969593198858a1547115d7caf",
+      "tools/r044_http_ws_bridge.py": "d9c721c0bbaf89c3c1e44b309582a93271af2bc21ad384e11b5d80c055d1a78c",
+      "tools/r044_prepare_inputs.py": "9b66e69ae32cd52bf8fd038d5e7772fc4502872a6b0deefa2bb15f73a3a976d4",
+      "tools/r044_run_2h.sh": "c529e7f5fe0c3474f0fdd45d39059c4fb490521c62d249393881bd9ea87ce89f",
+      "tools/r044_run_smoke.sh": "2db081c85ed3c70385659a331e9efb7a51fd793d7954f8a5956cf62de57c1f88",
+      "tools/r044_sampler.py": "c5db1d07d4438eaebf032bc6c9e90292d377f5eb50054079cdd68b63c4c96e8a",
+      "tools/r044_shrink.py": "7a2b83950871f46166d2296e1775ab9842a6b2106e83e727630165d1928fbe2f",
+      "tools/r044_timed_exec.py": "a67a4de21456e8dc482555e17abf47886d823b5a59e7d0f9b50003dbc0d0d126",
+      "tools/r044_verify_shadow_safety.py": "a1db85229def4e426702a7d8e6e9ed463cb611e411d7244352f3f26812eef611",
+      "tools/r044_zig_ar.sh": "1ab1be907d8c66536a0b973be6648593b4f884fe04f22b71d48b424cf6cfdc2e",
+      "tools/r044_zig_cc.sh": "0f4147c93848389f2ff687708fe7d1c00509507e7685dcd3033c1f2ba1f8a902",
+      "tools/r044_zig_linker.sh": "786306d1eaaf49154ec8f102e5ce2596d3e047f73a53f15bcdcd171050f2532c"
+    },
+    "source_commit": "bfc9c9e9",
+    "binary_sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+    "max_rps": 12,
+    "smoke_max_elements": 12000,
+    "formal_max_elements": 100000,
+    "smoke_observation_s": 900,
+    "formal_observation_s": 7200,
+    "smoke_outer_s": 1800,
+    "formal_outer_s": 8100,
+    "hook_models": false,
+    "root_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T182357Z-alchemy-root-controller.py",
+    "root_controller_sha256": "66cec01574ba1b88970ddf68e3033a36a2498f882aaa9ee9b945da742df146d4"
+  },
+  "remote_sha_verification": {
+    "runtime_files_verified": 15,
+    "mismatches": [],
+    "binary_sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+    "run_id": "20261010T182357Z-alchemy"
+  },
+  "dispatch": {
+    "run_id": "20261010T182357Z-alchemy",
+    "controller_pid": 55549,
+    "guardian_pid": 55550,
+    "utc": "2026-10-10T18:24:54.418226+00:00",
+    "remote_dir": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T182357Z-alchemy",
+    "smoke_target_s": 900,
+    "smoke_wall_timeout_s": 1800,
+    "formal_target_s": 7200,
+    "formal_wall_timeout_s": 8100,
+    "notify_before_formal": true,
+    "max_rps": 12,
+    "smoke_total_cap": 12000,
+    "formal_total_cap": 100000
+  },
+  "start_proof": {
+    "run_dir": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T182357Z-alchemy/smoke/level_0",
+    "engine_pid": 560852,
+    "engine_alive": true,
+    "bridge.metrics.json": {
+      "chain_id": 4663,
+      "state_updates": 71,
+      "window_start_block": null,
+      "delivered_blocks_count": 0
+    }
+  },
+  "credentials": "0600 file sourced only on Ohio; never copied/printed/CLI URL",
+  "smoke_verdict": "PENDING"
+}
