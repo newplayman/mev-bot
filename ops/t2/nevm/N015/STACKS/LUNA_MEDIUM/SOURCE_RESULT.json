@@ -1,0 +1,52 @@
+{
+  "task": "N015-STACKS",
+  "status": "PARTIAL_RAW_AUDIT_OWNER_UNKNOWN",
+  "executor": "codex-gpt-6-luna-medium",
+  "network_requests_this_round": 0,
+  "cache_mode": "frozen_input_read_only",
+  "frozen_input": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z",
+  "resume_output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z-luna-medium",
+  "window": {
+    "height_range": [9169115, 9169595],
+    "observed_burn_block_time_utc": ["2026-10-10T21:09:02.000Z", "2026-10-10T22:05:35.000Z"],
+    "seconds": 3393,
+    "note": "block_time and burn_block_time are separate fields; this range uses burn_block_time. It is the cached range, not a claim of one complete hour."
+  },
+  "coverage": {
+    "window_transactions": 771,
+    "cached_detail_manifest_entries": 209,
+    "unique_detail_payloads": 208,
+    "event_count_incomplete_details": 19,
+    "event_count_complete_unique_details": 189,
+    "candidate_basis": "contract-call and multi-event candidates from frozen endpoint pagination; not probability sample",
+    "candidate_fraction": "209/771",
+    "event_completeness": "19 unique detail payloads have event_count greater than returned events length (pagination capped at 50); gate excludes them from candidates",
+    "verified_raw_pages": 17,
+    "verified_detail_payloads": 209,
+    "raw_sha256_verification": "PASS"
+  },
+  "gate": {
+    "production_gate": "tools/onchain_research/n015_stacks_verifier.py:analyze_transaction_events",
+    "synthetic_tests_passed": 5,
+    "cycle_shaped_event_candidates": 11,
+    "strict_confirmed_count": 0,
+    "strict_count_interpretation": "No candidate was confirmable because ownership relation is UNKNOWN; not a population zero or upper bound",
+    "ownership": "UNKNOWN: tx sender, rock/vault contract, bubo strategy/intermediary and beneficiary are separate principals; frozen evidence does not prove common owner",
+    "observed_asset_flow_amounts": "UNKNOWN as strategy-owner gross flows; raw event amounts exist but cannot be assigned to one proven owner",
+    "intermediate_inventory": "UNKNOWN as owner inventory; contract-local token flows can be inspected but ownership linkage is missing",
+    "dex_evidence": "Transfer events involving distinct pool principals exist in cycle-shaped candidates; no candidate is promoted to strict without common-owner attribution",
+    "failed_actor_count_and_fees": "UNKNOWN: signer/sponsor/strategy ownership mapping unavailable; do not charge unrelated failures",
+    "success_fee_cost": "UNKNOWN at strategy-owner level; cached fee_rate is transaction fee amount but sender is sponsored and attribution is unresolved",
+    "tips_storage_rent_usd_price_facility_quote_reachable_net": "UNKNOWN"
+  },
+  "pricing": {"source": "UNKNOWN", "utc": "UNKNOWN", "unpriced_confirmed_count": "UNKNOWN because strict confirmed set is empty for attribution reasons"},
+  "daily_formula": "not computed: no owner-attributed strict net and non-probability candidate census; if supported later, daily = known_net * (86400 / 3393) / sampling_rate",
+  "degeneracy": {"status": "DEGENERATE_FOR_ECONOMIC_TOTAL", "reason": "confirmed owner-attributed sample n=0; exclude from any economic verdict"},
+  "candidate_assertions": [
+    {"tx_id": "0xaf96215e5d0f04785ac128b26f882284f7545dcf995e61bd69e42d83c754c287", "url": "https://explorer.hiro.so/txid/0xaf96215e5d0f04785ac128b26f882284f7545dcf995e61bd69e42d83c754c287?chain=mainnet", "raw_sha256": "6dad6d5dc66df9d60b0271da69c02442d5b334a103052e52f6afe7d506cddeb2", "assertion": "success; event_count=events_len=12; sender SP3D6094Y9SJWDCZD49PC5EJZXRDHQ3JCNNFPP7J; sponsored=true; rock call; two pool principals observed; common owner UNKNOWN"},
+    {"tx_id": "0xc8e49cfd557242714c93aac849c68743b1002d6f611a5d6c06c06de0a2c45d94", "url": "https://explorer.hiro.so/txid/0xc8e49cfd557242714c93aac849c68743b1002d6f611a5d6c06c06de0a2c45d94?chain=mainnet", "raw_sha256": "1717ca4db221cb4f913b0b1879dff31686837a36d2f6827bc956d9629257d55b", "assertion": "success; event_count=events_len=12; sender SP1G48FZ5NVYYGN7983PEGJ623M96EG1A24N5KEP2; sponsored=true; rock call; two pool principals observed; common owner UNKNOWN"},
+    {"tx_id": "0x2bb2296bd4ef716d1b9ebbfd9a77c98112ad3533aff6202021a77e12a92efaa7", "url": "https://explorer.hiro.so/txid/0x2bb2296bd4ef716d1b9ebbfd9a77c98112ad3533aff6202021a77e12a92efaa7?chain=mainnet", "raw_sha256": "a8f39b740c14503c8ba29e38fd928de1fa920fc5c2acfaeb5adcdfff3526b3dd", "assertion": "success; event_count=events_len=12; sender SP1PEGKPJS14DSDW98YSS2NWWZZ7BDNR3R64455K9; sponsored=true; rock call; two pool principals observed; common owner UNKNOWN"}
+  ],
+  "source_urls": ["https://api.mainnet.hiro.so/extended/v1/tx", "https://api.mainnet.hiro.so/extended/v1/tx/{tx_id}", "https://docs.hiro.so/stacks/api"],
+  "decision": {"recommendation": "PENDING_LEVEL1_RULING", "reason": "Owner attribution and economic accounting are not evidenced; do not treat as either profitable detection or population zero. A negative finding is acceptable and may be expected."}
+}

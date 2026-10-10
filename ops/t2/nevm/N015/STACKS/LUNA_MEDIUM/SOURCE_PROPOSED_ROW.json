@@ -1,0 +1,21 @@
+{
+  "chain": "Stacks",
+  "task": "N015-STACKS",
+  "status": "PARTIAL_RAW_AUDIT_OWNER_UNKNOWN",
+  "window_seconds": 3393,
+  "window_heights": "9169115-9169595",
+  "window_tx_count": 771,
+  "detail_manifest_entries": 209,
+  "unique_detail_payloads": 208,
+  "incomplete_event_pages": 19,
+  "strict_confirmed_count": 0,
+  "strict_count_scope": "No owner-attributed cycle confirmed; population count UNKNOWN",
+  "cycle_shaped_candidates": 11,
+  "coverage": "non-probability census of cached contract-call/multi-event candidates only",
+  "economic_total": "UNKNOWN",
+  "daily_net": "UNKNOWN; no extrapolation from non-probability/owner-unknown detections",
+  "fees_failed_actor_price_facility_quote_reachable_net": "UNKNOWN",
+  "degenerate": true,
+  "decision": "PENDING_LEVEL1_RULING",
+  "evidence": "ops/t2/nevm/N015/STACKS/RESULT.json"
+}

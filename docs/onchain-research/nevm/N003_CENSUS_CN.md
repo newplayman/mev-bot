@@ -171,3 +171,5 @@ N015 T051 ICP：三Rosetta原始block SHA/account/COMPLETED/转账1510000000、1
 N015 T051 ERGO：三原始block SHA/实际box输入输出金额守恒1225697552、344002820367、832000000nanoERG及首输入地址净变化独立核实；首输入地址非完整策略owner。 原始账本有限接受，离线测试实跑通过但不证实际DEX/allowner，全链strict/日净/可达/成本比UNKNOWN；低成本待命研究建议，不合通用检测器。
 
 N015 T051 Stacks：high rc3 grpc、旧medium HEAD/RESULT陈旧，无新交付；原medium实际失败证据保留。v2 luna medium45min冻结离线修复，旧strict/日净拒收、总体UNKNOWN。ICP/Ergo有限接受后Radix/Koinos未触达medium接续。
+
+N015 T052 Stacks：luna17pages/209details SHA、实际6tests exit0；二级unique208/截断19与3raw sponsored/vault净独立复核。11形似循环缺共同owner/官方完整pool成交证明，旧8/13及日净作废，不能确认不等全链零；所有经济总量UNKNOWN。有限原始审计接受、不合通用检测器、不第三轮审；误写旧resume manifest已披露，冻结输入未改；Mina未触达medium接续。

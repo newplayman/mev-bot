@@ -1,0 +1,9 @@
+=== [1] Verifying manifests and raw payloads in /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z ===
+Verified 17 raw tx pages and 209 candidate details. Total txs: 771
+=== [2] Running verifier self-tests ===
+All 6 self-tests passed successfully.
+=== [3] Analyzing census window transactions ===
+Census analysis finished: 0 confirmed cycles; 11 owner-unknown cycle-shaped candidates; 28 excluded/unknown.
+Resume verification manifest saved to /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z-luna-medium/verification_manifest.json
+
+Parent independent details209/unique208/incomplete19 and3raw PASS

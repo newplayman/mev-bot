@@ -65,3 +65,5 @@
 | 2026-10-10T23:17:16.661707+00:00 | t2-nevm | [DONE] T050 Vaulta3raw历史锚点/授权/转账/资源有限验收，全部窗口外，窗口收益UNKNOWN；Zilliqa medium实派，5实际运行 | REPORT-T050.md |
 
 | 2026-10-10T23:26:11.527878+00:00 | t2-nevm | [DONE] T051 ICP/Ergo3raw有限验收，全链UNKNOWN；Stacks high无交付→luna medium冻结，Radix/Koinos medium接续，5实际运行 | REPORT-T051.md |
+
+| 2026-10-10T23:29:13.176791+00:00 | t2-nevm | [DONE] T052 Stacks luna冻结raw/截断/owner缺口有限验收，实际6tests，全链UNKNOWN；Mina medium实派，5实际运行 | REPORT-T052.md |

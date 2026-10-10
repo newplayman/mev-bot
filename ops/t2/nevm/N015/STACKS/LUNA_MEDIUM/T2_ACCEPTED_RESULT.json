@@ -1,0 +1,20 @@
+{
+  "status": "LIMITED_FROZEN_EVENTS_OWNER_UNKNOWN_ACCEPTED",
+  "source_sha": "edce7ed6a1101100d652e7ff01241cf5f57c8a7b",
+  "actual_self_tests_passed": 6,
+  "source_RESULT_self_tests": 5,
+  "metadata_count_correction": "primary actual6 overrides source stale5; no model rerun",
+  "detail_entries": 209,
+  "unique_details": 208,
+  "incomplete_details": 19,
+  "whole_chain_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "11 event-shaped candidates not owner-proven or official actual DEX proof",
+    "pool-name+two assets heuristic not generalized protocol decoder",
+    "no general detector import",
+    "reported prior wrong write to old resume verification_manifest; frozen input not modified",
+    "all economics UNKNOWN"
+  ],
+  "partial_acceptance_authority": "一级22:12Z常设规则"
+}
