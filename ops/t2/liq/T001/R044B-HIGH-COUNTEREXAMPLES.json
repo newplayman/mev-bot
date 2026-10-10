@@ -1,0 +1,22 @@
+{
+  "reviewed_commit": "9e22a586bbe6a98fe98a0527a0ea72fc451790ec",
+  "script_sha256": "04544287325c8703fbc3404b67eb47100c4371c3ac22abf74bd903391966229c",
+  "reported_tests": 9,
+  "parent_tests_passed": 9,
+  "reversed_direction_result": {
+    "classification": "TP_CAPTURED_BY_COMPETITOR",
+    "matched": true,
+    "expected": false
+  },
+  "raw_rpc_hex_result": {
+    "error_class": "ValueError",
+    "message": "invalid literal for int() with base 10: '0x64'"
+  },
+  "unproven_two_swaps_result": {
+    "classified_closed_loops": 1,
+    "expected_proven_loops": 0
+  },
+  "collector_implementation": "NONE; gate-url unused",
+  "verdict": "FAIL_BLOCKING",
+  "utc": "2026-10-10T15:30:10.578467+00:00"
+}

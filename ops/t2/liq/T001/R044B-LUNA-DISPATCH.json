@@ -1,0 +1,28 @@
+{
+  "start_utc": "2026-10-10T15:04:35.904820+00:00",
+  "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+  "task": "R044B",
+  "model": "gpt-6-luna",
+  "stage": 3,
+  "attempt": 1,
+  "failures": 1,
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b-luna",
+  "prior_failure": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T15:11:15.197740+00:00",
+    "kind": "unusable_delivery_plan_only",
+    "evidence": "B-agy-flash-medium.log; no scripts/tests/READY/new commit",
+    "counted_as_failure": false
+  },
+  "spec_correction_1515": true,
+  "prior_medium_failure_counted": false,
+  "prior_failure_reclassified": "SPEC_ISSUE_PLAN_ONLY_NOT_COUNTED_PER_TIER1_1515",
+  "superseded_pid": 14590,
+  "correction_utc": "2026-10-10T15:16:20.044363+00:00",
+  "reasoning_effort": "medium",
+  "high_delivery_commit": "9e22a586bbe6a98fe98a0527a0ea72fc451790ec",
+  "high_failure": "false-direction TP; unproven loop; raw hex crash; no collector",
+  "worker_pid": 20307,
+  "wrapper_pid": 20305,
+  "independent_guard_pid": 20308
+}
