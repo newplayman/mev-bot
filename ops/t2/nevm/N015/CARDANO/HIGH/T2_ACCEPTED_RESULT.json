@@ -1,0 +1,21 @@
+{
+  "status": "LIMITED_CACHED_UTXO_FEE_LEDGER_ACCEPTED",
+  "source_sha": "910e025e794a498a9737c0dabcb56870879ddbc3",
+  "real_raw_samples": 3,
+  "cached_utxo_tx_count": 200,
+  "cached_tx_info_count": 200,
+  "all_16_manifest_sha_verified": 16,
+  "sample_total_fee_lovelace": 39488964,
+  "overall_strict_count": "UNKNOWN",
+  "sample_detector_reported_zero_not_complete_proof": true,
+  "net_daily_and_attainable_usd": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "engine only lovelace profit; profitable ASA token cycle coverage unproven",
+    "known validator presence not actual pool swap or owner/signer proof",
+    "selected3 ADA conservation no general native ledger for deposit/withdraw/mint/collateral cases",
+    "window full block/tx population and unbiased sample not independently rerun",
+    "collateral failures/sameactor failedfees/native prices UNKNOWN",
+    "no import of generalized detector/network collector"
+  ]
+}

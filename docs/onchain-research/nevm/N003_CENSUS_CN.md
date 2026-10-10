@@ -135,3 +135,5 @@ N015 MultiversX T038：high自测exit0但distinct直接event长度、SCR缺失�
 N015 T039 MultiversX：luna3raw operations/SHA/fee有限验收，UNKNOWN2/失败排除1；原始两成功费1094410070000000 atto/失败429185000000000 atto非全部actor成本，全链/日净/可达UNKNOWN，待命建议待一级。Flow3raw receipt已核但源码gate无status/2DEX/dust，Cadence缺执行账本，medium严格普查拒收→high45min；IOTA新medium45min接续。
 
 N015 Tezos T040：3raw精确operation IDs/token contract+tokenId gross/费用核实，A净4659/3102/2392raw重现；medium gate未用applied且dust1e9与报告<=1冲突，failed+大额库存亏损仍strict反例复现。旧strict14/top1/日净USD不合；全链/可达/成本比UNKNOWN，high45min接续，三档待证。
+
+N015 T041 Cardano：high16raw SHA/200UTXO+info/总fee39488964lovelace与3金额守恒核实，有限账本验收；ADA-only盈利/脚本出现不证全资产2DEX，整体strict/日净/可达UNKNOWN，低成本待命建议待一级。Hydration high rc3无新产物，旧medium文件不采→luna medium45min冻结离线；Neo未触达medium45min接续。

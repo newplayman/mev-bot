@@ -1,0 +1,44 @@
+[
+  {
+    "hash": "9ee2ac33a087c53611cd098ef060e348b19cd8c84fa935e7f618d4f8f527e950",
+    "raw_utxo_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CARDANO/20261010T212613Z-high/raw_http/20261010T220118.620087+0000_2929585140428e46.bin",
+    "raw_utxo_sha": "85c98c6eb27a3d96d2fb4a2e0301ee9fce534c43296218b133819e50696b7c39",
+    "raw_info_sha": "94af1c2871956e339412da47547ef235d88e74a26964f089ebc42ecc03448b8e",
+    "total_input_lovelace": 343825771,
+    "total_output_lovelace": 343658950,
+    "fee_lovelace": 166821,
+    "first_input_address_for_sample_only": "addr1q8us5skah57spydy0l3xu6ak4vr2p2utptaryl8nsjydq5s2dpapfrpfjseerzuj4a0gd4j4phe80q60e6j46v5slnpqlukk58",
+    "address_input_lovelace": 343825771,
+    "address_output_lovelace": 341658950,
+    "address_net_lovelace": -2166821,
+    "first_address_not_full_owner_proof": true
+  },
+  {
+    "hash": "3ada9a1322d00a0c5e7bba28ef634aa3d7038042a2fbcecfa6b132c5b5f32c23",
+    "raw_utxo_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CARDANO/20261010T212613Z-high/raw_http/20261010T220118.620087+0000_2929585140428e46.bin",
+    "raw_utxo_sha": "85c98c6eb27a3d96d2fb4a2e0301ee9fce534c43296218b133819e50696b7c39",
+    "raw_info_sha": "94af1c2871956e339412da47547ef235d88e74a26964f089ebc42ecc03448b8e",
+    "total_input_lovelace": 3613682,
+    "total_output_lovelace": 3443077,
+    "fee_lovelace": 170605,
+    "first_input_address_for_sample_only": "addr1q9hj5d984s0f5hcrpkk5wmvpke6g8gm8rpza99e336c8nmg3v4u0llpxghg5v0mje8c5ggc5cgddg9wl9s6rhap9vwkqzh46cu",
+    "address_input_lovelace": 3613682,
+    "address_output_lovelace": 1443077,
+    "address_net_lovelace": -2170605,
+    "first_address_not_full_owner_proof": true
+  },
+  {
+    "hash": "e4707129ea159b37b3581fbf91b7325b0dabc1992d4ae5cf539d433556efb974",
+    "raw_utxo_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CARDANO/20261010T212613Z-high/raw_http/20261010T220118.620087+0000_2929585140428e46.bin",
+    "raw_utxo_sha": "85c98c6eb27a3d96d2fb4a2e0301ee9fce534c43296218b133819e50696b7c39",
+    "raw_info_sha": "94af1c2871956e339412da47547ef235d88e74a26964f089ebc42ecc03448b8e",
+    "total_input_lovelace": 2791866204,
+    "total_output_lovelace": 2791658727,
+    "fee_lovelace": 207477,
+    "first_input_address_for_sample_only": "addr1vxpzmhj8vsu62fs8pumd85tx0tgfndrzcygump0q38670asr4vgg6",
+    "address_input_lovelace": 2785866204,
+    "address_output_lovelace": 2786238204,
+    "address_net_lovelace": 372000,
+    "first_address_not_full_owner_proof": true
+  }
+]

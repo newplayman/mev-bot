@@ -1,0 +1,5 @@
+n015_cardano_census.py --self-test exit0;3synthetic assertions
+n015_cardano_verify.py exit0;3real excluded sample assertions
+Independent16 manifest raw SHA verified;200UTXO+200info count/totalfee39488964 lovelace
+3selected total-input minus total-output equals declaredfee166821/170605/207477; first-address raw deltas independently computed
+Overall strict/netdaily UNKNOWN; generalized ADA-only pool presence detector not accepted

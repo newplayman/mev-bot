@@ -1,0 +1,62 @@
+{
+  "utc": "2026-10-10T22:07:29.452252+00:00",
+  "running_count": 4,
+  "executors": [
+    {
+      "chain": "HYDRATION/LUNA_MEDIUM",
+      "utc": "2026-10-10T22:06:25.291530+00:00",
+      "deadline_utc": "2026-10-10T22:51:25.291530+00:00",
+      "executor_pid": 14978,
+      "process_group": 14978,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hydration-luna",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "NEO",
+      "utc": "2026-10-10T22:06:25.294113+00:00",
+      "deadline_utc": "2026-10-10T22:51:25.294113+00:00",
+      "executor_pid": 14979,
+      "process_group": 14979,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-neo",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "FLOW/HIGH",
+      "utc": "2026-10-10T22:00:37.354539+00:00",
+      "deadline_utc": "2026-10-10T22:45:37.354539+00:00",
+      "executor_pid": 13537,
+      "process_group": 13537,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-flow",
+      "alive": false,
+      "ended": true
+    },
+    {
+      "chain": "IOTA",
+      "utc": "2026-10-10T22:00:37.354517+00:00",
+      "deadline_utc": "2026-10-10T22:45:37.354517+00:00",
+      "executor_pid": 13538,
+      "process_group": 13538,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-iota",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "TEZOS/HIGH",
+      "utc": "2026-10-10T22:04:21.625115+00:00",
+      "deadline_utc": "2026-10-10T22:49:21.625115+00:00",
+      "executor_pid": 14373,
+      "process_group": 14373,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tezos",
+      "alive": true,
+      "ended": false
+    }
+  ]
+}

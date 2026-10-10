@@ -153,3 +153,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T22:01:15.384628+00:00 | N015-IOTA未触达接续 | agy flash-medium首档 | nevm/n015-iota | RUNNING截止2026-10-10T22:45:37.354517+00:00 | 用户广覆盖授权；官方核当前协议/执行模型，免key公开数据/实际owner资产循环，45min有界 |
 
 | 2026-10-10T22:04:50.905550+00:00 | N015-Tezos medium验收升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-tezos sourcefc7a5dc8 | HIGH_RUNNING截止2026-10-10T22:49:21.625115+00:00 | 3raw精确operation/token账本重现；原AST failed+dust999999999仍strict，identity/actualDEX缺证；T2-MEDIUM-FAIL.json |
+
+| 2026-10-10T22:07:29.452252+00:00 | N015-Cardano high有限验收 | 原agy high；二级16SHA/3raw核实 | source910e025e | LIMITED_CACHED_UTXO_FEE_LEDGER_ACCEPTED | 缓存200总fee39488964lovelace/3守恒；全资产/2实际DEX/总体日净UNKNOWN，不合ADA-only检测器，接Neo |
+| 2026-10-10T22:07:29.452252+00:00 | N015-Hydration high失败升级 | high FAIL→codex gpt-6-luna medium一次 | nevm/n015-hydration-luna | RUNNING截止2026-10-10T22:51:25.291530+00:00 | rc3 grpc；HEAD/交付仍medium陈旧无新产物，HIGH/T2-HIGH-FAIL.json；45min冻结离线 |
+| 2026-10-10T22:07:29.452252+00:00 | N015-Neo未触达接续 | agy flash-medium首档 | nevm/n015-neo | RUNNING截止2026-10-10T22:51:25.294113+00:00 | 用户广覆盖授权；Neo N3/NEP17/applicationlog不同执行模型，官方免keyread先核，45min有界 |

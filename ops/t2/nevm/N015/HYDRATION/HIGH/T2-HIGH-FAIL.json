@@ -1,0 +1,9 @@
+{
+  "status": "FAIL",
+  "executor_rc": 3,
+  "source_sha": "9b65f39d8fd78a73d5659cdaec492d045b47e7ff",
+  "failure": "AGY grpc Remote end closed connection; no new commit, delivery and RESULT still medium stale baseline",
+  "stale_delivery_rejected": true,
+  "medium_failure_evidence": "../T2-MEDIUM-FAIL.json",
+  "next_tier": "codex gpt-6-luna medium once; frozen only"
+}
