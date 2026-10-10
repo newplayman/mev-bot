@@ -1,0 +1,58 @@
+{
+  "A": {
+    "start_utc": "2026-10-10T15:04:35.904820+00:00",
+    "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+    "task": "R044A",
+    "model": "gemini-3.8-flash-high",
+    "stage": 2,
+    "attempt": 1,
+    "failures": 0,
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-shadow-a",
+    "prior_failure": {
+      "exit_code": 0,
+      "ended_utc": "2026-10-10T15:08:54.317576+00:00",
+      "evidence": "A-agy-flash-medium.log; plan only, no binary/tests/READY",
+      "kind": "unusable_delivery_plan_only",
+      "counted_as_failure": false
+    },
+    "spec_correction_1515": true,
+    "prior_medium_failure_counted": false,
+    "prior_failure_reclassified": "SPEC_ISSUE_PLAN_ONLY_NOT_COUNTED_PER_TIER1_1515",
+    "superseded_pid": 15639,
+    "correction_utc": "2026-10-10T15:16:20.043413+00:00",
+    "worker_pid": 16465,
+    "wrapper_pid": 16463,
+    "independent_guard_pid": 16466,
+    "spec_sha256": "fb5d8f0fbdfb41f78d89d927db01912db1cc08deccce647e346c4c72b6cc2b1f",
+    "first_line_exact_match": true,
+    "execution_mode": "accept-edits"
+  },
+  "B": {
+    "start_utc": "2026-10-10T15:04:35.904820+00:00",
+    "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+    "task": "R044B",
+    "model": "gemini-3.8-flash-high",
+    "stage": 2,
+    "attempt": 1,
+    "failures": 0,
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-analysis-b",
+    "prior_failure": {
+      "exit_code": 0,
+      "ended_utc": "2026-10-10T15:11:15.197740+00:00",
+      "kind": "unusable_delivery_plan_only",
+      "evidence": "B-agy-flash-medium.log; no scripts/tests/READY/new commit",
+      "counted_as_failure": false
+    },
+    "spec_correction_1515": true,
+    "prior_medium_failure_counted": false,
+    "prior_failure_reclassified": "SPEC_ISSUE_PLAN_ONLY_NOT_COUNTED_PER_TIER1_1515",
+    "superseded_pid": 14590,
+    "correction_utc": "2026-10-10T15:16:20.044363+00:00",
+    "worker_pid": 16542,
+    "wrapper_pid": 16533,
+    "independent_guard_pid": 16543,
+    "spec_sha256": "bfb63b4cf21de24fcae833521249b3eb764139d3b9c319204afbf8ca4e18df88",
+    "first_line_exact_match": true,
+    "execution_mode": "accept-edits"
+  }
+}
