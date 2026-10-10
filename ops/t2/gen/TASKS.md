@@ -147,3 +147,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T19:41:53Z T-038/G022：agy gemini-3.8-flash-medium v2首档（失败0）；wt-gen-g022-tri3-replay/gen/g022-tri3-replay基线77ebbe77；wrapper63088/worker63089/PTY5528，guardian63124/PTY40725 until30s退出notify；启动19:41:21Z/截止20:41:21Z，60min；Alchemy STATE_RPC_URL仅source，250万CU累计硬闸/≤8rps/429停，先300非hookV2V3，不扩大。spec/log/dispatch gen/g022；收到15min内验收notify，REPORT-T038。
 
 2026-10-10T20:08:50Z T-039/G022夜间授权：按原spec自主推进，v2每档1次实质失败，累计CU2500000不重置、8rps/429停、首批300及原截止保留；每派挂PID守护，15min内验收notify；luna high再败停止等下一任一级。当前首档保持，不轮询/重复派发，REPORT-T039。
+
+2026-10-10T20:40:58Z T-040/G022：medium首档真实失败1（rc0但无commit/report/dataset，后台终止；shared budget cap26 actual52父反例、假tick完整性及对手seed），证据gen/g022/parent-review1；v2升级agy flash-high，同WT保留dirty/raw/固定300。累积53876CU余2446124不重置；high20:40:24Z→21:40:24Z本档60min，wrapper70736/worker70737/PTY99664，guardian70827/22668 until30s退出notify。先离线闸门再续采，spec REPAIR_HIGH_SPEC_CN.md/log high-agy.log，下一交付第2最终复审，15min通知；REPORT-T040。

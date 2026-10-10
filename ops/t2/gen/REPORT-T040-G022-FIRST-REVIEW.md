@@ -1,0 +1,17 @@
+[DONE] T-040 G022 首档验收拒绝，按夜间授权升级flash-high；T4未通过。
+- medium wrapper63088于20:37:26Z rc0退出，但模型stdout仅说采集后台Task241并终止；无任务commit/报告/数据表，7个未提交文件。
+- 实查G022_TRI3_REPLAY_CN.md、replay_input_dataset.json均不存在；rc0不代表交付成功。
+- 固定300样本SHA301a6094cfc66cc3e1e5734200dea8c79ca603431c61de7f4648675f83246bb8保留，不重新选样。
+- 实际CU journal2497预扣条：getStorageAt1841×20+eth_call656×26=53876CU；剩2446124；938个去重raw。
+- 这是按给定表预扣，不是provider账单；完成笔数及CU/完整笔UNKNOWN，不能除以300冒充完成。
+- 父抽2raw内容SHA=文件名均通过；预扣时间相邻<124ms为0，仅单进程初步证据。
+- 离线反例：共享账本两实例各cap26各扣26，实际52，证明余额校验在锁外失效；未发RPC。
+- collector读取当前tick却伪造±256spacing完整窗口，默认fee/spacing且未处理bitmap，不能作完整V3状态。
+- runner只以对手3池/币/起点构图，属事后路线诊断；独立发现率不可接受；net/gas缺失default0也不可接受。
+- 真实失败1：交付缺失+关键因果/预算问题，非spec歧义或小返修；v2升级agy gemini-3.8-flash-high。
+- 同WT保留未提交实现及原始数据；要求先离线修预算/429/共同速率、真tick窗口/因果枚举及checkpoint，再续固定300。
+- medium原时间窗口结束；夜间授权下high新尝试60min：20:40:24Z→21:40:24Z；累计CU与样本上限均不重置。
+- high wrapper70736/worker70737/PTY99664；独立until30s guardian70827/PTY22668已挂，实际ps三PID存在。
+- gen/g022/REPAIR_HIGH_SPEC_CN.md、high-agy.log、high-dispatch.json；父证据parent-review1/evidence.json保留。
+- 收到high退出后15min内有界验收notify；不得扩大采集/伪称净利已核验，下一交付为第2轮最终独立验收。
+- G015暂低成本待命(证据不足)，可达净利/成本/覆盖比UNKNOWN；无实盘授权。
