@@ -1,0 +1,12 @@
+[DONE] G024一级部分接受已合入；G024B闭环规格同档修订，合并旧三链补测
+- 按INBOX一级21:40Z裁决导入e1db0cfb的4文档/重放pipeline/tests，不导入无关执行器报告。
+- 四文档开头原义附注：循环闭合、失败交易费、请求ledger未完成，net/route UNKNOWN；Arbitrum/Unichain/Ink处理状态证据待齐，不定档。
+- 原LOW_COST_STANDBY定档撤销；仅接受627样本有界诊断。原父验12raw+6outSHA/6raw/独立重放已通过，导入后11tests PASS。
+- 本次不是旧G024第三轮独立审；余项并入G024B新批次，旧原始数据保留。
+- G024B统一receipt Transfer：from/to逐token净变动、同资产首尾闭合、其他资产≤有依据dust；缺native/internal/asset/方向证据则UNKNOWN。
+- 同to窗口失败tx费用纳入；块→tx→receipt覆盖分母明确，不足PARTIAL不充零。每RPC发送前ledger含method/范围/状态/rawSHA。
+- 初G024B进程3988/3990已终止供规格修订，无提交/产物，日志仅声称chainId验证、无ledger，旧尝试数UNKNOWN保留。
+- 用户明确spec修订不升级；同flash-medium重派一次6087/6095/PTY46546，guardian6167/PTY54567已挂；原deadline22:31:59Z不延长。
+- SPEC_REV1_CN.md/rev1-agy.log/rev1-dispatch.json/spec-revision1.json外置gen/g024b；新请求≤6000/每链≤2000/总3rps/每链1，429停，不Alchemy/key2/feed。
+- 范围Linea/Mantle/Berachain+旧Arbitrum/Unichain/Ink；闭环未证仍证据待齐不定档，真闭环后才G015判档。
+- G02297565/G025bhigh4656/G024B6087三执行器在跑，全部独立shell守护；派完结束本轮。
