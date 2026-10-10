@@ -1,0 +1,11 @@
+=== Test 1: Validate RESULT.json and PROPOSED_ROW.json ===
+PASS: RESULT.json and PROPOSED_ROW.json structure verified (strict=0, DEGENERATE, UNKNOWNs present).
+=== Test 2: Independent Business Assertions on 3 Real Samples & Regression Counterexample ===
+PASS: Sample 1 verified (gross out=5737249067, gross in=5846364056, diff=109114989, fee=22038968, owner_proven=False)
+PASS: Sample 2 verified (gross out=438708394, gross in=484283042, diff=45574648, fee=33664088, owner_proven=False)
+PASS: Sample 3 verified (gross out=2246317697, gross in=2352358338, diff=106040641, fee=22771932, owner_proven=False)
+PASS: Regression counterexample verified (Token B net loss -900 rejected with reason: intermediate_deltas_incomplete_vs_flows).
+=== Test 3: Raw Cache Files Integrity ===
+PASS: All key raw cache files verified (contract_results=82, mirror_transactions=82).
+
+ALL 3 TESTS PASSED (EXIT CODE 0).

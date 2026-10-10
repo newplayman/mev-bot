@@ -1,0 +1,197 @@
+{
+  "status": "LIMITED_RAW_CONTRACT_TRANSFERS_PAYER_FEES_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "45380664a883960f3935091f4ae39bbd7aa29000",
+  "http_sha_verified": 175,
+  "raw3": [
+    {
+      "hash": "0x4d99e169698ab134cd0a5b39fa2e45173893e48ddf0a32295abd0bd9c980663c",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 5737249067,
+          "in": 5846364056
+        },
+        "0x00000000000000000000000000000000008ee1bf": {
+          "out": 0,
+          "in": 0
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 22038968,
+      "nonce": 0,
+      "contract_sha": "3b2498fb9158526c8d43b31bbafc86d2a91cc75e85714f65c4fd00b53a33de90",
+      "mirror_sha": "8f99c3317cc390a2e6a986ed866da93c5c4b78c6a45e2ba91b8584ea532e1b55"
+    },
+    {
+      "hash": "0x7c4df0e3332176d56e1aadaa08aaabbdc338dc920dfc526416a986abc8b5311a",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 438708394,
+          "in": 484283042
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        },
+        "0x000000000000000000000000000000000006f89a": {
+          "out": 0,
+          "in": 0
+        },
+        "0x00000000000000000000000000000000005aba41": {
+          "out": 0,
+          "in": 0
+        },
+        "0x00000000000000000000000000000000005c95e9": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 33664088,
+      "nonce": 0,
+      "contract_sha": "c64406a52650012a7173311ae81c769a2d3660f8a4db961b7de91addd4a35003",
+      "mirror_sha": "ad4733a77c822200655d03f37a5637bc0090fadecff4b26b0aeb93bdf128f2c7"
+    },
+    {
+      "hash": "0xb47c0102bb3a2fbf4fd1f7b3728a1f26abbc6648fe23d5c111673e437b15850e",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "contract": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "out": 2246317697,
+          "in": 2352358338
+        },
+        "0x0000000000000000000000000000000000317609": {
+          "out": 0,
+          "in": 0
+        },
+        "0x000000000000000000000000000000000079add2": {
+          "out": 0,
+          "in": 0
+        }
+      },
+      "fee": 22771932,
+      "nonce": 0,
+      "contract_sha": "12d9fd89e5480672619c40242a90c5675695eaf1001348f40ca6f6ef8372b728",
+      "mirror_sha": "d0ade59f2b34a7354a62b06e20f42d56c126ed47110944020d94bd825c8bef2d"
+    }
+  ],
+  "contract_calls_in_cached_list": [
+    {
+      "hash": "0xb880c00abef304deda42d9e8e4b34a60b950849dc6938bdb898c8e3c88f27340",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "fee": 6759700,
+      "nonce": 0,
+      "timestamp": "1791673486.058582156"
+    },
+    {
+      "hash": "0x166ac0b07fe90835d36833ff5d17fd427b9412d56e9d891bcd8cf8ca20945ad7",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "fee": 6004196,
+      "nonce": 0,
+      "timestamp": "1791673486.058581156"
+    },
+    {
+      "hash": "0xc68419ceceb136c69ef87f055c873629b266e4f67472ca7eb01c5c9f35a28230",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "fee": 5250992,
+      "nonce": 0,
+      "timestamp": "1791673486.058574156"
+    },
+    {
+      "hash": "0x5a714765bb79638f440f42e8cede993107661f362ad1da68877ac20e7f870cc4",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "fee": 5250992,
+      "nonce": 0,
+      "timestamp": "1791673486.058572156"
+    },
+    {
+      "hash": "0x4d99e169698ab134cd0a5b39fa2e45173893e48ddf0a32295abd0bd9c980663c",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "fee": 22038968,
+      "nonce": 0,
+      "timestamp": "1791673486.058569156"
+    },
+    {
+      "hash": "0x7c4df0e3332176d56e1aadaa08aaabbdc338dc920dfc526416a986abc8b5311a",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "fee": 33664088,
+      "nonce": 0,
+      "timestamp": "1791673485.998460104"
+    },
+    {
+      "hash": "0xed3bd7d7637d373a54e23ee42b81cf2f0ce4dfb46e6c214e0a1ed4f44e63eb9b",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "fee": 27737264,
+      "nonce": 0,
+      "timestamp": "1791673485.998459104"
+    },
+    {
+      "hash": "0xc3ab6c7aab57cd668326057b240cdfe0511009c541968fffd6a3e657b53bf0a3",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "fee": 21814764,
+      "nonce": 0,
+      "timestamp": "1791673485.994370104"
+    },
+    {
+      "hash": "0xb47c0102bb3a2fbf4fd1f7b3728a1f26abbc6648fe23d5c111673e437b15850e",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "SUCCESS",
+      "fee": 22771932,
+      "nonce": 0,
+      "timestamp": "1791673485.994366059"
+    },
+    {
+      "hash": "0x1eb3e438b209da226290bd675b0b55fb2a89448474de778d1e74a9246fd2d154",
+      "from": "0x00000000000000000000000000000000007ad3b1",
+      "to": "0x0000000000000000000000000000000000a66159",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "fee": 5253200,
+      "nonce": 0,
+      "timestamp": "1791673485.990981792"
+    }
+  ],
+  "call_status_counts": {
+    "CONTRACT_REVERT_EXECUTED": 5,
+    "SUCCESS": 5
+  },
+  "payer_fee_tinybar_by_status": {
+    "CONTRACT_REVERT_EXECUTED": 28519080,
+    "SUCCESS": 128027016
+  },
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "rejected": [
+    "source abandon solely due to missingproof",
+    "strict0 as total chain absence",
+    "owner/pool constants false as evidence real-world absence",
+    "WHBAR raw token units labelled tinybar without decimals proof",
+    "generic detector import"
+  ],
+  "scope": "raw contract ledger+fee payer only; whole payer failed fee coverage unknown; no third review"
+}

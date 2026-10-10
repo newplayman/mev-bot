@@ -1,0 +1,23 @@
+{
+  "status": "LIMITED_RAW_CONTRACT_TRANSFERS_PAYER_FEES_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "45380664a883960f3935091f4ae39bbd7aa29000",
+  "http_sha_verified": 175,
+  "call_status_counts": {
+    "CONTRACT_REVERT_EXECUTED": 5,
+    "SUCCESS": 5
+  },
+  "payer_fee_tinybar_by_status": {
+    "CONTRACT_REVERT_EXECUTED": 28519080,
+    "SUCCESS": 128027016
+  },
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "rejected": [
+    "source abandon solely due to missingproof",
+    "strict0 as total chain absence",
+    "owner/pool constants false as evidence real-world absence",
+    "WHBAR raw token units labelled tinybar without decimals proof",
+    "generic detector import"
+  ],
+  "scope": "raw contract ledger+fee payer only; whole payer failed fee coverage unknown; no third review"
+}

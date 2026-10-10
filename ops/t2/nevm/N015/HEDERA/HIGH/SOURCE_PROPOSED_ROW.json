@@ -1,0 +1,17 @@
+{
+  "chain": "HEDERA",
+  "strict_loop_count": 0,
+  "candidate_loop_count": 5,
+  "total_swap_tx_count": 77,
+  "bot_actor_executions": 10,
+  "bot_failed_executions": 5,
+  "window_gross_profit_hbar": "UNKNOWN",
+  "window_actor_fee_hbar": 1.565461,
+  "window_net_profit_hbar": "UNKNOWN",
+  "window_net_usd_binance": "UNKNOWN",
+  "extrapolated_24h_usd_binance": "UNKNOWN",
+  "annualized_rate": "UNKNOWN",
+  "degeneracy": "DEGENERATE",
+  "classification": "放弃（缺证退化）",
+  "basis": "严格闭环确证数=0（5笔候选因缺少owner/pool证明被驳回）；tips与payer覆盖缺证UNKNOWN，判据退化排除"
+}

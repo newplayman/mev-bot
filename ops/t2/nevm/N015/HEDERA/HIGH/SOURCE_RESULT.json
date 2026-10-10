@@ -1,0 +1,251 @@
+{
+  "chain": "HEDERA",
+  "task": "N015",
+  "evidence_mode": "frozen_offline_cache_zero_network",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HEDERA/20261010T233647Z",
+  "manifest_sha256": "f07fab4e2ab545fdfd4775a6b790ddb01b2a87c0d5bbc68eb55e2aa446bb264b",
+  "frozen_window": {
+    "start_consensus_timestamp": "1791671800.000000000",
+    "end_consensus_timestamp": "1791675400.000000000",
+    "start_utc": "2026-10-10T22:36:40.000000Z",
+    "end_utc": "2026-10-10T23:36:40.000000Z",
+    "duration_seconds": 3600,
+    "start_block_number": 100970950,
+    "end_block_number": 100972612,
+    "blocks_in_window": 1663
+  },
+  "pricing_sources": {
+    "binance_hbarusdt": {
+      "url": "https://api.binance.com/api/v3/ticker/price?symbol=HBARUSDT",
+      "price_usd": 0.09231,
+      "source_utc": "2026-10-10T23:39:41Z"
+    },
+    "hedera_onchain_exchangerate": {
+      "url": "https://mainnet-public.mirrornode.hedera.com/api/v1/network/exchangerate",
+      "current_rate_cent_equivalent": 277476,
+      "current_rate_hbar_equivalent": 30000,
+      "price_usd": 0.092492,
+      "source_timestamp": "1791673256.341965104"
+    }
+  },
+  "swap_population_facts": {
+    "v2_swap_log_count": 44,
+    "v3_swap_log_count": 63,
+    "total_swap_events": 107,
+    "total_unique_swap_transactions": 77,
+    "multi_swap_transaction_count": 13,
+    "loose_candidate_cycle_count": 5,
+    "strict_arbitrage_cycle_count": 0,
+    "rejected_swap_transaction_count": 77
+  },
+  "bot_actor_scope_facts": {
+    "actor_contract_id": "0.0.10903897",
+    "actor_evm_address": "0x0000000000000000000000000000000000a66159",
+    "payer_account_id": "0.0.8049585",
+    "payer_evm_address": "0x00000000000000000000000000000000007ad3b1",
+    "owner_proven": false,
+    "owner_proof_note": "UNKNOWN: Contract bytecode admin_key or caller authorization proof not in frozen cache",
+    "total_contract_executions_in_window": 10,
+    "successful_executions": 5,
+    "failed_executions": 5,
+    "successful_fee_tinybar": 128027016,
+    "failed_fee_tinybar": 28519080,
+    "total_actor_fee_tinybar": 156546096,
+    "payer_full_failure_coverage": "UNKNOWN (frozen cache only contains calls to 0.0.10903897, not full account transactions for payer)"
+  },
+  "financial_summary": {
+    "base_asset": "WHBAR (0.0.1456986)",
+    "whbar_decimals": "UNKNOWN (frozen cache lacks token probe /api/v1/tokens/0.0.1456986)",
+    "candidate_gross_whbar_raw": 377235294,
+    "successful_fee_tinybar": 128027016,
+    "failed_fee_tinybar": 28519080,
+    "tips": "UNKNOWN",
+    "tips_note": "UNKNOWN: Offline cache cannot rule out validator direct transfers or sideband bribes without full network consensus proofs",
+    "net_profit_hbar": "UNKNOWN",
+    "net_profit_note": "无法折算，原因是：合约to与付款人owner未证、pool归属未证、payer失败覆盖与tips缺证，禁止在证据断裂时强行轧差",
+    "gross_profit_usd_binance": "UNKNOWN",
+    "net_profit_usd_binance": "UNKNOWN",
+    "projected_24h_net_usd_binance": "UNKNOWN",
+    "annualized_rate": "UNKNOWN",
+    "annualized_rate_note": "无法折算，原因是：无跨天覆盖公式且底层套利事实未闭环确证"
+  },
+  "degeneracy_status": "DEGENERATE",
+  "classification": "放弃（缺证退化）",
+  "recommendation": "放弃（严格闭环套利确证数=0，判据状态=DEGENERATE；合约to与签名者共同owner未证、Swap topic缺少pool归属证明、tips与payer全量失败覆盖缺证UNKNOWN）",
+  "samples": [
+    {
+      "hash": "0x4d99e169698ab134cd0a5b39fa2e45173893e48ddf0a32295abd0bd9c980663c",
+      "transaction_hash": "0x4d99e169698ab134cd0a5b39fa2e45173893e48ddf0a32295abd0bd9c980663c",
+      "owner": "0x0000000000000000000000000000000000a66159",
+      "sender_eoa": "0x00000000000000000000000000000000007ad3b1",
+      "success": true,
+      "owner_proven": false,
+      "pools_attributed": false,
+      "dex_pools": [
+        "0x26449fafd6872c2f9a0e72dd16c8b40f21f3a40d",
+        "0xefef79b7e216c376a97a8806eefebb7e8eeb2488",
+        "0x08e3fed68b381efe10d065003faa1147d4b986bb"
+      ],
+      "asset_flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "outgoing": 5737249067,
+          "incoming": 5846364056
+        }
+      },
+      "intermediate_deltas": {},
+      "transaction_id": "0.0.8049585-1791673476-372850881",
+      "consensus_timestamp": "1791673486.058569156",
+      "explorer_url": "https://hashscan.io/mainnet/transaction/1791673486.058569156",
+      "hop_count": 3,
+      "cycle_token": "0x0000000000000000000000000000000000163b5a",
+      "token_symbol": "WHBAR (0.0.1456986)",
+      "whbar_decimals_proof": "UNKNOWN (no token metadata probe in frozen cache)",
+      "gross_outgoing_tinybar": 5737249067,
+      "gross_incoming_tinybar": 5846364056,
+      "gross_profit_tinybar": 109114989,
+      "charged_tx_fee_tinybar": 22038968,
+      "gas_used": 239554,
+      "node_account": "0.0.36",
+      "nonce": 0,
+      "scheduled": false,
+      "parent_consensus_timestamp": null,
+      "intermediate_token_deltas": {},
+      "contract_result_sha256": "3b2498fb9158526c8d43b31bbafc86d2a91cc75e85714f65c4fd00b53a33de90",
+      "mirror_tx_sha256": "8f99c3317cc390a2e6a986ed866da93c5c4b78c6a45e2ba91b8584ea532e1b55"
+    },
+    {
+      "hash": "0x7c4df0e3332176d56e1aadaa08aaabbdc338dc920dfc526416a986abc8b5311a",
+      "transaction_hash": "0x7c4df0e3332176d56e1aadaa08aaabbdc338dc920dfc526416a986abc8b5311a",
+      "owner": "0x0000000000000000000000000000000000a66159",
+      "sender_eoa": "0x00000000000000000000000000000000007ad3b1",
+      "success": true,
+      "owner_proven": false,
+      "pools_attributed": false,
+      "dex_pools": [
+        "0x08e3fed68b381efe10d065003faa1147d4b986bb",
+        "0x6b21bbb4a791119cdfff53329ec1b50c4bdfc99f",
+        "0xf5c86323bbdc432b0f62de351b3e5ea53f241b7b",
+        "0xd6fc182d5a2a6050d2a955a924b5985ce41d0b3d",
+        "0x3094e1a63063de318a8f963c9cc315d29ab13865"
+      ],
+      "asset_flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "outgoing": 438708394,
+          "incoming": 484283042
+        }
+      },
+      "intermediate_deltas": {},
+      "transaction_id": "0.0.8049585-1791673477-934442243",
+      "consensus_timestamp": "1791673485.998460104",
+      "explorer_url": "https://hashscan.io/mainnet/transaction/1791673485.998460104",
+      "hop_count": 5,
+      "cycle_token": "0x0000000000000000000000000000000000163b5a",
+      "token_symbol": "WHBAR (0.0.1456986)",
+      "whbar_decimals_proof": "UNKNOWN (no token metadata probe in frozen cache)",
+      "gross_outgoing_tinybar": 438708394,
+      "gross_incoming_tinybar": 484283042,
+      "gross_profit_tinybar": 45574648,
+      "charged_tx_fee_tinybar": 33664088,
+      "gas_used": 365914,
+      "node_account": "0.0.36",
+      "nonce": 0,
+      "scheduled": false,
+      "parent_consensus_timestamp": null,
+      "intermediate_token_deltas": {},
+      "contract_result_sha256": "c64406a52650012a7173311ae81c769a2d3660f8a4db961b7de91addd4a35003",
+      "mirror_tx_sha256": "ad4733a77c822200655d03f37a5637bc0090fadecff4b26b0aeb93bdf128f2c7"
+    },
+    {
+      "hash": "0xb47c0102bb3a2fbf4fd1f7b3728a1f26abbc6648fe23d5c111673e437b15850e",
+      "transaction_hash": "0xb47c0102bb3a2fbf4fd1f7b3728a1f26abbc6648fe23d5c111673e437b15850e",
+      "owner": "0x0000000000000000000000000000000000a66159",
+      "sender_eoa": "0x00000000000000000000000000000000007ad3b1",
+      "success": true,
+      "owner_proven": false,
+      "pools_attributed": false,
+      "dex_pools": [
+        "0x08e3fed68b381efe10d065003faa1147d4b986bb",
+        "0xa45c601b6bec4dccf0f5a0e4dfc6bd6b8eb79a01",
+        "0xabd8199debdd3e67d1dfb51fcfeaa058c53b312a"
+      ],
+      "asset_flows": {
+        "0x0000000000000000000000000000000000163b5a": {
+          "outgoing": 2246317697,
+          "incoming": 2352358338
+        }
+      },
+      "intermediate_deltas": {},
+      "transaction_id": "0.0.8049585-1791673477-925361507",
+      "consensus_timestamp": "1791673485.994366059",
+      "explorer_url": "https://hashscan.io/mainnet/transaction/1791673485.994366059",
+      "hop_count": 3,
+      "cycle_token": "0x0000000000000000000000000000000000163b5a",
+      "token_symbol": "WHBAR (0.0.1456986)",
+      "whbar_decimals_proof": "UNKNOWN (no token metadata probe in frozen cache)",
+      "gross_outgoing_tinybar": 2246317697,
+      "gross_incoming_tinybar": 2352358338,
+      "gross_profit_tinybar": 106040641,
+      "charged_tx_fee_tinybar": 22771932,
+      "gas_used": 247521,
+      "node_account": "0.0.25",
+      "nonce": 0,
+      "scheduled": false,
+      "parent_consensus_timestamp": null,
+      "intermediate_token_deltas": {},
+      "contract_result_sha256": "12d9fd89e5480672619c40242a90c5675695eaf1001348f40ca6f6ef8372b728",
+      "mirror_tx_sha256": "d0ade59f2b34a7354a62b06e20f42d56c126ed47110944020d94bd825c8bef2d"
+    }
+  ],
+  "failed_actor_transactions": [
+    {
+      "hash": "0xb880c00abef304deda42d9e8e4b34a60b950849dc6938bdb898c8e3c88f27340",
+      "transaction_id": "0.0.8049585-1791673476-780876919",
+      "timestamp": "1791673486.058582156",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "error_message": "0x994fecf500000000000000000000000000000000000000000000000000000000180b7afc000000000000000000000000000000000000000000000000000000001c5fe7dc",
+      "charged_tx_fee_tinybar": 6759700,
+      "gas_used": 73475
+    },
+    {
+      "hash": "0x166ac0b07fe90835d36833ff5d17fd427b9412d56e9d891bcd8cf8ca20945ad7",
+      "transaction_id": "0.0.8049585-1791673476-848106945",
+      "timestamp": "1791673486.058581156",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "error_message": "0x994fecf500000000000000000000000000000000000000000000000000000000449510df0000000000000000000000000000000000000000000000000000000049653953",
+      "charged_tx_fee_tinybar": 6004196,
+      "gas_used": 65263
+    },
+    {
+      "hash": "0xc68419ceceb136c69ef87f055c873629b266e4f67472ca7eb01c5c9f35a28230",
+      "transaction_id": "0.0.8049585-1791673476-790032101",
+      "timestamp": "1791673486.058574156",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "error_message": "0x994fecf50000000000000000000000000000000000000000000000000000000048cc4755000000000000000000000000000000000000000000000000000000004d84e7dc",
+      "charged_tx_fee_tinybar": 5250992,
+      "gas_used": 57076
+    },
+    {
+      "hash": "0x5a714765bb79638f440f42e8cede993107661f362ad1da68877ac20e7f870cc4",
+      "transaction_id": "0.0.8049585-1791673476-678165471",
+      "timestamp": "1791673486.058572156",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "error_message": "0x994fecf50000000000000000000000000000000000000000000000000000000081cdd00c00000000000000000000000000000000000000000000000000000000891548f8",
+      "charged_tx_fee_tinybar": 5250992,
+      "gas_used": 57076
+    },
+    {
+      "hash": "0x1eb3e438b209da226290bd675b0b55fb2a89448474de778d1e74a9246fd2d154",
+      "transaction_id": "0.0.8049585-1791673477-921094191",
+      "timestamp": "1791673485.990981792",
+      "result": "CONTRACT_REVERT_EXECUTED",
+      "error_message": "0x994fecf50000000000000000000000000000000000000000000000000000000240744e3400000000000000000000000000000000000000000000000000000002767eb963",
+      "charged_tx_fee_tinybar": 5253200,
+      "gas_used": 57100
+    }
+  ],
+  "synthetic_control": {
+    "positive_control_passed": true,
+    "negative_control_passed_count": 8,
+    "inventory_loss_regression_passed": true
+  }
+}

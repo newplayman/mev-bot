@@ -81,3 +81,5 @@
 | 2026-10-10T23:53:03.998519+00:00 | NEVM T058 | [DONE] Mina25raw/60commands有限接受，费用及全链经济UNKNOWN；ICONmedium实派，当前5执行器 | REPORT-T058.md |
 
 | 2026-10-10T23:55:11.636961+00:00 | NEVM T059 | [DONE] Radix两轮manifest/fee有限接受，全链经济UNKNOWN；Aeternity medium实派，当前5执行器 | REPORT-T059.md |
+
+| 2026-10-10T23:59:21.199186+00:00 | NEVM T060 | [DONE] Hedera两轮raw资产流/payer费有限接受，全链经济UNKNOWN；Vite medium实派，当前5执行器 | REPORT-T060.md |
