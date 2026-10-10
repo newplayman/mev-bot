@@ -1,0 +1,31 @@
+[
+  {
+    "task": "R045b-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b-high",
+    "base_commit": "915a98772150389fa0490f635a89ae3f7939410d",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T21:08:47.163335+00:00",
+    "deadline_utc": "2026-10-10T21:53:47.163335+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b-high/ops/t2/liq/T001/R045b-HIGH-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045b-high",
+    "alias": "rh_drpc",
+    "worker_pid": 86537,
+    "wrapper_pid": 86536,
+    "independent_guard_pid": 86538
+  },
+  {
+    "task": "R045c-high-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045c-high",
+    "base_commit": "18f14115f165e39231b4d88753f09f074a042d9f",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T21:08:47.163335+00:00",
+    "deadline_utc": "2026-10-10T21:41:26.911711+00:00",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045c-high/ops/t2/liq/T001/R045c-HIGH-SMALL-REPAIR-SPEC.md",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045c-high-small-repair",
+    "alias": "rh_blxr",
+    "small_repair_count": 1,
+    "worker_pid": 86549,
+    "wrapper_pid": 86548,
+    "independent_guard_pid": 86550
+  }
+]

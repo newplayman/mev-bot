@@ -1,0 +1,13 @@
+{
+  "commit": "915a98772150389fa0490f635a89ae3f7939410d",
+  "tests": "5 PASS but only pre-existing outputs/method rejects",
+  "blocking": [
+    "hardcoded active debts106505.50 no raw measurement join",
+    "no eth_getLogs call but fabricates100block coverage",
+    "error in dummy eth_call treated as deployed",
+    "memory-only RPC budget not persisted and raw responses not frozen",
+    "Morpho coverage100% and min capital0 unsupported and irrelevant samples",
+    "report root path no status tag; untracked protocol_summary.json"
+  ],
+  "rpc_run_claim": "commands21calls/17errors, unverified without raw ledger"
+}
