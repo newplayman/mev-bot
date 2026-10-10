@@ -1,0 +1,228 @@
+{
+  "source_commit": "651a7e62da29ecf8d7475b91a8aba59d136a8aa2",
+  "root_tests": "8 passed in0.28s",
+  "root_full_replay_counts_match": true,
+  "real_denominators": {
+    "two_leg_accounting": {
+      "total_decision_rows": 43402,
+      "empty_signal_rows": 18526,
+      "valid_signal_rows": 24876,
+      "total_signals": 150933,
+      "actionable_orders_count": 269,
+      "gate_outcome_breakdown": {
+        "PAIR_PERSISTENCE_LOW": 32054,
+        "MISSING_ETH_PRICE": 224,
+        "signals_skipped_hooked": 38499,
+        "window_missing": 9416,
+        "below_min_net_profit": 62122,
+        "order": 270,
+        "order_suppressed_best1": 82,
+        "DEDUP_UNCHANGED_STATE": 88,
+        "PARTIAL_GRID": 8153,
+        "NO_FEASIBLE_SIZE_FOUND:LEG1_STATE_RANGE_INCOMPLETE": 25
+      },
+      "signal_level_confirmed_matches": 147,
+      "signal_level_match_rate": 0.001,
+      "unique_row_confirmed_matches": 146,
+      "unique_row_match_rate": 0.0059,
+      "actionable_orders_matched": 8,
+      "direction_unknown_matches": 1959,
+      "unknown_tail_count": 0,
+      "no_candidate_match_count": 148827
+    },
+    "tri_accounting": {
+      "total_rows": 83367,
+      "state_complete_true": 49069,
+      "state_complete_false": 34298,
+      "engine_state_incomplete_reported": 34308,
+      "discrepancy_explanation": "10 records truncated due to per-block budget/rate-limit before write (verified in metrics.json tri.records_truncated=10)",
+      "confirmed_matches": 6,
+      "match_rate": 0.0001,
+      "direction_unknown_matches": 0,
+      "unknown_tail_count": 0,
+      "no_candidate_match_count": 83361
+    },
+    "latency_summary": {
+      "n_unique_decision_rows": 126769,
+      "min_ms": 0.202,
+      "median_ms": 8.197,
+      "p95_ms": 1223.383,
+      "max_ms": 12404.862
+    }
+  },
+  "root_raw_cases": [
+    {
+      "case": {
+        "venue": "uniswap_v3",
+        "block": 85297598,
+        "block_hash": "0xf6fac766abb361da981b0968cd0d45d54800af6daac8a100143458a608c47705",
+        "tx_hash": "0x30bc4ae5e60799f26d040cb54e67bbb9963375d3f66220c09cd9eb6993c90c55",
+        "tx_index": 11,
+        "log_index": 33,
+        "pool": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+        "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "token1": "0x6365fd27ddefc42f50895994b67b04fab5f08d5e",
+        "raw_delta0": -35500039080543,
+        "raw_delta1": 1987636592951822385152,
+        "derived_zero_for_one": false,
+        "source_line": 2553
+      },
+      "raw": {
+        "address": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+        "topics": [
+          "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+          "0x000000000000000000000000caf681a66d020601342297493863e78c959e5cb2",
+          "0x000000000000000000000000caf681a66d020601342297493863e78c959e5cb2"
+        ],
+        "data": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffdfb680c7f5a100000000000000000000000000000000000000000000006bbfffb656f51000000000000000000000000000000000000000001d15256f817b145d580dd71e378c0000000000000000000000000000000000000000000007cbf9d9985f0629c56e000000000000000000000000000000000000000000000000000000000002b88b",
+        "blockNumber": "0x51589be",
+        "transactionHash": "0x30bc4ae5e60799f26d040cb54e67bbb9963375d3f66220c09cd9eb6993c90c55",
+        "transactionIndex": "0xb",
+        "blockHash": "0xf6fac766abb361da981b0968cd0d45d54800af6daac8a100143458a608c47705",
+        "blockTimestamp": "0x6acaa76c",
+        "logIndex": "0x21",
+        "removed": false
+      },
+      "root_delta_direction_match": true
+    },
+    {
+      "case": {
+        "venue": "uniswap_v3",
+        "block": 85297598,
+        "block_hash": "0xf6fac766abb361da981b0968cd0d45d54800af6daac8a100143458a608c47705",
+        "tx_hash": "0x2294daff532615a79b1fa1a74026cd708a71578ffbbc689bc333606b10ea7201",
+        "tx_index": 13,
+        "log_index": 44,
+        "pool": "0x4ef94cd1ab45ebbb50f9e73cd6e45c5027caa3f7",
+        "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "token1": "0x57c0e45cb534413d1c20a4240955d6bb250bb4f1",
+        "raw_delta0": -29355820877880,
+        "raw_delta1": 356630737387897152,
+        "derived_zero_for_one": false,
+        "source_line": 2553
+      },
+      "raw": {
+        "address": "0x4ef94cd1ab45ebbb50f9e73cd6e45c5027caa3f7",
+        "topics": [
+          "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+          "0x000000000000000000000000caf681a66d020601342297493863e78c959e5cb2",
+          "0x000000000000000000000000caf681a66d020601342297493863e78c959e5cb2"
+        ],
+        "data": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffe54d10b977c800000000000000000000000000000000000000000000000004f301c421fdc140000000000000000000000000000000000000006dab056a1b389ef6579ec18dfc000000000000000000000000000000000000000000000092bd1882bf286d188f0000000000000000000000000000000000000000000000000000000000016f01",
+        "blockNumber": "0x51589be",
+        "transactionHash": "0x2294daff532615a79b1fa1a74026cd708a71578ffbbc689bc333606b10ea7201",
+        "transactionIndex": "0xd",
+        "blockHash": "0xf6fac766abb361da981b0968cd0d45d54800af6daac8a100143458a608c47705",
+        "blockTimestamp": "0x6acaa76c",
+        "logIndex": "0x2c",
+        "removed": false
+      },
+      "root_delta_direction_match": true
+    },
+    {
+      "case": {
+        "venue": "uniswap_v3",
+        "block": 85297599,
+        "block_hash": "0xc50f10bf0d3319636b035a7360e93e54c8f2640ce0a7542056c2b9105a8f7e6f",
+        "tx_hash": "0xd9bd68984949e28bc59a1ce8d6267c280b028d85852413d1eb3a723a6681fbee",
+        "tx_index": 3,
+        "log_index": 23,
+        "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "raw_delta0": 122036155200414398,
+        "raw_delta1": -305795467,
+        "derived_zero_for_one": true,
+        "source_line": 2553
+      },
+      "raw": {
+        "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "topics": [
+          "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+          "0x0000000000000000000000000005ea38eb0a69d1253508ebdbdb9ea8cb26b5ef",
+          "0x0000000000000000000000000da5899dbb36bd741885d4228f04cd9c6304fc56"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000001b18f3c9079a2beffffffffffffffffffffffffffffffffffffffffffffffffffffffffedc5ee750000000000000000000000000000000000000000000347deedea56a0699b3b1f0000000000000000000000000000000000000000000000002ff2b6012b267fc5fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffcfa58",
+        "blockNumber": "0x51589bf",
+        "transactionHash": "0xd9bd68984949e28bc59a1ce8d6267c280b028d85852413d1eb3a723a6681fbee",
+        "transactionIndex": "0x3",
+        "blockHash": "0xc50f10bf0d3319636b035a7360e93e54c8f2640ce0a7542056c2b9105a8f7e6f",
+        "blockTimestamp": "0x6acaa76c",
+        "logIndex": "0x17",
+        "removed": false
+      },
+      "root_delta_direction_match": true
+    }
+  ],
+  "accepted": [
+    "input hashes and exact counts",
+    "decision schema/denominators",
+    "V3 raw sample delta/direction",
+    "deduped input decision-row latency"
+  ],
+  "not_accepted": [
+    "synthetic overwritten committed report",
+    "direction match34/153 and 8/269 not verified",
+    "generic conflict quarantine only tracks ids does not remove swaps",
+    "missing mapping zfo still available to matcher",
+    "two-leg tokenBase fallback guessed",
+    "same-pool repeats treated same direction confirmed",
+    "tails based max observed log do not prove empty block coverage",
+    "native/pricing/FP/FN/reachable profit"
+  ],
+  "policy": "tier1 22:12Z two rounds PARTIAL_ACCEPT, no third review",
+  "fill_accounting": {
+    "request_count": 36,
+    "collection": {
+      "status": "COLLECTED",
+      "attempted": 36,
+      "expected_total": 52545,
+      "retry_count": 0
+    },
+    "state": {
+      "total_elements_emitted": 52545,
+      "total_batch_elements": 52545,
+      "hard_stop_latched": false,
+      "max_total_elements": 100000,
+      "upstream_identity": "ALCHEMY_RH"
+    },
+    "tail_ranges": [
+      {
+        "from": 85367595,
+        "to": 85367604,
+        "log_count": 454,
+        "unfiltered": true
+      },
+      {
+        "from": 85367605,
+        "to": 85367612,
+        "log_count": 127,
+        "unfiltered": true
+      }
+    ],
+    "receipt_count": 34,
+    "receipt_success_count": 34,
+    "competitor_gas_total_native_wei": 205558347304000,
+    "senders_count": 26,
+    "profit_status": "UNKNOWN_missing_native_trace_same_block_prices_and_causality",
+    "raw_sha256": "8cca982a2cac0136fd27a596dd5a3c28482e3cec296fd8e7cfec07ae2c244a40",
+    "archive_sha256": "d28cec13700cec9f2b1e5e842520261d346fd669dc05f9ce778e4355605b3f48"
+  },
+  "source_sha256": {
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/full-replay/summary.json": "812dbc73b5a59856d22b26a0abd31929e7102dadef454fe0d663bb170a86347f",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/root-three-raw-cases.json": "f246d9d7e2cfed06f5e60cf6fefa8dc8c0ab1e076e382aa0dd4143a9e393cf72",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/root-approved-fill-plan.json": "e29eb6648d6802a132803caa0530c378bf821b487886389acf9031dd668b1a78",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/root-fill-accounting.json": "928417d4b2338e644ce41acc4c97bc39bd1d2e64b009ab716d124601c0170dce",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/partial-reviewed/two_leg_decisions.jsonl": "32d552ea728e2d046a0035f1cd67ed804371c918b9a9404a6f12b010d5eea43c",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/B-formal-posthoc-high-root-review/partial-reviewed/tri_decisions.jsonl": "82256aa55010ed905cc847115c2e87922cb490d6f4a72ebdfe076df808a467c4"
+  },
+  "counts_only_accepted": {
+    "latency_summary": {
+      "n_unique_decision_rows": 126769,
+      "min_ms": 0.202,
+      "median_ms": 8.197,
+      "p95_ms": 1223.383,
+      "max_ms": 12404.862
+    }
+  }
+}
