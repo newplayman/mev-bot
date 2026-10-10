@@ -1,0 +1,13 @@
+[ESCALATE] G024 e1db0cfb 第二最终审：诊断可信、真实循环普查未完成，交一级部分接受裁决
+- high远端断连无新交付属于执行失败，未计独立审；随后v2 luna medium1464/1473于21:32:26Z交付e1db0cfb，WT干净。
+- 11 tests PASS；12输入SHA+6输出SHA PASS；独立raw重放三链summary完全相同，6笔真实raw block/gas/fee抽测PASS。
+- 证据外置gen/g024/parent-review2/evidence.json、replayed/；旧原件未改，本档RPC=0。
+- Arb575→300、Uni27→27、Ink303→300，receipt均join；余额盈余候选50/0/93降为未证路线。
+- 所有627样本UNKNOWN_ROUTE_AND_POOL_IDENTITY，验证闭环样本数0仅表示没有证实，不代表真实循环0或全链无机会。
+- 闭环需官方部署/ABI/池资产/有序方向；执行器未验证，未完成原规格识别真实首尾闭合。
+- 历史请求次数/分页ledger缺失，Arb实际timestamp边界UNKNOWN，失败交易费用覆盖不全；不能接受完整采集/预算或全市场利润结论。
+- 修正两处旧报告假block/gas，from/to样本笔数Top1分开；参考USD不作可达净利，不按300笔年化。
+- 三链LOW_COST_STANDBY仅有界诊断初档；net/infra覆盖比UNKNOWN。Arb gasUsedForL1非独立fee；链费用规则尚未完全核实。
+- 建议一级部分接受627笔可重放receipt诊断及修正文档，余闭环/成本UNKNOWN；若同意再显式导入任务文件。
+- 本轮不导入G024交付、不派第三轮、不升级sol；最终分歧交一级。G024B是另获用户授权下一批，不是第三轮。
+- 当前G02297565、G024B3988、G025b高档4656三进程仍在跑，均独立shell守护；派完结束本轮不模型轮询。
