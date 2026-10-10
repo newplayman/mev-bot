@@ -1,0 +1,11 @@
+[DONE] T073 F收尾退出，补I批维持三执行器
+- 时间2026-10-10T22:53:47Z；F已退出待其通知验收，G/H运行；派新I(Moonbeam/Moonriver/Metis)，先旧范围去重不重复已测窗口。
+- 独立wt-gen-g024i-evm-cycles / gen/g024i-evm-cycles，基线7892c4e5；60min截止23:53:18Z。
+- wrapper27295/PTY68522，overall guardian27397/PTY13166；每model worker有独立PID守护。
+- v2每档一次，实际quota429才自动下一档至luna medium；模型PID/失败证据记录launch/dispatch，不跳档或自用sol。
+- 新数据绝对外置gen/g024i；免费只读4500/链1500、链1rps/总3rps，无Alchemy/feed/key/交易/节点。
+- 每链≤50候选/20fullBlock，候选实际to匹配状态receipt含所有value，missing/failurescope未知不得充0。
+- 公共module只诊断，不自实现闭合或开M第三审，实际净利/全窗费用未知则证据待齐不强G015定档。
+- 三级自己直接执行不再转派，不模型等待quota或持续监督；日志输出限制只本题必要字段。
+- 实际ps G26513/H26514/I27295三个wrapper运行，守护齐；其他退出任务各自待验。
+- 状态板已更新；D T071部分收口不重复验收，本轮派完结束。
