@@ -1,0 +1,62 @@
+{
+  "delivery": "c56bef4f",
+  "root_tests": "9 tests OK",
+  "spoofed_manager_truncated_ABI_unknown_hook_verified_count": 1,
+  "spoof_case": {
+    "status": "0x1",
+    "from": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "to": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "blockNumber": "0x10",
+    "transactionIndex": "0x1",
+    "gasUsed": "0x5208",
+    "effectiveGasPrice": "0x1",
+    "logs": [
+      {
+        "address": "0xcccccccccccccccccccccccccccccccccccccccc",
+        "topics": [
+          "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+          "0x3333333333333333333333333333333333333333333333333333333333333333"
+        ],
+        "data": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9c00000000000000000000000000000000000000000000000000000000000003e8",
+        "logIndex": "0x1"
+      },
+      {
+        "address": "0xcccccccccccccccccccccccccccccccccccccccc",
+        "topics": [
+          "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+          "0x4444444444444444444444444444444444444444444444444444444444444444"
+        ],
+        "data": "0x0000000000000000000000000000000000000000000000000000000000000064fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc4a",
+        "logIndex": "0x2"
+      }
+    ]
+  },
+  "zero_sample_discontinuous_verdict": [
+    "\u653e\u5f03\uff08\u9000\u5316\u5f85\u5ba1\uff09",
+    "\u6837\u672c\u91cf\u4e0d\u8db3\u6216\u9000\u5316 (n=0)\u3002",
+    true
+  ],
+  "decision": "FAIL: untrusted/malformed V4 and missing hook admitted, unproven static fee including V2 zero, incomplete coverage, zero-sample ABANDON",
+  "reported_v2_zero_fee_sample": {
+    "tx": "0x1745084c41efedfe81d602097dc8c4310e2d7bcd58432d49e337f1c05175d59b",
+    "pool1": "0x0a7e371fb2b3232cd0742c0cc6fd31042b46ad8f",
+    "metadata": [
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be",
+      "other_v2_factory_0xc802a440",
+      0,
+      "",
+      "0xc802a440559cee8a66e2023403d34be9084a720e"
+    ],
+    "reported_fee": 0
+  },
+  "loader_schema_audit": {
+    "key_forms": {
+      "eth_getBlockReceipts": 3104
+    },
+    "all_block_receipt_txs": 39801,
+    "all_receipt_blocks": 3104,
+    "worker_reported_receipts": 40183,
+    "worker_reported_blocks": 1741
+  }
+}
