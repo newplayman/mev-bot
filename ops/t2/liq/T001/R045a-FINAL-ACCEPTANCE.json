@@ -1,0 +1,72 @@
+{
+  "tests": "17 passed in 0.03s",
+  "commit": "5c571745f2e2f760a0e8fc76c9ef9e3a52c1cadf",
+  "replay_exact_equal": true,
+  "old_report_byte_identical": true,
+  "raw": 111596,
+  "unique": 76022,
+  "blocks": 32207,
+  "summary": {
+    "valid_receipts_analyzed": 23480,
+    "multi_tx_candidate_count": 1,
+    "multi_tx_confirmed_sandwich_jit_count": 0,
+    "single_tx_atomic_event_count": 16,
+    "atomic_full_burn_count": 16,
+    "atomic_partial_burn_count": 0,
+    "atomic_full_burn_ratio": 1.0,
+    "atomic_burn_ratio_status": "VALID",
+    "v4_atomic_count": 15,
+    "v3_atomic_count": 1,
+    "unique_callers_count": 9,
+    "unique_position_owners_count": 10,
+    "unique_operator_contracts_count": 9,
+    "top1_caller": "0xc59623bd21f4d9b933bfc444434a8205c6032d56",
+    "top1_caller_count": 6,
+    "top1_caller_share": 0.375,
+    "top1_position_owner": "0x24b39fa46932881206755447e449799ff7ffd2e6",
+    "top1_position_owner_count": 6,
+    "top1_position_owner_share": 0.375,
+    "is_degenerate": false,
+    "tier_decision": "LOW_COST_STANDBY",
+    "accounting_flags": {
+      "lp_fee_profit": "UNKNOWN (Lacking pool pre-state tick feeGrowthInside)",
+      "native_eth_flow": "UNKNOWN (Lacking internal execution trace)",
+      "native_usd_price": "UNKNOWN (No historical block oracle price in offline corpus)",
+      "executed_research_incremental_cost": "$0.00 (Zero paid service, offline corpus & free public RPC)",
+      "production_infrastructure_cost": "UNKNOWN (Requires dedicated low-latency private node benchmark)"
+    },
+    "predicates": {
+      "has_sandwich_jit": false,
+      "has_atomic_events": true,
+      "has_confirmed_positive_net": false,
+      "is_degenerate": false,
+      "top1_owner_share_pct": 37.5
+    }
+  },
+  "samples": [
+    {
+      "tx": "0x7187ba1f1b683cae8e0779dbef4410eb0e6334a298dcfa89aa01fb604eaaf8fa",
+      "block": 79902792,
+      "idx": 3,
+      "gas_wei": 6206096100000
+    },
+    {
+      "tx": "0xdf70db09b6836c3b94a42b06bea7480b401cfccb4b40e3cd927f0f8f9f08851c",
+      "block": 79919692,
+      "idx": 3,
+      "gas_wei": 6487037148000
+    },
+    {
+      "tx": "0x436bfda6ab509588cb89361444f15bbd8d8b3da32a86de8e12a67b4eeaa83811",
+      "block": 79874192,
+      "idx": 1,
+      "gas_wei": 6846451128000
+    }
+  ],
+  "sha256": {
+    "jit_analysis.json": "2c291c3dd3967d8f42c0655a5bc91d5d20d0589f6021c92f138bdd41fd531e6f",
+    "jit_atomic_events.csv": "1f1e7b5aaa02d64278338b384ae68d96a5a155f9edebeb8c965b92067370da83",
+    "manifest.json": "6afc132472867452d10ede877db9d80515c49e7baf890e30dd6255ad9a4b0bab"
+  },
+  "scope": "Frozen corpus pattern evidence only; fee/native/net USD/production cost UNKNOWN; no chain-wide absence or low-competition proof."
+}

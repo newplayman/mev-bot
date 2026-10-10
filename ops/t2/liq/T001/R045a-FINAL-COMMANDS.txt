@@ -1,0 +1,81 @@
+# R045a Verification & Execution Commands and Actual Outputs (High Small Repair)
+
+# 1. Run Unit Tests Suite (17 Passed: ABI Strict Decoding, Corrupt Negative Tests, Dynamic Reporting, Multi-Tx Amount Matching & Policy Tests)
+$ pytest tests/test_jit_analyzer.py -v
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a-high
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 17 items
+
+tests/test_jit_analyzer.py::test_abi_decoding PASSED                     [  5%]
+tests/test_jit_analyzer.py::test_negative_v4_cross_pool_burn PASSED      [ 11%]
+tests/test_jit_analyzer.py::test_negative_v3_cross_pool_burn PASSED      [ 17%]
+tests/test_jit_analyzer.py::test_negative_v4_untrusted_manager PASSED    [ 23%]
+tests/test_jit_analyzer.py::test_negative_v4_cross_position_attributes PASSED [ 29%]
+tests/test_jit_analyzer.py::test_negative_failed_receipt PASSED          [ 35%]
+tests/test_jit_analyzer.py::test_negative_out_of_order_lifecycle PASSED  [ 41%]
+tests/test_jit_analyzer.py::test_negative_v4_swap_corrupt_data_0x0 PASSED [ 47%]
+tests/test_jit_analyzer.py::test_negative_v4_swap_incomplete_topics_or_short_data PASSED [ 52%]
+tests/test_jit_analyzer.py::test_negative_v3_swap_corrupt_data_0x0 PASSED [ 58%]
+tests/test_jit_analyzer.py::test_negative_v3_mint_and_burn_missing_currency_amounts PASSED [ 64%]
+tests/test_jit_analyzer.py::test_positive_v4_atomic_same_position PASSED [ 70%]
+tests/test_jit_analyzer.py::test_positive_v3_atomic_same_position PASSED [ 76%]
+tests/test_jit_analyzer.py::test_positive_multi_tx_sandwich_and_g015_policy PASSED [ 82%]
+tests/test_jit_analyzer.py::test_actual_report_partial_burn_dynamic_sentence PASSED [ 88%]
+tests/test_jit_analyzer.py::test_actual_report_degenerate_zero_events PASSED [ 94%]
+tests/test_jit_analyzer.py::test_multi_tx_amount_mismatch_not_confirmed_full_jit PASSED [100%]
+
+============================== 17 passed in 0.03s ==============================
+
+
+# 2. Public Read-Only RPC Probe (Alias: rh_pocket, ChainId 4663, Rate <= 0.5 rps)
+$ python3 -c "import urllib.request, json, time; url='https://robinhood.api.pocket.network'; headers={'Content-Type':'application/json','User-Agent':'mev-research-rg02/1.0 (read-only)'}; r1 = json.loads(urllib.request.urlopen(urllib.request.Request(url, data=json.dumps({'jsonrpc':'2.0','id':1,'method':'eth_chainId','params':[]}).encode('utf-8'), headers=headers), timeout=15).read().decode('utf-8')); print('chainId:', int(r1['result'], 16)); time.sleep(2.0); r2 = json.loads(urllib.request.urlopen(urllib.request.Request(url, data=json.dumps({'jsonrpc':'2.0','id':2,'method':'eth_blockNumber','params':[]}).encode('utf-8'), headers=headers), timeout=15).read().decode('utf-8')); print('blockNumber:', int(r2['result'], 16))"
+chainId: 4663
+blockNumber: 85302349
+
+
+# 3. Full Corpus Analysis Execution with Isolated High Small Repair Out-Dir
+$ python3 tools/onchain_research/jit_analyzer.py \
+  --caches \
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl" \
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl" \
+  --out-dir "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data"
+
+[R045a] Loading and auditing RPC caches from 2 paths...
+  Loaded 65854 receipts from /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl (SHA: 7f4bc40952e2e5bb...)
+  Loaded 45742 receipts from /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl (SHA: 5c4882897ff3553c...)
+[R045a] Total raw receipts: 111596, Deduplicated unique txs: 76022
+[R045a] Unique blocks: 32207, Block span: 947315 (79012837 -> 79960151)
+[R045a] Analysis completed. Decision: LOW_COST_STANDBY
+[R045a] Summary predicates: {
+  "has_sandwich_jit": false,
+  "has_atomic_events": true,
+  "has_confirmed_positive_net": false,
+  "is_degenerate": false,
+  "top1_owner_share_pct": 37.5
+}
+[R045a] Wrote Manifest to /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/manifest.json
+[R045a] Wrote JSON details to /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/jit_analysis.json
+[R045a] Wrote CSV details to /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/jit_atomic_events.csv
+[R045a] Wrote Markdown report to ops/t2/liq/REPORT-R045a.md
+
+
+# 4. Verified Output Artifacts in Isolated High Small Repair Directory
+$ ls -lh "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data"
+total 88
+-rw-r--r--@ 1 bendu  staff    25K Oct 11 05:22 jit_analysis.json
+-rw-r--r--@ 1 bendu  staff   8.9K Oct 11 05:22 jit_atomic_events.csv
+-rw-r--r--@ 1 bendu  staff   3.1K Oct 11 05:22 manifest.json
+
+$ sha256sum "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data"/*
+2c291c3dd3967d8f42c0655a5bc91d5d20d0589f6021c92f138bdd41fd531e6f  /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/jit_analysis.json
+1f1e7b5aaa02d64278338b384ae68d96a5a155f9edebeb8c965b92067370da83  /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/jit_atomic_events.csv
+6afc132472867452d10ede877db9d80515c49e7baf890e30dd6255ad9a4b0bab  /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high-small-repair/data/manifest.json
+
+
+# 5. Verified Markdown Report Line Count (Strictly <= 30 lines)
+$ wc -l ops/t2/liq/REPORT-R045a.md
+13 ops/t2/liq/REPORT-R045a.md
