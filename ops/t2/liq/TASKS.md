@@ -192,3 +192,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 | R031-FEED-PROVIDER | gpt-6-luna medium | 一级明确同档第二次资金路径返修45min | liq/r031-feed-provider | 已派 | /root/r031_feed_provider；实际2026-10-09 23:08:16Z，约23:52Z截止；main进程内feed+B4+fake E2E，diff待一级审 |
 
 | R032-FINISH | gpt-6-luna medium | 一级明确资金路径30min收尾 | liq/r032-finish | 已派 | /root/r032_finish；2026-10-10 00:11:45Z实际派发，约00:41Z截止，五项接线/配置/journal/cache，diff待审再5触发 |
+
+| R033-PRESIGN | gpt-6-luna medium | 一级明确资金热路径20min | liq/r033-presign | 已派 | /root/r033_presign；实际2026-10-10 01:01:06Z，约01:20Z截止；触发前预估预签/60s刷新/零热RPC签名fake反例，diff待审 |
