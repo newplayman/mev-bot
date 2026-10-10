@@ -1,0 +1,15 @@
+{
+  "task": "R045b2",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b2",
+  "base_commit": "9e852e99dfddeb8e6558f522c3b4d7443d69e75c",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T21:33:22.618532+00:00",
+  "deadline_utc": "2026-10-10T22:18:22.618532+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045b2/ops/t2/liq/T001/R045b2-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045b2",
+  "alias": "rh_pocket preferred; rh_drpc secondary without quota bypass",
+  "authority": "INBOX R045b 21:35Z: new b2 starts flash-high",
+  "worker_pid": 4427,
+  "wrapper_pid": 4426,
+  "independent_guard_pid": 4428
+}

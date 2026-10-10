@@ -1,0 +1,11 @@
+[DONE] R045b桌面结论已合；R045b2链上补测已派发。
+- 最新一级21:35Z裁决：越界核查无泄露，记录在案；搜索排除rpc_raw/、secrets/、*.env。
+- 031316d1仅官方四地址桌面结论；根11单测OK，按该commit精确导入本线9e852e99，扫描覆盖0，不宣称链上普查。
+- B2新任务按一级指定flash-high起步，45min；不是沿用旧B的luna档位。
+- 先chainId与冻结head，再四地址getCode；ABI运行时keccak topic+单测，未知ABI不猜清算签名。
+- R004免费公共RPC按区间上限切片；7d扫不完先24h，逐地址实际成功union/gap与覆盖率记录。
+- 预算≤0.5rps/endpoint、本任务≤1500元素、timeout15s；429/额度锁存停，不用key3/Ohio/真钱。
+- 单笔净收益/gas/最小资金缺证UNKNOWN；Morpho vault与违约claim语义分列，不重复Morpho结果。
+- 执行器PID4427，独立守护PID4428；截止2026-10-10T22:18:22.618532+00:00。
+- spec/dispatch：T001/R045b2-*；交付REPORT-R045B2.md≤30行、原始证据/ledger/测试/commands/SHA。
+- R044优先不变；派完结束本轮，等待守护通知验收。
