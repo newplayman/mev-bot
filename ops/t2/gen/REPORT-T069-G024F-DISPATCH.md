@@ -1,0 +1,13 @@
+[DONE] T069 补位F批免费三链普查已派
+- 时间2026-10-10T22:40:07Z；P22744已退出待其独立验收；D21635/E-high23953照旧。
+- 自拟F：BSC/Polygon/Avalanche C-Chain，只补尚未统一公共闭环口径的DEX循环，与旧清算普查分开对账。
+- WT wt-gen-g024f-evm-cycles，branch gen/g024f-evm-cycles，基线68c223aa；wrapper24247，PTY95419。
+- overall guardian24609，PTY45466；每档模型worker也挂独立shell guardian，PID全录launch/dispatch。
+- v2 medium24264/high24316各实quota429 exit3，证据medium.log/high.log；下一luna medium真实PID见launch。
+- 开始22:39:35Z，截止23:39:35Z；60min只读免费，无Alchemy/feed/secret/交易/节点。
+- 每链最多50候选receipt、最多20确定性fullBlock；每批4500/链1500请求，链1rps/总3rps不变。
+- 同to失败必须实际获取status receipt含非零value；仅计地址不算失败费，全窗未覆盖UNKNOWN。
+- 三链只调用公共module，未知闭合/net/native完整费用不强G015定档，不开M第三审。
+- 强制绝对外置gen/g024f保存raw/唯一ledger，429整task停；模型quota失败脚本每档一次，不自动luna high。
+- 实际ps D21635/E23953/F24247三wrapper运行；spec/log/dispatch/exit在外置gen/g024f。
+- 本轮E退出双通知按同任务首验处理，未合入source2538faaf；等修订第二最终。派完结束不轮询。

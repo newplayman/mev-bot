@@ -203,3 +203,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:34:14Z T067 C退出待验，补G024P独立纯离线池/未知事件证据表，理由MF双Swap候选身份缺口+≥3广覆盖，不第三审M，零RPC。wrapper22744 guard23096 PTY5243/59097 deadline23:08:37Z；medium22764/high22817各真实quota429 exit3→luna medium22858 guard22859，证据gen/g024p launch/dispatch/log。最多1000 ABI文件，只已有冻结raw与非敏感库，不猜token/factory/利润，直接执行不转派。D/E/P三运行；C待独立验收。
 
 2026-10-10T22:39:07Z T068 G024E2538faaf首验失败1：10tests/177prepost/176rawSHA/真实三窗3597/3590/3600s/五父pair过，但same-to失败fee未取receipt且429仅停链；原数据位置非规定root。冻结数据保留且复制repair-data；v2→luna high23953/23959 guardian24146 PTY60342/50986 deadline原23:31Z，新增最多300请求每链100，原177累计算，不重采/不重试旧timeout。spec REPAIR_HIGH_SPEC_CN/父证据parent-review1；下次第二最终部分接受不第三审。双退出通知去重，D/P/Ehigh实际进程快照留证。
+
+2026-10-10T22:40:07Z T069 P已退出待验，为≥3补F(BSC/Polygon/Avalanche C-Chain)统一DEX公共module普查，先对旧清算范围去重，不做M第三审。wrapper24247 guard24609 PTY95419/45466 deadline23:39:35Z；各agy一次真实quota429失败后按v2 luna medium，实际workers/modelguardian录gen/g024f/launch/dispatch。spec每链50候选、20fullblock真实same-to失败receipt，4500/链1500、链1rps、全task429停，raw绝对外置。D/Ehigh/F三运行，E首验已拒待第二最终。
