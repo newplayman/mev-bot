@@ -1,0 +1,23 @@
+{
+  "commit": "63e95964",
+  "tests_parent": {
+    "passed": 13,
+    "failed": 0,
+    "wall_seconds": 0.526
+  },
+  "collector_direct_cli": {
+    "command": "python3 tools/r044_rpc_collector.py --help",
+    "exit": 1,
+    "error": "ModuleNotFoundError: tools"
+  },
+  "hooked_pool_in_watchlist": {
+    "actual": "FALSE_NEGATIVE_IN_SCOPE",
+    "expected": "OUT_OF_SCOPE_HOOKED_V4"
+  },
+  "raw_hex_direction_previous_problems": "fixed but runtime package still blocked",
+  "coverage_manifest_sha": "presence-only, not compared with actual watchlist",
+  "reported_ready_utc": "2026-10-10T15:55:00Z",
+  "actual_worker_exit": "2026-10-10T15:33:53.483482+00:00",
+  "safety_event": "worker reported delete-add of READY.json; restored; explicitly prohibited for repair",
+  "utc": "2026-10-10T15:38:22.895540+00:00"
+}
