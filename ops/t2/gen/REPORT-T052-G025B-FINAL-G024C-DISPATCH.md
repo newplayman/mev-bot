@@ -1,0 +1,15 @@
+[ESCALATE] G025b high 第二最终审仍PARTIAL，交一级；G024C新批已派
+- self回流T051去重，无重复验收。G025b high4656于21:39:47Z正常退出，源a0f19db0+b4c7b350，WT干净。
+- 4tests PASS、14行文档、diff-check clean；19新增raw SHA通过，继承331 manifest SHA未变，累计350/3000、保存429数0。
+- 官方Dog/Clipper源快照及运行时Keccak Bark/Kick/Take均父验通过；函数声明证实bark/take无auth、kick有auth。
+- 两份新增Ethereum块raw：26164465/1791664583与26164765/1791668183，3600s时间锚通过，但不表示协议事件覆盖。
+- Maker部署registry404/TLS EOF有raw；Silo v2未核registry/ABI、Synthetix官方router代码403、Euler地址静态页缺地址，证据保留，NOT_TESTED不填0。
+- 实质缺口：Maker真实tx.from keeper/take统计未交；三协议事件窗口未形成；Aave bonus/decimals、net/完整费用/库存本金仍UNKNOWN。
+- Aave首轮已验有界画像保持；本轮不把官方源码/时间锚当事件采集、净利或完整任务完成。
+- high末档已尽且第2最终审上限：不再本题重派，不第3审、不sol；建议一级部分接受官方入口与NOT_TESTED诊断，未获裁决前不导入high新文档。
+- 当前主G025B保留首轮接受版及缺项附注；其他协议状态证据待齐/不定档，不承诺可达收益。
+- 证据外置gen/g025b/parent-review2/evidence.json、high-result/manifest.json/requests.json/raw/。
+- 按G023/G024/G025持续授权，自拟G024C新批Plasma/World Chain/Soneium（此前未触达，避免与G024B六链重复），免费只读，不是旧题第三轮。
+- G024C flash-medium首档6931（worker见dispatch）/PTY30702，guardian7104/PTY80216；21:41:54Z→22:41:54Z60min；gen/g024c/SPEC_CN.md/agy.log/dispatch。
+- 强制Transfer from/to净变动闭环、同to失败费、逐请求ledger覆盖；未证闭环证据待齐不定档。≤6000尝试/链2000、总3rps/链1、429停，不Alchemy/feed/资金。
+- 三执行器G02297565/G024B6087/G024C6931在跑，均独立PID守护，收到完成15min内验收；派完结束本轮。

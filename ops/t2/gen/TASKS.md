@@ -173,3 +173,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:36:24Z T050 G024e1db0cfb第二最终审ESCALATE：11tests/12输入+6输出SHA/6父raw与独立重放通过，但627路线UNKNOWN、原始请求ledger/费用覆盖缺，建议一级部分接受诊断。未合入/不第3审；G024B另授权新批。三运行G022/G024B/G025bhigh均有PID守护。
 
 2026-10-10T21:39:15Z T051 G024一级21:40裁决部分合入e1db0cfb有界诊断，三链证据待齐、不定档，net/route UNKNOWN；不第三审。G024B并入旧三链补测，闭环Transfer净变动/同to失败费/逐RPC ledger；spec修订同flash-medium1次不升级、旧3988已终止无ledger旧尝试UNKNOWN，rev1 6087/6095 guardian6167/54567 deadline22:31:59Z。外置gen/g024b/SPEC_REV1_CN.md/rev1-dispatch.json；新6000attempts每链2000、总3rps/链1；三运行G022/G025bhigh/G024B。
+
+2026-10-10T21:42:42Z T052 G025b high a0f19db0/b4c7b350第2最终审ESCALATE：19rawSHA+官方入口/Keccak+2时间锚+4tests通过，但Maker keeper/take及三协议事件窗口未交、Aave bonus UNKNOWN；末档失败交一级，不第3审/sol，不导入high直到裁决。G024C未触达Plasma/World Chain/Soneium新批，用户持续免费只读授权，flash-medium6931/worker见dispatch guardian7104/80216，deadline22:41:54Z。统一闭环/失败费/ledger，6000attempt/链2000/总3rps链1，缺证不定档。
