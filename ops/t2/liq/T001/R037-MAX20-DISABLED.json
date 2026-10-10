@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "max_triggers": 20,
+  "run_timeout_seconds": 1800,
+  "timeout_seconds": 1800,
+  "live": false,
+  "ack_live_risk": false,
+  "key_file": null,
+  "starting_nonce": null,
+  "trusted_router_selectors": {},
+  "candidate_pools": [],
+  "notes": "Disabled offline template; no keys, endpoints, nonce, signer, feed, or send configuration."
+}

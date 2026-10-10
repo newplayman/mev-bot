@@ -22,6 +22,7 @@ R028_EOA = "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A"
 R028_KEY_FILE = "/home/ubuntu/rh/secrets/probe_key"
 R028_ROUTES = ("eira_az3", "blockrazor_us")
 SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+V4_SWAP_TOPIC = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
 HASH_RE = re.compile(r"0x[0-9a-fA-F]{64}")
 
 
@@ -69,7 +70,7 @@ def validate_live_config(config: dict) -> dict:
     return r011.validate_live_config(config, acknowledged=True)
 
 
-def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=None) -> PoolTrigger:
+def validate_trigger(value: dict, target_pool: str | list[str] | set[str], trusted_router_selectors=None) -> PoolTrigger:
     try:
         seq = value.get("seq")
         recv_ns = value["recv_monotonic_ns"]
@@ -85,18 +86,27 @@ def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=Non
         raise RunnerError("feed trigger schema incomplete; event UNKNOWN") from None
     if ((seq is not None and (type(seq) is not int or seq <= 0)) or type(recv_ns) is not int or recv_ns <= 0
             or not isinstance(tx_hash, str) or not HASH_RE.fullmatch(tx_hash)
-            or not isinstance(pool, str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", pool)
-            or pool.lower() != target_pool.lower() or str(topic).lower() != SWAP_TOPIC
-            or method != "calldata_verified"
+            or not isinstance(pool, str) or (pool and not re.fullmatch(r"0x[0-9a-fA-F]{40}", pool))
+            or str(topic).lower() != SWAP_TOPIC
+            or method not in {"calldata_verified", "router_selector_proxy"}
             or not re.fullmatch(r"[0-9a-fA-F]{64}", str(evidence_sha))):
         raise RunnerError("feed trigger lacks verified target-pool identity; event UNKNOWN")
+    pools = ({str(x).lower() for x in target_pool} if isinstance(target_pool, (list, tuple, set))
+             else {str(target_pool).lower()})
+    if method == "calldata_verified" and pool.lower() not in pools:
+        raise RunnerError("feed trigger target-pool identity mismatch; event UNKNOWN")
+    if method == "router_selector_proxy":
+        event_pools = {str(x).lower() for x in value.get("candidate_pools", [])}
+        if not event_pools or not event_pools.issubset(pools) or pool:
+            raise RunnerError("router-selector proxy candidate-pool set mismatch")
     if trusted_router_selectors is not None:
         allowed = trusted_router_selectors.get(str(router).lower(), ())
         if (not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(router))
                 or not re.fullmatch(r"0x[0-9a-fA-F]{8,}", str(calldata))
                 or str(calldata)[:10].lower() != str(selector).lower()
                 or hashlib.sha256(bytes.fromhex(str(calldata)[2:])).hexdigest() != str(evidence_sha).lower()
-                or str(selector).lower() not in {x.lower() for x in allowed}):
+                or str(selector).lower() not in {x.lower() for x in allowed}
+                or (method == "calldata_verified" and pools and pool.lower() not in pools)):
             raise RunnerError("trigger router/selector is not in trusted calldata registry")
     return PoolTrigger(seq, recv_ns, tx_hash.lower(), pool.lower(), SWAP_TOPIC, method, evidence_sha.lower(),
                        str(router).lower(), str(selector).lower())
@@ -121,6 +131,11 @@ def stale_reason(recv_ns: int, seq: int | None, now_ns: int, armed_ns: int,
     else:
         reason = None
     return reason, age_ns, seqdiff
+
+
+def cadence_remaining_seconds(last_send_start: float | None, now: float,
+                              minimum_seconds: float = 30.0) -> float:
+    return 0.0 if last_send_start is None else max(0.0, minimum_seconds - (now - last_send_start))
 
 
 class TriggerSource(Protocol):
@@ -280,13 +295,17 @@ class R028TriggerRunner:
                  wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
                  max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
                  results_path: Path | None = None):
-        self.config, self.target_pool = config, target_pool.lower()
+        self.config = config
+        self.target_pools = ({str(x).lower() for x in target_pool}
+                             if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
+        self.target_pool = next(iter(sorted(self.target_pools)))
         self.adapter, self.trigger_source, self.journal = adapter, trigger_source, journal
         self.clock, self.wall_clock, self.sleep = clock, wall_clock, sleep
         self.max_triggers = max_triggers
         self.observation_timeout_seconds = observation_timeout_seconds
         self.results_path = results_path
         self.last_br_send_mono = None
+        self.last_send_start_mono = None
         self.results = []
         self._current_nonce = None
         self._send_attempted = False
@@ -332,12 +351,21 @@ class R028TriggerRunner:
     def _send_routes(self, routes, raw, tx_hash, nonce):
         errors = {}
         outputs = {}
+        cycle_started = self.clock()
+        if self.last_send_start_mono is not None and cycle_started - self.last_send_start_mono < 30.0:
+            raise RunnerError("global SEND_START cadence gate violated")
+        prior = self.last_send_start_mono
+        self.last_send_start_mono = cycle_started
+        cycle_started_ns = time.monotonic_ns()
         self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
                             intent_routes=",".join(routes), spend_usd="0")
         def send_one(name):
+            actual_start = cycle_started
             self.journal.append(nonce=nonce, route=name, status="SEND_START", result=tx_hash,
                                 send_start_utc=self.wall_clock().isoformat(),
-                                send_start_mono_ns=time.monotonic_ns())
+                                send_start_mono_ns=cycle_started_ns,
+                                cadence_clock_seconds=actual_start,
+                                seconds_since_prior_send_start=(None if prior is None else actual_start - prior))
             try:
                 self._send_attempted = True
                 result = self.adapter.send(name, raw, tx_hash, nonce)
@@ -483,13 +511,39 @@ class R028TriggerRunner:
         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
                             spend_usd=reserve, max_triggers=self.max_triggers)
         run_timeout = float(self.config.get("run_timeout_seconds", 900))
-        if not 0 < run_timeout <= 5400:
-            raise RunnerError("run_timeout_seconds must be in (0, 5400]")
+        if not 0 < run_timeout <= 1800 or not 0 < float(self.config.get("timeout_seconds", 0)) <= 1800:
+            raise RunnerError("run_timeout_seconds and timeout_seconds must be in (0, 1800]")
         run_deadline = self.clock() + run_timeout
         triggers = 0
         self._current_nonce = nonce
         while triggers < self.max_triggers and self.clock() < run_deadline:
             self._current_nonce, self._send_attempted, self._nonce_settled = nonce, False, False
+            # Keep the independent reader running during the global cadence wait;
+            # dequeue and explicitly discard arrivals so none can become a delayed send.
+            if cadence_remaining_seconds(self.last_send_start_mono, self.clock()) > 0:
+                cadence_wait_start = self.clock()
+                self.journal.append(nonce=nonce, route="*", status="CADENCE_WAIT",
+                                    result="global_send_start_min_30s",
+                                    remaining_seconds=cadence_remaining_seconds(self.last_send_start_mono, cadence_wait_start))
+            else:
+                cadence_wait_start = None
+            while (cadence_remaining_seconds(self.last_send_start_mono, self.clock()) > 0
+                   and self.clock() < run_deadline):
+                remaining = cadence_remaining_seconds(self.last_send_start_mono, self.clock())
+                before = self.clock()
+                row = self.trigger_source.next_event(min(run_deadline, before + min(0.1, remaining)))
+                if row is not None:
+                    self.journal.append(nonce=nonce, route="*", status="SKIPPED_CADENCE",
+                                        result=row.get("tx_hash", "unknown"),
+                                        actual_interval_seconds=self.clock() - self.last_send_start_mono)
+                elif self.clock() <= before:
+                    self.sleep(min(0.05, remaining))
+            if cadence_wait_start is not None:
+                self.journal.append(nonce=nonce, route="*", status="CADENCE_RESUME",
+                                    result="cadence_wait_complete",
+                                    elapsed_seconds=self.clock() - cadence_wait_start)
+            if self.clock() >= run_deadline:
+                break
             if self._cache is None:
                 prep_start = self.clock()
                 gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
@@ -537,7 +591,7 @@ class R028TriggerRunner:
                                     result=self._cache["hash"], errorclass="presign_refresh")
                 self._cache = None
                 continue
-            trigger = validate_trigger(event_row, self.target_pool, self.config.get("trusted_router_selectors"))
+            trigger = validate_trigger(event_row, self.target_pools, self.config.get("trusted_router_selectors"))
             match_ns = event_row.get("match_monotonic_ns")
             if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
                     or match_ns > time.monotonic_ns()):
@@ -716,6 +770,7 @@ def validate_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=N
         elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                    "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
             unresolved.add(key)
+        # Cadence statuses are intentionally neutral to budget and nonce reducers.
     if unresolved:
         raise RunnerError("carry-in has unresolved spend/nonce reserve; UNKNOWN remains reserved")
     if doc.get("coverage_complete") is not True or doc.get("through_utc") != f"{utc_today}T00:00:00Z":
@@ -844,6 +899,51 @@ def _validate_g018_pool_evidence(pool_doc: dict) -> tuple[str, dict]:
     return pool,trusted
 
 
+def _validate_r037_router_evidence(doc: dict) -> tuple[list[str], dict]:
+    """Verify top-five candidate pools and selector proxy samples without claiming actual pool touch."""
+    if not isinstance(doc, dict) or doc.get("schema") != "r037-g018-router-selector-evidence-v1" or doc.get("status") != "PASS":
+        raise RunnerError("R037 router-selector evidence schema/status invalid")
+    pools = doc.get("candidate_pools"); ranked = doc.get("ranked_top5")
+    if (not isinstance(pools, list) or not 2 <= len(pools) <= 5 or len(set(str(x).lower() for x in pools)) != len(pools)
+            or any(not re.fullmatch(r"0x[0-9a-f]{40}", str(x)) for x in pools)
+            or not isinstance(ranked, list) or [x.get("pool_address", "").lower() for x in ranked] != pools
+            or any(x.get("rank") != i + 1 or type(x.get("unique_pool_trigger_candidate_sender_tuples")) is not int
+                   or x["unique_pool_trigger_candidate_sender_tuples"] < 1 for i, x in enumerate(ranked))):
+        raise RunnerError("R037 top-five candidate pool ranking invalid")
+    sources = doc.get("source_artifacts")
+    expected_sources = {"candidate_pairs.jsonl", "validated_swap_logs.jsonl", "analysis_result.json", "feed_tx_index.jsonl", "feed_raw_gzip"}
+    if not isinstance(sources, dict) or set(sources) != expected_sources or any(not re.fullmatch(r"[0-9a-f]{64}", str(v)) for v in sources.values()):
+        raise RunnerError("R037 source artifact SHA set invalid")
+    samples = doc.get("samples"); derived = {}
+    if not isinstance(samples, list) or len(samples) < 2:
+        raise RunnerError("R037 selector proxy requires at least two actual joined samples")
+    seen = set()
+    for s in samples:
+        tx, pool = str(s.get("tx_hash", "")).lower(), str(s.get("pool", "")).lower()
+        calldata, router, selector = s.get("calldata", ""), str(s.get("router", "")).lower(), str(s.get("selector", "")).lower()
+        sample_key = (pool, tx)
+        if (not re.fullmatch(r"0x[0-9a-f]{64}", tx) or sample_key in seen or pool not in pools
+                or not re.fullmatch(r"0x(?:[0-9a-f]{2}){4,}", str(calldata))
+                or not re.fullmatch(r"0x[0-9a-f]{40}", router) or selector != calldata[:10]
+                or hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest() != s.get("calldata_sha256")):
+            raise RunnerError("R037 signed sample calldata/route binding invalid")
+        pair, log = s.get("candidate_pair"), s.get("swap_log")
+        if (not isinstance(pair, dict) or str(pair.get("pool", "")).lower() != pool
+                or tx not in {str(pair.get("trigger_tx", "")).lower(), str(pair.get("bot_tx", "")).lower()}
+                or not isinstance(log, dict) or str(log.get("transaction_hash", "")).lower() != tx
+                or str(log.get("pool_address", "")).lower() != pool or log.get("removed") is not False
+                or str(log.get("topic0", "")).lower() != (V4_SWAP_TOPIC if log.get("kind") == "V4" else SWAP_TOPIC)
+                or str(log.get("kind", "")).upper() != str(s.get("pool_kind", "")).upper()
+                or not re.fullmatch(r"0x[0-9a-f]{64}", str(log.get("block_hash", "")).lower())):
+            raise RunnerError("R037 candidate / successful Swap log join invalid")
+        seen.add(sample_key); derived.setdefault(router, set()).add(selector)
+    trusted = doc.get("trusted_router_selectors")
+    expected = {r: sorted(v) for r, v in sorted(derived.items())}
+    if trusted != expected:
+        raise RunnerError("R037 trusted selectors differ from actual successful samples")
+    return pools, trusted
+
+
 def main(argv=None, *, _fake_deps=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", help="explicit live mode; default has no I/O")
@@ -892,7 +992,15 @@ def main(argv=None, *, _fake_deps=None) -> int:
     if (Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
             or config.get("target_pool_evidence_sha256") != _config_sha(args.target_pool_evidence)):
         raise RunnerError("stage2 target-pool evidence is UNKNOWN or not config-SHA bound")
-    if pool_doc.get("schema") == "r035-g018-calldata-pool-evidence-v1":
+    if pool_doc.get("schema") == "r037-g018-router-selector-evidence-v1":
+        g018_pools, g018_trusted = _validate_r037_router_evidence(pool_doc)
+        if [str(x).lower() for x in config.get("candidate_pools", [])] != g018_pools:
+            raise RunnerError("config candidate pool set differs from verified R037 evidence")
+        if config.get("trusted_router_selectors") != g018_trusted:
+            raise RunnerError("config router-selector set differs from verified R037 samples")
+        target={"pool_address":g018_pools[0], "candidate_pools":g018_pools}
+        config["trusted_router_selectors"]=g018_trusted; g018_schema=True
+    elif pool_doc.get("schema") == "r035-g018-calldata-pool-evidence-v1":
         g018_pool, g018_trusted = _validate_g018_pool_evidence(pool_doc)
         if str(config.get("target_pool", "")).lower() != g018_pool:
             raise RunnerError("config target_pool differs from verified G018 top pool")
@@ -937,7 +1045,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
     try:
         from scripts.liq_wsnet.r028_feed_provider import build_feed_runner
         results_path = args.results_output or Path(str(args.journal) + ".results.json")
-        feed_runner, provider = build_feed_runner(config, target["pool_address"], adapter, journal,
+        feed_runner, provider = build_feed_runner(config, target.get("candidate_pools", target["pool_address"]), adapter, journal,
             client=client, lock_path=lock_path, max_triggers=args.max_triggers,
             results_path=results_path)
         try:

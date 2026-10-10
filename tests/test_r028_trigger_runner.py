@@ -220,6 +220,33 @@ def test_no_trigger_times_out_after_presign_and_discards_without_broadcast_or_no
     assert discard and discard[-1]["nonce"] == 5 and discard[-1]["result"] == "0x" + "ab" * 32
 
 
+def test_continuous_high_rate_arrivals_are_discarded_until_global_30s_cadence():
+    class Clock:
+        value = 0.0
+        def __call__(self): return self.value
+        def sleep(self, seconds): self.value += seconds
+    clock=Clock()
+    class HotSource:
+        seq=0
+        def next_event(self, deadline):
+            clock.value += 0.1
+            self.seq += 1
+            now=time.monotonic_ns()
+            return {**EVENT,'seq':self.seq,'recv_monotonic_ns':now,'match_monotonic_ns':now,
+              'tx_hash':'0x'+f'{self.seq:064x}'}
+    class AdvancingNonceAdapter(FakeAdapter):
+        next_nonce=6
+        def latest_nonce(self, deadline):
+            value=self.next_nonce; self.next_nonce+=1; return value
+    journal=FakeJournal(); config=full_config(); config.update(run_timeout_seconds=90)
+    got=runner.R028TriggerRunner(config,POOL,AdvancingNonceAdapter(),HotSource(),journal,clock=clock,
+      sleep=clock.sleep,max_triggers=2,observation_timeout_seconds=0).run()
+    starts=[r['cadence_clock_seconds'] for r in journal.rows if r.get('status')=='SEND_START']
+    skips=[r for r in journal.rows if r.get('status')=='SKIPPED_CADENCE']
+    assert len(got)==2 and len(starts)==4 and starts[2]-starts[0]>=30
+    assert len(skips)>=2 and all(r.get('reason') is None or r['reason']=='global_send_start_min_30s' for r in skips)
+
+
 def test_cached_trigger_path_has_no_post_match_rpc_warmup_or_signing():
     calls = []
     class OrderedAdapter(FakeAdapter):

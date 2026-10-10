@@ -77,9 +77,11 @@ def signed_tx_fields(raw: bytes) -> tuple[str, str, str]:
 
 class NitroFeedProvider:
     """TriggerSource that receives, decodes and matches inside the runner process."""
-    def __init__(self, target_pool: str, trusted_router_selectors: dict,
+    def __init__(self, target_pool: str | list[str] | set[str], trusted_router_selectors: dict,
                  client=None, frame_decoder=decoder.decode_single_frame, lock_path=None):
-        self.target_pool = target_pool.lower()
+        self.candidate_pools = ({str(x).lower() for x in target_pool}
+                                if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
+        self.target_pool = next(iter(sorted(self.candidate_pools)), "")
         self.registry = {str(k).lower(): {str(s).lower() for s in v}
                          for k, v in trusted_router_selectors.items()}
         self._injected_client = client is not None
@@ -177,7 +179,7 @@ class NitroFeedProvider:
                         continue
                     selector = calldata[:10].lower() if len(calldata) >= 10 else "0x"
                     allowed = self.registry.get(to, set())
-                    if selector not in allowed or self.target_pool[2:] not in calldata[2:].lower():
+                    if selector not in allowed:
                         continue
                     if tx.tx_hash.lower() in self.seen_tx_hashes:
                         continue
@@ -185,9 +187,10 @@ class NitroFeedProvider:
                     calldata_bytes = bytes.fromhex(calldata[2:])
                     match_ns = time.monotonic_ns()
                     event = {"seq": message.sequence_number, "recv_monotonic_ns": recv_ns,
-                            "tx_hash": tx.tx_hash, "pool_address": self.target_pool,
+                            "tx_hash": tx.tx_hash, "pool_address": "",
+                            "candidate_pools": sorted(self.candidate_pools),
                             "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
-                            "match_method": "calldata_verified", "router_address": to,
+                            "match_method": "router_selector_proxy", "router_address": to,
                             "selector": selector, "calldata": calldata,
                             "evidence_sha256": hashlib.sha256(calldata_bytes).hexdigest(),
                             "tx_type": tx_type, "decode_monotonic_ns": decode_ns,
@@ -262,8 +265,19 @@ class NitroFeedProvider:
 
     def close(self):
         self.reader_stop.set()
+        # Shutdown first: close() alone may leave a thread blocked in recv() on
+        # platforms where another thread's close does not interrupt the syscall.
+        sock = getattr(self.client, "sock", None)
         try:
-            self.client.close()
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            try:
+                self.client.close()
+            except OSError:
+                pass
         finally:
             if self.reader is not None:
                 self.reader.join(timeout=2.0)

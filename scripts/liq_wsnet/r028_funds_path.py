@@ -205,7 +205,8 @@ class AppendOnlyJournal:
     """Durable audit facts only; does not accept signed bytes or credentials."""
     ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
                "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
-               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE"}
+               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE",
+               "CADENCE_WAIT", "SKIPPED_CADENCE", "CADENCE_RESUME"}
 
     def __init__(self, path: Path, run_id: str):
         if not SAFE_ID.fullmatch(run_id):
@@ -254,6 +255,7 @@ class AppendOnlyJournal:
                 elif row["status"] in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                         "CANONICAL_WINNER", "RECEIPT"}:
                     unresolved.add(key)
+                # Cadence annotations are operational metadata, not nonce facts.
         except Exception:
             raise GateError("journal malformed; manual reconciliation required") from None
         finally:
@@ -293,7 +295,8 @@ class AppendOnlyJournal:
 
 class AsyncAppendOnlyJournal:
     """Single FIFO writer for hot-path records; durable gates remain synchronous."""
-    HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE"}
+    HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE",
+           "CADENCE_WAIT", "SKIPPED_CADENCE", "CADENCE_RESUME"}
     DRAIN = {"ARMED", "NOT_SENT_DISCARDED", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
 
     def __init__(self, journal, max_queue=512):
