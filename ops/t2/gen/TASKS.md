@@ -141,3 +141,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T09:07:51Z T-035/G021裁决：G020066a571a任务文件+原样附注已导入，Fables具体机制/收益/准入UNKNOWN、CoW Searcher撤销ABANDON改待命；部分完成，全部11候选低成本待命无推进，净利/执行costUNKNOWN；G021-accepted矩阵/说明同步，未派活/第3审/补采。REPORT-T035。
 
 2026-10-10T11:34:59Z T-036规则生效：下一新任务flash-medium→flash-high→gpt-6-luna medium→luna high，每档1次实质失败，high再败交一级不得自用sol；spec歧义与小返修同档不计升级；资金/交易代码例外可luna medium，gen只读硬线仍在；每次TASKS记录档位与实际失败证据，进行中不改。REPORT-T036。
+
+2026-10-10T14:51:28Z T-037通知硬规则生效：每次三级派发/重派同时挂shell until PID退出(30s检查)→t2-notify，记录executorPID/guardianPID或session/spec/log/UTC截止及实际启动证据；收到后15min内有界验收并notify一级，过截止无交付立即通知。不只依赖三级自notify、不模型监督。REPORT-T037。

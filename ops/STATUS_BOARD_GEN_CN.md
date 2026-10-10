@@ -111,3 +111,5 @@
 | 2026-10-10T09:07:51Z | t2-gen | [DONE] T-035 G021裁决落盘并部分合入G020：Fables机制/收益UNKNOWN、CoW Searcher低成本待命，两条原样附注主文档/经济说明；11候选全部待命无推进，未第3审/补采，REPORT-T035。 |
 
 | 2026-10-10T11:34:59Z | t2-gen | [DONE] T-036 执行器阶梯v2已登记，下个新任务起medium→high→luna medium→luna high每档1次；spec歧义/小返修不计升级，high再败交一级，进行中不改。REPORT-T036。 |
+
+| 2026-10-10T14:51:28Z | t2-gen | [DONE] T-037 三级退出通知硬规则已登记：每派活同时挂PID shell守护，退出notify，收到15min内验收并通知一级；过截止无产出立即通知，保持v2/不模型监督。REPORT-T037。 |
