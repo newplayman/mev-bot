@@ -1,0 +1,23 @@
+{
+  "frozen_commit": "f76f1800",
+  "cases": [
+    {
+      "status": "CADENCE_WAIT",
+      "accepted": false,
+      "exception": "GateError",
+      "message": "journal status not allowed"
+    },
+    {
+      "status": "SKIPPED_CADENCE",
+      "accepted": false,
+      "exception": "GateError",
+      "message": "journal status not allowed"
+    },
+    {
+      "status": "CADENCE_RESUME",
+      "accepted": false,
+      "exception": "GateError",
+      "message": "journal status not allowed"
+    }
+  ]
+}
