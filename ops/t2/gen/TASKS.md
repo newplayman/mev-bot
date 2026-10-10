@@ -205,3 +205,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:39:07Z T068 G024E2538faaf首验失败1：10tests/177prepost/176rawSHA/真实三窗3597/3590/3600s/五父pair过，但same-to失败fee未取receipt且429仅停链；原数据位置非规定root。冻结数据保留且复制repair-data；v2→luna high23953/23959 guardian24146 PTY60342/50986 deadline原23:31Z，新增最多300请求每链100，原177累计算，不重采/不重试旧timeout。spec REPAIR_HIGH_SPEC_CN/父证据parent-review1；下次第二最终部分接受不第三审。双退出通知去重，D/P/Ehigh实际进程快照留证。
 
 2026-10-10T22:40:07Z T069 P已退出待验，为≥3补F(BSC/Polygon/Avalanche C-Chain)统一DEX公共module普查，先对旧清算范围去重，不做M第三审。wrapper24247 guard24609 PTY95419/45466 deadline23:39:35Z；各agy一次真实quota429失败后按v2 luna medium，实际workers/modelguardian录gen/g024f/launch/dispatch。spec每链50候选、20fullblock真实same-to失败receipt，4500/链1500、链1rps、全task429停，raw绝对外置。D/Ehigh/F三运行，E首验已拒待第二最终。
+
+2026-10-10T22:45:48Z T070 G024D57176a7e首验失败1：12tests/376prepost/375rawSHA/Sonic3599s/2父样例过，feeTop3全链与candidateTop3无交集0，不能同to失败fee；Hyper rate limited真实，CeloTLS真实。v2→luna high25299/25301 guardian25482 PTY45892/4074原截止23:30:25Z，只离线freeze/fullblock/receipt同to重对账，新增RPC0，不构造missingtx字段。下一第二最终部分接受余UNKNOWN不第三审M，双退出去重；spec/父证据gen/g024d high-dispatch/parent-review1。

@@ -1,0 +1,15 @@
+[DONE] T070 G024D首验拒绝，已升luna high仅离线修订
+- 时间2026-10-10T22:45:48Z；来源57176a7e，medium22:41:38Z exit0，工作树干净；worker/wrapper双通知去重。
+- pytest -q tests/test_gen_g024d_collector.py tests/test_cycle_closure.py：12 passed in 0.02s。
+- 父376 PRE/POST守恒、375 bodySHA均过；Celo TLS EOF无body，HyperEVM范围错误及rate limited有真实响应。
+- Sonic3599秒边界raw已对账，477候选/150完整pair、2父raw txHash/blockHash/index/gas一致。
+- 原150 fullclosure UNKNOWN，12 observed仅诊断；Celo窗口未知，HyperEVM3600秒只是时间锚，候选UNKNOWN。
+- 实质缺项：费用抽查top3来自20fullBlock全链，而实际候选top3地址与其交集0，不能支持套利同to失败费。
+- 原8个状态receipt与0失败可保留全链常见to诊断，但目标scope尚未完成；不合入源交付。
+- 缺tx时构造receipt blockHash/number应撤销，占位除hash均UNKNOWN；本150真pair不受影响。
+- v2 first可用artifact验收失败1→luna high25299/25301，guardian25482，PTY45892/4074。
+- 原截止23:30:25Z不变；HyperEVM已实际限流，修订**零新增RPC/HTTP**，不换端点/重采。
+- 仅冻结20fullBlock与既有receipt按候选topto对账；无status交易MISSING/UNKNOWN，不能充失败费0。
+- 原累计376与新增0分开，失败执行费与完整L1未知分开；G015证据待齐不强定档，不开M第三审。
+- 第二最终已证部分自行部分接受，余UNKNOWN/NOT_TESTED；high无可用交付则停下说明分歧，不自用sol。
+- spec/log/dispatch/exit外置gen/g024d，父证据parent-review1/evidence.json；各三级当前PID快照留running-processes.txt。
