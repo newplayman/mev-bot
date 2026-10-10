@@ -1,0 +1,21 @@
+{
+  "chain": "MultiversX",
+  "task": "N015-MULTIVERSX-v2-luna",
+  "status": "UNKNOWN_PENDING_LEVEL1_RULING",
+  "strict_cycles_proven": 0,
+  "strict_cycles_unknown_candidates": 2,
+  "candidate_exclusions": 1,
+  "checked_candidates": 3,
+  "probability_sample": false,
+  "coverage": "UNKNOWN",
+  "overall_strict_count": "UNKNOWN",
+  "overall_strict_net_daily": "UNKNOWN",
+  "reason": "REST cache lacks SCR-tree completeness proof and event-to-pool amount identity; zero proven among selected examples is not census zero",
+  "successful_fees_atto_egld": "1094410070000000",
+  "failed_count": 1,
+  "failed_fees_atto_egld": "429185000000000",
+  "tips_usd_net_reachable_net": "UNKNOWN",
+  "sampling_rate": "UNKNOWN",
+  "daily_formula": "known_net / (window_seconds / 86400) / sampling_rate",
+  "evidence": "ops/t2/nevm/N015/MULTIVERSX/RESULT.json"
+}

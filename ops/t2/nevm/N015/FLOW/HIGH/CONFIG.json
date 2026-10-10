@@ -1,0 +1,7 @@
+{
+  "chain": "FLOW",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-flow",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/FLOW/20261010T214602Z-high",
+  "result_path": "ops/t2/nevm/N015/FLOW/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/FLOW/DELIVERY_CN.md"
+}

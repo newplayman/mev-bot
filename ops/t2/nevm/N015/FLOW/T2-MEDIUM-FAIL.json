@@ -1,0 +1,23 @@
+{
+  "status": "FAIL",
+  "source_sha": "c94417b39e3f293272f6f9e343a4c526e74b3ef2",
+  "original_tests_exit": 0,
+  "raw3_receipt_sender_transfer_sha": "PASS",
+  "failure_evidence": [
+    "strict A loop ignores status_code/actual swaps>=2/intermediate inventory; original AST accepts failed/noDEX B-loss synthetic",
+    "Cadence only lists collection scripts, no execution results/FT withdraw-deposit/actualDEX owner accounting",
+    "Cadence script encoded field not decoded; string classification cannot prove execution domain",
+    "whole logs/receipts coverage must bound completeness and native/beneficiary holes; no daily net proof"
+  ],
+  "synthetic_original_AST": {
+    "explicit_synthetic": true,
+    "A_out": 100,
+    "A_in": 110,
+    "B_out": 2000000,
+    "receipt_status": 0,
+    "actualDEX": 0,
+    "original_gate_strict": true
+  },
+  "strict_overall": "UNKNOWN; old0 rejected",
+  "next_tier": "agy flash-high once"
+}

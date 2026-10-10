@@ -1,0 +1,4 @@
+n015_multiversx_luna.py --self-test --audit exit0;6 explicit normalized schema assertions
+Independent3 raw owner operations/hash/status/fee/SHA recomputed
+Sample fees success1094410070000000 atto/failed429185000000000 atto; UNKNOWN2/failedexcluded1
+Overall/actual capture/netdaily UNKNOWN

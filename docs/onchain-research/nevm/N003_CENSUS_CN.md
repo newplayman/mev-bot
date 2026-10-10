@@ -131,3 +131,5 @@ N015 Hydration T036：三extrinsic hex/blockhash缓存一致性核实，但runti
 N015 T037 Cosmos：luna有限接受3raw多币gross/fee/SHA及随机缓存83/348tx计数；A转账净12867raw USDC/10868raw USDT/359988836162100raw INJ只为样本原始delta。detector0/2不外推，native成本/归属/日化/可达UNKNOWN，低成本待命建议待一级。Cardano medium rc3无RESULT/交付→high45min；Tezos未触达medium45min接续。
 
 N015 MultiversX T038：high自测exit0但distinct直接event长度、SCR缺失默认True；跨shard空SCR+重复同pool事件仍strict反例复现，严格普查拒收。3冻结raw hash/owner/status/费用/SHA核实；旧0/921不合、严格/日净/可达/覆盖比UNKNOWN。v2 luna medium45min冻结缓存接续，三档待证。
+
+N015 T039 MultiversX：luna3raw operations/SHA/fee有限验收，UNKNOWN2/失败排除1；原始两成功费1094410070000000 atto/失败429185000000000 atto非全部actor成本，全链/日净/可达UNKNOWN，待命建议待一级。Flow3raw receipt已核但源码gate无status/2DEX/dust，Cadence缺执行账本，medium严格普查拒收→high45min；IOTA新medium45min接续。

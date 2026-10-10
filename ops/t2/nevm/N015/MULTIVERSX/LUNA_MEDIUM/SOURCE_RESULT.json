@@ -1,0 +1,193 @@
+{
+  "task": "N015-MULTIVERSX-v2-luna",
+  "cache_mode": "frozen read-only",
+  "network_requests_this_round": 0,
+  "cache_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high",
+  "new_output_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high-luna",
+  "sampling": {
+    "raw_candidates": 3,
+    "selection": "previous high-run candidate examples; not a probability sample",
+    "coverage": "UNKNOWN",
+    "window_utc": [
+      "2026-10-10T20:29:52Z",
+      "2026-10-10T21:29:52Z"
+    ],
+    "rounds": [
+      36497547,
+      36497935
+    ],
+    "epochs": [
+      2259,
+      2259
+    ]
+  },
+  "strict_cycle": {
+    "proven_count_in_checked_candidates": 0,
+    "unknown_count": 2,
+    "rejected_count": 1,
+    "overall_census": "UNKNOWN",
+    "strict_net_daily": "UNKNOWN",
+    "degenerate": true,
+    "reason": "candidate subset n=3; no probability sample; full atomic SCR closure and event-to-pool amount identity absent"
+  },
+  "criteria": {
+    "owner_A": "same tx sender gross out > 0 and gross in > gross out; flows need normalized owner ledger",
+    "swaps": "dedup execution+pool+input asset/amount+output asset/amount; method/event string alone insufficient",
+    "atomic_scope": "require explicit complete SCR result hash set and originalTxHash parent links; cross-shard absent proof => UNKNOWN",
+    "dust": "intermediate owner inventory delta <= 1000000 raw units; absent attribution => UNKNOWN",
+    "native_fee": "separate EGLD fee from asset flows; rent/resource deductions UNKNOWN"
+  },
+  "accounting": {
+    "gross_A_in": "UNKNOWN",
+    "gross_A_out": "UNKNOWN",
+    "gross_profit": "UNKNOWN",
+    "successful_candidate_fees_atto_egld": "1094410070000000",
+    "failed_candidate_count": 1,
+    "failed_candidate_fees_atto_egld": "429185000000000",
+    "tips": "UNKNOWN",
+    "USD_priced_count": 0,
+    "unpriced_candidates": 3,
+    "USD_net": "UNKNOWN",
+    "pricing_source_utc": "UNKNOWN",
+    "daily_formula": "known_net / (window_seconds / 86400) / sampling_rate; both known_net and sampling_rate UNKNOWN; no numeric daily value"
+  },
+  "candidate_assertions": [
+    {
+      "tx": "b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27",
+      "status": "success",
+      "nonce": 12785,
+      "sender_shard": 0,
+      "receiver_shard": 1,
+      "gas_used": 25299184,
+      "fee_atto_egld": "687106840000000",
+      "results": 9,
+      "swap_count": "UNKNOWN",
+      "strict": "UNKNOWN",
+      "raw_sha256": "b9eb1501ec4cfacdd4272ab0d10598ddf96fead4b2b056f91017a6dec34762f2",
+      "url": "https://explorer.multiversx.com/transactions/b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27"
+    },
+    {
+      "tx": "574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00",
+      "status": "success",
+      "nonce": 10,
+      "sender_shard": 1,
+      "receiver_shard": 1,
+      "gas_used": 14841823,
+      "fee_atto_egld": "407303230000000",
+      "results": 4,
+      "swap_count": "UNKNOWN",
+      "strict": "UNKNOWN",
+      "raw_sha256": "056f73b0e77283790b7fd784f976d191a2397da526de23f5e57f674d345fb7cb",
+      "url": "https://explorer.multiversx.com/transactions/574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00"
+    },
+    {
+      "tx": "10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008",
+      "status": "fail",
+      "nonce": 12784,
+      "sender_shard": 0,
+      "receiver_shard": 1,
+      "gas_used": 20000000,
+      "fee_atto_egld": "429185000000000",
+      "results": 1,
+      "swap_count": 0,
+      "strict": false,
+      "raw_sha256": "77d656aeb160846e6e5c6b7570bbb91ea1dbde3676289b02303274dc5e1c9f31",
+      "url": "https://explorer.multiversx.com/transactions/10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008"
+    }
+  ],
+  "test_output": {
+    "command": "python3 tools/onchain_research/n015_multiversx_luna.py --self-test --audit",
+    "exit": 0,
+    "log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high-luna/audit.log",
+    "assertions": 6
+  },
+  "sources": [
+    "https://docs.multiversx.com/developers/developer-reference/transactions/",
+    "https://docs.multiversx.com/developers/developer-reference/smart-contract-calls/",
+    "https://api.multiversx.com/",
+    "https://explorer.multiversx.com/"
+  ],
+  "independent_owner_assertions": [
+    {
+      "tx": "b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27",
+      "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+      "owner_operations": [
+        {
+          "action": "transfer",
+          "identifier": "MEX-455c57",
+          "owner_is_receiver": false,
+          "owner_is_sender": true,
+          "value": "1754059912995207114339876"
+        },
+        {
+          "action": "transfer",
+          "identifier": null,
+          "owner_is_receiver": true,
+          "owner_is_sender": false,
+          "value": "264811401108545357"
+        },
+        {
+          "action": "writeLog",
+          "identifier": null,
+          "owner_is_receiver": true,
+          "owner_is_sender": false,
+          "value": null
+        }
+      ],
+      "note": "raw transaction operations compared directly with tx sender; ambiguous identifier remains UNKNOWN"
+    },
+    {
+      "tx": "574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00",
+      "sender": "erd1y7zmvzyjuy6e6q0ynp5mtdme9rescsr5jm5nk03efd8s8q8z30ns9devcu",
+      "owner_operations": [
+        {
+          "action": "transfer",
+          "identifier": "WEGLD-bd4d79",
+          "owner_is_receiver": false,
+          "owner_is_sender": true,
+          "value": "5890000000000000000"
+        },
+        {
+          "action": "transfer",
+          "identifier": "FOXSY-5d5f3e",
+          "owner_is_receiver": true,
+          "owner_is_sender": false,
+          "value": "7806067145265866365327"
+        }
+      ],
+      "note": "raw transaction operations compared directly with tx sender; ambiguous identifier remains UNKNOWN"
+    },
+    {
+      "tx": "10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008",
+      "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+      "owner_operations": [
+        {
+          "action": "transfer",
+          "identifier": "LPTCXMEX-f92d3a",
+          "owner_is_receiver": false,
+          "owner_is_sender": true,
+          "value": "56031622919321636"
+        },
+        {
+          "action": "signalError",
+          "identifier": null,
+          "owner_is_receiver": true,
+          "owner_is_sender": false,
+          "value": null
+        },
+        {
+          "action": "transfer",
+          "identifier": "LPTCXMEX-f92d3a",
+          "owner_is_receiver": true,
+          "owner_is_sender": false,
+          "value": "56031622919321636"
+        }
+      ],
+      "note": "raw transaction operations compared directly with tx sender; ambiguous identifier remains UNKNOWN"
+    }
+  ],
+  "artifacts": {
+    "audit_log_sha256": "87286f4cd1cbd06e04b5cbfb0fbfd2e8bdda5099be58274e9a5d2a08e4b2e2aa",
+    "audit_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high-luna/audit.log"
+  }
+}

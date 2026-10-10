@@ -1,0 +1,3 @@
+n015_flow_test.py exit0 (4 schema tests)
+Independent3 receipt status/gas/from/gross transfers and SHA PASS
+Original AST gate executed on explicit synthetic failed/noDEX/B-loss => strict True, false positive reproduced

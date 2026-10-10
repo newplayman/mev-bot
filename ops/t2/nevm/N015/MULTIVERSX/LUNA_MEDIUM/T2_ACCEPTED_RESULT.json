@@ -1,0 +1,21 @@
+{
+  "status": "LIMITED_RAW_OPERATIONS_UNKNOWN_GATE_ACCEPTED",
+  "source_sha": "eadadb36e95a2b2a3bcafe048fbe9c33972552f6",
+  "real_samples": 3,
+  "strict_sample_states": [
+    "UNKNOWN",
+    "UNKNOWN",
+    "FAILED_EXCLUDED"
+  ],
+  "overall_strict_net_daily": "UNKNOWN",
+  "successful_sample_fee_atto": 1094410070000000,
+  "failed_sample_fee_atto": 429185000000000,
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "operations without identifier stay UNKNOWN",
+    "failed mirrored operations not realized transfers",
+    "normalized synthetic gate not complete raw SCR/pool identity/borrow decoder",
+    "fees only three selected tx; not all arb actor failed costs",
+    "no generalized decoder or network collector imported"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "domain": "Flow (FLOW) Cadence + Flow EVM / Tradoor / PunchSwap / DEX",
+  "scope": "1-hour window [2026-10-10T20:45:00Z - 2026-10-10T21:45:01Z], 4501 EVM blocks (810 Transfers, 21 multi-transfer screened) + Cadence uniform sample",
+  "candidate_hashes_screened": 21,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "STRICT_CANDIDATE_SET_EMPTY (screened 21 multi-transfer transactions across 810 EVM Transfer logs in 1h window; 0 strict same-asset cycles proven; DEX swaps are unidirectional token trades; arbitrage yield is DEGENERATE/UNKNOWN)",
+  "recommendation": "\u5f85\u4e00\u7ea7\u88c1\u51b3",
+  "sample_window": "2026-10-10T20:45:00Z - 2026-10-10T21:45:01Z (3601s, 4501 EVM blocks, 4500 Cadence heights)"
+}
