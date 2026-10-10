@@ -1,0 +1,11 @@
+[DONE] T085 派G024R纯离线累计证据矩阵（2026-10-10T23:31:29Z）
+- L已验收收口13cb0289，合入后同命令13tests过；N/O继续跑，补R维持三路。
+- 自拟理由：多批候选数字易与经济闭环混淆；汇总已接受跨链证据及UNKNOWN，为下一步信息价值排序。
+- R只读已接受docs/父REPORT/evidence，零网络/RPC/feed，不再审公共M或重评裁决。
+- 产物逐单元格source provenance的json/csv矩阵、≤40行摘要、≤5个低成本信息缺口优先项。
+- 原件不动，不把未验/半成品当接受，不把旧Polygon快照当实时；UNKNOWN不充0，候选不冒套利bot。
+- WT wt-gen-g024r-evidence-matrix / branch gen/g024r-evidence-matrix；动态证据外置gen/g024r。
+- 起agy flash-medium37541/worker守护37542；wrapper37521/PTY51360，整体shell守护PTY62388。
+- 截止00:31:08Z，各档一次依v2实际失败升级；纯离线模型等待禁止。
+- 收尾N36115/O36242/R37521实际核实；Ghigh与C/P/E/F/G026/G027完成队列待验。
+- 派完结束本轮，不模型轮询。
