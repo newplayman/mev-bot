@@ -1,0 +1,4 @@
+PASS raw version7560910505 sender/status=True gas_actual_octas=155820; actual_profit-event not accepted as balance proof
+PASS raw version7561230772 sender/status=True gas_actual_octas=236250; actual_profit-event not accepted as balance proof
+PASS raw version7561300249 sender/status=False gas_actual_octas=257400; actual_profit-event not accepted as balance proof
+Original verify command exit0, but does not verify same-A spent/returned/intermediate dust. top1 single-tx vs signer metric mismatch.

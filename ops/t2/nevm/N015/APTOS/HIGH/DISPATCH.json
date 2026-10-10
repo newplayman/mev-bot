@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-10T21:01:41.361240+00:00",
+  "model": "gemini-3.8-flash-high",
+  "runner_pid": 82451,
+  "watcher_pid": 82452,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-aptos",
+  "failure": "../T2-MEDIUM-FAIL.json"
+}

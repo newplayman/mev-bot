@@ -109,3 +109,4 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T20:58:02.042217+00:00 | N015-HYPERCORE medium验收/升级 | agy flash-medium FAIL→flash-high一次 | nevm/n015-hypercore | HIGH_RUNNING runner79873 watcher79874 | 不可用：候选金额/gas/top1硬编码且缺receipt；T2-MEDIUM-FAIL.json；其他5项仍在跑，不接受旧数 |
 | 2026-10-10T21:00:36.565934+00:00 | N015-TONmedium验收/升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-ton | HIGH_RUNNING runner81578/watcher81579 | 3排除raw核实；普查不可用，见T2-MEDIUM-FAIL.json，保留缓存重算，不采worker自判 |
 | 2026-10-10T21:00:36.571786+00:00 | N015-TRONmedium验收/升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-tron | HIGH_RUNNING runner81580/watcher81581 | 3排除raw核实；普查不可用，见T2-MEDIUM-FAIL.json，保留缓存重算，不采worker自判 |
+| 2026-10-10T21:01:41.361240+00:00 | N015-APTOS验收/升级 | flash-medium FAIL→flash-high一次 | nevm/n015-aptos | HIGH_RUNNING runner82451 | actual_profit事件不是A闭环证据，top1单笔冒充聚类；3raw仅sender/gas/status核实；T2-MEDIUM-FAIL.json |

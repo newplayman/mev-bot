@@ -1,0 +1,13 @@
+{
+  "status": "FAIL_STRICT_CENSUS",
+  "source_sha": "710e24d9519e100e61a7677150962c4690065604",
+  "reasons": [
+    "7 strict candidates defined only actual_profit>0 + swap event count>=2; no same-A/in-out/dust proof",
+    "top1 29.3808 computed from maximum single transaction; all candidates same sender so signer share is100% in that subset",
+    "flash actual_profit denomination/loan repayment/beneficiary missing balance reconstruction",
+    "priority tips=gas_used*(gas_unit_price-100) assumes100 baseline without source; not independent transferred tip",
+    "57 actor ledger is targeted selection, not full-chain random estimator"
+  ],
+  "raw_samples": "3versions gas/sender/status verified; strict arb amounts not accepted",
+  "next": "flash-high once"
+}
