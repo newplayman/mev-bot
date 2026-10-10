@@ -1,0 +1,31 @@
+{
+  "status": "LIMITED_RAW_RIDE_EXCHANGE_LEDGER_ACCEPTED",
+  "source_sha": "38c3f63d7553ecfde7338917590c7cb001a84149",
+  "http_sha_records_checked": 267,
+  "blocks": 61,
+  "block_transactions": 530,
+  "type_counts": {
+    "16": 200,
+    "4": 313,
+    "12": 15,
+    "7": 2
+  },
+  "application_status_counts": {
+    "succeeded": 530
+  },
+  "fee_asset_counts": {
+    "None": 219,
+    "2aYFFuvuE6wcckNSQFThNrkuhXvWEYqDEXadKkWqoBmR": 310,
+    "ATrsNse6UZwNSMruNKsR4bnoTsp89BvLMmBZECRcPoif": 1
+  },
+  "detail_files": 202,
+  "actual_block_time_span_seconds": 3753.54,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "limitations": [
+    "one nested level only; function-name swap not actual DEX proof",
+    "default succeeded cannot prove missing status",
+    "dust1000 uniform raw threshold not asset validated",
+    "0/202 detector observation not global0; do not import generic gate"
+  ],
+  "classification": "低成本待命（研究建议）"
+}

@@ -1,0 +1,2571 @@
+{
+  "status": "LIMITED_RAW_RIDE_EXCHANGE_LEDGER_ACCEPTED",
+  "source_sha": "38c3f63d7553ecfde7338917590c7cb001a84149",
+  "http_sha_records_checked": 267,
+  "blocks": 61,
+  "block_transactions": 530,
+  "type_counts": {
+    "16": 200,
+    "4": 313,
+    "12": 15,
+    "7": 2
+  },
+  "application_status_counts": {
+    "succeeded": 530
+  },
+  "fee_asset_counts": {
+    "None": 219,
+    "2aYFFuvuE6wcckNSQFThNrkuhXvWEYqDEXadKkWqoBmR": 310,
+    "ATrsNse6UZwNSMruNKsR4bnoTsp89BvLMmBZECRcPoif": 1
+  },
+  "detail_files": 202,
+  "actual_block_time_span_seconds": 3753.54,
+  "raw3": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/WAVES/20261010T231506Z/raw_transactions/tx_Ho6S929pFbYEb2NSxAy924KCWRjKNFPqTiEHYCoNhTBi.json",
+      "sha256": "e440d3fd6cdacf26c09727a3c9705355de038a174ced9c10a1ee2167d35f8fb2",
+      "tx": {
+        "type": 7,
+        "id": "Ho6S929pFbYEb2NSxAy924KCWRjKNFPqTiEHYCoNhTBi",
+        "fee": 300000,
+        "feeAssetId": null,
+        "timestamp": 1791673797832,
+        "version": 3,
+        "chainId": 87,
+        "sender": "3PEjHv3JGjcWNpYEEkif2w8NXV4kbhnoGgu",
+        "senderPublicKey": "9cpfKN9suPNvfeUNphzxXMjcnn974eme8ZhWUjaktzU5",
+        "proofs": [
+          "5jQqAk8TjGg55tP4mM39TtbaHkJroM5RVwjDBc1CQEMh146VxEXGVgPPGw5TMfQZZ32pEMNvPAgeF8DCoPrVxZME"
+        ],
+        "order1": {
+          "version": 3,
+          "id": "9nLW8wd63e67RFvmjZaf6HsBG3cGdEg1fEDQ1mZEatQh",
+          "sender": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+          "senderPublicKey": "7K5pDam3j5tf9rsxAVm11v48XMBKhGRWku5DwmoNtFUR",
+          "matcherPublicKey": "9cpfKN9suPNvfeUNphzxXMjcnn974eme8ZhWUjaktzU5",
+          "assetPair": {
+            "amountAsset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+            "priceAsset": null
+          },
+          "orderType": "buy",
+          "amount": 13503450,
+          "price": 56236774150,
+          "timestamp": 1791673664921,
+          "expiration": 1794179264921,
+          "matcherFee": 7593905,
+          "signature": "oZWsKx1HKhqt27DGxDo6vAyiR4BuyzHGZgA6BzTVDw3RKykNcr7XZt5JXbHGYxP86c2RYK49t83vzzEwYm4ivUZ",
+          "proofs": [
+            "oZWsKx1HKhqt27DGxDo6vAyiR4BuyzHGZgA6BzTVDw3RKykNcr7XZt5JXbHGYxP86c2RYK49t83vzzEwYm4ivUZ",
+            "oZWsKx1HKhqt27DGxDo6vAyiR4BuyzHGZgA6BzTVDw3RKykNcr7XZt5JXbHGYxP86c2RYK49t83vzzEwYm4ivUZ"
+          ],
+          "matcherFeeAssetId": null
+        },
+        "order2": {
+          "version": 4,
+          "id": "34GrfyQcSmbLAqcTu8GSy44GbT7UJRrpvdieHsCJFCq3",
+          "sender": "3P32bBAe5iZeHy6F9maAWH4JUd9AHM9uFgC",
+          "senderPublicKey": "GcCknbLfEv7YrPexUHQJu9gzANg2NqVnJ5EKo9FWUm1V",
+          "matcherPublicKey": "9cpfKN9suPNvfeUNphzxXMjcnn974eme8ZhWUjaktzU5",
+          "assetPair": {
+            "amountAsset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+            "priceAsset": null
+          },
+          "orderType": "sell",
+          "amount": 13503450,
+          "price": 56236774150,
+          "timestamp": 1791673796648,
+          "expiration": 1794179396648,
+          "matcherFee": 6774008214,
+          "signature": "T9iRPaTfQwZYUkQbAVGbxtahdpy5L2GDqBD5GQd1kygLphoY8Y9WwFAta7YPj6N1ufjcHWgt6DhwKRdc1M6uqdq",
+          "proofs": [
+            "T9iRPaTfQwZYUkQbAVGbxtahdpy5L2GDqBD5GQd1kygLphoY8Y9WwFAta7YPj6N1ufjcHWgt6DhwKRdc1M6uqdq"
+          ],
+          "matcherFeeAssetId": "Atqv59EYzjFGuitKVnMRk6H8FukjoV3ktPorbEys25on",
+          "eip712Signature": null,
+          "priceMode": "assetDecimals"
+        },
+        "amount": 13503450,
+        "price": 56236774150,
+        "buyMatcherFee": 0,
+        "sellMatcherFee": 6769375392,
+        "height": 5439125,
+        "applicationStatus": "succeeded",
+        "spentComplexity": 0
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/WAVES/20261010T231506Z/raw_transactions/tx_4vnpD5WKWckrDhAZdcGcrw2kv1hJJvrRmCc7aKJyXm82.json",
+      "sha256": "def385179cfcb9b9c676258d56278980f1d22e3975ffb5818932c872459c91ea",
+      "tx": {
+        "type": 16,
+        "id": "4vnpD5WKWckrDhAZdcGcrw2kv1hJJvrRmCc7aKJyXm82",
+        "fee": 500000,
+        "feeAssetId": null,
+        "timestamp": 1791673752727,
+        "version": 2,
+        "chainId": 87,
+        "sender": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+        "senderPublicKey": "4RcjX9wUsEnqUkYQ8TeW82tNvHYC5PtxTNbgdtTwKevD",
+        "proofs": [
+          "49Y6Pi5DsWeWBwr78DcnARqSbxrtcCJdw6HgdhW8rPjNmogUmaQ4iXNGCi9hZMwDUB4bFsg8ZBNmh6LQpVvzCDkw"
+        ],
+        "dApp": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+        "payment": [
+          {
+            "amount": 110676,
+            "assetId": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi"
+          }
+        ],
+        "call": {
+          "function": "swap",
+          "args": [
+            {
+              "type": "string",
+              "value": "110676/3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw,wx,9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi,AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ;3P9VPwVfNj3dDevQZt1Z951A4K57cmQmCgk,puzzle,AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ,DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs;3PFob7QBBsBcZurJT8auao9bgaXQspvysKc,pz_ranged,DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs,HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS"
+            },
+            {
+              "type": "integer",
+              "value": 0
+            }
+          ]
+        },
+        "height": 5439125,
+        "applicationStatus": "succeeded",
+        "spentComplexity": 11473,
+        "stateChanges": {
+          "data": [],
+          "transfers": [
+            {
+              "address": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+              "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+              "amount": 1049040
+            }
+          ],
+          "issues": [],
+          "reissues": [],
+          "burns": [],
+          "sponsorFees": [],
+          "leases": [],
+          "leaseCancels": [],
+          "invokes": [
+            {
+              "dApp": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+              "call": {
+                "function": "swap",
+                "args": [
+                  {
+                    "type": "Int",
+                    "value": 1
+                  },
+                  {
+                    "type": "String",
+                    "value": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ"
+                  },
+                  {
+                    "type": "String",
+                    "value": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU"
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi",
+                  "amount": 110676
+                }
+              ],
+              "stateChanges": {
+                "data": [],
+                "transfers": [
+                  {
+                    "address": "3PEjHv3JGjcWNpYEEkif2w8NXV4kbhnoGgu",
+                    "asset": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi",
+                    "amount": 221
+                  },
+                  {
+                    "address": "3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw",
+                    "asset": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi",
+                    "amount": 221
+                  },
+                  {
+                    "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                    "asset": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ",
+                    "amount": 111048
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": [
+                  {
+                    "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                    "call": {
+                      "function": "getLpAssetFromPoolAssetsREADONLY",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi"
+                        },
+                        {
+                          "type": "String",
+                          "value": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                    "call": {
+                      "function": "getLpAssetFromPoolAssetsREADONLY",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ"
+                        },
+                        {
+                          "type": "String",
+                          "value": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                    "call": {
+                      "function": "getPoolAddressFromLpAssetREADONLY",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "DsDN5YwWZQiTY5WJAVD5rd6WHKAZuuLYQK7v7YDGxFtR"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                    "call": {
+                      "function": "getPoolStatusREADONLY",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                    "call": {
+                      "function": "getSwapFeeREADONLY",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw",
+                    "call": {
+                      "function": "calculateAmountOutForSwapAndSendTokens",
+                      "args": [
+                        {
+                          "type": "Int",
+                          "value": 110234
+                        },
+                        {
+                          "type": "Boolean",
+                          "value": true
+                        },
+                        {
+                          "type": "Int",
+                          "value": 1
+                        },
+                        {
+                          "type": "String",
+                          "value": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93"
+                        },
+                        {
+                          "type": "Int",
+                          "value": 221
+                        }
+                      ]
+                    },
+                    "payment": [
+                      {
+                        "assetId": "9wc3LXNA4TEBsXyKtoLE9mrbDD7WMHXvXrCjZvabLAsi",
+                        "amount": 110234
+                      }
+                    ],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [
+                        {
+                          "address": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+                          "asset": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ",
+                          "amount": 111048
+                        }
+                      ],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": [
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "isPoolSwapDisabledREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "3P3tJNZWVH6uHvX5JMP1Qy8U7idDWVT9jXw"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getSwapContractREADONLY",
+                            "args": []
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "dApp": "3P9VPwVfNj3dDevQZt1Z951A4K57cmQmCgk",
+              "call": {
+                "function": "swap",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 0
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ",
+                  "amount": 111048
+                }
+              ],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "global_DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs_balance",
+                    "type": "integer",
+                    "value": 62174669699
+                  },
+                  {
+                    "key": "global_AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ_balance",
+                    "type": "integer",
+                    "value": 135822709
+                  },
+                  {
+                    "key": "global_earnedByOwner",
+                    "type": "integer",
+                    "value": 1298306502
+                  },
+                  {
+                    "key": "global_volume",
+                    "type": "integer",
+                    "value": 137829702355
+                  },
+                  {
+                    "key": "global_volume_usd",
+                    "type": "integer",
+                    "value": 47447713418
+                  }
+                ],
+                "transfers": [
+                  {
+                    "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                    "asset": "DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs",
+                    "amount": 1027468
+                  },
+                  {
+                    "address": "3PPCzX2doZ7agBNuGSKqjrbdXgGEtE7CpQ3",
+                    "asset": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ",
+                    "amount": 111
+                  },
+                  {
+                    "address": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+                    "asset": "AP4Cb5xLYGH6ZigHreCZHoXpQTWDkPsG2BHqfDUx6taJ",
+                    "amount": 444
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": []
+              }
+            },
+            {
+              "dApp": "3PFob7QBBsBcZurJT8auao9bgaXQspvysKc",
+              "call": {
+                "function": "swap",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 0
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs",
+                  "amount": 1027468
+                }
+              ],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "globalParams_DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs",
+                    "type": "string",
+                    "value": "1855779299087__1909244306__13967359__74340936742__0__5531048698__1855778272647__5439100"
+                  },
+                  {
+                    "key": "globalParams_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                    "type": "string",
+                    "value": "1902156255648__36696054132__25924833__137984310571__0__-5531040969__1902157307739__5439100"
+                  },
+                  {
+                    "key": "global_volume_usd",
+                    "type": "integer",
+                    "value": 8777288381
+                  }
+                ],
+                "transfers": [
+                  {
+                    "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                    "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                    "amount": 1052091
+                  },
+                  {
+                    "address": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+                    "asset": "DgER5m4fWpSFXhXDBxBye1B4HHCwdRttsbU5LBz6XEYs",
+                    "amount": 514
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": []
+              }
+            },
+            {
+              "dApp": "3PQAhPM5iHQyYrAqTVts53UgiLGtVuSZ8xD",
+              "call": {
+                "function": "swapReadOnly",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS"
+                  },
+                  {
+                    "type": "String",
+                    "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 3051
+                  }
+                ]
+              },
+              "payment": [],
+              "stateChanges": {
+                "data": [],
+                "transfers": [],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": []
+              }
+            },
+            {
+              "dApp": "3PQAhPM5iHQyYrAqTVts53UgiLGtVuSZ8xD",
+              "call": {
+                "function": "swap",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 0
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                  "amount": 3051
+                }
+              ],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "global_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_balance",
+                    "type": "integer",
+                    "value": 29840668899
+                  },
+                  {
+                    "key": "global_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_balance",
+                    "type": "integer",
+                    "value": 83829859815
+                  },
+                  {
+                    "key": "global_earnedByOwner",
+                    "type": "integer",
+                    "value": 19812509369
+                  },
+                  {
+                    "key": "global_volume",
+                    "type": "integer",
+                    "value": 5554874172530
+                  },
+                  {
+                    "key": "global_volume_usd",
+                    "type": "integer",
+                    "value": 493880335707
+                  }
+                ],
+                "transfers": [
+                  {
+                    "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                    "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                    "amount": 13299
+                  },
+                  {
+                    "address": "3PMcMiMEs6w56NRGacksXtFG5zS7doE9fpL",
+                    "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                    "amount": 6
+                  },
+                  {
+                    "address": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+                    "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                    "amount": 24
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": []
+              }
+            },
+            {
+              "dApp": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW",
+              "call": {
+                "function": "topUpReward",
+                "args": []
+              },
+              "payment": [
+                {
+                  "assetId": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                  "amount": 13299
+                }
+              ],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "global_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_earnings",
+                    "type": "integer",
+                    "value": 1350671226350
+                  },
+                  {
+                    "key": "global_lastCheck_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_interest",
+                    "type": "integer",
+                    "value": 1364705597487461687
+                  }
+                ],
+                "transfers": [],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": [
+                  {
+                    "dApp": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                    "call": {
+                      "function": "exchange",
+                      "args": [
+                        {
+                          "type": "Int",
+                          "value": 1
+                        }
+                      ]
+                    },
+                    "payment": [
+                      {
+                        "assetId": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                        "amount": 13299
+                      }
+                    ],
+                    "stateChanges": {
+                      "data": [
+                        {
+                          "key": "A_asset_balance",
+                          "type": "integer",
+                          "value": 1846678047
+                        },
+                        {
+                          "key": "B_asset_balance",
+                          "type": "integer",
+                          "value": 8160503332
+                        }
+                      ],
+                      "transfers": [
+                        {
+                          "address": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW",
+                          "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                          "amount": 2990
+                        },
+                        {
+                          "address": "3P6J84oH51DzY6xk2mT5TheXRbrCwBMxonp",
+                          "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                          "amount": 6
+                        },
+                        {
+                          "address": "3PLk7wu8tovkaszYGLZy4g4yKMMRMuHeUwg",
+                          "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                          "amount": 1
+                        }
+                      ],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": [
+                        {
+                          "dApp": "3PBFHAHS4PZaXpS7gT5SPLnuPh7YPoJgCfE",
+                          "call": {
+                            "function": "exchange",
+                            "args": [
+                              {
+                                "type": "ByteVector",
+                                "value": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW"
+                              },
+                              {
+                                "type": "Array",
+                                "value": [
+                                  {
+                                    "type": "String",
+                                    "value": "1"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "Array",
+                                "value": [
+                                  {
+                                    "type": "Int",
+                                    "value": 13299
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "Array",
+                                "value": [
+                                  {
+                                    "type": "ByteVector",
+                                    "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": [
+                              {
+                                "dApp": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                "call": {
+                                  "function": "stakeUnstake",
+                                  "args": [
+                                    {
+                                      "type": "Boolean",
+                                      "value": false
+                                    },
+                                    {
+                                      "type": "Int",
+                                      "value": 2997
+                                    },
+                                    {
+                                      "type": "String",
+                                      "value": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": [
+                                    {
+                                      "dApp": "3PFTbywqxtFfukX3HyT881g4iW5K4QL3FAS",
+                                      "call": {
+                                        "function": "unStake",
+                                        "args": [
+                                          {
+                                            "type": "Int",
+                                            "value": 2997
+                                          }
+                                        ]
+                                      },
+                                      "payment": [],
+                                      "stateChanges": {
+                                        "data": [
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastCheck_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_interest",
+                                            "type": "integer",
+                                            "value": 263351571925
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_claimed",
+                                            "type": "integer",
+                                            "value": 0
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastCheck_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_interest",
+                                            "type": "integer",
+                                            "value": 126987822366
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_claimed",
+                                            "type": "integer",
+                                            "value": 2005812153
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_staked",
+                                            "type": "integer",
+                                            "value": 1846678047
+                                          },
+                                          {
+                                            "key": "global_staked",
+                                            "type": "integer",
+                                            "value": 15927615770306
+                                          },
+                                          {
+                                            "key": "global_lastUnstakeHeight",
+                                            "type": "integer",
+                                            "value": 5438570
+                                          },
+                                          {
+                                            "key": "global_unstaked",
+                                            "type": "integer",
+                                            "value": 12370645
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastUnstakeHeight",
+                                            "type": "integer",
+                                            "value": 5438570
+                                          },
+                                          {
+                                            "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_unstaked",
+                                            "type": "integer",
+                                            "value": 7446131
+                                          }
+                                        ],
+                                        "transfers": [
+                                          {
+                                            "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                            "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                            "amount": 0
+                                          },
+                                          {
+                                            "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                            "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                            "amount": 0
+                                          },
+                                          {
+                                            "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                            "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                            "amount": 2997
+                                          }
+                                        ],
+                                        "issues": [],
+                                        "reissues": [],
+                                        "burns": [],
+                                        "sponsorFees": [],
+                                        "leases": [],
+                                        "leaseCancels": [],
+                                        "invokes": []
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/WAVES/20261010T231506Z/raw_transactions/tx_E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ.json",
+      "sha256": "20adbafb9d6a3e699b296a33d784c25ecd751b413d7ada6e70d7c3bf3a19315f",
+      "tx": {
+        "type": 16,
+        "id": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ",
+        "fee": 1000000,
+        "feeAssetId": null,
+        "timestamp": 1791673461203,
+        "version": 1,
+        "sender": "3P3Yzn5Cw8VgcpyN5aPrC1YG5in9f6nSP8B",
+        "senderPublicKey": "DgVn3QK5eVmMA6JFzUbvtu3UdMPkZZAM4HvyTG21Jnh9",
+        "proofs": [
+          "SWkq8sSzkj353DKCkJXeZiD65ocE3ZDXTTnyhnQmGiyuJCwxprYMuLziZpFdeTamu92eZZMpWMbBmuCmwM992vX"
+        ],
+        "dApp": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt",
+        "payment": [],
+        "call": {
+          "function": "bp",
+          "args": [
+            {
+              "type": "integer",
+              "value": 3557267
+            }
+          ]
+        },
+        "height": 5439120,
+        "applicationStatus": "succeeded",
+        "spentComplexity": 11964,
+        "stateChanges": {
+          "data": [],
+          "transfers": [
+            {
+              "address": "3P3Yzn5Cw8VgcpyN5aPrC1YG5in9f6nSP8B",
+              "asset": null,
+              "amount": 10000000
+            }
+          ],
+          "issues": [],
+          "reissues": [],
+          "burns": [],
+          "sponsorFees": [],
+          "leases": [],
+          "leaseCancels": [],
+          "invokes": [
+            {
+              "dApp": "3PFB6LJyShsCKEA1AU1U1WLbDazqyj6ZL9b",
+              "call": {
+                "function": "createOrder",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "WAVES"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 2083333333
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                  "amount": 3557267
+                }
+              ],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "global_ordersAmount",
+                    "type": "integer",
+                    "value": 15643
+                  },
+                  {
+                    "key": "order_15643_token0",
+                    "type": "string",
+                    "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                  },
+                  {
+                    "key": "order_15643_amount0",
+                    "type": "integer",
+                    "value": 3557267
+                  },
+                  {
+                    "key": "order_15643_amount1",
+                    "type": "integer",
+                    "value": 2083333333
+                  },
+                  {
+                    "key": "order_15643_token1",
+                    "type": "string",
+                    "value": "WAVES"
+                  },
+                  {
+                    "key": "order_15643_fulfilled0",
+                    "type": "integer",
+                    "value": 0
+                  },
+                  {
+                    "key": "order_15643_fulfilled1",
+                    "type": "integer",
+                    "value": 0
+                  },
+                  {
+                    "key": "order_15643_owner",
+                    "type": "string",
+                    "value": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt"
+                  },
+                  {
+                    "key": "order_15643_status",
+                    "type": "string",
+                    "value": "active"
+                  },
+                  {
+                    "key": "order_15643_timestamp",
+                    "type": "integer",
+                    "value": 1791673460592
+                  },
+                  {
+                    "key": "order_15643_txId",
+                    "type": "string",
+                    "value": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ"
+                  },
+                  {
+                    "key": "user_3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt_orders",
+                    "type": "string",
+                    "value": "14744,14745,14746,14747,14755,14757,14758,14759,14760,14761,14762,14763,14764,14765,14766,14767,14770,14772,14773,14774,14775,14776,14778,14779,14786,14787,14790,14792,14793,14794,14795,14796,14798,14799,14802,14803,14804,14805,14815,14816,14817,14818,14819,14823,14824,14826,14828,14829,14831,14833,14835,14836,14837,14838,14839,14840,14841,14842,14843,14844,14845,14846,14847,14848,14849,14851,14852,14853,14854,14855,14856,14857,14858,14862,14863,14864,14865,14866,14867,14868,14869,14870,14871,14872,14873,14874,14875,14876,14877,14879,14884,14891,14892,14894,14897,14900,14909,14912,14913,14921,14928,14941,14947,14948,14949,14955,14958,14960,14962,14965,14967,14968,14971,14983,14990,14993,14998,14999,15001,15004,15005,15007,15008,15010,15011,15015,15016,15020,15021,15024,15025,15036,15037,15038,15039,15040,15041,15043,15044,15045,15046,15047,15049,15050,15051,15052,15054,15055,15056,15060,15061,15062,15063,15064,15065,15066,15067,15068,15069,15070,15071,15072,15073,15074,15075,15076,15077,15078,15079,15081,15082,15083,15084,15085,15090,15091,15092,15093,15094,15095,15096,15097,15098,15100,15101,15102,15107,15108,15110,15111,15112,15114,15115,15116,15119,15120,15121,15123,15124,15125,15127,15128,15130,15133,15134,15135,15136,15139,15142,15143,15144,15145,15147,15167,15168,15170,15182,15183,15184,15185,15186,15188,15202,15203,15217,15225,15226,15227,15228,15229,15230,15231,15232,15233,15234,15270,15271,15272,15273,15274,15293,15294,15295,15296,15297,15298,15300,15301,15302,15303,15304,15305,15306,15307,15308,15309,15311,15312,15313,15314,15315,15316,15317,15318,15319,15320,15321,15322,15323,15324,15325,15326,15327,15328,15329,15330,15331,15332,15333,15334,15335,15336,15338,15339,15340,15341,15342,15343,15344,15345,15346,15347,15348,15349,15350,15351,15353,15354,15355,15356,15359,15360,15364,15366,15374,15381,15408,15409,15410,15412,15423,15465,15466,15469,15470,15471,15472,15473,15474,15475,15476,15477,15479,15480,15481,15482,15484,15485,15488,15489,15490,15492,15493,15495,15496,15497,15499,15500,15501,15502,15503,15504,15506,15511,15512,15513,15514,15515,15516,15517,15518,15519,15520,15521,15522,15523,15524,15525,15526,15527,15528,15529,15530,15531,15532,15533,15534,15535,15536,15537,15538,15539,15540,15541,15542,15543,15544,15545,15546,15547,15549,15550,15551,15552,15553,15554,15555,15556,15559,15560,15561,15562,15563,15566,15567,15568,15569,15570,15571,15572,15573,15574,15575,15576,15577,15578,15579,15580,15581,15582,15583,15584,15585,15586,15587,15588,15589,15590,15591,15592,15593,15594,15596,15599,15600,15601,15602,15603,15605,15607,15608,15609,15610,15611,15612,15613,15614,15615,15616,15617,15618,15619,15620,15621,15622,15623,15627,15628,15629,15630,15631,15632,15633,15634,15635,15636,15637,15638,15639,15640,15641,15642,15643"
+                  }
+                ],
+                "transfers": [],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": []
+              }
+            },
+            {
+              "dApp": "3PQn4BwNW1kcX1gagVHWxSP5RyQ3V9UYPT8",
+              "call": {
+                "function": "buybackPWR",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "2083333333/15643>2083333333,limit,WAVES,2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                  }
+                ]
+              },
+              "payment": [],
+              "stateChanges": {
+                "data": [
+                  {
+                    "key": "last_buyback_hour",
+                    "type": "integer",
+                    "value": 90652
+                  },
+                  {
+                    "key": "total_buyback_waves",
+                    "type": "integer",
+                    "value": 15260416664257
+                  },
+                  {
+                    "key": "total_buyback_pwr",
+                    "type": "integer",
+                    "value": 68201809858
+                  }
+                ],
+                "transfers": [
+                  {
+                    "address": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt",
+                    "asset": null,
+                    "amount": 5000000
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": [
+                  {
+                    "dApp": "3PGWhtvCSz1TRJhe3BJSrvQigrtKuyXsgma",
+                    "call": {
+                      "function": "opAllowed",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "buybackPWR"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PKkojKdd6BBzTf1RXbQVfUDraNFXXHKzQF",
+                    "call": {
+                      "function": "priceInfo",
+                      "args": [
+                        {
+                          "type": "Int",
+                          "value": 4
+                        },
+                        {
+                          "type": "String",
+                          "value": "PWR-USDT"
+                        }
+                      ]
+                    },
+                    "payment": [],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": []
+                    }
+                  },
+                  {
+                    "dApp": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                    "call": {
+                      "function": "swap",
+                      "args": [
+                        {
+                          "type": "String",
+                          "value": "2083333333/15643>2083333333,limit,WAVES,2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                        },
+                        {
+                          "type": "Int",
+                          "value": 3539118
+                        }
+                      ]
+                    },
+                    "payment": [
+                      {
+                        "assetId": null,
+                        "amount": 2083333333
+                      }
+                    ],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [
+                        {
+                          "address": "3PQn4BwNW1kcX1gagVHWxSP5RyQ3V9UYPT8",
+                          "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                          "amount": 3546951
+                        }
+                      ],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": [
+                        {
+                          "dApp": "3PFB6LJyShsCKEA1AU1U1WLbDazqyj6ZL9b",
+                          "call": {
+                            "function": "fulfillOrder",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "15643"
+                              }
+                            ]
+                          },
+                          "payment": [
+                            {
+                              "assetId": null,
+                              "amount": 2083333333
+                            }
+                          ],
+                          "stateChanges": {
+                            "data": [
+                              {
+                                "key": "order_15643_fulfilled0",
+                                "type": "integer",
+                                "value": 3557267
+                              },
+                              {
+                                "key": "order_15643_fulfilled1",
+                                "type": "integer",
+                                "value": 2083333333
+                              },
+                              {
+                                "key": "order_15643_status",
+                                "type": "string",
+                                "value": "closed"
+                              }
+                            ],
+                            "transfers": [
+                              {
+                                "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                                "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                                "amount": 3557267
+                              },
+                              {
+                                "address": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt",
+                                "asset": null,
+                                "amount": 2083333333
+                              }
+                            ],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PNETDaWyAcBKAnfBBkwhqNpauET24dJhr2",
+                          "call": {
+                            "function": "swapReadOnly",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                              },
+                              {
+                                "type": "String",
+                                "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                              },
+                              {
+                                "type": "Int",
+                                "value": 10316
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PNETDaWyAcBKAnfBBkwhqNpauET24dJhr2",
+                          "call": {
+                            "function": "swap",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                              },
+                              {
+                                "type": "Int",
+                                "value": 0
+                              }
+                            ]
+                          },
+                          "payment": [
+                            {
+                              "assetId": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                              "amount": 10316
+                            }
+                          ],
+                          "stateChanges": {
+                            "data": [
+                              {
+                                "key": "global_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_balance",
+                                "type": "integer",
+                                "value": 4290994286
+                              },
+                              {
+                                "key": "global_2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21_balance",
+                                "type": "integer",
+                                "value": 68019573
+                              },
+                              {
+                                "key": "global_earnedByOwner",
+                                "type": "integer",
+                                "value": 1926483043
+                              },
+                              {
+                                "key": "global_volume",
+                                "type": "integer",
+                                "value": 1000513385255
+                              },
+                              {
+                                "key": "global_volume_usd",
+                                "type": "integer",
+                                "value": 5811447981
+                              }
+                            ],
+                            "transfers": [
+                              {
+                                "address": "3PGFHzVGT4NTigwCKP1NcwoXkodVZwvBuuU",
+                                "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                "amount": 637821
+                              },
+                              {
+                                "address": "3P8qVX189qpoTJZQQQdKS9endHK5sxWsvrd",
+                                "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                "amount": 1306
+                              },
+                              {
+                                "address": "3PFWAVKmXjfHXyzJb12jCbhP4Uhi9t4uWiD",
+                                "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                "amount": 5224
+                              }
+                            ],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW",
+                          "call": {
+                            "function": "topUpReward",
+                            "args": []
+                          },
+                          "payment": [
+                            {
+                              "assetId": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                              "amount": 637821
+                            }
+                          ],
+                          "stateChanges": {
+                            "data": [
+                              {
+                                "key": "global_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_earnings",
+                                "type": "integer",
+                                "value": 1350671223360
+                              },
+                              {
+                                "key": "global_lastCheck_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_interest",
+                                "type": "integer",
+                                "value": 1364705594509374038
+                              }
+                            ],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": [
+                              {
+                                "dApp": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                "call": {
+                                  "function": "exchange",
+                                  "args": [
+                                    {
+                                      "type": "Int",
+                                      "value": 1
+                                    }
+                                  ]
+                                },
+                                "payment": [
+                                  {
+                                    "assetId": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                    "amount": 637821
+                                  }
+                                ],
+                                "stateChanges": {
+                                  "data": [
+                                    {
+                                      "key": "A_asset_balance",
+                                      "type": "integer",
+                                      "value": 1846681044
+                                    },
+                                    {
+                                      "key": "B_asset_balance",
+                                      "type": "integer",
+                                      "value": 8160490033
+                                    }
+                                  ],
+                                  "transfers": [
+                                    {
+                                      "address": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW",
+                                      "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                      "amount": 143480
+                                    },
+                                    {
+                                      "address": "3P6J84oH51DzY6xk2mT5TheXRbrCwBMxonp",
+                                      "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                      "amount": 303
+                                    },
+                                    {
+                                      "address": "3PLk7wu8tovkaszYGLZy4g4yKMMRMuHeUwg",
+                                      "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                      "amount": 86
+                                    }
+                                  ],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": [
+                                    {
+                                      "dApp": "3PBFHAHS4PZaXpS7gT5SPLnuPh7YPoJgCfE",
+                                      "call": {
+                                        "function": "exchange",
+                                        "args": [
+                                          {
+                                            "type": "ByteVector",
+                                            "value": "3PKUxbZaSYfsR7wu2HaAgiirHYwAMupDrYW"
+                                          },
+                                          {
+                                            "type": "Array",
+                                            "value": [
+                                              {
+                                                "type": "String",
+                                                "value": "1"
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "Array",
+                                            "value": [
+                                              {
+                                                "type": "Int",
+                                                "value": 637821
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "Array",
+                                            "value": [
+                                              {
+                                                "type": "ByteVector",
+                                                "value": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p"
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      "payment": [],
+                                      "stateChanges": {
+                                        "data": [],
+                                        "transfers": [],
+                                        "issues": [],
+                                        "reissues": [],
+                                        "burns": [],
+                                        "sponsorFees": [],
+                                        "leases": [],
+                                        "leaseCancels": [],
+                                        "invokes": [
+                                          {
+                                            "dApp": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                            "call": {
+                                              "function": "stakeUnstake",
+                                              "args": [
+                                                {
+                                                  "type": "Boolean",
+                                                  "value": false
+                                                },
+                                                {
+                                                  "type": "Int",
+                                                  "value": 143869
+                                                },
+                                                {
+                                                  "type": "String",
+                                                  "value": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS"
+                                                }
+                                              ]
+                                            },
+                                            "payment": [],
+                                            "stateChanges": {
+                                              "data": [],
+                                              "transfers": [],
+                                              "issues": [],
+                                              "reissues": [],
+                                              "burns": [],
+                                              "sponsorFees": [],
+                                              "leases": [],
+                                              "leaseCancels": [],
+                                              "invokes": [
+                                                {
+                                                  "dApp": "3PFTbywqxtFfukX3HyT881g4iW5K4QL3FAS",
+                                                  "call": {
+                                                    "function": "unStake",
+                                                    "args": [
+                                                      {
+                                                        "type": "Int",
+                                                        "value": 143869
+                                                      }
+                                                    ]
+                                                  },
+                                                  "payment": [],
+                                                  "stateChanges": {
+                                                    "data": [
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastCheck_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_interest",
+                                                        "type": "integer",
+                                                        "value": 263351571925
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p_claimed",
+                                                        "type": "integer",
+                                                        "value": 0
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastCheck_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_interest",
+                                                        "type": "integer",
+                                                        "value": 126987822366
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS_claimed",
+                                                        "type": "integer",
+                                                        "value": 2005812153
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_staked",
+                                                        "type": "integer",
+                                                        "value": 1846681044
+                                                      },
+                                                      {
+                                                        "key": "global_staked",
+                                                        "type": "integer",
+                                                        "value": 15927615773303
+                                                      },
+                                                      {
+                                                        "key": "global_lastUnstakeHeight",
+                                                        "type": "integer",
+                                                        "value": 5438570
+                                                      },
+                                                      {
+                                                        "key": "global_unstaked",
+                                                        "type": "integer",
+                                                        "value": 12367648
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_lastUnstakeHeight",
+                                                        "type": "integer",
+                                                        "value": 5438570
+                                                      },
+                                                      {
+                                                        "key": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee_unstaked",
+                                                        "type": "integer",
+                                                        "value": 7443134
+                                                      }
+                                                    ],
+                                                    "transfers": [
+                                                      {
+                                                        "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                                        "asset": "DG2xFkPdDwKUoBkzGAhQtLpSGzfXLiCYPEzeKH2Ad24p",
+                                                        "amount": 0
+                                                      },
+                                                      {
+                                                        "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                                        "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                                        "amount": 0
+                                                      },
+                                                      {
+                                                        "address": "3PBHyEwmERR1CEkrTNbPj2bgyisTfPRqfee",
+                                                        "asset": "HEB8Qaw9xrWpWs8tHsiATYGBWDBtP2S7kcPALrMu43AS",
+                                                        "amount": 143869
+                                                      }
+                                                    ],
+                                                    "issues": [],
+                                                    "reissues": [],
+                                                    "burns": [],
+                                                    "sponsorFees": [],
+                                                    "leases": [],
+                                                    "leaseCancels": [],
+                                                    "invokes": []
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "dApp": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3",
+              "call": {
+                "function": "swapByRoutes",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "2083333333/3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t,wx,WAVES,2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 3557267
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": null,
+                  "amount": 2083333333
+                }
+              ],
+              "stateChanges": {
+                "data": [],
+                "transfers": [
+                  {
+                    "address": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt",
+                    "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                    "amount": 3621099
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": [
+                  {
+                    "dApp": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+                    "call": {
+                      "function": "swap",
+                      "args": [
+                        {
+                          "type": "Int",
+                          "value": 1
+                        },
+                        {
+                          "type": "String",
+                          "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                        },
+                        {
+                          "type": "String",
+                          "value": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3"
+                        }
+                      ]
+                    },
+                    "payment": [
+                      {
+                        "assetId": null,
+                        "amount": 2083333333
+                      }
+                    ],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [
+                        {
+                          "address": "3PEjHv3JGjcWNpYEEkif2w8NXV4kbhnoGgu",
+                          "asset": null,
+                          "amount": 4166666
+                        },
+                        {
+                          "address": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                          "asset": null,
+                          "amount": 4166666
+                        },
+                        {
+                          "address": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3",
+                          "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                          "amount": 3621099
+                        }
+                      ],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": [
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getLpAssetFromPoolAssetsREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "WAVES"
+                              },
+                              {
+                                "type": "String",
+                                "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getLpAssetFromPoolAssetsREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                              },
+                              {
+                                "type": "String",
+                                "value": "WAVES"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getPoolAddressFromLpAssetREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "AKQsEQoeinKRFtdx6rhKWcpkAMu6cbDLdtSWnR8tpBCq"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getPoolStatusREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getSwapFeeREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                          "call": {
+                            "function": "calculateAmountOutForSwapAndSendTokens",
+                            "args": [
+                              {
+                                "type": "Int",
+                                "value": 2075000001
+                              },
+                              {
+                                "type": "Boolean",
+                                "value": true
+                              },
+                              {
+                                "type": "Int",
+                                "value": 1
+                              },
+                              {
+                                "type": "String",
+                                "value": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93"
+                              },
+                              {
+                                "type": "Int",
+                                "value": 4166666
+                              }
+                            ]
+                          },
+                          "payment": [
+                            {
+                              "assetId": null,
+                              "amount": 2075000001
+                            }
+                          ],
+                          "stateChanges": {
+                            "data": [
+                              {
+                                "key": "%s%s__stakedBalance__WAVES",
+                                "type": "integer",
+                                "value": 1213156317508
+                              },
+                              {
+                                "key": "%s%s__shareAssetBalance__3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                "type": "integer",
+                                "value": 1213156317507
+                              }
+                            ],
+                            "transfers": [
+                              {
+                                "address": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+                                "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                                "amount": 3621099
+                              }
+                            ],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": [
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "isPoolSwapDisabledREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getSwapContractREADONLY",
+                                  "args": []
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getPoolLeaseConfigREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    },
+                                    {
+                                      "type": "String",
+                                      "value": "WAVES"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                "call": {
+                                  "function": "deposit",
+                                  "args": []
+                                },
+                                "payment": [
+                                  {
+                                    "assetId": null,
+                                    "amount": 1660000000
+                                  }
+                                ],
+                                "stateChanges": {
+                                  "data": [
+                                    {
+                                      "key": "%s__leaseId",
+                                      "type": "binary",
+                                      "value": "base64:i6ZOoevLhE9Z88sklbaSudcWs1A33qh39yTraYs0YZc="
+                                    },
+                                    {
+                                      "key": "%s__leaseAmount",
+                                      "type": "integer",
+                                      "value": 19844314739655
+                                    }
+                                  ],
+                                  "transfers": [
+                                    {
+                                      "address": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                                      "asset": "3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                      "amount": 1660000000
+                                    }
+                                  ],
+                                  "issues": [],
+                                  "reissues": [
+                                    {
+                                      "assetId": "3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                      "isReissuable": true,
+                                      "quantity": 1660000000
+                                    }
+                                  ],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [
+                                    {
+                                      "id": "AQ8kfhS8BVQ9rLPthZsozSXeCgq5oexMiy3p6GLAu6AA",
+                                      "originTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ",
+                                      "sender": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                      "recipient": "3P3RZeHi4LTjpZdpw7kmkVSbQ84qDfrVy8G",
+                                      "amount": 19844314739655,
+                                      "height": 5439120,
+                                      "status": "canceled",
+                                      "cancelHeight": 5439120,
+                                      "cancelTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ"
+                                    }
+                                  ],
+                                  "leaseCancels": [
+                                    {
+                                      "id": "8VVWjgazovyg4x8mziSWiSMgChwTVzTraTQfGrBC3GPF",
+                                      "originTransactionId": "5vi4g2nfCc6GftyYZvMTVVmkBQCWdz82mMyRP8KcQyVM",
+                                      "sender": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                      "recipient": "3P3RZeHi4LTjpZdpw7kmkVSbQ84qDfrVy8G",
+                                      "amount": 19842654739655,
+                                      "height": 5439119,
+                                      "status": "canceled",
+                                      "cancelHeight": 5439120,
+                                      "cancelTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ"
+                                    }
+                                  ],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getPoolLeaseConfigREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    },
+                                    {
+                                      "type": "String",
+                                      "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "dApp": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3",
+              "call": {
+                "function": "swapByRoutes",
+                "args": [
+                  {
+                    "type": "String",
+                    "value": "63832/3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t,wx,2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21,WAVES"
+                  },
+                  {
+                    "type": "Int",
+                    "value": 0
+                  }
+                ]
+              },
+              "payment": [
+                {
+                  "assetId": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                  "amount": 63832
+                }
+              ],
+              "stateChanges": {
+                "data": [],
+                "transfers": [
+                  {
+                    "address": "3PEZy6yaGQg3zr3MS8BtjYBvxTJuxg8xvJt",
+                    "asset": null,
+                    "amount": 36480814
+                  }
+                ],
+                "issues": [],
+                "reissues": [],
+                "burns": [],
+                "sponsorFees": [],
+                "leases": [],
+                "leaseCancels": [],
+                "invokes": [
+                  {
+                    "dApp": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+                    "call": {
+                      "function": "swap",
+                      "args": [
+                        {
+                          "type": "Int",
+                          "value": 1
+                        },
+                        {
+                          "type": "String",
+                          "value": "WAVES"
+                        },
+                        {
+                          "type": "String",
+                          "value": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3"
+                        }
+                      ]
+                    },
+                    "payment": [
+                      {
+                        "assetId": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                        "amount": 63832
+                      }
+                    ],
+                    "stateChanges": {
+                      "data": [],
+                      "transfers": [
+                        {
+                          "address": "3PEjHv3JGjcWNpYEEkif2w8NXV4kbhnoGgu",
+                          "asset": null,
+                          "amount": 73107
+                        },
+                        {
+                          "address": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                          "asset": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                          "amount": 127
+                        },
+                        {
+                          "address": "3P8Wcr2Yz1G5KbWy2aYv7pzzH7SQUyUAbK3",
+                          "asset": null,
+                          "amount": 36480814
+                        }
+                      ],
+                      "issues": [],
+                      "reissues": [],
+                      "burns": [],
+                      "sponsorFees": [],
+                      "leases": [],
+                      "leaseCancels": [],
+                      "invokes": [
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getLpAssetFromPoolAssetsREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                              },
+                              {
+                                "type": "String",
+                                "value": "WAVES"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getPoolAddressFromLpAssetREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "AKQsEQoeinKRFtdx6rhKWcpkAMu6cbDLdtSWnR8tpBCq"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getPoolStatusREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                          "call": {
+                            "function": "getSwapFeeREADONLY",
+                            "args": [
+                              {
+                                "type": "String",
+                                "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                              }
+                            ]
+                          },
+                          "payment": [],
+                          "stateChanges": {
+                            "data": [],
+                            "transfers": [],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": []
+                          }
+                        },
+                        {
+                          "dApp": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                          "call": {
+                            "function": "calculateAmountOutForSwapAndSendTokens",
+                            "args": [
+                              {
+                                "type": "Int",
+                                "value": 63705
+                              },
+                              {
+                                "type": "Boolean",
+                                "value": false
+                              },
+                              {
+                                "type": "Int",
+                                "value": 1
+                              },
+                              {
+                                "type": "String",
+                                "value": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93"
+                              },
+                              {
+                                "type": "Int",
+                                "value": 127
+                              }
+                            ]
+                          },
+                          "payment": [
+                            {
+                              "assetId": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21",
+                              "amount": 63705
+                            }
+                          ],
+                          "stateChanges": {
+                            "data": [
+                              {
+                                "key": "%s%s__stakedBalance__WAVES",
+                                "type": "integer",
+                                "value": 1213130407704
+                              },
+                              {
+                                "key": "%s%s__shareAssetBalance__3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                "type": "integer",
+                                "value": 1213130407703
+                              }
+                            ],
+                            "transfers": [
+                              {
+                                "address": "3PCoDJZ4R95qFdiAwdhjf9y2jtTiskJ9STo",
+                                "asset": "3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                "amount": 0
+                              },
+                              {
+                                "address": "3P68zNiufsu1viZpu1aY3cdahRRKcvV5N93",
+                                "asset": null,
+                                "amount": 36553921
+                              }
+                            ],
+                            "issues": [],
+                            "reissues": [],
+                            "burns": [],
+                            "sponsorFees": [],
+                            "leases": [],
+                            "leaseCancels": [],
+                            "invokes": [
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "isPoolSwapDisabledREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getSwapContractREADONLY",
+                                  "args": []
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getPoolLeaseConfigREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    },
+                                    {
+                                      "type": "String",
+                                      "value": "2thsACuHmzDMuNezPM32wg9a3BwUzBWDeSKakgz3cw21"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3PCuHsTU58WKhCqotbcSwABvdPzqqVAbbTv",
+                                "call": {
+                                  "function": "getPoolLeaseConfigREADONLY",
+                                  "args": [
+                                    {
+                                      "type": "String",
+                                      "value": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t"
+                                    },
+                                    {
+                                      "type": "String",
+                                      "value": "WAVES"
+                                    }
+                                  ]
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                "call": {
+                                  "function": "getRate",
+                                  "args": []
+                                },
+                                "payment": [],
+                                "stateChanges": {
+                                  "data": [],
+                                  "transfers": [],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [],
+                                  "sponsorFees": [],
+                                  "leases": [],
+                                  "leaseCancels": [],
+                                  "invokes": []
+                                }
+                              },
+                              {
+                                "dApp": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                "call": {
+                                  "function": "withdraw",
+                                  "args": []
+                                },
+                                "payment": [
+                                  {
+                                    "assetId": "3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                    "amount": 25909804
+                                  }
+                                ],
+                                "stateChanges": {
+                                  "data": [
+                                    {
+                                      "key": "%s__leaseId",
+                                      "type": "binary",
+                                      "value": "base64:pxG8rLqah8f3X8hCzAOCELuUx8y4XV1807JKwsqGHwc="
+                                    },
+                                    {
+                                      "key": "%s__leaseAmount",
+                                      "type": "integer",
+                                      "value": 19844288829851
+                                    }
+                                  ],
+                                  "transfers": [
+                                    {
+                                      "address": "3PDi7Qq8pLQYvtKyTfQuqqPUWyhoYbU957t",
+                                      "asset": null,
+                                      "amount": 25909804
+                                    }
+                                  ],
+                                  "issues": [],
+                                  "reissues": [],
+                                  "burns": [
+                                    {
+                                      "assetId": "3oeC1hTdq4iSjemfvdRVvzvX8LWKrRof8VPbVPWtfCAQ",
+                                      "quantity": 25909804
+                                    }
+                                  ],
+                                  "sponsorFees": [],
+                                  "leases": [
+                                    {
+                                      "id": "CFAmnmzteB2a9uLcaJE7o45U5WrdZpSgRxVmnBmhdoug",
+                                      "originTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ",
+                                      "sender": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                      "recipient": "3P3RZeHi4LTjpZdpw7kmkVSbQ84qDfrVy8G",
+                                      "amount": 19844288829851,
+                                      "height": 5439120,
+                                      "status": "canceled",
+                                      "cancelHeight": 5439120,
+                                      "cancelTransactionId": "9o8eDPcUWYoc7hZTH8q2ZZytcjMbYcR1Tgic6D36ftwV"
+                                    }
+                                  ],
+                                  "leaseCancels": [
+                                    {
+                                      "id": "AQ8kfhS8BVQ9rLPthZsozSXeCgq5oexMiy3p6GLAu6AA",
+                                      "originTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ",
+                                      "sender": "3P3LCibkQW5kJGkgfZaK4Z8WVn6VyFGoWTh",
+                                      "recipient": "3P3RZeHi4LTjpZdpw7kmkVSbQ84qDfrVy8G",
+                                      "amount": 19844314739655,
+                                      "height": 5439120,
+                                      "status": "canceled",
+                                      "cancelHeight": 5439120,
+                                      "cancelTransactionId": "E3zGRLCxzLzN6ugwmiMmSTJi5y37FsvKTioXTeMM3mbJ"
+                                    }
+                                  ],
+                                  "invokes": []
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "limitations": [
+    "one nested level only; function-name swap not actual DEX proof",
+    "default succeeded cannot prove missing status",
+    "dust1000 uniform raw threshold not asset validated",
+    "0/202 detector observation not global0; do not import generic gate"
+  ],
+  "classification": "低成本待命（研究建议）"
+}

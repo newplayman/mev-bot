@@ -224,3 +224,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:40:54.471150+00:00 | N015-ZILLIQA medium失败→high | agy flash-medium rc3 → flash-high一次45min | nevm/n015-zilliqa | RUNNING截止2026-10-11T00:25:32.541462+00:00 | grpc远端连接关闭，非配额；无RESULT/DELIVERY；34缓存/3raw SHA已核，partial固定延迟断言与实际冲突；T2-MEDIUM-FAIL.json |
 
 | 2026-10-10T23:46:57.662008+00:00 | N015-RADIX medium实际FAIL→high | flash-medium → flash-high一次45min | nevm/n015-radix | RUNNING截止2026-10-11T00:31:33.692660+00:00 | 3raw/4tests实际核实；foreign提款owner仍strictTrue反例复现，旧strict8/净398.14拒收；冻结离线修复，T2-MEDIUM-FAIL.json |
+
+| 2026-10-10T23:49:09.731888+00:00 | N015-WAVES有限raw验收 | 原agy medium；二级267SHA/61block/3raw/实际测试 | source38c3f63d | LIMITED_RAW_RIDE_EXCHANGE_LEDGER_ACCEPTED | 530tx与311非native feeAsset核实，旧全native结论拒收；单层detector不采总体strict0，全链经济UNKNOWN |
+| 2026-10-10T23:49:09.731888+00:00 | N015-BCH未触达接续 | agy flash-medium首档45min | nevm/n015-bch | RUNNING截止2026-10-11T00:33:44.836357+00:00 | 用户广覆盖；CashTokens/UTXO/covenant不同模型，免keyprevout/gross/多池成交证据；不足UNKNOWN |

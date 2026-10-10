@@ -179,3 +179,5 @@ N015 T053 Koinos：1200唯一原始block/8receipt/RC667219631及3raw SHA/payer�
 N015 T054 Zilliqa：medium rc3远端连接关闭，无RESULT/DELIVERY；34缓存/三响应SHA/bytes/HTTP200有限核实，链ID0x8001。partial静态低延迟结论与实际冲突拒收，空块不推全链0；全链strict/日净/可达UNKNOWN，分类待核。按v2 high一次45min免费只读接续。
 
 N015 T055 Radix：medium sourcef32afdb1三原始回执SHA/fee/status/manifest核实，原4tests实跑通过。但foreign提款owner反例仍strictTrue，旧strict8/gross415.25/net398.14XRD拒收，payer不证signer、非XRD利润不能记负gas完整净亏；全链strict/日净/可达UNKNOWN，分类待核。按v2 high一次45min冻结离线修复。
+
+N015 T056 Waves：267HTTP SHA/61连续block/530tx/3raw核实，实际测试exit0；311非native feeAsset推翻源报告全native断言，完整费用UNKNOWN。仅原始Ride/Exchange账本有限接受；单层函数名检测0不采全链strict，日净/可达/成本比UNKNOWN，低成本待命研究建议。不追加模型修不采字段，接BCH/CashTokens首次medium45min。

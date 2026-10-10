@@ -1,0 +1,11 @@
+Testing synthetic cases...
+  [PASS] Synthetic positive case verified.
+  [PASS] Synthetic single-swap rejection verified.
+  [PASS] Synthetic net-loss rejection verified.
+Testing real frozen dataset samples...
+  Total analyzed tx files: 202
+  Strict candidates count: 0
+  [PASS] Real sample Ho6S929pFbYE... rejected properly. Reason: type_7_matcher_exchange_not_multi_hop_cycle
+  [PASS] Real sample 4vnpD5WKWckr... rejected properly. Reason: no_asset_with_gross_out_and_gross_in_and_net_positive
+  [PASS] Real sample E3zGRLCxzLzN... rejected properly. Reason: no_asset_with_gross_out_and_gross_in_and_net_positive
+All tests passed successfully.

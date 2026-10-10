@@ -73,3 +73,5 @@
 | 2026-10-10T23:40:54.471150+00:00 | NEVM T054 | [BLOCKED] Zilliqa medium rc3无交付，high已实派；原始3响应核实，全链经济UNKNOWN，当前5实际执行器 | REPORT-T054.md |
 
 | 2026-10-10T23:46:57.662008+00:00 | NEVM T055 | [BLOCKED] Radix三raw/4tests已核，owner反例拒收旧循环/净额；high冻结修复实派，当前5执行器 | REPORT-T055.md |
+
+| 2026-10-10T23:49:09.731888+00:00 | NEVM T056 | [DONE] Waves267SHA/61block/530tx有限接受，311非native费用结论纠正；BCH首档实派，当前4执行器 | REPORT-T056.md |

@@ -1,0 +1,29 @@
+{
+  "chain": "WAVES",
+  "status": "NO_CANDIDATE_OBSERVED_DEGENERATE",
+  "sample_candidate_count": 0,
+  "sample_scope": {
+    "utc_start": "2026-10-10T22:12:12Z",
+    "utc_end": "2026-10-10T23:14:45Z",
+    "start_block": 5439070,
+    "end_block": 5439130,
+    "sample_blocks": 61,
+    "sample_denominator_blocks": 61,
+    "coverage_fraction": 1.0,
+    "duration_seconds": 3753.54
+  },
+  "sampled_strict_net_usd": "UNKNOWN",
+  "reachable_daily_profit_usd": "UNKNOWN",
+  "same_actor_fee_coverage": "UNKNOWN",
+  "total_execution_cost": "UNKNOWN",
+  "recommended_classification": "WAIT_T1_RULING",
+  "degradation": "DEGENERATE",
+  "source_urls": {
+    "node_version": "https://nodes.wavesnodes.com/node/version",
+    "blocks_height": "https://nodes.wavesnodes.com/blocks/height",
+    "block_at": "https://nodes.wavesnodes.com/blocks/at/{height}",
+    "transactions_info": "https://nodes.wavesnodes.com/transactions/info/{tx_id}",
+    "waves_explorer": "https://wavesexplorer.com"
+  },
+  "result_path": "ops/t2/nevm/N015/WAVES/RESULT.json"
+}
