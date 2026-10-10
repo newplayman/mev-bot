@@ -1,0 +1,15 @@
+[DONE] T066 G024MF rev1真实样例索引部分接受合入
+- 时间2026-10-10T22:32:50Z；来源c3a24159，rev1 medium22:30:01Z exit0，三级git status干净。
+- 父核实3 pair：1成功Swap+2失败，6份原源副本SHA/逐字节一致、txHash/blockHash/txIndex/gas匹配通过。
+- 原扫描2181文件/41含完整tx块/2241 receipt hashes/9 joins；仅导航覆盖不证明市场机会不存在。
+- 发现kind条件让suspected_cycle分支永远不可达；父一行修正，不接受原“未找到闭环候选”结论。
+- 原输出错误写到工作树gen，父调整OUT到外置盘；保留原件但不合入raw数据及旧残留副本，只导入代码/docs两文件。
+- 父实际命令 python3 tools/onchain_research/find_g024_fixtures.py：2182 files/41 fullblocks/9 joins/4 pairs=1 swap+2 failed+1 candidate。
+- 复跑8份源副本SHA与candidate真实tx/receipt/block身份配对通过，无新增RPC/HTTP。
+- 新候选Berachain 0x3a398be4dbf4c4ef177dba9ea9dbe6869adbae8b33ffb4be56b802e860313051，公共module辨认2 Swap。
+- candidate observed/fullclosure=null；池身份、未知事件与内部native未证，不能称经济闭环/net/机器人身份。
+- 原接收样例gen/g024mf/accepted-rev1；修后gen/g024mf/parent-replay带manifest及candidate_diagnostic。
+- 证据gen/g024mf/parent-review1/evidence.json；两处路径/条件小修后实际复跑，不对G024M开第三审。
+- 三类真实样例要求中的完整closure仍NOT_TESTED，状态证据待齐，不升级本索引再补采。
+- D/E medium/high退出均是launch记录的quota429阶梯切换，当前luna各有守护；T065广播去重。
+- C/D/E本轮实际PID快照已存parent-review1/running-processes.txt；各原截止不变，派完结束不轮询。

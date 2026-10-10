@@ -197,3 +197,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T22:29:24Z T064 G024M67e668da第2最终部分接受15任务文件：7tests/四fixture原tx&receipt对象/SHA/四链875输出SHA过；真实closure NOT_TESTED、native/WETH NOT_VALIDATED，证据待齐不定档。父2处门控小修加文档附注，无第三审。MF旧spec仍称agy导致luna转派等quota无索引；spec角色歧义→同luna medium rev1 21112/21113 guardian待record原22:48:38Z，禁止再转派/等待，直接离线执行。C high/T063通知去重。
 
 2026-10-10T22:31:31Z T065 公共M诊断1448c74b与旧四链回放已完成后派D(Celo/Sonic/HyperEVM)21635 guard21945 deadline23:30:25Z；medium21655/high21702 quota429各败一次→luna medium21746 guard21747。MF rev1退出，补E(zkSync/Scroll/Taiko)22022 guard22079 deadline23:31Z维持≥3广覆盖；各档实际失败/PID/modelguardian记launch/dispatch。spec必调用公共module、不自闭合，实现未知不强定档。免费只读每批4500/链1500，chain1rps，总3rps，各链独立端点，429停RPC；脚本只quota实际失败自动v2升级至medium，不自动high，不替代验收。C/D/E三运行。MF守护21469/21104确认。
+
+2026-10-10T22:32:50Z T066 G024MFc3a24159 rev1首验部分接受：3真实pair/6原副本SHA身份过；kind is None使候选不可达，父一行修正；OUT从工作树gen改外置。实际父重跑2182 files/41block/9joins/4pairs，8copiesSHA过；新Bera3a398be4…313051公共module2Swap但observed/fullclosure UNKNOWN，非经济闭环。不合入repo gen raw，只代码/docs。旧样例accepted-rev1，修后parent-replay；不第三审M，不补采，D/E各agy quota退出与T065去重。
