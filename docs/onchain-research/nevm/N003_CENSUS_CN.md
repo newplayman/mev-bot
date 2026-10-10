@@ -185,3 +185,5 @@ N015 T056 Waves：267HTTP SHA/61连续block/530tx/3raw核实，实际测试exit0
 N015 T057 Zilliqa：high17HTTP SHA核实，12缓存块仅5在窗，旧12等距scope拒收；两轮后仅RPC可得性有限接受，全链经济UNKNOWN、低成本待命研究建议。Hedera175SHA/3raw gross/payer fee与3tests核实，但B库存损失+空delta反例仍True，owner未证、旧strict5/日化4.89/tips0拒收，全链经济UNKNOWN；high冻结修复，取消旧100USD门槛。接Polkadot Asset Hub未触达medium。
 
 N015 T058 Mina：25连续raw SHA/stateHash/60userCommands/0zkapp与三command载荷核实，实际跨度112.5min；实际1正4负合成测试通过。缺HTTPmeta/command执行status，payload fee不证明charged，0zkapp不推全链或生态无DEX；仅原始可得性有限接受，全链strict/日净/可达/成本比UNKNOWN，低成本待命研究建议。接ICON未触达medium45min。Hedera首档重复通知去重，high继续。
+
+N015 T059 Radix：high修提款owner反例，5tests实跑通过；63HTTP SHA/59raw/3manifest账本核实，success28/failure31、对应费用32.798654397113333332/35.28843324549XRD独立重算。两轮后仅manifest/余额/费用有限接受，strict9/候选净428.5463未证完整pool/gross/同payer失败费不采，全链经济UNKNOWN，低成本待命研究建议；不第三审。接Aeternity未触达medium45min。

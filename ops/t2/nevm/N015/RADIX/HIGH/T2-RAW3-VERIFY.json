@@ -1,0 +1,202 @@
+{
+  "status": "LIMITED_FROZEN_MANIFEST_OWNER_FEE_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "d0ee2f75dec014ba674822f85af427a9864cca21",
+  "verified_http_records": 63,
+  "verified_receipts": 59,
+  "raw_status_counts": {
+    "CommittedFailure": 31,
+    "CommittedSuccess": 28
+  },
+  "fee_sum_xrd_by_status": {
+    "CommittedFailure": "35.28843324549",
+    "CommittedSuccess": "32.798654397113333332"
+  },
+  "raw3": [
+    {
+      "state_version": 562278242,
+      "raw_sha256": "b9fe2d1a13163ff0cbd1b782744e67c7f2b0e918415a68dcfdaa8aa4cd485fa0",
+      "transaction_status": "CommittedSuccess",
+      "fee_paid_xrd": "0.80923265478",
+      "fungible_balance_changes": [
+        {
+          "entity_address": "account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "6.96522581250970712"
+        },
+        {
+          "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "-4383.345702977142362935"
+        },
+        {
+          "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "158.31260628188582"
+        },
+        {
+          "entity_address": "pool_rdx1c4tnkmdlfrpvknyf9dz7u9qz4f8escdpqc8mulvsyn03fxsulndg0k",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "4383.345702977142362935"
+        },
+        {
+          "entity_address": "pool_rdx1c4tnkmdlfrpvknyf9dz7u9qz4f8escdpqc8mulvsyn03fxsulndg0k",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "-165.27783209439552712"
+        }
+      ],
+      "fungible_fee_balance_changes": [
+        {
+          "type": "FeePayment",
+          "entity_address": "account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "-0.80923265478"
+        },
+        {
+          "type": "FeeDistributed",
+          "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "0.40461632739"
+        }
+      ],
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge\")\n    \"lock_fee\"\n    Decimal(\"19.9\")\n;\nCALL_METHOD\n    Address(\"account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge\")\n    \"withdraw\"\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"158.31260628188582\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cpzydtpn2pvq5xp584mk5hz0nakq4dr5e6xv8mwhpuzd4flu6t2jv5\")\n    \"swap\"\n    Bucket(\"bucket1\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cz5jtknztc26heh2w0kmrx25h0k7zlhrthrnxum5yq6jvlgal46n2g\")\n    \"swap\"\n    Bucket(\"bucket2\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"159.82910628188583\")\n;\nCALL_METHOD\n    Address(\"account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge\")\n    \"deposit_batch\"\n    Expression(\"ENTIRE_WORKTOP\")\n;\n"
+    },
+    {
+      "state_version": 562278233,
+      "raw_sha256": "16c18570073f51def7ab53d3ebfdab06a627c61f20cd3abeb2048f15ea4ffddc",
+      "transaction_status": "CommittedSuccess",
+      "fee_paid_xrd": "1.43685227269",
+      "fungible_balance_changes": [
+        {
+          "entity_address": "account_rdx12yppkdmv468rntq5sjrpecd4yunjdhast585v9vh0qynwcezx5df07",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "28.294539588897029168"
+        },
+        {
+          "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "-15634.086799355019014605"
+        },
+        {
+          "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "564.031779472841230748"
+        },
+        {
+          "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "-3592.230306960996429424"
+        },
+        {
+          "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "15618.452712555663995591"
+        },
+        {
+          "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "15.634086799355019014"
+        },
+        {
+          "entity_address": "pool_rdx1ckslcv8xe900rkr92922efgqgf0uk9h0hhacaexm2e2a04l8j9hslc",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "3592.230306960996429424"
+        },
+        {
+          "entity_address": "pool_rdx1ckslcv8xe900rkr92922efgqgf0uk9h0hhacaexm2e2a04l8j9hslc",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "-592.326319061738259916"
+        }
+      ],
+      "fungible_fee_balance_changes": [
+        {
+          "type": "FeePayment",
+          "entity_address": "account_rdx12yppkdmv468rntq5sjrpecd4yunjdhast585v9vh0qynwcezx5df07",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "-1.50427793269"
+        },
+        {
+          "type": "FeeDistributed",
+          "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "0.718426136345"
+        },
+        {
+          "type": "TipDistributed",
+          "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "0.06742566"
+        }
+      ],
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx12yppkdmv468rntq5sjrpecd4yunjdhast585v9vh0qynwcezx5df07\")\n    \"lock_fee_and_withdraw\"\n    Decimal(\"10\")\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"564.031779472841230748\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cpzydtpn2pvq5xp584mk5hz0nakq4dr5e6xv8mwhpuzd4flu6t2jv5\")\n    \"swap\"\n    Bucket(\"bucket1\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqfxrhq4y380crzm7jyy3g78p2870x2ecvlgr06jq2narxqgfxs2n5\")\n    \"swap\"\n    Bucket(\"bucket2\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Bucket(\"bucket3\")\n;\nCALL_METHOD\n    Address(\"component_rdx1crrswdckzs927y9072qw3jss04p79aucd2ntvwkk9klsd2w6usj6hd\")\n    \"swap\"\n    Bucket(\"bucket3\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"564.031779472841230748\")\n;\nCALL_METHOD\n    Address(\"account_rdx12yppkdmv468rntq5sjrpecd4yunjdhast585v9vh0qynwcezx5df07\")\n    \"try_deposit_batch_or_abort\"\n    Expression(\"ENTIRE_WORKTOP\")\n    Enum<0u8>()\n;\n"
+    },
+    {
+      "state_version": 562278394,
+      "raw_sha256": "9b68e94173db350a378904bfad34bdd048db46a509eddbfd5df07c05f251ec97",
+      "transaction_status": "CommittedSuccess",
+      "fee_paid_xrd": "1.44448724572",
+      "fungible_balance_changes": [
+        {
+          "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "16.258353259299577386"
+        },
+        {
+          "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "322.34759972587759653"
+        },
+        {
+          "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "-1472.927531319501135578"
+        },
+        {
+          "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "0.32267026999587347"
+        },
+        {
+          "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "0.88375651879170068"
+        },
+        {
+          "entity_address": "pool_rdx1c4ku49wupezpxuhlfq2rzr34znn3y3q57m5x02nnwzx9v7lst554qt",
+          "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+          "balance_change": "-338.928623255173047386"
+        },
+        {
+          "entity_address": "pool_rdx1c4ku49wupezpxuhlfq2rzr34znn3y3q57m5x02nnwzx9v7lst554qt",
+          "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+          "balance_change": "1472.043774800709434898"
+        }
+      ],
+      "fungible_fee_balance_changes": [
+        {
+          "type": "FeePayment",
+          "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "-1.44448724572"
+        },
+        {
+          "type": "FeeDistributed",
+          "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+          "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+          "balance_change": "0.72224362286"
+        }
+      ],
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"lock_fee\"\n    Decimal(\"19.9\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"withdraw\"\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Decimal(\"322.67026999587347\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqfxrhq4y380crzm7jyy3g78p2870x2ecvlgr06jq2narxqgfxs2n5\")\n    \"swap\"\n    Bucket(\"bucket1\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cz9g07luw6ygj9gtguuajg6gegu3azsjg8q8rvhj6m7pr3erafx4t6\")\n    \"swap\"\n    Bucket(\"bucket2\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Decimal(\"335.5129586911855\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"deposit_batch\"\n    Expression(\"ENTIRE_WORKTOP\")\n;\n"
+    }
+  ],
+  "test_groups_actual": 5,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "not_accepted": [
+    "strict9/7XRD/2nonXRD not certified protocol/full bucket-gross proof",
+    "net428.546303024399845018 excludes same payer failed fees",
+    "all-network100pct not inferred from user stream only",
+    "recommendation low throughput/Worktop does not prove accessibility",
+    "generic detector not imported"
+  ],
+  "accepted_scope": "raw status/fee/withdraw account/deposit manifest/balance delta only"
+}

@@ -234,3 +234,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:53:03.998519+00:00 | N015-MINA有限raw接受 | 原agy medium；二级25SHA/3commands/实际测试 | source24ab6c67 | LIMITED_RAW_GRAPHQL_BLOCK_COMMAND_ACCEPTED | 25block/60user/0zkapp/112.5min，缺HTTPmeta/执行status，费用与全链经济UNKNOWN，拒生态无DEX推断 |
 | 2026-10-10T23:53:03.998519+00:00 | N015-ICON未触达接续 | flash-medium首档45min | nevm/n015-icon | RUNNING截止2026-10-11T00:37:39.629408+00:00 | 用户广覆盖，SCORE/IRC2/step fee不同模型；实际executor43462，watcher43460，免费只读 |
+
+| 2026-10-10T23:55:11.636961+00:00 | N015-RADIX两轮有限接受 | 原medium/high；二级63SHA/59raw/3raw/5tests | sourced0ee2f75 | LIMITED_FROZEN_MANIFEST_OWNER_FEE_ACCEPTED | foreign提款修复，成功/失败费用重算；strict9与候选净未扣失败费拒收，按22:12不第三审，其余UNKNOWN |
+| 2026-10-10T23:55:11.636961+00:00 | N015-AETERNITY未触达接续 | flash-medium首档45min | nevm/n015-aeternity | RUNNING截止2026-10-11T00:39:46.093362+00:00 | 用户广覆盖；Sophia/FATE/keyblock/microblock/GA不同执行模型，免费只读；executor44693 |

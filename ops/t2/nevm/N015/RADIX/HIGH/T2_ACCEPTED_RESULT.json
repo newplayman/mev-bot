@@ -1,0 +1,25 @@
+{
+  "status": "LIMITED_FROZEN_MANIFEST_OWNER_FEE_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "d0ee2f75dec014ba674822f85af427a9864cca21",
+  "verified_http_records": 63,
+  "verified_receipts": 59,
+  "raw_status_counts": {
+    "CommittedFailure": 31,
+    "CommittedSuccess": 28
+  },
+  "fee_sum_xrd_by_status": {
+    "CommittedFailure": "35.28843324549",
+    "CommittedSuccess": "32.798654397113333332"
+  },
+  "test_groups_actual": 5,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "not_accepted": [
+    "strict9/7XRD/2nonXRD not certified protocol/full bucket-gross proof",
+    "net428.546303024399845018 excludes same payer failed fees",
+    "all-network100pct not inferred from user stream only",
+    "recommendation low throughput/Worktop does not prove accessibility",
+    "generic detector not imported"
+  ],
+  "accepted_scope": "raw status/fee/withdraw account/deposit manifest/balance delta only"
+}

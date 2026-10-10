@@ -1,0 +1,20 @@
+{
+  "chain": "RADIX",
+  "task": "N015",
+  "state_version_range": "562278092-562288674",
+  "window_duration_seconds": 3603.991,
+  "transactions_total": 59,
+  "success_txs": 28,
+  "failed_txs": 31,
+  "dex_swap_txs": 19,
+  "strict_cyclical_arb_count": 9,
+  "cyclical_arb_xrd_count": 7,
+  "cyclical_arb_non_xrd_count": 2,
+  "cyclical_xrd_gross_profit": "443.545511164003178350",
+  "cyclical_xrd_net_profit": "428.546303024399845018",
+  "top_actor_concentration_pct": 27.12,
+  "total_fee_xrd": "68.087087642603333332",
+  "xrd_price_usd": 0.00031504,
+  "recommendation_tier": "STANDBY (low total throughput, concentrated incumbent activity, worktop assertion protection)",
+  "verdict_degeneracy": "NON_DEGENERATE"
+}

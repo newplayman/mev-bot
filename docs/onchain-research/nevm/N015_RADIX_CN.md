@@ -1,13 +1,15 @@
-[BLOCKED] Radix N015：原始回执已核，循环裁决拒收
+[DONE] Radix N015：两轮后冻结manifest/余额/费用账本有限接受
 
-source f32afdb10a3d111e83c91dc234247f537fbd0d2a；medium rc0。
-三原始SHA/status/manifest/FeePayment/balance_changes核实：v562278394/562278359/562278265。
-实际fee分别1.44448724572/3.979332268553333333/2.10443566187 XRD。
-原4tests实跑exit0；提款账户换foreign-owner仍循环True的合成反例复现。
-提款资产字符串未绑定source owner；fee payer不证完整signer，SwapEvent名不证协议归属。
-非XRD资产正向变化不可直接记负XRD gas为完整净亏。
-旧strict8、gross415.250971575106149182、net398.139692800602815850XRD拒收。
-stream原始62items/范围内59条线索；完整普查覆盖未验，不采100%或全链零。
-全链strict、日净、可达、成本比UNKNOWN；分类待核。
-二级证据ops/t2/nevm/N015/RADIX/T2-MEDIUM-FAIL.json，源产物另存SOURCE。
-high一次45min，仅冻结缓存修复；免费只读，缺证允许原始账本有限交付。
+source d0ee2f75dec014ba674822f85af427a9864cca21；high rc0，原提款owner反例修复。
+实际5组self-tests exit0；63HTTP SHA/bytes、59committed raw独立核实。
+已缓存success28/failure31；成功fee32.798654397113333332、失败35.28843324549XRD。
+三raw v562278242/562278233/562278394的manifest提款/存款账户及余额/费用留证。
+v562278233余额增28.294539588897029168XRD、fee1.43685227269XRD，未证明策略可达净利。
+source strict9/7XRD/2nonXRD不采完整严格裁决：命名匹配缺协议/pool及bucket执行流完整证明。
+source net428.546303024399845018XRD未扣同payer失败费，不采完整策略净额。
+非XRD盈利已正确标UNKNOWN；fee payer不证明cryptographic signer。
+stream62items无cursor不等全链普查100%；59raw总体限接口scope。
+按22:12两轮后自行部分接受已证账本，不第三轮审、不合通用检测器。
+全链严格循环数/日净/可达/覆盖比UNKNOWN；低成本待命（研究建议）。
+审计证据ops/t2/nevm/N015/RADIX/HIGH/T2-RAW3-VERIFY.json与T2-VERIFY.log。
+接续Aeternity未触达medium45min免费只读。

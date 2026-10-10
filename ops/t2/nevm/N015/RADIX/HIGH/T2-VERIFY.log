@@ -1,0 +1,7 @@
+[TEST 1] Loaded 59 real transactions from raw storage.
+[TEST 1 PASS] Real data math strictly verified: 59 total, 28 success, 31 failure, 19 swaps, 9 cyclical (7 XRD, 2 non-XRD).
+[TEST 2 PASS] Counterfactual 1 (foreign owner withdraw tampering) successfully flipped is_cyclical to False.
+[TEST 3 PASS] Counterfactual 2 (intermediate dirty dust) successfully flipped is_cyclical to False.
+[TEST 4 PASS] Counterfactual 3 (swap count < 2) successfully flipped is_cyclical to False.
+[TEST 5 PASS] Degeneracy detector correctly identifies n=0 edge case.
+ALL RADIX N015 SELF-TESTS PASSED DETERMINISTICALLY AND SATISFIED AUDIT SPECIFICATIONS!

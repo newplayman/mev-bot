@@ -79,3 +79,5 @@
 | 2026-10-10T23:51:45.440821+00:00 | NEVM T057 | [DONE] Zilliqa两轮RPC有限接受；Hedera净额拒收high冻结修，Polkadot medium实派，当前4执行器 | REPORT-T057.md |
 
 | 2026-10-10T23:53:03.998519+00:00 | NEVM T058 | [DONE] Mina25raw/60commands有限接受，费用及全链经济UNKNOWN；ICONmedium实派，当前5执行器 | REPORT-T058.md |
+
+| 2026-10-10T23:55:11.636961+00:00 | NEVM T059 | [DONE] Radix两轮manifest/fee有限接受，全链经济UNKNOWN；Aeternity medium实派，当前5执行器 | REPORT-T059.md |
