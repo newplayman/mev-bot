@@ -1,0 +1,15 @@
+[DONE] T063 G024C退出已核实；两次模型配额失败后升luna medium离线收口
+- 时间2026-10-10T22:27:06Z，medium6931于22:24:21Z exit3：429 model_cooldown RESOURCE_EXHAUSTED；无新commit/文档。
+- 工作树仅三任务代码/tests未跟踪，采集已停止；pgrep gen_g024c exit1。原始数据保留，不删除不覆盖。
+- 命令 python3 -m pytest -q tests/test_gen_g024c_offline.py：6 passed in 0.01s；不证明旧自实现closure正确。
+- 冻结summary：World Chain1929 logs/360 candidates/300 samples；Soneium73/13/13；Plasma353/30/30，待收口实际逐项守恒。
+- 实际父验ledger PRE/POST各1733：World Chain1144/Soneium120/Plasma469；summary1702漏31历史请求。
+- 重复request id使28条旧ledger SHA与现存raw不匹配；恢复不了的证据必须标UNKNOWN，禁止冒全部SHA通过。
+- 同to失败仅各链first100块且仅top to；窗口分母1801/1801/3601，全窗失败与完整费用UNKNOWN。
+- 父核实证据gen/g024c/parent-check1/evidence.json；medium无可用artifact属执行失败，不计一次独立复审。
+- 按v2升flash-high20586，guardian20630，当档一次22:26:25Z exit3，同一模型quota429，无交付。
+- 两档真实失败后升luna medium20636/20638，guardian20814，PTY14766/35957。
+- 开始22:26:34Z，原截止22:41:54Z不变；REPAIR_SPEC_CN.md/luna.log/launch/dispatch/exit在外置gen/g024c。
+- 只离线对账、逐笔诊断、tx/receipt索引和≤30行链报告；零新增RPC/HTTP，原窗口与累计请求分开。
+- 公共G024M尚未验收，旧自实现VERIFIED_CYCLE撤销，闭合/路线/净利UNKNOWN，三链证据待齐不定档。
+- M high/MF/C三个执行器现均挂PID守护；本轮不续派新链采集，先公共模块与旧四链离线回放。
