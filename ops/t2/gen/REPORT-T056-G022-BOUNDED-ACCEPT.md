@@ -1,0 +1,12 @@
+[DONE] G02289f295e8有界回放诊断验收合入，T4未过，不扩大采集
+- 0eaa1649实现+89f295e8文档，sourceWTclean；300manifest SHA301a6094…6bb8与初冻一致，300唯一hash/output/input/checkpoint守恒。
+- 297 UNSUPPORTED_STATE（不完整V3 tick）；3 V2条件报价，raw正毛利0；300 discovery UNKNOWN，非零发现率结论。
+- 真Rust rh_tri::enumerate_cycles/best_size调用核实；两笔离线fixture原生cargo复跑与交付逐字段相同，无RPC；10 RPC预算测试PASS。
+- 对手实际net与我方net皆UNKNOWN；P3继承299估值不是真实收益。事后对手池宇宙不支持T4因果盲发现，不证伪三跳机会。
+- V2 fee3000继承元数据且raw数量网格/decimals未知，补文档限制，不把条件报价称完整可成交最优规模。
+- 累计6705请求/161904预扣CU=call4634×26+storage2071×20，余2338096；累计539.68CU/300样本，非实际账单/有效报价成本。
+- 本档追加1853请求/48178CU；4064请求明确未关联，不伪补。2803原始body唯一SHA、1256关联response唯一SHA父验均存在一致。
+- 状态固定qb=settle-1核对；ledger/cap/跨进程pacing/429持久化测试通过，不用trace/泄密，不重置额度。
+- 证据gen/g022/parent-review2/evidence.json/parent-review2-fixture-output.json；单独Rust package导入tools/onchain_research/g022_rust，未改源wt-tri3-engine。
+- 仅接受300有界诊断，G015 LOW_COST_STANDBY；真实net/设施成本/金额覆盖比UNKNOWN，T4未通过。后续扩采等一级判断，不自用剩余额度。
+- 当前G024B11454/G024C6931/G0268317/G0278634/G02812235共5运行且均独立shell守护；完成15min内验收notify。

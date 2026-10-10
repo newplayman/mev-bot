@@ -1,0 +1,19 @@
+[package]
+name = "g022_tri3_replay"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "replay_rust_runner"
+path = "../../replay_rust_runner.rs"
+
+[dependencies]
+rh_core = { path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-tri3-engine/rh_core" }
+rh_fastpath = { path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-tri3-engine/rust_fastpath", default-features = false }
+rh_quote = { path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-tri3-engine/rh_quote" }
+rh_tri = { path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-tri3-engine/rh_tri" }
+ruint = { version = "1.20", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+hex = "0.4"
+smallvec = { version = "1.16", features = ["serde"] }
