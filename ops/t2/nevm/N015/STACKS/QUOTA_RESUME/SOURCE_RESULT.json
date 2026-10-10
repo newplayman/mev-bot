@@ -1,0 +1,161 @@
+{
+  "task": "N015-STACKS",
+  "status": "COMPLETED_AUDIT",
+  "cache_mode": "frozen_read_only_with_resume_verification",
+  "frozen_cache_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z",
+  "resume_cache_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z-quota-resume-medium",
+  "network_requests_this_round": 1,
+  "endpoints": {
+    "hiro_api": "https://api.mainnet.hiro.so",
+    "stacks_node_api": "https://stacks-node-api.mainnet.stacks.co"
+  },
+  "window": {
+    "block_height_range": [9169115, 9169595],
+    "burn_block_time_utc_range": [
+      "2026-10-10T21:09:02.000Z",
+      "2026-10-10T22:05:35.000Z"
+    ],
+    "duration_seconds": 3393,
+    "total_window_txs": 771,
+    "tx_types": {
+      "token_transfer": 548,
+      "contract_call": 209,
+      "tenure_change": 10,
+      "coinbase": 4
+    },
+    "tx_statuses": {
+      "success": 769,
+      "abort_by_response": 1,
+      "abort_by_post_condition": 1
+    }
+  },
+  "sampling": {
+    "method": "complete_candidate_census_for_contract_calls",
+    "total_txs": 771,
+    "candidate_pool": 209,
+    "candidate_fraction": "209/771 (100% of contract_call & multi-event txs)",
+    "coverage": "complete_for_contract_calls"
+  },
+  "strict_cycle": {
+    "definition": "Same asset A gross out > 0 and gross in > gross out; intermediate asset inventory delta = 0; >= 2 DEX pool hops; tx_status == success",
+    "proven_count": 8,
+    "intermediate_leakage_excluded_count": 25,
+    "failed_excluded_count": 2,
+    "overall_census": 8,
+    "degenerate": false
+  },
+  "accounting": {
+    "native_currency": "microSTX",
+    "gross_A_in_microstx": 1656832960,
+    "gross_A_out_microstx": 1648057390,
+    "gross_profit_microstx": 8775570,
+    "successful_candidate_fees_microstx": 118491,
+    "net_profit_microstx": 8657079,
+    "failed_candidate_count_in_window": 2,
+    "failed_candidate_fees_microstx": 34287,
+    "tips_microstx": "UNKNOWN",
+    "rent_or_resource_deduction": "Clarity gas system fee included in fee_rate; storage rent not applicable in Nakamoto Stacks",
+    "USD_pricing_source_utc": "UNKNOWN",
+    "USD_net": "UNKNOWN",
+    "unpriced_candidates_count": 8,
+    "daily_extrapolation_formula": "known_net * (86400 / window_seconds) / sampling_rate",
+    "daily_net_microstx": 220464673.7,
+    "daily_net_USD": "UNKNOWN",
+    "facility_cost_public_quote": "Free public Hiro API ($0/mo tier, rate-limited to <=5 rps unauthenticated); commercial tier ~$250/mo",
+    "reachable_net_USD": "UNKNOWN"
+  },
+  "candidate_assertions": [
+    {
+      "tx_id": "0xaf96215e5d0f04785ac128b26f882284f7545dcf995e61bd69e42d83c754c287",
+      "browser_url": "https://explorer.hiro.so/txid/0xaf96215e5d0f04785ac128b26f882284f7545dcf995e61bd69e42d83c754c287?chain=mainnet",
+      "raw_cache_sha256": "6dad6d5dc66df9d60b0271da69c02442d5b334a103052e52f6afe7d506cddeb2",
+      "status": "success",
+      "block_height": 9169229,
+      "sender": "SP3D6094Y9SJWDCZD49PC5EJZXRDHQ3JCNNFPP7J",
+      "fee_microstx": 26358,
+      "contract": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.rock",
+      "function": "rb",
+      "vault_principal": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "asset_a": "STX",
+      "gross_out_microstx": 262273000,
+      "gross_in_microstx": 262670171,
+      "gross_profit_microstx": 397171,
+      "intermediate_token": "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
+      "intermediate_in": 128565,
+      "intermediate_out": 128565,
+      "intermediate_delta": 0,
+      "dex_pools": [
+        "SP20X3DC5R091J8B6YPQT638J8NR1W83KN6TN5BJY.univ2-pool-v1_0_0-0070",
+        "SM1FKXGNZJWSTWDWXQZJNF7B5TV5ZB235JTCXYXKD.dlmm-pool-stx-sbtc-v-1-bps-15"
+      ],
+      "assertion": "CONFIRMED_STRICT_CYCLE"
+    },
+    {
+      "tx_id": "0xc8e49cfd557242714c93aac849c68743b1002d6f611a5d6c06c06de0a2c45d94",
+      "browser_url": "https://explorer.hiro.so/txid/0xc8e49cfd557242714c93aac849c68743b1002d6f611a5d6c06c06de0a2c45d94?chain=mainnet",
+      "raw_cache_sha256": "1717ca4db221cb4f913b0b1879dff31686837a36d2f6827bc956d9629257d55b",
+      "status": "success",
+      "block_height": 9169188,
+      "sender": "SP1G48FZ5NVYYGN7983PEGJ623M96EG1A24N5KEP2",
+      "fee_microstx": 9831,
+      "contract": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.rock",
+      "function": "r9",
+      "vault_principal": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "asset_a": "STX",
+      "gross_out_microstx": 131824000,
+      "gross_in_microstx": 131926218,
+      "gross_profit_microstx": 102218,
+      "intermediate_token": "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
+      "intermediate_in": 64765,
+      "intermediate_out": 64765,
+      "intermediate_delta": 0,
+      "dex_pools": [
+        "SP20X3DC5R091J8B6YPQT638J8NR1W83KN6TN5BJY.univ2-pool-v1_0_0-0070",
+        "SM1FKXGNZJWSTWDWXQZJNF7B5TV5ZB235JTCXYXKD.dlmm-pool-stx-sbtc-v-1-bps-15"
+      ],
+      "assertion": "CONFIRMED_STRICT_CYCLE"
+    },
+    {
+      "tx_id": "0x2bb2296bd4ef716d1b9ebbfd9a77c98112ad3533aff6202021a77e12a92efaa7",
+      "browser_url": "https://explorer.hiro.so/txid/0x2bb2296bd4ef716d1b9ebbfd9a77c98112ad3533aff6202021a77e12a92efaa7?chain=mainnet",
+      "raw_cache_sha256": "a8f39b740c14503c8ba29e38fd928de1fa920fc5c2acfaeb5adcdfff3526b3dd",
+      "status": "success",
+      "block_height": 9169151,
+      "sender": "SP1PEGKPJS14DSDW98YSS2NWWZZ7BDNR3R64455K9",
+      "fee_microstx": 18444,
+      "contract": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.rock",
+      "function": "rm",
+      "vault_principal": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "asset_a": "STX",
+      "gross_out_microstx": 374993000,
+      "gross_in_microstx": 375858594,
+      "gross_profit_microstx": 865594,
+      "intermediate_token": "SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token::sbtc-token",
+      "intermediate_in": 184243,
+      "intermediate_out": 184243,
+      "intermediate_delta": 0,
+      "dex_pools": [
+        "SP20X3DC5R091J8B6YPQT638J8NR1W83KN6TN5BJY.univ2-pool-v1_0_0-0070",
+        "SM1FKXGNZJWSTWDWXQZJNF7B5TV5ZB235JTCXYXKD.dlmm-pool-stx-sbtc-v-1-bps-15"
+      ],
+      "assertion": "CONFIRMED_STRICT_CYCLE"
+    },
+    {
+      "tx_id": "0x6798e266b19d2f437368c6580566f688a273bf162837ef328396bf9969758d6e",
+      "browser_url": "https://explorer.hiro.so/txid/0x6798e266b19d2f437368c6580566f688a273bf162837ef328396bf9969758d6e?chain=mainnet",
+      "raw_cache_sha256": "d069e8af8fb73164b1ab90db9912cc60d18c32526ab7de529309a60cfdabf5f7",
+      "status": "abort_by_response",
+      "block_height": 9169379,
+      "sender": "SP1FR6EBK2HHDST9PRCTQGBN8YGARRM941ZF9ZS60",
+      "fee_microstx": 20124,
+      "contract": "SM3KNVZS30WM7F89SXKVVFY4SN9RMPZZ9FX929N0V.lqstx-mint-endpoint-v2-01",
+      "function": "request-burn",
+      "assertion": "EXCLUDED_TX_ABORTED"
+    }
+  ],
+  "recommendation": {
+    "action": "STANDBY_LOW_COST",
+    "verdict": "PENDING_LEVEL1_RULING",
+    "rationale": "Active MEV triangular arbitrage is confirmed on Stacks (Velar / Bitflow / DLMM pools), but public USD pricing for STX is unpinned in raw census window; low-cost standby recommended pending Level-1 strategic ruling."
+  }
+}

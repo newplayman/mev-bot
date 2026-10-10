@@ -55,3 +55,5 @@
 | 2026-10-10T22:28:00.709995+00:00 | t2-nevm | [BLOCKED] T045 Stacks429无交付，231缓存文件保留未验收；模型实际0，四high+Stacks同档medium共5排队23:01:31Z脚本恢复 | REPORT-T045.md |
 
 | 2026-10-10T23:01:51.765843+00:00 | t2-nevm | [DONE] T046配额恢复后五执行器+五watcher实际在跑；四high/Stacks medium，统一截止23:46:31Z；研究交付尚未验收 | REPORT-T046.md |
+
+| 2026-10-10T23:09:22.922559+00:00 | t2-nevm | [DONE] T047 Stacks3raw已核但noDEX误判/13vs8/owner归属拒收；high45min冻结修复已实派，4实际运行 | REPORT-T047.md |

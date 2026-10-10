@@ -1,0 +1,22 @@
+{
+  "chain": "Stacks",
+  "task": "N015-STACKS",
+  "status": "CONFIRMED_CYCLES_PENDING_LEVEL1_RULING",
+  "strict_cycles_proven": 8,
+  "strict_cycles_unknown_candidates": 0,
+  "candidate_exclusions": 27,
+  "checked_candidates": 209,
+  "probability_sample": false,
+  "coverage": "complete_for_contract_calls (209 / 771 txs in window)",
+  "overall_strict_count": 8,
+  "overall_strict_net_daily_microstx": 220464673.7,
+  "overall_strict_net_daily_USD": "UNKNOWN",
+  "reason": "Complete census of 209 contract_call candidates revealed 8 verified multi-hop triangular arbitrage transactions executed via SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV (rock) and SP2EXSJGGDT6ZV2Z09VGTNA44X4VVVT6CM7F66E7P (arb-vault) across Univ2 and DLMM pools with 0 intermediate inventory leakage. USD pricing unpinned in raw census window.",
+  "successful_fees_microstx": 118491,
+  "failed_count": 2,
+  "failed_fees_microstx": 34287,
+  "tips_usd_net_reachable_net": "UNKNOWN",
+  "sampling_rate": 1.0,
+  "daily_formula": "known_net * (86400 / window_seconds) / sampling_rate",
+  "evidence": "ops/t2/nevm/N015/STACKS/RESULT.json"
+}

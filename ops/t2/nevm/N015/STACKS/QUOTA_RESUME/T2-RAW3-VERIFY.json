@@ -1,0 +1,65 @@
+{
+  "source_sha": "15c7156e73e4143be962a4264788c36cf24c1b33",
+  "samples": [
+    {
+      "tx_id": "0xaf96215e5d0f04785ac128b26f882284f7545dcf995e61bd69e42d83c754c287",
+      "sha": "6dad6d5dc66df9d60b0271da69c02442d5b334a103052e52f6afe7d506cddeb2",
+      "sender": "SP3D6094Y9SJWDCZD49PC5EJZXRDHQ3JCNNFPP7J",
+      "status": "success",
+      "fee_rate_raw": "26358",
+      "sponsored": true,
+      "sponsor_address": "SP000001F8X09FTYGS0BANJZ1842QQ0MH9XDSR",
+      "event_count": 12,
+      "cached_events": 12,
+      "vault": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "vault_gross": {
+        "STX": {
+          "in": 262670171,
+          "out": 262273000
+        }
+      },
+      "signer_gross": {},
+      "scope": "vault raw flows do not establish signer ownership or realized profit"
+    },
+    {
+      "tx_id": "0xc8e49cfd557242714c93aac849c68743b1002d6f611a5d6c06c06de0a2c45d94",
+      "sha": "1717ca4db221cb4f913b0b1879dff31686837a36d2f6827bc956d9629257d55b",
+      "sender": "SP1G48FZ5NVYYGN7983PEGJ623M96EG1A24N5KEP2",
+      "status": "success",
+      "fee_rate_raw": "9831",
+      "sponsored": true,
+      "sponsor_address": "SP000001F8X09FTYGS0BANJZ1842QQ0MH9XDSR",
+      "event_count": 12,
+      "cached_events": 12,
+      "vault": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "vault_gross": {
+        "STX": {
+          "in": 131926218,
+          "out": 131824000
+        }
+      },
+      "signer_gross": {},
+      "scope": "vault raw flows do not establish signer ownership or realized profit"
+    },
+    {
+      "tx_id": "0x2bb2296bd4ef716d1b9ebbfd9a77c98112ad3533aff6202021a77e12a92efaa7",
+      "sha": "a8f39b740c14503c8ba29e38fd928de1fa920fc5c2acfaeb5adcdfff3526b3dd",
+      "sender": "SP1PEGKPJS14DSDW98YSS2NWWZZ7BDNR3R64455K9",
+      "status": "success",
+      "fee_rate_raw": "18444",
+      "sponsored": true,
+      "sponsor_address": "SP000001F8X09FTYGS0BANJZ1842QQ0MH9XDSR",
+      "event_count": 12,
+      "cached_events": 12,
+      "vault": "SP2H674PRTZV6YW56K0FMR7GDGZE4ZC5HMYZ3CDEV.vault",
+      "vault_gross": {
+        "STX": {
+          "in": 375858594,
+          "out": 374993000
+        }
+      },
+      "signer_gross": {},
+      "scope": "vault raw flows do not establish signer ownership or realized profit"
+    }
+  ]
+}

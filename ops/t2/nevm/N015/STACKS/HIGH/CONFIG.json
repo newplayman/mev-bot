@@ -1,0 +1,7 @@
+{
+  "chain": "STACKS",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z-high",
+  "result_path": "ops/t2/nevm/N015/STACKS/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/STACKS/DELIVERY_CN.md"
+}

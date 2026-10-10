@@ -1,0 +1,16 @@
+{
+  "status": "FAIL_STRICT_DETECTOR_AND_ATTRIBUTION",
+  "source_sha": "15c7156e73e4143be962a4264788c36cf24c1b33",
+  "raw3_verified": true,
+  "verifier_output_count": 13,
+  "result_count": 8,
+  "negative_no_dex_gift_wrongly_cycle": true,
+  "missing": [
+    "actual >=2 DEX proof",
+    "vault owner/signer attribution",
+    "same_actor failed fees and sponsor/tips",
+    "window time/coverage audit"
+  ],
+  "next_tier": "agy flash-high once frozen45min",
+  "overall_strict_daily_net_reachable": "UNKNOWN"
+}

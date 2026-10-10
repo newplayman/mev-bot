@@ -188,3 +188,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:01:51.765843+00:00 | N015-NEO/HIGH配额恢复实启 | gemini-3.8-flash-high，沿已登记队列 | wt-nevm-n015-neo | RUNNING PID28714 截止2026-10-10T23:46:31.088307+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
 
 | 2026-10-10T23:01:51.765843+00:00 | N015-STACKS/QUOTA_RESUME配额恢复实启 | gemini-3.8-flash-medium，沿已登记队列 | wt-nevm-n015-stacks | RUNNING PID28708 截止2026-10-10T23:46:31.077232+00:00 | STARTED/DISPATCH/kill0/无ENDED与watcher核实，资源恢复非新升级；研究产出尚未验收 |
+
+| 2026-10-10T23:09:22.922559+00:00 | N015-Stacks实现失败升级 | medium FAIL→agy flash-high一次45min | nevm/n015-stacks source15c7156e | HIGH_RUNNING截止2026-10-10T23:53:49.161313+00:00 | 3raw SHA/vault账本核实；noDEX赠款误判、13vs8、sponsor/owner缺证，T2-MEDIUM-FAIL.json；冻结修复 |

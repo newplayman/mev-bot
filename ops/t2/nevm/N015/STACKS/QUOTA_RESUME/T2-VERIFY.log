@@ -1,0 +1,58 @@
+python3 tools/onchain_research/n015_stacks_verifier.py
+=== [1] Verifying manifests and raw payloads in /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z ===
+Verified 17 raw tx pages and 209 candidate details. Total txs: 771
+=== [2] Running verifier self-tests ===
+All 3 self-tests passed successfully.
+=== [3] Analyzing census window transactions ===
+Census analysis finished: 13 proven cycles, 25 excluded candidates.
+Resume verification manifest saved to /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z-quota-resume-medium/verification_manifest.json
+
+Negative no-DEX gift counterexample wrongly returns cycle:
+{
+  "tx_id": "synthetic_no_dex_gift",
+  "status": "success",
+  "fee": 0,
+  "sender": "BOT",
+  "event_count": 2,
+  "events_len": 2,
+  "transfers": [
+    [
+      "STX",
+      "BOT",
+      "FRIEND",
+      100
+    ],
+    [
+      "STX",
+      "FRIEND",
+      "BOT",
+      110
+    ]
+  ],
+  "entity_flows": {
+    "FRIEND": {
+      "STX": {
+        "in": 100,
+        "out": 110
+      }
+    },
+    "BOT": {
+      "STX": {
+        "in": 110,
+        "out": 100
+      }
+    }
+  },
+  "cycles": [
+    {
+      "entity": "BOT",
+      "asset_a": "STX",
+      "gross_out": 100,
+      "gross_in": 110,
+      "net_profit": 10,
+      "intermediates_ok": true,
+      "intermediate_deltas": {}
+    }
+  ]
+}
+Parent3 raw SHA/sender/vault gross PASS
