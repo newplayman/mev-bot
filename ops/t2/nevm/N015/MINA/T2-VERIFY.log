@@ -1,0 +1,5 @@
+=== Running N015 MINA Test Suite ===
+PASS: Synthetic Controls (1 positive, 4 negatives verified)
+PASS: Cache integrity verified (daemon_status.json sha256=68fbc472e61230a1eb75cb7b254143ed4a085f5f682df0daed2d807148755181)
+PASS: Structure and schema of RESULT.json & PROPOSED_ROW.json verified
+ALL TESTS PASSED (EXIT CODE 0)

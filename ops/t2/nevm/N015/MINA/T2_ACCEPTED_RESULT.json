@@ -1,0 +1,16 @@
+{
+  "status": "LIMITED_RAW_GRAPHQL_BLOCK_COMMAND_ACCEPTED",
+  "source_sha": "24ab6c675630937d8bacad4d130c3924a3b1e883",
+  "blocks": 25,
+  "user_commands": 60,
+  "zkapp_commands": 0,
+  "duration_minutes": 112.5,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "HTTP response metadata not persisted; parent computes raw SHA not collector equality",
+    "userCommands execution status not requested; fee is payload not proven charged result",
+    "synthetic gate is not actual zkApp owner or DEX decoder",
+    "0 zkapps limited daemon query scope; no full-chain absence claim"
+  ]
+}

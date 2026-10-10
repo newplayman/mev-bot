@@ -1,0 +1,7 @@
+{
+  "chain": "MINA",
+  "strict_loop_count": "UNKNOWN",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "classification": "待一级裁决",
+  "basis": "Window of 25 blocks (561532-561556, ~112.5m) yielded n=0 zkApp transactions. Ecosystem has no live >=2 DEX pool cyclic arbitrage; criterion degenerate; strictly recorded as UNKNOWN."
+}

@@ -1,0 +1,43 @@
+{
+  "chain": "MINA",
+  "task": "N015",
+  "window": {
+    "start_height": 561532,
+    "end_height": 561556,
+    "block_count": 25,
+    "start_timestamp_ms": 1791668880000,
+    "end_timestamp_ms": 1791675630000,
+    "duration_minutes": 112.5
+  },
+  "metrics": {
+    "total_user_commands": 60,
+    "total_zkapp_commands": 0,
+    "strict_direct_arbitrage_count": "UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "criterion_status": "DEGENERATE"
+  },
+  "endpoints": [
+    {
+      "url": "https://api.minascan.io/node/mainnet/v1/graphql",
+      "type": "Mina Mainnet Daemon Node GraphQL (Public/Unauthenticated)",
+      "status": "HEALTHY",
+      "rate_limit_compliance": "<= 0.5 rps maintained"
+    },
+    {
+      "url": "https://api.minascan.io/archive/mainnet/v1/graphql",
+      "type": "Mina Mainnet Archive Node GraphQL (Public/Unauthenticated)",
+      "status": "ACCESSIBLE_REDUCED_SCHEMA",
+      "notes": "actions/events require specific contract address filters"
+    }
+  ],
+  "samples_analysis": {
+    "sample_count": 0,
+    "explanation": "Observed 0 zkApp commands in 25 consecutive frozen blocks (~112.5 min). Sample size n=0 triggers DEGENERATE criterion; strict loop count and daily net return cannot be inferred as zero for entire chain history, recorded as UNKNOWN."
+  },
+  "synthetic_controls": {
+    "positive_control": "PASS",
+    "negative_single_dex": "REJECTED_PASS",
+    "negative_no_profit": "REJECTED_PASS",
+    "negative_dust_leak": "REJECTED_PASS"
+  }
+}

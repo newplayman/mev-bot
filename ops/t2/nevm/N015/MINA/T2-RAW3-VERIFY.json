@@ -1,0 +1,255 @@
+{
+  "status": "LIMITED_RAW_GRAPHQL_BLOCK_COMMAND_ACCEPTED",
+  "source_sha": "24ab6c675630937d8bacad4d130c3924a3b1e883",
+  "blocks": 25,
+  "user_commands": 60,
+  "zkapp_commands": 0,
+  "duration_minutes": 112.5,
+  "raw_sha_manifest": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561532.json",
+      "sha256": "7f287a2a86f53202323de13fe65de109aedcb932737309d518f1f428a0ac5cc9",
+      "bytes": 247,
+      "height": 561532,
+      "state_hash": "3NLspnwADeNADLRBxpecBmUxLeiGL2WMwr1zXp5GXUdhyC9QpbRx"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561533.json",
+      "sha256": "2fe04c0c6aa16b26242ad5f1dd355b6a403f523493b634f9907ad3cf67f66a30",
+      "bytes": 617,
+      "height": 561533,
+      "state_hash": "3NKkinm4ytEau41gzdTTPHtSnRmuMHKeWF6RxsGp8UZTc25KGUcV"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561534.json",
+      "sha256": "b6e24a2b87ce6f3506db98d4fa4613ebca325265133a128a81df748ab84ed489",
+      "bytes": 984,
+      "height": 561534,
+      "state_hash": "3NLu923y1ybPEuP9VJZbDx78UFS1VSFnYGfjx9kMUkVt1eZeNe3P"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561535.json",
+      "sha256": "913c8058e403ddb702945f09a3caf1073df61321b6b4f35f947d3678cba336ae",
+      "bytes": 982,
+      "height": 561535,
+      "state_hash": "3NKPhckNzSoioyTTtHtaQ8tpuHjD9QBMcVyhLqpUE8dreK21Y75T"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561536.json",
+      "sha256": "91acc87dbf13f87d0e77fabb2fe8af6279dab721d7e2983c0cea74d6ae6b040a",
+      "bytes": 247,
+      "height": 561536,
+      "state_hash": "3NKuVgNBoEq2cuhHGuAB7rgy7rA9ShBV7wSfezEFpTAvF7zGnTqu"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561537.json",
+      "sha256": "0fb070d13ef33a58541846ed6911676c89d76e84580bdd21e262f606966c306c",
+      "bytes": 247,
+      "height": 561537,
+      "state_hash": "3NLmF5WHThZGotCKWiUoJvZQkN89LcLTqTQqSR3K9mu5L5x7aU3o"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561538.json",
+      "sha256": "b58875c30cbed54b4a0d09c1af25fce01fabfcb3f2dda6884d9acd07862f0ea2",
+      "bytes": 611,
+      "height": 561538,
+      "state_hash": "3NKocrqt3RZVATYqpc9N3Z4JGm35RS3vDaw8tMxhZZ4LxQCXFc48"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561539.json",
+      "sha256": "923a8a78cf5e9d3b9a6e94a2982cb56d7f3263e536e760764fed0cc586349e41",
+      "bytes": 2091,
+      "height": 561539,
+      "state_hash": "3NLpq38FJ4k5sn3wYkuHgxAZYY3pQWGfNmZpD7KK9PjLD7feVTH5"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561540.json",
+      "sha256": "2e00a2e703bc1059391953e9e4b110867ffbee695931c37b1bbf24660eaadf71",
+      "bytes": 247,
+      "height": 561540,
+      "state_hash": "3NL79G9BKyCxJAJ6wmiJ8nffMLCTLcy2AY57LjzFiXwnUf1w5N5C"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561541.json",
+      "sha256": "07dbf6c9a3b65e1e2ba54bf57ddf83ff2aebe26d451de42df0a53ef4ae91ae2f",
+      "bytes": 611,
+      "height": 561541,
+      "state_hash": "3NLdi8RuNfQvWrwVzG1aN3suMmz75PwJGug8A6JyFZc4vVCDhtS5"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561542.json",
+      "sha256": "fd16f4aae80982f38c5133a21f812ddccca50b0786f28cafc6c4bf452c8f38b3",
+      "bytes": 1352,
+      "height": 561542,
+      "state_hash": "3NLG6U874bksa9M8dcmwGJ8ZaHcZzjG9yKdCi8E1RQH8oVnVMvf8"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561543.json",
+      "sha256": "d762aec1a534baff02a9c29da8f9775b9f9643b8d5887eb52d0428c6ec303796",
+      "bytes": 611,
+      "height": 561543,
+      "state_hash": "3NLYX8FjbAAmhm3ybHx9Q7YSxLnHs3bz1mWZ7ZUS8Esg6pbNqJ24"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561544.json",
+      "sha256": "8fb4de74cb6d9724db21e1e0d7752c82f25f69e180d87d1bed9ea1cba2f6f78a",
+      "bytes": 247,
+      "height": 561544,
+      "state_hash": "3NK42A41Zyk352Ydvoz4B6eQ4YPB9TSMa3cc4WSymTywt3mwZSyx"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561545.json",
+      "sha256": "8ad3936c2e9288cfc58423fa35c88aa10e9a061ea84321c0907dc955a71397a1",
+      "bytes": 3556,
+      "height": 561545,
+      "state_hash": "3NLqU5euiEgKUt59Yk8KTrjTWNtE2SPFwHfL1yMo4B6264Ce6gXn"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561546.json",
+      "sha256": "83608062713d88c882c45019eefafdfbd0515f3ca679c930da1961bf83853152",
+      "bytes": 985,
+      "height": 561546,
+      "state_hash": "3NLi2dhnFENH5JqEKy7q3YkdoXNYd4NATsS39GvwjNps68VQbjkf"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561547.json",
+      "sha256": "7bb0175fc30ea1517f473ea6c8ee48b1137cbf3d300c7f4c5c7b680eda41d1e8",
+      "bytes": 611,
+      "height": 561547,
+      "state_hash": "3NKhA11HK4tVZuCV7CYRf5Bths66ESmtTfCzZy5cJFLsrEyA7Jj8"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561548.json",
+      "sha256": "4f0e0a944c66258468f409003ee41300748f5b27ba139cc152520fb20e608c58",
+      "bytes": 2466,
+      "height": 561548,
+      "state_hash": "3NKCvw59uEUTRjhWfZokyKwy8szfibEfpkByeF1k8Qnzyr2aedkB"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561549.json",
+      "sha256": "8e16194375dfdb66ce78a8454f7c5fbf566cb5739f3ce1cb9d8e336f565c590a",
+      "bytes": 1357,
+      "height": 561549,
+      "state_hash": "3NLSLwCWiKcX2Z9foFA9V1K7k9c9m5oaBwGbPwrSA1CLzEhvX5bo"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561550.json",
+      "sha256": "07ed9c0c15c8e019cfe7dbccad146287a5feca6e5d8ea41233f652abe688a5a1",
+      "bytes": 982,
+      "height": 561550,
+      "state_hash": "3NLT5n1Js7ApXtsSU4pG489psajEj5tVdKre366YGP2dvRxsPwZz"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561551.json",
+      "sha256": "62e59fb7bbdb232d7466b0d01371c529e148c7bab80419ce8743f0307de1b8de",
+      "bytes": 5064,
+      "height": 561551,
+      "state_hash": "3NKovtJqwEQ6ckHGuTEoCp6Wr7rsFQgHuJixU6iXW6V35dPjVBHa"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561552.json",
+      "sha256": "4fd38455839147a69a4382349283b918e9e9177b6fbff6ef6b3f90d5edec2a76",
+      "bytes": 619,
+      "height": 561552,
+      "state_hash": "3NKDGH3V6C1wRKP8iNtqzuMnvWZN7bb9v9eXqCcoaWxK4MmGkFBm"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561553.json",
+      "sha256": "d02a07b5fbd47b600671356cfa2258a0902e64be807ce4d7560a821f919efc79",
+      "bytes": 1727,
+      "height": 561553,
+      "state_hash": "3NLdzPCNo2HHJYd5vxc1VzyS3GV5vMRibe66AL75sxaa97PN278Q"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561554.json",
+      "sha256": "ceedefc73e598fd148f6953611481353ce141909d0b8679c31144d47c4a0193e",
+      "bytes": 247,
+      "height": 561554,
+      "state_hash": "3NLYeMQJWgSuvD4AsR4yDoMsikUruz1asvttqUNpk9GzrruK6yCh"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561555.json",
+      "sha256": "528cf4801ae8d289d7a66b51a3ad52a81dbf84bd8be57a482f91bb8a985b9201",
+      "bytes": 611,
+      "height": 561555,
+      "state_hash": "3NL84U6ErT3Qu4hjcnEJjC3gwRRViK3MvxMjLoWLvU9kMFiLhQdT"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561556.json",
+      "sha256": "03a7e99aafe48cc91c3afba350104480dcd998ae1a730399992377e4f25248a6",
+      "bytes": 983,
+      "height": 561556,
+      "state_hash": "3NLWjw9o5rHe21XGX2zEFtT3xveaFGUrwy7KfYwkFuJvu424SB6e"
+    }
+  ],
+  "raw3_user_commands": [
+    {
+      "block_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561533.json",
+      "block_sha": "2fe04c0c6aa16b26242ad5f1dd355b6a403f523493b634f9907ad3cf67f66a30",
+      "height": 561533,
+      "command": {
+        "hash": "5JujH7PhDskRL7dtq2ohiVU51mRWBgr4A1tDx6XPbqtMSdakSbnQ",
+        "kind": "PAYMENT",
+        "fee": "55000000",
+        "amount": "93068895000000",
+        "feePayer": {
+          "publicKey": "B62qkhgrngyLTJ7TQc2d5x5dxQfaaKGUyDgDo1pHamNBXwishoxT54W"
+        },
+        "source": {
+          "publicKey": "B62qkhgrngyLTJ7TQc2d5x5dxQfaaKGUyDgDo1pHamNBXwishoxT54W"
+        },
+        "receiver": {
+          "publicKey": "B62qouNvgzGaA3fe6G9mKtktCfsEinqj27eqTSvDu4jSKReDEx7A8Vx"
+        }
+      }
+    },
+    {
+      "block_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561534.json",
+      "block_sha": "b6e24a2b87ce6f3506db98d4fa4613ebca325265133a128a81df748ab84ed489",
+      "height": 561534,
+      "command": {
+        "hash": "5JvRMNwkg68pt6d2yznoMxW4BoFkPr6rAmkkMgPcTfUb1wSFR568",
+        "kind": "PAYMENT",
+        "fee": "10000000",
+        "amount": "10000000",
+        "feePayer": {
+          "publicKey": "B62qrmRJosdwWKwFXjfLEA7fNaPDkAiSkGmGDLiPQkphCcnC7agyYEZ"
+        },
+        "source": {
+          "publicKey": "B62qrmRJosdwWKwFXjfLEA7fNaPDkAiSkGmGDLiPQkphCcnC7agyYEZ"
+        },
+        "receiver": {
+          "publicKey": "B62qrmRJosdwWKwFXjfLEA7fNaPDkAiSkGmGDLiPQkphCcnC7agyYEZ"
+        }
+      }
+    },
+    {
+      "block_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MINA/20261010T232840Z/block_561534.json",
+      "block_sha": "b6e24a2b87ce6f3506db98d4fa4613ebca325265133a128a81df748ab84ed489",
+      "height": 561534,
+      "command": {
+        "hash": "5JuFccXcxqCHHeyoCtTe9Qw1vELUrFTkfDu2grse6Rx3hwaR68hG",
+        "kind": "PAYMENT",
+        "fee": "200000000",
+        "amount": "376001600000000",
+        "feePayer": {
+          "publicKey": "B62qjzDfxwqyFWvh61DsL7SdEmBXSJcw16U88mzjff9CTmvwFgNRPFn"
+        },
+        "source": {
+          "publicKey": "B62qjzDfxwqyFWvh61DsL7SdEmBXSJcw16U88mzjff9CTmvwFgNRPFn"
+        },
+        "receiver": {
+          "publicKey": "B62qiW9Qwv9UnKfNKdBm6hRLNDobv46rVhX1trGdB35YCNT33CSCVt5"
+        }
+      }
+    }
+  ],
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "HTTP response metadata not persisted; parent computes raw SHA not collector equality",
+    "userCommands execution status not requested; fee is payload not proven charged result",
+    "synthetic gate is not actual zkApp owner or DEX decoder",
+    "0 zkapps limited daemon query scope; no full-chain absence claim"
+  ]
+}

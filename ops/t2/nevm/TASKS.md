@@ -231,3 +231,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:51:45.440821+00:00 | N015-ZILLIQA两轮有限接受 | medium rc3/high交付；二级17SHA/真实5在窗 | sourced1452413 | LIMITED_RAW_RPC_ACCEPTED | 旧12等距scope拒收，其余UNKNOWN；按22:12自行接受不第三审 |
 | 2026-10-10T23:51:45.440821+00:00 | N015-HEDERA首轮FAIL→high | medium→flash-high一次45min | nevm/n015-hedera | RUNNING截止2026-10-11T00:36:13.205273+00:00 | 175SHA/3raw/3tests已核，B库存损失+空delta仍True反例、payer-owner未证，旧净额拒收；冻结离线 |
 | 2026-10-10T23:51:45.440821+00:00 | N015-POLKADOT未触达接续 | flash-medium首档45min | nevm/n015-polkadot | RUNNING截止2026-10-11T00:36:14.341944+00:00 | Asset Hub原生asset-conversion/SCALE模型，区别Hydration；用户广覆盖，免费只读 |
+
+| 2026-10-10T23:53:03.998519+00:00 | N015-MINA有限raw接受 | 原agy medium；二级25SHA/3commands/实际测试 | source24ab6c67 | LIMITED_RAW_GRAPHQL_BLOCK_COMMAND_ACCEPTED | 25block/60user/0zkapp/112.5min，缺HTTPmeta/执行status，费用与全链经济UNKNOWN，拒生态无DEX推断 |
+| 2026-10-10T23:53:03.998519+00:00 | N015-ICON未触达接续 | flash-medium首档45min | nevm/n015-icon | RUNNING截止2026-10-11T00:37:39.629408+00:00 | 用户广覆盖，SCORE/IRC2/step fee不同模型；实际executor43462，watcher43460，免费只读 |

@@ -183,3 +183,5 @@ N015 T055 Radix：medium sourcef32afdb1三原始回执SHA/fee/status/manifest核
 N015 T056 Waves：267HTTP SHA/61连续block/530tx/3raw核实，实际测试exit0；311非native feeAsset推翻源报告全native断言，完整费用UNKNOWN。仅原始Ride/Exchange账本有限接受；单层函数名检测0不采全链strict，日净/可达/成本比UNKNOWN，低成本待命研究建议。不追加模型修不采字段，接BCH/CashTokens首次medium45min。
 
 N015 T057 Zilliqa：high17HTTP SHA核实，12缓存块仅5在窗，旧12等距scope拒收；两轮后仅RPC可得性有限接受，全链经济UNKNOWN、低成本待命研究建议。Hedera175SHA/3raw gross/payer fee与3tests核实，但B库存损失+空delta反例仍True，owner未证、旧strict5/日化4.89/tips0拒收，全链经济UNKNOWN；high冻结修复，取消旧100USD门槛。接Polkadot Asset Hub未触达medium。
+
+N015 T058 Mina：25连续raw SHA/stateHash/60userCommands/0zkapp与三command载荷核实，实际跨度112.5min；实际1正4负合成测试通过。缺HTTPmeta/command执行status，payload fee不证明charged，0zkapp不推全链或生态无DEX；仅原始可得性有限接受，全链strict/日净/可达/成本比UNKNOWN，低成本待命研究建议。接ICON未触达medium45min。Hedera首档重复通知去重，high继续。
