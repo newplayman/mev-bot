@@ -1,0 +1,13 @@
+[DONE] T074 G024I 首验接受有界诊断并收口（2026-10-10T23:01:28Z）
+- source 05632f59，三级工作树整洁；wrapper27295与worker27404退出通知按一交付去重。
+- 导入collector/test/三链文档/summary共6文件；不导入三级ops。
+- 主线 python3 -m pytest -q tests/test_gen_g024i_collector.py tests/test_cycle_closure.py：12 passed in 0.02s。
+- 请求114 PRE/114 POST；112响应bodySHA、184文件SHA全部通过；另2 TLS错误无body。
+- Metis实chainId1088，块23262956–23263082，真实窗口3595s；116支持Swap日志、31候选/31tx+receipt。
+- 父抽2真实tx block/index/gas一致；失败例1ba12f7b…gas210392×21923679881=4612566857523352 wei。
+- candidate top3 to的20/127块抽样：8匹配receipt=7success+1failed；未扫全窗，费用不可外推。
+- Moonbeam/Moonriver所试端点TLS失败；不证明全链不可采或无套利。
+- 公共闭环module仅诊断；路线/fullclosure/完整fee/net/G015均UNKNOWN/证据待齐，不强定档。
+- 原始源保留；正规副本 gen/g024i/accepted-source；父证据 gen/g024i/parent-review1/evidence.json。
+- medium/high实际quota429各一次后luna medium交付；不升级high、不补采、不第三审M。
+- G/H实际wrapper26513/26514在跑；补J未覆盖链批，另C/P/E/F/G026/G027完成件仍在验收队列。

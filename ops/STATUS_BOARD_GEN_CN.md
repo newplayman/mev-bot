@@ -177,3 +177,5 @@
 | 2026-10-10T22:52:55Z | gen T072 | D已部分收口；补G26513/H26514未测六链普查守护27056/27055截止23:52Z；只公共module/真实candidate同to回执，免费有界，unknown不强定档 |
 
 | 2026-10-10T22:53:47Z | gen T073 | D已部分收口；F退出待验，补I27295守护27397截止23:53Z(Moonbeam/Moonriver/Metis)，G/H/I实三运行，免费公共module诊断 |
+
+| 2026-10-10T23:01:28Z | gen T074 | G024I收口：Metis3595s/31候选，抽样1失败执行费核实；Moonbeam/Moonriver TLS限制；路线净利UNKNOWN/证据待齐 |
