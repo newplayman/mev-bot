@@ -190,3 +190,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 2026-10-09 22:19:55Z R029离线4a363a47首次验收BLOCKED：父2PASS但SHA绑定反例FAIL，decoder错误分母/vector/相位需修；同档agy-high12567/session22572预算内15min返修，未合。
 
 | R031-FEED-PROVIDER | gpt-6-luna medium | 一级明确同档第二次资金路径返修45min | liq/r031-feed-provider | 已派 | /root/r031_feed_provider；实际2026-10-09 23:08:16Z，约23:52Z截止；main进程内feed+B4+fake E2E，diff待一级审 |
+
+| R032-FINISH | gpt-6-luna medium | 一级明确资金路径30min收尾 | liq/r032-finish | 已派 | /root/r032_finish；2026-10-10 00:11:45Z实际派发，约00:41Z截止，五项接线/配置/journal/cache，diff待审再5触发 |
