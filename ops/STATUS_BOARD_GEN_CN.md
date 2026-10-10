@@ -99,3 +99,5 @@
 | 2026-10-10T03:45:33Z | t2-gen | [DONE] T-029 G008验收合入并收口：原有效43178.498s/补597.808s/累计43776.306s非连续；21正gross=18fillSTALE+2deadline+1netUNKNOWN，已证正net样本0/实际netUNKNOWN；低成本待命待补证，设施costUNKNOWN，不追加采集。REPORT-T029。 |
 
 | 2026-10-10T07:16:06Z | t2-gen | [DONE] T-030 G019 RH CEX-DEX/G020 G011余项已并行派agy flash-high87698/4917，各60min约08:16Z截止；离线/免费、禁feed/付费，G015三档/UNKNOWN边界，REPORT-T030，二级结束等交付。 |
+
+| 2026-10-10T07:32:33Z | t2-gen | [BLOCKED] T-031 G020首验未过(matrix/rawSHA不符、上线日期误证、成本/放弃缺证)，已同级agy flash-high12813原预算修订至08:15:33Z，下一次最终第2验；G019原预算继续，REPORT-T031。 |

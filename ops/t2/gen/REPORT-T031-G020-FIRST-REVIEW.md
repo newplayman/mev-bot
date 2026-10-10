@@ -1,0 +1,12 @@
+[BLOCKED] T-031 G020 首次实质验收未过，原预算内已派修订
+- 454835eb，gen/g020-mechanisms clean，diff自身2文档+test3文件；结果4文件存在。
+- 源矩阵SHA实核a1454a97208a22578cc14b4ae20ccecc542f2ee0cfc70de31446311d692b3bad，经济矩阵13accb8d93fe8006e9ecc16ee63f47737dbc717f46da5f9403e59023be1aee1c。
+- Fables source_matrix.snapshot_sha256 155362…1be7d 与实际raw SHA155362d90b2b7e476bc5800dceb1eda9bc78871d4f9dd73bbdd380ecfa9a1882不同；fetch summary与raw一致，matrix不一致。
+- 同项代码hash矩阵9f259…bb5c与RPC摘要9f2591d6995a95fe46ecebf80aa2167cb18c409f35f61ed4f3992b9a68affc9c不同。
+- raw/onchain_rpc_evidence.json只是code摘要；无原字节码响应可独立复hash，不能据此声称已审所有合约；12请求=chainprobe+11目标，矩阵有未探测候选。
+- 8项IN_WINDOW_VERIFIED的依据全是listedAt/adapterstart，违反非上线证据纪律；主报告7新+4旧与实际8此标签+3旧不一致。
+- FreeAPI/RPC不证明执行设施0/月；未知infra、覆盖比、角色净利不得凑零；CoW物理消除套利、Lode专用通道排他、Catch5%无风险等结论缺一手证据。
+- 当前测试只文件存在/数量/tag/无Infinity，未验证rawSHA/日期/准入与经济事实；本轮用实际原文件hash和矩阵交叉命令完成拒绝证据。
+- 第1次实质失败，已派同级agy gemini-3.8-flash-high修订session12813；新规格gen/g020/REPAIR1_SPEC_CN.md，log repair1-agy.log，原WT不换。
+- 原60min总截止08:15:33Z不重置；保留原产物，修订另存gen/g020/repair1-result，需真实SHA/官方日期或UNKNOWN/准入与三档证据。
+- 下一次为第2轮最终父验；仍不过交一级，不自行第3审。G019按原87698/08:15:34Z预算继续，本轮不轮询。

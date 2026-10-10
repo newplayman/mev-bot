@@ -129,3 +129,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T03:45:33Z T-029：G008608c8054有界验收导入收口；原43178.498s/补597.808s/累计43776.306s非连续gap327.498s，2抽测与修后政策1抽测OK；正gross21实际18fillSTALE+2deadline+1netUNKNOWN；proven正net样本0≠实际net0，G015 LOW_COST_STANDBY设施成本/覆盖比UNKNOWN；原输出保留acceptedpolicy另存，不再采集。REPORT-T029。
 
 2026-10-10T07:16:06Z T-030并行：G019 agy gemini-3.8-flash-high87698/wt-gen-g019-cex-dex，G020同档4917/wt-gen-g020-mechanisms（用户指定），各60min实际启动约07:16Z/截止08:16Z；offline+free nofeed/nopaid，G015三档，spec/log gen/g019与gen/g020，两真实失败才升luna medium；派完不轮询。REPORT-T030。
+
+2026-10-10T07:32:33Z T-031：G020454835eb首验拒绝：matrix/raw网页及codeSHA不符、listedAt/start充上线证据、7/4counts不符、零执行infra/unsupportedABANDON；同级agy flash-high repair12813原截止08:15:33Z，spec/log gen/g020/REPAIR1_SPEC_CN.md/repair1-agy.log；下次第2最终验，G019原预算继续。REPORT-T031。
