@@ -1,0 +1,38 @@
+{
+  "utc": "2026-10-10T22:28:00.705365+00:00",
+  "partial_untracked_code": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks/tools/onchain_research/n015_stacks_collector.py",
+      "size": 6194,
+      "sha256": "079175d9f16c257c5dc1b4e9f690fdf24d032cab8d035e111958e20d3ffe7996"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-stacks/tools/onchain_research/n015_stacks_probe.py",
+      "size": 2807,
+      "sha256": "8145c167bf41b10d434f60917e6e79675f6bd0db9cb589bdbc84ee8392691d9b"
+    }
+  ],
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/STACKS/20261010T221023Z",
+  "data_file_count": 231,
+  "data_bytes": 7677232,
+  "sample_files": [
+    "probe_blocks_api.mainnet.hiro.so.json",
+    "probe_status_api.mainnet.hiro.so.json",
+    "pages_manifest.json",
+    "candidate_manifest.json",
+    "window_txs_raw.json",
+    "probe_summary.json",
+    "raw_tx_pages/tx_page_offset_0.json",
+    "raw_tx_pages/tx_page_offset_300.json",
+    "raw_tx_pages/tx_page_offset_750.json",
+    "raw_tx_pages/tx_page_offset_100.json",
+    "raw_tx_pages/tx_page_offset_550.json",
+    "raw_tx_pages/tx_page_offset_500.json",
+    "raw_tx_pages/tx_page_offset_150.json",
+    "raw_tx_pages/tx_page_offset_50.json",
+    "raw_tx_pages/tx_page_offset_700.json"
+  ],
+  "status": "NOT_ACCEPTED_INCOMPLETE_RAW",
+  "result_present": false,
+  "delivery_present": false
+}

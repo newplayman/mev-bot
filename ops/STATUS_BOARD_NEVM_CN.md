@@ -51,3 +51,5 @@
 | 2026-10-10T22:14:29.987037+00:00 | t2-nevm | [DONE] T043 Flow/Tezos各3raw与11/7测试部分接受，全链UNKNOWN；Kadena/Vaulta medium实派，5实际运行 | REPORT-T043.md |
 
 | 2026-10-10T22:21:32.096959+00:00 | t2-nevm | [BLOCKED] T044 Neo3raw核实但strict gate拒收；Kadena/Vaulta/IOTA agy429无交付；仅Stacks运行，4high排队23:01:31Z脚本恢复，不转模型绕配额 | REPORT-T044.md |
+
+| 2026-10-10T22:28:00.709995+00:00 | t2-nevm | [BLOCKED] T045 Stacks429无交付，231缓存文件保留未验收；模型实际0，四high+Stacks同档medium共5排队23:01:31Z脚本恢复 | REPORT-T045.md |

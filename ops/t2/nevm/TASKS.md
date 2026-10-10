@@ -176,3 +176,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T22:21:32.096959+00:00 | N015-IOTA资源阻塞与接续 | agy medium rc3配额→误派high同配额；已纠正不计实现失败 | nevm/n015-iota | BLOCKED_QUOTA / high queued 23:01:31Z | 两档429无交付，非grpc实现错误；不转luna绕过，HIGH/QUOTA_RESUME脚本定时一次，45min从实际启动计 |
 
 | 2026-10-10T22:21:32.096959+00:00 | N015-Neo首次验收升级 | flash-medium strict detector FAIL→flash-high首档排队 | nevm/n015-neo source430ce852 | QUEUED23:01:31Z | 3raw账本核实/5tests+verify exit0；Transfer数除2估DEX不可用，先冻结修复；agy配额阻塞，不转luna |
+
+| 2026-10-10T22:28:00.709995+00:00 | N015-Stacks配额退出恢复 | agy flash-medium同档资源恢复，不升级 | nevm/n015-stacks HEAD6409e553 | BLOCKED_QUOTA / QUEUED23:01:31Z | rc3/429无交付；231文件仅库存，2partial脚本保留；T045 scheduler PID21048一次45min，原四队列保留 |

@@ -151,3 +151,5 @@ N015 T044 VAULTA：medium/high实际429配额耗尽、rc3无RESULT/DELIVERY；�
 N015 T044 IOTA：medium/high实际429配额耗尽、rc3无RESULT/DELIVERY；全链普查/会计/可达及分类UNKNOWN。已纠正实现失败误分类，不转luna绕过；23:01:31Z后同agy high脚本恢复一次，当前排队不算运行。
 
 N015 T044 Neo：3applicationlog SHA/status/rawfee/sender核实，sender gross为空、第三方Transfer每笔1raw；5合成测试及verify exit0不证生产gate。Transfer数量除2推DEX/事件名猜协议不可用，首次严格验收FAIL，旧0/日净/可达UNKNOWN；high首档等配额恢复23:01:31Z脚本启动。
+
+N015 T045 Stacks：medium因429全局配额退出，无RESULT/DELIVERY；231文件7677232bytes仅库存，owner/严格/日净/可达及分类UNKNOWN。两partial脚本SHA已记录保留，同档medium23:01:31Z后脚本恢复一次；当前模型0运行、五项排队不算运行。

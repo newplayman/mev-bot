@@ -1,0 +1,10 @@
+{
+  "not_before_utc": "2026-10-10T23:01:31+00:00",
+  "tasks": [
+    {
+      "task": "STACKS-MEDIUM-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/STACKS/QUOTA_RESUME"
+    }
+  ],
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3"
+}

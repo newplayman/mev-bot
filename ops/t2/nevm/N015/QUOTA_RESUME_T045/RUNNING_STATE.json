@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-10T22:28:00.709995+00:00",
+  "actual_model_running_count": 0,
+  "queued_not_running": 5,
+  "scheduler_pids": [
+    19715,
+    21048
+  ],
+  "same_tier_stacks_medium": true
+}
