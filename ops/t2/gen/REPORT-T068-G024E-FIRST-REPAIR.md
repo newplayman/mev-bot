@@ -1,0 +1,17 @@
+[DONE] T068 G024E首验拒绝，已按v2升luna high修订
+- 时间2026-10-10T22:39:07Z；来源2538faaf/690cccd1，medium22:36:51Z exit0，工作树干净；wrapper/worker退出按同一次去重。
+- 实际命令 pytest -q tests/test_g024e_collector.py tests/test_cycle_closure.py：10 passed in 0.02s。
+- 父逐账本177 PRE+177 POST唯一ID守恒；176 body SHA全部匹配，1 zkSync receipt超时无body明确UNKNOWN。
+- 三链真实窗口边界block/timestamp父raw复核：zkSync3597s/Scroll3590s/Taiko3600s。
+- 五个父真实pair：zkSync2/Scroll1/Taiko2，txHash/blockHash/block/index/gas字段一致；Scroll仅1候选不可伪造第2例。
+- 候选23/1/5，完整tx/receipt22/1/5；公共module调用及UNKNOWN口径符合，不合入未经全项验收的交付。
+- 实质缺项：20 fullBlock只数zero-value地址top3，未对候选同to匹配tx取receipt/status，失败费未执行。
+- 程序429仅停单链而main继续其他链，与整任务停止spec不符；native符号为配置不是实测。
+- 数据在外置work20261004/gen/g024e；父复制冻结177 ledger/body到规定gen/g024e/repair-data，原源保留。
+- 首次独立验收失败1，不是第3审；v2→luna high23953/23959，guardian24146，PTY60342/50986。
+- 原截止23:31:00Z不变；只原冻窗20blocks/链补same-to receipt核实，不重采窗口或重试旧timeout。
+- 修订新增HTTP≤300（每链100），原177恢复累计，总4500/链1500、链1rps/总3rps仍硬限；RPC429全任务停。
+- 真实失败执行费与L1/完整费未知分开；未扫窗口UNKNOWN，不以0候选失败当全窗无失败。
+- spec/log/launch/dispatch/exit外置gen/g024e，父证据parent-review1/evidence.json。
+- 下次为第2最终：已证部分自行部分接受，余UNKNOWN/NOT_TESTED，不再第三审或自用sol。
+- D/P/E-high实际PID快照存parent-review1/running-processes.txt，守护齐；本轮派完结束。
