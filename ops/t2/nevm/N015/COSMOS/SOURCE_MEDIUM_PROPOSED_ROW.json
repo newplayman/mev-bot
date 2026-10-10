@@ -1,0 +1,24 @@
+[
+  {
+    "chain": "OSMO",
+    "n009_ref_usd_day": "样本实测外推约11.23；总体UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "API公开免鉴权0或节点设施；总执行设施UNKNOWN",
+    "free_data_captured_profit": "低频观察可行 / MEV被ProtoRev协议回溯及Skip Auction竞价垄断，我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "5.6868 / 2.4963（量代理）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "N015普查完成；ProtoRev协议内套利主导，不作真钱执行投入，维持低频观察"
+  },
+  {
+    "chain": "INJ",
+    "n009_ref_usd_day": "检测器原子循环0；总体UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "required_infra_usd_month": "API公开免鉴权0；总执行设施UNKNOWN",
+    "free_data_captured_profit": "低频观察可行 / CLOB批量拍卖无原子AMM池循环空间，我方可达UNKNOWN",
+    "period_net_coverage_ratio": "UNKNOWN",
+    "dex_volume_proxy_90d": "42.1829 / 25.1381（量代理）",
+    "classification": "低成本待命（一级裁决建议）",
+    "status": "N015普查完成；CLOB订单簿做市/异步跨链主导，原子AMM套利DEGENERATE，维持低频观察"
+  }
+]

@@ -1,0 +1,105 @@
+{
+  "chain": "APTOS",
+  "task": "N015",
+  "evidence_mode": "frozen offline cache; no network requests",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/APTOS/20261010T204320Z-high-luna",
+  "raw_cache_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+  "strict_direct_arbitrage": {
+    "strict_candidate_count": null,
+    "status": "UNKNOWN",
+    "reason": "Raw Move events do not establish complete sender-owned asset A outflow/inflow, all intermediate balances, or independently observed actual DEX invocations; custom events are leads only.",
+    "candidate_count_is_zero": false,
+    "sampled_actor_rows_rejected_as_unproven": 3
+  },
+  "actor_scope_facts": {
+    "cached_transactions_total": 100,
+    "window_versions": [
+      7560854944,
+      7561326546
+    ],
+    "cached_window_transaction_count": 57,
+    "failed_count_in_cached_window": 6,
+    "successful_tx_count": 51,
+    "failed_tx_count": 6,
+    "successful_fee_octa": 3848880,
+    "failed_fee_octa": 1619280,
+    "fee_scope_note": "Fees are calculated from the cached 57 window transactions only; cache completeness for all actor transactions is UNKNOWN"
+  },
+  "samples": [
+    {
+      "version": 7560910505,
+      "explorer_url": "https://explorer.aptoslabs.com/txn/7560910505?network=mainnet",
+      "transaction_hash": "0x03eb0ab667295b98e4ce0b3993c589b0895387f857b082d12bfa8aae7aa52fe7",
+      "raw_cache_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+      "assertions": {
+        "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+        "success": true,
+        "gas_used": 1484,
+        "gas_unit_price_octa": 105,
+        "gas_fee_octa": 155820,
+        "missing_required_fields": [
+          "asset_flow_owner",
+          "asset_flows",
+          "intermediate_deltas",
+          "dex_invocations"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    },
+    {
+      "version": 7561230772,
+      "explorer_url": "https://explorer.aptoslabs.com/txn/7561230772?network=mainnet",
+      "transaction_hash": "0x069dd7bf8220dd2b5f9f4102688f0ebfa0d9ebf105c51447d773eda47bf085a1",
+      "raw_cache_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+      "assertions": {
+        "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+        "success": true,
+        "gas_used": 2250,
+        "gas_unit_price_octa": 105,
+        "gas_fee_octa": 236250,
+        "missing_required_fields": [
+          "asset_flow_owner",
+          "asset_flows",
+          "intermediate_deltas",
+          "dex_invocations"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    },
+    {
+      "version": 7561300249,
+      "explorer_url": "https://explorer.aptoslabs.com/txn/7561300249?network=mainnet",
+      "transaction_hash": "0x0eb0a32c91a245c449a391825029f4c7ca2c4289523e7bc1dd53c2ef5c5661d8",
+      "raw_cache_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+      "assertions": {
+        "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+        "success": false,
+        "gas_used": 2145,
+        "gas_unit_price_octa": 120,
+        "gas_fee_octa": 257400,
+        "missing_required_fields": [
+          "asset_flow_owner",
+          "asset_flows",
+          "intermediate_deltas",
+          "dex_invocations"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    }
+  ],
+  "offline_gate": {
+    "positive_synthetic_passed": true,
+    "negative_synthetic_cases_passed": 5,
+    "real_sample_missing_evidence_rejected": true,
+    "synthetic_only": true
+  },
+  "pricing": {
+    "realized_usd_net": "UNKNOWN: cached APT price timestamp is outside transaction window; strict asset cashflows unproven"
+  },
+  "classification": "待一级裁决：严格循环数量与我方可达净额 UNKNOWN",
+  "source_urls": [
+    "https://fullnode.mainnet.aptoslabs.com/v1",
+    "https://explorer.aptoslabs.com/",
+    "https://api.binance.com/api/v3/ticker/price?symbol=APTUSDT"
+  ]
+}

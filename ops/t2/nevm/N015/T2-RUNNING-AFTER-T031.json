@@ -1,0 +1,60 @@
+{
+  "utc": "2026-10-10T21:30:02.375671+00:00",
+  "executors": [
+    {
+      "chain": "ALGORAND",
+      "utc": "2026-10-10T21:16:49.889312+00:00",
+      "deadline_utc": "2026-10-10T22:01:49.889312+00:00",
+      "executor_pid": 90079,
+      "process_group": 90079,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-algorand",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "HYDRATION",
+      "utc": "2026-10-10T21:26:13.340311+00:00",
+      "deadline_utc": "2026-10-10T22:11:13.340311+00:00",
+      "executor_pid": 98787,
+      "process_group": 98787,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hydration",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "CARDANO",
+      "utc": "2026-10-10T21:26:13.897956+00:00",
+      "deadline_utc": "2026-10-10T22:11:13.897956+00:00",
+      "executor_pid": 98805,
+      "process_group": 98805,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cardano",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "MULTIVERSX",
+      "utc": "2026-10-10T21:26:14.406631+00:00",
+      "deadline_utc": "2026-10-10T22:11:14.406631+00:00",
+      "executor_pid": 98825,
+      "process_group": 98825,
+      "model": "gemini-3.8-flash-medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-multiversx",
+      "alive": true,
+      "ended": false
+    },
+    {
+      "chain": "COSMOS/HIGH",
+      "utc": "2026-10-10T21:29:26.828131+00:00",
+      "deadline_utc": "2026-10-10T22:14:26.828131+00:00",
+      "executor_pid": 2541,
+      "process_group": 2541,
+      "model": "gemini-3.8-flash-high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos",
+      "alive": true,
+      "ended": false
+    }
+  ]
+}

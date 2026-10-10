@@ -1,0 +1,19 @@
+{
+  "status": "LIMITED_FROZEN_ACTOR_FEES_ACCEPTED",
+  "source_sha": "449c9b20f4489fae90ec60dea39ec97e954ef609",
+  "real_samples_verified": 3,
+  "cached_window_rows": 57,
+  "success_count": 51,
+  "failed_count": 6,
+  "success_fee_octa": 3848880,
+  "failed_fee_octa": 1619280,
+  "strict_cycle_count": "UNKNOWN, not0",
+  "gross_net_daily_usd": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "actor cache completeness unknown",
+    "generic synthetic normalized gate is not decoder for actual Move events",
+    "snapshot price outside window; no realized USDnet",
+    "contract event actual_profit not accepted without balances/borrow proof"
+  ]
+}

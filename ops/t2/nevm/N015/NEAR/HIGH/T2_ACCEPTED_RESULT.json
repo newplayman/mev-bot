@@ -1,0 +1,15 @@
+{
+  "status": "LIMITED_RAW_EXCLUSIONS_ACCEPTED",
+  "source_sha": "7c12ae10230dbef9d1b75e20b1a12d7541405b7a",
+  "real_samples_verified": 3,
+  "strict_cycle_count": "UNKNOWN overall; 0 proven among cached inspected cases only",
+  "fee_scope": "three transaction-outcome+receipt totals native units; 8 targeted candidate summaries not complete actor history",
+  "gross_net_daily_usd": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "async receipt tree != one atomic crosscontract transaction",
+    "snapshot outside tx window; USD fee proxy not realized-window valuation",
+    "systematic stride and targeted anchors separated; no confidence full-chain upperbound",
+    "general positive detector correctness unproven; import raw report only"
+  ]
+}

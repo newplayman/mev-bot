@@ -1,0 +1,12 @@
+{
+  "chain": "NEAR",
+  "n009_ref_usd_day": "UNKNOWN",
+  "reachable_net_usd_day": "UNKNOWN",
+  "infra_cost_usd_month": "API订阅0; 自建/专线设施报价未知; 总执行费UNKNOWN",
+  "free_data_or_harvest": "免费fastnear端点可用 / 可达净额UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "vol_proxy_peak_median": "UNKNOWN",
+  "vol_proxy_p90_median": "UNKNOWN",
+  "classification": "低成本待命（建议）",
+  "status": "已完成NEAR高保真普查；35块抽样+锚点补样检出0笔严格循环(n=0 DEGENERATE)；待一级裁决"
+}

@@ -106,3 +106,14 @@ HyperCore luna三raw签名者/gas/Transfer及离线变异通过；3笔已证签�
 | Algorand（第二批） | 未触达链，atomic group与单tx严格循环分开 | 候选/毛利/净额/覆盖比待实测 | medium45min已派，待交付验收 |
 
 N015 TRON/TON/Aptos high最新验收：均不可作为严格普查。TRON入选逻辑net负集合与正集合交集必空；TON静态false；Aptos仅flash事件与跳数入选，owner/dust/balance_diff未参与判据。三项循环数/日净额/覆盖比继续UNKNOWN，已按v2派luna medium45min冻结缓存实现；旧字段不合入。TRON全样本失败费即使复算也不能当套利同actor成本。
+
+## N015 T031 有限验收与广覆盖接续
+
+| 链 | 验收证据范围 | 全链严格/净額/可达/覆盖比 | 三档状态 |
+|---|---|---|---|
+| TON | 14块/558笔；原始缓存native费用299463830 nanoton | UNKNOWN；不外推总体0 | 低成本待命为研究建议，待一级裁决 |
+| APTOS | 冻结actor窗口57笔，51成功/6失败；费用3848880/1619280 octas | UNKNOWN；不外推总体0 | 低成本待命为研究建议，待一级裁决 |
+| NEAR | 3原始tx+receipt树排除；费用2505010015525000000000、868527831720100000000、2116910682556400000000 yoctoNEAR | UNKNOWN；不外推总体0 | 低成本待命为研究建议，待一级裁决 |
+| TRON | 60/1200块、14899笔；238失败，全部失败fee91577500 SUN；样本签名者token循环0 | UNKNOWN；不外推总体0 | 低成本待命为研究建议，待一级裁决 |
+| Cosmos (Osmosis/Injective) | medium缺RPC原始字节，借还断言不成立，旧数字拒收 | UNKNOWN | high45min取证已接续 |
+| Hydration / Cardano / MultiversX | 三个未触达生态flash-medium首档实跑 | UNKNOWN，待交付验收 | 第二批广覆盖45min |

@@ -1,0 +1,5 @@
+PASS TON f72528fc3ed7eff04c87d7bdce7226ff80a091f99cdf8c7340ad210d06283bfe blockSHA/account/hash/fee=38468nanoTON; strict inputs missing
+PASS TON 396f68c1cb9db541e4a56e6deab81400d55e8b648939342c5fdc40f75b5b6316 blockSHA/account/hash/fee=51868nanoTON; strict inputs missing
+PASS TON c7f643fdde49f62f2d277669f082d5b85ee954c6f5a49035f0110bc020c086b7 blockSHA/account/hash/fee=51868nanoTON; strict inputs missing
+PASS TON cached14block558tx fee299463830nanoTON; anchored sample, no population weighting
+Existing offline verify exit0: positive synthetic1, negative5 (delivery incorrectly says4), 4 real UNKNOWN, not strict zero.

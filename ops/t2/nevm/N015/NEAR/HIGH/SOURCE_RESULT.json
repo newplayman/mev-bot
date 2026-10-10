@@ -1,0 +1,494 @@
+{
+  "status": "DONE",
+  "task": "N015_NEAR_CENSUS",
+  "generated_utc": "2026-10-10T21:21:43.329468+00:00",
+  "chain": "NEAR",
+  "endpoint": "https://free.rpc.fastnear.com",
+  "endpoint_auth": "FREE_PUBLIC_NO_KEY",
+  "price_near_usd": 5.38,
+  "price_source": "https://api.binance.com/api/v3/ticker/price?symbol=NEARUSDT",
+  "price_timestamp_utc": "2026-10-10T21:19:34.348078+00:00",
+  "price_note": "Spot price from Binance public API fetched at census start; not intra-window block-level snapshot",
+  "window": {
+    "start_height": 219421475,
+    "end_height": 219427600,
+    "start_utc": "2026-10-10T19:45:20.151650+00:00",
+    "end_utc": "2026-10-10T20:45:20.447919+00:00",
+    "total_window_blocks": 6126,
+    "duration_seconds": 3600.296268849,
+    "start_sha256": "0a7ff1a67006d753f75e81f3b560db44608d0c18193a5d3d774d7edce1f56708",
+    "end_sha256": "cb0b86f727c99756fd4e9f2886ba260a4d20f18a3bdd80468a14400fc5f245e6",
+    "start_raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/block_219421475.json",
+    "end_raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/block_219427600.json"
+  },
+  "sample": {
+    "systematic_stride": {
+      "blocks_sampled": 35,
+      "coverage_rate": 0.005713352921971923,
+      "expansion_factor": 175.02857142857144,
+      "sampling_seed": 20261010,
+      "observed_transactions": 339,
+      "dex_candidates_found": 5,
+      "strict_cycles_identified": 0
+    },
+    "anchor_samples": {
+      "blocks_targeted": [
+        219427598,
+        219427599,
+        219427600
+      ],
+      "transactions_inspected": 3,
+      "dex_candidates_found": 3,
+      "strict_cycles_identified": 0
+    },
+    "total_unique_candidates_inspected": 8
+  },
+  "candidates": {
+    "targeted_dex_candidates": 8,
+    "strict_cycles_identified": 0,
+    "degenerate_flag": true,
+    "degenerate_status": "DEGENERATE: 0 strict cyclical arbitrage loops (>=2 actual DEX swaps with closed token flow) identified in sampled set (n=0)"
+  },
+  "accounting": {
+    "observed_gross_usd": "UNKNOWN",
+    "daily_gross_usd": "UNKNOWN",
+    "daily_extrapolation_formula": "Daily = SampleValue * (86400 / WindowSeconds) * (1 / CoverageRate); DEGENERATE as n=0",
+    "candidate_total_fee_sample_usd": 0.04242063886960511,
+    "candidate_success_fee_sample_usd": 0.037234199650046276,
+    "candidate_tip_sample_usd": "UNKNOWN (No EVM priority tip mechanism on NEAR; unproven out-of-band tips)",
+    "signers_count": 7,
+    "same_signer_failed_txs_count": 3,
+    "same_signer_failed_fee_usd": 0.005186439219558834,
+    "same_signer_success_txs_count": 5,
+    "same_signer_success_fee_usd": 0.037234199650046276,
+    "fullknownnet_daily_usd": "UNKNOWN",
+    "infra_cost_usd_month": "API subscription: 0; Self-hosted/private node execution cost UNKNOWN",
+    "reachable_net_usd_day": "UNKNOWN"
+  },
+  "net_bins": {
+    "gt_300": 0,
+    "10_300": 0,
+    "0_10": 0,
+    "le_0": 0,
+    "unknown": 0
+  },
+  "three_candidate_proofs": [
+    {
+      "hash": "AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+      "block_height": 219424975,
+      "signer_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+      "receiver_id": "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1",
+      "browser_url": "https://nearblocks.io/txns/AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+      "status": "SUCCESS",
+      "is_success": true,
+      "receipt_count": 14,
+      "actual_dex_swap_count": 1,
+      "actual_dex_swaps": [
+        {
+          "executor": "v2.ref-finance.near",
+          "dex_name": "Ref Finance v2",
+          "log": "Swapped 173078928 17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1 for 32483140889743894003576626 wrap.near"
+        }
+      ],
+      "total_gas_burnt": 77724733967750,
+      "total_tokens_burnt_yocto": "2505010015525000000000",
+      "fee_near": 0.002505010015525,
+      "fee_usd": 0.0134769538835245,
+      "raw_sha256": "429f8aaff73bd9c31e7402c4736d0347ba8aba56f19487f6248c0ee7f1240d13",
+      "raw_file": "tx_status_1_AQ5G7fnvTmgh.json",
+      "cycle_verdict": "NOT_CYCLE",
+      "exclusion_reasons": [
+        "actual_dex_swaps_count_1_less_than_2"
+      ],
+      "receipt_executions": [
+        {
+          "receipt_id": "4xjhXVEY33C22UrmNze1afVDXcs4uov8jiifMEDxzg3M",
+          "executor_id": "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1",
+          "status": "SuccessReceiptId",
+          "gas_burnt": 3195939233962,
+          "tokens_burnt": 319593923396200000000,
+          "logs_count": 1,
+          "logs": [
+            "EVENT_JSON:{\"standard\":\"nep141\",\"version\":\"1.0.0\",\"event\":\"ft_transfer\",\"data\":[{\"old_owner_id\":\"d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2\",\"new_owner_id\":\"v2.ref-finance.near\",\"amount\":\"173078928\"}]}"
+          ]
+        },
+        {
+          "receipt_id": "ATwuXST8Ra6pTiA7ND3NS7tjN6XsfUudABwsoJg6rrjN",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 7069348410428,
+          "tokens_burnt": 706934841042800000000,
+          "logs_count": 2,
+          "logs": [
+            "Swapped 173078928 17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1 for 32483140889743894003576626 wrap.near",
+            "Exchange v2.ref-finance.near got 4241176597299934499301 shares, No referral fee"
+          ]
+        },
+        {
+          "receipt_id": "2sL6wLU7Hngv2MhsQpEaSfskZ8enKF6mVgXHTU5sdkVf",
+          "executor_id": "wrap.near",
+          "status": "SuccessReceiptId",
+          "gas_burnt": 1828983072434,
+          "tokens_burnt": 182898307243400000000,
+          "logs_count": 1,
+          "logs": [
+            "Withdraw 32483140889743894003576626 NEAR from v2.ref-finance.near"
+          ]
+        },
+        {
+          "receipt_id": "Ntq53HotQzh3htueWD3TafqVMk6N5xwm5fQWPK8AzYF",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 22318256250000000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "DkJTZNQvahuf6kzim7zNU48ezEwmJbsxopSLHwuJCvon",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "6XKRJF4yxMUEUFWW5YYnwob7ErAQok3fAzL8DqUKCVgP",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "5XWz33MDk5ZczDin4crbKEnaX7BQ1AGTvkvZhdPL6qNG",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 3043357847006,
+          "tokens_burnt": 304335784700600000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "FrRevvzcDiE4D5jbqG2erDkukat9H8jumYasmAY5aWc6",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 752494768750000000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "2p7JrFrkMCdDCnVnSpSesSETJww3mZH6e3amPRbRCNX9",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "BEnM7warbU6BceVJc5UuvR1cnjuPNTnJ11zoRaf4ZA6a",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "BvwzFAfh1U7vtczM76Ly5pwsKaoWPzMaSJQKKVajK7AZ",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "8injAhdGLfsSV7R8San27pDLTNsrvNRDv7HW9U4cyfTz",
+          "executor_id": "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1",
+          "status": "SuccessValue",
+          "gas_burnt": 1838877285445,
+          "tokens_burnt": 183887728544500000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "4oLRichpckP2ESQ4tLK2en2dAP1VgpxBBux8pLZDzp1b",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "HHw5D34USHtozuvgebYFDjXgPSUTNcEBGnGSbteMU8s8",
+          "executor_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+          "status": "SuccessValue",
+          "gas_burnt": 7524947687500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        }
+      ]
+    },
+    {
+      "hash": "A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE",
+      "block_height": 219425325,
+      "signer_id": "metallic_phantom3.user.intear.near",
+      "receiver_id": "v2.ref-finance.near",
+      "browser_url": "https://nearblocks.io/txns/A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE",
+      "status": "SUCCESS",
+      "is_success": true,
+      "receipt_count": 10,
+      "actual_dex_swap_count": 0,
+      "actual_dex_swaps": [],
+      "total_gas_burnt": 9801191129701,
+      "total_tokens_burnt_yocto": "868527831720100000000",
+      "fee_near": 0.0008685278317201,
+      "fee_usd": 0.004672679734654138,
+      "raw_sha256": "db48acb0b06e8f80966e1afee5d5f9b5da13e79a4adf7cf3d2ffa32ff3bfc121",
+      "raw_file": "tx_status_2_A2tUAXkQsCnB.json",
+      "cycle_verdict": "NOT_CYCLE",
+      "exclusion_reasons": [
+        "actual_dex_swaps_count_0_less_than_2"
+      ],
+      "receipt_executions": [
+        {
+          "receipt_id": "372JFHq7pxzkAFN5LRPQHQUxiRUpCX17AsDLjXHMEERf",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessReceiptId",
+          "gas_burnt": 3668385213377,
+          "tokens_burnt": 366838521337700000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "8kmbTYno3ChmYz55TbwiwAoxXNLjQ9NuN9ye6zxZjE8E",
+          "executor_id": "wrap.near",
+          "status": "SuccessReceiptId",
+          "gas_burnt": 1826996432945,
+          "tokens_burnt": 182699643294500000000,
+          "logs_count": 1,
+          "logs": [
+            "Withdraw 50000000000000004194304 NEAR from v2.ref-finance.near"
+          ]
+        },
+        {
+          "receipt_id": "H61dA3jP5bcrnssvmtGwrXHJzcWR4PFXCDQ319PzkEj3",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 22318256250000000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "5kQGmvsuo66w56wBTEaXXFawVwtUJHtfUgSTdVgDaHjz",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "8VvwsUkwWeVaHNzoVFojBiJxbrdTgwg8JnV6qUtRzBND",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "9dnqoK8dCQmVj8zcucfj7TzAQnugFj2JTk4fQxBDGUj3",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 2431085144099,
+          "tokens_burnt": 243108514409900000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "3D6JfhnCQUgh7eJbvT1w8qS4A7vrmTFj4Wn2XvWTfRED",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 22318256250000000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "6RRT1NyDQqfCvXuigmEzMBcW4DQpoJWxgg53bRzDHN75",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "FbKJ3WGHPJtBWwRaXGL5wPjMYJh9RzaRvSJenKB16J9e",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "FiQQxMBNXqD6tunoDeS1iYYoEYvNnTk9EAyLMty3u3HG",
+          "executor_id": "metallic_phantom3.user.intear.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        }
+      ]
+    },
+    {
+      "hash": "JCRR3dLJA6m6FjqT49H973SRGZ8MCxJdjrf9Jt3kSWMZ",
+      "block_height": 219425325,
+      "signer_id": "watcher03.ref-watchdog.near",
+      "receiver_id": "v2.ref-finance.near",
+      "browser_url": "https://nearblocks.io/txns/JCRR3dLJA6m6FjqT49H973SRGZ8MCxJdjrf9Jt3kSWMZ",
+      "status": "SUCCESS",
+      "is_success": true,
+      "receipt_count": 6,
+      "actual_dex_swap_count": 0,
+      "actual_dex_swaps": [],
+      "total_gas_burnt": 21838654513064,
+      "total_tokens_burnt_yocto": "2116910682556400000000",
+      "fee_near": 0.0021169106825564,
+      "fee_usd": 0.011388979472153431,
+      "raw_sha256": "2d3b16f9a78de41e0a1bef0abf173bf388deb0609d507c7a6e24692db8c951b5",
+      "raw_file": "tx_status_3_JCRR3dLJA6m6.json",
+      "cycle_verdict": "NOT_CYCLE",
+      "exclusion_reasons": [
+        "actual_dex_swaps_count_0_less_than_2"
+      ],
+      "receipt_executions": [
+        {
+          "receipt_id": "EX9tPGTR6cyYni7ktJftkYjCAM9oWi7n2jhEF8bj7rMo",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 3409116914625,
+          "tokens_burnt": 340911691462500000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "AQPKKwBse4M5taZayvZT2CHnJX1yMzo9Z4t16FE8wNud",
+          "executor_id": "aggregate-oracle.near",
+          "status": "SuccessValue",
+          "gas_burnt": 12242792891047,
+          "tokens_burnt": 1224279289104700000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "F4uURNeuE53rVWpYU98bnocMgzLq8tudPKoX9FrvF3YW",
+          "executor_id": "watcher03.ref-watchdog.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "Ba66YCLLKbXxJeW2mAxeVQrXXh4MV29qgSi666QPMsTD",
+          "executor_id": "v2.ref-finance.near",
+          "status": "SuccessValue",
+          "gas_burnt": 5187536796997,
+          "tokens_burnt": 518753679699700000000,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "ALRNPiANGG897Ujwht5Qn4sjivbmZJ5Ahf26UQizqRc5",
+          "executor_id": "watcher03.ref-watchdog.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        },
+        {
+          "receipt_id": "5wFLyLeErBusFoE6VvGJT43T7P5NzD1SFGsB26yVVAJk",
+          "executor_id": "watcher03.ref-watchdog.near",
+          "status": "SuccessValue",
+          "gas_burnt": 223182562500,
+          "tokens_burnt": 0,
+          "logs_count": 0,
+          "logs": []
+        }
+      ]
+    }
+  ],
+  "excluded_examples": [
+    {
+      "hash": "AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+      "signer_id": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+      "status": "SUCCESS",
+      "actual_dex_swap_count": 1,
+      "fee_usd": 0.0134769538835245,
+      "reasons": [
+        "actual_dex_swaps_count_1_less_than_2"
+      ]
+    },
+    {
+      "hash": "A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE",
+      "signer_id": "metallic_phantom3.user.intear.near",
+      "status": "SUCCESS",
+      "actual_dex_swap_count": 0,
+      "fee_usd": 0.004672679734654138,
+      "reasons": [
+        "actual_dex_swaps_count_0_less_than_2"
+      ]
+    },
+    {
+      "hash": "JCRR3dLJA6m6FjqT49H973SRGZ8MCxJdjrf9Jt3kSWMZ",
+      "signer_id": "watcher03.ref-watchdog.near",
+      "status": "SUCCESS",
+      "actual_dex_swap_count": 0,
+      "fee_usd": 0.011388979472153431,
+      "reasons": [
+        "actual_dex_swaps_count_0_less_than_2"
+      ]
+    },
+    {
+      "hash": "HSiw7xMNL2ugXNMFUrdpupmCnh1idkpqRJoRJGHKCmua",
+      "signer_id": "tinykoala595.near",
+      "status": "FAILED",
+      "actual_dex_swap_count": 0,
+      "fee_usd": 0.001727237972797996,
+      "reasons": [
+        "transaction_execution_failed",
+        "actual_dex_swaps_count_0_less_than_2"
+      ]
+    },
+    {
+      "hash": "FBdEbsJyEwXXCnBu2bSj2KBzKLUktC3QUtvCBF8aVDDs",
+      "signer_id": "tinykoala595.near",
+      "status": "FAILED",
+      "actual_dex_swap_count": 0,
+      "fee_usd": 0.0017272645313616763,
+      "reasons": [
+        "transaction_execution_failed",
+        "actual_dex_swaps_count_0_less_than_2"
+      ]
+    }
+  ],
+  "raw_artifacts": {
+    "data_directory": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high",
+    "raw_rpc_directory": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc",
+    "manifest_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/rpc_manifest.jsonl",
+    "detailed_candidates_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/detailed_candidates.json"
+  }
+}

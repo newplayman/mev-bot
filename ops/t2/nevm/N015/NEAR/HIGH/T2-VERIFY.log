@@ -1,0 +1,4 @@
+PASS NEAR AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr SHA/signer/receipt_count/fee_yocto=2505010015525000000000; raw excluded case, not complete actor profit
+PASS NEAR A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE SHA/signer/receipt_count/fee_yocto=868527831720100000000; raw excluded case, not complete actor profit
+PASS NEAR JCRR3dLJA6m6FjqT49H973SRGZ8MCxJdjrf9Jt3kSWMZ SHA/signer/receipt_count/fee_yocto=2116910682556400000000; raw excluded case, not complete actor profit
+Existing offline verification command exit0; four corruption/nonclosure mutation assertions PASS; not proof of full census.

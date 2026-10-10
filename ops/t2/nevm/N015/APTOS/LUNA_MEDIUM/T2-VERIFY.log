@@ -1,0 +1,5 @@
+PASS APTOS window57; success51 fee3848880Octas; failed6 fee1619280Octas; rawSHA matched
+PASS APTOS raw version7560910505 sender/hash/status/gas155820; strict inputs unavailable -> UNKNOWN
+PASS APTOS raw version7561230772 sender/hash/status/gas236250; strict inputs unavailable -> UNKNOWN
+PASS APTOS raw version7561300249 sender/hash/status/gas257400; strict inputs unavailable -> UNKNOWN
+Existing offline gate exit0; synthetic positive1/negative5 flip correctly; no real loop proven.

@@ -1,0 +1,277 @@
+{
+  "task": "N015-TRON-v2",
+  "status": "NO_CANDIDATE_OBSERVED_DEGENERATE",
+  "conclusion": "样本内通过逐笔严格判据的候选为0笔，分母样本14899笔、区块覆盖60/1200；该结果不代表总体为零。",
+  "scope": {
+    "utc_start": "2026-10-10T19:47:45Z",
+    "utc_end": "2026-10-10T20:47:42Z",
+    "start_block": 86996281,
+    "end_block": 86997480,
+    "sample_blocks": 60,
+    "sample_denominator_blocks": 1200,
+    "coverage_fraction": 0.05,
+    "seed": 20261010,
+    "duration_seconds": 3597,
+    "uniform_step": 20
+  },
+  "counts": {
+    "transactions": 14899,
+    "trigger": 2784,
+    "failed": 238,
+    "swap_events": 9,
+    "swap_transactions": 8,
+    "transactions_ge_2_swaps": 1
+  },
+  "strict_detector": {
+    "criterion": "same signer and token gross_out>0 AND gross_in>0 AND net_inflow>0; >=2 actual Swap logs; every other signer-owned observed token net is nonnegative and <= dust base units",
+    "dust_base_units": 1000,
+    "candidate_count": 0,
+    "status": "DEGENERATE",
+    "candidates": []
+  },
+  "accounting": {
+    "successful_fee_sun": 2515289600,
+    "failed_total_fee_sun": 91577500,
+    "failed_total_fee_trx": 91.5775,
+    "failed_total_energy_usage": 15078035,
+    "same_actor_failed_fee_subset": "UNKNOWN; no proven link from failed transactions to a strict profitable actor candidate",
+    "same_actor_failed_transactions": [
+      {
+        "signer": "41e4d90c7490ad32bb25b5f9c2cebad534fa715883",
+        "failed_transactions": 52
+      },
+      {
+        "signer": "41dd2c6509d70f9932070b78ec2fc1ed87c0133170",
+        "failed_transactions": 39
+      },
+      {
+        "signer": "414d65efa21e60b031e6bd742358a2a475d982e646",
+        "failed_transactions": 24
+      },
+      {
+        "signer": "418fe612715df5b0f4099a13bf68afb6f2e44be13d",
+        "failed_transactions": 20
+      },
+      {
+        "signer": "416ad5ac0945ab0eaf0fe082221f6fcb5307ce3abf",
+        "failed_transactions": 10
+      },
+      {
+        "signer": "41e23442256d89ecd130a1bb064f6d324c919e3acd",
+        "failed_transactions": 6
+      },
+      {
+        "signer": "41cb3d27dae3554ba5de8c502a3acbcc981aff1a33",
+        "failed_transactions": 6
+      },
+      {
+        "signer": "416c90a1de178cd10def44cccd0f927814628d7fb7",
+        "failed_transactions": 3
+      },
+      {
+        "signer": "4107209e9da26ac72d364f44508a5955038d7b1094",
+        "failed_transactions": 2
+      },
+      {
+        "signer": "4119adaf01e0e7e456e557efbcf924f0c78cfcb148",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41e8e9e1e480d4e112520edee0ab112d59498fd403",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "4120516fd760b21692d07a8f84c39fd9fed51af34d",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41bf92d9f8772a84be4c74bf0c95216aee09353e87",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41e73ce2f2650e5093907e21a1a5de4e5b794f6fca",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41186fe64c76037171b3c38d3f7dd733fb4d628075",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "4167f98d0a87cca694157a02c3ab39ae536585b1ec",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "411a022ab9ac8d17bc015d3f221e303caf2ad49a0c",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41947e6fb2b3814122303fc4c02b643f799c4d692d",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "41d864ad89ca2025e9f7beb75e5d463367d74027bf",
+        "failed_transactions": 1
+      },
+      {
+        "signer": "4194e63d81b2c6973215fb39528faf8ddcdb960741",
+        "failed_transactions": 1
+      }
+    ],
+    "tips": "UNKNOWN; TRON-specific tip field/priority payment not established in cached receipt schema",
+    "native_TRX_and_resource_offsets": "UNKNOWN; receipt fields do not establish full signer native balance changes or energy/bandwidth replacement cost",
+    "realized_usd_profit": "UNKNOWN; cached spot price timestamp is outside transaction window and token-unit/decimal pricing is not proven per candidate",
+    "unpriced_candidate_count": 0,
+    "daily_usd": "UNKNOWN unless each sample candidate has priced net USD",
+    "daily_formula": "sample_net_usd * (total_window_blocks/sample_blocks) * (86400/duration_seconds)",
+    "expansion_factor": 20.0,
+    "coverage_ratio": "UNKNOWN; numerator and total execution cost incomplete"
+  },
+  "facility_costs": {
+    "unauthenticated_data_endpoint_cost_usd": 0,
+    "total_execution_cost": "UNKNOWN; bandwidth/energy acquisition and resource offsets are not fully priced",
+    "commercial_quote": "UNKNOWN; no source evidence retained for current public quote"
+  },
+  "failed_ledger_scope": "All sampled failed transactions, not an arbitrage-actor cost subset",
+  "sources": {
+    "TronGrid": "https://api.trongrid.io/wallet/getblockbynum",
+    "TronGrid_receipts": "https://api.trongrid.io/wallet/gettransactioninfobyblocknum",
+    "TronScan": "https://tronscan.org/",
+    "TRX_spot_cache": "https://data-api.binance.vision/api/v3/ticker/price?symbol=TRXUSDT",
+    "Tron_DEX_volume_proxy": "https://api.llama.fi/overview/dexs/tron"
+  },
+  "request_evidence": {
+    "acquisition_utc": "UNKNOWN; frozen manifest has no per-request timestamp",
+    "request_method": "JSON POST (collector request construction)",
+    "block_endpoint": "https://api.trongrid.io/wallet/getblockbynum",
+    "receipt_endpoint": "https://api.trongrid.io/wallet/gettransactioninfobyblocknum",
+    "http_status_counts": {
+      "200": 120
+    },
+    "request_count": 120,
+    "elapsed_seconds": {
+      "min": 0.305,
+      "max": 1.1528,
+      "mean": 0.5444
+    },
+    "raw_response_sha256_count": 120,
+    "response_sha256_values_in_manifest": true,
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/manifest.json"
+  },
+  "artifacts": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna",
+    "manifest_sha256": "674559fdfa895dc84b5e392abf1d33f68a7ee330842825b32f4692fc3bd357a4",
+    "price_cache_sha256": "1b18ea0a07eb32590208782e4cab5b509a2c22c4541058e3d042630bf42ac52c",
+    "block_files": 60,
+    "receipt_files": 60
+  },
+  "exclusion_samples": [
+    {
+      "type": "multi_swap_non_strict",
+      "txid": "c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+      "block": 86997001,
+      "browser_url": "https://tronscan.org/#/transaction/c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+      "owner": "4197de0034b0cbf057846ef95508c5338181ca0004",
+      "target": "414ab38f7ae7eadad03981b2a7d7883760aa63e564",
+      "result": "SUCCESS",
+      "swap_events": 2,
+      "fee_sun": 0,
+      "energy_usage": 193720,
+      "owner_token_flows": {
+        "a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186": {
+          "gross_out": 244045173360670000000000,
+          "gross_in": 0,
+          "net": -244045173360670000000000
+        },
+        "e93085d87cefb4e36a7c52b69cf80ad98300ce06": {
+          "gross_out": 0,
+          "gross_in": 223249911307431452083836,
+          "net": 223249911307431452083836
+        }
+      },
+      "criterion_result": {
+        "strict": false,
+        "reason": "no_signer_asset_with_gross_out_and_gross_in_and_positive_net",
+        "swap_count": 2,
+        "owned": {
+          "a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186": {
+            "out": 244045173360670000000000,
+            "in": 0
+          },
+          "891cdb91d149f23b1a45d9c5ca78a88d0cb44c18": {
+            "out": 0,
+            "in": 0
+          },
+          "e93085d87cefb4e36a7c52b69cf80ad98300ce06": {
+            "out": 0,
+            "in": 223249911307431452083836
+          }
+        }
+      },
+      "raw_block_file": "raw/blocks/block_86997001.json.gz",
+      "raw_block_sha256": "052e6b4ed2caf7898d3bfc0852ab72b0fef7473f9b2b82f738926674a99f0999",
+      "raw_receipt_file": "raw/receipts/receipts_86997001.json.gz",
+      "raw_receipt_sha256": "c03ec29100676888c3b60a9dde0475bbaa273caa1e4721de58b756033e69edff"
+    },
+    {
+      "type": "single_swap",
+      "txid": "ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656",
+      "block": 86996761,
+      "browser_url": "https://tronscan.org/#/transaction/ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656",
+      "owner": "41acbd47d87e7fcf1631f3c53a72c7cb3efdc96eb0",
+      "target": "414ab38f7ae7eadad03981b2a7d7883760aa63e564",
+      "result": "SUCCESS",
+      "swap_events": 1,
+      "fee_sun": 1399200,
+      "energy_usage": 284159,
+      "owner_token_flows": {
+        "a614f803b6fd780986a42c78ec9c7f77e6ded13c": {
+          "gross_out": 1000000000,
+          "gross_in": 0,
+          "net": -1000000000
+        }
+      },
+      "criterion_result": {
+        "strict": false,
+        "reason": "fewer_than_two_swap_events",
+        "swap_count": 1,
+        "owned": {
+          "a614f803b6fd780986a42c78ec9c7f77e6ded13c": {
+            "out": 1000000000,
+            "in": 0
+          },
+          "891cdb91d149f23b1a45d9c5ca78a88d0cb44c18": {
+            "out": 0,
+            "in": 0
+          }
+        }
+      },
+      "raw_block_file": "raw/blocks/block_86996761.json.gz",
+      "raw_block_sha256": "7480fabfae18a943505c0fe23d600ffb0e9256270c03179221eb2a9bf5bbca36",
+      "raw_receipt_file": "raw/receipts/receipts_86996761.json.gz",
+      "raw_receipt_sha256": "f2d35fb801a1f71a466f6835eea2a0b7e03298da4f5642eff8c65f32e73b511e"
+    },
+    {
+      "type": "failed_contract",
+      "txid": "1cb8bddc82bf1e7aca48ef17914f7c22449d65f212b53a7242ecd15e999e14dd",
+      "block": 86996301,
+      "browser_url": "https://tronscan.org/#/transaction/1cb8bddc82bf1e7aca48ef17914f7c22449d65f212b53a7242ecd15e999e14dd",
+      "owner": "4119adaf01e0e7e456e557efbcf924f0c78cfcb148",
+      "target": "4174472e7d35395a6b5add427eecb7f4b62ad2b071",
+      "result": "OUT_OF_ENERGY",
+      "swap_events": 0,
+      "fee_sun": 200,
+      "energy_usage": 2,
+      "owner_token_flows": {},
+      "criterion_result": {
+        "strict": false,
+        "reason": "receipt_not_success",
+        "swap_count": 0,
+        "owned": {}
+      },
+      "raw_block_file": "raw/blocks/block_86996301.json.gz",
+      "raw_block_sha256": "51d0b29c7efe1ea26cd16875952b0aa5278918c1d19ab57e06a16ae446a7ecc8",
+      "raw_receipt_file": "raw/receipts/receipts_86996301.json.gz",
+      "raw_receipt_sha256": "8277f875b355ab467a0c8b1107e67f104005873671b19e028581aa7d4776b2be"
+    }
+  ]
+}

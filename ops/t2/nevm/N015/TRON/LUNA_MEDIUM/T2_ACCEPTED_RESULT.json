@@ -1,0 +1,11 @@
+{
+  "status": "LIMITED_SIGNER_TOKEN_CACHE_ACCEPTED",
+  "source_sha": "d29f5ba559cdf26428ab54e97bea3c146d913151",
+  "strict_signer_token_cycles_observed": 0,
+  "scope": "60/1200 sampled blocks; wrapped/native/contract beneficiary/borrow proof incomplete",
+  "overall_strict_count": "UNKNOWN",
+  "net_daily_usd": "UNKNOWN",
+  "real_samples_verified": 3,
+  "failed_fee_sun_all_sampled": 91577500,
+  "classification": "低成本待命（研究建议，待一级裁决）"
+}

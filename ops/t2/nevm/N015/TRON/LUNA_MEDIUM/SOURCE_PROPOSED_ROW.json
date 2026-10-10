@@ -1,0 +1,31 @@
+{
+  "chain": "TRON",
+  "status": "NO_CANDIDATE_OBSERVED_DEGENERATE",
+  "sample_candidate_count": 0,
+  "sample_scope": {
+    "utc_start": "2026-10-10T19:47:45Z",
+    "utc_end": "2026-10-10T20:47:42Z",
+    "start_block": 86996281,
+    "end_block": 86997480,
+    "sample_blocks": 60,
+    "sample_denominator_blocks": 1200,
+    "coverage_fraction": 0.05,
+    "seed": 20261010,
+    "duration_seconds": 3597,
+    "uniform_step": 20
+  },
+  "sampled_strict_net_usd": "UNKNOWN",
+  "reachable_daily_profit_usd": "UNKNOWN",
+  "same_actor_fee_coverage": "UNKNOWN",
+  "total_execution_cost": "UNKNOWN",
+  "recommended_classification": "WAIT_T1_RULING",
+  "degradation": "DEGENERATE",
+  "source_urls": {
+    "TronGrid": "https://api.trongrid.io/wallet/getblockbynum",
+    "TronGrid_receipts": "https://api.trongrid.io/wallet/gettransactioninfobyblocknum",
+    "TronScan": "https://tronscan.org/",
+    "TRX_spot_cache": "https://data-api.binance.vision/api/v3/ticker/price?symbol=TRXUSDT",
+    "Tron_DEX_volume_proxy": "https://api.llama.fi/overview/dexs/tron"
+  },
+  "result_path": "ops/t2/nevm/N015/TRON/RESULT.json"
+}

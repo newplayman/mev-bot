@@ -1,0 +1,18 @@
+{
+  "status": "LIMITED_FROZEN_MESSAGES_FEES_ACCEPTED",
+  "source_sha": "67338c600b08100f57da409587fc961d492d3839",
+  "real_samples_verified": 3,
+  "cached_blocks": 14,
+  "cached_transactions": 558,
+  "fee_nanoton": 299463830,
+  "sampling_probability": "UNKNOWN anchored/cache-selected",
+  "strict_cycle_count": "UNKNOWN, not0",
+  "gross_net_daily_usd": "UNKNOWN",
+  "classification": "低成本待命（研究建议，待一级裁决）",
+  "limitations": [
+    "balances/actualDEX ownership inputs missing",
+    "synthetic gate not real schema parser",
+    "windowUSD price missing",
+    "native total cache fee != arb sameactor fullfees"
+  ]
+}

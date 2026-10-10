@@ -117,3 +117,16 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T21:22:41.350095+00:00 | N015-TRON high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-tron-luna | RUNNING runner94636/watcher94637 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
 | 2026-10-10T21:22:41.928892+00:00 | N015-TON high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-ton-luna | RUNNING runner94831/watcher94832 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
 | 2026-10-10T21:22:42.591918+00:00 | N015-APTOS high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-aptos-luna | RUNNING runner95036/watcher95037 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
+| 2026-10-10T21:26:13.318001+00:00 | N015第二批HYDRATION | agy flash-medium首次 | nevm/n015-hydration | RUNNING runner98782/watcher98783 | 未触达生态/不同原子账本与3/4跳路由；首批限定验收后按用户广覆盖授权立即接续，45min |
+| 2026-10-10T21:26:13.821540+00:00 | N015第二批CARDANO | agy flash-medium首次 | nevm/n015-cardano | RUNNING runner98800/watcher98801 | 未触达生态/不同原子账本与3/4跳路由；首批限定验收后按用户广覆盖授权立即接续，45min |
+| 2026-10-10T21:26:14.382404+00:00 | N015第二批MULTIVERSX | agy flash-medium首次 | nevm/n015-multiversx | RUNNING runner98822/watcher98823 | 未触达生态/不同原子账本与3/4跳路由；首批限定验收后按用户广覆盖授权立即接续，45min |
+
+| 2026-10-10T21:30:02.375671+00:00 | N015-TON有限验收 | 原LUNA_MEDIUM；二级3raw核实 | source 67338c60 | LIMITED_FROZEN_MESSAGES_FEES_ACCEPTED | 3raw账户/hash/费用/SHA匹配；离线正1负5；4真实输入缺资产字段保持UNKNOWN；总体/净额UNKNOWN；不额外独立复审 |
+
+| 2026-10-10T21:30:02.375671+00:00 | N015-APTOS有限验收 | 原LUNA_MEDIUM；二级3raw核实 | source 449c9b20 | LIMITED_FROZEN_ACTOR_FEES_ACCEPTED | 3raw sender/status/hash/gas匹配；离线正1负5；未实现完整Move资产解码；总体/净额UNKNOWN；不额外独立复审 |
+
+| 2026-10-10T21:30:02.375671+00:00 | N015-NEAR有限验收 | 原HIGH；二级3raw核实 | source 7c12ae10 | LIMITED_RAW_EXCLUSIONS_ACCEPTED | 3raw SHA/signer/receipt费用匹配；离线验证exit0及4变异；不导入通用检测器；总体/净额UNKNOWN；不额外独立复审 |
+
+| 2026-10-10T21:30:02.375671+00:00 | N015-TRON有限验收 | 原LUNA_MEDIUM；二级3raw核实 | source d29f5ba5 | LIMITED_SIGNER_TOKEN_CACHE_ACCEPTED | 3raw SHA/owner/gross出入/fee独立重算PASS；离线变异+小缓存全量重算exit0；总体/净额UNKNOWN；不额外独立复审 |
+
+| 2026-10-10T21:30:02.375671+00:00 | N015-COSMOS medium拒收升级 | medium FAIL→agy flash-high一次 | nevm/n015-cosmos | HIGH_RUNNING | 只存meta未存RPC响应；借还/利润未断言，Injective字面量0；T2-MEDIUM-FAIL.json；补原始证据45min |

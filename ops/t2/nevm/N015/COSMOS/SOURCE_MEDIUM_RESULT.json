@@ -1,0 +1,83 @@
+{
+  "status": "DONE",
+  "task": "N015_COSMOS_CENSUS",
+  "timestamp_utc": "2026-10-10T21:23:49.465964+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos",
+  "branch": "nevm/n015-cosmos",
+  "frozen_window": {
+    "duration": "1_hour",
+    "osmosis": {
+      "start_height": 72286275,
+      "end_height": 72288980,
+      "total_blocks": 2706,
+      "sampled_blocks": 40,
+      "sampling_rate": 0.014782,
+      "seed": 20261010,
+      "daily_expansion_factor": 1623.6
+    },
+    "injective": {
+      "start_height": 186728385,
+      "end_height": 186734410,
+      "total_blocks": 6026,
+      "sampled_blocks": 40,
+      "sampling_rate": 0.006638,
+      "seed": 20261010,
+      "daily_expansion_factor": 3615.6
+    }
+  },
+  "pricing": {
+    "source": "DefiLlama / CoinGecko",
+    "osmosis_osmo_usd": 0.035107262400513456,
+    "injective_inj_usd": 7.692161882140405,
+    "source_url": "https://coins.llama.fi/prices/current/coingecko:osmosis,coingecko:injective-protocol",
+    "raw_sha256": "2d414954d2b4d115562840bb87c6981d984ce6389cd69155777766a4fc3ec841"
+  },
+  "osmosis_metrics": {
+    "total_sampled_txs": 130,
+    "protorev_in_protocol_backruns": 14,
+    "protorev_protocol_profit_sample_usd": 2.1154,
+    "strict_cyclic_candidates_sample": 4,
+    "failed_txs_sample": 81,
+    "failed_tx_rate": 0.6231,
+    "top_signer": "osmo16yg0jkkf6w5kgxkkz70kfyd8zdy986e8p2gfj2",
+    "skip_auction_bids_observed": true,
+    "dex_volume_proxy_90d": {
+      "status": "OK",
+      "median": 1182113,
+      "peak": 6722496,
+      "p90": 2950855,
+      "peak_median": 5.6868,
+      "p90_median": 2.4963,
+      "sha256": "fb879b91ed03f92c9e52b24b12293c5ebf5a2ee75bd2c3ee20fa767a40a71d6b"
+    }
+  },
+  "injective_metrics": {
+    "total_sampled_txs": 324,
+    "order_events": 744,
+    "swap_events": 2,
+    "strict_cyclic_candidates_sample": 0,
+    "failed_txs_sample": 18,
+    "failed_tx_rate": 0.0556,
+    "dex_architecture": "Central_Limit_Order_Book_with_Frequent_Batch_Auctions",
+    "atomic_cyclic_arbitrage_verdict": "DEGENERATE (0 atomic AMM pool cycles observed; MEV captured via offchain batch auction order matching)",
+    "dex_volume_proxy_90d": {
+      "status": "OK",
+      "median": 685559.55,
+      "peak": 28918878.44,
+      "p90": 17233641,
+      "peak_median": 42.1829,
+      "p90_median": 25.1381,
+      "sha256": "c6dedec628a736c074011306351056fdf3a0018930cf9808f0b3e2aa4caed3d2"
+    }
+  },
+  "classification": {
+    "osmosis": {
+      "verdict": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u4e00\u7ea7\u88c1\u51b3\u5efa\u8bae\uff09",
+      "rationale": "ProtoRev\u5c06\u5927\u90e8\u5206\u5957\u5229\u673a\u4f1a\u5185\u5316\u81f3\u94fe\u534f\u8bae\u5c42\uff08\u6a21\u5757\u81ea\u52a8\u56de\u6eaf\u5957\u5229\u5e76\u8fd4\u8fd8\u793e\u533a\u6c60\uff09\uff1b\u5916\u90e8MEV\u901a\u8fc7Skip Auction\u7ade\u4ef7\u5305\u4e89\u593a\uff0c\u666e\u901a\u672a\u6388\u6743\u56de\u6eaf\u5931\u8d25\u7387\u9ad8\uff1b\u6211\u65b9\u53ef\u8fbe\u51c0\u989dUNKNOWN\uff0c\u7ef4\u6301\u4f4e\u9891\u89c2\u5bdf\u5f85\u547d\u3002"
+    },
+    "injective": {
+      "verdict": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u4e00\u7ea7\u88c1\u51b3\u5efa\u8bae\uff09",
+      "rationale": "Injective\u91c7\u7528\u94fe\u4e0aCLOB+\u9891\u7e41\u6279\u91cf\u62cd\u5356\u673a\u5236\uff0c\u65e0\u9ad8\u9891AMM\u539f\u5b50\u5faa\u73af\u5957\u5229\u7a7a\u95f4\uff1b\u5957\u5229\u4e3b\u8981\u4e3a\u8de8\u94fe/CEX-DEX\u5f02\u6b65\u505a\u5e02\u4e0e\u505a\u5e02\u5546\u6279\u91cf\u8ba2\u5355\u53d6\u6d88/\u66f4\u65b0\uff1b\u6211\u65b9\u53ef\u8fbe\u51c0\u989dUNKNOWN\uff0c\u4e0d\u9002\u5408\u539f\u5b50AMM\u5957\u5229\u6295\u5165\u3002"
+    }
+  }
+}

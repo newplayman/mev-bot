@@ -1,0 +1,16 @@
+{
+  "chain": "TON",
+  "reference_usd_day": "UNKNOWN; strict detector cannot classify real cache records and sample probability is unavailable",
+  "our_reachable_net_usd_day": "UNKNOWN",
+  "essential_execution_infra_usd_month": "UNKNOWN; public read RPC quote is not total execution cost",
+  "free_data_vs_captured_yield": "UNKNOWN",
+  "period_net_coverage_ratio": "UNKNOWN; numerator and total-cost denominator unavailable",
+  "three_tier_classification": "待一级裁决（证据不足；不得由空/未知检测集推出0）",
+  "sample_coverage_and_window": "14 cached anchored blocks / 8,781 window blocks; probability coverage UNKNOWN; 558 tx; 2026-10-10 20:07:18Z–21:06:00Z",
+  "strict_cycle_count": "UNKNOWN",
+  "signer_concentration": "UNKNOWN; denominator unavailable",
+  "daily_formula": "window_observed_USD_net / (3522/86400) / sampling_probability; both required inputs UNKNOWN",
+  "full_population_net_or_bound": "UNKNOWN",
+  "atomic_cross_account_semantics": "cross-account messages execute asynchronously across account transactions; strict atomic achievability UNKNOWN",
+  "source_urls": ["https://toncenter.com/api/v2/getBlockTransactionsExt", "https://toncenter.com/api/v2/getBlockHeader", "https://tonapi.io/v2/blockchain/transactions", "https://tonapi.io/v2/rates?tokens=ton&currencies=usd", "https://docs.ton.org"]
+}

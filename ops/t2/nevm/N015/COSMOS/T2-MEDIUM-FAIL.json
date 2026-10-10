@@ -1,0 +1,12 @@
+{
+  "status": "FAIL",
+  "source_sha": "5b3be40025d7637d51dbe90891265705b99b475a",
+  "failures": [
+    "RPC response bytes discarded; only meta/derived summaries saved, no offline 3raw proof",
+    "test_sample_2 only counts swaps; asserted loan repayment/7925 profit not computed",
+    "Injective strict count literal0; no positive detector",
+    "targeted anchor heights mixed with random sample for daily expansion; window endpoint evidence absent"
+  ],
+  "old_numbers_accepted": false,
+  "next_tier": "agy flash-high once"
+}

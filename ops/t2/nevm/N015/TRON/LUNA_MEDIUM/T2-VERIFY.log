@@ -1,0 +1,39 @@
+[
+  {
+    "txid": "c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+    "owner_flows": {
+      "a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186": {
+        "gross_out": 244045173360670000000000,
+        "gross_in": 0,
+        "net": -244045173360670000000000
+      },
+      "e93085d87cefb4e36a7c52b69cf80ad98300ce06": {
+        "gross_out": 0,
+        "gross_in": 223249911307431452083836,
+        "net": 223249911307431452083836
+      }
+    },
+    "fee_sun": 0,
+    "raw_sha": "PASS"
+  },
+  {
+    "txid": "ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656",
+    "owner_flows": {
+      "a614f803b6fd780986a42c78ec9c7f77e6ded13c": {
+        "gross_out": 1000000000,
+        "gross_in": 0,
+        "net": -1000000000
+      }
+    },
+    "fee_sun": 1399200,
+    "raw_sha": "PASS"
+  },
+  {
+    "txid": "1cb8bddc82bf1e7aca48ef17914f7c22449d65f212b53a7242ecd15e999e14dd",
+    "owner_flows": {},
+    "fee_sun": 200,
+    "raw_sha": "PASS"
+  }
+]
+3 independent raw SHA/owner/flows/fee PASS
+Offline n015_tron_v2_test.py exit0;60blocks/14899tx/238failed reproduced

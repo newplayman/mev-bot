@@ -1,0 +1,181 @@
+{
+  "task": "N015-TON",
+  "status": "PARTIAL_OFFLINE_REWORK",
+  "chain": "TON",
+  "window": {
+    "start_utc": "2026-10-10T20:07:18Z",
+    "end_utc": "2026-10-10T21:06:00Z",
+    "duration_seconds": 3522,
+    "start_seqno": 102755038,
+    "end_seqno": 102763818,
+    "population_blocks": 8781
+  },
+  "cached_blocks": {
+    "count": 14,
+    "transactions": 558,
+    "fee_nanoton_sum": 299463830,
+    "coverage_rate": null,
+    "sampling": "anchored/cache-selected; seed-probability provenance unavailable; no weighting or population extrapolation",
+    "detail": [
+      {
+        "seqno": 102755447,
+        "transactions": 23,
+        "incomplete": false,
+        "sha256": "150effb3ef4a1d47c993ffe2d6d0038551a19bc835f2870ac4d73560382e1b84"
+      },
+      {
+        "seqno": 102755472,
+        "transactions": 62,
+        "incomplete": false,
+        "sha256": "24b917930841995db4fb89716cfba9a76ca9bc9fa508fe9a679e8edb2afa5617"
+      },
+      {
+        "seqno": 102755526,
+        "transactions": 66,
+        "incomplete": false,
+        "sha256": "dbd55bcf19f6361b97785d0b0342e32b6c4ecdef9274768b8f204910fde826f3"
+      },
+      {
+        "seqno": 102755558,
+        "transactions": 32,
+        "incomplete": false,
+        "sha256": "172ee015bef22141de7a90997235cb155ba1ce8a2511ccd93baa1052c1d417ee"
+      },
+      {
+        "seqno": 102756462,
+        "transactions": 34,
+        "incomplete": false,
+        "sha256": "484b702f64bd01d300a1f885f4810f843dbb527d50bb74d0e436ce7460925eaf"
+      },
+      {
+        "seqno": 102756573,
+        "transactions": 52,
+        "incomplete": false,
+        "sha256": "0beee9d975d60bd8972698d5211c7777c33acb563875ab699ce7674b6aaeeba8"
+      },
+      {
+        "seqno": 102756717,
+        "transactions": 59,
+        "incomplete": false,
+        "sha256": "d37c9c9c5e1260ec172698aa594c8ac2890867d347ed5c34677ac488ef53da7e"
+      },
+      {
+        "seqno": 102756862,
+        "transactions": 44,
+        "incomplete": false,
+        "sha256": "2d7f776bf9075d1c25ba562958f4057daee2c00f89bab88c81be6b1563a0ecc5"
+      },
+      {
+        "seqno": 102757324,
+        "transactions": 8,
+        "incomplete": false,
+        "sha256": "3a7ac1be57880a23b7add4feb5bddbb684d88b2053f81234c6b59d76c8d41f85"
+      },
+      {
+        "seqno": 102758695,
+        "transactions": 29,
+        "incomplete": false,
+        "sha256": "6df56e6ac7547f5ba5e5ae6bc95c7a6cf14e33ba42a2f87fb297550684a3d332"
+      },
+      {
+        "seqno": 102759050,
+        "transactions": 29,
+        "incomplete": false,
+        "sha256": "7f95d90b020add897136858931a4ba5836faa4361b978acb8bd8a432fcda3880"
+      },
+      {
+        "seqno": 102759544,
+        "transactions": 38,
+        "incomplete": false,
+        "sha256": "fba0ffaed5a899d4faa413e61f63e1cd6c4a4fa77524128859ad37c069e7b0dd"
+      },
+      {
+        "seqno": 102760000,
+        "transactions": 45,
+        "incomplete": false,
+        "sha256": "42b3ed95b71e377869a6718b0a93a67690e24c81ee945c5b935457aa4f74a50f"
+      },
+      {
+        "seqno": 102761950,
+        "transactions": 37,
+        "incomplete": false,
+        "sha256": "a6edf1bf37b4acad0a63a05455de32a9417c06af7c777233ea0cae831b2b5370"
+      }
+    ]
+  },
+  "cached_endpoint_responses": [
+    {
+      "cache_file": "tonapi_masterchain_head_4b7863603c37a07c.json",
+      "response_sha256": "4b7863603c37a07cc7278e146c16a3c92dc3fe163400baa179d8b3605d8d603e",
+      "http_code": "200 (recorded in prior cache metadata; not re-requested)",
+      "duration_seconds": "UNKNOWN (offline replay cannot measure original latency)"
+    },
+    {
+      "cache_file": "tonapi_rates_bf6d8c58ceefcb0f.json",
+      "response_sha256": "bf6d8c58ceefcb0f6905c919c20ed592182162230b5fad4f0dfc5bc54d42bb80",
+      "http_code": "200 (recorded in prior cache metadata; not re-requested)",
+      "duration_seconds": "UNKNOWN (offline replay cannot measure original latency)"
+    },
+    {
+      "cache_file": "toncenter_getBlockHeader_end_ce4bcb8829945203.json",
+      "response_sha256": "ce4bcb88299452036399ec055491ee88f1418ced6ab866d803e0580dcefda353",
+      "http_code": "200 (recorded in prior cache metadata; not re-requested)",
+      "duration_seconds": "UNKNOWN (offline replay cannot measure original latency)"
+    },
+    {
+      "cache_file": "toncenter_getBlockHeader_start_1b36b54ff0ef6053.json",
+      "response_sha256": "1b36b54ff0ef60536587a52ad011da64d5c84c6f292e07ea59b22f7178fc4343",
+      "http_code": "200 (recorded in prior cache metadata; not re-requested)",
+      "duration_seconds": "UNKNOWN (offline replay cannot measure original latency)"
+    },
+    {
+      "cache_file": "toncenter_getMasterchainInfo_662283bdb9669ad2.json",
+      "response_sha256": "662283bdb9669ad26fec35907e787dd0859a0dc864003f5d30cf3f848870eb08",
+      "http_code": "200 (recorded in prior cache metadata; not re-requested)",
+      "duration_seconds": "UNKNOWN (offline replay cannot measure original latency)"
+    }
+  ],
+  "candidate_index": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high-luna/candidates_reviewed.json",
+    "sha256": "69e348542c8aa84409787c88feb779f429a9e662d7b7e6917c9a802d82b4735b",
+    "count": 4,
+    "raw_candidate_assertions": "see n015_ton_verify.py actual output; owned-balance/Dex invocation fields absent"
+  },
+  "strict_cycle": {
+    "count": null,
+    "status": "UNKNOWN",
+    "reason": "raw schema lacks actor-owned per-asset outgoing/incoming counters and decoded actual DEX invocation ownership; detector criterion cannot be applied to real records",
+    "atomic_cross_account_achievability": "UNKNOWN",
+    "signer_concentration": "DEGENERATE: denominator unavailable"
+  },
+  "accounting": {
+    "gross_profit": "UNKNOWN",
+    "successful_fee_usd": "UNKNOWN",
+    "failed_same_signer_count_and_fee": "UNKNOWN",
+    "tips": "UNKNOWN",
+    "rent_resource_offsets": "UNKNOWN",
+    "price": "UNKNOWN: cached snapshot is outside transaction window; not realized-window valuation",
+    "unpriced_count": "UNKNOWN"
+  },
+  "daily_formula": "UNKNOWN; if estimable: observed_USD_net / (window_seconds / 86400) / sampling_probability; probability provenance unavailable",
+  "async_semantics": {
+    "trace": "TON account transactions emit messages processed as separate account transactions; cross-account routes are asynchronous",
+    "strict_atomicity": "UNKNOWN; do not combine cross-transaction swaps into one atomic cycle"
+  },
+  "recommendation": {
+    "classification": "待一级裁决",
+    "reason": "detector inputs and probability sampling provenance missing; no zero claim or upper bound"
+  },
+  "source_urls": [
+    "https://toncenter.com/api/v2/getBlockTransactionsExt",
+    "https://toncenter.com/api/v2/getBlockHeader",
+    "https://tonapi.io/v2/blockchain/transactions",
+    "https://tonapi.io/v2/rates?tokens=ton&currencies=usd",
+    "https://docs.ton.org"
+  ],
+  "artifacts": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high-luna",
+    "census_script": "tools/onchain_research/n015_ton_census.py",
+    "verification_script": "tools/onchain_research/n015_ton_verify.py"
+  }
+}
