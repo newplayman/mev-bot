@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Bounded public-RPC G024D EVM survey; all network evidence is persisted externally."""
+from __future__ import annotations
+
+import argparse, csv, hashlib, json, random, time, urllib.error, urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path: sys.path.insert(0, str(REPO_ROOT))
+
+from tools.onchain_research.keccak_topic import keccak256
+from tools.onchain_research.cycle_closure import analyze
+
+CHAINS = {
+    "celo": {"chain_id": 42220, "url": "https://forno.celo.org", "symbol": None, "decimals": None},
+    "sonic": {"chain_id": 146, "url": "https://rpc.soniclabs.com", "symbol": None, "decimals": None},
+    "hyperevm": {"chain_id": 999, "url": "https://rpc.hyperliquid.xyz/evm", "symbol": None, "decimals": None},
+}
+SIGNATURES = ["Swap(address,uint256,uint256,uint256,uint256,address)", "Swap(address,address,int256,int256,uint160,uint128,int24)"]
+TOPICS = ["0x" + keccak256(x.encode()).hex() for x in SIGNATURES]
+V4_SIGNATURE = "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"
+V4_TOPIC = "0x" + keccak256(V4_SIGNATURE.encode()).hex()
+
+def utc(): return datetime.now(timezone.utc).isoformat()
+def jint(v): return int(v, 16) if isinstance(v, str) and v.startswith("0x") else None
+
+class RPC:
+    def __init__(self, chain: str, root: Path, budget: int = 1500):
+        self.chain, self.cfg, self.root, self.budget = chain, CHAINS[chain], root, budget
+        self.ledger = root / "ledger" / f"{chain}.jsonl"; self.ledger.parent.mkdir(parents=True, exist_ok=True)
+        self.raw = root / chain / "raw"; self.raw.mkdir(parents=True, exist_ok=True)
+        self.rows=[]; self.count=0; self.last=0.0; self.ledger_entries=0
+        if self.ledger.exists():
+            for line in self.ledger.read_text().splitlines():
+                if not line.strip(): continue
+                row=json.loads(line); self.rows.append(row)
+            self.ledger_entries=len(self.rows)
+            # Each request has a pre-dispatch event and at most one completion event.
+            self.count=len({x.get("request_id") for x in self.rows if x.get("state")=="dispatched"})
+        self.seq=max([int(x["request_id"].split("-")[-1]) for x in self.rows] or [0])
+        self.halted=any(x.get("status_code")==429 or "rate limit" in str(x.get("error","")).lower() for x in self.rows)
+        dispatched={x.get("request_id"):x for x in self.rows if x.get("state")=="dispatched"}
+        chain_latest=max((x.get("request_utc","") for x in dispatched.values()),default="")
+        all_times=[]; any_429=False
+        for lp in (root/"ledger").glob("*.jsonl"):
+            for line in lp.read_text().splitlines():
+                try:
+                    row=json.loads(line)
+                    if row.get("state")=="dispatched": all_times.append(row.get("request_utc",""))
+                    if row.get("status_code")==429 or "rate limit" in str(row.get("error","")).lower(): any_429=True
+                except (ValueError, OSError): pass
+        if any_429: GLOBAL_HALT[0]=True
+        global_latest=max(all_times,default="")
+        now=datetime.now(timezone.utc); mono=time.monotonic()
+        if chain_latest:
+            age=max(0.0,(now-datetime.fromisoformat(chain_latest)).total_seconds()); self.last=mono-age
+        if global_latest:
+            age=max(0.0,(now-datetime.fromisoformat(global_latest)).total_seconds()); GLOBAL_LAST[0]=max(GLOBAL_LAST[0],mono-age)
+    def call(self, method: str, params: list, span=None):
+        if self.halted or GLOBAL_HALT[0]: raise RuntimeError("task halted after prior HTTP 429")
+        if self.count >= self.budget: raise RuntimeError("per-chain request budget exhausted")
+        delay=max(1.01-(time.monotonic()-self.last), 0.34-(time.monotonic()-GLOBAL_LAST[0]),0)
+        if delay: time.sleep(delay)
+        self.seq+=1; rid=f"{self.chain}-{self.seq:06d}"; self.count+=1
+        entry={"request_id":rid,"chain":self.chain,"method":method,"block_span":span,"request_utc":utc(),"status_code":None,"raw_sha256":None,"raw_path":None,"error":None,"state":"dispatched"}
+        with self.ledger.open("a") as f: f.write(json.dumps(entry)+"\n"); f.flush()
+        self.ledger_entries+=1
+        GLOBAL_LAST[0]=self.last=time.monotonic()
+        payload=json.dumps({"jsonrpc":"2.0","id":rid,"method":method,"params":params}).encode()
+        data=b""; status=None; err=None
+        try:
+            req=urllib.request.Request(self.cfg["url"],data=payload,headers={"Content-Type":"application/json","User-Agent":"G024D-public-survey/1.0"})
+            with urllib.request.urlopen(req,timeout=15) as resp: status=resp.status; data=resp.read()
+        except urllib.error.HTTPError as e:
+            status=e.code; data=e.read()
+            err=f"HTTP {e.code}: {e.reason}"
+            if e.code==429: self.halted=True; GLOBAL_HALT[0]=True
+        except Exception as e: err=f"{type(e).__name__}: {e}"
+        sha=hashlib.sha256(data).hexdigest() if data else None; rel=None
+        if data:
+            path=self.raw/f"{rid}.body"
+            if path.exists(): raise RuntimeError(f"refusing to overwrite raw {path}")
+            path.write_bytes(data); rel=str(path.relative_to(self.root))
+        try: parsed=json.loads(data) if data else None
+        except Exception as e: parsed=None; err=err or f"invalid JSON: {e}"
+        if parsed and parsed.get("error"):
+            err=f"RPC error: {parsed['error']}"
+            if "rate limit" in err.lower(): self.halted=True; GLOBAL_HALT[0]=True
+        row={**entry,"response_utc":utc(),"status_code":status,"raw_sha256":sha,"raw_path":rel,"error":err,"state":"complete" if not err else "error"}
+        # Append completion as a distinct ledger event with same unique request id.
+        with self.ledger.open("a") as f: f.write(json.dumps(row)+"\n"); f.flush()
+        self.rows.append(row); self.ledger_entries+=1
+        if err: raise RuntimeError(f"{rid} {method}: {err}")
+        if not parsed or "result" not in parsed: raise RuntimeError(f"{rid} {method}: missing result")
+        return parsed["result"]
+
+GLOBAL_LAST=[0.0]
+GLOBAL_HALT=[False]
+
+def find_boundary(rpc: RPC, latest: dict, target_ts: int):
+    hi=jint(latest["number"]); lo=max(0,hi-50000)
+    lb=rpc.call("eth_getBlockByNumber",[hex(lo),False],span=[lo,lo])
+    if not lb or jint(lb.get("timestamp")) is None: return None
+    if jint(lb["timestamp"])>target_ts: lo=0
+    while lo<hi:
+        mid=(lo+hi)//2
+        b=rpc.call("eth_getBlockByNumber",[hex(mid),False],span=[mid,mid])
+        ts=jint((b or {}).get("timestamp"))
+        if ts is None: raise RuntimeError("boundary block timestamp missing")
+        if ts<target_ts: lo=mid+1
+        else: hi=mid
+    return lo
+
+def candidate_to_targets(candidate_txs, limit=3):
+    """Select the most common recipients among observed candidate transactions only."""
+    counts={}
+    for tx in candidate_txs:
+        to=(tx or {}).get("to")
+        if isinstance(to,str) and to:
+            key=to.lower(); counts[key]=counts.get(key,0)+1
+    return sorted(counts,key=lambda x:(-counts[x],x))[:limit]
+
+def closure_transaction_pair(tx, tx_hash):
+    """Never synthesize receipt-derived block coordinates when the tx body is absent."""
+    return tx if tx is not None else {"hash":tx_hash}
+
+def same_to_failure_accounting(transactions, receipts_by_hash, target_addresses):
+    """Account only full-block transactions whose recipient is a candidate target."""
+    targets={x.lower() for x in target_addresses}
+    matched=[]
+    for tx in transactions:
+        if not isinstance(tx,dict) or not tx.get("hash") or (tx.get("to") or "").lower() not in targets: continue
+        txh=tx["hash"].lower(); receipt=receipts_by_hash.get(txh)
+        status=jint((receipt or {}).get("status")); gas=jint((receipt or {}).get("gasUsed")); price=jint((receipt or {}).get("effectiveGasPrice"))
+        matched.append({"tx_hash":txh,"to":tx.get("to").lower(),"block_number":jint(tx.get("blockNumber")),"receipt_state":"KNOWN" if status in (0,1) else ("MISSING" if receipt is None else "UNKNOWN"),"status":status if status in (0,1) else "UNKNOWN","execution_fee_wei":str(gas*price) if status in (0,1) and gas is not None and price is not None else "UNKNOWN","gas_used":gas if gas is not None else "UNKNOWN","effective_gas_price_wei":str(price) if price is not None else "UNKNOWN","l1_fee":"UNKNOWN"})
+    known=[x for x in matched if x["status"] in (0,1)]
+    failed=[x for x in known if x["status"]==0]
+    return {"candidate_target_addresses":sorted(targets),"matched_transaction_denominator":len(matched),"known_status_count":len(known),"unknown_or_missing_status_count":len(matched)-len(known) if matched else "UNKNOWN_NO_MATCHED_TRANSACTIONS","known_success_count":sum(x["status"]==1 for x in known),"known_failure_count":len(failed),"known_failure_execution_fees_wei":str(sum(int(x["execution_fee_wei"]) for x in failed)) if failed and all(x["execution_fee_wei"]!="UNKNOWN" for x in failed) else "UNKNOWN","known_failure_execution_fee_complete":bool(failed) and all(x["execution_fee_wei"]!="UNKNOWN" for x in failed),"l1_fee_total":"UNKNOWN","native_currency":"UNKNOWN","full_window_failure_count":"UNKNOWN","transactions":matched}
+
+def analyze_chain(name: str, root: Path, max_candidates=150, fee_blocks=20, window_from=None, window_to=None, recovery_of=None, output_version=None):
+    cfg=CHAINS[name]; rpc=RPC(name,root)
+    outdir=root/name/Path("runs")/Path(output_version) if output_version else root/name
+    outdir.mkdir(parents=True,exist_ok=True)
+    started=utc(); result={"chain":name,"chain_identity_expected":cfg,"started_utc":started,"first_snapshot":None,"requested_window_override":[window_from,window_to] if window_from is not None or window_to is not None else None,"recovery_of_attempt":recovery_of,"window":None,"candidate_count":None,"receipt_sample_count":0,"requests_start_cumulative":rpc.count,"errors":[]}
+    try:
+        cid=jint(rpc.call("eth_chainId",[])); latest=rpc.call("eth_getBlockByNumber",["latest",False])
+        lnum=jint(latest.get("number")); lts=jint(latest.get("timestamp"))
+        result["first_snapshot"]={"chainId":cid,"latest_number":lnum,"latest_timestamp":lts,"utc_observed":started}
+        if cid != cfg["chain_id"]: raise RuntimeError(f"chainId mismatch expected {cfg['chain_id']}, got {cid}")
+        if lnum is None or lts is None: raise RuntimeError("latest number/timestamp missing")
+        if window_from is not None or window_to is not None:
+            if window_from is None or window_to is None or window_from>window_to: raise RuntimeError("both valid recovery window bounds are required")
+            lo,lnum=window_from,window_to
+            first=rpc.call("eth_getBlockByNumber",[hex(lo),False],span=[lo,lo])
+            last_window=rpc.call("eth_getBlockByNumber",[hex(lnum),False],span=[lnum,lnum])
+        else:
+            lo=find_boundary(rpc,latest,max(0,lts-3600))
+            if lo is None: raise RuntimeError("timestamp boundary unavailable")
+            first=rpc.call("eth_getBlockByNumber",[hex(lo),False],span=[lo,lo]); last_window=latest
+        firstts=jint(first.get("timestamp")); window_end_ts=jint(last_window.get("timestamp"))
+        logs=[]; v4logs=[]
+        for chunk_lo in range(lo,lnum+1,1000):
+            chunk_hi=min(lnum,chunk_lo+999)
+            logs.extend(rpc.call("eth_getLogs",[{"fromBlock":hex(chunk_lo),"toBlock":hex(chunk_hi),"topics":[TOPICS]}],span=[chunk_lo,chunk_hi]))
+            v4logs.extend(rpc.call("eth_getLogs",[{"fromBlock":hex(chunk_lo),"toBlock":hex(chunk_hi),"topics":[V4_TOPIC]}],span=[chunk_lo,chunk_hi]))
+        tx_logs={}
+        for log in logs:
+            th=log.get("transactionHash")
+            if not th: continue
+            topics=[str(t).lower() for t in log.get("topics",[])]
+            data=log.get("data") or ""
+            valid=any(topics and topics[0]==TOPICS[0] and len(topics)==3 and len(data)==258 and data.startswith("0x") for _ in [0]) or any(topics and topics[0]==TOPICS[1] and len(topics)==3 and len(data)==322 and data.startswith("0x") for _ in [0])
+            if valid: tx_logs.setdefault(th.lower(),[]).append(log)
+        hashes=sorted(th for th,rows in tx_logs.items() if len(rows)>=2)
+        result["topic_log_tx_count"]=len({x.get("transactionHash"," ").lower() for x in logs if x.get("transactionHash")})
+        result["qualified_candidate_count"]=len(hashes)
+        result["unsupported_event_evidence"]={"uniswap_v4_signature":V4_SIGNATURE,"runtime_topic0":V4_TOPIC,"topic_logs":len(v4logs),"correctly_shaped_logs":sum(1 for x in v4logs if len(x.get("topics",[]))==3 and len(x.get("data") or "")==386),"classification":"UNKNOWN; V4/hook route and economics not analyzed","other_nonstandard_topics":"UNKNOWN; not exhaustively scanned"}
+        result["window"]={"from_block":lo,"from_timestamp":firstts,"to_block":lnum,"to_timestamp":window_end_ts,"actual_seconds":(window_end_ts-firstts) if firstts is not None and window_end_ts is not None else None,"end_observed_utc":utc(),"log_count":len(logs),"candidate_tx_count":len(hashes),"getLogs_chunk_size_blocks":1000,"recovery_of_attempt":recovery_of,"coverage":"timestamp-bounded candidate logs; archive/pruning completeness UNKNOWN"}
+        result["candidate_count"]=len(hashes)
+        result["candidate_sampling"]={"selection":"lexicographically lowest lowercase transaction hashes after requiring at least two correctly shaped supported V2/V3 Swap logs","limit":max_candidates,"selected_count":min(len(hashes),max_candidates),"deterministic":True}
+        selected=hashes[:max_candidates]; result["receipt_sample_count"]=len(selected)
+        jsonl=outdir/"transactions.jsonl"; csvpath=outdir/"transactions.csv"; closure=[]
+        already=set()
+        if jsonl.exists():
+            for old in jsonl.read_text().splitlines():
+                try:
+                    prior=json.loads(old); oldtx=prior.get("tx") or {}; oldhash=(oldtx.get("hash") or (prior.get("summary") or {}).get("tx_hash"))
+                    if oldhash:
+                        already.add(oldhash.lower())
+                        if prior.get("summary"): closure.append(prior["summary"])
+                except (ValueError,AttributeError): pass
+        with jsonl.open("a") as jf:
+            for th in selected:
+                if th.lower() in already: continue
+                rc=rpc.call("eth_getTransactionReceipt",[th]); tx=rpc.call("eth_getTransactionByHash",[th])
+                key=hashlib.sha256((name+th).encode()).hexdigest()[:12]
+                if rc is None: raise RuntimeError(f"receipt missing for candidate {th}")
+                (outdir/f"{key}.receipt.json").write_text(json.dumps(rc,indent=2)+"\n")
+                if tx is not None: (outdir/f"{key}.tx.json").write_text(json.dumps(tx,indent=2)+"\n")
+                # No synthesized transaction fields: missing tx remains explicit UNKNOWN to closure.
+                pair=closure_transaction_pair(tx,th)
+                diag=analyze(pair,rc,chain=name)
+                row={"tx_hash":th,"block_number":rc.get("blockNumber"),"transaction_index":rc.get("transactionIndex"),"from_signer":(tx or {}).get("from"),"to":(tx or {}).get("to"),"status":rc.get("status"),"value_raw":(tx or {}).get("value"),"swap_count":diag["swap_event_count"],"observed_token_cycle":diag["observed_token_cycle"],"closed_loop":diag["closed_loop"],"full_closure":diag["full_closure"],"net_profit":"UNKNOWN","bot_identity":"UNKNOWN","gas_fee_wei":diag["gas"]["fee_wei"],"fee_total":"UNKNOWN","unknown_reasons":diag["unknown_reasons"],"evidence_errors":diag["evidence_errors"]}
+                jf.write(json.dumps({"tx":tx,"receipt":rc,"closure":diag,"summary":row})+"\n"); jf.flush(); closure.append(row)
+        with csvpath.open("w",newline="") as f:
+            fields=list(closure[0]) if closure else ["tx_hash","block_number","transaction_index","from_signer","to","status","value_raw","swap_count","observed_token_cycle","closed_loop","full_closure","net_profit","bot_identity","gas_fee_wei","fee_total","unknown_reasons","evidence_errors"]
+            w=csv.DictWriter(f,fieldnames=fields); w.writeheader()
+            for row in closure: w.writerow({k:json.dumps(v,ensure_ascii=False) if isinstance(v,(list,dict)) else v for k,v in row.items()})
+        # Deterministic block fee sample; count true top-to failures, and leave unsampled full-window totals UNKNOWN.
+        random.seed(f"G024D:{name}:{lo}:{lnum}"); n=min(fee_blocks,max(0,lnum-lo+1)); sampled=sorted(random.sample(range(lo,lnum+1),n)) if n else []
+        sampled_full_transactions=[]
+        for bn in sampled:
+            block=rpc.call("eth_getBlockByNumber",[hex(bn),True],span=[bn,bn])
+            sampled_full_transactions.extend(block.get("transactions",[]) or [])
+        candidate_txs=[]
+        # The already retrieved sampled candidate receipts define the candidate set; use all
+        # observed candidate transactions from this window's receipt/tx pairs.
+        for th in selected:
+            key=hashlib.sha256((name+th).encode()).hexdigest()[:12]
+            tp=outdir/f"{key}.tx.json"
+            if tp.exists(): candidate_txs.append(json.loads(tp.read_text()))
+        targets=candidate_to_targets(candidate_txs)
+        receipt_map={}
+        for tx in sampled_full_transactions:
+            if not isinstance(tx,dict) or (tx.get("to") or "").lower() not in targets or not tx.get("hash"): continue
+            rec=rpc.call("eth_getTransactionReceipt",[tx["hash"]]);
+            if rec is not None: receipt_map[tx["hash"].lower()]=rec
+        same_to=same_to_failure_accounting(sampled_full_transactions,receipt_map,targets)
+        result["fee_sampling"]={"sampled_block_numbers":sampled,"sampled_block_count":len(sampled),"window_block_count":lnum-lo+1,"coverage_fraction":len(sampled)/(lnum-lo+1) if lnum>=lo else None,"candidate_top3_to":targets,"same_to_failure_accounting":same_to,"unsampled_window_fees":"UNKNOWN","full_window_failure_cost":"UNKNOWN","basis":"recipient targets selected only from observed candidate transactions; all matching sampled full-block transactions joined to receipts"}
+        result["candidate_closure_summary"]={"rows":len(closure),"closed_loop_true":sum(x["closed_loop"] is True for x in closure),"observed_token_cycle_true_diagnostic_only":sum(x["observed_token_cycle"] is True for x in closure),"closed_fixture":"NOT_TESTED","WETH_native":"NOT_VALIDATED","route":"UNKNOWN","net_profit":"UNKNOWN","infrastructure_cost":"UNKNOWN","bot_count":"UNKNOWN"}
+    except Exception as e:
+        result["errors"].append(f"{type(e).__name__}: {e}")
+    result["ended_utc"]=utc(); result["requests_end_cumulative"]=rpc.count; result["requests_this_run"]=rpc.count-result["requests_start_cumulative"]; result["ledger_entries_cumulative"]=rpc.ledger_entries
+    (outdir/"manifest.json").write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n")
+    return result
+
+def scan_v4_only(name: str, root: Path):
+    """Append a bounded V4 signature probe to an already collected chain manifest."""
+    path=root/name/"manifest.json"
+    if not path.exists(): return {"chain":name,"error":"prior window manifest unavailable"}
+    manifest=json.loads(path.read_text()); win=manifest.get("window")
+    if not win or win.get("from_block") is None or win.get("to_block") is None: return {"chain":name,"error":"prior timestamp window unavailable"}
+    rpc=RPC(name,root); start=rpc.count
+    logs=[]
+    for chunk_lo in range(win["from_block"],win["to_block"]+1,1000):
+        chunk_hi=min(win["to_block"],chunk_lo+999)
+        logs.extend(rpc.call("eth_getLogs",[{"fromBlock":hex(chunk_lo),"toBlock":hex(chunk_hi),"topics":[V4_TOPIC]}],span=[chunk_lo,chunk_hi]))
+    evidence={"uniswap_v4_signature":V4_SIGNATURE,"runtime_topic0":V4_TOPIC,"topic_logs":len(logs),"correctly_shaped_logs":sum(1 for x in logs if len(x.get("topics",[]))==3 and len(x.get("data") or "")==386),"classification":"UNKNOWN; V4/hook route and economics not analyzed","other_nonstandard_topics":"UNKNOWN; not exhaustively scanned"}
+    manifest["unsupported_event_evidence"]=evidence; manifest["requests_end_cumulative"]=rpc.count; manifest["requests_this_run"]=(manifest.get("requests_this_run") or 0)+rpc.count-start; manifest["ledger_entries_cumulative"]=rpc.ledger_entries
+    path.write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n")
+    return {"chain":name,"v4":evidence,"request_id":"recorded in ledger","cumulative_requests":rpc.count}
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument("--data-dir",required=True); p.add_argument("--chains",nargs="*",choices=list(CHAINS),default=list(CHAINS)); p.add_argument("--max-candidates",type=int,default=150); p.add_argument("--fee-blocks",type=int,default=20); p.add_argument("--v4-only",action="store_true"); p.add_argument("--from-block",type=int); p.add_argument("--to-block",type=int); p.add_argument("--recovery-of"); p.add_argument("--output-version")
+    a=p.parse_args(); root=Path(a.data_dir); root.mkdir(parents=True,exist_ok=True); results=[]
+    if a.output_version and (Path(a.output_version).is_absolute() or len(Path(a.output_version).parts)!=1 or a.output_version in (".","..")):
+        p.error("--output-version must be a single safe path component")
+    if a.v4_only:
+        for chain in a.chains:
+            if GLOBAL_HALT[0]: break
+            try: results.append(scan_v4_only(chain,root))
+            except Exception as e: results.append({"chain":chain,"error":f"{type(e).__name__}: {e}"})
+        print(json.dumps(results,ensure_ascii=False)); return
+    for chain in a.chains:
+        if GLOBAL_HALT[0]: break
+        results.append(analyze_chain(chain,root,a.max_candidates,a.fee_blocks,a.from_block,a.to_block,a.recovery_of,a.output_version))
+    summary=(root/"runs"/a.output_version/"run-summary.json") if a.output_version else root/"run-summary.json"
+    summary.parent.mkdir(parents=True,exist_ok=True)
+    summary.write_text(json.dumps(results,indent=2,ensure_ascii=False)+"\n")
+    print(json.dumps(results,ensure_ascii=False))
+if __name__=="__main__": main()

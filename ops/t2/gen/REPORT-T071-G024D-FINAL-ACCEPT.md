@@ -1,0 +1,14 @@
+[DONE] T071 G024D第二最终部分接受并收口
+- 时间2026-10-10T22:51:35Z；来源58fefe50，high22:48:49Z exit0，原工作树干净；按22:12Z常设规则自主部分接受，无第三审。
+- 15 tests实际通过；父375body SHA及8源文件SHA复算通过、离线rerun reconciliation逐项对象一致。
+- 累计376请求/752事件，修订新增RPC0；父rerun前后3链ledger SHA不变，HyperEVM限流状态保持。
+- Sonic原3599秒/477候选/150receipt保留；同to使用实际候选top3与20冻块匹配2交易，status已知2/未知0/成功2/失败0。
+- 两匹配真实raw execution fee父复算为22167550000443351与16025329636622746 wei；不是失败费/不是净利/完整费。
+- 失败0仅上述2样本；全窗失败数/费、L1规则与native币种UNKNOWN；known_failure费字段保守UNKNOWN。
+- Celo TLS EOF无body/无窗口；HyperEVM3600秒仅锚点，日志未覆盖、候选UNKNOWN。
+- 三链闭合/路线/net/infra/bot身份与G015分类证据待齐；12 observed true仅公共module诊断。
+- 合入7个任务文件：collector/reconcile/tests与4条链摘要文档，不导入通用SUMMARY.md或三级ops文件。
+- 父小修reconcile按冻窗manifest的sample block numbers识别空fullBlock，移除请求id322..341硬编码；输出与原相同。
+- 导入后 pytest -q tests/test_gen_g024d_collector.py tests/test_cycle_closure.py：15 passed in 0.02s。
+- 证据外置gen/g024d/parent-review2/evidence.json与rerun；doc附注已限定接受范围，D不继续网络或升级。
+- 验收队列还有C/P/E及G026/G027未收口；后续收到各交付通知按对应最终轮次处理，不重复D。
