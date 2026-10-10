@@ -1,0 +1,174 @@
+{
+  "review_utc": "2026-10-10T16:12:47.118243+00:00",
+  "a_commit": "fc6779f7",
+  "a_implementation": "01d355d7faf45fb9cf4dccd15970d94f3907c83a",
+  "a_status_clean": true,
+  "a_exit": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T16:00:28.511656+00:00",
+    "worker_pid": 18309
+  },
+  "a_binary_sha256": "f076752d7682127b12769b7fc144dd8f17c1fe6834aafd17fae252b153d39d88",
+  "a_gate_tests": {
+    "passed": 8,
+    "command": "python3 tools/test_r044_gate.py"
+  },
+  "a_runplan": {
+    "plan_version": "1.0",
+    "task_name": "R044 Shadow & Tri3 Offline Preparation Plan",
+    "target_host": "Ohio AWS 3.18.104.246 (SSH ~/.ssh/aws-rh.pem)",
+    "remote_base_dir": "/home/ubuntu/ohio_research/r044-shadow",
+    "smoke_plan": {
+      "purpose": "15-minute smoke test to verify execution pipeline, gate accounting, and CPU stability",
+      "duration_s": 900,
+      "outer_timeout_s": 960,
+      "command": [
+        "/home/ubuntu/ohio_research/r044-shadow/tools/r044_run_smoke.sh"
+      ],
+      "environment": {
+        "UPSTREAM_RPC": "http://127.0.0.1:8545",
+        "GATE_PORT": "8547",
+        "R044_OUTPUT_DIR": "/home/ubuntu/ohio_research/r044-shadow/smoke_run"
+      },
+      "acceptance_criteria": {
+        "duration_actual_ge_s": 880,
+        "chain_id": 42161,
+        "blocks_processed_ge": 1,
+        "tri_runner_active": true,
+        "two_leg_runner_active": true,
+        "peak_1s_rps_le": 9,
+        "quota_or_429_errors": 0,
+        "forbidden_methods_attempted": 0,
+        "keys_loaded": 0,
+        "transactions_sent": 0,
+        "cpu_continuous_overlimit": false,
+        "overload_threshold": "3 consecutive 10s samples with process CPU > 80%",
+        "decisions_allowed_zero": true,
+        "notes": "0 opportunities does not fail smoke; state gaps or unverified tax must be flagged fail-closed"
+      },
+      "self_healing": {
+        "on_cpu_overload": "Automatically terminates shadow group, invokes r044_shrink.py (up to 2 levels), restarts 900s smoke",
+        "max_shrinks": 2,
+        "on_max_shrinks_exceeded": "BLOCKED, emit notify, terminate process group, do not loop"
+      }
+    },
+    "formal_2h_plan": {
+      "trigger_condition": "Smoke test acceptance criteria fully satisfied (PASS)",
+      "purpose": "2-hour formal shadow run capturing full decisions, tri3 decisions, and metrics",
+      "duration_s": 7200,
+      "outer_timeout_s": 7260,
+      "command": [
+        "/home/ubuntu/ohio_research/r044-shadow/tools/r044_run_2h.sh"
+      ],
+      "environment": {
+        "UPSTREAM_RPC": "http://127.0.0.1:8545",
+        "GATE_PORT": "8547",
+        "R044_OUTPUT_DIR": "/home/ubuntu/ohio_research/r044-shadow/formal_2h_run"
+      },
+      "completion_artifacts_to_preserve": [
+        "decisions.jsonl",
+        "tri_decisions.jsonl",
+        "corpus.jsonl.gz",
+        "tape.jsonl.gz",
+        "metrics.json",
+        "gate.log",
+        "gate.metrics.json",
+        "cpu_rss_10s.jsonl",
+        "RESOURCE_SUMMARY.json"
+      ]
+    },
+    "safety_and_stop_policy": {
+      "http_429_or_quota_error": {
+        "action": "Immediate hard-stop latched by Gate, write gate.hard_stop.marker, kill shadow group, notify root operator",
+        "retry_allowed": false,
+        "endpoint_switch_allowed": false
+      },
+      "forbidden_method_intercepted": {
+        "action": "Gate returns 403 Forbidden, increments blocked_methods count, terminates if repeated"
+      },
+      "nature_of_run": "One-shot research process. Not a production daemon. No funds, no auto-restart."
+    }
+  },
+  "b_commit": "f37e2f0ea87b144a60abc5a0ed09a44dd8c304d1",
+  "b_exit": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T15:49:59.755043+00:00",
+    "worker_pid": 25937
+  },
+  "b_tests": {
+    "passed": 19,
+    "command": "python3 -m pytest -q tests/test_r044_match_analysis.py"
+  },
+  "b_direct_cli_help_exit": 0,
+  "b_ready": {
+    "task": "R044-B-OFFLINE-PREPARATION",
+    "status": "DIAGNOSTIC_PACK_ONLY_NOT_FULL_METRICS_READY",
+    "timestamp_utc": "2026-10-10T15:49:43.227863+00:00",
+    "branch": "liq/r044-analysis-b-luna",
+    "base_commit": "63e95964afa32bc24a4f2738cfaa2e257882da09",
+    "analysis_results": "PENDING_NO_RESEARCH_RUN",
+    "test_command": "python3 -m unittest tests.test_r044_match_analysis -v",
+    "tests_passed": 19,
+    "collector": {
+      "entrypoint": "python3 tools/r044_rpc_collector.py",
+      "module_entrypoint": "python3 -m tools.r044_rpc_collector",
+      "gate": "A localhost 127.0.0.1:18600 only; proxies and redirects disabled",
+      "rate_policy_rolling_limit": 9,
+      "measured_peak_field": "measured_peak_rolling_1s_requests; fake-server only in this preparation"
+    },
+    "collector_gate_policy": "A localhost gate only; rolling-window client limit 9 requests/second; quota latches stopped",
+    "analysis": "tools/r044_match_analysis.py",
+    "run_plan": "ops/t2/liq/T001/R044-B-RUN-PLAN.md",
+    "data_contract": "ops/t2/liq/T001/R044-DATA-CONTRACT.md",
+    "report": "REPORT-R044B-LUNA.md",
+    "unresolved": [
+      "Census map has V4 poolId but no manager; collector coverage remains PARTIAL",
+      "Two-leg serializer lacks token cycle and direction",
+      "Swap-only closed token flow does not prove net profit; full Decimal asset-flow/flashloan/tax/native gas/USD accounting not implemented",
+      "No real RPC or shadow samples collected; A gate remains budget and quota authority"
+    ],
+    "actual_test_scope": [
+      "collector direct CLI help",
+      "collector python -m help",
+      "collector subprocess fake RPC success",
+      "null receipt partial",
+      "null logs partial",
+      "missing block partial",
+      "empty universe zero RPC",
+      "analysis subprocess wrong watchlist SHA BLOCKED",
+      "analysis subprocess null receipt BLOCKED",
+      "watchlist map/V4 identity fixture",
+      "hook scope priority",
+      "stale upper bound UNKNOWN"
+    ]
+  },
+  "a_blockers": [
+    "RUN_PLAN chain 42161 instead of RH4663; upstream local8545 instead of free third-party",
+    "No node-ws override or HTTP-to-WS bridge; engine default local8548 bypasses third-party state requirement",
+    "Both runners suppress engine exit status; smoke verdict omits duration/blocks/state/forbidden method check",
+    "Sampler terminated before normal summary flush; CPU termination can precede supervisor overload flag",
+    "Formal run auto-selects prebuilt shrink1 rather than frozen actually accepted smoke watchlist",
+    "Two-leg token/direction and arrival-to-decision instrumentation unresolved; tax freshness policy only declared in metadata"
+  ],
+  "smoke_started": false,
+  "formal_started": false,
+  "deadline": "2026-10-10T16:04:35.904820+00:00",
+  "next_tiers_proposed_not_started": {
+    "A": "gpt-6-luna medium",
+    "B": "gpt-6-luna high"
+  },
+  "a_acceptance_counterexample": {
+    "expression": "peak_1s <= 9 and quota_errors == 0 and not overload",
+    "input": {
+      "peak_1s": 0,
+      "quota_errors": 0,
+      "overload": false,
+      "elapsed_s": 1,
+      "engine_exit": 1,
+      "blocks_processed": 0,
+      "blocked_methods": 1
+    },
+    "actual_pass": true,
+    "expected_pass": false
+  }
+}
