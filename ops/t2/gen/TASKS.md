@@ -183,3 +183,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:53:28Z T054 G024B529f7678首验实质失败1（spec修订同medium不升级）：280rawSHA/6outSHA/3tests/6raw样例过，但airdrop当strict闭环、malformed充0、同to失败费未执行、L1未知充已知total、ledger重启清零/RPCerror充空。父证据gen/g024b/parent-review1。v2→flash-high11454/11456 guard11490/41767，原deadline22:31:59Z，280已计余5720，下一第2最终审不过交一级；不合入。现6执行器均守护。
 
 2026-10-10T21:57:57Z T055 G028ff6ab09c首验实质失败1：4tests过但最近事件充近30日新上线、旧1h切三窗口/无官方上线证据、净正非闭环、新from非bot进入；不合入。v2→flash-high12235/12237 guard12279/52818，原22:45:25Z截止；下次最终审。T056 G02289f295e8/0eaa1649有界诊断验收：300manifest/output、6705请求161904预扣CU、2803rawSHA/mapping、10tests+2Rust父复跑PASS；297unsupported/3V2条件负raw，all discovery/net UNKNOWN/T4未过，LOW_COST_STANDBY不扩采。文档补V2继承fee与rawgrid限制。现5三级运行已守护。
+
+2026-10-10T22:01:01Z T057 G02637b3fe88首验实质失败1：79rawSHA/7tests过，报价actual时间差425/418s未检查、token参考价非DEX、2离散点冒持续1h、24h观测冒7d路径证伪、pool/bridgefee硬写。父证据gen/g026/parent-review1，不导入。medium已交付但idle wrapper8317/worker8348受控退役，旧通知去重非额外失败。v2→flash-high13465/13467 guard13508/19390，原22:45:06Z截止，HTTP79/RPC27已计余1121/373，下一第2最终审。现5运行G024B/C/G026/027/028均守护。

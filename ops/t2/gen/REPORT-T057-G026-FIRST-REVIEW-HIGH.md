@@ -1,0 +1,14 @@
+[DONE] G02637b3fe88首验拒绝，v2升flash-high；T056自通知去重
+- 源WTclean、37b3fe88五任务文件；已commit主动notify但wrapper8317仍后台idle，无exit，不等30min才审。
+- 79份raw响应SHA父验通过，7tests PASS；原请求HTTP79/RPC27，无429，49离散参考报价点保留。
+- 样例1target1791582943，Arb actual1791583381/Base1791582956差425s；样例2两链差418s；不能称同时间匹配，actual_ts字段存而未校验。
+- DefiLlama token聚合参考价非特定DEX同块可卖quote，无池fee/depth绑定，双边10bps硬写。
+- 两个30min采样点不能证明连续1h；24h窗口不能“彻底证伪”7d慢桥路径，未采时段/实际duration UNKNOWN。
+- CCTP/Across具体方向/版本/币种/手续费/时延缺对应一手/报价，0fee/4~15bps等硬写不作实证；波动完全吞噬价差无证。
+- 不合入本交付，真实net/infra/竞争仍UNKNOWN，证据待齐不定档；父证据gen/g026/parent-review1/evidence.json。
+- medium实质失败1→v2 flash-high13465/13467/PTY55628，guardian13508/PTY19390已挂；22:00:23Z→原22:45:06Z。
+- 旧已交付仍idle worker8348供升级受控终止，8317退出通知只去重，不算额外失败；旧raw/ledger保留不覆写。
+- REPAIR_HIGH_SPEC_CN.md/high-agy.log/high-dispatch外置gen/g026；优先离线修actual时钟/离散观察边界，最多2候选DEX免费quote，无法取PARTIAL不编造。
+- 累计预算延续HTTP79余1121/RPC27余373；三新方向共享1rps锁，429与budget恢复持久化，不RH/Alchemy/feed/交易/桥执行/钱包。
+- 下一交付第二最终审，不过交一级不第三审；预算/cap不因实例重启清零。
+- 当前G024B11454/G024C6931/G0278634/G02812235/G02613465共5实际PID存在且独立shell守护；派完结束。
