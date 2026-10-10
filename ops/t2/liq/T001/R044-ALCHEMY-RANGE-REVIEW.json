@@ -1,0 +1,37 @@
+{
+  "commit": "fcb37a665291c995f0ddec82492f4df3288a7bfe",
+  "root_tests_passed": {
+    "range_adversarial": 4,
+    "acceptance": 21,
+    "controller": 4
+  },
+  "real_watchlist_probe": {
+    "top_level_keys": [
+      "_meta",
+      "pair_index",
+      "pools",
+      "v3_onchain_fee_venues"
+    ],
+    "pools": 1080,
+    "parser_addresses": 4,
+    "invalid_addresses": 4,
+    "actual_engine_explicit_addresses_preferred": true
+  },
+  "shutdown_window_issue": "engine logs socket disconnect removes clients but does not freeze observation end; sampler wait precedes bridge cleanup and final head fetch",
+  "new_runtime_started": false,
+  "repair_dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-range",
+    "model": "gemini-3.8-flash-high",
+    "start_utc": "2026-10-10T19:12:34.986275+00:00",
+    "deadline_utc": "2026-10-10T19:38:03.091223+00:00",
+    "tier": 2,
+    "failure_count": 1,
+    "spec_correction": true,
+    "authority": "original-tier original-budget small repair of real schema and stop window",
+    "base_commit": "fcb37a66",
+    "small_repair": true,
+    "worker_pid": 60126,
+    "wrapper_pid": 60125,
+    "independent_guard_pid": 60127
+  }
+}
