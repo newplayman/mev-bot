@@ -241,3 +241,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:31:29Z | G024R | L收口后补累计已接受证据矩阵；纯离线零RPC非M第三审，逐单元格来源+UNKNOWN口径；起agy medium37541/wrapper37521/guard37542+PTY62388，00:31Z截止 |
 
 | 2026-10-10T23:42:57Z | G024R | 87775c0e首验拒绝：8tests/51SHA过但18擅定档40infra0/硬写matrix与伪cell来源；升flash-high40480/40482守护40483+PTY66884，纯离线原00:31Z截止，最终一验 |
+
+| 2026-10-10T23:46:52Z | G024O | ed246fa7首验有界接受收口：14tests/174ledger/172SHA/2父例；XDC22闭环UNKNOWN、fee抽样未完成；HAQQ/Telos仅时间锚，G015证据待齐 |

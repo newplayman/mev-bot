@@ -1,0 +1,12 @@
+[DONE] T087 G024O 首验有界接受收口（2026-10-10T23:46:52Z）
+- sourceed246fa7工作树整洁；worker36243/wrapper36242同一交付去重；导入6任务files。
+- python3 -m pytest -q tests/test_gen_g024o_collector.py tests/test_cycle_closure.py：14 passed in 0.02s。
+- 父核174PRE/174POST唯一请求：XDC90/HAQQ26/Telos58；172bodySHA通过，2无body超时保留。
+- 父小文档修三级“174raw全通过”错报与“高并发致超时”未证归因，未派无必要返修。
+- XDC真实3599s/94支持Swap日志/22候选，父从raw复算列表、2真实tx+receipt block/index/gas一致。
+- XDC22closed_loop均None；observed_token_cycle2仅诊断，不声称经济闭环。
+- XDCfullblock -32603超时中止，fee_sampling=null，失败费UNKNOWN不充0。
+- HAQQ时间锚3584s，logs地址过滤限制-32701；Telos3600s时间锚，logs部分请求超时，覆盖/候选UNKNOWN。
+- latest观测差-3.300/830.090/-9.937s，负差不证明时钟同步；三链完整fee/net/路线/G015证据待齐。
+- 父实际证据外置gen/g024o/parent-review1/evidence.json；原件保留，不补采、不第三审M。
+- N/Rhigh继续守护，补未覆盖新批S；Ghigh与旧完成队列仍待验。
