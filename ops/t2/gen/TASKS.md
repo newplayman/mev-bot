@@ -166,3 +166,6 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T21:23:57Z T-046：G025一级裁决部分导入ec73b3a1，6任务文件+原样附注(未知Aave/未测三协议/门槛未知)，不第3审；G025b新任务用户指定gpt-6-luna medium(agy两失败/伪topic)，wt-gen-g025b-protocol-events/gen/g025b-protocol-events，21:23:05Z→22:08:05Z45min，wrapper95690/worker95691/PTY95497 guardian95969/33541已核；runtime官方ABI keccak+canonical assert，免费2rps/3000 attempts不Alchemy/key2，spec/log gen/g025b/SPEC_CN.md/codex.log。≥3G023/G024/G025b，G022high新退出待续处理；REPORT-T046。
 
 2026-10-10T21:25:47Z T-047/G022 high无交付执行失败2：21:21:19Zrc0但后台126随退出终止，无report/结果/commit；两档都无交付不第3份独立审。按夜间授权v2升codex gpt-6-luna medium97565/97566/PTY14209 guardian97960/57346已核，21:25:04Z→22:25:04Z本档60min；初始累计113726CU余2386274，固定300/143checkpoint不重置，sourceSTATE_RPC_URL不泄密；spec/log gen/g022/LUNA_MEDIUM_SPEC_CN.md/luna-medium-codex.log，失败证据high-execution-failure；共4三级继续，REPORT-T047。
+
+2026-10-10T21:35:34Z T048 G0239240d6b9第二最终有界接受/LOW_COST_STANDBY，9tests+2父例；P3估值非可达净利，4hop提案不执行。G024high断连无新交付失败2→luna medium1464/1473 guard1865/27128，已e1db0cfb待最终验收。G024B授权下一批flash-medium3988/3990 guard4100/89188 deadline22:31:59Z，免费只读≤6000，spec/dispatch gen/g024b。
+2026-10-10T21:35:34Z T049 G025b3bddb8a2 Aave331SHA/4tests/2raw部分接受，缺Maker/三协议有界核验真实失败→luna high4656/4658 guard4856/87534，原22:08:05Z累计≤3000；下一第2最终审不过交一级。

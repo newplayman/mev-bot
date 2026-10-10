@@ -1,0 +1,11 @@
+[DONE] G025b Aave部分导入；缺项升luna high（原截止不延长）
+- 源3bddb8a2，331原始响应SHA/4tests/222连续getLogs区间/2笔真实raw抽测PASS。
+- 511410201..513624752，57日志/52tx/22签名者，top1签名者14/52；gas乘积合计3807039433330345wei复算一致。
+- 官方IPool签名运行时keccak与canonical测试通过；22签名者与事件liquidator分列。部署实现版本/decimals/完整费用/net/本金仍UNKNOWN。
+- 修正报告329扫描与331总HTTP区别，接受Aave画像LOW_COST_STANDBY，不宣称G025b整体完成。
+- 首验范围失败：Maker/Sky keeper/take未交付，Silo/Synthetix/Euler仅未建立registry，未做所需有界核查。
+- v2 medium→high，codex gpt-6-luna high4656/4658/PTY8492，guardian4856/PTY87534；21:34:42Z→原22:08:05Z。
+- 同WT/raw，保留已验Aave；原331 attempts累计≤3000、剩2669，≤2rps，429停，不Alchemy/key2/feed/交易。
+- spec/high-codex.log/high-dispatch外置gen/g025b；补官方入口证据与三协议有界读取，确实不可测附raw原因。
+- 下一交付第二最终审；high再败或第二最终不过交一级，不第三审、不sol。
+- 证据外置gen/g025b/parent-review1/evidence.json。当前G022/G024B/G025b high三执行器在跑。

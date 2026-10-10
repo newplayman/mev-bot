@@ -1,0 +1,11 @@
+[DONE] G023 第二最终有界验收合入；G024B 已派
+- G023源9240d6b9；9 tests通过，父重跑分母14458、4+1505；P3估计净额134.944/2450.610=5.51%，去前5余111.194。
+- basis SHA52964ed7…24ed5一致；两例block/估值对照及关联例receipt gas700879通过，证据外置gen/g023/parent-review2/evidence.json/final-run.stdout。
+- 2/3/4/5+ invoker_from distinct=932/527/303/59；非全量独立验签；5+当前皆5腿。50 receipt关联仅1笔4+。
+- 接受冻结P3画像、金额矩阵及LOW_COST_STANDBY，全部净额是继承估计，可达净利/infra覆盖比UNKNOWN。
+- 小修关联标签/输出外置路径/SHA mismatch停；报告撤销闭环已独立核验/连续分布断言；未来泛化hook边界未证明，冻结输入范围内接受。
+- 四跳扩展提案已改为qb因果注册表、未知费用/资金/性能、获批后≤50样本；当前4例非冻结50清册，不调用RPC/key2。
+- G024 high21:26:44Z远端断连rc3、无新commit属执行失败2；按v2升luna medium1464/1473，guardian1865/PTY27128；21:28:41Z→22:28:41Z。
+- G024 luna21:32:26Z新交付e1db0cfb，待第二最终验收（无第3轮）。
+- G024B Linea/Mantle/Berachain用户授权下一批，agy flash-medium3988/3990/PTY6777，guardian4100/PTY89188；21:31:59Z→22:31:59Z60min。
+- 免费≤2000attempt/链≤6000总、每链1rps总3、429停；不Alchemy/feed，严格闭环/原始fee单位；spec/log/dispatch 外置gen/g024b。
