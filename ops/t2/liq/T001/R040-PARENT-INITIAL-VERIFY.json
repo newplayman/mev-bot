@@ -1,0 +1,93 @@
+{
+  "diff_sha256": "44c4058037d6ec1718880c77603781c04e4f770d2e37d1eb4906f54012123683",
+  "manifest_check": {
+    "checked": 24,
+    "failures": [
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r040-rust-feed/rust_liq_feed/Cargo.toml",
+        "expected": "6f32d7d8beb41c2e19cd69ca810d07db31d1dfcf12871092be206b99c694e311",
+        "actual": "8c96d0fd430044f476025a5fb72c38711c519414c92b8ff00b6f06fa54af3c65"
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r040-rust-feed/rust_liq_feed/src/main.rs",
+        "expected": "469ffd5b0322bc5a2e6835824c60df0393b809900ffd91d620f6284c8521b477",
+        "actual": "f240b0b4cdcc9639ce2b9ec65ab214b40093aaddf37de46cd52d5354fd40f239"
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r040-rust-feed/tests/test_r040_sidecar_provider.py",
+        "expected": "c64437945b803238934a4cb064b10b792bca693232771c0fa7bfe8c393cdb39c",
+        "actual": "984fe6bc3d55a90e0f9549dc5ec32b0747df86d823d65436972b9da0275056bb"
+      },
+      {
+        "missing": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r040-rust-feed/git-diff-base-to-bfc3baec.patch"
+      },
+      {
+        "missing": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r040-rust-feed/commit"
+      }
+    ]
+  },
+  "rlp_upstream_exact": false,
+  "scripts/liq_wsnet/r028_trigger_runner.py_unchanged": true,
+  "scripts/liq_wsnet/r028_funds_path.py_unchanged": true,
+  "socket_counterexample": {
+    "latest_seen_seq_while_consumer_paused": null,
+    "upstream_written_latest_seq": 100,
+    "returned_event_after_peer_disconnect": 2,
+    "latest_seen_seq_after_return": 2
+  },
+  "rust_event_set_hash_recomputed": "97d516c4c7437f5b3debe0b0229f8da2ff9fb626b130f995811946c4c98f1e29",
+  "compare_report": {
+    "decode_error_types_python": {
+      "contract destination/calldata missing": 66,
+      "trailing RLP data": 179
+    },
+    "decode_error_types_rust": {
+      "contract destination/calldata missing": 66,
+      "trailing RLP data": 179
+    },
+    "decode_errors_python": 245,
+    "decode_errors_rust": 245,
+    "eligible_python": 13778,
+    "eligible_rust": 13778,
+    "frames_python": 17509,
+    "frames_rust": 17509,
+    "pass": true,
+    "python_events_sha256": "97d516c4c7437f5b3debe0b0229f8da2ff9fb626b130f995811946c4c98f1e29",
+    "python_only": [],
+    "python_only_count": 0,
+    "raw_sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
+    "registry_sha256": "ce814c84d5aa6a3bc5205ee1cafc533a30accd315d0f72c9ccc9a51ea8aeb70f",
+    "rust_events_sha256": "97d516c4c7437f5b3debe0b0229f8da2ff9fb626b130f995811946c4c98f1e29",
+    "rust_only": [],
+    "rust_only_count": 0,
+    "txs_python": 82818,
+    "txs_rust": 82818,
+    "unique_python": 13778,
+    "unique_rust": 13778
+  },
+  "real_first_matching_frame_sample": {
+    "frame_index": 0,
+    "matches": [
+      [
+        "0x081c12d43edcc9d75613a3fe68afaec608e5e521e15c8fd1dc699f20e22ae2b2",
+        "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+        "0x0a2b8f36",
+        84461901
+      ]
+    ],
+    "all_present_in_rust": true
+  },
+  "candidate_only_replay": true,
+  "frozen_manifest_check": {
+    "checked": 25,
+    "failures": [
+      {
+        "file": "tests/test_r040_sidecar_provider.py",
+        "expected": "c64437945b803238934a4cb064b10b792bca693232771c0fa7bfe8c393cdb39c",
+        "actual": "984fe6bc3d55a90e0f9549dc5ec32b0747df86d823d65436972b9da0275056bb"
+      }
+    ]
+  },
+  "manifest_note": "\u5148\u524d\u6d3b\u52a8\u6811\u6838\u9a8c\u78b0\u4e0a\u8fd4\u4fee\u5199\u5165\uff1b\u73b0\u6e90\u7801\u6309\u51bb\u7ed3commit\u53d6\u503c\u3002\u4ecd\u6709\u53d8\u5316\u7684\u7f16\u8bd1binary\u8def\u5f84\u662f\u53ef\u53d8\u6784\u5efa\u4ea7\u7269\uff0c\u4e0d\u80fd\u66ff\u4ee3\u65e7binarySHA\u5b9e\u7269\u4fdd\u5b58\u3002",
+  "rlp_diff_whitespace_only": false
+}
