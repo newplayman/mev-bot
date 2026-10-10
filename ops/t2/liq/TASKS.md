@@ -196,3 +196,5 @@ R024替代停用：本会话未派R024，当前agent列表无R024，根runner/co
 | R033-PRESIGN | gpt-6-luna medium | 一级明确资金热路径20min | liq/r033-presign | 已派 | /root/r033_presign；实际2026-10-10 01:01:06Z，约01:20Z截止；触发前预估预签/60s刷新/零热RPC签名fake反例，diff待审 |
 
 2026-10-10 01:09:06Z R033 b854a1b8首次验收：父2PASS但0send UNKNOWN反例FAIL；同执行器原预算一次返修至01:20Z，TTL<=60/nearfee维护/失败stdout；未合未真钱。
+
+2026-10-10 01:12:57Z R033 ba38ecdc返修：作者52PASS/父B4与nearcap2PASS，freezeclean已核；完整增量/待合依赖diff+实际R028冒烟模板SHA已归档，一级审待决，未合未真钱。

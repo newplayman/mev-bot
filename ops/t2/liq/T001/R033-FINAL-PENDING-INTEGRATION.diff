@@ -1,0 +1,3107 @@
+diff --git a/scripts/liq_wsnet/r028_feed_provider.py b/scripts/liq_wsnet/r028_feed_provider.py
+new file mode 100644
+index 00000000..c3d6636b
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_feed_provider.py
+@@ -0,0 +1,218 @@
++"""Same-process Nitro feed -> signed transaction -> trusted calldata trigger path."""
++from __future__ import annotations
++
++import hashlib
++import socket
++import time
++from collections import deque
++from pathlib import Path
++
++from tools import feed_recorder
++from tools import r029_offline_decoder as decoder
++
++DEFAULT_FEED_LOCK = feed_recorder.DEFAULT_LOCK_FILE
++
++
++def _rlp(data: bytes):
++    """Decode one canonical RLP item and reject trailing or truncated bytes."""
++    def item(pos):
++        if pos >= len(data):
++            raise ValueError("truncated RLP")
++        b = data[pos]
++        if b < 0x80:
++            return bytes([b]), pos + 1
++        if b <= 0xB7:
++            n = b - 0x80
++            end = pos + 1 + n
++            if end > len(data) or (n == 1 and data[pos + 1] < 0x80):
++                raise ValueError("noncanonical RLP string")
++            return data[pos + 1:end], end
++        if b <= 0xBF:
++            ll = b - 0xB7
++            if pos + 1 + ll > len(data): raise ValueError("truncated RLP length")
++            n = int.from_bytes(data[pos + 1:pos + 1 + ll], "big")
++            if n < 56: raise ValueError("noncanonical RLP length")
++            start, end = pos + 1 + ll, pos + 1 + ll + n
++            if end > len(data): raise ValueError("truncated RLP string")
++            return data[start:end], end
++        if b <= 0xF7:
++            n = b - 0xC0
++            start, end = pos + 1, pos + 1 + n
++        else:
++            ll = b - 0xF7
++            if pos + 1 + ll > len(data): raise ValueError("truncated RLP length")
++            n = int.from_bytes(data[pos + 1:pos + 1 + ll], "big")
++            if n < 56: raise ValueError("noncanonical RLP length")
++            start, end = pos + 1 + ll, pos + 1 + ll + n
++        if end > len(data): raise ValueError("truncated RLP list")
++        values, cur = [], start
++        while cur < end:
++            value, cur = item(cur)
++            values.append(value)
++        if cur != end: raise ValueError("invalid RLP list boundary")
++        return values, end
++    result, end = item(0)
++    if end != len(data): raise ValueError("trailing RLP data")
++    return result
++
++
++def signed_tx_fields(raw: bytes) -> tuple[str, str, str]:
++    """Return (to, calldata, type) for signed legacy/type-1/type-2 tx bytes."""
++    if raw and raw[0] in (1, 2):
++        tx_type = raw[0]
++        fields = _rlp(raw[1:])
++        expected = 11 if tx_type == 1 else 12
++        to_index, data_index = ((4, 6) if tx_type == 1 else (5, 7))
++    else:
++        tx_type, fields, expected, to_index, data_index = 0, _rlp(raw), 9, 3, 5
++    if not isinstance(fields, list) or len(fields) != expected:
++        raise ValueError("signed transaction field count mismatch")
++    to_bytes, calldata = fields[to_index], fields[data_index]
++    if not isinstance(to_bytes, bytes) or len(to_bytes) != 20 or not isinstance(calldata, bytes):
++        raise ValueError("contract destination/calldata missing")
++    return "0x" + to_bytes.hex(), "0x" + calldata.hex(), str(tx_type)
++
++
++class NitroFeedProvider:
++    """TriggerSource that receives, decodes and matches inside the runner process."""
++    def __init__(self, target_pool: str, trusted_router_selectors: dict,
++                 client=None, frame_decoder=decoder.decode_single_frame, lock_path=None):
++        self.target_pool = target_pool.lower()
++        self.registry = {str(k).lower(): {str(s).lower() for s in v}
++                         for k, v in trusted_router_selectors.items()}
++        self._injected_client = client is not None
++        self.client = client or feed_recorder.FeedWebSocketClient()
++        self.frame_decoder = frame_decoder
++        self.frame_index = 0
++        self.reconnect_count = 0
++        self.connected_at = None
++        self.last_event = None
++        self.lock_fd = None
++        self.seen_tx_hashes = set()
++        self.lock_path = Path(lock_path or DEFAULT_FEED_LOCK)
++        self.pending_events = deque()
++
++    def connect(self, timeout=15.0):
++        if self.lock_fd is None:
++            self.lock_fd = feed_recorder.acquire_feed_lock(self.lock_path)
++        try:
++            clean, _reason = feed_recorder.check_existing_feed_connections()
++            if not clean:
++                raise ConnectionError("existing feed connection/process detected; no new connection")
++            for attempt in range(4):
++                try:
++                    headers = self.client.connect(timeout=timeout)
++                    if "101" not in str(headers.get(":status", "101")):
++                        raise ConnectionError("feed websocket upgrade failed")
++                    self.connected_at = time.monotonic()
++                    return headers
++                except feed_recorder.FeedHttp4xxError:
++                    raise
++                except Exception:
++                    try:
++                        self.client.close()
++                    except Exception:
++                        pass
++                    if self._injected_client or attempt == 3:
++                        raise
++                    time.sleep(60)
++                    self.client = feed_recorder.FeedWebSocketClient()
++            raise ConnectionError("feed reconnect attempts exhausted")
++        except Exception:
++            self.close()
++            raise
++
++    def next_event(self, deadline: float):
++        if self.pending_events:
++            return self.pending_events.popleft()
++        while time.monotonic() < deadline:
++            if self.client.sock is not None:
++                self.client.sock.settimeout(max(0.001, deadline - time.monotonic()))
++            try:
++                frame = self.client.read_frame()
++            except socket.timeout:
++                return None
++            except feed_recorder.FeedHttp4xxError:
++                raise
++            except Exception:
++                if not self._reconnect():
++                    raise
++                continue
++            recv_ns = getattr(self.client, "last_recv_monotonic_ns", 0) or time.monotonic_ns()
++            if frame is None:
++                if self._reconnect():
++                    continue
++                return None
++            opcode, payload = frame
++            if opcode in (8, 9, 10):
++                continue
++            self.frame_index += 1
++            decoded = self.frame_decoder(payload, self.frame_index)
++            if decoded.decode_status != "SUCCESS":
++                continue
++            decode_ns = time.monotonic_ns()
++            frame_events = []
++            for message in decoded.messages:
++                for tx in message.txs:
++                    try:
++                        to, calldata, tx_type = signed_tx_fields(tx.raw_bytes)
++                    except (TypeError, ValueError):
++                        continue
++                    selector = calldata[:10].lower() if len(calldata) >= 10 else "0x"
++                    allowed = self.registry.get(to, set())
++                    if selector not in allowed or self.target_pool[2:] not in calldata[2:].lower():
++                        continue
++                    if tx.tx_hash.lower() in self.seen_tx_hashes:
++                        continue
++                    self.seen_tx_hashes.add(tx.tx_hash.lower())
++                    calldata_bytes = bytes.fromhex(calldata[2:])
++                    match_ns = time.monotonic_ns()
++                    event = {"seq": message.sequence_number, "recv_monotonic_ns": recv_ns,
++                            "tx_hash": tx.tx_hash, "pool_address": self.target_pool,
++                            "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++                            "match_method": "calldata_verified", "router_address": to,
++                            "selector": selector, "calldata": calldata,
++                            "evidence_sha256": hashlib.sha256(calldata_bytes).hexdigest(),
++                            "tx_type": tx_type, "decode_monotonic_ns": decode_ns,
++                            "match_monotonic_ns": match_ns,
++                            "recv_to_decode_ns": decode_ns - recv_ns,
++                            "decode_to_match_ns": match_ns - decode_ns}
++                    frame_events.append(event)
++            if frame_events:
++                self.pending_events.extend(frame_events[1:])
++                self.last_event = frame_events[0]
++                return frame_events[0]
++        return None
++
++    def _reconnect(self) -> bool:
++        if self._injected_client or self.reconnect_count >= 3:
++            return False
++        try:
++            self.client.close()
++            clean, _reason = feed_recorder.check_existing_feed_connections()
++            if not clean:
++                raise ConnectionError("existing feed connection/process detected; reconnect stopped")
++            self.reconnect_count += 1
++            time.sleep(60)
++            self.client = feed_recorder.FeedWebSocketClient()
++            self.client.connect()
++            return True
++        except Exception:
++            self.close()
++            raise
++
++    def close(self):
++        try:
++            self.client.close()
++        finally:
++            if self.lock_fd is not None:
++                feed_recorder.release_feed_lock(self.lock_fd, self.lock_path)
++                self.lock_fd = None
++
++
++def build_feed_runner(config, target_pool, adapter, journal, *, client=None, lock_path=None, **runner_options):
++    """Production construction path shared by main and fake end-to-end coverage."""
++    from scripts.liq_wsnet.r028_trigger_runner import R028TriggerRunner
++    provider = NitroFeedProvider(target_pool, config.get("trusted_router_selectors", {}),
++                                 client=client, lock_path=lock_path)
++    return R028TriggerRunner(config, target_pool, adapter, provider, journal, **runner_options), provider
+diff --git a/scripts/liq_wsnet/r028_funds_path.py b/scripts/liq_wsnet/r028_funds_path.py
+new file mode 100644
+index 00000000..3ec2de31
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_funds_path.py
+@@ -0,0 +1,419 @@
++#!/usr/bin/env python3
++"""R028 offline-only funds-path prototype. No key loading or network transport."""
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++import re
++import fcntl
++import gzip
++from dataclasses import dataclass
++from datetime import datetime, timezone
++from decimal import Decimal
++from pathlib import Path
++from typing import Iterable
++
++SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
++SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
++
++
++class GateError(RuntimeError):
++    pass
++
++
++def choose_target_pool(evidence: Iterable[dict]) -> dict:
++    """Choose only among evidence rows with authentic count/address/topic provenance."""
++    valid = []
++    for row in evidence:
++        address = row.get("pool_address", "")
++        if (isinstance(address, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", address)
++                and row.get("pair") == "WETH/USDG" and row.get("swap_topic", "").lower() == SWAP_TOPIC
++                and type(row.get("swap_count")) is int and row["swap_count"] > 0
++                and type(row.get("sample_topic_count")) is int and row["sample_topic_count"] > 0
++                and row.get("source_sha256") and row.get("sample_sha256") and row.get("source_path")):
++            valid.append(row)
++    if not valid:
++        raise GateError("pool target UNKNOWN: no address/topic/count evidence")
++    return max(valid, key=lambda row: row["swap_count"])
++
++
++def build_pool_evidence(report_path: Path, topic_registry_path: Path, sample_capture_path: Path) -> list[dict]:
++    report_path, topic_registry_path, sample_capture_path = map(Path, (report_path, topic_registry_path, sample_capture_path))
++    report_raw = report_path.read_bytes()
++    topic_raw = topic_registry_path.read_bytes()
++    sample_raw = sample_capture_path.read_bytes()
++    report = json.loads(report_raw)
++    if report.get("lp_top20_fees_and_lvr", {}).get("status") != "COMPUTED_FROM_AUTHENTIC_LOGS":
++        raise GateError("pool frequency report lacks authentic-log status")
++    if SWAP_TOPIC.encode() not in topic_raw.lower():
++        raise GateError("Swap topic absent from registry source")
++    pools = report["lp_top20_fees_and_lvr"].get("ranked_top20_pools", [])
++    allowed = {str(row.get("pool_address", "")).lower(): row for row in pools
++               if row.get("pair") == "WETH/USDG" and type(row.get("swap_count")) is int}
++    topic_hits = {}
++    for line in sample_raw.splitlines():
++        if not line:
++            continue
++        frame = json.loads(line)
++        payload = frame.get("payload_json") or {}
++        result = payload.get("result") if isinstance(payload, dict) else None
++        if not isinstance(result, list):
++            continue
++        for log in result:
++            if (isinstance(log, dict) and isinstance(log.get("topics"), list) and log["topics"]
++                    and str(log["topics"][0]).lower() == SWAP_TOPIC):
++                address = str(log.get("address", "")).lower()
++                topic_hits[address] = topic_hits.get(address, 0) + 1
++    return [{"pool_address": address, "pair": "WETH/USDG", "swap_count": row["swap_count"],
++             "swap_topic": SWAP_TOPIC, "sample_topic_count": topic_hits.get(address, 0),
++             "source_path": str(report_path), "source_sha256": hashlib.sha256(report_raw).hexdigest(),
++             "topic_source_path": str(topic_registry_path),
++             "topic_source_sha256": hashlib.sha256(topic_raw).hexdigest(),
++             "sample_path": str(sample_capture_path), "sample_sha256": hashlib.sha256(sample_raw).hexdigest()}
++            for address, row in allowed.items() if topic_hits.get(address, 0) > 0]
++
++
++def build_stage2_router_config(feed_raw_path: Path, pool_evidence: list[dict], template_path: Path,
++                               config_out: Path, evidence_out: Path) -> dict:
++    """Derive only observed router/selector/pool byte matches from local R029 feed frames."""
++    from scripts.liq_wsnet.r028_feed_provider import signed_tx_fields
++    from tools.r029_offline_decoder import stream_length_prefixed_frames, decode_single_frame
++
++    feed_raw_path, template_path = Path(feed_raw_path), Path(template_path)
++    digest = hashlib.sha256()
++    with feed_raw_path.open("rb") as raw_file:
++        for chunk in iter(lambda: raw_file.read(1024 * 1024), b""):
++            digest.update(chunk)
++    raw_sha = digest.hexdigest()
++    template = json.loads(template_path.read_text(encoding="utf-8"))
++    trusted_pools = {str(row["pool_address"]).lower(): row for row in pool_evidence
++                     if row.get("pair") == "WETH/USDG" and row.get("swap_topic", "").lower() == SWAP_TOPIC
++                     and int(row.get("sample_topic_count", 0)) > 0}
++    counts: dict[tuple[str, str, str], dict] = {}
++    seen_hashes = set()
++    with gzip.open(feed_raw_path, "rb") as stream:
++        for frame_index, frame in stream_length_prefixed_frames(stream):
++            decoded = decode_single_frame(frame, frame_index)
++            if decoded.decode_status != "SUCCESS":
++                continue
++            for message in decoded.messages:
++                for tx in message.txs:
++                    if tx.tx_hash in seen_hashes:
++                        continue
++                    seen_hashes.add(tx.tx_hash)
++                    try:
++                        to, calldata, _ = signed_tx_fields(tx.raw_bytes)
++                    except (TypeError, ValueError):
++                        continue
++                    selector = calldata[:10].lower()
++                    if not re.fullmatch(r"0x[0-9a-f]{8}", selector):
++                        continue
++                    for pool, basis in trusted_pools.items():
++                        if pool[2:] not in calldata[2:].lower():
++                            continue
++                        key = (pool, to.lower(), selector)
++                        row = counts.setdefault(key, {"unique_tx_count": 0, "tx_hashes": [], "sequences": []})
++                        row["unique_tx_count"] += 1
++                        if len(row["tx_hashes"]) < 5:
++                            row["tx_hashes"].append(tx.tx_hash)
++                            row["sequences"].append(message.sequence_number)
++    ranked = []
++    for (pool, router, selector), samples in counts.items():
++        ranked.append({"pool_address": pool, "router_address": router, "selector": selector,
++                       "unique_tx_count": samples["unique_tx_count"],
++                       "sample_tx_hashes": samples["tx_hashes"][:5],
++                       "sample_sequences": samples["sequences"][:5],
++                       "pool_registry_basis": trusted_pools[pool]})
++    ranked.sort(key=lambda row: (-row["unique_tx_count"], row["pool_address"], row["router_address"], row["selector"]))
++    status = "PASS" if ranked and ranked[0]["unique_tx_count"] >= 5 else "UNKNOWN"
++    report = {"status": status, "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
++              "claim": "feed calldata sampling proxy; not proof of successful swap or complete pool flow",
++              "deviation": "calldata pool-byte match misses V2/V3 router calls that omit the pool address",
++              "feed_raw_path": str(feed_raw_path), "feed_raw_sha256": raw_sha,
++              "template_path": str(template_path), "template_sha256": hashlib.sha256(template_path.read_bytes()).hexdigest(),
++              "minimum_unique_tx_required": 5, "unique_feed_tx_count": len(seen_hashes), "candidate_count": len(ranked),
++              "top_candidates": ranked[:20]}
++    report["candidates"] = [{**row, "router_match_count": sum(
++        item["unique_tx_count"] for item in ranked if item["pool_address"] == row["pool_address"])}
++        for row in pool_evidence]
++    if status == "PASS":
++        selected = ranked[0]
++        report["target_pool"] = selected["pool_address"]
++        report["trusted_router_selectors"] = {selected["router_address"]: [selected["selector"]]}
++    Path(evidence_out).parent.mkdir(parents=True, exist_ok=True)
++    Path(evidence_out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
++    if status != "PASS":
++        raise GateError("router-selector/pool statistics UNKNOWN; config not written")
++    config = dict(template)
++    config["target_pool"] = selected["pool_address"]
++    config["trusted_router_selectors"] = report["trusted_router_selectors"]
++    config["target_pool_evidence_path"] = str(Path(evidence_out))
++    config["target_pool_evidence_sha256"] = hashlib.sha256(Path(evidence_out).read_bytes()).hexdigest()
++    Path(config_out).parent.mkdir(parents=True, exist_ok=True)
++    Path(config_out).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
++    return report
++
++
++@dataclass(frozen=True)
++class SeqBlockEvidence:
++    seq: int
++    block: int
++    source: str
++    tx_hash: str | None = None
++
++
++class SeqBlockMapper:
++    """Use only observed exact pairs; never assume one feed sequence per block."""
++    def __init__(self, pairs: Iterable[SeqBlockEvidence]):
++        self.pairs = {p.seq: p for p in pairs}
++        self.block_to_seqs: dict[int, list[int]] = {}
++        for p in self.pairs.values():
++            self.block_to_seqs.setdefault(p.block, []).append(p.seq)
++
++    def map(self, seq: int) -> int:
++        if seq not in self.pairs:
++            raise GateError("sequence-to-block mapping UNKNOWN")
++        return self.pairs[seq].block
++
++
++def recv_to_send_ns(recv_ns: int, decision_ns: int, sign_ns: int, send_ns: int) -> dict:
++    if not (recv_ns <= decision_ns <= sign_ns <= send_ns):
++        raise GateError("monotonic timing order invalid")
++    return {"recv_to_decision_ns": decision_ns - recv_ns,
++            "decision_to_sign_ns": sign_ns - decision_ns,
++            "sign_to_send_ns": send_ns - sign_ns,
++            "recv_to_send_ns": send_ns - recv_ns}
++
++
++def plan_routes(*, eira_warm: bool, blockrazor_warm: bool, br_last_send_ns: int | None,
++                now_ns: int, route_budget_ok: bool) -> tuple[str, ...]:
++    if not route_budget_ok:
++        raise GateError("budget or cumulative ledger UNKNOWN/over limit")
++    if not eira_warm:
++        raise GateError("EIRA socket is not warm")
++    if not blockrazor_warm:
++        raise GateError("BlockRazor socket is not warm")
++    if br_last_send_ns is not None and now_ns - br_last_send_ns < 6_000_000_000:
++        return ("eira_az3",)
++    return ("eira_az3", "blockrazor_us")
++
++
++class AppendOnlyJournal:
++    """Durable audit facts only; does not accept signed bytes or credentials."""
++    ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
++               "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
++               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT"}
++
++    def __init__(self, path: Path, run_id: str):
++        if not SAFE_ID.fullmatch(run_id):
++            raise GateError("unsafe run id")
++        self.path, self.run_id = Path(path), run_id
++        self.path.parent.mkdir(parents=True, exist_ok=True)
++        flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
++        try:
++            self.fd = os.open(self.path, flags, 0o600)
++            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            self._validate_existing()
++        except GateError:
++            if getattr(self, "fd", None) is not None:
++                os.close(self.fd)
++                self.fd = None
++            raise
++        except Exception:
++            if getattr(self, "fd", None) is not None:
++                os.close(self.fd)
++                self.fd = None
++            raise GateError("journal cannot be opened exclusively and safely") from None
++        os.fsync(self.fd)
++        dfd = os.open(self.path.parent, os.O_RDONLY)
++        try:
++            os.fsync(dfd)
++        finally:
++            os.close(dfd)
++
++    def _validate_existing(self):
++        unresolved = set()
++        try:
++            os.lseek(self.fd, 0, os.SEEK_SET)
++            data = bytearray()
++            while True:
++                chunk = os.read(self.fd, 1024 * 1024)
++                if not chunk:
++                    break
++                data.extend(chunk)
++            records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
++            for row in records:
++                key = (row["run_id"], row["nonce"])
++                if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED"}:
++                    unresolved.discard(key)
++                elif row["status"] in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                                        "CANONICAL_WINNER", "RECEIPT"}:
++                    unresolved.add(key)
++        except Exception:
++            raise GateError("journal malformed; manual reconciliation required") from None
++        finally:
++            os.lseek(self.fd, 0, os.SEEK_END)
++        if unresolved:
++            raise GateError("journal has unresolved nonce/reservation; manual reconciliation required")
++
++    def append(self, status: str, *, nonce: int, route: str = "*", tx_hash: str = "",
++               spend_usd: str = "0", errorclass: str = "", **fields):
++        if status not in self.ALLOWED:
++            raise GateError("journal status not allowed")
++        if any(k.lower() in {"raw", "raw_tx", "signature", "private_key", "token", "authorization"}
++               for k in fields):
++            raise GateError("sensitive journal field rejected")
++        now = datetime.now(timezone.utc)
++        row = {"run_id": self.run_id, "task_run_id": self.run_id, "status": status, "nonce": nonce,
++               "route": route, "tx_hash": tx_hash, "spend_usd": str(spend_usd), "errorclass": errorclass,
++               "timestamp_utc": now.isoformat(), "utc_date": now.date().isoformat(), **fields}
++        try:
++            payload = (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode()
++            view = memoryview(payload)
++            while view:
++                view = view[os.write(self.fd, view):]
++            os.fsync(self.fd)
++        except Exception:
++            raise GateError("journal durable flush failed; fail closed") from None
++
++    def close(self):
++        if self.fd is not None:
++            fcntl.flock(self.fd, fcntl.LOCK_UN)
++            os.close(self.fd)
++            self.fd = None
++
++
++def campaign_budget(prior_settled: Decimal, prior_unknown_reserve: Decimal,
++                    today_spend: Decimal, new_reserve: Decimal) -> None:
++    if min(prior_settled, prior_unknown_reserve, today_spend, new_reserve) < 0:
++        raise GateError("invalid budget ledger")
++    if prior_unknown_reserve > 0:
++        raise GateError("prior UNKNOWN reservation requires manual reconciliation")
++    if today_spend + new_reserve > Decimal("1"):
++        raise GateError("daily gas budget exceeds USD 1")
++    if prior_settled + today_spend + new_reserve > Decimal("3"):
++        raise GateError("cumulative budget through 2026-10-16 exceeds USD 3")
++
++
++class PairLedgerMachine:
++    """Offline reducer for mocked route outcomes; intentionally has no signer/transport."""
++    def __init__(self, journal: AppendOnlyJournal):
++        self.journal = journal
++
++    def apply_mock_outcomes(self, nonce: int, route_hashes: dict[str, str], outcomes: dict[str, str],
++                            spend_usd: str = "0") -> str:
++        routes = tuple(route_hashes)
++        if not routes or set(routes) != set(outcomes):
++            raise GateError("mock outcome routes and hashes must match")
++        if any(not re.fullmatch(r"0x[0-9a-fA-F]{64}", h) for h in route_hashes.values()):
++            raise GateError("transaction hash schema invalid")
++        if len(set(route_hashes.values())) != 1:
++            raise GateError("paired routes must share one signed transaction hash")
++        tx_hash = next(iter(route_hashes.values()))
++        # This durable marker models the mandatory flush before any route send.
++        self.journal.append("PENDING", nonce=nonce, route="*", tx_hash=tx_hash,
++                            worst_reserve_usd=str(spend_usd))
++        for route in routes:
++            outcome = outcomes[route]
++            if outcome not in {"ACK", "UNKNOWN", "CANONICAL", "LOSS_ACK"}:
++                raise GateError("mock route outcome schema invalid")
++            self.journal.append("ROUTE_RESULT", nonce=nonce, route=route, tx_hash=tx_hash,
++                                result=outcome, spend_usd=spend_usd if outcome == "CANONICAL" else "0",
++                                errorclass="timeout" if outcome == "UNKNOWN" else "")
++        canonical = [route for route, value in outcomes.items() if value == "CANONICAL"]
++        if len(canonical) > 1:
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="multiple_canonical_receipts")
++            return "UNKNOWN"
++        if any(value == "UNKNOWN" for value in outcomes.values()):
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="route_outcome_unknown")
++            if canonical:
++                self.journal.append("CANONICAL_WINNER", nonce=nonce, route=canonical[0], tx_hash=tx_hash)
++            return "UNKNOWN"
++        if len(canonical) != 1:
++            self.journal.append("UNKNOWN", nonce=nonce, route="*", tx_hash=tx_hash,
++                                errorclass="canonical_winner_missing")
++            return "UNKNOWN"
++        self.journal.append("CANONICAL_WINNER", nonce=nonce, route=canonical[0], tx_hash=tx_hash)
++        self.journal.append("SETTLED", nonce=nonce, route="*", tx_hash=tx_hash, spend_usd=spend_usd)
++        return "SETTLED"
++
++
++def next_nonce_after(nonce: int, pair_status: str) -> int:
++    if pair_status != "SETTLED":
++        raise GateError("unsettled nonce cannot advance")
++    return nonce + 1
++
++
++def qualify_competitor(trigger_seq: int, observed: list[dict]) -> dict:
++    later = [x for x in observed if type(x.get("seq")) is int and x["seq"] > trigger_seq
++             and x.get("pool_touch") is True]
++    if not later:
++        raise GateError("same-pool competitor missing; outcome UNKNOWN")
++    first = min(later, key=lambda x: x["seq"])
++    return {"competitor_seq": first["seq"], "delta_seq": first["seq"] - trigger_seq,
++            "causal_claim": "proxy_only"}
++
++
++def sequence_for_transaction(tx_hash: str, feed_records: Iterable[dict]) -> int:
++    matches = set()
++    for row in feed_records:
++        for tx in row.get("transactions") or []:
++            if str(tx.get("tx_hash", "")).lower() == tx_hash.lower():
++                seq = row.get("sequence")
++                if type(seq) is int and seq > 0:
++                    matches.add(seq)
++    if len(matches) != 1:
++        raise GateError("transaction-to-feed-sequence mapping UNKNOWN or ambiguous")
++    return next(iter(matches))
++
++
++def trigger_from_swap_log(log: dict, pool_address: str, feed_records: Iterable[dict]) -> dict:
++    tx_hash = str(log.get("transactionHash", "")).lower()
++    topics = log.get("topics")
++    if (str(log.get("address", "")).lower() != pool_address.lower()
++            or not isinstance(topics, list) or not topics
++            or str(topics[0]).lower() != SWAP_TOPIC
++            or not re.fullmatch(r"0x[0-9a-f]{64}", tx_hash)):
++        raise GateError("trigger swap log lacks pool/address/topic/hash evidence")
++    return {"trigger_seq": sequence_for_transaction(tx_hash, feed_records), "trigger_tx_hash": tx_hash,
++            "pool_address": pool_address.lower(), "topic0": SWAP_TOPIC,
++            "claim": "pool_swap_trigger_proxy"}
++
++
++def block_position(block: dict, tx_hash: str) -> dict:
++    txs = block.get("transactions")
++    if not isinstance(txs, list):
++        raise GateError("block transactions unavailable")
++    matches = [(idx, tx) for idx, tx in enumerate(txs)
++               if isinstance(tx, dict) and str(tx.get("hash", "")).lower() == tx_hash.lower()]
++    if len(matches) != 1:
++        raise GateError("transaction block position missing or ambiguous")
++    idx, tx = matches[0]
++    tx_index = tx.get("transactionIndex")
++    try:
++        canonical_index = int(tx_index, 16) if isinstance(tx_index, str) else int(tx_index)
++    except (TypeError, ValueError):
++        raise GateError("transactionIndex unavailable") from None
++    if canonical_index != idx:
++        raise GateError("transactionIndex disagrees with block ordering")
++    return {"block_number": int(block["number"], 16), "block_hash": block["hash"].lower(),
++            "transaction_index": canonical_index}
++
++
++def sequence_delta(trigger_seq: int, our_seq: int) -> int:
++    if min(trigger_seq, our_seq) <= 0:
++        raise GateError("sequence delta requires positive observed values")
++    return our_seq - trigger_seq
++
++
++def main() -> int:
++    print(json.dumps({"mode": "offline_prototype", "network": False, "key_read": False,
++                      "signing": False, "broadcast": False, "pool_target": "requires evidence"}))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/liq_wsnet/r028_phase2.py b/scripts/liq_wsnet/r028_phase2.py
+new file mode 100644
+index 00000000..10de6811
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_phase2.py
+@@ -0,0 +1,293 @@
++#!/usr/bin/env python3
++"""R028 gated single-feed/RPC capture launcher. Live capture is opt-in and fail-closed."""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import os
++import re
++import shutil
++import socket
++import subprocess
++import sys
++import time
++from datetime import datetime, timezone
++from pathlib import Path
++
++from tools import feed_recorder
++
++FEED_HOST = "feed.mainnet.chain.robinhood.com"
++LOCK_PATH = feed_recorder.DEFAULT_LOCK_FILE
++ROOT = Path(__file__).resolve().parents[2]
++
++
++def contains_feed_4xx(text: str) -> bool:
++    return bool(re.search(r"\b(?:HTTP/1\.[01]\s+)?4\d\d\b|http_4xx=True", text))
++
++
++def tree_bytes(path: Path) -> int:
++    total = 0
++    for root, _, files in os.walk(path):
++        for name in files:
++            try:
++                total += (Path(root) / name).stat().st_size
++            except OSError:
++                pass
++    return total
++
++
++def connection_has_feed_peer(ss_output: str, ips: set[str]) -> bool:
++    for line in ss_output.splitlines():
++        fields = line.split()
++        if len(fields) >= 5:
++            peer = fields[4].rsplit(":", 1)[0].strip("[]")
++            if peer in ips:
++                return True
++    return False
++
++
++def hash_outputs(out_dir: Path) -> tuple[list[dict], int]:
++    rows, total = [], 0
++    for root, _, files in os.walk(out_dir):
++        for name in sorted(files):
++            path = Path(root) / name
++            if path.name == "capture-manifest.json":
++                continue
++            digest = hashlib.sha256()
++            size = 0
++            with path.open("rb") as f:
++                while chunk := f.read(1024 * 1024):
++                    size += len(chunk)
++                    digest.update(chunk)
++            rows.append({"path": str(path.relative_to(out_dir)), "bytes": size, "sha256": digest.hexdigest()})
++            total += size
++    return rows, total
++
++
++def acquire_phase2_feed_lock() -> int:
++    try:
++        return feed_recorder.acquire_feed_lock(LOCK_PATH)
++    except Exception:
++        raise RuntimeError("shared feed lock held; no capture started") from None
++
++
++def notify_feed_4xx(run_id: str) -> None:
++    notify = Path(os.environ.get(
++        "T2_NOTIFY", "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t2tools/bin/t2-notify"))
++    if not notify.is_file():
++        return
++    payload = json.dumps({"type": "alert", "cwd": str(ROOT),
++                          "msg": f"[ALERT] feed 4xx [ESCALATE] R028 stopped immediately; run_id={run_id}"})
++    subprocess.run([str(notify), payload], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
++
++
++def _read_gate(path: Path, role: str) -> dict:
++    try:
++        doc = json.loads(path.read_text(encoding="utf-8"))
++    except Exception:
++        raise RuntimeError(f"{role} manifest unreadable") from None
++    if not isinstance(doc, dict):
++        raise RuntimeError(f"{role} manifest malformed")
++    return doc
++
++
++def validate_gates(phase1: dict, r018: dict) -> None:
++    if phase1.get("status") != "PASS" or not re.fullmatch(r"[0-9a-f]{64}", str(phase1.get("accepted_sha256", ""))):
++        raise RuntimeError("phase1 acceptance missing; no capture started")
++    if (r018.get("status") != "EXITED" or r018.get("ten_min_pass") is not True
++            or type(r018.get("validation_duration_seconds")) not in (int, float)
++            or r018.get("validation_duration_seconds", 0) < 600
++            or r018.get("feed_processes") != 0
++            or r018.get("feed_connections") != 0 or r018.get("tests_status") != "PASS"
++            or not re.fullmatch(r"[0-9a-f]{64}", str(r018.get("accepted_sha256", "")))):
++        raise RuntimeError("R018 exit/SHA/tests/zero-connection gate missing; no capture started")
++    source_path = Path(str(r018.get("source_path", "")))
++    if not source_path.is_file():
++        raise RuntimeError("R018 source file missing; no capture started")
++    digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
++    if digest != r018.get("accepted_sha256"):
++        raise RuntimeError("R018 source SHA mismatch; no capture started")
++    test_path = Path(str(r018.get("tests_stdout_path", "")))
++    if not test_path.is_file():
++        raise RuntimeError("R018 test stdout missing; no capture started")
++    test_digest = hashlib.sha256(test_path.read_bytes()).hexdigest()
++    if (test_digest != r018.get("tests_stdout_sha256")
++            or not re.search(rb"\bpassed\b|\bOK\b", test_path.read_bytes(), re.IGNORECASE)):
++        raise RuntimeError("R018 test stdout SHA/result mismatch; no capture started")
++
++
++def assert_no_existing_feed_connection() -> None:
++    ips = {x[4][0] for x in socket.getaddrinfo(FEED_HOST, 443, type=socket.SOCK_STREAM)}
++    if not shutil.which("ss"):
++        raise RuntimeError("ss unavailable; cannot exclude existing feed connection")
++    result = subprocess.run(["ss", "-Htn", "state", "established"], check=False,
++                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
++    if result.returncode != 0:
++        raise RuntimeError("ss connection inventory failed")
++    if connection_has_feed_peer(result.stdout, ips):
++        raise RuntimeError("existing feed connection detected; no capture started")
++
++
++def run_capture(run_id: str, out_dir: Path) -> int:
++    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", run_id):
++        raise RuntimeError("run id must be UTC YYYYMMDDTHHMMSSZ")
++    if out_dir.exists():
++        raise RuntimeError("output directory exists; refusing overwrite")
++    out_dir.mkdir(parents=True, mode=0o700)
++    usage = shutil.disk_usage(out_dir.parent)
++    if usage.total and usage.used / usage.total >= 0.90:
++        raise RuntimeError("Ohio output filesystem at or above 90% used")
++    raw_dir = out_dir / "feed_raw"
++    summary = out_dir / "feed_summary.jsonl"
++    mapping = out_dir / "feed_mapping.json"
++    rpc_raw = out_dir / "rpc_raw"
++    rpc_raw.mkdir(mode=0o700)
++    feed_log = out_dir / "feed.stdout.log"
++    rpc_log = out_dir / "rpc.stdout.log"
++    feed_cmd = [sys.executable, str(ROOT / "tools" / "r028_feed_capture.py"),
++                "--raw-dir", str(raw_dir), "--summary-file", str(summary),
++                "--mapping-report", str(mapping), "--duration-seconds", "1800"]
++    rpc_cmd = [sys.executable, str(ROOT / "tools" / "onchain_research" / "r028_rpc_capture.py"),
++               "--main-file", "/home/ubuntu/rh/secrets.env",
++               "--shadow-file", "/home/ubuntu/rh/rh_shadow_secrets.env",
++               "--alchemy-file", "/home/ubuntu/rh/secrets/rpc_bench.env",
++               "--raw-dir", str(rpc_raw), "--duration-seconds", "1800"]
++    start = datetime.now(timezone.utc).isoformat()
++    with feed_log.open("x", encoding="utf-8") as ffeed, rpc_log.open("x", encoding="utf-8") as frpc:
++        rpc = subprocess.Popen(rpc_cmd, cwd=ROOT, stdout=frpc, stderr=subprocess.STDOUT,
++                               start_new_session=True)
++        feed = subprocess.Popen(feed_cmd, cwd=ROOT, stdout=ffeed, stderr=subprocess.STDOUT,
++                                start_new_session=True)
++        capture_deadline = time.monotonic() + 1800.0
++        feed_stop_sent = False
++        cap_hit = False
++        status4xx = False
++        while feed.poll() is None or rpc.poll() is None:
++            if time.monotonic() >= capture_deadline and feed.poll() is None and not feed_stop_sent:
++                os.killpg(feed.pid, 2)
++                feed_stop_sent = True
++            if tree_bytes(out_dir) > 450 * 1024 * 1024:
++                cap_hit = True
++                if feed.poll() is None:
++                    os.killpg(feed.pid, 2)
++                if rpc.poll() is None:
++                    os.killpg(rpc.pid, 15)
++                break
++            if feed.poll() is not None:
++                try:
++                    status4xx = contains_feed_4xx(feed_log.read_text(encoding="utf-8", errors="replace"))
++                except OSError:
++                    status4xx = False
++                if status4xx and rpc.poll() is None:
++                    os.killpg(rpc.pid, 15)
++            time.sleep(1.0)
++        feed_rc = feed.wait()
++    feed_text = feed_log.read_text(encoding="utf-8", errors="replace")
++    status4xx = status4xx or contains_feed_4xx(feed_text) or feed_rc == 2
++    if status4xx and rpc.poll() is None:
++        os.killpg(rpc.pid, 15)
++    rpc_rc = rpc.wait()
++    alignment_path = out_dir / "feed_rpc_alignment.json"
++    alignment_rc = 1
++    required_rpc = [rpc_raw / f"{source}.jsonl" for source in
++                    ("official", "chainstack_main", "chainstack_shadow", "alchemy")]
++    if summary.exists() and all(p.exists() for p in required_rpc):
++        alignment_cmd = [sys.executable, str(ROOT / "tools" / "r028_align_feed_rpc.py"),
++                         "--feed-summary", str(summary), "--rpc-raw-dir", str(rpc_raw),
++                         "--output", str(alignment_path)]
++        aligned = subprocess.run(alignment_cmd, cwd=ROOT, stdout=subprocess.PIPE,
++                                 stderr=subprocess.DEVNULL, text=True, check=False)
++        alignment_rc = aligned.returncode
++    file_manifest, total_bytes = hash_outputs(out_dir)
++    summary_doc = {"run_id": run_id, "started_utc": start, "ended_utc": datetime.now(timezone.utc).isoformat(),
++                   "feed_exit": feed_rc, "rpc_exit": rpc_rc,
++                   "feed_4xx_detected": status4xx,
++                   "uncompressed_output_bytes": tree_bytes(out_dir),
++                   "output_cap_bytes": 500 * 1024 * 1024,
++                   "output_cap_hit": cap_hit,
++                   "artifact_total_bytes_before_manifest": total_bytes,
++                   "artifact_files": file_manifest,
++                   "feed_summary_sha256": hashlib.sha256(summary.read_bytes()).hexdigest() if summary.exists() else None,
++                   "rpc_summary_sha256": hashlib.sha256((rpc_raw / "summary.json").read_bytes()).hexdigest()
++                       if (rpc_raw / "summary.json").exists() else None,
++                   "alignment_sha256": hashlib.sha256(alignment_path.read_bytes()).hexdigest()
++                       if alignment_path.exists() else None,
++                   "alignment_exit": alignment_rc,
++                   "capture_result": ("STOP_4XX" if status4xx else
++                                      "STOP_OUTPUT_CAP" if cap_hit else
++                                      "COLLECTED_REQUIRES_OFFLINE_RECONCILIATION")}
++    (out_dir / "capture-manifest.json").write_text(json.dumps(summary_doc, indent=2) + "\n", encoding="utf-8")
++    if status4xx:
++        notify_feed_4xx(run_id)
++    return 2 if status4xx or cap_hit else (0 if feed_rc == 0 and rpc_rc == 0 else 1)
++
++
++def main() -> int:
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--build-offline-config", action="store_true",
++                        help="derive router/selector and pool evidence from existing local R029 feedraw")
++    parser.add_argument("--stage2-feed-raw", type=Path)
++    parser.add_argument("--pool-report", type=Path)
++    parser.add_argument("--topic-registry", type=Path)
++    parser.add_argument("--pool-sample", type=Path)
++    parser.add_argument("--config-template", type=Path)
++    parser.add_argument("--config-output", type=Path)
++    parser.add_argument("--target-pool-evidence-output", type=Path)
++    parser.add_argument("--phase1-manifest", type=Path)
++    parser.add_argument("--r018-manifest", type=Path)
++    parser.add_argument("--run-id")
++    parser.add_argument("--out-dir", type=Path)
++    parser.add_argument("--start-capture", action="store_true")
++    args = parser.parse_args()
++    if args.build_offline_config:
++        required = (args.stage2_feed_raw, args.pool_report, args.topic_registry, args.pool_sample,
++                    args.config_template, args.config_output, args.target_pool_evidence_output)
++        if not all(required):
++            raise RuntimeError("offline config requires feedraw, pool/topic evidence, template, and output paths")
++        from scripts.liq_wsnet.r028_funds_path import build_pool_evidence, build_stage2_router_config
++        candidates = build_pool_evidence(args.pool_report, args.topic_registry, args.pool_sample)
++        report = build_stage2_router_config(args.stage2_feed_raw, candidates, args.config_template,
++                                            args.config_output, args.target_pool_evidence_output)
++        print(json.dumps({"status": report["status"], "target_pool": report.get("target_pool"),
++                          "candidate_count": report["candidate_count"],
++                          "feed_raw_sha256": report["feed_raw_sha256"],
++                          "evidence_path": str(args.target_pool_evidence_output),
++                          "config_path": str(args.config_output)}, separators=(",", ":")))
++        return 0 if report["status"] == "PASS" else 2
++    if not all((args.phase1_manifest, args.r018_manifest, args.run_id, args.out_dir)):
++        raise RuntimeError("capture mode requires phase1/R018 manifests, run id, and output directory")
++    if not args.start_capture:
++        print(json.dumps({"status": "READY_CHECK_ONLY", "network": False, "feed_connection": False,
++                          "requires": ["phase1 PASS manifest", "R018 exited + tests PASS + zero connections",
++                                       "explicit --start-capture", "shared Ohio feed lock"]}))
++        return 0
++    validate_gates(_read_gate(args.phase1_manifest, "phase1"), _read_gate(args.r018_manifest, "R018"))
++    out_dir = args.out_dir.resolve()
++    expected_parent = Path("/home/ubuntu/ohio_research/liq-r028-e2e").resolve()
++    if out_dir.parent != expected_parent or not out_dir.name.startswith("run-"):
++        raise RuntimeError("output path outside authorized task directory")
++    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
++    fd = None
++    try:
++        try:
++            fd = acquire_phase2_feed_lock()
++        except Exception:
++            raise RuntimeError("shared feed lock held; no capture started") from None
++        assert_no_existing_feed_connection()
++        print(json.dumps({"status": "GATES_PASS", "feed_lock": "held", "existing_feed_connections": 0}), flush=True)
++        if out_dir.name != f"run-{args.run_id}":
++            raise RuntimeError("output folder name must match run id")
++        return run_capture(args.run_id, out_dir)
++    finally:
++        if fd is not None:
++            feed_recorder.release_feed_lock(fd, LOCK_PATH)
++
++
++if __name__ == "__main__":
++    try:
++        raise SystemExit(main())
++    except Exception as exc:
++        # Deliberately report only a safe class, never exception contents (URLs may carry credentials).
++        print(json.dumps({"status": "STOP", "error_class": type(exc).__name__, "detail": "gate or capture failed closed"}), file=sys.stderr)
++        raise SystemExit(2)
+diff --git a/scripts/liq_wsnet/r028_trigger_runner.py b/scripts/liq_wsnet/r028_trigger_runner.py
+new file mode 100644
+index 00000000..7e3adbe3
+--- /dev/null
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -0,0 +1,867 @@
++#!/usr/bin/env python3
++"""Event-driven R028 runner. Safe by default; live transport is only explicit CLI mode."""
++from __future__ import annotations
++
++import argparse
++import concurrent.futures
++import hashlib
++import json
++import os
++import re
++import sys
++import time
++from dataclasses import dataclass
++from datetime import datetime, timezone
++from decimal import Decimal
++from pathlib import Path
++from typing import Protocol
++
++from scripts.liq_wsnet import r011_send_prepare as r011
++
++R028_EOA = "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A"
++R028_KEY_FILE = "/home/ubuntu/rh/secrets/probe_key"
++R028_ROUTES = ("eira_az3", "blockrazor_us")
++SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
++HASH_RE = re.compile(r"0x[0-9a-fA-F]{64}")
++
++
++class RunnerError(RuntimeError):
++    def __init__(self, message: str, *, outcome_unknown: bool = False):
++        super().__init__(message)
++        self.outcome_unknown = outcome_unknown
++
++
++@dataclass(frozen=True)
++class PoolTrigger:
++    seq: int | None
++    recv_monotonic_ns: int
++    tx_hash: str
++    pool_address: str
++    swap_topic: str
++    match_method: str
++    evidence_sha256: str
++    router_address: str = ""
++    selector: str = ""
++
++
++def validate_live_config(config: dict) -> dict:
++    """Apply the accepted R011C schema plus R028's narrower identity/route gates."""
++    if config.get("eoa", "").lower() != R028_EOA.lower():
++        raise RunnerError("R028 dedicated probe EOA mismatch")
++    if config.get("key_file") != R028_KEY_FILE:
++        raise RunnerError("R028 signer must use the single authorized key-file reference")
++    registry = config.get("trusted_router_selectors")
++    if not isinstance(registry, dict) or not registry or any(
++            not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(address))
++            or not isinstance(selectors, list) or not selectors
++            or any(not re.fullmatch(r"0x[0-9a-fA-F]{8}", str(selector)) for selector in selectors)
++            for address, selectors in registry.items()):
++        raise RunnerError("trusted router and swap-selector registry required")
++    if set(config.get("routes", {})) != set(r011.ROUTES):
++        raise RunnerError("R011C route schema must include EIRA, BlockRazor, and canonical-only reference")
++    for route_name in R028_ROUTES:
++        route = config["routes"][route_name]
++        if route.get("send_method") != "eth_sendRawTransaction" or not r011._contains_raw_tx(route.get("send_params")):
++            raise RunnerError(f"{route_name} raw-transaction adapter schema mismatch")
++    # R011C's validator is reused for all fee, quote, chain, route, and endpoint invariants.
++    # The small nonzero matchup tuple satisfies its shape check; R028 reserves by triggers below.
++    config["pair_counts"] = [1, 1, 1]
++    return r011.validate_live_config(config, acknowledged=True)
++
++
++def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=None) -> PoolTrigger:
++    try:
++        seq = value.get("seq")
++        recv_ns = value["recv_monotonic_ns"]
++        tx_hash = value["tx_hash"]
++        pool = value["pool_address"]
++        topic = value["swap_topic"]
++        method = value["match_method"]
++        evidence_sha = value["evidence_sha256"]
++        router = value.get("router_address", "")
++        selector = value.get("selector", "")
++        calldata = value.get("calldata", "")
++    except (KeyError, TypeError):
++        raise RunnerError("feed trigger schema incomplete; event UNKNOWN") from None
++    if ((seq is not None and (type(seq) is not int or seq <= 0)) or type(recv_ns) is not int or recv_ns <= 0
++            or not isinstance(tx_hash, str) or not HASH_RE.fullmatch(tx_hash)
++            or not isinstance(pool, str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", pool)
++            or pool.lower() != target_pool.lower() or str(topic).lower() != SWAP_TOPIC
++            or method != "calldata_verified"
++            or not re.fullmatch(r"[0-9a-fA-F]{64}", str(evidence_sha))):
++        raise RunnerError("feed trigger lacks verified target-pool identity; event UNKNOWN")
++    if trusted_router_selectors is not None:
++        allowed = trusted_router_selectors.get(str(router).lower(), ())
++        if (not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(router))
++                or not re.fullmatch(r"0x[0-9a-fA-F]{8,}", str(calldata))
++                or str(calldata)[:10].lower() != str(selector).lower()
++                or hashlib.sha256(bytes.fromhex(str(calldata)[2:])).hexdigest() != str(evidence_sha).lower()
++                or str(selector).lower() not in {x.lower() for x in allowed}):
++            raise RunnerError("trigger router/selector is not in trusted calldata registry")
++    return PoolTrigger(seq, recv_ns, tx_hash.lower(), pool.lower(), SWAP_TOPIC, method, evidence_sha.lower(),
++                       str(router).lower(), str(selector).lower())
++
++
++class TriggerSource(Protocol):
++    """next_event must block inside the process until data arrives or its deadline."""
++    def next_event(self, deadline: float) -> dict | None: ...
++
++
++class InProcessFeedSource:
++    """Blocking same-process feed reader with local monotonic receive timestamps."""
++    def __init__(self, feed_reader):
++        self.feed_reader = feed_reader
++
++    def next_event(self, deadline: float) -> dict | None:
++        message = self.feed_reader.recv_until(deadline)
++        if message is None:
++            return None
++        event = dict(message)
++        event["recv_monotonic_ns"] = time.monotonic_ns()
++        return event
++
++
++class Adapter(Protocol):
++    def preflight(self) -> dict: ...
++    def load_signer(self): ...
++    def sign(self, signer, nonce: int) -> tuple[bytes, str]: ...
++    def warm_status(self, route_name: str) -> dict: ...
++    def send(self, route_name: str, raw: bytes, expected_hash: str, nonce: int) -> dict: ...
++    def receipt(self, tx_hash: str, deadline: float): ...
++    def block(self, block_number: int, deadline: float): ...
++    def head(self, deadline: float): ...
++    def latest_nonce(self, deadline: float): ...
++    def estimate_gas(self, deadline: float) -> int: ...
++
++
++class R011CProductionAdapter:
++    """Real R011C HTTP/signing adapter; instantiated only after explicit live gates."""
++    def __init__(self, config: dict, transport=None):
++        self.config = config
++        self.transport = transport or r011.JsonRpcTransport(timeout=float(config["timeout_seconds"]))
++        self.route_by_name = config["routes"]
++        self.canonical = config["canonical_rpc"]
++        self.eoa = config["eoa"]
++        self.last_prepare = {}
++
++    def preflight(self) -> dict:
++        result = r011.run_preflight(self.config, self.transport)
++        latest = r011._strict_hex_int(self.transport.call(
++            self.canonical, "eth_getTransactionCount", [self.eoa, "latest"]), "latest nonce")
++        result["latest_nonce"] = latest
++        if result["nonce"] != latest or result["nonce"] != self.config["starting_nonce"]:
++            raise RunnerError("canonical latest/pending/configured nonce mismatch")
++        expected = {"eira_az3": "PASS", "blockrazor_us": "SKIPPED_SEND_ONLY", "rh_official": "PASS"}
++        for name, identity in expected.items():
++            route = result["routes"].get(name)
++            if not isinstance(route, dict) or route.get("identity") != identity or route.get("send_support") != "UNKNOWN":
++                raise RunnerError("route identity/warm preflight not PASS; send support remains UNKNOWN")
++        if result["key_opened"] is not False:
++            raise RunnerError("R011C preflight must not open signer key")
++        return result
++
++    def load_signer(self):
++        # This method is reachable only in explicit --live execution after checked preflight proof.
++        from eth_account import Account
++        key_text = r011.validate_key_text(Path(R028_KEY_FILE).read_text(encoding="utf-8"))
++        return Account.from_key(key_text)
++
++    def sign(self, signer, nonce: int) -> tuple[bytes, str]:
++        tx = {"chainId": r011.CHAIN_ID, "nonce": nonce, "to": self.eoa, "value": 0,
++              "data": "0x", "gas": int(self.config["gas_limit"]),
++              "maxFeePerGas": int(self.config["max_fee_gwei"] * Decimal(10**9)),
++              "maxPriorityFeePerGas": int(self.config["max_priority_fee_gwei"] * Decimal(10**9)),
++              "type": 2}
++        signed = signer.sign_transaction(tx)
++        raw = getattr(signed, "raw_transaction", getattr(signed, "rawTransaction", None))
++        raw = bytes(raw) if raw else b""
++        rpc_data = r011._rpc_data(raw)
++        tx_hash = "0x" + __import__("eth_utils").keccak(raw).hex()
++        if signer.address.lower() != self.eoa.lower():
++            raise RunnerError("signer EOA mismatch")
++        if not HASH_RE.fullmatch(tx_hash) or not rpc_data.startswith("0x"):
++            raise RunnerError("signed transaction encoding invalid")
++        return raw, tx_hash
++
++    def warm_status(self, route_name: str) -> dict:
++        route = self.route_by_name[route_name]
++        key = self.transport._endpoint_key(route["endpoint"])
++        connection = self.transport.connections.get(key)
++        state = self.transport.connection_state.get(key, {})
++        sock = getattr(connection, "sock", None) if connection is not None else None
++        identity = self.transport._socket_identity(sock)
++        alive = identity is not None
++        result = {"limiter_wait_seconds": 0.0, "socket_alive": alive,
++                  "connection_reused": bool(alive and identity == state.get("socket_identity")),
++                  "warm_seconds": max(0.0, time.monotonic() - state.get("warmed_at", time.monotonic()))}
++        self.last_prepare[route_name] = result
++        return result
++
++    def send(self, route_name: str, raw: bytes, expected_hash: str, nonce: int) -> dict:
++        route = self.route_by_name[route_name]
++        wait = self.transport.prepare_send(route)
++        meta = self.transport.metadata_on_current_thread()
++        if (wait > 0.005 or not meta.get("socket_alive") or not meta.get("connection_reused")
++                or meta.get("warm_seconds", 0.0) < 1.0):
++            raise RunnerError("persistent warm socket gate failed; do not reconnect/retry", outcome_unknown=True)
++        params = r011._fill_params(route["send_params"], r011._rpc_data(raw))
++        started_ns = time.monotonic_ns()
++        ack = self.transport.call(route, route["send_method"], params,
++                                  deadline=time.monotonic() + float(self.config["timeout_seconds"]))
++        ended_ns = time.monotonic_ns()
++        if not isinstance(ack, str) or ack.lower() != expected_hash.lower():
++            raise RunnerError("route ACK missing or mismatched; canonical outcome UNKNOWN", outcome_unknown=True)
++        return {"ack_hash": ack.lower(), "send_start_ns": started_ns,
++                "send_end_ns": ended_ns, "limiter_wait_seconds": wait,
++                "warm_socket": True, "nonce": nonce}
++
++    def receipt(self, tx_hash: str, deadline: float):
++        return r011._transport_call(self.transport, self.canonical,
++                                    "eth_getTransactionReceipt", [tx_hash], deadline)
++
++    def block(self, block_number: int, deadline: float):
++        return r011._transport_call(self.transport, self.canonical,
++                                    "eth_getBlockByNumber", [hex(block_number), True], deadline)
++
++    def head(self, deadline: float) -> int:
++        return r011._hex_int(r011._transport_call(self.transport, self.canonical,
++                                                  "eth_blockNumber", [], deadline))
++
++    def latest_nonce(self, deadline: float) -> int:
++        return r011._hex_int(r011._transport_call(
++            self.transport, self.canonical, "eth_getTransactionCount", [self.eoa, "latest"], deadline))
++
++    def estimate_gas(self, deadline: float) -> int:
++        tx = {"from": self.eoa, "to": self.eoa, "value": "0x0", "data": "0x"}
++        return r011._strict_hex_int(r011._transport_call(
++            self.transport, self.canonical, "eth_estimateGas", [tx, "latest"], deadline), "estimateGas")
++
++    def fee_status(self, deadline: float) -> tuple[int, int]:
++        block = r011._transport_call(self.transport, self.canonical, "eth_getBlockByNumber", ["latest", False], deadline)
++        if not isinstance(block, dict) or block.get("baseFeePerGas") is None:
++            raise RunnerError("latest baseFee unavailable; presign cache fail closed")
++        return r011._strict_hex_int(block["baseFeePerGas"], "baseFee"), int(
++            self.config["max_priority_fee_gwei"] * Decimal(10**9))
++
++    def close(self):
++        connections = getattr(self.transport, "connections", {})
++        for connection in list(connections.values()):
++            try:
++                connection.close()
++            except Exception:
++                pass
++        connections.clear()
++
++
++class R028TriggerRunner:
++    def __init__(self, config: dict, target_pool: str, adapter: Adapter,
++                 trigger_source: TriggerSource, journal, *, clock=time.monotonic,
++                 wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
++                 max_triggers: int = 20, observation_timeout_seconds: float = 30.0):
++        self.config, self.target_pool = config, target_pool.lower()
++        self.adapter, self.trigger_source, self.journal = adapter, trigger_source, journal
++        self.clock, self.wall_clock, self.sleep = clock, wall_clock, sleep
++        self.max_triggers = max_triggers
++        self.observation_timeout_seconds = observation_timeout_seconds
++        self.last_br_send_mono = None
++        self.results = []
++        self._current_nonce = None
++        self._send_attempted = False
++        self._nonce_settled = False
++        self._cache = None
++        self._last_presigned_hash = None
++        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
++        if type(max_triggers) is not int or not 1 <= max_triggers <= 20:
++            raise RunnerError("initial campaign must be 1..20 triggers")
++        if int(config.get("gas_limit", 0)) > int(config.get("gas_hard_limit", config.get("gas_limit", 0))):
++            raise RunnerError("configured gas limit exceeds hard cap")
++
++    def _reserve(self) -> Decimal:
++        if self.wall_clock().date().isoformat() > "2026-10-16":
++            raise RunnerError("R028 cumulative budget window ended at 2026-10-16 UTC")
++        upper = self.config["eth_usd_upper_bound"]
++        max_fee = self.config["max_fee_gwei"]
++        gas = int(self.config.get("gas_hard_limit", self.config["gas_limit"]))
++        reserve_factor = self.config["reserve_factor"]
++        reserve_each = Decimal(gas) * max_fee / Decimal(10**9) * upper * reserve_factor
++        total = reserve_each * self.max_triggers
++        if total + self.journal.prior_spent > Decimal("1"):
++            raise RunnerError("R028 daily budget plus worst-case reserve exceeds USD 1")
++        if total + self.journal.prior_spent > Decimal("3"):
++            raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
++        if not getattr(self.journal, "ledger_ready", False):
++            raise RunnerError("complete dated R028 budget ledger and carry-in evidence required before signer load")
++        if getattr(self.journal, "cumulative_spent", self.journal.prior_spent) + total > Decimal("3"):
++            raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
++        if getattr(self.journal, "today_trigger_count", 0) + self.max_triggers > 100:
++            raise RunnerError("R028 UTC-day trigger cap of 100 exceeded")
++        return total
++
++    def _choose_routes(self):
++        for name in R028_ROUTES:
++            state = self.adapter.warm_status(name)
++            if (not state.get("socket_alive") or not state.get("connection_reused")
++                    or state.get("warm_seconds", 0) < 1.0 or state.get("limiter_wait_seconds", 0) > 0.005):
++                raise RunnerError(f"{name} persistent warm socket gate failed; no reconnect/retry")
++        if self.last_br_send_mono is not None and self.clock() - self.last_br_send_mono < 6.0:
++            return ("eira_az3",)
++        return R028_ROUTES
++
++    def _send_routes(self, routes, raw, tx_hash, nonce):
++        errors = {}
++        outputs = {}
++        self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
++                            intent_routes=",".join(routes), spend_usd="0")
++        def send_one(name):
++            self.journal.append(nonce=nonce, route=name, status="SEND_START", result=tx_hash,
++                                send_start_utc=self.wall_clock().isoformat(),
++                                send_start_mono_ns=time.monotonic_ns())
++            try:
++                self._send_attempted = True
++                result = self.adapter.send(name, raw, tx_hash, nonce)
++                self.journal.append(nonce=nonce, route=name, status="ACK", result=tx_hash,
++                                    ack_class="ACK", send_end_mono_ns=result.get("send_end_ns"))
++                return result
++            except Exception as exc:
++                self.journal.append(nonce=nonce, route=name, status="UNKNOWN", result=tx_hash,
++                                    errorclass="route_send")
++                raise RunnerError("route send outcome UNKNOWN; no resend") from None
++        futures = {self.executor.submit(send_one, name): name for name in routes}
++        for future in concurrent.futures.as_completed(futures):
++            name = futures[future]
++            try:
++                outputs[name] = future.result()
++            except Exception:
++                errors[name] = "UNKNOWN"
++            if name == "blockrazor_us" and name in outputs:
++                self.last_br_send_mono = self.clock()
++        return outputs, errors
++
++    def _recover(self, nonce: int, tx_hash: str, trigger: PoolTrigger,
++                 errors: dict, deadline: float) -> dict:
++        seen_receipt = None
++        receipt_hash = None
++        while self.clock() < deadline:
++            try:
++                receipt = self.adapter.receipt(tx_hash, deadline)
++            except Exception:
++                receipt = None
++            if not receipt:
++                if seen_receipt is not None:
++                    self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
++                                        errorclass="receipt_disappeared")
++                    raise RunnerError("canonical receipt disappeared; reorg UNKNOWN")
++                self.sleep(min(0.25, max(0.0, deadline - self.clock())))
++                continue
++            try:
++                r011._validate_receipt(receipt, tx_hash, self.config["eoa"])
++                block_num = r011._strict_hex_int(receipt["blockNumber"], "receipt block number")
++                block_hash = r011._require_hash(receipt["blockHash"], "receipt block hash")
++                if r011._strict_hex_int(receipt["status"], "receipt status") != 1:
++                    raise RunnerError("canonical self-transfer receipt status is not success")
++                block = self.adapter.block(block_num, deadline)
++                if (not isinstance(block, dict) or r011._require_hash(block.get("hash"), "canonical block hash").lower() != block_hash.lower()
++                        or r011._strict_hex_int(block.get("number"), "canonical block number") != block_num):
++                    raise RunnerError("receipt block is not canonical")
++                current_head = self.adapter.head(deadline)
++                if current_head < block_num + int(self.config["confirmations"]) - 1:
++                    seen_receipt, receipt_hash = receipt, block_hash
++                    self.sleep(min(0.25, max(0.0, deadline - self.clock())))
++                    continue
++                latest = self.adapter.latest_nonce(deadline)
++                if latest <= nonce:
++                    self.sleep(min(0.25, max(0.0, deadline - self.clock())))
++                    continue
++                if seen_receipt is not None and seen_receipt["blockHash"].lower() != block_hash.lower():
++                    raise RunnerError("receipt canonical block changed; reorg UNKNOWN")
++                return receipt
++            except Exception as exc:
++                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
++                                    errorclass="receipt_schema")
++                raise RunnerError("canonical receipt validation UNKNOWN") from None
++        self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
++                            errorclass="receipt_timeout", send_errors=len(errors))
++        raise RunnerError("canonical outcome UNKNOWN; nonce remains reserved")
++
++    def _observe_after(self, trigger: PoolTrigger, own_hash: str, deadline: float):
++        competitor = None
++        while self.clock() < deadline and competitor is None:
++            row = self.trigger_source.next_event(deadline)
++            if row is None:
++                break
++            try:
++                event = validate_trigger(row, self.target_pool, self.config.get("trusted_router_selectors"))
++            except RunnerError:
++                continue
++            if (event.tx_hash != own_hash.lower() and event.seq is not None
++                    and trigger.seq is not None and event.seq > trigger.seq):
++                competitor = {"seq": event.seq, "tx_hash": event.tx_hash,
++                              "delta_seq": event.seq - trigger.seq,
++                              "causal_claim": "same-pool later-touch proxy only"}
++        return competitor
++
++    def _canonical_positions(self, hashes: list[str], deadline: float) -> dict:
++        positions = {}
++        for tx_hash in hashes:
++            try:
++                receipt = self.adapter.receipt(tx_hash, deadline)
++                if not receipt or receipt.get("transactionHash", "").lower() != tx_hash.lower():
++                    positions[tx_hash.lower()] = None
++                    continue
++                block_number = r011._strict_hex_int(receipt["blockNumber"], "position block number")
++                block_hash = r011._require_hash(receipt["blockHash"], "position block hash")
++                transaction_index = r011._strict_hex_int(receipt["transactionIndex"], "position tx index")
++                block = self.adapter.block(block_number, deadline)
++                if (not isinstance(block, dict)
++                        or r011._require_hash(block.get("hash"), "position canonical block hash").lower() != block_hash.lower()):
++                    positions[tx_hash.lower()] = None
++                    continue
++                txs = block.get("transactions")
++                if not isinstance(txs, list) or transaction_index >= len(txs):
++                    positions[tx_hash.lower()] = None
++                    continue
++                item = txs[transaction_index]
++                listed_hash = item.get("hash") if isinstance(item, dict) else item
++                if not isinstance(listed_hash, str) or listed_hash.lower() != tx_hash.lower():
++                    positions[tx_hash.lower()] = None
++                    continue
++                positions[tx_hash.lower()] = {"block_number": block_number,
++                                               "transaction_index": transaction_index}
++            except Exception:
++                positions[tx_hash.lower()] = None
++        return positions
++
++    def run(self) -> list[dict]:
++        try:
++            return self._run()
++        except Exception:
++            if (self._current_nonce is not None and not self._send_attempted
++                    and not self._nonce_settled):
++                self.journal.append(nonce=self._current_nonce, route="*",
++                                    status="NOT_SENT_DISCARDED",
++                                    result=(self._cache or {}).get("hash", self._last_presigned_hash or "no broadcast attempt"),
++                                    errorclass="pre_broadcast_stop")
++                self._cache = None
++            raise
++        finally:
++            self.executor.shutdown(wait=True)
++
++    def _run(self) -> list[dict]:
++        if type(self.config.get("starting_nonce")) is int:
++            self._current_nonce = self.config["starting_nonce"]
++        reserve = self._reserve()
++        cache_ttl = float(self.config.get("presign_cache_seconds", 60))
++        if not 0 < cache_ttl <= 60:
++            raise RunnerError("presign_cache_seconds must be greater than 0 and at most 60")
++        max_fee_refresh_attempts = int(self.config.get("fee_refresh_max_attempts", 2))
++        if not 0 <= max_fee_refresh_attempts <= 3:
++            raise RunnerError("fee_refresh_max_attempts must be in 0..3")
++        preflight = self.adapter.preflight()
++        if (preflight.get("status") != "READ_ONLY_PREFLIGHT" or preflight.get("chainId") != 4663
++                or preflight.get("key_opened") is not False):
++            raise RunnerError("R011C read-only preflight not PASS")
++        signer = None
++        nonce = int(self.config["starting_nonce"])
++        self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
++                            spend_usd=reserve, max_triggers=self.max_triggers)
++        run_timeout = float(self.config.get("run_timeout_seconds", 900))
++        if not 0 < run_timeout <= 900:
++            raise RunnerError("run_timeout_seconds must be in (0, 900]")
++        run_deadline = self.clock() + run_timeout
++        triggers = 0
++        self._current_nonce = nonce
++        while triggers < self.max_triggers and self.clock() < run_deadline:
++            self._current_nonce, self._send_attempted, self._nonce_settled = nonce, False, False
++            self._last_presigned_hash = None
++            fee_refresh_attempts = 0
++            exhausted_fee_maintenance = False
++            while self._cache is None:
++                prep_start = self.clock()
++                gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
++                margin = int(self.config.get("gas_margin", 0))
++                gas_limit = gas_estimate + margin
++                hard_cap = int(self.config.get("gas_hard_limit", 0))
++                if gas_estimate <= 0 or margin < 0 or hard_cap <= 0 or gas_limit > hard_cap:
++                    raise RunnerError("estimateGas plus margin exceeds configured hard cap")
++                self.config["gas_limit"] = gas_limit
++                base_fee, tip = self.adapter.fee_status(self.clock() + float(self.config["timeout_seconds"]))
++                cap = int(Decimal(self.config["max_fee_gwei"]) * Decimal(10**9))
++                threshold = int(Decimal(str(self.config.get("fee_refresh_threshold_gwei", "0.005"))) * Decimal(10**9))
++                if base_fee + tip > cap:
++                    self.journal.append(nonce=nonce, route="*", status="PRESIGN_MAINTENANCE",
++                                        result=self._last_presigned_hash or "", action="fee_over_cap_stop",
++                                        attempt=fee_refresh_attempts + 1, base_fee_wei=base_fee,
++                                        tip_wei=tip, cap_wei=cap, threshold_wei=threshold)
++                    raise RunnerError("baseFee plus tip exceeds approved maxFee cap")
++                routes = self._choose_routes()
++                signer = signer or self.adapter.load_signer()
++                raw, tx_hash = self.adapter.sign(signer, nonce)
++                if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(tx_hash):
++                    raise RunnerError("candidate signing schema invalid before broadcast; nonce discarded")
++                self._last_presigned_hash = tx_hash.lower()
++                self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash.lower(),
++                                    spend_usd="0", tx_to=self.config["eoa"], tx_value_wei=0,
++                                    calldata_bytes=0, cached=True, gas_limit=gas_limit)
++                if cap - base_fee - tip <= threshold:
++                    self.journal.append(nonce=nonce, route="*", status="PRESIGN_MAINTENANCE",
++                                        result=tx_hash.lower(), action="fee_near_cap_refresh",
++                                        attempt=fee_refresh_attempts + 1, base_fee_wei=base_fee,
++                                        tip_wei=tip, cap_wei=cap, threshold_wei=threshold)
++                    self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                        result=tx_hash.lower(), errorclass="fee_near_cap_refresh")
++                    fee_refresh_attempts += 1
++                    if fee_refresh_attempts >= max_fee_refresh_attempts:
++                        exhausted_fee_maintenance = True
++                        break
++                    continue
++                self._cache = {"raw": bytes(raw), "hash": tx_hash.lower(), "nonce": nonce,
++                               "gas": gas_limit, "prepared": self.clock(),
++                               "warm_ns": int((self.clock() - prep_start) * 1e9), "routes": routes}
++            if exhausted_fee_maintenance:
++                self._current_nonce = None
++                break
++            refresh_deadline = self._cache["prepared"] + cache_ttl
++            event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
++            if event_row is None:
++                if self.clock() >= run_deadline:
++                    self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                        result=self._cache["hash"], errorclass="no_trigger")
++                    self._cache = None
++                    break
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                    result=self._cache["hash"], errorclass="presign_refresh")
++                self._cache = None
++                continue
++            trigger = validate_trigger(event_row, self.target_pool, self.config.get("trusted_router_selectors"))
++            match_ns = event_row.get("match_monotonic_ns")
++            if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
++                    or match_ns > time.monotonic_ns()):
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                    result=self._cache["hash"], errorclass="trigger_timing_unavailable",
++                                    trigger_tx_hash=trigger.tx_hash, timing_status="UNKNOWN")
++                self._cache = None
++                self._current_nonce = None
++                break
++            if self.clock() >= refresh_deadline:
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                    result=self._cache["hash"], errorclass="expired_trigger_cache")
++                self._cache = None
++                continue
++            routes = self._cache["routes"]
++            self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
++                                spend_usd=reserve / self.max_triggers,
++                                gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
++            raw, tx_hash = self._cache["raw"], self._cache["hash"]
++            self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
++                                intent_routes=",".join(R028_ROUTES),
++                                worst_reserve_usd=str(reserve / self.max_triggers))
++            self.journal.append(nonce=nonce, route="*", status="TRIGGER", result=trigger.tx_hash,
++                                trigger_seq=trigger.seq, trigger_recv_mono_ns=trigger.recv_monotonic_ns,
++                                trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256)
++            selected = set(routes)
++            outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
++            if "blockrazor_us" not in selected:
++                self.journal.append(nonce=nonce, route="blockrazor_us", status="SKIPPED_THROTTLE",
++                                    result=tx_hash, reason="last BR SEND_START < 6s")
++            send_start_ns = min((x.get("send_start_ns", trigger.recv_monotonic_ns) for x in outputs.values()),
++                                default=time.monotonic_ns())
++            if type(match_ns) is not int or not trigger.recv_monotonic_ns <= match_ns <= send_start_ns:
++                raise RunnerError("trigger timing unavailable or nonmonotonic; timing UNKNOWN")
++            timing = {"recv_to_match_ns": match_ns-trigger.recv_monotonic_ns,
++                      "match_to_send_start_ns": send_start_ns-match_ns,
++                      "send_start_to_ack_ns": {name: (outputs[name].get("send_end_ns", 0)-outputs[name].get("send_start_ns", 0)
++                                                       if name in outputs else None) for name in routes},
++                      "presign_warm_ns": self._cache["warm_ns"],
++                      "recv_to_send_ns": send_start_ns-trigger.recv_monotonic_ns}
++            receipt = self._recover(nonce, tx_hash, trigger, errors,
++                                    self.clock() + float(self.config["timeout_seconds"]))
++            gas_used = r011._strict_hex_int(receipt["gasUsed"], "receipt gas used")
++            gas_l1 = r011._strict_hex_int(receipt.get("gasUsedForL1"), "receipt gasUsedForL1")
++            if gas_used - gas_l1 != 21000 or gas_used > int(self.config.get("gas_hard_limit", self.config["gas_limit"])):
++                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
++                                    errorclass="gas_accounting")
++                raise RunnerError("receipt gas does not match capped self-transfer; stop UNKNOWN")
++            effective = r011._strict_hex_int(receipt["effectiveGasPrice"], "effective gas price")
++            actual_spend = Decimal(gas_used * effective) / Decimal(10**18) * self.config["eth_usd_upper_bound"]
++            self.journal.append(nonce=nonce, route="*", status="CANONICAL_WINNER", result=tx_hash,
++                                block_number=r011._strict_hex_int(receipt["blockNumber"], "block number"),
++                                block_hash=receipt["blockHash"], transaction_index=r011._strict_hex_int(
++                                    receipt["transactionIndex"], "transaction index"))
++            self.journal.append(nonce=nonce, route="*", status="RECEIPT", result=tx_hash,
++                                gas_used=gas_used, gas_used_for_l1=gas_l1,
++                                effective_gas_price=effective)
++            self.journal.append(nonce=nonce, route="*", status="SETTLED", result=tx_hash,
++                                spend_usd=actual_spend, outcome="CANONICAL")
++            self._nonce_settled = True
++            seq_deadline = self.clock() + self.observation_timeout_seconds
++            competitor = self._observe_after(trigger, tx_hash, seq_deadline)
++            block_number = r011._strict_hex_int(receipt["blockNumber"], "block number")
++            positions = self._canonical_positions(
++                [trigger.tx_hash, tx_hash] + ([competitor["tx_hash"]] if competitor else []),
++                self.clock() + float(self.config["timeout_seconds"]))
++            trigger_position, own_position = positions.get(trigger.tx_hash.lower()), positions.get(tx_hash.lower())
++            if own_position is None:
++                raise RunnerError("own tx absent from canonical block position; UNKNOWN")
++            if competitor:
++                competitor["canonical_position"] = positions.get(competitor["tx_hash"].lower())
++            row = {"nonce": nonce, "tx_hash": tx_hash, "trigger_seq": trigger.seq,
++                   "block_number": block_number,
++                   "trigger_position": trigger_position, "own_canonical_position": own_position,
++                   "competitor": competitor, "routes_attempted": list(routes),
++                   "route_ack_count": len(outputs), "route_unknown_count": len(errors),
++                   "timing_ns": timing, "settled_spend_usd": str(actual_spend),
++                   "sample_quality": "OBSERVED_PROXY" if trigger_position is not None and competitor
++                                     and competitor.get("canonical_position") is not None else "UNKNOWN"}
++            self.results.append(row)
++            if errors:
++                raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
++            nonce += 1
++            triggers += 1
++            self._cache = None
++        if triggers == 0 and self._current_nonce == nonce:
++            self._current_nonce = None
++        return self.results
++
++
++def _config_sha(path: Path) -> str:
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def _load_json(path: Path) -> dict:
++    try:
++        value = json.loads(path.read_text(encoding="utf-8"))
++    except Exception:
++        raise RunnerError("configuration/proof JSON unreadable") from None
++    if not isinstance(value, dict):
++        raise RunnerError("configuration/proof must be an object")
++    return value
++
++
++def validate_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=None) -> dict:
++    """Recompute carry-in from dated, hashed settled records before any signer access."""
++    utc_today = utc_today or datetime.now(timezone.utc).date().isoformat()
++    doc = _load_json(ledger_path)
++    source = doc.get("source_journal")
++    if not isinstance(source, dict) or not source.get("path") or not source.get("sha256"):
++        raise RunnerError("budget carry-in source path/SHA missing; ledger UNKNOWN")
++    source_path = Path(source["path"])
++    if source_path.resolve() == Path(journal_path).resolve():
++        raise RunnerError("R028 journal must be independent from carry-in source")
++    try:
++        raw = source_path.read_bytes()
++        if hashlib.sha256(raw).hexdigest() != source["sha256"]:
++            raise RunnerError("budget carry-in source SHA mismatch")
++        rows = [json.loads(line) for line in raw.splitlines() if line]
++        run_dates = {}
++        for row in rows:
++            run_id = row.get("task_run_id", "")
++            match = re.search(r"(20\d{6})T", run_id)
++            if not match:
++                raise RunnerError("carry-in record has no real UTC run date")
++            run_dates[run_id] = f"{match.group(1)[:4]}-{match.group(1)[4:6]}-{match.group(1)[6:8]}"
++    except RunnerError:
++        raise
++    except Exception:
++        raise RunnerError("budget carry-in source unreadable or malformed") from None
++    settled = [row for row in rows if row.get("status") == "SETTLED"]
++    cumulative = sum((Decimal(str(row.get("spend_usd", "0"))) for row in settled), Decimal("0"))
++    today = sum((Decimal(str(row.get("spend_usd", "0"))) for row in settled
++                 if run_dates.get(row.get("task_run_id")) == utc_today), Decimal("0"))
++    unresolved = set()
++    for row in rows:
++        key = (row.get("task_run_id"), row.get("nonce"))
++        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
++            unresolved.discard(key)
++        elif row.get("status") in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                                   "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
++            unresolved.add(key)
++    if unresolved:
++        raise RunnerError("carry-in has unresolved spend/nonce reserve; UNKNOWN remains reserved")
++    if doc.get("coverage_complete") is not True or doc.get("through_utc") != f"{utc_today}T00:00:00Z":
++        raise RunnerError("complete dated carry-in ledger unavailable; fail closed before signer")
++    if Decimal(str(doc.get("cumulative_settled_usd", "-1"))) != cumulative:
++        raise RunnerError("budget ledger cumulative amount disagrees with source journal")
++    if Decimal(str(doc.get("today_settled_usd", "-1"))) != today:
++        raise RunnerError("budget ledger UTC-day amount disagrees with source journal")
++    return {"cumulative_spent": cumulative, "today_spent": today,
++            "source_sha256": source["sha256"], "settled_rows": len(settled)}
++
++
++def summarize_r028_journal(path: Path, *, utc_today=None) -> dict:
++    utc_today = utc_today or datetime.now(timezone.utc).date().isoformat()
++    path = Path(path)
++    if not path.exists():
++        return {"cumulative_spent": Decimal("0"), "today_spent": Decimal("0"), "today_trigger_count": 0}
++    try:
++        rows = [json.loads(line) for line in path.read_bytes().splitlines() if line]
++        for row in rows:
++            stamp = datetime.fromisoformat(row["timestamp_utc"].replace("Z", "+00:00"))
++            if stamp.tzinfo is None or row.get("utc_date") != stamp.astimezone(timezone.utc).date().isoformat():
++                raise ValueError("invalid UTC timestamp/date")
++    except Exception:
++        raise RunnerError("R028 journal lacks valid per-record UTC timestamps; budget UNKNOWN") from None
++    settled = [row for row in rows if row.get("status") == "SETTLED"]
++    today_settled = [row for row in settled if row["utc_date"] == utc_today]
++    triggers = sum(1 for row in rows if row.get("status") == "TRIGGER" and row["utc_date"] == utc_today)
++    unresolved = set()
++    for row in rows:
++        key = (row.get("task_run_id"), row.get("nonce"))
++        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
++            unresolved.discard(key)
++        elif row.get("status") in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                                    "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
++            unresolved.add(key)
++    return {"cumulative_spent": sum((Decimal(str(r.get("spend_usd", "0"))) for r in settled), Decimal("0")),
++            "today_spent": sum((Decimal(str(r.get("spend_usd", "0"))) for r in today_settled), Decimal("0")),
++            "today_trigger_count": triggers, "unresolved_nonce_count": len(unresolved),
++            "not_sent_discarded_count": sum(1 for row in rows if row.get("status") == "NOT_SENT_DISCARDED")}
++
++
++def preflight_cli(config_path: Path, out_path: Path) -> int:
++    config = validate_live_config(_load_json(config_path))
++    adapter = R011CProductionAdapter(config)
++    result = adapter.preflight()
++    evidence = {"status": "PREFLIGHT_PASS", "runner_sha256": _config_sha(Path(__file__)),
++                "config_sha256": _config_sha(config_path), "generated_utc": datetime.now(timezone.utc).isoformat(),
++                "key_opened": False, "chainId": result["chainId"], "nonce": result["nonce"],
++                "latest_nonce": result["latest_nonce"], "routes": result["routes"]}
++    if evidence["nonce"] != evidence["latest_nonce"]:
++        evidence["status"] = "PREFLIGHT_UNKNOWN"
++    out_path.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
++    print(json.dumps(evidence, separators=(",", ":")))
++    return 0 if evidence["status"] == "PREFLIGHT_PASS" else 2
++
++
++def main(argv=None, *, _fake_deps=None) -> int:
++    parser = argparse.ArgumentParser()
++    parser.add_argument("--live", action="store_true", help="explicit live mode; default has no I/O")
++    parser.add_argument("--ack-live-risk", action="store_true")
++    parser.add_argument("--accepted-runner-sha256")
++    parser.add_argument("--config", type=Path)
++    parser.add_argument("--preflight-only", action="store_true")
++    parser.add_argument("--preflight-output", type=Path)
++    parser.add_argument("--preflight-proof", type=Path)
++    parser.add_argument("--journal", type=Path)
++    parser.add_argument("--task-run-id")
++    parser.add_argument("--target-pool-evidence", type=Path)
++    parser.add_argument("--trigger-stream", type=Path, help=argparse.SUPPRESS)
++    parser.add_argument("--budget-ledger", type=Path)
++    parser.add_argument("--max-triggers", type=int, default=5)
++    args = parser.parse_args(argv)
++    if not args.live:
++        print(json.dumps({"mode": "offline_prototype", "network": False, "key_read": False,
++                          "signing": False, "broadcast": False}))
++        return 0
++    if not args.ack_live_risk or not args.config:
++        raise RunnerError("live mode requires --ack-live-risk and config")
++    runner_sha = _config_sha(Path(__file__))
++    if args.accepted_runner_sha256 != runner_sha:
++        raise RunnerError("new runner SHA has not been accepted")
++    config = validate_live_config(_load_json(args.config))
++    if args.preflight_only:
++        if not args.preflight_output:
++            raise RunnerError("--preflight-output is required")
++        return preflight_cli(args.config, args.preflight_output)
++    if args.trigger_stream is not None:
++        raise RunnerError("file tail trigger source prohibited; feed reader must run in process with trigger recognition")
++    if not all((args.preflight_proof, args.journal, args.task_run_id,
++                args.target_pool_evidence, args.budget_ledger)):
++        raise RunnerError("live run requires proof, independent journal, pool evidence, and complete dated budget ledger")
++    proof = _load_json(args.preflight_proof)
++    if (proof.get("status") != "PREFLIGHT_PASS" or proof.get("key_opened") is not False
++            or proof.get("runner_sha256") != runner_sha
++            or proof.get("config_sha256") != _config_sha(args.config)):
++        raise RunnerError("preflight proof does not match reviewed runner/config SHA")
++    if type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
++        raise RunnerError("initial campaign must be 1..20 triggers")
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, choose_target_pool
++    pool_doc = _load_json(args.target_pool_evidence)
++    if (pool_doc.get("status") != "PASS"
++            or pool_doc.get("method") != "unique_signed_tx_to_selector_calldata_contains_registry_pool"
++            or not re.fullmatch(r"[0-9a-f]{64}", str(pool_doc.get("feed_raw_sha256", "")))
++            or Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
++            or config.get("target_pool_evidence_sha256") != _config_sha(args.target_pool_evidence)):
++        raise RunnerError("stage2 target-pool evidence is UNKNOWN, malformed, or not config-SHA bound")
++    evidence = pool_doc.get("candidates", [])
++    if pool_doc.get("target_pool"):
++        target = next((row for row in evidence if str(row.get("pool_address", "")).lower()
++                       == str(pool_doc["target_pool"]).lower()), None)
++        if target is None:
++            raise RunnerError("target_pool_evidence selection is absent from candidate registry")
++    else:
++        target = choose_target_pool(evidence)
++    if str(config.get("target_pool", target["pool_address"])).lower() != target["pool_address"].lower():
++        raise RunnerError("config target_pool differs from selected evidence")
++    config["trusted_router_selectors"] = config.get("trusted_router_selectors", pool_doc.get("trusted_router_selectors", {}))
++    trusted = config["trusted_router_selectors"]
++    matching = [row for row in pool_doc.get("top_candidates", [])
++                if row.get("pool_address", "").lower() == target["pool_address"].lower()
++                and row.get("unique_tx_count", 0) >= pool_doc.get("minimum_unique_tx_required", 5)
++                and {row.get("router_address"): [row.get("selector")]} == trusted
++                and row.get("pool_registry_basis", {}).get("pair") == "WETH/USDG"
++                and row.get("pool_registry_basis", {}).get("swap_topic", "").lower() == SWAP_TOPIC
++                and int(row.get("pool_registry_basis", {}).get("sample_topic_count", 0)) > 0]
++    if not matching:
++        raise RunnerError("stage2 router/selector does not match sourced pool candidate")
++    journal = AppendOnlyJournal(args.journal, args.task_run_id)
++    try:
++        ledger = validate_budget_ledger(args.budget_ledger, args.journal)
++        own_ledger = summarize_r028_journal(args.journal)
++        if ledger["cumulative_spent"] > Decimal("3") or ledger["today_spent"] > Decimal("1"):
++            raise RunnerError("carry-in already exceeds R028 hard budget; signer must not load")
++    except Exception:
++        journal.append(nonce=config.get("starting_nonce", 0), status="NOT_SENT_DISCARDED",
++                       result="budget gate failed before signer or send", errorclass="budget_gate")
++        journal.close()
++        raise
++    journal.ledger_ready = True
++    journal.cumulative_spent = ledger["cumulative_spent"] + own_ledger["cumulative_spent"]
++    journal.today_trigger_count = own_ledger["today_trigger_count"]
++    journal.prior_spent = ledger["today_spent"] + own_ledger["today_spent"]
++    adapter = (_fake_deps or {}).get("adapter") if _fake_deps else None
++    if adapter is None:
++        adapter = R011CProductionAdapter(config)
++    client = (_fake_deps or {}).get("client") if _fake_deps else None
++    lock_path = (_fake_deps or {}).get("lock_path") if _fake_deps else None
++    provider = None
++    try:
++        from scripts.liq_wsnet.r028_feed_provider import build_feed_runner
++        feed_runner, provider = build_feed_runner(config, target["pool_address"], adapter, journal,
++            client=client, lock_path=lock_path, max_triggers=args.max_triggers)
++        try:
++            provider.connect()
++        except Exception:
++            journal.append(nonce=config.get("starting_nonce", 0), status="NOT_SENT_DISCARDED",
++                           result="feed connect failed before signer or send", errorclass="feed_connect")
++            raise
++        results = feed_runner.run()
++        print(json.dumps({"status": "COMPLETED", "trigger_count": len(results),
++                          "journal": str(args.journal), "pool": target["pool_address"]}, separators=(",", ":")))
++        return 0
++    finally:
++        try:
++            if provider is not None:
++                provider.close()
++        finally:
++            try:
++                if hasattr(adapter, "close"):
++                    adapter.close()
++            finally:
++                journal.close()
++
++
++def _utc_append(append):
++    def wrapped(*args, **kwargs):
++        now = datetime.now(timezone.utc)
++        kwargs.setdefault("timestamp_utc", now.isoformat())
++        kwargs.setdefault("utc_date", now.date().isoformat())
++        return append(*args, **kwargs)
++    return wrapped
++
++
++if __name__ == "__main__":
++    try:
++        raise SystemExit(main())
++    except RunnerError as exc:
++        print(json.dumps({"status": "UNKNOWN", "detail": str(exc)}), file=sys.stderr)
++        raise SystemExit(2)
+diff --git a/tests/test_r028_funds_path.py b/tests/test_r028_funds_path.py
+new file mode 100644
+index 00000000..68456b8f
+--- /dev/null
++++ b/tests/test_r028_funds_path.py
+@@ -0,0 +1,182 @@
++import json
++from decimal import Decimal
++
++import pytest
++
++from scripts.liq_wsnet.r028_funds_path import (
++    AppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
++    build_pool_evidence, campaign_budget, choose_target_pool, plan_routes, qualify_competitor,
++    recv_to_send_ns, sequence_delta, sequence_for_transaction, trigger_from_swap_log,
++    block_position, next_nonce_after, SWAP_TOPIC,
++)
++
++
++def test_selects_highest_observed_weth_usdg_swap_pool_with_address_topic_and_hash():
++    base = {"pair": "WETH/USDG", "swap_topic": SWAP_TOPIC,
++            "source_sha256": "a" * 64, "sample_sha256": "b" * 64, "sample_topic_count": 1,
++            "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json"}
++    rows = [dict(base, pool_address="0x" + "1" * 40, swap_count=100),
++            dict(base, pool_address="0x" + "2" * 40, swap_count=200)]
++    assert choose_target_pool(rows)["pool_address"] == "0x" + "2" * 40
++    with pytest.raises(GateError, match="UNKNOWN"):
++        choose_target_pool([dict(base, pool_address="unknown", swap_count=999)])
++
++
++def test_authentic_readonly_evidence_selects_highest_pool_and_topic_hit():
++    from pathlib import Path
++    root = Path(__file__).resolve().parents[1]
++    evidence = build_pool_evidence(root / "reports/audit8/NON_ATOMIC_DETECTION.json",
++                                   root / "tools/pool_registry.py",
++                                   root / "reports/m0_real_capture/m1-live/segment_000000.jsonl")
++    chosen = choose_target_pool(evidence)
++    assert chosen["pool_address"] == "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
++    assert chosen["swap_count"] == 100162 and chosen["sample_topic_count"] == 71
++
++
++def test_stage2_unknown_router_pool_matches_writes_no_config(tmp_path):
++    import gzip
++    from scripts.liq_wsnet.r028_funds_path import build_stage2_router_config
++    raw = tmp_path / "feed.raw.gz"
++    with gzip.open(raw, "wb") as f:
++        f.write(b"")
++    template = tmp_path / "template.json"
++    template.write_text(json.dumps({"eoa": "fixed-reference", "key_file": "path-reference"}))
++    config_out, evidence_out = tmp_path / "config.json", tmp_path / "evidence.json"
++    pools = [{"pool_address": "0x" + "52" * 20, "pair": "WETH/USDG", "swap_topic": SWAP_TOPIC,
++              "swap_count": 1, "sample_topic_count": 1}]
++    with pytest.raises(GateError, match="UNKNOWN"):
++        build_stage2_router_config(raw, pools, template, config_out, evidence_out)
++    assert json.loads(evidence_out.read_text())["status"] == "UNKNOWN"
++    assert not config_out.exists()
++
++
++def test_sequence_block_mapping_uses_observed_pairs_and_allows_many_sequences_per_block():
++    mapper = SeqBlockMapper([SeqBlockEvidence(101, 10, "matched_tx"),
++                             SeqBlockEvidence(105, 10, "matched_tx"),
++                             SeqBlockEvidence(109, 11, "matched_tx")])
++    assert mapper.map(105) == 10
++    assert sorted(mapper.block_to_seqs[10]) == [101, 105]
++    with pytest.raises(GateError, match="UNKNOWN"):
++        mapper.map(106)
++
++
++@pytest.mark.parametrize("eira,br", [(False, True), (True, False)])
++def test_unwarmed_socket_stops_without_route_plan(eira, br):
++    with pytest.raises(GateError, match="warm"):
++        plan_routes(eira_warm=eira, blockrazor_warm=br, br_last_send_ns=None,
++                    now_ns=9_000_000_000, route_budget_ok=True)
++
++
++def test_br_throttle_sends_eira_only_before_six_seconds_then_both():
++    args = dict(eira_warm=True, blockrazor_warm=True, now_ns=10_000_000_000,
++                route_budget_ok=True)
++    assert plan_routes(**args, br_last_send_ns=4_000_000_001) == ("eira_az3",)
++    assert plan_routes(**args, br_last_send_ns=4_000_000_000) == ("eira_az3", "blockrazor_us")
++
++
++def test_budget_rejects_daily_cap_unknown_reserve_and_total_cap():
++    with pytest.raises(GateError, match="UNKNOWN"):
++        campaign_budget(Decimal("0.1"), Decimal("0.001"), Decimal("0"), Decimal("0.1"))
++    with pytest.raises(GateError, match="daily"):
++        campaign_budget(Decimal("0"), Decimal("0"), Decimal("0.9"), Decimal("0.11"))
++    with pytest.raises(GateError, match="cumulative"):
++        campaign_budget(Decimal("2.95"), Decimal("0"), Decimal("0"), Decimal("0.06"))
++
++
++def test_journal_is_append_only_and_refuses_unsettled_nonce_and_sensitive_fields(tmp_path):
++    path = tmp_path / "ledger.jsonl"
++    journal = AppendOnlyJournal(path, "unit-run")
++    with pytest.raises(GateError, match="exclusively"):
++        AppendOnlyJournal(path, "concurrent-run")
++    journal.append("PENDING", nonce=7, route="*", tx_hash="0x" + "a" * 64, worst_reserve_usd="0.02")
++    journal.close()
++    first = path.read_bytes()
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "next-run")
++    assert path.read_bytes() == first
++    fresh = AppendOnlyJournal(tmp_path / "fresh.jsonl", "safe-run")
++    with pytest.raises(GateError, match="sensitive"):
++        fresh.append("PENDING", nonce=1, raw_tx="secret")
++    fresh.close()
++
++
++def test_unknown_reconciliation_preserves_hash_and_nonce_until_settled(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    j = AppendOnlyJournal(path, "run-a")
++    txhash = "0x" + "b" * 64
++    j.append("PENDING", nonce=4, tx_hash=txhash, worst_reserve_usd="0.01")
++    j.append("UNKNOWN", nonce=4, route="eira_az3", tx_hash=txhash, errorclass="timeout")
++    j.close()
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "run-b")
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert [(row["nonce"], row["tx_hash"]) for row in rows] == [(4, txhash), (4, txhash)]
++
++
++def test_journal_new_run_does_not_hide_prior_winner_and_spend(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    j = AppendOnlyJournal(path, "first")
++    j.append("CANONICAL_WINNER", nonce=2, route="eira_az3", tx_hash="0x" + "c" * 64)
++    j.append("SETTLED", nonce=2, route="*", tx_hash="0x" + "c" * 64, spend_usd="0.018")
++    j.close()
++    reopened = AppendOnlyJournal(path, "second")
++    reopened.append("RUN_PREFLIGHT", nonce=3, prior_ledger_sha256="a" * 64)
++    reopened.close()
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert rows[0]["run_id"] == "first" and rows[1]["spend_usd"] == "0.018"
++
++
++def test_two_pair_mock_preserves_first_winner_and_second_unknown_hash(tmp_path):
++    path = tmp_path / "journal.jsonl"
++    journal = AppendOnlyJournal(path, "two-pairs")
++    machine = PairLedgerMachine(journal)
++    h1, h2 = "0x" + "d" * 64, "0x" + "e" * 64
++    assert machine.apply_mock_outcomes(10, {"eira_az3": h1, "blockrazor_us": h1},
++                                       {"eira_az3": "CANONICAL", "blockrazor_us": "LOSS_ACK"}, "0.01") == "SETTLED"
++    assert machine.apply_mock_outcomes(11, {"eira_az3": h2, "blockrazor_us": h2},
++                                       {"eira_az3": "UNKNOWN", "blockrazor_us": "CANONICAL"}, "0.02") == "UNKNOWN"
++    assert next_nonce_after(10, "SETTLED") == 11
++    with pytest.raises(GateError, match="unsettled"):
++        next_nonce_after(11, "UNKNOWN")
++    journal.close()
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    assert any(row["nonce"] == 10 and row["status"] == "CANONICAL_WINNER" for row in rows)
++    assert any(row["nonce"] == 10 and row["status"] == "SETTLED" and row["spend_usd"] == "0.01" for row in rows)
++    assert any(row["nonce"] == 11 and row["status"] == "UNKNOWN" and row["tx_hash"] == h2 for row in rows)
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "new-run")
++
++
++def test_competitor_is_first_later_same_pool_proxy_only():
++    got = qualify_competitor(20, [{"seq": 23, "pool_touch": True},
++                                  {"seq": 21, "pool_touch": False},
++                                  {"seq": 24, "pool_touch": True}])
++    assert got == {"competitor_seq": 23, "delta_seq": 3, "causal_claim": "proxy_only"}
++    with pytest.raises(GateError, match="missing"):
++        qualify_competitor(20, [{"seq": 21, "pool_touch": False}])
++
++
++def test_trigger_tx_sequence_and_our_block_position_require_evidence():
++    txh = "0x" + "f" * 64
++    feeds = [{"sequence": 33, "transactions": [{"tx_hash": txh}]}]
++    log = {"address": "0x" + "1" * 40, "topics": [SWAP_TOPIC], "transactionHash": txh}
++    trigger = trigger_from_swap_log(log, "0x" + "1" * 40, feeds)
++    assert trigger["trigger_seq"] == 33
++    assert sequence_delta(33, 38) == 5
++    block = {"number": "0x10", "hash": "0x" + "a" * 64,
++             "transactions": [{"hash": "0x" + "2" * 64, "transactionIndex": "0x0"},
++                             {"hash": txh, "transactionIndex": "0x1"}]}
++    assert block_position(block, txh)["transaction_index"] == 1
++    with pytest.raises(GateError, match="UNKNOWN"):
++        sequence_for_transaction("0x" + "9" * 64, feeds)
++    with pytest.raises(GateError, match="disagrees"):
++        block_position({"number": "0x10", "hash": "0x" + "a" * 64,
++                        "transactions": [{"hash": txh, "transactionIndex": "0x1"}]}, txh)
++
++
++def test_timing_requires_monotonic_order_and_reports_components():
++    got = recv_to_send_ns(100, 150, 170, 230)
++    assert got == {"recv_to_decision_ns": 50, "decision_to_sign_ns": 20,
++                   "sign_to_send_ns": 60, "recv_to_send_ns": 130}
++    with pytest.raises(GateError, match="order"):
++        recv_to_send_ns(100, 150, 120, 230)
+diff --git a/tests/test_r028_phase2.py b/tests/test_r028_phase2.py
+new file mode 100644
+index 00000000..c4208935
+--- /dev/null
++++ b/tests/test_r028_phase2.py
+@@ -0,0 +1,124 @@
++import json
++import hashlib
++
++from scripts.liq_wsnet.r028_phase2 import contains_feed_4xx, connection_has_feed_peer, validate_gates
++from tools.onchain_research.r028_rpc_capture import _full_block_rpc
++
++
++def test_phase2_requires_phase1_and_r018_clean_exit_manifests(tmp_path):
++    good_sha = "a" * 64
++    source = tmp_path / "r018.py"
++    source.write_text("# approved R018 source\n")
++    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    test_output = tmp_path / "r018-tests.stdout"
++    test_output.write_text("20 passed in 0.03s\n")
++    test_sha = hashlib.sha256(test_output.read_bytes()).hexdigest()
++    validate_gates({"status": "PASS", "accepted_sha256": good_sha},
++                   {"status": "EXITED", "ten_min_pass": True, "validation_duration_seconds": 600,
++                    "feed_processes": 0, "feed_connections": 0, "tests_status": "PASS",
++                    "accepted_sha256": source_sha, "source_path": str(source),
++                    "tests_stdout_path": str(test_output), "tests_stdout_sha256": test_sha})
++    for bad in ({"status": "PENDING"}, {"status": "PASS", "accepted_sha256": "bad"}):
++        try:
++            validate_gates(bad, {})
++        except RuntimeError as exc:
++            assert "phase1" in str(exc)
++        else:
++            raise AssertionError("phase1 fail-open")
++    try:
++        validate_gates({"status": "PASS", "accepted_sha256": good_sha},
++                       {"status": "EXITED", "ten_min_pass": True, "validation_duration_seconds": 600,
++                        "feed_processes": 1, "feed_connections": 0, "tests_status": "PASS",
++                        "accepted_sha256": source_sha, "source_path": str(source),
++                        "tests_stdout_path": str(test_output), "tests_stdout_sha256": test_sha})
++    except RuntimeError as exc:
++        assert "R018" in str(exc)
++    else:
++        raise AssertionError("R018 process fail-open")
++
++
++def test_feed_http_4xx_detection_is_status_driven():
++    assert contains_feed_4xx("WebSocket upgrade rejected: HTTP/1.1 403 forbidden")
++    assert contains_feed_4xx("request failed status 429")
++    assert not contains_feed_4xx("HTTP/1.1 101 Switching Protocols")
++    assert not contains_feed_4xx("socket closed after 60 seconds")
++
++
++def test_ss_check_reads_peer_column_for_v4_and_v6():
++    assert connection_has_feed_peer("ESTAB 0 0 10.0.0.2:40000 192.0.2.8:443 users:(\"x\",pid=1)", {"192.0.2.8"})
++    assert connection_has_feed_peer("ESTAB 0 0 [::1]:40000 [2001:db8::8]:443", {"2001:db8::8"})
++    assert not connection_has_feed_peer("ESTAB 0 0 192.0.2.8:443 10.0.0.2:40000", {"192.0.2.8"})
++
++
++def test_rpc_capture_uses_one_r010_rpc_call_but_requests_full_block_transactions():
++    class Provider:
++        pass
++    seen = {}
++    def original(self, method, params, deadline, stop=lambda: False):
++        seen.update(method=method, params=params)
++        return {"ok": True}
++    old_rpc = _full_block_rpc.__globals__["_rpc"]
++    try:
++        _full_block_rpc.__globals__["_rpc"] = original
++        provider = Provider()
++        result = _full_block_rpc(provider, "eth_getBlockByNumber", ["0x10", False], 99)
++    finally:
++        _full_block_rpc.__globals__["_rpc"] = old_rpc
++    assert result == {"ok": True}
++    assert seen == {"method": "eth_getBlockByNumber", "params": ["0x10", True]}
++
++
++def test_feed_recorder_preserves_raw_capture_instead_of_r009_rm_compression(tmp_path):
++    from tools.r028_feed_capture import PreserveRawRecorder
++    raw = tmp_path / "feed.raw"
++    raw.write_text("owned test evidence")
++    PreserveRawRecorder(raw_dir=tmp_path / "raw", summary_path=tmp_path / "summary.jsonl").compress_file_zstd(raw)
++    assert raw.read_text() == "owned test evidence"
++    assert not raw.with_suffix(".raw.zst").exists()
++
++
++def test_analyzer_keeps_low_sample_count_degenerate_and_no_claimed_lead(tmp_path):
++    from tools.r028_align_feed_rpc import analyze
++    feed = tmp_path / "feed.jsonl"
++    feed.write_text(json.dumps({"sequence": 500, "first_arrival_monotonic_ns": 1_000_000_000,
++                                "transactions": [{"tx_hash": "0x" + "a" * 64}]}) + "\n")
++    rpc = tmp_path / "rpc"
++    rpc.mkdir()
++    for source in ("official", "chainstack_main", "chainstack_shadow", "alchemy"):
++        (rpc / f"{source}.jsonl").write_text("")
++    result = analyze(feed, rpc)
++    assert result["status"] == "DEGENERATE"
++    assert result["verified_exact_tx_seq_block_samples"] == 0
++    assert result["seq_minus_block_offset_blocks"]["p50"] is None
++
++
++def test_analyzer_quantifies_exact_seq_block_offsets_and_sampling_phase(tmp_path):
++    from tools.r028_align_feed_rpc import analyze
++    feed = tmp_path / "feed.jsonl"
++    rpc = tmp_path / "rpc"
++    rpc.mkdir()
++    feed_rows = []
++    by_source = {s: [] for s in ("official", "chainstack_main", "chainstack_shadow", "alchemy")}
++    for height in range(100, 200):
++        txh = "0x" + f"{height:064x}"
++        recv_s = 10_000.0 + height
++        feed_rows.append({"sequence": height + 10, "first_arrival_monotonic_ns": int(recv_s * 1e9),
++                          "transactions": [{"tx_hash": txh}]})
++        for source in by_source:
++            common = {"method": "eth_getBlockByNumber", "params": [hex(height), True],
++                      "http_status": 200, "valid_jsonrpc": True}
++            by_source[source].append(dict(common, result=None, result_is_null=True,
++                                          end_mono=recv_s - 1.0, start_mono=recv_s - 1.1))
++            block = {"number": hex(height), "hash": "0x" + f"{height:064x}",
++                     "transactions": [{"hash": txh, "transactionIndex": "0x0"}]}
++            by_source[source].append(dict(common, result=block, result_is_null=False,
++                                          end_mono=recv_s - 0.1, start_mono=recv_s - 0.2))
++    feed.write_text("".join(json.dumps(row) + "\n" for row in feed_rows))
++    for source, rows in by_source.items():
++        (rpc / f"{source}.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
++    result = analyze(feed, rpc)
++    assert result["status"] == "SAMPLED"
++    assert result["verified_exact_tx_seq_block_samples"] == 100
++    assert result["seq_minus_block_offset_blocks"]["p50"] == 10
++    assert result["feed_minus_rpc_first_seen_ms_by_source"]["official"]["p50"] == 100.0
++    assert abs(result["quantized_sample_phase_interval_ms_by_source"]["official"]["p50"] - 900.0) < 1e-6
+diff --git a/tests/test_r028_trigger_runner.py b/tests/test_r028_trigger_runner.py
+new file mode 100644
+index 00000000..27cf751f
+--- /dev/null
++++ b/tests/test_r028_trigger_runner.py
+@@ -0,0 +1,657 @@
++import builtins
++import json
++import socket
++import hashlib
++import time
++from decimal import Decimal
++
++import pytest
++
++from scripts.liq_wsnet import r028_trigger_runner as runner
++from scripts.liq_wsnet import r028_feed_provider as feed_provider
++
++
++POOL = "0x" + "12" * 20
++EVENT = {"seq": 1, "recv_monotonic_ns": 1_000_000_000,
++         "tx_hash": "0x" + "34" * 32, "pool_address": POOL,
++         "swap_topic": runner.SWAP_TOPIC, "match_method": "calldata_verified",
++         "evidence_sha256": "56" * 32}
++COMPETITOR = {**EVENT, "seq": 2, "tx_hash": "0x" + "ef" * 32}
++
++
++def test_default_entry_is_explicitly_offline_and_performs_no_io(monkeypatch, capsys):
++    def denied(*args, **kwargs):
++        raise AssertionError("offline entry attempted I/O")
++    monkeypatch.setattr(socket, "socket", denied)
++    monkeypatch.setattr(builtins, "open", denied)
++    assert runner.main([]) == 0
++    assert json.loads(capsys.readouterr().out)["mode"] == "offline_prototype"
++
++
++def test_normalized_trigger_requires_target_and_verified_evidence():
++    assert runner.validate_trigger(EVENT, POOL).seq == 1
++    with pytest.raises(runner.RunnerError, match="target-pool"):
++        runner.validate_trigger({**EVENT, "pool_address": "0x" + "99" * 20}, POOL)
++    with pytest.raises(runner.RunnerError, match="target-pool"):
++        runner.validate_trigger({**EVENT, "evidence_sha256": "bad"}, POOL)
++
++
++def test_receipt_log_cannot_enter_trigger_path_and_calldata_registry_is_checked():
++    with pytest.raises(runner.RunnerError):
++        runner.validate_trigger({**EVENT, "match_method": "receipt_log_verified"}, POOL)
++    calldata = "0x12345678" + "ab" * 24
++    digest = hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
++    config = {"0x" + "99" * 20: ["0x12345678"]}
++    event = {**EVENT, "router_address": "0x" + "99" * 20,
++             "selector": "0x12345678", "calldata": calldata, "evidence_sha256": digest}
++    assert runner.validate_trigger(event, POOL, config).selector == "0x12345678"
++    with pytest.raises(runner.RunnerError, match="trusted calldata"):
++        runner.validate_trigger({**event, "selector": "0x87654321"}, POOL, config)
++    with pytest.raises(runner.RunnerError, match="registry"):
++        runner.validate_live_config({"eoa": runner.R028_EOA, "key_file": runner.R028_KEY_FILE,
++                                     "routes": {}})
++
++
++def test_in_process_feed_source_blocks_and_stamps_local_monotonic_time():
++    class Feed:
++        def recv_until(self, deadline):
++            return {**EVENT, "recv_monotonic_ns": 1}
++    got = runner.InProcessFeedSource(Feed()).next_event(runner.time.monotonic() + 1)
++    assert got["recv_monotonic_ns"] > 1
++
++
++def test_br_throttle_uses_eira_only_below_six_seconds():
++    class FakeAdapter:
++        def warm_status(self, name):
++            return {"socket_alive": True, "connection_reused": True,
++                    "warm_seconds": 1.2, "limiter_wait_seconds": 0.001}
++    class Journal:
++        prior_spent = 0
++        route_samples = {}
++    cfg = {"gas_limit": 21000, "gas_hard_limit": 21000}
++    r = runner.R028TriggerRunner(cfg, POOL, FakeAdapter(), None, Journal(), clock=lambda: 10)
++    r.last_br_send_mono = 5
++    assert r._choose_routes() == ("eira_az3",)
++    r.last_br_send_mono = 3
++    assert r._choose_routes() == runner.R028_ROUTES
++
++
++def test_initial_campaign_bounds_are_fail_closed():
++    class FakeAdapter:
++        pass
++    class Journal:
++        pass
++    with pytest.raises(runner.RunnerError, match="1..20"):
++        runner.R028TriggerRunner({}, POOL, FakeAdapter(), None, Journal(), max_triggers=21)
++
++
++class FakeJournal:
++    prior_spent = Decimal("0")
++    cumulative_spent = Decimal("0.02")
++    today_trigger_count = 0
++    route_samples = {}
++    ledger_ready = True
++    def __init__(self): self.rows = []
++    def append(self, **row): self.rows.append(row)
++
++
++class FakeSource:
++    def __init__(self, rows): self.rows = list(rows)
++    def next_event(self, deadline):
++        if not self.rows:
++            return None
++        row = dict(self.rows.pop(0))
++        row.setdefault("match_monotonic_ns", time.monotonic_ns())
++        return row
++
++
++class FakeAdapter:
++    def __init__(self, send_error=False): self.send_error, self.loaded = send_error, False
++    def preflight(self): return {"status": "READ_ONLY_PREFLIGHT", "chainId": 4663, "key_opened": False}
++    def load_signer(self): self.loaded = True; return object()
++    def estimate_gas(self, deadline): return 60000
++    def fee_status(self, deadline): return 1, 1
++    def sign(self, signer, nonce): return b"fake-raw", "0x" + "ab" * 32
++    def warm_status(self, name): return {"socket_alive": True, "connection_reused": True,
++                                         "warm_seconds": 2, "limiter_wait_seconds": 0}
++    def send(self, route, raw, expected, nonce):
++        if self.send_error and route == "blockrazor_us": raise TimeoutError("fake send timeout")
++        return {"send_start_ns": runner.time.monotonic_ns(), "send_end_ns": runner.time.monotonic_ns()}
++    def receipt(self, tx_hash, deadline): return {"transactionHash": tx_hash, "blockHash": "0x"+"cd"*32,
++        "blockNumber":"0x64", "status":"0x1", "gasUsed":"0x5208", "gasUsedForL1":"0x0",
++        "transactionIndex":hex({EVENT["tx_hash"]:0, "0x"+"ab"*32:1, "0x"+"ef"*32:2}.get(tx_hash, 1)), "effectiveGasPrice":"0x3b9aca00", "from":runner.R028_EOA,
++        "to":runner.R028_EOA}
++    def block(self, number, deadline): return {"hash":"0x"+"cd"*32,"number":"0x64",
++        "transactions":[{"hash":EVENT["tx_hash"]},{"hash":"0x"+"ab"*32},{"hash":"0x"+"ef"*32}]}
++    def head(self, deadline): return 100
++    def latest_nonce(self, deadline): return 6
++
++
++def full_config():
++    return {"gas_limit": 21000, "gas_hard_limit": 70000, "gas_margin": 1000,
++        "eth_usd_upper_bound": Decimal("2500"), "max_fee_gwei": Decimal("1"),
++        "reserve_factor": Decimal("1"), "timeout_seconds": 1, "run_timeout_seconds": 0.02,
++        "fee_refresh_threshold_gwei": "0.005", "confirmations": 1,
++        "eoa": runner.R028_EOA, "starting_nonce": 5}
++
++
++def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas():
++    journal = FakeJournal()
++    adapter = FakeAdapter()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT, COMPETITOR]),
++                                      journal, max_triggers=1).run()
++    assert adapter.loaded and result[0]["own_canonical_position"] == {"block_number":100,"transaction_index":1}
++    assert result[0]["trigger_position"] == {"block_number":100,"transaction_index":0}
++    assert result[0]["competitor"]["canonical_position"] == {"block_number":100,"transaction_index":2}
++    assert result[0]["sample_quality"] == "OBSERVED_PROXY"
++    assert any(row.get("status") == "SETTLED" for row in journal.rows)
++    assert any(row.get("gas_limit") == 61000 for row in journal.rows)
++
++
++def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
++    journal = FakeJournal()
++    runner_obj = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(True), FakeSource([EVENT]),
++                                          journal, max_triggers=1)
++    with pytest.raises(runner.RunnerError, match="UNKNOWN; stop"):
++        runner_obj.run()
++    assert any(row.get("status") == "SETTLED" for row in journal.rows)
++    assert any(row.get("status") == "UNKNOWN" for row in journal.rows)
++
++
++def test_no_trigger_times_out_after_presign_and_discards_without_broadcast_or_nonce_advance():
++    journal, adapter = FakeJournal(), FakeAdapter()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([]),
++                                      journal, max_triggers=1).run()
++    assert result == []
++    assert adapter.loaded is True
++    assert any(row.get("status") == "SIGNED" and row.get("cached") for row in journal.rows)
++    assert not any(row.get("status") in {"PENDING", "UNKNOWN", "SEND_START"} for row in journal.rows)
++    discard = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"]
++    assert discard and discard[-1]["nonce"] == 5 and discard[-1]["result"] == "0x" + "ab" * 32
++
++
++def test_cached_trigger_path_has_no_post_match_rpc_warmup_or_signing():
++    calls = []
++    class OrderedAdapter(FakeAdapter):
++        def estimate_gas(self, deadline): calls.append("estimate"); return 60000
++        def fee_status(self, deadline): calls.append("fee"); return 1, 1
++        def warm_status(self, name): calls.append("warm"); return super().warm_status(name)
++        def load_signer(self): calls.append("keyload"); return super().load_signer()
++        def sign(self, signer, nonce): calls.append("sign"); return super().sign(signer, nonce)
++        def send(self, route, raw, expected, nonce):
++            calls.append("send_start")
++            assert raw == b"fake-raw" and expected == "0x" + "ab" * 32
++            assert calls.count("estimate") == calls.count("fee") == calls.count("keyload") == calls.count("sign") == 1
++            assert calls[-1] == "send_start"
++            return super().send(route, raw, expected, nonce)
++    class OrderedSource(FakeSource):
++        def next_event(self, deadline):
++            calls.append("trigger_return")
++            assert calls.index("estimate") < calls.index("trigger_return")
++            assert calls.index("sign") < calls.index("trigger_return")
++            return super().next_event(deadline)
++    journal = FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, OrderedAdapter(), OrderedSource([EVENT]),
++                                      journal, max_triggers=1).run()
++    assert result and any(x.get("status") == "SETTLED" for x in journal.rows)
++    assert calls.index("trigger_return") < calls.index("send_start")
++    assert calls.count("warm") == len(runner.R028_ROUTES)
++
++
++def test_presign_cache_refreshes_offhot_with_same_nonce_and_distinct_hashes():
++    now = [0.0]
++    class AdvancingSource:
++        def next_event(self, deadline): now[0] = deadline; return None
++    class ChangingSignature(FakeAdapter):
++        count = 0
++        def sign(self, signer, nonce):
++            self.count += 1
++            return (f"fake-{self.count}".encode(), "0x" + f"{self.count:02x}" * 32)
++    adapter, journal = ChangingSignature(), FakeJournal()
++    cfg = full_config(); cfg.update(run_timeout_seconds=125, presign_cache_seconds=60)
++    result = runner.R028TriggerRunner(cfg, POOL, adapter, AdvancingSource(), journal,
++                                      clock=lambda: now[0], max_triggers=1).run()
++    signed = [r for r in journal.rows if r.get("status") == "SIGNED"]
++    discarded = [r for r in journal.rows if r.get("status") == "NOT_SENT_DISCARDED"]
++    assert result == [] and len(signed) == 3 and len(discarded) == 3
++    assert {r["nonce"] for r in signed + discarded} == {5}
++    assert len({r["result"] for r in signed}) == 3
++    assert adapter.count == 3 and not any(r.get("status") in {"PENDING", "SEND_START", "UNKNOWN"}
++                                          for r in journal.rows)
++
++
++def test_future_match_time_is_local_unknown_and_discards_unsigned_cache_only():
++    class FutureMatchSource:
++        def next_event(self, deadline):
++            return {**EVENT, "match_monotonic_ns": time.monotonic_ns() + 10**12}
++    journal = FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(), FutureMatchSource(),
++                                      journal, max_triggers=1).run()
++    assert result == []
++    assert not any(row.get("status") == "UNKNOWN" for row in journal.rows)
++    discard = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"][-1]
++    assert discard["nonce"] == 5 and discard["timing_status"] == "UNKNOWN"
++    assert discard["trigger_tx_hash"] == EVENT["tx_hash"]
++    assert not any(row.get("status") in {"PENDING", "SEND_START"} for row in journal.rows)
++
++
++@pytest.mark.parametrize("ttl", [0, 60.001, float("nan")])
++def test_presign_ttl_is_bounded_before_signing(ttl):
++    adapter, journal = FakeAdapter(), FakeJournal()
++    config = full_config(); config["presign_cache_seconds"] = ttl
++    with pytest.raises(runner.RunnerError, match="at most 60"):
++        runner.R028TriggerRunner(config, POOL, adapter, FakeSource([]), journal,
++                                 max_triggers=1).run()
++    assert not adapter.loaded and not any(row.get("status") == "SIGNED" for row in journal.rows)
++
++
++def test_near_cap_fee_discards_old_signature_then_reestimates_and_resigns_offhot():
++    class NearFeeAdapter(FakeAdapter):
++        fee_calls = 0
++        sign_calls = 0
++        sent_hashes = []
++        def fee_status(self, deadline):
++            self.fee_calls += 1
++            return ((994_999_999, 1) if self.fee_calls == 1 else (1, 1))
++        def estimate_gas(self, deadline): return 60000
++        def sign(self, signer, nonce):
++            self.sign_calls += 1
++            txhash = "0x" + (("cd" if self.sign_calls == 1 else "ab") * 32)
++            return (f"raw-{self.sign_calls}".encode(), txhash)
++        def send(self, route, raw, expected, nonce):
++            self.sent_hashes.append(expected)
++            assert self.fee_calls == 2 and self.sign_calls == 2
++            return super().send(route, b"fake-raw", "0x" + "ab" * 32, nonce)
++    adapter, journal = NearFeeAdapter(), FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
++                                      journal, max_triggers=1).run()
++    signed = [row for row in journal.rows if row.get("status") == "SIGNED"]
++    discarded = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"]
++    assert len(signed) == 2 and signed[0]["result"] == discarded[0]["result"]
++    assert discarded[0]["result"] == "0x" + "cd" * 32
++    assert adapter.sent_hashes == ["0x" + "ab" * 32] * len(runner.R028_ROUTES)
++    assert result and any(row.get("status") == "SETTLED" for row in journal.rows)
++
++
++def test_persistent_near_cap_stops_after_bounded_offhot_refresh_attempts():
++    class AlwaysNearFee(FakeAdapter):
++        fee_calls = 0
++        sign_calls = 0
++        def fee_status(self, deadline): self.fee_calls += 1; return 994_999_999, 1
++        def sign(self, signer, nonce):
++            self.sign_calls += 1
++            return f"near-{self.sign_calls}".encode(), "0x" + f"{self.sign_calls:02x}" * 32
++    class MustNotWaitForTrigger:
++        def next_event(self, deadline): raise AssertionError("trigger wait after persistent near-cap stop")
++    adapter, journal = AlwaysNearFee(), FakeJournal()
++    config = full_config(); config["fee_refresh_max_attempts"] = 2
++    result = runner.R028TriggerRunner(config, POOL, adapter, MustNotWaitForTrigger(),
++                                      journal, max_triggers=1).run()
++    assert result == [] and adapter.fee_calls == adapter.sign_calls == 2
++    assert len([r for r in journal.rows if r.get("status") == "PRESIGN_MAINTENANCE"]) == 2
++    assert len([r for r in journal.rows if r.get("status") == "NOT_SENT_DISCARDED"]) == 2
++    assert not any(r.get("status") in {"UNKNOWN", "PENDING", "SEND_START"} for r in journal.rows)
++
++
++def test_over_cap_fee_stops_with_numeric_maintenance_evidence_before_signing():
++    class OverCapAdapter(FakeAdapter):
++        def fee_status(self, deadline): return 1_000_000_001, 1
++    adapter, journal = OverCapAdapter(), FakeJournal()
++    with pytest.raises(runner.RunnerError, match="exceeds approved maxFee cap"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([]), journal,
++                                 max_triggers=1).run()
++    maintenance = [r for r in journal.rows if r.get("status") == "PRESIGN_MAINTENANCE"]
++    assert maintenance[-1]["action"] == "fee_over_cap_stop"
++    assert maintenance[-1]["base_fee_wei"] + maintenance[-1]["tip_wei"] > maintenance[-1]["cap_wei"]
++    assert not adapter.loaded
++
++
++def test_missing_budget_ledger_fails_before_signer_load():
++    class Missing(FakeJournal): ledger_ready = False
++    adapter, journal = FakeAdapter(), Missing()
++    with pytest.raises(runner.RunnerError, match="complete dated"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]), journal, max_triggers=1).run()
++    assert adapter.loaded is False
++    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal.rows)
++
++
++def test_estimate_failure_discards_nonce_without_signing_or_unknown():
++    class BadEstimate(FakeAdapter):
++        def estimate_gas(self, deadline): raise TimeoutError("fake estimate timeout")
++    journal, adapter = FakeJournal(), BadEstimate()
++    with pytest.raises(TimeoutError):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
++                                 journal, max_triggers=1).run()
++    statuses = [row.get("status") for row in journal.rows]
++    assert "NOT_SENT_DISCARDED" in statuses and "UNKNOWN" not in statuses
++    assert not adapter.loaded
++
++
++def test_dated_budget_ledger_recomputes_real_settled_source_and_detects_sha_change(tmp_path):
++    import json
++    source = tmp_path / "prior.jsonl"
++    source.write_text(json.dumps({"task_run_id":"r011c-20261009T184759Z", "nonce":202,
++        "status":"SETTLED", "spend_usd":"0.02"}) + "\n")
++    sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    ledger = tmp_path / "budget.json"
++    ledger.write_text(json.dumps({"coverage_complete":True, "through_utc":"2026-10-10T00:00:00Z",
++        "cumulative_settled_usd":"0.02", "today_settled_usd":"0",
++        "source_journal":{"path":str(source), "sha256":sha}}))
++    got = runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")
++    assert got["cumulative_spent"] == Decimal("0.02") and got["settled_rows"] == 1
++    source.write_text(source.read_text() + "\n")
++    with pytest.raises(runner.RunnerError, match="SHA mismatch"):
++        runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")
++
++
++def test_unsettled_carry_in_is_not_released_by_budget_ledger(tmp_path):
++    source = tmp_path / "prior.jsonl"
++    source.write_text(json.dumps({"task_run_id":"r011c-20261009T184759Z", "nonce":202,
++        "status":"UNKNOWN", "spend_usd":"0"}) + "\n")
++    sha = hashlib.sha256(source.read_bytes()).hexdigest()
++    ledger = tmp_path / "budget.json"
++    ledger.write_text(json.dumps({"coverage_complete":True, "through_utc":"2026-10-10T00:00:00Z",
++        "cumulative_settled_usd":"0", "today_settled_usd":"0",
++        "source_journal":{"path":str(source), "sha256":sha}}))
++    with pytest.raises(runner.RunnerError, match="unresolved"):
++        runner.validate_budget_ledger(ledger, tmp_path / "r028.jsonl", utc_today="2026-10-10")
++
++
++def _rlp_encode(value):
++    if isinstance(value, list):
++        body = b"".join(_rlp_encode(x) for x in value)
++        prefix = bytes([0xC0 + len(body)]) if len(body) < 56 else bytes([0xF7 + len(len(body).to_bytes((len(body).bit_length()+7)//8, 'big'))]) + len(body).to_bytes((len(body).bit_length()+7)//8, 'big')
++        return prefix + body
++    raw = value if isinstance(value, bytes) else (b"" if value == 0 else int(value).to_bytes((int(value).bit_length()+7)//8, "big"))
++    if len(raw) == 1 and raw[0] < 0x80: return raw
++    return (bytes([0x80 + len(raw)]) if len(raw) < 56 else bytes([0xB7 + len(len(raw).to_bytes((len(raw).bit_length()+7)//8, 'big'))]) + len(raw).to_bytes((len(raw).bit_length()+7)//8, 'big')) + raw
++
++
++def test_fake_nitro_frame_uses_production_provider_construction_and_settles():
++    import base64
++    ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
++    calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
++    fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
++              bytes.fromhex(ROUTER[2:]), b"", calldata, [], b"\x01", b"\x01", b"\x01"]
++    raw_tx = b"\x02" + _rlp_encode(fields)
++    l2msg = b"\x04" + raw_tx
++    batch = b"\x03" + len(l2msg).to_bytes(8, "big") + l2msg
++    envelope = {"messages": [{"sequenceNumber": 77, "message": {"message": {
++        "l2Msg": base64.b64encode(batch).decode()}}}]}
++    frame = json.dumps(envelope).encode()
++    class FakeClient:
++        sock = None
++        def __init__(self): self.calls = 0
++        def read_frame(self):
++            self.calls += 1
++            return (1, frame) if self.calls == 1 else None
++    class EndToEndAdapter(FakeAdapter):
++        def __init__(self): super().__init__(); self.calls = []
++        def send(self, route, raw, expected, nonce):
++            self.calls.append(("send", route, time.monotonic_ns()))
++            self.tx_hash = expected
++            return {"send_start_ns": time.monotonic_ns(), "send_end_ns": time.monotonic_ns()}
++        def receipt(self, tx_hash, deadline):
++            self.calls.append(("receipt", tx_hash, time.monotonic_ns()))
++            got = super().receipt(tx_hash, deadline)
++            got["transactionIndex"] = hex(0 if tx_hash != getattr(self, "tx_hash", "") else 1)
++            return got
++        def block(self, number, deadline):
++            own = getattr(self, "tx_hash", "0x"+"ab"*32)
++            return {"hash":"0x"+"cd"*32,"number":"0x64",
++                    "transactions":[{"hash":tx_hash_for_trigger}, {"hash":own}]}
++    # Determine the feed transaction hash directly from the same offline decoder input.
++    from tools.r029_offline_decoder import decode_single_frame
++    tx_hash_for_trigger = decode_single_frame(frame).tx_hashes[0]
++    adapter, journal = EndToEndAdapter(), FakeJournal()
++    cfg = full_config(); cfg["trusted_router_selectors"] = {ROUTER: [SELECTOR]}
++    runner_obj, provider = feed_provider.build_feed_runner(
++        cfg, POOL, adapter, journal, client=FakeClient(), max_triggers=1,
++        observation_timeout_seconds=0)
++    result = runner_obj.run()
++    assert result[0]["trigger_seq"] == 77
++    assert result[0]["route_ack_count"] == 2
++    assert any(x.get("status") == "SETTLED" for x in journal.rows)
++    assert provider.frame_index == 1 and len(adapter.calls) >= 4
++    assert provider.last_event["recv_monotonic_ns"] <= min(x[2] for x in adapter.calls if x[0] == "send")
++    assert result[0]["timing_ns"]["recv_to_send_ns"] > 0
++
++
++def test_r028_journal_reopens_after_explicit_not_sent_discard(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal
++    path = tmp_path / "r028-journal.jsonl"
++    first = AppendOnlyJournal(path, "r031-20261010T230000Z")
++    first.append("NOT_SENT_DISCARDED", nonce=8)
++    first.close()
++    second = AppendOnlyJournal(path, "r031-20261010T230001Z")
++    second.append("RUN_PREFLIGHT", nonce=8)
++    second.close()
++
++
++def test_r028_journal_not_sent_resolves_reserve_but_unknown_remains_locked(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, GateError
++    path = tmp_path / "independent-r028.jsonl"
++    first = AppendOnlyJournal(path, "r032-discard")
++    first.append("PENDING", nonce=9, tx_hash="0x" + "ab" * 32, worst_reserve_usd="0.2")
++    first.append("NOT_SENT_DISCARDED", nonce=9, errorclass="feed_connect")
++    first.close()
++    reopened = AppendOnlyJournal(path, "r032-next")
++    reopened.append("RUN_PREFLIGHT", nonce=10)
++    reopened.close()
++    unknown = AppendOnlyJournal(path, "r032-unknown")
++    unknown.append("PENDING", nonce=11, tx_hash="0x" + "cd" * 32)
++    unknown.append("UNKNOWN", nonce=11, errorclass="send_timeout")
++    unknown.close()
++    with pytest.raises(GateError, match="unresolved"):
++        AppendOnlyJournal(path, "r032-blocked")
++
++
++def test_provider_caches_every_same_frame_match_before_reading_again(tmp_path, monkeypatch):
++    import base64
++    from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
++    def make_tx(nonce, target=POOL):
++        calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + target[2:] + "00" * 16)
++        fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
++                  bytes.fromhex(ROUTER[2:]), b"", calldata, [], b"\x01", bytes([nonce]), b"\x01"]
++        return b"\x02" + _rlp_encode(fields)
++    txs = [make_tx(1), make_tx(2, "0x" + "78" * 20), make_tx(3)]
++    messages = [b"\x04" + tx for tx in txs]
++    batch = b"\x03" + b"".join(len(m).to_bytes(8, "big") + m for m in messages)
++    frame = json.dumps({"messages": [{"sequenceNumber": 81, "message": {"message": {
++        "l2Msg": base64.b64encode(batch).decode()}}}]}).encode()
++    class Client:
++        sock = None
++        def __init__(self): self.reads = 0; self.closed = False
++        def connect(self, timeout=15): return {":status": "101"}
++        def read_frame(self):
++            self.reads += 1
++            return (1, frame) if self.reads == 1 else None
++        def close(self): self.closed = True
++    client = Client()
++    monkeypatch.setattr(provider_mod.feed_recorder, "check_existing_feed_connections", lambda: (True, "CLEAN"))
++    provider = provider_mod.NitroFeedProvider(POOL, {ROUTER: [SELECTOR]}, client=client,
++                                               lock_path=tmp_path / "liq-feed.lock")
++    provider.connect()
++    from scripts.liq_wsnet import r028_phase2 as phase2
++    phase_lock = tmp_path / "liq-feed.lock"
++    monkeypatch.setattr(phase2, "LOCK_PATH", phase_lock)
++    with pytest.raises(RuntimeError, match="shared feed lock"):
++        phase2.acquire_phase2_feed_lock()
++    first = provider.next_event(time.monotonic() + 1)
++    second = provider.next_event(time.monotonic() + 1)
++    assert first["seq"] == second["seq"] == 81
++    assert first["tx_hash"] != second["tx_hash"]
++    assert first["recv_monotonic_ns"] == second["recv_monotonic_ns"]
++    assert client.reads == 1
++    provider.close()
++    assert client.closed
++    phase_fd = phase2.acquire_phase2_feed_lock()
++    provider_mod.feed_recorder.release_feed_lock(phase_fd, phase_lock)
++
++
++def test_provider_refresh_timeout_returns_no_event_without_reconnect(tmp_path, monkeypatch):
++    from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    class TimeoutClient:
++        sock = None
++        def __init__(self): self.connects = 0
++        def connect(self, timeout=15): self.connects += 1; return {":status": "101"}
++        def read_frame(self): raise socket.timeout()
++        def close(self): pass
++    client = TimeoutClient()
++    monkeypatch.setattr(provider_mod.feed_recorder, "check_existing_feed_connections", lambda: (True, "CLEAN"))
++    provider = provider_mod.NitroFeedProvider(POOL, {}, client=client, lock_path=tmp_path / "timeout.lock")
++    provider.connect()
++    assert provider.next_event(time.monotonic() + 1) is None
++    assert client.connects == 1 and provider.reconnect_count == 0
++    provider.close()
++
++
++def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_path, monkeypatch, capsys):
++    import base64
++    from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    order = []
++    ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
++    calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
++    fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
++              bytes.fromhex(ROUTER[2:]), b"", calldata, [], b"\x01", b"\x01", b"\x01"]
++    raw_tx = b"\x02" + _rlp_encode(fields)
++    l2msg = b"\x04" + raw_tx
++    batch = b"\x03" + len(l2msg).to_bytes(8, "big") + l2msg
++    frame = json.dumps({"messages": [{"sequenceNumber": 77, "message": {"message": {
++        "l2Msg": base64.b64encode(batch).decode()}}}]}).encode()
++    class Client:
++        sock = None
++        def __init__(self): self.connected = self.closed = False; self.calls = 0
++        def connect(self, timeout=15): self.connected = True; return {":status": "101"}
++        def read_frame(self):
++            self.calls += 1
++            if self.calls == 1: order.append("frame")
++            return (1, frame) if self.calls == 1 else None
++        def close(self): self.closed = True
++    class MainAdapter(FakeAdapter):
++        def __init__(self): super().__init__(); self.sent = 0; self.closed = False
++        def estimate_gas(self, deadline): order.append("estimate"); return super().estimate_gas(deadline)
++        def fee_status(self, deadline): order.append("fee"); return super().fee_status(deadline)
++        def warm_status(self, name): order.append("warm"); return super().warm_status(name)
++        def load_signer(self): order.append("keyload"); return super().load_signer()
++        def sign(self, signer, nonce): order.append("sign"); return super().sign(signer, nonce)
++        def send(self, route, raw, expected, nonce):
++            order.append("send_start")
++            self.sent += 1
++            return {"send_start_ns": time.monotonic_ns(), "send_end_ns": time.monotonic_ns()}
++        def close(self): self.closed = True
++    client, adapter = Client(), MainAdapter()
++    cfg = full_config(); cfg.update({"trusted_router_selectors": {ROUTER: [SELECTOR]}, "target_pool": POOL,
++                                     "target_pool_evidence_sha256": "a"*64})
++    config_path, proof_path, ledger_path, evidence_path = [tmp_path / n for n in
++        ("config.json", "proof.json", "budget.json", "pool-evidence.json")]
++    cfg["target_pool_evidence_path"] = str(evidence_path)
++    config_path.write_text(json.dumps(cfg, default=str))
++    evidence_path.write_text(json.dumps({"status": "PASS", "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
++        "feed_raw_sha256": "c"*64, "minimum_unique_tx_required": 5,
++        "target_pool": POOL, "trusted_router_selectors": cfg["trusted_router_selectors"],
++        "top_candidates": [{"pool_address": POOL, "router_address": ROUTER, "selector": SELECTOR,
++            "unique_tx_count": 5, "pool_registry_basis": {"pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
++                                                               "sample_topic_count": 1}}],
++        "candidates": [{"pool_address": POOL, "pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
++                        "swap_count": 5, "sample_topic_count": 1, "source_sha256": "a"*64,
++                        "sample_sha256": "b"*64, "source_path": "offline"}]}))
++    proof_path.write_text(json.dumps({"status": "PREFLIGHT_PASS", "key_opened": False,
++                                      "runner_sha256": "a"*64, "config_sha256": "a"*64}))
++    ledger_path.write_text("{}")
++    monkeypatch.setattr(runner, "_config_sha", lambda path: "a"*64)
++    monkeypatch.setattr(runner, "validate_live_config", lambda value: {**value,
++        "eth_usd_upper_bound": Decimal(str(value["eth_usd_upper_bound"])),
++        "max_fee_gwei": Decimal(str(value["max_fee_gwei"])),
++        "reserve_factor": Decimal(str(value["reserve_factor"]))})
++    monkeypatch.setattr(runner, "validate_budget_ledger", lambda *a, **k: {"cumulative_spent": Decimal(0), "today_spent": Decimal(0)})
++    monkeypatch.setattr(runner, "summarize_r028_journal", lambda *a, **k: {"cumulative_spent": Decimal(0),
++        "today_spent": Decimal(0), "today_trigger_count": 0})
++    monkeypatch.setattr(provider_mod.feed_recorder, "check_existing_feed_connections", lambda: (True, "CLEAN"))
++    journal_path = tmp_path / "r028-independent.jsonl"
++    args = ["--live", "--ack-live-risk", "--accepted-runner-sha256", "a"*64,
++            "--config", str(config_path), "--preflight-proof", str(proof_path),
++            "--budget-ledger", str(ledger_path), "--target-pool-evidence", str(evidence_path),
++            "--journal", str(journal_path), "--task-run-id", "r032-main-fake", "--max-triggers", "1"]
++    assert runner.main(args, _fake_deps={"adapter": adapter, "client": client,
++                                         "lock_path": tmp_path / "liq-feed.lock"}) == 0
++    assert json.loads(capsys.readouterr().out)["status"] == "COMPLETED"
++    assert client.connected and client.closed and adapter.loaded and adapter.sent == 2 and adapter.closed
++    frame_at = order.index("frame")
++    assert all(order.index(name) < frame_at for name in ("estimate", "fee", "keyload", "sign"))
++    assert order.count("warm") == len(runner.R028_ROUTES)
++    assert order.index("frame") < order.index("send_start")
++    assert not any(name in order[frame_at + 1:] for name in ("estimate", "fee", "warm", "keyload", "sign"))
++    rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
++    assert any(row["status"] == "SETTLED" for row in rows)
++    assert all("timestamp_utc" in row and "utc_date" in row for row in rows)
++
++
++def test_main_fake_connect_failure_discards_nonce_and_releases_feed_lock(tmp_path, monkeypatch):
++    from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
++    class FailedClient:
++        def connect(self, timeout=15): raise ConnectionError("fake connect failure")
++        def close(self): self.closed = True
++    class NoSendAdapter(FakeAdapter):
++        def __init__(self): super().__init__(); self.sent = 0; self.closed = False
++        def send(self, *args): self.sent += 1; raise AssertionError("send after failed connect")
++        def close(self): self.closed = True
++    client, adapter = FailedClient(), NoSendAdapter()
++    cfg = full_config(); cfg.update({"trusted_router_selectors": {ROUTER: [SELECTOR]}, "target_pool": POOL,
++                                     "target_pool_evidence_sha256": "a"*64})
++    config_path, proof_path, ledger_path, evidence_path = [tmp_path / n for n in
++        ("config.json", "proof.json", "budget.json", "pool-evidence.json")]
++    cfg["target_pool_evidence_path"] = str(evidence_path)
++    config_path.write_text(json.dumps(cfg, default=str))
++    evidence_path.write_text(json.dumps({"status": "PASS", "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
++        "feed_raw_sha256": "c"*64, "minimum_unique_tx_required": 5,
++        "target_pool": POOL, "trusted_router_selectors": cfg["trusted_router_selectors"],
++        "top_candidates": [{"pool_address": POOL, "router_address": ROUTER, "selector": SELECTOR,
++            "unique_tx_count": 5, "pool_registry_basis": {"pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
++                                                               "sample_topic_count": 1}}],
++        "candidates": [{"pool_address": POOL,
++        "pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC, "swap_count": 5,
++        "sample_topic_count": 1, "source_sha256": "a"*64, "sample_sha256": "b"*64,
++        "source_path": "offline"}]}))
++    proof_path.write_text(json.dumps({"status": "PREFLIGHT_PASS", "key_opened": False,
++                                      "runner_sha256": "a"*64, "config_sha256": "a"*64}))
++    ledger_path.write_text("{}")
++    monkeypatch.setattr(runner, "_config_sha", lambda path: "a"*64)
++    monkeypatch.setattr(runner, "validate_live_config", lambda value: {**value,
++        "eth_usd_upper_bound": Decimal(str(value["eth_usd_upper_bound"])),
++        "max_fee_gwei": Decimal(str(value["max_fee_gwei"])),
++        "reserve_factor": Decimal(str(value["reserve_factor"]))})
++    monkeypatch.setattr(runner, "validate_budget_ledger", lambda *a, **k: {"cumulative_spent": Decimal(0), "today_spent": Decimal(0)})
++    monkeypatch.setattr(runner, "summarize_r028_journal", lambda *a, **k: {"cumulative_spent": Decimal(0),
++        "today_spent": Decimal(0), "today_trigger_count": 0})
++    monkeypatch.setattr(provider_mod.feed_recorder, "check_existing_feed_connections", lambda: (True, "CLEAN"))
++    journal_path, lock_path = tmp_path / "r028-independent.jsonl", tmp_path / "liq-feed.lock"
++    args = ["--live", "--ack-live-risk", "--accepted-runner-sha256", "a"*64, "--config", str(config_path),
++            "--preflight-proof", str(proof_path), "--budget-ledger", str(ledger_path),
++            "--target-pool-evidence", str(evidence_path), "--journal", str(journal_path),
++            "--task-run-id", "r032-connect-fail", "--max-triggers", "1"]
++    with pytest.raises(ConnectionError, match="fake connect failure"):
++        runner.main(args, _fake_deps={"adapter": adapter, "client": client, "lock_path": lock_path})
++    rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
++    assert rows[-1]["status"] == "NOT_SENT_DISCARDED"
++    assert adapter.loaded is False and adapter.sent == 0 and adapter.closed and client.closed
++    lock_fd = provider_mod.feed_recorder.acquire_feed_lock(lock_path)
++    provider_mod.feed_recorder.release_feed_lock(lock_fd, lock_path)
++
++
++def test_signed_tx_parser_handles_legacy_type1_and_type2_and_rejects_bad_shape():
++    to = bytes.fromhex("99" * 20)
++    data = bytes.fromhex("12345678" + "ab" * 24)
++    legacy = _rlp_encode([b"\x01", b"\x02", b"\x03", to, b"", data,
++                          b"\x25", b"\x01", b"\x01"])
++    type1 = b"\x01" + _rlp_encode([b"\x01", b"\x01", b"\x02", b"\x03", to,
++                                   b"", data, [], b"\x01", b"\x01", b"\x01"])
++    type2 = b"\x02" + _rlp_encode([b"\x01", b"\x01", b"\x02", b"\x03", b"\x04", to,
++                                   b"", data, [], b"\x01", b"\x01", b"\x01"])
++    for raw, expected_type in ((legacy, "0"), (type1, "1"), (type2, "2")):
++        tx_to, tx_data, tx_type = feed_provider.signed_tx_fields(raw)
++        assert (tx_to, tx_data, tx_type) == ("0x" + to.hex(), "0x" + data.hex(), expected_type)
++    with pytest.raises(ValueError):
++        feed_provider.signed_tx_fields(type2[:-2])
+diff --git a/tools/r029_offline_decoder.py b/tools/r029_offline_decoder.py
+new file mode 100644
+index 00000000..5b38ea2c
+--- /dev/null
++++ b/tools/r029_offline_decoder.py
+@@ -0,0 +1,299 @@
++#!/usr/bin/env python3
++"""Offline Arbitrum Nitro sequencer feed frame and transaction decoder for R029.
++
++Strictly adheres to:
++1. Pure, zero-I/O decoding per frame.
++2. Streaming length-prefixed (4-byte big-endian uint32 + raw_frame) gzip/binary reading (<= 1GB memory).
++3. Binds recv timestamps strictly to frame SHA256 and feed summary records, never decoding time.
++4. Correctly extracts raw signed transactions from Nitro L2Message (kind 3 batch, kind 4 signed tx).
++5. Computes standard Ethereum tx hash via keccak256(raw_tx_bytes).
++"""
++from __future__ import annotations
++
++import base64
++import gzip
++import hashlib
++import json
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import BinaryIO, Dict, Iterator, List, Optional, Tuple
++
++try:
++    from Crypto.Hash import keccak
++
++    def _keccak256(data: bytes) -> bytes:
++        k = keccak.new(digest_bits=256)
++        k.update(data)
++        return k.digest()
++except ImportError:
++    # Fallback to local pure-Python keccak if pycryptodome is missing
++    from tools.onchain_research.keccak_topic import keccak256 as _keccak256
++
++# Nitro L2 message kinds
++L2_MSG_KIND_BATCH = 3
++L2_MSG_KIND_SIGNED_TX = 4
++_MAX_BATCH_NESTING_DEPTH = 4
++
++
++@dataclass
++class DecodedTx:
++    tx_hash: str
++    tx_index_in_msg: int
++    raw_bytes_len: int
++    raw_bytes: bytes = b""
++
++
++@dataclass
++class DecodedMessage:
++    sequence_number: Optional[int]
++    txs: List[DecodedTx] = field(default_factory=list)
++    kind_counts: Dict[int, int] = field(default_factory=dict)
++    unsupported_kinds: Dict[int, int] = field(default_factory=dict)
++    decode_error: Optional[str] = None
++
++
++@dataclass
++class FrameDecodeResult:
++    frame_index: int
++    frame_sha256: str
++    raw_len: int
++    frame_type: str
++    decode_status: str  # "SUCCESS" | "DECODE_FAILED" | "HEARTBEAT"
++    failure_reason: Optional[str] = None
++    failure_byte_offset: Optional[int] = None
++    messages: List[DecodedMessage] = field(default_factory=list)
++
++    @property
++    def total_txs(self) -> int:
++        return sum(len(m.txs) for m in self.messages)
++
++    @property
++    def tx_hashes(self) -> List[str]:
++        out = []
++        for m in self.messages:
++            out.extend(tx.tx_hash for tx in m.txs)
++        return out
++
++
++def _decode_l2_message_bytes(
++    raw: bytes,
++    kind_counts: Dict[int, int],
++    unsupported_kinds: Dict[int, int],
++    depth: int = 0,
++) -> List[bytes]:
++    """Recursively decodes raw Nitro L2Message bytes into signed-tx byte segments."""
++    if not raw:
++        raise ValueError("empty L2 message (no kind byte)")
++    if depth > _MAX_BATCH_NESTING_DEPTH:
++        raise ValueError(f"batch nesting exceeded max depth {_MAX_BATCH_NESTING_DEPTH}")
++
++    kind = raw[0]
++    kind_counts[kind] = kind_counts.get(kind, 0) + 1
++
++    if kind == L2_MSG_KIND_BATCH:
++        body = raw[1:]
++        tx_list: List[bytes] = []
++        offset = 0
++        while offset < len(body):
++            if offset + 8 > len(body):
++                raise ValueError(f"truncated batch at offset {offset}: less than 8 bytes for length prefix")
++            length = int.from_bytes(body[offset : offset + 8], "big")
++            offset += 8
++            if offset + length > len(body):
++                raise ValueError(
++                    f"truncated batch at offset {offset}: segment length {length} exceeds remaining {len(body) - offset}"
++                )
++            segment = body[offset : offset + length]
++            offset += length
++            tx_list.extend(_decode_l2_message_bytes(segment, kind_counts, unsupported_kinds, depth + 1))
++        return tx_list
++
++    if kind == L2_MSG_KIND_SIGNED_TX:
++        raw_tx = raw[1:]
++        if not raw_tx:
++            raise ValueError("signed tx message has empty payload")
++        return [raw_tx]
++
++    unsupported_kinds[kind] = unsupported_kinds.get(kind, 0) + 1
++    return []
++
++
++def decode_l2msg_base64(l2msg_b64: str) -> DecodedMessage:
++    """Decodes a single base64-encoded Nitro l2Msg into DecodedMessage."""
++    kind_counts: Dict[int, int] = {}
++    unsupported_kinds: Dict[int, int] = {}
++    try:
++        raw = base64.b64decode(l2msg_b64, validate=False)
++        tx_bytes_list = _decode_l2_message_bytes(raw, kind_counts, unsupported_kinds)
++        decoded_txs = [
++            DecodedTx(
++                tx_hash="0x" + _keccak256(b).hex(),
++                tx_index_in_msg=idx,
++                raw_bytes_len=len(b),
++                raw_bytes=b,
++            )
++            for idx, b in enumerate(tx_bytes_list)
++        ]
++        return DecodedMessage(
++            sequence_number=None,
++            txs=decoded_txs,
++            kind_counts=kind_counts,
++            unsupported_kinds=unsupported_kinds,
++            decode_error=None,
++        )
++    except Exception as ex:
++        return DecodedMessage(
++            sequence_number=None,
++            txs=[],
++            kind_counts=kind_counts,
++            unsupported_kinds=unsupported_kinds,
++            decode_error=repr(ex),
++        )
++
++
++def decode_single_frame(raw_frame: bytes, frame_index: int = 0) -> FrameDecodeResult:
++    """Decodes one raw frame payload, capturing frame sha256 and extracted txs."""
++    raw_len = len(raw_frame)
++    frame_sha256 = hashlib.sha256(raw_frame).hexdigest()
++
++    if not raw_frame:
++        return FrameDecodeResult(
++            frame_index=frame_index,
++            frame_sha256=frame_sha256,
++            raw_len=0,
++            frame_type="EMPTY",
++            decode_status="DECODE_FAILED",
++            failure_reason="ZERO_LENGTH_FRAME",
++            failure_byte_offset=0,
++        )
++
++    # 1. Check for JSON structure
++    stripped = raw_frame.strip()
++    if stripped.startswith(b"{") and stripped.endswith(b"}"):
++        try:
++            text = raw_frame.decode("utf-8")
++            doc = json.loads(text)
++        except Exception as ex:
++            return FrameDecodeResult(
++                frame_index=frame_index,
++                frame_sha256=frame_sha256,
++                raw_len=raw_len,
++                frame_type="MALFORMED_JSON",
++                decode_status="DECODE_FAILED",
++                failure_reason=f"JSON_PARSE_ERROR: {ex}",
++                failure_byte_offset=0,
++            )
++
++        if "confirmedSequenceNumberMessage" in doc:
++            conf_seq = doc["confirmedSequenceNumberMessage"].get("sequenceNumber")
++            msg = DecodedMessage(sequence_number=conf_seq)
++            return FrameDecodeResult(
++                frame_index=frame_index,
++                frame_sha256=frame_sha256,
++                raw_len=raw_len,
++                frame_type="CONFIRMED_HEARTBEAT",
++                decode_status="HEARTBEAT",
++                messages=[msg],
++            )
++
++        msgs = doc.get("messages", [])
++        if isinstance(msgs, list):
++            decoded_msgs: List[DecodedMessage] = []
++            for m in msgs:
++                if not isinstance(m, dict):
++                    continue
++                seq = m.get("sequenceNumber")
++                imsg = m.get("message", {})
++                if isinstance(imsg, dict):
++                    sub_imsg = imsg.get("message", {})
++                    if isinstance(sub_imsg, dict):
++                        l2msg = sub_imsg.get("l2Msg")
++                        if isinstance(l2msg, str):
++                            dm = decode_l2msg_base64(l2msg)
++                            dm.sequence_number = seq
++                            decoded_msgs.append(dm)
++                            continue
++                # If no l2Msg found, record message without txs
++                dm_missing = DecodedMessage(sequence_number=seq, decode_error="MISSING_L2MSG")
++                decoded_msgs.append(dm_missing)
++
++            # Check if any message failed decoding
++            err_msg = next((dm.decode_error for dm in decoded_msgs if dm.decode_error and dm.decode_error != "MISSING_L2MSG"), None)
++            if err_msg:
++                return FrameDecodeResult(
++                    frame_index=frame_index,
++                    frame_sha256=frame_sha256,
++                    raw_len=raw_len,
++                    frame_type="NITRO_JSON",
++                    decode_status="DECODE_FAILED",
++                    failure_reason=f"L2MSG_DECODE_ERROR: {err_msg}",
++                    failure_byte_offset=0,
++                    messages=decoded_msgs,
++                )
++
++            return FrameDecodeResult(
++                frame_index=frame_index,
++                frame_sha256=frame_sha256,
++                raw_len=raw_len,
++                frame_type="NITRO_JSON",
++                decode_status="SUCCESS",
++                messages=decoded_msgs,
++            )
++
++    # 2. Binary Nitro fallback (unsupported raw binary, not zero-error success)
++    if len(raw_frame) >= 8:
++        try:
++            seq = int.from_bytes(raw_frame[0:8], "big")
++            return FrameDecodeResult(
++                frame_index=frame_index,
++                frame_sha256=frame_sha256,
++                raw_len=raw_len,
++                frame_type="BINARY_NITRO",
++                decode_status="UNSUPPORTED_BINARY",
++                failure_reason="RAW_BINARY_NOT_DECODED",
++                messages=[DecodedMessage(sequence_number=seq)],
++            )
++        except Exception as ex:
++            return FrameDecodeResult(
++                frame_index=frame_index,
++                frame_sha256=frame_sha256,
++                raw_len=raw_len,
++                frame_type="BINARY_NITRO",
++                decode_status="DECODE_FAILED",
++                failure_reason=f"BINARY_NITRO_PARSE_ERROR: {ex}",
++                failure_byte_offset=0,
++            )
++
++    return FrameDecodeResult(
++        frame_index=frame_index,
++        frame_sha256=frame_sha256,
++        raw_len=raw_len,
++        frame_type="UNKNOWN",
++        decode_status="DECODE_FAILED",
++        failure_reason="FRAME_TOO_SHORT_OR_UNRECOGNIZED",
++        failure_byte_offset=0,
++    )
++
++
++def stream_length_prefixed_frames(stream: BinaryIO) -> Iterator[Tuple[int, bytes]]:
++    """Yields (frame_index, raw_bytes) reading 4-byte big-endian lengths from stream."""
++    frame_index = 0
++    while True:
++        len_bytes = stream.read(4)
++        if not len_bytes:
++            break
++        if len(len_bytes) < 4:
++            raise ValueError(f"Truncated length prefix at frame {frame_index}: got {len(len_bytes)} bytes")
++        flen = int.from_bytes(len_bytes, "big")
++        data = stream.read(flen)
++        if len(data) < flen:
++            raise ValueError(f"Truncated frame payload at frame {frame_index}: expected {flen} got {len(data)}")
++        yield frame_index, data
++        frame_index += 1
++
++
++def stream_raw_gz_frames(gz_path: Path) -> Iterator[FrameDecodeResult]:
++    """Streams and decodes frames from a 4-byte length-prefixed raw.gz file."""
++    with gzip.open(gz_path, "rb") as f:
++        for idx, raw_frame in stream_length_prefixed_frames(f):
++            yield decode_single_frame(raw_frame, frame_index=idx)

@@ -1,0 +1,711 @@
+{
+  "status": "PASS",
+  "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
+  "claim": "feed calldata sampling proxy; not proof of successful swap or complete pool flow",
+  "deviation": "calldata pool-byte match misses V2/V3 router calls that omit the pool address",
+  "feed_raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/R029-phase2/feed_raw/feed_20261009_21.raw.gz",
+  "feed_raw_sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
+  "template_path": "ops/t2/liq/T001/r011c-live-config.json",
+  "template_sha256": "c2a0ef0ce7f8962854ab2de1ea501e6ee8d3a82f5c81e10ca069b362a7339de2",
+  "minimum_unique_tx_required": 5,
+  "unique_feed_tx_count": 82818,
+  "candidate_count": 354,
+  "top_candidates": [
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
+      "selector": "0x0a2b8f36",
+      "unique_tx_count": 281,
+      "sample_tx_hashes": [
+        "0xec5ac231f9e3c28822e865b9088b3ab2486823496f8d5650c4da01d7d6221768",
+        "0x9a64c034b24b67cc7573b84cd2c6d052017a6696a874965f2ee18f481052ccc5",
+        "0x3824452b05beb92717b984356e1201d7189a76f5c071f4cd2347e0879d672039",
+        "0xbe145aa6468402bb85c6a077ab97ae9e40efcb715c03ef2771101dc45832ca51",
+        "0x2f0211a4f0665b034ffad3ba4db1c44290ba332ad0814699cf7df8e27c7e4481"
+      ],
+      "sample_sequences": [
+        84461919,
+        84461984,
+        84462091,
+        84462130,
+        84462207
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xfe3bfd57857117f35e849f35429a76136837f224",
+      "selector": "0xfb8fe5f2",
+      "unique_tx_count": 215,
+      "sample_tx_hashes": [
+        "0xd31aca36fa63a30e1ec45a28484c8cf8a6616362c6c3fd39108de248018cb094",
+        "0x24ac4a705213ba7d137ec02494b655171c22e245c070af985514cac3b1872b76",
+        "0x87160fe595ff6fb60b887da0573f742ec63db7fdc54ba8151d599b6b8e039814",
+        "0xfca50d9cf4626ddaf8a29fdb68f85f513a2278e98b70c5a9283a047d549062c3",
+        "0xa17f23325eae058b6bf7b9b1c7239e3056248f006fceeb8546509be08e8f2444"
+      ],
+      "sample_sequences": [
+        84466040,
+        84466041,
+        84466042,
+        84466043,
+        84466044
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "selector": "0x765e827f",
+      "unique_tx_count": 212,
+      "sample_tx_hashes": [
+        "0xd8747b49fcc9fe8f09baa19ad36d3709c9bfa561aa1be3ac96cb70486df09462",
+        "0xd73fc39a1c45ebe4e19f80bab962200ca9e53df094a24b87b2d9d2987eb3185a",
+        "0x9b9e7f21d46da38aa4c4ba53e4b11b4854677c095600595e90ce8b5d5c41d7e3",
+        "0xa1cf6c83bd87f1fecd0c240748d09c64473b7cf348f8f334292e22b4455b5e67",
+        "0xcba45bb2084a9062fda64fef3af5cddaf1e6b6d28697fd5c768283b738c9b1bb"
+      ],
+      "sample_sequences": [
+        84461982,
+        84462153,
+        84462188,
+        84462295,
+        84462526
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x1dbe78ed0206045925b63b549fc630f8efa136c1",
+      "selector": "0x00000005",
+      "unique_tx_count": 128,
+      "sample_tx_hashes": [
+        "0xd838a091d342c518ce99e75f863826296af48890392d3e174fbf3918ef325444",
+        "0xbbc0c413ffeb71b02f868ae0f948b20cc13fcfa3fc4c3edb3ad6bf8d03300f85",
+        "0xbc69216436dbed6f01e0304335e0c89baa0d500e76c90aad06569c11b34cf28f",
+        "0xd532a323d5bdeb638527961cbd4183a18447b19965a170cdb9f16485c349038a",
+        "0x40a5cf806cf7417e0ba71a5931879d1d36801bbe8725b93093abe93cda2d5e60"
+      ],
+      "sample_sequences": [
+        84462956,
+        84462957,
+        84464761,
+        84464763,
+        84464763
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "selector": "0x000000e7",
+      "unique_tx_count": 116,
+      "sample_tx_hashes": [
+        "0x948c02600dc8f404ba909b02dd6997fb2d20b913d98c317daaac8583b0859d3e",
+        "0xfe4ff26c59e9092939f1cae7ff217b579364cac5fa271bc29dcf388652fbbf48",
+        "0x01642f231612e69aacb264c81f8a91e3844113011448460e71717d1bacf29b29",
+        "0xed5f398d8f20eac53fa82a32177c02932109c553f6099082869f5df3fa95fd57",
+        "0x00966245ee5485f74da551c18503d5d07e74115d49a18cccf2a10eed5e679431"
+      ],
+      "sample_sequences": [
+        84462607,
+        84462607,
+        84462608,
+        84462705,
+        84462706
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xb6509e529ef757cc54a4e7d35f7443562b699441",
+      "selector": "0x1206ee6b",
+      "unique_tx_count": 115,
+      "sample_tx_hashes": [
+        "0x5d961a3d215f2a2b1cdbe7eae2e5692edfbe10a252b523a6dcb9ed1de60a5d67",
+        "0xeeeb030a57e287c0210af77ce8cb29478a3c5361d13a54dbe8278458cf60950c",
+        "0x2093c3cfedb74d10aa13d5d5a14859ba2a0b4f9fb6a1e373a8dcf895be94ac92",
+        "0x14ca93e51b17273ce6846710a97373ca0f83c5d1345df78c89de51ed6f5b0cb1",
+        "0x7690e0f7d33e8f4111dded2b9cdf4ef1edfb43fbab3810c6d5d3a5fa9bba7314"
+      ],
+      "sample_sequences": [
+        84461936,
+        84462072,
+        84462229,
+        84462231,
+        84462233
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+      "selector": "0x4d819a2a",
+      "unique_tx_count": 103,
+      "sample_tx_hashes": [
+        "0xe65e15f981ebecf72259f72b85a755a64cdbc5b12784ae076b2c489b27eeba26",
+        "0x01bfb2fd05851c19f22d3b6a86840d61f06525c1f9e0a52200debb2e403ba61a",
+        "0xc8b2ec4d107aa1b916c516248c4c8da14baf0ef7d0df0cdc589fb154b591a4b9",
+        "0xd08ad1f9622555d0895693fb380af2cbb24afe973960135d7700f8111dcd481d",
+        "0x695a13db0d77e2573f683db6fc508f78f1231b7088db1e8455651293c4b0c20c"
+      ],
+      "sample_sequences": [
+        84461981,
+        84462085,
+        84462165,
+        84462737,
+        84462878
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+      "router_address": "0xfe3bfd57857117f35e849f35429a76136837f224",
+      "selector": "0xfb8fe5f2",
+      "unique_tx_count": 94,
+      "sample_tx_hashes": [
+        "0x79cf101795141d3f390206cc2fc861098af68da53087c39e40bf0179bbed5601",
+        "0xf54eff0068b304bec380e54dcb165f9086194b0155a2f2930fed90127f9ec2c8",
+        "0xfb61d807c24bf304c19ce8761c3b8abfb61095ae29ff394a7ac689dfa68a6cb0",
+        "0x3feb7c79b9b1dfba0016ffff2ab542285b2d1344f42bc5aa7e1cf11dc3620b61",
+        "0xa3c3af120067d70fc29244d862b23f865691afee7bbc4b314ce39a8e689248e7"
+      ],
+      "sample_sequences": [
+        84474766,
+        84474767,
+        84474768,
+        84474769,
+        84474770
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+        "pair": "WETH/USDG",
+        "swap_count": 8766,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 7,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+      "selector": "0x3d78507c",
+      "unique_tx_count": 93,
+      "sample_tx_hashes": [
+        "0xba6c6ad88b55c54964bbf8335ebf57688a992a56a51e0985f6fe4ab327548f32",
+        "0x2a8c1477d3b89f4ec8b6f4304944d29387e100dcc07f5fe4bd3fd4a6dc451689",
+        "0xea745efa6e2d52bb9a055d7e197b9e3c211bf5fff3da6bf8496ac707e6509aa1",
+        "0xf3c86c6dc2d71b9b36fa28abd5d0abe813a30110af009024a763f506a023240d",
+        "0x6d7102f925526a0ad762e1e2810e48e9a5d8bfb9d8b82a2adedbed295ba78574"
+      ],
+      "sample_sequences": [
+        84461950,
+        84461950,
+        84462396,
+        84462396,
+        84462470
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x9689992f5b5c09447f15906d8d11214944488341",
+      "selector": "0x3e0f9c3c",
+      "unique_tx_count": 76,
+      "sample_tx_hashes": [
+        "0x425a2632f19162c3fb244cc58719f515b2b03413e08f9e87723f54a2b51cb69e",
+        "0x1112ea659c8fd7dd0bd83bdd26fef6277528c801327344b6a4208eb6a45e41d0",
+        "0xc78117a4fd373cb42a1a6619476dc489cfbe69d4cc49e74fb6a83c30ae0bb69c",
+        "0x37179973c0138efdebb70b4cd256d7e5311088985e3928f8b98d83abff0219c4",
+        "0x791d4cbb2e20af7e849b7e68c9bbe099282691e4efe5517e045f42f224fa4718"
+      ],
+      "sample_sequences": [
+        84462107,
+        84462107,
+        84462121,
+        84462121,
+        84464446
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xc2e1646d4a2f3b4199f869a9a888373d697a6027",
+      "selector": "0x438ea00a",
+      "unique_tx_count": 71,
+      "sample_tx_hashes": [
+        "0xc95395ea3b906982ecccb2522e1c9d231c066632fae907284a3e9df440ee981c",
+        "0x62c698f97e1da903e30328b59e567196ba2e252ec648bf7d8422cac84a3557f6",
+        "0x21e73919c86e343198426c2c615073b4edea80ce3cb6d407f465489fce263adb",
+        "0x6ed2d2ba496318ae60c91ecd9c1ca493c8d265ba83f86029834615dcb19832f2",
+        "0x28b14d35609048d463bd56df2853cec8a59104dcc3523fb67970a3e49e0de150"
+      ],
+      "sample_sequences": [
+        84462036,
+        84462141,
+        84462189,
+        84462561,
+        84462721
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xf0b7eaaf868191adc00065ca13391ef436ce8faf",
+      "selector": "0x39ecce49",
+      "unique_tx_count": 64,
+      "sample_tx_hashes": [
+        "0xc078ba63e95b7a97af9ab32aba0a4bf33a7f04f710e45d2ad6a8ef4f26df7e52",
+        "0xef6f2665a7766b564e41ce6252d49b91e5a9fbd8357958d228f1217c5e0000ec",
+        "0x82a6f3856093c617c314554dab18e23a55f4566d4d6f38daab257265718c67e6",
+        "0x72ca07b0e8843563eab63f12fb833066300c7f51c1eb4b472e8680668fddeb33",
+        "0xb022b48d166f466ed087dc61f922d879c3fd75c796fb3d1889a97ec8f89134ab"
+      ],
+      "sample_sequences": [
+        84462235,
+        84462290,
+        84462539,
+        84462731,
+        84462776
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x5527ca3b80252636830dbcb1713739070c6ba5b8",
+      "selector": "0x3d3ddae3",
+      "unique_tx_count": 62,
+      "sample_tx_hashes": [
+        "0xb0d2b4db36a8d314e90e2ae9849a9c5a62b1331e07610f3951346a7f8154c21d",
+        "0xfd750f66b8c802d68ac1755bdb2ff5620e7b4ec39268609117db4585052fdab6",
+        "0xce35b3b0562a4b8dde0306f3e4cff651f9e87f7fe9a5e1aaad8d3184f8da6092",
+        "0xcd6ee9546f8e3f91fbfbf79b2e494ed80b6c62f847d02e3fa1bfadedcb450c51",
+        "0x17c63dd088aa1f2b0104661f7c6429f6089c978a0a30162c040653b9c3816cdb"
+      ],
+      "sample_sequences": [
+        84461950,
+        84461950,
+        84461950,
+        84461950,
+        84461950
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x42a8c789118418dec002435865c57141b237e36b",
+      "selector": "0x0205ee6b",
+      "unique_tx_count": 52,
+      "sample_tx_hashes": [
+        "0x9f1693fa6aaa2b372c0c9ea672e3b09176c22102c7e0244c0498162103246227",
+        "0x5be37583f88970b16004dd86dc31f01762c5c53a0d3fc239440ac42b06760048",
+        "0xd89043ef229a1d073a0ba915551aecd6b345ab6981dd1c70c0046b4840789e70",
+        "0x9035eaffa9e2bc7be2869fdd0e17c2687c11a7d5d45c8025ec3185e81e564057",
+        "0x8bb397b146510c0e8a2316a14a176298af377d1838800dc8b8f36552d972906a"
+      ],
+      "sample_sequences": [
+        84463410,
+        84463412,
+        84463414,
+        84463495,
+        84463990
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x4df16ff5763a4ffbad8d9dd53dd8b73ed072dada",
+      "selector": "0x2938a588",
+      "unique_tx_count": 45,
+      "sample_tx_hashes": [
+        "0x0575a5f1d596b05f2fefa277e3be9e62995b795e23cbf9faa7c4baaedd3ad7a0",
+        "0xe586460bc43dd1d2eac35fdcdeb5b337b6160f9d2a1bc41b17edfa1f5928472a",
+        "0x8bef3651631998df2a4f0d304ca20b12f9c4c2a40557862e174fe42f994b0f81",
+        "0x4a1f2b48ca7ca2104f2e31583a9272a7b829e631de0679ec77f19174e0bc4a58",
+        "0xa2e415deada0066e0cbc3b4ac4cf991811b8d91c853fef45fa90a11480ca4f9a"
+      ],
+      "sample_sequences": [
+        84462396,
+        84462471,
+        84462698,
+        84462913,
+        84462999
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xc1552b02672894287c7016a0e214bfa54eef7c03",
+      "selector": "0x23000000",
+      "unique_tx_count": 45,
+      "sample_tx_hashes": [
+        "0x7a9c039a2a67c3add7028f28bf4353c3f37d6a06447334959333bb62f173bba4",
+        "0xd27e4463718002cfdc7e761ea666228a9d408442c2cdab5678e661c1c31552d7",
+        "0xaa81a4869f85be812234668718e87ddc493e8c64be572957002126002da8b56f",
+        "0x1a7bd26119dbc990d4fe9bfc508def1a1c2d42b4432485aa96d00ca3b028ec1f",
+        "0x4b38df6d6490c97ab93a3ae90b572b9b781ae547c1ed0b88624e8dbeed25e86d"
+      ],
+      "sample_sequences": [
+        84461950,
+        84462396,
+        84462419,
+        84462629,
+        84462665
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+      "selector": "0x00000000",
+      "unique_tx_count": 42,
+      "sample_tx_hashes": [
+        "0x71fa63f6f085e101b2d02fa986118ea97c275af2e8ca589ab8ae5ec16ba37ce8",
+        "0xd1eacee955f27d1bb692fc33369abc5db2f2c82e2d443f540b8d508b87efa660",
+        "0xeca248ee45c2194c01be54bf91ef5a6ce562f615ec3f172f7b9fb5011a7b2173",
+        "0x89b38e7b9a3905cd986f0b750f82202282ab6a50a44973dcec5e87abc9ae82ed",
+        "0x052ef0adce17faaa557cf5ee8d5830a28c7f1dee5453d6c5cf73f8b7cc74f99b"
+      ],
+      "sample_sequences": [
+        84461950,
+        84462697,
+        84462698,
+        84462998,
+        84462999
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "selector": "0x310bd7d3",
+      "unique_tx_count": 42,
+      "sample_tx_hashes": [
+        "0xda818849bf49f2b191303663f55ad543d9a571c6c029eb16dd41924f20e8e0e6",
+        "0x99e6506e1dc672e2205bec7c6a8eeec58c76464296553fecc0029ba9e02b4e46",
+        "0x63a1aa97b1442a337a4195e28421c98bb1f25c0500b1de7aca6096f3d53c30a3",
+        "0x5afcd40e9aa3a2c81d58645f838b5c258a733f41cddda1849651c58edd1f9e19",
+        "0x62761b8ac8264e430ce63efabe8034296402acab3d7f52d0f0918b89251d434c"
+      ],
+      "sample_sequences": [
+        84462607,
+        84462608,
+        84462615,
+        84462707,
+        84462708
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0xc1552b02672894287c7016a0e214bfa54eef7c03",
+      "selector": "0xa3000000",
+      "unique_tx_count": 40,
+      "sample_tx_hashes": [
+        "0xe53ca19bb789c2b17d0967004de4b4344f4ce38a91442f0770da61ee36c5c901",
+        "0xf8c5e6d524db6a35e7c33a3de56a6bd0d9d524437469ec061c0ee893e5e3d5a5",
+        "0x5563e43f176b7130ffe0fce85e13ca8e1b02174ae4e0b50b74e46fd43556edf6",
+        "0x78c54052e16a086c042dc1b94fe7558f7ed2dba610e77dff372ebedf3a0352f4",
+        "0xdd65b3d17b522584c04a5dc4f7b980a31a5198f5519921d2e6c6257bfdf4a6f9"
+      ],
+      "sample_sequences": [
+        84462417,
+        84462471,
+        84462501,
+        84462737,
+        84462956
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    },
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "router_address": "0x0227c37011bc5bf0b803dbc8a43877060e97c1ef",
+      "selector": "0x5cde7913",
+      "unique_tx_count": 39,
+      "sample_tx_hashes": [
+        "0xb574bbb85c864bc001d9c91be8a8a12701bc06ad7adf70a9a4131d81a1464517",
+        "0xd0cbb23d01bd9dc582271363328063f411ba0284e598d0cf42f58bf1e0e6ccd3",
+        "0x6d744e77f9220ee10d2a23a0528f5cb4a0ec115f4d25bfb07383d2256f5fd076",
+        "0x9c3a9ca3c7a8a8b3f193836b826f3220651106987439bc7ceda7f14341e0c3ab",
+        "0x92933d20d696a1a70ce701ddd9087fc880b10f908894760802fc4adb14115c17"
+      ],
+      "sample_sequences": [
+        84469505,
+        84469507,
+        84469508,
+        84469508,
+        84469509
+      ],
+      "pool_registry_basis": {
+        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "pair": "WETH/USDG",
+        "swap_count": 100162,
+        "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+        "sample_topic_count": 71,
+        "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+        "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+        "topic_source_path": "tools/pool_registry.py",
+        "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+        "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+        "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df"
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "pair": "WETH/USDG",
+      "swap_count": 100162,
+      "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+      "sample_topic_count": 71,
+      "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+      "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+      "topic_source_path": "tools/pool_registry.py",
+      "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+      "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+      "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df",
+      "router_match_count": 2952
+    },
+    {
+      "pool_address": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+      "pair": "WETH/USDG",
+      "swap_count": 8766,
+      "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+      "sample_topic_count": 7,
+      "source_path": "reports/audit8/NON_ATOMIC_DETECTION.json",
+      "source_sha256": "cd2099354eb12d0e5ef9a739c249e813045133a02a49f4b2e774fb4b3565d900",
+      "topic_source_path": "tools/pool_registry.py",
+      "topic_source_sha256": "5e4b65c45ea0438b4ddf1711d089e0ec06b2a06c3693690c9c218721b3f45738",
+      "sample_path": "reports/m0_real_capture/m1-live/segment_000000.jsonl",
+      "sample_sha256": "c2e6f89f89cf48a8bb43310a2be74e936244cc9469a39d54a4ee25bf4cdb85df",
+      "router_match_count": 162
+    }
+  ],
+  "target_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+  "trusted_router_selectors": {
+    "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be": [
+      "0x0a2b8f36"
+    ]
+  }
+}

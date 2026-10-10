@@ -1,0 +1,11 @@
+Captured from the original `pytest -q` tool output; this is an excerpt, not a complete stdout archive (the original shell stream was not redirected).
+Run summary: 2026 passed, 3 failed, 79.44s.
+
+FAILED tests/test_liq_wsnet_timer.py::test_record_actual_gas_cost_does_not_fold_paper_reserve_into_spent
+Assertion excerpt: KeyError: '2026-10-09' at hypothetical_committed_upper_bound_by_day["2026-10-09"] (expected approx 0.5).
+
+FAILED tools/test_check_no_synthetic.py::test_current_codebase_passes_gate
+Assertion excerpt: run_checks(ROOT) returned 1; captured gate output reported 124 synthetic/fabrication violations. First listed: tools/feed_recorder.py:56 prohibited absolute host path literal '/home/ubuntu/ohio_research/liq-feed.lock'.
+
+FAILED tools/test_cu_ledger_backfill.py::test_apply_backfill_writes_ledger_rows_and_is_idempotent
+Assertion excerpt: mtd["month_to_date_cu"] was 0.0, expected approx 150.0.

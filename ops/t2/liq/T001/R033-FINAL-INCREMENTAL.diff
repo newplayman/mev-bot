@@ -1,0 +1,485 @@
+diff --git a/ops/t2/liq/T001/r011c-live-config.json b/ops/t2/liq/T001/r011c-live-config.json
+index df2d7b65..d155dfc1 100644
+--- a/ops/t2/liq/T001/r011c-live-config.json
++++ b/ops/t2/liq/T001/r011c-live-config.json
+@@ -10,6 +10,10 @@
+   "max_priority_fee_gwei": "0.001",
+   "confirmations": 1,
+   "timeout_seconds": 30,
++  "run_timeout_seconds": 900,
++  "presign_cache_seconds": 60,
++  "fee_refresh_threshold_gwei": "0.005",
++  "fee_refresh_max_attempts": 2,
+   "min_round_interval_seconds": 6,
+   "reserve_factor": "1.2",
+   "budget_usd": "1",
+diff --git a/scripts/liq_wsnet/r028_feed_provider.py b/scripts/liq_wsnet/r028_feed_provider.py
+index 55b4543f..c3d6636b 100644
+--- a/scripts/liq_wsnet/r028_feed_provider.py
++++ b/scripts/liq_wsnet/r028_feed_provider.py
+@@ -2,6 +2,7 @@
+ from __future__ import annotations
+ 
+ import hashlib
++import socket
+ import time
+ from collections import deque
+ from pathlib import Path
+@@ -129,6 +130,8 @@ class NitroFeedProvider:
+                 self.client.sock.settimeout(max(0.001, deadline - time.monotonic()))
+             try:
+                 frame = self.client.read_frame()
++            except socket.timeout:
++                return None
+             except feed_recorder.FeedHttp4xxError:
+                 raise
+             except Exception:
+diff --git a/scripts/liq_wsnet/r028_trigger_runner.py b/scripts/liq_wsnet/r028_trigger_runner.py
+index 8f5e8750..7e3adbe3 100644
+--- a/scripts/liq_wsnet/r028_trigger_runner.py
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -236,6 +236,13 @@ class R011CProductionAdapter:
+         return r011._strict_hex_int(r011._transport_call(
+             self.transport, self.canonical, "eth_estimateGas", [tx, "latest"], deadline), "estimateGas")
+ 
++    def fee_status(self, deadline: float) -> tuple[int, int]:
++        block = r011._transport_call(self.transport, self.canonical, "eth_getBlockByNumber", ["latest", False], deadline)
++        if not isinstance(block, dict) or block.get("baseFeePerGas") is None:
++            raise RunnerError("latest baseFee unavailable; presign cache fail closed")
++        return r011._strict_hex_int(block["baseFeePerGas"], "baseFee"), int(
++            self.config["max_priority_fee_gwei"] * Decimal(10**9))
++
+     def close(self):
+         connections = getattr(self.transport, "connections", {})
+         for connection in list(connections.values()):
+@@ -261,6 +268,8 @@ class R028TriggerRunner:
+         self._current_nonce = None
+         self._send_attempted = False
+         self._nonce_settled = False
++        self._cache = None
++        self._last_presigned_hash = None
+         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+         if type(max_triggers) is not int or not 1 <= max_triggers <= 20:
+             raise RunnerError("initial campaign must be 1..20 triggers")
+@@ -429,8 +438,10 @@ class R028TriggerRunner:
+             if (self._current_nonce is not None and not self._send_attempted
+                     and not self._nonce_settled):
+                 self.journal.append(nonce=self._current_nonce, route="*",
+-                                    status="NOT_SENT_DISCARDED", result="no broadcast attempt",
++                                    status="NOT_SENT_DISCARDED",
++                                    result=(self._cache or {}).get("hash", self._last_presigned_hash or "no broadcast attempt"),
+                                     errorclass="pre_broadcast_stop")
++                self._cache = None
+             raise
+         finally:
+             self.executor.shutdown(wait=True)
+@@ -439,6 +450,12 @@ class R028TriggerRunner:
+         if type(self.config.get("starting_nonce")) is int:
+             self._current_nonce = self.config["starting_nonce"]
+         reserve = self._reserve()
++        cache_ttl = float(self.config.get("presign_cache_seconds", 60))
++        if not 0 < cache_ttl <= 60:
++            raise RunnerError("presign_cache_seconds must be greater than 0 and at most 60")
++        max_fee_refresh_attempts = int(self.config.get("fee_refresh_max_attempts", 2))
++        if not 0 <= max_fee_refresh_attempts <= 3:
++            raise RunnerError("fee_refresh_max_attempts must be in 0..3")
+         preflight = self.adapter.preflight()
+         if (preflight.get("status") != "READ_ONLY_PREFLIGHT" or preflight.get("chainId") != 4663
+                 or preflight.get("key_opened") is not False):
+@@ -447,38 +464,94 @@ class R028TriggerRunner:
+         nonce = int(self.config["starting_nonce"])
+         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
+                             spend_usd=reserve, max_triggers=self.max_triggers)
+-        run_deadline = self.clock() + float(self.config.get("run_timeout_seconds", self.config["timeout_seconds"]))
++        run_timeout = float(self.config.get("run_timeout_seconds", 900))
++        if not 0 < run_timeout <= 900:
++            raise RunnerError("run_timeout_seconds must be in (0, 900]")
++        run_deadline = self.clock() + run_timeout
+         triggers = 0
+         self._current_nonce = nonce
+         while triggers < self.max_triggers and self.clock() < run_deadline:
+             self._current_nonce, self._send_attempted, self._nonce_settled = nonce, False, False
+-            event_row = self.trigger_source.next_event(run_deadline)
++            self._last_presigned_hash = None
++            fee_refresh_attempts = 0
++            exhausted_fee_maintenance = False
++            while self._cache is None:
++                prep_start = self.clock()
++                gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
++                margin = int(self.config.get("gas_margin", 0))
++                gas_limit = gas_estimate + margin
++                hard_cap = int(self.config.get("gas_hard_limit", 0))
++                if gas_estimate <= 0 or margin < 0 or hard_cap <= 0 or gas_limit > hard_cap:
++                    raise RunnerError("estimateGas plus margin exceeds configured hard cap")
++                self.config["gas_limit"] = gas_limit
++                base_fee, tip = self.adapter.fee_status(self.clock() + float(self.config["timeout_seconds"]))
++                cap = int(Decimal(self.config["max_fee_gwei"]) * Decimal(10**9))
++                threshold = int(Decimal(str(self.config.get("fee_refresh_threshold_gwei", "0.005"))) * Decimal(10**9))
++                if base_fee + tip > cap:
++                    self.journal.append(nonce=nonce, route="*", status="PRESIGN_MAINTENANCE",
++                                        result=self._last_presigned_hash or "", action="fee_over_cap_stop",
++                                        attempt=fee_refresh_attempts + 1, base_fee_wei=base_fee,
++                                        tip_wei=tip, cap_wei=cap, threshold_wei=threshold)
++                    raise RunnerError("baseFee plus tip exceeds approved maxFee cap")
++                routes = self._choose_routes()
++                signer = signer or self.adapter.load_signer()
++                raw, tx_hash = self.adapter.sign(signer, nonce)
++                if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(tx_hash):
++                    raise RunnerError("candidate signing schema invalid before broadcast; nonce discarded")
++                self._last_presigned_hash = tx_hash.lower()
++                self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash.lower(),
++                                    spend_usd="0", tx_to=self.config["eoa"], tx_value_wei=0,
++                                    calldata_bytes=0, cached=True, gas_limit=gas_limit)
++                if cap - base_fee - tip <= threshold:
++                    self.journal.append(nonce=nonce, route="*", status="PRESIGN_MAINTENANCE",
++                                        result=tx_hash.lower(), action="fee_near_cap_refresh",
++                                        attempt=fee_refresh_attempts + 1, base_fee_wei=base_fee,
++                                        tip_wei=tip, cap_wei=cap, threshold_wei=threshold)
++                    self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                        result=tx_hash.lower(), errorclass="fee_near_cap_refresh")
++                    fee_refresh_attempts += 1
++                    if fee_refresh_attempts >= max_fee_refresh_attempts:
++                        exhausted_fee_maintenance = True
++                        break
++                    continue
++                self._cache = {"raw": bytes(raw), "hash": tx_hash.lower(), "nonce": nonce,
++                               "gas": gas_limit, "prepared": self.clock(),
++                               "warm_ns": int((self.clock() - prep_start) * 1e9), "routes": routes}
++            if exhausted_fee_maintenance:
++                self._current_nonce = None
++                break
++            refresh_deadline = self._cache["prepared"] + cache_ttl
++            event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
+             if event_row is None:
++                if self.clock() >= run_deadline:
++                    self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                        result=self._cache["hash"], errorclass="no_trigger")
++                    self._cache = None
++                    break
+                 self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
+-                                    result="no trigger before deadline", errorclass="no_trigger")
+-                break
++                                    result=self._cache["hash"], errorclass="presign_refresh")
++                self._cache = None
++                continue
+             trigger = validate_trigger(event_row, self.target_pool, self.config.get("trusted_router_selectors"))
+-            gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
+-            margin = int(self.config.get("gas_margin", 0))
+-            gas_limit = gas_estimate + margin
+-            hard_cap = int(self.config.get("gas_hard_limit", 0))
+-            if gas_estimate <= 0 or margin < 0 or hard_cap <= 0 or gas_limit > hard_cap:
+-                raise RunnerError("estimateGas plus margin exceeds configured hard cap")
+-            self.config["gas_limit"] = gas_limit
+-            routes = self._choose_routes()
++            match_ns = event_row.get("match_monotonic_ns")
++            if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
++                    or match_ns > time.monotonic_ns()):
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                    result=self._cache["hash"], errorclass="trigger_timing_unavailable",
++                                    trigger_tx_hash=trigger.tx_hash, timing_status="UNKNOWN")
++                self._cache = None
++                self._current_nonce = None
++                break
++            if self.clock() >= refresh_deadline:
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
++                                    result=self._cache["hash"], errorclass="expired_trigger_cache")
++                self._cache = None
++                continue
++            routes = self._cache["routes"]
+             self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
+                                 spend_usd=reserve / self.max_triggers,
+                                 gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
+-            if signer is None:
+-                signer = self.adapter.load_signer()
+-            raw, tx_hash = self.adapter.sign(signer, nonce)
+-            if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(tx_hash):
+-                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED", result="candidate signature invalid",
+-                                    errorclass="signing_schema")
+-                raise RunnerError("candidate signing schema invalid before broadcast; nonce discarded")
+-            self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash,
+-                                spend_usd=reserve / self.max_triggers,
+-                                tx_to=self.config["eoa"], tx_value_wei=0, calldata_bytes=0)
++            raw, tx_hash = self._cache["raw"], self._cache["hash"]
+             self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
+                                 intent_routes=",".join(R028_ROUTES),
+                                 worst_reserve_usd=str(reserve / self.max_triggers))
+@@ -492,8 +565,14 @@ class R028TriggerRunner:
+                                     result=tx_hash, reason="last BR SEND_START < 6s")
+             send_start_ns = min((x.get("send_start_ns", trigger.recv_monotonic_ns) for x in outputs.values()),
+                                 default=time.monotonic_ns())
+-            timing = {"recv_to_send_ns": max(0, send_start_ns - trigger.recv_monotonic_ns),
+-                      "recv_to_dispatch_ns": max(0, send_start_ns - trigger.recv_monotonic_ns)}
++            if type(match_ns) is not int or not trigger.recv_monotonic_ns <= match_ns <= send_start_ns:
++                raise RunnerError("trigger timing unavailable or nonmonotonic; timing UNKNOWN")
++            timing = {"recv_to_match_ns": match_ns-trigger.recv_monotonic_ns,
++                      "match_to_send_start_ns": send_start_ns-match_ns,
++                      "send_start_to_ack_ns": {name: (outputs[name].get("send_end_ns", 0)-outputs[name].get("send_start_ns", 0)
++                                                       if name in outputs else None) for name in routes},
++                      "presign_warm_ns": self._cache["warm_ns"],
++                      "recv_to_send_ns": send_start_ns-trigger.recv_monotonic_ns}
+             receipt = self._recover(nonce, tx_hash, trigger, errors,
+                                     self.clock() + float(self.config["timeout_seconds"]))
+             gas_used = r011._strict_hex_int(receipt["gasUsed"], "receipt gas used")
+@@ -538,6 +617,7 @@ class R028TriggerRunner:
+                 raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
+             nonce += 1
+             triggers += 1
++            self._cache = None
+         if triggers == 0 and self._current_nonce == nonce:
+             self._current_nonce = None
+         return self.results
+diff --git a/tests/test_r028_trigger_runner.py b/tests/test_r028_trigger_runner.py
+index 3bfcfec7..27cf751f 100644
+--- a/tests/test_r028_trigger_runner.py
++++ b/tests/test_r028_trigger_runner.py
+@@ -97,7 +97,12 @@ class FakeJournal:
+ 
+ class FakeSource:
+     def __init__(self, rows): self.rows = list(rows)
+-    def next_event(self, deadline): return self.rows.pop(0) if self.rows else None
++    def next_event(self, deadline):
++        if not self.rows:
++            return None
++        row = dict(self.rows.pop(0))
++        row.setdefault("match_monotonic_ns", time.monotonic_ns())
++        return row
+ 
+ 
+ class FakeAdapter:
+@@ -105,6 +110,7 @@ class FakeAdapter:
+     def preflight(self): return {"status": "READ_ONLY_PREFLIGHT", "chainId": 4663, "key_opened": False}
+     def load_signer(self): self.loaded = True; return object()
+     def estimate_gas(self, deadline): return 60000
++    def fee_status(self, deadline): return 1, 1
+     def sign(self, signer, nonce): return b"fake-raw", "0x" + "ab" * 32
+     def warm_status(self, name): return {"socket_alive": True, "connection_reused": True,
+                                          "warm_seconds": 2, "limiter_wait_seconds": 0}
+@@ -124,7 +130,8 @@ class FakeAdapter:
+ def full_config():
+     return {"gas_limit": 21000, "gas_hard_limit": 70000, "gas_margin": 1000,
+         "eth_usd_upper_bound": Decimal("2500"), "max_fee_gwei": Decimal("1"),
+-        "reserve_factor": Decimal("1"), "timeout_seconds": 1, "confirmations": 1,
++        "reserve_factor": Decimal("1"), "timeout_seconds": 1, "run_timeout_seconds": 0.02,
++        "fee_refresh_threshold_gwei": "0.005", "confirmations": 1,
+         "eoa": runner.R028_EOA, "starting_nonce": 5}
+ 
+ 
+@@ -151,14 +158,152 @@ def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
+     assert any(row.get("status") == "UNKNOWN" for row in journal.rows)
+ 
+ 
+-def test_no_trigger_times_out_without_signing_or_reserving_nonce():
++def test_no_trigger_times_out_after_presign_and_discards_without_broadcast_or_nonce_advance():
+     journal, adapter = FakeJournal(), FakeAdapter()
+     result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([]),
+                                       journal, max_triggers=1).run()
+     assert result == []
+-    assert adapter.loaded is False
+-    assert not any(row.get("status") in {"SIGNED", "PENDING", "UNKNOWN"} for row in journal.rows)
+-    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal.rows)
++    assert adapter.loaded is True
++    assert any(row.get("status") == "SIGNED" and row.get("cached") for row in journal.rows)
++    assert not any(row.get("status") in {"PENDING", "UNKNOWN", "SEND_START"} for row in journal.rows)
++    discard = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"]
++    assert discard and discard[-1]["nonce"] == 5 and discard[-1]["result"] == "0x" + "ab" * 32
++
++
++def test_cached_trigger_path_has_no_post_match_rpc_warmup_or_signing():
++    calls = []
++    class OrderedAdapter(FakeAdapter):
++        def estimate_gas(self, deadline): calls.append("estimate"); return 60000
++        def fee_status(self, deadline): calls.append("fee"); return 1, 1
++        def warm_status(self, name): calls.append("warm"); return super().warm_status(name)
++        def load_signer(self): calls.append("keyload"); return super().load_signer()
++        def sign(self, signer, nonce): calls.append("sign"); return super().sign(signer, nonce)
++        def send(self, route, raw, expected, nonce):
++            calls.append("send_start")
++            assert raw == b"fake-raw" and expected == "0x" + "ab" * 32
++            assert calls.count("estimate") == calls.count("fee") == calls.count("keyload") == calls.count("sign") == 1
++            assert calls[-1] == "send_start"
++            return super().send(route, raw, expected, nonce)
++    class OrderedSource(FakeSource):
++        def next_event(self, deadline):
++            calls.append("trigger_return")
++            assert calls.index("estimate") < calls.index("trigger_return")
++            assert calls.index("sign") < calls.index("trigger_return")
++            return super().next_event(deadline)
++    journal = FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, OrderedAdapter(), OrderedSource([EVENT]),
++                                      journal, max_triggers=1).run()
++    assert result and any(x.get("status") == "SETTLED" for x in journal.rows)
++    assert calls.index("trigger_return") < calls.index("send_start")
++    assert calls.count("warm") == len(runner.R028_ROUTES)
++
++
++def test_presign_cache_refreshes_offhot_with_same_nonce_and_distinct_hashes():
++    now = [0.0]
++    class AdvancingSource:
++        def next_event(self, deadline): now[0] = deadline; return None
++    class ChangingSignature(FakeAdapter):
++        count = 0
++        def sign(self, signer, nonce):
++            self.count += 1
++            return (f"fake-{self.count}".encode(), "0x" + f"{self.count:02x}" * 32)
++    adapter, journal = ChangingSignature(), FakeJournal()
++    cfg = full_config(); cfg.update(run_timeout_seconds=125, presign_cache_seconds=60)
++    result = runner.R028TriggerRunner(cfg, POOL, adapter, AdvancingSource(), journal,
++                                      clock=lambda: now[0], max_triggers=1).run()
++    signed = [r for r in journal.rows if r.get("status") == "SIGNED"]
++    discarded = [r for r in journal.rows if r.get("status") == "NOT_SENT_DISCARDED"]
++    assert result == [] and len(signed) == 3 and len(discarded) == 3
++    assert {r["nonce"] for r in signed + discarded} == {5}
++    assert len({r["result"] for r in signed}) == 3
++    assert adapter.count == 3 and not any(r.get("status") in {"PENDING", "SEND_START", "UNKNOWN"}
++                                          for r in journal.rows)
++
++
++def test_future_match_time_is_local_unknown_and_discards_unsigned_cache_only():
++    class FutureMatchSource:
++        def next_event(self, deadline):
++            return {**EVENT, "match_monotonic_ns": time.monotonic_ns() + 10**12}
++    journal = FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(), FutureMatchSource(),
++                                      journal, max_triggers=1).run()
++    assert result == []
++    assert not any(row.get("status") == "UNKNOWN" for row in journal.rows)
++    discard = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"][-1]
++    assert discard["nonce"] == 5 and discard["timing_status"] == "UNKNOWN"
++    assert discard["trigger_tx_hash"] == EVENT["tx_hash"]
++    assert not any(row.get("status") in {"PENDING", "SEND_START"} for row in journal.rows)
++
++
++@pytest.mark.parametrize("ttl", [0, 60.001, float("nan")])
++def test_presign_ttl_is_bounded_before_signing(ttl):
++    adapter, journal = FakeAdapter(), FakeJournal()
++    config = full_config(); config["presign_cache_seconds"] = ttl
++    with pytest.raises(runner.RunnerError, match="at most 60"):
++        runner.R028TriggerRunner(config, POOL, adapter, FakeSource([]), journal,
++                                 max_triggers=1).run()
++    assert not adapter.loaded and not any(row.get("status") == "SIGNED" for row in journal.rows)
++
++
++def test_near_cap_fee_discards_old_signature_then_reestimates_and_resigns_offhot():
++    class NearFeeAdapter(FakeAdapter):
++        fee_calls = 0
++        sign_calls = 0
++        sent_hashes = []
++        def fee_status(self, deadline):
++            self.fee_calls += 1
++            return ((994_999_999, 1) if self.fee_calls == 1 else (1, 1))
++        def estimate_gas(self, deadline): return 60000
++        def sign(self, signer, nonce):
++            self.sign_calls += 1
++            txhash = "0x" + (("cd" if self.sign_calls == 1 else "ab") * 32)
++            return (f"raw-{self.sign_calls}".encode(), txhash)
++        def send(self, route, raw, expected, nonce):
++            self.sent_hashes.append(expected)
++            assert self.fee_calls == 2 and self.sign_calls == 2
++            return super().send(route, b"fake-raw", "0x" + "ab" * 32, nonce)
++    adapter, journal = NearFeeAdapter(), FakeJournal()
++    result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
++                                      journal, max_triggers=1).run()
++    signed = [row for row in journal.rows if row.get("status") == "SIGNED"]
++    discarded = [row for row in journal.rows if row.get("status") == "NOT_SENT_DISCARDED"]
++    assert len(signed) == 2 and signed[0]["result"] == discarded[0]["result"]
++    assert discarded[0]["result"] == "0x" + "cd" * 32
++    assert adapter.sent_hashes == ["0x" + "ab" * 32] * len(runner.R028_ROUTES)
++    assert result and any(row.get("status") == "SETTLED" for row in journal.rows)
++
++
++def test_persistent_near_cap_stops_after_bounded_offhot_refresh_attempts():
++    class AlwaysNearFee(FakeAdapter):
++        fee_calls = 0
++        sign_calls = 0
++        def fee_status(self, deadline): self.fee_calls += 1; return 994_999_999, 1
++        def sign(self, signer, nonce):
++            self.sign_calls += 1
++            return f"near-{self.sign_calls}".encode(), "0x" + f"{self.sign_calls:02x}" * 32
++    class MustNotWaitForTrigger:
++        def next_event(self, deadline): raise AssertionError("trigger wait after persistent near-cap stop")
++    adapter, journal = AlwaysNearFee(), FakeJournal()
++    config = full_config(); config["fee_refresh_max_attempts"] = 2
++    result = runner.R028TriggerRunner(config, POOL, adapter, MustNotWaitForTrigger(),
++                                      journal, max_triggers=1).run()
++    assert result == [] and adapter.fee_calls == adapter.sign_calls == 2
++    assert len([r for r in journal.rows if r.get("status") == "PRESIGN_MAINTENANCE"]) == 2
++    assert len([r for r in journal.rows if r.get("status") == "NOT_SENT_DISCARDED"]) == 2
++    assert not any(r.get("status") in {"UNKNOWN", "PENDING", "SEND_START"} for r in journal.rows)
++
++
++def test_over_cap_fee_stops_with_numeric_maintenance_evidence_before_signing():
++    class OverCapAdapter(FakeAdapter):
++        def fee_status(self, deadline): return 1_000_000_001, 1
++    adapter, journal = OverCapAdapter(), FakeJournal()
++    with pytest.raises(runner.RunnerError, match="exceeds approved maxFee cap"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([]), journal,
++                                 max_triggers=1).run()
++    maintenance = [r for r in journal.rows if r.get("status") == "PRESIGN_MAINTENANCE"]
++    assert maintenance[-1]["action"] == "fee_over_cap_stop"
++    assert maintenance[-1]["base_fee_wei"] + maintenance[-1]["tip_wei"] > maintenance[-1]["cap_wei"]
++    assert not adapter.loaded
+ 
+ 
+ def test_missing_budget_ledger_fails_before_signer_load():
+@@ -345,9 +490,27 @@ def test_provider_caches_every_same_frame_match_before_reading_again(tmp_path, m
+     provider_mod.feed_recorder.release_feed_lock(phase_fd, phase_lock)
+ 
+ 
++def test_provider_refresh_timeout_returns_no_event_without_reconnect(tmp_path, monkeypatch):
++    from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    class TimeoutClient:
++        sock = None
++        def __init__(self): self.connects = 0
++        def connect(self, timeout=15): self.connects += 1; return {":status": "101"}
++        def read_frame(self): raise socket.timeout()
++        def close(self): pass
++    client = TimeoutClient()
++    monkeypatch.setattr(provider_mod.feed_recorder, "check_existing_feed_connections", lambda: (True, "CLEAN"))
++    provider = provider_mod.NitroFeedProvider(POOL, {}, client=client, lock_path=tmp_path / "timeout.lock")
++    provider.connect()
++    assert provider.next_event(time.monotonic() + 1) is None
++    assert client.connects == 1 and provider.reconnect_count == 0
++    provider.close()
++
++
+ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_path, monkeypatch, capsys):
+     import base64
+     from scripts.liq_wsnet import r028_feed_provider as provider_mod
++    order = []
+     ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
+     calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
+     fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
+@@ -361,11 +524,20 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+         sock = None
+         def __init__(self): self.connected = self.closed = False; self.calls = 0
+         def connect(self, timeout=15): self.connected = True; return {":status": "101"}
+-        def read_frame(self): self.calls += 1; return (1, frame) if self.calls == 1 else None
++        def read_frame(self):
++            self.calls += 1
++            if self.calls == 1: order.append("frame")
++            return (1, frame) if self.calls == 1 else None
+         def close(self): self.closed = True
+     class MainAdapter(FakeAdapter):
+         def __init__(self): super().__init__(); self.sent = 0; self.closed = False
++        def estimate_gas(self, deadline): order.append("estimate"); return super().estimate_gas(deadline)
++        def fee_status(self, deadline): order.append("fee"); return super().fee_status(deadline)
++        def warm_status(self, name): order.append("warm"); return super().warm_status(name)
++        def load_signer(self): order.append("keyload"); return super().load_signer()
++        def sign(self, signer, nonce): order.append("sign"); return super().sign(signer, nonce)
+         def send(self, route, raw, expected, nonce):
++            order.append("send_start")
+             self.sent += 1
+             return {"send_start_ns": time.monotonic_ns(), "send_end_ns": time.monotonic_ns()}
+         def close(self): self.closed = True
+@@ -406,6 +578,11 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+                                          "lock_path": tmp_path / "liq-feed.lock"}) == 0
+     assert json.loads(capsys.readouterr().out)["status"] == "COMPLETED"
+     assert client.connected and client.closed and adapter.loaded and adapter.sent == 2 and adapter.closed
++    frame_at = order.index("frame")
++    assert all(order.index(name) < frame_at for name in ("estimate", "fee", "keyload", "sign"))
++    assert order.count("warm") == len(runner.R028_ROUTES)
++    assert order.index("frame") < order.index("send_start")
++    assert not any(name in order[frame_at + 1:] for name in ("estimate", "fee", "warm", "keyload", "sign"))
+     rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
+     assert any(row["status"] == "SETTLED" for row in rows)
+     assert all("timestamp_utc" in row and "utc_date" in row for row in rows)

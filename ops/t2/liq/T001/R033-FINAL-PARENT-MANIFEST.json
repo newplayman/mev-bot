@@ -1,0 +1,27 @@
+{
+  "code_commit": "ba38ecdc21616464e7316d16e895afe8f3a1b54d",
+  "report_commit": "ecc8f78265cc2d3756ed68bd79c79afbbf93e26e",
+  "full_pending_patch_base": "828ed7967cf664a17866130735976aaa274c8681",
+  "source_sha256": {
+    "scripts/liq_wsnet/r028_trigger_runner.py": "170a7d554c4efd4eccc8a6185ef2b7a8aedabe79d6f071119bc98a94609955c7",
+    "scripts/liq_wsnet/r028_feed_provider.py": "a4bb84a559a708a72a856b7190b425c9ab0a834632feb839d66e658c9d83ccfc",
+    "scripts/liq_wsnet/r028_phase2.py": "d61a6314556e4e7010d8d485ce34030cba975bbd593b118e846f10adb9e4c131",
+    "scripts/liq_wsnet/r028_funds_path.py": "3bcdd1f58d42a53c30fa28a26767785fee3c0d94f02ec284d28b4f6b006cbbc7",
+    "tools/r029_offline_decoder.py": "1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de",
+    "tools/feed_recorder.py": "38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+    "ops/t2/liq/T001/r011c-live-config.json": "330db638f61b1fd7feed0c268df39a37a0f959e0bd7b4f04b500a77200f9e0af"
+  },
+  "smoke_template_sha256": "1d116023c0e2bde947ad1e5e164e8593a269a434c7bd01da8bec0abadc9e025b",
+  "smoke_template_source_sha256": "5139e2dcec613996790181c7072c256c32b3ab0a9586fbe7d4eeda756966a363",
+  "target_evidence_sha256": "716216c3e6d65d218638f224c5d6f7e07dfbafd5c4fab1c80509465b164964e2",
+  "template_requires_live_nonce_quote_budget_paths_refresh": true,
+  "parent_tests": {
+    "names": [
+      "test_future_match_time_is_local_unknown_and_discards_unsigned_cache_only",
+      "test_near_cap_fee_discards_old_signature_then_reestimates_and_resigns_offhot"
+    ],
+    "stdout": "2 passed in 0.03s"
+  },
+  "real_money_execution": false,
+  "tier1_review_pending": true
+}
