@@ -101,3 +101,5 @@
 | 2026-10-10T07:16:06Z | t2-gen | [DONE] T-030 G019 RH CEX-DEX/G020 G011余项已并行派agy flash-high87698/4917，各60min约08:16Z截止；离线/免费、禁feed/付费，G015三档/UNKNOWN边界，REPORT-T030，二级结束等交付。 |
 
 | 2026-10-10T07:32:33Z | t2-gen | [BLOCKED] T-031 G020首验未过(matrix/rawSHA不符、上线日期误证、成本/放弃缺证)，已同级agy flash-high12813原预算修订至08:15:33Z，下一次最终第2验；G019原预算继续，REPORT-T031。 |
+
+| 2026-10-10T07:35:25Z | t2-gen | [BLOCKED] T-032 G019首验未过(pool/token/fee映射错误、时钟与numeraire/成本判定缺证)，CEX4rawSHA通过；同级agy flash-high98276原截止08:15:33Z修订，下次最终第2验；G020repair继续，REPORT-T032。 |

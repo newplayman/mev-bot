@@ -1,0 +1,13 @@
+[BLOCKED] T-032 G019 首轮实质验收未过，原预算内重派修订
+- f80e877f，gen/g019-cex-dex clean，diff自身code/test/report3文件。
+- 4份CEX原始响应均HTTP200，ledger.sha256与实际rawbytes4/4一致；manifest结果存在，不将研究结论等同SHA通过。
+- 致命映射错误：CONTRACTS/POOLS将0xd4eb…14a3池地址当NVDA token，token0/1与fee错，股票交易量被算出最大23.76万亿美元。
+- 本地T007b extended_watchlist实际pool0xd4eb…14a3：token0 USDG0x5fc5…d168，token1 0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec，fee500(5bps)；候选写成token0 NVDA(pooladdr)/token1USDG/fee3000(30bps)。
+- CEX按feed arrival_wall_ms对齐，不是日志block执行UTC；分钟open仅诊断基准，未证明精确可交易报价/因果对手反应。
+- USDG/USDT/USD换算未证，把quote-token量标美元与价差标可套利边际不成立；USDC池仍固定ETHUSDT作基准。
+- G015函数忽略analysis_data，硬写1,766/-8.68、gas0.075、费10bps、桥5–15/云50–200/设施0/月，缺源与同时间尺度成本；stock/meme永久放弃缺证。
+- 深度/超成本频率/持续/规模/日可达净利未实测，需UNKNOWN+具体数据缺口而非结构性证伪；CEX双腿不能原子flashloan不是研究失败理由。
+- 测试有local candle算术与unsupportedABANDON镜像，不能证明生产资产映射；一次父测试选错class名，不计交付失败/不声称父测试PASS。
+- 第1次实质失败，已派同级agy gemini-3.8-flash-high修订PTY98276，原WT/freshprocess，spec gen/g019/REPAIR1_SPEC_CN.md，log repair1-agy.log。
+- 原60min总截止08:15:33Z不重置；保留原raw/result、修订另存repair1-result，第二轮最终父验不过交一级。
+- G020已派修订12813按同截止继续；T031自身回传已去重，不重复派活；本轮结束不轮询。

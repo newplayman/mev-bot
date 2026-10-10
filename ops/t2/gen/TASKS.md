@@ -131,3 +131,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T07:16:06Z T-030并行：G019 agy gemini-3.8-flash-high87698/wt-gen-g019-cex-dex，G020同档4917/wt-gen-g020-mechanisms（用户指定），各60min实际启动约07:16Z/截止08:16Z；offline+free nofeed/nopaid，G015三档，spec/log gen/g019与gen/g020，两真实失败才升luna medium；派完不轮询。REPORT-T030。
 
 2026-10-10T07:32:33Z T-031：G020454835eb首验拒绝：matrix/raw网页及codeSHA不符、listedAt/start充上线证据、7/4counts不符、零执行infra/unsupportedABANDON；同级agy flash-high repair12813原截止08:15:33Z，spec/log gen/g020/REPAIR1_SPEC_CN.md/repair1-agy.log；下次第2最终验，G019原预算继续。REPORT-T031。
+
+2026-10-10T07:35:25Z T-032：G019f80e877f首验拒绝：NVDA池当token/顺序fee错误导致23.76万亿美元伪规模、arrivalclock非execution、numerairebasis与fee/infra/ABANDON缺证；CEX4rawSHA正确。agy flash-high repair98276原截止08:15:33Z，同WT/spec gen/g019/REPAIR1_SPEC_CN.md+repair1-agy.log；下次第2最终验，G020repair12813继续。REPORT-T032。
