@@ -1,0 +1,44 @@
+[
+  {
+    "chain": "TON",
+    "model": "gemini-3.8-flash-high",
+    "executor_pid": 81584,
+    "deadline": "2026-10-10T21:45:36.590673+00:00",
+    "alive": true
+  },
+  {
+    "chain": "TRON",
+    "model": "gemini-3.8-flash-high",
+    "executor_pid": 81585,
+    "deadline": "2026-10-10T21:45:36.593918+00:00",
+    "alive": true
+  },
+  {
+    "chain": "HYPERCORE",
+    "model": "gemini-3.8-flash-high",
+    "executor_pid": 79876,
+    "deadline": "2026-10-10T21:43:02.065341+00:00",
+    "alive": true
+  },
+  {
+    "chain": "APTOS",
+    "model": "gemini-3.8-flash-medium",
+    "executor_pid": 72159,
+    "deadline": "2026-10-10T21:28:22.430873+00:00",
+    "alive": false
+  },
+  {
+    "chain": "COSMOS",
+    "model": "gemini-3.8-flash-medium",
+    "executor_pid": 72271,
+    "deadline": "2026-10-10T21:28:25.409242+00:00",
+    "alive": true
+  },
+  {
+    "chain": "NEAR",
+    "model": "gemini-3.8-flash-medium",
+    "executor_pid": 72306,
+    "deadline": "2026-10-10T21:28:26.277511+00:00",
+    "alive": true
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-10T21:00:36.565934+00:00",
+  "chain": "TON",
+  "model": "gemini-3.8-flash-high",
+  "runner_pid": 81578,
+  "watcher_pid": 81579,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ton",
+  "previous_failure": "../T2-MEDIUM-FAIL.json"
+}

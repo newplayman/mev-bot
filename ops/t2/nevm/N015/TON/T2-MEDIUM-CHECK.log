@@ -1,0 +1,4 @@
+PASS TON raw exclusion hash/account/fee/in-value/out-count f72528fc3ed7eff04c87d7bdce7226ff80a091f99cdf8c7340ad210d06283bfe
+PASS TON raw exclusion hash/account/fee/in-value/out-count 396f68c1cb9db541e4a56e6deab81400d55e8b648939342c5fdc40f75b5b6316
+PASS TON raw exclusion hash/account/fee/in-value/out-count c7f643fdde49f62f2d277669f082d5b85ee954c6f5a49035f0110bc020c086b7
+FAIL: window/pricing static literals; has_strict_atomic_cycles=False without detector; sample block pagination incomplete ignored; top1 not signer arb concentration.

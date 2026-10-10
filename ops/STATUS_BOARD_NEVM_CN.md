@@ -29,3 +29,4 @@
 | 2026-10-10T11:35:00.800145+00:00 | 升级阶梯v2 | [DONE] PROTOCOL/INBOX已核对；下个新任务每档1次，失败证据登记；六链继续待命 | REPORT-T023.md；TASKS.md |
 | 2026-10-10T20:43:42.860593+00:00 | N015六链广覆盖 | [DONE] 六个flash-medium执行器实跑，各45min独立守护；交付待验收，按新授权持续补派>=3 | REPORT-T024.md；N015/T2-LAUNCH-VERIFY.json |
 | 2026-10-10T20:58:02.042217+00:00 | N015-HyperCore验收 | [DONE] medium因硬编码/缺raw receipt FAIL；high45min已接续，其余5项运行 | REPORT-T025.md；HYPERCORE/T2-MEDIUM-FAIL.json |
+| 2026-10-10T21:00:36.572511+00:00 | N015-TRON/TON | [DONE] 两链3排除raw已核，严格普查未验收；各high45min接续，旧数字不合入 | REPORT-T026.md；各T2-MEDIUM-FAIL.json |

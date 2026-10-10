@@ -86,3 +86,11 @@ SOL初判低成本待命，不做执行投入；用户醒后终裁。最后一�
 14个>=10USD/day画像已核（合计21674.00/day，不含另30个0–10的signer）；0观察失败4个、全候选0已识别Jito tip6个、A流出p90<=300USD10个，交集1个。AXmnRBrNtYYyyo82cLBBhnWJ7o1iqNLZbuEVpDB3V666：已知净额303.06/day，6候选/3531全成功/0失败、候选零tip100%、A流出p90/max97.94/138.78USD，主导组合DLMM+PumpSwap（2/6）。放宽失败<=候选数的敏感性交集2个，增加CzYQ2k..vyr（17.59/day、6候选/6613全成功/4失败）。
 
 这只是冻结样本画像，不证明无垃圾交易、程序所有权、预检机制、未来无失败或我方能捕获收益；整体策略净利/可达净利/覆盖比仍UNKNOWN。14画像和3原始交易核查PASS，旧RESULT SHA纠正；硬编码生成器未合入，数字与修正报告限定接受。六链均按一级暂定低成本待命，SOL不做执行投入；用户醒后终裁。N014 rc0已结束，今晚不再派模型，六链每日免费观察入口保留但未启动。
+
+## N015首批新增行（验收状态，不复用未证数）
+
+| 新链 | 原始证据与覆盖限制 | 严格循环/毛利/已知净额日化 | 设施/可达/覆盖比 | 当前状态 |
+|---|---|---|---|---|
+| HyperCore + HyperEVM | medium仅swapLogs，候选金额/gas硬编码缺receipt | UNKNOWN | UNKNOWN | medium FAIL；high取证运行，三档待一级 |
+| TRON | 3排除例owner/转账/fee/energy/swap/SHA已核；声称60/1200块，整体未复算 | UNKNOWN（中间dust检测未实现） | UNKNOWN | raw-only限定接受；high重算，低成本待命建议待一级 |
+| TON | 3单向消息排除例hash/account/fee/in/out/SHA已核；分页缺口 | UNKNOWN（静态false不是检测结果） | UNKNOWN | medium FAIL；high缓存/分页核实，三档待一级 |

@@ -1,0 +1,18 @@
+{
+  "status": "RAW_ONLY_LIMITED_ACCEPTED",
+  "source_sha": "1ddd9f758695c82c6e6e6bcc048fe1388f0cf9d2",
+  "scope": "3 excluded transactions, not overall cycle census",
+  "sample_blocks": 60,
+  "claimed_window_blocks": 1200,
+  "strict_cycle_count": "UNKNOWN (detector does not test intermediate dust; no validated full-sample recheck)",
+  "net_daily_usd": "UNKNOWN",
+  "cost_ratio": "UNKNOWN",
+  "classification": "低成本待命（建议，待一级裁决）",
+  "rejected_claims": [
+    "rental/staking causality from fee0 alone",
+    "DefiLlama chain volume: chain query filtering not established; no proxy acceptance",
+    "49USD quote and amortization: no quote evidence",
+    "full sample router bot ownership/competition interpretation and hardcoded proposed row"
+  ],
+  "followup": "flash-high once for real intermediate-dust detector/derived accounting; raw-only accepted"
+}

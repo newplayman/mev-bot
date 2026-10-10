@@ -1,0 +1,13 @@
+{
+  "status": "FAIL_UNUSABLE_CENSUS",
+  "raw_exclusions": "3 raw verified, not proof of census",
+  "source_sha": "b33ce195",
+  "reasons": [
+    "window static without cached boundary header verification",
+    "has_strict_atomic_cycles=False forces zero without detector",
+    "ton_price and paid quotes hardcoded",
+    "getBlockTransactionsExt incomplete pagination ignored",
+    "account concentration conflated with arb signers"
+  ],
+  "next": "v2 flash-high once"
+}

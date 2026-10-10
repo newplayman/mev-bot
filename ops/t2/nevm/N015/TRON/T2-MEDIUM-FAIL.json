@@ -1,0 +1,7 @@
+{
+  "status": "FAIL_CENSUS_RAW_ONLY_ACCEPTED",
+  "source_sha": "1ddd9f758695c82c6e6e6bcc048fe1388f0cf9d2",
+  "reasons": "实际失败：严格检测虽写要求中间dust但没有检查；固定结果字段1 multi-swap、fee0总额/8807每笔、bot归因、49USD报价/摊销缺证；DefiLlama overview?chain=tron需核响应是否全链数据，不能取全球量当Tron量。3排除例金额/owner/fee/energy/swap/SHA已核实，可复用，但不代表全样本检测已通过。优先只用现有60块/60receipts冻结缓存，不再大采集；检测实际token Aout/Ain、所有中间delta/dust、swap2+、合约受益归属未知明确标，分列失败fee和energy实际账本。删未证租赁/质押因果、bot抢跑和伪总体结论。所有统计重新计算，不固定82/71/0。修复离线测试让它从缓存算指标而非只断言预写数字；FOMO仅用可核链专属历史原始数据，否则UNKNOWN。",
+  "raw_evidence": "3 excluded raw examples PASS; see T2-VERIFY.log",
+  "next": "flash-high once"
+}

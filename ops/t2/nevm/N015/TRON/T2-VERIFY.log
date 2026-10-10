@@ -1,0 +1,3 @@
+PASS TRON raw exclusion c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596 owner/fee/energy/swap/SHA; owner_deltas={'a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186': -244045173360670000000000, 'e93085d87cefb4e36a7c52b69cf80ad98300ce06': 223249911307431452083836}
+PASS TRON raw exclusion ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656 owner/fee/energy/swap/SHA; owner_deltas={'a614f803b6fd780986a42c78ec9c7f77e6ded13c': -1000000000}
+PASS TRON raw exclusion 0e771c97531b7ca520cfb9f8d2f53d93cda2066cbd9e91b21c0d42632d2ce941 owner/fee/energy/swap/SHA; owner_deltas={}
