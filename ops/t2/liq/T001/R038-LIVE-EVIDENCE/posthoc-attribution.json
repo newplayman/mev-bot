@@ -1,0 +1,894 @@
+{
+  "causality_claim": false,
+  "window_blocks": 20,
+  "results": [
+    {
+      "nonce": 224,
+      "trigger_hash": "0x2cc38cae7757f8090a522dc1b10c2da2cb8f852e96e71b4c7b02ff1eb9dbf182",
+      "trigger_position": {
+        "block": 84915162,
+        "index": 4
+      },
+      "our_tx_hash": "0xfec975e0e58d3fd11ea862cc4cdd2102e0cfcf3871cb9b0624a77c8fc0e39003",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84915162,
+        "through_block": 84915182,
+        "required_through": 84915182,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece"
+          ],
+          "analysis": {
+            "trigger_tx": "0x2cc38cae7757f8090a522dc1b10c2da2cb8f852e96e71b4c7b02ff1eb9dbf182",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "tx_hash": "0xfb4a3dc05323e940ca2002c67416bc6e0a82c324d49346fc9496d50abb1e496d",
+                "sender": "0xc76549770942e593336daa5edc4ab1e912626dda",
+                "delta_blocks": 3,
+                "delta_index": null,
+                "status": "SAME_POOL_ORDER_PROXY"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xfec975e0e58d3fd11ea862cc4cdd2102e0cfcf3871cb9b0624a77c8fc0e39003",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 225,
+      "trigger_hash": "0xd41df774e70a1f5ef9f4062f34e510a5e2ca7e99c398cd2c84d18e0cc7b4615b",
+      "trigger_position": {
+        "block": 84915552,
+        "index": 4
+      },
+      "our_tx_hash": "0x6b7acfec9cca9ea4c5c2d786353fcb8c1de5a7469bc9abd2ddc9c45f014d85ea",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84915552,
+        "through_block": 84915572,
+        "required_through": 84915572,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V3",
+          "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6",
+          null
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6",
+          "pool_id": null,
+          "actual_pool_identity": "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6",
+          "analysis": {
+            "trigger_tx": "0xd41df774e70a1f5ef9f4062f34e510a5e2ca7e99c398cd2c84d18e0cc7b4615b",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6"
+            ],
+            "competitors": [
+              {
+                "pool": "0x09793e9318ccb59b01d11c47eb36e3365c54c3f6",
+                "tx_hash": "0xfc6d2475dac4b1f439b00ffb0c32dba3b08957c35b78585b3fb2e295e6a7f7ed",
+                "sender": "0xf5d706025bb7e0a02982e0c11ca3b3f4d02ab168",
+                "delta_blocks": 15,
+                "delta_index": null,
+                "status": "SAME_POOL_ORDER_PROXY"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x6b7acfec9cca9ea4c5c2d786353fcb8c1de5a7469bc9abd2ddc9c45f014d85ea",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 226,
+      "trigger_hash": "0xcec01851ff4e74f844b5b7b277aadae627c8cd4b5cd86fc2dc8f7132013d9926",
+      "trigger_position": {
+        "block": 84916091,
+        "index": 4
+      },
+      "our_tx_hash": "0x3df4f05bce63c6cc04461282c5770b05676d65ef0caeda211cf89849cb7b107a",
+      "status": "UNKNOWN_NO_ACTUAL_SWAP_POOL",
+      "coverage": {
+        "from_block": 84916091,
+        "through_block": 84916111,
+        "required_through": 84916111,
+        "complete": true
+      },
+      "actual_pools": [],
+      "competitors": []
+    },
+    {
+      "nonce": 227,
+      "trigger_hash": "0xfd3f93b4a413e9026247c0de0c96e31e19529bad193d2a437b3699dc1a0b8941",
+      "trigger_position": {
+        "block": 84916657,
+        "index": 2
+      },
+      "our_tx_hash": "0x680a2c5536fe0d53e4654762c03e7e24da20e38037549d8498889b82d91c124c",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84916657,
+        "through_block": 84916677,
+        "required_through": 84916677,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995"
+          ],
+          "analysis": {
+            "trigger_tx": "0xfd3f93b4a413e9026247c0de0c96e31e19529bad193d2a437b3699dc1a0b8941",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x680a2c5536fe0d53e4654762c03e7e24da20e38037549d8498889b82d91c124c",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 228,
+      "trigger_hash": "0x6fffa7067dc9f56a5a273082d45a0a3106d4db1e007173071366965b6f645fba",
+      "trigger_position": {
+        "block": 84917010,
+        "index": 1
+      },
+      "our_tx_hash": "0xe59e601fc6f91aed9bdd485ea549b3f201ebdc1bcf32c1c4201a00cd5226ce35",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84917010,
+        "through_block": 84917030,
+        "required_through": 84917030,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V3",
+          "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          null
+        ],
+        [
+          "V3",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          null
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          "pool_id": null,
+          "actual_pool_identity": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          "analysis": {
+            "trigger_tx": "0x6fffa7067dc9f56a5a273082d45a0a3106d4db1e007173071366965b6f645fba",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x2a004148be6efee250420d93a1ac6393e32d2d60"
+            ],
+            "competitors": [
+              {
+                "pool": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xe59e601fc6f91aed9bdd485ea549b3f201ebdc1bcf32c1c4201a00cd5226ce35",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "pool_id": null,
+          "actual_pool_identity": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "analysis": {
+            "trigger_tx": "0x6fffa7067dc9f56a5a273082d45a0a3106d4db1e007173071366965b6f645fba",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+            ],
+            "competitors": [
+              {
+                "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "tx_hash": "0xb4b119bddb78cced8167b14a862d985c364276cd8fd906262c945b30bbb7dc89",
+                "sender": "0x08b00ceee2fb66029b53d76110b19eeaabfd1e65",
+                "delta_blocks": 8,
+                "delta_index": null,
+                "status": "SAME_POOL_ORDER_PROXY"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xe59e601fc6f91aed9bdd485ea549b3f201ebdc1bcf32c1c4201a00cd5226ce35",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 229,
+      "trigger_hash": "0x74101cea49babd5fcd51f2f1631468043ff485de6fde5442c6afed54454506e5",
+      "trigger_position": {
+        "block": 84917395,
+        "index": 1
+      },
+      "our_tx_hash": "0x554fa7d74e028aab1c6de8d9d64aeba8a5e6343c1e2db22787813728cd80874a",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84917395,
+        "through_block": 84917415,
+        "required_through": 84917415,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ],
+          "analysis": {
+            "trigger_tx": "0x74101cea49babd5fcd51f2f1631468043ff485de6fde5442c6afed54454506e5",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x554fa7d74e028aab1c6de8d9d64aeba8a5e6343c1e2db22787813728cd80874a",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 230,
+      "trigger_hash": "0x08c472c42138b9001fcebdf9cec5abd8c6c77debcfd0c7c2b12cb6ddd9b4e335",
+      "trigger_position": {
+        "block": 84918110,
+        "index": 3
+      },
+      "our_tx_hash": "0x85baac89172c35330daa1ced6e7392db5d6feb2c8385e98b3633a8314a6c2918",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84918110,
+        "through_block": 84918130,
+        "required_through": 84918130,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ],
+          "analysis": {
+            "trigger_tx": "0x08c472c42138b9001fcebdf9cec5abd8c6c77debcfd0c7c2b12cb6ddd9b4e335",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "tx_hash": "0x07240dcfd734576e85c8ee34a79d1bfe082c4a9f147b853ad41845213449c0f6",
+                "sender": "0x7f725859dc6d891f46a175ca11d9440a3256c11f",
+                "delta_blocks": 13,
+                "delta_index": null,
+                "status": "SAME_POOL_ORDER_PROXY"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x85baac89172c35330daa1ced6e7392db5d6feb2c8385e98b3633a8314a6c2918",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 231,
+      "trigger_hash": "0xf75ac08e594627629a2599492837d5192592dd3a53275e8aec651599b00e1d33",
+      "trigger_position": {
+        "block": 84918541,
+        "index": 2
+      },
+      "our_tx_hash": "0x6759e36360988f2b98e4706133862181ab66ec587d98d50b1cd7f5136392d32e",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84918541,
+        "through_block": 84918561,
+        "required_through": 84918561,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xb72be2aaa3431578fc5a30a12ac0c7d39e2caaa85f450ccc70b2c15f1041a2e9"
+          ],
+          "analysis": {
+            "trigger_tx": "0xf75ac08e594627629a2599492837d5192592dd3a53275e8aec651599b00e1d33",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "tx_hash": "0xeca9140d5851d2a0799455846e920c682ee805fab7fa4de9162dad1a8ee609b5",
+                "sender": "0xb5d7b72b22d87eba93e6abcbdef89276db91626e",
+                "delta_blocks": 2,
+                "delta_index": null,
+                "status": "SAME_POOL_ORDER_PROXY"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x6759e36360988f2b98e4706133862181ab66ec587d98d50b1cd7f5136392d32e",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 232,
+      "trigger_hash": "0x75189a152d13bad66bb30c5de3c2ee6ed7976e244bb9ae6e5967eae29c18d281",
+      "trigger_position": {
+        "block": 84918941,
+        "index": 1
+      },
+      "our_tx_hash": "0xd37011ddf63524e6623c919a740ba78fe49b2af19934e7b083ebd27bd79d225d",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84918941,
+        "through_block": 84918961,
+        "required_through": 84918961,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V3",
+          "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+          null
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x8493982435e4273028008cd181c84c0d6a548f96792fdb5acddcbb6a8c82d305"
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xc8e72e2d5965e801ad910bedbbf17f95c947587cac1ba1b3d55f675d28cee473"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+          "pool_id": null,
+          "actual_pool_identity": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+          "analysis": {
+            "trigger_tx": "0x75189a152d13bad66bb30c5de3c2ee6ed7976e244bb9ae6e5967eae29c18d281",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0xddcbba3666f578e3f09516f21ff85bfee859ab5e"
+            ],
+            "competitors": [
+              {
+                "pool": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xd37011ddf63524e6623c919a740ba78fe49b2af19934e7b083ebd27bd79d225d",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x8493982435e4273028008cd181c84c0d6a548f96792fdb5acddcbb6a8c82d305",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x8493982435e4273028008cd181c84c0d6a548f96792fdb5acddcbb6a8c82d305"
+          ],
+          "analysis": {
+            "trigger_tx": "0x75189a152d13bad66bb30c5de3c2ee6ed7976e244bb9ae6e5967eae29c18d281",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xd37011ddf63524e6623c919a740ba78fe49b2af19934e7b083ebd27bd79d225d",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xc8e72e2d5965e801ad910bedbbf17f95c947587cac1ba1b3d55f675d28cee473",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xc8e72e2d5965e801ad910bedbbf17f95c947587cac1ba1b3d55f675d28cee473"
+          ],
+          "analysis": {
+            "trigger_tx": "0x75189a152d13bad66bb30c5de3c2ee6ed7976e244bb9ae6e5967eae29c18d281",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xd37011ddf63524e6623c919a740ba78fe49b2af19934e7b083ebd27bd79d225d",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 233,
+      "trigger_hash": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+      "trigger_position": {
+        "block": 84919287,
+        "index": 1
+      },
+      "our_tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84919287,
+        "through_block": 84919307,
+        "required_through": 84919307,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V3",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          null
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x77ea11bbfb8f1259c702cb0ebc2105b7c007db89cf30c2f1a8776886a4467c07"
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+        ],
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0xd57d26e798002ce15fda7a17d4a2d0107db0aebe6007ef7ad29c796730b64c81"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "pool_id": null,
+          "actual_pool_identity": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "analysis": {
+            "trigger_tx": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+            ],
+            "competitors": [
+              {
+                "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x77ea11bbfb8f1259c702cb0ebc2105b7c007db89cf30c2f1a8776886a4467c07",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x77ea11bbfb8f1259c702cb0ebc2105b7c007db89cf30c2f1a8776886a4467c07"
+          ],
+          "analysis": {
+            "trigger_tx": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+          ],
+          "analysis": {
+            "trigger_tx": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+          ],
+          "analysis": {
+            "trigger_tx": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        },
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0xd57d26e798002ce15fda7a17d4a2d0107db0aebe6007ef7ad29c796730b64c81",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0xd57d26e798002ce15fda7a17d4a2d0107db0aebe6007ef7ad29c796730b64c81"
+          ],
+          "analysis": {
+            "trigger_tx": "0x53b97ee2235f9eaac6fb6873c0b540b29651f2ea6efa05bbeac3ac7f1e3be58d",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x41f7879e3a3635a05a7a957925d769eded33571863df77884b7aa7e53c84333b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 234,
+      "trigger_hash": "0x9b712d8900b348d7a7148b5f2db406215e51d87ef082022e0b6912d50dc82350",
+      "trigger_position": {
+        "block": 84919741,
+        "index": 3
+      },
+      "our_tx_hash": "0xefcd771f6a626cdf80df1f228346d6d7993320c676b8fb62bdf3ca00be2c9b46",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84919741,
+        "through_block": 84919761,
+        "required_through": 84919761,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V3",
+          "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          null
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V3",
+          "manager_or_pool": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          "pool_id": null,
+          "actual_pool_identity": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          "analysis": {
+            "trigger_tx": "0x9b712d8900b348d7a7148b5f2db406215e51d87ef082022e0b6912d50dc82350",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x2a004148be6efee250420d93a1ac6393e32d2d60"
+            ],
+            "competitors": [
+              {
+                "pool": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0xefcd771f6a626cdf80df1f228346d6d7993320c676b8fb62bdf3ca00be2c9b46",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    },
+    {
+      "nonce": 235,
+      "trigger_hash": "0x9c7f95256aa250943b70af12317c07f23684c0b329df6aab060f8eca95a4373e",
+      "trigger_position": {
+        "block": 84920160,
+        "index": 2
+      },
+      "our_tx_hash": "0x23d6b021448f734bf1a78973f983362cbdb1ef44806c133bad31c8ff1925815b",
+      "status": "ANALYZED",
+      "coverage": {
+        "from_block": 84920160,
+        "through_block": 84920180,
+        "required_through": 84920180,
+        "complete": true
+      },
+      "actual_pools": [
+        [
+          "V4",
+          "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "0x5ba8537c048244edcda222041405b417cf164cce1acef7089b521babde7d58ef"
+        ]
+      ],
+      "competitors": [
+        {
+          "pool_kind": "V4",
+          "manager_or_pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "pool_id": "0x5ba8537c048244edcda222041405b417cf164cce1acef7089b521babde7d58ef",
+          "actual_pool_identity": [
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "0x5ba8537c048244edcda222041405b417cf164cce1acef7089b521babde7d58ef"
+          ],
+          "analysis": {
+            "trigger_tx": "0x9c7f95256aa250943b70af12317c07f23684c0b329df6aab060f8eca95a4373e",
+            "trigger_role": "UNKNOWN",
+            "actual_pools": [
+              "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+            ],
+            "competitors": [
+              {
+                "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                "status": "NO_COMPETITOR_IN_WINDOW"
+              }
+            ],
+            "our_position": {
+              "tx_hash": "0x23d6b021448f734bf1a78973f983362cbdb1ef44806c133bad31c8ff1925815b",
+              "delta_blocks": 1,
+              "delta_index": null,
+              "status": "CANONICAL_POSITION"
+            },
+            "status": "SWAP_LOGS_CANONICAL"
+          },
+          "window_complete": true,
+          "candidate_receipts_canonical": true
+        }
+      ]
+    }
+  ]
+}

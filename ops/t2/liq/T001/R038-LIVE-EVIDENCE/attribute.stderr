@@ -1,0 +1,9 @@
+{"status": "BLOCKED", "error_class": "KeyError"}
+Traceback (most recent call last):
+  File "/home/ubuntu/ohio_research/r038-trigger/run-20261010T100303Z/attribute-r038.py", line 238, in <module>
+    if __name__=='__main__': main()
+                             ^^^^^^
+  File "/home/ubuntu/ohio_research/r038-trigger/run-20261010T100303Z/attribute-r038.py", line 229, in main
+    print(json.dumps({'reconciliation_closed':result['reconciliation_closed'],'sent_hash_count':result['sent_hash_count'],'unknown':result['unknown_count'],'unresolved':result['unresolved_nonce_count']}))
+                                                                                                                                    ~~~~~~^^^^^^^^^^^^^^^^^
+KeyError: 'unknown_count'

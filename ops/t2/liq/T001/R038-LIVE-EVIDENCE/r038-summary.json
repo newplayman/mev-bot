@@ -1,0 +1,242 @@
+{
+  "reconciliation_closed": false,
+  "exit_code": -15,
+  "sent_hash_count": 12,
+  "canonical_receipt_count": 12,
+  "gas_fee_wei": "5078668320000",
+  "balance_delta_wei": "5078668320000",
+  "gas_usd_upper": "0.013928880161805840",
+  "daily_budget_total_usd": "0.0197604150433088410",
+  "cumulative_budget_total_usd": "0.0396122164426327790",
+  "budget_within_limits": true,
+  "unknown_funds_count": 1,
+  "unresolved_nonce_count": 1,
+  "attribution_unknown_count": 1,
+  "no_swap_count": 0,
+  "stale_by_reason": {
+    "ARRIVED_BEFORE_ARMED": 161,
+    "AGE_GT_50MS": 726
+  },
+  "skip_counts": {},
+  "hotpath_fsync_values": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "hotpath_all_zero": true,
+  "route_send_to_ack_ms": {
+    "blockrazor_us": {
+      "n": 11,
+      "p50": 3.361153,
+      "p90": 3.487635
+    },
+    "eira_az3": {
+      "n": 11,
+      "p50": 68.782877,
+      "p90": 73.310399
+    }
+  },
+  "per_nonce_routes": {
+    "224": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "225": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "226": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "227": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "228": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "229": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "230": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "231": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "232": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "233": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "234": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "dual_route": true
+    },
+    "235": {
+      "send_start_routes": [
+        "blockrazor_us",
+        "eira_az3"
+      ],
+      "ack_routes": [
+        "blockrazor_us"
+      ],
+      "dual_route": false
+    }
+  },
+  "nonce_cadence_seconds": [
+    40.513472716,
+    55.995631168,
+    57.98848956,
+    35.999476152,
+    40.000141667,
+    74.009510585,
+    44.006829723,
+    41.984848524,
+    35.999972898,
+    48.000012457,
+    44.001422191
+  ],
+  "cadence_all_at_least_30s": true,
+  "timing_ms": {
+    "recv_to_decode_ns": {
+      "n": 11,
+      "p50": 27.441748,
+      "p90": 43.091247
+    },
+    "decode_to_match_ns": {
+      "n": 11,
+      "p50": 0.058535,
+      "p90": 0.071589
+    },
+    "queue_delay_ns": {
+      "n": 11,
+      "p50": 0.115602,
+      "p90": 0.153755
+    },
+    "match_to_send_start_ns": {
+      "n": 11,
+      "p50": 0.643294,
+      "p90": 0.703939
+    },
+    "arrival_to_send_start_ns": {
+      "n": 11,
+      "p50": 28.297259,
+      "p90": 43.78977
+    }
+  },
+  "own_delta_block": {
+    "n": 18,
+    "p50": 1.0,
+    "p90": 1.0
+  },
+  "own_index": {
+    "n": 0,
+    "p50": null,
+    "p90": null
+  },
+  "competitor_delta_block": {
+    "n": 5,
+    "p50": 8.0,
+    "p90": 14.2
+  },
+  "competitor_index": {
+    "n": 0,
+    "p50": null,
+    "p90": null
+  },
+  "accounting_closed": false
+}

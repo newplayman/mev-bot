@@ -1,0 +1,145 @@
+{
+  "chain_id": 4663,
+  "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "key_file": "/home/ubuntu/rh/secrets/probe_key",
+  "starting_nonce": 224,
+  "gas_limit": 21000,
+  "gas_margin": 8000,
+  "gas_hard_limit": 60000,
+  "max_fee_gwei": "0.05",
+  "max_priority_fee_gwei": "0.001",
+  "confirmations": 1,
+  "timeout_seconds": 30,
+  "min_round_interval_seconds": 6,
+  "reserve_factor": "1.2",
+  "budget_usd": "1",
+  "pair_counts": [
+    5,
+    5,
+    5
+  ],
+  "eth_usd": "2493.295",
+  "eth_usd_upper_bound": "2742.6245",
+  "eth_usd_asof_utc": "2026-10-10T10:03:19.190807+00:00",
+  "eth_usd_max_age_seconds": 3600,
+  "eth_usd_sha256": "94f3623c386d8e89ff0daa58aee8c38a8e74891fbbedfb79f7421c945f767ca6",
+  "usd_source": "Coinbase ETH-USD spot; raw evidence: eth-usd-coinbase.json",
+  "fee_semantics_confirmed": true,
+  "reorg_policy": "halt_on_reorg",
+  "canonical_rpc": {
+    "endpoint": "https://robinhood.drpc.org",
+    "auth": {
+      "type": "none"
+    }
+  },
+  "routes": {
+    "eira_az3": {
+      "endpoint": "https://send-use2-az3.eiranodes.dev",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "header_file",
+        "header": "X-Api-Key",
+        "path": "/home/ubuntu/rh/secrets/eira_send.key"
+      }
+    },
+    "blockrazor_us": {
+      "endpoint": "https://robinhood.blockrazor.io",
+      "http_method": "POST",
+      "read_methods": false,
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "bearer_file",
+        "path": "/home/ubuntu/rh/secrets/blockrazor_send.token"
+      }
+    },
+    "rh_official": {
+      "endpoint": "https://rpc.mainnet.chain.robinhood.com",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "none"
+      }
+    }
+  },
+  "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
+  "trusted_router_selectors": {
+    "0x0000000000001ff3684f28c67538d4d072c22734": [
+      "0x2213bc0b"
+    ],
+    "0x0000000071727de22e5e9d8baf0edac6f37da032": [
+      "0x765e827f"
+    ],
+    "0x0d9187d447dd0387ad6cd0e04309e5ce4d8ec6f3": [
+      "0x01010305"
+    ],
+    "0x204faca1764b154221e35c0d20abb3c525710498": [
+      "0x3593564c"
+    ],
+    "0x28b3bb38b551646c31220ee7424648a455878982": [
+      "0xa0040007"
+    ],
+    "0x2cdd127b79290af1c32a64fe3e2f69a8f8c7211b": [
+      "0x0bc1c562"
+    ],
+    "0x4337084d9e255ff0702461cf8895ce9e3b5ff108": [
+      "0x765e827f"
+    ],
+    "0x636d3380a2742b090670a1a3160f6c30637b3d78": [
+      "0xf67155dc"
+    ],
+    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
+      "0x4d819a2a"
+    ],
+    "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919": [
+      "0x0c307f76"
+    ],
+    "0x8876789976decbfcbbbe364623c63652db8c0904": [
+      "0x3593564c"
+    ],
+    "0xcaf681a66d020601342297493863e78c959e5cb2": [
+      "0x04e45aaf",
+      "0xac9650d8"
+    ],
+    "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be": [
+      "0x0a2b8f36"
+    ],
+    "0xe9f89a769f234f6cc75e1c1c6b1fd9963d72c652": [
+      "0x2258ac03"
+    ],
+    "0xf2251d75c172990385a03940640dac089faf0286": [
+      "0x08c1284c"
+    ],
+    "0xf4275f2429562e9e588d2d229710d06d6b1fa3b8": [
+      "0xb3938887"
+    ],
+    "0xfc7241d4356564e32b16e8e4838c648efceb8144": [
+      "0x3593564c"
+    ]
+  },
+  "target_pool_evidence_path": "/home/ubuntu/ohio_research/r038-trigger/run-20261010T100303Z/target-pool-evidence.json",
+  "target_pool_evidence_sha256": "f3c8a8a82bb34feeb0e36721aaf89aa4932dfadc6f737ab95dca1785d655d1bb",
+  "max_triggers": 20,
+  "run_timeout_seconds": 1800,
+  "presign_cache_seconds": 60,
+  "fee_refresh_threshold_gwei": "0.005",
+  "fee_refresh_max_attempts": 2,
+  "execution_enabled": true,
+  "candidate_pools": [
+    "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
+    "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+    "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+    "0x89f229f58fdf13c74091675e742ac078de909ade"
+  ],
+  "min_send_interval_seconds": 30
+}

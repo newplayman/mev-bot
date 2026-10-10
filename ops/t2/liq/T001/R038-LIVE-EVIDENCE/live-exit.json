@@ -1,0 +1,9 @@
+{
+  "started_utc": "2026-10-10T10:06:26.478435+00:00",
+  "ended_utc": "2026-10-10T10:15:12.457016+00:00",
+  "exit_code": -15,
+  "stop_reason": "UNKNOWN_IMMEDIATE_STOP",
+  "wall_seconds": 525.979,
+  "runner_sha256": "dd9c61f384ffc7ed578990bb2d5b147249219cca533a7b36c6e6916cb0824ca3",
+  "config_sha256": "bc1dd16fe7100e2d7901c2b9a4481a92f363a1da40857e74971a27babe4ee1b9"
+}
