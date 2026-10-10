@@ -1,0 +1,12 @@
+[DONE] T086 G024R 首验拒绝，flash-high离线最终修订（2026-10-10T23:42:57Z）
+- source87775c0e工作树清洁，worker37541/wrapper37521同交付去重；3任务文件未导入。
+- python3 -m pytest -q tests/test_gen_g024r_matrix.py：8 passed in 0.01s；51来源SHA全部通过。
+- 拒绝：40行matrix人工硬编码非逐cell抽取，18行擅LOW_COST_STANDBY，40行infra0USD无成本证据。
+- 父2字段反查：H父裁决PENDING_EVIDENCE不定档；D父376ledger/375body，matrix Sonic290错误。
+- asof混报告UTC；cell_source只行级来源笼统列表，缺逐值pointer/原值绑定。
+- 优先项夸大：receipt没有revert/trace，离线不能补内部native或确失败原因；抽样不能解决全窗失败率。
+- 要求实际读取父证据生成、逐cell path/SHA/pointer/源值，解析不出UNKNOWN；不改裁决/公共M，不第三审。
+- v2 medium有效交付但首验失败，故升agy flash-high一次；wrapper40480/worker40482/守护40483。
+- wrapperPTY38774，整体shell守护PTY66884；原deadline00:31:08Z不变，纯离线零新RPC。
+- spec/high-launch/high-dispatch/父evidence外置gen/g024r，修订输出repair-offline，保留首交付不覆盖。
+- 收尾N/O/Rhigh实际核实；完成旧队列待验；派完结束本轮，不模型监督。
