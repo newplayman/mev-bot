@@ -1,0 +1,15 @@
+{
+  "commit": "412122b9",
+  "six_unit_tests": "PASS",
+  "pair_rows": 69,
+  "unique_back_tx": 53,
+  "synthetic_false_positive": 1,
+  "blocking": [
+    "reverse direction without measured price restoration",
+    "USD native price2500 hardcoded no price evidence",
+    "report input SHA prefixes disagree manifest",
+    "receipt-local indexes mislabeled global logIndex",
+    "test matcher never calls production matcher",
+    "same-block accessibility and fleet idx claims uncomputed"
+  ]
+}
