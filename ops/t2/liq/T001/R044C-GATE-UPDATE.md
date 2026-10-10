@@ -1,0 +1,1 @@
+根已确认一级23:36Z key3位置。ROOT_GATE_READY.json已在本out生成，读取gate_endpoint/remaining_task_elements，仅localhost18600；实际上游请求由Ohio同R044 gate与原formal/gate_state记账发出。phase52545/cap72545=本题20000，根eth_chainId预飞1，余19999。ROOT_GATE_KEEPER独立守护会在你退出/原截止停此gate和SSH隧道。key只Ohio source，无Mac密钥。先fake/tests通过collector才实补采，batch逐元素，429锁存不重试。继续原60min预算，不用等一级。

@@ -1,0 +1,20 @@
+{
+  "status": "READY",
+  "task": "R044C",
+  "gate_endpoint": "http://127.0.0.1:18600",
+  "location": "Ohio through R044 same gate and same formal/gate_state.json; Mac SSH loopback transport only",
+  "phase_baseline_elements": 52545,
+  "task_cap_elements": 20000,
+  "gate_cumulative_cap": 72545,
+  "root_preflight_elements": 1,
+  "remaining_task_elements": 19999,
+  "remote_wrapper_pid": 811020,
+  "local_tunnel_pid": 38993,
+  "worker_pid": 38215,
+  "deadline_utc": "2026-10-11T00:33:48.687932+00:00",
+  "upstream_identity": "key3 confirmed tier1 23:36Z; Ohio env reference only",
+  "retry_policy": "429/quota latches stop; no retry or endpoint switching",
+  "raw_mac_out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-luna-medium/data",
+  "read_methods_only": true,
+  "gate_cleanup_keeper_pid": 38999
+}
