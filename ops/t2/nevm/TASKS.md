@@ -99,3 +99,4 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T22:04:42.273813+00:00 | N013 SOL验收 | luna medium原执行器；二级3raw/聚合核实 | nevm/n013-sol 697bb2c3 | LIMITED_DONE截止前交付 | 已知净额1096.88/day、5signer10–300；可达UNKNOWN，长尾复核建议交一级 |
 | 2026-10-09T22:07:49.724228+00:00 | N014 SOL14>=10/day画像 | agy gemini-3.8-flash-high | nevm/n014-sol-profiles | 已派30min至2026-10-09T22:37:11.363086+00:00 | 用户指定high最后一次；五链不增模型，完成后HANDOFF收工 |
 | 2026-10-09T22:19:57.680391+00:00 | N014最终限定验收/HANDOFF | 原agy flash-high；二级14对账+3raw核实 | nevm/n014-sol-profiles 49d3c729 | LIMITED_DONE/今晚收工 | 旧SHA与未证机制修正；未合硬编码工具；六链待命不增模型 |
+| 2026-10-10T11:35:00.800145+00:00 | 执行器升级阶梯v2登记 | 二级仅规则核对；无三级执行器 | 当前本线 | DONE/下个新任务生效 | medium→high→luna medium→luna high每档1次；失败证据逐次登记，spec歧义/小返修不算升级；N014不重开 |
