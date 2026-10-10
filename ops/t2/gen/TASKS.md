@@ -223,3 +223,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:05:34Z | G024K | H退出后补BOB/zkLink Nova/Fraxtal，起agy medium，wrapper30092/整体守护PTY38956，00:05Z截止，免费只读统一诊断；T076三路表述更正为J/Ghigh/K |
 
 | 2026-10-10T23:06:53Z | G024H | 8b86bf5f首验有界接受收口：18tests/305ledger/302SHA/2父例+独立log候选同to费复算；三链闭环净利G015证据待齐 |
+
+| 2026-10-10T23:17:19Z | G024J | 044d87b2首验拒绝：Polygon7月陈旧快照冒当前窗/UNKNOWN闭环充0/Rootstock锚与覆盖混淆；13tests/128SHA/2父例通过；flash-high33613/33616守护33617+PTY38989，纯离线原00:01Z截止 |

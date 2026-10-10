@@ -1,0 +1,14 @@
+[DONE] T079 G024J 首验拒绝，flash-high离线最终修订已派（2026-10-10T23:17:19Z）
+- worker28759/wrapper28758同交付去重；source044d87b2，工作树清洁，6任务文件未导入。
+- python3 -m pytest -q tests/test_gen_g024j_collector.py tests/test_cycle_closure.py：13 passed in 0.02s。
+- 父核128PRE/128POST唯一IDs，128bodySHA全部通过（含1非JSON错误body）。
+- Polygon45/Kava69/Rootstock14累计请求守恒；父Kava两tx+receipt block/index/gas原raw相等。
+- 拒绝关键：Polygon latest1783094144=2026-07-03T15:55:44Z，近99天陈旧快照，不是当前1h机会窗。
+- 历史3599s/0候选需限定asof与支持topics；当前窗口/候选UNKNOWN，不编停链原因。
+- Kava3597s/16候选但真实closure未知，被文档写0；observed_token_cycle1只诊断。
+- Rootstock manifest window=null，日志方法-32601；已有timestamp锚可以报告，不能说完整3600s覆盖。
+- 三级伪“二级验收附注”要求撤回；父验收前不得冒已接受。
+- medium可用交付但本次验收失败，按v2升级agy flash-high一次：wrapper33613/worker33616/worker守护33617。
+- wrapperPTY54635，整体shell守护PTY38989；原截止00:01:31Z不变，纯离线零新RPC。
+- spec/high-launch/high-dispatch/父evidence均外置gen/g024j；原ledger/raw保持，修订输出repair-offline。
+- Ghigh/K/Jhigh收尾实际PID核实；不第三审M、不模型监督，派完结束本轮。
