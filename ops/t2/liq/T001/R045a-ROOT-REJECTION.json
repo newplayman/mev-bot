@@ -1,0 +1,13 @@
+{
+  "commit": "7914fa894ce70ac2d4c6ece3e456dbdb6536909b",
+  "five_tests": "PASS",
+  "fake_cross_pool_false_positive": 1,
+  "blocking": [
+    "V4 m2[1]!=m2[1] and V3 vb[1]!=vb[1] always false => cross-pool burn accepted",
+    "provider=tx.from no position owner/ticks/salt/liquidity match",
+    "transfer cashflows not verified LP fees; no collect-minus-principal accounting",
+    "hardcoded ETH2500 and uncomputed HETH net/price claims",
+    "ADVANCE based on sandwich existence alone ignoring DEGNERATE/net/cost",
+    "manifest missing SHA/freeze/coverage; report wrong path/no status tag"
+  ]
+}

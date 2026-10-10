@@ -1,0 +1,15 @@
+{
+  "task": "R045a-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a-high",
+  "base_commit": "7914fa894ce70ac2d4c6ece3e456dbdb6536909b",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T21:00:13.483926+00:00",
+  "deadline_utc": "2026-10-10T21:45:13.483926+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045a-high/ops/t2/liq/T001/R045a-HIGH-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045a-high",
+  "alias": "rh_pocket",
+  "failed_medium_commit": "7914fa894ce70ac2d4c6ece3e456dbdb6536909b",
+  "worker_pid": 81245,
+  "wrapper_pid": 81244,
+  "independent_guard_pid": 81246
+}
