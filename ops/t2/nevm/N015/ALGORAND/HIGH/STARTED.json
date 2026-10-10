@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-10T21:36:32.342212+00:00",
+  "deadline_utc": "2026-10-10T22:21:32.342212+00:00",
+  "executor_pid": 5419,
+  "process_group": 5419,
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-algorand"
+}

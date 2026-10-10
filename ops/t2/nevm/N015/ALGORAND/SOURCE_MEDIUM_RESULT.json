@@ -1,0 +1,166 @@
+[
+  {
+    "chain": "ALGORAND",
+    "attainable_netUSD_day": "UNKNOWN",
+    "measured_incumbent_context": "N015 1小时等量窗口（Round 65861640..65862940，3576s/59.6min，44,984 笔总交易）：扫描 25 个代表性 DEX/Router 交易组（含 Tinyman V2、Pact、Deflex Router），严格单币闭环且>=2实际DEX swap检出 0 笔；多跳普通换汇与单向兑换 25 组已完成金额、签名者与内部回执断言复核。样本已证严格循环净利为 UNKNOWN（检出集为空，不冒充总体为 0）。",
+    "cycle_upper_bound_context": "UNKNOWN；空检测集不作为总体 0 或已证上界。",
+    "free_rpc_limits": "AlgoNode 官方免鉴权公共集群：官方文档声明 Algod/Indexer 免费无 key 限制未设硬性反作弊阈值，但建议保守调用速率 <= 5 rps，实测平稳调用速率 <= 0.5 rps 无 429 报错。",
+    "free_can_measure": true,
+    "actual_capture_proven": "UNKNOWN",
+    "capture_unproven_reason": "Algorand 采用 Pure Proof of Stake (PPoS) 且共识 round 仅约 2.9s，区块由中继节点广播直接打包，无公开私有 Jito bundle 通道，普通免鉴权公共端点在并发抢跑竞价下的胜率未知 (UNKNOWN)。",
+    "required_infra_monthly_cost_usd": 0.0,
+    "official_cost_source": "AlgoNode 官方公共集群免鉴权 ($0.00/月，https://algonode.io/api/)；自建参与节点/中继节点硬件网络成本无官方统一定价。",
+    "minimum_observed_measurement_cost_usd": 0.0,
+    "execution_cost_usd": "UNKNOWN",
+    "ratio_attainable_net_to_cost": "无法折算，原因是基础设施月成本分母为 0 (DEGENERATE)；且可达净利未证实 (UNKNOWN)",
+    "fomo_peak_to_median_ratio": "7.4761 (量代理)",
+    "fomo_primary_source": "DefiLlama 近 90 完整 UTC 日 DEX 成交量一手时间序列统计 (峰值/中位: 7.4761, P90/中位: 2.2845)；仅作量代理，不直接等同套利利润爆发倍数。",
+    "dex_volume_proxy_separate_note": "DEX 交易量代理仅反映现货资金流动波动率，包含大额单向兑换，无法直接折算为套利者净收益。",
+    "sample_size_n": 0,
+    "degeneration_status": "DEGENERATE",
+    "degeneration_details": "严格循环已证集合 n=0 过小触发退化；免鉴权数据端点成本为 0 导致覆盖比数学除法分母为 0",
+    "classification": "待证 (PENDING_VERIFICATION / UNKNOWN)",
+    "classification_reason": "严格循环实测检出集 n=0 触发退化；长尾可达净利未经实发单验证 (UNKNOWN)；基础设施月成本分母为 0 导致无法计算纯数学覆盖比；官方免费端点实测成本 $0.00/月具备低成本待命条件。按规则不得粉饰或捏造分类，裁定为待证（建议低成本待命，待一级裁决）。",
+    "missing_inputs": [
+      "免鉴权端点在共识中继竞价下的实单提交成功率",
+      "历史全量 round 级原子组内部调用的回放归因",
+      "同签名者全网提交但未达成共识的失败交易损耗（Public Indexer 仅收录 confirmed 区块）"
+    ],
+    "probe_proof": {
+      "url": "https://mainnet-api.algonode.cloud/v2/status",
+      "method": "GET",
+      "http_status": 200,
+      "latency_ms": 2224.12,
+      "utc_timestamp": "2026-10-10T21:32:55.588807+00:00",
+      "raw_sha256": "d0bdbe535467bbd8babb570fa68c39a6eb283e018d03afce274ebeb9015e3b08",
+      "gz_sha256": "2cfaf58021b274cbb424ba1181dc098cedfdb6134f1df23a7404ae4981408758",
+      "gz_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ALGORAND/20261010T204320Z/raw/probe_algod_status.json.gz",
+      "raw_bytes_len": 661
+    },
+    "window_scope": {
+      "min_round": 65861640,
+      "max_round": 65862940,
+      "total_rounds": 1301,
+      "duration_seconds": 3576,
+      "utc_start": "2026-10-10T20:18:35+00:00",
+      "utc_end": "2026-10-10T21:18:11+00:00",
+      "total_txns": 44984,
+      "sample_stride": 25,
+      "sampled_rounds_count": 53,
+      "sampling_coverage": "4.07%"
+    },
+    "formula_documentation": {
+      "annualized_extrapolation": "Daily_Extrapolation = (Sample_Net_Profit / Window_Duration_Seconds) * 86400 * (1 / Sampling_Coverage)",
+      "note": "当前 Sample_Net_Profit 未测得有效正向样本，不进行虚构外推；保持 UNKNOWN。"
+    },
+    "sample_candidates_excluded": [
+      {
+        "group_id": "Am0/tNWOFJLMPJXBRxc6pl05SJcZ2SWDnbXNPa2HkJU=",
+        "initiator": "TIHLZFLQXMGX5Y6GBLJHKGHNCPZP4SMHQLRRS2DL327VIEK23PQSHR26S4",
+        "confirmed_round": 65861659,
+        "txns_count": 6,
+        "total_fee_microalgos": 20000,
+        "apps_called": [
+          1002541853,
+          3422861405
+        ],
+        "dex_swap_count": 9,
+        "initiator_flows": {
+          "ALGO": -20000,
+          "31566704": -10000000,
+          "3334160924": 10350712
+        },
+        "raw_sha256": "251c3954b3edcdde13229f9238f80ed8347d9f4e2c159e9cacaffbaa7caf0b31",
+        "file": "group_Am0_tNWOFJLMPJXBRxc6pl05SJcZ2SWDnbXNPa2HkJU.json.gz",
+        "rejection_reasons": [
+          "Net asset change not single-asset cycle (['ALGO', '31566704', '3334160924'])"
+        ]
+      },
+      {
+        "group_id": "uN8l7gOplX0lGVs394YsoVNOHVCxzTxT9EkZSy2bThU=",
+        "initiator": "Q6WW3COZ5CIBLXF3F6ULOW3DTV3APR32FTSGGIXCSFIJRSDNFSU2P6PBP4",
+        "confirmed_round": 65861671,
+        "txns_count": 2,
+        "total_fee_microalgos": 3000,
+        "apps_called": [
+          1002541853
+        ],
+        "dex_swap_count": 1,
+        "initiator_flows": {
+          "ALGO": -48241560,
+          "31566704": 5692292
+        },
+        "raw_sha256": "d9f4a6748a51d764e91fe04eb0567cc4ca9748a0d4ba3771deb83c839e631cf9",
+        "file": "group_uN8l7gOplX0lGVs394YsoVNOHVCxzTxT9EkZSy2bThU.json.gz",
+        "rejection_reasons": [
+          "DEX swap count 1 < 2",
+          "Net asset change not single-asset cycle (['ALGO', '31566704'])"
+        ]
+      },
+      {
+        "group_id": "uVoJBugYPtpwQ4kdXBMocoJx09QhJjwEOqfCjHPRTDE=",
+        "initiator": "Q6WW3COZ5CIBLXF3F6ULOW3DTV3APR32FTSGGIXCSFIJRSDNFSU2P6PBP4",
+        "confirmed_round": 65861670,
+        "txns_count": 2,
+        "total_fee_microalgos": 3000,
+        "apps_called": [
+          1002541853
+        ],
+        "dex_swap_count": 1,
+        "initiator_flows": {
+          "ALGO": -94078200,
+          "31566704": 11104530
+        },
+        "raw_sha256": "4fd816abd333eb026ef05293309e80fba40a108596a983164a53ff777e109c55",
+        "file": "group_uVoJBugYPtpwQ4kdXBMocoJx09QhJjwEOqfCjHPRTDE.json.gz",
+        "rejection_reasons": [
+          "DEX swap count 1 < 2",
+          "Net asset change not single-asset cycle (['ALGO', '31566704'])"
+        ]
+      },
+      {
+        "group_id": "9W93c3h3DB/0ShFguHCTTPfzTZxmqyzNvb9jY1N3Rw0=",
+        "initiator": "5E3NEAMGIGPZIALOQRXG25CJSDZHBGPUL6IH245PQNK6WT3M3GDD5RCAUY",
+        "confirmed_round": 65861649,
+        "txns_count": 2,
+        "total_fee_microalgos": 10000,
+        "apps_called": [
+          2614712672,
+          3073414339,
+          3019195131
+        ],
+        "dex_swap_count": 0,
+        "initiator_flows": {
+          "ALGO": -10000
+        },
+        "raw_sha256": "b8eddffb123d77c91a7cfe8fba4da2602a190830b6f0f70e3ce4e0ddd78a0ce0",
+        "file": "group_9W93c3h3DB_0ShFguHCTTPfzTZxmqyzNvb9jY1N3Rw0.json.gz",
+        "rejection_reasons": [
+          "DEX swap count 0 < 2",
+          "Net delta non-positive: ALGO=-10000"
+        ]
+      },
+      {
+        "group_id": "Idu+0dAQGJgWhgGO3NX4AXpuzwOHxMqHw4yihYa9uPo=",
+        "initiator": "Q6WW3COZ5CIBLXF3F6ULOW3DTV3APR32FTSGGIXCSFIJRSDNFSU2P6PBP4",
+        "confirmed_round": 65861670,
+        "txns_count": 2,
+        "total_fee_microalgos": 3000,
+        "apps_called": [
+          1002541853
+        ],
+        "dex_swap_count": 1,
+        "initiator_flows": {
+          "ALGO": -94078200,
+          "31566704": 11101367
+        },
+        "raw_sha256": "081baa47bcd6a38652cb837c457850b3e03ca5643913dd56fda1311b3e005065",
+        "file": "group_Idu-0dAQGJgWhgGO3NX4AXpuzwOHxMqHw4yihYa9uPo.json.gz",
+        "rejection_reasons": [
+          "DEX swap count 1 < 2",
+          "Net asset change not single-asset cycle (['ALGO', '31566704'])"
+        ]
+      }
+    ]
+  }
+]

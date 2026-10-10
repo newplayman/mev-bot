@@ -117,3 +117,5 @@ N015 TRON/TON/Aptos high最新验收：均不可作为严格普查。TRON入选�
 | TRON | 60/1200块、14899笔；238失败，全部失败fee91577500 SUN；样本签名者token循环0 | UNKNOWN；不外推总体0 | 低成本待命为研究建议，待一级裁决 |
 | Cosmos (Osmosis/Injective) | medium缺RPC原始字节，借还断言不成立，旧数字拒收 | UNKNOWN | high45min取证已接续 |
 | Hydration / Cardano / MultiversX | 三个未触达生态flash-medium首档实跑 | UNKNOWN，待交付验收 | 第二批广覆盖45min |
+
+N015 Algorand T032：medium原始三tx局部证据/SHA已核；严格普查因ASA利润+ALGO手续费误拒、无A gross出入、理论53round覆盖不成立拒收。候选/日净额/可达/覆盖比UNKNOWN，旧0不合入。flash-high45min接续；分类待证（免费观察具备条件，待一级）。

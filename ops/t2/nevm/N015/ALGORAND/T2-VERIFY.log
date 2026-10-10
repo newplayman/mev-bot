@@ -1,0 +1,3 @@
+Original n015_algorand_assert_test.py exit0 (raw fields only; not strict proof)
+Independent 3 raw id/sender/fee/app/inner-count and candidate audit SHA PASS
+Synthetic ASA out100/in110 + native fee2000 rejected by original gate: reproduced

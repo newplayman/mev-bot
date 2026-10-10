@@ -1,0 +1,22 @@
+{
+  "status": "FAIL",
+  "source_sha": "b0b1d3677770c056fe343dab61b149da739626ef",
+  "raw3_fields_and_candidate_audit_sha": "PASS",
+  "original_test_exit": 0,
+  "failure_evidence": [
+    "fees subtracted from ALGO before len(nonzero assets)==1 rejects profitable ASA cycle paying native fees",
+    "no separate same-A gross spent and recovered proof; any positive single inflow may pass",
+    "app-id count includes any application call rather than actual swap evidence; inner traversal only one level",
+    "53 sampled rounds computed range only; groups loaded independently, not actual round sampling coverage",
+    "initiator chosen as first indexed group sender; beneficiary ownership and pagination not proven"
+  ],
+  "synthetic_counterexample": {
+    "explicit_synthetic": true,
+    "ASA_A_gross_out": 100,
+    "ASA_A_gross_in": 110,
+    "ALGO_fee": 2000,
+    "original_gate_accepts": false
+  },
+  "strict_count": "UNKNOWN; previous zero rejected",
+  "next_tier": "agy flash-high once"
+}
