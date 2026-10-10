@@ -1,0 +1,23 @@
+{
+  "case": "invalid_trigger_timestamp_before_any_send_must_never_journal_UNKNOWN",
+  "candidate": "b854a1b8",
+  "actual_send_calls": 0,
+  "error_class": "RunnerError",
+  "journal_statuses": [
+    "RUN_START",
+    "SIGNED",
+    "UNKNOWN",
+    "NOT_SENT_DISCARDED"
+  ],
+  "unknown_rows": [
+    {
+      "nonce": 5,
+      "route": "*",
+      "status": "UNKNOWN",
+      "result": "0x3434343434343434343434343434343434343434343434343434343434343434",
+      "errorclass": "trigger_timing_unavailable"
+    }
+  ],
+  "passed": false,
+  "real_network_key_io": false
+}

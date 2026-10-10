@@ -1,0 +1,5 @@
+{
+  "scripts/liq_wsnet/r028_trigger_runner.py": "203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247",
+  "scripts/liq_wsnet/r028_feed_provider.py": "a4bb84a559a708a72a856b7190b425c9ab0a834632feb839d66e658c9d83ccfc",
+  "ops/t2/liq/T001/r011c-live-config.json": "eda3d3e2eb3738f6628838aac84df4ce889b0a441c63341d566ff2b8b674426d"
+}

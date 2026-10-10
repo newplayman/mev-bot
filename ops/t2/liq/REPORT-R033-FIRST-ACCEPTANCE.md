@@ -1,0 +1,13 @@
+[BLOCKED] R033首次验收：热路径父2PASS，未发送UNKNOWN反例FAIL；原预算内一次返修已派
+时间：2026-10-10 01:09:06Z；候选b854a1b8，报告4e181578；交付前独立树clean，现同一执行器继续修。
+作者专项45PASS/stdout已核；作者报全仓2026PASS/3FAIL，具体失败stdout尚待归档，不称基线失败。
+根抽测：test_cached_trigger_path_has_no_post_match_rpc_warmup_or_signing 与 test_presign_cache_refreshes_offhot_with_same_nonce_and_distinct_hashes → 2passed in0.03s。
+根实际反例：未来match时间戳，实际send调用0，journal却写RUN_START/SIGNED/UNKNOWN/NOT_SENT_DISCARDED；B4违反未发送不能UNKNOWN。
+证据T001/R033-PARENT-B4-COUNTEREXAMPLE.json（无真实网络/key/sign）。
+代码还需限制cache TTL<=60；nearfee目前只failclosed，需维护期有界刷新尝试及明确超cap/持续近cap停机依据。
+已交原执行器/root/r033_presign，在原20min预算内一次返修，约01:20Z硬截止，不新增预算。
+候选完整diff T001/R033-CANDIDATE-FULL.diff SHA bcefe85e453adb987e90ecc42e3af85e71ef10250421d00017665ff07d94e59c；作者report/stdout/SHA同目录归档。
+runner候选SHA 203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247。
+provider候选SHA a4bb84a559a708a72a856b7190b425c9ab0a834632feb839d66e658c9d83ccfc。
+config候选SHA eda3d3e2eb3738f6628838aac84df4ce889b0a441c63341d566ff2b8b674426d。
+当前不合runner、不预飞、不真钱；新冻结验收后交一级审，审过再立即预飞→5触发/<=900s→对账→notify。
