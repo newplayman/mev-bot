@@ -107,3 +107,5 @@
 | 2026-10-10T09:04:43Z | t2-gen | [DONE] T-033 G019第二最终有界诊断验收导入、2生产抽测OK；设施cost/ratioUNKNOWN，quoteunit偏差非美元利润，低成本待命待补证，REPORT-T033。 |
 
 | 2026-10-10T09:04:43Z | t2-gen | [ESCALATE] T-034 G020第二最终未过：SHA/raw/date修复2抽测OK，但Fables机制/收益和CoW角色放弃无对应一手支持；不合入不第3审，交一级裁决，REPORT-T034。 |
+
+| 2026-10-10T09:07:51Z | t2-gen | [DONE] T-035 G021裁决落盘并部分合入G020：Fables机制/收益UNKNOWN、CoW Searcher低成本待命，两条原样附注主文档/经济说明；11候选全部待命无推进，未第3审/补采，REPORT-T035。 |

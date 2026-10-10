@@ -1,0 +1,12 @@
+[DONE] T-035 按G021一级裁决部分接受G020并合入
+- 源066a571a任务自身2文档+测试3文件导入本线；不派执行器、不第三轮验收、不补采。
+- INBOX G021两条Fables/CoW裁决原样提取，写入主文档开头、详细文档开头及外置candidate_economics说明_CN.md。
+- Fables仅保留“Uniswap v4上的动态费ve(3,3)交易所”标题级事实；calendar/volatility费率、锁仓费/贿选、permissionless等机制收益和准入UNKNOWN。
+- CoW Searcher原子套利角色撤销ABANDON，LOW_COST_STANDBY；现有快照无batch/LVR/solver，具体机制与角色收益待一手支持。
+- 状态部分完成：11候选全部LOW_COST_STANDBY，无可推进项；准入限制保留，不把整个候选归放弃。
+- 接受来源快照/getCode原响应SHA、窗口内确认新上线0/日期UNKNOWN8/旧对照3；可达净利和执行设施/维护成本/覆盖比UNKNOWN。
+- 不覆盖原repair1-result；已接受矩阵另存 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g020/G021-accepted。
+- source_matrix.json SHAc9ba91360a1d9b2a49a4a9911ad97b5d2c492f866222aee86144b80acb48acc8；candidate_economics.json SHAa5f6db9bb136bd5dcd441f2a6e06c6008cfe57c7419f10b39ffbc7714c456a16。
+- 政策附注同步JSON primary_ruling_notes，CSV与说明；已有测试数据路径更新为G021-accepted，未运行第三轮测试/研究。
+- 实际文字一致性检查：两条原样附注均存在于main与说明、11候选tier全为LOW_COST_STANDBY，主文档26行；仅确认裁决落盘。
+- G019原有界导入获得一级认可，保持低成本待命待补证；TASKS/状态板更新并通知收口。
