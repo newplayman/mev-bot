@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-10T21:12:24.411568+00:00",
+  "deadline_utc": "2026-10-10T21:57:24.411568+00:00",
+  "executor_pid": 87981,
+  "process_group": 87981,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hypercore-luna"
+}

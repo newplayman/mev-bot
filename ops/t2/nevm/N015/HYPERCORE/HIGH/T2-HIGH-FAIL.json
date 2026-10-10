@@ -1,0 +1,12 @@
+{
+  "status": "FAIL_STRICT_CYCLE",
+  "source_sha": "88ebf7d2bb8a9a00f1e28c5de4a1b9e7c6ab2117",
+  "raw_evidence": "three receipt gas/signer/Transfer flows verified; all signer USDC outgoing0",
+  "reasons": [
+    "gross_tokens48825/10794/6490 remain literals in code",
+    "candidate01 signer only profit credit, no initialA paid; contract flashloan ownership not proven",
+    "candidate_ID-based static PASS/exclusion narrative",
+    "top1 across three screened excludes unqualified items; strict denominator wrong"
+  ],
+  "next": "luna medium implementation once per v2; not additional independent review; no merge"
+}

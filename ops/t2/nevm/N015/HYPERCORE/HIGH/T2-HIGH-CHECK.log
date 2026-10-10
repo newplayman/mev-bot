@@ -1,0 +1,4 @@
+PASS raw1 signer/gas; signer_A_out=0 signer_A_in=48825; gross_literal=48825; strict_same_signer_A_closed=False
+PASS raw2 signer/gas; signer_A_out=0 signer_A_in=0; gross_literal=10794; strict_same_signer_A_closed=False
+PASS raw3 signer/gas; signer_A_out=0 signer_A_in=0; gross_literal=6490; strict_same_signer_A_closed=False
+FAIL candidate01: profit-credit-only signer Aout=0 cannot satisfy strict same-signer A closure; code still hardcodes gross_tokens and candidate-ID verdict.

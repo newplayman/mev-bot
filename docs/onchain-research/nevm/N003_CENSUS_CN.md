@@ -95,3 +95,5 @@ SOL初判低成本待命，不做执行投入；用户醒后终裁。最后一�
 | TRON | 3排除例owner/转账/fee/energy/swap/SHA已核；声称60/1200块，整体未复算 | UNKNOWN（中间dust检测未实现） | UNKNOWN | raw-only限定接受；high重算，低成本待命建议待一级 |
 | TON | 3单向消息排除例hash/account/fee/in/out/SHA已核；分页缺口 | UNKNOWN（静态false不是检测结果） | UNKNOWN | medium FAIL；high缓存/分页核实，三档待一级 |
 | Aptos | 300版本抽样另57目标actor账本；3raw sender/status/gas已核，profit事件非资产闭环证据 | UNKNOWN（7所谓严格候选未验收；top1误用单笔份额） | UNKNOWN | medium FAIL；high冻结缓存会计重算，三档待一级 |
+
+HyperCore high更新：3receipt gas与流核实，但所有signer USDC out0（第一笔in48825，其余in0）；strict1宣称拒收。签名者循环/合约借款归属、净额/总体上界仍UNKNOWN；两agy档失败已按v2派luna medium45min冻结缓存重建，不新增网络。

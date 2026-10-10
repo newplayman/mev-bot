@@ -31,3 +31,4 @@
 | 2026-10-10T20:58:02.042217+00:00 | N015-HyperCore验收 | [DONE] medium因硬编码/缺raw receipt FAIL；high45min已接续，其余5项运行 | REPORT-T025.md；HYPERCORE/T2-MEDIUM-FAIL.json |
 | 2026-10-10T21:00:36.572511+00:00 | N015-TRON/TON | [DONE] 两链3排除raw已核，严格普查未验收；各high45min接续，旧数字不合入 | REPORT-T026.md；各T2-MEDIUM-FAIL.json |
 | 2026-10-10T21:01:41.361240+00:00 | N015-Aptos | [DONE] 3raw gas核实，但strict闭环/top1未证；high45min接续，纠正先前运行计数 | REPORT-T027.md；APTOS/T2-MEDIUM-FAIL.json |
+| 2026-10-10T21:12:24.387271+00:00 | N015-HyperCore high | [DONE] 3receipt已核，签名者Aout0；高档仍硬编码strict误判，luna medium45min实现已接续 | REPORT-T028.md；HIGH/T2-HIGH-FAIL.json |

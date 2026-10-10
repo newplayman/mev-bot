@@ -1,0 +1,7 @@
+{
+  "chain": "HYPERCORE",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hypercore-luna",
+  "result_path": "ops/t2/nevm/N015/HYPERCORE/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/HYPERCORE/DELIVERY_CN.md",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z-high-luna"
+}

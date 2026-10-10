@@ -1,0 +1,38 @@
+[
+  {
+    "chain": "HYPERCORE",
+    "stage": "LUNA_MEDIUM",
+    "alive": true,
+    "ended": false
+  },
+  {
+    "chain": "APTOS",
+    "stage": "HIGH",
+    "alive": true,
+    "ended": false
+  },
+  {
+    "chain": "TON",
+    "stage": "HIGH",
+    "alive": true,
+    "ended": false
+  },
+  {
+    "chain": "TRON",
+    "stage": "HIGH",
+    "alive": true,
+    "ended": false
+  },
+  {
+    "chain": "COSMOS",
+    "stage": "",
+    "alive": true,
+    "ended": false
+  },
+  {
+    "chain": "NEAR",
+    "stage": "",
+    "alive": true,
+    "ended": false
+  }
+]

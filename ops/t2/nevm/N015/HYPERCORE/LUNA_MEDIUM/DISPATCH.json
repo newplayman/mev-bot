@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-10T21:12:24.387271+00:00",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "runner_pid": 87978,
+  "watcher_pid": 87979,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hypercore-luna",
+  "branch": "nevm/n015-hypercore-luna",
+  "failure": "../HIGH/T2-HIGH-FAIL.json",
+  "deadline_seconds": 2700
+}
