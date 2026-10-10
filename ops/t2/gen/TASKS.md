@@ -247,3 +247,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:47:22Z | G024S | O收口后补未统一诊断Astar/Shiden/Fuse；起agy medium41479，wrapper41456/guard41480+PTY72502；00:47Z截止；免费只读，timeout无body不充SHA/feeerror不冒完成 |
 
 | 2026-10-10T23:53:29Z | G024R | 56be93c6最终部分接受：9tests/23sourceSHA/76exact JSONcells，37不精确pointer排除，130摘要字段UNKNOWN；仅doc+父筛选matrix索引，聚合器不导入，无第三审 |
+
+| 2026-10-10T23:54:12Z | G024T | R收口后补Ronin/Kaia/XDC/Fraxtal已接受113tx池事件原值索引，纯离线零RPC非M第三审；起agy medium44020/wrapper44007/guard44021+PTY3742，00:53Z截止 |
