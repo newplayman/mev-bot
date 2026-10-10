@@ -1,0 +1,26 @@
+{
+  "source_commit": "44e8de52e82a4e9537794630bbc02810f89b9458",
+  "tests": "12 passed",
+  "full_metrics": {
+    "total_complete_blocks": 3104,
+    "total_clean_receipts": 40183,
+    "candidate_count": 0,
+    "distinct_attacker_eoas_count": 0,
+    "distinct_victim_eoas_count": 0,
+    "distinct_front_back_pairs_count": 0,
+    "ambiguous_count": 0,
+    "shared_router_triplets_count": 1279,
+    "total_triplets_checked": 366788
+  },
+  "counterexamples": {
+    "duplicate_transaction_index_candidate_count": 1,
+    "missing_mapping_candidate_count": 1
+  },
+  "failures": [
+    "equal transactionIndex admitted candidate",
+    "missing pool mapping admitted candidate",
+    "enumerates 366788 triples contrary nonoverlap spec",
+    "report success_receipts40183 includes failed receipts; true successful24746",
+    "hardcoded negative report and unsupported independent-arb attribution"
+  ]
+}

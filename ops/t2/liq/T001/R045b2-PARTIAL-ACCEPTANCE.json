@@ -1,0 +1,74 @@
+{
+  "source": "f9f96560c6d86c7d0887b63ab3f16f7887ea5df7",
+  "root_code_sha256": "a40fe6b10cb720921336009a8551a8c93b1465a7b6ebeb3b32bff626746e358b",
+  "tests": "11 passed (original); 11 passed (root source-path correction)",
+  "raw_sha_verified": 185,
+  "coverage": {
+    "covered_blocks": 785356,
+    "target_blocks": 840356,
+    "coverage_pct": 93.455155,
+    "gaps": [
+      [
+        84491859,
+        84496858
+      ],
+      [
+        84546859,
+        84551858
+      ],
+      [
+        84556859,
+        84566858
+      ],
+      [
+        84611859,
+        84616858
+      ],
+      [
+        84631859,
+        84636858
+      ],
+      [
+        84691859,
+        84706858
+      ],
+      [
+        84711859,
+        84721858
+      ]
+    ],
+    "status": "PARTIAL_INSUFFICIENT"
+  },
+  "receipts": [
+    {
+      "tx_hash": "0x585a78483fd16cb64da2e38f0f623a666edd45e2704f4043977bfa3b041f6ce2",
+      "address": "0x853918ed9f97944ed50dc50f3c9fc50469ba7b02",
+      "block_number": "0x5097183",
+      "log_index": "0x1",
+      "receipt_status": "0x1",
+      "gas_used": "0xd22e",
+      "receipt_log_match": true
+    },
+    {
+      "tx_hash": "0x40a44f4de96914136f41a9ca4e41985910b4a782994c5396361ee3b63933c403",
+      "address": "0x853918ed9f97944ed50dc50f3c9fc50469ba7b02",
+      "block_number": "0x50971b7",
+      "log_index": "0x0",
+      "receipt_status": "0x1",
+      "gas_used": "0x8472",
+      "receipt_log_match": true
+    },
+    {
+      "tx_hash": "0xf51f7ed81e734da5b65a809574069c913077e1685033ef05e4a46ce9b74bff3a",
+      "address": "0x853918ed9f97944ed50dc50f3c9fc50469ba7b02",
+      "block_number": "0x50971eb",
+      "log_index": "0xd",
+      "receipt_status": "0x1",
+      "gas_used": "0xd22e",
+      "receipt_log_match": true
+    }
+  ],
+  "ABI_declarations_available": true,
+  "classification": "NOT_TESTED/UNKNOWN",
+  "decision": "PARTIAL_ACCEPT per tier1 22:12Z, two rounds; no third review"
+}
