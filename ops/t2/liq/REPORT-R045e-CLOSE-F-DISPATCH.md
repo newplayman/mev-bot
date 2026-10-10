@@ -1,0 +1,11 @@
+[DONE] R045e最终有界候选研究验收合入92b2c567；新F离线已派。
+- E交付b13b95ec，根19tests PASS；真实metrics/decision重放一致，candidate CSV按tx语义相同、verified CSV字节相同。
+- 实际3104完整块/40183tx；候选175/金额对消173，静态fee验证0，经济DEGENERATE且低成本待命。
+- 143EOA/76合约，top1 31/175=17.71%；此为候选主体分布，不是已确认套利竞争或获利。
+- 3原receipt的block/idx/gas核过，fee/native/USD/可达性/生产cost UNKNOWN；失败block响应覆盖0已实测。
+- 数据set迭代导致行/抽样/同数top排序不固定；根不声称候选CSV或summary逐字节复现，语义/指标不变。
+- 可注入fee proof validator不作为自主primarysource真实性核验接受；后续新proof必须另审，当前pipeline无proof。
+- 证据T001/R045e-FINAL-ACCEPTANCE.json、R045e-FINAL-COMMANDS.txt，原拒绝证据/历史data保留。
+- F传统Swap三交易夹击顺序模式，不重复A LP JIT/C回补/D路由/E fee分层，候选不等于恶意夹击/收益。
+- F flash-medium45min、P3离线0RPC；PID14742，独立守护14743，截止2026-10-10T22:50:39.119468+00:00。
+- F spec/dispatch T001/R045f-*；R044最高优先。派完结束本轮。

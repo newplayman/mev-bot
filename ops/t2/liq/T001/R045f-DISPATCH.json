@@ -1,0 +1,15 @@
+{
+  "task": "R045f",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045f",
+  "base_commit": "d347b4c0bbafaad65e81d98f6650ac298661a37e",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-10T22:05:39.119468+00:00",
+  "deadline_utc": "2026-10-10T22:50:39.119468+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045f/ops/t2/liq/T001/R045f-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045f",
+  "alias": "NONE_OFFLINE_ONLY",
+  "rationale": "Distinct traditional swap sandwich ordering candidates; A covers LP JIT, C/D backrun, E fee-tier, G023 hop census. R045 continuous free readonly authority.",
+  "worker_pid": 14742,
+  "wrapper_pid": 14741,
+  "independent_guard_pid": 14743
+}
