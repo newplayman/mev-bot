@@ -1,0 +1,18 @@
+{
+  "status": "LIMITED_RAW_BLOCK_PAYER_RESOURCE_ACCEPTED",
+  "source_sha": "b1b26bd7e5f744496dc3469848da6da07f013385",
+  "raw_blocks": 1200,
+  "receipt_count": 8,
+  "rc_sum": 667219631,
+  "actual_duration_seconds": 3482.09,
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "payer not asset owner",
+    "analyzer success=True constant not accepted",
+    "direct gas0 not proof total economic execution cost0",
+    "protobuf asset events not decoded into complete gross flows",
+    "synthetic gate not full real DEX decoder",
+    "no generalized detector import"
+  ]
+}

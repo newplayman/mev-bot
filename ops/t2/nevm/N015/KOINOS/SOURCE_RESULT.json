@@ -1,0 +1,151 @@
+{
+  "chain": "KOINOS",
+  "task": "N015",
+  "evidence_mode": "frozen offline cache; public JSONRPC probed with rate limit <= 0.5rps",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/KOINOS/20261010T232518Z",
+  "session_ledger_sha256": "af9f05c41bf1ef477848c417ec82483e0c6dfda7336fd0a416dbc826e9dea665",
+  "transactions_extracted_sha256": "ac4701b74fa5b4df2cdecbe8ce12d8515264607cdc8c1302ed987328f4b52101",
+  "scope": {
+    "window_blocks_total": 1200,
+    "blocks_collected": 1200,
+    "block_coverage_ratio": 1.0,
+    "start_height": 40100602,
+    "end_height": 40101801,
+    "head_height": 40101801,
+    "total_transactions_in_window": 8,
+    "unique_actors_count": 2
+  },
+  "degeneracy_audit": {
+    "is_degenerate": true,
+    "reason": "DEGENERATE: Total sampled transactions n=8 is too small (diff=12 below threshold 20); window of 1h cannot rule out whole-chain activity"
+  },
+  "resource_model_facts": {
+    "mechanism": "Mana (RC - Resource Consumption) tied to KOIN holding; no direct KOIN burn for standard gas",
+    "direct_gas_fee_total_koin": 0,
+    "actor_breakdown": {
+      "1DAHmrQJMAbn4FmMMrew78wPUizjVdbBrd": {
+        "tx_count": 4,
+        "successful_count": 4,
+        "failed_count": 0,
+        "rc_used_total": 303103224,
+        "successful_rc_used": 303103224,
+        "failed_rc_used": 0,
+        "direct_gas_fee_koin": 0
+      },
+      "1Lor4EPu5TjioQWoY7EHtupXXW8hWrjH6H": {
+        "tx_count": 4,
+        "successful_count": 4,
+        "failed_count": 0,
+        "rc_used_total": 364116407,
+        "successful_rc_used": 364116407,
+        "failed_rc_used": 0,
+        "direct_gas_fee_koin": 0
+      }
+    },
+    "mana_opportunity_cost": "UNKNOWN: Public orderbook or secondary leasing pricing for Mana unavailable; cannot convert to USD"
+  },
+  "strict_direct_arbitrage": {
+    "strict_candidate_count": null,
+    "status": "UNKNOWN",
+    "reason": "Observed 1h window contains 8 transactions across 1200 blocks. All 3 audited real samples lack verified owner gross cycles and actual DEX execution receipts. Strict candidates in sample: 0, but full-chain rate is UNKNOWN (sample count n=8 is low, no extrapolation to zero).",
+    "candidate_count_is_zero": false,
+    "sampled_real_rows_rejected_as_unproven": 3
+  },
+  "offline_gate_audit": {
+    "positive_synthetic_passed": true,
+    "negative_synthetic_cases_evaluated": 6,
+    "negative_synthetic_cases_passed": 6,
+    "real_samples_missing_evidence_rejected": true
+  },
+  "samples": [
+    {
+      "block_height": 40100717,
+      "transaction_hash": "0x1220f7c5eb103f284d6fbe6c1be022c0f029969b156df1f7c9f5c1a8a2398111f2bc",
+      "explorer_url": "https://koinosblocks.com/tx/0x1220f7c5eb103f284d6fbe6c1be022c0f029969b156df1f7c9f5c1a8a2398111f2bc",
+      "raw_cache_file": "blocks_40100702_40100801.json",
+      "raw_cache_sha256": "3a2e2af0f1a19d12bfd0a2a9bc1fa1a175b5362854c7aa7124c67102bc80e769",
+      "assertions": {
+        "payer": "1DAHmrQJMAbn4FmMMrew78wPUizjVdbBrd",
+        "success": true,
+        "rc_used": 75775669,
+        "direct_fee_koin": 0,
+        "events_observed": [
+          "token.approve_event",
+          "token.burn_event",
+          "token.mint_event"
+        ],
+        "gate_passed": false,
+        "rejection_reason": "missing_required_evidence",
+        "missing_required_fields": [
+          "dex_invocations",
+          "success",
+          "intermediate_deltas",
+          "asset_flows",
+          "asset_flow_owner"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    },
+    {
+      "block_height": 40101002,
+      "transaction_hash": "0x122003088ff1845e4276ad8c750596cfb0cf4e0d2a7c17cf7661e9a232edb9b91e67",
+      "explorer_url": "https://koinosblocks.com/tx/0x122003088ff1845e4276ad8c750596cfb0cf4e0d2a7c17cf7661e9a232edb9b91e67",
+      "raw_cache_file": "blocks_40101002_40101101.json",
+      "raw_cache_sha256": "5017b9b090a9ed38e37173b42c0d248ce93aa0a6ba3227cd9ca56e35f73e31f0",
+      "assertions": {
+        "payer": "1Lor4EPu5TjioQWoY7EHtupXXW8hWrjH6H",
+        "success": true,
+        "rc_used": 107817047,
+        "direct_fee_koin": 0,
+        "events_observed": [
+          "fogata.reburn_and_snapshot"
+        ],
+        "gate_passed": false,
+        "rejection_reason": "missing_required_evidence",
+        "missing_required_fields": [
+          "dex_invocations",
+          "success",
+          "intermediate_deltas",
+          "asset_flows",
+          "asset_flow_owner"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    },
+    {
+      "block_height": 40101485,
+      "transaction_hash": "0x12200459fbe167ff9a5e62246c43bc4bf9ffad64724c39b52d3c832b0e562c126788",
+      "explorer_url": "https://koinosblocks.com/tx/0x12200459fbe167ff9a5e62246c43bc4bf9ffad64724c39b52d3c832b0e562c126788",
+      "raw_cache_file": "blocks_40101402_40101501.json",
+      "raw_cache_sha256": "f15636b0c71fd49430bf69c3e3ec0e794957cb95d35b127e29dbd0fb2bd237cb",
+      "assertions": {
+        "payer": "1Lor4EPu5TjioQWoY7EHtupXXW8hWrjH6H",
+        "success": true,
+        "rc_used": 34568115,
+        "direct_fee_koin": 0,
+        "events_observed": [],
+        "gate_passed": false,
+        "rejection_reason": "missing_required_evidence",
+        "missing_required_fields": [
+          "dex_invocations",
+          "success",
+          "intermediate_deltas",
+          "asset_flows",
+          "asset_flow_owner"
+        ],
+        "strict_gate": "REJECT_UNKNOWN"
+      }
+    }
+  ],
+  "pricing": {
+    "realized_usd_net": "无法折算，原因是缺乏窗口内 DEX 实际成交价格与 Mana 租赁折算基准"
+  },
+  "classification": "待一级裁决（低成本待命 / 研究建议）",
+  "classification_basis": "Koinos mainnet 1h window ([40100602, 40101801], 1200 blocks) audited with 100% block coverage. Extracted transactions n=8 across 2 actors; direct fee is 0 KOIN; total RC consumed=667219631. Realized DEX trades not proven; strict candidate count UNKNOWN; public RPC is zero-cost observable.",
+  "source_urls": [
+    "https://api.koinos.io",
+    "https://api.koinosblocks.com",
+    "https://docs.koinos.io",
+    "https://koinosblocks.com"
+  ]
+}

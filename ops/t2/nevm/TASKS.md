@@ -217,3 +217,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:29:13.176791+00:00 | N015-Stacks luna有限验收 | 原luna medium；二级3raw/209SHA/6tests | sourceedce7ed6 | LIMITED_FROZEN_EVENTS_OWNER_UNKNOWN_ACCEPTED | unique208/截断19/实际6tests；11线索非已证owner收益，全链UNKNOWN，不合检测器，接Mina |
 | 2026-10-10T23:29:13.176791+00:00 | N015-Mina未触达接续 | agy flash-medium首档45min | nevm/n015-mina | RUNNING截止2026-10-11T00:13:40.239647+00:00 | 用户广覆盖授权；zkApp/accountUpdates不同执行模型，官方mainnet免key历史先核，非主网不并，UNKNOWN允许 |
+
+| 2026-10-10T23:38:44.494508+00:00 | N015-KOINOS有限raw验收 | 原agy flash-medium；二级3raw/独立全缓存统计/实际7tests | sourceb1b26bd7 | LIMITED_RAW_BLOCK_PAYER_RESOURCE_ACCEPTED | 1200block/8receipt/RC667219631/实际3482.09s；payer非owner，常量success与gas0不采，全链经济UNKNOWN |
+| 2026-10-10T23:38:44.494508+00:00 | N015-HEDERA未触达接续 | agy flash-medium首档45min | nevm/n015-hedera | RUNNING截止2026-10-11T00:21:47.763172+00:00 | 用户广覆盖授权；HTS/consensus/mirror不同模型，免费只读；实际executor39207，watcher39205 |

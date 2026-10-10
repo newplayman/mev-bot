@@ -1,0 +1,7 @@
+RESULT.json written to ops/t2/nevm/N015/KOINOS/RESULT.json
+PROPOSED_ROW.json written to ops/t2/nevm/N015/KOINOS/PROPOSED_ROW.json
+Degeneracy: True (DEGENERATE: Total sampled transactions n=8 is too small (diff=12 below threshold 20); window of 1h cannot rule out whole-chain activity)
+Synthetic Gate: Positive=PASS, Negatives=6/6 REJECTED.
+Real Samples: 3 audited, all classified as REJECT_UNKNOWN.
+
+Parent1200blocks and3raw payer/RC/SHA assertions PASS; constant success/direct0 not adopted

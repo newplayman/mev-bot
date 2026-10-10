@@ -1,0 +1,7 @@
+{
+  "chain": "KOINOS",
+  "strict_loop_count": "UNKNOWN (not zero)",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "classification": "待一级裁决",
+  "basis": "Window n=8 txs across 1200 blocks; direct gas=0 KOIN; Mana used=667219631 RC; strict DEX cycle evidence unproven"
+}
