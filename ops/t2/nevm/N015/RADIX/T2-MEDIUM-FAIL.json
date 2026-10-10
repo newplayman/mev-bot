@@ -1,0 +1,270 @@
+{
+  "source_sha": "f32afdb10a3d111e83c91dc234247f537fbd0d2a",
+  "raw3": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/RADIX/20261010T232517Z/tx_v562278394.raw",
+      "sha256": "9b68e94173db350a378904bfad34bdd048db46a509eddbfd5df07c05f251ec97",
+      "state_version": 562278394,
+      "status": "CommittedSuccess",
+      "fee_paid": "1.44448724572",
+      "balance_changes": {
+        "fungible_fee_balance_changes": [
+          {
+            "type": "FeePayment",
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "-1.44448724572"
+          },
+          {
+            "type": "FeeDistributed",
+            "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "0.72224362286"
+          }
+        ],
+        "fungible_balance_changes": [
+          {
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "16.258353259299577386"
+          },
+          {
+            "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "322.34759972587759653"
+          },
+          {
+            "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "-1472.927531319501135578"
+          },
+          {
+            "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "0.32267026999587347"
+          },
+          {
+            "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "0.88375651879170068"
+          },
+          {
+            "entity_address": "pool_rdx1c4ku49wupezpxuhlfq2rzr34znn3y3q57m5x02nnwzx9v7lst554qt",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "-338.928623255173047386"
+          },
+          {
+            "entity_address": "pool_rdx1c4ku49wupezpxuhlfq2rzr34znn3y3q57m5x02nnwzx9v7lst554qt",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "1472.043774800709434898"
+          }
+        ],
+        "non_fungible_balance_changes": []
+      },
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"lock_fee\"\n    Decimal(\"19.9\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"withdraw\"\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Decimal(\"322.67026999587347\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqfxrhq4y380crzm7jyy3g78p2870x2ecvlgr06jq2narxqgfxs2n5\")\n    \"swap\"\n    Bucket(\"bucket1\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cz9g07luw6ygj9gtguuajg6gegu3azsjg8q8rvhj6m7pr3erafx4t6\")\n    \"swap\"\n    Bucket(\"bucket2\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Decimal(\"335.5129586911855\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"deposit_batch\"\n    Expression(\"ENTIRE_WORKTOP\")\n;\n"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/RADIX/20261010T232517Z/tx_v562278359.raw",
+      "sha256": "5cf338fb83c188cbf480030db4e4892f85bc40ac387bc951aec11f4215ee3045",
+      "state_version": 562278359,
+      "status": "CommittedSuccess",
+      "fee_paid": "3.979332268553333333",
+      "balance_changes": {
+        "fungible_fee_balance_changes": [
+          {
+            "type": "FeePayment",
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "-3.979332268553333333"
+          },
+          {
+            "type": "RoyaltyDistributed",
+            "entity_address": "package_rdx1p4lnurhaffzjeg3gu0k27g06ngkvxvyuksczmk9k6gqvztfpks8r7l",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "0.833333333333333333"
+          },
+          {
+            "type": "FeeDistributed",
+            "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "1.57299946761"
+          }
+        ],
+        "fungible_balance_changes": [
+          {
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "6.005667437903108941"
+          },
+          {
+            "entity_address": "component_rdx1cz9w9kpuj5q0r3hyzl9q065q54ytwgxp22ckvfmp9g2xvjrshmg5mk",
+            "resource_address": "resource_rdx1tkff46jkeu98jgl8naxpzfkn0m0hytysxzex3l3a8m7qps49f7m45c",
+            "balance_change": "-7622.825278406057929858"
+          },
+          {
+            "entity_address": "component_rdx1cz9w9kpuj5q0r3hyzl9q065q54ytwgxp22ckvfmp9g2xvjrshmg5mk",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "127.92246470907787"
+          },
+          {
+            "entity_address": "pool_rdx1ckdfckp3rd4r3gxvzxvr2rwj926xnchxk6s5na3f5mg4grxp9kzhcp",
+            "resource_address": "resource_rdx1tkff46jkeu98jgl8naxpzfkn0m0hytysxzex3l3a8m7qps49f7m45c",
+            "balance_change": "7618.251583239014295102"
+          },
+          {
+            "entity_address": "pool_rdx1ckdfckp3rd4r3gxvzxvr2rwj926xnchxk6s5na3f5mg4grxp9kzhcp",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "-782.711031149335171807"
+          },
+          {
+            "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+            "resource_address": "resource_rdx1tkff46jkeu98jgl8naxpzfkn0m0hytysxzex3l3a8m7qps49f7m45c",
+            "balance_change": "4.573695167043634756"
+          },
+          {
+            "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "7.349108074694786586"
+          },
+          {
+            "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "-7349.108074694786586554"
+          },
+          {
+            "entity_address": "pool_rdx1ck7q3g6gwmfjdzgvl6nmpkrwx5clvl6rp6hnv0tvxsadsetajgu2na",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "265.6851190111617"
+          },
+          {
+            "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "-1612.533664882721559418"
+          },
+          {
+            "entity_address": "pool_rdx1c5leyfllfug957r0ny4fk7udvw0hd40l07kgq5ttyz3h9plaep4xxz",
+            "resource_address": "resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx",
+            "balance_change": "7341.758966620091799968"
+          },
+          {
+            "entity_address": "pool_rdx1ckau35jattxm8067glmw50s0j8545qpu388re2yyl6hvxuheg46zey",
+            "resource_address": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+            "balance_change": "2395.244696032056731225"
+          },
+          {
+            "entity_address": "pool_rdx1ckau35jattxm8067glmw50s0j8545qpu388re2yyl6hvxuheg46zey",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "-267.942590118265777765"
+          },
+          {
+            "entity_address": "pool_rdx1c5dsja0y89qj4067ccgnczx0hl2e7xqgzdjh3dk7w45lxtrfncesz2",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "2.679425901182657777"
+          },
+          {
+            "entity_address": "component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "-399.613251158142678941"
+          },
+          {
+            "entity_address": "component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "265.263164217083119988"
+          }
+        ],
+        "non_fungible_balance_changes": []
+      },
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"lock_fee\"\n    Decimal(\"19.9\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"withdraw\"\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"393.60758372023957\")\n;\nTAKE_FROM_WORKTOP\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"127.92246470907787\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cz9w9kpuj5q0r3hyzl9q065q54ytwgxp22ckvfmp9g2xvjrshmg5mk\")\n    \"swap\"\n    Bucket(\"bucket1\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1tkff46jkeu98jgl8naxpzfkn0m0hytysxzex3l3a8m7qps49f7m45c\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqk4ejtepqqvrfqt0t96lah06zyklqz8k90mknkv7n9sz33ndqdqqn\")\n    \"swap\"\n    Bucket(\"bucket2\")\n;\nTAKE_FROM_WORKTOP\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"265.6851190111617\")\n    Bucket(\"bucket3\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cpzydtpn2pvq5xp584mk5hz0nakq4dr5e6xv8mwhpuzd4flu6t2jv5\")\n    \"swap\"\n    Bucket(\"bucket3\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t4kc5ljyrwlxvg54s6gnctt7nwwgx89h9r2gvrpm369s23yhzyyzlx\")\n    Bucket(\"bucket4\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqfxrhq4y380crzm7jyy3g78p2870x2ecvlgr06jq2narxqgfxs2n5\")\n    \"swap\"\n    Bucket(\"bucket4\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9\")\n    Bucket(\"bucket5\")\n;\nCALL_METHOD\n    Address(\"component_rdx1crynwvl2hp8kmguur8rejznfr8c2qwr5mfphcpdys32a9r69f9v4uf\")\n    \"swap\"\n    Bucket(\"bucket5\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq\")\n    Bucket(\"bucket6\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"create_proof_of_amount\"\n    Address(\"resource_rdx1t4rmge8tg3vj5hu2f0lnwylwrkn5cxq46nmuhjtd7mz9jpwm6h6kg7\")\n    Decimal(\"1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk\")\n    \"swap\"\n    Bucket(\"bucket6\")\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Decimal(\"399.4916037202396\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"deposit_batch\"\n    Expression(\"ENTIRE_WORKTOP\")\n;\n"
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/RADIX/20261010T232517Z/tx_v562278265.raw",
+      "sha256": "8c6f6d79bd6b6e8da711397816c0e75bc77d83367d9db9661003ba26d4e57612",
+      "state_version": 562278265,
+      "status": "CommittedSuccess",
+      "fee_paid": "2.10443566187",
+      "balance_changes": {
+        "fungible_fee_balance_changes": [
+          {
+            "type": "FeePayment",
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "-2.10443566187"
+          },
+          {
+            "type": "FeeDistributed",
+            "entity_address": "consensusmanager_rdx1scxxxxxxxxxxcnsmgrxxxxxxxxx000999665565xxxxxxxxxcnsmgr",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "1.052217830935"
+          }
+        ],
+        "fungible_balance_changes": [
+          {
+            "entity_address": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "4.930811374618051317"
+          },
+          {
+            "entity_address": "component_rdx1cztm34nm2t4taflzcnh4axj5r6wk7htnejqd5343hj3ef0ze738h8l",
+            "resource_address": "resource_rdx1thxuqqsppfwsp95zy9p3t73tvzhqq40w7wstgwcqgv9ceavvja6hkq",
+            "balance_change": "-6141.874424470658619839"
+          },
+          {
+            "entity_address": "component_rdx1cztm34nm2t4taflzcnh4axj5r6wk7htnejqd5343hj3ef0ze738h8l",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "1882.0247522639145"
+          },
+          {
+            "entity_address": "component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk",
+            "resource_address": "resource_rdx1t42hpqvsk4t42l6aw09hwphd2axvetp6gvas9ztue0p30f4hzdwxrp",
+            "balance_change": "-4285.270157694757387274"
+          },
+          {
+            "entity_address": "component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk",
+            "resource_address": "resource_rdx1thxuqqsppfwsp95zy9p3t73tvzhqq40w7wstgwcqgv9ceavvja6hkq",
+            "balance_change": "6141.874424470658619839"
+          },
+          {
+            "entity_address": "component_rdx1cpwwhuxpe2npedx0axkj4nae8uv5222r0syjtu5fxuaxaj78rf30v9",
+            "resource_address": "resource_rdx1t42hpqvsk4t42l6aw09hwphd2axvetp6gvas9ztue0p30f4hzdwxrp",
+            "balance_change": "4285.270157694757387274"
+          },
+          {
+            "entity_address": "component_rdx1cpwwhuxpe2npedx0axkj4nae8uv5222r0syjtu5fxuaxaj78rf30v9",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "-2837.207827573930367258"
+          },
+          {
+            "entity_address": "component_rdx1cqaknlm9rfjxvzwhp7mzsjzustqpuqn6yhsmh8fn3zyr8sm5p3j7ny",
+            "resource_address": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+            "balance_change": "-1886.955563638532551317"
+          },
+          {
+            "entity_address": "component_rdx1cqaknlm9rfjxvzwhp7mzsjzustqpuqn6yhsmh8fn3zyr8sm5p3j7ny",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "2836.356665225658188148"
+          },
+          {
+            "entity_address": "component_rdx1crmhkatyjrw0070nsusdm4adwr5s3eaysmevxlvaxx6fspxkwdhlua",
+            "resource_address": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+            "balance_change": "0.85116234827217911"
+          }
+        ],
+        "non_fungible_balance_changes": []
+      },
+      "manifest_instructions": "CALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"lock_fee\"\n    Decimal(\"19.9\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"withdraw\"\n    Address(\"resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq\")\n    Decimal(\"1882.0247522639145\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq\")\n    Bucket(\"bucket1\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"create_proof_of_amount\"\n    Address(\"resource_rdx1t5dd3952glnhdc5vcrzava3mq6qknaav9de7ucr3pggy8w9rstmrn3\")\n    Decimal(\"1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cztm34nm2t4taflzcnh4axj5r6wk7htnejqd5343hj3ef0ze738h8l\")\n    \"swap\"\n    Bucket(\"bucket1\")\n    Address(\"resource_rdx1thxuqqsppfwsp95zy9p3t73tvzhqq40w7wstgwcqgv9ceavvja6hkq\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1thxuqqsppfwsp95zy9p3t73tvzhqq40w7wstgwcqgv9ceavvja6hkq\")\n    Bucket(\"bucket2\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"create_proof_of_amount\"\n    Address(\"resource_rdx1t4rmge8tg3vj5hu2f0lnwylwrkn5cxq46nmuhjtd7mz9jpwm6h6kg7\")\n    Decimal(\"1\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cp7zmhw6udkk3dcy4aqm79glkhknq4a35xtews5v8q3rqcz3eg43mk\")\n    \"swap\"\n    Bucket(\"bucket2\")\n    Address(\"resource_rdx1t42hpqvsk4t42l6aw09hwphd2axvetp6gvas9ztue0p30f4hzdwxrp\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1t42hpqvsk4t42l6aw09hwphd2axvetp6gvas9ztue0p30f4hzdwxrp\")\n    Bucket(\"bucket3\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cpwwhuxpe2npedx0axkj4nae8uv5222r0syjtu5fxuaxaj78rf30v9\")\n    \"swap\"\n    Bucket(\"bucket3\")\n;\nTAKE_ALL_FROM_WORKTOP\n    Address(\"resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd\")\n    Bucket(\"bucket4\")\n;\nCALL_METHOD\n    Address(\"component_rdx1cqaknlm9rfjxvzwhp7mzsjzustqpuqn6yhsmh8fn3zyr8sm5p3j7ny\")\n    \"swap\"\n    Bucket(\"bucket4\")\n;\nASSERT_WORKTOP_CONTAINS\n    Address(\"resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq\")\n    Decimal(\"1884.2762833765955\")\n;\nCALL_METHOD\n    Address(\"account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn\")\n    \"deposit_batch\"\n    Expression(\"ENTIRE_WORKTOP\")\n;\n"
+    }
+  ],
+  "self_tests": "[TEST 1] Loaded 59 real transactions from raw storage.\n[TEST 1 PASS] v=562278242 math validated: gross_paid=158.31260628188582, gross_returned=165.27783209439552712, gross_profit=6.96522581250970712, fee=0.80923265478, net=6.15599315772970712\n[TEST 2 PASS] Counterfactual 1 (intermediate dirty dust) successfully flipped is_cyclical to False.\n[TEST 3 PASS] Counterfactual 2 (swap count < 2) successfully flipped is_cyclical to False.\n[TEST 4 PASS] Degeneracy detector correctly identifies n=0 edge case.\nALL RADIX N015 SELF-TESTS PASSED DETERMINISTICALLY!\n",
+  "counterexample": {
+    "synthetic": true,
+    "foreign_owner_withdraw_is_cyclical": true
+  },
+  "rejected_fields": [
+    "strict8",
+    "gross415.250971575106149182XRD",
+    "net398.139692800602815850XRD",
+    "fee_payer_as_signer",
+    "fullcoverage_unverified"
+  ],
+  "reason": "withdraw match does not bind source account; SwapEvent name alone not protocol DEX proof; non-XRD positive assets assigned negative fee-only net"
+}

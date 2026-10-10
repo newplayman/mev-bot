@@ -1,0 +1,151 @@
+{
+  "chain": "RADIX",
+  "network": "mainnet",
+  "task": "N015",
+  "specification": "Radix Babylon Resource Model Census & Direct Arbitrage Reconcile (Strict High-Grade)",
+  "freeze_window": {
+    "window_utc_start": "2026-10-10T22:25:35.918Z",
+    "window_utc_end": "2026-10-10T23:25:39.909Z",
+    "window_duration_seconds": 3603.991,
+    "state_version_start": 562278092,
+    "state_version_end": 562288674,
+    "version_span": 10583,
+    "total_transactions_in_window": 59,
+    "sampling_method": "Full Census (100% population coverage; sample_rate=1.0)"
+  },
+  "degeneracy_evaluation": {
+    "status": "NON_DEGENERATE",
+    "total_transactions": 59,
+    "swap_transactions_count": 19,
+    "cyclical_arbitrage_count": 8,
+    "reason": "Full census captures non-zero DEX swaps and cyclical arbitrage; divisor is valid non-zero"
+  },
+  "transaction_census": {
+    "total_committed_transactions": 59,
+    "committed_success_count": 28,
+    "committed_failure_count": 31,
+    "failure_rate_pct": 52.54,
+    "transactions_with_swap_event": 19,
+    "transactions_with_multi_hop_swaps": 11,
+    "strict_cyclical_arbitrage_count": 8
+  },
+  "actor_census": {
+    "unique_actors_count": 11,
+    "top_actor": "account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge",
+    "top_actor_tx_count": 16,
+    "top_actor_share_pct": 27.12,
+    "actor_distribution": {
+      "account_rdx12xt5m4q960jcsndvhw0dqj02srzhksl4ae3xeljhpm985py3nlnnsj": 7,
+      "account_rdx168huja7hzaq94fzvv9xp9zuwnvxw4a73tm23k4e8p28ufs6uvp4xs8": 1,
+      "account_rdx12xccdq9lcfhs3kam04767ma3mvs609mnpuhyxqn4dajzhgsf88hqt3": 2,
+      "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn": 13,
+      "account_rdx128gq3l3wqu8ng0qfw4qdrkavqtvwmpe883t53vg8jl68yr9v6e36g0": 2,
+      "account_rdx12xdvysw7fwsqv6nq36z8ml6nwt69tjxr899td4yxd7estyysy3t8j5": 1,
+      "account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge": 16,
+      "account_rdx12yppkdmv468rntq5sjrpecd4yunjdhast585v9vh0qynwcezx5df07": 5,
+      "account_rdx16yhf0xjdgee09eumxjvc5helh5qvacpu2mcdvxcut9m3yz5fmajdgj": 1,
+      "account_rdx169t5kaft6hae9j07qqnfgmlnpgneu0508hpx000azr6pl67sjde0qn": 2,
+      "account_rdx168qaecnnf2uyp5w995npdxv4em9wezy8zmpc0zxnvjyd3uf25u959e": 9
+    }
+  },
+  "pricing_source": {
+    "source_url": "https://api.coingecko.com/api/v3/simple/price?ids=radix&vs_currencies=usd",
+    "price_usd": 0.00031504,
+    "raw_sha256": "cfac61aebe3b835f0f917eb9a267b7c045f97b418621f0c852668a4afb0220b8",
+    "fetch_timestamp": "2026-10-10T23:37:10Z"
+  },
+  "economic_accounting_xrd": {
+    "total_fee_success_xrd": "32.798654397113333332",
+    "total_fee_failed_xrd": "35.28843324549",
+    "cyclical_gross_profit_xrd": "415.250971575106149182",
+    "cyclical_net_profit_xrd": "398.139692800602815850",
+    "annualized_extrapolation_usd": "UNKNOWN (1-hour window variance is non-stationary; facility fee free != zero execution cost)"
+  },
+  "sample_evidence": [
+    {
+      "index": 1,
+      "state_version": 562278394,
+      "intent_hash": "txid_rdx1m3ktc7wnmkgfull9hzennm76wt7ffqpquh9q5ahphntxzs4gxjlqak4f9j",
+      "status": "CommittedSuccess",
+      "actor": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+      "swap_count": 2,
+      "cycle_asset": "resource_rdx1t5l954908vmg465pkj7j37z0fn4j33cdjt2g6czavjde406y4uxdy9",
+      "gross_paid": "322.67026999587347",
+      "gross_returned": "338.928623255173047386",
+      "gross_profit": "16.258353259299577386",
+      "fee_paid_xrd": "1.44448724572",
+      "net_profit_xrd": "-1.44448724572",
+      "dust_pass": true,
+      "raw_sha256": "9b68e94173db350a378904bfad34bdd048db46a509eddbfd5df07c05f251ec97",
+      "browser_link": "https://dashboard.radixdlt.com/transaction/txid_rdx1m3ktc7wnmkgfull9hzennm76wt7ffqpquh9q5ahphntxzs4gxjlqak4f9j"
+    },
+    {
+      "index": 2,
+      "state_version": 562278359,
+      "intent_hash": "txid_rdx197gk6ewyrgjgur8y9z5h2ld4tlsjwn74t78rh0xwe26nvztv9m3qsl853k",
+      "status": "CommittedSuccess",
+      "actor": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+      "swap_count": 5,
+      "cycle_asset": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+      "gross_paid": "393.60758372023957",
+      "gross_returned": "399.613251158142678941",
+      "gross_profit": "6.005667437903108941",
+      "fee_paid_xrd": "3.979332268553333333",
+      "net_profit_xrd": "2.026335169349775608",
+      "dust_pass": true,
+      "raw_sha256": "5cf338fb83c188cbf480030db4e4892f85bc40ac387bc951aec11f4215ee3045",
+      "browser_link": "https://dashboard.radixdlt.com/transaction/txid_rdx197gk6ewyrgjgur8y9z5h2ld4tlsjwn74t78rh0xwe26nvztv9m3qsl853k"
+    },
+    {
+      "index": 3,
+      "state_version": 562278265,
+      "intent_hash": "txid_rdx1x7rjhf2u6ummn5u0jnfrz2747k27jk89pw653xzveuzfd7h502qqda7454",
+      "status": "CommittedSuccess",
+      "actor": "account_rdx1680ldd0sgl547sp05eqdpt3x8wvq004qeh7rk54t65t7yxn87ukunn",
+      "swap_count": 2,
+      "cycle_asset": "resource_rdx1t5ywq4c6nd2lxkemkv4uzt8v7x7smjcguzq5sgafwtasa6luq7fclq",
+      "gross_paid": "1882.0247522639145",
+      "gross_returned": "1886.955563638532551317",
+      "gross_profit": "4.930811374618051317",
+      "fee_paid_xrd": "2.10443566187",
+      "net_profit_xrd": "-2.10443566187",
+      "dust_pass": true,
+      "raw_sha256": "8c6f6d79bd6b6e8da711397816c0e75bc77d83367d9db9661003ba26d4e57612",
+      "browser_link": "https://dashboard.radixdlt.com/transaction/txid_rdx1x7rjhf2u6ummn5u0jnfrz2747k27jk89pw653xzveuzfd7h502qqda7454"
+    },
+    {
+      "index": 4,
+      "state_version": 562278242,
+      "intent_hash": "txid_rdx1gqkgsy4hh7tgvvhstt3p3s65wjfjupxtkm87h9us2x8z89c4herqp6gld3",
+      "status": "CommittedSuccess",
+      "actor": "account_rdx168fjn9fcts5h59k3z64acp8xszz8sf2a66hnw050vdnkurullz9rge",
+      "swap_count": 2,
+      "cycle_asset": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+      "gross_paid": "158.31260628188582",
+      "gross_returned": "165.27783209439552712",
+      "gross_profit": "6.96522581250970712",
+      "fee_paid_xrd": "0.80923265478",
+      "net_profit_xrd": "6.15599315772970712",
+      "dust_pass": true,
+      "raw_sha256": "b9fe2d1a13163ff0cbd1b782744e67c7f2b0e918415a68dcfdaa8aa4cd485fa0",
+      "browser_link": "https://dashboard.radixdlt.com/transaction/txid_rdx1gqkgsy4hh7tgvvhstt3p3s65wjfjupxtkm87h9us2x8z89c4herqp6gld3"
+    },
+    {
+      "index": 5,
+      "state_version": 562278211,
+      "intent_hash": "txid_rdx1kky0ekuzjquuqa6ahny7ak04eujudqnp4nmg0pmhs2h47aysv5xss6wv4z",
+      "status": "CommittedSuccess",
+      "actor": "account_rdx168qaecnnf2uyp5w995npdxv4em9wezy8zmpc0zxnvjyd3uf25u959e",
+      "swap_count": 3,
+      "cycle_asset": "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd",
+      "gross_paid": "891",
+      "gross_returned": "899.530552996706382897",
+      "gross_profit": "8.530552996706382897",
+      "fee_paid_xrd": "1.62062129254",
+      "net_profit_xrd": "6.909931704166382897",
+      "dust_pass": true,
+      "raw_sha256": "fba55b1812ea3e7a9b9cc417e9ffbc9706cb03329760653e78c6267002a772fc",
+      "browser_link": "https://dashboard.radixdlt.com/transaction/txid_rdx1kky0ekuzjquuqa6ahny7ak04eujudqnp4nmg0pmhs2h47aysv5xss6wv4z"
+    }
+  ]
+}

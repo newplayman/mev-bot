@@ -222,3 +222,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T23:38:44.494508+00:00 | N015-HEDERA未触达接续 | agy flash-medium首档45min | nevm/n015-hedera | RUNNING截止2026-10-11T00:21:47.763172+00:00 | 用户广覆盖授权；HTS/consensus/mirror不同模型，免费只读；实际executor39207，watcher39205 |
 
 | 2026-10-10T23:40:54.471150+00:00 | N015-ZILLIQA medium失败→high | agy flash-medium rc3 → flash-high一次45min | nevm/n015-zilliqa | RUNNING截止2026-10-11T00:25:32.541462+00:00 | grpc远端连接关闭，非配额；无RESULT/DELIVERY；34缓存/3raw SHA已核，partial固定延迟断言与实际冲突；T2-MEDIUM-FAIL.json |
+
+| 2026-10-10T23:46:57.662008+00:00 | N015-RADIX medium实际FAIL→high | flash-medium → flash-high一次45min | nevm/n015-radix | RUNNING截止2026-10-11T00:31:33.692660+00:00 | 3raw/4tests实际核实；foreign提款owner仍strictTrue反例复现，旧strict8/净398.14拒收；冻结离线修复，T2-MEDIUM-FAIL.json |

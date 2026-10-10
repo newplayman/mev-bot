@@ -1,0 +1,16 @@
+{
+  "chain": "RADIX",
+  "task": "N015",
+  "state_version_range": "562278092-562288674",
+  "window_duration_seconds": 3603.991,
+  "transactions_total": 59,
+  "success_txs": 28,
+  "failed_txs": 31,
+  "dex_swap_txs": 19,
+  "cyclical_arb_count": 8,
+  "top_actor_concentration_pct": 27.12,
+  "total_fee_xrd": "68.087087642603333332",
+  "xrd_price_usd": 0.00031504,
+  "recommendation_tier": "STANDBY (low total throughput, concentrated incumbent activity, protocol level worktop guarantees)",
+  "verdict_degeneracy": "NON_DEGENERATE"
+}

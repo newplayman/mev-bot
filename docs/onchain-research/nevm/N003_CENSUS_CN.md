@@ -177,3 +177,5 @@ N015 T052 Stacks：luna17pages/209details SHA、实际6tests exit0；二级uniqu
 N015 T053 Koinos：1200唯一原始block/8receipt/RC667219631及3raw SHA/payer独立核实，实际跨度3482.09s；实际1正向6负向测试通过。仅接受原始资源账本，payer不证owner、常量成功/零直接费用不采；全链strict/日净/可达/成本比UNKNOWN，低成本待命研究建议。接未触达Hedera medium45min免费只读，截止00:21:47Z。
 
 N015 T054 Zilliqa：medium rc3远端连接关闭，无RESULT/DELIVERY；34缓存/三响应SHA/bytes/HTTP200有限核实，链ID0x8001。partial静态低延迟结论与实际冲突拒收，空块不推全链0；全链strict/日净/可达UNKNOWN，分类待核。按v2 high一次45min免费只读接续。
+
+N015 T055 Radix：medium sourcef32afdb1三原始回执SHA/fee/status/manifest核实，原4tests实跑通过。但foreign提款owner反例仍strictTrue，旧strict8/gross415.25/net398.14XRD拒收，payer不证signer、非XRD利润不能记负gas完整净亏；全链strict/日净/可达UNKNOWN，分类待核。按v2 high一次45min冻结离线修复。
