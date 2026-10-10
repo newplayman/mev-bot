@@ -1,0 +1,16 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-high",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T18:12:21.176892+00:00",
+  "deadline_utc": "2026-10-10T18:32:17.912262+00:00",
+  "tier": 2,
+  "failure_count": 1,
+  "authority": "tier1 18:11Z A adjudication; same-tier spec correction",
+  "previous_failed_commit": "68f10b51",
+  "small_repair": true,
+  "spec_correction": true,
+  "superseded_worker_pid": 53736,
+  "worker_pid": 54257,
+  "wrapper_pid": 54256,
+  "independent_guard_pid": 54258
+}
