@@ -217,3 +217,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:01:28Z | G024I | 05632f59首验有界诊断接受；12tests/114ledger/112bodySHA/184fileSHA/2父例；闭环净利G015证据待齐，收口 |
 
 | 2026-10-10T23:01:54Z | G024J | 起agy flash-medium，wrapper28758守护[29158, 28880]，deadline2026-10-11T00:01:31.736917+00:00；未覆盖zkEVM/Kava/Rootstock公共诊断，免费只读；各档证据见gen/g024j/launch.json |
+
+| 2026-10-10T23:05:02Z | G024G | 0020ef41首验拒绝：432/429 ledger重复/缺回写及manifest错账；11tests/424SHA/2父例通过；升luna high29815/29816守护29817+PTY34440，原23:52Z截止，纯离线最终修订 |

@@ -181,3 +181,5 @@
 | 2026-10-10T23:01:28Z | gen T074 | G024I收口：Metis3595s/31候选，抽样1失败执行费核实；Moonbeam/Moonriver TLS限制；路线净利UNKNOWN/证据待齐 |
 
 | 2026-10-10T23:01:54Z | gen T075 | G024J已派，wrapper28758+shell守护；G/H/J三路核实，00:01:31Z截止 |
+
+| 2026-10-10T23:05:02Z | gen T076 | G024G首验拒绝，luna high29815离线返修，原23:52Z截止；H/J/Ghigh三路核实 |

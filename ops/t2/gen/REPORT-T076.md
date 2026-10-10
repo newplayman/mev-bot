@@ -1,0 +1,13 @@
+[DONE] T076 G024G 首验拒绝，最终离线返修已派（2026-10-10T23:05:02Z）
+- T074为已处理回执；G wrapper/worker退出属于同一交付，未重复验收。
+- 0020ef41工作树清洁；python3 -m pytest -q tests/test_gen_g024g_collector.py tests/test_cycle_closure.py：11 passed in 0.02s。
+- 父核424条响应bodySHA均匹配；Lisk/Mode各一tx+receipt原raw相等，block/index/gas一致。
+- ledger累计432PRE/429POST：Zora132/131，Lisk110/110，Mode190/188；Zora1/Mode2重复ID。
+- manifest增量Zora43不等132-76，Mode57不等190-131；有重复和缺回写，身份覆盖不得冒完整。
+- Zora0候选旧窗口缺可审查raw跨度绑定；要求按冻结窗口独立证明，无证UNKNOWN。
+- Lisk/Mode候选3/6及20块同to零匹配需离线重核；不可推全窗失败费为0。
+- 升级：此前agy medium/high实际quota429各一次；luna medium交付首验不可用，故luna high最终返修。
+- high wrapper29815/worker29816/worker守护29817；整体shell守护PTY34440，wrapperPTY63955。
+- 原截止23:52:05Z不延长；纯离线不RPC，保留原件，修订输出规范外置gen/g024g/repair-offline。
+- spec/high-launch/high-dispatch/父evidence在外置gen/g024g；最终仅一验，部分已证可自行接受，无第三审M。
+- 收尾H/J/Ghigh进程核实，派完结束本轮，不模型等待。
