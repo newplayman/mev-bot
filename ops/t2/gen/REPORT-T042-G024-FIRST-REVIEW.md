@@ -1,0 +1,15 @@
+[DONE] T-042 G024 5dfce0a3 首验拒绝，升级flash-high；原截止保持。
+- 工树整洁/source5dfce0a3；18/18清单SHA通过、3链命名分页区间连续；pytest6passed in0.08s。
+- 测试只assert gas_usd>0与固定计数，未校验报告样例精确值，不能代表闭环与实际净利验收。
+- 父抽Arb466fade4：raw block513612431/index32/gas184086/eff24742368；报告却513612807/index24/gas216499。
+- 父抽Inke44ef21e：raw block58166307/index1/gas354191/eff670638/l1Fee860526431；报告相应字段不符。
+- 两父原件重算余额盈余等于表pos，证明盈余候选不等于证明资产首尾真闭合；池身份/方向绑定缺证。
+- Unichain v4_unexplained=1必须UNKNOWN，不能称全链全量零套利/无成熟bot；无positive筛选也不能排除负净利循环。
+- 窗口block原响应/采集请求ledger/runner没固化；文件名连续≠请求分页真实性，预算与速率完整审计UNKNOWN。
+- DefiLlama中点价格为参考估价非同块可卖实价；gas全部占比冒称L1占比、样本年化与可达net/设施成本缺证。
+- 这是实质失败1，按v2升级agy gemini-3.8-flash-high；同WT保留原raw/固定候选/3链窗口，不重采整窗。
+- 优先离线修pipeline/准确样例/UNKNOWN/签名者top1与G015；最多100额外免费核验仍计原次数上限，不动Alchemy/key2。
+- high21:04:33Z启动，原截止21:44:13Z保持(launcher21:44:12Z)；wrapper83927/worker83928/PTY52352。
+- 独立until30s guardian84002/PTY83592已挂，实际ps3PID存在；退出15min内第2轮最终验收notify。
+- 外置gen/g024/parent-review1/evidence.json与REPAIR_HIGH_SPEC_CN.md/high-agy.log/high-dispatch.json。
+- G02270736/G02372680/G02483927仍3三级在跑；G025fcc68a63刚21:04:17Z退出，下一项待验收。
