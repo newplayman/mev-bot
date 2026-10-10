@@ -1,0 +1,11 @@
+[DONE] T089 G024R 最终部分接受收口（2026-10-10T23:53:29Z）
+- source56be93c6工作树清洁；worker40482/wrapper40480同交付去重。
+- python3 -m pytest -q tests/test_gen_g024r_matrix.py：9 passed in 0.12s；父23sourceSHA均通过。
+- 父逐cell独立JSON pointer：76精确原值，37加工摘要与指针原值不一致。
+- 排除不精确字段/未逐值证明文本摘要，130字段降UNKNOWN，原矩阵保留不冒已接受输出。
+- 合入父修订doc与外置筛选matrix索引，不合入聚合器/tests；不是完整复用接口，不第三轮审。
+- 40行身份/accepted status仅冻结父文档元信息，不能称每单元格已精确提取或PID实时状态。
+- infra成本/net/经济闭环/G015证据待齐不强定档；抽样fee不外推全窗，不虚构离线revert/trace能力。
+- 接受证据外置gen/g024r/parent-review2：pointer-audit/evidence/accepted-matrix json+csv。
+- 不改旧数据、公共M、已裁决，不新增RPC；常设裁决两轮部分接受。
+- N/S继续守护，补T针对新接受四链候选池事件原值索引；Ghigh与旧完成件仍待验。

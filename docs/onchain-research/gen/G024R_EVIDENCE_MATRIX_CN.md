@@ -1,0 +1,16 @@
+# G024R 跨链证据矩阵（二级最终部分接受）
+- 来源：三级56be93c6；9项测试、23来源文件SHA通过；父独立JSON指针复核通过76个原值字段。
+- 部分接受：直接核实字段与UNKNOWN政策；37个JSON指针原值不符以及未逐值证明的文本摘要排除。
+- 原聚合器与测试未合入，不视为可复用的逐cell原值解析接口，不做第三轮验收。
+- 父筛选矩阵：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024r/parent-review2/accepted-matrix.json`及同名CSV。
+- 父复核：同目录`pointer-audit.json`及`evidence.json`；原repair-offline交付保留，不作接受输出使用。
+- 40个行记录是冻结交付摘要；行身份/验收状态是父文档摘要元信息，不冒每个值都精确解析。
+- 接受状态与经济证据分开：免费RPC不证明总基础设施成本为0；infra/net/真实经济闭环/G015均证据待齐。
+- supported Swap候选不等真实循环、不等赚钱bot；抽样失败执行费不外推全窗成本。
+- Polygon zkEVM为7月陈旧快照，当前窗口UNKNOWN；Rootstock只3559秒时间锚、日志受限。
+- 已接受样本费用：Gnosis三失败9669000000000 wei；Metis一失败4612566857523352 wei；Fraxtal三失败9530754196836 wei。
+- 上述执行费用不是完整费用、净利或路线验证，不把UNKNOWN变0；数字仍须绑定各父raw证明。
+- 低成本后续可整理已有样本的池地址/topic/事件原值索引，以明确下一步缺哪个状态证据。
+- status0 receipt没有revert payload，input不能证明失败原因；无trace/internalnative不能离线补齐真实闭环。
+- 20块失败样本不能解决全窗失败率、bot身份；单次HEAD不证明最新块或getLogs能力。
+- N/O等运行状态只按交付时冻结摘要理解，实时状态由各任务PID守护通知与父验收确定。
